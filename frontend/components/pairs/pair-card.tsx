@@ -180,7 +180,7 @@ export function PairCard({
             ) : isInvalid ? (
               <Badge data-testid="inference-badge" data-kind={label.kind} variant="destructive" className="gap-1.5"><AlertTriangle className="size-3.5" />{label.text}</Badge>
             ) : label.kind === "ready" ? (
-              <Badge data-testid="inference-badge" data-kind={label.kind} className="gap-1.5 border-primary/20 bg-primary/10 text-primary"><CircleCheck className="size-3.5" />{label.text}</Badge>
+              <Badge data-testid="inference-badge" data-kind={label.kind} className="gap-1.5 border-success/30 bg-success/15 text-success"><CircleCheck className="size-3.5" />{label.text}</Badge>
             ) : (
               <Badge data-testid="inference-badge" data-kind={label.kind} title={label.kind === "not_ready" ? real.reason ?? undefined : undefined} variant="outline" className="text-muted-foreground">{label.text}</Badge>
             )}
