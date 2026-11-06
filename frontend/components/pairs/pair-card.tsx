@@ -21,7 +21,9 @@ import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { useModelValidation } from "@/hooks/use-model-validation"
+import { readinessLabel } from "@/lib/inference/readiness-label"
 import {
   Tooltip,
   TooltipContent,
@@ -145,8 +147,11 @@ export function PairCard({
   const isValidated = pair.validation === "Validated"
   const isFeatured = variant === "featured"
   const modelValidation = useModelValidation(pair.model.id)
-  const isValidating = modelValidation?.status === "validating"
-  const isInvalid = modelValidation?.status === "invalid"
+  const readiness = useInferenceReadiness()
+  const real = readiness.readinessOf(pair.model.id)
+  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: modelValidation?.status })
+  const isValidating = label.kind === "store_validating"
+  const isInvalid = label.kind === "store_invalid"
 
   return (
     <motion.div
@@ -171,13 +176,13 @@ export function PairCard({
           </div>
           <div className="flex items-center gap-1.5">
             {isValidating ? (
-              <Badge className="gap-1.5"><LoaderCircle className="size-3.5 animate-spin" />추론 가능 여부 확인 중</Badge>
+              <Badge data-testid="inference-badge" data-kind={label.kind} className="gap-1.5"><LoaderCircle className="size-3.5 animate-spin" />{label.text}</Badge>
             ) : isInvalid ? (
-              <Badge variant="destructive" className="gap-1.5"><AlertTriangle className="size-3.5" />추론 준비 실패</Badge>
-            ) : isValidated ? (
-              <Badge className="gap-1.5 border-primary/20 bg-primary/10 text-primary"><CircleCheck className="size-3.5" />추론 가능</Badge>
+              <Badge data-testid="inference-badge" data-kind={label.kind} variant="destructive" className="gap-1.5"><AlertTriangle className="size-3.5" />{label.text}</Badge>
+            ) : label.kind === "ready" ? (
+              <Badge data-testid="inference-badge" data-kind={label.kind} className="gap-1.5 border-primary/20 bg-primary/10 text-primary"><CircleCheck className="size-3.5" />{label.text}</Badge>
             ) : (
-              <StatusIcon icon={AlertTriangle} label="검증 경고" tone="warning" />
+              <Badge data-testid="inference-badge" data-kind={label.kind} title={label.kind === "not_ready" ? real.reason ?? undefined : undefined} variant="outline" className="text-muted-foreground">{label.text}</Badge>
             )}
             <StatusIcon icon={Link2} label="페어 연결됨" tone="primary" />
             {pair.access !== "Public" && (

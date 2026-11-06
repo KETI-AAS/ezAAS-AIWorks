@@ -1,16 +1,12 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback } from "react"
 
 import { ModelCard } from "@/components/registry/model-card"
 import { RegistryExplorer, type SortOption } from "@/components/registry/registry-explorer"
 import { models, type Model } from "@/lib/registry-data"
 import { modelDate, modelFacetValues, modelFilterGroups, modelStats } from "@/lib/registry-facets"
-import {
-  getModelValidation,
-  MODEL_VALIDATION_EVENT,
-  type ModelValidationStatus,
-} from "@/lib/model-validation-store"
+import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 
 const sortOptions: SortOption[] = [
   { key: "latest", label: "최신순" },
@@ -19,35 +15,16 @@ const sortOptions: SortOption[] = [
 ]
 
 export function ModelExplorer() {
-  const [validationByModel, setValidationByModel] = useState<Record<string, ModelValidationStatus>>(
-    () => Object.fromEntries(models.map((model) => [model.id, "valid"])),
-  )
-
-  useEffect(() => {
-    const refresh = () => {
-      const next = Object.fromEntries(
-        models.map((model) => [model.id, getModelValidation(model.id)?.status ?? "valid"]),
-      ) as Record<string, ModelValidationStatus>
-      setValidationByModel((current) =>
-        models.every((model) => current[model.id] === next[model.id]) ? current : next,
-      )
-    }
-
-    refresh()
-    const interval = window.setInterval(refresh, 500)
-    window.addEventListener("storage", refresh)
-    window.addEventListener(MODEL_VALIDATION_EVENT, refresh)
-    return () => {
-      window.clearInterval(interval)
-      window.removeEventListener("storage", refresh)
-      window.removeEventListener(MODEL_VALIDATION_EVENT, refresh)
-    }
-  }, [])
+  const readiness = useInferenceReadiness()
 
   const getId = useCallback((m: Model) => m.id, [])
   const getFacetValues = useCallback(
-    (m: Model) => modelFacetValues(m, validationByModel[m.id] ?? "valid"),
-    [validationByModel],
+    (m: Model) =>
+      modelFacetValues(
+        m,
+        !readiness.loaded ? "unknown" : readiness.readinessOf(m.id).ready ? "ready" : "not_ready",
+      ),
+    [readiness],
   )
   const getSearchText = useCallback(
     (m: Model) =>

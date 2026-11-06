@@ -276,7 +276,7 @@ function modelInputTypeValues(m: Model): string[] {
 /** Facet values for a model, keyed by filter group id. */
 export function modelFacetValues(
   m: Model,
-  validationStatus: "validating" | "valid" | "invalid" = "valid",
+  readiness: "ready" | "not_ready" | "unknown" = "unknown",
 ): Record<string, string[]> {
   return {
     task: [taskLabel(m.task)],
@@ -284,9 +284,8 @@ export function modelFacetValues(
     framework: modelFrameworkValues(m),
     access: [modelAccessLevel(m)],
     inference:
-      validationStatus === "validating"
-        ? []
-        : [validationStatus === "invalid" ? "추론 불가능" : "추론 가능"],
+      // 서버가 준비됐다고 한 모델만 「추론 가능」. 아직 모르면 어느 쪽에도 넣지 않는다.
+      readiness === "unknown" ? [] : [readiness === "ready" ? "추론 가능" : "추론 불가능"],
   }
 }
 

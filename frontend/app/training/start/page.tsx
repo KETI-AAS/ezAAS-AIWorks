@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 
+import { MockBanner, TRAINING_MOCK_TEXT } from "@/components/mock-banner"
 import { TrainingWorkbench } from "@/components/training/training-workbench"
 
 export const metadata: Metadata = {
@@ -9,5 +10,10 @@ export const metadata: Metadata = {
 }
 
 export default function TrainingStartPage() {
-  return <TrainingWorkbench />
+  return (
+    <>
+      <MockBanner>{TRAINING_MOCK_TEXT}</MockBanner>
+      <TrainingWorkbench />
+    </>
+  )
 }
