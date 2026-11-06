@@ -17,7 +17,8 @@ for (const [path, word] of [
 }
 
 // 정답 자료로 잰 값이 없는 개발용 모델에 0% 를 보이면 성능으로 읽힌다
-for (const id of ["squeezenet-image-classification", "silero-voice-activity"]) {
+// 이름을 손으로 적어 음성 전사를 빠뜨린 적이 있다(11-06). 모든 모델을 덮는 것은 단위 시험 lib/registry-data.test.ts
+for (const id of ["squeezenet-image-classification", "silero-voice-activity", "speech-transcription"]) {
   test(`잰 값이 없는 ${id} 는 목록 · 상세에서 정확도 0% 대신 수치 없음을 보인다`, async ({ page }) => {
     await page.goto("/models")
     const card = page.locator(`a[href="/models/${id}"]`).first()

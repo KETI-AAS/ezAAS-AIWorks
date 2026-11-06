@@ -75,7 +75,8 @@ export default function RootLayout({
           </AuthProvider>
           <Toaster />
         </ThemeProvider>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        {/* Vercel 위에서만 켠다. 다른 곳의 운영 빌드에는 /_vercel/insights 가 없어 페이지마다 404 가 난다 */}
+        {process.env.VERCEL === '1' && <Analytics />}
       </body>
     </html>
   )

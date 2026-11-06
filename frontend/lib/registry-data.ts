@@ -1310,7 +1310,8 @@ export const models: Model[] = [
     precision: 0,
     recall: 0,
     f1: 0,
-    datasetId: "sensor-logs",
+    metricsMeasured: false,
+    datasetId: "",
     description:
       "음성 입력 화면과 전사 결과 화면을 확인하려고 만든 개발용 예시입니다. 실제 모델이 아니며 배포되어 있지 않습니다.",
     input: "wav · mp3 음성 파일 (최대 600초)",
@@ -1527,7 +1528,9 @@ function validationFromDataset(d: Dataset): PairValidation {
   return "Warnings"
 }
 
-function primaryMetric(model: Model): { label: string; value: string } {
+export function primaryMetric(model: Model): { label: string; value: string } {
+  // 잰 값이 없는 모델은 0 에서 지표를 만들지 않는다(CER 1.000 · Top-1 0.000 이 성능으로 읽힌다)
+  if (model.metricsMeasured === false) return { label: "성능", value: NO_METRIC }
   switch (model.task) {
     case "Anomaly Detection":
       return { label: "ROC-AUC", value: (0.9 + model.f1 / 1000).toFixed(3) }
