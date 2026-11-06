@@ -12,8 +12,8 @@ const CODE = /`((?:agent|engine|inference|job|model_version|request|serving|trai
 
 // 계약에 있지만 문구가 필요 없다. agent.local_only 는 화면 경로에서 나지 않고, serving.error_code 는 응답 칸 이름이다
 const NOT_ON_SCREEN = new Set(["agent.local_only", "serving.error_code"])
-// 화면에서만 쓰는 코드. inference.too_many_rows 는 옛 입력 검사 문구이고 ONLINE_MAX_ROWS 와 함께 지운다
-const SCREEN_ONLY = new Set(["relay.not_allowed", "relay.de_unreachable", "inference.too_many_rows"])
+// 화면에서만 쓰는 코드(중계가 낸다)
+const SCREEN_ONLY = new Set(["relay.not_allowed", "relay.de_unreachable"])
 
 function codesInContract(): Set<string> {
   return new Set([...readFileSync(CONTRACT, "utf-8").matchAll(CODE)].map((m) => m[1]))

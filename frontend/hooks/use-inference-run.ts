@@ -227,9 +227,7 @@ export function useInferenceRun(
       dispatch({ type: "fail", notice: { code: "inference.file_route_missing", message: FILE_ROUTE_MISSING }, now: Date.now() })
       return
     }
-    // 줄 수 상한처럼 DE 가 직접 쓴 문구는 그대로 보인다.
-    const plain = r.code === "inference.too_many_rows" && r.deMessage ? r.deMessage : r.message || messageForError(r.code, r.status)
-    dispatch({ type: "fail", notice: { code: r.code, message: plain }, now: Date.now() })
+    dispatch({ type: "fail", notice: { code: r.code, message: r.message || messageForError(r.code, r.status) }, now: Date.now() })
   }, [versionId, compositionId])
 
   const run = useCallback(

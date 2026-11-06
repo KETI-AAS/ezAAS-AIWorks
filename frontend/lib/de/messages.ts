@@ -26,7 +26,6 @@ const BY_CODE: Record<string, string> = {
   "inference.model_not_ready": "모델이 아직 준비되지 않았다. 잠시 뒤 다시 시도한다.",
   "inference.input_rejected": "모델이 입력 행을 받지 않았다. 입력을 고친다.",
   "inference.model_call_failed": "모델이 답을 내지 못했다.",
-  "inference.too_many_rows": "입력 줄 수가 상한을 넘었다. 줄여서 다시 보낸다.",
   "inference.model_not_prepared": "모델 올리기가 아직 끝나지 않았다. 올리기 상태를 확인한다.",
   "inference.input_kind_mismatch": "이 모델이 받는 파일 종류와 다르다. 파일을 바꿔 다시 보낸다.",
   "inference.input_too_large": "입력이 너무 크다. 줄을 줄이거나 더 작은 파일로 보낸다.",
