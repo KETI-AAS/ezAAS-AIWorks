@@ -195,9 +195,12 @@
   html[data-refreshing='true'] #refresh-loading-overlay {
     display: flex;
   }
-  /* 카드: 아래에서 위로 주색 5 % 옅은 그라데이션과 얕은 그림자. base 층이라 카드마다 적은 그림자 클래스가 이긴다 */
-  [data-slot='card'] {
-    background-image: linear-gradient(to top, color-mix(in oklch, var(--primary) 5%, transparent), transparent);
+  /* 카드: 아래에서 위로 주색 8 % 옅은 그라데이션과 얕은 그림자. base 층이라 상자마다 적은 그림자 · ring 클래스가 이긴다.
+     카드 부품 밖에서 클래스로 직접 그린 상자도 같이 먹인다. 새로 고침 덮개(shadow-lg 상자 하나)는 뺀다 */
+  [data-slot='card'],
+  .rounded-xl.border.bg-card,
+  .rounded-2xl.border.bg-card:not(.shadow-lg) {
+    background-image: linear-gradient(to top, color-mix(in oklch, var(--primary) 8%, transparent), transparent);
     box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   }
 }
