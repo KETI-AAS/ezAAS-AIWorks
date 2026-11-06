@@ -19,3 +19,5 @@ node_modules
 /before-*.png
 /after-*.png
 /final-*.png
+test-results/
+playwright-report/
