@@ -1,0 +1,29 @@
+import { deApiUrl, deDevActorUserId } from "@/lib/de/config"
+
+export const dynamic = "force-dynamic"
+export const runtime = "nodejs"
+
+// 알려진 빈틈: 이 제품에는 아직 로그인이 없어 이 경로에 접근 검사가 없다.
+// 주소를 아는 누구나 모든 사용자의 작업을 읽을 수 있다(user_id 를 강제하지 않는다).
+// 로그인이 생기면 관리자만 부르도록 여기서 먼저 막아야 한다.
+export async function GET(request: Request): Promise<Response> {
+  const headers = new Headers({ "accept-encoding": "identity" })
+  const actor = deDevActorUserId()
+  if (actor) headers.set("x-actor-user-id", actor)
+  try {
+    const upstream = await fetch(`${deApiUrl()}/jobs${new URL(request.url).search}`, {
+      headers,
+      signal: request.signal,
+      cache: "no-store",
+    })
+    const out = new Headers({ "Cache-Control": "no-store" })
+    const type = upstream.headers.get("content-type")
+    if (type) out.set("content-type", type)
+    return new Response(upstream.body, { status: upstream.status, headers: out })
+  } catch {
+    return Response.json(
+      { error: { code: "relay.de_unreachable", message: "DE 에 닿지 못했다", retryable: true } },
+      { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } },
+    )
+  }
+}

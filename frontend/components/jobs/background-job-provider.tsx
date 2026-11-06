@@ -4,7 +4,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -17,12 +16,14 @@ import {
   type JobType,
   describeJob,
 } from "@/lib/background-jobs"
+import { useInferenceTracker, type TrackedInference } from "@/components/jobs/use-inference-tracker"
 
 type JobInput = {
   id: string
   type: JobType
   status: JobStatus
   title: string
+  href?: string
 }
 
 type BackgroundJobContextValue = {
@@ -30,6 +31,8 @@ type BackgroundJobContextValue = {
   unreadCount: number
   /** Create or update a job. Emits a toast only on a running -> settled transition. */
   upsertJob: (input: JobInput) => void
+  /** Follows a large inference job in the background, across pages. */
+  trackInferenceJob: (job: TrackedInference) => void
   markAllRead: () => void
   clearJobs: () => void
 }
@@ -45,8 +48,7 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
   const upsertJob = useCallback((input: JobInput) => {
     const now = Date.now()
     const previous = prevStatus.current.get(input.id)
-    const settledNow =
-      previous === "running" && (input.status === "completed" || input.status === "failed")
+    const settledNow = previous === "running" && input.status !== "running"
 
     setJobs((current) => {
       const next = current.filter((job) => job.id !== input.id)
@@ -58,6 +60,7 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
       setUnreadCount((count) => count + 1)
       const message = describeJob(input)
       if (input.status === "completed") toast.success(message)
+      else if (input.status === "canceled") toast.info(message)
       else toast.error(message)
     }
 
@@ -72,46 +75,12 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
     prevStatus.current.clear()
   }, [])
 
-  // Demo seed: an already-finished training job plus a preprocessing job that
-  // completes shortly after load, so the bell shows a real running -> completed
-  // transition with a toast. Replace this effect with real polling/SSE/WebSocket
-  // updates that call `upsertJob({ id, type, status, title })`.
-  useEffect(() => {
-    const now = Date.now()
-    setJobs([
-      {
-        id: "seed-training",
-        type: "training",
-        status: "completed",
-        title: "표면 결함 탐지 v2",
-        updatedAt: now - 60_000,
-      },
-      {
-        id: "seed-preprocessing",
-        type: "preprocessing",
-        status: "running",
-        title: "legacy_data.csv",
-        updatedAt: now,
-      },
-    ])
-    setUnreadCount(1)
-    prevStatus.current.set("seed-training", "completed")
-    prevStatus.current.set("seed-preprocessing", "running")
-
-    const timer = setTimeout(() => {
-      upsertJob({
-        id: "seed-preprocessing",
-        type: "preprocessing",
-        status: "completed",
-        title: "legacy_data.csv",
-      })
-    }, 6000)
-    return () => clearTimeout(timer)
-  }, [upsertJob])
+  // 큰 추론: 시작하면 여기서 SSE 를 직접 따라가 다른 쪽으로 옮겨도 이어진다.
+  const trackInferenceJob = useInferenceTracker(upsertJob)
 
   const value = useMemo<BackgroundJobContextValue>(
-    () => ({ jobs, unreadCount, upsertJob, markAllRead, clearJobs }),
-    [jobs, unreadCount, upsertJob, markAllRead, clearJobs],
+    () => ({ jobs, unreadCount, upsertJob, trackInferenceJob, markAllRead, clearJobs }),
+    [jobs, unreadCount, upsertJob, trackInferenceJob, markAllRead, clearJobs],
   )
 
   return (

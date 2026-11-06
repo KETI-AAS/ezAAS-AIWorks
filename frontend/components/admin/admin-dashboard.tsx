@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react"
 
+import { JobQueue } from "@/components/admin/job-queue"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -244,6 +245,8 @@ export function AdminDashboard() {
           accent="danger"
         />
       </div>
+
+      <JobQueue />
 
       {/* AAS Management */}
       <section className="mt-10 rounded-xl bg-card ring-1 ring-foreground/10">

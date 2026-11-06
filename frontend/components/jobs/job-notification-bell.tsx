@@ -1,6 +1,7 @@
 "use client"
 
 import { Bell, CheckCircle2, Loader2, XCircle } from "lucide-react"
+import Link from "next/link"
 
 import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
 import { Button } from "@/components/ui/button"
@@ -52,15 +53,23 @@ export function JobNotificationBell() {
 }
 
 function JobRow({ job }: { job: BackgroundJob }) {
-  return (
-    <div className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-accent/50">
+  const className = "flex items-start gap-3 px-4 py-3 transition-colors hover:bg-accent/50"
+  const body = (
+    <>
       <JobStatusIcon status={job.status} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="text-sm font-medium">{describeJob(job)}</p>
         <p className="truncate text-xs text-muted-foreground">{job.title}</p>
         <p className="text-[11px] text-muted-foreground/70">{formatRelativeTime(job.updatedAt)}</p>
       </div>
-    </div>
+    </>
+  )
+  return job.href ? (
+    <Link href={job.href} className={className} data-testid="job-link">
+      {body}
+    </Link>
+  ) : (
+    <div className={className}>{body}</div>
   )
 }
 

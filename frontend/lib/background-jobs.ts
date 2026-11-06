@@ -1,6 +1,6 @@
-export type JobType = "training" | "preprocessing"
+export type JobType = "training" | "preprocessing" | "inference"
 
-export type JobStatus = "running" | "completed" | "failed"
+export type JobStatus = "running" | "completed" | "failed" | "canceled"
 
 export interface BackgroundJob {
   id: string
@@ -10,11 +10,14 @@ export interface BackgroundJob {
   title: string
   /** Epoch millis when the job entered its current status. */
   updatedAt: number
+  /** Where the list item leads, when it leads anywhere. */
+  href?: string
 }
 
 const JOB_TYPE_LABEL: Record<JobType, string> = {
   training: "AI Training",
   preprocessing: "자동 전처리",
+  inference: "큰 추론",
 }
 
 export function jobTypeLabel(type: JobType): string {
@@ -31,6 +34,8 @@ export function describeJob(job: Pick<BackgroundJob, "type" | "status">): string
       return `${label} 완료`
     case "failed":
       return `${label} 실패`
+    case "canceled":
+      return `${label} 취소됨`
   }
 }
 
