@@ -1,6 +1,6 @@
 "use client"
 
-import { CircleCheck, FlaskConical, TriangleAlert } from "lucide-react"
+import { CircleCheck, CircleHelp, FlaskConical, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 
 import { JobProgress } from "@/components/inference/job-progress"
@@ -163,18 +163,28 @@ export function ResultPanel({
                 <Badge
                   data-testid="provenance-badge"
                   data-provenance={view.kind}
-                  className="gap-1 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400"
+                  className="gap-1 border-success/30 bg-success/15 text-success"
                 >
                   <CircleCheck className="size-3.5" />
                   {shown.fromHistory ? "이력의 결과" : view.title}
                 </Badge>
-              ) : (
+              ) : view.kind === "simulated" ? (
                 <Badge
                   data-testid="provenance-badge"
                   data-provenance={view.kind}
-                  className="gap-1 border-amber-400 bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
+                  className="gap-1 border-transparent bg-warning text-warning-foreground"
                 >
                   <TriangleAlert className="size-3.5" />
+                  {view.title}
+                </Badge>
+              ) : (
+                // 출처 모름은 대역과 다르게: 빨간 점선 테두리와 물음표
+                <Badge
+                  data-testid="provenance-badge"
+                  data-provenance={view.kind}
+                  className="gap-1 border-dashed border-destructive/60 bg-destructive/5 text-destructive"
+                >
+                  <CircleHelp className="size-3.5" />
                   {view.title}
                 </Badge>
               )}

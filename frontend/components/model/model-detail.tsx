@@ -269,7 +269,7 @@ export function ModelDetail({ model, inference }: { model: Model; inference: Inf
             <TaskBadge task={model.task} />
             <Badge
               title={inferenceReason}
-              className={cn("gap-1 border-primary/20 bg-primary/10 text-primary", !inferenceReady && "border-destructive/20 bg-destructive/10 text-destructive")}
+              className={cn("gap-1 border-success/30 bg-success/15 text-success", !inferenceReady && "border-border bg-muted text-muted-foreground")}
             >
               {inferenceReady ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3" />}
               {inferenceReady ? "추론 가능" : "추론 준비 안 됨"}

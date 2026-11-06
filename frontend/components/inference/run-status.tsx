@@ -42,7 +42,18 @@ export function ServingStatus({
       data-testid="serving-status"
       data-state={connected ? (state ?? "unknown") : "unbound"}
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+      <span
+        className={
+          "flex size-9 shrink-0 items-center justify-center rounded-full " +
+          (failed
+            ? "bg-destructive/10 text-destructive"
+            : state === "on"
+              ? "bg-success/15 text-success"
+              : busy
+                ? "bg-info/15 text-info"
+                : "bg-muted text-muted-foreground")
+        }
+      >
         {connected && (busy || (!state && !loadError)) ? (
           <LoaderCircle className="size-4 animate-spin" />
         ) : failed ? (

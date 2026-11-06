@@ -50,6 +50,7 @@ export function ModelCard({ model, index = 0 }: { model: Model; index?: number }
             </div>
             <Badge data-testid="inference-badge" data-kind={label.kind} title={label.kind === "not_ready" ? real.reason ?? undefined : undefined} className={cn(
               "absolute bottom-3 left-3 gap-1.5 border-primary/20 bg-background/90 text-primary shadow-sm backdrop-blur-sm",
+              isKnownValid && "border-transparent bg-success text-success-foreground",
               isInvalid && "border-destructive/20 bg-destructive text-white",
               !isValidating && !isInvalid && !isKnownValid && "border-border text-muted-foreground",
             )}>
