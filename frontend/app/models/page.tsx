@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 
+import { MockBanner, MODEL_SAMPLE_TEXT } from "@/components/mock-banner"
 import { ModelExplorer } from "@/components/registry/model-explorer"
 
 export const metadata: Metadata = {
@@ -8,5 +9,10 @@ export const metadata: Metadata = {
 }
 
 export default function ModelsPage() {
-  return <ModelExplorer />
+  return (
+    <>
+      <MockBanner>{MODEL_SAMPLE_TEXT}</MockBanner>
+      <ModelExplorer />
+    </>
+  )
 }

@@ -1,0 +1,214 @@
+// 브라우저에서 부른다. 같은 출처의 /api/de/... 중계만 부르고 DE 주소는 모른다.
+import { messageForError } from "./messages"
+
+const BASE = "/api/de"
+const DEFAULT_RETRY_SECONDS = 5
+
+export type DeOk<T> = { kind: "ok"; status: number; data: T }
+export type DeWait = { kind: "wait"; retryAfterSeconds: number; code: string; message: string }
+export type DeFail = {
+  kind: "error"
+  status: number
+  code: string
+  message: string
+  retryable: boolean
+  // DE 가 본문에 적어 준 문구 그대로. 없으면 null.
+  deMessage: string | null
+}
+export type DeResult<T> = DeOk<T> | DeWait | DeFail
+
+export type ModelVersionStatus = {
+  ai_model_version_id: number
+  prepare: { job_id: number; status: string; error: unknown; provenance?: string | null } | null
+  // error_code: failed 의 까닭. 스택이 옛 판이면 안 온다.
+  serving: { state: string; desired_state: string; error_code?: string | null; changed_at: string | null }
+}
+export type ServingStatus = Record<string, unknown>
+// provenance: real · simulated · unknown (계약 13장). 없으면 모르는 것으로 본다.
+export type PredictResponse = { result_id: number; predictions: unknown[]; provenance?: string | null }
+// 202. done_result_id · done_predictions 는 DE 가 도중에 넘겼을 때만 채운다.
+export type PredictAccepted = {
+  job_id: number
+  kind: string
+  status: string
+  done_result_id?: number | null
+  done_predictions?: unknown[] | null
+  done_provenance?: string | null
+}
+export type JobBody = {
+  job_id: number
+  kind?: string
+  status: string
+  processed?: number | null
+  total?: number | null
+  // 기다리는 잡에만 오는 대략의 순번. 없을 수 있다.
+  queue_position?: number | null
+  error?: { code?: string; message?: string } | null
+  // 성공한 잡만 값이 있다.
+  provenance?: string | null
+}
+export type InferenceResultBody = {
+  result_id: number
+  ai_model_version_id?: number
+  inference_job_id: number | null
+  continued_by_job?: number | null
+  input_row_count: number
+  prediction_count: number
+  predictions: unknown[] | null
+  storage_object_id: number | null
+  execution_ms: number | null
+  created_at: string
+  provenance?: string | null
+}
+export type ResultListItem = {
+  result_id: number
+  inference_job_id: number | null
+  continued_by_job: number | null
+  input_row_count: number
+  prediction_count: number
+  execution_ms: number | null
+  created_at: string
+  provenance?: string | null
+}
+export type ResultList = { items: ResultListItem[]; next_before: number | null }
+// 파일 한도는 DE 가 주기 시작하면 채워진다. 없을 수 있다.
+export type InputContractLimits = {
+  limits?: {
+    online_max_table_bytes?: number
+    job_max_input_bytes?: number
+    online_max_file_bytes?: number
+    job_max_file_bytes?: number
+  }
+}
+
+function retrySeconds(header: string | null): number {
+  const n = header === null ? NaN : Number(header)
+  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_RETRY_SECONDS
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<DeResult<T>> {
+  let res: Response
+  try {
+    res = await fetch(path.startsWith("/") ? path : `${BASE}/${path}`, { ...init, cache: "no-store" })
+  } catch {
+    return {
+      kind: "wait",
+      retryAfterSeconds: DEFAULT_RETRY_SECONDS,
+      code: "relay.de_unreachable",
+      message: messageForError("relay.de_unreachable", 503),
+    }
+  }
+
+  let body: unknown = null
+  try {
+    body = await res.json()
+  } catch {
+    // 본문이 JSON 이 아니면 상태만으로 다룬다.
+  }
+
+  if (res.ok) return { kind: "ok", status: res.status, data: body as T }
+
+  const err = (body as { error?: { code?: string; message?: string; retryable?: boolean } } | null)?.error
+  const code = err?.code ?? `http.${res.status}`
+  if (res.status === 503) {
+    return {
+      kind: "wait",
+      retryAfterSeconds: retrySeconds(res.headers.get("Retry-After")),
+      code,
+      message: messageForError(code, 503),
+    }
+  }
+  return {
+    kind: "error",
+    status: res.status,
+    code,
+    message: messageForError(code, res.status),
+    retryable: err?.retryable ?? false,
+    deMessage: typeof err?.message === "string" && err.message ? err.message : null,
+  }
+}
+
+export const getModelVersion = (id: number) => call<ModelVersionStatus>(`model-versions/${id}`)
+
+export const wakeModel = (id: number) =>
+  call<ServingStatus>(`model-versions/${id}/wake`, { method: "POST" })
+
+export const sleepModel = (id: number) =>
+  call<ServingStatus>(`model-versions/${id}/sleep`, { method: "POST" })
+
+// 새 경로를 DE 가 아직 주지 않을 때(404)를 가르는 말. 화면은 한 줄로 알리고 계속 쓴다.
+// DE 가 실제로 "없다"고 답한 코드는 길이 없는 것이 아니다. 길이 없으면 코드 없는 404(http.404)로 온다.
+const REAL_NOT_FOUND = new Set(["inference.result_not_found", "model_version.not_found", "job.not_found"])
+export const isNotServed = (r: DeResult<unknown>) => r.kind === "error" && r.status === 404 && !REAL_NOT_FOUND.has(r.code)
+
+// Idempotency-Key 는 한 번 누를 때마다 하나. 옛 DE 는 무시한다.
+export const predict = (id: number, compositionId: number, rows: Record<string, unknown>[], idempotencyKey?: string) =>
+  call<PredictResponse | PredictAccepted>(`model-versions/${id}/predict`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+    },
+    body: JSON.stringify({ aas_composition_id: compositionId, rows }),
+  })
+
+// 파일 입력. 파일은 먼저 올려 저장 객체 번호를 받고(file-upload.ts), 여기서는 그 번호만 보낸다.
+// 이 경로의 본문 모양은 DE 계획에 따른 것이라 바뀌면 이 함수만 고친다. 답은 predict 와 같다.
+export const predictFile = (id: number, compositionId: number, inputStorageObjectId: number, idempotencyKey?: string) =>
+  call<PredictResponse | PredictAccepted>(`model-versions/${id}/predict-file`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+    },
+    body: JSON.stringify({ aas_composition_id: compositionId, input_storage_object_id: inputStorageObjectId }),
+  })
+
+export const modelEventsUrl = (id: number) => `${BASE}/model-versions/${id}/events`
+export const jobEventsUrl = (id: number) => `${BASE}/inference-jobs/${id}/events`
+
+export const getInferenceJob = (id: number) => call<JobBody>(`inference-jobs/${id}`)
+export const getJobResult = (id: number) => call<{ result_id: number; provenance?: string | null }>(`inference-jobs/${id}/result`)
+export const cancelInferenceJob = (id: number) => call<JobBody>(`inference-jobs/${id}/cancel`, { method: "POST" })
+export const getInferenceResult = (id: number) => call<InferenceResultBody>(`inference-results/${id}`)
+export const getInputContractLimits = (id: number) => call<InputContractLimits>(`model-versions/${id}/input-contract`)
+
+export function listInferenceResults(id: number, opts: { limit?: number; before?: number | null } = {}) {
+  const q = new URLSearchParams()
+  if (opts.limit) q.set("limit", String(opts.limit))
+  if (opts.before) q.set("before", String(opts.before))
+  const qs = q.toString()
+  return call<ResultList>(`model-versions/${id}/inference-results${qs ? `?${qs}` : ""}`)
+}
+
+// 작업 목록(관리자). 서버의 /api/admin/jobs 를 부른다. DE 가 아직 경로를 주지 않으면 isNotServed 로 가른다.
+export type JobListItem = {
+  job_id: number
+  kind: string
+  status: string
+  processed: number | null
+  total: number | null
+  cancel_requested: boolean
+  error: { code?: string; message?: string } | null
+  created_at: string | null
+  started_at: string | null
+  finished_at: string | null
+  queue_position: number | null
+  user_id: number | null
+  ai_model_version_id: number | null
+  provenance?: string | null
+}
+export type JobList = { items: JobListItem[]; next_before: string | null }
+export type JobListQuery = { kinds?: string[]; statuses?: string[]; limit?: number; before?: string | null }
+
+export function listJobs(opts: JobListQuery = {}) {
+  const q = new URLSearchParams()
+  for (const k of opts.kinds ?? []) q.append("kind", k)
+  for (const s of opts.statuses ?? []) q.append("status", s)
+  if (opts.limit) q.set("limit", String(opts.limit))
+  if (opts.before) q.set("before", opts.before)
+  const qs = q.toString()
+  return call<JobList>(`/api/admin/jobs${qs ? `?${qs}` : ""}`)
+}
+
+export const cancelTrainRun = (id: number) => call<JobBody>(`train-runs/${id}/cancel`, { method: "POST" })

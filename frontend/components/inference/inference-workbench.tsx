@@ -1,0 +1,283 @@
+"use client"
+
+import { Play, Power } from "lucide-react"
+import Link from "next/link"
+import { useEffect, useMemo, useState } from "react"
+import { toast } from "sonner"
+
+import { ContractBlocked } from "@/components/inference/contract-blocked"
+import { InputForm } from "@/components/inference/input-form"
+import { ResultPanel } from "@/components/inference/result-panel"
+import { ServingStatus } from "@/components/inference/run-status"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
+import { useInferenceRun } from "@/hooks/use-inference-run"
+import { useInputLimits } from "@/hooks/use-run-history"
+import { useModelServing } from "@/hooks/use-model-serving"
+import type { Binding } from "@/lib/de/bindings"
+import { blockedMessage, checkRows, fileVerdict, formatBytes, sizeVerdict } from "@/lib/inference/checks"
+import { isFileField, isTableContract, type ContractResult } from "@/lib/inference/contract"
+import { checkFileFormat, filePlan } from "@/lib/inference/file-input"
+import { emptyRow, jsonBodyStats, jsonToRows, parseJsonRows, rowsToJsonText, type TextRow } from "@/lib/inference/row-text"
+import type { SampleRows } from "@/lib/inference/sample-notes"
+import type { Model } from "@/lib/registry-data"
+
+export function InferenceWorkbench({
+  model,
+  binding,
+  contract: result,
+  sampleRows,
+}: {
+  model: Pick<Model, "id" | "name">
+  binding: Binding | null
+  contract: ContractResult
+  sampleRows?: SampleRows | null
+}) {
+  const versionId = binding?.versionId ?? null
+  const { serving, loadError, refresh, sleep } = useModelServing(versionId)
+  const { trackInferenceJob } = useBackgroundJobs()
+  const limits = useInputLimits(versionId)
+  const run = useInferenceRun(versionId, binding?.compositionId ?? null, serving?.state, refresh, (jobId, doneResultId) =>
+    trackInferenceJob({ jobId, doneResultId, modelId: model.id, versionId: versionId ?? 0, title: model.name }),
+  )
+  // 잡도 모델을 켠다. 실행 단계나 잡 상태가 바뀔 때 다시 읽어 머리글이 낡지 않게 한다. waking 을 읽으면 그 뒤는 상태 알림이 맡는다.
+  const jobStatus = run.job?.status
+  useEffect(() => {
+    if (run.phase !== "idle") void refresh()
+  }, [run.phase, jobStatus, refresh])
+  const onlineWord = serving?.state === "on" ? "→ 바로 결과가 나옵니다" : "→ 모델을 켠 뒤 결과가 나옵니다"
+
+  const contract = result.ok ? result.contract : null
+  const inputs = useMemo(() => contract?.inputs ?? [], [contract])
+  const [rows, setRows] = useState<TextRow[]>(() => [emptyRow(inputs)])
+  const [tab, setTab] = useState<string>("table")
+  const [jsonText, setJsonText] = useState("[]")
+  const [jsonError, setJsonError] = useState<string | null>(null)
+  const [submitted, setSubmitted] = useState(false)
+  // 실행을 누른 순간의 입력. 나중에 입력을 고쳐도 이미 나온 결과 옆의 값은 바뀌지 않는다.
+  const [sent, setSent] = useState<{ rows: Record<string, unknown>[]; outOfRange?: number[]; file?: File | null } | null>(null)
+  // 파일 칸의 파일. 글자 줄과 따로 둔다.
+  const [files, setFiles] = useState<Record<string, File | null>>({})
+
+  const busy = run.phase === "uploading" || run.phase === "sending" || run.phase === "waiting" || run.phase === "job"
+  const checked = useMemo(() => checkRows(inputs, rows), [inputs, rows])
+  // JSON 탭은 진행 알림마다 다시 그려진다. 글자가 바뀔 때만 읽고 세도록 묶어 둔다.
+  const jsonStats = useMemo(() => (tab === "json" ? jsonBodyStats(jsonText) : null), [tab, jsonText])
+  const turnOff = async () => {
+    const r = await sleep()
+    if (r && r.kind === "ok") toast.info("모델을 끄는 중입니다")
+    else if (r) toast.error(r.message)
+  }
+
+  const header = (
+    <Card size="sm">
+      <CardContent className="flex flex-col gap-4 py-1 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Badge variant="outline">추론</Badge>
+            {binding ? <Badge variant="secondary" className="font-mono">버전 번호 {binding.versionId}</Badge> : null}
+          </div>
+          <h1 className="text-balance text-2xl font-semibold tracking-tight">{model.name}</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            {contract ? `입력 ${contract.inputs.length}칸 · 출력 ${contract.outputs.length}칸 · ` : ""}입력 정보 출처: AAS
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <ServingStatus serving={serving} loadError={loadError} connected={binding !== null} />
+          <Button variant="outline" nativeButton={false} render={<Link href={`/models/${model.id}`} />}>
+            모델 상세
+          </Button>
+          <Button variant="destructive" onClick={() => void turnOff()} disabled={!binding || serving?.state !== "on"}>
+            <Power />
+            모델 끄기
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  )
+
+  const root = (children: React.ReactNode) => (
+    <div
+      className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 md:px-8"
+      data-testid="inference-workbench"
+      data-version-id={binding?.versionId ?? ""}
+    >
+      {header}
+      {children}
+    </div>
+  )
+
+  if (!result.ok || !contract) return root(<ContractBlocked problems={result.ok ? [] : result.problems} />)
+
+  const hasFile = inputs.some(isFileField)
+  const plan = filePlan(inputs)
+  const chosen = plan.kind === "single" ? (files[plan.field.name] ?? null) : null
+  const filledOthers = plan.kind === "single" ? plan.others.filter((n) => (rows[0]?.[n] ?? "").trim() !== "") : []
+  const formatBad = plan.kind === "single" && chosen !== null && !checkFileFormat(plan.field, chosen).ok
+  // 크기 안내는 보내는 값의 글자 수로 센다. 어느 길로 갈지는 DE 가 정하고, 화면은 상한을 알 때만 보내기 전에 막는다.
+  const hintRows = tab === "json" ? (jsonStats ? jsonStats.rows : null) : checked.rows.length
+  const hintBytes = tab === "json" ? (jsonStats ? jsonStats.bytes : 0) : checked.bytes
+  const verdict = sizeVerdict(hintBytes, limits)
+  const fileCheck = chosen ? fileVerdict(chosen.size, limits) : null
+  const tooLarge = !hasFile && verdict.route === "blocked" ? verdict : null
+  const fileTooLarge = fileCheck && fileCheck.route === "blocked" ? fileCheck : null
+  const reason = !binding
+    ? "DE 에 연결되지 않은 모델입니다."
+    : plan.kind === "blocked"
+      ? plan.reason
+      : filledOthers.length > 0
+        ? `DE 는 지금 파일 하나만 받아서 ${filledOthers.join(", ")} 값은 보낼 수 없습니다. 비워 주세요.`
+        : formatBad
+          ? "고른 파일의 형식이 맞지 않아 실행할 수 없습니다."
+          : fileTooLarge && chosen
+            ? `고른 파일이 ${formatBytes(chosen.size)} 로 큰 추론 상한 ${formatBytes(fileTooLarge.limit)} 을 넘어 보낼 수 없습니다.`
+            : tooLarge
+              ? blockedMessage(hintBytes, tooLarge.limit)
+              : null
+  const fileMissing = submitted && plan.kind === "single" && !chosen ? [plan.field.name] : []
+  const disabled = busy
+
+  const switchTab = (next: string) => {
+    if (next === "json" && tab === "table") {
+      setJsonText(rowsToJsonText(inputs, rows))
+      setJsonError(null)
+    }
+    if (next === "table" && tab === "json") {
+      const back = jsonToRows(inputs, jsonText)
+      if (back) setRows(back)
+    }
+    setTab(next)
+  }
+
+  const onRun = () => {
+    if (reason || busy) return
+    setSubmitted(true)
+    if (plan.kind === "single") {
+      if (!chosen) return
+      const fileRows = [{ [plan.field.name]: chosen.name }]
+      setSent({ rows: fileRows, file: chosen })
+      void run.runFile(chosen, fileRows)
+      return
+    }
+    if (tab === "json") {
+      const p = parseJsonRows(jsonText)
+      if (!p.ok) {
+        setJsonError(p.message)
+        return
+      }
+      setJsonError(null)
+      setSent({ rows: p.rows })
+      run.run(p.rows)
+      return
+    }
+    if (checked.errors.length > 0) return
+    setSent({ rows: checked.rows, outOfRange: [...new Set(checked.notices.map((n) => n.row))] })
+    run.run(checked.rows)
+  }
+
+  const label = isTableContract(contract) ? "표 입력" : "입력"
+
+  return (
+    <TooltipProvider>
+      {root(
+        <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+          <Card className="min-w-0">
+            <CardContent className="flex min-w-0 flex-col gap-4 py-4">
+              <h2 className="text-base font-semibold">입력</h2>
+              <Tabs value={tab} onValueChange={switchTab} className="gap-3">
+                <TabsList>
+                  <TabsTrigger value="table">직접 입력</TabsTrigger>
+                  {hasFile ? null : <TabsTrigger value="json">JSON</TabsTrigger>}
+                </TabsList>
+                <TabsContent value="table">
+                  <InputForm
+                    contract={contract}
+                    rows={rows}
+                    onRowsChange={setRows}
+                    errors={submitted ? checked.errors : []}
+                    notices={checked.notices}
+                    sampleRows={sampleRows}
+                    disabled={disabled}
+                    files={files}
+                    onFileChange={(name, file) => setFiles((prev) => ({ ...prev, [name]: file }))}
+                    fileMissing={fileMissing}
+                  />
+                </TabsContent>
+                <TabsContent value="json" className="flex flex-col gap-2">
+                  <Textarea
+                    className="min-h-56 font-mono"
+                    aria-label="입력 JSON"
+                    value={jsonText}
+                    onChange={(e) => {
+                      setJsonText(e.target.value)
+                      setJsonError(null)
+                    }}
+                  />
+                  {jsonError ? (
+                    <p role="alert" data-testid="json-error" className="text-xs text-destructive">
+                      {jsonError}
+                    </p>
+                  ) : null}
+                </TabsContent>
+              </Tabs>
+
+              {hintRows !== null && !hasFile ? (
+                <p className="text-sm text-muted-foreground" data-testid="size-hint">
+                  {label} {hintRows}줄 · {formatBytes(hintBytes)} {verdict.route === "blocked"
+                    ? `→ 너무 큽니다(상한 ${formatBytes(verdict.limit)}). 보내지 않습니다`
+                    : verdict.route === "online"
+                      ? onlineWord
+                      : "→ 큰 추론으로 넘어갑니다"}
+                </p>
+              ) : null}
+
+              {hasFile && chosen && fileCheck && fileCheck.route !== "blocked" ? (
+                <p className="text-sm text-muted-foreground" data-testid="file-size-hint">
+                  파일 {formatBytes(chosen.size)} {fileCheck.route === "online" ? onlineWord : "→ 큰 추론으로 넘어갑니다"}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Button onClick={onRun} disabled={!!reason || busy}>
+                  <Play />
+                  추론 실행
+                </Button>
+                {reason ? (
+                  <p className="text-sm text-muted-foreground" data-testid="run-disabled-reason">
+                    {reason}
+                  </p>
+                ) : null}
+              </div>
+
+              {result.notes.length > 0 ? (
+                <details className="rounded-lg border border-border px-3 py-2 text-sm" data-testid="contract-notes">
+                  <summary className="cursor-pointer font-medium">AAS 확인 {result.notes.length}건</summary>
+                  <ul className="mt-2 flex flex-col gap-1.5">
+                    {result.notes.map((n, i) => (
+                      <li key={`${n.path}-${i}`}>
+                        <span className="break-all font-mono text-xs">{n.path}</span>
+                        <span className="block text-muted-foreground">{n.message}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card className="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+            <CardContent className="flex min-w-0 flex-col gap-4 py-4">
+              <h2 className="text-base font-semibold">결과</h2>
+              <ResultPanel run={run} contract={contract} versionId={versionId} sent={sent} />
+            </CardContent>
+          </Card>
+        </div>,
+      )}
+    </TooltipProvider>
+  )
+}

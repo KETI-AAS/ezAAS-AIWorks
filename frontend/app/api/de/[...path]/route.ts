@@ -1,0 +1,92 @@
+import { deApiUrl, deDevActorUserId } from "@/lib/de/config"
+import { readBodyLimited } from "@/lib/de/relay-body"
+
+export const dynamic = "force-dynamic"
+export const runtime = "nodejs"
+
+const ALLOWED: { method: string; pattern: RegExp }[] = [
+  { method: "GET", pattern: /^healthz$/ },
+  { method: "GET", pattern: /^model-versions\/\d+$/ },
+  { method: "GET", pattern: /^model-versions\/\d+\/events$/ },
+  { method: "POST", pattern: /^model-versions\/\d+\/(wake|sleep|predict|predict-file)$/ },
+  { method: "GET", pattern: /^model-versions\/\d+\/input-contract$/ },
+  { method: "GET", pattern: /^model-versions\/\d+\/inference-results$/ },
+  { method: "GET", pattern: /^inference-results\/\d+$/ },
+  { method: "GET", pattern: /^inference-jobs\/\d+$/ },
+  { method: "GET", pattern: /^inference-jobs\/\d+\/(events|result)$/ },
+  { method: "POST", pattern: /^inference-jobs\/\d+\/cancel$/ },
+  { method: "POST", pattern: /^train-runs\/\d+\/cancel$/ },
+]
+
+// 브라우저 값 중 이것만 넘긴다. X-Actor-User-Id 는 서버 설정값으로만 붙인다.
+const FORWARD_REQUEST_HEADERS = ["content-type", "last-event-id", "x-trace-id", "idempotency-key"]
+
+function errorResponse(
+  status: number,
+  code: string,
+  message: string,
+  retryable: boolean,
+  extra: Record<string, string> = {},
+): Response {
+  return Response.json(
+    { error: { code, message, retryable } },
+    { status, headers: { "Cache-Control": "no-store", ...extra } },
+  )
+}
+
+
+type Ctx = { params: Promise<{ path: string[] }> }
+
+async function relay(request: Request, ctx: Ctx): Promise<Response> {
+  const { path } = await ctx.params
+  const joined = path.join("/")
+  const method = request.method.toUpperCase()
+
+  if (!ALLOWED.some((a) => a.method === method && a.pattern.test(joined))) {
+    return errorResponse(404, "relay.not_allowed", "중계가 허용하지 않는 경로다", false)
+  }
+
+  const headers = new Headers()
+  for (const name of FORWARD_REQUEST_HEADERS) {
+    const v = request.headers.get(name)
+    if (v) headers.set(name, v)
+  }
+  // 압축을 풀었다 다시 모으지 않도록 평문으로 받는다.
+  headers.set("accept-encoding", "identity")
+  const actor = deDevActorUserId()
+  if (actor) headers.set("x-actor-user-id", actor)
+
+  try {
+    // 본문은 DE 로 넘기기 전에 상한을 본다. 통째로 메모리에 올리기 전에 막는다.
+    let body: Uint8Array<ArrayBuffer> | undefined
+    if (method !== "GET") {
+      const read = await readBodyLimited(request)
+      if (!read.ok) return errorResponse(413, "request.too_large", "입력이 너무 크다(25 MB 초과). 나눠서 보낸다.", false)
+      body = read.body
+    }
+    const upstream = await fetch(`${deApiUrl()}/${joined}${new URL(request.url).search}`, {
+      method,
+      headers,
+      body,
+      signal: request.signal,
+      cache: "no-store",
+    })
+
+    const out = new Headers()
+    for (const name of ["content-type", "retry-after"]) {
+      const v = upstream.headers.get(name)
+      if (v) out.set(name, v)
+    }
+    if (upstream.headers.get("content-type")?.includes("text/event-stream")) {
+      out.set("Cache-Control", "no-cache, no-transform")
+      out.set("X-Accel-Buffering", "no")
+    }
+    return new Response(upstream.body, { status: upstream.status, headers: out })
+  } catch {
+    return errorResponse(503, "relay.de_unreachable", "DE 에 닿지 못했다", true, {
+      "Retry-After": "5",
+    })
+  }
+}
+
+export { relay as GET, relay as POST }

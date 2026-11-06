@@ -16,7 +16,6 @@ import {
   GitBranch,
   History,
   Mail,
-  LoaderCircle,
   Rocket,
   Server,
   ShieldCheck,
@@ -36,10 +35,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
 import { TaskBadge } from "@/components/registry/task-badge"
-import { useModelValidation } from "@/hooks/use-model-validation"
 import { buildModelAasEnv } from "@/lib/aas/mock-aas"
-import { getDataset, getTaskThumbnail, type Model, type TreeNode } from "@/lib/registry-data"
+import { getDataset, getTaskThumbnail, metricText, type Model, type TreeNode } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
+import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
 
 function inputDataType(task: Model["task"]): string {
   switch (task) {
@@ -193,10 +192,12 @@ function Lineage({ root }: { root: TreeNode }) {
   )
 }
 
-export function ModelDetail({ model }: { model: Model }) {
-  const modelValidation = useModelValidation(model.id)
-  const isModelValidating = modelValidation?.status === "validating"
-  const isModelInvalid = modelValidation?.status === "invalid"
+// 추론 화면으로 들어갈 수 있는지. 서버 페이지가 AAS 계약과 DE 연결을 보고 정한다.
+export type { InferenceEntry }
+
+export function ModelDetail({ model, inference }: { model: Model; inference: InferenceEntry }) {
+  const inferenceReady = inference.state === "ready"
+  const inferenceReason = inferenceReasonOf(inference) ?? undefined
   const dataset = getDataset(model.datasetId)
   const inputExample = dataset?.sampleImages?.[0] ?? dataset?.image ?? model.image
   const inputShape = model.inputs[0]?.shape ?? "—"
@@ -266,9 +267,12 @@ export function ModelDetail({ model }: { model: Model }) {
         badges={
           <>
             <TaskBadge task={model.task} />
-            <Badge className={cn("gap-1 border-primary/20 bg-primary/10 text-primary", isModelInvalid && "border-destructive/20 bg-destructive/10 text-destructive")}>
-              {isModelValidating ? <LoaderCircle className="size-3 animate-spin" /> : isModelInvalid ? <ShieldAlert className="size-3" /> : <ShieldCheck className="size-3" />}
-              {isModelValidating ? "추론 가능 여부 확인 중" : isModelInvalid ? "추론 준비 실패" : "추론 가능"}
+            <Badge
+              title={inferenceReason}
+              className={cn("gap-1 border-primary/20 bg-primary/10 text-primary", !inferenceReady && "border-destructive/20 bg-destructive/10 text-destructive")}
+            >
+              {inferenceReady ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3" />}
+              {inferenceReady ? "추론 가능" : "추론 준비 안 됨"}
             </Badge>
           </>
         }
@@ -278,8 +282,8 @@ export function ModelDetail({ model }: { model: Model }) {
           icon: Rocket,
           href: `/models/${model.id}/deploy`,
           newTab: true,
-          disabled: isModelValidating || isModelInvalid,
-          disabledReason: isModelValidating ? "추론 가능 여부를 확인하고 있습니다." : isModelInvalid ? modelValidation?.message : undefined,
+          disabled: !inferenceReady,
+          disabledReason: inferenceReason,
         }}
         actions={
           <AasActions
@@ -364,7 +368,7 @@ export function ModelDetail({ model }: { model: Model }) {
                         </span>
 
                         <span className="mt-2 text-2xl font-semibold tabular-nums text-primary">
-                          {m.value}%
+                          {metricText(model, m.value)}
                         </span>
                       </div>
                     ))}
@@ -696,7 +700,7 @@ export function ModelDetail({ model }: { model: Model }) {
                         </div>
 
                         <div className="shrink-0 text-2xl font-semibold tabular-nums text-primary">
-                          {metric.value}%
+                          {metricText(model, metric.value)}
                         </div>
                       </div>
                     ))}

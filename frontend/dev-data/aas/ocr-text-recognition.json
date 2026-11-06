@@ -1,0 +1,31 @@
+{
+  "modelType": "Submodel",
+  "idShort": "InferenceInterface",
+  "id": "urn:dev:inference-interface:ocr-text-recognition",
+  "description": [
+    {
+      "language": "ko",
+      "text": "개발용 예시이며 실제 AAS 가 아니다. 입력에 dtype 이 없고 Outputs 목록도 없는 일부러 불완전한 파일로, 추론이 막힌 상태를 보이기 위해 있다."
+    }
+  ],
+  "submodelElements": [
+    {
+      "modelType": "SubmodelElementList",
+      "idShort": "Inputs",
+      "typeValueListElement": "SubmodelElementCollection",
+      "value": [
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "image"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

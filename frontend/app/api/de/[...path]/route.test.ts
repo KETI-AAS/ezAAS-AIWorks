@@ -1,0 +1,175 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+
+import { GET, POST } from "./route"
+
+const fetchMock = vi.fn()
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock)
+  vi.stubEnv("DE_API_URL", "http://de.test:8000")
+  vi.stubEnv("DE_DEV_ACTOR_USER_ID", "42")
+})
+afterEach(() => {
+  fetchMock.mockReset()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+const ctx = (p: string) => ({ params: Promise.resolve({ path: p.split("/") }) })
+
+test("허용 밖 경로 · 메서드는 relay.not_allowed 404 이고 DE 를 부르지 않는다", async () => {
+  for (const [fn, p, m] of [
+    [GET, "inference-jobs/abc", "GET"],
+    [GET, "inference-jobs/1/cancel", "GET"],
+    [POST, "inference-results/1", "POST"],
+    [POST, "model-versions/1/input-contract", "POST"],
+    [GET, "model-versions/abc", "GET"],
+    [GET, "model-versions/1/predict", "GET"],
+    [POST, "model-versions/1/prepare", "POST"],
+  ] as const) {
+    const res = await fn(new Request(`http://x/api/de/${p}`, { method: m }), ctx(p))
+    expect(res.status).toBe(404)
+    expect((await res.json()).error).toMatchObject({ code: "relay.not_allowed", retryable: false })
+  }
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test("브라우저의 X-Actor-User-Id 를 버리고 서버값을 붙이며, 허용 머리글만 넘긴다", async () => {
+  fetchMock.mockResolvedValue(Response.json({ result_id: 1, predictions: [] }))
+  const req = new Request("http://x/api/de/model-versions/1/predict", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Actor-User-Id": "999",
+      "X-Trace-Id": "t-1",
+      Cookie: "secret=1",
+    },
+    body: '{"rows":[]}',
+  })
+  const res = await POST(req, ctx("model-versions/1/predict"))
+  expect(res.status).toBe(200)
+  const [url, init] = fetchMock.mock.calls[0]
+  expect(url).toBe("http://de.test:8000/model-versions/1/predict")
+  const h = init.headers as Headers
+  expect(h.get("x-actor-user-id")).toBe("42")
+  expect(h.get("x-trace-id")).toBe("t-1")
+  expect(h.get("content-type")).toBe("application/json")
+  expect(h.get("cookie")).toBeNull()
+})
+
+test("서버값이 없으면 브라우저 값도 붙이지 않는다", async () => {
+  vi.stubEnv("DE_DEV_ACTOR_USER_ID", "")
+  fetchMock.mockResolvedValue(Response.json({}))
+  await GET(new Request("http://x/api/de/healthz", { headers: { "X-Actor-User-Id": "999" } }), ctx("healthz"))
+  expect((fetchMock.mock.calls[0][1].headers as Headers).has("x-actor-user-id")).toBe(false)
+})
+
+test("SSE 는 본문 스트림 그대로, 상태 · Retry-After 를 넘기고 버퍼 방지 머리글을 붙인다", async () => {
+  const body = new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode("event: state\n\n")) })
+  fetchMock.mockResolvedValue(
+    new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream", "Retry-After": "3" } }),
+  )
+  const ac = new AbortController()
+  const res = await GET(
+    new Request("http://x/api/de/model-versions/1/events", { headers: { "Last-Event-ID": "40" }, signal: ac.signal }),
+    ctx("model-versions/1/events"),
+  )
+  expect(res.body).toBe(body)
+  expect(res.headers.get("Cache-Control")).toBe("no-cache, no-transform")
+  expect(res.headers.get("X-Accel-Buffering")).toBe("no")
+  expect(res.headers.get("Retry-After")).toBe("3")
+  const init = fetchMock.mock.calls[0][1]
+  expect((init.headers as Headers).get("last-event-id")).toBe("40")
+  ac.abort()
+  expect((init.signal as AbortSignal).aborted).toBe(true)
+})
+
+test("DE 에 닿지 못하면 503 + Retry-After 5 + relay.de_unreachable", async () => {
+  fetchMock.mockRejectedValue(new TypeError("fetch failed"))
+  const res = await GET(new Request("http://x/api/de/healthz"), ctx("healthz"))
+  expect(res.status).toBe(503)
+  expect(res.headers.get("Retry-After")).toBe("5")
+  expect((await res.json()).error).toMatchObject({ code: "relay.de_unreachable", retryable: true })
+})
+
+test("큰 추론 · 이력 경로를 열고, 질의문과 Idempotency-Key 를 DE 로 넘긴다", async () => {
+  fetchMock.mockImplementation(async () => Response.json({}))
+  for (const [fn, p, m] of [
+    [GET, "inference-jobs/1", "GET"],
+    [GET, "inference-jobs/1/events", "GET"],
+    [GET, "inference-jobs/1/result", "GET"],
+    [POST, "inference-jobs/1/cancel", "POST"],
+    [GET, "inference-results/9", "GET"],
+    [GET, "model-versions/1/input-contract", "GET"],
+  ] as const) {
+    const res = await fn(new Request(`http://x/api/de/${p}`, { method: m }), ctx(p))
+    expect(res.status).toBe(200)
+  }
+  fetchMock.mockClear()
+  await GET(
+    new Request("http://x/api/de/model-versions/1/inference-results?limit=20&before=71"),
+    ctx("model-versions/1/inference-results"),
+  )
+  expect(fetchMock.mock.calls[0][0]).toBe("http://de.test:8000/model-versions/1/inference-results?limit=20&before=71")
+  await POST(
+    new Request("http://x/api/de/model-versions/1/predict", { method: "POST", headers: { "Idempotency-Key": "k-1" }, body: "{}" }),
+    ctx("model-versions/1/predict"),
+  )
+  expect((fetchMock.mock.calls[1][1].headers as Headers).get("idempotency-key")).toBe("k-1")
+})
+
+const MB = 1024 * 1024
+
+test("Content-Length 가 상한(26 MB)을 넘으면 본문을 읽지 않고 413 request.too_large 로 거절한다", async () => {
+  const arrayBuffer = vi.fn(async () => new ArrayBuffer(0))
+  const getReader = vi.fn()
+  const fake = {
+    method: "POST",
+    url: "http://x/api/de/model-versions/1/predict",
+    headers: new Headers({ "content-length": String(27 * MB) }),
+    body: { getReader },
+    arrayBuffer,
+    signal: new AbortController().signal,
+  } as unknown as Request
+  const res = await POST(fake, ctx("model-versions/1/predict"))
+  expect(res.status).toBe(413)
+  expect((await res.json()).error).toMatchObject({ code: "request.too_large", retryable: false })
+  expect(getReader).not.toHaveBeenCalled()
+  expect(arrayBuffer).not.toHaveBeenCalled()
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test("Content-Length 가 없어도 읽는 동안 세어 상한을 넘으면 거기서 멈추고 DE 를 부르지 않는다", async () => {
+  let pulled = 0
+  const chunk = new Uint8Array(MB)
+  const stream = new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (pulled >= 40) return c.close()
+      pulled += 1
+      c.enqueue(chunk)
+    },
+  })
+  const req = new Request("http://x/api/de/model-versions/1/predict", {
+    method: "POST",
+    body: stream,
+    duplex: "half",
+  } as RequestInit)
+  expect(req.headers.get("content-length")).toBeNull()
+  const res = await POST(req, ctx("model-versions/1/predict"))
+  expect(res.status).toBe(413)
+  expect((await res.json()).error.code).toBe("request.too_large")
+  expect(pulled).toBeLessThan(40)
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test("상한 안의 본문은 그대로 DE 로 넘어간다", async () => {
+  fetchMock.mockResolvedValue(Response.json({}))
+  const payload = JSON.stringify({ rows: [{ a: 1 }] })
+  const res = await POST(
+    new Request("http://x/api/de/model-versions/1/predict", { method: "POST", body: payload }),
+    ctx("model-versions/1/predict"),
+  )
+  expect(res.status).toBe(200)
+  const sent = fetchMock.mock.calls[0][1].body as Uint8Array
+  expect(new TextDecoder().decode(sent)).toBe(payload)
+})

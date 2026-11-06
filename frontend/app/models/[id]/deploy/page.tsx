@@ -1,12 +1,15 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
-import { ModelDeployWorkbench } from "@/components/model/model-deploy-workbench"
-import { getDataset, getModel, models } from "@/lib/registry-data"
+import { InferenceWorkbench } from "@/components/inference/inference-workbench"
+import { bindingFor } from "@/lib/de/bindings"
+import { loadContract } from "@/lib/inference/contract-source"
+import { SAMPLE_NOTES } from "@/lib/inference/sample-notes"
+import { loadSampleRows } from "@/lib/inference/sample-source"
+import { getModel } from "@/lib/registry-data"
 
-export function generateStaticParams() {
-  return models.map((model) => ({ id: model.id }))
-}
+// 연결 값(DE_BINDINGS)과 AAS 계약을 요청 때 읽는다. 빌드 때 고정하면 안 된다.
+export const dynamic = "force-dynamic"
 
 export async function generateMetadata({
   params,
@@ -33,8 +36,17 @@ export default async function ModelDeployPage({
   const model = getModel(id)
 
   if (!model) notFound()
-  const dataset = getDataset(model.datasetId)
-  if (!dataset) notFound()
+  const contract = await loadContract(id)
 
-  return <ModelDeployWorkbench model={model} dataset={dataset} />
+  const rows = contract.ok ? await loadSampleRows(id, contract.contract.inputs) : null
+  const sampleRows = rows ? { rows, note: SAMPLE_NOTES[id] ?? "" } : null
+
+  return (
+    <InferenceWorkbench
+      model={{ id: model.id, name: model.name }}
+      binding={bindingFor(id)}
+      contract={contract}
+      sampleRows={sampleRows}
+    />
+  )
 }

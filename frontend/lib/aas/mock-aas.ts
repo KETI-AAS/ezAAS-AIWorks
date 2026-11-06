@@ -89,10 +89,15 @@ export function buildModelAasEnv(model: Model): AasEnvironment {
         mlp("Description", model.description),
       ]),
       collection("TechnicalProperties", [
-        prop("Accuracy", model.accuracy, "xs:float"),
-        prop("Precision", model.precision, "xs:float"),
-        prop("Recall", model.recall, "xs:float"),
-        prop("F1Score", model.f1, "xs:float"),
+        // 잰 값이 없으면 0 을 적지 않고 칸을 뺀다. 0 은 성능으로 읽힌다
+        ...(model.metricsMeasured === false
+          ? []
+          : [
+              prop("Accuracy", model.accuracy, "xs:float"),
+              prop("Precision", model.precision, "xs:float"),
+              prop("Recall", model.recall, "xs:float"),
+              prop("F1Score", model.f1, "xs:float"),
+            ]),
         prop("ModelFileExtension", model.modelFileExtension),
         prop("StoragePath", model.storagePath),
       ]),

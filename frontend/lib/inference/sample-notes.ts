@@ -1,0 +1,7 @@
+// 시험 데이터 불러오기 옆에 보일 설명. 모델 id 별로 둔다. 서버 · 브라우저 모두 불러올 수 있다.
+export const SAMPLE_NOTES: Record<string, string> = {
+  "predictive-maintenance": "공개 데이터 AI4I 2020 20줄",
+}
+
+// 서버가 읽은 시험 데이터와 설명을 화면에 넘기는 모양.
+export type SampleRows = { rows: Record<string, string>[]; note: string }
