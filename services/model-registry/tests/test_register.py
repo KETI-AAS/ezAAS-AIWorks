@@ -2,6 +2,7 @@
 # 진짜 DE 는 나중에 de 표시 시험이, 진짜 Hub 는 접속 정보가 온 뒤에 본다. AASX 읽기 · 명판 옮기기는 진짜 코드가 돈다.
 import json
 import shutil
+import tempfile
 import zipfile
 
 import aas_core3.jsonization as jsz
@@ -164,4 +165,21 @@ def test_머리글과_본문_검사는_Hub_저장소_DB를_부르지_않는다(a
     headers = {k: v for k, v in HEADERS.items() if k != drop} | change
     r = build(spy).post("/model-registrations", content=body, headers=headers)
     assert (r.status_code, r.json()["error"]["code"]) == (status, code)
+    assert spy.untouched()
+
+
+def test_길이_없이_흘리다_상한을_넘으면_413이고_임시_파일이_남지_않는다(api, tmp_path, monkeypatch):
+    build, _ = api
+    spy = Spy(_make_aasx(tmp_path))
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))  # main 의 mkstemp 가 여기에 만든다
+
+    def chunks():  # Content-Length 없이(chunked) 200 바이트 — 상한 100 은 흘리는 도중에만 걸린다
+        for _ in range(5):
+            yield b"x" * 40
+
+    r = build(spy).post("/model-registrations", content=chunks(), headers=HEADERS)
+    assert (r.status_code, r.json()["error"]["code"]) == (413, "registration.too_large")
+    assert list(scratch.iterdir()) == []
     assert spy.untouched()
