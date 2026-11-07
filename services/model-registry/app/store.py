@@ -1,10 +1,17 @@
-# input-files/app/store.py 와 같은 꼴(거울). boto3 는 이 파일에서만 import 한다.
+# input-files/app/store.py 와 같은 꼴에 오류만 StoreUnavailable 로 바꿨다. boto3 는 이 파일에서만 import 한다.
 # 객체 저장소(S3 호환) 접근. path 스타일 + s3v4. 버킷은 첫 사용 때 한 번 확인한다.
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from .settings import Settings
+
+
+class StoreUnavailable(Exception):
+    """저장소에 닿지 못함(boto · 네트워크 · 파일). 글에는 예외 형 이름만 담는다.
+
+    input-files 와 다른 점: 저장소 오류를 이 형 하나로 바꿔, 등록 순서가 이것만 잡게 한다(코드 버그를 503 으로 숨기지 않는다).
+    """
 
 
 class ObjectStore:
@@ -44,15 +51,20 @@ class ObjectStore:
         self._ready = True
 
     def exists(self, key: str) -> bool:
-        self.ensure_bucket()
         try:
+            self.ensure_bucket()
             self._c.head_object(Bucket=self._bucket, Key=key)
             return True
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
                 return False
-            raise
+            raise StoreUnavailable(type(e).__name__) from None
+        except (BotoCoreError, OSError) as e:
+            raise StoreUnavailable(type(e).__name__) from None
 
     def upload(self, path: str, key: str, content_type: str) -> None:
-        self.ensure_bucket()
-        self._c.upload_file(path, self._bucket, key, ExtraArgs={"ContentType": content_type})
+        try:
+            self.ensure_bucket()
+            self._c.upload_file(path, self._bucket, key, ExtraArgs={"ContentType": content_type})
+        except (ClientError, BotoCoreError, OSError) as e:
+            raise StoreUnavailable(type(e).__name__) from None

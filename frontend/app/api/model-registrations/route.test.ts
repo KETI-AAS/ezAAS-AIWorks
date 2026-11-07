@@ -1,0 +1,63 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+
+import { POST } from "./route"
+
+const fetchMock = vi.fn()
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock)
+  vi.stubEnv("REGISTRY_MODEL_REGISTRY_URL", "http://registry.test:8102")
+  vi.stubEnv("DE_DEV_ACTOR_USER_ID", "42")
+})
+afterEach(() => {
+  fetchMock.mockReset()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+test("브라우저의 X-Actor-User-Id 를 버리고 서버값을 붙이며 허용 머리글만 넘긴다", async () => {
+  fetchMock.mockResolvedValue(Response.json({ ai_model_id: 1 }, { status: 201 }))
+  const req = new Request("http://x/api/model-registrations", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/zip",
+      "X-File-Name": "m.zip",
+      "X-Hub-Instance-Key": "inst-1",
+      "X-Model-Name": "name",
+      "X-Task-Type": "classification",
+      "X-Python-Version": "3.12",
+      "X-Actor-User-Id": "999",
+      Cookie: "s=1",
+    },
+    body: "abc",
+  })
+  await POST(req)
+  const [url, init] = fetchMock.mock.calls[0]
+  expect(url).toBe("http://registry.test:8102/model-registrations")
+  const h = init.headers as Headers
+  expect(h.get("x-actor-user-id")).toBe("42")
+  expect(h.get("x-hub-instance-key")).toBe("inst-1")
+  expect(h.get("x-model-name")).toBe("name")
+  expect(h.get("x-task-type")).toBe("classification")
+  expect(h.get("x-python-version")).toBe("3.12")
+  expect(h.get("x-file-name")).toBe("m.zip")
+  expect(h.get("cookie")).toBeNull()
+  expect(init.duplex).toBe("half")
+})
+
+test("서비스의 상태와 본문을 그대로 돌려준다", async () => {
+  fetchMock.mockResolvedValue(
+    Response.json({ error: { code: "registration.nameplate_missing", message: "m", retryable: false } }, { status: 422 }),
+  )
+  const res = await POST(new Request("http://x/api/model-registrations", { method: "POST", body: "a" }))
+  expect(res.status).toBe(422)
+  expect((await res.json()).error.code).toBe("registration.nameplate_missing")
+})
+
+test("서비스에 닿지 못하면 503 registration.service_unreachable 과 Retry-After", async () => {
+  fetchMock.mockRejectedValue(new TypeError("fetch failed"))
+  const res = await POST(new Request("http://x/api/model-registrations", { method: "POST", body: "a" }))
+  expect(res.status).toBe(503)
+  expect(res.headers.get("retry-after")).toBe("5")
+  expect((await res.json()).error).toMatchObject({ code: "registration.service_unreachable", retryable: true })
+})

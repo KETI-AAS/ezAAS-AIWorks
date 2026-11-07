@@ -1,6 +1,6 @@
 # model-registry
 
-모델 묶음과 Hub 의 AASX 를 받아 행을 만들고 DE 띄우기 준비를 부른다. 지금은 부품까지다(AASX 읽기 · 명판 옮기기 · 한 트랜잭션 행 쓰기). HTTP 등록 경로 · DE 부르기 · Hub 받기는 아직 없다.
+모델 묶음과 Hub 의 AASX 를 받아 행을 만들고 DE 띄우기 준비를 부른다. 등록 경로 · DE 부르기까지 있다. Hub 받기는 접속 정보가 올 때까지 `hub_not_configured` 로 실패한다.
 
 ## 파일
 
@@ -13,7 +13,9 @@
 | `app/aasx.py` | AASX → AAS JSON(`read_environment`). zip 을 디스크에 풀지 않고, 원본 AAS 를 고치지 않는다. 셸의 administration 판 → `version_label` |
 | `app/nameplate.py` | 명판(AINAMEPLATE) 일곱 컬렉션 → 일곱 칸(`extract`), URIOfTheProduct(`product_uri`) |
 | `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`). psycopg 는 이 파일에만 |
-| `app/main.py` | `GET /health`, 오류 → `{"error":{...}}` 바꾸기 |
+| `app/de.py` | DE 띄우기 준비 부르기(`prepare`). httpx 는 이 파일에만. 던지지 않고 `PrepareResult` 로 돌려준다 |
+| `app/register.py` | 등록 순서(어댑터를 `Deps` 로 받는다). FastAPI 를 모른다 |
+| `app/main.py` | 경로 · 머리글 읽기 · 본문 흘리기 · 오류 → `{"error":{...}}` 바꾸기 |
 | `tests/` | 단위 시험 |
 | `tests/integration/` | 시험 PG 에 붙는 통합 시험(`pg` 표시) |
 
@@ -33,12 +35,59 @@
 | `REGISTRY_HUB_URL` | Hub 주소. 비면 Hub 미설정 — 등록은 hub_not_configured 로 실패 | 빈 값 |
 | `REGISTRY_MODEL_MAX_BYTES` | 모델 묶음 상한 | 500,000,000 바이트 |
 
+## 경로
+
+| 경로 | 하는 일 | 성공 |
+|---|---|---|
+| `GET /health` | 살아 있는지 | 200 |
+| `POST /model-registrations` | 본문 = 모델 묶음 zip 그대로. 등록 한 번 | 201 |
+| `POST /model-registrations/{version_id}/prepare` | DE 띄우기 준비를 다시 부른다 | 202(DE 응답 그대로) |
+
+DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE 의 오류 본문을 그대로 돌려준다.
+
+### 머리글 (`POST /model-registrations`)
+
+| 머리글 | 필수 | 규칙 |
+|---|---|---|
+| `X-Actor-User-Id` | 예 | 양의 정수. 아니면 400 `bad_actor` (다시 부르기도 같다) |
+| `X-Hub-Instance-Key` | 예 | 비어 있지 않은 글자. 아니면 400 `bad_request` |
+| `X-Model-Name` | 예 | URI 인코딩된 UTF-8. 제어 문자 제거 · 255자까지. 비면 400 `bad_request` |
+| `X-Task-Type` | 예 | 위와 같다 |
+| `X-Python-Version` | 아니오 | 있으면 `3.<숫자>` 꼴. 아니면 400 `bad_request`. 있으면 `details._registry.python_version` 에 `{"value","source":"screen"}` 로 둔다 |
+| `X-File-Name` | 아니오 | 묶음 파일 이름. 정리 뒤 비면 `model.zip` |
+
+### 응답 201
+
+`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소).
+
+`prepare_error` 는 행이 이미 써진 뒤 DE 준비가 실패했다는 뜻이다. 행은 남는다. `code` 가 `registration.de_unreachable` 이면 DE 에 닿지 못한 것(`status` 는 null), `registration.de_rejected` 이면 DE 가 202 가 아닌 `status` 로 답한 것이다. 둘 다 다시 부르기 경로로 재시도한다.
+
+### 등록 순서
+
+1. 본문을 임시 파일로 흘리며 SHA-256 과 크기를 센다(상한 · 빈 본문 검사).
+2. Hub 에서 AASX 를 받는다(`hub.fetch_aasx`).
+3. AASX 를 읽고(`aasx.read_environment`) 명판을 옮긴다(`nameplate.extract` · `product_uri`).
+4. 파이썬 판이 있으면 `details._registry` 에 복사해 붙인다(AAS 가 준 키는 고치지 않는다).
+5. 묶음과 AASX 를 `sha256/<hex>` 키로, 없을 때만 저장소에 올린다.
+6. 행을 한 트랜잭션에 쓴다(`db.register_rows`).
+7. DE 띄우기 준비를 부른다. 실패해도 던지지 않고 응답에 `prepare_error` 로 싣는다.
+
+1~4 에서 실패하면 아무것도 올리지 않고 행도 없다. 임시 파일과 받은 AASX 는 언제나 지운다.
+
 ## 오류 코드
 
 오류는 `{"error":{"code","message","retryable"}}`. 재시도할 수 있는 오류에는 `Retry-After: 5`.
 
 | 코드 | 상태 | 뜻 |
 |---|---|---|
+| `registration.bad_actor` | 400 | `X-Actor-User-Id` 가 양의 정수가 아니다 |
+| `registration.bad_request` | 400 | 필수 머리글이 없거나 `X-Python-Version` 꼴이 틀렸다 |
+| `registration.empty` | 400 | 본문이 비었다 |
+| `registration.too_large` | 413 | 묶음이 `REGISTRY_MODEL_MAX_BYTES` 를 넘었다(선언된 길이 또는 흘리는 중) |
+| `registration.store_unavailable` | 503 | 객체 저장소에 닿지 못했다(재시도 가능) |
+| `registration.de_unreachable` | 503 | 다시 부르기에서 DE 에 닿지 못했다(재시도 가능). 등록에서는 `prepare_error.code` 로만 나온다 |
+| `registration.de_rejected` | DE 상태 | DE 가 202 가 아니라고 답했다. 다시 부르기는 DE 본문을 그대로 돌려주고, 등록에서는 `prepare_error.code` 로만 나온다 |
+| `registration.reserved_key` | 500 | AAS 에서 옮긴 `details` 에 예약 키 `_registry` 가 이미 있다(AAS idShort 는 `_` 로 시작할 수 없어 일어나지 않아야 한다) |
 | `registration.hub_not_configured` | 503 | Hub 접속 정보가 아직 없다(재시도 불가) |
 | `registration.aasx_invalid` | 422 | AASX 를 읽을 수 없다(zip 아님 · 위험한 항목 이름 · 크기 · 명세 부분 없음 · AAS 3.0/3.1 아님) |
 | `registration.aas_shell_count` | 422 | AAS 셸이 정확히 하나가 아니다 |
