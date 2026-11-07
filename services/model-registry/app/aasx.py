@@ -173,4 +173,19 @@ def read_environment(
     n = len(env["assetAdministrationShells"])
     if n != 1:
         raise RegistrationError(422, "registration.aas_shell_count", f"AAS 셸이 정확히 하나여야 합니다(현재 {n}개)")
-    return {"aas_version": versions.pop(), "environment": env, "shell_id": env["assetAdministrationShells"][0]["id"]}
+    shell = env["assetAdministrationShells"][0]
+    return {
+        "aas_version": versions.pop(),
+        "environment": env,
+        "shell_id": shell["id"],
+        "version_label": _version_label(shell),
+    }
+
+
+def _version_label(shell: dict) -> str:
+    """aas_instance.version_label: 셸 administration 의 version(.revision). 없으면 표의 기본값 1.0."""
+    admin = shell.get("administration") or {}
+    version, revision = admin.get("version"), admin.get("revision")
+    if not version:
+        return "1.0"
+    return f"{version}.{revision}" if revision else version

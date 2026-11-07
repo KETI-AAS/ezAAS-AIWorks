@@ -21,12 +21,13 @@ def _rels(rel_type: str, target: str) -> str:
     return f'<Relationships xmlns="{REL_NS}"><Relationship Id="r1" Type="{rel_type}" Target="{target}"/></Relationships>'
 
 
-def _env(types, shells: int = 1):
+def _env(types, shells: int = 1, admin: bool = True):
     return types.Environment(
         asset_administration_shells=[
             types.AssetAdministrationShell(
                 id=f"urn:test:shell:{i}",
                 asset_information=types.AssetInformation(asset_kind=types.AssetKind.INSTANCE),
+                administration=types.AdministrativeInformation(version="2", revision="1") if admin else None,
             )
             for i in range(shells)
         ],
@@ -34,9 +35,9 @@ def _env(types, shells: int = 1):
     )
 
 
-def _make(tmp_path, kind="xml", ver="3.0", prefix="http://admin-shell.io/aasx/relationships/", shells=1):
+def _make(tmp_path, kind="xml", ver="3.0", prefix="http://admin-shell.io/aasx/relationships/", shells=1, admin=True):
     types, xmlz, jsz = (t30, x30, j30) if ver == "3.0" else (t31, x31, j31)
-    env = _env(types, shells)
+    env = _env(types, shells, admin)
     if kind == "xml":
         body = xmlz.to_str(env).replace("<environment ", '<environment xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="a b" ', 1)
         spec = "/aasx/data.xml"
@@ -57,6 +58,7 @@ def test_AAS_3_0_XML_AASX_는_버전_셸_서브모델을_돌려준다(tmp_path):
     r = read_environment(_make(tmp_path, "xml", "3.0"))
     assert r["aas_version"] == "3.0"
     assert r["shell_id"] == "urn:test:shell:0"
+    assert r["version_label"] == "2.1"
     assert [s["id"] for s in r["environment"]["submodels"]] == ["urn:test:sm:1"]
 
 
@@ -65,10 +67,11 @@ def test_AAS_3_1_XML_은_버전_3_1_로_읽는다(tmp_path):
 
 
 def test_JSON_명세_부분과_www_관계_접두어를_함께_받는다(tmp_path):
-    p = _make(tmp_path, "json", "3.0", prefix="http://www.admin-shell.io/aasx/relationships/")
+    p = _make(tmp_path, "json", "3.0", prefix="http://www.admin-shell.io/aasx/relationships/", admin=False)
     r = read_environment(p)
     assert r["aas_version"] in ("3.0", "3.1")
     assert r["shell_id"] == "urn:test:shell:0"
+    assert r["version_label"] == "1.0"  # administration 이 없으면 표의 기본값과 같은 1.0
 
 
 @pytest.mark.parametrize("case", ["zip_아님", "점점_이름", "항목_너무_많음"])
