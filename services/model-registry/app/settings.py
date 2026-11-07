@@ -1,0 +1,50 @@
+# 환경 변수만 읽는다. 필수 값이 없으면 변수 이름만 대고 멈춘다(값은 절대 적지 않는다).
+import os
+from dataclasses import dataclass
+
+
+class MissingSetting(RuntimeError):
+    pass
+
+
+def _required(name: str) -> str:
+    v = os.environ.get(name, "").strip()
+    if not v:
+        raise MissingSetting(f"환경 변수 {name} 가 없다")
+    return v
+
+
+def _opt(name: str, default: str) -> str:
+    return os.environ.get(name, "").strip() or default
+
+
+@dataclass(frozen=True)
+class Settings:
+    s3_endpoint: str
+    s3_access_key: str
+    s3_secret_key: str
+    s3_region: str
+    bucket: str
+    db_url: str
+    de_url: str
+    hub_url: str  # 비면 Hub 미설정. 등록은 hub_not_configured 로 실패한다.
+    max_bytes: int
+
+
+def load_settings() -> Settings:
+    raw_max = os.environ.get("REGISTRY_MODEL_MAX_BYTES", "").strip()
+    try:
+        max_bytes = int(raw_max) if raw_max else 500_000_000
+    except ValueError:
+        raise MissingSetting("환경 변수 REGISTRY_MODEL_MAX_BYTES 는 정수여야 한다") from None
+    return Settings(
+        s3_endpoint=_opt("REGISTRY_S3_ENDPOINT", "http://127.0.0.1:7070"),
+        s3_access_key=_required("REGISTRY_S3_ACCESS_KEY"),
+        s3_secret_key=_required("REGISTRY_S3_SECRET_KEY"),
+        s3_region=_opt("REGISTRY_S3_REGION", "us-east-1"),
+        bucket=_opt("REGISTRY_MODEL_BUCKET", "aas-models"),
+        db_url=_required("REGISTRY_DB_URL"),
+        de_url=_opt("REGISTRY_DE_URL", "http://127.0.0.1:8000"),
+        hub_url=_opt("REGISTRY_HUB_URL", ""),
+        max_bytes=max_bytes,
+    )
