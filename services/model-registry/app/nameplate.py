@@ -68,3 +68,19 @@ def extract(environment: dict) -> dict:
         else:
             columns[col] = _convert(el, id_short, skipped)[1]
     return {"columns": columns, "skipped": skipped, "submodel_id": sm["id"]}
+
+
+PRODUCT_URI_ID_SHORT = "URIOfTheProduct"
+
+
+def product_uri(environment: dict) -> str:
+    """명판 안 URIOfTheProduct 값(ai_model.product_aas_identifier). 얕은 것부터 찾는다."""
+    level = list(_find_nameplate(environment).get("submodelElements") or [])
+    while level:
+        for el in level:
+            if el.get("idShort") == PRODUCT_URI_ID_SHORT and el.get("modelType") == "Property":
+                value = (el.get("value") or "").strip()
+                if value:
+                    return value
+        level = [c for el in level if isinstance(el.get("value"), list) for c in el["value"] if isinstance(c, dict)]
+    raise RegistrationError(422, "registration.product_uri_missing", "명판에 URIOfTheProduct 값이 없습니다")

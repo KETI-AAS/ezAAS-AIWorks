@@ -4,7 +4,7 @@ import copy
 import pytest
 
 from app.errors import RegistrationError
-from app.nameplate import extract
+from app.nameplate import extract, product_uri
 
 
 def _prop(name, value=None):
@@ -59,3 +59,12 @@ def test_지원하지_않는_요소는_빼고_경로와_함께_skipped_에_적�
     r = extract(env)
     assert r["columns"]["details"] == {"A": "1", "Sub": {}}
     assert r["skipped"] == [{"path": "Details/Sub/Limit", "modelType": "Range"}]
+
+
+def test_URIOfTheProduct_는_안쪽까지_찾고_없거나_비면_product_uri_missing():
+    nested = _env(_coll("Details", [_coll("General", [_prop("URIOfTheProduct", " urn:p:1 ")])]))
+    assert product_uri(nested) == "urn:p:1"
+    for env in (_env(_coll("Details", [])), _env(_prop("URIOfTheProduct", "  "))):
+        with pytest.raises(RegistrationError) as ei:
+            product_uri(env)
+        assert (ei.value.status, ei.value.code) == (422, "registration.product_uri_missing")
