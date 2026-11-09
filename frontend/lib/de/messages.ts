@@ -17,6 +17,16 @@ const BY_CODE: Record<string, string> = {
   "agent.container_exited": "모델 컨테이너가 끝났다. 잠시 뒤 다시 시도하면 다시 띄운다.",
   "agent.container_unhealthy": "모델 컨테이너가 상태 검사에 실패했다. 잠시 뒤 다시 시도하면 다시 띄운다.",
   "agent.container_gone": "켜져 있던 모델 컨테이너가 사라졌다. 잠시 뒤 다시 시도하면 다시 띄운다.",
+  "agent.model_fingerprint_mismatch":
+    "모델 폴더의 파일이 준비할 때와 다르거나 확인할 수 없어 컨테이너를 띄우지 않았다. 관리자에게 알린다.",
+
+  // 모델 올리기 · 시험 실행을 에이전트가 맡다가 끝난 까닭
+  "agent.build_crashed": "모델 실행 환경을 만들다가 에이전트 안에서 예기치 못한 오류가 났다. 관리자에게 알린다.",
+  "agent.build_unconfigured": "에이전트에 실행 환경을 만들 설정이 없어 만들지 않았다. 관리자에게 알린다.",
+  "agent.task_payload_invalid": "맡길 일의 내용을 읽을 수 없어 에이전트에 넘기지 않고 닫았다. 관리자에게 알린다.",
+  "agent.task_kind_unsupported": "에이전트가 맡을 수 없는 종류의 일이라 하지 않고 끝냈다. 관리자에게 알린다.",
+  "agent.shutdown_aborted": "에이전트가 멈추는 중이라 실행 환경 만들기를 끝내지 못했다. 모델을 다시 올린다.",
+  "agent.trial_crashed": "모델 시험 실행 중에 에이전트 안에서 예기치 못한 오류가 났다. 관리자에게 알린다.",
 
   "inference.composition_mismatch": "이 모델과 맞지 않는 조합이다. 선택을 다시 한다.",
   "inference.model_waking": "모델을 깨우는 중이다. 잠시 뒤 자동으로 다시 시도한다.",
@@ -39,6 +49,7 @@ const BY_CODE: Record<string, string> = {
   "inference.input_mismatch": "입력 파일이 저장소에 없거나 내용이 달라졌다. 다시 올린다.",
   "inference.input_unreadable": "입력 파일을 표로 읽지 못했거나 줄이 하나도 없다. 파일을 확인한다.",
   "inference.model_failed": "모델을 깨우는 중에 모델이 실패했다.",
+  "inference.spec_changed": "넣은 뒤에 모델이 다시 올려져 입력 명세가 바뀌었다. 돌리지 않았으니 다시 넣는다.",
 
   "training.unknown_algorithm": "모르는 알고리즘이다. 목록에서 고른다.",
   "training.unsupported_problem_type": "그 알고리즘이 지원하지 않는 문제 종류다.",
@@ -52,6 +63,17 @@ const BY_CODE: Record<string, string> = {
   "training.input_missing": "학습 입력 파일이 없다.",
   "training.out_of_memory": "학습이 메모리 한도를 넘어 죽었다.",
   "training.output_missing": "학습 컨테이너는 끝났는데 결과 파일이 없다.",
+  "training.dataset_missing": "고른 데이터셋이 없거나 지워졌거나 파일이 정리됐다. 데이터셋을 다시 고른다.",
+  "training.dataset_format_unsupported": "데이터셋 형식이 CSV 가 아니라 학습할 수 없다.",
+  "training.dataset_schema_mismatch":
+    "데이터셋의 열이 맞지 않는다. 머리줄을 읽지 못했거나 열 이름이 겹치거나 정답 · 시간 · 입력 열이 없다.",
+  "training.dataset_hash_mismatch": "받은 데이터셋이 등록된 내용(해시 · 크기)과 맞지 않아 학습 결과를 쓰지 않았다.",
+  "training.dataset_changed": "학습을 다시 띄울 때 데이터셋 내용이 처음과 달라 멈췄다. 데이터셋을 확인한다.",
+  "training.storage_unavailable": "저장소에서 학습 데이터를 받지 못했다. 잠시 뒤 다시 시도한다.",
+  "training.metric_not_allowed": "그 문제 종류에서 쓸 수 없는 검증 지표다. 군집은 문턱을 적을 수 없다.",
+  "training.bad_threshold": "문턱 값이 그 지표가 가질 수 있는 범위 밖이다. 값을 고친다.",
+  "training.valid_split_required": "문턱을 적으려면 검증 조각 비율이 0 보다 커야 한다.",
+  "training.below_threshold": "검증 지표가 문턱에 못 미쳐 모델 버전을 만들지 않았다. 학습 결과는 남아 있다.",
 
   "job.worker_lost": "작업을 돌리던 일꾼이 사라졌고 다시 시도할 횟수가 남지 않았다.",
   "job.unexpected_error": "작업 중 분류되지 않은 오류가 났다. 관리자에게 알린다.",
