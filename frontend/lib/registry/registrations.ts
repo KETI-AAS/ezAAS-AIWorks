@@ -17,7 +17,7 @@ export type RegistrationRow = {
   name: string
   task_type: string | null
   created_at: string
-  aas_composition_id: number | null
+  aas_composition_id: number
   aas_identifier: string | null
   aas_version_label: string | null
   dataset: RegistrationDataset
@@ -46,7 +46,7 @@ export function parseRow(v: unknown): RegistrationRow | null {
   if (!d || typeof d !== "object") return null
   if (!isNum(r.ai_model_version_id) || !isNum(r.ai_model_id) || typeof r.name !== "string") return null
   if (!isStrOrNull(r.task_type) || typeof r.created_at !== "string") return null
-  if (!isNumOrNull(r.aas_composition_id) || !isStrOrNull(r.aas_identifier) || !isStrOrNull(r.aas_version_label)) return null
+  if (!isNum(r.aas_composition_id) || !isStrOrNull(r.aas_identifier) || !isStrOrNull(r.aas_version_label)) return null
   if (!isNum(d.ai_dataset_id) || typeof d.name !== "string" || typeof d.undecided !== "boolean") return null
   if (!isStrOrNull(d.product_aas_identifier) || !isNumOrNull(d.current_aid_version_id) || !isStrOrNull(d.current_version)) return null
   return {

@@ -36,10 +36,10 @@ export function toModelLines(rows: RegistrationRow[]): UploadedModelLine[] {
   }))
 }
 
-// 한 판 = 한 짝. 짝 번호는 판 번호를 쓴다.
+// 한 판 = 한 짝. 짝 번호는 등록 서비스가 준 실제 짝 번호(aas_composition_id).
 export function toPairLines(rows: RegistrationRow[]): PairLine[] {
   return rows.map((r) => ({
-    pairNo: r.ai_model_version_id,
+    pairNo: r.aas_composition_id,
     modelName: r.name,
     datasetName: r.dataset.name,
     datasetUndecided: r.dataset.undecided,

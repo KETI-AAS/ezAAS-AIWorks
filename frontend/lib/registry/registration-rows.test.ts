@@ -9,7 +9,7 @@ const mk = (id: number, dsId: number, undecided: boolean): RegistrationRow => ({
   name: `m${id}`,
   task_type: null,
   created_at: "2026-11-09T00:00:00Z",
-  aas_composition_id: null,
+  aas_composition_id: id + 100,
   aas_identifier: null,
   aas_version_label: null,
   dataset: { ai_dataset_id: dsId, name: `d${dsId}`, product_aas_identifier: null, undecided, current_aid_version_id: null, current_version: undecided ? null : "v1" },
@@ -21,8 +21,8 @@ test("행 둘(하나 미정, 같은 데이터셋)이 세 목록으로 나뉘고 
   expect(models.map((m) => m.deployHref)).toEqual(["/models/reg-2/deploy", "/models/reg-1/deploy"])
   expect(models.map((m) => m.datasetUndecided)).toEqual([true, false])
   expect(toPairLines(rows)).toEqual([
-    { pairNo: 2, modelName: "m2", datasetName: "d7", datasetUndecided: true },
-    { pairNo: 1, modelName: "m1", datasetName: "d7", datasetUndecided: false },
+    { pairNo: 102, modelName: "m2", datasetName: "d7", datasetUndecided: true },
+    { pairNo: 101, modelName: "m1", datasetName: "d7", datasetUndecided: false },
   ])
   const ds = toDatasetLines(rows)
   expect(ds).toHaveLength(1)
