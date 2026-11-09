@@ -77,6 +77,7 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 7. DE 띄우기 준비를 부른다. 실패해도 던지지 않고 응답에 `prepare_error` 로 싣는다.
 
 `dataset_version.storage` 는 늘 빈 값이다 - Registry 는 데이터 파일을 갖지 않는다. 짝(`aas_composition`)이 판이 아니라 데이터셋을 가리키는 코어 표의 한계로, 같은 데이터셋의 다른 판이 뒤에 오면 `current_dataset_version_id` 가 옮겨 간다.
+같은 내용 해시의 판을 다시 쓸 때는 새 행 없이 그 판의 jsonb 칸을 이번 값으로 고친다. 해시에 들지 않는 `labeled._registry`(annotation 결과)가 고친 annotation 파일을 따라가게 하려는 것이고, 그래서 그 판을 가리키던 앞 짝도 바뀐 annotation 결과를 본다. 같은 `URIOfTheProduct` 를 동시에 등록하면 `ai_dataset` 이 둘 생길 수 있다(코어 표에 유일 조건이 없다 — 코어팀 몫).
 
 1~4 에서 실패하면 아무것도 올리지 않고 행도 없다. 임시 파일과 받은 AASX 는 언제나 지운다.
 
