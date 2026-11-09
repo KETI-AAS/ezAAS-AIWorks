@@ -35,6 +35,8 @@ class Deps:
     actor_exists: Callable[[int], bool]  # db.actor_exists(db_url, ·)
     nameplate_semantic_ids: tuple[str, ...] = ()
     dataset_semantic_ids: tuple[str, ...] = ()
+    list_registrations: Callable[[int], list[dict]] | None = None  # db_read.list_registrations(db_url, ·)
+    get_registration: Callable[[int], dict | None] | None = None  # db_read.get_registration(db_url, ·)
 
 
 @dataclass(frozen=True)
