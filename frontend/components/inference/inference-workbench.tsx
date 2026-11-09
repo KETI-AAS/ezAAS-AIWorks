@@ -91,7 +91,7 @@ export function InferenceWorkbench({
           <p className="mt-1.5 text-sm text-muted-foreground">
             {contract ? `입력 ${contract.inputs.length}칸 · 출력 ${contract.outputs.length}칸 · ` : ""}<span data-testid="contract-source">{sourceText}</span>
             {contract?.source === "engine" && contract.provenance !== "real" ? (
-              <Badge variant="outline" className="ml-2" data-testid="provenance-badge">
+              <Badge variant="outline" className="ml-2" data-testid="contract-provenance-badge">
                 {contract.provenance === "simulated" ? "시뮬레이션 · 대역" : "출처 모름"}
               </Badge>
             ) : null}
