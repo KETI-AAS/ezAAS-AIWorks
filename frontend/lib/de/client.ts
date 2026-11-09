@@ -225,6 +225,28 @@ export const predictFile = (id: number, compositionId: number, inputStorageObjec
     body: JSON.stringify({ aas_composition_id: compositionId, input_storage_object_id: inputStorageObjectId }),
   })
 
+// 파일 그대로 넣는 큰 추론. 답은 202 로 잡 번호만 온다.
+export const submitInferenceJob = (
+  id: number,
+  compositionId: number,
+  storageObjectId: number,
+  rowCount: number,
+  idempotencyKey?: string,
+) =>
+  call<PredictAccepted>("inference-jobs", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+    },
+    body: JSON.stringify({
+      ai_model_version_id: id,
+      aas_composition_id: compositionId,
+      input_storage_object_id: storageObjectId,
+      input_row_count: rowCount,
+    }),
+  })
+
 export const modelEventsUrl = (id: number) => `${BASE}/model-versions/${id}/events`
 export const jobEventsUrl = (id: number) => `${BASE}/inference-jobs/${id}/events`
 export const prepJobEventsUrl = (id: number) => `${BASE}/prep-jobs/${id}/events`

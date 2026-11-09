@@ -34,15 +34,20 @@ const failed = (file: File, loadError: string): Info => ({
   loadError,
 })
 
+// 위로 올리는 읽은 파일과 머리 판정. 파일을 못 읽었으면 null.
+export type CsvFileInfo = { file: File; extraColumns: string[]; missingRequired: string[] }
+
 export function CsvPanel({
   inputs,
   rows,
   onRowsChange,
+  onFileLoaded,
   disabled,
 }: {
   inputs: InputField[]
   rows: TextRow[]
   onRowsChange: (rows: TextRow[]) => void
+  onFileLoaded?: (info: CsvFileInfo | null) => void
   disabled: boolean
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
@@ -50,6 +55,7 @@ export function CsvPanel({
   const [over, setOver] = useState(false)
 
   const load = async (file: File) => {
+    onFileLoaded?.(null)
     if (file.size > CSV_MAX_BYTES) {
       setInfo(failed(file, `${formatBytes(CSV_MAX_BYTES)} 를 넘는 파일은 올릴 수 없습니다.`))
       return
@@ -77,6 +83,8 @@ export function CsvPanel({
     })
     // 필수 칸이 없어도 줄은 넘긴다. 그러면 실행 때 필수 오류로 막힌다.
     onRowsChange(r.rows)
+    // 줄을 넘긴 다음에 알린다. 위에서 줄이 바뀌면 파일 정보를 지우므로 순서가 이래야 남는다.
+    onFileLoaded?.({ file, extraColumns: r.ignoredColumns, missingRequired: r.missingRequired })
   }
 
   const loaded = !!info && !info.loadError

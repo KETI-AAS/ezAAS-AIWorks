@@ -21,6 +21,7 @@ test("허용 밖 경로 · 메서드는 relay.not_allowed 404 이고 DE 를 부�
   for (const [fn, p, m] of [
     [GET, "inference-jobs/abc", "GET"],
     [GET, "inference-jobs/1/cancel", "GET"],
+    [GET, "inference-jobs", "GET"],
     [POST, "inference-results/1", "POST"],
     [POST, "model-versions/1/input-contract", "POST"],
     [GET, "model-versions/abc", "GET"],
@@ -101,6 +102,7 @@ test("큰 추론 · 이력 경로를 열고, 질의문과 Idempotency-Key 를 DE
     [GET, "inference-jobs/1/events", "GET"],
     [GET, "inference-jobs/1/result", "GET"],
     [POST, "inference-jobs/1/cancel", "POST"],
+    [POST, "inference-jobs", "POST"],
     [GET, "inference-results/9", "GET"],
     [GET, "model-versions/1/input-contract", "GET"],
     [GET, "prep-jobs/5", "GET"],

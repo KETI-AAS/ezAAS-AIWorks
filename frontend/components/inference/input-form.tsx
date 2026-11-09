@@ -3,7 +3,7 @@
 import { FlaskConical, Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
 
-import { CsvPanel } from "@/components/inference/csv-panel"
+import { CsvPanel, type CsvFileInfo } from "@/components/inference/csv-panel"
 import { FieldTitle, IssueSummary, Messages } from "@/components/inference/input-parts"
 import { Button } from "@/components/ui/button"
 import { fieldPartFor, filePartFor } from "@/lib/inference/field-registry"
@@ -23,6 +23,8 @@ type Props = {
   contract: InferenceContract
   rows: TextRow[]
   onRowsChange: (rows: TextRow[]) => void
+  // CSV 를 읽었을 때 그 파일과 머리 판정을 위로 올린다(파일 그대로 넣을지 가르는 데 쓴다).
+  onCsvFile?: (info: CsvFileInfo | null) => void
   errors: CellIssue[]
   notices: CellNotice[]
   disabled: boolean
@@ -90,7 +92,7 @@ function StackedInput({ contract, rows, onRowsChange, errors, notices, disabled,
   )
 }
 
-function TableInput({ contract, rows, onRowsChange, errors, notices, disabled, sampleRows }: Props) {
+function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, disabled, sampleRows }: Props) {
   const { inputs } = contract
   const [mode, setMode] = useState<"table" | "csv">("table")
   const setCell = (r: number, name: string, v: string) =>
@@ -140,7 +142,7 @@ function TableInput({ contract, rows, onRowsChange, errors, notices, disabled, s
     return (
       <div className="flex flex-col gap-3">
         {head}
-        <CsvPanel inputs={inputs} rows={rows} onRowsChange={onRowsChange} disabled={disabled} />
+        <CsvPanel inputs={inputs} rows={rows} onRowsChange={onRowsChange} onFileLoaded={onCsvFile} disabled={disabled} />
       </div>
     )
   }
