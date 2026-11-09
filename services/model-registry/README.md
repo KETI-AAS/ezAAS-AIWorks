@@ -1,6 +1,6 @@
 # model-registry
 
-모델 묶음과 Hub 의 AASX 를 받아 행을 만들고 DE 띄우기 준비를 부른다. 등록 경로 · DE 부르기까지 있다. Hub 받기는 접속 정보가 올 때까지 `hub_not_configured` 로 실패한다.
+모델 묶음과 AASX 를 받아 행을 만들고 DE 띄우기 준비를 부른다. AASX 는 Hub 에서 받거나(접속 정보가 올 때까지 `hub_not_configured` 로 실패) 사람이 먼저 올린 파일을 쓴다(`POST /aasx-uploads`). 짝에는 정해진 데이터셋이 꼭 있어야 한다.
 
 ## 파일
 
@@ -8,7 +8,7 @@
 |---|---|
 | `app/settings.py` | 환경 변수만 읽는다. 필수 값이 없으면 변수 이름만 대고 시작을 멈춘다 |
 | `app/errors.py` | `RegistrationError(status, code, message, retryable)` |
-| `app/store.py` | 객체 저장소(S3 호환). input-files 와 같은 꼴 |
+| `app/store.py` | 객체 저장소(S3 호환). 있나 · 올리기 · 받기(`download`). input-files 와 같은 꼴 |
 | `app/hub.py` | Hub 경계. `HubClient` 규약, 접속 정보가 없으면 `UnconfiguredHub` 가 실패 |
 | `app/aasx.py` | AASX → AAS JSON(`read_environment`). zip 을 디스크에 풀지 않고, 원본 AAS 를 고치지 않는다. 셸의 administration 판 → `version_label`. `File` 값이 가리키는 패키지 안 파일 하나를 메모리로(`read_supplementary`) |
 | `app/nameplate.py` | 서브모델 찾기(`find_submodel`: semanticId 먼저, 그다음 idShort 목록), 명판 일곱 컬렉션 → 일곱 칸(`extract`), URIOfTheProduct(`product_uri`) |
@@ -16,7 +16,7 @@
 | `app/annotation.py` | annotation 표(CSV)의 `role=Y` 한 행 → 타깃 행(`read_target`). 문제는 알림 낱말 |
 | `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`) - 데이터셋과 그 판, 짝을 그 데이터셋으로. psycopg 는 이 파일에만 |
 | `app/de.py` | DE 띄우기 준비 부르기(`prepare`). httpx 는 이 파일에만. 던지지 않고 `PrepareResult` 로 돌려준다 |
-| `app/register.py` | 등록 순서(어댑터를 `Deps` 로 받는다). FastAPI 를 모른다 |
+| `app/register.py` | 등록 순서 · AASX 검사 한 곳(`read_aas`, 등록과 올리기가 같이 부른다) · 올리기(`upload_aasx`). 어댑터를 `Deps` 로 받는다. FastAPI 를 모른다 |
 | `app/main.py` | 경로 · 머리글 읽기 · 본문 흘리기 · 오류 → `{"error":{...}}` 바꾸기 |
 | `tests/` | 단위 시험 |
 | `tests/integration/` | 시험 PG 에 붙는 통합 시험(`pg` 표시) |
@@ -36,6 +36,7 @@
 | `REGISTRY_DE_URL` | DE 주소 | `http://127.0.0.1:8000` |
 | `REGISTRY_HUB_URL` | Hub 주소. 비면 Hub 미설정 — 등록은 hub_not_configured 로 실패 | 빈 값 |
 | `REGISTRY_MODEL_MAX_BYTES` | 모델 묶음 상한 | 500,000,000 바이트 |
+| `REGISTRY_AASX_MAX_BYTES` | 올리는 AASX 한 개 상한(정수가 아니면 시작을 멈춘다) | 100,000,000 바이트 |
 | `REGISTRY_NAMEPLATE_SEMANTIC_IDS` | 규격 값에 더해 명판으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
 | `REGISTRY_DATASET_SEMANTIC_IDS` | 규격 값에 더해 데이터셋으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
 
@@ -44,42 +45,67 @@
 | 경로 | 하는 일 | 성공 |
 |---|---|---|
 | `GET /health` | 살아 있는지 | 200 |
+| `POST /aasx-uploads` | 본문 = AASX 그대로(raw). 등록과 같은 검사를 하고 통과하면 저장소에만 올린다(행 없음) | 201 |
 | `POST /model-registrations` | 본문 = 모델 묶음 zip 그대로. 등록 한 번 | 201 |
 | `POST /model-registrations/{version_id}/prepare` | DE 띄우기 준비를 다시 부른다 | 202(DE 응답 그대로) |
 
 DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE 의 오류 본문을 그대로 돌려준다.
+
+### 머리글 (`POST /aasx-uploads`)
+
+| 머리글 | 필수 | 규칙 |
+|---|---|---|
+| `X-Actor-User-Id` | 예 | 양의 정수. 아니면 400 `bad_actor`. `app_user` 에 없으면 403 `unknown_actor`(본문을 받기 전에 본다) |
+| `X-File-Name` | 아니오 | 정리 뒤 비면 `aas.aasx` |
 
 ### 머리글 (`POST /model-registrations`)
 
 | 머리글 | 필수 | 규칙 |
 |---|---|---|
 | `X-Actor-User-Id` | 예 | 양의 정수. 아니면 400 `bad_actor` (다시 부르기도 같다) |
-| `X-Hub-Instance-Key` | 예 | 비어 있지 않은 글자. 아니면 400 `bad_request` |
+| `X-Hub-Instance-Key` | 아니오* | Hub 길. 비어 있지 않은 글자 |
+| `X-Aasx-Sha256` | 아니오* | 올리기 길. `POST /aasx-uploads` 가 준 `aasx_sha256`(소문자 hex 64자) |
 | `X-Model-Name` | 예 | URI 인코딩된 UTF-8. 제어 문자 제거 · 255자까지. 비면 400 `bad_request` |
 | `X-Task-Type` | 예 | 위와 같다 |
 | `X-Python-Version` | 아니오 | 있으면 `3.<숫자>` 꼴. 아니면 400 `bad_request`. 있으면 `details._registry.python_version` 에 `{"value","source":"screen"}` 로 둔다 |
 | `X-File-Name` | 아니오 | 묶음 파일 이름. 정리 뒤 비면 `model.zip` |
 
-### 응답 201
+\* 두 머리글 가운데 **정확히 하나**만 있어야 한다. 둘 다 없거나 둘 다 있거나 sha 꼴이 틀리면 400 `bad_request`(저장소 · Hub · DB 를 부르지 않는다).
 
-`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `dataset`(`{ai_dataset_id, aid_version_id, reused, notes}` - 데이터셋을 못 읽으면 `aid_version_id` · `reused` 는 null, `ai_dataset_id` 는 미정 데이터셋, `notes` 는 알림 낱말).
+### 응답 201 (`POST /aasx-uploads`)
+
+`aasx_sha256` · `size_bytes` · `file_name` · `shell_id` · `version_label` · `aas_version` · `product_uri` · `skipped`(명판에서 못 옮긴 요소) · `dataset`(`{name, version, problem, product_aas_identifier, notes}`). AAS 내용 전체는 싣지 않는다. 같은 파일을 다시 올려도 저장소에는 한 번만 둔다.
+
+### 응답 201 (`POST /model-registrations`)
+
+`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `dataset`(`{ai_dataset_id, aid_version_id, name, version, reused, notes}` - `version` 은 DB 에 실제로 적힌 판 이름이다: 같은 판 이름이 이미 있으면 `-<해시 12>` 가 붙는다. `notes` 는 알림 낱말).
 
 `prepare_error` 는 행이 이미 써진 뒤 DE 준비가 실패했다는 뜻이다. 행은 남는다. `code` 가 `registration.de_unreachable` 이면 DE 에 닿지 못한 것(`status` 는 null), `registration.de_rejected` 이면 DE 가 202 가 아닌 `status` 로 답한 것이다. 둘 다 다시 부르기 경로로 재시도한다.
+
+### 올리기 순서 (`POST /aasx-uploads`)
+
+1. 행위자 확인(`db.actor_exists`) → 본문을 임시 파일로 흘리며 SHA-256 · 크기 세기(상한 · 빈 본문).
+2. 등록 3번과 같은 함수(`read_aas`)로 읽는다. 같은 오류 코드가 나온다. 데이터셋이 없으면 422 `dataset_missing`.
+3. 통과하면 `sha256/<hex>` 키로 없을 때만 올린다. 행은 쓰지 않는다.
 
 ### 등록 순서
 
 1. 본문을 임시 파일로 흘리며 SHA-256 과 크기를 센다(상한 · 빈 본문 검사).
-2. Hub 에서 AASX 를 받는다(`hub.fetch_aasx`).
-3. AASX 를 읽고(`aasx.read_environment`) 명판을 옮긴다(`nameplate.extract` · `product_uri`). 이어 데이터셋을 읽고(`dataset.extract`), `AnnotationFile` 이 있으면 패키지 안 표를 읽어(`aasx.read_supplementary` · `annotation.read_target`) `labeled._registry.annotation` 에 타깃 행(또는 이유 낱말)을 둔다. `Classification` 과 `Regression` 이 다 있으면 값이 있는 쪽을 골라(둘이면 고르지 않고 알림 `dataset_problem_ambiguous`) `labeled._registry.problem` 에 `classification` · `regression` · null 로 늘 적는다(`Labeled` 가 있을 때). `AnnotationFile` 은 고른 종류 아래에서만 찾는다. 판 이름은 `Version` Property, 없으면 서브모델 administration, 없으면 `1.0`. `Storage`(Property 글 또는 컬렉션)는 `metadata._registry.aas_storage` 에 둔다. 데이터셋 · annotation 문제로는 등록을 거절하지 않고 `dataset.notes` 와 로그(낱말만)에 남긴다.
+2. AASX 를 받는다 - Hub 길은 `hub.fetch_aasx`, 올리기 길은 `store.download(sha256/<hex>)`(없으면 404 `aasx_not_uploaded`, 받은 파일의 해시가 키와 다르면 422 `aasx_invalid`). 엮는 일은 `register` 만 한다.
+3. AASX 를 읽고(`aasx.read_environment`) 명판을 옮긴다(`nameplate.extract` · `product_uri`). 이어 데이터셋을 읽고(`dataset.extract`), `AnnotationFile` 이 있으면 패키지 안 표를 읽어(`aasx.read_supplementary` · `annotation.read_target`) `labeled._registry.annotation` 에 타깃 행(또는 이유 낱말)을 둔다. `Classification` 과 `Regression` 이 다 있으면 값이 있는 쪽을 골라(둘이면 고르지 않고 알림 `dataset_problem_ambiguous`) `labeled._registry.problem` 에 `classification` · `regression` · null 로 늘 적는다(`Labeled` 가 있을 때). `AnnotationFile` 은 고른 종류 아래에서만 찾는다. 판 이름은 `Version` Property, 없으면 서브모델 administration, 없으면 `1.0`. `Storage`(Property 글 또는 컬렉션)는 `metadata._registry.aas_storage` 에 둔다. annotation 문제로는 등록을 거절하지 않고 `dataset.notes` 와 로그(낱말만)에 남긴다. 쓸 수 있는 AIDataset 서브모델이 없으면 거절한다(422 `dataset_missing`).
 4. 파이썬 판이 있으면 `details._registry` 에 복사해 붙인다(AAS 가 준 키는 고치지 않는다).
 5. 묶음과 AASX 를 `sha256/<hex>` 키로, 없을 때만 저장소에 올린다.
-6. 행을 한 트랜잭션에 쓴다(`db.register_rows`). 데이터셋이 있으면 `URIOfTheProduct` 로 `ai_dataset` 을 찾아(없으면 만들어) 같은 내용 해시의 판은 다시 쓰고 아니면 새 `dataset_version` 을 더하며, `current_dataset_version_id` 를 이 판으로 옮기고 짝을 그 데이터셋에 건다. 데이터셋이 없으면 짝은 미정 데이터셋에 건다.
+6. 행을 한 트랜잭션에 쓴다(`db.register_rows`). `URIOfTheProduct` 로 `ai_dataset` 을 찾아(없으면 만들어) 같은 내용 해시의 판은 다시 쓰고 아니면 새 `dataset_version` 을 더하며, `current_dataset_version_id` 를 이 판으로 옮기고 짝을 그 데이터셋에 건다. (db 층의 미정 데이터셋 길은 남아 있으나 등록은 더는 쓰지 않는다.)
 7. DE 띄우기 준비를 부른다. 실패해도 던지지 않고 응답에 `prepare_error` 로 싣는다.
 
 `dataset_version.storage` 는 늘 빈 값이다 - Registry 는 데이터 파일을 갖지 않는다. 짝(`aas_composition`)이 판이 아니라 데이터셋을 가리키는 코어 표의 한계로, 같은 데이터셋의 다른 판이 뒤에 오면 `current_dataset_version_id` 가 옮겨 간다.
 같은 내용 해시의 판을 다시 쓸 때는 새 행 없이 그 판의 jsonb 칸을 이번 값으로 고친다. 해시에 들지 않는 `labeled._registry`(annotation 결과)가 고친 annotation 파일을 따라가게 하려는 것이고, 그래서 그 판을 가리키던 앞 짝도 바뀐 annotation 결과를 본다. 같은 `URIOfTheProduct` 를 동시에 등록하면 `ai_dataset` 이 둘 생길 수 있다(코어 표에 유일 조건이 없다 — 코어팀 몫).
 
 1~4 에서 실패하면 아무것도 올리지 않고 행도 없다. 임시 파일과 받은 AASX 는 언제나 지운다.
+
+## 한계
+
+올린 AASX 는 sha256 키로 저장소에 두므로 등록까지 가지 않으면 남는다(같은 내용은 한 객체로 모인다. 치우기는 따로).
 
 ## 오류 코드
 
@@ -88,9 +114,9 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 | 코드 | 상태 | 뜻 |
 |---|---|---|
 | `registration.bad_actor` | 400 | `X-Actor-User-Id` 가 양의 정수가 아니다 |
-| `registration.bad_request` | 400 | 필수 머리글이 없거나 `X-Python-Version` 꼴이 틀렸다 |
+| `registration.bad_request` | 400 | 필수 머리글이 없거나, AASX 출처 머리글이 정확히 하나가 아니거나 sha 꼴이 틀렸거나, `X-Python-Version` 꼴이 틀렸다 |
 | `registration.empty` | 400 | 본문이 비었다 |
-| `registration.too_large` | 413 | 묶음이 `REGISTRY_MODEL_MAX_BYTES` 를 넘었다(선언된 길이 또는 흘리는 중) |
+| `registration.too_large` | 413 | 묶음이 `REGISTRY_MODEL_MAX_BYTES`(올리기는 `REGISTRY_AASX_MAX_BYTES`)를 넘었다(선언된 길이 또는 흘리는 중) |
 | `registration.store_unavailable` | 503 | 객체 저장소에 닿지 못했다(재시도 가능) |
 | `registration.de_unreachable` | 503 | 다시 부르기에서 DE 에 닿지 못했다(재시도 가능). 등록에서는 `prepare_error.code` 로만 나온다 |
 | `registration.de_rejected` | DE 상태 | DE 가 202 가 아니라고 답했다. 다시 부르기는 DE 본문을 그대로 돌려주고, 등록에서는 `prepare_error.code` 로만 나온다 |
@@ -101,6 +127,8 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 | `registration.nameplate_missing` | 422 | 받는 semanticId · idShort 목록에 맞는 명판 서브모델이 없다 |
 | `registration.nameplate_ambiguous` | 422 | 같은 단계(semanticId 또는 idShort)에서 명판 서브모델이 둘 이상이다 |
 | `registration.product_uri_missing` | 422 | 명판에 URIOfTheProduct 값이 없다 |
+| `registration.dataset_missing` | 422 | 쓸 수 있는 AIDataset 서브모델이 없다(메시지에 알림 낱말). 짝에는 정해진 데이터셋이 있어야 한다. 재시도 불가 |
+| `registration.aasx_not_uploaded` | 404 | `X-Aasx-Sha256` 의 AASX 가 저장소에 없다. 먼저 올린다(재시도 불가) |
 | `registration.aas_already_registered` | 409 | 같은 AAS 의 같은 판(셸 id · version_label)이 이미 등록돼 있다. AAS 판을 올려 다시 등록한다 |
 | `registration.unknown_actor` | 403 | 등록하는 사용자가 app_user 에 없다 |
 | `registration.undecided_dataset_missing` | 500 | 「미정」 데이터셋 행이 없다. 마이그레이션을 올린다(재시도 불가) |

@@ -1,5 +1,5 @@
 # AIDataset 서브모델 → 데이터셋 행 값. 순수 함수: 네트워크 · DB 를 모르고 입력 dict 를 고치지 않는다.
-# 못 찾거나 못 쓰면 등록을 막지 않고 알림 낱말만 돌려준다(엔진이 degraded 로 판정한다).
+# 못 찾거나 못 쓰면 None 과 알림 낱말을 돌려준다(register.read_aas 가 거절한다).
 import hashlib
 import json
 from dataclasses import dataclass
@@ -111,7 +111,7 @@ def _pick_problem(labeled_el: dict) -> tuple[dict | None, str | None, bool]:
 def extract(
     environment: dict, *, semantic_ids: tuple[str, ...] = (), id_shorts: tuple[str, ...] = DATASET_ID_SHORTS
 ) -> tuple[DatasetRows | None, tuple[str, ...]]:
-    """(행 값 또는 None, 알림 낱말). 없거나 못 쓰면 None — 등록은 계속(짝은 미정 데이터셋)."""
+    """(행 값 또는 None, 알림 낱말). 없거나 못 쓰면 None - 등록 쪽(register.read_aas)이 dataset_missing 으로 거절한다."""
     try:
         sm = find_submodel(
             environment,

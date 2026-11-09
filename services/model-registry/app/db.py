@@ -46,6 +46,7 @@ class RegisteredIds:
     ai_dataset_id: int | None = None  # 짝이 건 데이터셋(데이터셋이 없으면 미정 데이터셋)
     aid_version_id: int | None = None  # 데이터셋이 없으면 None
     dataset_reused: bool | None = None  # 같은 해시의 판을 다시 썼는가. 데이터셋이 없으면 None
+    aid_version_label: str | None = None  # DB 에 실제로 적힌 판 이름(같은 이름이면 `-<해시 12>` 가 붙는다)
 
 
 def _upsert_object(conn: psycopg.Connection, ref: ObjectRef, actor_id: int) -> int:
@@ -115,8 +116,8 @@ def _optional_json(value: dict | None) -> Jsonb | None:
     return None if value is None else Jsonb(value)
 
 
-def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows) -> tuple[int, int, bool]:
-    """(ai_dataset_id, aid_version_id, 판을 다시 썼는가). 데이터셋은 URI 로 찾고 없으면 만든다.
+def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows) -> tuple[int, int, bool, str]:
+    """(ai_dataset_id, aid_version_id, 판을 다시 썼는가, 실제 판 이름). 데이터셋은 URI 로 찾고 없으면 만든다.
 
     storage 는 늘 빈 값이다: Registry 는 데이터 파일을 갖지 않는다.
     """
@@ -141,12 +142,12 @@ def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows) -
         _optional_json(rows.boundary_conditions),
     )
     same = conn.execute(
-        "SELECT aid_version_id FROM dataset_version WHERE aid_id=%s AND content_hash=%s"
+        "SELECT aid_version_id, version FROM dataset_version WHERE aid_id=%s AND content_hash=%s"
         " ORDER BY aid_version_id LIMIT 1",
         (dataset_id, rows.content_hash),
     ).fetchone()
     if same:
-        version_id, reused = same[0], True
+        version_id, reused, version = same[0], True, same[1]
         conn.execute(
             "UPDATE dataset_version SET labeled=%s, size_information=%s, metadata=%s,"
             " contact_information=%s, boundary_conditions=%s WHERE aid_version_id=%s",
@@ -167,7 +168,7 @@ def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows) -
     conn.execute(
         "UPDATE ai_dataset SET current_dataset_version_id=%s WHERE ai_dataset_id=%s", (version_id, dataset_id)
     )
-    return dataset_id, version_id, reused
+    return dataset_id, version_id, reused, version
 
 
 def _insert_pair(
@@ -204,16 +205,29 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
         conn, actor_id, name, task_type, product_aas_identifier, bundle, bundle_object_id, columns
     )
     if dataset is None:
-        dataset_id, aid_version_id, reused = _undecided_dataset_id(conn), None, None
+        dataset_id, aid_version_id, reused, label = _undecided_dataset_id(conn), None, None, None
     else:
-        dataset_id, aid_version_id, reused = _write_dataset(conn, actor_id, dataset)
+        dataset_id, aid_version_id, reused, label = _write_dataset(conn, actor_id, dataset)
     composition_id, instance_id = _insert_pair(
         conn, actor_id, model_id, dataset_id, aas_identifier, aas_version_label, aas_json
     )
     return RegisteredIds(
         model_id, version_id, composition_id, instance_id, bundle_object_id, aasx_object_id,
-        dataset_id, aid_version_id, reused,
+        dataset_id, aid_version_id, reused, label,
     )
+
+
+def actor_exists(db_url: str, actor_id: int) -> bool:
+    """app_user 에 있는 사용자인가(올리기 경로의 가벼운 읽기). DB 오류는 등록과 같은 꼴로 바꾼다."""
+    try:
+        with psycopg.connect(db_url, connect_timeout=5) as conn:
+            return conn.execute("SELECT 1 FROM app_user WHERE app_user_id=%s", (actor_id,)).fetchone() is not None
+    except psycopg.OperationalError as exc:
+        log.error("행위자 확인 DB 연결 실패: %s", type(exc).__name__)
+        raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True) from None
+    except psycopg.Error as exc:
+        log.error("행위자 확인 DB 오류: %s", type(exc).__name__)
+        raise RegistrationError(500, "registration.db_error", "DB 읽기에 실패했다") from None
 
 
 def register_rows(db_url: str, *, actor_id: int, bundle: ObjectRef, aasx: ObjectRef, name: str,

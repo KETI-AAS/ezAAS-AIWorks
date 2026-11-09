@@ -1,7 +1,8 @@
 # 등록 순서. 어댑터는 밖에서 넣어 준다(시험은 가짜를 넣는다). FastAPI 를 모른다.
-# 순서: 묶음 해시(main) → Hub AASX 받기 → 읽기 · 명판 옮기기(여기까지 실패하면 아무것도 올리지 않는다)
-#       → 데이터셋 읽기 · annotation 타깃 행(알림 낱말만, 등록을 막지 않는다)
+# 순서: 묶음 해시(main) → AASX 받기(Hub 또는 올려 둔 파일) → 읽기 · 명판 옮기기 · 데이터셋 읽기
+#       (read_aas: 여기까지 실패하면 아무것도 올리지 않는다. 데이터셋이 없으면 거절)
 #       → 객체 저장소 → 행 → DE 준비(실패해도 행은 둔다).
+# AASX 올리기(upload_aasx)는 같은 read_aas 로 검사하고 AASX 만 저장소에 올린다(행 없음).
 import dataclasses
 import hashlib
 import logging
@@ -9,7 +10,7 @@ import os
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from . import aasx, annotation, dataset, nameplate
 from .db import ObjectRef
@@ -31,8 +32,30 @@ class Deps:
     prepare: Callable[[int, int], PrepareResult]  # (version_id, actor_id)
     db_url: str
     bucket: str
+    actor_exists: Callable[[int], bool]  # db.actor_exists(db_url, ·)
     nameplate_semantic_ids: tuple[str, ...] = ()
     dataset_semantic_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class AasxRef:
+    """AASX 출처. hub: Hub 인스턴스 키, upload: 올리기 경로가 준 sha256(소문자 hex)."""
+
+    kind: Literal["hub", "upload"]
+    value: str
+
+
+@dataclass(frozen=True)
+class AasRead:
+    environment: dict
+    shell_id: str
+    aas_version: str
+    version_label: str
+    columns: dict
+    skipped: list
+    product: str
+    dataset: dataset.DatasetRows
+    dataset_notes: list[str]
 
 
 @dataclass(frozen=True)
@@ -90,6 +113,65 @@ def _read_dataset(
     return dataclasses.replace(rows, labeled=labeled), notes_out
 
 
+def read_aas(deps: Deps, aasx_path: str) -> AasRead:
+    """AASX 검사 한 곳. 등록과 올리기가 같이 부른다. 데이터셋이 없으면 거절한다(짝에는 정해진 데이터셋이 필요)."""
+    read = aasx.read_environment(aasx_path)
+    environment = read["environment"]
+    extracted = nameplate.extract(environment, semantic_ids=deps.nameplate_semantic_ids)
+    product = nameplate.product_uri(environment, semantic_ids=deps.nameplate_semantic_ids)
+    rows, notes = _read_dataset(deps, aasx_path, environment)
+    if rows is None:
+        raise RegistrationError(
+            422, "registration.dataset_missing",
+            f"AAS 에 쓸 수 있는 AIDataset 서브모델이 없다({','.join(notes)}) — 짝에는 정해진 데이터셋이 있어야 한다",
+        )
+    return AasRead(environment, read["shell_id"], read["aas_version"], read["version_label"], extracted["columns"],
+                   extracted["skipped"], product, rows, notes)
+
+
+def _fetch_aasx(deps: Deps, ref: AasxRef, tmpdir: str) -> str:
+    """AASX 를 tmpdir 에 받아 경로를 돌려준다. 어댑터끼리 부르지 않으므로 엮는 일은 여기서 한다."""
+    if ref.kind == "hub":
+        return deps.hub.fetch_aasx(ref.value, tmpdir)
+    dest = os.path.join(tmpdir, f"{ref.value[:12]}.aasx")
+    try:
+        found = deps.store.download(f"sha256/{ref.value}", dest)
+    except StoreUnavailable as e:
+        log.warning("저장소 오류: %s", e)
+        raise RegistrationError(
+            503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True
+        ) from None
+    if not found:
+        raise RegistrationError(404, "registration.aasx_not_uploaded", "올린 AASX 가 없다 — 먼저 AASX 를 올린다")
+    if hash_file(dest)[0] != ref.value:
+        raise RegistrationError(422, "registration.aasx_invalid", "저장소의 AASX 가 해시와 맞지 않는다")
+    return dest
+
+
+def require_actor(deps: Deps, actor_id: int) -> None:
+    if not deps.actor_exists(actor_id):
+        raise RegistrationError(403, "registration.unknown_actor", "등록할 수 없는 사용자다")
+
+
+def upload_aasx(deps: Deps, aasx_path: str, digest: str, size: int, file_name: str) -> dict:
+    """올린 AASX 를 등록과 같은 검사로 읽고, 통과하면 저장소에 없을 때만 올린다. 행은 쓰지 않는다."""
+    read = read_aas(deps, aasx_path)
+    _put_if_missing(deps, aasx_path, digest, AASX_CONTENT_TYPE)
+    rows = read.dataset
+    return {
+        "aasx_sha256": digest,
+        "size_bytes": size,
+        "file_name": file_name,
+        "shell_id": read.shell_id,
+        "version_label": read.version_label,
+        "aas_version": read.aas_version,
+        "product_uri": read.product,
+        "skipped": read.skipped,
+        "dataset": {"name": rows.name, "version": rows.version, "problem": rows.problem,
+                    "product_aas_identifier": rows.product_aas_identifier, "notes": read.dataset_notes},
+    }
+
+
 def _put_if_missing(deps: Deps, path: str, digest: str, content_type: str) -> None:
     key = f"sha256/{digest}"
     try:
@@ -109,19 +191,15 @@ def _prepare_summary(res: PrepareResult) -> tuple[dict | None, dict | None]:
 
 
 def register_model(
-    deps: Deps, bundle: BundleInfo, *, actor_id: int, hub_key: str, name: str, task_type: str,
+    deps: Deps, bundle: BundleInfo, *, actor_id: int, aasx_ref: AasxRef, name: str, task_type: str,
     python_version: str | None,
 ) -> dict:
     """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DE 준비가 실패해도 행은 둔다."""
     with tempfile.TemporaryDirectory(prefix="registry-aasx-") as tmpdir:
-        aasx_path = deps.hub.fetch_aasx(hub_key, tmpdir)
+        aasx_path = _fetch_aasx(deps, aasx_ref, tmpdir)
         aasx_digest, aasx_size = hash_file(aasx_path)
-        read = aasx.read_environment(aasx_path)
-        environment = read["environment"]
-        extracted = nameplate.extract(environment, semantic_ids=deps.nameplate_semantic_ids)
-        product = nameplate.product_uri(environment, semantic_ids=deps.nameplate_semantic_ids)
-        dataset_rows, dataset_notes = _read_dataset(deps, aasx_path, environment)
-        columns = with_screen_values(extracted["columns"], python_version)
+        aas = read_aas(deps, aasx_path)
+        columns = with_screen_values(aas.columns, python_version)
 
         _put_if_missing(deps, bundle.path, bundle.sha256, "application/zip")
         _put_if_missing(deps, aasx_path, aasx_digest, AASX_CONTENT_TYPE)
@@ -134,15 +212,15 @@ def register_model(
                            os.path.basename(aasx_path), AASX_CONTENT_TYPE),
             name=name,
             task_type=task_type,
-            product_aas_identifier=product,
+            product_aas_identifier=aas.product,
             columns=columns,
-            aas_identifier=read["shell_id"],
-            aas_version_label=read["version_label"],
-            aas_json=environment,
-            dataset=dataset_rows,
+            aas_identifier=aas.shell_id,
+            aas_version_label=aas.version_label,
+            aas_json=aas.environment,
+            dataset=aas.dataset,
         )
-    if dataset_notes:
-        log.info("데이터셋 알림: %s", ",".join(dataset_notes))  # 낱말만
+    if aas.dataset_notes:
+        log.info("데이터셋 알림: %s", ",".join(aas.dataset_notes))  # 낱말만
     prepare, prepare_error = _prepare_summary(deps.prepare(ids.ai_model_version_id, actor_id))
     return {
         "ai_model_id": ids.ai_model_id,
@@ -151,11 +229,13 @@ def register_model(
         "aas_instance_id": ids.aas_instance_id,
         "prepare": prepare,
         "prepare_error": prepare_error,
-        "skipped": extracted["skipped"],
+        "skipped": aas.skipped,
         "dataset": {
             "ai_dataset_id": ids.ai_dataset_id,
             "aid_version_id": ids.aid_version_id,
+            "name": aas.dataset.name,
+            "version": ids.aid_version_label,  # DB 에 실제로 적힌 판 이름(같은 이름이면 해시가 붙는다)
             "reused": ids.dataset_reused,
-            "notes": dataset_notes,
+            "notes": aas.dataset_notes,
         },
     }

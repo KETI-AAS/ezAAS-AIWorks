@@ -112,7 +112,7 @@ def _dataset(content_hash="c" * 64, version="1.0", product="urn:test:dataset:1")
 
 def test_dataset_rows_and_reuse(db_url, conn, actor_id):
     first = _register(db_url, actor_id, version_label="1.0", dataset=_dataset())
-    assert first.dataset_reused is False
+    assert first.dataset_reused is False and first.aid_version_label == "1.0"
     row = conn.execute(
         "SELECT storage, length(content_hash), labeled, size_information, metadata, contact_information,"
         " boundary_conditions, is_labeled FROM dataset_version WHERE aid_version_id=%s", (first.aid_version_id,)
@@ -132,6 +132,8 @@ def test_dataset_rows_and_reuse(db_url, conn, actor_id):
 
     other = _register(db_url, actor_id, version_label="3.0", dataset=_dataset("d" * 64))  # 다른 해시, 같은 판 이름
     assert other.dataset_reused is False and other.ai_dataset_id == pair
+    assert other.aid_version_label == "1.0-" + "d" * 12  # 실제로 적힌 판 이름
+    assert again.aid_version_label == "1.0"  # 같은 해시를 다시 쓸 때도 적힌 판 이름
     versions = [r[0] for r in conn.execute("SELECT version FROM dataset_version ORDER BY aid_version_id")]
     assert versions == ["1.0", "1.0-" + "d" * 12]
     cur = conn.execute("SELECT current_dataset_version_id FROM ai_dataset WHERE ai_dataset_id=%s", (pair,))

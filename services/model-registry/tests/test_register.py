@@ -1,5 +1,7 @@
-# 가짜 저장소 · Hub · DB · DE 로 순서와 응답만 본다. 진짜 S3 · PG 는 못 본다.
+# 가짜 저장소 · Hub · DB · DE 로 순서와 응답만 본다. 진짜 S3(받기 · 올리기) · PG 는 못 본다 - 올린 파일은 메모리에 둔다.
 # 진짜 DE 는 나중에 de 표시 시험이, 진짜 Hub 는 접속 정보가 온 뒤에 본다. AASX 읽기 · 명판 옮기기는 진짜 코드가 돈다.
+import dataclasses
+import hashlib
 import json
 import shutil
 import tempfile
@@ -32,7 +34,7 @@ def _prop(name: str, value: str) -> t.Property:
     return t.Property(id_short=name, value_type=t.DataTypeDefXSD.STRING, value=value)
 
 
-def _make_aasx(tmp_path, nameplate_id_short: str = "AINAMEPLATE") -> str:
+def _make_aasx(tmp_path, nameplate_id_short: str = "AINAMEPLATE", *, dataset: bool = True) -> str:
     details = t.SubmodelElementCollection(id_short="Details", value=[_prop("Framework", "torch")])
     uri = _prop("URIOfTheProduct", "urn:test:product:1")
     sm = t.Submodel(id="urn:test:sm:1", id_short=nameplate_id_short, submodel_elements=[uri, details])
@@ -41,7 +43,11 @@ def _make_aasx(tmp_path, nameplate_id_short: str = "AINAMEPLATE") -> str:
         asset_information=t.AssetInformation(asset_kind=t.AssetKind.INSTANCE),
         administration=t.AdministrativeInformation(version="2", revision="1"),
     )
-    env = t.Environment(asset_administration_shells=[shell], submodels=[sm])
+    submodels = [sm]
+    if dataset:  # 짝에는 정해진 데이터셋이 있어야 한다 - 가장 작은 AIDataset
+        submodels.append(t.Submodel(id="urn:test:sm:ds", id_short="AIDataset",
+                                    submodel_elements=[_prop("URIOfTheProduct", "urn:test:dataset:1")]))
+    env = t.Environment(asset_administration_shells=[shell], submodels=submodels)
     path = tmp_path / "src.aasx"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("[Content_Types].xml", CT)
@@ -55,6 +61,7 @@ def _make_aasx(tmp_path, nameplate_id_short: str = "AINAMEPLATE") -> str:
 class Spy:
     def __init__(self, aasx_path=None, prepare=None):
         self.aasx_path, self.fetched, self.uploads, self.rows, self.dirs = aasx_path, 0, {}, [], []
+        self.blobs, self.downloads, self.known_actors = {}, 0, {7}
         self.prepare_result = prepare or PrepareResult(True, 202, {"job_id": 9, "status": "queued"}, None)
 
     def fetch_aasx(self, key, dest_dir):
@@ -67,16 +74,29 @@ class Spy:
 
     def upload(self, path, key, content_type):
         self.uploads[key] = content_type
+        with open(path, "rb") as f:
+            self.blobs[key] = f.read()
+
+    def download(self, key, dest_path):
+        self.downloads += 1
+        if key not in self.blobs:
+            return False
+        with open(dest_path, "wb") as f:
+            f.write(self.blobs[key])
+        return True
+
+    def actor_exists(self, actor_id):
+        return actor_id in self.known_actors
 
     def register_rows(self, db_url, **kw):
         self.rows.append(kw)
-        return RegisteredIds(1, 2, 3, 4, 5, 6)
+        return RegisteredIds(1, 2, 3, 4, 5, 6, 8, 9, False, "1.0-abc")
 
     def prepare(self, version_id, actor):
         return self.prepare_result
 
     def untouched(self):
-        return self.fetched == 0 and not self.uploads and not self.rows
+        return self.fetched == 0 and self.downloads == 0 and not self.uploads and not self.rows
 
 
 @pytest.fixture
@@ -86,7 +106,7 @@ def api(monkeypatch):
     main._state["settings"] = settings
 
     def build(spy, hub=None):
-        main._state["deps"] = Deps(spy, hub or spy, spy.register_rows, spy.prepare, "postgresql://x", "bkt")
+        main._state["deps"] = Deps(spy, hub or spy, spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists)
         return TestClient(main.app)
 
     yield build, settings
@@ -109,9 +129,9 @@ def test_성공하면_201과_행_인자와_화면값_자리를_본다(api, tmp_p
     assert details["_registry"] == {"python_version": {"value": "3.12", "source": "screen"}}
     assert details["Framework"] == "torch"
     assert len(spy.uploads) == 2 and all(k.startswith("sha256/") for k in spy.uploads)
-    assert kw["dataset"] is None  # 이 AASX 에는 데이터셋이 없다 - 등록은 계속되고 알림 낱말만 남는다
-    assert body["dataset"] == {"ai_dataset_id": None, "aid_version_id": None, "reused": None,
-                               "notes": ["dataset_missing"]}
+    assert kw["dataset"].product_aas_identifier == "urn:test:dataset:1"  # 더는 미정(None) 데이터셋을 넘기지 않는다
+    assert body["dataset"] == {"ai_dataset_id": 8, "aid_version_id": 9, "name": "urn:test:dataset:1",
+                               "version": "1.0-abc", "reused": False, "notes": []}
 
 
 def test_Hub_미설정이면_503이고_올리지도_행을_쓰지도_않는다(api, tmp_path):
@@ -189,7 +209,7 @@ def test_길이_없이_흘리다_상한을_넘으면_413이고_임시_파일이_
 
 
 def _aasx_with_dataset(tmp_path, csv_text, file_value="/aasx/suppl/a.csv"):
-    base = _make_aasx(tmp_path)
+    base = _make_aasx(tmp_path, dataset=False)
     with zipfile.ZipFile(base) as z:
         env = json.loads(z.read("aasx/data.json"))
     file_el = t.File(id_short="AnnotationFile", content_type="text/csv", value=file_value)
@@ -223,3 +243,100 @@ def test_데이터셋과_annotation_타깃_행이_labeled_registry_에_실린다
     r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS)
     assert r.status_code == 201 and r.json()["dataset"]["notes"] == ["annotation_columns_missing"]
     assert spy.rows[0]["dataset"].labeled["_registry"]["annotation"]["issue"] == "annotation_columns_missing"
+
+
+def _upload(client, path, **extra):
+    with open(path, "rb") as f:
+        return client.post("/aasx-uploads", content=f.read(), headers={"X-Actor-User-Id": "7", **extra})
+
+
+def test_AASX_올리기는_201과_칸을_주고_저장소에_한_번만_올리며_행을_쓰지_않는다(api, tmp_path):
+    build, _ = api
+    spy = Spy()
+    c = build(spy)
+    path = _make_aasx(tmp_path)
+    raw = open(path, "rb").read()
+    r = _upload(c, path, **{"X-File-Name": "m.aasx"})
+    sha = hashlib.sha256(raw).hexdigest()
+    assert r.status_code == 201
+    assert r.json() == {
+        "aasx_sha256": sha, "size_bytes": len(raw), "file_name": "m.aasx",
+        "shell_id": "urn:test:shell:1", "version_label": "2.1", "aas_version": r.json()["aas_version"],
+        "product_uri": "urn:test:product:1", "skipped": [],
+        "dataset": {"name": "urn:test:dataset:1", "version": "1.0", "problem": None,
+                    "product_aas_identifier": "urn:test:dataset:1", "notes": []},
+    }
+    assert list(spy.uploads) == [f"sha256/{sha}"] and not spy.rows
+    assert _upload(c, path).status_code == 201 and len(spy.uploads) == 1  # 같은 파일을 또 올려도 저장소에 한 번
+    spy.uploads.clear()  # 없는 행위자는 403 이고 저장소에 올리지 않는다
+    r = _upload(c, path, **{"X-Actor-User-Id": "99"})
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "registration.unknown_actor")
+    assert not spy.uploads
+
+
+@pytest.mark.parametrize("via", ["upload", "register"])
+def test_데이터셋이_없는_AASX는_422이고_올리기도_등록도_저장소와_행을_건드리지_않는다(api, tmp_path, via):
+    build, _ = api
+    path = _make_aasx(tmp_path, dataset=False)
+    spy = Spy(path)
+    c = build(spy)
+    r = _upload(c, path) if via == "upload" else c.post("/model-registrations", content=b"z", headers=HEADERS)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "registration.dataset_missing")
+    assert r.json()["error"]["retryable"] is False and "dataset_missing" in r.json()["error"]["message"]
+    assert not spy.uploads and not spy.rows
+
+
+def test_올린_sha로_등록하면_저장소에서_받아_행과_DE_준비까지_가고_실제_판_이름을_싣는다(api, tmp_path):
+    build, _ = api
+    spy = Spy()
+    c = build(spy)
+    sha = _upload(c, _make_aasx(tmp_path)).json()["aasx_sha256"]
+    headers = {k: v for k, v in HEADERS.items() if k != "X-Hub-Instance-Key"} | {"X-Aasx-Sha256": sha}
+    r = c.post("/model-registrations", content=b"zipbytes", headers=headers)
+    assert r.status_code == 201 and spy.fetched == 0 and spy.downloads == 1  # Hub 는 부르지 않는다
+    assert r.json()["dataset"]["version"] == "1.0-abc" and r.json()["prepare"] == {"job_id": 9, "status": "queued"}
+    assert spy.rows[0]["aas_identifier"] == "urn:test:shell:1" and f"sha256/{sha}" in spy.uploads
+
+
+@pytest.mark.parametrize(
+    "set_headers,drop",
+    [
+        ({}, "X-Hub-Instance-Key"),  # 둘 다 없음
+        ({"X-Aasx-Sha256": "a" * 64}, None),  # 둘 다 있음
+        ({"X-Aasx-Sha256": "A" * 64}, "X-Hub-Instance-Key"),  # 대문자
+        ({"X-Aasx-Sha256": "a" * 63}, "X-Hub-Instance-Key"),  # 길이
+    ],
+)
+def test_AASX_출처는_정확히_하나여야_하고_틀리면_400이며_어댑터를_부르지_않는다(api, tmp_path, set_headers, drop):
+    build, _ = api
+    spy = Spy(_make_aasx(tmp_path))
+    headers = {k: v for k, v in HEADERS.items() if k != drop} | set_headers
+    r = build(spy).post("/model-registrations", content=b"z", headers=headers)
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.bad_request")
+    assert spy.untouched()
+
+
+def test_올리지_않은_sha는_404이고_받은_파일의_해시가_다르면_422이며_행을_쓰지_않는다(api, tmp_path):
+    build, _ = api
+    spy = Spy()
+    c = build(spy)
+    headers = {k: v for k, v in HEADERS.items() if k != "X-Hub-Instance-Key"}
+    r = c.post("/model-registrations", content=b"z", headers=headers | {"X-Aasx-Sha256": "b" * 64})
+    assert (r.status_code, r.json()["error"]["code"], r.json()["error"]["retryable"]) == (
+        404, "registration.aasx_not_uploaded", False)
+    spy.blobs["sha256/" + "c" * 64] = b"other"
+    r = c.post("/model-registrations", content=b"z", headers=headers | {"X-Aasx-Sha256": "c" * 64})
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "registration.aasx_invalid")
+    assert not spy.rows and not spy.uploads
+
+
+def test_올리기_상한을_넘으면_413_빈_본문은_400이고_저장소를_부르지_않는다(api, tmp_path):
+    build, settings = api
+    main._state["settings"] = dataclasses.replace(settings, aasx_max_bytes=10)
+    spy = Spy()
+    c = build(spy)
+    r = c.post("/aasx-uploads", content=b"x" * 11, headers={"X-Actor-User-Id": "7"})
+    assert (r.status_code, r.json()["error"]["code"]) == (413, "registration.too_large")
+    r = c.post("/aasx-uploads", content=b"", headers={"X-Actor-User-Id": "7"})
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.empty")
+    assert spy.untouched()
