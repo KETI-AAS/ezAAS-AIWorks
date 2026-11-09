@@ -63,8 +63,11 @@ def conn(db_url: str) -> Iterator[psycopg.Connection]:
 
 
 @pytest.fixture(autouse=True)
-def clean(conn: psycopg.Connection) -> None:
-    """등록 표 · 데이터셋 판 · 미정이 아닌 데이터셋 행을 비우고 미정 데이터셋 행을 되살린다(멱등 SQL 을 다시 올린다)."""
+def clean(request: pytest.FixtureRequest) -> None:
+    """pg 표시 시험에서만 돈다(de 시험은 DB 를 모른다). 등록 표 · 데이터셋 판 · 미정이 아닌 데이터셋 행을 비우고 미정 데이터셋 행을 되살린다(멱등 SQL 을 다시 올린다)."""
+    if request.node.get_closest_marker("pg") is None:
+        return
+    conn = request.getfixturevalue("conn")
     conn.execute("TRUNCATE " + ", ".join(TABLES) + " RESTART IDENTITY CASCADE")
     conn.execute("DELETE FROM ai_dataset WHERE product_aas_identifier <> 'urn:aiworks:dataset:undecided'")
     conn.execute(UNDECIDED_SQL.read_text(encoding="utf-8"))
