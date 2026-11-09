@@ -64,6 +64,7 @@ export function readContractFromAas(doc: unknown): ContractResult {
   } catch {
     return {
       ok: false,
+      source: "aas",
       problems: [{ path: SUBMODEL_ID_SHORT, message: "AAS 를 읽다가 예기치 않은 오류가 났다." }],
     }
   }
@@ -78,6 +79,7 @@ function read(doc: unknown): ContractResult {
   if (!sm) {
     return {
       ok: false,
+      source: "aas",
       problems: [{ path: root, message: "이 모델의 AAS 에 InferenceInterface 서브모델이 없다." }],
     }
   }
@@ -116,8 +118,8 @@ function read(doc: unknown): ContractResult {
     if (f) outputs.push(f)
   })
 
-  if (problems.length > 0) return { ok: false, problems }
-  return { ok: true, contract: { source: "aas", inputs, outputs }, notes }
+  if (problems.length > 0) return { ok: false, source: "aas", problems }
+  return { ok: true, contract: { source: "aas", provenance: null, versionId: null, answerShape: null, inputs, outputs }, notes }
 }
 
 function readList(members: unknown[], idShort: string): string[] | undefined {

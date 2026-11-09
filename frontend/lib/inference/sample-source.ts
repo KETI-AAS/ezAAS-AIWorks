@@ -7,12 +7,15 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 
 import type { InputField } from "./contract"
-import { csvToInputRows, parseCsv } from "./csv"
+import { parseCsv } from "./csv"
+import { judgeSample, type SampleVerdict } from "./sample-judge"
 
 const MODEL_ID = /^[a-z0-9-]+$/
 
-// 요청마다 읽는다. 계약에 없는 칸(정답 칸 등)은 버리고, 필수 칸이 빠진 파일은 쓰지 않는다.
-export async function loadSampleRows(modelId: string, inputs: InputField[]): Promise<Record<string, string>[] | null> {
+// 요청마다 읽는다. 계약에 없는 칸(정답 칸 등)은 버리고, 필수 칸이 빠진 파일은 없는 열 이름을 알린다(이름을 맞춰 바꾸지 않는다).
+export type SampleLoad = SampleVerdict
+
+export async function loadSampleRows(modelId: string, inputs: InputField[]): Promise<SampleLoad> {
   if (!MODEL_ID.test(modelId)) return null
   let text: string
   try {
@@ -22,6 +25,5 @@ export async function loadSampleRows(modelId: string, inputs: InputField[]): Pro
   }
   const parsed = parseCsv(text)
   if (parsed.rows.length === 0) return null
-  const r = csvToInputRows(inputs, parsed)
-  return r.missingRequired.length > 0 || r.rows.length === 0 ? null : r.rows
+  return judgeSample(inputs, parsed)
 }

@@ -3,7 +3,7 @@
 
 // uploading: 파일을 먼저 올리는 중(파일 입력만). 올리기가 끝나면 sending 으로 넘어간다.
 export type Phase = "idle" | "uploading" | "sending" | "waiting" | "job" | "done" | "canceled" | "error"
-export type Notice = { code: string; message: string }
+export type Notice = { code: string; message: string; detail?: string | null }
 export type JobInfo = {
   id: number
   // 다시 붙은 직후에는 아직 읽지 못해 "unknown" 이다.

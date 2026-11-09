@@ -1,37 +1,61 @@
-// 서버 전용. 모델 id 로 AAS JSON 을 읽어 계약으로 바꾼다.
-// 계약의 출처를 바꿀 때(개발용 파일 -> DE 경로) 고치는 곳은 이 파일 하나다.
+// 서버 전용. 엔진 판 번호로 서빙 명세(입력 명세 + 판 상태)를 읽어 추론 계약으로 바꾼다. 엔진 전용이라 개발 AAS 로 돌아가지 않는다.
 if (typeof window !== "undefined") {
   throw new Error("lib/inference/contract-source.ts 는 서버에서만 불러올 수 있다")
 }
 
-import { readFile } from "node:fs/promises"
-import path from "node:path"
-
+import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
+import { deApiUrl, deDevActorUserId } from "@/lib/de/config"
 import type { ContractResult } from "./contract"
-import { readContractFromAas } from "./aas/read-contract"
-import { SUBMODEL_ID_SHORT } from "./aas/slots"
+import { readContractFromDe } from "./de/read-contract"
 
-const MODEL_ID = /^[a-z0-9-]+$/
+type Fetched = { ok: true; data: unknown } | { ok: false; detail: string }
 
-// 요청마다 읽는다. 파일을 고치면 서버를 다시 띄우지 않아도 반영된다.
-export async function loadContract(modelId: string): Promise<ContractResult> {
-  if (!MODEL_ID.test(modelId)) {
-    return { ok: false, problems: [{ path: SUBMODEL_ID_SHORT, message: "모델 id 형식이 올바르지 않다." }] }
-  }
-  let text: string
+async function getEngine(url: string): Promise<Fetched> {
+  const actor = deDevActorUserId()
+  let res: Response
   try {
-    text = await readFile(path.join(process.cwd(), "dev-data", "aas", `${modelId}.json`), "utf8")
+    res = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+      headers: actor ? { "x-actor-user-id": actor } : {},
+    })
   } catch {
-    return {
-      ok: false,
-      problems: [{ path: SUBMODEL_ID_SHORT, message: "이 모델의 AAS 에 InferenceInterface 서브모델이 없다." }],
-    }
+    return { ok: false, detail: "상태 연결 실패" }
   }
-  let doc: unknown
+  let body: unknown = null
   try {
-    doc = JSON.parse(text)
+    body = await res.json()
   } catch {
-    return { ok: false, problems: [{ path: SUBMODEL_ID_SHORT, message: "이 모델의 AAS 파일이 올바른 JSON 이 아니다." }] }
+    // JSON 이 아니면 상태만으로 다룬다.
   }
-  return readContractFromAas(doc)
+  if (!res.ok) {
+    const code = (body as { error?: { code?: unknown } } | null)?.error?.code
+    return { ok: false, detail: `상태 ${res.status}${typeof code === "string" ? `, 코드 ${code}` : ""}` }
+  }
+  if (typeof body !== "object" || body === null) return { ok: false, detail: "상태 JSON 아님" }
+  return { ok: true, data: body }
+}
+
+function engineFail(detail: string): ContractResult {
+  return {
+    ok: false,
+    source: "engine",
+    problems: [{ path: "engine", message: `엔진에서 입력 명세를 읽지 못했다(${detail}).` }],
+  }
+}
+
+async function loadFromEngine(versionId: number): Promise<ContractResult> {
+  const base = `${deApiUrl()}/model-versions/${versionId}`
+  const [spec, version] = await Promise.all([getEngine(`${base}/input-contract`), getEngine(base)])
+  if (!spec.ok) return engineFail(spec.detail)
+  const view = spec.data as InputContractView
+  // 판 상태는 「왜 아직 못 쓰나」를 말할 때만 쓴다. 명세가 준비됐으면 그 읽기가 실패해도 막지 않는다.
+  if (view.prepared === true) return readContractFromDe(view, null, versionId)
+  if (!version.ok) return engineFail(version.detail)
+  return readContractFromDe(view, version.data as ModelVersionStatus, versionId)
+}
+
+// 요청마다 읽는다. 엔진 판이 바뀌어도 서버를 다시 띄우지 않아 반영된다. 화면 id 는 모른다(고르는 곳은 부르는 쪽).
+export async function loadContract(versionId: number): Promise<ContractResult> {
+  return loadFromEngine(versionId)
 }

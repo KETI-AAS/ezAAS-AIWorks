@@ -114,7 +114,11 @@ function TableInput({ contract, rows, onRowsChange, errors, notices, disabled, s
         {modeButton("table", "표에 쓰기")}
         {modeButton("csv", "CSV")}
       </div>
-      {mode === "table" && sampleRows ? (
+      {mode === "table" && sampleRows?.missing ? (
+        <span className="text-xs text-destructive" data-testid="sample-mismatch">
+          견본 열이 명세와 다릅니다 — 없는 열: {sampleRows.missing.join(", ")}
+        </span>
+      ) : mode === "table" && sampleRows ? (
         <>
           <Button
             variant="outline"

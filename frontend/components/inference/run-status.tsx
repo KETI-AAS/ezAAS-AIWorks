@@ -110,12 +110,17 @@ export function PreparingNotice({
   )
 }
 
-export function DeError({ error }: { error: { code: string; message: string } }) {
+export function DeError({ error }: { error: { code: string; message: string; detail?: string | null } }) {
   return (
     <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4" data-testid="de-error" role="alert">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
       <div className="min-w-0">
         <p className="text-sm font-medium">{error.message}</p>
+        {error.detail ? (
+          <p className="mt-1 break-words text-sm" data-testid="de-error-detail">
+            엔진: {error.detail}
+          </p>
+        ) : null}
         <p className="mt-1 font-mono text-xs text-muted-foreground">{error.code}</p>
       </div>
     </div>

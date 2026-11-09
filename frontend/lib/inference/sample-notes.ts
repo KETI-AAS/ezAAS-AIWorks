@@ -4,4 +4,5 @@ export const SAMPLE_NOTES: Record<string, string> = {
 }
 
 // 서버가 읽은 시험 데이터와 설명을 화면에 넘기는 모양.
-export type SampleRows = { rows: Record<string, string>[]; note: string }
+// missing 이 있으면 견본 열이 명세와 달라 rows 는 비어 있다.
+export type SampleRows = { rows: Record<string, string>[]; note: string; missing?: string[] }

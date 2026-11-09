@@ -16,7 +16,7 @@ import {
   type PredictResponse,
 } from "@/lib/de/client"
 import { messageForError } from "@/lib/de/messages"
-import { MAX_TOTAL_WAIT_MS, nextWait } from "@/lib/de/predict-flow"
+import { MAX_TOTAL_WAIT_MS, failNotice, nextWait } from "@/lib/de/predict-flow"
 import { uploadInputFile } from "@/lib/inference/file-upload"
 import { readJobParams, writeJobParams } from "@/lib/inference/job-url"
 import { weakestProvenance, type Provenance } from "@/lib/inference/provenance"
@@ -227,7 +227,7 @@ export function useInferenceRun(
       dispatch({ type: "fail", notice: { code: "inference.file_route_missing", message: FILE_ROUTE_MISSING }, now: Date.now() })
       return
     }
-    dispatch({ type: "fail", notice: { code: r.code, message: r.message || messageForError(r.code, r.status) }, now: Date.now() })
+    dispatch({ type: "fail", notice: failNotice(r), now: Date.now() })
   }, [versionId, compositionId])
 
   const run = useCallback(

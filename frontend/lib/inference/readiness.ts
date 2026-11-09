@@ -6,12 +6,14 @@ if (typeof window !== "undefined") {
 
 import { bindingFor } from "@/lib/de/bindings"
 import { loadContract } from "./contract-source"
+import { loadDevSeedContract } from "./dev-seed-contract"
 import type { InferenceEntry } from "./readiness-reason"
 
 // 계약을 읽을 수 있고 DE 연결이 있을 때만 ready.
 export async function inferenceEntryFor(modelId: string): Promise<InferenceEntry> {
-  const contract = await loadContract(modelId)
-  if (!contract.ok) return { state: "no_contract", missing: contract.problems.length }
-  if (!bindingFor(modelId)) return { state: "no_binding" }
+  const binding = bindingFor(modelId)
+  const contract = binding ? await loadContract(binding.versionId) : await loadDevSeedContract(modelId)
+  if (!contract.ok) return { state: "no_contract", missing: contract.problems.length, source: contract.source, detail: contract.problems[0]?.message ?? "" }
+  if (!binding) return { state: "no_binding" }
   return { state: "ready" }
 }

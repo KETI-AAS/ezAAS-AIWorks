@@ -1,4 +1,4 @@
-// 화면이 아는 입력 · 출력 정보. 어디서 오든(지금 AAS 서브모델, 나중에 DE 경로) 이 모양으로 모인다. React 없음.
+// 화면이 아는 입력 · 출력 정보. 어디서 오든(개발용 AAS 서브모델, 엔진 서빙 명세) 이 모양으로 모인다. React 없음.
 
 export const VALUE_DTYPES = ["float", "int", "bool", "string", "category"] as const
 export const FILE_DTYPES = ["image", "audio", "file"] as const
@@ -36,7 +36,12 @@ export type OutputField = {
 }
 
 export type InferenceContract = {
-  source: "aas"
+  // aas: 개발 시드(AAS 파일), engine: 엔진 서빙 명세. provenance · versionId 는 engine 만 값이 있다.
+  source: "aas" | "engine"
+  provenance: string | null
+  versionId: number | null
+  // 엔진 답의 모양. scalar: 줄마다 낱값(출력 이름 하나에 짝지음), record: 객체, null: 모름.
+  answerShape: "scalar" | "record" | null
   inputs: InputField[]
   outputs: OutputField[]
 }
@@ -46,7 +51,7 @@ export type ContractProblem = { path: string; message: string }
 
 export type ContractResult =
   | { ok: true; contract: InferenceContract; notes: ContractProblem[] }
-  | { ok: false; problems: ContractProblem[] }
+  | { ok: false; source: "aas" | "engine"; problems: ContractProblem[] }
 
 const VALUE_SET: ReadonlySet<string> = new Set(VALUE_DTYPES)
 const FILE_SET: ReadonlySet<string> = new Set(FILE_DTYPES)

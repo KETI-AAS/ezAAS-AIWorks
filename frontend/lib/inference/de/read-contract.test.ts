@@ -1,0 +1,96 @@
+import { expect, test } from "vitest"
+
+import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
+import { recordsOf } from "../answer-shape"
+import { readContractFromDe } from "./read-contract"
+
+const feat = (name: string, dtype = "float", extra: object = {}) => ({ name, dtype, is_required: true, ...extra })
+const spec = (over: Partial<InputContractView> = {}): InputContractView => ({
+  ai_model_version_id: 2,
+  prepared: true,
+  modality: "tabular",
+  problem_type: "classification",
+  features: [
+    feat("Air temperature [K]", "float", { unit: "K", train_min: 295.3, train_max: 304.5 }),
+    feat("Process temperature [K]"),
+    feat("Rotational speed [rpm]", "int"),
+    feat("Torque [Nm]"),
+    feat("Tool wear [min]"),
+    feat("Type", "string", { allowed_values: ["L", "M", "H"] }),
+  ],
+  output_contract: { element: "number", outputs: [{ name: "Machine failure", meaning: "고장 여부(0/1)", labels: ["0", "1"] }] },
+  provenance: "real",
+  ...over,
+})
+const version = (over: Partial<ModelVersionStatus> = {}): ModelVersionStatus => ({
+  ai_model_version_id: 2,
+  prepare: null,
+  serving: { state: "on", desired_state: "on", changed_at: null },
+  readiness: null,
+  ...over,
+})
+const problemsOf = (r: ReturnType<typeof readContractFromDe>) => (r.ok ? [] : r.problems)
+
+test("준비된 표 명세는 같은 순서 · 같은 이름의 입력이 되고 낱값 답은 출력 이름에 짝지어진다", () => {
+  const r = readContractFromDe(spec(), version(), 2)
+  if (!r.ok) throw new Error("ok 여야 한다")
+  const c = r.contract
+  expect(c.inputs.map((f) => f.name)).toEqual([
+    "Air temperature [K]", "Process temperature [K]", "Rotational speed [rpm]", "Torque [Nm]", "Tool wear [min]", "Type",
+  ])
+  expect(c.inputs[0]).toEqual({ name: "Air temperature [K]", dtype: "float", required: true, unit: "K", trainMin: 295.3, trainMax: 304.5 })
+  expect(c.inputs[2].dtype).toBe("int")
+  expect(c.inputs[5]).toMatchObject({ dtype: "string", allowedValues: ["L", "M", "H"] })
+  expect(c.outputs).toEqual([{ name: "Machine failure", kind: "value", description: "고장 여부(0/1)", labels: ["0", "1"] }])
+  expect([c.source, c.provenance, c.versionId, c.answerShape]).toEqual(["engine", "real", 2, "scalar"])
+  expect(recordsOf([0, 1], c.outputs, c.answerShape)).toEqual([{ "Machine failure": 0 }, { "Machine failure": 1 }])
+  const two = [...c.outputs, { name: "b", kind: "value" }]
+  expect(recordsOf([0, 1], two, "scalar")).toEqual([0, 1])
+  expect(recordsOf([0, 1], c.outputs, null)).toEqual([0, 1])
+})
+
+test("판정 degraded 와 risk 는 실패이고 까닭 줄이 path 별로 나온다", () => {
+  const degraded = readContractFromDe(
+    spec({ prepared: false }),
+    version({
+      prepare: { job_id: 1, status: "succeeded", error: null },
+      readiness: { state: "degraded", missing: [{ what: "input_unit", fill: "aas" }, { what: "latency", fill: "engine" }] },
+    }),
+    2,
+  )
+  expect(degraded).toMatchObject({ ok: false, source: "engine" })
+  expect(problemsOf(degraded)).toEqual([
+    { path: "readiness", message: "판정 degraded — 추론은 ready 만 받는다." },
+    { path: "readiness.missing.input_unit", message: "AAS 를 고쳐 다시 올린다." },
+    { path: "readiness.missing.latency", message: "엔진이 재야 하는 값이다(사용자가 고칠 수 없다)." },
+  ])
+  const risk = readContractFromDe(
+    spec({ prepared: false }),
+    version({ readiness: { state: "risk", conflicts: { "Torque [Nm]": { aas: "float", file: "int", chosen: "file" } } } }),
+    2,
+  )
+  expect(problemsOf(risk).map((p) => p.path)).toEqual(["readiness", "readiness.conflicts.Torque [Nm]"])
+  expect(problemsOf(risk)[1].message).toBe("AAS 신고값과 파일 실측이 다르다(채택: file).")
+})
+
+test("모델 올리기 없음 · 진행 중 · 실패는 엔진 문구를 그대로 까닭으로 준다", () => {
+  const off = spec({ prepared: false })
+  expect(problemsOf(readContractFromDe(off, version(), 2))).toEqual([{ path: "prepare", message: "모델 올리기를 하지 않은 판이다." }])
+  const running = version({ prepare: { job_id: 1, status: "running", error: null } })
+  expect(problemsOf(readContractFromDe(off, running, 2))[0].message).toBe("모델 올리기가 진행 중이다(상태 running).")
+  const failed = version({ prepare: { job_id: 1, status: "failed", error: { code: "prepare.scan_rejected", message: "pickle 금지" } } })
+  expect(problemsOf(readContractFromDe(off, failed, 2))[0]).toEqual({
+    path: "prepare",
+    message: "모델 올리기가 실패했다. prepare.scan_rejected pickle 금지",
+  })
+})
+
+test("image 는 파일 칸 하나와 출력 없음 안내, 빈 표와 모르는 종류는 실패다", () => {
+  const img = readContractFromDe(spec({ modality: "image", features: [], output_contract: null }), version(), 2)
+  if (!img.ok) throw new Error("ok 여야 한다")
+  expect(img.contract.inputs).toEqual([{ name: "image", dtype: "image", required: true }])
+  expect(img.contract.outputs).toEqual([])
+  expect(img.notes).toEqual([{ path: "output_contract", message: "엔진 명세에 출력 이름이 없어 받은 값을 그대로 보입니다." }])
+  expect(problemsOf(readContractFromDe(spec({ features: [] }), version(), 2))[0].message).toBe("엔진 명세에 입력 칸이 없다.")
+  expect(problemsOf(readContractFromDe(spec({ modality: "video" }), version(), 2))[0].message).toBe("모르는 입력 종류: video")
+})
