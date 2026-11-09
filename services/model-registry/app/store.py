@@ -68,3 +68,16 @@ class ObjectStore:
             self._c.upload_file(path, self._bucket, key, ExtraArgs={"ContentType": content_type})
         except (ClientError, BotoCoreError, OSError) as e:
             raise StoreUnavailable(type(e).__name__) from None
+
+    def download(self, key: str, dest_path: str) -> bool:
+        """key 의 객체를 dest_path 로 받는다. 객체가 없으면 False."""
+        try:
+            self.ensure_bucket()
+            self._c.download_file(self._bucket, key, dest_path)
+            return True
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+                return False
+            raise StoreUnavailable(type(e).__name__) from None
+        except (BotoCoreError, OSError) as e:
+            raise StoreUnavailable(type(e).__name__) from None

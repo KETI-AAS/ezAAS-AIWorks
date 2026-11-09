@@ -29,6 +29,7 @@ class Settings:
     de_url: str
     hub_url: str  # 비면 Hub 미설정. 등록은 hub_not_configured 로 실패한다.
     max_bytes: int
+    aasx_max_bytes: int = 100_000_000  # 올리는 AASX 한 개 상한
     nameplate_semantic_ids: tuple[str, ...] = ()  # 규격 값에 더해 받을 명판 semanticId(쉼표 목록)
     dataset_semantic_ids: tuple[str, ...] = ()  # 규격 값에 더해 받을 데이터셋 semanticId
 
@@ -43,6 +44,11 @@ def load_settings() -> Settings:
         max_bytes = int(raw_max) if raw_max else 500_000_000
     except ValueError:
         raise MissingSetting("환경 변수 REGISTRY_MODEL_MAX_BYTES 는 정수여야 한다") from None
+    raw_aasx = os.environ.get("REGISTRY_AASX_MAX_BYTES", "").strip()
+    try:
+        aasx_max_bytes = int(raw_aasx) if raw_aasx else 100_000_000
+    except ValueError:
+        raise MissingSetting("환경 변수 REGISTRY_AASX_MAX_BYTES 는 정수여야 한다") from None
     return Settings(
         s3_endpoint=_opt("REGISTRY_S3_ENDPOINT", "http://127.0.0.1:7070"),
         s3_access_key=_required("REGISTRY_S3_ACCESS_KEY"),
@@ -53,6 +59,7 @@ def load_settings() -> Settings:
         de_url=_opt("REGISTRY_DE_URL", "http://127.0.0.1:8000"),
         hub_url=_opt("REGISTRY_HUB_URL", ""),
         max_bytes=max_bytes,
+        aasx_max_bytes=aasx_max_bytes,
         nameplate_semantic_ids=_list("REGISTRY_NAMEPLATE_SEMANTIC_IDS"),
         dataset_semantic_ids=_list("REGISTRY_DATASET_SEMANTIC_IDS"),
     )

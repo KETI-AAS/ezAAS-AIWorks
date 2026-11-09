@@ -1,4 +1,4 @@
-# GET /health · POST /model-registrations · POST /model-registrations/{id}/prepare. HTTP 만 안다.
+# GET /health · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare. HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
 import hashlib
 import logging
@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from . import db, de
 from .errors import RegistrationError
 from .hub import make_hub
-from .register import BundleInfo, Deps, register_model
+from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, upload_aasx
 from .settings import Settings, load_settings
 from .store import ObjectStore
 
@@ -41,6 +41,7 @@ def get_deps() -> Deps:
             prepare=lambda version_id, actor: de.prepare(s.de_url, version_id, actor),
             db_url=s.db_url,
             bucket=s.bucket,
+            actor_exists=lambda actor: db.actor_exists(s.db_url, actor),
             nameplate_semantic_ids=s.nameplate_semantic_ids,
             dataset_semantic_ids=s.dataset_semantic_ids,
         )
@@ -89,17 +90,28 @@ def _text(request: Request, header: str, *, required: bool, default: str = "", p
     return value or default
 
 
+def _aasx_ref(request: Request) -> AasxRef:
+    """AASX 출처는 정확히 하나: Hub 인스턴스 키 또는 올리기 경로가 준 sha256."""
+    hub_key = (request.headers.get("x-hub-instance-key") or "").strip()
+    sha = (request.headers.get("x-aasx-sha256") or "").strip()
+    if bool(hub_key) == bool(sha):
+        raise _bad_request("X-Hub-Instance-Key 와 X-Aasx-Sha256 중 정확히 하나가 필요하다")
+    if not sha:
+        return AasxRef("hub", hub_key)
+    if not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise _bad_request("X-Aasx-Sha256 은 소문자 hex 64자여야 한다")
+    return AasxRef("upload", sha)
+
+
 def _read_headers(request: Request) -> dict:
     actor = _actor(request)
-    hub_key = (request.headers.get("x-hub-instance-key") or "").strip()
-    if not hub_key:
-        raise _bad_request("X-Hub-Instance-Key 머리글이 필요하다")
+    aasx_ref = _aasx_ref(request)
     python_version = (request.headers.get("x-python-version") or "").strip() or None
     if python_version is not None and not re.fullmatch(r"3\.[0-9]+", python_version):
         raise _bad_request("X-Python-Version 은 3.<숫자> 꼴이어야 한다")
     return {
         "actor_id": actor,
-        "hub_key": hub_key,
+        "aasx_ref": aasx_ref,
         "name": _text(request, "x-model-name", required=True),
         "task_type": _text(request, "x-task-type", required=True),
         "python_version": python_version,
@@ -107,18 +119,43 @@ def _read_headers(request: Request) -> dict:
     }
 
 
-async def _stream_to_file(request: Request, fd: int, max_bytes: int) -> tuple[str, int]:
+async def _stream_to_file(
+    request: Request, fd: int, max_bytes: int, what: str = "모델 묶음"
+) -> tuple[str, int]:
     h, total = hashlib.sha256(), 0
     with os.fdopen(fd, "wb") as f:
         async for chunk in request.stream():
             total += len(chunk)
             if total > max_bytes:
-                raise RegistrationError(413, "registration.too_large", "모델 묶음이 너무 크다")
+                raise RegistrationError(413, "registration.too_large", f"{what}이 너무 크다")
             h.update(chunk)
             f.write(chunk)
     if total == 0:
         raise RegistrationError(400, "registration.empty", "빈 파일이다")
     return h.hexdigest(), total
+
+
+@app.post("/aasx-uploads")
+async def post_aasx_uploads(request: Request):
+    """본문 = AASX 그대로. 등록과 같은 검사를 통과하면 저장소에만 올린다(행 없음)."""
+    actor = _actor(request)
+    file_name = _text(request, "x-file-name", required=False, default="aas.aasx", pattern=_CTRL_PATH)
+    max_bytes = get_settings().aasx_max_bytes
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > max_bytes:
+        raise RegistrationError(413, "registration.too_large", "AASX 파일이 너무 크다")
+    deps = get_deps()
+    await run_in_threadpool(require_actor, deps, actor)  # 행위자 → 본문 → 검사 → 저장소
+    fd, tmp = tempfile.mkstemp(prefix="aasx-upload-")
+    try:
+        digest, size = await _stream_to_file(request, fd, max_bytes, "AASX 파일")
+        body = await run_in_threadpool(upload_aasx, deps, tmp, digest, size, file_name)
+        return JSONResponse(body, status_code=201)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
 
 
 @app.post("/model-registrations")
