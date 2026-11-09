@@ -4,6 +4,7 @@ import pytest
 
 from app.dataset import DatasetRows
 from app.db import ObjectRef, register_rows
+from app.db_read import get_registration, list_registrations
 from app.errors import RegistrationError
 
 pytestmark = pytest.mark.pg
@@ -155,3 +156,28 @@ def test_two_users_share_dataset(db_url, conn, actor_id):
     assert (plain.aid_version_id, plain.dataset_reused) == (None, None)
     assert conn.execute("SELECT product_aas_identifier FROM ai_dataset WHERE ai_dataset_id=%s",
                         (plain.ai_dataset_id,)).fetchone()[0] == "urn:aiworks:dataset:undecided"
+
+
+def test_읽기_둘은_짝_있는_판만_큰_번호부터_주고_미정과_현재_판을_맞게_준다(db_url, conn, actor_id):
+    first = _register(db_url, actor_id, aas_identifier="urn:test:aas:1", dataset=_dataset())
+    second = _register(db_url, actor_id, aas_identifier="urn:test:aas:2", dataset=None)
+    model_id = conn.execute("INSERT INTO ai_model (name, task_type, product_aas_identifier) VALUES ('학습','regression','urn:t:x') RETURNING ai_model_id").fetchone()[0]
+    obj = conn.execute("SELECT storage_object_id FROM storage_object LIMIT 1").fetchone()[0]
+    insert_version = (
+        "INSERT INTO model_version (ai_model_id, version, storage_object_id, storage, content_hash, contact_information,"
+        " kind_of_learning, inputs, outputs, training_results, details, ai_type_specific_information)"
+        " VALUES (%s,%s,%s,'s3://x/y',%s,'{}','{}','[]','[]','{}','{}','{}') RETURNING ai_model_version_id"
+    )
+    conn.execute(insert_version, (model_id, "1.0", obj, "d" * 64))  # 짝 없는 모델의 판
+    # 엔진 학습은 학습한 짝의 모델 아래에 새 판을 넣는다(training/repository.py model_of_run) — 올린 판이 아니다
+    trained = conn.execute(insert_version, (first.ai_model_id, "train-1", obj, "e" * 64)).fetchone()[0]
+    items = list_registrations(db_url, 50)
+    assert [i["ai_model_version_id"] for i in items] == [second.ai_model_version_id, first.ai_model_version_id]
+    assert [i["dataset"]["undecided"] for i in items] == [True, False]
+    assert items[0]["dataset"]["current_version"] is None and items[0]["dataset"]["current_aid_version_id"] is None
+    assert items[1]["dataset"]["current_version"] == first.aid_version_label
+    assert items[1]["aas_identifier"] == "urn:test:aas:1" and items[1]["name"] == "모델"
+    assert list_registrations(db_url, 1) == items[:1]
+    assert get_registration(db_url, first.ai_model_version_id) == items[1]
+    assert get_registration(db_url, 99999) is None
+    assert get_registration(db_url, trained) is None

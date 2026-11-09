@@ -3,26 +3,22 @@
 import { motion } from "motion/react"
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowUpRight, CircleCheck, Database, LoaderCircle, ShieldAlert, Target } from "lucide-react"
+import { ArrowUpRight, CircleCheck, Database, Target } from "lucide-react"
 
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
-import { useModelValidation } from "@/hooks/use-model-validation"
 import { readinessLabel } from "@/lib/inference/readiness-label"
 import { getDataset, getTaskThumbnail, metricText, type Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
 export function ModelCard({ model, index = 0 }: { model: Model; index?: number }) {
   const dataset = getDataset(model.datasetId)
-  const validation = useModelValidation(model.id)
   const readiness = useInferenceReadiness()
   const real = readiness.readinessOf(model.id)
   // 「추론 가능」은 서버가 실제로 준비됐다고 한 모델에만 붙는다.
-  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: validation?.status })
-  const isValidating = label.kind === "store_validating"
-  const isInvalid = label.kind === "store_invalid"
+  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null })
   const isKnownValid = label.kind === "ready"
 
   return (
@@ -34,8 +30,6 @@ export function ModelCard({ model, index = 0 }: { model: Model; index?: number }
       <Link href={`/models/${model.id}`} className="group block h-full">
         <Card className={cn(
           "relative h-full gap-0 overflow-hidden border-primary/15 bg-gradient-to-b from-card via-card to-primary/[0.035] p-0 ring-1 ring-primary/5 transition-all duration-300 hover:-translate-y-1 hover:ring-primary/30 hover:shadow-lg hover:shadow-foreground/5",
-          isValidating && "animate-pulse pointer-events-none opacity-60 ring-2 ring-primary/30",
-          isInvalid && "ring-2 ring-destructive/30",
         )}>
           <div className="relative aspect-[16/10] overflow-hidden bg-muted">
             <Image
@@ -45,16 +39,16 @@ export function ModelCard({ model, index = 0 }: { model: Model; index?: number }
               sizes="(max-width: 768px) 100vw, 33vw"
               className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
-            <div className="absolute left-3 top-3">
+            <div className="absolute left-3 top-3 flex items-center gap-1.5">
               <TaskBadge task={model.task} className="bg-background/90 text-foreground backdrop-blur-sm" />
+              <Badge variant="outline" data-testid="sample-badge" className="bg-background/90 backdrop-blur-sm">견본</Badge>
             </div>
             <Badge data-testid="inference-badge" data-kind={label.kind} title={label.kind === "not_ready" ? real.reason ?? undefined : undefined} className={cn(
               "absolute bottom-3 left-3 gap-1.5 border-primary/20 bg-background/90 text-primary shadow-sm backdrop-blur-sm",
               isKnownValid && "border-transparent bg-success text-success-foreground",
-              isInvalid && "border-destructive/20 bg-destructive text-white",
-              !isValidating && !isInvalid && !isKnownValid && "border-border text-muted-foreground",
+              !isKnownValid && "border-border text-muted-foreground",
             )}>
-              {isValidating ? <LoaderCircle className="size-3.5 animate-spin" /> : isInvalid ? <ShieldAlert className="size-3.5" /> : isKnownValid ? <CircleCheck className="size-3.5" /> : null}
+              {isKnownValid ? <CircleCheck className="size-3.5" /> : null}
               {label.text}
             </Badge>
             <span className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">

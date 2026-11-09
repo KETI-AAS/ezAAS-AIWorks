@@ -340,3 +340,43 @@ def test_올리기_상한을_넘으면_413_빈_본문은_400이고_저장소를_
     r = c.post("/aasx-uploads", content=b"", headers={"X-Actor-User-Id": "7"})
     assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.empty")
     assert spy.untouched()
+
+
+def _read_api(api, rows=None, one=None):
+    build, _ = api
+    calls = []
+    build(Spy())
+    deps = main._state["deps"]
+    main._state["deps"] = dataclasses.replace(
+        deps,
+        list_registrations=lambda limit: calls.append(limit) or (rows or []),
+        get_registration=lambda vid: calls.append(vid) or one,
+    )
+    return TestClient(main.app), calls
+
+
+def test_목록은_기본_50을_넘기고_items를_그대로_주며_limit_범위_밖은_400(api):
+    client, calls = _read_api(api, rows=[{"ai_model_version_id": 3}, {"ai_model_version_id": 2}])
+    r = client.get("/model-registrations", headers=HEADERS)
+    assert r.status_code == 200 and r.json() == {"items": [{"ai_model_version_id": 3}, {"ai_model_version_id": 2}]}
+    assert client.get("/model-registrations?limit=200", headers=HEADERS).status_code == 200
+    assert calls == [50, 200]
+    for bad in ("0", "201", "abc", "-1"):
+        r = client.get(f"/model-registrations?limit={bad}", headers=HEADERS)
+        assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.bad_request")
+    assert client.get("/model-registrations").json()["error"]["code"] == "registration.bad_actor"
+    assert calls == [50, 200]
+
+
+def test_한_건은_있으면_200_없으면_404_번호가_틀리면_400(api):
+    row = {"ai_model_version_id": 5, "name": "모델"}
+    client, calls = _read_api(api, one=row)
+    r = client.get("/model-registrations/5", headers=HEADERS)
+    assert (r.status_code, r.json()) == (200, row) and calls == [5]
+    for bad in ("0", "abc"):
+        r = client.get(f"/model-registrations/{bad}", headers=HEADERS)
+        assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.bad_request")
+    client, _ = _read_api(api, one=None)
+    r = client.get("/model-registrations/9", headers=HEADERS)
+    assert r.status_code == 404
+    assert r.json()["error"] == {"code": "registration.not_found", "message": "등록된 모델 판이 없다", "retryable": False}

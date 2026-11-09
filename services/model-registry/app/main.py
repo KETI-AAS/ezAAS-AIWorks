@@ -1,4 +1,4 @@
-# GET /health · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare. HTTP 만 안다.
+# GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare. HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
 import hashlib
 import logging
@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import db, de
+from . import db, db_read, de
 from .errors import RegistrationError
 from .hub import make_hub
 from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, upload_aasx
@@ -44,6 +44,8 @@ def get_deps() -> Deps:
             actor_exists=lambda actor: db.actor_exists(s.db_url, actor),
             nameplate_semantic_ids=s.nameplate_semantic_ids,
             dataset_semantic_ids=s.dataset_semantic_ids,
+            list_registrations=lambda limit: db_read.list_registrations(s.db_url, limit),
+            get_registration=lambda version_id: db_read.get_registration(s.db_url, version_id),
         )
     return _state["deps"]
 
@@ -192,3 +194,23 @@ async def post_prepare(version_id: str, request: Request):
         raise RegistrationError(503, "registration.de_unreachable", "DE 에 닿지 못했다", retryable=True)
     fallback = {"error": {"code": "registration.de_rejected", "message": "DE 가 받지 않았다", "retryable": False}}
     return JSONResponse(res.body or fallback, status_code=res.status)
+
+
+@app.get("/model-registrations")
+async def get_model_registrations(request: Request, limit: str = "50"):
+    _actor(request)
+    if not limit.isdigit() or not 1 <= int(limit) <= 200:
+        raise _bad_request("limit 은 1 이상 200 이하 정수여야 한다")
+    items = await run_in_threadpool(get_deps().list_registrations, int(limit))
+    return {"items": items}
+
+
+@app.get("/model-registrations/{version_id}")
+async def get_model_registration(version_id: str, request: Request):
+    _actor(request)
+    if not version_id.isdigit() or int(version_id) <= 0:
+        raise _bad_request("모델 판 번호는 양의 정수여야 한다")
+    row = await run_in_threadpool(get_deps().get_registration, int(version_id))
+    if row is None:
+        raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
+    return row

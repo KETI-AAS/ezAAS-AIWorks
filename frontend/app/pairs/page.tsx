@@ -1,6 +1,10 @@
 import type { Metadata } from "next"
 
+import { MockBanner } from "@/components/mock-banner"
 import { PairsExplorer } from "@/components/pairs/pairs-explorer"
+import { RegisteredPairs, SampleHeading } from "@/components/registry/registered-models"
+
+export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
   title: "AI Asset Pairs — AI Model Registry",
@@ -9,5 +13,12 @@ export const metadata: Metadata = {
 }
 
 export default function PairsPage() {
-  return <PairsExplorer />
+  return (
+    <>
+      <RegisteredPairs />
+      <SampleHeading />
+      <MockBanner>페어의 이름 · 성능 · 검증 표시는 샘플 값이고 실제와 다를 수 있습니다.</MockBanner>
+      <PairsExplorer />
+    </>
+  )
 }

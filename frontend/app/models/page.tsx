@@ -2,6 +2,10 @@ import type { Metadata } from "next"
 
 import { MockBanner, MODEL_SAMPLE_TEXT } from "@/components/mock-banner"
 import { ModelExplorer } from "@/components/registry/model-explorer"
+import { RegisteredModels, SampleHeading } from "@/components/registry/registered-models"
+
+// 올린 모델은 요청마다 DB 에서 읽는다.
+export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
   title: "AI Model — AI Model Registry",
@@ -11,6 +15,8 @@ export const metadata: Metadata = {
 export default function ModelsPage() {
   return (
     <>
+      <RegisteredModels />
+      <SampleHeading />
       <MockBanner>{MODEL_SAMPLE_TEXT}</MockBanner>
       <ModelExplorer />
     </>

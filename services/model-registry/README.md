@@ -15,6 +15,7 @@
 | `app/dataset.py` | AIDataset 서브모델 → 데이터셋 행 값(`extract`), 내용 해시. 못 쓰면 알림 낱말 |
 | `app/annotation.py` | annotation 표(CSV)의 `role=Y` 한 행 → 타깃 행(`read_target`). 문제는 알림 낱말 |
 | `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`) - 데이터셋과 그 판, 짝을 그 데이터셋으로. psycopg 는 이 파일에만 |
+| `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. psycopg 는 `db.py` 와 이 파일에만 |
 | `app/de.py` | DE 띄우기 준비 부르기(`prepare`). httpx 는 이 파일에만. 던지지 않고 `PrepareResult` 로 돌려준다 |
 | `app/register.py` | 등록 순서 · AASX 검사 한 곳(`read_aas`, 등록과 올리기가 같이 부른다) · 올리기(`upload_aasx`). 어댑터를 `Deps` 로 받는다. FastAPI 를 모른다 |
 | `app/main.py` | 경로 · 머리글 읽기 · 본문 흘리기 · 오류 → `{"error":{...}}` 바꾸기 |
@@ -45,6 +46,8 @@
 | 경로 | 하는 일 | 성공 |
 |---|---|---|
 | `GET /health` | 살아 있는지 | 200 |
+| `GET /model-registrations?limit=<n>` | 올린 판 목록, `ai_model_version_id` 큰 것부터. `X-Actor-User-Id` 필요(DB 확인은 안 함). limit 1~200 정수, 기본 50, 아니면 400 `bad_request`. 응답 `{"items":[행…]}` | 200 |
+| `GET /model-registrations/{version_id}` | 판 하나(행 꼴은 아래). 번호가 양의 정수가 아니면 400 `bad_request`, 없으면 404 `not_found` | 200 |
 | `POST /aasx-uploads` | 본문 = AASX 그대로(raw). 등록과 같은 검사를 하고 통과하면 저장소에만 올린다(행 없음) | 201 |
 | `POST /model-registrations` | 본문 = 모델 묶음 zip 그대로. 등록 한 번 | 201 |
 | `POST /model-registrations/{version_id}/prepare` | DE 띄우기 준비를 다시 부른다 | 202(DE 응답 그대로) |
@@ -82,6 +85,17 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 
 `prepare_error` 는 행이 이미 써진 뒤 DE 준비가 실패했다는 뜻이다. 행은 남는다. `code` 가 `registration.de_unreachable` 이면 DE 에 닿지 못한 것(`status` 는 null), `registration.de_rejected` 이면 DE 가 202 가 아닌 `status` 로 답한 것이다. 둘 다 다시 부르기 경로로 재시도한다.
 
+### 읽기 행 꼴 (`GET /model-registrations`)
+
+```
+{"ai_model_version_id", "ai_model_id", "name", "task_type", "created_at"(model_version 의 ISO 8601),
+ "aas_composition_id", "aas_identifier", "aas_version_label",
+ "dataset": {"ai_dataset_id", "name", "product_aas_identifier", "undecided",
+             "current_aid_version_id"|null, "current_version"|null}}
+```
+
+짝 · AAS 가 없는 판(엔진 학습이 만든 판 등)과 지운 모델의 판은 나오지 않는다. 한 모델에 짝이 여럿이면 가장 나중 짝 하나만 쓴다. `undecided` 는 데이터셋이 「미정」 데이터셋인가. `dataset.current_*` 는 짝이 가리키는 **데이터셋의 지금 판**이다(짝은 판이 아니라 데이터셋을 가리킨다).
+
 ### 올리기 순서 (`POST /aasx-uploads`)
 
 1. 행위자 확인(`db.actor_exists`) → 본문을 임시 파일로 흘리며 SHA-256 · 크기 세기(상한 · 빈 본문).
@@ -115,6 +129,7 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 |---|---|---|
 | `registration.bad_actor` | 400 | `X-Actor-User-Id` 가 양의 정수가 아니다 |
 | `registration.bad_request` | 400 | 필수 머리글이 없거나, AASX 출처 머리글이 정확히 하나가 아니거나 sha 꼴이 틀렸거나, `X-Python-Version` 꼴이 틀렸다 |
+| `registration.not_found` | 404 | 읽기: 그 번호의 올린 판이 없다(재시도 불가) |
 | `registration.empty` | 400 | 본문이 비었다 |
 | `registration.too_large` | 413 | 묶음이 `REGISTRY_MODEL_MAX_BYTES`(올리기는 `REGISTRY_AASX_MAX_BYTES`)를 넘었다(선언된 길이 또는 흘리는 중) |
 | `registration.store_unavailable` | 503 | 객체 저장소에 닿지 못했다(재시도 가능) |
@@ -133,7 +148,7 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 | `registration.unknown_actor` | 403 | 등록하는 사용자가 app_user 에 없다 |
 | `registration.undecided_dataset_missing` | 500 | 「미정」 데이터셋 행이 없다. 마이그레이션을 올린다(재시도 불가) |
 | `registration.db_unavailable` | 503 | DB 에 닿지 못했다(재시도 가능) |
-| `registration.db_error` | 500 | DB 쓰기가 실패했다. 한 트랜잭션이라 행이 남지 않는다 |
+| `registration.db_error` | 500 | DB 쓰기(읽기 경로는 읽기)가 실패했다. 한 트랜잭션이라 행이 남지 않는다 |
 
 ## 실행
 

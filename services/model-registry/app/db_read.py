@@ -1,0 +1,64 @@
+# 등록 행 읽기(올린 모델 목록 · 한 건). 이 파일과 db.py 만 psycopg 를 가져온다.
+# 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 짝 · AAS 가 없는 판은 나오지 않는다.
+# 올린 판은 그 모델의 첫 판뿐이다: 등록은 판마다 새 모델을 만들고, 엔진 학습은 학습한 짝의 모델 아래에 판을 더한다.
+import logging
+from typing import Any
+
+import psycopg
+
+from .db import UNDECIDED_DATASET
+from .errors import RegistrationError
+
+log = logging.getLogger("model-registry")
+
+_SELECT = """
+SELECT mv.ai_model_version_id, m.ai_model_id, m.name, m.task_type, mv.created_at,
+       c.aas_composition_id, ai.aas_identifier, ai.version_label,
+       d.ai_dataset_id, d.name, d.product_aas_identifier,
+       dv.aid_version_id, dv.version
+FROM model_version mv
+JOIN ai_model m ON m.ai_model_id = mv.ai_model_id AND m.deleted_at IS NULL
+ AND mv.ai_model_version_id = (SELECT min(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = m.ai_model_id)
+JOIN LATERAL (SELECT c2.* FROM aas_composition c2 WHERE c2.ai_model_id = m.ai_model_id
+              ORDER BY c2.aas_composition_id DESC LIMIT 1) c ON true
+JOIN aas_instance ai ON ai.aas_composition_id = c.aas_composition_id
+JOIN ai_dataset d ON d.ai_dataset_id = c.ai_dataset_id
+LEFT JOIN dataset_version dv ON dv.aid_version_id = d.current_dataset_version_id
+"""
+
+
+def _row(r: tuple) -> dict[str, Any]:
+    return {
+        "ai_model_version_id": r[0], "ai_model_id": r[1], "name": r[2], "task_type": r[3],
+        "created_at": r[4].isoformat(), "aas_composition_id": r[5], "aas_identifier": r[6],
+        "aas_version_label": r[7],
+        "dataset": {
+            "ai_dataset_id": r[8], "name": r[9], "product_aas_identifier": r[10],
+            "undecided": r[10] == UNDECIDED_DATASET,
+            "current_aid_version_id": r[11], "current_version": r[12],
+        },
+    }
+
+
+def _query(db_url: str, sql: str, params: tuple) -> list[dict[str, Any]]:
+    try:
+        with psycopg.connect(db_url, connect_timeout=5) as conn:
+            return [_row(r) for r in conn.execute(sql, params).fetchall()]
+    except psycopg.OperationalError as exc:
+        log.error("읽기 DB 연결 실패: %s", type(exc).__name__)
+        raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True) from None
+    except psycopg.Error as exc:
+        log.error("읽기 DB 오류: %s", type(exc).__name__)
+        raise RegistrationError(500, "registration.db_error", "DB 읽기에 실패했다") from None
+
+
+def list_registrations(db_url: str, limit: int) -> list[dict[str, Any]]:
+    """올린 판을 번호가 큰 것부터 limit 개."""
+    return _query(db_url, _SELECT + " ORDER BY mv.ai_model_version_id DESC LIMIT %s", (limit,))
+
+
+def get_registration(db_url: str, version_id: int) -> dict[str, Any] | None:
+    """판 하나. 없으면 None."""
+    rows = _query(db_url, _SELECT + " WHERE mv.ai_model_version_id = %s", (version_id,))
+    return rows[0] if rows else None
+
