@@ -70,7 +70,7 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 
 1. 본문을 임시 파일로 흘리며 SHA-256 과 크기를 센다(상한 · 빈 본문 검사).
 2. Hub 에서 AASX 를 받는다(`hub.fetch_aasx`).
-3. AASX 를 읽고(`aasx.read_environment`) 명판을 옮긴다(`nameplate.extract` · `product_uri`). 이어 데이터셋을 읽고(`dataset.extract`), `AnnotationFile` 이 있으면 패키지 안 표를 읽어(`aasx.read_supplementary` · `annotation.read_target`) `labeled._registry.annotation` 에 타깃 행(또는 이유 낱말)을 둔다. 데이터셋 · annotation 문제로는 등록을 거절하지 않고 `dataset.notes` 와 로그(낱말만)에 남긴다.
+3. AASX 를 읽고(`aasx.read_environment`) 명판을 옮긴다(`nameplate.extract` · `product_uri`). 이어 데이터셋을 읽고(`dataset.extract`), `AnnotationFile` 이 있으면 패키지 안 표를 읽어(`aasx.read_supplementary` · `annotation.read_target`) `labeled._registry.annotation` 에 타깃 행(또는 이유 낱말)을 둔다. `Classification` 과 `Regression` 이 다 있으면 값이 있는 쪽을 골라(둘이면 고르지 않고 알림 `dataset_problem_ambiguous`) `labeled._registry.problem` 에 `classification` · `regression` · null 로 늘 적는다(`Labeled` 가 있을 때). `AnnotationFile` 은 고른 종류 아래에서만 찾는다. 판 이름은 `Version` Property, 없으면 서브모델 administration, 없으면 `1.0`. `Storage`(Property 글 또는 컬렉션)는 `metadata._registry.aas_storage` 에 둔다. 데이터셋 · annotation 문제로는 등록을 거절하지 않고 `dataset.notes` 와 로그(낱말만)에 남긴다.
 4. 파이썬 판이 있으면 `details._registry` 에 복사해 붙인다(AAS 가 준 키는 고치지 않는다).
 5. 묶음과 AASX 를 `sha256/<hex>` 키로, 없을 때만 저장소에 올린다.
 6. 행을 한 트랜잭션에 쓴다(`db.register_rows`). 데이터셋이 있으면 `URIOfTheProduct` 로 `ai_dataset` 을 찾아(없으면 만들어) 같은 내용 해시의 판은 다시 쓰고 아니면 새 `dataset_version` 을 더하며, `current_dataset_version_id` 를 이 판으로 옮기고 짝을 그 데이터셋에 건다. 데이터셋이 없으면 짝은 미정 데이터셋에 건다.

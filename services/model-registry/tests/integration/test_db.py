@@ -103,7 +103,7 @@ def test_missing_undecided_dataset_is_500_and_leaves_no_rows(db_url, conn, actor
 
 def _dataset(content_hash="c" * 64, version="1.0", product="urn:test:dataset:1") -> DatasetRows:
     return DatasetRows(
-        product_aas_identifier=product, name="데이터셋", task_type="classification", version=version,
+        product_aas_identifier=product, name="데이터셋", task_type="classification", problem="classification", version=version,
         content_hash=content_hash, labeled={"Classification": {}, "_registry": {"annotation": {"file": "a.csv"}}},
         size_information={"NumberOfRows": "5"}, metadata={"_registry": {"aas_storage": {"Location": "x"}}},
         contact_information=None, boundary_conditions={"Limit": "1"}, annotation_file="a.csv", skipped=(),

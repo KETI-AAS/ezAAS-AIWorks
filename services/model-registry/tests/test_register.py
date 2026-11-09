@@ -217,6 +217,7 @@ def test_데이터셋과_annotation_타깃_행이_labeled_registry_에_실린다
     rows = spy.rows[0]["dataset"]
     assert rows.product_aas_identifier == "urn:test:dataset:1" and rows.task_type == "classification"
     assert rows.labeled["_registry"]["annotation"]["target"]["column_name"] == "y"
+    assert rows.labeled["_registry"]["problem"] == "classification"
     # 표가 깨져도 등록은 계속되고 이유 낱말만 남는다
     spy = Spy(_aasx_with_dataset(tmp_path, "a,b\n1,2\n"))
     r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS)

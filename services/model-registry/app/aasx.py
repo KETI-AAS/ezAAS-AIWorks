@@ -179,11 +179,11 @@ def read_environment(
         "aas_version": versions.pop(),
         "environment": env,
         "shell_id": shell["id"],
-        "version_label": _version_label(shell),
+        "version_label": version_label(shell),
     }
 
 
-def _version_label(shell: dict) -> str:
+def version_label(shell: dict) -> str:
     """aas_instance.version_label: 셸 administration 의 version(.revision). 없으면 표의 기본값 1.0."""
     admin = shell.get("administration") or {}
     version, revision = admin.get("version"), admin.get("revision")

@@ -5,7 +5,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from .aasx import _version_label
+from .aasx import version_label
 from .errors import RegistrationError
 from .nameplate import _convert, find_property, find_submodel
 
@@ -13,14 +13,15 @@ DATASET_SEMANTIC_IDS = ("https://admin-shell.io/idta/SubmodelTemplate/AIDataset/
 DATASET_ID_SHORTS = ("AIDataset", "AIDATASET")
 REGISTRY_KEY = "_registry"
 PRODUCT_URI_ID_SHORT = "URIOfTheProduct"
-TOP = ("Labeled", "SizeInformation", "MetaData", "ContactInformation", "BoundaryConditions", "Storage")
+TOP = ("Labeled", "SizeInformation", "MetaData", "ContactInformation", "BoundaryConditions")
 
 
 @dataclass(frozen=True)
 class DatasetRows:
     product_aas_identifier: str
     name: str
-    task_type: str
+    task_type: str  # classification | regression | unknown
+    problem: str | None  # task_type 이 unknown 이면 None - labeled._registry.problem 에 적는다
     version: str
     content_hash: str
     labeled: dict | None
@@ -80,6 +81,33 @@ def _child(el: dict, name: str) -> dict | None:
     return None
 
 
+def _has_value(el: Any) -> bool:
+    """자손 Property · File · MultiLanguageProperty · Range 가운데 비지 않은 값이 하나라도 있는가."""
+    if not isinstance(el, dict):
+        return False
+    mt, value = el.get("modelType"), el.get("value")
+    if mt in ("Property", "File"):
+        return bool(str(value or "").strip())
+    if mt == "MultiLanguageProperty":
+        return any(str(v.get("text") or "").strip() for v in value or [] if isinstance(v, dict))
+    if mt == "Range":
+        return any(str(el.get(k) or "").strip() for k in ("min", "max"))
+    return isinstance(value, list) and any(_has_value(c) for c in value)
+
+
+def _pick_problem(labeled_el: dict) -> tuple[dict | None, str | None, bool]:
+    """(고른 종류 요소, 종류 이름, 모호한가). 실물은 두 종류가 다 있고 한쪽이 빈값이다."""
+    kinds = [(k, c) for k in ("Classification", "Regression") if (c := _child(labeled_el, k)) is not None]
+    filled = [(k, c) for k, c in kinds if _has_value(c)]
+    if len(filled) == 1:
+        return filled[0][1], filled[0][0].lower(), False
+    if len(filled) > 1:
+        return None, None, True
+    if len(kinds) == 1:
+        return kinds[0][1], kinds[0][0].lower(), False
+    return None, None, False
+
+
 def extract(
     environment: dict, *, semantic_ids: tuple[str, ...] = (), id_shorts: tuple[str, ...] = DATASET_ID_SHORTS
 ) -> tuple[DatasetRows | None, tuple[str, ...]]:
@@ -112,29 +140,31 @@ def extract(
 
     labeled = converted.get("Labeled")
     labeled_el = top.get("labeled")
-    task_type, annotation_file = "unknown", None
+    problem, annotation_file, notes = None, None, []
     if labeled is not None and labeled_el is not None:
-        for kind in ("Classification", "Regression"):
-            kind_el = _child(labeled_el, kind)
-            if kind_el is not None:
-                task_type = kind.lower()
-                af = _child(kind_el, "AnnotationFile")
-                value = (af.get("value") if af and af.get("modelType") == "File" else None) or ""
-                annotation_file = value.strip() or None
-                break
+        kind_el, problem, ambiguous = _pick_problem(labeled_el)
+        if ambiguous:
+            notes.append("dataset_problem_ambiguous")
+        af = _child(kind_el, "AnnotationFile") if kind_el is not None else None  # 고른 종류 아래에서만
+        value = (af.get("value") if af and af.get("modelType") == "File" else None) or ""
+        annotation_file = value.strip() or None
 
     metadata = dict(converted.get("MetaData") or {})
-    if "Storage" in converted:
+    storage_el = top.get("storage")
+    if storage_el is not None:
         if REGISTRY_KEY in metadata:
             raise RegistrationError(500, "registration.reserved_key", "MetaData 에 예약된 키가 이미 있다")
-        metadata[REGISTRY_KEY] = {"aas_storage": converted["Storage"]}
+        ok, storage = _convert(storage_el, "Storage", skipped)  # 실물 · 규격은 Property(경로 글), 컬렉션이어도 받는다
+        if ok:
+            metadata[REGISTRY_KEY] = {"aas_storage": storage.strip() if isinstance(storage, str) else storage}
 
     return (
         DatasetRows(
             product_aas_identifier=product,
             name=find_property(sm, "Name") or product,
-            task_type=task_type,
-            version=_version_label(sm),
+            task_type=problem or "unknown",
+            problem=problem,
+            version=find_property(sm, "Version") or version_label(sm),
             content_hash=content_hash(environment, sm),
             labeled=labeled,
             size_information=converted.get("SizeInformation") or {},
@@ -144,5 +174,5 @@ def extract(
             annotation_file=annotation_file,
             skipped=tuple(skipped),
         ),
-        (),
+        tuple(notes),
     )

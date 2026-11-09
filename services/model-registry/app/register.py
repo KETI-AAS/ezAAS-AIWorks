@@ -2,6 +2,7 @@
 # 순서: 묶음 해시(main) → Hub AASX 받기 → 읽기 · 명판 옮기기(여기까지 실패하면 아무것도 올리지 않는다)
 #       → 데이터셋 읽기 · annotation 타깃 행(알림 낱말만, 등록을 막지 않는다)
 #       → 객체 저장소 → 행 → DE 준비(실패해도 행은 둔다).
+import dataclasses
 import hashlib
 import logging
 import os
@@ -9,8 +10,6 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
-
-import dataclasses
 
 from . import aasx, annotation, dataset, nameplate
 from .db import ObjectRef
@@ -75,8 +74,9 @@ def _read_dataset(
         return rows, notes_out
     if REGISTRY_KEY in rows.labeled:
         raise RegistrationError(500, "registration.reserved_key", "Labeled 에 예약된 키가 이미 있다")
+    registry: dict = {"problem": rows.problem}  # 엔진이 문제 종류를 다시 가르지 않게 고른 결과를 적는다
     if rows.annotation_file is None:
-        return rows, notes_out
+        return dataclasses.replace(rows, labeled={**rows.labeled, REGISTRY_KEY: registry}), notes_out
     data, issue = aasx.read_supplementary(aasx_path, rows.annotation_file)
     target = None
     if data is not None:
@@ -86,7 +86,7 @@ def _read_dataset(
     else:
         note = {"file": rows.annotation_file, "issue": issue}
         notes_out.append(str(issue))
-    labeled = {**rows.labeled, REGISTRY_KEY: {"annotation": note}}
+    labeled = {**rows.labeled, REGISTRY_KEY: {**registry, "annotation": note}}
     return dataclasses.replace(rows, labeled=labeled), notes_out
 
 

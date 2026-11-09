@@ -29,10 +29,17 @@ def _ai4i(sem="urn:example:cd:uri"):
             _coll("MetaData", [_prop("Name", "AI4I"),
                                _coll("AdditionalInformation", [_prop("TargetVariable", "machine_failure")])]),
             _coll("SizeInformation", [_prop("NumberOfRows", "10000")]),
-            _coll("Storage", [_prop("Location", "urn:example:storage")]),
+            _prop("Storage", "urn:example:storage"),
+            _prop("Version", "9.1"),
             _coll("ContactInformation", [_prop("Mail", "a@example.test")]),
         ],
     }
+
+
+def _without(name):
+    sm = _ai4i()
+    sm["submodelElements"] = [e for e in sm["submodelElements"] if e["idShort"] != name]
+    return sm
 
 
 def test_extracts_ai4i_dataset():
@@ -43,15 +50,33 @@ def test_extracts_ai4i_dataset():
     assert rows.product_aas_identifier == "urn:example:dataset:ai4i"
     assert rows.name == "AI4I"
     assert rows.task_type == "classification"
-    assert rows.version == "2.3"
+    assert rows.version == "9.1"  # Version Property 가 administration 보다 먼저
+    assert extract({"submodels": [_without("Version")]})[0].version == "2.3"
     assert len(rows.content_hash) == 64
     assert rows.labeled["Classification"]["Labels"]["Failure"] == {"ClassName": "1"}
     assert rows.annotation_file == "/aasx/suppl/ai4i_annotation.csv"
     assert rows.metadata["AdditionalInformation"] == {"TargetVariable": "machine_failure"}
-    assert rows.metadata["_registry"] == {"aas_storage": {"Location": "urn:example:storage"}}
+    assert rows.metadata["_registry"] == {"aas_storage": "urn:example:storage"}
     assert rows.size_information == {"NumberOfRows": "10000"}
     assert rows.contact_information == {"Mail": "a@example.test"}
-    assert rows.boundary_conditions is None
+    assert rows.boundary_conditions is None and rows.problem == "classification"
+
+    # 실물 꼴: 두 종류가 다 있고 Classification 은 빈값, Regression 에 값이 있다
+    reg = _ai4i()
+    reg["submodelElements"][1] = _coll("Labeled", [
+        _coll("Classification", [{"modelType": "File", "idShort": "AnnotationFile", "value": ""},
+                                 _prop("ClassName", "")]),
+        _coll("Regression", [{"modelType": "File", "idShort": "AnnotationFile", "value": "/aasx/suppl/r.csv"}]),
+    ])
+    rows, notes = extract({"submodels": [reg]})
+    assert (rows.task_type, rows.problem, rows.annotation_file, notes) == ("regression", "regression", "/aasx/suppl/r.csv", ())
+    both = _ai4i()  # 둘 다 값이 있으면 고르지 않는다
+    both["submodelElements"][1]["value"].append(_coll("Regression", [_prop("X", "1")]))
+    rows, notes = extract({"submodels": [both]})
+    assert (rows.task_type, rows.problem, rows.annotation_file, notes) == ("unknown", None, None, ("dataset_problem_ambiguous",))
+    empty = _ai4i()  # 값 있는 종류가 없고 종류가 둘이면 고르지 않는다
+    empty["submodelElements"][1] = _coll("Labeled", [_coll("Classification", []), _coll("Regression", [])])
+    assert extract({"submodels": [empty]})[0].problem is None
 
 
 def test_content_hash_is_canonical_and_absent_is_none():
