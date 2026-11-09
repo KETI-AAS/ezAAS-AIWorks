@@ -154,3 +154,23 @@ uv run pytest -q
 ### 통합 시험
 
 `uv run pytest -m pg` 는 시험 PG(17)에 새 DB 를 만들어 엔진 `schema.sql` 과 `database/migrations/model-registry/` 의 「미정」 데이터셋 SQL 을 올리고, 끝나면 DB 를 지운다. 환경 변수 `AAS_TEST_DATABASE_URL`(서버 접속, `127.0.0.1` 로 쓴다)과 `REGISTRY_TEST_SCHEMA_SQL`(엔진 `schema.sql` 경로)이 필요하며, 없으면 변수 이름을 대고 실패한다.
+
+### de 시험
+
+`uv run pytest -m de -q -p no:warnings` 는 실제 엔진 · 등록 서비스(시험 스택)에 대고 「AASX 올리기 → 등록 → 엔진 준비(ready · real) → 깨우기 → 온라인 추론 = 직접 예측 → 재우기」 한 번을 본다. HTTP 로만 부르고, 단계별 걸린 초를 끝에 한 줄로 찍는다. Hub 길 · 화면은 못 본다. 변수가 없으면 이름을 대고 실패한다.
+
+| 변수 | 뜻 |
+|---|---|
+| `REGISTRY_TEST_SERVICE_URL` | 시험 스택의 등록 서비스 주소 |
+| `REGISTRY_TEST_DE_URL` | 시험 스택의 엔진 API 주소 |
+| `REGISTRY_TEST_BUNDLE` | 모델 묶음 zip (`de_fixture` 가 만든다) |
+| `REGISTRY_TEST_FACTS` | 따로 물을 줄 · 직접 예측이 든 `facts.json` (`de_fixture` 가 만든다) |
+| `REGISTRY_TEST_ACTOR_ID` | 시험 스택 `app_user` 에 있는 사용자 번호 |
+
+묶음 · facts · AASX 만들기(WSL 의 docker 로 엔진 이미지 `aas/bento-sklearn:py3.12` 안에서 학습, 망 없음, 30여 초):
+
+```
+uv run python -m tests.integration.de_fixture --out <폴더>
+```
+
+`bundle.zip` · `facts.json` · `aas.aasx`(새 판 하나, 브라우저 시험에서 사람이 고를 수 있다)를 쓰고 크기 · sha256 · scikit-learn 판 · 홀드아웃 정확도를 찍는다. 시험은 AASX 를 돌 때마다 새 셸 · 판으로 따로 만든다. 파일은 리포에 넣지 않는다.

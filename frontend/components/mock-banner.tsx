@@ -16,9 +16,6 @@ export function MockBanner({ children }: { children: React.ReactNode }) {
   )
 }
 
-export const REGISTER_MOCK_TEXT =
-  "이 화면은 서버를 부르지 않는 시안입니다. 올린 파일은 저장되지 않고, 「등록 완료」와 그 뒤의 검증 표시는 실제 결과가 아닙니다."
-
 export const MODEL_SAMPLE_TEXT =
   "모델의 설명 · 프레임워크 · 판 · 성능 수치는 샘플 값이고 실제 모델과 다를 수 있습니다. 실제인 것은 추론 가능 표시와 추론 결과뿐입니다."
 

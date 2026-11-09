@@ -1,0 +1,43 @@
+// 서버 전용. 등록 서비스로 본문을 읽지 않고 흘리는 중계의 몸통.
+import { deDevActorUserId } from "@/lib/de/config"
+
+import { registryModelRegistryUrl } from "./model-registry-config"
+
+export function registryErrorResponse(status: number, code: string, message: string, retryable: boolean): Response {
+  return Response.json(
+    { error: { code, message, retryable } },
+    { status, headers: { "Cache-Control": "no-store", ...(retryable ? { "Retry-After": "5" } : {}) } },
+  )
+}
+
+// 브라우저 값 중 forward 에 든 머리글만 넘긴다. X-Actor-User-Id 는 서버 설정값으로만 붙인다.
+export async function relayToRegistry(request: Request, path: string, forward: readonly string[]): Promise<Response> {
+  const headers = new Headers()
+  for (const name of forward) {
+    const v = request.headers.get(name)
+    if (v) headers.set(name, v)
+  }
+  const len = request.headers.get("content-length")
+  if (len) headers.set("content-length", len)
+  const actor = deDevActorUserId()
+  if (actor) headers.set("x-actor-user-id", actor)
+
+  try {
+    const upstream = await fetch(`${registryModelRegistryUrl()}${path}`, {
+      method: "POST",
+      headers,
+      body: request.body,
+      duplex: "half",
+      signal: request.signal,
+      cache: "no-store",
+    } as RequestInit & { duplex: "half" })
+    const out = new Headers({ "Cache-Control": "no-store" })
+    for (const name of ["content-type", "retry-after"]) {
+      const v = upstream.headers.get(name)
+      if (v) out.set(name, v)
+    }
+    return new Response(upstream.body, { status: upstream.status, headers: out })
+  } catch {
+    return registryErrorResponse(503, "registration.service_unreachable", "모델 등록 서비스에 닿지 못했다", true)
+  }
+}

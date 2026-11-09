@@ -1,0 +1,33 @@
+import { expect, test } from "vitest"
+
+import type { Readiness } from "@/lib/de/client"
+
+import { readinessView } from "./readiness-view"
+
+const readiness: Readiness = {
+  state: "risk",
+  missing: [{ what: "input_names", fill: "screen" }],
+  conflicts: { ai_framework: { aas: "a", file: "b", chosen: "file" } },
+}
+const ver = (provenance: string | null | undefined, r: Readiness | null, scan: string | null = "clean") => ({
+  prepare: { job_id: 1, status: "succeeded", error: null, provenance, scan_verdict: scan },
+  readiness: r,
+})
+
+test("출처가 real 일 때만 판정이고, 아니면 판정 아님이며 상태 · 까닭을 싣지 않는다", () => {
+  for (const p of ["simulated", "unknown", null, undefined, "weird"]) {
+    const v = readinessView(ver(p, { ...readiness, state: "ready" }))
+    expect(v.judged).toBe(false)
+    expect(v.state).toBeNull()
+    expect(v.stateLabel).toMatch(/^판정 아님 — 출처: (simulated|없음)$/)
+    expect(v.reasons).toEqual([])
+  }
+  expect(readinessView(ver("real", null)).judged).toBe(false)
+  expect(readinessView(null).judged).toBe(false)
+
+  const real = readinessView(ver("real", readiness))
+  expect(real).toMatchObject({ judged: true, state: "risk" })
+  expect(real.reasons).toEqual([{ what: "input_names", fill: "screen", fillText: "화면에서 받음" }])
+  expect(real.conflicts).toEqual([{ field: "ai_framework", aas: "a", file: "b", chosen: "file" }])
+  expect(real.scanText).toBe("알려진 위험 요소가 보이지 않음 — 안전 보증 아님")
+})
