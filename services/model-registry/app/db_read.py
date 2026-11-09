@@ -1,5 +1,6 @@
 # 등록 행 읽기(올린 모델 목록 · 한 건). 이 파일과 db.py 만 psycopg 를 가져온다.
 # 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 짝 · AAS 가 없는 판은 나오지 않는다.
+# 올린 판은 그 모델의 첫 판뿐이다: 등록은 판마다 새 모델을 만들고, 엔진 학습은 학습한 짝의 모델 아래에 판을 더한다.
 import logging
 from typing import Any
 
@@ -17,6 +18,7 @@ SELECT mv.ai_model_version_id, m.ai_model_id, m.name, m.task_type, mv.created_at
        dv.aid_version_id, dv.version
 FROM model_version mv
 JOIN ai_model m ON m.ai_model_id = mv.ai_model_id AND m.deleted_at IS NULL
+ AND mv.ai_model_version_id = (SELECT min(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = m.ai_model_id)
 JOIN LATERAL (SELECT c2.* FROM aas_composition c2 WHERE c2.ai_model_id = m.ai_model_id
               ORDER BY c2.aas_composition_id DESC LIMIT 1) c ON true
 JOIN aas_instance ai ON ai.aas_composition_id = c.aas_composition_id

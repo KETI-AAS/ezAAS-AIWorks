@@ -163,11 +163,14 @@ def test_읽기_둘은_짝_있는_판만_큰_번호부터_주고_미정과_현�
     second = _register(db_url, actor_id, aas_identifier="urn:test:aas:2", dataset=None)
     model_id = conn.execute("INSERT INTO ai_model (name, task_type, product_aas_identifier) VALUES ('학습','regression','urn:t:x') RETURNING ai_model_id").fetchone()[0]
     obj = conn.execute("SELECT storage_object_id FROM storage_object LIMIT 1").fetchone()[0]
-    conn.execute(
-        "INSERT INTO model_version (ai_model_id, storage_object_id, storage, content_hash, contact_information,"
+    insert_version = (
+        "INSERT INTO model_version (ai_model_id, version, storage_object_id, storage, content_hash, contact_information,"
         " kind_of_learning, inputs, outputs, training_results, details, ai_type_specific_information)"
-        " VALUES (%s,%s,'s3://x/y',%s,'{}','{}','[]','[]','{}','{}','{}')", (model_id, obj, "d" * 64),
+        " VALUES (%s,%s,%s,'s3://x/y',%s,'{}','{}','[]','[]','{}','{}','{}') RETURNING ai_model_version_id"
     )
+    conn.execute(insert_version, (model_id, "1.0", obj, "d" * 64))  # 짝 없는 모델의 판
+    # 엔진 학습은 학습한 짝의 모델 아래에 새 판을 넣는다(training/repository.py model_of_run) — 올린 판이 아니다
+    trained = conn.execute(insert_version, (first.ai_model_id, "train-1", obj, "e" * 64)).fetchone()[0]
     items = list_registrations(db_url, 50)
     assert [i["ai_model_version_id"] for i in items] == [second.ai_model_version_id, first.ai_model_version_id]
     assert [i["dataset"]["undecided"] for i in items] == [True, False]
@@ -177,3 +180,4 @@ def test_읽기_둘은_짝_있는_판만_큰_번호부터_주고_미정과_현�
     assert list_registrations(db_url, 1) == items[:1]
     assert get_registration(db_url, first.ai_model_version_id) == items[1]
     assert get_registration(db_url, 99999) is None
+    assert get_registration(db_url, trained) is None
