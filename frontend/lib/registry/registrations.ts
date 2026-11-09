@@ -1,0 +1,123 @@
+// 서버 전용. 등록 서비스의 읽기 경로 둘을 부른다. 닿지 못하거나 꼴이 틀리면 지어내지 않고 unreachable / error 로 답한다.
+import { deDevActorUserId } from "@/lib/de/config"
+
+import { registryModelRegistryUrl } from "./model-registry-config"
+
+export type RegistrationDataset = {
+  ai_dataset_id: number
+  name: string
+  product_aas_identifier: string | null
+  undecided: boolean
+  current_aid_version_id: number | null
+  current_version: string | null
+}
+export type RegistrationRow = {
+  ai_model_version_id: number
+  ai_model_id: number
+  name: string
+  task_type: string | null
+  created_at: string
+  aas_composition_id: number | null
+  aas_identifier: string | null
+  aas_version_label: string | null
+  dataset: RegistrationDataset
+}
+
+export type RegistrationsResult =
+  | { kind: "ok"; items: RegistrationRow[] }
+  | { kind: "unreachable" }
+  | { kind: "error"; code: string; message: string }
+export type RegistrationResult =
+  | { kind: "ok"; item: RegistrationRow }
+  | { kind: "not_found" }
+  | { kind: "unreachable" }
+  | { kind: "error"; code: string; message: string }
+
+const bad = (what: string) => ({ kind: "error" as const, code: "registrations.bad_shape", message: `등록 서비스 응답 꼴이 틀리다: ${what}` })
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v)
+const isStrOrNull = (v: unknown): v is string | null => v === null || typeof v === "string"
+const isNumOrNull = (v: unknown): v is number | null => v === null || isNum(v)
+
+export function parseRow(v: unknown): RegistrationRow | null {
+  if (!v || typeof v !== "object") return null
+  const r = v as Record<string, unknown>
+  const d = r.dataset as Record<string, unknown> | null | undefined
+  if (!d || typeof d !== "object") return null
+  if (!isNum(r.ai_model_version_id) || !isNum(r.ai_model_id) || typeof r.name !== "string") return null
+  if (!isStrOrNull(r.task_type) || typeof r.created_at !== "string") return null
+  if (!isNumOrNull(r.aas_composition_id) || !isStrOrNull(r.aas_identifier) || !isStrOrNull(r.aas_version_label)) return null
+  if (!isNum(d.ai_dataset_id) || typeof d.name !== "string" || typeof d.undecided !== "boolean") return null
+  if (!isStrOrNull(d.product_aas_identifier) || !isNumOrNull(d.current_aid_version_id) || !isStrOrNull(d.current_version)) return null
+  return {
+    ai_model_version_id: r.ai_model_version_id,
+    ai_model_id: r.ai_model_id,
+    name: r.name,
+    task_type: r.task_type,
+    created_at: r.created_at,
+    aas_composition_id: r.aas_composition_id,
+    aas_identifier: r.aas_identifier,
+    aas_version_label: r.aas_version_label,
+    dataset: {
+      ai_dataset_id: d.ai_dataset_id,
+      name: d.name,
+      product_aas_identifier: d.product_aas_identifier,
+      undecided: d.undecided,
+      current_aid_version_id: d.current_aid_version_id,
+      current_version: d.current_version,
+    },
+  }
+}
+
+async function get(path: string): Promise<{ status: number; body: unknown } | null> {
+  const actor = deDevActorUserId()
+  try {
+    const res = await fetch(`${registryModelRegistryUrl()}${path}`, {
+      cache: "no-store",
+      headers: actor ? { "X-Actor-User-Id": actor } : {},
+    })
+    let body: unknown = null
+    try {
+      body = await res.json()
+    } catch {
+      // 본문이 JSON 이 아니면 상태만으로 다룬다.
+    }
+    return { status: res.status, body }
+  } catch {
+    return null
+  }
+}
+
+function errorOf(status: number, body: unknown) {
+  const e = (body as { error?: { code?: unknown; message?: unknown } } | null)?.error
+  return {
+    kind: "error" as const,
+    code: typeof e?.code === "string" ? e.code : `http.${status}`,
+    message: typeof e?.message === "string" ? e.message : `등록 서비스가 ${status} 로 답했다`,
+  }
+}
+
+export async function listRegistrations(limit?: number): Promise<RegistrationsResult> {
+  const q = limit === undefined ? "" : `?limit=${encodeURIComponent(String(limit))}`
+  const r = await get(`/model-registrations${q}`)
+  if (!r) return { kind: "unreachable" }
+  if (r.status !== 200) return errorOf(r.status, r.body)
+  const items = (r.body as { items?: unknown } | null)?.items
+  if (!Array.isArray(items)) return bad("items 가 배열이 아니다")
+  const rows: RegistrationRow[] = []
+  for (const it of items) {
+    const row = parseRow(it)
+    if (!row) return bad("행 칸이 맞지 않다")
+    rows.push(row)
+  }
+  return { kind: "ok", items: rows }
+}
+
+export async function getRegistration(versionId: number): Promise<RegistrationResult> {
+  const r = await get(`/model-registrations/${encodeURIComponent(String(versionId))}`)
+  if (!r) return { kind: "unreachable" }
+  if (r.status === 404) return { kind: "not_found" }
+  if (r.status !== 200) return errorOf(r.status, r.body)
+  const row = parseRow(r.body)
+  return row ? { kind: "ok", item: row } : bad("행 칸이 맞지 않다")
+}

@@ -17,10 +17,8 @@ import {
   HelpCircle,
   Layers,
   Link2,
-  LoaderCircle,
   Repeat,
   Rocket,
-  ShieldAlert,
   SlidersHorizontal,
   Sparkles,
   SplitSquareHorizontal,
@@ -38,7 +36,6 @@ import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
-import { useModelValidation } from "@/hooks/use-model-validation"
 import { readinessLabel } from "@/lib/inference/readiness-label"
 import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
@@ -139,12 +136,9 @@ function ioSummary(pair: AssetPair) {
 
 export function PairDetail({ pair }: { pair: AssetPair }) {
   const isValidated = pair.validation === "Validated"
-  const modelValidation = useModelValidation(pair.model.id)
   const readiness = useInferenceReadiness()
   const real = readiness.readinessOf(pair.model.id)
-  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: modelValidation?.status })
-  const isModelValidating = label.kind === "store_validating"
-  const isModelInvalid = label.kind === "store_invalid"
+  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null })
   const training = trainingInfo(pair)
   const metrics = performanceMetrics(pair)
   const ctx = applicationContext(pair)
@@ -177,8 +171,9 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
         badges={
           <>
             <TaskBadge task={pair.task} />
-            <Badge variant={isModelInvalid ? "destructive" : label.kind === "ready" ? "default" : "secondary"} className="gap-1" data-testid="inference-badge" data-kind={label.kind} title={label.kind === "not_ready" ? real.reason ?? undefined : undefined}>
-              {isModelValidating ? <LoaderCircle className="size-3.5 animate-spin" /> : isModelInvalid ? <ShieldAlert className="size-3.5" /> : <CheckCircle2 className="size-3.5" />}
+            <Badge variant="outline" data-testid="sample-badge">견본</Badge>
+            <Badge variant={label.kind === "ready" ? "default" : "secondary"} className="gap-1" data-testid="inference-badge" data-kind={label.kind} title={label.kind === "not_ready" ? real.reason ?? undefined : undefined}>
+              <CheckCircle2 className="size-3.5" />
               {label.text}
             </Badge>
           </>
@@ -202,8 +197,6 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
           icon: Rocket,
           href: `/models/${pair.model.id}/deploy`,
           newTab: true,
-          disabled: isModelValidating || isModelInvalid,
-          disabledReason: isModelValidating ? "추론 가능 여부를 확인하고 있습니다." : isModelInvalid ? modelValidation?.message : undefined,
         }}
       />
 

@@ -4,14 +4,12 @@ import { motion } from "motion/react"
 import Image from "next/image"
 import Link from "next/link"
 import {
-  AlertTriangle,
   ArrowRight,
   CircleCheck,
   Cpu,
   Database,
   Download,
   Link2,
-  LoaderCircle,
   Lock,
   Rocket,
   Star,
@@ -22,7 +20,6 @@ import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
-import { useModelValidation } from "@/hooks/use-model-validation"
 import { readinessLabel } from "@/lib/inference/readiness-label"
 import {
   Tooltip,
@@ -146,12 +143,9 @@ export function PairCard({
 }) {
   const isValidated = pair.validation === "Validated"
   const isFeatured = variant === "featured"
-  const modelValidation = useModelValidation(pair.model.id)
   const readiness = useInferenceReadiness()
   const real = readiness.readinessOf(pair.model.id)
-  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: modelValidation?.status })
-  const isValidating = label.kind === "store_validating"
-  const isInvalid = label.kind === "store_invalid"
+  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null })
 
   return (
     <motion.div
@@ -163,23 +157,18 @@ export function PairCard({
         className={cn(
           "flex flex-col gap-5 border-primary/15 bg-gradient-to-r from-card via-card to-primary/[0.035] p-5 transition-all duration-300 hover:-translate-y-0.5 hover:ring-primary/30 hover:shadow-lg hover:shadow-foreground/5 md:p-6",
           isFeatured && "ring-1 ring-primary/10",
-          isValidating && "animate-pulse opacity-60 ring-2 ring-primary/30",
-          isInvalid && "ring-2 ring-destructive/30",
         )}
       >
         {/* Top row: title + minimal badges + status icons */}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <TaskBadge task={pair.task} />
+            <Badge variant="outline" data-testid="sample-badge">견본</Badge>
             <Badge variant="outline">{pair.framework}</Badge>
             <Badge variant="outline">{accessLabel[pair.access]}</Badge>
           </div>
           <div className="flex items-center gap-1.5">
-            {isValidating ? (
-              <Badge data-testid="inference-badge" data-kind={label.kind} className="gap-1.5"><LoaderCircle className="size-3.5 animate-spin" />{label.text}</Badge>
-            ) : isInvalid ? (
-              <Badge data-testid="inference-badge" data-kind={label.kind} variant="destructive" className="gap-1.5"><AlertTriangle className="size-3.5" />{label.text}</Badge>
-            ) : label.kind === "ready" ? (
+            {label.kind === "ready" ? (
               <Badge data-testid="inference-badge" data-kind={label.kind} className="gap-1.5 border-success/30 bg-success/15 text-success"><CircleCheck className="size-3.5" />{label.text}</Badge>
             ) : (
               <Badge data-testid="inference-badge" data-kind={label.kind} title={label.kind === "not_ready" ? real.reason ?? undefined : undefined} variant="outline" className="text-muted-foreground">{label.text}</Badge>
@@ -260,17 +249,15 @@ export function PairCard({
               모델 및 페어 보기
               <ArrowRight data-icon="inline-end" />
             </Link>
-            {!isValidating && !isInvalid && (
-              <Link
-                href={`/models/${pair.model.id}/deploy`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(buttonVariants({ size: "sm", variant: "outline" }), "shrink-0 border-primary/30 text-primary lg:w-full")}
-              >
-                <Rocket data-icon="inline-start" />
-                추론하기
-              </Link>
-            )}
+            <Link
+              href={`/models/${pair.model.id}/deploy`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(buttonVariants({ size: "sm", variant: "outline" }), "shrink-0 border-primary/30 text-primary lg:w-full")}
+            >
+              <Rocket data-icon="inline-start" />
+              추론하기
+            </Link>
           </div>
         </div>
       </Card>
