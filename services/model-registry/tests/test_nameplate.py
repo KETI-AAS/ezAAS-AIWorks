@@ -68,3 +68,42 @@ def test_URIOfTheProduct_는_안쪽까지_찾고_없거나_비면_product_uri_mi
         with pytest.raises(RegistrationError) as ei:
             product_uri(env)
         assert (ei.value.status, ei.value.code) == (422, "registration.product_uri_missing")
+
+
+NP_SEM = "https://admin-shell.io/idta/SubmodelTemplate/AIModelNameplate/1/0"
+
+
+def _sm(id_short, sem=None, sm_id="urn:sm:x", elements=()):
+    sm = {"id": sm_id, "idShort": id_short, "modelType": "Submodel", "submodelElements": list(elements)}
+    if sem:
+        sm["semanticId"] = {"type": "ExternalReference", "keys": [{"type": "GlobalReference", "value": sem}]}
+    return sm
+
+
+def test_finds_nameplate_by_idta_semantic_id():
+    env = {"submodels": [_sm("Other"), _sm("whatever", NP_SEM, "urn:sm:np")]}
+    assert extract(env)["submodel_id"] == "urn:sm:np"
+
+
+def test_finds_nameplate_by_configured_semantic_id():
+    """실제 템플릿 꼴의 대역이다 - 지어낸 semanticId 만 쓰므로 실제 값은 이 시험이 못 본다."""
+    odd = "urn:example:variant:nameplate"
+    env = {"submodels": [_sm("Odd", odd, "urn:sm:np", [_prop("URIOfTheProduct", "urn:p")])]}
+    assert extract(env, semantic_ids=(odd,))["submodel_id"] == "urn:sm:np"
+    assert product_uri(env, semantic_ids=(odd,)) == "urn:p"
+    with pytest.raises(RegistrationError) as ei:
+        extract(env)
+    assert (ei.value.status, ei.value.code) == (422, "registration.nameplate_missing")
+
+
+def test_finds_nameplate_by_id_short_and_rejects_outside():
+    for name in ("AIModelNameplate", "AINAMEPLATE"):
+        assert extract({"submodels": [_sm(name, sm_id="urn:sm:a")]})["submodel_id"] == "urn:sm:a"
+    both = {"submodels": [_sm("AIModelNameplate", sm_id="1"), _sm("AINAMEPLATE", sm_id="2")]}
+    with pytest.raises(RegistrationError) as ei:
+        extract(both)
+    assert (ei.value.status, ei.value.code) == (422, "registration.nameplate_ambiguous")
+    for outside in ("aimodelnameplate", "AIModelNameplate2"):  # 글자 그대로 맞댄다
+        with pytest.raises(RegistrationError) as ei:
+            extract({"submodels": [_sm(outside)]})
+        assert ei.value.code == "registration.nameplate_missing"

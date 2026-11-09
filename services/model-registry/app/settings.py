@@ -29,6 +29,12 @@ class Settings:
     de_url: str
     hub_url: str  # 비면 Hub 미설정. 등록은 hub_not_configured 로 실패한다.
     max_bytes: int
+    nameplate_semantic_ids: tuple[str, ...] = ()  # 규격 값에 더해 받을 명판 semanticId(쉼표 목록)
+    dataset_semantic_ids: tuple[str, ...] = ()  # 규격 값에 더해 받을 데이터셋 semanticId
+
+
+def _list(name: str) -> tuple[str, ...]:
+    return tuple(v.strip() for v in os.environ.get(name, "").split(",") if v.strip())
 
 
 def load_settings() -> Settings:
@@ -47,4 +53,6 @@ def load_settings() -> Settings:
         de_url=_opt("REGISTRY_DE_URL", "http://127.0.0.1:8000"),
         hub_url=_opt("REGISTRY_HUB_URL", ""),
         max_bytes=max_bytes,
+        nameplate_semantic_ids=_list("REGISTRY_NAMEPLATE_SEMANTIC_IDS"),
+        dataset_semantic_ids=_list("REGISTRY_DATASET_SEMANTIC_IDS"),
     )

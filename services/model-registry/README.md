@@ -10,9 +10,11 @@
 | `app/errors.py` | `RegistrationError(status, code, message, retryable)` |
 | `app/store.py` | 객체 저장소(S3 호환). input-files 와 같은 꼴 |
 | `app/hub.py` | Hub 경계. `HubClient` 규약, 접속 정보가 없으면 `UnconfiguredHub` 가 실패 |
-| `app/aasx.py` | AASX → AAS JSON(`read_environment`). zip 을 디스크에 풀지 않고, 원본 AAS 를 고치지 않는다. 셸의 administration 판 → `version_label` |
-| `app/nameplate.py` | 명판(AINAMEPLATE) 일곱 컬렉션 → 일곱 칸(`extract`), URIOfTheProduct(`product_uri`) |
-| `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`). psycopg 는 이 파일에만 |
+| `app/aasx.py` | AASX → AAS JSON(`read_environment`). zip 을 디스크에 풀지 않고, 원본 AAS 를 고치지 않는다. 셸의 administration 판 → `version_label`. `File` 값이 가리키는 패키지 안 파일 하나를 메모리로(`read_supplementary`) |
+| `app/nameplate.py` | 서브모델 찾기(`find_submodel`: semanticId 먼저, 그다음 idShort 목록), 명판 일곱 컬렉션 → 일곱 칸(`extract`), URIOfTheProduct(`product_uri`) |
+| `app/dataset.py` | AIDataset 서브모델 → 데이터셋 행 값(`extract`), 내용 해시. 못 쓰면 알림 낱말 |
+| `app/annotation.py` | annotation 표(CSV)의 `role=Y` 한 행 → 타깃 행(`read_target`). 문제는 알림 낱말 |
+| `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`) - 데이터셋과 그 판, 짝을 그 데이터셋으로. psycopg 는 이 파일에만 |
 | `app/de.py` | DE 띄우기 준비 부르기(`prepare`). httpx 는 이 파일에만. 던지지 않고 `PrepareResult` 로 돌려준다 |
 | `app/register.py` | 등록 순서(어댑터를 `Deps` 로 받는다). FastAPI 를 모른다 |
 | `app/main.py` | 경로 · 머리글 읽기 · 본문 흘리기 · 오류 → `{"error":{...}}` 바꾸기 |
@@ -34,6 +36,8 @@
 | `REGISTRY_DE_URL` | DE 주소 | `http://127.0.0.1:8000` |
 | `REGISTRY_HUB_URL` | Hub 주소. 비면 Hub 미설정 — 등록은 hub_not_configured 로 실패 | 빈 값 |
 | `REGISTRY_MODEL_MAX_BYTES` | 모델 묶음 상한 | 500,000,000 바이트 |
+| `REGISTRY_NAMEPLATE_SEMANTIC_IDS` | 규격 값에 더해 명판으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
+| `REGISTRY_DATASET_SEMANTIC_IDS` | 규격 값에 더해 데이터셋으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
 
 ## 경로
 
@@ -58,7 +62,7 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 
 ### 응답 201
 
-`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소).
+`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `dataset`(`{ai_dataset_id, aid_version_id, reused, notes}` - 데이터셋을 못 읽으면 `aid_version_id` · `reused` 는 null, `ai_dataset_id` 는 미정 데이터셋, `notes` 는 알림 낱말).
 
 `prepare_error` 는 행이 이미 써진 뒤 DE 준비가 실패했다는 뜻이다. 행은 남는다. `code` 가 `registration.de_unreachable` 이면 DE 에 닿지 못한 것(`status` 는 null), `registration.de_rejected` 이면 DE 가 202 가 아닌 `status` 로 답한 것이다. 둘 다 다시 부르기 경로로 재시도한다.
 
@@ -66,11 +70,13 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 
 1. 본문을 임시 파일로 흘리며 SHA-256 과 크기를 센다(상한 · 빈 본문 검사).
 2. Hub 에서 AASX 를 받는다(`hub.fetch_aasx`).
-3. AASX 를 읽고(`aasx.read_environment`) 명판을 옮긴다(`nameplate.extract` · `product_uri`).
+3. AASX 를 읽고(`aasx.read_environment`) 명판을 옮긴다(`nameplate.extract` · `product_uri`). 이어 데이터셋을 읽고(`dataset.extract`), `AnnotationFile` 이 있으면 패키지 안 표를 읽어(`aasx.read_supplementary` · `annotation.read_target`) `labeled._registry.annotation` 에 타깃 행(또는 이유 낱말)을 둔다. 데이터셋 · annotation 문제로는 등록을 거절하지 않고 `dataset.notes` 와 로그(낱말만)에 남긴다.
 4. 파이썬 판이 있으면 `details._registry` 에 복사해 붙인다(AAS 가 준 키는 고치지 않는다).
 5. 묶음과 AASX 를 `sha256/<hex>` 키로, 없을 때만 저장소에 올린다.
-6. 행을 한 트랜잭션에 쓴다(`db.register_rows`).
+6. 행을 한 트랜잭션에 쓴다(`db.register_rows`). 데이터셋이 있으면 `URIOfTheProduct` 로 `ai_dataset` 을 찾아(없으면 만들어) 같은 내용 해시의 판은 다시 쓰고 아니면 새 `dataset_version` 을 더하며, `current_dataset_version_id` 를 이 판으로 옮기고 짝을 그 데이터셋에 건다. 데이터셋이 없으면 짝은 미정 데이터셋에 건다.
 7. DE 띄우기 준비를 부른다. 실패해도 던지지 않고 응답에 `prepare_error` 로 싣는다.
+
+`dataset_version.storage` 는 늘 빈 값이다 - Registry 는 데이터 파일을 갖지 않는다. 짝(`aas_composition`)이 판이 아니라 데이터셋을 가리키는 코어 표의 한계로, 같은 데이터셋의 다른 판이 뒤에 오면 `current_dataset_version_id` 가 옮겨 간다.
 
 1~4 에서 실패하면 아무것도 올리지 않고 행도 없다. 임시 파일과 받은 AASX 는 언제나 지운다.
 
@@ -91,8 +97,8 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 | `registration.hub_not_configured` | 503 | Hub 접속 정보가 아직 없다(재시도 불가) |
 | `registration.aasx_invalid` | 422 | AASX 를 읽을 수 없다(zip 아님 · 위험한 항목 이름 · 크기 · 명세 부분 없음 · AAS 3.0/3.1 아님) |
 | `registration.aas_shell_count` | 422 | AAS 셸이 정확히 하나가 아니다 |
-| `registration.nameplate_missing` | 422 | AINAMEPLATE 서브모델이 없다 |
-| `registration.nameplate_ambiguous` | 422 | AINAMEPLATE 서브모델이 둘 이상이다 |
+| `registration.nameplate_missing` | 422 | 받는 semanticId · idShort 목록에 맞는 명판 서브모델이 없다 |
+| `registration.nameplate_ambiguous` | 422 | 같은 단계(semanticId 또는 idShort)에서 명판 서브모델이 둘 이상이다 |
 | `registration.product_uri_missing` | 422 | 명판에 URIOfTheProduct 값이 없다 |
 | `registration.aas_already_registered` | 409 | 같은 AAS 의 같은 판(셸 id · version_label)이 이미 등록돼 있다. AAS 판을 올려 다시 등록한다 |
 | `registration.unknown_actor` | 403 | 등록하는 사용자가 app_user 에 없다 |
@@ -114,7 +120,7 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8102
 uv run pytest -q
 ```
 
-기본 실행은 단위만 돈다. `pg` · `de` · `real_aasx` 표시 시험은 `-m` 으로 고른다. 고른 시험에 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
+기본 실행은 단위만 돈다. `pg` · `de` · `real_aasx` 표시 시험은 `-m` 으로 고른다(`real_aasx` 는 `REGISTRY_TEST_AASX` 에 실제 묶음 AASX 경로, 필요하면 위 두 semanticId 변수를 셸에서 준다). 고른 시험에 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
 
 ### 통합 시험
 

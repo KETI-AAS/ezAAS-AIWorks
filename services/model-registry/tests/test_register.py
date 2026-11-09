@@ -109,6 +109,9 @@ def test_성공하면_201과_행_인자와_화면값_자리를_본다(api, tmp_p
     assert details["_registry"] == {"python_version": {"value": "3.12", "source": "screen"}}
     assert details["Framework"] == "torch"
     assert len(spy.uploads) == 2 and all(k.startswith("sha256/") for k in spy.uploads)
+    assert kw["dataset"] is None  # 이 AASX 에는 데이터셋이 없다 - 등록은 계속되고 알림 낱말만 남는다
+    assert body["dataset"] == {"ai_dataset_id": None, "aid_version_id": None, "reused": None,
+                               "notes": ["dataset_missing"]}
 
 
 def test_Hub_미설정이면_503이고_올리지도_행을_쓰지도_않는다(api, tmp_path):
@@ -183,3 +186,39 @@ def test_길이_없이_흘리다_상한을_넘으면_413이고_임시_파일이_
     assert (r.status_code, r.json()["error"]["code"]) == (413, "registration.too_large")
     assert list(scratch.iterdir()) == []
     assert spy.untouched()
+
+
+def _aasx_with_dataset(tmp_path, csv_text, file_value="/aasx/suppl/a.csv"):
+    base = _make_aasx(tmp_path)
+    with zipfile.ZipFile(base) as z:
+        env = json.loads(z.read("aasx/data.json"))
+    file_el = t.File(id_short="AnnotationFile", content_type="text/csv", value=file_value)
+    classification = t.SubmodelElementCollection(id_short="Classification", value=[file_el])
+    labeled = t.SubmodelElementCollection(id_short="Labeled", value=[classification])
+    ds = t.Submodel(id="urn:test:sm:ds", id_short="AIDataset",
+                    submodel_elements=[_prop("URIOfTheProduct", "urn:test:dataset:1"), labeled])
+    env["submodels"].append(jsz.to_jsonable(ds))
+    out = tmp_path / "with-ds.aasx"
+    with zipfile.ZipFile(base) as src, zipfile.ZipFile(out, "w") as dst:
+        for info in src.infolist():
+            if info.filename != "aasx/data.json":
+                dst.writestr(info.filename, src.read(info.filename))
+        dst.writestr("aasx/data.json", json.dumps(env))
+        dst.writestr("aasx/suppl/a.csv", csv_text)
+    return str(out)
+
+
+def test_데이터셋과_annotation_타깃_행이_labeled_registry_에_실린다(api, tmp_path):
+    build, _ = api
+    csv_text = "column_name,role,data_type\nx,X,float\ny,Y,int\n"
+    spy = Spy(_aasx_with_dataset(tmp_path, csv_text))
+    r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS)
+    assert r.status_code == 201 and r.json()["dataset"]["notes"] == []
+    rows = spy.rows[0]["dataset"]
+    assert rows.product_aas_identifier == "urn:test:dataset:1" and rows.task_type == "classification"
+    assert rows.labeled["_registry"]["annotation"]["target"]["column_name"] == "y"
+    # 표가 깨져도 등록은 계속되고 이유 낱말만 남는다
+    spy = Spy(_aasx_with_dataset(tmp_path, "a,b\n1,2\n"))
+    r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS)
+    assert r.status_code == 201 and r.json()["dataset"]["notes"] == ["annotation_columns_missing"]
+    assert spy.rows[0]["dataset"].labeled["_registry"]["annotation"]["issue"] == "annotation_columns_missing"

@@ -1,5 +1,6 @@
 # 등록 순서. 어댑터는 밖에서 넣어 준다(시험은 가짜를 넣는다). FastAPI 를 모른다.
 # 순서: 묶음 해시(main) → Hub AASX 받기 → 읽기 · 명판 옮기기(여기까지 실패하면 아무것도 올리지 않는다)
+#       → 데이터셋 읽기 · annotation 타깃 행(알림 낱말만, 등록을 막지 않는다)
 #       → 객체 저장소 → 행 → DE 준비(실패해도 행은 둔다).
 import hashlib
 import logging
@@ -9,7 +10,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from . import aasx, nameplate
+import dataclasses
+
+from . import aasx, annotation, dataset, nameplate
 from .db import ObjectRef
 from .de import PrepareResult
 from .errors import RegistrationError
@@ -29,6 +32,8 @@ class Deps:
     prepare: Callable[[int, int], PrepareResult]  # (version_id, actor_id)
     db_url: str
     bucket: str
+    nameplate_semantic_ids: tuple[str, ...] = ()
+    dataset_semantic_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -60,6 +65,31 @@ def with_screen_values(columns: dict, python_version: str | None) -> dict:
     return {**columns, "details": new_details}
 
 
+def _read_dataset(
+    deps: Deps, aasx_path: str, environment: dict
+) -> tuple[dataset.DatasetRows | None, list[str]]:
+    """데이터셋 행 값과 알림 낱말. 데이터셋 · annotation 문제로는 등록을 거절하지 않는다."""
+    rows, notes = dataset.extract(environment, semantic_ids=deps.dataset_semantic_ids)
+    notes_out = list(notes)
+    if rows is None or rows.labeled is None:
+        return rows, notes_out
+    if REGISTRY_KEY in rows.labeled:
+        raise RegistrationError(500, "registration.reserved_key", "Labeled 에 예약된 키가 이미 있다")
+    if rows.annotation_file is None:
+        return rows, notes_out
+    data, issue = aasx.read_supplementary(aasx_path, rows.annotation_file)
+    target = None
+    if data is not None:
+        target, issue = annotation.read_target(data, rows.annotation_file)
+    if target is not None:
+        note = {"file": rows.annotation_file, "target": target}
+    else:
+        note = {"file": rows.annotation_file, "issue": issue}
+        notes_out.append(str(issue))
+    labeled = {**rows.labeled, REGISTRY_KEY: {"annotation": note}}
+    return dataclasses.replace(rows, labeled=labeled), notes_out
+
+
 def _put_if_missing(deps: Deps, path: str, digest: str, content_type: str) -> None:
     key = f"sha256/{digest}"
     try:
@@ -88,8 +118,9 @@ def register_model(
         aasx_digest, aasx_size = hash_file(aasx_path)
         read = aasx.read_environment(aasx_path)
         environment = read["environment"]
-        extracted = nameplate.extract(environment)
-        product = nameplate.product_uri(environment)
+        extracted = nameplate.extract(environment, semantic_ids=deps.nameplate_semantic_ids)
+        product = nameplate.product_uri(environment, semantic_ids=deps.nameplate_semantic_ids)
+        dataset_rows, dataset_notes = _read_dataset(deps, aasx_path, environment)
         columns = with_screen_values(extracted["columns"], python_version)
 
         _put_if_missing(deps, bundle.path, bundle.sha256, "application/zip")
@@ -108,7 +139,10 @@ def register_model(
             aas_identifier=read["shell_id"],
             aas_version_label=read["version_label"],
             aas_json=environment,
+            dataset=dataset_rows,
         )
+    if dataset_notes:
+        log.info("데이터셋 알림: %s", ",".join(dataset_notes))  # 낱말만
     prepare, prepare_error = _prepare_summary(deps.prepare(ids.ai_model_version_id, actor_id))
     return {
         "ai_model_id": ids.ai_model_id,
@@ -118,4 +152,10 @@ def register_model(
         "prepare": prepare,
         "prepare_error": prepare_error,
         "skipped": extracted["skipped"],
+        "dataset": {
+            "ai_dataset_id": ids.ai_dataset_id,
+            "aid_version_id": ids.aid_version_id,
+            "reused": ids.dataset_reused,
+            "notes": dataset_notes,
+        },
     }

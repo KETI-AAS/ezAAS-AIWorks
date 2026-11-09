@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import psycopg
 from psycopg.types.json import Jsonb
 
+from .dataset import DatasetRows
 from .errors import RegistrationError
 
 log = logging.getLogger("model-registry")
@@ -42,6 +43,9 @@ class RegisteredIds:
     aas_instance_id: int
     bundle_storage_object_id: int
     aasx_storage_object_id: int
+    ai_dataset_id: int | None = None  # 짝이 건 데이터셋(데이터셋이 없으면 미정 데이터셋)
+    aid_version_id: int | None = None  # 데이터셋이 없으면 None
+    dataset_reused: bool | None = None  # 같은 해시의 판을 다시 썼는가. 데이터셋이 없으면 None
 
 
 def _upsert_object(conn: psycopg.Connection, ref: ObjectRef, actor_id: int) -> int:
@@ -96,25 +100,89 @@ def _insert_model(
     return model_id, version_id
 
 
+def _undecided_dataset_id(conn: psycopg.Connection) -> int:
+    row = conn.execute(
+        "SELECT ai_dataset_id FROM ai_dataset WHERE product_aas_identifier=%s", (UNDECIDED_DATASET,)
+    ).fetchone()
+    if not row:
+        raise RegistrationError(
+            500, "registration.undecided_dataset_missing", "미정 데이터셋 행이 없다(마이그레이션 확인)"
+        )
+    return row[0]
+
+
+def _optional_json(value: dict | None) -> Jsonb | None:
+    return None if value is None else Jsonb(value)
+
+
+def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows) -> tuple[int, int, bool]:
+    """(ai_dataset_id, aid_version_id, 판을 다시 썼는가). 데이터셋은 URI 로 찾고 없으면 만든다.
+
+    storage 는 늘 빈 값이다: Registry 는 데이터 파일을 갖지 않는다.
+    """
+    row = conn.execute(
+        "SELECT ai_dataset_id FROM ai_dataset WHERE product_aas_identifier=%s AND deleted_at IS NULL"
+        " ORDER BY ai_dataset_id LIMIT 1",
+        (rows.product_aas_identifier,),
+    ).fetchone()
+    if row:
+        dataset_id = row[0]
+    else:
+        dataset_id = conn.execute(
+            "INSERT INTO ai_dataset (name, task_type, product_aas_identifier, updated_by_app_user_id)"
+            " VALUES (%s,%s,%s,%s) RETURNING ai_dataset_id",
+            (rows.name, rows.task_type, rows.product_aas_identifier, actor_id),
+        ).fetchone()[0]
+    values = (
+        _optional_json(rows.labeled),
+        Jsonb(rows.size_information),
+        Jsonb(rows.metadata),
+        _optional_json(rows.contact_information),
+        _optional_json(rows.boundary_conditions),
+    )
+    same = conn.execute(
+        "SELECT aid_version_id FROM dataset_version WHERE aid_id=%s AND content_hash=%s"
+        " ORDER BY aid_version_id LIMIT 1",
+        (dataset_id, rows.content_hash),
+    ).fetchone()
+    if same:
+        version_id, reused = same[0], True
+        conn.execute(
+            "UPDATE dataset_version SET labeled=%s, size_information=%s, metadata=%s,"
+            " contact_information=%s, boundary_conditions=%s WHERE aid_version_id=%s",
+            (*values, version_id),
+        )
+    else:
+        version = rows.version
+        if conn.execute(
+            "SELECT 1 FROM dataset_version WHERE aid_id=%s AND version=%s", (dataset_id, version)
+        ).fetchone():
+            version = f"{version}-{rows.content_hash[:12]}"
+        version_id, reused = conn.execute(
+            "INSERT INTO dataset_version (aid_id, version, storage, content_hash, labeled, size_information,"
+            " metadata, contact_information, boundary_conditions)"
+            " VALUES (%s,%s,'',%s,%s,%s,%s,%s,%s) RETURNING aid_version_id",
+            (dataset_id, version, rows.content_hash, *values),
+        ).fetchone()[0], False
+    conn.execute(
+        "UPDATE ai_dataset SET current_dataset_version_id=%s WHERE ai_dataset_id=%s", (version_id, dataset_id)
+    )
+    return dataset_id, version_id, reused
+
+
 def _insert_pair(
     conn: psycopg.Connection,
     actor_id: int,
     model_id: int,
+    dataset_id: int,
     aas_identifier: str,
     aas_version_label: str,
     aas_json: dict,
 ) -> tuple[int, int]:
-    dataset = conn.execute(
-        "SELECT ai_dataset_id FROM ai_dataset WHERE product_aas_identifier=%s", (UNDECIDED_DATASET,)
-    ).fetchone()
-    if not dataset:
-        raise RegistrationError(
-            500, "registration.undecided_dataset_missing", "미정 데이터셋 행이 없다(마이그레이션 확인)"
-        )
     composition_id = conn.execute(
         "INSERT INTO aas_composition (app_user_id, ai_dataset_id, ai_model_id)"
         " VALUES (%s,%s,%s) RETURNING aas_composition_id",
-        (actor_id, dataset[0], model_id),
+        (actor_id, dataset_id, model_id),
     ).fetchone()[0]
     instance_id = conn.execute(
         "INSERT INTO aas_instance (aas_composition_id, aas_identifier, version_label, aas_json)"
@@ -126,7 +194,8 @@ def _insert_pair(
 
 def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aasx: ObjectRef,
                name: str, task_type: str, product_aas_identifier: str, columns: dict,
-               aas_identifier: str, aas_version_label: str, aas_json: dict) -> RegisteredIds:
+               aas_identifier: str, aas_version_label: str, aas_json: dict,
+               dataset: DatasetRows | None = None) -> RegisteredIds:
     if not conn.execute("SELECT 1 FROM app_user WHERE app_user_id=%s", (actor_id,)).fetchone():
         raise RegistrationError(403, "registration.unknown_actor", "등록할 수 없는 사용자다")
     bundle_object_id = _upsert_object(conn, bundle, actor_id)
@@ -134,18 +203,23 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
     model_id, version_id = _insert_model(
         conn, actor_id, name, task_type, product_aas_identifier, bundle, bundle_object_id, columns
     )
+    if dataset is None:
+        dataset_id, aid_version_id, reused = _undecided_dataset_id(conn), None, None
+    else:
+        dataset_id, aid_version_id, reused = _write_dataset(conn, actor_id, dataset)
     composition_id, instance_id = _insert_pair(
-        conn, actor_id, model_id, aas_identifier, aas_version_label, aas_json
+        conn, actor_id, model_id, dataset_id, aas_identifier, aas_version_label, aas_json
     )
     return RegisteredIds(
-        model_id, version_id, composition_id, instance_id, bundle_object_id, aasx_object_id
+        model_id, version_id, composition_id, instance_id, bundle_object_id, aasx_object_id,
+        dataset_id, aid_version_id, reused,
     )
 
 
 def register_rows(db_url: str, *, actor_id: int, bundle: ObjectRef, aasx: ObjectRef, name: str,
                   task_type: str, product_aas_identifier: str, columns: dict, aas_identifier: str,
-                  aas_version_label: str, aas_json: dict) -> RegisteredIds:
-    """모델 한 벌의 등록 행을 한 트랜잭션에 쓴다. 실패하면 아무 행도 남지 않는다."""
+                  aas_version_label: str, aas_json: dict, dataset: DatasetRows | None = None) -> RegisteredIds:
+    """모델 한 벌의 등록 행을 한 트랜잭션에 쓴다(dataset 이 있으면 그 데이터셋에 판도 쓴다). 실패하면 아무 행도 남지 않는다."""
     fields = {k: v for k, v in locals().items() if k != "db_url"}  # 서명의 키워드 인자 그대로
     missing = [c for c in JSON_COLUMNS if c not in columns]
     if missing:

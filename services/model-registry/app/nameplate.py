@@ -1,10 +1,12 @@
-# 명판(AINAMEPLATE) 일곱 칸 옮기기. 순수 함수: 입력 dict 를 고치지 않는다.
+# 명판 서브모델 찾기와 일곱 칸 옮기기. 순수 함수: 입력 dict 를 고치지 않는다.
 # 규칙은 DE-API-계약 「화면이 쓰는 행」: 칸 이름 = 컬렉션 idShort.
+# 찾기는 semanticId(규격 값 + 설정으로 더한 값) 먼저, 그다음 idShort 목록. 데이터셋 서브모델도 같은 찾기를 쓴다.
 from typing import Any
 
 from .errors import RegistrationError
 
-NAMEPLATE_ID_SHORT = "AINAMEPLATE"
+NAMEPLATE_SEMANTIC_IDS = ("https://admin-shell.io/idta/SubmodelTemplate/AIModelNameplate/1/0",)
+NAMEPLATE_ID_SHORTS = ("AIModelNameplate", "AINAMEPLATE")
 COLUMNS = {
     "contact_information": "ContactInformation",
     "kind_of_learning": "KindOfLearning",
@@ -43,18 +45,47 @@ def _convert(el: dict[str, Any], path: str, skipped: list[dict[str, str]]) -> tu
     return False, None
 
 
-def _find_nameplate(environment: dict) -> dict:
-    found = [s for s in environment.get("submodels", []) if s.get("idShort") == NAMEPLATE_ID_SHORT]
-    if not found:
-        raise RegistrationError(422, "registration.nameplate_missing", "AINAMEPLATE 서브모델이 없습니다")
-    if len(found) > 1:
-        raise RegistrationError(422, "registration.nameplate_ambiguous", "AINAMEPLATE 서브모델이 둘 이상입니다")
-    return found[0]
+def _first_semantic_id(sm: dict) -> str:
+    keys = (sm.get("semanticId") or {}).get("keys") or []
+    if keys and isinstance(keys[0], dict):
+        return str(keys[0].get("value") or "").strip()
+    return ""
 
 
-def extract(environment: dict) -> dict:
+def find_submodel(
+    environment: dict, *, semantic_ids: tuple[str, ...], id_shorts: tuple[str, ...], missing_code: str, label: str
+) -> dict:
+    """semanticId 로 먼저, 없으면 idShort 로 서브모델 하나를 찾는다. 글자 그대로 맞대고(앞뒤 공백만 뗌) 값은 문장에 싣지 않는다."""
+    ambiguous_code = missing_code.replace("_missing", "_ambiguous")
+    submodels = [s for s in environment.get("submodels", []) if isinstance(s, dict)]
+    wanted_sem = {v.strip() for v in semantic_ids}
+    wanted_ids = {v.strip() for v in id_shorts}
+    for found in (
+        [s for s in submodels if _first_semantic_id(s) in wanted_sem],
+        [s for s in submodels if str(s.get("idShort") or "").strip() in wanted_ids],
+    ):
+        if len(found) > 1:
+            raise RegistrationError(422, ambiguous_code, f"{label} 서브모델이 둘 이상입니다")
+        if found:
+            return found[0]
+    raise RegistrationError(
+        422, missing_code, f"{label} 서브모델이 없습니다(받는 semanticId · idShort 목록에 맞는 것이 없다)"
+    )
+
+
+def _find_nameplate(environment: dict, extra_semantic_ids: tuple[str, ...] = ()) -> dict:
+    return find_submodel(
+        environment,
+        semantic_ids=NAMEPLATE_SEMANTIC_IDS + tuple(extra_semantic_ids),
+        id_shorts=NAMEPLATE_ID_SHORTS,
+        missing_code="registration.nameplate_missing",
+        label="명판",
+    )
+
+
+def extract(environment: dict, *, semantic_ids: tuple[str, ...] = ()) -> dict:
     """명판 서브모델의 일곱 컬렉션을 {columns, skipped, submodel_id} 로 옮긴다."""
-    sm = _find_nameplate(environment)
+    sm = _find_nameplate(environment, semantic_ids)
     top = {e.get("idShort"): e for e in sm.get("submodelElements") or []}
     skipped: list[dict[str, str]] = []
     columns: dict[str, dict] = {}
@@ -73,14 +104,22 @@ def extract(environment: dict) -> dict:
 PRODUCT_URI_ID_SHORT = "URIOfTheProduct"
 
 
-def product_uri(environment: dict) -> str:
-    """명판 안 URIOfTheProduct 값(ai_model.product_aas_identifier). 얕은 것부터 찾는다."""
-    level = list(_find_nameplate(environment).get("submodelElements") or [])
+def find_property(submodel: dict, id_short: str) -> str | None:
+    """서브모델 안 Property 값(앞뒤 공백 뗌). 얕은 것부터 찾고, 값이 비면 다음 후보로 간다. 없으면 None."""
+    level = list(submodel.get("submodelElements") or [])
     while level:
         for el in level:
-            if el.get("idShort") == PRODUCT_URI_ID_SHORT and el.get("modelType") == "Property":
+            if el.get("idShort") == id_short and el.get("modelType") == "Property":
                 value = (el.get("value") or "").strip()
                 if value:
                     return value
         level = [c for el in level if isinstance(el.get("value"), list) for c in el["value"] if isinstance(c, dict)]
-    raise RegistrationError(422, "registration.product_uri_missing", "명판에 URIOfTheProduct 값이 없습니다")
+    return None
+
+
+def product_uri(environment: dict, *, semantic_ids: tuple[str, ...] = ()) -> str:
+    """명판 안 URIOfTheProduct 값(ai_model.product_aas_identifier). 얕은 것부터 찾는다."""
+    value = find_property(_find_nameplate(environment, semantic_ids), PRODUCT_URI_ID_SHORT)
+    if value is None:
+        raise RegistrationError(422, "registration.product_uri_missing", "명판에 URIOfTheProduct 값이 없습니다")
+    return value

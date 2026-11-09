@@ -41,6 +41,8 @@ def get_deps() -> Deps:
             prepare=lambda version_id, actor: de.prepare(s.de_url, version_id, actor),
             db_url=s.db_url,
             bucket=s.bucket,
+            nameplate_semantic_ids=s.nameplate_semantic_ids,
+            dataset_semantic_ids=s.dataset_semantic_ids,
         )
     return _state["deps"]
 

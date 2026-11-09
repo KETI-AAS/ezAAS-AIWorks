@@ -2,6 +2,7 @@
 import psycopg
 import pytest
 
+from app.dataset import DatasetRows
 from app.db import ObjectRef, register_rows
 from app.errors import RegistrationError
 
@@ -25,7 +26,7 @@ def _ref(key: str, file_name: str, hash_char: str) -> ObjectRef:
 
 
 def _register(db_url: str, actor_id: int, *, aas_identifier="urn:test:aas:1", bundle_key="m/b.zip",
-              version_label="1.0"):
+              version_label="1.0", dataset=None):
     return register_rows(
         db_url,
         actor_id=actor_id,
@@ -38,6 +39,7 @@ def _register(db_url: str, actor_id: int, *, aas_identifier="urn:test:aas:1", bu
         aas_identifier=aas_identifier,
         aas_version_label=version_label,
         aas_json=AAS_JSON,
+        dataset=dataset,
     )
 
 
@@ -97,3 +99,57 @@ def test_missing_undecided_dataset_is_500_and_leaves_no_rows(db_url, conn, actor
     assert (err.value.status, err.value.code) == (500, "registration.undecided_dataset_missing")
     assert err.value.retryable is False
     assert set(_counts(conn).values()) == {0}
+
+
+def _dataset(content_hash="c" * 64, version="1.0", product="urn:test:dataset:1") -> DatasetRows:
+    return DatasetRows(
+        product_aas_identifier=product, name="데이터셋", task_type="classification", version=version,
+        content_hash=content_hash, labeled={"Classification": {}, "_registry": {"annotation": {"file": "a.csv"}}},
+        size_information={"NumberOfRows": "5"}, metadata={"_registry": {"aas_storage": {"Location": "x"}}},
+        contact_information=None, boundary_conditions={"Limit": "1"}, annotation_file="a.csv", skipped=(),
+    )
+
+
+def test_dataset_rows_and_reuse(db_url, conn, actor_id):
+    first = _register(db_url, actor_id, version_label="1.0", dataset=_dataset())
+    assert first.dataset_reused is False
+    row = conn.execute(
+        "SELECT storage, length(content_hash), labeled, size_information, metadata, contact_information,"
+        " boundary_conditions, is_labeled FROM dataset_version WHERE aid_version_id=%s", (first.aid_version_id,)
+    ).fetchone()
+    assert row[0] == "" and row[1] == 64 and row[2]["_registry"]["annotation"]["file"] == "a.csv"
+    assert row[3] == {"NumberOfRows": "5"} and row[4]["_registry"]["aas_storage"] == {"Location": "x"}
+    assert row[5] is None and row[6] == {"Limit": "1"} and row[7] is True
+    pair = conn.execute("SELECT ai_dataset_id FROM aas_composition").fetchone()[0]
+    assert pair == first.ai_dataset_id
+    cur = conn.execute("SELECT current_dataset_version_id FROM ai_dataset WHERE ai_dataset_id=%s", (pair,))
+    assert cur.fetchone()[0] == first.aid_version_id
+    assert conn.execute("SELECT product_aas_identifier FROM ai_dataset WHERE ai_dataset_id=%s", (pair,)).fetchone()[0]         == "urn:test:dataset:1"
+
+    again = _register(db_url, actor_id, version_label="2.0", dataset=_dataset())  # 같은 해시 -> 새 판 없음
+    assert (again.ai_dataset_id, again.aid_version_id, again.dataset_reused) == (pair, first.aid_version_id, True)
+    assert conn.execute("SELECT count(*) FROM dataset_version").fetchone()[0] == 1
+
+    other = _register(db_url, actor_id, version_label="3.0", dataset=_dataset("d" * 64))  # 다른 해시, 같은 판 이름
+    assert other.dataset_reused is False and other.ai_dataset_id == pair
+    versions = [r[0] for r in conn.execute("SELECT version FROM dataset_version ORDER BY aid_version_id")]
+    assert versions == ["1.0", "1.0-" + "d" * 12]
+    cur = conn.execute("SELECT current_dataset_version_id FROM ai_dataset WHERE ai_dataset_id=%s", (pair,))
+    assert cur.fetchone()[0] == other.aid_version_id
+    assert conn.execute("SELECT count(*) FROM ai_dataset WHERE product_aas_identifier=%s",
+                        ("urn:test:dataset:1",)).fetchone()[0] == 1
+
+
+def test_two_users_share_dataset(db_url, conn, actor_id):
+    second_user = conn.execute(
+        "INSERT INTO app_user (email, created_at) VALUES ('u2@example.test', now()) RETURNING app_user_id"
+    ).fetchone()[0]
+    a = _register(db_url, actor_id, dataset=_dataset())
+    b = _register(db_url, second_user, aas_identifier="urn:test:aas:2", dataset=_dataset())
+    assert a.ai_dataset_id == b.ai_dataset_id and b.dataset_reused is True
+    rows = conn.execute("SELECT app_user_id, ai_dataset_id FROM aas_composition ORDER BY aas_composition_id").fetchall()
+    assert rows == [(actor_id, a.ai_dataset_id), (second_user, a.ai_dataset_id)]
+    plain = _register(db_url, actor_id, aas_identifier="urn:test:aas:3")  # 데이터셋 없이는 미정 데이터셋
+    assert (plain.aid_version_id, plain.dataset_reused) == (None, None)
+    assert conn.execute("SELECT product_aas_identifier FROM ai_dataset WHERE ai_dataset_id=%s",
+                        (plain.ai_dataset_id,)).fetchone()[0] == "urn:aiworks:dataset:undecided"

@@ -2,11 +2,12 @@
 # 생각(OPC 관계 따라 명세 부분 찾기, aas-core 에 넣기 전 XML 속성 벗기기)은
 # services/capability-discovery/app/services/aasxtojson.py
 # (커밋 78a04d4, origin 가지 feat/aasx-to-json-converter 7403e6e 로 들어옴)에서 가져왔다.
-# 달라진 것: 첨부 파일을 꺼내지 않는다 · File 값을 비우지 않는다(AAS 는 절대 고치지 않는다) ·
+# 달라진 것: 첨부 파일은 File 값이 가리키는 하나만 메모리로 읽는다(read_supplementary) · File 값을 비우지 않는다(AAS 는 절대 고치지 않는다) ·
 # 정리본을 디스크에 남기지 않는다 · 명세 부분이 JSON 이어도 받는다.
 import json
 import logging
 import posixpath
+import re
 from typing import Any
 from urllib.parse import unquote, urlsplit
 from zipfile import BadZipFile, ZipFile
@@ -189,3 +190,36 @@ def _version_label(shell: dict) -> str:
     if not version:
         return "1.0"
     return f"{version}.{revision}" if revision else version
+
+
+def read_supplementary(
+    aasx_path: str, file_value: str, *, max_bytes: int = 5_000_000
+) -> tuple[bytes | None, str | None]:
+    """File 값이 가리키는 패키지 안 파일의 (바이트, 알림 낱말). 못 읽으면 (None, 낱말). 던지지 않는다."""
+    raw = (file_value or "").strip()
+    if re.match(r"^file:", raw, re.I):
+        raw = re.sub(r"^file:/*", "/", raw, flags=re.I)
+    elif re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", raw):
+        return None, "annotation_external"  # 네트워크를 쓰지 않는다
+    path = unquote(raw).replace("\\", "/").lstrip("/")
+    if not path or re.match(r"^[A-Za-z]:", path) or ".." in path.split("/"):
+        return None, "annotation_path_invalid"
+    wanted = posixpath.normpath(path)
+    try:
+        with ZipFile(aasx_path) as zf:
+            infos = {i.filename.lstrip("/"): i for i in zf.infolist() if not i.is_dir()}
+            info = infos.get(wanted)
+            if info is None:
+                loose = [i for n, i in infos.items() if n.lower() == wanted.lower()]
+                info = loose[0] if len(loose) == 1 else None
+            if info is None:
+                return None, "annotation_file_missing"
+            if info.file_size > max_bytes:
+                return None, "annotation_too_large"
+            with zf.open(info) as f:
+                data = f.read(max_bytes + 1)  # 머리글이 거짓이어도 상한 밖은 읽지 않는다
+            if len(data) > max_bytes:
+                return None, "annotation_too_large"
+            return data, None
+    except (BadZipFile, OSError, RuntimeError, NotImplementedError):
+        return None, "annotation_unreadable"

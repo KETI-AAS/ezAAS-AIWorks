@@ -20,8 +20,8 @@ UNDECIDED_SQL = (
     / "model-registry"
     / "20261107-panghoon-undecided-dataset.sql"
 )
-# db_role 표식과 ai_dataset(미정 행)은 비우지 않는다
-TABLES = ("aas_instance", "aas_composition", "model_version", "ai_model", "storage_object")
+# db_role 표식과 ai_dataset(미정 행)은 비우지 않는다. 미정이 아닌 ai_dataset 행은 아래에서 지운다
+TABLES = ("aas_instance", "aas_composition", "model_version", "ai_model", "storage_object", "dataset_version")
 
 
 def _need(name: str) -> str:
@@ -64,8 +64,9 @@ def conn(db_url: str) -> Iterator[psycopg.Connection]:
 
 @pytest.fixture(autouse=True)
 def clean(conn: psycopg.Connection) -> None:
-    """등록 표를 비우고 미정 데이터셋 행을 되살린다(멱등 SQL 을 다시 올린다)."""
+    """등록 표 · 데이터셋 판 · 미정이 아닌 데이터셋 행을 비우고 미정 데이터셋 행을 되살린다(멱등 SQL 을 다시 올린다)."""
     conn.execute("TRUNCATE " + ", ".join(TABLES) + " RESTART IDENTITY CASCADE")
+    conn.execute("DELETE FROM ai_dataset WHERE product_aas_identifier <> 'urn:aiworks:dataset:undecided'")
     conn.execute(UNDECIDED_SQL.read_text(encoding="utf-8"))
 
 
