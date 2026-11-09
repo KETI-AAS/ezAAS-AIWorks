@@ -54,7 +54,7 @@ test("판정 degraded 와 risk 는 실패이고 까닭 줄이 path 별로 나온
     spec({ prepared: false }),
     version({
       prepare: { job_id: 1, status: "succeeded", error: null },
-      readiness: { state: "degraded", missing: [{ what: "input_unit", fill: "aas" }, { what: "latency", fill: "engine" }] },
+      readiness: { state: "degraded", missing: [{ what: "input_unit", fill: "aas" }, { what: "latency", fill: "engine" }], conflicts: null },
     }),
     2,
   )
@@ -66,7 +66,7 @@ test("판정 degraded 와 risk 는 실패이고 까닭 줄이 path 별로 나온
   ])
   const risk = readContractFromDe(
     spec({ prepared: false }),
-    version({ readiness: { state: "risk", conflicts: { "Torque [Nm]": { aas: "float", file: "int", chosen: "file" } } } }),
+    version({ readiness: { state: "risk", missing: null, conflicts: { "Torque [Nm]": { aas: "float", file: "int", chosen: "file" } } } }),
     2,
   )
   expect(problemsOf(risk).map((p) => p.path)).toEqual(["readiness", "readiness.conflicts.Torque [Nm]"])
