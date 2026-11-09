@@ -74,6 +74,11 @@ export function InferenceWorkbench({
     else if (r) toast.error(r.message)
   }
 
+  const sourceText =
+    contract?.source === "engine"
+      ? `입력 정보 출처: 엔진 서빙 명세 · 판 ${contract.versionId} · 출처 ${contract.provenance ?? "모름"}`
+      : "입력 정보 출처: 개발 시드(AAS 파일)"
+
   const header = (
     <Card size="sm">
       <CardContent className="flex flex-col gap-4 py-1 md:flex-row md:items-center md:justify-between">
@@ -84,7 +89,12 @@ export function InferenceWorkbench({
           </div>
           <h1 className="text-balance text-2xl font-semibold tracking-tight">{model.name}</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            {contract ? `입력 ${contract.inputs.length}칸 · 출력 ${contract.outputs.length}칸 · ` : ""}입력 정보 출처: AAS
+            {contract ? `입력 ${contract.inputs.length}칸 · 출력 ${contract.outputs.length}칸 · ` : ""}<span data-testid="contract-source">{sourceText}</span>
+            {contract?.source === "engine" && contract.provenance !== "real" ? (
+              <Badge variant="outline" className="ml-2" data-testid="contract-provenance-badge">
+                {contract.provenance === "simulated" ? "시뮬레이션 · 대역" : "출처 모름"}
+              </Badge>
+            ) : null}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -112,7 +122,7 @@ export function InferenceWorkbench({
     </div>
   )
 
-  if (!result.ok || !contract) return root(<ContractBlocked problems={result.ok ? [] : result.problems} />)
+  if (!result.ok || !contract) return root(<ContractBlocked problems={result.ok ? [] : result.problems} source={result.ok ? "aas" : result.source} />)
 
   const hasFile = inputs.some(isFileField)
   const plan = filePlan(inputs)
@@ -256,7 +266,7 @@ export function InferenceWorkbench({
 
               {result.notes.length > 0 ? (
                 <details className="rounded-lg border border-border px-3 py-2 text-sm" data-testid="contract-notes">
-                  <summary className="cursor-pointer font-medium">AAS 확인 {result.notes.length}건</summary>
+                  <summary className="cursor-pointer font-medium">{contract.source === "engine" ? "명세" : "AAS"} 확인 {result.notes.length}건</summary>
                   <ul className="mt-2 flex flex-col gap-1.5">
                     {result.notes.map((n, i) => (
                       <li key={`${n.path}-${i}`}>

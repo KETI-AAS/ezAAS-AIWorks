@@ -1,0 +1,98 @@
+// 엔진 서빙 명세(입력 명세 + 모델 판 상태)를 화면의 입력 · 출력 계약으로 바꾼다. 순수 함수, 이름은 한 글자도 바꾸지 않는다.
+import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
+import type { ContractProblem, ContractResult, InputField, OutputField } from "../contract"
+
+const fail = (problems: ContractProblem[]): ContractResult => ({ ok: false, source: "engine", problems })
+
+const FILL_TEXT: Record<string, string> = {
+  aas: "AAS 를 고쳐 다시 올린다",
+  engine: "엔진이 재야 하는 값이다(사용자가 고칠 수 없다)",
+  screen: "등록 화면에서 채울 값이다",
+}
+
+function errorText(error: unknown): string {
+  if (typeof error !== "object" || error === null) return ""
+  const e = error as { code?: unknown; message?: unknown }
+  const parts = [typeof e.code === "string" ? e.code : "", typeof e.message === "string" ? e.message : ""]
+  return parts.filter(Boolean).join(" ")
+}
+
+// 준비되지 않은 까닭을 판 상태에서 모은다.
+export function problemsFromVersion(view: ModelVersionStatus | null): ContractProblem[] {
+  const out: ContractProblem[] = []
+  const prepare = view?.prepare ?? null
+  const readiness = view?.readiness ?? null
+  if (!prepare && !readiness) return [{ path: "prepare", message: "모델 올리기를 하지 않은 판이다." }]
+  if (prepare && (prepare.status === "queued" || prepare.status === "running")) {
+    out.push({ path: "prepare", message: `모델 올리기가 진행 중이다(상태 ${prepare.status}).` })
+  } else if (prepare && prepare.status === "failed") {
+    const detail = errorText(prepare.error)
+    out.push({ path: "prepare", message: `모델 올리기가 실패했다.${detail ? ` ${detail}` : ""}` })
+  }
+  if (readiness && readiness.state !== "ready") {
+    out.push({ path: "readiness", message: `판정 ${readiness.state} — 추론은 ready 만 받는다.` })
+    // 계약은 missing 을 목록 · conflicts 를 사전으로 약속한다. 모양이 다르면 판정 한 줄만 남기고 지어내지 않는다.
+    const missing = Array.isArray(readiness.missing) ? readiness.missing : []
+    const conflicts = readiness.conflicts && typeof readiness.conflicts === "object" ? readiness.conflicts : {}
+    for (const m of missing) {
+      out.push({ path: `readiness.missing.${m.what}`, message: `${FILL_TEXT[m.fill] ?? m.fill}.` })
+    }
+    for (const [name, c] of Object.entries(conflicts)) {
+      out.push({ path: `readiness.conflicts.${name}`, message: `AAS 신고값과 파일 실측이 다르다(채택: ${String(c?.chosen)}).` })
+    }
+  }
+  return out.length > 0 ? out : [{ path: "prepare", message: "엔진이 입력 명세를 아직 주지 않는다." }]
+}
+
+function inputsOf(spec: InputContractView): InputField[] | string {
+  if (spec.modality === "tabular") {
+    const features = spec.features ?? []
+    if (features.length === 0) return "엔진 명세에 입력 칸이 없다."
+    return features.map((f) => {
+      const field: InputField = { name: f.name, dtype: f.dtype, required: f.is_required ?? true }
+      if (f.unit) field.unit = f.unit
+      if (typeof f.train_min === "number") field.trainMin = f.train_min
+      if (typeof f.train_max === "number") field.trainMax = f.train_max
+      if (f.allowed_values && f.allowed_values.length > 0) field.allowedValues = f.allowed_values
+      return field
+    })
+  }
+  if (spec.modality === "image" || spec.modality === "audio") {
+    return [{ name: spec.modality, dtype: spec.modality, required: true }]
+  }
+  return `모르는 입력 종류: ${String(spec.modality)}`
+}
+
+const SCALAR_ELEMENTS = new Set(["number", "string", "bool"])
+
+function shapeOf(spec: InputContractView, outputCount: number): "scalar" | "record" | null {
+  const element = spec.output_contract?.element
+  if (element === "object") return "record"
+  if (typeof element === "string" && SCALAR_ELEMENTS.has(element) && outputCount === 1) return "scalar"
+  return null
+}
+
+export function readContractFromDe(
+  spec: InputContractView,
+  version: ModelVersionStatus | null,
+  versionId: number,
+): ContractResult {
+  if (!spec.prepared) return fail(problemsFromVersion(version))
+  const inputs = inputsOf(spec)
+  if (typeof inputs === "string") return fail([{ path: "input-contract", message: inputs }])
+  const notes: ContractProblem[] = []
+  const outputs: OutputField[] = (spec.output_contract?.outputs ?? []).map((o) => ({
+    name: o.name,
+    kind: "value",
+    description: o.meaning ?? undefined,
+    labels: o.labels ?? undefined,
+  }))
+  if (outputs.length === 0) {
+    notes.push({ path: "output_contract", message: "엔진 명세에 출력 이름이 없어 받은 값을 그대로 보입니다." })
+  }
+  return {
+    ok: true,
+    contract: { source: "engine", provenance: spec.provenance ?? null, versionId, answerShape: shapeOf(spec, outputs.length), inputs, outputs },
+    notes,
+  }
+}

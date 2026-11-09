@@ -20,7 +20,7 @@ export function SegmentsResult({ value, inputFile }: ResultPartProps) {
     return (
       <div className="flex flex-col gap-2">
         <p data-testid="output-shape-note" className="text-xs text-muted-foreground">
-          결과 모양이 AAS 출력 칸과 달라 받은 그대로 보입니다.
+          결과 모양이 명세 출력 칸과 달라 받은 그대로 보입니다.
         </p>
         <JsonResult value={value} />
       </div>

@@ -97,6 +97,7 @@ test("서브모델이 없으면 InferenceInterface 없음 문제 하나", () => 
   const r = readContractFromAas({ submodels: [{ modelType: "Submodel", idShort: "Other", submodelElements: [] }] })
   expect(r).toEqual({
     ok: false,
+    source: "aas",
     problems: [{ path: "InferenceInterface", message: "이 모델의 AAS 에 InferenceInterface 서브모델이 없다." }],
   })
 })

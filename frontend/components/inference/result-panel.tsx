@@ -5,6 +5,7 @@ import { useState } from "react"
 
 import { JobProgress } from "@/components/inference/job-progress"
 import { RunHistory, type PickedRow } from "@/components/inference/run-history"
+import { recordsOf } from "@/lib/inference/answer-shape"
 import { DeError, PreparingNotice } from "@/components/inference/run-status"
 import { JsonResult } from "@/components/inference/results/json-result"
 import { PredictionCards } from "@/components/inference/results/prediction-cards"
@@ -228,14 +229,14 @@ export function ResultPanel({
             {shown.predictions.length > 0 && !isTableContract(contract) ? (
               <PredictionCards
                 outputs={contract.outputs}
-                predictions={shown.predictions}
+                predictions={recordsOf(shown.predictions, contract.outputs, contract.answerShape)}
                 inputFile={shown.fromHistory ? null : (sent?.file ?? null)}
               />
             ) : null}
             {shown.predictions.length > 0 && isTableContract(contract) ? (
               <TableResult
                 outputs={contract.outputs}
-                predictions={shown.predictions}
+                predictions={recordsOf(shown.predictions, contract.outputs, contract.answerShape)}
                 inputRows={shown.fromHistory ? undefined : sent?.rows}
                 inputColumns={shown.fromHistory ? undefined : contract.inputs.map((i) => i.name)}
                 outOfRangeRows={shown.fromHistory ? undefined : sent?.outOfRange}

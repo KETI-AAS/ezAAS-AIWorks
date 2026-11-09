@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { InferenceWorkbench } from "@/components/inference/inference-workbench"
 import { bindingFor } from "@/lib/de/bindings"
 import { loadContract } from "@/lib/inference/contract-source"
+import { loadDevSeedContract } from "@/lib/inference/dev-seed-contract"
 import { SAMPLE_NOTES } from "@/lib/inference/sample-notes"
 import { loadSampleRows } from "@/lib/inference/sample-source"
 import { getModel } from "@/lib/registry-data"
@@ -36,15 +37,17 @@ export default async function ModelDeployPage({
   const model = getModel(id)
 
   if (!model) notFound()
-  const contract = await loadContract(id)
+  const binding = bindingFor(id)
+  const contract = binding ? await loadContract(binding.versionId) : await loadDevSeedContract(id)
 
-  const rows = contract.ok ? await loadSampleRows(id, contract.contract.inputs) : null
-  const sampleRows = rows ? { rows, note: SAMPLE_NOTES[id] ?? "" } : null
+  const loaded = contract.ok ? await loadSampleRows(id, contract.contract.inputs) : null
+  const note = SAMPLE_NOTES[id] ?? ""
+  const sampleRows = !loaded ? null : "rows" in loaded ? { rows: loaded.rows, note } : { rows: [], note, missing: loaded.missing }
 
   return (
     <InferenceWorkbench
       model={{ id: model.id, name: model.name }}
-      binding={bindingFor(id)}
+      binding={binding}
       contract={contract}
       sampleRows={sampleRows}
     />

@@ -50,6 +50,40 @@ export type ModelVersionStatus = {
   // error_code: failed 의 까닭. 스택이 옛 판이면 안 온다.
   serving: { state: string; desired_state: string; error_code?: string | null; changed_at: string | null }
 }
+// 엔진 서빙 명세의 입력 칸 하나. 이름은 올린 판의 이름 그대로다(공백 · 단위 포함).
+export type InputContractFeature = {
+  name: string
+  dtype: string
+  unit?: string | null
+  train_min?: number | null
+  train_max?: number | null
+  allowed_values?: string[] | null
+  is_required?: boolean
+}
+export type OutputContractItem = {
+  name: string
+  meaning?: string | null
+  dimension?: string | null
+  size?: number | null
+  size_raw?: unknown
+  labels?: string[] | null
+  dtype?: string | null
+  source?: string | null
+}
+// prepared=false 면 limits 말고 비어 있다.
+export type InputContractView = {
+  ai_model_version_id: number
+  prepared: boolean
+  modality: string | null
+  problem_type: string | null
+  min_input_rows?: number | null
+  max_input_rows?: number | null
+  features?: InputContractFeature[] | null
+  input_contract?: Record<string, unknown> | null
+  output_contract?: { element?: string | null; outputs?: OutputContractItem[] | null } | null
+  provenance: string | null
+  limits?: Record<string, unknown> | null
+}
 export type ServingStatus = Record<string, unknown>
 // provenance: real · simulated · unknown (계약 13장). 없으면 모르는 것으로 본다.
 export type PredictResponse = { result_id: number; predictions: unknown[]; provenance?: string | null }
