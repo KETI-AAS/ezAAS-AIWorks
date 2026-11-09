@@ -26,6 +26,8 @@ test("허용 밖 경로 · 메서드는 relay.not_allowed 404 이고 DE 를 부�
     [GET, "model-versions/abc", "GET"],
     [GET, "model-versions/1/predict", "GET"],
     [POST, "model-versions/1/prepare", "POST"],
+    [POST, "prep-jobs/5", "POST"],
+    [GET, "prep-jobs/x", "GET"],
   ] as const) {
     const res = await fn(new Request(`http://x/api/de/${p}`, { method: m }), ctx(p))
     expect(res.status).toBe(404)
@@ -101,6 +103,8 @@ test("큰 추론 · 이력 경로를 열고, 질의문과 Idempotency-Key 를 DE
     [POST, "inference-jobs/1/cancel", "POST"],
     [GET, "inference-results/9", "GET"],
     [GET, "model-versions/1/input-contract", "GET"],
+    [GET, "prep-jobs/5", "GET"],
+    [GET, "prep-jobs/5/events", "GET"],
   ] as const) {
     const res = await fn(new Request(`http://x/api/de/${p}`, { method: m }), ctx(p))
     expect(res.status).toBe(200)

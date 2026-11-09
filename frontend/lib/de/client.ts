@@ -17,9 +17,36 @@ export type DeFail = {
 }
 export type DeResult<T> = DeOk<T> | DeWait | DeFail
 
+// 모델 올리기 판정(계약 3장). missing: 빠진 것, conflicts: AAS 신고값과 파일 실측이 다른 칸.
+export type ReadinessMissing = { what: string; fill: string }
+export type ReadinessConflict = { aas?: unknown; file?: unknown; chosen?: unknown }
+export type Readiness = {
+  state: string
+  missing: ReadinessMissing[] | null
+  conflicts: Record<string, ReadinessConflict> | null
+}
+export type PrepareInfo = {
+  job_id: number
+  status: string
+  error: unknown
+  provenance?: string | null
+  job_provenance?: string | null
+  scan_verdict?: string | null
+}
+// 올리기 잡 상태(GET /prep-jobs/{id}). 상태: queued · running · succeeded · failed.
+export type PrepJobBody = {
+  job_id: number
+  kind?: string
+  status: string
+  error?: { code?: string; message?: string } | null
+  provenance?: string | null
+}
+
 export type ModelVersionStatus = {
   ai_model_version_id: number
-  prepare: { job_id: number; status: string; error: unknown; provenance?: string | null } | null
+  prepare: PrepareInfo | null
+  // 명세 행이 없으면 null. 옛 DE 는 칸 자체가 없다.
+  readiness?: Readiness | null
   // error_code: failed 의 까닭. 스택이 옛 판이면 안 온다.
   serving: { state: string; desired_state: string; error_code?: string | null; changed_at: string | null }
 }
@@ -166,6 +193,8 @@ export const predictFile = (id: number, compositionId: number, inputStorageObjec
 
 export const modelEventsUrl = (id: number) => `${BASE}/model-versions/${id}/events`
 export const jobEventsUrl = (id: number) => `${BASE}/inference-jobs/${id}/events`
+export const prepJobEventsUrl = (id: number) => `${BASE}/prep-jobs/${id}/events`
+export const getPrepJob = (id: number) => call<PrepJobBody>(`prep-jobs/${id}`)
 
 export const getInferenceJob = (id: number) => call<JobBody>(`inference-jobs/${id}`)
 export const getJobResult = (id: number) => call<{ result_id: number; provenance?: string | null }>(`inference-jobs/${id}/result`)

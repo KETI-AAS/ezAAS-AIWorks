@@ -23,6 +23,7 @@ test("브라우저의 X-Actor-User-Id 를 버리고 서버값을 붙이며 허�
       "Content-Type": "application/zip",
       "X-File-Name": "m.zip",
       "X-Hub-Instance-Key": "inst-1",
+      "X-Aasx-Sha256": "ab".repeat(32),
       "X-Model-Name": "name",
       "X-Task-Type": "classification",
       "X-Python-Version": "3.12",
@@ -37,6 +38,7 @@ test("브라우저의 X-Actor-User-Id 를 버리고 서버값을 붙이며 허�
   const h = init.headers as Headers
   expect(h.get("x-actor-user-id")).toBe("42")
   expect(h.get("x-hub-instance-key")).toBe("inst-1")
+  expect(h.get("x-aasx-sha256")).toBe("ab".repeat(32))
   expect(h.get("x-model-name")).toBe("name")
   expect(h.get("x-task-type")).toBe("classification")
   expect(h.get("x-python-version")).toBe("3.12")

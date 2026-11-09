@@ -30,22 +30,6 @@ function writeRecords(records: Record<string, ModelValidationRecord>) {
   window.dispatchEvent(new Event(MODEL_VALIDATION_EVENT))
 }
 
-export function startModelValidation(
-  input: Omit<ModelValidationRecord, "status" | "startedAt" | "readyAt"> & { durationMs?: number },
-) {
-  const startedAt = Date.now()
-  const record: ModelValidationRecord = {
-    ...input,
-    status: "validating",
-    startedAt,
-    readyAt: startedAt + (input.durationMs ?? 15_000),
-  }
-  const records = readRecords()
-  records[input.modelId] = record
-  writeRecords(records)
-  return record
-}
-
 export function getModelValidation(modelId: string): ModelValidationRecord | null {
   const records = readRecords()
   const record = records[modelId]
