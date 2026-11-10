@@ -18,9 +18,13 @@ async function fillAndSubmit(page: Page, composition: string, dataset: string, t
   await page.goto("/training/start")
   await expect(page.getByTestId("train-workbench")).toBeVisible()
   await page.getByTestId("train-composition").selectOption(composition)
+  // 엔진(이 판)은 데이터셋 목록을 내준다 — 칸은 고르기여야 하고, 쓸 데이터셋이 그 목록에 있어야 한다. 번호 칸으로 내려가면 실패.
+  // 읽는 동안의 꺼진 칸은 testid 가 달라(`train-dataset-loading`) 여기서 잡히지 않는다.
   const ds = page.getByTestId("train-dataset")
-  if ((await ds.evaluate((el) => el.tagName)) === "SELECT") await ds.selectOption(dataset)
-  else await ds.fill(dataset)
+  await expect(ds).toHaveJSProperty("tagName", "SELECT")
+  await expect(ds.locator(`option[value="${dataset}"]`)).toHaveCount(1)
+  await expect(ds.locator(`option[value="${dataset}"]`)).not.toContainText("null")
+  await ds.selectOption(dataset)
   await page.getByTestId("train-problem-type").selectOption("binary_classification")
   await page.getByTestId("train-algorithm").selectOption("catboost")
   await page.getByTestId("train-param-iterations").fill("100")

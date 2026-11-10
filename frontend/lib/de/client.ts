@@ -342,14 +342,15 @@ export type TrainRunBody = {
   requested_gpus: number
   validation: { metric: string; threshold: number } | null
 }
+// 엔진 계약 `ReadyDatasetItem` 이 비울 수 있다고 한 칸(이름 · 판 · 형식 · 행 수 · 열 수)은 null 로 받는다.
 export type ReadyDatasetItem = {
   ai_ready_dataset_id: number
   dataset_build_id: number
-  name: string
-  version: string
-  format: string
-  record_count: number
-  column_count: number
+  name: string | null
+  version: string | null
+  format: string | null
+  record_count: number | null
+  column_count: number | null
   size_bytes: number
   created_at: string
 }
