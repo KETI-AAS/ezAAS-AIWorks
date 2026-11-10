@@ -8,7 +8,7 @@
 |---|---|
 | `app/settings.py` | 환경 변수만 읽는다. 필수 값이 없으면 변수 이름만 대고 시작을 멈춘다 |
 | `app/errors.py` | `RegistrationError(status, code, message, retryable)` |
-| `app/store.py` | 객체 저장소(S3 호환). 있나 · 올리기 · 받기(`download`) · 범위 읽기로 열기(`open_ranged`). input-files 와 같은 꼴 |
+| `app/store.py` | 객체 저장소(S3 호환). 있나 · 올리기 · 받기(`download`) · 범위 읽기로 열기(`open_ranged`). input-files 와 같은 꼴. 클라이언트 둘: 올리기 · 받기는 연결 5초 · 읽기 60초 · 다시 둘, 범위 읽기는 연결 2초 · 읽기 2초 · 다시 시도 없음 |
 | `app/hub.py` | Hub 경계. `HubClient` 규약, 접속 정보가 없으면 `UnconfiguredHub` 가 실패 |
 | `app/aasx.py` | AASX → AAS JSON(`read_environment`). zip 을 디스크에 풀지 않고, 원본 AAS 를 고치지 않는다. 셸의 administration 판 → `version_label`. `File` 값이 가리키는 패키지 안 파일 하나를 메모리로(`read_supplementary`) |
 | `app/nameplate.py` | 서브모델 찾기(`find_submodel`: semanticId 먼저, 그다음 idShort 목록), 명판 일곱 컬렉션 → 일곱 칸(`extract`), URIOfTheProduct(`product_uri`) |
@@ -52,7 +52,7 @@
 | `GET /health` | 살아 있는지 | 200 |
 | `GET /model-registrations?limit=<n>` | 올린 판 목록, `ai_model_version_id` 큰 것부터. `X-Actor-User-Id` 필요(DB 확인은 안 함). limit 1~200 정수, 기본 50, 아니면 400 `bad_request`. 응답 `{"items":[행…]}` | 200 |
 | `GET /model-registrations/{version_id}` | 판 하나(행 꼴은 아래). 번호가 양의 정수가 아니면 400 `bad_request`, 없으면 404 `not_found` | 200 |
-| `GET /model-registrations/{version_id}/reference-input` | 올린 묶음 zip 안의 `reference/input.json` 을 범위 읽기로 읽어 엔진(`prep/reference.py`, 2b0c7a2)과 같은 규칙으로 거른다. 번호 검사 · 없는 판 404 는 한 건 읽기와 같다. 저장소에 닿지 못하면 503 `store_unavailable` | 200 |
+| `GET /model-registrations/{version_id}/reference-input` | 올린 묶음 zip 안의 `reference/input.json` 을 범위 읽기로 읽어 엔진(`prep/reference.py`, 2b0c7a2)과 같은 규칙으로 거른다. 번호 검사 · 없는 판 404 는 한 건 읽기와 같다. 저장소에 닿지 못하면 503 `store_unavailable` — 범위 읽기의 짧은 상한이라 저장소가 멈춰도 약 2초 안에 답한다(화면 쪽 상한 5초보다 짧게) | 200 |
 | `POST /aasx-uploads` | 본문 = AASX 그대로(raw). 등록과 같은 검사를 하고 통과하면 저장소에만 올린다(행 없음) | 201 |
 | `POST /model-registrations` | 본문 = 모델 묶음 zip 그대로. 등록 한 번 | 201 |
 | `POST /model-registrations/{version_id}/prepare` | DE 띄우기 준비를 다시 부른다. DE 가 받으면 그 판의 학습 계약 거울을 지운다(판정 뒤 다시 채움) | 202(DE 응답 그대로) |
