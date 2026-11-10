@@ -1,28 +1,15 @@
 // 이 시험이 못 보는 것: 실제 엔진이 내는 몸통(끝 시험이 본다). 계약 문서의 예시와 화면 칸 목록만 맞댄다.
-import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
-import path from "node:path"
-
 import { describe, expect, it } from "vitest"
 
+import { readDeContract } from "../de/contract-doc"
 import { GROUP_ORDER, REPORT_FIELDS } from "./report-fields"
 
-// messages.test.ts 와 같은 방법: DE_CONTRACT_DOC, 없으면 git 공통 폴더 기준 DE 리포의 계약.
-function contractPath(): string {
-  if (process.env.DE_CONTRACT_DOC) return process.env.DE_CONTRACT_DOC
-  const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
-    cwd: __dirname,
-    encoding: "utf-8",
-  }).trim()
-  return path.resolve(common, "../../AAS-DeployEngine/repository/docs/DE-API-계약.md")
-}
-
+// messages.test.ts 와 같은 방법: frontend/de-contract.ref 의 엔진 커밋 판 계약(lib/de/contract-doc.ts).
 const HEADING = "### 학습 기록 전부 · 모델 파일"
 
 function exampleBody(): Record<string, unknown> {
-  const file = contractPath()
-  if (!existsSync(file)) throw new Error(`엔진 계약 문서가 없다: ${file}`)
-  const text = readFileSync(file, "utf-8").replace(/\r\n/g, "\n")
+  const { text: raw, source: file } = readDeContract()
+  const text = raw.replace(/\r\n/g, "\n")
   const at = text.indexOf(`\n${HEADING}`)
   if (at < 0) throw new Error(`계약 문서에 「${HEADING}」 소절이 없다: ${file}`)
   const rest = text.slice(at + 1)
