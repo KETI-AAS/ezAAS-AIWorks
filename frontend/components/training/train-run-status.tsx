@@ -1,0 +1,65 @@
+"use client"
+
+import { useState } from "react"
+
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { useTrainRun } from "@/hooks/use-train-run"
+import { cancelTrainRun } from "@/lib/de/client"
+import { failureView, provenanceView, statusText } from "@/lib/training/run-view"
+
+// 넣은 학습 잡 하나의 상태 · 실패 까닭. 결과 숫자는 다른 조각이 아래 자리에 붙인다.
+export function TrainRunStatus({ jobId }: { jobId: number }) {
+  const { job, error, finished, reload } = useTrainRun(jobId)
+  const [cancelMsg, setCancelMsg] = useState<string | null>(null)
+  const failure = job ? failureView(job) : null
+  const prov = job ? provenanceView(job) : null
+
+  async function cancel() {
+    const r = await cancelTrainRun(jobId)
+    setCancelMsg(r.kind === "ok" ? null : r.message)
+    void reload()
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-border p-4" data-testid="train-status">
+      <h2 className="text-base font-semibold">학습 잡</h2>
+      <p className="text-sm">
+        잡 번호 <span data-testid="train-job-id">{jobId}</span>
+      </p>
+      <p className="text-sm" data-testid="train-state">
+        {job ? statusText(job) : "상태를 읽는 중…"}
+      </p>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {failure && (
+        <div className="flex flex-col gap-1 text-sm">
+          <p className="text-destructive" data-testid="train-failure-message">
+            {failure.message}
+          </p>
+          <p>
+            오류 코드 <code data-testid="train-failure-code">{failure.code ?? ""}</code>
+          </p>
+          {failure.deMessage && <p className="text-muted-foreground">엔진 문구: {failure.deMessage}</p>}
+        </div>
+      )}
+      {prov && (
+        <div>
+          <Badge variant={prov.real ? "secondary" : "outline"} data-testid="train-provenance">
+            {prov.text}
+          </Badge>
+        </div>
+      )}
+      {job && !finished && (
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" data-testid="train-cancel" onClick={() => void cancel()}>
+            취소
+          </Button>
+          {cancelMsg && <span className="text-sm text-destructive">{cancelMsg}</span>}
+        </div>
+      )}
+      <div className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground" data-testid="train-result-slot">
+        결과 숫자(지표 · 문턱 · 판정 · 검증 행 수 · seed · 해시 · 내려받기)는 학습 결과 조각이 이 자리에 붙인다. 아직 없다.
+      </div>
+    </section>
+  )
+}
