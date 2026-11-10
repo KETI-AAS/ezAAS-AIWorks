@@ -18,6 +18,7 @@ from app.de import PrepareResult
 from app.hub import make_hub
 from app.register import Deps
 from app.settings import Settings
+from tests.integration import de_fixture as fx
 from tests.test_aasx import CT, _rels
 
 PREFIX = "http://admin-shell.io/aasx/relationships/"
@@ -287,15 +288,30 @@ def test_데이터셋이_없는_AASX는_422이고_올리기도_등록도_저장�
 
 
 def test_올린_sha로_등록하면_저장소에서_받아_행과_DE_준비까지_가고_실제_판_이름을_싣는다(api, tmp_path):
+    # AASX 는 de 시험의 합성 AASX(de_fixture.build_aasx)다. de 시험과 같은 길(올리기 → sha 로 등록)에서 명판 일곱 칸 ·
+    # 데이터셋 행이 PoC jsonb 와 같은 꼴로 행 쓰기에 넘어가는지도 본다 - de 시험 준비물이 깨지면 엔진 없이 여기서 잡는다.
     build, _ = api
     spy = Spy()
     c = build(spy)
-    sha = _upload(c, _make_aasx(tmp_path)).json()["aasx_sha256"]
+    up = _upload(c, fx.build_aasx(tmp_path / "a.aasx", shell_id="urn:t:shell:1", version="7", revision="2")).json()
+    sha = up["aasx_sha256"]
+    assert (up["version_label"], up["skipped"]) == ("7.2", [])
     headers = {k: v for k, v in HEADERS.items() if k != "X-Hub-Instance-Key"} | {"X-Aasx-Sha256": sha}
     r = c.post("/model-registrations", content=b"zipbytes", headers=headers)
     assert r.status_code == 201 and spy.fetched == 0 and spy.downloads == 1  # Hub 는 부르지 않는다
     assert r.json()["dataset"]["version"] == "1.0-abc" and r.json()["prepare"] == {"job_id": 9, "status": "queued"}
-    assert spy.rows[0]["aas_identifier"] == "urn:test:shell:1" and f"sha256/{sha}" in spy.uploads
+    kw = spy.rows[0]
+    assert (kw["aas_identifier"], kw["aas_version_label"]) == ("urn:t:shell:1", "7.2") and f"sha256/{sha}" in spy.uploads
+    cols = kw["columns"]
+    assert len(cols) == 7 and cols["inputs"] == fx.INPUTS
+    assert cols["details"] == fx.DETAILS | {"_registry": {"python_version": {"value": "3.12", "source": "screen"}}}
+    assert cols["outputs"] == {"Dimension1": {"Size": "1", "Result": {"en": "machine_failure: Machine failure 예측(0/1)"}}}
+    assert cols["contact_information"] == cols["kind_of_learning"] == cols["training_results"] == {}
+    rows = kw["dataset"]
+    assert rows.product_aas_identifier == fx.DATASET_URI and rows.problem == "classification"
+    assert rows.labeled["Classification"]["Labels"] == {"Label0": {"ClassName": "0"}, "Label1": {"ClassName": "1"}}
+    assert rows.labeled["_registry"] == {"problem": "classification"}
+    assert rows.metadata["TargetVariable"] == fx.OUTPUT_NAME
 
 
 @pytest.mark.parametrize(
