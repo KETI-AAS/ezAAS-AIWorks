@@ -1,11 +1,13 @@
 import { createHash, randomUUID } from "node:crypto"
+import { readFile } from "node:fs/promises"
 
 import { expect, test, type APIRequestContext } from "@playwright/test"
 
 // 학습 결과 끝 시험. 가짜 응답 없음. 시험 스택에서만 돈다(사람 PoC 스택 금지).
-// 보는 것: 화면 판정 = 엔진 report 의 판정 · 번호 칸 값 = 엔진 report 값 · 목록에 없는 칸 0개 · 내려받은 파일 sha256 = 머리글 = 기록 해시
+// 보는 것: 프레임워크·판 칸(218 · 219) = 엔진 값 = 결과의 라이브러리 판 · 저장소 상태 present · 「등록」 링크 · 단추를 실제로 눌러 받은 파일 sha256 = 기록 해시
+//   · 화면 판정 = 엔진 report 의 판정 · 번호 칸 값 = 엔진 report 값 · 목록에 없는 칸 0개 · 내려받은 파일 sha256 = 머리글 = 기록 해시
 //   · 미달 판의 머리글(x-train-validation-verdict · x-produced-model-version-id).
-// 못 보는 것: 「판정 안 함」 판(단위 시험만 본다) · 큰 파일 흘림(엔진 쪽이 본다).
+// 못 보는 것: 「정리됨」 · 「없음」 · 「알 수 없음」 낱말(단위 시험과 엔진 통합 시험이 본다) · 「판정 안 함」 판(단위 시험만 본다) · 큰 파일 흘림(엔진 쪽이 본다).
 // 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
 //   E2E_BASE_URL  이 가지의 Next 서버(시험 스택을 가리킴)
 //   E2E_TRAIN_COMPOSITION_ID  올린 판의 짝 번호
@@ -18,8 +20,15 @@ const need = (name: string): string => {
 
 type Report = {
   run: { status: string }
-  result: { validation_verdict: string; primary_metric_value: unknown; input_data_hash: string; produced_model_version_id?: unknown }
-  model_file: { content_hash: string; file_name: string }
+  recipe: { framework: string | null; framework_version: string | null }
+  result: {
+    validation_verdict: string
+    primary_metric_value: unknown
+    input_data_hash: string
+    produced_model_version_id?: unknown
+    library_versions: Record<string, string>
+  }
+  model_file: { content_hash: string; file_name: string; file_state: string }
 }
 
 async function submitAndWait(request: APIRequestContext, composition: string, dataset: string, threshold: number): Promise<number> {
@@ -74,13 +83,28 @@ test("실제 엔진: 통과 판 · 미달 판의 결과 화면 값 = 엔진 repo
     await expect(value(303)).toHaveText(typeof produced === "number" ? String(produced) : "엔진 기록 없음")
     compared += 5
 
+    // 218 프레임워크 · 219 판: 엔진이 더한 칸. 판은 결과의 라이브러리 판 전부 안의 같은 라이브러리 값과 같다.
+    expect(report.recipe.framework).toBe("catboost")
+    expect(report.recipe.framework_version).not.toBeNull()
+    expect(report.recipe.framework_version).toBe(report.result.library_versions.catboost)
+    await expect(value(218)).toHaveText(String(report.recipe.framework))
+    await expect(value(219)).toHaveText(String(report.recipe.framework_version))
+    expect(report.model_file.file_state).toBe("present")
+    await expect(value(415)).toHaveText("present")
+
     // 엔진 몸통에 화면 목록에 없는 칸이 없다 — 어긋나면 여기서 빨개진다.
     await expect(page.getByTestId("report-row-unlisted")).toHaveCount(0)
     await expect(page.locator('[data-missing="true"]')).toHaveCount(0)
-    expect(await page.locator('[data-testid^="report-row-"]').count()).toBe(101)
+    // 107 = 잡 32 + 요청 설정 19 + 결과 23 + 모델 파일 15 + 컨테이너 17 + 로그 1 (이벤트는 표라 행이 아니다)
+    expect(await page.locator('[data-testid^="report-row-"]').count()).toBe(107)
 
+    await expect(page.getByTestId("train-register")).toHaveAttribute("href", "/register")
     const href = await page.getByTestId("train-download").getAttribute("href")
     expect(href).toBe(`/api/de/train-runs/${run.id}/model-file`)
+    // 단추를 실제로 눌러 받은 파일의 sha256 = 기록 해시
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("train-download").click()])
+    const clicked = createHash("sha256").update(await readFile((await download.path())!)).digest("hex")
+    expect(clicked).toBe(report.model_file.content_hash)
     const file = await request.get(href!)
     expect(file.status()).toBe(200)
     const sha = createHash("sha256").update(await file.body()).digest("hex")
