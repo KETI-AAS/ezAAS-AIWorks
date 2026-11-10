@@ -7,6 +7,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from .dataset import DatasetRows
+from .db_contract import contracts_before_write, put_contracts
 from .errors import RegistrationError
 
 log = logging.getLogger("model-registry")
@@ -146,6 +147,7 @@ def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows) -
         " ORDER BY aid_version_id LIMIT 1",
         (dataset_id, rows.content_hash),
     ).fetchone()
+    keep = contracts_before_write(conn, dataset_id, same[0] if same else None)  # 메타를 덮기 전에 지킬 계약
     if same:
         version_id, reused, version = same[0], True, same[1]
         conn.execute(
@@ -165,6 +167,8 @@ def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows) -
             " VALUES (%s,%s,'',%s,%s,%s,%s,%s,%s) RETURNING aid_version_id",
             (dataset_id, version, rows.content_hash, *values),
         ).fetchone()[0], False
+    if keep:
+        put_contracts(conn, version_id, keep)
     conn.execute(
         "UPDATE ai_dataset SET current_dataset_version_id=%s WHERE ai_dataset_id=%s", (version_id, dataset_id)
     )

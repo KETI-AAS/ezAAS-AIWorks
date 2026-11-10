@@ -15,7 +15,9 @@ _SELECT = """
 SELECT mv.ai_model_version_id, m.ai_model_id, m.name, m.task_type, mv.created_at,
        c.aas_composition_id, ai.aas_identifier, ai.version_label,
        d.ai_dataset_id, d.name, d.product_aas_identifier,
-       dv.aid_version_id, dv.version
+       dv.aid_version_id, dv.version,
+       COALESCE(jsonb_typeof(dv.metadata -> 'aiworks_train_contract') = 'object'
+                AND (dv.metadata -> 'aiworks_train_contract') ? mv.ai_model_version_id::text, false)
 FROM model_version mv
 JOIN ai_model m ON m.ai_model_id = mv.ai_model_id AND m.deleted_at IS NULL
  AND mv.ai_model_version_id = (SELECT min(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = m.ai_model_id)
@@ -37,6 +39,7 @@ def _row(r: tuple) -> dict[str, Any]:
             "undecided": r[10] == UNDECIDED_DATASET,
             "current_aid_version_id": r[11], "current_version": r[12],
         },
+        "has_train_contract": bool(r[13]),
     }
 
 

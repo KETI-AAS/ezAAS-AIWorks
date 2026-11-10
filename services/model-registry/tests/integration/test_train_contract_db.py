@@ -1,0 +1,87 @@
+"""학습 계약 거울 쓰기 통합 시험 — 실제 PostgreSQL. 못 보는 것: 엔진이 이 열쇠를 실제로 읽는 길(엔진 쪽 시험), 동시 쓰기 경쟁."""
+import copy
+
+import pytest
+
+from app.dataset import DatasetRows
+from app.db_contract import clear_train_contract, write_train_contract
+from app.db_read import get_registration
+from tests.integration.test_db import _register
+
+pytestmark = pytest.mark.pg
+
+KEY = "aiworks_train_contract"
+FORM = {"target": "y", "features": ["a", "b"], "task": "regression"}  # 시험용 작은 사전(엔진 값이 아니다)
+
+
+def _ds(content_hash="c" * 64, uri="urn:test:dataset:1") -> DatasetRows:
+    return DatasetRows(
+        product_aas_identifier=uri, name="데이터", task_type="regression", problem="regression",
+        version="1", content_hash=content_hash, labeled={"Regression": {"x": "1"}},
+        size_information={"NumberOfRows": "10"},
+        metadata={"_registry": {"aas_storage": "s"}, "Name": "n"},
+        contact_information=None, boundary_conditions=None, annotation_file=None, skipped=(),
+    )
+
+
+def _meta(conn, aid_version_id):
+    return conn.execute("SELECT metadata FROM dataset_version WHERE aid_version_id=%s", (aid_version_id,)).fetchone()[0]
+
+
+def _current_meta(conn, ids):
+    cur = conn.execute(
+        "SELECT current_dataset_version_id FROM ai_dataset WHERE ai_dataset_id=%s", (ids.ai_dataset_id,)
+    ).fetchone()[0]
+    return cur, _meta(conn, cur)
+
+
+def test_쓰기_전후_다른_열은_그대로이고_같은_값_두번째는_unchanged(db_url, conn, actor_id):
+    ids = _register(db_url, actor_id, dataset=_ds())
+    before = conn.execute(
+        "SELECT content_hash, labeled, size_information, metadata FROM dataset_version"
+    ).fetchone()
+    assert get_registration(db_url, ids.ai_model_version_id)["has_train_contract"] is False  # ⑤ 전
+    assert write_train_contract(db_url, ids.ai_model_version_id, FORM) == "written"
+    assert write_train_contract(db_url, ids.ai_model_version_id, FORM) == "unchanged"
+    after = conn.execute(
+        "SELECT content_hash, labeled, size_information, metadata FROM dataset_version"
+    ).fetchone()
+    assert after[:3] == before[:3]
+    expect = copy.deepcopy(before[3])
+    expect[KEY] = {str(ids.ai_model_version_id): FORM}
+    assert after[3] == expect
+    assert get_registration(db_url, ids.ai_model_version_id)["has_train_contract"] is True  # ⑤ 뒤
+
+
+def test_한_판을_쓰는_모델_둘은_열쇠가_둘이고_다시_쓰기에도_남고_지우기는_그_판만(db_url, conn, actor_id):
+    a = _register(db_url, actor_id, aas_identifier="urn:test:aas:a", dataset=_ds())
+    b = _register(db_url, actor_id, aas_identifier="urn:test:aas:b", dataset=_ds())
+    assert a.aid_version_id == b.aid_version_id
+    assert write_train_contract(db_url, a.ai_model_version_id, FORM) == "written"
+    assert write_train_contract(db_url, b.ai_model_version_id, {**FORM, "target": "z"}) == "written"
+    ka, kb = str(a.ai_model_version_id), str(b.ai_model_version_id)
+    c = _register(db_url, actor_id, aas_identifier="urn:test:aas:c", dataset=_ds())  # 같은 해시 다시 쓰기
+    meta = _meta(conn, c.aid_version_id)
+    assert set(meta[KEY]) == {ka, kb} and meta["Name"] == "n"
+    assert clear_train_contract(db_url, a.ai_model_version_id) is True
+    assert clear_train_contract(db_url, a.ai_model_version_id) is False
+    meta = _meta(conn, c.aid_version_id)
+    assert set(meta[KEY]) == {kb} and meta["_registry"] == {"aas_storage": "s"}
+
+
+def test_같은_주소에_다른_해시로_등록하면_앞_계약이_새_현재_판에_옮겨진다(db_url, conn, actor_id):
+    a = _register(db_url, actor_id, aas_identifier="urn:test:aas:a", dataset=_ds("c" * 64))
+    assert write_train_contract(db_url, a.ai_model_version_id, FORM) == "written"
+    b = _register(db_url, actor_id, aas_identifier="urn:test:aas:b", dataset=_ds("d" * 64))
+    assert b.aid_version_id != a.aid_version_id and b.dataset_reused is False
+    cur, meta = _current_meta(conn, b)
+    assert cur == b.aid_version_id
+    assert meta[KEY] == {str(a.ai_model_version_id): FORM}
+
+
+def test_미정_데이터셋_판은_no_dataset(db_url, actor_id):
+    ids = _register(db_url, actor_id)
+    assert write_train_contract(db_url, ids.ai_model_version_id, FORM) == "no_dataset"
+    assert write_train_contract(db_url, 999999, FORM) == "no_dataset"
+    assert get_registration(db_url, ids.ai_model_version_id)["has_train_contract"] is False
+

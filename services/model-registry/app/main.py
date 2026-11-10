@@ -1,4 +1,5 @@
-# GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare. HTTP 만 안다.
+# GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
+# · POST /model-registrations/{id}/train-contract. HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
 import hashlib
 import logging
@@ -12,12 +13,13 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import db, db_read, de
+from . import db, db_contract, db_read, de
 from .errors import RegistrationError
 from .hub import make_hub
 from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, upload_aasx
 from .settings import Settings, load_settings
 from .store import ObjectStore
+from .train_contract import fill_missing, sync_one
 
 log = logging.getLogger("model-registry")
 _state: dict = {}
@@ -46,6 +48,10 @@ def get_deps() -> Deps:
             dataset_semantic_ids=s.dataset_semantic_ids,
             list_registrations=lambda limit: db_read.list_registrations(s.db_url, limit),
             get_registration=lambda version_id: db_read.get_registration(s.db_url, version_id),
+            model_status=lambda version_id: de.model_version_status(s.de_url, version_id, _ENGINE_READ_TIMEOUT),
+            read_train_contract=lambda version_id: de.train_contract(s.de_url, version_id, _ENGINE_READ_TIMEOUT),
+            write_train_contract=lambda version_id, form: db_contract.write_train_contract(s.db_url, version_id, form),
+            clear_train_contract=lambda version_id: db_contract.clear_train_contract(s.db_url, version_id),
         )
     return _state["deps"]
 
@@ -182,13 +188,38 @@ async def post_model_registrations(request: Request):
             pass
 
 
+def _syncer(deps: Deps):
+    return lambda vid: sync_one(
+        vid, model_status=deps.model_status, read_contract=deps.read_train_contract, write=deps.write_train_contract
+    )
+
+
+async def _with_contracts(deps: Deps, rows: list[dict]) -> list[dict]:
+    """읽은 행에 train_contract 를 단다. 맞추기가 어긋나도 행은 그대로 준다."""
+    if deps.model_status is None:  # 엮지 않은 Deps(시험) — 맞추지 않되 안쪽 칸은 내보내지 않는다
+        return [{k: v for k, v in row.items() if k != "has_train_contract"} for row in rows]
+    return await run_in_threadpool(fill_missing, rows, _syncer(deps))
+
+
+def _clear_contract(deps: Deps, version_id: int) -> None:
+    """다시 준비가 받아들여지면 옛 계약을 지운다. 지우기가 실패해도 준비 응답은 그대로 간다."""
+    if deps.clear_train_contract is None:
+        return
+    try:
+        deps.clear_train_contract(version_id)
+    except Exception as e:
+        log.warning("학습 계약 지우기 실패: version=%s %s", version_id, type(e).__name__)
+
+
 @app.post("/model-registrations/{version_id}/prepare")
 async def post_prepare(version_id: str, request: Request):
     actor = _actor(request)
     if not version_id.isdigit() or int(version_id) <= 0:  # FastAPI 기본 422 대신 우리 오류 꼴로
         raise _bad_request("모델 판 번호는 양의 정수여야 한다")
-    res = await run_in_threadpool(get_deps().prepare, int(version_id), actor)
+    deps = get_deps()
+    res = await run_in_threadpool(deps.prepare, int(version_id), actor)
     if res.ok:
+        await run_in_threadpool(_clear_contract, deps, int(version_id))
         return JSONResponse(res.body, status_code=202)
     if res.status is None:
         raise RegistrationError(503, "registration.de_unreachable", "DE 에 닿지 못했다", retryable=True)
@@ -201,8 +232,9 @@ async def get_model_registrations(request: Request, limit: str = "50"):
     _actor(request)
     if not limit.isdigit() or not 1 <= int(limit) <= 200:
         raise _bad_request("limit 은 1 이상 200 이하 정수여야 한다")
-    items = await run_in_threadpool(get_deps().list_registrations, int(limit))
-    return {"items": items}
+    deps = get_deps()
+    items = await run_in_threadpool(deps.list_registrations, int(limit))
+    return {"items": await _with_contracts(deps, items)}
 
 
 @app.get("/model-registrations/{version_id}")
@@ -210,7 +242,22 @@ async def get_model_registration(version_id: str, request: Request):
     _actor(request)
     if not version_id.isdigit() or int(version_id) <= 0:
         raise _bad_request("모델 판 번호는 양의 정수여야 한다")
-    row = await run_in_threadpool(get_deps().get_registration, int(version_id))
+    deps = get_deps()
+    row = await run_in_threadpool(deps.get_registration, int(version_id))
     if row is None:
         raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
-    return row
+    return (await _with_contracts(deps, [row]))[0]
+
+
+@app.post("/model-registrations/{version_id}/train-contract")
+async def post_train_contract(version_id: str, request: Request):
+    """엔진의 학습 계약을 그 판의 데이터셋 판 메타에 맞춘다. 결과는 status · notice 로 준다."""
+    _actor(request)
+    if not version_id.isdigit() or int(version_id) <= 0:
+        raise _bad_request("모델 판 번호는 양의 정수여야 한다")
+    deps = get_deps()
+    vid = int(version_id)
+    if await run_in_threadpool(deps.get_registration, vid) is None:
+        raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
+    out = await run_in_threadpool(_syncer(deps), vid)
+    return {"ai_model_version_id": vid, "status": out.status, "notice": out.notice}

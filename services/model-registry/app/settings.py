@@ -63,3 +63,14 @@ def load_settings() -> Settings:
         nameplate_semantic_ids=_list("REGISTRY_NAMEPLATE_SEMANTIC_IDS"),
         dataset_semantic_ids=_list("REGISTRY_DATASET_SEMANTIC_IDS"),
     )
+
+
+@dataclass(frozen=True)
+class SyncSettings:
+    db_url: str
+    de_url: str
+
+
+def load_sync_settings() -> SyncSettings:
+    """맞추기 명령용. 저장소 키는 요구하지 않는다."""
+    return SyncSettings(db_url=_required("REGISTRY_DB_URL"), de_url=_opt("REGISTRY_DE_URL", "http://127.0.0.1:8000"))

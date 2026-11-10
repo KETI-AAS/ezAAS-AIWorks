@@ -1,14 +1,15 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { usePrepJob } from "@/hooks/use-prep-job"
-import { retryPrepare, type Registered } from "@/lib/register/client"
+import { retryPrepare, syncTrainContract, type Registered } from "@/lib/register/client"
 import { readinessView } from "@/lib/register/readiness-view"
+import { trainContractText } from "@/lib/register/train-contract-text"
 
 const JOB_WORD: Record<string, string> = { queued: "기다리는 중", running: "올리기 검사 중", succeeded: "끝남", failed: "실패" }
 
@@ -29,6 +30,16 @@ export function RegistrationResult({ result }: { result: Registered }) {
   const [retryMsg, setRetryMsg] = useState<string | null>(null)
   const { job, version, error, finished } = usePrepJob(jobId, versionId)
   const view = finished ? readinessView(version) : null
+  const [contractMsg, setContractMsg] = useState<string | null>(null)
+  const syncedJob = useRef<number | null>(null)
+
+  // 잡이 끝난 것을 보면 그 잡 번호로 한 번만 학습 계약을 맞춘다.
+  useEffect(() => {
+    if (!finished || jobId === null || syncedJob.current === jobId) return
+    syncedJob.current = jobId
+    setContractMsg("학습 계약 맞추는 중…")
+    void syncTrainContract(versionId).then((r) => setContractMsg(trainContractText(r)))
+  }, [finished, jobId, versionId])
 
   async function retry() {
     setRetrying(true)
@@ -82,6 +93,11 @@ export function RegistrationResult({ result }: { result: Registered }) {
             {job?.status === "failed" && job.error?.code ? ` — ${job.error.code}${job.error.message ? `: ${job.error.message}` : ""}` : ""}
           </p>
           {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
+          {contractMsg && (
+            <p className="mt-1 text-sm text-muted-foreground" data-testid="train-contract-sync">
+              {contractMsg}
+            </p>
+          )}
           {view && (
             <div className="mt-3 flex flex-col gap-2 text-sm">
               <div className="flex flex-wrap items-center gap-2">

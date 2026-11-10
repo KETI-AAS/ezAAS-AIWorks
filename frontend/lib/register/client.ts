@@ -76,3 +76,12 @@ export const registerModel = (i: RegisterInput) =>
 
 export const retryPrepare = (versionId: number) =>
   post<{ job_id: number; status: string }>(`/api/model-registrations/${versionId}/prepare`, undefined, {})
+
+export type TrainContractSynced = {
+  ai_model_version_id: number
+  status: "written" | "unchanged" | "not_judged" | "skipped"
+  notice: string | null
+}
+
+export const syncTrainContract = (versionId: number) =>
+  post<TrainContractSynced>(`/api/model-registrations/${versionId}/train-contract`, undefined, {})
