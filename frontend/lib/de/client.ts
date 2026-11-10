@@ -17,9 +17,10 @@ export type DeFail = {
 }
 export type DeResult<T> = DeOk<T> | DeWait | DeFail
 
-// 모델 올리기 판정(계약 3장). missing: 빠진 것, conflicts: AAS 신고값과 파일 실측이 다른 칸.
+// 모델 올리기 판정(계약 3장). missing: 빠진 것, conflicts: 칸 이름 → 엇갈림 내용.
 export type ReadinessMissing = { what: string; fill: string }
-export type ReadinessConflict = { aas?: unknown; file?: unknown; chosen?: unknown }
+// 엇갈림마다 꼴이 다르다(aas · file · chosen 만이 아니다). 읽는 곳은 lib/de/conflict-text.ts 한 곳.
+export type ReadinessConflict = Readonly<Record<string, unknown>>
 export type Readiness = {
   state: string
   missing: ReadinessMissing[] | null

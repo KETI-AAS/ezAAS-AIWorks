@@ -1,9 +1,10 @@
 // 엔진의 올리기 판정 → 화면 낱말. React 없음. 출처 규칙(real 일 때만 판정)은 이 파일 한 곳에서만 쓴다.
 import type { ModelVersionStatus } from "@/lib/de/client"
+import { type ConflictRow, conflictRows } from "@/lib/de/conflict-text"
 import { normalizeProvenance } from "@/lib/inference/provenance"
 
 export type ReadinessReason = { what: string; fill: string; fillText: string }
-export type ReadinessConflictRow = { field: string; aas: string; file: string; chosen: string }
+export type ReadinessConflictRow = ConflictRow
 export type ReadinessView = {
   // real 출처의 판정일 때만 true. false 이면 state 는 null 이고 ready 배지를 달지 않는다.
   judged: boolean
@@ -34,8 +35,6 @@ const SCAN_TEXT: Record<string, string> = {
   not_scanned: "검사하지 않음",
 }
 
-const show = (v: unknown): string => (v === null || v === undefined ? "—" : typeof v === "string" ? v : JSON.stringify(v))
-
 export function readinessView(v: Pick<ModelVersionStatus, "prepare" | "readiness"> | null): ReadinessView {
   const prov = normalizeProvenance(v?.prepare?.provenance)
   const scan = v?.prepare?.scan_verdict
@@ -55,12 +54,7 @@ export function readinessView(v: Pick<ModelVersionStatus, "prepare" | "readiness
     stateLabel: STATE_LABEL[r.state] ?? r.state,
     provenanceText: "출처: real",
     reasons: (r.missing ?? []).map((m) => ({ what: m.what, fill: m.fill, fillText: FILL_TEXT[m.fill] ?? m.fill })),
-    conflicts: Object.entries(r.conflicts ?? {}).map(([field, c]) => ({
-      field,
-      aas: show(c.aas),
-      file: show(c.file),
-      chosen: show(c.chosen),
-    })),
+    conflicts: conflictRows(r.conflicts),
     scanText,
   }
 }
