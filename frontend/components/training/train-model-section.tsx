@@ -63,7 +63,12 @@ export function ModelPicker({
   )
 }
 
-type ContractState = { kind: "idle" } | { kind: "loading" } | { kind: "none" } | { kind: "ok"; data: InputContractView }
+type ContractState =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { kind: "none" }
+  | { kind: "fail"; message: string }
+  | { kind: "ok"; data: InputContractView }
 
 function ModelContract({ versionId }: { versionId: number | null }) {
   const [state, setState] = useState<ContractState>({ kind: "idle" })
@@ -76,7 +81,12 @@ function ModelContract({ versionId }: { versionId: number | null }) {
     setState({ kind: "loading" })
     getInputContract(versionId).then((r) => {
       if (!alive) return
-      const usable = r.kind === "ok" && r.data.prepared && (r.data.features?.length ?? 0) > 0
+      // 엔진에 묻지 못한 것과 엔진이 「기록 없음」이라 답한 것을 섞지 않는다.
+      if (r.kind !== "ok") {
+        setState({ kind: "fail", message: r.message })
+        return
+      }
+      const usable = r.data.prepared && (r.data.features?.length ?? 0) > 0
       setState(usable ? { kind: "ok", data: r.data } : { kind: "none" })
     })
     return () => {
@@ -90,6 +100,7 @@ function ModelContract({ versionId }: { versionId: number | null }) {
       {state.kind === "idle" && <p className="text-muted-foreground">모델을 고르면 엔진의 기록을 읽는다.</p>}
       {state.kind === "loading" && <p className="text-muted-foreground">엔진에 묻는 중</p>}
       {state.kind === "none" && <p className="text-muted-foreground">엔진 기록 없음</p>}
+      {state.kind === "fail" && <p className="text-destructive">엔진에 묻지 못했다. {state.message}</p>}
       {state.kind === "ok" && <ContractBody data={state.data} />}
     </section>
   )

@@ -10,6 +10,8 @@ export function statusText(job: JobBody): string {
   switch (job.status) {
     case "queued":
       return job.queue_position != null ? `대기 — 대략 ${job.queue_position}번째` : "대기"
+    case "starting":
+      return "시작 중 — 학습 컨테이너를 띄운다"
     case "running":
       return `실행 중 — 에폭 ${job.processed ?? 0} / ${job.total ?? "?"}`
     case "succeeded":

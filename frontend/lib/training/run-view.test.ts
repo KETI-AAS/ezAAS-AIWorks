@@ -14,6 +14,7 @@ it("문턱 미달 실패는 messages 문구 · 코드 그대로 · 엔진 문구
   })
   expect(statusText(failed)).toBe("실패")
   expect(statusText({ job_id: 1, status: "queued", queue_position: 2 })).toBe("대기 — 대략 2번째")
+  expect(statusText({ job_id: 1, status: "starting" })).toBe("시작 중 — 학습 컨테이너를 띄운다")
   expect(statusText({ job_id: 1, status: "running", processed: 3, total: 100 })).toBe("실행 중 — 에폭 3 / 100")
   expect(statusText({ job_id: 1, status: "weird" })).toBe("weird")
   expect(isTerminal("canceled") && !isTerminal("running")).toBe(true)
