@@ -23,7 +23,8 @@ async function fillAndSubmit(page: Page, composition: string, dataset: string, t
   const ds = page.getByTestId("train-dataset")
   await expect(ds).toHaveJSProperty("tagName", "SELECT")
   await expect(ds.locator(`option[value="${dataset}"]`)).toHaveCount(1)
-  await expect(ds.locator(`option[value="${dataset}"]`)).not.toContainText("null")
+  // 「null」은 목록의 모든 줄에서 본다 — 엔진이 판 · 행 수를 비운 데이터셋(시험 스택 개발도구 씨앗)은 쓸 데이터셋과 다른 줄이다.
+  await expect(ds.locator("option", { hasText: "null" })).toHaveCount(0)
   await ds.selectOption(dataset)
   await page.getByTestId("train-problem-type").selectOption("binary_classification")
   await page.getByTestId("train-algorithm").selectOption("catboost")
