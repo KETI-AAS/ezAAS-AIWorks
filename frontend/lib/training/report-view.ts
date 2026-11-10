@@ -113,3 +113,22 @@ export function verdictView(report: TrainRunReport): { kind: VerdictKind; text: 
       return { kind: "unknown", text: `모르는 판정: ${valueText(v).text}` }
   }
 }
+
+export type DownloadKind = "none" | "conflict" | "purged" | "absent" | "unknown" | "ready"
+
+// 내려받기 판단. 엔진 내려받기와 같은 순서. 모르면 받게 하지 않는다.
+export function downloadView(report: TrainRunReport): { kind: DownloadKind; text: string } {
+  const f = report.model_file
+  if (!isRecord(f)) return { kind: "none", text: "모델 파일 — 엔진 기록 없음" }
+  if (f.found_by === "conflict") {
+    return { kind: "conflict", text: "엇갈림 — 엔진의 두 기록이 서로 다른 파일을 가리킨다. 내려받지 않는다." }
+  }
+  const purgedAt = f.purged_at
+  if ((purgedAt !== null && purgedAt !== undefined) || f.file_state === "purged") {
+    const when = purgedAt === null || purgedAt === undefined ? "" : `(지운 시각 ${valueText(purgedAt).text})`
+    return { kind: "purged", text: `정리됨 — 엔진이 모델 파일을 지웠다${when}.` }
+  }
+  if (f.file_state === "absent") return { kind: "absent", text: "정리됨 — 기록은 있으나 저장소에 파일이 없다." }
+  if (f.file_state === "present") return { kind: "ready", text: "내려받을 수 있다" }
+  return { kind: "unknown", text: "내려받기 상태를 알 수 없다 — 엔진이 저장소 상태를 알리지 않았다." }
+}

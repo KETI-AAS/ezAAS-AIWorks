@@ -1,10 +1,13 @@
 "use client"
 
+import Link from "next/link"
+import { useState, type MouseEvent } from "react"
+
 import { Badge } from "@/components/ui/badge"
 import { TrainResultRows } from "@/components/training/train-result-rows"
 import { useTrainReport } from "@/hooks/use-train-report"
-import { trainRunModelFileUrl, type TrainRunReport } from "@/lib/de/client"
-import { reportRows, valueText, verdictView, type VerdictKind } from "@/lib/training/report-view"
+import { getTrainRunReport, trainRunModelFileUrl, type TrainRunReport } from "@/lib/de/client"
+import { downloadView, reportRows, valueText, verdictView, type VerdictKind } from "@/lib/training/report-view"
 
 const KIND_CLASS: Record<VerdictKind, string> = {
   passed: "border-emerald-600 bg-emerald-100 text-emerald-900",
@@ -31,11 +34,51 @@ function Verdict({ report }: { report: TrainRunReport }) {
 }
 
 function Download({ jobId, report, below }: { jobId: number; report: TrainRunReport; below: boolean }) {
+  // 누를 때 다시 읽어 바뀐 판정은 그 보고(report)에만 묶는다 — 보고가 새로 오면 새 보고를 따른다.
+  const [override, setOverride] = useState<{ base: TrainRunReport; view: ReturnType<typeof downloadView> } | null>(null)
+  const view = override?.base === report ? override.view : downloadView(report)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
   const f = report.model_file
-  if (!f) {
+
+  // 누를 때 엔진 상태를 다시 읽는다 — 화면을 연 뒤 파일이 정리돼도 오류 몸통이 파일로 받아지지 않게.
+  const onClick = async (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setFailure(null)
+    try {
+      const res = await getTrainRunReport(jobId)
+      if (res.kind !== "ok") {
+        setFailure(res.message)
+        return
+      }
+      const fresh = downloadView(res.data)
+      if (fresh.kind !== "ready") {
+        setOverride({ base: report, view: fresh })
+        return
+      }
+      const a = document.createElement("a")
+      a.href = trainRunModelFileUrl(jobId)
+      a.download = ""
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (view.kind !== "ready" || typeof f !== "object" || f === null) {
     return (
-      <p className="text-sm text-muted-foreground" data-testid="train-download-none">
-        모델 파일 — 엔진 기록 없음
+      <p
+        className="text-sm text-muted-foreground"
+        data-testid={view.kind === "none" ? "train-download-none" : "train-download-state"}
+        data-kind={view.kind}
+      >
+        {view.text}
       </p>
     )
   }
@@ -45,15 +88,17 @@ function Download({ jobId, report, below }: { jobId: number; report: TrainRunRep
         <a
           href={trainRunModelFileUrl(jobId)}
           download
-          className="rounded-md border border-border px-3 py-1 font-medium hover:bg-muted"
+          onClick={onClick}
+          aria-disabled={busy}
+          className={`rounded-md border border-border px-3 py-1 font-medium hover:bg-muted ${busy ? "pointer-events-none opacity-50" : ""}`}
           data-testid="train-download"
         >
           모델 파일 내려받기
         </a>
         {below && <span className="text-muted-foreground">판정 미달 — 만든 모델 판이 없다.</span>}
-        {f.found_by === "conflict" && (
-          <span className="font-medium text-amber-700" data-testid="train-download-conflict">
-            엔진의 두 기록이 서로 다른 파일을 가리킨다.
+        {failure && (
+          <span className="text-destructive" data-testid="train-download-error">
+            {failure}
           </span>
         )}
       </div>
@@ -63,6 +108,16 @@ function Download({ jobId, report, below }: { jobId: number; report: TrainRunRep
       <p className="break-all text-muted-foreground">
         sha256 <code className="text-xs">{valueText(f.content_hash).text}</code>
       </p>
+      <div className="flex flex-col gap-1 pt-1">
+        <Link
+          href="/register"
+          className="w-fit rounded-md border border-border px-3 py-1 font-medium hover:bg-muted"
+          data-testid="train-register"
+        >
+          등록 — 모델 올리기 화면으로
+        </Link>
+        <p className="text-muted-foreground">내려받은 모델에 AAS 를 만들어 모델 올리기 화면에서 올린다. 이 화면은 모델 판을 만들지 않는다.</p>
+      </div>
     </div>
   )
 }
