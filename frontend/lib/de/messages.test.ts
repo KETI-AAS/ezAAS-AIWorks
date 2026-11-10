@@ -1,21 +1,10 @@
-import { execFileSync } from "node:child_process"
-import { readFileSync } from "node:fs"
-import path from "node:path"
-
 import { describe, expect, it } from "vitest"
 
+import { readDeContract } from "./contract-doc"
 import { KNOWN_CODES, messageForError, servingFailureMessage } from "./messages"
 
-// 같은 PC 의 DE 리포 계약을 읽는다. 브라우저 시험도 같은 DE 를 쓴다. 파일이 없으면 실패한다(건너뛰지 않는다).
-// 기본 자리는 git 공통 폴더(본 체크아웃의 .git) 기준이라 워크트리 안에서 돌려도 같은 파일을 가리킨다.
-function defaultContractPath(): string {
-  const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
-    cwd: __dirname,
-    encoding: "utf-8",
-  }).trim()
-  return path.resolve(common, "../../AAS-DeployEngine/repository/docs/DE-API-계약.md")
-}
-const CONTRACT = process.env.DE_CONTRACT_DOC ?? defaultContractPath()
+// DE 계약은 frontend/de-contract.ref 의 엔진 커밋 판을 읽는다(contract-doc.ts). 없거나 못 읽으면 실패한다(건너뛰지 않는다).
+const CONTRACT = readDeContract()
 const CODE = /`((?:agent|engine|inference|job|model_version|request|serving|training)\.[a-z_]+)`/g
 
 // 계약에 있지만 문구가 필요 없다. agent.local_only 는 화면 경로에서 나지 않고, serving.error_code 는 응답 칸 이름이다
@@ -24,7 +13,7 @@ const NOT_ON_SCREEN = new Set(["agent.local_only", "serving.error_code"])
 const SCREEN_ONLY = new Set(["relay.not_allowed", "relay.de_unreachable"])
 
 function codesInContract(): Set<string> {
-  return new Set([...readFileSync(CONTRACT, "utf-8").matchAll(CODE)].map((m) => m[1]))
+  return new Set([...CONTRACT.text.matchAll(CODE)].map((m) => m[1]))
 }
 
 describe("DE 계약과 문구 표", () => {
