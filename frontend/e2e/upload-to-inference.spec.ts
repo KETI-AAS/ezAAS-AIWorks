@@ -90,6 +90,12 @@ test("실제 엔진: 화면으로 AASX + 묶음을 올려 ready → 올린 모�
   const link = result.getByRole("link", { name: "추론 화면으로 가기" })
   await expect(link).toHaveAttribute("href", `/models/reg-${v}/deploy`)
 
+  // next dev 는 경로를 처음 열 때 번역한다(검증 실측 /models/[id]/deploy 4.9초 — 아래 URL 단언 기본 5초에 걸림).
+  // 누르기 전에 그 판의 추론 화면을 한 번 받아 번역을 끝낸다. 200 이 아니면 여기서 실패한다. 데운 초는 기록에 남긴다.
+  const warm = await page.request.get(`/models/reg-${v}/deploy`, { timeout: 60_000 })
+  expect(warm.status()).toBe(200)
+  lap("추론 화면 데우기")
+
   // 2. 올린 모델 목록
   await page.goto("/models")
   const rows = page.getByTestId("db-model-row").filter({ hasText: modelName })
