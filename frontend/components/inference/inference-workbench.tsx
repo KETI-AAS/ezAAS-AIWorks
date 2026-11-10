@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { ContractBlocked } from "@/components/inference/contract-blocked"
+import type { CsvFileInfo } from "@/components/inference/csv-panel"
 import { InputForm } from "@/components/inference/input-form"
 import { ResultPanel } from "@/components/inference/result-panel"
 import { ServingStatus } from "@/components/inference/run-status"
@@ -23,6 +24,7 @@ import type { Binding } from "@/lib/de/bindings"
 import { blockedMessage, checkRows, fileVerdict, formatBytes, sizeVerdict } from "@/lib/inference/checks"
 import { isFileField, isTableContract, type ContractResult } from "@/lib/inference/contract"
 import { checkFileFormat, filePlan } from "@/lib/inference/file-input"
+import { tableFilePlan } from "@/lib/inference/table-file"
 import { emptyRow, jsonBodyStats, jsonToRows, parseJsonRows, rowsToJsonText, type TextRow } from "@/lib/inference/row-text"
 import type { SampleRows } from "@/lib/inference/sample-notes"
 import type { Model } from "@/lib/registry-data"
@@ -62,6 +64,8 @@ export function InferenceWorkbench({
   // 실행을 누른 순간의 입력. 나중에 입력을 고쳐도 이미 나온 결과 옆의 값은 바뀌지 않는다.
   const [sent, setSent] = useState<{ rows: Record<string, unknown>[]; outOfRange?: number[]; file?: File | null } | null>(null)
   // 파일 칸의 파일. 글자 줄과 따로 둔다.
+  // CSV 로 들어온 표의 원본 파일. 줄이 손으로 바뀌면 보낼 것과 달라지므로 지운다.
+  const [csv, setCsv] = useState<CsvFileInfo | null>(null)
   const [files, setFiles] = useState<Record<string, File | null>>({})
 
   const busy = run.phase === "uploading" || run.phase === "sending" || run.phase === "waiting" || run.phase === "job"
@@ -134,7 +138,20 @@ export function InferenceWorkbench({
   const hintBytes = tab === "json" ? (jsonStats ? jsonStats.bytes : 0) : checked.bytes
   const verdict = sizeVerdict(hintBytes, limits)
   const fileCheck = chosen ? fileVerdict(chosen.size, limits) : null
-  const tooLarge = !hasFile && verdict.route === "blocked" ? verdict : null
+  // 표 CSV 가 상한 안의 큰 파일이면 파일 그대로 넣는다. 그때 줄 JSON 크기는 보내는 값이 아니다.
+  const tablePlan =
+    tab === "table" && csv && !hasFile
+      ? tableFilePlan({
+          fileBytes: csv.file.size,
+          missingRequired: csv.missingRequired,
+          extraColumns: csv.extraColumns,
+          errorCount: checked.errors.length,
+          limits,
+        })
+      : null
+  const fileJob = tablePlan?.route === "file-job"
+  const tableBlocked = tablePlan?.route === "blocked" ? tablePlan : null
+  const tooLarge = !hasFile && !fileJob && verdict.route === "blocked" ? verdict : null
   const fileTooLarge = fileCheck && fileCheck.route === "blocked" ? fileCheck : null
   const reason = !binding
     ? "DE 에 연결되지 않은 모델입니다."
@@ -146,9 +163,11 @@ export function InferenceWorkbench({
           ? "고른 파일의 형식이 맞지 않아 실행할 수 없습니다."
           : fileTooLarge && chosen
             ? `고른 파일이 ${formatBytes(chosen.size)} 로 큰 추론 상한 ${formatBytes(fileTooLarge.limit)} 을 넘어 보낼 수 없습니다.`
-            : tooLarge
-              ? blockedMessage(hintBytes, tooLarge.limit)
-              : null
+            : tableBlocked && csv
+              ? `고른 파일이 ${formatBytes(csv.file.size)} 로 큰 추론 상한 ${formatBytes(tableBlocked.limit)} 을 넘어 보낼 수 없습니다.`
+              : tooLarge
+                ? blockedMessage(hintBytes, tooLarge.limit)
+                : null
   const fileMissing = submitted && plan.kind === "single" && !chosen ? [plan.field.name] : []
   const disabled = busy
 
@@ -159,7 +178,10 @@ export function InferenceWorkbench({
     }
     if (next === "table" && tab === "json") {
       const back = jsonToRows(inputs, jsonText)
-      if (back) setRows(back)
+      if (back) {
+        setRows(back)
+        setCsv(null)
+      }
     }
     setTab(next)
   }
@@ -185,6 +207,11 @@ export function InferenceWorkbench({
       run.run(p.rows)
       return
     }
+    if (fileJob && csv) {
+      setSent({ rows: checked.rows })
+      void run.runTableFile(csv.file, checked.rows)
+      return
+    }
     if (checked.errors.length > 0) return
     setSent({ rows: checked.rows, outOfRange: [...new Set(checked.notices.map((n) => n.row))] })
     run.run(checked.rows)
@@ -208,7 +235,11 @@ export function InferenceWorkbench({
                   <InputForm
                     contract={contract}
                     rows={rows}
-                    onRowsChange={setRows}
+                    onRowsChange={(next) => {
+                      setRows(next)
+                      setCsv(null)
+                    }}
+                    onCsvFile={setCsv}
                     errors={submitted ? checked.errors : []}
                     notices={checked.notices}
                     sampleRows={sampleRows}
@@ -238,11 +269,16 @@ export function InferenceWorkbench({
 
               {hintRows !== null && !hasFile ? (
                 <p className="text-sm text-muted-foreground" data-testid="size-hint">
-                  {label} {hintRows}줄 · {formatBytes(hintBytes)} {verdict.route === "blocked"
-                    ? `→ 너무 큽니다(상한 ${formatBytes(verdict.limit)}). 보내지 않습니다`
-                    : verdict.route === "online"
-                      ? onlineWord
-                      : "→ 큰 추론으로 넘어갑니다"}
+                  {fileJob && csv
+                    ? `${label} ${hintRows}줄 · ${formatBytes(csv.file.size)} → 파일 그대로 큰 추론으로 넣습니다`
+                    : `${label} ${hintRows}줄 · ${formatBytes(hintBytes)} ${
+                        verdict.route === "blocked"
+                          ? `→ 너무 큽니다(상한 ${formatBytes(verdict.limit)}). 보내지 않습니다`
+                          : verdict.route === "online"
+                            ? onlineWord
+                            : "→ 큰 추론으로 넘어갑니다"
+                      }`}
+                  {tablePlan?.route === "rows" && tablePlan.reason ? ` ${tablePlan.reason}` : ""}
                 </p>
               ) : null}
 

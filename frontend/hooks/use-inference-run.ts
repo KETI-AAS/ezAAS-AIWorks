@@ -11,6 +11,7 @@ import {
   jobEventsUrl,
   predict,
   predictFile,
+  submitInferenceJob,
   type JobBody,
   type PredictAccepted,
   type PredictResponse,
@@ -175,6 +176,21 @@ export function useInferenceRun(
   )
   const settle = useMemo(() => createSettleGate(settlePass), [settlePass])
 
+  // 202 로 잡이 접수됐을 때 화면 상태와 주소, 배경 추적을 한 곳에서 시작한다. 줄 길과 파일 길이 같이 쓴다.
+  const acceptJob = useCallback((data: Partial<PredictAccepted>, jobId: number) => {
+    dispatch({
+      type: "accepted",
+      jobId,
+      status: data.status ?? "queued",
+      doneResultId: typeof data.done_result_id === "number" ? data.done_result_id : null,
+      donePredictions: Array.isArray(data.done_predictions) ? data.done_predictions : [],
+      doneProvenance: data.done_provenance,
+    })
+    const doneId = typeof data.done_result_id === "number" ? data.done_result_id : null
+    setJobParam(jobId, doneId)
+    onStartedRef.current?.(jobId, doneId)
+  }, [])
+
   const attempt = useCallback(async () => {
     if (busy.current || versionId === null || compositionId === null) return
     busy.current = true
@@ -192,17 +208,7 @@ export function useInferenceRun(
       if (r.status === 200 && data && Array.isArray(data.predictions)) {
         dispatch({ type: "ok", resultId: Number(data.result_id), predictions: data.predictions, now: Date.now(), provenance: data.provenance })
       } else if (r.status === 202 && data && typeof data.job_id === "number") {
-        dispatch({
-          type: "accepted",
-          jobId: data.job_id,
-          status: data.status ?? "queued",
-          doneResultId: typeof data.done_result_id === "number" ? data.done_result_id : null,
-          donePredictions: Array.isArray(data.done_predictions) ? data.done_predictions : [],
-          doneProvenance: data.done_provenance,
-        })
-        const doneId = typeof data.done_result_id === "number" ? data.done_result_id : null
-        setJobParam(data.job_id, doneId)
-        onStartedRef.current?.(data.job_id, doneId)
+        acceptJob(data, data.job_id)
       } else {
         dispatch({ type: "fail", notice: { code: "relay.unexpected_body", message: "DE 의 답을 읽지 못했습니다." }, now: Date.now() })
       }
@@ -228,7 +234,7 @@ export function useInferenceRun(
       return
     }
     dispatch({ type: "fail", notice: failNotice(r), now: Date.now() })
-  }, [versionId, compositionId])
+  }, [versionId, compositionId, acceptJob])
 
   const run = useCallback(
     (rows: Record<string, unknown>[]) => {
@@ -267,6 +273,39 @@ export function useInferenceRun(
       void attempt()
     },
     [attempt],
+  )
+
+  // 표 파일 그대로 큰 추론: 올리고 → 잡으로 넣는다. 넣기는 다시 시도하지 않고 엔진 문구를 그대로 보인다.
+  const runTableFile = useCallback(
+    async (file: File, rows: Record<string, unknown>[]) => {
+      const p = stateRef.current.phase
+      if (busy.current || versionId === null || compositionId === null) return
+      if (p === "uploading" || p === "sending" || p === "waiting" || p === "job") return
+      busy.current = true
+      rowsRef.current = rows
+      storageIdRef.current = null
+      keyRef.current = newKey()
+      startRef.current = Date.now()
+      setJobParam(null)
+      dispatch({ type: "start", rows, now: startRef.current, upload: true })
+      const up = await uploadInputFile(file)
+      if (!alive.current) return
+      if (!up.ok) {
+        busy.current = false
+        dispatch({ type: "fail", notice: { code: up.code, message: up.message }, now: Date.now() })
+        return
+      }
+      dispatch({ type: "uploaded" })
+      const r = await submitInferenceJob(versionId, compositionId, up.storageObjectId, rows.length, keyRef.current)
+      busy.current = false
+      if (!alive.current) return
+      const data = r.kind === "ok" ? r.data : null
+      if (r.kind === "ok" && r.status === 202 && data && typeof data.job_id === "number") acceptJob(data, data.job_id)
+      else if (r.kind === "ok") dispatch({ type: "fail", notice: { code: "relay.unexpected_body", message: "DE 의 답을 읽지 못했습니다." }, now: Date.now() })
+      else if (r.kind === "wait") dispatch({ type: "fail", notice: { code: r.code, message: r.message }, now: Date.now() })
+      else dispatch({ type: "fail", notice: failNotice(r), now: Date.now() })
+    },
+    [versionId, compositionId, acceptJob],
   )
 
   useEffect(() => {
@@ -405,5 +444,5 @@ export function useInferenceRun(
   // 이 화면에서 처음부터 잰 시간, 아니면 다시 붙은 실행의 DE 실행 시간. elapsedFromDe 가 참이면 DE 값이다.
   const elapsedMs = phase === "done" ? (duration?.ms ?? null) : null
   const elapsedFromDe = phase === "done" && duration?.fromDe === true
-  return { ...state, elapsedMs, elapsedFromDe, session, run, runFile, cancel, retryRead }
+  return { ...state, elapsedMs, elapsedFromDe, session, run, runFile, runTableFile, cancel, retryRead }
 }

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest"
 
-import { getModelVersion, modelEventsUrl, predict } from "./client"
+import { getModelVersion, modelEventsUrl, predict, submitInferenceJob } from "./client"
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -44,4 +44,20 @@ test("실패는 code · 한국어 문구 · retryable · 상태, 모르는 코�
   })
   stubFetch(new Response("boom", { status: 500 }))
   expect(await getModelVersion(9)).toMatchObject({ kind: "error", status: 500, code: "http.500", message: "서버 안에서 오류가 났다." })
+})
+
+test("submitInferenceJob 은 /api/de/inference-jobs 에 칸 넷과 Idempotency-Key 를 싣는다", async () => {
+  const fn = stubFetch(Response.json({ job_id: 12, kind: "inference", status: "queued" }, { status: 202 }))
+  const r = await submitInferenceJob(17, 3, 88, 5000, "k-1")
+  expect(r).toMatchObject({ kind: "ok", status: 202, data: { job_id: 12 } })
+  const [url, init] = fn.mock.calls[0] as unknown as [string, RequestInit]
+  expect(url).toBe("/api/de/inference-jobs")
+  expect(init.method).toBe("POST")
+  expect((init.headers as Record<string, string>)["Idempotency-Key"]).toBe("k-1")
+  expect(JSON.parse(init.body as string)).toEqual({
+    ai_model_version_id: 17,
+    aas_composition_id: 3,
+    input_storage_object_id: 88,
+    input_row_count: 5000,
+  })
 })
