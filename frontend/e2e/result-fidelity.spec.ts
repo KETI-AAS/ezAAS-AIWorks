@@ -9,7 +9,7 @@ import { expect, test, type APIRequestContext, type Page, type Response } from "
 //   E2E_FACTS     직접 예측 기준값 JSON({rows, predictions})
 //   E2E_PM_COMPOSITION  보낸 요청의 aas_composition_id 가 이 값이어야 한다(시험 스택이 찍은 묶음 번호)
 // 판 번호는 화면의 data-version-id 에서, 칸 이름 · 출력 이름은 엔진 명세(input-contract)에서 읽는다.
-// 파일 모델(그림 · 소리) 시험은 file-models-live.spec.ts 에 있다.
+// 파일 모델(그림 · 소리) 시험은 file-models-live.spec.ts 에, 견본 열이 명세와 다를 때의 알림은 engine-contract.spec.ts 에 있다.
 const need = (name: string): string => {
   const v = process.env[name]?.trim()
   if (!v) throw new Error(`${name} 가 없다 — 이 시험은 시험 스택에서만 돈다`)
@@ -421,11 +421,4 @@ test("입력 CSV: 쓰지 않는 칸은 안 가고, 20줄 기준 입력 파일은
   const cap2 = await runAndExpectRows(page, rows20)
   expect(cap2.requestText).not.toContain("udi_source_row")
   expect(cap2.requestText).not.toContain("actual_machine_failure")
-})
-
-test("견본: 개발 견본 CSV 의 열이 엔진 명세와 다르면 맞추지 않고 다르다고 알린다", async ({ page }) => {
-  const { names } = await boot(page)
-  await expect(page.getByTestId("sample-mismatch")).toBeVisible()
-  await expect(page.getByTestId("sample-mismatch")).toContainText(names[0])
-  await expect(page.getByTestId("load-sample")).toHaveCount(0)
 })
