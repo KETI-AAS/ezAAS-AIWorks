@@ -1,14 +1,13 @@
 "use client"
 
-import type { TrainAlgorithm, TrainAlgorithmList } from "@/lib/de/client"
-import { metricLabel, metricsFor, problemLabel, problemTypesOf, splitLabel, splitMethodsOf } from "@/lib/training/choices"
-import { acceptingProblem, withAlgorithm, withProblemType } from "@/lib/training/form-defaults"
+import type { TrainAlgorithmList, TrainParam } from "@/lib/de/client"
+import { metricLabel, metricsFor, splitLabel, splitMethodsOf } from "@/lib/training/choices"
 import { paramFields, type ParamField } from "@/lib/training/params"
+import type { LockedContract } from "@/lib/training/train-contract"
 
 import { CONTROL, Field, type FormProps } from "./train-fields"
 
 type WithList = FormProps & { list: TrainAlgorithmList }
-type WithAlgos = WithList & { replace: (f: FormProps["form"]) => void }
 
 function Text({ id, value, onChange, type }: { id: string; value: string; onChange: (v: string) => void; type?: string }) {
   return (
@@ -16,39 +15,28 @@ function Text({ id, value, onChange, type }: { id: string; value: string; onChan
   )
 }
 
-export function ProblemAlgorithmFields({ form, errors, list, replace }: WithAlgos) {
-  const { algorithms } = list
-  const types = problemTypesOf(algorithms)
-  const accepting = acceptingProblem(algorithms, form.problemType)
+const LOCK_HINT = "고른 모델 판의 계약 값이다 — 바꿀 수 없다."
+
+function LockedText({ id, value }: { id: string; value: string }) {
+  return (
+    <p className="h-8 w-full rounded-lg border border-input bg-muted/40 px-2.5 py-1 text-sm" data-testid={id}>
+      {value}
+    </p>
+  )
+}
+
+// 알고리즘 · 문제 종류 · 정답 열은 고른 모델 판의 학습 계약이 정한다. 고치는 칸이 없다.
+export function LockedFields({ locked, errors }: { locked: LockedContract; errors: FormProps["errors"] }) {
   return (
     <>
-      <Field label="문제 종류" engine="problem_type" errorKey="problem_type" error={errors.problem_type}>
-        <select
-          className={CONTROL}
-          data-testid="train-problem-type"
-          value={form.problemType}
-          onChange={(e) => replace(withProblemType(form, list, e.target.value))}
-        >
-          {types.map((t) => (
-            <option key={t} value={t}>
-              {problemLabel(t)}
-            </option>
-          ))}
-        </select>
+      <Field label="문제 종류" engine="problem_type" errorKey="problem_type" error={errors.problem_type} hint={LOCK_HINT}>
+        <LockedText id="train-problem-type" value={locked.problemType} />
       </Field>
-      <Field label="알고리즘" engine="algorithm" errorKey="algorithm" error={errors.algorithm}>
-        <select
-          className={CONTROL}
-          data-testid="train-algorithm"
-          value={form.algorithm}
-          onChange={(e) => replace(withAlgorithm(form, algorithms.find((a) => a.algorithm === e.target.value)))}
-        >
-          {accepting.map((a) => (
-            <option key={a.algorithm} value={a.algorithm}>
-              {a.algorithm}
-            </option>
-          ))}
-        </select>
+      <Field label="알고리즘" engine="algorithm" errorKey="algorithm" error={errors.algorithm} hint={LOCK_HINT}>
+        <LockedText id="train-algorithm" value={locked.algorithm} />
+      </Field>
+      <Field label="정답 열" engine="target_name" errorKey="target" error={errors.target} hint={LOCK_HINT}>
+        <LockedText id="train-target" value={locked.target} />
       </Field>
     </>
   )
@@ -59,12 +47,12 @@ function rangeHint(f: ParamField): string {
   return `${f.kind} · ${range}기본 ${f.defaultText}`
 }
 
-export function ParamFields({ form, set, errors, algorithm }: FormProps & { algorithm: TrainAlgorithm | undefined }) {
-  if (!algorithm) return null
+// params 는 고른 모델 판의 학습 계약이 준 일반 기본값 · 범위다.
+export function ParamFields({ form, set, errors, params }: FormProps & { params: TrainParam[] }) {
   const setParam = (name: string, v: string) => set({ params: { ...form.params, [name]: v } })
   return (
     <>
-      {paramFields(algorithm.params).map((f) => (
+      {paramFields(params).map((f) => (
         <Field
           key={f.name}
           label={f.name}
@@ -108,9 +96,6 @@ export function SplitFields({ form, set, errors, list }: WithList) {
   const methods = splitMethodsOf(list)
   return (
     <>
-      <Field label="정답 열" engine="target_name" errorKey="target" error={errors.target}>
-        <Text id="train-target" value={form.target} onChange={(v) => set({ target: v })} />
-      </Field>
       <Field label="나눔 방식" engine="split.method" errorKey="split_method">
         <select
           className={CONTROL}
@@ -163,8 +148,8 @@ export function SplitFields({ form, set, errors, list }: WithList) {
   )
 }
 
-export function ValidationFields({ form, set, errors, list }: WithList) {
-  const metrics = metricsFor(list, form.problemType)
+export function ValidationFields({ form, set, errors, list, problemType }: WithList & { problemType: string }) {
+  const metrics = metricsFor(list, problemType)
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
       <label className="flex items-center gap-2 text-sm font-medium">

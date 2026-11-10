@@ -373,6 +373,8 @@ export type TrainAlgorithmList = {
 }
 export type TrainRunBody = {
   aas_composition_id: number
+  // 꼴을 빌릴 모델 판. 화면은 이 칸 없는 학습 본문을 보내지 않는다.
+  ai_model_version_id: number
   ai_ready_dataset_id: number
   algorithm: string
   hyperparameters: Record<string, number | string>
@@ -398,6 +400,8 @@ export type ReadyDatasetItem = {
   format: string | null
   record_count: number | null
   column_count: number | null
+  // 데이터셋을 만든 빌드의 모델 판. 옛 엔진은 칸 자체가 없다(undefined) — null 은 엔진이 「없음」이라 답한 것이다.
+  build_ai_model_version_id?: number | null
   size_bytes: number
   created_at: string
 }
@@ -405,9 +409,10 @@ export type ReadyDatasetPage = { items: ReadyDatasetItem[]; next_before: number 
 
 export const listTrainAlgorithms = () => call<TrainAlgorithmList>("train-algorithms")
 
-export function listReadyDatasets(opts: { limit?: number; before?: number | string | null } = {}) {
+export function listReadyDatasets(opts: { limit?: number; before?: number | string | null; aiModelVersionId?: number } = {}) {
   const q = new URLSearchParams()
   if (opts.limit) q.set("limit", String(opts.limit))
+  if (opts.aiModelVersionId) q.set("ai_model_version_id", String(opts.aiModelVersionId))
   if (opts.before) q.set("before", String(opts.before))
   const qs = q.toString()
   return call<ReadyDatasetPage>(`ai-ready-datasets${qs ? `?${qs}` : ""}`)
@@ -425,4 +430,29 @@ export const getTrainRun = (id: number) => call<JobBody>(`train-runs/${id}`)
 export const trainRunEventsUrl = (id: number) => `${BASE}/train-runs/${id}/events`
 export const getTrainRunReport = (id: number) => call<TrainRunReport>(`train-runs/${id}/report`)
 export const trainRunModelFileUrl = (id: number) => `${BASE}/train-runs/${id}/model-file`
-export const getInputContract = (versionId: number) => call<InputContractView>(`model-versions/${versionId}/input-contract`)
+
+// 고른 모델 판의 학습 계약(계약 6장). 학습 못 하는 판도 200 이고 trainable=false · reason(낱말)이 온다.
+// 엔진의 metadata_form 은 데이터셋 판 메타용이라 화면 형에 넣지 않는다.
+export type TrainContractFeature = {
+  name: string
+  dtype: string
+  unit: string | null
+  train_min: number | null
+  train_max: number | null
+  allowed_values: string[] | null
+  is_required: boolean
+}
+export type TrainContractTarget = { name: string; dtype: string | null; labels: string[] | null }
+export type TrainContractView = {
+  ai_model_version_id: number
+  trainable: boolean
+  reason: string | null
+  algorithm: string | null
+  framework: string | null
+  problem_type: string | null
+  features: TrainContractFeature[]
+  target: TrainContractTarget | null
+  params: TrainParam[]
+  provenance: string | null
+}
+export const getTrainContract = (versionId: number) => call<TrainContractView>(`model-versions/${versionId}/train-contract`)

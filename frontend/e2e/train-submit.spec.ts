@@ -1,80 +1,173 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
-// 학습 넣기 끝 시험. 가짜 응답 없음. 시험 스택에서만 돈다(사람 PoC 스택 금지) — 그 스택을 가리키는 개발 서버가 떠 있어야 한다.
-// 보는 것: 화면에 넣은 값 = 실제 나간 POST /api/de/train-runs 본문 · 화면 상태/출처 = 엔진 GET 잡 본문 · 문턱 미달 실패 코드.
-// 짝은 올리기 화면으로 먼저 올린 것을 쓴다(upload-to-inference.spec.ts 가 올린 판). 시험 스택 시드 짝은 AAS 인스턴스 행이 없어
-// 「올린 모델」 목록에 나오지 않는다. E2E_TRAIN_COMPOSITION_ID 는 그 판의 짝 번호.
-// 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
-//   E2E_BASE_URL  이 가지의 Next 개발 서버(시험 스택을 가리킴)
-//   E2E_TRAIN_COMPOSITION_ID  올린 판의 짝 번호(목록에 없으면 실패)
-//   E2E_TRAIN_DATASET_ID      쓸 수 있는 AI-Ready 데이터셋 번호
+// 학습 넣기 끝 시험 — 고른 모델 판의 학습 계약으로 넣는 길. 가짜 응답 없음. 시험 스택에서만 돈다(사람 PoC 스택 금지).
+// 보는 것: 계약 칸 = 엔진 학습 계약 · 잠긴 셋(알고리즘 · 문제 종류 · 정답 열) = 계약 값이고 고칠 칸이 아니다 ·
+//   데이터셋 고르기 = 그 판으로 만든 것만(다른 판으로 만든 것은 없다) · 실제 나간 POST /api/de/train-runs 본문 ·
+//   엔진 기록의 꼴 빌린 판 = 고른 판 · 판정 통과 · 문턱 미달 실패 코드 · 결과 화면 · 학습할 수 없는 판은 꺼진 단추 + 엔진 까닭.
+// 기대값은 화면이 실제로 받은 엔진 응답과, 시험이 중계를 거쳐 엔진에서 따로 읽은 값이다(화면 글을 기대값으로 쓰지 않는다).
+// 짝은 올리기 길로 올린 것을 쓴다(시험 스택 시드 짝은 「올린 모델」 목록에 없다). 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
+//   E2E_BASE_URL                    이 가지의 Next 서버(시험 스택을 가리킴)
+//   E2E_TRAIN_COMPOSITION_ID        학습할 수 있는 판의 짝
+//   E2E_TRAIN_DATASET_ID            그 판으로 만든 AI-Ready 데이터셋
+//   E2E_UNTRAINABLE_COMPOSITION_ID  학습할 수 없는 판의 짝
+//   E2E_OTHER_DATASET_ID            다른 판으로 만든 AI-Ready 데이터셋(목록에 나오면 안 된다)
 const need = (name: string): string => {
   const v = process.env[name]?.trim()
   if (!v) throw new Error(`${name} 가 없다 — 이 시험은 시험 스택에서만 돈다`)
   return v
 }
 
-async function fillAndSubmit(page: Page, composition: string, dataset: string, threshold: string) {
+type Contract = {
+  ai_model_version_id: number
+  trainable: boolean
+  reason: string | null
+  algorithm: string | null
+  problem_type: string | null
+  features: { name: string; dtype: string }[]
+  target: { name: string; labels: string[] | null } | null
+  params: { name: string; default: number | string }[]
+}
+
+const CONTRACT_PATH = /^\/api\/de\/model-versions\/(\d+)\/train-contract$/
+
+// 짝을 고르고, 그때 화면이 실제로 받은 학습 계약 응답을 돌려준다.
+async function pickModel(page: Page, composition: string): Promise<Contract> {
   await page.goto("/training/start")
   await expect(page.getByTestId("train-workbench")).toBeVisible()
+  const got = page.waitForResponse((r) => CONTRACT_PATH.test(new URL(r.url()).pathname) && r.request().method() === "GET")
   await page.getByTestId("train-composition").selectOption(composition)
-  // 엔진(이 판)은 데이터셋 목록을 내준다 — 칸은 고르기여야 하고, 쓸 데이터셋이 그 목록에 있어야 한다. 번호 칸으로 내려가면 실패.
-  // 읽는 동안의 꺼진 칸은 testid 가 달라(`train-dataset-loading`) 여기서 잡히지 않는다.
-  const ds = page.getByTestId("train-dataset")
-  await expect(ds).toHaveJSProperty("tagName", "SELECT")
-  await expect(ds.locator(`option[value="${dataset}"]`)).toHaveCount(1)
-  // 「null」은 목록의 모든 줄에서 본다 — 엔진이 판 · 행 수를 비운 데이터셋(시험 스택 개발도구 씨앗)은 쓸 데이터셋과 다른 줄이다.
-  await expect(ds.locator("option", { hasText: "null" })).toHaveCount(0)
-  await ds.selectOption(dataset)
-  await page.getByTestId("train-problem-type").selectOption("binary_classification")
-  await page.getByTestId("train-algorithm").selectOption("catboost")
+  const res = await got
+  expect(res.status()).toBe(200)
+  return (await res.json()) as Contract
+}
+
+async function notAnInput(loc: Locator) {
+  const tag = await loc.evaluate((e) => e.tagName)
+  expect(["INPUT", "SELECT", "TEXTAREA"]).not.toContain(tag)
+}
+
+async function expectContractPanel(page: Page, c: Contract) {
+  const panel = page.getByTestId("train-model-contract")
+  await expect(panel.getByTestId("train-contract-trainable")).toHaveAttribute("data-trainable", String(c.trainable))
+  await expect(page.getByText("엔진은 아직 학습 계약을 따로 주지 않는다")).toHaveCount(0)
+  if (c.algorithm) await expect(panel.getByTestId("train-contract-algorithm")).toContainText(c.algorithm)
+  if (c.problem_type) await expect(panel.getByTestId("train-contract-problem-type")).toContainText(c.problem_type)
+  if (c.target) await expect(panel.getByTestId("train-contract-target")).toContainText(c.target.name)
+  for (const l of c.target?.labels ?? []) await expect(panel.getByTestId("train-contract-labels")).toContainText(l)
+  const rows = panel.getByTestId("train-contract-feature")
+  await expect(rows).toHaveCount(c.features.length)
+  for (const [i, f] of c.features.entries()) {
+    await expect(rows.nth(i)).toHaveAttribute("data-order", String(i + 1))
+    await expect(rows.nth(i)).toContainText(f.name)
+    await expect(rows.nth(i)).toContainText(f.dtype)
+  }
+}
+
+async function submit(page: Page, dataset: string, threshold: string) {
+  await page.getByTestId("train-dataset").selectOption(dataset)
   await page.getByTestId("train-param-iterations").fill("100")
-  await page.getByTestId("train-param-depth").fill("4")
-  await page.getByTestId("train-param-learning_rate").fill("0.1")
-  await page.getByTestId("train-target").fill("Machine failure")
   await page.getByTestId("train-split-method").selectOption("random")
   await page.getByTestId("train-ratio-train").fill("0.7")
   await page.getByTestId("train-ratio-valid").fill("0.1")
   await page.getByTestId("train-ratio-test").fill("0.2")
   await page.getByTestId("train-seed").fill("42")
-  await page.getByTestId("train-metric").selectOption("f1")
+  await page.getByTestId("train-metric").selectOption("roc_auc")
   await page.getByTestId("train-threshold").fill(threshold)
-
   const sent = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/de/train-runs")
   await page.getByTestId("train-submit").click()
   const body = (await sent).postDataJSON()
-  expect(body).toMatchObject({
-    aas_composition_id: Number(composition),
-    ai_ready_dataset_id: Number(dataset),
-    algorithm: "catboost",
-    hyperparameters: { iterations: 100, depth: 4, learning_rate: 0.1 },
-    target_name: "Machine failure",
-    problem_type: "binary_classification",
-    split: { method: "random", train_ratio: 0.7, valid_ratio: 0.1, test_ratio: 0.2, random_seed: 42 },
-    requested_gpus: 0,
-    validation: { metric: "f1", threshold: Number(threshold) },
-  })
   await expect(page.getByTestId("train-job-id")).toBeVisible({ timeout: 30_000 })
-  return (await page.getByTestId("train-job-id").innerText()).trim()
+  return { body, jobId: (await page.getByTestId("train-job-id").innerText()).trim() }
 }
 
-test("실제 엔진: 학습을 넣어 성공(출처 = 엔진) · 문턱을 높이면 below_threshold 실패(코드 = 엔진)", async ({ page, request }) => {
-  test.setTimeout(240_000)
+test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 · 결과 화면 · 다른 판 데이터셋 없음 · 학습할 수 없는 판은 막힘", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(300_000)
   const composition = need("E2E_TRAIN_COMPOSITION_ID")
   const dataset = need("E2E_TRAIN_DATASET_ID")
+  const untrainable = need("E2E_UNTRAINABLE_COMPOSITION_ID")
+  const other = need("E2E_OTHER_DATASET_ID")
 
-  // 첫 판: 성공
-  const ok = await fillAndSubmit(page, composition, dataset, "0.4")
+  // 1 학습할 수 있는 판: 계약 칸 · 잠긴 셋 · 설정 칸 = 엔진 계약
+  const c = await pickModel(page, composition)
+  expect(c.trainable).toBe(true)
+  const direct = (await (await request.get(`/api/de/model-versions/${c.ai_model_version_id}/train-contract`)).json()) as Contract
+  expect(direct.features).toEqual(c.features)
+  await expectContractPanel(page, c)
+  for (const [id, want] of [
+    ["train-algorithm", c.algorithm],
+    ["train-problem-type", c.problem_type],
+    ["train-target", c.target?.name],
+  ] as const) {
+    await expect(page.getByTestId(id)).toContainText(String(want))
+    await notAnInput(page.getByTestId(id))
+  }
+  for (const p of c.params) await expect(page.getByTestId(`train-param-${p.name}`)).toHaveValue(String(p.default))
+
+  // 2 데이터셋 고르기 = 그 판으로 만든 것만. 엔진 전체 목록(거르지 않음)의 빌드 판으로 따로 맞댄다.
+  const ds = page.getByTestId("train-dataset")
+  await expect(ds).toHaveJSProperty("tagName", "SELECT")
+  await expect(ds.locator(`option[value="${dataset}"]`)).toHaveCount(1)
+  await expect(ds.locator(`option[value="${other}"]`)).toHaveCount(0)
+  // 「null」은 거른 목록의 모든 줄에서 본다 — 엔진이 비운 칸을 화면이 글자로 찍지 않는다(0061 고침의 단언).
+  await expect(ds.locator("option", { hasText: "null" })).toHaveCount(0)
+  const all =(await (await request.get("/api/de/ai-ready-datasets?limit=200")).json()) as {
+    items: { ai_ready_dataset_id: number; build_ai_model_version_id: number | null }[]
+  }
+  const byId = new Map(all.items.map((i) => [String(i.ai_ready_dataset_id), i.build_ai_model_version_id]))
+  expect(byId.get(other)).not.toBe(c.ai_model_version_id)
+  const shown = (await ds.locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))).filter((v) => v)
+  expect(shown.length).toBeGreaterThan(0)
+  for (const v of shown) expect(byId.get(v)).toBe(c.ai_model_version_id)
+
+  // 3 넣기: 본문 = 계약 셋 + 고른 판, 설정은 바꾼 칸만 → 성공 · 꼴 빌린 판 = 고른 판 · 판정 통과
+  const ok = await submit(page, dataset, "0.4")
+  expect(ok.body).toMatchObject({
+    aas_composition_id: Number(composition),
+    ai_ready_dataset_id: Number(dataset),
+    ai_model_version_id: c.ai_model_version_id,
+    algorithm: c.algorithm,
+    problem_type: c.problem_type,
+    target_name: c.target?.name,
+    split: { method: "random", train_ratio: 0.7, valid_ratio: 0.1, test_ratio: 0.2, random_seed: 42 },
+    validation: { metric: "roc_auc", threshold: 0.4 },
+  })
+  expect(ok.body.hyperparameters).toEqual({ iterations: 100 })
   await expect(page.getByTestId("train-state")).toHaveText("성공", { timeout: 90_000 })
-  const okJob = await (await request.get(`/api/de/train-runs/${ok}`)).json()
+  const okJob = await (await request.get(`/api/de/train-runs/${ok.jobId}`)).json()
   expect(okJob.status).toBe("succeeded")
   const badge = (await page.getByTestId("train-provenance").innerText()).trim()
   expect(badge).toBe(okJob.provenance === "real" ? "real" : okJob.provenance ? "시뮬레이션 · 대역" : "출처 모름")
+  const report = await (await request.get(`/api/de/train-runs/${ok.jobId}/report`)).json()
+  expect(report.run.base_ai_model_version_id).toBe(c.ai_model_version_id)
+  expect(report.recipe.hyperparameters_source).toBe("user")
+  expect(report.result.validation_verdict).toBe("passed")
 
-  // 둘째 판: 문턱 미달
-  const bad = await fillAndSubmit(page, composition, dataset, "0.9")
+  // 4 결과 화면이 그대로 열린다
+  await page.goto(`/training/runs/${ok.jobId}`)
+  await expect(page.getByTestId("train-verdict")).toHaveAttribute("data-kind", "passed", { timeout: 30_000 })
+
+  // 5 같은 판 · 문턱 미달 → 엔진 실패 코드
+  await pickModel(page, composition)
+  const bad = await submit(page, dataset, "0.999")
+  expect(bad.body.ai_model_version_id).toBe(c.ai_model_version_id)
   await expect(page.getByTestId("train-state")).toHaveText("실패", { timeout: 90_000 })
-  const badJob = await (await request.get(`/api/de/train-runs/${bad}`)).json()
+  const badJob = await (await request.get(`/api/de/train-runs/${bad.jobId}`)).json()
   expect(badJob.error.code).toBe("training.below_threshold")
   await expect(page.getByTestId("train-failure-code")).toHaveText("training.below_threshold")
+
+  // 6 학습할 수 없는 판: 꺼진 단추 + 엔진 까닭 낱말과 뜻
+  const u = await pickModel(page, untrainable)
+  expect(u.trainable).toBe(false)
+  expect(u.reason).toBeTruthy()
+  await expectContractPanel(page, u)
+  await expect(page.getByTestId("train-contract-reason")).toHaveText(String(u.reason))
+  await expect(page.getByTestId("train-contract-reason-text")).not.toBeEmpty()
+  await expect(page.getByTestId("train-submit")).toBeDisabled()
+  // 그 판으로 만든 데이터셋이 없다 — 고르기 대신 없음 글이고, 꺼진 칸 · 없음 글 · 계약 칸 어디에도 「null」 글자가 없다.
+  await expect(page.getByTestId("train-dataset")).toHaveCount(0)
+  await expect(page.getByTestId("train-dataset-empty")).toHaveText("이 모델 판으로 만든 학습 데이터가 없다.")
+  await expect(page.getByTestId("train-workbench")).not.toContainText("null")
 })

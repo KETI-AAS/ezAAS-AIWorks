@@ -198,7 +198,7 @@ test("상한 안의 본문은 그대로 DE 로 넘어간다", async () => {
   expect(new TextDecoder().decode(sent)).toBe(payload)
 })
 
-test("학습 다섯 경로는 DE 로 그대로 넘어가고(쿼리 · 본문 · 요청 키 보존), 그 밖의 짝은 막는다", async () => {
+test("학습 일곱 경로는 DE 로 그대로 넘어가고(쿼리 · 본문 · 요청 키 보존), 그 밖의 짝은 막는다", async () => {
   // 못 보는 것: 실제 엔진의 응답 모양(끝 시험이 본다).
   fetchMock.mockImplementation(async () => Response.json({}))
   const pass: [typeof GET, string, string, string?][] = [
@@ -207,6 +207,8 @@ test("학습 다섯 경로는 DE 로 그대로 넘어가고(쿼리 · 본문 · 
     [GET, "train-runs/9", "GET"],
     [GET, "train-runs/9/events", "GET"],
     [POST, "train-runs", "POST", '{"algorithm":"catboost"}'],
+    [GET, "model-versions/17/train-contract", "GET"],
+    [GET, "ai-ready-datasets?limit=200&ai_model_version_id=7", "GET"],
   ]
   for (const [fn, p, m, body] of pass) {
     const res = await fn(
@@ -221,6 +223,8 @@ test("학습 다섯 경로는 DE 로 그대로 넘어가고(쿼리 · 본문 · 
     "http://de.test:8000/train-runs/9",
     "http://de.test:8000/train-runs/9/events",
     "http://de.test:8000/train-runs",
+    "http://de.test:8000/model-versions/17/train-contract",
+    "http://de.test:8000/ai-ready-datasets?limit=200&ai_model_version_id=7",
   ])
   const last = fetchMock.mock.calls[4][1]
   expect((last.headers as Headers).get("idempotency-key")).toBe("k-1")
