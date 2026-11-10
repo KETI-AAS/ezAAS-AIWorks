@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 
 import { expect, test } from "@playwright/test"
@@ -10,7 +11,10 @@ import { readZipJson } from "./zip-entry"
 //          그다음 「테스트 데이터 불러오기」(카드 0067) → 표 = 묶음의 reference/input.json → 추론 실행 → 보낸 줄 = 기준 입력,
 //          답 = 묶음의 reference/output.json(묶음을 만든 스크립트가 모델을 엔진 밖에서 직접 돌려 쓴 값) = 엔진 결과 행.
 //          기댓값은 화면 · 등록 서비스를 거치지 않고 시험이 E2E_BUNDLE zip 에서 바로 읽는다.
+//          끝으로 시험 스택의 객체 저장소를 잠깐 멈추고(docker pause) 같은 추론 화면을 다시 연다(카드 0067 고침):
+//          화면은 바로 뜨고 그 칸만 「읽는 중」 → 「기준 입력을 못 읽음(registration.store_unavailable)」 + 꺼진 단추.
 // 못 보는 것: Hub 길(허브에서 가져오는 경로)은 보지 않는다. 사람 PoC 스택(8000 · 3000)에 대고 돌리지 않는다.
+//          저장소가 꺼져 연결이 거절되는 경우(즉시 실패)는 보지 않는다 — 멈춤(응답 없음)이 더 늦는 쪽이다.
 // 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
 //   E2E_BASE_URL  이 가지의 Next 개발 서버(시험 스택을 가리킴)
 //   E2E_DE_URL    같은 엔진 API(결과를 바로 읽어 맞댄다)
@@ -18,11 +22,23 @@ import { readZipJson } from "./zip-entry"
 //   E2E_AASX      새 판 AASX 경로(셸 · 판이 이미 등록돼 있으면 409 이므로 돌릴 때마다 새로 만든 것)
 //   E2E_BUNDLE    모델 묶음 zip 경로
 //   E2E_FACTS     엔진 밖에서 같은 모델로 직접 예측한 기준값 JSON({rows, predictions})
+//   E2E_STORE_CONTAINER  시험 스택 객체 저장소 컨테이너 이름(예 aas-test-t1-s3). 사람 스택 것(aas-local-*)은 받지 않는다
+//   E2E_DOCKER    docker 를 부르는 명령(선택, 기본 docker. WSL 의 docker 면 "wsl -d Ubuntu-24.04 -- docker")
 const need = (name: string): string => {
   const v = process.env[name]?.trim()
   if (!v) throw new Error(`${name} 가 없다 — 이 시험은 시험 스택에서만 돈다`)
   return v
 }
+
+const docker = (...args: string[]) => {
+  const [cmd, ...pre] = (process.env.E2E_DOCKER?.trim() || "docker").split(/\s+/)
+  execFileSync(cmd, [...pre, ...args], { stdio: "pipe", timeout: 30_000 })
+}
+
+// 저장소가 멈췄을 때의 상한. 고치기 전 판은 화면 전체가 182.8초 뒤에 떴다(검증 11-10).
+// 화면: 기준 입력을 기다리지 않으므로 엔진 명세 읽기만큼. 까닭: 등록 서비스 범위 읽기 상한(약 2초)이 화면 쪽 상한(5초)보다 먼저.
+const PAUSED_DRAWN_MS = 5_000
+const PAUSED_REASON_MS = 10_000
 
 type Facts = { rows: Record<string, unknown>[]; predictions: unknown[] }
 
@@ -172,4 +188,29 @@ test("실제 엔진: 화면으로 AASX + 묶음을 올려 ready → 올린 모�
   expect(directRef.status()).toBe(200)
   expect(((await directRef.json()) as { predictions: unknown[] }).predictions).toEqual(expected)
   lap("기준 입력 직접 읽기 대조")
+
+  // 5. 저장소 멈춤 — 화면 전체는 늦지 않고, 「테스트 데이터 불러오기」 칸만 까닭 + 꺼진 단추(카드 0067 고침)
+  const store = need("E2E_STORE_CONTAINER")
+  expect(store).toMatch(/^aas-test-/)
+  docker("pause", store)
+  try {
+    const t = Date.now()
+    await page.goto(`/models/reg-${v}/deploy`, { waitUntil: "commit" })
+    await expect(page.getByTestId("contract-source")).toBeVisible({ timeout: PAUSED_DRAWN_MS })
+    await expect(page.getByLabel(`1번째 줄 ${names[0]}`)).toBeEditable({ timeout: PAUSED_DRAWN_MS })
+    const drawn = Date.now() - t
+    // 화면이 기준 입력을 기다리지 않았다는 증거: 그 칸만 아직 읽는 중이다.
+    await expect(page.getByTestId("sample-loading")).toBeVisible()
+    const why = page.getByTestId("sample-unavailable")
+    await expect(why).toContainText("기준 입력을 못 읽음", { timeout: PAUSED_REASON_MS })
+    await expect(why).toContainText("registration.store_unavailable")
+    const reasoned = Date.now() - t
+    await expect(page.getByTestId("load-sample")).toBeDisabled()
+    test.info().annotations.push({ type: "초", description: `저장소 멈춤: 화면 ${(drawn / 1000).toFixed(1)} · 까닭 ${(reasoned / 1000).toFixed(1)}` })
+    expect(drawn).toBeLessThan(PAUSED_DRAWN_MS)
+    expect(reasoned).toBeLessThan(PAUSED_REASON_MS)
+  } finally {
+    docker("unpause", store)
+  }
+  lap("저장소 멈춤")
 })
