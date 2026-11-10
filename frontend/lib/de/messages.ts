@@ -125,4 +125,7 @@ export function servingFailureMessage(code: string | null | undefined): string {
   return BY_CODE[code] ?? `실패 까닭 코드: ${code}`
 }
 
+// 잡(학습 등)이 failed 가 된 까닭. 모델 실패 까닭과 같은 규칙이다.
+export const jobFailureMessage = servingFailureMessage
+
 export const KNOWN_CODES: ReadonlySet<string> = new Set(Object.keys(BY_CODE))

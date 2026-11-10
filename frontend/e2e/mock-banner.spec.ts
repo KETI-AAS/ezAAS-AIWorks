@@ -3,7 +3,6 @@ import { expect, test } from "@playwright/test"
 // 서버에 붙지 않은 시안은 사용자가 실제로 착각하지 않게 「대역」 표시가 있어야 한다. 붙이면 이 시험과 표시를 함께 뺀다.
 for (const [path, word] of [
   ["/training", "학습은 돌지 않고"],
-  ["/training/start", "학습은 돌지 않고"],
   ["/models", "샘플 값"],
   ["/models/predictive-maintenance", "샘플 값"],
 ] as const) {
@@ -40,5 +39,11 @@ test("실제로 붙은 추론 화면에는 대역 표시가 없다", async ({ pa
 test("실제로 붙은 등록 화면에는 대역 표시가 없다", async ({ page }) => {
   await page.goto("/register")
   await expect(page.getByTestId("aasx-registration")).toBeVisible()
+  await expect(page.getByTestId("mock-banner")).toHaveCount(0)
+})
+
+test("실제로 붙은 학습 넣기 화면에는 대역 표시가 없다", async ({ page }) => {
+  await page.goto("/training/start")
+  await expect(page.getByTestId("train-workbench")).toBeVisible()
   await expect(page.getByTestId("mock-banner")).toHaveCount(0)
 })

@@ -19,6 +19,11 @@ const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^prep-jobs\/\d+$/ },
   { method: "GET", pattern: /^prep-jobs\/\d+\/events$/ },
   { method: "POST", pattern: /^train-runs\/\d+\/cancel$/ },
+  { method: "GET", pattern: /^train-algorithms$/ },
+  { method: "POST", pattern: /^train-runs$/ },
+  { method: "GET", pattern: /^train-runs\/\d+$/ },
+  { method: "GET", pattern: /^train-runs\/\d+\/events$/ },
+  { method: "GET", pattern: /^ai-ready-datasets$/ },
 ]
 
 // 브라우저 값 중 이것만 넘긴다. X-Actor-User-Id 는 서버 설정값으로만 붙인다.

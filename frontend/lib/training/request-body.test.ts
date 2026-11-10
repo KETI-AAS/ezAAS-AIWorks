@@ -1,0 +1,78 @@
+import { expect, it } from "vitest"
+
+import type { TrainAlgorithm } from "@/lib/de/client"
+
+import { buildTrainRunBody, type TrainForm } from "./request-body"
+
+// 폼 글자 → 본문 변환만 본다. 못 보는 것: 엔진의 범위 검사와 실제 접수(끝 시험이 본다).
+const ALGO: TrainAlgorithm = {
+  algorithm: "catboost",
+  framework: "catboost",
+  problem_types: ["binary_classification", "regression"],
+  params: [
+    { name: "iterations", type: "int", default: 500, minimum: 1, maximum: 10000 },
+    { name: "learning_rate", type: "float", default: 0.1, minimum: 0, maximum: 1 },
+  ],
+}
+const FORM: TrainForm = {
+  composition: "7",
+  dataset: "3",
+  problemType: "binary_classification",
+  algorithm: "catboost",
+  params: { iterations: "100", learning_rate: "0.1" },
+  target: "Machine failure",
+  splitMethod: "random",
+  timeColumn: "ts",
+  ratioTrain: "0.7",
+  ratioValid: "0.1",
+  ratioTest: "0.2",
+  seed: "42",
+  gpus: "0",
+  validationOn: true,
+  metric: "f1",
+  threshold: "0.4",
+}
+
+it("칸이 엔진 본문 이름 · 형 그대로 본문이 되고, 문턱 끔이면 null · 시간 열은 시간 순일 때만 싣는다", () => {
+  const r = buildTrainRunBody(FORM, ALGO)
+  expect(r).toEqual({
+    ok: true,
+    body: {
+      aas_composition_id: 7,
+      ai_ready_dataset_id: 3,
+      algorithm: "catboost",
+      hyperparameters: { iterations: 100, learning_rate: 0.1 },
+      target_name: "Machine failure",
+      problem_type: "binary_classification",
+      split: { method: "random", train_ratio: 0.7, valid_ratio: 0.1, test_ratio: 0.2, random_seed: 42 },
+      requested_gpus: 0,
+      validation: { metric: "f1", threshold: 0.4 },
+    },
+  })
+  const off = buildTrainRunBody({ ...FORM, validationOn: false, seed: "", splitMethod: "time_based" }, ALGO)
+  expect(off.ok && off.body.validation).toBeNull()
+  expect(off.ok && off.body.split).toEqual({
+    method: "time_based",
+    time_column: "ts",
+    train_ratio: 0.7,
+    valid_ratio: 0.1,
+    test_ratio: 0.2,
+    random_seed: null,
+  })
+})
+
+it("막는 꼴마다 칸 이름이 붙은 문구를 낸다", () => {
+  const r = buildTrainRunBody(
+    { ...FORM, ratioTest: "0.3", splitMethod: "time_based", timeColumn: " ", target: "", metric: "rmse", threshold: "" },
+    ALGO,
+  )
+  expect(r.ok).toBe(false)
+  if (r.ok) return
+  const by = Object.fromEntries(r.errors.map((e) => [e.field, e.message]))
+  expect(Object.keys(by).sort()).toEqual(["metric", "ratio_sum", "target", "threshold", "time_column"])
+  expect(by.ratio_sum).toContain("합이 1")
+  expect(by.time_column).toContain("split.time_column")
+  expect(by.target).toContain("target_name")
+  expect(by.metric).toContain("validation.metric")
+  expect(by.threshold).toContain("validation.threshold")
+})

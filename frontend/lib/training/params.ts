@@ -1,0 +1,57 @@
+// 엔진이 준 설정 칸(TrainParam) → 화면 칸 정의 · 글자 → 값. 순수 모듈.
+import type { TrainParam } from "@/lib/de/client"
+
+export type ParamField = {
+  name: string
+  kind: "int" | "float" | "choice"
+  min: number | null
+  max: number | null
+  choices: string[]
+  defaultText: string
+}
+
+export type ParamParsed = { ok: true; value: number | string } | { ok: false; message: string }
+
+export function paramFields(params: TrainParam[]): ParamField[] {
+  return params.map((p) => ({
+    name: p.name,
+    kind: p.type,
+    min: p.minimum ?? null,
+    max: p.maximum ?? null,
+    choices: p.choices ?? [],
+    defaultText: String(p.default),
+  }))
+}
+
+export function defaultParamTexts(fields: ParamField[]): Record<string, string> {
+  return Object.fromEntries(fields.map((f) => [f.name, f.defaultText]))
+}
+
+// 칸 글자를 엄격히 숫자로. 비었거나 숫자가 아니면 null.
+export function toNumber(text: string): number | null {
+  const t = text.trim()
+  if (t === "") return null
+  const n = Number(t)
+  return Number.isFinite(n) ? n : null
+}
+
+function rangeText(f: ParamField): string {
+  if (f.min !== null && f.max !== null) return `${f.min} 이상 ${f.max} 이하`
+  if (f.min !== null) return `${f.min} 이상`
+  if (f.max !== null) return `${f.max} 이하`
+  return ""
+}
+
+export function parseParam(f: ParamField, text: string): ParamParsed {
+  if (f.kind === "choice") {
+    if (f.choices.includes(text)) return { ok: true, value: text }
+    return { ok: false, message: `${f.name}: 고를 수 있는 값은 ${f.choices.join(" · ")} 이다.` }
+  }
+  const n = toNumber(text)
+  if (n === null) return { ok: false, message: `${f.name}: 숫자를 적는다.` }
+  if (f.kind === "int" && !Number.isInteger(n)) return { ok: false, message: `${f.name}: 정수를 적는다.` }
+  if ((f.min !== null && n < f.min) || (f.max !== null && n > f.max)) {
+    return { ok: false, message: `${f.name}: ${rangeText(f)} 이어야 한다.` }
+  }
+  return { ok: true, value: n }
+}
