@@ -1,0 +1,129 @@
+import { readFileSync } from "node:fs"
+
+import { expect, test } from "@playwright/test"
+
+// 올리기 → 올린 모델 목록 → 추론 화면 끝 시험. 가짜 응답 없음. 시험 스택(엔진 · 등록 서비스) · 그것을 가리키는 개발 서버가 떠 있어야 한다.
+// 보는 것: 화면으로 AASX + 묶음을 올림 → 미리 보기 → 등록 → 올리기 검사 ready(출처 real) → 목록의 그 줄과 엔진 판정 →
+//          그 판의 추론 화면(명세 출처 real) → 추론 실행 → 화면이 받은 답 = 엔진 결과 행 = 엔진 밖 직접 예측.
+// 못 보는 것: Hub 길(허브에서 가져오는 경로)은 보지 않는다. 사람 PoC 스택(8000 · 3000)에 대고 돌리지 않는다.
+// 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
+//   E2E_BASE_URL  이 가지의 Next 개발 서버(시험 스택을 가리킴)
+//   E2E_DE_URL    같은 엔진 API(결과를 바로 읽어 맞댄다)
+//   E2E_ACTOR     엔진에 넘길 사용자 번호
+//   E2E_AASX      새 판 AASX 경로(셸 · 판이 이미 등록돼 있으면 409 이므로 돌릴 때마다 새로 만든 것)
+//   E2E_BUNDLE    모델 묶음 zip 경로
+//   E2E_FACTS     엔진 밖에서 같은 모델로 직접 예측한 기준값 JSON({rows, predictions})
+const need = (name: string): string => {
+  const v = process.env[name]?.trim()
+  if (!v) throw new Error(`${name} 가 없다 — 이 시험은 시험 스택에서만 돈다`)
+  return v
+}
+
+type Facts = { rows: Record<string, unknown>[]; predictions: unknown[] }
+
+const READY = "확인됨(ready)"
+let versionSeen: string | null = null
+
+test.afterAll(async ({ playwright }) => {
+  if (!versionSeen) return
+  const ctx = await playwright.request.newContext({ baseURL: need("E2E_BASE_URL") })
+  try {
+    await ctx.post(`/api/de/model-versions/${versionSeen}/sleep`)
+  } finally {
+    await ctx.dispose()
+  }
+})
+
+test("실제 엔진: 화면으로 AASX + 묶음을 올려 ready → 올린 모델 목록 → 추론 화면 답 = 직접 예측", async ({ page }) => {
+  test.setTimeout(420_000)
+  const de = need("E2E_DE_URL").replace(/\/+$/, "")
+  const actor = need("E2E_ACTOR")
+  const aasx = need("E2E_AASX")
+  const bundle = need("E2E_BUNDLE")
+  const facts = JSON.parse(readFileSync(need("E2E_FACTS"), "utf-8")) as Facts
+  const names = Object.keys(facts.rows[0])
+  expect(facts.rows.length).toBe(facts.predictions.length)
+  const modelName = `e2e-ai4i-${new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14)}`
+
+  let t0 = Date.now()
+  const lap = (label: string) => {
+    const sec = ((Date.now() - t0) / 1000).toFixed(1)
+    test.info().annotations.push({ type: "초", description: `${label}: ${sec}` })
+    t0 = Date.now()
+  }
+
+  // 1. 올리기 화면
+  await page.goto("/register")
+  const form = page.getByTestId("aasx-registration")
+  await form.locator('input[type="file"][accept=".aasx"]').setInputFiles(aasx)
+  const preview = page.getByTestId("aasx-preview")
+  await expect(preview).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId("reg-error")).toHaveCount(0)
+  await expect(preview).toContainText("데이터셋 이름")
+  await expect(preview).toContainText("데이터셋 판")
+  await expect(preview).toContainText("문제 종류")
+  await expect(preview).toContainText("classification")
+  lap("AASX 미리 보기")
+
+  await form.getByLabel("모델 이름 (필수)").fill(modelName)
+  await form.getByLabel("작업 종류 (필수)").selectOption("Classification")
+  await form.getByLabel("파이썬 판 (선택)").selectOption("3.12")
+  await form.locator('input[type="file"][accept=".zip"]').setInputFiles(bundle)
+  await page.getByRole("button", { name: "등록", exact: true }).click()
+
+  const result = page.getByTestId("registration-result")
+  await expect(result).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByTestId("reg-error")).toHaveCount(0)
+  await expect(result).toContainText("등록했습니다")
+  const rowValue = async (label: string) =>
+    (await result.locator("div", { has: page.getByText(label, { exact: true }) }).last().locator("dd").first().innerText()).trim()
+  const v = await rowValue("모델 판 번호")
+  expect(v).toMatch(/^\d+$/)
+  versionSeen = v
+  expect((await rowValue("데이터셋 판")).length).toBeGreaterThan(0)
+  lap("등록")
+
+  const prep = page.getByTestId("prep-job")
+  await expect(prep).toContainText(READY, { timeout: 90_000 })
+  await expect(prep).toContainText("출처: real")
+  lap("올리기 검사 ready")
+  const link = result.getByRole("link", { name: "추론 화면으로 가기" })
+  await expect(link).toHaveAttribute("href", `/models/reg-${v}/deploy`)
+
+  // 2. 올린 모델 목록
+  await page.goto("/models")
+  const rows = page.getByTestId("db-model-row").filter({ hasText: modelName })
+  await expect(rows).toHaveCount(1, { timeout: 30_000 })
+  await expect(rows.getByTestId("engine-verdict")).toHaveText(READY, { timeout: 30_000 })
+  await rows.getByRole("link", { name: "추론 화면" }).click()
+  await expect(page).toHaveURL(new RegExp(`/models/reg-${v}/deploy$`))
+  lap("목록 → 추론 화면")
+
+  // 3. 추론 화면
+  await expect(page.getByTestId("contract-blocked")).toHaveCount(0)
+  await expect(page.getByTestId("contract-source")).toHaveText(`입력 정보 출처: 엔진 서빙 명세 · 판 ${v} · 출처 real`)
+  for (const n of names) await expect(page.getByLabel(`1번째 줄 ${n}`)).toBeVisible()
+  lap("명세 칸 확인")
+
+  // 「JSON」 탭은 입력 쪽(앞)과 결과 쪽(뒤) 둘이다. 입력 쪽을 누른다.
+  await page.getByRole("tab", { name: "JSON" }).first().click()
+  await page.getByLabel("입력 JSON").fill(JSON.stringify(facts.rows))
+  const predicted = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith(`/api/de/model-versions/${v}/predict`) && r.status() === 200,
+    { timeout: 120_000 }, // 모델을 깨우는 데 40초쯤 걸릴 수 있다
+  )
+  await page.getByRole("button", { name: "추론 실행" }).click()
+  const res = await predicted
+  const sent = res.request().postDataJSON() as { rows: Record<string, unknown>[] }
+  const body = (await res.json()) as { result_id: number; predictions: unknown[]; provenance?: string }
+  lap("추론 실행")
+
+  expect(sent.rows).toEqual(facts.rows)
+  expect(body.provenance).toBe("real")
+  // 줄마다 {"machine_failure": 0|1} 사전 — 형까지 같아야 한다.
+  expect(body.predictions).toEqual(facts.predictions)
+  const direct = await page.request.get(`${de}/inference-results/${body.result_id}`, { headers: { "x-actor-user-id": actor } })
+  expect(direct.status()).toBe(200)
+  expect(((await direct.json()) as { predictions: unknown[] }).predictions).toEqual(body.predictions)
+  lap("직접 읽기 대조")
+})
