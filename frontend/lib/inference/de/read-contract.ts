@@ -1,5 +1,6 @@
 // 엔진 서빙 명세(입력 명세 + 모델 판 상태)를 화면의 입력 · 출력 계약으로 바꾼다. 순수 함수, 이름은 한 글자도 바꾸지 않는다.
 import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
+import { displayKindOf } from "../answer-shape"
 import type { ContractProblem, ContractResult, InputField, OutputField } from "../contract"
 
 const fail = (problems: ContractProblem[]): ContractResult => ({ ok: false, source: "engine", problems })
@@ -83,7 +84,7 @@ export function readContractFromDe(
   const notes: ContractProblem[] = []
   const outputs: OutputField[] = (spec.output_contract?.outputs ?? []).map((o) => ({
     name: o.name,
-    kind: "value",
+    kind: displayKindOf(o.name, o.meaning),
     description: o.meaning ?? undefined,
     labels: o.labels ?? undefined,
   }))
