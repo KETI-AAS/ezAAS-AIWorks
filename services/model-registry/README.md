@@ -207,6 +207,9 @@ uv run pytest -q
 | `REGISTRY_TEST_BUNDLE` | 모델 묶음 zip (`de_fixture` 가 만든다) |
 | `REGISTRY_TEST_FACTS` | 따로 물을 줄 · 직접 예측이 든 `facts.json` (`de_fixture` 가 만든다) |
 | `REGISTRY_TEST_ACTOR_ID` | 시험 스택 `app_user` 에 있는 사용자 번호 |
+| `REGISTRY_TEST_DB_URL` | 학습 계약 끝 시험(`test_de_train_contract.py`)만: 시험 스택 PG — 데이터셋 판 메타를 읽고, 시험용 AI-Ready 씨앗 행을 넣고 지운다 |
+
+학습 계약 끝 시험은 「올리기 → 준비(ready · real) → 화면 없이 읽기 한 번에 메타 계약 → 엔진 `metadata_form` = 저장값(맞댄 끝 칸 수 출력) → 한 칸 바꾸면 다시 쓰기가 되돌림 → 학습할 수 있는 판이면 바꾼 칸으로 접수가 `training.contract_drift`」를 본다. 학습할 수 없는 판(지금 시험 묶음은 sklearn — 엔진이 아직 알고리즘으로 잇지 못함)이면 접수 단계에서 까닭을 대고 실패한다.
 
 묶음 · facts · AASX 만들기(WSL 의 docker 로 엔진 이미지 `aas/bento-sklearn:py3.12` 안에서 학습, 망 없음, 30여 초):
 
