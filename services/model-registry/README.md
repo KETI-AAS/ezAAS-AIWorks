@@ -229,12 +229,14 @@ uv run pytest -q
 |---|---|
 | `REGISTRY_TEST_SERVICE_URL` | 시험 스택의 등록 서비스 주소 |
 | `REGISTRY_TEST_DE_URL` | 시험 스택의 엔진 API 주소 |
-| `REGISTRY_TEST_BUNDLE` | 모델 묶음 zip (`de_fixture` 가 만든다) |
-| `REGISTRY_TEST_FACTS` | 따로 물을 줄 · 직접 예측이 든 `facts.json` (`de_fixture` 가 만든다) |
+| `REGISTRY_TEST_BUNDLE` | 추론 끝 시험만: 모델 묶음 zip (`de_fixture` 가 만든다) |
+| `REGISTRY_TEST_FACTS` | 추론 끝 시험만: 따로 물을 줄 · 직접 예측이 든 `facts.json` (`de_fixture` 가 만든다) |
 | `REGISTRY_TEST_ACTOR_ID` | 시험 스택 `app_user` 에 있는 사용자 번호 |
 | `REGISTRY_TEST_DB_URL` | 학습 계약 끝 시험(`test_de_train_contract.py`)만: 시험 스택 PG — 데이터셋 판 메타를 읽고, 시험용 AI-Ready 씨앗 행을 넣고 지운다 |
+| `REGISTRY_TEST_TRAIN_BUNDLE` | 학습 계약 끝 시험만: 엔진이 학습할 수 있는 모델 묶음 zip — catboost AI4I(엔진 PoC 미리 채움 `poc_seed.py` 의 `catboost-binary/bundle.zip`) |
+| `REGISTRY_TEST_TRAIN_AASX` | 학습 계약 끝 시험만: 그 묶음과 짝인 AASX 본(같은 폴더 `aas-1.aasx`). 시험이 돌 때마다 셸 id · 명판 제품 URI 만 새로 바꿔 올린다(`de_fixture.reshell_aasx`) |
 
-학습 계약 끝 시험은 「올리기 → 준비(ready · real) → 화면 없이 읽기 한 번에 메타 계약 → 엔진 `metadata_form` = 저장값(맞댄 끝 칸 수 출력) → 한 칸 바꾸면 다시 쓰기가 되돌림 → 학습할 수 있는 판이면 바꾼 칸으로 접수가 `training.contract_drift`」를 본다. 학습할 수 없는 판(지금 시험 묶음은 sklearn — 엔진이 아직 알고리즘으로 잇지 못함)이면 접수 단계에서 까닭을 대고 실패한다.
+학습 계약 끝 시험은 「올리기 → 준비(ready · real) → 화면 없이 읽기 한 번에 메타 계약 → 엔진 `metadata_form` = 저장값(맞댄 끝 칸 수 출력) → 한 칸 바꾸면 다시 쓰기가 되돌림 → 바꾼 칸으로 접수가 `training.contract_drift`」를 본다. 추론 끝 시험의 sklearn 묶음은 엔진이 학습 알고리즘으로 잇지 못해(`trainable` false) 접수 맞대기에 닿지 않으므로, 이 시험은 catboost 묶음을 따로 받는다. 엔진이 그 판을 학습할 수 없다고 하면 접수 단계에서 까닭을 대고 실패한다.
 
 묶음 · facts · AASX 만들기(WSL 의 docker 로 엔진 이미지 `aas/bento-sklearn:py3.12` 안에서 학습, 망 없음, 30여 초):
 

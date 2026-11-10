@@ -1,9 +1,11 @@
 # 무엇을 보고 무엇을 못 보나: 시험 스택의 등록 서비스(HTTP) · 엔진(HTTP) · 시험 PG(psycopg)를 검은 상자로 불러
 # 「AASX 올리기 → 등록 → 엔진 준비(ready · real) → 화면 없이 읽기 한 번에 계약이 데이터셋 판 메타에 적힘 →
-# 엔진 metadata_form = 저장값 → 메타 한 칸을 바꾸면 다시 쓰기가 되돌림 → (학습할 수 있는 판이면) 바꾼 칸으로 엔진 접수가
-# training.contract_drift 로 거절」 한 번을 본다. 학습할 수 없는 판(sklearn 묶음 — 엔진이 아직 알고리즘으로 잇지 못함)이면 접수 단계에서 까닭을 대고 실패한다.
-# 못 보는 것: 화면(브라우저), Hub 길, 접수가 받아져 학습이 도는 길(거절 길만 본다), 여러 판 · 여러 데이터셋, 학습 결과.
-# 필요한 환경 변수가 없으면 건너뛰지 않고 이름을 대며 실패한다. 묶음 · facts 는 `python -m tests.integration.de_fixture` 가 만든다.
+# 엔진 metadata_form = 저장값 → 메타 한 칸을 바꾸면 다시 쓰기가 되돌림 → 바꾼 칸으로 엔진 접수가
+# training.contract_drift 로 거절」 한 번을 본다. 묶음은 엔진이 학습할 수 있는 catboost AI4I 판이다(추론 끝 시험의 sklearn
+# 묶음은 엔진이 알고리즘으로 잇지 못해 접수 맞대기에 닿지 않는다). 엔진이 그 판을 학습할 수 없다고 하면 까닭을 대고 실패한다.
+# 못 보는 것: 화면(브라우저), Hub 길, 접수가 받아져 학습이 도는 길(거절 길만 본다), 여러 판 · 여러 데이터셋, 학습 결과,
+# 학습할 수 없는 판(trainable false)의 거울.
+# 필요한 환경 변수가 없으면 건너뛰지 않고 이름을 대며 실패한다. AASX 는 본(REGISTRY_TEST_TRAIN_AASX)의 셸 id 만 새로 바꿔 쓴다.
 import hashlib
 import json
 import os
@@ -18,18 +20,23 @@ import psycopg
 import pytest
 
 from tests.integration import de_fixture as fx
-from tests.integration.test_de_prepare import PREPARE_LIMIT, VARS, _same, _wait
+from tests.integration.test_de_prepare import PREPARE_LIMIT, _same, _wait
 
 REST_LIMIT = 30  # 준비를 뺀 나머지 상한(초). 늘리지 않는다
-DB_VAR = "REGISTRY_TEST_DB_URL"  # 시험 스택 PG - 판 메타를 읽고 씨앗 행을 넣고 지운다
 KEY = "aiworks_train_contract"
+TRAIN_VARS = (
+    "REGISTRY_TEST_SERVICE_URL", "REGISTRY_TEST_DE_URL", "REGISTRY_TEST_ACTOR_ID",
+    "REGISTRY_TEST_DB_URL",  # 시험 스택 PG - 판 메타를 읽고 씨앗 행을 넣고 지운다
+    "REGISTRY_TEST_TRAIN_BUNDLE",  # 엔진이 학습할 수 있는 모델 묶음 zip(catboost AI4I)
+    "REGISTRY_TEST_TRAIN_AASX",  # 그 묶음과 짝인 AASX 본 - 셸 id 만 돌 때마다 새로
+)
 
 
 def _env() -> dict[str, str]:
-    missing = [v for v in (*VARS, DB_VAR) if not os.environ.get(v)]
+    missing = [v for v in TRAIN_VARS if not os.environ.get(v)]
     if missing:
         pytest.fail(f"환경 변수 {', '.join(missing)} 이 없다 - de 표시 시험에 필요하다(README 시험 절)", pytrace=False)
-    return {v: os.environ[v] for v in (*VARS, DB_VAR)}
+    return {v: os.environ[v] for v in TRAIN_VARS}
 
 
 def _deep_same(got, want) -> int:
@@ -140,11 +147,11 @@ class _Run:
         return r.json()
 
 
-def _register(run: _Run, bundle: bytes) -> dict:
-    """올리기 → 등록 (test_de_prepare 와 같은 길)."""
-    shell_id, version = fx.fresh_identity()
+def _register(run: _Run, bundle: bytes, template: Path) -> dict:
+    """올리기 → 등록 (test_de_prepare 와 같은 길). AASX 는 본의 셸 id 만 새로."""
+    shell_id, _ = fx.fresh_identity()
     with tempfile.TemporaryDirectory() as tmp:
-        aasx = fx.build_aasx(Path(tmp) / "aas.aasx", shell_id=shell_id, version=version).read_bytes()
+        aasx = fx.reshell_aasx(template, Path(tmp) / "aas.aasx", shell_id=shell_id).read_bytes()
     digest = hashlib.sha256(aasx).hexdigest()
     run.check(run.http.post(f"{run.svc}/aasx-uploads", content=aasx, headers={**run.actor, "X-File-Name": "aas.aasx"}), 201, "AASX 올리기")
     reg = run.check(run.http.post(f"{run.svc}/model-registrations", content=bundle, headers={
@@ -197,8 +204,8 @@ def _assert_resync_repairs(run: _Run, db: psycopg.Connection, reg: dict, form: d
 def _assert_drift_rejected(run: _Run, db: psycopg.Connection, reg: dict, form: dict, seeded: dict) -> None:
     """씨앗 + 메타 한 칸 변경 → 접수 400 · training.contract_drift (거절 길만, 잡이 생기는 길은 없다)."""
     if form.get("trainable") is not True:  # 엔진은 학습 못 하는 판을 맞대기 앞에서 model_not_trainable 로 거절한다
-        run.fail(f"고른 판이 학습할 수 없다(reason={form.get('reason')}) — 접수 맞대기에 닿지 못한다. 시험 묶음이 sklearn 이면 "
-                 "엔진 「sklearn 모델 클래스 이름 재기」가 들어와야 이 단계가 뜻을 가진다(앞 단계 거울 · 되돌리기는 통과)")
+        run.fail(f"고른 판이 학습할 수 없다(reason={form.get('reason')}, algorithm={form.get('algorithm')}) — 접수 맞대기에 "
+                 "닿지 못한다. REGISTRY_TEST_TRAIN_BUNDLE 이 엔진이 학습할 수 있는 묶음(catboost AI4I)인지 본다")
     seeded.update(_seed(db, run.actor_id, reg["ai_model_version_id"], len(form["features"]) + 1))
     _drift(db, reg["aas_composition_id"], reg["ai_model_version_id"])
     bad = run.http.post(f"{run.de}/train-runs", json=_body(reg, form, seeded["ready"]), headers=run.actor)
@@ -214,13 +221,14 @@ def _assert_drift_rejected(run: _Run, db: psycopg.Connection, reg: dict, form: d
 @pytest.mark.de
 def test_올리기_뒤_계약이_메타에_적히고_어긋나면_엔진이_거절하고_다시_쓰면_되돌린다(request):
     env = _env()
-    db_url, bundle = env[DB_VAR], Path(env["REGISTRY_TEST_BUNDLE"]).read_bytes()
+    db_url, bundle = env["REGISTRY_TEST_DB_URL"], Path(env["REGISTRY_TEST_TRAIN_BUNDLE"]).read_bytes()
+    template = Path(env["REGISTRY_TEST_TRAIN_AASX"])
     seeded: dict[str, int] = {}
     with httpx.Client(timeout=30) as http:
         run = _Run(env, http)
         try:
             with psycopg.connect(db_url, connect_timeout=5, autocommit=True) as db:
-                reg = _register(run, bundle)
+                reg = _register(run, bundle, template)
                 vid = reg["ai_model_version_id"]
                 run.mark("올리기·등록")
                 _await_ready(run, vid)
