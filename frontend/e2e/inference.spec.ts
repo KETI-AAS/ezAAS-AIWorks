@@ -186,12 +186,11 @@ test("(가짜 응답) 이미 실패한 모델의 화면을 새로 열어도 상�
 
 test("(가짜 응답) 202 로 잡이 시작되면 진행 숫자가 보이고, 끝나면 결과 표가 나온다", async ({ page }) => {
   await mockBase(page)
-  let t0 = 0
+  let reads = 0
   await page.route(/\/api\/de\/model-versions\/\d+\/predict$/, (r) =>
     r.fulfill({ status: 202, json: { job_id: 77, kind: "inference", status: "queued", done_result_id: null, done_predictions: [] } }),
   )
   await page.route(/\/api\/de\/inference-jobs\/77\/events$/, (r) => {
-    t0 = Date.now()
     r.fulfill({
       headers: SSE,
       body:
@@ -202,10 +201,11 @@ test("(가짜 응답) 202 로 잡이 시작되면 진행 숫자가 보이고, �
     })
   })
   await page.route(/\/api\/de\/inference-jobs\/77$/, (r) => {
-    const age = Date.now() - t0
-    const running = age < 2500
-    // 처음 1초는 첫 시도(40줄), 그 뒤 끝나기 전까지는 다시 시작한 둘째 시도(10줄 · 소식 없음 70초).
-    const again = running && age >= 1000
+    // 읽은 차례로 단계를 나눈다(시각으로 나누면 2초 폴링이 둘째 단계를 건너뛸 수 있다).
+    // 첫 읽기는 첫 시도(40줄), 둘째는 다시 시작한 둘째 시도(10줄 · 소식 없음 70초), 그 뒤는 성공.
+    reads += 1
+    const running = reads <= 2
+    const again = reads === 2
     r.fulfill({
       json: {
         job_id: 77,
