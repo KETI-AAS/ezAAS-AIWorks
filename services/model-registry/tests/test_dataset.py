@@ -1,7 +1,10 @@
 # 손으로 만든 AAS JSON dict 만 본다(지어낸 값). 실제 템플릿의 semanticId · idShort 는 못 본다 - real_aasx 시험이 본다.
 import copy
 
+import pytest
+
 from app.dataset import content_hash, extract
+from app.errors import RegistrationError
 
 
 def _prop(name, value):
@@ -96,3 +99,12 @@ def test_content_hash_is_canonical_and_absent_is_none():
     del no_uri["submodelElements"][0]
     assert extract({"submodels": [no_uri]}) == (None, ("dataset_product_uri_missing",))
     assert extract({"submodels": [_ai4i(), _ai4i()]}) == (None, ("dataset_ambiguous",))
+
+
+def test_메타데이터에_예약_열쇠가_있으면_422로_거절한다():
+    sm = _ai4i()
+    meta = next(e for e in sm["submodelElements"] if e["idShort"] == "MetaData")
+    meta["value"].append(_prop("aiworks_train_contract", "x"))
+    with pytest.raises(RegistrationError) as err:
+        extract({"submodels": [sm]})
+    assert (err.value.status, err.value.code) == (422, "registration.reserved_key")

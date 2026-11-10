@@ -12,6 +12,7 @@ from .nameplate import _convert, find_property, find_submodel
 DATASET_SEMANTIC_IDS = ("https://admin-shell.io/idta/SubmodelTemplate/AIDataset/1/0",)
 DATASET_ID_SHORTS = ("AIDataset", "AIDATASET")
 REGISTRY_KEY = "_registry"
+TRAIN_CONTRACT_KEY = "aiworks_train_contract"  # 등록이 쓰는 예약 열쇠(db_contract.CONTRACT_KEY 와 같은 글)
 PRODUCT_URI_ID_SHORT = "URIOfTheProduct"
 TOP = ("Labeled", "SizeInformation", "MetaData", "ContactInformation", "BoundaryConditions")
 
@@ -150,6 +151,8 @@ def extract(
         annotation_file = value.strip() or None
 
     metadata = dict(converted.get("MetaData") or {})
+    if TRAIN_CONTRACT_KEY in metadata:
+        raise RegistrationError(422, "registration.reserved_key", "MetaData 에 예약된 키가 이미 있다")
     storage_el = top.get("storage")
     if storage_el is not None:
         if REGISTRY_KEY in metadata:
