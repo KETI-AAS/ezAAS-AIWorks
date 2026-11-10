@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { TrainResultPanel } from "@/components/training/train-result-panel"
 import { useTrainRun } from "@/hooks/use-train-run"
 import { cancelTrainRun } from "@/lib/de/client"
+import { attemptWord, silentWord } from "@/lib/de/job-attempt"
 import { failureView, provenanceView, statusText } from "@/lib/training/run-view"
 
 // 넣은 학습 잡 하나의 상태 · 실패 까닭. 결과 숫자는 다른 조각이 아래 자리에 붙인다.
@@ -35,6 +36,16 @@ export function TrainRunStatus({ jobId }: { jobId: number }) {
       <p className="text-sm" data-testid="train-state">
         {job ? statusText(job) : "상태를 읽는 중…"}
       </p>
+      {job && attemptWord(job.attempt, job.restarted) && (
+        <p className="text-sm" role="status" data-testid="train-attempt">
+          {attemptWord(job.attempt, job.restarted)}
+        </p>
+      )}
+      {job && silentWord(job.status, job.silent_seconds) && (
+        <p className="text-sm text-muted-foreground" role="status" data-testid="train-silent">
+          {silentWord(job.status, job.silent_seconds)}
+        </p>
+      )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {failure && (
         <div className="flex flex-col gap-1 text-sm">

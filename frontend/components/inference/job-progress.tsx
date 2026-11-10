@@ -5,6 +5,7 @@ import { AlertTriangle, LoaderCircle } from "lucide-react"
 import { useElapsedSeconds } from "@/components/inference/run-status"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { attemptWord, silentWord } from "@/lib/de/job-attempt"
 import { successSuffix } from "@/lib/inference/provenance"
 import { canCancel, progressOf, queueWord, statusWord, type RunState } from "@/lib/inference/run-machine"
 
@@ -28,6 +29,8 @@ export function JobProgress({ state, onCancel, onRetry }: Props) {
   const active = !["succeeded", "failed", "canceled"].includes(job.status)
   const showCancel = canCancel(job.status) && !state.cancelRequested
   const queue = queueWord(job)
+  const attempt = attemptWord(job.attempt, job.restarted)
+  const silent = silentWord(job.status, job.silentSeconds)
   // 성공인데 출처가 real 이 아니면 그냥 성공으로 읽히지 않게 한다. 결과를 읽기 전(값 없음)에는 붙이지 않는다.
   const suffix = job.status === "succeeded" && state.provenance !== null ? successSuffix(state.provenance) : null
 
@@ -53,6 +56,17 @@ export function JobProgress({ state, onCancel, onRetry }: Props) {
           </Button>
         ) : null}
       </div>
+
+      {attempt ? (
+        <p className="text-sm" role="status" data-testid="job-restart">
+          {attempt}
+        </p>
+      ) : null}
+      {silent ? (
+        <p className="text-sm text-muted-foreground" role="status" data-testid="job-silent">
+          {silent}
+        </p>
+      ) : null}
 
       {prog ? (
         <div className="flex flex-col gap-1">

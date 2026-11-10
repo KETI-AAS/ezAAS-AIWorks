@@ -65,6 +65,9 @@ export function toJobInfo(id: number, body: JobBody): JobInfo {
     processed: num(body.processed),
     total: num(body.total),
     queuePosition: num(body.queue_position),
+    attempt: num(body.attempt),
+    restarted: body.restarted === true,
+    silentSeconds: num(body.silent_seconds),
     error:
       code || body.error?.message
         ? { code: code ?? "job.failed", message: body.error?.message || messageForError(code, 500) }
@@ -383,6 +386,9 @@ export function useInferenceRun(
         processed: num(d.processed),
         total: num(d.total),
         queuePosition: num(d.queue_position),
+        attempt: num(d.attempt),
+        restarted: d.restarted === true,
+        silentSeconds: num(d.silent_seconds),
       })
     })
     es.addEventListener("end", () => {
