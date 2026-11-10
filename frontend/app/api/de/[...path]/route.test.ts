@@ -179,3 +179,43 @@ test("상한 안의 본문은 그대로 DE 로 넘어간다", async () => {
   const sent = fetchMock.mock.calls[0][1].body as Uint8Array
   expect(new TextDecoder().decode(sent)).toBe(payload)
 })
+
+test("학습 다섯 경로는 DE 로 그대로 넘어가고(쿼리 · 본문 · 요청 키 보존), 그 밖의 짝은 막는다", async () => {
+  // 못 보는 것: 실제 엔진의 응답 모양(끝 시험이 본다).
+  fetchMock.mockImplementation(async () => Response.json({}))
+  const pass: [typeof GET, string, string, string?][] = [
+    [GET, "train-algorithms", "GET"],
+    [GET, "ai-ready-datasets?limit=200", "GET"],
+    [GET, "train-runs/9", "GET"],
+    [GET, "train-runs/9/events", "GET"],
+    [POST, "train-runs", "POST", '{"algorithm":"catboost"}'],
+  ]
+  for (const [fn, p, m, body] of pass) {
+    const res = await fn(
+      new Request(`http://x/api/de/${p}`, { method: m, body, headers: { "Idempotency-Key": "k-1" } }),
+      ctx(p.split("?")[0]),
+    )
+    expect(res.status).toBe(200)
+  }
+  expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+    "http://de.test:8000/train-algorithms",
+    "http://de.test:8000/ai-ready-datasets?limit=200",
+    "http://de.test:8000/train-runs/9",
+    "http://de.test:8000/train-runs/9/events",
+    "http://de.test:8000/train-runs",
+  ])
+  const last = fetchMock.mock.calls[4][1]
+  expect((last.headers as Headers).get("idempotency-key")).toBe("k-1")
+  expect(new TextDecoder().decode(last.body)).toBe('{"algorithm":"catboost"}')
+  fetchMock.mockClear()
+  for (const [fn, p, m] of [
+    [POST, "train-algorithms", "POST"],
+    [GET, "train-runs", "GET"],
+    [POST, "ai-ready-datasets", "POST"],
+    [GET, "train-runs/x", "GET"],
+  ] as const) {
+    const res = await fn(new Request(`http://x/api/de/${p}`, { method: m }), ctx(p))
+    expect((await res.json()).error.code).toBe("relay.not_allowed")
+  }
+  expect(fetchMock).not.toHaveBeenCalled()
+})

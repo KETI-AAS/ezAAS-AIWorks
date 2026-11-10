@@ -297,3 +297,72 @@ export function listJobs(opts: JobListQuery = {}) {
 }
 
 export const cancelTrainRun = (id: number) => call<JobBody>(`train-runs/${id}/cancel`, { method: "POST" })
+
+// 학습 넣기(계약 6장). 본문 칸 이름은 엔진 요청 본문 그대로다.
+export type TrainParam = {
+  name: string
+  type: "int" | "float" | "choice"
+  default: number | string
+  minimum?: number | null
+  maximum?: number | null
+  choices?: string[] | null
+}
+export type TrainAlgorithm = {
+  algorithm: string
+  framework: string
+  problem_types: string[]
+  params: TrainParam[]
+}
+export type TrainAlgorithmList = { algorithms: TrainAlgorithm[] }
+export type TrainRunBody = {
+  aas_composition_id: number
+  ai_ready_dataset_id: number
+  algorithm: string
+  hyperparameters: Record<string, number | string>
+  target_name: string
+  problem_type: string
+  split: {
+    method: string
+    time_column?: string
+    train_ratio: number
+    valid_ratio: number
+    test_ratio: number
+    random_seed: number | null
+  }
+  requested_gpus: number
+  validation: { metric: string; threshold: number } | null
+}
+export type ReadyDatasetItem = {
+  ai_ready_dataset_id: number
+  dataset_build_id: number
+  name: string
+  version: string
+  format: string
+  record_count: number
+  column_count: number
+  size_bytes: number
+  created_at: string
+}
+export type ReadyDatasetPage = { items: ReadyDatasetItem[]; next_before: number | string | null }
+
+export const listTrainAlgorithms = () => call<TrainAlgorithmList>("train-algorithms")
+
+export function listReadyDatasets(opts: { limit?: number; before?: number | string | null } = {}) {
+  const q = new URLSearchParams()
+  if (opts.limit) q.set("limit", String(opts.limit))
+  if (opts.before) q.set("before", String(opts.before))
+  const qs = q.toString()
+  return call<ReadyDatasetPage>(`ai-ready-datasets${qs ? `?${qs}` : ""}`)
+}
+
+// Idempotency-Key 는 넣기를 누를 때마다 하나.
+export const submitTrainRun = (body: TrainRunBody, idempotencyKey: string) =>
+  call<PredictAccepted>("train-runs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(body),
+  })
+
+export const getTrainRun = (id: number) => call<JobBody>(`train-runs/${id}`)
+export const trainRunEventsUrl = (id: number) => `${BASE}/train-runs/${id}/events`
+export const getInputContract = (versionId: number) => call<InputContractView>(`model-versions/${versionId}/input-contract`)
