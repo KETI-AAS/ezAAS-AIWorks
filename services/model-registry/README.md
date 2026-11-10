@@ -15,8 +15,11 @@
 | `app/dataset.py` | AIDataset 서브모델 → 데이터셋 행 값(`extract`), 내용 해시. 못 쓰면 알림 낱말 |
 | `app/annotation.py` | annotation 표(CSV)의 `role=Y` 한 행 → 타깃 행(`read_target`). 문제는 알림 낱말 |
 | `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`) - 데이터셋과 그 판, 짝을 그 데이터셋으로. psycopg 는 이 파일에만 |
-| `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. psycopg 는 `db.py` 와 이 파일에만 |
-| `app/de.py` | DE 띄우기 준비 부르기(`prepare`). httpx 는 이 파일에만. 던지지 않고 `PrepareResult` 로 돌려준다 |
+| `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 행마다 그 판 학습 계약이 메타에 있나(`has_train_contract`). psycopg 는 `db.py` · `db_contract.py` 와 이 파일에만 |
+| `app/db_contract.py` | 학습 계약 거울 쓰기 · 지우기(`write_train_contract` · `clear_train_contract`) - 짝 → 데이터셋 → 현재 판의 `metadata.aiworks_train_contract["<판 번호>"]`. 판 다시 쓰기 · 새 판 넣기 때 계약 지키기 |
+| `app/de.py` | DE 띄우기 준비 부르기(`prepare`) · 판 상태 · 학습 계약 읽기. httpx 는 이 파일에만. 던지지 않고 결과 꼴로 돌려준다 |
+| `app/train_contract.py` | 학습 계약 맞추기 순서(`sync_one`) · 읽기 때 게으른 맞추기(`fill_missing`) · 쓸 값 검사(`check_form`). 어댑터는 인자로 받는다 |
+| `app/sync_train_contracts.py` | 전부 맞추기 명령(`uv run python -m app.sync_train_contracts`) |
 | `app/register.py` | 등록 순서 · AASX 검사 한 곳(`read_aas`, 등록과 올리기가 같이 부른다) · 올리기(`upload_aasx`). 어댑터를 `Deps` 로 받는다. FastAPI 를 모른다 |
 | `app/main.py` | 경로 · 머리글 읽기 · 본문 흘리기 · 오류 → `{"error":{...}}` 바꾸기 |
 | `tests/` | 단위 시험 |
@@ -50,7 +53,8 @@
 | `GET /model-registrations/{version_id}` | 판 하나(행 꼴은 아래). 번호가 양의 정수가 아니면 400 `bad_request`, 없으면 404 `not_found` | 200 |
 | `POST /aasx-uploads` | 본문 = AASX 그대로(raw). 등록과 같은 검사를 하고 통과하면 저장소에만 올린다(행 없음) | 201 |
 | `POST /model-registrations` | 본문 = 모델 묶음 zip 그대로. 등록 한 번 | 201 |
-| `POST /model-registrations/{version_id}/prepare` | DE 띄우기 준비를 다시 부른다 | 202(DE 응답 그대로) |
+| `POST /model-registrations/{version_id}/prepare` | DE 띄우기 준비를 다시 부른다. DE 가 받으면 그 판의 학습 계약 거울을 지운다(판정 뒤 다시 채움) | 202(DE 응답 그대로) |
+| `POST /model-registrations/{version_id}/train-contract` | 그 판의 학습 계약을 엔진에서 읽어 데이터셋 판 메타에 맞춰 쓴다(아래 「학습 계약 거울」). `X-Actor-User-Id` 필요. 올린 판이 아니면 404 `not_found`. 응답 `{"ai_model_version_id","status","notice"}` | 200 |
 
 DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE 의 오류 본문을 그대로 돌려준다.
 
@@ -91,10 +95,22 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 {"ai_model_version_id", "ai_model_id", "name", "task_type", "created_at"(model_version 의 ISO 8601),
  "aas_composition_id", "aas_identifier", "aas_version_label",
  "dataset": {"ai_dataset_id", "name", "product_aas_identifier", "undecided",
-             "current_aid_version_id"|null, "current_version"|null}}
+             "current_aid_version_id"|null, "current_version"|null},
+ "train_contract": {"present", "notice"|null}}
 ```
 
 짝 · AAS 가 없는 판(엔진 학습이 만든 판 등)과 지운 모델의 판은 나오지 않는다. 한 모델에 짝이 여럿이면 가장 나중 짝 하나만 쓴다. `undecided` 는 데이터셋이 「미정」 데이터셋인가. `dataset.current_*` 는 짝이 가리키는 **데이터셋의 지금 판**이다(짝은 판이 아니라 데이터셋을 가리킨다).
+
+### 학습 계약 거울
+
+ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 읽도록, 엔진 `GET /model-versions/{id}/train-contract` 응답의 `metadata_form` 을 그 판 짝의 데이터셋 **현재 판** `dataset_version.metadata.aiworks_train_contract["<판 번호>"]` 에 그대로 옮겨 쓴다. 값은 다시 짜지 않고, `params`(알고리즘 일반 기본값) · 원래 설정값 · 가중치는 쓰지 않는다.
+
+- **쓰는 조건**: 엔진 준비 잡이 끝났고(succeeded · failed) 계약 출처가 `real` 이고 `metadata_form` 이 있고 검사(`check_form`)를 통과할 때. 같은 값이면 쓰지 않는다(`unchanged`). 학습할 수 없는 판도 엔진이 준 `trainable` · `reason` 그대로 쓴다.
+- **맞추는 때 셋**: ① 올리기 결과 화면이 준비 잡 끝을 보면 `POST .../train-contract` ② 목록 · 한 건 읽기에서 계약이 없는 행만 그 자리에서 맞춘다(게으른 맞추기, 한 번 읽기에 2초 상한, 넘으면 다음 읽기로) ③ 전부 맞추기 명령.
+- **읽기는 막지 않는다**: 맞추기가 실패해도 읽기 응답은 같은 행 · 200 이다. 행의 `train_contract.notice` 와 로그에 낱말만 남긴다.
+- **다시 준비**: DE 가 다시 준비를 받으면 그 판 열쇠를 지운다. 판정이 끝난 뒤 첫 맞추기가 다시 채운다. 엔진 API 로 바로 다시 준비한 판은 명령으로 맞춘다.
+- **계약 지키기**: 같은 해시로 판을 다시 쓰거나 새 판이 현재 판이 될 때 앞 판들의 계약 사전을 옮겨 적는다(같은 판 번호는 지금 현재 판 것이 이긴다). AAS `MetaData` 맨 위에 `aiworks_train_contract` 요소가 있으면 등록을 422 `reserved_key` 로 거절한다.
+- **알림 낱말**(`train_contract.<낱말>`): `engine_unreachable` 엔진에 닿지 못함 · `engine_rejected` 엔진이 다른 상태로 답함 · `version_not_found` 엔진에 그 판이 없음 · `not_real` 판정 출처가 real 이 아님 · `engine_no_form` 엔진 응답에 `metadata_form` 이 없음(옛 엔진) · `form_invalid` 쓸 값 검사 실패 · `no_dataset` 미정 데이터셋이거나 현재 판이 없음 · `deferred` 읽기의 시간 상한으로 미룸 · `db_error` DB 쓰기 실패 · `sync_failed` 위 낱말로 못 가른 예외(형 이름은 로그에만).
 
 ### 올리기 순서 (`POST /aasx-uploads`)
 
@@ -160,6 +176,12 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 cd services/model-registry
 uv sync
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8102
+```
+
+전부 맞추기(올린 판마다 학습 계약 거울을 엔진과 맞춤 · `REGISTRY_DB_URL` 필수 · `REGISTRY_DE_URL` 기본 `http://127.0.0.1:8000`):
+
+```
+uv run python -m app.sync_train_contracts --limit 200
 ```
 
 ## 시험
