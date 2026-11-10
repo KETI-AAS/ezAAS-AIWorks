@@ -85,3 +85,31 @@ def test_미정_데이터셋_판은_no_dataset(db_url, actor_id):
     assert write_train_contract(db_url, 999999, FORM) == "no_dataset"
     assert get_registration(db_url, ids.ai_model_version_id)["has_train_contract"] is False
 
+
+
+def test_동시에_둘이_같은_계약을_쓰면_한_번만_쓰고_다른_하나는_unchanged(db_url, conn, actor_id):
+    # 행 잠금을 쥔 채 둘을 들여보내 겹치게 한다 — 기다린 쪽은 잠금이 풀린 뒤 새 행으로 조건을 다시 본다(READ COMMITTED).
+    import threading
+    import time
+
+    import psycopg
+
+    ids = _register(db_url, actor_id, dataset=_ds())
+    results: list[str] = []
+    with psycopg.connect(db_url, connect_timeout=5) as holder:
+        holder.execute("SELECT 1 FROM dataset_version WHERE aid_version_id=%s FOR UPDATE", (ids.aid_version_id,))
+        workers = [threading.Thread(target=lambda: results.append(
+            write_train_contract(db_url, ids.ai_model_version_id, FORM))) for _ in range(2)]
+        for w in workers:
+            w.start()
+        waiting, deadline = 0, time.monotonic() + 3
+        while waiting < 2 and time.monotonic() < deadline:  # 둘 다 잠금 앞에서 기다릴 때까지
+            waiting = conn.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
+            ).fetchone()[0]
+        assert waiting == 2, f"두 쓰기가 잠금 앞에서 겹치지 않았다(기다린 수 {waiting})"
+        holder.commit()  # 잠금을 푼다
+    for w in workers:
+        w.join(timeout=5)
+    assert sorted(results) == ["unchanged", "written"], (results, waiting)
+    assert _meta(conn, ids.aid_version_id)[KEY] == {str(ids.ai_model_version_id): FORM}

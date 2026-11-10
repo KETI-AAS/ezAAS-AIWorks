@@ -110,6 +110,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 - **읽기는 막지 않는다**: 맞추기가 실패해도 읽기 응답은 같은 행 · 200 이다. 행의 `train_contract.notice` 와 로그에 낱말만 남긴다.
 - **다시 준비**: DE 가 다시 준비를 받으면 그 판 열쇠를 지운다. 판정이 끝난 뒤 첫 맞추기가 다시 채운다. 엔진 API 로 바로 다시 준비한 판은 명령으로 맞춘다.
 - **계약 지키기**: 같은 해시로 판을 다시 쓰거나 새 판이 현재 판이 될 때 앞 판들의 계약 사전을 옮겨 적는다(같은 판 번호는 지금 현재 판 것이 이긴다). AAS `MetaData` 맨 위에 `aiworks_train_contract` 요소가 있으면 등록을 422 `reserved_key` 로 거절한다.
+- **동시에 쓰면**: 같은 판 계약을 둘이 함께 쓰면 행 잠금으로 하나만 쓰고 다른 하나는 `unchanged`(PG 시험이 겹침을 만들어 본다). 같은 데이터셋에 새 판을 넣는 등록과 게으른 맞추기가 겹치면 맞추기가 앞 판에 쓸 수 있다 — 새 현재 판에 그 판 열쇠가 없으므로 다음 읽기가 다시 채운다.
 - **알림 낱말**(`train_contract.<낱말>`): `engine_unreachable` 엔진에 닿지 못함 · `engine_rejected` 엔진이 다른 상태로 답함 · `version_not_found` 엔진에 그 판이 없음 · `not_real` 판정 출처가 real 이 아님 · `engine_no_form` 엔진 응답에 `metadata_form` 이 없음(옛 엔진) · `form_invalid` 쓸 값 검사 실패 · `no_dataset` 미정 데이터셋이거나 현재 판이 없음 · `deferred` 읽기의 시간 상한으로 미룸 · `db_error` DB 쓰기 실패 · `sync_failed` 위 낱말로 못 가른 예외(형 이름은 로그에만).
 
 ### 올리기 순서 (`POST /aasx-uploads`)
