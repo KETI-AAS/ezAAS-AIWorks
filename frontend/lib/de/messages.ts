@@ -44,6 +44,8 @@ const BY_CODE: Record<string, string> = {
   "inference.user_job_active": "이미 진행 중인 큰 추론이 있다. 끝난 뒤 다시 넣는다.",
   "job.idempotency_key_reused": "같은 요청 키를 다른 모델에 썼다. 새로 시도한다.",
   "inference.result_not_found": "그 결과 번호는 DE 에 없다.",
+  "inference.result_file_missing": "이 결과는 파일이 아니라 본문으로 저장돼 있다.",
+  "inference.result_file_gone": "결과 파일이 정리됐거나 저장소에 없어 받을 수 없다.",
   "request.too_large": "입력이 너무 크다(25 MB 초과). 나눠서 보낸다.",
   "inference.result_missing": "추론은 끝났는데 결과가 없다.",
   "inference.input_mismatch": "입력 파일이 저장소에 없거나 내용이 달라졌다. 다시 올린다.",

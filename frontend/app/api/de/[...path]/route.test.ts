@@ -60,6 +60,24 @@ test("브라우저의 X-Actor-User-Id 를 버리고 서버값을 붙이며, 허�
   expect(h.get("cookie")).toBeNull()
 })
 
+// 가짜 fetch 라 중계가 몸통 바이트와 머리글을 그대로 넘기는 것만 본다(실제 엔진 응답은 끝 시험이 본다).
+test("결과 파일 내려받기는 허용되고 몸통 바이트와 해시 · 길이 · 파일 이름 머리글이 그대로 넘어온다", async () => {
+  const bytes = new TextEncoder().encode('[{"가":1},2]')
+  const headers = {
+    "Content-Type": "application/json",
+    "Content-Length": String(bytes.length),
+    "X-Content-SHA256": "ab".repeat(32),
+    "Content-Disposition": 'attachment; filename="inference-result-5.json"',
+    "Cache-Control": "no-store",
+  }
+  fetchMock.mockResolvedValue(new Response(bytes, { status: 200, headers }))
+  const res = await GET(new Request("http://x/api/de/inference-results/5/file"), ctx("inference-results/5/file"))
+  expect(fetchMock.mock.calls[0][0]).toBe("http://de.test:8000/inference-results/5/file")
+  expect(res.status).toBe(200)
+  expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes)
+  for (const [k, v] of Object.entries(headers)) expect(res.headers.get(k), k).toBe(v)
+})
+
 test("서버값이 없으면 브라우저 값도 붙이지 않는다", async () => {
   vi.stubEnv("DE_DEV_ACTOR_USER_ID", "")
   fetchMock.mockResolvedValue(Response.json({}))
