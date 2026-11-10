@@ -4,5 +4,12 @@ export const SAMPLE_NOTES: Record<string, string> = {
 }
 
 // 서버가 읽은 시험 데이터와 설명을 화면에 넘기는 모양.
-// missing 이 있으면 견본 열이 명세와 달라 rows 는 비어 있다.
-export type SampleRows = { rows: Record<string, string>[]; note: string; missing?: string[] }
+// missing · wrongType 이 있으면 견본이 명세와 달라 rows 는 비어 있다.
+// unavailable 이 있으면 불러올 견본 자체가 없다(까닭 글). 화면은 꺼진 단추와 까닭을 보인다.
+export type SampleRows = {
+  rows: Record<string, string>[]
+  note: string
+  missing?: string[]
+  wrongType?: string[]
+  unavailable?: string
+}

@@ -1,5 +1,5 @@
 # GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
-# · POST /model-registrations/{id}/train-contract. HTTP 만 안다.
+# · POST /model-registrations/{id}/train-contract · GET /model-registrations/{id}/reference-input. HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
 import hashlib
 import logging
@@ -16,9 +16,10 @@ from fastapi.responses import JSONResponse
 from . import db, db_contract, db_read, de
 from .errors import RegistrationError
 from .hub import make_hub
+from .reference_input import INPUT_FILE, READY, UNREADABLE, read_for_version
 from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, upload_aasx
 from .settings import Settings, load_settings
-from .store import ObjectStore
+from .store import ObjectStore, StoreUnavailable
 from .train_contract import fill_missing, sync_one
 
 log = logging.getLogger("model-registry")
@@ -52,6 +53,7 @@ def get_deps() -> Deps:
             read_train_contract=lambda version_id: de.train_contract(s.de_url, version_id, _ENGINE_READ_TIMEOUT),
             write_train_contract=lambda version_id, form: db_contract.write_train_contract(s.db_url, version_id, form),
             clear_train_contract=lambda version_id: db_contract.clear_train_contract(s.db_url, version_id),
+            bundle_ref=lambda version_id: db_read.bundle_ref(s.db_url, version_id),
         )
     return _state["deps"]
 
@@ -261,3 +263,28 @@ async def post_train_contract(version_id: str, request: Request):
         raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
     out = await run_in_threadpool(_syncer(deps), vid)
     return {"ai_model_version_id": vid, "status": out.status, "notice": out.notice}
+
+
+@app.get("/model-registrations/{version_id}/reference-input")
+async def get_reference_input(version_id: str, request: Request):
+    """올린 묶음 안의 reference/input.json 을 범위 읽기로 읽어 엔진과 같은 규칙으로 거른다(줄 값은 로그에 남기지 않는다)."""
+    _actor(request)
+    if not version_id.isdigit() or int(version_id) <= 0:
+        raise _bad_request("모델 판 번호는 양의 정수여야 한다")
+    deps = get_deps()
+    vid = int(version_id)
+    if await run_in_threadpool(deps.get_registration, vid) is None:
+        raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
+    try:
+        out = await run_in_threadpool(
+            read_for_version, vid, bundle_ref=deps.bundle_ref, open_object=deps.store.open_ranged, bucket=deps.bucket
+        )
+    except StoreUnavailable as e:
+        log.error("기준 입력 읽기 중 저장소 오류: %s", str(e))
+        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True) from None
+    body: dict = {"ai_model_version_id": vid, "state": out.state, "file": INPUT_FILE}
+    if out.state == READY:
+        body["rows"] = out.rows
+    elif out.state == UNREADABLE:
+        body["reason"] = out.reason
+    return body

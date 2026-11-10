@@ -1,4 +1,4 @@
-// 서버 전용. 등록 서비스의 읽기 경로 둘을 부른다. 닿지 못하거나 꼴이 틀리면 지어내지 않고 unreachable / error 로 답한다.
+// 서버 전용. 등록 서비스의 읽기 경로 셋을 부른다. 닿지 못하거나 꼴이 틀리면 지어내지 않고 unreachable / error 로 답한다.
 import { deDevActorUserId } from "@/lib/de/config"
 
 import { registryModelRegistryUrl } from "./model-registry-config"
@@ -29,6 +29,14 @@ export type RegistrationsResult =
   | { kind: "error"; code: string; message: string }
 export type RegistrationResult =
   | { kind: "ok"; item: RegistrationRow }
+  | { kind: "not_found" }
+  | { kind: "unreachable" }
+  | { kind: "error"; code: string; message: string }
+
+export type ReferenceInputResult =
+  | { kind: "ready"; rows: unknown[] }
+  | { kind: "missing" }
+  | { kind: "unreadable"; reason: string }
   | { kind: "not_found" }
   | { kind: "unreachable" }
   | { kind: "error"; code: string; message: string }
@@ -120,4 +128,18 @@ export async function getRegistration(versionId: number): Promise<RegistrationRe
   if (r.status !== 200) return errorOf(r.status, r.body)
   const row = parseRow(r.body)
   return row ? { kind: "ok", item: row } : bad("행 칸이 맞지 않다")
+}
+
+// 묶음의 기준 입력(reference/input.json). 없거나 못 읽는 것은 오류가 아니라 상태로 받는다.
+export async function getReferenceInput(versionId: number): Promise<ReferenceInputResult> {
+  const r = await get(`/model-registrations/${encodeURIComponent(String(versionId))}/reference-input`)
+  if (!r) return { kind: "unreachable" }
+  if (r.status === 404) return { kind: "not_found" }
+  if (r.status !== 200) return errorOf(r.status, r.body)
+  const b = r.body as { state?: unknown; rows?: unknown; reason?: unknown } | null
+  if (!b || typeof b !== "object") return bad("기준 입력 본문이 객체가 아니다")
+  if (b.state === "missing") return { kind: "missing" }
+  if (b.state === "unreadable") return { kind: "unreadable", reason: typeof b.reason === "string" ? b.reason : "unknown" }
+  if (b.state === "ready") return Array.isArray(b.rows) ? { kind: "ready", rows: b.rows } : bad("rows 가 배열이 아니다")
+  return bad("state 를 알 수 없다")
 }

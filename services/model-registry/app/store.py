@@ -1,5 +1,8 @@
 # input-files/app/store.py 와 같은 꼴에 오류만 StoreUnavailable 로 바꿨다. boto3 는 이 파일에서만 import 한다.
 # 객체 저장소(S3 호환) 접근. path 스타일 + s3v4. 버킷은 첫 사용 때 한 번 확인한다.
+import io
+from typing import Any, BinaryIO
+
 import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
@@ -14,11 +17,54 @@ class StoreUnavailable(Exception):
     """
 
 
+_NOT_FOUND = ("404", "NoSuchKey", "NotFound")
+
+
+class _RangedObject(io.RawIOBase):
+    """객체를 통째로 받지 않고 읽는 자리만 범위 GET 으로 받는 읽기 전용 파일 꼴(zipfile 이 뒤쪽 목차부터 읽는다)."""
+
+    def __init__(self, client: Any, bucket: str, key: str, size: int) -> None:
+        super().__init__()
+        self._c, self._bucket, self._key, self._size, self._pos = client, bucket, key, size, 0
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self._pos
+
+    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        base = {io.SEEK_SET: 0, io.SEEK_CUR: self._pos, io.SEEK_END: self._size}.get(whence)
+        if base is None:
+            raise ValueError("whence")
+        self._pos = max(0, base + offset)
+        return self._pos
+
+    def readinto(self, b: Any) -> int:
+        want = min(len(b), self._size - self._pos)
+        if want <= 0:
+            return 0
+        end = self._pos + want - 1
+        try:
+            body = self._c.get_object(Bucket=self._bucket, Key=self._key, Range=f"bytes={self._pos}-{end}")["Body"]
+            data = body.read()
+        except (ClientError, BotoCoreError, OSError) as e:
+            raise StoreUnavailable(type(e).__name__) from None
+        data = data[:want]
+        b[: len(data)] = data
+        self._pos += len(data)
+        return len(data)
+
+
 class ObjectStore:
-    def __init__(self, s: Settings):
+    def __init__(self, s: Settings, client: Any = None):
+        """client 가 주어지면 boto3 클라이언트를 만들지 않고 그것을 쓴다(시험용)."""
         self._bucket = s.bucket
         self._ready = False
-        self._c = boto3.client(
+        self._c = client if client is not None else boto3.client(
             "s3",
             endpoint_url=s.s3_endpoint,
             aws_access_key_id=s.s3_access_key,
@@ -81,3 +127,16 @@ class ObjectStore:
             raise StoreUnavailable(type(e).__name__) from None
         except (BotoCoreError, OSError) as e:
             raise StoreUnavailable(type(e).__name__) from None
+
+    def open_ranged(self, key: str) -> BinaryIO | None:
+        """key 의 객체를 범위 읽기 파일로 연다(통째로 받지 않는다). 객체가 없으면 None."""
+        try:
+            self.ensure_bucket()
+            size = int(self._c.head_object(Bucket=self._bucket, Key=key)["ContentLength"])
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in _NOT_FOUND:
+                return None
+            raise StoreUnavailable(type(e).__name__) from None
+        except (BotoCoreError, OSError) as e:
+            raise StoreUnavailable(type(e).__name__) from None
+        return io.BufferedReader(_RangedObject(self._c, self._bucket, key, size), buffer_size=65536)  # type: ignore[return-value]

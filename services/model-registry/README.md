@@ -8,14 +8,15 @@
 |---|---|
 | `app/settings.py` | 환경 변수만 읽는다. 필수 값이 없으면 변수 이름만 대고 시작을 멈춘다 |
 | `app/errors.py` | `RegistrationError(status, code, message, retryable)` |
-| `app/store.py` | 객체 저장소(S3 호환). 있나 · 올리기 · 받기(`download`). input-files 와 같은 꼴 |
+| `app/store.py` | 객체 저장소(S3 호환). 있나 · 올리기 · 받기(`download`) · 범위 읽기로 열기(`open_ranged`). input-files 와 같은 꼴 |
 | `app/hub.py` | Hub 경계. `HubClient` 규약, 접속 정보가 없으면 `UnconfiguredHub` 가 실패 |
 | `app/aasx.py` | AASX → AAS JSON(`read_environment`). zip 을 디스크에 풀지 않고, 원본 AAS 를 고치지 않는다. 셸의 administration 판 → `version_label`. `File` 값이 가리키는 패키지 안 파일 하나를 메모리로(`read_supplementary`) |
 | `app/nameplate.py` | 서브모델 찾기(`find_submodel`: semanticId 먼저, 그다음 idShort 목록), 명판 일곱 컬렉션 → 일곱 칸(`extract`), URIOfTheProduct(`product_uri`) |
+| `app/reference_input.py` | 묶음 zip 의 `reference/input.json` 읽기 · 거르기(`read_from_zip` · `read_for_version`). 규칙은 엔진 `prep/reference.py`(2b0c7a2)와 같다. 순수 |
 | `app/dataset.py` | AIDataset 서브모델 → 데이터셋 행 값(`extract`), 내용 해시. 못 쓰면 알림 낱말 |
 | `app/annotation.py` | annotation 표(CSV)의 `role=Y` 한 행 → 타깃 행(`read_target`). 문제는 알림 낱말 |
 | `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`) - 데이터셋과 그 판, 짝을 그 데이터셋으로. psycopg 는 이 파일에만 |
-| `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 행마다 그 판 학습 계약이 메타에 있나(`has_train_contract`). psycopg 는 `db.py` · `db_contract.py` 와 이 파일에만 |
+| `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) · 묶음 객체 (버킷, 키)(`bundle_ref`) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 행마다 그 판 학습 계약이 메타에 있나(`has_train_contract`). psycopg 는 `db.py` · `db_contract.py` 와 이 파일에만 |
 | `app/db_contract.py` | 학습 계약 거울 쓰기 · 지우기(`write_train_contract` · `clear_train_contract`) - 짝 → 데이터셋 → 현재 판의 `metadata.aiworks_train_contract["<판 번호>"]`. 판 다시 쓰기 · 새 판 넣기 때 계약 지키기 |
 | `app/de.py` | DE 띄우기 준비 부르기(`prepare`) · 판 상태 · 학습 계약 읽기. httpx 는 이 파일에만. 던지지 않고 결과 꼴로 돌려준다 |
 | `app/train_contract.py` | 학습 계약 맞추기 순서(`sync_one`) · 읽기 때 게으른 맞추기(`fill_missing`) · 쓸 값 검사(`check_form`). 어댑터는 인자로 받는다 |
@@ -51,6 +52,7 @@
 | `GET /health` | 살아 있는지 | 200 |
 | `GET /model-registrations?limit=<n>` | 올린 판 목록, `ai_model_version_id` 큰 것부터. `X-Actor-User-Id` 필요(DB 확인은 안 함). limit 1~200 정수, 기본 50, 아니면 400 `bad_request`. 응답 `{"items":[행…]}` | 200 |
 | `GET /model-registrations/{version_id}` | 판 하나(행 꼴은 아래). 번호가 양의 정수가 아니면 400 `bad_request`, 없으면 404 `not_found` | 200 |
+| `GET /model-registrations/{version_id}/reference-input` | 올린 묶음 zip 안의 `reference/input.json` 을 범위 읽기로 읽어 엔진(`prep/reference.py`, 2b0c7a2)과 같은 규칙으로 거른다. 번호 검사 · 없는 판 404 는 한 건 읽기와 같다. 저장소에 닿지 못하면 503 `store_unavailable` | 200 |
 | `POST /aasx-uploads` | 본문 = AASX 그대로(raw). 등록과 같은 검사를 하고 통과하면 저장소에만 올린다(행 없음) | 201 |
 | `POST /model-registrations` | 본문 = 모델 묶음 zip 그대로. 등록 한 번 | 201 |
 | `POST /model-registrations/{version_id}/prepare` | DE 띄우기 준비를 다시 부른다. DE 가 받으면 그 판의 학습 계약 거울을 지운다(판정 뒤 다시 채움) | 202(DE 응답 그대로) |
@@ -88,6 +90,28 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 `ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `dataset`(`{ai_dataset_id, aid_version_id, name, version, reused, notes}` - `version` 은 DB 에 실제로 적힌 판 이름이다: 같은 판 이름이 이미 있으면 `-<해시 12>` 가 붙는다. `notes` 는 알림 낱말).
 
 `prepare_error` 는 행이 이미 써진 뒤 DE 준비가 실패했다는 뜻이다. 행은 남는다. `code` 가 `registration.de_unreachable` 이면 DE 에 닿지 못한 것(`status` 는 null), `registration.de_rejected` 이면 DE 가 202 가 아닌 `status` 로 답한 것이다. 둘 다 다시 부르기 경로로 재시도한다.
+
+### 응답 200 (`GET .../reference-input`)
+
+`{"ai_model_version_id", "state", "file": "reference/input.json"}` + `ready` 면 `rows`(파일의 줄 목록 그대로), `unreadable` 이면 `reason`. 줄 값은 로그에 남기지 않는다. 오류 코드는 새로 만들지 않는다.
+
+| state | 뜻 |
+|---|---|
+| `ready` | 파일이 있고 규칙을 통과함 |
+| `missing` | 묶음에 그 이름의 항목이 없음 |
+| `unreadable` | 읽었으나 못 씀 — `reason` 은 아래 일곱 낱말 중 하나(엔진의 `reference_unreadable` 은 파일 읽기 오류 낱말인데, 여기서는 그 경우가 저장소 오류 503 이거나 `bundle_unreadable` 이라 쓰지 않는다) |
+
+| reason | 뜻 |
+|---|---|
+| `reference_too_large` | 65,536 바이트 초과(엔진 낱말) |
+| `reference_bad_json` | UTF-8 · JSON 이 아니거나 NaN · 무한대 · 중복 열쇠(엔진 낱말) |
+| `reference_not_list` | 최상위가 목록이 아님(엔진 낱말) |
+| `reference_no_rows` | 빈 목록(엔진 낱말) |
+| `bundle_unreadable` | zip 이 깨짐 · 암호 · 모르는 압축 |
+| `bundle_not_stored` | 판에 묶음 행이 없음 · 저장소에 객체가 없음 · 버킷이 설정과 다름 |
+| `reference_duplicate` | 같은 이름 항목이 둘 이상 |
+
+묶음은 통째로 받지 않고 zip 목차와 그 항목만 범위 GET 으로 받는다. 묶음 전체 해시는 다시 재지 않는다 - 객체 키가 내용 해시이고 등록 서비스만 해시를 잰 뒤 넣기 때문이다. `output.json` 짝 맞추기는 엔진 판정이 이미 본다.
 
 ### 읽기 행 꼴 (`GET /model-registrations`)
 
