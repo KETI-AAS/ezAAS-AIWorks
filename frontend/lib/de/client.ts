@@ -400,6 +400,8 @@ export type ReadyDatasetItem = {
   format: string | null
   record_count: number | null
   column_count: number | null
+  // 데이터셋을 만든 빌드의 모델 판. 옛 엔진은 칸 자체가 없다(undefined) — null 은 엔진이 「없음」이라 답한 것이다.
+  build_ai_model_version_id?: number | null
   size_bytes: number
   created_at: string
 }
@@ -407,9 +409,10 @@ export type ReadyDatasetPage = { items: ReadyDatasetItem[]; next_before: number 
 
 export const listTrainAlgorithms = () => call<TrainAlgorithmList>("train-algorithms")
 
-export function listReadyDatasets(opts: { limit?: number; before?: number | string | null } = {}) {
+export function listReadyDatasets(opts: { limit?: number; before?: number | string | null; aiModelVersionId?: number } = {}) {
   const q = new URLSearchParams()
   if (opts.limit) q.set("limit", String(opts.limit))
+  if (opts.aiModelVersionId) q.set("ai_model_version_id", String(opts.aiModelVersionId))
   if (opts.before) q.set("before", String(opts.before))
   const qs = q.toString()
   return call<ReadyDatasetPage>(`ai-ready-datasets${qs ? `?${qs}` : ""}`)

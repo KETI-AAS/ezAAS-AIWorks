@@ -5,12 +5,55 @@ import { datasetLabel } from "@/lib/training/choices"
 
 import { CONTROL, Field } from "./train-fields"
 
-// list: 엔진이 준 목록에서 고른다. number: 목록을 받지 못해 번호로 받는다(까닭 한 줄).
-// loading 동안의 꺼진 칸은 testid 가 다르다(`train-dataset-loading`) — `train-dataset` 은 다 읽은 뒤의 한 꼴만 가리킨다.
+// 고른 모델 판으로 만든 데이터셋만 고른다. 번호를 손으로 치는 길은 없다.
+// idle: 모델 판을 아직 안 골랐다. loading 동안의 꺼진 칸은 testid 가 다르다(`train-dataset-loading`) — `train-dataset` 은 다 읽은 뒤의 목록만 가리킨다.
+// empty: 그 판으로 만든 것이 없다. blocked: 엔진이 거를 근거를 안 줬다. fail: 목록을 못 읽었다.
 export type DatasetSource =
+  | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "list"; items: ReadyDatasetItem[] }
-  | { kind: "number"; reason: string }
+  | { kind: "empty"; reason: string }
+  | { kind: "blocked"; reason: string }
+  | { kind: "fail"; message: string; code: string | null }
+
+function Body({ source, value, onChange }: { source: DatasetSource; value: string; onChange: (v: string) => void }) {
+  switch (source.kind) {
+    case "idle":
+      return <p className="text-sm text-muted-foreground">모델을 고르면 그 판으로 만든 데이터셋을 읽는다.</p>
+    case "loading":
+      return <input className={CONTROL} data-testid="train-dataset-loading" aria-busy="true" value="데이터셋 목록을 읽는 중" disabled readOnly />
+    case "list":
+      return (
+        <select className={CONTROL} data-testid="train-dataset" value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">고른다</option>
+          {source.items.map((d) => (
+            <option key={d.ai_ready_dataset_id} value={String(d.ai_ready_dataset_id)}>
+              {datasetLabel(d)}
+            </option>
+          ))}
+        </select>
+      )
+    case "empty":
+      return (
+        <p className="text-sm text-muted-foreground" data-testid="train-dataset-empty">
+          {source.reason}
+        </p>
+      )
+    case "blocked":
+      return (
+        <p className="text-sm text-destructive" data-testid="train-dataset-error">
+          {source.reason}
+        </p>
+      )
+    case "fail":
+      return (
+        <p className="text-sm text-destructive" data-testid="train-dataset-error">
+          데이터셋 목록을 읽지 못했다. {source.message}
+          {source.code && <> ({source.code})</>}
+        </p>
+      )
+  }
+}
 
 export function DatasetField({
   source,
@@ -23,29 +66,9 @@ export function DatasetField({
   onChange: (v: string) => void
   error?: string
 }) {
-  const hint = source.kind === "number" ? source.reason : source.kind === "loading" ? "데이터셋 목록을 읽는 중" : undefined
   return (
-    <Field label="데이터셋" engine="ai_ready_dataset_id" errorKey="dataset" error={error} hint={hint}>
-      {source.kind === "list" ? (
-        <select className={CONTROL} data-testid="train-dataset" value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">고른다</option>
-          {source.items.map((d) => (
-            <option key={d.ai_ready_dataset_id} value={String(d.ai_ready_dataset_id)}>
-              {datasetLabel(d)}
-            </option>
-          ))}
-        </select>
-      ) : source.kind === "loading" ? (
-        <input className={CONTROL} data-testid="train-dataset-loading" aria-busy="true" value={value} disabled readOnly />
-      ) : (
-        <input
-          className={CONTROL}
-          data-testid="train-dataset"
-          inputMode="numeric"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      )}
+    <Field label="데이터셋" engine="ai_ready_dataset_id" errorKey="dataset" error={error}>
+      <Body source={source} value={value} onChange={onChange} />
     </Field>
   )
 }

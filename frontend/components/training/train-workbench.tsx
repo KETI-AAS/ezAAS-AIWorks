@@ -17,10 +17,10 @@ import { TrainRunStatus } from "./train-run-status"
 import { LockedFields, ParamFields, SplitFields, ValidationFields } from "./train-settings-fields"
 
 export function TrainWorkbench({ models }: { models: ModelChoices }) {
-  const { algos, datasets } = useTrainLists()
   const [form, setForm] = useState<TrainForm>(EMPTY_FORM)
-  const list = useMemo<TrainAlgorithmList>(() => (algos.kind === "ok" ? algos.list : { algorithms: [] }), [algos])
   const versionId = models.rows?.find((m) => String(m.composition) === form.composition)?.versionId ?? null
+  const { algos, datasets } = useTrainLists(versionId)
+  const list = useMemo<TrainAlgorithmList>(() => (algos.kind === "ok" ? algos.list : { algorithms: [] }), [algos])
   const contract = useTrainContract(versionId)
   // 다른 판의 계약이 한 번 남아 있어도 잠그지 않는다.
   const locked = useMemo(
@@ -35,7 +35,7 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
   }, [algos, locked])
 
   const set = (patch: Partial<TrainForm>) => setForm((f) => ({ ...f, ...patch }))
-  const blocked = busy || algos.kind !== "ok" || modelBlockReason(models) !== null || locked === null
+  const blocked = busy || algos.kind !== "ok" || modelBlockReason(models) !== null || locked === null || datasets.kind !== "list"
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8 md:px-8" data-testid="train-workbench">
@@ -43,7 +43,7 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
         <h1 className="text-2xl font-semibold tracking-tight">학습 넣기</h1>
         <p className="text-sm text-muted-foreground">엔진에 학습을 넣고 상태를 본다. 칸 옆의 작은 이름은 엔진 요청 본문의 칸 이름이다.</p>
       </header>
-      <ModelPicker choices={models} value={form.composition} onChange={(v) => set({ composition: v })} error={errors.composition} />
+      <ModelPicker choices={models} value={form.composition} onChange={(v) => set({ composition: v, dataset: "" })} error={errors.composition} />
       <ModelContract state={contract} />
       <DatasetField source={datasets} value={form.dataset} onChange={(v) => set({ dataset: v })} error={errors.dataset} />
       {algos.kind === "loading" && <p className="text-sm text-muted-foreground">알고리즘 목록을 읽는 중</p>}
