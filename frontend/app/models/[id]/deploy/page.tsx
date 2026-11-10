@@ -47,11 +47,12 @@ export default async function ModelDeployPage({
   const contract = binding ? await loadContract(binding.versionId) : await loadDevSeedContract(id)
 
   // 테스트 줄: 올린 판은 묶음의 기준 입력(등록 서비스), 견본 모델은 견본 CSV. 파일 칸이 있으면 표가 없어 읽지 않는다.
-  let sampleRows: SampleRows | null = null
+  // 기준 입력을 기다리지 않고 먼저 그린다 — 그 칸만 Suspense 로 나중에(저장소가 멈춰도 화면 전체가 늦지 않게).
+  let sampleRows: Promise<SampleRows | null> | null = null
   if (contract.ok && !contract.contract.inputs.some(isFileField)) {
     const inputs = contract.contract.inputs
     sampleRows =
-      target.kind === "registered" ? await loadReferenceRows(target.binding.versionId, inputs) : await loadSampleScreenRows(id, inputs)
+      target.kind === "registered" ? loadReferenceRows(target.binding.versionId, inputs) : loadSampleScreenRows(id, inputs)
   }
 
   return (

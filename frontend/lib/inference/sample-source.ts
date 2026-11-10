@@ -34,5 +34,5 @@ export async function loadSampleScreenRows(modelId: string, inputs: InputField[]
   const loaded = await loadSampleRows(modelId, inputs)
   if (!loaded) return null
   const note = SAMPLE_NOTES[modelId] ?? ""
-  return "rows" in loaded ? { rows: loaded.rows, note } : { rows: [], note, missing: loaded.missing }
+  return "rows" in loaded ? { rows: loaded.rows, note, origin: "sample" } : { rows: [], note, origin: "sample", missing: loaded.missing }
 }

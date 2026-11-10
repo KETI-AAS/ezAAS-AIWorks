@@ -1,5 +1,7 @@
-// 가짜 fetch 로 본 것: 등록 서비스 답 → 화면 줄 · 꺼진 단추 까닭. 못 보는 것: 실제 등록 서비스 응답 꼴(끝 시험이 본다).
+// 가짜 fetch 로 본 것: 등록 서비스 답 → 화면 줄 · 꺼진 단추 까닭. 못 보는 것: 실제 등록 서비스 응답 꼴 · 실제 저장소 멈춤에서 화면이 먼저 뜨는가(끝 시험이 본다).
 import { afterEach, expect, test, vi } from "vitest"
+
+import { REFERENCE_TIMEOUT_MS } from "@/lib/registry/registrations"
 
 import type { InputField } from "./contract"
 import { loadReferenceRows } from "./reference-source"
@@ -10,6 +12,7 @@ const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+  vi.useRealTimers()
 })
 
 test("등록 서비스 답을 화면 줄 · 꺼진 단추 까닭으로 바꾼다", async () => {
@@ -22,6 +25,7 @@ test("등록 서비스 답을 화면 줄 · 꺼진 단추 까닭으로 바꾼다
   const ready = await loadReferenceRows(7, INPUTS)
   expect(ready.rows).toHaveLength(5)
   expect(ready.note).toContain("5줄")
+  expect(ready.origin).toBe("reference")
   expect(String(f.mock.calls[0][0])).toBe("http://reg.test/model-registrations/7/reference-input")
 
   f.mockReturnValueOnce(json({ state: "missing", file: "reference/input.json" }))
@@ -32,4 +36,19 @@ test("등록 서비스 답을 화면 줄 · 꺼진 단추 까닭으로 바꾼다
 
   f.mockRejectedValueOnce(new Error("down"))
   expect((await loadReferenceRows(7, INPUTS)).unavailable).toContain("닿지 못했다")
+
+  f.mockReturnValueOnce(json({ error: { code: "registration.store_unavailable", message: "저장소" } }, 503))
+  const down = (await loadReferenceRows(7, INPUTS)).unavailable
+  expect(down).toContain("기준 입력을 못 읽음")
+  expect(down).toContain("registration.store_unavailable")
+
+  vi.useFakeTimers()
+  f.mockImplementationOnce(
+    (_url: unknown, init: RequestInit) =>
+      new Promise((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(new Error("aborted")))),
+  )
+  const pending = loadReferenceRows(7, INPUTS)
+  await vi.advanceTimersByTimeAsync(REFERENCE_TIMEOUT_MS)
+  expect((await pending).unavailable).toContain("5초 안에 답하지 않았다")
+  expect(f.mock.calls.at(-1)?.[1].signal).toBeInstanceOf(AbortSignal)
 })

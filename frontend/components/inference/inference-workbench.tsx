@@ -38,7 +38,7 @@ export function InferenceWorkbench({
   model: Pick<Model, "id" | "name">
   binding: Binding | null
   contract: ContractResult
-  sampleRows?: SampleRows | null
+  sampleRows?: Promise<SampleRows | null> | null
 }) {
   const versionId = binding?.versionId ?? null
   const { serving, loadError, refresh, sleep } = useModelServing(versionId)

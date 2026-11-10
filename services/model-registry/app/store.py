@@ -59,25 +59,33 @@ class _RangedObject(io.RawIOBase):
         return len(data)
 
 
+def _client(s: Settings, connect: int, read: int, retries: dict[str, Any]) -> Any:
+    return boto3.client(
+        "s3",
+        endpoint_url=s.s3_endpoint,
+        aws_access_key_id=s.s3_access_key,
+        aws_secret_access_key=s.s3_secret_key,
+        region_name=s.s3_region,
+        config=Config(
+            signature_version="s3v4",
+            s3={"addressing_style": "path"},
+            connect_timeout=connect,
+            read_timeout=read,
+            retries=retries,
+        ),
+    )
+
+
 class ObjectStore:
     def __init__(self, s: Settings, client: Any = None):
         """client 가 주어지면 boto3 클라이언트를 만들지 않고 그것을 쓴다(시험용)."""
         self._bucket = s.bucket
         self._ready = False
-        self._c = client if client is not None else boto3.client(
-            "s3",
-            endpoint_url=s.s3_endpoint,
-            aws_access_key_id=s.s3_access_key,
-            aws_secret_access_key=s.s3_secret_key,
-            region_name=s.s3_region,
-            config=Config(
-                signature_version="s3v4",
-                s3={"addressing_style": "path"},
-                connect_timeout=5,
-                read_timeout=60,
-                retries={"max_attempts": 2},
-            ),
-        )
+        # 올리기 · 받기: 큰 파일이라 길게(legacy 의 max_attempts 2 = 첫 시도 + 다시 둘).
+        self._c = client if client is not None else _client(s, 5, 60, {"max_attempts": 2})
+        # 범위 읽기(기준 입력 한 칸): 연결 2초 · 읽기 2초 · 다시 시도 없음. 저장소가 멈춰도 요청 스레드를 3분 잡지 않고
+        # 약 2초 뒤 StoreUnavailable(→ 503)로 끝낸다. 화면 쪽 상한(5초)보다 짧아 화면이 까닭 낱말을 받는다.
+        self._quick = client if client is not None else _client(s, 2, 2, {"mode": "standard", "total_max_attempts": 1})
 
     def ensure_bucket(self) -> None:
         if self._ready:
@@ -129,14 +137,16 @@ class ObjectStore:
             raise StoreUnavailable(type(e).__name__) from None
 
     def open_ranged(self, key: str) -> BinaryIO | None:
-        """key 의 객체를 범위 읽기 파일로 연다(통째로 받지 않는다). 객체가 없으면 None."""
+        """key 의 객체를 범위 읽기 파일로 연다(통째로 받지 않는다). 객체가 없으면 None. 짧은 상한 클라이언트를 쓴다.
+
+        읽기만 하므로 버킷을 확인 · 만들지 않는다(ensure_bucket 의 긴 클라이언트를 타지 않게) — 버킷이 없으면 HeadObject 가 404 라 None.
+        """
         try:
-            self.ensure_bucket()
-            size = int(self._c.head_object(Bucket=self._bucket, Key=key)["ContentLength"])
+            size = int(self._quick.head_object(Bucket=self._bucket, Key=key)["ContentLength"])
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") in _NOT_FOUND:
                 return None
             raise StoreUnavailable(type(e).__name__) from None
         except (BotoCoreError, OSError) as e:
             raise StoreUnavailable(type(e).__name__) from None
-        return io.BufferedReader(_RangedObject(self._c, self._bucket, key, size), buffer_size=65536)  # type: ignore[return-value]
+        return io.BufferedReader(_RangedObject(self._quick, self._bucket, key, size), buffer_size=65536)  # type: ignore[return-value]
