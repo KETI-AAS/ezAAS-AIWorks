@@ -6,6 +6,7 @@ import { expect, test } from "vitest"
 import { checkRows } from "./checks"
 import type { InputField } from "./contract"
 import { csvToInputRows, parseCsv, toCsv } from "./csv"
+import { judgeSample } from "./sample-judge"
 
 const inputs: InputField[] = [
   { name: "a", dtype: "float", required: true },
@@ -45,13 +46,23 @@ test("깨진 CSV 는 problems 로 알린다", () => {
   expect(parseCsv("").problems.length).toBeGreaterThan(0)
 })
 
-test("csvToInputRows: 이름이 정확히 같은 칸만 쓰고 나머지는 알린다", () => {
+test("csvToInputRows · 견본 판정: 이름이 정확히 같은 칸만 쓰고 나머지는 알리며, 필수가 빠진 견본은 행을 만들지 않는다", () => {
   const p = parseCsv("a,extra,A\n1,x,9\n")
   const r = csvToInputRows(inputs, p)
   expect(r.rows).toEqual([{ a: "1", b: "", c: "" }])
   expect(r.ignoredColumns).toEqual(["extra", "A"])
   expect(r.missingRequired).toEqual(["c"])
   expect(r.missingOptional).toEqual(["b"])
+
+  // 견본 판정(judgeSample): 단위 붙은 명세 이름은 단위 없는 열에 맞추지 않고, 빠진 열만 알리며 행을 만들지 않는다.
+  const spec: InputField[] = [
+    { name: "Air temperature [K]", dtype: "float", required: true },
+    { name: "Torque [Nm]", dtype: "float", required: true },
+  ]
+  expect(judgeSample(spec, { headers: ["Air temperature [K]", "Torque"], rows: [["300", "40"]] })).toEqual({ missing: ["Torque [Nm]"] })
+  expect(judgeSample(spec, { headers: ["Air temperature [K]", "Torque [Nm]"], rows: [["300", "40"]] })).toEqual({
+    rows: [{ "Air temperature [K]": "300", "Torque [Nm]": "40" }],
+  })
 })
 
 test("toCsv: 쉼표 · 따옴표 · 줄바꿈은 따옴표로 감싼다", () => {

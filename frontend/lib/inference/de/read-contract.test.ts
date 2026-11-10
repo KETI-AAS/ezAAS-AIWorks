@@ -1,7 +1,10 @@
+// 엔진 명세 → 화면 계약. 출력 칸의 표시 종류(확률 %) · 낱값 짝짓기(answer-shape.ts)도 여기서 같이 본다 —
+// 둘 다 명세를 읽은 출력 칸에서만 쓰이므로 같은 명세로 한 번에 본다.
 import { expect, test } from "vitest"
 
 import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
-import { recordsOf } from "../answer-shape"
+import { displayKindOf, recordsOf } from "../answer-shape"
+import { formatOutput } from "../result-registry"
 import { readContractFromDe } from "./read-contract"
 
 const feat = (name: string, dtype = "float", extra: object = {}) => ({ name, dtype, is_required: true, ...extra })
@@ -31,7 +34,7 @@ const version = (over: Partial<ModelVersionStatus> = {}): ModelVersionStatus => 
 })
 const problemsOf = (r: ReturnType<typeof readContractFromDe>) => (r.ok ? [] : r.problems)
 
-test("준비된 표 명세는 같은 순서 · 같은 이름의 입력이 되고 낱값 답은 출력 이름에 짝지어진다", () => {
+test("준비된 표 명세는 같은 순서 · 같은 이름의 입력이 되고, 출력은 표시 종류(확률 %)를 싣고, 낱값 답은 출력 이름에 짝지어진다", () => {
   const r = readContractFromDe(spec(), version(), 2)
   if (!r.ok) throw new Error("ok 여야 한다")
   const c = r.contract
@@ -47,6 +50,34 @@ test("준비된 표 명세는 같은 순서 · 같은 이름의 입력이 되고
   const two = [...c.outputs, { name: "b", kind: "value" }]
   expect(recordsOf([0, 1], two, "scalar")).toEqual([0, 1])
   expect(recordsOf([0, 1], c.outputs, null)).toEqual([0, 1])
+
+  // 확률 칸: 이름이 probability 이거나 뜻에 「확률」이 들면 % 로 보이고 값은 그대로, 그 밖은 값 그대로.
+  expect(displayKindOf("probability", null)).toBe("probability")
+  expect(displayKindOf("score", "고장 확률")).toBe("probability")
+  expect(displayKindOf("machine_failure", "고장 여부 0/1")).toBe("value")
+  expect(displayKindOf("Machine failure", "Machine failure prediction (0/1)")).toBe("value")
+  expect(displayKindOf("probability_raw", null)).toBe("value")
+  // 판 50 꼴 명세: 출력 둘(machine_failure · probability). 읽은 계약이 표시 종류를 그대로 실어 나른다.
+  const pv50 = readContractFromDe(
+    spec({
+      output_contract: {
+        element: "object",
+        outputs: [
+          { name: "machine_failure", meaning: "고장 여부(0/1)" },
+          { name: "probability", meaning: "고장 확률" },
+        ],
+      },
+    }),
+    null,
+    50,
+  )
+  if (!pv50.ok) throw new Error("ok 여야 한다")
+  expect(pv50.contract.outputs.map((o) => [o.name, o.kind])).toEqual([
+    ["machine_failure", "value"],
+    ["probability", "probability"],
+  ])
+  expect(formatOutput(pv50.contract.outputs[1], 0.0123)).toBe("1.2%")
+  expect(formatOutput(pv50.contract.outputs[0], 1)).toBe("1")
 })
 
 test("판정 degraded 와 risk 는 실패이고 까닭 줄이 path 별로 나온다", () => {
