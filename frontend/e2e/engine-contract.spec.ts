@@ -61,7 +61,12 @@ test("실제 엔진: 명세 이름(공백 · 단위)으로 칸을 그리고 보�
   await expect(page.getByTestId("contract-provenance-badge")).toHaveCount(0)
   for (const n of names) await expect(page.getByLabel(`1번째 줄 ${n}`)).toBeVisible()
   await expect(page.getByLabel("1번째 줄 air_temperature_k")).toHaveCount(0)
-  // 견본 CSV 는 개발 이름이라 맞추지 않고 다르다고 알린다.
+  // 견본 CSV 는 개발 이름이라 맞추지 않고 다르다고 알린다(보이는 알림 · 없는 열에 엔진 명세의 첫 이름 · 불러오기 단추 없음).
+  const spec = await page.request.get(`/api/de/model-versions/${v}/input-contract`)
+  expect(spec.status()).toBe(200)
+  const specFirst = ((await spec.json()) as { features: { name: string }[] }).features[0].name
+  await expect(page.getByTestId("sample-mismatch")).toBeVisible()
+  await expect(page.getByTestId("sample-mismatch")).toContainText(specFirst)
   await expect(page.getByTestId("sample-mismatch")).toContainText(names[0])
   await expect(page.getByTestId("load-sample")).toHaveCount(0)
 
