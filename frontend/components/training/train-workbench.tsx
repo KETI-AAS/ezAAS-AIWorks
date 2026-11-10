@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { useTrainContract } from "@/hooks/use-train-contract"
 import { useTrainLists } from "@/hooks/use-train-lists"
 import { useTrainSubmit, type SubmitMessage } from "@/hooks/use-train-submit"
 import type { TrainAlgorithmList } from "@/lib/de/client"
@@ -10,7 +11,7 @@ import { EMPTY_FORM, formFromAlgorithms } from "@/lib/training/form-defaults"
 import type { TrainForm } from "@/lib/training/request-body"
 
 import { DatasetField } from "./train-dataset-field"
-import { ModelPicker, modelBlockReason, type ModelChoices } from "./train-model-section"
+import { ModelContract, ModelPicker, modelBlockReason, type ModelChoices } from "./train-model-section"
 import { TrainRunStatus } from "./train-run-status"
 import { ParamFields, ProblemAlgorithmFields, SplitFields, ValidationFields } from "./train-settings-fields"
 
@@ -25,6 +26,9 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
     if (algos.kind === "ok") setForm((f) => ({ ...formFromAlgorithms(algos.list), composition: f.composition, dataset: f.dataset }))
   }, [algos])
 
+  const versionId = models.rows?.find((m) => String(m.composition) === form.composition)?.versionId ?? null
+  const contract = useTrainContract(versionId)
+
   const set = (patch: Partial<TrainForm>) => setForm((f) => ({ ...f, ...patch }))
   const blocked = busy || algos.kind !== "ok" || modelBlockReason(models) !== null
 
@@ -35,6 +39,7 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
         <p className="text-sm text-muted-foreground">엔진에 학습을 넣고 상태를 본다. 칸 옆의 작은 이름은 엔진 요청 본문의 칸 이름이다.</p>
       </header>
       <ModelPicker choices={models} value={form.composition} onChange={(v) => set({ composition: v })} error={errors.composition} />
+      <ModelContract state={contract} />
       <DatasetField source={datasets} value={form.dataset} onChange={(v) => set({ dataset: v })} error={errors.dataset} />
       {algos.kind === "loading" && <p className="text-sm text-muted-foreground">알고리즘 목록을 읽는 중</p>}
       {algos.kind === "fail" && (

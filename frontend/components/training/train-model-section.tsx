@@ -1,9 +1,10 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
 
-import { getInputContract, type InputContractView } from "@/lib/de/client"
+import type { TrainContractState } from "@/hooks/use-train-contract"
+import type { TrainContractView } from "@/lib/de/client"
+import { contractView } from "@/lib/training/train-contract"
 
 import { CONTROL, Field } from "./train-fields"
 
@@ -58,68 +59,67 @@ export function ModelPicker({
           </Link>
         </p>
       )}
-      <ModelContract versionId={choices.rows?.find((m) => String(m.composition) === value)?.versionId ?? null} />
     </div>
   )
 }
 
-type ContractState =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "none" }
-  | { kind: "fail"; message: string }
-  | { kind: "ok"; data: InputContractView }
+const MISSING = "엔진이 적지 않음"
 
-function ModelContract({ versionId }: { versionId: number | null }) {
-  const [state, setState] = useState<ContractState>({ kind: "idle" })
-  useEffect(() => {
-    if (versionId === null) {
-      setState({ kind: "idle" })
-      return
-    }
-    let alive = true
-    setState({ kind: "loading" })
-    getInputContract(versionId).then((r) => {
-      if (!alive) return
-      // 엔진에 묻지 못한 것과 엔진이 「기록 없음」이라 답한 것을 섞지 않는다.
-      if (r.kind !== "ok") {
-        setState({ kind: "fail", message: r.message })
-        return
-      }
-      const usable = r.data.prepared && (r.data.features?.length ?? 0) > 0
-      setState(usable ? { kind: "ok", data: r.data } : { kind: "none" })
-    })
-    return () => {
-      alive = false
-    }
-  }, [versionId])
-
+export function ModelContract({ state }: { state: TrainContractState }) {
   return (
     <section className="rounded-lg border border-border p-3 text-sm" data-testid="train-model-contract">
       <h3 className="font-medium">고른 모델의 계약</h3>
-      {state.kind === "idle" && <p className="text-muted-foreground">모델을 고르면 엔진의 기록을 읽는다.</p>}
+      {state.kind === "idle" && <p className="text-muted-foreground">모델을 고르면 엔진의 학습 계약을 읽는다.</p>}
       {state.kind === "loading" && <p className="text-muted-foreground">엔진에 묻는 중</p>}
-      {state.kind === "none" && <p className="text-muted-foreground">엔진 기록 없음</p>}
-      {state.kind === "fail" && <p className="text-destructive">엔진에 묻지 못했다. {state.message}</p>}
-      {state.kind === "ok" && <ContractBody data={state.data} />}
+      {state.kind === "fail" && (
+        <p className="text-destructive" data-testid="train-contract-error">
+          학습 계약을 읽지 못했다. {state.message}
+          {state.code && <> ({state.code})</>}
+        </p>
+      )}
+      {state.kind === "ok" && <ContractBody view={state.view} />}
     </section>
   )
 }
 
-function ContractBody({ data }: { data: InputContractView }) {
+function ContractBody({ view }: { view: TrainContractView }) {
+  const c = contractView(view)
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-xs text-muted-foreground">
-        참고 — 엔진은 아직 학습 계약을 따로 주지 않는다. 지금은 올린 판의 서빙 명세다.
+      {c.simulated && (
+        <p className="text-xs text-muted-foreground" data-testid="train-contract-simulated">
+          시뮬레이션 · 대역 (출처 {view.provenance ?? "unknown"})
+        </p>
+      )}
+      <p data-testid="train-contract-trainable" data-trainable={String(c.trainable)}>
+        {c.trainable ? "학습할 수 있다" : "학습할 수 없다"}
       </p>
-      <p>문제 유형: {data.problem_type ?? "엔진이 적지 않음"}</p>
-      <ul className="list-disc pl-5">
-        {(data.features ?? []).map((f) => (
-          <li key={f.name}>
+      {c.reason !== null && (
+        <p>
+          까닭 <code data-testid="train-contract-reason">{c.reason}</code> —{" "}
+          <span data-testid="train-contract-reason-text">{c.reasonText}</span>
+        </p>
+      )}
+      <p>
+        알고리즘: <span data-testid="train-contract-algorithm">{c.algorithm ?? MISSING}</span>
+      </p>
+      <p>
+        문제 종류: <span data-testid="train-contract-problem-type">{c.problemType ?? MISSING}</span>
+      </p>
+      <p>
+        정답 열: <span data-testid="train-contract-target">{c.target ?? MISSING}</span>
+      </p>
+      <p>
+        라벨: <span data-testid="train-contract-labels">{c.labels === null ? MISSING : c.labels.join(" · ")}</span>
+      </p>
+      <p>특징 열 {c.features.length}개(엔진 순서)</p>
+      <ol className="list-decimal pl-5">
+        {c.features.map((f) => (
+          <li key={f.order} data-testid="train-contract-feature" data-order={f.order}>
             <code>{f.name}</code> — {f.dtype}
           </li>
         ))}
-      </ul>
+      </ol>
     </div>
   )
 }

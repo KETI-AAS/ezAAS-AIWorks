@@ -425,4 +425,29 @@ export const getTrainRun = (id: number) => call<JobBody>(`train-runs/${id}`)
 export const trainRunEventsUrl = (id: number) => `${BASE}/train-runs/${id}/events`
 export const getTrainRunReport = (id: number) => call<TrainRunReport>(`train-runs/${id}/report`)
 export const trainRunModelFileUrl = (id: number) => `${BASE}/train-runs/${id}/model-file`
-export const getInputContract = (versionId: number) => call<InputContractView>(`model-versions/${versionId}/input-contract`)
+
+// 고른 모델 판의 학습 계약(계약 6장). 학습 못 하는 판도 200 이고 trainable=false · reason(낱말)이 온다.
+// 엔진의 metadata_form 은 데이터셋 판 메타용이라 화면 형에 넣지 않는다.
+export type TrainContractFeature = {
+  name: string
+  dtype: string
+  unit: string | null
+  train_min: number | null
+  train_max: number | null
+  allowed_values: string[] | null
+  is_required: boolean
+}
+export type TrainContractTarget = { name: string; dtype: string | null; labels: string[] | null }
+export type TrainContractView = {
+  ai_model_version_id: number
+  trainable: boolean
+  reason: string | null
+  algorithm: string | null
+  framework: string | null
+  problem_type: string | null
+  features: TrainContractFeature[]
+  target: TrainContractTarget | null
+  params: TrainParam[]
+  provenance: string | null
+}
+export const getTrainContract = (versionId: number) => call<TrainContractView>(`model-versions/${versionId}/train-contract`)
