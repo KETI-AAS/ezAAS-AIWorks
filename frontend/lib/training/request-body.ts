@@ -1,8 +1,7 @@
 // 폼 글자 → POST /train-runs 본문. 화면이 막는 것은 꼴뿐이고, 범위 규칙(bad_threshold)과
 // 검증 조각 규칙(valid_split_required)은 엔진 거절 문구를 그대로 보인다. 순수 모듈.
-import type { TrainAlgorithm, TrainRunBody } from "@/lib/de/client"
+import type { TrainAlgorithm, TrainMetric, TrainRunBody } from "@/lib/de/client"
 
-import { metricsFor } from "./metrics"
 import { paramFields, parseParam, toNumber } from "./params"
 
 export type TrainForm = {
@@ -52,9 +51,12 @@ function checkRatios(form: TrainForm, errors: FieldError[]): [number, number, nu
   return [tr ?? 0, va ?? 0, te ?? 0]
 }
 
-function checkValidation(form: TrainForm, errors: FieldError[]): TrainRunBody["validation"] {
+// metrics 는 엔진이 준 이 문제 종류의 지표 목록. 엔진이 안 줬으면 null.
+function checkValidation(form: TrainForm, metrics: TrainMetric[] | null, errors: FieldError[]): TrainRunBody["validation"] {
   if (!form.validationOn) return null
-  if (!metricsFor(form.problemType).includes(form.metric)) {
+  if (metrics === null) {
+    errors.push({ field: "metric", message: "validation.metric: 엔진이 지표 목록을 주지 않아 문턱을 적을 수 없다." })
+  } else if (!metrics.some((m) => m.name === form.metric)) {
     errors.push({ field: "metric", message: "validation.metric: 이 문제 종류의 지표를 고른다." })
   }
   const th = toNumber(form.threshold)
@@ -89,7 +91,7 @@ function checkSplitExtras(form: TrainForm, errors: FieldError[]): number | null 
   return seed
 }
 
-export function buildTrainRunBody(form: TrainForm, algorithm: TrainAlgorithm | undefined): BuildResult {
+export function buildTrainRunBody(form: TrainForm, algorithm: TrainAlgorithm | undefined, metrics: TrainMetric[] | null): BuildResult {
   const errors: FieldError[] = []
   checkIds(form, errors)
   const hyperparameters = checkAlgorithm(form, algorithm, errors)
@@ -98,7 +100,7 @@ export function buildTrainRunBody(form: TrainForm, algorithm: TrainAlgorithm | u
   const seed = checkSplitExtras(form, errors)
   const gpus = intOf(form.gpus)
   if (gpus === null || gpus < 0) errors.push({ field: "gpus", message: "requested_gpus: 0 이상의 정수를 적는다." })
-  const validation = checkValidation(form, errors)
+  const validation = checkValidation(form, metrics, errors)
   if (errors.length > 0) return { ok: false, errors }
   return {
     ok: true,

@@ -1,7 +1,7 @@
 // 폼 처음 값과 「문제 종류 · 알고리즘을 바꾸면 따라 바뀌는 칸」. 순수 모듈.
-import type { TrainAlgorithm } from "@/lib/de/client"
+import type { TrainAlgorithm, TrainAlgorithmList } from "@/lib/de/client"
 
-import { metricsFor, problemTypesOf } from "./metrics"
+import { metricsFor, problemTypesOf } from "./choices"
 import { defaultParamTexts, paramFields } from "./params"
 import type { TrainForm } from "./request-body"
 
@@ -37,17 +37,20 @@ export function withAlgorithm(form: TrainForm, algorithm: TrainAlgorithm | undef
 }
 
 // 문제 종류를 바꾸면 알고리즘(그 종류를 받는 첫째)과 지표(그 종류의 첫째)를 맞춘다. 문턱 글자는 그대로 둔다.
-export function withProblemType(form: TrainForm, algorithms: TrainAlgorithm[], problemType: string): TrainForm {
-  const metrics = metricsFor(problemType)
-  const next: TrainForm = { ...form, problemType, metric: metrics.includes(form.metric) ? form.metric : (metrics[0] ?? "") }
+export function withProblemType(form: TrainForm, list: TrainAlgorithmList, problemType: string): TrainForm {
+  const { algorithms } = list
+  const names = (metricsFor(list, problemType) ?? []).map((m) => m.name)
+  const next: TrainForm = { ...form, problemType, metric: names.includes(form.metric) ? form.metric : (names[0] ?? "") }
   const current = algorithms.find((a) => a.algorithm === form.algorithm)
   if (current?.problem_types.includes(problemType)) return next
   return withAlgorithm(next, acceptingProblem(algorithms, problemType)[0])
 }
 
 // 엔진 알고리즘 목록이 도착했을 때의 처음 폼. 기본은 이진 분류.
-export function formFromAlgorithms(algorithms: TrainAlgorithm[]): TrainForm {
-  const types = problemTypesOf(algorithms)
+// 엔진이 지표 목록을 안 주면 문턱 적기는 꺼 둔다.
+export function formFromAlgorithms(list: TrainAlgorithmList): TrainForm {
+  const types = problemTypesOf(list.algorithms)
   const pt = types.includes("binary_classification") ? "binary_classification" : (types[0] ?? "binary_classification")
-  return withProblemType({ ...EMPTY_FORM, algorithm: "" }, algorithms, pt)
+  const start: TrainForm = { ...EMPTY_FORM, algorithm: "", validationOn: list.metrics !== undefined }
+  return withProblemType(start, list, pt)
 }

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 
-import type { TrainAlgorithm } from "@/lib/de/client"
+import type { TrainAlgorithm, TrainMetric } from "@/lib/de/client"
 
 import { buildTrainRunBody, type TrainForm } from "./request-body"
 
@@ -14,6 +14,11 @@ const ALGO: TrainAlgorithm = {
     { name: "learning_rate", type: "float", default: 0.1, minimum: 0, maximum: 1 },
   ],
 }
+const METRICS: TrainMetric[] = [
+  { name: "accuracy", higher_is_better: true },
+  { name: "f1", higher_is_better: true },
+  { name: "roc_auc", higher_is_better: true },
+]
 const FORM: TrainForm = {
   composition: "7",
   dataset: "3",
@@ -34,7 +39,7 @@ const FORM: TrainForm = {
 }
 
 it("칸이 엔진 본문 이름 · 형 그대로 본문이 되고, 문턱 끔이면 null · 시간 열은 시간 순일 때만 싣는다", () => {
-  const r = buildTrainRunBody(FORM, ALGO)
+  const r = buildTrainRunBody(FORM, ALGO, METRICS)
   expect(r).toEqual({
     ok: true,
     body: {
@@ -49,7 +54,7 @@ it("칸이 엔진 본문 이름 · 형 그대로 본문이 되고, 문턱 끔이
       validation: { metric: "f1", threshold: 0.4 },
     },
   })
-  const off = buildTrainRunBody({ ...FORM, validationOn: false, seed: "", splitMethod: "time_based" }, ALGO)
+  const off = buildTrainRunBody({ ...FORM, validationOn: false, seed: "", splitMethod: "time_based" }, ALGO, METRICS)
   expect(off.ok && off.body.validation).toBeNull()
   expect(off.ok && off.body.split).toEqual({
     method: "time_based",
@@ -65,6 +70,7 @@ it("막는 꼴마다 칸 이름이 붙은 문구를 낸다", () => {
   const r = buildTrainRunBody(
     { ...FORM, ratioTest: "0.3", splitMethod: "time_based", timeColumn: " ", target: "", metric: "rmse", threshold: "" },
     ALGO,
+    METRICS,
   )
   expect(r.ok).toBe(false)
   if (r.ok) return
@@ -75,4 +81,8 @@ it("막는 꼴마다 칸 이름이 붙은 문구를 낸다", () => {
   expect(by.target).toContain("target_name")
   expect(by.metric).toContain("validation.metric")
   expect(by.threshold).toContain("validation.threshold")
+  // 엔진이 지표 목록을 안 주면 문턱 켬은 막힌다.
+  const unknown = buildTrainRunBody(FORM, ALGO, null)
+  expect(unknown.ok).toBe(false)
+  if (!unknown.ok) expect(unknown.errors).toEqual([{ field: "metric", message: "validation.metric: 엔진이 지표 목록을 주지 않아 문턱을 적을 수 없다." }])
 })

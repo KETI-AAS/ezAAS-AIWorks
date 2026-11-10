@@ -70,6 +70,7 @@ const BY_CODE: Record<string, string> = {
   "training.dataset_hash_mismatch": "받은 데이터셋이 등록된 내용(해시 · 크기)과 맞지 않아 학습 결과를 쓰지 않았다.",
   "training.dataset_changed": "학습을 다시 띄울 때 데이터셋 내용이 처음과 달라 멈췄다. 데이터셋을 확인한다.",
   "training.storage_unavailable": "저장소에서 학습 데이터를 받지 못했다. 잠시 뒤 다시 시도한다.",
+  "training.unsupported_split_method": "학습 이미지가 모르는 나눔 방식이다. 무작위나 시간 순을 고른다.",
   "training.metric_not_allowed": "그 문제 종류에서 쓸 수 없는 검증 지표다. 군집은 문턱을 적을 수 없다.",
   "training.bad_threshold": "문턱 값이 그 지표가 가질 수 있는 범위 밖이다. 값을 고친다.",
   "training.valid_split_required": "문턱을 적으려면 검증 조각 비율이 0 보다 커야 한다.",

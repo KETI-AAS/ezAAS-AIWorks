@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react"
 
 import type { DatasetSource } from "@/components/training/train-dataset-field"
-import { isNotServed, listReadyDatasets, listTrainAlgorithms, type TrainAlgorithm } from "@/lib/de/client"
+import { isNotServed, listReadyDatasets, listTrainAlgorithms, type TrainAlgorithmList } from "@/lib/de/client"
 
 export type AlgorithmsLoaded =
   | { kind: "loading" }
-  | { kind: "ok"; algorithms: TrainAlgorithm[] }
+  | { kind: "ok"; list: TrainAlgorithmList }
   | { kind: "fail"; message: string }
 
 // 처음에 엔진에서 알고리즘 목록과 쓸 수 있는 데이터셋 목록을 읽는다. 데이터셋 경로가 없으면 번호 칸으로 내려간다.
@@ -18,7 +18,7 @@ export function useTrainLists() {
     let alive = true
     void listTrainAlgorithms().then((r) => {
       if (!alive) return
-      if (r.kind === "ok") setAlgos({ kind: "ok", algorithms: r.data.algorithms })
+      if (r.kind === "ok") setAlgos({ kind: "ok", list: r.data })
       else setAlgos({ kind: "fail", message: r.kind === "wait" ? r.message : `${r.message} (${r.code})` })
     })
     void listReadyDatasets({ limit: 200 }).then((r) => {

@@ -1,13 +1,14 @@
 "use client"
 
-import type { TrainAlgorithm } from "@/lib/de/client"
+import type { TrainAlgorithm, TrainAlgorithmList } from "@/lib/de/client"
+import { metricLabel, metricsFor, problemLabel, problemTypesOf, splitLabel, splitMethodsOf } from "@/lib/training/choices"
 import { acceptingProblem, withAlgorithm, withProblemType } from "@/lib/training/form-defaults"
-import { metricsFor, problemLabel, problemTypesOf } from "@/lib/training/metrics"
 import { paramFields, type ParamField } from "@/lib/training/params"
 
 import { CONTROL, Field, type FormProps } from "./train-fields"
 
-type WithAlgos = FormProps & { algorithms: TrainAlgorithm[]; replace: (f: FormProps["form"]) => void }
+type WithList = FormProps & { list: TrainAlgorithmList }
+type WithAlgos = WithList & { replace: (f: FormProps["form"]) => void }
 
 function Text({ id, value, onChange, type }: { id: string; value: string; onChange: (v: string) => void; type?: string }) {
   return (
@@ -15,7 +16,8 @@ function Text({ id, value, onChange, type }: { id: string; value: string; onChan
   )
 }
 
-export function ProblemAlgorithmFields({ form, errors, algorithms, replace }: WithAlgos) {
+export function ProblemAlgorithmFields({ form, errors, list, replace }: WithAlgos) {
+  const { algorithms } = list
   const types = problemTypesOf(algorithms)
   const accepting = acceptingProblem(algorithms, form.problemType)
   return (
@@ -25,7 +27,7 @@ export function ProblemAlgorithmFields({ form, errors, algorithms, replace }: Wi
           className={CONTROL}
           data-testid="train-problem-type"
           value={form.problemType}
-          onChange={(e) => replace(withProblemType(form, algorithms, e.target.value))}
+          onChange={(e) => replace(withProblemType(form, list, e.target.value))}
         >
           {types.map((t) => (
             <option key={t} value={t}>
@@ -102,7 +104,8 @@ export function ParamFields({ form, set, errors, algorithm }: FormProps & { algo
   )
 }
 
-export function SplitFields({ form, set, errors }: FormProps) {
+export function SplitFields({ form, set, errors, list }: WithList) {
+  const methods = splitMethodsOf(list)
   return (
     <>
       <Field label="정답 열" engine="target_name" errorKey="target" error={errors.target}>
@@ -115,11 +118,19 @@ export function SplitFields({ form, set, errors }: FormProps) {
           value={form.splitMethod}
           onChange={(e) => set({ splitMethod: e.target.value })}
         >
-          <option value="random">무작위 (random)</option>
-          <option value="time_based">시간 순 (time_based)</option>
+          {(methods ?? ["random"]).map((m) => (
+            <option key={m} value={m}>
+              {splitLabel(m)}
+            </option>
+          ))}
         </select>
+        {methods === null && (
+          <p className="text-xs text-muted-foreground" data-testid="train-split-methods-missing">
+            엔진이 나눔 방식 목록을 주지 않아 엔진 기본값(무작위)만 보낸다.
+          </p>
+        )}
       </Field>
-      {form.splitMethod === "time_based" && (
+      {methods?.includes("time_based") && form.splitMethod === "time_based" && (
         <Field label="시간 열" engine="split.time_column" errorKey="time_column" error={errors.time_column}>
           <Text id="train-time-column" value={form.timeColumn} onChange={(v) => set({ timeColumn: v })} />
         </Field>
@@ -152,19 +163,26 @@ export function SplitFields({ form, set, errors }: FormProps) {
   )
 }
 
-export function ValidationFields({ form, set, errors }: FormProps) {
+export function ValidationFields({ form, set, errors, list }: WithList) {
+  const metrics = metricsFor(list, form.problemType)
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
       <label className="flex items-center gap-2 text-sm font-medium">
         <input
           type="checkbox"
           data-testid="train-validation-on"
-          checked={form.validationOn}
+          disabled={metrics === null}
+          checked={metrics !== null && form.validationOn}
           onChange={(e) => set({ validationOn: e.target.checked })}
         />
         문턱 적기 <code className="text-xs font-normal text-muted-foreground">validation</code>
       </label>
-      {form.validationOn && (
+      {metrics === null && (
+        <p className="text-xs text-muted-foreground" data-testid="train-metrics-missing">
+          엔진이 지표 목록을 주지 않아 문턱을 적을 수 없다.
+        </p>
+      )}
+      {metrics !== null && form.validationOn && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="지표" engine="validation.metric" errorKey="metric" error={errors.metric}>
             <select
@@ -173,9 +191,9 @@ export function ValidationFields({ form, set, errors }: FormProps) {
               value={form.metric}
               onChange={(e) => set({ metric: e.target.value })}
             >
-              {metricsFor(form.problemType).map((m) => (
-                <option key={m} value={m}>
-                  {m}
+              {metrics.map((m) => (
+                <option key={m.name} value={m.name}>
+                  {metricLabel(m)}
                 </option>
               ))}
             </select>
