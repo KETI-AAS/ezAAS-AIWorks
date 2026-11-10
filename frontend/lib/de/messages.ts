@@ -78,6 +78,15 @@ const BY_CODE: Record<string, string> = {
   "training.model_file_conflict": "이 학습의 모델 파일을 가리키는 엔진 기록 둘이 서로 다르다. 관리자에게 알린다.",
   "training.model_file_gone": "모델 파일 기록은 있지만 파일이 정리됐거나 저장소에 없다.",
   "training.below_threshold": "검증 지표가 문턱에 못 미쳐 모델 버전을 만들지 않았다. 학습 결과는 남아 있다.",
+  // 꼴을 빌린 학습(엔진 계약 6장 「학습 계약 · 꼴을 빌린 학습」). 뜻은 계약 오류 표 그대로.
+  "training.model_not_in_pair": "고른 모델 판이 고른 짝의 모델 것이 아니다. 짝과 판을 다시 고른다.",
+  "training.dataset_not_for_model": "고른 데이터셋은 이 모델 판으로 만든 것이 아니다. 이 판에 맞는 데이터셋을 고른다.",
+  "training.model_not_trainable": "이 모델 판은 우리 학습 알고리즘으로 학습할 수 없다.",
+  "training.contract_mismatch": "학습 설정(알고리즘 · 정답 열 · 문제 종류 · 열 수)이 모델 판의 학습 계약과 다르다.",
+  "training.time_column_is_feature": "시간 열이 모델 판의 특징 열이다. 특징이 아닌 열을 시간 열로 고른다.",
+  "training.contract_drift": "데이터셋에 적힌 학습 계약이 모델 판의 지금 계약과 다르다. 데이터셋을 다시 만든다.",
+  "training.contract_changed": "접수 뒤 모델 판의 학습 계약이 바뀌어 학습을 띄우지 않았다.",
+  "training.output_contract_mismatch": "학습 결과의 입력 칸이 모델 판의 특징 열과 달라 결과를 쓰지 않았다.",
 
   "job.worker_lost": "작업을 돌리던 일꾼이 사라졌고 다시 시도할 횟수가 남지 않았다.",
   "job.unexpected_error": "작업 중 분류되지 않은 오류가 났다. 관리자에게 알린다.",
