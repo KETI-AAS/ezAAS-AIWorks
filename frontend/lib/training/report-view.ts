@@ -3,9 +3,10 @@ import type { ReportRecord, TrainRunReport } from "./report-body"
 import { fieldPath, fieldsOf, GROUP_LABELS, GROUP_ORDER, type ReportGroup } from "./report-fields"
 
 export const NO_RECORD = "엔진 기록 없음"
+export const MISSING_KEY = "몸통에 없는 칸"
 export const UNLISTED_LABEL = "목록에 없는 칸"
 
-export type ReportRow = { no: number | null; label: string; path: string; text: string; empty: boolean }
+export type ReportRow = { no: number | null; label: string; path: string; text: string; empty: boolean; missing: boolean }
 export type ReportColumn = { no: number | null; label: string; path: string }
 
 export type RowsGroupView = { kind: "rows"; group: ReportGroup; groupLabel: string; rows: ReportRow[] }
@@ -35,10 +36,18 @@ function cellText(key: string, v: unknown): { text: string; empty: boolean } {
 
 const isRecord = (v: unknown): v is ReportRecord => typeof v === "object" && v !== null && !Array.isArray(v)
 
-function sourceOf(report: TrainRunReport, group: ReportGroup): ReportRecord {
-  if (group === "log") return { log: report.log }
+// 묶음 객체가 있으면 그 객체, 통째로 null 이면 null. log 는 몸통 맨 위에서 읽는다.
+function sourceOf(report: TrainRunReport, group: ReportGroup): ReportRecord | null {
+  if (group === "log") return "log" in report ? { log: report.log } : {}
   const src: unknown = report[group as Exclude<ReportGroup, "log" | "events">]
-  return isRecord(src) ? src : {}
+  return isRecord(src) ? src : null
+}
+
+// 묶음이 있는데 칸 열쇠가 없으면 「몸통에 없는 칸」, 값이 null 이거나 묶음이 통째로 null 이면 「엔진 기록 없음」.
+function cellOf(src: ReportRecord | null, key: string): { text: string; empty: boolean; missing: boolean } {
+  if (src === null) return { ...cellText(key, null), missing: false }
+  if (!(key in src)) return { text: MISSING_KEY, empty: true, missing: true }
+  return { ...cellText(key, src[key]), missing: false }
 }
 
 const TOP_KEYS = new Set(["run", "recipe", "result", "model_file", "events", "container", "log"])
@@ -50,17 +59,18 @@ function rowsGroup(report: TrainRunReport, group: ReportGroup): RowsGroupView {
     no: f.no,
     label: f.label,
     path: fieldPath(group, f.key),
-    ...cellText(f.key, src[f.key]),
+    ...cellOf(src, f.key),
   }))
   const known = new Set(fields.map((f) => f.key))
-  for (const k of Object.keys(src)) {
-    if (!known.has(k)) rows.push({ no: null, label: UNLISTED_LABEL, path: fieldPath(group, k), ...cellText(k, src[k]) })
+  for (const k of Object.keys(src ?? {})) {
+    if (known.has(k)) continue
+    rows.push({ no: null, label: UNLISTED_LABEL, path: fieldPath(group, k), ...cellOf(src, k) })
   }
   if (group === "log") {
     // 몸통 맨 위에 목록에 없는 칸이 생겨도 숨기지 않는다.
     const top = report as unknown as ReportRecord
     for (const k of Object.keys(top)) {
-      if (!TOP_KEYS.has(k)) rows.push({ no: null, label: UNLISTED_LABEL, path: k, ...valueText(top[k]) })
+      if (!TOP_KEYS.has(k)) rows.push({ no: null, label: UNLISTED_LABEL, path: k, ...valueText(top[k]), missing: false })
     }
   }
   return { kind: "rows", group, groupLabel: GROUP_LABELS[group], rows }
@@ -79,7 +89,7 @@ function eventsGroup(report: TrainRunReport): TableGroupView {
     ...extraKeys.map((k) => ({ no: null, label: UNLISTED_LABEL, path: fieldPath("events", k) })),
   ]
   const keys = [...fields.map((f) => f.key), ...extraKeys]
-  const lines = events.map((ev) => keys.map((k) => cellText(k, ev[k]).text))
+  const lines = events.map((ev) => keys.map((k) => (k in ev ? cellText(k, ev[k]).text : MISSING_KEY)))
   return { kind: "table", group: "events", groupLabel: GROUP_LABELS.events, columns, lines }
 }
 

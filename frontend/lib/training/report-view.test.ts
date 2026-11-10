@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import type { ReportRecord, TrainRunReport } from "./report-body"
 import { GROUP_ORDER, REPORT_FIELDS, fieldPath, type ReportGroup } from "./report-fields"
-import { NO_RECORD, reportRows, verdictView, type RowsGroupView } from "./report-view"
+import { MISSING_KEY, NO_RECORD, reportRows, verdictView, type RowsGroupView } from "./report-view"
 
 const BASE: Record<ReportGroup, number> = {
   run: 100, recipe: 200, result: 300, model_file: 400, events: 500, container: 600, log: 700,
@@ -19,7 +19,7 @@ function body(verdict: string | null, over: Partial<TrainRunReport> = {}): Train
   const result: ReportRecord | null =
     verdict === null
       ? null
-      : { train_result_id: 7, primary_metric_value: 0.912345678, higher_is_better: true, validation_verdict: verdict, metrics: {}, random_seed: 42 }
+      : { train_result_id: 7, primary_metric_value: 0.912345678, higher_is_better: true, validation_verdict: verdict, metrics: {}, random_seed: 42, provenance: null }
   return {
     run: { train_run_id: 1, status: "succeeded", cancel_requested: false, attempt: 1, elapsed_seconds: 12.5, error_detail: null },
     recipe: { train_recipe_id: 3, random_seed: 7 },
@@ -79,6 +79,16 @@ describe("학습 결과 칸 목록과 몸통 → 줄", () => {
     expect(none.length).toBe(23)
     expect(none.every((r) => r.empty && r.text === NO_RECORD && r.no !== null)).toBe(true)
     expect(rowsOf(body(null), "container").rows.length).toBe(16)
+    expect(none.every((r) => !r.missing)).toBe(true)
+
+    // 묶음은 있는데 열쇠가 없으면 「몸통에 없는 칸」, 값이 null 이면 「엔진 기록 없음」
+    expect(run.find((r) => r.path === "run.worker_id")).toMatchObject({ text: MISSING_KEY, empty: true, missing: true })
+    expect(run.find((r) => r.path === "run.error_detail")).toMatchObject({ text: NO_RECORD, empty: true, missing: false })
+    expect(run.find((r) => r.path === "run.status")?.missing).toBe(false)
+    expect(rowsOf(body("passed"), "log").rows[0]).toMatchObject({ text: NO_RECORD, missing: false })
+    const noLog = { ...body("passed") } as Partial<TrainRunReport>
+    delete noLog.log
+    expect(rowsOf(noLog as TrainRunReport, "log").rows[0]).toMatchObject({ text: MISSING_KEY, missing: true })
 
     const extra = rowsOf(body("passed", { run: { status: "x", new_column: 5 } }), "run").rows
     const unlisted = extra.filter((r) => r.no === null)
@@ -92,5 +102,9 @@ describe("학습 결과 칸 목록과 몸통 → 줄", () => {
     expect(ev.lines.length).toBe(2)
     expect(ev.lines[1][3]).toBe("시작")
     expect(ev.lines[0][4]).toBe(NO_RECORD)
+    const evMiss = reportRows(body("passed", { events: [{ reason: "x" }] })).find((g) => g.group === "events")
+    if (evMiss?.kind !== "table") throw new Error("표가 아니다")
+    expect(evMiss.lines[0][0]).toBe(MISSING_KEY)
+    expect(evMiss.lines[0][3]).toBe("x")
   })
 })

@@ -1,9 +1,11 @@
 "use client"
 
+import Link from "next/link"
 import { useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { TrainResultPanel } from "@/components/training/train-result-panel"
 import { useTrainRun } from "@/hooks/use-train-run"
 import { cancelTrainRun } from "@/lib/de/client"
 import { failureView, provenanceView, statusText } from "@/lib/training/run-view"
@@ -25,7 +27,10 @@ export function TrainRunStatus({ jobId }: { jobId: number }) {
     <section className="flex flex-col gap-3 rounded-lg border border-border p-4" data-testid="train-status">
       <h2 className="text-base font-semibold">학습 잡</h2>
       <p className="text-sm">
-        잡 번호 <span data-testid="train-job-id">{jobId}</span>
+        잡 번호 <span data-testid="train-job-id">{jobId}</span>{" "}
+        <Link href={`/training/runs/${jobId}`} className="text-primary underline" data-testid="train-run-link">
+          다시 볼 주소
+        </Link>
       </p>
       <p className="text-sm" data-testid="train-state">
         {job ? statusText(job) : "상태를 읽는 중…"}
@@ -57,9 +62,7 @@ export function TrainRunStatus({ jobId }: { jobId: number }) {
           {cancelMsg && <span className="text-sm text-destructive">{cancelMsg}</span>}
         </div>
       )}
-      <div className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground" data-testid="train-result-slot">
-        결과 숫자(지표 · 문턱 · 판정 · 검증 행 수 · seed · 해시 · 내려받기)는 학습 결과 조각이 이 자리에 붙인다. 아직 없다.
-      </div>
+      <TrainResultPanel jobId={jobId} status={job?.status ?? null} />
     </section>
   )
 }

@@ -219,3 +219,37 @@ test("학습 다섯 경로는 DE 로 그대로 넘어가고(쿼리 · 본문 · 
   }
   expect(fetchMock).not.toHaveBeenCalled()
 })
+
+test("학습 결과 · 내려받기 경로를 넘기고 내려받기 머리글을 그대로 돌려준다", async () => {
+  // 못 보는 것: 실제 엔진이 보내는 머리글 · 큰 파일 흘림(끝 시험과 엔진 쪽이 본다).
+  const bytes = new Uint8Array([0, 1, 2, 250, 251, 252])
+  fetchMock.mockImplementation(async () =>
+    new Response(bytes, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": "attachment; filename*=UTF-8''%EB%AA%A8%EB%8D%B8.cbm",
+        "Content-Length": String(bytes.length),
+        "X-Content-Sha256": "ab".repeat(32),
+        "X-Train-Validation-Verdict": "below_threshold",
+        "X-Produced-Model-Version-Id": "none",
+        "X-Model-File-Found-By": "key_rule",
+        "Cache-Control": "no-store",
+      },
+    }),
+  )
+  const report = await GET(new Request("http://x/api/de/train-runs/9/report"), ctx("train-runs/9/report"))
+  expect(report.status).toBe(200)
+  const res = await GET(new Request("http://x/api/de/train-runs/9/model-file"), ctx("train-runs/9/model-file"))
+  expect(res.status).toBe(200)
+  expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+    "http://de.test:8000/train-runs/9/report",
+    "http://de.test:8000/train-runs/9/model-file",
+  ])
+  expect(res.headers.get("content-disposition")).toContain("filename*=UTF-8''")
+  expect(res.headers.get("x-content-sha256")).toBe("ab".repeat(32))
+  expect(res.headers.get("x-train-validation-verdict")).toBe("below_threshold")
+  expect(res.headers.get("x-produced-model-version-id")).toBe("none")
+  expect(res.headers.get("x-model-file-found-by")).toBe("key_rule")
+  expect(Array.from(new Uint8Array(await res.arrayBuffer()))).toEqual(Array.from(bytes))
+})
