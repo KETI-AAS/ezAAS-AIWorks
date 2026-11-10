@@ -1,9 +1,57 @@
+import { readFileSync } from "node:fs"
+
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
 
-// 실제 DE(8000) · 개발 서버(3000)가 떠 있어야 한다. 연결 번호는 화면의 data-version-id 에서 읽는다.
-// 제목에 (가짜 응답) 이 붙은 시험은 DE 를 쓰지 않고 page.route 로 DE 의 답을 흉내 낸다.
+// 시험 스택(엔진) · 그 엔진을 가리키는 개발 서버가 떠 있어야 한다. 사람 PoC 스택(8000 · 3000)에 대고 돌리지 않는다.
+// 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
+//   E2E_BASE_URL  개발 서버(DE_BINDINGS 로 predictive-maintenance 를 시험 스택의 판에 묶은 것)
+//   E2E_DE_URL    같은 엔진 API
+//   E2E_ACTOR     엔진에 넘길 사용자 번호
+//   E2E_FACTS     엔진 밖에서 같은 모델로 직접 예측한 기준값 JSON({rows, predictions})
+// 판 번호는 화면의 data-version-id 에서, 칸 이름 · 출력 이름은 엔진 명세(input-contract)에서 읽는다.
+// 제목에 (가짜 응답) 이 붙은 시험은 엔진을 쓰지 않고 page.route 로 /api/de 의 답만 흉내 낸다(계약은 서버가 엔진에서 읽는다).
+// 파일 모델(그림 · 소리)이 필요한 실제 시험은 file-models-live.spec.ts 에 있다.
+const need = (name: string): string => {
+  const v = process.env[name]?.trim()
+  if (!v) throw new Error(`${name} 가 없다 — 이 시험은 시험 스택에서만 돈다`)
+  return v
+}
+
 const PAGE = "/models/predictive-maintenance/deploy"
-const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000"
+const BASE = process.env.E2E_BASE_URL?.trim() ?? ""
+
+test.beforeEach(() => {
+  need("E2E_BASE_URL")
+})
+
+type Facts = { rows: Record<string, number>[]; predictions: number[] }
+const loadFacts = (): Facts => JSON.parse(readFileSync(need("E2E_FACTS"), "utf-8")) as Facts
+
+type Feature = { name: string; dtype: string; unit: string | null; train_min: number | null; train_max: number | null; allowed_values: unknown[] | null }
+type Contract = { features: Feature[]; output_contract: { element: string; outputs: { name: string; dtype: string }[] } }
+
+async function versionOf(page: Page): Promise<string> {
+  const v = await page.getByTestId("inference-workbench").getAttribute("data-version-id")
+  expect(v, "화면이 엔진 판에 묶여 있어야 한다").toMatch(/^\d+$/)
+  return v as string
+}
+
+// 화면이 쓰는 것과 같은 엔진 명세를 중계로 읽는다.
+async function contractOf(page: Page): Promise<{ v: string; c: Contract }> {
+  const v = await versionOf(page)
+  const res = await page.request.get(`${BASE}/api/de/model-versions/${v}/input-contract`)
+  expect(res.status()).toBe(200)
+  return { v, c: (await res.json()) as Contract }
+}
+
+// 결과 표에 명세의 출력 칸만 있고 확률 % 칸은 없다(엔진 명세가 확률 출력을 주지 않을 때).
+async function expectOutputOnly(page: Page) {
+  const { c } = await contractOf(page)
+  const heads = await page.getByTestId("result-table").locator("thead th").allTextContents()
+  for (const o of c.output_contract.outputs) expect(heads.some((h) => h.trim().startsWith(o.name)), `${o.name} 칸`).toBe(true)
+  await expect(page.getByRole("columnheader", { name: /probability|확률/ })).toHaveCount(0)
+  await expect(page.getByTestId("result-table")).not.toContainText("%")
+}
 
 async function stateOf(request: APIRequestContext, v: string): Promise<string> {
   const res = await request.get(`/api/de/model-versions/${v}`)
@@ -16,7 +64,7 @@ async function ensureOff(request: APIRequestContext, v: string) {
   await expect.poll(() => stateOf(request, v), { timeout: 120_000 }).toBe("off")
 }
 
-// 실제 DE 시험이 켠 모델을 마지막에 끈다.
+// 실제 엔진 시험이 켠 모델을 마지막에 끈다.
 test.afterAll(async ({ playwright }) => {
   const ctx = await playwright.request.newContext({ baseURL: BASE })
   try {
@@ -27,29 +75,32 @@ test.afterAll(async ({ playwright }) => {
     const v = /data-version-id="(\d+)"/.exec(html)?.[1]
     if (v) await ensureOff(ctx, v)
   } catch {
-    // 끄지 못하면 DE 가 유휴 시간 뒤 스스로 재운다.
+    // 끄지 못하면 엔진이 유휴 시간 뒤 스스로 재운다.
   } finally {
     await ctx.dispose()
   }
 })
 
-test("계약대로 6칸이 그려진다: 칸 이름 · 단위 · 범위 · 범주 선택", async ({ page }) => {
+test("엔진 명세대로 칸이 그려진다: 칸 이름 · (엔진이 주는 것만) 단위 · 범위 · 허용 값", async ({ page }) => {
   await page.goto(PAGE)
   await expect(page.getByTestId("contract-blocked")).toHaveCount(0)
-  const names = [
-    "air_temperature_k",
-    "process_temperature_k",
-    "rotational_speed_rpm",
-    "torque_nm",
-    "tool_wear_min",
-    "product_type",
-  ]
-  for (const n of names) await expect(page.getByLabel(`1번째 줄 ${n}`)).toBeVisible()
-  await expect(page.getByTestId("input-table").getByText("단위 Nm")).toBeVisible()
-  await expect(page.getByTestId("input-table").getByText("학습 범위 3.8~76.6")).toBeVisible()
-
-  await page.getByLabel("1번째 줄 product_type").click()
-  for (const o of ["L", "M", "H"]) await expect(page.getByRole("option", { name: o, exact: true })).toBeVisible()
+  const { c } = await contractOf(page)
+  expect(c.features.length).toBeGreaterThan(0)
+  for (const f of c.features) await expect(page.getByLabel(`1번째 줄 ${f.name}`)).toBeVisible()
+  const table = page.getByTestId("input-table")
+  // 엔진이 주는 단위 · 학습 범위 · 허용 값은 보이고, null 로 주면 화면에 그 안내가 없다.
+  for (const f of c.features) {
+    if (f.unit) await expect(table.getByText(`단위 ${f.unit}`).first()).toBeVisible()
+    if (f.train_min !== null && f.train_max !== null) await expect(table.getByText(`학습 범위 ${f.train_min}~${f.train_max}`).first()).toBeVisible()
+  }
+  if (c.features.every((f) => f.unit === null)) await expect(table).not.toContainText("단위")
+  if (c.features.every((f) => f.train_min === null && f.train_max === null)) await expect(table).not.toContainText("학습 범위")
+  if (c.features.every((f) => f.allowed_values === null)) await expect(page.getByRole("combobox")).toHaveCount(0)
+  else {
+    const f = c.features.find((x) => x.allowed_values)!
+    await page.getByLabel(`1번째 줄 ${f.name}`).click()
+    for (const o of f.allowed_values!) await expect(page.getByRole("option", { name: String(o), exact: true })).toBeVisible()
+  }
 })
 
 test("막힌 계약과 파일 칸: 빠진 항목을 말하고, 이미지 칸은 실행이 막힌다", async ({ page }) => {
@@ -65,33 +116,34 @@ test("막힌 계약과 파일 칸: 빠진 항목을 말하고, 이미지 칸은 
   await expect(page.getByRole("button", { name: "추론 실행" })).toBeDisabled()
 })
 
-async function fillValid(page: Page, torque = "40") {
-  await page.getByLabel("1번째 줄 air_temperature_k").fill("300")
-  await page.getByLabel("1번째 줄 process_temperature_k").fill("310")
-  await page.getByLabel("1번째 줄 rotational_speed_rpm").fill("1500")
-  await page.getByLabel("1번째 줄 torque_nm").fill(torque)
-  await page.getByLabel("1번째 줄 tool_wear_min").fill("50")
-  await page.getByLabel("1번째 줄 product_type").click()
-  await page.getByRole("option", { name: "M", exact: true }).click()
+// 입력 칸을 명세 이름으로 채운다. 값은 기준 입력 첫 줄. first 를 주면 첫 칸만 그 값으로 채운다.
+async function fillValid(page: Page, first?: string) {
+  const { c } = await contractOf(page)
+  const row = loadFacts().rows[0]
+  for (const [i, f] of c.features.entries()) {
+    const v = i === 0 && first !== undefined ? first : String(row[f.name] ?? 1)
+    await page.getByLabel(`1번째 줄 ${f.name}`).fill(v)
+  }
 }
 
 const SSE = { "content-type": "text/event-stream", "cache-control": "no-cache" }
 const notFound = { status: 404, json: { error: { code: "http.404", message: "Not Found", retryable: false } } }
-const RESULT = (id: number, p: number) => ({
+// 엔진 답은 줄마다 낱값이다(output_contract.element 가 number). 화면이 하나뿐인 출력 칸에 짝지어 보인다.
+const RESULT = (id: number, v: number) => ({
   result_id: id,
   ai_model_version_id: 1,
   inference_job_id: null,
   continued_by_job: null,
   input_row_count: 1,
   prediction_count: 1,
-  predictions: [{ machine_failure: 0, probability: p }],
+  predictions: [v],
   storage_object_id: null,
   execution_ms: 12,
   created_at: "2026-11-05T05:01:00+00:00",
   provenance: "real",
 })
 
-// 화면만 보는 시험이라 모델은 켜져 있다고 답하고, 새 입력 계약 경로는 없는 것으로 둔다.
+// 화면만 보는 시험이라 모델은 켜져 있다고 답한다. 계약은 서버가 엔진(시험 스택)에서 읽으므로 브라우저 쪽 흉내는 계약에 영향이 없다.
 async function mockBase(page: Page) {
   await page.route(/\/api\/de\/model-versions\/\d+$/, (r) =>
     r.fulfill({ json: { ai_model_version_id: 1, prepare: null, serving: { state: "on", desired_state: "on", changed_at: null } } }),
@@ -153,7 +205,7 @@ test("(가짜 응답) 202 로 잡이 시작되면 진행 숫자가 보이고, �
     r.fulfill({ json: { job_id: 77, kind: "inference", status: running ? "running" : "succeeded", processed: running ? 40 : 100, total: 100, provenance: running ? null : "real" } })
   })
   await page.route(/\/api\/de\/inference-jobs\/77\/result$/, (r) => r.fulfill({ json: { result_id: 501, provenance: "real" } }))
-  await page.route(/\/api\/de\/inference-results\/501$/, (r) => r.fulfill({ json: { ...RESULT(501, 0.25), inference_job_id: 77 } }))
+  await page.route(/\/api\/de\/inference-results\/501$/, (r) => r.fulfill({ json: { ...RESULT(501, 0), inference_job_id: 77 } }))
   await page.route(/\/api\/de\/model-versions\/\d+\/inference-results/, (r) => r.fulfill(notFound))
 
   await page.goto(PAGE)
@@ -169,7 +221,7 @@ test("(가짜 응답) 202 로 잡이 시작되면 진행 숫자가 보이고, �
   await expect(page.getByTestId("prediction-result")).toContainText("추론 실행 완료")
   await expect(page.getByTestId("provenance-note")).toHaveCount(0)
   await expect(page.getByTestId("job-status")).toHaveText("성공")
-  await expect(page.getByRole("columnheader", { name: /probability/ })).toBeVisible()
+  await expectOutputOnly(page)
   await expect(progress).toHaveAttribute("data-status", "succeeded")
 })
 
@@ -223,7 +275,7 @@ test("(가짜 응답) 이력 탭에서 줄을 고르면 그 결과가 미리보�
     const first = !new URL(r.request().url()).searchParams.has("before")
     r.fulfill({ json: first ? { items: [item(602), item(601)], next_before: 601 } : { items: [item(600)], next_before: null } })
   })
-  await page.route(/\/api\/de\/inference-results\/602$/, (r) => r.fulfill({ json: RESULT(602, 0.5) }))
+  await page.route(/\/api\/de\/inference-results\/602$/, (r) => r.fulfill({ json: RESULT(602, 1) }))
 
   await page.goto(PAGE)
   await page.getByRole("tab", { name: "이력" }).click()
@@ -235,9 +287,9 @@ test("(가짜 응답) 이력 탭에서 줄을 고르면 그 결과가 미리보�
   await history.getByTestId("history-row").first().click()
   await expect(page.getByTestId("picked-note")).toContainText("602")
   await expect(page.getByTestId("result-summary")).toContainText("결과 번호 602")
-  await expect(page.getByRole("columnheader", { name: /probability/ })).toBeVisible()
+  await expectOutputOnly(page)
   await page.getByRole("tab", { name: "JSON" }).last().click()
-  await expect(page.getByText('"probability": 0.5')).toBeVisible()
+  await expect(page.getByText(/"result_id": 602/)).toBeVisible()
 })
 
 // 출처가 real 이 아닌 결과는 완료로 보이지 않고 말이 붙는다. 값은 그대로 보인다.
@@ -246,7 +298,7 @@ test("(가짜 응답) 앞 조각이 대역이면 합친 결과는 대역 결과�
   await page.route(/\/api\/de\/model-versions\/\d+\/predict$/, (r) =>
     r.fulfill({
       status: 202,
-      json: { job_id: 79, kind: "inference", status: "queued", done_result_id: 500, done_predictions: [{ machine_failure: 1, probability: 0.9 }], done_provenance: "simulated" },
+      json: { job_id: 79, kind: "inference", status: "queued", done_result_id: 500, done_predictions: [1], done_provenance: "simulated" },
     }),
   )
   await page.route(/\/api\/de\/inference-jobs\/79\/events$/, (r) => r.fulfill({ headers: SSE, body: `event: end
@@ -257,7 +309,7 @@ data: {}
     r.fulfill({ json: { job_id: 79, kind: "inference", status: "succeeded", processed: 1, total: 1, provenance: "real" } }),
   )
   await page.route(/\/api\/de\/inference-jobs\/79\/result$/, (r) => r.fulfill({ json: { result_id: 502, provenance: "real" } }))
-  await page.route(/\/api\/de\/inference-results\/502$/, (r) => r.fulfill({ json: { ...RESULT(502, 0.25), inference_job_id: 79 } }))
+  await page.route(/\/api\/de\/inference-results\/502$/, (r) => r.fulfill({ json: { ...RESULT(502, 0), inference_job_id: 79 } }))
   await page.route(/\/api\/de\/model-versions\/\d+\/inference-results/, (r) => r.fulfill(notFound))
 
   await page.goto(PAGE)
@@ -270,13 +322,13 @@ data: {}
   await expect(page.getByTestId("provenance-note")).toHaveText("실제 모델이 낸 값이 아닙니다. 시뮬레이션이나 가짜 모델의 결과입니다.")
   await expect(page.getByTestId("provenance-note")).toHaveAttribute("data-provenance", "simulated")
   await expect(page.getByTestId("job-status")).toHaveText("성공 · 대역")
-  await expect(page.getByRole("columnheader", { name: /probability/ })).toBeVisible()
+  await expectOutputOnly(page)
 })
 
 test("(가짜 응답) 바로 추론 응답에 출처가 없으면 출처를 모르는 결과로 보이고 완료 글자가 없다", async ({ page }) => {
   await mockBase(page)
   await page.route(/\/api\/de\/model-versions\/\d+\/predict$/, (r) =>
-    r.fulfill({ status: 200, json: { result_id: 503, predictions: [{ machine_failure: 0, probability: 0.1 }] } }),
+    r.fulfill({ status: 200, json: { result_id: 503, predictions: [0] } }),
   )
   await page.route(/\/api\/de\/model-versions\/\d+\/inference-results/, (r) => r.fulfill(notFound))
 
@@ -289,7 +341,7 @@ test("(가짜 응답) 바로 추론 응답에 출처가 없으면 출처를 모�
   await expect(result).not.toContainText("추론 실행 완료")
   await expect(page.getByTestId("provenance-note")).toHaveText("실제 모델이 낸 값인지 확인되지 않았습니다.")
   await expect(page.getByTestId("provenance-note")).toHaveAttribute("data-provenance", "unknown")
-  await expect(page.getByRole("columnheader", { name: /probability/ })).toBeVisible()
+  await expectOutputOnly(page)
 })
 
 // ---- 파일 입력 (가짜 응답) ----
@@ -440,18 +492,30 @@ test("(가짜 응답) 저장소가 응답하지 않으면 다시 시도하라고
   expect(predictCalls).toBe(0)
 })
 
-test("실제 DE: 꺼진 모델에 범위 밖 값을 넣어 실행하면 준비 중 뒤에 진짜 결과가 온다", async ({ page, request }) => {
+// 결과 표에서 이름이 wanted 로 시작하는 칸의 글자(줄마다).
+async function outputColumn(page: Page, wanted: string): Promise<string[]> {
+  return page.getByTestId("result-table").evaluate((table, w) => {
+    const heads = Array.from(table.querySelectorAll("thead th")).map((th) => (th.textContent ?? "").trim())
+    const col = heads.findIndex((h) => h.startsWith(w))
+    if (col < 0) throw new Error(`결과 표에 ${w} 칸이 없다: ${heads.join(" | ")}`)
+    return Array.from(table.querySelectorAll("tbody tr")).map((tr) => (tr.querySelectorAll("td")[col]?.textContent ?? "").trim())
+  }, wanted)
+}
+
+test("실제 DE: 꺼진 모델에 값을 넣어 실행하면 준비 중 뒤에 진짜 결과가 온다", async ({ page, request }) => {
   test.setTimeout(300_000)
   await page.goto(PAGE)
-  const version = await page.getByTestId("inference-workbench").getAttribute("data-version-id")
-  expect(version).toMatch(/^\d+$/)
-  await ensureOff(request, version!)
+  const { v, c } = await contractOf(page)
+  const out = c.output_contract.outputs
+  await ensureOff(request, v)
   try {
     await page.reload()
     await expect(page.getByTestId("serving-status")).toHaveAttribute("data-state", "off")
 
+    // 엔진이 학습 범위를 주면 범위 밖 값에 안내가 뜨고, 주지 않으면(null) 안내가 없다.
     await fillValid(page, "200")
-    await expect(page.getByTestId("range-notice")).toBeVisible()
+    const ranged = c.features[0].train_min !== null || c.features[0].train_max !== null
+    await expect(page.getByTestId("range-notice")).toHaveCount(ranged ? 1 : 0)
 
     await page.getByRole("button", { name: "추론 실행" }).click()
     await expect(page.getByTestId("preparing")).toBeVisible()
@@ -459,70 +523,80 @@ test("실제 DE: 꺼진 모델에 범위 밖 값을 넣어 실행하면 준비 �
     await expect(result).toBeVisible({ timeout: 120_000 })
     await expect(page.getByTestId("result-summary")).toContainText(/결과 번호 \d+/)
     await expect(page.getByTestId("output-mismatch")).toHaveCount(0)
-    await expect(page.getByRole("columnheader", { name: /machine_failure/ })).toBeVisible()
-    await expect(page.getByRole("columnheader", { name: /probability/ })).toBeVisible()
+    for (const o of out) await expect(page.getByRole("columnheader", { name: o.name })).toBeVisible()
+    await expectOutputOnly(page)
     await expect(result.locator("tbody tr").first()).not.toContainText("—")
     await expect(page.getByText("가짜 모델 응답")).toHaveCount(0)
 
     await page.getByRole("tab", { name: "JSON" }).last().click()
     await expect(page.getByText("result_id")).toBeVisible()
   } finally {
-    await ensureOff(request, version!)
+    await ensureOff(request, v)
   }
 })
 
-test("실제 DE: 테스트 데이터 20줄을 불러와 실행하면 결과 20줄이 나온다", async ({ page }) => {
+test("실제 DE: 테스트 데이터 20줄(명세 이름)을 넣어 실행하면 결과 20줄이 나오고 값이 엔진 답 · 직접 예측과 같다", async ({ page }) => {
   test.setTimeout(300_000)
+  const facts = loadFacts()
+  const rows = facts.rows.slice(0, 20)
   await page.goto(PAGE)
-  await page.getByTestId("load-sample").click()
-  await expect(page.getByLabel("20번째 줄 torque_nm")).toBeVisible()
+  const { v, c } = await contractOf(page)
+  await page.getByRole("tab", { name: "JSON" }).first().click()
+  await page.getByLabel("입력 JSON").fill(JSON.stringify(rows))
+  const predicted = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith(`/api/de/model-versions/${v}/predict`) && r.status() === 200,
+    { timeout: 150_000 },
+  )
   await page.getByRole("button", { name: "추론 실행" }).click()
+  const body = (await (await predicted).json()) as { predictions: unknown[] }
   const result = page.getByTestId("prediction-result")
   await expect(result).toBeVisible({ timeout: 150_000 })
   await expect(page.getByTestId("result-summary")).toContainText("20줄")
-  await expect(page.getByRole("columnheader", { name: /machine_failure/ })).toBeVisible()
-  await expect(page.getByRole("columnheader", { name: /probability/ })).toBeVisible()
+  await expectOutputOnly(page)
   await expect(result.locator("tbody tr").first()).not.toContainText("—")
   await expect(page.getByText("가짜 모델 응답")).toHaveCount(0)
+  const name = c.output_contract.outputs[0].name
+  expect(body.predictions.map(Number)).toEqual(facts.predictions.slice(0, 20))
+  expect((await outputColumn(page, name)).map(Number)).toEqual(facts.predictions.slice(0, 20))
 })
 
-test("실제 DE · 실제 저장소: 이미지를 올리면 SqueezeNet 의 순위 라벨이 나오고 머리글이 켜짐으로 바뀐다", async ({ page }) => {
+test("실제 DE: 1 MB 넘는 표(CSV 9000줄)는 202 로 잡이 되어 진행이 보이고 끝나며 값이 엔진 답 · 직접 예측을 되풀이한 것과 같다", async ({ page }) => {
   test.setTimeout(300_000)
-  await page.goto("/models/squeezenet-image-classification/deploy")
-  await page.getByLabel("파일 image").setInputFiles("dev-data/samples/squeezenet-image-classification.png")
-  await page.getByRole("button", { name: "추론 실행" }).click()
-  await expect(page.getByTestId("prediction-result")).toBeVisible({ timeout: 180_000 })
-  await expect(page.getByTestId("result-ranked-labels").locator("li")).toHaveCount(5)
-  await expect(page.getByTestId("de-error")).toHaveCount(0)
-  await expect(page.getByText("가짜 모델 응답")).toHaveCount(0)
-  await expect(page.getByTestId("serving-status")).toHaveAttribute("data-state", "on", { timeout: 30_000 })
-})
-
-test("실제 DE · 실제 저장소: WAV 를 올리면 Silero 의 말소리 구간이 나온다", async ({ page }) => {
-  test.setTimeout(300_000)
-  await page.goto("/models/silero-voice-activity/deploy")
-  await page.getByLabel("파일 audio").setInputFiles("dev-data/samples/silero-voice-activity.wav")
-  await page.getByRole("button", { name: "추론 실행" }).click()
-  await expect(page.getByTestId("prediction-result")).toBeVisible({ timeout: 180_000 })
-  await expect(page.getByTestId("segment-row").first()).toBeVisible()
-  await expect(page.getByTestId("prediction-result")).toContainText("speech_seconds")
-  await expect(page.getByTestId("de-error")).toHaveCount(0)
-  await expect(page.getByText("가짜 모델 응답")).toHaveCount(0)
-})
-
-test("실제 DE: 1 MB 넘는 표는 202 로 잡이 되어 진행이 보이고 끝난다", async ({ page }) => {
-  test.setTimeout(300_000)
+  const facts = loadFacts()
+  const de = need("E2E_DE_URL").replace(/\/+$/, "")
+  const actor = need("E2E_ACTOR")
+  const N = 9000
   await page.goto(PAGE)
-  const row = { air_temperature_k: 300, process_temperature_k: 310, rotational_speed_rpm: 1500, torque_nm: 40, tool_wear_min: 50, product_type: 1 }
-  const json = JSON.stringify(Array.from({ length: 9000 }, () => row))
-  await page.getByRole("tab", { name: "JSON" }).first().click()
-  await page.getByLabel("입력 JSON").fill(json)
+  const { v, c } = await contractOf(page)
+  const names = c.features.map((f) => f.name)
+  const csv = [names.join(","), ...Array.from({ length: N }, (_, i) => names.map((n) => facts.rows[i % facts.rows.length][n]).join(","))].join("\n") + "\n"
+  await page.getByTestId("input-mode-csv").click()
+  await page.getByTestId("csv-file").setInputFiles({ name: "big.csv", mimeType: "text/csv", buffer: Buffer.from(csv) })
+  await expect(page.getByTestId("csv-info")).toContainText("9000줄")
+  const queued = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith(`/api/de/model-versions/${v}/predict`) && r.status() === 202, { timeout: 60_000 })
+  const resultGet = page.waitForResponse(
+    (r) => r.request().method() === "GET" && /^\/api\/de\/inference-results\/\d+$/.test(new URL(r.url()).pathname) && r.status() === 200,
+    { timeout: 250_000 },
+  )
+  resultGet.catch(() => {})
   await page.getByRole("button", { name: "추론 실행" }).click()
+  const sent = (await queued).request().postDataJSON() as { rows: Record<string, number>[] }
+  expect(sent.rows.length).toBe(N)
+  expect(sent.rows.every((r, i) => names.every((n) => r[n] === facts.rows[i % facts.rows.length][n]))).toBe(true)
+
   const progress = page.getByTestId("job-progress")
   await expect(progress).toBeVisible({ timeout: 60_000 })
-  await expect(progress).toHaveAttribute("data-status", /succeeded|failed|canceled/, { timeout: 200_000 })
+  await expect(progress).toHaveAttribute("data-status", "succeeded", { timeout: 200_000 })
   await expect(page.getByText("가짜 모델 응답")).toHaveCount(0)
-  console.log("job final:", await progress.getAttribute("data-status"), (await progress.innerText()).replace(/\s+/g, " "))
+  const expected = Array.from({ length: N }, (_, i) => facts.predictions[i % facts.predictions.length])
+  const got = (await (await resultGet).json()) as { result_id: number; predictions: unknown[] }
+  const direct = await page.request.get(`${de}/inference-results/${got.result_id}`, { headers: { "x-actor-user-id": actor } })
+  expect(direct.status()).toBe(200)
+  const dj = (await direct.json()) as { predictions: unknown[] }
+  expect(dj.predictions.map(Number)).toEqual(expected)
+  expect(got.predictions).toEqual(dj.predictions)
+  await expect(page.getByTestId("result-pager")).toContainText("9000줄 중 1~50줄")
+  expect((await outputColumn(page, c.output_contract.outputs[0].name)).map(Number)).toEqual(expected.slice(0, 50))
 })
 
 test("실제 DE: 목록의 추론 표시는 실제 연결을 따른다", async ({ page }) => {

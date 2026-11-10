@@ -1,84 +1,94 @@
 import { readFileSync } from "node:fs"
-import path from "node:path"
 
 import { expect, test, type APIRequestContext, type Page, type Response } from "@playwright/test"
 
-// 결과 값 정확도 시험. 가짜 응답 없음. 실제 DE(8000) · 실제 모델 · 개발 서버가 떠 있어야 한다.
+// 결과 값 정확도 시험. 가짜 응답 없음. 시험 스택(엔진) · 그 엔진을 가리키는 개발 서버가 떠 있어야 한다.
 // 화면 글자를 읽어 같은 요청의 API 응답과 바로 비교한다. 어긋나면 시험을 고치지 않고 알린다.
-const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000"
-const DE = "http://127.0.0.1:8000"
-const SAMPLES = path.join(process.cwd(), "dev-data", "samples")
+// 사람 PoC 스택(8000 · 3000)에 대고 돌리지 않는다. 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
+//   E2E_BASE_URL  개발 서버   E2E_DE_URL  같은 엔진 API   E2E_ACTOR  엔진에 넘길 사용자 번호
+//   E2E_FACTS     직접 예측 기준값 JSON({rows, predictions})
+//   E2E_PM_COMPOSITION  보낸 요청의 aas_composition_id 가 이 값이어야 한다(시험 스택이 찍은 묶음 번호)
+// 판 번호는 화면의 data-version-id 에서, 칸 이름 · 출력 이름은 엔진 명세(input-contract)에서 읽는다.
+// 파일 모델(그림 · 소리) 시험은 file-models-live.spec.ts 에 있다.
+const need = (name: string): string => {
+  const v = process.env[name]?.trim()
+  if (!v) throw new Error(`${name} 가 없다 — 이 시험은 시험 스택에서만 돈다`)
+  return v
+}
+const BASE = process.env.E2E_BASE_URL?.trim() ?? ""
+const deUrl = () => need("E2E_DE_URL").replace(/\/+$/, "")
+const actorHeaders = () => ({ "x-actor-user-id": need("E2E_ACTOR") })
 const PM = "/models/predictive-maintenance/deploy"
-const PM_VERSION = 3
-const PM_COMPOSITION = 2
-
-const RANK_NOTE = "확률은 소수 한 자리로 줄여 보입니다. 원값은 JSON 탭에 있습니다."
-const PERCENT_NOTE = "확률은 소수 한 자리로 줄여 보입니다. 원값은 JSON 탭과 CSV 내려받기에 있습니다."
-const TIME_NOTE = "시간은 소수 한 자리로 줄여 보입니다. 원값은 JSON 탭에 있습니다."
 
 type Row = Record<string, unknown>
-const KEYS = ["air_temperature_k", "process_temperature_k", "rotational_speed_rpm", "torque_nm", "tool_wear_min", "product_type"]
-const MAP: Record<string, number> = { L: 0, M: 1, H: 2 }
+type Facts = { rows: Record<string, number>[]; predictions: number[] }
+const loadFacts = (): Facts => JSON.parse(readFileSync(need("E2E_FACTS"), "utf-8")) as Facts
+type Feature = { name: string; dtype: string }
+type Contract = { features: Feature[]; output_contract: { element: string; outputs: { name: string }[] } }
+
+// 판 번호 · 칸 이름 · 출력 이름을 화면과 엔진 명세에서 읽는다.
+type Boot = { v: number; names: string[]; outs: string[] }
+async function boot(page: Page): Promise<Boot> {
+  await page.goto(PM)
+  const v = await page.getByTestId("inference-workbench").getAttribute("data-version-id")
+  expect(v, "화면이 엔진 판에 묶여 있어야 한다").toMatch(/^\d+$/)
+  const res = await page.request.get(`${BASE}/api/de/model-versions/${v}/input-contract`)
+  expect(res.status()).toBe(200)
+  const c = (await res.json()) as Contract
+  return { v: Number(v), names: c.features.map((f) => f.name), outs: c.output_contract.outputs.map((o) => o.name) }
+}
+
+// 한 줄의 답에서 출력 o 의 값. 낱값 답이면 그 값, 이름 붙은 답이면 그 이름의 값.
+const valueOf = (pred: unknown, o: string): number =>
+  typeof pred === "object" && pred !== null ? Number((pred as Row)[o]) : Number(pred)
 
 // 모델이 꺼져 있으면 첫 시험이 깨우느라 25초쯤 걸린다.
 test.beforeEach(() => {
   test.setTimeout(240_000)
+  need("E2E_BASE_URL")
 })
 
-async function stateOf(request: APIRequestContext, v: number): Promise<string> {
+async function stateOf(request: APIRequestContext, v: string): Promise<string> {
   const res = await request.get(`${BASE}/api/de/model-versions/${v}`)
   return (await res.json()).serving.state
 }
 
-// 시작할 때 꺼져 있던 표 모델만 마지막에 끈다. 이미지 · 음성 모델은 건드리지 않는다.
+// 시작할 때 꺼져 있던 표 모델만 마지막에 끈다. 번호는 첫 쪽 HTML 에서 읽는다.
 let pmWasOff = false
+let pmVersion: string | undefined
 test.beforeAll(async ({ playwright }) => {
   const ctx = await playwright.request.newContext()
   try {
-    pmWasOff = (await stateOf(ctx, PM_VERSION)) === "off"
+    pmVersion = /data-version-id="(\d+)"/.exec(await (await ctx.get(`${BASE}${PM}`)).text())?.[1]
+    if (pmVersion) pmWasOff = (await stateOf(ctx, pmVersion)) === "off"
   } finally {
     await ctx.dispose()
   }
 })
 test.afterAll(async ({ playwright }) => {
-  if (!pmWasOff) return
+  if (!pmWasOff || !pmVersion) return
   const ctx = await playwright.request.newContext()
   try {
-    await ctx.post(`${BASE}/api/de/model-versions/${PM_VERSION}/sleep`)
+    await ctx.post(`${BASE}/api/de/model-versions/${pmVersion}/sleep`)
   } catch {
-    // 끄지 못하면 DE 가 유휴 시간 뒤 스스로 재운다.
+    // 끄지 못하면 엔진이 유휴 시간 뒤 스스로 재운다.
   } finally {
     await ctx.dispose()
   }
 })
 
-// ---------- 시험 자료를 파일에서 읽는다 ----------
-function rowsFromCsv(file: string): Row[] {
-  const lines = readFileSync(path.join(SAMPLES, file), "utf8").split(/\r?\n/).filter((l) => l !== "")
-  const head = lines[0].split(",")
-  return lines.slice(1).map((l) => {
-    const c = l.split(",")
-    const o: Row = {}
-    for (const k of KEYS) {
-      const v = c[head.indexOf(k)]
-      o[k] = k === "product_type" ? MAP[v] : Number(v)
-    }
-    return o
-  })
-}
-
-// 손으로 쓴 입력. 모든 입력 길이가 이 줄과 같아야 한다.
-// 뒤의 0 · 열네 자리 소수 · 아주 작은 수 · 안전 정수 끝 값.
-const TYPED = [
-  { air_temperature_k: "298.90", process_temperature_k: "308.8", rotational_speed_rpm: "1529", torque_nm: "0.1234567890123", tool_wear_min: "0", product_type: "L" },
-  { air_temperature_k: "304.4999999999", process_temperature_k: "313.8", rotational_speed_rpm: "2886", torque_nm: "0.0000001", tool_wear_min: "9007199254740991", product_type: "H" },
-  { air_temperature_k: "300.0", process_temperature_k: "310.000", rotational_speed_rpm: "1500", torque_nm: "40", tool_wear_min: "50", product_type: "M" },
+// 손으로 쓴 입력(칸 순서대로). 뒤의 0 · 열네 자리 소수 · 아주 작은 수 · 안전 정수 끝 값. 칸은 다섯 개(명세 순서).
+const TYPED: string[][] = [
+  ["298.90", "308.8", "1529", "0.1234567890123", "0"],
+  ["304.4999999999", "313.8", "2886", "0.0000001", "9007199254740991"],
+  ["300.0", "310.000", "1500", "40", "50"],
 ]
-const TYPED_EXPECTED: Row[] = [
-  { air_temperature_k: 298.9, process_temperature_k: 308.8, rotational_speed_rpm: 1529, torque_nm: 0.1234567890123, tool_wear_min: 0, product_type: 0 },
-  { air_temperature_k: 304.4999999999, process_temperature_k: 313.8, rotational_speed_rpm: 2886, torque_nm: 1e-7, tool_wear_min: 9007199254740991, product_type: 2 },
-  { air_temperature_k: 300, process_temperature_k: 310, rotational_speed_rpm: 1500, torque_nm: 40, tool_wear_min: 50, product_type: 1 },
+const TYPED_NUM: number[][] = [
+  [298.9, 308.8, 1529, 0.1234567890123, 0],
+  [304.4999999999, 313.8, 2886, 1e-7, 9007199254740991],
+  [300, 310, 1500, 40, 50],
 ]
+const typedRows = (names: string[], nums: number[][]): Row[] => nums.map((r) => Object.fromEntries(names.map((n, i) => [n, r[i]])))
 
 // ---------- 요청 · 응답 붙잡기 ----------
 const isPredict = (r: { method(): string; url(): string }) =>
@@ -91,12 +101,10 @@ type Captured = {
   requestText: string
   status: number
   resultId: number
-  // 화면이 받은 결과 본문(큰 추론이면 마지막 결과 읽기, 바로 추론이면 predict 의 200)
   screenBody: { result_id: number; predictions: unknown[] } & Record<string, unknown>
   screenText: string
 }
 
-// 누르기 전에 기다릴 응답을 걸어 두고, 누른 뒤 요청 · 최종 응답을 모은다.
 async function runAndCapture(page: Page, click: () => Promise<void>, timeout = 200_000): Promise<Captured> {
   const predRes = page.waitForResponse((r) => isPredict(r.request()) && (r.status() === 200 || r.status() === 202), { timeout })
   const resultGet = page.waitForResponse(isResultGet, { timeout })
@@ -117,50 +125,43 @@ async function runAndCapture(page: Page, click: () => Promise<void>, timeout = 2
   return { requestBody, requestText, status: 202, resultId: screenBody.result_id, screenBody, screenText }
 }
 
-// 같은 결과를 중계 없이 DE 에서 바로 읽어, 화면이 받은 본문과 같은지 확인하고 돌려 준다.
-async function deDirect(page: Page, cap: Captured) {
-  const res = await page.request.get(`${DE}/inference-results/${cap.resultId}`)
+// 같은 결과를 중계 없이 엔진에서 바로 읽어, 화면이 받은 본문과 같은지 확인하고 돌려 준다.
+async function deDirect(page: Page, cap: Captured, version: number) {
+  const res = await page.request.get(`${deUrl()}/inference-results/${cap.resultId}`, { headers: actorHeaders() })
   expect(res.status()).toBe(200)
   const text = await res.text()
   const direct = JSON.parse(text)
   expect(direct.result_id).toBe(cap.resultId)
-  // 값이 같다: 화면이 받은 predictions 와 DE 가 바로 준 predictions.
+  expect(direct.ai_model_version_id).toBe(version)
   expect(cap.screenBody.predictions).toEqual(direct.predictions)
-  // 출처: 화면이 받은 응답과 DE 가 바로 준 값이 같고, 화면 표시가 그 값을 따른다.
   expect(direct.provenance ?? null).toBe(cap.screenBody.provenance ?? null)
   await expectProvenanceShown(page, cap.screenBody.provenance)
-  if (cap.status === 202) {
-    // 큰 추론은 화면이 받은 본문 전체가 DE 본문과 글자까지 같아야 한다.
-    expect(cap.screenText).toBe(text)
-  }
-  return direct as { result_id: number; predictions: Row[]; input_row_count: number; prediction_count: number; execution_ms: number | null }
+  if (cap.status === 202) expect(cap.screenText).toBe(text)
+  return direct as { result_id: number; predictions: unknown[]; input_row_count: number; prediction_count: number }
 }
 
-// DE 가 준 출처 값을 화면 말로. 값이 없거나 모르는 값이면 unknown. 무엇이든 화면은 API 값을 따라야 한다.
 const provOf = (v: unknown) => (v === "real" || v === "simulated" ? v : "unknown")
 const PROV_WORD = { real: "실제", simulated: "대역", unknown: "모름" } as const
 
-// 화면의 출처 표시가 API 응답의 provenance 와 같은지. real 인지는 묻지 않는다.
 async function expectProvenanceShown(page: Page, apiValue: unknown) {
   const want = provOf(apiValue)
   await expect(page.getByTestId("provenance-badge")).toHaveAttribute("data-provenance", want)
   await expect(page.getByTestId("provenance-note")).toHaveCount(want === "real" ? 0 : 1)
 }
 
-const pct = (v: number) => `${(v * 100).toFixed(1)}%`
 const runButton = (page: Page) => page.getByRole("button", { name: "추론 실행" })
 
-async function readTable(page: Page): Promise<{ n: string; cells: string[]; titles: (string | null)[] }[]> {
-  return page.getByTestId("result-table").locator("tbody tr").evaluateAll((trs) =>
+type Shown = { heads: string[]; rows: { n: string; cells: string[]; titles: (string | null)[] }[] }
+async function readTable(page: Page): Promise<Shown> {
+  const table = page.getByTestId("result-table")
+  const heads = (await table.locator("thead th").allTextContents()).map((h) => h.trim())
+  const rows = await table.locator("tbody tr").evaluateAll((trs) =>
     trs.map((tr) => {
       const tds = Array.from(tr.querySelectorAll("td"))
-      return {
-        n: tds[0].textContent ?? "",
-        cells: tds.slice(1).map((td) => td.textContent ?? ""),
-        titles: tds.slice(1).map((td) => td.getAttribute("title")),
-      }
+      return { n: tds[0].textContent ?? "", cells: tds.slice(1).map((td) => td.textContent ?? ""), titles: tds.slice(1).map((td) => td.getAttribute("title")) }
     }),
   )
+  return { heads, rows }
 }
 
 async function downloadCsv(page: Page): Promise<{ header: string[]; rows: string[][] }> {
@@ -175,186 +176,126 @@ async function downloadCsv(page: Page): Promise<{ header: string[]; rows: string
   return { header: all[0], rows: all.slice(1) }
 }
 
-function expectTablePage(
-  shown: { n: string; cells: string[]; titles: (string | null)[] }[],
-  preds: Row[],
-  from: number,
-) {
-  for (let k = 0; k < shown.length; k++) {
-    const i = from + k
-    expect(shown[k].n).toBe(String(i + 1))
-    expect(shown[k].cells[0]).toBe(String(preds[i].machine_failure))
-    expect(shown[k].cells[1]).toBe(pct(preds[i].probability as number))
-    expect(shown[k].titles[1]).toBe(JSON.stringify(preds[i].probability))
+// 명세의 출력마다 결과 표에 그 칸이 있고, 줄 번호 · 값이 엔진 답과 같다. 확률(%) 칸은 없다.
+function expectTablePage(shown: Shown, outs: string[], preds: unknown[], from: number) {
+  expect(shown.heads.some((h) => h.includes("%") || /probability|확률/.test(h)), `확률 칸이 없다: ${shown.heads.join(" | ")}`).toBe(false)
+  for (const o of outs) {
+    const col = shown.heads.findIndex((h) => h.startsWith(o))
+    expect(col, `결과 표에 ${o} 칸: ${shown.heads.join(" | ")}`).toBeGreaterThanOrEqual(0)
+    for (let k = 0; k < shown.rows.length; k++) {
+      const i = from + k
+      expect(shown.rows[k].n).toBe(String(i + 1))
+      const cell = shown.rows[k].cells[col - 1]
+      expect(Number(cell)).toBe(valueOf(preds[i], o))
+      expect(cell).not.toContain("%")
+    }
   }
 }
 
-function expectCsvMatches(csv: { header: string[]; rows: string[][] }, sent: Row[], preds: Row[]) {
-  expect(csv.header).toEqual(["줄", ...KEYS, "machine_failure", "probability"])
+function expectCsvMatches(csv: { header: string[]; rows: string[][] }, names: string[], outs: string[], sent: Row[], preds: unknown[]) {
+  expect(csv.header).toEqual(["줄", ...names, ...outs])
   expect(csv.rows.length).toBe(preds.length)
   expect(csv.rows.length).toBe(sent.length)
   for (let i = 0; i < preds.length; i++) {
     const r = csv.rows[i]
     if (r[0] !== String(i + 1)) throw new Error(`CSV ${i + 1}번째 줄 번호 ${r[0]}`)
-    KEYS.forEach((k, c) => {
+    names.forEach((k, c) => {
       if (Number(r[1 + c]) !== sent[i][k]) throw new Error(`CSV ${i + 1}번째 줄 입력 ${k}: ${r[1 + c]} != ${String(sent[i][k])}`)
     })
-    if (Number(r[7]) !== preds[i].machine_failure) throw new Error(`CSV ${i + 1}번째 줄 machine_failure: ${r[7]} != ${String(preds[i].machine_failure)}`)
-    if (Number(r[8]) !== preds[i].probability) throw new Error(`CSV ${i + 1}번째 줄 probability: ${r[8]} != ${String(preds[i].probability)}`)
+    outs.forEach((o, c) => {
+      if (Number(r[1 + names.length + c]) !== valueOf(preds[i], o)) throw new Error(`CSV ${i + 1}번째 줄 ${o}: ${r[1 + names.length + c]} != ${String(valueOf(preds[i], o))}`)
+    })
   }
 }
 
+// 보낸 요청의 묶음 번호는 시험 스택이 찍은 그 판의 묶음 번호여야 한다(옛 시험의 정확한 값 단언을 유지).
+function expectComposition(body: Record<string, unknown>) {
+  expect(body.aas_composition_id).toBe(Number(need("E2E_PM_COMPOSITION")))
+}
+
 // ---------- 출력 쪽 ----------
-test("표 20줄: 줄 수 · 순서 · machine_failure · probability · JSON 탭 · 내려받은 CSV 가 API 와 같다", async ({ page }) => {
-  await page.goto(PM)
-  await page.getByTestId("load-sample").click()
+test("표 20줄: 줄 수 · 순서 · 명세 출력 칸 · JSON 탭 · 내려받은 CSV 가 API 와 같다", async ({ page }) => {
+  const facts = loadFacts()
+  const rowsIn = facts.rows.slice(0, 20)
+  const { v, names, outs } = await boot(page)
+  await page.getByRole("tab", { name: "JSON" }).first().click()
+  await page.getByLabel("입력 JSON").fill(JSON.stringify(rowsIn))
   const cap = await runAndCapture(page, () => runButton(page).click())
-  const de = await deDirect(page, cap)
+  const de = await deDirect(page, cap, v)
   const preds = de.predictions
   expect(preds.length).toBe(20)
+  // 엔진 답 = 직접 예측(줄마다, 순서 그대로)
+  expect(preds.map(Number)).toEqual(facts.predictions.slice(0, 20))
 
-  // 입력: 시험 데이터 단추가 보낸 줄은 파일의 줄 순서 그대로다.
-  const expectedRows = rowsFromCsv("predictive-maintenance.csv")
-  expect(expectedRows.length).toBe(20)
-  expect(expectedRows[0]).toEqual({ air_temperature_k: 298.9, process_temperature_k: 308.8, rotational_speed_rpm: 1529, torque_nm: 32.7, tool_wear_min: 53, product_type: 0 })
-  expect(cap.requestBody.aas_composition_id).toBe(PM_COMPOSITION)
-  expect(cap.requestBody.rows).toEqual(expectedRows)
+  // 입력: 보낸 줄은 기준 입력의 줄 순서 그대로다.
+  expectComposition(cap.requestBody)
+  expect(cap.requestBody.rows).toEqual(rowsIn)
 
-  // 화면
   await expect(page.getByTestId("result-summary")).toContainText("20줄")
   const shown = await readTable(page)
-  expect(shown.length).toBe(20)
-  expectTablePage(shown, preds, 0)
-  await expect(page.getByTestId("rounding-note")).toHaveText(PERCENT_NOTE)
+  expect(shown.rows.length).toBe(20)
+  expectTablePage(shown, outs, preds, 0)
+  // 확률 칸이 없으므로 확률 반올림 안내도 없다.
+  await expect(page.getByTestId("rounding-note")).toHaveCount(0)
 
-  // JSON 탭: 원값 그대로
   await page.getByRole("tab", { name: "JSON" }).last().click()
-  const jsonText = (await page.locator("pre").last().textContent()) ?? ""
-  const json = JSON.parse(jsonText)
+  const json = JSON.parse((await page.locator("pre").last().textContent()) ?? "")
   expect(json.result_id).toBe(cap.resultId)
   expect(json.predictions).toEqual(preds)
   await page.getByRole("tab", { name: "미리보기" }).click()
 
-  // 내려받은 CSV: 원값 전체 자리
   const csv = await downloadCsv(page)
-  expectCsvMatches(csv, expectedRows, preds)
+  expectCsvMatches(csv, names, outs, rowsIn, preds)
 })
 
 test("큰 추론 9000줄: 첫 쪽 · 줄 수 · 다음 쪽 · 내려받은 CSV 9000줄이 API 와 같다", async ({ page }) => {
-  await page.goto(PM)
+  const facts = loadFacts()
+  const N = 9000
+  const { v, names, outs } = await boot(page)
+  const expectedRows = Array.from({ length: N }, (_, i) => facts.rows[i % facts.rows.length])
+  const csvText = [names.join(","), ...expectedRows.map((r) => names.map((n) => r[n]).join(","))].join("\n") + "\n"
   await page.getByTestId("input-mode-csv").click()
-  await page.getByTestId("csv-file").setInputFiles(path.join(SAMPLES, "predictive-maintenance-9000.csv"))
+  await page.getByTestId("csv-file").setInputFiles({ name: "big.csv", mimeType: "text/csv", buffer: Buffer.from(csvText) })
   await expect(page.getByTestId("csv-info")).toContainText("9000줄")
   const cap = await runAndCapture(page, () => runButton(page).click())
   expect(cap.status).toBe(202)
-  const de = await deDirect(page, cap)
+  const de = await deDirect(page, cap, v)
   const preds = de.predictions
-  expect(preds.length).toBe(9000)
-
-  const expectedRows = rowsFromCsv("predictive-maintenance-9000.csv")
-  expect(expectedRows.length).toBe(9000)
+  expect(preds.length).toBe(N)
+  // 엔진 답 = 직접 예측을 되풀이한 것
+  expect(preds.map(Number)).toEqual(expectedRows.map((_, i) => facts.predictions[i % facts.predictions.length]))
   expect(cap.requestBody.rows).toEqual(expectedRows)
 
   await expect(page.getByTestId("result-summary")).toContainText("9000줄", { timeout: 60_000 })
   await expect(page.getByTestId("result-pager")).toContainText("9000줄 중 1~50줄")
   const first = await readTable(page)
-  expect(first.length).toBe(50)
-  expectTablePage(first, preds, 0)
-  await expect(page.getByTestId("rounding-note")).toHaveText(PERCENT_NOTE)
+  expect(first.rows.length).toBe(50)
+  expectTablePage(first, outs, preds, 0)
 
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await expect(page.getByTestId("result-pager")).toContainText("9000줄 중 51~100줄")
-  expectTablePage(await readTable(page), preds, 50)
+  expectTablePage(await readTable(page), outs, preds, 50)
 
   const csv = await downloadCsv(page)
-  expectCsvMatches(csv, expectedRows, preds)
-})
-
-test("이미지: 다섯 이름 · 순서 · 확률 글자와 원값 · width · height 가 API 와 같다", async ({ page }) => {
-  await page.goto("/models/squeezenet-image-classification/deploy")
-  const file = path.join(SAMPLES, "squeezenet-image-classification.png")
-  const bytes = readFileSync(file)
-  await page.getByLabel("파일 image").setInputFiles(file)
-  // 올리는 본문은 Blob 이라 request 이벤트로는 안 보인다. 길을 지나가는 순간에 읽고 그대로 보낸다.
-  let uploaded: Buffer | null = null
-  await page.route("**/api/inference-inputs", async (route) => {
-    uploaded = route.request().postDataBuffer()
-    await route.continue()
-  })
-  const cap = await runAndCapture(page, () => runButton(page).click())
-  // 올린 바이트가 고른 파일과 같다.
-  expect(uploaded).not.toBeNull()
-  expect(Buffer.compare(uploaded!, bytes)).toBe(0)
-
-  const de = await deDirect(page, cap)
-  const p = de.predictions[0] as { labels: { label: string; probability: number }[]; width: number; height: number }
-  expect(p.labels.length).toBe(5)
-
-  const items = page.getByTestId("result-ranked-labels").locator("li")
-  await expect(items).toHaveCount(5)
-  for (let i = 0; i < 5; i++) {
-    const li = items.nth(i)
-    await expect(li.locator("span").first()).toHaveText(p.labels[i].label)
-    const num = li.locator("span.font-mono")
-    await expect(num).toHaveText(pct(p.labels[i].probability))
-    await expect(num).toHaveAttribute("title", JSON.stringify(p.labels[i].probability))
-  }
-  await expect(page.getByTestId("rounding-note")).toHaveText(RANK_NOTE)
-
-  const cards = page.getByTestId("prediction-cards")
-  for (const k of ["width", "height"] as const) {
-    await expect(cards.locator(`xpath=.//p[normalize-space()='${k}']/following-sibling::p[1]`)).toHaveText(String(p[k]))
-  }
-
-  // JSON 탭에도 원값이 있다.
-  await page.getByRole("tab", { name: "JSON" }).last().click()
-  const json = JSON.parse((await page.locator("pre").last().textContent()) ?? "")
-  expect(json.predictions).toEqual(de.predictions)
-})
-
-// 시각 글자 규칙: 소수 한 자리로 먼저 반올림한 뒤 m:ss.s
-function clockExpected(s: number): string {
-  const tenths = Math.round(s * 10)
-  const m = Math.floor(tenths / 600)
-  const sec = (tenths - m * 600) / 10
-  return `${m}:${sec.toFixed(1).padStart(4, "0")}`
-}
-
-test("음성: 구간 시작 · 끝 글자와 원값 · speech_seconds · duration_seconds · sample_rate 가 API 와 같다", async ({ page }) => {
-  await page.goto("/models/silero-voice-activity/deploy")
-  await page.getByLabel("파일 audio").setInputFiles(path.join(SAMPLES, "silero-voice-activity.wav"))
-  const cap = await runAndCapture(page, () => runButton(page).click())
-  const de = await deDirect(page, cap)
-  const p = de.predictions[0] as unknown as { segments: { start: number; end: number }[]; speech_seconds: number; duration_seconds: number; sample_rate: number }
-
-  const rows = page.getByTestId("segment-row")
-  await expect(rows).toHaveCount(p.segments.length)
-  for (let i = 0; i < p.segments.length; i++) {
-    const t = rows.nth(i).locator("span").first()
-    await expect(t).toHaveText(`${clockExpected(p.segments[i].start)} – ${clockExpected(p.segments[i].end)}`)
-    await expect(t).toHaveAttribute("title", `${p.segments[i].start} – ${p.segments[i].end}`)
-  }
-  if (p.segments.length > 0) await expect(page.getByTestId("rounding-note")).toHaveText(TIME_NOTE)
-
-  const cards = page.getByTestId("prediction-cards")
-  for (const k of ["speech_seconds", "duration_seconds", "sample_rate"] as const) {
-    await expect(cards.locator(`xpath=.//p[normalize-space()='${k}']/following-sibling::p[1]`)).toHaveText(String(p[k]))
-  }
-
-  await page.getByRole("tab", { name: "JSON" }).last().click()
-  const json = JSON.parse((await page.locator("pre").last().textContent()) ?? "")
-  expect(json.predictions).toEqual(de.predictions)
+  expectCsvMatches(csv, names, outs, expectedRows, preds)
 })
 
 test("이력 탭: 목록이 API 와 한 칸씩 같고, 줄을 고르면 그 결과의 예측이 같다", async ({ page }) => {
-  const listRes = page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === `/api/de/model-versions/${PM_VERSION}/inference-results`)
+  const facts = loadFacts()
+  // 이력에 고를 수 있는 결과가 있게 먼저 한 번 돌린다(기준 입력 5줄).
+  const { v, outs } = await boot(page)
+  await page.getByRole("tab", { name: "JSON" }).first().click()
+  await page.getByLabel("입력 JSON").fill(JSON.stringify(facts.rows.slice(0, 5)))
+  await runAndCapture(page, () => runButton(page).click())
+
+  const listRes = page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === `/api/de/model-versions/${v}/inference-results`)
   await page.goto(PM)
   await page.getByRole("tab", { name: "이력" }).click()
   const relay = await listRes
   expect(relay.status()).toBe(200)
   const relayText = await relay.text()
   const q = new URL(relay.url()).search
-  const direct = await page.request.get(`${DE}/model-versions/${PM_VERSION}/inference-results${q}`)
+  const direct = await page.request.get(`${deUrl()}/model-versions/${v}/inference-results${q}`, { headers: actorHeaders() })
   expect(await direct.text()).toBe(relayText)
   const items = JSON.parse(relayText).items as {
     result_id: number
@@ -382,102 +323,109 @@ test("이력 탭: 목록이 API 와 한 칸씩 같고, 줄을 고르면 그 결�
     expect(cells[6]).toBe(PROV_WORD[provOf(it.provenance)])
   }
 
-  // 줄 수가 50 이하인 결과 하나를 골라, 화면의 표와 DE 의 예측을 비교한다.
+  // 줄 수가 50 이하인 결과 하나를 골라, 화면의 표와 엔진의 예측을 비교한다.
   const idx = items.findIndex((it) => it.prediction_count > 0 && it.prediction_count <= 50)
   expect(idx).toBeGreaterThanOrEqual(0)
   const pick = items[idx]
   await rows.nth(idx).click()
   await expect(page.getByTestId("picked-note")).toContainText(String(pick.result_id))
-  const de = await (await page.request.get(`${DE}/inference-results/${pick.result_id}`)).json()
+  const de = await (await page.request.get(`${deUrl()}/inference-results/${pick.result_id}`, { headers: actorHeaders() })).json()
   expect(de.prediction_count).toBe(pick.prediction_count)
   expect(de.provenance ?? null).toBe(pick.provenance ?? null)
   await expectProvenanceShown(page, de.provenance)
   await expect(page.getByTestId("result-summary")).toContainText(`${de.predictions.length}줄`)
   const shown = await readTable(page)
-  expect(shown.length).toBe(de.predictions.length)
-  expectTablePage(shown, de.predictions, 0)
+  expect(shown.rows.length).toBe(de.predictions.length)
+  expectTablePage(shown, outs, de.predictions, 0)
   await page.getByRole("tab", { name: "JSON" }).last().click()
   const json = JSON.parse((await page.locator("pre").last().textContent()) ?? "")
   expect(json.predictions).toEqual(de.predictions)
 })
 
 // ---------- 입력 쪽 ----------
-async function typeRows(page: Page, rows: typeof TYPED) {
+async function typeRows(page: Page, names: string[], rows: string[][]) {
   for (let r = 0; r < rows.length; r++) {
     if (r > 0) await page.getByRole("button", { name: "줄 추가" }).click()
-    const n = r + 1
-    for (const k of KEYS.slice(0, 5)) await page.getByLabel(`${n}번째 줄 ${k}`).fill(rows[r][k as keyof (typeof rows)[0]])
-    await page.getByLabel(`${n}번째 줄 product_type`).click()
-    await page.getByRole("option", { name: rows[r].product_type, exact: true }).click()
+    for (const [c, k] of names.entries()) await page.getByLabel(`${r + 1}번째 줄 ${k}`).fill(rows[r][c])
   }
 }
 
 async function runAndExpectRows(page: Page, expected: Row[]) {
   const cap = await runAndCapture(page, () => runButton(page).click())
-  expect(cap.requestBody.aas_composition_id).toBe(PM_COMPOSITION)
+  expectComposition(cap.requestBody)
   expect(cap.requestBody.rows).toEqual(expected)
   await expect(runButton(page)).toBeEnabled({ timeout: 60_000 })
   return cap
 }
 
-test("입력 직접 입력 표: 손으로 친 값이 그대로 가고, 범주 L 은 0 이 된다", async ({ page }) => {
-  await page.goto(PM)
-  await typeRows(page, TYPED)
-  const cap = await runAndExpectRows(page, TYPED_EXPECTED)
+test("입력 직접 입력 표: 손으로 친 값이 그대로 간다", async ({ page }) => {
+  const { v, names } = await boot(page)
+  await typeRows(page, names, TYPED)
+  const cap = await runAndExpectRows(page, typedRows(names, TYPED_NUM))
   // 글자 수준: 14자리 소수 · 뒤 0 이 없는 298.9 · 작은 수가 깎이지 않았다.
-  expect(cap.requestText).toContain('"air_temperature_k":298.9,')
-  expect(cap.requestText).toContain('"torque_nm":0.1234567890123,')
-  expect(cap.requestText).toContain('"torque_nm":1e-7,')
-  expect(cap.requestText).toContain('"tool_wear_min":9007199254740991,')
-  expect(cap.requestText).toContain('"product_type":0}')
-  await deDirect(page, cap)
+  expect(cap.requestText).toContain(`${JSON.stringify(names[0])}:298.9,`)
+  expect(cap.requestText).toContain(`${JSON.stringify(names[3])}:0.1234567890123,`)
+  expect(cap.requestText).toContain(`${JSON.stringify(names[3])}:1e-7,`)
+  expect(cap.requestText).toContain(`${JSON.stringify(names[4])}:9007199254740991}`)
+  await deDirect(page, cap, v)
 })
 
 test("입력 JSON 탭: 표에서 넘어온 줄 · 손으로 친 JSON · 다시 표로 돌아온 줄이 모두 같은 줄을 보낸다", async ({ page }) => {
-  await page.goto(PM)
-  await typeRows(page, TYPED)
+  const { names } = await boot(page)
+  const expected = typedRows(names, TYPED_NUM)
+  await typeRows(page, names, TYPED)
   await page.getByRole("tab", { name: "JSON" }).first().click()
   const box = page.getByLabel("입력 JSON")
   // 표에서 넘어온 글자
-  expect(JSON.parse(await box.inputValue())).toEqual(TYPED_EXPECTED)
-  await runAndExpectRows(page, TYPED_EXPECTED)
+  expect(JSON.parse(await box.inputValue())).toEqual(expected)
+  await runAndExpectRows(page, expected)
 
   // 손으로 친 JSON (뒤 0 · 지수 표기)
+  const k = (i: number) => JSON.stringify(names[i])
   await box.fill(`[
-  {"air_temperature_k": 298.90, "process_temperature_k": 308.8, "rotational_speed_rpm": 1529, "torque_nm": 0.1234567890123, "tool_wear_min": 0, "product_type": 0},
-  {"air_temperature_k": 304.4999999999, "process_temperature_k": 313.8, "rotational_speed_rpm": 2886, "torque_nm": 1e-7, "tool_wear_min": 9007199254740991, "product_type": 2},
-  {"air_temperature_k": 300.0, "process_temperature_k": 310.000, "rotational_speed_rpm": 1500, "torque_nm": 40, "tool_wear_min": 50, "product_type": 1}
+  {${k(0)}: 298.90, ${k(1)}: 308.8, ${k(2)}: 1529, ${k(3)}: 0.1234567890123, ${k(4)}: 0},
+  {${k(0)}: 304.4999999999, ${k(1)}: 313.8, ${k(2)}: 2886, ${k(3)}: 1e-7, ${k(4)}: 9007199254740991},
+  {${k(0)}: 300.0, ${k(1)}: 310.000, ${k(2)}: 1500, ${k(3)}: 40, ${k(4)}: 50}
 ]`)
-  await runAndExpectRows(page, TYPED_EXPECTED)
+  await runAndExpectRows(page, expected)
 
-  // 다시 표로 돌아와도 같다(0 은 L 로 보이고 다시 0 으로 간다).
+  // 다시 표로 돌아와도 같다.
   await page.getByRole("tab", { name: "직접 입력" }).click()
-  await expect(page.getByLabel("1번째 줄 product_type")).toContainText("L")
-  await expect(page.getByLabel("2번째 줄 product_type")).toContainText("H")
-  await runAndExpectRows(page, TYPED_EXPECTED)
+  await expect(page.getByLabel(`1번째 줄 ${names[0]}`)).toHaveValue("298.9")
+  await expect(page.getByLabel(`2번째 줄 ${names[0]}`)).toHaveValue("304.4999999999")
+  await runAndExpectRows(page, expected)
 })
 
-test("입력 CSV: 쓰지 않는 칸은 안 가고, 범주는 0 으로 바뀌고, 20줄 시험 파일은 파일 순서 그대로 간다", async ({ page }) => {
-  await page.goto(PM)
+test("입력 CSV: 쓰지 않는 칸은 안 가고, 20줄 기준 입력 파일은 파일 순서 그대로 간다", async ({ page }) => {
+  const facts = loadFacts()
+  const { names } = await boot(page)
   await page.getByTestId("input-mode-csv").click()
   const csvInput = page.getByTestId("csv-file")
 
   // 같은 값을 CSV 로: 뜻 없는 칸 둘이 섞여 있다.
-  const head = "udi_source_row,air_temperature_k,process_temperature_k,rotational_speed_rpm,torque_nm,tool_wear_min,product_type,actual_machine_failure"
-  const body = TYPED.map((r, i) => [i + 1, ...KEYS.map((k) => r[k as keyof typeof r]), 1].join(",")).join("\r\n")
+  const head = ["udi_source_row", ...names, "actual_machine_failure"].join(",")
+  const body = TYPED.map((r, i) => [i + 1, ...r, 1].join(",")).join("\r\n")
   await csvInput.setInputFiles({ name: "typed.csv", mimeType: "text/csv", buffer: Buffer.from(`${head}\r\n${body}\r\n`) })
   await expect(page.getByTestId("csv-ignored")).toContainText("udi_source_row")
   await expect(page.getByTestId("csv-ignored")).toContainText("actual_machine_failure")
-  const cap = await runAndExpectRows(page, TYPED_EXPECTED)
+  const cap = await runAndExpectRows(page, typedRows(names, TYPED_NUM))
   expect(cap.requestText).not.toContain("udi_source_row")
   expect(cap.requestText).not.toContain("actual_machine_failure")
 
-  // 20줄 시험 파일
-  await csvInput.setInputFiles(path.join(SAMPLES, "predictive-maintenance.csv"))
+  // 20줄 기준 입력(명세 이름) 파일
+  const rows20 = facts.rows.slice(0, 20)
+  const body20 = rows20.map((r, i) => [i + 1, ...names.map((n) => r[n]), 0].join(",")).join("\r\n")
+  await csvInput.setInputFiles({ name: "rows20.csv", mimeType: "text/csv", buffer: Buffer.from(`${head}\r\n${body20}\r\n`) })
   await expect(page.getByTestId("csv-info")).toContainText("20줄")
   await expect(page.getByTestId("csv-ignored")).toContainText("udi_source_row")
-  const sampleExpected = rowsFromCsv("predictive-maintenance.csv")
-  const cap2 = await runAndExpectRows(page, sampleExpected)
+  const cap2 = await runAndExpectRows(page, rows20)
   expect(cap2.requestText).not.toContain("udi_source_row")
   expect(cap2.requestText).not.toContain("actual_machine_failure")
+})
+
+test("견본: 개발 견본 CSV 의 열이 엔진 명세와 다르면 맞추지 않고 다르다고 알린다", async ({ page }) => {
+  const { names } = await boot(page)
+  await expect(page.getByTestId("sample-mismatch")).toBeVisible()
+  await expect(page.getByTestId("sample-mismatch")).toContainText(names[0])
+  await expect(page.getByTestId("load-sample")).toHaveCount(0)
 })
