@@ -2,9 +2,14 @@ import { readFileSync } from "node:fs"
 
 import { expect, test } from "@playwright/test"
 
+import { readZipJson } from "./zip-entry"
+
 // 올리기 → 올린 모델 목록 → 추론 화면 끝 시험. 가짜 응답 없음. 시험 스택(엔진 · 등록 서비스) · 그것을 가리키는 개발 서버가 떠 있어야 한다.
 // 보는 것: 화면으로 AASX + 묶음을 올림 → 미리 보기 → 등록 → 올리기 검사 ready(출처 real) → 목록의 그 줄과 엔진 판정 →
 //          그 판의 추론 화면(명세 출처 real) → 추론 실행 → 화면이 받은 답 = 엔진 결과 행 = 엔진 밖 직접 예측.
+//          그다음 「테스트 데이터 불러오기」(카드 0067) → 표 = 묶음의 reference/input.json → 추론 실행 → 보낸 줄 = 기준 입력,
+//          답 = 묶음의 reference/output.json(묶음을 만든 스크립트가 모델을 엔진 밖에서 직접 돌려 쓴 값) = 엔진 결과 행.
+//          기댓값은 화면 · 등록 서비스를 거치지 않고 시험이 E2E_BUNDLE zip 에서 바로 읽는다.
 // 못 보는 것: Hub 길(허브에서 가져오는 경로)은 보지 않는다. 사람 PoC 스택(8000 · 3000)에 대고 돌리지 않는다.
 // 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
 //   E2E_BASE_URL  이 가지의 Next 개발 서버(시험 스택을 가리킴)
@@ -132,4 +137,39 @@ test("실제 엔진: 화면으로 AASX + 묶음을 올려 ready → 올린 모�
   expect(direct.status()).toBe(200)
   expect(((await direct.json()) as { predictions: unknown[] }).predictions).toEqual(body.predictions)
   lap("직접 읽기 대조")
+
+  // 4. 테스트 데이터 불러오기 — 그 판 묶음의 기준 입력으로 표를 채운다(카드 0067)
+  const reference = readZipJson(bundle, "reference/input.json") as Record<string, unknown>[]
+  const expected = readZipJson(bundle, "reference/output.json") as unknown[]
+  expect(reference.length).toBeGreaterThan(0)
+  expect(expected.length).toBe(reference.length)
+  await page.getByRole("tab", { name: "직접 입력" }).click()
+  await expect(page.getByTestId("sample-unavailable")).toHaveCount(0)
+  await expect(page.getByTestId("sample-mismatch")).toHaveCount(0)
+  const load = page.getByTestId("load-sample")
+  await expect(load).toBeEnabled()
+  await load.click()
+  for (const [i, row] of reference.entries()) {
+    for (const n of names) await expect(page.getByLabel(`${i + 1}번째 줄 ${n}`)).toHaveValue(String(row[n]))
+  }
+  await expect(page.getByLabel(`${reference.length + 1}번째 줄 ${names[0]}`)).toHaveCount(0)
+  lap("테스트 데이터 불러오기")
+
+  const predictedRef = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith(`/api/de/model-versions/${v}/predict`) && r.status() === 200,
+    { timeout: 120_000 },
+  )
+  await page.getByRole("button", { name: "추론 실행" }).click()
+  const resRef = await predictedRef
+  const sentRef = resRef.request().postDataJSON() as { rows: Record<string, unknown>[] }
+  const bodyRef = (await resRef.json()) as { result_id: number; predictions: unknown[]; provenance?: string }
+  lap("기준 입력 추론 실행")
+
+  expect(sentRef.rows).toEqual(reference)
+  expect(bodyRef.provenance).toBe("real")
+  expect(bodyRef.predictions).toEqual(expected)
+  const directRef = await page.request.get(`${de}/inference-results/${bodyRef.result_id}`, { headers: { "x-actor-user-id": actor } })
+  expect(directRef.status()).toBe(200)
+  expect(((await directRef.json()) as { predictions: unknown[] }).predictions).toEqual(expected)
+  lap("기준 입력 직접 읽기 대조")
 })
