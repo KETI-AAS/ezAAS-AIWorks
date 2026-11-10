@@ -1,0 +1,43 @@
+# 가짜로 본 것 · 못 보는 것: get_deps 가 이어 붙인 람다가 이름을 모두 풀고 어댑터에 무엇을 넘기는지만 본다(엔진 · DB · 저장소에 닿지 않는다).
+# 경로 시험은 가짜 Deps 를 넣으므로 get_deps 의 람다 몸통은 여기서만 돈다(11-10: 정의 없는 시간 상한 이름이 사람 스택에서 처음 드러남).
+import pytest
+
+from app import db, db_contract, db_read, de, main
+from app.settings import Settings
+
+_PATCHED = {
+    de: ("prepare", "model_version_status", "train_contract"),
+    db: ("actor_exists",),
+    db_read: ("list_registrations", "get_registration", "bundle_ref"),
+    db_contract: ("write_train_contract", "clear_train_contract"),
+}
+
+
+@pytest.fixture
+def wired(monkeypatch):
+    calls: list[tuple[str, tuple]] = []
+    for module, names in _PATCHED.items():
+        for name in names:
+            monkeypatch.setattr(module, name, lambda *a, _n=name: calls.append((_n, a)))
+    main._state.clear()
+    main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 1)
+    yield main.get_deps(), calls
+    main._state.clear()
+
+
+def test_get_deps_의_람다가_모두_풀리고_엔진_읽기는_한_번에_2초_안(wired):
+    deps, calls = wired
+    deps.prepare(7, 1)
+    deps.actor_exists(1)
+    deps.list_registrations(5)
+    deps.get_registration(7)
+    deps.model_status(7)
+    deps.read_train_contract(7)
+    deps.write_train_contract(7, {"a": 1})
+    deps.clear_train_contract(7)
+    deps.bundle_ref(7)
+    assert sorted(name for name, _ in calls) == sorted(n for names in _PATCHED.values() for n in names)
+    for name in ("model_version_status", "train_contract"):
+        (args,) = [a for n, a in calls if n == name]
+        assert args[:2] == ("http://de", 7)
+        assert 0 < args[2] <= 2.0, f"{name} 시간 상한 {args[2]}"

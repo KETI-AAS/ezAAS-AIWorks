@@ -26,6 +26,9 @@ log = logging.getLogger("model-registry")
 _state: dict = {}
 _CTRL = r"[\x00-\x1f\x7f]"
 _CTRL_PATH = r"[\x00-\x1f\x7f/\\]"
+# 읽기 경로에서 엔진을 부르는 한 번의 시간 상한(판 상태 · 학습 계약). 게으른 맞추기의 한 번 읽기 상한 2초(fill_missing)를
+# 한 부름이 넘지 않게 같은 값. 맞추기 명령(sync_train_contracts)은 화면을 기다리게 하지 않아 5초를 따로 쓴다.
+_ENGINE_READ_TIMEOUT = 2.0
 
 
 def get_settings() -> Settings:
