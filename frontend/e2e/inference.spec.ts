@@ -186,23 +186,39 @@ test("(가짜 응답) 이미 실패한 모델의 화면을 새로 열어도 상�
 
 test("(가짜 응답) 202 로 잡이 시작되면 진행 숫자가 보이고, 끝나면 결과 표가 나온다", async ({ page }) => {
   await mockBase(page)
-  let t0 = 0
+  let reads = 0
   await page.route(/\/api\/de\/model-versions\/\d+\/predict$/, (r) =>
     r.fulfill({ status: 202, json: { job_id: 77, kind: "inference", status: "queued", done_result_id: null, done_predictions: [] } }),
   )
   await page.route(/\/api\/de\/inference-jobs\/77\/events$/, (r) => {
-    t0 = Date.now()
     r.fulfill({
       headers: SSE,
       body:
         `event: state\nid: 1\ndata: {"from_status":"queued","to_status":"running","reason":"claimed","at":"2026-11-05T05:01:00+00:00"}\n\n` +
-        `event: progress\ndata: {"job_id":77,"kind":"inference","status":"running","processed":40,"total":100}\n\n` +
+        `event: progress\ndata: {"job_id":77,"kind":"inference","status":"running","processed":40,"total":100,"attempt":1}\n\n` +
+        `event: progress\ndata: {"job_id":77,"kind":"inference","status":"running","processed":10,"total":100,"attempt":2,"restarted":true,"silent_seconds":70}\n\n` +
         `event: end\ndata: {}\n\n`,
     })
   })
   await page.route(/\/api\/de\/inference-jobs\/77$/, (r) => {
-    const running = Date.now() - t0 < 2500
-    r.fulfill({ json: { job_id: 77, kind: "inference", status: running ? "running" : "succeeded", processed: running ? 40 : 100, total: 100, provenance: running ? null : "real" } })
+    // 읽은 차례로 단계를 나눈다(시각으로 나누면 2초 폴링이 둘째 단계를 건너뛸 수 있다).
+    // 첫 읽기는 첫 시도(40줄), 둘째는 다시 시작한 둘째 시도(10줄 · 소식 없음 70초), 그 뒤는 성공.
+    reads += 1
+    const running = reads <= 2
+    const again = reads === 2
+    r.fulfill({
+      json: {
+        job_id: 77,
+        kind: "inference",
+        status: running ? "running" : "succeeded",
+        processed: running ? (again ? 10 : 40) : 100,
+        total: 100,
+        attempt: again ? 2 : 1,
+        restarted: again,
+        silent_seconds: again ? 70 : null,
+        provenance: running ? null : "real",
+      },
+    })
   })
   await page.route(/\/api\/de\/inference-jobs\/77\/result$/, (r) => r.fulfill({ json: { result_id: 501, provenance: "real" } }))
   await page.route(/\/api\/de\/inference-results\/501$/, (r) => r.fulfill({ json: { ...RESULT(501, 0), inference_job_id: 77 } }))
@@ -216,6 +232,9 @@ test("(가짜 응답) 202 로 잡이 시작되면 진행 숫자가 보이고, �
   await expect(page.getByTestId("job-numbers")).toContainText("40 / 100 줄")
   await expect(page.getByTestId("job-steps")).toContainText("대기 중 → 실행 중")
   await expect(page).toHaveURL(/[?&]job=77/)
+  // 다시 시도: 진행 숫자가 줄어도 까닭(다시 시작 · 소식 없음)이 같이 보인다.
+  await expect(page.getByTestId("job-restart")).toContainText("다시 시작(시도 2)", { timeout: 10_000 })
+  await expect(page.getByTestId("job-silent")).toContainText("70초 동안 소식 없음")
   await expect(page.getByTestId("prediction-result")).toBeVisible({ timeout: 15_000 })
   await expect(page.getByTestId("result-summary")).toContainText("결과 번호 501")
   await expect(page.getByTestId("prediction-result")).toContainText("추론 실행 완료")

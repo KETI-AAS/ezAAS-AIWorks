@@ -108,6 +108,12 @@ export type JobBody = {
   total?: number | null
   // 기다리는 잡에만 오는 대략의 순번. 없을 수 있다.
   queue_position?: number | null
+  // 다시 시도 칸. 옛 엔진은 없다. silent_seconds 는 엔진 시계로 잰 값이라 브라우저가 다시 재지 않는다.
+  attempt?: number | null
+  max_attempts?: number | null
+  restarted?: boolean
+  heartbeat_at?: string | null
+  silent_seconds?: number | null
   error?: { code?: string; message?: string } | null
   // 성공한 잡만 값이 있다.
   provenance?: string | null

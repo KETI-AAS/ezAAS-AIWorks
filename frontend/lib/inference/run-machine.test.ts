@@ -165,3 +165,10 @@ test("대기 순번: 기다리는 중이고 값이 있을 때만 「대기 약 n
   s = reduce(s, { type: "progress", status: "queued", processed: null, total: null })
   expect(queueWord(s.job!)).toBeNull()
 })
+
+test("다시 시작: 진행 숫자가 줄어도 그대로 받고 시도 번호 · 다시 시작 · 소식 없음 초를 같이 싣는다", () => {
+  let s = inJob()
+  s = reduce(s, { type: "progress", status: "running", processed: 40, total: 100, attempt: 1 })
+  s = reduce(s, { type: "progress", status: "running", processed: 10, total: 100, attempt: 2, restarted: true, silentSeconds: 70 })
+  expect(s.job).toMatchObject({ processed: 10, total: 100, attempt: 2, restarted: true, silentSeconds: 70 })
+})

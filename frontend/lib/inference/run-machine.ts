@@ -13,6 +13,10 @@ export type JobInfo = {
   error: Notice | null
   // 기다리는 중일 때 DE 가 주는 대략의 순번. 없으면 보이지 않는다.
   queuePosition?: number | null
+  // 시도 번호 · 이번 시도가 0 부터 다시 세는지 · 일꾼 소식이 끊긴 초(엔진 시계). 옛 엔진은 없다.
+  attempt?: number | null
+  restarted?: boolean
+  silentSeconds?: number | null
 }
 export type Step = { at: string; from: string | null; to: string; reason: string | null }
 // rows: 줄 목록을 받았다 · file: 파일로 저장돼 본문이 없다 · missing: DE 가 아직 본문 경로를 주지 않는다
@@ -88,7 +92,7 @@ export type Action =
   | { type: "done_failed"; message: string }
   | { type: "fail"; notice: Notice; now: number }
   | { type: "step"; step: Step }
-  | { type: "progress"; status: string | null; processed: number | null; total: number | null; queuePosition?: number | null }
+  | { type: "progress"; status: string | null; processed: number | null; total: number | null; queuePosition?: number | null; attempt?: number | null; restarted?: boolean; silentSeconds?: number | null }
   | { type: "cancel_requested" }
   | { type: "cancel_failed"; message: string }
   | { type: "read_failed"; message: string }
@@ -212,6 +216,10 @@ export function reduce(state: RunState, a: Action): RunState {
           total: a.total ?? j.total,
           // 순번은 그때그때의 값이다. 이번 알림에 없으면 지운다.
           queuePosition: a.queuePosition ?? null,
+          // 줄어든 숫자는 그대로 받고, 까닭(다시 시작)을 같이 싣는다. 시도 · 소식 없음도 그때그때의 값이다.
+          attempt: a.attempt ?? j.attempt ?? null,
+          restarted: a.restarted ?? false,
+          silentSeconds: a.silentSeconds ?? null,
         },
       }
     }
