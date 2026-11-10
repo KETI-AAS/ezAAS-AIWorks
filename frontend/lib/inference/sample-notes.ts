@@ -9,6 +9,8 @@ export const SAMPLE_NOTES: Record<string, string> = {
 export type SampleRows = {
   rows: Record<string, string>[]
   note: string
+  // 견본 CSV 인가 묶음 기준 입력인가 — 엇갈림 알림 낱말을 가른다.
+  origin: "sample" | "reference"
   missing?: string[]
   wrongType?: string[]
   unavailable?: string

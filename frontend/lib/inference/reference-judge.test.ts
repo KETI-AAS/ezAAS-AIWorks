@@ -26,7 +26,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-test("명세 칸 이름 그대로 채우고 명세에 없는 칸은 뺀 이름으로 알린다", () => {
+test("명세 칸 이름 그대로 채우고, 이름 · 형 · 줄 꼴이 다르면 채우지 않는다", () => {
   const v = judgeReference(SPEC, [row()])
   expect(v).toMatchObject({ ignored: ["id"] })
   const cells = (v as { rows: Record<string, string>[] }).rows[0]
@@ -34,9 +34,7 @@ test("명세 칸 이름 그대로 채우고 명세에 없는 칸은 뺀 이름�
   expect(cells["Worn"]).toBe("true")
   expect(cells["Note"]).toBe("")
   expect(cells).not.toHaveProperty("id")
-})
 
-test("이름 · 형 · 줄 꼴이 다르면 채우지 않는다", () => {
   const { "Air temperature [K]": _a, ...rest } = row()
   expect(judgeReference(SPEC, [{ ...rest, "Air temperature": 298.1 }])).toEqual({ missing: ["Air temperature [K]"] })
   expect(judgeReference(SPEC, [row({ "Air temperature [K]": "298.1" })])).toEqual({ wrongType: ["Air temperature [K]"] })

@@ -38,8 +38,12 @@ export type ReferenceInputResult =
   | { kind: "missing" }
   | { kind: "unreadable"; reason: string }
   | { kind: "not_found" }
+  | { kind: "timeout"; seconds: number }
   | { kind: "unreachable" }
   | { kind: "error"; code: string; message: string }
+
+// 기준 입력을 기다리는 상한. 등록 서비스 범위 읽기 상한 약 2초보다 길게 — 보통은 등록 서비스가 까닭 낱말을 먼저 준다.
+export const REFERENCE_TIMEOUT_MS = 5000
 
 const bad = (what: string) => ({ kind: "error" as const, code: "registrations.bad_shape", message: `등록 서비스 응답 꼴이 틀리다: ${what}` })
 
@@ -77,11 +81,12 @@ export function parseRow(v: unknown): RegistrationRow | null {
   }
 }
 
-async function get(path: string): Promise<{ status: number; body: unknown } | null> {
+async function get(path: string, signal?: AbortSignal): Promise<{ status: number; body: unknown } | null> {
   const actor = deDevActorUserId()
   try {
     const res = await fetch(`${registryModelRegistryUrl()}${path}`, {
       cache: "no-store",
+      signal,
       headers: actor ? { "X-Actor-User-Id": actor } : {},
     })
     let body: unknown = null
@@ -132,7 +137,16 @@ export async function getRegistration(versionId: number): Promise<RegistrationRe
 
 // 묶음의 기준 입력(reference/input.json). 없거나 못 읽는 것은 오류가 아니라 상태로 받는다.
 export async function getReferenceInput(versionId: number): Promise<ReferenceInputResult> {
-  const r = await get(`/model-registrations/${encodeURIComponent(String(versionId))}/reference-input`)
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), REFERENCE_TIMEOUT_MS)
+  let r: Awaited<ReturnType<typeof get>>
+  try {
+    r = await get(`/model-registrations/${encodeURIComponent(String(versionId))}/reference-input`, ctl.signal)
+  } finally {
+    clearTimeout(timer)
+  }
+  // 머리글은 왔는데 본문을 읽다 상한에 걸려도(get 이 본문 없이 상태만 돌려줌) 꼴 틀림이 아니라 상한으로 가른다.
+  if (ctl.signal.aborted) return { kind: "timeout", seconds: REFERENCE_TIMEOUT_MS / 1000 }
   if (!r) return { kind: "unreachable" }
   if (r.status === 404) return { kind: "not_found" }
   if (r.status !== 200) return errorOf(r.status, r.body)
