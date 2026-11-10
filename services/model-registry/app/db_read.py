@@ -2,6 +2,7 @@
 # 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 짝 · AAS 가 없는 판은 나오지 않는다.
 # 올린 판은 그 모델의 첫 판뿐이다: 등록은 판마다 새 모델을 만들고, 엔진 학습은 학습한 짝의 모델 아래에 판을 더한다.
 import logging
+from collections.abc import Callable
 from typing import Any
 
 import psycopg
@@ -43,16 +44,20 @@ def _row(r: tuple) -> dict[str, Any]:
     }
 
 
-def _query(db_url: str, sql: str, params: tuple) -> list[dict[str, Any]]:
+def _run(db_url: str, sql: str, params: tuple, shape: Callable[[tuple], Any]) -> list[Any]:
     try:
         with psycopg.connect(db_url, connect_timeout=5) as conn:
-            return [_row(r) for r in conn.execute(sql, params).fetchall()]
+            return [shape(r) for r in conn.execute(sql, params).fetchall()]
     except psycopg.OperationalError as exc:
         log.error("읽기 DB 연결 실패: %s", type(exc).__name__)
         raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True) from None
     except psycopg.Error as exc:
         log.error("읽기 DB 오류: %s", type(exc).__name__)
         raise RegistrationError(500, "registration.db_error", "DB 읽기에 실패했다") from None
+
+
+def _query(db_url: str, sql: str, params: tuple) -> list[dict[str, Any]]:
+    return _run(db_url, sql, params, _row)
 
 
 def list_registrations(db_url: str, limit: int) -> list[dict[str, Any]]:
@@ -65,3 +70,16 @@ def get_registration(db_url: str, version_id: int) -> dict[str, Any] | None:
     rows = _query(db_url, _SELECT + " WHERE mv.ai_model_version_id = %s", (version_id,))
     return rows[0] if rows else None
 
+
+_BUNDLE = """
+SELECT so.bucket_name, so.object_key
+FROM model_version mv
+JOIN storage_object so ON so.storage_object_id = mv.storage_object_id AND so.purged_at IS NULL
+WHERE mv.ai_model_version_id = %s
+"""
+
+
+def bundle_ref(db_url: str, version_id: int) -> tuple[str, str] | None:
+    """판의 모델 묶음 객체 (버킷, 키). 묶음 행이 없거나 지워졌으면 None."""
+    rows = _run(db_url, _BUNDLE, (version_id,), lambda r: (r[0], r[1]))
+    return rows[0] if rows else None

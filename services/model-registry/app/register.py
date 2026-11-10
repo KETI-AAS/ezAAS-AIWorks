@@ -41,6 +41,7 @@ class Deps:
     read_train_contract: Callable[[int], Any] | None = None  # de.train_contract(·, 판 번호, 시간 상한)
     write_train_contract: Callable[[int, dict], str] | None = None  # db_contract.write_train_contract(db_url, ·, ·)
     clear_train_contract: Callable[[int], bool] | None = None  # db_contract.clear_train_contract(db_url, ·)
+    bundle_ref: Callable[[int], tuple[str, str] | None] | None = None  # db_read.bundle_ref(db_url, ·)
 
 
 @dataclass(frozen=True)
