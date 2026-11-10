@@ -242,6 +242,27 @@ def build_aasx(path: Path, *, shell_id: str, version: str, revision: str = "0") 
     return path
 
 
+def reshell_aasx(template: Path, path: Path, *, shell_id: str) -> Path:
+    """남이 만든 AASX(엔진 poc_seed.py build_aasx 꼴 등)를 셸 id · 명판 제품 URI 만 새로 바꿔 path 에 쓴다.
+
+    같은 셸 · 판은 409 라 돌 때마다 새 셸이 필요하다. 셸 id 는 셸 · 명판 서브모델 id · 셸의 서브모델 참조에
+    글자 그대로 들어 있으므로 data.json 안에서 통째로 바꾸고, 나머지 zip 항목은 바이트 그대로 옮긴다.
+    """
+    with zipfile.ZipFile(template) as src:
+        raw = src.read("aasx/data.json").decode("utf-8")
+        env = json.loads(raw)
+        old = env["assetAdministrationShells"][0]["id"]
+        products = {e["value"] for sm in env["submodels"] if sm.get("idShort") == "AINAMEPLATE"
+                    for e in sm["submodelElements"] if e.get("idShort") == "URIOfTheProduct"}
+        text = raw.replace(old, shell_id)
+        for product in products:
+            text = text.replace(product, f"urn:registry-test:product:{uuid.uuid4().hex}")
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                dst.writestr(item, text.encode("utf-8") if item.filename == "aasx/data.json" else src.read(item))
+    return path
+
+
 def sha256_of(path: Path) -> str:
     """파일의 SHA-256 hex."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
