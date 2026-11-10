@@ -7,30 +7,35 @@ import { useTrainContract } from "@/hooks/use-train-contract"
 import { useTrainLists } from "@/hooks/use-train-lists"
 import { useTrainSubmit, type SubmitMessage } from "@/hooks/use-train-submit"
 import type { TrainAlgorithmList } from "@/lib/de/client"
-import { EMPTY_FORM, formFromAlgorithms } from "@/lib/training/form-defaults"
+import { EMPTY_FORM, formFromContract } from "@/lib/training/form-defaults"
 import type { TrainForm } from "@/lib/training/request-body"
+import { lockedFromContract } from "@/lib/training/train-contract"
 
 import { DatasetField } from "./train-dataset-field"
 import { ModelContract, ModelPicker, modelBlockReason, type ModelChoices } from "./train-model-section"
 import { TrainRunStatus } from "./train-run-status"
-import { ParamFields, ProblemAlgorithmFields, SplitFields, ValidationFields } from "./train-settings-fields"
+import { LockedFields, ParamFields, SplitFields, ValidationFields } from "./train-settings-fields"
 
 export function TrainWorkbench({ models }: { models: ModelChoices }) {
   const { algos, datasets } = useTrainLists()
   const [form, setForm] = useState<TrainForm>(EMPTY_FORM)
   const list = useMemo<TrainAlgorithmList>(() => (algos.kind === "ok" ? algos.list : { algorithms: [] }), [algos])
-  const { errors, busy, message, jobId, submit } = useTrainSubmit(form, list)
-
-  // 알고리즘 목록이 오면 처음 값을 채운다(짝 · 데이터셋은 이미 고른 것을 둔다).
-  useEffect(() => {
-    if (algos.kind === "ok") setForm((f) => ({ ...formFromAlgorithms(algos.list), composition: f.composition, dataset: f.dataset }))
-  }, [algos])
-
   const versionId = models.rows?.find((m) => String(m.composition) === form.composition)?.versionId ?? null
   const contract = useTrainContract(versionId)
+  // 다른 판의 계약이 한 번 남아 있어도 잠그지 않는다.
+  const locked = useMemo(
+    () => (contract.kind === "ok" && contract.view.ai_model_version_id === versionId ? lockedFromContract(contract.view) : null),
+    [contract, versionId],
+  )
+  const { errors, busy, message, jobId, submit } = useTrainSubmit(form, list, locked)
+
+  // 알고리즘 목록과 계약이 다 오면(짝을 바꾸면 다시) 계약 값으로 설정 칸을 채운다. 다른 칸은 앞 값을 둔다.
+  useEffect(() => {
+    if (algos.kind === "ok" && locked) setForm((f) => formFromContract(locked, algos.list, f))
+  }, [algos, locked])
 
   const set = (patch: Partial<TrainForm>) => setForm((f) => ({ ...f, ...patch }))
-  const blocked = busy || algos.kind !== "ok" || modelBlockReason(models) !== null
+  const blocked = busy || algos.kind !== "ok" || modelBlockReason(models) !== null || locked === null
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8 md:px-8" data-testid="train-workbench">
@@ -47,18 +52,23 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
           알고리즘 목록을 읽지 못했다. {algos.message}
         </p>
       )}
-      {algos.kind === "ok" && (
+      {algos.kind === "ok" && locked && (
         <>
-          <ProblemAlgorithmFields form={form} set={set} errors={errors} list={list} replace={setForm} />
-          <ParamFields form={form} set={set} errors={errors} algorithm={list.algorithms.find((a) => a.algorithm === form.algorithm)} />
+          <LockedFields locked={locked} errors={errors} />
+          <ParamFields form={form} set={set} errors={errors} params={locked.params} />
           <SplitFields form={form} set={set} errors={errors} list={list} />
-          <ValidationFields form={form} set={set} errors={errors} list={list} />
+          <ValidationFields form={form} set={set} errors={errors} list={list} problemType={locked.problemType} />
         </>
       )}
       <div className="flex flex-col gap-2">
         <Button data-testid="train-submit" disabled={blocked} onClick={() => void submit()} className="self-start">
           {busy ? "넣는 중…" : "학습 넣기"}
         </Button>
+        {locked === null && contract.kind === "ok" && (
+          <p className="text-sm text-destructive" data-testid="train-submit-blocked">
+            이 모델 판은 학습할 수 없어 넣을 수 없다. 위 계약 칸의 까닭을 본다.
+          </p>
+        )}
         {message && <SubmitError msg={message} />}
       </div>
       {jobId !== null && <TrainRunStatus key={jobId} jobId={jobId} />}

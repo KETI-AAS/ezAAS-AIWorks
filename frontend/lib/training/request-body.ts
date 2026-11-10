@@ -1,16 +1,14 @@
 // 폼 글자 → POST /train-runs 본문. 화면이 막는 것은 꼴뿐이고, 범위 규칙(bad_threshold)과
 // 검증 조각 규칙(valid_split_required)은 엔진 거절 문구를 그대로 보인다. 순수 모듈.
-import type { TrainAlgorithm, TrainMetric, TrainRunBody } from "@/lib/de/client"
+import type { TrainMetric, TrainRunBody } from "@/lib/de/client"
 
 import { paramFields, parseParam, toNumber } from "./params"
+import type { LockedContract } from "./train-contract"
 
 export type TrainForm = {
   composition: string
   dataset: string
-  problemType: string
-  algorithm: string
   params: Record<string, string>
-  target: string
   splitMethod: string
   timeColumn: string
   ratioTrain: string
@@ -64,19 +62,17 @@ function checkValidation(form: TrainForm, metrics: TrainMetric[] | null, errors:
   return { metric: form.metric, threshold: th ?? 0 }
 }
 
-function checkAlgorithm(form: TrainForm, algorithm: TrainAlgorithm | undefined, errors: FieldError[]): Record<string, number | string> {
+// 설정 칸 검사. 기본값과 값이 다른 칸만 싣는다 — 하나도 안 바꾸면 {} 이고 엔진이 기본값을 채운다.
+function checkParams(form: TrainForm, locked: LockedContract, errors: FieldError[]): Record<string, number | string> {
   const out: Record<string, number | string> = {}
-  if (!algorithm) {
-    errors.push({ field: "algorithm", message: "algorithm: 알고리즘을 고른다." })
-    return out
-  }
-  if (!algorithm.problem_types.includes(form.problemType)) {
-    errors.push({ field: "algorithm", message: "algorithm: 고른 문제 종류를 받지 않는 알고리즘이다." })
-  }
-  for (const f of paramFields(algorithm.params)) {
+  for (const f of paramFields(locked.params)) {
     const r = parseParam(f, form.params[f.name] ?? "")
-    if (r.ok) out[f.name] = r.value
-    else errors.push({ field: `param:${f.name}`, message: `hyperparameters.${r.message}` })
+    if (!r.ok) {
+      errors.push({ field: `param:${f.name}`, message: `hyperparameters.${r.message}` })
+      continue
+    }
+    const same = f.kind === "choice" ? r.value === f.defaultText : r.value === Number(f.defaultText)
+    if (!same) out[f.name] = r.value
   }
   return out
 }
@@ -91,11 +87,15 @@ function checkSplitExtras(form: TrainForm, errors: FieldError[]): number | null 
   return seed
 }
 
-export function buildTrainRunBody(form: TrainForm, algorithm: TrainAlgorithm | undefined, metrics: TrainMetric[] | null): BuildResult {
+const NO_CONTRACT = "ai_model_version_id: 고른 모델 판의 학습 계약을 읽지 못했거나 학습할 수 없는 판이다."
+
+// locked 는 고른 모델 판의 학습 계약에서 온 잠금 값. 없으면 본문을 만들지 않는다.
+// 알고리즘 · 문제 종류 · 정답 열 · 판 번호는 폼 글자가 아니라 locked 에서만 온다.
+export function buildTrainRunBody(form: TrainForm, locked: LockedContract | null, metrics: TrainMetric[] | null): BuildResult {
+  if (locked === null) return { ok: false, errors: [{ field: "contract", message: NO_CONTRACT }] }
   const errors: FieldError[] = []
   checkIds(form, errors)
-  const hyperparameters = checkAlgorithm(form, algorithm, errors)
-  if (form.target.trim() === "") errors.push({ field: "target", message: "target_name: 정답 열 이름을 적는다." })
+  const hyperparameters = checkParams(form, locked, errors)
   const [tr, va, te] = checkRatios(form, errors)
   const seed = checkSplitExtras(form, errors)
   const gpus = intOf(form.gpus)
@@ -106,11 +106,12 @@ export function buildTrainRunBody(form: TrainForm, algorithm: TrainAlgorithm | u
     ok: true,
     body: {
       aas_composition_id: intOf(form.composition) as number,
+      ai_model_version_id: locked.versionId,
       ai_ready_dataset_id: intOf(form.dataset) as number,
-      algorithm: form.algorithm,
+      algorithm: locked.algorithm,
       hyperparameters,
-      target_name: form.target.trim(),
-      problem_type: form.problemType,
+      target_name: locked.target,
+      problem_type: locked.problemType,
       split: {
         method: form.splitMethod,
         ...(form.splitMethod === "time_based" ? { time_column: form.timeColumn.trim() } : {}),

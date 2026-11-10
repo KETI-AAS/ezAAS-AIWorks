@@ -373,6 +373,8 @@ export type TrainAlgorithmList = {
 }
 export type TrainRunBody = {
   aas_composition_id: number
+  // 꼴을 빌릴 모델 판. 화면은 이 칸 없는 학습 본문을 보내지 않는다.
+  ai_model_version_id: number
   ai_ready_dataset_id: number
   algorithm: string
   hyperparameters: Record<string, number | string>
