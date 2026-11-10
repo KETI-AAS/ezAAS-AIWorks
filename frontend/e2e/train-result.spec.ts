@@ -43,7 +43,7 @@ async function submitAndWait(request: APIRequestContext, composition: string, da
   const deadline = Date.now() + 120_000
   for (;;) {
     const job = await (await request.get(`/api/de/train-runs/${id}`)).json()
-    if (["succeeded", "failed", "cancelled"].includes(job.status)) return id
+    if (["succeeded", "failed", "canceled"].includes(job.status)) return id
     if (Date.now() > deadline) throw new Error(`잡 ${id} 가 120초 안에 끝나지 않았다(${job.status})`)
     await new Promise((r) => setTimeout(r, 2000))
   }

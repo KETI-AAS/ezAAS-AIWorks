@@ -36,6 +36,8 @@ function exampleBody(): Record<string, unknown> {
 describe("화면 칸 목록과 엔진 계약", () => {
   it("화면 칸 목록 = 엔진 계약 문서의 학습 기록 전부 예시 칸", () => {
     const doc = exampleBody()
+    // 몸통 맨 위 열쇠도 묶음 일곱과 같아야 한다 — 엔진이 묶음을 더하면 화면이 모르는 채 숨는다.
+    expect(Object.keys(doc).sort()).toEqual([...GROUP_ORDER].sort())
     let compared = 0
     for (const g of GROUP_ORDER) {
       const want = REPORT_FIELDS.filter((f) => f.group === g).map((f) => f.key).sort()
