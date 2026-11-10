@@ -74,6 +74,9 @@ const BY_CODE: Record<string, string> = {
   "training.metric_not_allowed": "그 문제 종류에서 쓸 수 없는 검증 지표다. 군집은 문턱을 적을 수 없다.",
   "training.bad_threshold": "문턱 값이 그 지표가 가질 수 있는 범위 밖이다. 값을 고친다.",
   "training.valid_split_required": "문턱을 적으려면 검증 조각 비율이 0 보다 커야 한다.",
+  "training.model_file_missing": "이 학습의 모델 파일 기록이 엔진에 없다.",
+  "training.model_file_conflict": "이 학습의 모델 파일을 가리키는 엔진 기록 둘이 서로 다르다. 관리자에게 알린다.",
+  "training.model_file_gone": "모델 파일 기록은 있지만 파일이 정리됐거나 저장소에 없다.",
   "training.below_threshold": "검증 지표가 문턱에 못 미쳐 모델 버전을 만들지 않았다. 학습 결과는 남아 있다.",
 
   "job.worker_lost": "작업을 돌리던 일꾼이 사라졌고 다시 시도할 횟수가 남지 않았다.",

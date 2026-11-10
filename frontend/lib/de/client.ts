@@ -1,5 +1,8 @@
 // 브라우저에서 부른다. 같은 출처의 /api/de/... 중계만 부르고 DE 주소는 모른다.
+import type { TrainRunReport } from "@/lib/training/report-body"
 import { messageForError } from "./messages"
+
+export type { TrainRunReport } from "@/lib/training/report-body"
 
 const BASE = "/api/de"
 const DEFAULT_RETRY_SECONDS = 5
@@ -372,4 +375,6 @@ export const submitTrainRun = (body: TrainRunBody, idempotencyKey: string) =>
 
 export const getTrainRun = (id: number) => call<JobBody>(`train-runs/${id}`)
 export const trainRunEventsUrl = (id: number) => `${BASE}/train-runs/${id}/events`
+export const getTrainRunReport = (id: number) => call<TrainRunReport>(`train-runs/${id}/report`)
+export const trainRunModelFileUrl = (id: number) => `${BASE}/train-runs/${id}/model-file`
 export const getInputContract = (versionId: number) => call<InputContractView>(`model-versions/${versionId}/input-contract`)

@@ -23,11 +23,26 @@ const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "POST", pattern: /^train-runs$/ },
   { method: "GET", pattern: /^train-runs\/\d+$/ },
   { method: "GET", pattern: /^train-runs\/\d+\/events$/ },
+  { method: "GET", pattern: /^train-runs\/\d+\/report$/ },
+  { method: "GET", pattern: /^train-runs\/\d+\/model-file$/ },
   { method: "GET", pattern: /^ai-ready-datasets$/ },
 ]
 
 // 브라우저 값 중 이것만 넘긴다. X-Actor-User-Id 는 서버 설정값으로만 붙인다.
 const FORWARD_REQUEST_HEADERS = ["content-type", "last-event-id", "x-trace-id", "idempotency-key"]
+
+// DE 응답 머리글 중 이것만 돌려준다. 앞 둘 밖은 학습 결과 · 모델 파일 내려받기가 쓴다.
+const RESPONSE_HEADERS = [
+  "content-type",
+  "retry-after",
+  "content-disposition",
+  "content-length",
+  "x-content-sha256",
+  "x-train-validation-verdict",
+  "x-produced-model-version-id",
+  "x-model-file-found-by",
+  "cache-control",
+]
 
 function errorResponse(
   status: number,
@@ -81,7 +96,7 @@ async function relay(request: Request, ctx: Ctx): Promise<Response> {
     })
 
     const out = new Headers()
-    for (const name of ["content-type", "retry-after"]) {
+    for (const name of RESPONSE_HEADERS) {
       const v = upstream.headers.get(name)
       if (v) out.set(name, v)
     }
