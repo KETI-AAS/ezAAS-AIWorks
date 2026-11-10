@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useTrainLists } from "@/hooks/use-train-lists"
 import { useTrainSubmit, type SubmitMessage } from "@/hooks/use-train-submit"
+import type { TrainAlgorithmList } from "@/lib/de/client"
 import { EMPTY_FORM, formFromAlgorithms } from "@/lib/training/form-defaults"
 import type { TrainForm } from "@/lib/training/request-body"
 
@@ -16,12 +17,12 @@ import { ParamFields, ProblemAlgorithmFields, SplitFields, ValidationFields } fr
 export function TrainWorkbench({ models }: { models: ModelChoices }) {
   const { algos, datasets } = useTrainLists()
   const [form, setForm] = useState<TrainForm>(EMPTY_FORM)
-  const algorithms = useMemo(() => (algos.kind === "ok" ? algos.algorithms : []), [algos])
-  const { errors, busy, message, jobId, submit } = useTrainSubmit(form, algorithms)
+  const list = useMemo<TrainAlgorithmList>(() => (algos.kind === "ok" ? algos.list : { algorithms: [] }), [algos])
+  const { errors, busy, message, jobId, submit } = useTrainSubmit(form, list)
 
   // 알고리즘 목록이 오면 처음 값을 채운다(짝 · 데이터셋은 이미 고른 것을 둔다).
   useEffect(() => {
-    if (algos.kind === "ok") setForm((f) => ({ ...formFromAlgorithms(algos.algorithms), composition: f.composition, dataset: f.dataset }))
+    if (algos.kind === "ok") setForm((f) => ({ ...formFromAlgorithms(algos.list), composition: f.composition, dataset: f.dataset }))
   }, [algos])
 
   const set = (patch: Partial<TrainForm>) => setForm((f) => ({ ...f, ...patch }))
@@ -43,10 +44,10 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
       )}
       {algos.kind === "ok" && (
         <>
-          <ProblemAlgorithmFields form={form} set={set} errors={errors} algorithms={algorithms} replace={setForm} />
-          <ParamFields form={form} set={set} errors={errors} algorithm={algorithms.find((a) => a.algorithm === form.algorithm)} />
-          <SplitFields form={form} set={set} errors={errors} />
-          <ValidationFields form={form} set={set} errors={errors} />
+          <ProblemAlgorithmFields form={form} set={set} errors={errors} list={list} replace={setForm} />
+          <ParamFields form={form} set={set} errors={errors} algorithm={list.algorithms.find((a) => a.algorithm === form.algorithm)} />
+          <SplitFields form={form} set={set} errors={errors} list={list} />
+          <ValidationFields form={form} set={set} errors={errors} list={list} />
         </>
       )}
       <div className="flex flex-col gap-2">

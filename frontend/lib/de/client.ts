@@ -313,7 +313,13 @@ export type TrainAlgorithm = {
   problem_types: string[]
   params: TrainParam[]
 }
-export type TrainAlgorithmList = { algorithms: TrainAlgorithm[] }
+export type TrainMetric = { name: string; higher_is_better: boolean }
+// metrics · split_methods 는 옛 엔진이 안 준다.
+export type TrainAlgorithmList = {
+  algorithms: TrainAlgorithm[]
+  metrics?: Record<string, TrainMetric[]>
+  split_methods?: string[]
+}
 export type TrainRunBody = {
   aas_composition_id: number
   ai_ready_dataset_id: number
