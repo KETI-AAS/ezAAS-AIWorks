@@ -208,7 +208,8 @@ export function InferenceWorkbench({
       return
     }
     if (fileJob && csv) {
-      setSent({ rows: checked.rows })
+      // 파일 결과 표도 줄 길과 같이 학습 범위 밖 줄을 표시한다(앞 줄 표 · CSV 가 같은 번호를 쓴다).
+      setSent({ rows: checked.rows, outOfRange: [...new Set(checked.notices.map((n) => n.row))] })
       void run.runTableFile(csv.file, checked.rows)
       return
     }

@@ -323,7 +323,9 @@ test("큰 추론 15만 줄(파일 결과): 앞 1000줄 표 · 전체 CSV · 결�
   const first = await readTable(page)
   expect(first.rows.length).toBe(50)
   expectTablePage(first, outs, facts.predictions, 0)
+  await expect(page.getByTestId("result-pager")).toContainText("1000줄 중 1~50줄")
   await page.getByRole("button", { name: "다음", exact: true }).click()
+  await expect(page.getByTestId("result-pager")).toContainText("1000줄 중 51~100줄")
   expectTablePage(await readTable(page), outs, facts.predictions, 50)
 
   // ⑤ 전체 CSV
