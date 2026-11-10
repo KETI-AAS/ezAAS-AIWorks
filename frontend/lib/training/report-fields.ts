@@ -81,7 +81,8 @@ export const REPORT_FIELDS: ReportField[] = [
   { no: 312, group: "result", key: "primary_metric_value", label: "대표 지표 값" },
   { no: 313, group: "result", key: "higher_is_better", label: "클수록 좋음" },
   { no: 314, group: "result", key: "metrics", label: "지표 전체" },
-  { no: 315, group: "result", key: "provenance", label: "출처" },
+  // 결과 행을 낸 길(real = 실제 학습 컨테이너). 잡 상태 쪽 출처 배지(성공한 잡만 실림)와 다른 칸이다
+  { no: 315, group: "result", key: "provenance", label: "결과 행 출처" },
   { no: 316, group: "result", key: "validation_verdict", label: "판정" },
   { no: 317, group: "result", key: "validation_metric", label: "판정 지표" },
   { no: 318, group: "result", key: "validation_value", label: "판정 값" },
