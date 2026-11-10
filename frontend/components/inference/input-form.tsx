@@ -8,7 +8,7 @@ import { FieldTitle, IssueSummary, Messages } from "@/components/inference/input
 import { Button } from "@/components/ui/button"
 import { fieldPartFor, filePartFor } from "@/lib/inference/field-registry"
 import type { CellIssue, CellNotice } from "@/lib/inference/checks"
-import { isFileField, isTableContract, type InferenceContract } from "@/lib/inference/contract"
+import { isFileField, isTableContract, type InferenceContract, type InputField } from "@/lib/inference/contract"
 import { emptyRow, type TextRow } from "@/lib/inference/row-text"
 import type { SampleRows } from "@/lib/inference/sample-notes"
 import { cn } from "@/lib/utils"
@@ -92,6 +92,59 @@ function StackedInput({ contract, rows, onRowsChange, errors, notices, disabled,
   )
 }
 
+type SampleHeadProps = {
+  sampleRows: NonNullable<Props["sampleRows"]>
+  inputs: InputField[]
+  disabled?: boolean
+  onRowsChange: Props["onRowsChange"]
+}
+
+// 테스트 데이터 불러오기 단추 자리. 견본이 없거나 명세와 다르면 단추 대신 까닭을 보인다.
+function SampleHead({ sampleRows, inputs, disabled, onRowsChange }: SampleHeadProps) {
+  const load = (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={disabled || sampleRows.unavailable !== undefined}
+      data-testid="load-sample"
+      onClick={() => onRowsChange(sampleRows.rows.map((r) => ({ ...emptyRow(inputs), ...r })))}
+    >
+      <FlaskConical />
+      테스트 데이터 불러오기
+    </Button>
+  )
+  if (sampleRows.unavailable !== undefined) {
+    return (
+      <>
+        {load}
+        <span className="text-xs text-muted-foreground" data-testid="sample-unavailable">
+          이 모델 묶음에 견본 입력 없음 — {sampleRows.unavailable}
+        </span>
+      </>
+    )
+  }
+  if (sampleRows.missing) {
+    return (
+      <span className="text-xs text-destructive" data-testid="sample-mismatch">
+        견본 열이 명세와 다릅니다 — 없는 열: {sampleRows.missing.join(", ")}
+      </span>
+    )
+  }
+  if (sampleRows.wrongType) {
+    return (
+      <span className="text-xs text-destructive" data-testid="sample-mismatch">
+        견본 값의 형이 명세와 다릅니다 — 칸: {sampleRows.wrongType.join(", ")}
+      </span>
+    )
+  }
+  return (
+    <>
+      {load}
+      {sampleRows.note ? <span className="text-xs text-muted-foreground">{sampleRows.note}</span> : null}
+    </>
+  )
+}
+
 function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, disabled, sampleRows }: Props) {
   const { inputs } = contract
   const [mode, setMode] = useState<"table" | "csv">("table")
@@ -116,24 +169,8 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
         {modeButton("table", "표에 쓰기")}
         {modeButton("csv", "CSV")}
       </div>
-      {mode === "table" && sampleRows?.missing ? (
-        <span className="text-xs text-destructive" data-testid="sample-mismatch">
-          견본 열이 명세와 다릅니다 — 없는 열: {sampleRows.missing.join(", ")}
-        </span>
-      ) : mode === "table" && sampleRows ? (
-        <>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            data-testid="load-sample"
-            onClick={() => onRowsChange(sampleRows.rows.map((r) => ({ ...emptyRow(inputs), ...r })))}
-          >
-            <FlaskConical />
-            테스트 데이터 불러오기
-          </Button>
-          {sampleRows.note ? <span className="text-xs text-muted-foreground">{sampleRows.note}</span> : null}
-        </>
+      {mode === "table" && sampleRows ? (
+        <SampleHead sampleRows={sampleRows} inputs={inputs} disabled={disabled} onRowsChange={onRowsChange} />
       ) : null}
     </div>
   )

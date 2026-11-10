@@ -8,6 +8,7 @@ import path from "node:path"
 
 import type { InputField } from "./contract"
 import { parseCsv } from "./csv"
+import { SAMPLE_NOTES, type SampleRows } from "./sample-notes"
 import { judgeSample, type SampleVerdict } from "./sample-judge"
 
 const MODEL_ID = /^[a-z0-9-]+$/
@@ -26,4 +27,12 @@ export async function loadSampleRows(modelId: string, inputs: InputField[]): Pro
   const parsed = parseCsv(text)
   if (parsed.rows.length === 0) return null
   return judgeSample(inputs, parsed)
+}
+
+// 견본 모델의 화면용 견본 줄. 견본 파일이 없으면 null.
+export async function loadSampleScreenRows(modelId: string, inputs: InputField[]): Promise<SampleRows | null> {
+  const loaded = await loadSampleRows(modelId, inputs)
+  if (!loaded) return null
+  const note = SAMPLE_NOTES[modelId] ?? ""
+  return "rows" in loaded ? { rows: loaded.rows, note } : { rows: [], note, missing: loaded.missing }
 }

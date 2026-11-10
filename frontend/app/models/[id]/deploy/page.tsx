@@ -2,10 +2,12 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { InferenceWorkbench } from "@/components/inference/inference-workbench"
+import { isFileField } from "@/lib/inference/contract"
 import { loadContract } from "@/lib/inference/contract-source"
 import { loadDevSeedContract } from "@/lib/inference/dev-seed-contract"
-import { SAMPLE_NOTES } from "@/lib/inference/sample-notes"
-import { loadSampleRows } from "@/lib/inference/sample-source"
+import { loadReferenceRows } from "@/lib/inference/reference-source"
+import type { SampleRows } from "@/lib/inference/sample-notes"
+import { loadSampleScreenRows } from "@/lib/inference/sample-source"
 import { getModel } from "@/lib/registry-data"
 import { registeredVersionOf, resolveDeployTarget } from "@/lib/registry/deploy-target"
 
@@ -44,10 +46,13 @@ export default async function ModelDeployPage({
   const { model, binding } = target
   const contract = binding ? await loadContract(binding.versionId) : await loadDevSeedContract(id)
 
-  // 견본 CSV 는 견본 모델에만 있다. 올린 판에는 견본 행이 없다.
-  const loaded = target.kind === "sample" && contract.ok ? await loadSampleRows(id, contract.contract.inputs) : null
-  const note = SAMPLE_NOTES[id] ?? ""
-  const sampleRows = !loaded ? null : "rows" in loaded ? { rows: loaded.rows, note } : { rows: [], note, missing: loaded.missing }
+  // 테스트 줄: 올린 판은 묶음의 기준 입력(등록 서비스), 견본 모델은 견본 CSV. 파일 칸이 있으면 표가 없어 읽지 않는다.
+  let sampleRows: SampleRows | null = null
+  if (contract.ok && !contract.contract.inputs.some(isFileField)) {
+    const inputs = contract.contract.inputs
+    sampleRows =
+      target.kind === "registered" ? await loadReferenceRows(target.binding.versionId, inputs) : await loadSampleScreenRows(id, inputs)
+  }
 
   return (
     <InferenceWorkbench
