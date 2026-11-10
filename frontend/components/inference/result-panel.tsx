@@ -7,6 +7,7 @@ import { JobProgress } from "@/components/inference/job-progress"
 import { RunHistory, type PickedRow } from "@/components/inference/run-history"
 import { recordsOf } from "@/lib/inference/answer-shape"
 import { DeError, PreparingNotice } from "@/components/inference/run-status"
+import { FileResult } from "@/components/inference/results/file-result"
 import { JsonResult } from "@/components/inference/results/json-result"
 import { PredictionCards } from "@/components/inference/results/prediction-cards"
 import { TableResult } from "@/components/inference/results/table-result"
@@ -216,9 +217,20 @@ export function ResultPanel({
                 )
               ) : null}
             </p>
-            {shown.kind === "file" ? (
-              <p className="text-sm" data-testid="result-file">
-                결과가 파일로 저장돼 본문이 없습니다. 저장 객체 번호 <span className="font-mono">{shown.storageObjectId ?? "-"}</span>
+            {shown.kind === "file" && isTableContract(contract) ? (
+              <FileResult
+                key={shown.resultId}
+                resultId={shown.resultId}
+                outputs={contract.outputs}
+                answerShape={contract.answerShape}
+                inputRows={shown.fromHistory ? undefined : sent?.rows}
+                inputColumns={shown.fromHistory ? undefined : contract.inputs.map((i) => i.name)}
+                outOfRangeRows={shown.fromHistory ? undefined : sent?.outOfRange}
+              />
+            ) : null}
+            {shown.kind === "file" && !isTableContract(contract) ? (
+              <p className="text-sm" data-testid="result-file-notice">
+                결과가 파일로 저장돼 이 화면에서는 보이지 않습니다. 저장 객체 번호 <span className="font-mono">{shown.storageObjectId ?? "-"}</span>
               </p>
             ) : null}
             {shown.kind === "missing" ? (

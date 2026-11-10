@@ -5,10 +5,11 @@ import { useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import type { OutputField } from "@/lib/inference/contract"
-import { toCsv } from "@/lib/inference/csv"
+import { extraKeys, labelName, resultCsvText } from "@/lib/inference/result-csv"
 import { compactJson, formatOutput } from "@/lib/inference/result-registry"
 import { cn } from "@/lib/utils"
 
+import { downloadCsv } from "./download-csv"
 import { JsonResult } from "./json-result"
 import { PERCENT_NOTE, RoundingNote } from "./rounding-note"
 
@@ -17,15 +18,12 @@ const isRecord = (v: unknown): v is Row => typeof v === "object" && v !== null &
 
 export const RESULT_PAGE_SIZE = 50
 
+// 옛 import 자리를 지킨다. 정의는 result-csv.ts.
+export { labelName }
+
 // 계약에 있는데 답의 어느 줄에도 없는 결과 칸 이름.
 export function declaredMissing(outputs: OutputField[], records: Row[]): string[] {
   return outputs.filter((o) => !records.some((r) => o.name in r)).map((o) => o.name)
-}
-
-// label 결과 칸에 labels 가 있고 값이 그 순번이면 이름을 보인다. 아니면 null(값 그대로).
-export function labelName(o: OutputField, v: unknown): string | null {
-  if (o.kind !== "label" || !o.labels) return null
-  return typeof v === "number" && Number.isInteger(v) && v >= 0 && v < o.labels.length ? o.labels[v] : null
 }
 
 function shown(o: OutputField, v: unknown): string {
@@ -35,18 +33,6 @@ function shown(o: OutputField, v: unknown): string {
 
 const rawText = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "object" ? compactJson(v) : String(v))
 
-function downloadCsv(text: string) {
-  // 엑셀이 한글을 깨뜨리지 않도록 맨 앞에 BOM 을 붙인다.
-  const url = URL.createObjectURL(new Blob(["﻿", text], { type: "text/csv;charset=utf-8" }))
-  const a = document.createElement("a")
-  a.href = url
-  a.download = "추론결과.csv"
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 // 계약의 결과 칸 순서대로 놓고, 답에 더 있는 칸도 버리지 않고 뒤에 붙인다.
 // inputRows · inputColumns: 보낸 입력(내려받는 CSV 에 같이 넣는다). outOfRangeRows: 입력이 학습 범위 밖이었던 줄(0부터).
 export function TableResult({
@@ -55,12 +41,17 @@ export function TableResult({
   inputRows,
   inputColumns,
   outOfRangeRows,
+  onCsv,
+  csvBusy,
 }: {
   outputs: OutputField[]
   predictions: unknown[]
   inputRows?: Row[]
   inputColumns?: string[]
   outOfRangeRows?: number[]
+  // 주면 CSV 단추가 이것을 부른다(파일 결과: 전체를 다시 받아 만든다). busy 동안 꺼진다.
+  onCsv?: () => void
+  csvBusy?: boolean
 }) {
   const [filter, setFilter] = useState<"all" | "range">("all")
   const [page, setPage] = useState(0)
@@ -79,9 +70,7 @@ export function TableResult({
   }
 
   const records = predictions as Row[]
-  const declared = new Set(outputs.map((o) => o.name))
-  const extras: string[] = []
-  for (const r of records) for (const k of Object.keys(r)) if (!declared.has(k) && !extras.includes(k)) extras.push(k)
+  const extras = extraKeys(outputs, records)
   const missing = declaredMissing(outputs, records)
 
   const hasRange = outOfRangeRows !== undefined
@@ -92,19 +81,7 @@ export function TableResult({
 
   const showsPercent = outputs.some((o) => o.kind === "probability" && records.some((r) => typeof r[o.name] === "number"))
 
-  const exportCsv = () => {
-    const inCols = inputRows ? (inputColumns ?? Object.keys(inputRows[0] ?? {})) : []
-    const labelCols = outputs.filter((o) => o.kind === "label" && o.labels)
-    const headers = ["줄", ...inCols, ...outputs.map((o) => o.name), ...labelCols.map((o) => `${o.name}_이름`), ...extras]
-    const body = records.map((r, i) => [
-      i + 1,
-      ...inCols.map((c) => inputRows?.[i]?.[c]),
-      ...outputs.map((o) => (o.name in r ? r[o.name] : "")),
-      ...labelCols.map((o) => labelName(o, r[o.name]) ?? ""),
-      ...extras.map((k) => r[k]),
-    ])
-    downloadCsv(toCsv(headers, body))
-  }
+  const exportCsv = () => downloadCsv(resultCsvText({ outputs, records, inputRows, inputColumns }))
 
   const filterButton = (value: "all" | "range", label: string, count: number) => (
     <Button
@@ -136,7 +113,7 @@ export function TableResult({
           {filterButton("all", "전체", records.length)}
           {hasRange ? filterButton("range", "범위 밖", outSet.size) : null}
         </div>
-        <Button variant="outline" size="sm" data-testid="result-csv" onClick={exportCsv}>
+        <Button variant="outline" size="sm" data-testid="result-csv" disabled={csvBusy} onClick={onCsv ?? exportCsv}>
           <Download />
           CSV 내려받기
         </Button>

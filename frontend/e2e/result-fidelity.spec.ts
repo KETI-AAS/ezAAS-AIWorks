@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 
 import { expect, test, type APIRequestContext, type Page, type Response } from "@playwright/test"
@@ -7,6 +8,7 @@ import { expect, test, type APIRequestContext, type Page, type Response } from "
 // 사람 PoC 스택(8000 · 3000)에 대고 돌리지 않는다. 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
 //   E2E_BASE_URL  개발 서버   E2E_DE_URL  같은 엔진 API   E2E_ACTOR  엔진에 넘길 사용자 번호
 //   E2E_FACTS     직접 예측 기준값 JSON({rows, predictions})
+//   E2E_BIG_CSV   15만 줄 합성 CSV 경로(머리줄 = 엔진 입력 이름 순서)   E2E_BIG_FACTS  JSON({rows: 줄 수, predictions: 직접 예측})
 //   E2E_PM_COMPOSITION  보낸 요청의 aas_composition_id 가 이 값이어야 한다(시험 스택이 찍은 묶음 번호)
 // 판 번호는 화면의 data-version-id 에서, 칸 이름 · 출력 이름은 엔진 명세(input-contract)에서 읽는다.
 // 파일 모델(그림 · 소리) 시험은 file-models-live.spec.ts 에, 견본 열이 명세와 다를 때의 알림은 engine-contract.spec.ts 에 있다.
@@ -278,6 +280,82 @@ test("큰 추론 9000줄: 첫 쪽 · 줄 수 · 다음 쪽 · 내려받은 CSV 9
 
   const csv = await downloadCsv(page)
   expectCsvMatches(csv, names, outs, expectedRows, preds)
+})
+
+const isFileGet = (r: Response) =>
+  r.request().method() === "GET" && /^\/api\/de\/inference-results\/\d+$/.test(new URL(r.url()).pathname) && r.status() === 200
+const sha256 = (b: Buffer | string) => createHash("sha256").update(b).digest("hex")
+
+test("큰 추론 15만 줄(파일 결과): 앞 1000줄 표 · 전체 CSV · 결과 파일 sha256 · 행위자", async ({ page }) => {
+  test.setTimeout(900_000)
+  const facts = JSON.parse(readFileSync(need("E2E_BIG_FACTS"), "utf-8")) as { rows: number; predictions: unknown[] }
+  const N = facts.predictions.length
+  expect(N).toBe(150000)
+  const csvPath = need("E2E_BIG_CSV")
+  const { names, outs } = await boot(page)
+
+  // ① 합성 CSV: 머리줄은 엔진 입력 이름 순서, 줄마다 숫자로 바꾼 입력
+  const csvText = readFileSync(csvPath, "utf-8")
+  const lines = csvText.split(/\r?\n/).filter((l) => l !== "")
+  expect(lines[0].split(",")).toEqual(names)
+  expect(lines.length - 1).toBe(N)
+  const sent: Row[] = lines.slice(1).map((l) => {
+    const cells = l.split(",")
+    return Object.fromEntries(names.map((n, i) => [n, Number(cells[i])]))
+  })
+
+  // ② 파일 그대로 올림
+  await page.getByTestId("input-mode-csv").click()
+  await page.getByTestId("csv-file").setInputFiles({ name: "big150k.csv", mimeType: "text/csv", buffer: Buffer.from(csvText) })
+  await expect(page.getByTestId("csv-info")).toContainText("150000줄")
+
+  // ③ 큰 추론으로 간다(predict 로 가면 실패). 결과 읽기에서 결과 번호를 얻는다.
+  const jobRes = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/de/inference-jobs" && r.status() === 202, { timeout: 200_000 })
+  const resultGet = page.waitForResponse(isFileGet, { timeout: 400_000 })
+  resultGet.catch(() => {})
+  await runButton(page).click()
+  await jobRes
+  const rid = (await (await resultGet).json()).result_id as number
+
+  // ④ 앞 1000줄 표
+  await expect(page.getByTestId("result-file-head-note")).toHaveText("앞 1000줄만 보임 · 전체 150000줄", { timeout: 180_000 })
+  await expect(page.getByTestId("result-file")).toHaveCount(0)
+  const first = await readTable(page)
+  expect(first.rows.length).toBe(50)
+  expectTablePage(first, outs, facts.predictions, 0)
+  await expect(page.getByTestId("result-pager")).toContainText("1000줄 중 1~50줄")
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await expect(page.getByTestId("result-pager")).toContainText("1000줄 중 51~100줄")
+  expectTablePage(await readTable(page), outs, facts.predictions, 50)
+
+  // ⑤ 전체 CSV
+  const csv = await downloadCsv(page)
+  expectCsvMatches(csv, names, outs, sent, facts.predictions)
+
+  // ⑥ 엔진 직접: 결과 파일의 해시 · 길이 · 내용
+  const info = await (await page.request.get(`${deUrl()}/inference-results/${rid}`, { headers: actorHeaders() })).json()
+  expect(info.result_file.purged).toBe(false)
+  const direct = await page.request.get(`${deUrl()}/inference-results/${rid}/file`, { headers: actorHeaders() })
+  expect(direct.status()).toBe(200)
+  const body = await direct.body()
+  expect(sha256(body)).toBe(direct.headers()["x-content-sha256"])
+  expect(sha256(body)).toBe(info.result_file.content_hash)
+  expect(body.length).toBe(info.result_file.size_bytes)
+  expect(body.length).toBe(Number(direct.headers()["content-length"]))
+  const answers = JSON.parse(body.toString("utf-8")) as unknown[]
+  expect(answers.length).toBe(N)
+  for (let i = 0; i < N; i++) for (const o of outs) if (valueOf(answers[i], o) !== valueOf(facts.predictions[i], o)) throw new Error(`결과 파일 ${i + 1}번째 줄 ${o}`)
+  const relayed = await page.request.get(`${BASE}/api/de/inference-results/${rid}/file`)
+  expect(relayed.status()).toBe(200)
+  expect(sha256(await relayed.body())).toBe(info.result_file.content_hash)
+
+  // ⑦ 다른 행위자는 404, 행위자 머리글이 없으면 400
+  const other = await page.request.get(`${deUrl()}/inference-results/${rid}/file`, { headers: { "x-actor-user-id": String(Number(need("E2E_ACTOR")) + 1000) } })
+  expect(other.status()).toBe(404)
+  expect((await other.json()).error.code).toBe("inference.result_not_found")
+  const none = await page.request.get(`${deUrl()}/inference-results/${rid}/file`)
+  expect(none.status()).toBe(400)
+  expect((await none.json()).error.code).toBe("request.invalid")
 })
 
 test("이력 탭: 목록이 API 와 한 칸씩 같고, 줄을 고르면 그 결과의 예측이 같다", async ({ page }) => {

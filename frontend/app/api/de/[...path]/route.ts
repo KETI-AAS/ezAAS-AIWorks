@@ -12,6 +12,7 @@ const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^model-versions\/\d+\/input-contract$/ },
   { method: "GET", pattern: /^model-versions\/\d+\/inference-results$/ },
   { method: "GET", pattern: /^inference-results\/\d+$/ },
+  { method: "GET", pattern: /^inference-results\/\d+\/file$/ },
   { method: "GET", pattern: /^inference-jobs\/\d+$/ },
   { method: "GET", pattern: /^inference-jobs\/\d+\/(events|result)$/ },
   { method: "POST", pattern: /^inference-jobs$/ },

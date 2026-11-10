@@ -124,6 +124,15 @@ export type InferenceResultBody = {
   execution_ms: number | null
   created_at: string
   provenance?: string | null
+  // 본문 없이 파일로만 남은 결과의 파일 정보. 본문 결과면 null, 옛 엔진은 칸이 없다.
+  result_file?: InferenceResultFile | null
+}
+// 결과 파일 한 개의 정보(읽기 몸통의 result_file). content_hash 는 저장 행 해시.
+export type InferenceResultFile = {
+  download_path: string
+  size_bytes: number
+  content_hash: string | null
+  purged: boolean
 }
 export type ResultListItem = {
   result_id: number
@@ -151,28 +160,18 @@ function retrySeconds(header: string | null): number {
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_RETRY_SECONDS
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<DeResult<T>> {
-  let res: Response
-  try {
-    res = await fetch(path.startsWith("/") ? path : `${BASE}/${path}`, { ...init, cache: "no-store" })
-  } catch {
-    return {
-      kind: "wait",
-      retryAfterSeconds: DEFAULT_RETRY_SECONDS,
-      code: "relay.de_unreachable",
-      message: messageForError("relay.de_unreachable", 503),
-    }
+// 엔진에 닿지 못했을 때의 옮김. call 과 파일 열기가 같이 쓴다.
+function unreachable(): DeWait {
+  return {
+    kind: "wait",
+    retryAfterSeconds: DEFAULT_RETRY_SECONDS,
+    code: "relay.de_unreachable",
+    message: messageForError("relay.de_unreachable", 503),
   }
+}
 
-  let body: unknown = null
-  try {
-    body = await res.json()
-  } catch {
-    // 본문이 JSON 이 아니면 상태만으로 다룬다.
-  }
-
-  if (res.ok) return { kind: "ok", status: res.status, data: body as T }
-
+// 성공이 아닌 응답(상태 · 읽은 본문)을 DeWait(503) 또는 DeFail 로 옮긴다.
+function failureOf(res: Response, body: unknown): DeWait | DeFail {
   const err = (body as { error?: { code?: string; message?: string; retryable?: boolean } } | null)?.error
   const code = err?.code ?? `http.${res.status}`
   if (res.status === 503) {
@@ -193,6 +192,25 @@ async function call<T>(path: string, init?: RequestInit): Promise<DeResult<T>> {
   }
 }
 
+async function call<T>(path: string, init?: RequestInit): Promise<DeResult<T>> {
+  let res: Response
+  try {
+    res = await fetch(path.startsWith("/") ? path : `${BASE}/${path}`, { ...init, cache: "no-store" })
+  } catch {
+    return unreachable()
+  }
+
+  let body: unknown = null
+  try {
+    body = await res.json()
+  } catch {
+    // 본문이 JSON 이 아니면 상태만으로 다룬다.
+  }
+
+  if (res.ok) return { kind: "ok", status: res.status, data: body as T }
+  return failureOf(res, body)
+}
+
 export const getModelVersion = (id: number) => call<ModelVersionStatus>(`model-versions/${id}`)
 
 export const wakeModel = (id: number) =>
@@ -203,7 +221,13 @@ export const sleepModel = (id: number) =>
 
 // 새 경로를 DE 가 아직 주지 않을 때(404)를 가르는 말. 화면은 한 줄로 알리고 계속 쓴다.
 // DE 가 실제로 "없다"고 답한 코드는 길이 없는 것이 아니다. 길이 없으면 코드 없는 404(http.404)로 온다.
-const REAL_NOT_FOUND = new Set(["inference.result_not_found", "model_version.not_found", "job.not_found"])
+const REAL_NOT_FOUND = new Set([
+  "inference.result_not_found",
+  "inference.result_file_missing",
+  "inference.result_file_gone",
+  "model_version.not_found",
+  "job.not_found",
+])
 export const isNotServed = (r: DeResult<unknown>) => r.kind === "error" && r.status === 404 && !REAL_NOT_FOUND.has(r.code)
 
 // Idempotency-Key 는 한 번 누를 때마다 하나. 옛 DE 는 무시한다.
@@ -260,6 +284,29 @@ export const getInferenceJob = (id: number) => call<JobBody>(`inference-jobs/${i
 export const getJobResult = (id: number) => call<{ result_id: number; provenance?: string | null }>(`inference-jobs/${id}/result`)
 export const cancelInferenceJob = (id: number) => call<JobBody>(`inference-jobs/${id}/cancel`, { method: "POST" })
 export const getInferenceResult = (id: number) => call<InferenceResultBody>(`inference-results/${id}`)
+export const inferenceResultFileUrl = (id: number) => `${BASE}/inference-results/${id}/file`
+
+// 결과 파일(JSON 배열)을 흘려 받는다. 몸통을 모으지 않고 스트림 그대로 준다. 실패는 call 과 같은 옮김.
+export async function openInferenceResultFile(id: number): Promise<DeResult<ReadableStream<Uint8Array>>> {
+  let res: Response
+  try {
+    res = await fetch(inferenceResultFileUrl(id), { cache: "no-store" })
+  } catch {
+    return unreachable()
+  }
+  if (!res.ok) {
+    let body: unknown = null
+    try {
+      body = await res.json()
+    } catch {
+      // 본문이 JSON 이 아니면 상태만으로 다룬다.
+    }
+    return failureOf(res, body)
+  }
+  // 몸통이 없으면 빈 스트림을 준다. 읽는 쪽이 꼴 오류로 잡는다.
+  const stream = res.body ?? new ReadableStream<Uint8Array>({ start: (c) => c.close() })
+  return { kind: "ok", status: res.status, data: stream }
+}
 export const getInputContractLimits = (id: number) => call<InputContractLimits>(`model-versions/${id}/input-contract`)
 
 export function listInferenceResults(id: number, opts: { limit?: number; before?: number | null } = {}) {
