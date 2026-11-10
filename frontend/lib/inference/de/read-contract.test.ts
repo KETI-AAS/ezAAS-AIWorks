@@ -70,7 +70,7 @@ test("판정 degraded 와 risk 는 실패이고 까닭 줄이 path 별로 나온
     2,
   )
   expect(problemsOf(risk).map((p) => p.path)).toEqual(["readiness", "readiness.conflicts.Torque [Nm]"])
-  expect(problemsOf(risk)[1].message).toBe("AAS 신고값과 파일 실측이 다르다(채택: file).")
+  expect(problemsOf(risk)[1].message).toBe("AAS 신고값과 파일 실측이 다르다 — AAS: float · 파일: int · 채택: 파일.")
 })
 
 test("모델 올리기 없음 · 진행 중 · 실패는 엔진 문구를 그대로 까닭으로 준다", () => {

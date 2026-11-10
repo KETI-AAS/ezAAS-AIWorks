@@ -102,7 +102,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
                 <ul className="list-disc pl-5">
                   {view.conflicts.map((c) => (
                     <li key={c.field}>
-                      <code>{c.field}</code>: AAS {c.aas} / 파일 {c.file} → 채택 {c.chosen}
+                      <code>{c.field}</code>: {c.text}
                     </li>
                   ))}
                 </ul>

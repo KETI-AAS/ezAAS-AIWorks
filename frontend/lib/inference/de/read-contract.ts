@@ -1,5 +1,6 @@
 // 엔진 서빙 명세(입력 명세 + 모델 판 상태)를 화면의 입력 · 출력 계약으로 바꾼다. 순수 함수, 이름은 한 글자도 바꾸지 않는다.
 import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
+import { conflictRows } from "@/lib/de/conflict-text"
 import { displayKindOf } from "../answer-shape"
 import type { ContractProblem, ContractResult, InputField, OutputField } from "../contract"
 
@@ -34,12 +35,11 @@ export function problemsFromVersion(view: ModelVersionStatus | null): ContractPr
     out.push({ path: "readiness", message: `판정 ${readiness.state} — 추론은 ready 만 받는다.` })
     // 계약은 missing 을 목록 · conflicts 를 사전으로 약속한다. 모양이 다르면 판정 한 줄만 남기고 지어내지 않는다.
     const missing = Array.isArray(readiness.missing) ? readiness.missing : []
-    const conflicts = readiness.conflicts && typeof readiness.conflicts === "object" ? readiness.conflicts : {}
     for (const m of missing) {
       out.push({ path: `readiness.missing.${m.what}`, message: `${FILL_TEXT[m.fill] ?? m.fill}.` })
     }
-    for (const [name, c] of Object.entries(conflicts)) {
-      out.push({ path: `readiness.conflicts.${name}`, message: `AAS 신고값과 파일 실측이 다르다(채택: ${String(c?.chosen)}).` })
+    for (const c of conflictRows(readiness.conflicts)) {
+      out.push({ path: `readiness.conflicts.${c.field}`, message: c.text })
     }
   }
   return out.length > 0 ? out : [{ path: "prepare", message: "엔진이 입력 명세를 아직 주지 않는다." }]
