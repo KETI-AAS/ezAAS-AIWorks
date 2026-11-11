@@ -246,6 +246,22 @@ def test_데이터셋과_annotation_타깃_행이_labeled_registry_에_실린다
     assert spy.rows[0]["dataset"].labeled["_registry"]["annotation"]["issue"] == "annotation_columns_missing"
 
 
+def test_새_꼴_annotation_이_이름_표와_확률_행째_labeled_registry_에_실린다(api, tmp_path):
+    build, _ = api
+    csv_text = ("column_name,role,data_type,categories,categories@ko\n"
+                "x,X,float,,\ny,Y,int,0=no|1=yes,0=아니오|1=예\np,P,float,1,\nq,P,float,0|1,\n")
+    spy = Spy(_aasx_with_dataset(tmp_path, csv_text))
+    r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS)
+    assert r.status_code == 201 and r.json()["dataset"]["notes"] == ["annotation_probability_invalid"]
+    ann = spy.rows[0]["dataset"].labeled["_registry"]["annotation"]
+    assert ann["target"]["categories"] == ["0", "1"]
+    assert ann["target"]["category_names"] == {"0": {"und": "no", "ko": "아니오"}, "1": {"und": "yes", "ko": "예"}}
+    assert ann["probabilities"] == [{"column_name": "p", "data_type": "float", "of": "1"}]
+    old = Spy(_aasx_with_dataset(tmp_path, "column_name,role,data_type\nx,X,float\ny,Y,int\n"))
+    build(old).post("/model-registrations", content=b"z", headers=HEADERS)
+    assert "probabilities" not in old.rows[0]["dataset"].labeled["_registry"]["annotation"]
+
+
 def _upload(client, path, **extra):
     with open(path, "rb") as f:
         return client.post("/aasx-uploads", content=f.read(), headers={"X-Actor-User-Id": "7", **extra})
