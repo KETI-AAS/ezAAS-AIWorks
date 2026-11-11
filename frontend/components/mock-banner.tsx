@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge"
 
-// 아직 서버에 붙지 않은 시안 화면임을 알린다. 붙이면 이 표시를 뺀다.
+// 화면에서 샘플(견본 · 소개) 값인 부분을 알린다. 문구는 그 범위만 말한다 — 실제로 엔진 · DB 를 읽는 부분까지
+// 시안처럼 읽히게 쓰지 않는다(11-11 사람이 /training 의 옛 문구를 보고 「실제 학습이 개발 안 됐나」 물음).
 export function MockBanner({ children }: { children: React.ReactNode }) {
   return (
     <div
@@ -16,8 +17,16 @@ export function MockBanner({ children }: { children: React.ReactNode }) {
   )
 }
 
+// 견본(개발 시드) 모델 — /models 의 견본 칸과 /models/[id] 상세. 올린 모델(DB 행)은 /models 위 칸이다.
 export const MODEL_SAMPLE_TEXT =
-  "모델의 설명 · 프레임워크 · 판 · 성능 수치는 샘플 값이고 실제 모델과 다를 수 있습니다. 실제인 것은 추론 가능 표시와 추론 결과뿐입니다."
+  "견본(개발 시드) 모델의 설명 · 프레임워크 · 판 · 성능 수치는 샘플 값이고 실제 모델과 다를 수 있습니다. 실제인 것은 추론 가능 표시와 추론 결과뿐입니다. 올린 모델은 모델 목록의 「올린 모델 — Registry DB」에 있습니다."
 
-export const TRAINING_MOCK_TEXT =
-  "이 화면은 서버를 부르지 않는 시안입니다. 학습은 돌지 않고, 진행률과 결과는 미리 적어 둔 값입니다."
+export const DATASET_SAMPLE_TEXT =
+  "견본(개발 시드) 데이터셋의 설명 · 건수 · 분포는 샘플 값이고 실제와 다를 수 있습니다. 올린 데이터셋은 위 「올린 데이터셋 — Registry DB」에 있습니다."
+
+export const PAIR_SAMPLE_TEXT =
+  "견본(개발 시드) 페어의 이름 · 성능 · 검증 표시는 샘플 값이고 실제와 다를 수 있습니다. 올린 짝은 위 「올린 짝 — Registry DB」에 있습니다."
+
+// /training 소개 화면. 학습 넣기(/training/start) · 학습 결과(/training/runs/N)는 실제 엔진이다.
+export const TRAINING_INTRO_TEXT =
+  "이 소개 화면의 숫자 · 그림은 샘플입니다. 「내 데이터로 학습시켜보기」부터는 실제 엔진에서 학습이 돌고, 진행률과 결과도 엔진 기록입니다."

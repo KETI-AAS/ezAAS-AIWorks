@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 
-import { MockBanner } from "@/components/mock-banner"
+import { MockBanner, PAIR_SAMPLE_TEXT } from "@/components/mock-banner"
 import { PairsExplorer } from "@/components/pairs/pairs-explorer"
 import { RegisteredPairs, SampleHeading } from "@/components/registry/registered-models"
 
@@ -17,7 +17,7 @@ export default function PairsPage() {
     <>
       <RegisteredPairs />
       <SampleHeading />
-      <MockBanner>페어의 이름 · 성능 · 검증 표시는 샘플 값이고 실제와 다를 수 있습니다.</MockBanner>
+      <MockBanner>{PAIR_SAMPLE_TEXT}</MockBanner>
       <PairsExplorer />
     </>
   )

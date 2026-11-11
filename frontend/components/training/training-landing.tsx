@@ -159,7 +159,7 @@ export function TrainingLanding() {
           <ArrowRight className="size-5" />
         </Button>
         <p className="text-sm text-muted-foreground">
-          지금 바로 데이터를 업로드하고 AI 모델 학습을 시작해보세요.
+          올린 모델과 그 모델 판으로 만든 학습 데이터셋을 골라 실제로 학습합니다.
         </p>
       </section>
     </div>
