@@ -5,7 +5,7 @@ import { useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import type { OutputField } from "@/lib/inference/contract"
-import { extraKeys, labelName, resultCsvText } from "@/lib/inference/result-csv"
+import { extraKeys, labelName, probabilityHeadNote, resultCsvText } from "@/lib/inference/result-csv"
 import { compactJson, formatOutput } from "@/lib/inference/result-registry"
 import { cn } from "@/lib/utils"
 
@@ -126,6 +126,7 @@ export function TableResult({
               {outputs.map((o) => (
                 <th key={o.name} className="border-b border-r border-border bg-primary/5 px-3 py-2 text-left font-mono text-xs">
                   {o.name}
+                  {probabilityHeadNote(o, outputs)}
                   {o.unit ? <span className="ml-1 font-sans text-muted-foreground">({o.unit})</span> : null}
                 </th>
               ))}

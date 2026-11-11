@@ -33,6 +33,10 @@ export type OutputField = {
   description?: string
   unit?: string
   labels?: string[]
+  // 값 글 → 언어 → 이름(엔진 계약). 없으면 순번 길(AAS 견본 계약).
+  labelNames?: Record<string, Record<string, string>>
+  // 확률 칸이 어느 값의 확률인지(값 글)
+  probabilityOf?: string
 }
 
 export type InferenceContract = {
