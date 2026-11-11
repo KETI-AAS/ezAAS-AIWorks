@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 
-import { MockBanner } from "@/components/mock-banner"
+import { DATASET_SAMPLE_TEXT, MockBanner } from "@/components/mock-banner"
 import { DatasetExplorer } from "@/components/registry/dataset-explorer"
 import { RegisteredDatasets, SampleHeading } from "@/components/registry/registered-models"
 
@@ -16,7 +16,7 @@ export default function DatasetsPage() {
     <>
       <RegisteredDatasets />
       <SampleHeading />
-      <MockBanner>데이터셋의 설명 · 건수 · 분포는 샘플 값이고 실제와 다를 수 있습니다.</MockBanner>
+      <MockBanner>{DATASET_SAMPLE_TEXT}</MockBanner>
       <DatasetExplorer />
     </>
   )
