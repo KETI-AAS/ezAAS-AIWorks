@@ -2,7 +2,7 @@
 import zipfile
 
 from app.aasx import read_supplementary
-from app.annotation import read_target
+from app.annotation import read_annotation, read_target
 
 CSV = (
     "column_name,role,data_type,unit,description,categories\n"
@@ -57,3 +57,48 @@ def test_read_supplementary(tmp_path):
     assert read_supplementary(path, "/aasx/suppl/Big.csv", max_bytes=10) == (None, "annotation_too_large")
     assert read_supplementary(path, "https://example.test/x.csv") == (None, "annotation_external")
     assert read_supplementary(str(tmp_path / "missing.aasx"), "/a") == (None, "annotation_unreadable")
+
+
+
+HEAD = "column_name,role,data_type,unit,description,categories,categories@ko\n"
+
+
+def test_값_이름과_언어_칸을_읽는다():
+    csv_text = HEAD + (
+        "x,X,float,,,,\n"
+        'y,Y,int,,d,"0=no failure|1=a=b| 2 ",0=정상|1=고장| 2 \n'
+        "p,p,float,,,1,\n"
+    )
+    r = read_annotation(csv_text.encode(), "a.csv")
+    assert (r.issue, r.notes) == (None, ())
+    assert r.target["categories"] == ["0", "1", "2"]
+    assert r.target["category_names"] == {"0": {"und": "no failure", "ko": "정상"},
+                                          "1": {"und": "a=b", "ko": "고장"}}  # 첫 = 에서만 가르고, 이름 빈 값은 열쇠 없음
+    assert r.probabilities == [{"column_name": "p", "data_type": "float", "of": "1"}]
+    upper = read_annotation(csv_text.replace("categories@ko", "categories@KO").encode(), "a.csv")
+    assert upper.target["category_names"]["0"]["ko"] == "정상"
+    empty_lang = read_annotation(csv_text.replace("categories@ko", "categories@").encode(), "a.csv")
+    assert empty_lang.target["category_names"] == {"0": {"und": "no failure"}, "1": {"und": "a=b"}}
+
+
+def test_엇갈린_언어_칸_값_겹침_잘못된_P_행은_알림_낱말로_버린다():
+    ok = "0=no|1=yes"
+    mismatch = read_annotation((HEAD + f"y,Y,int,,,{ok},0=정상|2=고장\n").encode(), "a.csv")
+    assert mismatch.notes == ("annotation_category_names_mismatch",)
+    assert mismatch.target["category_names"] == {"0": {"und": "no"}, "1": {"und": "yes"}}  # 그 언어 칸만 버림
+    dup = read_annotation((HEAD + "y,Y,int,,,0=a|0=b|1=c,\n").encode(), "a.csv")
+    assert dup.notes == ("annotation_category_duplicate",) and dup.target["category_names"] is None
+    bad = HEAD + f"y,Y,int,,,{ok},\n" + "".join(
+        f"{n},P,float,,,{c},\n" for n, c in (("p1", "0|1"), ("p2", "9"), ("", "1"), ("p5", "")))
+    r = read_annotation(bad.encode(), "a.csv")
+    assert r.probabilities == [] and r.notes == ("annotation_probability_invalid",)  # 한 번만
+    assert r.target["column_name"] == "y"
+
+
+def test_옛_꼴은_이름_표와_확률_행과_알림이_없다():
+    r = read_annotation(CSV.encode(), "a.csv")
+    assert (r.target["category_names"], r.probabilities, r.notes, r.issue) == (None, [], (), None)
+    old = read_annotation(CSV.replace("machine_failure,Y,int,,machine failure flag,", "m,Y,int,,,0|1").encode(), "a.csv")
+    assert old.target["categories"] == ["0", "1"] and old.target["category_names"] is None
+    bad = read_annotation(b"a,b\n1,2\n", "a.csv")
+    assert (bad.target, bad.probabilities, bad.issue) == (None, [], "annotation_columns_missing")

@@ -108,12 +108,15 @@ def _read_dataset(
     if rows.annotation_file is None:
         return dataclasses.replace(rows, labeled={**rows.labeled, REGISTRY_KEY: registry}), notes_out
     data, issue = aasx.read_supplementary(aasx_path, rows.annotation_file)
-    target = None
-    if data is not None:
-        target, issue = annotation.read_target(data, rows.annotation_file)
-    if target is not None:
-        note = {"file": rows.annotation_file, "target": target}
+    read = annotation.read_annotation(data, rows.annotation_file) if data is not None else None
+    if read is not None and read.target is not None:
+        note = {"file": rows.annotation_file, "target": read.target}
+        if read.probabilities:
+            note["probabilities"] = read.probabilities
+        notes_out.extend(read.notes)
     else:
+        if read is not None:
+            issue = read.issue
         note = {"file": rows.annotation_file, "issue": issue}
         notes_out.append(str(issue))
     labeled = {**rows.labeled, REGISTRY_KEY: {**registry, "annotation": note}}
