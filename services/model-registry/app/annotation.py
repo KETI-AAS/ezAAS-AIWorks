@@ -8,10 +8,13 @@ MAX_ROWS = 10_000
 REQUIRED = ("column_name", "role", "data_type")
 
 
-def _cell(row: list[str], index: dict[str, int], name: str) -> str | None:
-    i = index.get(name)
+def _at(row: list[str], i: int | None) -> str | None:
     value = row[i].strip() if i is not None and i < len(row) else ""
     return value or None
+
+
+def _cell(row: list[str], index: dict[str, int], name: str) -> str | None:
+    return _at(row, index.get(name))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -88,7 +91,7 @@ def _category_names(r, index, values: list[str], notes: list[str]) -> dict | Non
             names[v]["und"] = name
     mismatch = False
     for lang, i in _language_columns(index):
-        lang_items = _split_items(_cell(r, {"x": i}, "x"))
+        lang_items = _split_items(_at(r, i))
         if not lang_items:
             continue  # 빈 칸은 그 언어 이름이 없는 것
         lang_values = [v for v, _ in lang_items]

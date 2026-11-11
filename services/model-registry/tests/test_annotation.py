@@ -59,7 +59,6 @@ def test_read_supplementary(tmp_path):
     assert read_supplementary(str(tmp_path / "missing.aasx"), "/a") == (None, "annotation_unreadable")
 
 
-
 HEAD = "column_name,role,data_type,unit,description,categories,categories@ko\n"
 
 
