@@ -154,6 +154,46 @@ test("실제 엔진: 화면으로 AASX + 묶음을 올려 ready → 올린 모�
   expect(((await direct.json()) as { predictions: unknown[] }).predictions).toEqual(body.predictions)
   lap("직접 읽기 대조")
 
+  // 3-1. 라벨 이름(카드 0077): 엔진 명세에 이름 표가 있으면 표 칸이 「이름 (값)」, 확률 칸 머리에 그 이름, CSV 에 <칸>_이름.
+  //      이름 표가 없으면(옛 꼴) 값만 보이고 이름 칸이 없다. 기댓값은 화면이 아니라 엔진 명세 · 엔진 답에서 읽는다.
+  //      E2E_EXPECT_NAMES=1 이면 이름 표가 있어야 하고, 0 이면 없어야 한다(올린 AASX 의 꼴을 시험이 안다).
+  type Out = { name: string; label_names?: Record<string, Record<string, string>> | null; probability_of?: string | null }
+  const specRes = await page.request.get(`${de}/model-versions/${v}/input-contract`)
+  expect(specRes.status()).toBe(200)
+  const outs = ((await specRes.json()) as { output_contract: { outputs: Out[] } }).output_contract.outputs
+  const pickName = (n?: Record<string, string>) => n?.ko ?? n?.en ?? n?.und ?? null
+  const expectNames = process.env.E2E_EXPECT_NAMES?.trim()
+  if (expectNames === "1") expect(outs.filter((o) => o.label_names).length).toBe(1)
+  if (expectNames === "0") expect(outs.some((o) => o.label_names || o.probability_of)).toBe(false)
+  const table = page.getByTestId("result-table")
+  const heads = (await table.locator("thead th").allInnerTexts()).map((h) => h.trim())
+  const shownRows = await table.locator("tbody tr").count()
+  expect(shownRows).toBeGreaterThan(0)
+  let namedCells = 0
+  for (const o of outs) {
+    const col = heads.findIndex((h) => h === o.name || h.startsWith(`${o.name} `))
+    expect(col).toBeGreaterThan(0)
+    if (o.probability_of) {
+      const of = o.probability_of
+      const owner = outs.find((x) => x.label_names && of in x.label_names)
+      const nm = pickName(owner?.label_names?.[of])
+      expect(heads[col]).toContain(nm ? `「${nm}」 확률` : `「${of}」 의 확률`)
+    }
+    if (!o.label_names) continue
+    for (let i = 0; i < shownRows; i++) {
+      const value = (body.predictions[i] as Record<string, unknown>)[o.name]
+      const nm = pickName(o.label_names[String(value)])
+      const cell = (await table.locator("tbody tr").nth(i).locator("td").nth(col).innerText()).trim()
+      expect(cell).toBe(nm ? `${nm} (${String(value)})` : String(value))
+      namedCells++
+    }
+  }
+  if (expectNames === "1") expect(namedCells).toBe(shownRows)
+  const [csvDl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("result-csv").click()])
+  const csvHeader = readFileSync((await csvDl.path()) ?? "", "utf8").replace(/^﻿/, "").split(/\r?\n/)[0].split(",")
+  for (const o of outs) expect(csvHeader.includes(`${o.name}_이름`)).toBe(Boolean(o.label_names))
+  lap("라벨 이름 대조")
+
   // 4. 테스트 데이터 불러오기 — 그 판 묶음의 기준 입력으로 표를 채운다(카드 0067)
   const reference = readZipJson(bundle, "reference/input.json") as Record<string, unknown>[]
   const expected = readZipJson(bundle, "reference/output.json") as unknown[]
