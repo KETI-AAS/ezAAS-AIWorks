@@ -125,3 +125,28 @@ test("image 는 파일 칸 하나와 출력 없음 안내, 빈 표와 모르는 
   expect(problemsOf(readContractFromDe(spec({ features: [] }), version(), 2))[0].message).toBe("엔진 명세에 입력 칸이 없다.")
   expect(problemsOf(readContractFromDe(spec({ modality: "video" }), version(), 2))[0].message).toBe("모르는 입력 종류: video")
 })
+
+test("이름 표 · 확률 대상 두 열쇠를 옮기고, null 과 열쇠 없음(옛 판)은 넣지 않는다", () => {
+  const names = { "0": { und: "no failure", ko: "정상" }, "1": { und: "machine failure", ko: "고장" } }
+  const r = readContractFromDe(
+    spec({
+      output_contract: {
+        element: "object",
+        outputs: [
+          { name: "machine_failure", labels: ["0", "1"], label_names: names, probability_of: null },
+          { name: "probability", label_names: null, probability_of: "1" },
+          { name: "old_style" },
+        ],
+      },
+    }),
+    version(),
+    2,
+  )
+  if (!r.ok) throw new Error("ok 여야 한다")
+  const [target, prob, old] = r.contract.outputs
+  expect(target.labelNames).toEqual(names)
+  expect("probabilityOf" in target).toBe(false)
+  expect(prob.probabilityOf).toBe("1")
+  expect("labelNames" in prob).toBe(false)
+  expect("labelNames" in old || "probabilityOf" in old).toBe(false)
+})

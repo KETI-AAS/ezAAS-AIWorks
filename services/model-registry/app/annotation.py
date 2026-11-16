@@ -5,6 +5,7 @@ import dataclasses
 import io
 
 MAX_ROWS = 10_000
+MAX_NAME_CHARS = 200  # 값 이름 하나의 글자 수 상한. 넘는 이름만 버린다.
 REQUIRED = ("column_name", "role", "data_type")
 
 
@@ -86,9 +87,19 @@ def _category_names(r, index, values: list[str], notes: list[str]) -> dict | Non
         notes.append("annotation_category_duplicate")
         return None
     names: dict[str, dict[str, str]] = {v: {} for v in values}
+    too_long = False
+
+    def put(v: str, lang: str, name: str | None) -> None:
+        nonlocal too_long
+        if not name:
+            return
+        if len(name) > MAX_NAME_CHARS:
+            too_long = True
+            return
+        names[v][lang] = name
+
     for v, name in items:
-        if name:
-            names[v]["und"] = name
+        put(v, "und", name)
     mismatch = False
     for lang, i in _language_columns(index):
         lang_items = _split_items(_at(r, i))
@@ -99,10 +110,11 @@ def _category_names(r, index, values: list[str], notes: list[str]) -> dict | Non
             mismatch = True
             continue
         for v, name in lang_items:
-            if name:
-                names[v][lang] = name
+            put(v, lang, name)
     if mismatch:
         notes.append("annotation_category_names_mismatch")
+    if too_long:
+        notes.append("annotation_category_name_too_long")
     names = {v: n for v, n in names.items() if n}
     return names or None
 

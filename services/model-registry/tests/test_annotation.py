@@ -2,7 +2,7 @@
 import zipfile
 
 from app.aasx import read_supplementary
-from app.annotation import read_annotation, read_target
+from app.annotation import MAX_NAME_CHARS, read_annotation, read_target
 
 CSV = (
     "column_name,role,data_type,unit,description,categories\n"
@@ -101,3 +101,13 @@ def test_옛_꼴은_이름_표와_확률_행과_알림이_없다():
     assert old.target["categories"] == ["0", "1"] and old.target["category_names"] is None
     bad = read_annotation(b"a,b\n1,2\n", "a.csv")
     assert (bad.target, bad.probabilities, bad.issue) == (None, [], "annotation_columns_missing")
+
+
+def test_이름이_200자를_넘으면_그_이름만_버리고_알림_낱말_한_번():
+    long = "가" * (MAX_NAME_CHARS + 1)
+    edge = "나" * MAX_NAME_CHARS
+    r = read_annotation((HEAD + f"y,Y,int,,,0={long}|1={edge}|2={long},0={long}|1=고장|2=기타\n").encode(), "a.csv")
+    assert r.notes == ("annotation_category_name_too_long",)  # 여러 이름이 넘어도 한 번만
+    assert r.target["category_names"] == {"1": {"und": edge, "ko": "고장"}, "2": {"ko": "기타"}}
+    assert r.target["categories"] == ["0", "1", "2"]  # 값은 그대로
+    assert long not in repr(r.notes)

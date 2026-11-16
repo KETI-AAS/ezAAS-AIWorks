@@ -82,12 +82,18 @@ export function readContractFromDe(
   const inputs = inputsOf(spec)
   if (typeof inputs === "string") return fail([{ path: "input-contract", message: inputs }])
   const notes: ContractProblem[] = []
-  const outputs: OutputField[] = (spec.output_contract?.outputs ?? []).map((o) => ({
-    name: o.name,
-    kind: displayKindOf(o.name, o.meaning),
-    description: o.meaning ?? undefined,
-    labels: o.labels ?? undefined,
-  }))
+  const outputs: OutputField[] = (spec.output_contract?.outputs ?? []).map((o) => {
+    const field: OutputField = {
+      name: o.name,
+      kind: displayKindOf(o.name, o.meaning),
+      description: o.meaning ?? undefined,
+      labels: o.labels ?? undefined,
+    }
+    // 열쇠 없음(옛 판) · null 은 둘 다 넣지 않는다.
+    if (o.label_names) field.labelNames = o.label_names
+    if (o.probability_of) field.probabilityOf = o.probability_of
+    return field
+  })
   if (outputs.length === 0) {
     notes.push({ path: "output_contract", message: "엔진 명세에 출력 이름이 없어 받은 값을 그대로 보입니다." })
   }

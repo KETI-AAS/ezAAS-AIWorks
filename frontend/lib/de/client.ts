@@ -73,6 +73,10 @@ export type OutputContractItem = {
   labels?: string[] | null
   dtype?: string | null
   source?: string | null
+  // 값 글 → 언어 → 이름. 타깃 줄에만 있고, 옛 판의 저장된 계약에는 열쇠 자체가 없다.
+  label_names?: Record<string, Record<string, string>> | null
+  // 확률 칸이 어느 값의 확률인지(값 글). 옛 판에는 열쇠가 없다.
+  probability_of?: string | null
 }
 // prepared=false 면 limits 말고 비어 있다.
 export type InputContractView = {
