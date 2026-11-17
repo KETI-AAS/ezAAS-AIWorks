@@ -1,7 +1,10 @@
 """register_rows 통합 시험 — 실제 PostgreSQL 17 (pg 표시)."""
+import dataclasses
+
 import psycopg
 import pytest
 
+from app.annotation import read_annotation
 from app.dataset import DatasetRows
 from app.db import ObjectRef, register_rows
 from app.db_read import get_registration, list_registrations
@@ -141,6 +144,43 @@ def test_dataset_rows_and_reuse(db_url, conn, actor_id):
     assert cur.fetchone()[0] == other.aid_version_id
     assert conn.execute("SELECT count(*) FROM ai_dataset WHERE product_aas_identifier=%s",
                         ("urn:test:dataset:1",)).fetchone()[0] == 1
+
+
+OLD_ANNOTATION = "column_name,role,data_type,categories\nx,X,float,\ny,Y,int,0|1\n"
+NEW_ANNOTATION = ("column_name,role,data_type,categories,categories@ko\nx,X,float,,\n"
+                  "y,Y,int,0=no failure|1=machine failure,0=정상|1=고장\np,P,float,1,\n")
+
+
+def _with_annotation(csv_text: str) -> DatasetRows:
+    """register._read_dataset 이 두는 꼴 그대로: 실제 annotation 읽기 결과를 labeled._registry.annotation 에."""
+    read = read_annotation(csv_text.encode(), "a.csv")
+    note = {"file": "a.csv", "target": read.target}
+    if read.probabilities:
+        note["probabilities"] = read.probabilities
+    labeled = {"Classification": {}, "_registry": {"problem": "classification", "annotation": note}}
+    return dataclasses.replace(_dataset(), labeled=labeled)
+
+
+def test_같은_해시를_다시_등록하면_annotation_이름_표와_확률_행도_나중_것으로_고쳐_쓴다(db_url, conn, actor_id):
+    def stored(version_id):
+        labeled = conn.execute("SELECT labeled FROM dataset_version WHERE aid_version_id=%s", (version_id,)).fetchone()[0]
+        return labeled["_registry"]["annotation"]
+
+    first = _register(db_url, actor_id, version_label="1.0", dataset=_with_annotation(OLD_ANNOTATION))
+    assert stored(first.aid_version_id)["target"]["category_names"] is None
+    assert "probabilities" not in stored(first.aid_version_id)
+    again = _register(db_url, actor_id, version_label="2.0", dataset=_with_annotation(NEW_ANNOTATION))
+    assert (again.aid_version_id, again.dataset_reused) == (first.aid_version_id, True)  # 같은 해시 -> 같은 판
+    ann = stored(first.aid_version_id)
+    assert ann["target"]["categories"] == ["0", "1"]
+    assert ann["target"]["category_names"] == {"0": {"und": "no failure", "ko": "정상"},
+                                               "1": {"und": "machine failure", "ko": "고장"}}
+    assert ann["probabilities"] == [{"column_name": "p", "data_type": "float", "of": "1"}]
+    back = _register(db_url, actor_id, version_label="3.0", dataset=_with_annotation(OLD_ANNOTATION))
+    assert back.aid_version_id == first.aid_version_id  # 옛 꼴로 다시 쓰면 이름 표 · 확률 행이 남지 않는다
+    assert stored(first.aid_version_id)["target"]["category_names"] is None
+    assert "probabilities" not in stored(first.aid_version_id)
+    assert conn.execute("SELECT count(*) FROM dataset_version").fetchone()[0] == 1
 
 
 def test_two_users_share_dataset(db_url, conn, actor_id):
