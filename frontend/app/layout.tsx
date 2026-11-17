@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
 
 import { AppShell } from '@/components/app-shell'
+import { AstryxProvider } from '@/components/astryx-provider'
 import { AuthProvider } from '@/components/auth/auth-provider'
 import { BackgroundJobProvider } from '@/components/jobs/background-job-provider'
 import { RefreshLoadingOverlay } from '@/components/refresh-loading-overlay'
@@ -68,11 +69,13 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <AuthProvider>
-            <BackgroundJobProvider>
-              <AppShell>{children}</AppShell>
-            </BackgroundJobProvider>
-          </AuthProvider>
+          <AstryxProvider>
+            <AuthProvider>
+              <BackgroundJobProvider>
+                <AppShell>{children}</AppShell>
+              </BackgroundJobProvider>
+            </AuthProvider>
+          </AstryxProvider>
           <Toaster />
         </ThemeProvider>
         {/* Vercel 위에서만 켠다. 다른 곳의 운영 빌드에는 /_vercel/insights 가 없어 페이지마다 404 가 난다 */}
