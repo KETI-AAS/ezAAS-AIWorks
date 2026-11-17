@@ -83,7 +83,9 @@ def _target_dict(r: list[str], index: dict[str, int]) -> dict:
 
 def _category_names(r, index, values: list[str], notes: list[str]) -> dict | None:
     items = _split_items(_cell(r, index, "categories"))
-    if len(set(values)) != len(values):
+    langs = [(lang, _split_items(_at(r, i))) for lang, i in _language_columns(index)]
+    # 같은 값이 두 번이면(`categories` 든 언어 칸이든) 이름 표 전체를 버린다 — 어느 이름이 맞는지 모른다
+    if any(len(set(vs)) != len(vs) for vs in [values, *([v for v, _ in li] for _, li in langs)]):
         notes.append("annotation_category_duplicate")
         return None
     names: dict[str, dict[str, str]] = {v: {} for v in values}
@@ -101,12 +103,10 @@ def _category_names(r, index, values: list[str], notes: list[str]) -> dict | Non
     for v, name in items:
         put(v, "und", name)
     mismatch = False
-    for lang, i in _language_columns(index):
-        lang_items = _split_items(_at(r, i))
+    for lang, lang_items in langs:
         if not lang_items:
             continue  # 빈 칸은 그 언어 이름이 없는 것
-        lang_values = [v for v, _ in lang_items]
-        if len(set(lang_values)) != len(lang_values) or set(lang_values) != set(values):
+        if {v for v, _ in lang_items} != set(values):
             mismatch = True
             continue
         for v, name in lang_items:
