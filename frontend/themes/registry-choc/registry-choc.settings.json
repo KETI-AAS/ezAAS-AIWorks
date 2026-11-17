@@ -1,0 +1,24 @@
+{
+  "name": "registry-choc",
+  "like": "chocolate",
+  "mode": "both",
+  "settings": [
+    {
+      "thing": "--font-family-body",
+      "value": "var(--font-outfit, Outfit), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
+      "source": "token"
+    },
+    {
+      "thing": "--font-family-heading",
+      "value": "var(--font-outfit, Outfit), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
+      "source": "token"
+    },
+    {
+      "thing": "--color-text-secondary",
+      "value": "#7d5530",
+      "source": "token",
+      "mode": "light"
+    }
+  ],
+  "lifted": []
+}

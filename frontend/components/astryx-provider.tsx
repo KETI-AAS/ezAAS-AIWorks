@@ -5,7 +5,7 @@ import { useEffect, useState } from "react"
 import { useTheme } from "next-themes"
 import { LinkProvider } from "@astryxdesign/core/Link"
 import { Theme } from "@astryxdesign/core/theme"
-import { registryTheme } from "@/src/themes/registry/registry"
+import { registryChocTheme } from "@/src/themes/registry-choc/registry-choc"
 
 // Astryx 컴포넌트가 테마 토큰과 앱 링크(next/link)를 쓰게 한다.
 // 밝기 · 어둡기는 앱의 next-themes 가 주인이다 — 그 결과(resolvedTheme)를 넘겨 둘이 따로 놀지 않게 한다.
@@ -20,7 +20,7 @@ export function AstryxProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => setMounted(true), [])
   const mode = mounted && resolvedTheme === "dark" ? "dark" : "light"
   return (
-    <Theme theme={registryTheme} mode={mode}>
+    <Theme theme={registryChocTheme} mode={mode}>
       <LinkProvider component={Link}>{children}</LinkProvider>
     </Theme>
   )

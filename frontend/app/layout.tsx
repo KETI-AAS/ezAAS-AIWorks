@@ -1,6 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import { Geist, Geist_Mono, Outfit } from 'next/font/google'
 import './globals.css'
 
 import { AppShell } from '@/components/app-shell'
@@ -12,6 +12,8 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
+// 0078: Astryx 테마(registry-choc)의 영문 · 숫자 글꼴. next/font 가 빌드 때 받아 자체 호스팅한다(실행 때 외부 요청 없음). 한글은 시스템 글꼴.
+const outfit = Outfit({ variable: '--font-outfit', subsets: ['latin'] })
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
@@ -40,7 +42,7 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${geistSans.variable} ${geistMono.variable} bg-background`}
+      className={`${geistSans.variable} ${geistMono.variable} ${outfit.variable} bg-background`}
       suppressHydrationWarning
     >
       <head>

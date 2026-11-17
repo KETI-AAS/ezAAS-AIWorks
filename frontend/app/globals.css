@@ -7,7 +7,7 @@
 /* Astryx — 미리 빌드된 CSS. tailwind-theme.css(다리)는 넣지 않는다: bg-card · text-primary · rounded-lg 같은 앱 이름을 Astryx 값으로 바꿔 버린다 */
 @import '@astryxdesign/core/reset.css';
 @import '@astryxdesign/core/astryx.css';
-@import '../src/themes/registry/registry.css';
+@import '../src/themes/registry-choc/registry-choc.css';
 
 @custom-variant dark (&:is(.dark *));
 
