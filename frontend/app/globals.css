@@ -1,6 +1,14 @@
+/* 층 순서 — Tailwind import 위에 있어야 한다. 아래로 내리면 Astryx reset 이 모든 유틸리티를 이겨 화면이 조용히 깨진다(astryx docs styling-libraries/tailwind) */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+/* Astryx — 미리 빌드된 CSS. tailwind-theme.css(다리)는 넣지 않는다: bg-card · text-primary · rounded-lg 같은 앱 이름을 Astryx 값으로 바꿔 버린다 */
+@import '@astryxdesign/core/reset.css';
+@import '@astryxdesign/core/astryx.css';
+@import '../src/themes/registry/registry.css';
+@import './colors.css';
 
 @custom-variant dark (&:is(.dark *));
 

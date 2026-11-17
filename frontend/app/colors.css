@@ -1,0 +1,37 @@
+/*
+ * 0078 색 한 벌(사람이 「B 채도 낮춘 파랑」으로 고름 · 11-17). 밝은 모드만 — 어두운 모드는 앱의 기존 색과 Astryx 테마(registry)의 어두운 값을 그대로 쓴다.
+ * 앱 쪽(shadcn)과 Astryx 쪽이 같은 색을 쓰게 한 벌로 묶어, 카드 · 필터만 따로 튀지 않게 한다.
+ * 이 파일은 층 밖(unlayered)이라 Astryx 테마(@layer astryx-theme)와 shadcn 의 :root 보다 이긴다.
+ */
+:root:not(.dark) {
+  --background: #fafbfd;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --primary: #4a72ad;
+  --primary-foreground: #ffffff;
+  --ring: #4a72ad;
+  --secondary: #f1f4f8;
+  --muted: #f1f4f8;
+  --muted-foreground: #5d6878;
+  --accent: #dde7f4;
+  --border: #e2e7ef;
+  --input: #e2e7ef;
+  --sidebar: #f3f6fa;
+  --sidebar-primary: #4a72ad;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f4f8;
+  --sidebar-border: #e2e7ef;
+  --sidebar-ring: #4a72ad;
+}
+
+:root:not(.dark) [data-astryx-theme] {
+  --color-accent-muted: #dde7f4;
+  --color-info-muted: #e8eff9; /* 안내 띠(장애 알림)가 튀지 않게 연하게 */
+  --color-background-body: #fafbfd;
+  --color-background-surface: #ffffff;
+  --color-background-card: #ffffff;
+  --color-background-muted: #f1f4f8;
+  --color-border: #e2e7ef;
+  --color-border-emphasized: #c9d2df;
+  --color-text-secondary: #5d6878;
+}

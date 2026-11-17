@@ -1,28 +1,51 @@
 import Link from "next/link"
+import { Badge } from "@astryxdesign/core/Badge"
+import { Banner } from "@astryxdesign/core/Banner"
+import { Card } from "@astryxdesign/core/Card"
+import { Heading } from "@astryxdesign/core/Heading"
+import { HStack } from "@astryxdesign/core/HStack"
+import { Text } from "@astryxdesign/core/Text"
 
 import { EngineVerdict } from "@/components/registry/engine-verdict"
-import { Badge } from "@/components/ui/badge"
 import { listRegistrations } from "@/lib/registry/registrations"
 import { toDatasetLines, toModelLines, toPairLines } from "@/lib/registry/registration-rows"
+
+// 0078: 올린 줄(모델 · 짝 · 데이터셋)을 Astryx Heading · Banner · Card · Text · Badge 로.
+// 시험이 잡는 것은 그대로: data-testid(db-rows · db-model-row · db-pair-row · db-dataset-row · engine-verdict) ·
+// 줄 안의 이름 글 · 「추론 화면」 링크. 줄은 ul · li 를 지킨다(ListItem 은 data-testid 를 받지 않음).
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section data-testid="db-rows" className="px-4 py-6 md:px-8">
-      <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+      <div className="mb-3">
+        <Heading level={2}>{title}</Heading>
+      </div>
       {children}
     </section>
   )
 }
 
 function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-md border border-border bg-muted/30 px-4 py-3 text-sm">{children}</p>
+  // 장애 알림도 연한 안내 띠로 보인다(사람 11-17: 노란 경고 띠가 너무 튐). 글은 그대로.
+  return <Banner status="info" title={children} collapsible={false} />
 }
 
 function DbBadge() {
-  return <Badge variant="outline" className="shrink-0">DB</Badge>
+  return <Badge variant="neutral" label="DB" />
 }
 
-const ROW = "flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border px-4 py-3 text-sm"
+function Row({ testId, children }: { testId: string; children: React.ReactNode }) {
+  return (
+    <li data-testid={testId}>
+      <Card padding={3}>
+        <HStack gap={4} align="center" wrap="wrap">
+          <DbBadge />
+          {children}
+        </HStack>
+      </Card>
+    </li>
+  )
+}
 
 function Empty({ what }: { what: string }) {
   return (
@@ -44,19 +67,18 @@ export async function RegisteredModels() {
     <Shell title={title}>
       <ul className="flex flex-col gap-2">
         {toModelLines(r.items).map((m) => (
-          <li key={m.versionId} data-testid="db-model-row" className={ROW}>
-            <DbBadge />
-            <span className="font-medium">{m.name}</span>
-            <span>작업 {m.task ?? "—"}</span>
-            <span>판 {m.versionId}</span>
-            <span>AAS {m.aasIdentifier ?? "—"}{m.aasVersion ? ` (${m.aasVersion})` : ""}</span>
-            <span>
+          <Row key={m.versionId} testId="db-model-row">
+            <Text weight="semibold">{m.name}</Text>
+            <Text>작업 {m.task ?? "—"}</Text>
+            <Text>판 {m.versionId}</Text>
+            <Text>AAS {m.aasIdentifier ?? "—"}{m.aasVersion ? ` (${m.aasVersion})` : ""}</Text>
+            <Text>
               데이터셋 {m.datasetName}
               {m.datasetUndecided ? " (미정)" : m.datasetCurrentVersion ? ` · 현재 판 ${m.datasetCurrentVersion}` : ""}
-            </span>
-            <span className="text-muted-foreground"><EngineVerdict versionId={m.versionId} /></span>
+            </Text>
+            <Text type="supporting"><EngineVerdict versionId={m.versionId} /></Text>
             <Link href={m.deployHref} className="underline">추론 화면</Link>
-          </li>
+          </Row>
         ))}
       </ul>
     </Shell>
@@ -75,12 +97,11 @@ export async function RegisteredPairs() {
     <Shell title={title}>
       <ul className="flex flex-col gap-2">
         {toPairLines(r.items).map((p) => (
-          <li key={p.pairNo} data-testid="db-pair-row" className={ROW}>
-            <DbBadge />
-            <span>짝 {p.pairNo}</span>
-            <span className="font-medium">모델 {p.modelName}</span>
-            <span>데이터셋 {p.datasetName}{p.datasetUndecided ? " (미정)" : ""}</span>
-          </li>
+          <Row key={p.pairNo} testId="db-pair-row">
+            <Text>짝 {p.pairNo}</Text>
+            <Text weight="semibold">모델 {p.modelName}</Text>
+            <Text>데이터셋 {p.datasetName}{p.datasetUndecided ? " (미정)" : ""}</Text>
+          </Row>
         ))}
       </ul>
     </Shell>
@@ -99,14 +120,13 @@ export async function RegisteredDatasets() {
     <Shell title={title}>
       <ul className="flex flex-col gap-2">
         {toDatasetLines(r.items).map((d) => (
-          <li key={d.datasetId} data-testid="db-dataset-row" className={ROW}>
-            <DbBadge />
-            <span className="font-medium">{d.name}</span>
-            <span>번호 {d.datasetId}</span>
-            <span>제품 AAS {d.productAasIdentifier ?? "—"}</span>
-            <span>{d.undecided ? "미정" : d.currentVersion ? `현재 판 ${d.currentVersion}` : "현재 판 —"}</span>
-            <span>쓰는 판 {d.usedByVersions}개</span>
-          </li>
+          <Row key={d.datasetId} testId="db-dataset-row">
+            <Text weight="semibold">{d.name}</Text>
+            <Text>번호 {d.datasetId}</Text>
+            <Text>제품 AAS {d.productAasIdentifier ?? "—"}</Text>
+            <Text>{d.undecided ? "미정" : d.currentVersion ? `현재 판 ${d.currentVersion}` : "현재 판 —"}</Text>
+            <Text>쓰는 판 {d.usedByVersions}개</Text>
+          </Row>
         ))}
       </ul>
     </Shell>
@@ -114,5 +134,9 @@ export async function RegisteredDatasets() {
 }
 
 export function SampleHeading() {
-  return <h2 className="px-4 pt-6 text-lg font-semibold md:px-8">견본(개발 시드) — DB 행 아님</h2>
+  return (
+    <div className="px-4 pt-6 md:px-8">
+      <Heading level={2}>견본(개발 시드) — DB 행 아님</Heading>
+    </div>
+  )
 }
