@@ -14,9 +14,6 @@ importers:
       '@astryxdesign/core':
         specifier: 0.7.16
         version: 0.7.16(@stylexjs/stylex@0.19.2)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@astryxdesign/theme-chocolate':
-        specifier: 0.7.16
-        version: 0.7.16(@astryxdesign/core@0.7.16(@stylexjs/stylex@0.19.2)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(react@19.2.7)
       '@astryxdesign/theme-neutral':
         specifier: 0.7.16
         version: 0.7.16(@astryxdesign/core@0.7.16(@stylexjs/stylex@0.19.2)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(react@19.2.7)
@@ -122,12 +119,6 @@ packages:
       '@stylexjs/stylex': ^0.19.0
       react: '>=19.0.0'
       react-dom: '>=19.0.0'
-
-  '@astryxdesign/theme-chocolate@0.7.16':
-    resolution: {integrity: sha512-QtgOeY6r4UIIlpvihredz3slO37T1jecaeFLczfMaHO5Q/HfYEoNvMWo1eMb8DfQHtopiJ5EfsBJh4dDU9kiWg==}
-    peerDependencies:
-      '@astryxdesign/core': 0.7.16
-      react: '>=19'
 
   '@astryxdesign/theme-neutral@0.7.16':
     resolution: {integrity: sha512-4tjVvrL9VM2jpfTceORnYWnR9fiSj93ssAUo786YmODlOHoZIs1b/aCcmClxr0VUdGVha4y33DpCqoutmwF8DQ==}
@@ -2860,14 +2851,6 @@ snapshots:
       intl-messageformat: 11.2.15
       react: 19.2.7
       react-dom: 19.2.7(react@19.2.7)
-
-  '@astryxdesign/theme-chocolate@0.7.16(@astryxdesign/core@0.7.16(@stylexjs/stylex@0.19.2)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(react@19.2.7)':
-    dependencies:
-      '@astryxdesign/core': 0.7.16(@stylexjs/stylex@0.19.2)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      lucide-react: 1.73.0(@types/react@19.2.17)(react@19.2.7)
-      react: 19.2.7
-    transitivePeerDependencies:
-      - '@types/react'
 
   '@astryxdesign/theme-neutral@0.7.16(@astryxdesign/core@0.7.16(@stylexjs/stylex@0.19.2)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(react@19.2.7)':
     dependencies:

@@ -12,7 +12,7 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
-// 0078: Astryx 테마(registry-choc)의 영문 · 숫자 글꼴. next/font 가 빌드 때 받아 자체 호스팅한다(실행 때 외부 요청 없음). 한글은 시스템 글꼴.
+// 0078: Astryx 테마(registry)의 영문 · 숫자 글꼴. next/font 가 빌드 때 받아 자체 호스팅한다(실행 때 외부 요청 없음). 한글은 시스템 글꼴.
 const outfit = Outfit({ variable: '--font-outfit', subsets: ['latin'] })
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',

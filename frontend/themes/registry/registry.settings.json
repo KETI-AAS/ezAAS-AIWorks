@@ -1,6 +1,6 @@
 {
-  "name": "registry-choc",
-  "like": "chocolate",
+  "name": "registry",
+  "like": "neutral",
   "mode": "both",
   "settings": [
     {
@@ -14,11 +14,11 @@
       "source": "token"
     },
     {
-      "thing": "--color-text-secondary",
-      "value": "#7d5530",
-      "source": "token",
-      "mode": "light"
+      "thing": "accent",
+      "value": "#4a72ad",
+      "source": "dial"
     }
   ],
-  "lifted": []
+  "lifted": [],
+  "palette": "e78327a090ba5d87d23c06224d7c4f56942d64eafcbbf79f8112f0851fa5a2b9"
 }
