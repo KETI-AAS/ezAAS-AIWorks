@@ -26,6 +26,7 @@
 
 :root:not(.dark) [data-astryx-theme] {
   --color-accent-muted: #dde7f4;
+  --color-info-muted: #e8eff9; /* 안내 띠(장애 알림)가 튀지 않게 연하게 */
   --color-background-body: #fafbfd;
   --color-background-surface: #ffffff;
   --color-background-card: #ffffff;

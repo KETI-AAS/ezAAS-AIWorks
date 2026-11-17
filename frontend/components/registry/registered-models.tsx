@@ -25,8 +25,9 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-function Notice({ children, status = "info" }: { children: React.ReactNode; status?: "info" | "warning" }) {
-  return <Banner status={status} title={children} collapsible={false} />
+function Notice({ children }: { children: React.ReactNode }) {
+  // 장애 알림도 연한 안내 띠로 보인다(사람 11-17: 노란 경고 띠가 너무 튐). 글은 그대로.
+  return <Banner status="info" title={children} collapsible={false} />
 }
 
 function DbBadge() {
@@ -59,7 +60,7 @@ export async function RegisteredModels() {
   const title = "올린 모델 — Registry DB"
   if (r.kind !== "ok") {
     const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice status="warning">등록 서비스에 닿지 못해 올린 모델을 읽지 못했다{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서비스에 닿지 못해 올린 모델을 읽지 못했다{code}</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="모델" /></Shell>
   return (
@@ -89,7 +90,7 @@ export async function RegisteredPairs() {
   const title = "올린 짝 — Registry DB"
   if (r.kind !== "ok") {
     const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice status="warning">등록 서비스에 닿지 못해 올린 짝을 읽지 못했다{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서비스에 닿지 못해 올린 짝을 읽지 못했다{code}</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="짝" /></Shell>
   return (
@@ -112,7 +113,7 @@ export async function RegisteredDatasets() {
   const title = "올린 데이터셋 — Registry DB"
   if (r.kind !== "ok") {
     const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice status="warning">등록 서비스에 닿지 못해 올린 데이터셋을 읽지 못했다{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서비스에 닿지 못해 올린 데이터셋을 읽지 못했다{code}</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="데이터셋" /></Shell>
   return (
