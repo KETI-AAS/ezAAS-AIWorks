@@ -164,6 +164,11 @@ test("실제 엔진: 화면으로 AASX + 묶음을 올려 ready → 올린 모�
   const pickName = (n?: Record<string, string>) => n?.ko ?? n?.en ?? n?.und ?? null
   const expectNames = process.env.E2E_EXPECT_NAMES?.trim()
   if (expectNames === "1") expect(outs.filter((o) => o.label_names).length).toBe(1)
+  if (expectNames === "1") {
+    // 고정 기댓값(명세 밖): 이 시험이 올리는 AI4I 새 꼴 AASX 의 ko 이름은 0=정상 · 1=고장 — 명세의 이름 자체가 틀려도 잡는다
+    const named = outs.find((o) => o.label_names)?.label_names
+    expect({ "0": named?.["0"]?.ko, "1": named?.["1"]?.ko }).toEqual({ "0": "정상", "1": "고장" })
+  }
   if (expectNames === "0") expect(outs.some((o) => o.label_names || o.probability_of)).toBe(false)
   const table = page.getByTestId("result-table")
   const heads = (await table.locator("thead th").allInnerTexts()).map((h) => h.trim())
@@ -190,8 +195,20 @@ test("실제 엔진: 화면으로 AASX + 묶음을 올려 ready → 올린 모�
   }
   if (expectNames === "1") expect(namedCells).toBe(shownRows)
   const [csvDl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("result-csv").click()])
-  const csvHeader = readFileSync((await csvDl.path()) ?? "", "utf8").replace(/^﻿/, "").split(/\r?\n/)[0].split(",")
+  const csvLines = readFileSync((await csvDl.path()) ?? "", "utf8").replace(/^﻿/, "").split(/\r?\n/).filter((l) => l !== "")
+  const csvHeader = csvLines[0].split(",")
   for (const o of outs) expect(csvHeader.includes(`${o.name}_이름`)).toBe(Boolean(o.label_names))
+  // CSV 본문: 줄마다 이름 표가 있는 칸의 값 = 엔진 답, <칸>_이름 = 명세 이름(이름이 없는 값은 빈 칸)
+  expect(csvLines.length - 1).toBe(body.predictions.length)
+  for (const [i, line] of csvLines.slice(1).entries()) {
+    const cells = line.split(",")
+    for (const o of outs) {
+      if (!o.label_names) continue
+      const value = String((body.predictions[i] as Record<string, unknown>)[o.name])
+      expect(cells[csvHeader.indexOf(o.name)]).toBe(value)
+      expect(cells[csvHeader.indexOf(`${o.name}_이름`)]).toBe(pickName(o.label_names[value]) ?? "")
+    }
+  }
   lap("라벨 이름 대조")
 
   // 4. 테스트 데이터 불러오기 — 그 판 묶음의 기준 입력으로 표를 채운다(카드 0067)
