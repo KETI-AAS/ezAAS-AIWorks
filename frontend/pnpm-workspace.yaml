@@ -1,4 +1,6 @@
 allowBuilds:
+  '@astryxdesign/cli': false
+  '@astryxdesign/core': false
   msw: true
   sharp: true
 
