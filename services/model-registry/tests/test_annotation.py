@@ -87,6 +87,8 @@ def test_엇갈린_언어_칸_값_겹침_잘못된_P_행은_알림_낱말로_버
     assert mismatch.target["category_names"] == {"0": {"und": "no"}, "1": {"und": "yes"}}  # 그 언어 칸만 버림
     dup = read_annotation((HEAD + "y,Y,int,,,0=a|0=b|1=c,\n").encode(), "a.csv")
     assert dup.notes == ("annotation_category_duplicate",) and dup.target["category_names"] is None
+    dup_lang = read_annotation((HEAD + f"y,Y,int,,,{ok},0=정상|0=다시|1=고장\n").encode(), "a.csv")
+    assert dup_lang.notes == ("annotation_category_duplicate",) and dup_lang.target["category_names"] is None  # 언어 칸 안 겹침도 표 전체
     bad = HEAD + f"y,Y,int,,,{ok},\n" + "".join(
         f"{n},P,float,,,{c},\n" for n, c in (("p1", "0|1"), ("p2", "9"), ("", "1"), ("p5", "")))
     r = read_annotation(bad.encode(), "a.csv")
