@@ -7,6 +7,16 @@
       "thing": "accent",
       "value": "#076be3",
       "source": "dial"
+    },
+    {
+      "thing": "--font-family-body",
+      "value": "var(--font-geist-sans, Geist), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
+      "source": "token"
+    },
+    {
+      "thing": "--font-family-heading",
+      "value": "var(--font-geist-sans, Geist), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
+      "source": "token"
     }
   ],
   "lifted": [],

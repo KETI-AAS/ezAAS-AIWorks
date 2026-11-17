@@ -92,8 +92,8 @@ export const registryTheme = {
     "--_astryx-pre-tempo-duration-slow": "700ms",
     "--_astryx-pre-tempo-duration-slow-max": "935ms",
     "--_astryx-motion-tempo": "1",
-    "--font-family-body": "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
-    "--font-family-heading": "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+    "--font-family-body": "var(--font-geist-sans, Geist), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
+    "--font-family-heading": "var(--font-geist-sans, Geist), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
     "--font-family-code": "ui-monospace, \"SF Mono\", Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace",
     "--color-syntax-keyword": "light-dark(#6b187c, #efa8ff)",
     "--color-syntax-string": "light-dark(#0b5615, #a4d6a3)",
@@ -473,6 +473,20 @@ export const registryTheme = {
               "base": 16,
               "ratio": 1.1736
             }
+          }
+        }
+      },
+      {
+        "when": {
+          "pointer": "coarse",
+          "width": {
+            "below": "lg"
+          }
+        },
+        "value": {
+          "tokens": {
+            "--font-family-body": "var(--font-geist-sans, Geist), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
+            "--font-family-heading": "var(--font-geist-sans, Geist), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"
           }
         }
       }
