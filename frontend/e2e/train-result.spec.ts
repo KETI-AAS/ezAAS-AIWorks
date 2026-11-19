@@ -95,8 +95,8 @@ test("실제 엔진: 통과 판 · 미달 판의 결과 화면 값 = 엔진 repo
     // 엔진 몸통에 화면 목록에 없는 칸이 없다 — 어긋나면 여기서 빨개진다.
     await expect(page.getByTestId("report-row-unlisted")).toHaveCount(0)
     await expect(page.locator('[data-missing="true"]')).toHaveCount(0)
-    // 107 = 잡 32 + 요청 설정 19 + 결과 23 + 모델 파일 15 + 컨테이너 17 + 로그 1 (이벤트는 표라 행이 아니다)
-    expect(await page.locator('[data-testid^="report-row-"]').count()).toBe(107)
+    // 109 = 잡 32 + 요청 설정 19 + 결과 25 + 모델 파일 15 + 컨테이너 17 + 로그 1 (이벤트는 표라 행이 아니다)
+    expect(await page.locator('[data-testid^="report-row-"]').count()).toBe(109)
 
     await expect(page.getByTestId("train-register")).toHaveAttribute("href", "/register")
     const href = await page.getByTestId("train-download").getAttribute("href")

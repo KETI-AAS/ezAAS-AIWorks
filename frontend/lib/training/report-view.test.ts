@@ -8,7 +8,7 @@ const BASE: Record<ReportGroup, number> = {
   run: 100, recipe: 200, result: 300, model_file: 400, events: 500, container: 600, log: 700,
 }
 const COUNTS: Record<ReportGroup, number> = {
-  run: 32, recipe: 19, result: 23, model_file: 15, events: 7, container: 17, log: 1,
+  run: 32, recipe: 19, result: 25, model_file: 15, events: 7, container: 17, log: 1,
 }
 
 const event = (reason: string): ReportRecord => ({
@@ -62,7 +62,7 @@ describe("학습 결과 칸 목록과 몸통 → 줄", () => {
     expect(verdictView(body("weird")).text).toBe("모르는 판정: weird")
 
     const ok = rowsOf(body("passed"), "result").rows
-    expect(ok.length).toBe(23)
+    expect(ok.length).toBe(25)
     expect(ok.find((r) => r.path === "result.primary_metric_value")?.text).toBe("0.912345678")
     expect(ok.find((r) => r.path === "result.higher_is_better")?.text).toBe("예")
     expect(ok.find((r) => r.path === "result.metrics")?.text).toBe("{}")
@@ -76,7 +76,7 @@ describe("학습 결과 칸 목록과 몸통 → 줄", () => {
     expect(run.find((r) => r.path === "run.error_detail")?.empty).toBe(true)
 
     const none = rowsOf(body(null), "result").rows
-    expect(none.length).toBe(23)
+    expect(none.length).toBe(25)
     expect(none.every((r) => r.empty && r.text === NO_RECORD && r.no !== null)).toBe(true)
     expect(rowsOf(body(null), "container").rows.length).toBe(17)
     expect(none.every((r) => !r.missing)).toBe(true)
