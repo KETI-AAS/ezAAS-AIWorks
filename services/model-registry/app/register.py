@@ -3,6 +3,7 @@
 #       (read_aas: 여기까지 실패하면 아무것도 올리지 않는다. 데이터셋이 없으면 거절)
 #       → 객체 저장소 → 행 → DE 준비(실패해도 행은 둔다).
 # AASX 올리기(upload_aasx)는 같은 read_aas 로 검사하고 AASX 만 저장소에 올린다(행 없음).
+# 학습 번호로 등록하는 순서는 train_register.py 에 있다(이 파일의 읽기 · 저장소 · 준비 도우미를 쓴다).
 import dataclasses
 import hashlib
 import logging
@@ -42,6 +43,9 @@ class Deps:
     write_train_contract: Callable[[int, dict], str] | None = None  # db_contract.write_train_contract(db_url, ·, ·)
     clear_train_contract: Callable[[int], bool] | None = None  # db_contract.clear_train_contract(db_url, ·)
     bundle_ref: Callable[[int], tuple[str, str] | None] | None = None  # db_read.bundle_ref(db_url, ·)
+    fetch_artifact: Callable[[int, str, int, str], Any] | None = None  # de.fetch_artifact(·, 학습 번호, kind, 행위자, 저장 경로, 상한, 시간)
+    link_produced: Callable[[int, int, int], Any] | None = None  # de.link_produced_version(·, 학습 번호, 판 번호, 행위자)
+    find_registration_by_aas: Callable[[str, str], dict | None] | None = None  # db_read.find_by_aas(db_url, 셸 id, 판)
 
 
 @dataclass(frozen=True)

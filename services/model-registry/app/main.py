@@ -1,5 +1,6 @@
 # GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
-# · POST /model-registrations/{id}/train-contract · GET /model-registrations/{id}/reference-input. HTTP 만 안다.
+# · POST /model-registrations/{id}/train-contract · GET /model-registrations/{id}/reference-input
+# · POST /train-runs/{id}/registration. HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
 import hashlib
 import logging
@@ -21,6 +22,7 @@ from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, 
 from .settings import Settings, load_settings
 from .store import ObjectStore, StoreUnavailable
 from .train_contract import fill_missing, sync_one
+from .train_register import register_from_train
 
 log = logging.getLogger("model-registry")
 _state: dict = {}
@@ -57,6 +59,10 @@ def get_deps() -> Deps:
             write_train_contract=lambda version_id, form: db_contract.write_train_contract(s.db_url, version_id, form),
             clear_train_contract=lambda version_id: db_contract.clear_train_contract(s.db_url, version_id),
             bundle_ref=lambda version_id: db_read.bundle_ref(s.db_url, version_id),
+            fetch_artifact=lambda job_id, kind, actor, dest: de.fetch_artifact(
+                s.de_url, job_id, kind, actor, dest, s.max_bytes, s.de_artifact_timeout_seconds),
+            link_produced=lambda job_id, version_id, actor: de.link_produced_version(s.de_url, job_id, version_id, actor),
+            find_registration_by_aas=lambda shell_id, label: db_read.find_by_aas(s.db_url, shell_id, label),
         )
     return _state["deps"]
 
@@ -73,11 +79,10 @@ app = FastAPI(title="model-registry", lifespan=lifespan)
 @app.exception_handler(RegistrationError)
 async def registration_error_handler(_request: Request, e: RegistrationError) -> JSONResponse:
     headers = {"Retry-After": "5"} if e.retryable else {}
-    return JSONResponse(
-        {"error": {"code": e.code, "message": e.message, "retryable": e.retryable}},
-        status_code=e.status,
-        headers=headers,
-    )
+    error = {"code": e.code, "message": e.message, "retryable": e.retryable}
+    if e.reason:
+        error["reason"] = e.reason
+    return JSONResponse({"error": error}, status_code=e.status, headers=headers)
 
 
 @app.get("/health")
@@ -191,6 +196,17 @@ async def post_model_registrations(request: Request):
             os.unlink(tmp)
         except OSError:
             pass
+
+
+@app.post("/train-runs/{job_id}/registration")
+async def post_train_registration(job_id: str, request: Request):
+    """학습 번호로 등록 한 번(본문 없음). 엔진에서 묶음 · AASX 를 받아 판 · 짝을 쓰고 엔진에 잇고 준비를 부른다."""
+    fields = {"actor_id": _actor(request), "name": _text(request, "x-model-name", required=True),
+              "task_type": _text(request, "x-task-type", required=True)}
+    if not job_id.isdigit() or int(job_id) <= 0:
+        raise _bad_request("학습 번호는 양의 정수여야 한다")
+    body = await run_in_threadpool(register_from_train, get_deps(), int(job_id), **fields)
+    return JSONResponse(body, status_code=201 if body["state"] == "created" else 200)
 
 
 def _syncer(deps: Deps):

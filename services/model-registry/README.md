@@ -1,6 +1,6 @@
 # model-registry
 
-모델 묶음과 AASX 를 받아 행을 만들고 DE 띄우기 준비를 부른다. AASX 는 Hub 에서 받거나(접속 정보가 올 때까지 `hub_not_configured` 로 실패) 사람이 먼저 올린 파일을 쓴다(`POST /aasx-uploads`). 짝에는 정해진 데이터셋이 꼭 있어야 한다.
+모델 묶음과 AASX 를 받아 행을 만들고 DE 띄우기 준비를 부른다. 학습 결과 화면에서는 학습 번호 하나로 엔진에서 묶음 · AASX 를 받아 같은 일을 한다(`POST /train-runs/{id}/registration`). AASX 는 Hub 에서 받거나(접속 정보가 올 때까지 `hub_not_configured` 로 실패) 사람이 먼저 올린 파일을 쓴다(`POST /aasx-uploads`). 짝에는 정해진 데이터셋이 꼭 있어야 한다.
 
 ## 파일
 
@@ -16,12 +16,13 @@
 | `app/dataset.py` | AIDataset 서브모델 → 데이터셋 행 값(`extract`), 내용 해시. 못 쓰면 알림 낱말 |
 | `app/annotation.py` | annotation 표(CSV)의 `role=Y` 한 행 → 타깃 행(`read_target`). 문제는 알림 낱말 |
 | `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`) - 데이터셋과 그 판, 짝을 그 데이터셋으로. psycopg 는 이 파일에만 |
-| `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) · 묶음 객체 (버킷, 키)(`bundle_ref`) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 행마다 그 판 학습 계약이 메타에 있나(`has_train_contract`). psycopg 는 `db.py` · `db_contract.py` 와 이 파일에만 |
+| `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) · 묶음 객체 (버킷, 키)(`bundle_ref`) · 같은 AAS 의 같은 판으로 등록된 판(`find_by_aas`, 이어하기용) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 행마다 그 판 학습 계약이 메타에 있나(`has_train_contract`). psycopg 는 `db.py` · `db_contract.py` 와 이 파일에만 |
 | `app/db_contract.py` | 학습 계약 거울 쓰기 · 지우기(`write_train_contract` · `clear_train_contract`) - 짝 → 데이터셋 → 현재 판의 `metadata.aiworks_train_contract["<판 번호>"]`. 판 다시 쓰기 · 새 판 넣기 때 계약 지키기 |
-| `app/de.py` | DE 띄우기 준비 부르기(`prepare`) · 판 상태 · 학습 계약 읽기. httpx 는 이 파일에만. 던지지 않고 결과 꼴로 돌려준다 |
+| `app/de.py` | DE 띄우기 준비 부르기(`prepare`) · 판 상태 · 학습 계약 읽기 · 학습 산출 받기(`fetch_artifact`: 임시 파일로 흘리며 해시 · 크기 · 전체 시간 상한) · 학습 = 판 잇기(`link_produced_version`). httpx 는 이 파일에만. 던지지 않고 결과 꼴로 돌려준다 |
 | `app/train_contract.py` | 학습 계약 맞추기 순서(`sync_one`) · 읽기 때 게으른 맞추기(`fill_missing`) · 쓸 값 검사(`check_form`). 어댑터는 인자로 받는다 |
 | `app/sync_train_contracts.py` | 전부 맞추기 명령(`uv run python -m app.sync_train_contracts`) |
 | `app/register.py` | 등록 순서 · AASX 검사 한 곳(`read_aas`, 등록과 올리기가 같이 부른다) · 올리기(`upload_aasx`). 어댑터를 `Deps` 로 받는다. FastAPI 를 모른다 |
+| `app/train_register.py` | 학습 번호로 등록 순서(`register_from_train`) · 엔진 실패 → 서비스 오류 옮기기(`engine_error`). `register.py` 의 AASX 읽기 · 저장소 · 준비 도우미를 쓴다. FastAPI 를 모른다 |
 | `app/main.py` | 경로 · 머리글 읽기 · 본문 흘리기 · 오류 → `{"error":{...}}` 바꾸기 |
 | `tests/` | 단위 시험 |
 | `tests/integration/` | 시험 PG 에 붙는 통합 시험(`pg` 표시) |
@@ -42,6 +43,7 @@
 | `REGISTRY_HUB_URL` | Hub 주소. 비면 Hub 미설정 — 등록은 hub_not_configured 로 실패 | 빈 값 |
 | `REGISTRY_MODEL_MAX_BYTES` | 모델 묶음 상한 | 500,000,000 바이트 |
 | `REGISTRY_AASX_MAX_BYTES` | 올리는 AASX 한 개 상한(정수가 아니면 시작을 멈춘다) | 100,000,000 바이트 |
+| `REGISTRY_DE_ARTIFACT_TIMEOUT_SECONDS` | 엔진에서 학습 산출(묶음 · AASX) 하나를 흘려 받는 전체 시간 상한. 0 보다 큰 숫자가 아니면 시작을 멈춘다. 읽기용 2초 상한과 따로다. 크기 상한은 `REGISTRY_MODEL_MAX_BYTES` 를 쓴다 | 120 초 |
 | `REGISTRY_NAMEPLATE_SEMANTIC_IDS` | 규격 값에 더해 명판으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
 | `REGISTRY_DATASET_SEMANTIC_IDS` | 규격 값에 더해 데이터셋으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
 
@@ -55,6 +57,7 @@
 | `GET /model-registrations/{version_id}/reference-input` | 올린 묶음 zip 안의 `reference/input.json` 을 범위 읽기로 읽어 엔진(`prep/reference.py`, 2b0c7a2)과 같은 규칙으로 거른다. 번호 검사 · 없는 판 404 는 한 건 읽기와 같다. 저장소에 닿지 못하면 503 `store_unavailable` — 범위 읽기의 짧은 상한이라 저장소가 멈춰도 약 2초 안에 답한다(화면 쪽 상한 5초보다 짧게) | 200 |
 | `POST /aasx-uploads` | 본문 = AASX 그대로(raw). 등록과 같은 검사를 하고 통과하면 저장소에만 올린다(행 없음) | 201 |
 | `POST /model-registrations` | 본문 = 모델 묶음 zip 그대로. 등록 한 번 | 201 |
+| `POST /train-runs/{job_id}/registration` | 학습 번호로 등록 한 번(본문 없음). 엔진에서 AASX · 묶음을 받아 판 · 짝 · 데이터셋을 쓰고, 엔진에 「이 학습 = 그 판」을 잇고, 준비를 부른다(아래 「학습 번호로 등록」). 번호가 양의 정수가 아니면 400 `bad_request` | 새로 만듦 201 · 이미 · 이어서 이음 200 |
 | `POST /model-registrations/{version_id}/prepare` | DE 띄우기 준비를 다시 부른다. DE 가 받으면 그 판의 학습 계약 거울을 지운다(판정 뒤 다시 채움) | 202(DE 응답 그대로) |
 | `POST /model-registrations/{version_id}/train-contract` | 그 판의 학습 계약을 엔진에서 읽어 데이터셋 판 메타에 맞춰 쓴다(아래 「학습 계약 거울」). `X-Actor-User-Id` 필요. 올린 판이 아니면 404 `not_found`. 응답 `{"ai_model_version_id","status","notice"}` | 200 |
 
@@ -80,6 +83,27 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 | `X-File-Name` | 아니오 | 묶음 파일 이름. 정리 뒤 비면 `model.zip` |
 
 \* 두 머리글 가운데 **정확히 하나**만 있어야 한다. 둘 다 없거나 둘 다 있거나 sha 꼴이 틀리면 400 `bad_request`(저장소 · Hub · DB 를 부르지 않는다).
+
+### 머리글 (`POST /train-runs/{job_id}/registration`)
+
+| 머리글 | 필수 | 규칙 |
+|---|---|---|
+| `X-Actor-User-Id` | 예 | 양의 정수. 아니면 400 `bad_actor`. `app_user` 에 없으면 403 `unknown_actor`(엔진을 부르기 전에 본다). 엔진에도 그대로 넘긴다(넣은 사람 확인) |
+| `X-Model-Name` · `X-Task-Type` | 예 | 올리기 길과 같은 규칙 |
+
+AASX 출처(`X-Hub-Instance-Key` · `X-Aasx-Sha256`) · `X-Python-Version` · `X-File-Name` 은 이 길에서 읽지 않는다.
+
+### 응답 (`POST /train-runs/{job_id}/registration`)
+
+몸통은 `POST /model-registrations` 응답과 같은 칸에 `state` 를 더한 꼴이다.
+
+| state | 상태 | 뜻 | 칸 |
+|---|---|---|---|
+| `created` | 201 | 판 · 짝 · 데이터셋을 새로 썼다 | 응답 201 과 같다 |
+| `resumed` | 200 | 같은 AAS 의 같은 판이 이미 있고 묶음 해시가 같아, 새 행 없이 그 판으로 잇기 · 준비를 이어 했다 | `dataset.aid_version_id` · `version` · `reused` 는 null(행을 쓰지 않아 모른다) |
+| `already` | 200 | 엔진이 이 학습은 이미 어떤 판에 이어졌다고 했다. 쓰기 0 · 잇기 0 · 준비 0 | `ai_model_version_id` 만 있고 나머지 칸은 모두 null(`skipped` · `dataset` 포함) |
+
+오류 몸통에는 까닭이 있으면 `reason` 이 더해진다: `{"error":{"code","message","retryable","reason"}}`(`registration.train_not_registrable` 에서만).
 
 ### 응답 201 (`POST /aasx-uploads`)
 
@@ -137,6 +161,21 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 - **동시에 쓰면**: 같은 판 계약을 둘이 함께 쓰면 행 잠금으로 하나만 쓰고 다른 하나는 `unchanged`(PG 시험이 겹침을 만들어 본다). 같은 데이터셋에 새 판을 넣는 등록과 게으른 맞추기가 겹치면 맞추기가 앞 판에 쓸 수 있다 — 새 현재 판에 그 판 열쇠가 없으므로 다음 읽기가 다시 채운다.
 - **알림 낱말**(`train_contract.<낱말>`): `engine_unreachable` 엔진에 닿지 못함 · `engine_rejected` 엔진이 다른 상태로 답함 · `version_not_found` 엔진에 그 판이 없음 · `not_real` 판정 출처가 real 이 아님 · `engine_no_form` 엔진 응답에 `metadata_form` 이 없음(옛 엔진) · `form_invalid` 쓸 값 검사 실패 · `no_dataset` 미정 데이터셋이거나 현재 판이 없음 · `deferred` 읽기의 시간 상한으로 미룸 · `db_error` DB 쓰기 실패 · `sync_failed` 위 낱말로 못 가른 예외(형 이름은 로그에만).
 
+### 학습 번호로 등록 (`POST /train-runs/{job_id}/registration`)
+
+1. 행위자 확인(`require_actor`).
+2. 엔진에서 생성 AASX 를 받는다(`GET /train-runs/{id}/artifacts/aasx`, `X-Actor-User-Id` 그대로). 임시 파일로 흘리며 SHA-256 · 크기를 센다(`REGISTRY_MODEL_MAX_BYTES` 를 넘으면 413 `too_large`).
+3. 엔진 판정 머리글이 `below_threshold` 면 **쓰기 전에** 409 `train_not_registrable`(`reason` = `below_threshold`). 저장소 · DB 쓰기 · 잇기 · 준비는 부르지 않는다.
+4. 머리글 `X-Produced-Model-Version-Id` 가 숫자면 쓰기 0 으로 그 판 번호를 200 `already` 로 돌려준다(묶음은 받지 않는다).
+5. 묶음을 받는다(`.../artifacts/bundle`). 받은 두 파일의 해시가 엔진 머리글 `X-Content-SHA256` 와 같아야 한다. 다르거나 엔진이 해시를 말하지 않았으면 502 `artifact_hash_mismatch`(쓰기 전).
+6. AASX 를 등록과 같은 함수(`read_aas`)로 읽는다. 같은 오류 코드가 나온다.
+7. 묶음 · AASX 를 `sha256/<hex>` 키로 없을 때만 저장소에 올리고, 행을 한 트랜잭션에 쓴다.
+   - `aas_already_registered`(409)가 나면 같은 AAS 의 같은 판(셸 id · version_label)을 찾아 그 판의 묶음 해시가 받은 묶음 해시와 같을 때만 새 행 없이 그 판으로 이어 간다(`resumed`). 해시가 다르면 그 409 그대로다.
+8. 엔진에 잇는다(`POST /train-runs/{id}/produced-model-version {ai_model_version_id}`). 엔진이 거절하면(409 `not_registrable`) 준비를 부르지 않는다. 행은 남고, 다시 누르면 6~8 로 이어서 잇는다.
+9. 준비를 부른다(`prepare`). 준비가 실패해도 응답에 `prepare_error` 로 싣는다(올리기 길과 같다).
+
+엔진 실패는 서비스 낱말로 옮긴다(아래 오류 코드 표). 엔진 오류 몸통에서는 `error.code` 와 `message` 끝 괄호의 `reason=<낱말>` 만 읽고, 몸통을 그대로 돌려주지 않는다. 임시 파일은 끝나면 언제나 지운다.
+
 ### 올리기 순서 (`POST /aasx-uploads`)
 
 1. 행위자 확인(`db.actor_exists`) → 본문을 임시 파일로 흘리며 SHA-256 · 크기 세기(상한 · 빈 본문).
@@ -176,10 +215,10 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `registration.bad_request` | 400 | 필수 머리글이 없거나, AASX 출처 머리글이 정확히 하나가 아니거나 sha 꼴이 틀렸거나, `X-Python-Version` 꼴이 틀렸다 |
 | `registration.not_found` | 404 | 읽기: 그 번호의 올린 판이 없다(재시도 불가) |
 | `registration.empty` | 400 | 본문이 비었다 |
-| `registration.too_large` | 413 | 묶음이 `REGISTRY_MODEL_MAX_BYTES`(올리기는 `REGISTRY_AASX_MAX_BYTES`)를 넘었다(선언된 길이 또는 흘리는 중) |
+| `registration.too_large` | 413 | 묶음이 `REGISTRY_MODEL_MAX_BYTES`(올리기는 `REGISTRY_AASX_MAX_BYTES`)를 넘었다(선언된 길이 또는 흘리는 중). 학습 번호로 등록에서는 엔진에서 받는 묶음 · AASX 가 `REGISTRY_MODEL_MAX_BYTES` 를 넘은 경우 |
 | `registration.store_unavailable` | 503 | 객체 저장소에 닿지 못했다(재시도 가능) |
-| `registration.de_unreachable` | 503 | 다시 부르기에서 DE 에 닿지 못했다(재시도 가능). 등록에서는 `prepare_error.code` 로만 나온다 |
-| `registration.de_rejected` | DE 상태 | DE 가 202 가 아니라고 답했다. 다시 부르기는 DE 본문을 그대로 돌려주고, 등록에서는 `prepare_error.code` 로만 나온다 |
+| `registration.de_unreachable` | 503 | 다시 부르기에서 DE 에 닿지 못했다(재시도 가능). 등록에서는 `prepare_error.code` 로만 나온다. 학습 번호로 등록에서는 엔진 받기 · 잇기에 닿지 못했거나 엔진이 503(`engine.storage_unavailable` · `engine.db_unavailable`)로 답한 경우도 이 낱말이다 |
+| `registration.de_rejected` | DE 상태 | DE 가 202 가 아니라고 답했다. 다시 부르기는 DE 본문을 그대로 돌려주고, 등록에서는 `prepare_error.code` 로만 나온다. 학습 번호로 등록에서는 위 표에 없는 엔진 실패를 502 로 옮긴 것이다(재시도 불가) |
 | `registration.reserved_key` | 500 | AAS 에서 옮긴 `details` 에 예약 키 `_registry` 가 이미 있다(AAS idShort 는 `_` 로 시작할 수 없어 일어나지 않아야 한다) |
 | `registration.hub_not_configured` | 503 | Hub 접속 정보가 아직 없다(재시도 불가) |
 | `registration.aasx_invalid` | 422 | AASX 를 읽을 수 없다(zip 아님 · 위험한 항목 이름 · 크기 · 명세 부분 없음 · AAS 3.0/3.1 아님) |
@@ -192,6 +231,11 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `registration.aas_already_registered` | 409 | 같은 AAS 의 같은 판(셸 id · version_label)이 이미 등록돼 있다. AAS 판을 올려 다시 등록한다 |
 | `registration.unknown_actor` | 403 | 등록하는 사용자가 app_user 에 없다 |
 | `registration.undecided_dataset_missing` | 500 | 「미정」 데이터셋 행이 없다. 마이그레이션을 올린다(재시도 불가) |
+| `registration.train_not_registrable` | 409 | 학습 번호로 등록할 수 없다. `reason` 에 까닭: 서비스가 막은 `below_threshold`(문턱 미달 — 쓰기 전), 또는 엔진 409 `training.not_registrable` 의 낱말 그대로. 재시도 불가 |
+| `registration.train_artifact_missing` | 404 | 엔진 404 `training.artifact_missing` — 그 학습에 후보 묶음 · AASX 가 없다(결과가 아직 없거나 옛 학습) |
+| `registration.train_artifact_gone` | 404 | 엔진 404 `training.artifact_gone` — 후보 파일이 정리됐거나 저장소에 없다 |
+| `registration.train_not_found` | 404 | 엔진 404 `job.not_found` — 없는 학습이거나 남의 학습 |
+| `registration.artifact_hash_mismatch` | 502 | 받은 바이트의 해시가 엔진 `X-Content-SHA256` 와 다르거나 엔진이 해시를 말하지 않았다(재시도 불가) |
 | `registration.db_unavailable` | 503 | DB 에 닿지 못했다(재시도 가능) |
 | `registration.db_error` | 500 | DB 쓰기(읽기 경로는 읽기)가 실패했다. 한 트랜잭션이라 행이 남지 않는다 |
 
