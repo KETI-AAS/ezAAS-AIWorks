@@ -40,7 +40,7 @@ async function submitAndWait(request: APIRequestContext, composition: string, da
       ai_ready_dataset_id: Number(dataset),
       algorithm: "catboost",
       hyperparameters: { iterations: 100, depth: 4, learning_rate: 0.1 },
-      target_name: "Machine failure",
+      target_name: process.env.E2E_TRAIN_TARGET?.trim() || "Machine failure",
       problem_type: "binary_classification",
       split: { method: "random", train_ratio: 0.7, valid_ratio: 0.1, test_ratio: 0.2, random_seed: 42 },
       requested_gpus: 0,

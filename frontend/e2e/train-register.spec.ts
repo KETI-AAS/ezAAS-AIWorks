@@ -20,6 +20,7 @@ import { readZipJson } from "./zip-entry"
 //   E2E_BASE_URL  이 가지의 Next 서버(시험 스택을 가리킴)
 //   E2E_TRAIN_COMPOSITION_ID  올린 판의 짝 번호
 //   E2E_TRAIN_DATASET_ID      쓸 수 있는 AI-Ready 데이터셋 번호
+//   E2E_TRAIN_TARGET          (선택) 그 판의 학습 계약이 정한 정답 열 이름. 없으면 "Machine failure". 0068 시험 스택 준비 판은 machine_failure.
 const need = (name: string): string => {
   const v = process.env[name]?.trim()
   if (!v) throw new Error(`${name} 가 없다 — 이 시험은 시험 스택에서만 돈다`)
@@ -44,7 +45,7 @@ async function submitAndWait(request: APIRequestContext, composition: string, da
       ai_ready_dataset_id: Number(dataset),
       algorithm: "catboost",
       hyperparameters: { iterations: 100, depth: 4, learning_rate: 0.1 },
-      target_name: "Machine failure",
+      target_name: process.env.E2E_TRAIN_TARGET?.trim() || "Machine failure",
       problem_type: "binary_classification",
       split: { method: "random", train_ratio: 0.7, valid_ratio: 0.1, test_ratio: 0.2, random_seed: 42 },
       requested_gpus: 0,
