@@ -96,14 +96,9 @@ test("느린 끝 시험 — 실제 엔진: 통과 학습을 받아 보고 「등
   await page.goto(`/training/runs/${passedId}`)
   await expect(page.getByTestId("train-verdict")).toHaveAttribute("data-kind", "passed", { timeout: 30_000 })
   await expect(page.getByTestId("train-artifacts")).toContainText("reference/")
-  // 받기 단추는 누를 때 같은 주소를 한 번 먼저 열고(probe: GET 후 몸통 cancel) 이어서 앵커로 받는다. 첫 GET 에서 실제로 흐른 바이트를 잰다.
-  //   브라우저가 받은 몸통 바이트(= Next 중계가 끊김을 엔진까지 전했는지의 한쪽 증거) 는 아래 probeBytes 로 남긴다. 엔진 쪽 읽은 바이트는
-  //   시험 스택 엔진 로그 · 저장소 접근 기록에서 이 시각의 GET 두 개를 맞대 증거 폴더에 둔다(검증 세션 · 개발 관제가 본다).
-  const probeBytes: Record<string, number> = {}
-  page.on("response", async (r) => {
-    const m = /\/api\/de\/train-runs\/\d+\/artifacts\/(bundle|aasx)$/.exec(r.url())
-    if (m && r.request().method() === "GET") probeBytes[`${m[1]}#${Object.keys(probeBytes).length}`] = Number(r.headers()["content-length"] ?? -1)
-  })
+  // 받기 단추는 누를 때 같은 주소를 한 번 먼저 연다(probe: GET 후 몸통 cancel) 다음 앵커로 받는다.
+  // 첫 GET 에서 엔진이 실제로 읽은 바이트는 브라우저에서 잴 수 없다(응답의 content-length 는 파일 크기일 뿐 흐른 양이 아니다).
+  // 이 시험을 돌린 세션이 시험 스택 엔진 로그 · 저장소 접근 기록에서 이 시각의 GET 둘을 맞대 증거 폴더에 둔다.
   const bytes: Record<string, Buffer> = {}
   const paths: Record<string, string> = {}
   for (const kind of ["bundle", "aasx"] as const) {
@@ -116,7 +111,6 @@ test("느린 끝 시험 — 실제 엔진: 통과 학습을 받아 보고 「등
     expect(head.headers()["x-train-validation-verdict"]).toBe("passed")
     expect(head.headers()["x-produced-model-version-id"]).toBe("none")
   }
-  console.log(`[0091] 받기 GET 응답 길이(content-length)`, JSON.stringify(probeBytes))
   const reference = readZipJson(paths.bundle, "reference/input.json") as Record<string, unknown>[]
   const expected = readZipJson(paths.bundle, "reference/output.json") as unknown[]
   expect(reference.length).toBeGreaterThan(0)
