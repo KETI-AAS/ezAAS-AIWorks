@@ -1,5 +1,5 @@
 # 「학습 번호로 등록」 순서. 어댑터는 Deps 로 받는다(시험은 가짜를 넣는다). FastAPI 를 모른다.
-# 순서: 행위자 확인 → 엔진에서 AASX 받기 → 미달이면 거절(쓰기 전) → 이미 이어졌으면 그 판 번호로 끝(쓰기 0)
+# 순서: 행위자 확인 → 엔진에서 AASX 받기 → 판정이 passed · not_set 이 아니면 거절(쓰기 전, 허용 목록) → 이미 이어졌으면 그 판 번호로 끝(쓰기 0)
 #       → 묶음 받기 → 받은 해시 = 엔진 해시 → AASX 읽기 → 저장소 → 행(같은 AAS 의 같은 판이 있고 묶음 해시가 같으면 그 판으로 이어하기)
 #       → 엔진 잇기 → 준비(잇기가 거절되면 준비를 부르지 않는다). 파일은 모두 임시 폴더에 두고 끝나면 지운다.
 import os
@@ -12,6 +12,8 @@ from .register import (AASX_CONTENT_TYPE, AasRead, Deps, _prepare_summary, _put_
                        require_actor)
 
 BELOW_THRESHOLD = "below_threshold"
+VERDICT_UNKNOWN = "verdict_unknown"
+REGISTRABLE_VERDICTS = frozenset({"passed", "not_set"})  # 엔진 aas_engine/training/validation.py 의 값
 _NOT_REGISTRABLE = "registration.train_not_registrable"
 # 엔진 404 낱말 → (서비스 낱말, 글). 글에는 입력 값 · 내용을 넣지 않는다.
 _NOT_FOUND = {
@@ -31,6 +33,15 @@ def engine_error(f: EngineFailure | None) -> RegistrationError:
         code, message = _NOT_FOUND[f.code]
         return RegistrationError(404, code, message)
     return RegistrationError(502, "registration.de_rejected", "DE 가 받지 않았다")
+
+
+def _require_registrable(verdict: str | None) -> None:
+    """허용 목록: 엔진 판정이 passed · not_set 일 때만 지나간다. 미달 · 머리글 없음(None) · 모르는 값은 쓰기 전에 409."""
+    if verdict in REGISTRABLE_VERDICTS:
+        return
+    if verdict == BELOW_THRESHOLD:
+        raise RegistrationError(409, _NOT_REGISTRABLE, "문턱 미달 학습은 등록하지 않는다", reason=BELOW_THRESHOLD)
+    raise RegistrationError(409, _NOT_REGISTRABLE, "판정을 알 수 없는 학습은 등록하지 않는다", reason=VERDICT_UNKNOWN)
 
 
 def _fetch(deps: Deps, job_id: int, kind: str, actor_id: int, dest: str) -> ArtifactResult:
@@ -109,8 +120,7 @@ def register_from_train(deps: Deps, job_id: int, *, actor_id: int, name: str, ta
         aasx_path = os.path.join(tmpdir, f"train-{job_id}.aasx")
         bundle_path = os.path.join(tmpdir, f"train-{job_id}.zip")
         aasx = _fetch(deps, job_id, "aasx", actor_id, aasx_path)
-        if aasx.verdict == BELOW_THRESHOLD:  # 쓰기 · 잇기 · 준비 전에 막는다
-            raise RegistrationError(409, _NOT_REGISTRABLE, "문턱 미달 학습은 등록하지 않는다", reason=BELOW_THRESHOLD)
+        _require_registrable(aasx.verdict)  # 쓰기 · 잇기 · 준비 전에 막는다
         if aasx.produced_version_id is not None:  # 이미 이어졌다 — 쓰기 0
             return _body("already", aasx.produced_version_id)
         bundle = _fetch(deps, job_id, "bundle", actor_id, bundle_path)

@@ -165,7 +165,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 
 1. 행위자 확인(`require_actor`).
 2. 엔진에서 생성 AASX 를 받는다(`GET /train-runs/{id}/artifacts/aasx`, `X-Actor-User-Id` 그대로). 임시 파일로 흘리며 SHA-256 · 크기를 센다(`REGISTRY_MODEL_MAX_BYTES` 를 넘으면 413 `too_large`).
-3. 엔진 판정 머리글이 `below_threshold` 면 **쓰기 전에** 409 `train_not_registrable`(`reason` = `below_threshold`). 저장소 · DB 쓰기 · 잇기 · 준비는 부르지 않는다.
+3. 엔진 판정 머리글이 `passed` · `not_set` 이 아니면(허용 목록) **쓰기 전에** 409 `train_not_registrable`. `reason` = 미달이면 `below_threshold`, 머리글이 없거나 모르는 값이면 `verdict_unknown`. 저장소 · DB 쓰기 · 잇기 · 준비는 부르지 않는다(다음 4번의 「이미 이어짐」보다 앞).
 4. 머리글 `X-Produced-Model-Version-Id` 가 숫자면 쓰기 0 으로 그 판 번호를 200 `already` 로 돌려준다(묶음은 받지 않는다).
 5. 묶음을 받는다(`.../artifacts/bundle`). 받은 두 파일의 해시가 엔진 머리글 `X-Content-SHA256` 와 같아야 한다. 다르거나 엔진이 해시를 말하지 않았으면 502 `artifact_hash_mismatch`(쓰기 전).
 6. AASX 를 등록과 같은 함수(`read_aas`)로 읽는다. 같은 오류 코드가 나온다.
@@ -231,7 +231,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `registration.aas_already_registered` | 409 | 같은 AAS 의 같은 판(셸 id · version_label)이 이미 등록돼 있다. AAS 판을 올려 다시 등록한다 |
 | `registration.unknown_actor` | 403 | 등록하는 사용자가 app_user 에 없다 |
 | `registration.undecided_dataset_missing` | 500 | 「미정」 데이터셋 행이 없다. 마이그레이션을 올린다(재시도 불가) |
-| `registration.train_not_registrable` | 409 | 학습 번호로 등록할 수 없다. `reason` 에 까닭: 서비스가 막은 `below_threshold`(문턱 미달 — 쓰기 전), 또는 엔진 409 `training.not_registrable` 의 낱말 그대로. 재시도 불가 |
+| `registration.train_not_registrable` | 409 | 학습 번호로 등록할 수 없다. `reason` 에 까닭: 서비스가 막은 `below_threshold`(문턱 미달 — 쓰기 전) · `verdict_unknown`(판정 머리글 없음 · 모르는 값 — 쓰기 전), 또는 엔진 409 `training.not_registrable` 의 낱말 그대로. 재시도 불가 |
 | `registration.train_artifact_missing` | 404 | 엔진 404 `training.artifact_missing` — 그 학습에 후보 묶음 · AASX 가 없다(결과가 아직 없거나 옛 학습) |
 | `registration.train_artifact_gone` | 404 | 엔진 404 `training.artifact_gone` — 후보 파일이 정리됐거나 저장소에 없다 |
 | `registration.train_not_found` | 404 | 엔진 404 `job.not_found` — 없는 학습이거나 남의 학습 |

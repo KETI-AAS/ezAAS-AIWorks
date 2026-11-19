@@ -149,6 +149,18 @@ def test_문턱_미달은_쓰기_잇기_준비_0이고_409_reason_below_threshol
     assert spy.writes() == {"uploads": {}, "rows": [], "linked": [], "prepared": False}
 
 
+@pytest.mark.parametrize("produced", [None, 5])
+@pytest.mark.parametrize("verdict", [None, "verdict_from_the_future"])
+def test_판정_머리글이_없거나_모르는_값이면_쓰기_잇기_준비_0이고_409_reason_verdict_unknown(client, verdict, produced):
+    spy, c = client(verdict=verdict, produced=produced)
+    r = _post(c)
+    assert r.status_code == 409
+    assert r.json()["error"] == {"code": "registration.train_not_registrable", "message": "판정을 알 수 없는 학습은 등록하지 않는다",
+                                 "retryable": False, "reason": "verdict_unknown"}
+    assert spy.calls == ["fetch:aasx"]  # 묶음도 받지 않는다
+    assert spy.writes() == {"uploads": {}, "rows": [], "linked": [], "prepared": False}
+
+
 def _wrong_hash(res):
     return dataclasses.replace(res, claimed_sha256="0" * 64)
 
