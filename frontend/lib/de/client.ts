@@ -444,6 +444,7 @@ export type TrainArtifactKind = "bundle" | "aasx"
 export const trainRunArtifactUrl = (id: number, kind: TrainArtifactKind) => `${BASE}/train-runs/${id}/artifacts/${kind}`
 
 // 받기 전에 머리글만 본다. 정리됨 · 저장소 안 닿음이면 오류 몸통이 파일로 받아지지 않게 먼저 알린다.
+// HEAD 길이 엔진 계약에 없어 GET 후 cancel — 끝 시험에서 읽은 바이트를 잼(첫 GET 은 몸통을 끝까지 안 읽고 끊는다).
 export async function probeTrainRunArtifact(id: number, kind: TrainArtifactKind): Promise<DeResult<null>> {
   let res: Response
   try {
