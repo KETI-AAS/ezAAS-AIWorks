@@ -10,6 +10,7 @@ export const REASON_TEXT: Record<string, string> = {
   problem_type_missing: "문제 종류가 명세에 없고 라벨로도 가르지 못했다.",
   labels_missing: "분류인데 라벨 수가 문제 종류와 맞지 않는다(이진 2개 · 다중 3개 이상).",
   algorithm_unknown: "모델 파일 틀이 우리 학습 알고리즘(catboost · xgboost · lightgbm)에 없다.",
+  class_unsupported: "잰 모델 클래스가 우리 학습 알고리즘에 없다.",
   problem_type_unsupported: "그 알고리즘이 이 문제 종류를 학습하지 않는다.",
 }
 

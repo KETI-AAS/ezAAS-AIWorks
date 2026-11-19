@@ -5,6 +5,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test"
 
 // 학습 결과 끝 시험. 가짜 응답 없음. 시험 스택에서만 돈다(사람 PoC 스택 금지).
 // 보는 것: 프레임워크·판 칸(218 · 219) = 엔진 값 = 결과의 라이브러리 판 · 저장소 상태 present · 「등록」 링크 · 단추를 실제로 눌러 받은 파일 sha256 = 기록 해시
+//   · 「등록」 단추: 통과 판 켜짐 · 미달 판 꺼짐 + 까닭 글
 //   · 화면 판정 = 엔진 report 의 판정 · 번호 칸 값 = 엔진 report 값 · 목록에 없는 칸 0개 · 내려받은 파일 sha256 = 머리글 = 기록 해시
 //   · 미달 판의 머리글(x-train-validation-verdict · x-produced-model-version-id).
 // 못 보는 것: 「정리됨」 · 「없음」 · 「알 수 없음」 낱말(단위 시험과 엔진 통합 시험이 본다) · 「판정 안 함」 판(단위 시험만 본다) · 큰 파일 흘림(엔진 쪽이 본다).
@@ -39,7 +40,7 @@ async function submitAndWait(request: APIRequestContext, composition: string, da
       ai_ready_dataset_id: Number(dataset),
       algorithm: "catboost",
       hyperparameters: { iterations: 100, depth: 4, learning_rate: 0.1 },
-      target_name: "Machine failure",
+      target_name: process.env.E2E_TRAIN_TARGET?.trim() || "Machine failure",
       problem_type: "binary_classification",
       split: { method: "random", train_ratio: 0.7, valid_ratio: 0.1, test_ratio: 0.2, random_seed: 42 },
       requested_gpus: 0,
@@ -95,10 +96,17 @@ test("실제 엔진: 통과 판 · 미달 판의 결과 화면 값 = 엔진 repo
     // 엔진 몸통에 화면 목록에 없는 칸이 없다 — 어긋나면 여기서 빨개진다.
     await expect(page.getByTestId("report-row-unlisted")).toHaveCount(0)
     await expect(page.locator('[data-missing="true"]')).toHaveCount(0)
-    // 107 = 잡 32 + 요청 설정 19 + 결과 23 + 모델 파일 15 + 컨테이너 17 + 로그 1 (이벤트는 표라 행이 아니다)
-    expect(await page.locator('[data-testid^="report-row-"]').count()).toBe(107)
+    // 109 = 잡 32 + 요청 설정 19 + 결과 25 + 모델 파일 15 + 컨테이너 17 + 로그 1 (이벤트는 표라 행이 아니다)
+    expect(await page.locator('[data-testid^="report-row-"]').count()).toBe(109)
 
-    await expect(page.getByTestId("train-register")).toHaveAttribute("href", "/register")
+    // 「등록」: 통과 판은 켜져 있고(누르지 않는다 — 누르는 것은 train-register.spec.ts), 미달 판은 꺼져 있고 까닭 글이 있다
+    await expect(page.getByTestId("train-register-manual")).toHaveAttribute("href", "/register")
+    if (run.kind === "passed") {
+      await expect(page.getByTestId("train-register")).toBeEnabled()
+    } else {
+      await expect(page.getByTestId("train-register")).toBeDisabled()
+      await expect(page.getByTestId("train-register-off-reason")).toContainText("문턱 미달")
+    }
     const href = await page.getByTestId("train-download").getAttribute("href")
     expect(href).toBe(`/api/de/train-runs/${run.id}/model-file`)
     // 단추를 실제로 눌러 받은 파일의 sha256 = 기록 해시

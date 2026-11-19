@@ -27,6 +27,7 @@ const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^train-runs\/\d+\/events$/ },
   { method: "GET", pattern: /^train-runs\/\d+\/report$/ },
   { method: "GET", pattern: /^train-runs\/\d+\/model-file$/ },
+  { method: "GET", pattern: /^train-runs\/\d+\/artifacts\/(bundle|aasx)$/ },
   { method: "GET", pattern: /^ai-ready-datasets$/ },
 ]
 

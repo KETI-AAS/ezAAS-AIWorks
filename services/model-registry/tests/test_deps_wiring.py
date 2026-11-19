@@ -6,9 +6,9 @@ from app import db, db_contract, db_read, de, main
 from app.settings import Settings
 
 _PATCHED = {
-    de: ("prepare", "model_version_status", "train_contract"),
+    de: ("prepare", "model_version_status", "train_contract", "fetch_artifact", "link_produced_version"),
     db: ("actor_exists",),
-    db_read: ("list_registrations", "get_registration", "bundle_ref"),
+    db_read: ("list_registrations", "get_registration", "bundle_ref", "find_by_aas"),
     db_contract: ("write_train_contract", "clear_train_contract"),
 }
 
@@ -36,8 +36,16 @@ def test_get_deps_의_람다가_모두_풀리고_엔진_읽기는_한_번에_2�
     deps.write_train_contract(7, {"a": 1})
     deps.clear_train_contract(7)
     deps.bundle_ref(7)
+    deps.fetch_artifact(31, "aasx", 1, "dest")
+    deps.link_produced(31, 7, 1)
+    deps.find_registration_by_aas("shell", "1.0")
     assert sorted(name for name, _ in calls) == sorted(n for names in _PATCHED.values() for n in names)
     for name in ("model_version_status", "train_contract"):
         (args,) = [a for n, a in calls if n == name]
         assert args[:2] == ("http://de", 7)
         assert 0 < args[2] <= 2.0, f"{name} 시간 상한 {args[2]}"
+    # 산출 받기는 읽기용 2초 상한이 아니라 자기 상한(기본 120초)과 묶음 크기 상한을 받는다
+    (args,) = [a for n, a in calls if n == "fetch_artifact"]
+    assert args == ("http://de", 31, "aasx", 1, "dest", 1, 120.0)
+    (args,) = [a for n, a in calls if n == "link_produced_version"]
+    assert args == ("http://de", 31, 7, 1)

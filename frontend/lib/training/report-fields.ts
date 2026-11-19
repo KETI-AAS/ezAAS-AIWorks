@@ -95,6 +95,9 @@ export const REPORT_FIELDS: ReportField[] = [
   { no: 321, group: "result", key: "valid_metrics", label: "검증 지표" },
   { no: 322, group: "result", key: "random_seed", label: "실제 쓴 seed" },
   { no: 323, group: "result", key: "created_at", label: "만든 시각" },
+  // 학습 후보(0071): 다시 올릴 묶음 zip · 생성 AASX 의 저장소 객체 번호. 함께 차거나 함께 빈다
+  { no: 324, group: "result", key: "bundle_storage_object_id", label: "묶음 객체 id" },
+  { no: 325, group: "result", key: "aasx_storage_object_id", label: "생성 AASX 객체 id" },
   { no: 401, group: "model_file", key: "storage_object_id", label: "파일 id" },
   { no: 402, group: "model_file", key: "bucket_name", label: "버킷" },
   { no: 403, group: "model_file", key: "object_key", label: "객체 키" },

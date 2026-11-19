@@ -5,6 +5,7 @@ const BY_CODE: Record<string, string> = {
   "request.conflict": "지금 상태와 충돌했다. 새로 고친 뒤 다시 시도한다.",
 
   "model_version.not_found": "모델 버전을 찾을 수 없다. 번호를 확인한다.",
+  "model_version.deleted": "그 모델은 지워졌다. 지운 모델은 새로 쓰지 않는다. 이력과 결과는 그대로 볼 수 있다.",
   "serving.cannot_wake": "모델이 꺼지는 중이라 켤 수 없다. 꺼진 뒤 다시 켠다.",
   "serving.cannot_sleep": "지금 상태에서는 모델을 끌 수 없다.",
   "serving.model_unverified": "무슨 모델이 답할지 서빙 명세에 적혀 있지 않아 켜지 않는다. 관리자에게 알린다.",
@@ -79,6 +80,10 @@ const BY_CODE: Record<string, string> = {
   "training.model_file_missing": "이 학습의 모델 파일 기록이 엔진에 없다.",
   "training.model_file_conflict": "이 학습의 모델 파일을 가리키는 엔진 기록 둘이 서로 다르다. 관리자에게 알린다.",
   "training.model_file_gone": "모델 파일 기록은 있지만 파일이 정리됐거나 저장소에 없다.",
+  // 학습 후보(묶음 · 생성 AASX) 받기 · 등록(엔진 계약 6장 · 0071)
+  "training.artifact_missing": "이 학습에는 다시 올릴 묶음이 없다. 결과가 아직 없거나 묶음을 만들기 전의 학습이다.",
+  "training.artifact_gone": "묶음 기록은 있지만 파일이 정리됐거나 저장소에 없다.",
+  "training.not_registrable": "이 학습을 모델 판으로 등록할 수 없다. 까닭은 문구 끝 괄호의 reason 낱말을 본다.",
   "training.below_threshold": "검증 지표가 문턱에 못 미쳐 모델 버전을 만들지 않았다. 학습 결과는 남아 있다.",
   // 꼴을 빌린 학습(엔진 계약 6장 「학습 계약 · 꼴을 빌린 학습」). 뜻은 계약 오류 표 그대로.
   "training.model_not_in_pair": "고른 모델 판이 고른 짝의 모델 것이 아니다. 짝과 판을 다시 고른다.",

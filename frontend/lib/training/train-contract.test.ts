@@ -27,7 +27,8 @@ function reasonWordsInDoc(doc: string): string[] {
   const row = doc.split("\n").find((l) => l.startsWith("| `training.model_not_trainable` | `400`"))
   if (!row) throw new Error("계약 문서 오류 표에 training.model_not_trainable 줄이 없다")
   const tail = row.slice(row.indexOf("칸이 없다."))
-  return [...tail.matchAll(/`([a-z_]+)`/g)].map((m) => m[1])
+  // 같은 낱말이 설명 글에서 다시 불려도(algorithm_unknown) 한 번만 센다
+  return [...new Set([...tail.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]))]
 }
 
 it("계약 줄은 엔진 값 · 순서 그대로이고 까닭 낱말 표는 계약 문서의 낱말과 같다", () => {
