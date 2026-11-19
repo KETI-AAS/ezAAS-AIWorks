@@ -100,7 +100,7 @@ def _write_or_resume(deps: Deps, *, actor_id: int, name: str, task_type: str, aa
     except RegistrationError as e:
         if e.code != "registration.aas_already_registered":
             raise
-        found = deps.find_registration_by_aas(aas.shell_id, aas.version_label)
+        found = deps.find_registration_by_aas(aas.shell_id, aas.version_label, bundle.sha256)
         if found is None or found["content_hash"] != bundle.sha256:
             raise  # 묶음이 다른 같은 AAS 판: 지금의 409 그대로
         dataset = {"ai_dataset_id": found["ai_dataset_id"], "aid_version_id": None, "name": aas.dataset.name,

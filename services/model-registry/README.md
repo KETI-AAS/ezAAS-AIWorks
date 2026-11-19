@@ -16,7 +16,7 @@
 | `app/dataset.py` | AIDataset 서브모델 → 데이터셋 행 값(`extract`), 내용 해시. 못 쓰면 알림 낱말 |
 | `app/annotation.py` | annotation 표(CSV)의 `role=Y` 한 행 → 타깃 행(`read_target`). 문제는 알림 낱말 |
 | `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`) - 데이터셋과 그 판, 짝을 그 데이터셋으로. psycopg 는 이 파일에만 |
-| `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) · 묶음 객체 (버킷, 키)(`bundle_ref`) · 같은 AAS 의 같은 판으로 등록된 판(`find_by_aas`, 이어하기용) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 행마다 그 판 학습 계약이 메타에 있나(`has_train_contract`). psycopg 는 `db.py` · `db_contract.py` 와 이 파일에만 |
+| `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) · 묶음 객체 (버킷, 키)(`bundle_ref`) · 같은 AAS 의 같은 판으로 등록된 판(`find_by_aas`, 이어하기용 — 묶음 해시를 주면 같은 모델의 판 중 그 해시의 판을 먼저 고른다) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 행마다 그 판 학습 계약이 메타에 있나(`has_train_contract`). psycopg 는 `db.py` · `db_contract.py` 와 이 파일에만 |
 | `app/db_contract.py` | 학습 계약 거울 쓰기 · 지우기(`write_train_contract` · `clear_train_contract`) - 짝 → 데이터셋 → 현재 판의 `metadata.aiworks_train_contract["<판 번호>"]`. 판 다시 쓰기 · 새 판 넣기 때 계약 지키기 |
 | `app/de.py` | DE 띄우기 준비 부르기(`prepare`) · 판 상태 · 학습 계약 읽기 · 학습 산출 받기(`fetch_artifact`: 임시 파일로 흘리며 해시 · 크기 · 전체 시간 상한) · 학습 = 판 잇기(`link_produced_version`). httpx 는 이 파일에만. 던지지 않고 결과 꼴로 돌려준다 |
 | `app/train_contract.py` | 학습 계약 맞추기 순서(`sync_one`) · 읽기 때 게으른 맞추기(`fill_missing`) · 쓸 값 검사(`check_form`). 어댑터는 인자로 받는다 |
