@@ -62,7 +62,8 @@ def get_deps() -> Deps:
             fetch_artifact=lambda job_id, kind, actor, dest: de.fetch_artifact(
                 s.de_url, job_id, kind, actor, dest, s.max_bytes, s.de_artifact_timeout_seconds),
             link_produced=lambda job_id, version_id, actor: de.link_produced_version(s.de_url, job_id, version_id, actor),
-            find_registration_by_aas=lambda shell_id, label: db_read.find_by_aas(s.db_url, shell_id, label),
+            find_registration_by_aas=lambda shell_id, label, content_hash=None: db_read.find_by_aas(
+                s.db_url, shell_id, label, content_hash),
         )
     return _state["deps"]
 

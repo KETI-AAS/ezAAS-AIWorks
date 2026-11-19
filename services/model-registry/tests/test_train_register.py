@@ -50,8 +50,9 @@ class TrainSpy(Spy):
             raise self.rows_error
         return super().register_rows(db_url, **kw)
 
-    def find_by_aas(self, shell_id, label):
+    def find_by_aas(self, shell_id, label, content_hash=None):
         self.calls.append("find")
+        self.find_args = (shell_id, label, content_hash)
         return self.found
 
     def link_produced(self, job_id, version_id, actor):
@@ -126,6 +127,14 @@ def test_등록은_받기_저장소_행_잇기_준비_순서이고_이어하기�
         kw = spy.rows[0]
         assert (kw["name"], kw["task_type"]) == ("모델", "Classification") and kw["aas_identifier"] == "urn:test:shell:1"
         assert kw["bundle"].content_hash == hashlib.sha256(BUNDLE).hexdigest()
+
+
+def test_이어하기_찾기는_받은_묶음의_해시를_함께_건넨다(client):
+    spy, c = client()
+    spy.rows_error = RegistrationError(409, "registration.aas_already_registered", "중복")
+    spy.found = _same_hash(hashlib.sha256(BUNDLE).hexdigest())
+    assert _post(c).status_code == 200
+    assert spy.find_args == ("urn:test:shell:1", "2.1", hashlib.sha256(BUNDLE).hexdigest())  # 모델의 첫 판이 아니라 이 묶음의 판을 찾게
 
 
 @pytest.mark.parametrize("verdict", ["passed", "not_set"])

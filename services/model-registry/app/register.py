@@ -45,7 +45,7 @@ class Deps:
     bundle_ref: Callable[[int], tuple[str, str] | None] | None = None  # db_read.bundle_ref(db_url, ·)
     fetch_artifact: Callable[[int, str, int, str], Any] | None = None  # de.fetch_artifact(·, 학습 번호, kind, 행위자, 저장 경로, 상한, 시간)
     link_produced: Callable[[int, int, int], Any] | None = None  # de.link_produced_version(·, 학습 번호, 판 번호, 행위자)
-    find_registration_by_aas: Callable[[str, str], dict | None] | None = None  # db_read.find_by_aas(db_url, 셸 id, 판)
+    find_registration_by_aas: Callable[..., dict | None] | None = None  # db_read.find_by_aas(db_url, 셸 id, 판, 묶음 해시)
 
 
 @dataclass(frozen=True)

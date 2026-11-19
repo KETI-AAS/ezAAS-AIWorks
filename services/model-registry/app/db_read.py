@@ -78,15 +78,17 @@ FROM aas_instance ai
 JOIN aas_composition c ON c.aas_composition_id = ai.aas_composition_id
 JOIN ai_model m ON m.ai_model_id = c.ai_model_id AND m.deleted_at IS NULL
 JOIN model_version mv ON mv.ai_model_id = m.ai_model_id
- AND mv.ai_model_version_id = (SELECT min(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = m.ai_model_id)
 WHERE ai.aas_identifier = %s AND ai.version_label = %s
-ORDER BY ai.aas_instance_id LIMIT 1
+ORDER BY ai.aas_instance_id, COALESCE(mv.content_hash = %s, false) DESC, mv.ai_model_version_id LIMIT 1
 """
+# AAS 짝은 모델에 걸려 있고 판에는 걸려 있지 않다. 그래서 같은 모델에 판이 여럿이면 받은 묶음 해시가 같은 판을 먼저 고른다.
+# 해시가 없거나(None) 같은 판이 없으면 가장 작은 번호의 판이다(전의 동작).
 
 
-def find_by_aas(db_url: str, aas_identifier: str, version_label: str) -> dict[str, Any] | None:
-    """같은 AAS 의 같은 판(셸 id · version_label)으로 등록된 판. 없거나 지운 모델이면 None. 이어하기가 쓴다."""
-    rows = _run(db_url, _BY_AAS, (aas_identifier, version_label), lambda r: {
+def find_by_aas(db_url: str, aas_identifier: str, version_label: str, content_hash: str | None = None) -> dict[str, Any] | None:
+    """같은 AAS 의 같은 판(셸 id · version_label)으로 등록된 판. 없거나 지운 모델이면 None. 이어하기가 쓴다.
+    content_hash 를 주면 모델의 판 중 그 묶음 해시인 판을 먼저 고른다."""
+    rows = _run(db_url, _BY_AAS, (aas_identifier, version_label, content_hash), lambda r: {
         "ai_model_version_id": r[0], "ai_model_id": r[1], "aas_composition_id": r[2],
         "aas_instance_id": r[3], "ai_dataset_id": r[4], "content_hash": r[5],
     })
