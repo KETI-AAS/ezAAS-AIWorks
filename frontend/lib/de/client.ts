@@ -440,6 +440,30 @@ export const getTrainRun = (id: number) => call<JobBody>(`train-runs/${id}`)
 export const trainRunEventsUrl = (id: number) => `${BASE}/train-runs/${id}/events`
 export const getTrainRunReport = (id: number) => call<TrainRunReport>(`train-runs/${id}/report`)
 export const trainRunModelFileUrl = (id: number) => `${BASE}/train-runs/${id}/model-file`
+export type TrainArtifactKind = "bundle" | "aasx"
+export const trainRunArtifactUrl = (id: number, kind: TrainArtifactKind) => `${BASE}/train-runs/${id}/artifacts/${kind}`
+
+// 받기 전에 머리글만 본다. 정리됨 · 저장소 안 닿음이면 오류 몸통이 파일로 받아지지 않게 먼저 알린다.
+export async function probeTrainRunArtifact(id: number, kind: TrainArtifactKind): Promise<DeResult<null>> {
+  let res: Response
+  try {
+    res = await fetch(trainRunArtifactUrl(id, kind), { cache: "no-store" })
+  } catch {
+    return unreachable()
+  }
+  if (res.ok) {
+    // 몸통은 읽지 않고 닫는다 — 실제 받기는 앵커가 한다.
+    void res.body?.cancel().catch(() => undefined)
+    return { kind: "ok", status: res.status, data: null }
+  }
+  let body: unknown = null
+  try {
+    body = await res.json()
+  } catch {
+    // 본문이 JSON 이 아니면 상태만으로 다룬다.
+  }
+  return failureOf(res, body)
+}
 
 // 고른 모델 판의 학습 계약(계약 6장). 학습 못 하는 판도 200 이고 trainable=false · reason(낱말)이 온다.
 // 엔진의 metadata_form 은 데이터셋 판 메타용이라 화면 형에 넣지 않는다.

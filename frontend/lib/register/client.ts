@@ -29,10 +29,15 @@ export type Registered = {
   skipped: unknown[]
   dataset: { ai_dataset_id: number; aid_version_id: number; name: string; version: string; reused: boolean; notes: string[] }
 }
+// 학습 결과로 한 번에 등록한 응답. already(이미 이어진 학습)는 판 번호만 확실하고 나머지는 비어 있을 수 있다.
+export type RegisteredTrain = Partial<Registered> & {
+  ai_model_version_id: number
+  state: "created" | "resumed" | "already"
+}
 export type RegError = { status: number; code: string; message: string }
 export type RegResult<T> = { ok: true; data: T } | { ok: false; error: RegError }
 
-async function post<T>(url: string, body: BodyInit | undefined, headers: Record<string, string>): Promise<RegResult<T>> {
+export async function post<T>(url: string, body: BodyInit | undefined, headers: Record<string, string>): Promise<RegResult<T>> {
   let res: Response
   try {
     res = await fetch(url, { method: "POST", headers, body, cache: "no-store" })

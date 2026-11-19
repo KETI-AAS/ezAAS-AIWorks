@@ -1,12 +1,14 @@
 "use client"
 
-import Link from "next/link"
 import { useState, type MouseEvent } from "react"
 
 import { Badge } from "@/components/ui/badge"
+import { TrainArtifacts } from "@/components/training/train-artifacts"
+import { TrainRegister } from "@/components/training/train-register"
 import { TrainResultRows } from "@/components/training/train-result-rows"
 import { useTrainReport } from "@/hooks/use-train-report"
 import { getTrainRunReport, trainRunModelFileUrl, type TrainRunReport } from "@/lib/de/client"
+import { registerView } from "@/lib/training/register-view"
 import { downloadView, reportRows, valueText, verdictView, type VerdictKind } from "@/lib/training/report-view"
 
 const KIND_CLASS: Record<VerdictKind, string> = {
@@ -108,33 +110,26 @@ function Download({ jobId, report, below }: { jobId: number; report: TrainRunRep
       <p className="break-all text-muted-foreground">
         sha256 <code className="text-xs">{valueText(f.content_hash).text}</code>
       </p>
-      <div className="flex flex-col gap-1 pt-1">
-        <Link
-          href="/register"
-          className="w-fit rounded-md border border-border px-3 py-1 font-medium hover:bg-muted"
-          data-testid="train-register"
-        >
-          등록 — 모델 올리기 화면으로
-        </Link>
-        <p className="text-muted-foreground">내려받은 모델에 AAS 를 만들어 모델 올리기 화면에서 올린다. 이 화면은 모델 판을 만들지 않는다.</p>
-      </div>
     </div>
   )
 }
 
-// 학습 결과 자리. 위에서부터 판정 · 내려받기 · 칸 표(번호 · 이름 · 엔진 칸 · 값).
+// 학습 결과 자리. 위에서부터 판정 · 모델 파일 · 묶음 받기 · 등록 · 칸 표(번호 · 이름 · 엔진 칸 · 값).
 export function TrainResultPanel({ jobId, status }: { jobId: number; status: string | null }) {
-  const { report, error } = useTrainReport(jobId, status)
+  const { report, error, reload } = useTrainReport(jobId, status)
+  const reg = report ? registerView(report, status) : null
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-3" data-testid="train-result-slot">
       <h3 className="text-sm font-semibold">학습 결과</h3>
       <p className="text-xs text-muted-foreground">칸 옆 번호로 지울 칸을 알려 준다. 엔진이 적지 않은 칸은 「엔진 기록 없음」이다.</p>
       {error && !report && <p className="text-sm text-destructive">{error.message}</p>}
       {!report && !error && <p className="text-sm text-muted-foreground">결과를 읽는 중…</p>}
-      {report && (
+      {report && reg && (
         <>
           <Verdict report={report} />
           <Download jobId={jobId} report={report} below={verdictView(report).kind === "below_threshold"} />
+          <TrainArtifacts jobId={jobId} view={reg} />
+          <TrainRegister jobId={jobId} view={reg} onRegistered={reload} />
           <TrainResultRows groups={reportRows(report)} />
         </>
       )}

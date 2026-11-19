@@ -1,0 +1,82 @@
+"use client"
+
+import Link from "next/link"
+
+import { Button } from "@/components/ui/button"
+import { useTrainRegister } from "@/hooks/use-train-register"
+import type { RegError, RegisteredTrain } from "@/lib/register/client"
+import { deployHref, type RegisterView } from "@/lib/training/register-view"
+
+type RegisterState = ReturnType<typeof useTrainRegister>
+
+// 등록이 끝난 뒤의 줄. 준비 시작이 안 받아졌으면 다시 준비 단추가 붙는다.
+function Registered({ versionId, result, s }: { versionId: number; result: RegisteredTrain | null; s: RegisterState }) {
+  const started = result !== null && result.prepare != null && !result.prepare_error
+  return (
+    <div className="flex flex-col gap-1 border-t border-border pt-2 text-sm" data-testid="train-registered">
+      <p className="font-medium">
+        {`등록됨 — 모델 판 ${versionId}`}
+        {started ? " · 추론 준비를 시작했다" : ""}
+      </p>
+      {result?.prepare_error && (
+        <div className="flex flex-col gap-1" data-testid="train-register-prepare-error">
+          <p className="text-destructive">준비 시작 못 함 ({result.prepare_error.code}). 등록한 판은 남아 있다.</p>
+          <Button className="w-fit" size="sm" variant="outline" disabled={s.retrying} onClick={() => void s.retry()} data-testid="train-register-retry">
+            {s.retrying ? "부르는 중…" : "다시 준비"}
+          </Button>
+          {s.retryError && <ErrorText error={s.retryError} />}
+        </div>
+      )}
+      <Link href={deployHref(versionId)} className="w-fit text-primary underline" data-testid="train-register-deploy">
+        추론 화면으로 가기
+      </Link>
+    </div>
+  )
+}
+
+function ErrorText({ error }: { error: RegError }) {
+  return (
+    <p className="text-destructive" data-testid="train-register-error">
+      {error.message} <code className="text-xs">({error.code})</code>
+    </p>
+  )
+}
+
+// 「등록」 한 번. 단추를 켜고 끄는 판단은 view(register-view)가 하고, 이 부품은 누름 · 결과만 보인다.
+export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; view: RegisterView; onRegistered: () => void }) {
+  const s = useTrainRegister(jobId, onRegistered)
+
+  // 이번에 누른 결과가 있으면 그것이, 없으면 엔진 보고가 말하는 「등록됨」이 먼저다.
+  const versionId = s.result?.ai_model_version_id ?? view.versionId
+  if (versionId !== null) return <Registered versionId={versionId} result={s.result} s={s} />
+  if (view.register === "none") return null
+
+  const draft = view.draft
+  return (
+    <div className="flex flex-col gap-1 border-t border-border pt-2 text-sm">
+      <h4 className="font-semibold">등록</h4>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          disabled={view.register === "off" || draft === null || s.busy}
+          onClick={() => draft && void s.register(draft)}
+          data-testid="train-register"
+        >
+          {s.busy ? "등록하는 중…" : "등록"}
+        </Button>
+        {view.register === "on" && !s.busy && !s.error && (
+          <span className="text-muted-foreground">누르면 모델 판이 생기고 추론 준비가 시작된다.</span>
+        )}
+        {view.register === "off" && view.offReason && (
+          <span className="text-muted-foreground" data-testid="train-register-off-reason">
+            {view.offReason}
+          </span>
+        )}
+      </div>
+      {s.error && <ErrorText error={s.error} />}
+      <Link href="/register" className="w-fit text-xs text-muted-foreground underline" data-testid="train-register-manual">
+        받은 묶음을 직접 올리려면
+      </Link>
+    </div>
+  )
+}
