@@ -24,6 +24,9 @@
 | `app/register.py` | 등록 순서 · AASX 검사 한 곳(`read_aas`, 등록과 올리기가 같이 부른다) · 올리기(`upload_aasx`). 어댑터를 `Deps` 로 받는다. FastAPI 를 모른다 |
 | `app/train_register.py` | 학습 번호로 등록 순서(`register_from_train`) · 엔진 실패 → 서비스 오류 옮기기(`engine_error`). `register.py` 의 AASX 읽기 · 저장소 · 준비 도우미를 쓴다. FastAPI 를 모른다 |
 | `app/main.py` | 경로 · 머리글 읽기 · 본문 흘리기 · 오류 → `{"error":{...}}` 바꾸기 |
+| `app/logsetup.py` | 로그 꼴(JSON 한 줄) · 요청 ID 그릇 · uvicorn 로거 걸기. input-files 의 같은 파일과 같다 |
+| `app/request_id.py` | 요청 ID 미들웨어(순수 ASGI, 가장 바깥). input-files 의 같은 파일과 같다 |
+| `app/audit.py` | `audit_log` 한 행 쓰기(`write_audit`) · detail 허용 목록. psycopg 연결은 부르는 쪽의 것 |
 | `tests/` | 단위 시험 |
 | `tests/integration/` | 시험 PG 에 붙는 통합 시험(`pg` 표시) |
 
@@ -38,6 +41,8 @@
 | `REGISTRY_S3_SECRET_KEY` | 비밀 키(필수) | 없음 |
 | `REGISTRY_S3_REGION` | 리전 | `us-east-1` |
 | `REGISTRY_MODEL_BUCKET` | 모델 버킷 | `aas-models` |
+| `REGISTRY_LOG_FORMAT` | 로그 꼴. `json`(한 줄) 또는 `text`(되돌림용 평문) | `json` |
+| `REGISTRY_LOG_LEVEL` | 로그 수준 | `INFO` |
 | `REGISTRY_DB_URL` | psycopg 접속 문자열(필수) | 없음 |
 | `REGISTRY_DE_URL` | DE 주소 | `http://127.0.0.1:8000` |
 | `REGISTRY_HUB_URL` | Hub 주소. 비면 Hub 미설정 — 등록은 hub_not_configured 로 실패 | 빈 값 |
@@ -196,6 +201,24 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 같은 내용 해시의 판을 다시 쓸 때는 새 행 없이 그 판의 jsonb 칸을 이번 값으로 고친다. 해시에 들지 않는 `labeled._registry`(annotation 결과)가 고친 annotation 파일을 따라가게 하려는 것이고, 그래서 그 판을 가리키던 앞 짝도 바뀐 annotation 결과를 본다. 같은 `URIOfTheProduct` 를 동시에 등록하면 `ai_dataset` 이 둘 생길 수 있다(코어 표에 유일 조건이 없다 — 코어팀 몫).
 
 1~4 에서 실패하면 아무것도 올리지 않고 행도 없다. 임시 파일과 받은 AASX 는 언제나 지운다.
+
+## 로그 꼴 · 요청 ID · 감사
+
+**로그**: 줄마다 JSON 한 줄 `ts · level · service(model-registry) · logger · trace_id · job(늘 -) · event · msg`(예외가 있으면 끝에 `exc`). 필드 · 순서 · 자름(msg 4096 · exc 16384) · 줄바꿈 이스케이프는 엔진 `docs/로그-꼴.md` 와 같다. 루트 로거와 `uvicorn` · `uvicorn.error` · `uvicorn.access` 가 모두 이 꼴로 나온다(uvicorn 은 앱을 import 하기 전에 자기 설정을 걸므로 `app/main.py` 가 import 때 거는 설정이 나중이다). 접근 줄은 경로의 질의 문자열을 지우고 `/health` 의 2xx 는 뺀다. `httpx` · `httpcore` 는 WARNING 부터. `REGISTRY_LOG_FORMAT=text` 면 `시각 수준 [로거] 글`. PG 가 보낸 오류의 글은 값을 실을 수 있어 종류 · SQLSTATE · 제약 · 표 · 칸 이름만 남긴다. 로그에 요청 몸 · 머리글 값 · 입력 값 · 해시 · 파일 이름은 넣지 않는다.
+
+`app/logsetup.py` · `app/request_id.py` 는 input-files 의 같은 이름 파일과 글자까지 같다 — 같이 고친다.
+
+**요청 ID**: `X-Request-ID`(없으면 옛 `X-Trace-Id`)가 UUID(하이픈 36자)이면 소문자로 받고, 아니면 새 UUID 를 만든다. 응답 머리글 `X-Request-ID` 로 돌려주고(500 포함), 그 요청 처리 전체의 로그 줄 `trace_id` 가 된다. 엔진을 부를 때마다(`app/de.py`) 같은 머리글로 넘긴다(요청 밖이면 붙이지 않는다). 화면 서버가 이 머리글을 붙이는 것은 화면 쪽 몫이다 — 오지 않으면 서비스가 새로 만든다.
+
+**감사**: 이 서비스가 스스로 DB 행을 바꾸는 사람 행위는 그 행을 쓰는 같은 트랜잭션에서 `audit_log` 한 행을 남긴다(`app/audit.py`). `actor_kind=user` · 행위자 = 요청의 `X-Actor-User-Id` · `request_id` = 그 요청의 번호 · `result=ok`. `detail` 은 허용 낱말(번호 · 참거짓 · 짧은 코드)만이고 밖의 키 · 값은 `ValueError` 다.
+
+| 길 | action | 대상 | detail |
+|---|---|---|---|
+| `POST /model-registrations` | `model.register` | `model_version` | 모델 · 데이터셋 · 판 · 짝 · AAS 인스턴스 번호, 데이터셋 다시 씀 여부 |
+| `POST /train-runs/{job_id}/registration`(새로 쓸 때만) | `model.register_from_train` | `model_version` | 위와 같음 + 학습 번호 |
+| `POST /model-registrations/{id}/train-contract`(실제로 썼을 때만) | `train_contract.sync` | `model_version` | `status=written` |
+
+감사를 남기지 않는 길: `POST /aasx-uploads`(행을 쓰지 않는다 — 저장소에만), `POST .../prepare`(엔진이 행을 쓰고 엔진이 감사를 남긴다), 학습 번호 등록의 이어하기 · 이미 이어짐(행을 쓰지 않는다), 읽기 때 게으른 맞추기 · 전부 맞추기 명령(사람 행위가 아니다). 다시 준비가 받아들여질 때 이 서비스가 지우는 학습 계약 거울(`clear_train_contract`)은 아직 감사에 넣지 않았다.
 
 ## 한계
 

@@ -17,8 +17,10 @@ from fastapi.responses import JSONResponse
 from . import db, db_contract, db_read, de
 from .errors import RegistrationError
 from .hub import make_hub
+from .logsetup import setup_logging
 from .reference_input import INPUT_FILE, READY, UNREADABLE, read_for_version
 from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, upload_aasx
+from .request_id import RequestIdApp
 from .settings import Settings, load_settings
 from .store import ObjectStore, StoreUnavailable
 from .train_contract import fill_missing, sync_one
@@ -57,6 +59,8 @@ def get_deps() -> Deps:
             model_status=lambda version_id: de.model_version_status(s.de_url, version_id, _ENGINE_READ_TIMEOUT),
             read_train_contract=lambda version_id: de.train_contract(s.de_url, version_id, _ENGINE_READ_TIMEOUT),
             write_train_contract=lambda version_id, form: db_contract.write_train_contract(s.db_url, version_id, form),
+            write_train_contract_audited=lambda version_id, form, actor: db_contract.write_train_contract(
+                s.db_url, version_id, form, audit_actor=actor),
             clear_train_contract=lambda version_id: db_contract.clear_train_contract(s.db_url, version_id),
             bundle_ref=lambda version_id: db_read.bundle_ref(s.db_url, version_id),
             fetch_artifact=lambda job_id, kind, actor, dest: de.fetch_artifact(
@@ -74,7 +78,8 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="model-registry", lifespan=lifespan)
+setup_logging("model-registry")  # uvicorn 은 앱을 import 하기 전에 자기 설정을 걸므로 이 설정이 나중이다
+app = RequestIdApp(title="model-registry", lifespan=lifespan)
 
 
 @app.exception_handler(RegistrationError)
@@ -210,10 +215,12 @@ async def post_train_registration(job_id: str, request: Request):
     return JSONResponse(body, status_code=201 if body["state"] == "created" else 200)
 
 
-def _syncer(deps: Deps):
-    return lambda vid: sync_one(
-        vid, model_status=deps.model_status, read_contract=deps.read_train_contract, write=deps.write_train_contract
-    )
+def _syncer(deps: Deps, actor: int | None = None):
+    """actor 가 있으면 사람이 맞추기를 누른 길 — 쓸 때 감사 한 행을 같은 트랜잭션에 남기는 쓰기를 쓴다."""
+    write = deps.write_train_contract
+    if actor is not None and deps.write_train_contract_audited is not None:
+        write = lambda vid, form: deps.write_train_contract_audited(vid, form, actor)  # noqa: E731
+    return lambda vid: sync_one(vid, model_status=deps.model_status, read_contract=deps.read_train_contract, write=write)
 
 
 async def _with_contracts(deps: Deps, rows: list[dict]) -> list[dict]:
@@ -274,14 +281,14 @@ async def get_model_registration(version_id: str, request: Request):
 @app.post("/model-registrations/{version_id}/train-contract")
 async def post_train_contract(version_id: str, request: Request):
     """엔진의 학습 계약을 그 판의 데이터셋 판 메타에 맞춘다. 결과는 status · notice 로 준다."""
-    _actor(request)
+    actor = _actor(request)
     if not version_id.isdigit() or int(version_id) <= 0:
         raise _bad_request("모델 판 번호는 양의 정수여야 한다")
     deps = get_deps()
     vid = int(version_id)
     if await run_in_threadpool(deps.get_registration, vid) is None:
         raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
-    out = await run_in_threadpool(_syncer(deps), vid)
+    out = await run_in_threadpool(_syncer(deps, actor), vid)
     return {"ai_model_version_id": vid, "status": out.status, "notice": out.notice}
 
 

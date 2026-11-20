@@ -8,7 +8,18 @@ from dataclasses import dataclass
 
 import httpx
 
+from .logsetup import current_request_id
+
 log = logging.getLogger("model-registry")
+
+
+def _headers(actor_id: int | None = None) -> dict[str, str]:
+    """엔진 부름마다 붙는 머리글: 행위자(있으면) · 지금 요청의 X-Request-ID(없으면 붙이지 않는다)."""
+    headers = {} if actor_id is None else {"X-Actor-User-Id": str(actor_id)}
+    request_id = current_request_id()
+    if request_id != "-":
+        headers["X-Request-ID"] = request_id
+    return headers
 
 
 @dataclass(frozen=True)
@@ -24,7 +35,7 @@ def prepare(base_url: str, version_id: int, actor_id: int) -> PrepareResult:
     url = f"{base_url.rstrip('/')}/model-versions/{version_id}/prepare"
     try:
         with httpx.Client(timeout=10) as client:
-            r = client.post(url, headers={"X-Actor-User-Id": str(actor_id)})
+            r = client.post(url, headers=_headers(actor_id))
     except httpx.HTTPError as e:  # 연결 · 시간 초과 · 전송 오류
         log.warning("DE 에 닿지 못했다: %s", type(e).__name__)
         return PrepareResult(False, None, None, "registration.de_unreachable")
@@ -120,7 +131,7 @@ def fetch_artifact(
     deadline = time.monotonic() + timeout
     try:
         with httpx.Client(timeout=timeout) as client:
-            with client.stream("GET", url, headers={"X-Actor-User-Id": str(actor_id)}) as r:
+            with client.stream("GET", url, headers=_headers(actor_id)) as r:
                 if r.status_code != 200:
                     r.read()
                     log.warning("엔진이 산출 받기를 받지 않았다: status=%s", r.status_code)
@@ -135,7 +146,7 @@ def link_produced_version(base_url: str, job_id: int, version_id: int, actor_id:
     url = f"{base_url.rstrip('/')}/train-runs/{job_id}/produced-model-version"
     try:
         with httpx.Client(timeout=10) as client:
-            r = client.post(url, headers={"X-Actor-User-Id": str(actor_id)}, json={"ai_model_version_id": version_id})
+            r = client.post(url, headers=_headers(actor_id), json={"ai_model_version_id": version_id})
     except httpx.HTTPError as e:
         return LinkResult(False, _unreachable(e))
     if r.status_code == 200:
@@ -156,7 +167,7 @@ def _get(base_url: str, path: str, timeout: float) -> EngineRead:
     url = f"{base_url.rstrip('/')}{path}"
     try:
         with httpx.Client(timeout=timeout) as client:
-            r = client.get(url)
+            r = client.get(url, headers=_headers())
     except httpx.HTTPError as e:
         log.warning("엔진에 닿지 못했다: %s", type(e).__name__)
         return EngineRead(False, None, None, "train_contract.engine_unreachable")

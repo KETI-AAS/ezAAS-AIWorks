@@ -96,6 +96,8 @@ def _write_or_resume(deps: Deps, *, actor_id: int, name: str, task_type: str, aa
             aas_version_label=aas.version_label,
             aas_json=aas.environment,
             dataset=aas.dataset,
+            audit_action="model.register_from_train",
+            audit_extra={"train_job_id": job_id},
         )
     except RegistrationError as e:
         if e.code != "registration.aas_already_registered":
