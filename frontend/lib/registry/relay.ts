@@ -1,5 +1,6 @@
 // 서버 전용. 등록 서비스로 본문을 읽지 않고 흘리는 중계의 몸통.
 import { deDevActorUserId } from "@/lib/de/config"
+import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 
 import { registryModelRegistryUrl } from "./model-registry-config"
 
@@ -11,8 +12,13 @@ export function registryErrorResponse(status: number, code: string, message: str
 }
 
 // 브라우저 값 중 forward 에 든 머리글만 넘긴다. X-Actor-User-Id 는 서버 설정값으로만 붙인다.
-export async function relayToRegistry(request: Request, path: string, forward: readonly string[]): Promise<Response> {
+export function relayToRegistry(request: Request, path: string, forward: readonly string[]): Promise<Response> {
+  return withRequestId(request, `/api${path}`, (requestId) => relayBody(request, path, forward, requestId))
+}
+
+async function relayBody(request: Request, path: string, forward: readonly string[], requestId: string): Promise<Response> {
   const headers = new Headers()
+  headers.set(REQUEST_ID_HEADER, requestId)
   for (const name of forward) {
     const v = request.headers.get(name)
     if (v) headers.set(name, v)

@@ -1,5 +1,6 @@
 import { deApiUrl, deDevActorUserId } from "@/lib/de/config"
 import { readBodyLimited } from "@/lib/de/relay-body"
+import { REQUEST_ID_HEADER, routePattern, withRequestId } from "@/lib/request-id"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -31,8 +32,8 @@ const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^ai-ready-datasets$/ },
 ]
 
-// 브라우저 값 중 이것만 넘긴다. X-Actor-User-Id 는 서버 설정값으로만 붙인다.
-const FORWARD_REQUEST_HEADERS = ["content-type", "last-event-id", "x-trace-id", "idempotency-key"]
+// 브라우저 값 중 이것만 넘긴다. X-Actor-User-Id 는 서버 설정값으로, X-Request-ID 는 검사한 값(lib/request-id.ts)으로만 붙인다.
+const FORWARD_REQUEST_HEADERS = ["content-type", "last-event-id", "idempotency-key"]
 
 // DE 응답 머리글 중 이것만 돌려준다. 앞 둘 밖은 학습 결과 · 모델 파일 내려받기가 쓴다.
 const RESPONSE_HEADERS = [
@@ -45,6 +46,7 @@ const RESPONSE_HEADERS = [
   "x-produced-model-version-id",
   "x-model-file-found-by",
   "cache-control",
+  "x-request-id",
 ]
 
 function errorResponse(
@@ -69,14 +71,23 @@ async function relay(request: Request, ctx: Ctx): Promise<Response> {
   const method = request.method.toUpperCase()
 
   if (!ALLOWED.some((a) => a.method === method && a.pattern.test(joined))) {
-    return errorResponse(404, "relay.not_allowed", "중계가 허용하지 않는 경로다", false)
+    // 허용 밖 경로는 브라우저가 정한 글이라 로그에 싣지 않는다.
+    return withRequestId(request, "/api/de/(not_allowed)", async () =>
+      errorResponse(404, "relay.not_allowed", "중계가 허용하지 않는 경로다", false),
+    )
   }
+  return withRequestId(request, `/api/de/${routePattern(joined)}`, (requestId) =>
+    forward(request, joined, method, requestId),
+  )
+}
 
+async function forward(request: Request, joined: string, method: string, requestId: string): Promise<Response> {
   const headers = new Headers()
   for (const name of FORWARD_REQUEST_HEADERS) {
     const v = request.headers.get(name)
     if (v) headers.set(name, v)
   }
+  headers.set(REQUEST_ID_HEADER, requestId)
   // 압축을 풀었다 다시 모으지 않도록 평문으로 받는다.
   headers.set("accept-encoding", "identity")
   const actor = deDevActorUserId()

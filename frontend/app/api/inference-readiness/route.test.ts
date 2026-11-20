@@ -30,7 +30,7 @@ test("계약이 읽히고 연결이 있어야 ready, 아니면 까닭을 준다"
   bindingFor.mockImplementation((id: string) =>
     id === a ? { versionId: 1, compositionId: 1 } : id === d ? { versionId: 4, compositionId: 1 } : null,
   )
-  const res = await GET()
+  const res = await GET(new Request("http://x/api/inference-readiness"))
   expect(res.headers.get("cache-control")).toBe("no-store")
   const { models: out } = await res.json()
   expect(out[a]).toEqual({ ready: true, reason: null })

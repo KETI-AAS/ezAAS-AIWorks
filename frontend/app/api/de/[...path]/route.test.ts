@@ -57,7 +57,8 @@ test("브라우저의 X-Actor-User-Id 를 버리고 서버값을 붙이며, 허�
   expect(url).toBe("http://de.test:8000/model-versions/1/predict")
   const h = init.headers as Headers
   expect(h.get("x-actor-user-id")).toBe("42")
-  expect(h.get("x-trace-id")).toBe("t-1")
+  expect(h.get("x-trace-id")).toBeNull() // 옛 이름은 넘기지 않는다. 대신 검사한 X-Request-ID 가 붙는다
+  expect(h.get("x-request-id")).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
   expect(h.get("content-type")).toBe("application/json")
   expect(h.get("cookie")).toBeNull()
 })

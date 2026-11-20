@@ -1,4 +1,5 @@
 import { deApiUrl, deDevActorUserId } from "@/lib/de/config"
+import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -6,8 +7,12 @@ export const runtime = "nodejs"
 // 알려진 빈틈: 이 제품에는 아직 로그인이 없어 이 경로에 접근 검사가 없다.
 // 주소를 아는 누구나 모든 사용자의 작업을 읽을 수 있다(user_id 를 강제하지 않는다).
 // 로그인이 생기면 관리자만 부르도록 여기서 먼저 막아야 한다.
-export async function GET(request: Request): Promise<Response> {
-  const headers = new Headers({ "accept-encoding": "identity" })
+export function GET(request: Request): Promise<Response> {
+  return withRequestId(request, "/api/admin/jobs", (requestId) => readJobs(request, requestId))
+}
+
+async function readJobs(request: Request, requestId: string): Promise<Response> {
+  const headers = new Headers({ "accept-encoding": "identity", [REQUEST_ID_HEADER]: requestId })
   const actor = deDevActorUserId()
   if (actor) headers.set("x-actor-user-id", actor)
   try {

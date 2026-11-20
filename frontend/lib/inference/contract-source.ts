@@ -10,14 +10,17 @@ import { readContractFromDe } from "./de/read-contract"
 
 type Fetched = { ok: true; data: unknown } | { ok: false; detail: string }
 
-async function getEngine(url: string): Promise<Fetched> {
+async function getEngine(url: string, requestId?: string): Promise<Fetched> {
   const actor = deDevActorUserId()
+  const headers: Record<string, string> = {}
+  if (actor) headers["x-actor-user-id"] = actor
+  if (requestId) headers["x-request-id"] = requestId
   let res: Response
   try {
     res = await fetch(url, {
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
-      headers: actor ? { "x-actor-user-id": actor } : {},
+      headers,
     })
   } catch {
     return { ok: false, detail: "상태 연결 실패" }
@@ -44,9 +47,9 @@ function engineFail(detail: string): ContractResult {
   }
 }
 
-async function loadFromEngine(versionId: number): Promise<ContractResult> {
+async function loadFromEngine(versionId: number, requestId?: string): Promise<ContractResult> {
   const base = `${deApiUrl()}/model-versions/${versionId}`
-  const [spec, version] = await Promise.all([getEngine(`${base}/input-contract`), getEngine(base)])
+  const [spec, version] = await Promise.all([getEngine(`${base}/input-contract`, requestId), getEngine(base, requestId)])
   if (!spec.ok) return engineFail(spec.detail)
   const view = spec.data as InputContractView
   // 판 상태는 「왜 아직 못 쓰나」를 말할 때만 쓴다. 명세가 준비됐으면 그 읽기가 실패해도 막지 않는다.
@@ -56,6 +59,6 @@ async function loadFromEngine(versionId: number): Promise<ContractResult> {
 }
 
 // 요청마다 읽는다. 엔진 판이 바뀌어도 서버를 다시 띄우지 않아 반영된다. 화면 id 는 모른다(고르는 곳은 부르는 쪽).
-export async function loadContract(versionId: number): Promise<ContractResult> {
-  return loadFromEngine(versionId)
+export async function loadContract(versionId: number, requestId?: string): Promise<ContractResult> {
+  return loadFromEngine(versionId, requestId)
 }
