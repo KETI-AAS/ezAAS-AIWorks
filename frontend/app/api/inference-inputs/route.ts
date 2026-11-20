@@ -1,10 +1,11 @@
 import { deDevActorUserId } from "@/lib/de/config"
 import { registryInputsUrl } from "@/lib/inference/inputs-config"
+import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
-// 브라우저 값 중 이것만 넘긴다. X-Actor-User-Id 는 서버 설정값으로만 붙인다.
+// 브라우저 값 중 이것만 넘긴다. X-Actor-User-Id 는 서버 설정값으로, X-Request-ID 는 검사한 값으로만 붙인다.
 const FORWARD_REQUEST_HEADERS = ["content-type", "x-file-name"]
 
 function errorResponse(status: number, code: string, message: string, retryable: boolean): Response {
@@ -15,8 +16,13 @@ function errorResponse(status: number, code: string, message: string, retryable:
 }
 
 // 본문은 읽지 않고 그대로 서비스로 흘린다(메모리에 모으지 않는다).
-export async function POST(request: Request): Promise<Response> {
+export function POST(request: Request): Promise<Response> {
+  return withRequestId(request, "/api/inference-inputs", (requestId) => storeInput(request, requestId))
+}
+
+async function storeInput(request: Request, requestId: string): Promise<Response> {
   const headers = new Headers()
+  headers.set(REQUEST_ID_HEADER, requestId)
   for (const name of FORWARD_REQUEST_HEADERS) {
     const v = request.headers.get(name)
     if (v) headers.set(name, v)

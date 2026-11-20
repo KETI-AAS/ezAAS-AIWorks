@@ -1,7 +1,10 @@
 // 서버 전용. 화면 모델 id → DE 모델 버전 · 묶음 번호. 값은 DE_BINDINGS 환경 변수(JSON)에서 읽는다.
+import { log } from "@/lib/log"
 if (typeof window !== "undefined") {
   throw new Error("lib/de/bindings.ts 는 서버에서만 불러올 수 있다")
 }
+
+const logError = (msg: string) => log.error({ logger: "screen.de.bindings", msg })
 
 export type Binding = { versionId: number; compositionId: number }
 
@@ -15,11 +18,11 @@ export function readBindings(): Record<string, Binding> {
   try {
     parsed = JSON.parse(raw)
   } catch {
-    console.error("DE_BINDINGS 가 올바른 JSON 이 아니다. 모든 모델을 연결 안 됨으로 다룬다.")
+    logError("DE_BINDINGS 가 올바른 JSON 이 아니다. 모든 모델을 연결 안 됨으로 다룬다.")
     return {}
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    console.error("DE_BINDINGS 는 {모델 id: {versionId, compositionId}} 모양이어야 한다.")
+    logError("DE_BINDINGS 는 {모델 id: {versionId, compositionId}} 모양이어야 한다.")
     return {}
   }
   const out: Record<string, Binding> = {}
@@ -28,7 +31,7 @@ export function readBindings(): Record<string, Binding> {
     if (b && isId(b.versionId) && isId(b.compositionId)) {
       out[modelId] = { versionId: b.versionId, compositionId: b.compositionId }
     } else {
-      console.error(`DE_BINDINGS 의 ${modelId} 항목이 올바르지 않아 건너뛴다.`)
+      logError(`DE_BINDINGS 의 ${modelId} 항목이 올바르지 않아 건너뛴다.`)
     }
   }
   return out
