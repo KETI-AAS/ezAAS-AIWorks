@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import psycopg
 from psycopg.types.json import Jsonb
 
+from .audit import write_audit
 from .dataset import DatasetRows
 from .db_contract import contracts_before_write, put_contracts
 from .errors import RegistrationError
@@ -200,7 +201,8 @@ def _insert_pair(
 def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aasx: ObjectRef,
                name: str, task_type: str, product_aas_identifier: str, columns: dict,
                aas_identifier: str, aas_version_label: str, aas_json: dict,
-               dataset: DatasetRows | None = None) -> RegisteredIds:
+               dataset: DatasetRows | None = None, audit_action: str = "model.register",
+               audit_extra: dict | None = None) -> RegisteredIds:
     if not conn.execute("SELECT 1 FROM app_user WHERE app_user_id=%s", (actor_id,)).fetchone():
         raise RegistrationError(403, "registration.unknown_actor", "등록할 수 없는 사용자다")
     bundle_object_id = _upsert_object(conn, bundle, actor_id)
@@ -214,6 +216,13 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
         dataset_id, aid_version_id, reused, label = _write_dataset(conn, actor_id, dataset)
     composition_id, instance_id = _insert_pair(
         conn, actor_id, model_id, dataset_id, aas_identifier, aas_version_label, aas_json
+    )
+    # 감사는 행을 쓴 같은 트랜잭션에서. 감사가 실패하면 등록 행도 남지 않는다
+    write_audit(
+        conn, actor_id=actor_id, action=audit_action, target_table="model_version", target_id=version_id,
+        detail={"ai_model_id": model_id, "ai_dataset_id": dataset_id, "aid_version_id": aid_version_id,
+                "aas_composition_id": composition_id, "aas_instance_id": instance_id, "dataset_reused": reused,
+                **(audit_extra or {})},
     )
     return RegisteredIds(
         model_id, version_id, composition_id, instance_id, bundle_object_id, aasx_object_id,
@@ -236,8 +245,12 @@ def actor_exists(db_url: str, actor_id: int) -> bool:
 
 def register_rows(db_url: str, *, actor_id: int, bundle: ObjectRef, aasx: ObjectRef, name: str,
                   task_type: str, product_aas_identifier: str, columns: dict, aas_identifier: str,
-                  aas_version_label: str, aas_json: dict, dataset: DatasetRows | None = None) -> RegisteredIds:
-    """모델 한 벌의 등록 행을 한 트랜잭션에 쓴다(dataset 이 있으면 그 데이터셋에 판도 쓴다). 실패하면 아무 행도 남지 않는다."""
+                  aas_version_label: str, aas_json: dict, dataset: DatasetRows | None = None,
+                  audit_action: str = "model.register", audit_extra: dict | None = None) -> RegisteredIds:
+    """모델 한 벌의 등록 행을 한 트랜잭션에 쓴다(dataset 이 있으면 그 데이터셋에 판도 쓴다). 실패하면 아무 행도 남지 않는다.
+
+    같은 트랜잭션에서 audit_log 한 행(행위자 = actor_id, 요청 ID = 지금 요청). audit_extra 는 허용 낱말(audit.py)만.
+    """
     fields = {k: v for k, v in locals().items() if k != "db_url"}  # 서명의 키워드 인자 그대로
     missing = [c for c in JSON_COLUMNS if c not in columns]
     if missing:

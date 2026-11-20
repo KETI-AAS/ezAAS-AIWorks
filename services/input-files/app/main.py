@@ -14,6 +14,8 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from . import db
+from .logsetup import setup_logging
+from .request_id import RequestIdApp
 from .settings import Settings, load_settings
 from .store import ObjectStore
 
@@ -39,7 +41,8 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="input-files", lifespan=lifespan)
+setup_logging("input-files")  # uvicorn 은 앱을 import 하기 전에 자기 설정을 걸므로 이 설정이 나중이다
+app = RequestIdApp(title="input-files", lifespan=lifespan)
 
 
 def err(status: int, code: str, message: str, retryable: bool = False) -> JSONResponse:

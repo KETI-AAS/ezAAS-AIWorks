@@ -7,6 +7,7 @@ from typing import Literal
 import psycopg
 from psycopg.types.json import Jsonb
 
+from .audit import write_audit
 from .errors import RegistrationError
 
 log = logging.getLogger("model-registry")
@@ -50,12 +51,19 @@ def _db_error(exc: psycopg.Error, what: str) -> RegistrationError:
     return RegistrationError(500, "registration.db_error", "DB 쓰기에 실패했다")
 
 
-def write_train_contract(db_url: str, version_id: int, form: dict) -> WriteStatus:
-    """그 판 짝의 데이터셋 현재 판에 계약을 쓴다. 같은 값이면 쓰지 않는다. DB 오류는 RegistrationError."""
+def write_train_contract(db_url: str, version_id: int, form: dict, *, audit_actor: int | None = None) -> WriteStatus:
+    """그 판 짝의 데이터셋 현재 판에 계약을 쓴다. 같은 값이면 쓰지 않는다. DB 오류는 RegistrationError.
+
+    audit_actor 가 있으면(사람이 맞추기를 누른 길) 실제로 썼을 때만 같은 트랜잭션에서 audit_log 한 행을 남긴다.
+    읽기 때 게으른 맞추기 · 전부 맞추기 명령은 사람 행위가 아니라 주지 않는다.
+    """
     params = {"vid": version_id, "key": str(version_id), "form": Jsonb(form)}
     try:
         with psycopg.connect(db_url, connect_timeout=5) as conn:
             if conn.execute(_WRITE, params).rowcount:
+                if audit_actor is not None:
+                    write_audit(conn, actor_id=audit_actor, action="train_contract.sync", target_table="model_version",
+                                target_id=version_id, detail={"status": "written"})
                 return "written"
             found = conn.execute(_TARGET, {"vid": version_id}).fetchone()
             return "unchanged" if found else "no_dataset"

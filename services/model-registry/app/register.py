@@ -41,6 +41,7 @@ class Deps:
     model_status: Callable[[int], Any] | None = None  # de.model_version_status(·, 판 번호, 시간 상한)
     read_train_contract: Callable[[int], Any] | None = None  # de.train_contract(·, 판 번호, 시간 상한)
     write_train_contract: Callable[[int, dict], str] | None = None  # db_contract.write_train_contract(db_url, ·, ·)
+    write_train_contract_audited: Callable[[int, dict, int], str] | None = None  # db_contract.write_train_contract(db_url, ·, ·, audit_actor=·) — 사람이 맞추기를 누른 길. 없으면 write_train_contract
     clear_train_contract: Callable[[int], bool] | None = None  # db_contract.clear_train_contract(db_url, ·)
     bundle_ref: Callable[[int], tuple[str, str] | None] | None = None  # db_read.bundle_ref(db_url, ·)
     fetch_artifact: Callable[[int, str, int, str], Any] | None = None  # de.fetch_artifact(·, 학습 번호, kind, 행위자, 저장 경로, 상한, 시간)
