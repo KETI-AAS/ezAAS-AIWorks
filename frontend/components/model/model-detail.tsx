@@ -36,7 +36,8 @@ import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { buildModelAasEnv } from "@/lib/aas/mock-aas"
-import { getDataset, getTaskThumbnail, metricText, type Model, type TreeNode } from "@/lib/registry-data"
+import type { AasEnvironment } from "@/lib/aas/aas-types"
+import { getDataset, getTaskThumbnail, metricText, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
 
@@ -195,10 +196,25 @@ function Lineage({ root }: { root: TreeNode }) {
 // 추론 화면으로 들어갈 수 있는지. 서버 페이지가 AAS 계약과 DE 연결을 보고 정한다.
 export type { InferenceEntry }
 
-export function ModelDetail({ model, inference }: { model: Model; inference: InferenceEntry }) {
+// 진짜 줄(DB)의 AAS: 짝에 저장된 AAS 의 모델 쪽 환경 + 그 짝의 AAS 판 이름. null 이면 짝 · AAS 가 없는 모델.
+export type RealAas = { env: AasEnvironment; versionLabel: string | null } | null
+
+// dataset · aas: 진짜 줄(`reg-…`)일 때 부르는 쪽이 준다. aas 가 undefined 면 견본 줄이다(견본 데이터셋 · 지어낸 AAS).
+export function ModelDetail({
+  model,
+  inference,
+  dataset: datasetProp,
+  aas,
+}: {
+  model: Model
+  inference: InferenceEntry
+  dataset?: Dataset
+  aas?: RealAas
+}) {
+  const real = aas !== undefined
   const inferenceReady = inference.state === "ready"
   const inferenceReason = inferenceReasonOf(inference) ?? undefined
-  const dataset = getDataset(model.datasetId)
+  const dataset = datasetProp ?? getDataset(model.datasetId)
   const inputExample = dataset?.sampleImages?.[0] ?? dataset?.image ?? model.image
   const inputShape = model.inputs[0]?.shape ?? "—"
   const inputFormat = model.inputs[0]?.type ?? "—"
@@ -247,10 +263,13 @@ export function ModelDetail({ model, inference }: { model: Model; inference: Inf
   const downloads = 1500 + (seed % 8000)
   const favorites = 60 + (seed % 400)
 
-  const headerStats = [
-    { label: "다운로드", value: formatCompact(downloads) },
-    { label: "즐겨찾기", value: String(favorites) },
-  ]
+  // 진짜 줄은 내려받기 · 즐겨찾기 수 칸이 없다(견본의 이 수는 모델 번호에서 지어낸 값이다)
+  const headerStats = real
+    ? [{ label: "다운로드", value: "—" }, { label: "즐겨찾기", value: "—" }]
+    : [
+        { label: "다운로드", value: formatCompact(downloads) },
+        { label: "즐겨찾기", value: String(favorites) },
+      ]
 
   const triggerClass = "data-active:text-foreground after:bg-primary"
 
@@ -286,13 +305,27 @@ export function ModelDetail({ model, inference }: { model: Model; inference: Inf
           disabledReason: inferenceReason,
         }}
         actions={
-          <AasActions
-            entityId={model.id}
-            entityKind="model"
-            title={model.name}
-            versionMeta={model.versions}
-            env={buildModelAasEnv(model)}
-          />
+          !real ? (
+            <AasActions
+              entityId={model.id}
+              entityKind="model"
+              title={model.name}
+              versionMeta={model.versions}
+              env={buildModelAasEnv(model)}
+            />
+          ) : aas ? (
+            // AAS 는 짝 단위로 한 개 저장돼 있다(모델 판마다 다른 AAS 가 아니다) — 판 목록을 그대로 붙이지 않고 저장된 AAS 한 판만 보인다
+            <AasActions
+              entityId={model.id}
+              entityKind="model"
+              title={model.name}
+              versionMeta={[{ version: aas.versionLabel ?? "—", date: "—", author: "—", changes: "짝에 저장된 AAS" }]}
+              env={aas.env}
+              editable={false}
+            />
+          ) : (
+            <span className="text-sm text-muted-foreground" data-testid="aas-missing">AAS 없음 — 이 모델은 짝 · AAS 가 등록되지 않았다</span>
+          )
         }
       />
 
@@ -428,7 +461,7 @@ export function ModelDetail({ model, inference }: { model: Model; inference: Inf
                         <div className="flex flex-col gap-1 pl-4">
                           <span className="text-xs text-muted-foreground">데이터 분할</span>
                           <span className="text-sm font-semibold tabular-nums">
-                            {dataset.splitRatio.join(" / ")}
+                            {real ? "—" : dataset.splitRatio.join(" / ")}
                           </span>
                           <span className="text-[10px] text-muted-foreground">
                             Train / Val / Test

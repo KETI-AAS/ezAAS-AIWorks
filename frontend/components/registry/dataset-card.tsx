@@ -5,13 +5,15 @@ import Image from "next/image"
 import Link from "next/link"
 import { ArrowUpRight, Boxes, Images } from "lucide-react"
 
+import { SourceBadge } from "@/components/registry/source-badge"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { getModelsByDataset, getTaskThumbnail, type Dataset } from "@/lib/registry-data"
 
-export function DatasetCard({ dataset, index = 0 }: { dataset: Dataset; index?: number }) {
-  const usedBy = getModelsByDataset(dataset.id).length
+// usedByCount: 진짜 줄은 이어진 모델 수를 부르는 쪽이 준다(없으면 견본 목록에서 센다)
+export function DatasetCard({ dataset, index = 0, usedByCount }: { dataset: Dataset; index?: number; usedByCount?: number }) {
+  const usedBy = usedByCount ?? getModelsByDataset(dataset.id).length
 
   return (
     <motion.div
@@ -29,8 +31,9 @@ export function DatasetCard({ dataset, index = 0 }: { dataset: Dataset; index?: 
               sizes="(max-width: 768px) 100vw, 33vw"
               className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
-            <div className="absolute left-3 top-3">
+            <div className="absolute left-3 top-3 flex items-center gap-1.5">
               <TaskBadge task={dataset.task} className="bg-background/90 text-foreground backdrop-blur-sm" />
+              <SourceBadge id={dataset.id} className="bg-background/90 text-foreground backdrop-blur-sm" />
             </div>
             <span className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
               <ArrowUpRight className="size-4" />

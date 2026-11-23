@@ -134,10 +134,19 @@ export async function RegisteredDatasets() {
   )
 }
 
+// 읽기 길(/catalog/…)이 막힌 때의 알림. 막히면 견본 줄만 보인다 — 진짜 줄이 없다고 읽히지 않게 말한다.
+export function CatalogNotice({ what, code }: { what: string; code?: string }) {
+  return (
+    <div className="px-4 pt-4 md:px-8" data-testid="catalog-notice">
+      <Notice>등록 서비스에 닿지 못해 DB 의 {what}을 목록에 싣지 못했다{code ? ` (${code})` : ""} — 아래는 견본 줄만 보인다</Notice>
+    </div>
+  )
+}
+
 export function SampleHeading() {
   return (
     <div className="px-4 pt-6 md:px-8">
-      <h2 className="text-xl font-semibold tracking-tight">견본(개발 시드) — DB 행 아님</h2>
+      <h2 className="text-xl font-semibold tracking-tight">전체 목록 — 「DB」 표시는 등록 DB 의 진짜 줄 · 「견본」 표시는 개발 시드</h2>
     </div>
   )
 }

@@ -15,6 +15,7 @@ import {
   Star,
 } from "lucide-react"
 
+import { SourceBadge } from "@/components/registry/source-badge"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
@@ -26,6 +27,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
@@ -163,7 +165,7 @@ export function PairCard({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <TaskBadge task={pair.task} />
-            <Badge variant="outline" data-testid="sample-badge">견본</Badge>
+            <SourceBadge id={pair.id} />
             <Badge variant="outline">{pair.framework}</Badge>
             <Badge variant="outline">{accessLabel[pair.access]}</Badge>
           </div>
@@ -228,7 +230,7 @@ export function PairCard({
                     다운로드
                   </span>
                   <span className="text-sm font-medium tabular-nums">
-                    {formatCompact(pair.downloads)}
+                    {isCatalogId(pair.id) ? "—" : formatCompact(pair.downloads)}
                   </span>
                 </span>
                 <span className="flex flex-col leading-tight lg:flex-row lg:items-center lg:gap-1.5">
@@ -237,7 +239,7 @@ export function PairCard({
                     즐겨찾기
                   </span>
                   <span className="text-sm font-medium tabular-nums">
-                    {formatCompact(pair.stars)}
+                    {isCatalogId(pair.id) ? "—" : formatCompact(pair.stars)}
                   </span>
                 </span>
               </div>
@@ -249,15 +251,18 @@ export function PairCard({
               모델 및 페어 보기
               <ArrowRight data-icon="inline-end" />
             </Link>
-            <Link
-              href={`/models/${pair.model.id}/deploy`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(buttonVariants({ size: "sm", variant: "outline" }), "shrink-0 border-primary/30 text-primary lg:w-full")}
-            >
-              <Rocket data-icon="inline-start" />
-              추론하기
-            </Link>
+            {/* 진짜 줄은 추론 가능으로 확인된 것만 추론 화면 입구를 연다(등록 행이 없으면 화면이 없다) */}
+            {(!isCatalogId(pair.id) || label.kind === "ready") && (
+              <Link
+                href={`/models/${pair.model.id}/deploy`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(buttonVariants({ size: "sm", variant: "outline" }), "shrink-0 border-primary/30 text-primary lg:w-full")}
+              >
+                <Rocket data-icon="inline-start" />
+                추론하기
+              </Link>
+            )}
           </div>
         </div>
       </Card>

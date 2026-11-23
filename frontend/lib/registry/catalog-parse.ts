@@ -1,0 +1,135 @@
+// 순수 함수. 읽기 길 응답(unknown) → 정해진 꼴. 줄 하나라도 꼴이 틀리면 null(부르는 쪽이 「꼴이 틀리다」로 알린다).
+// 빈 칸은 null · 빈 목록으로 받는다 — 값을 지어내지 않는다.
+import type {
+  CatalogDataset,
+  CatalogDatasetDetail,
+  CatalogDatasetVersion,
+  CatalogEnvironment,
+  CatalogModel,
+  CatalogModelDetail,
+  CatalogModelVersion,
+  CatalogPairDetail,
+  CatalogPairLine,
+} from "./catalog-types"
+
+type Rec = Record<string, unknown>
+const rec = (v: unknown): Rec | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : null)
+const str = (v: unknown): string | null => (typeof v === "string" ? v : null)
+const int = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null)
+const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [])
+const nums = (v: unknown): Record<string, number> => {
+  const out: Record<string, number> = {}
+  for (const [k, x] of Object.entries(rec(v) ?? {})) if (typeof x === "number" && Number.isFinite(x)) out[k] = x
+  return out
+}
+
+function env(r: Rec): CatalogEnvironment {
+  const omitted = str(r.environment_omitted)
+  return { environment: r.environment ?? null, ...(omitted ? { environment_omitted: omitted } : {}) }
+}
+
+function modelVersion(v: unknown): CatalogModelVersion | null {
+  const r = rec(v)
+  const id = int(r?.ai_model_version_id)
+  if (!r || id === null || str(r.version) === null) return null
+  return { ai_model_version_id: id, version: r.version as string, created_at: str(r.created_at), metrics: nums(r.metrics), framework: str(r.framework), algorithm: str(r.algorithm) }
+}
+
+export function parsePairLine(v: unknown): CatalogPairLine | null {
+  const r = rec(v)
+  if (!r) return null
+  const [c, m, d] = [int(r.aas_composition_id), int(r.ai_model_id), int(r.ai_dataset_id)]
+  if (c === null || m === null || d === null || str(r.model_name) === null || str(r.dataset_name) === null) return null
+  return {
+    aas_composition_id: c, ai_model_id: m, model_name: r.model_name as string, ai_dataset_id: d, dataset_name: r.dataset_name as string,
+    aas_identifier: str(r.aas_identifier), aas_version_label: str(r.aas_version_label), created_at: str(r.created_at),
+  }
+}
+
+export function parseModel(v: unknown): CatalogModel | null {
+  const r = rec(v)
+  if (!r) return null
+  const [mid, first, count] = [int(r.ai_model_id), int(r.first_version_id), int(r.version_count)]
+  if (mid === null || first === null || count === null || str(r.name) === null) return null
+  const lv = rec(r.latest_version)
+  const ds = rec(r.dataset)
+  const pair = rec(r.pair)
+  const sv = rec(r.serving)
+  return {
+    ai_model_id: mid, first_version_id: first, name: r.name as string, task_type: str(r.task_type), license: str(r.license),
+    description: str(r.description), tags: strs(r.tags), created_at: str(r.created_at), version_count: count,
+    latest_version: lv && int(lv.ai_model_version_id) !== null && str(lv.version) !== null
+      ? { ai_model_version_id: lv.ai_model_version_id as number, version: lv.version as string, created_at: str(lv.created_at) } : null,
+    framework: str(r.framework), algorithm: str(r.algorithm), file_extension: str(r.file_extension), program_language: str(r.program_language),
+    metrics: nums(r.metrics), input_features: strs(r.input_features), output_notes: strs(r.output_notes),
+    dataset: ds && int(ds.ai_dataset_id) !== null && str(ds.name) !== null ? { ai_dataset_id: ds.ai_dataset_id as number, name: ds.name as string } : null,
+    pair: pair && int(pair.aas_composition_id) !== null
+      ? { aas_composition_id: pair.aas_composition_id as number, aas_identifier: str(pair.aas_identifier), aas_version_label: str(pair.aas_version_label) } : null,
+    serving: sv && str(sv.readiness_state) !== null
+      ? { readiness_state: sv.readiness_state as string, modality: str(sv.modality), problem_type: str(sv.problem_type) } : null,
+  }
+}
+
+export function parseModelDetail(v: unknown): CatalogModelDetail | null {
+  const base = parseModel(v)
+  const r = rec(v)
+  if (!base || !r || !Array.isArray(r.versions) || !Array.isArray(r.pairs)) return null
+  const versions = r.versions.map(modelVersion)
+  const pairs = r.pairs.map(parsePairLine)
+  if (versions.includes(null) || pairs.includes(null)) return null
+  return { ...base, ...env(r), versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[] }
+}
+
+export function parseDataset(v: unknown): CatalogDataset | null {
+  const r = rec(v)
+  if (!r) return null
+  const [id, versions, pairs] = [int(r.ai_dataset_id), int(r.version_count), int(r.pair_count)]
+  if (id === null || versions === null || pairs === null || str(r.name) === null) return null
+  const ver = rec(r.version)
+  const contact: Record<string, string> = {}
+  for (const [k, x] of Object.entries(rec(r.contact) ?? {})) if (typeof x === "string") contact[k] = x
+  return {
+    ai_dataset_id: id, name: r.name as string, task_type: str(r.task_type), license: str(r.license), description: str(r.description),
+    tags: strs(r.tags), created_at: str(r.created_at), product_aas_identifier: str(r.product_aas_identifier), version_count: versions, pair_count: pairs,
+    version: ver && int(ver.aid_version_id) !== null && str(ver.version) !== null
+      ? { aid_version_id: ver.aid_version_id as number, version: ver.version as string, created_at: str(ver.created_at) } : null,
+    records: int(r.records), columns: int(r.columns), file_size_bytes: int(r.file_size_bytes), file_format: str(r.file_format),
+    labeled: typeof r.labeled === "boolean" ? r.labeled : null, label_classes: strs(r.label_classes), target: str(r.target),
+    source: str(r.source), source_license: str(r.source_license), source_version: str(r.source_version), attribution: str(r.attribution), contact,
+  }
+}
+
+function datasetVersion(v: unknown): CatalogDatasetVersion | null {
+  const r = rec(v)
+  const id = int(r?.aid_version_id)
+  if (!r || id === null || str(r.version) === null) return null
+  return { aid_version_id: id, version: r.version as string, created_at: str(r.created_at), records: int(r.records), columns: int(r.columns) }
+}
+
+export function parseDatasetDetail(v: unknown): CatalogDatasetDetail | null {
+  const base = parseDataset(v)
+  const r = rec(v)
+  if (!base || !r || !Array.isArray(r.versions) || !Array.isArray(r.pairs)) return null
+  const versions = r.versions.map(datasetVersion)
+  const pairs = r.pairs.map(parsePairLine)
+  if (versions.includes(null) || pairs.includes(null)) return null
+  return { ...base, ...env(r), versions: versions as CatalogDatasetVersion[], pairs: pairs as CatalogPairLine[] }
+}
+
+export function parsePairDetail(v: unknown): CatalogPairDetail | null {
+  const line = parsePairLine(v)
+  const r = rec(v)
+  if (!line || !r) return null
+  const model = r.model === null ? null : parseModelDetail(r.model)
+  const dataset = r.dataset === null ? null : parseDatasetDetail(r.dataset)
+  if ((r.model !== null && !model) || (r.dataset !== null && !dataset)) return null
+  return { ...line, ...env(r), model, dataset }
+}
+
+/** `{items:[…]}` 응답을 줄 하나씩 거른다. 배열이 아니거나 한 줄이라도 틀리면 null. */
+export function parseItems<T>(body: unknown, one: (v: unknown) => T | null): T[] | null {
+  const items = rec(body)?.items
+  if (!Array.isArray(items)) return null
+  const out = items.map(one)
+  return out.includes(null) ? null : (out as T[])
+}

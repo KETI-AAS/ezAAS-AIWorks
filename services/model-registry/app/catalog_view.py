@@ -1,0 +1,202 @@
+# 목록 · 상세 읽기 길의 날 값(db_catalog) → 화면이 받는 모양. 순수 함수 — DB · 네트워크를 모른다.
+# 표에 없는 칸은 None · 빈 목록으로 둔다(지어내지 않는다). △ = 표의 다른 칸에서 유추한 것.
+import math
+import re
+from typing import Any
+
+from .register import environment_fields
+
+_COUNT_METRICS = {"rows", "failures", "true_positives", "predicted_failures", "trainrows", "holdoutrows"}  # 줄 수 · 건수는 성능이 아니다
+
+
+def _iso(value: Any) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
+def _num(value: Any) -> float | None:
+    """숫자 또는 숫자 글자만. 참거짓 · NaN · 무한은 버린다."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value) if math.isfinite(value) else None
+    if isinstance(value, str):
+        try:
+            x = float(value.strip())
+        except ValueError:
+            return None
+        return x if math.isfinite(x) else None
+    return None
+
+
+def _int(value: Any) -> int | None:
+    x = _num(value)
+    return int(x) if x is not None and x >= 0 else None
+
+
+def _dict(value: Any) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _texts(values: Any) -> list[str]:
+    return [v for v in values if isinstance(v, str) and v] if isinstance(values, list) else []
+
+
+def metrics_of(training_results: Any) -> dict[str, float]:
+    """판의 성능 값. 숫자 칸(판 만들 때 학습이 쓴 것)과 HoldoutMetrics(글자 숫자)에서 건수를 뺀 것만. 없으면 빈 칸."""
+    tr = _dict(training_results)
+    out: dict[str, float] = {}
+    for src in (tr, _dict(tr.get("HoldoutMetrics"))):
+        for key, raw in src.items():
+            x = _num(raw)
+            if x is not None and key.lower() not in _COUNT_METRICS:
+                out.setdefault(key, x)
+    return out
+
+
+def _library_name(kind_of_learning: dict) -> str | None:
+    lib = kind_of_learning.get("Library")
+    return re.split(r"\s+\d", lib, maxsplit=1)[0] if isinstance(lib, str) and lib else None  # 「catboost 1.2.10」→ catboost
+
+
+def feature_names(inputs: Any) -> list[str]:
+    """입력 열 이름. FeatureNames 「a; b」 글자 또는 columns 목록."""
+    inp = _dict(inputs)
+    names = inp.get("FeatureNames")
+    if isinstance(names, str):
+        return [n.strip() for n in names.split(";") if n.strip()]
+    return _texts(inp.get("columns"))
+
+
+def output_notes(outputs: Any) -> list[str]:
+    """출력 설명 글(Dimension* 의 Result 한글 먼저 · 없으면 영어)."""
+    out: list[str] = []
+    for key, dim in sorted(_dict(outputs).items()):
+        res = _dict(_dict(dim).get("Result"))
+        text = res.get("ko") or res.get("en")
+        if isinstance(text, str) and text:
+            out.append(text)
+    return out
+
+
+def _version_brief(row: dict) -> dict[str, Any]:
+    details = _dict(row.get("details"))
+    kol = _dict(row.get("kind_of_learning"))
+    return {
+        "ai_model_version_id": row["ai_model_version_id"], "version": row["version"], "created_at": _iso(row["created_at"]),
+        "metrics": metrics_of(row.get("training_results")),
+        "framework": details.get("ai_framework") if isinstance(details.get("ai_framework"), str) else _library_name(kol),
+        "algorithm": kol.get("Algorithm") if isinstance(kol.get("Algorithm"), str) else None,
+    }
+
+
+def _first_str(*values: Any) -> str | None:
+    return next((v for v in values if isinstance(v, str) and v), None)
+
+
+def model_item(r: dict) -> dict[str, Any]:
+    # 명판 칸은 마지막 판에 있으면 그것, 없으면 처음 등록한 판의 것(학습으로 늘어난 판에는 명판 칸이 없다)
+    details, kol = _dict(r["details"]), _dict(r["kind_of_learning"])
+    first_details, first_kol = _dict(r.get("first_details")), _dict(r.get("first_kol"))
+    latest = None
+    if r["latest_version_id"] is not None:
+        latest = {"ai_model_version_id": r["latest_version_id"], "version": r["version"], "created_at": _iso(r["version_created_at"])}
+    return {
+        "ai_model_id": r["ai_model_id"], "first_version_id": r["first_version_id"], "name": r["name"], "task_type": r["task_type"],
+        "license": r["license"], "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
+        "version_count": r["version_count"], "latest_version": latest,
+        "framework": _first_str(details.get("ai_framework"), _library_name(kol), first_details.get("ai_framework"), _library_name(first_kol)),
+        "algorithm": _first_str(kol.get("Algorithm"), first_kol.get("Algorithm")),
+        "file_extension": _first_str(details.get("file_extension"), first_details.get("file_extension")),
+        "program_language": _first_str(details.get("program_language"), first_details.get("program_language")),
+        "metrics": metrics_of(r["training_results"]), "input_features": feature_names(r["inputs"]),
+        "output_notes": output_notes(r["outputs"]) or output_notes(r.get("first_outputs")),
+        "dataset": {"ai_dataset_id": r["ai_dataset_id"], "name": r["dataset_name"]} if r["ai_dataset_id"] is not None else None,
+        "pair": ({"aas_composition_id": r["aas_composition_id"], "aas_identifier": r["aas_identifier"],
+                  "aas_version_label": r["aas_version_label"]} if r["aas_composition_id"] is not None else None),
+        "serving": ({"readiness_state": r["readiness_state"], "modality": r["modality"], "problem_type": r["problem_type"]}
+                    if r["readiness_state"] is not None else None),
+    }
+
+
+def pair_item(p: dict) -> dict[str, Any]:
+    return {
+        "aas_composition_id": p["aas_composition_id"], "ai_model_id": p["ai_model_id"], "model_name": p["model_name"],
+        "ai_dataset_id": p["ai_dataset_id"], "dataset_name": p["dataset_name"], "aas_identifier": p["aas_identifier"],
+        "aas_version_label": p["aas_version_label"], "created_at": _iso(p["created_at"]),
+    }
+
+
+def aas_fields(aas_json: Any, limit: int) -> dict[str, Any]:
+    """저장된 AAS json 을 environment 로. 꼴이 객체가 아니면 없음. 크기가 limit 을 넘으면 싣지 않고 까닭을 준다."""
+    if not isinstance(aas_json, dict):
+        return {"environment": None, "environment_omitted": "missing" if aas_json is None else "bad_shape"}
+    env = {k: aas_json.get(k) if isinstance(aas_json.get(k), list) else []
+           for k in ("assetAdministrationShells", "submodels", "conceptDescriptions")}
+    return environment_fields(env, limit)
+
+
+def model_body(raw: dict, limit: int) -> dict[str, Any]:
+    return {**model_item(raw["model"]), "versions": [_version_brief(v) for v in raw["versions"]],
+            "pairs": [pair_item(p) for p in raw["pairs"]], **aas_fields(raw["aas_json"], limit)}
+
+
+def models_body(rows: list[dict]) -> dict[str, Any]:
+    return {"items": [model_item(r) for r in rows]}
+
+
+def _label_classes(labeled: Any) -> list[str]:
+    labels = _dict(_dict(_dict(labeled).get("Classification")).get("Labels"))
+    return [n for n in (_dict(v).get("ClassName") for _, v in sorted(labels.items())) if isinstance(n, str)]
+
+
+def dataset_item(r: dict) -> dict[str, Any]:
+    size, meta, labeled = _dict(r["size_information"]), _dict(r["metadata"]), _dict(r["labeled"])
+    storage = _dict(_dict(meta.get("_registry")).get("aas_storage"))
+    target = meta.get("TargetVariable")
+    return {
+        "ai_dataset_id": r["ai_dataset_id"], "name": r["name"], "task_type": r["task_type"], "license": r["license"],
+        "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
+        "product_aas_identifier": r["product_aas_identifier"], "version_count": r["version_count"], "pair_count": r["pair_count"],
+        "version": ({"aid_version_id": r["aid_version_id"], "version": r["version"], "created_at": _iso(r["version_created_at"])}
+                    if r["aid_version_id"] is not None else None),
+        "records": _int(size.get("NumberOfRecords", size.get("rows"))), "columns": _int(size.get("NumberOfColumns")),
+        "file_size_bytes": _int(size.get("FileSizeBytes")), "file_format": storage.get("Format") if isinstance(storage.get("Format"), str) else None,
+        "labeled": bool(labeled) if r["labeled"] is not None else None, "label_classes": _label_classes(r["labeled"]),
+        "target": target if isinstance(target, str) else None,
+        "source": meta.get("Source") if isinstance(meta.get("Source"), str) else None,
+        "source_license": meta.get("License") if isinstance(meta.get("License"), str) else None,
+        "source_version": meta.get("Version") if isinstance(meta.get("Version"), str) else None,
+        "attribution": meta.get("Attribution") if isinstance(meta.get("Attribution"), str) else None,
+        "contact": {k: v for k, v in _dict(r["contact_information"]).items() if isinstance(v, str)},
+    }
+
+
+def datasets_body(rows: list[dict]) -> dict[str, Any]:
+    return {"items": [dataset_item(r) for r in rows]}
+
+
+def _dataset_version_brief(v: dict) -> dict[str, Any]:
+    size = _dict(v["size_information"])
+    return {"aid_version_id": v["aid_version_id"], "version": v["version"], "created_at": _iso(v["created_at"]),
+            "records": _int(size.get("NumberOfRecords", size.get("rows"))), "columns": _int(size.get("NumberOfColumns"))}
+
+
+def dataset_body(raw: dict, limit: int) -> dict[str, Any]:
+    return {**dataset_item(raw["dataset"]), "versions": [_dataset_version_brief(v) for v in raw["versions"]],
+            "pairs": [pair_item(p) for p in raw["pairs"]], **aas_fields(raw["aas_json"], limit)}
+
+
+def pairs_body(rows: list[dict]) -> dict[str, Any]:
+    return {"items": [pair_item(p) for p in rows]}
+
+
+def pair_body(raw: dict, limit: int) -> dict[str, Any]:
+    """짝 상세 = 짝 줄 + AAS + 짝의 모델 · 데이터셋 상세(없으면 None)."""
+    nested = {k: _without_aas(build(raw[k], limit)) if raw[k] else None
+              for k, build in (("model", model_body), ("dataset", dataset_body))}
+    return {**pair_item(raw["pair"]), **aas_fields(raw["aas_json"], limit), **nested}
+
+
+def _without_aas(body: dict) -> dict:
+    """짝 상세의 AAS 는 맨 위에 한 번만 싣는다."""
+    return {k: v for k, v in body.items() if k not in ("environment", "environment_omitted")}

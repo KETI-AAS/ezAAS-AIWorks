@@ -1,6 +1,7 @@
 # GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
 # · POST /model-registrations/{id}/train-contract · GET /model-registrations/{id}/reference-input
-# · POST /train-runs/{id}/registration · GET /hub-instances(/{key}/environment — Hub 동기화 표 읽기만). HTTP 만 안다.
+# · POST /train-runs/{id}/registration · GET /hub-instances(/{key}/environment — Hub 동기화 표 읽기만)
+# · GET /catalog/{models,datasets,pairs}(/{번호} — 목록 · 상세 화면용 읽기만). HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
 import hashlib
 import logging
@@ -14,7 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import db, db_contract, db_hub, db_read, de, hub_view
+from . import catalog_view, db, db_catalog, db_contract, db_hub, db_read, de, hub_view
 from .errors import RegistrationError
 from .hub import make_hub
 from .logsetup import setup_logging
@@ -70,6 +71,12 @@ def get_deps() -> Deps:
                 s.db_url, shell_id, label, content_hash),
             list_hub_instances=lambda **kw: db_hub.list_instances(s.db_url, **kw),
             hub_environment_columns=lambda key: db_hub.get_environment_columns(s.db_url, key),
+            catalog_models=lambda limit: db_catalog.list_models(s.db_url, limit),
+            catalog_model=lambda version_id: db_catalog.get_model(s.db_url, version_id),
+            catalog_datasets=lambda limit: db_catalog.list_datasets(s.db_url, limit),
+            catalog_dataset=lambda dataset_id: db_catalog.get_dataset(s.db_url, dataset_id),
+            catalog_pairs=lambda limit: db_catalog.list_pairs(s.db_url, limit),
+            catalog_pair=lambda pair_id: db_catalog.get_pair(s.db_url, pair_id),
         )
     return _state["deps"]
 
@@ -354,3 +361,65 @@ async def get_hub_instance_environment(instance_key: str, request: Request):
     if cols is None:
         raise RegistrationError(404, "registration.hub_instance_not_found", "허브 인스턴스가 없다")
     return hub_view.environment_body(int(instance_key), cols, get_settings().aasx_max_bytes)
+
+
+_CATALOG_LIMIT_MAX = 200
+
+
+def _catalog_id(value: str, what: str) -> int:
+    if not value.isdigit() or not 0 < int(value) < 2**63:
+        raise _bad_request(f"{what} 번호는 양의 정수여야 한다")
+    return int(value)
+
+
+def _catalog_limit(limit: str) -> int:
+    if not limit.isdigit() or not 1 <= int(limit) <= _CATALOG_LIMIT_MAX:
+        raise _bad_request(f"limit 은 1 이상 {_CATALOG_LIMIT_MAX} 이하 정수여야 한다")
+    return int(limit)
+
+
+@app.get("/catalog/models")
+async def get_catalog_models(request: Request, limit: str = "100"):
+    """모델 목록(모델마다 마지막 판 · 성능 · 가장 새 짝). 읽기만."""
+    _actor(request)
+    return catalog_view.models_body(await run_in_threadpool(get_deps().catalog_models, _catalog_limit(limit)))
+
+
+@app.get("/catalog/models/{version_id}")
+async def get_catalog_model(version_id: str, request: Request):
+    """판 번호 하나가 속한 모델의 상세(판 목록 · 짝 · AAS environment). 읽기만."""
+    _actor(request)
+    raw = await run_in_threadpool(get_deps().catalog_model, _catalog_id(version_id, "모델 판"))
+    if raw is None:
+        raise RegistrationError(404, "registration.not_found", "모델이 없다")
+    return catalog_view.model_body(raw, get_settings().aasx_max_bytes)
+
+
+@app.get("/catalog/datasets")
+async def get_catalog_datasets(request: Request, limit: str = "100"):
+    _actor(request)
+    return catalog_view.datasets_body(await run_in_threadpool(get_deps().catalog_datasets, _catalog_limit(limit)))
+
+
+@app.get("/catalog/datasets/{dataset_id}")
+async def get_catalog_dataset(dataset_id: str, request: Request):
+    _actor(request)
+    raw = await run_in_threadpool(get_deps().catalog_dataset, _catalog_id(dataset_id, "데이터셋"))
+    if raw is None:
+        raise RegistrationError(404, "registration.not_found", "데이터셋이 없다")
+    return catalog_view.dataset_body(raw, get_settings().aasx_max_bytes)
+
+
+@app.get("/catalog/pairs")
+async def get_catalog_pairs(request: Request, limit: str = "100"):
+    _actor(request)
+    return catalog_view.pairs_body(await run_in_threadpool(get_deps().catalog_pairs, _catalog_limit(limit)))
+
+
+@app.get("/catalog/pairs/{pair_id}")
+async def get_catalog_pair(pair_id: str, request: Request):
+    _actor(request)
+    raw = await run_in_threadpool(get_deps().catalog_pair, _catalog_id(pair_id, "짝"))
+    if raw is None:
+        raise RegistrationError(404, "registration.not_found", "짝이 없다")
+    return catalog_view.pair_body(raw, get_settings().aasx_max_bytes)
