@@ -16,7 +16,7 @@ export default function RegisterPage() {
       <MockBanner label="견본">
         {REGISTER_SAMPLE_TEXT}{" "}
         <Link href="/register/aasx" className="font-medium underline" data-testid="register-to-aasx">
-          AASX 를 올려 실제로 등록하기
+          AASX 를 한 화면에서 등록하기
         </Link>
       </MockBanner>
       {/* Page header */}

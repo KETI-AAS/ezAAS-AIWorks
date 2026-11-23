@@ -51,7 +51,7 @@ function Row({ testId, children }: { testId: string; children: React.ReactNode }
 function Empty({ what }: { what: string }) {
   return (
     <Notice>
-      아직 올린 {what}이 없다 — <Link href="/register/aasx" className="underline">올리기</Link>
+      아직 올린 {what}이 없다 — <Link href="/register" className="underline">올리기</Link>
     </Notice>
   )
 }
