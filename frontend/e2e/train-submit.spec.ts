@@ -41,6 +41,12 @@ async function pickModel(page: Page, composition: string): Promise<Contract> {
   return (await res.json()) as Contract
 }
 
+// 학습 넣기는 9월 일곱 단계(0128). 위쪽 단계 이름을 눌러 간다 — 1 모델 · 2 데이터셋 고르기 · 6 설정 + 넣기 · 7 결과.
+async function goStep(page: Page, n: number) {
+  await page.getByTestId("train-stepper").getByRole("listitem").nth(n - 1).getByRole("button").click()
+  await expect(page.getByTestId(`train-step-${n}`)).toBeVisible()
+}
+
 async function notAnInput(loc: Locator) {
   const tag = await loc.evaluate((e) => e.tagName)
   expect(["INPUT", "SELECT", "TEXTAREA"]).not.toContain(tag)
@@ -64,7 +70,9 @@ async function expectContractPanel(page: Page, c: Contract) {
 }
 
 async function submit(page: Page, dataset: string, threshold: string) {
+  await goStep(page, 2)
   await page.getByTestId("train-dataset").selectOption(dataset)
+  await goStep(page, 6)
   await page.getByTestId("train-param-iterations").fill("100")
   await page.getByTestId("train-split-method").selectOption("random")
   await page.getByTestId("train-ratio-train").fill("0.7")
@@ -96,6 +104,7 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
   const direct = (await (await request.get(`/api/de/model-versions/${c.ai_model_version_id}/train-contract`)).json()) as Contract
   expect(direct.features).toEqual(c.features)
   await expectContractPanel(page, c)
+  await goStep(page, 6)
   for (const [id, want] of [
     ["train-algorithm", c.algorithm],
     ["train-problem-type", c.problem_type],
@@ -107,6 +116,7 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
   for (const p of c.params) await expect(page.getByTestId(`train-param-${p.name}`)).toHaveValue(String(p.default))
 
   // 2 데이터셋 고르기 = 그 판으로 만든 것만. 엔진 전체 목록(거르지 않음)의 빌드 판으로 따로 맞댄다.
+  await goStep(page, 2)
   const ds = page.getByTestId("train-dataset")
   await expect(ds).toHaveJSProperty("tagName", "SELECT")
   await expect(ds.locator(`option[value="${dataset}"]`)).toHaveCount(1)
@@ -165,7 +175,9 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
   await expectContractPanel(page, u)
   await expect(page.getByTestId("train-contract-reason")).toHaveText(String(u.reason))
   await expect(page.getByTestId("train-contract-reason-text")).not.toBeEmpty()
+  await goStep(page, 6)
   await expect(page.getByTestId("train-submit")).toBeDisabled()
+  await goStep(page, 2)
   // 그 판으로 만든 데이터셋이 없다 — 고르기 대신 없음 글이고, 꺼진 칸 · 없음 글 · 계약 칸 어디에도 「null」 글자가 없다.
   await expect(page.getByTestId("train-dataset")).toHaveCount(0)
   await expect(page.getByTestId("train-dataset-empty")).toHaveText("이 모델 판으로 만든 학습 데이터가 없다.")
