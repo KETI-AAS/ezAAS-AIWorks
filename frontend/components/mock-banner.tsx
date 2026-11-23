@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge"
 
 // 화면에서 샘플(견본 · 소개) 값인 부분을 알린다. 문구는 그 범위만 말한다 — 실제로 엔진 · DB 를 읽는 부분까지
 // 시안처럼 읽히게 쓰지 않는다(11-11 사람이 /training 의 옛 문구를 보고 「실제 학습이 개발 안 됐나」 물음).
-export function MockBanner({ children }: { children: React.ReactNode }) {
+export function MockBanner({ children, label = "대역" }: { children: React.ReactNode; label?: string }) {
   return (
     <div
       data-testid="mock-banner"
@@ -10,12 +10,16 @@ export function MockBanner({ children }: { children: React.ReactNode }) {
       className="flex items-start gap-2 border-b border-border bg-amber-50 px-4 py-2.5 text-sm text-amber-950 md:px-8 dark:bg-amber-950/30 dark:text-amber-100"
     >
       <Badge variant="outline" className="shrink-0 border-current">
-        대역
+        {label}
       </Badge>
       <p>{children}</p>
     </div>
   )
 }
+
+// /register(옛 세 단계 흐름). 허브 목록은 화면 안 견본이다 — 실제 허브(서버 DB)는 아직 안 읽는다. 마지막 「등록」은 연결 전.
+export const REGISTER_SAMPLE_TEXT =
+  "허브 모델 목록은 화면 안 견본이고, 실제 허브 데이터를 읽지 않습니다. 마지막 「등록」은 허브 연결 전이라 막혀 있습니다."
 
 // 견본(개발 시드) 모델 — /models 의 견본 칸과 /models/[id] 상세. 올린 모델(DB 행)은 /models 위 칸이다.
 export const MODEL_SAMPLE_TEXT =

@@ -48,7 +48,7 @@ test("실제로 붙은 추론 화면에는 대역 표시가 없다", async ({ pa
 })
 
 test("실제로 붙은 등록 화면에는 대역 표시가 없다", async ({ page }) => {
-  await page.goto("/register")
+  await page.goto("/register/aasx")
   await expect(page.getByTestId("aasx-registration")).toBeVisible()
   await expect(page.getByTestId("mock-banner")).toHaveCount(0)
 })
