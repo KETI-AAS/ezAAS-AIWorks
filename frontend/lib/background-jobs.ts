@@ -1,4 +1,4 @@
-export type JobType = "training" | "preprocessing" | "inference"
+export type JobType = "training" | "preprocessing" | "inference" | "prep"
 
 export type JobStatus = "running" | "completed" | "failed" | "canceled"
 
@@ -18,6 +18,7 @@ const JOB_TYPE_LABEL: Record<JobType, string> = {
   training: "AI Training",
   preprocessing: "자동 전처리",
   inference: "큰 추론",
+  prep: "올리기 검사",
 }
 
 export function jobTypeLabel(type: JobType): string {

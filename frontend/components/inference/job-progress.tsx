@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { attemptWord, silentWord } from "@/lib/de/job-attempt"
 import { successSuffix } from "@/lib/inference/provenance"
+import { REMAINING_NOTE, remainingSeconds, remainingWord } from "@/lib/inference/remaining"
 import { canCancel, progressOf, queueWord, statusWord, type RunState } from "@/lib/inference/run-machine"
 
 const clock = (at: string) => {
@@ -26,6 +27,8 @@ export function JobProgress({ state, onCancel, onRetry }: Props) {
   const seconds = useElapsedSeconds(state.startedAt, state.endedAt)
   if (!job) return null
   const prog = progressOf(job)
+  // 남은 시간은 DE 가 주지 않는다. 실행 중일 때만, 화면이 센 값으로 한 줄 보인다.
+  const left = prog && job.status === "running" ? remainingSeconds(prog.processed, prog.total, seconds) : null
   const active = !["succeeded", "failed", "canceled"].includes(job.status)
   const showCancel = canCancel(job.status) && !state.cancelRequested
   const queue = queueWord(job)
@@ -82,6 +85,12 @@ export function JobProgress({ state, onCancel, onRetry }: Props) {
           <p className="text-sm" data-testid="job-numbers">
             <span className="font-mono">{prog.processed}</span> / <span className="font-mono">{prog.total}</span> 줄
           </p>
+          {left !== null ? (
+            <p className="text-xs text-muted-foreground" data-testid="job-remaining">
+              남은 시간 <span className="font-mono text-foreground">{remainingWord(left)}</span>
+              <span data-testid="job-remaining-note"> · {REMAINING_NOTE}</span>
+            </p>
+          ) : null}
         </div>
       ) : null}
 

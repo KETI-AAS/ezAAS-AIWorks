@@ -13,7 +13,7 @@ import {
 import { type BackgroundJob, describeJob, formatRelativeTime } from "@/lib/background-jobs"
 
 export function JobNotificationBell() {
-  const { jobs, unreadCount, markAllRead } = useBackgroundJobs()
+  const { jobs, unreadCount, engineError, markAllRead } = useBackgroundJobs()
 
   return (
     <DropdownMenu
@@ -36,7 +36,12 @@ export function JobNotificationBell() {
       <DropdownMenuContent align="end" className="w-80 p-0">
         <div className="border-b border-border px-4 py-3">
           <p className="text-sm font-semibold">알림</p>
-          <p className="text-xs text-muted-foreground">백그라운드 작업 상태</p>
+          <p className="text-xs text-muted-foreground">백그라운드 작업 상태 · 엔진 잡 목록을 5초마다 읽습니다</p>
+          {engineError ? (
+            <p role="status" data-testid="engine-jobs-error" className="mt-1 text-xs text-destructive">
+              엔진 잡 목록을 읽지 못했습니다: {engineError}
+            </p>
+          ) : null}
         </div>
         <div className="max-h-80 overflow-y-auto py-1">
           {jobs.length === 0 ? (
@@ -65,11 +70,11 @@ function JobRow({ job }: { job: BackgroundJob }) {
     </>
   )
   return job.href ? (
-    <Link href={job.href} className={className} data-testid="job-link">
+    <Link href={job.href} className={className} data-testid="job-link" data-job-id={job.id}>
       {body}
     </Link>
   ) : (
-    <div className={className}>{body}</div>
+    <div className={className} data-job-id={job.id}>{body}</div>
   )
 }
 
