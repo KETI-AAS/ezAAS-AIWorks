@@ -6,6 +6,7 @@
 # 학습 번호로 등록하는 순서는 train_register.py 에 있다(이 파일의 읽기 · 저장소 · 준비 도우미를 쓴다).
 import dataclasses
 import hashlib
+import json
 import logging
 import os
 import tempfile
@@ -168,12 +169,23 @@ def require_actor(deps: Deps, actor_id: int) -> None:
         raise RegistrationError(403, "registration.unknown_actor", "등록할 수 없는 사용자다")
 
 
-def upload_aasx(deps: Deps, aasx_path: str, digest: str, size: int, file_name: str) -> dict:
-    """올린 AASX 를 등록과 같은 검사로 읽고, 통과하면 저장소에 없을 때만 올린다. 행은 쓰지 않는다."""
+def _environment_fields(environment: dict, limit: int) -> dict:
+    """화면이 옛 트리 뷰어로 그릴 AAS 구조. 응답에 실리는 크기(JSON 바이트)가 limit(= AASX 올리기 상한)를 넘으면 싣지 않고 까닭만 준다."""
+    size = len(json.dumps(environment, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    if size > limit:
+        log.info("AAS 구조가 응답 상한을 넘어 싣지 않음: %d > %d 바이트", size, limit)
+        return {"environment": None, "environment_omitted": "too_large"}
+    return {"environment": environment}
+
+
+def upload_aasx(deps: Deps, aasx_path: str, digest: str, size: int, file_name: str, *, environment_limit: int) -> dict:
+    """올린 AASX 를 등록과 같은 검사로 읽고, 통과하면 저장소에 없을 때만 올린다. 행은 쓰지 않는다.
+    같은 검사에서 읽은 AAS 구조(environment)를 함께 내준다 — 파일 안의 내용 그대로이고 서버 경로 · 설정 값은 없다."""
     read = read_aas(deps, aasx_path)
     _put_if_missing(deps, aasx_path, digest, AASX_CONTENT_TYPE)
     rows = read.dataset
     return {
+        **_environment_fields(read.environment, environment_limit),
         "aasx_sha256": digest,
         "size_bytes": size,
         "file_name": file_name,

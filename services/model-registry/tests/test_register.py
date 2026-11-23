@@ -3,6 +3,7 @@
 import dataclasses
 import hashlib
 import json
+import os
 import shutil
 import tempfile
 import zipfile
@@ -276,7 +277,8 @@ def test_AASX_올리기는_201과_칸을_주고_저장소에_한_번만_올리�
     r = _upload(c, path, **{"X-File-Name": "m.aasx"})
     sha = hashlib.sha256(raw).hexdigest()
     assert r.status_code == 201
-    assert r.json() == {
+    summary = {k: v for k, v in r.json().items() if k != "environment"}  # 구조(environment)는 아래 시험이 따로 본다
+    assert summary == {
         "aasx_sha256": sha, "size_bytes": len(raw), "file_name": "m.aasx",
         "shell_id": "urn:test:shell:1", "version_label": "2.1", "aas_version": r.json()["aas_version"],
         "product_uri": "urn:test:product:1", "skipped": [],
@@ -289,6 +291,79 @@ def test_AASX_올리기는_201과_칸을_주고_저장소에_한_번만_올리�
     r = _upload(c, path, **{"X-Actor-User-Id": "99"})
     assert (r.status_code, r.json()["error"]["code"]) == (403, "registration.unknown_actor")
     assert not spy.uploads
+
+
+def _make_big_aasx(tmp_path, count: int) -> str:
+    """압축이 잘 되는 속성 count 개짜리 AASX — 파일은 작고 풀어 읽은 구조(environment)는 크다."""
+    props = [_prop("URIOfTheProduct", "urn:test:product:big")] + [_prop(f"P{i}", "x" * 40) for i in range(count)]
+    sms = [
+        t.Submodel(id="urn:test:sm:big", id_short="AINAMEPLATE", submodel_elements=props),
+        t.Submodel(id="urn:test:sm:ds", id_short="AIDataset", submodel_elements=[_prop("URIOfTheProduct", "urn:test:dataset:1")]),
+    ]
+    shell = t.AssetAdministrationShell(id="urn:test:shell:big", asset_information=t.AssetInformation(asset_kind=t.AssetKind.INSTANCE))
+    env = t.Environment(asset_administration_shells=[shell], submodels=sms)
+    path = tmp_path / "big.aasx"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", CT)
+        z.writestr("_rels/.rels", _rels(PREFIX + "aasx-origin", "/aasx/aasx-origin"))
+        z.writestr("aasx/aasx-origin", "")
+        z.writestr("aasx/_rels/aasx-origin.rels", _rels(PREFIX + "aas-spec", "/aasx/data.json"))
+        z.writestr("aasx/data.json", json.dumps(jsz.to_jsonable(env)))
+    return str(path)
+
+
+def test_AASX_올리기_응답에_읽은_AAS_구조가_파일_내용_그대로_실리고_서버_값은_없다(api, tmp_path):
+    build, _ = api
+    c = build(Spy())
+    path = _make_aasx(tmp_path)
+    r = _upload(c, path)
+    assert r.status_code == 201
+    env = r.json()["environment"]
+    assert set(env) == {"assetAdministrationShells", "submodels", "conceptDescriptions"}
+    assert [s["id"] for s in env["assetAdministrationShells"]] == ["urn:test:shell:1"]
+    assert [s["idShort"] for s in env["submodels"]] == ["AINAMEPLATE", "AIDataset"]
+    nameplate = env["submodels"][0]["submodelElements"]
+    assert [e["idShort"] for e in nameplate] == ["URIOfTheProduct", "Details"]
+    assert nameplate[0]["modelType"] == "Property" and nameplate[0]["value"] == "urn:test:product:1"
+    assert "environment_omitted" not in r.json()
+    assert str(tmp_path) not in r.text and "bkt" not in r.text and "postgresql" not in r.text  # 서버 경로 · 설정 값 없음
+
+
+def test_큰_AASX도_상한_안이면_구조가_통째로_오고_응답_상한을_넘는_구조는_싣지_않되_올리기는_된다(api, tmp_path):
+    build, settings = api
+    c = build(Spy())
+    path = _make_big_aasx(tmp_path, 3000)
+    raw = os.path.getsize(path)
+    r = _upload(c, path)
+    assert r.status_code == 201
+    props = r.json()["environment"]["submodels"][0]["submodelElements"]
+    assert len(props) == 3001 and len(r.content) > raw * 5  # 압축되어 작은 파일이 풀리면 크다
+    # 상한을 파일 크기보다 조금 크게 두면(파일은 통과) 구조는 응답 상한을 넘어 빠지고 까닭만 온다
+    main._state["settings"] = dataclasses.replace(settings, aasx_max_bytes=raw + 1000)
+    spy = Spy()
+    r = _upload(build(spy), path)
+    assert r.status_code == 201 and len(r.content) < raw + 1000 + 2000
+    body = r.json()
+    assert body["environment"] is None and body["environment_omitted"] == "too_large"
+    assert body["shell_id"] == "urn:test:shell:big" and len(spy.uploads) == 1  # 미리 보기 줄 · 저장소 올리기는 그대로
+
+
+@pytest.mark.parametrize("content,code,message", [
+    (b"not a zip at all", "registration.aasx_invalid", "AASX 를 읽을 수 없습니다: zip 패키지가 아닙니다"),
+    (None, "registration.dataset_missing", None),  # 구조는 읽히지만 데이터셋이 없는 AASX — 지금과 같은 거절
+])
+def test_잘못된_AASX는_지금과_같은_코드와_말로_거절하고_구조도_저장소도_없다(api, tmp_path, content, code, message):
+    build, _ = api
+    spy = Spy()
+    c = build(spy)
+    if content is None:
+        r = _upload(c, _make_aasx(tmp_path, dataset=False))
+    else:
+        r = c.post("/aasx-uploads", content=content, headers={"X-Actor-User-Id": "7"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == code
+    if message:
+        assert r.json()["error"]["message"] == message
+    assert "environment" not in r.json() and not spy.uploads and not spy.rows
 
 
 @pytest.mark.parametrize("via", ["upload", "register"])

@@ -112,7 +112,7 @@ AASX 출처(`X-Hub-Instance-Key` · `X-Aasx-Sha256`) · `X-Python-Version` · `X
 
 ### 응답 201 (`POST /aasx-uploads`)
 
-`aasx_sha256` · `size_bytes` · `file_name` · `shell_id` · `version_label` · `aas_version` · `product_uri` · `skipped`(명판에서 못 옮긴 요소) · `dataset`(`{name, version, problem, product_aas_identifier, notes}`). AAS 내용 전체는 싣지 않는다. 같은 파일을 다시 올려도 저장소에는 한 번만 둔다.
+`aasx_sha256` · `size_bytes` · `file_name` · `shell_id` · `version_label` · `aas_version` · `product_uri` · `skipped`(명판에서 못 옮긴 요소) · `dataset`(`{name, version, problem, product_aas_identifier, notes}`) · `environment`(AAS 구조 — 같은 검사가 읽은 `{assetAdministrationShells, submodels, conceptDescriptions}` 를 AAS JSON 그대로. 화면이 옛 트리 뷰어로 그린다. 서버 경로 · 설정 값은 없다). `environment` 를 JSON 으로 쓴 크기가 AASX 올리기 상한(`aasx_max_bytes`)을 넘으면 `environment` 는 null 이고 `environment_omitted: "too_large"` 가 온다(올리기는 그대로 성공 — 화면은 미리 보기 줄만 보인다). 같은 파일을 다시 올려도 저장소에는 한 번만 둔다.
 
 ### 응답 201 (`POST /model-registrations`)
 

@@ -187,3 +187,74 @@ test("(가짜 응답) 옛 흐름: .zip 을 못 받는 유형(가중치)은 등�
   await expect(page.getByTestId("register-final-reason")).toContainText("가중치")
   await expect(page.getByTestId("register-final-reason")).toContainText(".zip")
 })
+
+// 서버가 같은 검사에서 읽은 AAS 구조(environment)를 주면 1 단계가 옛 트리 뷰어로 그리고 2 단계 칸도 그 구조에서 채운다.
+// 서버 응답을 흉내 낸 시험이다((가짜 응답)). 진짜 AASX 로 트리가 보이는지는 register-old-flow-real.spec.ts.
+const prop = (idShort: string, value: string) => ({ modelType: "Property", idShort, valueType: "xs:string", value })
+const STRUCTURE = {
+  assetAdministrationShells: [
+    {
+      modelType: "AssetAdministrationShell",
+      id: "urn:e2e:aas:1",
+      idShort: "StructShell",
+      assetInformation: { assetKind: "Instance" },
+      submodels: [
+        { type: "ModelReference", keys: [{ type: "Submodel", value: "urn:e2e:sm:ds" }] },
+        { type: "ModelReference", keys: [{ type: "Submodel", value: "urn:e2e:sm:model" }] },
+      ],
+    },
+  ],
+  submodels: [
+    { modelType: "Submodel", id: "urn:e2e:sm:ds", idShort: "AIDataset", submodelElements: [prop("DatasetName", "e2e-struct-set"), prop("Version", "5.0")] },
+    {
+      modelType: "Submodel",
+      id: "urn:e2e:sm:model",
+      idShort: "AIModelNameplate",
+      submodelElements: [prop("Version", "9.9"), prop("Framework", "torch-e2e")],
+    },
+  ],
+  conceptDescriptions: [],
+}
+
+test("(가짜 응답) 옛 흐름 1 단계: 서버가 준 AAS 구조가 옛 트리 뷰어로 보이고 펼쳐지며, 2 단계 칸은 그 구조에서 채워진다", async ({ page }) => {
+  await page.route("**/api/aasx-uploads", (route) => json(route, 200, { ...PREVIEW, environment: STRUCTURE }))
+  await page.goto("/register")
+  await page.getByRole("button", { name: "파일 업로드" }).click()
+  await page.locator('input[type="file"]').setInputFiles({ name: "e2e.aasx", mimeType: "application/octet-stream", buffer: Buffer.from("PK-aasx") })
+
+  // 옛 트리 뷰어(9월 모양): 제목 · 계층 · 환경 → 셸 → 서브모델
+  await expect(page.getByText("AAS Hierarchy")).toBeVisible()
+  await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
+  await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
+  await expect(page.getByText("AIDataset", { exact: true }).first()).toBeVisible()
+  await expect(page.getByText("AIModelNameplate", { exact: true }).first()).toBeVisible()
+  await expect(page.getByTestId("aasx-preview")).toBeVisible() // 미리 보기 줄도 남아 있다
+  await expect(page.getByTestId("aasx-structure-omitted")).toHaveCount(0)
+
+  // 펼치기: 서브모델을 펼치면 속성이 보인다
+  await expect(page.getByText("Framework", { exact: true })).toHaveCount(0)
+  await page
+    .getByText("AIModelNameplate", { exact: true })
+    .first()
+    .locator("xpath=ancestor::div[contains(@class,'group')][1]")
+    .getByRole("button", { name: "펼치기" })
+    .click()
+  await expect(page.getByText("Framework", { exact: true })).toBeVisible()
+
+  // 2 단계: 데이터셋 버전은 구조의 「5.0」(미리 보기 값은 「v3」)
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible()
+})
+
+test("(가짜 응답) 옛 흐름 1 단계: 구조가 응답 상한을 넘어 빠지면 까닭을 말하고 미리 보기 줄과 추출은 그대로 된다", async ({ page }) => {
+  await page.route("**/api/aasx-uploads", (route) => json(route, 200, { ...PREVIEW, environment: null, environment_omitted: "too_large" }))
+  await page.goto("/register")
+  await page.getByRole("button", { name: "파일 업로드" }).click()
+  await page.locator('input[type="file"]').setInputFiles({ name: "e2e.aasx", mimeType: "application/octet-stream", buffer: Buffer.from("PK-aasx") })
+
+  await expect(page.getByTestId("aasx-preview")).toBeVisible()
+  await expect(page.getByTestId("aasx-structure-omitted")).toContainText("구조가 커서")
+  await expect(page.getByText("AAS Hierarchy")).toHaveCount(0)
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await expect(page.getByText("v3", { exact: true }).first()).toBeVisible() // 미리 보기 값으로 채움(0126 길)
+})

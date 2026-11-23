@@ -173,7 +173,7 @@ async def post_aasx_uploads(request: Request):
     fd, tmp = tempfile.mkstemp(prefix="aasx-upload-")
     try:
         digest, size = await _stream_to_file(request, fd, max_bytes, "AASX 파일")
-        body = await run_in_threadpool(upload_aasx, deps, tmp, digest, size, file_name)
+        body = await run_in_threadpool(upload_aasx, deps, tmp, digest, size, file_name, environment_limit=max_bytes)
         return JSONResponse(body, status_code=201)
     finally:
         try:

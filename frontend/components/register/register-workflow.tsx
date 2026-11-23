@@ -50,6 +50,7 @@ import { sampleInstances, type SampleInstance } from "@/lib/aas/sample-instances
 import { RegistrationResult } from "@/components/register/registration-result"
 import { registerModel, uploadAasx, type AasxUploaded, type RegError, type Registered } from "@/lib/register/client"
 import { registerGate, toRegisterInput } from "@/lib/register/old-flow"
+import { structureOf, structureOmitted } from "@/lib/register/aasx-structure"
 import { previewToAnalysis } from "@/lib/register/preview-to-aas"
 import { taskTypes } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
@@ -62,7 +63,7 @@ type AasUpload =
       status: "parsed"
       fileName: string
       fileSize: number
-      // 허브 견본(import)만 브라우저가 구조를 갖는다. AASX(aasx)는 서버가 읽고 미리 보기만 준다.
+      // 허브 견본(import)은 브라우저 안 견본 구조, AASX(aasx)는 서버가 읽어 준 구조. AASX 의 구조가 응답 상한을 넘어 빠지면 없다(미리 보기 줄만).
       tree?: TreeNode
       env?: AasEnvironment
       source: "file" | "import" | "aasx"
@@ -820,10 +821,18 @@ export function RegisterWorkflow() {
     if (mine !== uploadSeq.current) return
     setAasxBusy(false)
     if (!r.ok) return fail("AASX 를 등록할 수 없습니다", `${r.error.message} (${r.error.code})`)
-    // 서버 미리 보기 값을 옛 추출 칸이 읽는 모양으로 옮긴다(가짜 구조는 화면에 그리지 않음).
-    const result = previewToAnalysis(r.data)
+    // 서버가 같은 검사에서 읽은 진짜 구조가 오면 옛 트리 · 옛 추출이 그대로 읽는다.
+    // 구조가 없으면(서버가 응답 상한 때문에 싣지 않음) 0126 대로 미리 보기 값만 옛 추출 칸에 옮기고 트리는 그리지 않는다(가짜 구조 없음).
+    const env = structureOf(r.data)
+    const result = env ? analyzeAas(env) : previewToAnalysis(r.data)
     setAasx(r.data)
-    setUpload({ status: "parsed", fileName: file.name, fileSize: file.size, source: "aasx" })
+    setUpload({
+      status: "parsed",
+      fileName: file.name,
+      fileSize: file.size,
+      source: "aasx",
+      ...(env ? { env, tree: parseAasTree(env) } : {}),
+    })
     setAnalysis(result)
     setDatasetFile(null)
     setModelFile(null)
@@ -1133,16 +1142,21 @@ export function RegisterWorkflow() {
                   </div>
                 </div>
 
-                <div className="border-t border-border pt-6">
-                  {aasx ? (
-                    <AasxPreview data={aasx} />
+                <div className="flex flex-col gap-6 border-t border-border pt-6">
+                  {aasx && <AasxPreview data={aasx} />}
+                  {upload.tree ? (
+                    <AasViewer
+                      fileName={upload.fileName}
+                      fileSize={upload.fileSize}
+                      tree={upload.tree}
+                    />
                   ) : (
-                    upload.tree && (
-                      <AasViewer
-                        fileName={upload.fileName}
-                        fileSize={upload.fileSize}
-                        tree={upload.tree}
-                      />
+                    aasx && (
+                      <p className="text-sm text-muted-foreground" data-testid="aasx-structure-omitted">
+                        {structureOmitted(aasx)
+                          ? "AAS 구조가 커서 화면에 싣지 않았습니다 — 위 미리 보기 줄만 보입니다."
+                          : "서버가 AAS 구조를 주지 않았습니다 — 위 미리 보기 줄만 보입니다."}
+                      </p>
                     )
                   )}
                 </div>
