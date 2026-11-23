@@ -74,7 +74,7 @@ test("실제 엔진: 화면으로 AASX + 묶음을 올려 ready → 올린 모�
   }
 
   // 1. 올리기 화면
-  await page.goto("/register")
+  await page.goto("/register/aasx")
   const form = page.getByTestId("aasx-registration")
   await form.locator('input[type="file"][accept=".aasx"]').setInputFiles(aasx)
   const preview = page.getByTestId("aasx-preview")

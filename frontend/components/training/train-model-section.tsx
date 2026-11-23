@@ -54,7 +54,7 @@ export function ModelPicker({
       {reason && (
         <p className="text-sm text-destructive" data-testid="train-model-block">
           {reason}{" "}
-          <Link href="/register" className="underline">
+          <Link href="/register/aasx" className="underline">
             올리기 화면
           </Link>
         </p>
