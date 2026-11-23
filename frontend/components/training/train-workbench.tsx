@@ -22,6 +22,8 @@ import { LockedFields, ParamFields, SplitFields, ValidationFields } from "./trai
 //  1 AI Model 선택 · 6 AI Training · 7 결과 확인 = 지금 진짜 부품(모델 판 · 설정 · 학습 잡 · 진행 · 결과).
 //  2 데이터 업로드 = 진짜 「등록된 데이터셋 고르기」 + 연결 전 업로드 · 3 Semantic Mapping · 4 데이터 검증 · 5 자동 전처리 = 연결 전.
 const LAST_STEP = 7
+// 연결 전인 단계(2 ~ 5). 건너뛰어도 단계 줄에 ✓(끝남)을 찍지 않고 「연결 전」 으로 보인다.
+const PENDING_STEPS = [2, 3, 4, 5] as const
 
 export function TrainWorkbench({ models }: { models: ModelChoices }) {
   const [form, setForm] = useState<TrainForm>(EMPTY_FORM)
@@ -68,7 +70,7 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
         <p className="text-sm text-muted-foreground">엔진에 학습을 넣고 상태를 본다. 칸 옆의 작은 이름은 엔진 요청 본문의 칸 이름이다.</p>
       </header>
       <div data-testid="train-stepper">
-        <TrainingStepper currentStep={step} onStepClick={goToStep} />
+        <TrainingStepper currentStep={step} onStepClick={goToStep} pending={PENDING_STEPS} />
       </div>
       {gate && (
         <p className="text-sm text-destructive" role="alert" data-testid="train-step-gate">
