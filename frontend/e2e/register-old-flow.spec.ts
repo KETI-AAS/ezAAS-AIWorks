@@ -3,7 +3,7 @@ import { expect, test, type Route } from "@playwright/test"
 import { fillSteps } from "./old-flow-steps"
 
 // /register 는 옛 세 단계 흐름(AAS 업로드 → 추출 · 입력 → 등록 확인)이다.
-// 허브 목록은 등록 서비스가 Hub 동기화 표를 읽어 준 진짜 목록이고(hub-instances 중계), 허브 인스턴스로는 아직 등록할 수 없다(Hub AASX 받기 연결 전).
+// 허브 목록은 등록 서비스가 Hub 동기화 표를 읽어 준 진짜 목록이고(hub-instances 중계), 허브 인스턴스는 키(X-Hub-Instance-Key)로 등록하고, 서비스에 Hub 접속 정보가 없으면 「Hub AASX 받기 연결 전」을 말 그대로 보인다.
 // 「파일 업로드」로 AASX 를 올리면 진짜 등록 길(aasx-uploads · model-registrations 중계)을 부른다.
 // 가짜 검증 기록 · 저장은 생기지 않는다.
 
@@ -53,8 +53,13 @@ const HUB_ENV_URL = /\/api\/hub-instances\/\d+\/environment$/
 
 // (가짜 응답) 서비스가 준 허브 목록 · 구조를 흉내 낸다 — 화면이 진짜 목록을 부르고 그 구조를 옛 트리 · 추출로 넘기는지만 본다.
 // 진짜 서비스 · 진짜 허브 사본으로 누르는 판은 register-hub-real.spec.ts.
-test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오기 → 트리 · 추출 → 등록은 「Hub AASX 받기 연결 전」으로 막힌다", async ({ page }) => {
+test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오기 → 트리 · 추출 → 등록은 허브 키로 가고 서비스가 접속 정보 없음(503)을 답하면 「Hub AASX 받기 연결 전」을 보인다", async ({ page }) => {
   const asked: string[] = []
+  let sent: Record<string, string> | null = null
+  await page.route("**/api/model-registrations", (route) => {
+    sent = route.request().headers()
+    return json(route, 503, { error: { code: "registration.hub_not_configured", message: "Hub 접속 정보가 아직 없다", retryable: false } })
+  })
   await page.route(HUB_LIST_URL, (route) => {
     asked.push(route.request().url())
     return json(route, 200, HUB_LIST)
@@ -101,12 +106,20 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible()
   await fillSteps(page, { modelFile: { name: "model.zip", mimeType: "application/zip" }, assetLabel: "모델 패키지" })
 
-  // 허브 인스턴스로는 등록 단추가 꺼져 있고 까닭이 「Hub AASX 받기 연결 전」이며, 가짜 검증 기록이 생기지 않는다
+  // 허브 인스턴스도 등록 단추가 켜지고, 누르면 허브 키로 간다. 서비스가 접속 정보 없음(503)을 답하면 「Hub AASX 받기 연결 전」을 말 그대로 보인다
   const final = page.getByTestId("register-final")
   await expect(final).toBeVisible()
-  await expect(final).toBeDisabled()
-  await expect(page.getByTestId("register-final-reason")).toContainText("Hub AASX 받기 연결 전")
-  await expect(page.getByTestId("register-final-reason")).toContainText("파일 업로드")
+  await expect(final).toBeEnabled()
+  await expect(page.getByTestId("register-final-reason")).toHaveCount(0)
+  await final.click()
+  const err = page.getByTestId("reg-error")
+  await expect(err).toContainText("Hub AASX 받기 연결 전")
+  await expect(err).toContainText("파일 업로드")
+  await expect(err).toContainText("registration.hub_not_configured")
+  expect(sent).not.toBeNull()
+  expect(sent!["x-hub-instance-key"]).toBe("501")
+  expect(sent!["x-aasx-sha256"]).toBeUndefined()
+  await expect(page.getByTestId("registration-result")).toHaveCount(0)
   await expect(page.getByTestId("register-unused-note")).toContainText("이 값들은 등록에 쓰이지 않습니다")
   const stored = await page.evaluate(() => localStorage.getItem("ai-model-validation-records-v1"))
   expect(stored).toBeNull()

@@ -67,13 +67,15 @@ export const uploadAasx = (file: File) =>
     "X-File-Name": asciiName(file.name),
   })
 
-export type RegisterInput = { aasxSha256: string; modelName: string; taskType: string; pythonVersion: string; bundle: File }
+// AASX 출처는 정확히 하나: 올린 AASX 의 sha256 또는 허브 인스턴스 키(서비스가 Hub 에서 받아 온다).
+export type AasxSource = { aasxSha256: string; hubInstanceKey?: undefined } | { hubInstanceKey: string; aasxSha256?: undefined }
+export type RegisterInput = AasxSource & { modelName: string; taskType: string; pythonVersion: string; bundle: File }
 
 export const registerModel = (i: RegisterInput) =>
   post<Registered>("/api/model-registrations", i.bundle, {
     "Content-Type": "application/zip",
     "X-File-Name": asciiName(i.bundle.name),
-    "X-Aasx-Sha256": i.aasxSha256,
+    ...(i.hubInstanceKey !== undefined ? { "X-Hub-Instance-Key": i.hubInstanceKey } : { "X-Aasx-Sha256": i.aasxSha256 }),
     "X-Model-Name": encodeURIComponent(i.modelName.trim()),
     "X-Task-Type": encodeURIComponent(i.taskType),
     ...(i.pythonVersion ? { "X-Python-Version": i.pythonVersion } : {}),

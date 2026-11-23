@@ -1,6 +1,6 @@
 # model-registry
 
-모델 묶음과 AASX 를 받아 행을 만들고 DE 띄우기 준비를 부른다. 학습 결과 화면에서는 학습 번호 하나로 엔진에서 묶음 · AASX 를 받아 같은 일을 한다(`POST /train-runs/{id}/registration`). AASX 는 Hub 에서 받거나(접속 정보가 올 때까지 `hub_not_configured` 로 실패) 사람이 먼저 올린 파일을 쓴다(`POST /aasx-uploads`). 짝에는 정해진 데이터셋이 꼭 있어야 한다.
+모델 묶음과 AASX 를 받아 행을 만들고 DE 띄우기 준비를 부른다. 학습 결과 화면에서는 학습 번호 하나로 엔진에서 묶음 · AASX 를 받아 같은 일을 한다(`POST /train-runs/{id}/registration`). AASX 는 Hub 에서 받거나(Hub 접속 설정 셋이 다 있어야 하고, 하나라도 비면 `hub_not_configured` 로 실패) 사람이 먼저 올린 파일을 쓴다(`POST /aasx-uploads`). 짝에는 정해진 데이터셋이 꼭 있어야 한다.
 
 ## 파일
 
@@ -9,7 +9,7 @@
 | `app/settings.py` | 환경 변수만 읽는다. 필수 값이 없으면 변수 이름만 대고 시작을 멈춘다 |
 | `app/errors.py` | `RegistrationError(status, code, message, retryable)` |
 | `app/store.py` | 객체 저장소(S3 호환). 있나 · 올리기 · 받기(`download`) · 범위 읽기로 열기(`open_ranged`). input-files 와 같은 꼴. 클라이언트 둘: 올리기 · 받기는 연결 5초 · 읽기 60초 · 다시 둘, 범위 읽기는 연결 2초 · 읽기 2초 · 다시 시도 없음 |
-| `app/hub.py` | Hub 경계. `HubClient` 규약, 접속 정보가 없으면 `UnconfiguredHub` 가 실패 |
+| `app/hub.py` | Hub 경계. `HubClient` 규약 · 설정 셋이 있으면 `HttpHub`(로그인 `POST {base}/login` → 토큰 묶음을 `Authorization: Bearer` 로 · `POST {base}/basyx/instance/download?format=aasx` 로 받기 · 토큰은 메모리에만 · 401 · 403 이면 한 번 다시 로그인) · 하나라도 비면 `UnconfiguredHub` 가 실패 |
 | `app/aasx.py` | AASX → AAS JSON(`read_environment`). zip 을 디스크에 풀지 않고, 원본 AAS 를 고치지 않는다. 셸의 administration 판 → `version_label`. `File` 값이 가리키는 패키지 안 파일 하나를 메모리로(`read_supplementary`) |
 | `app/nameplate.py` | 서브모델 찾기(`find_submodel`: semanticId 먼저, 그다음 idShort 목록), 명판 일곱 컬렉션 → 일곱 칸(`extract`), URIOfTheProduct(`product_uri`) |
 | `app/reference_input.py` | 묶음 zip 의 `reference/input.json` 읽기 · 거르기(`read_from_zip` · `read_for_version`). 규칙은 엔진 `prep/reference.py`(2b0c7a2)와 같다. 순수 |
@@ -47,7 +47,10 @@
 | `REGISTRY_LOG_LEVEL` | 로그 수준 | `INFO` |
 | `REGISTRY_DB_URL` | psycopg 접속 문자열(필수) | 없음 |
 | `REGISTRY_DE_URL` | DE 주소 | `http://127.0.0.1:8000` |
-| `REGISTRY_HUB_URL` | Hub 주소. 비면 Hub 미설정 — 등록은 hub_not_configured 로 실패 | 빈 값 |
+| `AAS_HUB_BASE_URL` | Hub 주소. `https://<hub>/api`(nginx 앞) 도 `http://<hub>:8000`(백엔드 직접) 도 된다 — 끝의 `/api` 는 그대로 두고 `/login` · `/basyx/...` 를 붙인다. `http(s)://` 가 아니면 시작을 멈춘다(변수 이름만 대고 값은 적지 않는다) | 빈 값 |
+| `AAS_HUB_LOGIN_ID` | Hub 도구 계정 id | 빈 값 |
+| `AAS_HUB_LOGIN_PW` | Hub 도구 계정 비밀번호(**비밀** — 서버는 env 파일 0600, PC 는 로컬 `.env` 만. 리포 · 로그 · 결과에 쓰지 않는다) | 빈 값 |
+| `REGISTRY_HUB_URL` | `AAS_HUB_BASE_URL` 의 옛 이름(별칭). 둘 다 있으면 `AAS_HUB_BASE_URL` 이 이긴다. 위 셋(주소 · id · 비밀번호) 중 하나라도 비면 Hub 미설정 — 등록은 hub_not_configured 로 실패 | 빈 값 |
 | `REGISTRY_MODEL_MAX_BYTES` | 모델 묶음 상한 | 500,000,000 바이트 |
 | `REGISTRY_AASX_MAX_BYTES` | 올리는 AASX 한 개 상한(정수가 아니면 시작을 멈춘다) | 100,000,000 바이트 |
 | `REGISTRY_DE_ARTIFACT_TIMEOUT_SECONDS` | 엔진에서 학습 산출(묶음 · AASX) 하나를 흘려 받는 전체 시간 상한. 0 보다 큰 숫자가 아니면 시작을 멈춘다. 읽기용 2초 상한과 따로다. 크기 상한은 `REGISTRY_MODEL_MAX_BYTES` 를 쓴다 | 120 초 |
@@ -208,8 +211,14 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 
 ## 허브 읽기와 Hub 접속 정보
 
-- 허브 목록 · 구조 길(`/hub-instances`)은 **이 서비스 DB 안의 hub_ 표**를 읽는다. Hub 에 직접 닿지 않으므로 `REGISTRY_HUB_URL` 이 비어도 된다. 표는 엔진 쪽 hubsync 가 채운다 — 그것이 멈추면 목록도 그때까지의 사본이고, 응답 `sync.stalled` 가 그것을 알린다.
-- 허브 인스턴스를 **등록**하는 길(`X-Hub-Instance-Key`)은 Hub 에서 AASX 를 받아 와야 한다. `hub.py` 가 `503 hub_not_configured` 로 실패하는 것은 이 길 하나뿐이다. 진짜 `HubClient`(`fetch_aasx(instance_key, dest_dir)`)를 `make_hub` 에 꽂으면 켜진다. 필요한 값은 Hub 주소(`REGISTRY_HUB_URL` — 이미 읽는다) · 인증(아직 설정 칸 없음) · AASX 받기 API 경로이고, 표의 `aasx_download_state` · `aasx_storage_object_id` 는 엔진 쪽이 받아 둔 AASX 를 가리키는 칸이다(지금 전부 none).
+- 허브 목록 · 구조 길(`/hub-instances`)은 **이 서비스 DB 안의 hub_ 표**를 읽는다. Hub 에 직접 닿지 않으므로 Hub 설정(`AAS_HUB_*`)이 비어도 된다. 표는 엔진 쪽 hubsync 가 채운다 — 그것이 멈추면 목록도 그때까지의 사본이고, 응답 `sync.stalled` 가 그것을 알린다.
+- 허브 인스턴스를 **등록**하는 길(`X-Hub-Instance-Key`)은 서비스가 Hub 에서 AASX 를 받아 온다. 설정 셋(`AAS_HUB_BASE_URL` · `AAS_HUB_LOGIN_ID` · `AAS_HUB_LOGIN_PW`)이 다 있으면 `HttpHub` 가, 하나라도 비면 `503 hub_not_configured` 가 난다.
+- 키 = 허브 표의 `instance_key`(= Hub 의 `instance_seq`, 양의 정수만 받는다). 받기 요청 몸은 `{name, source:"db", model_key:<키>}` 이다.
+- 로그인: Hub 는 로그인 실패도 **HTTP 200** 으로 준다(`{"result":"error","data":""}`). 그래서 `result == "ok"` 이고 `data` 가 객체일 때만 성공으로 본다. 성공 때 `data` 전체(JSON)를 `Authorization: Bearer <JSON>` 으로 쓴다. Hub 는 그 안의 target · 서명 · 만료(exp) · 발급자(iss)를 검사하므로 만료되면 401 이고, 서비스는 한 번만 다시 로그인해 재시도한다(그래도 401 이면 `hub_login_failed`). 토큰은 프로세스 메모리에만 있고 재시작하면 사라진다.
+- 받은 파일: 이름은 `hub-<키>.aasx` 로 우리가 정한다(Hub 의 Content-Disposition 은 확장자가 두 번 붙는 버그가 있어 보지 않는다). Content-Type 이 `application/asset-administration-shell-package…` 가 아니면 거절한다. 크기 상한은 `REGISTRY_AASX_MAX_BYTES`(선언된 길이 또는 받는 중). 받는 동안 sha256 을 재서 로그 한 줄(키 · 크기 · sha256, 비밀 없음)로 남기고, 이후는 올린 AASX 와 같은 길(`read_aas` 검사 · 내용 해시 키로 저장 · 행)을 지난다.
+- 리다이렉트는 따라가지 않는다(토큰이 다른 주소로 가지 않게). 전체 받기 시간 상한 120초.
+- 로그에는 비밀번호 · 토큰 · Hub 가 준 `msg` 를 싣지 않는다(오류 글은 우리 말). 설정 저장 객체의 `repr` 에도 비밀번호가 나오지 않는다.
+- 표의 `aasx_download_state` · `aasx_storage_object_id` 는 엔진 쪽이 받아 둔 AASX 를 가리키는 칸이다(지금 전부 none) — 이 길은 쓰지 않는다.
 
 ## 로그 꼴 · 요청 ID · 감사
 
@@ -248,12 +257,16 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `registration.hub_instance_not_found` | 404 | 그 키의 허브 인스턴스가 동기화 표에 없다(재시도 불가) |
 | `registration.not_found` | 404 | 읽기: 그 번호의 올린 판이 없다(재시도 불가) |
 | `registration.empty` | 400 | 본문이 비었다 |
-| `registration.too_large` | 413 | 묶음이 `REGISTRY_MODEL_MAX_BYTES`(올리기는 `REGISTRY_AASX_MAX_BYTES`)를 넘었다(선언된 길이 또는 흘리는 중). 학습 번호로 등록에서는 엔진에서 받는 묶음 · AASX 가 `REGISTRY_MODEL_MAX_BYTES` 를 넘은 경우 |
+| `registration.too_large` | 413 | 묶음이 `REGISTRY_MODEL_MAX_BYTES`(올리기는 `REGISTRY_AASX_MAX_BYTES`)를 넘었다(선언된 길이 또는 흘리는 중). Hub 에서 받는 AASX 도 `REGISTRY_AASX_MAX_BYTES` 를 넘으면 같은 코드다. 학습 번호로 등록에서는 엔진에서 받는 묶음 · AASX 가 `REGISTRY_MODEL_MAX_BYTES` 를 넘은 경우 |
 | `registration.store_unavailable` | 503 | 객체 저장소에 닿지 못했다(재시도 가능) |
 | `registration.de_unreachable` | 503 | 다시 부르기에서 DE 에 닿지 못했다(재시도 가능). 등록에서는 `prepare_error.code` 로만 나온다. 학습 번호로 등록에서는 엔진 받기 · 잇기에 닿지 못했거나 엔진이 503(`engine.storage_unavailable` · `engine.db_unavailable`)로 답한 경우도 이 낱말이다 |
 | `registration.de_rejected` | DE 상태 | DE 가 202 가 아니라고 답했다. 다시 부르기는 DE 본문을 그대로 돌려주고, 등록에서는 `prepare_error.code` 로만 나온다. 학습 번호로 등록에서는 위 표에 없는 엔진 실패를 502 로 옮긴 것이다(재시도 불가) |
 | `registration.reserved_key` | 500 | AAS 에서 옮긴 `details` 에 예약 키 `_registry` 가 이미 있다(AAS idShort 는 `_` 로 시작할 수 없어 일어나지 않아야 한다) |
-| `registration.hub_not_configured` | 503 | Hub 접속 정보가 아직 없다(재시도 불가) |
+| `registration.hub_not_configured` | 503 | Hub 접속 설정(주소 · 로그인 id · 비밀번호)이 하나라도 비었다(재시도 불가) |
+| `registration.hub_unavailable` | 503 | Hub 에 닿지 못했다 · 받는 도중 끊겼다 · 전체 시간 상한을 넘었다(재시도 가능) |
+| `registration.hub_login_failed` | 502 | Hub 로그인이 거절됐다(HTTP 200 + result error 포함) 또는 다시 로그인한 토큰도 Hub 가 받아 주지 않았다(재시도 불가) |
+| `registration.hub_download_failed` | 502 | Hub 가 AASX 를 주지 못했다(HTTP 500 JSON 등, 상태 숫자만 글에 싣는다) |
+| `registration.hub_bad_response` | 502 | Hub 응답이 AASX 파일이 아니다(Content-Type 이 다르거나 본문이 비었다) |
 | `registration.aasx_invalid` | 422 | AASX 를 읽을 수 없다(zip 아님 · 위험한 항목 이름 · 크기 · 명세 부분 없음 · AAS 3.0/3.1 아님) |
 | `registration.aas_shell_count` | 422 | AAS 셸이 정확히 하나가 아니다 |
 | `registration.nameplate_missing` | 422 | 받는 semanticId · idShort 목록에 맞는 명판 서브모델이 없다 |
