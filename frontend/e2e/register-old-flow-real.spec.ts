@@ -42,6 +42,10 @@ test("실제 엔진: 옛 등록 세 단계로 AASX + 묶음을 올려 ready · r
   await expect(page.getByTestId("reg-error")).toHaveCount(0)
   await expect(preview).toContainText("데이터셋 이름")
   await expect(preview).toContainText("문제 종류")
+  // 진짜 AASX 의 구조가 옛 트리 뷰어로 보인다(서버가 읽은 구조 — 가짜 구조 아님)
+  await expect(page.getByText("AAS Hierarchy")).toBeVisible()
+  await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
+  await expect(page.getByTestId("aasx-structure-omitted")).toHaveCount(0)
   await page.getByRole("button", { name: "다음", exact: true }).click()
 
   // 2 단계: 데이터셋 칸(등록에 쓰이지 않음 — 옛 필수 칸을 채우기만 한다) → 모델 칸
