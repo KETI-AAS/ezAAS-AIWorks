@@ -1,6 +1,6 @@
 # GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
 # · POST /model-registrations/{id}/train-contract · GET /model-registrations/{id}/reference-input
-# · POST /train-runs/{id}/registration. HTTP 만 안다.
+# · POST /train-runs/{id}/registration · GET /hub-instances(/{key}/environment — Hub 동기화 표 읽기만). HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
 import hashlib
 import logging
@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import db, db_contract, db_read, de
+from . import db, db_contract, db_hub, db_read, de, hub_view
 from .errors import RegistrationError
 from .hub import make_hub
 from .logsetup import setup_logging
@@ -68,6 +68,8 @@ def get_deps() -> Deps:
             link_produced=lambda job_id, version_id, actor: de.link_produced_version(s.de_url, job_id, version_id, actor),
             find_registration_by_aas=lambda shell_id, label, content_hash=None: db_read.find_by_aas(
                 s.db_url, shell_id, label, content_hash),
+            list_hub_instances=lambda **kw: db_hub.list_instances(s.db_url, **kw),
+            hub_environment_columns=lambda key: db_hub.get_environment_columns(s.db_url, key),
         )
     return _state["deps"]
 
@@ -315,3 +317,40 @@ async def get_reference_input(version_id: str, request: Request):
     elif out.state == UNREADABLE:
         body["reason"] = out.reason
     return body
+
+
+_HUB_LIMIT_MAX = 100
+
+
+def _hub_page(limit: str, offset: str) -> tuple[int, int]:
+    if not limit.isdigit() or not 1 <= int(limit) <= _HUB_LIMIT_MAX:
+        raise _bad_request(f"limit 은 1 이상 {_HUB_LIMIT_MAX} 이하 정수여야 한다")
+    if not offset.isdigit() or int(offset) > 10_000_000:
+        raise _bad_request("offset 은 0 이상 정수여야 한다")
+    return int(limit), int(offset)
+
+
+@app.get("/hub-instances")
+async def get_hub_instances(request: Request, q: str = "", include_deleted: str = "false", limit: str = "20", offset: str = "0"):
+    """Hub 동기화 표의 인스턴스 목록(읽기만). 지워진 표시(hub_is_deleted)는 include_deleted=true 일 때만 보인다."""
+    _actor(request)
+    n, skip = _hub_page(limit, offset)
+    if include_deleted not in ("true", "false"):
+        raise _bad_request("include_deleted 는 true 또는 false 여야 한다")
+    text = re.sub(_CTRL, "", q).strip()[:100]
+    deps = get_deps()
+    raw = await run_in_threadpool(deps.list_hub_instances, q=text, include_deleted=include_deleted == "true", limit=n, offset=skip)
+    return hub_view.list_body(raw, n, skip)
+
+
+@app.get("/hub-instances/{instance_key}/environment")
+async def get_hub_instance_environment(instance_key: str, request: Request):
+    """인스턴스 하나의 세 JSON 을 environment 로 묶어 준다. 크기가 AASX 올리기 상한을 넘으면 싣지 않는다(까닭을 줌)."""
+    _actor(request)
+    if not instance_key.isdigit() or not 0 < int(instance_key) < 2**63:
+        raise _bad_request("인스턴스 키는 양의 정수여야 한다")
+    deps = get_deps()
+    cols = await run_in_threadpool(deps.hub_environment_columns, int(instance_key))
+    if cols is None:
+        raise RegistrationError(404, "registration.hub_instance_not_found", "허브 인스턴스가 없다")
+    return hub_view.environment_body(int(instance_key), cols, get_settings().aasx_max_bytes)

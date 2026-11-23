@@ -49,6 +49,8 @@ import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { sampleInstances, type SampleInstance } from "@/lib/aas/sample-instances"
 import { RegistrationResult } from "@/components/register/registration-result"
 import { registerModel, uploadAasx, type AasxUploaded, type RegError, type Registered } from "@/lib/register/client"
+import { HubImportPanel } from "@/components/register/hub-import-panel"
+import type { HubItem } from "@/lib/register/hub-client"
 import { registerGate, toRegisterInput } from "@/lib/register/old-flow"
 import { structureOf, structureOmitted } from "@/lib/register/aasx-structure"
 import { previewToAnalysis } from "@/lib/register/preview-to-aas"
@@ -66,7 +68,7 @@ type AasUpload =
       // 허브 견본(import)은 브라우저 안 견본 구조, AASX(aasx)는 서버가 읽어 준 구조. AASX 의 구조가 응답 상한을 넘어 빠지면 없다(미리 보기 줄만).
       tree?: TreeNode
       env?: AasEnvironment
-      source: "file" | "import" | "aasx"
+      source: "file" | "import" | "aasx" | "hub"
     }
 
 const steps = [
@@ -529,7 +531,7 @@ function UploadZone({
           ) : (
             <span className="flex items-center gap-1 text-xs text-chart-2">
               <CheckCircle2 className="size-3.5" />
-              {upload.source === "import" ? "ezAAS 허브에서 가져오기 완료" : upload.source === "aasx" ? "AASX 업로드 완료" : "AAS 업로드 완료"}
+              {upload.source === "import" || upload.source === "hub" ? "ezAAS 허브에서 가져오기 완료" : upload.source === "aasx" ? "AASX 업로드 완료" : "AAS 업로드 완료"}
             </span>
           )}
         </div>
@@ -784,7 +786,7 @@ export function RegisterWorkflow() {
     fileName: string,
     fileSize: number,
     env: AasEnvironment,
-    source: "file" | "import",
+    source: "file" | "import" | "hub",
   ) {
     const tree = parseAasTree(env)
     const result = analyzeAas(env)
@@ -841,6 +843,12 @@ export function RegisterWorkflow() {
     const init: Record<string, AssetKind> = {}
     for (const sm of result.submodels) init[sm.key] = sm.autoKind
     setAssignments(init)
+  }
+
+  /** 진짜 허브 인스턴스: 등록 서비스가 Hub 동기화 표에서 묶어 준 구조를 옛 트리 · 옛 추출로 그대로 넘긴다. */
+  function handleHubImport(item: HubItem, env: AasEnvironment) {
+    const size = new Blob([JSON.stringify(env)]).size
+    loadEnv(`${item.name} (Hub ${item.instance_key})`, size, env, "hub")
   }
 
   function handleImport(inst: SampleInstance) {
@@ -926,7 +934,7 @@ export function RegisterWorkflow() {
 
   const isParsed = upload.status === "parsed"
   const gate = registerGate({
-    source: aasx ? "aasx" : isParsed && upload.source === "import" ? "sample" : null,
+    source: aasx ? "aasx" : isParsed && upload.source === "hub" ? "hub" : isParsed && upload.source === "import" ? "sample" : null,
     aasxSha256: aasx?.aasx_sha256 ?? null,
     assetType: modelInput.assetType,
     assetLabel: selectedModelAsset.label,
@@ -1065,7 +1073,7 @@ export function RegisterWorkflow() {
             ) : isParsed ? (
               <UploadZone upload={upload} onFile={handleFile} onClear={clearUpload} />
             ) : (
-              <ImportPanel onImport={handleImport} />
+              <HubImportPanel onImport={handleHubImport} />
             )}
 
             {aasxBusy && (
@@ -1079,6 +1087,16 @@ export function RegisterWorkflow() {
                 <AlertCircle />
                 <AlertTitle>{upload.title ?? "AAS JSON을 읽을 수 없습니다"}</AlertTitle>
                 <AlertDescription>{upload.message}</AlertDescription>
+              </Alert>
+            )}
+
+            {isParsed && upload.source === "hub" && (
+              <Alert data-testid="hub-notice">
+                <AlertCircle />
+                <AlertTitle>Hub AASX 받기 연결 전 — 허브 인스턴스로는 아직 등록할 수 없습니다</AlertTitle>
+                <AlertDescription>
+                  구조 확인과 추출은 허브 사본으로 됩니다. 등록은 Hub 에서 AASX 를 받아 와야 하는데 Hub 접속 정보가 아직 없습니다. 위의 「파일 업로드」에서 AASX 를 올리면 실제로 등록합니다.
+                </AlertDescription>
               </Alert>
             )}
 

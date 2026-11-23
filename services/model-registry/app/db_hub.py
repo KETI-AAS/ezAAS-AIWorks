@@ -1,0 +1,118 @@
+# Hub 동기화 표(hub_aas_instance · hub_aas_instance_submodel · hub_sync_state) 읽기. 쓰기 0 — 연결 자체를 읽기 전용으로 연다.
+# 이 파일과 db.py · db_read.py · db_contract.py 만 psycopg 를 가져온다. 모양 만들기(순수)는 hub_view.py.
+import logging
+from typing import Any
+
+import psycopg
+
+from .errors import RegistrationError
+
+log = logging.getLogger("model-registry")
+_READ_ONLY = "-c default_transaction_read_only=on"
+
+_LIST_SELECT = """
+SELECT h.hub_instance_key, h.hub_instance_name, h.aas_identifier, h.aas_id_short,
+       h.aas_shells_json -> 0 -> 'assetInformation' ->> 'globalAssetId',
+       h.hub_updated_at, h.hub_submodel_count, h.hub_status, h.hub_is_deleted
+FROM hub_aas_instance h
+"""
+_CONTAINS = """
+SELECT hub_instance_key, array_agg(DISTINCT capa_submodel_type ORDER BY capa_submodel_type)
+FROM hub_aas_instance_submodel
+WHERE hub_instance_key = ANY(%s) AND capa_submodel_type IS NOT NULL AND missing_since IS NULL
+GROUP BY hub_instance_key
+"""
+_SYNC = """
+SELECT last_delta_run_at, last_run_at, consecutive_failures, last_error
+FROM hub_sync_state WHERE target = 'aas_instance'
+"""
+_ENV = """
+SELECT aas_shells_json, aas_submodels_json, aas_concept_desc_json, hub_is_deleted
+FROM hub_aas_instance WHERE hub_instance_key = %s
+"""
+# 인스턴스 행의 aas_submodels_json 이 빈 배열인 행이 대부분이다(PC 사본 446 중 416). 서브모델 내용은 서브모델 표 submodel_json 에 있고,
+# 그 칸은 서브모델 객체를 한 겹 배열로 감싼 꼴이다(PC 사본 2202 전부 원소 하나) — 풀어서 모은다.
+_SUBMODELS = """
+SELECT submodel_json FROM hub_aas_instance_submodel
+WHERE hub_instance_key = %s AND missing_since IS NULL AND submodel_json IS NOT NULL
+ORDER BY hub_submodel_key
+"""
+
+
+def _like(text: str) -> str:
+    """ILIKE 패턴에서 % · _ · \\ 를 글자 그대로 찾게 막는다."""
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def _where(q: str, include_deleted: bool) -> tuple[str, list[Any]]:
+    parts, params = [], []
+    if not include_deleted:
+        parts.append("h.hub_is_deleted = 'N'")
+    if q:
+        like = _like(q)
+        clause = "(h.hub_instance_name ILIKE %s OR h.aas_identifier ILIKE %s OR h.aas_id_short ILIKE %s"
+        params += [like, like, like]
+        if q.isdigit() and len(q) <= 18:
+            clause += " OR h.hub_instance_key = %s"
+            params.append(int(q))
+        parts.append(clause + ")")
+    return (" WHERE " + " AND ".join(parts)) if parts else "", params
+
+
+def _connect(db_url: str):
+    return psycopg.connect(db_url, connect_timeout=5, options=_READ_ONLY)
+
+
+def _guard(fn):
+    try:
+        return fn()
+    except psycopg.OperationalError as exc:
+        log.error("허브 표 읽기 DB 연결 실패: %s", type(exc).__name__)
+        raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True) from None
+    except psycopg.Error as exc:
+        log.error("허브 표 읽기 DB 오류: %s", type(exc).__name__)
+        raise RegistrationError(500, "registration.db_error", "DB 읽기에 실패했다") from None
+
+
+def list_instances(db_url: str, *, q: str, include_deleted: bool, limit: int, offset: int) -> dict[str, Any]:
+    """허브 인스턴스 한 쪽 + 전체 수 + 서브모델 종류 모음 + 동기화 상태. 칸만 담은 날 값(모양 만들기는 hub_view)."""
+    where, params = _where(q, include_deleted)
+
+    def _read() -> dict[str, Any]:
+        with _connect(db_url) as conn:
+            total = conn.execute("SELECT count(*) FROM hub_aas_instance h" + where, params).fetchone()[0]
+            order = " ORDER BY h.hub_updated_at DESC NULLS LAST, h.hub_instance_key DESC LIMIT %s OFFSET %s"
+            rows = conn.execute(_LIST_SELECT + where + order, [*params, limit, offset]).fetchall()
+            keys = [r[0] for r in rows]
+            contains = dict(conn.execute(_CONTAINS, (keys,)).fetchall()) if keys else {}
+            sync = conn.execute(_SYNC).fetchone()
+            newest = conn.execute("SELECT max(hub_updated_at) FROM hub_aas_instance").fetchone()[0]
+        return {"rows": rows, "total": total, "contains": contains, "sync": sync, "newest_updated_at": newest}
+
+    return _guard(_read)
+
+
+def _unwrap(values) -> list[Any]:
+    """submodel_json 한 칸(배열로 감싼 객체 또는 객체)을 서브모델 객체 목록으로 편다. 객체가 아닌 것은 버린다."""
+    out: list[Any] = []
+    for v in values:
+        out.extend(x for x in (v if isinstance(v, list) else [v]) if isinstance(x, dict))
+    return out
+
+
+def get_environment_columns(db_url: str, instance_key: int) -> tuple[Any, Any, Any, str, str] | None:
+    """인스턴스 하나의 (셸 JSON, 서브모델 JSON 목록, 개념 설명 JSON, 지움 표시, 서브모델 출처). 없으면 None.
+    서브모델 출처: "instance"(인스턴스 행의 aas_submodels_json) · "submodel_table"(그 칸이 비어 서브모델 표의 submodel_json 으로 채움)."""
+
+    def _read():
+        with _connect(db_url) as conn:
+            row = conn.execute(_ENV, (instance_key,)).fetchone()
+            if row is None:
+                return None
+            shells, submodels, concepts, deleted = row
+            if isinstance(submodels, list) and submodels:
+                return shells, submodels, concepts, deleted, "instance"
+            rows = conn.execute(_SUBMODELS, (instance_key,)).fetchall()
+            return shells, _unwrap(r[0] for r in rows), concepts, deleted, "submodel_table"
+
+    return _guard(_read)

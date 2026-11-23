@@ -17,6 +17,8 @@
 | `app/annotation.py` | annotation 표(CSV)의 `role=Y` 한 행 → 타깃 행(`read_target`). 문제는 알림 낱말 |
 | `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`) - 데이터셋과 그 판, 짝을 그 데이터셋으로. psycopg 는 이 파일에만 |
 | `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) · 묶음 객체 (버킷, 키)(`bundle_ref`) · 같은 AAS 의 같은 판으로 등록된 판(`find_by_aas`, 이어하기용 — 묶음 해시를 주면 같은 모델의 판 중 그 해시의 판을 먼저 고른다) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 행마다 그 판 학습 계약이 메타에 있나(`has_train_contract`). psycopg 는 `db.py` · `db_contract.py` 와 이 파일에만 |
+| `app/db_hub.py` | Hub 동기화 표 읽기(`list_instances` · `get_environment_columns`) — hub_aas_instance · hub_aas_instance_submodel · hub_sync_state. 연결을 읽기 전용(`default_transaction_read_only=on`)으로 열어 쓰기가 DB 에서 막힌다. psycopg 는 `db.py` · `db_read.py` · `db_contract.py` 와 이 파일에만 |
+| `app/hub_view.py` | 허브 표의 날 값 → 응답 모양(`list_body` · `environment_body`) · 동기화 기준 시각 · 멈춤(`sync_view`). 순수 |
 | `app/db_contract.py` | 학습 계약 거울 쓰기 · 지우기(`write_train_contract` · `clear_train_contract`) - 짝 → 데이터셋 → 현재 판의 `metadata.aiworks_train_contract["<판 번호>"]`. 판 다시 쓰기 · 새 판 넣기 때 계약 지키기 |
 | `app/de.py` | DE 띄우기 준비 부르기(`prepare`) · 판 상태 · 학습 계약 읽기 · 학습 산출 받기(`fetch_artifact`: 임시 파일로 흘리며 해시 · 크기 · 전체 시간 상한) · 학습 = 판 잇기(`link_produced_version`). httpx 는 이 파일에만. 던지지 않고 결과 꼴로 돌려준다 |
 | `app/train_contract.py` | 학습 계약 맞추기 순서(`sync_one`) · 읽기 때 게으른 맞추기(`fill_missing`) · 쓸 값 검사(`check_form`). 어댑터는 인자로 받는다 |
@@ -60,6 +62,8 @@
 | `GET /model-registrations?limit=<n>` | 올린 판 목록, `ai_model_version_id` 큰 것부터. `X-Actor-User-Id` 필요(DB 확인은 안 함). limit 1~200 정수, 기본 50, 아니면 400 `bad_request`. 응답 `{"items":[행…]}` | 200 |
 | `GET /model-registrations/{version_id}` | 판 하나(행 꼴은 아래). 번호가 양의 정수가 아니면 400 `bad_request`, 없으면 404 `not_found` | 200 |
 | `GET /model-registrations/{version_id}/reference-input` | 올린 묶음 zip 안의 `reference/input.json` 을 범위 읽기로 읽어 엔진(`prep/reference.py`, 2b0c7a2)과 같은 규칙으로 거른다. 번호 검사 · 없는 판 404 는 한 건 읽기와 같다. 저장소에 닿지 못하면 503 `store_unavailable` — 범위 읽기의 짧은 상한이라 저장소가 멈춰도 약 2초 안에 답한다(화면 쪽 상한 5초보다 짧게) | 200 |
+| `GET /hub-instances?q=&include_deleted=&limit=&offset=` | Hub 동기화 표의 인스턴스 목록(**읽기만**). `X-Actor-User-Id` 필요. `include_deleted` 기본 false(`hub_is_deleted='Y'` 숨김) · limit 1~100 기본 20 · offset 0 이상 · q 는 이름 · AAS id · idShort 에 부분 일치(숫자면 키도). 잘못된 값은 400 `bad_request`. 응답: `{"items":[{"instance_key","name","aas_identifier","aas_id_short","asset_id","platform","updated_at","contains","submodel_count","status","deleted"}],"total","limit","offset","sync":{"as_of","stalled","consecutive_failures","last_attempt_at","last_error","newest_hub_updated_at"}}`. 새로 갱신된 것부터. `asset_id`(첫 셸의 globalAssetId) · `platform`(「ezAAS Hub」 고정) · `contains`(서브모델 표의 capa_submodel_type 모음, 사라진 것 · 빈 값 뺌)는 표에서 유추한 칸이다. `sync.as_of` = hub_sync_state(aas_instance)의 `last_delta_run_at`, `stalled` = 연속 실패 > 0(상태 행이 없으면 둘 다 null) | 200 |
+| `GET /hub-instances/{instance_key}/environment` | 인스턴스 하나의 `aas_shells_json` · `aas_submodels_json` · `aas_concept_desc_json` 을 `{"assetAdministrationShells","submodels","conceptDescriptions"}` 로 묶은 `environment`(**읽기만**). JSON 바이트가 `REGISTRY_AASX_MAX_BYTES` 를 넘으면 `environment: null` + `environment_omitted: "too_large"`(올리기 응답과 같은 꼴). 키가 양의 정수가 아니면 400, 없으면 404 `hub_instance_not_found`. 지워진 표시된 인스턴스도 키로는 읽힌다(`deleted` 로 알림) | 200 |
 | `POST /aasx-uploads` | 본문 = AASX 그대로(raw). 등록과 같은 검사를 하고 통과하면 저장소에만 올린다(행 없음) | 201 |
 | `POST /model-registrations` | 본문 = 모델 묶음 zip 그대로. 등록 한 번 | 201 |
 | `POST /train-runs/{job_id}/registration` | 학습 번호로 등록 한 번(본문 없음). 엔진에서 AASX · 묶음을 받아 판 · 짝 · 데이터셋을 쓰고, 엔진에 「이 학습 = 그 판」을 잇고, 준비를 부른다(아래 「학습 번호로 등록」). 번호가 양의 정수가 아니면 400 `bad_request` | 새로 만듦 201 · 이미 · 이어서 이음 200 |
@@ -202,6 +206,11 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 
 1~4 에서 실패하면 아무것도 올리지 않고 행도 없다. 임시 파일과 받은 AASX 는 언제나 지운다.
 
+## 허브 읽기와 Hub 접속 정보
+
+- 허브 목록 · 구조 길(`/hub-instances`)은 **이 서비스 DB 안의 hub_ 표**를 읽는다. Hub 에 직접 닿지 않으므로 `REGISTRY_HUB_URL` 이 비어도 된다. 표는 엔진 쪽 hubsync 가 채운다 — 그것이 멈추면 목록도 그때까지의 사본이고, 응답 `sync.stalled` 가 그것을 알린다.
+- 허브 인스턴스를 **등록**하는 길(`X-Hub-Instance-Key`)은 Hub 에서 AASX 를 받아 와야 한다. `hub.py` 가 `503 hub_not_configured` 로 실패하는 것은 이 길 하나뿐이다. 진짜 `HubClient`(`fetch_aasx(instance_key, dest_dir)`)를 `make_hub` 에 꽂으면 켜진다. 필요한 값은 Hub 주소(`REGISTRY_HUB_URL` — 이미 읽는다) · 인증(아직 설정 칸 없음) · AASX 받기 API 경로이고, 표의 `aasx_download_state` · `aasx_storage_object_id` 는 엔진 쪽이 받아 둔 AASX 를 가리키는 칸이다(지금 전부 none).
+
 ## 로그 꼴 · 요청 ID · 감사
 
 **로그**: 줄마다 JSON 한 줄 `ts · level · service(model-registry) · logger · trace_id · job(늘 -) · event · msg`(예외가 있으면 끝에 `exc`). 필드 · 순서 · 자름(msg 4096 · exc 16384) · 줄바꿈 이스케이프는 엔진 `docs/로그-꼴.md` 와 같다. 루트 로거와 `uvicorn` · `uvicorn.error` · `uvicorn.access` 가 모두 이 꼴로 나온다(uvicorn 은 앱을 import 하기 전에 자기 설정을 걸므로 `app/main.py` 가 import 때 거는 설정이 나중이다). 접근 줄은 경로의 질의 문자열을 지우고 `/health` 의 2xx 는 뺀다. `httpx` · `httpcore` 는 WARNING 부터. `REGISTRY_LOG_FORMAT=text` 면 `시각 수준 [로거] 글`. PG 가 보낸 오류의 글은 값을 실을 수 있어 종류 · SQLSTATE · 제약 · 표 · 칸 이름만 남긴다. 로그에 요청 몸 · 머리글 값 · 입력 값 · 해시 · 파일 이름은 넣지 않는다.
@@ -236,6 +245,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 |---|---|---|
 | `registration.bad_actor` | 400 | `X-Actor-User-Id` 가 양의 정수가 아니다 |
 | `registration.bad_request` | 400 | 필수 머리글이 없거나, AASX 출처 머리글이 정확히 하나가 아니거나 sha 꼴이 틀렸거나, `X-Python-Version` 꼴이 틀렸다 |
+| `registration.hub_instance_not_found` | 404 | 그 키의 허브 인스턴스가 동기화 표에 없다(재시도 불가) |
 | `registration.not_found` | 404 | 읽기: 그 번호의 올린 판이 없다(재시도 불가) |
 | `registration.empty` | 400 | 본문이 비었다 |
 | `registration.too_large` | 413 | 묶음이 `REGISTRY_MODEL_MAX_BYTES`(올리기는 `REGISTRY_AASX_MAX_BYTES`)를 넘었다(선언된 길이 또는 흘리는 중). 학습 번호로 등록에서는 엔진에서 받는 묶음 · AASX 가 `REGISTRY_MODEL_MAX_BYTES` 를 넘은 경우 |

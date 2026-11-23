@@ -47,3 +47,38 @@ async function relayBody(request: Request, path: string, forward: readonly strin
     return registryErrorResponse(503, "registration.service_unreachable", "모델 등록 서비스에 닿지 못했다", true)
   }
 }
+
+// 읽기(GET) 중계: 허용한 쿼리 이름만 넘긴다. X-Actor-User-Id 는 서버 설정값으로만 붙인다.
+export function relayGetToRegistry(request: Request, path: string, allowedQuery: readonly string[]): Promise<Response> {
+  return withRequestId(request, `/api${path}`, (requestId) => relayGetBody(request, path, allowedQuery, requestId))
+}
+
+async function relayGetBody(request: Request, path: string, allowedQuery: readonly string[], requestId: string): Promise<Response> {
+  const headers = new Headers()
+  headers.set(REQUEST_ID_HEADER, requestId)
+  const actor = deDevActorUserId()
+  if (actor) headers.set("x-actor-user-id", actor)
+  const incoming = new URL(request.url).searchParams
+  const query = new URLSearchParams()
+  for (const name of allowedQuery) {
+    const v = incoming.get(name)
+    if (v !== null) query.set(name, v)
+  }
+  const qs = query.toString()
+  try {
+    const upstream = await fetch(`${registryModelRegistryUrl()}${path}${qs ? `?${qs}` : ""}`, {
+      method: "GET",
+      headers,
+      signal: request.signal,
+      cache: "no-store",
+    })
+    const out = new Headers({ "Cache-Control": "no-store" })
+    for (const name of ["content-type", "retry-after"]) {
+      const v = upstream.headers.get(name)
+      if (v) out.set(name, v)
+    }
+    return new Response(upstream.body, { status: upstream.status, headers: out })
+  } catch {
+    return registryErrorResponse(503, "registration.service_unreachable", "모델 등록 서비스에 닿지 못했다", true)
+  }
+}

@@ -2,7 +2,7 @@
 # 경로 시험은 가짜 Deps 를 넣으므로 get_deps 의 람다 몸통은 여기서만 돈다(11-10: 정의 없는 시간 상한 이름이 사람 스택에서 처음 드러남).
 import pytest
 
-from app import db, db_contract, db_read, de, main
+from app import db, db_contract, db_hub, db_read, de, main
 from app.settings import Settings
 
 _PATCHED = {
@@ -10,6 +10,7 @@ _PATCHED = {
     db: ("actor_exists",),
     db_read: ("list_registrations", "get_registration", "bundle_ref", "find_by_aas"),
     db_contract: ("write_train_contract", "clear_train_contract"),
+    db_hub: ("list_instances", "get_environment_columns"),
 }
 
 
@@ -18,7 +19,7 @@ def wired(monkeypatch):
     calls: list[tuple[str, tuple]] = []
     for module, names in _PATCHED.items():
         for name in names:
-            monkeypatch.setattr(module, name, lambda *a, _n=name: calls.append((_n, a)))
+            monkeypatch.setattr(module, name, lambda *a, _n=name, **kw: calls.append((_n, a)))
     main._state.clear()
     main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 1)
     yield main.get_deps(), calls
@@ -39,6 +40,8 @@ def test_get_deps_의_람다가_모두_풀리고_엔진_읽기는_한_번에_2�
     deps.fetch_artifact(31, "aasx", 1, "dest")
     deps.link_produced(31, 7, 1)
     deps.find_registration_by_aas("shell", "1.0")
+    deps.list_hub_instances(q="", include_deleted=False, limit=20, offset=0)
+    deps.hub_environment_columns(5)
     assert sorted(name for name, _ in calls) == sorted(n for names in _PATCHED.values() for n in names)
     for name in ("model_version_status", "train_contract"):
         (args,) = [a for n, a in calls if n == name]
