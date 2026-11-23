@@ -4,6 +4,7 @@ import { useState, type MouseEvent } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { TrainArtifacts } from "@/components/training/train-artifacts"
+import { TrainLog } from "@/components/training/train-log"
 import { TrainRegister } from "@/components/training/train-register"
 import { TrainResultRows } from "@/components/training/train-result-rows"
 import { useTrainReport } from "@/hooks/use-train-report"
@@ -130,6 +131,7 @@ export function TrainResultPanel({ jobId, status }: { jobId: number; status: str
           <Download jobId={jobId} report={report} below={verdictView(report).kind === "below_threshold"} />
           <TrainArtifacts jobId={jobId} view={reg} />
           <TrainRegister jobId={jobId} view={reg} onRegistered={reload} />
+          <TrainLog report={report} />
           <TrainResultRows groups={reportRows(report)} />
         </>
       )}

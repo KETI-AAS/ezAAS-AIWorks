@@ -1,0 +1,107 @@
+import { expect, test, type Page } from "@playwright/test"
+
+// 개발 서버(또는 next start)만 필요하다. 엔진 잡 목록(/api/admin/jobs)은 모두 page.route 로 흉내 낸다(가짜 응답).
+const job = (o: Record<string, unknown>) => ({
+  kind: "inference", status: "running", processed: 0, total: 0, cancel_requested: false, error: null,
+  created_at: new Date().toISOString(), started_at: null, finished_at: null, queue_position: null,
+  user_id: 1, ai_model_version_id: 3, ...o,
+})
+
+async function mockJobs(page: Page, body: unknown, status = 200) {
+  await page.route("**/api/admin/jobs*", (r) =>
+    r.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }),
+  )
+}
+
+const bell = (page: Page) => page.getByRole("button", { name: "알림" })
+
+test("종이 엔진 잡 셋(올리기 검사 · 학습 · 추론)을 함께 보이고 잡마다 진짜 화면 링크가 있다 (가짜 응답)", async ({ page }) => {
+  await mockJobs(page, {
+    items: [
+      job({ kind: "inference", job_id: 12, status: "running", processed: 3, total: 10, ai_model_version_id: 3 }),
+      job({ kind: "train", job_id: 5, status: "queued", queue_position: 2, ai_model_version_id: 3 }),
+      job({ kind: "prep", job_id: 9, status: "running", ai_model_version_id: 4 }),
+    ],
+    next_before: null,
+  })
+  await page.goto("/models")
+  await bell(page).click()
+  const inference = page.locator('[data-job-id="inference-12"]')
+  const train = page.locator('[data-job-id="train-5"]')
+  const prep = page.locator('[data-job-id="prep-9"]')
+  await expect(inference).toContainText("큰 추론 진행 중")
+  await expect(inference).toContainText("3 / 10")
+  await expect(train).toContainText("AI Training 진행 중")
+  await expect(train).toContainText("대기 약 2번째")
+  await expect(prep).toContainText("올리기 검사 진행 중")
+  await expect(inference).toHaveAttribute("href", "/models/reg-3/deploy?job=12")
+  await expect(train).toHaveAttribute("href", "/training/runs/5")
+  await expect(prep).toHaveAttribute("href", "/models/reg-4/deploy")
+  await expect(page.getByTestId("engine-jobs-error")).toHaveCount(0)
+  await page.screenshot({ path: "test-results/jobs-bell-셋.png" })
+})
+
+test("종의 학습 잡 링크를 누르면 학습 잡 화면으로 간다 (가짜 응답)", async ({ page }) => {
+  await mockJobs(page, { items: [job({ kind: "train", job_id: 5, status: "running", processed: 1, total: 4 })], next_before: null })
+  await page.route("**/api/de/train-runs/5*", (r) => r.fulfill({ status: 404, contentType: "application/json", body: "{}" }))
+  await page.goto("/models")
+  await bell(page).click()
+  await page.locator('[data-job-id="train-5"]').click()
+  await expect(page).toHaveURL(/\/training\/runs\/5$/)
+  await expect(page.getByRole("heading", { name: "학습 잡 5" })).toBeVisible()
+})
+
+test("지켜보던 잡이 끝나면 종 항목이 완료로 바뀌고 알림 수가 하나 오른다 (가짜 응답)", async ({ page }) => {
+  let phase: "running" | "done" = "running"
+  await page.route("**/api/admin/jobs*", (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [
+          phase === "running"
+            ? job({ kind: "train", job_id: 5, status: "running", processed: 1, total: 4 })
+            : job({ kind: "train", job_id: 5, status: "succeeded", processed: 4, total: 4, finished_at: new Date().toISOString() }),
+        ],
+        next_before: null,
+      }),
+    }),
+  )
+  await page.goto("/models")
+  await bell(page).click()
+  await expect(page.locator('[data-job-id="train-5"]')).toContainText("진행 중")
+  await page.keyboard.press("Escape")
+  phase = "done"
+  await expect(bell(page)).toContainText("1", { timeout: 15_000 })
+  await bell(page).click()
+  await expect(page.locator('[data-job-id="train-5"]')).toContainText("AI Training 완료")
+})
+
+test("오래전에 끝난 잡은 처음부터는 종에 올리지 않는다 (가짜 응답)", async ({ page }) => {
+  await mockJobs(page, {
+    items: [
+      job({ kind: "train", job_id: 1, status: "succeeded", finished_at: "2026-01-01T00:00:00Z", created_at: "2026-01-01T00:00:00Z" }),
+      job({ kind: "train", job_id: 2, status: "running", processed: 0, total: 4 }),
+    ],
+    next_before: null,
+  })
+  await page.goto("/models")
+  await bell(page).click()
+  await expect(page.locator('[data-job-id="train-2"]')).toBeVisible()
+  await expect(page.locator('[data-job-id="train-1"]')).toHaveCount(0)
+})
+
+test("엔진 잡 목록을 읽지 못하면 종에 한 줄로 알린다 (가짜 응답)", async ({ page }) => {
+  await mockJobs(page, { error: { code: "relay.de_unreachable", message: "DE 에 닿지 못했다", retryable: true } }, 503)
+  await page.goto("/models")
+  await bell(page).click()
+  await expect(page.getByTestId("engine-jobs-error")).toContainText("엔진 잡 목록을 읽지 못했습니다")
+})
+
+test("목록 경로가 아직 없으면(404) 오류 줄 없이 조용히 쉰다 (가짜 응답)", async ({ page }) => {
+  await mockJobs(page, { error: { code: "not_found", message: "없음" } }, 404)
+  await page.goto("/models")
+  await bell(page).click()
+  await expect(page.getByText("진행 중인 작업이 없습니다")).toBeVisible()
+  await expect(page.getByTestId("engine-jobs-error")).toHaveCount(0)
+})

@@ -7,6 +7,7 @@ import { JobProgress } from "@/components/inference/job-progress"
 import { RunHistory, type PickedRow } from "@/components/inference/run-history"
 import { recordsOf } from "@/lib/inference/answer-shape"
 import { DeError, PreparingNotice } from "@/components/inference/run-status"
+import { ResultSheet } from "@/components/inference/result-sheet"
 import { FileResult } from "@/components/inference/results/file-result"
 import { JsonResult } from "@/components/inference/results/json-result"
 import { PredictionCards } from "@/components/inference/results/prediction-cards"
@@ -217,6 +218,14 @@ export function ResultPanel({
                 )
               ) : null}
             </p>
+            {shown.predictions.length > 0 ? (
+              <ResultSheet
+                predictions={recordsOf(shown.predictions, contract.outputs, contract.answerShape)}
+                outputs={contract.outputs}
+                inputRow={shown.fromHistory ? undefined : sent?.rows[0]}
+                inputUnits={Object.fromEntries(contract.inputs.map((i) => [i.name, i.unit]))}
+              />
+            ) : null}
             {shown.kind === "file" && isTableContract(contract) ? (
               <FileResult
                 key={shown.resultId}

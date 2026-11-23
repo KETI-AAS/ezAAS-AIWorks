@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { fieldPartFor, filePartFor } from "@/lib/inference/field-registry"
 import type { CellIssue, CellNotice } from "@/lib/inference/checks"
 import { isFileField, isTableContract, type InferenceContract } from "@/lib/inference/contract"
+import { allIndexes, pickedWithin, removeSelected } from "@/lib/inference/row-select"
 import { emptyRow, type TextRow } from "@/lib/inference/row-text"
 import type { SampleRows } from "@/lib/inference/sample-notes"
 import { cn } from "@/lib/utils"
@@ -17,7 +18,7 @@ import { cn } from "@/lib/utils"
 // 직접 입력 표에 그리는 줄 수의 끝. 더 많은 줄은 CSV 로 받는다.
 export const MAX_RENDERED_ROWS = 100
 const COL_WIDTH = 148
-const NUM_WIDTH = 44
+const NUM_WIDTH = 68
 const DEL_WIDTH = 40
 
 type Props = {
@@ -96,6 +97,8 @@ function StackedInput({ contract, rows, onRowsChange, errors, notices, disabled,
 function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, disabled, sampleRows }: Props) {
   const { inputs } = contract
   const [mode, setMode] = useState<"table" | "csv">("table")
+  // 고른 줄. 줄 수가 바뀌면(추가 · 줄마다 지우기 · 견본 · CSV) 번호가 가리키는 줄이 달라지므로 고른 것을 버린다.
+  const [sel, setSel] = useState<{ len: number; idx: number[] }>({ len: 0, idx: [] })
   const setCell = (r: number, name: string, v: string) =>
     onRowsChange(rows.map((row, i) => (i === r ? { ...row, [name]: v } : row)))
 
@@ -133,11 +136,32 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
   }
 
   const shown = Math.min(rows.length, MAX_RENDERED_ROWS)
+  const picked = sel.len === rows.length ? pickedWithin(sel.idx, shown) : []
+  const pickRow = (r: number, on: boolean) =>
+    setSel({ len: rows.length, idx: on ? [...picked, r] : picked.filter((i) => i !== r) })
+  const pickAll = (on: boolean) => setSel({ len: rows.length, idx: on ? allIndexes(shown) : [] })
+  const deletePicked = () => {
+    onRowsChange(removeSelected(rows, new Set(picked), () => emptyRow(inputs)))
+    setSel({ len: 0, idx: [] })
+  }
   const tableWidth = NUM_WIDTH + COL_WIDTH * inputs.length + DEL_WIDTH
   return (
     <div className="flex flex-col gap-3">
       {head}
       <IssueSummary errors={errors} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">줄 앞의 칸을 골라 한꺼번에 지울 수 있습니다.</p>
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="delete-picked"
+          disabled={disabled || picked.length === 0}
+          onClick={deletePicked}
+        >
+          <Trash2 />
+          선택 줄 삭제{picked.length > 0 ? ` (${picked.length})` : ""}
+        </Button>
+      </div>
       <div className="max-h-[26rem] max-w-full overflow-auto rounded-xl border border-border">
         <table
           className="border-collapse text-sm"
@@ -153,7 +177,19 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
           </colgroup>
           <thead className="sticky top-0 z-20 bg-muted">
             <tr>
-              <th className="sticky left-0 z-30 border-b border-r border-border bg-muted px-1 py-2 text-center text-xs font-semibold">줄</th>
+              <th className="sticky left-0 z-30 border-b border-r border-border bg-muted px-1 py-2 text-center text-xs font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    aria-label="전체 줄 선택"
+                    data-testid="pick-all"
+                    checked={shown > 0 && picked.length === shown}
+                    disabled={disabled}
+                    onChange={(e) => pickAll(e.target.checked)}
+                  />
+                  줄
+                </span>
+              </th>
               {inputs.map((f) => (
                 <th key={f.name} className="border-b border-r border-border px-2 py-1.5 text-left align-top">
                   <FieldTitle f={f} />
@@ -168,7 +204,16 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
             {rows.slice(0, shown).map((row, r) => (
               <tr key={r}>
                 <td className="sticky left-0 z-10 border-b border-r border-border bg-background px-1 py-2 text-center font-mono text-muted-foreground">
-                  {r + 1}
+                  <span className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      aria-label={`${r + 1}번째 줄 선택`}
+                      checked={picked.includes(r)}
+                      disabled={disabled}
+                      onChange={(e) => pickRow(r, e.target.checked)}
+                    />
+                    {r + 1}
+                  </span>
                 </td>
                 {inputs.map((f) => {
                   const Part = fieldPartFor(f)
