@@ -9,18 +9,14 @@ export const metadata: Metadata = {
 
 export default function RegisterPage() {
   return (
-    <div className="flex flex-col">
-      <section className="border-b border-border bg-muted/30 px-4 py-8 md:px-8 md:py-10">
-        <div className="mx-auto flex max-w-5xl flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">AI 자산 등록</h1>
-          <p className="text-sm leading-relaxed text-muted-foreground md:text-base">
-            AASX 를 먼저 올려 미리 보고, 모델 묶음과 함께 등록합니다.
-          </p>
-        </div>
-      </section>
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8 md:py-10">
-        <AasxRegistration />
-      </div>
+    <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8 md:py-10">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight md:text-[28px]">AI 자산 등록</h1>
+        <p className="text-[15.5px] leading-relaxed text-muted-foreground">
+          AASX 를 먼저 올려 미리 보고, 모델 묶음과 함께 등록합니다.
+        </p>
+      </header>
+      <AasxRegistration />
     </div>
   )
 }
