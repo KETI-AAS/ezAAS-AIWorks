@@ -74,7 +74,7 @@ export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; vi
         )}
       </div>
       {s.error && <ErrorText error={s.error} />}
-      <Link href="/register/aasx" className="w-fit text-xs text-muted-foreground underline" data-testid="train-register-manual">
+      <Link href="/register" className="w-fit text-xs text-muted-foreground underline" data-testid="train-register-manual">
         받은 묶음을 직접 올리려면
       </Link>
     </div>

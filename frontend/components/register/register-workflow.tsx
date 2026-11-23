@@ -47,20 +47,25 @@ import {
 } from "@/lib/aas/extract-metadata"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { sampleInstances, type SampleInstance } from "@/lib/aas/sample-instances"
+import { RegistrationResult } from "@/components/register/registration-result"
+import { registerModel, uploadAasx, type AasxUploaded, type RegError, type Registered } from "@/lib/register/client"
+import { registerGate, toRegisterInput } from "@/lib/register/old-flow"
+import { previewToAnalysis } from "@/lib/register/preview-to-aas"
 import { taskTypes } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
 /** Result of loading an AAS environment (upload or external import). */
 type AasUpload =
   | { status: "empty" }
-  | { status: "error"; fileName: string; message: string }
+  | { status: "error"; fileName: string; message: string; title?: string }
   | {
       status: "parsed"
       fileName: string
       fileSize: number
-      tree: TreeNode
-      env: AasEnvironment
-      source: "file" | "import"
+      // 허브 견본(import)만 브라우저가 구조를 갖는다. AASX(aasx)는 서버가 읽고 미리 보기만 준다.
+      tree?: TreeNode
+      env?: AasEnvironment
+      source: "file" | "import" | "aasx"
     }
 
 const steps = [
@@ -285,8 +290,8 @@ async function inspectModelArtifact(
   return { valid: true, message: `${option.label} 파일과 필수 실행 정보가 확인되었습니다.` }
 }
 
-/** Keep the file-upload implementation available until the feature is released. */
-const fileUploadEnabled = false
+/** AASX 올리기(진짜 등록 길)를 켠다. 올린 파일은 서버(중계 aasx-uploads)가 읽는다. */
+const fileUploadEnabled = true
 
 const hubInstances = sampleInstances.map((instance) => {
   const instanceAnalysis = analyzeAas(instance.env)
@@ -518,12 +523,12 @@ function UploadZone({
           {isError ? (
             <span className="flex items-center gap-1 text-xs text-destructive">
               <AlertCircle className="size-3.5" />
-              JSON 파싱 실패
+              AASX 검사 실패
             </span>
           ) : (
             <span className="flex items-center gap-1 text-xs text-chart-2">
               <CheckCircle2 className="size-3.5" />
-              {upload.source === "import" ? "ezAAS 허브에서 가져오기 완료" : "AAS 업로드 완료"}
+              {upload.source === "import" ? "ezAAS 허브에서 가져오기 완료" : upload.source === "aasx" ? "AASX 업로드 완료" : "AAS 업로드 완료"}
             </span>
           )}
         </div>
@@ -539,7 +544,7 @@ function UploadZone({
       <input
         ref={inputRef}
         type="file"
-        accept=".json,.xml,application/json,application/xml,text/xml"
+        accept=".aasx"
         className="sr-only"
         onChange={(e) => handleFiles(e.target.files)}
       />
@@ -566,10 +571,10 @@ function UploadZone({
         </span>
         <span className="flex flex-col gap-0.5">
           <span className="text-sm font-medium">
-            통합 AAS 파일을 끌어다 놓거나 클릭하여 업로드
+            AASX 파일(.aasx)을 끌어다 놓거나 클릭하여 업로드
           </span>
           <span className="text-xs text-muted-foreground">
-            AI Dataset · AI ModelNameplate Submodel 포함 · JSON 형식
+            AI Dataset · AI ModelNameplate Submodel 포함 · AASX 형식
           </span>
         </span>
       </button>
@@ -635,6 +640,31 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   )
 }
 
+/** 서버가 AASX 를 읽고 돌려준 미리 보기. 가짜 AAS 구조를 그리지 않고 받은 값만 줄로 보인다. */
+function AasxPreview({ data }: { data: AasxUploaded }) {
+  const rows: [string, string][] = [
+    ["셸 id", data.shell_id],
+    ["AAS 판", data.aas_version ?? "—"],
+    ["판 이름", data.version_label ?? "—"],
+    ["제품 URI", data.product_uri],
+    ["데이터셋 이름", data.dataset.name],
+    ["데이터셋 판", data.dataset.version],
+    ["문제 종류", data.dataset.problem ?? "알 수 없음"],
+  ]
+  return (
+    <div className="flex flex-col gap-3" data-testid="aasx-preview">
+      <GroupTitle title="AASX 미리 보기 — 아직 등록되지 않았습니다" description="서버가 AASX 를 읽어 돌려준 값입니다." />
+      <div className="flex flex-col divide-y divide-border/60 rounded-2xl border border-border bg-muted/20 px-4 py-2">
+        {rows.map(([k, v]) => (
+          <SummaryRow key={k} label={k} value={v} />
+        ))}
+      </div>
+      {data.dataset.notes.length > 0 && <p className="text-sm">알림: {data.dataset.notes.join(" · ")}</p>}
+      {data.skipped.length > 0 && <p className="text-sm text-muted-foreground">명판에서 옮기지 못한 요소 {data.skipped.length}개</p>}
+    </div>
+  )
+}
+
 /* ------------------------------------------------------------------ */
 /* Main workflow                                                       */
 /* ------------------------------------------------------------------ */
@@ -653,6 +683,13 @@ export function RegisterWorkflow() {
   const [datasetFile, setDatasetFile] = useState<File | null>(null)
   const [modelFile, setModelFile] = useState<File | null>(null)
   const [knownKeywords, setKnownKeywords] = useState(defaultKeywordSuggestions)
+  // 진짜 등록 길: 서버가 읽은 AASX 미리 보기 · 파이썬 판 · 등록 결과
+  const [aasx, setAasx] = useState<AasxUploaded | null>(null)
+  const [aasxBusy, setAasxBusy] = useState(false)
+  const [pyVer, setPyVer] = useState("")
+  const [regResult, setRegResult] = useState<Registered | null>(null)
+  const [regError, setRegError] = useState<RegError | null>(null)
+  const uploadSeq = useRef(0)
 
   const [datasetInput, setDatasetInput] = useState<DatasetForm>({
     title: "",
@@ -714,12 +751,30 @@ export function RegisterWorkflow() {
   }
 
   function goTo(step: number) {
+    if (regResult) return
     if (step === 2 && !isParsed) return
     if (step === 3 && (!datasetFormComplete || !modelFormComplete)) return
     setActiveStep(step)
     if (step === 2) setStep2Asset("dataset")
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" })
+    }
+  }
+
+  /** 「등록」: 옛 칸의 값을 진짜 요청 몸통으로 보낸다. 판정 · 올리기 잡은 RegistrationResult 가 보인다. */
+  async function register() {
+    if (!gate.ok || !aasx || !modelFile || submitting) return
+    setSubmitting(true)
+    setRegError(null)
+    const r = await registerModel(
+      toRegisterInput({ aasxSha256: aasx.aasx_sha256, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile }),
+    )
+    setSubmitting(false)
+    if (r.ok) {
+      setRegResult(r.data)
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    } else {
+      setRegError(r.error)
     }
   }
 
@@ -732,6 +787,9 @@ export function RegisterWorkflow() {
   ) {
     const tree = parseAasTree(env)
     const result = analyzeAas(env)
+    uploadSeq.current += 1
+    setAasx(null)
+    setAasxBusy(false)
     setUpload({ status: "parsed", fileName, fileSize, tree, env, source })
     setAnalysis(result)
     setDatasetFile(null)
@@ -749,20 +807,31 @@ export function RegisterWorkflow() {
   }
 
   async function handleFile(file: File) {
-    try {
-      const text = await file.text()
-      const json = JSON.parse(text) as AasEnvironment
-      loadEnv(file.name, file.size, json, "file")
-    } catch {
-      setUpload({
-        status: "error",
-        fileName: file.name,
-        message:
-          "AAS JSON 파일을 파싱할 수 없습니다. 올바른 JSON 형식인지 확인한 뒤 다시 업로드해 주세요.",
-      })
+    const mine = ++uploadSeq.current
+    const fail = (title: string, message: string) => {
+      setUpload({ status: "error", fileName: file.name, title, message })
       setAnalysis(null)
       setAssignments({})
+      setAasx(null)
     }
+    if (!file.name.toLowerCase().endsWith(".aasx")) return fail("AASX 파일이 아닙니다", "AASX(.aasx) 파일을 올려 주세요.")
+    setAasxBusy(true)
+    const r = await uploadAasx(file)
+    if (mine !== uploadSeq.current) return
+    setAasxBusy(false)
+    if (!r.ok) return fail("AASX 를 등록할 수 없습니다", `${r.error.message} (${r.error.code})`)
+    // 서버 미리 보기 값을 옛 추출 칸이 읽는 모양으로 옮긴다(가짜 구조는 화면에 그리지 않음).
+    const result = previewToAnalysis(r.data)
+    setAasx(r.data)
+    setUpload({ status: "parsed", fileName: file.name, fileSize: file.size, source: "aasx" })
+    setAnalysis(result)
+    setDatasetFile(null)
+    setModelFile(null)
+    setModelInput((current) => ({ ...current, assetType: "weights", artifactReference: "", dependencyReference: "" }))
+    setStep2Asset("dataset")
+    const init: Record<string, AssetKind> = {}
+    for (const sm of result.submodels) init[sm.key] = sm.autoKind
+    setAssignments(init)
   }
 
   function handleImport(inst: SampleInstance) {
@@ -771,6 +840,9 @@ export function RegisterWorkflow() {
   }
 
   function clearUpload() {
+    uploadSeq.current += 1
+    setAasx(null)
+    setAasxBusy(false)
     setUpload({ status: "empty" })
     setAnalysis(null)
     setAssignments({})
@@ -844,6 +916,15 @@ export function RegisterWorkflow() {
   )
 
   const isParsed = upload.status === "parsed"
+  const gate = registerGate({
+    source: aasx ? "aasx" : isParsed && upload.source === "import" ? "sample" : null,
+    aasxSha256: aasx?.aasx_sha256 ?? null,
+    assetType: modelInput.assetType,
+    assetLabel: selectedModelAsset.label,
+    fileName: modelFile?.name ?? null,
+    title: modelInput.title,
+    task: modelInput.task,
+  })
 
   if (registrationComplete) {
     return (
@@ -978,11 +1059,25 @@ export function RegisterWorkflow() {
               <ImportPanel onImport={handleImport} />
             )}
 
+            {aasxBusy && (
+              <p className="text-sm text-muted-foreground" data-testid="aasx-busy">
+                AASX 를 검사하는 중…
+              </p>
+            )}
+
             {upload.status === "error" && (
-              <Alert variant="destructive">
+              <Alert variant="destructive" data-testid="reg-error">
                 <AlertCircle />
-                <AlertTitle>AAS JSON을 읽을 수 없습니다</AlertTitle>
+                <AlertTitle>{upload.title ?? "AAS JSON을 읽을 수 없습니다"}</AlertTitle>
                 <AlertDescription>{upload.message}</AlertDescription>
+              </Alert>
+            )}
+
+            {isParsed && upload.source === "import" && (
+              <Alert data-testid="sample-notice">
+                <AlertCircle />
+                <AlertTitle>견본은 등록할 수 없음 — AASX 를 올리세요</AlertTitle>
+                <AlertDescription>허브 목록은 화면 안 견본입니다. 위의 「파일 업로드」에서 AASX 를 올리면 실제로 등록합니다.</AlertDescription>
               </Alert>
             )}
 
@@ -1039,11 +1134,17 @@ export function RegisterWorkflow() {
                 </div>
 
                 <div className="border-t border-border pt-6">
-                  <AasViewer
-                    fileName={upload.fileName}
-                    fileSize={upload.fileSize}
-                    tree={upload.tree}
-                  />
+                  {aasx ? (
+                    <AasxPreview data={aasx} />
+                  ) : (
+                    upload.tree && (
+                      <AasViewer
+                        fileName={upload.fileName}
+                        fileSize={upload.fileSize}
+                        tree={upload.tree}
+                      />
+                    )
+                  )}
                 </div>
               </>
             )}
@@ -1330,6 +1431,17 @@ export function RegisterWorkflow() {
                           />
                         </Field>
                       )}
+                      <Field label="파이썬 판 (선택)">
+                        <Select value={pyVer} onValueChange={(value) => setPyVer(value === "none" ? "" : (value as string))}>
+                          <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="고르지 않음" /></SelectTrigger>
+                          <SelectContent>
+                            {[["none", "고르지 않음"], ["3.9", "3.9"], ["3.12", "3.12"]].map(([value, label]) => (
+                              <SelectItem key={value} value={value}>{label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">AAS 에 적혀 있으면 AAS 값이 먼저입니다.</p>
+                      </Field>
                     </section>
 
                     <div className="flex items-center justify-between border-t border-border pt-6">
@@ -1431,26 +1543,47 @@ export function RegisterWorkflow() {
                     {selectedModelAsset.dependencyLabel && (
                       <SummaryRow label={selectedModelAsset.dependencyLabel} value={modelInput.dependencyReference} />
                     )}
+                    <SummaryRow label="파이썬 판" value={pyVer || "고르지 않음"} />
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-2">
-              <Button variant="outline" onClick={() => goTo(2)}>
-                <ArrowLeft data-icon="inline-start" />
-                이전
-              </Button>
-              <div className="flex flex-col items-end gap-1">
-                <Button size="lg" disabled data-testid="register-final">
-                  <CheckCircle2 data-icon="inline-start" />
-                  등록 — 연결 전
+            <p className="text-sm text-muted-foreground" data-testid="register-unused-note">
+              이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 AASX 에서 옵니다. 등록에 쓰이는 것은 AASX · 모델 제목 · 적용 Task · 파이썬 판 · 모델 파일(.zip) 입니다.
+            </p>
+
+            {regError && (
+              <Alert variant="destructive" data-testid="reg-error">
+                <AlertCircle />
+                <AlertTitle>등록하지 못했습니다</AlertTitle>
+                <AlertDescription>
+                  {regError.message} <code>({regError.code})</code>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {regResult ? (
+              <RegistrationResult result={regResult} />
+            ) : (
+              <div className="flex items-center justify-between gap-3 pt-2">
+                <Button variant="outline" onClick={() => goTo(2)} disabled={submitting}>
+                  <ArrowLeft data-icon="inline-start" />
+                  이전
                 </Button>
-                <p className="text-xs text-muted-foreground" data-testid="register-final-reason">
-                  허브 연결 전이라 등록하지 않습니다. 실제 등록은 AASX 올리기에서 합니다.
-                </p>
+                <div className="flex flex-col items-end gap-1">
+                  <Button size="lg" onClick={register} disabled={!gate.ok || submitting} data-testid="register-final">
+                    {submitting ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <CheckCircle2 data-icon="inline-start" />}
+                    {submitting ? "등록하는 중…" : "등록"}
+                  </Button>
+                  {!gate.ok && (
+                    <p className="text-xs text-muted-foreground" data-testid="register-final-reason">
+                      {gate.reason}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </Card>
       )}

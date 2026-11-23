@@ -100,7 +100,7 @@ test("실제 엔진: 통과 판 · 미달 판의 결과 화면 값 = 엔진 repo
     expect(await page.locator('[data-testid^="report-row-"]').count()).toBe(109)
 
     // 「등록」: 통과 판은 켜져 있고(누르지 않는다 — 누르는 것은 train-register.spec.ts), 미달 판은 꺼져 있고 까닭 글이 있다
-    await expect(page.getByTestId("train-register-manual")).toHaveAttribute("href", "/register/aasx")
+    await expect(page.getByTestId("train-register-manual")).toHaveAttribute("href", "/register")
     if (run.kind === "passed") {
       await expect(page.getByTestId("train-register")).toBeEnabled()
     } else {
