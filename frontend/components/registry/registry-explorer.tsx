@@ -1,26 +1,13 @@
 "use client"
 
-import { Search, SlidersHorizontal, X } from "lucide-react"
+import { Check, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
-import { Badge } from "@astryxdesign/core/Badge"
-import { Button as AstryxButton } from "@astryxdesign/core/Button"
-import { Card } from "@astryxdesign/core/Card"
-import { CheckboxList, CheckboxListItem } from "@astryxdesign/core/CheckboxList"
-import { Collapsible } from "@astryxdesign/core/Collapsible"
-import { EmptyState } from "@astryxdesign/core/EmptyState"
-import { Heading } from "@astryxdesign/core/Heading"
-import { HStack } from "@astryxdesign/core/HStack"
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl"
-import { Text } from "@astryxdesign/core/Text"
-import { TextInput } from "@astryxdesign/core/TextInput"
-import { Token } from "@astryxdesign/core/Token"
-import { VStack } from "@astryxdesign/core/VStack"
 
 import { Button } from "@/components/ui/button"
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
-
-// 0078: 목록 머리말 · 검색 · 정렬 · 선택 칩 · 빈 결과 · 필터 패널을 Astryx 로. 걸러내기 · 정렬 · 개수 계산 논리는 그대로.
-// 그대로 둔 것: 바깥 배치(Tailwind 격자) · 모바일 필터 Sheet 와 그 열기 단추(Base UI 의 render 로 단추를 받는 구조).
+import { cn } from "@/lib/utils"
 
 export interface FilterGroup {
   id: string
@@ -144,58 +131,46 @@ export function RegistryExplorer<T>({
     <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-8 md:py-10">
       {/* Header */}
       <div className="flex flex-col gap-4 pb-6">
-        <VStack gap={2}>
-          <Heading level={1}>{title}</Heading>
-          <div className="max-w-2xl">
-            <Text type="body" color="secondary" display="block">
-              {description}
-            </Text>
-          </div>
-        </VStack>
-        <div className="max-w-2xl">
-          <TextInput
-            type="search"
-            label="검색"
-            isLabelHidden
+        <div className="flex flex-col gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
+          <p className="max-w-2xl text-muted-foreground text-pretty">{description}</p>
+        </div>
+        <div className="relative max-w-2xl">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
             value={query}
-            onChange={(value) => setQuery(value)}
+            onChange={(e) => setQuery(e.target.value)}
             placeholder={searchPlaceholder}
-            startIcon={Search}
-            hasClear
+            className="h-11 rounded-xl pl-9 text-sm"
           />
         </div>
       </div>
 
       {/* Selected filter chips */}
       <div className="flex flex-wrap items-center gap-2 border-t border-border py-4">
-        <Text type="label" color="secondary">
-          선택된 필터
-        </Text>
+        <span className="text-sm font-medium text-muted-foreground">선택된 필터</span>
         {selectedEntries.length > 0 ? (
           selectedEntries.map(({ groupId, option }) => (
-            <Token
+            <FilterChip
               key={`${groupId}-${option}`}
               label={option}
-              size="sm"
-              color="blue"
               onRemove={() => toggle(groupId, option)}
             />
           ))
         ) : (
-          <Text type="supporting" color="disabled">
-            없음
-          </Text>
+          <span className="text-sm text-muted-foreground/70">없음</span>
         )}
         {hasFilters && (
-          <div className="ml-auto">
-            <AstryxButton
-              label="전체 초기화"
-              variant="ghost"
-              size="sm"
-              icon={<X className="size-4" />}
-              onClick={clearAll}
-            />
-          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={clearAll}
+            className="ml-auto text-muted-foreground"
+          >
+            <X data-icon="inline-start" />
+            전체 초기화
+          </Button>
         )}
       </div>
 
@@ -203,8 +178,8 @@ export function RegistryExplorer<T>({
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         {/* Desktop sidebar */}
         <aside className="hidden w-60 shrink-0 lg:block">
-          <div className="sticky top-6">
-            <Card padding={4}>{filterPanel}</Card>
+          <div className="sticky top-6 rounded-2xl border border-border bg-card p-4 ring-1 ring-foreground/5">
+            {filterPanel}
           </div>
         </aside>
 
@@ -231,19 +206,29 @@ export function RegistryExplorer<T>({
                   <div className="pt-2">{filterPanel}</div>
                 </SheetContent>
               </Sheet>
-              <Text type="supporting">
-                <Text weight="semibold" color="primary">
-                  {filtered.length}
-                </Text>
-                개의 {countNoun}
-              </Text>
+              <span className="text-sm text-muted-foreground">
+                <span className="font-semibold text-foreground">{filtered.length}</span>개의{" "}
+                {countNoun}
+              </span>
             </div>
 
-            <SegmentedControl label="정렬" size="sm" value={sort} onChange={setSort}>
+            <div className="flex flex-wrap gap-1.5">
               {sortOptions.map((o) => (
-                <SegmentedControlItem key={o.key} value={o.key} label={o.label} />
+                <button
+                  key={o.key}
+                  type="button"
+                  onClick={() => setSort(o.key)}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                    sort === o.key
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                  )}
+                >
+                  {o.label}
+                </button>
               ))}
-            </SegmentedControl>
+            </div>
           </div>
 
           {filtered.length > 0 ? (
@@ -253,18 +238,20 @@ export function RegistryExplorer<T>({
               ))}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-border py-8">
-              <EmptyState
-                title="조건에 맞는 결과가 없습니다"
-                description="필터를 조정하거나 검색어를 변경해 보세요."
-                icon={<Search className="size-6" />}
-                actions={
-                  hasFilters ? (
-                    <AstryxButton label="전체 초기화" variant="secondary" onClick={clearAll} />
-                  ) : undefined
-                }
-              />
-            </div>
+            <Empty className="rounded-2xl border border-dashed border-border py-16">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Search className="size-5" />
+                </EmptyMedia>
+                <EmptyTitle>조건에 맞는 결과가 없습니다</EmptyTitle>
+                <EmptyDescription>필터를 조정하거나 검색어를 변경해 보세요.</EmptyDescription>
+              </EmptyHeader>
+              {hasFilters && (
+                <Button variant="outline" onClick={clearAll}>
+                  전체 초기화
+                </Button>
+              )}
+            </Empty>
           )}
         </div>
       </div>
@@ -288,13 +275,11 @@ function FilterPanel({
   onToggle: (groupId: string, option: string) => void
 }) {
   return (
-    <VStack gap={2}>
-      <HStack gap={1.5} align="center">
+    <div className="flex flex-col">
+      <div className="flex items-center gap-1.5 pb-1 text-sm font-semibold">
         <SlidersHorizontal className="size-4 text-primary" />
-        <Text type="label" weight="semibold">
-          필터
-        </Text>
-      </HStack>
+        필터
+      </div>
       {groups.map((group) => (
         <FilterGroupSection
           key={group.id}
@@ -304,7 +289,7 @@ function FilterPanel({
           onToggle={(option) => onToggle(group.id, option)}
         />
       ))}
-    </VStack>
+    </div>
   )
 }
 
@@ -319,40 +304,86 @@ function FilterGroupSection({
   counts: Record<string, number>
   onToggle: (option: string) => void
 }) {
+  const [open, setOpen] = useState(true)
+
   return (
-    <div className="border-t border-border pt-2">
-      <Collapsible
-        trigger={
-          <HStack gap={1.5} align="center">
-            <Text type="label">{group.label}</Text>
-            {selected.length > 0 && <Badge variant="blue" label={String(selected.length)} />}
-          </HStack>
-        }
+    <div className="border-b border-border py-3 last:border-0">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between text-sm font-medium text-foreground"
+        aria-expanded={open}
       >
-        <CheckboxList
-          label={group.label}
-          isLabelHidden
-          density="compact"
-          value={selected}
-          onChange={(values) => {
-            // 바뀐 옵션(하나)만 상위의 토글로 알린다 — 상위는 옵션 하나씩 켜고 끄는 약속이다.
-            const changed = [
-              ...values.filter((v) => !selected.includes(v)),
-              ...selected.filter((v) => !values.includes(v)),
-            ]
-            changed.forEach(onToggle)
-          }}
-        >
-          {group.options.map((option) => (
-            <CheckboxListItem
-              key={option}
-              value={option}
-              label={option}
-              endContent={<Text type="supporting">{counts[option] ?? 0}</Text>}
-            />
-          ))}
-        </CheckboxList>
-      </Collapsible>
+        <span className="flex items-center gap-1.5">
+          {group.label}
+          {selected.length > 0 && (
+            <span className="inline-flex size-4 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
+              {selected.length}
+            </span>
+          )}
+        </span>
+        <ChevronDown
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+
+      {open && (
+        <div className="mt-1.5 flex flex-col">
+          {group.options.map((option) => {
+            const checked = selected.includes(option)
+            const count = counts[option] ?? 0
+            return (
+              <label
+                key={option}
+                className="group/row flex cursor-pointer items-center gap-2.5 py-1"
+              >
+                <span
+                  className={cn(
+                    "flex size-4 shrink-0 items-center justify-center rounded border transition-colors",
+                    checked
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-input bg-background group-hover/row:border-primary/50",
+                  )}
+                >
+                  {checked && <Check className="size-3" />}
+                </span>
+                <input
+                  type="checkbox"
+                  className="sr-only"
+                  checked={checked}
+                  onChange={() => onToggle(option)}
+                />
+                <span
+                  className={cn(
+                    "flex-1 text-sm transition-colors",
+                    checked ? "font-medium text-foreground" : "text-muted-foreground group-hover/row:text-foreground",
+                  )}
+                >
+                  {option}
+                </span>
+                <span className="text-xs tabular-nums text-muted-foreground/70">{count}</span>
+              </label>
+            )
+          })}
+        </div>
+      )}
     </div>
+  )
+}
+
+function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onRemove}
+      className="inline-flex h-7 items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15"
+      aria-label={`${label} 필터 제거`}
+    >
+      {label}
+      <X className="size-3" />
+    </button>
   )
 }
