@@ -48,6 +48,8 @@ class Deps:
     fetch_artifact: Callable[[int, str, int, str], Any] | None = None  # de.fetch_artifact(·, 학습 번호, kind, 행위자, 저장 경로, 상한, 시간)
     link_produced: Callable[[int, int, int], Any] | None = None  # de.link_produced_version(·, 학습 번호, 판 번호, 행위자)
     find_registration_by_aas: Callable[..., dict | None] | None = None  # db_read.find_by_aas(db_url, 셸 id, 판, 묶음 해시)
+    list_hub_instances: Callable[..., dict] | None = None  # db_hub.list_instances(db_url, q=·, include_deleted=·, limit=·, offset=·) — 읽기만
+    hub_environment_columns: Callable[[int], tuple | None] | None = None  # db_hub.get_environment_columns(db_url, ·) — 읽기만
 
 
 @dataclass(frozen=True)
@@ -169,7 +171,7 @@ def require_actor(deps: Deps, actor_id: int) -> None:
         raise RegistrationError(403, "registration.unknown_actor", "등록할 수 없는 사용자다")
 
 
-def _environment_fields(environment: dict, limit: int) -> dict:
+def environment_fields(environment: dict, limit: int) -> dict:
     """화면이 옛 트리 뷰어로 그릴 AAS 구조. 응답에 실리는 크기(JSON 바이트)가 limit(= AASX 올리기 상한)를 넘으면 싣지 않고 까닭만 준다."""
     size = len(json.dumps(environment, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     if size > limit:
@@ -185,7 +187,7 @@ def upload_aasx(deps: Deps, aasx_path: str, digest: str, size: int, file_name: s
     _put_if_missing(deps, aasx_path, digest, AASX_CONTENT_TYPE)
     rows = read.dataset
     return {
-        **_environment_fields(read.environment, environment_limit),
+        **environment_fields(read.environment, environment_limit),
         "aasx_sha256": digest,
         "size_bytes": size,
         "file_name": file_name,

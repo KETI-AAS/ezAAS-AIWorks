@@ -1,40 +1,11 @@
-import { expect, test, type Page, type Route } from "@playwright/test"
+import { expect, test, type Route } from "@playwright/test"
+
+import { fillSteps } from "./old-flow-steps"
 
 // /register 는 옛 세 단계 흐름(AAS 업로드 → 추출 · 입력 → 등록 확인)이다.
-// 허브 목록은 화면 안 견본이라 등록할 수 없고, 「파일 업로드」로 AASX 를 올리면 진짜 등록 길(aasx-uploads · model-registrations 중계)을 부른다.
+// 허브 목록은 등록 서비스가 Hub 동기화 표를 읽어 준 진짜 목록이고(hub-instances 중계), 허브 인스턴스로는 아직 등록할 수 없다(Hub AASX 받기 연결 전).
+// 「파일 업로드」로 AASX 를 올리면 진짜 등록 길(aasx-uploads · model-registrations 중계)을 부른다.
 // 가짜 검증 기록 · 저장은 생기지 않는다.
-
-// 옛 흐름 2 · 3 단계를 채우는 공통 줄. 모델 자산 유형을 고르고 파일을 올린 뒤 「작성 내용 검토」까지 간다.
-async function fillSteps(page: Page, opts: { assetLabel?: string; modelFile: { name: string; mimeType: string }; python?: string }) {
-  await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill("e2e 데이터셋")
-  await page.getByRole("combobox").filter({ hasText: "세부 유형 선택" }).click()
-  await page.getByRole("option").first().click()
-  await page.getByRole("combobox").filter({ hasText: "Task 선택" }).click()
-  await page.getByRole("option").first().click()
-  await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
-  await page.getByLabel("키워드 추가").fill("e2e")
-  await page.getByLabel("키워드 추가").press("Enter")
-  await page.locator('input[type="file"]').setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") })
-  await page.getByRole("button", { name: /다음: Model 정보/ }).click()
-
-  await page.getByPlaceholder("모델 제목을 입력해 주세요").fill("e2e 모델")
-  if (opts.assetLabel) {
-    await page.getByRole("combobox").first().click() // 모델 자산 유형(트리거에는 값 이름이 보인다)
-    await page.getByRole("option", { name: new RegExp(opts.assetLabel) }).click()
-  }
-  await page.getByRole("combobox").filter({ hasText: "Task 선택" }).click()
-  await page.getByRole("option").first().click()
-  await page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요").fill("e2e 모델 개요")
-  await page.getByLabel("키워드 추가").fill("e2e")
-  await page.getByLabel("키워드 추가").press("Enter")
-  await page.locator('input[type="file"]').setInputFiles({ ...opts.modelFile, buffer: Buffer.from("PK-zip-bytes") })
-  if (!opts.assetLabel) await page.getByPlaceholder("예: registry://models/yolov8-code:v1").fill("registry://models/e2e-code:v1")
-  if (opts.python) {
-    await page.getByRole("combobox").filter({ hasText: "고르지 않음" }).click()
-    await page.getByRole("option", { name: opts.python }).click()
-  }
-  await page.getByRole("button", { name: /작성 내용 검토/ }).click()
-}
 
 const PREVIEW = {
   aasx_sha256: "ab".repeat(32),
@@ -51,35 +22,117 @@ const PREVIEW = {
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
 
-test("옛 등록 흐름: 견본 목록 → 가져오기 → 추출 · 입력 → 등록 확인(견본은 등록할 수 없음)", async ({ page }) => {
+const HUB_ITEM = {
+  aas_identifier: "urn:e2e:hub:aas",
+  aas_id_short: "HubAAS",
+  asset_id: "urn:e2e:hub:asset",
+  platform: "ezAAS Hub",
+  updated_at: "2026-11-13T05:10:23+00:00",
+  submodel_count: 2,
+  deleted: false,
+}
+const HUB_LIST = {
+  items: [
+    { ...HUB_ITEM, instance_key: 501, name: "허브 모터 PdM", contains: ["AID", "AIMN"], status: "success" },
+    { ...HUB_ITEM, instance_key: 502, name: "허브 실패 인스턴스", contains: [], status: "fail" },
+  ],
+  total: 2,
+  limit: 20,
+  offset: 0,
+  sync: {
+    as_of: "2026-11-13T05:40:17+00:00",
+    stalled: true,
+    consecutive_failures: 1464,
+    last_attempt_at: "2026-11-23T08:13:53+00:00",
+    last_error: "SchemaDriftError",
+    newest_hub_updated_at: "2026-11-13T05:10:23+00:00",
+  },
+}
+const HUB_LIST_URL = /\/api\/hub-instances(\?.*)?$/
+const HUB_ENV_URL = /\/api\/hub-instances\/\d+\/environment$/
+
+// (가짜 응답) 서비스가 준 허브 목록 · 구조를 흉내 낸다 — 화면이 진짜 목록을 부르고 그 구조를 옛 트리 · 추출로 넘기는지만 본다.
+// 진짜 서비스 · 진짜 허브 사본으로 누르는 판은 register-hub-real.spec.ts.
+test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오기 → 트리 · 추출 → 등록은 「Hub AASX 받기 연결 전」으로 막힌다", async ({ page }) => {
+  const asked: string[] = []
+  await page.route(HUB_LIST_URL, (route) => {
+    asked.push(route.request().url())
+    return json(route, 200, HUB_LIST)
+  })
+  await page.route(HUB_ENV_URL, (route) => json(route, 200, { instance_key: 501, deleted: false, environment: STRUCTURE }))
   await page.goto("/register")
 
-  // 대역 배너 자리에 「견본」 표시와 AASX 한 화면 등록 링크
+  // 배너: 견본이 아니라 허브 동기화 사본 · 연결 전을 말한다. AASX 한 화면 등록 링크는 그대로
   const banner = page.getByTestId("mock-banner")
-  await expect(banner).toContainText("견본")
-  await expect(banner).toContainText("허브 연결 전")
+  await expect(banner).toContainText("Hub 동기화 사본")
+  await expect(banner).toContainText("연결 전")
+  await expect(banner).not.toContainText("견본")
   await expect(page.getByTestId("register-to-aasx")).toHaveAttribute("href", "/register/aasx")
 
-  // 1 단계: 허브 목록(견본)에서 가져온다
+  // 1 단계: 진짜 목록(서비스 응답) · 동기화 기준 시각 · 멈춤 표시 · 상태 · 견본 없음
   await expect(page.getByRole("heading", { name: "ezAAS 허브에서 모델 가져오기" })).toBeVisible()
-  await expect(page.getByText("Motor PdM AAS")).toBeVisible()
-  await page.getByText("Motor PdM AAS").locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]").getByRole("button", { name: "가져오기" }).click()
+  await expect(page.getByTestId("hub-row")).toHaveCount(2)
+  await expect(page.getByText("허브 모터 PdM")).toBeVisible()
+  await expect(page.getByText("Motor PdM AAS")).toHaveCount(0)
+  await expect(page.getByTestId("hub-sync")).toContainText("Hub 동기화 기준 시각")
+  await expect(page.getByTestId("hub-sync")).toContainText("동기화 멈춤")
+  await expect(page.getByTestId("hub-sync")).toHaveAttribute("data-stalled", "true")
+  await expect(page.getByText("Hub 상태: fail")).toBeVisible()
+  const first = new URL(asked[0])
+  expect(first.searchParams.get("include_deleted")).toBe("false")
+  expect(first.searchParams.get("limit")).toBe("20")
+
+  // 찾기는 서비스에 q 로 간다
+  await page.getByLabel("허브 인스턴스 찾기").fill("모터")
+  await page.getByTestId("hub-search").click()
+  await expect.poll(() => new URL(asked[asked.length - 1]).searchParams.get("q")).toBe("모터")
+
+  // 가져오기: 구조를 받아 옛 트리로 그리고, 허브 안내 띠가 뜬다(견본 안내는 없다)
+  await page.getByTestId("hub-row").first().getByRole("button", { name: /가져오기/ }).click()
   await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toBeVisible()
-  await expect(page.getByTestId("sample-notice")).toContainText("견본은 등록할 수 없음 — AASX 를 올리세요")
+  await expect(page.getByText("AAS Hierarchy")).toBeVisible()
+  await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
+  await expect(page.getByTestId("hub-notice")).toContainText("Hub AASX 받기 연결 전")
+  await expect(page.getByTestId("sample-notice")).toHaveCount(0)
   await page.getByRole("button", { name: "다음", exact: true }).click()
 
-  // 2 · 3 단계
+  // 2 단계: 추출 칸은 그 구조에서 채워진다(데이터셋 버전 5.0) · 3 단계까지
   await expect(page.getByRole("heading", { name: "메타데이터 확인 및 입력" })).toBeVisible()
-  await fillSteps(page, { modelFile: { name: "model.pt", mimeType: "application/octet-stream" } })
+  await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible()
+  await fillSteps(page, { modelFile: { name: "model.zip", mimeType: "application/zip" }, assetLabel: "모델 패키지" })
 
-  // 견본으로는 등록 단추가 꺼져 있고 까닭이 보이며, 가짜 검증 기록이 생기지 않는다
+  // 허브 인스턴스로는 등록 단추가 꺼져 있고 까닭이 「Hub AASX 받기 연결 전」이며, 가짜 검증 기록이 생기지 않는다
   const final = page.getByTestId("register-final")
   await expect(final).toBeVisible()
   await expect(final).toBeDisabled()
-  await expect(page.getByTestId("register-final-reason")).toContainText("견본은 등록할 수 없음 — AASX 를 올리세요")
+  await expect(page.getByTestId("register-final-reason")).toContainText("Hub AASX 받기 연결 전")
+  await expect(page.getByTestId("register-final-reason")).toContainText("파일 업로드")
   await expect(page.getByTestId("register-unused-note")).toContainText("이 값들은 등록에 쓰이지 않습니다")
   const stored = await page.evaluate(() => localStorage.getItem("ai-model-validation-records-v1"))
   expect(stored).toBeNull()
+})
+
+test("(가짜 응답) 허브 목록 길이 안 되면 견본으로 돌아가지 않고 오류 글을 보인다", async ({ page }) => {
+  await page.route(HUB_LIST_URL, (route) =>
+    json(route, 503, { error: { code: "registration.db_unavailable", message: "DB 에 닿지 못했다", retryable: true } }),
+  )
+  await page.goto("/register")
+  await expect(page.getByTestId("hub-list-error")).toContainText("DB 에 닿지 못했다")
+  await expect(page.getByTestId("hub-list-error")).toContainText("registration.db_unavailable")
+  await expect(page.getByTestId("hub-row")).toHaveCount(0)
+  await expect(page.getByText("Motor PdM AAS")).toHaveCount(0)
+})
+
+test("(가짜 응답) 구조가 너무 큰 허브 인스턴스는 가져오지 않고 까닭을 그 줄에 말한다", async ({ page }) => {
+  await page.route(HUB_LIST_URL, (route) => json(route, 200, HUB_LIST))
+  await page.route(HUB_ENV_URL, (route) =>
+    json(route, 200, { instance_key: 501, deleted: false, environment: null, environment_omitted: "too_large" }),
+  )
+  await page.goto("/register")
+  await page.getByTestId("hub-row").first().getByRole("button", { name: /가져오기/ }).click()
+  await expect(page.getByTestId("hub-import-error")).toContainText("너무 커서")
+  await expect(page.getByText("AAS Hierarchy")).toHaveCount(0)
+  await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toHaveCount(0)
 })
 
 test("옛 화면의 링크로 AASX 한 화면 등록(/register/aasx)에 간다", async ({ page }) => {

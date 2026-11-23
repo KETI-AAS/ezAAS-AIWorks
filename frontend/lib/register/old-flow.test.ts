@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
 import { registerGate, SAMPLE_REASON, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 
 const ok = { source: "aasx" as const, aasxSha256: "x".repeat(64), assetType: "package", assetLabel: "모델 패키지", fileName: "m.zip", title: "모델", task: "Classification" }
@@ -12,6 +13,12 @@ describe("옛 등록 「등록」 켜는 조건", () => {
 
   it("견본이면 켜지 않고 까닭을 말한다", () => {
     expect(registerGate({ ...ok, source: "sample" })).toEqual({ ok: false, reason: SAMPLE_REASON })
+  })
+
+  it("허브 인스턴스면 켜지 않고 「Hub AASX 받기 연결 전」 까닭을 말한다(AASX 가 있어도 같다)", () => {
+    const g = registerGate({ ...ok, source: "hub", aasxSha256: null })
+    expect(g).toEqual({ ok: false, reason: HUB_REGISTER_REASON })
+    expect(registerGate({ ...ok, source: "hub" })).toEqual({ ok: false, reason: HUB_REGISTER_REASON })
   })
 
   it("AASX 가 없으면 켜지 않는다", () => {

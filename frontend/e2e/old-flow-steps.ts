@@ -1,0 +1,33 @@
+import type { Page } from "@playwright/test"
+
+// 옛 흐름 2 · 3 단계를 채우는 공통 줄. 모델 자산 유형을 고르고 파일을 올린 뒤 「작성 내용 검토」까지 간다.
+export async function fillSteps(page: Page, opts: { assetLabel?: string; modelFile: { name: string; mimeType: string }; python?: string }) {
+  await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill("e2e 데이터셋")
+  await page.getByRole("combobox").filter({ hasText: "세부 유형 선택" }).click()
+  await page.getByRole("option").first().click()
+  await page.getByRole("combobox").filter({ hasText: "Task 선택" }).click()
+  await page.getByRole("option").first().click()
+  await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
+  await page.getByLabel("키워드 추가").fill("e2e")
+  await page.getByLabel("키워드 추가").press("Enter")
+  await page.locator('input[type="file"]').setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") })
+  await page.getByRole("button", { name: /다음: Model 정보/ }).click()
+
+  await page.getByPlaceholder("모델 제목을 입력해 주세요").fill("e2e 모델")
+  if (opts.assetLabel) {
+    await page.getByRole("combobox").first().click() // 모델 자산 유형(트리거에는 값 이름이 보인다)
+    await page.getByRole("option", { name: new RegExp(opts.assetLabel) }).click()
+  }
+  await page.getByRole("combobox").filter({ hasText: "Task 선택" }).click()
+  await page.getByRole("option").first().click()
+  await page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요").fill("e2e 모델 개요")
+  await page.getByLabel("키워드 추가").fill("e2e")
+  await page.getByLabel("키워드 추가").press("Enter")
+  await page.locator('input[type="file"]').setInputFiles({ ...opts.modelFile, buffer: Buffer.from("PK-zip-bytes") })
+  if (!opts.assetLabel) await page.getByPlaceholder("예: registry://models/yolov8-code:v1").fill("registry://models/e2e-code:v1")
+  if (opts.python) {
+    await page.getByRole("combobox").filter({ hasText: "고르지 않음" }).click()
+    await page.getByRole("option", { name: opts.python }).click()
+  }
+  await page.getByRole("button", { name: /작성 내용 검토/ }).click()
+}

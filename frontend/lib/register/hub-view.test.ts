@@ -1,0 +1,64 @@
+import { expect, test } from "vitest"
+
+import { checkEnvironment, checkList, type HubItem, type HubSync } from "@/lib/register/hub-client"
+import { HUB_REGISTER_REASON, itemMeta, shortTime, syncLine } from "@/lib/register/hub-view"
+
+const sync = (o: Partial<HubSync>): HubSync => ({
+  as_of: "2026-11-13T05:40:17Z",
+  stalled: false,
+  consecutive_failures: 0,
+  last_attempt_at: null,
+  last_error: null,
+  newest_hub_updated_at: null,
+  ...o,
+})
+
+const item: HubItem = {
+  instance_key: 1, name: "n", aas_identifier: null, aas_id_short: null, asset_id: null, platform: "ezAAS Hub",
+  updated_at: null, contains: [], submodel_count: 0, status: null, deleted: false,
+}
+
+test("동기화 줄: 멈춘 때는 기준 시각과 연속 실패 수를 함께 말한다", () => {
+  const ok = syncLine(sync({}))
+  expect(ok.stalled).toBe(false)
+  expect(ok.text).toContain("Hub 동기화 기준 시각")
+  expect(ok.text).not.toContain("멈춤")
+  const bad = syncLine(sync({ stalled: true, consecutive_failures: 1464 }))
+  expect(bad.stalled).toBe(true)
+  expect(bad.text).toContain("동기화 멈춤")
+  expect(bad.text).toContain("1464번")
+})
+
+test("동기화 줄: 상태 표에 행이 없으면 멈춤이라 단정하지 않고 모른다고 말한다", () => {
+  const r = syncLine(sync({ as_of: null, stalled: null, consecutive_failures: null }))
+  expect(r.stalled).toBe(false)
+  expect(r.text).toContain("알 수 없음")
+  expect(r.text).toContain("—")
+})
+
+test("시각: 읽을 수 없는 글은 원문 그대로 · 비면 줄표", () => {
+  expect(shortTime(null)).toBe("—")
+  expect(shortTime("어제")).toBe("어제")
+  expect(shortTime("2026-11-13T05:40:17Z")).toMatch(/^2026-11-1[23] \d\d:\d\d$/)
+})
+
+test("부제: 서브모델 종류가 없으면 없다고 말한다", () => {
+  expect(itemMeta(item)).toBe("ezAAS Hub · 서브모델 종류 없음 · —")
+  expect(itemMeta({ ...item, contains: ["AID", "AIMN"] })).toContain("AID · AIMN")
+})
+
+test("막힘 글: 연결 전 낱말과 AASX 올리기 안내가 있다", () => {
+  expect(HUB_REGISTER_REASON).toContain("Hub AASX 받기 연결 전")
+  expect(HUB_REGISTER_REASON).toContain("파일 업로드")
+})
+
+test("응답 꼴 확인: 목록 · 구조가 틀리면 까닭을 주고 맞으면 null", () => {
+  expect(checkList({ items: [item], total: 1, sync: sync({}) })).toBeNull()
+  expect(checkList({ items: [{ instance_key: "1" }], total: 1, sync: {} })).toBe("목록 줄")
+  expect(checkList({ items: [], total: 0 })).toBe("목록")
+  const env = { assetAdministrationShells: [], submodels: [], conceptDescriptions: [] }
+  expect(checkEnvironment({ instance_key: 1, environment: env })).toBeNull()
+  expect(checkEnvironment({ instance_key: 1, environment: null, environment_omitted: "too_large" })).toBeNull()
+  expect(checkEnvironment({ instance_key: 1, environment: null })).toBe("구조 없음의 까닭")
+  expect(checkEnvironment({ instance_key: 1, environment: { submodels: [] } })).toBe("구조")
+})
