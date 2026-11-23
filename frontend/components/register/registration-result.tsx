@@ -1,25 +1,81 @@
 "use client"
 
+import { ArrowRight, Check, X } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
+import { Notice, StatePill, StepCard, type Tone } from "@/components/register/register-parts"
 import { Button } from "@/components/ui/button"
 import { usePrepJob } from "@/hooks/use-prep-job"
 import { retryPrepare, syncTrainContract, type Registered } from "@/lib/register/client"
 import { readinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
+import { cn } from "@/lib/utils"
 
 const JOB_WORD: Record<string, string> = { queued: "기다리는 중", running: "올리기 검사 중", succeeded: "끝남", failed: "실패" }
+const JOB_TONE: Record<string, Tone> = { queued: "wait", running: "run", succeeded: "ok", failed: "err" }
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-4 border-b border-border py-1.5 text-sm last:border-0">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="break-all text-right font-medium">{value}</dd>
+    <div className="flex justify-between gap-6 border-b border-[color:var(--reg-divider)] px-4 py-2 text-[14.5px] last:border-0">
+      <dt className="flex-none text-muted-foreground">{label}</dt>
+      <dd className="break-all text-right font-semibold">{value}</dd>
     </div>
   )
+}
+
+type FlowState = "todo" | "cur" | "done" | "fail"
+
+/** 기다리는 중 → 올리기 검사 중 → 끝남(또는 실패). 상태가 없으면 첫 칸이 도는 중. */
+function JobFlow({ status }: { status: string | undefined }) {
+  const at = status === "running" ? 1 : status === "succeeded" || status === "failed" ? 2 : 0
+  const last: { label: string; state: FlowState } =
+    status === "succeeded" ? { label: "끝남", state: "done" } : status === "failed" ? { label: "실패", state: "fail" } : { label: "끝남", state: "todo" }
+  const steps: { label: string; state: FlowState }[] = [
+    { label: "기다리는 중", state: at > 0 ? "done" : "cur" },
+    { label: "올리기 검사 중", state: at > 1 ? "done" : at === 1 ? "cur" : "todo" },
+    last,
+  ]
+  return (
+    <ol className="my-3 flex list-none flex-wrap items-center gap-y-2 p-0" aria-label="올리기 검사 진행" data-testid="prep-flow">
+      {steps.map((s, i) => (
+        <li
+          key={s.label}
+          aria-current={s.state === "cur" ? "step" : undefined}
+          className={cn(
+            "flex items-center gap-2 text-[14.5px] font-semibold",
+            s.state === "todo" && "text-muted-foreground",
+            s.state === "cur" && "text-[color:var(--reg-run-fg)]",
+            s.state === "fail" && "text-[color:var(--reg-err-fg)]",
+            i < steps.length - 1 && "after:mx-3 after:h-0.5 after:w-12 after:bg-border after:opacity-60 after:content-['']",
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "flex size-6 flex-none items-center justify-center rounded-full border-2",
+              s.state === "todo" && "border-border bg-card",
+              s.state === "cur" && "border-primary bg-card",
+              s.state === "done" && "border-[color:var(--reg-ok-bd)] bg-[color:var(--reg-ok-bd)] text-white",
+              s.state === "fail" && "border-[color:var(--reg-err-bd)] bg-[color:var(--reg-err-bd)] text-white",
+            )}
+          >
+            {s.state === "done" && <Check className="size-[13px] stroke-[3.2]" />}
+            {s.state === "fail" && <X className="size-[13px] stroke-[3.2]" />}
+            {s.state === "cur" && <span className="size-3 animate-spin rounded-full border-[2.5px] border-[#c3d3ea] border-t-primary" />}
+          </span>
+          {s.label}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function stateTone(view: NonNullable<ReturnType<typeof readinessView>>): Tone {
+  if (!view.judged) return "wait"
+  if (view.state === "ready") return "ok"
+  if (view.state === "blocked") return "err"
+  return "warn"
 }
 
 export function RegistrationResult({ result }: { result: Registered }) {
@@ -54,83 +110,98 @@ export function RegistrationResult({ result }: { result: Registered }) {
     }
   }
 
+  const jobStatus = job?.status
+  const jobPill = job ? (
+    <StatePill tone={JOB_TONE[job.status] ?? "wait"} spin={job.status === "running"}>
+      {JOB_WORD[job.status] ?? job.status}
+    </StatePill>
+  ) : (
+    <StatePill tone="wait">기다리는 중</StatePill>
+  )
+
   return (
     <div className="flex flex-col gap-4" data-testid="registration-result">
-      <Alert>
-        <AlertTitle>등록했습니다</AlertTitle>
-        <AlertDescription>
-          <dl className="mt-2 w-full">
-            <Row label="모델 판 번호" value={String(versionId)} />
-            <Row label="모델 번호" value={String(result.ai_model_id)} />
-            <Row label="짝 번호" value={String(result.aas_composition_id)} />
-            <Row label="데이터셋" value={`${result.dataset.ai_dataset_id} · ${result.dataset.name}${result.dataset.reused ? " (기존 데이터셋)" : ""}`} />
-            <Row label="데이터셋 판" value={`${result.dataset.aid_version_id} · ${result.dataset.version}`} />
-          </dl>
-        </AlertDescription>
-      </Alert>
+      <Notice tone="ok" title="등록했습니다">
+        <dl className="mt-2 w-full overflow-hidden rounded-[10px] border border-[#9fcdb0] bg-card text-foreground">
+          <Row label="모델 판 번호" value={String(versionId)} />
+          <Row label="모델 번호" value={String(result.ai_model_id)} />
+          <Row label="짝 번호" value={String(result.aas_composition_id)} />
+          <Row label="데이터셋" value={`${result.dataset.ai_dataset_id} · ${result.dataset.name}${result.dataset.reused ? " (기존 데이터셋)" : ""}`} />
+          <Row label="데이터셋 판" value={`${result.dataset.aid_version_id} · ${result.dataset.version}`} />
+        </dl>
+      </Notice>
 
       {prepareErr && (
-        <Alert variant="destructive">
-          <AlertTitle>올리기 준비를 부르지 못했습니다</AlertTitle>
-          <AlertDescription>
-            <p>
-              까닭: {prepareErr.code}
-              {prepareErr.status ? ` (상태 ${prepareErr.status})` : ""}. 등록한 행은 남아 있습니다.
-            </p>
-            <Button size="sm" variant="outline" className="mt-2" disabled={retrying} onClick={retry}>
-              {retrying ? "부르는 중…" : "다시 부르기"}
-            </Button>
-            {retryMsg && <p className="mt-2">{retryMsg}</p>}
-          </AlertDescription>
-        </Alert>
+        <Notice tone="err" title="올리기 준비를 부르지 못했습니다">
+          <p>
+            까닭: <code className="rounded border border-[color:var(--reg-req-bd)] bg-card px-1.5 text-[0.92em]">{prepareErr.code}</code>
+            {prepareErr.status ? ` (상태 ${prepareErr.status})` : ""}. 등록한 행은 남아 있습니다.
+          </p>
+          <Button size="sm" variant="outline" className="mt-2.5 h-9 border-[1.5px] bg-card px-3.5 text-sm font-semibold" disabled={retrying} onClick={retry}>
+            {retrying ? "부르는 중…" : "다시 부르기"}
+          </Button>
+          {retryMsg && <p className="mt-2">{retryMsg}</p>}
+        </Notice>
       )}
 
       {jobId !== null && !prepareErr && (
-        <section className="rounded-lg border border-border p-4" data-testid="prep-job">
-          <h3 className="text-sm font-semibold">모델 올리기 검사</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {job ? (JOB_WORD[job.status] ?? job.status) : "상태를 읽는 중…"}
-            {job?.status === "failed" && job.error?.code ? ` — ${job.error.code}${job.error.message ? `: ${job.error.message}` : ""}` : ""}
-          </p>
-          {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
-          {contractMsg && (
-            <p className="mt-1 text-sm text-muted-foreground" data-testid="train-contract-sync">
-              {contractMsg}
+        <div data-testid="prep-job">
+          <StepCard n={3} title="모델 올리기 검사" status={jobPill}>
+            <JobFlow status={jobStatus} />
+            <p className="mt-2.5 text-sm text-muted-foreground">
+              {job ? (JOB_WORD[job.status] ?? job.status) : "상태를 읽는 중…"}
+              {job?.status === "failed" && job.error?.code ? ` — ${job.error.code}${job.error.message ? `: ${job.error.message}` : ""}` : ""}
             </p>
-          )}
-          {view && (
-            <div className="mt-3 flex flex-col gap-2 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={view.judged ? "secondary" : "outline"}>{view.stateLabel}</Badge>
-                <span className="text-muted-foreground">{view.provenanceText}</span>
+            {error && <p className="mt-1 text-sm font-medium text-[color:var(--reg-err-fg)]">{error}</p>}
+            {contractMsg && (
+              <p className="mt-1 text-sm text-muted-foreground" data-testid="train-contract-sync">
+                {contractMsg}
+              </p>
+            )}
+            {view && (
+              <div className="mt-3.5 flex flex-col gap-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <StatePill tone={stateTone(view)} className="px-3.5 py-1 text-[14.5px]">
+                    {view.stateLabel}
+                  </StatePill>
+                  <StatePill tone="wait" className="text-sm">
+                    {view.provenanceText}
+                  </StatePill>
+                </div>
+                {view.scanText && <p>스캔: {view.scanText}</p>}
+                {view.reasons.length > 0 && (
+                  <ul className="list-disc pl-5">
+                    {view.reasons.map((r) => (
+                      <li key={r.what}>
+                        빠진 것 <code>{r.what}</code> — {r.fillText}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {view.conflicts.length > 0 && (
+                  <ul className="list-disc pl-5">
+                    {view.conflicts.map((c) => (
+                      <li key={c.field}>
+                        <code>{c.field}</code>: {c.text}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              {view.scanText && <p>스캔: {view.scanText}</p>}
-              {view.reasons.length > 0 && (
-                <ul className="list-disc pl-5">
-                  {view.reasons.map((r) => (
-                    <li key={r.what}>
-                      빠진 것 <code>{r.what}</code> — {r.fillText}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {view.conflicts.length > 0 && (
-                <ul className="list-disc pl-5">
-                  {view.conflicts.map((c) => (
-                    <li key={c.field}>
-                      <code>{c.field}</code>: {c.text}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </section>
+            )}
+          </StepCard>
+        </div>
       )}
 
-      <Link className="text-sm font-medium text-primary underline-offset-4 hover:underline" href={`/models/reg-${versionId}/deploy`}>
-        추론 화면으로 가기
-      </Link>
+      <div>
+        <Link
+          className="inline-flex h-11 items-center gap-2 rounded-[10px] border-[1.5px] border-primary bg-primary px-5 text-[15.5px] font-semibold text-primary-foreground"
+          href={`/models/reg-${versionId}/deploy`}
+        >
+          추론 화면으로 가기
+          <ArrowRight className="size-[18px]" aria-hidden />
+        </Link>
+      </div>
     </div>
   )
 }
