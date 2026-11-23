@@ -175,6 +175,9 @@ export type TaskType =
   | "Classification"
   | "OCR"
   | "Anomaly Detection"
+  // 0129: 진짜 줄(DB)의 작업 이름. 견본 줄에는 쓰이지 않는다 — 그림은 아직 없어 자리표시 그림을 쓴다
+  | "Regression"
+  | "기타"
 
 export const taskThumbnails: Record<TaskType, string> = {
   "Object Detection": "/images/task-thumbnails/object-detection.png",
@@ -182,6 +185,8 @@ export const taskThumbnails: Record<TaskType, string> = {
   Segmentation: "/images/task-thumbnails/segmentation.png",
   OCR: "/images/task-thumbnails/ocr.png",
   "Anomaly Detection": "/images/task-thumbnails/anomaly-detection.png",
+  Regression: "/placeholder.svg",
+  기타: "/placeholder.svg",
 }
 
 export function getTaskThumbnail(task: TaskType): string {
@@ -1477,8 +1482,9 @@ export function getDataset(id: string): Dataset | undefined {
 export const NO_METRIC = "수치 없음"
 
 // 성능 수치 글자. 잰 값이 없는 모델에 0% 를 보이면 성능으로 읽힌다
+// 0129: 진짜 줄은 칸마다 값이 없을 수 있어 NaN 도 「수치 없음」으로 읽는다
 export function metricText(model: Model, value: number): string {
-  return model.metricsMeasured === false ? NO_METRIC : `${value}%`
+  return model.metricsMeasured === false || !Number.isFinite(value) ? NO_METRIC : `${value}%`
 }
 
 export function getModelsByDataset(datasetId: string): Model[] {

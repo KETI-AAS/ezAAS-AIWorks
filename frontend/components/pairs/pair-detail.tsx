@@ -80,6 +80,8 @@ const scopeByTask: Record<AssetPair["task"], string[]> = {
   Classification: ["양·불 판정 자동화", "제품 등급 분류", "라인 품질 선별", "검사 리포트 자동화"],
   OCR: ["부품 각인 판독", "라벨·시리얼 인식", "문서 자동화", "생산 이력 추적"],
   "Anomaly Detection": ["설비 이상 조기 감지", "예지 보전", "센서 이상 탐지", "라인 다운타임 예방"],
+  Regression: [], // 진짜 줄(DB) 전용 작업 이름 — 이 부품은 견본 짝만 그린다
+  기타: [],
 }
 
 function applicationContext(pair: AssetPair) {

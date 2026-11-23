@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { ArrowUpRight, CircleCheck, Database, Target } from "lucide-react"
 
+import { SourceBadge } from "@/components/registry/source-badge"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -16,8 +17,9 @@ import { cn } from "@/lib/utils"
 // 9월 판(982659c)의 모양 · 부품(shadcn Card · Badge)으로 그린다. 9월 뒤에 실제로 동작하게 된 것은 그대로다:
 // 추론 가능 표시는 서버가 준비됐다고 한 모델에만 붙고(data-testid inference-badge · data-kind · 이유는 title),
 // 견본 표시(sample-badge) · 수치 없음 글(metricText) 도 이어 둔다. 시험이 잡는 것: 위 data-testid · 정확도 글 · 「학습 데이터 · 이름」 글 · /models/<id> 링크.
-export function ModelCard({ model, index = 0 }: { model: Model; index?: number }) {
-  const dataset = getDataset(model.datasetId)
+// datasetName: 진짜 줄은 데이터셋이 견본 목록에 없어 부르는 쪽이 이름을 준다(없으면 견본 목록에서 찾는다)
+export function ModelCard({ model, index = 0, datasetName }: { model: Model; index?: number; datasetName?: string }) {
+  const learnedFrom = datasetName ?? getDataset(model.datasetId)?.name
   const readiness = useInferenceReadiness()
   const real = readiness.readinessOf(model.id)
   // 「추론 가능」은 서버가 실제로 준비됐다고 한 모델에만 붙는다.
@@ -42,9 +44,7 @@ export function ModelCard({ model, index = 0 }: { model: Model; index?: number }
             />
             <div className="absolute left-3 top-3 flex items-center gap-1.5">
               <TaskBadge task={model.task} className="bg-background/90 text-foreground backdrop-blur-sm" />
-              <Badge variant="outline" className="bg-background/90 text-foreground backdrop-blur-sm" data-testid="sample-badge">
-                견본
-              </Badge>
+              <SourceBadge id={model.id} className="bg-background/90 text-foreground backdrop-blur-sm" />
             </div>
             <Badge
               data-testid="inference-badge"
@@ -85,7 +85,7 @@ export function ModelCard({ model, index = 0 }: { model: Model; index?: number }
               </span>
               <span className="inline-flex items-center gap-1.5 truncate text-muted-foreground">
                 <Database className="size-4" />
-                <span className="truncate">학습 데이터 · {dataset?.name ?? "—"}</span>
+                <span className="truncate">학습 데이터 · {learnedFrom ?? "—"}</span>
               </span>
             </div>
           </CardContent>

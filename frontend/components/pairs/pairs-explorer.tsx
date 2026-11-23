@@ -16,7 +16,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import { assetPairs, dataTypes, industries, taskTypes } from "@/lib/registry-data"
+import { toAssetPairs } from "@/lib/registry/catalog-adapter"
+import type { CatalogDataset, CatalogModel, CatalogPairLine } from "@/lib/registry/catalog-types"
+import { assetPairs as samplePairs, dataTypes, industries, taskTypes } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
 type SortKey = "latest" | "downloads" | "performance" | "used"
@@ -28,7 +30,14 @@ const sortOptions: { key: SortKey; label: string }[] = [
   { key: "used", label: "사용량순" },
 ]
 
-export function PairsExplorer() {
+// catalog: 등록 서비스 읽기 길의 진짜 짝 · 모델 · 데이터셋 줄(없으면 견본만). 진짜 줄이 앞에 오고 견본 줄은 「견본」 표시가 붙는다.
+export type PairsCatalog = { pairs: CatalogPairLine[]; models: CatalogModel[]; datasets: CatalogDataset[] }
+
+export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
+  const assetPairs = useMemo(
+    () => [...(catalog ? toAssetPairs(catalog.pairs, catalog.models, catalog.datasets) : []), ...samplePairs],
+    [catalog],
+  )
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<SortKey>("latest")
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([])
@@ -44,9 +53,9 @@ export function PairsExplorer() {
 
   const validatedCount = useMemo(
     () => assetPairs.filter((p) => p.validation === "Validated").length,
-    [],
+    [assetPairs],
   )
-  const downloadableCount = useMemo(() => assetPairs.filter((p) => p.downloadable).length, [])
+  const downloadableCount = useMemo(() => assetPairs.filter((p) => p.downloadable).length, [assetPairs])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -76,7 +85,7 @@ export function PairsExplorer() {
         break
     }
     return sorted
-  }, [query, sort, selectedIndustries, selectedDataTypes, selectedTasks])
+  }, [assetPairs, query, sort, selectedIndustries, selectedDataTypes, selectedTasks])
 
   const hasFilters =
     query.length > 0 ||

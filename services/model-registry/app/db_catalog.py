@@ -1,0 +1,172 @@
+# 목록 · 상세 화면용 읽기 길(모델 · 데이터셋 · 짝 · 판 · AAS json). 쓰기 0 — 연결 자체를 읽기 전용으로 연다.
+# 이 파일과 db.py · db_read.py · db_contract.py · db_hub.py 만 psycopg 를 가져온다. 모양 만들기(순수)는 catalog_view.py.
+# 한 모델 = ai_model 한 줄, 그 모델의 마지막 판(번호가 큰 판)을 대표로 읽는다. 짝 = aas_composition 한 줄 · AAS 는 aas_instance(있으면).
+import logging
+from typing import Any
+
+import psycopg
+from psycopg.rows import dict_row
+
+from .db import UNDECIDED_DATASET
+from .errors import RegistrationError
+
+log = logging.getLogger("model-registry")
+_READ_ONLY = "-c default_transaction_read_only=on"
+
+# 모델 한 줄 + 마지막 판 + 가장 새 짝(데이터셋 · AAS) + 마지막 판의 준비 상태. 짝 · AAS · 준비 상태는 없을 수 있다(LEFT).
+# 명판 칸(프레임워크 · 파일 확장자 · 언어 · 알고리즘 · 출력 설명)은 처음 등록한 판(번호가 가장 작은 판)에 있고, 학습으로 늘어난 판에는 없을 수 있어 첫 판 값도 함께 읽는다.
+_MODEL = """
+SELECT m.ai_model_id, m.name, m.task_type, m.license, m.description, m.tags, m.created_at,
+       (SELECT min(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = m.ai_model_id) AS first_version_id,
+       (SELECT count(*) FROM model_version v WHERE v.ai_model_id = m.ai_model_id) AS version_count,
+       lv.ai_model_version_id AS latest_version_id, lv.version, lv.created_at AS version_created_at,
+       lv.training_results, lv.details, lv.kind_of_learning, lv.inputs, lv.outputs,
+       fv.details AS first_details, fv.kind_of_learning AS first_kol, fv.outputs AS first_outputs,
+       c.aas_composition_id, d.ai_dataset_id, d.name AS dataset_name, ai.aas_identifier, ai.version_label AS aas_version_label,
+       ss.readiness_state, ss.modality, ss.problem_type
+FROM ai_model m
+LEFT JOIN LATERAL (SELECT v.* FROM model_version v WHERE v.ai_model_id = m.ai_model_id
+                   ORDER BY v.ai_model_version_id DESC LIMIT 1) lv ON true
+LEFT JOIN LATERAL (SELECT v.details, v.kind_of_learning, v.outputs FROM model_version v WHERE v.ai_model_id = m.ai_model_id
+                   ORDER BY v.ai_model_version_id ASC LIMIT 1) fv ON true
+LEFT JOIN LATERAL (SELECT c2.* FROM aas_composition c2 WHERE c2.ai_model_id = m.ai_model_id
+                   ORDER BY c2.aas_composition_id DESC LIMIT 1) c ON true
+LEFT JOIN ai_dataset d ON d.ai_dataset_id = c.ai_dataset_id
+LEFT JOIN aas_instance ai ON ai.aas_composition_id = c.aas_composition_id
+LEFT JOIN LATERAL (SELECT s.* FROM serving_spec s WHERE s.ai_model_version_id = lv.ai_model_version_id
+                   ORDER BY s.serving_spec_id DESC LIMIT 1) ss ON true
+WHERE m.deleted_at IS NULL
+"""
+_VERSIONS = """
+SELECT ai_model_version_id, version, created_at, training_results, details, kind_of_learning
+FROM model_version WHERE ai_model_id = %s ORDER BY ai_model_version_id DESC
+"""
+# 모델 · 데이터셋 상세가 붙이는 짝 목록(AAS 는 있으면). aas_json 은 가장 새 것 하나만 따로 읽는다.
+_PAIRS_OF = """
+SELECT c.aas_composition_id, c.ai_model_id, m.name AS model_name, c.ai_dataset_id, d.name AS dataset_name,
+       ai.aas_identifier, ai.version_label AS aas_version_label, c.created_at
+FROM aas_composition c
+JOIN ai_model m ON m.ai_model_id = c.ai_model_id AND m.deleted_at IS NULL
+JOIN ai_dataset d ON d.ai_dataset_id = c.ai_dataset_id AND d.deleted_at IS NULL
+LEFT JOIN aas_instance ai ON ai.aas_composition_id = c.aas_composition_id
+"""
+_AAS_OF_PAIR = "SELECT aas_json FROM aas_instance WHERE aas_composition_id = %s"
+# 데이터셋 한 줄 + 대표 판(현재 판, 없으면 마지막 판). 판 메타의 학습 계약 거울(aiworks_train_contract)은 화면에 안 나가서 뺀다.
+_DATASET = """
+SELECT d.ai_dataset_id, d.name, d.task_type, d.license, d.description, d.tags, d.created_at, d.product_aas_identifier,
+       (SELECT count(*) FROM dataset_version x WHERE x.aid_id = d.ai_dataset_id) AS version_count,
+       (SELECT count(*) FROM aas_composition c WHERE c.ai_dataset_id = d.ai_dataset_id) AS pair_count,
+       dv.aid_version_id, dv.version, dv.storage, dv.created_at AS version_created_at, dv.size_information,
+       dv.labeled, dv.contact_information, dv.boundary_conditions, (dv.metadata - 'aiworks_train_contract') AS metadata
+FROM ai_dataset d
+LEFT JOIN LATERAL (SELECT v.* FROM dataset_version v WHERE v.aid_id = d.ai_dataset_id
+                   ORDER BY (v.aid_version_id = d.current_dataset_version_id) DESC, v.aid_version_id DESC LIMIT 1) dv ON true
+WHERE d.deleted_at IS NULL AND d.product_aas_identifier <> %s
+"""
+_DATASET_VERSIONS = """
+SELECT aid_version_id, version, created_at, size_information, (metadata - 'aiworks_train_contract') AS metadata
+FROM dataset_version WHERE aid_id = %s ORDER BY aid_version_id DESC
+"""
+_PAIR = _PAIRS_OF + " WHERE c.aas_composition_id = %s"
+
+
+def _connect(db_url: str):
+    return psycopg.connect(db_url, connect_timeout=5, options=_READ_ONLY, row_factory=dict_row)
+
+
+def _guard(fn):
+    try:
+        return fn()
+    except psycopg.OperationalError as exc:
+        log.error("목록 읽기 DB 연결 실패: %s", type(exc).__name__)
+        raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True) from None
+    except psycopg.Error as exc:
+        log.error("목록 읽기 DB 오류: %s", type(exc).__name__)
+        raise RegistrationError(500, "registration.db_error", "DB 읽기에 실패했다") from None
+
+
+def _all(db_url: str, sql: str, params: tuple) -> list[dict[str, Any]]:
+    def _read():
+        with _connect(db_url) as conn:
+            return conn.execute(sql, params).fetchall()
+
+    return _guard(_read)
+
+
+def list_models(db_url: str, limit: int) -> list[dict[str, Any]]:
+    """모델 줄(마지막 판 · 가장 새 짝 포함)을 첫 판 번호가 큰 것부터 limit 개."""
+    return _all(db_url, _MODEL + " ORDER BY m.ai_model_id DESC LIMIT %s", (limit,))
+
+
+def get_model(db_url: str, version_id: int) -> dict[str, Any] | None:
+    """판 번호 하나가 속한 모델의 상세: 모델 줄 + 판 목록 + 짝 목록 + 가장 새 AAS json. 없으면 None."""
+
+    def _read():
+        with _connect(db_url) as conn:
+            model = conn.execute(
+                _MODEL + " AND m.ai_model_id = (SELECT ai_model_id FROM model_version WHERE ai_model_version_id = %s)",
+                (version_id,)).fetchone()
+            if model is None:
+                return None
+            mid = model["ai_model_id"]
+            versions = conn.execute(_VERSIONS, (mid,)).fetchall()
+            pairs = conn.execute(_PAIRS_OF + " WHERE c.ai_model_id = %s ORDER BY c.aas_composition_id DESC", (mid,)).fetchall()
+            return {"model": model, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs)}
+
+    return _guard(_read)
+
+
+def _first_aas(conn, pairs: list[dict[str, Any]]) -> Any:
+    """짝 목록(새 것부터) 중 AAS 가 있는 첫 짝의 aas_json. 없으면 None."""
+    for p in pairs:
+        if p["aas_identifier"] is not None:
+            row = conn.execute(_AAS_OF_PAIR, (p["aas_composition_id"],)).fetchone()
+            return row["aas_json"] if row else None
+    return None
+
+
+def list_datasets(db_url: str, limit: int) -> list[dict[str, Any]]:
+    """데이터셋 줄(대표 판 포함). 「미정」 자리 데이터셋은 빼고 번호가 큰 것부터 limit 개."""
+    return _all(db_url, _DATASET + " ORDER BY d.ai_dataset_id DESC LIMIT %s", (UNDECIDED_DATASET, limit))
+
+
+def get_dataset(db_url: str, dataset_id: int) -> dict[str, Any] | None:
+    """데이터셋 상세: 줄 + 판 목록 + 이어진 짝(모델) 목록 + 가장 새 AAS json. 없으면 None."""
+
+    def _read():
+        with _connect(db_url) as conn:
+            row = conn.execute(_DATASET + " AND d.ai_dataset_id = %s", (UNDECIDED_DATASET, dataset_id)).fetchone()
+            if row is None:
+                return None
+            versions = conn.execute(_DATASET_VERSIONS, (dataset_id,)).fetchall()
+            pairs = conn.execute(_PAIRS_OF + " WHERE c.ai_dataset_id = %s ORDER BY c.aas_composition_id DESC", (dataset_id,)).fetchall()
+            return {"dataset": row, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs)}
+
+    return _guard(_read)
+
+
+def list_pairs(db_url: str, limit: int) -> list[dict[str, Any]]:
+    """짝 줄(AAS 는 있으면) 번호가 큰 것부터 limit 개."""
+    return _all(db_url, _PAIRS_OF + " ORDER BY c.aas_composition_id DESC LIMIT %s", (limit,))
+
+
+def get_pair(db_url: str, composition_id: int) -> dict[str, Any] | None:
+    """짝 상세: 짝 줄 + 모델 상세 + 데이터셋 상세 + 짝의 AAS json. 없으면 None."""
+
+    def _read():
+        with _connect(db_url) as conn:
+            pair = conn.execute(_PAIR, (composition_id,)).fetchone()
+            if pair is None:
+                return None
+            aas = conn.execute(_AAS_OF_PAIR, (composition_id,)).fetchone()
+            return {"pair": pair, "aas_json": aas["aas_json"] if aas else None}
+
+    out = _guard(_read)
+    if out is None:
+        return None
+    pair = out["pair"]
+    # 짝의 모델 · 데이터셋은 같은 읽기 길로 다시 읽는다(각각 읽기 전용 연결).
+    first = _all(db_url, "SELECT min(ai_model_version_id) AS v FROM model_version WHERE ai_model_id = %s", (pair["ai_model_id"],))[0]["v"]
+    model = get_model(db_url, first) if first is not None else None
+    dataset = get_dataset(db_url, pair["ai_dataset_id"])
+    return {**out, "model": model, "dataset": dataset}

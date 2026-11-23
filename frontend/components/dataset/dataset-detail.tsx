@@ -35,7 +35,8 @@ import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
-import { getModelsByDataset, getTaskThumbnail, type Dataset } from "@/lib/registry-data"
+import type { AasEnvironment } from "@/lib/aas/aas-types"
+import { getModelsByDataset, getTaskThumbnail, type Dataset, type Model } from "@/lib/registry-data"
 
 /** Parse a count string like "12,480" into a number. */
 function toNumber(value: string) {
@@ -85,19 +86,36 @@ function registryBadge(status: Dataset["validation"]["registryStatus"]) {
   )
 }
 
-export function DatasetDetail({ dataset }: { dataset: Dataset }) {
-  const linkedModels = getModelsByDataset(dataset.id)
+// 진짜 줄(DB)의 AAS: 짝에 저장된 AAS 의 데이터셋 쪽 환경 + AAS 판 이름. null 이면 짝 · AAS 가 없는 데이터셋.
+export type RealDatasetAas = { env: AasEnvironment; versionLabel: string | null } | null
+
+// linkedModels · aas: 진짜 줄(`regd-…`)일 때 부르는 쪽이 준다. aas 가 undefined 면 견본 줄이다.
+export function DatasetDetail({
+  dataset,
+  linkedModels: linkedProp,
+  aas,
+}: {
+  dataset: Dataset
+  linkedModels?: Model[]
+  aas?: RealDatasetAas
+}) {
+  const real = aas !== undefined
+  const linkedModels = linkedProp ?? getModelsByDataset(dataset.id)
 
   const total = toNumber(dataset.totalSamples)
   const [trainPct, valPct, testPct] = dataset.splitRatio
   const trainSize = Math.round((total * trainPct) / 100)
   const valSize = Math.round((total * valPct) / 100)
   const testSize = total - trainSize - valSize
-  const splitLabel = `${trainPct} : ${valPct} : ${testPct}`
+  // 진짜 줄(DB)은 분할 비율 · 분포 · 품질 칸이 없다 — 0 으로 그리지 않고 「—」 · 「수치 없음」으로 둔다
+  const splitLabel = real ? "—" : `${trainPct} : ${valPct} : ${testPct}`
+  const sizeText = (n: number) => (real ? "—" : fmt(n))
+  const totalText = real && total === 0 ? "—" : fmt(total)
 
-  const metadataCompleteness = Math.round(
-    dataset.quality.reduce((acc, q) => acc + q.value, 0) / dataset.quality.length,
-  )
+  // 품질 칸이 비면(진짜 줄) 평균을 내지 않는다
+  const metadataCompleteness = dataset.quality.length
+    ? Math.round(dataset.quality.reduce((acc, q) => acc + q.value, 0) / dataset.quality.length)
+    : null
 
   const triggerClass = "data-active:text-foreground after:bg-primary"
 
@@ -121,18 +139,32 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
           </>
         }
         stats={[
-          { label: "다운로드", value: dataset.downloads.toLocaleString() },
-          { label: "즐겨찾기", value: dataset.stars.toLocaleString() },
+          { label: "다운로드", value: real ? "—" : dataset.downloads.toLocaleString() },
+          { label: "즐겨찾기", value: real ? "—" : dataset.stars.toLocaleString() },
         ]}
         primaryAction={{ label: "Download", icon: Cpu }}
         actions={
-          <AasActions
-            entityId={dataset.id}
-            entityKind="dataset"
-            title={dataset.name}
-            versionMeta={dataset.versions}
-            env={buildDatasetAasEnv(dataset)}
-          />
+          !real ? (
+            <AasActions
+              entityId={dataset.id}
+              entityKind="dataset"
+              title={dataset.name}
+              versionMeta={dataset.versions}
+              env={buildDatasetAasEnv(dataset)}
+            />
+          ) : aas ? (
+            // AAS 는 짝 단위로 한 개 저장돼 있다 — 데이터셋 판 목록을 그대로 붙이지 않고 저장된 AAS 한 판만 보인다
+            <AasActions
+              entityId={dataset.id}
+              entityKind="dataset"
+              title={dataset.name}
+              versionMeta={[{ version: aas.versionLabel ?? "—", date: "—", author: "—", changes: "짝에 저장된 AAS" }]}
+              env={aas.env}
+              editable={false}
+            />
+          ) : (
+            <span className="text-sm text-muted-foreground" data-testid="aas-missing">AAS 없음 — 이 데이터셋은 짝 · AAS 가 등록되지 않았다</span>
+          )
         }
       />
 
@@ -269,12 +301,18 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
 
                   <div className="flex flex-1 flex-col gap-2">
                     <span className="text-xs font-medium text-muted-foreground">클래스 분포</span>
-                    <DistributionChart
-                      data={dataset.distribution}
-                      collapsibleLegend
-                      collapsedLegendRows={4}
-                      collapsedLegendHeight={160}
-                    />
+                    {dataset.distribution.length ? (
+                      <DistributionChart
+                        data={dataset.distribution}
+                        collapsibleLegend
+                        collapsedLegendRows={4}
+                        collapsedLegendHeight={160}
+                      />
+                    ) : (
+                      <p className="text-sm text-muted-foreground" data-testid="no-distribution">
+                        {real && dataset.classCount > 0 ? `클래스 ${dataset.classCount}종(분포 수치 없음)` : "수치 없음"}
+                      </p>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -291,13 +329,14 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                <StatTile label="전체 크기" value={fmt(total)} suffix="개" accent />
-                <StatTile label="Train" value={fmt(trainSize)} suffix="개" />
-                <StatTile label="Validation" value={fmt(valSize)} suffix="개" />
-                <StatTile label="Test" value={fmt(testSize)} suffix="개" />
+                <StatTile label="전체 크기" value={totalText} suffix={totalText === "—" ? undefined : "개"} accent />
+                <StatTile label="Train" value={sizeText(trainSize)} suffix={real ? undefined : "개"} />
+                <StatTile label="Validation" value={sizeText(valSize)} suffix={real ? undefined : "개"} />
+                <StatTile label="Test" value={sizeText(testSize)} suffix={real ? undefined : "개"} />
                 <StatTile label="분할 비율" value={splitLabel} />
               </div>
-              {/* Split ratio bar */}
+              {/* Split ratio bar — 진짜 줄은 분할 칸이 없어 그리지 않는다 */}
+              {!real && (
               <div className="flex flex-col gap-2">
                 <div className="flex h-3 w-full overflow-hidden rounded-full">
                   <span className="bg-chart-1" style={{ width: `${trainPct}%` }} aria-hidden />
@@ -316,6 +355,7 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
                   </span>
                 </div>
               </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -409,6 +449,22 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
 
         {/* 메타데이터 품질 — Metadata Quality */}
         <TabsContent value="quality" className="flex flex-col gap-6">
+          {real ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ListChecks className="size-4 text-primary" />
+                  메타데이터 품질 · 레지스트리 검증
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="rounded-xl border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground" data-testid="no-quality">
+                  이 데이터셋에는 품질 · 검증 결과가 기록돼 있지 않다 (수치 없음). 검증 결과를 기록하는 길이 생기면 여기에 보인다.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <>
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -501,6 +557,8 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
               </CardContent>
             </Card>
           </div>
+                    </>
+          )}
         </TabsContent>
 
         {/* 연계 정보 — Linked Models + Traceability */}

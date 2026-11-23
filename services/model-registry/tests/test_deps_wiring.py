@@ -2,7 +2,7 @@
 # 경로 시험은 가짜 Deps 를 넣으므로 get_deps 의 람다 몸통은 여기서만 돈다(11-10: 정의 없는 시간 상한 이름이 사람 스택에서 처음 드러남).
 import pytest
 
-from app import db, db_contract, db_hub, db_read, de, main
+from app import db, db_catalog, db_contract, db_hub, db_read, de, main
 from app.settings import Settings
 
 _PATCHED = {
@@ -11,6 +11,7 @@ _PATCHED = {
     db_read: ("list_registrations", "get_registration", "bundle_ref", "find_by_aas"),
     db_contract: ("write_train_contract", "clear_train_contract"),
     db_hub: ("list_instances", "get_environment_columns"),
+    db_catalog: ("list_models", "get_model", "list_datasets", "get_dataset", "list_pairs", "get_pair"),
 }
 
 
@@ -42,6 +43,12 @@ def test_get_deps_의_람다가_모두_풀리고_엔진_읽기는_한_번에_2�
     deps.find_registration_by_aas("shell", "1.0")
     deps.list_hub_instances(q="", include_deleted=False, limit=20, offset=0)
     deps.hub_environment_columns(5)
+    deps.catalog_models(5)
+    deps.catalog_model(7)
+    deps.catalog_datasets(5)
+    deps.catalog_dataset(3)
+    deps.catalog_pairs(5)
+    deps.catalog_pair(44)
     assert sorted(name for name, _ in calls) == sorted(n for names in _PATCHED.values() for n in names)
     for name in ("model_version_status", "train_contract"):
         (args,) = [a for n, a in calls if n == name]

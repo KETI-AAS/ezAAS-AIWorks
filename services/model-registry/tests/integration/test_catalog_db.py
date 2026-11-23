@@ -1,0 +1,88 @@
+"""목록 · 상세 읽기 길(db_catalog) 통합 시험 — 실제 PostgreSQL (pg 표시). 못 보는 것: 사람 스택의 큰 행 · 서버2 운영 DB.
+register_rows 로 모델 한 벌(미정 데이터셋)을 만들고, 진짜 데이터셋 한 줄은 SQL 로 직접 넣는다. 읽기 길은 쓰기를 못 한다는 것도 본다."""
+import json
+
+import psycopg
+import pytest
+
+from app import catalog_view, db_catalog
+from app.db import ObjectRef, register_rows
+
+pytestmark = pytest.mark.pg
+
+UNDECIDED = "urn:aiworks:dataset:undecided"
+COLUMNS = {
+    "contact_information": {"NameOfContact": "시험"}, "kind_of_learning": {"Library": "catboost 1.2.10", "Algorithm": "CatBoostClassifier"},
+    "inputs": {"FeatureNames": "a; b"}, "outputs": {"Dimension1": {"Result": {"ko": "고장 예측"}}},
+    "training_results": {"HoldoutMetrics": {"rows": "2000", "accuracy": "0.99"}}, "details": {"ai_framework": "CatBoost"},
+    "ai_type_specific_information": {},
+}
+
+
+def _ref(key: str, name: str, ch: str) -> ObjectRef:
+    return ObjectRef("aas-models", key, ch * 64, 10, name, "application/octet-stream")
+
+
+def _register(db_url: str, actor_id: int, ident: str, name: str) -> object:
+    return register_rows(
+        db_url, actor_id=actor_id, bundle=_ref(f"m/{name}.zip", "b.zip", "a"), aasx=_ref(f"m/{name}.aasx", "m.aasx", "b"), name=name,
+        task_type="classification", product_aas_identifier=f"urn:test:model:{name}", columns=COLUMNS, aas_identifier=ident,
+        aas_version_label="1.0", aas_json={"assetAdministrationShells": [{"id": ident}], "submodels": [{"idShort": "AINAMEPLATE"}]})
+
+
+@pytest.fixture
+def seeded(db_url, conn, actor_id):
+    a = _register(db_url, actor_id, "urn:test:aas:1", "첫 모델")
+    b = _register(db_url, actor_id, "urn:test:aas:2", "둘째 모델")
+    conn.execute("INSERT INTO ai_dataset (name, task_type, product_aas_identifier) VALUES ('진짜 데이터셋', 'classification', 'urn:test:dataset:1')")
+    ds = conn.execute("SELECT ai_dataset_id FROM ai_dataset WHERE product_aas_identifier = 'urn:test:dataset:1'").fetchone()[0]
+    conn.execute(
+        "INSERT INTO dataset_version (aid_id, storage, content_hash, size_information, metadata) VALUES (%s, 's3://x/y', %s, %s::jsonb, %s::jsonb)",
+        (ds, "c" * 64, json.dumps({"NumberOfRecords": "10"}), json.dumps({"Source": "시험 출처", "aiworks_train_contract": {"1": {}}})))
+    conn.execute("UPDATE aas_composition SET ai_dataset_id = %s WHERE ai_model_id = (SELECT ai_model_id FROM model_version WHERE ai_model_version_id = %s)",
+                 (ds, b.ai_model_version_id))
+    return a, b, ds
+
+
+def test_모델_목록은_모델마다_한_줄이고_마지막_판_짝_AAS_를_붙인다(db_url, seeded):
+    a, b, ds = seeded
+    rows = db_catalog.list_models(db_url, 10)
+    assert [r["name"] for r in rows] == ["둘째 모델", "첫 모델"]
+    second = catalog_view.model_item(rows[0])
+    assert second["first_version_id"] == b.ai_model_version_id and second["dataset"]["ai_dataset_id"] == ds
+    assert second["pair"]["aas_identifier"] == "urn:test:aas:2" and second["framework"] == "CatBoost"
+    assert second["metrics"] == {"accuracy": 0.99}
+    assert db_catalog.list_models(db_url, 1)[0]["name"] == "둘째 모델"
+
+
+def test_모델_상세는_판_목록_짝_AAS_json_을_주고_없는_판은_None이다(db_url, seeded):
+    a, _b, _ds = seeded
+    raw = db_catalog.get_model(db_url, a.ai_model_version_id)
+    assert raw["model"]["name"] == "첫 모델" and len(raw["versions"]) == 1 and len(raw["pairs"]) == 1
+    assert raw["aas_json"]["submodels"] == [{"idShort": "AINAMEPLATE"}]
+    assert db_catalog.get_model(db_url, 999_999) is None
+
+
+def test_데이터셋_목록은_미정_자리를_빼고_판_메타의_학습_계약_거울은_싣지_않는다(db_url, seeded):
+    _a, b, ds = seeded
+    rows = db_catalog.list_datasets(db_url, 10)
+    assert [r["ai_dataset_id"] for r in rows] == [ds]
+    assert "aiworks_train_contract" not in rows[0]["metadata"] and rows[0]["metadata"]["Source"] == "시험 출처"
+    assert db_catalog.get_dataset(db_url, ds)["pairs"][0]["model_name"] == "둘째 모델"
+    undecided = psycopg.connect(db_url).execute("SELECT ai_dataset_id FROM ai_dataset WHERE product_aas_identifier = %s", (UNDECIDED,)).fetchone()[0]
+    assert db_catalog.get_dataset(db_url, undecided) is None
+
+
+def test_짝_목록과_상세는_모델_데이터셋_AAS_를_함께_준다(db_url, seeded):
+    a, b, ds = seeded
+    pairs = db_catalog.list_pairs(db_url, 10)
+    assert len(pairs) == 2 and pairs[0]["aas_composition_id"] > pairs[1]["aas_composition_id"]
+    raw = db_catalog.get_pair(db_url, pairs[0]["aas_composition_id"])
+    assert raw["model"]["model"]["name"] == "둘째 모델" and raw["dataset"]["dataset"]["ai_dataset_id"] == ds and raw["aas_json"]
+    assert db_catalog.get_pair(db_url, 999_999) is None
+
+
+def test_읽기_연결은_쓰기를_DB_가_막는다(db_url, seeded):
+    with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
+        with db_catalog._connect(db_url) as c:
+            c.execute("UPDATE ai_model SET name = 'x'")
