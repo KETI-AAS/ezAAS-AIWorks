@@ -21,6 +21,20 @@ describe("옛 등록 「등록」 켜는 조건", () => {
     expect(registerGate({ ...ok, source: "hub" })).toEqual({ ok: false, reason: HUB_REGISTER_REASON })
   })
 
+  it("허브 인스턴스 키가 있으면 AASX 없이도 다른 조건대로 켠다(서비스가 Hub 에서 받는다)", () => {
+    const hub = { ...ok, source: "hub" as const, aasxSha256: null, hubKey: "501" }
+    expect(registerGate(hub)).toEqual({ ok: true })
+    expect(registerGate({ ...hub, assetType: "weights", assetLabel: "가중치" }).ok).toBe(false)
+    expect(registerGate({ ...hub, fileName: null }).ok).toBe(false)
+    expect(registerGate({ ...hub, title: " " }).ok).toBe(false)
+  })
+
+  it("키가 없는 허브 · 견본은 키가 있어도 올린 AASX 가 필요한 길과 섞이지 않는다", () => {
+    expect(registerGate({ ...ok, source: "sample", hubKey: "501" })).toEqual({ ok: false, reason: SAMPLE_REASON })
+    expect(registerGate({ ...ok, source: "aasx", aasxSha256: null, hubKey: "501" }).ok).toBe(false)
+    expect(registerGate({ ...ok, source: "hub", aasxSha256: null, hubKey: "" })).toEqual({ ok: false, reason: HUB_REGISTER_REASON })
+  })
+
   it("AASX 가 없으면 켜지 않는다", () => {
     expect(registerGate({ ...ok, source: null }).ok).toBe(false)
     expect(registerGate({ ...ok, aasxSha256: null }).ok).toBe(false)
@@ -45,6 +59,17 @@ describe("옛 등록 「등록」 켜는 조건", () => {
       modelName: "이름",
       taskType: "Classification",
       pythonVersion: "3.12",
+      bundle,
+    })
+  })
+
+  it("허브 인스턴스 키는 AASX sha256 대신 요청 몸통에 간다", () => {
+    const bundle = new File(["x"], "m.zip")
+    expect(toRegisterInput({ hubInstanceKey: "501", title: "이름", task: "Classification", pythonVersion: "", bundle })).toEqual({
+      hubInstanceKey: "501",
+      modelName: "이름",
+      taskType: "Classification",
+      pythonVersion: "",
       bundle,
     })
   })

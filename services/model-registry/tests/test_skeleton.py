@@ -15,6 +15,9 @@ def env(monkeypatch):
     monkeypatch.setenv("REGISTRY_S3_SECRET_KEY", "sk-value-2")
     monkeypatch.setenv("REGISTRY_DB_URL", "postgresql://x")
     monkeypatch.delenv("REGISTRY_HUB_URL", raising=False)
+    monkeypatch.delenv("AAS_HUB_BASE_URL", raising=False)
+    monkeypatch.delenv("AAS_HUB_LOGIN_ID", raising=False)
+    monkeypatch.delenv("AAS_HUB_LOGIN_PW", raising=False)
     main._state.clear()
     yield monkeypatch
     main._state.clear()

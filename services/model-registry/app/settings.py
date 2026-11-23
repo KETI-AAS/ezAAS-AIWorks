@@ -1,6 +1,7 @@
 # 환경 변수만 읽는다. 필수 값이 없으면 변수 이름만 대고 멈춘다(값은 절대 적지 않는다).
 import os
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 
 
 class MissingSetting(RuntimeError):
@@ -27,12 +28,14 @@ class Settings:
     bucket: str
     db_url: str
     de_url: str
-    hub_url: str  # 비면 Hub 미설정. 등록은 hub_not_configured 로 실패한다.
+    hub_url: str  # AAS_HUB_BASE_URL(없으면 옛 이름 REGISTRY_HUB_URL). hub_url · 로그인 id · 비밀번호 중 하나라도 비면 Hub 미설정 — 등록은 hub_not_configured 로 실패한다.
     max_bytes: int
     aasx_max_bytes: int = 100_000_000  # 올리는 AASX 한 개 상한
     nameplate_semantic_ids: tuple[str, ...] = ()  # 규격 값에 더해 받을 명판 semanticId(쉼표 목록)
     dataset_semantic_ids: tuple[str, ...] = ()  # 규격 값에 더해 받을 데이터셋 semanticId
     de_artifact_timeout_seconds: float = 120.0  # 엔진에서 묶음 · AASX 하나를 흘려 받는 전체 시간 상한(초)
+    hub_login_id: str = ""  # AAS_HUB_LOGIN_ID — Hub 도구 계정 id(구성 정보)
+    hub_login_pw: str = field(default="", repr=False)  # AAS_HUB_LOGIN_PW — 비밀. repr · 로그에 나오지 않게 repr=False
 
 
 def _list(name: str) -> tuple[str, ...]:
@@ -57,6 +60,9 @@ def load_settings() -> Settings:
         artifact_timeout = 0.0
     if not artifact_timeout > 0:  # 숫자가 아니거나 0 이하 · NaN
         raise MissingSetting("환경 변수 REGISTRY_DE_ARTIFACT_TIMEOUT_SECONDS 는 0 보다 큰 숫자여야 한다")
+    hub_url = _opt("AAS_HUB_BASE_URL", "") or _opt("REGISTRY_HUB_URL", "")
+    if hub_url and not re.fullmatch(r"https?://[^\s/?#]+(/[^\s?#]*)?", hub_url):
+        raise MissingSetting("환경 변수 AAS_HUB_BASE_URL 은 http:// 또는 https:// 주소여야 한다")
     return Settings(
         s3_endpoint=_opt("REGISTRY_S3_ENDPOINT", "http://127.0.0.1:7070"),
         s3_access_key=_required("REGISTRY_S3_ACCESS_KEY"),
@@ -65,12 +71,14 @@ def load_settings() -> Settings:
         bucket=_opt("REGISTRY_MODEL_BUCKET", "aas-models"),
         db_url=_required("REGISTRY_DB_URL"),
         de_url=_opt("REGISTRY_DE_URL", "http://127.0.0.1:8000"),
-        hub_url=_opt("REGISTRY_HUB_URL", ""),
+        hub_url=hub_url,
         max_bytes=max_bytes,
         aasx_max_bytes=aasx_max_bytes,
         nameplate_semantic_ids=_list("REGISTRY_NAMEPLATE_SEMANTIC_IDS"),
         dataset_semantic_ids=_list("REGISTRY_DATASET_SEMANTIC_IDS"),
         de_artifact_timeout_seconds=artifact_timeout,
+        hub_login_id=_opt("AAS_HUB_LOGIN_ID", ""),
+        hub_login_pw=_opt("AAS_HUB_LOGIN_PW", ""),
     )
 
 

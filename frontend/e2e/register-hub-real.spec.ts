@@ -4,11 +4,11 @@ import { fillSteps } from "./old-flow-steps"
 
 // 진짜 판(응답을 흉내 내지 않는다): 화면 → 중계 → 등록 서비스 → Hub 동기화 표(읽기만).
 // 필요한 것: 화면 서버(E2E_BASE_URL) · 등록 서비스(REGISTRY_MODEL_REGISTRY_URL · REGISTRY_DB_URL 이 hub_ 표가 든 DB 를 가리킴 · 읽기만 한다) · DE_DEV_ACTOR_USER_ID.
-// 보는 것: 목록 · 동기화 줄 · 찾기 · 가져오기 → 옛 트리 → 추출 → 「등록」이 「Hub AASX 받기 연결 전」으로 막힘.
-// 못 보는 것: Hub 에서 AASX 받기(접속 정보 없음) · 등록 쓰기.
+// 보는 것: 목록 · 동기화 줄 · 찾기 · 가져오기 → 옛 트리 → 추출 → 「등록」이 켜짐(허브 키로 갈 준비).
+// 못 보는 것: Hub 에서 AASX 받기 · 등록 쓰기(누르지 않는다 — 접속 정보가 있으면 진짜로 등록되므로).
 // 선택: E2E_HUB_TOTAL(지워지지 않은 인스턴스 수를 알면 그 수와 맞대본다) · E2E_HUB_QUERY(찾기 글, 기본 himold).
 
-test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → 추출 → 등록은 「Hub AASX 받기 연결 전」으로 막힌다", async ({ page }) => {
+test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → 추출 → 등록 단추가 켜진다(누르지 않는다)", async ({ page }) => {
   await page.goto("/register")
 
   // 진짜 목록: 줄이 뜨고 동기화 기준 시각이 있으며 견본은 없다
@@ -40,11 +40,11 @@ test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → �
   await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
   await expect(page.getByTestId("hub-notice")).toContainText("Hub AASX 받기 연결 전")
 
-  // 추출 · 입력 → 등록 확인: 허브 인스턴스는 등록 단추가 꺼지고 까닭이 보인다
+  // 추출 · 입력 → 등록 확인: 허브 인스턴스도 등록 단추가 켜진다(누르면 서비스가 Hub 에서 받아 등록하므로 여기서는 누르지 않는다)
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await expect(page.getByRole("heading", { name: "메타데이터 확인 및 입력" })).toBeVisible()
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
   const final = page.getByTestId("register-final")
-  await expect(final).toBeDisabled()
-  await expect(page.getByTestId("register-final-reason")).toContainText("Hub AASX 받기 연결 전")
+  await expect(final).toBeEnabled()
+  await expect(page.getByTestId("register-final-reason")).toHaveCount(0)
 })

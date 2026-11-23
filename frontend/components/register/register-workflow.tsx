@@ -51,6 +51,7 @@ import { RegistrationResult } from "@/components/register/registration-result"
 import { registerModel, uploadAasx, type AasxUploaded, type RegError, type Registered } from "@/lib/register/client"
 import { HubImportPanel } from "@/components/register/hub-import-panel"
 import type { HubItem } from "@/lib/register/hub-client"
+import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
 import { registerGate, toRegisterInput } from "@/lib/register/old-flow"
 import { structureOf, structureOmitted } from "@/lib/register/aasx-structure"
 import { previewToAnalysis } from "@/lib/register/preview-to-aas"
@@ -689,6 +690,7 @@ export function RegisterWorkflow() {
   // 진짜 등록 길: 서버가 읽은 AASX 미리 보기 · 파이썬 판 · 등록 결과
   const [aasx, setAasx] = useState<AasxUploaded | null>(null)
   const [aasxBusy, setAasxBusy] = useState(false)
+  const [hubKey, setHubKey] = useState<string | null>(null) // 허브에서 가져온 인스턴스 키 — 등록하면 서비스가 Hub 에서 AASX 를 받는다
   const [pyVer, setPyVer] = useState("")
   const [regResult, setRegResult] = useState<Registered | null>(null)
   const [regError, setRegError] = useState<RegError | null>(null)
@@ -766,18 +768,22 @@ export function RegisterWorkflow() {
 
   /** 「등록」: 옛 칸의 값을 진짜 요청 몸통으로 보낸다. 판정 · 올리기 잡은 RegistrationResult 가 보인다. */
   async function register() {
-    if (!gate.ok || !aasx || !modelFile || submitting) return
+    if (!gate.ok || !modelFile || submitting) return
+    // AASX 출처: 올린 AASX 가 있으면 그것, 없으면 허브 인스턴스 키(서비스가 Hub 에서 받는다)
+    const from = aasx ? { aasxSha256: aasx.aasx_sha256 } : hubKey ? { hubInstanceKey: hubKey } : null
+    if (!from) return
     setSubmitting(true)
     setRegError(null)
     const r = await registerModel(
-      toRegisterInput({ aasxSha256: aasx.aasx_sha256, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile }),
+      toRegisterInput({ ...from, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile }),
     )
     setSubmitting(false)
     if (r.ok) {
       setRegResult(r.data)
       window.scrollTo({ top: 0, behavior: "smooth" })
     } else {
-      setRegError(r.error)
+      // 서비스에 Hub 접속 정보가 없으면(503 hub_not_configured) 「Hub AASX 받기 연결 전」 말 그대로 보인다
+      setRegError(r.error.code === "registration.hub_not_configured" ? { ...r.error, message: HUB_REGISTER_REASON } : r.error)
     }
   }
 
@@ -792,6 +798,7 @@ export function RegisterWorkflow() {
     const result = analyzeAas(env)
     uploadSeq.current += 1
     setAasx(null)
+    setHubKey(null)
     setAasxBusy(false)
     setUpload({ status: "parsed", fileName, fileSize, tree, env, source })
     setAnalysis(result)
@@ -849,6 +856,7 @@ export function RegisterWorkflow() {
   function handleHubImport(item: HubItem, env: AasEnvironment) {
     const size = new Blob([JSON.stringify(env)]).size
     loadEnv(`${item.name} (Hub ${item.instance_key})`, size, env, "hub")
+    setHubKey(String(item.instance_key))
   }
 
   function handleImport(inst: SampleInstance) {
@@ -859,6 +867,7 @@ export function RegisterWorkflow() {
   function clearUpload() {
     uploadSeq.current += 1
     setAasx(null)
+    setHubKey(null)
     setAasxBusy(false)
     setUpload({ status: "empty" })
     setAnalysis(null)
@@ -936,6 +945,7 @@ export function RegisterWorkflow() {
   const gate = registerGate({
     source: aasx ? "aasx" : isParsed && upload.source === "hub" ? "hub" : isParsed && upload.source === "import" ? "sample" : null,
     aasxSha256: aasx?.aasx_sha256 ?? null,
+    hubKey,
     assetType: modelInput.assetType,
     assetLabel: selectedModelAsset.label,
     fileName: modelFile?.name ?? null,
@@ -1093,9 +1103,9 @@ export function RegisterWorkflow() {
             {isParsed && upload.source === "hub" && (
               <Alert data-testid="hub-notice">
                 <AlertCircle />
-                <AlertTitle>Hub AASX 받기 연결 전 — 허브 인스턴스로는 아직 등록할 수 없습니다</AlertTitle>
+                <AlertTitle>허브 인스턴스로 등록 — 등록하면 서비스가 Hub 에서 AASX 를 받아 옵니다</AlertTitle>
                 <AlertDescription>
-                  구조 확인과 추출은 허브 사본으로 됩니다. 등록은 Hub 에서 AASX 를 받아 와야 하는데 Hub 접속 정보가 아직 없습니다. 위의 「파일 업로드」에서 AASX 를 올리면 실제로 등록합니다.
+                  구조 확인과 추출은 허브 사본으로 됩니다. 서비스에 Hub 접속 정보가 없으면 「Hub AASX 받기 연결 전」으로 알리고 등록하지 않습니다. 그때는 위의 「파일 업로드」에서 AASX 를 올려 등록합니다.
                 </AlertDescription>
               </Alert>
             )}

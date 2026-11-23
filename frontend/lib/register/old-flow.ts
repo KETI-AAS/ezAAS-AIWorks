@@ -1,6 +1,6 @@
 // 옛 등록 세 단계에서 「등록」을 켜는 조건과 진짜 요청 몸통. React 없음.
 // 진짜 길(registerModel)은 AASX 의 sha256 · 모델 이름 · 작업 종류 · 파이썬 판 · 모델 묶음(.zip) 만 받는다.
-import type { RegisterInput } from "@/lib/register/client"
+import type { AasxSource, RegisterInput } from "@/lib/register/client"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
 
 // 모델 묶음(.zip)을 받을 수 있는 옛 「모델 자산 유형」. 그 밖의 유형(가중치 · 체크포인트 · 런타임 · 컨테이너 · 외부 참조)은 진짜 길이 못 받는다.
@@ -9,6 +9,7 @@ export const ZIP_ASSET_TYPES = ["package", "adapter", "graph"] as const
 export type GateInput = {
   source: "aasx" | "sample" | "hub" | null
   aasxSha256: string | null
+  hubKey?: string | null // 허브에서 가져온 인스턴스 키. 있으면 서비스가 Hub 에서 AASX 를 받아 등록한다
   assetType: string
   assetLabel: string
   fileName: string | null
@@ -22,8 +23,8 @@ export const SAMPLE_REASON = "견본은 등록할 수 없음 — AASX 를 올리
 
 export function registerGate(i: GateInput): Gate {
   if (i.source === "sample") return { ok: false, reason: SAMPLE_REASON }
-  if (i.source === "hub") return { ok: false, reason: HUB_REGISTER_REASON }
-  if (i.source !== "aasx" || !i.aasxSha256) return { ok: false, reason: "AASX 를 올려야 등록할 수 있습니다." }
+  if (i.source === "hub" && !i.hubKey) return { ok: false, reason: HUB_REGISTER_REASON }
+  if (i.source !== "hub" && (i.source !== "aasx" || !i.aasxSha256)) return { ok: false, reason: "AASX 를 올려야 등록할 수 있습니다." }
   if (!(ZIP_ASSET_TYPES as readonly string[]).includes(i.assetType)) {
     return {
       ok: false,
@@ -36,6 +37,8 @@ export function registerGate(i: GateInput): Gate {
 }
 
 // 옛 칸의 값 → 진짜 요청 몸통.
-export function toRegisterInput(i: { aasxSha256: string; title: string; task: string; pythonVersion: string; bundle: File }): RegisterInput {
-  return { aasxSha256: i.aasxSha256, modelName: i.title, taskType: i.task, pythonVersion: i.pythonVersion, bundle: i.bundle }
+// AASX 출처는 올린 AASX(aasxSha256) 또는 허브 인스턴스 키(hubInstanceKey) 중 정확히 하나.
+export function toRegisterInput(i: AasxSource & { title: string; task: string; pythonVersion: string; bundle: File }): RegisterInput {
+  const common = { modelName: i.title, taskType: i.task, pythonVersion: i.pythonVersion, bundle: i.bundle }
+  return i.hubInstanceKey !== undefined ? { ...common, hubInstanceKey: i.hubInstanceKey } : { ...common, aasxSha256: i.aasxSha256 }
 }
