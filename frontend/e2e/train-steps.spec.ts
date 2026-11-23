@@ -57,6 +57,15 @@ test("일곱 단계: 2 ~ 5 는 연결 전 표시 · 건너뛰기 · 진행률 �
   // 6 단계: 진짜 설정 · 넣기 → 7 단계 결과 확인
   await page.getByTestId("train-next").click()
   await expect(page.getByTestId("train-step-6")).toBeVisible()
+  // 단계 줄: 건너뛴 2 ~ 5 는 ✓(끝남) 이 아니라 「연결 전」 · 끝낸 1 단계만 ✓ (가짜 완료 없음)
+  const checks = (i: number) => items.nth(i).locator("svg.lucide-check")
+  for (const i of [1, 2, 3, 4]) {
+    await expect(items.nth(i)).toContainText("연결 전")
+    await expect(checks(i)).toHaveCount(0)
+  }
+  await expect(checks(0)).toHaveCount(1)
+  await expect(checks(5)).toHaveCount(0)
+  await test.info().attach("단계줄-6단계", { body: await page.getByTestId("train-stepper").screenshot(), contentType: "image/png" })
   await page.getByTestId("train-param-iterations").fill("100")
   await page.getByTestId("train-split-method").selectOption("random")
   await page.getByTestId("train-ratio-train").fill("0.7")
@@ -71,6 +80,10 @@ test("일곱 단계: 2 ~ 5 는 연결 전 표시 · 건너뛰기 · 진행률 �
   expect(body).toMatchObject({ aas_composition_id: Number(composition), ai_ready_dataset_id: Number(dataset) })
   await expect(page.getByTestId("train-step-7")).toBeVisible({ timeout: 30_000 })
   await expect(page.getByTestId("train-job-id")).toBeVisible()
+  // 7 단계: ✓ 는 끝낸 1 · 6 단계뿐, 연결 전 단계는 그대로
+  for (const i of [1, 2, 3, 4]) await expect(checks(i)).toHaveCount(0)
+  await expect(checks(0)).toHaveCount(1)
+  await expect(checks(5)).toHaveCount(1)
   const jobId = (await page.getByTestId("train-job-id").innerText()).trim()
   const job = await (await request.get(`/api/de/train-runs/${jobId}`)).json()
   expect(job.job_id).toBe(Number(jobId))
