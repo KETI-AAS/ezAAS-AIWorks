@@ -3,6 +3,7 @@
 import csv
 import dataclasses
 import io
+import re
 
 MAX_ROWS = 10_000
 MAX_NAME_CHARS = 200  # 값 이름 하나의 글자 수 상한. 넘는 이름만 버린다.
@@ -160,3 +161,46 @@ def read_target(data: bytes, file_name: str) -> tuple[dict | None, str | None]:
     if len(targets) != 1:
         return None, "annotation_target_count"
     return _target_dict(targets[0], index), None
+
+
+# AAS 의 클래스 이름(카드 0135 사람 결정 2026-11-24: 지어내지 않음). 첨부 annotation.csv 가 없거나 못 읽을 때만 쓴다.
+# Labeled/Classification/Labels 의 항목마다 ClassName 이 「숫자:이름」 꼴이어야 그 숫자 값에 이름을 잇는다. 순서로 잇거나 추정하지 않는다.
+_CLASS_PAIR = re.compile(r"\s*(-?\d+)\s*:\s*(\S(?:.*\S)?)\s*")
+SOURCE_CSV, SOURCE_AAS, SOURCE_NONE = "annotation_csv", "aas_labels", "none"
+
+
+def _get_ci(node: object, name: str) -> object:
+    """같은 층에서 열쇠를 대소문자 없이 찾는다(엔진 output_match 와 같은 맞대기)."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if isinstance(key, str) and key.lower() == name:
+                return value
+    return None
+
+
+def class_label_names(labeled: dict | None) -> dict | None:
+    """{숫자: {"und": 이름}}. 빈 ClassName 은 건너뛴다. 꼴이 다른 항목 · 겹친 숫자 · 너무 긴 이름이 하나라도 있으면 None."""
+    labels = _get_ci(_get_ci(labeled, "classification"), "labels")
+    children = list(labels.values()) if isinstance(labels, dict) else labels if isinstance(labels, list) else []
+    names: dict[str, dict[str, str]] = {}
+    for child in children:
+        text = _get_ci(child, "classname")
+        if text is None or (isinstance(text, str) and not text.strip()):
+            continue
+        m = _CLASS_PAIR.fullmatch(text) if isinstance(text, str) else None
+        if m is None or m.group(1) in names or len(m.group(2)) > MAX_NAME_CHARS:
+            return None
+        names[m.group(1)] = {"und": m.group(2)}
+    return names or None
+
+
+def with_label_names(note: dict | None, labeled: dict | None) -> tuple[dict | None, str]:
+    """(annotation 알림 칸, 라벨 이름 출처). 첨부를 읽었으면 그대로(이름이 있으면 annotation_csv, 없으면 none),
+    첨부가 없거나 못 읽었으면 AAS 의 「숫자:이름」 → target.category_names(엔진이 읽는 자리) · aas_labels, 그것도 없으면 none."""
+    target = (note or {}).get("target")
+    if isinstance(target, dict) and target.get("column_name") is not None:
+        return note, SOURCE_CSV if target.get("category_names") else SOURCE_NONE
+    names = class_label_names(labeled)
+    if names is None:
+        return note, SOURCE_NONE
+    return {**(note or {}), "target": {"category_names": names}}, SOURCE_AAS

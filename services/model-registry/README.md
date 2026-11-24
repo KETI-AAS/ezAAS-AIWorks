@@ -15,7 +15,7 @@
 | `app/nameplate.py` | 서브모델 찾기(`find_submodel`: semanticId 먼저, 그다음 idShort 목록), 명판 일곱 컬렉션 → 일곱 칸(`extract`), URIOfTheProduct(`product_uri`) |
 | `app/reference_input.py` | 묶음 zip 의 `reference/input.json` 읽기 · 거르기(`read_from_zip` · `read_for_version`). 규칙은 엔진 `prep/reference.py`(2b0c7a2)와 같다. 순수 |
 | `app/dataset.py` | AIDataset 서브모델 → 데이터셋 행 값(`extract`), 내용 해시. 못 쓰면 알림 낱말 |
-| `app/annotation.py` | annotation 표(CSV)의 `role=Y` 한 행 → 타깃 행(`read_target`). 문제는 알림 낱말 |
+| `app/annotation.py` | annotation 표(CSV)의 `role=Y` 한 행 → 타깃 행(`read_target`). 문제는 알림 낱말. 라벨 이름 출처(`with_label_names`): 첨부를 읽었으면 그대로 → 첨부가 없거나 못 읽었으면 AAS `Labeled/Classification/Labels` 항목의 `ClassName` 이 모두 「숫자:이름」 꼴일 때만 그 숫자에 이름(`annotation.target.category_names` — 엔진이 읽는 자리) → 그 밖은 이름 없음. 순서로 잇거나 추정하지 않는다. 출처 낱말은 `labeled._registry.label_names_source`(`annotation_csv` · `aas_labels` · `none`) 와 로그 |
 | `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`) - 데이터셋과 그 판, 짝을 그 데이터셋으로. psycopg 는 이 파일에만 |
 | `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) · 묶음 객체 (버킷, 키)(`bundle_ref`) · 같은 AAS 의 같은 판으로 등록된 판(`find_by_aas`, 이어하기용 — 묶음 해시를 주면 같은 모델의 판 중 그 해시의 판을 먼저 고른다) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 행마다 그 판 학습 계약이 메타에 있나(`has_train_contract`). psycopg 는 `db.py` · `db_contract.py` 와 이 파일에만 |
 | `app/db_hub.py` | Hub 동기화 표 읽기(`list_instances` · `get_environment_columns`) — hub_aas_instance · hub_aas_instance_submodel · hub_sync_state. 연결을 읽기 전용(`default_transaction_read_only=on`)으로 열어 쓰기가 DB 에서 막힌다. psycopg 는 `db.py` · `db_read.py` · `db_contract.py` 와 이 파일에만 |

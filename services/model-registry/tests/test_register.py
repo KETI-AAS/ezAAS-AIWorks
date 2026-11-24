@@ -402,7 +402,7 @@ def test_올린_sha로_등록하면_저장소에서_받아_행과_DE_준비까�
     rows = kw["dataset"]
     assert rows.product_aas_identifier == fx.DATASET_URI and rows.problem == "classification"
     assert rows.labeled["Classification"]["Labels"] == {"Label0": {"ClassName": "0"}, "Label1": {"ClassName": "1"}}
-    assert rows.labeled["_registry"] == {"problem": "classification"}
+    assert rows.labeled["_registry"] == {"problem": "classification", "label_names_source": "none"}  # ClassName "0" · "1" 은 「숫자:이름」 꼴이 아님
     assert rows.metadata["TargetVariable"] == fx.OUTPUT_NAME
 
 

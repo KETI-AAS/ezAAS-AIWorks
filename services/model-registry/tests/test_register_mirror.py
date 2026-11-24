@@ -57,6 +57,36 @@ def test_첨부가_패키지에_없으면_데이터셋_알림에_기존_낱말�
     assert spy.rows[0]["dataset"].labeled["_registry"]["annotation"]["issue"] == "annotation_file_missing"
 
 
+def _add_labels(submodels: list, names: list[str]) -> None:
+    """데이터셋 서브모델의 Labeled/Classification 에 Labels 항목(ClassName 하나씩)을 더한다(시험 자료 꾸미기)."""
+    ds = next(sm for sm in submodels if sm.get("idShort") == "AIDataset")
+    labeled = next(e for e in ds["submodelElements"] if e.get("idShort") == "Labeled")
+    cls = next(e for e in labeled["value"] if e.get("idShort") == "Classification")
+    entries = [{"modelType": "SubmodelElementCollection", "idShort": f"L{i}", "value": [
+        {"modelType": "Property", "idShort": "ClassName", "valueType": "xs:string", "value": n}]} for i, n in enumerate(names)]
+    cls["value"].append({"modelType": "SubmodelElementCollection", "idShort": "Labels", "value": entries})
+
+
+def test_첨부가_없고_AAS_ClassName_이_숫자_콜론_이름_꼴이면_그_이름이_엔진이_읽는_자리에_출처와_함께_실린다(tmp_path):
+    cols = _cols(_aasx_with_dataset(tmp_path, "column_name,role,data_type\nx,X,float\ny,Y,int\n"))
+    _add_labels(cols[1], ["0: 정상", "1: 고장"])
+    spy = Spy()
+    _register(spy, cols, tmp_path)
+    reg = spy.rows[0]["dataset"].labeled["_registry"]
+    assert reg["label_names_source"] == "aas_labels"
+    assert reg["annotation"]["target"] == {"category_names": {"0": {"und": "정상"}, "1": {"und": "고장"}}}
+    assert reg["annotation"]["issue"] == "annotation_file_missing"  # 첨부가 없다는 까닭은 그대로
+
+
+def test_첨부가_없고_ClassName_이_이름만이면_이름_없음으로_실린다(tmp_path):
+    cols = _cols(_aasx_with_dataset(tmp_path, "column_name,role,data_type\nx,X,float\ny,Y,int\n"))
+    _add_labels(cols[1], ["Normal", "Abnormal"])
+    spy = Spy()
+    _register(spy, cols, tmp_path)
+    reg = spy.rows[0]["dataset"].labeled["_registry"]
+    assert reg["label_names_source"] == "none" and "target" not in reg["annotation"]
+
+
 def test_표에_없는_키는_404_hub_instance_not_found_이고_올리지도_행을_쓰지도_않는다(tmp_path):
     spy = Spy()
     with pytest.raises(RegistrationError) as e:

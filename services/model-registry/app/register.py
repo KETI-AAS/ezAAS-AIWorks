@@ -122,22 +122,24 @@ def _read_dataset(
     if REGISTRY_KEY in rows.labeled:
         raise RegistrationError(500, "registration.reserved_key", "Labeled 에 예약된 키가 이미 있다")
     registry: dict = {"problem": rows.problem}  # 엔진이 문제 종류를 다시 가르지 않게 고른 결과를 적는다
-    if rows.annotation_file is None:
-        return dataclasses.replace(rows, labeled={**rows.labeled, REGISTRY_KEY: registry}), notes_out
-    data, issue = aasx.read_supplementary(aasx_path, rows.annotation_file)
-    read = annotation.read_annotation(data, rows.annotation_file) if data is not None else None
+    note = _annotation_note(aasx_path, rows.annotation_file, notes_out) if rows.annotation_file is not None else None
+    note, registry["label_names_source"] = annotation.with_label_names(note, rows.labeled)
+    if note is not None:
+        registry["annotation"] = note
+    log.info("라벨 이름 출처: %s", registry["label_names_source"])  # 낱말만
+    return dataclasses.replace(rows, labeled={**rows.labeled, REGISTRY_KEY: registry}), notes_out
+
+
+def _annotation_note(aasx_path: str, file_name: str, notes_out: list[str]) -> dict:
+    """첨부 annotation 표를 읽은 알림 칸(타깃 · 확률 또는 까닭 낱말). 알림 낱말은 notes_out 에 더한다."""
+    data, issue = aasx.read_supplementary(aasx_path, file_name)
+    read = annotation.read_annotation(data, file_name) if data is not None else None
     if read is not None and read.target is not None:
-        note = {"file": rows.annotation_file, "target": read.target}
-        if read.probabilities:
-            note["probabilities"] = read.probabilities
         notes_out.extend(read.notes)
-    else:
-        if read is not None:
-            issue = read.issue
-        note = {"file": rows.annotation_file, "issue": issue}
-        notes_out.append(str(issue))
-    labeled = {**rows.labeled, REGISTRY_KEY: {**registry, "annotation": note}}
-    return dataclasses.replace(rows, labeled=labeled), notes_out
+        return {"file": file_name, "target": read.target, **({"probabilities": read.probabilities} if read.probabilities else {})}
+    issue = read.issue if read is not None else issue
+    notes_out.append(str(issue))
+    return {"file": file_name, "issue": issue}
 
 
 def read_aas(deps: Deps, aasx_path: str) -> AasRead:
