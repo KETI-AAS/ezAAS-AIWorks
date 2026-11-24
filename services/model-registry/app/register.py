@@ -49,7 +49,7 @@ class Deps:
     link_produced: Callable[[int, int, int], Any] | None = None  # de.link_produced_version(·, 학습 번호, 판 번호, 행위자)
     find_registration_by_aas: Callable[..., dict | None] | None = None  # db_read.find_by_aas(db_url, 셸 id, 판, 묶음 해시)
     list_hub_instances: Callable[..., dict] | None = None  # db_hub.list_instances(db_url, q=·, include_deleted=·, limit=·, offset=·) — 읽기만
-    hub_environment_columns: Callable[[int], tuple | None] | None = None  # db_hub.get_environment_columns(db_url, ·) — 읽기만
+    hub_environment_columns: Callable[..., tuple | None] | None = None  # db_hub.get_environment_columns(db_url, ·, include_deleted=·) — 읽기만
     # 목록 · 상세 읽기 길(db_catalog) — 모두 읽기만. 목록은 (limit), 상세는 (번호) → 날 값 · 없으면 None
     catalog_models: Callable[[int], list[dict]] | None = None
     catalog_model: Callable[[int], dict | None] | None = None

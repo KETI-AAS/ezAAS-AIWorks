@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 
 import { checkEnvironment, checkList, type HubItem, type HubSync } from "@/lib/register/hub-client"
-import { HUB_REGISTER_REASON, itemMeta, shortTime, syncLine } from "@/lib/register/hub-view"
+import { filterLine, HUB_REGISTER_REASON, itemMeta, shortTime, syncLine } from "@/lib/register/hub-view"
 
 const sync = (o: Partial<HubSync>): HubSync => ({
   as_of: "2026-11-13T05:40:17Z",
@@ -53,12 +53,26 @@ test("막힘 글: 연결 전 낱말과 AASX 올리기 안내가 있다", () => {
 })
 
 test("응답 꼴 확인: 목록 · 구조가 틀리면 까닭을 주고 맞으면 null", () => {
-  expect(checkList({ items: [item], total: 1, sync: sync({}) })).toBeNull()
-  expect(checkList({ items: [{ instance_key: "1" }], total: 1, sync: {} })).toBe("목록 줄")
+  expect(checkList({ items: [item], total: 1, total_not_deleted: 335, sync: sync({}) })).toBeNull()
+  expect(checkList({ items: [item], total: 1, sync: sync({}) })).toBe("목록") // 거르기 전 수가 없으면 틀린 꼴
+  expect(checkList({ items: [{ instance_key: "1" }], total: 1, total_not_deleted: 1, sync: {} })).toBe("목록 줄")
   expect(checkList({ items: [], total: 0 })).toBe("목록")
   const env = { assetAdministrationShells: [], submodels: [], conceptDescriptions: [] }
   expect(checkEnvironment({ instance_key: 1, environment: env })).toBeNull()
   expect(checkEnvironment({ instance_key: 1, environment: null, environment_omitted: "too_large" })).toBeNull()
   expect(checkEnvironment({ instance_key: 1, environment: null })).toBe("구조 없음의 까닭")
   expect(checkEnvironment({ instance_key: 1, environment: { submodels: [] } })).toBe("구조")
+})
+
+test("목록 위 한 줄: 숫자는 응답에서 — 기본 · 찾는 중 · 검수(조건 풀림)", () => {
+  const l = { total: 212, total_not_deleted: 335 }
+  expect(filterLine(l, { withDeleted: false, searching: false })).toBe("검증 성공 · AI 서브모델(AID · AIMN) 있는 것 212 건 / 전체 335")
+  expect(filterLine({ total: 3, total_not_deleted: 335 }, { withDeleted: false, searching: true })).toBe(
+    "검증 성공 · AI 서브모델(AID · AIMN) 있는 것 중 찾은 3 건 / 전체 335",
+  )
+  const open = filterLine({ total: 340, total_not_deleted: 335 }, { withDeleted: true, searching: false })
+  expect(open).toContain("조건을 풀어")
+  expect(open).toContain("340")
+  expect(open).toContain("335")
+  expect(open).not.toContain("검증 성공")
 })

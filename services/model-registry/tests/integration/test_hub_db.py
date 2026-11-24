@@ -34,13 +34,29 @@ def _sub(conn, key, sub_key, capa, missing=None, body=None):
 def hub(conn):
     conn.execute("TRUNCATE hub_aas_instance, hub_aas_instance_submodel, hub_sync_state RESTART IDENTITY")
     _put(conn, 1, "Delta Robot", updated="2026-11-01T00:00:00Z")
-    _put(conn, 2, "Himold 100%_CNC", updated="2026-11-12T00:00:00Z", status="fail")
+    _put(conn, 2, "Himold 100%_CNC", updated="2026-11-12T00:00:00Z")
     _put(conn, 3, "Old Gone", deleted="Y", updated="2026-11-13T00:00:00Z")
     _sub(conn, 1, 11, "AID")
     _sub(conn, 1, 12, "AIMN")
     _sub(conn, 1, 13, None)
     _sub(conn, 1, 14, "AIDEPLOY", missing="2026-11-05T00:00:00Z")
     _sub(conn, 2, 21, "AID")
+    _sub(conn, 2, 22, "AIMN")
+    return conn
+
+
+@pytest.fixture
+def hub_filtered(hub, conn):
+    """목록 조건(0134)에서 하나씩 빠지는 인스턴스들 — 지움(3)은 hub 에 이미 있다. 4 fail · 5 AID 만 · 6 AIMN 만 · 9 AIMN 줄이 사라짐 · 10 서브모델 없음."""
+    _put(conn, 4, "Failed One", status="fail")
+    _put(conn, 5, "Only AID")
+    _put(conn, 6, "Only AIMN")
+    _put(conn, 9, "Gone AIMN")
+    _put(conn, 10, "No Subs")
+    for key, kinds in {4: ("AID", "AIMN"), 5: ("AID",), 6: ("AIMN",), 9: ("AID",)}.items():
+        for i, kind in enumerate(kinds):
+            _sub(conn, key, key * 10 + i, kind)
+    _sub(conn, 9, 91, "AIMN", missing="2026-11-05T00:00:00Z")
     return conn
 
 
@@ -52,14 +68,14 @@ def _list(db_url, **kw):
 def test_지워진_것은_기본으로_숨기고_새_것이_앞이다(db_url, hub):
     raw = _list(db_url)
     assert [r[0] for r in raw["rows"]] == [2, 1] and raw["total"] == 2
-    assert raw["rows"][0][7] == "fail"  # 상태는 그대로 실린다
+    assert raw["rows"][0][7] == "success"  # 상태는 그대로 실린다(fail 이 실리는 것은 아래 새 시험의 include_deleted)
     shown = _list(db_url, include_deleted=True)
     assert [r[0] for r in shown["rows"]] == [3, 2, 1] and shown["total"] == 3
 
 
 def test_서브모델_종류는_빈_것과_사라진_것을_빼고_모은다(db_url, hub):
     raw = _list(db_url)
-    assert raw["contains"] == {1: ["AID", "AIMN"], 2: ["AID"]}
+    assert raw["contains"] == {1: ["AID", "AIMN"], 2: ["AID", "AIMN"]}
 
 
 def test_찾기는_이름_식별자_idShort_키로_찾고_퍼센트_밑줄은_글자_그대로다(db_url, hub):
@@ -119,3 +135,41 @@ def test_닿지_못하면_503_이다():
     with pytest.raises(RegistrationError) as e:
         _list("postgresql://nobody@127.0.0.1:1/none")
     assert e.value.status == 503 and e.value.retryable is True
+
+
+def test_기본_목록은_지움_fail_AID만_AIMN만_사라진_줄_서브모델_없음을_모두_숨긴다(db_url, hub_filtered):
+    raw = _list(db_url)
+    assert [r[0] for r in raw["rows"]] == [2, 1] and raw["total"] == 2
+    # 거르기 전 수 = 지워지지 않은 전체(1 2 4 5 6 9 10). 찾기 · 조건과 상관없다
+    assert raw["total_not_deleted"] == 7
+    assert _list(db_url, q="Only")["total"] == 0 and _list(db_url, q="Only")["total_not_deleted"] == 7
+
+
+def test_조건_셋_각각이_따로_빠뜨린다(db_url, hub_filtered):
+    for name, why in {"Old Gone": "지움", "Failed One": "fail", "Only AID": "AID 만", "Only AIMN": "AIMN 만",
+                      "Gone AIMN": "AIMN 줄 사라짐(missing_since)", "No Subs": "서브모델 없음"}.items():
+        assert _list(db_url, q=name)["rows"] == [], why  # 이름으로 정확히 찾아도 안 나온다
+        assert [r[0] for r in _list(db_url, q=name, include_deleted=True)["rows"]] != [], why  # 풀면 나온다
+    assert [r[0] for r in _list(db_url, q="Delta")["rows"]] == [1]  # 조건 안의 것은 찾기에 그대로 잡힌다
+
+
+def test_include_deleted_는_조건을_풀어_지금처럼_다_보인다(db_url, hub_filtered):
+    shown = _list(db_url, include_deleted=True, limit=100)
+    assert sorted(r[0] for r in shown["rows"]) == [1, 2, 3, 4, 5, 6, 9, 10] and shown["total"] == 8
+    assert {r[0]: r[7] for r in shown["rows"]}[4] == "fail"  # fail 상태가 실린다
+    assert shown["total_not_deleted"] == 7  # 지움(3)은 거르기 전 수에서도 빠진다
+
+
+def test_상세도_같은_조건_조건_밖은_404_목록_밖_코드_표에_없으면_None(db_url, hub_filtered):
+    assert db_hub.get_environment_columns(db_url, 1)[0][0]["idShort"] == "S1"
+    for key in (3, 4, 5, 6, 9, 10):
+        with pytest.raises(RegistrationError) as e:
+            db_hub.get_environment_columns(db_url, key)
+        assert e.value.status == 404 and e.value.code == "registration.hub_instance_not_in_list", key
+    assert db_hub.get_environment_columns(db_url, 99) is None  # 표에 없음 — 목록 밖과 다른 코드(라우트가 not_found)
+
+
+def test_상세도_include_deleted_면_조건_없이_연다(db_url, hub_filtered):
+    for key in (3, 4, 5, 6, 9, 10):
+        assert db_hub.get_environment_columns(db_url, key, include_deleted=True)[0][0]["idShort"] == f"S{key}"
+    assert db_hub.get_environment_columns(db_url, 99, include_deleted=True) is None

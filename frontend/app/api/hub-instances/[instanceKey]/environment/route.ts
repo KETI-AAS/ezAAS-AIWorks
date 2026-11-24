@@ -9,5 +9,5 @@ export async function GET(request: Request, ctx: { params: Promise<{ instanceKey
   if (!/^[1-9][0-9]{0,17}$/.test(instanceKey)) {
     return registryErrorResponse(400, "registration.bad_request", "인스턴스 키가 올바르지 않다", false)
   }
-  return relayGetToRegistry(request, `/hub-instances/${instanceKey}/environment`, [])
+  return relayGetToRegistry(request, `/hub-instances/${instanceKey}/environment`, ["include_deleted"])
 }

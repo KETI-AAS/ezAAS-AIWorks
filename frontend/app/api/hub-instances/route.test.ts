@@ -63,3 +63,12 @@ test("구조: 양의 정수가 아닌 키는 서비스를 부르지 않고 400",
   }
   expect(fetchMock).not.toHaveBeenCalled()
 })
+
+test("구조: include_deleted 만 넘기고 다른 쿼리는 버린다", async () => {
+  fetchMock.mockResolvedValue(Response.json({ instance_key: 188 }))
+  await getEnvironment(new Request("http://x/api/hub-instances/188/environment?include_deleted=true&q=x"), {
+    params: Promise.resolve({ instanceKey: "188" }),
+  })
+  const u = new URL(fetchMock.mock.calls[0][0] as string)
+  expect(Object.fromEntries(u.searchParams)).toEqual({ include_deleted: "true" })
+})

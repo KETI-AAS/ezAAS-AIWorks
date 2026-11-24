@@ -82,7 +82,7 @@ def test_거울에_못_닿으면_사본_db_url_로_돌아가지_않고_그대로
 
     deps, _ = _wire(monkeypatch, MIRROR)
     monkeypatch.setattr(db_hub, "list_instances", boom)
-    monkeypatch.setattr(db_hub, "get_environment_columns", lambda dsn, key: boom(dsn))
+    monkeypatch.setattr(db_hub, "get_environment_columns", lambda dsn, key, **kw: boom(dsn))
     with pytest.raises(RegistrationError) as e1:
         deps.list_hub_instances(q="", include_deleted=False, limit=20, offset=0)
     with pytest.raises(RegistrationError) as e2:

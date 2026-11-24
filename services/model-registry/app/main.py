@@ -71,7 +71,8 @@ def get_deps() -> Deps:
                 s.db_url, shell_id, label, content_hash),
             # 허브 읽기 둘만 거울 DSN(있으면). 다른 읽기 · 쓰기는 늘 s.db_url. 거울에 못 닿아도 db_url 로 돌아가지 않는다.
             list_hub_instances=lambda **kw: db_hub.list_instances(s.hub_mirror_dsn or s.db_url, **kw),
-            hub_environment_columns=lambda key: db_hub.get_environment_columns(s.hub_mirror_dsn or s.db_url, key),
+            hub_environment_columns=lambda key, include_deleted=False: db_hub.get_environment_columns(
+                s.hub_mirror_dsn or s.db_url, key, include_deleted=include_deleted),
             catalog_models=lambda limit: db_catalog.list_models(s.db_url, limit),
             catalog_model=lambda version_id: db_catalog.get_model(s.db_url, version_id),
             catalog_datasets=lambda limit: db_catalog.list_datasets(s.db_url, limit),
@@ -340,7 +341,7 @@ def _hub_page(limit: str, offset: str) -> tuple[int, int]:
 
 @app.get("/hub-instances")
 async def get_hub_instances(request: Request, q: str = "", include_deleted: str = "false", limit: str = "20", offset: str = "0"):
-    """Hub 동기화 표의 인스턴스 목록(읽기만). 지워진 표시(hub_is_deleted)는 include_deleted=true 일 때만 보인다."""
+    """Hub 동기화 표의 인스턴스 목록(읽기만). 기본은 목록 조건(지워지지 않음 · 검증 success · AID 와 AIMN 서브모델 있음)만 보이고, include_deleted=true 면 조건 없이 다 보인다."""
     _actor(request)
     n, skip = _hub_page(limit, offset)
     if include_deleted not in ("true", "false"):
@@ -352,13 +353,16 @@ async def get_hub_instances(request: Request, q: str = "", include_deleted: str 
 
 
 @app.get("/hub-instances/{instance_key}/environment")
-async def get_hub_instance_environment(instance_key: str, request: Request):
-    """인스턴스 하나의 세 JSON 을 environment 로 묶어 준다. 크기가 AASX 올리기 상한을 넘으면 싣지 않는다(까닭을 줌)."""
+async def get_hub_instance_environment(instance_key: str, request: Request, include_deleted: str = "false"):
+    """인스턴스 하나의 세 JSON 을 environment 로 묶어 준다. 크기가 AASX 올리기 상한을 넘으면 싣지 않는다(까닭을 줌).
+    목록 조건 밖이면 404 hub_instance_not_in_list(include_deleted=true 면 조건 없이 연다), 표에 없으면 404 hub_instance_not_found."""
     _actor(request)
     if not instance_key.isdigit() or not 0 < int(instance_key) < 2**63:
         raise _bad_request("인스턴스 키는 양의 정수여야 한다")
+    if include_deleted not in ("true", "false"):
+        raise _bad_request("include_deleted 는 true 또는 false 여야 한다")
     deps = get_deps()
-    cols = await run_in_threadpool(deps.hub_environment_columns, int(instance_key))
+    cols = await run_in_threadpool(deps.hub_environment_columns, int(instance_key), include_deleted=include_deleted == "true")
     if cols is None:
         raise RegistrationError(404, "registration.hub_instance_not_found", "허브 인스턴스가 없다")
     return hub_view.environment_body(int(instance_key), cols, get_settings().aasx_max_bytes)
