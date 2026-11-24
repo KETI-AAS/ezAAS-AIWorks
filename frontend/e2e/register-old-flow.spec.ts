@@ -27,6 +27,7 @@ const HUB_LIST = {
     { ...HUB_ITEM, instance_key: 502, name: "허브 실패 인스턴스", contains: [], status: "fail" },
   ],
   total: 2,
+  total_not_deleted: 2,
   limit: 20,
   offset: 0,
   sync: {
