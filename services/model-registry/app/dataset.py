@@ -9,8 +9,13 @@ from .aasx import version_label
 from .errors import RegistrationError
 from .nameplate import _convert, find_property, find_submodel
 
-DATASET_SEMANTIC_IDS = ("https://admin-shell.io/idta/SubmodelTemplate/AIDataset/1/0",)
-DATASET_ID_SHORTS = ("AIDataset", "AIDATASET")
+# Hub 실측 2026-11-24(서버2 거울 · 목록 조건 212 건): semanticId ezmodel-hub SubmodelTemplate 189 · ezmodel-hub Submodel 1 · IDTA 22, idShort 는 212 건 모두 AIDatasetForManufacturing
+DATASET_SEMANTIC_IDS = (
+    "https://admin-shell.io/idta/SubmodelTemplate/AIDataset/1/0",
+    "https://ezmodel-hub.re.kr/SubmodelTemplate/AIDatasetForManufacturing/1/0",
+    "https://ezmodel-hub.re.kr/Submodel/AIDatasetForManufacturing/1/0",
+)
+DATASET_ID_SHORTS = ("AIDataset", "AIDATASET", "AIDatasetForManufacturing")
 REGISTRY_KEY = "_registry"
 TRAIN_CONTRACT_KEY = "aiworks_train_contract"  # 등록이 쓰는 예약 열쇠(db_contract.CONTRACT_KEY 와 같은 글)
 PRODUCT_URI_ID_SHORT = "URIOfTheProduct"

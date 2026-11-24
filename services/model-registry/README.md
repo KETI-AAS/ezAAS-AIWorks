@@ -59,8 +59,8 @@
 | `REGISTRY_MODEL_MAX_BYTES` | 모델 묶음 상한 | 500,000,000 바이트 |
 | `REGISTRY_AASX_MAX_BYTES` | 올리는 AASX 한 개 상한(정수가 아니면 시작을 멈춘다) | 100,000,000 바이트 |
 | `REGISTRY_DE_ARTIFACT_TIMEOUT_SECONDS` | 엔진에서 학습 산출(묶음 · AASX) 하나를 흘려 받는 전체 시간 상한. 0 보다 큰 숫자가 아니면 시작을 멈춘다. 읽기용 2초 상한과 따로다. 크기 상한은 `REGISTRY_MODEL_MAX_BYTES` 를 쓴다 | 120 초 |
-| `REGISTRY_NAMEPLATE_SEMANTIC_IDS` | 규격 값에 더해 명판으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
-| `REGISTRY_DATASET_SEMANTIC_IDS` | 규격 값에 더해 데이터셋으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
+| `REGISTRY_NAMEPLATE_SEMANTIC_IDS` | 규격 값(IDTA)과 Hub 템플릿 두 꼴(ezmodel-hub SubmodelTemplate · Submodel, 기본으로 받음 — 2026-11-24 실측)에 더해 명판으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
+| `REGISTRY_DATASET_SEMANTIC_IDS` | 규격 값(IDTA)과 Hub 템플릿 두 꼴(기본으로 받음)에 더해 데이터셋으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
 
 ## 경로
 

@@ -5,8 +5,13 @@ from typing import Any
 
 from .errors import RegistrationError
 
-NAMEPLATE_SEMANTIC_IDS = ("https://admin-shell.io/idta/SubmodelTemplate/AIModelNameplate/1/0",)
-NAMEPLATE_ID_SHORTS = ("AIModelNameplate", "AINAMEPLATE")
+# Hub 실측 2026-11-24(서버2 거울 · 목록 조건 212 건): semanticId ezmodel-hub SubmodelTemplate 189 · ezmodel-hub Submodel 1 · IDTA 22, idShort 는 212 건 모두 AIModelNameplateForManufacturing
+NAMEPLATE_SEMANTIC_IDS = (
+    "https://admin-shell.io/idta/SubmodelTemplate/AIModelNameplate/1/0",
+    "https://ezmodel-hub.re.kr/SubmodelTemplate/AIModelNameplateForManufacturing/1/0",
+    "https://ezmodel-hub.re.kr/Submodel/AIModelNameplateForManufacturing/1/0",
+)
+NAMEPLATE_ID_SHORTS = ("AIModelNameplate", "AINAMEPLATE", "AIModelNameplateForManufacturing")
 COLUMNS = {
     "contact_information": "ContactInformation",
     "kind_of_learning": "KindOfLearning",
