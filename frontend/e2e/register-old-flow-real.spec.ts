@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { fillInferenceIfEmpty } from "./old-flow-steps"
 
 // 옛 등록 세 단계(/register)를 진짜 길 끝까지 누르는 시험. 가짜 응답 없음. 시험 스택(엔진 · 등록 서비스) · 그것을 가리키는 개발 서버가 떠 있어야 한다.
 // 보는 것: 1 단계 Hub 목록에서 이름으로 찾아 그 줄을 「가져오기」 → 옛 트리(AAS Hierarchy · AAS Environment) · 허브 안내 띠 → 옛 칸 입력(모델 패키지 유형 + .zip 묶음 + 파이썬 판) →
@@ -81,6 +82,8 @@ test("실제 엔진: 옛 등록 세 단계로 Hub 목록의 줄 + 묶음을 올�
   await page.locator('input[type="file"]').setInputFiles(bundle)
   await page.getByRole("combobox").filter({ hasText: "고르지 않음" }).click()
   await page.getByRole("option", { name: "3.12" }).click()
+  // 추론에 필요한 세 칸(0136): AAS 가 미리 채운 칸은 두고 빈 칸만 시험 묶음의 답 열쇠로
+  await fillInferenceIfEmpty(page)
   await page.getByRole("button", { name: /작성 내용 검토/ }).click()
 
   // 3 단계: 등록 → 결과 → 올리기 검사 ready · real

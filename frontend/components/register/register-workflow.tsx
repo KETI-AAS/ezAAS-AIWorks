@@ -44,7 +44,11 @@ import {
   type AasAnalysis,
   type AssetKind,
 } from "@/lib/aas/extract-metadata"
+import { classNames, dataCategoryFromFileType, inferenceFieldsGap, inferencePrefill, submodelSections } from "@/lib/aas/ai-submodel"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
+import { AasInfoSections } from "@/components/register/aas-info-sections"
+import { InferenceFields } from "@/components/register/inference-fields"
+import { EMPTY_INFERENCE_FORM, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
 import { RegistrationResult } from "@/components/register/registration-result"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { HubImportPanel } from "@/components/register/hub-import-panel"
@@ -220,16 +224,6 @@ const detailTypesByCategory: Record<string, string[]> = {
   "텍스트 데이터": ["문서 데이터", "로그 데이터", "자연어 데이터"],
   "구조화 데이터": ["메타데이터", "이벤트 데이터", "트랜잭션 데이터"],
   "기타 데이터": ["센서 데이터", "공정 데이터", "복합 데이터"],
-}
-
-function dataCategoryFromFileType(fileType: string) {
-  const normalized = fileType.trim().toLowerCase().split(/[./\\]/).filter(Boolean).pop() || ""
-  if (["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"].includes(normalized)) return "이미지 데이터"
-  if (["csv", "tsv", "xls", "xlsx", "parquet"].includes(normalized)) return "표형 데이터"
-  if (["wav", "mp3", "flac", "aac", "ogg"].includes(normalized)) return "오디오 데이터"
-  if (["mp4", "avi", "mov", "mkv", "webm"].includes(normalized)) return "영상 데이터"
-  if (["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"].includes(normalized)) return "텍스트 데이터"
-  return "기타 데이터"
 }
 
 async function inspectPyTorchStructure(file: File) {
@@ -533,6 +527,7 @@ export function RegisterWorkflow() {
   // 진짜 등록 길: 허브 인스턴스 키 · 파이썬 판 · 등록 결과
   const [hubKey, setHubKey] = useState<string | null>(null) // 허브 목록에서 고른 인스턴스 키 — 등록하면 서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다
   const [pyVer, setPyVer] = useState("")
+  const [inferForm, setInferForm] = useState<InferenceForm>(EMPTY_INFERENCE_FORM) // 추론 세 칸: AAS 에서 미리 채운 값에서 시작해 사용자가 바꾼다
   const [regResult, setRegResult] = useState<Registered | null>(null)
   const [regError, setRegError] = useState<RegError | null>(null)
 
@@ -614,7 +609,7 @@ export function RegisterWorkflow() {
     setSubmitting(true)
     setRegError(null)
     const r = await registerModel(
-      toRegisterInput({ hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile }),
+      toRegisterInput({ hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile, inferenceFields: toInferenceBody(inferForm, inferPrefill) }),
     )
     setSubmitting(false)
     if (r.ok) {
@@ -688,6 +683,21 @@ export function RegisterWorkflow() {
     [modelSm],
   )
 
+  const datasetSections = useMemo(() => submodelSections(datasetSm), [datasetSm])
+  const modelSections = useMemo(() => submodelSections(modelSm), [modelSm])
+  const datasetClassNames = useMemo(() => classNames(datasetSm), [datasetSm])
+  // 고른 AAS · 서브모델이 바뀌면 추론 세 칸을 그 AAS 에서 다시 미리 채운다
+  const inferPrefill = useMemo(() => inferencePrefill(modelSm, datasetSm), [modelSm, datasetSm])
+  useEffect(() => setInferForm(formFromPrefill(inferPrefill)), [inferPrefill])
+  const inference = {
+    modality: inferForm.modality,
+    outputTarget: inferForm.outputTarget,
+    outputNames: parseOutputNames(inferForm.outputNames),
+    problem: inferForm.problem,
+    classValues: parseOutputNames(inferForm.classValues),
+  }
+  const inferenceGap = inferenceFieldsGap(inference)
+
   const hasDataset = !!datasetSm
   const hasModel = !!modelSm
 
@@ -742,6 +752,7 @@ export function RegisterWorkflow() {
     fileName: modelFile?.name ?? null,
     title: modelInput.title,
     task: modelInput.task,
+    inference,
   })
 
   if (registrationComplete) {
@@ -1030,6 +1041,7 @@ export function RegisterWorkflow() {
                         <Field label="작성자"><LockedBox value={capabilityAuthorEmail} /></Field>
                         <Field label="버전"><LockedBox value={dsVersion} /></Field>
                       </div>
+                      <AasInfoSections sections={datasetSections} classNameList={datasetClassNames} testId="aas-info-dataset" />
                     </section>
 
                     <section className="flex flex-col gap-6 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm ring-1 ring-primary/5 md:p-6">
@@ -1104,6 +1116,7 @@ export function RegisterWorkflow() {
                         <Field label="버전"><LockedBox value={mdVersion} /></Field>
                         <Field label="Framework"><LockedBox value={modelMeta.framework || "—"} /></Field>
                       </div>
+                      <AasInfoSections sections={modelSections} testId="aas-info-model" />
                     </section>
 
                     <section className="flex flex-col gap-6 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm ring-1 ring-primary/5 md:p-6">
@@ -1206,6 +1219,7 @@ export function RegisterWorkflow() {
                         </Select>
                         <p className="text-xs text-muted-foreground">AAS 에 적혀 있으면 AAS 값이 먼저입니다.</p>
                       </Field>
+                      <InferenceFields form={inferForm} prefill={inferPrefill} gap={inferenceGap} classNameHints={datasetClassNames} onChange={setInferForm} />
                     </section>
 
                     <div className="flex items-center justify-between border-t border-border pt-6">
@@ -1308,13 +1322,18 @@ export function RegisterWorkflow() {
                       <SummaryRow label={selectedModelAsset.dependencyLabel} value={modelInput.dependencyReference} />
                     )}
                     <SummaryRow label="파이썬 판" value={pyVer || "고르지 않음"} />
+                    <SummaryRow label="입력 종류" value={inferForm.modality || "—"} />
+                    <SummaryRow label="출력 대상" value={inferForm.outputTarget.trim() || "—"} />
+                    <SummaryRow label="출력 이름" value={inference.outputNames.join(" · ") || "—"} />
+                    <SummaryRow label="문제 종류" value={inferForm.problem || "—"} />
+                    <SummaryRow label="클래스 값" value={inferForm.problem === "regression" ? "없음(회귀)" : inference.classValues.join(" · ") || "—"} />
                   </div>
                 </div>
               )}
             </div>
 
             <p className="text-sm text-muted-foreground" data-testid="register-unused-note">
-              이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 Hub 자료에서 옵니다. 등록에 쓰이는 것은 Hub 목록에서 고른 AAS · 모델 제목 · 적용 Task · 파이썬 판 · 모델 파일(.zip) 입니다.
+              이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 Hub 자료에서 옵니다. 등록에 쓰이는 것은 Hub 목록에서 고른 AAS · 모델 제목 · 적용 Task · 파이썬 판 · 입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값 · 모델 파일(.zip) 입니다.
             </p>
 
             {regError && (

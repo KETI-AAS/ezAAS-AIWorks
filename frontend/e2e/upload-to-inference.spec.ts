@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { expect, test } from "@playwright/test"
 
 import { readZipJson } from "./zip-entry"
+import { fillInferenceIfEmpty } from "./old-flow-steps"
 
 // 올리기 → 올린 모델 목록 → 추론 화면 끝 시험. 가짜 응답 없음. 시험 스택(엔진 · 등록 서비스) · 그것을 가리키는 개발 서버가 떠 있어야 한다.
 // 보는 것: 등록 화면(/register 세 단계)에서 Hub 목록의 줄을 가져오고 묶음을 올림 → 트리 → 등록 → 올리기 검사 ready(출처 real) → 목록의 그 줄과 엔진 판정 →
@@ -121,6 +122,8 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   await page.locator('input[type="file"]').setInputFiles(bundle)
   await page.getByRole("combobox").filter({ hasText: "고르지 않음" }).click()
   await page.getByRole("option", { name: "3.12" }).click()
+  // 추론에 필요한 세 칸(0136): AAS 가 미리 채운 칸은 두고 빈 칸만 시험 묶음의 답 열쇠로
+  await fillInferenceIfEmpty(page)
   await page.getByRole("button", { name: /작성 내용 검토/ }).click()
 
   // 3 단계: 등록
