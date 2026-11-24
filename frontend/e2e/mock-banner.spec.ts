@@ -47,12 +47,6 @@ test("실제로 붙은 추론 화면에는 대역 표시가 없다", async ({ pa
   await expect(page.getByTestId("mock-banner")).toHaveCount(0)
 })
 
-test("실제로 붙은 등록 화면에는 대역 표시가 없다", async ({ page }) => {
-  await page.goto("/register/aasx")
-  await expect(page.getByTestId("aasx-registration")).toBeVisible()
-  await expect(page.getByTestId("mock-banner")).toHaveCount(0)
-})
-
 test("실제로 붙은 학습 넣기 화면에는 대역 표시가 없다", async ({ page }) => {
   await page.goto("/training/start")
   await expect(page.getByTestId("train-workbench")).toBeVisible()

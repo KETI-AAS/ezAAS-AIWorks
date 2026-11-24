@@ -5,7 +5,7 @@ import { fillSteps } from "./old-flow-steps"
 // 진짜 판(응답을 흉내 내지 않는다): 화면 → 중계 → 등록 서비스 → Hub 동기화 표(읽기만).
 // 필요한 것: 화면 서버(E2E_BASE_URL) · 등록 서비스(REGISTRY_MODEL_REGISTRY_URL · REGISTRY_DB_URL 이 hub_ 표가 든 DB 를 가리킴 · 읽기만 한다) · DE_DEV_ACTOR_USER_ID.
 // 보는 것: 목록 · 동기화 줄 · 찾기 · 가져오기 → 옛 트리 → 추출 → 「등록」이 켜짐(허브 키로 갈 준비).
-// 못 보는 것: Hub 에서 AASX 받기 · 등록 쓰기(누르지 않는다 — 접속 정보가 있으면 진짜로 등록되므로).
+// 못 보는 것: 등록 쓰기(누르지 않는다 — 누르면 서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 진짜로 등록하므로). 등록까지 가는 판은 register-old-flow-real.spec.ts · upload-to-inference.spec.ts(시험 스택에 넣은 줄).
 // 선택: E2E_HUB_TOTAL(지워지지 않은 인스턴스 수를 알면 그 수와 맞대본다) · E2E_HUB_QUERY(찾기 글, 기본 himold).
 
 test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → 추출 → 등록 단추가 켜진다(누르지 않는다)", async ({ page }) => {
@@ -38,9 +38,9 @@ test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → �
   await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText("AAS Hierarchy")).toBeVisible()
   await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
-  await expect(page.getByTestId("hub-notice")).toContainText("Hub AASX 받기 연결 전")
+  await expect(page.getByTestId("hub-notice")).toContainText("서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록합니다")
 
-  // 추출 · 입력 → 등록 확인: 허브 인스턴스도 등록 단추가 켜진다(누르면 서비스가 Hub 에서 받아 등록하므로 여기서는 누르지 않는다)
+  // 추출 · 입력 → 등록 확인: 허브 인스턴스도 등록 단추가 켜진다(누르면 서비스가 서버2 동기화 자료로 AASX 를 만들어 진짜로 등록하므로 여기서는 누르지 않는다)
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await expect(page.getByRole("heading", { name: "메타데이터 확인 및 입력" })).toBeVisible()
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })

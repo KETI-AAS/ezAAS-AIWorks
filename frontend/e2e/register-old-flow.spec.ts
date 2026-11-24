@@ -1,23 +1,13 @@
 import { expect, test, type Route } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { fillSteps } from "./old-flow-steps"
 
-// /register 는 옛 세 단계 흐름(AAS 업로드 → 추출 · 입력 → 등록 확인)이다.
-// 허브 목록은 등록 서비스가 Hub 동기화 표를 읽어 준 진짜 목록이고(hub-instances 중계), 허브 인스턴스는 키(X-Hub-Instance-Key)로 등록하고, 서비스에 Hub 접속 정보가 없으면 「Hub AASX 받기 연결 전」을 말 그대로 보인다.
-// 「파일 업로드」로 AASX 를 올리면 진짜 등록 길(aasx-uploads · model-registrations 중계)을 부른다.
+// /register 는 옛 세 단계 흐름(허브 목록에서 AAS 고르기 → 추출 · 입력 → 등록 확인)이다. 파일 올리기 길은 없다(카드 0135).
+// 허브 목록은 등록 서비스가 서버2 에 동기화된 Hub 표를 읽어 준 진짜 목록이고(hub-instances 중계), 허브 인스턴스는 키(X-Hub-Instance-Key)로만 등록한다.
+// 서비스가 AAS_HUB_AASX_SOURCE=hub 인데 Hub 접속 정보가 없으면 503(registration.hub_not_configured)을 답하고 화면은 그 까닭을 말 그대로 보인다.
+// 이 파일은 전부 서버 응답을 흉내 낸 시험이다((가짜 응답)). 못 보는 것: 서비스가 서버2 동기화 자료로 AASX 를 만들어 등록하는 것 · 엔진 — 진짜 판은 register-old-flow-real.spec.ts.
 // 가짜 검증 기록 · 저장은 생기지 않는다.
-
-const PREVIEW = {
-  aasx_sha256: "ab".repeat(32),
-  size_bytes: 2048,
-  file_name: "e2e.aasx",
-  shell_id: "urn:e2e:aas:1",
-  version_label: "v7",
-  aas_version: "1.0",
-  product_uri: "urn:e2e:product:1",
-  skipped: [],
-  dataset: { name: "e2e-set", version: "v3", problem: "classification", product_aas_identifier: null, notes: [] },
-}
 
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
@@ -51,9 +41,45 @@ const HUB_LIST = {
 const HUB_LIST_URL = /\/api\/hub-instances(\?.*)?$/
 const HUB_ENV_URL = /\/api\/hub-instances\/\d+\/environment$/
 
+// 서비스가 허브 인스턴스의 AAS 구조(environment)로 준다고 흉내 내는 한 벌 — 1 단계가 옛 트리 뷰어로 그리고 2 단계 칸도 그 구조에서 채운다.
+const prop = (idShort: string, value: string) => ({ modelType: "Property", idShort, valueType: "xs:string", value })
+const STRUCTURE = {
+  assetAdministrationShells: [
+    {
+      modelType: "AssetAdministrationShell",
+      id: "urn:e2e:aas:1",
+      idShort: "StructShell",
+      assetInformation: { assetKind: "Instance" },
+      submodels: [
+        { type: "ModelReference", keys: [{ type: "Submodel", value: "urn:e2e:sm:ds" }] },
+        { type: "ModelReference", keys: [{ type: "Submodel", value: "urn:e2e:sm:model" }] },
+      ],
+    },
+  ],
+  submodels: [
+    { modelType: "Submodel", id: "urn:e2e:sm:ds", idShort: "AIDataset", submodelElements: [prop("DatasetName", "e2e-struct-set"), prop("Version", "5.0")] },
+    {
+      modelType: "Submodel",
+      id: "urn:e2e:sm:model",
+      idShort: "AIModelNameplate",
+      submodelElements: [prop("Version", "9.9"), prop("Framework", "torch-e2e")],
+    },
+  ],
+  conceptDescriptions: [],
+}
+
+// 허브 인스턴스 하나를 가져온 상태까지 가는 공통 줄: 서비스가 준 허브 목록 · 구조를 흉내 내고 /register → 첫 줄 「가져오기」 → 「가져오기 완료」.
+async function importHub(page: Page, env: unknown = STRUCTURE) {
+  await page.route(HUB_LIST_URL, (route) => json(route, 200, HUB_LIST))
+  await page.route(HUB_ENV_URL, (route) => json(route, 200, { instance_key: 501, deleted: false, environment: env }))
+  await page.goto("/register")
+  await page.getByTestId("hub-row").first().getByRole("button", { name: /가져오기/ }).click()
+  await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toBeVisible()
+}
+
 // (가짜 응답) 서비스가 준 허브 목록 · 구조를 흉내 낸다 — 화면이 진짜 목록을 부르고 그 구조를 옛 트리 · 추출로 넘기는지만 본다.
-// 진짜 서비스 · 진짜 허브 사본으로 누르는 판은 register-hub-real.spec.ts.
-test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오기 → 트리 · 추출 → 등록은 허브 키로 가고 서비스가 접속 정보 없음(503)을 답하면 「Hub AASX 받기 연결 전」을 보인다", async ({ page }) => {
+// 진짜 서비스 · 시험 스택에 넣은 허브 줄로 누르는 판은 register-old-flow-real.spec.ts · register-hub-real.spec.ts.
+test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오기 → 트리 · 추출 → 등록은 허브 키로 가고 서비스가 접속 정보 없음(503)을 답하면 그 까닭을 보인다", async ({ page }) => {
   const asked: string[] = []
   let sent: Record<string, string> | null = null
   await page.route("**/api/model-registrations", (route) => {
@@ -67,12 +93,13 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   await page.route(HUB_ENV_URL, (route) => json(route, 200, { instance_key: 501, deleted: false, environment: STRUCTURE }))
   await page.goto("/register")
 
-  // 배너: 견본이 아니라 허브 동기화 사본 · 연결 전을 말한다. AASX 한 화면 등록 링크는 그대로
-  const banner = page.getByTestId("mock-banner")
-  await expect(banner).toContainText("Hub 동기화 사본")
-  await expect(banner).toContainText("연결 전")
-  await expect(banner).not.toContainText("견본")
-  await expect(page.getByTestId("register-to-aasx")).toHaveAttribute("href", "/register/aasx")
+  // 노란 띠(MockBanner)는 없다 — 허브 목록 · 등록 모두 실제로 붙은 길이다. AASX 한 화면 링크도 없다
+  await expect(page.getByTestId("mock-banner")).toHaveCount(0)
+  await expect(page.getByTestId("register-to-aasx")).toHaveCount(0)
+
+  // 1 단계: 파일 올리기 길은 화면에 없다(파일 칸 · 「파일 업로드」 단추 없음)
+  await expect(page.locator('input[accept=".aasx"]')).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "파일 업로드" })).toHaveCount(0)
 
   // 1 단계: 진짜 목록(서비스 응답) · 동기화 기준 시각 · 멈춤 표시 · 상태 · 견본 없음
   await expect(page.getByRole("heading", { name: "ezAAS 허브에서 모델 가져오기" })).toBeVisible()
@@ -97,7 +124,7 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toBeVisible()
   await expect(page.getByText("AAS Hierarchy")).toBeVisible()
   await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
-  await expect(page.getByTestId("hub-notice")).toContainText("Hub AASX 받기 연결 전")
+  await expect(page.getByTestId("hub-notice")).toContainText("서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록합니다")
   await expect(page.getByTestId("sample-notice")).toHaveCount(0)
   await page.getByRole("button", { name: "다음", exact: true }).click()
 
@@ -106,15 +133,15 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible()
   await fillSteps(page, { modelFile: { name: "model.zip", mimeType: "application/zip" }, assetLabel: "모델 패키지" })
 
-  // 허브 인스턴스도 등록 단추가 켜지고, 누르면 허브 키로 간다. 서비스가 접속 정보 없음(503)을 답하면 「Hub AASX 받기 연결 전」을 말 그대로 보인다
+  // 허브 인스턴스도 등록 단추가 켜지고, 누르면 허브 키로 간다(파일 해시 없음). 서비스가 접속 정보 없음(503)을 답하면 그 까닭(설정 이름 포함 · 파일 업로드 안내 없음)을 코드와 함께 보인다
   const final = page.getByTestId("register-final")
   await expect(final).toBeVisible()
   await expect(final).toBeEnabled()
   await expect(page.getByTestId("register-final-reason")).toHaveCount(0)
   await final.click()
   const err = page.getByTestId("reg-error")
-  await expect(err).toContainText("Hub AASX 받기 연결 전")
-  await expect(err).toContainText("파일 업로드")
+  await expect(err).toContainText("AAS_HUB_AASX_SOURCE=hub")
+  await expect(err).not.toContainText("파일 업로드")
   await expect(err).toContainText("registration.hub_not_configured")
   expect(sent).not.toBeNull()
   expect(sent!["x-hub-instance-key"]).toBe("501")
@@ -148,17 +175,15 @@ test("(가짜 응답) 구조가 너무 큰 허브 인스턴스는 가져오지 �
   await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toHaveCount(0)
 })
 
-test("옛 화면의 링크로 AASX 한 화면 등록(/register/aasx)에 간다", async ({ page }) => {
-  await page.goto("/register")
-  await page.getByTestId("register-to-aasx").click()
-  await expect(page).toHaveURL(/\/register\/aasx$/)
-  await expect(page.getByTestId("aasx-registration")).toBeVisible()
+test("/register/aasx 는 없다(404) — AASX 한 화면 등록은 지워졌다", async ({ page }) => {
+  const res = await page.goto("/register/aasx")
+  expect(res?.status()).toBe(404)
+  await expect(page.getByTestId("aasx-registration")).toHaveCount(0)
 })
 
-// 아래 둘은 서버 응답을 흉내 낸 시험이다((가짜 응답) — 화면이 옛 칸 값을 진짜 요청 몸통으로 보내는지 · 거절을 진짜 길과 같은 말로 보이는지만 본다).
+// 아래 셋은 서버 응답을 흉내 낸 시험이다((가짜 응답) — 허브에서 가져온 뒤 화면이 옛 칸 값을 진짜 요청 몸통(허브 키 머리글)으로 보내는지 · 거절을 진짜 길과 같은 말로 보이는지만 본다).
 // 엔진까지 가는 진짜 판은 register-old-flow-real.spec.ts.
-test("(가짜 응답) 옛 흐름: AASX 올리기 → 추출 · 입력 → 등록이 옛 칸 값을 진짜 요청 몸통으로 보내고 결과를 보인다", async ({ page }) => {
-  await page.route("**/api/aasx-uploads", (route) => json(route, 200, PREVIEW))
+test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 · 입력 → 등록이 옛 칸 값을 진짜 요청 몸통으로 보내고 결과를 보인다", async ({ page }) => {
   let sent: { headers: Record<string, string>; size: number } | null = null
   await page.route("**/api/model-registrations", (route) => {
     const req = route.request()
@@ -175,35 +200,29 @@ test("(가짜 응답) 옛 흐름: AASX 올리기 → 추출 · 입력 → 등록
     })
   })
 
-  await page.goto("/register")
-  await page.getByRole("button", { name: "파일 업로드" }).click()
-  await page.locator('input[type="file"]').setInputFiles({ name: "e2e.aasx", mimeType: "application/octet-stream", buffer: Buffer.from("PK-aasx") })
-
-  // 1 단계: 서버 미리 보기 줄(가짜 AAS 구조 없음)
-  const preview = page.getByTestId("aasx-preview")
-  await expect(preview).toBeVisible()
-  await expect(preview).toContainText("e2e-set")
-  await expect(preview).toContainText("classification")
-  await expect(page.getByText("AASX 업로드 완료")).toBeVisible()
+  await importHub(page)
+  // 1 단계: 허브에서 가져옴(견본 안내 없음)
+  await expect(page.getByTestId("hub-notice")).toBeVisible()
   await expect(page.getByTestId("sample-notice")).toHaveCount(0)
   await page.getByRole("button", { name: "다음", exact: true }).click()
 
-  // 2 단계: 「AAS 에서 가져온 정보」 버전이 미리 보기 값
-  await expect(page.getByText("v3", { exact: true }).first()).toBeVisible()
+  // 2 단계: 「AAS 에서 가져온 정보」 버전이 허브 구조의 값
+  await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible()
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "bundle.zip", mimeType: "application/zip" }, python: "3.12" })
 
-  // 3 단계: 연결 전 글 없이 「등록」이 켜져 있다
+  // 3 단계: 「등록」이 켜져 있다
   const final = page.getByTestId("register-final")
   await expect(final).toBeEnabled()
   await expect(final).toHaveText("등록")
   await expect(page.getByTestId("register-final-reason")).toHaveCount(0)
   await final.click()
 
-  // 옛 칸 값이 진짜 요청 몸통의 자리로 갔다
+  // 옛 칸 값이 진짜 요청 몸통의 자리로 갔다. 파일 해시 없이 허브 키로 간다
   await expect(page.getByTestId("registration-result")).toBeVisible()
   expect(sent).not.toBeNull()
   const h = sent!.headers
-  expect(h["x-aasx-sha256"]).toBe(PREVIEW.aasx_sha256)
+  expect(h["x-hub-instance-key"]).toBe("501")
+  expect(h["x-aasx-sha256"]).toBeUndefined()
   expect(decodeURIComponent(h["x-model-name"])).toBe("e2e 모델")
   expect(decodeURIComponent(h["x-task-type"])).toBeTruthy()
   expect(h["x-python-version"]).toBe("3.12")
@@ -219,15 +238,11 @@ test("(가짜 응답) 옛 흐름: AASX 올리기 → 추출 · 입력 → 등록
 })
 
 test("(가짜 응답) 옛 흐름: 등록이 거절되면(409) 진짜 길과 같은 말(코드 포함)로 보이고 입력은 남는다", async ({ page }) => {
-  await page.route("**/api/aasx-uploads", (route) => json(route, 200, PREVIEW))
   await page.route("**/api/model-registrations", (route) =>
     json(route, 409, { error: { code: "registration.shell_exists", message: "같은 셸 · 판이 이미 등록되어 있다." } }),
   )
 
-  await page.goto("/register")
-  await page.getByRole("button", { name: "파일 업로드" }).click()
-  await page.locator('input[type="file"]').setInputFiles({ name: "e2e.aasx", mimeType: "application/octet-stream", buffer: Buffer.from("PK-aasx") })
-  await expect(page.getByTestId("aasx-preview")).toBeVisible()
+  await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "bundle.zip", mimeType: "application/zip" } })
 
@@ -241,11 +256,7 @@ test("(가짜 응답) 옛 흐름: 등록이 거절되면(409) 진짜 길과 같�
 })
 
 test("(가짜 응답) 옛 흐름: .zip 을 못 받는 유형(가중치)은 등록 단추가 꺼지고 까닭을 말한다", async ({ page }) => {
-  await page.route("**/api/aasx-uploads", (route) => json(route, 200, PREVIEW))
-  await page.goto("/register")
-  await page.getByRole("button", { name: "파일 업로드" }).click()
-  await page.locator('input[type="file"]').setInputFiles({ name: "e2e.aasx", mimeType: "application/octet-stream", buffer: Buffer.from("PK-aasx") })
-  await expect(page.getByTestId("aasx-preview")).toBeVisible()
+  await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await fillSteps(page, { modelFile: { name: "model.pt", mimeType: "application/octet-stream" } })
 
@@ -254,39 +265,9 @@ test("(가짜 응답) 옛 흐름: .zip 을 못 받는 유형(가중치)은 등�
   await expect(page.getByTestId("register-final-reason")).toContainText(".zip")
 })
 
-// 서버가 같은 검사에서 읽은 AAS 구조(environment)를 주면 1 단계가 옛 트리 뷰어로 그리고 2 단계 칸도 그 구조에서 채운다.
-// 서버 응답을 흉내 낸 시험이다((가짜 응답)). 진짜 AASX 로 트리가 보이는지는 register-old-flow-real.spec.ts.
-const prop = (idShort: string, value: string) => ({ modelType: "Property", idShort, valueType: "xs:string", value })
-const STRUCTURE = {
-  assetAdministrationShells: [
-    {
-      modelType: "AssetAdministrationShell",
-      id: "urn:e2e:aas:1",
-      idShort: "StructShell",
-      assetInformation: { assetKind: "Instance" },
-      submodels: [
-        { type: "ModelReference", keys: [{ type: "Submodel", value: "urn:e2e:sm:ds" }] },
-        { type: "ModelReference", keys: [{ type: "Submodel", value: "urn:e2e:sm:model" }] },
-      ],
-    },
-  ],
-  submodels: [
-    { modelType: "Submodel", id: "urn:e2e:sm:ds", idShort: "AIDataset", submodelElements: [prop("DatasetName", "e2e-struct-set"), prop("Version", "5.0")] },
-    {
-      modelType: "Submodel",
-      id: "urn:e2e:sm:model",
-      idShort: "AIModelNameplate",
-      submodelElements: [prop("Version", "9.9"), prop("Framework", "torch-e2e")],
-    },
-  ],
-  conceptDescriptions: [],
-}
-
-test("(가짜 응답) 옛 흐름 1 단계: 서버가 준 AAS 구조가 옛 트리 뷰어로 보이고 펼쳐지며, 2 단계 칸은 그 구조에서 채워진다", async ({ page }) => {
-  await page.route("**/api/aasx-uploads", (route) => json(route, 200, { ...PREVIEW, environment: STRUCTURE }))
-  await page.goto("/register")
-  await page.getByRole("button", { name: "파일 업로드" }).click()
-  await page.locator('input[type="file"]').setInputFiles({ name: "e2e.aasx", mimeType: "application/octet-stream", buffer: Buffer.from("PK-aasx") })
+// 서비스가 준 AAS 구조는 1 단계가 옛 트리 뷰어로 그리고 2 단계 칸도 그 구조에서 채운다(서버 응답을 흉내 낸 시험). 진짜 허브 줄로 트리가 보이는지는 register-old-flow-real.spec.ts.
+test("(가짜 응답) 옛 흐름 1 단계: 서비스가 준 AAS 구조가 옛 트리 뷰어로 보이고 펼쳐지며, 2 단계 칸은 그 구조에서 채워진다", async ({ page }) => {
+  await importHub(page)
 
   // 옛 트리 뷰어(9월 모양): 제목 · 계층 · 환경 → 셸 → 서브모델
   await expect(page.getByText("AAS Hierarchy")).toBeVisible()
@@ -294,8 +275,6 @@ test("(가짜 응답) 옛 흐름 1 단계: 서버가 준 AAS 구조가 옛 트�
   await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
   await expect(page.getByText("AIDataset", { exact: true }).first()).toBeVisible()
   await expect(page.getByText("AIModelNameplate", { exact: true }).first()).toBeVisible()
-  await expect(page.getByTestId("aasx-preview")).toBeVisible() // 미리 보기 줄도 남아 있다
-  await expect(page.getByTestId("aasx-structure-omitted")).toHaveCount(0)
 
   // 펼치기: 서브모델을 펼치면 속성이 보인다
   await expect(page.getByText("Framework", { exact: true })).toHaveCount(0)
@@ -307,20 +286,7 @@ test("(가짜 응답) 옛 흐름 1 단계: 서버가 준 AAS 구조가 옛 트�
     .click()
   await expect(page.getByText("Framework", { exact: true })).toBeVisible()
 
-  // 2 단계: 데이터셋 버전은 구조의 「5.0」(미리 보기 값은 「v3」)
+  // 2 단계: 데이터셋 버전은 구조의 「5.0」
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible()
-})
-
-test("(가짜 응답) 옛 흐름 1 단계: 구조가 응답 상한을 넘어 빠지면 까닭을 말하고 미리 보기 줄과 추출은 그대로 된다", async ({ page }) => {
-  await page.route("**/api/aasx-uploads", (route) => json(route, 200, { ...PREVIEW, environment: null, environment_omitted: "too_large" }))
-  await page.goto("/register")
-  await page.getByRole("button", { name: "파일 업로드" }).click()
-  await page.locator('input[type="file"]').setInputFiles({ name: "e2e.aasx", mimeType: "application/octet-stream", buffer: Buffer.from("PK-aasx") })
-
-  await expect(page.getByTestId("aasx-preview")).toBeVisible()
-  await expect(page.getByTestId("aasx-structure-omitted")).toContainText("구조가 커서")
-  await expect(page.getByText("AAS Hierarchy")).toHaveCount(0)
-  await page.getByRole("button", { name: "다음", exact: true }).click()
-  await expect(page.getByText("v3", { exact: true }).first()).toBeVisible() // 미리 보기 값으로 채움(0126 길)
 })
