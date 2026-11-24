@@ -36,6 +36,8 @@ class Settings:
     de_artifact_timeout_seconds: float = 120.0  # 엔진에서 묶음 · AASX 하나를 흘려 받는 전체 시간 상한(초)
     hub_login_id: str = ""  # AAS_HUB_LOGIN_ID — Hub 도구 계정 id(구성 정보)
     hub_login_pw: str = field(default="", repr=False)  # AAS_HUB_LOGIN_PW — 비밀. repr · 로그에 나오지 않게 repr=False
+    # AAS_HUB_MIRROR_DSN — 허브 읽기 둘(db_hub)만 이 DSN(서버2 거울)으로 읽는다. 없거나 빈 값이면 None → db_url. 비밀번호가 들어 있다 — repr=False.
+    hub_mirror_dsn: str | None = field(default=None, repr=False)
 
 
 def _list(name: str) -> tuple[str, ...]:
@@ -79,6 +81,7 @@ def load_settings() -> Settings:
         de_artifact_timeout_seconds=artifact_timeout,
         hub_login_id=_opt("AAS_HUB_LOGIN_ID", ""),
         hub_login_pw=_opt("AAS_HUB_LOGIN_PW", ""),
+        hub_mirror_dsn=_opt("AAS_HUB_MIRROR_DSN", "") or None,
     )
 
 
