@@ -1,7 +1,6 @@
 # 등록 순서. 어댑터는 밖에서 넣어 준다(시험은 가짜를 넣는다). FastAPI 를 모른다.
 # 순서: 묶음 해시(main) → AASX 얻기(서버2 거울 자료로 포장 · Hub 에서 받기 · 올려 둔 파일) → 읽기 · 명판 옮기기 · 데이터셋 읽기
-#       (read_aas: 여기까지 실패하면 아무것도 올리지 않는다. 데이터셋이 없으면 거절)
-#       → 객체 저장소 → 행 → DE 준비(실패해도 행은 둔다).
+#       (read_aas: 여기까지 실패하면 아무것도 올리지 않는다. 데이터셋이 없으면 거절) → 객체 저장소 → 행 → DE 준비(실패해도 행은 둔다).
 # AASX 올리기(upload_aasx)는 같은 read_aas 로 검사하고 AASX 만 저장소에 올린다(행 없음).
 # 학습 번호로 등록하는 순서는 train_register.py 에 있다(이 파일의 읽기 · 저장소 · 준비 도우미를 쓴다).
 import dataclasses
@@ -20,6 +19,7 @@ from .db import ObjectRef
 from .de import PrepareResult
 from .errors import RegistrationError
 from .hub import HubClient
+from .inference_fields import InferenceFields, registry_entries, sources_summary, with_output_target
 from .store import StoreUnavailable
 
 log = logging.getLogger("model-registry")
@@ -100,15 +100,17 @@ def hash_file(path: str) -> tuple[str, int]:
     return h.hexdigest(), n
 
 
-def with_screen_values(columns: dict, python_version: str | None) -> dict:
+def with_screen_values(columns: dict, python_version: str | None, inference: InferenceFields | None = None) -> dict:
     """화면이 준 값을 details._registry 에 따로 둔다. AAS 에서 옮긴 칸은 고치지 않는다(복사)."""
-    if python_version is None:
+    if python_version is None and inference is None:
         return columns
-    details = columns["details"]
-    if REGISTRY_KEY in details:
+    if REGISTRY_KEY in (details := columns["details"]):
         raise RegistrationError(500, "registration.reserved_key", "details 에 예약된 키가 이미 있다")
-    new_details = {**details, REGISTRY_KEY: {"python_version": {"value": python_version, "source": "screen"}}}
-    return {**columns, "details": new_details}
+    entries = {} if python_version is None else {"python_version": {"value": python_version, "source": "screen"}}
+    if inference is not None:  # 로그는 출처 낱말만
+        log.info("추론 화면값 출처: %s", sources_summary(inference))
+        entries |= registry_entries(inference)
+    return {**columns, "details": {**details, REGISTRY_KEY: entries}}
 
 
 def _read_dataset(
@@ -249,14 +251,14 @@ def _prepare_summary(res: PrepareResult) -> tuple[dict | None, dict | None]:
 
 def register_model(
     deps: Deps, bundle: BundleInfo, *, actor_id: int, aasx_ref: AasxRef, name: str, task_type: str,
-    python_version: str | None,
+    python_version: str | None, inference_fields: InferenceFields | None = None,
 ) -> dict:
     """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DE 준비가 실패해도 행은 둔다."""
     with tempfile.TemporaryDirectory(prefix="registry-aasx-") as tmpdir:
         aasx_path = _fetch_aasx(deps, aasx_ref, tmpdir)
         aasx_digest, aasx_size = hash_file(aasx_path)
         aas = read_aas(deps, aasx_path)
-        columns = with_screen_values(aas.columns, python_version)
+        columns = with_screen_values(aas.columns, python_version, inference_fields)
 
         _put_if_missing(deps, bundle.path, bundle.sha256, "application/zip")
         _put_if_missing(deps, aasx_path, aasx_digest, AASX_CONTENT_TYPE)
@@ -274,7 +276,7 @@ def register_model(
             aas_identifier=aas.shell_id,
             aas_version_label=aas.version_label,
             aas_json=aas.environment,
-            dataset=aas.dataset,
+            dataset=with_output_target(aas.dataset, inference_fields),  # 출력 대상 → annotation 타깃(첨부가 있으면 첨부)
         )
     if aas.dataset_notes:
         log.info("데이터셋 알림: %s", ",".join(aas.dataset_notes))  # 낱말만

@@ -149,6 +149,7 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   expect(sent!["x-aasx-sha256"]).toBeUndefined()
   await expect(page.getByTestId("registration-result")).toHaveCount(0)
   await expect(page.getByTestId("register-unused-note")).toContainText("이 값들은 등록에 쓰이지 않습니다")
+  await expect(page.getByTestId("register-unused-note")).toContainText("입력 종류 · 출력 대상 · 출력 이름")
   const stored = await page.evaluate(() => localStorage.getItem("ai-model-validation-records-v1"))
   expect(stored).toBeNull()
 })
@@ -227,6 +228,12 @@ test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 ·
   expect(decodeURIComponent(h["x-model-name"])).toBe("e2e 모델")
   expect(decodeURIComponent(h["x-task-type"])).toBeTruthy()
   expect(h["x-python-version"]).toBe("3.12")
+  // 추론 세 칸: 이 구조에는 미리 채울 값이 없어 모두 화면에서 적은 값(screen)이다
+  expect(JSON.parse(decodeURIComponent(h["x-inference-fields"]))).toEqual({
+    modality: { value: "tabular", source: "screen" },
+    output_target: { value: "label", source: "screen" },
+    output_dimensions: { value: ["label", "prob_P"], source: "screen" },
+  })
   expect(h["content-type"]).toBe("application/zip")
   expect(sent!.size).toBe("PK-zip-bytes".length)
 
@@ -264,6 +271,17 @@ test("(가짜 응답) 옛 흐름: .zip 을 못 받는 유형(가중치)은 등�
   await expect(page.getByTestId("register-final")).toBeDisabled()
   await expect(page.getByTestId("register-final-reason")).toContainText("가중치")
   await expect(page.getByTestId("register-final-reason")).toContainText(".zip")
+})
+
+test("(가짜 응답) 옛 흐름: 추론 세 칸이 비어 있으면 등록 단추가 꺼지고 까닭이 보인다", async ({ page }) => {
+  await importHub(page)
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
+
+  // 「작성 내용 검토」는 세 칸에 막히지 않고(3 단계까지 왔다), 마지막 「등록」만 막힌다
+  const reason = "추론에 필요한 세 칸(입력 종류 · 출력 대상 · 출력 이름)을 채워야 등록할 수 있습니다."
+  await expect(page.getByTestId("register-final")).toBeDisabled()
+  await expect(page.getByTestId("register-final-reason")).toHaveText(reason)
 })
 
 // 서비스가 준 AAS 구조는 1 단계가 옛 트리 뷰어로 그리고 2 단계 칸도 그 구조에서 채운다(서버 응답을 흉내 낸 시험). 진짜 허브 줄로 트리가 보이는지는 register-old-flow-real.spec.ts.

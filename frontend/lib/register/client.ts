@@ -1,6 +1,8 @@
 // 브라우저에서 부른다. 같은 출처의 /api 중계(model-registrations)만 부른다. AASX 파일을 올리는 길은 없다 — 등록은 허브 인스턴스 키로만 한다.
 // 오류는 서비스가 준 코드와 문구를 그대로 둔다(화면이 둘 다 보인다).
 
+import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
+
 export type Registered = {
   ai_model_id: number
   ai_model_version_id: number
@@ -45,7 +47,7 @@ const asciiName = (name: string) => name.replace(/[^\x20-\x7e]/g, "_")
 
 // AASX 출처는 허브 목록에서 고른 인스턴스 키 하나뿐이다(서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다).
 export type AasxSource = { hubInstanceKey: string }
-export type RegisterInput = AasxSource & { modelName: string; taskType: string; pythonVersion: string; bundle: File }
+export type RegisterInput = AasxSource & { modelName: string; taskType: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody }
 
 export const registerModel = (i: RegisterInput) =>
   post<Registered>("/api/model-registrations", i.bundle, {
@@ -54,6 +56,8 @@ export const registerModel = (i: RegisterInput) =>
     "X-Hub-Instance-Key": i.hubInstanceKey,
     "X-Model-Name": encodeURIComponent(i.modelName.trim()),
     "X-Task-Type": encodeURIComponent(i.taskType),
+    // 추론 세 칸(입력 종류 · 출력 대상 · 출력 이름)과 각 값의 출처(aas · screen). JSON 을 URL 인코딩한 한 줄.
+    "X-Inference-Fields": encodeURIComponent(JSON.stringify(i.inferenceFields)),
     ...(i.pythonVersion ? { "X-Python-Version": i.pythonVersion } : {}),
   })
 

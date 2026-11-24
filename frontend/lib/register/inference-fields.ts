@@ -1,0 +1,68 @@
+// 등록 2 단계 「추론에 필요한 정보」 세 칸(입력 종류 · 출력 대상 · 출력 이름)의 값 · 출처 · 요청 몸통. React 없음.
+// AAS 에서 미리 채운 값과 같으면 출처 aas, 사용자가 바꾸거나 새로 적었으면 screen. AAS 자료 자체는 바꾸지 않는다.
+import type { InferencePrefill } from "@/lib/aas/ai-submodel"
+
+export type FieldSource = "aas" | "screen"
+
+/** 요청 머리글(X-Inference-Fields)에 실리는 몸통. 칸 이름은 서비스 쪽 이름 그대로다. */
+export type InferenceFieldsBody = {
+  modality: { value: string; source: FieldSource }
+  output_target: { value: string; source: FieldSource }
+  output_dimensions: { value: string[]; source: FieldSource }
+}
+
+/** 화면 칸의 글. 출력 이름은 ";" 로 이은 한 줄. */
+export type InferenceForm = { modality: string; outputTarget: string; outputNames: string }
+
+export const EMPTY_INFERENCE_FORM: InferenceForm = { modality: "", outputTarget: "", outputNames: "" }
+
+/** 고를 수 있는 입력 종류. 엔진이 받는 것은 이 셋뿐이다. */
+export const MODALITY_OPTIONS: { value: string; label: string }[] = [
+  { value: "tabular", label: "정형 데이터(tabular)" },
+  { value: "image", label: "이미지(image)" },
+  { value: "audio", label: "소리(audio)" },
+]
+
+/** ";" 로 나눠 앞뒤 공백을 걷고 빈 조각은 뺀다. 겹치는 이름은 그대로 둔다(inferenceFieldsGap 이 막는다). */
+export function parseOutputNames(text: string): string[] {
+  return text.split(";").map((s) => s.trim()).filter(Boolean)
+}
+
+export function formFromPrefill(p: InferencePrefill): InferenceForm {
+  return { modality: p.modality.value, outputTarget: p.outputTarget.value, outputNames: p.outputNames.value.join(";") }
+}
+
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i])
+
+/** 지금 칸의 값이 AAS 에서 미리 채운 값 그대로인가. AAS 가 못 준 칸(source 가 null)은 늘 아니다. */
+export function unchanged(form: InferenceForm, p: InferencePrefill) {
+  return {
+    modality: p.modality.source === "aas" && form.modality === p.modality.value,
+    outputTarget: p.outputTarget.source === "aas" && form.outputTarget.trim() === p.outputTarget.value,
+    outputNames: p.outputNames.source === "aas" && sameList(parseOutputNames(form.outputNames), p.outputNames.value),
+  }
+}
+
+export function toInferenceBody(form: InferenceForm, p: InferencePrefill): InferenceFieldsBody {
+  const same = unchanged(form, p)
+  const src = (b: boolean): FieldSource => (b ? "aas" : "screen")
+  return {
+    modality: { value: form.modality, source: src(same.modality) },
+    output_target: { value: form.outputTarget.trim(), source: src(same.outputTarget) },
+    output_dimensions: { value: parseOutputNames(form.outputNames), source: src(same.outputNames) },
+  }
+}
+
+const RAW_LIMIT = 60
+
+/** 칸 아래 작은 출처 줄. 보일 말이 없으면 null. */
+export function originLine(args: { current: string; unchanged: boolean; from: string | null; raw: string | null }): string | null {
+  const { current, unchanged: same, from, raw } = args
+  if (same) return `AAS 에서 가져옴 · ${from ?? ""}`
+  if (current.trim()) return "직접 입력"
+  if (raw) {
+    const text = raw.length > RAW_LIMIT ? `${raw.slice(0, RAW_LIMIT)}…` : raw
+    return `AAS 글: "${text}" — 엔진이 읽을 수 없는 꼴이라 직접 고르세요`
+  }
+  return null
+}

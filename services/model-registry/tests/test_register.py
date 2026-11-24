@@ -7,6 +7,7 @@ import os
 import shutil
 import tempfile
 import zipfile
+from urllib.parse import quote
 
 import aas_core3.jsonization as jsz
 import aas_core3.types as t
@@ -512,3 +513,50 @@ def test_허브_키가_양의_정수가_아니면_400_bad_request_이고_어댑�
     r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS | {"X-Hub-Instance-Key": key})
     assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.bad_request")
     assert "양의 정수" in r.json()["error"]["message"] and spy.untouched()
+
+
+def _inference_header(**change) -> str:
+    obj = {"modality": {"value": "tabular", "source": "aas"},
+           "output_target": {"value": "y", "source": "screen"},
+           "output_dimensions": {"value": ["y", "prob_P"], "source": "screen"}} | change
+    return quote(json.dumps(obj), safe="")
+
+
+def test_추론_머리글이_있으면_registry_와_annotation_타깃에_값이_실리고_AAS_칸은_그대로다(api, tmp_path):
+    build, _ = api
+    csv_text = "column_name,role,data_type\nx,X,float\n"  # Y 행이 없어 첨부는 타깃을 주지 못한다
+    spy, plain = Spy(_aasx_with_dataset(tmp_path, csv_text)), Spy(_aasx_with_dataset(tmp_path, csv_text))
+    r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS | {"X-Inference-Fields": _inference_header()})
+    assert r.status_code == 201
+    build(plain).post("/model-registrations", content=b"z", headers=HEADERS)
+    kw, old = spy.rows[0], plain.rows[0]
+    reg = kw["columns"]["details"]["_registry"]
+    assert reg["python_version"] == {"value": "3.12", "source": "screen"}
+    assert reg["modality"] == {"value": "tabular", "source": "aas"}
+    assert reg["output_dimensions"] == {"value": [{"name": "y", "size": None}, {"name": "prob_P", "size": None}], "source": "screen"}
+    assert {k: v for k, v in kw["columns"]["details"].items() if k != "_registry"} == \
+        {k: v for k, v in old["columns"]["details"].items() if k != "_registry"}
+    assert kw["columns"]["inputs"] == old["columns"]["inputs"] and kw["columns"]["outputs"] == old["columns"]["outputs"]
+    assert kw["dataset"].labeled["_registry"]["annotation"]["target"] == {"column_name": "y", "source": "screen"}
+    assert "annotation" not in old["dataset"].labeled["_registry"] or "source" not in old["dataset"].labeled["_registry"]["annotation"].get("target", {})
+
+
+def test_추론_머리글이_있어도_첨부_표의_타깃이_이긴다(api, tmp_path):
+    build, _ = api
+    spy = Spy(_aasx_with_dataset(tmp_path, "column_name,role,data_type\nx,X,float\nlabel,Y,int\n"))
+    build(spy).post("/model-registrations", content=b"z", headers=HEADERS | {"X-Inference-Fields": _inference_header()})
+    assert spy.rows[0]["dataset"].labeled["_registry"]["annotation"]["target"]["column_name"] == "label"
+    assert spy.rows[0]["columns"]["details"]["_registry"]["output_target"]["value"] == "y"  # 기록은 화면값 그대로
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [_inference_header(modality={"value": "SECRETWORD", "source": "aas"}), "SECRETWORD{", quote("[1]")],
+)
+def test_추론_머리글이_틀리면_400이고_값을_싣지_않으며_어댑터를_부르지_않는다(api, tmp_path, raw):
+    build, _ = api
+    spy = Spy(_make_aasx(tmp_path))
+    r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS | {"X-Inference-Fields": raw})
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.bad_request")
+    assert "SECRETWORD" not in r.text
+    assert spy.untouched()

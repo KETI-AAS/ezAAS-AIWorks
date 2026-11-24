@@ -100,6 +100,7 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 | `X-Model-Name` | 예 | URI 인코딩된 UTF-8. 제어 문자 제거 · 255자까지. 비면 400 `bad_request` |
 | `X-Task-Type` | 예 | 위와 같다 |
 | `X-Python-Version` | 아니오 | 있으면 `3.<숫자>` 꼴. 아니면 400 `bad_request`. 있으면 `details._registry.python_version` 에 `{"value","source":"screen"}` 로 둔다 |
+| `X-Inference-Fields` | 아니오 | `encodeURIComponent(JSON)` — `{"modality","output_target","output_dimensions"}` 셋 모두 `{"value","source"}`(source = `aas` · `screen`). 8KB 까지. modality ∈ tabular · image · audio, output_target 1~200자, output_dimensions 이름 1~64개(각 1~128자 · `;` `:` 없음 · 겹침 없음). 아니면 400 `bad_request`(글에 값은 없다). 없으면 옛 호출 그대로. 있으면 `details._registry` 에 세 칸을 같은 꼴로 두되 output_dimensions 는 엔진 모양 `[{"name","size":null}]` 으로 둔다. 첨부 annotation 표가 타깃을 주지 않았을 때만 `labeled._registry.annotation.target.column_name`(+`source`)에도 output_target 을 둔다 |
 | `X-File-Name` | 아니오 | 묶음 파일 이름. 정리 뒤 비면 `model.zip` |
 
 \* 두 머리글 가운데 **정확히 하나**만 있어야 한다. 둘 다 없거나 둘 다 있거나 sha 꼴이 틀리면 400 `bad_request`(저장소 · Hub · DB 를 부르지 않는다).
@@ -111,7 +112,7 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 | `X-Actor-User-Id` | 예 | 양의 정수. 아니면 400 `bad_actor`. `app_user` 에 없으면 403 `unknown_actor`(엔진을 부르기 전에 본다). 엔진에도 그대로 넘긴다(넣은 사람 확인) |
 | `X-Model-Name` · `X-Task-Type` | 예 | 올리기 길과 같은 규칙 |
 
-AASX 출처(`X-Hub-Instance-Key` · `X-Aasx-Sha256`) · `X-Python-Version` · `X-File-Name` 은 이 길에서 읽지 않는다.
+AASX 출처(`X-Hub-Instance-Key` · `X-Aasx-Sha256`) · `X-Python-Version` · `X-Inference-Fields` · `X-File-Name` 은 이 길에서 읽지 않는다.
 
 ### 응답 (`POST /train-runs/{job_id}/registration`)
 
@@ -261,7 +262,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | 코드 | 상태 | 뜻 |
 |---|---|---|
 | `registration.bad_actor` | 400 | `X-Actor-User-Id` 가 양의 정수가 아니다 |
-| `registration.bad_request` | 400 | 필수 머리글이 없거나, AASX 출처 머리글이 정확히 하나가 아니거나 sha 꼴이 틀렸거나, `X-Python-Version` 꼴이 틀렸다 |
+| `registration.bad_request` | 400 | 필수 머리글이 없거나, AASX 출처 머리글이 정확히 하나가 아니거나 sha 꼴이 틀렸거나, `X-Python-Version` · `X-Inference-Fields` 꼴이 틀렸다 |
 | `registration.hub_instance_not_found` | 404 | 그 키의 허브 인스턴스가 동기화 표에 없다(재시도 불가) |
 | `registration.not_found` | 404 | 읽기: 그 번호의 올린 판이 없다(재시도 불가) |
 | `registration.empty` | 400 | 본문이 비었다 |

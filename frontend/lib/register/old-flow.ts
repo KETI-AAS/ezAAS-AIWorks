@@ -1,6 +1,8 @@
 // 옛 등록 세 단계에서 「등록」을 켜는 조건과 진짜 요청 몸통. React 없음.
-// 진짜 길(registerModel)은 허브 인스턴스 키 · 모델 이름 · 작업 종류 · 파이썬 판 · 모델 묶음(.zip) 만 받는다.
+// 진짜 길(registerModel)은 허브 인스턴스 키 · 모델 이름 · 작업 종류 · 파이썬 판 · 추론 세 칸(입력 종류 · 출력 대상 · 출력 이름) · 모델 묶음(.zip) 만 받는다.
+import { inferenceFieldsGap } from "@/lib/aas/ai-submodel"
 import type { AasxSource, RegisterInput } from "@/lib/register/client"
+import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
 
 // 모델 묶음(.zip)을 받을 수 있는 옛 「모델 자산 유형」. 그 밖의 유형(가중치 · 체크포인트 · 런타임 · 컨테이너 · 외부 참조)은 진짜 길이 못 받는다.
 export const ZIP_ASSET_TYPES = ["package", "adapter", "graph"] as const
@@ -13,6 +15,7 @@ export type GateInput = {
   fileName: string | null
   title: string
   task: string
+  inference: { modality: string; outputTarget: string; outputNames: string[] } // 추론에 필요한 세 칸(비면 등록 못 함)
 }
 
 export type Gate = { ok: true } | { ok: false; reason: string }
@@ -32,12 +35,14 @@ export function registerGate(i: GateInput): Gate {
   }
   if (!i.fileName || !i.fileName.toLowerCase().endsWith(".zip")) return { ok: false, reason: "모델 파일은 .zip 만 등록할 수 있습니다." }
   if (!i.title.trim() || !i.task) return { ok: false, reason: "모델 제목과 적용 Task 가 있어야 등록할 수 있습니다." }
+  const gap = inferenceFieldsGap(i.inference)
+  if (gap) return { ok: false, reason: gap }
   return { ok: true }
 }
 
 // 옛 칸의 값 → 진짜 요청 몸통.
 // AASX 출처는 허브 인스턴스 키(hubInstanceKey) 하나뿐.
-export function toRegisterInput(i: AasxSource & { title: string; task: string; pythonVersion: string; bundle: File }): RegisterInput {
-  const common = { modelName: i.title, taskType: i.task, pythonVersion: i.pythonVersion, bundle: i.bundle }
+export function toRegisterInput(i: AasxSource & { title: string; task: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody }): RegisterInput {
+  const common = { modelName: i.title, taskType: i.task, pythonVersion: i.pythonVersion, bundle: i.bundle, inferenceFields: i.inferenceFields }
   return { ...common, hubInstanceKey: i.hubInstanceKey }
 }

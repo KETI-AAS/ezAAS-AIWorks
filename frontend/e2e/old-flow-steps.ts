@@ -1,7 +1,11 @@
 import type { Page } from "@playwright/test"
 
 // 옛 흐름 2 · 3 단계를 채우는 공통 줄. 모델 자산 유형을 고르고 파일을 올린 뒤 「작성 내용 검토」까지 간다.
-export async function fillSteps(page: Page, opts: { assetLabel?: string; modelFile: { name: string; mimeType: string }; python?: string }) {
+// 「추론에 필요한 정보」 세 칸(입력 종류 · 출력 대상 · 출력 이름)도 채운다. 비워 둔 채로 보려면 skipInference.
+export async function fillSteps(
+  page: Page,
+  opts: { assetLabel?: string; modelFile: { name: string; mimeType: string }; python?: string; skipInference?: boolean },
+) {
   await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill("e2e 데이터셋")
   await page.getByRole("combobox").filter({ hasText: "세부 유형 선택" }).click()
   await page.getByRole("option").first().click()
@@ -28,6 +32,12 @@ export async function fillSteps(page: Page, opts: { assetLabel?: string; modelFi
   if (opts.python) {
     await page.getByRole("combobox").filter({ hasText: "고르지 않음" }).click()
     await page.getByRole("option", { name: opts.python }).click()
+  }
+  if (!opts.skipInference) {
+    await page.getByTestId("inference-modality").click()
+    await page.getByRole("option", { name: /정형 데이터/ }).click()
+    await page.getByTestId("inference-target").fill("label")
+    await page.getByTestId("inference-names").fill("label;prob_P")
   }
   await page.getByRole("button", { name: /작성 내용 검토/ }).click()
 }

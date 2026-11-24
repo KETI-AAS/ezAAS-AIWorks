@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 from . import catalog_view, db, db_catalog, db_contract, db_hub, db_read, de, hub_view
 from .errors import RegistrationError
 from .hub import make_hub
+from .inference_fields import parse_header
 from .logsetup import setup_logging
 from .reference_input import INPUT_FILE, READY, UNREADABLE, read_for_version
 from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, upload_aasx
@@ -152,6 +153,7 @@ def _read_headers(request: Request) -> dict:
         "name": _text(request, "x-model-name", required=True),
         "task_type": _text(request, "x-task-type", required=True),
         "python_version": python_version,
+        "inference_fields": parse_header(request.headers.get("x-inference-fields")),  # 없으면 None(옛 호출)
         "file_name": _text(request, "x-file-name", required=False, default="model.zip", pattern=_CTRL_PATH),
     }
 

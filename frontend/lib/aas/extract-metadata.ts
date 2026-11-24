@@ -19,6 +19,7 @@ import type {
   Submodel,
   SubmodelElement,
 } from "./aas-types"
+import { exactSubmodelKind } from "./ai-submodel"
 
 export type AssetKind = "dataset" | "model" | "none"
 
@@ -95,8 +96,8 @@ function langValue(value: unknown): string | undefined {
 /* Classification                                                      */
 /* ------------------------------------------------------------------ */
 
-/** Guess whether a submodel represents a dataset, a model nameplate, or neither. */
-function classify(sm: Submodel): AssetKind {
+/** Guess whether a submodel represents a dataset, a model nameplate, or neither (이름 · 의미 번호 · 설명 글로 짐작). */
+function classifyFuzzy(sm: Submodel): AssetKind {
   const haystack = [
     norm(sm.idShort),
     norm(referenceValue(sm.semanticId)),
@@ -276,6 +277,14 @@ export function extractModelMeta(sm: Submodel): ModelMeta {
   }
 }
 
+/** 의미 번호 · idShort 가 알려진 목록과 똑같으면 그것이 먼저다(이름판 설명에 "dataset" 이 있어도 이름판). 아니면 짐작.
+ * 정확히 맞은 서브모델이 환경에 있으면 같은 종류로 짐작만 된 다른 서브모델은 뺀다(고른 칸이 짐작 쪽으로 밀리지 않게). */
+function classifyIn(sm: Submodel, exact: AssetKind | null, all: (AssetKind | null)[]): AssetKind {
+  if (exact) return exact
+  const guess = classifyFuzzy(sm)
+  return guess !== "none" && all.includes(guess) ? "none" : guess
+}
+
 /* ------------------------------------------------------------------ */
 /* Top-level analysis                                                  */
 /* ------------------------------------------------------------------ */
@@ -283,6 +292,7 @@ export function extractModelMeta(sm: Submodel): ModelMeta {
 /** Classify every submodel in an environment and pick default AID / AIMN. */
 export function analyzeAas(env: AasEnvironment): AasAnalysis {
   const submodels = Array.isArray(env.submodels) ? env.submodels : []
+  const exactKinds = submodels.map(exactSubmodelKind)
   const detected: DetectedSubmodel[] = submodels.map((sm, i) => ({
     key: sm.id || sm.idShort || `submodel-${i}`,
     idShort: sm.idShort || sm.id || `Submodel ${i + 1}`,
@@ -291,7 +301,7 @@ export function analyzeAas(env: AasEnvironment): AasAnalysis {
       ? sm.submodelElements.length
       : 0,
     semantic: referenceValue(sm.semanticId),
-    autoKind: classify(sm),
+    autoKind: classifyIn(sm, exactKinds[i], exactKinds),
     submodel: sm,
   }))
 

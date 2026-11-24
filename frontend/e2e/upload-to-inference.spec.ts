@@ -121,6 +121,11 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   await page.locator('input[type="file"]').setInputFiles(bundle)
   await page.getByRole("combobox").filter({ hasText: "고르지 않음" }).click()
   await page.getByRole("option", { name: "3.12" }).click()
+  // 추론에 필요한 세 칸(0136): 입력 종류 · 출력 대상 · 출력 이름. 시험 시드 값은 뜻에 맞게 고쳐 쓴다(아래 값은 자리 값)
+  await page.getByTestId("inference-modality").click()
+  await page.getByRole("option", { name: /정형 데이터/ }).click()
+  await page.getByTestId("inference-target").fill("label")
+  await page.getByTestId("inference-names").fill("label")
   await page.getByRole("button", { name: /작성 내용 검토/ }).click()
 
   // 3 단계: 등록
