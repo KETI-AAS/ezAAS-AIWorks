@@ -1,9 +1,9 @@
 // 허브 목록 · 구조를 화면 글로 바꾼다. React 없음. 서비스가 준 값만 쓰고 지어내지 않는다.
 import type { HubItem, HubList, HubSync } from "@/lib/register/hub-client"
 
-/** 허브 인스턴스로는 아직 등록할 수 없는 까닭(마지막 「등록」 막힘 글). */
+/** 등록 서비스가 503 registration.hub_not_configured 로 답했을 때 보이는 까닭. 서비스가 Hub 에서 AASX 를 받는 설정(hub)인데 접속 정보가 없을 때만 난다. */
 export const HUB_REGISTER_REASON =
-  "Hub AASX 받기 연결 전 — Hub 접속 정보가 아직 없어 허브에서 AASX 를 받아 올 수 없습니다. 같은 화면의 「파일 업로드」에서 AASX 를 올려 등록하세요."
+  "Hub 에서 AASX 를 받는 설정(AAS_HUB_AASX_SOURCE=hub)인데 Hub 접속 정보가 없어 등록하지 못했습니다. 기본 설정(mirror)이면 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록합니다."
 
 const pad = (n: number) => String(n).padStart(2, "0")
 

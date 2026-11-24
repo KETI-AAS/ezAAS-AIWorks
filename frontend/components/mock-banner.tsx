@@ -17,9 +17,9 @@ export function MockBanner({ children, label = "대역" }: { children: React.Rea
   )
 }
 
-// /register(옛 세 단계 흐름). 허브 목록은 등록 서비스가 Hub 동기화 표를 읽기만 해서 준 진짜 목록이다. Hub 에서 AASX 를 받아 오는 길은 아직 연결 전이라 허브 인스턴스로는 등록하지 못한다.
+// /register(옛 세 단계 흐름). 허브 목록은 등록 서비스가 서버2 에 동기화된 Hub 표를 읽기만 해서 준 진짜 목록이다. 등록은 그 목록에서 고른 인스턴스로만 하고, 서비스가 같은 동기화 자료(셸 · 서브모델 · 개념 설명)로 AASX 를 만들어 등록한다. 파일 올리기는 없고 File 요소의 첨부 파일 내용은 가져오지 않는다.
 export const REGISTER_HUB_TEXT =
-  "허브 목록은 Hub 동기화 사본에서 읽습니다(읽기만). 허브에서 AASX 를 받아 오는 길은 아직 연결 전이라 허브 인스턴스로는 등록할 수 없고, 「파일 업로드」로 AASX 를 올리면 실제로 등록합니다."
+  "등록은 Hub 목록에서 고른 AAS 로만 합니다. 목록과 AAS 자료는 서버2 에 동기화된 Hub 자료에서 읽고(읽기만), 「등록」을 누르면 등록 서비스가 그 자료로 AASX 를 만들어 등록합니다. 파일 올리기는 없고, AAS 의 File 요소가 가리키는 첨부 파일 내용은 가져오지 않습니다."
 
 // 견본(개발 시드) 모델 — /models 의 견본 칸과 /models/[id] 상세. 올린 모델(DB 행)은 /models 위 칸이다.
 export const MODEL_SAMPLE_TEXT =

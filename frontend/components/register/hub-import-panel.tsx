@@ -52,7 +52,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
     setBusyKey(null)
     if (!r.ok) return setImportError({ key: item.instance_key, message: `${r.error.message} (${r.error.code})` })
     if (!r.data.environment) {
-      return setImportError({ key: item.instance_key, message: "AAS 구조가 너무 커서 가져오지 않았습니다(too_large). AASX 를 올려 주세요." })
+      return setImportError({ key: item.instance_key, message: "AAS 구조가 너무 커서 가져오지 않았습니다(too_large)." })
     }
     onImport(item, r.data.environment)
   }
