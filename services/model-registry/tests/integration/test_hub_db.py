@@ -222,7 +222,7 @@ def test_거울_표_자료로_진짜_등록_행이_써지고_AASX_저장_객체�
     assert (count("ai_model"), count("model_version"), count("aas_composition"), count("aas_instance")) == (1, 1, 1, 1)
     assert conn.execute("SELECT aas_identifier FROM aas_instance").fetchone()[0] == "urn:test:shell:1"
     assert conn.execute("SELECT file_name FROM storage_object WHERE file_name LIKE '%.aasx'").fetchone()[0] == "hub-5.aasx"
-    assert ids.aas_instance_id is not None
+    assert ids["aas_instance_id"] == conn.execute("SELECT aas_instance_id FROM aas_instance").fetchone()[0]
 
 
 def test_같은_거울_자료를_두_번_등록하면_기존_409_aas_already_registered_이고_행이_늘지_않는다(db_url, conn, actor_id, tmp_path):
