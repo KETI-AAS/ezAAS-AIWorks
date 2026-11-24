@@ -25,7 +25,7 @@ from tests.test_aasx import CT, _rels
 PREFIX = "http://admin-shell.io/aasx/relationships/"
 HEADERS = {
     "X-Actor-User-Id": "7",
-    "X-Hub-Instance-Key": "inst-1",
+    "X-Hub-Instance-Key": "1",
     "X-Model-Name": "%EB%AA%A8%EB%8D%B8",
     "X-Task-Type": "classification",
     "X-Python-Version": "3.12",
@@ -104,7 +104,8 @@ class Spy:
 @pytest.fixture
 def api(monkeypatch):
     main._state.clear()
-    settings = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 100)
+    settings = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 100,
+                        hub_aasx_source="hub")  # 이 파일의 Hub 길은 가짜 Hub 로 본다. 거울 길은 test_register_mirror.py
     main._state["settings"] = settings
 
     def build(spy, hub=None):
@@ -487,3 +488,27 @@ def test_한_건은_있으면_200_없으면_404_번호가_틀리면_400(api):
     r = client.get("/model-registrations/9", headers=HEADERS)
     assert r.status_code == 404
     assert r.json()["error"] == {"code": "registration.not_found", "message": "등록된 모델 판이 없다", "retryable": False}
+
+
+class _Req:
+    def __init__(self, **headers):
+        self.headers = {k.lower().replace("_", "-"): v for k, v in headers.items()}
+
+
+@pytest.mark.parametrize("source", ["mirror", "hub"])
+def test_허브_키의_AASX_출처_갈래는_설정_mirror_hub_를_따른다(api, source):
+    from app.register import AasxRef
+
+    _, settings = api
+    main._state["settings"] = dataclasses.replace(settings, hub_aasx_source=source)
+    assert main._aasx_ref(_Req(x_hub_instance_key="42")) == AasxRef(source, "42")
+    assert main._aasx_ref(_Req(x_aasx_sha256="a" * 64)) == AasxRef("upload", "a" * 64)  # 올리기 길은 설정과 상관없다
+
+
+@pytest.mark.parametrize("key", ["inst-1", "0", "01", "-3", "4 2", "1" * 19])
+def test_허브_키가_양의_정수가_아니면_400_bad_request_이고_어댑터를_부르지_않는다(api, tmp_path, key):
+    build, _ = api
+    spy = Spy(_make_aasx(tmp_path))
+    r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS | {"X-Hub-Instance-Key": key})
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.bad_request")
+    assert "양의 정수" in r.json()["error"]["message"] and spy.untouched()

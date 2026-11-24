@@ -38,6 +38,8 @@ class Settings:
     hub_login_pw: str = field(default="", repr=False)  # AAS_HUB_LOGIN_PW — 비밀. repr · 로그에 나오지 않게 repr=False
     # AAS_HUB_MIRROR_DSN — 허브 읽기 둘(db_hub)만 이 DSN(서버2 거울)으로 읽는다. 없거나 빈 값이면 None → db_url. 비밀번호가 들어 있다 — repr=False.
     hub_mirror_dsn: str | None = field(default=None, repr=False)
+    # AAS_HUB_AASX_SOURCE — 허브 인스턴스를 등록할 때 AASX 를 어디서 얻나. mirror(기본) = 서버2 거울 자료로 우리가 AASX 를 만듦 · hub = Hub 에서 받기.
+    hub_aasx_source: str = "mirror"
 
 
 def _list(name: str) -> tuple[str, ...]:
@@ -65,6 +67,9 @@ def load_settings() -> Settings:
     hub_url = _opt("AAS_HUB_BASE_URL", "") or _opt("REGISTRY_HUB_URL", "")
     if hub_url and not re.fullmatch(r"https?://[^\s/?#]+(/[^\s?#]*)?", hub_url):
         raise MissingSetting("환경 변수 AAS_HUB_BASE_URL 은 http:// 또는 https:// 주소여야 한다")
+    hub_aasx_source = _opt("AAS_HUB_AASX_SOURCE", "mirror")
+    if hub_aasx_source not in ("mirror", "hub"):
+        raise MissingSetting("환경 변수 AAS_HUB_AASX_SOURCE 는 mirror 또는 hub 여야 한다")
     return Settings(
         s3_endpoint=_opt("REGISTRY_S3_ENDPOINT", "http://127.0.0.1:7070"),
         s3_access_key=_required("REGISTRY_S3_ACCESS_KEY"),
@@ -82,6 +87,7 @@ def load_settings() -> Settings:
         hub_login_id=_opt("AAS_HUB_LOGIN_ID", ""),
         hub_login_pw=_opt("AAS_HUB_LOGIN_PW", ""),
         hub_mirror_dsn=_opt("AAS_HUB_MIRROR_DSN", "") or None,
+        hub_aasx_source=hub_aasx_source,
     )
 
 

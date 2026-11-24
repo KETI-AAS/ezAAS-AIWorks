@@ -1,6 +1,6 @@
 # model-registry
 
-모델 묶음과 AASX 를 받아 행을 만들고 DE 띄우기 준비를 부른다. 학습 결과 화면에서는 학습 번호 하나로 엔진에서 묶음 · AASX 를 받아 같은 일을 한다(`POST /train-runs/{id}/registration`). AASX 는 Hub 에서 받거나(Hub 접속 설정 셋이 다 있어야 하고, 하나라도 비면 `hub_not_configured` 로 실패) 사람이 먼저 올린 파일을 쓴다(`POST /aasx-uploads`). 짝에는 정해진 데이터셋이 꼭 있어야 한다.
+모델 묶음과 AASX 를 받아 행을 만들고 DE 띄우기 준비를 부른다. 학습 결과 화면에서는 학습 번호 하나로 엔진에서 묶음 · AASX 를 받아 같은 일을 한다(`POST /train-runs/{id}/registration`). AASX 출처: 허브 인스턴스 키로 등록하면 기본(`AAS_HUB_AASX_SOURCE=mirror`)은 서버2 거울(hub_ 표)의 자료로 **우리가 AASX 를 만든다**(`app/aasx_pack.py`). `AAS_HUB_AASX_SOURCE=hub` 면 Hub 에서 받는다(Hub 접속 설정 셋이 다 있어야 하고, 하나라도 비면 `hub_not_configured` 로 실패). 파일 올리기 경로(`POST /aasx-uploads` · `X-Aasx-Sha256`)는 화면에서는 지웠고, 사람 스택 시드(deployengine 0021)와 DE 통합 시험이 쓰므로 남겼다. 짝에는 정해진 데이터셋이 꼭 있어야 한다.
 
 ## 파일
 
@@ -10,6 +10,7 @@
 | `app/errors.py` | `RegistrationError(status, code, message, retryable)` |
 | `app/store.py` | 객체 저장소(S3 호환). 있나 · 올리기 · 받기(`download`) · 범위 읽기로 열기(`open_ranged`). input-files 와 같은 꼴. 클라이언트 둘: 올리기 · 받기는 연결 5초 · 읽기 60초 · 다시 둘, 범위 읽기는 연결 2초 · 읽기 2초 · 다시 시도 없음 |
 | `app/hub.py` | Hub 경계. `HubClient` 규약 · 설정 셋이 있으면 `HttpHub`(로그인 `POST {base}/login` → 토큰 묶음을 `Authorization: Bearer` 로 · `POST {base}/basyx/instance/download?format=aasx` 로 받기 · 토큰은 메모리에만 · 401 · 403 이면 한 번 다시 로그인) · 하나라도 비면 `UnconfiguredHub` 가 실패 |
+| `app/aasx_pack.py` | 서버2 거울의 세 JSON 칸 → environment(`bind_environment`) → AASX 바이트(`pack`). 순수(우리 모듈 중 `errors` 만 가져온다). 먼저 aas_core3 3.1 · 3.0 jsonization 으로 읽히는지만 본다(메타모델 제약 `verify` 는 하지 않고, 자료를 고치지도 않는다). 손으로 zip: 항목 순서 · 시각 1980-01-01 · 만든 체제 0 · 속성 · 압축 없음 · 본문 키 정렬로 같은 자료면 같은 바이트. 첨부 없음 |
 | `app/aasx.py` | AASX → AAS JSON(`read_environment`). zip 을 디스크에 풀지 않고, 원본 AAS 를 고치지 않는다. 셸의 administration 판 → `version_label`. `File` 값이 가리키는 패키지 안 파일 하나를 메모리로(`read_supplementary`) |
 | `app/nameplate.py` | 서브모델 찾기(`find_submodel`: semanticId 먼저, 그다음 idShort 목록), 명판 일곱 컬렉션 → 일곱 칸(`extract`), URIOfTheProduct(`product_uri`) |
 | `app/reference_input.py` | 묶음 zip 의 `reference/input.json` 읽기 · 거르기(`read_from_zip` · `read_for_version`). 규칙은 엔진 `prep/reference.py`(2b0c7a2)와 같다. 순수 |
@@ -20,7 +21,7 @@
 | `app/db_hub.py` | Hub 동기화 표 읽기(`list_instances` · `get_environment_columns`) — hub_aas_instance · hub_aas_instance_submodel · hub_sync_state. 연결을 읽기 전용(`default_transaction_read_only=on`)으로 열어 쓰기가 DB 에서 막힌다. psycopg 는 `db.py` · `db_read.py` · `db_contract.py` 와 이 파일에만 |
 | `app/db_catalog.py` | 목록 · 상세 화면용 읽기 길(`list_models` · `get_model` · `list_datasets` · `get_dataset` · `list_pairs` · `get_pair`) — ai_model · model_version · ai_dataset · dataset_version · aas_composition · aas_instance · serving_spec. 연결을 읽기 전용으로 열어 쓰기가 DB 에서 막힌다. 판 메타의 `aiworks_train_contract`(학습 계약 거울)는 읽지 않는다 |
 | `app/catalog_view.py` | 목록 · 상세의 날 값 → 응답 모양(성능 값 · 프레임워크 · 입력 열 · 데이터셋 건수 · AAS environment). 표에 없는 칸은 None · 빈 목록. 순수 |
-| `app/hub_view.py` | 허브 표의 날 값 → 응답 모양(`list_body` · `environment_body`) · 동기화 기준 시각 · 멈춤(`sync_view`). 순수 |
+| `app/hub_view.py` | 허브 표의 날 값 → 응답 모양(`list_body` · `environment_body` — 환경 묶기는 `aasx_pack.bind_environment`) · 동기화 기준 시각 · 멈춤(`sync_view`). 순수 |
 | `app/db_contract.py` | 학습 계약 거울 쓰기 · 지우기(`write_train_contract` · `clear_train_contract`) - 짝 → 데이터셋 → 현재 판의 `metadata.aiworks_train_contract["<판 번호>"]`. 판 다시 쓰기 · 새 판 넣기 때 계약 지키기 |
 | `app/de.py` | DE 띄우기 준비 부르기(`prepare`) · 판 상태 · 학습 계약 읽기 · 학습 산출 받기(`fetch_artifact`: 임시 파일로 흘리며 해시 · 크기 · 전체 시간 상한) · 학습 = 판 잇기(`link_produced_version`). httpx 는 이 파일에만. 던지지 않고 결과 꼴로 돌려준다 |
 | `app/train_contract.py` | 학습 계약 맞추기 순서(`sync_one`) · 읽기 때 게으른 맞추기(`fill_missing`) · 쓸 값 검사(`check_form`). 어댑터는 인자로 받는다 |
@@ -50,6 +51,7 @@
 | `REGISTRY_DB_URL` | psycopg 접속 문자열(필수) | 없음 |
 | `REGISTRY_DE_URL` | DE 주소 | `http://127.0.0.1:8000` |
 | `AAS_HUB_MIRROR_DSN` | (선택) 허브 목록 · 환경 읽기 둘(`db_hub`)만 읽을 psycopg 접속 문자열 — 서버2 거울(읽기 전용 로그인). 있으면 그 둘이 이 DSN 으로, 없으면 `REGISTRY_DB_URL`. 다른 읽기 · 쓰기는 늘 `REGISTRY_DB_URL`. 거울에 닿지 못하면 `503 db_unavailable` 로 실패하고 PC 사본으로 돌아가지 않는다. **비밀** — 리포 · 로그 · 오류 · repr 에 값이 나오지 않는다(환경 변수로만) | 없음 |
+| `AAS_HUB_AASX_SOURCE` | 허브 인스턴스 등록 때 AASX 를 어디서 얻나. `mirror`(서버2 거울 자료로 우리가 만듦) 또는 `hub`(Hub 에서 받기). 빈 값이면 `mirror`. 그 밖의 값이면 변수 이름만 대고 시작을 멈춘다 | `mirror` |
 | `AAS_HUB_BASE_URL` | Hub 주소. `https://<hub>/api`(nginx 앞) 도 `http://<hub>:8000`(백엔드 직접) 도 된다 — 끝의 `/api` 는 그대로 두고 `/login` · `/basyx/...` 를 붙인다. `http(s)://` 가 아니면 시작을 멈춘다(변수 이름만 대고 값은 적지 않는다) | 빈 값 |
 | `AAS_HUB_LOGIN_ID` | Hub 도구 계정 id | 빈 값 |
 | `AAS_HUB_LOGIN_PW` | Hub 도구 계정 비밀번호(**비밀** — 서버는 env 파일 0600, PC 는 로컬 `.env` 만. 리포 · 로그 · 결과에 쓰지 않는다) | 빈 값 |
@@ -93,7 +95,7 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 | 머리글 | 필수 | 규칙 |
 |---|---|---|
 | `X-Actor-User-Id` | 예 | 양의 정수. 아니면 400 `bad_actor` (다시 부르기도 같다) |
-| `X-Hub-Instance-Key` | 아니오* | Hub 길. 비어 있지 않은 글자 |
+| `X-Hub-Instance-Key` | 아니오* | 허브 길. 양의 정수(`[1-9][0-9]{0,17}`)가 아니면 400 `bad_request`. 설정 `AAS_HUB_AASX_SOURCE` 가 `mirror`(기본)면 서버2 거울 자료로 AASX 를 만들고, `hub` 면 Hub 에서 받는다 |
 | `X-Aasx-Sha256` | 아니오* | 올리기 길. `POST /aasx-uploads` 가 준 `aasx_sha256`(소문자 hex 64자) |
 | `X-Model-Name` | 예 | URI 인코딩된 UTF-8. 제어 문자 제거 · 255자까지. 비면 400 `bad_request` |
 | `X-Task-Type` | 예 | 위와 같다 |
@@ -203,7 +205,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 ### 등록 순서
 
 1. 본문을 임시 파일로 흘리며 SHA-256 과 크기를 센다(상한 · 빈 본문 검사).
-2. AASX 를 받는다 - Hub 길은 `hub.fetch_aasx`, 올리기 길은 `store.download(sha256/<hex>)`(없으면 404 `aasx_not_uploaded`, 받은 파일의 해시가 키와 다르면 422 `aasx_invalid`). 엮는 일은 `register` 만 한다.
+2. AASX 를 얻는다 - 거울 길(기본)은 `deps.hub_environment_columns(키)`(목록 조건 안의 것만 — 밖이면 404 `hub_instance_not_in_list`, 표에 없으면 404 `hub_instance_not_found`)로 세 JSON 칸을 읽어 `aasx_pack.bind_environment` → `pack` 해서 `hub-<키>.aasx` 로 쓴다(읽기 길이 안 이어졌으면 500 `mirror_not_wired`, AAS 꼴로 안 읽히면 422 `mirror_aas_invalid`. 로그에는 키 · 바이트 수 · sha256 만). Hub 길(`AAS_HUB_AASX_SOURCE=hub`)은 `hub.fetch_aasx`, 올리기 길은 `store.download(sha256/<hex>)`(없으면 404 `aasx_not_uploaded`, 받은 파일의 해시가 키와 다르면 422 `aasx_invalid`). 엮는 일은 `register` 만 한다.
 3. AASX 를 읽고(`aasx.read_environment`) 명판을 옮긴다(`nameplate.extract` · `product_uri`). 이어 데이터셋을 읽고(`dataset.extract`), `AnnotationFile` 이 있으면 패키지 안 표를 읽어(`aasx.read_supplementary` · `annotation.read_target`) `labeled._registry.annotation` 에 타깃 행(또는 이유 낱말)을 둔다. `annotation.read_annotation` 이 `categories` 의 `값=이름` · `categories@<언어>` 칸 · role P 행을 읽어 `target.category_names`(언어별 이름, 없으면 null) · `annotation.probabilities`(P 행이 있을 때만)에 둔다. 알림 낱말은 `annotation_category_names_mismatch`(그 언어 칸만 버림) · `annotation_category_duplicate`(`categories` 나 언어 칸 안에 같은 값이 두 번 — 이름 표 전체 버림) · `annotation_probability_invalid`(그 P 행만 버림) · `annotation_category_name_too_long`(200자 넘는 이름만 버림). `Classification` 과 `Regression` 이 다 있으면 값이 있는 쪽을 골라(둘이면 고르지 않고 알림 `dataset_problem_ambiguous`) `labeled._registry.problem` 에 `classification` · `regression` · null 로 늘 적는다(`Labeled` 가 있을 때). `AnnotationFile` 은 고른 종류 아래에서만 찾는다. 판 이름은 `Version` Property, 없으면 서브모델 administration, 없으면 `1.0`. `Storage`(Property 글 또는 컬렉션)는 `metadata._registry.aas_storage` 에 둔다. annotation 문제로는 등록을 거절하지 않고 `dataset.notes` 와 로그(낱말만)에 남긴다. 쓸 수 있는 AIDataset 서브모델이 없으면 거절한다(422 `dataset_missing`).
 4. 파이썬 판이 있으면 `details._registry` 에 복사해 붙인다(AAS 가 준 키는 고치지 않는다).
 5. 묶음과 AASX 를 `sha256/<hex>` 키로, 없을 때만 저장소에 올린다.
@@ -218,7 +220,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 ## 허브 읽기와 Hub 접속 정보
 
 - 허브 목록 · 구조 길(`/hub-instances`)은 **이 서비스 DB 안의 hub_ 표**를 읽는다. Hub 에 직접 닿지 않으므로 Hub 설정(`AAS_HUB_*`)이 비어도 된다. 표는 엔진 쪽 hubsync 가 채운다 — 그것이 멈추면 목록도 그때까지의 사본이고, 응답 `sync.stalled` 가 그것을 알린다.
-- 허브 인스턴스를 **등록**하는 길(`X-Hub-Instance-Key`)은 서비스가 Hub 에서 AASX 를 받아 온다. 설정 셋(`AAS_HUB_BASE_URL` · `AAS_HUB_LOGIN_ID` · `AAS_HUB_LOGIN_PW`)이 다 있으면 `HttpHub` 가, 하나라도 비면 `503 hub_not_configured` 가 난다.
+- 허브 인스턴스를 **등록**하는 길(`X-Hub-Instance-Key`)은 기본(`AAS_HUB_AASX_SOURCE=mirror`)이 위 표(서버2 거울)의 자료로 우리가 AASX 를 만드는 것이라 Hub 에 닿지 않고 Hub 설정(`AAS_HUB_*`)도 쓰지 않는다. `hub` 로 두면 서비스가 Hub 에서 AASX 를 받아 온다. 아래 Hub 접속 정보는 그때만 쓴다. 설정 셋(`AAS_HUB_BASE_URL` · `AAS_HUB_LOGIN_ID` · `AAS_HUB_LOGIN_PW`)이 다 있으면 `HttpHub` 가, 하나라도 비면 `503 hub_not_configured` 가 난다.
 - 키 = 허브 표의 `instance_key`(= Hub 의 `instance_seq`, 양의 정수만 받는다). 받기 요청 몸은 `{name, source:"db", model_key:<키>}` 이다.
 - 로그인: Hub 는 로그인 실패도 **HTTP 200** 으로 준다(`{"result":"error","data":""}`). 그래서 `result == "ok"` 이고 `data` 가 객체일 때만 성공으로 본다. 성공 때 `data` 전체(JSON)를 `Authorization: Bearer <JSON>` 으로 쓴다. Hub 는 그 안의 target · 서명 · 만료(exp) · 발급자(iss)를 검사하므로 만료되면 401 이고, 서비스는 한 번만 다시 로그인해 재시도한다(그래도 401 이면 `hub_login_failed`). 토큰은 프로세스 메모리에만 있고 재시작하면 사라진다.
 - 받은 파일: 이름은 `hub-<키>.aasx` 로 우리가 정한다(Hub 의 Content-Disposition 은 확장자가 두 번 붙는 버그가 있어 보지 않는다). Content-Type 이 `application/asset-administration-shell-package…` 가 아니면 거절한다. 크기 상한은 `REGISTRY_AASX_MAX_BYTES`(선언된 길이 또는 받는 중). 받는 동안 sha256 을 재서 로그 한 줄(키 · 크기 · sha256, 비밀 없음)로 남기고, 이후는 올린 AASX 와 같은 길(`read_aas` 검사 · 내용 해시 키로 저장 · 행)을 지난다.
@@ -268,6 +270,8 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `registration.de_unreachable` | 503 | 다시 부르기에서 DE 에 닿지 못했다(재시도 가능). 등록에서는 `prepare_error.code` 로만 나온다. 학습 번호로 등록에서는 엔진 받기 · 잇기에 닿지 못했거나 엔진이 503(`engine.storage_unavailable` · `engine.db_unavailable`)로 답한 경우도 이 낱말이다 |
 | `registration.de_rejected` | DE 상태 | DE 가 202 가 아니라고 답했다. 다시 부르기는 DE 본문을 그대로 돌려주고, 등록에서는 `prepare_error.code` 로만 나온다. 학습 번호로 등록에서는 위 표에 없는 엔진 실패를 502 로 옮긴 것이다(재시도 불가) |
 | `registration.reserved_key` | 500 | AAS 에서 옮긴 `details` 에 예약 키 `_registry` 가 이미 있다(AAS idShort 는 `_` 로 시작할 수 없어 일어나지 않아야 한다) |
+| `registration.mirror_aas_invalid` | 422 | 서버2 거울의 자료가 AAS(3.1 · 3.0)로 읽히지 않는다 — 글에 입력 값 · 예외 글을 싣지 않는다(재시도 불가) |
+| `registration.mirror_not_wired` | 500 | 거울 읽기 길(`hub_environment_columns`)이 연결돼 있지 않다 — 코드 · 설정 결함(재시도 불가) |
 | `registration.hub_not_configured` | 503 | Hub 접속 설정(주소 · 로그인 id · 비밀번호)이 하나라도 비었다(재시도 불가) |
 | `registration.hub_unavailable` | 503 | Hub 에 닿지 못했다 · 받는 도중 끊겼다 · 전체 시간 상한을 넘었다(재시도 가능) |
 | `registration.hub_login_failed` | 502 | Hub 로그인이 거절됐다(HTTP 200 + result error 포함) 또는 다시 로그인한 토큰도 Hub 가 받아 주지 않았다(재시도 불가) |

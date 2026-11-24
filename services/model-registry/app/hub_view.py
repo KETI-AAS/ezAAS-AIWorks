@@ -2,6 +2,7 @@
 # △ = 표에서 유추한 칸(카드 0124 칸 대응표): asset_id · platform · contains.
 from typing import Any
 
+from .aasx_pack import bind_environment
 from .register import environment_fields
 
 PLATFORM = "ezAAS Hub"  # △ 표에 플랫폼 칸이 없어 고정 글
@@ -53,16 +54,9 @@ def list_body(raw: dict[str, Any], limit: int, offset: int) -> dict[str, Any]:
     }
 
 
-def _as_list(value: Any) -> list:
-    if isinstance(value, list):
-        return value
-    return [value] if isinstance(value, dict) else []
-
-
 def environment_body(instance_key: int, cols: tuple, limit: int) -> dict[str, Any]:
     """세 JSON 칸을 environment 로 묶는다. JSON 으로 쓴 바이트가 limit 을 넘으면 싣지 않고 까닭을 준다(AASX 올리기와 같은 꼴)."""
     shells, submodels, concepts, deleted, submodels_source = cols
-    env = {"assetAdministrationShells": _as_list(shells), "submodels": _as_list(submodels),
-           "conceptDescriptions": _as_list(concepts)}
+    env = bind_environment(shells, submodels, concepts)
     return {"instance_key": instance_key, "deleted": deleted == "Y", "submodels_source": submodels_source,
             **environment_fields(env, limit)}
