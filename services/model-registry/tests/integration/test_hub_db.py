@@ -1,12 +1,16 @@
 """Hub 동기화 표 읽기 통합 시험 — 실제 PostgreSQL (pg 표시). 못 보는 것: 진짜 Hub 가 채운 큰 행(크기는 단위 시험), 서버2 운영 DB.
 시험 PG 에만 작은 hub 행을 넣는다. 읽기 길(db_hub)은 쓰기를 못 한다는 것도 본다."""
+import functools
 import json
 
 import psycopg
 import pytest
 
-from app import db_hub
+from app import aasx, db, db_hub
+from app.de import PrepareResult
 from app.errors import RegistrationError
+from app.register import AasxRef, BundleInfo, Deps, register_model
+from tests.test_register import _make_aasx
 
 pytestmark = pytest.mark.pg
 
@@ -173,3 +177,58 @@ def test_상세도_include_deleted_면_조건_없이_연다(db_url, hub_filtered
     for key in (3, 4, 5, 6, 9, 10):
         assert db_hub.get_environment_columns(db_url, key, include_deleted=True)[0][0]["idShort"] == f"S{key}"
     assert db_hub.get_environment_columns(db_url, 99, include_deleted=True) is None
+
+
+class _FakeStore:
+    """저장소만 가짜(이 시험은 DB 행 쓰기를 본다)."""
+
+    def __init__(self):
+        self.keys = set()
+
+    def exists(self, key):
+        return key in self.keys
+
+    def upload(self, path, key, content_type):
+        self.keys.add(key)
+
+
+def _mirror_row(conn, key, aasx_path):
+    """합성 AASX 의 셸 · 서브모델을 거울 표 칸에 넣고 목록 조건(success · AID · AIMN)을 채운다."""
+    env = aasx.read_environment(aasx_path)["environment"]
+    conn.execute("TRUNCATE hub_aas_instance, hub_aas_instance_submodel, hub_sync_state RESTART IDENTITY")
+    conn.execute(
+        "INSERT INTO hub_aas_instance (hub_instance_key, hub_instance_name, aas_identifier, aas_id_short, hub_is_deleted,"
+        " hub_status, hub_updated_at, hub_submodel_count, aas_shells_json, aas_submodels_json, aas_concept_desc_json)"
+        " VALUES (%s,'Mirror One','urn:test:shell:1','S1','N','success','2026-11-10T00:00:00Z',2,%s::jsonb,%s::jsonb,%s::jsonb)",
+        (key, json.dumps(env["assetAdministrationShells"]), json.dumps(env["submodels"]), json.dumps(env["conceptDescriptions"])))
+    _sub(conn, key, key * 10 + 1, "AID")
+    _sub(conn, key, key * 10 + 2, "AIMN")
+
+
+def _register_mirror(db_url, actor_id, key, tmp_path):
+    bundle = tmp_path / "bundle.zip"
+    bundle.write_bytes(b"zipbytes")
+    deps = Deps(_FakeStore(), None, db.register_rows, lambda v, a: PrepareResult(True, 202, {"job_id": 1, "status": "queued"}, None),
+                db_url, "aas-models", lambda a: True, hub_environment_columns=functools.partial(db_hub.get_environment_columns, db_url))
+    info = BundleInfo(str(bundle), "a" * 64, 8, "model.zip")
+    return register_model(deps, info, actor_id=actor_id, aasx_ref=AasxRef("mirror", str(key)), name="거울 모델",
+                          task_type="classification", python_version=None)
+
+
+def test_거울_표_자료로_진짜_등록_행이_써지고_AASX_저장_객체가_포장_이름으로_생긴다(db_url, conn, actor_id, tmp_path):
+    _mirror_row(conn, 5, _make_aasx(tmp_path))
+    ids = _register_mirror(db_url, actor_id, 5, tmp_path)
+    count = lambda table: conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]  # noqa: E731
+    assert (count("ai_model"), count("model_version"), count("aas_composition"), count("aas_instance")) == (1, 1, 1, 1)
+    assert conn.execute("SELECT aas_identifier FROM aas_instance").fetchone()[0] == "urn:test:shell:1"
+    assert conn.execute("SELECT file_name FROM storage_object WHERE file_name LIKE '%.aasx'").fetchone()[0] == "hub-5.aasx"
+    assert ids["aas_instance_id"] == conn.execute("SELECT aas_instance_id FROM aas_instance").fetchone()[0]
+
+
+def test_같은_거울_자료를_두_번_등록하면_기존_409_aas_already_registered_이고_행이_늘지_않는다(db_url, conn, actor_id, tmp_path):
+    _mirror_row(conn, 5, _make_aasx(tmp_path))
+    _register_mirror(db_url, actor_id, 5, tmp_path)
+    with pytest.raises(RegistrationError) as e:
+        _register_mirror(db_url, actor_id, 5, tmp_path)
+    assert (e.value.status, e.value.code) == (409, "registration.aas_already_registered")
+    assert conn.execute("SELECT count(*) FROM model_version").fetchone()[0] == 1

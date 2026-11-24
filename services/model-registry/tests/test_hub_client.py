@@ -312,7 +312,7 @@ def api(hub):
 
     def build(h: FakeHub, spy: Spy, **settings_kw):
         s = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", h.base, 100,
-                     hub_login_id="fake-id", hub_login_pw=FAKE_PW, **settings_kw)
+                     hub_login_id="fake-id", hub_login_pw=FAKE_PW, hub_aasx_source="hub", **settings_kw)
         main._state["settings"] = s
         main._state["deps"] = Deps(spy, make_hub(s), spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists)
         return TestClient(main.app)
@@ -350,3 +350,20 @@ def test_받은_파일이_AASX가_아니면_422이고_올리지도_행을_쓰지
     r = api(h, spy).post("/model-registrations", content=b"z", headers={**HEADERS, "X-Hub-Instance-Key": "42"})
     assert r.status_code == 422, r.text
     assert spy.untouched()
+
+
+def test_AASX_출처_설정은_기본이_mirror_이고_빈_값도_mirror_이며_hub_로_되돌린다(monkeypatch):
+    _env(monkeypatch)
+    monkeypatch.delenv("AAS_HUB_AASX_SOURCE", raising=False)
+    assert load_settings().hub_aasx_source == "mirror"
+    for value, want in (("", "mirror"), ("mirror", "mirror"), ("hub", "hub")):
+        monkeypatch.setenv("AAS_HUB_AASX_SOURCE", value)
+        assert load_settings().hub_aasx_source == want
+
+
+@pytest.mark.parametrize("bad", ["Mirror", "db", "비밀-값-XYZ"])
+def test_AASX_출처_설정이_틀린_값이면_이름만_대고_멈춘다(monkeypatch, bad):
+    _env(monkeypatch, AAS_HUB_AASX_SOURCE=bad)
+    with pytest.raises(MissingSetting) as e:
+        load_settings()
+    assert "AAS_HUB_AASX_SOURCE" in str(e.value) and bad not in str(e.value)

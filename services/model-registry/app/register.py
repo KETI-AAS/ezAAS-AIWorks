@@ -1,5 +1,5 @@
 # 등록 순서. 어댑터는 밖에서 넣어 준다(시험은 가짜를 넣는다). FastAPI 를 모른다.
-# 순서: 묶음 해시(main) → AASX 받기(Hub 또는 올려 둔 파일) → 읽기 · 명판 옮기기 · 데이터셋 읽기
+# 순서: 묶음 해시(main) → AASX 얻기(서버2 거울 자료로 포장 · Hub 에서 받기 · 올려 둔 파일) → 읽기 · 명판 옮기기 · 데이터셋 읽기
 #       (read_aas: 여기까지 실패하면 아무것도 올리지 않는다. 데이터셋이 없으면 거절)
 #       → 객체 저장소 → 행 → DE 준비(실패해도 행은 둔다).
 # AASX 올리기(upload_aasx)는 같은 read_aas 로 검사하고 AASX 만 저장소에 올린다(행 없음).
@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from . import aasx, annotation, dataset, nameplate
+from .aasx_pack import bind_environment, pack
 from .db import ObjectRef
 from .de import PrepareResult
 from .errors import RegistrationError
@@ -61,9 +62,10 @@ class Deps:
 
 @dataclass(frozen=True)
 class AasxRef:
-    """AASX 출처. hub: Hub 인스턴스 키, upload: 올리기 경로가 준 sha256(소문자 hex)."""
+    """AASX 출처. mirror: 허브 인스턴스 키(서버2 거울 자료로 우리가 AASX 를 만듦), hub: 허브 인스턴스 키(Hub 에서 받음),
+    upload: 올리기 경로가 준 sha256(소문자 hex)."""
 
-    kind: Literal["hub", "upload"]
+    kind: Literal["mirror", "hub", "upload"]
     value: str
 
 
@@ -154,8 +156,25 @@ def read_aas(deps: Deps, aasx_path: str) -> AasRead:
                    extracted["skipped"], product, rows, notes)
 
 
+def _pack_mirror(deps: Deps, key: str, tmpdir: str) -> str:
+    """서버2 거울의 인스턴스 자료로 AASX 를 만들어 tmpdir/hub-<키>.aasx 에 쓴다. 목록 조건 밖이면 db_hub 가 404 를 던진다."""
+    if deps.hub_environment_columns is None:
+        raise RegistrationError(500, "registration.mirror_not_wired", "허브 거울 읽기 길이 연결돼 있지 않다")
+    cols = deps.hub_environment_columns(int(key))
+    if cols is None:
+        raise RegistrationError(404, "registration.hub_instance_not_found", "허브 인스턴스가 동기화 표에 없다")
+    data = pack(bind_environment(cols[0], cols[1], cols[2]))
+    path = os.path.join(tmpdir, f"hub-{key}.aasx")
+    with open(path, "wb") as f:
+        f.write(data)
+    log.info("거울 자료로 AASX 포장: 키 %s · %d 바이트 · sha256 %s", key, len(data), hashlib.sha256(data).hexdigest())
+    return path
+
+
 def _fetch_aasx(deps: Deps, ref: AasxRef, tmpdir: str) -> str:
-    """AASX 를 tmpdir 에 받아 경로를 돌려준다. 어댑터끼리 부르지 않으므로 엮는 일은 여기서 한다."""
+    """AASX 를 tmpdir 에 만들거나 받아 경로를 돌려준다. 어댑터끼리 부르지 않으므로 엮는 일은 여기서 한다."""
+    if ref.kind == "mirror":
+        return _pack_mirror(deps, ref.value, tmpdir)
     if ref.kind == "hub":
         return deps.hub.fetch_aasx(ref.value, tmpdir)
     dest = os.path.join(tmpdir, f"{ref.value[:12]}.aasx")

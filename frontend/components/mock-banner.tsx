@@ -17,10 +17,6 @@ export function MockBanner({ children, label = "대역" }: { children: React.Rea
   )
 }
 
-// /register(옛 세 단계 흐름). 허브 목록은 등록 서비스가 Hub 동기화 표를 읽기만 해서 준 진짜 목록이다. Hub 에서 AASX 를 받아 오는 길은 아직 연결 전이라 허브 인스턴스로는 등록하지 못한다.
-export const REGISTER_HUB_TEXT =
-  "허브 목록은 Hub 동기화 사본에서 읽습니다(읽기만). 허브에서 AASX 를 받아 오는 길은 아직 연결 전이라 허브 인스턴스로는 등록할 수 없고, 「파일 업로드」로 AASX 를 올리면 실제로 등록합니다."
-
 // 견본(개발 시드) 모델 — /models 의 견본 칸과 /models/[id] 상세. 올린 모델(DB 행)은 /models 위 칸이다.
 export const MODEL_SAMPLE_TEXT =
   "견본(개발 시드) 모델의 설명 · 프레임워크 · 판 · 성능 수치는 샘플 값이고 실제 모델과 다를 수 있습니다. 실제인 것은 추론 가능 표시와 추론 결과뿐입니다. 올린 모델은 모델 목록의 「올린 모델 — Registry DB」에 있고, 「DB」 표시가 붙은 카드는 등록 DB 의 진짜 줄입니다(DB 에 없는 칸은 「—」 · 「수치 없음」)."

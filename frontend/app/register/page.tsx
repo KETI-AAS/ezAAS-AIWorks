@@ -1,7 +1,5 @@
 import type { Metadata } from "next"
-import Link from "next/link"
 
-import { MockBanner, REGISTER_HUB_TEXT } from "@/components/mock-banner"
 import { RegisterWorkflow } from "@/components/register/register-workflow"
 
 export const metadata: Metadata = {
@@ -13,12 +11,6 @@ export const metadata: Metadata = {
 export default function RegisterPage() {
   return (
     <div className="flex flex-col">
-      <MockBanner label="일부 연결 전">
-        {REGISTER_HUB_TEXT}{" "}
-        <Link href="/register/aasx" className="font-medium underline" data-testid="register-to-aasx">
-          AASX 를 한 화면에서 등록하기
-        </Link>
-      </MockBanner>
       {/* Page header */}
       <section className="border-b border-border bg-muted/30 px-4 py-8 md:px-8 md:py-10">
         <div className="mx-auto flex max-w-5xl flex-col gap-2">

@@ -47,9 +47,11 @@ test("부제: 서브모델 종류가 없으면 없다고 말한다", () => {
   expect(itemMeta({ ...item, contains: ["AID", "AIMN"] })).toContain("AID · AIMN")
 })
 
-test("막힘 글: 연결 전 낱말과 AASX 올리기 안내가 있다", () => {
-  expect(HUB_REGISTER_REASON).toContain("Hub AASX 받기 연결 전")
-  expect(HUB_REGISTER_REASON).toContain("파일 업로드")
+test("막힘 글(503 hub_not_configured): hub 설정 · mirror 기본 설정을 말하고 파일 올리기를 권하지 않는다", () => {
+  expect(HUB_REGISTER_REASON).toContain("AAS_HUB_AASX_SOURCE=hub")
+  expect(HUB_REGISTER_REASON).toContain("mirror")
+  expect(HUB_REGISTER_REASON).not.toContain("파일 업로드")
+  expect(HUB_REGISTER_REASON).not.toContain("연결 전")
 })
 
 test("응답 꼴 확인: 목록 · 구조가 틀리면 까닭을 주고 맞으면 null", () => {

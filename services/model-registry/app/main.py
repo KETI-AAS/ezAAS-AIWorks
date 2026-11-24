@@ -126,13 +126,15 @@ def _text(request: Request, header: str, *, required: bool, default: str = "", p
 
 
 def _aasx_ref(request: Request) -> AasxRef:
-    """AASX 출처는 정확히 하나: Hub 인스턴스 키 또는 올리기 경로가 준 sha256."""
+    """AASX 출처는 정확히 하나: 허브 인스턴스 키(설정 AAS_HUB_AASX_SOURCE 에 따라 서버2 거울 포장 또는 Hub 받기) 또는 올리기 경로가 준 sha256."""
     hub_key = (request.headers.get("x-hub-instance-key") or "").strip()
     sha = (request.headers.get("x-aasx-sha256") or "").strip()
     if bool(hub_key) == bool(sha):
         raise _bad_request("X-Hub-Instance-Key 와 X-Aasx-Sha256 중 정확히 하나가 필요하다")
     if not sha:
-        return AasxRef("hub", hub_key)
+        if not re.fullmatch(r"[1-9][0-9]{0,17}", hub_key):
+            raise _bad_request("X-Hub-Instance-Key 는 양의 정수여야 한다")
+        return AasxRef(get_settings().hub_aasx_source, hub_key)
     if not re.fullmatch(r"[0-9a-f]{64}", sha):
         raise _bad_request("X-Aasx-Sha256 은 소문자 hex 64자여야 한다")
     return AasxRef("upload", sha)
@@ -170,6 +172,7 @@ async def _stream_to_file(
     return h.hexdigest(), total
 
 
+# 화면에서는 지웠다. 사람 스택 시드(deployengine 0021 poc_seed.py · extra_pin_run.py)와 DE 통합 시험(test_de_prepare · test_de_train_contract)이 쓰므로 남긴다.
 @app.post("/aasx-uploads")
 async def post_aasx_uploads(request: Request):
     """본문 = AASX 그대로. 등록과 같은 검사를 통과하면 저장소에만 올린다(행 없음)."""
