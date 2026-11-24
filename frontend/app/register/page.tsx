@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
 
-import { MockBanner, REGISTER_HUB_TEXT } from "@/components/mock-banner"
 import { RegisterWorkflow } from "@/components/register/register-workflow"
 
 export const metadata: Metadata = {
@@ -12,7 +11,6 @@ export const metadata: Metadata = {
 export default function RegisterPage() {
   return (
     <div className="flex flex-col">
-      <MockBanner label="첨부 파일 제외">{REGISTER_HUB_TEXT}</MockBanner>
       {/* Page header */}
       <section className="border-b border-border bg-muted/30 px-4 py-8 md:px-8 md:py-10">
         <div className="mx-auto flex max-w-5xl flex-col gap-2">
