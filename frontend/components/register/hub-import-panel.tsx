@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import type { RegError } from "@/lib/register/client"
 import { getHubEnvironment, listHubInstances, type HubItem, type HubList } from "@/lib/register/hub-client"
-import { itemMeta, syncLine } from "@/lib/register/hub-view"
+import { filterLine, itemMeta, syncLine } from "@/lib/register/hub-view"
 
 const PAGE = 20
 
@@ -48,7 +48,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
   async function pick(item: HubItem) {
     setBusyKey(item.instance_key)
     setImportError(null)
-    const r = await getHubEnvironment(item.instance_key)
+    const r = await getHubEnvironment(item.instance_key, withDeleted)
     setBusyKey(null)
     if (!r.ok) return setImportError({ key: item.instance_key, message: `${r.error.message} (${r.error.code})` })
     if (!r.data.environment) {
@@ -78,6 +78,12 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
           }
         >
           {sync.text}
+        </p>
+      )}
+
+      {data && (
+        <p data-testid="hub-filter-line" className="px-1 text-xs text-muted-foreground">
+          {filterLine(data, { withDeleted, searching: q !== "" })}
         </p>
       )}
 

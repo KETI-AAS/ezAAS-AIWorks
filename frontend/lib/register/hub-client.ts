@@ -24,7 +24,16 @@ export type HubSync = {
   last_error: string | null
   newest_hub_updated_at: string | null
 }
-export type HubList = { items: HubItem[]; total: number; limit: number; offset: number; sync: HubSync }
+export type HubList = {
+  items: HubItem[]
+  /** 목록 조건(지워지지 않음 · 검증 success · AID 와 AIMN 있음)을 지나고 찾기에 맞는 수. include_deleted 면 조건 없이 센 수. */
+  total: number
+  /** 거르기 전 수: Hub 에서 지워지지 않은 전체(찾기 · 조건과 상관없음). */
+  total_not_deleted: number
+  limit: number
+  offset: number
+  sync: HubSync
+}
 export type HubEnvironment = {
   instance_key: number
   deleted: boolean
@@ -66,7 +75,7 @@ async function get<T>(url: string, check: (v: unknown) => string | null): Promis
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)
 
 export function checkList(v: unknown): string | null {
-  if (!isObj(v) || !Array.isArray(v.items) || typeof v.total !== "number" || !isObj(v.sync)) return "목록"
+  if (!isObj(v) || !Array.isArray(v.items) || typeof v.total !== "number" || typeof v.total_not_deleted !== "number" || !isObj(v.sync)) return "목록"
   for (const it of v.items) {
     if (!isObj(it) || typeof it.instance_key !== "number" || typeof it.name !== "string" || !Array.isArray(it.contains)) return "목록 줄"
   }
@@ -89,5 +98,5 @@ export const listHubInstances = (p: HubQuery) => {
   return get<HubList>(`/api/hub-instances?${qs}`, checkList)
 }
 
-export const getHubEnvironment = (instanceKey: number) =>
-  get<HubEnvironment>(`/api/hub-instances/${instanceKey}/environment`, checkEnvironment)
+export const getHubEnvironment = (instanceKey: number, includeDeleted = false) =>
+  get<HubEnvironment>(`/api/hub-instances/${instanceKey}/environment${includeDeleted ? "?include_deleted=true" : ""}`, checkEnvironment)

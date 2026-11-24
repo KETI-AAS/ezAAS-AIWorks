@@ -18,7 +18,7 @@ def _row(key=1, name="Delta Robot", deleted="N", status="success"):
 
 
 def _raw(rows, contains=None, sync=(T, T, 0, None)):
-    return {"rows": rows, "total": len(rows), "contains": contains or {}, "sync": sync, "newest_updated_at": T}
+    return {"rows": rows, "total": len(rows), "total_not_deleted": 335, "contains": contains or {}, "sync": sync, "newest_updated_at": T}
 
 
 def test_목록_한_줄이_9월_견본_칸에_맞게_담긴다():
@@ -80,8 +80,15 @@ def client():
         return _raw([_row(2), _row(1)], {2: ["AID"]})
 
     cols = {9: ([{"id": "s"}], [], [], "N", "instance")}
+
+    def env(k, include_deleted=False):
+        seen["env_include_deleted"] = include_deleted
+        if k == 11 and not include_deleted:  # 표에는 있으나 목록 조건 밖
+            raise RegistrationError(404, "registration.hub_instance_not_in_list", "조건 밖")
+        return cols.get(k) or (cols[9] if k == 11 else None)
+
     main._state["deps"] = Deps(None, None, None, None, "postgresql://x", "bkt", None,
-                               list_hub_instances=lister, hub_environment_columns=lambda k: cols.get(k))
+                               list_hub_instances=lister, hub_environment_columns=env)
     main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 1, aasx_max_bytes=10_000)
     c = TestClient(main.app)
     c.seen = seen
@@ -95,6 +102,7 @@ def test_목록_경로가_쪽과_찾기_값을_어댑터에_넘기고_모양을_
     assert client.seen == {"q": "robot", "include_deleted": True, "limit": 5, "offset": 10}
     body = r.json()
     assert [i["instance_key"] for i in body["items"]] == [2, 1] and body["items"][0]["contains"] == ["AID"]
+    assert body["total_not_deleted"] == 335  # 거르기 전 수가 응답에 실린다
     assert body["total"] == 2 and body["limit"] == 5 and body["offset"] == 10 and body["sync"]["stalled"] is False
 
 
@@ -121,6 +129,15 @@ def test_구조_경로가_있는_것은_묶어_주고_없는_것은_404이고_�
     assert miss.status_code == 404 and miss.json()["error"]["code"] == "registration.hub_instance_not_found"
     for bad in ("0", "abc", "-3", "99999999999999999999"):
         assert client.get(f"/hub-instances/{bad}/environment", headers=H).status_code == 400
+
+
+def test_구조_경로가_목록_조건_밖이면_404_목록_밖_코드_include_deleted_면_연다(client):
+    out = client.get("/hub-instances/11/environment", headers=H)
+    assert out.status_code == 404 and out.json()["error"]["code"] == "registration.hub_instance_not_in_list"
+    assert client.seen["env_include_deleted"] is False
+    opened = client.get("/hub-instances/11/environment?include_deleted=true", headers=H)
+    assert opened.status_code == 200 and client.seen["env_include_deleted"] is True
+    assert client.get("/hub-instances/11/environment?include_deleted=yes", headers=H).status_code == 400
 
 
 def test_DB_오류는_다른_길과_같은_503_이다():

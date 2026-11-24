@@ -48,7 +48,7 @@ def sync_view(sync: tuple | None, newest_updated_at: Any) -> dict[str, Any]:
 def list_body(raw: dict[str, Any], limit: int, offset: int) -> dict[str, Any]:
     return {
         "items": [list_item(r, raw["contains"].get(r[0])) for r in raw["rows"]],
-        "total": raw["total"], "limit": limit, "offset": offset,
+        "total": raw["total"], "total_not_deleted": raw["total_not_deleted"], "limit": limit, "offset": offset,
         "sync": sync_view(raw["sync"], raw["newest_updated_at"]),
     }
 
