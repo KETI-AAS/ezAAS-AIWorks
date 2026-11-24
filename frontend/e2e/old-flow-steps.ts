@@ -41,3 +41,17 @@ export async function fillSteps(
   }
   await page.getByRole("button", { name: /작성 내용 검토/ }).click()
 }
+
+// 진짜 끝 시험(0136): AAS 가 미리 채운 칸은 그대로 두고(그 값이 엔진이 읽는 값), 빈 칸만 시험 묶음의 답 열쇠로 채운다.
+// 기본은 시험 시드 catboost-binary 의 답 열쇠(machine_failure · probability). 다른 묶음이면 E2E_OUTPUT_TARGET · E2E_OUTPUT_NAMES.
+export async function fillInferenceIfEmpty(page: Page) {
+  const modality = page.getByTestId("inference-modality")
+  if ((await modality.textContent())?.includes("입력 종류 선택")) {
+    await modality.click()
+    await page.getByRole("option", { name: /정형 데이터/ }).click()
+  }
+  const target = page.getByTestId("inference-target")
+  if (!(await target.inputValue()).trim()) await target.fill(process.env.E2E_OUTPUT_TARGET ?? "machine_failure")
+  const names = page.getByTestId("inference-names")
+  if (!(await names.inputValue()).trim()) await names.fill(process.env.E2E_OUTPUT_NAMES ?? "machine_failure;probability")
+}
