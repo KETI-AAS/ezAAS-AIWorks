@@ -69,8 +69,9 @@ def get_deps() -> Deps:
             link_produced=lambda job_id, version_id, actor: de.link_produced_version(s.de_url, job_id, version_id, actor),
             find_registration_by_aas=lambda shell_id, label, content_hash=None: db_read.find_by_aas(
                 s.db_url, shell_id, label, content_hash),
-            list_hub_instances=lambda **kw: db_hub.list_instances(s.db_url, **kw),
-            hub_environment_columns=lambda key: db_hub.get_environment_columns(s.db_url, key),
+            # 허브 읽기 둘만 거울 DSN(있으면). 다른 읽기 · 쓰기는 늘 s.db_url. 거울에 못 닿아도 db_url 로 돌아가지 않는다.
+            list_hub_instances=lambda **kw: db_hub.list_instances(s.hub_mirror_dsn or s.db_url, **kw),
+            hub_environment_columns=lambda key: db_hub.get_environment_columns(s.hub_mirror_dsn or s.db_url, key),
             catalog_models=lambda limit: db_catalog.list_models(s.db_url, limit),
             catalog_model=lambda version_id: db_catalog.get_model(s.db_url, version_id),
             catalog_datasets=lambda limit: db_catalog.list_datasets(s.db_url, limit),

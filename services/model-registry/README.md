@@ -49,6 +49,7 @@
 | `REGISTRY_LOG_LEVEL` | 로그 수준 | `INFO` |
 | `REGISTRY_DB_URL` | psycopg 접속 문자열(필수) | 없음 |
 | `REGISTRY_DE_URL` | DE 주소 | `http://127.0.0.1:8000` |
+| `AAS_HUB_MIRROR_DSN` | (선택) 허브 목록 · 환경 읽기 둘(`db_hub`)만 읽을 psycopg 접속 문자열 — 서버2 거울(읽기 전용 로그인). 있으면 그 둘이 이 DSN 으로, 없으면 `REGISTRY_DB_URL`. 다른 읽기 · 쓰기는 늘 `REGISTRY_DB_URL`. 거울에 닿지 못하면 `503 db_unavailable` 로 실패하고 PC 사본으로 돌아가지 않는다. **비밀** — 리포 · 로그 · 오류 · repr 에 값이 나오지 않는다(환경 변수로만) | 없음 |
 | `AAS_HUB_BASE_URL` | Hub 주소. `https://<hub>/api`(nginx 앞) 도 `http://<hub>:8000`(백엔드 직접) 도 된다 — 끝의 `/api` 는 그대로 두고 `/login` · `/basyx/...` 를 붙인다. `http(s)://` 가 아니면 시작을 멈춘다(변수 이름만 대고 값은 적지 않는다) | 빈 값 |
 | `AAS_HUB_LOGIN_ID` | Hub 도구 계정 id | 빈 값 |
 | `AAS_HUB_LOGIN_PW` | Hub 도구 계정 비밀번호(**비밀** — 서버는 env 파일 0600, PC 는 로컬 `.env` 만. 리포 · 로그 · 결과에 쓰지 않는다) | 빈 값 |
