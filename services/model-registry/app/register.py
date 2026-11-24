@@ -19,7 +19,7 @@ from .db import ObjectRef
 from .de import PrepareResult
 from .errors import RegistrationError
 from .hub import HubClient
-from .inference_fields import InferenceFields, registry_entries, sources_summary, with_output_target
+from .inference_fields import InferenceFields, registry_entries, sources_summary, with_dataset_screen_values
 from .store import StoreUnavailable
 
 log = logging.getLogger("model-registry")
@@ -276,7 +276,7 @@ def register_model(
             aas_identifier=aas.shell_id,
             aas_version_label=aas.version_label,
             aas_json=aas.environment,
-            dataset=with_output_target(aas.dataset, inference_fields),  # 출력 대상 → annotation 타깃(첨부가 있으면 첨부)
+            dataset=with_dataset_screen_values(aas.dataset, inference_fields),  # 화면값 → labeled(첨부가 준 타깃 · 클래스는 첨부가 이긴다)
         )
     if aas.dataset_notes:
         log.info("데이터셋 알림: %s", ",".join(aas.dataset_notes))  # 낱말만

@@ -7,13 +7,15 @@ import pytest
 
 from app.dataset import DatasetRows
 from app.errors import RegistrationError
-from app.inference_fields import InferenceFields, parse_header, with_output_target
+from app.inference_fields import InferenceFields, parse_header, with_dataset_screen_values
 from app.register import with_screen_values
 
 GOOD = {
     "modality": {"value": "tabular", "source": "aas"},
     "output_target": {"value": "label", "source": "screen"},
     "output_dimensions": {"value": ["label", "prob_P"], "source": "screen"},
+    "problem": {"value": "classification", "source": "aas"},
+    "class_values": {"value": ["0", "1"], "source": "screen"},
 }
 
 
@@ -29,8 +31,9 @@ def _rows(labeled) -> DatasetRows:
     return DatasetRows("urn:p", "ds", "classification", None, "1", "h", labeled, {}, {}, None, None, None, ())
 
 
-def _fields(source="screen", target="label") -> InferenceFields:
-    return InferenceFields("tabular", "aas", target, source, ("label", "prob_P"), "screen")
+def _fields(source="screen", target="label", problem="classification", values=("0", "1")) -> InferenceFields:
+    return InferenceFields("tabular", "aas", target, source, ("label", "prob_P"), "screen",
+                           problem, "screen", () if problem == "regression" else values, "aas")
 
 
 def test_머리글이_없으면_None이다():
@@ -42,6 +45,7 @@ def test_올바른_머리글은_값과_출처를_그대로_읽는다():
     assert (f.modality, f.modality_source) == ("tabular", "aas")
     assert (f.output_target, f.output_target_source) == ("label", "screen")
     assert (f.output_dimensions, f.output_dimensions_source) == (("label", "prob_P"), "screen")
+    assert (f.problem, f.problem_source, f.class_values, f.class_values_source) == ("classification", "aas", ("0", "1"), "screen")
 
 
 def test_출력_이름은_128자까지_받는다():
@@ -71,7 +75,18 @@ def test_이름_앞뒤_공백은_떼고_한글_이름도_받는다():
         _with(output_dimensions={"value": [], "source": "screen"}),
         _with(output_dimensions={"value": [f"n{i}" for i in range(65)], "source": "screen"}),
         _with(output_dimensions={"value": "SECRETWORD", "source": "screen"}),
+        _with(problem={"value": "ranking", "source": "aas"}),
+        _with(problem={"value": "classification", "source": "SECRETWORD"}),
+        _with(class_values={"value": [], "source": "screen"}),  # classification 인데 비었다
+        _with(class_values={"value": ["SECRETWORD", " SECRETWORD "], "source": "screen"}),
+        _with(class_values={"value": ["SECRETWORD;b"], "source": "screen"}),
+        _with(class_values={"value": ["S" * 65], "source": "screen"}),
+        _with(class_values={"value": [str(i) for i in range(257)], "source": "screen"}),
+        _with(class_values={"value": "SECRETWORD", "source": "screen"}),
+        _with(problem={"value": "regression", "source": "aas"}, class_values={"value": ["SECRETWORD"], "source": "screen"}),
         {k: v for k, v in GOOD.items() if k != "output_target"},
+        {k: v for k, v in GOOD.items() if k != "problem"},
+        {k: v for k, v in GOOD.items() if k != "class_values"},
         [],
     ],
 )
@@ -80,6 +95,13 @@ def test_잘못된_값은_400이고_넣은_값을_글에_싣지_않는다(obj):
         parse_header(_raw(obj))
     assert (e.value.status, e.value.code) == (400, "registration.bad_request")
     assert "SECRETWORD" not in e.value.message
+
+
+def test_클래스_값은_256개_64자까지_받고_회귀는_빈_목록이다():
+    edge = parse_header(_raw(_with(class_values={"value": [str(i) for i in range(255)] + ["v" * 64], "source": "aas"})))
+    assert len(edge.class_values) == 256 and len(edge.class_values[-1]) == 64
+    reg = parse_header(_raw(_with(problem={"value": "regression", "source": "screen"}, class_values={"value": [], "source": "aas"})))
+    assert (reg.problem, reg.class_values) == ("regression", ())
 
 
 @pytest.mark.parametrize("raw", ["{not json", "%E0%A4%A", "x" * 8193])
@@ -100,13 +122,15 @@ def test_registry에_파이썬_판과_추론_칸_셋이_출처와_함께_들어�
         "modality": {"value": "tabular", "source": "aas"},
         "output_target": {"value": "label", "source": "screen"},
         "output_dimensions": {"value": [{"name": "label", "size": None}, {"name": "prob_P", "size": None}], "source": "screen"},
+        "problem": {"value": "classification", "source": "aas"},
+        "class_values": {"value": ["0", "1"], "source": "screen"},
     }
 
 
 def test_파이썬_판이_없어도_추론_칸만_들어가고_둘_다_없으면_그대로_돌려준다():
     columns = {"details": {}}
     assert set(with_screen_values(columns, None, parse_header(_raw(GOOD)))["details"]["_registry"]) == {
-        "modality", "output_target", "output_dimensions"}
+        "modality", "output_target", "output_dimensions", "problem", "class_values"}
     assert with_screen_values(columns, None, None) is columns
 
 
@@ -116,30 +140,53 @@ def test_AAS가_이미_registry_키를_가지면_500이다():
     assert (e.value.status, e.value.code) == (500, "registration.reserved_key")
 
 
-def test_타깃이_없으면_출력_대상을_두고_있던_키는_지키며_입력은_고치지_않는다():
-    labeled = {"_registry": {"problem": "classification", "label_names_source": "aas",
-                             "annotation": {"file": "a.csv", "issue": "annotation_columns_missing",
-                                            "target": {"category_names": {"0": {"und": "no"}}}}}}
+def _registry(rows: DatasetRows) -> dict:
+    return rows.labeled["_registry"]
+
+
+def test_타깃이_없으면_출력_대상과_클래스를_두고_있던_키는_지키며_입력은_고치지_않는다():
+    labeled = {"Classification": {"x": 1}, "_registry": {"problem": "classification", "label_names_source": "aas",
+               "annotation": {"file": "a.csv", "issue": "annotation_columns_missing",
+                              "target": {"category_names": {"0": {"und": "no"}}}}}}
     rows, before = _rows(labeled), copy.deepcopy(labeled)
-    out = with_output_target(rows, _fields("screen", "y")).labeled["_registry"]
-    assert rows.labeled == before
-    assert out["annotation"] == {"file": "a.csv", "issue": "annotation_columns_missing",
-                                 "target": {"category_names": {"0": {"und": "no"}}, "column_name": "y", "source": "screen"}}
-    assert out["problem"] == "classification" and out["label_names_source"] == "aas"
+    out = with_dataset_screen_values(rows, _fields("screen", "y"))
+    assert rows.labeled == before and out.task_type == "classification"
+    assert out.labeled["Classification"] == {"x": 1}  # AAS 가 준 키는 그대로
+    reg = _registry(out)
+    assert reg["annotation"] == {"file": "a.csv", "issue": "annotation_columns_missing", "target": {
+        "category_names": {"0": {"und": "no"}}, "column_name": "y", "source": "screen",
+        "categories": ["0", "1"], "categories_source": "aas"}}
+    assert reg["label_names_source"] == "aas"
 
 
-def test_annotation_칸이_아예_없어도_타깃을_만든다():
-    out = with_output_target(_rows({"_registry": {"problem": "regression"}}), _fields("aas", "y"))
-    assert out.labeled["_registry"]["annotation"] == {"target": {"column_name": "y", "source": "aas"}}
+def test_화면_문제_종류가_AAS가_고른_낱말을_덮고_원래_낱말은_problem_aas에_남는다():
+    out = _registry(with_dataset_screen_values(_rows({"_registry": {"problem": "classification"}}), _fields(problem="regression")))
+    assert (out["problem"], out["problem_source"], out["problem_aas"]) == ("regression", "screen", "classification")
+    assert "categories" not in out["annotation"]["target"]  # 회귀는 클래스를 쓰지 않는다
+    none_pick = _registry(with_dataset_screen_values(_rows({"_registry": {}}), _fields()))
+    assert none_pick["problem_aas"] is None and none_pick["problem"] == "classification"
 
 
-def test_첨부_표가_준_타깃이_이긴다():
-    rows = _rows({"_registry": {"annotation": {"file": "a.csv", "target": {"column_name": "z", "data_type": "int"}}}})
-    assert with_output_target(rows, _fields("screen", "y")) is rows
+def test_Labeled가_AAS에_없으면_우리_키만으로_만든다():
+    out = with_dataset_screen_values(_rows(None), _fields("aas", "y"))
+    assert out.labeled == {"_registry": {
+        "problem": "classification", "problem_source": "screen", "problem_aas": None,
+        "annotation": {"target": {"column_name": "y", "source": "aas", "categories": ["0", "1"], "categories_source": "aas"}}}}
+    assert out.task_type == "classification"
 
 
-def test_Labeled가_없거나_추론_칸이_없으면_데이터셋을_건드리지_않는다():
-    none_labeled = _rows(None)
-    assert with_output_target(none_labeled, _fields()) is none_labeled
+def test_첨부_표가_준_타깃_이름과_클래스가_이긴다():
+    target = {"column_name": "z", "data_type": "int", "categories": ["a", "b", "c"]}
+    rows = _rows({"_registry": {"annotation": {"file": "a.csv", "target": target}}})
+    assert _registry(with_dataset_screen_values(rows, _fields("screen", "y")))["annotation"]["target"] == target
+
+
+def test_첨부가_타깃만_주고_클래스는_안_주면_클래스만_화면값으로_채운다():
+    rows = _rows({"_registry": {"annotation": {"target": {"column_name": "z", "categories": []}}}})
+    got = _registry(with_dataset_screen_values(rows, _fields()))["annotation"]["target"]
+    assert got == {"column_name": "z", "categories": ["0", "1"], "categories_source": "aas"}
+
+
+def test_추론_칸이_없으면_데이터셋을_건드리지_않는다():
     some = _rows({"_registry": {}})
-    assert with_output_target(some, None) is some
+    assert with_dataset_screen_values(some, None) is some

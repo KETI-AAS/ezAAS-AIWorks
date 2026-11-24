@@ -9,12 +9,14 @@ export type InferenceFieldsBody = {
   modality: { value: string; source: FieldSource }
   output_target: { value: string; source: FieldSource }
   output_dimensions: { value: string[]; source: FieldSource }
+  problem: { value: string; source: FieldSource }
+  class_values: { value: string[]; source: "screen" } // 회귀면 []. AAS 에 값 짝이 없어 늘 화면 값이다
 }
 
 /** 화면 칸의 글. 출력 이름은 ";" 로 이은 한 줄. */
-export type InferenceForm = { modality: string; outputTarget: string; outputNames: string }
+export type InferenceForm = { modality: string; outputTarget: string; outputNames: string; problem: string; classValues: string }
 
-export const EMPTY_INFERENCE_FORM: InferenceForm = { modality: "", outputTarget: "", outputNames: "" }
+export const EMPTY_INFERENCE_FORM: InferenceForm = { modality: "", outputTarget: "", outputNames: "", problem: "", classValues: "" }
 
 /** 고를 수 있는 입력 종류. 엔진이 받는 것은 이 셋뿐이다. */
 export const MODALITY_OPTIONS: { value: string; label: string }[] = [
@@ -23,13 +25,19 @@ export const MODALITY_OPTIONS: { value: string; label: string }[] = [
   { value: "audio", label: "소리(audio)" },
 ]
 
+/** 문제 종류. 분류면 클래스 값이 필요하고 회귀면 없다. */
+export const PROBLEM_OPTIONS: { value: string; label: string }[] = [
+  { value: "classification", label: "분류(classification)" },
+  { value: "regression", label: "회귀(regression)" },
+]
+
 /** ";" 로 나눠 앞뒤 공백을 걷고 빈 조각은 뺀다. 겹치는 이름은 그대로 둔다(inferenceFieldsGap 이 막는다). */
 export function parseOutputNames(text: string): string[] {
   return text.split(";").map((s) => s.trim()).filter(Boolean)
 }
 
 export function formFromPrefill(p: InferencePrefill): InferenceForm {
-  return { modality: p.modality.value, outputTarget: p.outputTarget.value, outputNames: p.outputNames.value.join(";") }
+  return { modality: p.modality.value, outputTarget: p.outputTarget.value, outputNames: p.outputNames.value.join(";"), problem: p.problem.value, classValues: "" }
 }
 
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i])
@@ -40,6 +48,7 @@ export function unchanged(form: InferenceForm, p: InferencePrefill) {
     modality: p.modality.source === "aas" && form.modality === p.modality.value,
     outputTarget: p.outputTarget.source === "aas" && form.outputTarget.trim() === p.outputTarget.value,
     outputNames: p.outputNames.source === "aas" && sameList(parseOutputNames(form.outputNames), p.outputNames.value),
+    problem: p.problem.source === "aas" && form.problem === p.problem.value,
   }
 }
 
@@ -50,19 +59,26 @@ export function toInferenceBody(form: InferenceForm, p: InferencePrefill): Infer
     modality: { value: form.modality, source: src(same.modality) },
     output_target: { value: form.outputTarget.trim(), source: src(same.outputTarget) },
     output_dimensions: { value: parseOutputNames(form.outputNames), source: src(same.outputNames) },
+    problem: { value: form.problem, source: src(same.problem) },
+    class_values: { value: form.problem === "classification" ? parseOutputNames(form.classValues) : [], source: "screen" },
   }
 }
 
 const RAW_LIMIT = 60
 
 /** 칸 아래 작은 출처 줄. 보일 말이 없으면 null. */
-export function originLine(args: { current: string; unchanged: boolean; from: string | null; raw: string | null }): string | null {
-  const { current, unchanged: same, from, raw } = args
+export function originLine(args: { current: string; unchanged: boolean; from: string | null; raw: string | null; emptyNote?: string | null }): string | null {
+  const { current, unchanged: same, from, raw, emptyNote } = args
   if (same) return `AAS 에서 가져옴 · ${from ?? ""}`
   if (current.trim()) return "직접 입력"
   if (raw) {
     const text = raw.length > RAW_LIMIT ? `${raw.slice(0, RAW_LIMIT)}…` : raw
     return `AAS 글: "${text}" — 엔진이 읽을 수 없는 꼴이라 직접 고르세요`
   }
-  return null
+  return emptyNote ?? null
 }
+
+export const PROBLEM_NOTES = {
+  ambiguous: "AAS 에 분류 · 회귀가 둘 다 적혀 있어 고르지 못했습니다 — 직접 고르세요",
+  not_found: "AAS 에서 문제 종류를 찾지 못했습니다 — 직접 고르세요",
+} as const

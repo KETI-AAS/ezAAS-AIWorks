@@ -19,6 +19,8 @@ const inferenceFields = {
   modality: { value: "tabular", source: "aas" as const },
   output_target: { value: "라벨", source: "screen" as const },
   output_dimensions: { value: ["label", "prob_P"], source: "screen" as const },
+  problem: { value: "classification", source: "aas" as const },
+  class_values: { value: ["O", "P"], source: "screen" as const },
 }
 const rest = { modelName: "이름", taskType: "Classification", pythonVersion: "", bundle, inferenceFields }
 

@@ -7,22 +7,39 @@ const prefill: InferencePrefill = {
   modality: { value: "tabular", source: "aas", from: "Inputs / KindOfInput", raw: "tabular" },
   outputTarget: { value: "label", source: "aas", from: "Metadata / TargetVariable", raw: "label" },
   outputNames: { value: ["label", "prob_P"], source: "aas", from: "Outputs / Dimension1 / Result", raw: "label;prob_P" },
+  problem: { value: "classification", source: "aas", from: "Labeled / Classification", raw: null, note: null },
 }
 
 describe("추론 세 칸의 값 · 출처", () => {
   it("미리 채운 그대로면 aas, 바꾸거나 새로 적으면 screen", () => {
     const form = formFromPrefill(prefill)
-    expect(form).toEqual({ modality: "tabular", outputTarget: "label", outputNames: "label;prob_P" })
+    expect(form).toEqual({ modality: "tabular", outputTarget: "label", outputNames: "label;prob_P", problem: "classification", classValues: "" })
     expect(toInferenceBody(form, prefill)).toEqual({
       modality: { value: "tabular", source: "aas" },
       output_target: { value: "label", source: "aas" },
       output_dimensions: { value: ["label", "prob_P"], source: "aas" },
+      problem: { value: "classification", source: "aas" },
+      class_values: { value: [], source: "screen" }, // 분류인데 값을 아직 안 적음(문에서 막힘)
     })
     const edited = toInferenceBody({ ...form, outputTarget: "y", outputNames: " label ; prob_P ;" }, prefill)
     expect(edited.output_target).toEqual({ value: "y", source: "screen" })
     expect(edited.output_dimensions).toEqual({ value: ["label", "prob_P"], source: "aas" }) // 공백 · 빈 조각만 다르면 같은 값
     const none: InferencePrefill = { ...prefill, modality: { value: "", source: null, from: null, raw: null } }
     expect(toInferenceBody({ ...formFromPrefill(none), modality: "image" }, none).modality).toEqual({ value: "image", source: "screen" })
+  })
+
+  it("문제 종류: 같으면 aas, 바꾸면 screen. 클래스 값은 분류일 때만 싣고 회귀면 빈 목록", () => {
+    const form = { ...formFromPrefill(prefill), classValues: " O ; P ;;" }
+    expect(toInferenceBody(form, prefill).class_values).toEqual({ value: ["O", "P"], source: "screen" })
+    const reg = toInferenceBody({ ...form, problem: "regression" }, prefill)
+    expect(reg.problem).toEqual({ value: "regression", source: "screen" })
+    expect(reg.class_values.value).toEqual([])
+  })
+
+  it("출처 줄: AAS 가 문제 종류를 못 골랐을 때 까닭 글(비어 있을 때만)", () => {
+    const note = "AAS 에서 문제 종류를 찾지 못했습니다 — 직접 고르세요"
+    expect(originLine({ current: "", unchanged: false, from: null, raw: null, emptyNote: note })).toBe(note)
+    expect(originLine({ current: "regression", unchanged: false, from: null, raw: null, emptyNote: note })).toBe("직접 입력")
   })
 
   it("이름 나누기는 빈 조각만 버리고 겹침은 남긴다(겹침은 문에서 막는다)", () => {

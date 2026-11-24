@@ -1,6 +1,7 @@
 // AI 이름판(nameplate) · AI 데이터셋 서브모델을 읽는 순수 모듈. React · fetch 없음.
 // 하는 일: 서브모델 정확 판별 · 화면에 보일 구역(section) 펴기 · 클래스 이름 · 데이터 카테고리 · 추론 세 칸 미리 채우기.
 // 추론 세 칸의 읽는 규칙은 배포 엔진(DE)의 읽기와 같다 — 엔진 파일이 정본이고 여기는 낱말 목록만 베낀 것이다(import 하지 않는다).
+import { problemPrefill, type ProblemPrefill } from "./problem-kind"
 import type { AasReference, LangString, Submodel, SubmodelElement } from "./aas-types"
 
 export type SubmodelKind = "dataset" | "model"
@@ -153,7 +154,7 @@ export function dataCategoryFromFileType(fileType: string): string {
 
 export type Prefill = { value: string; source: "aas" | null; from: string | null; raw: string | null }
 export type PrefillList = { value: string[]; source: "aas" | null; from: string | null; raw: string | null }
-export type InferencePrefill = { modality: Prefill; outputTarget: Prefill; outputNames: PrefillList }
+export type InferencePrefill = { modality: Prefill; outputTarget: Prefill; outputNames: PrefillList; problem: ProblemPrefill }
 
 // 엔진이 받는 입력 종류는 tabular · image · audio 셋. text 는 받지 않는다(낱말은 알아보되 값은 비워 둔다).
 const MODALITY_ALIASES: Record<string, string[]> = {
@@ -243,26 +244,41 @@ function outputNamesPrefill(modelSm: Submodel | undefined): PrefillList {
   return { value: [], source: null, from: null, raw: raws.length ? raws.join(" / ") : null }
 }
 
-/** 이름판 · 데이터셋 서브모델에서 추론 세 칸(입력 종류 · 출력 대상 · 출력 이름)을 미리 채운다. 엔진이 못 읽는 꼴이면 값은 비우고 AAS 글만 raw 에 남긴다. */
+/** 이름판 · 데이터셋 서브모델에서 추론 칸(입력 종류 · 출력 대상 · 출력 이름 · 문제 종류)을 미리 채운다. 클래스 값은 AAS 에 값 짝이 없어 미리 채우지 않는다. 엔진이 못 읽는 꼴이면 값은 비우고 AAS 글만 raw 에 남긴다. */
 export function inferencePrefill(modelSm: Submodel | undefined, datasetSm: Submodel | undefined): InferencePrefill {
-  return { modality: modalityPrefill(modelSm), outputTarget: targetPrefill(datasetSm), outputNames: outputNamesPrefill(modelSm) }
+  return { modality: modalityPrefill(modelSm), outputTarget: targetPrefill(datasetSm), outputNames: outputNamesPrefill(modelSm), problem: problemPrefill(datasetSm) }
 }
 
-export const INFERENCE_GAP_REASON = "추론에 필요한 세 칸(입력 종류 · 출력 대상 · 출력 이름)을 채워야 등록할 수 있습니다."
-
+export const INFERENCE_GAP_REASON = "추론에 필요한 칸(입력 종류 · 출력 대상 · 출력 이름 · 문제 종류, 분류면 클래스 값)을 채워야 등록할 수 있습니다."
 export const OUTPUT_NAMES_REASON = "출력 이름은 ; 로 나눈 이름이어야 합니다(쌍점 없이 · 이름마다 128자 이하 · 겹치지 않게)."
+export const CLASS_VALUES_REASON = "클래스 값은 ; 로 나눈 값이어야 합니다(값마다 64자 이하 · 겹치지 않게)."
 
-// 서비스가 받는 출력 이름의 한도(어기면 400 이라 화면에서 먼저 막는다)
+// 서비스가 받는 한도(어기면 400 이라 화면에서 먼저 막는다)
 const MAX_NAMES = 64
 const MAX_NAME_LENGTH = 128
+const MAX_CLASS_VALUES = 256
+const MAX_CLASS_VALUE_LENGTH = 64
+
+const hasDuplicate = (list: string[]) => new Set(list).size !== list.length
 
 function namesProblem(names: string[]): boolean {
-  return names.length > MAX_NAMES || names.some((n) => n.includes(":") || n.length > MAX_NAME_LENGTH) || new Set(names).size !== names.length
+  return names.length > MAX_NAMES || names.some((n) => n.includes(":") || n.length > MAX_NAME_LENGTH) || hasDuplicate(names)
 }
 
-/** 세 칸 중 하나라도 비었으면 까닭 글, 이름이 서비스 규칙(쌍점 없음 · 128자 이하 · 겹침 없음 · 64개 이하)을 어기면 그 까닭, 다 맞으면 null. outputNames 는 ";" 로 나눠 다듬은 조각(겹침을 남긴 채). */
-export function inferenceFieldsGap(f: { modality: string; outputTarget: string; outputNames: string[] }): string | null {
+function classValuesProblem(values: string[]): boolean {
+  return values.length > MAX_CLASS_VALUES || values.some((v) => v.length > MAX_CLASS_VALUE_LENGTH) || hasDuplicate(values)
+}
+
+/** 등록 문이 보는 추론 칸. 이름 · 값은 ";" 로 나눠 다듬은 조각(겹침을 남긴 채), 클래스 값은 분류일 때만 쓴다. */
+export type InferenceCheck = { modality: string; outputTarget: string; outputNames: string[]; problem: string; classValues: string[] }
+
+/** 칸이 비었으면 까닭 글(분류일 때만 클래스 값도 필수), 이름 · 클래스 값이 서비스 규칙을 어기면 그 까닭, 다 맞으면 null. */
+export function inferenceFieldsGap(f: InferenceCheck): string | null {
   const names = f.outputNames.map((n) => n.trim()).filter(Boolean)
-  if (!f.modality.trim() || !f.outputTarget.trim() || names.length === 0) return INFERENCE_GAP_REASON
-  return namesProblem(names) ? OUTPUT_NAMES_REASON : null
+  const values = f.classValues.map((v) => v.trim()).filter(Boolean)
+  const classification = f.problem === "classification"
+  if (!f.modality.trim() || !f.outputTarget.trim() || names.length === 0 || !f.problem.trim()) return INFERENCE_GAP_REASON
+  if (classification && values.length === 0) return INFERENCE_GAP_REASON
+  if (namesProblem(names)) return OUTPUT_NAMES_REASON
+  return classification && classValuesProblem(values) ? CLASS_VALUES_REASON : null
 }

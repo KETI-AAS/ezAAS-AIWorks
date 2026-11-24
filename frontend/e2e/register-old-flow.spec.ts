@@ -149,7 +149,7 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   expect(sent!["x-aasx-sha256"]).toBeUndefined()
   await expect(page.getByTestId("registration-result")).toHaveCount(0)
   await expect(page.getByTestId("register-unused-note")).toContainText("이 값들은 등록에 쓰이지 않습니다")
-  await expect(page.getByTestId("register-unused-note")).toContainText("입력 종류 · 출력 대상 · 출력 이름")
+  await expect(page.getByTestId("register-unused-note")).toContainText("입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값")
   const stored = await page.evaluate(() => localStorage.getItem("ai-model-validation-records-v1"))
   expect(stored).toBeNull()
 })
@@ -233,6 +233,8 @@ test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 ·
     modality: { value: "tabular", source: "screen" },
     output_target: { value: "label", source: "screen" },
     output_dimensions: { value: ["label", "prob_P"], source: "screen" },
+    problem: { value: "classification", source: "screen" },
+    class_values: { value: ["O", "P"], source: "screen" },
   })
   expect(h["content-type"]).toBe("application/zip")
   expect(sent!.size).toBe("PK-zip-bytes".length)
@@ -278,10 +280,35 @@ test("(가짜 응답) 옛 흐름: 추론 세 칸이 비어 있으면 등록 단�
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
 
-  // 「작성 내용 검토」는 세 칸에 막히지 않고(3 단계까지 왔다), 마지막 「등록」만 막힌다
-  const reason = "추론에 필요한 세 칸(입력 종류 · 출력 대상 · 출력 이름)을 채워야 등록할 수 있습니다."
+  // 「작성 내용 검토」는 추론 칸에 막히지 않고(3 단계까지 왔다), 마지막 「등록」만 막힌다
+  const reason = "추론에 필요한 칸(입력 종류 · 출력 대상 · 출력 이름 · 문제 종류, 분류면 클래스 값)을 채워야 등록할 수 있습니다."
   await expect(page.getByTestId("register-final")).toBeDisabled()
   await expect(page.getByTestId("register-final-reason")).toHaveText(reason)
+})
+
+test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스 값 칸이 꺼지고 값 없이도 등록 단추가 켜지며 몸통에는 빈 목록이 간다", async ({ page }) => {
+  let sent: Record<string, string> | null = null
+  await page.route("**/api/model-registrations", (route) => {
+    sent = route.request().headers()
+    return json(route, 409, { error: { code: "registration.shell_exists", message: "같은 셸 · 판이 이미 등록되어 있다." } })
+  })
+  await importHub(page)
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, problem: "regression" })
+
+  await expect(page.getByTestId("register-final")).toBeEnabled()
+  await expect(page.getByTestId("register-final-reason")).toHaveCount(0)
+  await page.getByTestId("register-final").click()
+  await expect(page.getByTestId("reg-error")).toBeVisible()
+  const fields = JSON.parse(decodeURIComponent(sent!["x-inference-fields"]))
+  expect(fields.problem).toEqual({ value: "regression", source: "screen" })
+  expect(fields.class_values).toEqual({ value: [], source: "screen" })
+
+  // 2 단계 Model 정보로 돌아가 보면 클래스 값 칸은 꺼져 있고 까닭 글이 보인다
+  await page.getByRole("button", { name: "이전", exact: true }).click()
+  await page.getByRole("button", { name: /^Model 정보/ }).click()
+  await expect(page.getByTestId("inference-class-values")).toBeDisabled()
+  await expect(page.getByTestId("inference-class-values-origin")).toHaveText("회귀 모델은 클래스 값이 없습니다")
 })
 
 // 서비스가 준 AAS 구조는 1 단계가 옛 트리 뷰어로 그리고 2 단계 칸도 그 구조에서 채운다(서버 응답을 흉내 낸 시험). 진짜 허브 줄로 트리가 보이는지는 register-old-flow-real.spec.ts.

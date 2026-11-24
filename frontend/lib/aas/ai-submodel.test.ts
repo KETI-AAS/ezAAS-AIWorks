@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { Submodel, SubmodelElement } from "./aas-types"
 import {
   classNames,
+  CLASS_VALUES_REASON,
   dataCategoryFromFileType,
   exactSubmodelKind,
   inferenceFieldsGap,
@@ -12,6 +13,7 @@ import {
   submodelSections,
 } from "./ai-submodel"
 import { analyzeAas } from "./extract-metadata"
+import { problemPrefill } from "./problem-kind"
 
 // 가짜로 본 것: 손으로 만든 작은 서브모델. 진짜 Hub 응답의 모양은 끝 시험이 본다.
 const prop = (idShort: string, value: string): SubmodelElement => ({ modelType: "Property", idShort, valueType: "xs:string", value })
@@ -98,7 +100,7 @@ describe("추론 세 칸 미리 채우기", () => {
 })
 
 describe("추론 세 칸 빈 곳 · 출력 이름 규칙", () => {
-  const ok = { modality: "tabular", outputTarget: "label", outputNames: ["label"] }
+  const ok = { modality: "tabular", outputTarget: "label", outputNames: ["label"], problem: "classification", classValues: ["0", "1"] }
   it("하나라도 비면 까닭 글, 다 차면 null", () => {
     expect(inferenceFieldsGap(ok)).toBeNull()
     expect(inferenceFieldsGap({ ...ok, outputNames: [] })).toBe(INFERENCE_GAP_REASON)
@@ -111,5 +113,33 @@ describe("추론 세 칸 빈 곳 · 출력 이름 규칙", () => {
       expect(inferenceFieldsGap({ ...ok, outputNames })).toBe(OUTPUT_NAMES_REASON)
     }
     expect(inferenceFieldsGap({ ...ok, outputNames: ["x".repeat(128), ...Array.from({ length: 63 }, (_, i) => `n${i}`)] })).toBeNull()
+  })
+})
+
+describe("문제 종류 · 클래스 값 규칙", () => {
+  const ok = { modality: "tabular", outputTarget: "label", outputNames: ["label"], problem: "classification", classValues: ["0", "1"] }
+  const ds = (...kinds: SubmodelElement[]) => sm("AIDatasetForManufacturing", col("Labeled", ...kinds))
+
+  it("채워진 쪽이 하나면 그 종류(자리 표시 글 Null 도 값으로 센다 — 서비스와 같다)", () => {
+    const cls = col("Classification", col("Labels", col("A", prop("ClassName", "O"))))
+    expect(problemPrefill(ds(cls, col("Regression", prop("Unit", ""))))).toMatchObject({ value: "classification", source: "aas", from: "Labeled / Classification" })
+    expect(problemPrefill(ds(col("Classification", prop("NumberLables", "")), col("Regression", prop("Unit", "Null"))))).toMatchObject({ value: "regression", from: "Labeled / Regression" })
+  })
+
+  it("둘 다 채워졌으면 못 고르고(ambiguous), 둘 다 비었으면 하나만 있을 때 그것, 아니면 못 찾음", () => {
+    expect(problemPrefill(ds(col("Classification", prop("A", "x")), col("Regression", prop("B", "y"))))).toMatchObject({ value: "", source: null, note: "ambiguous" })
+    expect(problemPrefill(ds(col("classification", prop("A", ""))))).toMatchObject({ value: "classification", source: "aas" })
+    expect(problemPrefill(ds(col("Classification", prop("A", "")), col("Regression", prop("B", ""))))).toMatchObject({ value: "", note: "not_found" })
+    expect(problemPrefill(undefined)).toMatchObject({ value: "", note: "not_found" })
+  })
+
+  it("클래스 값은 분류일 때만 필수이고, 64자 · 겹침 · 256개를 어기면 막는다", () => {
+    expect(inferenceFieldsGap({ ...ok, classValues: [] })).toBe(INFERENCE_GAP_REASON)
+    expect(inferenceFieldsGap({ ...ok, problem: "regression", classValues: [] })).toBeNull()
+    expect(inferenceFieldsGap({ ...ok, problem: "" })).toBe(INFERENCE_GAP_REASON)
+    for (const classValues of [["x".repeat(65)], ["0", "0"], Array.from({ length: 257 }, (_, i) => "v" + i)]) {
+      expect(inferenceFieldsGap({ ...ok, classValues })).toBe(CLASS_VALUES_REASON)
+    }
+    expect(inferenceFieldsGap({ ...ok, classValues: ["x".repeat(64), ...Array.from({ length: 255 }, (_, i) => "v" + i)] })).toBeNull()
   })
 })

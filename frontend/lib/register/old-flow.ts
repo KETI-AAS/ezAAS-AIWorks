@@ -1,6 +1,6 @@
 // 옛 등록 세 단계에서 「등록」을 켜는 조건과 진짜 요청 몸통. React 없음.
 // 진짜 길(registerModel)은 허브 인스턴스 키 · 모델 이름 · 작업 종류 · 파이썬 판 · 추론 세 칸(입력 종류 · 출력 대상 · 출력 이름) · 모델 묶음(.zip) 만 받는다.
-import { inferenceFieldsGap } from "@/lib/aas/ai-submodel"
+import { inferenceFieldsGap, type InferenceCheck } from "@/lib/aas/ai-submodel"
 import type { AasxSource, RegisterInput } from "@/lib/register/client"
 import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
 
@@ -15,7 +15,7 @@ export type GateInput = {
   fileName: string | null
   title: string
   task: string
-  inference: { modality: string; outputTarget: string; outputNames: string[] } // 추론에 필요한 세 칸(비면 등록 못 함)
+  inference: InferenceCheck // 추론에 필요한 칸(비면 등록 못 함)
 }
 
 export type Gate = { ok: true } | { ok: false; reason: string }

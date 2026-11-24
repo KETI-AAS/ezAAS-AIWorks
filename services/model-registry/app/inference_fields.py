@@ -1,5 +1,5 @@
-# 추론 준비에 쓰는 화면값 셋(입력 종류 · 출력 대상 · 출력 이름)을 받아 검사하고 저장 꼴로 바꾼다. 순수 함수 · FastAPI 를 모른다.
-# 머리글 X-Inference-Fields = encodeURIComponent(JSON) — {"modality": {"value", "source"}, "output_target": …, "output_dimensions": …}.
+# 추론 준비에 쓰는 화면값 다섯(입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값)을 받아 검사하고 저장 꼴로 바꾼다. 순수 함수 · FastAPI 를 모른다.
+# 머리글 X-Inference-Fields = encodeURIComponent(JSON) — 다섯 키(modality · output_target · output_dimensions · problem · class_values) 모두 {"value", "source"}.
 # source: aas(AAS 에서 미리 채운 값을 사람이 안 바꿈) | screen(사람이 적거나 바꿈). AAS 가 준 키는 고치지 않는다(복사).
 # 오류 글에는 사람이 넣은 값을 싣지 않는다(칸 이름만).
 import dataclasses
@@ -17,6 +17,9 @@ SOURCES = ("aas", "screen")
 NAME_MAX_CHARS = 200  # output_target
 DIMENSION_NAME_MAX_CHARS = 128  # 엔진 계약의 출력 이름 상한
 DIMENSIONS_MAX = 64
+PROBLEMS = ("classification", "regression")
+CLASS_VALUES_MAX = 256
+CLASS_VALUE_MAX_CHARS = 64
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
 
@@ -28,6 +31,10 @@ class InferenceFields:
     output_target_source: str
     output_dimensions: tuple[str, ...]
     output_dimensions_source: str
+    problem: str
+    problem_source: str
+    class_values: tuple[str, ...]  # regression 이면 빈 튜플
+    class_values_source: str
 
 
 def _bad(message: str) -> RegistrationError:
@@ -60,6 +67,24 @@ def _dimensions(value: object) -> tuple[str, ...]:
     return names
 
 
+def _class_values(value: object, problem: str) -> tuple[str, ...]:
+    """classification: 1~256개 · 각 1~64자 · ; 없음 · 겹침 없음. regression: 빈 목록만."""
+    if not isinstance(value, list):
+        raise _bad("X-Inference-Fields 의 class_values 는 목록이어야 한다")
+    if problem == "regression":
+        if value:
+            raise _bad("X-Inference-Fields 의 class_values 는 regression 이면 비어 있어야 한다")
+        return ()
+    if not 1 <= len(value) <= CLASS_VALUES_MAX:
+        raise _bad(f"X-Inference-Fields 의 class_values 는 classification 이면 1~{CLASS_VALUES_MAX}개여야 한다")
+    values = tuple(_name(v, "class_values", CLASS_VALUE_MAX_CHARS) for v in value)
+    if any(";" in v for v in values):
+        raise _bad("X-Inference-Fields 의 class_values 에는 ; 를 쓸 수 없다")
+    if len(set(values)) != len(values):
+        raise _bad("X-Inference-Fields 의 class_values 가 겹친다")
+    return values
+
+
 def parse_header(raw: str | None) -> InferenceFields | None:
     """X-Inference-Fields 머리글 값을 검사해 돌려준다. 머리글이 없으면 None(옛 호출 그대로)."""
     if raw is None:
@@ -75,38 +100,56 @@ def parse_header(raw: str | None) -> InferenceFields | None:
     modality, m_src = _entry(obj, "modality")
     target, t_src = _entry(obj, "output_target")
     dims, d_src = _entry(obj, "output_dimensions")
+    problem, p_src = _entry(obj, "problem")
+    values, v_src = _entry(obj, "class_values")
     if modality not in MODALITIES:
         raise _bad("X-Inference-Fields 의 modality 는 tabular · image · audio 중 하나여야 한다")
-    return InferenceFields(modality, m_src, _name(target, "output_target"), t_src, _dimensions(dims), d_src)
+    if problem not in PROBLEMS:
+        raise _bad("X-Inference-Fields 의 problem 은 classification · regression 중 하나여야 한다")
+    return InferenceFields(modality, m_src, _name(target, "output_target"), t_src, _dimensions(dims), d_src,
+                           problem, p_src, _class_values(values, problem), v_src)
 
 
 def registry_entries(fields: InferenceFields) -> dict:
-    """details._registry 에 둘 칸 셋. 값마다 출처를 붙인다."""
+    """details._registry 에 둘 칸 다섯. 값마다 출처를 붙인다."""
     return {
         "modality": {"value": fields.modality, "source": fields.modality_source},
         "output_target": {"value": fields.output_target, "source": fields.output_target_source},
         # 엔진 모양: 이름마다 객체 하나, size 는 늘 null(뜻 칸 없음)
         "output_dimensions": {"value": [{"name": n, "size": None} for n in fields.output_dimensions],
                               "source": fields.output_dimensions_source},
+        "problem": {"value": fields.problem, "source": fields.problem_source},
+        "class_values": {"value": list(fields.class_values), "source": fields.class_values_source},
     }
 
 
 def sources_summary(fields: InferenceFields) -> str:
     """로그용 한 줄. 출처 낱말만 싣는다."""
     return (f"modality={fields.modality_source},output_target={fields.output_target_source},"
-            f"output_dimensions={fields.output_dimensions_source}")
+            f"output_dimensions={fields.output_dimensions_source},problem={fields.problem_source},"
+            f"class_values={fields.class_values_source}")
 
 
-def with_output_target(rows: DatasetRows, fields: InferenceFields | None) -> DatasetRows:
-    """엔진이 읽는 labeled._registry.annotation.target.column_name 에 출력 대상을 둔다.
-    첨부 annotation 표가 이미 타깃을 줬으면 첨부가 이긴다. 있던 다른 키(file · issue · category_names)는 그대로 둔다."""
-    if fields is None or rows.labeled is None:
+def _screen_target(target: dict, fields: InferenceFields) -> dict:
+    """annotation.target 에 화면값을 더한 새 사본. 첨부가 준 column_name · categories 는 첨부가 이긴다. 다른 키는 그대로."""
+    out = dict(target)
+    if out.get("column_name") is None:
+        out |= {"column_name": fields.output_target, "source": fields.output_target_source}
+    if fields.problem == "classification" and not out.get("categories"):
+        out |= {"categories": list(fields.class_values), "categories_source": fields.class_values_source}
+    return out
+
+
+def with_dataset_screen_values(rows: DatasetRows, fields: InferenceFields | None) -> DatasetRows:
+    """화면값을 데이터셋 행의 labeled._registry 에 둔다(엔진이 읽는 자리): problem(화면값) · problem_source · problem_aas(AAS 가
+    고른 낱말 또는 null) · annotation.target 의 column_name · categories. Labeled 가 AAS 에 없으면 우리 키만으로 만든다.
+    task_type 은 고치지 않는다. 입력은 고치지 않고 복사한다."""
+    if fields is None:
         return rows
-    registry = rows.labeled.get("_registry") or {}
+    labeled = rows.labeled or {}
+    registry = labeled.get("_registry") or {}
     note = registry.get("annotation") or {}
-    target = note.get("target") or {}
-    if target.get("column_name") is not None:
-        return rows
-    new_target = {**target, "column_name": fields.output_target, "source": fields.output_target_source}
-    new_registry = {**registry, "annotation": {**note, "target": new_target}}
-    return dataclasses.replace(rows, labeled={**rows.labeled, "_registry": new_registry})
+    new_note = {**note, "target": _screen_target(note.get("target") or {}, fields)}
+    new_registry = {**registry, "problem": fields.problem, "problem_source": fields.problem_source,
+                    "problem_aas": registry.get("problem"), "annotation": new_note}
+    return dataclasses.replace(rows, labeled={**labeled, "_registry": new_registry})

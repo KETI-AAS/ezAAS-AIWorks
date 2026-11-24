@@ -518,7 +518,9 @@ def test_허브_키가_양의_정수가_아니면_400_bad_request_이고_어댑�
 def _inference_header(**change) -> str:
     obj = {"modality": {"value": "tabular", "source": "aas"},
            "output_target": {"value": "y", "source": "screen"},
-           "output_dimensions": {"value": ["y", "prob_P"], "source": "screen"}} | change
+           "output_dimensions": {"value": ["y", "prob_P"], "source": "screen"},
+           "problem": {"value": "classification", "source": "aas"},
+           "class_values": {"value": ["0", "1"], "source": "screen"}} | change
     return quote(json.dumps(obj), safe="")
 
 
@@ -537,7 +539,11 @@ def test_추론_머리글이_있으면_registry_와_annotation_타깃에_값이_
     assert {k: v for k, v in kw["columns"]["details"].items() if k != "_registry"} == \
         {k: v for k, v in old["columns"]["details"].items() if k != "_registry"}
     assert kw["columns"]["inputs"] == old["columns"]["inputs"] and kw["columns"]["outputs"] == old["columns"]["outputs"]
-    assert kw["dataset"].labeled["_registry"]["annotation"]["target"] == {"column_name": "y", "source": "screen"}
+    assert reg["problem"] == {"value": "classification", "source": "aas"}
+    assert reg["class_values"] == {"value": ["0", "1"], "source": "screen"}
+    labeled = kw["dataset"].labeled["_registry"]
+    assert labeled["annotation"]["target"] == {"column_name": "y", "source": "screen", "categories": ["0", "1"], "categories_source": "screen"}
+    assert (labeled["problem"], labeled["problem_source"]) == ("classification", "aas")
     assert "annotation" not in old["dataset"].labeled["_registry"] or "source" not in old["dataset"].labeled["_registry"]["annotation"].get("target", {})
 
 
@@ -560,3 +566,17 @@ def test_추론_머리글이_틀리면_400이고_값을_싣지_않으며_어댑�
     assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.bad_request")
     assert "SECRETWORD" not in r.text
     assert spy.untouched()
+
+
+def test_AAS에_Labeled가_없어도_화면값으로_만들어_행에_가고_task_type은_그대로다(api, tmp_path):
+    build, _ = api
+    plain, spy = Spy(_make_aasx(tmp_path)), Spy(_make_aasx(tmp_path))
+    build(plain).post("/model-registrations", content=b"z", headers=HEADERS)
+    assert plain.rows[0]["dataset"].labeled is None
+    hdr = _inference_header(problem={"value": "regression", "source": "screen"}, class_values={"value": [], "source": "aas"})
+    assert build(spy).post("/model-registrations", content=b"z", headers=HEADERS | {"X-Inference-Fields": hdr}).status_code == 201
+    rows = spy.rows[0]["dataset"]
+    assert rows.labeled == {"_registry": {"problem": "regression", "problem_source": "screen", "problem_aas": None,
+                                          "annotation": {"target": {"column_name": "y", "source": "screen"}}}}
+    assert rows.task_type == plain.rows[0]["dataset"].task_type
+    assert spy.rows[0]["columns"]["details"]["_registry"]["class_values"] == {"value": [], "source": "aas"}

@@ -689,7 +689,13 @@ export function RegisterWorkflow() {
   // 고른 AAS · 서브모델이 바뀌면 추론 세 칸을 그 AAS 에서 다시 미리 채운다
   const inferPrefill = useMemo(() => inferencePrefill(modelSm, datasetSm), [modelSm, datasetSm])
   useEffect(() => setInferForm(formFromPrefill(inferPrefill)), [inferPrefill])
-  const inference = { modality: inferForm.modality, outputTarget: inferForm.outputTarget, outputNames: parseOutputNames(inferForm.outputNames) }
+  const inference = {
+    modality: inferForm.modality,
+    outputTarget: inferForm.outputTarget,
+    outputNames: parseOutputNames(inferForm.outputNames),
+    problem: inferForm.problem,
+    classValues: parseOutputNames(inferForm.classValues),
+  }
   const inferenceGap = inferenceFieldsGap(inference)
 
   const hasDataset = !!datasetSm
@@ -1213,7 +1219,7 @@ export function RegisterWorkflow() {
                         </Select>
                         <p className="text-xs text-muted-foreground">AAS 에 적혀 있으면 AAS 값이 먼저입니다.</p>
                       </Field>
-                      <InferenceFields form={inferForm} prefill={inferPrefill} gap={inferenceGap} onChange={setInferForm} />
+                      <InferenceFields form={inferForm} prefill={inferPrefill} gap={inferenceGap} classNameHints={datasetClassNames} onChange={setInferForm} />
                     </section>
 
                     <div className="flex items-center justify-between border-t border-border pt-6">
@@ -1319,13 +1325,15 @@ export function RegisterWorkflow() {
                     <SummaryRow label="입력 종류" value={inferForm.modality || "—"} />
                     <SummaryRow label="출력 대상" value={inferForm.outputTarget.trim() || "—"} />
                     <SummaryRow label="출력 이름" value={inference.outputNames.join(" · ") || "—"} />
+                    <SummaryRow label="문제 종류" value={inferForm.problem || "—"} />
+                    <SummaryRow label="클래스 값" value={inferForm.problem === "regression" ? "없음(회귀)" : inference.classValues.join(" · ") || "—"} />
                   </div>
                 </div>
               )}
             </div>
 
             <p className="text-sm text-muted-foreground" data-testid="register-unused-note">
-              이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 Hub 자료에서 옵니다. 등록에 쓰이는 것은 Hub 목록에서 고른 AAS · 모델 제목 · 적용 Task · 파이썬 판 · 입력 종류 · 출력 대상 · 출력 이름 · 모델 파일(.zip) 입니다.
+              이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 Hub 자료에서 옵니다. 등록에 쓰이는 것은 Hub 목록에서 고른 AAS · 모델 제목 · 적용 Task · 파이썬 판 · 입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값 · 모델 파일(.zip) 입니다.
             </p>
 
             {regError && (
