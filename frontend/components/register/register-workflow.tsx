@@ -14,7 +14,6 @@ import {
   Link2,
   Lock,
   LoaderCircle,
-  Server,
   Sparkles,
   Tag,
   UploadCloud,
@@ -46,7 +45,6 @@ import {
   type AssetKind,
 } from "@/lib/aas/extract-metadata"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
-import { sampleInstances, type SampleInstance } from "@/lib/aas/sample-instances"
 import { RegistrationResult } from "@/components/register/registration-result"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { HubImportPanel } from "@/components/register/hub-import-panel"
@@ -69,7 +67,7 @@ type AasUpload =
     }
 
 const steps = [
-  { id: 1, label: "AAS 업로드", icon: Boxes },
+  { id: 1, label: "AAS 고르기", icon: Boxes },
   { id: 2, label: "추출 · 입력", icon: Sparkles },
   { id: 3, label: "등록 확인", icon: Check },
 ]
@@ -290,14 +288,6 @@ async function inspectModelArtifact(
   return { valid: true, message: `${option.label} 파일과 필수 실행 정보가 확인되었습니다.` }
 }
 
-const hubInstances = sampleInstances.map((instance) => {
-  const instanceAnalysis = analyzeAas(instance.env)
-  const hasDataset = instanceAnalysis.submodels.some((submodel) => submodel.autoKind === "dataset")
-  const hasModel = instanceAnalysis.submodels.some((submodel) => submodel.autoKind === "model")
-
-  return { instance, canImport: hasDataset && hasModel }
-})
-
 /* ------------------------------------------------------------------ */
 /* Small building blocks                                               */
 /* ------------------------------------------------------------------ */
@@ -509,50 +499,6 @@ function PickedAas({
   )
 }
 
-function ImportPanel({ onImport }: { onImport: (instance: SampleInstance) => void }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-        <Server className="size-3.5 text-primary" />
-        ezAAS 허브에서 내 Instance를 선택해 가져옵니다.
-      </div>
-      {hubInstances.map(({ instance: inst, canImport }) => {
-        return (
-          <div
-            key={inst.id}
-            className="flex items-center gap-3 rounded-xl border border-border bg-card p-4"
-          >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Boxes className="size-5" />
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-medium">{inst.name}</span>
-              <span className="truncate text-xs text-muted-foreground">
-                {inst.platform} · {inst.contains} · {inst.updatedAt}
-              </span>
-              {!canImport && (
-                <span className="text-xs text-destructive">
-                  AI Dataset과 AI ModelNameplate가 모두 필요합니다.
-                </span>
-              )}
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!canImport}
-              title={canImport ? undefined : "AI Dataset과 AI ModelNameplate가 모두 필요합니다."}
-              onClick={() => onImport(inst)}
-            >
-              가져오기
-              <ArrowRight data-icon="inline-end" />
-            </Button>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex min-w-0 items-start justify-between gap-4 py-2 text-sm">
@@ -711,11 +657,6 @@ export function RegisterWorkflow() {
     const size = new Blob([JSON.stringify(env)]).size
     loadEnv(`${item.name} (Hub ${item.instance_key})`, size, env, "hub")
     setHubKey(String(item.instance_key))
-  }
-
-  function handleImport(inst: SampleInstance) {
-    const size = new Blob([JSON.stringify(inst.env)]).size
-    loadEnv(`${inst.name}.json`, size, inst.env, "import")
   }
 
   function clearUpload() {
@@ -1009,7 +950,7 @@ export function RegisterWorkflow() {
             {!analysis ? (
               <Alert>
                 <AlertCircle />
-                <AlertTitle>업로드된 AAS가 없습니다</AlertTitle>
+                <AlertTitle>고른 AAS 가 없습니다</AlertTitle>
                 <AlertDescription>
                   이전 단계에서 ezAAS 허브의 모델을 가져와 주세요.
                 </AlertDescription>
