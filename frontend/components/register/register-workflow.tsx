@@ -63,7 +63,7 @@ type AasUpload =
       fileSize: number
       tree?: TreeNode
       env?: AasEnvironment
-      source: "import" | "hub"
+      source: "hub"
     }
 
 const steps = [
@@ -631,7 +631,7 @@ export function RegisterWorkflow() {
     fileName: string,
     fileSize: number,
     env: AasEnvironment,
-    source: "import" | "hub",
+    source: "hub",
   ) {
     const tree = parseAasTree(env)
     const result = analyzeAas(env)
@@ -735,7 +735,7 @@ export function RegisterWorkflow() {
 
   const isParsed = upload.status === "parsed"
   const gate = registerGate({
-    source: isParsed && upload.source === "hub" ? "hub" : isParsed && upload.source === "import" ? "sample" : null,
+    source: isParsed && upload.source === "hub" ? "hub" : null,
     hubKey,
     assetType: modelInput.assetType,
     assetLabel: selectedModelAsset.label,
@@ -846,14 +846,6 @@ export function RegisterWorkflow() {
                 <AlertDescription>
                   구조 확인 · 추출과 등록이 같은 서버2 동기화 자료를 씁니다. 파일을 올리지 않으며, 첨부 파일 내용은 가져오지 않습니다.
                 </AlertDescription>
-              </Alert>
-            )}
-
-            {isParsed && upload.source === "import" && (
-              <Alert data-testid="sample-notice">
-                <AlertCircle />
-                <AlertTitle>견본은 등록할 수 없음 — Hub 목록에서 AAS 를 고르세요.</AlertTitle>
-                <AlertDescription>화면 안 견본입니다. Hub 목록에서 고른 AAS 만 등록됩니다.</AlertDescription>
               </Alert>
             )}
 
