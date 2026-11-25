@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
-import { getModel, models } from "@/lib/registry-data"
+import { getDataset, getModel, models } from "@/lib/registry-data"
 import { MockBanner, MODEL_SAMPLE_TEXT } from "@/components/mock-banner"
 import { ModelDetail } from "@/components/model/model-detail"
 import { CatalogDetailNotice, RealRowNote } from "@/components/registry/catalog-detail-notice"
+import { DetailFrame } from "@/components/registry/detail-frame"
 import { inferenceEntryFor } from "@/lib/inference/readiness"
+import { inferViewOfEntry } from "@/lib/inference/readiness-reason"
 import { aasEnvironmentFor, toAasEnvironment, toDataset, toModel } from "@/lib/registry/catalog-adapter"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 import { getCatalogDataset, getCatalogModel } from "@/lib/registry/catalog"
@@ -44,21 +46,33 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
   const ds = d.dataset ? await getCatalogDataset(d.dataset.ai_dataset_id) : null
   const env = aasEnvironmentFor("model", toAasEnvironment(d.environment))
   const inference = await inferenceEntryFor(id)
+  const model = toModel(d)
   return (
-    <>
+    <DetailFrame kind="모델" name={model.name} withName={ds?.kind === "ok" ? ds.data.name : undefined} listHref="/models" next={nextFor(id, inference)}>
       <RealRowNote>
         등록 DB 의 값입니다. DB 에 없는 칸(개요 · 지원 환경 · 학습 결과 그래프 · 산업 · 내려받기 수 등)은 「—」 · 「수치 없음」으로 비워 둡니다.
         {d.environment_omitted === "too_large" ? " AAS 가 너무 커서 싣지 않았습니다." : ""}
       </RealRowNote>
       <ModelDetail
-        model={toModel(d)}
+        model={model}
         inference={inference}
         dataset={ds?.kind === "ok" ? toDataset(ds.data) : undefined}
         aas={env ? { env, versionLabel: d.pair?.aas_version_label ?? null } : null}
         registered={{ versionId, overrides: d.overrides }}
       />
-    </>
+    </DetailFrame>
   )
+}
+
+// 「다음 할 일」: 추론해보기(꺼진 까닭은 모델 상세의 「추론 준비 안 됨」 과 같은 판정) · 이 모델로 학습
+function nextFor(id: string, inference: Awaited<ReturnType<typeof inferenceEntryFor>>) {
+  return {
+    title: "이 모델로 추론해 보거나 이어서 학습해 보세요",
+    description: "추론해보기는 모델에 입력을 넣어 결과를 봅니다. 학습은 내 데이터로 이 모델을 이어서 학습시키는 화면으로 갑니다.",
+    modelId: id,
+    inference: inferViewOfEntry(inference),
+    trainLabel: "이 모델로 학습",
+  }
 }
 
 export default async function ModelPage({
@@ -73,9 +87,9 @@ export default async function ModelPage({
   if (!model) notFound()
   const inference = await inferenceEntryFor(id)
   return (
-    <>
+    <DetailFrame kind="모델" name={model.name} withName={getDataset(model.datasetId)?.name} listHref="/models" next={nextFor(id, inference)}>
       <MockBanner>{MODEL_SAMPLE_TEXT}</MockBanner>
       <ModelDetail model={model} inference={inference} />
-    </>
+    </DetailFrame>
   )
 }
