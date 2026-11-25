@@ -92,7 +92,7 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
     const { body, errors } = buildSaveBody(drafts)
     setFieldErrors(errors)
     if (!body) {
-      setMessage(Object.keys(errors).length ? "틀린 칸을 먼저 고친다." : "저장할 값이 없다 — 고칠 값을 채운다.")
+      setMessage(Object.keys(errors).length ? "틀린 칸을 먼저 고쳐 주세요." : "저장할 값이 없습니다 — 고칠 값을 채워 주세요.")
       return
     }
     setMessage(null)
@@ -100,7 +100,7 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
     const s = await saveOverrides(versionId, body)
     if (!s.ok) {
       setPhase("failed")
-      return setMessage(`저장하지 못했다 — ${s.error.message} (${s.error.code})`)
+      return setMessage(`저장하지 못했습니다 — ${s.error.message} (${s.error.code})`)
     }
     setJustSaved({
       base: savedOverrides,
@@ -112,13 +112,13 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
     const p = await retryPrepare(versionId)
     if (!p.ok) {
       setPhase("failed")
-      return setMessage(`고친 값은 저장했지만 다시 준비를 시작하지 못했다 — ${p.error.message} (${p.error.code}). 「다시 준비만」 으로 한 번 더 부른다.`)
+      return setMessage(`고친 값은 저장했지만 다시 준비를 시작하지 못했습니다 — ${p.error.message} (${p.error.code}). 「다시 준비만」 을 눌러 한 번 더 시도해 주세요.`)
     }
     const end = await waitPrepared(p.data.job_id)
     if (!alive.current) return
     if (end !== "succeeded") {
       setPhase("failed")
-      setMessage(end === "failed" ? "다시 준비가 실패했다 — 엔진의 판정을 아래에서 확인한다." : "다시 준비가 오래 걸린다 — 잠시 뒤 이 화면을 다시 연다.")
+      setMessage(end === "failed" ? "다시 준비가 실패했습니다 — 엔진의 판정을 아래에서 확인해 주세요." : "다시 준비가 오래 걸립니다 — 잠시 뒤 이 화면을 다시 열어 주세요.")
     } else {
       setPhase("idle")
     }
@@ -132,12 +132,12 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
     const p = await retryPrepare(versionId)
     if (!p.ok) {
       setPhase("failed")
-      return setMessage(`다시 준비를 시작하지 못했다 — ${p.error.message} (${p.error.code})`)
+      return setMessage(`다시 준비를 시작하지 못했습니다 — ${p.error.message} (${p.error.code})`)
     }
     const end = await waitPrepared(p.data.job_id)
     if (!alive.current) return
     setPhase(end === "succeeded" ? "idle" : "failed")
-    if (end !== "succeeded") setMessage("다시 준비가 끝나지 않았다 — 엔진의 판정을 아래에서 확인한다.")
+    if (end !== "succeeded") setMessage("다시 준비가 끝나지 않았습니다 — 엔진의 판정을 아래에서 확인해 주세요.")
     await load()
     router.refresh()
   }
@@ -169,7 +169,7 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
       </header>
       {fixCount + lockedCount > 0 && (
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          AAS 에 적힌 값과 모델이 실제로 하는 일이 다른 칸이다. 어긋난 칸만 고칠 수 있고, 고친 값은 Registry 에만 남으며 AAS 원본은 바뀌지 않는다.
+          AAS 에 적힌 값과 모델이 실제로 하는 일이 다른 칸입니다. 어긋난 칸만 고칠 수 있고, 고친 값은 Registry 에만 남으며 AAS 원본은 바뀌지 않습니다.
         </p>
       )}
 
@@ -193,10 +193,10 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
           <Button type="button" data-testid="conflict-save" disabled={busy} onClick={() => void save(plan)}>
             저장하고 다시 준비
           </Button>
-          {phase === "idle" && <span className="text-sm text-muted-foreground">저장하면 이 자리에서 곧바로 다시 준비한다(보통 1 ~ 2분).</span>}
+          {phase === "idle" && <span className="text-sm text-muted-foreground">저장하면 이 자리에서 곧바로 다시 준비합니다(보통 1 ~ 2분).</span>}
           {busy && (
             <span data-testid="conflict-progress" role="status">
-              <StatusTag tone="progress">{phase === "saving" ? "고친 값을 저장하는 중" : "다시 준비하는 중 — 엔진이 새 값으로 판정한다"}</StatusTag>
+              <StatusTag tone="progress">{phase === "saving" ? "고친 값을 저장하는 중" : "다시 준비하는 중 — 엔진이 새 값으로 판정합니다"}</StatusTag>
             </span>
           )}
         </div>
@@ -287,6 +287,11 @@ function FixRow({
           </div>
         </div>
       </div>
+      {item.note && (
+        <p data-testid={`conflict-note-${item.field}`} className="mt-2 text-sm text-muted-foreground">
+          {item.note}
+        </p>
+      )}
       {error && (
         <p role="alert" data-testid={`conflict-field-error-${item.field}`} className="mt-2 text-sm text-destructive">
           {error}
@@ -368,7 +373,7 @@ function Editor({ item, draft, disabled, onChange }: { item: FixItem; draft: Dra
       data-testid={id}
       aria-label={item.label}
       className="min-h-20"
-      placeholder="한 줄에 하나(쉼표도 된다)"
+      placeholder="한 줄에 하나(쉼표도 됩니다)"
       value={draft.text}
       disabled={disabled}
       onChange={(e) => onChange({ field: "class_labels", text: e.target.value })}

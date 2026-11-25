@@ -12,10 +12,10 @@ export const FIELD_LABEL: Record<FixField, string> = {
 }
 // 칸 아래 한 줄 설명 — 무엇이 어긋났나(엔진 판정이 말한 것)
 const FIELD_HINT: Record<FixField, string> = {
-  modality: "AAS 가 말한 입력 종류와 모델이 실제로 받는 종류가 다르다.",
-  outputs: "AAS 에 적힌 출력 이름이 모델이 실제로 내놓는 답의 열쇠와 맞지 않는다.",
-  output_target: "AAS 에 적힌 출력 대상이 모델 답의 열쇠에 없다.",
-  class_labels: "AAS 에 적힌 클래스 값이 모델 답의 값과 맞지 않는다.",
+  modality: "AAS 가 말한 입력 종류와 모델이 실제로 받는 종류가 다릅니다.",
+  outputs: "AAS 에 적힌 출력 이름이 모델이 실제로 내놓는 답의 열쇠와 맞지 않습니다.",
+  output_target: "AAS 에 적힌 출력 대상이 모델 답의 열쇠에 없습니다.",
+  class_labels: "AAS 에 적힌 클래스 값이 모델 답의 값과 맞지 않습니다.",
 }
 
 // 엔진 어긋남 키 → 화면 칸
@@ -29,12 +29,13 @@ const CONFLICT_FIELD: Readonly<Record<string, FixField>> = {
 }
 // 파일 · 환경 쪽 어긋남 — 칸을 열지 않고 까닭만 보인다
 const LOCKED_REASON: Readonly<Record<string, string>> = {
-  file_extension: "모델 파일의 확장자 쪽 어긋남이다. 파일을 고쳐 다시 올려야 한다.",
-  ai_framework: "모델 파일이 쓰는 프레임워크 쪽 어긋남이다. 파일을 고쳐 다시 올려야 한다.",
-  python_version: "실행 환경(파이썬 판) 쪽 어긋남이다. 등록 때 고른 판을 다시 정해야 한다.",
-  input_order: "모델 파일이 받는 입력 순서 쪽 어긋남이다. 파일을 고쳐 다시 올려야 한다.",
+  file_extension: "모델 파일의 확장자 쪽 어긋남입니다. 파일을 고쳐 다시 올려야 합니다.",
+  ai_framework: "모델 파일이 쓰는 프레임워크 쪽 어긋남입니다. 파일을 고쳐 다시 올려야 합니다.",
+  python_version: "실행 환경(파이썬 판) 쪽 어긋남입니다. 등록 때 고른 판을 다시 정해야 합니다.",
+  input_order: "모델 파일이 받는 입력 순서 쪽 어긋남입니다. 파일을 고쳐 다시 올려야 합니다.",
 }
-const LOCKED_DEFAULT = "모델 파일 · 실행 환경 쪽 어긋남이라 화면에서 고칠 수 없다."
+const NO_ACTUAL_NOTE = "엔진이 실제 값을 알려 주지 않았습니다. AAS 값을 채워 두었으니 모델이 실제로 내놓는 값을 적어 주세요."
+const LOCKED_DEFAULT = "모델 파일 · 실행 환경 쪽 어긋남이라 화면에서 고칠 수 없습니다."
 
 export const MODALITIES = ["tabular", "image", "audio"] as const
 export const MODALITY_LABEL: Record<string, string> = { tabular: "표(tabular)", image: "이미지(image)", audio: "소리(audio)" }
@@ -67,10 +68,10 @@ export function aasValueOf(conflict: unknown): unknown {
   for (const k of ["aas", "declared", "labels", "target"]) if (k in conflict) return conflict[k]
   return null
 }
-/** 엔진이 준 「실제 값」: actual · file · answer_keys 차례. 없으면 null. */
+/** 엔진이 준 「실제 값」: actual · registry(등록 2단계 값) · file · answer_keys 차례. 없으면 null. */
 export function actualValueOf(conflict: unknown): unknown {
   if (!isRecord(conflict)) return null
-  for (const k of ["actual", "file", "answer_keys"]) if (k in conflict) return conflict[k]
+  for (const k of ["actual", "registry", "file", "answer_keys"]) if (k in conflict) return conflict[k]
   return null
 }
 
@@ -91,6 +92,8 @@ export type FixItem = {
   actualText: string | null
   /** 엔진이 준 실제 값으로 미리 채운 편집 값 */
   initial: Draft
+  /** 엔진이 실제 값을 주지 않은 칸의 안내(AAS 값으로 채웠으니 실제 값을 적게 한다). 줬으면 null */
+  note: string | null
   /** 출력 대상처럼 고를 수 있는 후보(답의 열쇠). 없으면 빈 목록 */
   options: string[]
 }
@@ -142,6 +145,7 @@ export function planConflicts(conflicts: unknown, textOf: (conflict: unknown) =>
       aasText: valueText(aasValueOf(conflict)),
       actualText: actual === null ? null : valueText(actual),
       initial: draft,
+      note: actual === null ? NO_ACTUAL_NOTE : null,
       options,
     })
   }
@@ -158,29 +162,29 @@ const dup = (xs: string[]) => new Set(xs).size !== xs.length
 export function checkDraft(d: Draft): Checked {
   switch (d.field) {
     case "modality":
-      return d.value === "" ? { ok: "empty" } : (MODALITIES as readonly string[]).includes(d.value) ? { ok: true, value: d.value } : { ok: false, reason: "입력 종류를 고른다." }
+      return d.value === "" ? { ok: "empty" } : (MODALITIES as readonly string[]).includes(d.value) ? { ok: true, value: d.value } : { ok: false, reason: "입력 종류를 골라 주세요." }
     case "output_target": {
       const v = d.value.trim()
       if (v === "") return { ok: "empty" }
-      return badName(v, NAME_MAX) ? { ok: false, reason: `출력 대상은 1 ~ ${NAME_MAX}자 글이어야 한다.` } : { ok: true, value: v }
+      return badName(v, NAME_MAX) ? { ok: false, reason: `출력 대상은 1 ~ ${NAME_MAX}자 글이어야 합니다.` } : { ok: true, value: v }
     }
     case "outputs": {
       const rows = d.rows.map((r) => ({ name: r.name.trim(), meaning: r.meaning.trim() }))
       if (rows.length === 0 || rows.every((r) => r.name === "" && r.meaning === "")) return { ok: "empty" }
       const names = rows.map((r) => r.name)
-      if (names.length > DIM_MAX || names.some((n) => badName(n, DIM_NAME_MAX))) return { ok: false, reason: `출력 이름은 1 ~ ${DIM_MAX}개, 각 1 ~ ${DIM_NAME_MAX}자여야 한다.` }
-      if (names.some((n) => n.includes(";") || n.includes(":"))) return { ok: false, reason: "출력 이름에는 ; 와 : 를 쓸 수 없다." }
-      if (dup(names)) return { ok: false, reason: "출력 이름이 겹친다." }
-      if (rows.some((r) => r.meaning.length > MEANING_MAX || CTRL.test(r.meaning))) return { ok: false, reason: `뜻은 ${MEANING_MAX}자까지다.` }
+      if (names.length > DIM_MAX || names.some((n) => badName(n, DIM_NAME_MAX))) return { ok: false, reason: `출력 이름은 1 ~ ${DIM_MAX}개, 각 1 ~ ${DIM_NAME_MAX}자여야 합니다.` }
+      if (names.some((n) => n.includes(";") || n.includes(":"))) return { ok: false, reason: "출력 이름에는 ; 와 : 를 쓸 수 없습니다." }
+      if (dup(names)) return { ok: false, reason: "출력 이름이 겹칩니다." }
+      if (rows.some((r) => r.meaning.length > MEANING_MAX || CTRL.test(r.meaning))) return { ok: false, reason: `뜻은 ${MEANING_MAX}자까지입니다.` }
       return { ok: true, value: rows.map((r) => ({ name: r.name, size: null, meaning: r.meaning === "" ? null : r.meaning })) }
     }
     case "class_labels": {
       const values = d.text.split(/[\n,]/).map((s) => s.trim()).filter((s) => s !== "")
       if (values.length === 0) return { ok: "empty" }
       if (values.length > CLASS_MAX || values.some((v) => badName(v, CLASS_VALUE_MAX) || v.includes(";"))) {
-        return { ok: false, reason: `클래스 값은 1 ~ ${CLASS_MAX}개, 각 1 ~ ${CLASS_VALUE_MAX}자이고 ; 를 쓸 수 없다.` }
+        return { ok: false, reason: `클래스 값은 1 ~ ${CLASS_MAX}개, 각 1 ~ ${CLASS_VALUE_MAX}자이고 ; 를 쓸 수 없습니다.` }
       }
-      if (dup(values)) return { ok: false, reason: "클래스 값이 겹친다." }
+      if (dup(values)) return { ok: false, reason: "클래스 값이 겹칩니다." }
       return { ok: true, value: values }
     }
   }

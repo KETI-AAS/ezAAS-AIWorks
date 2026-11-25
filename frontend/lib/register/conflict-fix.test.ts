@@ -8,7 +8,7 @@ const CONFLICTS = {
   output_target: { target: "Torque", source: "aas", answer_keys: ["label"] },
   output_names: { declared: ["Torque"], answer_keys: ["label", "prob_P"], absent: ["Torque"] },
   output_labels: { target: "label", labels: ["a", "b"] },
-  modality: { aas: "image", file: "tabular", chosen: "file" },
+  modality: { aas: "image", registry: "tabular", chosen: "aas" }, // 엔진 실제 꼴: AAS 값 ↔ 등록 2단계 값
   ai_framework: { aas: "torch", file: "sklearn", chosen: "file" },
   python_version: { aas: "3.11", registry: "3.12", chosen: "registry" },
 }
@@ -36,6 +36,18 @@ test("AAS 값 ↔ 실제 값을 나란히 읽고, 입력칸은 엔진이 준 실
   expect(by.modality.initial).toEqual({ field: "modality", value: "tabular" })
   expect(by.class_labels.actualText).toBeNull() // 엔진이 실제 값을 안 준 칸은 지어내지 않는다(AAS 값으로 채울 뿐)
   expect(by.class_labels.initial).toEqual({ field: "class_labels", text: "a\nb" })
+  // 엔진의 실제 꼴(output_dimensions · class_labels 는 {aas, registry, chosen}): 미리 채움은 registry, 안내는 실제 값이 없는 칸에만
+  const real = plan({
+    output_dimensions: { aas: ["Torque"], registry: ["label", "prob_P"], chosen: "aas" },
+    class_labels: { aas: ["x"], registry: ["a", "b"], chosen: "aas" },
+  })
+  expect(real.fix.map((f) => [f.field, f.aasText, f.actualText, f.note])).toEqual([
+    ["outputs", "Torque", "label, prob_P", null],
+    ["class_labels", "x", "a, b", null],
+  ])
+  expect(real.fix[0].initial).toEqual({ field: "outputs", rows: [{ name: "label", meaning: "" }, { name: "prob_P", meaning: "" }] })
+  expect(real.fix[1].initial).toEqual({ field: "class_labels", text: "a\nb" })
+  expect(by.class_labels.note).toContain("실제 값을 알려 주지 않았습니다") // output_labels 는 실제 라벨이 안 온다
   const two = plan({ output_target: { target: "T", source: "aas", answer_keys: ["a", "b"] } }).fix[0]
   expect(two.initial).toEqual({ field: "output_target", value: "" }) // 열쇠가 여럿이면 사람이 고른다
   expect(two.options).toEqual(["a", "b"])

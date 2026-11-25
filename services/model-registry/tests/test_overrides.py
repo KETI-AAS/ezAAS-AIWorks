@@ -88,7 +88,7 @@ def test_엔진이_어긋남을_찾지_않은_칸_파일_쪽만_있는_판정_re
     {"modality": "ZZQ"},                                  # 엔진이 받지 않는 낱말
 ])
 def test_꼴이_틀린_값은_400이고_오류_글에_넣은_값을_싣지_않는다(client, fields):
-    w = World(conflicts={**CONFLICTS, "modality": {"aas": "image", "file": "tabular", "chosen": "file"}})
+    w = World(conflicts={**CONFLICTS, "modality": {"aas": "image", "registry": "tabular", "chosen": "aas"}})
     r = _post(client(w), fields)
     assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.bad_request")
     assert "ZZQ" not in r.json()["error"]["message"]
@@ -120,7 +120,11 @@ def test_쓰기에는_overrides_항목만_넘어간다(client):
     """AAS 원본 · 기존 _registry 값을 건드릴 길이 없다 — 쓰기 함수가 받는 것은 고친 칸 항목뿐이고, 합치기는 db_overrides 의 SQL 이 한다(통합 시험)."""
     w = World()
     assert _post(client(w), {"modality": "tabular"}).status_code == 409  # 어긋남 목록에 없으니 안 감
-    w = World(conflicts={**CONFLICTS, "modality": {"aas": "image", "file": "tabular", "chosen": "file"}})
+    w = World(conflicts={**CONFLICTS, "modality": {"aas": "image", "registry": "tabular", "chosen": "aas"}})
     assert _post(client(w), {"modality": "tabular"}).status_code == 200
     [(_, entries, _)] = w.written
     assert set(entries) == {"modality"} and entries["modality"]["aas_value"] == "image"
+    # 엔진의 실제 꼴 {aas, registry, chosen}: AAS 값은 aas, 어긋남 키는 엔진 키 그대로
+    w2 = World(conflicts={"output_dimensions": {"aas": ["Torque"], "registry": ["label"], "chosen": "aas"}})
+    assert _post(client(w2), {"outputs": [{"name": "label"}]}).status_code == 200
+    assert (w2.written[0][1]["outputs"]["aas_value"], w2.written[0][1]["outputs"]["conflict"]) == (["Torque"], "output_dimensions")

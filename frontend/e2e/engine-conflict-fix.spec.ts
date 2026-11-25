@@ -54,7 +54,7 @@ test("어긋남 → 고침 → 저장 몸통 → 다시 준비 요청 → 진행
   await expect(locked).toContainText("고칠 수 없는 어긋남 1개")
   await expect(panel.getByTestId("conflict-locked-ai_framework")).toBeHidden() // 접혀 있다
   await locked.locator("summary").click()
-  await expect(panel.getByTestId("conflict-locked-ai_framework")).toContainText("파일을 고쳐 다시 올려야 한다")
+  await expect(panel.getByTestId("conflict-locked-ai_framework")).toContainText("파일을 고쳐 다시 올려야 합니다")
 
   // 출력 이름 하나에 뜻을 적고 저장하면서 다시 준비 — 손은 「고침 · 저장 한 번」
   await panel.getByLabel("뜻 1").fill("예측 클래스")
