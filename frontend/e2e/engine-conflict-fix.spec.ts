@@ -1,11 +1,17 @@
 import { expect, test } from "@playwright/test"
 
 // 엔진이 어긋남을 찾은 칸을 모델 상세에서 고치는 길(0152). 엔진 판정 · 저장 · 다시 준비는 브라우저 쪽 부름이라 응답을 흉내 낸다(가짜 판정).
-// 상세 화면 자체(서버가 읽는 줄)는 진짜다 — 사람 스택 사본의 모델 55(catalog-wire.spec 와 같은 줄).
+// 상세 화면 자체(서버가 읽는 줄)는 진짜다 — 시험 스택에 등록된 모델 아무거나 하나(E2E_REG_VERSION = 그 모델의 첫 판 번호, 예: t1 시드 줄). 판정 · 저장 · 다시 준비 응답이 그 번호로 흉내 난다.
+// 필요한 것: 화면 서버(E2E_BASE_URL) · 등록 서비스(REGISTRY_MODEL_REGISTRY_URL)에 등록된 모델 하나 · E2E_REG_VERSION. 사람 스택 줄은 쓰지 않는다.
 // 보는 것: 어긋난 칸만 열림(파일 쪽은 접힌 까닭) → 실제 값으로 미리 채움 → 고쳐 적기 → 「저장하고 다시 준비」 한 번에 저장 몸통 · 다시 준비 요청 → 진행 표시 → 끝나면 어긋남 자리가 사라짐.
 // 못 보는 것: 서비스가 실제로 쓰는 것 · 엔진이 고친 값을 먼저 쓰는 것(deployengine 0153) — 실제 확인(어긋남 → 고침 → 다시 준비 → ready → 추론)은 따로 한다.
 
-const VERSION = 55
+const need = (name: string): string => {
+  const v = process.env[name]?.trim()
+  if (!v) throw new Error(`${name} 가 없다 — 시험 스택에 등록된 모델의 첫 판 번호를 준다`)
+  return v
+}
+const VERSION = Number(need("E2E_REG_VERSION"))
 const verdict = (done: boolean) => ({
   ai_model_version_id: VERSION,
   prepare: { job_id: done ? 9 : 8, status: "succeeded", error: null, provenance: "real", job_provenance: "real" },
