@@ -65,8 +65,8 @@ test("어긋남 → 고침 → 저장 몸통 → 다시 준비 요청 → 진행
     fields: {
       output_target: "label",
       outputs: [
-        { name: "label", size: null, meaning: "예측 클래스" },
-        { name: "prob_P", size: null, meaning: null },
+        { name: "label", meaning: "예측 클래스" },
+        { name: "prob_P" },
       ],
     },
   })

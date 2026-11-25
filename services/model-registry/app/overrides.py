@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .errors import RegistrationError
-from .inference_fields import MODALITIES, NAME_MAX_CHARS, _class_values, _dimensions, _name
+from .inference_fields import DIMENSION_NAME_MAX_CHARS, MODALITIES, _class_values, _dimensions, _name
 
 log = logging.getLogger("model-registry")
 
@@ -23,6 +23,8 @@ FIELD_CONFLICTS: dict[str, tuple[str, ...]] = {
 MEANING_MAX_CHARS = 200
 SIZE_MAX = 1_000_000
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
+# 엔진 0153 이 출력 이름 꼴로 읽는다: 1 ~ 128자 · 앞뒤 공백 없음 · `:` `;` `：`(전각) 없음. 꼴 틀린 칸은 엔진이 버리므로 저장 때 같은 규칙으로 거른다
+_MARKS = re.compile(r"[:;：]")
 # 엔진 어긋남 값에서 「AAS 가 말한 값」 을 꺼내는 열쇠(앞이 이긴다): 파일 비교 aas · 출력 이름 declared · 클래스 labels · 출력 대상 target
 _AAS_KEYS = ("aas", "declared", "labels", "target")
 
@@ -48,6 +50,8 @@ def _outputs(value: object) -> list[dict]:
     if not isinstance(value, list) or not all(isinstance(v, dict) for v in value):
         raise _bad("outputs 칸의 값이 올바르지 않다")
     names = _checked("outputs", lambda: _dimensions([v.get("name") for v in value]))
+    if any(_MARKS.search(n) for n in names):
+        raise _bad("outputs 칸의 이름에는 : ; ： 를 쓸 수 없다")
     out = []
     for name, item in zip(names, value):
         size, meaning = item.get("size"), item.get("meaning")
@@ -55,7 +59,12 @@ def _outputs(value: object) -> list[dict]:
             raise _bad("outputs 칸의 크기가 올바르지 않다")
         if meaning is not None and (not isinstance(meaning, str) or len(meaning) > MEANING_MAX_CHARS or _CTRL.search(meaning)):
             raise _bad("outputs 칸의 뜻이 올바르지 않다")
-        out.append({"name": name, "size": size, "meaning": (meaning or "").strip() or None})
+        item_out: dict = {"name": name}  # 엔진 꼴 {name, size?, meaning?} — 값이 없는 키는 두지 않는다
+        if size is not None:
+            item_out["size"] = size
+        if (meaning or "").strip():
+            item_out["meaning"] = meaning.strip()
+        out.append(item_out)
     return out
 
 
@@ -68,7 +77,10 @@ def check_value(field: str, value: object) -> Any:
     if field == "outputs":
         return _outputs(value)
     if field == "output_target":
-        return _checked(field, lambda: _name(value, field, NAME_MAX_CHARS))
+        target = _checked(field, lambda: _name(value, field, DIMENSION_NAME_MAX_CHARS))
+        if _MARKS.search(target):
+            raise _bad("output_target 칸의 값에는 : ; ： 를 쓸 수 없다")
+        return target
     if field == "class_labels":
         return list(_checked(field, lambda: _class_values(value, "classification")))
     raise _bad("고칠 수 없는 칸이다")

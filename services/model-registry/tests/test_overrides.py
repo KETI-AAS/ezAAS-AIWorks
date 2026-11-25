@@ -83,6 +83,8 @@ def test_엔진이_어긋남을_찾지_않은_칸_파일_쪽만_있는_판정_re
     {"outputs": [{"name": "ZZQ;1"}]},                     # ; 금지
     {"outputs": [{"name": "ZZQ", "size": 0}]},            # 크기는 1 이상
     {"output_target": " "},                               # 빈 이름
+    {"output_target": "ZZQ:x"},                           # 엔진 출력 이름 꼴: : ; ： 없음
+    {"outputs": [{"name": "ZZQ：1"}]},                    # 전각 쌍점도 막는다
     {"class_labels": ["ZZQ", "ZZQ"]},                     # 겹침
     {"class_labels": []},                                 # classification 은 1개 이상
     {"modality": "ZZQ"},                                  # 엔진이 받지 않는 낱말
@@ -110,7 +112,7 @@ def test_저장_꼴은_value_source_aas_value_conflict_actor_at이고_칸마다_
     at = "2026-11-25T17:00:00+00:00"
     assert entries == {
         "output_target": {"value": "label", "source": "user", "aas_value": "Torque", "conflict": "output_target", "actor": 7, "at": at},
-        "outputs": {"value": [{"name": "label", "size": 1, "meaning": "예측"}, {"name": "prob_P", "size": None, "meaning": None}],
+        "outputs": {"value": [{"name": "label", "size": 1, "meaning": "예측"}, {"name": "prob_P"}],
                     "source": "user", "aas_value": ["Torque"], "conflict": "output_names", "actor": 7, "at": at},
         "class_labels": {"value": ["a", "b"], "source": "user", "aas_value": ["a", "b"], "conflict": "output_labels", "actor": 7, "at": at},
     }

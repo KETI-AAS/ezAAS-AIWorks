@@ -63,7 +63,7 @@ test("저장 몸통: 채운 칸만 서비스 꼴로 담고, 빈 칸은 빼고, �
   expect(buildSaveBody(ok).body).toEqual({
     fields: {
       output_target: "label",
-      outputs: [{ name: "label", size: null, meaning: "예측" }, { name: "prob_P", size: null, meaning: null }],
+      outputs: [{ name: "label", meaning: "예측" }, { name: "prob_P" }],
       class_labels: ["a", "b", "c"],
     },
   })
@@ -74,6 +74,9 @@ test("저장 몸통: 채운 칸만 서비스 꼴로 담고, 빈 칸은 빼고, �
   })
   expect(bad.body).toBeNull()
   expect(Object.keys(bad.errors).sort()).toEqual(["class_labels", "outputs"])
+  // 엔진 0153 의 출력 이름 꼴: : ; ： 없음 · 128자 이하(꼴이 틀린 칸은 엔진이 버린다)
+  expect(buildSaveBody({ output_target: { field: "output_target", value: "a：b" } }).errors.output_target).toContain("쓸 수 없습니다")
+  expect(buildSaveBody({ output_target: { field: "output_target", value: "x".repeat(129) } }).body).toBeNull()
   expect(buildSaveBody({ modality: { field: "modality", value: "" } }).body).toBeNull() // 채운 것이 없으면 저장할 것이 없다
 })
 

@@ -39,7 +39,7 @@ const LOCKED_DEFAULT = "모델 파일 · 실행 환경 쪽 어긋남이라 화�
 
 export const MODALITIES = ["tabular", "image", "audio"] as const
 export const MODALITY_LABEL: Record<string, string> = { tabular: "표(tabular)", image: "이미지(image)", audio: "소리(audio)" }
-const NAME_MAX = 200
+const MARKS = /[:;：]/ // 엔진 출력 이름 꼴: : ; ： 없음
 const DIM_NAME_MAX = 128
 const DIM_MAX = 64
 const MEANING_MAX = 200
@@ -166,17 +166,18 @@ export function checkDraft(d: Draft): Checked {
     case "output_target": {
       const v = d.value.trim()
       if (v === "") return { ok: "empty" }
-      return badName(v, NAME_MAX) ? { ok: false, reason: `출력 대상은 1 ~ ${NAME_MAX}자 글이어야 합니다.` } : { ok: true, value: v }
+      if (MARKS.test(v)) return { ok: false, reason: "출력 대상에는 : ; ： 를 쓸 수 없습니다." }
+      return badName(v, DIM_NAME_MAX) ? { ok: false, reason: `출력 대상은 1 ~ ${DIM_NAME_MAX}자 글이어야 합니다.` } : { ok: true, value: v }
     }
     case "outputs": {
       const rows = d.rows.map((r) => ({ name: r.name.trim(), meaning: r.meaning.trim() }))
       if (rows.length === 0 || rows.every((r) => r.name === "" && r.meaning === "")) return { ok: "empty" }
       const names = rows.map((r) => r.name)
       if (names.length > DIM_MAX || names.some((n) => badName(n, DIM_NAME_MAX))) return { ok: false, reason: `출력 이름은 1 ~ ${DIM_MAX}개, 각 1 ~ ${DIM_NAME_MAX}자여야 합니다.` }
-      if (names.some((n) => n.includes(";") || n.includes(":"))) return { ok: false, reason: "출력 이름에는 ; 와 : 를 쓸 수 없습니다." }
+      if (names.some((n) => MARKS.test(n))) return { ok: false, reason: "출력 이름에는 : ; ： 를 쓸 수 없습니다." }
       if (dup(names)) return { ok: false, reason: "출력 이름이 겹칩니다." }
       if (rows.some((r) => r.meaning.length > MEANING_MAX || CTRL.test(r.meaning))) return { ok: false, reason: `뜻은 ${MEANING_MAX}자까지입니다.` }
-      return { ok: true, value: rows.map((r) => ({ name: r.name, size: null, meaning: r.meaning === "" ? null : r.meaning })) }
+      return { ok: true, value: rows.map((r) => (r.meaning === "" ? { name: r.name } : { name: r.name, meaning: r.meaning })) }
     }
     case "class_labels": {
       const values = d.text.split(/[\n,]/).map((s) => s.trim()).filter((s) => s !== "")
