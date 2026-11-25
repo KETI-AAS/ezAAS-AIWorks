@@ -16,7 +16,7 @@
 | `app/reference_input.py` | 묶음 zip 의 `reference/input.json` 읽기 · 거르기(`read_from_zip` · `read_for_version`). 규칙은 엔진 `prep/reference.py`(2b0c7a2)와 같다. 순수 |
 | `app/dataset.py` | AIDataset 서브모델 → 데이터셋 행 값(`extract`), 내용 해시. 못 쓰면 알림 낱말 |
 | `app/annotation.py` | annotation 표(CSV)의 `role=Y` 한 행 → 타깃 행(`read_target`). 문제는 알림 낱말. 라벨 이름 출처(`with_label_names`): 첨부를 읽었으면 그대로 → 첨부가 없거나 못 읽었으면 AAS `Labeled/Classification/Labels` 항목의 `ClassName` 이 모두 「숫자:이름」 꼴일 때만 그 숫자에 이름(`annotation.target.category_names` — 엔진이 읽는 자리) → 그 밖은 이름 없음. 순서로 잇거나 추정하지 않는다. 출처 낱말은 `labeled._registry.label_names_source`(`annotation_csv` · `aas_labels` · `none`) 와 로그 |
-| `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`) - 데이터셋과 그 판, 짝을 그 데이터셋으로. psycopg 는 이 파일에만 |
+| `app/db.py` | 등록 행을 한 트랜잭션에 쓴다(`register_rows`) - 데이터셋과 그 판, 짝을 그 데이터셋으로. 같은 해시에 다섯 jsonb 칸이 모두 같은 판이면 그 판 행은 쓰지 않고 재사용, 아니면 새 판(판 이름은 AAS 글 그대로, 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` 가 붙는다). psycopg 는 이 파일에만 |
 | `app/db_read.py` | 올린 판 읽기(`list_registrations` · `get_registration`) · 묶음 객체 (버킷, 키)(`bundle_ref`) · 같은 AAS 의 같은 판으로 등록된 판(`find_by_aas`, 이어하기용 — 묶음 해시를 주면 같은 모델의 판 중 그 해시의 판을 먼저 고른다) - 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 행마다 그 판 학습 계약이 메타에 있나(`has_train_contract`). psycopg 는 `db.py` · `db_contract.py` 와 이 파일에만 |
 | `app/db_hub.py` | Hub 동기화 표 읽기(`list_instances` · `get_environment_columns`) — hub_aas_instance · hub_aas_instance_submodel · hub_sync_state. 연결을 읽기 전용(`default_transaction_read_only=on`)으로 열어 쓰기가 DB 에서 막힌다. psycopg 는 `db.py` · `db_read.py` · `db_contract.py` 와 이 파일에만 |
 | `app/db_catalog.py` | 목록 · 상세 화면용 읽기 길(`list_models` · `get_model` · `list_datasets` · `get_dataset` · `list_pairs` · `get_pair`) — ai_model · model_version · ai_dataset · dataset_version · aas_composition · aas_instance · serving_spec. 연결을 읽기 전용으로 열어 쓰기가 DB 에서 막힌다. 판 메타의 `aiworks_train_contract`(학습 계약 거울)는 읽지 않는다 |
@@ -132,7 +132,7 @@ AASX 출처(`X-Hub-Instance-Key` · `X-Aasx-Sha256`) · `X-Python-Version` · `X
 
 ### 응답 201 (`POST /model-registrations`)
 
-`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `dataset`(`{ai_dataset_id, aid_version_id, name, version, reused, notes}` - `version` 은 DB 에 실제로 적힌 판 이름이다: 같은 판 이름이 이미 있으면 `-<해시 12>` 가 붙는다. `notes` 는 알림 낱말).
+`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `dataset`(`{ai_dataset_id, aid_version_id, name, version, reused, notes}` - `version` 은 DB 에 적힌 판 이름이다: AAS 가 준 글 그대로이고, 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` 이 붙는다(재사용이면 그 판의 이름). `notes` 는 알림 낱말).
 
 `prepare_error` 는 행이 이미 써진 뒤 DE 준비가 실패했다는 뜻이다. 행은 남는다. `code` 가 `registration.de_unreachable` 이면 DE 에 닿지 못한 것(`status` 는 null), `registration.de_rejected` 이면 DE 가 202 가 아닌 `status` 로 답한 것이다. 둘 다 다시 부르기 경로로 재시도한다.
 
@@ -178,7 +178,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 - **맞추는 때 셋**: ① 올리기 결과 화면이 준비 잡 끝을 보면 `POST .../train-contract` ② 목록 · 한 건 읽기에서 계약이 없는 행만 그 자리에서 맞춘다(게으른 맞추기, 한 번 읽기에 2초 상한, 넘으면 다음 읽기로) ③ 전부 맞추기 명령.
 - **읽기는 막지 않는다**: 맞추기가 실패해도 읽기 응답은 같은 행 · 200 이다. 행의 `train_contract.notice` 와 로그에 낱말만 남긴다.
 - **다시 준비**: DE 가 다시 준비를 받으면 그 판 열쇠를 지운다. 판정이 끝난 뒤 첫 맞추기가 다시 채운다. 엔진 API 로 바로 다시 준비한 판은 명령으로 맞춘다.
-- **계약 지키기**: 같은 해시로 판을 다시 쓰거나 새 판이 현재 판이 될 때 앞 판들의 계약 사전을 옮겨 적는다(같은 판 번호는 지금 현재 판 것이 이긴다). AAS `MetaData` 맨 위에 `aiworks_train_contract` 요소가 있으면 등록을 422 `reserved_key` 로 거절한다.
+- **계약 지키기**: 새 판이 현재 판이 되거나 같은 판을 다시 쓸 때 앞 판들의 계약 사전을 옮겨 적는다(같은 판 번호는 지금 현재 판 것이 이긴다. 이미 같은 값이면 쓰지 않는다). AAS `MetaData` 맨 위에 `aiworks_train_contract` 요소가 있으면 등록을 422 `reserved_key` 로 거절한다.
 - **동시에 쓰면**: 같은 판 계약을 둘이 함께 쓰면 행 잠금으로 하나만 쓰고 다른 하나는 `unchanged`(PG 시험이 겹침을 만들어 본다). 같은 데이터셋에 새 판을 넣는 등록과 게으른 맞추기가 겹치면 맞추기가 앞 판에 쓸 수 있다 — 새 현재 판에 그 판 열쇠가 없으므로 다음 읽기가 다시 채운다.
 - **알림 낱말**(`train_contract.<낱말>`): `engine_unreachable` 엔진에 닿지 못함 · `engine_rejected` 엔진이 다른 상태로 답함 · `version_not_found` 엔진에 그 판이 없음 · `not_real` 판정 출처가 real 이 아님 · `engine_no_form` 엔진 응답에 `metadata_form` 이 없음(옛 엔진) · `form_invalid` 쓸 값 검사 실패 · `no_dataset` 미정 데이터셋이거나 현재 판이 없음 · `deferred` 읽기의 시간 상한으로 미룸 · `db_error` DB 쓰기 실패 · `sync_failed` 위 낱말로 못 가른 예외(형 이름은 로그에만).
 
@@ -210,11 +210,11 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 3. AASX 를 읽고(`aasx.read_environment`) 명판을 옮긴다(`nameplate.extract` · `product_uri`). 이어 데이터셋을 읽고(`dataset.extract`), `AnnotationFile` 이 있으면 패키지 안 표를 읽어(`aasx.read_supplementary` · `annotation.read_target`) `labeled._registry.annotation` 에 타깃 행(또는 이유 낱말)을 둔다. `annotation.read_annotation` 이 `categories` 의 `값=이름` · `categories@<언어>` 칸 · role P 행을 읽어 `target.category_names`(언어별 이름, 없으면 null) · `annotation.probabilities`(P 행이 있을 때만)에 둔다. 알림 낱말은 `annotation_category_names_mismatch`(그 언어 칸만 버림) · `annotation_category_duplicate`(`categories` 나 언어 칸 안에 같은 값이 두 번 — 이름 표 전체 버림) · `annotation_probability_invalid`(그 P 행만 버림) · `annotation_category_name_too_long`(200자 넘는 이름만 버림). `Classification` 과 `Regression` 이 다 있으면 값이 있는 쪽을 골라(둘이면 고르지 않고 알림 `dataset_problem_ambiguous`) `labeled._registry.problem` 에 `classification` · `regression` · null 로 늘 적는다(`Labeled` 가 있을 때). `AnnotationFile` 은 고른 종류 아래에서만 찾는다. 판 이름은 `Version` Property, 없으면 서브모델 administration, 없으면 `1.0`. `Storage`(Property 글 또는 컬렉션)는 `metadata._registry.aas_storage` 에 둔다. annotation 문제로는 등록을 거절하지 않고 `dataset.notes` 와 로그(낱말만)에 남긴다. 쓸 수 있는 AIDataset 서브모델이 없으면 거절한다(422 `dataset_missing`).
 4. 파이썬 판이 있으면 `details._registry` 에 복사해 붙인다(AAS 가 준 키는 고치지 않는다).
 5. 묶음과 AASX 를 `sha256/<hex>` 키로, 없을 때만 저장소에 올린다.
-6. 행을 한 트랜잭션에 쓴다(`db.register_rows`). `URIOfTheProduct` 로 `ai_dataset` 을 찾아(없으면 만들어) 같은 내용 해시의 판은 다시 쓰고 아니면 새 `dataset_version` 을 더하며, `current_dataset_version_id` 를 이 판으로 옮기고 짝을 그 데이터셋에 건다. (db 층의 미정 데이터셋 길은 남아 있으나 등록은 더는 쓰지 않는다.)
+6. 행을 한 트랜잭션에 쓴다(`db.register_rows`). `URIOfTheProduct` 로 `ai_dataset` 을 찾아(없으면 만들어) 같은 내용 해시에 다섯 jsonb 칸이 모두 같은 판은 행을 쓰지 않고 그대로 쓰고 아니면 새 `dataset_version` 을 더하며, `current_dataset_version_id` 를 이 판으로 옮기고 짝을 그 데이터셋에 건다. (db 층의 미정 데이터셋 길은 남아 있으나 등록은 더는 쓰지 않는다.)
 7. DE 띄우기 준비를 부른다. 실패해도 던지지 않고 응답에 `prepare_error` 로 싣는다.
 
 `dataset_version.storage` 는 늘 빈 값이다 - Registry 는 데이터 파일을 갖지 않는다. 짝(`aas_composition`)이 판이 아니라 데이터셋을 가리키는 코어 표의 한계로, 같은 데이터셋의 다른 판이 뒤에 오면 `current_dataset_version_id` 가 옮겨 간다.
-같은 내용 해시의 판을 다시 쓸 때는 새 행 없이 그 판의 jsonb 칸을 이번 값으로 고친다. 해시에 들지 않는 `labeled._registry`(annotation 결과)가 고친 annotation 파일을 따라가게 하려는 것이고, 그래서 그 판을 가리키던 앞 짝도 바뀐 annotation 결과를 본다. 같은 `URIOfTheProduct` 를 동시에 등록하면 `ai_dataset` 이 둘 생길 수 있다(코어 표에 유일 조건이 없다 — 코어팀 몫).
+같은 내용 해시여도 jsonb 칸(`labeled` · `size_information` · `metadata` · `contact_information` · `boundary_conditions`) 하나라도 다르면 새 판을 더하고 앞 판 행은 고치지 않는다 - 앞 판을 가리키는 추론 · 학습 작업이 보던 값이 그대로다. `metadata` 는 학습 계약 열쇠와 `_registry.aas_version_label` 을 빼고 견준다. 같은 해시 · 같은 칸이면 판 행을 쓰지 않는다(학습 계약 사전만 옮겨 적고, 이미 같은 값이면 그것도 쓰지 않는다). 판 이름은 AAS 글 그대로 적는다. 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` … 첫 빈 번호를 붙이고, 그때만 AAS 가 준 원래 이름을 `metadata._registry.aas_version_label` 에 남긴다(판 이름 유일 조건은 코어 표 몫이라 그대로 둔다). 같은 `URIOfTheProduct` 의 등록은 `ai_dataset` 행을 잠가(`FOR UPDATE`) 줄 세워, 같은 이름을 동시에 등록해도 이름이 부딪히지 않는다. 같은 `URIOfTheProduct` 를 처음 동시에 등록하면 `ai_dataset` 이 둘 생길 수 있다(코어 표에 유일 조건이 없다 — 코어팀 몫).
 
 1~4 에서 실패하면 아무것도 올리지 않고 행도 없다. 임시 파일과 받은 AASX 는 언제나 지운다.
 

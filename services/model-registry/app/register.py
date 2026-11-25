@@ -293,7 +293,7 @@ def register_model(
             "ai_dataset_id": ids.ai_dataset_id,
             "aid_version_id": ids.aid_version_id,
             "name": aas.dataset.name,
-            "version": ids.aid_version_label,  # DB 에 실제로 적힌 판 이름(같은 이름이면 해시가 붙는다)
+            "version": ids.aid_version_label,  # DB 에 적힌 판 이름(AAS 글 그대로, 같은 이름이 이미 있을 때만 ` (2)` 가 붙는다)
             "reused": ids.dataset_reused,
             "notes": aas.dataset_notes,
         },

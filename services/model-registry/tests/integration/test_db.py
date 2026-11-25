@@ -30,12 +30,12 @@ def _ref(key: str, file_name: str, hash_char: str) -> ObjectRef:
 
 
 def _register(db_url: str, actor_id: int, *, aas_identifier="urn:test:aas:1", bundle_key="m/b.zip",
-              version_label="1.0", dataset=None):
+              version_label="1.0", dataset=None, aasx_key="m/m.aasx"):
     return register_rows(
         db_url,
         actor_id=actor_id,
         bundle=_ref(bundle_key, "b.zip", "a"),
-        aasx=_ref("m/m.aasx", "m.aasx", "b"),
+        aasx=_ref(aasx_key, "m.aasx", "b"),
         name="모델",
         task_type="regression",
         product_aas_identifier="urn:test:model:1",
@@ -136,10 +136,14 @@ def test_dataset_rows_and_reuse(db_url, conn, actor_id):
 
     other = _register(db_url, actor_id, version_label="3.0", dataset=_dataset("d" * 64))  # 다른 해시, 같은 판 이름
     assert other.dataset_reused is False and other.ai_dataset_id == pair
-    assert other.aid_version_label == "1.0-" + "d" * 12  # 실제로 적힌 판 이름
-    assert again.aid_version_label == "1.0"  # 같은 해시를 다시 쓸 때도 적힌 판 이름
+    assert other.aid_version_label == "1.0 (2)"  # 같은 이름이 이미 있어 번호가 붙는다(해시는 붙지 않는다)
+    assert again.aid_version_label == "1.0"  # 같은 판을 다시 쓸 때는 그 판의 이름
     versions = [r[0] for r in conn.execute("SELECT version FROM dataset_version ORDER BY aid_version_id")]
-    assert versions == ["1.0", "1.0-" + "d" * 12]
+    assert versions == ["1.0", "1.0 (2)"]
+    metas = [r[0] for r in conn.execute("SELECT metadata FROM dataset_version ORDER BY aid_version_id")]
+    assert "aas_version_label" not in metas[0]["_registry"]  # 이름이 안 바뀐 판에는 원래 이름 칸이 없다
+    assert metas[1]["_registry"]["aas_version_label"] == "1.0"  # 바뀐 판에만 AAS 가 준 원래 이름
+    assert metas[1]["_registry"]["aas_storage"] == {"Location": "x"}  # 원래 _registry 는 그대로 합쳐진다
     cur = conn.execute("SELECT current_dataset_version_id FROM ai_dataset WHERE ai_dataset_id=%s", (pair,))
     assert cur.fetchone()[0] == other.aid_version_id
     assert conn.execute("SELECT count(*) FROM ai_dataset WHERE product_aas_identifier=%s",
@@ -161,7 +165,7 @@ def _with_annotation(csv_text: str) -> DatasetRows:
     return dataclasses.replace(_dataset(), labeled=labeled)
 
 
-def test_같은_해시를_다시_등록하면_annotation_이름_표와_확률_행도_나중_것으로_고쳐_쓴다(db_url, conn, actor_id):
+def test_같은_해시라도_annotation_결과가_다르면_새_판이고_옛_판은_그대로이며_옛_꼴로_돌아오면_옛_판을_쓴다(db_url, conn, actor_id):
     def stored(version_id):
         labeled = conn.execute("SELECT labeled FROM dataset_version WHERE aid_version_id=%s", (version_id,)).fetchone()[0]
         return labeled["_registry"]["annotation"]
@@ -170,17 +174,77 @@ def test_같은_해시를_다시_등록하면_annotation_이름_표와_확률_�
     assert stored(first.aid_version_id)["target"]["category_names"] is None
     assert "probabilities" not in stored(first.aid_version_id)
     again = _register(db_url, actor_id, version_label="2.0", dataset=_with_annotation(NEW_ANNOTATION))
-    assert (again.aid_version_id, again.dataset_reused) == (first.aid_version_id, True)  # 같은 해시 -> 같은 판
-    ann = stored(first.aid_version_id)
+    assert again.aid_version_id != first.aid_version_id and again.dataset_reused is False  # 같은 해시여도 칸이 다르면 새 판
+    ann = stored(again.aid_version_id)
     assert ann["target"]["categories"] == ["0", "1"]
     assert ann["target"]["category_names"] == {"0": {"und": "no failure", "ko": "정상"},
                                                "1": {"und": "machine failure", "ko": "고장"}}
     assert ann["probabilities"] == [{"column_name": "p", "data_type": "float", "of": "1"}]
-    back = _register(db_url, actor_id, version_label="3.0", dataset=_with_annotation(OLD_ANNOTATION))
-    assert back.aid_version_id == first.aid_version_id  # 옛 꼴로 다시 쓰면 이름 표 · 확률 행이 남지 않는다
-    assert stored(first.aid_version_id)["target"]["category_names"] is None
+    assert stored(first.aid_version_id)["target"]["category_names"] is None  # 옛 판의 이름 표 · 확률 행은 그대로
     assert "probabilities" not in stored(first.aid_version_id)
+    back = _register(db_url, actor_id, version_label="3.0", dataset=_with_annotation(OLD_ANNOTATION))
+    assert (back.aid_version_id, back.dataset_reused) == (first.aid_version_id, True)  # 옛 꼴로 다시 등록 -> 옛 판
+    assert conn.execute("SELECT count(*) FROM dataset_version").fetchone()[0] == 2
+
+
+def _snapshot(conn, version_id):
+    """판 행의 xmin(행이 다시 쓰였는지)과 다섯 jsonb 칸 · 이름 · 해시."""
+    return conn.execute(
+        "SELECT xmin::text, version, content_hash, labeled, size_information, metadata, contact_information,"
+        " boundary_conditions FROM dataset_version WHERE aid_version_id=%s", (version_id,)
+    ).fetchone()
+
+
+def test_같은_AASX_를_다시_등록하면_판_행을_쓰지_않고_그_판을_쓴다(db_url, conn, actor_id):
+    first = _register(db_url, actor_id, aas_identifier="urn:test:aas:1", dataset=_dataset())
+    before = _snapshot(conn, first.aid_version_id)
+    again = _register(db_url, actor_id, aas_identifier="urn:test:aas:2", dataset=_dataset())  # 다른 모델, 같은 데이터셋
+    assert again.aid_version_id == first.aid_version_id and again.dataset_reused is True
+    assert again.aid_version_label == "1.0"
     assert conn.execute("SELECT count(*) FROM dataset_version").fetchone()[0] == 1
+    assert _snapshot(conn, first.aid_version_id) == before  # xmin 이 같다 = 행을 쓰지 않았다
+
+
+def test_같은_해시에_jsonb_가_다르면_새_판이고_옛_판과_그_판을_쓰는_작업은_그대로(db_url, conn, actor_id):
+    first = _register(db_url, actor_id, aas_identifier="urn:test:aas:1", dataset=_dataset())
+    # 옛 판을 가리키는 추론 작업 한 줄(필요한 칸만)
+    env_id = conn.execute(
+        "INSERT INTO env_profile (framework, framework_version, python_version) VALUES ('catboost','1','3.12')"
+        " RETURNING env_profile_id"
+    ).fetchone()[0]
+    try:
+        job_id = conn.execute(
+            "INSERT INTO inference_job (aas_composition_id, ai_model_version_id, env_profile_id, input_kind,"
+            " aid_version_id, input_hash, serving_manifest_hash, trace_id, global_trace_id, created_by_app_user_id)"
+            " VALUES (%s,%s,%s,'uploaded_file',%s,%s,%s,'t','g',%s) RETURNING inference_job_id",
+            (first.aas_composition_id, first.ai_model_version_id, env_id, first.aid_version_id,
+             "0" * 64, "0" * 64, actor_id),
+        ).fetchone()[0]
+        before = _snapshot(conn, first.aid_version_id)
+        changed = dataclasses.replace(
+            _dataset(), labeled={"Classification": {}, "_registry": {"annotation": {"file": "b.csv"}}}
+        )
+        second = _register(db_url, actor_id, aas_identifier="urn:test:aas:2", dataset=changed)  # 같은 해시, 다른 labeled
+        assert second.aid_version_id != first.aid_version_id and second.dataset_reused is False
+        assert first.ai_dataset_id == second.ai_dataset_id
+        assert first.aid_version_label == "1.0" and second.aid_version_label == "1.0 (2)"
+        versions = [r[0] for r in conn.execute("SELECT version FROM dataset_version ORDER BY aid_version_id")]
+        assert versions == ["1.0", "1.0 (2)"]
+        assert _snapshot(conn, first.aid_version_id) == before  # 옛 판은 xmin · 다섯 칸 그대로
+        cur = conn.execute("SELECT current_dataset_version_id FROM ai_dataset WHERE ai_dataset_id=%s",
+                           (first.ai_dataset_id,)).fetchone()[0]
+        assert cur == second.aid_version_id
+        assert conn.execute("SELECT aid_version_id FROM inference_job WHERE inference_job_id=%s",
+                            (job_id,)).fetchone()[0] == first.aid_version_id  # 작업은 옛 판을 그대로 가리킨다
+        # 이름이 바뀐 판도 같은 해시 · 같은 값으로 다시 등록하면 그 판을 쓴다(행을 쓰지 않는다)
+        renamed_before = _snapshot(conn, second.aid_version_id)
+        third = _register(db_url, actor_id, aas_identifier="urn:test:aas:3", dataset=changed)
+        assert (third.aid_version_id, third.dataset_reused, third.aid_version_label) == (second.aid_version_id, True, "1.0 (2)")
+        assert _snapshot(conn, second.aid_version_id) == renamed_before
+        assert conn.execute("SELECT count(*) FROM dataset_version").fetchone()[0] == 2
+    finally:
+        conn.execute("DELETE FROM inference_job")
+        conn.execute("DELETE FROM env_profile WHERE env_profile_id=%s", (env_id,))
 
 
 def test_two_users_share_dataset(db_url, conn, actor_id):
@@ -221,3 +285,39 @@ def test_읽기_둘은_짝_있는_판만_큰_번호부터_주고_미정과_현�
     assert get_registration(db_url, first.ai_model_version_id) == items[1]
     assert get_registration(db_url, 99999) is None
     assert get_registration(db_url, trained) is None
+
+
+def test_같은_데이터셋에_같은_이름을_동시에_등록해도_이름이_부딪히지_않고_번호가_이어진다(db_url, conn, actor_id):
+    # ai_dataset 행 잠금을 쥔 채 둘을 들여보내 겹치게 한다 — 잠금이 풀리면 한 쪽씩 차례로 이름을 고른다
+    import threading
+    import time
+
+    first = _register(db_url, actor_id, aas_identifier="urn:test:aas:0", dataset=_dataset("a" * 64))
+    assert first.aid_version_label == "1.0"
+    results, errors = [], []
+
+    def run(n: int) -> None:
+        try:
+            results.append(_register(db_url, actor_id, aas_identifier=f"urn:test:aas:{n}", bundle_key=f"m/b{n}.zip",
+                                     aasx_key=f"m/m{n}.aasx", dataset=_dataset(str(n) * 64)))
+        except Exception as exc:  # 부딪히면 여기로 온다
+            errors.append(exc)
+
+    with psycopg.connect(db_url, connect_timeout=5) as holder:
+        holder.execute("SELECT 1 FROM ai_dataset WHERE ai_dataset_id=%s FOR UPDATE", (first.ai_dataset_id,))
+        workers = [threading.Thread(target=run, args=(n,)) for n in (1, 2)]
+        for w in workers:
+            w.start()
+        waiting, deadline = 0, time.monotonic() + 5
+        while waiting < 2 and time.monotonic() < deadline:  # 둘 다 잠금 앞에서 기다릴 때까지
+            waiting = conn.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
+            ).fetchone()[0]
+        assert waiting == 2, f"두 등록이 잠금 앞에서 겹치지 않았다(기다린 수 {waiting})"
+        holder.commit()  # 잠금을 푼다
+    for w in workers:
+        w.join(timeout=10)
+    assert not errors, errors
+    assert sorted(r.aid_version_label for r in results) == ["1.0 (2)", "1.0 (3)"]
+    assert [r[0] for r in conn.execute("SELECT version FROM dataset_version ORDER BY aid_version_id")][0] == "1.0"
+    assert conn.execute("SELECT count(DISTINCT version) FROM dataset_version").fetchone()[0] == 3

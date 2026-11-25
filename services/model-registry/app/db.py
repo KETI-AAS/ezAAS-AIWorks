@@ -1,5 +1,6 @@
 # 등록 행 쓰기. 한 트랜잭션에 모두 쓰고, 하나라도 실패하면 아무 행도 남기지 않는다.
 # 이 파일만 psycopg 를 가져온다. 메시지와 로그에는 접속 문자열도 행 내용도 싣지 않는다.
+import json
 import logging
 from dataclasses import dataclass
 
@@ -8,7 +9,7 @@ from psycopg.types.json import Jsonb
 
 from .audit import write_audit
 from .dataset import DatasetRows
-from .db_contract import contracts_before_write, put_contracts
+from .db_contract import CONTRACT_KEY, contracts_before_write, put_contracts
 from .errors import RegistrationError
 
 log = logging.getLogger("model-registry")
@@ -48,7 +49,7 @@ class RegisteredIds:
     ai_dataset_id: int | None = None  # 짝이 건 데이터셋(데이터셋이 없으면 미정 데이터셋)
     aid_version_id: int | None = None  # 데이터셋이 없으면 None
     dataset_reused: bool | None = None  # 같은 해시의 판을 다시 썼는가. 데이터셋이 없으면 None
-    aid_version_label: str | None = None  # DB 에 실제로 적힌 판 이름(같은 이름이면 `-<해시 12>` 가 붙는다)
+    aid_version_label: str | None = None  # DB 에 적힌 판 이름(AAS 글 그대로, 같은 이름이 이미 있을 때만 ` (2)` 가 붙는다. 재사용이면 그 판의 이름)
 
 
 def _upsert_object(conn: psycopg.Connection, ref: ObjectRef, actor_id: int) -> int:
@@ -118,14 +119,54 @@ def _optional_json(value: dict | None) -> Jsonb | None:
     return None if value is None else Jsonb(value)
 
 
+LABEL_KEY = "aas_version_label"  # metadata._registry 안: 판 이름이 부딪혀 바뀌었을 때만 AAS 가 준 원래 이름을 둔다
+
+
+def metadata_matches(stored: dict, incoming: dict) -> bool:
+    """저장된 판 metadata 가 이번 metadata 와 같은가. 학습 계약 열쇠와 `_registry.aas_version_label` 은 견주지 않는다.
+
+    이름이 바뀐 판은 `_registry` 에 원래 이름만 더 갖는다. 그것을 빼서 `_registry` 가 비면(이번 값에 `_registry` 가
+    없을 때) `_registry` 째로 뺀다. 이름이 안 바뀐 옛 행은 그대로 견준다.
+    """
+    cmp = {k: v for k, v in stored.items() if k != CONTRACT_KEY}
+    reg = cmp.get("_registry")
+    if isinstance(reg, dict) and LABEL_KEY in reg:
+        reg = {k: v for k, v in reg.items() if k != LABEL_KEY}
+        if reg or "_registry" in incoming:
+            cmp["_registry"] = reg
+        else:
+            del cmp["_registry"]
+    return cmp == incoming
+
+
+def as_stored(value):
+    """jsonb 로 적었다 읽은 꼴(튜플 → 목록 등). 저장된 칸과 견주기 전에 이번 값을 이 꼴로 맞춘다."""
+    return None if value is None else json.loads(json.dumps(value))
+
+
+def _free_label(taken: set[str], wanted: str) -> str:
+    """같은 데이터셋에 쓰인 이름과 안 부딪히면 그대로, 부딪히면 `<이름> (2)`, `(3)` … 첫 빈 것."""
+    if wanted not in taken:
+        return wanted
+    n = 2
+    while f"{wanted} ({n})" in taken:
+        n += 1
+    return f"{wanted} ({n})"
+
+
 def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows) -> tuple[int, int, bool, str]:
     """(ai_dataset_id, aid_version_id, 판을 다시 썼는가, 실제 판 이름). 데이터셋은 URI 로 찾고 없으면 만든다.
 
+    같은 해시에 다섯 jsonb 칸(labeled · size_information · metadata · contact_information · boundary_conditions)이
+    모두 같은 판이 있으면 그 판을 쓴다 — 판 행은 쓰지 않는다. 아니면 새 판을 더한다.
+    판 이름은 AAS 가 준 그대로다. 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` 을 붙이고,
+    원래 이름은 metadata._registry.aas_version_label 에 둔다.
     storage 는 늘 빈 값이다: Registry 는 데이터 파일을 갖지 않는다.
     """
+    # FOR UPDATE: 같은 데이터셋 등록을 줄 세운다. 판 이름 유일 조건이 있어서, 같은 이름을 동시에 등록하면 둘 다 같은 이름을 골라 부딪힌다
     row = conn.execute(
         "SELECT ai_dataset_id FROM ai_dataset WHERE product_aas_identifier=%s AND deleted_at IS NULL"
-        " ORDER BY ai_dataset_id LIMIT 1",
+        " ORDER BY ai_dataset_id LIMIT 1 FOR UPDATE",
         (rows.product_aas_identifier,),
     ).fetchone()
     if row:
@@ -136,37 +177,35 @@ def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows) -
             " VALUES (%s,%s,%s,%s) RETURNING ai_dataset_id",
             (rows.name, rows.task_type, rows.product_aas_identifier, actor_id),
         ).fetchone()[0]
-    values = (
-        _optional_json(rows.labeled),
-        Jsonb(rows.size_information),
-        Jsonb(rows.metadata),
-        _optional_json(rows.contact_information),
-        _optional_json(rows.boundary_conditions),
-    )
-    same = conn.execute(
-        "SELECT aid_version_id, version FROM dataset_version WHERE aid_id=%s AND content_hash=%s"
-        " ORDER BY aid_version_id LIMIT 1",
+    # 같은 해시 + 다섯 칸이 모두 같은 판. 가장 앞 번호를 쓴다
+    w_labeled, w_size, w_meta, w_contact, w_boundary = (as_stored(v) for v in (
+        rows.labeled, rows.size_information, rows.metadata, rows.contact_information, rows.boundary_conditions))
+    same = None
+    for vid, label, labeled, size, meta, contact, boundary in conn.execute(
+        "SELECT aid_version_id, version, labeled, size_information, metadata, contact_information,"
+        " boundary_conditions FROM dataset_version WHERE aid_id=%s AND content_hash=%s ORDER BY aid_version_id",
         (dataset_id, rows.content_hash),
-    ).fetchone()
-    keep = contracts_before_write(conn, dataset_id, same[0] if same else None)  # 메타를 덮기 전에 지킬 계약
+    ).fetchall():
+        if (labeled == w_labeled and size == w_size and contact == w_contact and boundary == w_boundary
+                and metadata_matches(meta, w_meta)):
+            same = (vid, label)
+            break
+    keep = contracts_before_write(conn, dataset_id, same[0] if same else None)  # 새 판 · 쓸 판에 옮길 계약
     if same:
-        version_id, reused, version = same[0], True, same[1]
-        conn.execute(
-            "UPDATE dataset_version SET labeled=%s, size_information=%s, metadata=%s,"
-            " contact_information=%s, boundary_conditions=%s WHERE aid_version_id=%s",
-            (*values, version_id),
-        )
+        version_id, reused, version = same[0], True, same[1]  # 판 행은 쓰지 않는다
     else:
-        version = rows.version
-        if conn.execute(
-            "SELECT 1 FROM dataset_version WHERE aid_id=%s AND version=%s", (dataset_id, version)
-        ).fetchone():
-            version = f"{version}-{rows.content_hash[:12]}"
+        taken = {r[0] for r in conn.execute("SELECT version FROM dataset_version WHERE aid_id=%s", (dataset_id,))}
+        version = _free_label(taken, rows.version)
+        metadata = rows.metadata
+        if version != rows.version:  # 이름이 바뀐 판만 원래 이름을 남긴다
+            reg = metadata.get("_registry")
+            metadata = {**metadata, "_registry": {**(reg if isinstance(reg, dict) else {}), LABEL_KEY: rows.version}}
         version_id, reused = conn.execute(
             "INSERT INTO dataset_version (aid_id, version, storage, content_hash, labeled, size_information,"
             " metadata, contact_information, boundary_conditions)"
             " VALUES (%s,%s,'',%s,%s,%s,%s,%s,%s) RETURNING aid_version_id",
-            (dataset_id, version, rows.content_hash, *values),
+            (dataset_id, version, rows.content_hash, _optional_json(rows.labeled), Jsonb(rows.size_information),
+             Jsonb(metadata), _optional_json(rows.contact_information), _optional_json(rows.boundary_conditions)),
         ).fetchone()[0], False
     if keep:
         put_contracts(conn, version_id, keep)
