@@ -5,7 +5,7 @@
 // hash of the item id so distributions look natural and filtering stays
 // consistent across renders.
 
-import { getDataset, type Dataset, type Model } from "./registry-data"
+import { dataTypes, getDataset, industries, taskTypes, type AssetPair, type Dataset, type Model } from "./registry-data"
 
 /* ------------------------------------------------------------------ */
 /* Deterministic helpers                                               */
@@ -301,4 +301,20 @@ export function modelStats(m: Model): { downloads: number; usage: number; likes:
 
 export function modelDate(m: Model): string {
   return m.versions?.[0]?.date ?? ""
+}
+
+/* ------------------------------------------------------------------ */
+/* Pair facets                                                         */
+/* ------------------------------------------------------------------ */
+
+// 짝 목록의 왼쪽 필터(0143): 예전 위쪽 드롭다운 셋(산업 분야 · 데이터 유형 · AI Task)과 같은 칸 · 같은 선택지다.
+export const pairFilterGroups = [
+  { id: "industry", label: "산업 분야", options: industries },
+  { id: "dataType", label: "데이터 유형", options: dataTypes },
+  { id: "task", label: "AI Task", options: taskTypes },
+] as const
+
+/** Facet values for an asset pair, keyed by filter group id. */
+export function pairFacetValues(p: AssetPair): Record<string, string[]> {
+  return { industry: [p.model.industry], dataType: [p.model.dataType], task: [p.task] }
 }

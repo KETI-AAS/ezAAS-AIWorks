@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 
 import { MockBanner, MODEL_SAMPLE_TEXT } from "@/components/mock-banner"
+import { BrowseTabs } from "@/components/registry/browse-tabs"
 import { ModelExplorer } from "@/components/registry/model-explorer"
 import { CatalogNotice, RegisteredModels, SampleHeading } from "@/components/registry/registered-models"
 import { listCatalogModels } from "@/lib/registry/catalog"
@@ -17,6 +18,7 @@ export default async function ModelsPage() {
   const catalog = await listCatalogModels()
   return (
     <>
+      <BrowseTabs active="models" />
       <RegisteredModels />
       <SampleHeading />
       <MockBanner>{MODEL_SAMPLE_TEXT}</MockBanner>

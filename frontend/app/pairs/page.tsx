@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 
 import { MockBanner, PAIR_SAMPLE_TEXT } from "@/components/mock-banner"
+import { BrowseTabs } from "@/components/registry/browse-tabs"
 import { PairsExplorer } from "@/components/pairs/pairs-explorer"
 import { CatalogNotice, RegisteredPairs, SampleHeading } from "@/components/registry/registered-models"
 import { listCatalogDatasets, listCatalogModels, listCatalogPairs } from "@/lib/registry/catalog"
@@ -19,6 +20,7 @@ export default async function PairsPage() {
   const failed = [pairs, models, datasets].find((r) => r.kind !== "ok")
   return (
     <>
+      <BrowseTabs active="pairs" />
       <RegisteredPairs />
       <SampleHeading />
       <MockBanner>{PAIR_SAMPLE_TEXT}</MockBanner>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 
 import { DATASET_SAMPLE_TEXT, MockBanner } from "@/components/mock-banner"
+import { BrowseTabs } from "@/components/registry/browse-tabs"
 import { DatasetExplorer } from "@/components/registry/dataset-explorer"
 import { CatalogNotice, RegisteredDatasets, SampleHeading } from "@/components/registry/registered-models"
 import { listCatalogDatasets } from "@/lib/registry/catalog"
@@ -16,6 +17,7 @@ export default async function DatasetsPage() {
   const catalog = await listCatalogDatasets()
   return (
     <>
+      <BrowseTabs active="datasets" />
       <RegisteredDatasets />
       <SampleHeading />
       <MockBanner>{DATASET_SAMPLE_TEXT}</MockBanner>
