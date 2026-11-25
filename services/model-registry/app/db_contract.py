@@ -91,7 +91,7 @@ def _contracts_of(conn: psycopg.Connection, version_id: int | None) -> dict:
 
 
 def contracts_before_write(conn: psycopg.Connection, dataset_id: int, reuse_version_id: int | None) -> dict | None:
-    """판 다시 쓰기 · 새 판 넣기 전에 지킬 계약 사전. 다시 쓸 판의 것 ∪ 지금 현재 판의 것(현재 판이 이김)."""
+    """새 판 넣기 · 판 다시 쓰기(같은 판 쓰기) 전에 지킬 계약 사전. 쓸 판의 것 ∪ 지금 현재 판의 것(현재 판이 이김)."""
     cur = conn.execute(
         "SELECT current_dataset_version_id FROM ai_dataset WHERE ai_dataset_id=%s", (dataset_id,)
     ).fetchone()
@@ -100,8 +100,9 @@ def contracts_before_write(conn: psycopg.Connection, dataset_id: int, reuse_vers
 
 
 def put_contracts(conn: psycopg.Connection, aid_version_id: int, contracts: dict) -> None:
-    """판 행 하나의 예약 열쇠를 contracts 로 둔다(다른 열쇠는 그대로). 같은 트랜잭션 안에서 부른다."""
+    """판 행 하나의 예약 열쇠를 contracts 로 둔다(다른 열쇠는 그대로). 같은 값이면 쓰지 않는다. 같은 트랜잭션 안에서 부른다."""
     conn.execute(
-        "UPDATE dataset_version SET metadata = jsonb_set(metadata, %s::text[], %s::jsonb) WHERE aid_version_id=%s",
-        ([CONTRACT_KEY], Jsonb(contracts), aid_version_id),
+        "UPDATE dataset_version SET metadata = jsonb_set(metadata, %s::text[], %s::jsonb)"
+        " WHERE aid_version_id=%s AND metadata -> %s::text IS DISTINCT FROM %s::jsonb",
+        ([CONTRACT_KEY], Jsonb(contracts), aid_version_id, CONTRACT_KEY, Jsonb(contracts)),
     )

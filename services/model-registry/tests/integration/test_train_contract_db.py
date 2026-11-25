@@ -79,6 +79,27 @@ def test_같은_주소에_다른_해시로_등록하면_앞_계약이_새_현재
     assert meta[KEY] == {str(a.ai_model_version_id): FORM}
 
 
+def test_같은_판을_다시_쓸_때_판_칸은_그대로이고_계약만_현재_판_것까지_합쳐진다(db_url, conn, actor_id):
+    a = _register(db_url, actor_id, aas_identifier="urn:test:aas:a", dataset=_ds("c" * 64))  # 판 1
+    assert write_train_contract(db_url, a.ai_model_version_id, FORM) == "written"
+    b = _register(db_url, actor_id, aas_identifier="urn:test:aas:b", dataset=_ds("d" * 64))  # 판 2 = 현재 판, a 계약이 옮겨 옴
+    assert b.aid_version_id != a.aid_version_id
+    form_b = {**FORM, "target": "z"}
+    assert write_train_contract(db_url, b.ai_model_version_id, form_b) == "written"
+    cols = "labeled, size_information, contact_information, boundary_conditions, version, content_hash"
+    before_cols = conn.execute(f"SELECT {cols} FROM dataset_version WHERE aid_version_id=%s", (a.aid_version_id,)).fetchone()
+    before_meta = _meta(conn, a.aid_version_id)
+    assert set(before_meta[KEY]) == {str(a.ai_model_version_id)}  # 판 1 에는 아직 a 계약만
+    c = _register(db_url, actor_id, aas_identifier="urn:test:aas:c", dataset=_ds("c" * 64))  # 판 1 과 같은 해시 · 같은 칸
+    assert (c.aid_version_id, c.dataset_reused) == (a.aid_version_id, True)
+    after_cols = conn.execute(f"SELECT {cols} FROM dataset_version WHERE aid_version_id=%s", (a.aid_version_id,)).fetchone()
+    assert after_cols == before_cols  # 판 칸은 그대로
+    after_meta = _meta(conn, a.aid_version_id)
+    assert {k: v for k, v in after_meta.items() if k != KEY} == {k: v for k, v in before_meta.items() if k != KEY}
+    assert after_meta[KEY] == {str(a.ai_model_version_id): FORM, str(b.ai_model_version_id): form_b}  # 계약 예외 쓰기는 일어났다
+    assert _current_meta(conn, c)[0] == a.aid_version_id
+
+
 def test_미정_데이터셋_판은_no_dataset(db_url, actor_id):
     ids = _register(db_url, actor_id)
     assert write_train_contract(db_url, ids.ai_model_version_id, FORM) == "no_dataset"
