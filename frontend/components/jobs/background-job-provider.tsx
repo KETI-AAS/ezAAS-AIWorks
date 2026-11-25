@@ -16,6 +16,7 @@ import {
   type JobStatus,
   type JobType,
   describeJob,
+  stampOf,
 } from "@/lib/background-jobs"
 import { useEngineJobs } from "@/components/jobs/use-engine-jobs"
 import { useInferenceTracker, type TrackedInference } from "@/components/jobs/use-inference-tracker"
@@ -26,6 +27,8 @@ type JobInput = {
   status: JobStatus
   title: string
   href?: string
+  /** 엔진이 준 잡 시각(epoch ms). 없으면 받은 때를 쓴다. */
+  at?: number
 }
 
 type BackgroundJobContextValue = {
@@ -60,9 +63,10 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
     const previous = prevStatus.current.get(input.id)
     const settledNow = previous === "running" && input.status !== "running"
 
+    const { at, ...rest } = input
     setJobs((current) => {
       const next = current.filter((job) => job.id !== input.id)
-      next.unshift({ ...input, updatedAt: now })
+      next.unshift({ ...rest, updatedAt: stampOf(at, now) })
       return next
     })
 

@@ -40,6 +40,11 @@ export function describeJob(job: Pick<BackgroundJob, "type" | "status">): string
   }
 }
 
+/** 줄에 찍을 시각: 올린 쪽이 시각(at)을 줬으면 그것, 아니면(없음 · 날짜 아님) 받은 때. */
+export function stampOf(at: number | undefined, received: number): number {
+  return typeof at === "number" && Number.isFinite(at) ? at : received
+}
+
 /** Compact Korean relative-time formatter. */
 export function formatRelativeTime(from: number, now: number = Date.now()): string {
   const diff = Math.max(0, now - from)

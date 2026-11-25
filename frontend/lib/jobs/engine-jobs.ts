@@ -9,6 +9,8 @@ export type EngineJobInput = {
   status: JobStatus
   title: string
   href?: string
+  /** 엔진이 준 이 잡의 시각(epoch ms). 읽을 수 없으면 없음 — 그때는 화면이 받은 때를 쓴다. */
+  at?: number
 }
 
 // 종이 따라가는 최근 목록의 길이. 엔진의 오래된 잡 전부를 종에 쏟지 않는다.
@@ -86,17 +88,32 @@ export function shouldShow(item: JobListItem, known: boolean, now: number): bool
   return Number.isFinite(at) && now - at <= RECENT_MS
 }
 
+// 종 줄에 보일 시각: 끝난 잡은 끝난 때(없으면 시작, 없으면 만든 때), 진행 중이면 시작한 때(없으면 만든 때).
+// 읽을 수 없는 값(빈 값 · 날짜가 아닌 글)은 건너뛰고 다음 후보를 본다. 모두 없으면 undefined.
+export function engineTimeOf(item: Pick<JobListItem, "status" | "created_at" | "started_at" | "finished_at">): number | undefined {
+  const terminal = statusOfEngine(item.status) !== "running"
+  const candidates = terminal ? [item.finished_at, item.started_at, item.created_at] : [item.started_at, item.created_at]
+  for (const c of candidates) {
+    if (typeof c !== "string" || c === "") continue
+    const t = Date.parse(c)
+    if (Number.isFinite(t)) return t
+  }
+  return undefined
+}
+
 // 엔진 잡 한 줄 → 종 항목. 올리지 않을 줄(모르는 종류 · 모르는 상태 · 오래된 끝난 잡)은 null.
 export function toEngineJobInput(item: JobListItem, known: boolean, now: number): EngineJobInput | null {
   const type = TYPE_OF[item.kind]
   const status = statusOfEngine(item.status)
   if (!type || status === null || !shouldShow(item, known, now)) return null
   const href = hrefOfEngineJob(item)
+  const at = engineTimeOf(item)
   return {
     id: engineJobKey(item),
     type,
     status,
     title: titleOfEngineJob(item),
     ...(href ? { href } : {}),
+    ...(at !== undefined ? { at } : {}),
   }
 }

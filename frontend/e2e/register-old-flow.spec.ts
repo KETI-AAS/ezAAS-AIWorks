@@ -313,6 +313,60 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스
   await expect(page.getByTestId("inference-class-values-origin")).toHaveText("회귀 모델은 클래스 값이 없습니다")
 })
 
+// AAS 가 입력 종류 · 출력 이름을 엔진이 읽는 꼴로 이미 갖고 있는 구조: 이름판 Inputs / KindOfInput · Outputs / Dimension1 / Result, 데이터셋 Metadata / TargetVariable.
+const coll = (idShort: string, ...value: unknown[]) => ({ modelType: "SubmodelElementCollection", idShort, value })
+const PREFILLED = {
+  ...STRUCTURE,
+  submodels: [
+    { modelType: "Submodel", id: "urn:e2e:sm:ds", idShort: "AIDatasetForManufacturing", submodelElements: [coll("Metadata", prop("TargetVariable", "label"))] },
+    {
+      modelType: "Submodel",
+      id: "urn:e2e:sm:model",
+      idShort: "AIModelNameplateForManufacturing",
+      submodelElements: [coll("Inputs", prop("KindOfInput", "tabular")), coll("Outputs", coll("Dimension1", prop("Result", "label;prob_P")))],
+    },
+  ],
+}
+
+// (가짜 응답) AAS 에서 가져온 입력 종류 · 출력 이름은 읽기만(엔진이 AAS 값을 먼저 읽는다), 출력 대상 · 문제 종류 · 클래스 값은 그대로 고칠 수 있다.
+// 비어 있는 칸(이 구조에 없는 문제 종류 · 클래스 값, 그리고 AAS 값이 없는 구조의 입력 종류 · 출력 이름)은 적을 수 있다.
+test("(가짜 응답) 옛 흐름: AAS 에서 가져온 입력 종류 · 출력 이름은 꺼져 있고, 빈 칸은 적을 수 있다", async ({ page }) => {
+  await importHub(page, PREFILLED)
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
+  await page.getByRole("button", { name: "이전", exact: true }).click() // 3 단계에서 2 단계 Model 정보로 돌아간다
+  await page.getByRole("button", { name: /^Model 정보/ }).click()
+
+  await expect(page.getByTestId("inference-modality")).toBeDisabled()
+  await expect(page.getByTestId("inference-modality-origin")).toContainText("AAS 에서 가져옴")
+  await expect(page.getByTestId("inference-names")).toBeDisabled()
+  await expect(page.getByTestId("inference-names")).toHaveValue("label;prob_P")
+  await expect(page.getByTestId("inference-names-origin")).toContainText("AAS 에서 가져옴")
+  await expect(page.getByTestId("inference-modality-locked")).toBeVisible()
+  // 화면 값이 이기는 칸은 그대로 고칠 수 있다
+  await expect(page.getByTestId("inference-target")).toBeEnabled()
+  await expect(page.getByTestId("inference-problem")).toBeEnabled()
+  // 문제 종류 · 클래스 값은 이 구조에 없어 비어 있고, 적으면 받는다
+  await page.getByTestId("inference-problem").click()
+  await page.getByRole("option", { name: /분류/ }).click()
+  await page.getByTestId("inference-class-values").fill("O;P")
+  await expect(page.getByTestId("inference-class-values")).toHaveValue("O;P")
+})
+
+test("(가짜 응답) 옛 흐름: AAS 에 값이 없으면 입력 종류 · 출력 이름이 켜져 있어 적을 수 있다", async ({ page }) => {
+  await importHub(page) // STRUCTURE 에는 추론 칸 값이 없다
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
+  await page.getByRole("button", { name: "이전", exact: true }).click() // 3 단계에서 2 단계 Model 정보로 돌아간다
+  await page.getByRole("button", { name: /^Model 정보/ }).click()
+
+  await expect(page.getByTestId("inference-modality")).toBeEnabled()
+  await expect(page.getByTestId("inference-names")).toBeEnabled()
+  await page.getByTestId("inference-names").fill("label;prob_P")
+  await expect(page.getByTestId("inference-names")).toHaveValue("label;prob_P")
+  await expect(page.getByTestId("inference-names-origin")).toHaveText("직접 입력")
+})
+
 // 서비스가 준 AAS 구조는 1 단계가 옛 트리 뷰어로 그리고 2 단계 칸도 그 구조에서 채운다(서버 응답을 흉내 낸 시험). 진짜 허브 줄로 트리가 보이는지는 register-old-flow-real.spec.ts.
 test("(가짜 응답) 옛 흐름 1 단계: 서비스가 준 AAS 구조가 옛 트리 뷰어로 보이고 펼쳐지며, 2 단계 칸은 그 구조에서 채워진다", async ({ page }) => {
   await importHub(page)

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest"
 
 import type { JobListItem } from "@/lib/de/client"
-import { engineJobKey, hrefOfEngineJob, statusOfEngine, titleOfEngineJob, toEngineJobInput } from "@/lib/jobs/engine-jobs"
+import { formatRelativeTime, stampOf } from "@/lib/background-jobs"
+import { engineJobKey, engineTimeOf, hrefOfEngineJob, statusOfEngine, titleOfEngineJob, toEngineJobInput } from "@/lib/jobs/engine-jobs"
 
 const NOW = Date.parse("2026-11-23T12:00:00Z")
 const job = (o: Partial<JobListItem>): JobListItem => ({
@@ -67,4 +68,48 @@ test("끝난 시각을 읽을 수 없으면 처음부터는 올리지 않고, �
 test("모르는 종류 · 모르는 상태는 올리지 않는다", () => {
   expect(toEngineJobInput(job({ kind: "other" }), false, NOW)).toBeNull()
   expect(toEngineJobInput(job({ status: "weird" }), false, NOW)).toBeNull()
+})
+
+// 종 줄이 찍는 글 — 올릴 때 stampOf(at, 받은 때) 로 정한 시각을 formatRelativeTime 에 준다(provider · bell 과 같은 길).
+const labelOf = (item: JobListItem, now: number, received: number) => {
+  const input = toEngineJobInput(item, true, now)
+  return formatRelativeTime(stampOf(input?.at, received), now)
+}
+
+test("종 시각: 50분 전에 끝난 학습은 받은 때가 지금이어도 「50분 전」 이다", () => {
+  const item = job({ kind: "train", status: "succeeded", finished_at: "2026-11-23T11:10:00Z", started_at: "2026-11-23T10:00:00Z" })
+  expect(toEngineJobInput(item, false, NOW)?.at).toBe(Date.parse("2026-11-23T11:10:00Z"))
+  expect(labelOf(item, NOW, NOW)).toBe("50분 전")
+})
+
+test("종 시각: 진행 중이면 시작한 때, 시작 전이면 만든 때, 끝난 잡은 끝난 때 → 시작 → 만든 때 순", () => {
+  const running = job({ status: "running", started_at: "2026-11-23T11:20:00Z", created_at: "2026-11-23T11:00:00Z" })
+  expect(engineTimeOf(running)).toBe(Date.parse("2026-11-23T11:20:00Z"))
+  expect(labelOf(running, NOW, NOW)).toBe("40분 전")
+  expect(engineTimeOf(job({ status: "queued", started_at: null, created_at: "2026-11-23T11:00:00Z" }))).toBe(Date.parse("2026-11-23T11:00:00Z"))
+  expect(engineTimeOf(job({ status: "failed", finished_at: null, started_at: "2026-11-23T11:30:00Z" }))).toBe(Date.parse("2026-11-23T11:30:00Z"))
+  expect(engineTimeOf(job({ status: "failed", finished_at: null, started_at: null, created_at: "2026-11-23T11:40:00Z" }))).toBe(Date.parse("2026-11-23T11:40:00Z"))
+})
+
+test("종 시각: 시각이 없거나 날짜가 아니면 죽지 않고 받은 때로 돌아간다(NaN 글 없음)", () => {
+  const none = job({ status: "running", created_at: null, started_at: null })
+  expect(engineTimeOf(none)).toBeUndefined()
+  expect(toEngineJobInput(none, false, NOW)).not.toHaveProperty("at")
+  expect(labelOf(none, NOW, NOW)).toBe("방금 전")
+  const bad = job({ status: "succeeded", finished_at: "not-a-date", started_at: "", created_at: "2026-11-23T11:40:00Z" })
+  expect(engineTimeOf(bad)).toBe(Date.parse("2026-11-23T11:40:00Z"))
+  expect(engineTimeOf(job({ status: "succeeded", finished_at: "x", started_at: "y", created_at: "z" }))).toBeUndefined()
+  expect(stampOf(Number.NaN, 123)).toBe(123)
+  expect(stampOf(undefined, 123)).toBe(123)
+  expect(labelOf(job({ status: "succeeded", finished_at: "x", started_at: "y", created_at: "z" }), NOW, NOW)).not.toContain("NaN")
+})
+
+test("종 시각: 같은 줄이 주기마다 다시 와도 시각은 그대로다(받는 때가 달라져도)", () => {
+  const item = job({ kind: "train", status: "succeeded", finished_at: "2026-11-23T11:10:00Z" })
+  const first = toEngineJobInput(item, true, NOW)
+  const later = toEngineJobInput(item, true, NOW + 5000)
+  const muchLater = toEngineJobInput(item, true, NOW + 60_000)
+  expect(later?.at).toBe(first?.at)
+  expect(muchLater?.at).toBe(first?.at)
+  expect(stampOf(first?.at, NOW)).toBe(stampOf(muchLater?.at, NOW + 60_000))
 })

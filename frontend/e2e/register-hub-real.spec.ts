@@ -6,9 +6,10 @@ import { fillSteps } from "./old-flow-steps"
 // 필요한 것: 화면 서버(E2E_BASE_URL) · 등록 서비스(REGISTRY_MODEL_REGISTRY_URL · REGISTRY_DB_URL 이 hub_ 표가 든 DB 를 가리킴 · 읽기만 한다) · DE_DEV_ACTOR_USER_ID.
 // 보는 것: 목록 · 동기화 줄 · 찾기 · 가져오기 → 옛 트리 → 추출 → 「등록」이 켜짐(허브 키로 갈 준비).
 // 못 보는 것: 등록 쓰기(누르지 않는다 — 누르면 서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 진짜로 등록하므로). 등록까지 가는 판은 register-old-flow-real.spec.ts · upload-to-inference.spec.ts(시험 스택에 넣은 줄).
-// 선택: E2E_HUB_TOTAL(지워지지 않은 인스턴스 수를 알면 그 수와 맞대본다) · E2E_HUB_QUERY(찾기 글, 기본 himold).
+// 필수: E2E_HUB_QUERY(찾기 글 — 없으면 건너뛴다. 실제 Hub 인스턴스 이름은 리포에 두지 않는다). 선택: E2E_HUB_TOTAL(지워지지 않은 인스턴스 수를 알면 그 수와 맞대본다).
 
 test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → 추출 → 등록 단추가 켜진다(누르지 않는다)", async ({ page }) => {
+  test.skip(!process.env.E2E_HUB_QUERY?.trim(), "E2E_HUB_QUERY 를 주면 돕니다 — 실제 Hub 인스턴스 이름은 리포에 두지 않음")
   await page.goto("/register")
 
   // 진짜 목록: 줄이 뜨고 동기화 기준 시각이 있으며 견본은 없다
@@ -23,7 +24,7 @@ test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → �
   expect(await rows.count()).toBe(20)
 
   // 찾기: 줄 수가 줄고 모든 줄이 찾은 글을 이름 · 식별자 어디엔가 담는다
-  const query = process.env.E2E_HUB_QUERY ?? "himold"
+  const query = process.env.E2E_HUB_QUERY!.trim()
   await page.getByLabel("허브 인스턴스 찾기").fill(query)
   await page.getByTestId("hub-search").click()
   await expect.poll(pagerTotal).toBeLessThan(total)
