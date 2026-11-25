@@ -1133,7 +1133,12 @@ export function RegisterWorkflow() {
                             })
                           }}
                         >
-                          <SelectTrigger className="h-11 w-full rounded-lg"><SelectValue /></SelectTrigger>
+                          <SelectTrigger className="h-11 w-full rounded-lg">
+                            {/* 고른 값의 이름을 보인다(목록을 열기 전에도 「package」 같은 값 글자가 아니라 「모델 패키지」) */}
+                            <SelectValue>
+                              {(v: string | null) => modelAssetOptions.find((o) => o.value === v)?.label ?? ""}
+                            </SelectValue>
+                          </SelectTrigger>
                           <SelectContent>
                             {modelAssetOptions.map((option) => (
                               <SelectItem key={option.value} value={option.value}>
