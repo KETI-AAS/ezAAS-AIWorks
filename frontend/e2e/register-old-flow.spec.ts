@@ -1,7 +1,7 @@
 import { expect, test, type Route } from "@playwright/test"
 import type { Page } from "@playwright/test"
 
-import { fillSteps } from "./old-flow-steps"
+import { expandNode, fillSteps } from "./old-flow-steps"
 
 // /register 는 옛 세 단계 흐름(허브 목록에서 AAS 고르기 → 추출 · 입력 → 등록 확인)이다. 파일 올리기 길은 없다(카드 0135).
 // 허브 목록은 등록 서비스가 서버2 에 동기화된 Hub 표를 읽어 준 진짜 목록이고(hub-instances 중계), 허브 인스턴스는 키(X-Hub-Instance-Key)로만 등록한다.
@@ -124,6 +124,8 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   await page.getByTestId("hub-row").first().getByRole("button", { name: /가져오기/ }).click()
   await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toBeVisible()
   await expect(page.getByText("AAS Hierarchy")).toBeVisible()
+  await expect(page.getByText("StructShell", { exact: true })).toHaveCount(0) // 트리는 닫힌 채 시작한다(0137)
+  await expandNode(page, "AAS Environment")
   await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
   await expect(page.getByTestId("hub-notice")).toContainText("서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록합니다")
   await expect(page.getByTestId("sample-notice")).toHaveCount(0)
@@ -315,22 +317,35 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스
 test("(가짜 응답) 옛 흐름 1 단계: 서비스가 준 AAS 구조가 옛 트리 뷰어로 보이고 펼쳐지며, 2 단계 칸은 그 구조에서 채워진다", async ({ page }) => {
   await importHub(page)
 
-  // 옛 트리 뷰어(9월 모양): 제목 · 계층 · 환경 → 셸 → 서브모델
+  // 옛 트리 뷰어(9월 모양): 제목 · 뿌리 줄. 처음엔 모든 마디가 닫혀 뿌리만 보인다(0137)
   await expect(page.getByText("AAS Hierarchy")).toBeVisible()
   await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
+  await expect(page.getByText("StructShell", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("AIDataset", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("AIModelNameplate", { exact: true })).toHaveCount(0)
+
+  // 뿌리를 누르면 한 단: 셸만 보인다(서브모델은 아직 닫힘)
+  await expandNode(page, "AAS Environment")
   await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
+  await expect(page.getByText("AIModelNameplate", { exact: true })).toHaveCount(0)
+  // 셸을 누르면 서브모델이 보인다 · 속성은 아직 닫힘
+  await expandNode(page, "StructShell")
   await expect(page.getByText("AIDataset", { exact: true }).first()).toBeVisible()
   await expect(page.getByText("AIModelNameplate", { exact: true }).first()).toBeVisible()
-
-  // 펼치기: 서브모델을 펼치면 속성이 보인다
   await expect(page.getByText("Framework", { exact: true })).toHaveCount(0)
+  // 펼치기: 서브모델을 펼치면 속성이 보이고, 다른 서브모델은 닫힌 채다
+  await expandNode(page, "AIModelNameplate")
+  await expect(page.getByText("Framework", { exact: true })).toBeVisible()
+  await expect(page.getByText("DatasetName", { exact: true })).toHaveCount(0)
+  // 다시 누르면 접힌다 · 다른 마디(셸)는 열린 채
   await page
     .getByText("AIModelNameplate", { exact: true })
     .first()
     .locator("xpath=ancestor::div[contains(@class,'group')][1]")
-    .getByRole("button", { name: "펼치기" })
+    .getByRole("button", { name: "접기" })
     .click()
-  await expect(page.getByText("Framework", { exact: true })).toBeVisible()
+  await expect(page.getByText("Framework", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("AIDataset", { exact: true }).first()).toBeVisible()
 
   // 2 단계: 데이터셋 버전은 구조의 「5.0」
   await page.getByRole("button", { name: "다음", exact: true }).click()

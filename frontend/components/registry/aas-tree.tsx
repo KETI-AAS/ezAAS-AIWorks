@@ -18,7 +18,6 @@ export function AasTree({
       <AasTreeNode
         node={root}
         depth={0}
-        defaultOpen
         selectedId={selectedId}
         onSelect={onSelect}
       />
