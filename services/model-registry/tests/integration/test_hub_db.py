@@ -38,7 +38,7 @@ def _sub(conn, key, sub_key, capa, missing=None, body=None):
 def hub(conn):
     conn.execute("TRUNCATE hub_aas_instance, hub_aas_instance_submodel, hub_sync_state RESTART IDENTITY")
     _put(conn, 1, "Delta Robot", updated="2026-11-01T00:00:00Z")
-    _put(conn, 2, "Himold 100%_CNC", updated="2026-11-12T00:00:00Z")
+    _put(conn, 2, "Sample 100%_CNC", updated="2026-11-12T00:00:00Z")
     _put(conn, 3, "Old Gone", deleted="Y", updated="2026-11-13T00:00:00Z")
     _sub(conn, 1, 11, "AID")
     _sub(conn, 1, 12, "AIMN")
