@@ -75,13 +75,21 @@ async function pickHubRow(page: Page) {
 async function pressRegister(page: Page) {
   const final = page.getByTestId("register-final")
   await expect(final).toBeEnabled()
-  const res = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/model-registrations" && r.request().method() === "POST", {
-    timeout: 120_000,
+  // 등록이 끝나면 화면이 주소를 옮겨 응답 몸통이 버려진다 — 길에서 받아 두고(route.fetch) 그대로 넘긴다(리뷰 11-25 짚음)
+  let got: { status: number; hubKey: string | undefined; body: unknown } | null = null
+  const path = "**/api/model-registrations"
+  await page.route(path, async (route) => {
+    if (route.request().method() !== "POST") return route.continue()
+    const resp = await route.fetch({ timeout: 120_000 })
+    got = { status: resp.status(), hubKey: route.request().headers()["x-hub-instance-key"], body: await resp.json() }
+    await route.fulfill({ response: resp })
   })
   await final.click()
-  const r = await res
-  expect(r.request().headers()["x-hub-instance-key"]).toBe(need("E2E_HUB_KEY"))
-  return r
+  await expect.poll(() => got !== null, { timeout: 120_000 }).toBe(true)
+  await page.unroute(path)
+  const seen = got as unknown as { status: number; hubKey: string | undefined; body: unknown }
+  expect(seen.hubKey).toBe(need("E2E_HUB_KEY"))
+  return { status: () => seen.status, json: async () => seen.body }
 }
 
 test("가짜 Hub: 허브 목록의 줄을 등록하면 서비스가 Hub 에서 첨부 든 AASX 를 받아 그대로 저장하고 결과에 「Hub 에서 받음」", async ({ page, request }) => {
@@ -125,7 +133,7 @@ test("가짜 Hub: 허브 목록의 줄을 등록하면 서비스가 Hub 에서 �
   await expect(page.getByTestId("reg-error")).toHaveCount(0)
   await expect(result).toContainText("등록했습니다")
   await expect(page.getByTestId("aasx-source")).toContainText("Hub 에서 받음")
-  const v = (await result.locator("div", { has: page.getByText("모델 판 번호", { exact: true }) }).last().locator("dd").first().innerText()).trim()
+  const v = (await result.locator("div", { has: page.getByText("모델 버전 번호", { exact: true }) }).last().locator("dd").first().innerText()).trim()
   expect(v).toMatch(/^\d+$/)
   versionSeen = v
 
