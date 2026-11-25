@@ -91,7 +91,7 @@ def read_facts(path: str) -> dict:
     # basyx 는 읽지 못한 객체를 ERROR 로그에 통째로(셸 id · 값 포함) 찍는다 — 이 스크립트는 셈만 내므로 basyx 로그를 끈다
     import logging
 
-    logging.getLogger("basyx").disabled = True
+    logging.getLogger("basyx").setLevel(logging.CRITICAL + 1)  # 자식 로거(basyx.aas.adapter…)까지 막는다 — disabled 는 자식에 안 먹음
     try:
         objects, files = model.DictObjectStore(), basyx_aasx.DictSupplementaryFileContainer()
         with basyx_aasx.AASXReader(path) as reader:
