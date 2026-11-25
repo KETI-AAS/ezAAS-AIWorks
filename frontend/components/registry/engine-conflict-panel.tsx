@@ -49,8 +49,12 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
   const [phase, setPhase] = useState<Phase>("idle")
   const [message, setMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FixField, string>>>({})
-  const [justSaved, setJustSaved] = useState<SavedOverride[] | null>(null)
-  const saved = useMemo(() => justSaved ?? parseOverrides(savedOverrides), [justSaved, savedOverrides])
+  // 방금 저장한 칸은 서버가 새로 읽은 고친 칸(savedOverrides 가 다른 값으로 바뀜)이 올 때까지 이 목록으로 보인다
+  const [justSaved, setJustSaved] = useState<{ base: unknown; list: SavedOverride[] } | null>(null)
+  const saved = useMemo(
+    () => (justSaved && justSaved.base === savedOverrides ? justSaved.list : parseOverrides(savedOverrides)),
+    [justSaved, savedOverrides],
+  )
 
   const load = useCallback(async () => {
     const r = await getModelVersion(versionId)
@@ -98,11 +102,12 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
       setPhase("failed")
       return setMessage(`저장하지 못했다 — ${s.error.message} (${s.error.code})`)
     }
-    setJustSaved(
-      plan.fix
+    setJustSaved({
+      base: savedOverrides,
+      list: plan.fix
         .filter((f) => f.field in body.fields)
         .map((f) => ({ field: f.field, value: body.fields[f.field], aasValue: f.aasText, conflict: f.conflictKey, actor: null, at: new Date().toISOString() })),
-    )
+    })
     setPhase("preparing")
     const p = await retryPrepare(versionId)
     if (!p.ok) {
@@ -117,7 +122,6 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
     } else {
       setPhase("idle")
     }
-    setJustSaved(null)
     await load()
     router.refresh() // 서버가 읽은 고친 칸(출처 줄) · 추론 가능 배지를 새로 읽는다
   }
