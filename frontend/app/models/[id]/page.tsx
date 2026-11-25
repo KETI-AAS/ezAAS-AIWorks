@@ -55,6 +55,7 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
         inference={inference}
         dataset={ds?.kind === "ok" ? toDataset(ds.data) : undefined}
         aas={env ? { env, versionLabel: d.pair?.aas_version_label ?? null } : null}
+        registered={{ versionId, overrides: d.overrides }}
       />
     </>
   )

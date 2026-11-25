@@ -44,7 +44,9 @@ export type CatalogEnvironment = {
   environment: unknown | null
   environment_omitted?: string
 }
-export type CatalogModelDetail = CatalogModel & CatalogEnvironment & { versions: CatalogModelVersion[]; pairs: CatalogPairLine[] }
+// overrides: 처음 등록한 판의 details._registry.overrides — 엔진이 어긋남을 찾은 칸을 사람이 고친 값(0152). 없으면 빈 사전.
+export type CatalogModelDetail = CatalogModel &
+  CatalogEnvironment & { versions: CatalogModelVersion[]; pairs: CatalogPairLine[]; overrides: Record<string, unknown> }
 
 export type CatalogDataset = {
   ai_dataset_id: number
