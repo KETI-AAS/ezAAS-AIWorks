@@ -58,6 +58,9 @@ class Deps:
     catalog_dataset: Callable[[int], dict | None] | None = None
     catalog_pairs: Callable[[int], list[dict]] | None = None
     catalog_pair: Callable[[int], dict | None] | None = None
+    # 어긋남 칸 고치기(overrides) — 주인 읽기 · 고침 쓰기(db_overrides)
+    registration_owner: Callable[[int], int | None] | None = None
+    write_overrides: Callable[[int, dict, int], str] | None = None
 
 
 @dataclass(frozen=True)
