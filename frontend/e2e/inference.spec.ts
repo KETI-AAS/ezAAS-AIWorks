@@ -181,7 +181,7 @@ test("(가짜 응답) 이미 실패한 모델의 화면을 새로 열어도 상�
   await page.goto(PAGE)
   const status = page.getByTestId("serving-status")
   await expect(status).toHaveAttribute("data-state", "failed")
-  await expect(status).toContainText("사라졌다")
+  await expect(status).toContainText("사라졌습니다")
 })
 
 test("(가짜 응답) 202 로 잡이 시작되면 진행 숫자가 보이고, 끝나면 결과 표가 나온다", async ({ page }) => {
@@ -230,7 +230,7 @@ test("(가짜 응답) 202 로 잡이 시작되면 진행 숫자가 보이고, �
   const progress = page.getByTestId("job-progress")
   await expect(progress).toBeVisible()
   await expect(page.getByTestId("job-numbers")).toContainText("40 / 100 줄")
-  await expect(page.getByTestId("job-steps")).toContainText("대기 중 → 실행 중")
+  await expect(page.getByTestId("job-steps")).toContainText("대기 중 → 추론 중")
   await expect(page).toHaveURL(/[?&]job=77/)
   // 다시 시도: 진행 숫자가 줄어도 까닭(다시 시작 · 소식 없음)이 같이 보인다.
   await expect(page.getByTestId("job-restart")).toContainText("다시 시작(시도 2)", { timeout: 10_000 })
@@ -356,7 +356,7 @@ test("(가짜 응답) 바로 추론 응답에 출처가 없으면 출처를 모�
   await page.getByRole("button", { name: "추론해 보기" }).click()
   const result = page.getByTestId("prediction-result")
   await expect(result).toBeVisible({ timeout: 15_000 })
-  await expect(result).toContainText("출처를 모르는 결과")
+  await expect(result).toContainText("실제 모델 값인지 모름")
   await expect(result).not.toContainText("추론 완료")
   await expect(page.getByTestId("provenance-note")).toHaveText("실제 모델이 낸 값인지 확인되지 않았습니다.")
   await expect(page.getByTestId("provenance-note")).toHaveAttribute("data-provenance", "unknown")
