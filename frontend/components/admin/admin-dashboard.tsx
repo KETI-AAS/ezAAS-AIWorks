@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { StatusTag, type Tone } from "@/components/works/primitives"
 import {
   assetPairs,
   datasets,
@@ -102,35 +103,22 @@ function buildRows(): AasRow[] {
   return [...datasetRows, ...modelRows, ...pairRows]
 }
 
+// 종류 알약 — 상태 색(성공 · 주색)과 겹치지 않게 토큰 셋. 글자는 흰 카드 위 4.5 : 1 이상인 토큰만 쓴다.
 const typeBadgeVariant: Record<AasType, string> = {
-  "AI Dataset": "bg-chart-2/10 text-chart-2",
+  "AI Dataset": "bg-success/12 text-success",
   "AI Model": "bg-primary/10 text-primary",
-  "AI Asset Pair": "bg-chart-4/15 text-chart-4",
+  "AI Asset Pair": "bg-secondary text-secondary-foreground",
+}
+
+const statusView: Record<AasStatus, { tone: Tone; label: string }> = {
+  Approved: { tone: "success", label: "승인 완료" },
+  Pending: { tone: "warning", label: "검토 대기" },
+  "Validation Failed": { tone: "danger", label: "검증 실패" },
 }
 
 function StatusBadge({ status }: { status: AasStatus }) {
-  if (status === "Approved") {
-    return (
-      <Badge className="gap-1 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-        <span className="size-1.5 rounded-full bg-current" aria-hidden />
-        승인 완료
-      </Badge>
-    )
-  }
-  if (status === "Pending") {
-    return (
-      <Badge className="gap-1 bg-amber-500/12 text-amber-600 dark:text-amber-400">
-        <span className="size-1.5 rounded-full bg-current" aria-hidden />
-        검토 대기
-      </Badge>
-    )
-  }
-  return (
-    <Badge variant="destructive" className="gap-1">
-      <span className="size-1.5 rounded-full bg-current" aria-hidden />
-      검증 실패
-    </Badge>
-  )
+  const { tone, label } = statusView[status]
+  return <StatusTag tone={tone}>{label}</StatusTag>
 }
 
 function SummaryCard({
@@ -147,14 +135,14 @@ function SummaryCard({
   accent?: "warning" | "danger"
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-muted-foreground">{title}</span>
         <span
           className={cn(
             "flex size-9 items-center justify-center rounded-lg",
             accent === "warning"
-              ? "bg-amber-500/12 text-amber-600 dark:text-amber-400"
+              ? "bg-warning/18 text-warning-foreground"
               : accent === "danger"
                 ? "bg-destructive/10 text-destructive"
                 : "bg-primary/10 text-primary",
@@ -249,7 +237,7 @@ export function AdminDashboard() {
       <JobQueue />
 
       {/* AAS Management */}
-      <section className="mt-10 rounded-xl bg-card ring-1 ring-foreground/10">
+      <section className="mt-10 rounded-xl border border-border bg-card">
         <div className="flex flex-col gap-4 border-b border-border p-5 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-0.5">
             <h2 className="text-lg font-semibold tracking-tight">AAS Management</h2>

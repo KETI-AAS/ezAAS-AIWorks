@@ -1,5 +1,5 @@
 // 공통 색 값의 대비를 계산으로 지킨다. 테두리 3 : 1(WCAG 2.1 SC 1.4.11) · 글자 4.5 : 1.
-// 색은 9월 판 값(app/globals.css 의 :root, oklch)이 정하고, 테두리 토큰만 app/colors.css 에서 진하게 덮는다(0125).
+// 색은 ver2 값(app/globals.css 의 :root, oklch — 0142)이 정하고, 테두리 토큰만 app/colors.css 에서 진하게 덮는다(0125 · 0142).
 // 값 한 줄을 옅게 되돌리면 여기서 걸린다. 파일을 읽기만 하는 순수 계산이라 1초 안.
 import { readFileSync } from "node:fs"
 import path from "node:path"
@@ -65,7 +65,7 @@ function ratio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-describe("공통 색 대비(9월 값 + 진한 테두리)", () => {
+describe("공통 색 대비(ver2 값 + 진한 테두리)", () => {
   const t = (name: string) => hexOf(name)
 
   it("테두리 · 칸 테두리가 바탕과 흰 카드에 대해 3 : 1 이상", () => {
@@ -73,6 +73,26 @@ describe("공통 색 대비(9월 값 + 진한 테두리)", () => {
       expect(ratio(t(name), t("background")), `${name} 대 바탕`).toBeGreaterThanOrEqual(3)
       expect(ratio(t(name), t("card")), `${name} 대 카드`).toBeGreaterThanOrEqual(3)
     }
+  })
+
+  it("사이드바 테두리도 같은 값이고(셋이 한 값), 옅은 면(muted · surface) 위에서도 3 : 1 이상", () => {
+    expect(t("sidebar-border")).toBe(t("border"))
+    for (const face of ["muted", "surface"]) {
+      expect(ratio(t("border"), t(face)), `border 대 ${face}`).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it("본문 글 · 주색 글 · 강조 · 상태 색의 글자 대비 4.5 : 1 이상(ver2 값)", () => {
+    expect(ratio(t("foreground"), t("background"))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(t("primary"), t("background")), "주색 글(링크) 대 바탕").toBeGreaterThanOrEqual(4.5)
+    expect(ratio(t("primary"), t("secondary")), "주색 글 대 옅은 주색 면").toBeGreaterThanOrEqual(4.5)
+    expect(ratio(t("muted-foreground"), t("muted")), "흐린 글 대 muted").toBeGreaterThanOrEqual(4.5)
+    expect(ratio(t("muted-foreground"), t("surface")), "흐린 글 대 surface").toBeGreaterThanOrEqual(4.5)
+    for (const k of ["accent", "warning", "success"]) {
+      expect(ratio(t(`${k}-foreground`), t(k)), `${k} 위 글자`).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(ratio(t("success"), t("card")), "성공 글자 대 카드").toBeGreaterThanOrEqual(4.5)
+    expect(ratio(t("destructive"), t("card")), "실패 글자 대 카드").toBeGreaterThanOrEqual(4.5)
   })
 
   it("흐린 글이 바탕과 흰 카드에 대해 4.5 : 1 이상, 주색 단추의 흰 글자도 4.5 : 1 이상", () => {

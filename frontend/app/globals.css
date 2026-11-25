@@ -14,8 +14,8 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: var(--font-geist-sans), 'Geist Fallback';
-  --font-mono: var(--font-geist-mono), 'Geist Mono Fallback';
+  --font-sans: var(--font-plex), 'IBM Plex Sans KR', system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), 'Geist Mono Fallback', var(--font-plex), 'IBM Plex Sans KR', ui-monospace, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -47,6 +47,8 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-progress: var(--progress);
+  --color-surface: var(--surface);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -62,47 +64,51 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* 밝은 모드 — ver2(feat/frontend-ver2 f4bdeee)의 따뜻한 회백 바탕 · 어두운 파랑 주색 · 노랑 강조 값(0142, 사람 11-25).
+   테두리 셋(border · input · sidebar-border)만 colors.css 가 3 : 1 로 진하게 덮는다. info 는 ver2 에 없어 우리 값 그대로. */
 :root {
   color-scheme: light;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.21 0.02 257);
+  --background: oklch(0.972 0.004 95);
+  --surface: oklch(0.945 0.006 95);
+  --foreground: oklch(0.21 0.02 258);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.02 257);
+  --card-foreground: oklch(0.21 0.02 258);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.02 257);
-  --primary: oklch(0.55 0.2 258);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.968 0.007 248);
-  --secondary-foreground: oklch(0.32 0.02 257);
-  --muted: oklch(0.97 0.005 248);
-  --muted-foreground: oklch(0.55 0.02 257);
-  --accent: oklch(0.96 0.02 254);
-  --accent-foreground: oklch(0.45 0.18 258);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.927 0.008 255);
-  --input: oklch(0.927 0.008 255);
-  --ring: oklch(0.55 0.2 258);
-  --chart-1: oklch(0.55 0.2 258);
-  --chart-2: oklch(0.68 0.15 232);
-  --chart-3: oklch(0.7 0.13 195);
-  --chart-4: oklch(0.62 0.17 277);
-  --chart-5: oklch(0.78 0.13 210);
-  /* 아래 셋은 9월 판에 없던 상태 색(성공 · 주의 · 안내)이다. 추론 · 학습 화면의 상태 표시가 쓰므로 그대로 둔다. */
-  --success: oklch(0.56 0.15 152);
-  --success-foreground: oklch(0.99 0 0);
-  --warning: oklch(0.8 0.15 80);
-  --warning-foreground: oklch(0.25 0.06 70);
+  --popover-foreground: oklch(0.21 0.02 258);
+  --primary: oklch(0.47 0.15 260);
+  --primary-foreground: oklch(0.985 0.005 260);
+  --secondary: oklch(0.94 0.012 260);
+  --secondary-foreground: oklch(0.3 0.05 260);
+  --muted: oklch(0.945 0.006 95);
+  --muted-foreground: oklch(0.45 0.015 258);
+  --accent: oklch(0.84 0.15 82);
+  --accent-foreground: oklch(0.25 0.05 70);
+  --destructive: oklch(0.55 0.2 27);
+  --border: oklch(0.9 0.008 95);
+  --input: oklch(0.86 0.01 95);
+  --ring: oklch(0.47 0.15 260);
+  --chart-1: oklch(0.47 0.15 260);
+  --chart-2: oklch(0.55 0.12 155);
+  --chart-3: oklch(0.62 0.06 220);
+  --chart-4: oklch(0.7 0.14 70);
+  --chart-5: oklch(0.42 0.03 240);
+  /* 상태 언어: 진행(progress) · 완료(success) · 주의(warning) · 실패(destructive) · 안내(info, 우리 값) */
+  --success: oklch(0.52 0.12 152);
+  --success-foreground: oklch(0.985 0.01 152);
+  --warning: oklch(0.72 0.15 70);
+  --warning-foreground: oklch(0.27 0.06 60);
+  --progress: oklch(0.47 0.15 260);
   --info: oklch(0.58 0.14 236);
   --info-foreground: oklch(0.99 0 0);
-  --radius: 0.875rem;
-  --sidebar: oklch(0.99 0.003 255);
-  --sidebar-foreground: oklch(0.21 0.02 257);
-  --sidebar-primary: oklch(0.55 0.2 258);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.96 0.02 254);
-  --sidebar-accent-foreground: oklch(0.45 0.18 258);
-  --sidebar-border: oklch(0.927 0.008 255);
-  --sidebar-ring: oklch(0.55 0.2 258);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.21 0.012 240);
+  --sidebar-foreground: oklch(0.93 0.005 230);
+  --sidebar-primary: oklch(0.72 0.09 205);
+  --sidebar-primary-foreground: oklch(0.18 0.02 220);
+  --sidebar-accent: oklch(0.27 0.014 240);
+  --sidebar-accent-foreground: oklch(0.97 0.004 230);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.72 0.09 205);
 }
 
 .dark {
@@ -136,6 +142,9 @@
   --warning-foreground: oklch(0.2 0.05 70);
   --info: oklch(0.72 0.12 236);
   --info-foreground: oklch(0.17 0.02 236);
+  /* 새 이름 둘(progress · surface)만 더한다 — 기존 어두운 값은 그대로, 두 값은 어두운 주색 · muted 와 같다 */
+  --progress: oklch(0.66 0.17 256);
+  --surface: oklch(0.269 0 0);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.66 0.17 256);
@@ -178,6 +187,8 @@
     --warning-foreground: oklch(0.2 0.05 70);
     --info: oklch(0.72 0.12 236);
     --info-foreground: oklch(0.17 0.02 236);
+    --progress: oklch(0.66 0.17 256);
+    --surface: oklch(0.269 0 0);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-primary: oklch(0.66 0.17 256);

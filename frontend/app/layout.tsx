@@ -1,6 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import { Geist_Mono, IBM_Plex_Sans_KR } from 'next/font/google'
 import './globals.css'
 
 import { AppShell } from '@/components/app-shell'
@@ -11,7 +11,13 @@ import { RefreshLoadingOverlay } from '@/components/refresh-loading-overlay'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 
-const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
+// 본문 글꼴 — ver2 와 같은 IBM Plex Sans KR(400–700). 한글 글리프가 커서 preload 하지 않는다(ver2 와 같음).
+const plexSans = IBM_Plex_Sans_KR({
+  variable: '--font-plex',
+  weight: ['400', '500', '600', '700'],
+  subsets: ['latin'],
+  preload: false,
+})
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
@@ -27,7 +33,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'white' },
+    { media: '(prefers-color-scheme: light)', color: '#f6f6f3' },
     { media: '(prefers-color-scheme: dark)', color: '#1a1d24' },
   ],
 }
@@ -40,7 +46,7 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${geistSans.variable} ${geistMono.variable} bg-background`}
+      className={`${plexSans.variable} ${geistMono.variable} bg-background`}
       suppressHydrationWarning
     >
       <head>
