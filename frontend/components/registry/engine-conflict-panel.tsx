@@ -336,7 +336,7 @@ function Editor({ item, draft, disabled, onChange }: { item: FixItem; draft: Dra
     return (
       <div className="flex flex-col gap-2">
         <Input id={id} data-testid={id} aria-label={item.label} value={draft.value} disabled={disabled} onChange={(e) => onChange({ field: "output_target", value: e.target.value })} />
-        {item.options.length > 0 && (
+        {item.options.length > 1 && ( // 후보가 하나뿐이면 입력칸에 이미 채워져 있다
           <div className="flex flex-wrap gap-2" role="group" aria-label="답의 열쇠에서 고르기">
             {item.options.map((o) => (
               <Chip key={o} active={draft.value === o} disabled={disabled} onClick={() => onChange({ field: "output_target", value: o })}>
