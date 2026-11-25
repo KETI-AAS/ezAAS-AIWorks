@@ -142,7 +142,7 @@ function SummaryCard({
           className={cn(
             "flex size-9 items-center justify-center rounded-lg",
             accent === "warning"
-              ? "bg-warning/18 text-warning-foreground"
+              ? "bg-warning/18 text-warning-foreground dark:text-warning"
               : accent === "danger"
                 ? "bg-destructive/10 text-destructive"
                 : "bg-primary/10 text-primary",

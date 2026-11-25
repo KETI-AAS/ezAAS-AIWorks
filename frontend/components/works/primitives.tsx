@@ -12,7 +12,7 @@ export const toneClass: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground",
   progress: "bg-secondary text-primary",
   success: "bg-success/12 text-success",
-  warning: "bg-warning/18 text-warning-foreground",
+  warning: "bg-warning/18 text-warning-foreground dark:text-warning", // 어두운 모드: 어두운 바탕 위라 밝은 주의 색을 글자로(0142 검증 알릴 것 A)
   danger: "bg-destructive/10 text-destructive",
 }
 

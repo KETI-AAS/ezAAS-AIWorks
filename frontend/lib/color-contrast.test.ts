@@ -112,6 +112,18 @@ describe("공통 색 대비(ver2 값 + 진한 테두리)", () => {
     expect(colorsCss).not.toContain("e2e7ef")
   })
 
+  it("어두운 모드: 주의 알약(옅은 주의 바탕 위 글)의 글자가 카드 · 바탕 위에서 4.5 : 1 이상(0142 검증 알릴 것 A)", () => {
+    // StatusTag 주의 꼴 = bg-warning/18 + 어두운 모드 글자 text-warning. 바탕은 카드 · 페이지 위에 주의 색을 18 % 섞은 색
+    const dark = raw(globalsCss, ".dark")
+    const d = (name: string) => hexOf(name, dark)
+    const mix = (fg: string, bg: string, a: number) =>
+      "#" + [1, 3, 5].map((i) => Math.round(parseInt(fg.slice(i, i + 2), 16) * a + parseInt(bg.slice(i, i + 2), 16) * (1 - a)).toString(16).padStart(2, "0")).join("")
+    for (const under of ["card", "background"]) {
+      const pill = mix(d("warning"), d(under), 0.18)
+      expect(ratio(d("warning"), pill), `주의 글 · ${under} 위`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
   it("등록 화면 상태 색: 글자 대 바탕 4.5 : 1 · 테두리 3 : 1 이상", () => {
     for (const k of ["ok", "err", "run", "wait", "warn"]) {
       expect(ratio(t(`reg-${k}-fg`), t(`reg-${k}-bg`)), `${k} 글자`).toBeGreaterThanOrEqual(4.5)
