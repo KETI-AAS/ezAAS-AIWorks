@@ -105,10 +105,12 @@ def fake_hub(tmp_path):
 def api():
     main._state.clear()
 
-    def build(h: e2e_fake_hub.FakeHub, spy: Spy, **settings_kw):
+    def build(h: e2e_fake_hub.FakeHub, spy: Spy, listed=lambda key, include_deleted=False: ("listed",), **settings_kw):
+        # listed: 거울 읽기(db_hub.get_environment_columns) 대역 — Hub 길도 목록 조건을 이 읽기로 본다(0156 구멍 막음)
         s = _settings(hub_url=h.base, hub_login_id="fake-id", hub_login_pw=FAKE_PW, hub_aasx_source="hub", **settings_kw)
         main._state["settings"] = s
-        main._state["deps"] = Deps(spy, make_hub(s), spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists)
+        main._state["deps"] = Deps(spy, make_hub(s), spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists,
+                                   hub_environment_columns=listed)
         return TestClient(main.app)
 
     yield build
@@ -176,6 +178,26 @@ def test_가짜_Hub_실패_모드는_지금_오류_글이고_올리지도_행을
     r = api(h, spy).post("/model-registrations", content=b"z", headers={**HEADERS, "X-Hub-Instance-Key": "634"})
     err = r.json()["error"]
     assert (r.status_code, err["code"]) == (status, code) and err["message"].startswith(message)
+    assert spy.untouched()
+
+
+def _not_in_list(key, include_deleted=False):
+    from app.errors import RegistrationError
+    raise RegistrationError(404, "registration.hub_instance_not_in_list", "허브 목록 조건 밖의 인스턴스다")
+
+
+@pytest.mark.parametrize("listed,status,code", [
+    (_not_in_list, 404, "registration.hub_instance_not_in_list"),  # 지움 · fail · AI 서브모델 없음(db_hub 가 던짐)
+    (lambda key, include_deleted=False: None, 404, "registration.hub_instance_not_found"),  # 동기화 표에 없음
+    (None, 500, "registration.mirror_not_wired"),  # 확인할 길이 없으면 Hub 에 닿지 않는다
+])
+def test_Hub_길도_목록_조건_밖이면_Hub_에_닿지_않고_거절한다(api, fake_hub, listed, status, code):
+    h = fake_hub()
+    spy = Spy(None)
+    r = api(h, spy, listed=listed).post("/model-registrations", content=b"z", headers={**HEADERS, "X-Hub-Instance-Key": "634"})
+    assert (r.status_code, r.json()["error"]["code"]) == (status, code)
+    seen = _last(h)
+    assert (seen["logins"], seen["downloads"]) == (0, 0)  # 로그인도 내려받기도 없음
     assert spy.untouched()
 
 

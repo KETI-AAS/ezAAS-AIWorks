@@ -178,11 +178,21 @@ def _pack_mirror(deps: Deps, key: str, tmpdir: str) -> str:
     return path
 
 
+def _require_listed(deps: Deps, key: str) -> None:
+    """Hub 받기 길도 화면 목록과 같은 조건(db_hub.LIST_CONDITION)을 지킨다 — 거울 길과 같은 읽기로 본다.
+    조건 밖이면 db_hub 가 404 hub_instance_not_in_list, 표에 없으면 여기서 404. 읽기 길이 없으면 확인 못 한 채 Hub 에 닿지 않는다(0156 이 찾은 구멍)."""
+    if deps.hub_environment_columns is None:
+        raise RegistrationError(500, "registration.mirror_not_wired", "허브 목록 조건을 확인할 읽기 길이 연결돼 있지 않다")
+    if deps.hub_environment_columns(int(key)) is None:
+        raise RegistrationError(404, "registration.hub_instance_not_found", "허브 인스턴스가 동기화 표에 없다")
+
+
 def _fetch_aasx(deps: Deps, ref: AasxRef, tmpdir: str) -> str:
     """AASX 를 tmpdir 에 만들거나 받아 경로를 돌려준다. 어댑터끼리 부르지 않으므로 엮는 일은 여기서 한다."""
     if ref.kind == "mirror":
         return _pack_mirror(deps, ref.value, tmpdir)
     if ref.kind == "hub":
+        _require_listed(deps, ref.value)  # Hub 에 닿기 전에 — 목록 조건 밖(지움 · fail · AI 서브모델 없음)은 받지 않는다
         return deps.hub.fetch_aasx(ref.value, tmpdir)
     dest = os.path.join(tmpdir, f"{ref.value[:12]}.aasx")
     try:

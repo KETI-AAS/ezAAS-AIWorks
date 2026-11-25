@@ -110,7 +110,8 @@ def api(monkeypatch):
     main._state["settings"] = settings
 
     def build(spy, hub=None):
-        main._state["deps"] = Deps(spy, hub or spy, spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists)
+        main._state["deps"] = Deps(spy, hub or spy, spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists,
+                                   hub_environment_columns=lambda key, include_deleted=False: ("listed",))  # 목록 조건 안(0155 — Hub 길도 확인)
         return TestClient(main.app)
 
     yield build, settings

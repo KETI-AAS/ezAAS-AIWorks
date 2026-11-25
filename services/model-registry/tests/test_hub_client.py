@@ -314,7 +314,8 @@ def api(hub):
         s = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", h.base, 100,
                      hub_login_id="fake-id", hub_login_pw=FAKE_PW, hub_aasx_source="hub", **settings_kw)
         main._state["settings"] = s
-        main._state["deps"] = Deps(spy, make_hub(s), spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists)
+        main._state["deps"] = Deps(spy, make_hub(s), spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists,
+                                   hub_environment_columns=lambda key, include_deleted=False: ("listed",))  # 목록 조건 안(0155 — Hub 길도 확인)
         return TestClient(main.app)
 
     yield build
