@@ -23,7 +23,7 @@ export function ResultSheet({
         <p className="mt-1 text-sm text-muted-foreground">입력한 값을 분석한 모델의 예측 결과입니다.</p>
       </div>
       <div className="rounded-xl border border-border bg-muted/30 p-4" data-testid="result-sheet-verdict">
-        <p className="text-xs font-semibold tracking-wider text-muted-foreground">최종 판정</p>
+        <p className="text-xs font-semibold tracking-wider text-muted-foreground">최종 결과</p>
         <dl className="mt-2 flex flex-col gap-2">
           {sheet.verdict.map((item) => (
             <div key={item.name} className="flex flex-wrap items-baseline justify-between gap-x-4">

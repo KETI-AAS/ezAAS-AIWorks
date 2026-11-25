@@ -74,14 +74,14 @@ export function AasViewerDialog({
         <DialogHeader className="gap-3 border-b border-border p-5">
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium uppercase tracking-wide text-primary">
-              AAS Structure
+              AAS 구조
             </span>
             <DialogTitle className="flex items-center gap-2">
               <Network className="size-4 text-primary" />
               {title}
             </DialogTitle>
             <DialogDescription>
-              Asset Administration Shell 구조를 디지털 트윈 탐색기처럼 조회합니다. (읽기 전용)
+              이 모델의 AAS 구조를 트리로 봅니다(읽기 전용)
             </DialogDescription>
           </div>
 

@@ -108,7 +108,7 @@ describe("추론 세 칸 빈 곳 · 출력 이름 규칙", () => {
   })
 
   it("쌍점 · 128자 초과 · 겹침 · 64개 초과 이름은 서비스가 400 을 내기 전에 막는다", () => {
-    expect(OUTPUT_NAMES_REASON).toBe("출력 이름은 ; 로 나눈 이름이어야 합니다(쌍점 없이 · 이름마다 128자 이하 · 겹치지 않게).")
+    expect(OUTPUT_NAMES_REASON).toBe("출력 이름은 ; 로 나눈 이름이어야 합니다(콜론 없이 · 이름마다 128자 이하 · 서로 다르게).")
     for (const outputNames of [["a:b"], ["x".repeat(129)], ["a", "a"], Array.from({ length: 65 }, (_, i) => `n${i}`)]) {
       expect(inferenceFieldsGap({ ...ok, outputNames })).toBe(OUTPUT_NAMES_REASON)
     }

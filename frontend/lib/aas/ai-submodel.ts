@@ -249,9 +249,9 @@ export function inferencePrefill(modelSm: Submodel | undefined, datasetSm: Submo
   return { modality: modalityPrefill(modelSm), outputTarget: targetPrefill(datasetSm), outputNames: outputNamesPrefill(modelSm), problem: problemPrefill(datasetSm) }
 }
 
-export const INFERENCE_GAP_REASON = "추론에 필요한 칸(입력 종류 · 출력 대상 · 출력 이름 · 문제 종류, 분류면 클래스 값)을 채워야 등록할 수 있습니다."
-export const OUTPUT_NAMES_REASON = "출력 이름은 ; 로 나눈 이름이어야 합니다(쌍점 없이 · 이름마다 128자 이하 · 겹치지 않게)."
-export const CLASS_VALUES_REASON = "클래스 값은 ; 로 나눈 값이어야 합니다(값마다 64자 이하 · 겹치지 않게)."
+export const INFERENCE_GAP_REASON = "추론에 필요한 칸(입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류, 분류면 분류 값)을 채워야 등록할 수 있습니다."
+export const OUTPUT_NAMES_REASON = "출력 이름은 ; 로 나눈 이름이어야 합니다(콜론 없이 · 이름마다 128자 이하 · 서로 다르게)."
+export const CLASS_VALUES_REASON = "분류 값은 ; 로 나눈 값이어야 합니다(값마다 64자 이하 · 서로 다르게)."
 
 // 서비스가 받는 한도(어기면 400 이라 화면에서 먼저 막는다)
 const MAX_NAMES = 64

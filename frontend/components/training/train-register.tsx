@@ -15,14 +15,14 @@ function Registered({ versionId, result, s }: { versionId: number; result: Regis
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2 text-sm" data-testid="train-registered">
       <p className="font-medium">
-        {`등록됨 — 모델 판 ${versionId}`}
-        {started ? " · 추론 준비를 시작했다" : ""}
+        {`등록했습니다 — 모델 버전 ${versionId}`}
+        {started ? " · 추론 준비를 시작했습니다" : ""}
       </p>
       {result?.prepare_error && (
         <div className="flex flex-col gap-1" data-testid="train-register-prepare-error">
-          <p className="text-destructive">준비 시작 못 함 ({result.prepare_error.code}). 등록한 판은 남아 있다.</p>
+          <p className="text-destructive">준비를 시작하지 못했습니다. 등록한 모델 버전은 남아 있습니다.</p>
           <Button className="w-fit" size="sm" variant="outline" disabled={s.retrying} onClick={() => void s.retry()} data-testid="train-register-retry">
-            {s.retrying ? "부르는 중…" : "다시 준비"}
+            {s.retrying ? "시작하는 중…" : "다시 준비"}
           </Button>
           {s.retryError && <ErrorText error={s.retryError} />}
         </div>
@@ -65,7 +65,7 @@ export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; vi
           {s.busy ? "등록하는 중…" : "등록"}
         </Button>
         {view.register === "on" && !s.busy && !s.error && (
-          <span className="text-muted-foreground">누르면 모델 판이 생기고 추론 준비가 시작된다.</span>
+          <span className="text-muted-foreground">누르면 모델 버전이 만들어지고 추론 준비가 시작됩니다.</span>
         )}
         {view.register === "off" && view.offReason && (
           <span className="text-muted-foreground" data-testid="train-register-off-reason">
@@ -75,7 +75,7 @@ export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; vi
       </div>
       {s.error && <ErrorText error={s.error} />}
       <Link href="/register" className="w-fit text-xs text-muted-foreground underline" data-testid="train-register-manual">
-        받은 묶음을 직접 올리려면
+        받은 파일을 직접 올리려면
       </Link>
     </div>
   )

@@ -28,7 +28,7 @@ test("오류는 줄 번호(1부터)와 칸 이름을 담는다", () => {
     [1, "type", "not_allowed"],
     [2, "torque", "required"],
   ])
-  expect(r.errors[0].message).toBe("2번째 줄 torque: 숫자로 입력한다.")
+  expect(r.errors[0].message).toBe("2번째 줄 torque: 숫자로 입력해 주세요.")
 })
 
 test("학습 범위 밖은 오류가 아니라 알림이고 값은 남는다", () => {

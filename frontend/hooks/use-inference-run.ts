@@ -222,7 +222,7 @@ export function useInferenceRun(
       if (!decision.retry) {
         dispatch({
           type: "fail",
-          notice: { code: "wait.timeout", message: `${MAX_TOTAL_WAIT_MS / 1000}초를 기다려도 끝나지 않았다. ${r.message}` },
+          notice: { code: "wait.timeout", message: `${MAX_TOTAL_WAIT_MS / 1000}초를 기다려도 끝나지 않았습니다. ${r.message}` },
           now: Date.now(),
         })
         return
@@ -341,7 +341,7 @@ export function useInferenceRun(
         const why = body.kind === "ok" ? "본문이 파일로 저장돼 있다" : isNotServed(body) ? "DE 가 아직 결과 본문을 주지 않는다" : body.message
         dispatch({
           type: "done_failed",
-          message: `앞 조각 결과 ${doneResultId} 를 읽지 못했습니다(${why}). 아래 줄은 앞 조각 다음부터라 입력 줄과 어긋날 수 있습니다.`,
+          message: `앞부분 결과를 읽지 못했습니다(${why}). 아래 줄은 입력 줄과 어긋날 수 있습니다.`,
         })
       })()
     }

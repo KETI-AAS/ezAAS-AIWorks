@@ -5,9 +5,9 @@ export type UploadResult =
   | { ok: true; storageObjectId: number }
   | { ok: false; code: string; message: string }
 
-export const UPLOAD_UNAVAILABLE = "파일 저장소가 잠시 응답하지 않는다. 파일은 그대로 두었으니 잠시 뒤 다시 시도한다."
+export const UPLOAD_UNAVAILABLE = "파일 저장소가 잠시 응답하지 않습니다. 파일은 그대로 있으니 잠시 뒤 다시 시도해 주세요."
 
-export const UPLOAD_ROUTE_MISSING = "파일을 올리는 Registry 경로가 아직 없습니다. 객체 저장소를 설치한 뒤 잇습니다."
+export const UPLOAD_ROUTE_MISSING = "파일로 추론하는 기능은 아직 준비 중입니다."
 
 const UPLOAD_URL = "/api/inference-inputs"
 
@@ -24,7 +24,7 @@ export async function uploadInputFile(file: File): Promise<UploadResult> {
       cache: "no-store",
     })
   } catch {
-    return { ok: false, code: "upload.network", message: "파일을 올리지 못했다. 연결을 확인한 뒤 다시 시도한다." }
+    return { ok: false, code: "upload.network", message: "파일을 올리지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요." }
   }
 
   if (res.status === 404 || res.status === 405) {
@@ -42,10 +42,10 @@ export async function uploadInputFile(file: File): Promise<UploadResult> {
   if (res.ok) {
     const id = rec.storage_object_id
     if (typeof id === "number" && Number.isInteger(id) && id > 0) return { ok: true, storageObjectId: id }
-    return { ok: false, code: "upload.unexpected_body", message: "파일을 올렸는데 저장 번호를 받지 못했다." }
+    return { ok: false, code: "upload.unexpected_body", message: "파일을 올렸지만 저장 번호를 받지 못했습니다." }
   }
   const err = (rec.error ?? {}) as { code?: unknown; message?: unknown }
-  const fallback = res.status === 503 ? UPLOAD_UNAVAILABLE : "파일을 올리지 못했다."
+  const fallback = res.status === 503 ? UPLOAD_UNAVAILABLE : "파일을 올리지 못했습니다."
   return {
     ok: false,
     code: typeof err.code === "string" ? err.code : `upload.http_${res.status}`,

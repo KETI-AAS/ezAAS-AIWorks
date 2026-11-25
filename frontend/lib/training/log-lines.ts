@@ -3,13 +3,13 @@
 import type { ReportRecord, TrainRunReport } from "./report-body"
 import { valueText } from "./report-view"
 
-export const TRAIN_LOG_NOTE = "상태가 바뀐 줄입니다 — 학습 프로그램이 출력한 로그(stdout)가 아닙니다"
+export const TRAIN_LOG_NOTE = "상태가 바뀐 기록이며 학습 프로그램의 출력은 아닙니다."
 
 const STATUS_WORD: Record<string, string> = {
-  queued: "대기",
-  starting: "시작 중",
+  queued: "대기 중",
+  starting: "시작하는 중",
   running: "실행 중",
-  succeeded: "성공",
+  succeeded: "완료",
   failed: "실패",
   canceled: "취소됨",
 }

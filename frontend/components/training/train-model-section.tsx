@@ -14,12 +14,12 @@ export type ModelChoice = { composition: number; versionId: number; name: string
 export type ModelChoices = { rows: ModelChoice[] | null }
 
 export function modelBlockReason(choices: ModelChoices): string | null {
-  if (choices.rows === null) return "등록 서비스에 닿지 못했다."
-  if (choices.rows.length === 0) return "올린 모델이 없다. 올리기 화면에서 먼저 올린다."
+  if (choices.rows === null) return "등록 서버에 연결하지 못했습니다."
+  if (choices.rows.length === 0) return "등록한 모델이 없습니다. 자산 등록에서 먼저 등록하세요."
   return null
 }
 
-const label = (m: ModelChoice) => `${m.name} · ${m.versionLabel ?? "판 이름 없음"} · 짝 ${m.composition}`
+const label = (m: ModelChoice) => `${m.name} · ${m.versionLabel ?? "버전 이름 없음"} · 짝 ${m.composition}`
 
 export function ModelPicker({
   choices,
@@ -55,7 +55,7 @@ export function ModelPicker({
         <p className="text-sm text-destructive" data-testid="train-model-block">
           {reason}{" "}
           <Link href="/register" className="underline">
-            올리기 화면
+            자산 등록으로 가기
           </Link>
         </p>
       )}
@@ -63,17 +63,17 @@ export function ModelPicker({
   )
 }
 
-const MISSING = "엔진이 적지 않음"
+const MISSING = "정보 없음"
 
 export function ModelContract({ state }: { state: TrainContractState }) {
   return (
     <section className="rounded-lg border border-border p-3 text-sm" data-testid="train-model-contract">
-      <h3 className="font-medium">고른 모델의 계약</h3>
-      {state.kind === "idle" && <p className="text-muted-foreground">모델을 고르면 엔진의 학습 계약을 읽는다.</p>}
-      {state.kind === "loading" && <p className="text-muted-foreground">엔진에 묻는 중</p>}
+      <h3 className="font-medium">고른 모델의 학습 정보</h3>
+      {state.kind === "idle" && <p className="text-muted-foreground">모델을 고르면 학습에 필요한 정보를 불러옵니다.</p>}
+      {state.kind === "loading" && <p className="text-muted-foreground">불러오는 중</p>}
       {state.kind === "fail" && (
         <p className="text-destructive" data-testid="train-contract-error">
-          학습 계약을 읽지 못했다. {state.message}
+          학습 정보를 불러오지 못했습니다. {state.message}
           {state.code && <> ({state.code})</>}
         </p>
       )}
@@ -88,15 +88,15 @@ function ContractBody({ view }: { view: TrainContractView }) {
     <div className="flex flex-col gap-1">
       {c.simulated && (
         <p className="text-xs text-muted-foreground" data-testid="train-contract-simulated">
-          시뮬레이션 · 대역 (출처 {view.provenance ?? "unknown"})
+          예시 결과(실제 아님)
         </p>
       )}
       <p data-testid="train-contract-trainable" data-trainable={String(c.trainable)}>
-        {c.trainable ? "학습할 수 있다" : "학습할 수 없다"}
+        {c.trainable ? "학습할 수 있습니다" : "학습할 수 없습니다"}
       </p>
       {c.reason !== null && (
         <p>
-          까닭 <code data-testid="train-contract-reason">{c.reason}</code> —{" "}
+          이유 <code data-testid="train-contract-reason">{c.reason}</code> —{" "}
           <span data-testid="train-contract-reason-text">{c.reasonText}</span>
         </p>
       )}
@@ -112,7 +112,7 @@ function ContractBody({ view }: { view: TrainContractView }) {
       <p>
         라벨: <span data-testid="train-contract-labels">{c.labels === null ? MISSING : c.labels.join(" · ")}</span>
       </p>
-      <p>특징 열 {c.features.length}개(엔진 순서)</p>
+      <p>입력 열 {c.features.length}개</p>
       <ol className="list-decimal pl-5">
         {c.features.map((f) => (
           <li key={f.order} data-testid="train-contract-feature" data-order={f.order}>

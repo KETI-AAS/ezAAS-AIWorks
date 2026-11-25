@@ -23,7 +23,7 @@ test("일곱 단계: 2 ~ 5 는 연결 전 표시 · 건너뛰기 · 진행률 �
 
   // 모델을 고르기 전에는 2 단계로 못 간다
   await items.nth(1).getByRole("button").click()
-  await expect(page.getByTestId("train-step-gate")).toHaveText("먼저 AI 모델을 선택하세요")
+  await expect(page.getByTestId("train-step-gate")).toHaveText("먼저 모델을 선택하세요")
   await expect(page.getByTestId("train-step-1")).toBeVisible()
 
   // 1 단계: 진짜 모델 판 고르기 · 계약
@@ -37,7 +37,7 @@ test("일곱 단계: 2 ~ 5 는 연결 전 표시 · 건너뛰기 · 진행률 �
   await expect(page.getByTestId("train-pending-banner")).toContainText("AI-ready data 서비스 연결 전")
   await expect(page.getByTestId("train-pending-body-2")).toHaveAttribute("inert", "")
   await expect(page.locator('[data-testid="train-pending-body-2"] input[type=file]')).toHaveCount(1) // 9월 부품 그대로
-  await expect(page.getByText("데이터 업로드가 완료되었습니다")).toHaveCount(0) // 가짜 완료 없음
+  await expect(page.getByText("데이터를 올렸습니다")).toHaveCount(0) // 가짜 완료 없음
 
   // 3 · 4 · 5 단계: 연결 전 표시 + 건너뛰기
   for (const n of [3, 4, 5]) {
@@ -87,5 +87,5 @@ test("일곱 단계: 2 ~ 5 는 연결 전 표시 · 건너뛰기 · 진행률 �
   const jobId = (await page.getByTestId("train-job-id").innerText()).trim()
   const job = await (await request.get(`/api/de/train-runs/${jobId}`)).json()
   expect(job.job_id).toBe(Number(jobId))
-  await expect(page.getByTestId("train-state")).not.toHaveText("상태를 읽는 중…", { timeout: 30_000 })
+  await expect(page.getByTestId("train-state")).not.toHaveText("상태를 불러오는 중…", { timeout: 30_000 })
 })

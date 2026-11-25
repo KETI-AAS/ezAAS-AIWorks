@@ -21,18 +21,18 @@ const item: HubItem = {
 test("동기화 줄: 멈춘 때는 기준 시각과 연속 실패 수를 함께 말한다", () => {
   const ok = syncLine(sync({}))
   expect(ok.stalled).toBe(false)
-  expect(ok.text).toContain("Hub 동기화 기준 시각")
+  expect(ok.text).toContain("AAS 허브 목록 기준 시각")
   expect(ok.text).not.toContain("멈춤")
   const bad = syncLine(sync({ stalled: true, consecutive_failures: 1464 }))
   expect(bad.stalled).toBe(true)
-  expect(bad.text).toContain("동기화 멈춤")
+  expect(bad.text).toContain("목록이 멈춰 있습니다")
   expect(bad.text).toContain("1464번")
 })
 
 test("동기화 줄: 상태 표에 행이 없으면 멈춤이라 단정하지 않고 모른다고 말한다", () => {
   const r = syncLine(sync({ as_of: null, stalled: null, consecutive_failures: null }))
   expect(r.stalled).toBe(false)
-  expect(r.text).toContain("알 수 없음")
+  expect(r.text).toContain("알 수 없습니다")
   expect(r.text).toContain("—")
 })
 
@@ -43,13 +43,14 @@ test("시각: 읽을 수 없는 글은 원문 그대로 · 비면 줄표", () =>
 })
 
 test("부제: 서브모델 종류가 없으면 없다고 말한다", () => {
-  expect(itemMeta(item)).toBe("ezAAS Hub · 서브모델 종류 없음 · —")
-  expect(itemMeta({ ...item, contains: ["AID", "AIMN"] })).toContain("AID · AIMN")
+  expect(itemMeta(item)).toBe("ezAAS Hub · 정보 종류 없음 · —")
+  expect(itemMeta({ ...item, contains: ["AID", "AIMN"] })).toContain("데이터셋 · 모델")
 })
 
-test("막힘 글(503 hub_not_configured): hub 설정 · mirror 기본 설정을 말하고 파일 올리기를 권하지 않는다", () => {
-  expect(HUB_REGISTER_REASON).toContain("AAS_HUB_AASX_SOURCE=hub")
-  expect(HUB_REGISTER_REASON).toContain("mirror")
+test("막힘 글(503 hub_not_configured): 환경 변수 이름을 보이지 않고 관리자에게 알리라고 하며 파일 올리기를 권하지 않는다", () => {
+  expect(HUB_REGISTER_REASON).not.toContain("AAS_HUB_AASX_SOURCE=hub")
+  expect(HUB_REGISTER_REASON).not.toContain("mirror")
+  expect(HUB_REGISTER_REASON).toContain("관리자에게 알려 주세요")
   expect(HUB_REGISTER_REASON).not.toContain("파일 업로드")
   expect(HUB_REGISTER_REASON).not.toContain("연결 전")
 })
@@ -68,9 +69,9 @@ test("응답 꼴 확인: 목록 · 구조가 틀리면 까닭을 주고 맞으�
 
 test("목록 위 한 줄: 숫자는 응답에서 — 기본 · 찾는 중 · 검수(조건 풀림)", () => {
   const l = { total: 212, total_not_deleted: 335 }
-  expect(filterLine(l, { withDeleted: false, searching: false })).toBe("검증 성공 · AI 서브모델(AID · AIMN) 있는 것 212 건 / 전체 335")
+  expect(filterLine(l, { withDeleted: false, searching: false })).toBe("검증 성공 · 데이터셋과 모델 정보가 있는 것 212 건 / 전체 335")
   expect(filterLine({ total: 3, total_not_deleted: 335 }, { withDeleted: false, searching: true })).toBe(
-    "검증 성공 · AI 서브모델(AID · AIMN) 있는 것 중 찾은 3 건 / 전체 335",
+    "검증 성공 · 데이터셋과 모델 정보가 있는 것 중 찾은 3 건 / 전체 335",
   )
   const open = filterLine({ total: 340, total_not_deleted: 335 }, { withDeleted: true, searching: false })
   expect(open).toContain("조건을 풀어")

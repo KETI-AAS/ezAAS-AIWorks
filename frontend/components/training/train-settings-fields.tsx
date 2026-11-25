@@ -15,7 +15,7 @@ function Text({ id, value, onChange, type }: { id: string; value: string; onChan
   )
 }
 
-const LOCK_HINT = "고른 모델 판의 계약 값이다 — 바꿀 수 없다."
+const LOCK_HINT = "고른 모델 버전에서 정해진 값입니다 — 바꿀 수 없습니다."
 
 function LockedText({ id, value }: { id: string; value: string }) {
   return (
@@ -44,7 +44,7 @@ export function LockedFields({ locked, errors }: { locked: LockedContract; error
 
 function rangeHint(f: ParamField): string {
   const range = f.min !== null || f.max !== null ? `범위 ${f.min ?? "…"} ~ ${f.max ?? "…"} · ` : ""
-  return `${f.kind} · ${range}기본 ${f.defaultText}`
+  return `${range}기본 ${f.defaultText}`
 }
 
 // params 는 고른 모델 판의 학습 계약이 준 일반 기본값 · 범위다.
@@ -111,7 +111,7 @@ export function SplitFields({ form, set, errors, list }: WithList) {
         </select>
         {methods === null && (
           <p className="text-xs text-muted-foreground" data-testid="train-split-methods-missing">
-            엔진이 나눔 방식 목록을 주지 않아 엔진 기본값(무작위)만 보낸다.
+            나누는 방식 목록을 불러오지 못해 기본값(무작위)으로 진행합니다.
           </p>
         )}
       </Field>
@@ -137,7 +137,7 @@ export function SplitFields({ form, set, errors, list }: WithList) {
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="seed" engine="split.random_seed" errorKey="seed" error={errors.seed} hint="비우면 엔진이 정한다(null).">
+        <Field label="seed" engine="split.random_seed" errorKey="seed" error={errors.seed} hint="비우면 엔진이 정합니다(null).">
           <Text id="train-seed" value={form.seed} onChange={(v) => set({ seed: v })} />
         </Field>
         <Field label="GPU 수" engine="requested_gpus" errorKey="gpus" error={errors.gpus}>
@@ -164,7 +164,7 @@ export function ValidationFields({ form, set, errors, list, problemType }: WithL
       </label>
       {metrics === null && (
         <p className="text-xs text-muted-foreground" data-testid="train-metrics-missing">
-          엔진이 지표 목록을 주지 않아 문턱을 적을 수 없다.
+          지표 목록을 불러오지 못해 문턱을 적을 수 없습니다.
         </p>
       )}
       {metrics !== null && form.validationOn && (

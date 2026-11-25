@@ -17,7 +17,7 @@ describe("ResultSheet", () => {
   it("최종 판정과 입력한 값을 DE 가 준 값 그대로 그린다", () => {
     const html = render([{ state: "정상", score: 0.931 }], { temp: 36.5 })
     expect(html).toContain('data-testid="result-sheet"')
-    expect(html).toContain("최종 판정")
+    expect(html).toContain("최종 결과")
     expect(html).toContain("정상")
     expect(html).toContain("93.1%")
     expect(html).toContain("36.5")
@@ -55,13 +55,13 @@ describe("TrainLog", () => {
 
   it("상태 바뀜 줄을 그리고 학습 출력이 아니라는 말이 항상 붙는다", () => {
     const html = render([{ from_status: "queued", to_status: "starting", created_at: "2026-11-23T01:00:00Z" }])
-    expect(html).toContain("학습 프로그램이 출력한 로그(stdout)가 아닙니다")
-    expect(html).toContain("대기 → 시작 중")
+    expect(html).toContain("학습 프로그램의 출력은 아닙니다")
+    expect(html).toContain("대기 중 → 시작하는 중")
   })
 
   it("기록이 없어도 말은 붙고 빈 줄 문구가 나온다", () => {
     const html = render([])
-    expect(html).toContain("학습 프로그램이 출력한 로그(stdout)가 아닙니다")
-    expect(html).toContain("아직 받은 상태 변화가 없습니다")
+    expect(html).toContain("학습 프로그램의 출력은 아닙니다")
+    expect(html).toContain("아직 기록이 없습니다")
   })
 })

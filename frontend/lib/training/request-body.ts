@@ -31,20 +31,20 @@ function intOf(text: string): number | null {
 
 function checkIds(form: TrainForm, errors: FieldError[]) {
   const comp = intOf(form.composition)
-  if (comp === null || comp < 1) errors.push({ field: "composition", message: "aas_composition_id: 모델(짝)을 고른다." })
+  if (comp === null || comp < 1) errors.push({ field: "composition", message: "모델을 고르세요." })
   const ds = intOf(form.dataset)
-  if (ds === null || ds < 1) errors.push({ field: "dataset", message: "ai_ready_dataset_id: 1 이상의 정수를 적거나 고른다." })
+  if (ds === null || ds < 1) errors.push({ field: "dataset", message: "데이터셋을 고르세요." })
 }
 
 function checkRatios(form: TrainForm, errors: FieldError[]): [number, number, number] {
   const tr = toNumber(form.ratioTrain)
   const va = toNumber(form.ratioValid)
   const te = toNumber(form.ratioTest)
-  if (tr === null || tr <= 0 || tr >= 1) errors.push({ field: "ratio_train", message: "split.train_ratio: 0 보다 크고 1 보다 작은 숫자를 적는다." })
-  if (va === null || va < 0 || va >= 1) errors.push({ field: "ratio_valid", message: "split.valid_ratio: 0 이상 1 미만의 숫자를 적는다." })
-  if (te === null || te <= 0 || te >= 1) errors.push({ field: "ratio_test", message: "split.test_ratio: 0 보다 크고 1 보다 작은 숫자를 적는다." })
+  if (tr === null || tr <= 0 || tr >= 1) errors.push({ field: "ratio_train", message: "학습 비율은 0 보다 크고 1 보다 작은 숫자로 적으세요." })
+  if (va === null || va < 0 || va >= 1) errors.push({ field: "ratio_valid", message: "검증 비율은 0 이상 1 미만의 숫자로 적으세요." })
+  if (te === null || te <= 0 || te >= 1) errors.push({ field: "ratio_test", message: "시험 비율은 0 보다 크고 1 보다 작은 숫자로 적으세요." })
   if (tr !== null && va !== null && te !== null && Math.round((tr + va + te) * 1000) / 1000 !== 1) {
-    errors.push({ field: "ratio_sum", message: "split: 학습 + 검증 + 시험 비율의 합이 1 이어야 한다." })
+    errors.push({ field: "ratio_sum", message: "학습 · 검증 · 시험 비율의 합은 1 이어야 합니다." })
   }
   return [tr ?? 0, va ?? 0, te ?? 0]
 }
@@ -53,12 +53,12 @@ function checkRatios(form: TrainForm, errors: FieldError[]): [number, number, nu
 function checkValidation(form: TrainForm, metrics: TrainMetric[] | null, errors: FieldError[]): TrainRunBody["validation"] {
   if (!form.validationOn) return null
   if (metrics === null) {
-    errors.push({ field: "metric", message: "validation.metric: 엔진이 지표 목록을 주지 않아 문턱을 적을 수 없다." })
+    errors.push({ field: "metric", message: "지표 목록을 불러오지 못해 문턱을 적을 수 없습니다." })
   } else if (!metrics.some((m) => m.name === form.metric)) {
-    errors.push({ field: "metric", message: "validation.metric: 이 문제 종류의 지표를 고른다." })
+    errors.push({ field: "metric", message: "이 문제 종류의 지표를 고르세요." })
   }
   const th = toNumber(form.threshold)
-  if (th === null) errors.push({ field: "threshold", message: "validation.threshold: 문턱을 숫자로 적는다." })
+  if (th === null) errors.push({ field: "threshold", message: "문턱을 숫자로 적으세요." })
   return { metric: form.metric, threshold: th ?? 0 }
 }
 
@@ -68,7 +68,7 @@ function checkParams(form: TrainForm, locked: LockedContract, errors: FieldError
   for (const f of paramFields(locked.params)) {
     const r = parseParam(f, form.params[f.name] ?? "")
     if (!r.ok) {
-      errors.push({ field: `param:${f.name}`, message: `hyperparameters.${r.message}` })
+      errors.push({ field: `param:${f.name}`, message: r.message })
       continue
     }
     const same = f.kind === "choice" ? r.value === f.defaultText : r.value === Number(f.defaultText)
@@ -79,15 +79,15 @@ function checkParams(form: TrainForm, locked: LockedContract, errors: FieldError
 
 function checkSplitExtras(form: TrainForm, errors: FieldError[]): number | null {
   if (form.splitMethod === "time_based" && form.timeColumn.trim() === "") {
-    errors.push({ field: "time_column", message: "split.time_column: 시간 순 나눔에는 시간 열이 필요하다." })
+    errors.push({ field: "time_column", message: "시간 순 나눔에는 시간 열이 필요합니다." })
   }
   const seedText = form.seed.trim()
   const seed = seedText === "" ? null : intOf(seedText)
-  if (seedText !== "" && seed === null) errors.push({ field: "seed", message: "split.random_seed: 정수를 적거나 비운다." })
+  if (seedText !== "" && seed === null) errors.push({ field: "seed", message: "seed 는 정수로 적거나 비우세요." })
   return seed
 }
 
-const NO_CONTRACT = "ai_model_version_id: 고른 모델 판의 학습 계약을 읽지 못했거나 학습할 수 없는 판이다."
+const NO_CONTRACT = "고른 모델 버전의 학습 정보를 불러오지 못했거나 학습할 수 없는 버전입니다."
 
 // locked 는 고른 모델 판의 학습 계약에서 온 잠금 값. 없으면 본문을 만들지 않는다.
 // 알고리즘 · 문제 종류 · 정답 열 · 판 번호는 폼 글자가 아니라 locked 에서만 온다.
@@ -99,7 +99,7 @@ export function buildTrainRunBody(form: TrainForm, locked: LockedContract | null
   const [tr, va, te] = checkRatios(form, errors)
   const seed = checkSplitExtras(form, errors)
   const gpus = intOf(form.gpus)
-  if (gpus === null || gpus < 0) errors.push({ field: "gpus", message: "requested_gpus: 0 이상의 정수를 적는다." })
+  if (gpus === null || gpus < 0) errors.push({ field: "gpus", message: "GPU 수는 0 이상의 정수로 적으세요." })
   const validation = checkValidation(form, metrics, errors)
   if (errors.length > 0) return { ok: false, errors }
   return {

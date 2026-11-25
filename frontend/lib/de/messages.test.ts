@@ -32,10 +32,10 @@ describe("DE 계약과 문구 표", () => {
 describe("모델이 실패한 까닭", () => {
   it.each([
     ["agent.image_not_allowed", "허용 목록"],
-    ["agent.start_failed", "띄우지 못했다"],
-    ["agent.container_exited", "컨테이너가 끝났다"],
+    ["agent.start_failed", "띄우지 못했습니다"],
+    ["agent.container_exited", "컨테이너가 끝났습니다"],
     ["agent.container_unhealthy", "상태 검사"],
-    ["agent.container_gone", "사라졌다"],
+    ["agent.container_gone", "사라졌습니다"],
     ["serving.wake_timeout", "제한 시간"],
   ])("%s 는 그 까닭을 말한다", (code, word) => {
     expect(servingFailureMessage(code)).toContain(word)
@@ -46,8 +46,8 @@ describe("모델이 실패한 까닭", () => {
   })
 
   it("코드가 없으면 서버 오류로 지어내지 않고 까닭을 못 받았다고 말한다", () => {
-    expect(servingFailureMessage(null)).toBe("실패 까닭을 받지 못했다.")
-    expect(servingFailureMessage(undefined)).toBe("실패 까닭을 받지 못했다.")
+    expect(servingFailureMessage(null)).toBe("실패 까닭을 받지 못했습니다.")
+    expect(servingFailureMessage(undefined)).toBe("실패 까닭을 받지 못했습니다.")
   })
 
   it("식힘은 쉬는 것이 아니라 실패 뒤의 일이라고 말한다", () => {

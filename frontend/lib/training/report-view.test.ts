@@ -54,12 +54,12 @@ describe("학습 결과 칸 목록과 몸통 → 줄", () => {
     const four = [body("passed"), body("below_threshold"), body("not_set"), body(null)]
     expect(four.map((r) => verdictView(r).kind)).toEqual(["passed", "below_threshold", "not_set", "no_result"])
     expect(four.map((r) => verdictView(r).text)).toEqual([
-      "판정 통과 — 문턱을 넘었다.",
-      "판정 미달 — 문턱에 못 미쳤다. 만든 모델 판이 없다.",
-      "판정 안 함 — 접수 때 문턱을 적지 않았다.",
-      "결과 행 없음 — 엔진이 결과를 쓰지 않았다.",
+      "합격 기준을 넘었습니다.",
+      "합격 기준에 못 미쳐 모델을 만들지 않았습니다.",
+      "합격 기준을 정하지 않았습니다.",
+      "결과가 기록되지 않았습니다.",
     ])
-    expect(verdictView(body("weird")).text).toBe("모르는 판정: weird")
+    expect(verdictView(body("weird")).text).toBe("알 수 없는 값: weird")
 
     const ok = rowsOf(body("passed"), "result").rows
     expect(ok.length).toBe(25)
@@ -112,11 +112,11 @@ describe("학습 결과 칸 목록과 몸통 → 줄", () => {
     const view = (mf: ReportRecord | null) => downloadView(body("passed", { model_file: mf }))
     const T = "2026-11-10T02:00:00Z"
     const cases: Array<[string, { kind: string; text: string }, string, string | RegExp]> = [
-      ["none", view(null), "none", "모델 파일 — 엔진 기록 없음"],
-      ["conflict(purged 와 함께)", view({ found_by: "conflict", purged_at: T, file_state: "purged" }), "conflict", /^엇갈림/],
+      ["none", view(null), "none", "모델 파일 기록이 없습니다."],
+      ["conflict(purged 와 함께)", view({ found_by: "conflict", purged_at: T, file_state: "purged" }), "conflict", /^기록이 서로 맞지 않아/],
       ["purged", view({ found_by: "x", purged_at: T, file_state: "purged" }), "purged", new RegExp(T)],
-      ["absent", view({ found_by: "x", purged_at: null, file_state: "absent" }), "absent", /^정리됨 — 기록은 있으나/],
-      ["unknown(file_state 없음)", view({ found_by: "x", purged_at: null }), "unknown", /^내려받기 상태를 알 수 없다/],
+      ["absent", view({ found_by: "x", purged_at: null, file_state: "absent" }), "absent", /^기록은 있으나 파일이 없습니다/],
+      ["unknown(file_state 없음)", view({ found_by: "x", purged_at: null }), "unknown", /^내려받기 상태를 알 수 없습니다/],
       ["ready", view({ found_by: "x", purged_at: null, file_state: "present" }), "ready", /.+/],
     ]
     let judged = 0
@@ -127,6 +127,6 @@ describe("학습 결과 칸 목록과 몸통 → 줄", () => {
       judged += 1
     }
     expect(judged).toBe(6)
-    expect(view({ file_state: "purged" }).text).toBe("정리됨 — 엔진이 모델 파일을 지웠다.")
+    expect(view({ file_state: "purged" }).text).toBe("모델 파일이 삭제되었습니다.")
   })
 })

@@ -108,12 +108,12 @@ test("막힌 계약과 파일 칸: 빠진 항목을 말하고, 이미지 칸은 
   const blocked = page.getByTestId("contract-blocked")
   await expect(blocked).toContainText("이 모델은 아직 추론할 수 없습니다")
   await expect(blocked).toContainText("InferenceInterface/Inputs[0]/dtype")
-  await expect(page.getByRole("button", { name: "추론 실행" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "추론해 보기" })).toHaveCount(0)
 
   await page.goto("/models/yolov8-car-inspection/deploy")
   await expect(page.getByTestId("file-field")).toHaveAttribute("data-dtype", "image")
   await expect(page.getByTestId("unsupported-field")).toHaveCount(0)
-  await expect(page.getByRole("button", { name: "추론 실행" })).toBeDisabled()
+  await expect(page.getByRole("button", { name: "추론해 보기" })).toBeDisabled()
 })
 
 // 입력 칸을 명세 이름으로 채운다. 값은 기준 입력 첫 줄. first 를 주면 첫 칸만 그 값으로 채운다.
@@ -226,7 +226,7 @@ test("(가짜 응답) 202 로 잡이 시작되면 진행 숫자가 보이고, �
 
   await page.goto(PAGE)
   await fillValid(page)
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   const progress = page.getByTestId("job-progress")
   await expect(progress).toBeVisible()
   await expect(page.getByTestId("job-numbers")).toContainText("40 / 100 줄")
@@ -237,9 +237,9 @@ test("(가짜 응답) 202 로 잡이 시작되면 진행 숫자가 보이고, �
   await expect(page.getByTestId("job-silent")).toContainText("70초 동안 소식 없음")
   await expect(page.getByTestId("prediction-result")).toBeVisible({ timeout: 15_000 })
   await expect(page.getByTestId("result-summary")).toContainText("결과 번호 501")
-  await expect(page.getByTestId("prediction-result")).toContainText("추론 실행 완료")
+  await expect(page.getByTestId("prediction-result")).toContainText("추론 완료")
   await expect(page.getByTestId("provenance-note")).toHaveCount(0)
-  await expect(page.getByTestId("job-status")).toHaveText("성공")
+  await expect(page.getByTestId("job-status")).toHaveText("완료")
   await expectOutputOnly(page)
   await expect(progress).toHaveAttribute("data-status", "succeeded")
 })
@@ -269,7 +269,7 @@ test("(가짜 응답) 진행 중 취소를 누르면 요청을 보냈다는 말�
 
   await page.goto(PAGE)
   await fillValid(page)
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   await expect(page.getByTestId("job-numbers")).toContainText("10 / 100 줄")
   await page.getByRole("button", { name: "취소", exact: true }).click()
   await expect(page.getByTestId("job-progress")).toHaveAttribute("data-status", "canceled", { timeout: 10_000 })
@@ -302,7 +302,7 @@ test("(가짜 응답) 이력 탭에서 줄을 고르면 그 결과가 미리보�
   await expect(history.getByTestId("history-row")).toHaveCount(2)
   await history.getByRole("button", { name: "더 보기" }).click()
   await expect(history.getByTestId("history-row")).toHaveCount(3)
-  await expect(history.getByTestId("history-provenance")).toHaveText(["실제", "대역", "모름"])
+  await expect(history.getByTestId("history-provenance")).toHaveText(["실제 모델", "예시", "모름"])
   await history.getByTestId("history-row").first().click()
   await expect(page.getByTestId("picked-note")).toContainText("602")
   await expect(page.getByTestId("result-summary")).toContainText("결과 번호 602")
@@ -333,14 +333,14 @@ data: {}
 
   await page.goto(PAGE)
   await fillValid(page)
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   const result = page.getByTestId("prediction-result")
   await expect(result).toBeVisible({ timeout: 15_000 })
-  await expect(result).toContainText("대역 결과")
-  await expect(result).not.toContainText("추론 실행 완료")
-  await expect(page.getByTestId("provenance-note")).toHaveText("실제 모델이 낸 값이 아닙니다. 시뮬레이션이나 가짜 모델의 결과입니다.")
+  await expect(result).toContainText("예시 결과(실제 모델 값 아님)")
+  await expect(result).not.toContainText("추론 완료")
+  await expect(page.getByTestId("provenance-note")).toHaveText("실제 모델이 낸 값이 아닙니다. 예시 결과입니다.")
   await expect(page.getByTestId("provenance-note")).toHaveAttribute("data-provenance", "simulated")
-  await expect(page.getByTestId("job-status")).toHaveText("성공 · 대역")
+  await expect(page.getByTestId("job-status")).toHaveText("완료 · 대역")
   await expectOutputOnly(page)
 })
 
@@ -353,11 +353,11 @@ test("(가짜 응답) 바로 추론 응답에 출처가 없으면 출처를 모�
 
   await page.goto(PAGE)
   await fillValid(page)
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   const result = page.getByTestId("prediction-result")
   await expect(result).toBeVisible({ timeout: 15_000 })
   await expect(result).toContainText("출처를 모르는 결과")
-  await expect(result).not.toContainText("추론 실행 완료")
+  await expect(result).not.toContainText("추론 완료")
   await expect(page.getByTestId("provenance-note")).toHaveText("실제 모델이 낸 값인지 확인되지 않았습니다.")
   await expect(page.getByTestId("provenance-note")).toHaveAttribute("data-provenance", "unknown")
   await expectOutputOnly(page)
@@ -426,7 +426,7 @@ test("(가짜 응답) 이미지: 고르면 미리보기가 나오고, 틀린 형
   ])
   await openBound(page, "yolov8-car-inspection")
   const pick = page.getByLabel("파일 image")
-  const run = page.getByRole("button", { name: "추론 실행" })
+  const run = page.getByRole("button", { name: "추론해 보기" })
 
   await pick.setInputFiles({ name: "a.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") })
   await expect(page.getByTestId("file-format-error")).toContainText("jpg, png")
@@ -462,7 +462,7 @@ test("(가짜 응답) 음성: 고르면 재생기와 파형이 나오고, 결과
   // 브라우저가 풀지 못하면 파형 대신 정직한 안내가 나온다. 둘 중 하나는 반드시 보인다.
   await expect(page.getByTestId("waveform").or(page.getByTestId("waveform-unavailable"))).toBeVisible()
 
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   await expect(page.getByTestId("result-transcript")).toContainText("안녕하세요 반갑습니다")
   await page.getByTestId("segment-row").nth(1).click()
   const t = await page.getByTestId("segments-audio").evaluate((a: HTMLAudioElement) => a.currentTime)
@@ -480,10 +480,10 @@ test("(가짜 응답) 파일을 올리는 경로가 없으면 그 말이 나오�
   })
   await openBound(page, "yolov8-car-inspection")
   await page.getByLabel("파일 image").setInputFiles({ name: "car.png", mimeType: "image/png", buffer: PNG_64x48 })
-  await page.getByRole("button", { name: "추론 실행" }).click()
-  await expect(page.getByTestId("de-error")).toContainText("파일을 올리는 Registry 경로가 아직 없습니다. 객체 저장소를 설치한 뒤 잇습니다.")
+  await page.getByRole("button", { name: "추론해 보기" }).click()
+  await expect(page.getByTestId("de-error")).toContainText("파일로 추론하는 기능은 아직 준비 중입니다.")
   await expect(page.getByTestId("file-chosen")).toContainText("car.png")
-  await expect(page.getByRole("button", { name: "추론 실행" })).toBeEnabled()
+  await expect(page.getByRole("button", { name: "추론해 보기" })).toBeEnabled()
   expect(predictCalls).toBe(0)
 })
 
@@ -504,10 +504,10 @@ test("(가짜 응답) 저장소가 응답하지 않으면 다시 시도하라고
   })
   await openBound(page, "yolov8-car-inspection")
   await page.getByLabel("파일 image").setInputFiles({ name: "car.png", mimeType: "image/png", buffer: PNG_64x48 })
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   await expect(page.getByTestId("de-error")).toBeVisible()
   await expect(page.getByTestId("file-chosen")).toContainText("car.png")
-  await expect(page.getByRole("button", { name: "추론 실행" })).toBeEnabled()
+  await expect(page.getByRole("button", { name: "추론해 보기" })).toBeEnabled()
   expect(predictCalls).toBe(0)
 })
 
@@ -536,7 +536,7 @@ test("실제 DE: 꺼진 모델에 값을 넣어 실행하면 준비 중 뒤에 �
     const ranged = c.features[0].train_min !== null || c.features[0].train_max !== null
     await expect(page.getByTestId("range-notice")).toHaveCount(ranged ? 1 : 0)
 
-    await page.getByRole("button", { name: "추론 실행" }).click()
+    await page.getByRole("button", { name: "추론해 보기" }).click()
     await expect(page.getByTestId("preparing")).toBeVisible()
     const result = page.getByTestId("prediction-result")
     await expect(result).toBeVisible({ timeout: 120_000 })
@@ -545,7 +545,7 @@ test("실제 DE: 꺼진 모델에 값을 넣어 실행하면 준비 중 뒤에 �
     for (const o of out) await expect(page.getByRole("columnheader", { name: o.name })).toBeVisible()
     await expectOutputOnly(page)
     await expect(result.locator("tbody tr").first()).not.toContainText("—")
-    await expect(page.getByText("가짜 모델 응답")).toHaveCount(0)
+    await expect(page.getByText("예시 자료(실제 아님)")).toHaveCount(0)
 
     await page.getByRole("tab", { name: "JSON" }).last().click()
     await expect(page.getByText("result_id")).toBeVisible()
@@ -566,14 +566,14 @@ test("실제 DE: 테스트 데이터 20줄(명세 이름)을 넣어 실행하면
     (r) => r.request().method() === "POST" && r.url().endsWith(`/api/de/model-versions/${v}/predict`) && r.status() === 200,
     { timeout: 150_000 },
   )
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   const body = (await (await predicted).json()) as { predictions: unknown[] }
   const result = page.getByTestId("prediction-result")
   await expect(result).toBeVisible({ timeout: 150_000 })
   await expect(page.getByTestId("result-summary")).toContainText("20줄")
   await expectOutputOnly(page)
   await expect(result.locator("tbody tr").first()).not.toContainText("—")
-  await expect(page.getByText("가짜 모델 응답")).toHaveCount(0)
+  await expect(page.getByText("예시 자료(실제 아님)")).toHaveCount(0)
   const name = c.output_contract.outputs[0].name
   expect(body.predictions.map(Number)).toEqual(facts.predictions.slice(0, 20))
   expect((await outputColumn(page, name)).map(Number)).toEqual(facts.predictions.slice(0, 20))
@@ -598,7 +598,7 @@ test("실제 DE: 1 MB 넘는 표(CSV 9000줄)는 202 로 잡이 되어 진행이
     { timeout: 250_000 },
   )
   resultGet.catch(() => {})
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   const sent = (await queued).request().postDataJSON() as { rows: Record<string, number>[] }
   expect(sent.rows.length).toBe(N)
   expect(sent.rows.every((r, i) => names.every((n) => r[n] === facts.rows[i % facts.rows.length][n]))).toBe(true)
@@ -606,7 +606,7 @@ test("실제 DE: 1 MB 넘는 표(CSV 9000줄)는 202 로 잡이 되어 진행이
   const progress = page.getByTestId("job-progress")
   await expect(progress).toBeVisible({ timeout: 60_000 })
   await expect(progress).toHaveAttribute("data-status", "succeeded", { timeout: 200_000 })
-  await expect(page.getByText("가짜 모델 응답")).toHaveCount(0)
+  await expect(page.getByText("예시 자료(실제 아님)")).toHaveCount(0)
   const expected = Array.from({ length: N }, (_, i) => facts.predictions[i % facts.predictions.length])
   const got = (await (await resultGet).json()) as { result_id: number; predictions: unknown[] }
   const direct = await page.request.get(`${de}/inference-results/${got.result_id}`, { headers: { "x-actor-user-id": actor } })

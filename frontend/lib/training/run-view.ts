@@ -9,13 +9,13 @@ export const isTerminal = (status: string) => TERMINAL.has(status)
 export function statusText(job: JobBody): string {
   switch (job.status) {
     case "queued":
-      return job.queue_position != null ? `대기 — 대략 ${job.queue_position}번째` : "대기"
+      return job.queue_position != null ? `대기 중 — 대략 ${job.queue_position}번째` : "대기 중"
     case "starting":
-      return "시작 중 — 학습 컨테이너를 띄운다"
+      return "시작하는 중"
     case "running":
-      return `실행 중 — 에폭 ${job.processed ?? 0} / ${job.total ?? "?"}`
+      return `실행 중 — 학습 ${job.processed ?? 0} / ${job.total ?? "?"} 회`
     case "succeeded":
-      return "성공"
+      return "완료"
     case "failed":
       return "실패"
     case "canceled":
@@ -37,7 +37,7 @@ export function failureView(job: JobBody): FailureView | null {
 export function provenanceView(job: JobBody): { text: string; real: boolean } | null {
   if (job.status !== "succeeded") return null
   const p = job.provenance
-  if (!p) return { text: "출처 모름", real: false }
+  if (!p) return { text: "실제 값인지 모름", real: false }
   if (p === "real") return { text: "real", real: true }
-  return { text: "시뮬레이션 · 대역", real: false }
+  return { text: "예시 결과(실제 아님)", real: false }
 }

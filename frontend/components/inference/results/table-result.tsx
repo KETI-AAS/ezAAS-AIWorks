@@ -62,7 +62,7 @@ export function TableResult({
     return (
       <div className="flex flex-col gap-2">
         <p data-testid="output-shape-note" className="text-xs text-muted-foreground">
-          결과 모양이 명세 출력 칸과 달라 받은 그대로 보입니다.
+          결과 모양이 모델의 출력 정보와 달라 받은 그대로 보입니다.
         </p>
         <JsonResult value={predictions} />
       </div>
@@ -105,7 +105,7 @@ export function TableResult({
           data-testid="output-mismatch"
           className="rounded-lg border border-amber-400 bg-amber-100 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
         >
-          계약에 있는 결과 칸이 답에 없습니다: <span className="font-mono">{missing.join(", ")}</span>
+          출력 정보에 있는 결과 칸이 답에 없습니다: <span className="font-mono">{missing.join(", ")}</span>
         </p>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">

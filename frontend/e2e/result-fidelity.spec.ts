@@ -151,7 +151,7 @@ async function expectProvenanceShown(page: Page, apiValue: unknown) {
   await expect(page.getByTestId("provenance-note")).toHaveCount(want === "real" ? 0 : 1)
 }
 
-const runButton = (page: Page) => page.getByRole("button", { name: "추론 실행" })
+const runButton = (page: Page) => page.getByRole("button", { name: "추론해 보기" })
 
 type Shown = { heads: string[]; rows: { n: string; cells: string[]; titles: (string | null)[] }[] }
 async function readTable(page: Page): Promise<Shown> {
@@ -397,7 +397,7 @@ test("이력 탭: 목록이 API 와 한 칸씩 같고, 줄을 고르면 그 결�
     expect(cells[2]).toBe(String(it.input_row_count))
     expect(cells[3]).toBe(String(it.prediction_count))
     expect(cells[4]).toBe(it.execution_ms === null ? "-" : String(it.execution_ms))
-    expect(cells[5]).toBe(it.inference_job_id !== null || it.continued_by_job !== null ? "큰 추론" : "바로")
+    expect(cells[5]).toBe(it.inference_job_id !== null || it.continued_by_job !== null ? "작업으로 처리" : "바로 처리")
     expect(cells[6]).toBe(PROV_WORD[provOf(it.provenance)])
   }
 

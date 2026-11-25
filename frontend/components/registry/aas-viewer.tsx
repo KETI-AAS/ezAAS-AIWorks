@@ -29,11 +29,11 @@ export function AasViewer({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <span className="text-xs font-medium uppercase tracking-wide text-primary">
-          AAS Structure
+          AAS 구조
         </span>
-        <h3 className="text-base font-semibold">AAS Viewer</h3>
+        <h3 className="text-base font-semibold">AAS 구조</h3>
         <p className="text-sm text-muted-foreground text-pretty">
-          업로드한 AAS 파일을 파싱하여 논리적 AAS 계층 구조로 표시합니다.
+          가져온 AAS 를 트리 구조로 보여 줍니다.
         </p>
       </div>
 
@@ -50,7 +50,7 @@ export function AasViewer({
         </div>
         <Badge variant="secondary" className="gap-1.5 text-chart-2">
           <CheckCircle2 className="size-3.5" />
-          파싱 완료
+          읽기 완료
         </Badge>
       </div>
 
@@ -58,7 +58,7 @@ export function AasViewer({
       <Card className="p-4 md:p-5">
         <div className="mb-3 flex items-center gap-2 text-sm font-medium text-muted-foreground">
           <Network className="size-4 text-primary" />
-          AAS Hierarchy
+          AAS 계층
         </div>
         <AasTree root={tree} />
       </Card>

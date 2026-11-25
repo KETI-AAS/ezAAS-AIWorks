@@ -74,13 +74,13 @@ export function RunHistory({ versionId, refreshKey, session, selectedId, onSelec
       ) : null}
 
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{h.loading ? "이력을 읽는 중입니다." : h.notServed ? "이 화면에서 실행한 것이 아직 없습니다." : "아직 이력이 없습니다."}</p>
+        <p className="text-sm text-muted-foreground">{h.loading ? "기록을 읽는 중입니다." : h.notServed ? "이 화면에서 실행한 것이 아직 없습니다." : "아직 기록이 없습니다."}</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full border-collapse text-sm">
             <thead className="bg-muted/35 text-left text-xs">
               <tr>
-                {["결과 번호", "만든 때", "입력 줄", "결과 줄", "걸린 ms", "경로", "출처"].map((t) => (
+                {["결과", "만든 때", "입력 줄 수", "결과 줄 수", "걸린 시간(ms)", "처리 방식", "출처"].map((t) => (
                   <th key={t} className="border-b border-border px-3 py-2 font-semibold">
                     {t}
                   </th>
@@ -105,7 +105,7 @@ export function RunHistory({ versionId, refreshKey, session, selectedId, onSelec
                   <td className="border-b border-border px-3 py-2 font-mono">{r.inputRows}</td>
                   <td className="border-b border-border px-3 py-2 font-mono">{r.predictions}</td>
                   <td className="border-b border-border px-3 py-2 font-mono">{r.ms ?? "-"}</td>
-                  <td className="border-b border-border px-3 py-2">{r.fromJob ? "큰 추론" : "바로"}</td>
+                  <td className="border-b border-border px-3 py-2">{r.fromJob ? "작업으로 처리" : "바로 처리"}</td>
                   <td className="border-b border-border px-3 py-2" data-testid="history-provenance">
                     {provenanceWord(r.provenance)}
                   </td>

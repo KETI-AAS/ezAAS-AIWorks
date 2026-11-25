@@ -52,7 +52,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
     setBusyKey(null)
     if (!r.ok) return setImportError({ key: item.instance_key, message: `${r.error.message} (${r.error.code})` })
     if (!r.data.environment) {
-      return setImportError({ key: item.instance_key, message: "AAS 구조가 너무 커서 가져오지 않았습니다(too_large)." })
+      return setImportError({ key: item.instance_key, message: "AAS 구조가 너무 커서 가져오지 않았습니다." })
     }
     onImport(item, r.data.environment)
   }
@@ -64,7 +64,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
     <div className="flex flex-col gap-3" data-testid="hub-import-panel">
       <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
         <Server className="size-3.5 text-primary" />
-        ezAAS 허브에서 내 Instance를 선택해 가져옵니다.
+        AAS 허브에서 내 AAS 를 골라 가져옵니다.
       </div>
 
       {sync && (
@@ -89,8 +89,8 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
 
       <form onSubmit={search} className="flex flex-wrap items-center gap-2">
         <Input
-          aria-label="허브 인스턴스 찾기"
-          placeholder="이름 · AAS id · idShort · 키로 찾기"
+          aria-label="AAS 찾기"
+          placeholder="이름 · AAS 식별자로 찾기"
           value={text}
           onChange={(e) => setText(e.target.value)}
           className="max-w-xs"
@@ -108,21 +108,21 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
               setWithDeleted(e.target.checked)
             }}
           />
-          Hub 에서 지워진 것도 보기
+          AAS 허브에서 지워진 것도 보기
         </label>
       </form>
 
       {list.status === "loading" && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="hub-loading">
           <LoaderCircle className="size-4 animate-spin" />
-          허브 목록을 읽는 중…
+          AAS 허브 목록을 읽는 중…
         </p>
       )}
 
       {list.status === "error" && (
         <Alert variant="destructive" data-testid="hub-list-error">
           <AlertCircle />
-          <AlertTitle>허브 목록을 읽지 못했습니다</AlertTitle>
+          <AlertTitle>AAS 허브 목록을 읽지 못했습니다</AlertTitle>
           <AlertDescription>
             {list.error.message} ({list.error.code})
           </AlertDescription>
@@ -131,7 +131,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
 
       {data && data.items.length === 0 && (
         <p className="text-sm text-muted-foreground" data-testid="hub-empty">
-          {q ? "찾은 허브 인스턴스가 없습니다." : "허브 인스턴스가 없습니다."}
+          {q ? "찾은 AAS 가 없습니다." : "AAS 허브에 AAS 가 없습니다."}
         </p>
       )}
 
@@ -188,15 +188,15 @@ function HubRow({
         <span className="truncate text-sm font-medium">{item.name}</span>
         <span className="truncate text-xs text-muted-foreground">{itemMeta(item)}</span>
         <span className="truncate text-xs text-muted-foreground" title={item.asset_id ?? undefined}>
-          {item.aas_identifier ?? "AAS id 없음"}
+          {item.aas_identifier ?? "AAS 식별자 없음"}
         </span>
         {(item.status === "fail" || item.deleted) && (
           <span className="text-xs text-amber-700 dark:text-amber-300">
-            {[item.status === "fail" ? "Hub 상태: fail" : null, item.deleted ? "Hub 에서 지워짐" : null].filter(Boolean).join(" · ")}
+            {[item.status === "fail" ? "AAS 허브 상태: 실패" : null, item.deleted ? "AAS 허브에서 지워짐" : null].filter(Boolean).join(" · ")}
           </span>
         )}
         {lacking && (
-          <span className="text-xs text-muted-foreground">AID · AIMN 표시가 없음 — 가져온 뒤 자동 분류를 확인하세요.</span>
+          <span className="text-xs text-muted-foreground">데이터셋 · 모델 정보 표시가 없음 — 가져온 뒤 자동 분류를 확인하세요.</span>
         )}
         {error && (
           <span className="text-xs text-destructive" data-testid="hub-import-error">

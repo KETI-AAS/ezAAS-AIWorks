@@ -44,7 +44,7 @@ async function relayBody(request: Request, path: string, forward: readonly strin
     }
     return new Response(upstream.body, { status: upstream.status, headers: out })
   } catch {
-    return registryErrorResponse(503, "registration.service_unreachable", "모델 등록 서비스에 닿지 못했다", true)
+    return registryErrorResponse(503, "registration.service_unreachable", "모델 등록 서버에 연결하지 못했습니다", true)
   }
 }
 
@@ -79,6 +79,6 @@ async function relayGetBody(request: Request, path: string, allowedQuery: readon
     }
     return new Response(upstream.body, { status: upstream.status, headers: out })
   } catch {
-    return registryErrorResponse(503, "registration.service_unreachable", "모델 등록 서비스에 닿지 못했다", true)
+    return registryErrorResponse(503, "registration.service_unreachable", "모델 등록 서버에 연결하지 못했습니다", true)
   }
 }

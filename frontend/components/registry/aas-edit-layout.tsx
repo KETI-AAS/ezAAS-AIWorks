@@ -152,7 +152,7 @@ export function AasEditLayout({
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <BreadcrumbPage>AAS 모델 수정</BreadcrumbPage>
+            <BreadcrumbPage>AAS 수정</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
@@ -161,14 +161,14 @@ export function AasEditLayout({
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium uppercase tracking-wide text-primary">
-            AAS Model Editor
+            AAS 구조
           </span>
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-balance">
             <FileEdit className="size-5 text-primary" />
-            AAS 모델 수정
+            AAS 수정
           </h1>
           <p className="text-sm text-muted-foreground text-pretty">
-            {title} · 노드를 선택해 속성을 편집한 뒤 새 버전으로 저장합니다.
+            {title} · 항목을 골라 값을 고친 뒤 새 버전으로 저장합니다.
           </p>
         </div>
 
@@ -188,14 +188,14 @@ export function AasEditLayout({
                   {versions.map((v, i) => (
                     <SelectItem key={v.version} value={v.version}>
                       {v.version}
-                      {i === 0 ? " (Latest)" : ""}
+                      {i === 0 ? " (최신)" : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               {baseIsLatest ? (
                 <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400">
-                  Latest
+                  최신
                 </Badge>
               ) : (
                 <Badge variant="secondary" className="text-amber-600 dark:text-amber-400">
@@ -215,7 +215,7 @@ export function AasEditLayout({
       {!baseIsLatest && (
         <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
           <GitBranch className="size-4 shrink-0" />
-          최신이 아닌 <span className="font-mono">{baseVersion}</span> 버전을 기준으로 편집 중입니다. 저장하면 최신 버전({nextLabel})으로 새로 생성됩니다.
+          최신이 아닌 <span className="font-mono">{baseVersion}</span> 버전을 기준으로 수정 중입니다. 저장하면 최신 버전({nextLabel})으로 새로 만들어집니다.
         </div>
       )}
 
@@ -224,7 +224,7 @@ export function AasEditLayout({
         <Card className="flex flex-col p-4 md:p-5">
           <div className="mb-3 flex items-center gap-2 text-sm font-medium text-muted-foreground">
             <Network className="size-4 text-primary" />
-            AAS Tree
+            AAS 트리
           </div>
           <div className="max-h-[60vh] overflow-y-auto">
             <AasTree
@@ -237,7 +237,7 @@ export function AasEditLayout({
 
         <Card className="flex flex-col p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
-            <span className="text-sm font-medium text-muted-foreground">속성 편집</span>
+            <span className="text-sm font-medium text-muted-foreground">속성 수정</span>
             {dirty && (
               <Badge variant="secondary" className="text-amber-600 dark:text-amber-400">
                 수정됨
@@ -253,7 +253,7 @@ export function AasEditLayout({
       {/* Footer actions */}
       <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
         <span className="text-xs text-muted-foreground">
-          저장 시 기존 버전은 유지되고 새 버전 <span className="font-mono">{nextLabel}</span>이(가) 생성됩니다.
+          저장 시 기존 버전은 유지되고 새 버전 <span className="font-mono">{nextLabel}</span> 이 만들어집니다.
         </span>
         <div className="flex items-center gap-2">
           <Link href={backHref} className="contents">
@@ -275,10 +275,10 @@ export function AasEditLayout({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Braces className="size-4 text-primary" />
-              AAS Tree (JSON)
+              AAS 트리(JSON)
             </DialogTitle>
             <DialogDescription>
-              현재 편집 중인 구조의 읽기 전용 미리보기입니다.
+              현재 수정 중인 구조의 읽기 전용 미리보기입니다.
             </DialogDescription>
           </DialogHeader>
           <pre className="max-h-[60vh] overflow-auto rounded-xl border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-muted-foreground">

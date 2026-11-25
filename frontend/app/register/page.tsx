@@ -3,9 +3,9 @@ import type { Metadata } from "next"
 import { RegisterWorkflow } from "@/components/register/register-workflow"
 
 export const metadata: Metadata = {
-  title: "AI 자산 등록 — AI Model Registry",
+  title: "AI 자산 등록 — AAS AIWorks",
   description:
-    "ezAAS 허브에서 모델을 가져오면 AI Dataset과 AI ModelNameplate를 자동 분류하고 메타데이터를 추출하여 레지스트리에 등록합니다.",
+    "AAS 허브에서 모델을 가져오면 데이터셋과 모델 정보를 자동으로 나누어 읽고 등록합니다.",
 }
 
 export default function RegisterPage() {
@@ -18,7 +18,7 @@ export default function RegisterPage() {
             AI 자산 등록
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground md:text-base xl:whitespace-nowrap">
-            ezAAS 허브에서 모델을 가져오면 Dataset·ModelNameplate 메타데이터를 자동 추출합니다.
+            AAS 허브에서 모델을 가져오면 데이터셋과 모델 정보를 자동으로 읽습니다.
           </p>
         </div>
       </section>
