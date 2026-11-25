@@ -1,5 +1,6 @@
 # 등록 행 쓰기. 한 트랜잭션에 모두 쓰고, 하나라도 실패하면 아무 행도 남기지 않는다.
 # 이 파일만 psycopg 를 가져온다. 메시지와 로그에는 접속 문자열도 행 내용도 싣지 않는다.
+import json
 import logging
 from dataclasses import dataclass
 
@@ -138,6 +139,11 @@ def metadata_matches(stored: dict, incoming: dict) -> bool:
     return cmp == incoming
 
 
+def as_stored(value):
+    """jsonb 로 적었다 읽은 꼴(튜플 → 목록 등). 저장된 칸과 견주기 전에 이번 값을 이 꼴로 맞춘다."""
+    return None if value is None else json.loads(json.dumps(value))
+
+
 def _free_label(taken: set[str], wanted: str) -> str:
     """같은 데이터셋에 쓰인 이름과 안 부딪히면 그대로, 부딪히면 `<이름> (2)`, `(3)` … 첫 빈 것."""
     if wanted not in taken:
@@ -172,14 +178,16 @@ def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows) -
             (rows.name, rows.task_type, rows.product_aas_identifier, actor_id),
         ).fetchone()[0]
     # 같은 해시 + 다섯 칸이 모두 같은 판. 가장 앞 번호를 쓴다
+    w_labeled, w_size, w_meta, w_contact, w_boundary = (as_stored(v) for v in (
+        rows.labeled, rows.size_information, rows.metadata, rows.contact_information, rows.boundary_conditions))
     same = None
     for vid, label, labeled, size, meta, contact, boundary in conn.execute(
         "SELECT aid_version_id, version, labeled, size_information, metadata, contact_information,"
         " boundary_conditions FROM dataset_version WHERE aid_id=%s AND content_hash=%s ORDER BY aid_version_id",
         (dataset_id, rows.content_hash),
     ).fetchall():
-        if (labeled == rows.labeled and size == rows.size_information and contact == rows.contact_information
-                and boundary == rows.boundary_conditions and metadata_matches(meta, rows.metadata)):
+        if (labeled == w_labeled and size == w_size and contact == w_contact and boundary == w_boundary
+                and metadata_matches(meta, w_meta)):
             same = (vid, label)
             break
     keep = contracts_before_write(conn, dataset_id, same[0] if same else None)  # 새 판 · 쓸 판에 옮길 계약
