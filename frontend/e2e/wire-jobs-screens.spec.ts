@@ -170,7 +170,7 @@ test("학습 잡 화면: 학습 로그에 상태 바뀜 줄이 시각 순으로 
   await page.goto("/training/runs/5")
   const log = page.getByTestId("train-log")
   await expect(log).toBeVisible()
-  await expect(page.getByTestId("train-log-note")).toContainText("stdout")
+  await expect(page.getByTestId("train-log-note")).toContainText("학습 프로그램의 출력은 아닙니다")
   await expect(page.getByTestId("train-log-note")).toContainText("아닙니다")
   const lines = log.getByTestId("train-log-lines").locator("li")
   await expect(lines).toHaveCount(3)
