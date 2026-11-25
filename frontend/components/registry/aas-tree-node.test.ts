@@ -3,31 +3,30 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { TreeNode } from "@/lib/aas/aas-types"
 
+import { AasTree } from "./aas-tree"
+import { AasTreeNode } from "./aas-tree-node"
+
 // 0137: 이 리포 시험은 DOM 없이 node 에서 돈다(jsdom · testing-library 없음). 그래서 부품의 useState 하나만
 // 마디 자리(키)별 저장소로 바꿔 끼우고, 부품 함수를 그대로 불러 돌려준 요소 나무를 읽는다 — 누름은 그 요소의
 // onClick 을 직접 부른다. 진짜 화면에서의 누름은 e2e(register-old-flow.spec.ts)가 본다.
-const store = new Map<string, boolean>()
-let cursor: string[] = []
+const state = vi.hoisted(() => ({ store: new Map<string, boolean>(), cursor: [] as string[] }))
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>()
   return {
     ...actual,
     useState: <T,>(initial: T) => {
-      const key = cursor.join("/")
-      if (!store.has(key)) store.set(key, initial as unknown as boolean)
-      const value = store.get(key) as unknown as T
+      const key = state.cursor.join("/")
+      if (!state.store.has(key)) state.store.set(key, initial as unknown as boolean)
+      const value = state.store.get(key) as unknown as T
       const set = (next: T | ((prev: T) => T)) => {
-        const resolved = typeof next === "function" ? (next as (p: T) => T)(store.get(key) as unknown as T) : next
-        store.set(key, resolved as unknown as boolean)
+        const resolved = typeof next === "function" ? (next as (p: T) => T)(state.store.get(key) as unknown as T) : next
+        state.store.set(key, resolved as unknown as boolean)
       }
       return [value, set]
     },
   }
 })
-
-const { AasTreeNode } = await import("./aas-tree-node")
-const { AasTree } = await import("./aas-tree")
 
 const leaf = (id: string): TreeNode => ({ id, label: id, type: "Property" })
 const parent = (id: string, children: TreeNode[]): TreeNode => ({ id, label: id, type: "SubmodelElementCollection", children })
@@ -44,7 +43,7 @@ type Row = { id: string; label: string; ariaExpanded: boolean | null; toggle: ((
 
 // 부품을 뿌리부터 불러 보이는 줄을 모은다. 자식 부품 요소를 만나면 같은 방식으로 이어 그린다.
 function render(node: TreeNode, path: string[], depth: number): Row[] {
-  cursor = path
+  state.cursor = path
   const out = AasTreeNode({ node, depth }) as ReactElement
   const rows: Row[] = []
   let button: El | null = null
@@ -86,7 +85,7 @@ const view = () => render(ROOT, ["env"], 0)
 const ids = () => view().map((r) => r.id)
 const press = (id: string) => view().find((r) => r.id === id)!.toggle!()
 
-beforeEach(() => store.clear())
+beforeEach(() => state.store.clear())
 
 describe("AasTreeNode 기본 닫힘 (0137)", () => {
   it("처음엔 뿌리 줄만 보이고 아래 마디는 하나도 안 그려진다 — 뿌리는 펼침 표시(aria-expanded=false)만", () => {
