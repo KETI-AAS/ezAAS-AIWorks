@@ -289,6 +289,10 @@ def register_model(
         "prepare": prepare,
         "prepare_error": prepare_error,
         "skipped": aas.skipped,
+        # 응답에만 싣는다(행 · 저장 꼴은 그대로): AASX 를 어디서 얻었나(hub | mirror | upload) · 저장한 AASX 의 sha256 · 바이트 수
+        "aasx_source": aasx_ref.kind,
+        "aasx_sha256": aasx_digest,
+        "aasx_size_bytes": aasx_size,
         "dataset": {
             "ai_dataset_id": ids.ai_dataset_id,
             "aid_version_id": ids.aid_version_id,

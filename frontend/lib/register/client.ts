@@ -11,6 +11,10 @@ export type Registered = {
   prepare: { job_id: number; status: string } | null
   prepare_error: { code: string; status: number | null } | null
   skipped: unknown[]
+  // 서비스가 AASX 를 어디서 얻었나(hub = Hub 에서 받음 · mirror = 서버2 사본으로 만듦 · upload = 올린 파일)와 저장한 AASX 의 해시 · 크기(카드 0155). 옛 응답에는 없다.
+  aasx_source?: "hub" | "mirror" | "upload"
+  aasx_sha256?: string
+  aasx_size_bytes?: number
   dataset: { ai_dataset_id: number; aid_version_id: number; name: string; version: string; reused: boolean; notes: string[] }
 }
 // 학습 결과로 한 번에 등록한 응답. already(이미 이어진 학습)는 판 번호만 확실하고 나머지는 비어 있을 수 있다.
