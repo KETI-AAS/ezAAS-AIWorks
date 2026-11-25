@@ -9,6 +9,7 @@ import { SourceBadge } from "@/components/registry/source-badge"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
+import { InferLink } from "@/components/registry/next-actions"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { readinessLabel } from "@/lib/inference/readiness-label"
 import { getDataset, getTaskThumbnail, metricText, type Model } from "@/lib/registry-data"
@@ -31,8 +32,9 @@ export function ModelCard({ model, index = 0, datasetName }: { model: Model; ind
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: Math.min(index * 0.05, 0.4), ease: "easeOut" }}
+      className="flex h-full flex-col gap-2"
     >
-      <Link href={`/models/${model.id}`} className="group block h-full">
+      <Link href={`/models/${model.id}`} className="group block flex-1">
         <Card className="relative h-full gap-0 overflow-hidden border-primary/15 bg-gradient-to-b from-card via-card to-primary/[0.035] p-0 ring-1 ring-primary/5 transition-all duration-300 hover:-translate-y-1 hover:ring-primary/30 hover:shadow-lg hover:shadow-foreground/5">
           <div className="relative aspect-[16/10] overflow-hidden bg-muted">
             <Image
@@ -91,6 +93,8 @@ export function ModelCard({ model, index = 0, datasetName }: { model: Model; ind
           </CardContent>
         </Card>
       </Link>
+      {/* 카드 전체가 링크라 안에 링크를 넣을 수 없다 — 카드 아래에 따로 둔다(0143). 준비 안 된 모델은 까닭과 함께 꺼진다. */}
+      <InferLink modelId={model.id} />
     </motion.div>
   )
 }

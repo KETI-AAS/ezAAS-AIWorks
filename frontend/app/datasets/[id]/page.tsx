@@ -2,6 +2,7 @@ import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { getDataset, datasets } from "@/lib/registry-data"
 import { DatasetDetail } from "@/components/dataset/dataset-detail"
+import { DetailFrame } from "@/components/registry/detail-frame"
 import { CatalogDetailNotice, RealRowNote } from "@/components/registry/catalog-detail-notice"
 import { aasEnvironmentFor, toAasEnvironment, toDataset, toModel } from "@/lib/registry/catalog-adapter"
 import { catalogDatasetId } from "@/lib/registry/catalog-ids"
@@ -43,19 +44,32 @@ async function RegisteredDatasetPage({ datasetId }: { datasetId: number }) {
   const modelIds = new Set(d.pairs.map((p) => p.ai_model_id))
   const linked = all.kind === "ok" ? all.data.filter((m) => modelIds.has(m.ai_model_id)).map(toModel) : []
   const env = aasEnvironmentFor("dataset", toAasEnvironment(d.environment))
+  const dataset = toDataset(d)
   return (
-    <>
+    <DetailFrame kind="데이터셋" name={dataset.name} listHref="/datasets" next={nextFor(linked[0])}>
       <RealRowNote>
         등록 DB 의 값입니다. DB 에 없는 칸(분할 비율 · 클래스 분포 · 품질 · 검증 · 내려받기 수 등)은 「—」 · 「수치 없음」으로 비워 둡니다.
         {all.kind !== "ok" ? " 이어진 모델 목록은 등록 서비스에 닿지 못해 읽지 못했습니다." : ""}
       </RealRowNote>
       <DatasetDetail
-        dataset={toDataset(d)}
+        dataset={dataset}
         linkedModels={linked}
         aas={env ? { env, versionLabel: d.pairs.find((p) => p.aas_version_label)?.aas_version_label ?? null } : null}
       />
-    </>
+    </DetailFrame>
   )
+}
+
+// 「다음 할 일」: 이 데이터로 학습 · 이어진 모델이 있으면 그 모델로 추론해보기(판정은 모델 목록과 같은 읽기)
+function nextFor(linkedModel?: { id: string; name: string }) {
+  return {
+    title: "이 데이터로 학습해 보세요",
+    description: linkedModel
+      ? `이 데이터셋으로 학습된 모델 「${linkedModel.name}」 로 추론해볼 수도 있습니다.`
+      : "학습 일곱 단계는 AI 모델을 고르는 것부터 시작합니다.",
+    modelId: linkedModel?.id,
+    trainLabel: "이 데이터로 학습",
+  }
 }
 
 export default async function DatasetPage({
@@ -68,5 +82,9 @@ export default async function DatasetPage({
   if (datasetId !== null) return RegisteredDatasetPage({ datasetId })
   const dataset = getDataset(id)
   if (!dataset) notFound()
-  return <DatasetDetail dataset={dataset} />
+  return (
+    <DetailFrame kind="데이터셋" name={dataset.name} listHref="/datasets" next={nextFor()}>
+      <DatasetDetail dataset={dataset} />
+    </DetailFrame>
+  )
 }
