@@ -72,3 +72,11 @@ export type TrainContractSynced = {
 
 export const syncTrainContract = (versionId: number) =>
   post<TrainContractSynced>(`/api/model-registrations/${versionId}/train-contract`, undefined, {})
+
+// 엔진이 어긋남을 찾은 칸을 사람이 고친 값을 저장한다(0152). 본문은 buildSaveBody 가 만든 {"fields": {…}}. 다시 준비는 retryPrepare 로 따로 부른다.
+export const saveOverrides = (versionId: number, body: unknown) =>
+  post<{ ai_model_version_id: number; fields: string[]; status: string }>(
+    `/api/model-registrations/${versionId}/overrides`,
+    JSON.stringify(body),
+    { "Content-Type": "application/json" },
+  )

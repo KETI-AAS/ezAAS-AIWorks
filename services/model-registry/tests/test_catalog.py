@@ -116,6 +116,15 @@ def test_짝_상세는_AAS_를_맨_위_한_번만_싣는다():
     assert body["environment"] is not None and "environment" not in body["model"] and body["dataset"] is None
 
 
+def test_모델_상세는_처음_등록한_판의_고친_칸을_싣고_없거나_모양이_다르면_빈_사전이다():
+    fixed = {"output_target": {"value": "label", "source": "user", "aas_value": "Torque", "conflict": "output_target", "actor": 7, "at": "t"}}
+    raw = lambda first: {"model": _model(first_details=first), "versions": [], "pairs": [], "aas_json": None}  # noqa: E731
+    assert cv.model_body(raw({"_registry": {"overrides": fixed}}), 10_000)["overrides"] == fixed
+    for first in (None, {}, {"_registry": {}}, {"_registry": {"overrides": "x"}}):
+        assert cv.model_body(raw(first), 10_000)["overrides"] == {}
+    assert cv.model_body(raw({"_registry": {"overrides": {"a": 1}}}), 10_000)["overrides"] == {}
+
+
 # ── 경로 ──
 @pytest.fixture
 def client():
