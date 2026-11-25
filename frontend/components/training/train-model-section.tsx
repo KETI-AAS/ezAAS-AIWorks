@@ -88,7 +88,7 @@ function ContractBody({ view }: { view: TrainContractView }) {
     <div className="flex flex-col gap-1">
       {c.simulated && (
         <p className="text-xs text-muted-foreground" data-testid="train-contract-simulated">
-          예시 결과(실제 아님)
+          예시 결과(실제 모델 값 아님)
         </p>
       )}
       <p data-testid="train-contract-trainable" data-trainable={String(c.trainable)}>

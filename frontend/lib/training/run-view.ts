@@ -39,5 +39,5 @@ export function provenanceView(job: JobBody): { text: string; real: boolean } | 
   const p = job.provenance
   if (!p) return { text: "실제 값인지 모름", real: false }
   if (p === "real") return { text: "real", real: true }
-  return { text: "예시 결과(실제 아님)", real: false }
+  return { text: "예시 결과(실제 모델 값 아님)", real: false }
 }

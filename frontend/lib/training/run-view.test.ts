@@ -20,6 +20,6 @@ it("문턱 미달 실패는 messages 문구 · 코드 그대로 · 엔진 문구
   expect(isTerminal("canceled") && !isTerminal("running")).toBe(true)
   const ok = (provenance?: string | null) => provenanceView({ job_id: 1, status: "succeeded", provenance })
   expect(ok("real")?.text).toBe("real")
-  expect(ok("simulated")?.text).toBe("예시 결과(실제 아님)")
+  expect(ok("simulated")?.text).toBe("예시 결과(실제 모델 값 아님)")
   expect(ok(undefined)?.text).toBe("실제 값인지 모름")
 })

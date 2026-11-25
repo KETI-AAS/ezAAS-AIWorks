@@ -149,7 +149,7 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
   const okJob = await (await request.get(`/api/de/train-runs/${ok.jobId}`)).json()
   expect(okJob.status).toBe("succeeded")
   const badge = (await page.getByTestId("train-provenance").innerText()).trim()
-  expect(badge).toBe(okJob.provenance === "real" ? "real" : okJob.provenance ? "예시 결과(실제 아님)" : "실제 값인지 모름")
+  expect(badge).toBe(okJob.provenance === "real" ? "real" : okJob.provenance ? "예시 결과(실제 모델 값 아님)" : "실제 값인지 모름")
   const report = await (await request.get(`/api/de/train-runs/${ok.jobId}/report`)).json()
   expect(report.run.base_ai_model_version_id).toBe(c.ai_model_version_id)
   expect(report.recipe.hyperparameters_source).toBe("user")
