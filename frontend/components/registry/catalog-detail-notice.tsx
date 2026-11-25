@@ -16,7 +16,7 @@ export function RealRowNote({ children }: { children: React.ReactNode }) {
 export function CatalogDetailNotice({ what, listHref, code }: { what: string; listHref: string; code?: string }) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-8" data-testid="catalog-detail-notice">
-      <Alert role="note" className="border-primary/20 bg-accent text-accent-foreground">
+      <Alert role="note" className="border-border bg-primary/5 text-foreground">
         <Info />
         <AlertTitle>
           등록 서비스에 닿지 못해 {what}을 읽지 못했다{code ? ` (${code})` : ""} — <Link href={listHref} className="underline">목록으로</Link>
