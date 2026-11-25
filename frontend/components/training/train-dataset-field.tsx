@@ -19,7 +19,7 @@ export type DatasetSource =
 function Body({ source, value, onChange }: { source: DatasetSource; value: string; onChange: (v: string) => void }) {
   switch (source.kind) {
     case "idle":
-      return <p className="text-sm text-muted-foreground">모델을 고르면 그 판으로 만든 데이터셋을 읽는다.</p>
+      return <p className="text-sm text-muted-foreground">모델을 고르면 그 모델 버전으로 만든 데이터셋을 불러옵니다.</p>
     case "loading":
       return <input className={CONTROL} data-testid="train-dataset-loading" aria-busy="true" value="데이터셋 목록을 읽는 중" disabled readOnly />
     case "list":
@@ -48,7 +48,7 @@ function Body({ source, value, onChange }: { source: DatasetSource; value: strin
     case "fail":
       return (
         <p className="text-sm text-destructive" data-testid="train-dataset-error">
-          데이터셋 목록을 읽지 못했다. {source.message}
+          데이터셋 목록을 불러오지 못했습니다. {source.message}
           {source.code && <> ({source.code})</>}
         </p>
       )

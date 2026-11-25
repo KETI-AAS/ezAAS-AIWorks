@@ -36,7 +36,7 @@ function FieldBox({
       )}
       {lockedNote && (
         <p className="text-xs text-muted-foreground" data-testid={`${testId}-locked`}>
-          AAS 값이라 여기서 바꾸지 않습니다
+          AAS 에 적힌 값이라 여기서 바꿀 수 없습니다
         </p>
       )}
     </div>
@@ -124,7 +124,7 @@ function ClassValuesBox({
   onChange: (value: string) => void
 }) {
   return (
-    <FieldBox label="클래스 값" testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 클래스 값이 없습니다" : null}>
+    <FieldBox label="분류 값" testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 분류 값이 없습니다" : null}>
       <Input
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -136,12 +136,12 @@ function ClassValuesBox({
       <p className="text-xs text-muted-foreground">모델이 내는 분류 답 값을 그대로 적습니다(예: O;P 또는 0;1).</p>
       {outputRaw && (
         <p className="text-xs text-muted-foreground" data-testid="inference-class-hint-output">
-          명판 출력 설명: "{outputRaw.length > 80 ? `${outputRaw.slice(0, 80)}…` : outputRaw}"
+          AAS 의 출력 설명: "{outputRaw.length > 80 ? `${outputRaw.slice(0, 80)}…` : outputRaw}"
         </p>
       )}
       {classNameHints.length > 0 && (
         <p className="text-xs text-muted-foreground" data-testid="inference-class-hint-names">
-          AAS 클래스 이름 칸: {classNameHints.join(" · ")}
+          AAS 의 클래스 이름: {classNameHints.join(" · ")}
         </p>
       )}
     </FieldBox>
@@ -179,7 +179,7 @@ export function InferenceFields({
         onChange={(v) => set({ modality: v })}
       />
       <TextBox
-        label="출력 대상"
+        label="맞히는 열"
         testId="inference-target"
         placeholder="모델이 맞히는 열 이름 (예: label)"
         value={form.outputTarget}
@@ -193,7 +193,7 @@ export function InferenceFields({
         value={form.outputNames}
         origin={originLine({ current: form.outputNames, unchanged: same.outputNames, from: outputNames.from, raw: outputNames.raw })}
         locked={locked.outputNames}
-        help="출력 이름은 모델이 내는 답의 열쇠와 같아야 합니다. 답이 값 하나이면 출력 대상 이름 하나를 적으세요."
+        help="출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 합니다. 답이 값 하나이면 맞히는 열 이름을 하나 적어 주세요."
         onChange={(v) => set({ outputNames: v })}
       />
       <SelectBox

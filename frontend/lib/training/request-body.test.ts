@@ -76,21 +76,21 @@ it("막는 꼴마다 칸 이름이 붙은 문구를 낸다", () => {
   if (r.ok) return
   const by = Object.fromEntries(r.errors.map((e) => [e.field, e.message]))
   expect(Object.keys(by).sort()).toEqual(["metric", "ratio_sum", "threshold", "time_column"])
-  expect(by.ratio_sum).toContain("합이 1")
-  expect(by.time_column).toContain("split.time_column")
-  expect(by.metric).toContain("validation.metric")
-  expect(by.threshold).toContain("validation.threshold")
+  expect(by.ratio_sum).toContain("합은 1")
+  expect(by.time_column).toContain("시간 열")
+  expect(by.metric).toContain("지표")
+  expect(by.threshold).toContain("문턱")
   // 엔진이 지표 목록을 안 주면 문턱 켬은 막힌다.
   const unknown = buildTrainRunBody(FORM, LOCKED, null)
   expect(unknown.ok).toBe(false)
-  if (!unknown.ok) expect(unknown.errors).toEqual([{ field: "metric", message: "validation.metric: 엔진이 지표 목록을 주지 않아 문턱을 적을 수 없다." }])
+  if (!unknown.ok) expect(unknown.errors).toEqual([{ field: "metric", message: "지표 목록을 불러오지 못해 문턱을 적을 수 없습니다." }])
 })
 
 it("계약이 없거나 학습할 수 없는 판이면 본문이 없다", () => {
   const r = buildTrainRunBody(FORM, null, METRICS)
   expect(r).toEqual({
     ok: false,
-    errors: [{ field: "contract", message: "ai_model_version_id: 고른 모델 판의 학습 계약을 읽지 못했거나 학습할 수 없는 판이다." }],
+    errors: [{ field: "contract", message: "고른 모델 버전의 학습 정보를 불러오지 못했거나 학습할 수 없는 버전입니다." }],
   })
   expect("body" in r).toBe(false)
 })

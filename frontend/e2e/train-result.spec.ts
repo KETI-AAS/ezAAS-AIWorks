@@ -81,7 +81,7 @@ test("실제 엔진: 통과 판 · 미달 판의 결과 화면 값 = 엔진 repo
     await expect(value(407)).toHaveText(report.model_file.content_hash)
     await expect(value(108)).toHaveText(report.run.status)
     const produced = report.result.produced_model_version_id
-    await expect(value(303)).toHaveText(typeof produced === "number" ? String(produced) : "엔진 기록 없음")
+    await expect(value(303)).toHaveText(typeof produced === "number" ? String(produced) : "기록 없음")
     compared += 5
 
     // 218 프레임워크 · 219 판: 엔진이 더한 칸. 판은 결과의 라이브러리 판 전부 안의 같은 라이브러리 값과 같다.

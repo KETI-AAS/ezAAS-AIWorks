@@ -1,9 +1,10 @@
 # GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
-# · POST /model-registrations/{id}/train-contract · GET /model-registrations/{id}/reference-input
+# · POST /model-registrations/{id}/train-contract · POST /model-registrations/{id}/overrides · GET /model-registrations/{id}/reference-input
 # · POST /train-runs/{id}/registration · GET /hub-instances(/{key}/environment — Hub 동기화 표 읽기만)
 # · GET /catalog/{models,datasets,pairs}(/{번호} — 목록 · 상세 화면용 읽기만). HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
 import hashlib
+import json
 import logging
 import os
 import re
@@ -15,11 +16,12 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import catalog_view, db, db_catalog, db_contract, db_hub, db_read, de, hub_view
+from . import catalog_view, db, db_catalog, db_contract, db_hub, db_overrides, db_read, de, hub_view
 from .errors import RegistrationError
 from .hub import make_hub
 from .inference_fields import parse_header
 from .logsetup import setup_logging
+from .overrides import apply_overrides
 from .reference_input import INPUT_FILE, READY, UNREADABLE, read_for_version
 from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, upload_aasx
 from .request_id import RequestIdApp
@@ -80,6 +82,9 @@ def get_deps() -> Deps:
             catalog_dataset=lambda dataset_id: db_catalog.get_dataset(s.db_url, dataset_id),
             catalog_pairs=lambda limit: db_catalog.list_pairs(s.db_url, limit),
             catalog_pair=lambda pair_id: db_catalog.get_pair(s.db_url, pair_id),
+            registration_owner=lambda version_id: db_overrides.registration_owner(s.db_url, version_id),
+            write_overrides=lambda version_id, entries, actor: db_overrides.write_overrides(
+                s.db_url, version_id, entries, actor),
         )
     return _state["deps"]
 
@@ -308,6 +313,28 @@ async def post_train_contract(version_id: str, request: Request):
         raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
     out = await run_in_threadpool(_syncer(deps, actor), vid)
     return {"ai_model_version_id": vid, "status": out.status, "notice": out.notice}
+
+
+_OVERRIDES_MAX_BYTES = 65536
+
+
+@app.post("/model-registrations/{version_id}/overrides")
+async def post_overrides(version_id: str, request: Request):
+    """엔진이 어긋남을 찾은 칸만 사람이 고쳐 적는다. 본문 {"fields": {칸: 값}}. 쓴 칸 이름을 돌려준다. 다시 준비는 따로(…/prepare)."""
+    actor = _actor(request)
+    if not version_id.isdigit() or int(version_id) <= 0:
+        raise _bad_request("모델 판 번호는 양의 정수여야 한다")
+    raw = await request.body()
+    if len(raw) > _OVERRIDES_MAX_BYTES:
+        raise RegistrationError(413, "registration.too_large", "고칠 값이 너무 크다")
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        raise _bad_request("본문은 JSON 이어야 한다") from None
+    deps = get_deps()
+    return await run_in_threadpool(
+        apply_overrides, int(version_id), actor, body, get_registration=deps.get_registration,
+        registration_owner=deps.registration_owner, model_status=deps.model_status, write=deps.write_overrides)
 
 
 @app.get("/model-registrations/{version_id}/reference-input")

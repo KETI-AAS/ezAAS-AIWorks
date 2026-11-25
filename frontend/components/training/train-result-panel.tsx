@@ -98,7 +98,7 @@ function Download({ jobId, report, below }: { jobId: number; report: TrainRunRep
         >
           모델 파일 내려받기
         </a>
-        {below && <span className="text-muted-foreground">판정 미달 — 만든 모델 판이 없다.</span>}
+        {below && <span className="text-muted-foreground">합격 기준에 못 미쳐 모델을 만들지 않았습니다.</span>}
         {failure && (
           <span className="text-destructive" data-testid="train-download-error">
             {failure}
@@ -122,7 +122,7 @@ export function TrainResultPanel({ jobId, status }: { jobId: number; status: str
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-3" data-testid="train-result-slot">
       <h3 className="text-sm font-semibold">학습 결과</h3>
-      <p className="text-xs text-muted-foreground">칸 옆 번호로 지울 칸을 알려 준다. 엔진이 적지 않은 칸은 「엔진 기록 없음」이다.</p>
+      <p className="text-xs text-muted-foreground">칸 옆 번호로 지울 칸을 알려 줍니다. 엔진이 적지 않은 칸은 「기록 없음」입니다.</p>
       {error && !report && <p className="text-sm text-destructive">{error.message}</p>}
       {!report && !error && <p className="text-sm text-muted-foreground">결과를 읽는 중…</p>}
       {report && reg && (

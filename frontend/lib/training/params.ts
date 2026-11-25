@@ -45,13 +45,13 @@ function rangeText(f: ParamField): string {
 export function parseParam(f: ParamField, text: string): ParamParsed {
   if (f.kind === "choice") {
     if (f.choices.includes(text)) return { ok: true, value: text }
-    return { ok: false, message: `${f.name}: 고를 수 있는 값은 ${f.choices.join(" · ")} 이다.` }
+    return { ok: false, message: `${f.name}: 고를 수 있는 값은 ${f.choices.join(" · ")} 입니다.` }
   }
   const n = toNumber(text)
-  if (n === null) return { ok: false, message: `${f.name}: 숫자를 적는다.` }
-  if (f.kind === "int" && !Number.isInteger(n)) return { ok: false, message: `${f.name}: 정수를 적는다.` }
+  if (n === null) return { ok: false, message: `${f.name}: 숫자로 적으세요.` }
+  if (f.kind === "int" && !Number.isInteger(n)) return { ok: false, message: `${f.name}: 정수로 적으세요.` }
   if ((f.min !== null && n < f.min) || (f.max !== null && n > f.max)) {
-    return { ok: false, message: `${f.name}: ${rangeText(f)} 이어야 한다.` }
+    return { ok: false, message: `${f.name}: ${rangeText(f)} 이어야 합니다.` }
   }
   return { ok: true, value: n }
 }

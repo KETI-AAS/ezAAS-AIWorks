@@ -30,7 +30,7 @@ export async function post<T>(url: string, body: BodyInit | undefined, headers: 
   try {
     res = await fetch(url, { method: "POST", headers, body, cache: "no-store" })
   } catch {
-    return { ok: false, error: { status: 0, code: "registration.service_unreachable", message: "서버에 닿지 못했다. 잠시 뒤 다시 시도한다." } }
+    return { ok: false, error: { status: 0, code: "registration.service_unreachable", message: "서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요." } }
   }
   let json: unknown = null
   try {
@@ -42,7 +42,7 @@ export async function post<T>(url: string, body: BodyInit | undefined, headers: 
   const e = (json as { error?: { code?: string; message?: string } } | null)?.error
   return {
     ok: false,
-    error: { status: res.status, code: e?.code ?? `http.${res.status}`, message: e?.message ?? `요청이 실패했다(${res.status})` },
+    error: { status: res.status, code: e?.code ?? `http.${res.status}`, message: e?.message ?? `요청이 실패했습니다(${res.status})` },
   }
 }
 
@@ -76,3 +76,11 @@ export type TrainContractSynced = {
 
 export const syncTrainContract = (versionId: number) =>
   post<TrainContractSynced>(`/api/model-registrations/${versionId}/train-contract`, undefined, {})
+
+// 엔진이 어긋남을 찾은 칸을 사람이 고친 값을 저장한다(0152). 본문은 buildSaveBody 가 만든 {"fields": {…}}. 다시 준비는 retryPrepare 로 따로 부른다.
+export const saveOverrides = (versionId: number, body: unknown) =>
+  post<{ ai_model_version_id: number; fields: string[]; status: string }>(
+    `/api/model-registrations/${versionId}/overrides`,
+    JSON.stringify(body),
+    { "Content-Type": "application/json" },
+  )

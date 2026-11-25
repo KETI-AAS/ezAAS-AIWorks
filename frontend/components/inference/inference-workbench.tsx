@@ -96,7 +96,7 @@ export function InferenceWorkbench({
             {contract ? `입력 ${contract.inputs.length}칸 · 출력 ${contract.outputs.length}칸 · ` : ""}<span data-testid="contract-source">{sourceText}</span>
             {contract?.source === "engine" && contract.provenance !== "real" ? (
               <Badge variant="outline" className="ml-2" data-testid="contract-provenance-badge">
-                {contract.provenance === "simulated" ? "시뮬레이션 · 대역" : "출처 모름"}
+                {contract.provenance === "simulated" ? "예시 자료(실제 아님)" : "실제 값인지 모름"}
               </Badge>
             ) : null}
           </p>
@@ -292,7 +292,7 @@ export function InferenceWorkbench({
               <div className="flex flex-wrap items-center gap-3">
                 <Button onClick={onRun} disabled={!!reason || busy}>
                   <Play />
-                  추론 실행
+                  추론해 보기
                 </Button>
                 {reason ? (
                   <p className="text-sm text-muted-foreground" data-testid="run-disabled-reason">
@@ -303,7 +303,7 @@ export function InferenceWorkbench({
 
               {result.notes.length > 0 ? (
                 <details className="rounded-lg border border-border px-3 py-2 text-sm" data-testid="contract-notes">
-                  <summary className="cursor-pointer font-medium">{contract.source === "engine" ? "명세" : "AAS"} 확인 {result.notes.length}건</summary>
+                  <summary className="cursor-pointer font-medium">입력 정보 확인 {result.notes.length}건</summary>
                   <ul className="mt-2 flex flex-col gap-1.5">
                     {result.notes.map((n, i) => (
                       <li key={`${n.path}-${i}`}>

@@ -8,7 +8,7 @@ import { servingFailureMessage } from "@/lib/de/messages"
 import { elapsedSeconds } from "@/lib/inference/run-machine"
 
 const BY_STATE: Record<string, string> = {
-  off: "모델이 꺼져 있습니다. 실행하면 켜집니다",
+  off: "모델이 꺼져 있습니다. 추론해 보기를 누르면 켜집니다",
   waking: "모델을 켜는 중입니다",
   on: "모델이 켜져 있습니다",
   sleeping: "모델을 끄는 중입니다",
@@ -94,7 +94,7 @@ export function PreparingNotice({
 }) {
   const seconds = useElapsedSeconds(startedAt)
   const warming = wait?.code.startsWith("inference.model_") ?? false
-  const title = uploading ? "파일을 올리는 중입니다" : warming ? "모델이 준비 중입니다" : wait ? "다시 시도하는 중입니다" : "요청을 보내는 중입니다"
+  const title = uploading ? "파일을 올리는 중입니다" : warming ? "모델이 준비 중입니다" : wait ? "다시 시도하는 중입니다" : "보내는 중입니다"
   return (
     <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-4" data-testid="preparing" role="status">
       <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />

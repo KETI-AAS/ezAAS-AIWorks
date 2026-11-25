@@ -44,7 +44,7 @@ export function parseJsonRows(text: string): ParsedJson {
   try {
     v = JSON.parse(text)
   } catch {
-    return { ok: false, message: "올바른 JSON 이 아닙니다. 줄 배열 [{...}, ...] 로 적습니다." }
+    return { ok: false, message: "올바른 JSON 이 아닙니다. [{…}, …] 꼴로 적어 주세요." }
   }
   const isRecord = (x: unknown) => typeof x === "object" && x !== null && !Array.isArray(x)
   if (!Array.isArray(v) || v.length === 0 || !v.every(isRecord)) {

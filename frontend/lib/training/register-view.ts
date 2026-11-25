@@ -5,11 +5,11 @@ import { isTerminal } from "./run-view"
 import { verdictView } from "./report-view"
 
 export const REFERENCE_NOTICE =
-  "묶음 안 reference/ 에는 학습 데이터 줄이 그대로 들어 있다. 본인 데이터라 넣은 사람에게만 내려가고, 묶음을 남에게 넘기면 그 줄도 함께 간다."
-export const RUNNING_TEXT = "학습이 끝나면 여기에 묶음이 생긴다"
-export const NO_CANDIDATE_TEXT = "이 학습은 묶음을 만들기 전의 것이라 다시 올릴 묶음이 없다"
-export const NOT_SET_NOTE = "문턱 없이 학습 — 숫자를 보고 직접 판단한다"
-export const BELOW_TEXT = "문턱 미달 — 등록하지 않는다. 묶음을 받아 직접 올릴 수는 있다"
+  "묶음 안 reference/ 에는 학습 데이터 줄이 그대로 들어 있습니다. 본인 데이터라 학습을 시작한 사람에게만 내려가며, 묶음을 남에게 넘기면 그 줄도 함께 갑니다."
+export const RUNNING_TEXT = "학습이 끝나면 여기에 묶음이 생깁니다"
+export const NO_CANDIDATE_TEXT = "이 학습은 묶음을 만들기 전의 것이라 다시 올릴 묶음이 없습니다"
+export const NOT_SET_NOTE = "합격 기준 없이 학습했습니다 — 숫자를 보고 직접 판단하세요"
+export const BELOW_TEXT = "합격 기준 미달이라 등록하지 않았습니다. 묶음을 받아 직접 올릴 수는 있습니다"
 
 export type RegisterKind =
   | "running"
@@ -88,21 +88,21 @@ export function registerView(report: TrainRunReport, jobStatus: string | null): 
   })
 
   if (isId(link)) {
-    return { ...BASE, ...download, kind: "linked", registeredText: `등록됨 — 모델 판 ${link}`, versionId: link }
+    return { ...BASE, ...download, kind: "linked", registeredText: `등록했습니다 — 모델 버전 ${link}`, versionId: link }
   }
-  if (!absent(link)) return off("만든 모델 판 칸의 값을 읽을 수 없어 등록하지 않는다")
+  if (!absent(link)) return off("만든 모델 버전 칸의 값을 읽을 수 없어 등록하지 않았습니다")
   if (absent(result.bundle_storage_object_id) && absent(result.aasx_storage_object_id)) {
     return { ...BASE, kind: "no_candidate", lines: [NO_CANDIDATE_TEXT] }
   }
-  if (!bundle || !aasx) return off("묶음과 AASX 중 한쪽만 있어 등록하지 않는다")
+  if (!bundle || !aasx) return off("묶음과 AASX 중 한쪽만 있어 등록하지 않았습니다")
 
   const verdict = result.validation_verdict
   if (verdict === "below_threshold") {
     return { ...BASE, ...download, kind: "below_threshold", register: "off", offReason: BELOW_TEXT }
   }
-  if (verdict !== "passed" && verdict !== "not_set") return off("판정 값을 알 수 없어 등록하지 않는다")
+  if (verdict !== "passed" && verdict !== "not_set") return off("합격 여부를 알 수 없어 등록하지 않았습니다")
   const draft = registerDraft(report)
-  if (draft === null) return off("이 학습의 문제 종류 · 알고리즘을 모델 이름 · 종류로 옮길 수 없어 등록하지 않는다")
+  if (draft === null) return off("이 학습의 문제 종류 · 알고리즘을 모델 이름 · 종류로 옮길 수 없어 등록하지 않았습니다")
   const kind = verdict === "passed" ? "ready" : "not_set"
   return {
     ...BASE,

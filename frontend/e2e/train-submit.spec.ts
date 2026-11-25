@@ -145,11 +145,11 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
     validation: { metric: "roc_auc", threshold: 0.4 },
   })
   expect(ok.body.hyperparameters).toEqual({ iterations: 100 })
-  await expect(page.getByTestId("train-state")).toHaveText("성공", { timeout: 90_000 })
+  await expect(page.getByTestId("train-state")).toHaveText("완료", { timeout: 90_000 })
   const okJob = await (await request.get(`/api/de/train-runs/${ok.jobId}`)).json()
   expect(okJob.status).toBe("succeeded")
   const badge = (await page.getByTestId("train-provenance").innerText()).trim()
-  expect(badge).toBe(okJob.provenance === "real" ? "real" : okJob.provenance ? "시뮬레이션 · 대역" : "출처 모름")
+  expect(badge).toBe(okJob.provenance === "real" ? "real" : okJob.provenance ? "예시 결과(실제 모델 값 아님)" : "실제 값인지 모름")
   const report = await (await request.get(`/api/de/train-runs/${ok.jobId}/report`)).json()
   expect(report.run.base_ai_model_version_id).toBe(c.ai_model_version_id)
   expect(report.recipe.hyperparameters_source).toBe("user")
@@ -180,6 +180,6 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
   await goStep(page, 2)
   // 그 판으로 만든 데이터셋이 없다 — 고르기 대신 없음 글이고, 꺼진 칸 · 없음 글 · 계약 칸 어디에도 「null」 글자가 없다.
   await expect(page.getByTestId("train-dataset")).toHaveCount(0)
-  await expect(page.getByTestId("train-dataset-empty")).toHaveText("이 모델 판으로 만든 학습 데이터가 없다.")
+  await expect(page.getByTestId("train-dataset-empty")).toHaveText("이 모델 버전으로 만든 학습 데이터가 없습니다.")
   await expect(page.getByTestId("train-workbench")).not.toContainText("null")
 })

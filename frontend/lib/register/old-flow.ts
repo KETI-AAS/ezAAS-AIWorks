@@ -7,6 +7,16 @@ import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
 // 모델 묶음(.zip)을 받을 수 있는 옛 「모델 자산 유형」. 그 밖의 유형(가중치 · 체크포인트 · 런타임 · 컨테이너 · 외부 참조)은 진짜 길이 못 받는다.
 export const ZIP_ASSET_TYPES = ["package", "adapter", "graph"] as const
 
+// 모델 자산 유형 칸의 처음 값. 등록할 수 있는 유형(ZIP_ASSET_TYPES)이어야 처음부터 「등록」 길이 막히지 않는다.
+export const INITIAL_MODEL_ASSET_TYPE = "package" as const
+
+// 2 단계 데이터셋 칸이 다 찼는지. 데이터셋 파일은 선택(참고용)이라 비어 있어도 「다음」 을 막지 않는다 — 그래서 이 입력에 파일이 없다.
+export type DatasetStepInput = { title: string; detailType: string; task: string; license: string; summary: string; keywords: string }
+
+export function datasetStepComplete(d: DatasetStepInput): boolean {
+  return Boolean(d.title.trim() && d.detailType && d.task && d.license && d.summary.trim() && d.keywords.trim())
+}
+
 export type GateInput = {
   source: "sample" | "hub" | null
   hubKey?: string | null // 허브 목록에서 고른 인스턴스 키. 있으면 서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다
@@ -20,9 +30,9 @@ export type GateInput = {
 
 export type Gate = { ok: true } | { ok: false; reason: string }
 
-export const SAMPLE_REASON = "견본은 등록할 수 없음 — Hub 목록에서 AAS 를 고르세요."
+export const SAMPLE_REASON = "예시 자료는 등록할 수 없습니다 — AAS 허브에서 AAS 를 골라 주세요."
 
-export const NOT_HUB_REASON = "Hub 목록에서 AAS 를 골라야 등록할 수 있습니다."
+export const NOT_HUB_REASON = "AAS 허브에서 AAS 를 골라야 등록할 수 있습니다."
 
 export function registerGate(i: GateInput): Gate {
   if (i.source === "sample") return { ok: false, reason: SAMPLE_REASON }

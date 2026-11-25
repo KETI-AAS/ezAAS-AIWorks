@@ -45,26 +45,26 @@ export function ValidationStep({
             <div>
               <h2 className="text-xl font-semibold">데이터 검증</h2>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Semantic Mapping 결과를 확인하고, 검토가 필요한 컬럼의 적용 여부를 결정합니다.
+                컬럼 의미 연결 결과를 확인하고, 확인이 필요한 열에 권장 조치를 적용할지 정합니다.
               </p>
             </div>
           </div>
           <Badge variant="outline" className="self-start rounded-full border-orange-200 bg-orange-50 px-3 py-1 text-orange-600">
-            검토 필요 {reviewRows.length}
+            확인 필요 {reviewRows.length}
           </Badge>
         </div>
 
         <div className="px-5 py-5">
           <div className="overflow-hidden rounded-xl border border-border">
             <div className="hidden grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_220px] gap-5 border-b border-border bg-muted/30 px-5 py-3 text-sm font-medium text-muted-foreground lg:grid">
-              <span>검토 항목</span>
+              <span>확인 항목</span>
               <span>권장 조치</span>
               <span>적용 여부</span>
             </div>
 
             {reviewRows.length === 0 ? (
               <div className="px-5 py-10 text-center text-sm text-muted-foreground">
-                검토가 필요한 매핑 항목이 없습니다.
+                확인이 필요한 연결 항목이 없습니다.
               </div>
             ) : (
               reviewRows.map((row, index) => {
@@ -162,8 +162,8 @@ export function ValidationStep({
                   <Check className="size-3.5" />
                 </span>
                 <span>
-                  <span className="font-semibold">정상 컬럼 ({normalColumns.length})</span>
-                  <span className="ml-2 text-sm text-muted-foreground">자동 매핑이 완료된 컬럼</span>
+                  <span className="font-semibold">정상 열 ({normalColumns.length})</span>
+                  <span className="ml-2 text-sm text-muted-foreground">자동 연결이 끝난 열</span>
                 </span>
               </span>
               <ChevronDown className="size-5 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -185,8 +185,8 @@ export function ValidationStep({
                   −
                 </span>
                 <span>
-                  <span className="font-semibold">제외 컬럼 ({excludedColumns.length})</span>
-                  <span className="ml-2 text-sm text-muted-foreground">학습 데이터에서 사용하지 않는 컬럼</span>
+                  <span className="font-semibold">제외 열 ({excludedColumns.length})</span>
+                  <span className="ml-2 text-sm text-muted-foreground">학습 데이터에서 사용하지 않는 열</span>
                 </span>
               </span>
               <ChevronDown className="size-5 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -204,7 +204,7 @@ export function ValidationStep({
         <div className="flex flex-col-reverse gap-3 border-t border-border px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
           <Button variant="outline" onClick={onReupload} className="border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100 sm:min-w-56">
             <Upload className="size-4" />
-            데이터 재업로드
+            데이터 다시 올리기
           </Button>
           <Button onClick={onNext} className="sm:min-w-56">
             다음: 자동 전처리 실행

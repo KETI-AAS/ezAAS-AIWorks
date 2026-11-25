@@ -39,6 +39,7 @@ import { buildModelAasEnv } from "@/lib/aas/mock-aas"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { getDataset, getTaskThumbnail, metricText, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
+import { EngineConflictPanel } from "@/components/registry/engine-conflict-panel"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
 
 function inputDataType(task: Model["task"]): string {
@@ -205,11 +206,14 @@ export function ModelDetail({
   inference,
   dataset: datasetProp,
   aas,
+  registered,
 }: {
   model: Model
   inference: InferenceEntry
   dataset?: Dataset
   aas?: RealAas
+  // 진짜 줄일 때만: 엔진 판정의 어긋남을 보이고 고치는 자리(0152)에 줄 판 번호와 이미 고친 칸
+  registered?: { versionId: number; overrides: unknown }
 }) {
   const real = aas !== undefined
   const inferenceReady = inference.state === "ready"
@@ -328,6 +332,8 @@ export function ModelDetail({
           )
         }
       />
+
+      {registered && <EngineConflictPanel versionId={registered.versionId} savedOverrides={registered.overrides} />}
 
       <Tabs defaultValue="overview" className="gap-6">
         <div className="-mx-4 overflow-x-auto border-b border-border px-4 md:mx-0 md:px-0">

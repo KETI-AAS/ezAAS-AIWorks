@@ -45,7 +45,7 @@ export type HubEnvironment = {
 
 const bad = (what: string): RegResult<never> => ({
   ok: false,
-  error: { status: 0, code: "hub.bad_shape", message: `등록 서비스 응답 꼴이 틀리다: ${what}` },
+  error: { status: 0, code: "hub.bad_shape", message: `등록 서비스 응답 꼴이 올바르지 않습니다: ${what}` },
 })
 
 async function get<T>(url: string, check: (v: unknown) => string | null): Promise<RegResult<T>> {
@@ -53,7 +53,7 @@ async function get<T>(url: string, check: (v: unknown) => string | null): Promis
   try {
     res = await fetch(url, { cache: "no-store" })
   } catch {
-    return { ok: false, error: { status: 0, code: "registration.service_unreachable", message: "서버에 닿지 못했다. 잠시 뒤 다시 시도한다." } }
+    return { ok: false, error: { status: 0, code: "registration.service_unreachable", message: "서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요." } }
   }
   let json: unknown = null
   try {
@@ -68,7 +68,7 @@ async function get<T>(url: string, check: (v: unknown) => string | null): Promis
   const e = (json as { error?: { code?: string; message?: string } } | null)?.error
   return {
     ok: false,
-    error: { status: res.status, code: e?.code ?? `http.${res.status}`, message: e?.message ?? `요청이 실패했다(${res.status})` },
+    error: { status: res.status, code: e?.code ?? `http.${res.status}`, message: e?.message ?? `요청이 실패했습니다(${res.status})` },
   }
 }
 

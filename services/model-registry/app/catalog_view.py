@@ -135,8 +135,14 @@ def aas_fields(aas_json: Any, limit: int) -> dict[str, Any]:
     return environment_fields(env, limit)
 
 
+def registry_overrides(details: Any) -> dict[str, dict]:
+    """처음 등록한 판의 details._registry.overrides(사람이 고친 칸 · 0152). 사전의 사전만 — 다른 꼴은 없는 것으로 본다."""
+    found = _dict(_dict(details).get("_registry")).get("overrides")
+    return {k: v for k, v in found.items() if isinstance(v, dict)} if isinstance(found, dict) else {}
+
+
 def model_body(raw: dict, limit: int) -> dict[str, Any]:
-    return {**model_item(raw["model"]), "versions": [_version_brief(v) for v in raw["versions"]],
+    return {**model_item(raw["model"]), "overrides": registry_overrides(raw["model"].get("first_details")), "versions": [_version_brief(v) for v in raw["versions"]],
             "pairs": [pair_item(p) for p in raw["pairs"]], **aas_fields(raw["aas_json"], limit)}
 
 

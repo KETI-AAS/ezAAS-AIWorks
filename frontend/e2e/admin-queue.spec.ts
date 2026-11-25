@@ -28,7 +28,7 @@ test("대기 순번과 실패 줄이 보인다 (가짜 응답)", async ({ page }
   await expect(q.getByTestId("job-row-inference-11")).toContainText("대기 약 2번째")
   await expect(q.getByTestId("job-row-train-12")).toContainText("3 / 10")
   await expect(q.getByTestId("job-row-prep-13")).toContainText("prep.boom")
-  await expect(q.getByTestId("job-row-prep-13")).toContainText("모델 올리기")
+  await expect(q.getByTestId("job-row-prep-13")).toContainText("모델 등록 검사")
   await expect(q.getByTestId("job-row-prep-13")).toHaveAttribute("data-status", "failed")
   await expect(q.getByTestId("job-row-prep-13").getByRole("button", { name: "취소" })).toHaveCount(0)
 })

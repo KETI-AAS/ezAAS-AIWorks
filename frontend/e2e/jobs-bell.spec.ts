@@ -48,7 +48,7 @@ test("종의 학습 잡 링크를 누르면 학습 잡 화면으로 간다 (가�
   await bell(page).click()
   await page.locator('[data-job-id="train-5"]').click()
   await expect(page).toHaveURL(/\/training\/runs\/5$/)
-  await expect(page.getByRole("heading", { name: "학습 잡 5" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "학습 작업 5" })).toBeVisible()
 })
 
 test("지켜보던 잡이 끝나면 종 항목이 완료로 바뀌고 알림 수가 하나 오른다 (가짜 응답)", async ({ page }) => {

@@ -7,8 +7,8 @@ import { listRegistrations } from "@/lib/registry/registrations"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "학습 넣기 — AI Model Registry",
-  description: "엔진에 학습을 넣고 상태를 봅니다.",
+  title: "학습 시작 — AAS AIWorks",
+  description: "학습을 시작하고 진행 상태를 확인합니다.",
 }
 
 export default async function TrainingStartPage() {

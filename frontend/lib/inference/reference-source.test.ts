@@ -29,17 +29,17 @@ test("등록 서비스 답을 화면 줄 · 꺼진 단추 까닭으로 바꾼다
   expect(String(f.mock.calls[0][0])).toBe("http://reg.test/model-registrations/7/reference-input")
 
   f.mockReturnValueOnce(json({ state: "missing", file: "reference/input.json" }))
-  expect((await loadReferenceRows(7, INPUTS)).unavailable).toContain("reference/input.json 이 없다")
+  expect((await loadReferenceRows(7, INPUTS)).unavailable).toContain("모델에 예시 입력이 없습니다")
 
   f.mockReturnValueOnce(json({ state: "unreadable", file: "reference/input.json", reason: "reference_bad_json" }))
   expect((await loadReferenceRows(7, INPUTS)).unavailable).toContain("reference_bad_json")
 
   f.mockRejectedValueOnce(new Error("down"))
-  expect((await loadReferenceRows(7, INPUTS)).unavailable).toContain("닿지 못했다")
+  expect((await loadReferenceRows(7, INPUTS)).unavailable).toContain("닿지 못했습니다")
 
   f.mockReturnValueOnce(json({ error: { code: "registration.store_unavailable", message: "저장소" } }, 503))
   const down = (await loadReferenceRows(7, INPUTS)).unavailable
-  expect(down).toContain("기준 입력을 못 읽음")
+  expect(down).toContain("예시 입력을 읽지 못했습니다")
   expect(down).toContain("registration.store_unavailable")
 
   vi.useFakeTimers()
@@ -49,6 +49,6 @@ test("등록 서비스 답을 화면 줄 · 꺼진 단추 까닭으로 바꾼다
   )
   const pending = loadReferenceRows(7, INPUTS)
   await vi.advanceTimersByTimeAsync(REFERENCE_TIMEOUT_MS)
-  expect((await pending).unavailable).toContain("5초 안에 답하지 않았다")
+  expect((await pending).unavailable).toContain("5초 안에 답하지 않았습니다")
   expect(f.mock.calls.at(-1)?.[1].signal).toBeInstanceOf(AbortSignal)
 })

@@ -11,7 +11,7 @@ import { cancelTrainRun } from "@/lib/de/client"
 import { attemptWord, silentWord } from "@/lib/de/job-attempt"
 import { failureView, provenanceView, statusText } from "@/lib/training/run-view"
 
-// 넣은 학습 잡 하나의 상태 · 실패 까닭. 결과 숫자는 다른 조각이 아래 자리에 붙인다.
+// 시작한 학습 하나의 상태 · 실패 까닭. 결과 숫자는 다른 조각이 아래 자리에 붙인다.
 export function TrainRunStatus({ jobId }: { jobId: number }) {
   const { job, error, finished, reload } = useTrainRun(jobId)
   const [cancelMsg, setCancelMsg] = useState<string | null>(null)
@@ -26,15 +26,15 @@ export function TrainRunStatus({ jobId }: { jobId: number }) {
 
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-border p-4" data-testid="train-status">
-      <h2 className="text-base font-semibold">학습 잡</h2>
+      <h2 className="text-base font-semibold">학습 작업</h2>
       <p className="text-sm">
-        잡 번호 <span data-testid="train-job-id">{jobId}</span>{" "}
+        작업 번호 <span data-testid="train-job-id">{jobId}</span>{" "}
         <Link href={`/training/runs/${jobId}`} className="text-primary underline" data-testid="train-run-link">
           다시 볼 주소
         </Link>
       </p>
       <p className="text-sm" data-testid="train-state">
-        {job ? statusText(job) : "상태를 읽는 중…"}
+        {job ? statusText(job) : "상태를 불러오는 중…"}
       </p>
       {job && attemptWord(job.attempt, job.restarted) && (
         <p className="text-sm" role="status" data-testid="train-attempt">

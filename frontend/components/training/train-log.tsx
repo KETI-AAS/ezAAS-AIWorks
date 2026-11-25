@@ -6,13 +6,13 @@ export function TrainLog({ report }: { report: TrainRunReport }) {
   const lines = logLines(report)
   return (
     <section className="flex flex-col gap-1" data-testid="train-log">
-      <h4 className="text-sm font-semibold">학습 로그</h4>
+      <h4 className="text-sm font-semibold">진행 기록</h4>
       <p className="text-xs text-muted-foreground" data-testid="train-log-note">
         {TRAIN_LOG_NOTE}
       </p>
       {lines.length === 0 ? (
         <p className="text-xs text-muted-foreground/70" data-testid="train-log-empty">
-          아직 받은 상태 변화가 없습니다.
+          아직 기록이 없습니다.
         </p>
       ) : (
         <ul className="flex max-h-48 flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-muted/30 p-2 font-mono text-xs" data-testid="train-log-lines">

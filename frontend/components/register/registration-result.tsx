@@ -13,7 +13,7 @@ import { readinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
 import { cn } from "@/lib/utils"
 
-const JOB_WORD: Record<string, string> = { queued: "기다리는 중", running: "올리기 검사 중", succeeded: "끝남", failed: "실패" }
+const JOB_WORD: Record<string, string> = { queued: "기다리는 중", running: "추론 준비 검사 중", succeeded: "완료", failed: "실패" }
 const JOB_TONE: Record<string, Tone> = { queued: "wait", running: "run", succeeded: "ok", failed: "err" }
 
 function Row({ label, value, testId }: { label: string; value: string; testId?: string }) {
@@ -27,18 +27,18 @@ function Row({ label, value, testId }: { label: string; value: string; testId?: 
 
 type FlowState = "todo" | "cur" | "done" | "fail"
 
-/** 기다리는 중 → 올리기 검사 중 → 끝남(또는 실패). 상태가 없으면 첫 칸이 도는 중. */
+/** 기다리는 중 → 추론 준비 검사 중 → 완료(또는 실패). 상태가 없으면 첫 칸이 도는 중. */
 function JobFlow({ status }: { status: string | undefined }) {
   const at = status === "running" ? 1 : status === "succeeded" || status === "failed" ? 2 : 0
   const last: { label: string; state: FlowState } =
-    status === "succeeded" ? { label: "끝남", state: "done" } : status === "failed" ? { label: "실패", state: "fail" } : { label: "끝남", state: "todo" }
+    status === "succeeded" ? { label: "완료", state: "done" } : status === "failed" ? { label: "실패", state: "fail" } : { label: "완료", state: "todo" }
   const steps: { label: string; state: FlowState }[] = [
     { label: "기다리는 중", state: at > 0 ? "done" : "cur" },
-    { label: "올리기 검사 중", state: at > 1 ? "done" : at === 1 ? "cur" : "todo" },
+    { label: "추론 준비 검사 중", state: at > 1 ? "done" : at === 1 ? "cur" : "todo" },
     last,
   ]
   return (
-    <ol className="my-3 flex list-none flex-wrap items-center gap-y-2 p-0" aria-label="올리기 검사 진행" data-testid="prep-flow">
+    <ol className="my-3 flex list-none flex-wrap items-center gap-y-2 p-0" aria-label="추론 준비 검사 진행" data-testid="prep-flow">
       {steps.map((s, i) => (
         <li
           key={s.label}
@@ -95,7 +95,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
   useEffect(() => {
     if (!finished || jobId === null || syncedJob.current === jobId) return
     syncedJob.current = jobId
-    setContractMsg("학습 계약 맞추는 중…")
+    setContractMsg("학습에 필요한 입력 · 출력 정보를 맞추는 중…")
     void syncTrainContract(versionId).then((r) => setContractMsg(trainContractText(r)))
   }, [finished, jobId, versionId])
 
@@ -125,23 +125,23 @@ export function RegistrationResult({ result }: { result: Registered }) {
     <div className="flex flex-col gap-4" data-testid="registration-result">
       <Notice tone="ok" title="등록했습니다">
         <dl className="mt-2 w-full overflow-hidden rounded-[10px] border border-[#9fcdb0] bg-card text-foreground">
-          <Row label="모델 판 번호" value={String(versionId)} />
+          <Row label="모델 버전 번호" value={String(versionId)} />
           <Row label="모델 번호" value={String(result.ai_model_id)} />
           <Row label="짝 번호" value={String(result.aas_composition_id)} />
-          <Row label="데이터셋" value={`${result.dataset.ai_dataset_id} · ${result.dataset.name}${result.dataset.reused ? " (기존 데이터셋)" : ""}`} />
-          <Row label="데이터셋 판" value={`${result.dataset.aid_version_id} · ${result.dataset.version}`} />
+          <Row label="데이터셋" value={`${result.dataset.ai_dataset_id} · ${result.dataset.name}${result.dataset.reused ? " (이미 등록된 데이터셋)" : ""}`} />
+          <Row label="데이터셋 버전" value={`${result.dataset.aid_version_id} · ${result.dataset.version}`} />
           {sourceText && <Row label="AASX 출처" value={sourceText} testId="aasx-source" />}
         </dl>
       </Notice>
 
       {prepareErr && (
-        <Notice tone="err" title="올리기 준비를 부르지 못했습니다">
+        <Notice tone="err" title="추론 준비를 시작하지 못했습니다">
           <p>
             까닭: <code className="rounded border border-[color:var(--reg-req-bd)] bg-card px-1.5 text-[0.92em]">{prepareErr.code}</code>
-            {prepareErr.status ? ` (상태 ${prepareErr.status})` : ""}. 등록한 행은 남아 있습니다.
+            {prepareErr.status ? ` (상태 ${prepareErr.status})` : ""}. 등록한 모델은 남아 있습니다.
           </p>
           <Button size="sm" variant="outline" className="mt-2.5 h-9 border-[1.5px] bg-card px-3.5 text-sm font-semibold" disabled={retrying} onClick={retry}>
-            {retrying ? "부르는 중…" : "다시 부르기"}
+            {retrying ? "시작하는 중…" : "다시 시작"}
           </Button>
           {retryMsg && <p className="mt-2">{retryMsg}</p>}
         </Notice>
@@ -149,7 +149,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
 
       {jobId !== null && !prepareErr && (
         <div data-testid="prep-job">
-          <StepCard n={3} title="모델 올리기 검사" status={jobPill}>
+          <StepCard n={3} title="추론 준비 검사" status={jobPill}>
             <JobFlow status={jobStatus} />
             <p className="mt-2.5 text-sm text-muted-foreground">
               {job ? (JOB_WORD[job.status] ?? job.status) : "상태를 읽는 중…"}
@@ -201,7 +201,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
           className="inline-flex h-11 items-center gap-2 rounded-[10px] border-[1.5px] border-primary bg-primary px-5 text-[15.5px] font-semibold text-primary-foreground"
           href={`/models/reg-${versionId}/deploy`}
         >
-          추론 화면으로 가기
+          추론해 보기
           <ArrowRight className="size-[18px]" aria-hidden />
         </Link>
       </div>

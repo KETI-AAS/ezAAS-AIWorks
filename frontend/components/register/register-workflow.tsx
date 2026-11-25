@@ -54,7 +54,7 @@ import { registerModel, type RegError, type Registered } from "@/lib/register/cl
 import { HubImportPanel } from "@/components/register/hub-import-panel"
 import type { HubItem } from "@/lib/register/hub-client"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
-import { registerGate, toRegisterInput } from "@/lib/register/old-flow"
+import { datasetStepComplete, INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput } from "@/lib/register/old-flow"
 import { taskTypes } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
@@ -72,7 +72,7 @@ type AasUpload =
 
 const steps = [
   { id: 1, label: "AAS 고르기", icon: Boxes },
-  { id: 2, label: "추출 · 입력", icon: Sparkles },
+  { id: 2, label: "정보 입력", icon: Sparkles },
   { id: 3, label: "등록 확인", icon: Check },
 ]
 
@@ -312,7 +312,7 @@ function Field({
             className="h-5 gap-1 px-1.5 text-[10px] font-normal text-chart-2"
           >
             <Sparkles className="size-3" />
-            자동 추출
+            자동으로 읽음
           </Badge>
         )}
       </div>
@@ -375,7 +375,7 @@ function KeywordField({
               removeKeyword(keywords[keywords.length - 1])
             }
           }}
-          placeholder={keywords.length > 0 ? "키워드 추가" : "단어를 입력하거나 기존 키워드를 선택하세요"}
+          placeholder={keywords.length > 0 ? "키워드 추가" : "단어를 입력하거나 기존 키워드를 선택해 주세요"}
           className="h-7 min-w-48 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           aria-label="키워드 추가"
         />
@@ -426,7 +426,7 @@ function AssetFileField({
         className="flex min-h-12 w-full items-center gap-3 rounded-xl border-2 border-dashed border-border px-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5"
       >
         <UploadCloud className="size-5 shrink-0 text-primary" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{file?.name || "파일을 선택해 주세요"}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{file?.name || "파일을 골라 주세요"}</span>
         <span className="shrink-0 text-sm text-muted-foreground">찾아보기</span>
       </button>
     </>
@@ -483,10 +483,10 @@ function PickedAas({
         <span className="text-sm font-medium">{upload.fileName}</span>
         <span className="flex items-center gap-1 text-xs text-chart-2">
           <CheckCircle2 className="size-3.5" />
-          ezAAS 허브에서 가져오기 완료
+          AAS 허브에서 가져왔습니다
         </span>
       </div>
-      <Button variant="ghost" size="icon" aria-label="파일 제거" onClick={onClear}>
+      <Button variant="ghost" size="icon" aria-label="고른 AAS 지우기" onClick={onClear}>
         <X data-icon="inline-start" />
       </Button>
     </div>
@@ -550,7 +550,7 @@ export function RegisterWorkflow() {
     task: "",
     license: "공개",
     keywords: "",
-    assetType: "weights",
+    assetType: INITIAL_MODEL_ASSET_TYPE,
     artifactReference: "",
     dependencyReference: "",
   })
@@ -637,7 +637,7 @@ export function RegisterWorkflow() {
     setModelFile(null)
     setModelInput((current) => ({
       ...current,
-      assetType: "weights",
+      assetType: INITIAL_MODEL_ASSET_TYPE,
       artifactReference: "",
       dependencyReference: "",
     }))
@@ -650,7 +650,7 @@ export function RegisterWorkflow() {
   /** 진짜 허브 인스턴스: 등록 서비스가 서버2 에 동기화된 Hub 자료에서 묶어 준 구조를 옛 트리 · 옛 추출로 그대로 넘긴다. */
   function handleHubImport(item: HubItem, env: AasEnvironment) {
     const size = new Blob([JSON.stringify(env)]).size
-    loadEnv(`${item.name} (Hub ${item.instance_key})`, size, env, "hub")
+    loadEnv(`${item.name} (AAS 허브 ${item.instance_key})`, size, env, "hub")
     setHubKey(String(item.instance_key))
   }
 
@@ -725,15 +725,8 @@ export function RegisterWorkflow() {
     ? Boolean(modelFile && (!selectedModelAsset.dependencyLabel || modelInput.dependencyReference.trim()))
     : Boolean(modelInput.artifactReference.trim())
 
-  const datasetFormComplete = Boolean(
-    datasetInput.title.trim() &&
-      datasetInput.detailType &&
-      datasetInput.task &&
-      datasetInput.license &&
-      datasetInput.summary.trim() &&
-      datasetInput.keywords.trim() &&
-      datasetFile,
-  )
+  // 데이터셋 파일(datasetFile)은 선택(참고용)이라 완료 판단에 넣지 않는다.
+  const datasetFormComplete = datasetStepComplete(datasetInput)
   const modelFormComplete = Boolean(
     modelInput.title.trim() &&
       modelInput.task &&
@@ -840,10 +833,9 @@ export function RegisterWorkflow() {
                 <Boxes className="size-5" />
               </span>
               <div className="flex min-w-0 flex-col">
-                <h2 className="text-lg font-semibold">ezAAS 허브에서 모델 가져오기</h2>
+                <h2 className="text-lg font-semibold">AAS 허브에서 모델 가져오기</h2>
                 <p className="text-sm text-muted-foreground xl:whitespace-nowrap">
-                  통합 AAS에서 AI Dataset과 AI ModelNameplate를 분류하고 메타데이터를 자동
-                  추출합니다.
+                  고른 AAS 에서 데이터셋과 모델 정보를 나누어 자동으로 읽습니다.
                 </p>
               </div>
             </div>
@@ -853,9 +845,9 @@ export function RegisterWorkflow() {
             {isParsed && upload.source === "hub" && (
               <Alert data-testid="hub-notice">
                 <AlertCircle />
-                <AlertTitle>Hub 목록에서 고른 AAS 로 등록 — 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록합니다</AlertTitle>
+                <AlertTitle>AAS 허브에서 고른 AAS 로 등록합니다</AlertTitle>
                 <AlertDescription>
-                  구조 확인 · 추출과 등록이 같은 서버2 동기화 자료를 씁니다. 파일을 올리지 않으며, 첨부 파일 내용은 가져오지 않습니다.
+                  AAS 허브의 최신 사본으로 등록용 파일을 만듭니다. 파일을 올릴 필요는 없고, AAS 에 딸린 첨부 파일 내용은 가져오지 않습니다.
                 </AlertDescription>
               </Alert>
             )}
@@ -883,9 +875,9 @@ export function RegisterWorkflow() {
                       <Database className="size-4" />
                     </span>
                     <div className="flex flex-col">
-                      <span className="text-sm font-medium">AI Dataset</span>
+                      <span className="text-sm font-medium">데이터셋 정보</span>
                       <span className="text-xs text-muted-foreground">
-                        {hasDataset ? "Submodel 자동 감지됨" : "감지되지 않음"}
+                        {hasDataset ? "자동으로 찾음" : "찾지 못함"}
                       </span>
                     </div>
                   </div>
@@ -904,9 +896,9 @@ export function RegisterWorkflow() {
                       <Cpu className="size-4" />
                     </span>
                     <div className="flex flex-col">
-                      <span className="text-sm font-medium">AI ModelNameplate</span>
+                      <span className="text-sm font-medium">모델 정보</span>
                       <span className="text-xs text-muted-foreground">
-                        {hasModel ? "Submodel 자동 감지됨" : "감지되지 않음"}
+                        {hasModel ? "자동으로 찾음" : "찾지 못함"}
                       </span>
                     </div>
                   </div>
@@ -955,7 +947,7 @@ export function RegisterWorkflow() {
                 <AlertCircle />
                 <AlertTitle>고른 AAS 가 없습니다</AlertTitle>
                 <AlertDescription>
-                  이전 단계에서 ezAAS 허브의 모델을 가져와 주세요.
+                  이전 단계에서 AAS 허브의 모델을 가져와 주세요.
                 </AlertDescription>
               </Alert>
             ) : (
@@ -963,9 +955,9 @@ export function RegisterWorkflow() {
                 {!hasDataset && !hasModel && (
                   <Alert>
                     <AlertCircle />
-                    <AlertTitle>분류된 자산이 없습니다</AlertTitle>
+                    <AlertTitle>데이터셋 또는 모델 정보를 찾지 못했습니다</AlertTitle>
                     <AlertDescription>
-                      불러온 AAS에서 AI Dataset 또는 AI ModelNameplate Submodel을 찾지 못했습니다.
+                      고른 AAS 에서 데이터셋 또는 모델 정보를 찾지 못했습니다.
                     </AlertDescription>
                   </Alert>
                 )}
@@ -974,10 +966,10 @@ export function RegisterWorkflow() {
                   <div className="rounded-2xl border border-border bg-muted/20 p-3 md:p-4">
                     <div className="mb-3 flex items-center justify-between gap-3 px-1">
                       <div>
-                        <p className="text-sm font-semibold">STEP 2 입력 순서</p>
-                        <p className="text-xs text-muted-foreground">자산 카드를 눌러 작성 화면을 전환할 수 있습니다.</p>
+                        <p className="text-sm font-semibold">2단계 입력 순서</p>
+                        <p className="text-xs text-muted-foreground">데이터셋 또는 모델 카드를 눌러 입력 화면을 바꿀 수 있습니다.</p>
                       </div>
-                      <Badge variant="outline" className="shrink-0">Dataset → Model</Badge>
+                      <Badge variant="outline" className="shrink-0">데이터셋 → 모델</Badge>
                     </div>
                     <div className="grid items-center gap-3 md:grid-cols-[minmax(0,1fr)_140px_minmax(0,1fr)]">
                       <button
@@ -993,13 +985,13 @@ export function RegisterWorkflow() {
                       >
                         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-chart-3/15 text-chart-3"><Database className="size-5" /></span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold">Dataset 정보</span>
+                          <span className="block text-sm font-semibold">데이터셋 정보</span>
                           <span className={cn("block text-xs", datasetFormComplete ? "text-chart-3" : "text-muted-foreground")}>{datasetFormComplete ? "필수 정보 입력 완료" : "먼저 입력해 주세요"}</span>
                         </span>
                         {datasetFormComplete && <CheckCircle2 className="size-4 shrink-0 text-chart-3" />}
                       </button>
 
-                      <div className="flex items-center text-primary" aria-label="Dataset이 Model 학습에 사용됨">
+                      <div className="flex items-center text-primary" aria-label="데이터셋이 모델 학습에 쓰였습니다">
                         <span className="h-px min-w-3 flex-1 bg-primary/30" />
                         <span className="mx-2 inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/5 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap">
                           <Link2 className="size-3.5" />
@@ -1024,8 +1016,8 @@ export function RegisterWorkflow() {
                       >
                         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary"><Cpu className="size-5" /></span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold">Model 정보</span>
-                          <span className={cn("block text-xs", modelFormComplete ? "text-primary" : "text-muted-foreground")}>{modelFormComplete ? "필수 정보 입력 완료" : datasetFormComplete ? "입력할 수 있어요" : "Dataset 완료 후 입력"}</span>
+                          <span className="block text-sm font-semibold">모델 정보</span>
+                          <span className={cn("block text-xs", modelFormComplete ? "text-primary" : "text-muted-foreground")}>{modelFormComplete ? "필수 정보 입력 완료" : datasetFormComplete ? "입력할 수 있어요" : "데이터셋 완료 후 입력"}</span>
                         </span>
                         {modelFormComplete && <CheckCircle2 className="size-4 shrink-0 text-primary" />}
                       </button>
@@ -1036,7 +1028,7 @@ export function RegisterWorkflow() {
                 {step2Asset === "dataset" && hasDataset && (
                   <div className="flex flex-col gap-8">
                     <section className="flex flex-col gap-4">
-                      <GroupTitle title="AAS에서 가져온 정보" />
+                      <GroupTitle title="AAS 에서 가져온 정보" />
                       <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-2">
                         <Field label="작성자"><LockedBox value={capabilityAuthorEmail} /></Field>
                         <Field label="버전"><LockedBox value={dsVersion} /></Field>
@@ -1045,10 +1037,10 @@ export function RegisterWorkflow() {
                     </section>
 
                     <section className="flex flex-col gap-6 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm ring-1 ring-primary/5 md:p-6">
-                      <GroupTitle title="직접 작성하는 정보" />
+                      <GroupTitle title="직접 입력하는 정보" />
                       <div className="flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-2.5 text-sm text-primary">
                         <Sparkles className="mt-0.5 size-4 shrink-0" />
-                        <p><span className="font-semibold">아래는 직접 입력하는 항목입니다.</span> 빨간 별표가 있는 필드를 모두 작성해야 Model 정보로 이동할 수 있습니다.</p>
+                        <p><span className="font-semibold">아래는 직접 입력하는 항목입니다.</span> 빨간 별표가 있는 칸을 모두 입력해야 모델 정보로 넘어갈 수 있습니다.</p>
                       </div>
                       <Field label="제목" required>
                         <Input
@@ -1090,10 +1082,10 @@ export function RegisterWorkflow() {
                         <KeywordField value={datasetInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setDatasetInput({ ...datasetInput, keywords })} onRegister={registerKeyword} />
                         <p className="text-xs text-muted-foreground">단어를 입력하거나 기존 키워드를 선택해 주세요.</p>
                       </Field>
-                      <Field label="데이터셋 파일" required>
+                      <Field label="데이터셋 파일 · 선택(참고용)">
                         <AssetFileField accept={datasetAssetAccept} file={datasetFile} onChange={setDatasetFile} />
                         <p className="text-xs text-muted-foreground">
-                          압축 패키지 또는 CSV, Parquet, JSON, 이미지, 오디오, 영상, NumPy 등 실제 데이터 파일을 업로드해 주세요.
+                          참고용이라 올리지 않아도 됩니다. 압축 패키지 또는 CSV, Parquet, JSON, 이미지, 오디오, 영상, NumPy 등 실제 데이터 파일을 올릴 수 있습니다.
                         </p>
                       </Field>
                     </section>
@@ -1101,7 +1093,7 @@ export function RegisterWorkflow() {
                     <div className="flex items-center justify-between border-t border-border pt-6">
                       <Button variant="outline" onClick={() => goTo(1)}><ArrowLeft data-icon="inline-start" />이전 단계</Button>
                       <Button onClick={() => { setStep2Asset("model"); window.scrollTo({ top: 0, behavior: "smooth" }) }} disabled={!datasetFormComplete}>
-                        다음: Model 정보<ArrowRight data-icon="inline-end" />
+                        다음: 모델 정보<ArrowRight data-icon="inline-end" />
                       </Button>
                     </div>
                   </div>
@@ -1110,7 +1102,7 @@ export function RegisterWorkflow() {
                 {step2Asset === "model" && hasModel && (
                   <div className="flex flex-col gap-8">
                     <section className="flex flex-col gap-4">
-                      <GroupTitle title="AAS에서 가져온 정보" />
+                      <GroupTitle title="AAS 에서 가져온 정보" />
                       <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-3">
                         <Field label="작성자"><LockedBox value={capabilityAuthorEmail} /></Field>
                         <Field label="버전"><LockedBox value={mdVersion} /></Field>
@@ -1120,10 +1112,10 @@ export function RegisterWorkflow() {
                     </section>
 
                     <section className="flex flex-col gap-6 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm ring-1 ring-primary/5 md:p-6">
-                      <GroupTitle title="직접 작성하는 정보" />
+                      <GroupTitle title="직접 입력하는 정보" />
                       <div className="flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-2.5 text-sm text-primary">
                         <Sparkles className="mt-0.5 size-4 shrink-0" />
-                        <p><span className="font-semibold">아래는 직접 입력하는 항목입니다.</span> 빨간 별표가 있는 필드를 모두 작성해야 작성 내용을 검토할 수 있습니다.</p>
+                        <p><span className="font-semibold">아래는 직접 입력하는 항목입니다.</span> 빨간 별표가 있는 칸을 모두 입력해야 입력 내용을 검토할 수 있습니다.</p>
                       </div>
                       <Field label="제목" required>
                         <Input value={modelInput.title} onChange={(event) => setModelInput({ ...modelInput, title: event.target.value })} placeholder="모델 제목을 입력해 주세요" className="h-11 px-4" />
@@ -1141,7 +1133,12 @@ export function RegisterWorkflow() {
                             })
                           }}
                         >
-                          <SelectTrigger className="h-11 w-full rounded-lg"><SelectValue /></SelectTrigger>
+                          <SelectTrigger className="h-11 w-full rounded-lg">
+                            {/* 고른 값의 이름을 보인다(목록을 열기 전에도 「package」 같은 값 글자가 아니라 「모델 패키지」) */}
+                            <SelectValue>
+                              {(v: string | null) => modelAssetOptions.find((o) => o.value === v)?.label ?? ""}
+                            </SelectValue>
+                          </SelectTrigger>
                           <SelectContent>
                             {modelAssetOptions.map((option) => (
                               <SelectItem key={option.value} value={option.value}>
@@ -1174,7 +1171,7 @@ export function RegisterWorkflow() {
                       </Field>
                       <Field label="키워드" required>
                         <KeywordField value={modelInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setModelInput({ ...modelInput, keywords })} onRegister={registerKeyword} />
-                        <p className="text-xs text-muted-foreground">입력하거나 기존 키워드를 눌러 모델에 추가하세요.</p>
+                        <p className="text-xs text-muted-foreground">입력하거나 기존 키워드를 눌러 모델에 추가해 주세요.</p>
                       </Field>
                       {selectedModelAsset.source === "file" ? (
                         <Field label={`${selectedModelAsset.label} 파일`} required>
@@ -1208,7 +1205,7 @@ export function RegisterWorkflow() {
                           />
                         </Field>
                       )}
-                      <Field label="파이썬 판 (선택)">
+                      <Field label="파이썬 버전 (선택)">
                         <Select value={pyVer} onValueChange={(value) => setPyVer(value === "none" ? "" : (value as string))}>
                           <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="고르지 않음" /></SelectTrigger>
                           <SelectContent>
@@ -1223,8 +1220,8 @@ export function RegisterWorkflow() {
                     </section>
 
                     <div className="flex items-center justify-between border-t border-border pt-6">
-                      <Button variant="outline" onClick={() => { setStep2Asset("dataset"); window.scrollTo({ top: 0, behavior: "smooth" }) }}><ArrowLeft data-icon="inline-start" />Dataset 정보</Button>
-                      <Button onClick={() => goTo(3)} disabled={!datasetFormComplete || !modelFormComplete}>작성 내용 검토<ArrowRight data-icon="inline-end" /></Button>
+                      <Button variant="outline" onClick={() => { setStep2Asset("dataset"); window.scrollTo({ top: 0, behavior: "smooth" }) }}><ArrowLeft data-icon="inline-start" />데이터셋 정보</Button>
+                      <Button onClick={() => goTo(3)} disabled={!datasetFormComplete || !modelFormComplete}>입력 내용 검토<ArrowRight data-icon="inline-end" /></Button>
                     </div>
                   </div>
                 )}
@@ -1245,7 +1242,7 @@ export function RegisterWorkflow() {
               <div className="flex flex-col">
                 <h2 className="text-lg font-semibold">등록 내용 확인</h2>
                 <p className="text-sm text-muted-foreground">
-                  자동 추출 및 입력한 내용을 확인한 뒤 등록하세요.
+                  자동으로 읽은 내용과 입력한 내용을 확인한 뒤 등록해 주세요.
                 </p>
               </div>
             </div>
@@ -1263,7 +1260,7 @@ export function RegisterWorkflow() {
                       <Database className="size-4" />
                     </span>
                     <span className="text-xs font-medium uppercase tracking-wide text-chart-3">
-                      AI Dataset
+                      데이터셋
                     </span>
                   </div>
                   <div className="flex flex-col divide-y divide-border/60">
@@ -1303,7 +1300,7 @@ export function RegisterWorkflow() {
                       <Cpu className="size-4" />
                     </span>
                     <span className="text-xs font-medium uppercase tracking-wide text-primary">
-                      AI ModelNameplate
+                      모델
                     </span>
                   </div>
                   <div className="flex flex-col divide-y divide-border/60">
@@ -1321,19 +1318,19 @@ export function RegisterWorkflow() {
                     {selectedModelAsset.dependencyLabel && (
                       <SummaryRow label={selectedModelAsset.dependencyLabel} value={modelInput.dependencyReference} />
                     )}
-                    <SummaryRow label="파이썬 판" value={pyVer || "고르지 않음"} />
+                    <SummaryRow label="파이썬 버전" value={pyVer || "고르지 않음"} />
                     <SummaryRow label="입력 종류" value={inferForm.modality || "—"} />
-                    <SummaryRow label="출력 대상" value={inferForm.outputTarget.trim() || "—"} />
+                    <SummaryRow label="맞히는 열" value={inferForm.outputTarget.trim() || "—"} />
                     <SummaryRow label="출력 이름" value={inference.outputNames.join(" · ") || "—"} />
                     <SummaryRow label="문제 종류" value={inferForm.problem || "—"} />
-                    <SummaryRow label="클래스 값" value={inferForm.problem === "regression" ? "없음(회귀)" : inference.classValues.join(" · ") || "—"} />
+                    <SummaryRow label="분류 값" value={inferForm.problem === "regression" ? "없음(회귀)" : inference.classValues.join(" · ") || "—"} />
                   </div>
                 </div>
               )}
             </div>
 
             <p className="text-sm text-muted-foreground" data-testid="register-unused-note">
-              이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 Hub 자료에서 옵니다. 등록에 쓰이는 것은 Hub 목록에서 고른 AAS · 모델 제목 · 적용 Task · 파이썬 판 · 입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값 · 모델 파일(.zip) 입니다.
+              이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 AAS 허브 자료에서 옵니다. 등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 Task · 파이썬 버전 · 입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값 · 모델 파일(.zip) 입니다.
             </p>
 
             {regError && (

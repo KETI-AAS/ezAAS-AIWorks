@@ -19,7 +19,7 @@ for (const [path, word] of [
 
 test("/training 소개 화면의 시작 단추는 실제 학습 넣기 화면으로 간다", async ({ page }) => {
   await page.goto("/training")
-  await page.getByRole("button", { name: "내 데이터로 학습시켜보기" }).click()
+  await page.getByRole("button", { name: "학습 시작하기" }).click()
   await expect(page).toHaveURL(/\/training\/start$/)
   await expect(page.getByTestId("train-workbench")).toBeVisible()
   await expect(page.getByTestId("mock-banner")).toHaveCount(0)

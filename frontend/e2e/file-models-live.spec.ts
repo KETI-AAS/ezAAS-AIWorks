@@ -26,11 +26,11 @@ test("실제 DE · 실제 저장소: 이미지를 올리면 SqueezeNet 의 순�
   test.setTimeout(300_000)
   await page.goto("/models/squeezenet-image-classification/deploy")
   await page.getByLabel("파일 image").setInputFiles("dev-data/samples/squeezenet-image-classification.png")
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   await expect(page.getByTestId("prediction-result")).toBeVisible({ timeout: 180_000 })
   await expect(page.getByTestId("result-ranked-labels").locator("li")).toHaveCount(5)
   await expect(page.getByTestId("de-error")).toHaveCount(0)
-  await expect(page.getByText("가짜 모델 응답")).toHaveCount(0)
+  await expect(page.getByText("예시 자료(실제 아님)")).toHaveCount(0)
   await expect(page.getByTestId("serving-status")).toHaveAttribute("data-state", "on", { timeout: 30_000 })
 })
 
@@ -38,12 +38,12 @@ test("실제 DE · 실제 저장소: WAV 를 올리면 Silero 의 말소리 구�
   test.setTimeout(300_000)
   await page.goto("/models/silero-voice-activity/deploy")
   await page.getByLabel("파일 audio").setInputFiles("dev-data/samples/silero-voice-activity.wav")
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   await expect(page.getByTestId("prediction-result")).toBeVisible({ timeout: 180_000 })
   await expect(page.getByTestId("segment-row").first()).toBeVisible()
   await expect(page.getByTestId("prediction-result")).toContainText("speech_seconds")
   await expect(page.getByTestId("de-error")).toHaveCount(0)
-  await expect(page.getByText("가짜 모델 응답")).toHaveCount(0)
+  await expect(page.getByText("예시 자료(실제 아님)")).toHaveCount(0)
 })
 
 // ---- result-fidelity.spec.ts 에서 옮김 (엔진 주소 · 사용자 번호는 환경 변수) ----
@@ -100,7 +100,7 @@ async function deDirect(page: Page, cap: Captured) {
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`
-const runButton = (page: Page) => page.getByRole("button", { name: "추론 실행" })
+const runButton = (page: Page) => page.getByRole("button", { name: "추론해 보기" })
 
 test("이미지: 다섯 이름 · 순서 · 확률 글자와 원값 · width · height 가 API 와 같다", async ({ page }) => {
   await page.goto("/models/squeezenet-image-classification/deploy")

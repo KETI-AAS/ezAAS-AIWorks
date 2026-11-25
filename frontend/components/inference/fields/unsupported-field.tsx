@@ -2,7 +2,7 @@ import { FileQuestion } from "lucide-react"
 
 import type { FieldPartProps } from "./types"
 
-export const UNSUPPORTED_TEXT = "이 칸 부품은 아직 없습니다. 객체 저장소를 고른 뒤 만듭니다."
+export const UNSUPPORTED_TEXT = "이 입력 종류는 아직 지원하지 않습니다."
 
 export function UnsupportedField({ field }: FieldPartProps) {
   return (

@@ -15,7 +15,7 @@ export async function fillSteps(
   await page.getByLabel("키워드 추가").fill("e2e")
   await page.getByLabel("키워드 추가").press("Enter")
   await page.locator('input[type="file"]').setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") })
-  await page.getByRole("button", { name: /다음: Model 정보/ }).click()
+  await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
 
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill("e2e 모델")
   if (opts.assetLabel) {
@@ -28,7 +28,8 @@ export async function fillSteps(
   await page.getByLabel("키워드 추가").fill("e2e")
   await page.getByLabel("키워드 추가").press("Enter")
   await page.locator('input[type="file"]').setInputFiles({ ...opts.modelFile, buffer: Buffer.from("PK-zip-bytes") })
-  if (!opts.assetLabel) await page.getByPlaceholder("예: registry://models/yolov8-code:v1").fill("registry://models/e2e-code:v1")
+  // 가중치 유형은 모델 구조 참조 칸이 더 있다(처음 값은 이제 모델 패키지라, 가중치는 이름으로 골라야 한다)
+  if (opts.assetLabel === "가중치") await page.getByPlaceholder("예: registry://models/yolov8-code:v1").fill("registry://models/e2e-code:v1")
   if (opts.python) {
     await page.getByRole("combobox").filter({ hasText: "고르지 않음" }).click()
     await page.getByRole("option", { name: opts.python }).click()
@@ -42,7 +43,7 @@ export async function fillSteps(
     await page.getByRole("option", { name: opts.problem === "regression" ? /회귀/ : /분류/ }).click()
     if (opts.problem !== "regression") await page.getByTestId("inference-class-values").fill("O;P")
   }
-  await page.getByRole("button", { name: /작성 내용 검토/ }).click()
+  await page.getByRole("button", { name: /입력 내용 검토/ }).click()
 }
 
 // 진짜 끝 시험(0136): AAS 가 미리 채운 칸은 그대로 두고(그 값이 엔진이 읽는 값), 빈 칸만 시험 묶음의 답 열쇠로 채운다.

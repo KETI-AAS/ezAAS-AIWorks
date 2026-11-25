@@ -17,12 +17,12 @@ import { cn } from "@/lib/utils"
 const PAGE = 50
 const REFRESH_MS = 5000
 
-const KIND_LABEL: Record<string, string> = { prep: "모델 올리기", inference: "큰 추론", train: "학습" }
+const KIND_LABEL: Record<string, string> = { prep: "모델 등록 검사", inference: "대량 추론", train: "학습" }
 const STATUS_LABEL: Record<string, string> = {
   queued: "대기",
-  starting: "모델 띄우는 중",
+  starting: "추론 준비 중",
   running: "실행 중",
-  succeeded: "성공",
+  succeeded: "완료",
   failed: "실패",
   canceled: "취소됨",
 }
@@ -173,13 +173,13 @@ export function JobQueue() {
         </div>
         {items.length > 0 && (
           <p data-testid="job-counts" className="text-xs text-muted-foreground">
-            불러온 {items.length}건 기준: {Object.entries(counts).map(([s, n]) => `${statusLabel(s)} ${n}`).join(" · ")}
-            {next ? " (더 있음, 전체 합계가 아님)" : ""}
+            불러온 {items.length}건 중: {Object.entries(counts).map(([s, n]) => `${statusLabel(s)} ${n}`).join(" · ")}
+            {next ? " (더 있음)" : ""}
           </p>
         )}
         {problem?.kind === "refresh" && (
           <p role="status" className="text-sm text-destructive">
-            새로 읽지 못했습니다: {problem.text}
+            새로 불러오지 못했습니다: {problem.text}
             {lastGood ? ` (마지막으로 읽은 시각 ${lastGood.toLocaleTimeString("ko-KR", { hour12: false })})` : ""}
           </p>
         )}
@@ -191,7 +191,7 @@ export function JobQueue() {
             DE 가 아직 작업 목록 경로를 주지 않습니다.
           </p>
         ) : problem?.kind === "load" ? (
-          <p className="text-sm text-destructive">작업 목록을 읽지 못했습니다: {problem.text}</p>
+          <p className="text-sm text-destructive">작업 목록을 불러오지 못했습니다: {problem.text}</p>
         ) : !loaded ? (
           <p className="text-sm text-muted-foreground">불러오는 중입니다.</p>
         ) : items.length === 0 ? (
