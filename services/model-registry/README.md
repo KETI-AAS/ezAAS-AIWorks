@@ -51,11 +51,11 @@
 | `REGISTRY_DB_URL` | psycopg 접속 문자열(필수) | 없음 |
 | `REGISTRY_DE_URL` | DE 주소 | `http://127.0.0.1:8000` |
 | `AAS_HUB_MIRROR_DSN` | (선택) 허브 목록 · 환경 읽기 둘(`db_hub`)만 읽을 psycopg 접속 문자열 — 서버2 거울(읽기 전용 로그인). 있으면 그 둘이 이 DSN 으로, 없으면 `REGISTRY_DB_URL`. 다른 읽기 · 쓰기는 늘 `REGISTRY_DB_URL`. 거울에 닿지 못하면 `503 db_unavailable` 로 실패하고 PC 사본으로 돌아가지 않는다. **비밀** — 리포 · 로그 · 오류 · repr 에 값이 나오지 않는다(환경 변수로만) | 없음 |
-| `AAS_HUB_AASX_SOURCE` | 허브 인스턴스 등록 때 AASX 를 어디서 얻나. `mirror`(서버2 거울 자료로 우리가 만듦) 또는 `hub`(Hub 에서 받기). 빈 값이면 `mirror`. 그 밖의 값이면 변수 이름만 대고 시작을 멈춘다 | `mirror` |
+| `AAS_HUB_AASX_SOURCE` | 허브 인스턴스 등록 때 AASX 를 어디서 얻나. `mirror`(서버2 거울 자료로 우리가 만듦) 또는 `hub`(Hub 에서 받기 — 첨부가 든 AASX 그대로). 빈 값이면 `mirror`. 그 밖의 값이면 변수 이름만 대고 시작을 멈춘다. `hub` 인데 아래 셋(`AAS_HUB_BASE_URL` 또는 `REGISTRY_HUB_URL` · `AAS_HUB_LOGIN_ID` · `AAS_HUB_LOGIN_PW`) 중 비는 것이 있으면 **비는 이름만 대고 시작을 멈춘다**(카드 0155 — 거울로 조용히 돌아가지 않는다). 시작 로그 한 줄 `허브 인스턴스 AASX 출처: hub(Hub 에서 받음)` 또는 `mirror(서버2 사본으로 만듦)`(값 없음). PC 스택은 `start-local -Poc` 가 리포 밖 `hub-mirror.env` 에 셋이 다 있을 때만 `hub` 로 넘긴다 | `mirror` |
 | `AAS_HUB_BASE_URL` | Hub 주소. `https://<hub>/api`(nginx 앞) 도 `http://<hub>:8000`(백엔드 직접) 도 된다 — 끝의 `/api` 는 그대로 두고 `/login` · `/basyx/...` 를 붙인다. `http(s)://` 가 아니면 시작을 멈춘다(변수 이름만 대고 값은 적지 않는다) | 빈 값 |
 | `AAS_HUB_LOGIN_ID` | Hub 도구 계정 id | 빈 값 |
 | `AAS_HUB_LOGIN_PW` | Hub 도구 계정 비밀번호(**비밀** — 서버는 env 파일 0600, PC 는 로컬 `.env` 만. 리포 · 로그 · 결과에 쓰지 않는다) | 빈 값 |
-| `REGISTRY_HUB_URL` | `AAS_HUB_BASE_URL` 의 옛 이름(별칭). 둘 다 있으면 `AAS_HUB_BASE_URL` 이 이긴다. 위 셋(주소 · id · 비밀번호) 중 하나라도 비면 Hub 미설정 — 등록은 hub_not_configured 로 실패 | 빈 값 |
+| `REGISTRY_HUB_URL` | `AAS_HUB_BASE_URL` 의 옛 이름(별칭). 둘 다 있으면 `AAS_HUB_BASE_URL` 이 이긴다. 위 셋(주소 · id · 비밀번호) 중 하나라도 비면 Hub 미설정 — `AAS_HUB_AASX_SOURCE=hub` 면 시작을 멈추고, 시작 검사를 거치지 않은 시험 등에서는 등록이 hub_not_configured 로 실패 | 빈 값 |
 | `REGISTRY_MODEL_MAX_BYTES` | 모델 묶음 상한 | 500,000,000 바이트 |
 | `REGISTRY_AASX_MAX_BYTES` | 올리는 AASX 한 개 상한(정수가 아니면 시작을 멈춘다) | 100,000,000 바이트 |
 | `REGISTRY_DE_ARTIFACT_TIMEOUT_SECONDS` | 엔진에서 학습 산출(묶음 · AASX) 하나를 흘려 받는 전체 시간 상한. 0 보다 큰 숫자가 아니면 시작을 멈춘다. 읽기용 2초 상한과 따로다. 크기 상한은 `REGISTRY_MODEL_MAX_BYTES` 를 쓴다 | 120 초 |
@@ -132,7 +132,7 @@ AASX 출처(`X-Hub-Instance-Key` · `X-Aasx-Sha256`) · `X-Python-Version` · `X
 
 ### 응답 201 (`POST /model-registrations`)
 
-`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `dataset`(`{ai_dataset_id, aid_version_id, name, version, reused, notes}` - `version` 은 DB 에 적힌 판 이름이다: AAS 가 준 글 그대로이고, 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` 이 붙는다(재사용이면 그 판의 이름). `notes` 는 알림 낱말).
+`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `aasx_source`(`hub` = Hub 에서 받음 · `mirror` = 서버2 사본으로 만듦 · `upload` = 올린 파일) · `aasx_sha256` · `aasx_size_bytes`(저장한 AASX 의 해시 · 바이트 수 — 응답에만 싣고 행 · 저장 꼴은 그대로, 카드 0155) · `dataset`(`{ai_dataset_id, aid_version_id, name, version, reused, notes}` - `version` 은 DB 에 적힌 판 이름이다: AAS 가 준 글 그대로이고, 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` 이 붙는다(재사용이면 그 판의 이름). `notes` 는 알림 낱말).
 
 `prepare_error` 는 행이 이미 써진 뒤 DE 준비가 실패했다는 뜻이다. 행은 남는다. `code` 가 `registration.de_unreachable` 이면 DE 에 닿지 못한 것(`status` 는 null), `registration.de_rejected` 이면 DE 가 202 가 아닌 `status` 로 답한 것이다. 둘 다 다시 부르기 경로로 재시도한다.
 

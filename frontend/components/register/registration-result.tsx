@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react"
 import { Notice, StatePill, StepCard, type Tone } from "@/components/register/register-parts"
 import { Button } from "@/components/ui/button"
 import { usePrepJob } from "@/hooks/use-prep-job"
+import { aasxSourceText } from "@/lib/register/aasx-source"
 import { retryPrepare, syncTrainContract, type Registered } from "@/lib/register/client"
 import { readinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
@@ -15,9 +16,9 @@ import { cn } from "@/lib/utils"
 const JOB_WORD: Record<string, string> = { queued: "기다리는 중", running: "추론 준비 검사 중", succeeded: "완료", failed: "실패" }
 const JOB_TONE: Record<string, Tone> = { queued: "wait", running: "run", succeeded: "ok", failed: "err" }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, testId }: { label: string; value: string; testId?: string }) {
   return (
-    <div className="flex justify-between gap-6 border-b border-[color:var(--reg-divider)] px-4 py-2 text-[14.5px] last:border-0">
+    <div className="flex justify-between gap-6 border-b border-[color:var(--reg-divider)] px-4 py-2 text-[14.5px] last:border-0" data-testid={testId}>
       <dt className="flex-none text-muted-foreground">{label}</dt>
       <dd className="break-all text-right font-semibold">{value}</dd>
     </div>
@@ -80,6 +81,7 @@ function stateTone(view: NonNullable<ReturnType<typeof readinessView>>): Tone {
 
 export function RegistrationResult({ result }: { result: Registered }) {
   const versionId = result.ai_model_version_id
+  const sourceText = aasxSourceText(result.aasx_source)
   const [jobId, setJobId] = useState<number | null>(result.prepare?.job_id ?? null)
   const [prepareErr, setPrepareErr] = useState(result.prepare_error)
   const [retrying, setRetrying] = useState(false)
@@ -128,6 +130,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
           <Row label="짝 번호" value={String(result.aas_composition_id)} />
           <Row label="데이터셋" value={`${result.dataset.ai_dataset_id} · ${result.dataset.name}${result.dataset.reused ? " (이미 등록된 데이터셋)" : ""}`} />
           <Row label="데이터셋 버전" value={`${result.dataset.aid_version_id} · ${result.dataset.version}`} />
+          {sourceText && <Row label="AASX 출처" value={sourceText} testId="aasx-source" />}
         </dl>
       </Notice>
 

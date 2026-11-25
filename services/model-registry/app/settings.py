@@ -91,6 +91,22 @@ def load_settings() -> Settings:
     )
 
 
+HUB_LOGIN_NAMES = ("AAS_HUB_BASE_URL", "AAS_HUB_LOGIN_ID", "AAS_HUB_LOGIN_PW")
+
+
+def check_hub_source(s: Settings) -> str:
+    """시작할 때 한 번. AAS_HUB_AASX_SOURCE=hub 인데 Hub 접속 설정 셋 중 비는 것이 있으면 그 이름만 대고 멈춘다(값은 적지 않는다).
+    거울 포장으로 조용히 돌아가지 않는다 — hub 를 고른 사람은 첨부 든 AASX 를 바라므로, 첨부 없는 AASX 로 등록되는 것보다 서지 않는 편이 안전하다.
+    돌려주는 것은 로그에 쓸 낱말(hub | mirror). AAS_HUB_BASE_URL 이 비어도 옛 이름 REGISTRY_HUB_URL 이 있으면 채워진 것으로 본다(load_settings)."""
+    if s.hub_aasx_source != "hub":
+        return "mirror"
+    values = (s.hub_url, s.hub_login_id, s.hub_login_pw)
+    missing = [name for name, value in zip(HUB_LOGIN_NAMES, values) if not value]
+    if missing:
+        raise MissingSetting(f"AAS_HUB_AASX_SOURCE=hub 인데 환경 변수 {', '.join(missing)} 가 없다")
+    return "hub"
+
+
 @dataclass(frozen=True)
 class SyncSettings:
     db_url: str
