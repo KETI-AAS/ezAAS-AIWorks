@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 // 옛 흐름 2 · 3 단계를 채우는 공통 줄. 모델 자산 유형을 고르고 파일을 올린 뒤 「작성 내용 검토」까지 간다.
 // 「추론에 필요한 정보」 다섯 칸(입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값)도 채운다(문제 종류 기본 분류 · 클래스 값 O;P). 비워 둔 채로 보려면 skipInference, 회귀로 채우려면 problem: "regression".
@@ -66,5 +66,24 @@ export async function fillInferenceIfEmpty(page: Page) {
   if (!(await problem.textContent())?.includes("회귀")) {
     const values = page.getByTestId("inference-class-values")
     if (!(await values.inputValue()).trim()) await values.fill(process.env.E2E_CLASS_VALUES ?? "0;1")
+  }
+}
+
+// 0137: AAS 트리는 처음에 모든 마디가 닫혀 있다(뿌리 줄만 보인다). 이름으로 고른 마디를 한 단 펼친다.
+export async function expandNode(scope: Page | Locator, label: string) {
+  await scope
+    .getByText(label, { exact: true })
+    .first()
+    .locator("xpath=ancestor::div[contains(@class,'group')][1]")
+    .getByRole("button", { name: "펼치기" })
+    .click()
+}
+
+// 보이는 닫힌 마디를 전부 한 단 펼친다 — levels 번 되풀이하면 그만큼 깊이까지 보인다(진짜 자료라 마디 이름을 모를 때).
+export async function expandLevels(scope: Page | Locator, levels: number) {
+  for (let i = 0; i < levels; i++) {
+    const buttons = scope.getByRole("button", { name: "펼치기" })
+    const n = await buttons.count()
+    for (let k = 0; k < n; k++) await buttons.first().click()
   }
 }

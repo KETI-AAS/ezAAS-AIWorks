@@ -85,8 +85,8 @@ export function AasTreeNode({
   onSelect?: (node: TreeNode) => void
 }) {
   const hasChildren = !!node.children && node.children.length > 0
-  // Expand top levels by default; collapse deep leaves' parents.
-  const [open, setOpen] = useState(defaultOpen ?? depth < 2)
+  // 0137: every node starts collapsed (root row visible, expand chevron only).
+  const [open, setOpen] = useState(defaultOpen ?? false)
 
   const style = NODE_STYLE[node.type] ?? NODE_STYLE.Attribute
   const Icon = style.icon

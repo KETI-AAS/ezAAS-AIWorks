@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test"
 
+import { expandLevels } from "./old-flow-steps"
+
 // 진짜 판(응답을 흉내 내지 않는다): 화면 → 등록 서비스 읽기 길(GET /catalog/...) → 등록 DB(읽기 전용 연결).
 // 필요한 것: 화면 서버(E2E_BASE_URL) · 등록 서비스(REGISTRY_MODEL_REGISTRY_URL · REGISTRY_DB_URL 이 모델 · 데이터셋 · 짝 · AAS 가 든 DB 를 가리킴 — 읽기만 한다) · DE_DEV_ACTOR_USER_ID.
 // 보는 것: 목록(진짜 줄 「DB」 · 견본 줄 「견본」) → 상세(없는 칸은 「—」 · 「수치 없음」) → AAS 구조 보기 트리 · AAS 없는 모델 · 없는 번호 404 · 읽기 중계.
@@ -38,6 +40,8 @@ test("모델 목록 → 상세 → AAS 구조 트리: 진짜 줄은 DB 표시 ·
   const dialog = page.getByRole("dialog")
   await expect(dialog.getByText("AAS Structure")).toBeVisible()
   await expect(dialog.getByRole("button", { name: /AAS Environment/ }).first()).toBeVisible()
+  await expect(dialog.getByText("AINAMEPLATE")).toHaveCount(0) // 트리는 닫힌 채 시작한다(0137)
+  await expandLevels(dialog, 2) // 뿌리 → 셸 → 서브모델이 보인다
   await expect(dialog.getByText("AINAMEPLATE").first()).toBeVisible()
   await expect(dialog.getByText("AIDataset")).toHaveCount(0) // 모델 보기는 데이터셋 서브모델을 뺀다
 })
@@ -71,6 +75,7 @@ test("데이터셋 목록 → 상세: 건수 · 클래스는 진짜 값, 분할 
 
   await page.getByRole("button", { name: "AAS 구조 보기" }).click()
   const dialog = page.getByRole("dialog")
+  await expandLevels(dialog, 2) // 트리는 닫힌 채 시작한다(0137) — 뿌리 → 셸 → 서브모델
   await expect(dialog.getByText("AIDataset").first()).toBeVisible()
   await expect(dialog.getByText("AINAMEPLATE")).toHaveCount(0)
 })
@@ -94,6 +99,7 @@ test("짝 목록 → 상세: 짝 · 모델 · 데이터셋은 DB 칸만, AAS 는
 
   await page.getByRole("button", { name: "AAS 구조 보기" }).click()
   const dialog = page.getByRole("dialog")
+  await expandLevels(dialog, 2) // 트리는 닫힌 채 시작한다(0137) — 뿌리 → 셸 → 서브모델
   await expect(dialog.getByText("AINAMEPLATE").first()).toBeVisible()
   await expect(dialog.getByText("AIDataset").first()).toBeVisible()
 })
