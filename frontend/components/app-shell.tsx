@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
 
+// 메뉴 항목 · 주소는 사이드바 때와 같다(0142). 모양만 위 가로 메뉴로 바뀌었다.
 const nav = [
   { label: "Home", href: "/", icon: Home },
   { label: "AI Asset Pairs", href: "/pairs", icon: Link2 },
@@ -23,36 +24,69 @@ const nav = [
   { label: "Admin", href: "/admin", icon: ShieldCheck },
 ]
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function isActive(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href)
+}
+
+function NewBadge({ children }: { children: React.ReactNode }) {
+  return (
+    <Badge className="h-5 shrink-0 rounded-full border-primary/20 bg-primary/10 px-2 text-[10px] font-semibold uppercase tracking-wide text-primary">
+      {children}
+    </Badge>
+  )
+}
+
+/** 큰 화면 — 위 가로 메뉴. 지금 있는 곳은 아래쪽 굵은 줄로 표시한다. */
+function TopNav() {
   const pathname = usePathname()
 
   return (
-    <nav className="flex flex-col gap-1">
+    <nav aria-label="주 메뉴" className="hidden h-full items-stretch gap-0.5 xl:flex">
       {nav.map((item) => {
-        const active =
-          item.href === "/"
-            ? pathname === "/"
-            : pathname.startsWith(item.href)
+        const active = isActive(pathname, item.href)
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "relative flex items-center gap-2 px-3 text-sm font-medium whitespace-nowrap transition-colors",
+              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {item.label}
+            {item.badge && <NewBadge>{item.badge}</NewBadge>}
+            {active && <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-t bg-primary" />}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+/** 좁은 화면 — 오른쪽에서 열리는 목록(단추는 머리띠 오른쪽). */
+function MobileNav({ onNavigate }: { onNavigate: () => void }) {
+  const pathname = usePathname()
+
+  return (
+    <nav aria-label="모바일 메뉴" className="flex flex-col gap-1">
+      {nav.map((item) => {
+        const active = isActive(pathname, item.href)
         const Icon = item.icon
         return (
           <Link
             key={item.href}
             href={item.href}
             onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-              active
-                ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+              "flex items-center gap-3 rounded-lg px-3 py-3 text-base font-medium transition-colors",
+              active ? "bg-secondary text-primary" : "text-foreground hover:bg-muted",
             )}
           >
             <Icon className="size-4 shrink-0" />
             <span className="flex-1">{item.label}</span>
-            {item.badge && (
-              <Badge className="h-5 shrink-0 rounded-full border-primary/20 bg-primary/10 px-2 text-[10px] font-semibold uppercase tracking-wide text-primary">
-                {item.badge}
-              </Badge>
-            )}
+            {item.badge && <NewBadge>{item.badge}</NewBadge>}
           </Link>
         )
       })}
@@ -62,31 +96,15 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 function Brand() {
   return (
-    <Link href="/" className="flex items-center gap-2.5 px-1">
-      <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-        <Layers className="size-5" />
+    <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="ezAAS Works 홈">
+      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+        <Layers className="size-[18px]" />
       </span>
       <span className="flex flex-col leading-tight">
-        <span className="text-sm font-semibold">ezAAS Works</span>
-        <span className="text-xs text-muted-foreground">AI 모델 탐색 플랫폼</span>
+        <span className="text-[15px] font-bold tracking-tight">ezAAS Works</span>
+        <span className="hidden text-xs text-muted-foreground sm:block">AI 모델 탐색 플랫폼</span>
       </span>
     </Link>
-  )
-}
-
-function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
-  return (
-    <div className="flex h-full flex-col gap-6 p-4">
-      <div className="pt-2">
-        <Brand />
-      </div>
-      <div className="flex-1">
-        <p className="px-3 pb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground/70">
-          메뉴
-        </p>
-        <NavLinks onNavigate={onNavigate} />
-      </div>
-    </div>
   )
 }
 
@@ -94,42 +112,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="min-h-svh bg-background">
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-sidebar-border bg-sidebar md:block">
-        <SidebarBody />
-      </aside>
-
-      <div className="flex min-h-svh flex-col md:pl-64">
-        {/* Top bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/80 px-4 backdrop-blur-md md:px-8">
-          <div className="flex items-center gap-3">
-            <Sheet open={open} onOpenChange={setOpen}>
-              <SheetTrigger
-                render={
-                  <Button variant="ghost" size="icon" className="md:hidden" aria-label="메뉴 열기" />
-                }
-              >
-                <Menu data-icon="inline-start" />
-              </SheetTrigger>
-              <SheetContent side="left" className="w-72 p-0">
-                <SheetTitle className="sr-only">메뉴</SheetTitle>
-                <SidebarBody onNavigate={() => setOpen(false)} />
-              </SheetContent>
-            </Sheet>
-            <span className="text-sm font-medium text-muted-foreground md:hidden">
-              Model Registry
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
+    <div className="flex min-h-svh flex-col bg-background">
+      <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-4 md:px-8">
+          <Brand />
+          <TopNav />
+          <div className="ml-auto flex items-center gap-2">
             <JobNotificationBell />
             <ThemeToggle />
             <HeaderAuth />
+            <Sheet open={open} onOpenChange={setOpen}>
+              <SheetTrigger
+                render={<Button variant="ghost" size="icon" className="xl:hidden" aria-label="메뉴 열기" />}
+              >
+                <Menu data-icon="inline-start" />
+              </SheetTrigger>
+              <SheetContent side="right" className="w-72 p-6">
+                <SheetTitle className="mb-4">메뉴</SheetTitle>
+                <MobileNav onNavigate={() => setOpen(false)} />
+              </SheetContent>
+            </Sheet>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <main className="flex-1">{children}</main>
-      </div>
+      <main className="flex-1">{children}</main>
     </div>
   )
 }

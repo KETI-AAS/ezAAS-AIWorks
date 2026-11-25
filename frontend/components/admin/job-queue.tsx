@@ -145,7 +145,7 @@ export function JobQueue() {
   const select = "h-8 rounded-md border border-input bg-background px-2 text-sm"
 
   return (
-    <section data-testid="job-queue" className="mt-10 rounded-xl bg-card ring-1 ring-foreground/10">
+    <section data-testid="job-queue" className="mt-10 rounded-xl border border-border bg-card">
       <div className="flex flex-col gap-3 border-b border-border p-5">
         <div className="flex flex-col gap-0.5">
           <h2 className="text-lg font-semibold tracking-tight">작업 큐</h2>
