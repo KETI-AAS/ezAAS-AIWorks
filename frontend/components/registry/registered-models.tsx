@@ -22,9 +22,9 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
 }
 
 function Notice({ children }: { children: React.ReactNode }) {
-  // 장애 알림도 연한 안내 띠로 보인다(사람 11-17: 노란 경고 띠가 너무 튐). 글은 그대로.
+  // 장애 알림도 연한 안내 띠로 보인다(사람 11-17: 노란 경고 띠가 너무 튐 · 11-25: ver2 노랑은 단추 · 강조에만, 안내 상자는 옅은 바탕 + 진한 테두리). 글은 그대로.
   return (
-    <Alert role="note" className="border-primary/20 bg-accent text-accent-foreground">
+    <Alert role="note" className="border-border bg-primary/5 text-foreground">
       <Info />
       <AlertTitle>{children}</AlertTitle>
     </Alert>
