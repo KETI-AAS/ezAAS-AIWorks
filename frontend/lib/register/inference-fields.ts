@@ -52,6 +52,18 @@ export function unchanged(form: InferenceForm, p: InferencePrefill) {
   }
 }
 
+/**
+ * 화면에서 못 바꾸는 칸. 입력 종류 · 출력 이름은 엔진이 AAS 값을 먼저 읽어, 화면에서 바꾸면 엔진은 AAS 값을 쓰고 어긋남만 기록한다.
+ * 그래서 AAS 에서 엔진이 읽는 꼴로 미리 채운 칸(source 가 aas)만 잠근다. 읽을 수 없는 AAS 글(source null, raw 만 있음)이나 빈 칸은 사람이 채운다.
+ * 출력 대상 · 문제 종류 · 클래스 값은 화면 값이 이기므로 잠그지 않는다.
+ */
+export function lockedFields(p: InferencePrefill): { modality: boolean; outputNames: boolean } {
+  return {
+    modality: p.modality.source === "aas" && p.modality.value !== "",
+    outputNames: p.outputNames.source === "aas" && p.outputNames.value.length > 0,
+  }
+}
+
 export function toInferenceBody(form: InferenceForm, p: InferencePrefill): InferenceFieldsBody {
   const same = unchanged(form, p)
   const src = (b: boolean): FieldSource => (b ? "aas" : "screen")

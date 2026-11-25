@@ -1,22 +1,25 @@
 "use client"
 
-// 등록 2 단계 Model 칸의 「추론에 필요한 정보」: 입력 종류 · 출력 대상 · 출력 이름. 값은 register-workflow 가 들고, 여기는 그리기만 한다.
+// 등록 2 단계 Model 칸의 「추론에 필요한 정보」: 입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값. 값은 register-workflow 가 들고, 여기는 그리기만 한다.
+// 입력 종류 · 출력 이름은 AAS 에서 엔진이 읽는 꼴로 채워졌으면 잠긴다(lockedFields).
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { InferencePrefill } from "@/lib/aas/ai-submodel"
-import { MODALITY_OPTIONS, PROBLEM_NOTES, PROBLEM_OPTIONS, originLine, unchanged, type InferenceForm } from "@/lib/register/inference-fields"
+import { MODALITY_OPTIONS, PROBLEM_NOTES, PROBLEM_OPTIONS, lockedFields, originLine, unchanged, type InferenceForm } from "@/lib/register/inference-fields"
 
 function FieldBox({
   label,
   origin,
   testId,
   required = true,
+  lockedNote = false,
   children,
 }: {
   label: string
   origin: string | null
   testId: string
   required?: boolean
+  lockedNote?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -29,6 +32,11 @@ function FieldBox({
       {origin && (
         <p className="text-xs text-muted-foreground" data-testid={`${testId}-origin`}>
           {origin}
+        </p>
+      )}
+      {lockedNote && (
+        <p className="text-xs text-muted-foreground" data-testid={`${testId}-locked`}>
+          AAS 값이라 여기서 바꾸지 않습니다
         </p>
       )}
     </div>
@@ -45,6 +53,7 @@ function SelectBox({
   options,
   value,
   origin,
+  locked = false,
   onChange,
 }: {
   label: string
@@ -53,11 +62,12 @@ function SelectBox({
   options: Option[]
   value: string
   origin: string | null
+  locked?: boolean // AAS 값이라 화면에서 바꾸지 않는 칸
   onChange: (value: string) => void
 }) {
   return (
-    <FieldBox label={label} testId={testId} origin={origin}>
-      <Select value={value} onValueChange={(v) => onChange((v as string) ?? "")}>
+    <FieldBox label={label} testId={testId} origin={origin} lockedNote={locked}>
+      <Select value={value} disabled={locked} onValueChange={(v) => onChange((v as string) ?? "")}>
         <SelectTrigger className="h-10 w-full rounded-lg" data-testid={testId}>
           <SelectValue placeholder={placeholder}>
             {(v: string | null) => options.find((o) => o.value === v)?.label ?? placeholder}
@@ -79,6 +89,7 @@ function TextBox({
   value,
   origin,
   help,
+  locked = false,
   onChange,
 }: {
   label: string
@@ -87,11 +98,12 @@ function TextBox({
   value: string
   origin: string | null
   help?: string
+  locked?: boolean // AAS 값이라 화면에서 바꾸지 않는 칸
   onChange: (value: string) => void
 }) {
   return (
-    <FieldBox label={label} testId={testId} origin={origin}>
-      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-11 px-4" data-testid={testId} />
+    <FieldBox label={label} testId={testId} origin={origin} lockedNote={locked}>
+      <Input value={value} onChange={(e) => onChange(e.target.value)} disabled={locked} placeholder={placeholder} className="h-11 px-4" data-testid={testId} />
       {help && <p className="text-xs text-muted-foreground">{help}</p>}
     </FieldBox>
   )
@@ -151,6 +163,7 @@ export function InferenceFields({
 }) {
   const same = unchanged(form, prefill)
   const { modality, outputTarget, outputNames, problem } = prefill
+  const locked = lockedFields(prefill) // 입력 종류 · 출력 이름: 엔진이 AAS 값을 먼저 읽으므로 AAS 에서 읽은 칸은 잠근다
   const set = (patch: Partial<InferenceForm>) => onChange({ ...form, ...patch })
   return (
     <div className="flex flex-col gap-4" data-testid="inference-fields">
@@ -162,6 +175,7 @@ export function InferenceFields({
         options={MODALITY_OPTIONS}
         value={form.modality}
         origin={originLine({ current: form.modality, unchanged: same.modality, from: modality.from, raw: modality.raw })}
+        locked={locked.modality}
         onChange={(v) => set({ modality: v })}
       />
       <TextBox
@@ -178,6 +192,7 @@ export function InferenceFields({
         placeholder="이름은 ; 로 나눠 적습니다 (예: label;prob_P)"
         value={form.outputNames}
         origin={originLine({ current: form.outputNames, unchanged: same.outputNames, from: outputNames.from, raw: outputNames.raw })}
+        locked={locked.outputNames}
         help="출력 이름은 모델이 내는 답의 열쇠와 같아야 합니다. 답이 값 하나이면 출력 대상 이름 하나를 적으세요."
         onChange={(v) => set({ outputNames: v })}
       />
