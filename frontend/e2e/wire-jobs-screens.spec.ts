@@ -120,7 +120,7 @@ test("큰 추론: 남은 시간은 셈한 값이라고 밝히고, 끝나면 결�
     }),
   )
 
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   await expect(page.getByTestId("job-numbers")).toContainText("40 / 100 줄")
   // 경과가 1초를 넘고 처리한 줄이 있으면 남은 시간 한 줄이 생기고, 센 값이라는 말이 같은 줄에 붙는다.
   const left = page.getByTestId("job-remaining")
@@ -134,7 +134,7 @@ test("큰 추론: 남은 시간은 셈한 값이라고 밝히고, 끝나면 결�
   await expect(result).toBeVisible({ timeout: 20_000 })
   const sheet = page.getByTestId("result-sheet")
   await expect(sheet).toBeVisible()
-  await expect(sheet.getByTestId("result-sheet-verdict")).toContainText("최종 판정")
+  await expect(sheet.getByTestId("result-sheet-verdict")).toContainText("최종 결과")
   await expect(sheet.getByTestId("result-sheet-verdict")).toContainText(outputs[0].name)
   if (c.output_contract.element === "object") await expect(sheet.getByTestId("result-sheet-verdict")).toContainText("정상")
   // 입력한 값은 사용자가 쓴 값 그대로다.
@@ -174,8 +174,8 @@ test("학습 잡 화면: 학습 로그에 상태 바뀜 줄이 시각 순으로 
   await expect(page.getByTestId("train-log-note")).toContainText("아닙니다")
   const lines = log.getByTestId("train-log-lines").locator("li")
   await expect(lines).toHaveCount(3)
-  await expect(lines.nth(0)).toContainText("대기 → 시작 중")
-  await expect(lines.nth(1)).toContainText("시작 중 → 실행 중 · container_started")
+  await expect(lines.nth(0)).toContainText("대기 중 → 시작하는 중")
+  await expect(lines.nth(1)).toContainText("시작하는 중 → 실행 중 · container_started")
   await expect(lines.nth(2)).toContainText("실행 중 → 실패 · train.oom · 메모리 부족")
   // 엔진 기록 표(이벤트 묶음)는 그대로 있다.
   await expect(page.getByTestId("report-events")).toBeVisible()

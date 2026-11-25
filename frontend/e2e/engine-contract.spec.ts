@@ -77,7 +77,7 @@ test("실제 엔진: 명세 이름(공백 · 단위)으로 칸을 그리고 보�
     (r) => r.request().method() === "POST" && r.url().endsWith(`/api/de/model-versions/${v}/predict`) && r.status() === 200,
     { timeout: 200_000 },
   )
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   const res = await predicted
   const sent = res.request().postDataJSON() as { rows: Record<string, unknown>[] }
   const body = (await res.json()) as { result_id: number; predictions: unknown[]; provenance?: string }

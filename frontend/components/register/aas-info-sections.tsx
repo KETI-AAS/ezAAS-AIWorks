@@ -16,7 +16,7 @@ export function AasInfoSections({
     <div className="flex flex-col gap-2" data-testid={testId}>
       {hasClasses && (
         <p className="text-sm text-foreground" data-testid={`${testId}-classes`}>
-          이 데이터셋의 클래스 이름: {classNameList.join(" · ")} (값 연결 없음)
+          이 데이터셋의 클래스 이름: {classNameList.join(" · ")} (모델 입력 칸과 연결되지 않음)
         </p>
       )}
       {sections.map((section) => (

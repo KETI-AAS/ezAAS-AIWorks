@@ -75,7 +75,7 @@ async function importHub(page: Page, env: unknown = STRUCTURE) {
   await page.route(HUB_ENV_URL, (route) => json(route, 200, { instance_key: 501, deleted: false, environment: env }))
   await page.goto("/register")
   await page.getByTestId("hub-row").first().getByRole("button", { name: /가져오기/ }).click()
-  await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toBeVisible()
+  await expect(page.getByText("AAS 허브에서 가져왔습니다")).toBeVisible()
 }
 
 // (가짜 응답) 서비스가 준 허브 목록 · 구조를 흉내 낸다 — 화면이 진짜 목록을 부르고 그 구조를 옛 트리 · 추출로 넘기는지만 본다.
@@ -103,31 +103,31 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   await expect(page.getByRole("button", { name: "파일 업로드" })).toHaveCount(0)
 
   // 1 단계: 진짜 목록(서비스 응답) · 동기화 기준 시각 · 멈춤 표시 · 상태 · 견본 없음
-  await expect(page.getByRole("heading", { name: "ezAAS 허브에서 모델 가져오기" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "AAS 허브에서 모델 가져오기" })).toBeVisible()
   await expect(page.getByTestId("hub-row")).toHaveCount(2)
   await expect(page.getByText("허브 모터 PdM")).toBeVisible()
   await expect(page.getByText("Motor PdM AAS")).toHaveCount(0)
-  await expect(page.getByTestId("hub-sync")).toContainText("Hub 동기화 기준 시각")
-  await expect(page.getByTestId("hub-sync")).toContainText("동기화 멈춤")
+  await expect(page.getByTestId("hub-sync")).toContainText("AAS 허브 목록 기준 시각")
+  await expect(page.getByTestId("hub-sync")).toContainText("목록이 멈춰 있습니다")
   await expect(page.getByTestId("hub-sync")).toHaveAttribute("data-stalled", "true")
-  await expect(page.getByText("Hub 상태: fail")).toBeVisible()
+  await expect(page.getByText("AAS 허브 상태: 실패")).toBeVisible()
   const first = new URL(asked[0])
   expect(first.searchParams.get("include_deleted")).toBe("false")
   expect(first.searchParams.get("limit")).toBe("20")
 
   // 찾기는 서비스에 q 로 간다
-  await page.getByLabel("허브 인스턴스 찾기").fill("모터")
+  await page.getByLabel("AAS 찾기").fill("모터")
   await page.getByTestId("hub-search").click()
   await expect.poll(() => new URL(asked[asked.length - 1]).searchParams.get("q")).toBe("모터")
 
   // 가져오기: 구조를 받아 옛 트리로 그리고, 허브 안내 띠가 뜬다(견본 안내는 없다)
   await page.getByTestId("hub-row").first().getByRole("button", { name: /가져오기/ }).click()
-  await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toBeVisible()
-  await expect(page.getByText("AAS Hierarchy")).toBeVisible()
+  await expect(page.getByText("AAS 허브에서 가져왔습니다")).toBeVisible()
+  await expect(page.getByText("AAS 계층")).toBeVisible()
   await expect(page.getByText("StructShell", { exact: true })).toHaveCount(0) // 트리는 닫힌 채 시작한다(0137)
   await expandNode(page, "AAS Environment")
   await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
-  await expect(page.getByTestId("hub-notice")).toContainText("서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록합니다")
+  await expect(page.getByTestId("hub-notice")).toContainText("AAS 허브에서 고른 AAS 로 등록합니다")
   await expect(page.getByTestId("sample-notice")).toHaveCount(0)
   await page.getByRole("button", { name: "다음", exact: true }).click()
 
@@ -143,7 +143,7 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   await expect(page.getByTestId("register-final-reason")).toHaveCount(0)
   await final.click()
   const err = page.getByTestId("reg-error")
-  await expect(err).toContainText("AAS_HUB_AASX_SOURCE=hub")
+  await expect(err).toContainText("AAS 허브에 연결할 수 없어 등록하지 못했습니다")
   await expect(err).not.toContainText("파일 업로드")
   await expect(err).toContainText("registration.hub_not_configured")
   expect(sent).not.toBeNull()
@@ -151,7 +151,7 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   expect(sent!["x-aasx-sha256"]).toBeUndefined()
   await expect(page.getByTestId("registration-result")).toHaveCount(0)
   await expect(page.getByTestId("register-unused-note")).toContainText("이 값들은 등록에 쓰이지 않습니다")
-  await expect(page.getByTestId("register-unused-note")).toContainText("입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값")
+  await expect(page.getByTestId("register-unused-note")).toContainText("입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값")
   const stored = await page.evaluate(() => localStorage.getItem("ai-model-validation-records-v1"))
   expect(stored).toBeNull()
 })
@@ -175,8 +175,8 @@ test("(가짜 응답) 구조가 너무 큰 허브 인스턴스는 가져오지 �
   await page.goto("/register")
   await page.getByTestId("hub-row").first().getByRole("button", { name: /가져오기/ }).click()
   await expect(page.getByTestId("hub-import-error")).toContainText("너무 커서")
-  await expect(page.getByText("AAS Hierarchy")).toHaveCount(0)
-  await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toHaveCount(0)
+  await expect(page.getByText("AAS 계층")).toHaveCount(0)
+  await expect(page.getByText("AAS 허브에서 가져왔습니다")).toHaveCount(0)
 })
 
 test("/register/aasx 는 없다(404) — AASX 한 화면 등록은 지워졌다", async ({ page }) => {
@@ -243,7 +243,7 @@ test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 ·
 
   // 진짜 결과 부품이 보인다(올리기 준비 호출 실패는 응답에 적힌 그대로)
   await expect(page.getByTestId("registration-result")).toContainText("등록했습니다")
-  await expect(page.getByTestId("registration-result")).toContainText("올리기 준비를 부르지 못했습니다")
+  await expect(page.getByTestId("registration-result")).toContainText("추론 준비를 시작하지 못했습니다")
   await expect(page.getByTestId("registration-result")).toContainText("22")
   const stored = await page.evaluate(() => localStorage.getItem("ai-model-validation-records-v1"))
   expect(stored).toBeNull()
@@ -267,10 +267,27 @@ test("(가짜 응답) 옛 흐름: 등록이 거절되면(409) 진짜 길과 같�
   await expect(page.getByTestId("registration-result")).toHaveCount(0)
 })
 
+test("(가짜 응답) 옛 흐름: 데이터셋 파일은 선택(참고용)이라 파일 없이도 다음으로 가고, 모델 자산 유형은 처음부터 모델 패키지다", async ({ page }) => {
+  await importHub(page)
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill("e2e 데이터셋")
+  await page.getByRole("combobox").filter({ hasText: "세부 유형 선택" }).click()
+  await page.getByRole("option").first().click()
+  await page.getByRole("combobox").filter({ hasText: "Task 선택" }).click()
+  await page.getByRole("option").first().click()
+  await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
+  await page.getByLabel("키워드 추가").fill("e2e")
+  await page.getByLabel("키워드 추가").press("Enter")
+  await expect(page.getByText("데이터셋 파일 · 선택(참고용)")).toBeVisible()
+  await expect(page.getByRole("button", { name: /다음: 모델 정보/ })).toBeEnabled() // 데이터셋 파일을 고르지 않았다
+  await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
+  await expect(page.getByRole("combobox").first()).toContainText("모델 패키지")
+})
+
 test("(가짜 응답) 옛 흐름: .zip 을 못 받는 유형(가중치)은 등록 단추가 꺼지고 까닭을 말한다", async ({ page }) => {
   await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await fillSteps(page, { modelFile: { name: "model.pt", mimeType: "application/octet-stream" } })
+  await fillSteps(page, { assetLabel: "가중치", modelFile: { name: "model.pt", mimeType: "application/octet-stream" } })
 
   await expect(page.getByTestId("register-final")).toBeDisabled()
   await expect(page.getByTestId("register-final-reason")).toContainText("가중치")
@@ -283,7 +300,7 @@ test("(가짜 응답) 옛 흐름: 추론 세 칸이 비어 있으면 등록 단�
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
 
   // 「작성 내용 검토」는 추론 칸에 막히지 않고(3 단계까지 왔다), 마지막 「등록」만 막힌다
-  const reason = "추론에 필요한 칸(입력 종류 · 출력 대상 · 출력 이름 · 문제 종류, 분류면 클래스 값)을 채워야 등록할 수 있습니다."
+  const reason = "추론에 필요한 칸(입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류, 분류면 분류 값)을 채워야 등록할 수 있습니다."
   await expect(page.getByTestId("register-final")).toBeDisabled()
   await expect(page.getByTestId("register-final-reason")).toHaveText(reason)
 })
@@ -308,9 +325,9 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스
 
   // 2 단계 Model 정보로 돌아가 보면 클래스 값 칸은 꺼져 있고 까닭 글이 보인다
   await page.getByRole("button", { name: "이전", exact: true }).click()
-  await page.getByRole("button", { name: /^Model 정보/ }).click()
+  await page.getByRole("button", { name: /^모델 정보/ }).click()
   await expect(page.getByTestId("inference-class-values")).toBeDisabled()
-  await expect(page.getByTestId("inference-class-values-origin")).toHaveText("회귀 모델은 클래스 값이 없습니다")
+  await expect(page.getByTestId("inference-class-values-origin")).toHaveText("회귀 모델은 분류 값이 없습니다")
 })
 
 // AAS 가 입력 종류 · 출력 이름을 엔진이 읽는 꼴로 이미 갖고 있는 구조: 이름판 Inputs / KindOfInput · Outputs / Dimension1 / Result, 데이터셋 Metadata / TargetVariable.
@@ -335,7 +352,7 @@ test("(가짜 응답) 옛 흐름: AAS 에서 가져온 입력 종류 · 출력 �
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
   await page.getByRole("button", { name: "이전", exact: true }).click() // 3 단계에서 2 단계 Model 정보로 돌아간다
-  await page.getByRole("button", { name: /^Model 정보/ }).click()
+  await page.getByRole("button", { name: /^모델 정보/ }).click()
 
   await expect(page.getByTestId("inference-modality")).toBeDisabled()
   await expect(page.getByTestId("inference-modality-origin")).toContainText("AAS 에서 가져옴")
@@ -358,7 +375,7 @@ test("(가짜 응답) 옛 흐름: AAS 에 값이 없으면 입력 종류 · 출�
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
   await page.getByRole("button", { name: "이전", exact: true }).click() // 3 단계에서 2 단계 Model 정보로 돌아간다
-  await page.getByRole("button", { name: /^Model 정보/ }).click()
+  await page.getByRole("button", { name: /^모델 정보/ }).click()
 
   await expect(page.getByTestId("inference-modality")).toBeEnabled()
   await expect(page.getByTestId("inference-names")).toBeEnabled()
@@ -372,7 +389,7 @@ test("(가짜 응답) 옛 흐름 1 단계: 서비스가 준 AAS 구조가 옛 �
   await importHub(page)
 
   // 옛 트리 뷰어(9월 모양): 제목 · 뿌리 줄. 처음엔 모든 마디가 닫혀 뿌리만 보인다(0137)
-  await expect(page.getByText("AAS Hierarchy")).toBeVisible()
+  await expect(page.getByText("AAS 계층")).toBeVisible()
   await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
   await expect(page.getByText("StructShell", { exact: true })).toHaveCount(0)
   await expect(page.getByText("AIDataset", { exact: true })).toHaveCount(0)

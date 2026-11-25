@@ -61,7 +61,7 @@ export function UploadStep({
     const lower = raw.name.toLowerCase()
     const ext = lower.slice(lower.lastIndexOf("."))
     if (!ACCEPTED.includes(ext)) {
-      toast.error("CSV 또는 XLSX 파일만 업로드할 수 있습니다")
+      toast.error("CSV 또는 XLSX 파일만 올릴 수 있습니다")
       return
     }
     // Mock derived metadata — real parsing would populate these values.
@@ -72,7 +72,7 @@ export function UploadStep({
       columnCount: 45,
       rowCount: 12543,
     })
-    toast.success("데이터 업로드가 완료되었습니다")
+    toast.success("데이터를 올렸습니다")
   }
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -90,9 +90,9 @@ export function UploadStep({
             2
           </span>
           <div>
-            <h2 className="text-lg font-semibold">데이터 업로드</h2>
+            <h2 className="text-lg font-semibold">데이터 올리기</h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              추가 학습에 사용할 데이터를 업로드하세요.
+              추가 학습에 사용할 데이터를 올리세요.
             </p>
           </div>
         </div>
@@ -137,7 +137,7 @@ export function UploadStep({
               <UploadCloud className="size-6" />
             </span>
             <div>
-              <p className="font-medium">파일을 드래그하거나 클릭하여 업로드</p>
+              <p className="font-medium">파일을 끌어 놓거나 눌러서 올리세요</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 CSV, XLSX 파일 지원 (최대 500MB)
               </p>
@@ -182,7 +182,7 @@ export function UploadStep({
                 />
                 <SummaryStat
                   icon={<Columns3 className="size-4" />}
-                  label="컬럼 수"
+                  label="열 수"
                   value={String(file.columnCount)}
                 />
                 <SummaryStat
@@ -201,7 +201,7 @@ export function UploadStep({
             이전 단계
           </Button>
           <Button onClick={onNext} disabled={!file}>
-            다음: Semantic Mapping
+            다음: 컬럼 의미 연결
             <ArrowRight />
           </Button>
         </div>

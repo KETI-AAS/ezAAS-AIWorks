@@ -2,8 +2,8 @@
 import type { ReportRecord, TrainRunReport } from "./report-body"
 import { fieldPath, fieldsOf, GROUP_LABELS, GROUP_ORDER, type ReportGroup } from "./report-fields"
 
-export const NO_RECORD = "엔진 기록 없음"
-export const MISSING_KEY = "몸통에 없는 칸"
+export const NO_RECORD = "기록 없음"
+export const MISSING_KEY = "기록 없음"
 export const UNLISTED_LABEL = "목록에 없는 칸"
 
 export type ReportRow = { no: number | null; label: string; path: string; text: string; empty: boolean; missing: boolean }
@@ -100,17 +100,17 @@ export function reportRows(report: TrainRunReport): ReportGroupView[] {
 export type VerdictKind = "passed" | "below_threshold" | "not_set" | "no_result" | "unknown"
 
 export function verdictView(report: TrainRunReport): { kind: VerdictKind; text: string } {
-  if (!isRecord(report.result)) return { kind: "no_result", text: "결과 행 없음 — 엔진이 결과를 쓰지 않았다." }
+  if (!isRecord(report.result)) return { kind: "no_result", text: "결과가 기록되지 않았습니다." }
   const v = report.result.validation_verdict
   switch (v) {
     case "passed":
-      return { kind: "passed", text: "판정 통과 — 문턱을 넘었다." }
+      return { kind: "passed", text: "합격 기준을 넘었습니다." }
     case "below_threshold":
-      return { kind: "below_threshold", text: "판정 미달 — 문턱에 못 미쳤다. 만든 모델 판이 없다." }
+      return { kind: "below_threshold", text: "합격 기준에 못 미쳐 모델을 만들지 않았습니다." }
     case "not_set":
-      return { kind: "not_set", text: "판정 안 함 — 접수 때 문턱을 적지 않았다." }
+      return { kind: "not_set", text: "합격 기준을 정하지 않았습니다." }
     default:
-      return { kind: "unknown", text: `모르는 판정: ${valueText(v).text}` }
+      return { kind: "unknown", text: `알 수 없는 값: ${valueText(v).text}` }
   }
 }
 
@@ -119,16 +119,16 @@ export type DownloadKind = "none" | "conflict" | "purged" | "absent" | "unknown"
 // 내려받기 판단. 엔진 내려받기와 같은 순서. 모르면 받게 하지 않는다.
 export function downloadView(report: TrainRunReport): { kind: DownloadKind; text: string } {
   const f = report.model_file
-  if (!isRecord(f)) return { kind: "none", text: "모델 파일 — 엔진 기록 없음" }
+  if (!isRecord(f)) return { kind: "none", text: "모델 파일 기록이 없습니다." }
   if (f.found_by === "conflict") {
-    return { kind: "conflict", text: "엇갈림 — 엔진의 두 기록이 서로 다른 파일을 가리킨다. 내려받지 않는다." }
+    return { kind: "conflict", text: "기록이 서로 맞지 않아 내려받을 수 없습니다." }
   }
   const purgedAt = f.purged_at
   if ((purgedAt !== null && purgedAt !== undefined) || f.file_state === "purged") {
     const when = purgedAt === null || purgedAt === undefined ? "" : `(지운 시각 ${valueText(purgedAt).text})`
-    return { kind: "purged", text: `정리됨 — 엔진이 모델 파일을 지웠다${when}.` }
+    return { kind: "purged", text: `모델 파일이 삭제되었습니다${when}.` }
   }
-  if (f.file_state === "absent") return { kind: "absent", text: "정리됨 — 기록은 있으나 저장소에 파일이 없다." }
-  if (f.file_state === "present") return { kind: "ready", text: "내려받을 수 있다" }
-  return { kind: "unknown", text: "내려받기 상태를 알 수 없다 — 엔진이 저장소 상태를 알리지 않았다." }
+  if (f.file_state === "absent") return { kind: "absent", text: "기록은 있으나 파일이 없습니다." }
+  if (f.file_state === "present") return { kind: "ready", text: "내려받을 수 있습니다" }
+  return { kind: "unknown", text: "내려받기 상태를 알 수 없습니다." }
 }

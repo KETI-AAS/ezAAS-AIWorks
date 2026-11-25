@@ -20,15 +20,15 @@ export const EMPTY_INFERENCE_FORM: InferenceForm = { modality: "", outputTarget:
 
 /** 고를 수 있는 입력 종류. 엔진이 받는 것은 이 셋뿐이다. */
 export const MODALITY_OPTIONS: { value: string; label: string }[] = [
-  { value: "tabular", label: "정형 데이터(tabular)" },
-  { value: "image", label: "이미지(image)" },
-  { value: "audio", label: "소리(audio)" },
+  { value: "tabular", label: "정형 데이터" },
+  { value: "image", label: "이미지" },
+  { value: "audio", label: "소리" },
 ]
 
 /** 문제 종류. 분류면 클래스 값이 필요하고 회귀면 없다. */
 export const PROBLEM_OPTIONS: { value: string; label: string }[] = [
-  { value: "classification", label: "분류(classification)" },
-  { value: "regression", label: "회귀(regression)" },
+  { value: "classification", label: "분류" },
+  { value: "regression", label: "회귀" },
 ]
 
 /** ";" 로 나눠 앞뒤 공백을 걷고 빈 조각은 뺀다. 겹치는 이름은 그대로 둔다(inferenceFieldsGap 이 막는다). */

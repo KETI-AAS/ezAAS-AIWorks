@@ -33,7 +33,7 @@ export function PendingFrame({
       <div className="flex flex-col gap-1 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200" data-testid="train-pending-banner" role="status">
         <p className="font-semibold">AI-ready data 서비스 연결 전</p>
         <p>{reason}</p>
-        <p>이 단계는 건너뛸 수 있다. 아래 화면은 서비스가 붙으면 이 자리에 나올 모양이고, 지금은 누를 수 없다.</p>
+        <p>이 단계는 건너뛸 수 있습니다. 아래 화면은 서비스가 연결되면 사용할 수 있으며, 지금은 누를 수 없습니다.</p>
       </div>
       <div inert aria-hidden="true" className="pointer-events-none select-none opacity-60 [&_.animate-pulse]:animate-none [&_.animate-spin]:animate-none" data-testid={`train-pending-body-${step}`}>
         {children}
@@ -56,7 +56,7 @@ export function PendingUploadBody({ onPrev, onNext }: Nav) {
   return (
     <PendingFrame
       step={2}
-      reason="학습용 파일을 올려 열 · 행 수를 읽는 일은 AI-ready data 서비스가 한다. 지금은 파일을 받지 않는다. 이미 만들어 등록된 데이터셋은 위에서 고른다."
+      reason="학습용 파일을 올려 열 · 행 수를 읽는 일은 AI-ready data 서비스가 합니다. 지금은 파일을 받지 않습니다. 이미 만들어 등록된 데이터셋은 위에서 고르세요."
       onPrev={onPrev}
       onNext={onNext}
     >
@@ -69,7 +69,7 @@ export function PendingMappingStep({ onPrev, onNext }: Nav) {
   return (
     <PendingFrame
       step={3}
-      reason="데이터 열과 모델 입력의 의미 ID 를 짝 짓는 일은 AI-ready data 서비스가 한다. 아래 표의 값은 화면 모양을 보이는 자리 표시이고 이 데이터의 결과가 아니다."
+      reason="데이터 열을 모델 입력의 의미에 연결하는 일은 AI-ready data 서비스가 합니다. 아래 표의 값은 예시이며 이 데이터의 결과가 아닙니다."
       onPrev={onPrev}
       onNext={onNext}
     >
@@ -82,7 +82,7 @@ export function PendingValidationStep({ onPrev, onNext }: Nav) {
   return (
     <PendingFrame
       step={4}
-      reason="결측 · 라벨 · 불균형을 검사하고 권장 조치를 내는 일은 AI-ready data 서비스가 한다. 아래 검사 결과는 자리 표시이고 이 데이터의 결과가 아니다."
+      reason="결측 · 라벨 · 불균형을 검사하고 권장 조치를 내는 일은 AI-ready data 서비스가 합니다. 아래 검사 결과는 예시이며 이 데이터의 결과가 아닙니다."
       onPrev={onPrev}
       onNext={onNext}
     >
@@ -95,7 +95,7 @@ export function PendingPreprocessStep({ onPrev, onNext }: Nav) {
   return (
     <PendingFrame
       step={5}
-      reason="고른 조치로 데이터를 학습용으로 바꾸는 일은 AI-ready data 서비스가 한다. 지금은 아무것도 처리하지 않고, 진행률은 오르지 않는다."
+      reason="고른 조치로 데이터를 학습용으로 바꾸는 일은 AI-ready data 서비스가 합니다. 지금은 아무것도 처리하지 않으며 진행률도 오르지 않습니다."
       onPrev={onPrev}
       onNext={onNext}
     >

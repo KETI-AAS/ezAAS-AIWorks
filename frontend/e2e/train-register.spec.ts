@@ -131,7 +131,7 @@ test("느린 끝 시험 — 실제 엔진: 통과 학습을 받아 보고 「등
   expect(body.prepare_error).toBeNull()
   const v = body.ai_model_version_id
   versionSeen = v
-  await expect(page.getByTestId("train-registered")).toContainText(`등록됨 — 모델 판 ${v}`)
+  await expect(page.getByTestId("train-registered")).toContainText(`등록했습니다 — 모델 버전 ${v}`)
   await expect(page.getByTestId("train-register-deploy")).toHaveAttribute("href", `/models/reg-${v}/deploy`)
 
   // 3. 엔진 쪽 — 학습이 그 판에 이어졌고, 올리기(준비)가 real 로 끝난다
@@ -172,7 +172,7 @@ test("느린 끝 시험 — 실제 엔진: 통과 학습을 받아 보고 「등
 
   // 5. 새로고침 · 같은 학습 다시 등록 — 같은 판, 새 판 0
   await page.reload()
-  await expect(page.getByTestId("train-registered")).toContainText(`등록됨 — 모델 판 ${v}`, { timeout: 30_000 })
+  await expect(page.getByTestId("train-registered")).toContainText(`등록했습니다 — 모델 버전 ${v}`, { timeout: 30_000 })
   await expect(page.getByTestId("train-register")).toHaveCount(0)
   const again = await register(request, passedId)
   expect(again.status()).toBe(200)

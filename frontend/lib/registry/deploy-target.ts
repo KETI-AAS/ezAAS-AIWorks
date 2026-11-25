@@ -31,8 +31,8 @@ export async function resolveDeployTarget(id: string): Promise<DeployTarget> {
   }
   const r = await getRegistration(versionId)
   if (r.kind === "not_found") return { kind: "not_found" }
-  if (r.kind === "unreachable") return { kind: "unavailable", message: "등록 서비스에 닿지 못해 올린 판을 읽지 못했다" }
-  if (r.kind === "error") return { kind: "unavailable", message: `등록 서비스 응답 오류(${r.code})` }
+  if (r.kind === "unreachable") return { kind: "unavailable", message: "등록 서버에 연결하지 못해 등록한 모델 버전을 불러오지 못했습니다" }
+  if (r.kind === "error") return { kind: "unavailable", message: `등록 서버 오류(${r.code})` }
   return {
     kind: "registered",
     model: { id, name: r.item.name },

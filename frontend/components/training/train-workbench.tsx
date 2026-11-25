@@ -56,7 +56,7 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
   // 모델 판을 고르기 전에는 1 단계에 머문다(9월 stepper 와 같다).
   const goToStep = (n: number) => {
     if (n >= 2 && !form.composition) {
-      setGate("먼저 AI 모델을 선택하세요")
+      setGate("먼저 모델을 선택하세요")
       return
     }
     setGate(null)
@@ -66,8 +66,8 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-8 md:px-8" data-testid="train-workbench">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">학습 넣기</h1>
-        <p className="text-sm text-muted-foreground">엔진에 학습을 넣고 상태를 본다. 칸 옆의 작은 이름은 엔진 요청 본문의 칸 이름이다.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">학습 시작</h1>
+        <p className="text-sm text-muted-foreground">학습을 시작하고 진행 상태를 확인합니다. 칸 옆의 작은 이름은 엔진 요청 본문의 칸 이름입니다.</p>
       </header>
       <div data-testid="train-stepper">
         <TrainingStepper currentStep={step} onStepClick={goToStep} pending={PENDING_STEPS} />
@@ -84,7 +84,7 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
             <ModelContract state={contract} />
             <div>
               <Button data-testid="train-next" onClick={() => goToStep(2)}>
-                다음: 데이터 업로드
+                다음: 데이터 선택
               </Button>
             </div>
           </>
@@ -100,10 +100,10 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
         {step === 5 && <PendingPreprocessStep onPrev={() => goToStep(4)} onNext={() => goToStep(6)} />}
         {step === 6 && (
           <>
-            {algos.kind === "loading" && <p className="text-sm text-muted-foreground">알고리즘 목록을 읽는 중</p>}
+            {algos.kind === "loading" && <p className="text-sm text-muted-foreground">알고리즘 목록을 불러오는 중</p>}
             {algos.kind === "fail" && (
               <p className="text-sm text-destructive" data-testid="train-algorithms-error">
-                알고리즘 목록을 읽지 못했다. {algos.message}
+                알고리즘 목록을 불러오지 못했습니다. {algos.message}
               </p>
             )}
             {algos.kind === "ok" && locked && (
@@ -116,7 +116,7 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
             )}
             {errors.dataset && (
               <p className="text-sm text-destructive" data-testid="train-dataset-missing">
-                {errors.dataset} 데이터셋은 2 단계(데이터 업로드)에서 고른다.
+                {errors.dataset} 데이터셋을 먼저 선택하세요(2단계).
               </p>
             )}
             <div className="flex flex-col gap-2">
@@ -125,12 +125,12 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
                   이전 단계
                 </Button>
                 <Button data-testid="train-submit" disabled={blocked} onClick={() => void submit()}>
-                  {busy ? "넣는 중…" : "학습 넣기"}
+                  {busy ? "시작하는 중…" : "학습 시작"}
                 </Button>
               </div>
               {locked === null && contract.kind === "ok" && (
                 <p className="text-sm text-destructive" data-testid="train-submit-blocked">
-                  이 모델 판은 학습할 수 없어 넣을 수 없다. 1 단계의 계약 칸의 까닭을 본다.
+                  이 모델 버전은 학습할 수 없습니다. 1단계의 이유를 확인하세요.
                 </p>
               )}
               {message && <SubmitError msg={message} />}
@@ -143,7 +143,7 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
               <TrainRunStatus key={jobId} jobId={jobId} />
             ) : (
               <p className="text-sm text-muted-foreground" data-testid="train-no-job">
-                아직 넣은 학습이 없다. 6 단계(AI Training)에서 학습 넣기를 누른다.
+                아직 시작한 학습이 없습니다. 6단계에서 「학습 시작」을 누르세요.
               </p>
             )}
             <div>

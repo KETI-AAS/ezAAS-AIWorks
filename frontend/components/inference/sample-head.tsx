@@ -15,16 +15,16 @@ type SlotProps = {
   onRowsChange: (rows: TextRow[]) => void
 }
 
-// 엇갈림 글의 낱말. 견본 CSV 는 열 · 견본, 묶음 기준 입력은 칸 · 기준 입력.
+// 엇갈림 글의 낱말. 예시 자료 CSV 는 열, 모델에 딸린 예시 입력은 칸.
 const WORDS = {
-  sample: { missing: "견본 열이 명세와 다릅니다 — 없는 열", wrongType: "견본 값의 형이 명세와 다릅니다 — 칸" },
-  reference: { missing: "기준 입력 칸이 명세와 다릅니다 — 없는 칸", wrongType: "기준 입력 값의 형이 명세와 다릅니다 — 칸" },
+  sample: { missing: "예시 자료의 열이 모델이 받는 입력과 다릅니다 — 없는 열", wrongType: "예시 자료의 값 형식이 모델이 받는 입력과 다릅니다 — 칸" },
+  reference: { missing: "예시 입력의 칸이 모델이 받는 입력과 다릅니다 — 없는 칸", wrongType: "예시 입력의 값 형식이 모델이 받는 입력과 다릅니다 — 칸" },
 } as const
 
 const loadLabel = (
   <>
     <FlaskConical />
-    테스트 데이터 불러오기
+    예시 자료 불러오기(실제 아님)
   </>
 )
 
@@ -36,7 +36,7 @@ function SampleLoading() {
         {loadLabel}
       </Button>
       <span className="text-xs text-muted-foreground" data-testid="sample-loading">
-        테스트 데이터를 읽는 중
+        예시 자료를 읽는 중
       </span>
     </>
   )
@@ -61,7 +61,7 @@ function SampleHead({ sampleRows, inputs, disabled, onRowsChange }: Omit<SlotPro
       <>
         {load}
         <span className="text-xs text-muted-foreground" data-testid="sample-unavailable">
-          이 모델 묶음에 견본 입력 없음 — {sampleRows.unavailable}
+          이 모델에는 예시 자료가 없습니다 — {sampleRows.unavailable}
         </span>
       </>
     )

@@ -78,7 +78,7 @@ function buildRows(): AasRow[] {
     type: "AI Model",
     task: m.task,
     version: m.version,
-    author: m.versions[0]?.author ?? "AI팀",
+    author: m.versions[0]?.author ?? "예시",
     registeredAt: m.versions[0]?.date ?? "2024-01-01",
     // Give models a realistic spread of statuses.
     status: i % 3 === 0 ? "Pending" : "Approved",
@@ -90,7 +90,7 @@ function buildRows(): AasRow[] {
     type: "AI Asset Pair",
     task: p.task,
     version: p.version,
-    author: p.model.versions[0]?.author ?? "AI팀",
+    author: p.model.versions[0]?.author ?? "예시",
     registeredAt: p.model.versions[0]?.date ?? "2024-01-01",
     status:
       p.validation === "Validated"
@@ -111,7 +111,7 @@ const typeBadgeVariant: Record<AasType, string> = {
 }
 
 const statusView: Record<AasStatus, { tone: Tone; label: string }> = {
-  Approved: { tone: "success", label: "승인 완료" },
+  Approved: { tone: "success", label: "승인" },
   Pending: { tone: "warning", label: "검토 대기" },
   "Validation Failed": { tone: "danger", label: "검증 실패" },
 }
@@ -191,10 +191,10 @@ export function AdminDashboard() {
           <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <ShieldCheck className="size-4.5" />
           </span>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Admin</h1>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">관리</h1>
         </div>
         <p className="text-muted-foreground text-pretty">
-          AI Capability Registry Administration
+          AAS AIWorks 관리
         </p>
       </div>
 

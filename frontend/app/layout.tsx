@@ -24,9 +24,9 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'AI Model Registry — 제조 현장을 위한 AI 모델 탐색 플랫폼',
+  title: 'AAS AIWorks — 제조 현장을 위한 AI 모델 탐색 플랫폼',
   description:
-    '제조 현장 엔지니어가 AI 모델을 쉽게 탐색하고 활용할 수 있는 AI Model Registry. 모델의 목적, 학습 데이터, 결과, 활용처를 직관적으로 이해하세요.',
+    '제조 현장 엔지니어가 AI 모델을 쉽게 탐색하고 활용할 수 있는 AAS AIWorks. 모델의 목적, 학습 데이터, 결과, 활용처를 직관적으로 이해하세요.',
   generator: 'v0.app',
 }
 

@@ -18,12 +18,12 @@ export type CheckResult = {
 }
 
 const REASON_TEXT: Record<CellIssue["reason"], string> = {
-  required: "비워 둘 수 없다.",
-  not_number: "숫자로 입력한다.",
-  not_int: "정수로 입력한다.",
-  not_bool: "true 또는 false 로 입력한다.",
-  not_allowed: "허용된 값이 아니다.",
-  not_json: "올바른 JSON 으로 입력한다.",
+  required: "비워 둘 수 없습니다.",
+  not_number: "숫자로 입력해 주세요.",
+  not_int: "정수로 입력해 주세요.",
+  not_bool: "true 또는 false 로 입력해 주세요.",
+  not_allowed: "허용된 값이 아닙니다.",
+  not_json: "올바른 JSON 으로 입력해 주세요.",
 }
 
 // 칸 안에는 짧은 말만 보인다. 전체 문장은 title 과 요약에 둔다.
@@ -79,7 +79,7 @@ export function checkRows(inputs: InputField[], inputRows: Record<string, string
               row,
               field: f.name,
               reason: "out_of_range",
-              message: `${row + 1}번째 줄 ${f.name}: 학습 범위(${range}) 밖의 값이다.`,
+              message: `${row + 1}번째 줄 ${f.name}: 학습 범위(${range}) 밖의 값입니다.`,
             })
           }
           break

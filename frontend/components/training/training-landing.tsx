@@ -19,15 +19,15 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 const heroBadges = [
-  "코딩 없이 데이터 학습 가능",
-  "AAS 기반 데이터 연계",
-  "실제 데이터로 성능 검증",
+  "코딩 없이 학습",
+  "모델에 맞는 데이터 연결",
+  "성능 확인",
 ]
 
 const heroMetrics = [
-  { label: "Accuracy", value: "0.931" },
+  { label: "정확도", value: "0.931" },
   { label: "Precision", value: "0.928" },
-  { label: "Recall", value: "0.921" },
+  { label: "재현율", value: "0.921" },
 ]
 
 const audiences = [
@@ -71,7 +71,7 @@ export function TrainingLanding() {
         <div className="flex flex-col gap-6">
           <span className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-primary">
             <Sparkles className="size-4" />
-            AI Training
+            내 데이터로 학습
           </span>
           <h1 className="text-balance text-4xl font-bold leading-tight tracking-tight md:text-5xl">
             내 데이터를 AI 모델에,
@@ -125,9 +125,9 @@ export function TrainingLanding() {
       {/* Preview */}
       <section className="flex flex-col gap-6 rounded-3xl bg-primary/5 p-6 md:p-10">
         <div className="flex flex-col gap-1.5">
-          <h2 className="text-xl font-semibold tracking-tight md:text-2xl">실제 화면 미리보기</h2>
+          <h2 className="text-xl font-semibold tracking-tight md:text-2xl">화면 예시</h2>
           <p className="text-sm leading-6 text-muted-foreground">
-            직관적인 인터페이스로 단계별로 진행할 수 있습니다.
+            단계별로 진행합니다.
           </p>
         </div>
         <div className="grid gap-5 lg:grid-cols-3">
@@ -155,11 +155,11 @@ export function TrainingLanding() {
           className="h-14 gap-3 rounded-2xl px-10 text-base font-semibold"
         >
           <Play className="size-5 fill-current" />
-          내 데이터로 학습시켜보기
+          학습 시작하기
           <ArrowRight className="size-5" />
         </Button>
         <p className="text-sm text-muted-foreground">
-          올린 모델과 그 모델 판으로 만든 학습 데이터셋을 골라 실제로 학습합니다.
+          등록한 모델과 그 모델 버전으로 만든 학습 데이터셋을 골라 학습합니다.
         </p>
       </section>
     </div>
@@ -186,7 +186,7 @@ function HeroIllustration() {
         <span className="flex size-20 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25">
           <Brain className="size-9" />
         </span>
-        <span className="text-xs font-semibold text-primary">AI Training</span>
+        <span className="text-xs font-semibold text-primary">내 데이터로 학습</span>
       </div>
 
       <ArrowRight className="size-5 shrink-0 text-primary/60" />

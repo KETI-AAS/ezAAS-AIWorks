@@ -56,5 +56,5 @@ test("실패는 code · 한국어 문구 · retryable · 상태, 모르는 코�
     message: expect.stringContaining("모델 버전"),
   })
   stubFetch(new Response("boom", { status: 500 }))
-  expect(await getModelVersion(9)).toMatchObject({ kind: "error", status: 500, code: "http.500", message: "서버 안에서 오류가 났다." })
+  expect(await getModelVersion(9)).toMatchObject({ kind: "error", status: 500, code: "http.500", message: "서버 안에서 오류가 났습니다." })
 })

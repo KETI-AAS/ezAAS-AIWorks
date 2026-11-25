@@ -12,7 +12,7 @@ export type CatalogResult<T> =
   | { kind: "unreachable" }
   | { kind: "error"; code: string; message: string }
 
-const bad = (what: string) => ({ kind: "error" as const, code: "catalog.bad_shape", message: `등록 서비스 응답 꼴이 틀리다: ${what}` })
+const bad = (what: string) => ({ kind: "error" as const, code: "catalog.bad_shape", message: `등록 서버가 올바르지 않은 응답을 보냈습니다: ${what}` })
 
 async function get(path: string): Promise<{ status: number; body: unknown } | null> {
   const actor = deDevActorUserId()
@@ -35,7 +35,7 @@ function errorOf(status: number, body: unknown) {
   return {
     kind: "error" as const,
     code: typeof e?.code === "string" ? e.code : `http.${status}`,
-    message: typeof e?.message === "string" ? e.message : `등록 서비스가 ${status} 로 답했다`,
+    message: typeof e?.message === "string" ? e.message : `등록 서버 오류(${status})`,
   }
 }
 

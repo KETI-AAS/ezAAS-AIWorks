@@ -55,7 +55,7 @@ export function DataPreprocessingStep({
   const isComplete = progress >= 100
   const processSteps = [
     "검증 결과 및 권장 조치 불러오기",
-    "제외 컬럼 제거",
+    "제외 열 제거",
     "결측치 및 라벨 데이터 변환",
     "학습 데이터셋 생성",
   ]
@@ -90,7 +90,7 @@ export function DataPreprocessingStep({
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
                 데이터 검증에서 선택한 조치에 따라 자동 전처리가 완료되었습니다.
                 <br className="hidden sm:block" />
-                처리된 데이터를 확인한 후 AI Training을 진행하세요.
+                처리된 데이터를 확인한 후 학습을 진행하세요.
               </p>
             </div>
           </div>
@@ -156,8 +156,8 @@ export function DataPreprocessingStep({
               </ol>
 
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-                <Badge variant="secondary">대상 컬럼 {includedRows.length}개</Badge>
-                <Badge variant="secondary">제외 컬럼 {excludedRows.length}개</Badge>
+                <Badge variant="secondary">대상 열 {includedRows.length}개</Badge>
+                <Badge variant="secondary">제외 열 {excludedRows.length}개</Badge>
                 <Badge variant="secondary">권장 조치 {reviewRows.length}개</Badge>
               </div>
             </section>
@@ -167,23 +167,23 @@ export function DataPreprocessingStep({
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="전처리 결과 요약">
             <SummaryCard
               icon={<Database className="size-5" />}
-              title="원본 컬럼"
+              title="원본 열"
               value={String(mappingRows.length)}
               suffix="개"
-              description="Semantic Mapping 대상 컬럼"
+              description="컬럼 의미 연결 대상 열"
               iconClassName="bg-blue-50 text-blue-600"
             />
             <SummaryCard
               icon={<Columns3 className="size-5" />}
-              title="전처리 후 컬럼"
+              title="전처리 후 열"
               value={String(includedRows.length)}
               suffix="개"
-              description="학습 데이터에 포함된 컬럼"
+              description="학습 데이터에 포함된 열"
               iconClassName="bg-emerald-50 text-emerald-600"
             />
             <SummaryCard
               icon={<Filter className="size-5" />}
-              title="제외된 컬럼"
+              title="제외된 열"
               value={String(excludedRows.length)}
               suffix="개"
               description={excludedRows.map((row) => row.column).join(", ") || "없음"}
@@ -193,7 +193,7 @@ export function DataPreprocessingStep({
               icon={<Rows3 className="size-5" />}
               title="최종 데이터"
               value={finalRowCount.toLocaleString("ko-KR")}
-              suffix={`행 × ${includedRows.length} 컬럼`}
+              suffix={`행 × ${includedRows.length} 열`}
               description="전처리가 완료된 최종 학습 데이터"
               iconClassName="bg-violet-50 text-violet-600"
             />
@@ -208,7 +208,7 @@ export function DataPreprocessingStep({
                   <Badge variant="secondary" className="font-normal">최대 5행</Badge>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  제외 컬럼을 제거한 기존 업로드 미리보기 데이터입니다.
+                  제외 열을 제거한 기존 업로드 미리보기 데이터입니다.
                 </p>
               </div>
             </div>
@@ -259,7 +259,7 @@ export function DataPreprocessingStep({
               className="border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
             >
               <Download className="size-4" />
-              데이터 다운로드
+              데이터 내려받기
             </Button>
           ) : (
             <span aria-hidden />
@@ -270,7 +270,7 @@ export function DataPreprocessingStep({
               이전: 데이터 검증
             </Button>
             <Button type="button" onClick={onNext} disabled={!isComplete} className="sm:min-w-56">
-              다음: AI Training 실행
+              다음: 학습 실행
               <ArrowRight className="size-4" />
             </Button>
           </div>

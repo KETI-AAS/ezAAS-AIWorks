@@ -26,7 +26,7 @@ export async function post<T>(url: string, body: BodyInit | undefined, headers: 
   try {
     res = await fetch(url, { method: "POST", headers, body, cache: "no-store" })
   } catch {
-    return { ok: false, error: { status: 0, code: "registration.service_unreachable", message: "서버에 닿지 못했다. 잠시 뒤 다시 시도한다." } }
+    return { ok: false, error: { status: 0, code: "registration.service_unreachable", message: "서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요." } }
   }
   let json: unknown = null
   try {
@@ -38,7 +38,7 @@ export async function post<T>(url: string, body: BodyInit | undefined, headers: 
   const e = (json as { error?: { code?: string; message?: string } } | null)?.error
   return {
     ok: false,
-    error: { status: res.status, code: e?.code ?? `http.${res.status}`, message: e?.message ?? `요청이 실패했다(${res.status})` },
+    error: { status: res.status, code: e?.code ?? `http.${res.status}`, message: e?.message ?? `요청이 실패했습니다(${res.status})` },
   }
 }
 

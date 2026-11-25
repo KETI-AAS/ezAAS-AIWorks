@@ -2,7 +2,7 @@
 // real · simulated · unknown 만 안다. 값이 없거나 모르는 값은 unknown 이다. real 로 보지 않는다.
 export type Provenance = "real" | "simulated" | "unknown"
 
-export const SIMULATED_NOTE = "실제 모델이 낸 값이 아닙니다. 시뮬레이션이나 가짜 모델의 결과입니다."
+export const SIMULATED_NOTE = "실제 모델이 낸 값이 아닙니다. 예시 결과입니다."
 export const UNKNOWN_NOTE = "실제 모델이 낸 값인지 확인되지 않았습니다."
 
 export function normalizeProvenance(v: unknown): Provenance {
@@ -13,9 +13,9 @@ export type ProvenanceView = { kind: Provenance; title: string; note: string | n
 
 export function provenanceView(v: unknown): ProvenanceView {
   const kind = normalizeProvenance(v)
-  if (kind === "real") return { kind, title: "추론 실행 완료", note: null }
-  if (kind === "simulated") return { kind, title: "대역 결과", note: SIMULATED_NOTE }
-  return { kind, title: "출처를 모르는 결과", note: UNKNOWN_NOTE }
+  if (kind === "real") return { kind, title: "추론 완료", note: null }
+  if (kind === "simulated") return { kind, title: "예시 결과(실제 모델 값 아님)", note: SIMULATED_NOTE }
+  return { kind, title: "실제 모델 값인지 모름", note: UNKNOWN_NOTE }
 }
 
 const RANK: Record<Provenance, number> = { real: 0, unknown: 1, simulated: 2 }
@@ -33,7 +33,7 @@ export function weakestProvenance(parts: unknown[]): Provenance {
 // 목록 줄에 붙일 한 단어.
 export const provenanceWord = (v: unknown): string => {
   const k = normalizeProvenance(v)
-  return k === "real" ? "실제" : k === "simulated" ? "대역" : "모름"
+  return k === "real" ? "실제 모델" : k === "simulated" ? "예시" : "모름"
 }
 
 // 관리자 작업 목록 · 알림 종의 성공 뒤에 붙는 말. real 이면 null.

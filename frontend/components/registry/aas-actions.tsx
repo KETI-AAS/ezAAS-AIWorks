@@ -51,7 +51,7 @@ export function AasActions({
         )}
       >
         <FileEdit data-icon="inline-start" />
-        Edit
+        수정
       </Link>
       )}
 

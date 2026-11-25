@@ -96,7 +96,7 @@ export function JobProgress({ state, onCancel, onRetry }: Props) {
 
       {state.donePredictions.length > 0 ? (
         <p className="text-xs text-muted-foreground">
-          앞 {state.donePredictions.length}줄은 이미 끝나 결과 번호 {state.doneResultId ?? "-"} 로 저장됐습니다. 아래 결과에 먼저 놓입니다.
+          앞 {state.donePredictions.length}줄은 이미 끝났고 저장됐습니다.
         </p>
       ) : null}
 

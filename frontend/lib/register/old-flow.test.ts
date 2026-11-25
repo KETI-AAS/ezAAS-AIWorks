@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { CLASS_VALUES_REASON, INFERENCE_GAP_REASON, OUTPUT_NAMES_REASON } from "@/lib/aas/ai-submodel"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
-import { NOT_HUB_REASON, registerGate, SAMPLE_REASON, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
+import { datasetStepComplete, INITIAL_MODEL_ASSET_TYPE, NOT_HUB_REASON, registerGate, SAMPLE_REASON, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 
 const ok = { source: "hub" as const, hubKey: "501", assetType: "package", assetLabel: "모델 패키지", fileName: "m.zip", title: "모델", task: "Classification", inference: { modality: "tabular", outputTarget: "label", outputNames: ["label"], problem: "classification", classValues: ["O", "P"] } }
 
@@ -13,12 +13,12 @@ describe("옛 등록 「등록」 켜는 조건", () => {
   })
 
   it("견본이면 켜지 않고 까닭을 말한다(허브 키가 있어도 같다)", () => {
-    expect(SAMPLE_REASON).toBe("견본은 등록할 수 없음 — Hub 목록에서 AAS 를 고르세요.")
+    expect(SAMPLE_REASON).toBe("예시 자료는 등록할 수 없습니다 — AAS 허브에서 AAS 를 골라 주세요.")
     expect(registerGate({ ...ok, source: "sample" })).toEqual({ ok: false, reason: SAMPLE_REASON })
   })
 
   it("허브가 아닌 길은 켜지 않고 Hub 목록에서 고르라고 말한다", () => {
-    expect(NOT_HUB_REASON).toBe("Hub 목록에서 AAS 를 골라야 등록할 수 있습니다.")
+    expect(NOT_HUB_REASON).toBe("AAS 허브에서 AAS 를 골라야 등록할 수 있습니다.")
     expect(registerGate({ ...ok, source: null })).toEqual({ ok: false, reason: NOT_HUB_REASON })
   })
 
@@ -43,7 +43,7 @@ describe("옛 등록 「등록」 켜는 조건", () => {
   })
 
   it("추론 세 칸 중 하나라도 비면 켜지지 않고 같은 까닭을 말한다(앞선 검사 뒤에 본다)", () => {
-    expect(INFERENCE_GAP_REASON).toBe("추론에 필요한 칸(입력 종류 · 출력 대상 · 출력 이름 · 문제 종류, 분류면 클래스 값)을 채워야 등록할 수 있습니다.")
+    expect(INFERENCE_GAP_REASON).toBe("추론에 필요한 칸(입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류, 분류면 분류 값)을 채워야 등록할 수 있습니다.")
     const empty = ok.inference
     for (const inference of [{ ...empty, modality: "" }, { ...empty, outputTarget: "  " }, { ...empty, outputNames: [] }, { ...empty, problem: "" }, { ...empty, classValues: [] }]) {
       expect(registerGate({ ...ok, inference })).toEqual({ ok: false, reason: INFERENCE_GAP_REASON })
@@ -58,7 +58,7 @@ describe("옛 등록 「등록」 켜는 조건", () => {
   })
 
   it("회귀는 클래스 값 없이 켜지고, 분류의 클래스 값이 규칙을 어기면 막는다", () => {
-    expect(CLASS_VALUES_REASON).toBe("클래스 값은 ; 로 나눈 값이어야 합니다(값마다 64자 이하 · 겹치지 않게).")
+    expect(CLASS_VALUES_REASON).toBe("분류 값은 ; 로 나눈 값이어야 합니다(값마다 64자 이하 · 서로 다르게).")
     expect(registerGate({ ...ok, inference: { ...ok.inference, problem: "regression", classValues: [] } })).toEqual({ ok: true })
     expect(registerGate({ ...ok, inference: { ...ok.inference, classValues: ["O", "O"] } })).toEqual({ ok: false, reason: CLASS_VALUES_REASON })
   })
@@ -75,5 +75,22 @@ describe("옛 등록 「등록」 켜는 조건", () => {
     const body = toRegisterInput({ hubInstanceKey: "501", title: "이름", task: "Classification", pythonVersion: "3.12", bundle, inferenceFields })
     expect(body).toEqual({ hubInstanceKey: "501", modelName: "이름", taskType: "Classification", pythonVersion: "3.12", bundle, inferenceFields })
     expect(body).not.toHaveProperty("aasxSha256")
+  })
+})
+
+describe("2 단계 두 칸의 처음 모양", () => {
+  it("모델 자산 유형의 처음 값은 등록할 수 있는 유형이라 처음부터 「등록」 이 유형 때문에 막히지 않는다", () => {
+    expect((ZIP_ASSET_TYPES as readonly string[]).includes(INITIAL_MODEL_ASSET_TYPE)).toBe(true)
+    expect(registerGate({ ...ok, assetType: INITIAL_MODEL_ASSET_TYPE })).toEqual({ ok: true })
+  })
+
+  const filled = { title: "제목", detailType: "공정 데이터", task: "Classification", license: "공개", summary: "개요", keywords: "e2e" }
+
+  it("데이터셋 파일이 없어도(선택 · 참고용) 나머지 칸이 차면 「다음」 이 열린다", () => {
+    expect(datasetStepComplete(filled)).toBe(true)
+  })
+
+  it("파일이 아닌 칸이 하나라도 비면 여전히 닫힌다", () => {
+    for (const key of Object.keys(filled) as (keyof typeof filled)[]) expect(datasetStepComplete({ ...filled, [key]: "" }), key).toBe(false)
   })
 })

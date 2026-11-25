@@ -111,7 +111,7 @@ test("진행률은 total 이 0 보다 클 때만, 취소 버튼은 대기 · 실
   expect(progressOf({ processed: null, total: 10 })).toBeNull()
   expect(progressOf({ processed: 25, total: 100 })).toEqual({ processed: 25, total: 100, percent: 25 })
   expect(["queued", "starting", "running", "succeeded", "failed", "canceled"].filter(canCancel)).toEqual(["queued", "running"])
-  expect(statusWord("starting")).toBe("모델 띄우는 중")
+  expect(statusWord("starting")).toBe("모델 준비 중")
   const a = reduce(INITIAL, { type: "attach", jobId: 4, now: 7 })
   expect(a).toMatchObject({ phase: "job", job: { id: 4, status: "unknown" } })
   expect(statusWord(a.job!.status)).toBe("상태를 읽는 중")

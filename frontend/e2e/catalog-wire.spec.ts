@@ -33,12 +33,12 @@ test("모델 목록 → 상세 → AAS 구조 트리: 진짜 줄은 DB 표시 ·
   await expect(page.getByText("CatBoost", { exact: true }).first()).toBeVisible() // 프레임워크: 처음 등록한 판의 명판 칸(마지막 판에는 없다)
   await expect(page.getByText("0 / 0 / 0")).toHaveCount(0) // 분할 칸이 없는 데이터셋을 0 으로 그리지 않는다
   // 편집 길은 없다(쓰기 길 없음)
-  await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "수정" })).toHaveCount(0)
 
   // AAS 구조 보기: 옛 트리 뷰어에 짝에 저장된 AAS 가 모델 쪽(데이터셋 서브모델 뺌)으로 나온다
   await page.getByRole("button", { name: "AAS 구조 보기" }).click()
   const dialog = page.getByRole("dialog")
-  await expect(dialog.getByText("AAS Structure")).toBeVisible()
+  await expect(dialog.getByText("AAS 구조")).toBeVisible()
   await expect(dialog.getByRole("button", { name: /AAS Environment/ }).first()).toBeVisible()
   await expect(dialog.getByText("AINAMEPLATE")).toHaveCount(0) // 트리는 닫힌 채 시작한다(0137)
   await expandLevels(dialog, 2) // 뿌리 → 셸 → 서브모델이 보인다

@@ -105,9 +105,9 @@ export const isTerminalStatus = isTerminal
 
 const STATUS_WORD: Record<string, string> = {
   queued: "대기 중",
-  starting: "모델 띄우는 중",
-  running: "실행 중",
-  succeeded: "성공",
+  starting: "모델 준비 중",
+  running: "추론 중",
+  succeeded: "완료",
   failed: "실패",
   canceled: "취소됨",
 }
@@ -233,7 +233,7 @@ export function reduce(state: RunState, a: Action): RunState {
       if (state.phase !== "job") return state
       const base = { ...state, job: a.job, readError: null }
       if (a.job.status === "failed") {
-        const error = a.job.error ?? { code: "job.failed", message: "작업이 실패했다." }
+        const error = a.job.error ?? { code: "job.failed", message: "작업이 실패했습니다." }
         return { ...base, phase: "error", error, endedAt: a.now }
       }
       if (a.job.status === "canceled") return { ...base, phase: "canceled", endedAt: a.now }

@@ -80,7 +80,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   // 1. 등록 화면(/register 세 단계) 1 단계: Hub 목록에서 이름으로 찾기(목록 줄에는 키가 보이지 않으므로 이름이 한 줄인지로 그 줄을 정한다) → 가져오기 → 트리
   await page.goto("/register")
   await expect(page.getByTestId("hub-row").first()).toBeVisible({ timeout: 20_000 })
-  await page.getByLabel("허브 인스턴스 찾기").fill(hubName)
+  await page.getByLabel("AAS 찾기").fill(hubName)
   await page.getByTestId("hub-search").click()
   const row = page.getByTestId("hub-row").filter({ hasText: hubName })
   await expect(row).toHaveCount(1, { timeout: 20_000 })
@@ -89,12 +89,12 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   const envRes = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/hub-instances/${hubKey}/environment`, { timeout: 60_000 })
   await row.getByRole("button", { name: /가져오기/ }).click()
   expect((await envRes).status()).toBe(200)
-  await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText("AAS 허브에서 가져왔습니다")).toBeVisible({ timeout: 60_000 })
   await expect(page.getByTestId("reg-error")).toHaveCount(0)
   // 진짜 줄의 구조가 옛 트리 뷰어로 보인다(서비스가 읽은 구조 — 가짜 구조 아님)
-  await expect(page.getByText("AAS Hierarchy")).toBeVisible()
+  await expect(page.getByText("AAS 계층")).toBeVisible()
   await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
-  await expect(page.getByTestId("hub-notice")).toContainText("서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록합니다")
+  await expect(page.getByTestId("hub-notice")).toContainText("AAS 허브에서 고른 AAS 로 등록합니다")
   await page.getByRole("button", { name: "다음", exact: true }).click()
   lap("Hub 줄 가져오기")
 
@@ -108,7 +108,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   await page.getByLabel("키워드 추가").fill("e2e")
   await page.getByLabel("키워드 추가").press("Enter")
   await page.locator('input[type="file"]').setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") })
-  await page.getByRole("button", { name: /다음: Model 정보/ }).click()
+  await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
 
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(modelName)
   await page.getByRole("combobox").first().click() // 모델 자산 유형
@@ -124,7 +124,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   await page.getByRole("option", { name: "3.12" }).click()
   // 추론에 필요한 세 칸(0136): AAS 가 미리 채운 칸은 두고 빈 칸만 시험 묶음의 답 열쇠로
   await fillInferenceIfEmpty(page)
-  await page.getByRole("button", { name: /작성 내용 검토/ }).click()
+  await page.getByRole("button", { name: /입력 내용 검토/ }).click()
 
   // 3 단계: 등록
   await expect(page.getByTestId("register-final")).toBeEnabled()
@@ -136,10 +136,10 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   await expect(result).toContainText("등록했습니다")
   const rowValue = async (label: string) =>
     (await result.locator("div", { has: page.getByText(label, { exact: true }) }).last().locator("dd").first().innerText()).trim()
-  const v = await rowValue("모델 판 번호")
+  const v = await rowValue("모델 버전 번호")
   expect(v).toMatch(/^\d+$/)
   versionSeen = v
-  expect((await rowValue("데이터셋 판")).length).toBeGreaterThan(0)
+  expect((await rowValue("데이터셋 버전")).length).toBeGreaterThan(0)
   expect(await rowValue("데이터셋")).toMatch(/^\d+ · .+/)
   lap("등록")
 
@@ -147,7 +147,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   await expect(prep).toContainText(READY, { timeout: 90_000 })
   await expect(prep).toContainText("출처: real")
   lap("올리기 검사 ready")
-  const link = result.getByRole("link", { name: "추론 화면으로 가기" })
+  const link = result.getByRole("link", { name: "추론해 보기" })
   await expect(link).toHaveAttribute("href", `/models/reg-${v}/deploy`)
 
   // next dev 는 경로를 처음 열 때 번역한다(검증 실측 /models/[id]/deploy 4.9초 — 아래 URL 단언 기본 5초에 걸림).
@@ -178,7 +178,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
     (r) => r.request().method() === "POST" && r.url().endsWith(`/api/de/model-versions/${v}/predict`) && r.status() === 200,
     { timeout: 120_000 }, // 모델을 깨우는 데 40초쯤 걸릴 수 있다
   )
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   const res = await predicted
   const sent = res.request().postDataJSON() as { rows: Record<string, unknown>[] }
   const body = (await res.json()) as { result_id: number; predictions: unknown[]; provenance?: string }
@@ -271,7 +271,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
     (r) => r.request().method() === "POST" && r.url().endsWith(`/api/de/model-versions/${v}/predict`) && r.status() === 200,
     { timeout: 120_000 },
   )
-  await page.getByRole("button", { name: "추론 실행" }).click()
+  await page.getByRole("button", { name: "추론해 보기" }).click()
   const resRef = await predictedRef
   const sentRef = resRef.request().postDataJSON() as { rows: Record<string, unknown>[] }
   const bodyRef = (await resRef.json()) as { result_id: number; predictions: unknown[]; provenance?: string }
@@ -298,7 +298,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
     // 화면이 기준 입력을 기다리지 않았다는 증거: 그 칸만 아직 읽는 중이다.
     await expect(page.getByTestId("sample-loading")).toBeVisible()
     const why = page.getByTestId("sample-unavailable")
-    await expect(why).toContainText("기준 입력을 못 읽음", { timeout: PAUSED_REASON_MS })
+    await expect(why).toContainText("예시 입력을 읽지 못했습니다", { timeout: PAUSED_REASON_MS })
     await expect(why).toContainText("registration.store_unavailable")
     const reasoned = Date.now() - t
     await expect(page.getByTestId("load-sample")).toBeDisabled()

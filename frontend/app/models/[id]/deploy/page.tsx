@@ -21,14 +21,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params
   const version = registeredVersionOf(id)
-  if (version !== null) return { title: `올린 모델 판 ${version} 추론` }
+  if (version !== null) return { title: `등록한 모델 버전 ${version} 추론` }
   const model = getModel(id)
 
-  if (!model) return { title: "추론 · Model Not Found" }
+  if (!model) return { title: "추론 · 모델을 찾을 수 없습니다" }
 
   return {
     title: `${model.name} 추론`,
-    description: `${model.name} 모델의 일회용 추론 환경`,
+    description: "이 모델로 추론해 봅니다",
   }
 }
 

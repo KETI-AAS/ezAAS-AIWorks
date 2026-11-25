@@ -15,7 +15,7 @@ test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → �
   // 진짜 목록: 줄이 뜨고 동기화 기준 시각이 있으며 견본은 없다
   const rows = page.getByTestId("hub-row")
   await expect(rows.first()).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByTestId("hub-sync")).toContainText("Hub 동기화 기준 시각")
+  await expect(page.getByTestId("hub-sync")).toContainText("AAS 허브 목록 기준 시각")
   await expect(page.getByText("Motor PdM AAS")).toHaveCount(0)
   const pagerTotal = async () => Number((await page.getByTestId("hub-pager").locator("span").first().innerText()).split("/")[1])
   const total = await pagerTotal()
@@ -25,21 +25,21 @@ test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → �
 
   // 찾기: 줄 수가 줄고 모든 줄이 찾은 글을 이름 · 식별자 어디엔가 담는다
   const query = process.env.E2E_HUB_QUERY!.trim()
-  await page.getByLabel("허브 인스턴스 찾기").fill(query)
+  await page.getByLabel("AAS 찾기").fill(query)
   await page.getByTestId("hub-search").click()
   await expect.poll(pagerTotal).toBeLessThan(total)
   for (const text of await rows.allInnerTexts()) expect(text.toLowerCase()).toContain(query.toLowerCase())
 
   // AID · AIMN 이 있는 줄을 가져온다 → 옛 트리
-  await page.getByLabel("허브 인스턴스 찾기").fill("")
+  await page.getByLabel("AAS 찾기").fill("")
   await page.getByTestId("hub-search").click()
-  const target = rows.filter({ hasText: "AID · AIMN" }).first()
+  const target = rows.filter({ hasText: "데이터셋 · 모델" }).first()
   await expect(target).toBeVisible()
   await target.getByRole("button", { name: /가져오기/ }).click()
-  await expect(page.getByText("ezAAS 허브에서 가져오기 완료")).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText("AAS Hierarchy")).toBeVisible()
+  await expect(page.getByText("AAS 허브에서 가져왔습니다")).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText("AAS 계층")).toBeVisible()
   await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
-  await expect(page.getByTestId("hub-notice")).toContainText("서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록합니다")
+  await expect(page.getByTestId("hub-notice")).toContainText("AAS 허브에서 고른 AAS 로 등록합니다")
 
   // 추출 · 입력 → 등록 확인: 허브 인스턴스도 등록 단추가 켜진다(누르면 서비스가 서버2 동기화 자료로 AASX 를 만들어 진짜로 등록하므로 여기서는 누르지 않는다)
   await page.getByRole("button", { name: "다음", exact: true }).click()

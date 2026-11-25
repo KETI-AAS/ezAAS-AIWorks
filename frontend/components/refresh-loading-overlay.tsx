@@ -26,12 +26,12 @@ export function RefreshLoadingOverlay() {
       id="refresh-loading-overlay"
       role="status"
       aria-live="polite"
-      aria-label="페이지 로딩 중"
+      aria-label="불러오는 중입니다"
       className="fixed inset-0 z-[9999] hidden items-center justify-center bg-background/90 backdrop-blur-sm"
     >
       <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card px-8 py-6 shadow-lg">
         <LoaderCircle className="size-7 animate-spin text-primary" aria-hidden="true" />
-        <p className="text-sm font-semibold text-foreground">로딩 중...</p>
+        <p className="text-sm font-semibold text-foreground">불러오는 중입니다</p>
       </div>
     </div>
   )
