@@ -9,21 +9,18 @@ import {
   getJobResult,
   isNotServed,
   jobEventsUrl,
-  predict,
-  predictFile,
   submitInferenceJob,
   type JobBody,
   type PredictAccepted,
-  type PredictResponse,
 } from "@/lib/de/client"
 import { messageForError } from "@/lib/de/messages"
-import { MAX_TOTAL_WAIT_MS, failNotice, nextWait } from "@/lib/de/predict-flow"
+import { failNotice } from "@/lib/de/predict-flow"
 import { uploadInputFile } from "@/lib/inference/file-upload"
 import { readJobParams, writeJobParams } from "@/lib/inference/job-url"
 import { weakestProvenance, type Provenance } from "@/lib/inference/provenance"
 import { INITIAL, isTerminalStatus, reduce, shownDuration, type JobInfo, type ResultKind } from "@/lib/inference/run-machine"
-import { sendOnce } from "@/lib/inference/send"
 import { createSettleGate } from "@/lib/inference/settle-gate"
+import { FILE_ROUTE_MISSING, type SmallRun, type SmallRuns } from "@/lib/inference/small-run"
 
 // 이 탭에서 끝난 실행. 이력 경로를 DE 가 아직 주지 않을 때만 이력 탭이 쓴다.
 export type LocalRun = {
@@ -75,7 +72,16 @@ export function toJobInfo(id: number, body: JobBody): JobInfo {
   }
 }
 
-export const FILE_ROUTE_MISSING = "DE 가 아직 파일 입력 경로를 주지 않습니다."
+export { FILE_ROUTE_MISSING }
+
+// 작은 추론 보내기 · 다시 보내기는 공급자(runs)가 쥔다. 화면은 시작하고 구독해 결과를 받아 본다 — 떠났다 돌아와도 이어진다.
+// onAdopt 는 돌아와서 이어받은 실행의 입력 줄을 알린다(결과 옆에 보일 값).
+export type HeldRuns = {
+  runs: SmallRuns
+  modelId: string | number
+  title: string
+  onAdopt?: (rows: Record<string, unknown>[]) => void
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -86,7 +92,8 @@ export function useInferenceRun(
   compositionId: number | null,
   servingState: string | undefined,
   onWait: () => void,
-  onJobStarted?: (jobId: number, doneResultId: number | null) => void,
+  onJobStarted: ((jobId: number, doneResultId: number | null) => void) | undefined,
+  held: HeldRuns,
 ) {
   const [state, dispatch] = useReducer(reduce, INITIAL)
   const [session, setSession] = useState<LocalRun[]>([])
@@ -94,7 +101,6 @@ export function useInferenceRun(
   const busy = useRef(false)
   // 다시 붙을 때 앞 조각을 읽는 일. 결과를 합치기 전에 끝나 있어야 한다.
   const doneGate = useRef<Promise<void>>(Promise.resolve())
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const rowsRef = useRef<Record<string, unknown>[]>([])
   const keyRef = useRef("")
   // 파일 입력이면 올린 저장 객체 번호. 503 뒤 다시 보낼 때 같은 번호를 쓰고 다시 올리지 않는다.
@@ -103,16 +109,13 @@ export function useInferenceRun(
   const stateRef = useRef(state)
   const onWaitRef = useRef(onWait)
   const onStartedRef = useRef(onJobStarted)
+  const heldRef = useRef(held)
   useEffect(() => {
     stateRef.current = state
     onWaitRef.current = onWait
     onStartedRef.current = onJobStarted
+    heldRef.current = held
   })
-
-  const clear = () => {
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = null
-  }
 
   // 결과 번호 → 본문. predictions 가 null 이면 파일로 저장된 결과다. 본문 경로가 없으면 번호만 보인다.
   const loadResult = useCallback(async (jobId: number) => {
@@ -194,50 +197,21 @@ export function useInferenceRun(
     onStartedRef.current?.(jobId, doneId)
   }, [])
 
-  const attempt = useCallback(async () => {
-    if (busy.current || versionId === null || compositionId === null) return
-    busy.current = true
-    clear()
-    const storageId = storageIdRef.current
-    const r = await sendOnce(
-      { predict, predictFile },
-      { versionId, compositionId, storageObjectId: storageId, rows: rowsRef.current, key: keyRef.current },
-    )
-    busy.current = false
-    if (!alive.current) return
-
-    if (r.kind === "ok") {
-      const data = r.data as Partial<PredictResponse & PredictAccepted> | null
-      if (r.status === 200 && data && Array.isArray(data.predictions)) {
-        dispatch({ type: "ok", resultId: Number(data.result_id), predictions: data.predictions, now: Date.now(), provenance: data.provenance })
-      } else if (r.status === 202 && data && typeof data.job_id === "number") {
-        acceptJob(data, data.job_id)
-      } else {
-        dispatch({ type: "fail", notice: { code: "relay.unexpected_body", message: "DE 의 답을 읽지 못했습니다." }, now: Date.now() })
-      }
-      return
-    }
-    if (r.kind === "wait") {
-      const decision = nextWait(Date.now() - startRef.current, r.retryAfterSeconds)
-      if (!decision.retry) {
-        dispatch({
-          type: "fail",
-          notice: { code: "wait.timeout", message: `${MAX_TOTAL_WAIT_MS / 1000}초를 기다려도 끝나지 않았습니다. ${r.message}` },
-          now: Date.now(),
-        })
-        return
-      }
-      dispatch({ type: "wait", notice: { code: r.code, message: r.message } })
-      onWaitRef.current()
-      timer.current = setTimeout(() => void attempt(), decision.delayMs)
-      return
-    }
-    if (storageId !== null && isNotServed(r)) {
-      dispatch({ type: "fail", notice: { code: "inference.file_route_missing", message: FILE_ROUTE_MISSING }, now: Date.now() })
-      return
-    }
-    dispatch({ type: "fail", notice: failNotice(r), now: Date.now() })
-  }, [versionId, compositionId, acceptJob])
+  // 보내기는 공급자가 한다. 503 이면 공급자가 잠시 뒤 같은 요청(같은 키 · 같은 저장 객체 번호)을 다시 보내고,
+  // 이 화면은 그 상태를 구독해 reducer 에 옮길 뿐이다(아래 구독 효과).
+  const attempt = useCallback(() => {
+    if (versionId === null || compositionId === null) return
+    heldRef.current.runs.start({
+      key: keyRef.current,
+      versionId,
+      compositionId,
+      storageObjectId: storageIdRef.current,
+      rows: rowsRef.current,
+      startedAt: startRef.current,
+      modelId: heldRef.current.modelId,
+      title: heldRef.current.title,
+    })
+  }, [versionId, compositionId])
 
   const run = useCallback(
     (rows: Record<string, unknown>[]) => {
@@ -249,7 +223,7 @@ export function useInferenceRun(
       startRef.current = Date.now()
       setJobParam(null)
       dispatch({ type: "start", rows, now: startRef.current })
-      void attempt()
+      attempt()
     },
     [attempt],
   )
@@ -273,7 +247,7 @@ export function useInferenceRun(
       }
       storageIdRef.current = up.storageObjectId
       dispatch({ type: "uploaded" })
-      void attempt()
+      attempt()
     },
     [attempt],
   )
@@ -315,14 +289,42 @@ export function useInferenceRun(
     alive.current = true
     return () => {
       alive.current = false
-      clear()
     }
   }, [])
 
-  // on 으로 바뀐 순간에만 다시 보낸다. 이미 on 이었던 채로 기다리는 경우는 Retry-After 시계가 맡는다.
+  // 공급자가 쥔 실행을 구독한다. 돌아왔을 때 돌고 있거나 아직 받아 가지 않은 끝난 실행이면 이어받아 보인다.
+  // on 으로 바뀐 순간에는 공급자에 알려 기다리던 실행을 바로 다시 보내게 한다(이미 on 이었던 채로 기다리는 경우는 Retry-After 시계가 맡는다).
+  const adopt = useCallback((run: SmallRun) => {
+    if (keyRef.current === run.request.key) return
+    keyRef.current = run.request.key
+    rowsRef.current = run.request.rows
+    storageIdRef.current = run.request.storageObjectId
+    startRef.current = run.request.startedAt
+    heldRef.current.onAdopt?.(run.request.rows)
+    dispatch({ type: "start", rows: run.request.rows, now: run.request.startedAt })
+  }, [])
+  const runs = held.runs
   useEffect(() => {
-    if (servingState === "on" && stateRef.current.phase === "waiting") void attempt()
-  }, [servingState, attempt])
+    if (versionId === null) return
+    return runs.subscribe(versionId, (run) => {
+      if (!alive.current) return
+      adopt(run)
+      const s = run.state
+      if (s.kind === "waiting") {
+        dispatch({ type: "wait", notice: s.notice })
+        onWaitRef.current()
+      } else if (s.kind === "ok") {
+        dispatch({ type: "ok", resultId: s.resultId, predictions: s.predictions, now: s.at, provenance: s.provenance })
+      } else if (s.kind === "accepted") {
+        acceptJob(s.data, s.jobId)
+      } else if (s.kind === "failed") {
+        dispatch({ type: "fail", notice: s.notice, now: s.at })
+      }
+    })
+  }, [runs, versionId, adopt, acceptJob])
+  useEffect(() => {
+    if (versionId !== null && servingState) runs.notifyServing(versionId, servingState)
+  }, [runs, versionId, servingState])
 
   // 주소의 ?job= 으로 다시 붙는다. 끝났으면 끝난 모습을, 돌고 있으면 이어서 보인다.
   // &done= 이 있으면 앞 조각 결과를 먼저 읽어 잡의 답 앞에 놓는다. 읽지 못하면 그 말을 결과 위에 보인다.

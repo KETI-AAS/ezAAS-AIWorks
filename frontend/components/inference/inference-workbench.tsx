@@ -27,6 +27,7 @@ import { checkFileFormat, filePlan } from "@/lib/inference/file-input"
 import { tableFilePlan } from "@/lib/inference/table-file"
 import { emptyRow, jsonBodyStats, jsonToRows, parseJsonRows, rowsToJsonText, type TextRow } from "@/lib/inference/row-text"
 import type { SampleRows } from "@/lib/inference/sample-notes"
+import { servingTitle } from "@/lib/jobs/serving-watch"
 import type { Model } from "@/lib/registry-data"
 
 export function InferenceWorkbench({
@@ -42,11 +43,23 @@ export function InferenceWorkbench({
 }) {
   const versionId = binding?.versionId ?? null
   const { serving, loadError, refresh, sleep } = useModelServing(versionId)
-  const { trackInferenceJob } = useBackgroundJobs()
+  const { trackInferenceJob, watchServing, smallRuns } = useBackgroundJobs()
   const limits = useInputLimits(versionId)
-  const run = useInferenceRun(versionId, binding?.compositionId ?? null, serving?.state, refresh, (jobId, doneResultId) =>
-    trackInferenceJob({ jobId, doneResultId, modelId: model.id, versionId: versionId ?? 0, title: model.name }),
+  // 이 화면을 떠났다 돌아와 이어받은 작은 추론의 입력 줄(결과 옆에 보인다). 이 화면에서 누른 것은 onRun 이 채운다.
+  const [adopted, setAdopted] = useState<Record<string, unknown>[] | null>(null)
+  const run = useInferenceRun(
+    versionId,
+    binding?.compositionId ?? null,
+    serving?.state,
+    refresh,
+    (jobId, doneResultId) => trackInferenceJob({ jobId, doneResultId, modelId: model.id, versionId: versionId ?? 0, title: model.name }),
+    { runs: smallRuns, modelId: model.id, title: model.name, onAdopt: setAdopted },
   )
+  // 모델이 켜지는 중이면 이 화면을 떠나도 공급자가 지켜본다(위 띠 칩 · 끝 알림). 같은 판은 한 번만 건다.
+  const waking = serving?.state === "waking"
+  useEffect(() => {
+    if (waking && versionId !== null) watchServing({ versionId, modelId: model.id, title: servingTitle(model.name, versionId) })
+  }, [waking, versionId, model.id, model.name, watchServing])
   // 잡도 모델을 켠다. 실행 단계나 잡 상태가 바뀔 때 다시 읽어 머리글이 낡지 않게 한다. waking 을 읽으면 그 뒤는 상태 알림이 맡는다.
   const jobStatus = run.job?.status
   useEffect(() => {
@@ -320,7 +333,7 @@ export function InferenceWorkbench({
           <Card className="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
             <CardContent className="flex min-w-0 flex-col gap-4 py-4">
               <h2 className="text-base font-semibold">결과</h2>
-              <ResultPanel run={run} contract={contract} versionId={versionId} sent={sent} />
+              <ResultPanel run={run} contract={contract} versionId={versionId} sent={sent ?? (adopted ? { rows: adopted } : null)} />
             </CardContent>
           </Card>
         </div>,
