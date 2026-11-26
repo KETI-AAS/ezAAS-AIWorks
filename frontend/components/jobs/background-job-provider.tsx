@@ -23,6 +23,10 @@ import type { JobListItem } from "@/lib/de/client"
 import { LeaveGuard } from "@/components/jobs/leave-guard"
 import { useEngineJobs } from "@/components/jobs/use-engine-jobs"
 import { useInferenceTracker, type TrackedInference } from "@/components/jobs/use-inference-tracker"
+import { useServingWatch } from "@/components/jobs/use-serving-watch"
+import { useSmallRuns } from "@/components/jobs/use-small-runs"
+import type { SmallRuns } from "@/lib/inference/small-run"
+import { servingTitle } from "@/lib/jobs/serving-watch"
 import { readSaved, shouldNotifySettle, vanishedEngineJobs, writeSaved } from "@/lib/jobs/activity-store"
 
 type JobInput = {
@@ -48,6 +52,10 @@ type BackgroundJobContextValue = {
   upsertJob: (input: JobInput) => void
   /** Follows a large inference job in the background, across pages. */
   trackInferenceJob: (job: TrackedInference) => void
+  /** 모델 깨우기를 화면이 아니라 여기서 지켜본다: 칩에 「추론 준비 중」 · on 이 되면 끝 알림. 같은 판은 한 번만 건다. */
+  watchServing: (w: { versionId: number; modelId: string | number; title: string; startedAt?: number }) => void
+  /** 작은 추론 보내기 · 다시 보내기 고리. 화면은 시작하고 구독해 결과를 받아 본다(화면을 떠나도 이어진다). */
+  smallRuns: SmallRuns
   markAllRead: () => void
   clearJobs: () => void
 }
@@ -187,9 +195,42 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
   // 큰 추론: 시작하면 여기서 SSE 를 직접 따라가 다른 쪽으로 옮겨도 이어진다.
   const trackInferenceJob = useInferenceTracker(upsertJob)
 
+  // 모델 깨우기: 작은 추론 고리(smallRuns)와 서로 부른다 — 읽은 서빙 상태를 고리에 알리고, 고리가 나가는 중이면 서빙 활동을 끝내지 않는다.
+  const smallRef = useRef<SmallRuns | null>(null)
+  const { watchServing, poke } = useServingWatch(upsertJob, {
+    onState: (versionId, state) => smallRef.current?.notifyServing(versionId, state),
+    hold: (versionId) => smallRef.current?.holdOf(versionId) ?? { pending: false, failed: null },
+  })
+  const smallRuns = useSmallRuns({
+    onWaiting: (run) =>
+      watchServing({
+        versionId: run.request.versionId,
+        modelId: run.request.modelId,
+        title: servingTitle(run.request.title, run.request.versionId),
+        startedAt: run.request.startedAt,
+      }),
+    onSettled: (run, seen) => {
+      // 받아 볼 화면이 없을 때 큰 추론으로 넘어간 일은 여기서 따라간다(화면이 있으면 화면이 건다).
+      if (!seen && run.state.kind === "accepted") {
+        const done = run.state.data.done_result_id
+        trackInferenceJob({
+          jobId: run.state.jobId,
+          doneResultId: typeof done === "number" ? done : null,
+          modelId: run.request.modelId,
+          versionId: run.request.versionId,
+          title: run.request.title,
+        })
+      }
+      poke()
+    },
+  })
+  useEffect(() => {
+    smallRef.current = smallRuns
+  }, [smallRuns])
+
   const value = useMemo<BackgroundJobContextValue>(
-    () => ({ jobs, unreadCount, engineError, upsertJob, trackInferenceJob, markAllRead, clearJobs }),
-    [jobs, unreadCount, engineError, upsertJob, trackInferenceJob, markAllRead, clearJobs],
+    () => ({ jobs, unreadCount, engineError, upsertJob, trackInferenceJob, watchServing, smallRuns, markAllRead, clearJobs }),
+    [jobs, unreadCount, engineError, upsertJob, trackInferenceJob, watchServing, smallRuns, markAllRead, clearJobs],
   )
 
   return (
