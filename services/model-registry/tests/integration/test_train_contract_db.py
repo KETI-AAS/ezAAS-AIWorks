@@ -79,7 +79,9 @@ def test_같은_주소에_다른_해시로_등록하면_앞_계약이_새_현재
     assert meta[KEY] == {str(a.ai_model_version_id): FORM}
 
 
-def test_같은_판을_다시_쓸_때_판_칸은_그대로이고_계약만_현재_판_것까지_합쳐진다(db_url, conn, actor_id):
+def test_옛_판을_다시_쓰는_등록은_판_칸도_계약도_그대로이고_현재_판은_가장_높은_판에_남는다(db_url, conn, actor_id):
+    # 11-26 관제 기본값(리뷰 짚음): 데이터셋의 현재 = 가장 높은 판. 옛 판을 다시 쓰는 등록이 현재를 되돌리지 않고,
+    # 계약은 현재 판(엔진이 읽는 곳)에 모인다. 앞 뜻(다시 쓴 판이 현재가 되고 계약이 그 판으로 합쳐짐)은 이것으로 바뀜.
     a = _register(db_url, actor_id, aas_identifier="urn:test:aas:a", dataset=_ds("c" * 64))  # 판 1
     assert write_train_contract(db_url, a.ai_model_version_id, FORM) == "written"
     b = _register(db_url, actor_id, aas_identifier="urn:test:aas:b", dataset=_ds("d" * 64))  # 판 2 = 현재 판, a 계약이 옮겨 옴
@@ -96,8 +98,10 @@ def test_같은_판을_다시_쓸_때_판_칸은_그대로이고_계약만_현�
     assert after_cols == before_cols  # 판 칸은 그대로
     after_meta = _meta(conn, a.aid_version_id)
     assert {k: v for k, v in after_meta.items() if k != KEY} == {k: v for k, v in before_meta.items() if k != KEY}
-    assert after_meta[KEY] == {str(a.ai_model_version_id): FORM, str(b.ai_model_version_id): form_b}  # 계약 예외 쓰기는 일어났다
-    assert _current_meta(conn, c)[0] == a.aid_version_id
+    assert after_meta[KEY] == {str(a.ai_model_version_id): FORM}  # 옛 판 메타는 그대로(계약도)
+    cur, cur_meta = _current_meta(conn, c)
+    assert cur == b.aid_version_id  # 현재는 가장 높은 판(판 2)에 남는다
+    assert cur_meta[KEY] == {str(a.ai_model_version_id): FORM, str(b.ai_model_version_id): form_b}  # 계약은 현재 판에 다 있다
 
 
 def test_미정_데이터셋_판은_no_dataset(db_url, actor_id):
