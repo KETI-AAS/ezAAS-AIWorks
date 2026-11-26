@@ -91,10 +91,10 @@ test("엔진 명세대로 칸이 그려진다: 칸 이름 · (엔진이 주는 �
   // 엔진이 주는 단위 · 학습 범위 · 허용 값은 보이고, null 로 주면 화면에 그 안내가 없다.
   for (const f of c.features) {
     if (f.unit) await expect(table.getByText(`단위 ${f.unit}`).first()).toBeVisible()
-    if (f.train_min !== null && f.train_max !== null) await expect(table.getByText(`학습 범위 ${f.train_min}~${f.train_max}`).first()).toBeVisible()
+    if (f.train_min != null && f.train_max != null) await expect(table.getByText(`학습 범위 ${f.train_min}~${f.train_max}`).first()).toBeVisible()
   }
   if (c.features.every((f) => f.unit === null)) await expect(table).not.toContainText("단위")
-  if (c.features.every((f) => f.train_min === null && f.train_max === null)) await expect(table).not.toContainText("학습 범위")
+  if (c.features.every((f) => f.train_min == null && f.train_max == null)) await expect(table).not.toContainText("학습 범위")
   if (c.features.every((f) => f.allowed_values === null)) await expect(page.getByRole("combobox")).toHaveCount(0)
   else {
     const f = c.features.find((x) => x.allowed_values)!
