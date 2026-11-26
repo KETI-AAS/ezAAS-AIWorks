@@ -2,7 +2,7 @@ import { describe, expect, test, vi, afterEach } from "vitest"
 
 import { jobMessage } from "@/lib/background-jobs"
 import { approveReview, rejectReview, type JobListItem, type ModelVersionStatus } from "@/lib/de/client"
-import { parseSaved, shouldNotifySettle } from "@/lib/jobs/activity-store"
+import { keepsDecision, parseSaved, shouldNotifySettle } from "@/lib/jobs/activity-store"
 import { reviewSnapshotFinal, reviewVersionOf, toEngineJobInput } from "@/lib/jobs/engine-jobs"
 import { rowStatusLabel } from "@/lib/jobs/queue-view"
 import { prepJobView } from "@/lib/register/prep-job-view"
@@ -144,5 +144,28 @@ describe("승인 · 거절 클라이언트 함수", () => {
       vi.fn(async () => Response.json({ error: { code: "prep.review_refused", message: "x (reason=bundle_changed)", retryable: false } }, { status: 409 })),
     )
     expect(await approveReview(17)).toMatchObject({ kind: "error", status: 409, code: "prep.review_refused", deMessage: "x (reason=bundle_changed)" })
+  })
+})
+
+describe("같은 탭 관리 큐가 줄을 바로 올릴 때(끝 알림 한 번)", () => {
+  test("결정 뒤 모델 판으로 만든 줄 입력은 확인 필요 → 끝남(승인) · 실패(거절)이고, 이어서 오는 같은 상태의 엔진 읽기는 알림을 또 내지 않는다", () => {
+    const approved = toEngineJobInput(prep(), true, NOW, snap({ review: APPROVED, readiness: READY }))
+    expect(approved?.status).toBe("completed")
+    expect(shouldNotifySettle("needs_review", approved!.status)).toBe(true) // 관리 큐가 올릴 때 한 번
+    expect(shouldNotifySettle(approved!.status, toEngineJobInput(prep(), true, NOW, snap({ review: APPROVED, readiness: READY }))!.status)).toBe(false) // 다음 엔진 읽기
+    const rejected = toEngineJobInput(prep(), true, NOW, snap({ review: REJECTED }))
+    expect(shouldNotifySettle("needs_review", rejected!.status)).toBe(true)
+    expect(shouldNotifySettle(rejected!.status, rejected!.status)).toBe(false)
+  })
+
+  test("결정 전에 시작한 엔진 읽기가 늦게 와도 이미 정한 줄을 「확인 필요」 로 되돌리지 않는다", () => {
+    const decided = toEngineJobInput(prep(), true, NOW, snap({ review: APPROVED, readiness: READY }))!
+    const stale = toEngineJobInput(prep(), true, NOW, snap({ review: null }))!
+    expect(stale.status).toBe("needs_review")
+    expect(keepsDecision({ status: decided.status, note: decided.note }, stale)).toBe(true)
+    // 결정 전 줄 · 글 없는 줄 · 같은 결정 읽기는 그대로 반영한다
+    expect(keepsDecision({ status: "needs_review", note: stale.note }, stale)).toBe(false)
+    expect(keepsDecision({ status: "failed" }, stale)).toBe(false)
+    expect(keepsDecision({ status: decided.status, note: decided.note }, decided)).toBe(false)
   })
 })

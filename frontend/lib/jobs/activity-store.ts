@@ -60,6 +60,12 @@ export function shouldNotifySettle(previous: JobStatus | undefined, next: JobSta
   return previous === "running" && next !== "running"
 }
 
+// 이미 정해진 확인 필요 줄(승인 → 끝남 · 거절 → 실패, 줄 글을 가짐)에 「확인 필요」 읽기가 늦게 와도 되돌리지 않는다 — 결정은 되돌릴 수 없다.
+// (같은 탭 관리 큐가 줄을 먼저 올린 뒤, 결정 전에 시작한 엔진 읽기가 늦게 끝나면 이런 읽기가 온다. 되돌리면 다음 읽기에서 토스트가 한 번 더 뜬다.)
+export function keepsDecision(existing: Pick<BackgroundJob, "status" | "note">, incoming: Pick<BackgroundJob, "status">): boolean {
+  return incoming.status === "needs_review" && existing.status !== "needs_review" && existing.note !== undefined
+}
+
 // ── 칩 ─────────────────────────────────────────────────────────────────────────────
 
 export const runningOf = (jobs: readonly BackgroundJob[]): BackgroundJob[] => jobs.filter((j) => j.status === "running")
