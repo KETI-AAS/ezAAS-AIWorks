@@ -93,7 +93,7 @@ def get_deps() -> Deps:
 async def lifespan(_app: FastAPI):
     s = get_settings()  # 필수 값이 없으면 변수 이름과 함께 여기서 멈춘다.
     source = check_hub_source(s)  # hub 인데 Hub 접속 설정이 비면 이름만 대고 멈춘다(거울로 조용히 돌아가지 않는다)
-    log.info("허브 인스턴스 AASX 출처: %s", "hub(Hub 에서 받음)" if source == "hub" else "mirror(서버2 사본으로 만듦)")
+    log.info("허브 인스턴스 AASX 출처: %s", "hub(서버2 포장 + 첨부만 Hub)" if source == "hub" else "mirror(서버2 사본으로 만듦)")
     yield
 
 

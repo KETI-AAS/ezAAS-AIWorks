@@ -17,7 +17,7 @@ from app.hub import HttpHub, UnconfiguredHub, make_hub
 from app.errors import RegistrationError
 from app.register import Deps
 from app.settings import MissingSetting, Settings, load_settings
-from tests.test_register import HEADERS, Spy, _make_aasx
+from tests.test_register import HEADERS, Spy, _aasx_with_dataset, _cols, _make_aasx
 
 FAKE_PW = "fake-pw-for-tests-only"
 FAKE_JWT = "fake.jwt.value"
@@ -310,46 +310,94 @@ def test_아무것도_안_주면_빈_값이고_주소_꼴이_틀리면_이름만
 def api(hub):
     main._state.clear()
 
-    def build(h: FakeHub, spy: Spy, **settings_kw):
+    def build(h: FakeHub, spy: Spy, *, aasx_path: str, **settings_kw):
         s = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", h.base, 100,
                      hub_login_id="fake-id", hub_login_pw=FAKE_PW, hub_aasx_source="hub", **settings_kw)
         main._state["settings"] = s
         main._state["deps"] = Deps(spy, make_hub(s), spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists,
-                                   hub_environment_columns=lambda key, include_deleted=False: ("listed",))  # 목록 조건 안(0155 — Hub 길도 확인)
+                                   hub_environment_columns=lambda key, include_deleted=False: _cols(aasx_path))  # 서버2 거울 읽기 대역 · 목록 조건 안
         return TestClient(main.app)
 
     yield build
     main._state.clear()
 
 
-def test_허브_키로_등록하면_받은_AASX가_같은_검사와_저장을_지난다(api, hub, tmp_path):
+CSV = "column_name,role,data_type\nx,X,float\ny,Y,int\n"
+
+
+def _hub_zip_with(name: str, data: bytes) -> bytes:
+    """Hub 가 주는 AASX 대역: 첨부 하나(aasx/files/<이름>)만 든 zip. 우리 등록은 이 zip 에서 첨부만 꺼낸다."""
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(f"aasx/files/{name}", data)
+    return buf.getvalue()
+
+
+def test_허브_키로_등록하면_서버2_포장에_Hub_첨부만_보태고_Hub_AASX_는_저장하지_않는다(api, hub, tmp_path):
+    from app import aasx
+    from app.aasx_pack import bind_environment, pack
+    src = _aasx_with_dataset(tmp_path, CSV)  # File 값 /aasx/suppl/a.csv
     h = hub()
-    real = h.payload = open(_make_aasx(tmp_path), "rb").read()
+    h.payload = _hub_zip_with("a.csv", CSV.encode())
     spy = Spy(None)
-    r = api(h, spy).post("/model-registrations", content=b"zipbytes", headers={**HEADERS, "X-Hub-Instance-Key": "42"})
+    r = api(h, spy, aasx_path=src).post("/model-registrations", content=b"zipbytes", headers={**HEADERS, "X-Hub-Instance-Key": "42"})
     assert r.status_code == 201, r.text
-    digest = hashlib.sha256(real).hexdigest()
-    assert f"sha256/{digest}" in spy.uploads and spy.blobs[f"sha256/{digest}"] == real  # 같은 저장 길(내용 해시 키)
+    body = r.json()
+    cols = _cols(src)
+    expected = pack(bind_environment(*cols[:3]), {"aasx/suppl/a.csv": CSV.encode()})
+    digest = hashlib.sha256(expected).hexdigest()
+    assert spy.blobs[f"sha256/{digest}"] == expected  # 우리 포장 + 첨부(같은 입력 같은 바이트)
+    assert hashlib.sha256(h.payload).hexdigest() not in {k.split("/")[1] for k in spy.uploads}  # Hub 가 준 바이트는 저장하지 않는다
     kw = spy.rows[0]
-    assert kw["aasx"].content_hash == digest and kw["aasx"].size_bytes == len(real) and kw["aasx"].file_name == "hub-42.aasx"
-    assert kw["aas_identifier"] == "urn:test:shell:1"  # 같은 읽기(read_aas)
-    assert h.downloads[0]["body"]["model_key"] == "42"
+    assert kw["aasx"].content_hash == digest and kw["aasx"].size_bytes == len(expected) and kw["aasx"].file_name == "hub-42.aasx"
+    assert kw["aas_identifier"] == "urn:test:shell:1"
+    assert (body["aasx_source"], body["aasx_sha256"], body["aasx_size_bytes"]) == ("mirror+hub", digest, len(expected))
+    assert body["hub_attachments"] == {"packed": 1, "unmatched": 0, "unmatched_reasons": {}}
+    assert (h.logins, len(h.downloads), h.downloads[0]["body"]["model_key"]) == (1, 1, "42")
+    assert kw["dataset"].labeled["_registry"]["annotation"]["target"]["column_name"] == "y"  # 정답 csv 첨부가 읽힌다
+    assert aasx.read_supplementary(_stored(spy, digest, tmp_path), "/aasx/suppl/a.csv")[0] == CSV.encode()
 
 
-def test_허브_로그인이_실패하면_502이고_올리지도_행을_쓰지도_않는다(api, hub, tmp_path):
+def _stored(spy: Spy, digest: str, tmp_path) -> str:
+    p = tmp_path / "stored.aasx"
+    p.write_bytes(spy.blobs[f"sha256/{digest}"])
+    return str(p)
+
+
+def test_첨부가_없는_AAS_는_Hub_에_닿지_않고_거울_포장_그대로다(api, hub, tmp_path):
+    from app.aasx_pack import bind_environment, pack
+    src = _make_aasx(tmp_path)
+    h = hub()
+    spy = Spy(None)
+    r = api(h, spy, aasx_path=src).post("/model-registrations", content=b"zipbytes", headers={**HEADERS, "X-Hub-Instance-Key": "42"})
+    assert r.status_code == 201, r.text
+    packed = pack(bind_environment(*_cols(src)[:3]))
+    assert r.json()["aasx_sha256"] == hashlib.sha256(packed).hexdigest() and r.json()["aasx_source"] == "mirror"
+    assert r.json()["hub_attachments"] is None
+    assert (h.logins, len(h.downloads)) == (0, 0)  # 로그인도 받기도 없다
+
+
+def test_허브_로그인이_실패하면_첨부_받기_실패로_등록을_막고_밑_까닭이_남는다(api, hub, tmp_path):
     h = hub()
     h.login_mode = "error"
     spy = Spy(None)
-    r = api(h, spy).post("/model-registrations", content=b"z", headers={**HEADERS, "X-Hub-Instance-Key": "42"})
-    assert (r.status_code, r.json()["error"]["code"]) == (502, "registration.hub_login_failed")
+    r = api(h, spy, aasx_path=_aasx_with_dataset(tmp_path, CSV)).post(
+        "/model-registrations", content=b"z", headers={**HEADERS, "X-Hub-Instance-Key": "42"})
+    err = r.json()["error"]
+    assert (r.status_code, err["code"], err["reason"]) == (502, "registration.hub_attachments_failed", "hub_login_failed")
+    assert err["message"] == "Hub 에서 첨부 파일을 받지 못했습니다 · 잠시 뒤 다시 해 주세요" and err["retryable"] is False
     assert spy.untouched()
 
 
-def test_받은_파일이_AASX가_아니면_422이고_올리지도_행을_쓰지도_않는다(api, hub, tmp_path):
-    h = hub()  # 가짜 바이트(zip 아님) — 같은 검사(read_aas)가 거절한다
+def test_받은_파일이_zip_이_아니면_첨부_받기_실패_hub_bad_response_로_막는다(api, hub, tmp_path):
+    h = hub()  # 가짜 바이트(zip 아님) — Hub 의 AASX 에서 첨부를 꺼내지 못한다
     spy = Spy(None)
-    r = api(h, spy).post("/model-registrations", content=b"z", headers={**HEADERS, "X-Hub-Instance-Key": "42"})
-    assert r.status_code == 422, r.text
+    r = api(h, spy, aasx_path=_aasx_with_dataset(tmp_path, CSV)).post(
+        "/model-registrations", content=b"z", headers={**HEADERS, "X-Hub-Instance-Key": "42"})
+    err = r.json()["error"]
+    assert (r.status_code, err["code"], err["reason"]) == (502, "registration.hub_attachments_failed", "hub_bad_response")
     assert spy.untouched()
 
 
