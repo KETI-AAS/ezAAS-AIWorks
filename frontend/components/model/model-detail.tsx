@@ -328,7 +328,7 @@ export function ModelDetail({
               editable={false}
             />
           ) : (
-            <span className="text-sm text-muted-foreground" data-testid="aas-missing">AAS 없음 — 이 모델은 짝 · AAS 가 등록되지 않았다</span>
+            <span className="text-sm text-muted-foreground" data-testid="aas-missing">AAS 없음 — 이 모델은 짝 · AAS 가 등록되지 않았습니다</span>
           )
         }
       />
@@ -470,7 +470,7 @@ export function ModelDetail({
                             {real ? "—" : dataset.splitRatio.join(" / ")}
                           </span>
                           <span className="text-[10px] text-muted-foreground">
-                            Train / Val / Test
+                            학습/검증/시험
                           </span>
                         </div>
                       </div>

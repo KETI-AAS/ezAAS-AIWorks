@@ -78,7 +78,7 @@ export const registrationResultHref = (versionId: number) => `/register/result/$
 export const trainRunHref = (jobId: number) => `/training/runs/${jobId}`
 /** 엔진 잡 목록이 만드는 학습 줄과 같은 열쇠 · 제목 — 시작한 순간 올린 줄이 곧 목록의 줄과 하나로 합쳐진다. */
 export const trainRunActivityId = (jobId: number) => `train-${jobId}`
-export const trainRunTitle = (versionId: number | null, jobId: number) => ["학습", ...(versionId !== null ? [`판 ${versionId}`] : []), `작업 ${jobId}`].join(" · ")
+export const trainRunTitle = (versionId: number | null, jobId: number) => ["학습", ...(versionId !== null ? [`버전 ${versionId}`] : []), `작업 ${jobId}`].join(" · ")
 export const inferenceScreenHref = (modelId: string | number) => `/models/${modelId}/deploy`
 
 // ── 응답 → 끝 상태 ───────────────────────────────────────────────────────────────────────
@@ -86,7 +86,7 @@ export const inferenceScreenHref = (modelId: string | number) => `/models/${mode
 export function settleRegister(name: string, r: RegResult<Registered>): Settled {
   if (r.ok) {
     const id = r.data.ai_model_version_id
-    return { status: "completed", title: `${name} · 판 ${id}`, href: registrationResultHref(id) }
+    return { status: "completed", title: `${name} · 버전 ${id}`, href: registrationResultHref(id) }
   }
   return { status: "failed", title: `${name} · ${clip(r.error.message)}` }
 }
@@ -94,7 +94,7 @@ export function settleRegister(name: string, r: RegResult<Registered>): Settled 
 export function settleTrainRegister(name: string, r: RegResult<RegisteredTrain>): Settled {
   if (r.ok) {
     const id = r.data.ai_model_version_id
-    return { status: "completed", title: `${name} · 판 ${id}`, href: registrationResultHref(id) }
+    return { status: "completed", title: `${name} · 버전 ${id}`, href: registrationResultHref(id) }
   }
   return { status: "failed", title: `${name} · ${clip(r.error.message)}` }
 }

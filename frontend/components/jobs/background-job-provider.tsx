@@ -143,6 +143,7 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
         }
         if (input.status === "completed") toast.success(message, options)
         else if (input.status === "canceled") toast.info(message, options)
+        else if (input.status === "needs_review") toast.warning(message, options)
         else toast.error(message, options)
       }
 

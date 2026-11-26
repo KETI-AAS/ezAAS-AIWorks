@@ -97,7 +97,7 @@ export type SavedActivity = { jobs: BackgroundJob[]; unread: number }
 type StorageLike = Pick<Storage, "getItem" | "setItem">
 
 const TYPES: readonly string[] = ["training", "preprocessing", "inference", "prep", "serving", "register", "train-register", "upload"]
-const STATUSES: readonly string[] = ["running", "completed", "failed", "canceled", "interrupted"]
+const STATUSES: readonly string[] = ["running", "completed", "failed", "canceled", "interrupted", "needs_review"]
 
 function cleanJob(raw: unknown): BackgroundJob | null {
   if (!raw || typeof raw !== "object") return null

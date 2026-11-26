@@ -10,7 +10,8 @@ export type JobType =
   | "upload"
 
 // interrupted: 브라우저가 요청을 끊어 결과를 모르게 된 일(새로고침 · 탭 닫기).
-export type JobStatus = "running" | "completed" | "failed" | "canceled" | "interrupted"
+// needs_review: 올리기 검사가 의심으로 남아 사람이 보는 차례(엔진 잡은 failed · prep.needs_review). 끝난 일로 센다 — 실패가 아니라 「확인 필요」 · 주의 색.
+export type JobStatus = "running" | "completed" | "failed" | "canceled" | "interrupted" | "needs_review"
 
 export interface BackgroundJob {
   id: string
@@ -59,6 +60,8 @@ export function describeJob(job: Pick<BackgroundJob, "type" | "status">): string
       return `${label} 취소됨`
     case "interrupted":
       return `${label} 끊김`
+    case "needs_review":
+      return `${label} 확인 필요`
   }
 }
 

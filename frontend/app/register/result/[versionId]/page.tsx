@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
   title: "등록 결과 — AAS AIWorks",
-  description: "등록한 모델 판의 결과와 추론 준비 검사 상태를 다시 봅니다.",
+  description: "등록한 모델 버전의 결과와 추론 준비 검사 상태를 다시 봅니다.",
 }
 
 export default async function RegistrationResultRoute({ params }: { params: Promise<{ versionId: string }> }) {
@@ -22,8 +22,8 @@ export default async function RegistrationResultRoute({ params }: { params: Prom
     <div className="flex flex-col">
       <section className="border-b border-border bg-muted/30 px-4 py-8 md:px-8 md:py-10">
         <div className="mx-auto flex max-w-5xl flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">등록 결과 · 판 {versionId}</h1>
-          <p className="text-sm leading-relaxed text-muted-foreground md:text-base">등록한 모델 판과 추론 준비 검사 상태입니다.</p>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">등록 결과 · 버전 {versionId}</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground md:text-base">등록한 모델 버전과 추론 준비 검사 상태입니다.</p>
         </div>
       </section>
       <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8 md:py-10">

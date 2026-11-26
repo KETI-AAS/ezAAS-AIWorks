@@ -57,7 +57,7 @@ test("실제 엔진: 명세 이름(공백 · 단위)으로 칸을 그리고 보�
   const v = await versionOf(page)
   // 출처: 엔진 명세 · 그 판 · real. 개발 AAS 로 돌아가지 않았다.
   await expect(page.getByTestId("contract-blocked")).toHaveCount(0)
-  await expect(page.getByTestId("contract-source")).toHaveText(`입력 정보 출처: AI 엔진 서빙 명세 · 판 ${v} · 출처 real`)
+  await expect(page.getByTestId("contract-source")).toHaveText(`입력 정보 출처: AI 엔진 서빙 명세 · 버전 ${v} · 출처 real`)
   await expect(page.getByTestId("contract-provenance-badge")).toHaveCount(0)
   for (const n of names) await expect(page.getByLabel(`1번째 줄 ${n}`)).toBeVisible()
   await expect(page.getByLabel("1번째 줄 air_temperature_k")).toHaveCount(0)
@@ -65,9 +65,14 @@ test("실제 엔진: 명세 이름(공백 · 단위)으로 칸을 그리고 보�
   const spec = await page.request.get(`/api/de/model-versions/${v}/input-contract`)
   expect(spec.status()).toBe(200)
   const specFirst = ((await spec.json()) as { features: { name: string }[] }).features[0].name
-  await expect(page.getByTestId("sample-mismatch")).toBeVisible()
-  await expect(page.getByTestId("sample-mismatch")).toContainText(specFirst)
-  await expect(page.getByTestId("sample-mismatch")).toContainText(names[0])
+  // 예시 자료를 숨긴 기본 판은 개발 견본과 비교한 글 자체를 그리지 않는다(NEXT_PUBLIC_REGISTRY_SHOW_SAMPLES=1 판에서만 보인다).
+  if (process.env.NEXT_PUBLIC_REGISTRY_SHOW_SAMPLES === "1") {
+    await expect(page.getByTestId("sample-mismatch")).toBeVisible()
+    await expect(page.getByTestId("sample-mismatch")).toContainText(specFirst)
+    await expect(page.getByTestId("sample-mismatch")).toContainText(names[0])
+  } else {
+    await expect(page.getByTestId("sample-mismatch")).toHaveCount(0)
+  }
   await expect(page.getByTestId("load-sample")).toHaveCount(0)
 
   // 「JSON」 탭은 입력 쪽(앞)과 결과 쪽(뒤) 둘이다. 입력 쪽을 누른다.

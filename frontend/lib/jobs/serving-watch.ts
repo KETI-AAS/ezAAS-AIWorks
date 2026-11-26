@@ -10,7 +10,7 @@ export const SERVING_POLL_MS = 3000
 export type WatchedServing = {
   versionId: number
   modelId: string | number
-  /** 활동 제목(모델 이름 · 판). */
+  /** 활동 제목(모델 이름 · 버전). */
   title: string
   /** 지켜보기 시작한 때(epoch ms). 경과 · 대기 상한은 여기서 센다. */
   startedAt: number
@@ -30,7 +30,7 @@ export type ServingActivity = {
 type StorageLike = Pick<Storage, "getItem" | "setItem">
 
 export const servingActivityId = (versionId: number) => `serving-${versionId}`
-export const servingTitle = (modelName: string, versionId: number) => `${modelName} · 판 ${versionId}`
+export const servingTitle = (modelName: string, versionId: number) => `${modelName} · 버전 ${versionId}`
 export const servingHref = (modelId: string | number) => `/models/${modelId}/deploy`
 
 export type ServingHold = { pending: boolean; failed: string | null }
@@ -126,7 +126,7 @@ export function createServingWatch(deps: ServingWatchDeps) {
         return
       }
     } else if (r.kind === "error" && r.status === 404 && r.code === "model_version.not_found") {
-      settle(w, "failed", "판을 찾지 못했습니다")
+      settle(w, "failed", "버전을 찾지 못했습니다")
       return
     }
     if (deps.now() - w.startedAt >= maxWait) settle(w, "failed", `${Math.round(maxWait / 1000)}초를 기다려도 켜지지 않았습니다`)
