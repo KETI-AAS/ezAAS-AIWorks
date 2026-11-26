@@ -28,6 +28,7 @@ import { useSmallRuns } from "@/components/jobs/use-small-runs"
 import type { SmallRuns } from "@/lib/inference/small-run"
 import { servingTitle } from "@/lib/jobs/serving-watch"
 import { readSaved, shouldNotifySettle, vanishedEngineJobs, writeSaved } from "@/lib/jobs/activity-store"
+import { interruptedOf, isRequestType, trackRequest as runTracked, type TrackSpec } from "@/lib/jobs/request-activity"
 
 type JobInput = {
   id: string
@@ -41,6 +42,10 @@ type JobInput = {
   startedAt?: number
   /** true 면 새로고침 · 탭 닫기가 이 일을 끊는다(올리는 중). */
   breaksOnLeave?: boolean
+  /** true 면 앱 안 이동이 다음 걸음을 멈춘다(입력 파일 올리기). */
+  stopsOnNavigate?: boolean
+  /** true 면 끝 알림(토스트) · 읽지 않음 수를 올리지 않는다(화면이 이미 결과를 보이는 걸음). */
+  silent?: boolean
 }
 
 type BackgroundJobContextValue = {
@@ -56,6 +61,8 @@ type BackgroundJobContextValue = {
   watchServing: (w: { versionId: number; modelId: string | number; title: string; startedAt?: number }) => void
   /** 작은 추론 보내기 · 다시 보내기 고리. 화면은 시작하고 구독해 결과를 받아 본다(화면을 떠나도 이어진다). */
   smallRuns: SmallRuns
+  /** 긴 요청(등록 · 학습 결과 등록 · 파일 올리기)을 공급자가 쥐고 부른다: 칩에 오르고, 화면을 떠나도 이어지며, 끝나면 끝 알림. 응답은 그대로 돌려준다. */
+  trackRequest: <T,>(spec: TrackSpec<T>) => Promise<T>
   markAllRead: () => void
   clearJobs: () => void
 }
@@ -73,6 +80,8 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
   // 엔진 잡 목록이 처음 올린 항목. 다른 곳(큰 추론 추적)이 같은 열쇠로 올리면 그쪽 제목 · 링크가 이긴다.
   const engineOwned = useRef<Set<string>>(new Set())
   const jobsRef = useRef<BackgroundJob[]>([])
+  // 새로고침이 끊은 요청 몫 줄. 되살린 뒤(토스트 자리가 생긴 다음) 「끊김」 으로 한 번 알린다.
+  const cutByReload = useRef<BackgroundJob[]>([])
   useEffect(() => {
     jobsRef.current = jobs
   }, [jobs])
@@ -84,8 +93,10 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
     if (saved) {
       for (const job of saved.jobs) {
         if (!prevStatus.current.has(job.id)) prevStatus.current.set(job.id, job.status)
-        engineOwned.current.add(job.id)
+        // 요청 몫 줄(등록 · 올리기)은 엔진이 알려 주지 않는다 — 엔진 몫으로 치면 목록에 없다고 조용히 지워진다.
+        if (!isRequestType(job.type)) engineOwned.current.add(job.id)
       }
+      cutByReload.current = interruptedOf(saved.jobs)
       setJobs((current) => {
         const have = new Set(current.map((j) => j.id))
         return [...current, ...saved.jobs.filter((j) => !have.has(j.id))]
@@ -105,23 +116,25 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
       const previous = prevStatus.current.get(input.id)
       const notify = shouldNotifySettle(previous, input.status)
 
-      const { at, startedAt, breaksOnLeave, ...rest } = input
+      const { at, startedAt, breaksOnLeave, stopsOnNavigate, silent, ...rest } = input
       const updatedAt = stampOf(at, now)
       setJobs((current) => {
         const old = current.find((job) => job.id === input.id)
         const started = startedAt ?? old?.startedAt ?? (input.status === "running" ? updatedAt : undefined)
         const breaks = breaksOnLeave ?? old?.breaksOnLeave
+        const stops = stopsOnNavigate ?? old?.stopsOnNavigate
         const next = current.filter((job) => job.id !== input.id)
         next.unshift({
           ...rest,
           updatedAt,
           ...(started !== undefined ? { startedAt: started } : {}),
           ...(breaks ? { breaksOnLeave: true } : {}),
+          ...(stops ? { stopsOnNavigate: true } : {}),
         })
         return next
       })
 
-      if (notify) {
+      if (notify && !silent) {
         setUnreadCount((count) => count + 1)
         const message = describeJob(input)
         const options = {
@@ -144,6 +157,21 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
       put(input)
     },
     [put],
+  )
+
+  // 새로고침 · 탭 닫기가 끊은 요청: 결과를 모르니 끝났다고도 실패라고도 하지 않고 「끊김」 으로 한 번 알린다.
+  useEffect(() => {
+    if (!hydrated) return
+    const cut = cutByReload.current
+    cutByReload.current = []
+    for (const job of cut) {
+      upsertJob({ id: job.id, type: job.type, status: "interrupted", title: job.title, ...(job.href ? { href: job.href } : {}), ...(job.startedAt !== undefined ? { startedAt: job.startedAt } : {}), breaksOnLeave: false, stopsOnNavigate: false })
+    }
+  }, [hydrated, upsertJob])
+
+  const trackRequest = useCallback(
+    <T,>(spec: TrackSpec<T>) => runTracked({ upsert: upsertJob, now: Date.now }, spec),
+    [upsertJob],
   )
 
   // 엔진 잡 목록에서 온 줄. 주기마다 같은 줄이 오므로 바뀐 것만 반영한다 — 순서 · 「방금 전」 이 매번 흔들리지 않게.
@@ -229,8 +257,8 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
   }, [smallRuns])
 
   const value = useMemo<BackgroundJobContextValue>(
-    () => ({ jobs, unreadCount, engineError, upsertJob, trackInferenceJob, watchServing, smallRuns, markAllRead, clearJobs }),
-    [jobs, unreadCount, engineError, upsertJob, trackInferenceJob, watchServing, smallRuns, markAllRead, clearJobs],
+    () => ({ jobs, unreadCount, engineError, upsertJob, trackInferenceJob, watchServing, smallRuns, trackRequest, markAllRead, clearJobs }),
+    [jobs, unreadCount, engineError, upsertJob, trackInferenceJob, watchServing, smallRuns, trackRequest, markAllRead, clearJobs],
   )
 
   return (

@@ -26,6 +26,8 @@ export interface BackgroundJob {
   startedAt?: number
   /** true 면 새로고침 · 탭 닫기가 이 일을 끊는다(올리는 중). 떠나기 경고가 더 센 글을 쓴다. */
   breaksOnLeave?: boolean
+  /** true 면 앱 안 이동이 이 일의 다음 걸음을 멈춘다(입력 파일 올리기 — 올리기까지만 끝나고 추론은 다시 실행해야 한다). 앱 안 이동 확인 대화 글이 이것으로 갈린다. */
+  stopsOnNavigate?: boolean
 }
 
 const JOB_TYPE_LABEL: Record<JobType, string> = {

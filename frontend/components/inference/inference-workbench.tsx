@@ -43,7 +43,7 @@ export function InferenceWorkbench({
 }) {
   const versionId = binding?.versionId ?? null
   const { serving, loadError, refresh, sleep } = useModelServing(versionId)
-  const { trackInferenceJob, watchServing, smallRuns } = useBackgroundJobs()
+  const { trackInferenceJob, watchServing, smallRuns, trackRequest } = useBackgroundJobs()
   const limits = useInputLimits(versionId)
   // 이 화면을 떠났다 돌아와 이어받은 작은 추론의 입력 줄(결과 옆에 보인다). 이 화면에서 누른 것은 onRun 이 채운다.
   const [adopted, setAdopted] = useState<Record<string, unknown>[] | null>(null)
@@ -53,7 +53,7 @@ export function InferenceWorkbench({
     serving?.state,
     refresh,
     (jobId, doneResultId) => trackInferenceJob({ jobId, doneResultId, modelId: model.id, versionId: versionId ?? 0, title: model.name }),
-    { runs: smallRuns, modelId: model.id, title: model.name, onAdopt: setAdopted },
+    { runs: smallRuns, modelId: model.id, title: model.name, onAdopt: setAdopted, track: trackRequest },
   )
   // 모델이 켜지는 중이면 이 화면을 떠나도 공급자가 지켜본다(위 띠 칩 · 끝 알림). 같은 판은 한 번만 건다.
   const waking = serving?.state === "waking"

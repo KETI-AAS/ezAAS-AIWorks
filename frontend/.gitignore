@@ -12,6 +12,8 @@ __v0_jsx-dev-runtime.ts
 # Common ignores
 node_modules
 .next/
+# 반영 때 남기는 빌드 사본(.next.bak-<판> · .next.before-… · .next.prev-…) — 리포에 담지 않는다
+.next.*/
 *.tsbuildinfo
 .DS_Store
 

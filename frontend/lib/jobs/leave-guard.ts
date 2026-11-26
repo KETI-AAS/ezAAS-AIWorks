@@ -27,6 +27,28 @@ export function leavePrompt(jobs: readonly BackgroundJob[]): LeavePrompt | null 
   }
 }
 
+// 앱 안 이동 확인 대화의 글. 새로고침 · 탭 닫기(브라우저 경고)와 달리 앱 안 이동은 등록 요청 같은 일을 끊지 않는다 —
+// 그래서 보통 글이고, 이동하면 다음 걸음이 안 나가는 일(입력 파일 올리기: stopsOnNavigate)이 섞였을 때만 그 사실대로 더 세게 쓴다.
+export function navigatePrompt(jobs: readonly BackgroundJob[]): LeavePrompt | null {
+  const running = runningOf(jobs)
+  if (running.length === 0) return null
+  const stopping = running.filter((j) => j.stopsOnNavigate).length
+  if (stopping > 0) {
+    return {
+      count: running.length,
+      title: "이동하면 추론은 다시 실행해야 합니다",
+      message: `올리는 중인 일 ${stopping} 개 — 이동하면 올리기까지만 끝나고 추론은 다시 실행해야 합니다. 그래도 이동할까요?`,
+      severe: true,
+    }
+  }
+  return {
+    count: running.length,
+    title: "다른 화면으로 이동",
+    message: `진행 중인 일 ${running.length} 개 — 이동해도 계속 진행됩니다. 이동할까요?`,
+    severe: false,
+  }
+}
+
 export type ClickFacts = {
   /** 링크가 가리키는 절대 주소(a.href) */
   href: string

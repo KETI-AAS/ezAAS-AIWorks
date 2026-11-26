@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
 import { AasViewer } from "@/components/registry/aas-viewer"
 import type { AasEnvironment, TreeNode } from "@/lib/aas/aas-types"
 import {
@@ -51,6 +52,7 @@ import { InferenceFields } from "@/components/register/inference-fields"
 import { EMPTY_INFERENCE_FORM, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
 import { RegistrationResult } from "@/components/register/registration-result"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
+import { registrationResultHref, requestActivityId, settleRegister } from "@/lib/jobs/request-activity"
 import { HubImportPanel } from "@/components/register/hub-import-panel"
 import type { HubItem } from "@/lib/register/hub-client"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
@@ -513,6 +515,15 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 
 export function RegisterWorkflow() {
   const router = useRouter()
+  const { trackRequest } = useBackgroundJobs()
+  // 등록 요청은 공급자가 쥔다 — 화면을 떠나도 이어진다. 이 화면이 아직 있을 때만 결과를 받아 보인다.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const [activeStep, setActiveStep] = useState(1)
   const [step2Asset, setStep2Asset] = useState<"dataset" | "model">("dataset")
   const [registrationComplete, setRegistrationComplete] = useState(false)
@@ -608,13 +619,28 @@ export function RegisterWorkflow() {
     if (!hubKey) return
     setSubmitting(true)
     setRegError(null)
-    const r = await registerModel(
-      toRegisterInput({ hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile, inferenceFields: toInferenceBody(inferForm, inferPrefill) }),
-    )
+    const input = toRegisterInput({ hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile, inferenceFields: toInferenceBody(inferForm, inferPrefill) })
+    const name = modelInput.title.trim() || "모델"
+    // 새로고침 · 탭 닫기는 요청을 끊는다(breaksOnLeave). 앱 안 이동은 요청을 끊지 않는다(stopsOnNavigate 없음 — 확인 대화는 보통 글).
+    const r = await trackRequest({
+      id: requestActivityId("register", Date.now(), Math.random().toString(36).slice(2, 6)), // 동시에 둘이어도 활동 줄이 겹치지 않게
+      type: "register",
+      title: name,
+      breaksOnLeave: true,
+      run: () => registerModel(input),
+      settle: (res) => settleRegister(name, res),
+    })
+    if (!mounted.current) return // 화면을 떠났다 — 결과는 칩 · 끝 알림이 맡는다
     setSubmitting(false)
     if (r.ok) {
       setRegResult(r.data)
       window.scrollTo({ top: 0, behavior: "smooth" })
+      // 결과 화면에 주소를 붙인다: 새로고침해도 같은 결과가 다시 보인다(등록 흐름의 단계 · 칸은 그대로).
+      try {
+        window.history.replaceState(window.history.state, "", registrationResultHref(r.data.ai_model_version_id))
+      } catch {
+        // 주소를 못 바꿔도 결과는 보인다.
+      }
     } else {
       // 서비스가 Hub 에서 AASX 를 받는 설정(hub)인데 접속 정보가 없으면(503 hub_not_configured) 그 까닭을 말 그대로 보인다
       setRegError(r.error.code === "registration.hub_not_configured" ? { ...r.error, message: HUB_REGISTER_REASON } : r.error)
