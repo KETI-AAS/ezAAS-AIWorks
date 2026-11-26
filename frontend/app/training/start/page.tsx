@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import type { ModelChoices } from "@/components/training/train-model-section"
 import { TrainWorkbench } from "@/components/training/train-workbench"
 import { listRegistrations } from "@/lib/registry/registrations"
+import { parsePreselectArg } from "@/lib/training/preselect"
 
 export const dynamic = "force-dynamic"
 
@@ -11,7 +12,9 @@ export const metadata: Metadata = {
   description: "학습을 시작하고 진행 상태를 확인합니다.",
 }
 
-export default async function TrainingStartPage() {
+// 주소의 model=reg-N 은 모델 버전 번호 — 1단계에서 그 모델 · 버전을 고른 채로 연다(0168). 없으면 그대로.
+export default async function TrainingStartPage({ searchParams }: { searchParams: Promise<{ model?: string | string[] }> }) {
+  const { model } = await searchParams
   const r = await listRegistrations()
   const models: ModelChoices = {
     rows:
@@ -24,5 +27,5 @@ export default async function TrainingStartPage() {
           }))
         : null,
   }
-  return <TrainWorkbench models={models} />
+  return <TrainWorkbench models={models} preselect={parsePreselectArg(model)} />
 }

@@ -1,14 +1,16 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { useTrainContract } from "@/hooks/use-train-contract"
 import { useTrainLists } from "@/hooks/use-train-lists"
+import { useTrainPreselect } from "@/hooks/use-train-preselect"
 import { useTrainSubmit, type SubmitMessage } from "@/hooks/use-train-submit"
 import type { TrainAlgorithmList } from "@/lib/de/client"
 import { EMPTY_FORM, formFromContract } from "@/lib/training/form-defaults"
 import type { TrainForm } from "@/lib/training/request-body"
+import type { PreselectArg } from "@/lib/training/preselect"
 import { lockedFromContract } from "@/lib/training/train-contract"
 
 import { TrainingStepper } from "./training-stepper"
@@ -25,7 +27,9 @@ const LAST_STEP = 7
 // 연결 전인 단계(2 ~ 5). 건너뛰어도 단계 줄에 ✓(끝남)을 찍지 않고 「연결 전」 으로 보인다.
 const PENDING_STEPS = [2, 3, 4, 5] as const
 
-export function TrainWorkbench({ models }: { models: ModelChoices }) {
+const NO_PRESELECT: PreselectArg = { kind: "none" }
+
+export function TrainWorkbench({ models, preselect = NO_PRESELECT }: { models: ModelChoices; preselect?: PreselectArg }) {
   const [form, setForm] = useState<TrainForm>(EMPTY_FORM)
   const [step, setStep] = useState(1)
   const [gate, setGate] = useState<string | null>(null)
@@ -39,6 +43,15 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
     [contract, versionId],
   )
   const { errors, busy, message, jobId, submit } = useTrainSubmit(form, list, locked)
+
+  // 주소가 모델 버전을 가리키면(0168) 그 판의 학습 계약을 보고 학습할 수 있을 때만 한 번 고른다. 사람이 먼저 골랐으면 건드리지 않는다.
+  const pre = useTrainPreselect(preselect, models.rows)
+  const preApplied = useRef(false)
+  useEffect(() => {
+    if (pre.composition === null || preApplied.current) return
+    preApplied.current = true
+    setForm((f) => (f.composition ? f : { ...f, composition: pre.composition!, dataset: "" }))
+  }, [pre.composition])
 
   // 알고리즘 목록과 계약이 다 오면(짝을 바꾸면 다시) 계약 값으로 설정 칸을 채운다. 다른 칸은 앞 값을 둔다.
   useEffect(() => {
@@ -81,6 +94,11 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
         {step === 1 && (
           <>
             <ModelPicker choices={models} value={form.composition} onChange={(v) => set({ composition: v, dataset: "" })} error={errors.composition} />
+            {pre.note && (
+              <p className="text-sm text-destructive" role="status" data-testid="train-preselect-note">
+                {pre.note}
+              </p>
+            )}
             <ModelContract state={contract} />
             <div>
               <Button data-testid="train-next" onClick={() => goToStep(2)}>

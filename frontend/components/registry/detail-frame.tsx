@@ -15,7 +15,7 @@ export type DetailFrameProps = {
   /** 돌아갈 찾아보기 탭 */
   listHref: "/models" | "/datasets" | "/pairs"
   /** 다음 할 일 */
-  next: { title: string; description?: string; modelId?: string; inference?: InferView; trainLabel: string }
+  next: { title: string; description?: string; modelId?: string; trainModelId?: string; inference?: InferView; trainLabel: string }
   children: React.ReactNode
 }
 

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative, sep } from "node:path"
 import { expect, test } from "vitest"
 
-import { deployHref as nextActionsDeployHref } from "@/components/registry/next-actions"
+import { deployHref as nextActionsDeployHref, TRAIN_HREF, trainLinkFor } from "@/components/registry/next-actions"
 import { hrefOf as trackerHref } from "@/components/jobs/use-inference-tracker"
 import { hrefOfEngineJob } from "@/lib/jobs/engine-jobs"
 import { inferenceScreenHref } from "@/lib/jobs/request-activity"
@@ -14,7 +14,7 @@ import { deployHref as trainDeployHref } from "@/lib/training/register-view"
 import { modelAtVersion, toModel } from "./catalog-adapter"
 import { modelItem } from "./catalog-fixtures"
 import { catalogModelVersion } from "./catalog-ids"
-import { deployEntryHref, deployHref, modelEntryHref, modelHref, representativeVersionId } from "./model-links"
+import { deployEntryHref, deployHref, modelEntryHref, modelHref, representativeVersionId, trainHref } from "./model-links"
 import type { CatalogModelDetail } from "./catalog-types"
 import { toModelLines } from "./registration-rows"
 import type { RegistrationRow } from "./registrations"
@@ -39,6 +39,34 @@ test("주소 함수: 버전 번호 → reg-N 상세 · 작업대, 줄 번호(견
   ])
   // 주소 → 번호는 catalog-ids 가 푼다: 만든 주소의 N 이 그대로 돌아온다
   expect(catalogModelVersion(modelHref(22).replace("/models/", ""))).toBe(22)
+})
+
+// 0168: 학습 시작 주소도 같은 번호 — 「이 모델로 학습」 단추가 그 주소를 쓰고, 주소 문자열은 model-links.ts 한 곳에서만 만든다.
+test("학습 시작 주소: 버전 번호 → ?model=reg-N, 단추의 주소와 같은 함수", () => {
+  expect(trainHref(22)).toBe("/training/start?model=reg-22")
+  expect(trainLinkFor("reg-22")).toBe(trainHref(22))
+  expect(trainLinkFor("predictive-maintenance")).toBe(TRAIN_HREF) // 견본 줄은 인자 없이
+})
+
+test("학습 시작 주소의 model 인자 꼴은 model-links.ts 한 곳에만 있다", () => {
+  const root = process.cwd()
+  const found: string[] = []
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name)
+      if (statSync(full).isDirectory()) {
+        if (["node_modules", ".next", "e2e", "test-results"].includes(name)) continue
+        walk(full)
+        continue
+      }
+      if (!/\.(ts|tsx)$/.test(name) || /\.(test|spec)\.tsx?$/.test(name)) continue
+      const rel = relative(root, full).split(sep).join("/")
+      if (rel === "lib/registry/model-links.ts" || !/^(app|components|lib|hooks)\//.test(rel)) continue
+      if (/training\/start\?model=/.test(readFileSync(full, "utf8"))) found.push(rel)
+    }
+  }
+  walk(root)
+  expect(found).toEqual([])
 })
 
 test("상세: 둘째 버전 주소는 같은 모델 · 둘째 버전, 첫 버전 주소(옛 주소)는 같은 모델 · 첫 버전", () => {
