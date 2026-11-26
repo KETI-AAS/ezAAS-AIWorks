@@ -21,8 +21,9 @@ export function FilePicker({
   ariaLabel,
   invalid,
   disabled,
+  look = "row",
   children,
-}: FilePartProps & { children?: React.ReactNode }) {
+}: FilePartProps & { look?: "row" | "card"; children?: React.ReactNode }) {
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const check = file ? checkFileFormat(field, file) : null
@@ -45,13 +46,22 @@ export function FilePicker({
           setOver(false)
           if (!disabled) take(e.dataTransfer.files)
         }}
+        data-look={look}
         className={cn(
-          "flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-3 py-3 text-sm",
+          look === "card"
+            ? "flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-4 py-10 text-center text-sm"
+            : "flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-3 py-3 text-sm",
           over ? "border-primary bg-primary/5" : "border-border bg-muted/30",
           invalid && "border-destructive",
         )}
       >
-        <FileUp className="size-4 shrink-0 text-muted-foreground" />
+        {look === "card" ? (
+          <span aria-hidden className="flex size-12 items-center justify-center rounded-full bg-secondary text-primary">
+            <FileUp className="size-5" />
+          </span>
+        ) : (
+          <FileUp className="size-4 shrink-0 text-muted-foreground" />
+        )}
         <input
           ref={input}
           type="file"
@@ -68,7 +78,7 @@ export function FilePicker({
           파일 고르기
         </Button>
         <span className="text-xs text-muted-foreground">
-          여기로 끌어다 놓아도 됩니다. 받는 형식: {(field.fileFormats ?? []).join(", ")}
+          {look === "card" ? "이미지를 여기로 끌어 놓으세요. 받는 형식" : "여기로 끌어다 놓아도 됩니다. 받는 형식"}: {(field.fileFormats ?? []).join(", ")}
         </span>
       </div>
 

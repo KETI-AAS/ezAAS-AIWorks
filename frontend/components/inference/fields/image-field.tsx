@@ -16,7 +16,7 @@ export function ImageField(props: FilePartProps) {
   const differs = natural && want && (natural.w !== want[0] || natural.h !== want[1])
 
   return (
-    <FilePicker {...props}>
+    <FilePicker {...props} look="card">
       {want || field.colorMode ? (
         <p className="text-xs text-muted-foreground" data-testid="image-spec">
           이 모델은 {want ? `${want[0]}×${want[1]}` : ""} {field.colorMode ?? ""} 이미지를 받습니다.

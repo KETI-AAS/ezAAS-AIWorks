@@ -291,7 +291,7 @@ export function ResultPanel({
 // 지금 실행의 진행 모습. 끝난 결과는 위쪽 shown 이 그린다.
 function Current({ run }: { run: Run }) {
   if (run.phase === "idle") {
-    return <p className="text-sm text-muted-foreground">왼쪽에 값을 넣고 추론해 보기를 누르면 여기에 결과가 나옵니다.</p>
+    return <p className="text-sm text-muted-foreground">입력 카드에 값을 넣고 「추론해 보기」 를 누르면 여기에 결과가 나옵니다.</p>
   }
   if (run.phase === "uploading" || run.phase === "sending" || run.phase === "waiting") {
     return <PreparingNotice wait={run.wait} startedAt={run.startedAt} uploading={run.phase === "uploading"} />

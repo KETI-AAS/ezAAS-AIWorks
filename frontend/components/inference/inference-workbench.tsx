@@ -1,12 +1,13 @@
 "use client"
 
-import { Play, Power } from "lucide-react"
+import { ListChecks, Play, Power } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { ContractBlocked } from "@/components/inference/contract-blocked"
 import type { CsvFileInfo } from "@/components/inference/csv-panel"
+import { InputCardHead } from "@/components/inference/input-card-head"
 import { InputForm } from "@/components/inference/input-form"
 import { ResultPanel } from "@/components/inference/result-panel"
 import { ServingStatus } from "@/components/inference/run-status"
@@ -24,6 +25,7 @@ import type { Binding } from "@/lib/de/bindings"
 import { blockedMessage, checkRows, fileVerdict, formatBytes, sizeVerdict } from "@/lib/inference/checks"
 import { isFileField, isTableContract, type ContractResult } from "@/lib/inference/contract"
 import { checkFileFormat, filePlan } from "@/lib/inference/file-input"
+import { inputLook, WORKBENCH_GRID } from "@/lib/inference/input-look"
 import { tableFilePlan } from "@/lib/inference/table-file"
 import { emptyRow, jsonBodyStats, jsonToRows, parseJsonRows, rowsToJsonText, type TextRow } from "@/lib/inference/row-text"
 import type { SampleRows } from "@/lib/inference/sample-notes"
@@ -232,14 +234,15 @@ export function InferenceWorkbench({
   }
 
   const label = isTableContract(contract) ? "표 입력" : "입력"
+  const look = inputLook(contract)
 
   return (
     <TooltipProvider>
       {root(
-        <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
-          <Card className="min-w-0">
+        <div className={WORKBENCH_GRID} data-testid="workbench-grid">
+          <Card className="min-w-0 rounded-2xl" data-testid="input-card" data-look={look}>
             <CardContent className="flex min-w-0 flex-col gap-4 py-4">
-              <h2 className="text-base font-semibold">입력</h2>
+              <InputCardHead look={look} contract={contract} modelId={model.id} />
               <Tabs value={tab} onValueChange={switchTab} className="gap-3">
                 <TabsList>
                   <TabsTrigger value="table">직접 입력</TabsTrigger>
@@ -330,9 +333,14 @@ export function InferenceWorkbench({
             </CardContent>
           </Card>
 
-          <Card className="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+          <Card className="min-w-0 rounded-2xl lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto" data-testid="result-card">
             <CardContent className="flex min-w-0 flex-col gap-4 py-4">
-              <h2 className="text-base font-semibold">결과</h2>
+              <div className="flex items-start gap-3">
+                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
+                  <ListChecks className="size-4" />
+                </span>
+                <h2 className="pt-1.5 text-base font-semibold">결과</h2>
+              </div>
               <ResultPanel run={run} contract={contract} versionId={versionId} sent={sent ?? (adopted ? { rows: adopted } : null)} />
             </CardContent>
           </Card>
