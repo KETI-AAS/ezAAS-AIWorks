@@ -21,6 +21,15 @@ export function registeredVersionOf(id: string): number | null {
   return m ? Number(m[1]) : null
 }
 
+/** 올린 판(reg-<n>)인데 등록 서비스에 그 행이 없다 — 엔진에만 있는 판이다. 추론 화면은 404 대신 안내를 보인다(견본 id 의 없음은 그대로 404). */
+export function isUnregisteredDeploy(id: string, target: DeployTarget): boolean {
+  return target.kind === "not_found" && registeredVersionOf(id) !== null
+}
+
+// 안내 글(작업대를 주소로 바로 연 경우). 글자 하나로 화면 · 시험이 같은 말을 쓴다.
+export const UNREGISTERED_MODEL_HEADLINE = "등록되지 않은 모델입니다"
+export const UNREGISTERED_MODEL_REASON = "엔진에만 있는 버전이라 이 화면에서 쓸 수 없습니다"
+
 /** 추론 화면 id 를 모델 이름 · 연결로 푼다. 올린 판은 등록 서비스가 준 짝 번호를 쓴다(지어내지 않음). */
 export async function resolveDeployTarget(id: string): Promise<DeployTarget> {
   const versionId = registeredVersionOf(id)

@@ -5,6 +5,7 @@ import Link from "next/link"
 
 import { type BackgroundJob, formatElapsed, formatRelativeTime, jobMessage } from "@/lib/background-jobs"
 import { startedAtOf } from "@/lib/jobs/activity-store"
+import { UNREGISTERED_JOB_TEXT } from "@/lib/jobs/engine-jobs"
 import { cn } from "@/lib/utils"
 
 // 알림 종과 위 띠 칩이 함께 쓰는 한 줄. now 를 주면 진행 중인 일에 경과 시간을 보인다(칩).
@@ -23,6 +24,9 @@ export function JobRow({ job, now }: { job: BackgroundJob; now?: number }) {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className={cn("text-sm font-medium", warn && "text-[color:var(--reg-warn-fg)]")} data-testid="job-message">{jobMessage(job)}</p>
         <p className="truncate text-xs text-muted-foreground">{job.title}</p>
+        {job.unregistered && !job.href && (
+          <p className="text-xs text-muted-foreground" data-testid="job-unregistered">{UNREGISTERED_JOB_TEXT}</p>
+        )}
         <p className="text-[11px] text-muted-foreground/70">{when}</p>
       </div>
     </>

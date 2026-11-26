@@ -30,6 +30,7 @@ import type { SmallRuns } from "@/lib/inference/small-run"
 import { servingTitle } from "@/lib/jobs/serving-watch"
 import { keepsDecision, readSaved, shouldNotifySettle, vanishedEngineJobs, writeSaved } from "@/lib/jobs/activity-store"
 import { toEngineJobInput, type ReviewSnapshot } from "@/lib/jobs/engine-jobs"
+import { registeredReader } from "@/lib/jobs/registered-reader"
 import { interruptedOf, isRequestType, trackRequest as runTracked, type TrackSpec } from "@/lib/jobs/request-activity"
 
 type JobInput = {
@@ -40,6 +41,8 @@ type JobInput = {
   /** 있으면 종 · 토스트가 상태 글 대신 이 글을 보인다(확인 필요 판의 결정 글). */
   note?: JobNote
   href?: string
+  /** true 면 등록 행 없는 판의 작업이라 링크가 없다(줄이 「등록되지 않은 모델의 작업」 을 보인다). */
+  unregistered?: true
   /** 엔진이 준 잡 시각(epoch ms). 없으면 받은 때를 쓴다. */
   at?: number
   /** 일이 시작한 때. 없으면 이미 아는 값, 그것도 없으면 처음 본 때. */
@@ -198,13 +201,21 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
         put(engineOwned.current.has(input.id) ? input : { ...input, title: existing.title, href: existing.href ?? input.href })
         return
       }
-      if (engineOwned.current.has(input.id) && (existing.title !== input.title || existing.note?.text !== input.note?.text)) {
-        // 같은 상태에서 진행 값(대기 순번 · 처리한 줄)이나 줄 글(확인 필요 의심 항목 이름)만 바뀜: 제목 · 글만 고친다.
+      // 링크도 같은 상태에서 바뀔 수 있다 — 등록 목록을 늦게 읽었거나(모름 → 있음 · 없음) 막 등록해 행이 생겼을 때.
+      const linkChanged = existing.href !== input.href || !!existing.unregistered !== !!input.unregistered
+      if (engineOwned.current.has(input.id) && (existing.title !== input.title || existing.note?.text !== input.note?.text || linkChanged)) {
+        // 같은 상태에서 진행 값(대기 순번 · 처리한 줄)이나 줄 글(확인 필요 의심 항목 이름) · 링크만 바뀜: 제목 · 글 · 링크만 고친다.
         setJobs((current) =>
           current.map((job) => {
             if (job.id !== input.id) return job
-            const { note: _old, ...rest } = job
-            return { ...rest, title: input.title, ...(input.note ? { note: input.note } : {}) }
+            const { note: _old, href: _href, unregistered: _unregistered, ...rest } = job
+            return {
+              ...rest,
+              title: input.title,
+              ...(input.note ? { note: input.note } : {}),
+              ...(input.href ? { href: input.href } : {}),
+              ...(input.unregistered ? { unregistered: true as const } : {}),
+            }
           }),
         )
       }
@@ -229,7 +240,7 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
 
   const settleEngineJob = useCallback(
     (item: JobListItem, snapshot: ReviewSnapshot) => {
-      const input = toEngineJobInput(item, true, Date.now(), snapshot)
+      const input = toEngineJobInput(item, true, Date.now(), snapshot, registeredReader.peek())
       if (input) syncEngineJob(input)
     },
     [syncEngineJob],

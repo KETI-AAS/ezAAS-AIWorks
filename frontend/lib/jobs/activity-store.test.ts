@@ -125,3 +125,10 @@ test("진행 중 읽기(또는 최근 읽기)가 실패했으면 아무것도 �
   expect(vanishedEngineJobs(jobs, owned, [], null)).toEqual([])
   expect(vanishedEngineJobs(jobs, owned, null, null)).toEqual([])
 })
+
+test("저장본 읽기: 등록 행 없는 판의 작업 표시(unregistered)는 true 일 때만 살린다", () => {
+  const text = JSON.stringify({ unread: 0, jobs: [job({ id: "inference-1", type: "inference", unregistered: true } as never), job({ id: "inference-2", type: "inference", unregistered: "yes" } as never)] })
+  const got = parseSaved(text)
+  expect(got?.jobs[0].unregistered).toBe(true)
+  expect(got?.jobs[1].unregistered).toBeUndefined()
+})

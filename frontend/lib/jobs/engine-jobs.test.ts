@@ -2,7 +2,8 @@ import { expect, test } from "vitest"
 
 import type { JobListItem } from "@/lib/de/client"
 import { formatRelativeTime, stampOf } from "@/lib/background-jobs"
-import { engineJobKey, engineTimeOf, hrefOfEngineJob, statusOfEngine, titleOfEngineJob, toEngineJobInput } from "@/lib/jobs/engine-jobs"
+import { engineJobKey, engineTimeOf, hrefOfEngineJob, isUnregisteredJob, statusOfEngine, titleOfEngineJob, toEngineJobInput } from "@/lib/jobs/engine-jobs"
+import { registeredVersionsFromBody, UNKNOWN_REGISTERED } from "@/lib/registry/registered-versions"
 
 const NOW = Date.parse("2026-11-23T12:00:00Z")
 const job = (o: Partial<JobListItem>): JobListItem => ({
@@ -112,4 +113,48 @@ test("종 시각: 같은 줄이 주기마다 다시 와도 시각은 그대로�
   expect(later?.at).toBe(first?.at)
   expect(muchLater?.at).toBe(first?.at)
   expect(stampOf(first?.at, NOW)).toBe(stampOf(muchLater?.at, NOW + 60_000))
+})
+
+// ── 등록 행 없는 판(엔진에만 있는 판)의 작업은 404 로 보내지 않는다 ───────────────────────
+const reg = (...v: number[]) => registeredVersionsFromBody({ items: v.map((n) => ({ ai_model_version_id: n })) }, 200)
+
+test("링크(등록 행 있음): 있는 판의 추론 · 올리기 검사는 지금 주소", () => {
+  expect(hrefOfEngineJob({ kind: "inference", job_id: 12, ai_model_version_id: 3 }, reg(3))).toBe("/models/reg-3/deploy?job=12")
+  expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: 4 }, reg(4))).toBe("/register/result/4")
+})
+
+test("링크(등록 행 없음): 목록에 없는 판의 추론 · 올리기 검사는 링크하지 않는다 · 학습은 등록 행과 상관없이 그대로", () => {
+  expect(hrefOfEngineJob({ kind: "inference", job_id: 12, ai_model_version_id: 3 }, reg(5))).toBeNull()
+  expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: 4 }, reg(5))).toBeNull()
+  expect(hrefOfEngineJob({ kind: "train", job_id: 5, ai_model_version_id: 3 }, reg(5))).toBe("/training/runs/5")
+  // 판 번호가 없는 올리기 검사는 모델 목록(등록 행과 무관)
+  expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: null }, reg(5))).toBe("/models")
+})
+
+test("링크(모름): 등록 목록을 못 읽었거나 목록이 잘렸으면 지금처럼 링크한다(작업대 · 결과 화면이 안내)", () => {
+  expect(hrefOfEngineJob({ kind: "inference", job_id: 12, ai_model_version_id: 3 }, UNKNOWN_REGISTERED)).toBe("/models/reg-3/deploy?job=12")
+  const cut = registeredVersionsFromBody({ items: [{ ai_model_version_id: 5 }] }, 1)
+  expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: 4 }, cut)).toBe("/register/result/4")
+})
+
+test("종 항목: 등록 행 없는 판은 href 없이 unregistered 표시, 있음 · 모름은 링크", () => {
+  const finished = job({ kind: "prep", job_id: 9, status: "succeeded", ai_model_version_id: 4, finished_at: "2026-11-23T11:55:00Z" })
+  const none = toEngineJobInput(finished, false, NOW, null, reg(5))
+  expect(none).toMatchObject({ id: "prep-9", status: "completed", unregistered: true })
+  expect(none).not.toHaveProperty("href")
+  const yes = toEngineJobInput(finished, false, NOW, null, reg(4))
+  expect(yes).toMatchObject({ href: "/register/result/4" })
+  expect(yes).not.toHaveProperty("unregistered")
+  const unknown = toEngineJobInput(finished, false, NOW)
+  expect(unknown).toMatchObject({ href: "/register/result/4" })
+  expect(unknown).not.toHaveProperty("unregistered")
+})
+
+test("등록 행 없음 판정은 추론 · 올리기 검사 줄에만, 링크 규칙과 같은 판정이다", () => {
+  expect(isUnregisteredJob({ kind: "inference", ai_model_version_id: 3 }, reg(5))).toBe(true)
+  expect(isUnregisteredJob({ kind: "prep", ai_model_version_id: 3 }, reg(5))).toBe(true)
+  expect(isUnregisteredJob({ kind: "train", ai_model_version_id: 3 }, reg(5))).toBe(false)
+  expect(isUnregisteredJob({ kind: "inference", ai_model_version_id: 3 }, reg(3))).toBe(false)
+  expect(isUnregisteredJob({ kind: "inference", ai_model_version_id: 3 }, UNKNOWN_REGISTERED)).toBe(false)
+  expect(isUnregisteredJob({ kind: "inference", ai_model_version_id: null }, reg(3))).toBe(false)
 })
