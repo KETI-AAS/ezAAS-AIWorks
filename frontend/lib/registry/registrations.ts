@@ -21,6 +21,10 @@ export type RegistrationRow = {
   aas_identifier: string | null
   aas_version_label: string | null
   dataset: RegistrationDataset
+  // 처음 등록 때 서비스가 행에 남긴 AASX 출처 셋(카드 0161). 옛 행에는 없다(없음 · null 모두 「남기지 않았다」).
+  aasx_source?: "hub" | "mirror" | "mirror+hub" | "upload" | null
+  aasx_sha256?: string | null
+  hub_attachments?: { packed: number; unmatched: number; unmatched_reasons?: Record<string, number> } | null
 }
 
 export type RegistrationsResult =
@@ -51,6 +55,27 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
 const isStrOrNull = (v: unknown): v is string | null => v === null || typeof v === "string"
 const isNumOrNull = (v: unknown): v is number | null => v === null || isNum(v)
 
+const SOURCES = ["hub", "mirror", "mirror+hub", "upload"] as const
+const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0
+
+/** 출처 셋은 있으면 읽고 모르는 꼴은 「없음」 으로 둔다 — 옛 행 · 이상한 값으로 화면이 깨지지 않게(행 전체를 거절하지 않는다). */
+function sourceFields(r: Record<string, unknown>): Pick<RegistrationRow, "aasx_source" | "aasx_sha256" | "hub_attachments"> {
+  const hub = r.hub_attachments as Record<string, unknown> | null | undefined
+  const reasons = hub && typeof hub.unmatched_reasons === "object" && hub.unmatched_reasons ? (hub.unmatched_reasons as Record<string, unknown>) : null
+  return {
+    aasx_source: SOURCES.find((s) => s === r.aasx_source) ?? null,
+    aasx_sha256: typeof r.aasx_sha256 === "string" ? r.aasx_sha256 : null,
+    hub_attachments:
+      hub && isCount(hub.packed) && isCount(hub.unmatched)
+        ? {
+            packed: hub.packed,
+            unmatched: hub.unmatched,
+            unmatched_reasons: Object.fromEntries(Object.entries(reasons ?? {}).filter(([, n]) => isCount(n))) as Record<string, number>,
+          }
+        : null,
+  }
+}
+
 export function parseRow(v: unknown): RegistrationRow | null {
   if (!v || typeof v !== "object") return null
   const r = v as Record<string, unknown>
@@ -78,6 +103,7 @@ export function parseRow(v: unknown): RegistrationRow | null {
       current_aid_version_id: d.current_aid_version_id,
       current_version: d.current_version,
     },
+    ...sourceFields(r),
   }
 }
 

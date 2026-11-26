@@ -106,7 +106,7 @@ export function rollUp(lines: CheckLine[], finished: boolean): { tone: Tone; wor
 function datasetLines(r: Registered): CheckLine[] {
   const d = r.dataset
   const notes = d.notes ?? []
-  const fromRequest = r.aasx_source !== undefined // 등록 요청의 응답이 있어야 읽기 알림이 실제로 비었는지 안다(주소로 다시 연 결과는 알림을 못 받는다)
+  const fromRequest = !r.from_row && r.aasx_source !== undefined // 등록 요청의 응답이 있어야 읽기 알림이 실제로 비었는지 안다(주소로 다시 연 결과는 알림을 못 받는다 — 행에 출처가 남아 있어도 같다)
   return [
     { key: "dataset", label: "등록", tone: "ok", word: "등록됨", text: `${d.ai_dataset_id} · ${d.name}${d.reused ? " (이미 등록된 데이터셋)" : ""}` },
     d.aid_version_id > 0

@@ -159,6 +159,11 @@ describe("묶음 검증 카드: 데이터셋", () => {
     const reopened = { ...registered, aasx_source: undefined }
     expect(line(data({ result: reopened }), "notes")).toMatchObject({ tone: "wait", word: "알 수 없음" })
   })
+
+  it("0161: 행에 출처가 남아 있어 aasx_source 가 있어도 행에서 다시 만든 결과(from_row)는 알림을 못 받은 것이다", () => {
+    const reopened = { ...registered, aasx_source: "mirror+hub" as const, from_row: true as const }
+    expect(line(data({ result: reopened }), "notes")).toMatchObject({ tone: "wait", word: "알 수 없음" })
+  })
 })
 
 describe("카드 합산", () => {

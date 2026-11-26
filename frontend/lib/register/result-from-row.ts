@@ -1,7 +1,8 @@
 // 등록 결과 화면을 주소(/register/result/<판 번호>)로 다시 붙을 때의 입력. 순수 모듈.
 // 등록 서비스의 GET /model-registrations/{판} 한 행 + 엔진 GET /model-versions/{판} 의 올리기 검사 잡(prepare)으로
 // 등록 직후 화면이 쓰는 꼴(Registered)을 다시 만든다 — 같은 부품(RegistrationResult)이 그대로 그린다. 새 표 · 새 저장은 없다.
-// 행에 없는 것(등록 요청 응답에만 있던 값)은 지어내지 않고 비운다: AASX 출처 · 못 담은 첨부 · 데이터셋이 이미 있던 것인지 · 메모.
+// AASX 출처 · 못 담은 첨부는 등록 때 서비스가 행에 남긴 값을 읽는다(카드 0161 — 옛 행은 값이 없어 그 줄이 안 그려진다).
+// 행에 없는 것(등록 요청 응답에만 있던 값)은 지어내지 않고 비운다: 데이터셋이 이미 있던 것인지 · 읽기 알림 · 메모.
 import type { PrepareInfo } from "@/lib/de/client"
 import type { Registered } from "@/lib/register/client"
 import type { RegistrationRow } from "@/lib/registry/registrations"
@@ -22,6 +23,10 @@ export function registeredFromRow(row: RegistrationRow, lookup: PrepareLookup): 
     prepare: prepare ? { job_id: prepare.job_id, status: prepare.status } : null,
     prepare_error: lookup !== null && prepare === null ? { ...PREPARE_NOT_STARTED } : null,
     skipped: [],
+    ...(row.aasx_source ? { aasx_source: row.aasx_source } : {}),
+    ...(row.aasx_sha256 ? { aasx_sha256: row.aasx_sha256 } : {}),
+    ...(row.hub_attachments ? { hub_attachments: row.hub_attachments } : {}),
+    from_row: true,
     dataset: {
       ai_dataset_id: row.dataset.ai_dataset_id,
       aid_version_id: row.dataset.current_aid_version_id ?? 0,
