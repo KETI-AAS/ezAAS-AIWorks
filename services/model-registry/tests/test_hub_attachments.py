@@ -201,3 +201,15 @@ def test_시드의_File_값_꾸미기는_attach_면_담음_둘_못_담음_하나
     none = json.loads(json.dumps(env))
     e2e_hub_seed._file_values(none, "none", 7)
     assert aasx.attachment_paths(none) == []
+
+def test_File_값_쪽_서로_다른_경로_둘이_같은_basename_이면_둘_다_짝_안_한다(tmp_path):
+    # 리뷰 11-26: Hub 는 aasx/files/<basename> 하나에 두므로 p/a.csv · q/a.csv 중 하나는 엉뚱한 짝이 된다
+    path = _hub_zip(tmp_path, {"aasx/files/a.csv": b"1", "aasx/files/ok.csv": b"3"})
+    got, reasons = aasx.read_hub_attachments(path, ["p/a.csv", "q/a.csv", "ok.csv"])
+    assert got == {"ok.csv": b"3"} and reasons == {"ambiguous_name": 2}
+
+
+def test_File_값_쪽_같은_경로가_두_번이면_한_파일로_짝(tmp_path):
+    path = _hub_zip(tmp_path, {"aasx/files/a.csv": b"1"})
+    got, reasons = aasx.read_hub_attachments(path, ["p/a.csv", "p/a.csv"])
+    assert got == {"p/a.csv": b"1"} and reasons == {}
