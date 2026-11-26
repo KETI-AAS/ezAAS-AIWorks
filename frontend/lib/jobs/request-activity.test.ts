@@ -40,7 +40,7 @@ test("trackRequest: 시작하면 올리는 중(breaksOnLeave)으로 올리고, �
   expect(out).toEqual({ ok: true, data: registered })
   expect(seen).toHaveLength(2)
   expect(seen[0]).toMatchObject({ id: "register-x", type: "register", status: "running", title: "모터 모델", startedAt: 1010, breaksOnLeave: true })
-  expect(seen[1]).toMatchObject({ status: "completed", title: "모터 모델 · 판 22", href: "/register/result/22", startedAt: 1010, breaksOnLeave: false })
+  expect(seen[1]).toMatchObject({ status: "completed", title: "모터 모델 · 버전 22", href: "/register/result/22", startedAt: 1010, breaksOnLeave: false })
   expect(seen[1].silent).toBeUndefined()
 })
 
@@ -63,12 +63,12 @@ test("trackRequest: 요청이 던지면 실패로 끝내고 다시 던진다 —
 })
 
 test("끝 상태: 등록 · 학습 결과 등록은 성공이면 등록 결과 주소(판 번호), 실패면 서비스 문구 · 주소 없음 / 학습 잡 열쇠 · 제목 · 주소는 엔진 목록의 줄과 같다", () => {
-  expect(settleRegister("m", { ok: true, data: registered })).toEqual({ status: "completed", title: "m · 판 22", href: "/register/result/22" })
+  expect(settleRegister("m", { ok: true, data: registered })).toEqual({ status: "completed", title: "m · 버전 22", href: "/register/result/22" })
   expect(settleRegister("m", err)).toEqual({ status: "failed", title: "m · 서버에 연결하지 못했습니다." })
   expect(settleTrainRegister("t", { ok: true, data: { ai_model_version_id: 9, state: "created" } as RegisteredTrain })).toMatchObject({ status: "completed", href: "/register/result/9" })
   expect(settleTrainRegister("t", err).href).toBeUndefined()
   expect(registrationResultHref(7)).toBe("/register/result/7")
-  expect([trainRunActivityId(5), trainRunTitle(3, 5), trainRunTitle(null, 5), trainRunHref(5)]).toEqual(["train-5", "학습 · 판 3 · 작업 5", "학습 · 작업 5", "/training/runs/5"])
+  expect([trainRunActivityId(5), trainRunTitle(3, 5), trainRunTitle(null, 5), trainRunHref(5)]).toEqual(["train-5", "학습 · 버전 3 · 작업 5", "학습 · 작업 5", "/training/runs/5"])
   expect(requestActivityId("upload", 36, "x")).toBe("upload-10-x")
 })
 

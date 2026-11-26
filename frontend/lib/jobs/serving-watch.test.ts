@@ -8,7 +8,7 @@ const status = (state: string, desired = "on", error_code: string | null = null)
   status: 200,
   data: { ai_model_version_id: 2, prepare: null, serving: { state, desired_state: desired, changed_at: null, error_code } },
 })
-const target = { versionId: 2, modelId: "predictive-maintenance", title: "예지 보전 · 판 2", startedAt: 1000 }
+const target = { versionId: 2, modelId: "predictive-maintenance", title: "예지 보전 · 버전 2", startedAt: 1000 }
 
 function setup(opts: { reads: DeResult<ModelVersionStatus>[]; now?: () => number; hold?: (v: number) => { pending: boolean; failed: string | null }; maxWaitMs?: number }) {
   const store = new Map<string, string>()
@@ -32,7 +32,7 @@ test("지켜보기 시작: 진행 중 활동(종류 serving · 모델 화면 주
   const { w, seen, store } = setup({ reads: [status("waking")] })
   expect(w.watch(target)).toBe(true)
   expect(w.watch({ ...target, startedAt: 9999 })).toBe(false)
-  expect(seen).toEqual([{ id: "serving-2", type: "serving", status: "running", title: "예지 보전 · 판 2", href: "/models/predictive-maintenance/deploy", startedAt: 1000 }])
+  expect(seen).toEqual([{ id: "serving-2", type: "serving", status: "running", title: "예지 보전 · 버전 2", href: "/models/predictive-maintenance/deploy", startedAt: 1000 }])
   expect(JSON.parse(store.get(SERVING_WATCH_KEY) ?? "[]")).toEqual([target])
 })
 
@@ -47,7 +47,7 @@ test("화면이 없어도 계속 읽는다: waking 인 동안은 읽기만 쌓�
   await w.tick()
   expect(states).toEqual(["waking", "waking", "on"])
   expect(seen).toHaveLength(2)
-  expect(seen[1]).toMatchObject({ id: "serving-2", status: "completed", title: "예지 보전 · 판 2", at: 2000, startedAt: 1000 })
+  expect(seen[1]).toMatchObject({ id: "serving-2", status: "completed", title: "예지 보전 · 버전 2", at: 2000, startedAt: 1000 })
   expect(w.has(2)).toBe(false)
   expect(JSON.parse(store.get(SERVING_WATCH_KEY) ?? "null")).toEqual([])
   await w.tick() // 끝난 판은 더 읽지 않는다
@@ -63,24 +63,24 @@ test("on 이 되어도 같은 판의 작은 추론이 나가는 중이면 끝내
   expect(seen.map((a) => a.status)).toEqual(["running"])
   hold = { pending: false, failed: "입력이 맞지 않습니다" }
   await w.tick()
-  expect(seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 판 2 · 추론을 보내지 못했습니다: 입력이 맞지 않습니다" })
+  expect(seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 버전 2 · 추론을 보내지 못했습니다: 입력이 맞지 않습니다" })
 })
 
 test("끝나는 길: failed · 판 없음(404) · 시간 넘김은 failed, 꺼짐은 켤 뜻이 없을 때만 canceled(켤 뜻이 있으면 계속 지켜본다)", async () => {
   const a = setup({ reads: [status("failed", "on", "model.load_failed")] })
   a.w.watch(target)
   await a.w.tick()
-  expect(a.seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 판 2 · 켜지지 않았습니다(model.load_failed)" })
+  expect(a.seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 버전 2 · 켜지지 않았습니다(model.load_failed)" })
 
   const b = setup({ reads: [{ kind: "error", status: 404, code: "model_version.not_found", message: "", retryable: false, deMessage: null }] })
   b.w.watch(target)
   await b.w.tick()
-  expect(b.seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 판 2 · 판을 찾지 못했습니다" })
+  expect(b.seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 버전 2 · 버전을 찾지 못했습니다" })
 
   const c = setup({ reads: [status("waking")], now: () => 1000 + 600_000, maxWaitMs: 600_000 })
   c.w.watch(target)
   await c.w.tick()
-  expect(c.seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 판 2 · 600초를 기다려도 켜지지 않았습니다" })
+  expect(c.seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 버전 2 · 600초를 기다려도 켜지지 않았습니다" })
 
   const d = setup({ reads: [status("off", "on")] })
   d.w.watch(target)

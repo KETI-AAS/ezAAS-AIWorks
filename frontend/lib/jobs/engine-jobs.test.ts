@@ -26,21 +26,21 @@ test("열쇠에 종류가 들어가 번호가 같아도 겹치지 않고, 추론
   expect(toEngineJobInput(job({ job_id: 7, kind: "train" }), false, NOW)?.id).toBe("train-7")
 })
 
-test("링크: 추론은 그 판의 추론 화면에 잡을 달고, 학습은 학습 잡 화면, 올리기 검사는 그 판 화면", () => {
+test("링크: 추론은 그 판의 추론 화면에 잡을 달고, 학습은 학습 잡 화면, 올리기 검사는 그 버전의 등록 결과 화면", () => {
   expect(hrefOfEngineJob({ kind: "inference", job_id: 12, ai_model_version_id: 3 })).toBe("/models/reg-3/deploy?job=12")
   expect(hrefOfEngineJob({ kind: "train", job_id: 5, ai_model_version_id: 3 })).toBe("/training/runs/5")
-  expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: 4 })).toBe("/models/reg-4/deploy")
+  expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: 4 })).toBe("/register/result/4")
 })
 
-test("링크: 판 번호가 없으면 지어내지 않는다(추론은 없음, 올리기 검사는 목록)", () => {
+test("링크: 버전 번호가 없으면 지어내지 않는다(추론은 없음, 올리기 검사는 목록)", () => {
   expect(hrefOfEngineJob({ kind: "inference", job_id: 12, ai_model_version_id: null })).toBeNull()
   expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: null })).toBe("/models")
   expect(hrefOfEngineJob({ kind: "other", job_id: 9, ai_model_version_id: 1 })).toBeNull()
 })
 
 test("제목은 엔진이 준 값만 쓴다: 대기 순번 · 처리한 줄", () => {
-  expect(titleOfEngineJob(job({ job_id: 11, status: "queued", queue_position: 2 }))).toBe("추론 · 판 3 · 작업 11 · 대기 약 2번째")
-  expect(titleOfEngineJob(job({ job_id: 12, kind: "train", status: "running", processed: 3, total: 10 }))).toBe("학습 · 판 3 · 작업 12 · 3 / 10")
+  expect(titleOfEngineJob(job({ job_id: 11, status: "queued", queue_position: 2 }))).toBe("추론 · 버전 3 · 작업 11 · 대기 약 2번째")
+  expect(titleOfEngineJob(job({ job_id: 12, kind: "train", status: "running", processed: 3, total: 10 }))).toBe("학습 · 버전 3 · 작업 12 · 3 / 10")
   expect(titleOfEngineJob(job({ job_id: 13, kind: "prep", status: "failed", ai_model_version_id: null }))).toBe("올리기 검사 · 작업 13")
 })
 

@@ -93,7 +93,7 @@ export function InferenceWorkbench({
 
   const sourceText =
     contract?.source === "engine"
-      ? `입력 정보 출처: AI 엔진 서빙 명세 · 판 ${contract.versionId} · 출처 ${contract.provenance ?? "모름"}`
+      ? `입력 정보 출처: AI 엔진 서빙 명세 · 버전 ${contract.versionId} · 출처 ${contract.provenance ?? "모름"}`
       : "입력 정보 출처: 개발 시드(AAS 파일)"
 
   const header = (

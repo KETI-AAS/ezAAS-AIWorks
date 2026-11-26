@@ -15,3 +15,20 @@ export type SampleRows = {
   wrongType?: string[]
   unavailable?: string
 }
+
+// 엇갈림 글의 낱말. 예시 자료 CSV 는 열, 모델에 딸린 예시 입력은 칸.
+const MISMATCH_WORDS = {
+  sample: { missing: "예시 자료의 열이 모델이 받는 입력과 다릅니다 — 없는 열", wrongType: "예시 자료의 값 형식이 모델이 받는 입력과 다릅니다 — 칸" },
+  reference: { missing: "예시 입력의 칸이 모델이 받는 입력과 다릅니다 — 없는 칸", wrongType: "예시 입력의 값 형식이 모델이 받는 입력과 다릅니다 — 칸" },
+} as const
+
+// 견본이 명세와 다르다는 알림 글. 다르지 않으면 null.
+// 예시 자료를 숨긴 판(showSamples 꺼짐)에서는 개발 견본 CSV(origin sample)와 비교한 글을 그리지 않는다 — 보이지 않는 예시와의 어긋남을 빨간 글로 알릴 까닭이 없다.
+// 묶음 안 기준 입력(origin reference)은 그 모델의 진짜 자료라 숨김과 상관없이 그대로 보인다.
+export function sampleMismatchText(rows: SampleRows, showSamples: boolean): string | null {
+  if (rows.origin === "sample" && !showSamples) return null
+  const words = MISMATCH_WORDS[rows.origin]
+  if (rows.missing) return `${words.missing}: ${rows.missing.join(", ")}`
+  if (rows.wrongType) return `${words.wrongType}: ${rows.wrongType.join(", ")}`
+  return null
+}

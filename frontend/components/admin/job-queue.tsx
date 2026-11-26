@@ -12,25 +12,17 @@ import {
   type JobListItem,
 } from "@/lib/de/client"
 import { successSuffix } from "@/lib/inference/provenance"
+import { isReviewRow, rowStatusLabel, statusLabel } from "@/lib/jobs/queue-view"
 import { cn } from "@/lib/utils"
 
 const PAGE = 50
 const REFRESH_MS = 5000
 
 const KIND_LABEL: Record<string, string> = { prep: "모델 등록 검사", inference: "대량 추론", train: "학습" }
-const STATUS_LABEL: Record<string, string> = {
-  queued: "대기",
-  starting: "추론 준비 중",
-  running: "실행 중",
-  succeeded: "완료",
-  failed: "실패",
-  canceled: "취소됨",
-}
 // 계약 9장의 잡 상태 값. starting 은 큰 추론에만 있고 취소할 수 없다(409).
 const STATUS_FILTER = ["queued", "starting", "running", "succeeded", "failed", "canceled"]
 
 const kindLabel = (k: string) => KIND_LABEL[k] ?? k
-const statusLabel = (s: string) => STATUS_LABEL[s] ?? s
 
 function fmt(t: string | null): string {
   if (!t) return "-"
@@ -140,7 +132,7 @@ export function JobQueue() {
   }
 
   const counts: Record<string, number> = {}
-  for (const j of items) counts[j.status] = (counts[j.status] ?? 0) + 1
+  for (const j of items) counts[rowStatusLabel(j)] = (counts[rowStatusLabel(j)] ?? 0) + 1
 
   const select = "h-8 rounded-md border border-input bg-background px-2 text-sm"
 
@@ -173,7 +165,7 @@ export function JobQueue() {
         </div>
         {items.length > 0 && (
           <p data-testid="job-counts" className="text-xs text-muted-foreground">
-            불러온 {items.length}건 중: {Object.entries(counts).map(([s, n]) => `${statusLabel(s)} ${n}`).join(" · ")}
+            불러온 {items.length}건 중: {Object.entries(counts).map(([label, n]) => `${label} ${n}`).join(" · ")}
             {next ? " (더 있음)" : ""}
           </p>
         )}
@@ -207,20 +199,31 @@ export function JobQueue() {
             </thead>
             <tbody>
               {items.map((j) => {
-                const failed = j.status === "failed"
+                const review = isReviewRow(j)
+                const failed = j.status === "failed" && !review
                 const key = keyOf(j)
                 const requested = j.cancel_requested || sent.has(key)
                 return (
                   <tr
                     key={key}
                     data-testid={`job-row-${key}`}
-                    data-status={j.status}
-                    className={cn("border-b border-border/60 align-top last:border-0", failed && "bg-destructive/10")}
+                    data-status={review ? "needs_review" : j.status}
+                    className={cn(
+                      "border-b border-border/60 align-top last:border-0",
+                      failed && "bg-destructive/10",
+                      review && "bg-[color:var(--reg-warn-bg)]",
+                    )}
                   >
                     <td className="px-3 py-2.5 font-mono">{j.job_id}</td>
                     <td className="whitespace-nowrap px-3 py-2.5">{kindLabel(j.kind)}</td>
-                    <td className={cn("whitespace-nowrap px-3 py-2.5", failed && "font-semibold text-destructive")}>
-                      {statusLabel(j.status)}
+                    <td
+                      className={cn(
+                        "whitespace-nowrap px-3 py-2.5",
+                        failed && "font-semibold text-destructive",
+                        review && "font-semibold text-[color:var(--reg-warn-fg)]",
+                      )}
+                    >
+                      {rowStatusLabel(j)}
                       {j.status === "succeeded" && successSuffix(j.provenance) ? ` · ${successSuffix(j.provenance)}` : null}
                       {j.queue_position != null && (
                         <div className="text-xs font-normal text-muted-foreground">대기 약 {j.queue_position}번째</div>
@@ -235,7 +238,7 @@ export function JobQueue() {
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.created_at)}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.started_at)}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.finished_at)}</td>
-                    <td className="max-w-64 px-3 py-2.5 text-destructive">
+                    <td className={cn("max-w-64 px-3 py-2.5", review ? "text-[color:var(--reg-warn-fg)]" : "text-destructive")}>
                       {j.error ? (
                         <>
                           {j.error.message}

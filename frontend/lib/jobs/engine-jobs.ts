@@ -2,6 +2,7 @@
 // 엔진 잡 종류: prep(올리기 검사) · train(학습) · inference(추론). 번호는 종류마다 1부터라 항목 열쇠에 종류를 넣는다.
 import type { JobListItem } from "@/lib/de/client"
 import type { JobStatus, JobType } from "@/lib/background-jobs"
+import { isNeedsReviewJob } from "@/lib/register/prep-job-view"
 
 export type EngineJobInput = {
   id: string
@@ -38,6 +39,13 @@ export function statusOfEngine(status: string): JobStatus | null {
   }
 }
 
+// 한 줄의 종 상태. 엔진 상태 그대로이되, 올리기 검사가 사람이 볼 차례(failed · prep.needs_review)로 끝났으면 「확인 필요」 다.
+// 종 · 끝 알림 · 관리 작업 큐가 같은 말을 쓰도록 이 함수 하나만 거친다.
+export function statusOfItem(item: Pick<JobListItem, "kind" | "status" | "error">): JobStatus | null {
+  if (item.kind === "prep" && isNeedsReviewJob(item)) return "needs_review"
+  return statusOfEngine(item.status)
+}
+
 // 종에 올릴 항목 열쇠. 추론은 큰 추론 추적이 쓰는 열쇠(inference-<번호>)와 같아 한 줄로 합쳐진다.
 export function engineJobKey(item: Pick<JobListItem, "kind" | "job_id">): string {
   return `${item.kind}-${item.job_id}`
@@ -46,7 +54,7 @@ export function engineJobKey(item: Pick<JobListItem, "kind" | "job_id">): string
 // 잡마다 진짜 화면으로 가는 링크. 가리킬 곳을 모르면 null(링크를 지어내지 않는다).
 //  - 추론: 그 판의 추론 화면에서 그 잡을 다시 붙는다(/models/reg-<판>/deploy?job=<번호>).
 //  - 학습: 학습 잡 화면(/training/runs/<번호>).
-//  - 올리기 검사: 그 판의 추론 화면(검사가 끝나면 서빙으로 이어지는 곳). 판 번호가 없으면 모델 목록.
+//  - 올리기 검사: 그 버전의 등록 결과 화면(/register/result/<번호> — 실패 · 확인 필요로 끝난 버전도 막히지 않는다). 번호가 없으면 모델 목록.
 export function hrefOfEngineJob(item: Pick<JobListItem, "kind" | "job_id" | "ai_model_version_id">): string | null {
   const version = item.ai_model_version_id
   const hasVersion = typeof version === "number" && Number.isInteger(version) && version > 0
@@ -56,7 +64,7 @@ export function hrefOfEngineJob(item: Pick<JobListItem, "kind" | "job_id" | "ai_
     case "train":
       return `/training/runs/${item.job_id}`
     case "prep":
-      return hasVersion ? `/models/reg-${version}/deploy` : "/models"
+      return hasVersion ? `/register/result/${version}` : "/models"
     default:
       return null
   }
@@ -64,10 +72,10 @@ export function hrefOfEngineJob(item: Pick<JobListItem, "kind" | "job_id" | "ai_
 
 const WORD: Record<string, string> = { prep: "올리기 검사", train: "학습", inference: "추론" }
 
-// 한 줄 제목: 「종류 · 판 N · 작업 M」 + 진행 중이면 대기 순번 · 처리한 줄. 엔진이 준 값만 쓴다.
+// 한 줄 제목: 「종류 · 버전 N · 작업 M」 + 진행 중이면 대기 순번 · 처리한 줄. 엔진이 준 값만 쓴다.
 export function titleOfEngineJob(item: JobListItem): string {
   const parts = [WORD[item.kind] ?? item.kind]
-  if (typeof item.ai_model_version_id === "number") parts.push(`판 ${item.ai_model_version_id}`)
+  if (typeof item.ai_model_version_id === "number") parts.push(`버전 ${item.ai_model_version_id}`)
   parts.push(`작업 ${item.job_id}`)
   if (item.status === "queued" && typeof item.queue_position === "number" && item.queue_position > 0) {
     parts.push(`대기 약 ${Math.round(item.queue_position)}번째`)
@@ -81,7 +89,7 @@ const isTerminal = (s: JobStatus) => s !== "running"
 
 // 이 줄을 종에 올릴지. 진행 중이면 항상, 끝난 잡은 최근 것만(이미 알고 있는 잡이면 시간과 상관없이).
 export function shouldShow(item: JobListItem, known: boolean, now: number): boolean {
-  const status = statusOfEngine(item.status)
+  const status = statusOfItem(item)
   if (status === null) return false
   if (!isTerminal(status) || known) return true
   const at = Date.parse(item.finished_at ?? item.created_at ?? "")
@@ -104,7 +112,7 @@ export function engineTimeOf(item: Pick<JobListItem, "status" | "created_at" | "
 // 엔진 잡 한 줄 → 종 항목. 올리지 않을 줄(모르는 종류 · 모르는 상태 · 오래된 끝난 잡)은 null.
 export function toEngineJobInput(item: JobListItem, known: boolean, now: number): EngineJobInput | null {
   const type = TYPE_OF[item.kind]
-  const status = statusOfEngine(item.status)
+  const status = statusOfItem(item)
   if (!type || status === null || !shouldShow(item, known, now)) return null
   const href = hrefOfEngineJob(item)
   const at = engineTimeOf(item)

@@ -1,4 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect as baseExpect, test, type Page } from "@playwright/test"
+
+// 기다림 한도만 넓힌다(기본 5초 → 15초). 엔진 · 학습을 띄운 무거운 화면에서는 종 안의 첫 그림이 5초를 가끔 넘겼다 —
+// 코드가 느린 것이 아니라 화면 첫 그림이 늦은 것이라 단언은 그대로 두고 기다림 한도만 맞춘다.
+const expect = baseExpect.configure({ timeout: 15_000 })
 
 // 개발 서버(또는 next start)만 필요하다. 엔진 잡 목록(/api/admin/jobs)은 모두 page.route 로 흉내 낸다(가짜 응답).
 const job = (o: Record<string, unknown>) => ({
@@ -36,7 +40,7 @@ test("종이 엔진 잡 셋(올리기 검사 · 학습 · 추론)을 함께 보�
   await expect(prep).toContainText("올리기 검사 진행 중")
   await expect(inference).toHaveAttribute("href", "/models/reg-3/deploy?job=12")
   await expect(train).toHaveAttribute("href", "/training/runs/5")
-  await expect(prep).toHaveAttribute("href", "/models/reg-4/deploy")
+  await expect(prep).toHaveAttribute("href", "/register/result/4")
   await expect(page.getByTestId("engine-jobs-error")).toHaveCount(0)
   await page.screenshot({ path: "test-results/jobs-bell-셋.png" })
 })

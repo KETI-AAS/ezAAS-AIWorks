@@ -8,6 +8,10 @@ export const NEEDS_REVIEW_CODE = "prep.needs_review"
 const JOB_WORD: Record<string, string> = { queued: "기다리는 중", running: "추론 준비 검사 중", succeeded: "완료", failed: "실패" }
 const JOB_TONE: Record<string, PrepTone> = { queued: "wait", running: "run", succeeded: "ok", failed: "err" }
 
+/** 엔진 잡 한 줄이 「사람이 볼 차례」 인가: 상태 failed 이고 오류 코드가 prep.needs_review. 화면마다 같은 말을 쓰도록 이 한 곳에서 가른다. */
+export const isNeedsReviewJob = (job: { status: string; error?: { code?: string } | null } | null | undefined): boolean =>
+  !!job && job.status === "failed" && job.error?.code === NEEDS_REVIEW_CODE
+
 export type PrepJobLike = { status: string; error?: { code?: string; message?: string } | null }
 
 export type PrepJobView = {
@@ -28,12 +32,13 @@ export function reviewReason(message: string | undefined): string {
 
 export function prepJobView(job: PrepJobLike | null | undefined): PrepJobView {
   if (!job) return { word: "기다리는 중", tone: "wait", needsReview: false, detail: null }
-  if (job.status === "failed" && job.error?.code === NEEDS_REVIEW_CODE) {
+  if (isNeedsReviewJob(job)) {
+    const error = job.error as { message?: string }
     return {
       word: "확인 필요",
       tone: "warn",
       needsReview: true,
-      detail: `확인 필요 — ${reviewReason(job.error.message)}이 있어 관리자가 확인합니다 (${NEEDS_REVIEW_CODE})`,
+      detail: `확인 필요 — ${reviewReason(error.message)}이 있어 관리자가 확인합니다 (${NEEDS_REVIEW_CODE})`,
     }
   }
   const word = JOB_WORD[job.status] ?? job.status

@@ -6,7 +6,8 @@ import { Suspense, use } from "react"
 import { Button } from "@/components/ui/button"
 import type { InputField } from "@/lib/inference/contract"
 import { emptyRow, type TextRow } from "@/lib/inference/row-text"
-import type { SampleRows } from "@/lib/inference/sample-notes"
+import { sampleMismatchText, type SampleRows } from "@/lib/inference/sample-notes"
+import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
 
 type SlotProps = {
   sampleRows: Promise<SampleRows | null>
@@ -14,12 +15,6 @@ type SlotProps = {
   disabled?: boolean
   onRowsChange: (rows: TextRow[]) => void
 }
-
-// 엇갈림 글의 낱말. 예시 자료 CSV 는 열, 모델에 딸린 예시 입력은 칸.
-const WORDS = {
-  sample: { missing: "예시 자료의 열이 모델이 받는 입력과 다릅니다 — 없는 열", wrongType: "예시 자료의 값 형식이 모델이 받는 입력과 다릅니다 — 칸" },
-  reference: { missing: "예시 입력의 칸이 모델이 받는 입력과 다릅니다 — 없는 칸", wrongType: "예시 입력의 값 형식이 모델이 받는 입력과 다릅니다 — 칸" },
-} as const
 
 const loadLabel = (
   <>
@@ -44,7 +39,6 @@ function SampleLoading() {
 
 // 테스트 데이터 불러오기 단추 자리. 견본이 없거나 명세와 다르면 단추 대신 까닭을 보인다.
 function SampleHead({ sampleRows, inputs, disabled, onRowsChange }: Omit<SlotProps, "sampleRows"> & { sampleRows: SampleRows }) {
-  const words = WORDS[sampleRows.origin]
   const load = (
     <Button
       variant="outline"
@@ -66,11 +60,10 @@ function SampleHead({ sampleRows, inputs, disabled, onRowsChange }: Omit<SlotPro
       </>
     )
   }
-  const mismatch = sampleRows.missing
-    ? `${words.missing}: ${sampleRows.missing.join(", ")}`
-    : sampleRows.wrongType
-      ? `${words.wrongType}: ${sampleRows.wrongType.join(", ")}`
-      : null
+  const hasMismatch = sampleRows.missing !== undefined || sampleRows.wrongType !== undefined
+  const mismatch = sampleMismatchText(sampleRows, SHOW_SAMPLE_DATA)
+  // 어긋난 개발 견본은 단추도 알림도 없다(예시를 숨긴 판). 어긋나지 않았다면 늘 그렇듯 단추를 보인다.
+  if (hasMismatch && !mismatch) return null
   if (mismatch) {
     return (
       <span className="text-xs text-destructive" data-testid="sample-mismatch">
