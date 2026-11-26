@@ -7,7 +7,7 @@ import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { runningOf } from "@/lib/jobs/activity-store"
-import { leavePrompt, pathOf, shouldGuardClick, type LeavePrompt } from "@/lib/jobs/leave-guard"
+import { leavePrompt, navigatePrompt, pathOf, shouldGuardClick, type LeavePrompt } from "@/lib/jobs/leave-guard"
 
 // 진행 중인 일이 있을 때만 떠나기를 알린다.
 //  - 새로고침 · 탭 닫기: 브라우저의 beforeunload 경고(글은 브라우저가 정한다).
@@ -16,7 +16,9 @@ import { leavePrompt, pathOf, shouldGuardClick, type LeavePrompt } from "@/lib/j
 export function LeaveGuard() {
   const { jobs } = useBackgroundJobs()
   const router = useRouter()
-  const prompt = leavePrompt(runningOf(jobs))
+  const running = runningOf(jobs)
+  const guarding = leavePrompt(running) !== null // 새로고침 · 탭 닫기는 진행 중인 일이 있으면 언제나 브라우저 경고
+  const prompt = navigatePrompt(running) // 앱 안 이동 확인 대화의 글
   const promptRef = useRef(prompt)
   // 대화가 열린 순간의 글을 붙들어 둔다(그 사이 일이 끝나도 글이 흔들리지 않게).
   const [pending, setPending] = useState<{ href: string; prompt: LeavePrompt; open: boolean } | null>(null)
@@ -25,7 +27,6 @@ export function LeaveGuard() {
     promptRef.current = prompt
   }, [prompt])
 
-  const guarding = prompt !== null
   useEffect(() => {
     if (!guarding) return
     const onBeforeUnload = (e: BeforeUnloadEvent) => {

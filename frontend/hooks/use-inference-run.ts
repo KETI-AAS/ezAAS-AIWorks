@@ -20,6 +20,7 @@ import { readJobParams, writeJobParams } from "@/lib/inference/job-url"
 import { weakestProvenance, type Provenance } from "@/lib/inference/provenance"
 import { INITIAL, isTerminalStatus, reduce, shownDuration, type JobInfo, type ResultKind } from "@/lib/inference/run-machine"
 import { createSettleGate } from "@/lib/inference/settle-gate"
+import { inferenceScreenHref, requestActivityId, settleUpload, type TrackSpec } from "@/lib/jobs/request-activity"
 import { FILE_ROUTE_MISSING, type SmallRun, type SmallRuns } from "@/lib/inference/small-run"
 
 // 이 탭에서 끝난 실행. 이력 경로를 DE 가 아직 주지 않을 때만 이력 탭이 쓴다.
@@ -81,6 +82,8 @@ export type HeldRuns = {
   modelId: string | number
   title: string
   onAdopt?: (rows: Record<string, unknown>[]) => void
+  /** 파일을 올리는 동안을 공급자 활동으로 올린다(위 띠 칩 · 떠나기 경고 「끊깁니다」). 없으면 올리기만 한다. */
+  track?: <T,>(spec: TrackSpec<T>) => Promise<T>
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -228,6 +231,22 @@ export function useInferenceRun(
     [attempt],
   )
 
+  // 입력 파일 올리기. 올리는 동안은 공급자 활동(종류 upload)이라 칩에 남고, 새로고침 · 탭 닫기가 끊는다(breaksOnLeave).
+  // 올리는 사이 이 화면을 떠났다면 다음 걸음은 나가지 않으므로 그 말을 끝 알림에 적는다.
+  const upload = useCallback((file: File) => {
+    const h = heldRef.current
+    if (!h.track) return uploadInputFile(file)
+    return h.track({
+      id: requestActivityId("upload", Date.now(), Math.random().toString(36).slice(2, 6)),
+      type: "upload",
+      title: file.name,
+      breaksOnLeave: true, // 새로고침 · 탭 닫기가 올리기를 끊는다
+      stopsOnNavigate: true, // 앱 안 이동은 올리기를 끊지 않지만 다음 걸음(추론 보내기)이 안 나간다
+      run: () => uploadInputFile(file),
+      settle: (r) => settleUpload(file.name, r, alive.current, inferenceScreenHref(h.modelId)),
+    })
+  }, [])
+
   // 파일 입력: 먼저 올려 저장 객체 번호를 받고, 그 번호로 predict-file 을 부른다. 올리지 못하면 거기서 멈추고 파일은 그대로 남는다.
   const runFile = useCallback(
     async (file: File, rows: Record<string, unknown>[]) => {
@@ -239,7 +258,7 @@ export function useInferenceRun(
       startRef.current = Date.now()
       setJobParam(null)
       dispatch({ type: "start", rows, now: startRef.current, upload: true })
-      const up = await uploadInputFile(file)
+      const up = await upload(file)
       if (!alive.current) return
       if (!up.ok) {
         dispatch({ type: "fail", notice: { code: up.code, message: up.message }, now: Date.now() })
@@ -249,7 +268,7 @@ export function useInferenceRun(
       dispatch({ type: "uploaded" })
       attempt()
     },
-    [attempt],
+    [attempt, upload],
   )
 
   // 표 파일 그대로 큰 추론: 올리고 → 잡으로 넣는다. 넣기는 다시 시도하지 않고 엔진 문구를 그대로 보인다.
@@ -265,7 +284,7 @@ export function useInferenceRun(
       startRef.current = Date.now()
       setJobParam(null)
       dispatch({ type: "start", rows, now: startRef.current, upload: true })
-      const up = await uploadInputFile(file)
+      const up = await upload(file)
       if (!alive.current) return
       if (!up.ok) {
         busy.current = false
@@ -282,7 +301,7 @@ export function useInferenceRun(
       else if (r.kind === "wait") dispatch({ type: "fail", notice: { code: r.code, message: r.message }, now: Date.now() })
       else dispatch({ type: "fail", notice: failNotice(r), now: Date.now() })
     },
-    [versionId, compositionId, acceptJob],
+    [versionId, compositionId, acceptJob, upload],
   )
 
   useEffect(() => {

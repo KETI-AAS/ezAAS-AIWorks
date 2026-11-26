@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 
 import type { BackgroundJob } from "@/lib/background-jobs"
-import { leavePrompt, pathOf, shouldGuardClick, type ClickFacts } from "@/lib/jobs/leave-guard"
+import { leavePrompt, navigatePrompt, pathOf, shouldGuardClick, type ClickFacts } from "@/lib/jobs/leave-guard"
 
 const job = (o: Partial<BackgroundJob>): BackgroundJob => ({ id: "train-1", type: "training", status: "running", title: "학습", updatedAt: 1, ...o })
 const click = (o: Partial<ClickFacts>): ClickFacts => ({
@@ -39,4 +39,16 @@ test("같은 화면의 쪽 · 검색 이동, 다른 출처, 깨진 주소는 가
   expect(shouldGuardClick(click({ href: "http://other.test/models" }))).toBe(false)
   expect(shouldGuardClick(click({ href: "not a url" }))).toBe(false)
   expect(pathOf("http://x.test/models/3?job=1#r")).toBe("/models/3?job=1#r")
+})
+
+test("앱 안 이동 대화: 새로고침이 끊는 일(등록 · 올리기)도 앱 안 이동에는 보통 글 — 이동하면 다음 걸음이 안 나가는 일이 섞일 때만 사실대로 세게 쓴다", () => {
+  expect(navigatePrompt([])).toBeNull()
+  const reg = navigatePrompt([job({ id: "r", type: "register", breaksOnLeave: true })])
+  expect(reg).toMatchObject({ severe: false, count: 1 })
+  expect(reg?.message).toBe("진행 중인 일 1 개 — 이동해도 계속 진행됩니다. 이동할까요?")
+  const up = navigatePrompt([job({}), job({ id: "u", type: "upload", breaksOnLeave: true, stopsOnNavigate: true })])
+  expect(up).toMatchObject({ severe: true, count: 2, title: "이동하면 추론은 다시 실행해야 합니다" })
+  expect(up?.message).toBe("올리는 중인 일 1 개 — 이동하면 올리기까지만 끝나고 추론은 다시 실행해야 합니다. 그래도 이동할까요?")
+  // 새로고침 · 탭 닫기 경고(leavePrompt 가 null 이 아닌 것)는 이 둘 모두에 그대로 켜진다
+  expect(leavePrompt([job({ id: "r", type: "register", breaksOnLeave: true })])).not.toBeNull()
 })
