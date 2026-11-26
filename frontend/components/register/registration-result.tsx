@@ -230,14 +230,24 @@ export function RegistrationResult({ result }: { result: Registered }) {
         })}
       />
 
-      <div>
+      <div className="flex flex-col gap-1.5">
+        {/* 판정이 ready 일 때만 주 단추 「추론해 보기」. 그 밖(검사 중 · 확인 필요 · 실패 · 판정 없음)은 같은 곳으로 가는 옅은 링크와 까닭 한 줄 — 리뷰 11-26 */}
         <Link
-          className="inline-flex h-11 items-center gap-2 rounded-[10px] border-[1.5px] border-primary bg-primary px-5 text-[15.5px] font-semibold text-primary-foreground"
+          className={
+            view?.state === "ready"
+              ? "inline-flex h-11 w-fit items-center gap-2 rounded-[10px] border-[1.5px] border-primary bg-primary px-5 text-[15.5px] font-semibold text-primary-foreground"
+              : "inline-flex h-11 w-fit items-center gap-2 rounded-[10px] border-[1.5px] border-border bg-background px-5 text-[15.5px] font-semibold text-foreground"
+          }
           href={`/models/reg-${versionId}/deploy`}
+          data-testid="result-infer-link"
+          data-ready={view?.state === "ready" ? "true" : "false"}
         >
-          추론해 보기
+          {view?.state === "ready" ? "추론해 보기" : "추론 화면 보기"}
           <ArrowRight className="size-[18px]" aria-hidden />
         </Link>
+        {view?.state !== "ready" && (
+          <p className="text-sm text-muted-foreground">추론 준비 판정이 ready 가 되면 추론할 수 있습니다.</p>
+        )}
       </div>
     </div>
   )

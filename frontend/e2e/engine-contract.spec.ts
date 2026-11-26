@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs"
+// 예시 갈래(sample-mismatch): 이 spec 은 NEXT_PUBLIC_REGISTRY_SHOW_SAMPLES 를 playwright 환경에서 읽는다 — 화면을 그 값으로 지었다면 **돌릴 때도 같은 변수**를 준다(리뷰 11-26).
 
 import { expect, test, type Page } from "@playwright/test"
 
