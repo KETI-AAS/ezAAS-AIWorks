@@ -57,13 +57,21 @@ describe("등록한 사람에게 보이는 글 한 함수", () => {
   })
 
   it("승인 + 판정 ready 아님(degraded · 판정 모름): 승인됨 — 빠진 정보가 있어 아직 추론 못 함", () => {
-    for (const state of ["degraded", "risk", "blocked", null, undefined]) {
+    for (const state of ["degraded", "blocked", null, undefined]) {
       expect(reviewNotice({ review: APPROVED, readinessState: state })).toEqual({
         phase: "approved_not_ready",
         tone: "warn",
         text: "승인됨 — 빠진 정보가 있어 아직 추론 못 함",
       })
     }
+  })
+
+  it("승인 + 판정 risk(엇갈림): 승인됨 — 엇갈린 정보가 있어 아직 추론 못 함(관제 11-26)", () => {
+    expect(reviewNotice({ review: APPROVED, readinessState: "risk" })).toEqual({
+      phase: "approved_not_ready",
+      tone: "warn",
+      text: "승인됨 — 엇갈린 정보가 있어 아직 추론 못 함",
+    })
   })
 
   it("거절: 관리자가 거절했습니다 — <까닭> · 빨강", () => {

@@ -84,7 +84,8 @@ export type ReviewNoticeInput = {
  * 확인 필요 판이 지금 어디까지 왔나와 그 글. 등록 결과 · 모델 상세 · 토스트 · 종이 모두 이 함수 하나를 거친다.
  *  - 결정 전: 확인 필요 — 관리자 승인이 필요한 파일이 있습니다 (이름)
  *  - 승인 + 판정 ready: 관리자가 승인했습니다 — 추론 가능
- *  - 승인 + 판정 ready 아님: 승인됨 — 빠진 정보가 있어 아직 추론 못 함
+ *  - 승인 + 판정 risk(엇갈림): 승인됨 — 엇갈린 정보가 있어 아직 추론 못 함(관제 11-26 17:0x)
+ *  - 승인 + 그 밖 ready 아님(degraded · 판정 모름 등): 승인됨 — 빠진 정보가 있어 아직 추론 못 함
  *  - 거절: 관리자가 거절했습니다 — 까닭
  */
 export function reviewNotice(i: ReviewNoticeInput): ReviewNotice {
@@ -96,7 +97,11 @@ export function reviewNotice(i: ReviewNoticeInput): ReviewNotice {
   if (r?.decision === "approved") {
     return i.readinessState === "ready"
       ? { phase: "approved", tone: "ok", text: "관리자가 승인했습니다 — 추론 가능" }
-      : { phase: "approved_not_ready", tone: "warn", text: "승인됨 — 빠진 정보가 있어 아직 추론 못 함" }
+      : {
+          phase: "approved_not_ready",
+          tone: "warn",
+          text: i.readinessState === "risk" ? "승인됨 — 엇갈린 정보가 있어 아직 추론 못 함" : "승인됨 — 빠진 정보가 있어 아직 추론 못 함",
+        }
   }
   return { phase: "pending", tone: "warn", text: `확인 필요 — 관리자 승인이 필요한 파일이 있습니다 (${suspectLabel(i.message)})` }
 }
