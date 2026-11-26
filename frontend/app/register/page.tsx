@@ -13,7 +13,7 @@ export default function RegisterPage() {
     <div className="flex flex-col">
       {/* Page header */}
       <section className="border-b border-border bg-muted/30 px-4 py-8 md:px-8 md:py-10">
-        <div className="mx-auto flex max-w-5xl flex-col gap-2">
+        <div className="mx-auto flex max-w-5xl xl:max-w-6xl flex-col gap-2">
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl xl:whitespace-nowrap">
             AI 자산 등록
           </h1>
@@ -24,7 +24,7 @@ export default function RegisterPage() {
       </section>
 
       {/* Workflow */}
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8 md:py-10">
+      <div className="mx-auto w-full max-w-5xl xl:max-w-6xl px-4 py-8 md:px-8 md:py-10">
         <RegisterWorkflow />
       </div>
     </div>
