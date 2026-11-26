@@ -26,7 +26,7 @@ export function taskOf(taskType: string | null): TaskType {
   return "기타"
 }
 
-const MODALITY: Record<string, DataType> = { tabular: "정형 데이터", image: "이미지", audio: "오디오", text: "텍스트", video: "비디오", timeseries: "시계열" }
+const MODALITY: Record<string, DataType> = { tabular: "정형 데이터", image: "이미지", audio: "오디오", text: "텍스트", video: "영상", timeseries: "시계열" }
 const FILE_FORMAT: Record<string, DataType> = { csv: "정형 데이터", parquet: "정형 데이터", json: "텍스트", txt: "텍스트", jpg: "이미지", png: "이미지" }
 // △ 서빙 명세의 modality · 파일 형식에서 유추. 둘 다 없으면 ▽ 「정형 데이터」(형이 꼭 한 값을 요구한다)
 const dataTypeOf = (modality: string | null, format: string | null): DataType =>

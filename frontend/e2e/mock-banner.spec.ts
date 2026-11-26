@@ -1,18 +1,18 @@
 import { expect, test } from "@playwright/test"
 
-// 샘플 값인 부분(견본 칸 · 소개 화면)은 사용자가 실제로 착각하지 않게 「대역」 표시가 있어야 하고, 그 표시는 범위만 말한다.
+// 샘플 값인 부분(견본 칸 · 소개 화면)은 사용자가 실제로 착각하지 않게 「예시」 표시가 있어야 하고, 그 표시는 범위만 말한다.
 // /training 소개 화면의 표시는 「시작부터는 실제 엔진」을 말한다 — 옛 문구 「학습은 돌지 않고」는 11-11 에 거짓이 되었다.
 for (const [path, word] of [
-  ["/training", "실제 엔진에서 학습이 돌고"],
-  ["/models", "견본(개발 시드) 모델"],
-  ["/models/predictive-maintenance", "견본(개발 시드) 모델"],
-  ["/datasets", "견본(개발 시드) 데이터셋"],
-  ["/pairs", "견본(개발 시드) 페어"],
+  ["/training", "실제 AI 엔진에서 학습이 돌고"],
+  ["/models", "아래 항목은 예시 자료입니다"],
+  ["/models/predictive-maintenance", "아래 항목은 예시 자료입니다"],
+  ["/datasets", "아래 항목은 예시 자료입니다"],
+  ["/pairs", "아래 항목은 예시 자료입니다"],
 ] as const) {
-  test(`샘플 부분이 있는 ${path} 에 대역 표시가 범위와 함께 있다`, async ({ page }) => {
+  test(`샘플 부분이 있는 ${path} 에 예시 표시가 범위와 함께 있다`, async ({ page }) => {
     await page.goto(path)
     const banner = page.getByTestId("mock-banner")
-    await expect(banner).toContainText("대역")
+    await expect(banner).toContainText("예시")
     await expect(banner).toContainText(word)
   })
 }

@@ -118,7 +118,7 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
     if (!alive.current) return
     if (end !== "succeeded") {
       setPhase("failed")
-      setMessage(end === "failed" ? "다시 준비가 실패했습니다 — 엔진의 판정을 아래에서 확인해 주세요." : "다시 준비가 오래 걸립니다 — 잠시 뒤 이 화면을 다시 열어 주세요.")
+      setMessage(end === "failed" ? "다시 준비가 실패했습니다 — AI 엔진의 판정을 아래에서 확인해 주세요." : "다시 준비가 오래 걸립니다 — 잠시 뒤 이 화면을 다시 열어 주세요.")
     } else {
       setPhase("idle")
     }
@@ -137,7 +137,7 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
     const end = await waitPrepared(p.data.job_id)
     if (!alive.current) return
     setPhase(end === "succeeded" ? "idle" : "failed")
-    if (end !== "succeeded") setMessage("다시 준비가 끝나지 않았습니다 — 엔진의 판정을 아래에서 확인해 주세요.")
+    if (end !== "succeeded") setMessage("다시 준비가 끝나지 않았습니다 — AI 엔진의 판정을 아래에서 확인해 주세요.")
     await load()
     router.refresh()
   }
@@ -152,20 +152,20 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
   return (
     <section
       data-testid="engine-conflict-panel"
-      aria-label="엔진이 찾은 어긋남"
+      aria-label="AI 엔진이 찾은 어긋남"
       className="rounded-3xl border border-border bg-card p-6 md:p-8"
     >
       <header className="flex flex-wrap items-center gap-3">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning/18 text-warning-foreground dark:text-warning">
           <ShieldAlert className="size-4" aria-hidden />
         </span>
-        <h2 className="text-lg font-semibold tracking-tight">{fixCount + lockedCount > 0 ? "엔진이 찾은 어긋남" : "직접 고친 칸"}</h2>
+        <h2 className="text-lg font-semibold tracking-tight">{fixCount + lockedCount > 0 ? "AI 엔진이 찾은 어긋남" : "직접 고친 칸"}</h2>
         {fixCount + lockedCount > 0 && (
           <span data-testid="conflict-count">
             <StatusTag tone="warning">{`어긋난 칸 ${fixCount + lockedCount}개`}</StatusTag>
           </span>
         )}
-        {verdict.kind === "plan" && <span className="text-sm text-muted-foreground">엔진 판정: {verdict.stateLabel}</span>}
+        {verdict.kind === "plan" && <span className="text-sm text-muted-foreground">AI 엔진 판정: {verdict.stateLabel}</span>}
       </header>
       {fixCount + lockedCount > 0 && (
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -196,7 +196,7 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
           {phase === "idle" && <span className="text-sm text-muted-foreground">저장하면 이 자리에서 곧바로 다시 준비합니다(보통 1 ~ 2분).</span>}
           {busy && (
             <span data-testid="conflict-progress" role="status">
-              <StatusTag tone="progress">{phase === "saving" ? "고친 값을 저장하는 중" : "다시 준비하는 중 — 엔진이 새 값으로 판정합니다"}</StatusTag>
+              <StatusTag tone="progress">{phase === "saving" ? "고친 값을 저장하는 중" : "다시 준비하는 중 — AI 엔진이 새 값으로 판정합니다"}</StatusTag>
             </span>
           )}
         </div>
@@ -280,7 +280,7 @@ function FixRow({
         <ArrowRight className="mt-6 hidden size-4 text-muted-foreground md:block" aria-hidden />
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">
-            고쳐 적을 값{item.actualText !== null && <span className="ml-2 font-normal">엔진이 본 값: {item.actualText}</span>}
+            고쳐 적을 값{item.actualText !== null && <span className="ml-2 font-normal">AI 엔진이 본 값: {item.actualText}</span>}
           </p>
           <div className="mt-1">
             <Editor item={item} draft={draft} disabled={disabled} onChange={onChange} />

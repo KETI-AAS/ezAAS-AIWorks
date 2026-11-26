@@ -55,7 +55,7 @@ export function TrainRunStatus({ jobId }: { jobId: number }) {
           <p>
             오류 코드 <code data-testid="train-failure-code">{failure.code ?? ""}</code>
           </p>
-          {failure.deMessage && <p className="text-muted-foreground">엔진 문구: {failure.deMessage}</p>}
+          {failure.deMessage && <p className="text-muted-foreground">AI 엔진 문구: {failure.deMessage}</p>}
         </div>
       )}
       {prov && (

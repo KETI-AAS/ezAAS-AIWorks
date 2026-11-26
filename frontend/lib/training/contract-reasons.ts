@@ -16,5 +16,5 @@ export const REASON_TEXT: Record<string, string> = {
 
 // 표에 없는 낱말도 낱말 자체는 화면이 그대로 보인다. 여기서는 뜻만 돌려준다.
 export function reasonText(word: string): string {
-  return Object.hasOwn(REASON_TEXT, word) ? REASON_TEXT[word] : "엔진이 준 이유 낱말입니다 — 뜻 표에 없습니다."
+  return Object.hasOwn(REASON_TEXT, word) ? REASON_TEXT[word] : "AI 엔진이 준 이유 낱말입니다 — 뜻 표에 없습니다."
 }

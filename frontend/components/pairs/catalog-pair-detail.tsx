@@ -60,7 +60,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
           dataset: { name: pair.dataset.name, totalSamples: pair.dataset.totalSamples, classCount: pair.dataset.classCount, fileType: pair.dataset.storage.fileType },
           model: { name: pair.model.name, framework: pair.model.framework, version: pair.model.version, task: pair.model.task },
         }}
-        primaryAction={label.kind === "ready" ? { label: "추론하기", icon: Rocket, href: `/models/${pair.model.id}/deploy`, newTab: true } : undefined}
+        primaryAction={label.kind === "ready" ? { label: "추론해 보기", icon: Rocket, href: `/models/${pair.model.id}/deploy`, newTab: true } : undefined}
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -71,7 +71,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
           <CardContent data-testid="pair-info">
             <InfoRow label="짝 번호" value={detail.aas_composition_id} />
             <InfoRow label="AAS 식별자" value={<span className="break-all font-mono text-xs">{detail.aas_identifier ?? "—"}</span>} />
-            <InfoRow label="AAS 판" value={detail.aas_version_label ?? "—"} />
+            <InfoRow label="AAS 버전" value={detail.aas_version_label ?? "—"} />
             <InfoRow label="만든 때" value={detail.created_at ? detail.created_at.slice(0, 10) : "—"} />
             <InfoRow label="공개 범위" value="—" />
             <InfoRow label="내려받기 · 즐겨찾기" value="—" />
@@ -94,7 +94,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
               />
             ) : (
               <p className="text-sm text-muted-foreground" data-testid="aas-missing">
-                AAS 없음 — 이 짝에는 저장된 AAS 가 없다{detail.environment_omitted === "too_large" ? "(너무 커서 싣지 않음)" : ""}
+                AAS 없음 — 이 짝에는 저장된 AAS 가 없습니다{detail.environment_omitted === "too_large" ? "(용량이 커서 표시하지 않습니다)" : ""}
               </p>
             )}
           </CardContent>
@@ -108,7 +108,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
             <InfoRow label="이름" value={model ? <Link className="underline" href={`/models/${modelEntryId(model.first_version_id)}`}>{model.name}</Link> : detail.model_name} />
             <InfoRow label="프레임워크" value={model?.framework ?? "—"} />
             <InfoRow label="알고리즘" value={<span className="break-all">{model?.algorithm ?? "—"}</span>} />
-            <InfoRow label="판" value={model ? `${model.version_count}개 · 마지막 ${model.latest_version?.version ?? "—"}` : "—"} />
+            <InfoRow label="버전" value={model ? `${model.version_count}개 · 마지막 ${model.latest_version?.version ?? "—"}` : "—"} />
             {metrics.length === 0 ? (
               <InfoRow label="성능" value="수치 없음" />
             ) : (
@@ -123,10 +123,10 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
           </CardHeader>
           <CardContent data-testid="pair-dataset">
             <InfoRow label="이름" value={dataset ? <Link className="underline" href={`/datasets/${datasetEntryId(dataset.ai_dataset_id)}`}>{dataset.name}</Link> : detail.dataset_name} />
-            <InfoRow label="판" value={dataset?.version?.version ?? "—"} />
+            <InfoRow label="버전" value={dataset?.version?.version ?? "—"} />
             <InfoRow label="건수 · 열" value={dataset && dataset.records !== null ? `${dataset.records.toLocaleString("ko-KR")}건 · ${dataset.columns ?? "—"}열` : "—"} />
-            <InfoRow label="목표 열" value={dataset?.target ?? "—"} />
-            <InfoRow label="라벨 클래스" value={dataset && dataset.label_classes.length ? dataset.label_classes.join(", ") : "—"} />
+            <InfoRow label="정답 열" value={dataset?.target ?? "—"} />
+            <InfoRow label="라벨" value={dataset && dataset.label_classes.length ? dataset.label_classes.join(", ") : "—"} />
             <InfoRow label="출처" value={<span className="break-all">{dataset?.source ?? "—"}</span>} />
           </CardContent>
         </Card>

@@ -85,7 +85,7 @@ export function originLine(args: { current: string; unchanged: boolean; from: st
   if (current.trim()) return "직접 입력"
   if (raw) {
     const text = raw.length > RAW_LIMIT ? `${raw.slice(0, RAW_LIMIT)}…` : raw
-    return `AAS 글: "${text}" — 엔진이 읽을 수 없는 꼴이라 직접 고르세요`
+    return `AAS 글: "${text}" — AI 엔진이 읽을 수 없는 꼴이라 직접 고르세요`
   }
   return emptyNote ?? null
 }

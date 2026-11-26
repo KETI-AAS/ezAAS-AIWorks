@@ -27,12 +27,12 @@ export async function generateMetadata({
   const versionId = catalogModelVersion(id)
   if (versionId !== null) {
     const r = await getCatalogModel(versionId)
-    return r.kind === "ok" ? { title: `${r.data.name} · Model`, description: r.data.description ?? undefined } : { title: "Model" }
+    return r.kind === "ok" ? { title: `${r.data.name} · 모델`, description: r.data.description ?? undefined } : { title: "모델" }
   }
   const model = getModel(id)
-  if (!model) return { title: "Model Not Found" }
+  if (!model) return { title: "모델을 찾을 수 없습니다" }
   return {
-    title: `${model.name} · Model`,
+    title: `${model.name} · 모델`,
     description: model.description,
   }
 }
@@ -50,8 +50,8 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
   return (
     <DetailFrame kind="모델" name={model.name} withName={ds?.kind === "ok" ? ds.data.name : undefined} listHref="/models" next={nextFor(id, inference)}>
       <RealRowNote>
-        등록 DB 의 값입니다. DB 에 없는 칸(개요 · 지원 환경 · 학습 결과 그래프 · 산업 · 내려받기 수 등)은 「—」 · 「수치 없음」으로 비워 둡니다.
-        {d.environment_omitted === "too_large" ? " AAS 가 너무 커서 싣지 않았습니다." : ""}
+        등록소에 있는 값입니다. 등록 때 받지 않은 항목(개요 · 지원 환경 · 학습 결과 그래프 · 산업 · 내려받기 수 등)은 「—」 · 「수치 없음」 으로 표시합니다.
+        {d.environment_omitted === "too_large" ? " AAS 용량이 커서 표시하지 않습니다." : ""}
       </RealRowNote>
       <ModelDetail
         model={model}

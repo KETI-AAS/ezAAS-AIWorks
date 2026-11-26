@@ -137,7 +137,7 @@ export function SplitFields({ form, set, errors, list }: WithList) {
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="seed" engine="split.random_seed" errorKey="seed" error={errors.seed} hint="비우면 엔진이 정합니다(null).">
+        <Field label="seed" engine="split.random_seed" errorKey="seed" error={errors.seed} hint="비우면 AI 엔진이 정합니다(null).">
           <Text id="train-seed" value={form.seed} onChange={(v) => set({ seed: v })} />
         </Field>
         <Field label="GPU 수" engine="requested_gpus" errorKey="gpus" error={errors.gpus}>

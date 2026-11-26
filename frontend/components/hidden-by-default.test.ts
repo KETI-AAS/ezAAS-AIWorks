@@ -1,0 +1,119 @@
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+// 「진짜만 보이고 죽은 단추는 숨김」(사람 11-25). 기본 판은 예시 카드 · 숫자 · 표와 눌러도 아무 일 없는 단추를 그리지 않고,
+// 표시값(lib/visibility.ts)을 켜면 그대로 되돌아온다. 값은 빌드 때 박히는 환경 변수라 모듈을 새로 불러와 본다.
+vi.mock("next/navigation", () => ({ usePathname: () => "/" }))
+vi.mock("@/components/admin/job-queue", () => ({ JobQueue: () => createElement("section", { "data-stub": "job-queue" }) }))
+vi.mock("@/components/pairs/pair-card", () => ({ PairCard: () => createElement("div", { "data-stub": "pair-card" }) }))
+vi.mock("@/components/registry/aas-actions", () => ({ AasActions: () => createElement("span") }))
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.resetModules()
+})
+
+async function load(showSamples: boolean, showInactive: boolean) {
+  vi.resetModules()
+  vi.stubEnv("NEXT_PUBLIC_REGISTRY_SHOW_SAMPLES", showSamples ? "1" : "")
+  vi.stubEnv("NEXT_PUBLIC_REGISTRY_SHOW_INACTIVE_ACTIONS", showInactive ? "1" : "")
+  const home = await import("@/components/home/home-explorer")
+  const admin = await import("@/components/admin/admin-dashboard")
+  const header = await import("@/components/registry/detail-header")
+  const flags = await import("@/lib/visibility")
+  return { home, admin, header, flags }
+}
+
+describe("표시값 기본", () => {
+  it("예시 자료도 죽은 단추도 기본은 꺼져 있다", async () => {
+    const { flags } = await load(false, false)
+    expect(flags.SHOW_SAMPLE_DATA).toBe(false)
+    expect(flags.SHOW_INACTIVE_ACTIONS).toBe(false)
+  })
+})
+
+describe("홈", () => {
+  it("꺼진 판: 숫자 카드 · 추천 카드 · 검색 칸이 없고 빈 상태 안내와 등록 · 찾아보기 링크가 있다", async () => {
+    const { home } = await load(false, false)
+    const html = renderToStaticMarkup(createElement(home.HomeExplorer))
+    expect(html).toContain("보여 드릴 데이터셋 + 모델이 아직 없습니다")
+    expect(html).toContain('href="/register"')
+    expect(html).toContain('href="/models"')
+    expect(html).not.toContain("제공 기관")
+    expect(html).not.toContain("내려받기 가능")
+    expect(html).not.toContain('data-stub="pair-card"')
+    expect(html).not.toContain("placeholder=")
+  })
+
+  it("켠 판: 숫자 카드 다섯 · 추천 카드 · Task 필터가 돌아온다", async () => {
+    const { home } = await load(true, false)
+    const html = renderToStaticMarkup(createElement(home.HomeExplorer))
+    expect(html).toContain("제공 기관")
+    expect(html).toContain("내려받기 가능")
+    expect(html).toContain('data-stub="pair-card"')
+    expect(html).not.toContain("AI Task")
+    expect(html).not.toContain("보여 드릴 데이터셋 + 모델이 아직 없습니다")
+  })
+})
+
+describe("관리", () => {
+  it("꺼진 판: 작업 큐만 남고 예시 숫자 카드 · AAS 표 · 등록 · 승인 · 삭제 단추가 없다", async () => {
+    const { admin } = await load(false, false)
+    const html = renderToStaticMarkup(createElement(admin.AdminDashboard))
+    expect(html).toContain('data-stub="job-queue"')
+    expect(html).not.toContain("AAS Management")
+    expect(html).not.toContain("Register AAS")
+    expect(html).not.toContain("Pending Review")
+  })
+
+  it("예시만 켠 판: 표는 보이되 등록 · 필터 단추와 줄 단추는 여전히 숨는다", async () => {
+    const { admin } = await load(true, false)
+    const html = renderToStaticMarkup(createElement(admin.AdminDashboard))
+    expect(html).toContain("AAS Management")
+    expect(html).not.toContain("Register AAS")
+    expect(html).not.toContain('aria-label="편집"')
+  })
+
+  it("둘 다 켠 판: 등록 단추와 줄 단추가 돌아온다", async () => {
+    const { admin } = await load(true, true)
+    const html = renderToStaticMarkup(createElement(admin.AdminDashboard))
+    expect(html).toContain("Register AAS")
+    expect(html).toContain('aria-label="편집"')
+  })
+})
+
+describe("상세 머리", () => {
+  const props = {
+    image: "/x.png",
+    imageAlt: "x",
+    title: "이름",
+    version: "v1",
+    breadcrumb: { label: "모델", href: "/models" },
+    tags: [],
+    badges: null,
+  }
+
+  it("꺼진 판: 즐겨찾기와 링크 없는 주 단추는 없고, 링크가 있거나 막힌 까닭이 있는 주 단추는 그대로 있다", async () => {
+    const { header } = await load(false, false)
+    const dead = renderToStaticMarkup(createElement(header.DetailHeader, { ...props, primaryAction: { label: "내려받기", icon: (() => null) as never } }))
+    expect(dead).not.toContain('aria-label="즐겨찾기"')
+    expect(dead).not.toContain("내려받기")
+    const live = renderToStaticMarkup(
+      createElement(header.DetailHeader, { ...props, primaryAction: { label: "추론하기", icon: (() => null) as never, href: "/models/x/deploy" } }),
+    )
+    expect(live).toContain("추론하기")
+    const blocked = renderToStaticMarkup(
+      createElement(header.DetailHeader, { ...props, primaryAction: { label: "추론하기", icon: (() => null) as never, disabled: true, disabledReason: "이 모델은 아직 추론할 수 없습니다" } }),
+    )
+    expect(blocked).toContain("추론하기")
+    expect(blocked).toContain("이 모델은 아직 추론할 수 없습니다")
+  })
+
+  it("켠 판: 즐겨찾기와 링크 없는 주 단추가 돌아온다", async () => {
+    const { header } = await load(false, true)
+    const html = renderToStaticMarkup(createElement(header.DetailHeader, { ...props, primaryAction: { label: "내려받기", icon: (() => null) as never } }))
+    expect(html).toContain('aria-label="즐겨찾기"')
+    expect(html).toContain("내려받기")
+  })
+})

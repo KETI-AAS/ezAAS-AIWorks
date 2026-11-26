@@ -42,8 +42,8 @@ test("계약이 읽히고 연결이 있어야 ready, 아니면 까닭을 준다"
   const { models: out } = await res.json()
   expect(out[a]).toEqual({ ready: true, reason: null })
   expect(out[b]).toEqual({ ready: false, reason: "AAS 에 추론 입력 정보가 없습니다 (빠진 항목 2개)" })
-  expect(out[c]).toEqual({ ready: false, reason: "DE 에 연결되지 않은 모델입니다" })
-  expect(out[d]).toEqual({ ready: false, reason: "엔진 서빙 명세로 추론할 수 없습니다 — 판정 degraded — 추론은 ready 만 받는다." })
+  expect(out[c]).toEqual({ ready: false, reason: "AI 엔진에 연결되지 않은 모델입니다" })
+  expect(out[d]).toEqual({ ready: false, reason: "AI 엔진 서빙 명세로 추론할 수 없습니다 — 판정 degraded — 추론은 ready 만 받는다." })
   expect(Object.keys(out)).toHaveLength(models.length)
 })
 
@@ -59,8 +59,8 @@ test("진짜 모델: 짝이 있으면 등록 행의 판으로 계약을 묻고, 
   const { models: out } = await (await GET(new Request("http://x/api/inference-readiness"))).json()
   expect(out["reg-55"]).toEqual({ ready: true, reason: null })
   expect(loadContract).toHaveBeenCalledWith(55)
-  expect(out["reg-66"]).toEqual({ ready: false, reason: "DE 에 연결되지 않은 모델입니다" }) // 등록 행이 없다
-  expect(out["reg-3"]).toEqual({ ready: false, reason: "DE 에 연결되지 않은 모델입니다" })
+  expect(out["reg-66"]).toEqual({ ready: false, reason: "AI 엔진에 연결되지 않은 모델입니다" }) // 등록 행이 없다
+  expect(out["reg-3"]).toEqual({ ready: false, reason: "AI 엔진에 연결되지 않은 모델입니다" })
   expect(getRegistration).not.toHaveBeenCalledWith(3) // 짝 없는 모델은 등록 서비스를 부르지 않는다
   expect(Object.keys(out)).toHaveLength(models.length + 3)
 })

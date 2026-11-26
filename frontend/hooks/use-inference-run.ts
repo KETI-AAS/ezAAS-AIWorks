@@ -278,7 +278,7 @@ export function useInferenceRun(
       if (!alive.current) return
       const data = r.kind === "ok" ? r.data : null
       if (r.kind === "ok" && r.status === 202 && data && typeof data.job_id === "number") acceptJob(data, data.job_id)
-      else if (r.kind === "ok") dispatch({ type: "fail", notice: { code: "relay.unexpected_body", message: "DE 의 답을 읽지 못했습니다." }, now: Date.now() })
+      else if (r.kind === "ok") dispatch({ type: "fail", notice: { code: "relay.unexpected_body", message: "AI 엔진의 답을 읽지 못했습니다." }, now: Date.now() })
       else if (r.kind === "wait") dispatch({ type: "fail", notice: { code: r.code, message: r.message }, now: Date.now() })
       else dispatch({ type: "fail", notice: failNotice(r), now: Date.now() })
     },
@@ -340,7 +340,7 @@ export function useInferenceRun(
           dispatch({ type: "done_loaded", predictions: body.data.predictions, provenance: body.data.provenance })
           return
         }
-        const why = body.kind === "ok" ? "본문이 파일로 저장돼 있다" : isNotServed(body) ? "DE 가 아직 결과 본문을 주지 않는다" : body.message
+        const why = body.kind === "ok" ? "본문이 파일로 저장돼 있다" : isNotServed(body) ? "AI 엔진이 아직 결과 본문을 주지 않는다" : body.message
         dispatch({
           type: "done_failed",
           message: `앞부분 결과를 읽지 못했습니다(${why}). 아래 줄은 입력 줄과 어긋날 수 있습니다.`,

@@ -57,11 +57,11 @@ export function DatasetCard({ dataset, index = 0, usedByCount }: { dataset: Data
             <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3 text-sm text-muted-foreground">
               <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                 <Images className="size-4 text-primary" />
-                {dataset.totalSamples} 샘플
+                {dataset.totalSamples}건
               </span>
               <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap">
                 <Boxes className="size-4" />
-                {usedBy}개 모델 연계
+                {usedBy}개 모델에 사용됨
               </span>
             </div>
           </CardContent>

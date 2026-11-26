@@ -126,7 +126,7 @@ test("큰 추론: 남은 시간은 셈한 값이라고 밝히고, 끝나면 결�
   const left = page.getByTestId("job-remaining")
   await expect(left).toContainText("남은 시간 약", { timeout: 15_000 })
   await expect(page.getByTestId("job-remaining-note")).toContainText("셈한 값")
-  await expect(page.getByTestId("job-remaining-note")).toContainText("DE 가 준 값이 아닙니다")
+  await expect(page.getByTestId("job-remaining-note")).toContainText("AI 엔진이 준 값이 아닙니다")
   await page.screenshot({ path: "test-results/wire-남은시간.png" })
 
   done = true

@@ -19,6 +19,14 @@ import {
 import { Button } from "@/components/ui/button"
 import type { VersionEntry } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
+import { SHOW_INACTIVE_ACTIONS } from "@/lib/visibility"
+
+// 눌러도 아무 일 없는 단추(링크 없고 막히지도 않은 주 단추 · 즐겨찾기)는 숨긴다 — lib/visibility.ts 의 SHOW_INACTIVE_ACTIONS 가 켜질 때까지.
+// 링크가 있거나 막힌 까닭을 보이는(disabled) 단추는 진짜라 그대로 둔다.
+function liveAction<T extends { href?: string; disabled?: boolean }>(action: T | undefined): T | undefined {
+  if (!action) return undefined
+  return action.href || action.disabled || SHOW_INACTIVE_ACTIONS ? action : undefined
+}
 
 type DetailHeaderProps = {
   layout?: "default" | "pair"
@@ -76,10 +84,11 @@ export function DetailHeader({
   tags,
   badges,
   stats,
-  primaryAction,
+  primaryAction: primaryActionProp,
   actions,
   pairInfo,
 }: DetailHeaderProps) {
+  const primaryAction = liveAction(primaryActionProp)
   const isPairLayout = layout === "pair"
   const [favorite, setFavorite] = useState(false)
   const [selectedVersion, setSelectedVersion] = useState(version)
@@ -121,7 +130,7 @@ export function DetailHeader({
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink render={<Link href="/" />}>Home</BreadcrumbLink>
+            <BreadcrumbLink render={<Link href="/" />}>홈</BreadcrumbLink>
           </BreadcrumbItem>
 
           <BreadcrumbSeparator />
@@ -216,6 +225,7 @@ export function DetailHeader({
           <div className="flex flex-wrap items-center justify-end gap-2">
             {actions}
 
+            {SHOW_INACTIVE_ACTIONS && (
             <Button
               variant="outline"
               size="icon"
@@ -239,6 +249,7 @@ export function DetailHeader({
                 )}
               />
             </Button>
+            )}
           </div>
 
           {/* 하단: 다운로드 수 / 즐겨찾기 수 / Deploy 한 줄 정렬 */}
@@ -351,7 +362,7 @@ function PairDetailHeader({
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink render={<Link href="/" />}>Home</BreadcrumbLink>
+            <BreadcrumbLink render={<Link href="/" />}>홈</BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
@@ -367,6 +378,7 @@ function PairDetailHeader({
       </Breadcrumb>
 
       <section className="relative overflow-hidden rounded-3xl border border-border bg-card p-5 ring-1 ring-foreground/5 md:p-7">
+        {SHOW_INACTIVE_ACTIONS && (
         <Button
           variant="outline"
           size="icon"
@@ -377,8 +389,9 @@ function PairDetailHeader({
         >
           <Star className={cn("size-4", favorite && "fill-amber-400 text-amber-400")} />
         </Button>
+        )}
 
-        <div className="grid gap-6 pr-0 md:grid-cols-[180px_minmax(0,1fr)] md:gap-8 md:pr-14">
+        <div className={cn("grid gap-6 pr-0 md:grid-cols-[180px_minmax(0,1fr)] md:gap-8", SHOW_INACTIVE_ACTIONS && "md:pr-14")}>
           <div className="relative aspect-square w-full max-w-[180px] overflow-hidden rounded-2xl bg-muted">
             <Image src={image || "/placeholder.svg"} alt={imageAlt} fill className="object-cover" sizes="180px" />
           </div>

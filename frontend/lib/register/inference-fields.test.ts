@@ -49,7 +49,7 @@ describe("추론 세 칸의 값 · 출처", () => {
   it("출처 줄: 가져옴 · 직접 입력 · 읽을 수 없는 AAS 글(60자까지)", () => {
     expect(originLine({ current: "tabular", unchanged: true, from: "Inputs / KindOfInput", raw: "tabular" })).toBe("AAS 에서 가져옴 · Inputs / KindOfInput")
     expect(originLine({ current: "y", unchanged: false, from: null, raw: "긴 글" })).toBe("직접 입력")
-    expect(originLine({ current: "", unchanged: false, from: null, raw: "가".repeat(70) })).toBe(`AAS 글: "${"가".repeat(60)}…" — 엔진이 읽을 수 없는 꼴이라 직접 고르세요`)
+    expect(originLine({ current: "", unchanged: false, from: null, raw: "가".repeat(70) })).toBe(`AAS 글: "${"가".repeat(60)}…" — AI 엔진이 읽을 수 없는 꼴이라 직접 고르세요`)
     expect(originLine({ current: "", unchanged: false, from: null, raw: null })).toBeNull()
   })
 })

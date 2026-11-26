@@ -37,12 +37,12 @@ function NavLink({ item, className }: { item: NavItem; className?: string }) {
 
 function Brand() {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="ezAAS Works 홈">
+    <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="AAS AIWorks 홈">
       <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
         <Layers className="size-[18px]" />
       </span>
       <span className="flex flex-col leading-tight">
-        <span className="text-[15px] font-bold tracking-tight">ezAAS Works</span>
+        <span className="text-[15px] font-bold tracking-tight">AAS AIWorks</span>
         <span className="hidden text-xs text-muted-foreground sm:block">AI 모델 탐색 플랫폼</span>
       </span>
     </Link>

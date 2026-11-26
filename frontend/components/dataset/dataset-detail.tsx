@@ -37,6 +37,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { getModelsByDataset, getTaskThumbnail, type Dataset, type Model } from "@/lib/registry-data"
+import { SHOW_INACTIVE_ACTIONS } from "@/lib/visibility"
 
 /** Parse a count string like "12,480" into a number. */
 function toNumber(value: string) {
@@ -127,7 +128,7 @@ export function DatasetDetail({
         title={dataset.name}
         version={dataset.version}
         versions={dataset.versions}
-        breadcrumb={{ label: "AI Dataset", href: "/datasets" }}
+        breadcrumb={{ label: "데이터셋", href: "/datasets" }}
         tags={dataset.tags}
         badges={
           <>
@@ -139,10 +140,11 @@ export function DatasetDetail({
           </>
         }
         stats={[
-          { label: "다운로드", value: real ? "—" : dataset.downloads.toLocaleString() },
+          { label: "내려받기", value: real ? "—" : dataset.downloads.toLocaleString() },
           { label: "즐겨찾기", value: real ? "—" : dataset.stars.toLocaleString() },
         ]}
-        primaryAction={{ label: "Download", icon: Cpu }}
+        // 내려받기는 아직 눌러도 아무 일이 없는 단추다 — 기능이 생기면 lib/visibility.ts 의 SHOW_INACTIVE_ACTIONS 로 다시 켠다
+        primaryAction={SHOW_INACTIVE_ACTIONS ? { label: "내려받기", icon: Cpu } : undefined}
         actions={
           !real ? (
             <AasActions
@@ -163,7 +165,7 @@ export function DatasetDetail({
               editable={false}
             />
           ) : (
-            <span className="text-sm text-muted-foreground" data-testid="aas-missing">AAS 없음 — 이 데이터셋은 짝 · AAS 가 등록되지 않았다</span>
+            <span className="text-sm text-muted-foreground" data-testid="aas-missing">AAS 없음 — 이 데이터셋은 짝 · AAS 가 등록되지 않았습니다</span>
           )
         }
       />
@@ -175,16 +177,16 @@ export function DatasetDetail({
               개요
             </TabsTrigger>
             <TabsTrigger value="source" className={triggerClass}>
-              데이터 출처
+              출처
             </TabsTrigger>
             <TabsTrigger value="quality" className={triggerClass}>
-              메타데이터 품질
+              데이터 품질
             </TabsTrigger>
             <TabsTrigger value="links" className={triggerClass}>
-              연계 정보
+              연결된 모델
             </TabsTrigger>
             <TabsTrigger value="versions" className={triggerClass}>
-              버전 히스토리
+              버전 기록
             </TabsTrigger>
           </TabsList>
         </div>
@@ -193,10 +195,10 @@ export function DatasetDetail({
         <TabsContent value="overview" className="flex flex-col gap-6">
           {/* Summary cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
-            <StatTile label="Task 유형" value={dataset.task} accent />
-            <StatTile label="라벨 수" value={dataset.classCount} suffix="종" />
-            <StatTile label="전체 샘플" value={dataset.totalSamples} />
-            <StatTile label="Train/Val/Test" value={splitLabel} />
+            <StatTile label="Task" value={dataset.task} accent />
+            <StatTile label="라벨 수" value={dataset.classCount} suffix="개" />
+            <StatTile label="전체 건수" value={dataset.totalSamples} />
+            <StatTile label="학습/검증/시험" value={splitLabel} />
             <StatTile label="저장 위치" value={dataset.storage.type} />
             <StatTile label="파일 형식" value={dataset.storage.fileType} />
           </div>
@@ -216,17 +218,17 @@ export function DatasetDetail({
                   <Separator />
                   <div>
                     <InfoRow
-                      label="Dataset URI"
+                      label="데이터셋 주소"
                       value={<span className="font-mono text-xs break-all">{dataset.storage.uri}</span>}
                     />
-                    <InfoRow label="데이터셋 이름" value={dataset.name} />
+                    <InfoRow label="이름" value={dataset.name} />
                     <InfoRow label="버전" value={dataset.version} />
                     <InfoRow label="Task" value={dataset.task} />
-                    <InfoRow label="생성일" value={dataset.createdAt} />
+                    <InfoRow label="만든 날" value={dataset.createdAt} />
                     <InfoRow label="라이선스" value={dataset.license} />
                     <InfoRow
-                      label="라벨링 여부 (Labeled)"
-                      value={<BoolBadge value={dataset.labeled} trueLabel="라벨 있음" falseLabel="라벨 없음" />}
+                      label="라벨 여부"
+                      value={<BoolBadge value={dataset.labeled} trueLabel="있음" falseLabel="없음" />}
                     />
                   </div>
                 </CardContent>
@@ -237,13 +239,13 @@ export function DatasetDetail({
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <HardDrive className="size-4 text-primary" />
-                    스토리지 정보
+                    저장 정보
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <InfoRow label="저장소 유형" value={dataset.storage.type} />
+                  <InfoRow label="저장 방식" value={dataset.storage.type} />
                   <InfoRow
-                    label="Base Path / URI"
+                    label="저장 경로"
                     value={<span className="font-mono text-xs break-all">{dataset.storage.basePath}</span>}
                   />
                   <InfoRow label="파일 형식" value={dataset.storage.fileType} />
@@ -270,7 +272,7 @@ export function DatasetDetail({
                         <p className="text-xl font-semibold tabular-nums">
                           {dataset.classCount}
                           <span className="ml-1 text-sm font-normal text-muted-foreground">
-                            종
+                            개
                           </span>
                         </p>
 
@@ -291,7 +293,7 @@ export function DatasetDetail({
                         </p>
 
                         <p className="mt-1 text-xs font-medium text-muted-foreground">
-                          총 데이터 개수
+                          전체 건수
                         </p>
                       </div>
                     </div>
@@ -300,7 +302,7 @@ export function DatasetDetail({
                   <Separator />
 
                   <div className="flex flex-1 flex-col gap-2">
-                    <span className="text-xs font-medium text-muted-foreground">클래스 분포</span>
+                    <span className="text-xs font-medium text-muted-foreground">라벨별 분포</span>
                     {dataset.distribution.length ? (
                       <DistributionChart
                         data={dataset.distribution}
@@ -310,7 +312,7 @@ export function DatasetDetail({
                       />
                     ) : (
                       <p className="text-sm text-muted-foreground" data-testid="no-distribution">
-                        {real && dataset.classCount > 0 ? `클래스 ${dataset.classCount}종(분포 수치 없음)` : "수치 없음"}
+                        {real && dataset.classCount > 0 ? `라벨 ${dataset.classCount}개(분포 수치 없음)` : "수치 없음"}
                       </p>
                     )}
                   </div>
@@ -324,16 +326,16 @@ export function DatasetDetail({
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Database className="size-4 text-primary" />
-                데이터셋 요약 (Dataset Summary)
+                데이터셋 요약
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                <StatTile label="전체 크기" value={totalText} suffix={totalText === "—" ? undefined : "개"} accent />
-                <StatTile label="Train" value={sizeText(trainSize)} suffix={real ? undefined : "개"} />
-                <StatTile label="Validation" value={sizeText(valSize)} suffix={real ? undefined : "개"} />
-                <StatTile label="Test" value={sizeText(testSize)} suffix={real ? undefined : "개"} />
-                <StatTile label="분할 비율" value={splitLabel} />
+                <StatTile label="전체 건수" value={totalText} suffix={totalText === "—" ? undefined : "개"} accent />
+                <StatTile label="학습" value={sizeText(trainSize)} suffix={real ? undefined : "개"} />
+                <StatTile label="검증" value={sizeText(valSize)} suffix={real ? undefined : "개"} />
+                <StatTile label="시험" value={sizeText(testSize)} suffix={real ? undefined : "개"} />
+                <StatTile label="나눈 비율" value={splitLabel} />
               </div>
               {/* Split ratio bar — 진짜 줄은 분할 칸이 없어 그리지 않는다 */}
               {!real && (
@@ -345,13 +347,13 @@ export function DatasetDetail({
                 </div>
                 <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2.5 rounded-full bg-chart-1" /> Train {trainPct}%
+                    <span className="size-2.5 rounded-full bg-chart-1" /> 학습 {trainPct}%
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2.5 rounded-full bg-chart-2" /> Validation {valPct}%
+                    <span className="size-2.5 rounded-full bg-chart-2" /> 검증 {valPct}%
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2.5 rounded-full bg-chart-4" /> Test {testPct}%
+                    <span className="size-2.5 rounded-full bg-chart-4" /> 시험 {testPct}%
                   </span>
                 </div>
               </div>
@@ -373,7 +375,7 @@ export function DatasetDetail({
               </CardHeader>
               <CardContent>
                 <InfoRow
-                  label="조직 (Organization)"
+                  label="조직"
                   value={
                     <span className="inline-flex items-center gap-1.5">
                       <Building2 className="size-3.5 text-muted-foreground" />
@@ -381,9 +383,9 @@ export function DatasetDetail({
                     </span>
                   }
                 />
-                <InfoRow label="부서 (Department)" value={dataset.traceability.department} />
+                <InfoRow label="부서" value={dataset.traceability.department} />
                 <InfoRow
-                  label="담당자 (Contact Person)"
+                  label="담당자"
                   value={
                     <span className="inline-flex items-center gap-1.5">
                       <User className="size-3.5 text-muted-foreground" />
@@ -392,7 +394,7 @@ export function DatasetDetail({
                   }
                 />
                 <InfoRow
-                  label="이메일 (Email)"
+                  label="이메일"
                   value={
                     <a
                       href={`mailto:${dataset.traceability.email}`}
@@ -416,7 +418,7 @@ export function DatasetDetail({
               </CardHeader>
               <CardContent>
                 <InfoRow
-                  label="수집 장치 (Data Collector)"
+                  label="수집 장치"
                   value={
                     <span className="inline-flex items-center gap-1.5">
                       <Camera className="size-3.5 text-muted-foreground" />
@@ -425,7 +427,7 @@ export function DatasetDetail({
                   }
                 />
                 <InfoRow
-                  label="수집 환경 (Collection Environment)"
+                  label="수집 환경"
                   value={
                     <span className="inline-flex items-center gap-1.5">
                       <MapPin className="size-3.5 text-muted-foreground" />
@@ -434,7 +436,7 @@ export function DatasetDetail({
                   }
                 />
                 <InfoRow
-                  label="추가 정보 (Additional Information)"
+                  label="추가 정보"
                   value={
                     <span className="inline-flex items-start gap-1.5 text-pretty">
                       <Info className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
@@ -454,12 +456,12 @@ export function DatasetDetail({
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <ListChecks className="size-4 text-primary" />
-                  메타데이터 품질 · 레지스트리 검증
+                  데이터 품질 · 등록 검증
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="rounded-xl border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground" data-testid="no-quality">
-                  이 데이터셋에는 품질 · 검증 결과가 기록돼 있지 않다 (수치 없음). 검증 결과를 기록하는 길이 생기면 여기에 보인다.
+                  이 데이터셋의 품질 · 검증 결과가 아직 없습니다. 결과가 등록되면 여기에 표시됩니다.
                 </p>
               </CardContent>
             </Card>
@@ -469,13 +471,13 @@ export function DatasetDetail({
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <ShieldCheck className="size-4 text-primary" />
-                AAS 메타데이터 완전성
+                AAS 항목 채움 정도
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium">전체 완전성 (Completeness)</span>
+                  <span className="font-medium">전체</span>
                   <span className="text-lg font-semibold tabular-nums text-primary">{metadataCompleteness}%</span>
                 </div>
                 <Progress value={metadataCompleteness} />
@@ -502,25 +504,25 @@ export function DatasetDetail({
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <ListChecks className="size-4 text-primary" />
-                  레지스트리 검증 결과
+                  등록 검증 결과
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-1">
-                <InfoRow label="Semantic ID 정합성" value={
+                <InfoRow label="의미 ID 일치" value={
                   dataset.validation.semanticIdValid ? (
-                    <Badge className="gap-1"><CircleCheck className="size-3.5" />유효</Badge>
+                    <Badge className="gap-1"><CircleCheck className="size-3.5" />일치</Badge>
                   ) : (
                     <Badge variant="destructive" className="gap-1"><CircleSlash className="size-3.5" />불일치</Badge>
                   )
                 } />
-                <InfoRow label="Registry 검증 상태" value={registryBadge(dataset.validation.registryStatus)} />
-                <InfoRow label="필수 속성 충족" value={
+                <InfoRow label="등록 검증 상태" value={registryBadge(dataset.validation.registryStatus)} />
+                <InfoRow label="필수 항목 충족" value={
                   dataset.validation.missingFields.length === 0 ? (
                     <Badge className="gap-1"><CircleCheck className="size-3.5" />완료</Badge>
                   ) : (
                     <Badge variant="secondary" className="gap-1">
                       <AlertTriangle className="size-3.5" />
-                      {dataset.validation.missingFields.length}건 누락
+                      누락 {dataset.validation.missingFields.length}건
                     </Badge>
                   )
                 } />
@@ -532,14 +534,14 @@ export function DatasetDetail({
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <AlertTriangle className="size-4 text-primary" />
-                  누락된 필수 필드
+                  누락된 필수 항목
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 {dataset.validation.missingFields.length === 0 ? (
                   <div className="flex items-center gap-2 rounded-xl border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground">
                     <CircleCheck className="size-4 text-primary" />
-                    누락된 필수 필드가 없습니다.
+                    누락된 필수 항목이 없습니다.
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2">
@@ -566,7 +568,7 @@ export function DatasetDetail({
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Workflow className="size-4 text-primary" />이 데이터셋을 사용하는 AI 모델
+                <Workflow className="size-4 text-primary" />이 데이터셋을 사용하는 모델
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
@@ -577,7 +579,7 @@ export function DatasetDetail({
                 </Badge>
                 <ArrowRight className="size-4 text-muted-foreground" />
                 <span className="text-sm text-muted-foreground">
-                  {linkedModels.length}개 모델에 학습 데이터로 연계되어 있습니다
+                  {linkedModels.length}개 모델이 학습에 사용했습니다
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -589,11 +591,11 @@ export function DatasetDetail({
           </Card>
         </TabsContent>
 
-        {/* 버전 히스토리 */}
+        {/* 버전 기록 */}
         <TabsContent value="versions">
           <Card>
             <CardHeader>
-              <CardTitle>버전 히스토리</CardTitle>
+              <CardTitle>버전 기록</CardTitle>
             </CardHeader>
             <CardContent>
               <VersionTimeline versions={dataset.versions} />

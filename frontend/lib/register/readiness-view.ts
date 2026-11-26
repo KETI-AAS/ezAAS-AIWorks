@@ -26,7 +26,7 @@ const FILL_TEXT: Record<string, string> = {
   screen: "화면에서 받음",
   aas: "AAS 를 고쳐 다시 올림",
   file: "파일을 고쳐 다시 올림",
-  engine: "엔진이 재야 하는 값 — 사용자가 채울 것 없음",
+  engine: "AI 엔진이 재야 하는 값 — 사용자가 채울 것 없음",
 }
 const SCAN_TEXT: Record<string, string> = {
   clean: "알려진 위험 요소가 보이지 않음 — 안전 보증 아님",

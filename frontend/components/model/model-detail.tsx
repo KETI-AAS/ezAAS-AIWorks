@@ -45,15 +45,15 @@ import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib
 function inputDataType(task: Model["task"]): string {
   switch (task) {
     case "OCR":
-      return "문서 이미지 (Document Image)"
+      return "문서 이미지"
     case "Anomaly Detection":
-      return "시계열 신호 (Time-series)"
+      return "시계열 신호"
     case "Segmentation":
-      return "이미지 (Image)"
+      return "이미지"
     case "Classification":
-      return "이미지 (Image)"
+      return "이미지"
     default:
-      return "이미지 (Image)"
+      return "이미지"
   }
 }
 
@@ -269,9 +269,9 @@ export function ModelDetail({
 
   // 진짜 줄은 내려받기 · 즐겨찾기 수 칸이 없다(견본의 이 수는 모델 번호에서 지어낸 값이다)
   const headerStats = real
-    ? [{ label: "다운로드", value: "—" }, { label: "즐겨찾기", value: "—" }]
+    ? [{ label: "내려받기", value: "—" }, { label: "즐겨찾기", value: "—" }]
     : [
-        { label: "다운로드", value: formatCompact(downloads) },
+        { label: "내려받기", value: formatCompact(downloads) },
         { label: "즐겨찾기", value: String(favorites) },
       ]
 
@@ -285,7 +285,7 @@ export function ModelDetail({
         title={model.name}
         version={model.version}
         versions={model.versions}
-        breadcrumb={{ label: "AI Model", href: "/models" }}
+        breadcrumb={{ label: "모델", href: "/models" }}
         tags={model.tags}
         badges={
           <>
@@ -347,7 +347,7 @@ export function ModelDetail({
             </TabsTrigger>
 
             <TabsTrigger value="history" className={triggerClass}>
-              버전 히스토리
+              버전 기록
             </TabsTrigger>
           </TabsList>
         </div>
@@ -542,7 +542,7 @@ export function ModelDetail({
                 </div>
               </div>
 
-              {/* Row 3: 입력 (Input) | 출력 (Output) */}
+              {/* Row 3: 입력 | 출력 */}
               <div className="hidden">
                 {/* Input */}
                 <div className="flex min-h-[300px] flex-col rounded-3xl border border-border bg-card p-6 md:p-8">
@@ -550,7 +550,7 @@ export function ModelDetail({
                     <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
                       <ArrowDownToLine className="size-4" />
                     </span>
-                    <span className="text-base font-semibold">입력 (Input)</span>
+                    <span className="text-base font-semibold">입력</span>
                   </div>
 
                   <div className={`mt-5 grid gap-5 ${inputIsImage ? "sm:grid-cols-[180px_1fr]" : ""}`}>
@@ -588,7 +588,7 @@ export function ModelDetail({
                     <span className="flex size-7 items-center justify-center rounded-lg bg-chart-2/10 text-chart-2">
                       <ArrowUpFromLine className="size-4" />
                     </span>
-                    <span className="text-base font-semibold">출력 (Output)</span>
+                    <span className="text-base font-semibold">출력</span>
                   </div>
 
                   <div className={`mt-5 grid gap-5 ${hasOutputImage ? "sm:grid-cols-[180px_1fr]" : ""}`}>
@@ -627,7 +627,7 @@ export function ModelDetail({
               {/* Summary Bar */}
               <div className="grid grid-cols-2 border-b border-border md:grid-cols-4">
                 {[
-                  { icon: Target, label: "모델 유형", value: model.task },
+                  { icon: Target, label: "Task", value: model.task },
                   { icon: Boxes, label: "프레임워크", value: model.framework },
                   { icon: Code2, label: "언어", value: model.programLanguage },
                   { icon: History, label: "버전", value: model.version },
@@ -760,8 +760,7 @@ export function ModelDetail({
                   </div>
 
                   <p className="text-sm leading-relaxed text-muted-foreground">
-                    모델의 대표 결과 예시입니다. 실제 학습 그래프나 Confusion Matrix 이미지가 연결되면
-                    이 영역에 대체 표시할 수 있습니다.
+                    학습 결과 그래프는 아직 등록되지 않았습니다.
                   </p>
                 </div>
               </div>
@@ -787,17 +786,17 @@ export function ModelDetail({
 
               {/* 버전 관리 정보 */}
               <div className="flex min-h-[420px] flex-col gap-5 p-6 md:p-8">
-                <SectionTitle icon={History}>버전 관리</SectionTitle>
+                <SectionTitle icon={History}>버전 정보</SectionTitle>
 
                 <div className="flex flex-col divide-y divide-border/60">
                   <SpecRow label="현재 버전" value={<span className="font-mono text-xs">{model.version}</span>} />
-                  <SpecRow label="최종 업데이트" value={<span className="tabular-nums">{lastUpdated}</span>} />
+                  <SpecRow label="최종 수정" value={<span className="tabular-nums">{lastUpdated}</span>} />
                 </div>
 
                 <Separator />
 
                 <div className="flex flex-col gap-4">
-                  <h3 className="text-sm font-semibold">변경 이력</h3>
+                  <h3 className="text-sm font-semibold">변경 기록</h3>
 
                   <div className="flex flex-col gap-3">
                     {model.versions.map((version) => (

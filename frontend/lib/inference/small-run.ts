@@ -6,7 +6,7 @@ import { failNotice, nextWait } from "@/lib/de/predict-flow"
 import type { Notice } from "@/lib/inference/run-machine"
 import { sendOnce, type SendDeps } from "@/lib/inference/send"
 
-export const FILE_ROUTE_MISSING = "DE 가 아직 파일 입력 경로를 주지 않습니다."
+export const FILE_ROUTE_MISSING = "AI 엔진이 아직 파일 입력 경로를 주지 않습니다."
 
 export type SmallRunRequest = {
   /** 같은 키는 같은 일이다 — 다시 보내도 엔진이 두 번 돌리지 않는다. */
@@ -91,7 +91,7 @@ export function createSmallRuns(deps: SmallRunDeps) {
       } else if (r.status === 202 && data && typeof data.job_id === "number") {
         set(e, { kind: "accepted", jobId: data.job_id, data })
       } else {
-        set(e, { kind: "failed", notice: { code: "relay.unexpected_body", message: "DE 의 답을 읽지 못했습니다." }, at })
+        set(e, { kind: "failed", notice: { code: "relay.unexpected_body", message: "AI 엔진의 답을 읽지 못했습니다." }, at })
       }
       return
     }

@@ -51,8 +51,8 @@ async function RegisteredPairPage({ pairId }: { pairId: number }) {
   return (
     <DetailFrame kind="짝" name={pair.title} listHref="/pairs" next={nextFor(pair.model.id)}>
       <RealRowNote>
-        등록 DB 의 값입니다. DB 에 없는 칸(공개 범위 · 내려받기 수 · 검증 보고 등)은 「—」 · 「수치 없음」으로 비워 둡니다.
-        {d.dataset === null ? " 이 짝의 데이터셋 줄을 읽지 못해(미정 자리) 이름만 보입니다." : ""}
+        등록된 값입니다. 등록되지 않은 항목은 「—」으로 표시합니다.
+        {d.dataset === null ? " 이 짝의 데이터셋 정보를 불러오지 못해 이름만 보입니다." : ""}
       </RealRowNote>
       <CatalogPairDetailView view={{ pair, detail: d, aas: env ? { env, versionLabel: d.aas_version_label } : null }} />
     </DetailFrame>

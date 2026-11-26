@@ -44,7 +44,7 @@ function NodeRow({ node, depth }: { node: TreeNode; depth: number }) {
             type="button"
             onClick={() => setOpen((v) => !v)}
             className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-            aria-label={open ? "Collapse" : "Expand"}
+            aria-label={open ? "접기" : "펼치기"}
           >
             <ChevronRight
               className={cn("size-4 transition-transform", open && "rotate-90")}

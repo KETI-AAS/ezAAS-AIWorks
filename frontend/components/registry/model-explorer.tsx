@@ -5,6 +5,7 @@ import { useCallback, useMemo } from "react"
 import { ModelCard } from "@/components/registry/model-card"
 import { RegistryExplorer, type SortOption } from "@/components/registry/registry-explorer"
 import { models, type Model } from "@/lib/registry-data"
+import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
 import { modelDate, modelFacetValues, modelFilterGroups, modelStats } from "@/lib/registry-facets"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { toModel } from "@/lib/registry/catalog-adapter"
@@ -17,11 +18,12 @@ const sortOptions: SortOption[] = [
   { key: "usage", label: "사용량순" },
 ]
 
-// catalog: 등록 서비스 읽기 길의 진짜 모델 줄(없으면 견본만). 진짜 줄이 앞에 오고 견본 줄은 「견본」 표시가 붙는다.
+// catalog: 등록 서비스 읽기 길의 진짜 모델 줄. 진짜 줄이 앞에 오고, 예시 자료를 보이는 판(lib/visibility.ts)에서만 예시 줄이 뒤따르며 「예시」 표시가 붙는다.
+// 예시를 숨긴 판에서 진짜 줄이 없으면 아무것도 그리지 않는다 — 위 「등록한 모델」 칸이 빈 상태 안내를 말한다.
 export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
   const readiness = useInferenceReadiness()
   const real = useMemo(() => catalog.map(toModel), [catalog])
-  const all = useMemo(() => [...real, ...models], [real])
+  const all = useMemo(() => (SHOW_SAMPLE_DATA ? [...real, ...models] : real), [real])
   const datasetNames = useMemo(
     () => new Map(catalog.map((c) => [modelEntryId(c.first_version_id), c.dataset?.name])),
     [catalog],
@@ -64,11 +66,12 @@ export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
     [datasetNames],
   )
 
+  if (all.length === 0) return null
   return (
     <RegistryExplorer<Model>
-      title="AI Model"
-      description="제조 현장의 문제를 해결하는 AI 모델 카탈로그입니다. 적용 작업, 프레임워크, 아키텍처, 성능 지표 등으로 원하는 모델을 탐색하세요."
-      searchPlaceholder="모델 이름, 적용 작업, 프레임워크, 태그로 검색하세요"
+      title="모델"
+      description="제조 현장의 문제를 해결하는 AI 모델 목록입니다. Task, 프레임워크, 아키텍처, 성능 지표 등으로 원하는 모델을 찾아보세요."
+      searchPlaceholder="모델 이름, Task, 프레임워크, 태그로 찾아보세요"
       items={all}
       groups={modelFilterGroups}
       sortOptions={sortOptions}

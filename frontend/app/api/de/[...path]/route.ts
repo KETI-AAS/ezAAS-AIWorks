@@ -120,7 +120,7 @@ async function forward(request: Request, joined: string, method: string, request
     }
     return new Response(upstream.body, { status: upstream.status, headers: out })
   } catch {
-    return errorResponse(503, "relay.de_unreachable", "DE 에 닿지 못했다", true, {
+    return errorResponse(503, "relay.de_unreachable", "AI 엔진에 닿지 못했다", true, {
       "Retry-After": "5",
     })
   }

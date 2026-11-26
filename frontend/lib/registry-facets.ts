@@ -36,12 +36,13 @@ function dataTypeLabels(dataType: string): string[] {
     case "시계열":
       return ["시계열", "센서 데이터"]
     case "정형 데이터":
-      return ["표형 데이터"]
+      return ["정형 데이터"]
     case "텍스트":
       return ["텍스트"]
     case "오디오":
       return ["오디오"]
     case "비디오":
+    case "영상":
       return ["영상"]
     case "멀티모달":
       return ["이미지", "텍스트"]
@@ -75,7 +76,7 @@ function accessLevel(license: string): string {
 export const datasetFilterGroups = [
   {
     id: "task",
-    label: "적용 작업",
+    label: "Task",
     options: [
       "객체 탐지",
       "OCR",
@@ -88,7 +89,7 @@ export const datasetFilterGroups = [
   {
     id: "dataType",
     label: "데이터 유형",
-    options: ["이미지", "센서 데이터", "표형 데이터", "시계열", "텍스트", "로그"],
+    options: ["이미지", "센서 데이터", "정형 데이터", "시계열", "텍스트", "로그"],
   },
   {
     id: "domain",
@@ -132,7 +133,7 @@ function datasetFileFormats(d: Dataset): string[] {
   const formats: string[] = []
   const dataTypes = dataTypeLabels(d.dataType)
   if (dataTypes.includes("이미지")) formats.push("JPG", "PNG")
-  if (dataTypes.includes("표형 데이터")) formats.push("CSV", "Parquet")
+  if (dataTypes.includes("정형 데이터")) formats.push("CSV", "Parquet")
   if (dataTypes.includes("시계열") || dataTypes.includes("센서 데이터")) formats.push("CSV", "Parquet")
   if (dataTypes.includes("텍스트")) formats.push("TXT", "JSON")
 
@@ -182,7 +183,7 @@ export function datasetSampleCount(d: Dataset): number {
 export const modelFilterGroups = [
   {
     id: "task",
-    label: "적용 작업",
+    label: "Task",
     options: [
       "객체 탐지",
       "OCR",
@@ -195,7 +196,7 @@ export const modelFilterGroups = [
   {
     id: "inputType",
     label: "입력 데이터 유형",
-    options: ["이미지 데이터", "표형 데이터", "텍스트 데이터", "오디오 데이터", "영상 데이터", "기타 데이터"],
+    options: ["이미지 데이터", "정형 데이터", "텍스트 데이터", "오디오 데이터", "영상 데이터", "기타 데이터"],
   },
   {
     id: "framework",
@@ -252,7 +253,7 @@ function modelAccessLevel(m: Model): string {
 function dataCategoryFromFileType(fileType: string): string {
   const extension = fileType.trim().toLowerCase().split(/[./\\]/).filter(Boolean).pop() ?? ""
   if (["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"].includes(extension)) return "이미지 데이터"
-  if (["csv", "tsv", "xls", "xlsx", "parquet"].includes(extension)) return "표형 데이터"
+  if (["csv", "tsv", "xls", "xlsx", "parquet"].includes(extension)) return "정형 데이터"
   if (["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"].includes(extension)) return "텍스트 데이터"
   if (["wav", "mp3", "flac", "aac", "ogg"].includes(extension)) return "오디오 데이터"
   if (["mp4", "avi", "mov", "mkv", "webm"].includes(extension)) return "영상 데이터"
@@ -265,10 +266,11 @@ function modelInputTypeValues(m: Model): string[] {
 
   const fallback: Record<string, string> = {
     이미지: "이미지 데이터",
-    "정형 데이터": "표형 데이터",
+    "정형 데이터": "정형 데이터",
     텍스트: "텍스트 데이터",
     오디오: "오디오 데이터",
     비디오: "영상 데이터",
+    영상: "영상 데이터",
   }
   return [fallback[m.dataType] ?? "기타 데이터"]
 }
@@ -307,11 +309,11 @@ export function modelDate(m: Model): string {
 /* Pair facets                                                         */
 /* ------------------------------------------------------------------ */
 
-// 짝 목록의 왼쪽 필터(0143): 예전 위쪽 드롭다운 셋(산업 분야 · 데이터 유형 · AI Task)과 같은 칸 · 같은 선택지다.
+// 짝 목록의 왼쪽 필터(0143): 예전 위쪽 드롭다운 셋(산업 분야 · 데이터 유형 · Task)과 같은 칸 · 같은 선택지다.
 export const pairFilterGroups = [
   { id: "industry", label: "산업 분야", options: industries },
   { id: "dataType", label: "데이터 유형", options: dataTypes },
-  { id: "task", label: "AI Task", options: taskTypes },
+  { id: "task", label: "Task", options: taskTypes },
 ] as const
 
 /** Facet values for an asset pair, keyed by filter group id. */

@@ -23,7 +23,7 @@ test("모델 목록 → 상세 → AAS 구조 트리: 진짜 줄은 DB 표시 ·
 
   await card.click()
   await expect(page).toHaveURL(/\/models\/reg-55$/)
-  await expect(page.getByTestId("real-row-note")).toContainText("등록 DB 의 값")
+  await expect(page.getByTestId("real-row-note")).toContainText("등록소에 있는 값")
   await expect(page.getByTestId("mock-banner")).toHaveCount(0)
   await expect(page.getByRole("heading", { name: "AI4I 고장 분류 - CatBoost" }).first()).toBeVisible()
   // 없는 칸은 수치 없음 — 0% 로 그리지 않는다
@@ -59,18 +59,18 @@ test("데이터셋 목록 → 상세: 건수 · 클래스는 진짜 값, 분할 
   await expect(card).toBeVisible({ timeout: 20_000 })
   await expect(card.getByTestId("db-badge")).toBeVisible()
   await expect(card).toContainText("10,000")
-  await expect(card).toContainText("개 모델 연계")
+  await expect(card).toContainText("개 모델에 사용됨")
   await expect(page.getByTestId("sample-badge").first()).toBeVisible()
 
   await card.click()
   await expect(page).toHaveURL(/\/datasets\/regd-4$/)
-  await expect(page.getByTestId("real-row-note")).toContainText("등록 DB 의 값")
+  await expect(page.getByTestId("real-row-note")).toContainText("등록된 값")
   await expect(page.getByText("10,000").first()).toBeVisible()
   await expect(page.getByTestId("no-distribution")).toBeVisible() // 분포 수치 없음
-  await expect(page.getByText("Train/Val/Test").locator("..")).toContainText("—")
-  await page.getByRole("tab", { name: "메타데이터 품질" }).click()
+  await expect(page.getByText("학습/검증/시험").locator("..")).toContainText("—")
+  await page.getByRole("tab", { name: "데이터 품질" }).click()
   await expect(page.getByTestId("no-quality")).toContainText("수치 없음")
-  await page.getByRole("tab", { name: "연계 정보" }).click()
+  await page.getByRole("tab", { name: "연결된 모델" }).click()
   await expect(page.locator('a[href^="/models/reg-"]').first()).toBeVisible() // 이어진 진짜 모델 카드
 
   await page.getByRole("button", { name: "AAS 구조 보기" }).click()
@@ -90,7 +90,7 @@ test("짝 목록 → 상세: 짝 · 모델 · 데이터셋은 DB 칸만, AAS 는
 
   await card.click()
   await expect(page).toHaveURL(/\/pairs\/regp-46$/)
-  await expect(page.getByTestId("real-row-note")).toContainText("등록 DB 의 값")
+  await expect(page.getByTestId("real-row-note")).toContainText("등록된 값")
   await expect(page.getByTestId("pair-info")).toContainText("urn:poc-seed:shell:catboost-binary")
   await expect(page.getByTestId("pair-info")).toContainText("—") // 공개 범위 · 내려받기 칸 없음
   await expect(page.getByTestId("pair-model")).toContainText("CatBoost")
@@ -104,13 +104,13 @@ test("짝 목록 → 상세: 짝 · 모델 · 데이터셋은 DB 칸만, AAS 는
   await expect(dialog.getByText("AIDataset").first()).toBeVisible()
 })
 
-test("없는 번호는 404 이고 견본 상세는 그대로 대역 표시가 있다", async ({ page }) => {
+test("없는 번호는 404 이고 견본 상세는 그대로 예시 표시가 있다", async ({ page }) => {
   for (const path of ["/models/reg-999999", "/datasets/regd-999999", "/pairs/regp-999999"]) {
     const res = await page.goto(path)
     expect(res?.status()).toBe(404)
   }
   await page.goto("/models/predictive-maintenance")
-  await expect(page.getByTestId("mock-banner")).toContainText("견본(개발 시드) 모델")
+  await expect(page.getByTestId("mock-banner")).toContainText("예시 자료입니다")
   await expect(page.getByTestId("real-row-note")).toHaveCount(0)
 })
 

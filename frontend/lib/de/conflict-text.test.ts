@@ -12,7 +12,7 @@ test("엇갈림 꼴마다 엔진 값을 그대로 싣고, 모르는 꼴은 원�
     "AAS 신고값과 등록 화면 값이 다르다 — AAS: 3.11 · 등록 화면: 3.12 · 채택: AAS.",
   )
   expect(conflictText({ file: ["1.5.2"], installed: "1.9.1", chosen: "installed" })).toBe(
-    '파일에 적힌 판과 엔진에 설치된 판이 다르다 — 파일: ["1.5.2"] · 설치: 1.9.1 · 채택: 설치된 판.',
+    '파일에 적힌 판과 AI 엔진에 설치된 판이 다르다 — 파일: ["1.5.2"] · 설치: 1.9.1 · 채택: 설치된 판.',
   )
   expect(conflictText({ target: "Machine failure", source: "target_variable", answer_keys: ["machine_failure"] })).toBe(
     '타깃 이름이 답의 열쇠에 없다 — 타깃: Machine failure(출처 target_variable) · 답의 열쇠: ["machine_failure"].',
@@ -26,6 +26,6 @@ test("엇갈림 꼴마다 엔진 값을 그대로 싣고, 모르는 꼴은 원�
   )
   // 아는 꼴에 열쇠 하나가 더 붙어도 모르는 꼴이다 — 아는 열쇠만 골라 읽지 않는다
   expect(conflictText({ aas: "a", file: "b", chosen: "file", extra: 1 })).toBe(
-    '모르는 꼴 — 엔진 원값 그대로: {"aas":"a","file":"b","chosen":"file","extra":1}',
+    '모르는 꼴 — AI 엔진 원값 그대로: {"aas":"a","file":"b","chosen":"file","extra":1}',
   )
 })

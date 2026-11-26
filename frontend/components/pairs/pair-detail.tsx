@@ -56,11 +56,11 @@ function trainingInfo(pair: AssetPair) {
   const bestEpoch = Math.max(1, epochs - 6 - (seed % 8))
   return [
 
-    { icon: Repeat, label: "Epoch", value: `${epochs} epochs` },
-    { icon: Layers, label: "Batch Size", value: `${16 + (seed % 4) * 8}` },
-    { icon: SlidersHorizontal, label: "Learning Rate", value: "1e-3 (cosine decay)" },
-    { icon: Gauge, label: "Optimizer", value: "AdamW (weight decay 0.05)" },
-    { icon: Target, label: "Best Epoch", value: `Epoch ${bestEpoch}` }
+    { icon: Repeat, label: "학습 횟수", value: `${epochs}회` },
+    { icon: Layers, label: "한 번에 학습하는 개수", value: `${16 + (seed % 4) * 8}` },
+    { icon: SlidersHorizontal, label: "학습률", value: "1e-3 (코사인 감소)" },
+    { icon: Gauge, label: "최적화 방식", value: "AdamW (가중치 감소 0.05)" },
+    { icon: Target, label: "최고 성능 학습 횟수", value: `${bestEpoch}회` }
   ]
 }
 
@@ -69,8 +69,8 @@ function performanceMetrics(pair: AssetPair) {
   return [
     { label: pair.metric.label, value: pair.metric.value },
     { label: "mAP@50-95", value: (model.accuracy / 100 - 0.16).toFixed(3) },
-    { label: "Precision", value: (model.precision / 100).toFixed(3) },
-    { label: "Recall", value: (model.recall / 100).toFixed(3) },
+    { label: "정밀도", value: (model.precision / 100).toFixed(3) },
+    { label: "재현율", value: (model.recall / 100).toFixed(3) },
   ]
 }
 
@@ -156,7 +156,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
 
   const headerStats = [
     { label: pair.metric.label, value: pair.metric.value },
-    { label: "다운로드", value: formatCompact(pair.downloads) },
+    { label: "내려받기", value: formatCompact(pair.downloads) },
     { label: "즐겨찾기", value: formatCompact(pair.stars) },
   ]
 
@@ -173,7 +173,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
         badges={
           <>
             <TaskBadge task={pair.task} />
-            <Badge variant="outline" data-testid="sample-badge">견본</Badge>
+            <Badge variant="outline" data-testid="sample-badge">예시(실제 아님)</Badge>
             <Badge variant={label.kind === "ready" ? "default" : "secondary"} className="gap-1" data-testid="inference-badge" data-kind={label.kind} title={label.kind === "not_ready" ? real.reason ?? undefined : undefined}>
               <CheckCircle2 className="size-3.5" />
               {label.text}
@@ -195,7 +195,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
           },
         }}
         primaryAction={{
-          label: "추론하기",
+          label: "추론해 보기",
           icon: Rocket,
           href: `/models/${pair.model.id}/deploy`,
           newTab: true,
@@ -213,7 +213,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
 
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Sparkles className="size-3.5 text-primary" />
-              AI 모델과 데이터셋의 메타데이터를 기반으로 LLM이 생성한 설명입니다.
+              예시 설명입니다. 실제 짝의 설명이 아닙니다.
             </p>
           </div>
         </CardHeader>
@@ -253,7 +253,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                 <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Sparkles className="size-3.5" />
                 </span>
-                주요 활용 범위
+                주요 활용 범위 (예시)
               </span>
 
               <div className="flex flex-wrap gap-2">
@@ -274,22 +274,22 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
 
       {/* 3. Details: Training / Performance / I-O Summary */}
       <div className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">세부 사항</h2>
+        <h2 className="text-lg font-semibold">세부 정보</h2>
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatTile
-            label="Model Task"
+            label="Task"
             value={pair.task}
             accent
           />
 
           <StatTile
-            label="Framework"
+            label="프레임워크"
             value={pair.model.framework}
           />
 
           <StatTile
-            label="Model Version"
+            label="모델 버전"
             value={pair.model.version}
           />
 
@@ -314,7 +314,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
               <div>
                 <InfoRow label="데이터셋" value={pair.dataset.name} />
                 <InfoRow label="모델" value={pair.model.name} />
-                <InfoRow label="생성일" value={pair.dataset.createdAt} />
+                <InfoRow label="만든 날" value={pair.dataset.createdAt} />
                 <InfoRow label="라이선스" value={pair.license} />
                 <InfoRow
                   label="검증 상태"
@@ -333,7 +333,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Timer className="size-4 text-primary" />
-                학습 및 성능 요약
+                학습 및 성능 요약 (예시)
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
@@ -347,7 +347,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
               </div>
 
               <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
-                <span className="text-xs font-medium text-muted-foreground">학습 정보</span>
+                <span className="text-xs font-medium text-muted-foreground">학습 정보 (예시)</span>
                 <div className="flex flex-col gap-2">
                   {training.slice(0, 4).map(({ icon: Icon, label, value }) => (
                     <div key={label} className="flex items-center justify-between gap-3 text-sm">
@@ -384,13 +384,13 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                 />
 
                 <SummaryRow
-                  label="전체 샘플"
-                  value={`${pair.dataset.totalSamples} 장`}
+                  label="전체 건수"
+                  value={`${pair.dataset.totalSamples}장`}
                 />
 
                 <SummaryRow
                   label="라벨 수"
-                  value={`${pair.dataset.classCount} 종`}
+                  value={`${pair.dataset.classCount}개`}
                 />
 
                 <SummaryRow
@@ -399,7 +399,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                 />
 
                 <SummaryRow
-                  label="생성일"
+                  label="만든 날"
                   value={pair.dataset.createdAt}
                 />
               </div>
@@ -413,7 +413,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                 <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <ArrowRightLeft className="size-4" />
                 </span>
-                입출력 요약
+                입력 · 출력 요약 (예시)
               </CardTitle>
             </CardHeader>
 
@@ -461,9 +461,9 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                   <DimensionTable
                     headers={["항목", "차원", "결과"]}
                     rows={[
-                      ["boxes", "[N, 4]", "결함 영역 좌표 (xyxy)"],
-                      ["scores", "[N]", "검출 신뢰도"],
-                      ["classes", "[N]", "결함 클래스 인덱스"],
+                      ["boxes", "[N, 4]", "결함 영역 좌표"],
+                      ["scores", "[N]", "신뢰도"],
+                      ["classes", "[N]", "결함 종류 번호"],
                     ]}
                   />
                 </section>
@@ -480,7 +480,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Database className="size-4 text-chart-3" />
-              AI Dataset 상세보기
+              데이터셋 자세히 보기
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -493,9 +493,9 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                   <span className="font-semibold leading-tight text-pretty">{pair.dataset.name}</span>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <span className="text-border">|</span>
-                    <span>{pair.dataset.totalSamples} 장</span>
+                    <span>{pair.dataset.totalSamples}장</span>
                     <span className="text-border">|</span>
-                    <span>{pair.dataset.classCount}종 라벨</span>
+                    <span>라벨 {pair.dataset.classCount}개</span>
                     <span className="text-border">|</span>
                     <span>{pair.dataset.version}</span>
                   </div>
@@ -511,7 +511,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
               className={cn(buttonVariants({ variant: "outline" }), "w-full bg-card")}
             >
               <Database data-icon="inline-start" />
-              Dataset 상세 페이지로 이동
+              데이터셋 화면으로 이동
               <ArrowRight data-icon="inline-end" />
             </Link>
           </CardContent>
@@ -522,7 +522,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Cpu className="size-4 text-primary" />
-              AI Model 상세보기
+              모델 자세히 보기
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -557,7 +557,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
               className={cn(buttonVariants(), "w-full")}
             >
               <Cpu data-icon="inline-start" />
-              Model 상세 페이지로 이동
+              모델 화면으로 이동
               <ArrowRight data-icon="inline-end" />
             </Link>
           </CardContent>
@@ -648,7 +648,7 @@ function ConfusionMatrix({
   const { labels, rows } = matrix
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
-      <span className="text-xs font-medium text-muted-foreground">Confusion Matrix (Test Set)</span>
+      <span className="text-xs font-medium text-muted-foreground">예시 혼동 행렬 (실제 시험 결과 아님)</span>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-[11px]">
           <thead>
