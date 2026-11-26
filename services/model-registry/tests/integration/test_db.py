@@ -335,6 +335,10 @@ def test_모델_버전은_등록할_때_본_데이터셋_버전에_묶이고_뒤
     assert pinned(c.ai_model_version_id) == c.aid_version_id != a.aid_version_id
     cur = conn.execute("SELECT current_dataset_version_id FROM ai_dataset WHERE ai_dataset_id=%s", (a.ai_dataset_id,))
     assert cur.fetchone()[0] == c.aid_version_id  # 데이터셋의 현재 버전은 지금처럼 옮겨 가고, 앞 모델의 묶임만 그대로
+    d_reg = _register(db_url, actor_id, version_label="4.0", dataset=_dataset())  # 옛 판(A 의 판)을 다시 쓰는 등록(리뷰 11-26 의 D)
+    assert d_reg.aid_version_id == a.aid_version_id and pinned(d_reg.ai_model_version_id) == a.aid_version_id
+    cur = conn.execute("SELECT current_dataset_version_id FROM ai_dataset WHERE ai_dataset_id=%s", (a.ai_dataset_id,))
+    assert cur.fetchone()[0] == c.aid_version_id  # 현재는 가장 높은 판에 남는다(되돌리지 않음 · 관제 11-26)
     d = conn.execute("SELECT details FROM model_version WHERE ai_model_version_id=%s", (a.ai_model_version_id,)).fetchone()[0]
     assert {k for k in d if k != "_registry"} == {k for k in (COLUMNS.get("details") or {}) if k != "_registry"}  # 다른 칸은 그대로
 

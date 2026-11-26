@@ -207,10 +207,13 @@ def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows) -
             (dataset_id, version, rows.content_hash, _optional_json(rows.labeled), Jsonb(rows.size_information),
              Jsonb(metadata), _optional_json(rows.contact_information), _optional_json(rows.boundary_conditions)),
         ).fetchone()[0], False
+    # 데이터셋의 「현재」 는 마지막 등록이 쓴 판이 아니라 가장 높은(가장 나중에 생긴) 판이다 — 옛 판을 다시 쓰는 등록이
+    # 현재를 되돌리지 않게(리뷰 11-26 · 관제 기본값). 모델은 등록 때 본 판에 따로 묶인다(_pin_dataset_version · 0147).
+    current = conn.execute("SELECT max(aid_version_id) FROM dataset_version WHERE aid_id=%s", (dataset_id,)).fetchone()[0]
     if keep:
-        put_contracts(conn, version_id, keep)
+        put_contracts(conn, current, keep)  # 학습 계약은 현재 판 메타에 산다(엔진 · db_contract 가 현재 판을 읽음)
     conn.execute(
-        "UPDATE ai_dataset SET current_dataset_version_id=%s WHERE ai_dataset_id=%s", (version_id, dataset_id)
+        "UPDATE ai_dataset SET current_dataset_version_id=%s WHERE ai_dataset_id=%s", (current, dataset_id)
     )
     return dataset_id, version_id, reused, version
 
