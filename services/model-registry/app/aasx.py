@@ -270,7 +270,7 @@ def _entry_base(name: str) -> str:
 
 def read_hub_attachments(hub_aasx_path: str, wanted: list[str]) -> tuple[dict[str, bytes], dict[str, int]]:
     """Hub 가 준 AASX 에서 wanted 경로마다 basename 으로 파일을 짝 맞춘다. (경로 → 바이트, 못 담은 까닭 낱말 → 수).
-    Hub 는 첨부를 `aasx/files/<basename>` 에 두지만 zip 안 어디든 basename 으로 찾는다. 같은 basename 이 둘 이상이면 그 이름은 짝 안 함(ambiguous_name),
+    Hub 는 첨부를 `aasx/files/<basename>` 에 두지만 zip 안 어디든 basename 으로 찾는다. 같은 basename 이 zip 안에 둘 이상이거나 wanted 의 서로 다른 경로 둘 이상이 같은 basename 이면 짝 안 함(ambiguous_name),
     하나도 없으면 not_in_hub_aasx. 이름은 돌려주지 않는다(까닭 낱말과 수만). 명세 부분 · 관계 파일 · 디렉터리는 후보가 아니다."""
     packed: dict[str, bytes] = {}
     reasons: dict[str, int] = {}
@@ -284,9 +284,15 @@ def read_hub_attachments(hub_aasx_path: str, wanted: list[str]) -> tuple[dict[st
                 if i.is_dir() or name in skip or _reserved(name) or name.startswith("aasx/aasx-origin"):
                     continue
                 by_base.setdefault(_entry_base(name), []).append(i.filename)
+            # File 값 쪽도 같다: 서로 다른 경로 둘 이상이 같은 basename 이면 Hub(aasx/files/<basename>) 의 한 파일이 어느 쪽 것인지 모른다 — 모두 짝 안 함
+            wanted_base: dict[str, int] = {}
+            for path in set(wanted):
+                base = posixpath.basename(path)
+                wanted_base[base] = wanted_base.get(base, 0) + 1
             for path in wanted:
-                found = by_base.get(posixpath.basename(path), [])
-                if len(found) == 1:
+                base = posixpath.basename(path)
+                found = by_base.get(base, [])
+                if len(found) == 1 and wanted_base[base] == 1:
                     packed[path] = _read(zf, found[0])
                 else:
                     word = "ambiguous_name" if found else "not_in_hub_aasx"
