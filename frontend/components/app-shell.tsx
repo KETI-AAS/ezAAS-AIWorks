@@ -6,13 +6,14 @@ import { usePathname } from "next/navigation"
 
 import { MANAGE_NAV, MAIN_NAV, isNavActive, type NavItem } from "@/components/app-nav"
 import { HeaderAuth } from "@/components/auth/header-auth"
+import { ActivityChip } from "@/components/jobs/activity-chip"
 import { JobNotificationBell } from "@/components/jobs/job-notification-bell"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { cn } from "@/lib/utils"
 
 // 메뉴는 넷(홈 · AI 찾아보기 · 자산 등록 · 내 데이터로 학습) + 오른쪽 「관리」(0143). 주소는 사이드바 때와 같다(항목 표는 app-nav.ts).
 // 1280 px(xl) 부터 가로 메뉴가 머리띠 안에, 그보다 좁으면 같은 넷이 머리띠 아래 줄로 내려온다(단추 뒤에 숨기지 않는다).
-// 관리 · 종 · 테마 · 로그인은 오른쪽 그대로.
+// 관리 · 상태 칩(진행 중인 일이 있을 때만) · 종 · 테마 · 로그인은 오른쪽.
 
 /** 메뉴 한 칸. 지금 있는 곳은 아래쪽 굵은 줄과 aria-current 로 표시한다. */
 function NavLink({ item, className }: { item: NavItem; className?: string }) {
@@ -68,6 +69,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
           <div className="ml-auto flex h-16 items-center gap-1 sm:gap-2">
             <NavLink item={MANAGE_NAV} className="h-9 rounded-md px-2.5 hover:bg-muted [&>span]:hidden aria-[current=page]:bg-secondary aria-[current=page]:text-primary" />
+            <ActivityChip />
             <JobNotificationBell />
             <ThemeToggle />
             <HeaderAuth />

@@ -1,6 +1,16 @@
-export type JobType = "training" | "preprocessing" | "inference" | "prep"
+// 뒤의 넷(serving · register · train-register · upload)은 엔진 잡이 아닌 기다림이 들어올 자리다(활동 저장소의 다음 조각).
+export type JobType =
+  | "training"
+  | "preprocessing"
+  | "inference"
+  | "prep"
+  | "serving"
+  | "register"
+  | "train-register"
+  | "upload"
 
-export type JobStatus = "running" | "completed" | "failed" | "canceled"
+// interrupted: 브라우저가 요청을 끊어 결과를 모르게 된 일(새로고침 · 탭 닫기).
+export type JobStatus = "running" | "completed" | "failed" | "canceled" | "interrupted"
 
 export interface BackgroundJob {
   id: string
@@ -12,6 +22,10 @@ export interface BackgroundJob {
   updatedAt: number
   /** Where the list item leads, when it leads anywhere. */
   href?: string
+  /** Epoch millis when the job began running — 경과를 화면이 아니라 일에서 센다. */
+  startedAt?: number
+  /** true 면 새로고침 · 탭 닫기가 이 일을 끊는다(올리는 중). 떠나기 경고가 더 센 글을 쓴다. */
+  breaksOnLeave?: boolean
 }
 
 const JOB_TYPE_LABEL: Record<JobType, string> = {
@@ -19,6 +33,10 @@ const JOB_TYPE_LABEL: Record<JobType, string> = {
   preprocessing: "자동 전처리",
   inference: "큰 추론",
   prep: "올리기 검사",
+  serving: "추론 준비",
+  register: "모델 등록",
+  "train-register": "학습 결과 등록",
+  upload: "파일 올리기",
 }
 
 export function jobTypeLabel(type: JobType): string {
@@ -37,6 +55,8 @@ export function describeJob(job: Pick<BackgroundJob, "type" | "status">): string
       return `${label} 실패`
     case "canceled":
       return `${label} 취소됨`
+    case "interrupted":
+      return `${label} 끊김`
   }
 }
 
@@ -56,4 +76,13 @@ export function formatRelativeTime(from: number, now: number = Date.now()): stri
   if (hr < 24) return `${hr}시간 전`
   const day = Math.floor(hr / 24)
   return `${day}일 전`
+}
+
+/** 경과 시간 글: 56초 · 3분 12초 · 1시간 2분. */
+export function formatElapsed(ms: number): string {
+  const sec = Math.max(0, Math.floor(ms / 1000))
+  if (sec < 60) return `${sec}초`
+  const min = Math.floor(sec / 60)
+  if (min < 60) return `${min}분 ${sec % 60}초`
+  return `${Math.floor(min / 60)}시간 ${min % 60}분`
 }

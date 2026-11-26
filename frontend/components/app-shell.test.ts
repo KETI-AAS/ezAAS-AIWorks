@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest"
 // 셸이 위 가로 메뉴로 바뀐 뒤(0142) · 메뉴가 넷 + 관리로 묶인 뒤(0143)에도 메뉴 항목 · 주소 · 이름 · 머리띠 칸(종 · 테마 · 로그인)이 그대로인지 정적으로 본다.
 vi.mock("next/navigation", () => ({ usePathname: () => "/models/reg-1" }))
 vi.mock("@/components/auth/header-auth", () => ({ HeaderAuth: () => createElement("span", { "data-stub": "header-auth" }) }))
+vi.mock("@/components/jobs/activity-chip", () => ({ ActivityChip: () => createElement("span", { "data-stub": "activity-chip" }) }))
 vi.mock("@/components/jobs/job-notification-bell", () => ({ JobNotificationBell: () => createElement("span", { "data-stub": "job-bell" }) }))
 vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => createElement("span", { "data-stub": "theme-toggle" }) }))
 
@@ -49,5 +50,8 @@ describe("AppShell(위 가로 메뉴)", () => {
     expect(html).toContain("ezAAS Works")
     for (const stub of ["job-bell", "theme-toggle", "header-auth"]) expect(html, stub).toContain(`data-stub="${stub}"`)
     expect(html.indexOf("<header")).toBeLessThan(html.indexOf('id="page"'))
+    // 상태 칩(진행 중인 일이 있을 때만 보이는 칸)은 종 왼쪽에 있다
+    expect(html.indexOf('data-stub="activity-chip"')).toBeGreaterThan(-1)
+    expect(html.indexOf('data-stub="activity-chip"')).toBeLessThan(html.indexOf('data-stub="job-bell"'))
   })
 })
