@@ -1,6 +1,7 @@
 // 등록 결과의 「묶음 검증」 카드(모델 · 데이터셋) 한 장마다의 검사 줄. React 없음.
 // 값은 결과 화면이 이미 받는 것만 옮긴다 — 올리기 검사 잡 · 스캔 판정 · 학습 계약 맞추기 · 엔진 판정(명판) · 데이터셋 등록 응답.
 // 없는 값은 지어내지 않고 「대기 / 판정 아님 / 알 수 없음」 으로 두며, 통과(ok)는 그 값이 실제로 통과를 말할 때만이다.
+import type { ReviewInfo } from "@/lib/de/client"
 import type { Registered, RegResult, TrainContractSynced } from "@/lib/register/client"
 import { prepJobView, type PrepJobLike } from "@/lib/register/prep-job-view"
 import type { ReadinessView } from "@/lib/register/readiness-view"
@@ -30,6 +31,8 @@ export type ValidationInput = {
   scanVerdict: string | null | undefined
   view: ReadinessView | null
   contract: ContractPhase
+  // 확인 필요 판의 관리자 결정(모델 판 GET 의 review). 모르면 없음 — 결정 전 「확인 필요」 로 보인다.
+  review?: ReviewInfo | null
 }
 
 const AFTER_JOB = "올리기 검사가 끝나면 나옵니다"
@@ -39,7 +42,7 @@ function jobLine(i: ValidationInput): CheckLine {
   if (i.prepareError) return { key: "job", label, tone: "err", word: "시작하지 못함", text: i.prepareError.code }
   if (i.jobId === null) return { key: "job", label, tone: "wait", word: "시작 전", text: null }
   if (!i.job) return { key: "job", label, tone: "wait", word: "기다리는 중", text: null }
-  const v = prepJobView(i.job)
+  const v = prepJobView(i.job, { review: i.review, readinessState: i.view?.state })
   return { key: "job", label, tone: v.tone, word: v.word, text: v.detail }
 }
 

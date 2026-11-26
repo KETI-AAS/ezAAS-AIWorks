@@ -40,6 +40,7 @@ import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { getDataset, getTaskThumbnail, metricText, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { EngineConflictPanel } from "@/components/registry/engine-conflict-panel"
+import { ReviewStatusLine } from "@/components/registry/review-status-line"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
 
 function inputDataType(task: Model["task"]): string {
@@ -332,6 +333,8 @@ export function ModelDetail({
           )
         }
       />
+
+      {registered && <ReviewStatusLine versionId={registered.versionId} />}
 
       {registered && <EngineConflictPanel versionId={registered.versionId} savedOverrides={registered.overrides} />}
 

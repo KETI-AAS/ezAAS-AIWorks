@@ -46,9 +46,20 @@ export type PrepJobBody = {
   provenance?: string | null
 }
 
+// 확인 필요 판의 관리자 결정(계약 3장 「확인 필요 판의 승인 · 거절」). 마지막 올리기 잡이 확인 필요이고 관리자가 정했을 때만 값이 있다.
+// 잡 상태와 다른 축이다 — 잡은 결정 뒤에도 failed · prep.needs_review 로 남으므로 화면은 이것을 먼저 본다.
+export type ReviewInfo = {
+  decision: "approved" | "rejected"
+  by: number | null
+  at: string | null
+  reason: string | null
+}
+
 export type ModelVersionStatus = {
   ai_model_version_id: number
   prepare: PrepareInfo | null
+  // 확인 필요 판의 결정. 없으면(결정 전 · 확인 필요가 아님) null. 옛 DE 는 칸 자체가 없다.
+  review?: ReviewInfo | null
   // 명세 행이 없으면 null. 옛 DE 는 칸 자체가 없다.
   readiness?: Readiness | null
   // error_code: failed 의 까닭. 스택이 옛 판이면 안 온다.
@@ -222,6 +233,18 @@ async function call<T>(path: string, init?: RequestInit): Promise<DeResult<T>> {
 }
 
 export const getModelVersion = (id: number) => call<ModelVersionStatus>(`model-versions/${id}`)
+
+// 확인 필요 판 승인 · 거절(계약 3장). 둘 다 200 에 {ai_model_version_id, review}. 거절은 까닭 글이 필수다(없으면 DE 가 400).
+export type ReviewDecisionBody = { ai_model_version_id: number; review: ReviewInfo }
+
+export const approveReview = (id: number) => call<ReviewDecisionBody>(`model-versions/${id}/review/approve`, { method: "POST" })
+
+export const rejectReview = (id: number, reason: string) =>
+  call<ReviewDecisionBody>(`model-versions/${id}/review/reject`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  })
 
 export const wakeModel = (id: number) =>
   call<ServingStatus>(`model-versions/${id}/wake`, { method: "POST" })

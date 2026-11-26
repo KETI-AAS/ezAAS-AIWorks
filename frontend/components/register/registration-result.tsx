@@ -14,6 +14,7 @@ import { inferLinkView } from "@/lib/register/infer-link-view"
 import { prepJobView } from "@/lib/register/prep-job-view"
 import { readinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
+import type { ReviewPhase } from "@/lib/review/review-text"
 import { validationGroups, type ContractPhase } from "@/lib/register/validation-view"
 import { cn } from "@/lib/utils"
 
@@ -28,15 +29,23 @@ function Row({ label, value, testId }: { label: string; value: string; testId?: 
 
 type FlowState = "todo" | "cur" | "done" | "fail" | "warn"
 
+// 확인 필요 잡의 마지막 칸: 관리자가 정하기 전은 노랑 「확인 필요」, 정한 뒤는 그 결과(잡 상태는 failed 그대로다).
+const REVIEW_LAST: Record<ReviewPhase, { label: string; state: FlowState }> = {
+  pending: { label: "확인 필요", state: "warn" },
+  approved: { label: "승인됨", state: "done" },
+  approved_not_ready: { label: "승인됨", state: "warn" },
+  rejected: { label: "거절됨", state: "fail" },
+}
+
 /** 기다리는 중 → 추론 준비 검사 중 → 완료(또는 실패 · 확인 필요). 상태가 없으면 첫 칸이 도는 중. */
-function JobFlow({ status, needsReview }: { status: string | undefined; needsReview: boolean }) {
+function JobFlow({ status, phase }: { status: string | undefined; phase: ReviewPhase | null }) {
   const at = status === "running" ? 1 : status === "succeeded" || status === "failed" ? 2 : 0
   const last: { label: string; state: FlowState } =
     status === "succeeded"
       ? { label: "완료", state: "done" }
       : status === "failed"
-        ? needsReview
-          ? { label: "확인 필요", state: "warn" }
+        ? phase
+          ? REVIEW_LAST[phase]
           : { label: "실패", state: "fail" }
         : { label: "완료", state: "todo" }
   const steps: { label: string; state: FlowState }[] = [
@@ -137,11 +146,13 @@ export function RegistrationResult({ result }: { result: Registered }) {
     scanVerdict: version?.prepare?.scan_verdict,
     view,
     contract: contractPhase,
+    review: version?.review ?? null,
   })
   const modelGroup = groups.find((g) => g.key === "model")
   const link = inferLinkView(view?.state)
   const jobStatus = job?.status
-  const jobView = prepJobView(job)
+  // 확인 필요 잡은 결정 뒤에도 failed 로 남는다 — 모델 판의 review · 판정을 먼저 본다(모르면 결정 전 「확인 필요」).
+  const jobView = prepJobView(job, { review: version?.review ?? null, readinessState: view?.state })
   const jobPill = job ? (
     <StatePill tone={jobView.tone} spin={job.status === "running"}>
       {jobView.word}
@@ -181,13 +192,19 @@ export function RegistrationResult({ result }: { result: Registered }) {
       {jobId !== null && !prepareErr && (
         <div data-testid="prep-job">
           <StepCard n={3} title="추론 준비 검사" status={jobPill}>
-            <JobFlow status={jobStatus} needsReview={jobView.needsReview} />
+            <JobFlow status={jobStatus} phase={jobView.phase} />
             <p
-              className={cn("mt-2.5 text-sm", jobView.needsReview ? "font-medium text-[color:var(--reg-warn-fg)]" : "text-muted-foreground")}
+              className={cn(
+                "mt-2.5 text-sm",
+                jobView.phase ? "font-medium" : "text-muted-foreground",
+                jobView.phase && jobView.tone === "warn" && "text-[color:var(--reg-warn-fg)]",
+                jobView.phase && jobView.tone === "ok" && "text-[color:var(--reg-ok-fg)]",
+                jobView.phase && jobView.tone === "err" && "text-[color:var(--reg-err-fg)]",
+              )}
               data-testid="prep-job-text"
               data-tone={jobView.tone}
             >
-              {job ? (jobView.needsReview ? jobView.detail : `${jobView.word}${jobView.detail ? ` — ${jobView.detail}` : ""}`) : "상태를 읽는 중…"}
+              {job ? (jobView.phase ? jobView.detail : `${jobView.word}${jobView.detail ? ` — ${jobView.detail}` : ""}`) : "상태를 읽는 중…"}
             </p>
             {error && <p className="mt-1 text-sm font-medium text-[color:var(--reg-err-fg)]">{error}</p>}
             {contractMsg && (

@@ -280,3 +280,44 @@ test("학습 결과 · 내려받기 경로를 넘기고 내려받기 머리글�
   expect(res.headers.get("x-model-file-found-by")).toBe("key_rule")
   expect(Array.from(new Uint8Array(await res.arrayBuffer()))).toEqual(Array.from(bytes))
 })
+
+test("확인 필요 판 승인 · 거절은 POST 로만 허용되고 행위자 머리글을 서버값으로 붙여 본문 그대로 넘긴다", async () => {
+  fetchMock.mockImplementation(async () => Response.json({ ai_model_version_id: 17, review: { decision: "approved", by: 42, at: "t", reason: null } }))
+  const ok = await POST(
+    new Request("http://x/api/de/model-versions/17/review/approve", { method: "POST", headers: { "X-Actor-User-Id": "999" } }),
+    ctx("model-versions/17/review/approve"),
+  )
+  expect(ok.status).toBe(200)
+  const [url, init] = fetchMock.mock.calls[0]
+  expect(url).toBe("http://de.test:8000/model-versions/17/review/approve")
+  expect((init.headers as Headers).get("x-actor-user-id")).toBe("42")
+
+  const rej = await POST(
+    new Request("http://x/api/de/model-versions/17/review/reject", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "못 믿는다" }),
+    }),
+    ctx("model-versions/17/review/reject"),
+  )
+  expect(rej.status).toBe(200)
+  const [rurl, rinit] = fetchMock.mock.calls[1]
+  expect(rurl).toBe("http://de.test:8000/model-versions/17/review/reject")
+  expect(new TextDecoder().decode(rinit.body as Uint8Array)).toBe('{"reason":"못 믿는다"}')
+})
+
+test("승인 · 거절 경로의 GET · 다른 낱말 · 숫자가 아닌 번호는 허용하지 않는다", async () => {
+  fetchMock.mockClear()
+  for (const [fn, p, m] of [
+    [GET, "model-versions/17/review/approve", "GET"],
+    [GET, "model-versions/17/review/reject", "GET"],
+    [POST, "model-versions/17/review/undo", "POST"],
+    [POST, "model-versions/x/review/approve", "POST"],
+    [POST, "model-versions/17/review", "POST"],
+  ] as const) {
+    const res = await fn(new Request(`http://x/api/de/${p}`, { method: m }), ctx(p))
+    expect(res.status).toBe(404)
+    expect((await res.json()).error.code).toBe("relay.not_allowed")
+  }
+  expect(fetchMock).not.toHaveBeenCalled()
+})

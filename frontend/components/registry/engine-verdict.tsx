@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 
 import { getModelVersion } from "@/lib/de/client"
 import { readinessView } from "@/lib/register/readiness-view"
+import { reviewNoticeOfVersion } from "@/lib/review/review-text"
 
 // 엔진이 이 판에 대해 한 말을 보인다. 출처가 real 이 아니면 「판정 아님」으로 나온다(규칙은 readinessView 한 곳).
 export function EngineVerdict({ versionId }: { versionId: number }) {
@@ -12,7 +13,8 @@ export function EngineVerdict({ versionId }: { versionId: number }) {
     let alive = true
     getModelVersion(versionId).then((r) => {
       if (!alive) return
-      if (r.kind === "ok") setText(readinessView(r.data).stateLabel)
+      // 확인 필요로 끝난 판은 관리자 결정까지 한 함수(reviewNoticeOfVersion)의 글로 보인다. 그 밖은 판정 글 그대로.
+      if (r.kind === "ok") setText(reviewNoticeOfVersion(r.data)?.text ?? readinessView(r.data).stateLabel)
       else if (r.kind === "wait") setText("AI 엔진에 닿지 못함 — 판정 아님")
       else setText(`AI 엔진 응답 오류(${r.code}) — 판정 아님`)
     })

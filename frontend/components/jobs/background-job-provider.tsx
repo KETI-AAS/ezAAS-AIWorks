@@ -14,9 +14,10 @@ import { toast } from "sonner"
 
 import {
   type BackgroundJob,
+  type JobNote,
   type JobStatus,
   type JobType,
-  describeJob,
+  jobMessage,
   stampOf,
 } from "@/lib/background-jobs"
 import type { JobListItem } from "@/lib/de/client"
@@ -35,6 +36,8 @@ type JobInput = {
   type: JobType
   status: JobStatus
   title: string
+  /** 있으면 종 · 토스트가 상태 글 대신 이 글을 보인다(확인 필요 판의 결정 글). */
+  note?: JobNote
   href?: string
   /** 엔진이 준 잡 시각(epoch ms). 없으면 받은 때를 쓴다. */
   at?: number
@@ -136,12 +139,14 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
 
       if (notify && !silent) {
         setUnreadCount((count) => count + 1)
-        const message = describeJob(input)
+        const message = jobMessage(input)
         const options = {
           description: input.title,
           ...(input.href ? { action: { label: "결과 보기", onClick: () => router.push(input.href as string) } } : {}),
         }
-        if (input.status === "completed") toast.success(message, options)
+        // 글 색은 줄이 자기 톤(note)을 가졌으면 그것을 따른다(승인했으나 아직 추론 못 함은 끝남이지만 주의다).
+        if (input.note?.tone === "warn") toast.warning(message, options)
+        else if (input.status === "completed") toast.success(message, options)
         else if (input.status === "canceled") toast.info(message, options)
         else if (input.status === "needs_review") toast.warning(message, options)
         else toast.error(message, options)
@@ -189,9 +194,15 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
         put(engineOwned.current.has(input.id) ? input : { ...input, title: existing.title, href: existing.href ?? input.href })
         return
       }
-      if (engineOwned.current.has(input.id) && existing.title !== input.title) {
-        // 같은 상태에서 진행 값(대기 순번 · 처리한 줄)만 바뀜: 제목만 고친다.
-        setJobs((current) => current.map((job) => (job.id === input.id ? { ...job, title: input.title } : job)))
+      if (engineOwned.current.has(input.id) && (existing.title !== input.title || existing.note?.text !== input.note?.text)) {
+        // 같은 상태에서 진행 값(대기 순번 · 처리한 줄)이나 줄 글(확인 필요 의심 항목 이름)만 바뀜: 제목 · 글만 고친다.
+        setJobs((current) =>
+          current.map((job) => {
+            if (job.id !== input.id) return job
+            const { note: _old, ...rest } = job
+            return { ...rest, title: input.title, ...(input.note ? { note: input.note } : {}) }
+          }),
+        )
       }
     },
     [put],

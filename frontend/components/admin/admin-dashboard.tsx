@@ -168,7 +168,7 @@ const typeTabs: { label: string; value: AasType | "All" }[] = [
   { label: "AI Asset Pair", value: "AI Asset Pair" },
 ]
 
-export function AdminDashboard() {
+export function AdminDashboard({ modelNames }: { modelNames?: Record<number, string> }) {
   const rows = useMemo(buildRows, [])
   const [tab, setTab] = useState<AasType | "All">("All")
   const [query, setQuery] = useState("")
@@ -240,7 +240,7 @@ export function AdminDashboard() {
       </div>
       )}
 
-      <JobQueue />
+      <JobQueue modelNames={modelNames} />
 
       {/* AAS Management */}
       {SHOW_SAMPLE_DATA && (

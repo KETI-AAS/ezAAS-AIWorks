@@ -2,14 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { isNotServed, listJobs, type JobListItem } from "@/lib/de/client"
-import { ENGINE_JOBS_LIMIT, toEngineJobInput, type EngineJobInput } from "@/lib/jobs/engine-jobs"
+import { getModelVersion, isNotServed, listJobs, type JobListItem } from "@/lib/de/client"
+import {
+  ENGINE_JOBS_LIMIT,
+  reviewSnapshotFinal,
+  reviewVersionOf,
+  toEngineJobInput,
+  type EngineJobInput,
+  type ReviewSnapshot,
+} from "@/lib/jobs/engine-jobs"
 import { ACTIVE_ENGINE_STATUSES, ACTIVE_JOBS_LIMIT, DEFAULT_POLL, mergeEngineItems, pollDelay, type PollIntervals } from "@/lib/jobs/activity-store"
 
 // 엔진 잡 목록(중계 /api/admin/jobs)을 읽어 올리기 검사 · 학습 · 추론 잡을 함께 올린다. 읽기는 둘이다:
 // 「진행 중 전부」 와 「최근 끝난 20」. 새 잡이 많이 생겨도 오래 도는 일이 목록에서 밀려나지 않는다.
 // 간격은 진행 중인 일이 있으면 짧게, 없으면 길게(시험은 짧은 값을 넘긴다).
 // known(id) 는 종이 이미 알고 있는 잡인지 — 알던 잡은 끝난 지 오래돼도 남긴다.
+// 확인 필요 판은 관리자가 정해도 잡 상태가 그대로라(failed · prep.needs_review), 그 판의 모델 판 GET 에서 결정(review)을 읽어 글을 정한다.
+// 결정이 났거나 이 잡이 그 판의 마지막 올리기 잡이 아니면 더 읽지 않는다(되돌릴 수 없다). 읽지 못하면 확인 필요 그대로다.
 // 읽는 것은 탭이 보일 때만이다. 탭으로 돌아오면 바로 한 번 읽는다.
 // 읽지 못하면 error 에 한 줄 까닭을 두고(종이 보인다), 옛 항목은 그대로 둔다. 목록 경로가 아직 없으면 조용히 쉰다.
 export function useEngineJobs(
@@ -25,6 +34,8 @@ export function useEngineJobs(
   const knownRef = useRef(known)
   const reconcileRef = useRef(reconcile)
   const reading = useRef(false)
+  // 확인 필요 줄마다 마지막으로 읽은 모델 판(열쇠: 올리기 잡). 결정이 난 것은 다시 읽지 않는다.
+  const snapshots = useRef(new Map<string, ReviewSnapshot>())
   useEffect(() => {
     upsertRef.current = upsert
     knownRef.current = known
@@ -47,9 +58,11 @@ export function useEngineJobs(
       }
       if (lists.length > 0) {
         const now = Date.now()
+        const merged = mergeEngineItems(...lists)
+        await readReviewSnapshots(merged, snapshots.current)
         // 오래된 것부터 올려 가장 새 잡이 종 맨 위에 놓이게 한다(upsert 는 앞에 끼운다).
-        for (const item of mergeEngineItems(...lists).reverse()) {
-          const input = toEngineJobInput(item, knownRef.current(`${item.kind}-${item.job_id}`), now)
+        for (const item of merged.reverse()) {
+          const input = toEngineJobInput(item, knownRef.current(`${item.kind}-${item.job_id}`), now, snapshots.current.get(`${item.kind}-${item.job_id}`))
           if (input) upsertRef.current(input)
         }
       }
@@ -95,4 +108,21 @@ export function useEngineJobs(
   }, [read, hasActive, intervals])
 
   return { error }
+}
+
+// 확인 필요 줄의 모델 판을 읽어 둔다. 판 하나에 읽기 하나(같은 판의 잡이 둘이면 합친다). 못 읽은 줄은 지난 값을 그대로 둔다.
+async function readReviewSnapshots(items: readonly JobListItem[], store: Map<string, ReviewSnapshot>): Promise<void> {
+  const need = new Map<number, JobListItem[]>()
+  for (const item of items) {
+    const version = reviewVersionOf(item)
+    if (version === null || reviewSnapshotFinal(item, store.get(`${item.kind}-${item.job_id}`))) continue
+    need.set(version, [...(need.get(version) ?? []), item])
+  }
+  await Promise.all(
+    [...need].map(async ([version, rows]) => {
+      const r = await getModelVersion(version)
+      if (r.kind !== "ok") return
+      for (const row of rows) store.set(`${row.kind}-${row.job_id}`, r.data)
+    }),
+  )
 }
