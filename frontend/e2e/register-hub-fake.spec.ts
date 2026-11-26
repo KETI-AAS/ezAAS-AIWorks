@@ -15,6 +15,7 @@ import { fillInferenceIfEmpty, fillSteps } from "./old-flow-steps"
 //
 // 돌리기 전에(개발 관제):
 //   1) 가짜 Hub:   cd services/model-registry && .venv/Scripts/python.exe -m tests.e2e_fake_hub --aasx <AASX> --port 18190 --annotation default --attach b.xlsx
+//                  (--aasx 의 AnnotationFile 밖 File 값은 모두 「-」 여야 한다 — 다른 값이 남으면 그 수만큼 「못 담음」 이 늘어 담음 2 · 못 담음 1 이 깨진다 · 리뷰 11-26)
 //                  (AASX 의 데이터셋 AnnotationFile 값이 a.csv 로 끝나야 한다 — 시드가 /aas_files/aas/<번호>/a.csv 로 바꾼다. 가짜 Hub 의 AASX 는 aasx/files/a.csv · b.xlsx 를 담는다)
 //   2) 시험 스택:  위 가짜 Hub 를 가리키는 환경으로 start-test-stack.ps1 -Name t1 -RegistryTree <이 워크트리> 를 띄운다
 //                  (부른 쪽 환경이 등록 서비스로 넘어간다: AAS_HUB_AASX_SOURCE=hub · AAS_HUB_BASE_URL=http://127.0.0.1:18190 ·
@@ -34,7 +35,7 @@ const need = (name: string): string => {
   return v
 }
 
-type Last = { sha256: string; size_bytes: number; attachments: { path: string; size_bytes: number }[]; suppl_relationships: number; model_key: string; logins: number; downloads: number }
+type Last = { sha256: string; size_bytes: number; attachments: { path: string; size_bytes: number }[]; suppl_relationships: number; model_key: string; logins: number; downloads: number; served: number }
 type Body = {
   aasx_source: string
   aasx_sha256: string
@@ -168,7 +169,8 @@ test("가짜 Hub: 첨부 있는 줄을 등록하면 서버2 포장 안에 Hub �
   // 서비스 응답: 우리 포장(해시 ≠ 가짜 Hub 가 준 AASX) · 셈 · 정답 csv 가 읽힘
   const served = await lastServed(request)
   expect(served.model_key).toBe(hubKey)
-  expect([served.logins, served.downloads]).toEqual([1, 1])
+  // 등록 한 번에 Hub 가 AASX 를 준 것은 한 번. 로그인 · 받기 시도 수는 세지 않는다 — 등록 서비스가 토큰을 쥐고 있어 가짜 Hub 를 다시 켜면 첫 받기가 401 → 다시 로그인한다(리뷰 11-26)
+  expect(served.served).toBe(1)
   expect(body.aasx_source).toBe("mirror+hub")
   expect(body.hub_attachments).toEqual({ packed: 2, unmatched: 1, unmatched_reasons: { not_in_hub_aasx: 1 } })
   expect(body.aasx_sha256).not.toBe(served.sha256) // Hub 가 준 AASX 는 저장하지 않는다

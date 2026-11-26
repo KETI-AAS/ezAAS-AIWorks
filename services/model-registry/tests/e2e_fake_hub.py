@@ -12,7 +12,7 @@ aas-suppl 관계를 단다. 첨부가 하나도 없으면 시작하지 않는다
       big: Content-Length 를 big_bytes(기본 10^12)로 알리고 몇 바이트 뒤 끊는다 → 등록 서비스의 AASX 상한(413)
       drop: 응답 없이 연결을 닫는다 → 등록 서비스의 「Hub 에 닿지 못했다」(503)
   POST /__e2e/reset  로그인 · 받기 셈과 마지막 AASX 를 비운다
-  GET  /__e2e/last  마지막으로 준 AASX 의 {sha256, size_bytes, entries, attachments: [{path, size_bytes}], suppl_relationships, shell_id, logins, downloads}
+  GET  /__e2e/last  마지막으로 준 AASX 의 {sha256, size_bytes, entries, attachments: [{path, size_bytes}], suppl_relationships, shell_id, logins, downloads, served}
 로그인 id · 비밀번호는 이 가짜만의 시험 값(환경 변수 E2E_FAKE_HUB_ID · E2E_FAKE_HUB_PW, 기본 e2e-fake-id · e2e-fake-pw)이다 — 진짜 계정이 아니다.
 pytest 가 모으지 않는 이름이다(test_ 로 시작하지 않음).
 쓰는 법: .venv/Scripts/python.exe -m tests.e2e_fake_hub --aasx <파일> [--port 18190] [--prefix /api] [--annotation <csv|default>] [--attach 이름[=파일]]... [--dup 이름]...
@@ -150,6 +150,7 @@ class FakeHub:
         self.tokens: set[str] = set()
         self.last: dict = {}
         self.logins = self.downloads = 0
+        self.served = 0  # 200 으로 AASX 를 준 수(토큰 만료 401 · 실패 모드는 세지 않음)
         self._lock = threading.Lock()
         hub = self
 
@@ -181,7 +182,7 @@ class FakeHub:
             def do_GET(self):
                 if self.path == "/__e2e/last":
                     with hub._lock:
-                        return self._json(200, {**hub.last, "logins": hub.logins, "downloads": hub.downloads})
+                        return self._json(200, {**hub.last, "logins": hub.logins, "downloads": hub.downloads, "served": hub.served})
                 return self._json(404, {})
 
             def do_POST(self):
@@ -196,6 +197,7 @@ class FakeHub:
                 if path == "/__e2e/reset":  # 로그인 · 받기 셈을 0 으로 — 「Hub 에 닿지 않음」 을 보기 전에
                     with hub._lock:
                         hub.logins = hub.downloads = 0
+                        hub.served = 0
                         hub.last = {}
                     return self._json(200, {"logins": 0, "downloads": 0})
                 if not path.startswith(hub.prefix):
@@ -231,6 +233,7 @@ class FakeHub:
                     facts = describe(data)
                     with hub._lock:
                         hub.last = {**facts, "shell_id": shell_id, "model_key": str(body["model_key"])}
+                        hub.served += 1
                     if hub.echo:
                         print(json.dumps({"download": body["model_key"], "size_bytes": facts["size_bytes"], "sha256": facts["sha256"],
                                           "attachments": len(facts["attachments"])}), flush=True)
