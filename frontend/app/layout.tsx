@@ -1,6 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Geist_Mono, IBM_Plex_Sans_KR } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 
 import { AppShell } from '@/components/app-shell'
@@ -11,16 +11,27 @@ import { RefreshLoadingOverlay } from '@/components/refresh-loading-overlay'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 
-// 본문 글꼴 — ver2 와 같은 IBM Plex Sans KR(400–700). 한글 글리프가 커서 preload 하지 않는다(ver2 와 같음).
-const plexSans = IBM_Plex_Sans_KR({
+// 본문 글꼴 — ver2 와 같은 IBM Plex Sans KR(400–700). 글꼴 파일을 리포(app/fonts)에 두어 빌드가 바깥 망(Google Fonts)에 닿지 않는다.
+// 한글 글리프가 커서 preload 하지 않는다(ver2 와 같음). 라이선스는 app/fonts/OFL-*.txt.
+// 글꼴이 오기 전 보이는 대체 글꼴은 Arial 크기 맞춤(next/font/google 이 만들던 것과 같은 방식)이다.
+const plexSans = localFont({
   variable: '--font-plex',
-  weight: ['400', '500', '600', '700'],
-  subsets: ['latin'],
+  src: [
+    { path: './fonts/IBMPlexSansKR-Regular.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/IBMPlexSansKR-Medium.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/IBMPlexSansKR-SemiBold.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/IBMPlexSansKR-Bold.woff2', weight: '700', style: 'normal' },
+  ],
+  display: 'swap',
+  adjustFontFallback: 'Arial',
   preload: false,
 })
-const geistMono = Geist_Mono({
+// Geist Mono — 가변(굵기 100–900), 라틴 범위. 고정폭이라 Arial 맞춤 대체 글꼴은 쓰지 않는다.
+const geistMono = localFont({
   variable: '--font-geist-mono',
-  subsets: ['latin'],
+  src: [{ path: './fonts/GeistMono-latin-wght-normal.woff2', weight: '100 900', style: 'normal' }],
+  display: 'swap',
+  adjustFontFallback: false,
 })
 
 export const metadata: Metadata = {
