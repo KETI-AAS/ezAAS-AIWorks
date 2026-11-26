@@ -116,6 +116,21 @@ def with_screen_values(columns: dict, python_version: str | None, inference: Inf
     return {**columns, "details": {**details, REGISTRY_KEY: entries}}
 
 
+def aasx_source_of(aasx_ref: AasxRef, hub_counts: dict | None) -> str:
+    """AASX 를 어디서 얻었나: mirror | mirror+hub | upload."""
+    return "mirror+hub" if hub_counts is not None else aasx_ref.kind if aasx_ref.kind == "upload" else "mirror"
+
+
+def with_source_values(columns: dict, source: str, digest: str, hub_counts: dict | None) -> dict:
+    """AASX 출처 셋(aasx_source · aasx_sha256 · hub_attachments)을 details._registry 에 더한다 — 결과를 주소로 다시 열 때 읽는다(0161).
+    hub_attachments 는 셈과 까닭 낱말만(이름 · 셸 id 없음) · Hub 에 닿지 않았으면 None. 이미 있는 _registry 값은 그대로 둔다."""
+    details = columns["details"]
+    registry = details.get(REGISTRY_KEY)
+    registry = registry if isinstance(registry, dict) else {}
+    added = {"aasx_source": source, "aasx_sha256": digest, "hub_attachments": hub_counts}
+    return {**columns, "details": {**details, REGISTRY_KEY: {**registry, **added}}}
+
+
 def _read_dataset(
     deps: Deps, aasx_path: str, environment: dict
 ) -> tuple[dataset.DatasetRows | None, list[str]]:
@@ -298,7 +313,8 @@ def register_model(
         aasx_path, hub_counts = _fetch_aasx(deps, aasx_ref, tmpdir)
         aasx_digest, aasx_size = hash_file(aasx_path)
         aas = read_aas(deps, aasx_path)
-        columns = with_screen_values(aas.columns, python_version, inference_fields)
+        source = aasx_source_of(aasx_ref, hub_counts)
+        columns = with_source_values(with_screen_values(aas.columns, python_version, inference_fields), source, aasx_digest, hub_counts)
 
         _put_if_missing(deps, bundle.path, bundle.sha256, "application/zip")
         _put_if_missing(deps, aasx_path, aasx_digest, AASX_CONTENT_TYPE)
@@ -329,9 +345,9 @@ def register_model(
         "prepare": prepare,
         "prepare_error": prepare_error,
         "skipped": aas.skipped,
-        # 응답에만 싣는다(행 · 저장 꼴은 그대로): AASX 를 어디서 얻었나(mirror | mirror+hub | upload) · 저장한(우리 포장) AASX 의 sha256 · 바이트 수
+        # 응답에 싣고 details._registry 에도 남긴다(0161 — 주소로 다시 연 결과가 읽는다): AASX 를 어디서 얻었나(mirror | mirror+hub | upload) · 저장한(우리 포장) AASX 의 sha256 · 바이트 수
         # hub_attachments: Hub 에 닿았을 때만 {packed, unmatched, unmatched_reasons: {낱말: 수}} — 이름 · 셸 id 는 싣지 않는다
-        "aasx_source": "mirror+hub" if hub_counts is not None else aasx_ref.kind if aasx_ref.kind == "upload" else "mirror",
+        "aasx_source": source,
         "hub_attachments": hub_counts,
         "aasx_sha256": aasx_digest,
         "aasx_size_bytes": aasx_size,

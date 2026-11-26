@@ -5,11 +5,12 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
 import { Notice, StatePill, StepCard, type Tone } from "@/components/register/register-parts"
-import { ValidationGroups } from "@/components/register/validation-groups"
+import { CheckLines, ValidationGroups } from "@/components/register/validation-groups"
 import { Button } from "@/components/ui/button"
 import { usePrepJob } from "@/hooks/use-prep-job"
 import { aasxSourceText, aasxUnmatchedReasonText } from "@/lib/register/aasx-source"
 import { retryPrepare, syncTrainContract, type Registered } from "@/lib/register/client"
+import { inferLinkView } from "@/lib/register/infer-link-view"
 import { prepJobView } from "@/lib/register/prep-job-view"
 import { readinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
@@ -99,7 +100,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
   const { job, version, error, finished } = usePrepJob(jobId, versionId)
   const view = finished ? readinessView(version) : null
   const [contractMsg, setContractMsg] = useState<string | null>(null)
-  const [contractPhase, setContractPhase] = useState<ContractPhase>(null) // 묶음 검증 카드가 읽는 같은 맞추기의 상태(글은 contractMsg 와 같은 함수에서 나온다)
+  const [contractPhase, setContractPhase] = useState<ContractPhase>(null) // 추론 준비 검사 카드의 학습 계약 줄이 읽는 같은 맞추기의 상태(글은 contractMsg 와 같은 함수에서 나온다)
   const syncedJob = useRef<number | null>(null)
 
   // 잡이 끝난 것을 보면 그 잡 번호로 한 번만 학습 계약을 맞춘다.
@@ -127,6 +128,18 @@ export function RegistrationResult({ result }: { result: Registered }) {
     }
   }
 
+  const groups = validationGroups({
+    result,
+    job: job ?? null,
+    jobId,
+    prepareError: prepareErr,
+    finished,
+    scanVerdict: version?.prepare?.scan_verdict,
+    view,
+    contract: contractPhase,
+  })
+  const modelGroup = groups.find((g) => g.key === "model")
+  const link = inferLinkView(view?.state)
   const jobStatus = job?.status
   const jobView = prepJobView(job)
   const jobPill = job ? (
@@ -192,7 +205,6 @@ export function RegistrationResult({ result }: { result: Registered }) {
                     {view.provenanceText}
                   </StatePill>
                 </div>
-                {view.scanText && <p>스캔: {view.scanText}</p>}
                 {view.reasons.length > 0 && (
                   <ul className="list-disc pl-5">
                     {view.reasons.map((r) => (
@@ -213,41 +225,41 @@ export function RegistrationResult({ result }: { result: Registered }) {
                 )}
               </div>
             )}
+            {/* 올리기 검사 · 스캔 판정 · 명판 판정 · 학습 계약 — 예전 「묶음 검증」 의 모델 카드 줄들(같은 값 · 같은 줄 testid) */}
+            {modelGroup && (
+              <div className="mt-4 flex flex-col gap-2.5 border-t border-[color:var(--reg-divider)] pt-3.5" data-testid="validation-card-model" data-tone={modelGroup.tone}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[15.5px] font-semibold">검사 결과</span>
+                  <StatePill tone={modelGroup.tone} spin={modelGroup.tone === "run"}>
+                    {modelGroup.word}
+                  </StatePill>
+                </div>
+                <CheckLines groupKey="model" lines={modelGroup.lines} />
+              </div>
+            )}
           </StepCard>
         </div>
       )}
 
-      <ValidationGroups
-        groups={validationGroups({
-          result,
-          job: job ?? null,
-          jobId,
-          prepareError: prepareErr,
-          finished,
-          scanVerdict: version?.prepare?.scan_verdict,
-          view,
-          contract: contractPhase,
-        })}
-      />
+      {/* 묶음 검증에는 데이터셋 카드만 남는다(모델 줄은 위 「추론 준비 검사」 카드 안) */}
+      <ValidationGroups groups={groups.filter((g) => g.key === "dataset")} />
 
       <div className="flex flex-col gap-1.5">
         {/* 판정이 ready 일 때만 주 단추 「추론해 보기」. 그 밖(검사 중 · 확인 필요 · 실패 · 판정 없음)은 같은 곳으로 가는 옅은 링크와 까닭 한 줄 — 리뷰 11-26 */}
         <Link
           className={
-            view?.state === "ready"
+            link.ready
               ? "inline-flex h-11 w-fit items-center gap-2 rounded-[10px] border-[1.5px] border-primary bg-primary px-5 text-[15.5px] font-semibold text-primary-foreground"
               : "inline-flex h-11 w-fit items-center gap-2 rounded-[10px] border-[1.5px] border-border bg-background px-5 text-[15.5px] font-semibold text-foreground"
           }
           href={`/models/reg-${versionId}/deploy`}
           data-testid="result-infer-link"
-          data-ready={view?.state === "ready" ? "true" : "false"}
+          data-ready={link.ready ? "true" : "false"}
         >
-          {view?.state === "ready" ? "추론해 보기" : "추론 화면 보기"}
+          {link.label}
           <ArrowRight className="size-[18px]" aria-hidden />
         </Link>
-        {view?.state !== "ready" && (
-          <p className="text-sm text-muted-foreground">추론 준비 판정이 ready 가 되면 추론할 수 있습니다.</p>
-        )}
+        {link.hint && <p className="text-sm text-muted-foreground">{link.hint}</p>}
       </div>
     </div>
   )

@@ -19,6 +19,8 @@ export type Registered = {
   aasx_size_bytes?: number
   hub_attachments?: HubAttachments | null
   dataset: { ai_dataset_id: number; aid_version_id: number; name: string; version: string; reused: boolean; notes: string[] }
+  // 주소로 다시 연 결과(등록 행에서 다시 만든 꼴)면 true — 등록 요청의 응답에만 있던 값(읽기 알림 · 이미 있던 데이터셋 · 메모)은 없다(카드 0161)
+  from_row?: true
 }
 // 학습 결과로 한 번에 등록한 응답. already(이미 이어진 학습)는 판 번호만 확실하고 나머지는 비어 있을 수 있다.
 export type RegisteredTrain = Partial<Registered> & {

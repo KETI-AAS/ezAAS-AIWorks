@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
 
+import { aasxSourceText, aasxUnmatchedReasonText } from "@/lib/register/aasx-source"
 import { PREPARE_NOT_STARTED, registeredFromRow } from "@/lib/register/result-from-row"
 import type { RegistrationRow } from "@/lib/registry/registrations"
 
@@ -23,6 +24,24 @@ test("등록 행 + 엔진의 올리기 검사 잡 → 결과 화면이 쓰는 �
   expect(r.dataset).toMatchObject({ ai_dataset_id: 5, aid_version_id: 8, name: "모터 데이터", version: "2.0", reused: false })
   expect(r.aasx_source).toBeUndefined() // 등록 요청 응답에만 있던 값
   expect(r.hub_attachments).toBeUndefined()
+})
+
+test("행에 남은 AASX 출처 셋(0161)을 읽어 처음 등록 화면과 같은 꼴로 넘기고, 읽기 알림은 못 받았다는 표시(from_row)를 단다", () => {
+  const hub = { packed: 2, unmatched: 1, unmatched_reasons: { not_in_hub_aasx: 1 } }
+  const r = registeredFromRow({ ...row, aasx_source: "mirror+hub", aasx_sha256: "a".repeat(64), hub_attachments: hub }, null)
+  expect(r).toMatchObject({ aasx_source: "mirror+hub", aasx_sha256: "a".repeat(64), hub_attachments: hub, from_row: true })
+  expect(aasxSourceText(r.aasx_source, r.hub_attachments)).toBe("서버2 포장 · Hub 첨부 2 건 · 못 담은 1 건")
+  expect(aasxUnmatchedReasonText(r.hub_attachments)).toContain("not_in_hub_aasx")
+  // 옛 행(값 없음 · null)은 줄을 그릴 값이 없다 — 오류 아님
+  for (const old of [row, { ...row, aasx_source: null, aasx_sha256: null, hub_attachments: null }]) {
+    const o = registeredFromRow(old, null)
+    expect(o.aasx_source).toBeUndefined()
+    expect(o.hub_attachments).toBeUndefined()
+    expect(aasxSourceText(o.aasx_source, o.hub_attachments)).toBeNull()
+    expect(aasxUnmatchedReasonText(o.hub_attachments)).toBeNull()
+  }
+  // 올린 파일 · 서버2 사본은 첨부 셈 없이 출처 줄만
+  expect(aasxSourceText(registeredFromRow({ ...row, aasx_source: "upload" }, null).aasx_source)).toBe("올린 파일")
 })
 
 test("엔진이 이 판의 올리기 검사를 모르면 「시작 안 됨」 으로 보이고, 엔진을 못 읽으면(null) 검사 칸을 지어내지 않는다", () => {

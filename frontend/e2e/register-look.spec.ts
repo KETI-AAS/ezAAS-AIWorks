@@ -267,8 +267,10 @@ test("(가짜 응답) 결과: 묶음 검증 카드가 올리기 검사 잡 · �
   await expect(page.getByTestId("validation-line-dataset-dataset")).toContainText("5 · e2e 데이터")
   await expect(page.getByTestId("validation-line-dataset-version")).toContainText("8 · 1.0")
   await expect(page.getByTestId("validation-line-dataset-notes")).toContainText("알림 없음")
-  // 지금 결과 화면의 줄들은 그대로다(예전 prep-job 카드 · 출처 줄)
+  // 모델 검사 줄들은 「추론 준비 검사」 카드(prep-job) 안에 있고, 아래 「묶음 검증」 에는 데이터셋 카드만 남는다(출처 줄도 그대로)
   await expect(page.getByTestId("prep-job")).toBeVisible()
+  await expect(page.getByTestId("prep-job").getByTestId("validation-card-model")).toBeVisible()
+  await expect(groups.getByTestId("validation-card-model")).toHaveCount(0)
   await page.screenshot({ path: `${SHOTS}/0146-결과-어두운-모드.png`, fullPage: true })
 
   // 어두운 모드에서도 새 글자가 4.5 : 1 을 넘는다(글자색 · 겹친 바탕색을 계산)
@@ -299,7 +301,7 @@ test("(가짜 응답) 결과: 묶음 검증 카드가 올리기 검사 잡 · �
       return base
     }
     const out: { text: string; ratio: number }[] = []
-    for (const el of Array.from(document.querySelectorAll('[data-testid="validation-groups"] *, [data-testid="upload-card-send"] *'))) {
+    for (const el of Array.from(document.querySelectorAll('[data-testid="validation-groups"] *, [data-testid="validation-card-model"] *, [data-testid="upload-card-send"] *'))) {
       const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? "").trim() !== "")
       if (!own) continue
       const fg = rgba(getComputedStyle(el).color)

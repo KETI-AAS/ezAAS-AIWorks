@@ -140,7 +140,9 @@ def test_성공하면_201과_행_인자와_화면값_자리를_본다(api, tmp_p
     assert kw["name"] == "모델" and kw["aas_identifier"] == "urn:test:shell:1"
     assert len(kw["columns"]) == 7
     details = kw["columns"]["details"]
-    assert details["_registry"] == {"python_version": {"value": "3.12", "source": "screen"}}
+    # 0161: 화면값 곁에 AASX 출처 셋이 같은 _registry 에 남는다(응답의 값과 같다)
+    assert details["_registry"] == {"python_version": {"value": "3.12", "source": "screen"}, "aasx_source": "mirror",
+                                    "aasx_sha256": body["aasx_sha256"], "hub_attachments": None}
     assert details["Framework"] == "torch"
     assert len(spy.uploads) == 2 and all(k.startswith("sha256/") for k in spy.uploads)
     assert kw["dataset"].product_aas_identifier == "urn:test:dataset:1"  # 더는 미정(None) 데이터셋을 넘기지 않는다
@@ -415,7 +417,8 @@ def test_올린_sha로_등록하면_저장소에서_받아_행과_DE_준비까�
     assert (kw["aas_identifier"], kw["aas_version_label"]) == ("urn:t:shell:1", "7.2") and f"sha256/{sha}" in spy.uploads
     cols = kw["columns"]
     assert len(cols) == 7 and cols["inputs"] == fx.INPUTS
-    assert cols["details"] == fx.DETAILS | {"_registry": {"python_version": {"value": "3.12", "source": "screen"}}}
+    assert cols["details"] == fx.DETAILS | {"_registry": {"python_version": {"value": "3.12", "source": "screen"},
+                                                          "aasx_source": "upload", "aasx_sha256": sha, "hub_attachments": None}}  # 0161: 출처 셋도 남는다
     assert cols["outputs"] == {"Dimension1": {"Size": "1", "Result": {"en": "machine_failure: Machine failure 예측(0/1)"}}}
     assert cols["contact_information"] == cols["kind_of_learning"] == cols["training_results"] == {}
     rows = kw["dataset"]

@@ -18,7 +18,8 @@ SELECT mv.ai_model_version_id, m.ai_model_id, m.name, m.task_type, mv.created_at
        d.ai_dataset_id, d.name, d.product_aas_identifier,
        dv.aid_version_id, dv.version,
        COALESCE(jsonb_typeof(dv.metadata -> 'aiworks_train_contract') = 'object'
-                AND (dv.metadata -> 'aiworks_train_contract') ? mv.ai_model_version_id::text, false)
+                AND (dv.metadata -> 'aiworks_train_contract') ? mv.ai_model_version_id::text, false),
+       mv.details -> '_registry'
 FROM model_version mv
 JOIN ai_model m ON m.ai_model_id = mv.ai_model_id AND m.deleted_at IS NULL
  AND mv.ai_model_version_id = (SELECT min(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = m.ai_model_id)
@@ -28,6 +29,24 @@ JOIN aas_instance ai ON ai.aas_composition_id = c.aas_composition_id
 JOIN ai_dataset d ON d.ai_dataset_id = c.ai_dataset_id
 LEFT JOIN dataset_version dv ON dv.aid_version_id = d.current_dataset_version_id
 """
+
+
+def _source_fields(registry: Any) -> dict[str, Any]:
+    """처음 등록 때 details._registry 에 남긴 AASX 출처 셋(0161). 옛 행 · 모르는 꼴은 셋 모두 None(오류 아님).
+    hub_attachments 는 셈(정수)과 까닭 낱말만 다시 만들어 낸다 — 행에 다른 것이 있어도 내보내지 않는다."""
+    reg = registry if isinstance(registry, dict) else {}
+    source, digest, hub = reg.get("aasx_source"), reg.get("aasx_sha256"), reg.get("hub_attachments")
+    if isinstance(hub, dict) and all(type(hub.get(k)) is int for k in ("packed", "unmatched")):
+        reasons = hub.get("unmatched_reasons")
+        reasons = {k: v for k, v in reasons.items() if isinstance(k, str) and type(v) is int} if isinstance(reasons, dict) else {}
+        hub = {"packed": hub["packed"], "unmatched": hub["unmatched"], "unmatched_reasons": reasons}
+    else:
+        hub = None
+    return {
+        "aasx_source": source if isinstance(source, str) else None,
+        "aasx_sha256": digest if isinstance(digest, str) else None,
+        "hub_attachments": hub,
+    }
 
 
 def _row(r: tuple) -> dict[str, Any]:
@@ -41,6 +60,7 @@ def _row(r: tuple) -> dict[str, Any]:
             "current_aid_version_id": r[11], "current_version": r[12],
         },
         "has_train_contract": bool(r[13]),
+        **_source_fields(r[14]),
     }
 
 
