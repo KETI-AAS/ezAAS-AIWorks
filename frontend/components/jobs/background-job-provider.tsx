@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import {
   createContext,
   useCallback,
@@ -18,8 +19,11 @@ import {
   describeJob,
   stampOf,
 } from "@/lib/background-jobs"
+import type { JobListItem } from "@/lib/de/client"
+import { LeaveGuard } from "@/components/jobs/leave-guard"
 import { useEngineJobs } from "@/components/jobs/use-engine-jobs"
 import { useInferenceTracker, type TrackedInference } from "@/components/jobs/use-inference-tracker"
+import { readSaved, shouldNotifySettle, vanishedEngineJobs, writeSaved } from "@/lib/jobs/activity-store"
 
 type JobInput = {
   id: string
@@ -29,6 +33,10 @@ type JobInput = {
   href?: string
   /** 엔진이 준 잡 시각(epoch ms). 없으면 받은 때를 쓴다. */
   at?: number
+  /** 일이 시작한 때. 없으면 이미 아는 값, 그것도 없으면 처음 본 때. */
+  startedAt?: number
+  /** true 면 새로고침 · 탭 닫기가 이 일을 끊는다(올리는 중). */
+  breaksOnLeave?: boolean
 }
 
 type BackgroundJobContextValue = {
@@ -47,8 +55,11 @@ type BackgroundJobContextValue = {
 const BackgroundJobContext = createContext<BackgroundJobContextValue | null>(null)
 
 export function BackgroundJobProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter()
   const [jobs, setJobs] = useState<BackgroundJob[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
+  // 새로고침 뒤 저장해 둔 활동을 되살린 다음에만 다시 저장한다(빈 목록이 저장본을 덮지 않게).
+  const [hydrated, setHydrated] = useState(false)
   // Remembers the last status seen per job so we only react to real transitions.
   const prevStatus = useRef<Map<string, JobStatus>>(new Map())
   // 엔진 잡 목록이 처음 올린 항목. 다른 곳(큰 추론 추적)이 같은 열쇠로 올리면 그쪽 제목 · 링크가 이긴다.
@@ -58,28 +69,66 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
     jobsRef.current = jobs
   }, [jobs])
 
-  const put = useCallback((input: JobInput) => {
-    const now = Date.now()
-    const previous = prevStatus.current.get(input.id)
-    const settledNow = previous === "running" && input.status !== "running"
-
-    const { at, ...rest } = input
-    setJobs((current) => {
-      const next = current.filter((job) => job.id !== input.id)
-      next.unshift({ ...rest, updatedAt: stampOf(at, now) })
-      return next
-    })
-
-    if (settledNow) {
-      setUnreadCount((count) => count + 1)
-      const message = describeJob(input)
-      if (input.status === "completed") toast.success(message)
-      else if (input.status === "canceled") toast.info(message)
-      else toast.error(message)
+  // 새로고침 뒤: 저장해 둔 활동을 되살린다. 진행 중이던 일은 「진행 중」 으로 알던 것이 되어,
+  // 새로고침 사이에 끝났다면 첫 읽기에서 끝 알림이 한 번 나간다. 이 효과가 다른 효과보다 먼저 돌도록 맨 위에 둔다.
+  useEffect(() => {
+    const saved = readSaved()
+    if (saved) {
+      for (const job of saved.jobs) {
+        if (!prevStatus.current.has(job.id)) prevStatus.current.set(job.id, job.status)
+        engineOwned.current.add(job.id)
+      }
+      setJobs((current) => {
+        const have = new Set(current.map((j) => j.id))
+        return [...current, ...saved.jobs.filter((j) => !have.has(j.id))]
+      })
+      setUnreadCount((count) => Math.max(count, saved.unread))
     }
-
-    prevStatus.current.set(input.id, input.status)
+    setHydrated(true)
   }, [])
+
+  useEffect(() => {
+    if (hydrated) writeSaved({ jobs, unread: unreadCount })
+  }, [hydrated, jobs, unreadCount])
+
+  const put = useCallback(
+    (input: JobInput) => {
+      const now = Date.now()
+      const previous = prevStatus.current.get(input.id)
+      const notify = shouldNotifySettle(previous, input.status)
+
+      const { at, startedAt, breaksOnLeave, ...rest } = input
+      const updatedAt = stampOf(at, now)
+      setJobs((current) => {
+        const old = current.find((job) => job.id === input.id)
+        const started = startedAt ?? old?.startedAt ?? (input.status === "running" ? updatedAt : undefined)
+        const breaks = breaksOnLeave ?? old?.breaksOnLeave
+        const next = current.filter((job) => job.id !== input.id)
+        next.unshift({
+          ...rest,
+          updatedAt,
+          ...(started !== undefined ? { startedAt: started } : {}),
+          ...(breaks ? { breaksOnLeave: true } : {}),
+        })
+        return next
+      })
+
+      if (notify) {
+        setUnreadCount((count) => count + 1)
+        const message = describeJob(input)
+        const options = {
+          description: input.title,
+          ...(input.href ? { action: { label: "결과 보기", onClick: () => router.push(input.href as string) } } : {}),
+        }
+        if (input.status === "completed") toast.success(message, options)
+        else if (input.status === "canceled") toast.info(message, options)
+        else toast.error(message, options)
+      }
+
+      prevStatus.current.set(input.id, input.status)
+    },
+    [router],
+  )
 
   const upsertJob = useCallback(
     (input: JobInput) => {
@@ -112,7 +161,19 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
   )
 
   const known = useCallback((id: string) => jobsRef.current.some((job) => job.id === id), [])
-  const { error: engineError } = useEngineJobs(syncEngineJob, known)
+  const hasActive = useMemo(() => jobs.some((job) => job.status === "running"), [jobs])
+  // 엔진이 더 알리지 않는 「진행 중」 일은 목록에서 벗긴다(토스트 · 읽지 않음 수 없음 — 끝 상태를 모른다).
+  const reconcileEngine = useCallback((active: JobListItem[] | null, recent: JobListItem[] | null) => {
+    const gone = vanishedEngineJobs(jobsRef.current, engineOwned.current, active, recent)
+    if (gone.length === 0) return
+    const drop = new Set(gone)
+    for (const id of gone) {
+      prevStatus.current.delete(id)
+      engineOwned.current.delete(id)
+    }
+    setJobs((current) => current.filter((job) => !drop.has(job.id)))
+  }, [])
+  const { error: engineError } = useEngineJobs(syncEngineJob, known, hasActive, reconcileEngine)
 
   const markAllRead = useCallback(() => setUnreadCount(0), [])
 
@@ -132,7 +193,10 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
   )
 
   return (
-    <BackgroundJobContext.Provider value={value}>{children}</BackgroundJobContext.Provider>
+    <BackgroundJobContext.Provider value={value}>
+      {children}
+      <LeaveGuard />
+    </BackgroundJobContext.Provider>
   )
 }
 

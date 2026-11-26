@@ -2,72 +2,97 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { isNotServed, listJobs } from "@/lib/de/client"
+import { isNotServed, listJobs, type JobListItem } from "@/lib/de/client"
 import { ENGINE_JOBS_LIMIT, toEngineJobInput, type EngineJobInput } from "@/lib/jobs/engine-jobs"
+import { ACTIVE_ENGINE_STATUSES, ACTIVE_JOBS_LIMIT, DEFAULT_POLL, mergeEngineItems, pollDelay, type PollIntervals } from "@/lib/jobs/activity-store"
 
-// 엔진 잡 목록을 읽는 간격. 관리 화면의 작업 큐와 같다.
-export const ENGINE_JOBS_POLL_MS = 5000
-
-// 알림 종이 엔진 잡 목록(중계 /api/admin/jobs)을 주기로 읽어 올리기 검사 · 학습 · 추론 잡을 함께 올린다.
+// 엔진 잡 목록(중계 /api/admin/jobs)을 읽어 올리기 검사 · 학습 · 추론 잡을 함께 올린다. 읽기는 둘이다:
+// 「진행 중 전부」 와 「최근 끝난 20」. 새 잡이 많이 생겨도 오래 도는 일이 목록에서 밀려나지 않는다.
+// 간격은 진행 중인 일이 있으면 짧게, 없으면 길게(시험은 짧은 값을 넘긴다).
 // known(id) 는 종이 이미 알고 있는 잡인지 — 알던 잡은 끝난 지 오래돼도 남긴다.
 // 읽는 것은 탭이 보일 때만이다. 탭으로 돌아오면 바로 한 번 읽는다.
 // 읽지 못하면 error 에 한 줄 까닭을 두고(종이 보인다), 옛 항목은 그대로 둔다. 목록 경로가 아직 없으면 조용히 쉰다.
-export function useEngineJobs(upsert: (input: EngineJobInput) => void, known: (id: string) => boolean) {
+export function useEngineJobs(
+  upsert: (input: EngineJobInput) => void,
+  known: (id: string) => boolean,
+  hasActive: boolean,
+  // 두 읽기가 모두 성공했을 때만 그 목록을 넘긴다(하나라도 실패면 null — 엔진 몫 일을 정리하지 않는다).
+  reconcile: (active: JobListItem[] | null, recent: JobListItem[] | null) => void,
+  intervals: PollIntervals = DEFAULT_POLL,
+) {
   const [error, setError] = useState<string | null>(null)
   const upsertRef = useRef(upsert)
   const knownRef = useRef(known)
+  const reconcileRef = useRef(reconcile)
   const reading = useRef(false)
   useEffect(() => {
     upsertRef.current = upsert
     knownRef.current = known
+    reconcileRef.current = reconcile
   })
 
   const read = useCallback(async () => {
     if (reading.current) return
     reading.current = true
     try {
-      const r = await listJobs({ limit: ENGINE_JOBS_LIMIT })
-      if (r.kind === "ok") {
-        setError(null)
+      const results = await Promise.all([
+        listJobs({ statuses: ACTIVE_ENGINE_STATUSES, limit: ACTIVE_JOBS_LIMIT }),
+        listJobs({ limit: ENGINE_JOBS_LIMIT }),
+      ])
+      const lists: JobListItem[][] = []
+      let problem: string | null = null
+      for (const r of results) {
+        if (r.kind === "ok") lists.push(r.data.items)
+        else if (!isNotServed(r) && problem === null) problem = r.kind === "wait" ? r.message : (r.deMessage ?? r.message)
+      }
+      if (lists.length > 0) {
         const now = Date.now()
         // 오래된 것부터 올려 가장 새 잡이 종 맨 위에 놓이게 한다(upsert 는 앞에 끼운다).
-        for (const item of [...r.data.items].reverse()) {
+        for (const item of mergeEngineItems(...lists).reverse()) {
           const input = toEngineJobInput(item, knownRef.current(`${item.kind}-${item.job_id}`), now)
           if (input) upsertRef.current(input)
         }
-      } else if (!isNotServed(r)) {
-        setError(r.kind === "wait" ? r.message : (r.deMessage ?? r.message))
       }
+      // 올린 뒤에 정리한다 — 방금 끝난 일은 위에서 끝 알림이 나간 뒤라 사라진 일로 보이지 않는다.
+      const [a, b] = results
+      reconcileRef.current(a.kind === "ok" ? a.data.items : null, b.kind === "ok" ? b.data.items : null)
+      setError(problem)
     } finally {
       reading.current = false
     }
   }, [])
 
   useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | null = null
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let stopped = false
     const stop = () => {
-      if (timer) clearInterval(timer)
+      if (timer) clearTimeout(timer)
       timer = null
     }
-    const start = () => {
-      if (timer === null && document.visibilityState === "visible") timer = setInterval(() => void read(), ENGINE_JOBS_POLL_MS)
+    const schedule = () => {
+      stop()
+      if (stopped || document.visibilityState !== "visible") return
+      timer = setTimeout(() => {
+        void read().finally(schedule)
+      }, pollDelay(hasActive, intervals))
     }
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
         void read()
-        start()
+        schedule()
       } else {
         stop()
       }
     }
     document.addEventListener("visibilitychange", onVisibility)
     if (document.visibilityState === "visible") void read()
-    start()
+    schedule()
     return () => {
+      stopped = true
       document.removeEventListener("visibilitychange", onVisibility)
       stop()
     }
-  }, [read])
+  }, [read, hasActive, intervals])
 
   return { error }
 }
