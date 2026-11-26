@@ -61,6 +61,13 @@ def _make_aasx(tmp_path, nameplate_id_short: str = "AINAMEPLATE", *, dataset: bo
     return str(path)
 
 
+def _cols(aasx_path: str) -> tuple:
+    """AASX 한 개의 environment 를 거울 표 칸(셸 · 서브모델 · 개념 · 지움 · 출처) 꼴로 편다."""
+    from app import aasx
+    env = aasx.read_environment(aasx_path)["environment"]
+    return env["assetAdministrationShells"], env["submodels"], env["conceptDescriptions"], "N", "instance"
+
+
 class Spy:
     def __init__(self, aasx_path=None, prepare=None):
         self.aasx_path, self.fetched, self.uploads, self.rows, self.dirs = aasx_path, 0, {}, [], []
@@ -110,8 +117,10 @@ def api(monkeypatch):
     main._state["settings"] = settings
 
     def build(spy, hub=None):
+        # 서버2 거울 읽기 대역: 목록 조건 안의 인스턴스 하나(Spy 의 AASX 를 거울 칸 꼴로 편 것). 등록 AASX 는 이 자료를 우리가 포장한 것이고,
+        # Spy(= Hub 대역)가 주는 AASX 는 첨부를 꺼내는 데만 쓰인다(0155)
         main._state["deps"] = Deps(spy, hub or spy, spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists,
-                                   hub_environment_columns=lambda key, include_deleted=False: ("listed",))  # 목록 조건 안(0155 — Hub 길도 확인)
+                                   hub_environment_columns=lambda key, include_deleted=False: _cols(spy.aasx_path))
         return TestClient(main.app)
 
     yield build, settings
@@ -139,12 +148,20 @@ def test_성공하면_201과_행_인자와_화면값_자리를_본다(api, tmp_p
                                "version": "1.0-abc", "reused": False, "notes": []}
 
 
-def test_Hub_미설정이면_503이고_올리지도_행을_쓰지도_않는다(api, tmp_path):
+def test_Hub_미설정이면_첨부_있는_AAS_는_503_첨부_받기_실패이고_밑_까닭이_남고_올리지도_행을_쓰지도_않는다(api, tmp_path):
+    build, settings = api
+    spy = Spy(_aasx_with_dataset(tmp_path, "column_name,role,data_type\nx,X,float\ny,Y,int\n"))  # File 값 /aasx/suppl/a.csv
+    r = build(spy, hub=make_hub(settings)).post("/model-registrations", content=b"z", headers=HEADERS)
+    err = r.json()["error"]
+    assert (r.status_code, err["code"], err["reason"]) == (503, "registration.hub_attachments_failed", "hub_not_configured")
+    assert spy.untouched()
+
+
+def test_Hub_미설정이어도_첨부_없는_AAS_는_Hub_에_닿지_않아_등록된다(api, tmp_path):
     build, settings = api
     spy = Spy(_make_aasx(tmp_path))
     r = build(spy, hub=make_hub(settings)).post("/model-registrations", content=b"z", headers=HEADERS)
-    assert (r.status_code, r.json()["error"]["code"]) == (503, "registration.hub_not_configured")
-    assert spy.untouched()
+    assert r.status_code == 201 and r.json()["aasx_source"] == "mirror" and r.json()["hub_attachments"] is None
 
 
 def test_명판이_없는_AASX는_422이고_올리지도_행을_쓰지도_않는다(api, tmp_path):

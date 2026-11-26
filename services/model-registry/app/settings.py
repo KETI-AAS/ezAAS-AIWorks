@@ -38,7 +38,7 @@ class Settings:
     hub_login_pw: str = field(default="", repr=False)  # AAS_HUB_LOGIN_PW — 비밀. repr · 로그에 나오지 않게 repr=False
     # AAS_HUB_MIRROR_DSN — 허브 읽기 둘(db_hub)만 이 DSN(서버2 거울)으로 읽는다. 없거나 빈 값이면 None → db_url. 비밀번호가 들어 있다 — repr=False.
     hub_mirror_dsn: str | None = field(default=None, repr=False)
-    # AAS_HUB_AASX_SOURCE — 허브 인스턴스를 등록할 때 AASX 를 어디서 얻나. mirror(기본) = 서버2 거울 자료로 우리가 AASX 를 만듦 · hub = Hub 에서 받기.
+    # AAS_HUB_AASX_SOURCE — 허브 인스턴스를 등록할 때 AASX 를 어디서 얻나. mirror(기본) = 서버2 거울 자료로 우리가 AASX 를 만듦 · hub = 같은 서버2 포장 + File 값이 가리키는 첨부만 Hub 에서 받아 보탬.
     hub_aasx_source: str = "mirror"
 
 
@@ -96,7 +96,7 @@ HUB_LOGIN_NAMES = ("AAS_HUB_BASE_URL", "AAS_HUB_LOGIN_ID", "AAS_HUB_LOGIN_PW")
 
 def check_hub_source(s: Settings) -> str:
     """시작할 때 한 번. AAS_HUB_AASX_SOURCE=hub 인데 Hub 접속 설정 셋 중 비는 것이 있으면 그 이름만 대고 멈춘다(값은 적지 않는다).
-    거울 포장으로 조용히 돌아가지 않는다 — hub 를 고른 사람은 첨부 든 AASX 를 바라므로, 첨부 없는 AASX 로 등록되는 것보다 서지 않는 편이 안전하다.
+    거울 포장으로 조용히 돌아가지 않는다 — hub 를 고른 사람은 Hub 첨부가 담기길 바라므로, 첨부 없이 등록되는 것보다 서지 않는 편이 안전하다.
     돌려주는 것은 로그에 쓸 낱말(hub | mirror). AAS_HUB_BASE_URL 이 비어도 옛 이름 REGISTRY_HUB_URL 이 있으면 채워진 것으로 본다(load_settings)."""
     if s.hub_aasx_source != "hub":
         return "mirror"

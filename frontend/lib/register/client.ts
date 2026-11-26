@@ -3,6 +3,7 @@
 
 import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
 
+export type HubAttachments = { packed: number; unmatched: number; unmatched_reasons?: Record<string, number> }
 export type Registered = {
   ai_model_id: number
   ai_model_version_id: number
@@ -11,10 +12,12 @@ export type Registered = {
   prepare: { job_id: number; status: string } | null
   prepare_error: { code: string; status: number | null } | null
   skipped: unknown[]
-  // 서비스가 AASX 를 어디서 얻었나(hub = Hub 에서 받음 · mirror = 서버2 사본으로 만듦 · upload = 올린 파일)와 저장한 AASX 의 해시 · 크기(카드 0155). 옛 응답에는 없다.
-  aasx_source?: "hub" | "mirror" | "upload"
+  // 서비스가 AASX 를 어디서 얻었나(mirror = 서버2 사본으로 만듦 · mirror+hub = 같은 포장에 Hub 첨부를 보탬 · upload = 올린 파일)와 저장한(우리 포장) AASX 의 해시 · 크기(카드 0155).
+  // 옛 응답에는 없다(옛 값 hub = Hub 에서 받음). hub_attachments 는 Hub 에 닿았을 때만(null = 닿지 않음) — 못 담은 까닭 낱말(not_in_hub_aasx · ambiguous_name)별 수가 reasons 에 있다.
+  aasx_source?: "hub" | "mirror" | "mirror+hub" | "upload"
   aasx_sha256?: string
   aasx_size_bytes?: number
+  hub_attachments?: HubAttachments | null
   dataset: { ai_dataset_id: number; aid_version_id: number; name: string; version: string; reused: boolean; notes: string[] }
 }
 // 학습 결과로 한 번에 등록한 응답. already(이미 이어진 학습)는 판 번호만 확실하고 나머지는 비어 있을 수 있다.
@@ -22,7 +25,8 @@ export type RegisteredTrain = Partial<Registered> & {
   ai_model_version_id: number
   state: "created" | "resumed" | "already"
 }
-export type RegError = { status: number; code: string; message: string }
+// reason: 서비스가 주는 밑 까닭 낱말(예 hub_login_failed) — 화면 글에는 쓰지 않고 구별에만 쓴다
+export type RegError = { status: number; code: string; message: string; reason?: string }
 export type RegResult<T> = { ok: true; data: T } | { ok: false; error: RegError }
 
 export async function post<T>(url: string, body: BodyInit | undefined, headers: Record<string, string>): Promise<RegResult<T>> {
@@ -39,10 +43,15 @@ export async function post<T>(url: string, body: BodyInit | undefined, headers: 
     // 본문이 JSON 이 아니면 상태만으로 다룬다.
   }
   if (res.ok) return { ok: true, data: json as T }
-  const e = (json as { error?: { code?: string; message?: string } } | null)?.error
+  const e = (json as { error?: { code?: string; message?: string; reason?: string } } | null)?.error
   return {
     ok: false,
-    error: { status: res.status, code: e?.code ?? `http.${res.status}`, message: e?.message ?? `요청이 실패했습니다(${res.status})` },
+    error: {
+      status: res.status,
+      code: e?.code ?? `http.${res.status}`,
+      message: e?.message ?? `요청이 실패했습니다(${res.status})`,
+      ...(typeof e?.reason === "string" ? { reason: e.reason } : {}),
+    },
   }
 }
 

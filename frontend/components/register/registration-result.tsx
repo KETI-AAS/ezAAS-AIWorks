@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react"
 import { Notice, StatePill, StepCard, type Tone } from "@/components/register/register-parts"
 import { Button } from "@/components/ui/button"
 import { usePrepJob } from "@/hooks/use-prep-job"
-import { aasxSourceText } from "@/lib/register/aasx-source"
+import { aasxSourceText, aasxUnmatchedReasonText } from "@/lib/register/aasx-source"
 import { retryPrepare, syncTrainContract, type Registered } from "@/lib/register/client"
 import { readinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
@@ -81,7 +81,8 @@ function stateTone(view: NonNullable<ReturnType<typeof readinessView>>): Tone {
 
 export function RegistrationResult({ result }: { result: Registered }) {
   const versionId = result.ai_model_version_id
-  const sourceText = aasxSourceText(result.aasx_source)
+  const sourceText = aasxSourceText(result.aasx_source, result.hub_attachments)
+  const unmatchedText = aasxUnmatchedReasonText(result.hub_attachments)
   const [jobId, setJobId] = useState<number | null>(result.prepare?.job_id ?? null)
   const [prepareErr, setPrepareErr] = useState(result.prepare_error)
   const [retrying, setRetrying] = useState(false)
@@ -131,6 +132,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
           <Row label="데이터셋" value={`${result.dataset.ai_dataset_id} · ${result.dataset.name}${result.dataset.reused ? " (이미 등록된 데이터셋)" : ""}`} />
           <Row label="데이터셋 버전" value={`${result.dataset.aid_version_id} · ${result.dataset.version}`} />
           {sourceText && <Row label="AASX 출처" value={sourceText} testId="aasx-source" />}
+          {unmatchedText && <Row label="못 담은 첨부" value={unmatchedText} testId="aasx-unmatched" />}
         </dl>
       </Notice>
 

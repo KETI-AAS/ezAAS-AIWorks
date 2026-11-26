@@ -41,3 +41,25 @@ describe("registerModel AASX 출처 머리글", () => {
     expect(JSON.parse(decodeURIComponent(raw))).toEqual(inferenceFields)
   })
 })
+
+describe("registerModel 오류 몸통", () => {
+  it("서비스가 준 코드 · 글 · 밑 까닭(reason)을 그대로 넘긴다 — 화면은 글과 코드만 보인다", async () => {
+    vi.stubGlobal("fetch", async () =>
+      new Response(
+        JSON.stringify({ error: { code: "registration.hub_attachments_failed", message: "Hub 에서 첨부 파일을 받지 못했습니다 · 잠시 뒤 다시 해 주세요", retryable: false, reason: "hub_login_failed" } }),
+        { status: 502 },
+      ),
+    )
+    const r = await registerModel({ ...rest, hubInstanceKey: "501" })
+    expect(r).toEqual({
+      ok: false,
+      error: { status: 502, code: "registration.hub_attachments_failed", message: "Hub 에서 첨부 파일을 받지 못했습니다 · 잠시 뒤 다시 해 주세요", reason: "hub_login_failed" },
+    })
+  })
+
+  it("reason 이 없는 오류는 옛 꼴 그대로(reason 칸 없음)", async () => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: { code: "registration.too_large", message: "너무 크다" } }), { status: 413 }))
+    const r = await registerModel({ ...rest, hubInstanceKey: "501" })
+    expect(r).toEqual({ ok: false, error: { status: 413, code: "registration.too_large", message: "너무 크다" } })
+  })
+})

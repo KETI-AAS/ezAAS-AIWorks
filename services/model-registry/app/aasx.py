@@ -192,10 +192,8 @@ def version_label(shell: dict) -> str:
     return f"{version}.{revision}" if revision else version
 
 
-def read_supplementary(
-    aasx_path: str, file_value: str, *, max_bytes: int = 5_000_000
-) -> tuple[bytes | None, str | None]:
-    """File 값이 가리키는 패키지 안 파일의 (바이트, 알림 낱말). 못 읽으면 (None, 낱말). 던지지 않는다."""
+def file_path(file_value: str) -> tuple[str | None, str | None]:
+    """File 값 → 패키지 안 경로(앞 `/` 뗀 정규화 경로)와 알림 낱말. 못 쓰는 값이면 (None, 낱말). read_supplementary 와 포장이 같은 규칙을 쓴다."""
     raw = (file_value or "").strip()
     if re.match(r"^file:", raw, re.I):
         raw = re.sub(r"^file:/*", "/", raw, flags=re.I)
@@ -204,7 +202,16 @@ def read_supplementary(
     path = unquote(raw).replace("\\", "/").lstrip("/")
     if not path or re.match(r"^[A-Za-z]:", path) or ".." in path.split("/"):
         return None, "annotation_path_invalid"
-    wanted = posixpath.normpath(path)
+    return posixpath.normpath(path), None
+
+
+def read_supplementary(
+    aasx_path: str, file_value: str, *, max_bytes: int = 5_000_000
+) -> tuple[bytes | None, str | None]:
+    """File 값이 가리키는 패키지 안 파일의 (바이트, 알림 낱말). 못 읽으면 (None, 낱말). 던지지 않는다."""
+    wanted, issue = file_path(file_value)
+    if wanted is None:
+        return None, issue
     try:
         with ZipFile(aasx_path) as zf:
             infos = {i.filename.lstrip("/"): i for i in zf.infolist() if not i.is_dir()}
@@ -223,3 +230,67 @@ def read_supplementary(
             return data, None
     except (BadZipFile, OSError, RuntimeError, NotImplementedError):
         return None, "annotation_unreadable"
+
+
+# ---- Hub 가 준 AASX 에서 첨부 꺼내기(카드 0155: 서버2 포장 + 첨부만 Hub) ----
+
+_NOT_A_FILE = {"", "-"}  # 글자 None · Null 은 대소문자 무시로 따로 본다
+
+
+def attachment_paths(environment: dict) -> list[str]:
+    """environment 안(서브모델 · 컬렉션 · 리스트 깊이 전부)의 File 요소 값 가운데 실제 파일을 가리키는 것의 정규화 경로(중복 없이 정렬).
+    빈 값 · 「-」 · None · Null · 스킴 있는 주소 · `..` · 드라이브 글자 · 포장이 쓰는 부분 이름은 뺀다. environment 는 고치지 않는다."""
+    found: set[str] = set()
+    stack: list[Any] = [environment]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            if node.get("modelType") == "File" and isinstance(node.get("value"), str):
+                value = node["value"].strip()
+                if value.lower() not in ("none", "null") and value not in _NOT_A_FILE:
+                    path, _ = file_path(value)
+                    if path and path != "." and not _reserved(path):
+                        found.add(path)
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return sorted(found)
+
+
+def _reserved(path: str) -> bool:
+    """우리 포장이 쓰는 부분 이름 · 관계 파일은 첨부 자리가 아니다."""
+    low = path.lower()
+    return (low == "[content_types].xml" or low.startswith("_rels/") or "/_rels/" in low or low.endswith(".rels")
+            or low in ("aasx/data.json", "aasx/aasx-origin"))
+
+
+def _entry_base(name: str) -> str:
+    return unquote(posixpath.basename(name.replace("\\", "/")))
+
+
+def read_hub_attachments(hub_aasx_path: str, wanted: list[str]) -> tuple[dict[str, bytes], dict[str, int]]:
+    """Hub 가 준 AASX 에서 wanted 경로마다 basename 으로 파일을 짝 맞춘다. (경로 → 바이트, 못 담은 까닭 낱말 → 수).
+    Hub 는 첨부를 `aasx/files/<basename>` 에 두지만 zip 안 어디든 basename 으로 찾는다. 같은 basename 이 둘 이상이면 그 이름은 짝 안 함(ambiguous_name),
+    하나도 없으면 not_in_hub_aasx. 이름은 돌려주지 않는다(까닭 낱말과 수만). 명세 부분 · 관계 파일 · 디렉터리는 후보가 아니다."""
+    packed: dict[str, bytes] = {}
+    reasons: dict[str, int] = {}
+    try:
+        with ZipFile(hub_aasx_path) as zf:
+            _check_zip(zf, 10_000, 500_000_000)
+            skip = set(_find_spec_parts(zf))
+            by_base: dict[str, list[str]] = {}
+            for i in zf.infolist():
+                name = i.filename.lstrip("/")
+                if i.is_dir() or name in skip or _reserved(name) or name.startswith("aasx/aasx-origin"):
+                    continue
+                by_base.setdefault(_entry_base(name), []).append(i.filename)
+            for path in wanted:
+                found = by_base.get(posixpath.basename(path), [])
+                if len(found) == 1:
+                    packed[path] = _read(zf, found[0])
+                else:
+                    word = "ambiguous_name" if found else "not_in_hub_aasx"
+                    reasons[word] = reasons.get(word, 0) + 1
+    except (BadZipFile, OSError, RuntimeError, NotImplementedError):
+        raise RegistrationError(502, "registration.hub_bad_response", "Hub 응답이 AASX 파일이 아니다") from None
+    return packed, reasons

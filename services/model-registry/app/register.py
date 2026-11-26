@@ -1,5 +1,5 @@
 # 등록 순서. 어댑터는 밖에서 넣어 준다(시험은 가짜를 넣는다). FastAPI 를 모른다.
-# 순서: 묶음 해시(main) → AASX 얻기(서버2 거울 자료로 포장 · Hub 에서 받기 · 올려 둔 파일) → 읽기 · 명판 옮기기 · 데이터셋 읽기
+# 순서: 묶음 해시(main) → AASX 얻기(서버2 거울 자료로 포장 + 첨부만 Hub 에서 받아 보탬 · 올려 둔 파일) → 읽기 · 명판 옮기기 · 데이터셋 읽기
 #       (read_aas: 여기까지 실패하면 아무것도 올리지 않는다. 데이터셋이 없으면 거절) → 객체 저장소 → 행 → DE 준비(실패해도 행은 둔다).
 # AASX 올리기(upload_aasx)는 같은 read_aas 로 검사하고 AASX 만 저장소에 올린다(행 없음).
 # 학습 번호로 등록하는 순서는 train_register.py 에 있다(이 파일의 읽기 · 저장소 · 준비 도우미를 쓴다).
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from . import aasx, annotation, dataset, nameplate
-from .aasx_pack import bind_environment, pack
+from .aasx_pack import bind_environment, check_readable, pack
 from .db import ObjectRef
 from .de import PrepareResult
 from .errors import RegistrationError
@@ -65,8 +65,8 @@ class Deps:
 
 @dataclass(frozen=True)
 class AasxRef:
-    """AASX 출처. mirror: 허브 인스턴스 키(서버2 거울 자료로 우리가 AASX 를 만듦), hub: 허브 인스턴스 키(Hub 에서 받음),
-    upload: 올리기 경로가 준 sha256(소문자 hex)."""
+    """AASX 출처. mirror: 허브 인스턴스 키(서버2 거울 자료로 우리가 AASX 를 만듦), hub: 허브 인스턴스 키(서버2 포장은 같고
+    File 값이 가리키는 첨부만 Hub 에서 받아 보탬 — Hub 의 AASX 는 저장하지 않음), upload: 올리기 경로가 준 sha256(소문자 hex)."""
 
     kind: Literal["mirror", "hub", "upload"]
     value: str
@@ -163,37 +163,64 @@ def read_aas(deps: Deps, aasx_path: str) -> AasRead:
                    extracted["skipped"], product, rows, notes)
 
 
-def _pack_mirror(deps: Deps, key: str, tmpdir: str) -> str:
-    """서버2 거울의 인스턴스 자료로 AASX 를 만들어 tmpdir/hub-<키>.aasx 에 쓴다. 목록 조건 밖이면 db_hub 가 404 를 던진다."""
+def _mirror_columns(deps: Deps, key: str) -> tuple:
+    """서버2 거울의 인스턴스 자료 칸(셸 · 서브모델 · 개념 · …). 목록 조건 밖이면 db_hub 가 404 를 던진다.
+    Hub 에 닿기 전의 목록 조건 확인도 이 읽기 하나다 — 읽기 길이 없으면 확인 못 한 채 Hub 에 닿지 않는다(0156 이 찾은 구멍)."""
     if deps.hub_environment_columns is None:
         raise RegistrationError(500, "registration.mirror_not_wired", "허브 거울 읽기 길이 연결돼 있지 않다")
     cols = deps.hub_environment_columns(int(key))
     if cols is None:
         raise RegistrationError(404, "registration.hub_instance_not_found", "허브 인스턴스가 동기화 표에 없다")
-    data = pack(bind_environment(cols[0], cols[1], cols[2]))
+    return cols
+
+
+def _hub_attachments(deps: Deps, key: str, tmpdir: str, wanted: list[str]) -> tuple[dict[str, bytes], dict[str, int]]:
+    """Hub 에서 AASX 를 한 번 받아 wanted 경로의 첨부만 꺼낸다. Hub 의 AASX 는 꺼낸 뒤 버린다.
+    Hub 쪽 실패(로그인 · 크기 상한 · 응답 없음 · 응답 꼴)는 등록을 막는다 — 밑 까닭은 reason 칸에 원래 코드 낱말로 남는다."""
+    try:
+        path = deps.hub.fetch_aasx(key, tmpdir)
+        try:
+            return aasx.read_hub_attachments(path, wanted)
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+    except RegistrationError as e:
+        log.warning("Hub 첨부를 받지 못해 등록을 막음: %s", e.code)
+        raise RegistrationError(
+            503 if e.status == 503 else 502, "registration.hub_attachments_failed",
+            "Hub 에서 첨부 파일을 받지 못했습니다 · 잠시 뒤 다시 해 주세요",
+            retryable=e.retryable, reason=e.code.removeprefix("registration."),
+        ) from None
+
+
+def _pack_mirror(deps: Deps, key: str, tmpdir: str, *, use_hub: bool = False) -> tuple[str, dict | None]:
+    """서버2 거울의 인스턴스 자료로 AASX 를 만들어 tmpdir/hub-<키>.aasx 에 쓴다. 목록 조건 밖이면 db_hub 가 404 를 던진다.
+    use_hub 이고 File 값 가운데 실제 파일을 가리키는 것이 있을 때만 Hub 에서 첨부를 받아 포장에 보탠다(environment 는 고치지 않는다).
+    돌려주는 것: (경로, Hub 첨부 셈 — Hub 에 닿지 않았으면 None)."""
+    cols = _mirror_columns(deps, key)
+    environment = bind_environment(cols[0], cols[1], cols[2])
+    wanted = aasx.attachment_paths(environment) if use_hub else []
+    files: dict[str, bytes] = {}
+    counts: dict | None = None
+    if wanted:
+        check_readable(environment)  # 읽히지 않는 자료로 Hub 에 닿지 않는다
+        files, reasons = _hub_attachments(deps, key, tmpdir, wanted)
+        counts = {"packed": len(files), "unmatched": len(wanted) - len(files), "unmatched_reasons": reasons}
+        log.info("Hub 첨부: 담음 %d · 못 담음 %d · 까닭 %s", counts["packed"], counts["unmatched"], json.dumps(reasons, sort_keys=True))  # 셈만
+    data = pack(environment, files)
     path = os.path.join(tmpdir, f"hub-{key}.aasx")
     with open(path, "wb") as f:
         f.write(data)
     log.info("거울 자료로 AASX 포장: 키 %s · %d 바이트 · sha256 %s", key, len(data), hashlib.sha256(data).hexdigest())
-    return path
+    return path, counts
 
 
-def _require_listed(deps: Deps, key: str) -> None:
-    """Hub 받기 길도 화면 목록과 같은 조건(db_hub.LIST_CONDITION)을 지킨다 — 거울 길과 같은 읽기로 본다.
-    조건 밖이면 db_hub 가 404 hub_instance_not_in_list, 표에 없으면 여기서 404. 읽기 길이 없으면 확인 못 한 채 Hub 에 닿지 않는다(0156 이 찾은 구멍)."""
-    if deps.hub_environment_columns is None:
-        raise RegistrationError(500, "registration.mirror_not_wired", "허브 목록 조건을 확인할 읽기 길이 연결돼 있지 않다")
-    if deps.hub_environment_columns(int(key)) is None:
-        raise RegistrationError(404, "registration.hub_instance_not_found", "허브 인스턴스가 동기화 표에 없다")
-
-
-def _fetch_aasx(deps: Deps, ref: AasxRef, tmpdir: str) -> str:
-    """AASX 를 tmpdir 에 만들거나 받아 경로를 돌려준다. 어댑터끼리 부르지 않으므로 엮는 일은 여기서 한다."""
-    if ref.kind == "mirror":
-        return _pack_mirror(deps, ref.value, tmpdir)
-    if ref.kind == "hub":
-        _require_listed(deps, ref.value)  # Hub 에 닿기 전에 — 목록 조건 밖(지움 · fail · AI 서브모델 없음)은 받지 않는다
-        return deps.hub.fetch_aasx(ref.value, tmpdir)
+def _fetch_aasx(deps: Deps, ref: AasxRef, tmpdir: str) -> tuple[str, dict | None]:
+    """AASX 를 tmpdir 에 만들어 (경로, Hub 첨부 셈)을 돌려준다. 어댑터끼리 부르지 않으므로 엮는 일은 여기서 한다."""
+    if ref.kind in ("mirror", "hub"):
+        return _pack_mirror(deps, ref.value, tmpdir, use_hub=ref.kind == "hub")
     dest = os.path.join(tmpdir, f"{ref.value[:12]}.aasx")
     try:
         found = deps.store.download(f"sha256/{ref.value}", dest)
@@ -206,7 +233,7 @@ def _fetch_aasx(deps: Deps, ref: AasxRef, tmpdir: str) -> str:
         raise RegistrationError(404, "registration.aasx_not_uploaded", "올린 AASX 가 없다 — 먼저 AASX 를 올린다")
     if hash_file(dest)[0] != ref.value:
         raise RegistrationError(422, "registration.aasx_invalid", "저장소의 AASX 가 해시와 맞지 않는다")
-    return dest
+    return dest, None
 
 
 def require_actor(deps: Deps, actor_id: int) -> None:
@@ -268,7 +295,7 @@ def register_model(
 ) -> dict:
     """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DE 준비가 실패해도 행은 둔다."""
     with tempfile.TemporaryDirectory(prefix="registry-aasx-") as tmpdir:
-        aasx_path = _fetch_aasx(deps, aasx_ref, tmpdir)
+        aasx_path, hub_counts = _fetch_aasx(deps, aasx_ref, tmpdir)
         aasx_digest, aasx_size = hash_file(aasx_path)
         aas = read_aas(deps, aasx_path)
         columns = with_screen_values(aas.columns, python_version, inference_fields)
@@ -302,8 +329,10 @@ def register_model(
         "prepare": prepare,
         "prepare_error": prepare_error,
         "skipped": aas.skipped,
-        # 응답에만 싣는다(행 · 저장 꼴은 그대로): AASX 를 어디서 얻었나(hub | mirror | upload) · 저장한 AASX 의 sha256 · 바이트 수
-        "aasx_source": aasx_ref.kind,
+        # 응답에만 싣는다(행 · 저장 꼴은 그대로): AASX 를 어디서 얻었나(mirror | mirror+hub | upload) · 저장한(우리 포장) AASX 의 sha256 · 바이트 수
+        # hub_attachments: Hub 에 닿았을 때만 {packed, unmatched, unmatched_reasons: {낱말: 수}} — 이름 · 셸 id 는 싣지 않는다
+        "aasx_source": "mirror+hub" if hub_counts is not None else aasx_ref.kind if aasx_ref.kind == "upload" else "mirror",
+        "hub_attachments": hub_counts,
         "aasx_sha256": aasx_digest,
         "aasx_size_bytes": aasx_size,
         "dataset": {

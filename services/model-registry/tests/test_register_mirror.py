@@ -3,19 +3,12 @@ import hashlib
 
 import pytest
 
-from app import aasx
 from app.aasx_pack import bind_environment, pack
 from app.errors import RegistrationError
 from app.register import AasxRef, BundleInfo, Deps, register_model
-from tests.test_register import Spy, _aasx_with_dataset, _make_aasx
+from tests.test_register import Spy, _aasx_with_dataset, _cols, _make_aasx
 
 KEY = "42"
-
-
-def _cols(aasx_path: str) -> tuple:
-    """AASX 한 개의 environment 를 거울 표 칸(셸 · 서브모델 · 개념 · 지움 · 출처) 꼴로 편다."""
-    env = aasx.read_environment(aasx_path)["environment"]
-    return env["assetAdministrationShells"], env["submodels"], env["conceptDescriptions"], "N", "instance"
 
 
 def _register(spy: Spy, columns, tmp_path, *, wired: bool = True) -> dict:
