@@ -120,6 +120,7 @@ function cleanJob(raw: unknown): BackgroundJob | null {
     job.note = { text: n.text, tone: n.tone }
   }
   if (typeof r.href === "string" && r.href.startsWith("/")) job.href = r.href
+  if (r.unregistered === true) job.unregistered = true
   if (typeof r.startedAt === "number" && Number.isFinite(r.startedAt)) job.startedAt = r.startedAt
   if (r.breaksOnLeave === true) job.breaksOnLeave = true
   if (r.stopsOnNavigate === true) job.stopsOnNavigate = true

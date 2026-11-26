@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest"
 
-import { resolveDeployTarget } from "./deploy-target"
+import { isUnregisteredDeploy, resolveDeployTarget, UNREGISTERED_MODEL_HEADLINE, UNREGISTERED_MODEL_REASON } from "./deploy-target"
 
 const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }))
 const row = {
@@ -45,4 +45,19 @@ test("reg-<판> 은 등록 서비스 행으로 연결을 만들고(DE_BINDINGS �
 
   const sample = await resolveDeployTarget("predictive-maintenance")
   expect(sample).toMatchObject({ kind: "sample", binding: { versionId: 3, compositionId: 4 } })
+})
+
+test("작업대 안내: 등록 행 없는 올린 판(reg-<판>)만 안내 대상이고, 있음 · 견본 없음 · 서버 못 닿음은 아니다", () => {
+  expect(isUnregisteredDeploy("reg-18", { kind: "not_found" })).toBe(true)
+  // 견본 id 의 없음은 그대로 404
+  expect(isUnregisteredDeploy("no-such-model", { kind: "not_found" })).toBe(false)
+  expect(isUnregisteredDeploy("reg-0", { kind: "not_found" })).toBe(false)
+  // 등록 행이 있거나(registered) 서버에 못 닿았으면(unavailable — 모름) 안내가 아니다
+  expect(isUnregisteredDeploy("reg-17", { kind: "registered", model: { id: "reg-17", name: "x" }, binding: { versionId: 17, compositionId: 9 } })).toBe(false)
+  expect(isUnregisteredDeploy("reg-17", { kind: "unavailable", message: "m" })).toBe(false)
+})
+
+test("작업대 안내 글", () => {
+  expect(UNREGISTERED_MODEL_HEADLINE).toBe("등록되지 않은 모델입니다")
+  expect(UNREGISTERED_MODEL_REASON).toBe("엔진에만 있는 버전이라 이 화면에서 쓸 수 없습니다")
 })

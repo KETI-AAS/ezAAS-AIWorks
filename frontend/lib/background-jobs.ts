@@ -31,6 +31,8 @@ export interface BackgroundJob {
   note?: JobNote
   /** Where the list item leads, when it leads anywhere. */
   href?: string
+  /** true 면 등록 행이 없는 판(엔진에만 있는 판)의 작업이라 링크가 없다 — 줄이 「등록되지 않은 모델의 작업」 을 보인다. */
+  unregistered?: true
   /** Epoch millis when the job began running — 경과를 화면이 아니라 일에서 센다. */
   startedAt?: number
   /** true 면 새로고침 · 탭 닫기가 이 일을 끊는다(올리는 중). 떠나기 경고가 더 센 글을 쓴다. */

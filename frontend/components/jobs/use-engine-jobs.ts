@@ -11,6 +11,7 @@ import {
   type EngineJobInput,
   type ReviewSnapshot,
 } from "@/lib/jobs/engine-jobs"
+import { registeredReader } from "@/lib/jobs/registered-reader"
 import { ACTIVE_ENGINE_STATUSES, ACTIVE_JOBS_LIMIT, DEFAULT_POLL, mergeEngineItems, pollDelay, type PollIntervals } from "@/lib/jobs/activity-store"
 
 // 엔진 잡 목록(중계 /api/admin/jobs)을 읽어 올리기 검사 · 학습 · 추론 잡을 함께 올린다. 읽기는 둘이다:
@@ -60,9 +61,11 @@ export function useEngineJobs(
         const now = Date.now()
         const merged = mergeEngineItems(...lists)
         await readReviewSnapshots(merged, snapshots.current)
+        // 추론 화면 · 등록 결과 화면으로 갈 줄이 있으면 등록 목록을 묶어서 한 번 읽는다(줄마다 읽지 않는다). 못 읽으면 지금처럼 링크한다.
+        const reg = await registeredReader.ensure(linkedVersionsOf(merged))
         // 오래된 것부터 올려 가장 새 잡이 종 맨 위에 놓이게 한다(upsert 는 앞에 끼운다).
         for (const item of merged.reverse()) {
-          const input = toEngineJobInput(item, knownRef.current(`${item.kind}-${item.job_id}`), now, snapshots.current.get(`${item.kind}-${item.job_id}`))
+          const input = toEngineJobInput(item, knownRef.current(`${item.kind}-${item.job_id}`), now, snapshots.current.get(`${item.kind}-${item.job_id}`), reg)
           if (input) upsertRef.current(input)
         }
       }
@@ -125,4 +128,14 @@ async function readReviewSnapshots(items: readonly JobListItem[], store: Map<str
       for (const row of rows) store.set(`${row.kind}-${row.job_id}`, r.data)
     }),
   )
+}
+
+// 링크가 등록 행에 달린 줄(추론 · 올리기 검사)의 판 번호들. 겹침 없이.
+function linkedVersionsOf(items: readonly JobListItem[]): number[] {
+  const out = new Set<number>()
+  for (const item of items) {
+    const v = item.ai_model_version_id
+    if ((item.kind === "inference" || item.kind === "prep") && typeof v === "number" && Number.isInteger(v) && v > 0) out.add(v)
+  }
+  return [...out]
 }

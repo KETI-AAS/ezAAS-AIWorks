@@ -38,6 +38,11 @@ test("종이 엔진 잡 셋(올리기 검사 · 학습 · 추론)을 함께 보�
     ],
     next_before: null,
   })
+  // 링크는 등록 행이 있는 판에만 달린다(0166) — 판 3 · 4 는 등록 서비스에 있는 판으로 흉내 낸다. 단언은 그대로다.
+  await page.route(
+    (url) => url.pathname === "/api/model-registrations",
+    (r) => (r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [{ ai_model_version_id: 3 }, { ai_model_version_id: 4 }] }) }) : r.fallback()),
+  )
   await page.goto("/models")
   await openBell(page)
   const inference = page.locator('[data-job-id="inference-12"]')

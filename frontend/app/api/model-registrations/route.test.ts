@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
-import { POST } from "./route"
+import { GET, POST } from "./route"
 
 const fetchMock = vi.fn()
 
@@ -64,4 +64,22 @@ test("서비스에 닿지 못하면 503 registration.service_unreachable 과 Ret
   expect(res.status).toBe(503)
   expect(res.headers.get("retry-after")).toBe("5")
   expect((await res.json()).error).toMatchObject({ code: "registration.service_unreachable", retryable: true })
+})
+
+test("목록 읽기(GET): limit 만 서비스로 넘기고 서버값 사용자 머리글을 붙이며 본문을 그대로 돌려준다", async () => {
+  fetchMock.mockResolvedValue(Response.json({ items: [{ ai_model_version_id: 3 }] }, { status: 200 }))
+  const res = await GET(new Request("http://x/api/model-registrations?limit=200&x=1", { headers: { "X-Actor-User-Id": "999", Cookie: "s=1" } }))
+  const [url, init] = fetchMock.mock.calls[0]
+  expect(url).toBe("http://registry.test:8102/model-registrations?limit=200")
+  expect(init.method).toBe("GET")
+  expect((init.headers as Headers).get("x-actor-user-id")).toBe("42")
+  expect((init.headers as Headers).get("cookie")).toBeNull()
+  expect(res.status).toBe(200)
+  expect((await res.json()).items[0].ai_model_version_id).toBe(3)
+})
+
+test("목록 읽기(GET): 서비스에 닿지 못하면 503", async () => {
+  fetchMock.mockRejectedValue(new TypeError("fetch failed"))
+  const res = await GET(new Request("http://x/api/model-registrations"))
+  expect(res.status).toBe(503)
 })

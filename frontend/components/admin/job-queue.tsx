@@ -1,10 +1,11 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { ReviewPanel } from "@/components/admin/review-panel"
 import { Button } from "@/components/ui/button"
 import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
+import { useRegisteredVersions } from "@/components/jobs/use-registered-versions"
 import { useReviewQueue } from "@/hooks/use-review-queue"
 import {
   cancelInferenceJob,
@@ -15,6 +16,7 @@ import {
   type JobListItem,
 } from "@/lib/de/client"
 import { successSuffix } from "@/lib/inference/provenance"
+import { isUnregisteredJob, UNREGISTERED_JOB_TEXT } from "@/lib/jobs/engine-jobs"
 import { formatQueueTime, isReviewRow, rowStatusLabel, statusLabel } from "@/lib/jobs/queue-view"
 import { cn } from "@/lib/utils"
 
@@ -57,6 +59,12 @@ export function JobQueue({ modelNames = {} }: { modelNames?: Record<number, stri
   const [sent, setSent] = useState<Set<string>>(new Set())
   const [cancelError, setCancelError] = useState<Record<string, string>>({})
   const [moreBusy, setMoreBusy] = useState(false)
+  // 등록 행 없는 판(엔진에만 있는 판)의 작업 줄은 갈 화면이 없다 — 등록 목록을 한 번 읽어(종과 같은 기억) 그 줄에 한 줄을 단다.
+  const linkedVersions = useMemo(
+    () => [...new Set(items.filter((j) => j.kind === "inference" || j.kind === "prep").flatMap((j) => (j.ai_model_version_id === null ? [] : [j.ai_model_version_id])))],
+    [items],
+  )
+  const registered = useRegisteredVersions(linkedVersions)
   const count = useRef(0)
   count.current = items.length
   const seq = useRef(0)
@@ -242,7 +250,12 @@ export function JobQueue({ modelNames = {} }: { modelNames?: Record<number, stri
                       {j.total != null && j.total > 0 ? `${j.processed ?? 0} / ${j.total}` : "-"}
                     </td>
                     <td className="px-3 py-2.5">{j.user_id ?? "-"}</td>
-                    <td className="px-3 py-2.5">{j.ai_model_version_id ?? "-"}</td>
+                    <td className="px-3 py-2.5">
+                      {j.ai_model_version_id ?? "-"}
+                      {isUnregisteredJob(j, registered) && (
+                        <div data-testid="job-unregistered" className="text-xs font-normal text-muted-foreground">{UNREGISTERED_JOB_TEXT}</div>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.created_at)}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.started_at)}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.finished_at)}</td>

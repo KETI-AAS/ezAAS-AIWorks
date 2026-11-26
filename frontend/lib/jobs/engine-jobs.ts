@@ -6,6 +6,7 @@ import { isNeedsReviewJob } from "@/lib/register/prep-job-view"
 import { readinessView } from "@/lib/register/readiness-view"
 import { reviewNotice, type ReviewNotice, type ReviewPhase } from "@/lib/review/review-text"
 import type { ModelVersionStatus } from "@/lib/de/client"
+import { registrationOf, UNKNOWN_REGISTERED, type RegisteredVersions } from "@/lib/registry/registered-versions"
 
 export type EngineJobInput = {
   id: string
@@ -15,6 +16,8 @@ export type EngineJobInput = {
   /** 확인 필요 판의 한 줄 글(결정 전 · 승인 · 거절). 없으면 상태 글. */
   note?: JobNote
   href?: string
+  /** true 면 등록 행이 없는 판(엔진에만 있는 판)의 작업이라 갈 화면이 없다 — 줄이 링크 대신 「등록되지 않은 모델의 작업」 을 보인다. */
+  unregistered?: true
   /** 엔진이 준 이 잡의 시각(epoch ms). 읽을 수 없으면 없음 — 그때는 화면이 받은 때를 쓴다. */
   at?: number
 }
@@ -88,20 +91,34 @@ export function engineJobKey(item: Pick<JobListItem, "kind" | "job_id">): string
 //  - 추론: 그 판의 추론 화면에서 그 잡을 다시 붙는다(/models/reg-<판>/deploy?job=<번호>).
 //  - 학습: 학습 잡 화면(/training/runs/<번호>).
 //  - 올리기 검사: 그 버전의 등록 결과 화면(/register/result/<번호> — 실패 · 확인 필요로 끝난 버전도 막히지 않는다). 번호가 없으면 모델 목록.
-export function hrefOfEngineJob(item: Pick<JobListItem, "kind" | "job_id" | "ai_model_version_id">): string | null {
+// 추론 화면 · 등록 결과 화면은 등록 행이 있는 판만 연다(없으면 404). 등록 목록(reg)을 읽어 그 판에 행이 없다고 확인되면 링크하지 않는다(null) —
+// 읽지 못했거나 목록이 잘렸으면 모르는 것이라 지금처럼 링크하고, 화면이 안내한다. reg 를 안 주면 모르는 것으로 본다.
+export function hrefOfEngineJob(
+  item: Pick<JobListItem, "kind" | "job_id" | "ai_model_version_id">,
+  reg: RegisteredVersions = UNKNOWN_REGISTERED,
+): string | null {
   const version = item.ai_model_version_id
   const hasVersion = typeof version === "number" && Number.isInteger(version) && version > 0
   switch (item.kind) {
     case "inference":
-      return hasVersion ? `/models/reg-${version}/deploy?job=${item.job_id}` : null
+      return hasVersion && registrationOf(reg, version) !== "no" ? `/models/reg-${version}/deploy?job=${item.job_id}` : null
     case "train":
       return `/training/runs/${item.job_id}`
     case "prep":
-      return hasVersion ? `/register/result/${version}` : "/models"
+      if (!hasVersion) return "/models"
+      return registrationOf(reg, version) !== "no" ? `/register/result/${version}` : null
     default:
       return null
   }
 }
+
+/** 이 줄이 등록 행 없는 판의 작업인가(추론 화면 · 등록 결과 화면으로 갈 줄만 센다). 링크 규칙과 같은 판정이다. */
+export function isUnregisteredJob(item: Pick<JobListItem, "kind" | "ai_model_version_id">, reg: RegisteredVersions): boolean {
+  return (item.kind === "inference" || item.kind === "prep") && registrationOf(reg, item.ai_model_version_id) === "no"
+}
+
+/** 등록 행이 없는 판의 작업 줄에 보일 글. 종 · 관리 작업 큐가 같은 글을 쓴다. */
+export const UNREGISTERED_JOB_TEXT = "등록되지 않은 모델의 작업"
 
 const WORD: Record<string, string> = { prep: "올리기 검사", train: "학습", inference: "추론" }
 
@@ -143,11 +160,18 @@ export function engineTimeOf(item: Pick<JobListItem, "status" | "created_at" | "
 }
 
 // 엔진 잡 한 줄 → 종 항목. 올리지 않을 줄(모르는 종류 · 모르는 상태 · 오래된 끝난 잡)은 null.
-export function toEngineJobInput(item: JobListItem, known: boolean, now: number, snapshot?: ReviewSnapshot | null): EngineJobInput | null {
+export function toEngineJobInput(
+  item: JobListItem,
+  known: boolean,
+  now: number,
+  snapshot?: ReviewSnapshot | null,
+  reg: RegisteredVersions = UNKNOWN_REGISTERED,
+): EngineJobInput | null {
   const type = TYPE_OF[item.kind]
   const base = statusOfItem(item)
   if (!type || base === null || !shouldShow(item, known, now)) return null
-  const href = hrefOfEngineJob(item)
+  const href = hrefOfEngineJob(item, reg)
+  const unregistered = isUnregisteredJob(item, reg)
   const at = engineTimeOf(item)
   // 확인 필요 판은 관리자 결정이 상태 · 글을 정한다(잡 상태는 결정 뒤에도 그대로라 잡만 봐서는 모른다).
   const review = base === "needs_review" ? reviewOfItem(item, snapshot) : null
@@ -159,6 +183,7 @@ export function toEngineJobInput(item: JobListItem, known: boolean, now: number,
     title: titleOfEngineJob(item),
     ...(review ? { note: { text: review.text, tone: review.tone } } : {}),
     ...(href ? { href } : {}),
+    ...(unregistered ? { unregistered: true as const } : {}),
     ...(at !== undefined ? { at } : {}),
   }
 }

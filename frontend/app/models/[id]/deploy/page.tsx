@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { InferenceWorkbench } from "@/components/inference/inference-workbench"
+import { UnregisteredModel } from "@/components/inference/unregistered-model"
 import { isFileField } from "@/lib/inference/contract"
 import { loadContract } from "@/lib/inference/contract-source"
 import { loadDevSeedContract } from "@/lib/inference/dev-seed-contract"
@@ -9,7 +10,7 @@ import { loadReferenceRows } from "@/lib/inference/reference-source"
 import type { SampleRows } from "@/lib/inference/sample-notes"
 import { loadSampleScreenRows } from "@/lib/inference/sample-source"
 import { getModel } from "@/lib/registry-data"
-import { registeredVersionOf, resolveDeployTarget } from "@/lib/registry/deploy-target"
+import { isUnregisteredDeploy, registeredVersionOf, resolveDeployTarget } from "@/lib/registry/deploy-target"
 
 // 연결 값(DE_BINDINGS · 등록 서비스 행)과 계약을 요청 때 읽는다. 빌드 때 고정하면 안 된다.
 export const dynamic = "force-dynamic"
@@ -41,6 +42,8 @@ export default async function ModelDeployPage({
   // 견본 id 는 DE_BINDINGS, 올린 판(reg-<판>)은 등록 서비스 행에서 연결을 얻는다.
   const target = await resolveDeployTarget(id)
 
+  // 등록 행이 없는 올린 판(reg-<판>)은 404 가 아니라 안내 — 엔진에만 있는 판이다. 견본 id 의 없음은 그대로 404.
+  if (isUnregisteredDeploy(id, target)) return <UnregisteredModel versionId={registeredVersionOf(id) as number} />
   if (target.kind === "not_found") notFound()
   if (target.kind === "unavailable") throw new Error(target.message)
   const { model, binding } = target
