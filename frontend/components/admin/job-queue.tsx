@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
+import { ReviewPanel } from "@/components/admin/review-panel"
 import { Button } from "@/components/ui/button"
+import { useReviewQueue } from "@/hooks/use-review-queue"
 import {
   cancelInferenceJob,
   cancelTrainRun,
@@ -12,7 +14,7 @@ import {
   type JobListItem,
 } from "@/lib/de/client"
 import { successSuffix } from "@/lib/inference/provenance"
-import { isReviewRow, rowStatusLabel, statusLabel } from "@/lib/jobs/queue-view"
+import { formatQueueTime, isReviewRow, rowStatusLabel, statusLabel } from "@/lib/jobs/queue-view"
 import { cn } from "@/lib/utils"
 
 const PAGE = 50
@@ -24,14 +26,7 @@ const STATUS_FILTER = ["queued", "starting", "running", "succeeded", "failed", "
 
 const kindLabel = (k: string) => KIND_LABEL[k] ?? k
 
-function fmt(t: string | null): string {
-  if (!t) return "-"
-  const d = new Date(t)
-  if (Number.isNaN(d.getTime())) return t
-  // 칸이 좁아야 오류 · 취소 칸이 한 화면에 들어온다. 연도는 뺀다.
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-}
+const fmt = formatQueueTime
 
 // 잡 번호는 표마다 1부터라 종류가 다르면 겹친다. 줄을 가리킬 때는 항상 이 열쇠를 쓴다.
 const keyOf = (j: JobListItem) => `${j.kind}-${j.job_id}`
@@ -47,7 +42,9 @@ function failText(r: Exclude<DeResult<unknown>, { kind: "ok" }>): string {
 
 type Problem = { kind: "missing" } | { kind: "refresh" | "load"; text: string }
 
-export function JobQueue() {
+// modelNames: 모델 판 번호 → 모델 이름(서버가 등록 서비스에서 읽어 준다). 모르는 판은 이름 칸에 「이름을 읽지 못함」.
+export function JobQueue({ modelNames = {} }: { modelNames?: Record<number, string> }) {
+  const reviews = useReviewQueue()
   const [kind, setKind] = useState("")
   const [status, setStatus] = useState("")
   const [items, setItems] = useState<JobListItem[]>([])
@@ -131,8 +128,14 @@ export function JobQueue() {
     else setCancelError((e) => ({ ...e, [key]: failText(r) }))
   }
 
+  // 확인 필요 줄은 관리자가 정했으면(그 판의 마지막 올리기 잡일 때만 그 결정이 이 줄의 것이다) 「승인됨」 · 「거절됨」.
+  const reviewOf = (j: JobListItem) => {
+    const v = j.ai_model_version_id === null ? undefined : reviews.versions[j.ai_model_version_id]
+    return v?.prepare?.job_id === j.job_id ? (v.review ?? null) : null
+  }
+  const labelOf = (j: JobListItem) => rowStatusLabel(j, reviewOf(j))
   const counts: Record<string, number> = {}
-  for (const j of items) counts[rowStatusLabel(j)] = (counts[rowStatusLabel(j)] ?? 0) + 1
+  for (const j of items) counts[labelOf(j)] = (counts[labelOf(j)] ?? 0) + 1
 
   const select = "h-8 rounded-md border border-input bg-background px-2 text-sm"
 
@@ -177,6 +180,8 @@ export function JobQueue() {
         )}
       </div>
 
+      <ReviewPanel pending={reviews.pending} loaded={reviews.loaded} names={modelNames} decide={reviews} />
+
       <div className="overflow-x-auto p-5">
         {problem?.kind === "missing" ? (
           <p data-testid="job-queue-missing" className="text-sm text-muted-foreground">
@@ -199,15 +204,16 @@ export function JobQueue() {
             </thead>
             <tbody>
               {items.map((j) => {
-                const review = isReviewRow(j)
-                const failed = j.status === "failed" && !review
+                const decided = isReviewRow(j) ? reviewOf(j) : null
+                const review = isReviewRow(j) && !decided // 관리자가 아직 정하지 않은 확인 필요
+                const failed = (j.status === "failed" && !isReviewRow(j)) || decided?.decision === "rejected"
                 const key = keyOf(j)
                 const requested = j.cancel_requested || sent.has(key)
                 return (
                   <tr
                     key={key}
                     data-testid={`job-row-${key}`}
-                    data-status={review ? "needs_review" : j.status}
+                    data-status={review ? "needs_review" : decided ? decided.decision : j.status}
                     className={cn(
                       "border-b border-border/60 align-top last:border-0",
                       failed && "bg-destructive/10",
@@ -223,7 +229,7 @@ export function JobQueue() {
                         review && "font-semibold text-[color:var(--reg-warn-fg)]",
                       )}
                     >
-                      {rowStatusLabel(j)}
+                      {labelOf(j)}
                       {j.status === "succeeded" && successSuffix(j.provenance) ? ` · ${successSuffix(j.provenance)}` : null}
                       {j.queue_position != null && (
                         <div className="text-xs font-normal text-muted-foreground">대기 약 {j.queue_position}번째</div>
@@ -238,7 +244,7 @@ export function JobQueue() {
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.created_at)}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.started_at)}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.finished_at)}</td>
-                    <td className={cn("max-w-64 px-3 py-2.5", review ? "text-[color:var(--reg-warn-fg)]" : "text-destructive")}>
+                    <td className={cn("max-w-64 px-3 py-2.5", review ? "text-[color:var(--reg-warn-fg)]" : decided?.decision === "approved" ? "text-muted-foreground" : "text-destructive")}>
                       {j.error ? (
                         <>
                           {j.error.message}

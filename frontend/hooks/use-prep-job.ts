@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { getModelVersion, getPrepJob, prepJobEventsUrl, type ModelVersionStatus, type PrepJobBody } from "@/lib/de/client"
+import { isNeedsReviewJob } from "@/lib/register/prep-job-view"
 
 const TERMINAL = new Set(["succeeded", "failed"])
 const POLL_MS = 3000
+// 확인 필요로 끝난 판은 관리자가 정할 때까지 모델 판을 이 간격으로 다시 읽는다(잡 상태는 결정 뒤에도 그대로라 잡을 읽어서는 알 수 없다).
+const REVIEW_POLL_MS = 5000
 
 // 올리기 잡 하나를 따라간다. SSE 로 듣다가 끊기면 GET 으로 상태를 다시 읽고,
 // 잡이 끝나면(성공 · 실패) 모델 판 상태를 읽어 readiness 를 준다.
@@ -50,6 +53,14 @@ export function usePrepJob(jobId: number | null, versionId: number | null) {
       void readVersion()
     }
   }, [finished, readVersion])
+
+  // 확인 필요로 끝났고 아직 아무도 정하지 않았으면 관리자의 결정이 올 때까지 판 상태를 다시 읽는다. 정하면 멈춘다(되돌릴 수 없다).
+  const waitingReview = isNeedsReviewJob(job) && version !== null && !version.review
+  useEffect(() => {
+    if (!waitingReview) return
+    const id = window.setInterval(() => void readVersion(), REVIEW_POLL_MS)
+    return () => window.clearInterval(id)
+  }, [waitingReview, readVersion])
 
   // 끝나기 전: SSE 로 듣고, 끊기면 GET 으로 다시 읽는다.
   useEffect(() => {

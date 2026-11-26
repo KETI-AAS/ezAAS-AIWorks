@@ -10,6 +10,7 @@ const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^model-versions\/\d+$/ },
   { method: "GET", pattern: /^model-versions\/\d+\/events$/ },
   { method: "POST", pattern: /^model-versions\/\d+\/(wake|sleep|predict|predict-file)$/ },
+  { method: "POST", pattern: /^model-versions\/\d+\/review\/(approve|reject)$/ },
   { method: "GET", pattern: /^model-versions\/\d+\/input-contract$/ },
   { method: "GET", pattern: /^model-versions\/\d+\/train-contract$/ },
   { method: "GET", pattern: /^model-versions\/\d+\/inference-results$/ },

@@ -54,7 +54,9 @@ export function vanishedEngineJobs(
 
 // 진행 중으로 알던 일이 끝났을 때만 알린다. 처음 보는 줄이 이미 끝남이면(오래전에 끝난 일) 알리지 않는다.
 // 새로고침 뒤에는 저장해 둔 「진행 중」 이 이전 상태가 되므로 새로고침 사이에 끝난 일도 한 번 알린다.
+// 하나 더: 「확인 필요」 로 알던 판을 관리자가 정했을 때(승인 → 끝남 · 거절 → 실패) 한 번 알린다 — 그 알림이 등록한 사람이 기다리는 소식이다.
 export function shouldNotifySettle(previous: JobStatus | undefined, next: JobStatus): boolean {
+  if (previous === "needs_review") return next === "completed" || next === "failed"
   return previous === "running" && next !== "running"
 }
 
@@ -107,6 +109,10 @@ function cleanJob(raw: unknown): BackgroundJob | null {
   if (typeof r.status !== "string" || !STATUSES.includes(r.status)) return null
   if (typeof r.updatedAt !== "number" || !Number.isFinite(r.updatedAt)) return null
   const job: BackgroundJob = { id: r.id, type: r.type as JobType, status: r.status as JobStatus, title: r.title, updatedAt: r.updatedAt }
+  const n = r.note as Record<string, unknown> | null | undefined
+  if (n && typeof n === "object" && typeof n.text === "string" && (n.tone === "warn" || n.tone === "ok" || n.tone === "err")) {
+    job.note = { text: n.text, tone: n.tone }
+  }
   if (typeof r.href === "string" && r.href.startsWith("/")) job.href = r.href
   if (typeof r.startedAt === "number" && Number.isFinite(r.startedAt)) job.startedAt = r.startedAt
   if (r.breaksOnLeave === true) job.breaksOnLeave = true

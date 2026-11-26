@@ -13,6 +13,12 @@ export type JobType =
 // needs_review: 올리기 검사가 의심으로 남아 사람이 보는 차례(엔진 잡은 failed · prep.needs_review). 끝난 일로 센다 — 실패가 아니라 「확인 필요」 · 주의 색.
 export type JobStatus = "running" | "completed" | "failed" | "canceled" | "interrupted" | "needs_review"
 
+/** 줄에 찍을 한 줄 글(describeJob 대신). 확인 필요 판은 관리자 결정까지 담아 이 글로 보인다. tone: 주의(warn) · 좋음(ok) · 나쁨(err). */
+export interface JobNote {
+  text: string
+  tone: "warn" | "ok" | "err"
+}
+
 export interface BackgroundJob {
   id: string
   type: JobType
@@ -21,6 +27,8 @@ export interface BackgroundJob {
   title: string
   /** Epoch millis when the job entered its current status. */
   updatedAt: number
+  /** 있으면 종 · 토스트가 describeJob 대신 이 글을 보인다(확인 필요 판의 결정 글). */
+  note?: JobNote
   /** Where the list item leads, when it leads anywhere. */
   href?: string
   /** Epoch millis when the job began running — 경과를 화면이 아니라 일에서 센다. */
@@ -63,6 +71,11 @@ export function describeJob(job: Pick<BackgroundJob, "type" | "status">): string
     case "needs_review":
       return `${label} 확인 필요`
   }
+}
+
+/** 종 · 토스트에 보일 한 줄: 줄이 자기 글(note)을 가졌으면 그것, 아니면 상태 글. */
+export function jobMessage(job: Pick<BackgroundJob, "type" | "status" | "note">): string {
+  return job.note?.text ?? describeJob(job)
 }
 
 /** 줄에 찍을 시각: 올린 쪽이 시각(at)을 줬으면 그것, 아니면(없음 · 날짜 아님) 받은 때. */

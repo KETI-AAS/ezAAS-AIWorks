@@ -3,7 +3,7 @@
 import { AlertTriangle, CheckCircle2, Loader2, XCircle } from "lucide-react"
 import Link from "next/link"
 
-import { type BackgroundJob, describeJob, formatElapsed, formatRelativeTime } from "@/lib/background-jobs"
+import { type BackgroundJob, formatElapsed, formatRelativeTime, jobMessage } from "@/lib/background-jobs"
 import { startedAtOf } from "@/lib/jobs/activity-store"
 import { cn } from "@/lib/utils"
 
@@ -15,11 +15,13 @@ export function JobRow({ job, now }: { job: BackgroundJob; now?: number }) {
     now !== undefined && job.status === "running"
       ? `경과 ${formatElapsed(now - startedAtOf(job))}`
       : formatRelativeTime(job.updatedAt)
+  // 줄이 자기 글(확인 필요 판의 결정 글)을 가졌으면 그 톤을 따른다. 없으면 상태가 정한다.
+  const warn = job.note ? job.note.tone === "warn" : job.status === "needs_review"
   const body = (
     <>
-      <JobStatusIcon status={job.status} />
+      <JobStatusIcon status={job.status} tone={job.note?.tone} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className={cn("text-sm font-medium", job.status === "needs_review" && "text-[color:var(--reg-warn-fg)]")}>{describeJob(job)}</p>
+        <p className={cn("text-sm font-medium", warn && "text-[color:var(--reg-warn-fg)]")} data-testid="job-message">{jobMessage(job)}</p>
         <p className="truncate text-xs text-muted-foreground">{job.title}</p>
         <p className="text-[11px] text-muted-foreground/70">{when}</p>
       </div>
@@ -34,7 +36,10 @@ export function JobRow({ job, now }: { job: BackgroundJob; now?: number }) {
   )
 }
 
-function JobStatusIcon({ status }: { status: BackgroundJob["status"] }) {
+function JobStatusIcon({ status, tone }: { status: BackgroundJob["status"]; tone?: "warn" | "ok" | "err" }) {
+  if (tone === "warn") {
+    return <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[color:var(--reg-warn-fg)]" data-testid="job-needs-review-icon" />
+  }
   if (status === "running") {
     return <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
   }
