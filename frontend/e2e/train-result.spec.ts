@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 
 import { expect, test, type APIRequestContext } from "@playwright/test"
+import { trainPlanFor, type TrainPlan } from "./train-contract-of"
 
 // 학습 결과 끝 시험. 가짜 응답 없음. 시험 스택에서만 돈다(사람 PoC 스택 금지).
 // 보는 것: 프레임워크·판 칸(218 · 219) = 엔진 값 = 결과의 라이브러리 판 · 저장소 상태 present · 「등록」 링크 · 단추를 실제로 눌러 받은 파일 sha256 = 기록 해시
@@ -32,16 +33,17 @@ type Report = {
   model_file: { content_hash: string; file_name: string; file_state: string }
 }
 
-async function submitAndWait(request: APIRequestContext, composition: string, dataset: string, threshold: number): Promise<number> {
+async function submitAndWait(request: APIRequestContext, composition: string, dataset: string, threshold: number, plan: TrainPlan): Promise<number> {
   const res = await request.post("/api/de/train-runs", {
     headers: { "Idempotency-Key": randomUUID() },
     data: {
       aas_composition_id: Number(composition),
       ai_ready_dataset_id: Number(dataset),
-      algorithm: "catboost",
-      hyperparameters: { iterations: 100, depth: 4, learning_rate: 0.1 },
-      target_name: process.env.E2E_TRAIN_TARGET?.trim() || "Machine failure",
-      problem_type: "binary_classification",
+      ai_model_version_id: plan.versionId,
+      algorithm: plan.algorithm, // 짝 계약에서(박아 둔 catboost 대신 — 관제 11-26)
+      hyperparameters: plan.hyperparameters,
+      target_name: plan.target,
+      problem_type: plan.problemType,
       split: { method: "random", train_ratio: 0.7, valid_ratio: 0.1, test_ratio: 0.2, random_seed: 42 },
       requested_gpus: 0,
       validation: { metric: "f1", threshold },
@@ -63,9 +65,10 @@ test("실제 엔진: 통과 판 · 미달 판의 결과 화면 값 = 엔진 repo
   test.setTimeout(420_000)
   const composition = need("E2E_TRAIN_COMPOSITION_ID")
   const dataset = need("E2E_TRAIN_DATASET_ID")
+  const plan = await trainPlanFor(request, dataset)
   const runs = [
-    { id: await submitAndWait(request, composition, dataset, 0.4), kind: "passed" },
-    { id: await submitAndWait(request, composition, dataset, 0.9), kind: "below_threshold" },
+    { id: await submitAndWait(request, composition, dataset, 0.4, plan), kind: "passed" },
+    { id: await submitAndWait(request, composition, dataset, 0.9, plan), kind: "below_threshold" },
   ]
 
   let compared = 0
@@ -85,9 +88,9 @@ test("실제 엔진: 통과 판 · 미달 판의 결과 화면 값 = 엔진 repo
     compared += 5
 
     // 218 프레임워크 · 219 판: 엔진이 더한 칸. 판은 결과의 라이브러리 판 전부 안의 같은 라이브러리 값과 같다.
-    expect(report.recipe.framework).toBe("catboost")
+    expect(report.recipe.framework).toBe(plan.framework)
     expect(report.recipe.framework_version).not.toBeNull()
-    expect(report.recipe.framework_version).toBe(report.result.library_versions.catboost)
+    expect(report.recipe.framework_version).toBe(report.result.library_versions[plan.framework])
     await expect(value(218)).toHaveText(String(report.recipe.framework))
     await expect(value(219)).toHaveText(String(report.recipe.framework_version))
     expect(report.model_file.file_state).toBe("present")
