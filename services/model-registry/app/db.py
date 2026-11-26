@@ -237,6 +237,18 @@ def _insert_pair(
     return composition_id, instance_id
 
 
+def _pin_dataset_version(conn: psycopg.Connection, version_id: int, aid_version_id: int) -> None:
+    """등록할 때 본 데이터셋 버전에 모델 버전을 묶는다(registry 0147 · 사람 11-26): details._registry.dataset_version_id.
+    짝은 데이터셋을 가리키고 데이터셋의 현재 버전은 뒤 등록이 옮기므로, 엔진은 이 값이 있으면 이 버전을 읽는다(deployengine 0163).
+    새 표 · 칸 없음 — 모델 버전 행의 details jsonb 안. 다른 _registry 값은 그대로 둔다."""
+    conn.execute(
+        "UPDATE model_version SET details = COALESCE(details, '{}'::jsonb) || jsonb_build_object('_registry',"
+        " COALESCE(details -> '_registry', '{}'::jsonb) || jsonb_build_object('dataset_version_id', %s::bigint))"
+        " WHERE ai_model_version_id = %s",
+        (aid_version_id, version_id),
+    )
+
+
 def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aasx: ObjectRef,
                name: str, task_type: str, product_aas_identifier: str, columns: dict,
                aas_identifier: str, aas_version_label: str, aas_json: dict,
@@ -253,6 +265,7 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
         dataset_id, aid_version_id, reused, label = _undecided_dataset_id(conn), None, None, None
     else:
         dataset_id, aid_version_id, reused, label = _write_dataset(conn, actor_id, dataset)
+        _pin_dataset_version(conn, version_id, aid_version_id)
     composition_id, instance_id = _insert_pair(
         conn, actor_id, model_id, dataset_id, aas_identifier, aas_version_label, aas_json
     )

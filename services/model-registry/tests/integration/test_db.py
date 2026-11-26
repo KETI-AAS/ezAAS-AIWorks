@@ -321,3 +321,25 @@ def test_같은_데이터셋에_같은_이름을_동시에_등록해도_이름�
     assert sorted(r.aid_version_label for r in results) == ["1.0 (2)", "1.0 (3)"]
     assert [r[0] for r in conn.execute("SELECT version FROM dataset_version ORDER BY aid_version_id")][0] == "1.0"
     assert conn.execute("SELECT count(DISTINCT version) FROM dataset_version").fetchone()[0] == 3
+
+def test_모델_버전은_등록할_때_본_데이터셋_버전에_묶이고_뒤_등록이_현재_버전을_옮겨도_그대로다(db_url, conn, actor_id):
+    # registry 0147(사람 11-26): 0082 검증의 A · B · C — 같은 데이터셋, C 만 다른 칸(다른 해시)
+    def pinned(version_id):
+        d = conn.execute("SELECT details FROM model_version WHERE ai_model_version_id=%s", (version_id,)).fetchone()[0]
+        return (d or {}).get("_registry", {}).get("dataset_version_id")
+    a = _register(db_url, actor_id, version_label="1.0", dataset=_dataset())
+    b = _register(db_url, actor_id, version_label="2.0", dataset=_dataset())  # 같은 칸 → 같은 판 다시 씀
+    c = _register(db_url, actor_id, version_label="3.0", dataset=_dataset("d" * 64))  # 다른 칸 → 새 판이 현재가 됨
+    assert pinned(a.ai_model_version_id) == a.aid_version_id
+    assert pinned(b.ai_model_version_id) == a.aid_version_id  # B 는 A 와 같은 판을 봤다
+    assert pinned(c.ai_model_version_id) == c.aid_version_id != a.aid_version_id
+    cur = conn.execute("SELECT current_dataset_version_id FROM ai_dataset WHERE ai_dataset_id=%s", (a.ai_dataset_id,))
+    assert cur.fetchone()[0] == c.aid_version_id  # 데이터셋의 현재 버전은 지금처럼 옮겨 가고, 앞 모델의 묶임만 그대로
+    d = conn.execute("SELECT details FROM model_version WHERE ai_model_version_id=%s", (a.ai_model_version_id,)).fetchone()[0]
+    assert {k for k in d if k != "_registry"} == {k for k in (COLUMNS.get("details") or {}) if k != "_registry"}  # 다른 칸은 그대로
+
+
+def test_데이터셋이_없는_등록은_묶지_않는다(db_url, conn, actor_id):
+    reg = _register(db_url, actor_id)  # 데이터셋 없음 — 정해지지 않은 데이터셋
+    d = conn.execute("SELECT details FROM model_version WHERE ai_model_version_id=%s", (reg.ai_model_version_id,)).fetchone()[0]
+    assert "dataset_version_id" not in ((d or {}).get("_registry") or {})
