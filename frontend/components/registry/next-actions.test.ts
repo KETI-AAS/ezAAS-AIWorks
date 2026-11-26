@@ -24,7 +24,7 @@ describe("다음 할 일 단추 주소", () => {
   })
 
   it("준비 안 된 모델: 추론해보기는 링크가 아니라 꺼진 칸이고 까닭이 글로 보인다(주소 없음)", () => {
-    const reason = "DE 에 연결되지 않은 모델입니다"
+    const reason = "AI 엔진에 연결되지 않은 모델입니다"
     const html = render({ title: "t", modelId: "car-x", view: { state: "not_ready", reason }, trainLabel: "이 모델로 학습" })
     expect(html).not.toContain("/models/car-x/deploy")
     expect(html).toMatch(/<span [^>]*role="link"[^>]*aria-disabled="true"|<span [^>]*aria-disabled="true"[^>]*role="link"/)
@@ -55,7 +55,7 @@ describe("판정 → 단추 상태", () => {
 
   it("서버 판정(InferenceEntry) 그대로 — ready 만 켜지고 나머지는 모델 상세와 같은 까닭", () => {
     expect(inferViewOfEntry({ state: "ready" })).toEqual({ state: "ready", reason: null })
-    expect(inferViewOfEntry({ state: "no_binding" })).toEqual({ state: "not_ready", reason: "DE 에 연결되지 않은 모델입니다" })
+    expect(inferViewOfEntry({ state: "no_binding" })).toEqual({ state: "not_ready", reason: "AI 엔진에 연결되지 않은 모델입니다" })
     expect(inferViewOfEntry({ state: "no_contract", missing: 3, source: "aas" })).toEqual({
       state: "not_ready",
       reason: "AAS 에 추론 입력 정보가 없습니다 (빠진 항목 3개)",

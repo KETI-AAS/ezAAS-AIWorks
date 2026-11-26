@@ -93,7 +93,7 @@ test("판정 degraded 와 risk 는 실패이고 까닭 줄이 path 별로 나온
   expect(problemsOf(degraded)).toEqual([
     { path: "readiness", message: "판정 degraded — 추론은 ready 만 받는다." },
     { path: "readiness.missing.input_unit", message: "AAS 를 고쳐 다시 올린다." },
-    { path: "readiness.missing.latency", message: "엔진이 재야 하는 값이다(사용자가 고칠 수 없다)." },
+    { path: "readiness.missing.latency", message: "AI 엔진이 재야 하는 값이다(사용자가 고칠 수 없다)." },
   ])
   const risk = readContractFromDe(
     spec({ prepared: false }),
@@ -121,8 +121,8 @@ test("image 는 파일 칸 하나와 출력 없음 안내, 빈 표와 모르는 
   if (!img.ok) throw new Error("ok 여야 한다")
   expect(img.contract.inputs).toEqual([{ name: "image", dtype: "image", required: true }])
   expect(img.contract.outputs).toEqual([])
-  expect(img.notes).toEqual([{ path: "output_contract", message: "엔진 명세에 출력 이름이 없어 받은 값을 그대로 보입니다." }])
-  expect(problemsOf(readContractFromDe(spec({ features: [] }), version(), 2))[0].message).toBe("엔진 명세에 입력 칸이 없다.")
+  expect(img.notes).toEqual([{ path: "output_contract", message: "AI 엔진 명세에 출력 이름이 없어 받은 값을 그대로 보입니다." }])
+  expect(problemsOf(readContractFromDe(spec({ features: [] }), version(), 2))[0].message).toBe("AI 엔진 명세에 입력 칸이 없다.")
   expect(problemsOf(readContractFromDe(spec({ modality: "video" }), version(), 2))[0].message).toBe("모르는 입력 종류: video")
 })
 

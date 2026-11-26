@@ -38,6 +38,10 @@ import {
   type TaskType,
 } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
+import { SHOW_INACTIVE_ACTIONS, SHOW_SAMPLE_DATA } from "@/lib/visibility"
+
+// 숫자 카드 다섯과 AAS 표는 모두 예시 자료다. 작업 큐만 진짜라서, SHOW_SAMPLE_DATA 가 꺼진 동안은 작업 큐만 보인다.
+// 표의 등록 · 승인 · 삭제 · 보기 · 편집 · 필터 단추는 아직 아무 일도 하지 않는다 — SHOW_INACTIVE_ACTIONS 가 켜질 때까지 숨긴다.
 
 type AasType = "AI Dataset" | "AI Model" | "AI Asset Pair"
 type AasStatus = "Approved" | "Pending" | "Validation Failed"
@@ -199,6 +203,7 @@ export function AdminDashboard() {
       </div>
 
       {/* Summary cards */}
+      {SHOW_SAMPLE_DATA && (
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <SummaryCard
           icon={Database}
@@ -233,10 +238,12 @@ export function AdminDashboard() {
           accent="danger"
         />
       </div>
+      )}
 
       <JobQueue />
 
       {/* AAS Management */}
+      {SHOW_SAMPLE_DATA && (
       <section className="mt-10 rounded-xl border border-border bg-card">
         <div className="flex flex-col gap-4 border-b border-border p-5 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-0.5">
@@ -256,13 +263,17 @@ export function AdminDashboard() {
                 aria-label="AAS 검색"
               />
             </div>
-            <Button variant="outline" size="icon" aria-label="필터">
-              <SlidersHorizontal data-icon="inline-start" />
-            </Button>
-            <Button>
-              <Plus data-icon="inline-start" />
-              Register AAS
-            </Button>
+            {SHOW_INACTIVE_ACTIONS && (
+              <>
+                <Button variant="outline" size="icon" aria-label="필터">
+                  <SlidersHorizontal data-icon="inline-start" />
+                </Button>
+                <Button>
+                  <Plus data-icon="inline-start" />
+                  Register AAS
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -290,7 +301,7 @@ export function AdminDashboard() {
                 <th className="px-3 py-2.5 font-medium">Author</th>
                 <th className="px-3 py-2.5 font-medium">Registered</th>
                 <th className="px-3 py-2.5 font-medium">Status</th>
-                <th className="px-3 py-2.5 text-right font-medium">Actions</th>
+                {SHOW_INACTIVE_ACTIONS && <th className="px-3 py-2.5 text-right font-medium">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -326,6 +337,7 @@ export function AdminDashboard() {
                   <td className="px-3 py-3">
                     <StatusBadge status={row.status} />
                   </td>
+                  {SHOW_INACTIVE_ACTIONS && (
                   <td className="px-3 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <Button variant="ghost" size="icon" aria-label="보기">
@@ -352,6 +364,7 @@ export function AdminDashboard() {
                       </DropdownMenu>
                     </div>
                   </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -367,6 +380,7 @@ export function AdminDashboard() {
           )}
         </div>
       </section>
+      )}
     </div>
   )
 }

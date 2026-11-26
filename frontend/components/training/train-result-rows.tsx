@@ -9,7 +9,7 @@ function RowsTable({ g }: { g: RowsGroupView }) {
         <tr>
           <th className="w-14 py-1 pr-2">번호</th>
           <th className="w-44 py-1 pr-2">이름</th>
-          <th className="w-56 py-1 pr-2">엔진 칸</th>
+          <th className="w-56 py-1 pr-2">AI 엔진 칸</th>
           <th className="py-1">값</th>
         </tr>
       </thead>

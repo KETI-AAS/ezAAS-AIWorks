@@ -161,13 +161,13 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   const rows = page.getByTestId("db-model-row").filter({ hasText: modelName })
   await expect(rows).toHaveCount(1, { timeout: 30_000 })
   await expect(rows.getByTestId("engine-verdict")).toHaveText(READY, { timeout: 30_000 })
-  await rows.getByRole("link", { name: "추론 화면" }).click()
+  await rows.getByRole("link", { name: "추론하기" }).click()
   await expect(page).toHaveURL(new RegExp(`/models/reg-${v}/deploy$`))
   lap("목록 → 추론 화면")
 
   // 3. 추론 화면
   await expect(page.getByTestId("contract-blocked")).toHaveCount(0)
-  await expect(page.getByTestId("contract-source")).toHaveText(`입력 정보 출처: 엔진 서빙 명세 · 판 ${v} · 출처 real`)
+  await expect(page.getByTestId("contract-source")).toHaveText(`입력 정보 출처: AI 엔진 서빙 명세 · 판 ${v} · 출처 real`)
   for (const n of names) await expect(page.getByLabel(`1번째 줄 ${n}`)).toBeVisible()
   lap("명세 칸 확인")
 

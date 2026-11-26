@@ -152,7 +152,7 @@ export const dataTypes = [
   "정형 데이터",
   "텍스트",
   "오디오",
-  "비디오",
+  "영상",
   "멀티모달",
 ] as const
 

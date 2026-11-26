@@ -24,12 +24,12 @@ export async function generateMetadata({
   const datasetId = catalogDatasetId(id)
   if (datasetId !== null) {
     const r = await getCatalogDataset(datasetId)
-    return r.kind === "ok" ? { title: `${r.data.name} · Dataset`, description: r.data.description ?? undefined } : { title: "Dataset" }
+    return r.kind === "ok" ? { title: `${r.data.name} · 데이터셋`, description: r.data.description ?? undefined } : { title: "데이터셋" }
   }
   const dataset = getDataset(id)
-  if (!dataset) return { title: "Dataset Not Found" }
+  if (!dataset) return { title: "데이터셋을 찾을 수 없습니다" }
   return {
-    title: `${dataset.name} · Dataset`,
+    title: `${dataset.name} · 데이터셋`,
     description: dataset.description,
   }
 }
@@ -48,8 +48,8 @@ async function RegisteredDatasetPage({ datasetId }: { datasetId: number }) {
   return (
     <DetailFrame kind="데이터셋" name={dataset.name} listHref="/datasets" next={nextFor(linked[0])}>
       <RealRowNote>
-        등록 DB 의 값입니다. DB 에 없는 칸(분할 비율 · 클래스 분포 · 품질 · 검증 · 내려받기 수 등)은 「—」 · 「수치 없음」으로 비워 둡니다.
-        {all.kind !== "ok" ? " 이어진 모델 목록은 등록 서비스에 닿지 못해 읽지 못했습니다." : ""}
+        등록된 값입니다. 등록되지 않은 항목은 「—」으로 표시합니다.
+        {all.kind !== "ok" ? " 이 데이터셋을 사용하는 모델 목록을 불러오지 못했습니다." : ""}
       </RealRowNote>
       <DatasetDetail
         dataset={dataset}

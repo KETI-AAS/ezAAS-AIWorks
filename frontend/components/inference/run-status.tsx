@@ -28,7 +28,7 @@ export function ServingStatus({
   const busy = state === "waking" || state === "sleeping"
   const failed = state === "failed"
   const title = !connected
-    ? "DE 에 연결되지 않았습니다"
+    ? "AI 엔진에 연결되지 않았습니다"
     : loadError
       ? "모델 상태를 읽지 못했습니다"
       : state
@@ -118,7 +118,7 @@ export function DeError({ error }: { error: { code: string; message: string; det
         <p className="text-sm font-medium">{error.message}</p>
         {error.detail ? (
           <p className="mt-1 break-words text-sm" data-testid="de-error-detail">
-            엔진: {error.detail}
+            AI 엔진: {error.detail}
           </p>
         ) : null}
         <p className="mt-1 font-mono text-xs text-muted-foreground">{error.code}</p>

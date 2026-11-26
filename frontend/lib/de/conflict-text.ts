@@ -32,7 +32,7 @@ const SHAPES: readonly Shape[] = [
   {
     keys: ["file", "installed", "chosen"],
     text: (c) =>
-      `파일에 적힌 판과 엔진에 설치된 판이 다르다 — 파일: ${val(c.file)} · 설치: ${val(c.installed)} · 채택: ${chosen(c.chosen)}.`,
+      `파일에 적힌 판과 AI 엔진에 설치된 판이 다르다 — 파일: ${val(c.file)} · 설치: ${val(c.installed)} · 채택: ${chosen(c.chosen)}.`,
   },
   // output_target (output_match.py)
   {
@@ -67,7 +67,7 @@ export function conflictText(value: unknown): string {
     const shape = SHAPES.find((s) => fits(s, value))
     if (shape) return shape.text(value)
   }
-  return `모르는 꼴 — 엔진 원값 그대로: ${JSON.stringify(value) ?? String(value)}`
+  return `모르는 꼴 — AI 엔진 원값 그대로: ${JSON.stringify(value) ?? String(value)}`
 }
 
 /** 엔진 conflicts 사전 → 칸 이름 · 글 줄. 사전이 아니면(계약 밖) 줄을 만들지 않는다. */

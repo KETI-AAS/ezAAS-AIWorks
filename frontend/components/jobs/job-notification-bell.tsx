@@ -35,10 +35,10 @@ export function JobNotificationBell() {
       <DropdownMenuContent align="end" className="w-80 p-0">
         <div className="border-b border-border px-4 py-3">
           <p className="text-sm font-semibold">알림</p>
-          <p className="text-xs text-muted-foreground">백그라운드 작업 상태 · 엔진 잡 목록을 진행 중이면 2초 · 아니면 10초마다 읽습니다</p>
+          <p className="text-xs text-muted-foreground">백그라운드 작업 상태 · AI 엔진 잡 목록을 진행 중이면 2초 · 아니면 10초마다 읽습니다</p>
           {engineError ? (
             <p role="status" data-testid="engine-jobs-error" className="mt-1 text-xs text-destructive">
-              엔진 잡 목록을 읽지 못했습니다: {engineError}
+              AI 엔진 잡 목록을 읽지 못했습니다: {engineError}
             </p>
           ) : null}
         </div>

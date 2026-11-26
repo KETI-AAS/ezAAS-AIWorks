@@ -22,12 +22,12 @@ const BY_CODE: Record<string, string> = {
     "모델 폴더의 파일이 준비할 때와 다르거나 확인할 수 없어 컨테이너를 띄우지 않았습니다. 관리자에게 알려 주세요.",
 
   // 모델 올리기 · 시험 실행을 에이전트가 맡다가 끝난 까닭
-  "agent.build_crashed": "모델 실행 환경을 만들다가 에이전트 안에서 예기치 못한 오류가 났습니다. 관리자에게 알려 주세요.",
-  "agent.build_unconfigured": "에이전트에 실행 환경을 만들 설정이 없어 만들지 않았습니다. 관리자에게 알려 주세요.",
-  "agent.task_payload_invalid": "맡길 일의 내용을 읽을 수 없어 에이전트에 넘기지 않고 닫았습니다. 관리자에게 알려 주세요.",
-  "agent.task_kind_unsupported": "에이전트가 맡을 수 없는 종류의 일이라 하지 않고 끝냈습니다. 관리자에게 알려 주세요.",
-  "agent.shutdown_aborted": "에이전트가 멈추는 중이라 실행 환경 만들기를 끝내지 못했습니다. 모델을 다시 올려 주세요.",
-  "agent.trial_crashed": "모델 시험 실행 중에 에이전트 안에서 예기치 못한 오류가 났습니다. 관리자에게 알려 주세요.",
+  "agent.build_crashed": "모델 실행 환경을 만들다가 AI 엔진 안에서 예기치 못한 오류가 났습니다. 관리자에게 알려 주세요.",
+  "agent.build_unconfigured": "AI 엔진에 실행 환경을 만들 설정이 없어 만들지 않았습니다. 관리자에게 알려 주세요.",
+  "agent.task_payload_invalid": "맡길 일의 내용을 읽을 수 없어 AI 엔진에 넘기지 않고 닫았습니다. 관리자에게 알려 주세요.",
+  "agent.task_kind_unsupported": "AI 엔진이 맡을 수 없는 종류의 일이라 하지 않고 끝냈습니다. 관리자에게 알려 주세요.",
+  "agent.shutdown_aborted": "AI 엔진이 멈추는 중이라 실행 환경 만들기를 끝내지 못했습니다. 모델을 다시 올려 주세요.",
+  "agent.trial_crashed": "모델 시험 실행 중에 AI 엔진 안에서 예기치 못한 오류가 났습니다. 관리자에게 알려 주세요.",
 
   "inference.composition_mismatch": "이 모델과 맞지 않는 선택입니다. 다시 골라 주세요.",
   "inference.model_waking": "모델을 켜는 중입니다. 잠시 뒤 자동으로 다시 시도합니다.",
@@ -44,7 +44,7 @@ const BY_CODE: Record<string, string> = {
   "inference.input_hash_missing": "입력 파일 올리기가 끝나지 않았습니다.",
   "inference.user_job_active": "이미 진행 중인 작업이 있습니다. 끝난 뒤 다시 시도해 주세요.",
   "job.idempotency_key_reused": "같은 요청 키를 다른 모델에 썼습니다. 새로 시도해 주세요.",
-  "inference.result_not_found": "그 결과 번호는 DE 에 없습니다.",
+  "inference.result_not_found": "그 결과 번호는 AI 엔진에 없습니다.",
   "inference.result_file_missing": "이 결과는 파일이 아니라 본문으로 저장되어 있습니다.",
   "inference.result_file_gone": "결과 파일이 정리됐거나 저장소에 없어 받을 수 없습니다.",
   "request.too_large": "입력이 너무 큽니다(25 MB 초과). 나눠서 보내 주세요.",
@@ -77,8 +77,8 @@ const BY_CODE: Record<string, string> = {
   "training.metric_not_allowed": "그 문제 종류에서 쓸 수 없는 검증 지표입니다. 군집은 문턱을 적을 수 없습니다.",
   "training.bad_threshold": "문턱 값이 그 지표가 가질 수 있는 범위 밖입니다. 값을 고쳐 주세요.",
   "training.valid_split_required": "문턱을 적으려면 검증 조각 비율이 0 보다 커야 합니다.",
-  "training.model_file_missing": "이 학습의 모델 파일 기록이 엔진에 없습니다.",
-  "training.model_file_conflict": "이 학습의 모델 파일을 가리키는 엔진 기록 둘이 서로 다릅니다. 관리자에게 알려 주세요.",
+  "training.model_file_missing": "이 학습의 모델 파일 기록이 AI 엔진에 없습니다.",
+  "training.model_file_conflict": "이 학습의 모델 파일을 가리키는 AI 엔진 기록 둘이 서로 다릅니다. 관리자에게 알려 주세요.",
   "training.model_file_gone": "모델 파일 기록은 있지만 파일이 정리됐거나 저장소에 없습니다.",
   // 학습 후보(묶음 · 생성 AASX) 받기 · 등록(엔진 계약 6장 · 0071)
   "training.artifact_missing": "이 학습에는 다시 올릴 묶음이 없습니다. 결과가 아직 없거나 묶음을 만들기 전의 학습입니다.",
@@ -112,15 +112,15 @@ const BY_CODE: Record<string, string> = {
   "engine.db_unavailable": "데이터베이스에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
   "engine.storage_unavailable": "파일 저장소에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
   "engine.sse_hub_stopped": "상태 알림 서비스가 멈췄습니다.",
-  "engine.internal_error": "DE 안에서 오류가 났습니다. 관리자에게 알려 주세요.",
+  "engine.internal_error": "AI 엔진 안에서 오류가 났습니다. 관리자에게 알려 주세요.",
   "engine.not_found": "대상을 찾을 수 없습니다.",
   "engine.rejected": "요청이 거부되었습니다.",
   "engine.forbidden": "허용되지 않은 요청입니다.",
   "engine.conflict": "지금 상태와 충돌했습니다.",
-  "engine.not_ready": "DE 가 아직 준비되지 않았습니다. 잠시 뒤 다시 시도해 주세요.",
+  "engine.not_ready": "AI 엔진이 아직 준비되지 않았습니다. 잠시 뒤 다시 시도해 주세요.",
 
   "relay.not_allowed": "허용되지 않은 호출입니다.",
-  "relay.de_unreachable": "DE 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+  "relay.de_unreachable": "AI 엔진에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
 }
 
 function byStatus(status: number): string {

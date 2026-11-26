@@ -23,7 +23,7 @@ export function useTrainContract(versionId: number | null): TrainContractState {
     void getTrainContract(versionId).then((r) => {
       if (!alive) return
       if (r.kind === "ok" && r.data.ai_model_version_id === versionId) setState({ kind: "ok", view: r.data })
-      else if (r.kind === "ok") setState({ kind: "fail", message: "엔진이 다른 모델 버전의 정보를 돌려보냈습니다.", code: null })
+      else if (r.kind === "ok") setState({ kind: "fail", message: "AI 엔진이 다른 모델 버전의 정보를 돌려보냈습니다.", code: null })
       else setState({ kind: "fail", message: r.message, code: r.kind === "error" ? r.code : null })
     })
     return () => {

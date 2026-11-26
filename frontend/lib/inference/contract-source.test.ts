@@ -46,7 +46,7 @@ test("판 번호로 엔진 두 경로만 읽고 실패해도 개발 AAS 를 읽�
   vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "x.down" } }, 503)))
   const down = await loadContract(2)
   expect(down).toMatchObject({ ok: false, source: "engine" })
-  expect(down.ok ? "" : down.problems[0].message).toBe("엔진에서 입력 명세를 읽지 못했다(상태 503, 코드 x.down).")
+  expect(down.ok ? "" : down.problems[0].message).toBe("AI 엔진에서 입력 명세를 읽지 못했다(상태 503, 코드 x.down).")
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("refused") }))
   expect(await loadContract(2)).toMatchObject({ ok: false, source: "engine" })
   expect(readFile).not.toHaveBeenCalled()

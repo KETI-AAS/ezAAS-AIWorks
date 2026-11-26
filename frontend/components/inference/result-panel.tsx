@@ -122,7 +122,7 @@ export function ResultPanel({
         },
       })
     } else {
-      const note = isNotServed(r) ? "DE 가 아직 결과 본문을 주지 않습니다." : r.message
+      const note = isNotServed(r) ? "AI 엔진이 아직 결과 본문을 주지 않습니다." : r.message
       setPicked({ resultId: row.resultId, forStart, loading: false, message: note, shown: null })
     }
   }
@@ -244,7 +244,7 @@ export function ResultPanel({
             ) : null}
             {shown.kind === "missing" ? (
               <p className="text-sm" data-testid="result-missing">
-                DE 가 아직 결과 본문을 주지 않습니다. 결과 번호 {shown.resultId} 는 DE 에 저장되어 있습니다.
+                AI 엔진이 아직 결과 본문을 주지 않습니다. 결과 번호 {shown.resultId} 는 AI 엔진에 저장되어 있습니다.
               </p>
             ) : null}
             {shown.predictions.length > 0 && !isTableContract(contract) ? (

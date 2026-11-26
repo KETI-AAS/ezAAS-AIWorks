@@ -9,12 +9,10 @@ import { Button } from "@/components/ui/button"
 import { usePrepJob } from "@/hooks/use-prep-job"
 import { aasxSourceText, aasxUnmatchedReasonText } from "@/lib/register/aasx-source"
 import { retryPrepare, syncTrainContract, type Registered } from "@/lib/register/client"
+import { prepJobView } from "@/lib/register/prep-job-view"
 import { readinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
 import { cn } from "@/lib/utils"
-
-const JOB_WORD: Record<string, string> = { queued: "기다리는 중", running: "추론 준비 검사 중", succeeded: "완료", failed: "실패" }
-const JOB_TONE: Record<string, Tone> = { queued: "wait", running: "run", succeeded: "ok", failed: "err" }
 
 function Row({ label, value, testId }: { label: string; value: string; testId?: string }) {
   return (
@@ -25,13 +23,19 @@ function Row({ label, value, testId }: { label: string; value: string; testId?: 
   )
 }
 
-type FlowState = "todo" | "cur" | "done" | "fail"
+type FlowState = "todo" | "cur" | "done" | "fail" | "warn"
 
-/** 기다리는 중 → 추론 준비 검사 중 → 완료(또는 실패). 상태가 없으면 첫 칸이 도는 중. */
-function JobFlow({ status }: { status: string | undefined }) {
+/** 기다리는 중 → 추론 준비 검사 중 → 완료(또는 실패 · 확인 필요). 상태가 없으면 첫 칸이 도는 중. */
+function JobFlow({ status, needsReview }: { status: string | undefined; needsReview: boolean }) {
   const at = status === "running" ? 1 : status === "succeeded" || status === "failed" ? 2 : 0
   const last: { label: string; state: FlowState } =
-    status === "succeeded" ? { label: "완료", state: "done" } : status === "failed" ? { label: "실패", state: "fail" } : { label: "완료", state: "todo" }
+    status === "succeeded"
+      ? { label: "완료", state: "done" }
+      : status === "failed"
+        ? needsReview
+          ? { label: "확인 필요", state: "warn" }
+          : { label: "실패", state: "fail" }
+        : { label: "완료", state: "todo" }
   const steps: { label: string; state: FlowState }[] = [
     { label: "기다리는 중", state: at > 0 ? "done" : "cur" },
     { label: "추론 준비 검사 중", state: at > 1 ? "done" : at === 1 ? "cur" : "todo" },
@@ -48,6 +52,7 @@ function JobFlow({ status }: { status: string | undefined }) {
             s.state === "todo" && "text-muted-foreground",
             s.state === "cur" && "text-[color:var(--reg-run-fg)]",
             s.state === "fail" && "text-[color:var(--reg-err-fg)]",
+            s.state === "warn" && "text-[color:var(--reg-warn-fg)]",
             i < steps.length - 1 && "after:mx-3 after:h-0.5 after:w-12 after:bg-border after:opacity-60 after:content-['']",
           )}
         >
@@ -59,10 +64,12 @@ function JobFlow({ status }: { status: string | undefined }) {
               s.state === "cur" && "border-primary bg-card",
               s.state === "done" && "border-[color:var(--reg-ok-bd)] bg-[color:var(--reg-ok-bd)] text-white",
               s.state === "fail" && "border-[color:var(--reg-err-bd)] bg-[color:var(--reg-err-bd)] text-white",
+              s.state === "warn" && "border-[color:var(--reg-warn-bd)] bg-[color:var(--reg-warn-bg)] text-[color:var(--reg-warn-fg)]",
             )}
           >
             {s.state === "done" && <Check className="size-[13px] stroke-[3.2]" />}
             {s.state === "fail" && <X className="size-[13px] stroke-[3.2]" />}
+            {s.state === "warn" && <span className="text-[13px] font-bold leading-none">!</span>}
             {s.state === "cur" && <span className="size-3 animate-spin rounded-full border-[2.5px] border-[#c3d3ea] border-t-primary" />}
           </span>
           {s.label}
@@ -114,9 +121,10 @@ export function RegistrationResult({ result }: { result: Registered }) {
   }
 
   const jobStatus = job?.status
+  const jobView = prepJobView(job)
   const jobPill = job ? (
-    <StatePill tone={JOB_TONE[job.status] ?? "wait"} spin={job.status === "running"}>
-      {JOB_WORD[job.status] ?? job.status}
+    <StatePill tone={jobView.tone} spin={job.status === "running"}>
+      {jobView.word}
     </StatePill>
   ) : (
     <StatePill tone="wait">기다리는 중</StatePill>
@@ -152,10 +160,13 @@ export function RegistrationResult({ result }: { result: Registered }) {
       {jobId !== null && !prepareErr && (
         <div data-testid="prep-job">
           <StepCard n={3} title="추론 준비 검사" status={jobPill}>
-            <JobFlow status={jobStatus} />
-            <p className="mt-2.5 text-sm text-muted-foreground">
-              {job ? (JOB_WORD[job.status] ?? job.status) : "상태를 읽는 중…"}
-              {job?.status === "failed" && job.error?.code ? ` — ${job.error.code}${job.error.message ? `: ${job.error.message}` : ""}` : ""}
+            <JobFlow status={jobStatus} needsReview={jobView.needsReview} />
+            <p
+              className={cn("mt-2.5 text-sm", jobView.needsReview ? "font-medium text-[color:var(--reg-warn-fg)]" : "text-muted-foreground")}
+              data-testid="prep-job-text"
+              data-tone={jobView.tone}
+            >
+              {job ? (jobView.needsReview ? jobView.detail : `${jobView.word}${jobView.detail ? ` — ${jobView.detail}` : ""}`) : "상태를 읽는 중…"}
             </p>
             {error && <p className="mt-1 text-sm font-medium text-[color:var(--reg-err-fg)]">{error}</p>}
             {contractMsg && (

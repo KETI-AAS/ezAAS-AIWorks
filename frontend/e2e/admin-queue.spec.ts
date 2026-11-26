@@ -63,5 +63,5 @@ test("번호가 같아도 종류가 다르면 다른 줄이다: 더 보기와 �
 test("DE 가 경로를 안 주면 한 줄로 알린다 (가짜 응답)", async ({ page }) => {
   await mockJobs(page, { error: { code: "http.404", message: "Not Found" } }, 404)
   await page.goto("/admin")
-  await expect(page.getByTestId("job-queue-missing")).toHaveText("DE 가 아직 작업 목록 경로를 주지 않습니다.")
+  await expect(page.getByTestId("job-queue-missing")).toHaveText("AI 엔진이 아직 작업 목록 경로를 주지 않습니다.")
 })

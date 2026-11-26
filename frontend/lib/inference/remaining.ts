@@ -22,4 +22,4 @@ export function remainingWord(seconds: number): string {
   return rest === 0 ? `약 ${hour}시간` : `약 ${hour}시간 ${rest}분`
 }
 
-export const REMAINING_NOTE = "셈한 값 — 경과 시간과 처리한 줄 수로 센 추정이며 DE 가 준 값이 아닙니다"
+export const REMAINING_NOTE = "셈한 값 — 경과 시간과 처리한 줄 수로 센 추정이며 AI 엔진이 준 값이 아닙니다"

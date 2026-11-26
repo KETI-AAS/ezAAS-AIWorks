@@ -42,7 +42,7 @@ export function checkFileFormat(field: Pick<InputField, "fileFormats">, file: { 
   return { ok: true }
 }
 
-export const ONE_FILE_TEXT = "DE 는 지금 파일 하나만 받습니다. 파일 칸이 여러 개이거나 파일 말고 필수 입력이 있는 모델은 보낼 수 없습니다."
+export const ONE_FILE_TEXT = "AI 엔진은 지금 파일 하나만 받습니다. 파일 칸이 여러 개이거나 파일 말고 필수 입력이 있는 모델은 보낼 수 없습니다."
 
 export type FilePlan =
   | { kind: "none" }

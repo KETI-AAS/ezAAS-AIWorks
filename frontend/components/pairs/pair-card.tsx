@@ -227,7 +227,7 @@ export function PairCard({
                 <span className="flex flex-col leading-tight lg:flex-row lg:items-center lg:gap-1.5">
                   <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
                     <Download className="size-3.5" />
-                    다운로드
+                    내려받기
                   </span>
                   <span className="text-sm font-medium tabular-nums">
                     {isCatalogId(pair.id) ? "—" : formatCompact(pair.downloads)}
@@ -260,7 +260,7 @@ export function PairCard({
                 className={cn(buttonVariants({ size: "sm", variant: "outline" }), "shrink-0 border-primary/30 text-primary lg:w-full")}
               >
                 <Rocket data-icon="inline-start" />
-                추론하기
+                추론해 보기
               </Link>
             )}
           </div>

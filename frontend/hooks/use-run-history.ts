@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { getInputContractLimits, isNotServed, listInferenceResults, type ResultListItem } from "@/lib/de/client"
 import { NO_LIMITS, type InputLimits } from "@/lib/inference/checks"
 
-export const HISTORY_NOT_SERVED = "DE 가 아직 이력 경로를 주지 않습니다."
+export const HISTORY_NOT_SERVED = "AI 엔진이 아직 이력 경로를 주지 않습니다."
 const PAGE = 20
 
 // 모델 버전의 이력 목록. refreshKey 가 바뀌면(실행이 끝나면) 첫 쪽부터 다시 읽는다.

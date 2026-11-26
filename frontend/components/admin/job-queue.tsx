@@ -149,7 +149,7 @@ export function JobQueue() {
       <div className="flex flex-col gap-3 border-b border-border p-5">
         <div className="flex flex-col gap-0.5">
           <h2 className="text-lg font-semibold tracking-tight">작업 큐</h2>
-          <p className="text-sm text-muted-foreground">DE 가 알려 주는 작업을 5초마다 새로 읽습니다.</p>
+          <p className="text-sm text-muted-foreground">AI 엔진이 알려 주는 작업을 5초마다 새로 읽습니다.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-1.5 text-sm">
@@ -188,7 +188,7 @@ export function JobQueue() {
       <div className="overflow-x-auto p-5">
         {problem?.kind === "missing" ? (
           <p data-testid="job-queue-missing" className="text-sm text-muted-foreground">
-            DE 가 아직 작업 목록 경로를 주지 않습니다.
+            AI 엔진이 아직 작업 목록 경로를 주지 않습니다.
           </p>
         ) : problem?.kind === "load" ? (
           <p className="text-sm text-destructive">작업 목록을 불러오지 못했습니다: {problem.text}</p>

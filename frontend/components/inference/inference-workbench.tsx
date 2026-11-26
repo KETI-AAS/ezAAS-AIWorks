@@ -80,7 +80,7 @@ export function InferenceWorkbench({
 
   const sourceText =
     contract?.source === "engine"
-      ? `입력 정보 출처: 엔진 서빙 명세 · 판 ${contract.versionId} · 출처 ${contract.provenance ?? "모름"}`
+      ? `입력 정보 출처: AI 엔진 서빙 명세 · 판 ${contract.versionId} · 출처 ${contract.provenance ?? "모름"}`
       : "입력 정보 출처: 개발 시드(AAS 파일)"
 
   const header = (
@@ -154,11 +154,11 @@ export function InferenceWorkbench({
   const tooLarge = !hasFile && !fileJob && verdict.route === "blocked" ? verdict : null
   const fileTooLarge = fileCheck && fileCheck.route === "blocked" ? fileCheck : null
   const reason = !binding
-    ? "DE 에 연결되지 않은 모델입니다."
+    ? "AI 엔진에 연결되지 않은 모델입니다."
     : plan.kind === "blocked"
       ? plan.reason
       : filledOthers.length > 0
-        ? `DE 는 지금 파일 하나만 받아서 ${filledOthers.join(", ")} 값은 보낼 수 없습니다. 비워 주세요.`
+        ? `AI 엔진은 지금 파일 하나만 받아서 ${filledOthers.join(", ")} 값은 보낼 수 없습니다. 비워 주세요.`
         : formatBad
           ? "고른 파일의 형식이 맞지 않아 실행할 수 없습니다."
           : fileTooLarge && chosen

@@ -67,7 +67,7 @@ export function TrainWorkbench({ models }: { models: ModelChoices }) {
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-8 md:px-8" data-testid="train-workbench">
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">학습 시작</h1>
-        <p className="text-sm text-muted-foreground">학습을 시작하고 진행 상태를 확인합니다. 칸 옆의 작은 이름은 엔진 요청 본문의 칸 이름입니다.</p>
+        <p className="text-sm text-muted-foreground">학습을 시작하고 진행 상태를 확인합니다. 칸 옆의 작은 이름은 AI 엔진 요청 본문의 칸 이름입니다.</p>
       </header>
       <div data-testid="train-stepper">
         <TrainingStepper currentStep={step} onStepClick={goToStep} pending={PENDING_STEPS} />
@@ -167,7 +167,7 @@ function SubmitError({ msg }: { msg: SubmitMessage }) {
           오류 코드 <code data-testid="train-submit-error-code">{msg.code}</code>
         </p>
       )}
-      {msg.deMessage && <p>엔진 문구: {msg.deMessage}</p>}
+      {msg.deMessage && <p>AI 엔진 문구: {msg.deMessage}</p>}
     </div>
   )
 }

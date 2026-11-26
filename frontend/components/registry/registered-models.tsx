@@ -6,11 +6,12 @@ import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { listRegistrations } from "@/lib/registry/registrations"
+import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
 import { toDatasetLines, toModelLines, toPairLines } from "@/lib/registry/registration-rows"
 
-// 올린 줄(모델 · 짝 · 데이터셋)을 9월 판(982659c)의 부품(shadcn Alert · Card · Badge)과 토큰으로 그린다. 흐름 · 칸은 그대로다.
+// 등록한 줄(모델 · 짝 · 데이터셋)을 9월 판(982659c)의 부품(shadcn Alert · Card · Badge)과 토큰으로 그린다. 흐름 · 칸은 그대로다.
 // 시험이 잡는 것은 그대로: data-testid(db-rows · db-model-row · db-pair-row · db-dataset-row · engine-verdict) ·
-// 줄 안의 이름 글 · 「추론 화면」 링크. 줄은 ul · li 를 지킨다.
+// 줄 안의 이름 글 · 「추론하기」 링크. 줄은 ul · li 를 지킨다.
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -51,17 +52,17 @@ function Row({ testId, children }: { testId: string; children: React.ReactNode }
 function Empty({ what }: { what: string }) {
   return (
     <Notice>
-      아직 올린 {what}이 없다 — <Link href="/register" className="underline">올리기</Link>
+      아직 등록한 {what}이 없습니다. <Link href="/register" className="underline">자산 등록으로 가기</Link>
     </Notice>
   )
 }
 
 export async function RegisteredModels() {
   const r = await listRegistrations()
-  const title = "올린 모델 — Registry DB"
+  const title = "등록한 모델"
   if (r.kind !== "ok") {
     const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice>등록 서비스에 닿지 못해 올린 모델을 읽지 못했다{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 모델을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="모델" /></Shell>
   return (
@@ -70,15 +71,16 @@ export async function RegisteredModels() {
         {toModelLines(r.items).map((m) => (
           <Row key={m.versionId} testId="db-model-row">
             <span className="font-semibold">{m.name}</span>
-            <span>작업 {m.task ?? "—"}</span>
-            <span>판 {m.versionId}</span>
+            <span>Task {m.task ?? "—"}</span>
+            <span>버전 {m.versionId}</span>
             <span>AAS {m.aasIdentifier ?? "—"}{m.aasVersion ? ` (${m.aasVersion})` : ""}</span>
             <span>
-              데이터셋 {m.datasetName}
-              {m.datasetUndecided ? " (미정)" : m.datasetCurrentVersion ? ` · 현재 판 ${m.datasetCurrentVersion}` : ""}
+              {m.datasetUndecided
+                ? "데이터셋 정보 없음"
+                : `데이터셋 ${m.datasetName}${m.datasetCurrentVersion ? ` · 현재 버전 ${m.datasetCurrentVersion}` : ""}`}
             </span>
             <span className="text-xs text-muted-foreground"><EngineVerdict versionId={m.versionId} /></span>
-            <Link href={m.deployHref} className="underline">추론 화면</Link>
+            <Link href={m.deployHref} className="underline">추론하기</Link>
           </Row>
         ))}
       </ul>
@@ -88,10 +90,10 @@ export async function RegisteredModels() {
 
 export async function RegisteredPairs() {
   const r = await listRegistrations()
-  const title = "올린 짝 — Registry DB"
+  const title = "등록한 짝"
   if (r.kind !== "ok") {
     const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice>등록 서비스에 닿지 못해 올린 짝을 읽지 못했다{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 짝을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="짝" /></Shell>
   return (
@@ -101,7 +103,7 @@ export async function RegisteredPairs() {
           <Row key={p.pairNo} testId="db-pair-row">
             <span>짝 {p.pairNo}</span>
             <span className="font-semibold">모델 {p.modelName}</span>
-            <span>데이터셋 {p.datasetName}{p.datasetUndecided ? " (미정)" : ""}</span>
+            <span>{p.datasetUndecided ? "데이터셋 정보 없음" : `데이터셋 ${p.datasetName}`}</span>
           </Row>
         ))}
       </ul>
@@ -111,10 +113,10 @@ export async function RegisteredPairs() {
 
 export async function RegisteredDatasets() {
   const r = await listRegistrations()
-  const title = "올린 데이터셋 — Registry DB"
+  const title = "등록한 데이터셋"
   if (r.kind !== "ok") {
     const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice>등록 서비스에 닿지 못해 올린 데이터셋을 읽지 못했다{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 데이터셋을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="데이터셋" /></Shell>
   return (
@@ -125,8 +127,8 @@ export async function RegisteredDatasets() {
             <span className="font-semibold">{d.name}</span>
             <span>번호 {d.datasetId}</span>
             <span>제품 AAS {d.productAasIdentifier ?? "—"}</span>
-            <span>{d.undecided ? "미정" : d.currentVersion ? `현재 판 ${d.currentVersion}` : "현재 판 —"}</span>
-            <span>쓰는 판 {d.usedByVersions}개</span>
+            <span>{d.undecided ? "정보 없음" : d.currentVersion ? `현재 버전 ${d.currentVersion}` : "현재 버전 —"}</span>
+            <span>쓰는 버전 {d.usedByVersions}개</span>
           </Row>
         ))}
       </ul>
@@ -134,19 +136,26 @@ export async function RegisteredDatasets() {
   )
 }
 
-// 읽기 길(/catalog/…)이 막힌 때의 알림. 막히면 견본 줄만 보인다 — 진짜 줄이 없다고 읽히지 않게 말한다.
+// 읽기 길(/catalog/…)이 막힌 때의 알림. 예시 자료를 보이는 판에서는 아래가 예시만이라는 말을 잇는다 — 진짜 줄이 없다고 읽히지 않게 말한다.
+// 오류 코드는 화면에 쓰지 않고 data-code 에 둔다(개발자가 열어 본다).
 export function CatalogNotice({ what, code }: { what: string; code?: string }) {
   return (
-    <div className="px-4 pt-4 md:px-8" data-testid="catalog-notice">
-      <Notice>등록 서비스에 닿지 못해 DB 의 {what}을 목록에 싣지 못했다{code ? ` (${code})` : ""} — 아래는 견본 줄만 보인다</Notice>
+    <div className="px-4 pt-4 md:px-8" data-testid="catalog-notice" data-code={code}>
+      <Notice>
+        등록 서버에 연결하지 못해 {what}을 불러오지 못했습니다.
+        {SHOW_SAMPLE_DATA ? " 아래는 예시 자료(실제 아님)만 보입니다." : " 잠시 뒤 다시 시도해 주세요."}
+        {code ? ` (${code})` : ""}
+      </Notice>
     </div>
   )
 }
 
+// 예시 자료를 보일 때만 그린다(lib/visibility.ts). 숨기면 아무것도 그리지 않는다.
 export function SampleHeading() {
+  if (!SHOW_SAMPLE_DATA) return null
   return (
     <div className="px-4 pt-6 md:px-8">
-      <h2 className="text-xl font-semibold tracking-tight">전체 목록 — 「DB」 표시는 등록 DB 의 진짜 줄 · 「견본」 표시는 개발 시드</h2>
+      <h2 className="text-xl font-semibold tracking-tight">전체 목록 — 「DB」 표시는 등록한 실제 줄 · 「예시」 표시는 예시 자료(실제 아님)</h2>
     </div>
   )
 }

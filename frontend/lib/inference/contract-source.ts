@@ -43,7 +43,7 @@ function engineFail(detail: string): ContractResult {
   return {
     ok: false,
     source: "engine",
-    problems: [{ path: "engine", message: `엔진에서 입력 명세를 읽지 못했다(${detail}).` }],
+    problems: [{ path: "engine", message: `AI 엔진에서 입력 명세를 읽지 못했다(${detail}).` }],
   }
 }
 

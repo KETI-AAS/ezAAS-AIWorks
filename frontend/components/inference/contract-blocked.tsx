@@ -15,7 +15,7 @@ export function ContractBlocked({ problems, source }: { problems: ContractProble
             <h2 className="text-lg font-semibold">{source === "engine" ? "이 판은 아직 추론할 수 없습니다" : "이 모델은 아직 추론할 수 없습니다"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {source === "engine"
-                ? "엔진 서빙 명세 판정이 ready 가 아니거나 명세를 읽지 못했습니다."
+                ? "AI 엔진 서빙 명세 판정이 ready 가 아니거나 명세를 읽지 못했습니다."
                 : "AAS 의 InferenceInterface 서브모델에 아래 항목이 필요합니다."}
             </p>
           </div>

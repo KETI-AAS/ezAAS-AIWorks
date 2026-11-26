@@ -19,7 +19,7 @@ type Phase =
   | { kind: "ready"; rows: unknown[]; total: number }
   | { kind: "error"; problem: Problem }
 
-const NOT_SERVED_TEXT = "DE 가 아직 결과 파일 경로를 주지 않습니다."
+const NOT_SERVED_TEXT = "AI 엔진이 아직 결과 파일 경로를 주지 않습니다."
 
 // DE 실패(기다림 · 오류)를 화면에 보일 까닭으로 옮긴다. 경로를 아직 안 주는 엔진이면 그 말을 한다.
 function problemOf(r: Exclude<DeResult<unknown>, { kind: "ok" }>): Problem {

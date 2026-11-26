@@ -8,7 +8,7 @@ const fail = (problems: ContractProblem[]): ContractResult => ({ ok: false, sour
 
 const FILL_TEXT: Record<string, string> = {
   aas: "AAS 를 고쳐 다시 올린다",
-  engine: "엔진이 재야 하는 값이다(사용자가 고칠 수 없다)",
+  engine: "AI 엔진이 재야 하는 값이다(사용자가 고칠 수 없다)",
   screen: "등록 화면에서 채울 값이다",
 }
 
@@ -42,13 +42,13 @@ export function problemsFromVersion(view: ModelVersionStatus | null): ContractPr
       out.push({ path: `readiness.conflicts.${c.field}`, message: c.text })
     }
   }
-  return out.length > 0 ? out : [{ path: "prepare", message: "엔진이 입력 명세를 아직 주지 않는다." }]
+  return out.length > 0 ? out : [{ path: "prepare", message: "AI 엔진이 입력 명세를 아직 주지 않는다." }]
 }
 
 function inputsOf(spec: InputContractView): InputField[] | string {
   if (spec.modality === "tabular") {
     const features = spec.features ?? []
-    if (features.length === 0) return "엔진 명세에 입력 칸이 없다."
+    if (features.length === 0) return "AI 엔진 명세에 입력 칸이 없다."
     return features.map((f) => {
       const field: InputField = { name: f.name, dtype: f.dtype, required: f.is_required ?? true }
       if (f.unit) field.unit = f.unit
@@ -95,7 +95,7 @@ export function readContractFromDe(
     return field
   })
   if (outputs.length === 0) {
-    notes.push({ path: "output_contract", message: "엔진 명세에 출력 이름이 없어 받은 값을 그대로 보입니다." })
+    notes.push({ path: "output_contract", message: "AI 엔진 명세에 출력 이름이 없어 받은 값을 그대로 보입니다." })
   }
   return {
     ok: true,

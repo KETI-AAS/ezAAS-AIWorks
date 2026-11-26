@@ -9,7 +9,7 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
 export function silentWord(status: string | null | undefined, silentSeconds: number | null | undefined): string | null {
   if (status !== "starting" && status !== "running") return null
   if (!isNum(silentSeconds) || silentSeconds < SILENT_AFTER_SECONDS) return null
-  return `${silentSeconds}초 동안 소식 없음 — 일꾼을 기다리는 중`
+  return `${silentSeconds}초 동안 소식 없음 — AI 엔진을 기다리는 중`
 }
 
 // 두 번째 시도부터 까닭을 말한다. 추론은 처음부터 다시 세고, 학습은 같은 컨테이너에 붙어 이어 센다.
@@ -17,5 +17,5 @@ export function attemptWord(attempt: number | null | undefined, restarted: boole
   if (!isNum(attempt) || attempt <= 1) return null
   return restarted === true
     ? `다시 시작(시도 ${attempt}) — 처음부터 다시 셉니다`
-    : `다시 붙음(시도 ${attempt}) — 일꾼이 바뀌어 이어 셉니다`
+    : `다시 붙음(시도 ${attempt}) — AI 엔진이 바뀌어 이어 셉니다`
 }

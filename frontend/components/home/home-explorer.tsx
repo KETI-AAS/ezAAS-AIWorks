@@ -12,10 +12,11 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react"
+import Link from "next/link"
 import { useMemo, useState } from "react"
 
 import { PairCard } from "@/components/pairs/pair-card"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -41,6 +42,10 @@ import {
   models,
   taskTypes,
 } from "@/lib/registry-data"
+import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
+
+// 홈의 숫자 카드 · 추천 카드는 모두 예시 자료다. lib/visibility.ts 의 SHOW_SAMPLE_DATA 가 꺼진 동안은 그리지 않고 빈 상태 안내만 보인다.
+const homePairs = SHOW_SAMPLE_DATA ? assetPairs : []
 
 const stats = [
   {
@@ -58,7 +63,7 @@ const stats = [
   { key: "pairs", label: "연계 페어", value: assetPairs.length, icon: Boxes },
   {
     key: "downloadable",
-    label: "다운로드 가능",
+    label: "내려받기 가능",
     value: assetPairs.filter((pair) => pair.downloadable).length,
     icon: Download,
   },
@@ -79,7 +84,7 @@ export function HomeExplorer() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
 
-    return assetPairs
+    return homePairs
       .filter((pair) => {
         const matchesQuery =
           !q ||
@@ -135,9 +140,9 @@ export function HomeExplorer() {
       <section className="flex flex-col items-center gap-6 pt-6 text-center md:pt-10">
         <div className="flex flex-col gap-4">
           <h1 className="mx-auto max-w-3xl text-3xl font-semibold tracking-tight text-balance md:text-5xl">
-            AAS 기반{" "}
+            AAS AIWorks{" "}
             <span className="text-primary">
-              제조 AI 자산 관리 플랫폼
+              제조 AI 자산 관리
             </span>
           </h1>
 
@@ -151,7 +156,8 @@ export function HomeExplorer() {
           </p>
         </div>
 
-        {/* Search + Explore */}
+        {/* Search + Explore — 찾을 카드가 없는 동안(예시를 숨긴 판)은 검색 칸도 두지 않는다 */}
+        {homePairs.length > 0 && (
         <div className="flex w-full max-w-2xl flex-col gap-3 rounded-2xl border border-border bg-card p-2 ring-1 ring-foreground/5 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -159,7 +165,7 @@ export function HomeExplorer() {
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="데이터셋, 모델, 태그로 검색하세요"
+              placeholder="데이터셋 · 모델 · 태그로 찾아보세요"
               className="h-11 border-0 bg-transparent pl-9 text-sm shadow-none focus-visible:ring-0"
             />
           </div>
@@ -173,12 +179,14 @@ export function HomeExplorer() {
                 ?.scrollIntoView({ behavior: "smooth" })
             }
           >
-            탐색하기
+            찾아보기
             <ArrowRight data-icon="inline-end" />
           </Button>
         </div>
+        )}
 
         {/* Stats */}
+        {SHOW_SAMPLE_DATA && (
         <div className="grid w-full grid-cols-2 gap-3 pt-4 sm:grid-cols-3 lg:grid-cols-5">
           {stats.map(({ key, label, value, icon: Icon }) => (
             <div
@@ -197,9 +205,11 @@ export function HomeExplorer() {
             </div>
           ))}
         </div>
+        )}
       </section>
 
       {/* Filter toolbar */}
+      {homePairs.length > 0 && (
       <section
         id="results"
         className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 ring-1 ring-foreground/5 md:p-5"
@@ -225,7 +235,7 @@ export function HomeExplorer() {
           />
 
           <FilterDropdown
-            label="AI Task"
+            label="Task"
             options={taskTypes}
             selected={selectedTasks}
             onChange={setSelectedTasks}
@@ -293,9 +303,10 @@ export function HomeExplorer() {
           </div>
         )}
       </section>
+      )}
 
       {/* Results */}
-      <section className="flex flex-col gap-4">
+      <section className="flex flex-col gap-4" id={homePairs.length > 0 ? undefined : "results"}>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">
             {hasFilters ? "검색 결과" : "추천 학습 조합"}
@@ -313,6 +324,28 @@ export function HomeExplorer() {
               />
             ))}
           </div>
+        ) : homePairs.length === 0 ? (
+          <Empty className="rounded-2xl border border-dashed border-border" data-testid="home-empty">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Search />
+              </EmptyMedia>
+
+              <EmptyTitle>보여 드릴 데이터셋 + 모델이 아직 없습니다</EmptyTitle>
+
+              <EmptyDescription>
+                자산 등록에서 모델을 등록하면 AI 찾아보기에 나타납니다.
+              </EmptyDescription>
+            </EmptyHeader>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link href="/register" className={buttonVariants()}>
+                자산 등록으로 가기
+              </Link>
+              <Link href="/models" className={buttonVariants({ variant: "outline" })}>
+                AI 찾아보기로 가기
+              </Link>
+            </div>
+          </Empty>
         ) : (
           <Empty className="rounded-2xl border border-dashed border-border">
             <EmptyHeader>

@@ -46,8 +46,8 @@ describe("AppShell(위 가로 메뉴)", () => {
     expect(html).not.toContain("<aside")
   })
 
-  it("이름은 ezAAS Works 그대로이고, 종 · 테마 · 머리 로그인을 머리띠에 다시 꽂았다", () => {
-    expect(html).toContain("ezAAS Works")
+  it("이름은 AAS AIWorks 이고, 종 · 테마 · 머리 로그인을 머리띠에 다시 꽂았다", () => {
+    expect(html).toContain("AAS AIWorks")
     for (const stub of ["job-bell", "theme-toggle", "header-auth"]) expect(html, stub).toContain(`data-stub="${stub}"`)
     expect(html.indexOf("<header")).toBeLessThan(html.indexOf('id="page"'))
     // 상태 칩(진행 중인 일이 있을 때만 보이는 칸)은 종 왼쪽에 있다
