@@ -36,6 +36,10 @@ type DetailHeaderProps = {
   version: string
   /** Full version history. When it has more than one entry, a version selector is shown. */
   versions?: VersionEntry[]
+  /** 처음 고른 버전의 이름(주소가 가리키는 버전). 없으면 version. */
+  selectedVersion?: string
+  /** 주소가 가리키는 버전 번호. 있으면 머리 줄에 「버전 N」 을 달고, 버전 고르기 칸이 없을 때도 어느 버전인지 보인다. */
+  versionNo?: number
   breadcrumb: {
     label: string
     href: string
@@ -80,6 +84,8 @@ export function DetailHeader({
   title,
   version,
   versions,
+  selectedVersion: selectedVersionProp,
+  versionNo,
   breadcrumb,
   tags,
   badges,
@@ -91,7 +97,7 @@ export function DetailHeader({
   const primaryAction = liveAction(primaryActionProp)
   const isPairLayout = layout === "pair"
   const [favorite, setFavorite] = useState(false)
-  const [selectedVersion, setSelectedVersion] = useState(version)
+  const [selectedVersion, setSelectedVersion] = useState(selectedVersionProp ?? version)
   const PrimaryIcon = primaryAction?.icon
 
   const hasHistory = !!versions && versions.length > 1
@@ -170,7 +176,7 @@ export function DetailHeader({
 
         {/* 가운데: 배지, 제목, 태그 */}
         <div className="flex min-w-0 flex-col">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2" data-testid="detail-badges" data-version-id={versionNo}>
             {badges}
 
             {hasHistory ? (
@@ -184,6 +190,12 @@ export function DetailHeader({
                 {version}
               </Badge>
             )}
+
+            {versionNo !== undefined && !hasHistory ? (
+              <Badge variant="outline" className="font-mono" data-testid="version-no">
+                버전 {versionNo}
+              </Badge>
+            ) : null}
           </div>
 
           <h1

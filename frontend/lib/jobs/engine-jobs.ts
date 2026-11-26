@@ -6,6 +6,7 @@ import { isNeedsReviewJob } from "@/lib/register/prep-job-view"
 import { readinessView } from "@/lib/register/readiness-view"
 import { reviewNotice, type ReviewNotice, type ReviewPhase } from "@/lib/review/review-text"
 import type { ModelVersionStatus } from "@/lib/de/client"
+import { deployHref } from "@/lib/registry/model-links"
 import { registrationOf, UNKNOWN_REGISTERED, type RegisteredVersions } from "@/lib/registry/registered-versions"
 
 export type EngineJobInput = {
@@ -101,7 +102,7 @@ export function hrefOfEngineJob(
   const hasVersion = typeof version === "number" && Number.isInteger(version) && version > 0
   switch (item.kind) {
     case "inference":
-      return hasVersion && registrationOf(reg, version) !== "no" ? `/models/reg-${version}/deploy?job=${item.job_id}` : null
+      return hasVersion && registrationOf(reg, version) !== "no" ? `${deployHref(version)}?job=${item.job_id}` : null
     case "train":
       return `/training/runs/${item.job_id}`
     case "prep":

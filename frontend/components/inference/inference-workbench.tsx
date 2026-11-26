@@ -31,6 +31,7 @@ import { emptyRow, jsonBodyStats, jsonToRows, parseJsonRows, rowsToJsonText, typ
 import type { SampleRows } from "@/lib/inference/sample-notes"
 import { servingTitle } from "@/lib/jobs/serving-watch"
 import type { Model } from "@/lib/registry-data"
+import { modelEntryHref } from "@/lib/registry/model-links"
 
 export function InferenceWorkbench({
   model,
@@ -118,7 +119,7 @@ export function InferenceWorkbench({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <ServingStatus serving={serving} loadError={loadError} connected={binding !== null} />
-          <Button variant="outline" nativeButton={false} render={<Link href={`/models/${model.id}`} />}>
+          <Button variant="outline" nativeButton={false} render={<Link href={modelEntryHref(model.id)} />}>
             모델 상세
           </Button>
           <Button variant="destructive" onClick={() => void turnOff()} disabled={!binding || serving?.state !== "on"}>

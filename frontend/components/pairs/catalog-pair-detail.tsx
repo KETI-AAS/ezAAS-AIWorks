@@ -13,8 +13,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { readinessLabel } from "@/lib/inference/readiness-label"
-import { datasetEntryId, modelEntryId } from "@/lib/registry/catalog-ids"
+import { datasetEntryId } from "@/lib/registry/catalog-ids"
 import type { CatalogPairDetail } from "@/lib/registry/catalog-types"
+import { deployEntryHref, modelHref, representativeVersionId } from "@/lib/registry/model-links"
 import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
 
 // 진짜 짝(DB)의 상세. 9월 짝 상세(pair-detail.tsx)의 몸통은 모델 이름 길이로 지어낸 학습 설정 · 혼동 행렬 · 설명문이라 진짜 줄에는 쓰지 않고,
@@ -60,7 +61,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
           dataset: { name: pair.dataset.name, totalSamples: pair.dataset.totalSamples, classCount: pair.dataset.classCount, fileType: pair.dataset.storage.fileType },
           model: { name: pair.model.name, framework: pair.model.framework, version: pair.model.version, task: pair.model.task },
         }}
-        primaryAction={label.kind === "ready" ? { label: "추론해 보기", icon: Rocket, href: `/models/${pair.model.id}/deploy`, newTab: true } : undefined}
+        primaryAction={label.kind === "ready" ? { label: "추론해 보기", icon: Rocket, href: deployEntryHref(pair.model.id), newTab: true } : undefined}
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -105,7 +106,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
             <CardTitle>모델</CardTitle>
           </CardHeader>
           <CardContent data-testid="pair-model">
-            <InfoRow label="이름" value={model ? <Link className="underline" href={`/models/${modelEntryId(model.first_version_id)}`}>{model.name}</Link> : detail.model_name} />
+            <InfoRow label="이름" value={model ? <Link className="underline" href={modelHref(representativeVersionId(model))}>{model.name}</Link> : detail.model_name} />
             <InfoRow label="프레임워크" value={model?.framework ?? "—"} />
             <InfoRow label="알고리즘" value={<span className="break-all">{model?.algorithm ?? "—"}</span>} />
             <InfoRow label="버전" value={model ? `${model.version_count}개 · 마지막 ${model.latest_version?.version ?? "—"}` : "—"} />

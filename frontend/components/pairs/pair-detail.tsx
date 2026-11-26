@@ -37,6 +37,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { readinessLabel } from "@/lib/inference/readiness-label"
+import { deployEntryHref, modelEntryHref } from "@/lib/registry/model-links"
 import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
@@ -197,7 +198,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
         primaryAction={{
           label: "추론해 보기",
           icon: Rocket,
-          href: `/models/${pair.model.id}/deploy`,
+          href: deployEntryHref(pair.model.id),
           newTab: true,
         }}
       />
@@ -553,7 +554,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
               {pair.model.description}
             </p>
             <Link
-              href={`/models/${pair.model.id}`}
+              href={modelEntryHref(pair.model.id)}
               className={cn(buttonVariants(), "w-full")}
             >
               <Cpu data-icon="inline-start" />

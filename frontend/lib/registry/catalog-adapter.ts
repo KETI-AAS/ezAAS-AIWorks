@@ -6,6 +6,7 @@ import { NO_METRIC } from "@/lib/registry-data"
 import type { AasEnvironment, Submodel } from "@/lib/aas/aas-types"
 
 import { datasetEntryId, modelEntryId, pairEntryId } from "./catalog-ids"
+import { representativeVersionId } from "./model-links"
 import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairLine } from "./catalog-types"
 
 export const NONE = "—"
@@ -45,9 +46,12 @@ function versionEntries(versions: { version: string; created_at: string | null; 
   return versions.map((v) => ({ version: v.version, date: dateOf(v.created_at), author: NONE, changes: v.algorithm ?? NONE }))
 }
 
-/** 목록용: 모델 한 줄. 상세용(versions 가 있는 줄)이면 판 목록을 싣는다. */
-export function toModel(m: CatalogModel | CatalogModelDetail): Model {
-  const id = modelEntryId(m.first_version_id)
+/** 목록용: 모델 한 줄. 상세용(versions 가 있는 줄)이면 판 목록을 싣는다. 줄 번호는 대표 버전의 번호다(.map(toModel) 로 써도 된다). */
+export const toModel = (m: CatalogModel | CatalogModelDetail): Model => toModelAt(m, representativeVersionId(m))
+
+/** 줄 번호를 고른 버전 번호로 지은 모델 줄 — 상세 /models/reg-N 이 N 번 버전을 고른 채로 쓴다. */
+export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: number): Model {
+  const id = modelEntryId(versionId)
   const framework = (m.framework ?? NONE) as Framework // ▽ 9월 형은 네 값이지만 진짜 프레임워크 이름(scikit-learn · CatBoost …)을 그대로 둔다
   const latest = m.latest_version
   const versions = "versions" in m
@@ -147,6 +151,12 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     downloads: 0,
     stars: 0,
   }
+}
+
+/** 상세 /models/reg-N: 그 버전이 속한 모델 줄(번호 reg-N)과 고른 버전. 판 목록에 N 이 없으면 label 은 null. */
+export function modelAtVersion(d: CatalogModelDetail, versionId: number): { model: Model; selected: { versionId: number; label: string | null } } {
+  const hit = d.versions.find((v) => v.ai_model_version_id === versionId)
+  return { model: toModelAt(d, versionId), selected: { versionId, label: hit?.version ?? null } }
 }
 
 function pairMetric(m: Model): { label: string; value: string } {

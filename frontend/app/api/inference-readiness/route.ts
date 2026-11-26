@@ -1,5 +1,6 @@
 import { models } from "@/lib/registry-data"
 import { modelEntryId } from "@/lib/registry/catalog-ids"
+import { representativeVersionId } from "@/lib/registry/model-links"
 import { listCatalogModels } from "@/lib/registry/catalog"
 import { inferenceEntryFor } from "@/lib/inference/readiness"
 import { withRequestId } from "@/lib/request-id"
@@ -17,7 +18,7 @@ export function GET(request: Request): Promise<Response> {
     const entries = await Promise.all([
       ...models.map(async (m) => [m.id, await inferenceEntryFor(m.id, requestId)] as const),
       ...realModels.map(async (m) => {
-        const id = modelEntryId(m.first_version_id)
+        const id = modelEntryId(representativeVersionId(m))
         const entry: InferenceEntry = m.pair ? await inferenceEntryFor(id, requestId) : { state: "no_binding" }
         return [id, entry] as const
       }),
