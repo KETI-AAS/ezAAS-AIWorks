@@ -4,14 +4,21 @@ import { ArrowRight, Brain, Rocket } from "lucide-react"
 import Link from "next/link"
 
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
-import { deployEntryHref } from "@/lib/registry/model-links"
+import { catalogModelVersion } from "@/lib/registry/catalog-ids"
+import { deployEntryHref, trainHref } from "@/lib/registry/model-links"
 import { cn } from "@/lib/utils"
 
 // 목록 줄 · 상세의 「추론해보기」 와 「이 모델로 학습」 단추(0143). 가는 곳은 이미 있는 주소 둘이다:
 //   추론해보기 → /models/<번호>/deploy (추론 작업대) · 학습 → /training/start (학습 일곱 단계의 첫 화면)
+//   「이 모델로 학습」 은 그 모델 버전을 고른 채로 연다(0168, 학습 시작 주소의 model 인자는 model-links 의 trainHref). 견본 모델 · 데이터셋은 인자 없이.
 // 추론이 준비되지 않은 모델은 까닭과 함께 꺼진다 — 판정은 지금 화면이 쓰는 읽기 그대로다(서버 페이지가 준 값 또는 /api/inference-readiness).
 export const TRAIN_HREF = "/training/start"
 export const deployHref = (modelId: string) => deployEntryHref(modelId)
+/** 학습 단추의 주소. 진짜 모델 줄(reg-N)이면 그 버전을 고른 채로, 아니면 인자 없이. */
+export const trainLinkFor = (trainModelId?: string): string => {
+  const v = trainModelId === undefined ? null : catalogModelVersion(trainModelId)
+  return v === null ? TRAIN_HREF : trainHref(v)
+}
 
 export type InferState = "ready" | "not_ready" | "checking"
 
@@ -90,6 +97,8 @@ export type NextActionsProps = {
   description?: string
   /** 추론해보기를 걸 모델. 없으면(연결된 모델이 없는 데이터셋) 추론 단추를 내지 않는다. */
   modelId?: string
+  /** 「이 모델로 학습」 이 미리 고를 모델 줄 번호(reg-N). 없으면 학습 시작 화면을 인자 없이 연다(데이터셋 · 견본 모델). */
+  trainModelId?: string
   /** 서버 페이지가 이미 판정한 값(모델 상세). 없으면 /api/inference-readiness 로 묻는다. */
   inference?: InferView
   trainLabel: string
@@ -100,6 +109,7 @@ export function NextActionsView({
   title,
   description,
   modelId,
+  trainModelId,
   view,
   trainLabel,
 }: Omit<NextActionsProps, "inference"> & { view: InferView }) {
@@ -121,7 +131,7 @@ export function NextActionsView({
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <Link
-          href={TRAIN_HREF}
+          href={trainLinkFor(trainModelId)}
           data-testid="train-link"
           className={cn(buttonBase, "border border-primary/40 bg-card text-primary hover:bg-secondary")}
         >

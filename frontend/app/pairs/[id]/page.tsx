@@ -65,6 +65,7 @@ function nextFor(modelId: string) {
     title: "이 짝의 모델로 추론해 보거나 이어서 학습해 보세요",
     description: "짝은 데이터셋 하나와 모델 하나를 묶은 것입니다. 추론은 그 모델로, 학습은 내 데이터로 이어서 합니다.",
     modelId,
+    trainModelId: modelId,
     trainLabel: "이 모델로 학습",
   }
 }

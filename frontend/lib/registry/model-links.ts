@@ -13,6 +13,9 @@ export const modelHref = (versionId: number): string => modelEntryHref(modelEntr
 /** 버전 번호 → 추론 작업대 주소. */
 export const deployHref = (versionId: number): string => deployEntryHref(modelEntryId(versionId))
 
+/** 버전 번호 → 학습 시작 주소. 1단계에서 그 모델 · 그 버전을 고른 채로 연다(0168). 인자 읽기는 lib/training/preselect.ts. */
+export const trainHref = (versionId: number): string => `/training/start?model=${modelEntryId(versionId)}`
+
 /** 화면 줄 번호(reg-N 이거나 견본 낱말) → 모델 상세 주소. 줄 번호를 이미 가진 부품이 쓴다. */
 export const modelEntryHref = (entryId: string): string => `/models/${entryId}`
 /** 화면 줄 번호(reg-N 이거나 견본 낱말) → 추론 작업대 주소. */

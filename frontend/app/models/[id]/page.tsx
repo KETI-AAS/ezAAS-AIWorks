@@ -73,6 +73,7 @@ function nextFor(id: string, inference: Awaited<ReturnType<typeof inferenceEntry
     description: "추론해보기는 모델에 입력을 넣어 결과를 봅니다. 학습은 내 데이터로 이 모델을 이어서 학습시키는 화면으로 갑니다.",
     modelId: id,
     inference: inferViewOfEntry(inference),
+    trainModelId: id,
     trainLabel: "이 모델로 학습",
   }
 }

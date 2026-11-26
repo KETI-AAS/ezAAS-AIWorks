@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
 import { CurrentAiBand } from "@/components/registry/detail-frame"
-import { NextActionsView, TRAIN_HREF, deployHref, inferViewOf } from "@/components/registry/next-actions"
+import { NextActionsView, TRAIN_HREF, deployHref, inferViewOf, trainLinkFor } from "@/components/registry/next-actions"
 import { inferViewOfEntry } from "@/lib/inference/readiness-reason"
 
 // 상세 「다음 할 일」 단추의 주소 · 꺼짐 까닭(0143). 가는 곳은 이미 있는 주소 둘이다.
@@ -70,5 +70,20 @@ describe("지금 살펴보는 AI 띠", () => {
     expect(html).toContain("AI4I 고장 분류")
     expect(html).toContain("+ AI4I 2020")
     expect(html).toMatch(/<a [^>]*href="\/models"/)
+  })
+})
+
+describe("이 모델로 학습 주소(0168)", () => {
+  it("진짜 모델 줄(reg-N)은 그 버전을 고른 채로, 견본 줄 · 줄 없음은 인자 없이", () => {
+    expect(trainLinkFor("reg-55")).toBe("/training/start?model=reg-55")
+    expect(trainLinkFor("car-x")).toBe(TRAIN_HREF)
+    expect(trainLinkFor(undefined)).toBe(TRAIN_HREF)
+  })
+
+  it("데이터셋 단추는 이어진 모델이 있어도 인자 없이 열고, 모델 단추만 그 버전을 고른다", () => {
+    const withModel = render({ title: "t", modelId: "reg-55", trainModelId: "reg-55", view: { state: "ready", reason: null }, trainLabel: "이 모델로 학습" })
+    expect(withModel).toMatch(/<a data-testid="train-link"[^>]*href="\/training\/start\?model=reg-55"/)
+    const dataset = render({ title: "t", modelId: "reg-55", view: { state: "ready", reason: null }, trainLabel: "이 데이터로 학습" })
+    expect(dataset).toMatch(/<a data-testid="train-link"[^>]*href="\/training\/start"/)
   })
 })
