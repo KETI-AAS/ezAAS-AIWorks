@@ -93,9 +93,9 @@ test("엔진 명세대로 칸이 그려진다: 칸 이름 · (엔진이 주는 �
     if (f.unit) await expect(table.getByText(`단위 ${f.unit}`).first()).toBeVisible()
     if (f.train_min != null && f.train_max != null) await expect(table.getByText(`학습 범위 ${f.train_min}~${f.train_max}`).first()).toBeVisible()
   }
-  if (c.features.every((f) => f.unit === null)) await expect(table).not.toContainText("단위")
+  if (c.features.every((f) => f.unit == null)) await expect(table).not.toContainText("단위")
   if (c.features.every((f) => f.train_min == null && f.train_max == null)) await expect(table).not.toContainText("학습 범위")
-  if (c.features.every((f) => f.allowed_values === null)) await expect(page.getByRole("combobox")).toHaveCount(0)
+  if (c.features.every((f) => f.allowed_values == null)) await expect(page.getByRole("combobox")).toHaveCount(0)
   else {
     const f = c.features.find((x) => x.allowed_values)!
     await page.getByLabel(`1번째 줄 ${f.name}`).click()
@@ -533,7 +533,7 @@ test("실제 DE: 꺼진 모델에 값을 넣어 실행하면 준비 중 뒤에 �
 
     // 엔진이 학습 범위를 주면 범위 밖 값에 안내가 뜨고, 주지 않으면(null) 안내가 없다.
     await fillValid(page, "200")
-    const ranged = c.features[0].train_min !== null || c.features[0].train_max !== null
+    const ranged = c.features[0].train_min != null || c.features[0].train_max != null
     await expect(page.getByTestId("range-notice")).toHaveCount(ranged ? 1 : 0)
 
     await page.getByRole("button", { name: "추론해 보기" }).click()
