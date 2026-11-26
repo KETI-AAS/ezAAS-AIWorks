@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import { ReviewPanel } from "@/components/admin/review-panel"
 import { Button } from "@/components/ui/button"
+import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
 import { useReviewQueue } from "@/hooks/use-review-queue"
 import {
   cancelInferenceJob,
@@ -44,7 +45,8 @@ type Problem = { kind: "missing" } | { kind: "refresh" | "load"; text: string }
 
 // modelNames: 모델 판 번호 → 모델 이름(서버가 등록 서비스에서 읽어 준다). 모르는 판은 이름 칸에 「이름을 읽지 못함」.
 export function JobQueue({ modelNames = {} }: { modelNames?: Record<number, string> }) {
-  const reviews = useReviewQueue()
+  const { settleEngineJob } = useBackgroundJobs()
+  const reviews = useReviewQueue(settleEngineJob)
   const [kind, setKind] = useState("")
   const [status, setStatus] = useState("")
   const [items, setItems] = useState<JobListItem[]>([])

@@ -28,7 +28,8 @@ import { useServingWatch } from "@/components/jobs/use-serving-watch"
 import { useSmallRuns } from "@/components/jobs/use-small-runs"
 import type { SmallRuns } from "@/lib/inference/small-run"
 import { servingTitle } from "@/lib/jobs/serving-watch"
-import { readSaved, shouldNotifySettle, vanishedEngineJobs, writeSaved } from "@/lib/jobs/activity-store"
+import { keepsDecision, readSaved, shouldNotifySettle, vanishedEngineJobs, writeSaved } from "@/lib/jobs/activity-store"
+import { toEngineJobInput, type ReviewSnapshot } from "@/lib/jobs/engine-jobs"
 import { interruptedOf, isRequestType, trackRequest as runTracked, type TrackSpec } from "@/lib/jobs/request-activity"
 
 type JobInput = {
@@ -66,6 +67,8 @@ type BackgroundJobContextValue = {
   smallRuns: SmallRuns
   /** 긴 요청(등록 · 학습 결과 등록 · 파일 올리기)을 공급자가 쥐고 부른다: 칩에 오르고, 화면을 떠나도 이어지며, 끝나면 끝 알림. 응답은 그대로 돌려준다. */
   trackRequest: <T,>(spec: TrackSpec<T>) => Promise<T>
+  /** 이 탭에서 확인 필요 판의 승인 · 거절이 끝났을 때: 같은 줄(prep-<잡 번호>)을 곧바로 결정 상태로 올린다(끝 알림은 한 번 — 다음 엔진 읽기가 같은 상태면 다시 안 뜬다). */
+  settleEngineJob: (item: JobListItem, snapshot: ReviewSnapshot) => void
   markAllRead: () => void
   clearJobs: () => void
 }
@@ -189,6 +192,7 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
         put(input)
         return
       }
+      if (keepsDecision(existing, input)) return
       if (existing.status !== input.status) {
         // 상태가 바뀜(알림 · 토스트는 put 이 한 번만). 다른 곳이 올린 제목 · 링크는 그대로 둔다.
         put(engineOwned.current.has(input.id) ? input : { ...input, title: existing.title, href: existing.href ?? input.href })
@@ -222,6 +226,14 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
     setJobs((current) => current.filter((job) => !drop.has(job.id)))
   }, [])
   const { error: engineError } = useEngineJobs(syncEngineJob, known, hasActive, reconcileEngine)
+
+  const settleEngineJob = useCallback(
+    (item: JobListItem, snapshot: ReviewSnapshot) => {
+      const input = toEngineJobInput(item, true, Date.now(), snapshot)
+      if (input) syncEngineJob(input)
+    },
+    [syncEngineJob],
+  )
 
   const markAllRead = useCallback(() => setUnreadCount(0), [])
 
@@ -269,8 +281,8 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
   }, [smallRuns])
 
   const value = useMemo<BackgroundJobContextValue>(
-    () => ({ jobs, unreadCount, engineError, upsertJob, trackInferenceJob, watchServing, smallRuns, trackRequest, markAllRead, clearJobs }),
-    [jobs, unreadCount, engineError, upsertJob, trackInferenceJob, watchServing, smallRuns, trackRequest, markAllRead, clearJobs],
+    () => ({ jobs, unreadCount, engineError, upsertJob, trackInferenceJob, watchServing, smallRuns, trackRequest, settleEngineJob, markAllRead, clearJobs }),
+    [jobs, unreadCount, engineError, upsertJob, trackInferenceJob, watchServing, smallRuns, trackRequest, settleEngineJob, markAllRead, clearJobs],
   )
 
   return (

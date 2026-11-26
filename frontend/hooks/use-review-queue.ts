@@ -13,7 +13,7 @@ import {
   type ModelVersionStatus,
   type ReviewDecisionBody,
 } from "@/lib/de/client"
-import { reviewSnapshotFinal, reviewVersionOf } from "@/lib/jobs/engine-jobs"
+import { reviewSnapshotFinal, reviewVersionOf, type ReviewSnapshot } from "@/lib/jobs/engine-jobs"
 import { pendingReviews, type PendingReview } from "@/lib/review/review-text"
 
 const REFRESH_MS = 5000
@@ -22,7 +22,8 @@ const REVIEW_LIST_LIMIT = 100
 
 // 관리 화면 작업 큐의 「확인 필요」 자리. 확인 필요로 끝난 올리기 잡 가운데 관리자가 정할 차례인 판을 모은다.
 // 정할 수 있는지는 그 판의 모델 판 GET 으로 안다(마지막 올리기 잡이 이 잡이고 review 가 아직 없음) — 읽기 전에는 단추를 보이지 않는다.
-export function useReviewQueue() {
+// onDecided: 이 탭에서 승인 · 거절이 성공한 판의 그 잡 줄과 결정 뒤의 모델 판(판정 포함)을 알린다 — 알림 종 · 토스트가 다음 엔진 읽기를 기다리지 않고 같은 줄을 바로 결정 상태로 올리게.
+export function useReviewQueue(onDecided?: (row: JobListItem, snapshot: ReviewSnapshot) => void) {
   const [rows, setRows] = useState<JobListItem[]>([])
   const [versions, setVersions] = useState<Record<number, ModelVersionStatus>>({})
   const [loaded, setLoaded] = useState(false)
@@ -30,6 +31,10 @@ export function useReviewQueue() {
   const versionsRef = useRef(versions)
   versionsRef.current = versions
   const seq = useRef(0)
+  const rowsRef = useRef(rows)
+  rowsRef.current = rows
+  const onDecidedRef = useRef(onDecided)
+  onDecidedRef.current = onDecided
 
   const refresh = useCallback(async () => {
     const my = ++seq.current
@@ -76,6 +81,13 @@ export function useReviewQueue() {
   const settle = useCallback((versionId: number, res: DeResult<ReviewDecisionBody>) => {
     if (res.kind === "ok") {
       setVersions((cur) => (cur[versionId] ? { ...cur, [versionId]: { ...cur[versionId], review: res.data.review } } : cur))
+      // 결정 뒤 판정(readiness)을 다시 읽어 그 잡 줄을 알린다(승인 응답에는 판정이 없다). 못 읽으면 다음 엔진 읽기가 한다. 단추를 막지 않으려 기다리지 않는다.
+      void getModelVersion(versionId).then((fresh) => {
+        if (fresh.kind !== "ok" || !fresh.data.review) return
+        setVersions((cur) => ({ ...cur, [versionId]: fresh.data }))
+        const row = rowsRef.current.find((j) => j.ai_model_version_id === versionId && j.job_id === fresh.data.prepare?.job_id)
+        if (row) onDecidedRef.current?.(row, fresh.data)
+      })
     }
     return res
   }, [])
