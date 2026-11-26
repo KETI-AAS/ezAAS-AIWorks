@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 
 import { expect, test, type APIRequestContext } from "@playwright/test"
+import { trainPlanFor, type TrainPlan } from "./train-contract-of"
 
 import { readZipJson } from "./zip-entry"
 
@@ -37,16 +38,17 @@ type Registered = {
   skipped: unknown[] | null
 }
 
-async function submitAndWait(request: APIRequestContext, composition: string, dataset: string, threshold: number): Promise<number> {
+async function submitAndWait(request: APIRequestContext, composition: string, dataset: string, threshold: number, plan: TrainPlan): Promise<number> {
   const res = await request.post("/api/de/train-runs", {
     headers: { "Idempotency-Key": randomUUID() },
     data: {
       aas_composition_id: Number(composition),
       ai_ready_dataset_id: Number(dataset),
-      algorithm: "catboost",
-      hyperparameters: { iterations: 100, depth: 4, learning_rate: 0.1 },
-      target_name: process.env.E2E_TRAIN_TARGET?.trim() || "Machine failure",
-      problem_type: "binary_classification",
+      ai_model_version_id: plan.versionId,
+      algorithm: plan.algorithm, // 짝 계약에서(박아 둔 catboost 대신 — 관제 11-26)
+      hyperparameters: plan.hyperparameters,
+      target_name: plan.target,
+      problem_type: plan.problemType,
       split: { method: "random", train_ratio: 0.7, valid_ratio: 0.1, test_ratio: 0.2, random_seed: 42 },
       requested_gpus: 0,
       validation: { metric: "f1", threshold },
@@ -88,7 +90,8 @@ test("느린 끝 시험 — 실제 엔진: 통과 학습을 받아 보고 「등
   test.setTimeout(120_000)
   const composition = need("E2E_TRAIN_COMPOSITION_ID")
   const dataset = need("E2E_TRAIN_DATASET_ID")
-  const passedId = await submitAndWait(request, composition, dataset, 0.4)
+  const plan = await trainPlanFor(request, dataset)
+  const passedId = await submitAndWait(request, composition, dataset, 0.4, plan)
   const report: Report = await (await request.get(`/api/de/train-runs/${passedId}/report`)).json()
   expect(report.result.validation_verdict).toBe("passed")
   expect(report.result.produced_model_version_id).toBeNull()
