@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
 import { Notice, StatePill, StepCard, type Tone } from "@/components/register/register-parts"
+import { ValidationGroups } from "@/components/register/validation-groups"
 import { Button } from "@/components/ui/button"
 import { usePrepJob } from "@/hooks/use-prep-job"
 import { aasxSourceText, aasxUnmatchedReasonText } from "@/lib/register/aasx-source"
@@ -12,6 +13,7 @@ import { retryPrepare, syncTrainContract, type Registered } from "@/lib/register
 import { prepJobView } from "@/lib/register/prep-job-view"
 import { readinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
+import { validationGroups, type ContractPhase } from "@/lib/register/validation-view"
 import { cn } from "@/lib/utils"
 
 function Row({ label, value, testId }: { label: string; value: string; testId?: string }) {
@@ -97,6 +99,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
   const { job, version, error, finished } = usePrepJob(jobId, versionId)
   const view = finished ? readinessView(version) : null
   const [contractMsg, setContractMsg] = useState<string | null>(null)
+  const [contractPhase, setContractPhase] = useState<ContractPhase>(null) // 묶음 검증 카드가 읽는 같은 맞추기의 상태(글은 contractMsg 와 같은 함수에서 나온다)
   const syncedJob = useRef<number | null>(null)
 
   // 잡이 끝난 것을 보면 그 잡 번호로 한 번만 학습 계약을 맞춘다.
@@ -104,7 +107,11 @@ export function RegistrationResult({ result }: { result: Registered }) {
     if (!finished || jobId === null || syncedJob.current === jobId) return
     syncedJob.current = jobId
     setContractMsg("학습에 필요한 입력 · 출력 정보를 맞추는 중…")
-    void syncTrainContract(versionId).then((r) => setContractMsg(trainContractText(r)))
+    setContractPhase({ phase: "pending" })
+    void syncTrainContract(versionId).then((r) => {
+      setContractMsg(trainContractText(r))
+      setContractPhase({ phase: "done", result: r })
+    })
   }, [finished, jobId, versionId])
 
   async function retry() {
@@ -209,6 +216,19 @@ export function RegistrationResult({ result }: { result: Registered }) {
           </StepCard>
         </div>
       )}
+
+      <ValidationGroups
+        groups={validationGroups({
+          result,
+          job: job ?? null,
+          jobId,
+          prepareError: prepareErr,
+          finished,
+          scanVerdict: version?.prepare?.scan_verdict,
+          view,
+          contract: contractPhase,
+        })}
+      />
 
       <div>
         <Link
