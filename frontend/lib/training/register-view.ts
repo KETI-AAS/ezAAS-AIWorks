@@ -43,7 +43,7 @@ const isRecord = (v: unknown): v is ReportRecord => typeof v === "object" && v !
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0
 const absent = (v: unknown) => v === null || v === undefined
 
-export const deployHref = (versionId: number) => `/models/reg-${versionId}/deploy`
+export { deployHref } from "@/lib/registry/model-links"
 
 // 이름 · 종류 만들기. 옮길 수 없으면 null.
 export function registerDraft(report: TrainRunReport): RegisterDraft | null {

@@ -7,7 +7,7 @@ import { CatalogDetailNotice, RealRowNote } from "@/components/registry/catalog-
 import { DetailFrame } from "@/components/registry/detail-frame"
 import { inferenceEntryFor } from "@/lib/inference/readiness"
 import { inferViewOfEntry } from "@/lib/inference/readiness-reason"
-import { aasEnvironmentFor, toAasEnvironment, toDataset, toModel } from "@/lib/registry/catalog-adapter"
+import { aasEnvironmentFor, modelAtVersion, toAasEnvironment, toDataset } from "@/lib/registry/catalog-adapter"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 import { getCatalogDataset, getCatalogModel } from "@/lib/registry/catalog"
 
@@ -37,7 +37,8 @@ export async function generateMetadata({
   }
 }
 
-// 진짜 줄(`reg-<첫 판 번호>`): 등록 서비스 읽기 길에서 모델 · 짝 · AAS · 데이터셋을 읽는다.
+// 진짜 줄(`reg-<버전 번호>`): 그 버전이 속한 모델을 등록 서비스 읽기 길에서 읽고(모델 · 짝 · AAS · 데이터셋) 그 버전을 고른 채로 보인다.
+// 첫 버전 번호로 만든 옛 주소는 그 모델의 첫 버전을 고른 상세다 — 같은 규칙이라 따로 다루지 않는다.
 async function RegisteredModelPage({ id, versionId }: { id: string; versionId: number }) {
   const r = await getCatalogModel(versionId)
   if (r.kind === "not_found") notFound()
@@ -46,7 +47,7 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
   const ds = d.dataset ? await getCatalogDataset(d.dataset.ai_dataset_id) : null
   const env = aasEnvironmentFor("model", toAasEnvironment(d.environment))
   const inference = await inferenceEntryFor(id)
-  const model = toModel(d)
+  const { model, selected } = modelAtVersion(d, versionId)
   return (
     <DetailFrame kind="모델" name={model.name} withName={ds?.kind === "ok" ? ds.data.name : undefined} listHref="/models" next={nextFor(id, inference)}>
       <RealRowNote>
@@ -58,7 +59,8 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
         inference={inference}
         dataset={ds?.kind === "ok" ? toDataset(ds.data) : undefined}
         aas={env ? { env, versionLabel: d.pair?.aas_version_label ?? null } : null}
-        registered={{ versionId, overrides: d.overrides }}
+        selectedVersion={selected}
+        registered={{ versionId: d.first_version_id, overrides: d.overrides }}
       />
     </DetailFrame>
   )

@@ -17,6 +17,7 @@ import { trainContractText } from "@/lib/register/train-contract-text"
 import type { ReviewPhase } from "@/lib/review/review-text"
 import { validationGroups, type ContractPhase } from "@/lib/register/validation-view"
 import { cn } from "@/lib/utils"
+import { deployHref } from "@/lib/registry/model-links"
 
 function Row({ label, value, testId }: { label: string; value: string; testId?: string }) {
   return (
@@ -269,7 +270,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
               ? "inline-flex h-11 w-fit items-center gap-2 rounded-[10px] border-[1.5px] border-primary bg-primary px-5 text-[15.5px] font-semibold text-primary-foreground"
               : "inline-flex h-11 w-fit items-center gap-2 rounded-[10px] border-[1.5px] border-border bg-background px-5 text-[15.5px] font-semibold text-foreground"
           }
-          href={`/models/reg-${versionId}/deploy`}
+          href={deployHref(versionId)}
           data-testid="result-infer-link"
           data-ready={link.ready ? "true" : "false"}
         >

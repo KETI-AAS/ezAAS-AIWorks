@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { AasEditLayout } from "@/components/registry/aas-edit-layout"
 import { buildModelAasEnv } from "@/lib/aas/mock-aas"
 import { getModel, models } from "@/lib/registry-data"
+import { modelEntryHref } from "@/lib/registry/model-links"
 
 export function generateStaticParams() {
   return models.map((m) => ({ id: m.id }))
@@ -36,7 +37,7 @@ export default async function ModelAasEditPage({
       title={model.name}
       listLabel="AI Model"
       listHref="/models"
-      backHref={`/models/${model.id}`}
+      backHref={modelEntryHref(model.id)}
       versionMeta={model.versions}
       env={buildModelAasEnv(model)}
     />

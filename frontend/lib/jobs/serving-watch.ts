@@ -3,6 +3,7 @@
 import { MAX_TOTAL_WAIT_MS } from "@/lib/de/predict-flow"
 import type { DeResult, ModelVersionStatus } from "@/lib/de/client"
 import type { JobStatus } from "@/lib/background-jobs"
+import { deployEntryHref } from "@/lib/registry/model-links"
 
 export const SERVING_WATCH_KEY = "serving-watch-v1"
 export const SERVING_POLL_MS = 3000
@@ -31,7 +32,7 @@ type StorageLike = Pick<Storage, "getItem" | "setItem">
 
 export const servingActivityId = (versionId: number) => `serving-${versionId}`
 export const servingTitle = (modelName: string, versionId: number) => `${modelName} · 버전 ${versionId}`
-export const servingHref = (modelId: string | number) => `/models/${modelId}/deploy`
+export const servingHref = (modelId: string | number) => deployEntryHref(String(modelId))
 
 export type ServingHold = { pending: boolean; failed: string | null }
 

@@ -1,4 +1,5 @@
 // 순수 함수. 등록 행 → 화면 줄. 견본 형(Model · AssetPair · Dataset)에 맞추지 않는다 — 견본 칸(성능 · 썸네일)은 지어내지 않는다.
+import { deployHref } from "./model-links"
 import type { RegistrationRow } from "./registrations"
 
 export type UploadedModelLine = {
@@ -32,7 +33,7 @@ export function toModelLines(rows: RegistrationRow[]): UploadedModelLine[] {
     datasetName: r.dataset.name,
     datasetCurrentVersion: r.dataset.current_version,
     datasetUndecided: r.dataset.undecided,
-    deployHref: `/models/reg-${r.ai_model_version_id}/deploy`,
+    deployHref: deployHref(r.ai_model_version_id),
   }))
 }
 

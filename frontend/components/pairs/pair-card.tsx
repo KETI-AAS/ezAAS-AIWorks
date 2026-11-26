@@ -28,6 +28,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
+import { deployEntryHref } from "@/lib/registry/model-links"
 import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
@@ -254,7 +255,7 @@ export function PairCard({
             {/* 진짜 줄은 추론 가능으로 확인된 것만 추론 화면 입구를 연다(등록 행이 없으면 화면이 없다) */}
             {(!isCatalogId(pair.id) || label.kind === "ready") && (
               <Link
-                href={`/models/${pair.model.id}/deploy`}
+                href={deployEntryHref(pair.model.id)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(buttonVariants({ size: "sm", variant: "outline" }), "shrink-0 border-primary/30 text-primary lg:w-full")}

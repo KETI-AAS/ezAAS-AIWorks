@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { InferLink } from "@/components/registry/next-actions"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { readinessLabel } from "@/lib/inference/readiness-label"
+import { modelEntryHref } from "@/lib/registry/model-links"
 import { getDataset, getTaskThumbnail, metricText, type Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
@@ -34,7 +35,7 @@ export function ModelCard({ model, index = 0, datasetName }: { model: Model; ind
       transition={{ duration: 0.35, delay: Math.min(index * 0.05, 0.4), ease: "easeOut" }}
       className="flex h-full flex-col gap-2"
     >
-      <Link href={`/models/${model.id}`} className="group block flex-1">
+      <Link href={modelEntryHref(model.id)} className="group block flex-1">
         <Card className="relative h-full gap-0 overflow-hidden border-primary/15 bg-gradient-to-b from-card via-card to-primary/[0.035] p-0 ring-1 ring-primary/5 transition-all duration-300 hover:-translate-y-1 hover:ring-primary/30 hover:shadow-lg hover:shadow-foreground/5">
           <div className="relative aspect-[16/10] overflow-hidden bg-muted">
             <Image

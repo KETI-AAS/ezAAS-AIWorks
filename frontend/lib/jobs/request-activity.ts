@@ -2,6 +2,7 @@
 // 화면은 결과를 받아 보여 줄 뿐이라 화면을 떠나도 요청은 이어지고, 끝나면 칩 · 끝 알림(「결과 보기」)이 난다.
 // 새로고침 · 탭 닫기로 끊긴 요청은 결과를 모른다 — 저장해 둔 「진행 중」 줄을 「끊김」 으로 돌린다(interruptedOf).
 import type { BackgroundJob, JobStatus, JobType } from "@/lib/background-jobs"
+import { deployEntryHref } from "@/lib/registry/model-links"
 import type { RegResult, Registered, RegisteredTrain } from "@/lib/register/client"
 import type { UploadResult } from "@/lib/inference/file-upload"
 
@@ -79,7 +80,7 @@ export const trainRunHref = (jobId: number) => `/training/runs/${jobId}`
 /** 엔진 잡 목록이 만드는 학습 줄과 같은 열쇠 · 제목 — 시작한 순간 올린 줄이 곧 목록의 줄과 하나로 합쳐진다. */
 export const trainRunActivityId = (jobId: number) => `train-${jobId}`
 export const trainRunTitle = (versionId: number | null, jobId: number) => ["학습", ...(versionId !== null ? [`버전 ${versionId}`] : []), `작업 ${jobId}`].join(" · ")
-export const inferenceScreenHref = (modelId: string | number) => `/models/${modelId}/deploy`
+export const inferenceScreenHref = (modelId: string | number) => deployEntryHref(String(modelId))
 
 // ── 응답 → 끝 상태 ───────────────────────────────────────────────────────────────────────
 

@@ -4,13 +4,14 @@ import { ArrowRight, Brain, Rocket } from "lucide-react"
 import Link from "next/link"
 
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
+import { deployEntryHref } from "@/lib/registry/model-links"
 import { cn } from "@/lib/utils"
 
 // 목록 줄 · 상세의 「추론해보기」 와 「이 모델로 학습」 단추(0143). 가는 곳은 이미 있는 주소 둘이다:
 //   추론해보기 → /models/<번호>/deploy (추론 작업대) · 학습 → /training/start (학습 일곱 단계의 첫 화면)
 // 추론이 준비되지 않은 모델은 까닭과 함께 꺼진다 — 판정은 지금 화면이 쓰는 읽기 그대로다(서버 페이지가 준 값 또는 /api/inference-readiness).
 export const TRAIN_HREF = "/training/start"
-export const deployHref = (modelId: string) => `/models/${modelId}/deploy`
+export const deployHref = (modelId: string) => deployEntryHref(modelId)
 
 export type InferState = "ready" | "not_ready" | "checking"
 

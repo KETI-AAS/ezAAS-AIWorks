@@ -42,6 +42,7 @@ import { cn } from "@/lib/utils"
 import { EngineConflictPanel } from "@/components/registry/engine-conflict-panel"
 import { ReviewStatusLine } from "@/components/registry/review-status-line"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
+import { deployEntryHref } from "@/lib/registry/model-links"
 
 function inputDataType(task: Model["task"]): string {
   switch (task) {
@@ -208,6 +209,7 @@ export function ModelDetail({
   dataset: datasetProp,
   aas,
   registered,
+  selectedVersion,
 }: {
   model: Model
   inference: InferenceEntry
@@ -215,6 +217,8 @@ export function ModelDetail({
   aas?: RealAas
   // 진짜 줄일 때만: 엔진 판정의 어긋남을 보이고 고치는 자리(0152)에 줄 판 번호와 이미 고친 칸
   registered?: { versionId: number; overrides: unknown }
+  // 진짜 줄일 때만: 주소 reg-N 의 N 번 버전을 고른 채로 보인다(label 은 그 버전의 이름 — 목록에 없으면 null)
+  selectedVersion?: { versionId: number; label: string | null }
 }) {
   const real = aas !== undefined
   const inferenceReady = inference.state === "ready"
@@ -286,6 +290,8 @@ export function ModelDetail({
         title={model.name}
         version={model.version}
         versions={model.versions}
+        selectedVersion={selectedVersion?.label ?? undefined}
+        versionNo={selectedVersion?.versionId}
         breadcrumb={{ label: "모델", href: "/models" }}
         tags={model.tags}
         badges={
@@ -304,7 +310,7 @@ export function ModelDetail({
         primaryAction={{
           label: "추론하기",
           icon: Rocket,
-          href: `/models/${model.id}/deploy`,
+          href: deployEntryHref(model.id),
           newTab: true,
           disabled: !inferenceReady,
           disabledReason: inferenceReason,

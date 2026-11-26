@@ -5,11 +5,12 @@ import Link from "next/link"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { getTaskThumbnail, metricText, type Model } from "@/lib/registry-data"
+import { modelEntryHref } from "@/lib/registry/model-links"
 
 export function LinkedModelCard({ model }: { model: Model }) {
   return (
     <Link
-      href={`/models/${model.id}`}
+      href={modelEntryHref(model.id)}
       className="group flex items-center gap-4 rounded-xl border border-border bg-card p-3 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm"
     >
       <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-muted">

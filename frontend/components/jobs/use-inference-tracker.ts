@@ -6,6 +6,7 @@ import { getInferenceJob, type DeResult, type JobBody } from "@/lib/de/client"
 import type { JobStatus, JobType } from "@/lib/background-jobs"
 import { successSuffix } from "@/lib/inference/provenance"
 import { isTerminalStatus } from "@/lib/inference/run-machine"
+import { deployEntryHref } from "@/lib/registry/model-links"
 
 export type TrackedInference = {
   jobId: number
@@ -49,7 +50,7 @@ export function outcomeOf(r: DeResult<JobBody>): JobStatus | null {
 
 export function hrefOf(t: Pick<TrackedInference, "modelId" | "jobId" | "doneResultId">): string {
   const done = typeof t.doneResultId === "number" ? `&done=${t.doneResultId}` : ""
-  return `/models/${t.modelId}/deploy?job=${t.jobId}${done}`
+  return `${deployEntryHref(String(t.modelId))}?job=${t.jobId}${done}`
 }
 
 // 성공으로 끝났는데 출처가 real 이 아니면 제목에 그 말을 붙여 그냥 성공처럼 읽히지 않게 한다.
