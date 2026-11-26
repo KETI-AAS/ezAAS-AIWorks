@@ -1,6 +1,6 @@
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 // 「진짜만 보이고 죽은 단추는 숨김」(사람 11-25). 기본 판은 예시 카드 · 숫자 · 표와 눌러도 아무 일 없는 단추를 그리지 않고,
 // 표시값(lib/visibility.ts)을 켜면 그대로 되돌아온다. 값은 빌드 때 박히는 환경 변수라 모듈을 새로 불러와 본다.
@@ -8,6 +8,14 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/" }))
 vi.mock("@/components/admin/job-queue", () => ({ JobQueue: () => createElement("section", { "data-stub": "job-queue" }) }))
 vi.mock("@/components/pairs/pair-card", () => ({ PairCard: () => createElement("div", { "data-stub": "pair-card" }) }))
 vi.mock("@/components/registry/aas-actions", () => ({ AasActions: () => createElement("span") }))
+
+// 화면 셋의 첫 변환(컴파일)을 한 번 먼저 해 둔다 — resetModules 는 모듈 등록만 비우고 변환 캐시는 남으므로 시험마다는 빠르다.
+// 이것이 없으면 맨 처음 시험이 세 화면의 찬 변환을 혼자 떠안아, PC 가 바쁠 때 5초 한도를 넘었다(합침 문 11-26 11:28).
+beforeAll(async () => {
+  await import("@/components/home/home-explorer")
+  await import("@/components/admin/admin-dashboard")
+  await import("@/components/registry/detail-header")
+}, 60_000)
 
 afterEach(() => {
   vi.unstubAllEnvs()
