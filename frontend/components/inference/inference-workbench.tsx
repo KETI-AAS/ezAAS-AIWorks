@@ -117,14 +117,17 @@ export function InferenceWorkbench({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <ServingStatus serving={serving} loadError={loadError} connected={binding !== null} canRun={result.ok} />
+          {/* 추론 못 하는 판은 서빙 상태 글 · 끄기 단추를 숨기고 아래 까닭 카드 하나만(0171 걷기 ④-2 · 관제 11-28 04:5x) */}
+          {result.ok ? <ServingStatus serving={serving} loadError={loadError} connected={binding !== null} canRun={result.ok} /> : null}
           <Button variant="outline" nativeButton={false} render={<Link href={modelEntryHref(model.id)} />}>
             모델 상세
           </Button>
-          <Button variant="destructive" onClick={() => void turnOff()} disabled={!binding || serving?.state !== "on"}>
-            <Power />
-            모델 끄기
-          </Button>
+          {result.ok ? (
+            <Button variant="destructive" onClick={() => void turnOff()} disabled={!binding || serving?.state !== "on"}>
+              <Power />
+              모델 끄기
+            </Button>
+          ) : null}
         </div>
       </CardContent>
     </Card>

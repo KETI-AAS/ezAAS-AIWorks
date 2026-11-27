@@ -2,6 +2,7 @@ import { Ban } from "lucide-react"
 
 import { Card, CardContent } from "@/components/ui/card"
 import type { ContractProblem } from "@/lib/inference/contract"
+import { problemLabel } from "@/lib/inference/problem-label"
 
 export function ContractBlocked({ problems, source }: { problems: ContractProblem[]; source: "aas" | "engine" }) {
   return (
@@ -23,7 +24,7 @@ export function ContractBlocked({ problems, source }: { problems: ContractProble
         <ul className="flex flex-col gap-2">
           {problems.map((p, i) => (
             <li key={`${p.path}-${i}`} className="rounded-lg border border-border bg-muted/30 px-3 py-2">
-              <p className="break-all font-mono text-sm">{p.path}</p>
+              {problemLabel(p.path) ? <p className="break-all font-mono text-sm">{problemLabel(p.path)}</p> : null}
               <p className="mt-0.5 text-sm text-muted-foreground">{p.message}</p>
             </li>
           ))}

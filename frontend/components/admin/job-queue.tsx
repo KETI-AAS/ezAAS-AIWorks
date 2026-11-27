@@ -144,7 +144,7 @@ export function JobQueue({ modelNames = {} }: { modelNames?: Record<number, stri
     return v?.prepare?.job_id === j.job_id ? (v.review ?? null) : null
   }
   const labelOf = (j: JobListItem) => rowStatusLabel(j, reviewOf(j))
-  // 「실패」 거르기에는 승인된 확인 필요 줄을 싣지 않는다(엔진은 승인 뒤에도 failed 로 둔다).
+  // 「실패」 거르기에는 결정 전 · 승인된 확인 필요 줄을 싣지 않는다(엔진은 확인 필요를 failed 로 둔다 · 거절됨만 남김).
   const shown = items.filter((j) => showsUnderStatusFilter(status, j, reviewOf(j)))
   const counts: Record<string, number> = {}
   for (const j of shown) counts[labelOf(j)] = (counts[labelOf(j)] ?? 0) + 1
