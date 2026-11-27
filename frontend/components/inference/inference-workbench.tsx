@@ -27,6 +27,7 @@ import { isFileField, isTableContract, type ContractResult } from "@/lib/inferen
 import { checkFileFormat, filePlan } from "@/lib/inference/file-input"
 import { inputLook, WORKBENCH_GRID } from "@/lib/inference/input-look"
 import { tableFilePlan } from "@/lib/inference/table-file"
+import { contractSourceLine, csvMissingReason } from "@/lib/inference/workbench-text"
 import { emptyRow, jsonBodyStats, jsonToRows, parseJsonRows, rowsToJsonText, type TextRow } from "@/lib/inference/row-text"
 import type { SampleRows } from "@/lib/inference/sample-notes"
 import { servingTitle } from "@/lib/jobs/serving-watch"
@@ -94,10 +95,7 @@ export function InferenceWorkbench({
     else if (r) toast.error(r.message)
   }
 
-  const sourceText =
-    contract?.source === "engine"
-      ? `입력 정보 출처: AI 엔진 서빙 명세 · 버전 ${contract.versionId} · 출처 ${contract.provenance ?? "모름"}`
-      : "입력 정보 출처: 개발 시드(AAS 파일)"
+  const sourceText = contractSourceLine(result)
 
   const header = (
     <Card size="sm">
@@ -109,7 +107,8 @@ export function InferenceWorkbench({
           </div>
           <h1 className="text-balance text-2xl font-semibold tracking-tight">{model.name}</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            {contract ? `입력 ${contract.inputs.length}칸 · 출력 ${contract.outputs.length}칸 · ` : ""}<span data-testid="contract-source">{sourceText}</span>
+            {contract ? `입력 ${contract.inputs.length}칸 · 출력 ${contract.outputs.length}칸${sourceText ? " · " : ""}` : ""}
+            {sourceText ? <span data-testid="contract-source">{sourceText}</span> : null}
             {contract?.source === "engine" && contract.provenance !== "real" ? (
               <Badge variant="outline" className="ml-2" data-testid="contract-provenance-badge">
                 {contract.provenance === "simulated" ? "예시 자료(실제 아님)" : "실제 값인지 모름"}
@@ -118,7 +117,7 @@ export function InferenceWorkbench({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <ServingStatus serving={serving} loadError={loadError} connected={binding !== null} />
+          <ServingStatus serving={serving} loadError={loadError} connected={binding !== null} canRun={result.ok} />
           <Button variant="outline" nativeButton={false} render={<Link href={modelEntryHref(model.id)} />}>
             모델 상세
           </Button>
@@ -169,11 +168,15 @@ export function InferenceWorkbench({
   const tableBlocked = tablePlan?.route === "blocked" ? tablePlan : null
   const tooLarge = !hasFile && !fileJob && verdict.route === "blocked" ? verdict : null
   const fileTooLarge = fileCheck && fileCheck.route === "blocked" ? fileCheck : null
+  // 표 탭에서 올린 CSV 에 필수 칸이 없으면 단추를 끄고 까닭을 말한다(줄을 보내도 실행 때 필수 오류로 막힌다).
+  const csvMissing = tab === "table" && csv && !hasFile ? csvMissingReason(csv.missingRequired) : null
   const reason = !binding
     ? "AI 엔진에 연결되지 않은 모델입니다."
     : plan.kind === "blocked"
       ? plan.reason
-      : filledOthers.length > 0
+      : csvMissing
+        ? csvMissing
+        : filledOthers.length > 0
         ? `AI 엔진은 지금 파일 하나만 받아서 ${filledOthers.join(", ")} 값은 보낼 수 없습니다. 비워 주세요.`
         : formatBad
           ? "고른 파일의 형식이 맞지 않아 실행할 수 없습니다."

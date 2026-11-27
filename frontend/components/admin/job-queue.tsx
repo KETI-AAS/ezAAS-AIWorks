@@ -17,7 +17,7 @@ import {
 } from "@/lib/de/client"
 import { successSuffix } from "@/lib/inference/provenance"
 import { isUnregisteredJob, UNREGISTERED_JOB_TEXT } from "@/lib/jobs/engine-jobs"
-import { formatQueueTime, isReviewRow, rowStatusLabel, statusLabel } from "@/lib/jobs/queue-view"
+import { formatQueueTime, isReviewRow, rowStatusLabel, showsUnderStatusFilter, statusLabel } from "@/lib/jobs/queue-view"
 import { cn } from "@/lib/utils"
 
 const PAGE = 50
@@ -144,8 +144,10 @@ export function JobQueue({ modelNames = {} }: { modelNames?: Record<number, stri
     return v?.prepare?.job_id === j.job_id ? (v.review ?? null) : null
   }
   const labelOf = (j: JobListItem) => rowStatusLabel(j, reviewOf(j))
+  // 「실패」 거르기에는 승인된 확인 필요 줄을 싣지 않는다(엔진은 승인 뒤에도 failed 로 둔다).
+  const shown = items.filter((j) => showsUnderStatusFilter(status, j, reviewOf(j)))
   const counts: Record<string, number> = {}
-  for (const j of items) counts[labelOf(j)] = (counts[labelOf(j)] ?? 0) + 1
+  for (const j of shown) counts[labelOf(j)] = (counts[labelOf(j)] ?? 0) + 1
 
   const select = "h-8 rounded-md border border-input bg-background px-2 text-sm"
 
@@ -176,9 +178,9 @@ export function JobQueue({ modelNames = {} }: { modelNames?: Record<number, stri
             </select>
           </label>
         </div>
-        {items.length > 0 && (
+        {shown.length > 0 && (
           <p data-testid="job-counts" className="text-xs text-muted-foreground">
-            불러온 {items.length}건 중: {Object.entries(counts).map(([label, n]) => `${label} ${n}`).join(" · ")}
+            불러온 {shown.length}건 중: {Object.entries(counts).map(([label, n]) => `${label} ${n}`).join(" · ")}
             {next ? " (더 있음)" : ""}
           </p>
         )}
@@ -201,7 +203,7 @@ export function JobQueue({ modelNames = {} }: { modelNames?: Record<number, stri
           <p className="text-sm text-destructive">작업 목록을 불러오지 못했습니다: {problem.text}</p>
         ) : !loaded ? (
           <p className="text-sm text-muted-foreground">불러오는 중입니다.</p>
-        ) : items.length === 0 ? (
+        ) : shown.length === 0 ? (
           <p className="text-sm text-muted-foreground">조건에 맞는 작업이 없습니다.</p>
         ) : (
           <table className="w-full border-collapse text-sm">
@@ -213,7 +215,7 @@ export function JobQueue({ modelNames = {} }: { modelNames?: Record<number, stri
               </tr>
             </thead>
             <tbody>
-              {items.map((j) => {
+              {shown.map((j) => {
                 const decided = isReviewRow(j) ? reviewOf(j) : null
                 const review = isReviewRow(j) && !decided // 관리자가 아직 정하지 않은 확인 필요
                 const failed = (j.status === "failed" && !isReviewRow(j)) || decided?.decision === "rejected"

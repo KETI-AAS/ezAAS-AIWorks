@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { registerChecklist } from "@/lib/register/completion"
-import { registerGate, type GateInput } from "@/lib/register/old-flow"
+import { datasetStepComplete, registerGate, type GateInput } from "@/lib/register/old-flow"
 
 const full: GateInput = {
   source: "hub",
@@ -119,5 +119,36 @@ describe("등록 화면 오른쪽 패널: 칸 목록", () => {
                       n++
                     }
     expect(n).toBe(3 * 3 * 3 * 3 * 2 * 2 * 3 * 3 * 3)
+  })
+})
+
+describe("등록 화면 오른쪽 패널: 2 단계 데이터셋 필수 칸", () => {
+  const dsFull = { title: "데이터", detailType: "표", task: "Classification", license: "공개", summary: "개요", keywords: "a" }
+  const keys = ["dsTitle", "dsDetailType", "dsTask", "dsLicense", "dsSummary", "dsKeywords"]
+
+  it("데이터셋을 주면 여섯 칸이 AAS 칸 바로 뒤에 더해져 n/16 이 된다", () => {
+    const c = registerChecklist(full, dsFull)
+    expect(c).toMatchObject({ done: 16, total: 16, ready: true })
+    expect(c.items.map((it) => it.key).slice(0, 7)).toEqual(["aas", ...keys])
+    expect(c.items.filter((it) => it.where === "dataset").length).toBe(6)
+  })
+
+  it("데이터셋 칸이 비면 그 칸이 남은 것으로 세어지고 ready 가 아니다(모델 쪽이 다 차 있어도)", () => {
+    const c = registerChecklist(full, { ...dsFull, title: "  ", summary: "", keywords: "" })
+    expect(c.missing.map((it) => it.key)).toEqual(["dsTitle", "dsSummary", "dsKeywords"])
+    expect(c).toMatchObject({ done: 13, total: 16, ready: false })
+  })
+
+  it("칸 판정은 datasetStepComplete 와 같다: 한 칸씩 비우면 모두 ready 가 아니고, 다 차면 ready", () => {
+    expect(registerChecklist(full, dsFull).ready).toBe(datasetStepComplete(dsFull))
+    for (const k of ["title", "detailType", "task", "license", "summary", "keywords"] as const) {
+      const d = { ...dsFull, [k]: "" }
+      expect(registerChecklist(full, d).ready, k).toBe(datasetStepComplete(d))
+      expect(registerChecklist(full, d).ready, k).toBe(false)
+    }
+  })
+
+  it("데이터셋을 주지 않으면 지금까지와 같다(열 칸, ready = registerGate)", () => {
+    expect(registerChecklist(full)).toMatchObject({ done: 10, total: 10 })
   })
 })

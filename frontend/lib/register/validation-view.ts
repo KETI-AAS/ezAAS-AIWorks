@@ -3,6 +3,7 @@
 // 없는 값은 지어내지 않고 「대기 / 판정 아님 / 알 수 없음」 으로 두며, 통과(ok)는 그 값이 실제로 통과를 말할 때만이다.
 import type { ReviewInfo } from "@/lib/de/client"
 import type { Registered, RegResult, TrainContractSynced } from "@/lib/register/client"
+import { noteWord } from "@/lib/register/code-words"
 import { prepJobView, type PrepJobLike } from "@/lib/register/prep-job-view"
 import type { ReadinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
@@ -117,7 +118,7 @@ function datasetLines(r: Registered): CheckLine[] {
       ? { key: "version", label: "버전", tone: "ok", word: "정해짐", text: `${d.aid_version_id} · ${d.version}` }
       : { key: "version", label: "버전", tone: "wait", word: "미정", text: null },
     notes.length > 0
-      ? { key: "notes", label: "읽기 알림", tone: "warn", word: `알림 ${notes.length}건`, text: notes.join(" · ") }
+      ? { key: "notes", label: "읽기 알림", tone: "warn", word: `알림 ${notes.length}건`, text: notes.map(noteWord).join(" · ") }
       : fromRequest
         ? { key: "notes", label: "읽기 알림", tone: "ok", word: "알림 없음", text: null }
         : { key: "notes", label: "읽기 알림", tone: "wait", word: "알 수 없음", text: "다시 연 결과라 읽기 알림은 받지 못했습니다" },

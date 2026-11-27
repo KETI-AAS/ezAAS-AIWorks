@@ -55,6 +55,14 @@ def test_성능은_숫자_칸과_HoldoutMetrics_글자_숫자만_건수는_뺀�
     assert cv.metrics_of(held) == {"accuracy": 0.991, "r2": 0.82}
 
 
+def test_엔진_학습_결과_한_줄_글의_test_값을_성능으로_읽는다():
+    line = "test: accuracy=0.975, f1=0.9, rows=2000; valid: accuracy=0.5; verdict: passed (threshold 0.9)"
+    assert cv.metrics_of({"TrainingResult": line}) == {"accuracy": 0.975, "f1": 0.9}
+    # 숫자 칸이 이미 있으면 그 값이 먼저다 · test 가 없거나 글자가 아니면 빈 칸
+    assert cv.metrics_of({"accuracy": 0.8, "TrainingResult": line})["accuracy"] == 0.8
+    assert cv.metrics_of({"TrainingResult": "verdict: passed"}) == {} and cv.metrics_of({"TrainingResult": ["x"]}) == {}
+
+
 def test_성능이_없거나_모양이_다르면_빈_칸이다():
     assert cv.metrics_of(None) == {} and cv.metrics_of({}) == {} and cv.metrics_of([1]) == {}
     assert cv.metrics_of({"a": True, "b": float("nan"), "c": "x"}) == {}

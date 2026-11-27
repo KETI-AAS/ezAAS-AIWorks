@@ -6,10 +6,11 @@ import { ModelCard } from "@/components/registry/model-card"
 import { RegistryExplorer, type SortOption } from "@/components/registry/registry-explorer"
 import { models, type Model } from "@/lib/registry-data"
 import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
-import { modelDate, modelFacetValues, modelFilterGroups, modelStats } from "@/lib/registry-facets"
+import { modelFacetValues, modelFilterGroups } from "@/lib/registry-facets"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { toModel } from "@/lib/registry/catalog-adapter"
 import { isCatalogId, modelEntryId } from "@/lib/registry/catalog-ids"
+import { sortModels } from "@/lib/registry/model-sort"
 import { representativeVersionId } from "@/lib/registry/model-links"
 import { datasetNameText } from "@/lib/registry/dataset-name"
 import type { CatalogModel } from "@/lib/registry/catalog-types"
@@ -48,21 +49,7 @@ export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
       `${m.name} ${m.description} ${m.task} ${m.framework} ${m.architecture} ${m.tags.join(" ")}`,
     [],
   )
-  const sortItems = useCallback((items: Model[], key: string) => {
-    const sorted = [...items]
-    switch (key) {
-      case "performance":
-        // 성능 칸이 없는 줄(NaN)은 뒤로
-        sorted.sort((a, b) => (Number.isFinite(b.accuracy) ? b.accuracy : -1) - (Number.isFinite(a.accuracy) ? a.accuracy : -1))
-        break
-      case "usage":
-        sorted.sort((a, b) => modelStats(b).usage - modelStats(a).usage)
-        break
-      default:
-        sorted.sort((a, b) => modelDate(b).localeCompare(modelDate(a)))
-    }
-    return sorted
-  }, [])
+  const sortItems = useCallback((items: Model[], key: string) => sortModels(items, key), [])
   const renderCard = useCallback(
     (m: Model, i: number) => <ModelCard model={m} index={i} datasetName={datasetNames.get(m.id)} />,
     [datasetNames],

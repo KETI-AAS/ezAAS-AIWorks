@@ -40,7 +40,7 @@ export function CompletionPanel({
   className,
 }: {
   list: Checklist
-  // 모델 정보 칸으로 갈 수 있는가(데이터셋 정보가 차야 모델 정보가 열린다)
+  // 모델 정보 칸으로 갈 수 있는가(데이터셋 정보가 차야 모델 정보가 열린다). 데이터셋 칸은 늘 갈 수 있다.
   canJumpModel: boolean
   onJump: (key: CheckKey) => void
   className?: string
