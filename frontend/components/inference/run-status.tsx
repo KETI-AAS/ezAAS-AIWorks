@@ -6,9 +6,9 @@ import { useEffect, useState } from "react"
 import type { Serving } from "@/hooks/use-model-serving"
 import { servingFailureMessage } from "@/lib/de/messages"
 import { elapsedSeconds } from "@/lib/inference/run-machine"
+import { servingOffText } from "@/lib/inference/workbench-text"
 
 const BY_STATE: Record<string, string> = {
-  off: "모델이 꺼져 있습니다. 추론해 보기를 누르면 켜집니다",
   waking: "모델을 켜는 중입니다",
   on: "모델이 켜져 있습니다",
   sleeping: "모델을 끄는 중입니다",
@@ -19,10 +19,13 @@ export function ServingStatus({
   serving,
   loadError,
   connected,
+  canRun = true,
 }: {
   serving: Serving | null
   loadError: string | null
   connected: boolean
+  // 추론할 수 없는 판(계약을 못 읽음)이면 false — 꺼진 모델 글에 「누르면 켜집니다」 를 붙이지 않는다.
+  canRun?: boolean
 }) {
   const state = serving?.state
   const busy = state === "waking" || state === "sleeping"
@@ -32,7 +35,9 @@ export function ServingStatus({
     : loadError
       ? "모델 상태를 읽지 못했습니다"
       : state
-        ? (BY_STATE[state] ?? `모델 상태: ${state}`)
+        ? state === "off"
+          ? servingOffText(canRun)
+          : (BY_STATE[state] ?? `모델 상태: ${state}`)
         : "모델 상태를 읽는 중입니다"
   const sub = failed ? servingFailureMessage(serving?.error_code) : connected ? loadError : null
 
