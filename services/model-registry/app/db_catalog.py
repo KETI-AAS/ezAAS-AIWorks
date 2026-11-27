@@ -71,7 +71,14 @@ _PAIR = _PAIRS_OF + " WHERE c.aas_composition_id = %s"
 
 
 def _connect(db_url: str):
-    return psycopg.connect(db_url, connect_timeout=5, options=_READ_ONLY, row_factory=dict_row)
+    # 연결 시간 초과만 한 번 다시 붙는다(읽기 전용이라 다시 해도 같다). 11-28 시험 스택에서 목록 · 상세가 WSL 포트 넘김에
+    # 5초 안에 못 붙어 503 을 두 번 냈고 몇 초 뒤엔 붙었다(같은 때 다른 새 연결은 됨) — 화면 첫 누름이 그 순간에 걸리지 않게.
+    # 두 번째도 못 붙으면 그대로 503(registration.db_unavailable · 재시도 표시). 다른 연결 오류(거절 · 인증)는 다시 하지 않는다.
+    try:
+        return psycopg.connect(db_url, connect_timeout=5, options=_READ_ONLY, row_factory=dict_row)
+    except psycopg.errors.ConnectionTimeout:
+        log.warning("목록 읽기 DB 연결 시간 초과 — 한 번 다시 붙음")
+        return psycopg.connect(db_url, connect_timeout=5, options=_READ_ONLY, row_factory=dict_row)
 
 
 def _guard(fn):

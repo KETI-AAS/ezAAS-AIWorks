@@ -177,3 +177,47 @@ def test_DB_가_닿지_않으면_재시도_표시_있는_503이다(client):
     _use(catalog_models=boom)
     r = client.get("/catalog/models", headers=H)
     assert r.status_code == 503 and r.headers["retry-after"] == "5" and r.json()["error"]["retryable"] is True
+
+
+# 연결 시간 초과만 한 번 다시 붙는다(11-28 시험 스택 503 두 번 — registry 0171). 가짜 connect 로 몇 번 불렸는지만 본다.
+def _fake_connect(monkeypatch, outcomes):
+    import psycopg
+
+    from app import db_catalog
+
+    calls = []
+
+    def connect(*_a, **_kw):
+        calls.append(1)
+        out = outcomes[len(calls) - 1]
+        if isinstance(out, Exception):
+            raise out
+        return out
+
+    monkeypatch.setattr(db_catalog.psycopg, "connect", connect)
+    return db_catalog, calls, psycopg
+
+
+def test_목록_읽기_연결_시간_초과는_한_번_다시_붙는다(monkeypatch):
+    import psycopg
+
+    db_catalog, calls, _ = _fake_connect(monkeypatch, [psycopg.errors.ConnectionTimeout("t"), "conn"])
+    assert db_catalog._connect("postgresql://x") == "conn" and len(calls) == 2
+
+
+def test_두_번_다_시간_초과면_재시도_표시_있는_503이다(monkeypatch):
+    import psycopg
+
+    db_catalog, calls, _ = _fake_connect(monkeypatch, [psycopg.errors.ConnectionTimeout("t"), psycopg.errors.ConnectionTimeout("t")])
+    with pytest.raises(RegistrationError) as got:
+        db_catalog.list_models("postgresql://x", 5)
+    assert got.value.status == 503 and got.value.code == "registration.db_unavailable" and len(calls) == 2
+
+
+def test_시간_초과가_아닌_연결_오류는_다시_붙지_않는다(monkeypatch):
+    import psycopg
+
+    db_catalog, calls, _ = _fake_connect(monkeypatch, [psycopg.OperationalError("refused"), "conn"])
+    with pytest.raises(RegistrationError) as got:
+        db_catalog.list_models("postgresql://x", 5)
+    assert got.value.status == 503 and len(calls) == 1
