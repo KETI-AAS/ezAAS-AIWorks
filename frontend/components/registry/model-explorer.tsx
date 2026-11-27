@@ -11,6 +11,7 @@ import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { toModel } from "@/lib/registry/catalog-adapter"
 import { isCatalogId, modelEntryId } from "@/lib/registry/catalog-ids"
 import { representativeVersionId } from "@/lib/registry/model-links"
+import { datasetNameText } from "@/lib/registry/dataset-name"
 import type { CatalogModel } from "@/lib/registry/catalog-types"
 
 const sortOptions: SortOption[] = [
@@ -26,7 +27,7 @@ export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
   const real = useMemo(() => catalog.map(toModel), [catalog])
   const all = useMemo(() => (SHOW_SAMPLE_DATA ? [...real, ...models] : real), [real])
   const datasetNames = useMemo(
-    () => new Map(catalog.map((c) => [modelEntryId(representativeVersionId(c)), c.dataset?.name])),
+    () => new Map(catalog.map((c) => [modelEntryId(representativeVersionId(c)), c.dataset ? datasetNameText(c.dataset.name) : undefined])),
     [catalog],
   )
 

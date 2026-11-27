@@ -176,3 +176,11 @@ describe("카드 합산", () => {
     expect(rollUp([l("ok"), l("ok")], true)).toEqual({ tone: "ok", word: "검증 통과" })
   })
 })
+
+describe("묶음 검증 카드: 데이터셋 이름", () => {
+  it("이름이 「Null」 이면 카드 제목 · 등록 줄에 「이름 없음(AAS 값 Null)」 로 보인다", () => {
+    const g = data({ result: { ...registered, dataset: { ...registered.dataset, name: "Null" } } })
+    expect(g.title).toBe("데이터셋 · 이름 없음(AAS 값 Null)")
+    expect(line(g, "dataset").text).toContain("9 · 이름 없음(AAS 값 Null)")
+  })
+})

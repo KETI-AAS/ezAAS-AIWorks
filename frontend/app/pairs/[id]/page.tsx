@@ -8,6 +8,7 @@ import { CatalogDetailNotice, RealRowNote } from "@/components/registry/catalog-
 import { datasetFromPairLine, toAasEnvironment, toAssetPair, toDataset, toModel } from "@/lib/registry/catalog-adapter"
 import { catalogPairId } from "@/lib/registry/catalog-ids"
 import { getCatalogPair } from "@/lib/registry/catalog"
+import { datasetNameText } from "@/lib/registry/dataset-name"
 import { assetPairs, getAssetPair } from "@/lib/registry-data"
 
 // 진짜 줄은 요청 때 DB 에서 읽는다.
@@ -27,7 +28,7 @@ export async function generateMetadata({
   if (pairId !== null) {
     const r = await getCatalogPair(pairId)
     return r.kind === "ok"
-      ? { title: `${r.data.dataset_name} → ${r.data.model_name} · AI Asset Pair` }
+      ? { title: `${datasetNameText(r.data.dataset_name)} → ${r.data.model_name} · AI Asset Pair` }
       : { title: "AI Asset Pair" }
   }
   const pair = getAssetPair(id)

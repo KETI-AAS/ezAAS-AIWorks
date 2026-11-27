@@ -18,6 +18,7 @@ import type { ReviewPhase } from "@/lib/review/review-text"
 import { validationGroups, type ContractPhase } from "@/lib/register/validation-view"
 import { cn } from "@/lib/utils"
 import { deployHref } from "@/lib/registry/model-links"
+import { datasetNameText } from "@/lib/registry/dataset-name"
 
 function Row({ label, value, testId }: { label: string; value: string; testId?: string }) {
   return (
@@ -169,7 +170,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
           <Row label="모델 버전 번호" value={String(versionId)} />
           <Row label="모델 번호" value={String(result.ai_model_id)} />
           <Row label="짝 번호" value={String(result.aas_composition_id)} />
-          <Row label="데이터셋" value={`${result.dataset.ai_dataset_id} · ${result.dataset.name}${result.dataset.reused ? " (이미 등록된 데이터셋)" : ""}`} />
+          <Row label="데이터셋" value={`${result.dataset.ai_dataset_id} · ${datasetNameText(result.dataset.name)}${result.dataset.reused ? " (이미 등록된 데이터셋)" : ""}`} />
           {/* 다시 붙은 결과(주소로 연 화면)에서 데이터셋 버전이 아직 정해지지 않았으면 번호 0 이 아니라 「미정」 */}
           <Row label="데이터셋 버전" value={result.dataset.aid_version_id > 0 ? `${result.dataset.aid_version_id} · ${result.dataset.version}` : "미정"} />
           {sourceText && <Row label="AASX 출처" value={sourceText} testId="aasx-source" />}

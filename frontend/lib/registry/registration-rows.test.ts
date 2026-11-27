@@ -28,3 +28,10 @@ test("행 둘(하나 미정, 같은 데이터셋)이 세 목록으로 나뉘고 
   expect(ds).toHaveLength(1)
   expect(ds[0]).toMatchObject({ datasetId: 7, usedByVersions: 2 })
 })
+
+test("데이터셋 이름이 「Null」 이면 세 목록 모두 「이름 없음(AAS 값 Null)」 으로 보이고 번호는 그대로다", () => {
+  const rows = [{ ...mk(1, 7, false), dataset: { ...mk(1, 7, false).dataset, name: "Null" } }]
+  expect(toModelLines(rows)[0].datasetName).toBe("이름 없음(AAS 값 Null)")
+  expect(toPairLines(rows)[0].datasetName).toBe("이름 없음(AAS 값 Null)")
+  expect(toDatasetLines(rows)[0]).toMatchObject({ datasetId: 7, name: "이름 없음(AAS 값 Null)" })
+})

@@ -16,6 +16,7 @@ import { readinessLabel } from "@/lib/inference/readiness-label"
 import { datasetEntryId } from "@/lib/registry/catalog-ids"
 import type { CatalogPairDetail } from "@/lib/registry/catalog-types"
 import { deployEntryHref, modelHref, representativeVersionId } from "@/lib/registry/model-links"
+import { datasetNameText } from "@/lib/registry/dataset-name"
 import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
 
 // 진짜 짝(DB)의 상세. 9월 짝 상세(pair-detail.tsx)의 몸통은 모델 이름 길이로 지어낸 학습 설정 · 혼동 행렬 · 설명문이라 진짜 줄에는 쓰지 않고,
@@ -123,7 +124,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
             <CardTitle>데이터셋</CardTitle>
           </CardHeader>
           <CardContent data-testid="pair-dataset">
-            <InfoRow label="이름" value={dataset ? <Link className="underline" href={`/datasets/${datasetEntryId(dataset.ai_dataset_id)}`}>{dataset.name}</Link> : detail.dataset_name} />
+            <InfoRow label="이름" value={dataset ? <Link className="underline" href={`/datasets/${datasetEntryId(dataset.ai_dataset_id)}`}>{dataset.name}</Link> : datasetNameText(detail.dataset_name)} />
             <InfoRow label="버전" value={dataset?.version?.version ?? "—"} />
             <InfoRow label="건수 · 열" value={dataset && dataset.records !== null ? `${dataset.records.toLocaleString("ko-KR")}건 · ${dataset.columns ?? "—"}열` : "—"} />
             <InfoRow label="정답 열" value={dataset?.target ?? "—"} />
