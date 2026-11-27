@@ -1,5 +1,5 @@
 // 떠나기 경고의 순수 부분: 경고할지 · 글 · 어떤 눌림을 가로챌지.
-// 새로고침 · 탭 닫기는 브라우저의 beforeunload 경고(글은 브라우저가 정한다), 앱 안 이동은 화면 안 확인 대화다.
+// 새로고침 · 탭 닫기는 브라우저의 beforeunload 경고(글은 브라우저가 정한다), 앱 안 이동과 브라우저 뒤로 가기는 같은 화면 안 확인 대화다.
 import { runningOf } from "@/lib/jobs/activity-store"
 import type { BackgroundJob } from "@/lib/background-jobs"
 
@@ -80,4 +80,57 @@ export function shouldGuardClick(c: ClickFacts): boolean {
 export function pathOf(href: string): string {
   const u = new URL(href)
   return `${u.pathname}${u.search}${u.hash}`
+}
+
+// ---- 브라우저 뒤로 가기 ----
+// popstate 는 막을 수 없다. 그래서 지키는 동안 같은 주소의 「지킴 칸」 을 역사 맨 위에 하나만 쌓아 두고(사용자는 그 칸에 서 있다),
+// 뒤로 가기가 그 아래 칸으로 내려오면 앱 안 이동과 같은 확인 대화를 연다. 칸을 쌓고 치우는 결정은 모두 아래 순수 함수가 한다.
+//  - 머무르기: 한 칸 앞으로(history.go(1)) 다시 지킴 칸에 선다 — 칸을 새로 쌓지 않는다.
+//  - 이동: 한 칸 더 뒤로(history.go(-1)) — 진짜 뒤로 간다.
+//  - 지킴이 끝났는데 지킴 칸에 서 있으면 한 칸 뒤로 물러 서서 「뒤로 두 번」 이 필요하지 않게 한다.
+// Next 앱 라우터는 popstate 에서 history.state 의 __NA 가 없는 칸을 만나면 문서를 다시 읽는다 — 그래서 지킴 칸의 state 는 지금 state 를 그대로 복사해 표시만 더한다.
+
+const GUARD_MARK = "__leaveGuard"
+
+type HistoryState = Record<string, unknown> | null | undefined
+
+/** 지킴 칸을 쌓아도 되는 state 인가: Next 라우터가 만든 state(__NA)일 때만. 아니면 쌓지 않는다(뒤로 가기만 못 지킨다). */
+export function canArmGuard(state: HistoryState): boolean {
+  return !!state && typeof state === "object" && state.__NA === true
+}
+
+/** 지금 state 에 지킴 표시를 더한 새 state(원래 값은 그대로 복사). */
+export function guardStateOf(state: HistoryState): Record<string, unknown> {
+  return { ...(state && typeof state === "object" ? state : {}), [GUARD_MARK]: true }
+}
+
+export function isGuardState(state: HistoryState): boolean {
+  return !!state && typeof state === "object" && state[GUARD_MARK] === true
+}
+
+export type GuardStep = "push" | "remove" | "none"
+
+// 지키는 중인데 지킴 칸에 서 있지 않으면 쌓고(push), 지킴이 끝났는데 서 있으면 치운다(remove). 그 밖에는 아무것도 하지 않는다.
+export function guardStep(f: { guarding: boolean; armed: boolean; canArm: boolean }): GuardStep {
+  if (f.guarding && !f.armed) return f.canArm ? "push" : "none"
+  if (!f.guarding && f.armed) return "remove"
+  return "none"
+}
+
+export type PopFacts = {
+  guarding: boolean
+  /** popstate 전에 지킴 칸에 서 있었나 */
+  armed: boolean
+  /** 도착한 칸이 지킴 칸인가(state 표시) */
+  tagged: boolean
+  /** 우리가 부른 history.go 가 일으킨 popstate 인가 */
+  own: boolean
+}
+// ask: 확인 대화를 연다 · arm: 지킴 칸에 선 것으로 친다(대화가 열려 있으면 닫는다) · remove: 쓸모없는 지킴 칸이라 한 칸 더 뒤로 · none
+export type PopAction = "ask" | "arm" | "remove" | "none"
+
+export function popAction(f: PopFacts): PopAction {
+  if (f.own) return "none"
+  if (f.tagged) return f.guarding ? "arm" : "remove"
+  return f.guarding && f.armed ? "ask" : "none"
 }

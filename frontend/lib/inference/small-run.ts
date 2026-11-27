@@ -152,6 +152,12 @@ export function createSmallRuns(deps: SmallRunDeps) {
       // 화면이 이미 받아 본 실패는 다시 알리지 않는다.
       return { pending: !isSettledRun(s), failed: s.kind === "failed" && !e.delivered ? s.notice.message : null }
     },
+    /** since 이후에 시작한 이 판의 실행이 끝난 모양: ok(결과 나옴) · failed · null(아직 · 없음 · 큰 추론으로 넘어감). 옛 실행은 세지 않는다. */
+    outcomeOf(versionId: number, since: number): "ok" | "failed" | null {
+      const run = entries.get(versionId)?.run
+      if (!run || run.request.startedAt < since) return null
+      return run.state.kind === "ok" ? "ok" : run.state.kind === "failed" ? "failed" : null
+    },
     get(versionId: number): SmallRun | null {
       return entries.get(versionId)?.run ?? null
     },

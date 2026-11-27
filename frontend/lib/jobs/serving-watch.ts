@@ -2,7 +2,7 @@
 // 지켜보는 판은 sessionStorage 에 두어 새로고침 뒤에도 이어 지켜본다. 판마다 SSE 를 열지 않고 몇 초에 한 번 상태를 읽는다(출처당 연결 수).
 import { MAX_TOTAL_WAIT_MS } from "@/lib/de/predict-flow"
 import type { DeResult, ModelVersionStatus } from "@/lib/de/client"
-import type { JobStatus } from "@/lib/background-jobs"
+import type { JobNote, JobStatus } from "@/lib/background-jobs"
 import { deployEntryHref } from "@/lib/registry/model-links"
 
 export const SERVING_WATCH_KEY = "serving-watch-v1"
@@ -17,6 +17,10 @@ export type WatchedServing = {
   startedAt: number
 }
 
+/** 작은 추론이 끝났을 때 종 · 토스트에 보이는 글(「추론 준비 완료」 대신). */
+export const INFERENCE_DONE_TEXT = "추론 끝"
+export const INFERENCE_FAILED_TEXT = "추론 실패"
+
 /** 공급자의 활동 한 줄에 올릴 값(종류 serving). */
 export type ServingActivity = {
   id: string
@@ -26,6 +30,8 @@ export type ServingActivity = {
   href: string
   startedAt: number
   at?: number
+  /** 있으면 종 · 토스트가 상태 글 대신 이 글을 보인다(작은 추론의 「추론 끝」 · 「추론 실패」). */
+  note?: JobNote
 }
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">
@@ -36,6 +42,9 @@ export const servingHref = (modelId: string | number) => deployEntryHref(String(
 
 export type ServingHold = { pending: boolean; failed: string | null }
 
+/** 이 지켜보기에 딸린 작은 추론의 끝난 모양. 그런 추론이 없으면(켜기만 했거나 큰 추론으로 넘어감) null. */
+export type InferenceOutcome = "ok" | "failed" | null
+
 export type ServingWatchDeps = {
   read: (versionId: number) => Promise<DeResult<ModelVersionStatus>>
   upsert: (activity: ServingActivity) => void
@@ -44,6 +53,8 @@ export type ServingWatchDeps = {
   onState?: (versionId: number, state: string) => void
   /** on 이 됐어도 같은 판의 작은 추론이 아직 나가는 중이면 끝내지 않는다(끝 알림이 진짜 끝에 한 번). */
   hold?: (versionId: number) => ServingHold
+  /** 이 지켜보기를 시작한 뒤에 시작한 같은 판의 작은 추론이 어떻게 끝났나(since = 지켜보기 시작한 때). 끝 알림 글이 이것으로 「추론 끝」 · 「추론 실패」 가 된다. */
+  outcome?: (versionId: number, since: number) => InferenceOutcome
   storage?: StorageLike | null
   maxWaitMs?: number
 }
@@ -98,10 +109,10 @@ export function createServingWatch(deps: ServingWatchDeps) {
     startedAt: w.startedAt,
   })
 
-  const settle = (w: WatchedServing, status: JobStatus, note?: string) => {
+  const settle = (w: WatchedServing, status: JobStatus, detail?: string, note?: JobNote) => {
     watched.delete(w.versionId)
     save()
-    deps.upsert({ ...running(w), status, title: note ? `${w.title} · ${note}` : w.title, at: deps.now() })
+    deps.upsert({ ...running(w), status, title: detail ? `${w.title} · ${detail}` : w.title, at: deps.now(), ...(note ? { note } : {}) })
   }
 
   const check = async (w: WatchedServing) => {
@@ -113,7 +124,10 @@ export function createServingWatch(deps: ServingWatchDeps) {
       if (s.state === "on") {
         const hold = deps.hold?.(w.versionId) ?? { pending: false, failed: null }
         if (hold.pending) return
-        if (hold.failed) settle(w, "failed", `추론을 보내지 못했습니다: ${hold.failed}`)
+        const outcome = deps.outcome?.(w.versionId, w.startedAt) ?? null
+        if (hold.failed) settle(w, "failed", `추론을 보내지 못했습니다: ${hold.failed}`, { text: INFERENCE_FAILED_TEXT, tone: "err" })
+        else if (outcome === "failed") settle(w, "failed", undefined, { text: INFERENCE_FAILED_TEXT, tone: "err" })
+        else if (outcome === "ok") settle(w, "completed", undefined, { text: INFERENCE_DONE_TEXT, tone: "ok" })
         else settle(w, "completed")
         return
       }
