@@ -108,7 +108,8 @@ test("실제 엔진: 통과 판 · 미달 판의 결과 화면 값 = 엔진 repo
       await expect(page.getByTestId("train-register")).toBeEnabled()
     } else {
       await expect(page.getByTestId("train-register")).toBeDisabled()
-      await expect(page.getByTestId("train-register-off-reason")).toContainText("문턱 미달")
+      // 화면 글은 lib/training/register-view.ts BELOW_TEXT(말씨 묶음 1 에서 「문턱」 → 「합격 기준」)
+      await expect(page.getByTestId("train-register-off-reason")).toContainText("합격 기준 미달")
     }
     const href = await page.getByTestId("train-download").getAttribute("href")
     expect(href).toBe(`/api/de/train-runs/${run.id}/model-file`)
