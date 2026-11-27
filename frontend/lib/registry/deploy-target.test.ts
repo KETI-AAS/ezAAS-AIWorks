@@ -61,3 +61,19 @@ test("작업대 안내 글", () => {
   expect(UNREGISTERED_MODEL_HEADLINE).toBe("등록되지 않은 모델입니다")
   expect(UNREGISTERED_MODEL_REASON).toBe("엔진에만 있는 버전이라 이 화면에서 쓸 수 없습니다")
 })
+
+test("학습으로 생긴 뒤 판(reg-<뒤 판>): 모델 이름 · 짝으로 그 뒤 판에 연결하고 등록한 판 번호를 함께 준다(0171)", async () => {
+  vi.stubEnv("REGISTRY_MODEL_REGISTRY_URL", "http://reg.test")
+  const f = vi.fn()
+  vi.stubGlobal("fetch", f)
+  f.mockReturnValueOnce(json(200, { ...row, ai_model_version_id: 57, registered_version_id: 47, later_version: true, later_versions: [] }))
+  expect(await resolveDeployTarget("reg-57")).toEqual({
+    kind: "registered",
+    model: { id: "reg-57", name: "올린 모델" },
+    binding: { versionId: 57, compositionId: 9 },
+    registeredVersionId: 47,
+  })
+  // 첫 판 행(later_version=false · 등록한 판이 자기 자신)은 전과 같은 꼴
+  f.mockReturnValueOnce(json(200, { ...row, registered_version_id: 17, later_version: false }))
+  expect(await resolveDeployTarget("reg-17")).toEqual({ kind: "registered", model: { id: "reg-17", name: "올린 모델" }, binding: { versionId: 17, compositionId: 9 } })
+})

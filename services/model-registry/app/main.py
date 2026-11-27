@@ -60,6 +60,7 @@ def get_deps() -> Deps:
             dataset_semantic_ids=s.dataset_semantic_ids,
             list_registrations=lambda limit: db_read.list_registrations(s.db_url, limit),
             get_registration=lambda version_id: db_read.get_registration(s.db_url, version_id),
+            registered_version_of=lambda version_id: db_read.registered_version_of(s.db_url, version_id),
             model_status=lambda version_id: de.model_version_status(s.de_url, version_id, _ENGINE_READ_TIMEOUT),
             read_train_contract=lambda version_id: de.train_contract(s.de_url, version_id, _ENGINE_READ_TIMEOUT),
             write_train_contract=lambda version_id, form: db_contract.write_train_contract(s.db_url, version_id, form),
@@ -295,10 +296,17 @@ async def get_model_registration(version_id: str, request: Request):
     if not version_id.isdigit() or int(version_id) <= 0:
         raise _bad_request("모델 판 번호는 양의 정수여야 한다")
     deps = get_deps()
-    row = await run_in_threadpool(deps.get_registration, int(version_id))
+    vid = int(version_id)
+    row = await run_in_threadpool(deps.get_registration, vid)
+    first = None
+    if row is None and deps.registered_version_of is not None:
+        # 학습으로 생긴 뒤 판: 그 모델의 첫 판 등록 행을 읽어 그 판 번호로 돌려준다(읽기만 — 맞추기 · 고치기는 등록한 판 몫).
+        first = await run_in_threadpool(deps.registered_version_of, vid)
+        row = await run_in_threadpool(deps.get_registration, first) if first is not None else None
     if row is None:
         raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
-    return (await _with_contracts(deps, [row]))[0]
+    out = (await _with_contracts(deps, [row]))[0]
+    return db_read.as_later_version(out, vid) if first is not None else out
 
 
 @app.post("/model-registrations/{version_id}/train-contract")

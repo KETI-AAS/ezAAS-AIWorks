@@ -5,12 +5,14 @@ import type { Binding } from "@/lib/de/bindings"
 import { bindingFor } from "@/lib/de/bindings"
 import { getModel } from "@/lib/registry-data"
 
+import { registeredVersionOfLater } from "./later-version"
 import { getRegistration } from "./registrations"
 
 const REGISTERED = /^reg-([1-9][0-9]*)$/
 
 export type DeployTarget =
-  | { kind: "registered"; model: { id: string; name: string }; binding: Binding }
+  // registeredVersionId: 등록한 판(첫 판) 번호(뒤 판일 때만 있다 — 없으면 binding 의 판이 등록한 판). 학습으로 생긴 뒤 판이면 binding 의 판과 다르다(0171) — 추론은 뒤 판으로, 예시 입력은 등록한 판의 묶음에서 읽는다.
+  | { kind: "registered"; model: { id: string; name: string }; binding: Binding; registeredVersionId?: number }
   | { kind: "sample"; model: { id: string; name: string }; binding: Binding | null }
   | { kind: "not_found" }
   | { kind: "unavailable"; message: string }
@@ -42,9 +44,11 @@ export async function resolveDeployTarget(id: string): Promise<DeployTarget> {
   if (r.kind === "not_found") return { kind: "not_found" }
   if (r.kind === "unreachable") return { kind: "unavailable", message: "등록 서버에 연결하지 못해 등록한 모델 버전을 불러오지 못했습니다" }
   if (r.kind === "error") return { kind: "unavailable", message: `등록 서버 오류(${r.code})` }
+  const later = registeredVersionOfLater(r.item)
   return {
     kind: "registered",
     model: { id, name: r.item.name },
     binding: { versionId: r.item.ai_model_version_id, compositionId: r.item.aas_composition_id },
+    ...(later !== null ? { registeredVersionId: later } : {}),
   }
 }
