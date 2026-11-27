@@ -39,11 +39,14 @@ export function InferenceWorkbench({
   binding,
   contract: result,
   sampleRows,
+  laterLine = null,
 }: {
   model: Pick<Model, "id" | "name">
   binding: Binding | null
   contract: ContractResult
   sampleRows?: Promise<SampleRows | null> | null
+  // 학습으로 생긴 뒤 판이면 「학습으로 생긴 버전 · 등록은 버전 N」 한 줄(0171)
+  laterLine?: string | null
 }) {
   const versionId = binding?.versionId ?? null
   const { serving, loadError, refresh, sleep } = useModelServing(versionId)
@@ -106,6 +109,11 @@ export function InferenceWorkbench({
             {binding ? <Badge variant="secondary" className="font-mono">버전 번호 {binding.versionId}</Badge> : null}
           </div>
           <h1 className="text-balance text-2xl font-semibold tracking-tight">{model.name}</h1>
+          {laterLine ? (
+            <p className="mt-1 text-sm text-muted-foreground" data-testid="later-version-line">
+              {laterLine}
+            </p>
+          ) : null}
           <p className="mt-1.5 text-sm text-muted-foreground">
             {contract ? `입력 ${contract.inputs.length}칸 · 출력 ${contract.outputs.length}칸${sourceText ? " · " : ""}` : ""}
             {sourceText ? <span data-testid="contract-source">{sourceText}</span> : null}

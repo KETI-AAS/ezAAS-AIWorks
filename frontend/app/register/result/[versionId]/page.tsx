@@ -2,6 +2,8 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { RegistrationResultPage } from "@/components/register/registration-result-page"
+import { LaterVersionResult } from "@/components/register/later-version-result"
+import { registeredVersionOfLater } from "@/lib/registry/later-version"
 import { getRegistration } from "@/lib/registry/registrations"
 
 // 등록 결과를 판 번호로 다시 붙는 주소. 요청 때 등록 서비스에서 그 판을 읽는다(빌드 때 고정하지 않는다).
@@ -27,7 +29,9 @@ export default async function RegistrationResultRoute({ params }: { params: Prom
         </div>
       </section>
       <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8 md:py-10">
-        {r.kind === "ok" ? (
+        {r.kind === "ok" && registeredVersionOfLater(r.item) !== null ? (
+          <LaterVersionResult registeredVersionId={registeredVersionOfLater(r.item) as number} />
+        ) : r.kind === "ok" ? (
           <RegistrationResultPage row={r.item} />
         ) : (
           <p className="text-sm text-destructive" role="alert" data-testid="registration-result-error">

@@ -1,6 +1,8 @@
 # 등록 행 읽기(올린 모델 목록 · 한 건). 이 파일과 db.py 만 psycopg 를 가져온다.
 # 판 → 모델 → 짝 → AAS → 데이터셋 → 데이터셋의 현재 판. 짝 · AAS 가 없는 판은 나오지 않는다.
 # 올린 판은 그 모델의 첫 판뿐이다: 등록은 판마다 새 모델을 만들고, 엔진 학습은 학습한 짝의 모델 아래에 판을 더한다.
+# 학습으로 생긴 뒤 판(later)은 등록 행이 없다. 목록은 첫 판 행에 later_versions 로 뒤 판 번호만 알리고(행을 늘리지 않는다),
+# 한 건 읽기(GET)는 뒤 판 번호를 받으면 그 모델의 첫 판 행을 as_later_version 으로 돌려준다 — 읽기만, 새 행 · 쓰기 없음.
 import logging
 from collections.abc import Callable
 from typing import Any
@@ -19,7 +21,9 @@ SELECT mv.ai_model_version_id, m.ai_model_id, m.name, m.task_type, mv.created_at
        dv.aid_version_id, dv.version,
        COALESCE(jsonb_typeof(dv.metadata -> 'aiworks_train_contract') = 'object'
                 AND (dv.metadata -> 'aiworks_train_contract') ? mv.ai_model_version_id::text, false),
-       mv.details -> '_registry'
+       mv.details -> '_registry',
+       ARRAY(SELECT lv.ai_model_version_id FROM model_version lv
+             WHERE lv.ai_model_id = m.ai_model_id AND lv.ai_model_version_id <> mv.ai_model_version_id ORDER BY 1)
 FROM model_version mv
 JOIN ai_model m ON m.ai_model_id = mv.ai_model_id AND m.deleted_at IS NULL
  AND mv.ai_model_version_id = (SELECT min(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = m.ai_model_id)
@@ -61,7 +65,17 @@ def _row(r: tuple) -> dict[str, Any]:
         },
         "has_train_contract": bool(r[13]),
         **_source_fields(r[14]),
+        "registered_version_id": r[0], "later_version": False, "later_versions": list(r[15]),
     }
+
+
+def as_later_version(row: dict[str, Any], version_id: int) -> dict[str, Any]:
+    """모델의 첫 판 행 → 그 모델의 뒤 판(version_id) 한 건 읽기 꼴. 판 번호만 뒤 판이고 이름 · 짝 · 데이터셋은 모델 것이다.
+    registered_version_id 는 등록한 판(첫 판) 번호. 첫 판 번호를 받았으면 행 그대로."""
+    if version_id == row["ai_model_version_id"]:
+        return row
+    return {**row, "ai_model_version_id": version_id, "registered_version_id": row["ai_model_version_id"],
+            "later_version": True, "later_versions": []}
 
 
 def _run(db_url: str, sql: str, params: tuple, shape: Callable[[tuple], Any]) -> list[Any]:
@@ -89,6 +103,20 @@ def get_registration(db_url: str, version_id: int) -> dict[str, Any] | None:
     """판 하나. 없으면 None."""
     rows = _query(db_url, _SELECT + " WHERE mv.ai_model_version_id = %s", (version_id,))
     return rows[0] if rows else None
+
+
+_FIRST_OF_MODEL_OF = """
+SELECT min(f.ai_model_version_id) FROM model_version f
+WHERE f.ai_model_id = (SELECT x.ai_model_id FROM model_version x WHERE x.ai_model_version_id = %s)
+"""
+
+
+def registered_version_of(db_url: str, version_id: int) -> int | None:
+    """뒤 판(학습으로 생긴 판)이면 그 모델의 첫 판 번호. 첫 판이거나 없는 판이면 None.
+    등록 행이 있는지(지운 모델 · 짝 없는 모델)는 따로 get_registration(첫 판 번호)로 본다."""
+    rows = _run(db_url, _FIRST_OF_MODEL_OF, (version_id,), lambda r: r[0])
+    first = rows[0] if rows else None
+    return first if first is not None and first != version_id else None
 
 
 _BY_AAS = """

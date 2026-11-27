@@ -43,6 +43,7 @@ import { EngineConflictPanel } from "@/components/registry/engine-conflict-panel
 import { ReprepareButton } from "@/components/registry/reprepare-panel"
 import { ReviewStatusLine } from "@/components/registry/review-status-line"
 import { detailPanelVersions } from "@/lib/registry/detail-versions"
+import { laterVersionLineFor } from "@/lib/registry/later-version"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
 import { deployEntryHref } from "@/lib/registry/model-links"
 
@@ -343,6 +344,12 @@ export function ModelDetail({
           )
         }
       />
+
+      {registered && laterVersionLineFor(registered.versionId, selectedVersion?.versionId) && (
+        <p className="text-sm text-muted-foreground" data-testid="later-version-line">
+          {laterVersionLineFor(registered.versionId, selectedVersion?.versionId)}
+        </p>
+      )}
 
       {panels && <ReviewStatusLine versionId={panels.reviewVersionId} />}
 
