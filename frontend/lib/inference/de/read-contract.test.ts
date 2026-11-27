@@ -5,7 +5,7 @@ import { expect, test } from "vitest"
 import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
 import { displayKindOf, recordsOf } from "../answer-shape"
 import { formatOutput } from "../result-registry"
-import { readContractFromDe } from "./read-contract"
+import { NEEDS_REVIEW_REASON, readContractFromDe } from "./read-contract"
 
 const feat = (name: string, dtype = "float", extra: object = {}) => ({ name, dtype, is_required: true, ...extra })
 const spec = (over: Partial<InputContractView> = {}): InputContractView => ({
@@ -149,4 +149,24 @@ test("이름 표 · 확률 대상 두 열쇠를 옮기고, null 과 열쇠 없�
   expect(prob.probabilityOf).toBe("1")
   expect("labelNames" in prob).toBe(false)
   expect("labelNames" in old || "probabilityOf" in old).toBe(false)
+})
+
+test("확인 필요 판은 실패라 하지 않는다 — 결정 전은 승인 안내 · 결정 뒤는 상세 위 줄과 같은 글", () => {
+  const off = spec({ prepared: false })
+  const pending = version({
+    prepare: { job_id: 5, status: "failed", error: { code: "prep.needs_review", message: "모든 관문을 지났으나 … — 의심: executable_name reference/run.sh" } },
+  })
+  expect(problemsOf(readContractFromDe(off, pending, 2))[0]).toEqual({ path: "prepare", message: NEEDS_REVIEW_REASON })
+  expect(problemsOf(readContractFromDe(off, pending, 2))[0].message).not.toContain("실패")
+  const rejected = version({
+    prepare: { job_id: 5, status: "failed", error: { code: "prep.needs_review", message: "…" } },
+    review: { decision: "rejected", reason: "실행 파일", at: "2026-11-28T00:00:00Z", by: 1 },
+  } as never)
+  expect(problemsOf(readContractFromDe(off, rejected, 2))[0].message).toBe("관리자가 거절했습니다 — 실행 파일")
+  const approvedNotReady = version({
+    prepare: { job_id: 5, status: "failed", error: { code: "prep.needs_review", message: "…" } },
+    review: { decision: "approved", reason: null, at: "2026-11-28T00:00:00Z", by: 1 },
+    readiness: { state: "degraded", missing: [], conflicts: null },
+  } as never)
+  expect(problemsOf(readContractFromDe(off, approvedNotReady, 2))[0].message).toBe("승인됨 — 빠진 정보가 있어 아직 추론 못 함")
 })

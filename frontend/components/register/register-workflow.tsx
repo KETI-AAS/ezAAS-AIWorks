@@ -182,10 +182,10 @@ const modelAssetOptions: ModelAssetOption[] = [
   {
     value: "package",
     label: "모델 패키지",
-    examples: "Hugging Face, MLflow, ZIP/TAR",
+    examples: "Hugging Face, MLflow, ZIP",
     description: "가중치, 설정, tokenizer, 코드 등을 하나의 압축 패키지로 등록합니다.",
     source: "file",
-    accept: ".zip,.tar,.gz,.tgz",
+    accept: ".zip", // 등록 서비스가 받는 모델 묶음은 zip 하나(0171 걷기 ③-13 — tar · gz 는 받지 않음)
   },
   {
     value: "container",
