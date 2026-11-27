@@ -6,6 +6,7 @@ import { getModelVersion } from "@/lib/de/client"
 import {
   SERVING_POLL_MS,
   createServingWatch,
+  type InferenceOutcome,
   type ServingActivity,
   type ServingHold,
   type ServingWatch,
@@ -16,11 +17,13 @@ export type ServingWatchOptions = {
   onState?: (versionId: number, state: string) => void
   /** on 이 됐어도 같은 판의 작은 추론이 아직 나가는 중이면 끝내지 않게 한다. */
   hold?: (versionId: number) => ServingHold
+  /** 끝 알림 글을 「추론 끝」 · 「추론 실패」 로 정하려고, 이 지켜보기에 딸린 작은 추론이 어떻게 끝났나. */
+  outcome?: (versionId: number, since: number) => InferenceOutcome
   /** 읽는 간격(시험이 짧은 값을 넘긴다). */
   intervalMs?: number
 }
 
-// 모델 깨우기를 공급자가 지켜본다: 추론 화면을 떠나도 위 띠 칩에 「추론 준비 중」 으로 남고, on 이 되면 끝 알림(「결과 보기」 → 그 추론 화면)이 나간다.
+// 모델 깨우기를 공급자가 지켜본다: 추론 화면을 떠나도 위 띠 칩에 「추론 준비 중」 으로 남고, on 이 되면 끝 알림(「결과 보기」 → 그 추론 화면)이 나간다. 그 판의 작은 추론이 딸려 있으면 끝 알림은 「추론 끝」 · 「추론 실패」 다.
 // 읽는 것은 지켜보는 판이 있고 탭이 보일 때만이다. 탭으로 돌아오면 바로 한 번 읽는다. 새로고침 뒤에는 저장해 둔 판을 되살려 다시 지켜본다.
 export function useServingWatch(upsert: (activity: ServingActivity) => void, options: ServingWatchOptions = {}) {
   const upsertRef = useRef(upsert)
@@ -38,6 +41,7 @@ export function useServingWatch(upsert: (activity: ServingActivity) => void, opt
       now: Date.now,
       onState: (v, s) => optionsRef.current.onState?.(v, s),
       hold: (v) => optionsRef.current.hold?.(v) ?? { pending: false, failed: null },
+      outcome: (v, since) => optionsRef.current.outcome?.(v, since) ?? null,
     }),
   )
 

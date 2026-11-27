@@ -65,6 +65,16 @@ describe("묶음 검증 카드: 모델", () => {
     expect(g).toMatchObject({ tone: "warn", word: "확인 필요" })
   })
 
+  it("0171 ⑤-9: 확인 필요 판이 승인 · 거절을 받으면 카드 머리도 「승인됨」 · 「거절됨」(검토 필요 스캔 줄이 남아도)", () => {
+    const job = { status: "failed", error: { code: "prep.needs_review", message: "run.sh 가 있음" } }
+    const ok = readinessView({ prepare: { job_id: 7, status: "failed", error: null, scan_verdict: "suspicious" }, readiness: { state: "ready", missing: [], conflicts: {} } })
+    const approved = model({ job, finished: true, scanVerdict: "suspicious", view: ok, review: { decision: "approved", by: 1, at: null, reason: null } })
+    expect(approved).toMatchObject({ word: "승인됨" }) // 색은 판정이 ready 인지에 따라(승인 · 판정 ready 아님이면 노랑)
+    expect(line(approved, "scan")).toMatchObject({ tone: "warn", word: "검토 필요" })
+    const rejected = model({ job, finished: true, scanVerdict: "suspicious", view: ok, review: { decision: "rejected", by: 1, at: null, reason: "실행 파일" } })
+    expect(rejected).toMatchObject({ tone: "err", word: "거절됨" })
+  })
+
   it("스캔 판정: 엔진 판정 낱말 넷이 줄 상태로 옮겨진다", () => {
     const at = (v: string) => line(model({ job: { status: "succeeded" }, finished: true, scanVerdict: v, view: readinessView({ prepare: { job_id: 7, status: "succeeded", error: null, scan_verdict: v }, readiness: null }) }), "scan")
     expect(at("clean")).toMatchObject({ tone: "ok", word: "이상 없음" })
@@ -174,5 +184,13 @@ describe("카드 합산", () => {
     expect(rollUp([l("ok"), l("run"), l("wait")], false).tone).toBe("run")
     expect(rollUp([l("ok"), l("wait")], false)).toEqual({ tone: "wait", word: "대기" })
     expect(rollUp([l("ok"), l("ok")], true)).toEqual({ tone: "ok", word: "검증 통과" })
+  })
+})
+
+describe("묶음 검증 카드: 데이터셋 이름", () => {
+  it("이름이 「Null」 이면 카드 제목 · 등록 줄에 「이름 없음(AAS 값 Null)」 로 보인다", () => {
+    const g = data({ result: { ...registered, dataset: { ...registered.dataset, name: "Null" } } })
+    expect(g.title).toBe("데이터셋 · 이름 없음(AAS 값 Null)")
+    expect(line(g, "dataset").text).toContain("9 · 이름 없음(AAS 값 Null)")
   })
 })

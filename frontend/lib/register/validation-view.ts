@@ -6,6 +6,7 @@ import type { Registered, RegResult, TrainContractSynced } from "@/lib/register/
 import { prepJobView, type PrepJobLike } from "@/lib/register/prep-job-view"
 import type { ReadinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
+import { datasetNameText } from "@/lib/registry/dataset-name"
 
 export type Tone = "wait" | "run" | "ok" | "err" | "warn"
 
@@ -111,7 +112,7 @@ function datasetLines(r: Registered): CheckLine[] {
   const notes = d.notes ?? []
   const fromRequest = !r.from_row && r.aasx_source !== undefined // 등록 요청의 응답이 있어야 읽기 알림이 실제로 비었는지 안다(주소로 다시 연 결과는 알림을 못 받는다 — 행에 출처가 남아 있어도 같다)
   return [
-    { key: "dataset", label: "등록", tone: "ok", word: "등록됨", text: `${d.ai_dataset_id} · ${d.name}${d.reused ? " (이미 등록된 데이터셋)" : ""}` },
+    { key: "dataset", label: "등록", tone: "ok", word: "등록됨", text: `${d.ai_dataset_id} · ${datasetNameText(d.name)}${d.reused ? " (이미 등록된 데이터셋)" : ""}` },
     d.aid_version_id > 0
       ? { key: "version", label: "버전", tone: "ok", word: "정해짐", text: `${d.aid_version_id} · ${d.version}` }
       : { key: "version", label: "버전", tone: "wait", word: "미정", text: null },
@@ -126,7 +127,9 @@ function datasetLines(r: Registered): CheckLine[] {
 export function validationGroups(i: ValidationInput): ValidationGroup[] {
   const model = [jobLine(i), scanLine(i), plateLine(i), contractLine(i)]
   const data = datasetLines(i.result)
-  const m = rollUp(model, i.finished)
+  // 확인 필요 판이 관리자 결정을 받았으면(승인 · 거절) 카드 머리도 그 결정 낱말 — 줄 합(rollUp)이 남은 「검토 필요」 줄로 「확인 필요」 를 계속 내지 않게(0171 걷기 ⑤-9)
+  const phase = i.job && !i.prepareError ? prepJobView(i.job, { review: i.review, readinessState: i.view?.state }).phase : null
+  const m = phase && phase !== "pending" ? { tone: model[0].tone, word: model[0].word } : rollUp(model, i.finished)
   // 데이터셋 카드는 검사를 돌리지 않는다 — 등록 응답이 준 사실만 보이므로 「검증」 말을 쓰지 않는다.
   const d: { tone: Tone; word: string } = data.some((l) => l.tone === "warn")
     ? { tone: "warn", word: "확인 필요" }
@@ -135,6 +138,6 @@ export function validationGroups(i: ValidationInput): ValidationGroup[] {
       : { tone: "wait", word: "일부 미정" }
   return [
     { key: "model", title: `모델 · 버전 ${i.result.ai_model_version_id}`, ...m, lines: model },
-    { key: "dataset", title: `데이터셋 · ${i.result.dataset.name}`, ...d, lines: data },
+    { key: "dataset", title: `데이터셋 · ${datasetNameText(i.result.dataset.name)}`, ...d, lines: data },
   ]
 }

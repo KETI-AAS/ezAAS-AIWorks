@@ -169,6 +169,12 @@ function RejectDialog({
             {problem} (최대 {REJECT_REASON_MAX}자)
           </p>
         )}
+        {reason.length === 0 && (
+          // 빈 칸이면 「거절」 이 꺼진 까닭을 안내 글로(빨강 아님 — 아직 틀린 것이 아니다 · 0171 걷기 ⑤-11)
+          <p className="text-xs text-muted-foreground" data-testid="reject-reason-hint">
+            {problem} 까닭을 적으면 「거절」 을 누를 수 있습니다.
+          </p>
+        )}
         {error && (
           <p role="alert" data-testid="reject-error" className="text-sm font-medium text-[color:var(--reg-err-fg)]">
             {error}

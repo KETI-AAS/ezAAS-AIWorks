@@ -7,6 +7,7 @@ import {
   dataCategoryFromFileType,
   exactSubmodelKind,
   inferenceFieldsGap,
+  inferenceFieldsGapDetail,
   inferencePrefill,
   INFERENCE_GAP_REASON,
   OUTPUT_NAMES_REASON,
@@ -141,5 +142,35 @@ describe("문제 종류 · 클래스 값 규칙", () => {
       expect(inferenceFieldsGap({ ...ok, classValues })).toBe(CLASS_VALUES_REASON)
     }
     expect(inferenceFieldsGap({ ...ok, classValues: ["x".repeat(64), ...Array.from({ length: 255 }, (_, i) => "v" + i)] })).toBeNull()
+  })
+})
+
+describe("막힌 칸 알려 주기(inferenceFieldsGapDetail)", () => {
+  const ok = { modality: "tabular", outputTarget: "label", outputNames: ["label"], problem: "classification", classValues: ["0", "1"] }
+
+  it("다 맞으면 null, 까닭 글은 inferenceFieldsGap 과 같다", () => {
+    expect(inferenceFieldsGapDetail(ok)).toBeNull()
+    for (const f of [ok, { ...ok, outputNames: ["a", "a"] }, { ...ok, modality: "" }, { ...ok, classValues: [] }]) {
+      expect(inferenceFieldsGapDetail(f)?.reason ?? null).toBe(inferenceFieldsGap(f))
+    }
+  })
+
+  it("출력 이름이 겹치거나 콜론이 있으면 출력 이름 칸 · 출력 이름 까닭", () => {
+    expect(inferenceFieldsGapDetail({ ...ok, outputNames: ["label_final", "label_final"] })).toEqual({ field: "outputNames", reason: OUTPUT_NAMES_REASON })
+    expect(inferenceFieldsGapDetail({ ...ok, outputNames: ["a:b", "c"] })).toEqual({ field: "outputNames", reason: OUTPUT_NAMES_REASON })
+  })
+
+  it("빈 칸은 그 칸을 가리킨다(앞선 칸 먼저)", () => {
+    expect(inferenceFieldsGapDetail({ ...ok, modality: "" })).toEqual({ field: "modality", reason: INFERENCE_GAP_REASON })
+    expect(inferenceFieldsGapDetail({ ...ok, outputTarget: " " })).toEqual({ field: "outputTarget", reason: INFERENCE_GAP_REASON })
+    expect(inferenceFieldsGapDetail({ ...ok, outputNames: [] })).toEqual({ field: "outputNames", reason: INFERENCE_GAP_REASON })
+    expect(inferenceFieldsGapDetail({ ...ok, problem: "" })).toEqual({ field: "problem", reason: INFERENCE_GAP_REASON })
+    expect(inferenceFieldsGapDetail({ modality: "", outputTarget: "", outputNames: [], problem: "", classValues: [] })?.field).toBe("modality")
+  })
+
+  it("클래스 값은 분류일 때만 걸린다 — 값이 없거나 규칙을 어기면 분류 값 칸, 회귀면 null", () => {
+    expect(inferenceFieldsGapDetail({ ...ok, classValues: [] })).toEqual({ field: "classValues", reason: INFERENCE_GAP_REASON })
+    expect(inferenceFieldsGapDetail({ ...ok, classValues: ["0", "0"] })).toEqual({ field: "classValues", reason: CLASS_VALUES_REASON })
+    expect(inferenceFieldsGapDetail({ ...ok, problem: "regression", classValues: [] })).toBeNull()
   })
 })

@@ -1,7 +1,17 @@
 import { expect, test, vi } from "vitest"
 
 import type { DeResult, ModelVersionStatus } from "@/lib/de/client"
-import { SERVING_WATCH_KEY, createServingWatch, parseWatched, servingActivityId, type ServingActivity } from "@/lib/jobs/serving-watch"
+import { jobMessage } from "@/lib/background-jobs"
+import {
+  INFERENCE_DONE_TEXT,
+  INFERENCE_FAILED_TEXT,
+  SERVING_WATCH_KEY,
+  createServingWatch,
+  parseWatched,
+  servingActivityId,
+  type InferenceOutcome,
+  type ServingActivity,
+} from "@/lib/jobs/serving-watch"
 
 const status = (state: string, desired = "on", error_code: string | null = null): DeResult<ModelVersionStatus> => ({
   kind: "ok",
@@ -10,7 +20,13 @@ const status = (state: string, desired = "on", error_code: string | null = null)
 })
 const target = { versionId: 2, modelId: "predictive-maintenance", title: "예지 보전 · 버전 2", startedAt: 1000 }
 
-function setup(opts: { reads: DeResult<ModelVersionStatus>[]; now?: () => number; hold?: (v: number) => { pending: boolean; failed: string | null }; maxWaitMs?: number }) {
+function setup(opts: {
+  reads: DeResult<ModelVersionStatus>[]
+  now?: () => number
+  hold?: (v: number) => { pending: boolean; failed: string | null }
+  outcome?: (v: number, since: number) => InferenceOutcome
+  maxWaitMs?: number
+}) {
   const store = new Map<string, string>()
   const seen: ServingActivity[] = []
   const states: string[] = []
@@ -22,6 +38,7 @@ function setup(opts: { reads: DeResult<ModelVersionStatus>[]; now?: () => number
     now: opts.now ?? (() => 2000),
     onState: (_v, s) => states.push(s),
     hold: opts.hold,
+    outcome: opts.outcome,
     maxWaitMs: opts.maxWaitMs,
     storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) },
   })
@@ -108,4 +125,46 @@ test("새로고침 복원: 저장해 둔 판은 처음 시작한 때 그대로 �
   expect(seen).toEqual([expect.objectContaining({ id: servingActivityId(2), status: "running", startedAt: 1000 })])
   expect(parseWatched("{깨짐")).toEqual([])
   expect(parseWatched(null)).toEqual([])
+})
+
+test("추론 끝 알림: 그 판의 작은 추론이 결과를 냈으면 끝 줄의 글이 「추론 끝」(성공 톤), 준비 중 동안은 「추론 준비 진행 중」 그대로", async () => {
+  let outcome: InferenceOutcome = null
+  const { w, seen } = setup({ reads: [status("waking"), status("on")], hold: () => ({ pending: false, failed: null }), outcome: () => outcome })
+  w.watch(target)
+  await w.tick() // 아직 켜지는 중
+  expect(seen).toHaveLength(1)
+  expect(jobMessage({ type: "serving", status: "running", note: seen[0].note })).toBe("추론 준비 진행 중")
+  outcome = "ok"
+  await w.tick()
+  const done = seen[1]
+  expect(done).toMatchObject({ status: "completed", title: "예지 보전 · 버전 2", note: { text: INFERENCE_DONE_TEXT, tone: "ok" } })
+  expect(jobMessage({ type: "serving", status: done.status, note: done.note })).toBe("추론 끝")
+  expect(w.has(2)).toBe(false)
+})
+
+test("추론 실패 알림: 보내지 못한 까닭은 제목에, 글은 「추론 실패」(오류 톤). 화면이 이미 받아 본 실패도 같은 글이다", async () => {
+  const a = setup({ reads: [status("on")], hold: () => ({ pending: false, failed: "입력이 맞지 않습니다" }), outcome: () => "failed" })
+  a.w.watch(target)
+  await a.w.tick()
+  expect(a.seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 버전 2 · 추론을 보내지 못했습니다: 입력이 맞지 않습니다", note: { text: INFERENCE_FAILED_TEXT, tone: "err" } })
+  expect(jobMessage({ type: "serving", status: "failed", note: a.seen[1].note })).toBe("추론 실패")
+
+  const b = setup({ reads: [status("on")], hold: () => ({ pending: false, failed: null }), outcome: () => "failed" })
+  b.w.watch(target)
+  await b.w.tick()
+  expect(b.seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 버전 2", note: { text: "추론 실패", tone: "err" } })
+})
+
+test("모델만 켠 경우(딸린 작은 추론 없음 · 큰 추론으로 넘어감)는 그대로 「추론 준비 완료」, 켜지지 않은 경우도 「추론 준비 실패」", async () => {
+  const a = setup({ reads: [status("on")], outcome: () => null })
+  a.w.watch(target)
+  await a.w.tick()
+  expect(a.seen[1].note).toBeUndefined()
+  expect(jobMessage({ type: "serving", status: a.seen[1].status, note: a.seen[1].note })).toBe("추론 준비 완료")
+
+  const b = setup({ reads: [status("failed", "on", "model.load_failed")], outcome: () => "ok" })
+  b.w.watch(target)
+  await b.w.tick()
+  expect(b.seen[1].note).toBeUndefined()
+  expect(jobMessage({ type: "serving", status: b.seen[1].status, note: b.seen[1].note })).toBe("추론 준비 실패")
 })

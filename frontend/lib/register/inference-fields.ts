@@ -1,6 +1,6 @@
 // 등록 2 단계 「추론에 필요한 정보」 세 칸(입력 종류 · 출력 대상 · 출력 이름)의 값 · 출처 · 요청 몸통. React 없음.
 // AAS 에서 미리 채운 값과 같으면 출처 aas, 사용자가 바꾸거나 새로 적었으면 screen. AAS 자료 자체는 바꾸지 않는다.
-import type { InferencePrefill } from "@/lib/aas/ai-submodel"
+import type { InferenceGapField, InferencePrefill } from "@/lib/aas/ai-submodel"
 
 export type FieldSource = "aas" | "screen"
 
@@ -94,3 +94,20 @@ export const PROBLEM_NOTES = {
   ambiguous: "AAS 에 분류 · 회귀가 둘 다 적혀 있어 고르지 못했습니다 — 직접 고르세요",
   not_found: "AAS 에서 문제 종류를 찾지 못했습니다 — 직접 고르세요",
 } as const
+
+/**
+ * 칸 아래에 보일 까닭. 막힌 칸(inferenceFieldsGapDetail 의 field)이 이 칸이고 사람이 그 칸을 만졌을 때만 글이 나온다.
+ * 안 만진 빈 칸은 null — 그 까닭은 칸 묶음 아래 한 줄로 보인다. 규칙은 inferenceFieldsGapDetail 한 곳에만 있다.
+ */
+export function fieldReason(
+  detail: { field: InferenceGapField; reason: string } | null,
+  touched: ReadonlySet<InferenceGapField>,
+  field: InferenceGapField,
+): string | null {
+  return detail && detail.field === field && touched.has(field) ? detail.reason : null
+}
+
+/** 3 단계 「등록」 꺼진 까닭 줄 옆에 따로 보탤 추론 칸 까닭. 까닭 줄이 이미 그 글이거나 추론 칸 막힘이 없으면 null. */
+export function extraInferenceReason(gate: { ok: true } | { ok: false; reason: string }, gap: string | null): string | null {
+  return !gate.ok && gap && gate.reason !== gap ? gap : null
+}

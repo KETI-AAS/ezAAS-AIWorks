@@ -45,11 +45,11 @@ import {
   type AasAnalysis,
   type AssetKind,
 } from "@/lib/aas/extract-metadata"
-import { classNames, dataCategoryFromFileType, inferenceFieldsGap, inferencePrefill, submodelSections } from "@/lib/aas/ai-submodel"
+import { classNames, dataCategoryFromFileType, inferenceFieldsGapDetail, inferencePrefill, submodelSections, type InferenceGapField } from "@/lib/aas/ai-submodel"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { AasInfoSections } from "@/components/register/aas-info-sections"
 import { InferenceFields } from "@/components/register/inference-fields"
-import { EMPTY_INFERENCE_FORM, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
+import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
 import { CompletionPanel, CompletionStrip } from "@/components/register/completion-panel"
 import { RegistrationResult } from "@/components/register/registration-result"
 import { UploadCard } from "@/components/register/upload-card"
@@ -182,10 +182,10 @@ const modelAssetOptions: ModelAssetOption[] = [
   {
     value: "package",
     label: "모델 패키지",
-    examples: "Hugging Face, MLflow, ZIP/TAR",
+    examples: "Hugging Face, MLflow, ZIP",
     description: "가중치, 설정, tokenizer, 코드 등을 하나의 압축 패키지로 등록합니다.",
     source: "file",
-    accept: ".zip,.tar,.gz,.tgz",
+    accept: ".zip", // 등록 서비스가 받는 모델 묶음은 zip 하나(0171 걷기 ③-13 — tar · gz 는 받지 않음)
   },
   {
     value: "container",
@@ -722,7 +722,12 @@ export function RegisterWorkflow() {
   const datasetClassNames = useMemo(() => classNames(datasetSm), [datasetSm])
   // 고른 AAS · 서브모델이 바뀌면 추론 세 칸을 그 AAS 에서 다시 미리 채운다
   const inferPrefill = useMemo(() => inferencePrefill(modelSm, datasetSm), [modelSm, datasetSm])
-  useEffect(() => setInferForm(formFromPrefill(inferPrefill)), [inferPrefill])
+  const [inferTouched, setInferTouched] = useState<ReadonlySet<InferenceGapField>>(new Set())
+  useEffect(() => {
+    setInferForm(formFromPrefill(inferPrefill))
+    setInferTouched(new Set())
+  }, [inferPrefill])
+  const touchInferField = (field: InferenceGapField) => setInferTouched((t) => (t.has(field) ? t : new Set(t).add(field)))
   const inference = {
     modality: inferForm.modality,
     outputTarget: inferForm.outputTarget,
@@ -730,7 +735,8 @@ export function RegisterWorkflow() {
     problem: inferForm.problem,
     classValues: parseOutputNames(inferForm.classValues),
   }
-  const inferenceGap = inferenceFieldsGap(inference)
+  const inferenceGapDetail = inferenceFieldsGapDetail(inference)
+  const inferenceGap = inferenceGapDetail?.reason ?? null
 
   const hasDataset = !!datasetSm
   const hasModel = !!modelSm
@@ -781,6 +787,9 @@ export function RegisterWorkflow() {
     task: modelInput.task,
     inference,
   })
+
+  // 「등록」 까닭 줄은 앞선 막힘 하나만 말한다(파일 · 제목이 앞). 추론 칸 막힘이 따로 있으면 그 까닭을 줄 아래에 보탠다.
+  const extraInferenceGap = extraInferenceReason(gate, inferenceGap)
 
   // 오른쪽 패널 · 위 띠의 「필수 n/m」: 「등록」 단추를 막는 같은 판정(gate)을 칸 하나씩 푼 것. 새 규칙 없음.
   const checklist = registerChecklist({
@@ -1316,7 +1325,7 @@ export function RegisterWorkflow() {
                         </Select>
                         <p className="text-xs text-muted-foreground">AAS 에 적혀 있으면 AAS 값이 먼저입니다.</p>
                       </Field>
-                      <InferenceFields form={inferForm} prefill={inferPrefill} gap={inferenceGap} classNameHints={datasetClassNames} onChange={setInferForm} />
+                      <InferenceFields form={inferForm} prefill={inferPrefill} gap={inferenceGap} gapField={inferenceGapDetail?.field ?? null} touched={inferTouched} onTouch={touchInferField} classNameHints={datasetClassNames} onChange={setInferForm} />
                     </section>
 
                     <div className="flex items-center justify-between border-t border-border pt-6">
@@ -1466,6 +1475,11 @@ export function RegisterWorkflow() {
                   {!gate.ok && (
                     <p className="text-xs text-muted-foreground" data-testid="register-final-reason">
                       {gate.reason}
+                    </p>
+                  )}
+                  {extraInferenceGap && (
+                    <p className="text-xs text-muted-foreground" data-testid="register-final-reason-inference">
+                      {extraInferenceGap}
                     </p>
                   )}
                 </div>

@@ -1,6 +1,7 @@
 // 엔진 GET /train-algorithms 가 준 선택지(문제 종류 · 지표 · 나눔 방식)와 GET /ai-ready-datasets 의 데이터셋 줄을
 // 화면 쪽 꼴로 꺼낸다. 순수 모듈.
 // 엔진이 칸을 안 주면 null — 「모름」과 「없음(빈 목록)」을 가른다. 화면이 지어내지 않는다.
+import { datasetNameText } from "@/lib/registry/dataset-name"
 import type { ReadyDatasetItem, TrainAlgorithmList, TrainMetric } from "@/lib/de/client"
 
 export const PROBLEM_LABELS: Record<string, string> = {
@@ -46,10 +47,13 @@ export function splitMethodsOf(list: Choices): string[] | null {
 
 const given = (v: string | null | undefined) => (v == null || v.trim() === "" ? null : v)
 
+// 빈 자리 글(「Null」 · 「None」 …)인 이름은 그대로 찍지 않고 「이름 없음(AAS 값 …)」. 아예 빈 이름은 아래 「이름 기록 없음」 그대로.
+const nameGiven = (v: string | null | undefined) => { const g = given(v); return g === null ? null : datasetNameText(g) }
+
 // 데이터셋 고르기 줄. 엔진이 비운 칸은 빼고(지어내지 않음), 이름이 비면 「이름 기록 없음」. 번호는 늘 있다.
 export function datasetLabel(d: ReadyDatasetItem): string {
   const rows = d.record_count == null ? null : `${d.record_count}행`
-  return [given(d.name) ?? "이름 기록 없음", given(d.version), given(d.format), rows, `번호 ${d.ai_ready_dataset_id}`]
+  return [nameGiven(d.name) ?? "이름 기록 없음", given(d.version), given(d.format), rows, `번호 ${d.ai_ready_dataset_id}`]
     .filter((p): p is string => p !== null)
     .join(" · ")
 }

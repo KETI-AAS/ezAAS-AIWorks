@@ -110,3 +110,12 @@ test("AAS: 환경 꼴이면 그대로 · 아니면 null · 모델 보기와 데�
   expect(aasEnvironmentFor("dataset", only)).toBe(only) // 가를 수 없으면 전체
   expect(aasEnvironmentFor("model", null)).toBeNull()
 })
+
+test("데이터셋 이름이 「Null」 이면 화면 줄 이름은 「이름 없음(AAS 값 Null)」 — 짝 제목 · 미정 데이터셋 줄도 같다", () => {
+  const d = toDataset(datasetItem({ name: "Null" }))
+  expect(d.name).toBe("이름 없음(AAS 값 Null)")
+  expect(toDataset(datasetItem({ name: "AI4I 2020" })).name).toBe("AI4I 2020")
+  const p = toAssetPair(pairLine(), toModel(modelItem()), d, "ready")
+  expect(p.title).toBe("이름 없음(AAS 값 Null) → AI4I CatBoost")
+  expect(toDataset(datasetFromPairLine(pairLine({ dataset_name: "None" }))).name).toBe("이름 없음(AAS 값 None)")
+})

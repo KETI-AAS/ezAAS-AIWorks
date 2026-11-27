@@ -272,13 +272,24 @@ function classValuesProblem(values: string[]): boolean {
 /** 등록 문이 보는 추론 칸. 이름 · 값은 ";" 로 나눠 다듬은 조각(겹침을 남긴 채), 클래스 값은 분류일 때만 쓴다. */
 export type InferenceCheck = { modality: string; outputTarget: string; outputNames: string[]; problem: string; classValues: string[] }
 
-/** 칸이 비었으면 까닭 글(분류일 때만 클래스 값도 필수), 이름 · 클래스 값이 서비스 규칙을 어기면 그 까닭, 다 맞으면 null. */
-export function inferenceFieldsGap(f: InferenceCheck): string | null {
+/** 까닭이 걸린 칸. 화면 칸 다섯(입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값)과 하나씩 짝이 맞는다. */
+export type InferenceGapField = "modality" | "outputTarget" | "outputNames" | "problem" | "classValues"
+
+/** 가장 앞선 막힘 하나: 어느 칸이고 까닭 글이 무엇인가. 칸이 비었으면 그 칸(분류일 때만 클래스 값도 필수), 이름 · 클래스 값이 서비스 규칙을 어기면 그 칸, 다 맞으면 null. 규칙은 여기 한 곳뿐이다. */
+export function inferenceFieldsGapDetail(f: InferenceCheck): { field: InferenceGapField; reason: string } | null {
   const names = f.outputNames.map((n) => n.trim()).filter(Boolean)
   const values = f.classValues.map((v) => v.trim()).filter(Boolean)
   const classification = f.problem === "classification"
-  if (!f.modality.trim() || !f.outputTarget.trim() || names.length === 0 || !f.problem.trim()) return INFERENCE_GAP_REASON
-  if (classification && values.length === 0) return INFERENCE_GAP_REASON
-  if (namesProblem(names)) return OUTPUT_NAMES_REASON
-  return classification && classValuesProblem(values) ? CLASS_VALUES_REASON : null
+  if (!f.modality.trim()) return { field: "modality", reason: INFERENCE_GAP_REASON }
+  if (!f.outputTarget.trim()) return { field: "outputTarget", reason: INFERENCE_GAP_REASON }
+  if (names.length === 0) return { field: "outputNames", reason: INFERENCE_GAP_REASON }
+  if (!f.problem.trim()) return { field: "problem", reason: INFERENCE_GAP_REASON }
+  if (classification && values.length === 0) return { field: "classValues", reason: INFERENCE_GAP_REASON }
+  if (namesProblem(names)) return { field: "outputNames", reason: OUTPUT_NAMES_REASON }
+  return classification && classValuesProblem(values) ? { field: "classValues", reason: CLASS_VALUES_REASON } : null
+}
+
+/** 칸이 비었으면 까닭 글(분류일 때만 클래스 값도 필수), 이름 · 클래스 값이 서비스 규칙을 어기면 그 까닭, 다 맞으면 null. */
+export function inferenceFieldsGap(f: InferenceCheck): string | null {
+  return inferenceFieldsGapDetail(f)?.reason ?? null
 }

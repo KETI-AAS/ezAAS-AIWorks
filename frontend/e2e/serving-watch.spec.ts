@@ -49,7 +49,7 @@ test("깨우기 중 다른 화면으로 가도 칩에 남아 다시 보내기가
   // 모델이 켜진다 → 끝 알림 → 눌러 그 추론 화면으로 → 떠나 있던 사이에 나온 결과가 보인다.
   state = "on"
   const toast = page.locator("[data-sonner-toast]")
-  await expect(toast).toContainText("추론 준비 완료")
+  await expect(toast).toContainText("추론 끝")
   await expect(page.getByTestId("activity-chip")).toHaveCount(0)
   await page.screenshot({ path: "test-results/serving-watch-끝-알림.png" })
   await toast.getByRole("button", { name: "결과 보기" }).click()
