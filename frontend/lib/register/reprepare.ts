@@ -4,6 +4,7 @@
 import type { ModelVersionStatus } from "@/lib/de/client"
 import type { EngineJobInput } from "@/lib/jobs/engine-jobs"
 import { hrefOfEngineJob, titleOfEngineJob } from "@/lib/jobs/engine-jobs"
+import { prepFailureWord } from "@/lib/register/code-words"
 import { NEEDS_REVIEW_CODE } from "@/lib/register/prep-job-view"
 
 export const REPREPARE_LABEL = "다시 준비"
@@ -35,6 +36,8 @@ export function canReprepare(view: Pick<ModelVersionStatus, "prepare" | "review"
 /** 실패한 올리기 검사의 한 줄 까닭(단추 옆). 엔진이 준 코드 · 글을 그대로 보인다. */
 export function prepareFailureText(view: Pick<ModelVersionStatus, "prepare"> | null | undefined): string {
   const { code, message } = errorOf(view?.prepare?.error)
+  const word = prepFailureWord(code)
+  if (word) return `올리기 검사가 실패했습니다 — ${word}(${code})`
   const detail = [code, message].filter(Boolean).join(": ")
   return `올리기 검사가 실패했습니다.${detail ? ` ${detail}` : ""}`
 }

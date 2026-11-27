@@ -170,3 +170,12 @@ test("확인 필요 판은 실패라 하지 않는다 — 결정 전은 승인 �
   } as never)
   expect(problemsOf(readContractFromDe(off, approvedNotReady, 2))[0].message).toBe("승인됨 — 빠진 정보가 있어 아직 추론 못 함")
 })
+
+test("올리기 검사 실패는 아는 코드면 쉬운 말 + 코드(엔진 원문 「…했다」 대신)", () => {
+  const off = spec({ prepared: false })
+  const trial = version({ prepare: { job_id: 7, status: "failed", error: { code: "prep.trial_failed", message: "시험 띄우기가 실패했다" } } })
+  expect(problemsOf(readContractFromDe(off, trial, 2))[0]).toEqual({
+    path: "prepare",
+    message: "올리기 검사가 실패했습니다 — 시험으로 띄워 보지 못했습니다(prep.trial_failed)",
+  })
+})

@@ -37,6 +37,8 @@ test("등록 서비스 답을 화면 줄 · 꺼진 단추 까닭으로 바꾼다
   f.mockRejectedValueOnce(new Error("down"))
   expect((await loadReferenceRows(7, INPUTS)).unavailable).toContain("닿지 못했습니다")
 
+  // 저장소 순간 막힘은 1초 뒤 한 번 더 읽는다 — 두 번 다 막히면 그 까닭을 보인다
+  f.mockReturnValueOnce(json({ error: { code: "registration.store_unavailable", message: "저장소" } }, 503))
   f.mockReturnValueOnce(json({ error: { code: "registration.store_unavailable", message: "저장소" } }, 503))
   const down = (await loadReferenceRows(7, INPUTS)).unavailable
   expect(down).toContain("예시 입력을 읽지 못했습니다")
@@ -51,4 +53,16 @@ test("등록 서비스 답을 화면 줄 · 꺼진 단추 까닭으로 바꾼다
   await vi.advanceTimersByTimeAsync(REFERENCE_TIMEOUT_MS)
   expect((await pending).unavailable).toContain("5초 안에 답하지 않았습니다")
   expect(f.mock.calls.at(-1)?.[1].signal).toBeInstanceOf(AbortSignal)
+})
+
+test("저장소 순간 막힘(503 store_unavailable)은 1초 뒤 한 번 더 읽어 되면 줄을 보인다", async () => {
+  vi.stubEnv("REGISTRY_MODEL_REGISTRY_URL", "http://reg.test")
+  const f = vi.fn()
+  vi.stubGlobal("fetch", f)
+  f.mockReturnValueOnce(json({ error: { code: "registration.store_unavailable", message: "저장소" } }, 503))
+  f.mockReturnValueOnce(json({ ai_model_version_id: 7, state: "ready", file: "reference/input.json", rows: [{ "Torque [Nm]": 1.5 }] }))
+  const got = await loadReferenceRows(7, INPUTS)
+  expect(got.rows).toHaveLength(1)
+  expect(got.unavailable).toBeUndefined()
+  expect(f).toHaveBeenCalledTimes(2)
 })

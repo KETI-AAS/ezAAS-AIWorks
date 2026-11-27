@@ -54,9 +54,10 @@ test("끝나지 않았거나 성공했거나 잡이 없으면 단추가 없다",
   expect(canReprepare(undefined)).toBe(false)
 })
 
-test("까닭 글은 엔진이 준 코드 · 글을 그대로 싣고, 없으면 한 줄만 남는다", () => {
-  expect(prepareFailureText(failed("prep.trial_failed", "시험 띄우기가 실패했다"))).toBe("올리기 검사가 실패했습니다. prep.trial_failed: 시험 띄우기가 실패했다")
-  expect(prepareFailureText(failed("prep.agent_lost"))).toBe("올리기 검사가 실패했습니다. prep.agent_lost")
+test("까닭 글은 아는 코드면 쉬운 말 + 코드, 모르는 코드는 엔진 코드 · 글 그대로, 없으면 한 줄만 남는다", () => {
+  expect(prepareFailureText(failed("prep.trial_failed", "시험 띄우기가 실패했다"))).toBe("올리기 검사가 실패했습니다 — 시험으로 띄워 보지 못했습니다(prep.trial_failed)")
+  expect(prepareFailureText(failed("prep.agent_lost"))).toBe("올리기 검사가 실패했습니다 — 검사를 맡은 실행기가 답하지 않았습니다(prep.agent_lost)")
+  expect(prepareFailureText(failed("prep.something_new", "새 글"))).toBe("올리기 검사가 실패했습니다. prep.something_new: 새 글") // 모르는 코드는 엔진 글 그대로
   expect(prepareFailureText(failed())).toBe("올리기 검사가 실패했습니다.")
   expect(prepareFailureText(null)).toBe("올리기 검사가 실패했습니다.")
 })
