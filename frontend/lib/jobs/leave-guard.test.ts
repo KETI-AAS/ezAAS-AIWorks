@@ -1,7 +1,19 @@
 import { expect, test } from "vitest"
 
 import type { BackgroundJob } from "@/lib/background-jobs"
-import { leavePrompt, navigatePrompt, pathOf, shouldGuardClick, type ClickFacts } from "@/lib/jobs/leave-guard"
+import {
+  canArmGuard,
+  guardStateOf,
+  guardStep,
+  isGuardState,
+  leavePrompt,
+  navigatePrompt,
+  pathOf,
+  popAction,
+  shouldGuardClick,
+  type ClickFacts,
+  type PopFacts,
+} from "@/lib/jobs/leave-guard"
 
 const job = (o: Partial<BackgroundJob>): BackgroundJob => ({ id: "train-1", type: "training", status: "running", title: "학습", updatedAt: 1, ...o })
 const click = (o: Partial<ClickFacts>): ClickFacts => ({
@@ -51,4 +63,79 @@ test("앱 안 이동 대화: 새로고침이 끊는 일(등록 · 올리기)도 
   expect(up?.message).toBe("올리는 중인 일 1 개 — 이동하면 올리기까지만 끝나고 추론은 다시 실행해야 합니다. 그래도 이동할까요?")
   // 새로고침 · 탭 닫기 경고(leavePrompt 가 null 이 아닌 것)는 이 둘 모두에 그대로 켜진다
   expect(leavePrompt([job({ id: "r", type: "register", breaksOnLeave: true })])).not.toBeNull()
+})
+
+// ---- 브라우저 뒤로 가기 ----
+const pop = (o: Partial<PopFacts>): PopFacts => ({ guarding: true, armed: true, tagged: false, own: false, ...o })
+
+test("뒤로 가기: 지키는 동안 지킴 칸에서 한 칸 내려오면 대화를 연다(앱 안 이동과 같은 글을 쓴다)", () => {
+  expect(popAction(pop({}))).toBe("ask")
+  // 대화 글은 앱 안 이동과 같은 함수에서 나온다
+  expect(navigatePrompt([job({})])?.message).toBe("진행 중인 일 1 개 — 이동해도 계속 진행됩니다. 이동할까요?")
+})
+
+test("뒤로 가기: 진행 중인 일이 없으면 아무 일도 하지 않는다", () => {
+  expect(popAction(pop({ guarding: false, armed: false }))).toBe("none")
+  expect(popAction(pop({ guarding: false }))).toBe("none")
+  expect(guardStep({ guarding: false, armed: false, canArm: true })).toBe("none")
+})
+
+test("뒤로 가기: 우리가 부른 이동(머무르기 · 이동 · 지킴 칸 치우기)이 일으킨 popstate 는 다시 묻지 않는다", () => {
+  expect(popAction(pop({ own: true }))).toBe("none")
+  expect(popAction(pop({ own: true, tagged: true }))).toBe("none")
+})
+
+test("뒤로 가기: 지킴 칸에 서 있지 않던 중의 popstate(이미 대화가 열려 있거나 다른 화면 도착)는 다시 묻지 않는다", () => {
+  expect(popAction(pop({ armed: false }))).toBe("none")
+})
+
+test("뒤로 가기: 앞으로 가기로 지킴 칸에 다시 서면 지킴 칸에 선 것으로 치고, 지킴이 끝난 뒤 남은 지킴 칸은 치운다", () => {
+  expect(popAction(pop({ armed: false, tagged: true }))).toBe("arm")
+  expect(popAction(pop({ guarding: false, armed: false, tagged: true }))).toBe("remove")
+})
+
+test("지킴 칸: 지키기 시작하면 한 번 쌓고, 이미 서 있으면 더 쌓지 않는다(껐다 켜도 쌓이지 않는다)", () => {
+  expect(guardStep({ guarding: true, armed: false, canArm: true })).toBe("push")
+  expect(guardStep({ guarding: true, armed: true, canArm: true })).toBe("none")
+  // 일이 여럿이어도 지킴은 하나(guarding 은 켜짐 · 꺼짐뿐)
+  let armed = false
+  let pushed = 0
+  for (const guarding of [true, true, true]) {
+    if (guardStep({ guarding, armed, canArm: true }) === "push") {
+      pushed += 1
+      armed = true
+    }
+  }
+  expect(pushed).toBe(1)
+})
+
+test("지킴 칸: 지킴이 끝났는데 서 있으면 치운다(되돌아가면 칸이 남지 않아 뒤로 두 번이 필요 없다). 껐다 켜기를 되풀이해도 칸은 하나다", () => {
+  expect(guardStep({ guarding: false, armed: true, canArm: true })).toBe("remove")
+  let armed = false
+  let depth = 0 // 역사에 쌓인 지킴 칸 수(서 있는 칸 + 앞에 남은 칸은 다음 쌓기가 덮는다)
+  for (const guarding of [true, false, true, false, true, false]) {
+    const step = guardStep({ guarding, armed, canArm: true })
+    if (step === "push") {
+      depth += 1
+      armed = true
+    } else if (step === "remove") {
+      depth -= 1
+      armed = false
+    }
+    expect(depth).toBe(guarding ? 1 : 0)
+  }
+})
+
+test("지킴 칸: Next 라우터 state(__NA)가 아니면 쌓지 않는다(뒤로 가기만 못 지키고 나머지는 그대로). 쌓을 때는 지금 state 를 그대로 복사해 표시만 더한다", () => {
+  expect(canArmGuard({ __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: [] })).toBe(true)
+  expect(canArmGuard(null)).toBe(false)
+  expect(canArmGuard({})).toBe(false)
+  expect(guardStep({ guarding: true, armed: false, canArm: false })).toBe("none")
+  const base = { __NA: true, tree: ["a"] }
+  const g = guardStateOf(base)
+  expect(g).toMatchObject({ __NA: true, tree: ["a"] })
+  expect(isGuardState(g)).toBe(true)
+  expect(isGuardState(base)).toBe(false)
+  expect(isGuardState(null)).toBe(false)
+  expect(base).not.toHaveProperty("__leaveGuard")
 })

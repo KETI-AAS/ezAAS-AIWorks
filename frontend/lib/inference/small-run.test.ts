@@ -137,3 +137,24 @@ test("새 실행은 옛 실행의 타이머를 끄고 옛 답은 버린다", asy
   expect(runs.get(2)?.state.kind).toBe("ok")
   expect(runs.holdOf(2)).toEqual({ pending: false, failed: null })
 })
+
+test("outcomeOf: 지켜보기를 시작한 뒤 시작한 실행의 끝난 모양만 알린다(결과 · 실패 · 아직 · 큰 추론으로 넘어감 · 옛 실행은 null)", async () => {
+  const a = setup([wait, ok()])
+  a.runs.start(req())
+  await flush()
+  expect(a.runs.outcomeOf(2, 1000)).toBeNull() // 아직 기다리는 중
+  await a.fire()
+  expect(a.runs.outcomeOf(2, 1000)).toBe("ok")
+  expect(a.runs.outcomeOf(2, 1001)).toBeNull() // 지켜보기가 이 실행보다 나중에 시작했다 = 옛 실행
+  expect(a.runs.outcomeOf(9, 0)).toBeNull()
+
+  const b = setup([fail(422, "inference.bad_input")])
+  b.runs.start(req())
+  await flush()
+  expect(b.runs.outcomeOf(2, 1000)).toBe("failed")
+
+  const c = setup([accepted])
+  c.runs.start(req())
+  await flush()
+  expect(c.runs.outcomeOf(2, 1000)).toBeNull()
+})

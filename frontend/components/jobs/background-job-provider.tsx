@@ -263,6 +263,7 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
   const { watchServing, poke } = useServingWatch(upsertJob, {
     onState: (versionId, state) => smallRef.current?.notifyServing(versionId, state),
     hold: (versionId) => smallRef.current?.holdOf(versionId) ?? { pending: false, failed: null },
+    outcome: (versionId, since) => smallRef.current?.outcomeOf(versionId, since) ?? null,
   })
   const smallRuns = useSmallRuns({
     onWaiting: (run) =>
