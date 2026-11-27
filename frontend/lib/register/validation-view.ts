@@ -127,7 +127,9 @@ function datasetLines(r: Registered): CheckLine[] {
 export function validationGroups(i: ValidationInput): ValidationGroup[] {
   const model = [jobLine(i), scanLine(i), plateLine(i), contractLine(i)]
   const data = datasetLines(i.result)
-  const m = rollUp(model, i.finished)
+  // 확인 필요 판이 관리자 결정을 받았으면(승인 · 거절) 카드 머리도 그 결정 낱말 — 줄 합(rollUp)이 남은 「검토 필요」 줄로 「확인 필요」 를 계속 내지 않게(0171 걷기 ⑤-9)
+  const phase = i.job && !i.prepareError ? prepJobView(i.job, { review: i.review, readinessState: i.view?.state }).phase : null
+  const m = phase && phase !== "pending" ? { tone: model[0].tone, word: model[0].word } : rollUp(model, i.finished)
   // 데이터셋 카드는 검사를 돌리지 않는다 — 등록 응답이 준 사실만 보이므로 「검증」 말을 쓰지 않는다.
   const d: { tone: Tone; word: string } = data.some((l) => l.tone === "warn")
     ? { tone: "warn", word: "확인 필요" }

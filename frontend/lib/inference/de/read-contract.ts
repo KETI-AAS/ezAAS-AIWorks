@@ -1,10 +1,16 @@
 // 엔진 서빙 명세(입력 명세 + 모델 판 상태)를 화면의 입력 · 출력 계약으로 바꾼다. 순수 함수, 이름은 한 글자도 바꾸지 않는다.
 import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
 import { conflictRows } from "@/lib/de/conflict-text"
+import { reviewNotice } from "@/lib/review/review-text"
 import { displayKindOf } from "../answer-shape"
 import type { ContractProblem, ContractResult, InputField, OutputField } from "../contract"
 
 const fail = (problems: ContractProblem[]): ContractResult => ({ ok: false, source: "engine", problems })
+
+// 「확인 필요」(prep.needs_review)는 실패가 아니라 관리자 결정을 기다리는 판이다(0164 말씨 · 관제 11-28 03:0x).
+// 결정 전이면 아래 글, 결정 뒤면 모델 상세 위 줄과 같은 글(reviewNotice 한 곳)을 까닭으로 준다.
+export const NEEDS_REVIEW_REASON = "관리자 승인이 필요한 파일이 있습니다 — 승인되면 추론할 수 있습니다."
+const NEEDS_REVIEW_CODE = "prep.needs_review"
 
 const FILL_TEXT: Record<string, string> = {
   aas: "AAS 를 고쳐 다시 올린다",
@@ -19,6 +25,12 @@ function errorText(error: unknown): string {
   return parts.filter(Boolean).join(" ")
 }
 
+function codeOf(error: unknown): string | null {
+  if (typeof error !== "object" || error === null) return null
+  const c = (error as { code?: unknown }).code
+  return typeof c === "string" ? c : null
+}
+
 // 준비되지 않은 까닭을 판 상태에서 모은다.
 export function problemsFromVersion(view: ModelVersionStatus | null): ContractProblem[] {
   const out: ContractProblem[] = []
@@ -27,6 +39,12 @@ export function problemsFromVersion(view: ModelVersionStatus | null): ContractPr
   if (!prepare && !readiness) return [{ path: "prepare", message: "모델 올리기를 하지 않은 판이다." }]
   if (prepare && (prepare.status === "queued" || prepare.status === "running")) {
     out.push({ path: "prepare", message: `모델 올리기가 진행 중이다(상태 ${prepare.status}).` })
+  } else if (prepare && prepare.status === "failed" && codeOf(prepare.error) === NEEDS_REVIEW_CODE) {
+    const decided = view?.review?.decision === "approved" || view?.review?.decision === "rejected"
+    const text = decided
+      ? reviewNotice({ review: view?.review ?? null, readinessState: readiness?.state ?? null, message: null }).text
+      : NEEDS_REVIEW_REASON
+    out.push({ path: "prepare", message: text })
   } else if (prepare && prepare.status === "failed") {
     const detail = errorText(prepare.error)
     out.push({ path: "prepare", message: `모델 올리기가 실패했다.${detail ? ` ${detail}` : ""}` })
