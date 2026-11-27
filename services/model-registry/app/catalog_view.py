@@ -41,11 +41,30 @@ def _texts(values: Any) -> list[str]:
     return [v for v in values if isinstance(v, str) and v] if isinstance(values, list) else []
 
 
+_TEST_METRIC = re.compile(r"([A-Za-z_][\w]*)=(\S+?)(?:,|$)")
+
+
+def _test_metrics_of(text: Any) -> dict[str, float]:
+    """엔진이 학습 결과로 쓰는 한 줄 글 「test: accuracy=0.975, f1=0.9; valid: …; verdict: passed」 에서 test 쪽 값만."""
+    if not isinstance(text, str):
+        return {}
+    out: dict[str, float] = {}
+    for part in text.split(";"):
+        head, _, body = part.strip().partition(":")
+        if head.strip().lower() != "test":
+            continue
+        for key, raw in _TEST_METRIC.findall(body.strip()):
+            x = _num(raw)
+            if x is not None and key.lower() not in _COUNT_METRICS:
+                out.setdefault(key, x)
+    return out
+
+
 def metrics_of(training_results: Any) -> dict[str, float]:
-    """판의 성능 값. 숫자 칸(판 만들 때 학습이 쓴 것)과 HoldoutMetrics(글자 숫자)에서 건수를 뺀 것만. 없으면 빈 칸."""
+    """판의 성능 값. 숫자 칸(판 만들 때 학습이 쓴 것)과 HoldoutMetrics(글자 숫자)에서 건수를 뺀 것, 그리고 엔진의 TrainingResult 한 줄 글의 test 값. 없으면 빈 칸."""
     tr = _dict(training_results)
     out: dict[str, float] = {}
-    for src in (tr, _dict(tr.get("HoldoutMetrics"))):
+    for src in (tr, _dict(tr.get("HoldoutMetrics")), _test_metrics_of(tr.get("TrainingResult"))):
         for key, raw in src.items():
             x = _num(raw)
             if x is not None and key.lower() not in _COUNT_METRICS:
