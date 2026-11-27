@@ -41,6 +41,7 @@ import { getDataset, getTaskThumbnail, metricText, type Dataset, type Model, typ
 import { cn } from "@/lib/utils"
 import { EngineConflictPanel } from "@/components/registry/engine-conflict-panel"
 import { ReviewStatusLine } from "@/components/registry/review-status-line"
+import { detailPanelVersions } from "@/lib/registry/detail-versions"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
 import { deployEntryHref } from "@/lib/registry/model-links"
 
@@ -221,6 +222,8 @@ export function ModelDetail({
   selectedVersion?: { versionId: number; label: string | null }
 }) {
   const real = aas !== undefined
+  // 확인 줄은 고른 판을, 어긋남 자리는 등록한 판을 본다(고친 값은 등록한 판에 저장된다)
+  const panels = registered ? detailPanelVersions(registered.versionId, selectedVersion?.versionId) : null
   const inferenceReady = inference.state === "ready"
   const inferenceReason = inferenceReasonOf(inference) ?? undefined
   const dataset = datasetProp ?? getDataset(model.datasetId)
@@ -340,9 +343,11 @@ export function ModelDetail({
         }
       />
 
-      {registered && <ReviewStatusLine versionId={registered.versionId} />}
+      {panels && <ReviewStatusLine versionId={panels.reviewVersionId} />}
 
-      {registered && <EngineConflictPanel versionId={registered.versionId} savedOverrides={registered.overrides} />}
+      {registered && panels && (
+        <EngineConflictPanel versionId={panels.conflictVersionId} savedOverrides={registered.overrides} versionNote={panels.conflictNote} />
+      )}
 
       <Tabs defaultValue="overview" className="gap-6">
         <div className="-mx-4 overflow-x-auto border-b border-border px-4 md:mx-0 md:px-0">

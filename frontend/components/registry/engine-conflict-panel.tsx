@@ -41,7 +41,8 @@ type Verdict = { kind: "loading" } | { kind: "none" } | { kind: "plan"; plan: Co
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: number; savedOverrides: unknown }) {
+// versionNote: 고른 판이 등록한 판이 아닐 때 부르는 쪽이 주는 한 줄(어느 판 기준인지). 없으면 아무것도 더 그리지 않는다.
+export function EngineConflictPanel({ versionId, savedOverrides, versionNote }: { versionId: number; savedOverrides: unknown; versionNote?: string | null }) {
   const router = useRouter()
   const alive = useRef(true)
   const [verdict, setVerdict] = useState<Verdict>({ kind: "loading" })
@@ -167,6 +168,11 @@ export function EngineConflictPanel({ versionId, savedOverrides }: { versionId: 
         )}
         {verdict.kind === "plan" && <span className="text-sm text-muted-foreground">AI 엔진 판정: {verdict.stateLabel}</span>}
       </header>
+      {versionNote && (
+        <p className="mt-2 text-sm leading-6 text-muted-foreground" data-testid="conflict-version-note">
+          {versionNote}
+        </p>
+      )}
       {fixCount + lockedCount > 0 && (
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           AAS 에 적힌 값과 모델이 실제로 하는 일이 다른 칸입니다. 어긋난 칸만 고칠 수 있고, 고친 값은 Registry 에만 남으며 AAS 원본은 바뀌지 않습니다.
