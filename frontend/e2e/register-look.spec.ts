@@ -110,10 +110,10 @@ test("(가짜 응답) 등록 2 · 3 단계: 오른쪽 패널의 n/m 이 칸을 �
   await useFakes(page)
   await toStep2(page)
 
-  // 넓은 화면: 오른쪽 패널이 보이고 위 띠는 숨는다. 허브에서 AAS 를 골랐고 모델 자산 유형 처음 값이 모델 패키지라 둘이 이미 찼다
+  // 넓은 화면: 오른쪽 패널이 보이고 위 띠는 숨는다. 허브에서 AAS 를 골랐고 모델 자산 유형 처음 값이 모델 패키지라 둘과 공개 범위 기본값(공개)이 이미 찼다
   await expect(page.getByTestId("completion-panel")).toBeVisible()
   await expect(page.getByTestId("completion-strip")).toBeHidden()
-  await expect(count(page)).toHaveText("필수 2/10 완료")
+  await expect(count(page)).toHaveText("필수 3/16 완료")
   await expect(page.getByTestId("completion-item-aas")).toHaveAttribute("data-done", "true")
   await expect(page.getByTestId("completion-item-title")).toHaveAttribute("data-done", "false")
 
@@ -140,7 +140,7 @@ test("(가짜 응답) 등록 2 · 3 단계: 오른쪽 패널의 n/m 이 칸을 �
   await fillDataset(page)
   await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
   await expect(page.getByPlaceholder("모델 제목을 입력해 주세요")).toBeVisible()
-  await expect(count(page)).toHaveText("필수 2/10 완료")
+  await expect(count(page)).toHaveText("필수 8/16 완료")
 
   // 모델 zip 카드: 빈 칸 → .tar(받는 형식 안이지만 .zip 만 등록) 오류 → .zip 고름
   const modelCard = page.getByTestId("upload-card-model")
@@ -153,12 +153,12 @@ test("(가짜 응답) 등록 2 · 3 단계: 오른쪽 패널의 n/m 이 칸을 �
   await input.setInputFiles(zipFile("bundle.zip"))
   await expect(modelCard).toHaveAttribute("data-status", "picked")
   await expect(modelCard).toContainText("bundle.zip")
-  await expect(count(page)).toHaveText("필수 3/10 완료")
+  await expect(count(page)).toHaveText("필수 9/16 완료")
   await expect(page.getByTestId("completion-item-file")).toHaveAttribute("data-done", "true")
 
   // 제목을 쓰면 하나 늘고, 패널의 칸을 누르면 그 칸으로 가서 포커스가 간다
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill("e2e 모델")
-  await expect(count(page)).toHaveText("필수 4/10 완료")
+  await expect(count(page)).toHaveText("필수 10/16 완료")
   await page.getByTestId("completion-item-target").click()
   await expect(page.getByTestId("inference-target")).toBeFocused()
   await page.getByTestId("completion-item-title").click()
@@ -184,12 +184,12 @@ test("(가짜 응답) 3 단계: 필수 n/m 이 다 차면 「등록」 이 켜�
     },
   })
 
-  // (a) 추론 칸을 비운 채 3 단계: 패널 5/10 · 「등록」 꺼짐
+  // (a) 추론 칸을 비운 채 3 단계: 패널 11/16 · 「등록」 꺼짐
   await toStep2(page)
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "bundle.zip", mimeType: "application/zip" }, skipInference: true })
   await expect(page.getByTestId("register-final")).toBeDisabled()
   await expect(page.getByTestId("completion-panel")).toHaveAttribute("data-ready", "false")
-  await expect(count(page)).toHaveText("필수 5/10 완료")
+  await expect(count(page)).toHaveText("필수 11/16 완료")
   await expect(page.getByTestId("upload-card-send")).toHaveAttribute("data-status", "picked")
 
   // 패널에서 빠진 칸을 누르면 2 단계 모델 정보의 그 칸으로 돌아간다
@@ -202,11 +202,11 @@ test("(가짜 응답) 3 단계: 필수 n/m 이 다 차면 「등록」 이 켜�
   await page.getByTestId("inference-problem").click()
   await page.getByRole("option", { name: /분류/ }).click()
   await page.getByTestId("inference-class-values").fill("O;P")
-  await expect(count(page)).toHaveText("필수 10/10 완료")
+  await expect(count(page)).toHaveText("필수 16/16 완료")
   await page.getByRole("button", { name: /입력 내용 검토/ }).click()
 
-  // (b) 다 찼다: 패널 10/10 · 「등록」 켜짐. 서비스가 거절하면 보내는 카드가 오류(서비스 글 그대로)
-  await expect(count(page)).toHaveText("필수 10/10 완료")
+  // (b) 다 찼다: 패널 16/16 · 「등록」 켜짐. 서비스가 거절하면 보내는 카드가 오류(서비스 글 그대로)
+  await expect(count(page)).toHaveText("필수 16/16 완료")
   await expect(page.getByTestId("completion-panel")).toHaveAttribute("data-ready", "true")
   await expect(page.getByTestId("register-final")).toBeEnabled()
   await page.getByTestId("register-final").click()
@@ -236,8 +236,8 @@ test("(가짜 응답) 좁은 화면: 패널 대신 위 띠 한 줄이 같은 n/m
   await expect(page.getByTestId("completion-panel")).toBeHidden()
   const strip = page.getByTestId("completion-strip")
   await expect(strip).toBeVisible()
-  await expect(strip).toContainText("필수 2/10 완료")
-  await expect(strip).toContainText("8개 남음")
+  await expect(strip).toContainText("필수 3/16 완료")
+  await expect(strip).toContainText("13개 남음")
   const box = await strip.boundingBox()
   expect(box!.width).toBeLessThanOrEqual(390)
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

@@ -49,6 +49,7 @@ import { classNames, dataCategoryFromFileType, inferenceFieldsGap, inferencePref
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { AasInfoSections } from "@/components/register/aas-info-sections"
 import { InferenceFields } from "@/components/register/inference-fields"
+import { modalityWord, problemWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
 import { CompletionPanel, CompletionStrip } from "@/components/register/completion-panel"
 import { RegistrationResult } from "@/components/register/registration-result"
@@ -328,11 +329,13 @@ function Field({
 }
 
 function KeywordField({
+  fieldId,
   value,
   suggestions,
   onChange,
   onRegister,
 }: {
+  fieldId?: string // 패널에서 칸을 눌렀을 때 찾아가는 표시
   value: string
   suggestions: string[]
   onChange: (value: string) => void
@@ -368,6 +371,7 @@ function KeywordField({
           </Badge>
         ))}
         <input
+          data-reg-field={fieldId}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onFocus={() => setOpen(true)}
@@ -792,7 +796,7 @@ export function RegisterWorkflow() {
     title: modelInput.title,
     task: modelInput.task,
     inference,
-  })
+  }, datasetInput)
   const inModelView = activeStep === 2 && step2Asset === "model"
   const canJumpModel = inModelView || datasetFormComplete
   const showPanel = !regResult && (activeStep === 2 || activeStep === 3)
@@ -818,6 +822,12 @@ export function RegisterWorkflow() {
       goTo(1)
       return
     }
+    if (key.startsWith("ds")) {
+      setActiveStep(2)
+      setStep2Asset("dataset")
+      setJump((current) => ({ key, n: (current?.n ?? 0) + 1 }))
+      return
+    }
     if (!canJumpModel) return
     setActiveStep(2)
     setStep2Asset("model")
@@ -827,6 +837,12 @@ export function RegisterWorkflow() {
   useEffect(() => {
     if (!jump || jump.key === "aas") return
     const selector = {
+      dsTitle: '[data-reg-field="dsTitle"]',
+      dsDetailType: '[data-reg-field="dsDetailType"]',
+      dsTask: '[data-reg-field="dsTask"]',
+      dsLicense: '[data-reg-field="dsLicense"]',
+      dsSummary: '[data-reg-field="dsSummary"]',
+      dsKeywords: '[data-reg-field="dsKeywords"]',
       assetType: '[data-reg-field="assetType"]',
       file: '[data-reg-field="file"]',
       title: '[data-reg-field="title"]',
@@ -1142,6 +1158,7 @@ export function RegisterWorkflow() {
                       </div>
                       <Field label="제목" required>
                         <Input
+                          data-reg-field="dsTitle"
                           value={datasetInput.title}
                           onChange={(event) => setDatasetInput({ ...datasetInput, title: event.target.value })}
                           placeholder="데이터셋 제목을 입력해 주세요"
@@ -1155,29 +1172,29 @@ export function RegisterWorkflow() {
                         </Field>
                         <Field label="세부 유형" required>
                           <Select value={datasetInput.detailType} onValueChange={(value) => setDatasetInput({ ...datasetInput, detailType: value as string })}>
-                            <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="세부 유형 선택" /></SelectTrigger>
+                            <SelectTrigger data-reg-field="dsDetailType" className="h-10 w-full rounded-lg"><SelectValue placeholder="세부 유형 선택" /></SelectTrigger>
                             <SelectContent>{detailTypeOptions.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent>
                           </Select>
                           <p className="text-xs text-muted-foreground">카테고리에 맞는 데이터의 구체적인 성격을 선택해 주세요.</p>
                         </Field>
                         <Field label="적용 Task" required>
                           <Select value={datasetInput.task} onValueChange={(value) => setDatasetInput({ ...datasetInput, task: value as string })}>
-                            <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="Task 선택" /></SelectTrigger>
+                            <SelectTrigger data-reg-field="dsTask" className="h-10 w-full rounded-lg"><SelectValue placeholder="Task 선택" /></SelectTrigger>
                             <SelectContent>{taskTypes.map((task) => <SelectItem key={task} value={task}>{task}</SelectItem>)}</SelectContent>
                           </Select>
                         </Field>
                         <Field label="공개 범위" required>
                           <Select value={datasetInput.license} onValueChange={(value) => setDatasetInput({ ...datasetInput, license: value as string })}>
-                            <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue /></SelectTrigger>
+                            <SelectTrigger data-reg-field="dsLicense" className="h-10 w-full rounded-lg"><SelectValue /></SelectTrigger>
                             <SelectContent>{visibilityOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
                           </Select>
                         </Field>
                       </div>
                       <Field label="개요" required>
-                        <Textarea value={datasetInput.summary} onChange={(event) => setDatasetInput({ ...datasetInput, summary: event.target.value })} placeholder="데이터셋의 내용과 활용 목적을 설명해 주세요" className="min-h-28" />
+                        <Textarea data-reg-field="dsSummary" value={datasetInput.summary} onChange={(event) => setDatasetInput({ ...datasetInput, summary: event.target.value })} placeholder="데이터셋의 내용과 활용 목적을 설명해 주세요" className="min-h-28" />
                       </Field>
                       <Field label="키워드" required>
-                        <KeywordField value={datasetInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setDatasetInput({ ...datasetInput, keywords })} onRegister={registerKeyword} />
+                        <KeywordField fieldId="dsKeywords" value={datasetInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setDatasetInput({ ...datasetInput, keywords })} onRegister={registerKeyword} />
                         <p className="text-xs text-muted-foreground">단어를 입력하거나 기존 키워드를 선택해 주세요.</p>
                       </Field>
                       <Field label="데이터셋 파일 · 선택(참고용)">
@@ -1419,10 +1436,10 @@ export function RegisterWorkflow() {
                       <SummaryRow label={selectedModelAsset.dependencyLabel} value={modelInput.dependencyReference} />
                     )}
                     <SummaryRow label="파이썬 버전" value={pyVer || "고르지 않음"} />
-                    <SummaryRow label="입력 종류" value={inferForm.modality || "—"} />
+                    <SummaryRow label="입력 종류" value={inferForm.modality ? modalityWord(inferForm.modality) : "—"} />
                     <SummaryRow label="맞히는 열" value={inferForm.outputTarget.trim() || "—"} />
                     <SummaryRow label="출력 이름" value={inference.outputNames.join(" · ") || "—"} />
-                    <SummaryRow label="문제 종류" value={inferForm.problem || "—"} />
+                    <SummaryRow label="문제 종류" value={inferForm.problem ? problemWord(inferForm.problem) : "—"} />
                     <SummaryRow label="분류 값" value={inferForm.problem === "regression" ? "없음(회귀)" : inference.classValues.join(" · ") || "—"} />
                   </div>
                 </div>

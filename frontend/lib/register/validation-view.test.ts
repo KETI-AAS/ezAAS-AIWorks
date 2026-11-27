@@ -155,6 +155,11 @@ describe("묶음 검증 카드: 데이터셋", () => {
     expect(g).toMatchObject({ tone: "warn", word: "확인 필요" })
   })
 
+  it("읽기 알림 코드는 한국어 낱말로 보이고, 모르는 코드는 그대로 보인다", () => {
+    const g = data({ result: { ...registered, dataset: { ...registered.dataset, notes: ["annotation_file_missing", "something_new"] } } })
+    expect(line(g, "notes").text).toBe("AAS 에 적힌 첨부 표 파일을 찾지 못했습니다 · something_new")
+  })
+
   it("주소로 다시 연 결과(응답 없음)는 알림을 못 받았으니 「알림 없음」 이라 하지 않는다", () => {
     const reopened = { ...registered, aasx_source: undefined }
     expect(line(data({ result: reopened }), "notes")).toMatchObject({ tone: "wait", word: "알 수 없음" })

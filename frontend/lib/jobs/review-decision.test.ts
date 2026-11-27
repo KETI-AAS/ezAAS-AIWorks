@@ -4,7 +4,7 @@ import { jobMessage } from "@/lib/background-jobs"
 import { approveReview, rejectReview, type JobListItem, type ModelVersionStatus } from "@/lib/de/client"
 import { keepsDecision, parseSaved, shouldNotifySettle } from "@/lib/jobs/activity-store"
 import { reviewSnapshotFinal, reviewVersionOf, toEngineJobInput } from "@/lib/jobs/engine-jobs"
-import { rowStatusLabel } from "@/lib/jobs/queue-view"
+import { rowStatusLabel, showsUnderStatusFilter } from "@/lib/jobs/queue-view"
 import { prepJobView } from "@/lib/register/prep-job-view"
 import { validationGroups } from "@/lib/register/validation-view"
 import { readinessView } from "@/lib/register/readiness-view"
@@ -92,6 +92,15 @@ describe("작업 표 · 등록 결과", () => {
     expect(rowStatusLabel(prep(), APPROVED)).toBe("승인됨")
     expect(rowStatusLabel(prep(), REJECTED)).toBe("거절됨")
     expect(rowStatusLabel(prep({ error: { code: "prep.boom" } }), APPROVED)).toBe("실패")
+  })
+
+  test("작업 큐 「실패」 거르기: 승인된 확인 필요 줄은 빠지고 거절됨 · 확인 필요 · 진짜 실패는 남는다 / 다른 거르기는 그대로", () => {
+    expect(showsUnderStatusFilter("failed", prep(), APPROVED)).toBe(false)
+    expect(showsUnderStatusFilter("failed", prep(), REJECTED)).toBe(true)
+    expect(showsUnderStatusFilter("failed", prep(), null)).toBe(true)
+    expect(showsUnderStatusFilter("failed", prep({ error: { code: "prep.boom" } }), APPROVED)).toBe(true)
+    expect(showsUnderStatusFilter("", prep(), APPROVED)).toBe(true)
+    expect(showsUnderStatusFilter("succeeded", prep(), APPROVED)).toBe(true)
   })
 
   test("prepJobView: 승인 뒤 잡은 failed 인데 낱말 · 글은 승인됨 · 거절됨이고 확인 필요가 아니다", () => {
