@@ -99,6 +99,8 @@ export interface Model {
   f1: number
   // false 면 정답 자료로 잰 성능 수치가 없다. 화면은 0% 대신 「수치 없음」을 보인다
   metricsMeasured?: boolean
+  // 최신순 정렬에 쓰는 시각(밀리초 · 마지막 버전이 생긴 때). 진짜 줄만 있고 예시 줄은 없다(날짜 칸으로 정렬)
+  sortTime?: number
   datasetId: string
   description: string
   input: string

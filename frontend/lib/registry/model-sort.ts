@@ -27,8 +27,9 @@ export function sortModels(items: readonly Model[], key: string): Model[] {
     case "usage":
       return sortByValueDesc(items, usageOf)
     default:
-      // 최신순: 날짜가 없는 줄(빈 글)은 가장 뒤. 같은 날짜는 들어온 순서.
+      // 최신순: 진짜 줄은 마지막 버전이 생긴 시각(sortTime), 예시 줄은 날짜 칸. 날짜가 없는 줄(빈 글)은 가장 뒤. 같은 때는 들어온 순서.
       return sortByValueDesc(items, (m) => {
+        if (m.sortTime !== undefined) return m.sortTime
         const d = modelDate(m)
         return d ? Date.parse(d) : undefined
       })

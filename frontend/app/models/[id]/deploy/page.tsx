@@ -10,6 +10,7 @@ import { loadReferenceRows } from "@/lib/inference/reference-source"
 import type { SampleRows } from "@/lib/inference/sample-notes"
 import { loadSampleScreenRows } from "@/lib/inference/sample-source"
 import { getModel } from "@/lib/registry-data"
+import { laterVersionLine } from "@/lib/registry/later-version"
 import { isUnregisteredDeploy, registeredVersionOf, resolveDeployTarget } from "@/lib/registry/deploy-target"
 
 // 연결 값(DE_BINDINGS · 등록 서비스 행)과 계약을 요청 때 읽는다. 빌드 때 고정하면 안 된다.
@@ -55,7 +56,7 @@ export default async function ModelDeployPage({
   if (contract.ok && !contract.contract.inputs.some(isFileField)) {
     const inputs = contract.contract.inputs
     sampleRows =
-      target.kind === "registered" ? loadReferenceRows(target.binding.versionId, inputs) : loadSampleScreenRows(id, inputs)
+      target.kind === "registered" ? loadReferenceRows(target.registeredVersionId ?? target.binding.versionId, inputs) : loadSampleScreenRows(id, inputs)
   }
 
   return (
@@ -64,6 +65,9 @@ export default async function ModelDeployPage({
       binding={binding}
       contract={contract}
       sampleRows={sampleRows}
+      laterLine={target.kind === "registered" && target.registeredVersionId !== undefined && target.registeredVersionId !== target.binding.versionId
+          ? laterVersionLine(target.registeredVersionId)
+          : null}
     />
   )
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 
 import { AdminDashboard } from "@/components/admin/admin-dashboard"
+import { versionNames } from "@/lib/registry/later-version"
 import { listRegistrations } from "@/lib/registry/registrations"
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic"
 export default async function AdminPage() {
   // 등록 서비스에 못 닿으면 이름만 비운다(줄은 그대로 — 이름 칸에 「이름을 읽지 못함」).
   const r = await listRegistrations()
-  const modelNames: Record<number, string> = r.kind === "ok" ? Object.fromEntries(r.items.map((m) => [m.ai_model_version_id, m.name])) : {}
+  // 학습으로 생긴 뒤 판의 작업도 그 모델 이름으로 읽힌다(뒤 판 번호는 첫 판 행이 알려 준다).
+  const modelNames: Record<number, string> = r.kind === "ok" ? versionNames(r.items) : {}
   return <AdminDashboard modelNames={modelNames} />
 }

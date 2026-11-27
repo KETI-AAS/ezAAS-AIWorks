@@ -8,7 +8,7 @@ from app.settings import Settings
 _PATCHED = {
     de: ("prepare", "model_version_status", "train_contract", "fetch_artifact", "link_produced_version"),
     db: ("actor_exists",),
-    db_read: ("list_registrations", "get_registration", "bundle_ref", "find_by_aas"),
+    db_read: ("list_registrations", "get_registration", "registered_version_of", "bundle_ref", "find_by_aas"),
     db_contract: ("write_train_contract", "clear_train_contract"),
     db_hub: ("list_instances", "get_environment_columns"),
     db_catalog: ("list_models", "get_model", "list_datasets", "get_dataset", "list_pairs", "get_pair"),
@@ -33,6 +33,7 @@ def test_get_deps_의_람다가_모두_풀리고_엔진_읽기는_한_번에_2�
     deps.actor_exists(1)
     deps.list_registrations(5)
     deps.get_registration(7)
+    deps.registered_version_of(7)
     deps.model_status(7)
     deps.read_train_contract(7)
     deps.write_train_contract(7, {"a": 1})

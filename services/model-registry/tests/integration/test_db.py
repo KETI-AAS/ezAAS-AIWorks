@@ -7,7 +7,7 @@ import pytest
 from app.annotation import read_annotation
 from app.dataset import DatasetRows
 from app.db import ObjectRef, register_rows
-from app.db_read import get_registration, list_registrations
+from app.db_read import as_later_version, get_registration, list_registrations, registered_version_of
 from app.errors import RegistrationError
 
 pytestmark = pytest.mark.pg
@@ -284,7 +284,13 @@ def test_읽기_둘은_짝_있는_판만_큰_번호부터_주고_미정과_현�
     assert list_registrations(db_url, 1) == items[:1]
     assert get_registration(db_url, first.ai_model_version_id) == items[1]
     assert get_registration(db_url, 99999) is None
-    assert get_registration(db_url, trained) is None
+    assert get_registration(db_url, trained) is None  # 한 건 읽기의 엄격한 쪽 — 뒤 판은 등록 행이 없다
+    # 뒤 판(0171): 목록은 첫 판 행 하나에 뒤 판 번호만 알리고, 뒤 판 번호는 모델의 첫 판 번호로 풀린다(읽기만)
+    assert items[1]["later_versions"] == [trained] and items[0]["later_versions"] == []
+    assert registered_version_of(db_url, trained) == first.ai_model_version_id
+    assert registered_version_of(db_url, first.ai_model_version_id) is None and registered_version_of(db_url, 99999) is None
+    later = as_later_version(get_registration(db_url, first.ai_model_version_id), trained)
+    assert (later["ai_model_version_id"], later["registered_version_id"], later["later_version"]) == (trained, first.ai_model_version_id, True)
 
 
 def test_같은_데이터셋에_같은_이름을_동시에_등록해도_이름이_부딪히지_않고_번호가_이어진다(db_url, conn, actor_id):

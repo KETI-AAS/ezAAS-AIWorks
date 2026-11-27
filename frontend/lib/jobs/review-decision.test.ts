@@ -97,7 +97,7 @@ describe("작업 표 · 등록 결과", () => {
   test("작업 큐 「실패」 거르기: 승인된 확인 필요 줄은 빠지고 거절됨 · 확인 필요 · 진짜 실패는 남는다 / 다른 거르기는 그대로", () => {
     expect(showsUnderStatusFilter("failed", prep(), APPROVED)).toBe(false)
     expect(showsUnderStatusFilter("failed", prep(), REJECTED)).toBe(true)
-    expect(showsUnderStatusFilter("failed", prep(), null)).toBe(true)
+    expect(showsUnderStatusFilter("failed", prep(), null)).toBe(false) // 결정 전 확인 필요는 실패가 아니다(관제 11-28 04:5x)
     expect(showsUnderStatusFilter("failed", prep({ error: { code: "prep.boom" } }), APPROVED)).toBe(true)
     expect(showsUnderStatusFilter("", prep(), APPROVED)).toBe(true)
     expect(showsUnderStatusFilter("succeeded", prep(), APPROVED)).toBe(true)

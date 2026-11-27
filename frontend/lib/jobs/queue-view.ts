@@ -22,13 +22,14 @@ export const isReviewRow = (j: Pick<JobListItem, "kind" | "status" | "error">): 
 export const rowStatusLabel = (j: Pick<JobListItem, "kind" | "status" | "error">, review?: ReviewInfo | null): string =>
   isReviewRow(j) ? (decisionWord(review) ?? "확인 필요") : statusLabel(j.status)
 
-// 상태 거르기 「실패」 에 이 줄이 들어가는가. 엔진 잡 상태는 승인 뒤에도 failed 로 남지만 승인된 판은 실패가 아니라 「승인됨」 이다 — 줄 · 숫자에서 뺀다.
-// 거절됨은 그 판을 쓸 수 없어 실패와 같은 빨강이고, 거르기 목록에 거절됨 자리가 따로 없어 「실패」 에 남긴다(줄에는 「거절됨」 이라고 적힌다).
+// 상태 거르기 「실패」 에 이 줄이 들어가는가. 확인 필요 판의 엔진 잡 상태는 결정 전 · 승인 뒤에도 failed 로 남지만, 결정 전은 「확인 필요」(노랑 · 관리자 차례) ·
+// 승인된 판은 「승인됨」 이라 실패가 아니다 — 줄 · 숫자에서 뺀다(관제 11-28 04:5x). 거절됨은 그 판을 쓸 수 없어 실패와 같은 빨강이고,
+// 거르기 목록에 거절됨 자리가 따로 없어 「실패」 에 남긴다(줄에는 「거절됨」 이라고 적힌다).
 export const showsUnderStatusFilter = (
   filter: string,
   j: Pick<JobListItem, "kind" | "status" | "error">,
   review?: ReviewInfo | null,
-): boolean => !(filter === "failed" && isReviewRow(j) && review?.decision === "approved")
+): boolean => !(filter === "failed" && isReviewRow(j) && review?.decision !== "rejected")
 
 // 작업 표의 칸에 찍는 시각(월-일 시:분:초). 칸이 좁아야 오류 · 취소 칸이 한 화면에 들어오므로 연도는 뺀다. 읽을 수 없으면 글 그대로, 없으면 「-」.
 export function formatQueueTime(t: string | null | undefined): string {

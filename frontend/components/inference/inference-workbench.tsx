@@ -39,11 +39,14 @@ export function InferenceWorkbench({
   binding,
   contract: result,
   sampleRows,
+  laterLine = null,
 }: {
   model: Pick<Model, "id" | "name">
   binding: Binding | null
   contract: ContractResult
   sampleRows?: Promise<SampleRows | null> | null
+  // 학습으로 생긴 뒤 판이면 「학습으로 생긴 버전 · 등록은 버전 N」 한 줄(0171)
+  laterLine?: string | null
 }) {
   const versionId = binding?.versionId ?? null
   const { serving, loadError, refresh, sleep } = useModelServing(versionId)
@@ -106,6 +109,11 @@ export function InferenceWorkbench({
             {binding ? <Badge variant="secondary" className="font-mono">버전 번호 {binding.versionId}</Badge> : null}
           </div>
           <h1 className="text-balance text-2xl font-semibold tracking-tight">{model.name}</h1>
+          {laterLine ? (
+            <p className="mt-1 text-sm text-muted-foreground" data-testid="later-version-line">
+              {laterLine}
+            </p>
+          ) : null}
           <p className="mt-1.5 text-sm text-muted-foreground">
             {contract ? `입력 ${contract.inputs.length}칸 · 출력 ${contract.outputs.length}칸${sourceText ? " · " : ""}` : ""}
             {sourceText ? <span data-testid="contract-source">{sourceText}</span> : null}
@@ -117,14 +125,17 @@ export function InferenceWorkbench({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <ServingStatus serving={serving} loadError={loadError} connected={binding !== null} canRun={result.ok} />
+          {/* 추론 못 하는 판은 서빙 상태 글 · 끄기 단추를 숨기고 아래 까닭 카드 하나만(0171 걷기 ④-2 · 관제 11-28 04:5x) */}
+          {result.ok ? <ServingStatus serving={serving} loadError={loadError} connected={binding !== null} canRun={result.ok} /> : null}
           <Button variant="outline" nativeButton={false} render={<Link href={modelEntryHref(model.id)} />}>
             모델 상세
           </Button>
-          <Button variant="destructive" onClick={() => void turnOff()} disabled={!binding || serving?.state !== "on"}>
-            <Power />
-            모델 끄기
-          </Button>
+          {result.ok ? (
+            <Button variant="destructive" onClick={() => void turnOff()} disabled={!binding || serving?.state !== "on"}>
+              <Power />
+              모델 끄기
+            </Button>
+          ) : null}
         </div>
       </CardContent>
     </Card>

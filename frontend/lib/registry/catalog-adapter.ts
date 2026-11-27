@@ -50,6 +50,12 @@ function versionEntries(versions: { version: string; created_at: string | null; 
 /** 목록용: 모델 한 줄. 상세용(versions 가 있는 줄)이면 판 목록을 싣는다. 줄 번호는 대표 버전의 번호다(.map(toModel) 로 써도 된다). */
 export const toModel = (m: CatalogModel | CatalogModelDetail): Model => toModelAt(m, representativeVersionId(m))
 
+// 최신순이 하루 단위가 아니라 시각까지 가르도록(같은 날 여럿 등록해도 순서가 맞게 · 0171 걷기 ②-15 · 관제 11-28 04:5x)
+function timeOf(iso: string | null | undefined): { sortTime?: number } {
+  const t = iso ? Date.parse(iso) : NaN
+  return Number.isFinite(t) ? { sortTime: t } : {}
+}
+
 /** 줄 번호를 고른 버전 번호로 지은 모델 줄 — 상세 /models/reg-N 이 N 번 버전을 고른 채로 쓴다. */
 export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: number): Model {
   const id = modelEntryId(versionId)
@@ -73,6 +79,7 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     recall: percent(x.recall),
     f1: percent(x.f1),
     metricsMeasured: Object.keys(x).length > 0,
+    ...timeOf(latest?.created_at),
     datasetId: m.dataset ? datasetEntryId(m.dataset.ai_dataset_id) : "",
     description: m.description ?? "",
     input: m.input_features.join(", "),

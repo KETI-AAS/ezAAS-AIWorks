@@ -35,3 +35,9 @@ test("최신순: 날짜 큰 줄이 앞, 같은 날짜 · 날짜 없음은 들어
   const list = [real(1), real(3), real(2), real(4, { latest_version: null })]
   expect(ids(sortModels(list, "latest")).slice(0, 3)).toEqual(["reg-3", "reg-2", "reg-1"])
 })
+
+test("최신순은 진짜 줄의 시각(sortTime)까지 본다 — 같은 날 등록한 것도 늦은 것이 앞", () => {
+  const at = (id: string, iso: string) => ({ id, accuracy: NaN, sortTime: Date.parse(iso), versions: [{ version: "1", date: iso.slice(0, 10), author: "", changes: "" }] }) as never
+  const items = [at("reg-1", "2026-11-27T09:00:00Z"), at("reg-2", "2026-11-27T15:30:00Z"), at("reg-3", "2026-11-27T12:00:00Z")]
+  expect(sortModels(items, "latest").map((m: { id: string }) => m.id)).toEqual(["reg-2", "reg-3", "reg-1"])
+})

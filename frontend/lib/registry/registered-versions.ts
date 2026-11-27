@@ -21,6 +21,9 @@ export function registeredVersionsFromBody(body: unknown, limit: number = REGIST
     const v = (it as { ai_model_version_id?: unknown } | null)?.ai_model_version_id
     if (typeof v !== "number" || !Number.isInteger(v) || v < 1) return UNKNOWN_REGISTERED
     has.add(v)
+    // 학습으로 생긴 뒤 판은 등록 행이 따로 없고 모델의 등록을 쓴다 — 첫 판 행이 알린 뒤 판 번호도 「있음」 이다(0171).
+    const later = (it as { later_versions?: unknown }).later_versions
+    if (Array.isArray(later)) for (const l of later) if (typeof l === "number" && Number.isInteger(l) && l >= 1) has.add(l)
   }
   return { kind: "known", has, complete: items.length < limit }
 }
