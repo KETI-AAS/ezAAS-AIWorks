@@ -2,7 +2,7 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
 
-import { inferenceFieldsGap, type InferencePrefill } from "@/lib/aas/ai-submodel"
+import { inferenceFieldsGap, type InferenceGapField, type InferencePrefill } from "@/lib/aas/ai-submodel"
 import { formFromPrefill, lockedFields, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
 
 import { InferenceFields } from "./inference-fields"
@@ -150,3 +150,43 @@ function findByTestId(node: ReactNode, testId: string): ReactElement | null {
   }
   return findByTestId(props.children, testId)
 }
+
+describe("칸 아래 까닭 · aria (이 단계 추가)", () => {
+  const reason = "출력 이름은 ; 로 나눈 이름이어야 합니다(콜론 없이 · 이름마다 128자 이하 · 서로 다르게)."
+  const form: InferenceForm = { ...formFromPrefill(EMPTY), modality: "tabular", outputTarget: "label", outputNames: "label_final;label_final", problem: "regression" }
+  const withGap = (touched: InferenceGapField[]) =>
+    renderToStaticMarkup(createElement(InferenceFields, { form, prefill: EMPTY, gap: reason, gapField: "outputNames", touched: new Set(touched), classNameHints: [], onChange: () => {} }))
+
+  it("막힌 칸을 만졌으면 그 칸 아래에 까닭이 보이고 칸에 aria-invalid · aria-describedby 가 붙으며 아래 한 줄은 되풀이하지 않는다", () => {
+    const html = withGap(["outputNames"])
+    expect(html).toContain(`id="inference-names-error"`)
+    expect(html).toContain(reason)
+    const tag = tagOf(html, "inference-names")
+    expect(tag).toContain('aria-invalid="true"')
+    expect(tag).toContain('aria-describedby="inference-names-error"')
+    expect(html).not.toContain('data-testid="inference-gap"')
+    expect(html.split(reason).length - 1).toBe(1)
+  })
+
+  it("만지기 전에는 칸 아래 글 · aria 가 없고 아래 한 줄이 까닭을 보인다", () => {
+    const html = withGap([])
+    expect(html).not.toContain("inference-names-error")
+    expect(tagOf(html, "inference-names")).not.toContain('aria-invalid="true"')
+    expect(html).toContain('data-testid="inference-gap"')
+  })
+
+  it("막힌 칸이 아닌 칸은 만져도 까닭 · aria 가 없다", () => {
+    const html = withGap(["modality", "outputNames"])
+    expect(tagOf(html, "inference-modality")).not.toContain('aria-invalid="true"')
+    expect(html).not.toContain("inference-modality-error")
+  })
+
+  it("칸을 바꾸면 onTouch 로 그 칸 이름이 간다", () => {
+    const onTouch = vi.fn()
+    const onChange = vi.fn()
+    const input = findByTestId(InferenceFields({ form, prefill: EMPTY, gap: null, onTouch, classNameHints: [], onChange }), "inference-names")
+    ;(input!.props as { onChange: (e: unknown) => void }).onChange({ target: { value: "a:b" } })
+    expect(onTouch).toHaveBeenCalledWith("outputNames")
+    expect(onChange).toHaveBeenCalledWith({ ...form, outputNames: "a:b" })
+  })
+})

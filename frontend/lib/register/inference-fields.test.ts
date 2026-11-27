@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { InferencePrefill } from "@/lib/aas/ai-submodel"
-import { formFromPrefill, originLine, parseOutputNames, toInferenceBody } from "@/lib/register/inference-fields"
+import { extraInferenceReason, fieldReason, formFromPrefill, originLine, parseOutputNames, toInferenceBody } from "@/lib/register/inference-fields"
 
 const prefill: InferencePrefill = {
   modality: { value: "tabular", source: "aas", from: "Inputs / KindOfInput", raw: "tabular" },
@@ -51,5 +51,28 @@ describe("추론 세 칸의 값 · 출처", () => {
     expect(originLine({ current: "y", unchanged: false, from: null, raw: "긴 글" })).toBe("직접 입력")
     expect(originLine({ current: "", unchanged: false, from: null, raw: "가".repeat(70) })).toBe(`AAS 글: "${"가".repeat(60)}…" — AI 엔진이 읽을 수 없는 꼴이라 직접 고르세요`)
     expect(originLine({ current: "", unchanged: false, from: null, raw: null })).toBeNull()
+  })
+})
+
+describe("칸 아래 까닭(fieldReason)", () => {
+  const detail = { field: "outputNames", reason: "출력 이름 까닭" } as const
+  it("막힌 칸을 사람이 만졌을 때만 그 칸 아래에 글이 나온다", () => {
+    expect(fieldReason(detail, new Set(["outputNames"]), "outputNames")).toBe("출력 이름 까닭")
+    expect(fieldReason(detail, new Set(), "outputNames")).toBeNull()
+  })
+  it("다른 칸 · 막힘 없음이면 null", () => {
+    expect(fieldReason(detail, new Set(["outputNames", "modality"]), "modality")).toBeNull()
+    expect(fieldReason(null, new Set(["outputNames"]), "outputNames")).toBeNull()
+  })
+})
+
+describe("등록 까닭 줄 옆의 추론 까닭(extraInferenceReason)", () => {
+  it("파일 까닭이 먼저 걸리고 추론 칸도 막혀 있으면 추론 까닭을 따로 돌려준다", () => {
+    expect(extraInferenceReason({ ok: false, reason: "모델 파일은 .zip 만 등록할 수 있습니다." }, "출력 이름 까닭")).toBe("출력 이름 까닭")
+  })
+  it("까닭 줄이 이미 그 글이거나 · 추론 막힘이 없거나 · 문이 열려 있으면 null", () => {
+    expect(extraInferenceReason({ ok: false, reason: "출력 이름 까닭" }, "출력 이름 까닭")).toBeNull()
+    expect(extraInferenceReason({ ok: false, reason: "모델 파일은 .zip 만 등록할 수 있습니다." }, null)).toBeNull()
+    expect(extraInferenceReason({ ok: true }, null)).toBeNull()
   })
 })
