@@ -37,7 +37,24 @@ const CONTRACT_WORDS: Record<string, string> = {
   "train_contract.sync_failed": "맞추는 중 알 수 없는 오류가 났습니다",
 }
 
+// 올리기 검사(엔진 준비 잡) 실패 코드 — 엔진 prep/gates.py · failures.py 의 판정 코드(0171 다시 걸음 ④-2)
+const PREP_WORDS: Record<string, string> = {
+  "prep.scan_malicious": "검사에서 악성으로 판정했습니다",
+  "prep.scan_unreadable": "모델 파일을 끝까지 검사하지 못했습니다",
+  "prep.cannot_launch": "이 묶음은 띄울 수 없습니다",
+  "prep.build_failed": "모델이 쓰는 패키지를 설치하지 못했습니다",
+  "prep.trial_failed": "시험으로 띄워 보지 못했습니다",
+  "prep.opened_files_mismatch": "시험에서 연 파일이 올린 파일과 다릅니다",
+  "prep.output_mismatch": "예측 값이 묶음의 기준 출력과 다릅니다",
+  "prep.reference_missing": "맞대 볼 기준 출력이 묶음에 없습니다",
+  "prep.output_unverified": "예측 값을 기준 출력과 맞대어 확인하지 못했습니다",
+  "prep.gates_pending": "끝나지 않은 검사 단계가 있습니다",
+  "prep.agent_lost": "검사를 맡은 실행기가 답하지 않았습니다",
+}
+
 export const modalityWord = (code: string): string => labelIn(MODALITY_OPTIONS, code) ?? code
 export const problemWord = (code: string): string => labelIn(PROBLEM_OPTIONS, code) ?? code
 export const noteWord = (code: string): string => NOTE_WORDS[code] ?? code
 export const contractNoticeWord = (code: string): string => CONTRACT_WORDS[code] ?? code
+/** 아는 올리기 검사 실패 코드면 쉬운 말, 모르면 null(부르는 쪽이 엔진 글을 그대로 쓴다). */
+export const prepFailureWord = (code: string | null | undefined): string | null => (code ? PREP_WORDS[code] ?? null : null)

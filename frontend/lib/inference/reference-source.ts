@@ -21,8 +21,18 @@ function fromRows(inputs: InputField[], rows: unknown[]): SampleRows {
   return { rows: v.rows, note: note + cut, origin: "reference" }
 }
 
+// 등록 서비스가 저장소에 잠깐 못 닿았다(503 registration.store_unavailable · 재시도 표시)면 1초 뒤 한 번만 다시 읽는다.
+// 서비스의 빠른 범위 읽기는 일부러 다시 하지 않으므로(요청 스레드를 오래 잡지 않게) 화면 쪽에서 한 번(0171 다시 걸음 · 05:04).
+export const REFERENCE_RETRY_MS = 1000
+export const shouldRetryReference = (r: { kind: string; code?: string }): boolean =>
+  r.kind === "error" && r.code === "registration.store_unavailable"
+
 export async function loadReferenceRows(versionId: number, inputs: InputField[]): Promise<SampleRows> {
-  const r = await getReferenceInput(versionId)
+  let r = await getReferenceInput(versionId)
+  if (shouldRetryReference(r)) {
+    await new Promise((done) => setTimeout(done, REFERENCE_RETRY_MS))
+    r = await getReferenceInput(versionId)
+  }
   switch (r.kind) {
     case "ready":
       return fromRows(inputs, r.rows)

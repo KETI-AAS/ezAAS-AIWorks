@@ -1,6 +1,7 @@
 // 엔진 서빙 명세(입력 명세 + 모델 판 상태)를 화면의 입력 · 출력 계약으로 바꾼다. 순수 함수, 이름은 한 글자도 바꾸지 않는다.
 import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
 import { conflictRows } from "@/lib/de/conflict-text"
+import { prepFailureWord } from "@/lib/register/code-words"
 import { reviewNotice } from "@/lib/review/review-text"
 import { displayKindOf } from "../answer-shape"
 import type { ContractProblem, ContractResult, InputField, OutputField } from "../contract"
@@ -46,8 +47,14 @@ export function problemsFromVersion(view: ModelVersionStatus | null): ContractPr
       : NEEDS_REVIEW_REASON
     out.push({ path: "prepare", message: text })
   } else if (prepare && prepare.status === "failed") {
+    // 아는 실패 코드는 쉬운 말 + 코드(엔진 원문 「…했다」 대신) · 모르는 코드는 엔진 글 그대로
+    const code = codeOf(prepare.error)
+    const word = prepFailureWord(code)
     const detail = errorText(prepare.error)
-    out.push({ path: "prepare", message: `모델 올리기가 실패했다.${detail ? ` ${detail}` : ""}` })
+    out.push({
+      path: "prepare",
+      message: word ? `올리기 검사가 실패했습니다 — ${word}(${code})` : `모델 올리기가 실패했다.${detail ? ` ${detail}` : ""}`,
+    })
   }
   if (readiness && readiness.state !== "ready") {
     out.push({ path: "readiness", message: `판정 ${readiness.state} — 추론은 ready 만 받는다.` })
