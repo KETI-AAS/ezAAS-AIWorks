@@ -40,6 +40,7 @@ import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { getDataset, getTaskThumbnail, metricText, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { EngineConflictPanel } from "@/components/registry/engine-conflict-panel"
+import { ReprepareButton } from "@/components/registry/reprepare-panel"
 import { ReviewStatusLine } from "@/components/registry/review-status-line"
 import { detailPanelVersions } from "@/lib/registry/detail-versions"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
@@ -344,6 +345,8 @@ export function ModelDetail({
       />
 
       {panels && <ReviewStatusLine versionId={panels.reviewVersionId} />}
+
+      {real && selectedVersion && <ReprepareButton key={selectedVersion.versionId} versionId={selectedVersion.versionId} />}
 
       {registered && panels && (
         <EngineConflictPanel versionId={panels.conflictVersionId} savedOverrides={registered.overrides} versionNote={panels.conflictNote} />

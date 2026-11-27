@@ -1,0 +1,72 @@
+// 「다시 준비」 를 보일지의 판정과 글. 순수 함수만 본다.
+import { expect, test } from "vitest"
+
+import type { ModelVersionStatus } from "@/lib/de/client"
+import { canReprepare, isScanRejection, prepareFailureText, REPREPARE_LABEL, reprepareActivity } from "./reprepare"
+
+const view = (prepare: ModelVersionStatus["prepare"], over: Partial<ModelVersionStatus> = {}): ModelVersionStatus => ({
+  ai_model_version_id: 7,
+  prepare,
+  serving: { state: "off", desired_state: "off", changed_at: null },
+  ...over,
+})
+const failed = (code?: string, message?: string, extra: object = {}) =>
+  view({ job_id: 11, status: "failed", error: code ? { code, message } : null, ...extra })
+
+test("단추 이름은 「다시 준비」 다", () => {
+  expect(REPREPARE_LABEL).toBe("다시 준비")
+})
+
+test("실패한 올리기 검사(시험 띄우기 실패 · 환경 탓 시간 초과 · 코드 모름)는 단추가 난다", () => {
+  expect(canReprepare(failed("prep.trial_failed", "시험 띄우기가 실패했다"))).toBe(true)
+  expect(canReprepare(failed("prep.agent_lost"))).toBe(true)
+  expect(canReprepare(failed("prep.build_failed"))).toBe(true)
+  expect(canReprepare(failed())).toBe(true)
+})
+
+test("확인 필요(prep.needs_review)는 단추가 없다 — 관리자 승인 · 거절 길이 따로 있다", () => {
+  expect(canReprepare(failed("prep.needs_review", "사람이 본다"))).toBe(false)
+})
+
+test("관리자가 정한 확인 필요(review 가 있음)는 거절된 판이어도 단추가 없다", () => {
+  const rejected = failed("prep.needs_review", "…", {})
+  rejected.review = { decision: "rejected", by: 1, at: null, reason: "악성" }
+  expect(canReprepare(rejected)).toBe(false)
+  const odd = failed("prep.trial_failed")
+  odd.review = { decision: "approved", by: 1, at: null, reason: null }
+  expect(canReprepare(odd)).toBe(false)
+})
+
+test("검사가 거절한 실패(악성 · 끝까지 검사할 수 없음)는 단추가 없다", () => {
+  expect(canReprepare(failed("prep.scan_malicious"))).toBe(false)
+  expect(canReprepare(failed("prep.scan_unreadable"))).toBe(false)
+  expect(canReprepare(failed("prep.trial_failed", undefined, { scan_verdict: "malicious" }))).toBe(false)
+  expect(isScanRejection("prep.scan_malicious")).toBe(true)
+  expect(isScanRejection("prep.scan_unreadable")).toBe(true)
+  expect(isScanRejection("prep.trial_failed")).toBe(false)
+  expect(isScanRejection(null)).toBe(false)
+})
+
+test("끝나지 않았거나 성공했거나 잡이 없으면 단추가 없다", () => {
+  for (const status of ["queued", "running", "succeeded"]) expect(canReprepare(view({ job_id: 1, status, error: null }))).toBe(false)
+  expect(canReprepare(view(null))).toBe(false)
+  expect(canReprepare(null)).toBe(false)
+  expect(canReprepare(undefined)).toBe(false)
+})
+
+test("까닭 글은 엔진이 준 코드 · 글을 그대로 싣고, 없으면 한 줄만 남는다", () => {
+  expect(prepareFailureText(failed("prep.trial_failed", "시험 띄우기가 실패했다"))).toBe("올리기 검사가 실패했습니다. prep.trial_failed: 시험 띄우기가 실패했다")
+  expect(prepareFailureText(failed("prep.agent_lost"))).toBe("올리기 검사가 실패했습니다. prep.agent_lost")
+  expect(prepareFailureText(failed())).toBe("올리기 검사가 실패했습니다.")
+  expect(prepareFailureText(null)).toBe("올리기 검사가 실패했습니다.")
+})
+
+test("활동 줄은 등록 때의 올리기 검사 줄(엔진 잡 목록)과 같은 열쇠 · 제목 · 링크다", () => {
+  expect(reprepareActivity(7, 12)).toEqual({
+    id: "prep-12",
+    type: "prep",
+    status: "running",
+    title: "올리기 검사 · 버전 7 · 작업 12",
+    href: "/register/result/7",
+  })
+})

@@ -124,7 +124,7 @@ export const UNREGISTERED_JOB_TEXT = "등록되지 않은 모델의 작업"
 const WORD: Record<string, string> = { prep: "올리기 검사", train: "학습", inference: "추론" }
 
 // 한 줄 제목: 「종류 · 버전 N · 작업 M」 + 진행 중이면 대기 순번 · 처리한 줄. 엔진이 준 값만 쓴다.
-export function titleOfEngineJob(item: JobListItem): string {
+export function titleOfEngineJob(item: Pick<JobListItem, "kind" | "job_id" | "ai_model_version_id" | "status" | "queue_position" | "total" | "processed">): string {
   const parts = [WORD[item.kind] ?? item.kind]
   if (typeof item.ai_model_version_id === "number") parts.push(`버전 ${item.ai_model_version_id}`)
   parts.push(`작업 ${item.job_id}`)
