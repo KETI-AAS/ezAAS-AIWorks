@@ -6,6 +6,7 @@ import { NO_METRIC } from "@/lib/registry-data"
 import type { AasEnvironment, Submodel } from "@/lib/aas/aas-types"
 
 import { datasetEntryId, modelEntryId, pairEntryId } from "./catalog-ids"
+import { datasetNameText } from "./dataset-name"
 import { representativeVersionId } from "./model-links"
 import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairLine } from "./catalog-types"
 
@@ -114,7 +115,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     : d.version ? [{ version: d.version.version, date: dateOf(d.version.created_at), author: NONE, changes: NONE }] : []
   return {
     id,
-    name: d.name,
+    name: datasetNameText(d.name), // 화면에 보이는 이름만 바꾼다 — 「Null」 같은 빈 자리 글은 「이름 없음(AAS 값 …)」
     version: d.version?.version ?? NONE,
     description: d.description ?? d.source ?? "",
     createdAt: dateOf(d.created_at),

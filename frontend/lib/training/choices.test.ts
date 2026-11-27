@@ -57,3 +57,11 @@ it("데이터셋 줄은 엔진이 비운 칸을 「null」로 찍지 않고 빼�
     "이름 기록 없음 · 0행 · 번호 3",
   )
 })
+
+it("데이터셋 이름이 「Null」 같은 빈 자리 글이면 「이름 없음(AAS 값 Null)」 로 찍는다", () => {
+  const base: ReadyDatasetItem = {
+    ai_ready_dataset_id: 3, dataset_build_id: 9, name: "Null", version: "v1", format: "csv", record_count: 5, column_count: 2, size_bytes: 1, created_at: "2026-11-10T00:00:00Z",
+  }
+  expect(datasetLabel(base)).toBe("이름 없음(AAS 값 Null) · v1 · csv · 5행 · 번호 3")
+  expect(datasetLabel({ ...base, name: "nullable sensors" })).toBe("nullable sensors · v1 · csv · 5행 · 번호 3")
+})

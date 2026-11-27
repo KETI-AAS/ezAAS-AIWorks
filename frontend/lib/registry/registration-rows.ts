@@ -1,4 +1,5 @@
 // 순수 함수. 등록 행 → 화면 줄. 견본 형(Model · AssetPair · Dataset)에 맞추지 않는다 — 견본 칸(성능 · 썸네일)은 지어내지 않는다.
+import { datasetNameText } from "./dataset-name"
 import { deployHref } from "./model-links"
 import type { RegistrationRow } from "./registrations"
 
@@ -30,7 +31,7 @@ export function toModelLines(rows: RegistrationRow[]): UploadedModelLine[] {
     task: r.task_type,
     aasIdentifier: r.aas_identifier,
     aasVersion: r.aas_version_label,
-    datasetName: r.dataset.name,
+    datasetName: datasetNameText(r.dataset.name),
     datasetCurrentVersion: r.dataset.current_version,
     datasetUndecided: r.dataset.undecided,
     deployHref: deployHref(r.ai_model_version_id),
@@ -42,7 +43,7 @@ export function toPairLines(rows: RegistrationRow[]): PairLine[] {
   return rows.map((r) => ({
     pairNo: r.aas_composition_id,
     modelName: r.name,
-    datasetName: r.dataset.name,
+    datasetName: datasetNameText(r.dataset.name),
     datasetUndecided: r.dataset.undecided,
   }))
 }
@@ -58,7 +59,7 @@ export function toDatasetLines(rows: RegistrationRow[]): DatasetLine[] {
     }
     by.set(d.ai_dataset_id, {
       datasetId: d.ai_dataset_id,
-      name: d.name,
+      name: datasetNameText(d.name),
       productAasIdentifier: d.product_aas_identifier,
       currentVersion: d.current_version,
       undecided: d.undecided,
