@@ -15,6 +15,7 @@ import {
 import Link from "next/link"
 import { useMemo, useState } from "react"
 
+import { RecentModels } from "@/components/home/recent-models"
 import { PairCard } from "@/components/pairs/pair-card"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -42,6 +43,8 @@ import {
   models,
   taskTypes,
 } from "@/lib/registry-data"
+import { recentRegisteredModels } from "@/lib/registry/home-models"
+import type { CatalogModel } from "@/lib/registry/catalog-types"
 import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
 
 // 홈의 숫자 카드 · 추천 카드는 모두 예시 자료다. lib/visibility.ts 의 SHOW_SAMPLE_DATA 가 꺼진 동안은 그리지 않고 빈 상태 안내만 보인다.
@@ -75,7 +78,10 @@ const stats = [
   },
 ]
 
-export function HomeExplorer() {
+// registered: 등록 서비스 읽기 길의 진짜 모델 줄(서버 page 가 준다). 예시를 숨긴 판에서도 이것은 보인다 — 없을 때만 빈 글.
+export function HomeExplorer({ registered = [] }: { registered?: CatalogModel[] }) {
+  const recent = useMemo(() => recentRegisteredModels(registered), [registered])
+  const showRecent = homePairs.length === 0 && recent.length > 0
   const [query, setQuery] = useState("")
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([])
   const [selectedDataTypes, setSelectedDataTypes] = useState<string[]>([])
@@ -309,7 +315,7 @@ export function HomeExplorer() {
       <section className="flex flex-col gap-4" id={homePairs.length > 0 ? undefined : "results"}>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">
-            {hasFilters ? "검색 결과" : "추천 학습 조합"}
+            {showRecent ? "최근 등록한 모델" : hasFilters ? "검색 결과" : "추천 학습 조합"}
           </h2>
         </div>
 
@@ -324,6 +330,8 @@ export function HomeExplorer() {
               />
             ))}
           </div>
+        ) : showRecent ? (
+          <RecentModels lines={recent} />
         ) : homePairs.length === 0 ? (
           <Empty className="rounded-2xl border border-dashed border-border" data-testid="home-empty">
             <EmptyHeader>

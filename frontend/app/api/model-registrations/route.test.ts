@@ -28,6 +28,7 @@ test("브라우저의 X-Actor-User-Id 를 버리고 서버값을 붙이며 허�
       "X-Task-Type": "classification",
       "X-Python-Version": "3.12",
       "X-Inference-Fields": "%7B%22a%22%3A1%7D",
+      "X-Dataset-Title": "%EB%B2%A0%EC%96%B4%EB%A7%81",
       "X-Actor-User-Id": "999",
       Cookie: "s=1",
     },
@@ -45,6 +46,7 @@ test("브라우저의 X-Actor-User-Id 를 버리고 서버값을 붙이며 허�
   expect(h.get("x-python-version")).toBe("3.12")
   expect(h.get("x-inference-fields")).toBe("%7B%22a%22%3A1%7D")
   expect(h.get("x-file-name")).toBe("m.zip")
+  expect(h.get("x-dataset-title")).toBe("%EB%B2%A0%EC%96%B4%EB%A7%81")
   expect(h.get("cookie")).toBeNull()
   expect(init.duplex).toBe("half")
 })

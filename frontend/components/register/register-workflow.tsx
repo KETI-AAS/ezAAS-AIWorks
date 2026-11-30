@@ -631,7 +631,10 @@ export function RegisterWorkflow() {
     if (!hubKey) return
     setSubmitting(true)
     setRegError(null)
-    const input = toRegisterInput({ hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile, inferenceFields: toInferenceBody(inferForm, inferPrefill) })
+    const input = toRegisterInput({
+      hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile,
+      inferenceFields: toInferenceBody(inferForm, inferPrefill), datasetTitle: datasetInput.title,
+    })
     const name = modelInput.title.trim() || "모델"
     // 새로고침 · 탭 닫기는 요청을 끊는다(breaksOnLeave). 앱 안 이동은 요청을 끊지 않는다(stopsOnNavigate 없음 — 확인 대화는 보통 글).
     const r = await trackRequest({

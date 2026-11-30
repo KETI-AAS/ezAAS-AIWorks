@@ -1,5 +1,6 @@
 # AIDataset 서브모델 → 데이터셋 행 값. 순수 함수: 네트워크 · DB 를 모르고 입력 dict 를 고치지 않는다.
 # 못 찾거나 못 쓰면 None 과 알림 낱말을 돌려준다(register.read_aas 가 거절한다).
+import dataclasses
 import hashlib
 import json
 from dataclasses import dataclass
@@ -184,3 +185,21 @@ def extract(
         ),
         tuple(notes),
     )
+
+
+# AAS 의 데이터셋 Name 칸이 이 글(trim · 대소문자 무시)이면 값이 없는 것으로 본다 — 화면 lib/registry/dataset-name.ts PLACEHOLDERS 와 같은 목록.
+NAME_PLACEHOLDERS = frozenset({"null", "none", "nil", "undefined", "n/a", "na", "-", "--"})
+
+
+def aas_name_missing(name: str | None, product: str) -> bool:
+    """AAS 가 데이터셋 이름을 주지 않았나: 비었거나 · 빈 자리 글이거나 · extract 가 Name 대신 넣은 제품 주소 그대로."""
+    t = (name or "").strip()
+    return t == "" or t.lower() in NAME_PLACEHOLDERS or t == product
+
+
+def with_screen_title(rows: DatasetRows, title: str | None) -> DatasetRows:
+    """AAS 에 데이터셋 이름이 없을 때만 등록 2단계 제목을 이름으로(사람 11-30). 이름이 있거나 제목이 없으면 그대로. 입력은 고치지 않는다."""
+    t = (title or "").strip()
+    if not t or not aas_name_missing(rows.name, rows.product_aas_identifier):
+        return rows
+    return dataclasses.replace(rows, name=t)

@@ -15,6 +15,8 @@ export type HubItem = {
   submodel_count: number | null
   status: string | null
   deleted: boolean
+  /** 명판에 URIOfTheProduct 값이 없어 마지막 「등록」 에서 거절될 줄(서비스가 등록과 같은 찾기로 셈). 옛 응답에는 없다. */
+  product_uri_missing?: boolean
 }
 export type HubSync = {
   as_of: string | null

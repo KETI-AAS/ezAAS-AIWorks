@@ -40,6 +40,18 @@ describe("registerModel AASX 출처 머리글", () => {
     expect(raw).toMatch(/^[ -~]+$/)
     expect(JSON.parse(decodeURIComponent(raw))).toEqual(inferenceFields)
   })
+
+  it("2단계 데이터셋 제목은 UTF-8 퍼센트 인코딩한 X-Dataset-Title 로 · 비었으면 머리글이 없다(0172 ①)", async () => {
+    const calls = stubFetch()
+    await registerModel({ ...rest, hubInstanceKey: "501", datasetTitle: "  베어링 진동 데이터 " })
+    const raw = calls[0].headers["X-Dataset-Title"]
+    expect(raw).toMatch(/^[ -~]+$/)
+    expect(decodeURIComponent(raw)).toBe("베어링 진동 데이터")
+    await registerModel({ ...rest, hubInstanceKey: "501", datasetTitle: "   " })
+    await registerModel({ ...rest, hubInstanceKey: "501" })
+    expect(calls[1].headers).not.toHaveProperty("X-Dataset-Title")
+    expect(calls[2].headers).not.toHaveProperty("X-Dataset-Title")
+  })
 })
 
 describe("registerModel 오류 몸통", () => {

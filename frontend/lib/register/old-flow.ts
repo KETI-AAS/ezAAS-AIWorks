@@ -52,7 +52,10 @@ export function registerGate(i: GateInput): Gate {
 
 // 옛 칸의 값 → 진짜 요청 몸통.
 // AASX 출처는 허브 인스턴스 키(hubInstanceKey) 하나뿐.
-export function toRegisterInput(i: AasxSource & { title: string; task: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody }): RegisterInput {
+// datasetTitle 은 2단계 데이터셋 제목 — AAS 에 데이터셋 이름이 없을 때만 서비스가 저장 이름으로 쓴다(0172 ①).
+export function toRegisterInput(
+  i: AasxSource & { title: string; task: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string },
+): RegisterInput {
   const common = { modelName: i.title, taskType: i.task, pythonVersion: i.pythonVersion, bundle: i.bundle, inferenceFields: i.inferenceFields }
-  return { ...common, hubInstanceKey: i.hubInstanceKey }
+  return { ...common, hubInstanceKey: i.hubInstanceKey, ...(i.datasetTitle?.trim() ? { datasetTitle: i.datasetTitle } : {}) }
 }

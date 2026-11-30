@@ -307,15 +307,19 @@ def _prepare_summary(res: PrepareResult) -> tuple[dict | None, dict | None]:
 
 def register_model(
     deps: Deps, bundle: BundleInfo, *, actor_id: int, aasx_ref: AasxRef, name: str, task_type: str,
-    python_version: str | None, inference_fields: InferenceFields | None = None,
+    python_version: str | None, inference_fields: InferenceFields | None = None, dataset_title: str | None = None,
 ) -> dict:
-    """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DE 준비가 실패해도 행은 둔다."""
+    """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DE 준비가 실패해도 행은 둔다.
+    dataset_title(2단계 제목 · 선택)은 AAS 에 데이터셋 이름이 없을 때만 새 데이터셋의 이름이 된다(이미 있는 데이터셋 행은 그대로)."""
     with tempfile.TemporaryDirectory(prefix="registry-aasx-") as tmpdir:
         aasx_path, hub_counts = _fetch_aasx(deps, aasx_ref, tmpdir)
         aasx_digest, aasx_size = hash_file(aasx_path)
         aas = read_aas(deps, aasx_path)
         source = aasx_source_of(aasx_ref, hub_counts)
         columns = with_source_values(with_screen_values(aas.columns, python_version, inference_fields), source, aasx_digest, hub_counts)
+
+        # 화면값 → labeled(첨부가 준 타깃 · 클래스는 첨부가 이긴다) · AAS 에 데이터셋 이름이 없으면 2단계 제목
+        ds_rows = dataset.with_screen_title(with_dataset_screen_values(aas.dataset, inference_fields), dataset_title)
 
         _put_if_missing(deps, bundle.path, bundle.sha256, "application/zip")
         _put_if_missing(deps, aasx_path, aasx_digest, AASX_CONTENT_TYPE)
@@ -333,7 +337,7 @@ def register_model(
             aas_identifier=aas.shell_id,
             aas_version_label=aas.version_label,
             aas_json=aas.environment,
-            dataset=with_dataset_screen_values(aas.dataset, inference_fields),  # 화면값 → labeled(첨부가 준 타깃 · 클래스는 첨부가 이긴다)
+            dataset=ds_rows,
         )
     if aas.dataset_notes:
         log.info("데이터셋 알림: %s", ",".join(aas.dataset_notes))  # 낱말만
@@ -355,7 +359,8 @@ def register_model(
         "dataset": {
             "ai_dataset_id": ids.ai_dataset_id,
             "aid_version_id": ids.aid_version_id,
-            "name": aas.dataset.name,
+            # 새로 만든 데이터셋은 저장한 이름(2단계 제목일 수 있음) · 이미 있던 데이터셋은 그 행 이름을 바꾸지 않으므로 AAS 글 그대로(전과 같음)
+            "name": aas.dataset.name if ids.dataset_reused else ds_rows.name,
             "version": ids.aid_version_label,  # DB 에 적힌 판 이름(AAS 글 그대로, 같은 이름이 이미 있을 때만 ` (2)` 가 붙는다)
             "reused": ids.dataset_reused,
             "notes": aas.dataset_notes,
