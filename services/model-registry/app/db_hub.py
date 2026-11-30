@@ -48,13 +48,16 @@ ORDER BY hub_submodel_key
 
 # 목록 한 쪽 줄의 「제품 주소 없음」 표시 재료(카드 0172). 등록이 읽는 칸과 같은 자리 — 인스턴스 행의 aas_submodels_json 이 비어 있지 않으면 그것,
 # 아니면 서브모델 표의 submodel_json(get_environment_columns 와 같은 규칙). 읽기만.
+# 서브모델 표에서는 명판 줄(capa_submodel_type = 'AIMN')만 읽는다 — 목록 조건이 이미 AIMN 줄을 요구하고, 판정(nameplate.product_uri)은 명판만 본다.
+# 다 읽으면 한 쪽(20)에 서브모델 JSON 약 6 MB · 0.5 ~ 0.7 초, 명판만이면 약 3.4 MB · 0.16 ~ 0.33 초(사람 스택 PG 11-30 · 212 건 판정 25 그대로 ·
+# AIMN 아닌 줄 가운데 명판처럼 보이는 것 0).
 _PAGE_INSTANCE_SUBMODELS = """
 SELECT hub_instance_key, aas_submodels_json FROM hub_aas_instance
 WHERE hub_instance_key = ANY(%s) AND jsonb_typeof(aas_submodels_json) = 'array' AND jsonb_array_length(aas_submodels_json) > 0
 """
 _PAGE_TABLE_SUBMODELS = """
 SELECT hub_instance_key, submodel_json FROM hub_aas_instance_submodel
-WHERE hub_instance_key = ANY(%s) AND missing_since IS NULL AND submodel_json IS NOT NULL
+WHERE hub_instance_key = ANY(%s) AND missing_since IS NULL AND submodel_json IS NOT NULL AND capa_submodel_type = 'AIMN'
 ORDER BY hub_instance_key, hub_submodel_key
 """
 

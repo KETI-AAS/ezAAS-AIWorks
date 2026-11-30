@@ -82,3 +82,8 @@ def test_인스턴스_칸이_차_있으면_그것을_쓰고_비면_서브모델_
     out = db_hub._page_submodels(conn, [1, 2])
     assert out == {1: [sm_a], 2: [sm_b, {"idShort": "x"}]}  # 배열로 감싼 칸은 펴고, 객체 아닌 것은 버린다
     assert set(conn.sql) == {"SELECT"}
+
+
+def test_서브모델_표에서는_명판_줄만_읽는다():
+    # 한 쪽에 서브모델 JSON 을 다 읽으면 약 6 MB · 0.5 초 넘게 걸려서(11-30 실측) 명판(AIMN) 줄만 읽는다 — 판정은 명판만 본다
+    assert "capa_submodel_type = 'AIMN'" in db_hub._PAGE_TABLE_SUBMODELS
