@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import type { RegError } from "@/lib/register/client"
 import { getHubEnvironment, listHubInstances, type HubItem, type HubList } from "@/lib/register/hub-client"
-import { filterLine, itemMeta, syncLine } from "@/lib/register/hub-view"
+import { filterLine, isProductUriMissing, itemMeta, PRODUCT_URI_MISSING_TEXT, showDeletedToggle, syncLine } from "@/lib/register/hub-view"
 
 const PAGE = 20
 
@@ -25,7 +25,12 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
   const [list, setList] = useState<ListState>({ status: "loading" })
   const [busyKey, setBusyKey] = useState<number | null>(null)
   const [importError, setImportError] = useState<{ key: number; message: string } | null>(null)
+  const [showToggle, setShowToggle] = useState(false) // 주소에 ?all=1 이 있을 때만 「지워진 것도 보기」 를 그린다(검수용). 처음 그릴 때는 없다.
   const seq = useRef(0)
+
+  useEffect(() => {
+    setShowToggle(showDeletedToggle(window.location.search))
+  }, [])
 
   const load = useCallback(async () => {
     const mine = ++seq.current
@@ -99,17 +104,19 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
           <Search data-icon="inline-start" />
           찾기
         </Button>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={withDeleted}
-            onChange={(e) => {
-              setOffset(0)
-              setWithDeleted(e.target.checked)
-            }}
-          />
-          AAS 허브에서 지워진 것도 보기
-        </label>
+        {showToggle && (
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={withDeleted}
+              onChange={(e) => {
+                setOffset(0)
+                setWithDeleted(e.target.checked)
+              }}
+            />
+            AAS 허브에서 지워진 것도 보기
+          </label>
+        )}
       </form>
 
       {list.status === "loading" && (
@@ -179,8 +186,13 @@ function HubRow({
   onPick: () => void
 }) {
   const lacking = !(item.contains.includes("AID") && item.contains.includes("AIMN"))
+  const noProductUri = isProductUriMissing(item)
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4" data-testid="hub-row">
+    <div
+      className={`flex items-center gap-3 rounded-xl border border-border p-4 ${noProductUri ? "bg-muted/50 text-muted-foreground" : "bg-card"}`}
+      data-testid="hub-row"
+      data-product-uri-missing={noProductUri || undefined}
+    >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Boxes className="size-5" />
       </span>
@@ -193,6 +205,11 @@ function HubRow({
         {(item.status === "fail" || item.deleted) && (
           <span className="text-xs text-amber-700 dark:text-amber-300">
             {[item.status === "fail" ? "AAS 허브 상태: 실패" : null, item.deleted ? "AAS 허브에서 지워짐" : null].filter(Boolean).join(" · ")}
+          </span>
+        )}
+        {noProductUri && (
+          <span className="text-xs font-medium" data-testid="hub-row-unregistrable">
+            {PRODUCT_URI_MISSING_TEXT}
           </span>
         )}
         {lacking && (

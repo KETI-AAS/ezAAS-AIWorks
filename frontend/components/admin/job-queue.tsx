@@ -2,11 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import { ReviewPanel } from "@/components/admin/review-panel"
+import { useAdminReviews } from "@/components/admin/admin-reviews"
 import { Button } from "@/components/ui/button"
-import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
 import { useRegisteredVersions } from "@/components/jobs/use-registered-versions"
-import { useReviewQueue } from "@/hooks/use-review-queue"
 import {
   cancelInferenceJob,
   cancelTrainRun,
@@ -45,10 +43,9 @@ function failText(r: Exclude<DeResult<unknown>, { kind: "ok" }>): string {
 
 type Problem = { kind: "missing" } | { kind: "refresh" | "load"; text: string }
 
-// modelNames: 모델 판 번호 → 모델 이름(서버가 등록 서비스에서 읽어 준다). 모르는 판은 이름 칸에 「이름을 읽지 못함」.
-export function JobQueue({ modelNames = {} }: { modelNames?: Record<number, string> }) {
-  const { settleEngineJob } = useBackgroundJobs()
-  const reviews = useReviewQueue(settleEngineJob)
+// 「확인 필요」 패널은 관리 화면 맨 위로 옮겼다(components/admin/admin-reviews.tsx). 여기서는 그 읽기를 받아 표 줄의 상태만 맞춘다.
+export function JobQueue() {
+  const reviews = useAdminReviews() // 「확인 필요」 읽기는 관리 화면 맨 위 띠와 같은 것(AdminReviewsProvider)
   const [kind, setKind] = useState("")
   const [status, setStatus] = useState("")
   const [items, setItems] = useState<JobListItem[]>([])
@@ -191,8 +188,6 @@ export function JobQueue({ modelNames = {} }: { modelNames?: Record<number, stri
           </p>
         )}
       </div>
-
-      <ReviewPanel pending={reviews.pending} loaded={reviews.loaded} names={modelNames} decide={reviews} />
 
       <div className="overflow-x-auto p-5">
         {problem?.kind === "missing" ? (

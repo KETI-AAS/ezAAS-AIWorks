@@ -162,6 +162,8 @@ def _read_headers(request: Request) -> dict:
         "task_type": _text(request, "x-task-type", required=True),
         "python_version": python_version,
         "inference_fields": parse_header(request.headers.get("x-inference-fields")),  # 없으면 None(옛 호출)
+        # 등록 2단계 데이터셋 제목(선택 · X-Model-Name 과 같이 UTF-8 퍼센트 인코딩) — AAS 에 이름이 없을 때만 쓴다. 없으면 None(옛 호출)
+        "dataset_title": _text(request, "x-dataset-title", required=False) or None,
         "file_name": _text(request, "x-file-name", required=False, default="model.zip", pattern=_CTRL_PATH),
     }
 
@@ -391,7 +393,7 @@ async def get_hub_instances(request: Request, q: str = "", include_deleted: str 
     text = re.sub(_CTRL, "", q).strip()[:100]
     deps = get_deps()
     raw = await run_in_threadpool(deps.list_hub_instances, q=text, include_deleted=include_deleted == "true", limit=n, offset=skip)
-    return hub_view.list_body(raw, n, skip)
+    return hub_view.list_body(raw, n, skip, deps.nameplate_semantic_ids)
 
 
 @app.get("/hub-instances/{instance_key}/environment")

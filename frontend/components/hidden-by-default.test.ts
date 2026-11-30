@@ -2,10 +2,13 @@ import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
+import { modelItem } from "@/lib/registry/catalog-fixtures"
+
 // 「진짜만 보이고 죽은 단추는 숨김」(사람 11-25). 기본 판은 예시 카드 · 숫자 · 표와 눌러도 아무 일 없는 단추를 그리지 않고,
 // 표시값(lib/visibility.ts)을 켜면 그대로 되돌아온다. 값은 빌드 때 박히는 환경 변수라 모듈을 새로 불러와 본다.
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }))
 vi.mock("@/components/admin/job-queue", () => ({ JobQueue: () => createElement("section", { "data-stub": "job-queue" }) }))
+vi.mock("@/components/admin/admin-reviews", () => ({ AdminReviewPanel: () => createElement("section", { "data-stub": "review-panel" }) }))
 vi.mock("@/components/pairs/pair-card", () => ({ PairCard: () => createElement("div", { "data-stub": "pair-card" }) }))
 vi.mock("@/components/registry/aas-actions", () => ({ AasActions: () => createElement("span") }))
 
@@ -54,6 +57,21 @@ describe("홈", () => {
     expect(html).not.toContain("placeholder=")
   })
 
+  it("꺼진 판에 등록한 모델이 있으면: 최신순으로 보이고 빈 글은 없다 · 예시 숫자 카드는 그대로 숨는다", async () => {
+    const { home } = await load(false, false)
+    const at = (n: number, created: string) =>
+      modelItem({ ai_model_id: n, first_version_id: n, name: `등록모델${n}`, latest_version: { ai_model_version_id: n, version: "1.0", created_at: created } })
+    const registered = [at(1, "2026-11-01T00:00:00+00:00"), at(2, "2026-11-03T00:00:00+00:00"), at(3, "2026-11-02T00:00:00+00:00")]
+    const html = renderToStaticMarkup(createElement(home.HomeExplorer, { registered }))
+    expect(html).toContain('data-testid="home-recent-models"')
+    expect(html).not.toContain("보여 드릴 데이터셋 + 모델이 아직 없습니다")
+    expect(html.indexOf("등록모델2")).toBeGreaterThan(-1)
+    expect(html.indexOf("등록모델2")).toBeLessThan(html.indexOf("등록모델3"))
+    expect(html.indexOf("등록모델3")).toBeLessThan(html.indexOf("등록모델1"))
+    expect(html).not.toContain("제공 기관")
+    expect(html).not.toContain('data-stub="pair-card"')
+  })
+
   it("켠 판: 숫자 카드 다섯 · 추천 카드 · Task 필터가 돌아온다", async () => {
     const { home } = await load(true, false)
     const html = renderToStaticMarkup(createElement(home.HomeExplorer))
@@ -73,6 +91,14 @@ describe("관리", () => {
     expect(html).not.toContain("AAS Management")
     expect(html).not.toContain("Register AAS")
     expect(html).not.toContain("Pending Review")
+  })
+
+  it("확인 필요 띠는 관리 화면 첫 블록이고 작업 큐는 그 아래에 있다", async () => {
+    const { admin } = await load(false, false)
+    const html = renderToStaticMarkup(createElement(admin.AdminDashboard))
+    expect(html.indexOf('data-stub="review-panel"')).toBeGreaterThan(-1)
+    expect(html.indexOf('data-stub="review-panel"')).toBeLessThan(html.indexOf("<h1"))
+    expect(html.indexOf('data-stub="review-panel"')).toBeLessThan(html.indexOf('data-stub="job-queue"'))
   })
 
   it("예시만 켠 판: 표는 보이되 등록 · 필터 단추와 줄 단추는 여전히 숨는다", async () => {

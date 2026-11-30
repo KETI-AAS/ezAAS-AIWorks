@@ -46,6 +46,19 @@ ORDER BY hub_submodel_key
 """
 
 
+# 목록 한 쪽 줄의 「제품 주소 없음」 표시 재료(카드 0172). 등록이 읽는 칸과 같은 자리 — 인스턴스 행의 aas_submodels_json 이 비어 있지 않으면 그것,
+# 아니면 서브모델 표의 submodel_json(get_environment_columns 와 같은 규칙). 읽기만.
+_PAGE_INSTANCE_SUBMODELS = """
+SELECT hub_instance_key, aas_submodels_json FROM hub_aas_instance
+WHERE hub_instance_key = ANY(%s) AND jsonb_typeof(aas_submodels_json) = 'array' AND jsonb_array_length(aas_submodels_json) > 0
+"""
+_PAGE_TABLE_SUBMODELS = """
+SELECT hub_instance_key, submodel_json FROM hub_aas_instance_submodel
+WHERE hub_instance_key = ANY(%s) AND missing_since IS NULL AND submodel_json IS NOT NULL
+ORDER BY hub_instance_key, hub_submodel_key
+"""
+
+
 def _like(text: str) -> str:
     """ILIKE 패턴에서 % · _ · \\ 를 글자 그대로 찾게 막는다."""
     return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
@@ -93,9 +106,11 @@ def list_instances(db_url: str, *, q: str, include_deleted: bool, limit: int, of
             rows = conn.execute(_LIST_SELECT + where + order, [*params, limit, offset]).fetchall()
             keys = [r[0] for r in rows]
             contains = dict(conn.execute(_CONTAINS, (keys,)).fetchall()) if keys else {}
+            submodels = _page_submodels(conn, keys) if keys else {}
             sync = conn.execute(_SYNC).fetchone()
             newest = conn.execute("SELECT max(hub_updated_at) FROM hub_aas_instance").fetchone()[0]
-        return {"rows": rows, "total": total, "total_not_deleted": not_deleted, "contains": contains, "sync": sync, "newest_updated_at": newest}
+        return {"rows": rows, "total": total, "total_not_deleted": not_deleted, "contains": contains, "sync": sync, "newest_updated_at": newest,
+                "submodels": submodels}
 
     return _guard(_read)
 
@@ -105,6 +120,16 @@ def _unwrap(values) -> list[Any]:
     out: list[Any] = []
     for v in values:
         out.extend(x for x in (v if isinstance(v, list) else [v]) if isinstance(x, dict))
+    return out
+
+
+def _page_submodels(conn, keys: list[int]) -> dict[int, list[Any]]:
+    """목록 한 쪽 인스턴스마다 등록이 읽는 서브모델 객체 목록(인스턴스 칸 우선, 비면 서브모델 표). 쓰기 0."""
+    out: dict[int, list[Any]] = {k: v for k, v in conn.execute(_PAGE_INSTANCE_SUBMODELS, (keys,)).fetchall()}
+    table: dict[int, list[Any]] = {}
+    for key, value in conn.execute(_PAGE_TABLE_SUBMODELS, ([k for k in keys if k not in out],)).fetchall():
+        table.setdefault(key, []).append(value)
+    out.update({k: _unwrap(v) for k, v in table.items()})
     return out
 
 

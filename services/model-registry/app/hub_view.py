@@ -3,6 +3,8 @@
 from typing import Any
 
 from .aasx_pack import bind_environment
+from . import nameplate
+from .errors import RegistrationError
 from .register import environment_fields
 
 PLATFORM = "ezAAS Hub"  # △ 표에 플랫폼 칸이 없어 고정 글
@@ -12,7 +14,18 @@ def _iso(value: Any) -> str | None:
     return value.isoformat() if value is not None else None
 
 
-def list_item(row: tuple, contains: list[str] | None) -> dict[str, Any]:
+def product_uri_missing(submodels: Any, semantic_ids: tuple[str, ...] = ()) -> bool:
+    """등록이 마지막에 거절하는 「명판에 URIOfTheProduct 값 없음」(422 registration.product_uri_missing)인가. 등록과 같은 찾기 · 같은 semanticId 목록(nameplate.product_uri).
+    명판이 없거나 둘 이상이면 다른 까닭의 거절이라 여기서는 False."""
+    environment = {"submodels": submodels if isinstance(submodels, list) else []}
+    try:
+        nameplate.product_uri(environment, semantic_ids=semantic_ids)
+    except RegistrationError as exc:
+        return exc.code == "registration.product_uri_missing"
+    return False
+
+
+def list_item(row: tuple, contains: list[str] | None, product_missing: bool = False) -> dict[str, Any]:
     key, name, aas_identifier, aas_id_short, asset_id, updated_at, sub_count, status, deleted = row
     return {
         "instance_key": key,
@@ -26,6 +39,7 @@ def list_item(row: tuple, contains: list[str] | None) -> dict[str, Any]:
         "submodel_count": sub_count,
         "status": status,
         "deleted": deleted == "Y",
+        "product_uri_missing": product_missing,  # 등록 마지막에 거절될 줄(제품 주소 없음) — 고를 수는 있다
     }
 
 
@@ -46,9 +60,10 @@ def sync_view(sync: tuple | None, newest_updated_at: Any) -> dict[str, Any]:
     }
 
 
-def list_body(raw: dict[str, Any], limit: int, offset: int) -> dict[str, Any]:
+def list_body(raw: dict[str, Any], limit: int, offset: int, semantic_ids: tuple[str, ...] = ()) -> dict[str, Any]:
+    submodels = raw.get("submodels") or {}
     return {
-        "items": [list_item(r, raw["contains"].get(r[0])) for r in raw["rows"]],
+        "items": [list_item(r, raw["contains"].get(r[0]), product_uri_missing(submodels.get(r[0]), semantic_ids)) for r in raw["rows"]],
         "total": raw["total"], "total_not_deleted": raw["total_not_deleted"], "limit": limit, "offset": offset,
         "sync": sync_view(raw["sync"], raw["newest_updated_at"]),
     }

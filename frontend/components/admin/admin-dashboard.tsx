@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react"
 
+import { AdminReviewPanel } from "@/components/admin/admin-reviews"
 import { JobQueue } from "@/components/admin/job-queue"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -189,6 +190,9 @@ export function AdminDashboard({ modelNames }: { modelNames?: Record<number, str
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-8 md:py-10">
+      {/* 확인 필요 — 관리 화면 첫 블록: 승인 기다리는 판이 있으면 노랑 띠 · 없으면 한 줄로 접힘 */}
+      <AdminReviewPanel modelNames={modelNames} />
+
       {/* Header */}
       <div className="flex flex-col gap-1.5 pb-8">
         <div className="flex items-center gap-2">
@@ -240,7 +244,7 @@ export function AdminDashboard({ modelNames }: { modelNames?: Record<number, str
       </div>
       )}
 
-      <JobQueue modelNames={modelNames} />
+      <JobQueue />
 
       {/* AAS Management */}
       {SHOW_SAMPLE_DATA && (

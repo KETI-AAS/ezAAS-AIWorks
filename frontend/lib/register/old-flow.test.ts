@@ -75,6 +75,9 @@ describe("옛 등록 「등록」 켜는 조건", () => {
     const body = toRegisterInput({ hubInstanceKey: "501", title: "이름", task: "Classification", pythonVersion: "3.12", bundle, inferenceFields })
     expect(body).toEqual({ hubInstanceKey: "501", modelName: "이름", taskType: "Classification", pythonVersion: "3.12", bundle, inferenceFields })
     expect(body).not.toHaveProperty("aasxSha256")
+    expect(body).not.toHaveProperty("datasetTitle")
+    const titled = toRegisterInput({ hubInstanceKey: "501", title: "이름", task: "Classification", pythonVersion: "3.12", bundle, inferenceFields, datasetTitle: "2단계 제목" })
+    expect(titled.datasetTitle).toBe("2단계 제목")
   })
 })
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 
 import { AdminDashboard } from "@/components/admin/admin-dashboard"
+import { AdminReviewsProvider } from "@/components/admin/admin-reviews"
 import { versionNames } from "@/lib/registry/later-version"
 import { listRegistrations } from "@/lib/registry/registrations"
 
@@ -17,5 +18,10 @@ export default async function AdminPage() {
   const r = await listRegistrations()
   // 학습으로 생긴 뒤 판의 작업도 그 모델 이름으로 읽힌다(뒤 판 번호는 첫 판 행이 알려 준다).
   const modelNames: Record<number, string> = r.kind === "ok" ? versionNames(r.items) : {}
-  return <AdminDashboard modelNames={modelNames} />
+  // 「확인 필요」 읽기는 한 곳(Provider) — 맨 위 띠와 아래 작업 큐가 같이 쓴다.
+  return (
+    <AdminReviewsProvider>
+      <AdminDashboard modelNames={modelNames} />
+    </AdminReviewsProvider>
+  )
 }

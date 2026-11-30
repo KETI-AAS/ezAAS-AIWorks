@@ -40,3 +40,14 @@ export function itemMeta(i: HubItem): string {
   const parts = [i.platform, i.contains.length ? i.contains.map(containsLabel).join(" · ") : "정보 종류 없음", shortTime(i.updated_at)]
   return parts.join(" · ")
 }
+
+/** 1단계 줄 회색 표시 글. 고를 수는 있고, 마지막 「등록」 에서 서비스가 같은 까닭으로 거절한다. */
+export const PRODUCT_URI_MISSING_TEXT = "등록 불가 — 제품 주소 없음"
+
+/** 서비스가 제품 주소 없음으로 표시한 줄인가(옛 응답에는 칸이 없어 아니다). */
+export const isProductUriMissing = (i: Pick<HubItem, "product_uri_missing">): boolean => i.product_uri_missing === true
+
+/** 「AAS 허브에서 지워진 것도 보기」 체크는 검수용이다 — 주소에 `?all=1` 이 있을 때만 그린다(사람 11-30). search 는 location.search 꼴. */
+export function showDeletedToggle(search: string): boolean {
+  return new URLSearchParams(search).get("all") === "1"
+}

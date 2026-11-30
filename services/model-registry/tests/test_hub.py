@@ -26,7 +26,7 @@ def test_목록_한_줄이_9월_견본_칸에_맞게_담긴다():
     assert item == {
         "instance_key": 7, "name": "Delta Robot", "aas_identifier": "https://x/aas/1", "aas_id_short": "DeltaAAS",
         "asset_id": "https://x/asset/1", "platform": "ezAAS Hub", "updated_at": T.isoformat(),
-        "contains": ["AID", "AIMN"], "submodel_count": 4, "status": "success", "deleted": False,
+        "contains": ["AID", "AIMN"], "submodel_count": 4, "status": "success", "deleted": False, "product_uri_missing": False,
     }
 
 

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 
 import { checkEnvironment, checkList, type HubItem, type HubSync } from "@/lib/register/hub-client"
-import { filterLine, HUB_REGISTER_REASON, itemMeta, shortTime, syncLine } from "@/lib/register/hub-view"
+import { filterLine, HUB_REGISTER_REASON, isProductUriMissing, itemMeta, PRODUCT_URI_MISSING_TEXT, shortTime, showDeletedToggle, syncLine } from "@/lib/register/hub-view"
 
 const sync = (o: Partial<HubSync>): HubSync => ({
   as_of: "2026-11-13T05:40:17Z",
@@ -78,4 +78,22 @@ test("목록 위 한 줄: 숫자는 응답에서 — 기본 · 찾는 중 · 검
   expect(open).toContain("340")
   expect(open).toContain("335")
   expect(open).not.toContain("검증 성공")
+})
+
+test("제품 주소 없음 표시: 서비스가 true 로 준 줄만 · 칸이 없는 옛 응답은 표시하지 않고 글은 정해진 말", () => {
+  expect(isProductUriMissing({ ...item, product_uri_missing: true })).toBe(true)
+  expect(isProductUriMissing({ ...item, product_uri_missing: false })).toBe(false)
+  expect(isProductUriMissing(item)).toBe(false)
+  expect(PRODUCT_URI_MISSING_TEXT).toBe("등록 불가 — 제품 주소 없음")
+  expect(checkList({ items: [{ ...item, product_uri_missing: true }], total: 1, total_not_deleted: 1, sync: sync({}) })).toBeNull()
+})
+
+test("지워진 것도 보기 체크: 주소에 all=1 이 있을 때만 · 기본 주소 · 다른 값 · 비슷한 이름은 그리지 않는다", () => {
+  expect(showDeletedToggle("?all=1")).toBe(true)
+  expect(showDeletedToggle("?step=1&all=1")).toBe(true)
+  expect(showDeletedToggle("")).toBe(false)
+  expect(showDeletedToggle("?step=1")).toBe(false)
+  expect(showDeletedToggle("?all=0")).toBe(false)
+  expect(showDeletedToggle("?all=true")).toBe(false)
+  expect(showDeletedToggle("?overall=1")).toBe(false)
 })
