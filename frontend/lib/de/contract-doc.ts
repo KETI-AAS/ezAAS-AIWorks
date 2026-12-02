@@ -6,9 +6,23 @@
 //
 // DE_CONTRACT_DOC 를 주면 그 파일을 읽는다(엔진 가지의 새 계약을 미리 맞대 볼 때만).
 // DE_REPO 를 주면 그 엔진 리포에서 ref 를 찾는다(기본: git 공통 폴더 기준 D:\AAS-DeployEngine\repository).
+//
+// 읽기는 묶음 시작에 한 번이다(vitest.global-setup.ts 가 loadDeContract 를 불러 provide). 시험 파일은 readDeContract 로
+// 그 값을 받는다. 예전에는 시험 파일 넷이 저마다 git 을 두 번 띄워, PC 가 바쁠 때 따로 0.2초인 시험이 5초 상한을
+// 넘었다(train-contract 12.6초 · 19.2초 — 0127 증거 · 11-28 문 기록). 넘겨받은 값이 없으면(묶음 시작 읽기 실패 · 설정 밖) 그 자리에서 읽는다.
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import path from "node:path"
+
+import { inject } from "vitest"
+
+export type DeContract = { text: string; source: string }
+
+declare module "vitest" {
+  export interface ProvidedContext {
+    deContract: DeContract
+  }
+}
 
 const FRONTEND = path.resolve(__dirname, "../..")
 
@@ -28,8 +42,13 @@ function engineRepo(): string {
   return path.resolve(common, "../../AAS-DeployEngine/repository")
 }
 
-/** 계약 문서 본문. 어디서 읽었는지(`source`)도 돌려준다 — 실패 문구에 싣는다. */
-export function readDeContract(): { text: string; source: string } {
+/** 계약 문서 본문. 어디서 읽었는지(`source`)도 돌려준다 — 실패 문구에 싣는다. 묶음 시작에 읽어 둔 것을 먼저 쓴다. */
+export function readDeContract(): DeContract {
+  return inject("deContract") ?? loadDeContract()
+}
+
+/** 계약 문서를 지금 읽는다(git 두 번). 묶음 시작(vitest.global-setup.ts)에서 부른다. */
+export function loadDeContract(): DeContract {
   const doc = process.env.DE_CONTRACT_DOC
   if (doc) return { text: readFileSync(doc, "utf-8"), source: doc }
   const ref = deContractRef()

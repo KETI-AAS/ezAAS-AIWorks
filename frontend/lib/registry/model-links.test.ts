@@ -1,6 +1,6 @@
 // 0167: 모델 주소 reg-N 의 N 은 어디서나 모델 버전 번호. 모델로 가는 주소는 model-links 한 곳에서 만든다.
 // 못 보는 것: 화면에 실제로 어떻게 보이는지(끝 시험 e2e/model-version-address.spec.ts 가 본다).
-import { readdirSync, readFileSync, statSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { join, relative, sep } from "node:path"
 import { expect, test } from "vitest"
 
@@ -31,6 +31,32 @@ const twoVersions = (): CatalogModelDetail => ({
   pairs: [],
 })
 
+// 아래 두 「한 곳에만」 시험이 훑는 화면 소스(시험 파일 빼고). 화면 소스 네 폴더(app · components · lib · hooks)만 걷고
+// 두 시험이 한 목록을 같이 쓴다. 예전에는 frontend 전체(.next.* 빌드 사본 포함)를 시험마다 걸어, PC 가 바쁠 때
+// 따로 0.2초인 시험이 5초 상한을 넘었다(12-02 문 판 8.7초). 잡는 범위는 같다 — 예전에도 이 네 폴더 밖 파일은 셈에서 뺐다.
+const SCREEN_ROOTS = ["app", "components", "lib", "hooks"]
+let screenSourceList: { rel: string; full: string }[] | undefined
+function screenSources(): { rel: string; full: string }[] {
+  if (screenSourceList) return screenSourceList
+  const root = process.cwd()
+  const list: { rel: string; full: string }[] = []
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (["node_modules", ".next", "e2e", "test-results"].includes(entry.name)) continue
+        walk(full)
+        continue
+      }
+      if (!/\.(ts|tsx)$/.test(entry.name) || /\.(test|spec)\.tsx?$/.test(entry.name)) continue
+      list.push({ rel: relative(root, full).split(sep).join("/"), full })
+    }
+  }
+  for (const top of SCREEN_ROOTS) walk(join(root, top))
+  screenSourceList = list
+  return list
+}
+
 test("주소 함수: 버전 번호 → reg-N 상세 · 작업대, 줄 번호(견본 낱말 포함) → 같은 꼴", () => {
   expect([modelHref(22), deployHref(22)]).toEqual(["/models/reg-22", "/models/reg-22/deploy"])
   expect([modelEntryHref("reg-22"), deployEntryHref("reg-22")]).toEqual(["/models/reg-22", "/models/reg-22/deploy"])
@@ -49,23 +75,10 @@ test("학습 시작 주소: 버전 번호 → ?model=reg-N, 단추의 주소와 
 })
 
 test("학습 시작 주소의 model 인자 꼴은 model-links.ts 한 곳에만 있다", () => {
-  const root = process.cwd()
-  const found: string[] = []
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name)
-      if (statSync(full).isDirectory()) {
-        if (["node_modules", ".next", "e2e", "test-results"].includes(name)) continue
-        walk(full)
-        continue
-      }
-      if (!/\.(ts|tsx)$/.test(name) || /\.(test|spec)\.tsx?$/.test(name)) continue
-      const rel = relative(root, full).split(sep).join("/")
-      if (rel === "lib/registry/model-links.ts" || !/^(app|components|lib|hooks)\//.test(rel)) continue
-      if (/training\/start\?model=/.test(readFileSync(full, "utf8"))) found.push(rel)
-    }
-  }
-  walk(root)
+  const found = screenSources()
+    .filter(({ rel }) => rel !== "lib/registry/model-links.ts")
+    .filter(({ full }) => /training\/start\?model=/.test(readFileSync(full, "utf8")))
+    .map(({ rel }) => rel)
   expect(found).toEqual([])
 })
 
@@ -108,24 +121,9 @@ test("주소를 만드는 모든 길이 같은 함수의 결과다: 등록 목�
 // 새 곳이 주소를 손으로 짓지 못하게 한다: 화면 소스에 `/models/${…}` · `/models/reg-` 꼴 주소가 model-links.ts 밖에 없어야 한다.
 // (견본 자료의 저장 경로 문자열 `storagePath: "/models/…"` 는 주소가 아니라 파일 경로라 registry-data 는 뺀다.)
 test("주소 꼴 문자열은 model-links.ts 한 곳에만 있다", () => {
-  const root = process.cwd()
-  const found: string[] = []
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name)
-      if (statSync(full).isDirectory()) {
-        if (["node_modules", ".next", "e2e", "test-results"].includes(name)) continue
-        walk(full)
-        continue
-      }
-      if (!/\.(ts|tsx)$/.test(name) || /\.(test|spec)\.tsx?$/.test(name)) continue
-      const rel = relative(root, full).split(sep).join("/")
-      if (rel === "lib/registry/model-links.ts" || rel === "lib/registry-data.ts") continue
-      if (!/^(app|components|lib|hooks)\//.test(rel)) continue
-      const text = readFileSync(full, "utf8")
-      if (/[`"']\/models\/(\$\{|reg-)/.test(text)) found.push(rel)
-    }
-  }
-  walk(root)
+  const found = screenSources()
+    .filter(({ rel }) => rel !== "lib/registry/model-links.ts" && rel !== "lib/registry-data.ts")
+    .filter(({ full }) => /[`"']\/models\/(\$\{|reg-)/.test(readFileSync(full, "utf8")))
+    .map(({ rel }) => rel)
   expect(found).toEqual([])
 })

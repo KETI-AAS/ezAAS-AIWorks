@@ -8,6 +8,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    globalSetup: ["./vitest.global-setup.ts"],
     include: ["lib/**/*.test.ts", "hooks/**/*.test.ts", "app/**/*.test.ts", "components/**/*.test.ts"],
   },
 })
