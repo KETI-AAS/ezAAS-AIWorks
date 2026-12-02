@@ -30,6 +30,9 @@ def _convert(el: dict[str, Any], path: str, skipped: list[dict[str, str]]) -> tu
         return True, el.get("value")
     if mt == "MultiLanguageProperty":
         return True, {v["language"]: v["text"] for v in el.get("value") or []}
+    if mt == "Range":
+        # AAS 값 그대로(글 · 변환 없음). 없는 쪽 키는 만들지 않는다. 엔진 prep/ranges.py 는 min · max 가 둘 다 숫자일 때만 범위로 읽고 valueType 은 무시한다
+        return True, {k: el[k] for k in ("min", "max", "valueType") if el.get(k) not in (None, "")}
     if mt == "SubmodelElementCollection":
         out: dict[str, Any] = {}
         for child in el.get("value") or []:
