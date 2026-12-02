@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app import audit, db, main
 from app.logsetup import _JsonFormatter, current_request_id, request_id_var
 from app.request_id import RequestIdApp
+from tests import media
 from tests.test_inference_inputs import FakeStore, H, env  # noqa: F401  (env 는 픽스처)
 
 KEYS = ["ts", "level", "service", "logger", "trace_id", "job", "event", "msg"]
@@ -95,14 +96,14 @@ def test_올리기_길의_DB_부름까지_요청_ID가_따라가고_감사_한_�
     monkeypatch.setattr(db.psycopg, "connect", lambda *a, **kw: Conn())
     main._state["store"] = FakeStore()
     rid = str(uuid.uuid4())
-    r = TestClient(main.app).post("/inference-inputs", content=b"x" * 50, headers={**H, "X-Request-ID": rid})
+    r = TestClient(main.app).post("/inference-inputs", content=media.png(), headers={**H, "X-Request-ID": rid})
     assert r.status_code == 201 and r.headers["x-request-id"] == rid
     (insert_obj, insert_audit) = seen  # 같은 연결(트랜잭션)에서 행 → 감사 순서
     assert insert_obj[0] == "INSERT storage_object" and insert_audit[0] == "INSERT audit_log"
     assert insert_audit[2] == rid  # 스레드풀 안에서도 번호가 보인다
     actor, action, table, target, request_id, detail = insert_audit[1]
     assert (actor, action, table, target, request_id) == (42, "input.upload", "storage_object", 7, rid)
-    assert detail.obj == {"reused": False, "size_bytes": 50}  # 파일 이름 · 해시 없음
+    assert detail.obj == {"reused": False, "size_bytes": len(media.png())}  # 파일 이름 · 해시 없음
 
 
 def test_감사_detail은_허용_낱말만_받고_밖의_키_값은_ValueError():
