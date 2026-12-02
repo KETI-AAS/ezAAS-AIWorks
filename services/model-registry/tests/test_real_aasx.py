@@ -17,7 +17,9 @@ def test_real_aasx_finds_nameplate_and_dataset():
         pytest.fail("환경 변수 REGISTRY_TEST_AASX 이 없다 - real_aasx 표시 시험에 필요하다", pytrace=False)
     env = aasx.read_environment(path)["environment"]
     np_ids, ds_ids = _list("REGISTRY_NAMEPLATE_SEMANTIC_IDS"), _list("REGISTRY_DATASET_SEMANTIC_IDS")
-    assert nameplate.extract(env, semantic_ids=np_ids)["submodel_id"]
+    extracted = nameplate.extract(env, semantic_ids=np_ids)
+    assert extracted["submodel_id"]
+    assert not [s for s in extracted["skipped"] if s["modelType"] == "Range"]  # 명판 Range 는 옮겨지고 건너뜀에 안 남는다
     assert nameplate.product_uri(env, semantic_ids=np_ids)
     rows, notes = dataset.extract(env, semantic_ids=ds_ids)
     assert rows is not None, notes

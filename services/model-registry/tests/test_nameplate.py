@@ -54,11 +54,39 @@ def test_AINAMEPLATE_가_없으면_nameplate_missing(env):
 
 
 def test_지원하지_않는_요소는_빼고_경로와_함께_skipped_에_적는다():
-    rng = {"modelType": "Range", "idShort": "Limit", "valueType": "xs:int", "min": "1"}
-    env = _env(_coll("Details", [_prop("A", "1"), _coll("Sub", [rng])]))
+    blob = {"modelType": "Blob", "idShort": "Limit", "contentType": "text/plain", "value": "MQ=="}
+    env = _env(_coll("Details", [_prop("A", "1"), _coll("Sub", [blob])]))
     r = extract(env)
     assert r["columns"]["details"] == {"A": "1", "Sub": {}}
-    assert r["skipped"] == [{"path": "Details/Sub/Limit", "modelType": "Range"}]
+    assert r["skipped"] == [{"path": "Details/Sub/Limit", "modelType": "Blob"}]
+
+
+def _range(name, **kw):
+    return {"modelType": "Range", "idShort": name, "valueType": "xs:double", **kw}
+
+
+def test_Range_는_min_max_valueType_을_AAS_값_그대로_옮기고_건너뜀에_안_적는다():
+    inputs = _coll("Inputs", [
+        _range("Temp", min="0.5", max="10"),
+        _range("OnlyMin", min="1"),
+        _range("OnlyMax", max="9"),
+        _range("Empty"),
+        _coll("Dim", [_range("Nested", min="-1", max="1")]),
+        {"modelType": "SubmodelElementList", "idShort": "L", "value": [_range("A", min="2", max="3")]},
+    ])
+    env = _env(inputs)
+    before = copy.deepcopy(env)
+    r = extract(env)
+    assert env == before
+    assert r["skipped"] == []
+    assert r["columns"]["inputs"] == {
+        "Temp": {"min": "0.5", "max": "10", "valueType": "xs:double"},
+        "OnlyMin": {"min": "1", "valueType": "xs:double"},
+        "OnlyMax": {"max": "9", "valueType": "xs:double"},
+        "Empty": {"valueType": "xs:double"},
+        "Dim": {"Nested": {"min": "-1", "max": "1", "valueType": "xs:double"}},
+        "L": [{"min": "2", "max": "3", "valueType": "xs:double"}],
+    }
 
 
 def test_URIOfTheProduct_는_안쪽까지_찾고_없거나_비면_product_uri_missing():

@@ -316,7 +316,7 @@ uv run python -m app.sync_train_contracts --limit 200
 uv run pytest -q
 ```
 
-기본 실행은 단위만 돈다. `pg` · `de` · `real_aasx` 표시 시험은 `-m` 으로 고른다(`real_aasx` 는 `REGISTRY_TEST_AASX` 에 실제 묶음 AASX 경로, 필요하면 위 두 semanticId 변수를 셸에서 준다). 고른 시험에 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
+기본 실행은 단위만 돈다. `pg` · `de` · `real_aasx` · `engine_read` 표시 시험은 `-m` 으로 고른다(`real_aasx` 는 `REGISTRY_TEST_AASX` 에 실제 묶음 AASX 경로, 필요하면 위 두 semanticId 변수를 셸에서 준다). `engine_read` 는 `REGISTRY_ENGINE_PYTHON`(엔진 `.venv` 의 python) · `REGISTRY_ENGINE_SRC`(엔진 리포의 `src`)로 엔진이 옮긴 명판 Range 를 읽는지 본다(엔진은 읽기만). 고른 시험에 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
 
 ### 통합 시험
 
