@@ -62,7 +62,7 @@ def clean_name(raw: str | None) -> str:
 
 
 def _unsupported() -> JSONResponse:
-    return err(415, "input.unsupported_type", "받지 않는 파일 형식이다(이미지 · 소리 · CSV 만)")
+    return err(415, "input.unsupported_type", "받지 않는 파일 형식이다(이미지 · 소리 · CSV 만, CSV 는 UTF-8 이어야 한다)")
 
 
 @app.get("/health")
