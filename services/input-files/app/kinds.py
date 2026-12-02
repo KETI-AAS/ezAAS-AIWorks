@@ -25,7 +25,7 @@ WAV = Kind("wav", frozenset({"wav"}), "audio/wav")
 MP3 = Kind("mp3", frozenset({"mp3"}), "audio/mpeg")
 FLAC = Kind("flac", frozenset({"flac"}), "audio/flac")
 OGG = Kind("ogg", frozenset({"ogg"}), "audio/ogg")
-M4A = Kind("m4a", frozenset({"m4a"}), "audio/mp4")
+M4A = Kind("m4a", frozenset({"m4a"}), "audio/mp4")  # 상표 M4A 만. 화면 목록에 m4b 확장자가 없어 M4B 상표는 받지 않는다
 CSV = Kind("csv", frozenset({"csv"}), "text/csv")
 
 # 허용 목록은 이 상수 하나다.
@@ -72,6 +72,8 @@ def detect(head: bytes, ext: str, complete: bool) -> Kind | None:
     ext 는 CSV 에만 쓴다(첫 바이트가 없어 이름이 유일한 증거). complete 는 head 가 파일 전부인지.
     """
     h = head[:HEAD_BYTES]
+    if ext == "csv" and _is_text(h, complete):
+        return CSV  # 이름이 .csv 이고 글자로 풀리면 먼저 CSV 로 본다(첫 칸이 ID3 · GIF89a 인 CSV 가 다른 꼴로 오판되지 않게)
     if h.startswith(b"\x89PNG\r\n\x1a\n"):
         return PNG
     if h[:3] == b"\xff\xd8\xff":
@@ -90,12 +92,10 @@ def detect(head: bytes, ext: str, complete: bool) -> Kind | None:
         return FLAC
     if _is_ogg_audio(h):
         return OGG
-    if h[4:8] == b"ftyp" and h[8:12] in (b"M4A ", b"M4B "):
+    if h[4:8] == b"ftyp" and h[8:12] == b"M4A ":
         return M4A
     if _is_mp3(h):
         return MP3
-    if ext == "csv" and _is_text(h, complete):
-        return CSV
     return None
 
 

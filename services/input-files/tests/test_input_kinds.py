@@ -6,7 +6,8 @@ from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
-from app import main
+from app import db, main
+from app.db import upsert_input_object as real_upsert  # setup() 이 db.upsert_input_object 를 가짜로 바꾸기 전에 쥔다
 from app.kinds import HEAD_BYTES, detect
 from tests import media
 from tests.test_inference_inputs import FakeStore, env, setup  # noqa: F401  (env 는 픽스처)
@@ -27,6 +28,7 @@ def test_열한_꼴의_진짜_바이트는_201이고_저장_형식은_서버가_
         (media.wav(), "a.wav", "audio/wav"), (media.mp3_id3(), "a.mp3", "audio/mpeg"), (media.mp3_frame(), "a.mp3", "audio/mpeg"),
         (media.flac(), "a.flac", "audio/flac"), (media.ogg(), "a.ogg", "audio/ogg"), (media.m4a(), "a.m4a", "audio/mp4"),
         (media.csv_ko(), "표.csv", "text/csv"), (media.png(), None, "image/png"),
+        (b"ID3,\xea\xb0\x92\n1,2\n", "ID3.csv", "text/csv"),  # 첫 칸이 ID3 인 CSV 는 MP3 가 아니다
     ]
     for data, name, mime in cases:
         store = FakeStore()
@@ -36,6 +38,34 @@ def test_열한_꼴의_진짜_바이트는_201이고_저장_형식은_서버가_
         assert store.uploaded == [(f"sha256/{hashlib.sha256(data).hexdigest()}", data, mime)], name
         assert calls[0]["content_type"] == mime, name
         assert calls[0]["file_name"] == (name or "upload")
+    # 재사용 길(이미 있던 행): content_type 을 서버 값으로 맞추는 UPDATE 가 나간다. 새 행 길에서는 안 나간다.
+    for insert_row, reused in [(None, True), ((9,), False)]:
+        stmts = []
+
+        class Cur:
+            def __init__(self, row):
+                self.row = row
+
+            def fetchone(self):
+                return self.row
+
+        class Conn:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def execute(self, sql, params=(), _row=insert_row):
+                stmts.append((" ".join(sql.split()), params))
+                return Cur(_row if sql.lstrip().startswith("INSERT INTO storage_object") else (7,))
+
+        monkeypatch.setattr(db.psycopg, "connect", lambda *a, **kw: Conn())
+        got = real_upsert("postgresql://x", bucket="b", key="k", content_hash="h", size_bytes=1,
+                                     file_name="a.png", content_type="image/png", actor_id=42)
+        sets = [p for s, p in stmts if s.startswith("UPDATE storage_object SET content_type")]
+        assert got == ((7 if reused else 9), reused)
+        assert sets == ([("image/png", 7, "image/png")] if reused else [])
 
 
 def asgi_post(chunks, name):
@@ -86,13 +116,14 @@ def test_목록_밖은_415이고_저장소도_DB도_부르지_않는다(env, mon
         calls = setup(monkeypatch, store)
         r = post(data, name)
         assert r.status_code == 415 and r.json()["error"] == {
-            "code": "input.unsupported_type", "message": "받지 않는 파일 형식이다(이미지 · 소리 · CSV 만)", "retryable": False,
+            "code": "input.unsupported_type", "message": "받지 않는 파일 형식이다(이미지 · 소리 · CSV 만, CSV 는 UTF-8 이어야 한다)", "retryable": False,
         }, name
         assert store.uploaded == [] and store.touched == 0 and calls == [], name
 
 
 def test_이름의_확장자가_꼴과_다르면_415(env, monkeypatch):
-    for data, name in [(media.png(), "a.exe"), (media.wav(), "a.png"), (media.png(), "a.PNG.exe"), (media.csv_ko(), "a.png"), (media.png(), "a.csv")]:
+    for data, name in [(media.png(), "a.exe"), (media.wav(), "a.png"), (media.png(), "a.PNG.exe"), (media.csv_ko(), "a.png"), (media.png(), "a.csv"),
+                       (media.mp3_id3(), "a.csv"), (media.mp3_frame(), "a.csv"), ("이름,값\n".encode("cp949"), "a.csv")]:  # 진짜 MP3 · CP949 는 .csv 이름으로 통과 못 함
         store = FakeStore()
         calls = setup(monkeypatch, store)
         r = post(data, name)

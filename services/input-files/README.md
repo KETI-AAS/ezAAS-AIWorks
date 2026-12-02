@@ -40,8 +40,8 @@
 | MP3 | mp3 | audio/mpeg | `ID3`, 또는 프레임 동기(`FF Ex/Fx`, 층 · 비트율 · 표본율 칸이 예약값 아님) |
 | FLAC | flac | audio/flac | `fLaC` |
 | OGG | ogg | audio/ogg | `OggS` + 첫 쪽 코덱 이름(vorbis · opus · flac · speex) |
-| M4A | m4a | audio/mp4 | 4~7 번째 `ftyp` + 상표 `M4A ` · `M4B ` |
-| CSV | csv | text/csv | 첫 바이트 없음. NUL 없음 + UTF-8(BOM 허용, 앞 4096 바이트 끝에서 글자가 잘려도 통과) |
+| M4A | m4a | audio/mp4 | 4~7 번째 `ftyp` + 상표 `M4A `(화면 목록에 m4b 확장자가 없어 M4B 상표는 받지 않는다) |
+| CSV | csv | text/csv | 첫 바이트 없음. 이름이 `.csv` 이고 NUL 없음 + UTF-8(BOM 허용, 앞 4096 바이트 끝에서 글자가 잘려도 통과)이면 **먼저** CSV 로 본다(첫 칸이 `ID3` 인 CSV 가 MP3 로 오판되지 않게). 진짜 MP3 · PNG 는 NUL 이나 UTF-8 실패로 CSV 가 못 된다. CP949 CSV 는 거절 |
 
 **가려지지 않는 것(알고 받아들인 한계).** 첫 바이트 검사가 말하는 것은 「그 꼴로 시작한다」까지다. 안전하다는 보증이 아니고 해독은 엔진의 모델 컨테이너가 한다.
 - 머리만 맞고 뒤가 깨진 파일. 안쪽 코덱(압축 WAV 인지 등)도 안 본다.
