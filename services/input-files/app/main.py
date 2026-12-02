@@ -92,22 +92,29 @@ async def post_inference_inputs(request: Request):
         head = bytearray()
         kind = None
         decided = False
+        rejected = False
         with os.fdopen(fd, "wb") as f:
             async for chunk in request.stream():
                 total += len(chunk)
                 if total > s.max_bytes:
                     return err(413, "input.too_large", "파일이 너무 크다")
+                if rejected:
+                    continue  # 거절이 정해졌다. 남은 본문은 쓰지도 해시를 세지도 않고 읽어 버린다(상한까지)
                 if not decided:
                     head += chunk[: HEAD_BYTES - len(head)]
                     if len(head) >= HEAD_BYTES:
                         decided = True
                         kind = detect(bytes(head), ext, complete=False)
                         if kind is None or not name_matches(kind, ext):
-                            return _unsupported()
+                            # 일찍 답하면 브라우저 → 중계가 아직 본문을 보내는 중이라 연결이 끊겨 415 가 닿지 않는다(리뷰 실측).
+                            rejected = True
+                            continue
                 h.update(chunk)
                 f.write(chunk)
         if total == 0:
             return err(400, "input.empty", "빈 파일이다")
+        if rejected:
+            return _unsupported()
         if not decided:  # 본문이 앞 4096 바이트 안에서 끝났다
             kind = detect(bytes(head), ext, complete=True)
             if kind is None or not name_matches(kind, ext):

@@ -1,4 +1,6 @@
+import asyncio
 import hashlib
+import os
 from pathlib import Path
 from urllib.parse import quote
 
@@ -34,6 +36,30 @@ def test_열한_꼴의_진짜_바이트는_201이고_저장_형식은_서버가_
         assert store.uploaded == [(f"sha256/{hashlib.sha256(data).hexdigest()}", data, mime)], name
         assert calls[0]["content_type"] == mime, name
         assert calls[0]["file_name"] == (name or "upload")
+
+
+def asgi_post(chunks, name):
+    """TestClient 가 못 보는 것을 보려고 앱을 직접 부른다: 앱이 receive 를 몇 번 불렀나."""
+    recv = {"n": 0}
+    sent = []
+
+    async def receive():
+        i = recv["n"]
+        recv["n"] += 1
+        if i < len(chunks):
+            return {"type": "http.request", "body": chunks[i], "more_body": i < len(chunks) - 1}
+        return {"type": "http.disconnect"}
+
+    async def send(m):
+        sent.append(m)
+
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http",
+             "path": "/inference-inputs", "raw_path": b"/inference-inputs", "query_string": b"", "root_path": "",
+             "headers": [(b"x-actor-user-id", b"42"), (b"x-file-name", quote(name).encode())],
+             "client": ("127.0.0.1", 1), "server": ("test", 80)}
+    asyncio.run(main.app(scope, receive, send))
+    status = next(m["status"] for m in sent if m["type"] == "http.response.start")
+    return status, recv["n"]
 
 
 def test_견본_파일은_그대로_올라간다(env, monkeypatch):
@@ -85,6 +111,14 @@ def test_순서_빈_파일_400_상한_413_뒤에_415이고_4096바이트_경계�
     assert post(b"", "a.png").json()["error"]["code"] == "input.empty"
     assert post(b"y" * 100001, "a.png").json()["error"]["code"] == "input.too_large"  # 선언 크기가 먼저
     assert post(b"MZ" + b"y" * 9000, "a.png").status_code == 415 and calls == []
+    # 거절된 큰 본문도 끝까지 읽어 버린 뒤 415(일찍 답하면 브라우저 → 중계가 연결 끊김으로 본다). 임시 파일에는 4096 바이트를 넘게 안 쌓인다.
+    kept, real_unlink = [], os.unlink
+    monkeypatch.setattr(main.os, "unlink", lambda path: (kept.append(os.path.getsize(path)), real_unlink(path))[1])
+    chunks = [b"MZ" + b"y" * 3998] + [b"y" * 4000] * 19  # 80,000 바이트, 상한 안
+    status, receives = asgi_post(chunks, "a.png")
+    assert status == 415 and receives >= len(chunks) and kept and max(kept) <= HEAD_BYTES and calls == []
+    status, receives = asgi_post([b"MZ" + b"y" * 3998] + [b"y" * 4000] * 29, "a.png")  # 상한(100,000)을 넘기면 읽다가 413
+    assert status == 413 and receives < 31
     ok = media.png() + b"\x00" * 6000  # 앞 4096 바이트에서 판정(끝까지 가면 판정이 끝에서 일어난 것)
     assert post(ok, "a.png").status_code == 201 and calls[-1]["content_type"] == "image/png" and store.uploaded == []
     # 한글 CSV 의 글자가 4096 바이트 경계에서 잘려도 통과, 경계 뒤가 깨진 UTF-8 이면 거절(경계 안이면 즉시)
