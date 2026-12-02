@@ -8,13 +8,15 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.settings import MissingSetting, load_settings
+from tests import media
 
 
 class FakeStore:
     def __init__(self, present=False, down=False):
-        self.present, self.down, self.uploaded = present, down, []
+        self.present, self.down, self.uploaded, self.touched = present, down, [], 0
 
     def exists(self, key):
+        self.touched += 1
         if self.down:
             raise EndpointConnectionError(endpoint_url="http://x")
         return self.present
@@ -53,12 +55,12 @@ H = {"X-Actor-User-Id": "42", "Content-Type": "image/png", "X-File-Name": "%EA%B
 
 
 def test_성공은_해시키로_올리고_행에_실제_값을_넘긴다(env, monkeypatch):
-    store, data = FakeStore(), b"x" * 50
+    store, data = FakeStore(), media.png()
     calls = setup(monkeypatch, store)
     r = TestClient(main.app).post("/inference-inputs", content=data, headers=H)
     d = hashlib.sha256(data).hexdigest()
     assert r.status_code == 201
-    assert r.json() == {"storage_object_id": 7, "content_hash": d, "size_bytes": 50, "reused": False}
+    assert r.json() == {"storage_object_id": 7, "content_hash": d, "size_bytes": len(data), "reused": False}
     assert store.uploaded == [(f"sha256/{d}", data, "image/png")]
     assert calls[0]["file_name"] == "가..a.png" and calls[0]["actor_id"] == 42
     assert calls[0]["key"] == f"sha256/{d}" and calls[0]["bucket"] == "aas-inputs"
@@ -67,7 +69,7 @@ def test_성공은_해시키로_올리고_행에_실제_값을_넘긴다(env, mo
 def test_객체가_이미_있으면_다시_올리지_않는다(env, monkeypatch):
     store = FakeStore(present=True)
     setup(monkeypatch, store)
-    r = TestClient(main.app).post("/inference-inputs", content=b"abc", headers=H)
+    r = TestClient(main.app).post("/inference-inputs", content=media.png(), headers=H)
     assert r.status_code == 201 and store.uploaded == []
 
 
@@ -106,7 +108,7 @@ def test_사용자_번호가_틀리면_400(env, monkeypatch):
 
 def test_저장소가_죽으면_503이고_행을_쓰지_않는다(env, monkeypatch):
     calls = setup(monkeypatch, FakeStore(down=True))
-    r = TestClient(main.app).post("/inference-inputs", content=b"a", headers=H)
+    r = TestClient(main.app).post("/inference-inputs", content=media.png(), headers=H)
     assert r.status_code == 503 and r.headers["retry-after"] == "5"
     assert r.json()["error"] == {"code": "input.store_unavailable", "message": "객체 저장소에 닿지 못했다", "retryable": True}
     assert calls == []
@@ -114,7 +116,7 @@ def test_저장소가_죽으면_503이고_행을_쓰지_않는다(env, monkeypat
 
 def test_DB가_죽으면_503이고_연결_문자열을_내지_않는다(env, monkeypatch):
     setup(monkeypatch, FakeStore(), db_down=True)
-    r = TestClient(main.app).post("/inference-inputs", content=b"a", headers=H)
+    r = TestClient(main.app).post("/inference-inputs", content=media.png(), headers=H)
     assert r.status_code == 503 and r.json()["error"]["code"] == "input.db_unavailable"
     assert "secret" not in r.text
 

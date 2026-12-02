@@ -1,4 +1,4 @@
-# GET /health · POST /inference-inputs. 본문은 파일 그대로, 디스크로 흘려 해시를 센다.
+# GET /health · POST /inference-inputs. 본문은 파일 그대로, 디스크로 흘려 해시를 센다. 꼴은 앞 4096 바이트로 가린다.
 import hashlib
 import logging
 import os
@@ -14,6 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from . import db
+from .kinds import HEAD_BYTES, detect, ext_of, name_matches
 from .logsetup import setup_logging
 from .request_id import RequestIdApp
 from .settings import Settings, load_settings
@@ -60,6 +61,10 @@ def clean_name(raw: str | None) -> str:
     return name[:255] or "upload"
 
 
+def _unsupported() -> JSONResponse:
+    return err(415, "input.unsupported_type", "받지 않는 파일 형식이다(이미지 · 소리 · CSV 만)")
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "input-files"}
@@ -72,8 +77,9 @@ async def post_inference_inputs(request: Request):
     if not actor_raw.isdigit() or int(actor_raw) <= 0:
         return err(400, "input.bad_actor", "사용자 정보가 올바르지 않다")
     actor = int(actor_raw)
-    ctype = request.headers.get("content-type") or "application/octet-stream"
+    # 보낸 쪽 content-type 은 읽지 않는다. 저장하는 값은 내용에서 알아낸 꼴의 값이다.
     name = clean_name(request.headers.get("x-file-name"))
+    ext = ext_of(name)
 
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > s.max_bytes:
@@ -83,15 +89,30 @@ async def post_inference_inputs(request: Request):
     try:
         h = hashlib.sha256()
         total = 0
+        head = bytearray()
+        kind = None
+        decided = False
         with os.fdopen(fd, "wb") as f:
             async for chunk in request.stream():
                 total += len(chunk)
                 if total > s.max_bytes:
                     return err(413, "input.too_large", "파일이 너무 크다")
+                if not decided:
+                    head += chunk[: HEAD_BYTES - len(head)]
+                    if len(head) >= HEAD_BYTES:
+                        decided = True
+                        kind = detect(bytes(head), ext, complete=False)
+                        if kind is None or not name_matches(kind, ext):
+                            return _unsupported()
                 h.update(chunk)
                 f.write(chunk)
         if total == 0:
             return err(400, "input.empty", "빈 파일이다")
+        if not decided:  # 본문이 앞 4096 바이트 안에서 끝났다
+            kind = detect(bytes(head), ext, complete=True)
+            if kind is None or not name_matches(kind, ext):
+                return _unsupported()
+        ctype = kind.mime
 
         digest = h.hexdigest()
         key = f"sha256/{digest}"

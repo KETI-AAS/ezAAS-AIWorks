@@ -45,5 +45,11 @@ def upsert_input_object(
             " WHERE storage_object_id=%s AND purged_at IS NOT NULL",
             (row[0],),
         )
+        # 옛 행에는 보낸 쪽이 적은 값이 남아 있을 수 있다. 같은 바이트는 서버 값이 늘 같으므로 다를 때만 맞춘다.
+        conn.execute(
+            "UPDATE storage_object SET content_type=%s"
+            " WHERE storage_object_id=%s AND content_type IS DISTINCT FROM %s",
+            (content_type, row[0], content_type),
+        )
         _audit(conn, actor_id, row[0], reused=True, size_bytes=size_bytes)
         return row[0], True
