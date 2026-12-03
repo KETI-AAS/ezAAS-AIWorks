@@ -13,6 +13,7 @@ import {
   guardStateOf,
   guardStep,
   isGuardState,
+  keptState,
   leavePrompt,
   navigatePrompt,
   newPair,
@@ -31,6 +32,25 @@ import {
 //    뒤로 가기가 그 아래로 내려오면 대화를 연다. 「이동」 은 진짜 한 칸 더 뒤로, 「머무르기」 는 한 칸 앞으로 지킴 칸에 다시 선다.
 //    지킴이 끝나도 역사를 움직이지 않는다(그때 떠나던 이동이 끊긴다) — 남은 지킴 칸은 사람이 지나갈 때 건너뛴다.
 //    어느 칸에 있고 무엇을 할지는 lib/jobs/leave-guard.ts 의 순수 함수가 정한다(여기는 역사 호출만).
+// 같은 칸을 다시 쓰는 일(router.refresh 등)은 모두 history.replaceState 를 지난다 — 한 자리에서 지킴 · 바탕 표시를 지키려고 전역 함수를 감싼다.
+// 창마다 한 번만 감싸고 되돌리지 않는다: Next(16.2.6)도 같은 함수를 감싸므로, 되돌리면 그 사이에 겹친 것을 덮을 수 있다.
+function keepMarksOnReplace() {
+  const w = window as unknown as { __leaveKeepsMarks?: boolean }
+  if (w.__leaveKeepsMarks) return
+  const original = window.history.replaceState
+  window.history.replaceState = function replaceState(this: History, ...args: Parameters<History["replaceState"]>) {
+    let passed = args
+    try {
+      const kept = keptState(window.history.state, args[0], args[2], window.location.href)
+      if (kept !== args[0]) passed = [kept, args[1], args[2]]
+    } catch {
+      // 우리 계산이 틀려도 원래 호출은 그대로 한다.
+    }
+    return original.apply(this, passed)
+  }
+  w.__leaveKeepsMarks = true
+}
+
 export function LeaveGuard() {
   const { jobs } = useBackgroundJobs()
   const router = useRouter()
@@ -60,6 +80,7 @@ export function LeaveGuard() {
 
   // 새로고침 뒤 지킴 칸에 서 있으면 그 칸을 우리 것으로 이어받는다. 저장해 둔 일이 살아나기 전(guarding 꺼짐)에도 그대로 둔다.
   useEffect(() => {
+    keepMarksOnReplace()
     hereRef.current = window.history.state
     if (isGuardState(window.history.state)) {
       armedRef.current = true
