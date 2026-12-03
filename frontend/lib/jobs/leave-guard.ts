@@ -87,10 +87,14 @@ export function pathOf(href: string): string {
 // 뒤로 가기가 그 아래 칸으로 내려오면 앱 안 이동과 같은 확인 대화를 연다. 칸을 쌓고 치우는 결정은 모두 아래 순수 함수가 한다.
 //  - 머무르기: 한 칸 앞으로(history.go(1)) 다시 지킴 칸에 선다 — 칸을 새로 쌓지 않는다.
 //  - 이동: 한 칸 더 뒤로(history.go(-1)) — 진짜 뒤로 간다.
-//  - 지킴이 끝났는데 지킴 칸에 서 있으면 한 칸 뒤로 물러 서서 「뒤로 두 번」 이 필요하지 않게 한다.
+//  - 지킴이 끝나도 지킴 칸을 스스로 치우지 않는다 — 치우는 history.go(-1) 은 그때 떠나던 이동을 끊는다. 칸은 두고, 사람이 뒤로 · 앞으로 가다
+//    그 칸에 닿거나 그 칸에서 내려올 때 한 칸 더 가서 건너뛴다(「뒤로 두 번」 이 필요하지 않다).
+//  - 지킴 칸 바로 아래 칸에는 바탕 표시를 둔다. 두 표시의 값은 같은 짝 번호다 — 화면 둘에서 쌓으면 쌍이 둘이 되므로,
+//    「내 지킴 칸에서 내려왔다」 · 「내 바탕에서 올라왔다」 는 번호가 같을 때만 참이다(다른 쌍의 바탕은 아래가 아니라 위에 있을 수 있다).
 // Next 앱 라우터는 popstate 에서 history.state 의 __NA 가 없는 칸을 만나면 문서를 다시 읽는다 — 그래서 지킴 칸의 state 는 지금 state 를 그대로 복사해 표시만 더한다.
 
 const GUARD_MARK = "__leaveGuard"
+const BASE_MARK = "__leaveBase"
 
 type HistoryState = Record<string, unknown> | null | undefined
 
@@ -99,21 +103,60 @@ export function canArmGuard(state: HistoryState): boolean {
   return !!state && typeof state === "object" && state.__NA === true
 }
 
-/** 지금 state 에 지킴 표시를 더한 새 state(원래 값은 그대로 복사). */
-export function guardStateOf(state: HistoryState): Record<string, unknown> {
-  return { ...(state && typeof state === "object" ? state : {}), [GUARD_MARK]: true }
+const copyWithoutMarks = (state: HistoryState): Record<string, unknown> => {
+  const copy: Record<string, unknown> = { ...(state && typeof state === "object" ? state : {}) }
+  delete copy[GUARD_MARK]
+  delete copy[BASE_MARK]
+  return copy
+}
+
+/** 새 짝 번호. 새로고침 뒤에도 겹치지 않고, 나중에 쌓은 쌍(역사에서 위)이 더 크다 — 쌓기는 위의 칸을 버리고 올리기 때문이다. */
+export function newPair(): number {
+  return Date.now() + Math.random()
+}
+
+const pairIn = (state: HistoryState, mark: string): number | null => {
+  const value = state && typeof state === "object" ? state[mark] : undefined
+  return typeof value === "number" ? value : null
+}
+
+/** 지금 state 에 지킴 표시(짝 번호)를 더한 새 state(원래 값은 그대로 복사). */
+export function guardStateOf(state: HistoryState, pair: number = newPair()): Record<string, unknown> {
+  return { ...copyWithoutMarks(state), [GUARD_MARK]: pair }
+}
+
+/** 지킴 칸 바로 아래 칸의 state: 지금 state 에 바탕 표시(같은 짝 번호)를 더한다. */
+export function baseStateOf(state: HistoryState, pair: number = newPair()): Record<string, unknown> {
+  return { ...copyWithoutMarks(state), [BASE_MARK]: pair }
+}
+
+export function isBaseState(state: HistoryState): boolean {
+  return pairIn(state, BASE_MARK) !== null
 }
 
 export function isGuardState(state: HistoryState): boolean {
-  return !!state && typeof state === "object" && state[GUARD_MARK] === true
+  return pairIn(state, GUARD_MARK) !== null
 }
 
-export type GuardStep = "push" | "remove" | "none"
+/** popstate 로 떠난 칸(left)과 닿은 칸(arrived)의 관계. */
+export function pairFacts(left: HistoryState, arrived: HistoryState): Pick<PopFacts, "tagged" | "base" | "fromBase" | "newer"> {
+  const leftGuard = pairIn(left, GUARD_MARK)
+  const leftBase = pairIn(left, BASE_MARK)
+  const toGuard = pairIn(arrived, GUARD_MARK)
+  const toBase = pairIn(arrived, BASE_MARK)
+  return {
+    tagged: toGuard !== null,
+    base: leftGuard !== null && toBase === leftGuard,
+    fromBase: leftBase !== null && toGuard === leftBase,
+    newer: leftGuard !== null && toBase !== null && toBase > leftGuard,
+  }
+}
 
-// 지키는 중인데 지킴 칸에 서 있지 않으면 쌓고(push), 지킴이 끝났는데 서 있으면 치운다(remove). 그 밖에는 아무것도 하지 않는다.
+export type GuardStep = "push" | "none"
+
+// 지키는 중인데 지킴 칸에 서 있지 않으면 쌓는다(push). 그 밖에는 아무것도 하지 않는다 — 지킴이 끝나도 역사를 움직이지 않는다.
 export function guardStep(f: { guarding: boolean; armed: boolean; canArm: boolean }): GuardStep {
   if (f.guarding && !f.armed) return f.canArm ? "push" : "none"
-  if (!f.guarding && f.armed) return "remove"
   return "none"
 }
 
@@ -125,12 +168,22 @@ export type PopFacts = {
   tagged: boolean
   /** 우리가 부른 history.go 가 일으킨 popstate 인가 */
   own: boolean
+  /** 도착한 칸이 떠난 지킴 칸의 바탕(바로 아래)인가 */
+  base?: boolean
+  /** 도착한 지킴 칸의 바탕에서 왔나(그러면 지킴 칸에는 앞으로 가기로 닿은 것이다) */
+  fromBase?: boolean
+  /** 도착한 칸이 떠난 지킴 칸보다 나중에 쌓은 쌍의 바탕인가(위에 있으니 뒤로 간 것이 아니다) */
+  newer?: boolean
 }
-// ask: 확인 대화를 연다 · arm: 지킴 칸에 선 것으로 친다(대화가 열려 있으면 닫는다) · remove: 쓸모없는 지킴 칸이라 한 칸 더 뒤로 · none
-export type PopAction = "ask" | "arm" | "remove" | "none"
+// ask: 확인 대화를 연다 · arm: 지킴 칸에 선 것으로 친다(대화가 열려 있으면 닫는다) · remove: 쓸모없는 지킴 칸이라 한 칸 더 뒤로 ·
+// forward: 쓸모없는 지킴 칸에 앞으로 가기로 닿았으니 한 칸 더 앞으로 · none
+export type PopAction = "ask" | "arm" | "remove" | "forward" | "none"
 
 export function popAction(f: PopFacts): PopAction {
   if (f.own) return "none"
-  if (f.tagged) return f.guarding ? "arm" : "remove"
-  return f.guarding && f.armed ? "ask" : "none"
+  if (f.tagged) return f.guarding ? "arm" : f.fromBase ? "forward" : "remove"
+  if (!f.armed) return "none"
+  if (f.guarding) return f.newer ? "none" : "ask"
+  // 끝난 뒤 지킴 칸에서 바로 아래(같은 화면)로 내려왔다 — 한 번 누른 뒤로 가기가 앞 화면까지 가게 한 칸 더.
+  return f.base ? "remove" : "none"
 }

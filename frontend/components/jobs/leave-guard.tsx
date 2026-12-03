@@ -8,12 +8,15 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { runningOf } from "@/lib/jobs/activity-store"
 import {
+  baseStateOf,
   canArmGuard,
   guardStateOf,
   guardStep,
   isGuardState,
   leavePrompt,
   navigatePrompt,
+  newPair,
+  pairFacts,
   pathOf,
   popAction,
   shouldGuardClick,
@@ -25,7 +28,8 @@ import {
 //  - 앱 안 이동(링크 · 메뉴): 화면 안 확인 대화. 브라우저 confirm() 은 쓰지 않는다. 일의 링크(data-leave-guard="skip") · 새 창 · 같은 화면 쪽 이동은 거치지 않는다.
 //  - 브라우저 뒤로 가기: 같은 대화(같은 글). popstate 는 막을 수 없어 지키는 동안 같은 주소의 지킴 칸을 역사 맨 위에 하나만 쌓아 두고,
 //    뒤로 가기가 그 아래로 내려오면 대화를 연다. 「이동」 은 진짜 한 칸 더 뒤로, 「머무르기」 는 한 칸 앞으로 지킴 칸에 다시 선다.
-//    지킴이 끝나면 지킴 칸을 치운다. 어느 칸에 있고 무엇을 할지는 lib/jobs/leave-guard.ts 의 순수 함수가 정한다(여기는 역사 호출만).
+//    지킴이 끝나도 역사를 움직이지 않는다(그때 떠나던 이동이 끊긴다) — 남은 지킴 칸은 사람이 지나갈 때 건너뛴다.
+//    어느 칸에 있고 무엇을 할지는 lib/jobs/leave-guard.ts 의 순수 함수가 정한다(여기는 역사 호출만).
 export function LeaveGuard() {
   const { jobs } = useBackgroundJobs()
   const router = useRouter()
@@ -41,7 +45,7 @@ export function LeaveGuard() {
   const armedRef = useRef(false) // 지금 지킴 칸에 서 있나
   const armedPathRef = useRef<string | null>(null)
   const ownUntil = useRef(0) // 우리가 부른 history.go 가 일으킬 popstate 를 기다리는 마감(없으면 0)
-  const afterOwn = useRef<(() => void) | null>(null)
+  const hereRef = useRef<Record<string, unknown> | null>(null) // 지금 서 있는 칸의 state — popstate 때 「떠난 칸」 이 된다
 
   useEffect(() => {
     promptRef.current = prompt
@@ -53,26 +57,28 @@ export function LeaveGuard() {
     window.history.go(delta)
   }
 
-  // 새로고침 뒤 지킴 칸에 서 있으면 그 칸을 우리 것으로 이어받는다(아래 효과가 필요 없으면 치운다).
+  // 새로고침 뒤 지킴 칸에 서 있으면 그 칸을 우리 것으로 이어받는다. 저장해 둔 일이 살아나기 전(guarding 꺼짐)에도 그대로 둔다.
   useEffect(() => {
+    hereRef.current = window.history.state
     if (isGuardState(window.history.state)) {
       armedRef.current = true
       armedPathRef.current = window.location.pathname
     }
   }, [])
 
-  // 지키는 동안 지킴 칸을 하나 쌓고, 지킴이 끝나면 치운다. 다른 화면으로 옮겨 갔으면 옛 칸은 더 우리 것이 아니다.
+  // 지키기 시작하면 지금 칸에 바탕 표시를 두고 지킴 칸을 하나 쌓는다. 다른 화면으로 옮겨 갔으면 옛 칸은 더 우리 것이 아니다.
   useEffect(() => {
     if (armedRef.current && armedPathRef.current !== window.location.pathname) armedRef.current = false
     const step = guardStep({ guarding, armed: armedRef.current, canArm: canArmGuard(window.history.state) })
     if (step === "push") {
-      window.history.pushState(guardStateOf(window.history.state), "", window.location.href)
+      const state = window.history.state
+      const pair = newPair()
+      window.history.replaceState(baseStateOf(state, pair), "", window.location.href)
+      window.history.pushState(guardStateOf(state, pair), "", window.location.href)
       armedRef.current = true
       armedPathRef.current = window.location.pathname
-    } else if (step === "remove") {
-      armedRef.current = false
-      ownGo(-1)
     }
+    hereRef.current = window.history.state // 링크 이동 · 쌓기 뒤에 서 있는 칸
   }, [guarding, pathname])
 
   // 화면이 바뀌면 뒤로 가기 대화는 닫는다(다른 화면에 남지 않게).
@@ -84,17 +90,16 @@ export function LeaveGuard() {
     const onPop = (e: PopStateEvent) => {
       const own = ownUntil.current > Date.now()
       ownUntil.current = 0
-      const tagged = isGuardState(e.state)
+      const facts = pairFacts(hereRef.current, e.state)
+      const { tagged } = facts
+      hereRef.current = e.state
       if (own) {
-        // 우리가 부른 이동: 도착한 칸이 지킴 칸인지로 서 있는 자리를 다시 안다. 이어 할 일이 있으면 한다.
+        // 우리가 부른 이동: 도착한 칸이 지킴 칸인지로 서 있는 자리를 다시 안다.
         armedRef.current = tagged
         if (tagged) armedPathRef.current = window.location.pathname
-        const next = afterOwn.current
-        afterOwn.current = null
-        next?.()
         return
       }
-      const act = popAction({ guarding: guardingRef.current, armed: armedRef.current, tagged, own: false })
+      const act = popAction({ guarding: guardingRef.current, armed: armedRef.current, own: false, ...facts })
       if (act === "ask") {
         // 지킴 칸에서 한 칸 내려왔다. 이미 내려온 칸은 같은 화면이다 — 대화를 연다.
         armedRef.current = false
@@ -108,6 +113,12 @@ export function LeaveGuard() {
       } else if (act === "remove") {
         armedRef.current = false
         ownGo(-1)
+      } else if (act === "forward") {
+        // 지금은 지킴 칸에 서 있다. 앞에 칸이 없으면 그대로 머문다(같은 화면이다).
+        armedRef.current = true
+        armedPathRef.current = window.location.pathname
+        const nav = (window as unknown as { navigation?: { canGoForward?: boolean } }).navigation
+        if (nav?.canGoForward !== false) ownGo(1)
       } else {
         armedRef.current = tagged
       }
@@ -169,18 +180,10 @@ export function LeaveGuard() {
       return
     }
     const to = pathOf(p.href)
-    if (armedRef.current) {
-      // 지킴 칸을 먼저 벗어나(한 칸 뒤로) 그 자리에서 이동한다 — 옛 지킴 칸이 역사에 남아 쌓이지 않는다.
-      afterOwn.current = () => router.push(to)
-      setTimeout(() => {
-        const next = afterOwn.current
-        afterOwn.current = null
-        next?.() // popstate 가 끝내 오지 않아도 이동은 한다
-      }, 500)
-      ownGo(-1)
-    } else {
-      router.push(to)
-    }
+    // 지킴 칸에 서 있으면 그 칸을 가려던 화면으로 바꾼다 — 옛 지킴 칸이 남아 쌓이지 않는다.
+    // 먼저 history.go(-1) 로 벗어나면 그 popstate 를 Next 가 뒤따라 처리하며 방금 낸 이동을 버린다(그래서 기다릴 popstate 도, 안전망 타이머도 없다).
+    if (armedRef.current) router.replace(to)
+    else router.push(to)
   }
 
   return (

@@ -2,12 +2,15 @@ import { expect, test } from "vitest"
 
 import type { BackgroundJob } from "@/lib/background-jobs"
 import {
+  baseStateOf,
   canArmGuard,
   guardStateOf,
   guardStep,
+  isBaseState,
   isGuardState,
   leavePrompt,
   navigatePrompt,
+  pairFacts,
   pathOf,
   popAction,
   shouldGuardClick,
@@ -109,21 +112,89 @@ test("지킴 칸: 지키기 시작하면 한 번 쌓고, 이미 서 있으면 �
   expect(pushed).toBe(1)
 })
 
-test("지킴 칸: 지킴이 끝났는데 서 있으면 치운다(되돌아가면 칸이 남지 않아 뒤로 두 번이 필요 없다). 껐다 켜기를 되풀이해도 칸은 하나다", () => {
-  expect(guardStep({ guarding: false, armed: true, canArm: true })).toBe("remove")
+test("지킴 칸: 지킴이 끝나도 역사를 움직이지 않는다(떠나던 이동을 끊지 않는다). 껐다 켜기를 되풀이해도 칸은 하나다", () => {
+  expect(guardStep({ guarding: false, armed: true, canArm: true })).toBe("none")
   let armed = false
-  let depth = 0 // 역사에 쌓인 지킴 칸 수(서 있는 칸 + 앞에 남은 칸은 다음 쌓기가 덮는다)
+  let pushed = 0
   for (const guarding of [true, false, true, false, true, false]) {
-    const step = guardStep({ guarding, armed, canArm: true })
-    if (step === "push") {
-      depth += 1
+    if (guardStep({ guarding, armed, canArm: true }) === "push") {
+      pushed += 1
       armed = true
-    } else if (step === "remove") {
-      depth -= 1
-      armed = false
     }
-    expect(depth).toBe(guarding ? 1 : 0)
   }
+  expect(pushed).toBe(1)
+})
+
+test("뒤로 가기: 끝난 뒤 남은 지킴 칸은 지나갈 때 건너뛴다 — 내려오면 한 칸 더 뒤로, 아래에서 올라오면 한 칸 더 앞으로", () => {
+  // 지킴 칸에서 바로 아래 바탕 칸으로: 한 번 누른 뒤로 가기가 앞 화면까지 간다
+  expect(popAction(pop({ guarding: false, base: true }))).toBe("remove")
+  // 지킴 칸에서 바탕이 아닌 칸(앞으로 가기 등)으로: 그대로 둔다
+  expect(popAction(pop({ guarding: false, base: false }))).toBe("none")
+  // 바탕 칸에서 지킴 칸으로 = 앞으로 가기
+  expect(popAction(pop({ guarding: false, armed: false, tagged: true, fromBase: true }))).toBe("forward")
+  // 지키는 중에는 어디서 올라왔든 지킴 칸에 선다
+  expect(popAction(pop({ armed: false, tagged: true, fromBase: true }))).toBe("arm")
+  // 지킴 칸에 서 있지 않았으면 바탕 칸에 닿아도 아무것도 하지 않는다
+  expect(popAction(pop({ guarding: false, armed: false, base: true }))).toBe("none")
+})
+
+// 쌍이 둘인 역사(화면 둘에서 일을 하나씩 본 뒤)를 화면의 popstate 처리 그대로 걷는다: [홈, /models 바탕1 · 지킴1, /training 바탕2 · 지킴2]
+function twoPairs(start: number) {
+  const next = { __NA: true }
+  const entries = [
+    { screen: "/", state: next },
+    { screen: "/models", state: baseStateOf(next, 1) },
+    { screen: "/models", state: guardStateOf(next, 1) },
+    { screen: "/training", state: baseStateOf(next, 2) },
+    { screen: "/training", state: guardStateOf(next, 2) },
+  ]
+  let at = start
+  let armed = isGuardState(entries[at].state)
+  const move = (delta: number, own: boolean) => {
+    if (!entries[at + delta]) return
+    const facts = pairFacts(entries[at].state, entries[at + delta].state)
+    at += delta
+    if (own) {
+      armed = facts.tagged
+      return
+    }
+    const act = popAction({ guarding: false, armed, own, ...facts })
+    if (act === "remove") {
+      armed = false
+      move(-1, true)
+    } else if (act === "forward") {
+      armed = true
+      move(1, true)
+    } else armed = facts.tagged
+  }
+  const go = (delta: number) => () => {
+    move(delta, false)
+    return entries[at].screen
+  }
+  return { back: go(-1), forward: go(1) }
+}
+
+test("쌍이 둘 쌓여도 일이 끝난 뒤 뒤로 · 앞으로가 제자리로 되돌아오지 않는다", () => {
+  const h = twoPairs(4) // 맨 끝(/training 지킴2)
+  expect([h.back(), h.back()]).toEqual(["/models", "/"])
+  expect([h.forward(), h.forward()]).toEqual(["/models", "/training"])
+  expect([h.back(), h.forward()]).toEqual(["/models", "/training"])
+  const stayed = twoPairs(3) // 대화에서 「머무르기」 를 눌러 /training 바탕2 에 남은 자리
+  expect([stayed.back(), stayed.back()]).toEqual(["/models", "/"])
+  // 모든 자리에서: 뒤로는 앞 화면으로, 앞으로는 다음 화면으로(끝에서만 그대로)
+  const before = ["/", "/", "/", "/models", "/models"]
+  const after = ["/models", "/training", "/training", "/training", "/training"]
+  for (const at of [0, 1, 2, 3, 4]) {
+    expect(twoPairs(at).back(), `뒤로 @${at}`).toBe(before[at])
+    expect(twoPairs(at).forward(), `앞으로 @${at}`).toBe(after[at])
+  }
+})
+
+test("지키는 중: 나중에 쌓은 다른 쌍의 바탕에 닿으면(앞으로 가기) 묻지 않고, 그보다 아래로 내려가면 묻는다", () => {
+  const first = guardStateOf({ __NA: true }, 1)
+  expect(popAction({ guarding: true, armed: true, own: false, ...pairFacts(first, baseStateOf({}, 2)) })).toBe("none")
+  expect(popAction({ guarding: true, armed: true, own: false, ...pairFacts(first, baseStateOf({}, 1)) })).toBe("ask")
+  expect(popAction({ guarding: true, armed: true, own: false, ...pairFacts(guardStateOf({}, 2), baseStateOf({}, 1)) })).toBe("ask")
 })
 
 test("지킴 칸: Next 라우터 state(__NA)가 아니면 쌓지 않는다(뒤로 가기만 못 지키고 나머지는 그대로). 쌓을 때는 지금 state 를 그대로 복사해 표시만 더한다", () => {
@@ -138,4 +209,9 @@ test("지킴 칸: Next 라우터 state(__NA)가 아니면 쌓지 않는다(뒤�
   expect(isGuardState(base)).toBe(false)
   expect(isGuardState(null)).toBe(false)
   expect(base).not.toHaveProperty("__leaveGuard")
+  // 바탕 표시와 지킴 표시는 한 칸에 함께 있지 않는다
+  const under = baseStateOf(g)
+  expect([isBaseState(under), isGuardState(under)]).toEqual([true, false])
+  expect(isBaseState(guardStateOf(under))).toBe(false)
+  expect(under).toMatchObject({ __NA: true, tree: ["a"] })
 })
