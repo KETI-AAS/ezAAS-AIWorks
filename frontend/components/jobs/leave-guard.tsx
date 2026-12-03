@@ -12,10 +12,11 @@ import {
   canArmGuard,
   guardStateOf,
   guardStep,
-  isBaseState,
   isGuardState,
   leavePrompt,
   navigatePrompt,
+  newPair,
+  pairFacts,
   pathOf,
   popAction,
   shouldGuardClick,
@@ -44,7 +45,7 @@ export function LeaveGuard() {
   const armedRef = useRef(false) // 지금 지킴 칸에 서 있나
   const armedPathRef = useRef<string | null>(null)
   const ownUntil = useRef(0) // 우리가 부른 history.go 가 일으킬 popstate 를 기다리는 마감(없으면 0)
-  const atBaseRef = useRef(false) // 지금 바탕 칸(지킴 칸 바로 아래)에 있나
+  const hereRef = useRef<Record<string, unknown> | null>(null) // 지금 서 있는 칸의 state — popstate 때 「떠난 칸」 이 된다
 
   useEffect(() => {
     promptRef.current = prompt
@@ -58,7 +59,7 @@ export function LeaveGuard() {
 
   // 새로고침 뒤 지킴 칸에 서 있으면 그 칸을 우리 것으로 이어받는다. 저장해 둔 일이 살아나기 전(guarding 꺼짐)에도 그대로 둔다.
   useEffect(() => {
-    atBaseRef.current = isBaseState(window.history.state)
+    hereRef.current = window.history.state
     if (isGuardState(window.history.state)) {
       armedRef.current = true
       armedPathRef.current = window.location.pathname
@@ -71,12 +72,13 @@ export function LeaveGuard() {
     const step = guardStep({ guarding, armed: armedRef.current, canArm: canArmGuard(window.history.state) })
     if (step === "push") {
       const state = window.history.state
-      window.history.replaceState(baseStateOf(state), "", window.location.href)
-      window.history.pushState(guardStateOf(state), "", window.location.href)
+      const pair = newPair()
+      window.history.replaceState(baseStateOf(state, pair), "", window.location.href)
+      window.history.pushState(guardStateOf(state, pair), "", window.location.href)
       armedRef.current = true
       armedPathRef.current = window.location.pathname
-      atBaseRef.current = false
     }
+    hereRef.current = window.history.state // 링크 이동 · 쌓기 뒤에 서 있는 칸
   }, [guarding, pathname])
 
   // 화면이 바뀌면 뒤로 가기 대화는 닫는다(다른 화면에 남지 않게).
@@ -88,17 +90,16 @@ export function LeaveGuard() {
     const onPop = (e: PopStateEvent) => {
       const own = ownUntil.current > Date.now()
       ownUntil.current = 0
-      const tagged = isGuardState(e.state)
-      const base = isBaseState(e.state)
-      const fromBase = atBaseRef.current
-      atBaseRef.current = base
+      const facts = pairFacts(hereRef.current, e.state)
+      const { tagged } = facts
+      hereRef.current = e.state
       if (own) {
         // 우리가 부른 이동: 도착한 칸이 지킴 칸인지로 서 있는 자리를 다시 안다.
         armedRef.current = tagged
         if (tagged) armedPathRef.current = window.location.pathname
         return
       }
-      const act = popAction({ guarding: guardingRef.current, armed: armedRef.current, tagged, base, fromBase, own: false })
+      const act = popAction({ guarding: guardingRef.current, armed: armedRef.current, own: false, ...facts })
       if (act === "ask") {
         // 지킴 칸에서 한 칸 내려왔다. 이미 내려온 칸은 같은 화면이다 — 대화를 연다.
         armedRef.current = false
