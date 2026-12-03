@@ -20,6 +20,7 @@ import {
   pathOf,
   popAction,
   shouldGuardClick,
+  stillArmed,
   type LeavePrompt,
 } from "@/lib/jobs/leave-guard"
 
@@ -66,9 +67,11 @@ export function LeaveGuard() {
     }
   }, [])
 
-  // 지키기 시작하면 지금 칸에 바탕 표시를 두고 지킴 칸을 하나 쌓는다. 다른 화면으로 옮겨 갔으면 옛 칸은 더 우리 것이 아니다.
+  // 지키기 시작하면 지금 칸에 바탕 표시를 두고 지킴 칸을 하나 쌓는다. 다른 화면의 칸으로 옮겨 갔으면 옛 칸은 더 우리 것이 아니다.
   useEffect(() => {
-    if (armedRef.current && armedPathRef.current !== window.location.pathname) armedRef.current = false
+    const path = window.location.pathname
+    armedRef.current = stillArmed({ armed: armedRef.current, samePath: armedPathRef.current === path, state: window.history.state })
+    if (armedRef.current) armedPathRef.current = path
     const step = guardStep({ guarding, armed: armedRef.current, canArm: canArmGuard(window.history.state) })
     if (step === "push") {
       const state = window.history.state

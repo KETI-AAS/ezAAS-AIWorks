@@ -14,6 +14,7 @@ import {
   pathOf,
   popAction,
   shouldGuardClick,
+  stillArmed,
   type ClickFacts,
   type PopFacts,
 } from "@/lib/jobs/leave-guard"
@@ -195,6 +196,14 @@ test("지키는 중: 나중에 쌓은 다른 쌍의 바탕에 닿으면(앞으�
   expect(popAction({ guarding: true, armed: true, own: false, ...pairFacts(first, baseStateOf({}, 2)) })).toBe("none")
   expect(popAction({ guarding: true, armed: true, own: false, ...pairFacts(first, baseStateOf({}, 1)) })).toBe("ask")
   expect(popAction({ guarding: true, armed: true, own: false, ...pairFacts(guardStateOf({}, 2), baseStateOf({}, 1)) })).toBe("ask")
+})
+
+test("지킴 칸: 같은 칸의 주소만 바뀌면(replaceState) 계속 서 있는 것이고, 표시 없는 새 칸으로 옮겨 갔으면 아니다", () => {
+  const guard = guardStateOf({ __NA: true }, 1)
+  expect(stillArmed({ armed: true, samePath: false, state: guard })).toBe(true) // 등록 결과 · 학습 잡 주소로 바뀜
+  expect(stillArmed({ armed: true, samePath: false, state: { __NA: true } })).toBe(false) // 링크 · router 로 옮겨 간 칸
+  expect(stillArmed({ armed: true, samePath: true, state: { __NA: true } })).toBe(true) // 전과 같음
+  expect(stillArmed({ armed: false, samePath: false, state: guard })).toBe(false)
 })
 
 test("지킴 칸: Next 라우터 state(__NA)가 아니면 쌓지 않는다(뒤로 가기만 못 지키고 나머지는 그대로). 쌓을 때는 지금 state 를 그대로 복사해 표시만 더한다", () => {

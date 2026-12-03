@@ -152,6 +152,15 @@ export function pairFacts(left: HistoryState, arrived: HistoryState): Pick<PopFa
   }
 }
 
+/**
+ * 지킴 칸에 서 있다고 알던 것이 아직 맞나. 경로가 달라졌어도 지금 칸이 지킴 칸이면 우리 칸이다 — 화면이 replaceState 로 같은 칸의 주소만
+ * 바꾼 것이다(등록 결과 · 학습 잡 주소). 링크 · router 로 옮겨 간 칸에는 Next 가 우리 표시를 물려주지 않는다.
+ * 아니라고 하면 다음 일이 같은 화면에 쌍을 하나 더 쌓아, 끝난 뒤 뒤로 가기를 두 번 눌러야 한다.
+ */
+export function stillArmed(f: { armed: boolean; samePath: boolean; state: HistoryState }): boolean {
+  return f.armed && (f.samePath || isGuardState(f.state))
+}
+
 export type GuardStep = "push" | "none"
 
 // 지키는 중인데 지킴 칸에 서 있지 않으면 쌓는다(push). 그 밖에는 아무것도 하지 않는다 — 지킴이 끝나도 역사를 움직이지 않는다.

@@ -30,7 +30,8 @@ test("떠나는 중에 일이 끝나도 가려던 화면에 닿는다 (가짜 �
   const state = await fakeJob(page)
   await page.goto("/models")
   await expect(page.getByTestId("activity-chip")).toBeVisible()
-  await page.getByTestId("main-nav").click({ position: { x: 1, y: 1 } }) // 사람이 한 번 만진 화면이어야 브라우저 경고가 뜬다
+  await page.getByRole("heading", { level: 1 }).click() // 사람이 한 번 만진 화면이어야 브라우저 경고가 뜬다 — 아무 일도 안 하는 제목을 누른다
+  await expect(page.getByTestId("leave-dialog")).toHaveCount(0)
 
   // 겹침을 만든다: 가려는 문서의 응답을 붙들어 둔 채 일을 끝내고, 화면이 끝남을 안 뒤에 응답을 보낸다.
   let release: () => void = () => {}
