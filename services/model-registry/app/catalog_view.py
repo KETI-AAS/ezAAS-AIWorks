@@ -97,13 +97,26 @@ def output_notes(outputs: Any) -> list[str]:
     return out
 
 
+# 등록은 명판 이름(AIFramework)으로 넣고 ERD 주석은 밑줄 이름(ai_framework)이다. 엔진 prep/nameplate.py 의 _norm_key 처럼 대소문자 · 밑줄을 지우고 맞댄다.
+# 낱말도 엔진의 앞 순위 목록과 같다. 다른 점: 칸의 맨 위에서만, 빈 글이 아닌 글자 값만 본다(엔진은 안쪽과 언어 사전도 읽는다)
+_DETAIL_KEYS = {
+    "framework": {"aiframework"},
+    "file_extension": {"fileextension", "modelfileextension"},
+    "program_language": {"programlanguage", "programminglanguage"},
+}
+
+
+def _detail(details: dict, field: str) -> str | None:
+    return _first_str(*(v for k, v in details.items() if re.sub(r"[^a-z0-9]", "", str(k).lower()) in _DETAIL_KEYS[field]))
+
+
 def _version_brief(row: dict) -> dict[str, Any]:
     details = _dict(row.get("details"))
     kol = _dict(row.get("kind_of_learning"))
     return {
         "ai_model_version_id": row["ai_model_version_id"], "version": row["version"], "created_at": _iso(row["created_at"]),
         "metrics": metrics_of(row.get("training_results")),
-        "framework": details.get("ai_framework") if isinstance(details.get("ai_framework"), str) else _library_name(kol),
+        "framework": _detail(details, "framework") or _library_name(kol),
         "algorithm": kol.get("Algorithm") if isinstance(kol.get("Algorithm"), str) else None,
     }
 
@@ -123,10 +136,10 @@ def model_item(r: dict) -> dict[str, Any]:
         "ai_model_id": r["ai_model_id"], "first_version_id": r["first_version_id"], "name": r["name"], "task_type": r["task_type"],
         "license": r["license"], "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
         "version_count": r["version_count"], "latest_version": latest,
-        "framework": _first_str(details.get("ai_framework"), _library_name(kol), first_details.get("ai_framework"), _library_name(first_kol)),
+        "framework": _first_str(_detail(details, "framework"), _library_name(kol), _detail(first_details, "framework"), _library_name(first_kol)),
         "algorithm": _first_str(kol.get("Algorithm"), first_kol.get("Algorithm")),
-        "file_extension": _first_str(details.get("file_extension"), first_details.get("file_extension")),
-        "program_language": _first_str(details.get("program_language"), first_details.get("program_language")),
+        "file_extension": _first_str(_detail(details, "file_extension"), _detail(first_details, "file_extension")),
+        "program_language": _first_str(_detail(details, "program_language"), _detail(first_details, "program_language")),
         "metrics": metrics_of(r["training_results"]), "input_features": feature_names(r["inputs"]),
         "output_notes": output_notes(r["outputs"]) or output_notes(r.get("first_outputs")),
         "dataset": {"ai_dataset_id": r["ai_dataset_id"], "name": r["dataset_name"]} if r["ai_dataset_id"] is not None else None,
