@@ -2,9 +2,11 @@ import { expect, test } from "vitest"
 
 import type { BackgroundJob } from "@/lib/background-jobs"
 import {
+  baseStateOf,
   canArmGuard,
   guardStateOf,
   guardStep,
+  isBaseState,
   isGuardState,
   leavePrompt,
   navigatePrompt,
@@ -109,21 +111,30 @@ test("지킴 칸: 지키기 시작하면 한 번 쌓고, 이미 서 있으면 �
   expect(pushed).toBe(1)
 })
 
-test("지킴 칸: 지킴이 끝났는데 서 있으면 치운다(되돌아가면 칸이 남지 않아 뒤로 두 번이 필요 없다). 껐다 켜기를 되풀이해도 칸은 하나다", () => {
-  expect(guardStep({ guarding: false, armed: true, canArm: true })).toBe("remove")
+test("지킴 칸: 지킴이 끝나도 역사를 움직이지 않는다(떠나던 이동을 끊지 않는다). 껐다 켜기를 되풀이해도 칸은 하나다", () => {
+  expect(guardStep({ guarding: false, armed: true, canArm: true })).toBe("none")
   let armed = false
-  let depth = 0 // 역사에 쌓인 지킴 칸 수(서 있는 칸 + 앞에 남은 칸은 다음 쌓기가 덮는다)
+  let pushed = 0
   for (const guarding of [true, false, true, false, true, false]) {
-    const step = guardStep({ guarding, armed, canArm: true })
-    if (step === "push") {
-      depth += 1
+    if (guardStep({ guarding, armed, canArm: true }) === "push") {
+      pushed += 1
       armed = true
-    } else if (step === "remove") {
-      depth -= 1
-      armed = false
     }
-    expect(depth).toBe(guarding ? 1 : 0)
   }
+  expect(pushed).toBe(1)
+})
+
+test("뒤로 가기: 끝난 뒤 남은 지킴 칸은 지나갈 때 건너뛴다 — 내려오면 한 칸 더 뒤로, 아래에서 올라오면 한 칸 더 앞으로", () => {
+  // 지킴 칸에서 바로 아래 바탕 칸으로: 한 번 누른 뒤로 가기가 앞 화면까지 간다
+  expect(popAction(pop({ guarding: false, base: true }))).toBe("remove")
+  // 지킴 칸에서 바탕이 아닌 칸(앞으로 가기 등)으로: 그대로 둔다
+  expect(popAction(pop({ guarding: false, base: false }))).toBe("none")
+  // 바탕 칸에서 지킴 칸으로 = 앞으로 가기
+  expect(popAction(pop({ guarding: false, armed: false, tagged: true, fromBase: true }))).toBe("forward")
+  // 지키는 중에는 어디서 올라왔든 지킴 칸에 선다
+  expect(popAction(pop({ armed: false, tagged: true, fromBase: true }))).toBe("arm")
+  // 지킴 칸에 서 있지 않았으면 바탕 칸에 닿아도 아무것도 하지 않는다
+  expect(popAction(pop({ guarding: false, armed: false, base: true }))).toBe("none")
 })
 
 test("지킴 칸: Next 라우터 state(__NA)가 아니면 쌓지 않는다(뒤로 가기만 못 지키고 나머지는 그대로). 쌓을 때는 지금 state 를 그대로 복사해 표시만 더한다", () => {
@@ -138,4 +149,9 @@ test("지킴 칸: Next 라우터 state(__NA)가 아니면 쌓지 않는다(뒤�
   expect(isGuardState(base)).toBe(false)
   expect(isGuardState(null)).toBe(false)
   expect(base).not.toHaveProperty("__leaveGuard")
+  // 바탕 표시와 지킴 표시는 한 칸에 함께 있지 않는다
+  const under = baseStateOf(g)
+  expect([isBaseState(under), isGuardState(under)]).toEqual([true, false])
+  expect(isBaseState(guardStateOf(under))).toBe(false)
+  expect(under).toMatchObject({ __NA: true, tree: ["a"] })
 })
