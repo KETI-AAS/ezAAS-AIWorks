@@ -8,6 +8,7 @@ import {
   guardStep,
   isBaseState,
   isGuardState,
+  keptState,
   leavePrompt,
   navigatePrompt,
   pairFacts,
@@ -204,6 +205,32 @@ test("지킴 칸: 같은 칸의 주소만 바뀌면(replaceState) 계속 서 있
   expect(stillArmed({ armed: true, samePath: false, state: { __NA: true } })).toBe(false) // 링크 · router 로 옮겨 간 칸
   expect(stillArmed({ armed: true, samePath: true, state: { __NA: true } })).toBe(true) // 전과 같음
   expect(stillArmed({ armed: false, samePath: false, state: guard })).toBe(false)
+})
+
+test("같은 칸 다시 쓰기: 경로가 같고 새 state 에 표시가 하나도 없을 때만 옛 표시를 옮겨 적는다", () => {
+  const href = "http://x/models/reg-22?job=5"
+  const guard = guardStateOf({ __NA: true }, 7)
+  const base = baseStateOf({ __NA: true }, 7)
+  const fresh = Object.freeze({ __NA: true, tree: 2 }) // 얼려 둔다 — 제자리에서 고치면 던진다
+  for (const url of ["/models/reg-22", "?page=2", "reg-22#a", new URL("http://x/models/reg-22"), undefined, null, ""]) {
+    expect(keptState(guard, fresh, url, href), String(url)).toEqual({ __NA: true, tree: 2, __leaveGuard: 7 })
+  }
+  expect(keptState(base, fresh, undefined, href)).toEqual({ __NA: true, tree: 2, __leaveBase: 7 })
+  expect(keptState(guard, null, undefined, href)).toEqual({ __leaveGuard: 7 })
+  expect(keptState(guard, fresh, "/models", href)).toBe(fresh) // 다른 경로 = 새 화면
+  expect(keptState({ __NA: true }, fresh, undefined, href)).toBe(fresh) // 지킴이 선 적 없는 칸
+  expect(keptState(null, null, "/models", href)).toBeNull()
+  const marked = baseStateOf({}, 9)
+  expect(keptState(guard, marked, undefined, href)).toBe(marked) // 표시가 이미 있으면 손대지 않는다 — 한 칸에 둘이 안 생긴다
+  expect(keptState(base, guard, undefined, href)).toBe(guard)
+})
+
+test("지워질 뻔한 지킴 칸에서 내려옴: Next 가 state 를 새로 써도 한 번의 뒤로 가기가 앞 화면까지 간다", () => {
+  const guard = guardStateOf({ __NA: true }, 7)
+  const base = baseStateOf({ __NA: true }, 7)
+  const rewritten = keptState(guard, { __NA: true }, "/models/reg-22", "http://x/models/reg-22") // router.refresh
+  const facts = pairFacts(rewritten as Record<string, unknown>, base)
+  expect(popAction({ guarding: false, armed: true, own: false, ...facts })).toBe("remove")
 })
 
 test("지킴 칸: Next 라우터 state(__NA)가 아니면 쌓지 않는다(뒤로 가기만 못 지키고 나머지는 그대로). 쌓을 때는 지금 state 를 그대로 복사해 표시만 더한다", () => {

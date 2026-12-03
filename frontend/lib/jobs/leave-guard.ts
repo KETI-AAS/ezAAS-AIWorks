@@ -91,6 +91,8 @@ export function pathOf(href: string): string {
 //    그 칸에 닿거나 그 칸에서 내려올 때 한 칸 더 가서 건너뛴다(「뒤로 두 번」 이 필요하지 않다).
 //  - 지킴 칸 바로 아래 칸에는 바탕 표시를 둔다. 두 표시의 값은 같은 짝 번호다 — 화면 둘에서 쌓으면 쌍이 둘이 되므로,
 //    「내 지킴 칸에서 내려왔다」 · 「내 바탕에서 올라왔다」 는 번호가 같을 때만 참이다(다른 쌍의 바탕은 아래가 아니라 위에 있을 수 있다).
+//  - Next 는 같은 칸의 state 를 새로 쓰며 우리 표시를 버린다(router.refresh 등). 표시가 지워지면 어느 칸인지 잊으므로, 지킴이 replaceState 를
+//    감싸 같은 경로에 다시 쓸 때 표시를 옮겨 적는다(keptState). Next 16.2.6 으로 확인했다 — Next 를 올리면 다시 볼 곳이다.
 // Next 앱 라우터는 popstate 에서 history.state 의 __NA 가 없는 칸을 만나면 문서를 다시 읽는다 — 그래서 지킴 칸의 state 는 지금 state 를 그대로 복사해 표시만 더한다.
 
 const GUARD_MARK = "__leaveGuard"
@@ -136,6 +138,25 @@ export function isBaseState(state: HistoryState): boolean {
 
 export function isGuardState(state: HistoryState): boolean {
   return pairIn(state, GUARD_MARK) !== null
+}
+
+/**
+ * replaceState 로 같은 칸을 다시 쓸 때 실제로 넘길 state. 지킬 것이 없으면 next 를 그대로(같은 값) 돌려준다.
+ * 옛 표시를 옮겨 적는 때는 셋이 다 맞을 때뿐이다: 지금 칸에 표시가 있다 · 새 state 에 지킴 · 바탕 표시가 둘 다 없다 · 경로가 같다
+ * (경로가 다르면 새 화면이다 — 「이동」 의 router.replace). 새 state 는 고치지 않고 새로 만든다.
+ */
+export function keptState(current: unknown, next: unknown, url: string | URL | null | undefined, href: string): unknown {
+  const now = current as HistoryState
+  const guard = pairIn(now, GUARD_MARK)
+  const base = pairIn(now, BASE_MARK)
+  if (guard === null && base === null) return next
+  if (next !== null && next !== undefined && typeof next !== "object") return next
+  if (isGuardState(next as HistoryState) || isBaseState(next as HistoryState)) return next
+  if (url !== null && url !== undefined && new URL(url, href).pathname !== new URL(href).pathname) return next
+  const kept: Record<string, unknown> = { ...(next as Record<string, unknown> | null | undefined) }
+  if (guard !== null) kept[GUARD_MARK] = guard
+  if (base !== null) kept[BASE_MARK] = base
+  return kept
 }
 
 /** popstate 로 떠난 칸(left)과 닿은 칸(arrived)의 관계. */
