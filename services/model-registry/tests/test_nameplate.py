@@ -61,6 +61,35 @@ def test_지원하지_않는_요소는_빼고_경로와_함께_skipped_에_적�
     assert r["skipped"] == [{"path": "Details/Sub/Limit", "modelType": "Blob"}]
 
 
+def _mlp(name, **texts):
+    return {"modelType": "MultiLanguageProperty", "idShort": name, "value": [{"language": k, "text": v} for k, v in texts.items()]}
+
+
+@pytest.mark.parametrize("texts", [{"en": "Supervised"}, {"en": "Supervised", "ko": "지도 학습"}, {}])
+def test_KindOfLearning_은_여러_언어_글로_바로_와도_엔진_컬렉션_꼴과_같은_값이_된다(texts):
+    bare = _mlp("KindOfLearning", **texts)
+    env = _env(bare)
+    before = copy.deepcopy(env)
+    real, engine = extract(env), extract(_env(_coll("KindOfLearning", [bare])))
+    assert env == before
+    assert real["columns"]["kind_of_learning"] == engine["columns"]["kind_of_learning"] == {"KindOfLearning": texts}
+    assert real["skipped"] == engine["skipped"] == []
+
+
+def test_KindOfLearning_글에_value_가_아예_없어도_빈_사전으로_옮긴다():
+    r = extract(_env({"modelType": "MultiLanguageProperty", "idShort": "KindOfLearning"}))
+    assert (r["columns"]["kind_of_learning"], r["skipped"]) == ({"KindOfLearning": {}}, [])
+
+
+@pytest.mark.parametrize("el", [_prop("KindOfLearning", "x")] + [
+    _mlp(n, en="x") for n in ("ContactInformation", "Inputs", "Outputs", "TrainingResults", "Details", "AITypeSpecificInformation")
+], ids=lambda el: f"{el['idShort']}-{el['modelType']}")
+def test_다른_칸의_여러_언어_글과_KindOfLearning_의_다른_종류는_그대로_건너뛴다(el):
+    r = extract(_env(el))
+    assert not any(r["columns"].values())
+    assert r["skipped"] == [{"path": el["idShort"], "modelType": el["modelType"]}]
+
+
 def _range(name, **kw):
     return {"modelType": "Range", "idShort": name, "valueType": "xs:double", **kw}
 

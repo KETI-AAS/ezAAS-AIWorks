@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import catalog_view as cv
-from app import main
+from app import main, nameplate
 from app.errors import RegistrationError
 from app.register import Deps
 from app.settings import Settings
@@ -95,6 +95,37 @@ def test_마지막_판에_명판_칸이_없으면_처음_등록한_판의_값을
     assert item["algorithm"].startswith("CatBoostClassifier") and item["output_notes"] == ["고장 예측"]
     # 마지막 판에 있으면 그것이 먼저다
     assert cv.model_item(_model(details={"ai_framework": "LightGBM"}, first_details={"ai_framework": "CatBoost"}))["framework"] == "LightGBM"
+
+
+def _registered_details(**values):
+    """등록이 명판 Details 를 옮긴 값(nameplate.extract). DB 왕복은 안 본다."""
+    props = [{"modelType": "Property", "idShort": k, "valueType": "xs:string", **({"value": v} if v else {})} for k, v in values.items()]
+    sm = {"id": "urn:sm:np", "idShort": "AINAMEPLATE", "submodelElements": [{"modelType": "SubmodelElementCollection", "idShort": "Details", "value": props}]}
+    return nameplate.extract({"submodels": [sm]})["columns"]["details"]
+
+
+_SHOWN = ("framework", "file_extension", "program_language")
+
+
+@pytest.mark.parametrize("details", [
+    _registered_details(AIFramework="CatBoost 1.2", FileExtension=".cbm", ProgramLanguage="Python 3.12"),
+    {"ai_framework": "CatBoost 1.2", "file_extension": ".cbm", "program_language": "Python 3.12"},
+    {"AiFramework": "CatBoost 1.2", "ModelFileExtension": ".cbm", "programming-language": "Python 3.12"},
+    {"AIFramework": None, "ai_framework": "CatBoost 1.2", "FileExtension": "", "file_extension": ".cbm", "ProgramLanguage": "Python 3.12"},
+], ids=["등록이_넣는_명판_이름", "옛_밑줄_이름", "엔진이_받는_다른_적기", "빈_칸은_건너뛰고_값이_든_쪽"])
+def test_명판_이름과_옛_밑줄_이름_모두_목록_상세_판_줄에_나온다(details):
+    want = ["CatBoost 1.2", ".cbm", "Python 3.12"]
+    here, first = _model(details=details, kind_of_learning={}), _model(details={"train_run_id": 50}, kind_of_learning={}, first_details=details)
+    for row in cv.models_body([here, first])["items"]:
+        assert [row[k] for k in _SHOWN] == want
+    version = {"ai_model_version_id": 1, "version": "1", "created_at": T, "details": details}
+    body = cv.model_body({"model": here, "versions": [version], "pairs": [], "aas_json": None}, 10_000)
+    assert [body[k] for k in _SHOWN] == want and body["versions"][0]["framework"] == "CatBoost 1.2"
+
+
+def test_명판_이름만_있고_값이_없으면_None이다():
+    item = cv.model_item(_model(details=_registered_details(AIFramework=None, FileExtension=None, ProgramLanguage=None), kind_of_learning={}))
+    assert [item[k] for k in _SHOWN] == [None, None, None]  # 화면은 「—」
 
 
 def test_데이터셋_한_줄은_건수_열_수_클래스_출처를_글자_숫자에서_읽고_저장_위치는_싣지_않는다():

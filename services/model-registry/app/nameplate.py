@@ -21,6 +21,8 @@ COLUMNS = {
     "details": "Details",
     "ai_type_specific_information": "AITypeSpecificInformation",
 }
+# 실제 Hub 명판은 KindOfLearning 을 컬렉션 없이 여러 언어 글로 바로 적는다(로컬 묶음 실측 2026-12-03: 명판이 든 29 개 모두). 이 칸만 받는다
+BARE_TEXT_ID_SHORTS = ("KindOfLearning",)
 
 
 def _convert(el: dict[str, Any], path: str, skipped: list[dict[str, str]]) -> tuple[bool, Any]:
@@ -101,6 +103,9 @@ def extract(environment: dict, *, semantic_ids: tuple[str, ...] = ()) -> dict:
         el = top.get(id_short)
         if el is None:
             columns[col] = {}
+        elif el.get("modelType") == "MultiLanguageProperty" and id_short in BARE_TEXT_ID_SHORTS:
+            # 엔진이 만드는 컬렉션 꼴(KindOfLearning 안의 KindOfLearning)을 옮긴 값과 같게 한 겹 싼다. 언어는 고르지 않는다
+            columns[col] = {id_short: _convert(el, id_short, skipped)[1]}
         elif el.get("modelType") != "SubmodelElementCollection":
             skipped.append({"path": id_short, "modelType": str(el.get("modelType"))})
             columns[col] = {}
