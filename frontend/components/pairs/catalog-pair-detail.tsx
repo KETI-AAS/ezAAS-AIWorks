@@ -35,7 +35,7 @@ import { taskWord } from "@/lib/register/code-words"
 import { datasetEntryId } from "@/lib/registry/catalog-ids"
 import type { CatalogPairDetail } from "@/lib/registry/catalog-types"
 import { datasetNameText } from "@/lib/registry/dataset-name"
-import { performanceRows, type EngineIo, type SupportedFramework } from "@/lib/registry/detail-view"
+import { dataTypeText, performanceRows, type EngineIo, type SupportedFramework } from "@/lib/registry/detail-view"
 import { deployEntryHref, modelHref, representativeVersionId } from "@/lib/registry/model-links"
 import { getTaskThumbnail, NO_METRIC, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
@@ -229,7 +229,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
             </CardHeader>
             <CardContent data-testid="pair-dataset">
               <InfoRow label="이름" value={datasetName} />
-              <InfoRow label="데이터 종류" value={dataset ? pair.dataset.dataType : "—"} />
+              <InfoRow label="데이터 종류" value={dataset ? dataTypeText(pair.dataset) : "—"} />
               <InfoRow label="전체 건수" value={records} />
               <InfoRow label="열 수" value={dataset?.columns ?? "—"} />
               <InfoRow label="정답 열" value={dash(dataset?.target)} />
@@ -252,7 +252,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
             <CardContent>
               <div className="grid gap-6 xl:grid-cols-2">
                 <section className="min-w-0 xl:border-r xl:border-border xl:pr-6">
-                  <InfoRow label="입력 형태" value={pair.model.dataType} />
+                  <InfoRow label="입력 형태" value={dataTypeText(pair.model)} />
                   <InfoRow label="데이터 명" value={datasetName} />
                   <div className="mt-5">
                     <EngineInputTable io={io} />

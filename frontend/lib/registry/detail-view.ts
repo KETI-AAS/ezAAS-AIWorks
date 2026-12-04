@@ -85,5 +85,10 @@ export function headlineOf(model: Model): PerfRow | null {
   return performanceRows(model.task, raw)[0] ?? null
 }
 
+/** 데이터 유형 글. 앞에서부터 처음으로 아는 값, 다 모르면 「—」. 모르는 줄의 dataType 은 자리 채움이라 보이지 않는다. */
+export function dataTypeText(...rows: ({ dataType: string; dataTypeUnknown?: boolean } | undefined)[]): string {
+  return rows.find((r) => r && !r.dataTypeUnknown)?.dataType ?? "—"
+}
+
 /** 상세 화면의 성능 값이 명판에 적힌 것일 때 붙이는 출처 줄. */
 export const AAS_METRICS_LINE = "AAS 에 적힌 학습 성능"

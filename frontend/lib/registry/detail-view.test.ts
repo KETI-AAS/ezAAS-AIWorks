@@ -6,7 +6,7 @@ import { metricName } from "@/lib/training/korean-names"
 
 import { modelItem } from "./catalog-fixtures"
 import { toModel } from "./catalog-adapter"
-import { engineIoOf, headlineOf, INPUT_NOT_READY, INPUT_UNREACHABLE, performanceRows, supportedFramework } from "./detail-view"
+import { dataTypeText, engineIoOf, headlineOf, INPUT_NOT_READY, INPUT_UNREACHABLE, performanceRows, supportedFramework } from "./detail-view"
 
 const contract = (inputs: { name: string; dtype: string; required: boolean }[]): ContractResult => ({
   ok: true,
@@ -79,5 +79,16 @@ describe("학습 성능 = 그 과제의 지표만", () => {
   it("연결된 모델 카드의 대표 지표도 과제를 따른다", () => {
     expect(headlineOf(toModel(modelItem({ task_type: "regression", metrics: { rmse: 0.5 } })))).toMatchObject({ label: "평균 제곱근 오차", text: "0.5" })
     expect(headlineOf(toModel(modelItem({ metrics: { accuracy: 0.992 } })))).toMatchObject({ label: "정확도", text: "99.2%" })
+  })
+})
+
+describe("모르는 데이터 유형", () => {
+  const known = { dataType: "이미지" }
+  const unknown = { dataType: "정형 데이터", dataTypeUnknown: true }
+  it("자리 채움 값은 보이지 않고 「—」, 뒤에 아는 값이 있으면 그 값", () => {
+    expect(dataTypeText(unknown)).toBe("—")
+    expect(dataTypeText(undefined, unknown)).toBe("—")
+    expect(dataTypeText(unknown, known)).toBe("이미지")
+    expect(dataTypeText(known, unknown)).toBe("이미지")
   })
 })

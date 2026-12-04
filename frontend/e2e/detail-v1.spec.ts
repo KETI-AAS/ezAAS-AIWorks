@@ -26,6 +26,9 @@ test("모델 상세: 고친 도구 · 회귀 지표 · 명판 출처 · 입력 �
   await page.goto("/models/reg-71")
   await expect(page.getByTestId("supported-framework")).toHaveText("CatBoost")
   await expect(page.getByTestId("framework-source")).toContainText("직접 고침 · AAS 값은 scikit-learn 1.7 · 사용자 43")
+  // 고친 값과 출처는 「지원 환경」 한 곳. 위 「직접 고친 칸」 은 무엇을 고쳤는지만 적는다
+  const fixedLine = page.getByTestId("conflict-source-ai_framework")
+  await expect(fixedLine).toHaveText("도구직접 고침 — 값과 출처는 「지원 환경」에 있습니다")
 
   const perf = page.getByTestId("performance")
   for (const text of ["평균 제곱근 오차", "0.0421", "평균 절대 오차", "0.0312", "결정 계수", "수치 없음", "1.25%"]) await expect(perf).toContainText(text)
@@ -102,10 +105,21 @@ for (const width of [1440, 1280, 390] as const) {
   })
 }
 
+test("데이터 유형을 모르면 상세 세 화면은 「정형 데이터」 대신 「—」 이다", async ({ page }) => {
+  // 데이터셋 9 는 파일 형식이 없고, 모델 80 은 엔진이 입력 종류를 아직 모른다
+  for (const url of ["/datasets/regd-9", "/pairs/regp-80", "/models/reg-80"]) {
+    await page.goto(url)
+    await page.waitForLoadState("networkidle")
+    const tab = page.getByRole("tab", { name: "모델 세부 사항" })
+    if (await tab.count()) await tab.click()
+    await expect(page.locator("main"), url).not.toContainText("정형 데이터")
+  }
+})
+
 // 영어 훑기 — 세 화면의 모든 탭에서 보이는 글(왼쪽 메뉴 · 위 띠 제외)의 라틴 낱말을 모은다.
-// 빼는 것: 고유명사 · 모델과 데이터가 가진 값(칸 이름 · 출력 이름과 뜻 · 식별자) · 0188 「직접 고친 칸」 의 코드 값(catboost) · 공통 출처 배지(DB).
+// 빼는 것: 고유명사 · 모델과 데이터가 가진 값(칸 이름 · 출력 이름과 뜻 · 식별자) · 공통 출처 배지(DB).
 const PROPER = ["AIWorks", "AASX", "AAS", "AI", "CatBoost", "Python", "scikit-learn"]
-const DATA_VALUES = ["IN/OUT GAP", "AMBIENT_TEMP", "RATIO_2", "MIX3", "X1", "Y1", "urn:test:shell:71", "urn:test:shell:55", "urn:test:dataset", "catboost"]
+const DATA_VALUES = ["IN/OUT GAP", "AMBIENT_TEMP", "RATIO_2", "MIX3", "X1", "Y1", "urn:test:shell:71", "urn:test:shell:55", "urn:test:dataset"]
 const SHARED_BADGE = ["DB"]
 
 test("영어 훑기: 세 화면의 모든 탭에 영어 화면 글이 없다", async ({ page }) => {

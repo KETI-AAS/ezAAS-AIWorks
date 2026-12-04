@@ -48,7 +48,7 @@ import { laterVersionLineFor } from "@/lib/registry/later-version"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
 import { deployEntryHref } from "@/lib/registry/model-links"
 import { EngineInputTable, FrameworkSource, MetricsSource, OutputTable } from "@/components/registry/detail-values"
-import { performanceRows, type EngineIo, type SupportedFramework } from "@/lib/registry/detail-view"
+import { dataTypeText, performanceRows, type EngineIo, type SupportedFramework } from "@/lib/registry/detail-view"
 import { taskWord } from "@/lib/register/code-words"
 
 function hashString(str: string): number {
@@ -360,7 +360,12 @@ export function ModelDetail({
       {real && selectedVersion && <ReprepareButton key={selectedVersion.versionId} versionId={selectedVersion.versionId} />}
 
       {registered && panels && (
-        <EngineConflictPanel versionId={panels.conflictVersionId} savedOverrides={registered.overrides} versionNote={panels.conflictNote} />
+        <EngineConflictPanel
+          versionId={panels.conflictVersionId}
+          savedOverrides={registered.overrides}
+          versionNote={panels.conflictNote}
+          shownBelow={values?.framework.override ? ["ai_framework"] : []}
+        />
       )}
 
       <Tabs defaultValue="overview" className="gap-6">
@@ -599,7 +604,7 @@ export function ModelDetail({
 
                     <div className="flex flex-col divide-y divide-border/60">
                       <SpecRow label="데이터 명" value={dataset?.name ?? "—"} />
-                      <SpecRow label="데이터 종류" value={dataset?.dataType ?? "—"} />
+                      <SpecRow label="데이터 종류" value={dataTypeText(dataset)} />
                       <SpecRow label="차원" value={<span className="font-mono text-xs">{inputShape}</span>} />
                     </div>
                   </div>
@@ -685,7 +690,7 @@ export function ModelDetail({
                     <SectionTitle icon={ArrowDownToLine}>입력 정보</SectionTitle>
 
                     <div className="mt-5 flex flex-col divide-y divide-border/60">
-                      <SpecRow label="입력 형태" value={dataset?.dataType ?? model.dataType} />
+                      <SpecRow label="입력 형태" value={dataTypeText(dataset, model)} />
                       <SpecRow label="데이터 명" value={dataset?.name ?? "—"} />
                     </div>
 

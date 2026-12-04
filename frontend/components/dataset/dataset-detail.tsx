@@ -37,6 +37,7 @@ import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
 import { taskWord } from "@/lib/register/code-words"
+import { dataTypeText } from "@/lib/registry/detail-view"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { getModelsByDataset, getTaskThumbnail, type Dataset, type Model } from "@/lib/registry-data"
 import { SHOW_INACTIVE_ACTIONS } from "@/lib/visibility"
@@ -141,7 +142,7 @@ export function DatasetDetail({
             <TaskBadge task={dataset.task} />
             <Badge variant="secondary" className="gap-1">
               <HardDrive className="size-3.5" />
-              {dataset.dataType}
+              {dataTypeText(dataset)}
             </Badge>
           </>
         }
