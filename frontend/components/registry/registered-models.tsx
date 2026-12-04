@@ -23,6 +23,21 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
+// 9월(982659c) 목록에 없던 「등록한 …」 줄은 접어 둔다(0186). 비었거나 못 읽은 때의 알림은 접지 않는다(Shell).
+function Fold({ title, count, hint, children }: { title: string; count: number; hint: string; children: React.ReactNode }) {
+  return (
+    <section data-testid="db-rows" className="mx-auto w-full max-w-7xl px-4 pb-8 md:px-8">
+      <details className="rounded-2xl border border-border bg-card p-4">
+        <summary data-testid="db-rows-toggle" className="cursor-pointer">
+          <h2 className="inline text-base font-semibold">{title}</h2>
+          <span className="ml-2 text-sm text-muted-foreground">{count}건 · {hint}</span>
+        </summary>
+        <div className="pt-3">{children}</div>
+      </details>
+    </section>
+  )
+}
+
 function Notice({ children }: { children: React.ReactNode }) {
   // 장애 알림도 연한 안내 띠로 보인다(사람 11-17: 노란 경고 띠가 너무 튐 · 11-25: ver2 노랑은 단추 · 강조에만, 안내 상자는 옅은 바탕 + 진한 테두리). 글은 그대로.
   return (
@@ -66,10 +81,11 @@ export async function RegisteredModels() {
     return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 모델을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="모델" /></Shell>
+  const lines = toModelLines(r.items)
   return (
-    <Shell title={title}>
+    <Fold title={title} count={lines.length} hint="번호와 AI 엔진 확인 상태 보기">
       <ul className="flex flex-col gap-2">
-        {toModelLines(r.items).map((m) => (
+        {lines.map((m) => (
           <Row key={m.versionId} testId="db-model-row">
             <span className="font-semibold">{m.name}</span>
             <span>과제 {m.task ? taskWord(m.task) : "—"}</span>
@@ -85,7 +101,7 @@ export async function RegisteredModels() {
           </Row>
         ))}
       </ul>
-    </Shell>
+    </Fold>
   )
 }
 
@@ -97,10 +113,11 @@ export async function RegisteredPairs() {
     return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 짝을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="짝" /></Shell>
+  const lines = toPairLines(r.items)
   return (
-    <Shell title={title}>
+    <Fold title={title} count={lines.length} hint="짝 번호 보기">
       <ul className="flex flex-col gap-2">
-        {toPairLines(r.items).map((p) => (
+        {lines.map((p) => (
           <Row key={p.pairNo} testId="db-pair-row">
             <span>짝 {p.pairNo}</span>
             <span className="font-semibold">모델 {p.modelName}</span>
@@ -108,7 +125,7 @@ export async function RegisteredPairs() {
           </Row>
         ))}
       </ul>
-    </Shell>
+    </Fold>
   )
 }
 
@@ -120,10 +137,11 @@ export async function RegisteredDatasets() {
     return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 데이터셋을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="데이터셋" /></Shell>
+  const lines = toDatasetLines(r.items)
   return (
-    <Shell title={title}>
+    <Fold title={title} count={lines.length} hint="번호와 쓰는 버전 수 보기">
       <ul className="flex flex-col gap-2">
-        {toDatasetLines(r.items).map((d) => (
+        {lines.map((d) => (
           <Row key={d.datasetId} testId="db-dataset-row">
             <span className="font-semibold">{d.name}</span>
             <span>번호 {d.datasetId}</span>
@@ -133,7 +151,7 @@ export async function RegisteredDatasets() {
           </Row>
         ))}
       </ul>
-    </Shell>
+    </Fold>
   )
 }
 

@@ -42,3 +42,11 @@ describe("TrainingStepper pending", () => {
     expect(pendingMarks(html)).toBe(4)
   })
 })
+
+describe("TrainingStepper 연결선", () => {
+  it("단계 사이 선은 남는 자리만 — 온 폭(w-full)이면 아직 안 간 단계 글자에 줄이 그어진다", () => {
+    const lines = [...render(1).matchAll(/data-slot="separator"[^>]*class="([^"]*)"|class="([^"]*)"[^>]*data-slot="separator"/g)].map((m) => m[1] ?? m[2])
+    expect(lines).toHaveLength(6)
+    for (const c of lines) expect(c.split(" ").filter((x) => x.startsWith("data-horizontal:w-"))).toEqual(["data-horizontal:w-auto"])
+  })
+})

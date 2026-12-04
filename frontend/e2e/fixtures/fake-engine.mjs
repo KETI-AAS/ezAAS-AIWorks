@@ -12,7 +12,9 @@ import http from "node:http"
 import { trainOutput } from "./fake-train-output.mjs"
 
 const port = Number(process.argv[2] ?? 3158)
-const LOOK = process.argv[3] === "look"
+// 세 번째 인자 list 는 목록 세 화면 모양 시험(browse-v1-look.spec.ts)용: look 의 모델 둘 + 데이터셋 둘 · 짝 둘(일부 칸은 일부러 비움).
+const LIST = process.argv[3] === "list"
+const LOOK = process.argv[3] === "look" || LIST
 const SPEC = {
   ai_model_version_id: 2,
   prepared: true,
@@ -108,6 +110,26 @@ const LOOK_MODELS = [
     pair: { aas_composition_id: 33, aas_identifier: null, aas_version_label: "1.0" },
   },
 ]
+// list 판: 분류 모델은 정확도가 있고, 회귀 모델은 정확도가 없다(rmse 만). 둘째 데이터셋은 행 수가 없다.
+const LIST_MODELS = LOOK_MODELS.map((m, i) => ({
+  ...m,
+  metrics: i === 0 ? { accuracy: 0.975 } : { rmse: 0.42 },
+  serving: { readiness_state: "ready", modality: "tabular", problem_type: null },
+}))
+const catalogDataset = (id, name, task, records) => ({
+  ai_dataset_id: id, name, task_type: task, license: null, description: "설비에서 모은 표 형식 기록입니다.", tags: ["설비"], created_at: "2026-11-26T00:00:00Z",
+  product_aas_identifier: null, version_count: 1, pair_count: 1, version: { aid_version_id: id + 3, version: "1.0", created_at: "2026-11-26T00:00:00Z" },
+  records, columns: null, file_size_bytes: null, file_format: "csv", labeled: true, label_classes: [], target: null,
+  source: null, source_license: null, source_version: null, attribution: null, contact: {},
+})
+const LIST_DATASETS = [catalogDataset(5, "설비 고장 기록", "classification", 10000), catalogDataset(6, "설비 전력 기록", "regression", null)]
+const catalogPair = (id, m, d) => ({
+  aas_composition_id: id, ai_model_id: m.ai_model_id, model_name: m.name, ai_dataset_id: d.ai_dataset_id, dataset_name: d.name,
+  aas_identifier: null, aas_version_label: "1.0", created_at: "2026-11-26T01:00:00Z",
+})
+const LIST_PAIRS = [catalogPair(33, LIST_MODELS[1], LIST_DATASETS[1]), catalogPair(3, LIST_MODELS[0], LIST_DATASETS[0])]
+const READY_VERSION = { ...VERSION, prepare: { job_id: 1, status: "succeeded", error: null, provenance: "real", scan_verdict: "clean" } }
+
 const CATALOG_VERSIONS = [
   { ai_model_version_id: 22, version: "train-9", created_at: "2026-11-26T02:00:00Z", metrics: {}, framework: null, algorithm: null },
   { ai_model_version_id: 2, version: "1.0", created_at: "2026-11-26T01:00:00Z", metrics: {}, framework: null, algorithm: null },
@@ -127,7 +149,7 @@ http
       const hit = REGISTRATIONS.find((r) => r.ai_model_version_id === Number(reg[1]))
       return hit ? send(200, hit) : send(404, { error: { code: "registration.not_found", message: "등록된 모델 판이 없다" } })
     }
-    if (p === "/catalog/models") return send(200, { items: LOOK ? LOOK_MODELS : [CATALOG_MODEL, CATALOG_MODEL_B] })
+    if (p === "/catalog/models") return send(200, { items: LIST ? LIST_MODELS : LOOK ? LOOK_MODELS : [CATALOG_MODEL, CATALOG_MODEL_B] })
     const cat = /^\/catalog\/models\/(\d+)$/.exec(p)
     if (cat) {
       const known = CATALOG_VERSIONS.some((v) => v.ai_model_version_id === Number(cat[1]))
@@ -135,7 +157,9 @@ http
         ? send(200, { ...CATALOG_MODEL, overrides: {}, versions: CATALOG_VERSIONS, pairs: [], environment: null, environment_omitted: "missing" })
         : send(404, { error: { code: "registration.not_found", message: "모델이 없다" } })
     }
-    if (p === "/catalog/datasets" || p === "/catalog/pairs") return send(200, { items: [] })
+    if (p === "/catalog/datasets") return send(200, { items: LIST ? LIST_DATASETS : [] })
+    if (p === "/catalog/pairs") return send(200, { items: LIST ? LIST_PAIRS : [] })
+    if (LIST && /^\/model-versions\/(2|22)$/.test(p)) return send(200, { ...READY_VERSION, ai_model_version_id: Number(p.split("/").pop()) })
     if (p === "/model-versions/22/input-contract") return send(200, { ...SPEC, ai_model_version_id: 22 })
     if (p === "/model-versions/2/input-contract") return send(200, SPEC)
     if (p === "/model-versions/2") return send(200, VERSION)

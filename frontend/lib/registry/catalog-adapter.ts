@@ -31,8 +31,9 @@ export function taskOf(taskType: string | null): TaskType {
 const MODALITY: Record<string, DataType> = { tabular: "정형 데이터", image: "이미지", audio: "오디오", text: "텍스트", video: "영상", timeseries: "시계열" }
 const FILE_FORMAT: Record<string, DataType> = { csv: "정형 데이터", parquet: "정형 데이터", json: "텍스트", txt: "텍스트", jpg: "이미지", png: "이미지" }
 // △ 서빙 명세의 modality · 파일 형식에서 유추. 둘 다 없으면 ▽ 「정형 데이터」(형이 꼭 한 값을 요구한다)
-const dataTypeOf = (modality: string | null, format: string | null): DataType =>
-  (modality && MODALITY[modality]) || (format && FILE_FORMAT[format.toLowerCase()]) || "정형 데이터"
+const knownDataType = (modality: string | null, format: string | null): DataType | undefined =>
+  (modality && MODALITY[modality]) || (format && FILE_FORMAT[format.toLowerCase()]) || undefined
+const dataTypeOf = (modality: string | null, format: string | null): DataType => knownDataType(modality, format) ?? "정형 데이터"
 
 function validationOf(state: string | null): PairValidation {
   if (state === "ready") return "Validated" // △ 서빙 명세가 「준비 끝」이라는 뜻 — 9월의 「AAS 검증」과 같은 말은 아니다
@@ -71,6 +72,7 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     name: m.name,
     task,
     dataType: dataTypeOf(m.serving?.modality ?? null, null),
+    ...(knownDataType(m.serving?.modality ?? null, null) ? {} : { dataTypeUnknown: true }),
     industry: "기타", // ▽ 산업 칸이 DB 에 없다
     version: latest?.version ?? NONE,
     framework,
@@ -138,6 +140,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     task,
     industry: "기타", // ▽
     dataType: dataTypeOf(null, format),
+    ...(knownDataType(null, format) ? {} : { dataTypeUnknown: true }),
     columns: [],
     distribution: [],
     storage: { type: NONE, basePath: NONE, uri: NONE, fileType: format ? format.toUpperCase() : NONE, annotationFile: NONE, annotationFormat: NONE },
@@ -173,7 +176,7 @@ function pairMetric(m: Model): { label: string; value: string } {
     if (!found || !Number.isFinite(found.value)) return null
     return { label, value: (RATIO_METRICS.has(name) ? found.value / 100 : found.value).toFixed(digits) }
   }
-  return pick("accuracy", "Accuracy") ?? pick("roc_auc", "ROC-AUC") ?? pick("r2", "R²") ?? pick("rmse", "RMSE") ?? { label: "성능", value: NO_METRIC }
+  return pick("accuracy", "정확도") ?? pick("roc_auc", "ROC-AUC") ?? pick("r2", "R²") ?? pick("rmse", "RMSE") ?? { label: "성능", value: NO_METRIC }
 }
 
 /** 짝 한 줄 + 그 모델 · 데이터셋(이미 옮긴 것). 모델 · 데이터셋 줄을 못 찾으면 null(짝 카드를 그리지 않는다). */

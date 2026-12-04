@@ -11,8 +11,9 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { readinessLabel } from "@/lib/inference/readiness-label"
+import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { modelEntryHref } from "@/lib/registry/model-links"
-import { getDataset, getTaskThumbnail, metricText, type Model } from "@/lib/registry-data"
+import { getDataset, getTaskThumbnail, metricText, NO_METRIC, type Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
 // 9월 판(982659c)의 모양 · 부품(shadcn Card · Badge)으로 그린다. 9월 뒤에 실제로 동작하게 된 것은 그대로다:
@@ -26,6 +27,9 @@ export function ModelCard({ model, index = 0, datasetName }: { model: Model; ind
   // 「추론 가능」은 서버가 실제로 준비됐다고 한 모델에만 붙는다.
   const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null })
   const isReady = label.kind === "ready"
+  // 진짜(DB) 줄에 값이 없는 칸은 숨긴다. 예시 줄은 9월 모양 그대로(「수치 없음」 · 「—」).
+  const fromDb = isCatalogId(model.id)
+  const accuracy = metricText(model, model.accuracy)
 
   return (
     <motion.div
@@ -79,15 +83,19 @@ export function ModelCard({ model, index = 0, datasetName }: { model: Model; ind
               {model.description}
             </p>
             <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
-              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-muted-foreground">
-                <Target className="size-4 text-primary" />
-                <span className="font-medium text-foreground">{metricText(model, model.accuracy)}</span>
-                정확도
-              </span>
-              <span className="inline-flex items-center gap-1.5 truncate text-muted-foreground">
-                <Database className="size-4" />
-                <span className="truncate">학습 데이터 · {learnedFrom ?? "—"}</span>
-              </span>
+              {!(fromDb && accuracy === NO_METRIC) && (
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-muted-foreground">
+                  <Target className="size-4 text-primary" />
+                  <span className="font-medium text-foreground">{accuracy}</span>
+                  정확도
+                </span>
+              )}
+              {!(fromDb && !learnedFrom) && (
+                <span className="inline-flex items-center gap-1.5 truncate text-muted-foreground">
+                  <Database className="size-4" />
+                  <span className="truncate">학습 데이터 · {learnedFrom ?? "—"}</span>
+                </span>
+              )}
             </div>
           </CardContent>
         </Card>

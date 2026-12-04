@@ -140,7 +140,7 @@ test("목록 검색은 화면에 보이는 한글 과제 이름으로 찾아진�
     ["/pairs", "짝을 이름, 과제", "짝"],
   ] as const) {
     await page.goto(path)
-    // 검색이 거르는 것은 전체 목록뿐이다(위 「등록한 …」 줄은 그대로) — 전체 목록의 셈 줄로 본다
+    // 검색이 거르는 것은 전체 목록뿐이다(아래 접힌 「등록한 …」 줄은 그대로) — 전체 목록의 셈 줄로 본다
     const count = page.locator("main").getByText(new RegExp(`^\\d+\\s*개의 ${unit}$`))
     await expect(count, path).toBeVisible()
     const all = await count.innerText()

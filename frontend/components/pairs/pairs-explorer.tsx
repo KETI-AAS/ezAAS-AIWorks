@@ -18,7 +18,10 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Input } from "@/components/ui/input"
 import { toAssetPairs } from "@/lib/registry/catalog-adapter"
 import type { CatalogDataset, CatalogModel, CatalogPairLine } from "@/lib/registry/catalog-types"
-import { pairFacetValues, pairFilterGroups } from "@/lib/registry-facets"
+import { pairFacetValues, pairFilterGroups, presentFilterGroups } from "@/lib/registry-facets"
+import { availableSorts, pairSortValue } from "@/lib/registry/list-sort"
+import { isCatalogId } from "@/lib/registry/catalog-ids"
+import { sortByValueDesc } from "@/lib/registry/model-sort"
 import { assetPairs as samplePairs, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
@@ -33,11 +36,8 @@ const sortOptions: { key: SortKey; label: string }[] = [
   { key: "used", label: "사용량순" },
 ]
 
-// 성능 칸이 없는 줄(수치 없음 → NaN)은 뒤로
-const metricOf = (p: AssetPair) => (Number.isFinite(Number(p.metric.value)) ? Number(p.metric.value) : -1)
-
 // catalog: 등록 서비스 읽기 길의 진짜 짝 · 모델 · 데이터셋 줄. 진짜 줄이 앞에 오고, 예시 자료를 보이는 판(lib/visibility.ts)에서만 예시 줄이 뒤따르며 「예시」 표시가 붙는다.
-// 예시를 숨긴 판에서 진짜 줄이 없으면 아무것도 그리지 않는다 — 위 「등록한 짝」 칸이 빈 상태 안내를 말한다.
+// 예시를 숨긴 판에서 진짜 줄이 없으면 아무것도 그리지 않는다 — 아래 「등록한 짝」 칸이 빈 상태 안내를 말한다.
 export type PairsCatalog = { pairs: CatalogPairLine[]; models: CatalogModel[]; datasets: CatalogDataset[] }
 
 // 화면 모양은 v1(982659c) 짝 목록 그대로: 머리(검색 · 숫자 칩) → 위 드롭다운 셋 필터 → 정렬 → 한 줄에 하나씩 짝 카드.
@@ -66,32 +66,24 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
 
   const validatedCount = useMemo(() => assetPairs.filter((p) => p.validation === "Validated").length, [assetPairs])
   const downloadableCount = useMemo(() => assetPairs.filter((p) => p.downloadable).length, [assetPairs])
+  // 내려받기 가능 · 내려받기순 · 사용량순은 값이 있는 줄이 있을 때만(진짜 DB 줄에는 칸이 없다)
+  const hasSamples = assetPairs.some((p) => !isCatalogId(p.id))
+  const sorts = useMemo(() => availableSorts(sortOptions, assetPairs, pairSortValue), [assetPairs])
+  const groups = useMemo(() => presentFilterGroups(pairFilterGroups, assetPairs.map(pairFacetValues)), [assetPairs])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const result = assetPairs.filter((p) => {
       if (q && !`${p.title} ${p.description} ${p.task} ${taskWord(p.task)} ${p.framework} ${p.tags.join(" ")}`.toLowerCase().includes(q)) return false
       const values = pairFacetValues(p)
-      return pairFilterGroups.every((g) => {
+      return groups.every((g) => {
         const wanted = selected[g.id] ?? []
         return wanted.length === 0 || wanted.some((w) => values[g.id].includes(w))
       })
     })
-    switch (sort) {
-      case "downloads":
-        result.sort((a, b) => b.downloads - a.downloads)
-        break
-      case "performance":
-        result.sort((a, b) => metricOf(b) - metricOf(a))
-        break
-      case "used":
-        result.sort((a, b) => b.stars - a.stars)
-        break
-      default:
-        break
-    }
-    return result
-  }, [assetPairs, query, sort, selected])
+    // 최신순은 읽기 길이 준 순서(짝 번호 큰 것부터) 그대로다. 값이 없는 줄은 뒤로 간다.
+    return sort === "latest" ? result : sortByValueDesc(result, (p) => pairSortValue(p, sort))
+  }, [assetPairs, groups, query, sort, selected])
 
   const hasFilters = query.length > 0 || selectedEntries.length > 0
 
@@ -121,7 +113,7 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
           <div className="flex flex-wrap gap-2">
             <StatChip label="전체 짝" value={assetPairs.length} />
             <StatChip label="검증 완료" value={validatedCount} />
-            <StatChip label="내려받기 가능" value={downloadableCount} />
+            {hasSamples && <StatChip label="내려받기 가능" value={downloadableCount} />}
           </div>
         </div>
       </section>
@@ -134,7 +126,7 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {pairFilterGroups.map((g) => (
+            {groups.map((g) => (
               <FilterDropdown
                 key={g.id}
                 label={g.label}
@@ -172,7 +164,7 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
               <span className="font-semibold text-foreground">{filtered.length}</span>개의 짝
             </span>
             <div className="flex flex-wrap rounded-lg border border-border bg-card p-1">
-              {sortOptions.map((o) => (
+              {sorts.map((o) => (
                 <button
                   key={o.key}
                   type="button"

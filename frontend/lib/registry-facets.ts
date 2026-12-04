@@ -7,6 +7,7 @@
 
 import { dataTypes, getDataset, industries, taskTypes, type AssetPair, type Dataset, type Model } from "./registry-data"
 import { taskWord } from "./register/code-words"
+import { isCatalogId } from "./registry/catalog-ids"
 
 /* ------------------------------------------------------------------ */
 /* Deterministic helpers                                               */
@@ -23,6 +24,21 @@ function hashStr(s: string): number {
 
 function uniq(values: string[]): string[] {
   return Array.from(new Set(values.filter(Boolean)))
+}
+
+/* ------------------------------------------------------------------ */
+/* 거르개 선택지                                                       */
+/* ------------------------------------------------------------------ */
+
+export type FacetGroup = { id: string; label: string; options: readonly string[] }
+
+/** 선택지는 목록의 줄에 실제로 있는 값만. 순서는 v1 선택지 순서, 그 밖의 값은 뒤에. 값이 하나도 없는 거르개는 뺀다. */
+export function presentFilterGroups(groups: readonly FacetGroup[], facets: readonly Record<string, string[]>[]): FacetGroup[] {
+  return groups.flatMap((g) => {
+    const seen = new Set(facets.flatMap((f) => f[g.id] ?? []))
+    const options = [...g.options.filter((o) => seen.has(o)), ...[...seen].filter((v) => !g.options.includes(v)).sort()]
+    return options.length ? [{ id: g.id, label: g.label, options }] : []
+  })
 }
 
 /* ------------------------------------------------------------------ */
@@ -152,6 +168,17 @@ function datasetTaskValues(d: Dataset): string[] {
 
 /** Facet values for a dataset, keyed by filter group id. */
 export function datasetFacetValues(d: Dataset): Record<string, string[]> {
+  // 진짜(DB) 줄은 칸에 있는 값만: 활용 분야 · 공개 범위 칸은 없고, 파일 형식 · 데이터 유형은 올린 파일의 형식에서만 온다
+  if (isCatalogId(d.id)) {
+    const type = d.storage.fileType
+    return {
+      task: [taskWord(d.task)],
+      dataType: d.dataTypeUnknown ? [] : dataTypeLabels(d.dataType),
+      domain: [],
+      fileFormat: type && type !== "—" ? [type === "PARQUET" ? "Parquet" : type] : [],
+      access: [],
+    }
+  }
   return {
     task: datasetTaskValues(d),
     dataType: datasetDataTypeValues(d),
@@ -269,11 +296,13 @@ export function modelFacetValues(
   m: Model,
   readiness: "ready" | "not_ready" | "unknown" = "unknown",
 ): Record<string, string[]> {
+  // 진짜(DB) 줄은 칸에 있는 값만: 프레임워크는 등록된 이름 그대로(알고리즘 이름으로 짐작하지 않는다), 공개 범위 칸은 없다
+  const real = isCatalogId(m.id)
   return {
     task: [taskWord(m.task)],
-    inputType: modelInputTypeValues(m),
-    framework: modelFrameworkValues(m),
-    access: [modelAccessLevel(m)],
+    inputType: real && m.dataTypeUnknown ? [] : modelInputTypeValues(m),
+    framework: real ? (m.framework && (m.framework as string) !== "—" ? [m.framework] : []) : modelFrameworkValues(m),
+    access: real ? [] : [modelAccessLevel(m)],
     inference:
       // 서버가 준비됐다고 한 모델만 「추론 가능」. 아직 모르면 어느 쪽에도 넣지 않는다.
       readiness === "unknown" ? [] : [readiness === "ready" ? "추론 가능" : "추론 불가능"],
@@ -302,10 +331,16 @@ export function modelDate(m: Model): string {
 export const pairFilterGroups = [
   { id: "industry", label: "산업 분야", options: industries },
   { id: "dataType", label: "데이터 유형", options: dataTypes },
-  { id: "task", label: "과제", options: taskTypes },
+  { id: "task", label: "과제", options: taskTypes.map(taskWord) },
 ] as const
 
 /** Facet values for an asset pair, keyed by filter group id. */
 export function pairFacetValues(p: AssetPair): Record<string, string[]> {
-  return { industry: [p.model.industry], dataType: [p.model.dataType], task: [p.task] }
+  // 진짜(DB) 짝은 산업 분야 칸이 없고, 데이터 유형은 모를 수 있다
+  const real = isCatalogId(p.id)
+  return {
+    industry: real ? [] : [p.model.industry],
+    dataType: real && p.model.dataTypeUnknown ? [] : [p.model.dataType],
+    task: [taskWord(p.task)],
+  }
 }

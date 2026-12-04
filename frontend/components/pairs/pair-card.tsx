@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/tooltip"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { deployEntryHref } from "@/lib/registry/model-links"
-import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
+import { getTaskThumbnail, NO_METRIC, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { taskWord } from "@/lib/register/code-words"
 
@@ -150,6 +150,11 @@ export function PairCard({
   const readiness = useInferenceReadiness()
   const real = readiness.readinessOf(pair.model.id)
   const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null })
+  // 진짜(DB) 짝은 공개 범위 · 내려받기 · 즐겨찾기 칸이 없고 성능 수치가 없을 수 있다 — 없는 칸은 숨긴다
+  const fromDb = isCatalogId(pair.id)
+  const labelType = pair.dataset.labelType === "—" ? null : taskWord(pair.dataset.labelType)
+  const datasetSubtitle = [...new Set([labelType, taskWord(pair.task)])].filter(Boolean).join(" · ")
+  const modelSubtitle = [pair.framework, pair.version].filter((v) => v && (v as string) !== "—").join(" · ")
 
   return (
     <motion.div
@@ -168,8 +173,8 @@ export function PairCard({
           <div className="flex flex-wrap items-center gap-2">
             <TaskBadge task={pair.task} />
             <SourceBadge id={pair.id} />
-            <Badge variant="outline">{pair.framework}</Badge>
-            <Badge variant="outline">{accessLabel[pair.access]}</Badge>
+            {(pair.framework as string) !== "—" && <Badge variant="outline">{pair.framework}</Badge>}
+            {!fromDb && <Badge variant="outline">{accessLabel[pair.access]}</Badge>}
           </div>
           <div className="flex items-center gap-1.5">
             {label.kind === "ready" ? (
@@ -178,7 +183,7 @@ export function PairCard({
               <Badge data-testid="inference-badge" data-kind={label.kind} title={label.kind === "not_ready" ? real.reason ?? undefined : undefined} variant="outline" className="text-muted-foreground">{label.text}</Badge>
             )}
             <StatusIcon icon={Link2} label="페어 연결됨" tone="primary" />
-            {pair.access !== "Public" && (
+            {!fromDb && pair.access !== "Public" && (
               <StatusIcon icon={Lock} label={`접근 권한: ${accessLabel[pair.access]}`} />
             )}
           </div>
@@ -191,7 +196,7 @@ export function PairCard({
             <AssetNode
               kind="dataset"
               name={pair.dataset.name}
-              subtitle={`${pair.dataset.labelType} · ${taskWord(pair.task)}`}
+              subtitle={datasetSubtitle}
               featured={isFeatured}
             />
 
@@ -210,7 +215,7 @@ export function PairCard({
             <AssetNode
               kind="model"
               name={pair.model.name}
-              subtitle={`${pair.framework} · ${pair.version}`}
+              subtitle={modelSubtitle}
               image={getTaskThumbnail(pair.model.task)}
               featured
             />
@@ -219,32 +224,36 @@ export function PairCard({
           {/* Metrics panel */}
           <div className="flex shrink-0 items-center gap-5 border-t border-border pt-4 lg:w-56 lg:flex-col lg:items-stretch lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
             <div className="flex flex-1 items-center justify-around gap-4 lg:flex-col lg:items-stretch lg:justify-start lg:gap-3">
-              <div className="flex flex-col leading-tight">
-                <span className="text-xs text-muted-foreground">{pair.metric.label}</span>
-                <span className="text-xl font-semibold tabular-nums text-primary">
-                  {pair.metric.value}
-                </span>
-              </div>
-              <div className="flex items-center gap-4 lg:gap-5">
-                <span className="flex flex-col leading-tight lg:flex-row lg:items-center lg:gap-1.5">
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
-                    <Download className="size-3.5" />
-                    내려받기
+              {!(fromDb && pair.metric.value === NO_METRIC) && (
+                <div className="flex flex-col leading-tight">
+                  <span className="text-xs text-muted-foreground">{pair.metric.label}</span>
+                  <span className="text-xl font-semibold tabular-nums text-primary">
+                    {pair.metric.value}
                   </span>
-                  <span className="text-sm font-medium tabular-nums">
-                    {isCatalogId(pair.id) ? "—" : formatCompact(pair.downloads)}
+                </div>
+              )}
+              {!fromDb && (
+                <div className="flex items-center gap-4 lg:gap-5">
+                  <span className="flex flex-col leading-tight lg:flex-row lg:items-center lg:gap-1.5">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+                      <Download className="size-3.5" />
+                      내려받기
+                    </span>
+                    <span className="text-sm font-medium tabular-nums">
+                      {formatCompact(pair.downloads)}
+                    </span>
                   </span>
-                </span>
-                <span className="flex flex-col leading-tight lg:flex-row lg:items-center lg:gap-1.5">
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
-                    <Star className="size-3.5" />
-                    즐겨찾기
+                  <span className="flex flex-col leading-tight lg:flex-row lg:items-center lg:gap-1.5">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+                      <Star className="size-3.5" />
+                      즐겨찾기
+                    </span>
+                    <span className="text-sm font-medium tabular-nums">
+                      {formatCompact(pair.stars)}
+                    </span>
                   </span>
-                  <span className="text-sm font-medium tabular-nums">
-                    {isCatalogId(pair.id) ? "—" : formatCompact(pair.stars)}
-                  </span>
-                </span>
-              </div>
+                </div>
+              )}
             </div>
             <Link
               href={`/pairs/${pair.id}`}
@@ -254,7 +263,7 @@ export function PairCard({
               <ArrowRight data-icon="inline-end" />
             </Link>
             {/* 진짜 줄은 추론 가능으로 확인된 것만 추론 화면 입구를 연다(등록 행이 없으면 화면이 없다) */}
-            {(!isCatalogId(pair.id) || label.kind === "ready") && (
+            {(!fromDb || label.kind === "ready") && (
               <Link
                 href={deployEntryHref(pair.model.id)}
                 target="_blank"
