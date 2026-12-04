@@ -55,6 +55,7 @@ import { CompletionPanel, CompletionStrip } from "@/components/register/completi
 import { RegistrationResult } from "@/components/register/registration-result"
 import { UploadCard } from "@/components/register/upload-card"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
+import { keywordsGap, summaryGap } from "@/lib/register/model-card"
 import { registrationResultHref, requestActivityId, settleRegister } from "@/lib/jobs/request-activity"
 import { HubImportPanel } from "@/components/register/hub-import-panel"
 import type { HubItem } from "@/lib/register/hub-client"
@@ -294,6 +295,11 @@ async function inspectModelArtifact(
 /* ------------------------------------------------------------------ */
 /* Small building blocks                                               */
 /* ------------------------------------------------------------------ */
+
+/** 칸 곁 한 줄: 저장 상한. 넘으면 지금 값이 왜 안 되는지(이때 다음 단계 단추가 막힌다). */
+function FieldRule({ gap, rule }: { gap: string | null; rule: string }) {
+  return <p className={cn("text-xs", gap ? "text-destructive" : "text-muted-foreground")} role={gap ? "alert" : undefined}>{gap ?? rule}</p>
+}
 
 function Field({
   label,
@@ -639,6 +645,8 @@ export function RegisterWorkflow() {
     const input = toRegisterInput({
       hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile,
       inferenceFields: toInferenceBody(inferForm, inferPrefill), datasetTitle: datasetInput.title,
+      // 이 칸의 이름은 license 지만 화면에서는 「공개 범위」 고르기다
+      modelCard: { summary: modelInput.summary, keywords: modelInput.keywords, visibility: modelInput.license },
     })
     const name = modelInput.title.trim() || "모델"
     // 새로고침 · 탭 닫기는 요청을 끊는다(breaksOnLeave). 앱 안 이동은 요청을 끊지 않는다(stopsOnNavigate 없음 — 확인 대화는 보통 글).
@@ -790,6 +798,8 @@ export function RegisterWorkflow() {
       modelInput.license &&
       modelInput.summary.trim() &&
       modelInput.keywords.trim() &&
+      !summaryGap(modelInput.summary) &&
+      !keywordsGap(modelInput.keywords) &&
       modelArtifactReady,
   )
 
@@ -803,6 +813,8 @@ export function RegisterWorkflow() {
     title: modelInput.title,
     task: modelInput.task,
     inference,
+    summary: modelInput.summary,
+    keywords: modelInput.keywords,
   })
 
   // 「등록」 까닭 줄은 앞선 막힘 하나만 말한다(파일 · 제목이 앞). 추론 칸 막힘이 따로 있으면 그 까닭을 줄 아래에 보탠다.
@@ -818,6 +830,8 @@ export function RegisterWorkflow() {
     title: modelInput.title,
     task: modelInput.task,
     inference,
+    summary: modelInput.summary,
+    keywords: modelInput.keywords,
   }, datasetInput)
   const inModelView = activeStep === 2 && step2Asset === "model"
   const canJumpModel = inModelView || datasetFormComplete
@@ -869,6 +883,8 @@ export function RegisterWorkflow() {
       file: '[data-reg-field="file"]',
       title: '[data-reg-field="title"]',
       task: '[data-reg-field="task"]',
+      summary: '[data-reg-field="summary"]',
+      keywords: '[data-reg-field="keywords"]',
       modality: '[data-testid="inference-modality"]',
       target: '[data-testid="inference-target"]',
       names: '[data-testid="inference-names"]',
@@ -1320,14 +1336,17 @@ export function RegisterWorkflow() {
                             <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue /></SelectTrigger>
                             <SelectContent>{visibilityOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
                           </Select>
+                          <p className="text-xs text-muted-foreground">저장해 모델 상세에 보입니다 — 아직 적용되지 않아 누구나 볼 수 있습니다.</p>
                         </Field>
                       </div>
                       <Field label="개요" required>
-                        <Textarea value={modelInput.summary} onChange={(event) => setModelInput({ ...modelInput, summary: event.target.value })} placeholder="모델의 목적과 활용 방식을 설명해 주세요" className="min-h-28" />
+                        <Textarea data-reg-field="summary" value={modelInput.summary} onChange={(event) => setModelInput({ ...modelInput, summary: event.target.value })} placeholder="모델의 목적과 활용 방식을 설명해 주세요" className="min-h-28" />
+                        <FieldRule gap={summaryGap(modelInput.summary)} rule="500자까지 저장합니다 — 모델 상세에 그대로 보입니다." />
                       </Field>
                       <Field label="키워드" required>
-                        <KeywordField value={modelInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setModelInput({ ...modelInput, keywords })} onRegister={registerKeyword} />
+                        <KeywordField fieldId="keywords" value={modelInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setModelInput({ ...modelInput, keywords })} onRegister={registerKeyword} />
                         <p className="text-xs text-muted-foreground">입력하거나 기존 키워드를 눌러 모델에 추가해 주세요.</p>
+                        <FieldRule gap={keywordsGap(modelInput.keywords)} rule="10개까지 · 하나는 30자까지 저장합니다." />
                       </Field>
                       {selectedModelAsset.source === "file" ? (
                         <Field label={`${selectedModelAsset.label} 파일`} required>
@@ -1503,7 +1522,7 @@ export function RegisterWorkflow() {
             <details className="rounded-xl border border-border bg-muted/40 px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium">등록에 쓰이는 값 · 안 쓰이는 값</summary>
               <p className="mt-2 text-sm text-muted-foreground" data-testid="register-unused-note">
-                이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 AAS 허브 자료에서 옵니다. 등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 과제 · 파이썬 버전 · 입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값 · 모델 파일(.zip) 입니다.
+                이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 AAS 허브 자료에서 옵니다. 등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 과제 · 모델 개요 · 모델 키워드 · 모델 공개 범위(저장만 하고 아직 적용되지 않음) · 파이썬 버전 · 입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값 · 모델 파일(.zip) 입니다.
               </p>
             </details>
 

@@ -2,9 +2,10 @@
 // 새 규칙이 아니다 — 「등록」 단추를 막는 registerGate 와 같은 조건을 칸 하나씩 풀어 센 것이다.
 // 모든 칸이 차면(ready) registerGate 가 ok 인 것과 같아야 하고, 그 같음은 completion.test.ts 가 같은 입력 표로 지킨다.
 import { inferenceFieldsGap, type InferenceCheck } from "@/lib/aas/ai-submodel"
+import { keywordsGap, summaryGap } from "@/lib/register/model-card"
 import { ZIP_ASSET_TYPES, type DatasetStepInput, type GateInput } from "@/lib/register/old-flow"
 
-export type CheckKey = "aas" | "dsTitle" | "dsDetailType" | "dsTask" | "dsLicense" | "dsSummary" | "dsKeywords" | "assetType" | "file" | "title" | "task" | "modality" | "target" | "names" | "problem" | "classValues"
+export type CheckKey = "aas" | "dsTitle" | "dsDetailType" | "dsTask" | "dsLicense" | "dsSummary" | "dsKeywords" | "assetType" | "file" | "title" | "task" | "summary" | "keywords" | "modality" | "target" | "names" | "problem" | "classValues"
 
 export type CheckItem = {
   key: CheckKey
@@ -67,6 +68,9 @@ export function registerChecklist(i: GateInput, dataset?: DatasetStepInput): Che
   if (f.problem === "classification" || f.problem.trim() === "") {
     items.push({ key: "classValues", label: "분류 값", done: f.problem === "classification" && classValuesOk(f.classValues), where: "model" })
   }
+  // 개요 · 키워드의 저장 상한은 넘었을 때만 칸으로 센다(평소의 칸 수는 그대로)
+  if (summaryGap(i.summary ?? "")) items.push({ key: "summary", label: "모델 개요 길이", done: false, where: "model" })
+  if (keywordsGap(i.keywords ?? "")) items.push({ key: "keywords", label: "모델 키워드 길이", done: false, where: "model" })
   const done = items.filter((it) => it.done).length
   return { items, done, total: items.length, ready: done === items.length, missing: items.filter((it) => !it.done) }
 }

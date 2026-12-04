@@ -52,7 +52,7 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
   return (
     <>
       <RealRowNote>
-        등록소에 있는 값입니다. 등록 때 받지 않은 항목(개요 · 적용 분야 · 학습 결과 그래프 · 산업 · 내려받기 수 등)은 「—」 · 「수치 없음」 으로 표시합니다.
+        등록소에 있는 값입니다. 등록 때 받지 않았거나 비어 있는 항목(개요 · 적용 분야 · 학습 결과 그래프 · 산업 · 내려받기 수 등)은 「—」 · 「수치 없음」 으로 표시합니다.
         {d.environment_omitted === "too_large" ? " AAS 용량이 커서 표시하지 않습니다." : ""}
       </RealRowNote>
       <ModelDetail
@@ -62,7 +62,7 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
         dataset={ds?.kind === "ok" ? toDataset(ds.data) : undefined}
         aas={env ? { env, versionLabel: d.pair?.aas_version_label ?? null } : null}
         selectedVersion={selected}
-        registered={{ versionId: d.first_version_id, overrides: d.overrides }}
+        registered={{ versionId: d.first_version_id, overrides: d.overrides, visibility: d.visibility }}
         values={{
           io: engineIoOf(contract),
           framework: supportedFramework(d.framework, d.overrides),

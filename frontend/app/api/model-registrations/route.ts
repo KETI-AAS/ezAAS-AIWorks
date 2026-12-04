@@ -13,6 +13,9 @@ const FORWARD_REQUEST_HEADERS = [
   "x-python-version",
   "x-inference-fields",
   "x-dataset-title", // 2단계 데이터셋 제목(선택 · 0172 ①)
+  "x-model-summary", // 모델 개요 · 키워드 · 공개 범위(0200)
+  "x-model-keywords",
+  "x-visibility",
 ]
 
 // 본문(모델 묶음 zip)은 읽지 않고 그대로 서비스로 흘린다(메모리에 모으지 않는다).

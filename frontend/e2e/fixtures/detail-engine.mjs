@@ -66,6 +66,23 @@ http
     const p = (req.url ?? "").split("?")[0]
     const notFound = () => send(404, { error: { code: "registration.not_found", message: "없는 번호" } })
     let m
+    // 등록 → 상세(0200): 화면이 보낸 머리글만 서비스처럼 풀어 90번 모델로 담는다. 값 검사 · DB 는 서비스 pytest 가 본다.
+    if (p === "/model-registrations" && req.method === "POST") {
+      const h = req.headers
+      const text = (name) => (h[name] ? decodeURIComponent(h[name]) : null)
+      MODELS[90] = model(90, {
+        name: text("x-model-name"),
+        description: text("x-model-summary"),
+        tags: JSON.parse(text("x-model-keywords") ?? "[]"),
+        visibility: h["x-visibility"] ?? null,
+      })
+      req.resume()
+      return req.on("end", () => send(201, {
+        ai_model_id: 90, ai_model_version_id: 90, aas_composition_id: 90, aas_instance_id: 90, prepare: null,
+        prepare_error: { code: "prepare.unavailable", status: 503 }, skipped: [],
+        dataset: { ai_dataset_id: 9, aid_version_id: 8, name: "두께 견본 데이터셋", version: "1.0", reused: true, notes: [] },
+      }))
+    }
     if (p === "/catalog/models") return send(200, { items: Object.values(MODELS) })
     if (p === "/catalog/datasets") return send(200, { items: [DATASET] })
     if (p === "/catalog/pairs") return send(200, { items: Object.values(MODELS).map(pairLine) })
