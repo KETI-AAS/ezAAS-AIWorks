@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test"
 // 엔진이 어긋남을 찾은 칸을 모델 상세에서 고치는 길(0152). 엔진 판정 · 저장 · 다시 준비는 브라우저 쪽 부름이라 응답을 흉내 낸다(가짜 판정).
 // 상세 화면 자체(서버가 읽는 줄)는 진짜다 — 시험 스택에 등록된 모델 아무거나 하나(E2E_REG_VERSION = 그 모델의 첫 판 번호, 예: t1 시드 줄). 판정 · 저장 · 다시 준비 응답이 그 번호로 흉내 난다.
 // 필요한 것: 화면 서버(E2E_BASE_URL) · 등록 서비스(REGISTRY_MODEL_REGISTRY_URL)에 등록된 모델 하나 · E2E_REG_VERSION. 사람 스택 줄은 쓰지 않는다.
-// 보는 것: 어긋난 칸만 열림(파일 쪽은 접힌 까닭) → 실제 값으로 미리 채움 → 고쳐 적기 → 「저장하고 다시 준비」 한 번에 저장 몸통 · 다시 준비 요청 → 진행 표시 → 끝나면 어긋남 자리가 사라짐.
+// 보는 것: 어긋난 칸만 열림(고칠 칸이 없는 파일 · 환경 쪽은 접힌 까닭 — 도구 칸은 0197 부터 열린다) → 실제 값으로 미리 채움 → 고쳐 적기 → 「저장하고 다시 준비」 한 번에 저장 몸통 · 다시 준비 요청 → 진행 표시 → 끝나면 어긋남 자리가 사라짐.
 // 못 보는 것: 서비스가 실제로 쓰는 것 · 엔진이 고친 값을 먼저 쓰는 것(deployengine 0153) — 실제 확인(어긋남 → 고침 → 다시 준비 → ready → 추론)은 따로 한다.
 
 const need = (name: string): string => {
@@ -49,18 +49,18 @@ test("어긋남 → 고침 → 저장 몸통 → 다시 준비 요청 → 진행
   await expect(panel).toBeVisible({ timeout: 20_000 })
   await expect(panel.getByTestId("conflict-count")).toContainText("어긋난 칸 3개")
 
-  // 고칠 수 있는 칸은 둘 — AAS 값이 왼쪽에 · 입력은 엔진이 본 값으로 미리 채워져 있다
+  // 고칠 수 있는 칸은 셋(출력 대상 · 출력 이름 · 도구) — AAS 값이 왼쪽에 · 입력은 엔진이 본 값으로 미리 채워져 있다
   await expect(panel.getByTestId("conflict-aas-output_target")).toHaveText("Torque")
   await expect(panel.getByTestId("conflict-input-output_target")).toHaveValue("label")
   await expect(panel.getByTestId("conflict-input-outputs-name-0")).toHaveValue("label")
   await expect(panel.getByTestId("conflict-input-outputs-name-1")).toHaveValue("prob_P")
-  // 파일 쪽 어긋남은 열리지 않고 접힌 까닭만
-  await expect(panel.getByTestId("conflict-row-ai_framework")).toHaveCount(0)
-  const locked = panel.getByTestId("conflict-locked")
-  await expect(locked).toContainText("고칠 수 없는 어긋남 1개")
-  await expect(panel.getByTestId("conflict-locked-ai_framework")).toBeHidden() // 접혀 있다
-  await locked.locator("summary").click()
-  await expect(panel.getByTestId("conflict-locked-ai_framework")).toContainText("파일을 고쳐 다시 올려야 합니다")
+  // 도구(ai_framework)도 고칠 수 있는 칸이다 — AAS 는 torch, 엔진이 본 파일은 sklearn 이라 sklearn 칩이 미리 눌려 있다
+  await expect(panel.getByTestId("conflict-row-ai_framework")).toBeVisible()
+  await expect(panel.getByTestId("conflict-aas-ai_framework")).toHaveText("torch")
+  await expect(panel.getByTestId("conflict-input-ai_framework-sklearn")).toHaveAttribute("aria-pressed", "true")
+  await expect(panel.getByTestId("conflict-input-ai_framework-pytorch")).toHaveAttribute("aria-pressed", "false")
+  // 고칠 수 없는 어긋남이 이 판정에는 없다 — 접힌 자리도 없다
+  await expect(panel.getByTestId("conflict-locked")).toHaveCount(0)
 
   // 출력 이름 하나에 뜻을 적고 저장하면서 다시 준비 — 손은 「고침 · 저장 한 번」
   await panel.getByLabel("뜻 1").fill("예측 클래스")
@@ -74,6 +74,7 @@ test("어긋남 → 고침 → 저장 몸통 → 다시 준비 요청 → 진행
         { name: "label", meaning: "예측 클래스" },
         { name: "prob_P" },
       ],
+      ai_framework: "sklearn", // 미리 채운 칸도 함께 저장된다
     },
   })
   await expect.poll(() => prepared).toBe(1)

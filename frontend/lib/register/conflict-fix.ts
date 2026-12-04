@@ -1,14 +1,17 @@
 // 엔진이 어긋남을 찾은 칸만 사람이 고쳐 적는 화면의 순수 규칙(0152). React · 네트워크 없음.
 // 엔진 판정의 conflicts 사전 → 고칠 수 있는 칸(AAS 값 ↔ 실제 값) · 고칠 수 없는 칸(까닭) · 저장 몸통 · 저장 뒤 출처 줄.
-// 칸 이름 · 어긋남 키 · 값 꼴은 등록 서비스 overrides.py 와 엔진 0153 과 글자까지 같다. 값 검사도 서비스(inference_fields.py)와 같은 규칙이다.
+// 칸 이름 · 어긋남 키 · 값 꼴은 등록 서비스 overrides.py 와 엔진 0153(도구 칸은 0197)과 글자까지 같다. 값 검사도 서비스(inference_fields.py)와 같은 규칙이다.
 
-export type FixField = "modality" | "outputs" | "output_target" | "class_labels"
+import { AI_FRAMEWORK_OPTIONS } from "./inference-fields"
+
+export type FixField = "modality" | "outputs" | "output_target" | "class_labels" | "ai_framework"
 
 export const FIELD_LABEL: Record<FixField, string> = {
   modality: "입력 종류",
   outputs: "출력 이름",
   output_target: "출력 대상",
   class_labels: "클래스 값",
+  ai_framework: "도구",
 }
 // 칸 아래 한 줄 설명 — 무엇이 어긋났나(엔진 판정이 말한 것)
 const FIELD_HINT: Record<FixField, string> = {
@@ -16,6 +19,7 @@ const FIELD_HINT: Record<FixField, string> = {
   outputs: "AAS 에 적힌 출력 이름이 모델이 실제로 내놓는 답의 열쇠와 맞지 않습니다.",
   output_target: "AAS 에 적힌 출력 대상이 모델 답의 열쇠에 없습니다.",
   class_labels: "AAS 에 적힌 클래스 값이 모델 답의 값과 맞지 않습니다.",
+  ai_framework: "AAS 에 적힌 도구가 실제 파일과 다르면 여기서 맞춥니다.",
 }
 
 // 엔진 어긋남 키 → 화면 칸
@@ -26,11 +30,11 @@ const CONFLICT_FIELD: Readonly<Record<string, FixField>> = {
   output_target: "output_target",
   output_labels: "class_labels",
   class_labels: "class_labels",
+  ai_framework: "ai_framework",
 }
-// 파일 · 환경 쪽 어긋남 — 칸을 열지 않고 까닭만 보인다
+// 파일 · 환경 쪽 어긋남 중 고칠 칸이 없는 것 — 칸을 열지 않고 까닭만 보인다(도구 ai_framework 는 0197 부터 칸이 있다)
 const LOCKED_REASON: Readonly<Record<string, string>> = {
   file_extension: "모델 파일의 확장자 쪽 어긋남입니다. 파일을 고쳐 다시 올려야 합니다.",
-  ai_framework: "모델 파일이 쓰는 프레임워크 쪽 어긋남입니다. 파일을 고쳐 다시 올려야 합니다.",
   python_version: "실행 환경(파이썬 판) 쪽 어긋남입니다. 등록 때 고른 판을 다시 정해야 합니다.",
   input_order: "모델 파일이 받는 입력 순서 쪽 어긋남입니다. 파일을 고쳐 다시 올려야 합니다.",
 }
@@ -39,6 +43,7 @@ const LOCKED_DEFAULT = "모델 파일 · 실행 환경 쪽 어긋남이라 화�
 
 export const MODALITIES = ["tabular", "image", "audio"] as const
 export const MODALITY_LABEL: Record<string, string> = { tabular: "표(tabular)", image: "이미지(image)", audio: "소리(audio)" }
+const FRAMEWORK_VALUES: readonly string[] = AI_FRAMEWORK_OPTIONS.map((o) => o.value) // 서비스 AI_FRAMEWORKS 와 같은 여덟 낱말
 const MARKS = /[:;：]/ // 엔진 출력 이름 꼴: : ; ： 없음
 const DIM_NAME_MAX = 128
 const DIM_MAX = 64
@@ -82,6 +87,7 @@ export type Draft =
   | { field: "output_target"; value: string }
   | { field: "outputs"; rows: OutputDraft[] }
   | { field: "class_labels"; text: string }
+  | { field: "ai_framework"; value: string }
 
 export type FixItem = {
   field: FixField
@@ -119,6 +125,8 @@ function initialDraft(field: FixField, conflict: unknown): { draft: Draft; optio
       const labels = strings(actual).length ? strings(actual) : strings(aas)
       return { draft: { field, text: labels.join("\n") }, options: [] }
     }
+    case "ai_framework":
+      return { draft: { field, value: typeof actual === "string" && FRAMEWORK_VALUES.includes(actual) ? actual : "" }, options: [] }
   }
 }
 
@@ -188,6 +196,8 @@ export function checkDraft(d: Draft): Checked {
       if (dup(values)) return { ok: false, reason: "클래스 값이 겹칩니다." }
       return { ok: true, value: values }
     }
+    case "ai_framework":
+      return d.value === "" ? { ok: "empty" } : FRAMEWORK_VALUES.includes(d.value) ? { ok: true, value: d.value } : { ok: false, reason: "도구를 골라 주세요." }
   }
 }
 

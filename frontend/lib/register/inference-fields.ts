@@ -25,6 +25,18 @@ export const MODALITY_OPTIONS: { value: string; label: string }[] = [
   { value: "audio", label: "소리" },
 ]
 
+/** 어긋남 고침에서 고르는 도구(프레임워크). 서비스 AI_FRAMEWORKS · 엔진 env_profile(deployengine 0197)과 같은 여덟 낱말이다. 글은 제품 이름(고유명사). */
+export const AI_FRAMEWORK_OPTIONS: { value: string; label: string }[] = [
+  { value: "sklearn", label: "scikit-learn" },
+  { value: "catboost", label: "CatBoost" },
+  { value: "xgboost", label: "XGBoost" },
+  { value: "lightgbm", label: "LightGBM" },
+  { value: "onnx", label: "ONNX" },
+  { value: "pytorch", label: "PyTorch" },
+  { value: "tensorflow", label: "TensorFlow" },
+  { value: "keras", label: "Keras" },
+]
+
 /** 문제 종류. 분류면 클래스 값이 필요하고 회귀면 없다. */
 export const PROBLEM_OPTIONS: { value: string; label: string }[] = [
   { value: "classification", label: "분류" },

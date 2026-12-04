@@ -26,6 +26,7 @@ import {
   type FixItem,
   type SavedOverride,
 } from "@/lib/register/conflict-fix"
+import { AI_FRAMEWORK_OPTIONS } from "@/lib/register/inference-fields"
 import { readinessView } from "@/lib/register/readiness-view"
 import { cn } from "@/lib/utils"
 
@@ -370,6 +371,17 @@ function Editor({ item, draft, disabled, onChange }: { item: FixItem; draft: Dra
         <Button type="button" variant="outline" size="sm" className="self-start" disabled={disabled} onClick={() => set([...draft.rows, { name: "", meaning: "" }])}>
           <Plus /> 이름 더하기
         </Button>
+      </div>
+    )
+  }
+  if (draft.field === "ai_framework") {
+    return (
+      <div className="flex flex-wrap gap-2" role="group" aria-label={item.label}>
+        {AI_FRAMEWORK_OPTIONS.map((o) => (
+          <Chip key={o.value} testId={`${id}-${o.value}`} active={draft.value === o.value} disabled={disabled} onClick={() => onChange({ field: "ai_framework", value: o.value })}>
+            {o.label}
+          </Chip>
+        ))}
       </div>
     )
   }
