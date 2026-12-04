@@ -18,11 +18,11 @@ export default async function ModelsPage() {
   const catalog = await listCatalogModels()
   return (
     <>
-      <RegisteredModels />
       <SampleHeading />
       {SHOW_SAMPLE_DATA && <MockBanner>{MODEL_SAMPLE_TEXT}</MockBanner>}
       {catalog.kind !== "ok" && <CatalogNotice what="모델" code={catalog.kind === "error" ? catalog.code : undefined} />}
       <ModelExplorer catalog={catalog.kind === "ok" ? catalog.data : []} />
+      <RegisteredModels />
     </>
   )
 }

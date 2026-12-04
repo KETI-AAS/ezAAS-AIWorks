@@ -17,15 +17,15 @@ export function MockBanner({ children, label = "예시" }: { children: React.Rea
   )
 }
 
-// 예시(개발 시드) 모델 — /models 의 예시 칸과 /models/[id] 상세. 등록한 모델(DB 행)은 /models 위 칸이다.
+// 예시(개발 시드) 모델 — /models 의 예시 칸과 /models/[id] 상세. 등록한 모델(DB 행)은 /models 목록과 그 아래 접힌 칸이다.
 export const MODEL_SAMPLE_TEXT =
-  "아래 항목은 예시 자료입니다. 설명 · 프레임워크 · 버전 · 성능 수치가 실제와 다를 수 있습니다. 직접 등록한 모델은 위 「등록한 모델」에 표시됩니다."
+  "아래 항목은 예시 자료입니다. 설명 · 프레임워크 · 버전 · 성능 수치가 실제와 다를 수 있습니다. 직접 등록한 모델은 아래 「등록한 모델」에 표시됩니다."
 
 export const DATASET_SAMPLE_TEXT =
-  "아래 항목은 예시 자료입니다. 설명 · 건수 · 분포가 실제와 다를 수 있습니다. 직접 등록한 데이터셋은 위 「등록한 데이터셋」에 표시됩니다."
+  "아래 항목은 예시 자료입니다. 설명 · 건수 · 분포가 실제와 다를 수 있습니다. 직접 등록한 데이터셋은 아래 「등록한 데이터셋」에 표시됩니다."
 
 export const PAIR_SAMPLE_TEXT =
-  "아래 항목은 예시 자료입니다. 이름 · 성능 · 검증 표시가 실제와 다를 수 있습니다. 직접 등록한 짝은 위 「등록한 짝」에 표시됩니다."
+  "아래 항목은 예시 자료입니다. 이름 · 성능 · 검증 표시가 실제와 다를 수 있습니다. 직접 등록한 짝은 아래 「등록한 짝」에 표시됩니다."
 
 // /training 소개 화면. 학습 넣기(/training/start) · 학습 결과(/training/runs/N)는 실제 엔진이다.
 export const TRAINING_INTRO_TEXT =

@@ -18,7 +18,7 @@ const need = (name: string): string => {
   return v
 }
 
-const READY = "확인됨(ready)"
+const READY = "확인됨"
 let versionSeen: string | null = null
 
 test.afterAll(async ({ playwright }) => {

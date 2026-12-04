@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { presentFilterGroups } from "@/lib/registry-facets"
 import { cn } from "@/lib/utils"
 
 export interface FilterGroup {
@@ -64,15 +65,18 @@ export function RegistryExplorer<T>({
     return map
   }, [items, getId, getFacetValues])
 
+  // 선택지 = 줄에 실제로 있는 값. 값이 없는 거르개는 보이지 않는다.
+  const shownGroups = useMemo(() => presentFilterGroups(groups, [...facetsById.values()]), [groups, facetsById])
+
   const counts = useMemo(() => {
     const result: Record<string, Record<string, number>> = {}
-    for (const g of groups) {
+    for (const g of shownGroups) {
       result[g.id] = {}
       for (const opt of g.options) result[g.id][opt] = 0
     }
     for (const item of items) {
       const fv = facetsById.get(getId(item)) ?? {}
-      for (const g of groups) {
+      for (const g of shownGroups) {
         const vals = fv[g.id] ?? []
         for (const opt of g.options) {
           if (vals.includes(opt)) result[g.id][opt] += 1
@@ -80,7 +84,7 @@ export function RegistryExplorer<T>({
       }
     }
     return result
-  }, [items, groups, facetsById, getId])
+  }, [items, shownGroups, facetsById, getId])
 
   const toggle = (groupId: string, option: string) => {
     setSelected((prev) => {
@@ -124,7 +128,7 @@ export function RegistryExplorer<T>({
   const hasFilters = selectedEntries.length > 0 || query.length > 0
 
   const filterPanel = (
-    <FilterPanel groups={groups} selected={selected} counts={counts} onToggle={toggle} />
+    <FilterPanel groups={shownGroups} selected={selected} counts={counts} onToggle={toggle} />
   )
 
   return (

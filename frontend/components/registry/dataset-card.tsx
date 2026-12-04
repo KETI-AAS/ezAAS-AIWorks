@@ -54,11 +54,13 @@ export function DatasetCard({ dataset, index = 0, usedByCount }: { dataset: Data
             <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
               {dataset.description}
             </p>
-            <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3 text-sm text-muted-foreground">
-              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-                <Images className="size-4 text-primary" />
-                {dataset.totalSamples}건
-              </span>
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border pt-3 text-sm text-muted-foreground">
+              {dataset.totalSamples !== "—" && (
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                  <Images className="size-4 text-primary" />
+                  {dataset.totalSamples}건
+                </span>
+              )}
               <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap">
                 <Boxes className="size-4" />
                 {usedBy}개 모델에 사용됨

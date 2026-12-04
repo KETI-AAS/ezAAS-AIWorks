@@ -77,7 +77,7 @@ test("짝: 성능 · 공개 범위는 모르면 가장 좁게 · 없는 수는 �
   expect(p.id).toBe("regp-49")
   expect(p.title).toBe("AI4I 2020 → AI4I CatBoost")
   expect([p.access, p.downloadable, p.validation, p.downloads, p.stars]).toEqual(["Private", false, "Validated", 0, 0])
-  expect(p.metric).toEqual({ label: "Accuracy", value: "0.992" })
+  expect(p.metric).toEqual({ label: "정확도", value: "0.992" })
   const none = toAssetPair(pairLine(), toModel(modelItem({ metrics: {}, serving: null })), toDataset(datasetItem()), null)
   expect([none.metric.value, none.validation]).toEqual([NO_METRIC, "Unvalidated"])
   expect(toAssetPair(pairLine(), toModel(modelItem()), toDataset(datasetItem()), "blocked").validation).toBe("Warnings")

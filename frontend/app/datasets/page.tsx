@@ -17,11 +17,11 @@ export default async function DatasetsPage() {
   const catalog = await listCatalogDatasets()
   return (
     <>
-      <RegisteredDatasets />
       <SampleHeading />
       {SHOW_SAMPLE_DATA && <MockBanner>{DATASET_SAMPLE_TEXT}</MockBanner>}
       {catalog.kind !== "ok" && <CatalogNotice what="데이터셋" code={catalog.kind === "error" ? catalog.code : undefined} />}
       <DatasetExplorer catalog={catalog.kind === "ok" ? catalog.data : []} />
+      <RegisteredDatasets />
     </>
   )
 }

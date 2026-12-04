@@ -20,11 +20,11 @@ export default async function PairsPage() {
   const failed = [pairs, models, datasets].find((r) => r.kind !== "ok")
   return (
     <>
-      <RegisteredPairs />
       <SampleHeading />
       {SHOW_SAMPLE_DATA && <MockBanner>{PAIR_SAMPLE_TEXT}</MockBanner>}
       {!ok && <CatalogNotice what="짝" code={failed?.kind === "error" ? failed.code : undefined} />}
       <PairsExplorer catalog={ok ? { pairs: pairs.data, models: models.data, datasets: datasets.data } : undefined} />
+      <RegisteredPairs />
     </>
   )
 }

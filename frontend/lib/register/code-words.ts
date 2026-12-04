@@ -56,6 +56,14 @@ const PREP_WORDS: Record<string, string> = {
   "prep.agent_lost": "검사를 맡은 실행기가 답하지 않았습니다",
 }
 
+// 엔진의 올리기 판정 상태(등록 줄 · 결과 · 상세가 같이 쓴다) — 엔진 낱말은 화면에 쓰지 않는다
+const READINESS_WORDS: Record<string, string> = {
+  ready: "확인됨",
+  risk: "엇갈림이 있음",
+  degraded: "빠진 것이 있음",
+  blocked: "쓸 수 없음",
+}
+
 // 작업(과제) 종류 — 값은 그대로 두고 보이는 글만 한국어. 분류 · 회귀는 문제 종류 낱말(PROBLEM_OPTIONS)과 같은 것을 쓴다.
 const TASK_WORDS: Record<string, string> = {
   Classification: problemWordOf("classification"),
@@ -72,6 +80,7 @@ export const taskWord = (task: string): string => TASK_WORDS[task] ?? labelIn(PR
 
 export const modalityWord = (code: string): string => labelIn(MODALITY_OPTIONS, code) ?? code
 export const problemWord = (code: string): string => labelIn(PROBLEM_OPTIONS, code) ?? code
+export const readinessWord = (state: string): string => READINESS_WORDS[state] ?? state
 export const noteWord = (code: string): string => NOTE_WORDS[code] ?? code
 export const contractNoticeWord = (code: string): string => CONTRACT_WORDS[code] ?? code
 /** 아는 올리기 검사 실패 코드면 쉬운 말, 모르면 null(부르는 쪽이 엔진 글을 그대로 쓴다). */

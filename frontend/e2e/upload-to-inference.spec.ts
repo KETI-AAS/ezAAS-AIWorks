@@ -45,7 +45,7 @@ const PAUSED_REASON_MS = 10_000
 
 type Facts = { rows: Record<string, unknown>[]; predictions: unknown[] }
 
-const READY = "확인됨(ready)"
+const READY = "확인됨"
 let versionSeen: string | null = null
 
 test.afterAll(async ({ playwright }) => {
@@ -162,6 +162,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   const rows = page.getByTestId("db-model-row").filter({ hasText: modelName })
   await expect(rows).toHaveCount(1, { timeout: 30_000 })
   await expect(rows.getByTestId("engine-verdict")).toHaveText(READY, { timeout: 30_000 })
+  await page.getByTestId("db-rows-toggle").click() // 「등록한 모델」 줄은 접혀 있다(0186)
   await rows.getByRole("link", { name: "추론하기" }).click()
   await expect(page).toHaveURL(new RegExp(`/models/reg-${v}/deploy$`))
   lap("목록 → 추론 화면")

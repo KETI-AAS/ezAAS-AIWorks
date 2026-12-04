@@ -9,7 +9,8 @@ import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
 import { modelFacetValues, modelFilterGroups } from "@/lib/registry-facets"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { toModel } from "@/lib/registry/catalog-adapter"
-import { isCatalogId, modelEntryId } from "@/lib/registry/catalog-ids"
+import { modelEntryId } from "@/lib/registry/catalog-ids"
+import { availableSorts, modelSortValue } from "@/lib/registry/list-sort"
 import { sortModels } from "@/lib/registry/model-sort"
 import { representativeVersionId } from "@/lib/registry/model-links"
 import { datasetNameText } from "@/lib/registry/dataset-name"
@@ -23,7 +24,7 @@ const sortOptions: SortOption[] = [
 ]
 
 // catalog: 등록 서비스 읽기 길의 진짜 모델 줄. 진짜 줄이 앞에 오고, 예시 자료를 보이는 판(lib/visibility.ts)에서만 예시 줄이 뒤따르며 「예시」 표시가 붙는다.
-// 예시를 숨긴 판에서 진짜 줄이 없으면 아무것도 그리지 않는다 — 위 「등록한 모델」 칸이 빈 상태 안내를 말한다.
+// 예시를 숨긴 판에서 진짜 줄이 없으면 아무것도 그리지 않는다 — 아래 「등록한 모델」 칸이 빈 상태 안내를 말한다.
 export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
   const readiness = useInferenceReadiness()
   const real = useMemo(() => catalog.map(toModel), [catalog])
@@ -35,14 +36,7 @@ export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
 
   const getId = useCallback((m: Model) => m.id, [])
   const getFacetValues = useCallback(
-    (m: Model) => {
-      const facets = modelFacetValues(
-        m,
-        !readiness.loaded ? "unknown" : readiness.readinessOf(m.id).ready ? "ready" : "not_ready",
-      )
-      // 진짜 줄은 공개 범위 칸이 DB 에 없다 — 어느 쪽에도 넣지 않는다(견본 줄은 데이터셋 라이선스에서 정한다)
-      return isCatalogId(m.id) ? { ...facets, access: [] } : facets
-    },
+    (m: Model) => modelFacetValues(m, !readiness.loaded ? "unknown" : readiness.readinessOf(m.id).ready ? "ready" : "not_ready"),
     [readiness],
   )
   const getSearchText = useCallback(
@@ -56,6 +50,8 @@ export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
     [datasetNames],
   )
 
+  const sorts = availableSorts(sortOptions, all, modelSortValue)
+
   if (all.length === 0) return null
   return (
     <RegistryExplorer<Model>
@@ -64,7 +60,7 @@ export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
       searchPlaceholder="모델 이름, 과제, 프레임워크, 태그로 찾아보세요"
       items={all}
       groups={modelFilterGroups}
-      sortOptions={sortOptions}
+      sortOptions={sorts}
       defaultSort="latest"
       countNoun="모델"
       getId={getId}

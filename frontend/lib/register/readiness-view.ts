@@ -2,6 +2,7 @@
 import type { ModelVersionStatus } from "@/lib/de/client"
 import { type ConflictRow, conflictRows } from "@/lib/de/conflict-text"
 import { normalizeProvenance } from "@/lib/inference/provenance"
+import { readinessWord } from "@/lib/register/code-words"
 
 export type ReadinessReason = { what: string; fill: string; fillText: string }
 export type ReadinessConflictRow = ConflictRow
@@ -16,12 +17,6 @@ export type ReadinessView = {
   scanText: string | null
 }
 
-const STATE_LABEL: Record<string, string> = {
-  ready: "확인됨(ready)",
-  risk: "엇갈림이 있음(risk)",
-  degraded: "빠진 것이 있음(degraded)",
-  blocked: "쓸 수 없음(blocked)",
-}
 const FILL_TEXT: Record<string, string> = {
   screen: "화면에서 받음",
   aas: "AAS 를 고쳐 다시 올림",
@@ -51,7 +46,7 @@ export function readinessView(v: Pick<ModelVersionStatus, "prepare" | "readiness
   return {
     judged: true,
     state: r.state,
-    stateLabel: STATE_LABEL[r.state] ?? r.state,
+    stateLabel: readinessWord(r.state),
     provenanceText: "출처: real",
     reasons: (r.missing ?? []).map((m) => ({ what: m.what, fill: m.fill, fillText: FILL_TEXT[m.fill] ?? m.fill })),
     conflicts: conflictRows(r.conflicts),
