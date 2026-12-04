@@ -2,8 +2,8 @@
 
 export type OutputLine = { seq: number; at: string; attempt: number; origin: string; text: string }
 
-// 줄 api 한 쪽과 SSE log 이벤트가 같이 갖는 칸.
-export type OutputBatch = { lines: OutputLine[]; truncated: boolean; dropped_lines: number }
+// 줄 api 한 쪽과 SSE log 이벤트가 같이 갖는 칸. scope 는 엔진이 어느 줄을 모았는지(추론 잡: request_tagged).
+export type OutputBatch = { lines: OutputLine[]; truncated: boolean; dropped_lines: number; scope?: "all" | "request_tagged" | string }
 
 export type OutputState = {
   lines: OutputLine[]
@@ -11,9 +11,11 @@ export type OutputState = {
   lastSeq: number
   truncated: boolean
   dropped: number
+  // 마지막으로 받은 쪽이 알린 scope. 아직 못 받았으면 null.
+  scope: string | null
 }
 
-export const EMPTY_OUTPUT: OutputState = { lines: [], lastSeq: 0, truncated: false, dropped: 0 }
+export const EMPTY_OUTPUT: OutputState = { lines: [], lastSeq: 0, truncated: false, dropped: 0, scope: null }
 
 // 줄 api 한 쪽(GET …/logs).
 export type OutputPage = OutputBatch & { next_after: number; more: boolean; finished: boolean; expired: boolean }
@@ -50,7 +52,8 @@ export function appendOutput(prev: OutputState, batch: OutputBatch, tailKeep = T
   }
   const truncated = prev.truncated || batch.truncated
   const dropped = Math.max(prev.dropped, batch.dropped_lines)
-  if (fresh.length === 0 && truncated === prev.truncated && dropped === prev.dropped) return prev
+  const scope = batch.scope ?? prev.scope
+  if (fresh.length === 0 && truncated === prev.truncated && dropped === prev.dropped && scope === prev.scope) return prev
   let lines = fresh.length === 0 ? prev.lines : prev.lines.concat(fresh)
   if (truncated) {
     const at = lines.findIndex(isOmitMarker)
@@ -58,7 +61,7 @@ export function appendOutput(prev: OutputState, batch: OutputBatch, tailKeep = T
     const cut = over > 0 ? over - (over % step) : 0
     if (cut > 0) lines = lines.slice(0, at + 1).concat(lines.slice(at + 1 + cut))
   }
-  return { lines, lastSeq: last, truncated, dropped }
+  return { lines, lastSeq: last, truncated, dropped, scope }
 }
 
 // 화면이 묶음 단위로 그리게 자른다(앞 묶음은 줄이 늘어도 다시 그리지 않는다).

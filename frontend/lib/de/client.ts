@@ -89,6 +89,8 @@ export type OutputContractItem = {
   label_names?: Record<string, Record<string, string>> | null
   // 확률 칸이 어느 값의 확률인지(값 글). 옛 판에는 열쇠가 없다.
   probability_of?: string | null
+  // 정답 열(학습 때 맞히려던 칸)인 출력. 옛 판에는 열쇠가 없다.
+  is_target?: boolean | null
 }
 // prepared=false 면 limits 말고 비어 있다.
 export type InputContractView = {
@@ -465,6 +467,9 @@ export const trainRunEventsUrl = (id: number) => `${BASE}/train-runs/${id}/event
 // 프로그램 출력 줄(계약 7장). 줄 api 는 after 뒤를 한 쪽(최대 2000줄), 줄 흐름은 같은 events 에 log=true.
 export const getTrainRunLogs = (id: number, after: number) => call<OutputPage>(`train-runs/${id}/logs?after=${after}&limit=2000`)
 export const trainRunLogEventsUrl = (id: number, after: number) => `${BASE}/train-runs/${id}/events?log=true&log_after=${after}`
+// 추론 잡도 같은 꼴(scope request_tagged — 이 요청의 줄만).
+export const getInferenceJobLogs = (id: number, after: number) => call<OutputPage>(`inference-jobs/${id}/logs?after=${after}&limit=2000`)
+export const inferenceJobLogEventsUrl = (id: number, after: number) => `${BASE}/inference-jobs/${id}/events?log=true&log_after=${after}`
 export const getTrainRunReport = (id: number) => call<TrainRunReport>(`train-runs/${id}/report`)
 export const trainRunModelFileUrl = (id: number) => `${BASE}/train-runs/${id}/model-file`
 export type TrainArtifactKind = "bundle" | "aasx"
