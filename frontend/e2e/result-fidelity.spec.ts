@@ -366,8 +366,10 @@ test("지난 결과: 목록이 API 와 한 칸씩 같고, 줄을 고르면 그 �
   await page.getByLabel("입력 JSON").fill(JSON.stringify(facts.rows.slice(0, 5)))
   await runAndCapture(page, () => runButton(page).click())
 
-  const listRes = page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === `/api/de/model-versions/${v}/inference-results`)
   await page.goto(PM)
+  // 「지난 결과」 는 펼칠 때만 이력을 읽는다(걸음 ① 맨 아래 접힘). 펼치는 걸음이 목록 요청을 부른다.
+  const listRes = page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === `/api/de/model-versions/${v}/inference-results`)
+  await page.getByTestId("input-past-fold").locator("summary").click()
   const relay = await listRes
   expect(relay.status()).toBe(200)
   const relayText = await relay.text()

@@ -550,9 +550,15 @@ test("실제 DE: 꺼진 모델에 값을 넣어 실행하면 준비 중 뒤에 �
     await expect(result).toBeVisible({ timeout: 120_000 })
     await expect(page.getByTestId("result-summary")).toContainText(/결과 번호 \d+/)
     await expect(page.getByTestId("output-mismatch")).toHaveCount(0)
-    for (const o of out) await expect(page.getByRole("columnheader", { name: o.name })).toBeVisible()
-    await expectOutputOnly(page)
-    await expect(result.locator("tbody tr").first()).not.toContainText("—")
+    // 한 줄 결과는 v1 처럼 표가 아니라 카드 하나(분류 「최종 판정」 · 회귀 숫자 하나)다. 출력 칸마다 이름과 받은 값이 보이고,
+    // 확률 칸 · % 는 없고(출력만), 값 자리에 「—」 가 없다 — 표였을 때 칸 머리 · 첫 줄을 보던 것과 같은 뜻.
+    const card = result.getByTestId(/^(class-single|regression-single)$/)
+    await expect(card).toBeVisible()
+    await expect(result.getByTestId("result-table")).toHaveCount(0)
+    for (const o of out) await expect(card).toContainText(o.name)
+    await expect(card.getByTestId("class-probabilities")).toHaveCount(0)
+    await expect(card).not.toContainText("%")
+    await expect(card).not.toContainText("—")
     await expect(page.getByText("예시 자료(실제 아님)")).toHaveCount(0)
 
     await page.getByTestId("result-step").getByText("받은 그대로 보기").click()
@@ -628,9 +634,23 @@ test("실제 DE: 1 MB 넘는 표(CSV 9000줄)는 202 로 잡이 되어 진행이
 })
 
 test("실제 DE: 목록의 추론 표시는 실제 연결을 따른다", async ({ page }) => {
+  // 서버 판정(실제 연결 · 엔진 판정): 연결된 견본은 준비됨, 연결 안 된 견본은 아님 — 예전 목록 단언과 같은 두 사실.
+  const judged = (await (await page.request.get("/api/inference-readiness")).json()).models as Record<string, { ready: boolean }>
+  expect(judged["predictive-maintenance"]?.ready).toBe(true)
+  expect(judged["ocr-text-recognition"]?.ready).toBe(false)
+
+  // 기본 판의 목록은 견본 줄을 숨긴다(사람 11-25). 보이는 진짜 줄마다 배지가 그 판정을 따른다 — 준비된 줄이 하나는 있어야 한다.
   await page.goto("/models")
-  const badgeOf = (id: string) => page.locator(`a[href="/models/${id}"]`).getByTestId("inference-badge")
-  await expect(badgeOf("predictive-maintenance")).toHaveText("추론 가능")
-  await expect(badgeOf("ocr-text-recognition")).not.toHaveText("추론 가능")
-  await expect(badgeOf("ocr-text-recognition")).toHaveText("추론 준비 안 됨")
+  await expect(page.locator('a[href="/models/predictive-maintenance"]')).toHaveCount(0)
+  const cards = page.locator('a[href^="/models/reg-"]').filter({ has: page.getByTestId("inference-badge") })
+  await expect(cards.first()).toBeVisible()
+  let ready = 0
+  for (let i = 0; i < (await cards.count()); i++) {
+    const card = cards.nth(i)
+    const id = ((await card.getAttribute("href")) ?? "").replace(/^\/models\//, "").split(/[?#]/)[0]
+    expect(judged[id], `${id} 의 서버 판정`).toBeDefined()
+    if (judged[id].ready) ready++
+    await expect(card.getByTestId("inference-badge"), id).toHaveText(judged[id].ready ? "추론 가능" : "추론 준비 안 됨")
+  }
+  expect(ready, "준비된 진짜 줄").toBeGreaterThan(0)
 })
