@@ -77,6 +77,17 @@ const PROBLEM_NAMES: Record<string, string> = {
 const SPLIT_METHOD_NAMES: Record<string, string> = { random: "무작위", time_based: "시간 순" }
 
 // 모르는 값은 영어를 내지 않고 이름 없음 글을 낸다.
+const ALGORITHM_NAMES: Record<string, string> = {
+  catboost: "CatBoost",
+  xgboost: "XGBoost",
+  lightgbm: "LightGBM",
+  random_forest: "랜덤 포레스트",
+}
+
+// 학습 방법 이름. 모르는 값은 영어를 내지 않고 이름 없음 글을 낸다.
+export const algorithmName = (name: string): string =>
+  Object.hasOwn(ALGORITHM_NAMES, name) ? ALGORITHM_NAMES[name] : "이름표 없는 방법"
+
 export const problemName = (name: string): string => (Object.hasOwn(PROBLEM_NAMES, name) ? PROBLEM_NAMES[name] : "이름표 없는 종류")
 export const splitMethodName = (name: string): string =>
   Object.hasOwn(SPLIT_METHOD_NAMES, name) ? SPLIT_METHOD_NAMES[name] : "이름표 없는 방식"

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   METRIC_NAME_TABLE,
+  algorithmName,
   PARAM_NAME_TABLE,
   TRAINING_STEP_NAMES,
   isRatioMetric,
@@ -90,5 +91,13 @@ describe("한글 이름표", () => {
 
   it("0 ~ 1 눈금 지표는 넷, 회귀 지표는 아니다", () => {
     expect(ENGINE_METRICS.filter(isRatioMetric)).toEqual(["accuracy", "f1", "roc_auc", "f1_macro"])
+  })
+})
+
+describe("학습 방법 이름", () => {
+  it("엔진 네 방법을 한글 · 고유명사로 보이고 모르는 것은 영어를 내지 않는다", () => {
+    expect(["catboost", "xgboost", "lightgbm", "random_forest"].map(algorithmName)).toEqual(["CatBoost", "XGBoost", "LightGBM", "랜덤 포레스트"])
+    expect(algorithmName("toString")).toBe("이름표 없는 방법")
+    expect(LATIN.test(algorithmName("new_algo"))).toBe(false)
   })
 })

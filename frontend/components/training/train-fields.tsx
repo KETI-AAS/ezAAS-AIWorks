@@ -23,7 +23,7 @@ export function Field({
   children,
 }: {
   label: string
-  engine: string
+  engine?: string
   error?: string
   errorKey: string
   hint?: string
@@ -33,7 +33,7 @@ export function Field({
     <div className="flex flex-col gap-1">
       <label className="flex flex-wrap items-baseline gap-2 text-sm font-medium">
         {label}
-        <code className="text-xs font-normal text-muted-foreground">{engine}</code>
+        {engine && <code className="text-xs font-normal text-muted-foreground">{engine}</code>}
       </label>
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}

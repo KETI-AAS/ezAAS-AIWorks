@@ -14,6 +14,11 @@ export function countLabel(algorithm: string): string {
   return algorithm === "catboost" ? "반복 횟수" : "나무 개수"
 }
 
+// 횟수의 낱말: 반복 횟수는 「회」, 나무 개수는 「개」.
+export function countUnit(algorithm: string): string {
+  return algorithm === "catboost" ? "회" : "개"
+}
+
 function sameAsDefault(f: ParamField, text: string | undefined): boolean {
   if (text === undefined) return true
   if (f.kind === "choice") return text === f.defaultText

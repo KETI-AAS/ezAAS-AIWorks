@@ -1,0 +1,25 @@
+// 6단계 화면의 순수 계산: 검증 몫이 모자란지 · 시작 전 요약 글. React · fetch 를 모른다.
+import { countLabel, countUnit, type Intensity } from "./intensity"
+import { toNumber } from "./params"
+import type { TrainForm } from "./request-body"
+
+// 문턱이 적혀 있는데 검증 몫이 0 이하이면 엔진이 거절한다(검증 몫이 있어야 합격 기준을 잰다).
+export function validMissing(form: TrainForm): boolean {
+  if (form.threshold.trim() === "") return false
+  const valid = toNumber(form.ratioValid)
+  return valid === null || valid <= 0
+}
+
+const percent = (text: string): string => {
+  const n = toNumber(text)
+  return n === null ? "?" : String(Number((n * 100).toFixed(1)))
+}
+
+// 시작 전 요약 한 줄 셋: 강도 · 몫 셋 · 문턱.
+export function summaryLines(form: TrainForm, mode: Intensity, algorithm: string, countName: string): string[] {
+  const count = form.params[countName] ?? ""
+  const strength = mode === "quick" ? "빠른 학습" : `정밀 학습 · ${countLabel(algorithm)} ${count} ${countUnit(algorithm)}`
+  const split = `학습 ${percent(form.ratioTrain)} / 검증 ${percent(form.ratioValid)} / 시험 ${percent(form.ratioTest)} %`
+  const gate = form.threshold.trim() === "" ? "합격 문턱 없음 — 숫자만 냅니다" : `합격 문턱 ${form.threshold.trim()}`
+  return [strength, split, gate]
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { applyIntensity, countLabel, countParam, intensityOf } from "./intensity"
+import { applyIntensity, countLabel, countUnit, countParam, intensityOf } from "./intensity"
 import { EMPTY_FORM } from "./form-defaults"
 import { paramFields } from "./params"
 
@@ -17,6 +17,7 @@ describe("학습 강도", () => {
     for (const a of ["xgboost", "lightgbm", "random_forest"]) expect(countParam(a)).toBe("n_estimators")
     expect(countLabel("catboost")).toBe("반복 횟수")
     expect(countLabel("xgboost")).toBe("나무 개수")
+    expect([countUnit("catboost"), countUnit("lightgbm")]).toEqual(["회", "개"])
   })
 
   it("빠른은 반복 칸만 기본값으로 되돌리고 정밀은 그대로 둔다", () => {
