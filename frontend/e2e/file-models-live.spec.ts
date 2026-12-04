@@ -26,7 +26,7 @@ test("실제 DE · 실제 저장소: 이미지를 올리면 SqueezeNet 의 순�
   test.setTimeout(300_000)
   await page.goto("/models/squeezenet-image-classification/deploy")
   await page.getByLabel("파일 image").setInputFiles("dev-data/samples/squeezenet-image-classification.png")
-  await page.getByRole("button", { name: "추론해 보기" }).click()
+  await page.getByRole("button", { name: "입력값으로 추론하기" }).click()
   await expect(page.getByTestId("prediction-result")).toBeVisible({ timeout: 180_000 })
   await expect(page.getByTestId("result-ranked-labels").locator("li")).toHaveCount(5)
   await expect(page.getByTestId("de-error")).toHaveCount(0)
@@ -38,7 +38,7 @@ test("실제 DE · 실제 저장소: WAV 를 올리면 Silero 의 말소리 구�
   test.setTimeout(300_000)
   await page.goto("/models/silero-voice-activity/deploy")
   await page.getByLabel("파일 audio").setInputFiles("dev-data/samples/silero-voice-activity.wav")
-  await page.getByRole("button", { name: "추론해 보기" }).click()
+  await page.getByRole("button", { name: "입력값으로 추론하기" }).click()
   await expect(page.getByTestId("prediction-result")).toBeVisible({ timeout: 180_000 })
   await expect(page.getByTestId("segment-row").first()).toBeVisible()
   await expect(page.getByTestId("prediction-result")).toContainText("speech_seconds")
@@ -100,7 +100,7 @@ async function deDirect(page: Page, cap: Captured) {
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`
-const runButton = (page: Page) => page.getByRole("button", { name: "추론해 보기" })
+const runButton = (page: Page) => page.getByRole("button", { name: "입력값으로 추론하기" })
 
 test("이미지: 다섯 이름 · 순서 · 확률 글자와 원값 · width · height 가 API 와 같다", async ({ page }) => {
   await page.goto("/models/squeezenet-image-classification/deploy")
@@ -138,9 +138,9 @@ test("이미지: 다섯 이름 · 순서 · 확률 글자와 원값 · width · 
     await expect(cards.locator(`xpath=.//p[normalize-space()='${k}']/following-sibling::p[1]`)).toHaveText(String(p[k]))
   }
 
-  // JSON 탭에도 원값이 있다.
-  await page.getByRole("tab", { name: "JSON" }).last().click()
-  const json = JSON.parse((await page.locator("pre").last().textContent()) ?? "")
+  // 「받은 그대로 보기」 에도 원값이 있다.
+  await page.getByTestId("result-step").getByText("받은 그대로 보기").click()
+  const json = JSON.parse((await page.getByTestId("raw-json").locator("pre").last().textContent()) ?? "")
   expect(json.predictions).toEqual(de.predictions)
 })
 
@@ -173,7 +173,7 @@ test("음성: 구간 시작 · 끝 글자와 원값 · speech_seconds · duratio
     await expect(cards.locator(`xpath=.//p[normalize-space()='${k}']/following-sibling::p[1]`)).toHaveText(String(p[k]))
   }
 
-  await page.getByRole("tab", { name: "JSON" }).last().click()
-  const json = JSON.parse((await page.locator("pre").last().textContent()) ?? "")
+  await page.getByTestId("result-step").getByText("받은 그대로 보기").click()
+  const json = JSON.parse((await page.getByTestId("raw-json").locator("pre").last().textContent()) ?? "")
   expect(json.predictions).toEqual(de.predictions)
 })

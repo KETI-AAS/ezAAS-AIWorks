@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Database, Download, LoaderCircle, Play, Server } from "lucide-react"
 import Link from "next/link"
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 
 import { CsvPanel } from "@/components/inference/csv-panel"
 import { InputForm } from "@/components/inference/input-form"
@@ -224,6 +224,21 @@ const progressOf = (p: Pick<Props, "contract" | "input">): InputProgress =>
   })
 
 // 걸음 ① 입력 카드. 왼쪽 입력 · 오른쪽 「모델이 반환하는 결과」 · 아래 단추 · 맨 아래 띠.
+// 맨 아래 접힘 「지난 결과」. 펼친 뒤에만 그린다(이력 읽기도 그때) — 걸음 ③ 의 접힘과 같은 꼴.
+function PastFold({ children }: { children: ReactNode }) {
+  const [seen, setSeen] = useState(false)
+  return (
+    <details
+      className="rounded-md border border-border bg-card px-3 py-2"
+      data-testid="input-past-fold"
+      onToggle={(e) => e.currentTarget.open && setSeen(true)}
+    >
+      <summary className="cursor-pointer text-sm font-medium">지난 결과</summary>
+      {seen ? <div className="mt-2">{children}</div> : null}
+    </details>
+  )
+}
+
 export function InputStep(p: Props) {
   return (
     <Card className="overflow-hidden" data-testid="input-card">
@@ -263,7 +278,7 @@ export function InputStep(p: Props) {
           <Server className="size-4 shrink-0" />
           결과는 이 모델의 추론 이력에 남습니다.
         </div>
-        {p.past}
+        {p.past ? <PastFold>{p.past}</PastFold> : null}
       </CardContent>
     </Card>
   )

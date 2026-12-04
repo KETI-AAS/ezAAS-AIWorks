@@ -6,6 +6,9 @@
 //   REGISTRY_MODEL_REGISTRY_URL=http://127.0.0.1:3158 (사람 스택의 8102 에 닿지 않게 반드시 준다)
 // 세 번째 인자 look 을 주면 학습 화면 모양 시험(train-v1-look.spec.ts)용으로 한글 이름 · 분류 모델(판 2 · 짝 3) · 회귀 모델(판 22 · 짝 33) 둘을 준다:
 //   node e2e/fixtures/fake-engine.mjs 3158 look
+// 세 번째 인자 regress 를 주면 추론 화면 시험(inference-steps · inference-regression · wire-jobs-screens)용으로 판 둘을 더 준다 — 이름 · 칸 이름은 지어낸 한글이다:
+//   회귀 판(판 23 · 짝 34, `/models/reg-23/deploy`) · 분류 판정 판(판 24 · 짝 35, `/models/reg-24/deploy`, 문제 종류 binary_classification).
+//   node e2e/fixtures/fake-engine.mjs 3177 regress
 // 읽기 길(GET /catalog/models · /catalog/models/{판})도 받는다 — 모델 11 하나에 버전 둘(첫 버전 2 · 둘째 버전 22) + 학습 1단계 카드용 둘째 줄(목록에만). 어느 판 번호로 읽어도 같은 모델의 상세다(실제 서비스와 같다).
 import http from "node:http"
 
@@ -15,6 +18,18 @@ const port = Number(process.argv[2] ?? 3158)
 // 세 번째 인자 list 는 목록 세 화면 모양 시험(browse-v1-look.spec.ts)용: look 의 모델 둘 + 데이터셋 둘 · 짝 둘(일부 칸은 일부러 비움).
 const LIST = process.argv[3] === "list"
 const LOOK = process.argv[3] === "look" || LIST
+const REGRESS = process.argv[3] === "regress"
+// 회귀 판(판 23): 입력 다섯(단위 없음 · 학습 범위 있음) · 출력 `load_ratio` 하나(정답 열 이름과 같다) · 줄마다 객체.
+const REGRESS_SPEC = {
+  ai_model_version_id: 23,
+  prepared: true,
+  modality: "tabular",
+  problem_type: "regression",
+  features: ["회전수", "공급 전류", "냉각수 온도", "진동 속도", "가동 시간"].map((name) => ({ name, dtype: "float", is_required: true, train_min: 0, train_max: 100000 })),
+  output_contract: { element: "object", outputs: [{ name: "load_ratio", meaning: "설비 부하율 예측값", is_target: true }] },
+  provenance: "real",
+}
+// 분류 판정 판(판 24): 판 2 와 같은 명세에 문제 종류만 binary_classification — 한 줄 결과는 걸음 ③ 의 「최종 판정」 이다.
 const SPEC = {
   ai_model_version_id: 2,
   prepared: true,
@@ -24,6 +39,7 @@ const SPEC = {
   output_contract: { element: "number", outputs: [{ name: "Machine failure" }] },
   provenance: "real",
 }
+const CLASS_SPEC = { ...SPEC, ai_model_version_id: 24, problem_type: "binary_classification" }
 const VERSION = { ai_model_version_id: 2, prepare: null, serving: { state: "off", desired_state: "off", changed_at: null }, readiness: { state: "ready" } }
 
 const dataset = { ai_dataset_id: 5, name: "e2e 데이터", product_aas_identifier: null, undecided: false, current_aid_version_id: 8, current_version: "1.0" }
@@ -43,7 +59,16 @@ const REGISTRATIONS = LOOK
       { ...row(2, 3, "설비 고장 분류 모델"), task_type: "Classification", dataset: { ...dataset, name: "설비 고장 기록" } },
       { ...row(22, 33, "설비 전력 회귀 모델"), ai_model_id: 12, task_type: "Regression", dataset: { ...dataset, ai_dataset_id: 6, name: "설비 전력 기록" } },
     ]
-  : [row(2, 3, "e2e 학습 모델"), row(22, 33, "e2e 등록 모델")]
+  : [
+      row(2, 3, "e2e 학습 모델"),
+      row(22, 33, "e2e 등록 모델"),
+      ...(REGRESS
+        ? [
+            { ...row(23, 34, "설비 부하율 회귀 모델"), ai_model_id: 13, task_type: "Regression", dataset: { ...dataset, ai_dataset_id: 7, name: "설비 부하 기록" } },
+            { ...row(24, 35, "설비 이상 판정 모델"), ai_model_id: 14, dataset: { ...dataset, ai_dataset_id: 8, name: "설비 이상 기록" } },
+          ]
+        : []),
+    ]
 
 // 읽기 길의 모델 11(버전 둘). 판 목록은 최신이 앞이다.
 const CATALOG_MODEL = {
@@ -160,6 +185,8 @@ http
     if (p === "/catalog/datasets") return send(200, { items: LIST ? LIST_DATASETS : [] })
     if (p === "/catalog/pairs") return send(200, { items: LIST ? LIST_PAIRS : [] })
     if (LIST && /^\/model-versions\/(2|22)$/.test(p)) return send(200, { ...READY_VERSION, ai_model_version_id: Number(p.split("/").pop()) })
+    if (REGRESS && p === "/model-versions/23/input-contract") return send(200, REGRESS_SPEC)
+    if (REGRESS && p === "/model-versions/24/input-contract") return send(200, CLASS_SPEC)
     if (p === "/model-versions/22/input-contract") return send(200, { ...SPEC, ai_model_version_id: 22 })
     if (p === "/model-versions/2/input-contract") return send(200, SPEC)
     if (p === "/model-versions/2") return send(200, VERSION)

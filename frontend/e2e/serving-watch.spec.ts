@@ -33,7 +33,7 @@ test("깨우기 중 다른 화면으로 가도 칩에 남아 다시 보내기가
 
   await page.goto(PAGE)
   await page.getByLabel("1번째 줄 Air temperature [K]").fill("300")
-  await page.getByRole("button", { name: "추론해 보기" }).click()
+  await page.getByRole("button", { name: "입력값으로 추론하기" }).click()
   await expect(page.getByTestId("preparing")).toBeVisible()
   await expect(page.getByTestId("activity-chip")).toContainText("추론 준비 중")
 

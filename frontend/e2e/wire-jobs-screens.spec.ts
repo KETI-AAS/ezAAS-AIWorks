@@ -13,6 +13,8 @@ test.beforeEach(() => {
 })
 
 const PAGE = "/models/predictive-maintenance/deploy"
+// 결과 한 장(분류 판정)은 문제 종류가 분류인 판에서만 나온다 — 가짜 엔진을 regress 인자로 띄우면 주는 판 24(fake-engine.mjs 머리말).
+const CLASS_PAGE = "/models/reg-24/deploy"
 const SSE = { "content-type": "text/event-stream", "cache-control": "no-cache" }
 const notFound = { status: 404, json: { error: { code: "http.404", message: "Not Found", retryable: false } } }
 
@@ -106,7 +108,7 @@ test("큰 추론: 남은 시간은 셈한 값이라고 밝히고, 끝나면 결�
   )
   await page.route(/\/api\/de\/inference-jobs\/77\/result$/, (r) => r.fulfill({ json: { result_id: 501, provenance: "real" } }))
 
-  await page.goto(PAGE)
+  await page.goto(CLASS_PAGE)
   const { c } = await contractOf(page)
   const sent = await fillRow(page, c)
   const outputs = c.output_contract.outputs
@@ -120,7 +122,7 @@ test("큰 추론: 남은 시간은 셈한 값이라고 밝히고, 끝나면 결�
     }),
   )
 
-  await page.getByRole("button", { name: "추론해 보기" }).click()
+  await page.getByRole("button", { name: "입력값으로 추론하기" }).click()
   await expect(page.getByTestId("job-numbers")).toContainText("40 / 100 줄")
   // 경과가 1초를 넘고 처리한 줄이 있으면 남은 시간 한 줄이 생기고, 센 값이라는 말이 같은 줄에 붙는다.
   const left = page.getByTestId("job-remaining")
@@ -132,9 +134,9 @@ test("큰 추론: 남은 시간은 셈한 값이라고 밝히고, 끝나면 결�
   done = true
   const result = page.getByTestId("prediction-result")
   await expect(result).toBeVisible({ timeout: 20_000 })
-  const sheet = page.getByTestId("result-sheet")
+  const sheet = page.getByTestId("class-single")
   await expect(sheet).toBeVisible()
-  await expect(sheet.getByTestId("result-sheet-verdict")).toContainText("최종 결과")
+  await expect(sheet.getByTestId("result-sheet-verdict")).toContainText("최종 판정")
   await expect(sheet.getByTestId("result-sheet-verdict")).toContainText(outputs[0].name)
   if (c.output_contract.element === "object") await expect(sheet.getByTestId("result-sheet-verdict")).toContainText("정상")
   // 입력한 값은 사용자가 쓴 값 그대로다.

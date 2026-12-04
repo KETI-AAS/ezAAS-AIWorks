@@ -145,16 +145,17 @@ async function deDirect(page: Page, cap: Captured, version: number) {
 const provOf = (v: unknown) => (v === "real" || v === "simulated" ? v : "unknown")
 const PROV_WORD = { real: "실제", simulated: "대역", unknown: "모름" } as const
 
-async function expectProvenanceShown(page: Page, apiValue: unknown) {
+type Scope = Pick<Page, "getByTestId">
+async function expectProvenanceShown(page: Page, apiValue: unknown, scope: Scope = page) {
   const want = provOf(apiValue)
-  await expect(page.getByTestId("provenance-badge")).toHaveAttribute("data-provenance", want)
-  await expect(page.getByTestId("provenance-note")).toHaveCount(want === "real" ? 0 : 1)
+  await expect(scope.getByTestId("provenance-badge")).toHaveAttribute("data-provenance", want)
+  await expect(scope.getByTestId("provenance-note")).toHaveCount(want === "real" ? 0 : 1)
 }
 
-const runButton = (page: Page) => page.getByRole("button", { name: "추론해 보기" })
+const runButton = (page: Page) => page.getByRole("button", { name: "입력값으로 추론하기" })
 
 type Shown = { heads: string[]; rows: { n: string; cells: string[]; titles: (string | null)[] }[] }
-async function readTable(page: Page): Promise<Shown> {
+async function readTable(page: Scope): Promise<Shown> {
   const table = page.getByTestId("result-table")
   const heads = (await table.locator("thead th").allTextContents()).map((h) => h.trim())
   const rows = await table.locator("tbody tr").evaluateAll((trs) =>
@@ -220,7 +221,7 @@ test("표 20줄: 줄 수 · 순서 · 명세 출력 칸 · JSON 탭 · 내려받
   const facts = loadFacts()
   const rowsIn = facts.rows.slice(0, 20)
   const { v, names, outs } = await boot(page)
-  await page.getByRole("tab", { name: "JSON" }).first().click()
+  await page.getByTestId("input-mode-json").click()
   await page.getByLabel("입력 JSON").fill(JSON.stringify(rowsIn))
   const cap = await runAndCapture(page, () => runButton(page).click())
   const de = await deDirect(page, cap, v)
@@ -240,11 +241,10 @@ test("표 20줄: 줄 수 · 순서 · 명세 출력 칸 · JSON 탭 · 내려받
   // 확률 칸이 없으므로 확률 반올림 안내도 없다.
   await expect(page.getByTestId("rounding-note")).toHaveCount(0)
 
-  await page.getByRole("tab", { name: "JSON" }).last().click()
-  const json = JSON.parse((await page.locator("pre").last().textContent()) ?? "")
+  await page.getByTestId("result-step").getByText("받은 그대로 보기").click()
+  const json = JSON.parse((await page.getByTestId("raw-json").locator("pre").last().textContent()) ?? "")
   expect(json.result_id).toBe(cap.resultId)
   expect(json.predictions).toEqual(preds)
-  await page.getByRole("tab", { name: "미리보기" }).click()
 
   const csv = await downloadCsv(page)
   expectCsvMatches(csv, names, outs, rowsIn, preds)
@@ -358,17 +358,16 @@ test("큰 추론 15만 줄(파일 결과): 앞 1000줄 표 · 전체 CSV · 결�
   expect((await none.json()).error.code).toBe("request.invalid")
 })
 
-test("이력 탭: 목록이 API 와 한 칸씩 같고, 줄을 고르면 그 결과의 예측이 같다", async ({ page }) => {
+test("지난 결과: 목록이 API 와 한 칸씩 같고, 줄을 고르면 그 결과의 예측이 같다", async ({ page }) => {
   const facts = loadFacts()
   // 이력에 고를 수 있는 결과가 있게 먼저 한 번 돌린다(기준 입력 5줄).
   const { v, outs } = await boot(page)
-  await page.getByRole("tab", { name: "JSON" }).first().click()
+  await page.getByTestId("input-mode-json").click()
   await page.getByLabel("입력 JSON").fill(JSON.stringify(facts.rows.slice(0, 5)))
   await runAndCapture(page, () => runButton(page).click())
 
   const listRes = page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === `/api/de/model-versions/${v}/inference-results`)
   await page.goto(PM)
-  await page.getByRole("tab", { name: "이력" }).click()
   const relay = await listRes
   expect(relay.status()).toBe(200)
   const relayText = await relay.text()
@@ -410,13 +409,15 @@ test("이력 탭: 목록이 API 와 한 칸씩 같고, 줄을 고르면 그 결�
   const de = await (await page.request.get(`${deUrl()}/inference-results/${pick.result_id}`, { headers: actorHeaders() })).json()
   expect(de.prediction_count).toBe(pick.prediction_count)
   expect(de.provenance ?? null).toBe(pick.provenance ?? null)
-  await expectProvenanceShown(page, de.provenance)
-  await expect(page.getByTestId("result-summary")).toContainText(`${de.predictions.length}줄`)
-  const shown = await readTable(page)
+  // 고른 결과는 지난 결과 안에 그려진다(걸음 ① 에는 결과 카드가 없다).
+  const past = page.getByTestId("past-results")
+  await expectProvenanceShown(page, de.provenance, past)
+  await expect(past.getByTestId("result-summary")).toContainText(`${de.predictions.length}줄`)
+  const shown = await readTable(past)
   expect(shown.rows.length).toBe(de.predictions.length)
   expectTablePage(shown, outs, de.predictions, 0)
-  await page.getByRole("tab", { name: "JSON" }).last().click()
-  const json = JSON.parse((await page.locator("pre").last().textContent()) ?? "")
+  await past.getByText("받은 그대로 보기").click()
+  const json = JSON.parse((await past.getByTestId("picked-raw-json").locator("pre").last().textContent()) ?? "")
   expect(json.predictions).toEqual(de.predictions)
 })
 
@@ -428,11 +429,18 @@ async function typeRows(page: Page, names: string[], rows: string[][]) {
   }
 }
 
+// 걸음 ③ 결과 카드에서 입력 카드(걸음 ①)로 돌아온다. 입력 값은 남아 있다.
+async function backToInput(page: Page) {
+  await page.getByTestId("result-rerun").click()
+  await expect(runButton(page)).toBeEnabled({ timeout: 60_000 })
+}
+
+// 보낸 줄을 확인하고 결과 카드가 뜰 때까지 기다린다(결과 카드를 보는 단언이 이어서 있을 수 있어 입력으로 돌아가지 않는다).
 async function runAndExpectRows(page: Page, expected: Row[]) {
   const cap = await runAndCapture(page, () => runButton(page).click())
   expectComposition(cap.requestBody)
   expect(cap.requestBody.rows).toEqual(expected)
-  await expect(runButton(page)).toBeEnabled({ timeout: 60_000 })
+  await expect(page.getByTestId("prediction-result")).toBeVisible({ timeout: 60_000 })
   return cap
 }
 
@@ -452,11 +460,12 @@ test("입력 JSON 탭: 표에서 넘어온 줄 · 손으로 친 JSON · 다시 �
   const { names } = await boot(page)
   const expected = typedRows(names, TYPED_NUM)
   await typeRows(page, names, TYPED)
-  await page.getByRole("tab", { name: "JSON" }).first().click()
+  await page.getByTestId("input-mode-json").click()
   const box = page.getByLabel("입력 JSON")
   // 표에서 넘어온 글자
   expect(JSON.parse(await box.inputValue())).toEqual(expected)
   await runAndExpectRows(page, expected)
+  await backToInput(page)
 
   // 손으로 친 JSON (뒤 0 · 지수 표기)
   const k = (i: number) => JSON.stringify(names[i])
@@ -466,6 +475,7 @@ test("입력 JSON 탭: 표에서 넘어온 줄 · 손으로 친 JSON · 다시 �
   {${k(0)}: 300.0, ${k(1)}: 310.000, ${k(2)}: 1500, ${k(3)}: 40, ${k(4)}: 50}
 ]`)
   await runAndExpectRows(page, expected)
+  await backToInput(page)
 
   // 다시 표로 돌아와도 같다.
   await page.getByRole("tab", { name: "직접 입력" }).click()
@@ -489,6 +499,7 @@ test("입력 CSV: 쓰지 않는 칸은 안 가고, 20줄 기준 입력 파일은
   const cap = await runAndExpectRows(page, typedRows(names, TYPED_NUM))
   expect(cap.requestText).not.toContain("udi_source_row")
   expect(cap.requestText).not.toContain("actual_machine_failure")
+  await backToInput(page)
 
   // 20줄 기준 입력(명세 이름) 파일
   const rows20 = facts.rows.slice(0, 20)
