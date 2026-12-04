@@ -5,7 +5,7 @@ if (typeof window !== "undefined") {
 }
 
 import { bindingFor } from "@/lib/de/bindings"
-import { registeredVersionOf } from "@/lib/registry/deploy-target"
+import { filePairOf, registeredVersionOf } from "@/lib/registry/deploy-target"
 import { getRegistration } from "@/lib/registry/registrations"
 import { loadContract } from "./contract-source"
 import { loadDevSeedContract } from "./dev-seed-contract"
@@ -24,11 +24,12 @@ export async function inferenceEntryFor(modelId: string, requestId?: string): Pr
 }
 
 // 올린 판(`reg-<판 번호>`)은 연결 값을 DE_BINDINGS 가 아니라 등록 서비스 행에서 만든다(추론 화면과 같은 규칙).
-// 등록 행이 없거나(짝 · AAS 가 없는 모델) 등록 서비스에 닿지 못하면 연결 안 됨으로 다룬다.
+// 등록 행이 없거나(짝 · AAS 가 없는 모델) 등록 서비스에 닿지 못하면 연결 안 됨으로 다룬다. 짝 있는 이미지 · 음성 판은 예외(filePairOf).
 async function registeredEntryFor(versionId: number, requestId?: string): Promise<InferenceEntry> {
   const r = await getRegistration(versionId)
-  if (r.kind !== "ok") return { state: "no_binding" }
-  const contract = await loadContract(r.item.ai_model_version_id, requestId)
+  const engineVersion = r.kind === "ok" ? r.item.ai_model_version_id : r.kind === "not_found" && (await filePairOf(versionId)) ? versionId : null
+  if (engineVersion === null) return { state: "no_binding" }
+  const contract = await loadContract(engineVersion, requestId)
   if (!contract.ok) return { state: "no_contract", missing: contract.problems.length, source: contract.source, detail: contract.problems[0]?.message ?? "" }
   return { state: "ready" }
 }
