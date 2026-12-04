@@ -84,7 +84,7 @@ export async function expandNode(scope: Page | Locator, label: string) {
 // 보이는 닫힌 마디를 전부 한 단 펼친다 — levels 번 되풀이하면 그만큼 깊이까지 보인다(진짜 자료라 마디 이름을 모를 때).
 export async function expandLevels(scope: Page | Locator, levels: number) {
   for (let i = 0; i < levels; i++) {
-    const buttons = scope.getByRole("button", { name: "펼치기" })
+    const buttons = scope.getByRole("button", { name: "펼치기", exact: true }) // 고를 수 있는 줄(role=button)의 이름에도 「펼치기」 가 든다
     const n = await buttons.count()
     for (let k = 0; k < n; k++) await buttons.first().click()
   }
