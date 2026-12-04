@@ -1,6 +1,7 @@
 // 상세 세 화면 시험 전용 가짜 서버(등록 서비스 읽기 길 + 엔진 입력 계약을 한 자리에서). 값은 지어낸 것이다.
 //   node e2e/fixtures/detail-engine.mjs 3187
 // 모델 71 = 회귀 · 도구를 사람이 고침 · 명판 지표 · 입력 다섯 칸 / 모델 55 = 분류 · 잰 지표 / 모델 80 = 준비 전(입력 계약 없음).
+// 모델 61 = 판정 risk(도구 · 확장자 엇갈림 · 입력 칸 이름 빠짐) · 긴 데이터셋 이름(홈 좁은 폭) / 모델 62 = 올리기 검사 진행 중.
 import http from "node:http"
 
 const port = Number(process.argv[2] ?? 3187)
@@ -27,7 +28,35 @@ const MODELS = {
   }),
   55: model(55, { name: "고장 분류 견본", task_type: "Classification", framework: "CatBoost", metrics: { accuracy: 0.991, roc_auc: 0.9799 } }),
   80: model(80, { name: "준비 전 견본", framework: null, serving: null }),
+  61: model(61, {
+    name: "엇갈림 견본",
+    dataset: { ai_dataset_id: 9, name: "좁은 화면에서 카드 밖으로 밀리지 않아야 하는 아주 긴 이름의 두께 회귀 견본 데이터셋 이천이십육년 십이월" },
+    serving: { readiness_state: "risk", modality: "tabular", problem_type: "regression" },
+  }),
+  62: model(62, { name: "검사 중 견본", serving: null }),
 }
+// 엔진 올리기 판정(GET /model-versions/{id}). 61 의 칸 키 · 값 꼴은 엔진 prep 이 내는 그대로다.
+const prepared = (id, status) => ({ job_id: id, status, error: null, provenance: "real", scan_verdict: "clean" })
+const RISK = {
+  state: "risk",
+  missing: [{ what: "input_names", fill: "screen" }],
+  conflicts: {
+    ai_framework: { aas: "scikit-learn 1.7", file: "catboost", chosen: "file" },
+    file_extension: { aas: ".pkl", file: ".cbm", chosen: "file" },
+  },
+}
+const versionStatus = (id) => {
+  const base = { ai_model_version_id: id, prepare: null, serving: null, readiness: { state: "ready", missing: null, conflicts: null }, review: null }
+  if (id === 61) return { ...base, prepare: prepared(61, "succeeded"), readiness: RISK }
+  if (id === 62) return { ...base, prepare: prepared(62, "running"), readiness: null }
+  return id === 80 ? { ...base, readiness: null } : base
+}
+// 61 · 62 만 등록 행을 서비스 꼴 그대로(dataset 객체) 준다 — 그래야 화면이 엔진 판에 이어 까닭 줄 · 등록 결과를 그린다.
+const engineRow = (id) => ({
+  ...registration(id),
+  aas_version_label: "1.0",
+  dataset: { ai_dataset_id: 9, name: "두께 견본 데이터셋", product_aas_identifier: "urn:test:dataset", undecided: false, current_aid_version_id: 8, current_version: "1.0" },
+})
 
 const pairLine = (m) => ({
   aas_composition_id: m.ai_model_id, ai_model_id: m.ai_model_id, model_name: m.name, ai_dataset_id: 9, dataset_name: "두께 견본 데이터셋",
@@ -96,14 +125,21 @@ http
       return send(200, { ...pairLine(hit), environment, environment_omitted, model: inner, dataset: ds })
     }
     if (p === "/model-registrations") return send(200, { items: [] })
-    if ((m = /^\/model-registrations\/(\d+)$/.exec(p))) return MODELS[m[1]] ? send(200, registration(Number(m[1]))) : notFound()
+    if ((m = /^\/model-registrations\/(\d+)$/.exec(p))) {
+      const id = Number(m[1])
+      return MODELS[id] ? send(200, id === 61 || id === 62 ? engineRow(id) : registration(id)) : notFound()
+    }
+    if (p === "/prep-jobs/61") return send(200, { job_id: 61, status: "succeeded", error: null, provenance: "real" })
+    if (p === "/model-registrations/61/train-contract" && req.method === "POST") {
+      req.resume()
+      return req.on("end", () => send(200, { ai_model_version_id: 61, status: "not_judged", notice: null }))
+    }
     if ((m = /^\/model-versions\/(\d+)\/input-contract$/.exec(p))) {
       const id = Number(m[1])
-      return send(200, id === 80 ? { ai_model_version_id: id, prepared: false, modality: null, problem_type: null, provenance: null } : spec(id))
+      return send(200, [61, 62, 80].includes(id) ? { ai_model_version_id: id, prepared: false, modality: null, problem_type: null, provenance: null } : spec(id))
     }
     if ((m = /^\/model-versions\/(\d+)$/.exec(p))) {
-      const id = Number(m[1])
-      return send(200, { ai_model_version_id: id, prepare: null, serving: null, readiness: id === 80 ? null : { state: "ready", missing: null, conflicts: null }, review: null })
+      return send(200, versionStatus(Number(m[1])))
     }
     send(404, { error: { code: "http.404", message: "Not Found" } })
   })

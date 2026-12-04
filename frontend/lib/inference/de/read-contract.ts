@@ -1,7 +1,8 @@
 // 엔진 서빙 명세(입력 명세 + 모델 판 상태)를 화면의 입력 · 출력 계약으로 바꾼다. 순수 함수, 이름은 한 글자도 바꾸지 않는다.
 import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
 import { conflictRows } from "@/lib/de/conflict-text"
-import { prepFailureWord } from "@/lib/register/code-words"
+import { prepFailureWord, readinessWord } from "@/lib/register/code-words"
+import { prepJobView } from "@/lib/register/prep-job-view"
 import { reviewNotice } from "@/lib/review/review-text"
 import { displayKindOf } from "../answer-shape"
 import { modelSize } from "../image-fit"
@@ -40,7 +41,7 @@ export function problemsFromVersion(view: ModelVersionStatus | null): ContractPr
   const readiness = view?.readiness ?? null
   if (!prepare && !readiness) return [{ path: "prepare", message: "모델 올리기를 하지 않은 판이다." }]
   if (prepare && (prepare.status === "queued" || prepare.status === "running")) {
-    out.push({ path: "prepare", message: `모델 올리기가 진행 중이다(상태 ${prepare.status}).` })
+    out.push({ path: "prepare", message: `모델 올리기가 진행 중이다(${prepJobView({ status: prepare.status }).word}).` })
   } else if (prepare && prepare.status === "failed" && codeOf(prepare.error) === NEEDS_REVIEW_CODE) {
     const decided = view?.review?.decision === "approved" || view?.review?.decision === "rejected"
     const text = decided
@@ -58,7 +59,7 @@ export function problemsFromVersion(view: ModelVersionStatus | null): ContractPr
     })
   }
   if (readiness && readiness.state !== "ready") {
-    out.push({ path: "readiness", message: `판정 ${readiness.state} — 추론은 ready 만 받는다.` })
+    out.push({ path: "readiness", message: `판정: ${readinessWord(readiness.state)} — 추론은 확인된 모델만 받습니다.` })
     // 계약은 missing 을 목록 · conflicts 를 사전으로 약속한다. 모양이 다르면 판정 한 줄만 남기고 지어내지 않는다.
     const missing = Array.isArray(readiness.missing) ? readiness.missing : []
     for (const m of missing) {

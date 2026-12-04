@@ -64,6 +64,27 @@ const READINESS_WORDS: Record<string, string> = {
   blocked: "쓸 수 없음",
 }
 
+// 엔진 판정의 빠진 것(readiness.missing 의 what) · 엇갈림(readiness.conflicts 의 키) 칸 — 엔진 prep/match.py · synthesize.py · output_dataset.py · output_match.py 가 내는 키.
+// 고칠 수 있는 칸의 이름은 고침 판(conflict-fix.ts FIELD_LABEL)과 같은 말이다.
+const CHECK_FIELD_WORDS: Record<string, string> = {
+  file_extension: "모델 파일 확장자",
+  ai_framework: "도구",
+  framework_version: "도구 판",
+  python_version: "파이썬 판",
+  modality: "입력 종류",
+  input_names: "입력 칸 이름",
+  input_order: "입력 순서",
+  input_unit: "입력 단위",
+  aidataset: "데이터셋",
+  problem_type: "문제 종류",
+  output_target: "출력 대상",
+  output_names: "출력 이름",
+  output_dimensions: "출력 이름",
+  output_result_names: "출력 설명",
+  output_labels: "클래스 값",
+  class_labels: "클래스 값",
+}
+
 // 작업(과제) 종류 — 값은 그대로 두고 보이는 글만 한국어. 분류 · 회귀는 문제 종류 낱말(PROBLEM_OPTIONS)과 같은 것을 쓴다.
 const TASK_WORDS: Record<string, string> = {
   Classification: problemWordOf("classification"),
@@ -81,6 +102,12 @@ export const taskWord = (task: string): string => TASK_WORDS[task] ?? labelIn(PR
 export const modalityWord = (code: string): string => labelIn(MODALITY_OPTIONS, code) ?? code
 export const problemWord = (code: string): string => labelIn(PROBLEM_OPTIONS, code) ?? code
 export const readinessWord = (state: string): string => READINESS_WORDS[state] ?? state
+/** 판정이 말한 칸의 한국어 이름. `<도구>_version`(gates.py)은 「<도구> 판」, 모르는 키는 그대로. */
+export function checkFieldWord(key: string): string {
+  const known = CHECK_FIELD_WORDS[key]
+  if (known) return known
+  return key.endsWith("_version") ? `${key.slice(0, -"_version".length)} 판` : key
+}
 export const noteWord = (code: string): string => NOTE_WORDS[code] ?? code
 export const contractNoticeWord = (code: string): string => CONTRACT_WORDS[code] ?? code
 /** 아는 올리기 검사 실패 코드면 쉬운 말, 모르면 null(부르는 쪽이 엔진 글을 그대로 쓴다). */

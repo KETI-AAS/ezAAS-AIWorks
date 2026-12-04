@@ -92,7 +92,7 @@ export function ModelCard({ model, index = 0, datasetName }: { model: Model; ind
               )}
               {!(fromDb && !learnedFrom) && (
                 <span className="inline-flex items-center gap-1.5 truncate text-muted-foreground">
-                  <Database className="size-4" />
+                  <Database className="size-4 shrink-0" />
                   <span className="truncate">학습 데이터 · {learnedFrom ?? "—"}</span>
                 </span>
               )}

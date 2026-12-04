@@ -146,7 +146,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
 
   const prep = page.getByTestId("prep-job")
   await expect(prep).toContainText(READY, { timeout: 90_000 })
-  await expect(prep).toContainText("출처: real")
+  await expect(prep).toContainText("출처: 실제 모델")
   lap("올리기 검사 ready")
   const link = result.getByRole("link", { name: "추론해 보기" })
   await expect(link).toHaveAttribute("href", `/models/reg-${v}/deploy`)

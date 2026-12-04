@@ -26,7 +26,7 @@ test("출처가 real 일 때만 판정이고, 아니면 판정 아님이며 상�
   expect(readinessView(null).judged).toBe(false)
 
   const real = readinessView(ver("real", readiness))
-  expect(real).toMatchObject({ judged: true, state: "risk" })
+  expect(real).toMatchObject({ judged: true, state: "risk", stateLabel: "엇갈림이 있음", provenanceText: "출처: 실제 모델" })
   expect(real.reasons).toEqual([{ what: "input_names", fill: "screen", fillText: "화면에서 받음" }])
   expect(real.conflicts).toEqual([{ field: "ai_framework", text: "AAS 신고값과 파일 실측이 다르다 — AAS: a · 파일: b · 채택: 파일." }])
   expect(real.scanText).toBe("알려진 위험 요소가 보이지 않음 — 안전 보증 아님")
