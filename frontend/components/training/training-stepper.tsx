@@ -27,7 +27,7 @@ export function TrainingStepper({
             const isComplete = stepNumber < currentStep && !isPending
             const isCurrent = stepNumber === currentStep
             return (
-              <li key={label} className="flex shrink-0 items-center gap-1">
+              <li key={label} className="flex shrink-0 grow items-center gap-1 last:grow-0">
                 <button
                   type="button"
                   onClick={() => onStepClick(stepNumber)}
@@ -63,7 +63,8 @@ export function TrainingStepper({
                   {isPending && <span className="whitespace-nowrap text-xs text-muted-foreground">연결 전</span>}
                 </button>
                 {index < TRAINING_STEP_NAMES.length - 1 && (
-                  <Separator className="mx-1.5 hidden w-6 shrink-0 lg:block" />
+                  // 선은 남는 자리만 채운다. 폭이 w-full 로 남으면 선이 다음 단계 글자를 가로질러 지운 글처럼 보인다
+                  <Separator className="hidden min-w-0 flex-1 data-horizontal:w-auto lg:block" />
                 )}
               </li>
             )
