@@ -32,6 +32,7 @@ test("reg-<판> 은 등록 서비스 행으로 연결을 만들고(DE_BINDINGS �
     kind: "registered",
     model: { id: "reg-17", name: "올린 모델" },
     binding: { versionId: 17, compositionId: 9 },
+    datasetName: "d",
   })
   expect(String(f.mock.calls[0][0])).toBe("http://reg.test/model-registrations/17")
 
@@ -92,9 +93,10 @@ test("학습으로 생긴 뒤 판(reg-<뒤 판>): 모델 이름 · 짝으로 그
     kind: "registered",
     model: { id: "reg-57", name: "올린 모델" },
     binding: { versionId: 57, compositionId: 9 },
+    datasetName: "d",
     registeredVersionId: 47,
   })
   // 첫 판 행(later_version=false · 등록한 판이 자기 자신)은 전과 같은 꼴
   f.mockReturnValueOnce(json(200, { ...row, registered_version_id: 17, later_version: false }))
-  expect(await resolveDeployTarget("reg-17")).toEqual({ kind: "registered", model: { id: "reg-17", name: "올린 모델" }, binding: { versionId: 17, compositionId: 9 } })
+  expect(await resolveDeployTarget("reg-17")).toEqual({ kind: "registered", model: { id: "reg-17", name: "올린 모델" }, binding: { versionId: 17, compositionId: 9 }, datasetName: "d" })
 })

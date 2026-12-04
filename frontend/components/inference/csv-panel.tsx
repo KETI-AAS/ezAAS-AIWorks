@@ -6,8 +6,9 @@ import { useMemo, useRef, useState } from "react"
 import { IssueSummary } from "@/components/inference/input-parts"
 import { Button } from "@/components/ui/button"
 import { checkRows, formatBytes } from "@/lib/inference/checks"
-import type { InputField } from "@/lib/inference/contract"
+import type { InputField, OutputField } from "@/lib/inference/contract"
 import { csvToInputRows, parseCsv } from "@/lib/inference/csv"
+import { answerCells, splitCsvColumns } from "@/lib/inference/csv-columns"
 import type { TextRow } from "@/lib/inference/row-text"
 import { cn } from "@/lib/utils"
 
@@ -18,6 +19,8 @@ type Info = {
   name: string
   bytes: number
   ignored: string[]
+  // 정답 열로 알아본 열 이름(모델에는 보내지 않는다). 없으면 null.
+  answer: string | null
   missingRequired: string[]
   missingOptional: string[]
   problems: string[]
@@ -28,6 +31,7 @@ const failed = (file: File, loadError: string): Info => ({
   name: file.name,
   bytes: file.size,
   ignored: [],
+  answer: null,
   missingRequired: [],
   missingOptional: [],
   problems: [],
@@ -35,16 +39,26 @@ const failed = (file: File, loadError: string): Info => ({
 })
 
 // 위로 올리는 읽은 파일과 머리 판정. 파일을 못 읽었으면 null.
-export type CsvFileInfo = { file: File; extraColumns: string[]; missingRequired: string[] }
+// extraColumns 는 정답 열도 든 모르는 열 전부다(모르는 열이 있으면 파일 대신 줄로 보내는 규칙을 정답 열도 탄다).
+// answers 는 알아본 정답 열의 글(CSV 줄 순서). 알아본 열이 없으면 null.
+export type CsvFileInfo = {
+  file: File
+  extraColumns: string[]
+  missingRequired: string[]
+  answers: { column: string; values: unknown[] } | null
+}
 
 export function CsvPanel({
   inputs,
   rows,
   onRowsChange,
   onFileLoaded,
+  outputs,
   disabled,
 }: {
   inputs: InputField[]
+  // 모델의 출력 칸. CSV 에 정답 열이 있는지 알아보는 데 쓴다.
+  outputs: OutputField[]
   rows: TextRow[]
   onRowsChange: (rows: TextRow[]) => void
   onFileLoaded?: (info: CsvFileInfo | null) => void
@@ -73,10 +87,12 @@ export function CsvPanel({
       setInfo(failed(file, "읽을 줄이 없습니다."))
       return
     }
+    const split = splitCsvColumns(parsed.headers, inputs.map((f) => f.name), outputs, r.ignoredColumns)
     setInfo({
       name: file.name,
       bytes: file.size,
-      ignored: r.ignoredColumns,
+      ignored: split.ignored,
+      answer: split.answer,
       missingRequired: r.missingRequired,
       missingOptional: r.missingOptional,
       problems: parsed.problems,
@@ -84,7 +100,8 @@ export function CsvPanel({
     // 필수 칸이 없어도 줄은 넘긴다. 그러면 실행 때 필수 오류로 막힌다.
     onRowsChange(r.rows)
     // 줄을 넘긴 다음에 알린다. 위에서 줄이 바뀌면 파일 정보를 지우므로 순서가 이래야 남는다.
-    onFileLoaded?.({ file, extraColumns: r.ignoredColumns, missingRequired: r.missingRequired })
+    const answers = split.answer === null ? null : { column: split.answer, values: answerCells(parsed.headers, parsed.rows, split.answer) }
+    onFileLoaded?.({ file, extraColumns: r.ignoredColumns, missingRequired: r.missingRequired, answers })
   }
 
   const loaded = !!info && !info.loadError
@@ -152,6 +169,11 @@ export function CsvPanel({
           {info.loadError ? (
             <p role="alert" className="text-xs text-destructive">
               {info.loadError}
+            </p>
+          ) : null}
+          {info.answer !== null ? (
+            <p className="text-xs text-muted-foreground" data-testid="csv-answer">
+              정답 열 <span className="font-mono">{info.answer}</span> 로 씁니다 — 모델에는 보내지 않습니다
             </p>
           ) : null}
           {info.ignored.length > 0 ? (

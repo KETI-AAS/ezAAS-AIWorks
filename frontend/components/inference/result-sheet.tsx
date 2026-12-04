@@ -1,4 +1,4 @@
-import { sheetOf } from "@/lib/inference/result-sheet"
+import { sheetOf, type SheetItem } from "@/lib/inference/result-sheet"
 import type { OutputField } from "@/lib/inference/contract"
 
 // 9월 「결과 한 장」 꼴(제목 · 최종 판정 · 입력한 값)로 첫 결과 줄을 보인다. 값은 모두 DE 가 준 결과와 보낸 입력이다.
@@ -38,22 +38,28 @@ export function ResultSheet({
           </p>
         ) : null}
       </div>
-      {sheet.inputs.length > 0 ? (
-        <div className="rounded-xl border border-border p-4" data-testid="result-sheet-inputs">
-          <p className="mb-2 text-sm font-semibold">입력한 값{sheet.more > 0 ? " (첫 번째 줄)" : ""}</p>
-          <dl className="flex flex-col divide-y divide-border">
-            {sheet.inputs.map((item) => (
-              <div key={item.name} className="flex items-center justify-between gap-4 py-2 text-sm">
-                <dt className="font-mono text-xs text-muted-foreground">{item.name}</dt>
-                <dd className="whitespace-nowrap font-mono font-semibold">
-                  {item.text}
-                  {item.unit ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">{item.unit}</span> : null}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ) : null}
+      <InputValuesBox items={sheet.inputs} firstOnly={sheet.more > 0} />
     </section>
+  )
+}
+
+// 보낸 입력값 목록. 결과 한 장 · 회귀 · 분류 결과가 같이 쓴다. 비면 그리지 않는다.
+export function InputValuesBox({ items, firstOnly = false }: { items: SheetItem[]; firstOnly?: boolean }) {
+  if (items.length === 0) return null
+  return (
+    <div className="rounded-xl border border-border p-4" data-testid="result-sheet-inputs">
+      <p className="mb-2 text-sm font-semibold">입력한 값{firstOnly ? " (첫 번째 줄)" : ""}</p>
+      <dl className="flex flex-col divide-y divide-border">
+        {items.map((item) => (
+          <div key={item.name} className="flex items-center justify-between gap-4 py-2 text-sm">
+            <dt className="font-mono text-xs text-muted-foreground">{item.name}</dt>
+            <dd className="whitespace-nowrap font-mono font-semibold">
+              {item.text}
+              {item.unit ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">{item.unit}</span> : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   )
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 
 import type { OutputField } from "./contract"
-import { columnHelp, labelName, pickName, probabilityHeadNote, probabilitySubject, resultCsvText } from "./result-csv"
+import { answerDiff, columnHelp, labelName, pickName, probabilityHeadNote, probabilitySubject, resultCsvText, signedText } from "./result-csv"
 
 const named = (labelNames: OutputField["labelNames"]): OutputField => ({ name: "t", kind: "value", labelNames })
 
@@ -50,4 +50,24 @@ test("칸 뜻 한 줄: 명세에 있는 것만 — 확률은 정해진 값일 �
   expect(probabilitySubject(bare, [bare])).toBeNull()
   expect(columnHelp({ ...bare, description: "p of failure" }, [bare])).toBe("명세 설명: p of failure")
   expect(columnHelp({ name: "v", kind: "value" }, [])).toBe("")
+})
+
+test("정답을 주면 첫 출력 칸 바로 뒤에 정답 · 오차 칸이 붙고, 오차는 반올림하지 않으며 정답이 비면 빈 칸이다", () => {
+  const outputs: OutputField[] = [{ name: "load_ratio", kind: "value" }, { name: "note", kind: "value" }]
+  const records = [{ load_ratio: 72.5, note: "a" }, { load_ratio: 70, note: "b" }, { load_ratio: 1, note: "c" }]
+  const text = resultCsvText({ outputs, records, answers: ["72", "", "x"] })
+  expect(text).toBe("줄,load_ratio,정답,오차(예측−정답),note\r\n1,72.5,72,0.5,a\r\n2,70,,,b\r\n3,1,x,,c\r\n")
+  // 정답을 안 주면 옛 머리줄 그대로
+  expect(resultCsvText({ outputs, records })).toBe("줄,load_ratio,note\r\n1,72.5,a\r\n2,70,b\r\n3,1,c\r\n")
+})
+
+test("오차는 예측 − 정답이고, 예측이 수가 아니거나 정답을 못 읽으면 null 이며, 0 보다 크면 + 를 붙여 보인다", () => {
+  expect(answerDiff(72.418, "72.100")).toBeCloseTo(0.318, 10)
+  expect(answerDiff(71, 71.5)).toBe(-0.5)
+  expect(answerDiff("72", 70)).toBeNull()
+  expect(answerDiff(72, "  ")).toBeNull()
+  expect(answerDiff(72, undefined)).toBeNull()
+  expect(signedText(0.5)).toBe("+0.5")
+  expect(signedText(-0.5)).toBe("-0.5")
+  expect(signedText(0)).toBe("0")
 })

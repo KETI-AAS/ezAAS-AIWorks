@@ -13,7 +13,7 @@ const REGISTERED = /^reg-([1-9][0-9]*)$/
 
 export type DeployTarget =
   // registeredVersionId: 등록한 판(첫 판) 번호(뒤 판일 때만 있다 — 없으면 binding 의 판이 등록한 판). 학습으로 생긴 뒤 판이면 binding 의 판과 다르다(0171) — 추론은 뒤 판으로, 예시 입력은 등록한 판의 묶음에서 읽는다.
-  | { kind: "registered"; model: { id: string; name: string }; binding: Binding; registeredVersionId?: number }
+  | { kind: "registered"; model: { id: string; name: string }; binding: Binding; registeredVersionId?: number; datasetName?: string | null }
   | { kind: "sample"; model: { id: string; name: string }; binding: Binding | null }
   | { kind: "not_found" }
   | { kind: "unavailable"; message: string }
@@ -65,6 +65,8 @@ export async function resolveDeployTarget(id: string): Promise<DeployTarget> {
     kind: "registered",
     model: { id, name: r.item.name },
     binding: { versionId: r.item.ai_model_version_id, compositionId: r.item.aas_composition_id },
+    // 걸음 ① 띠 머리의 데이터셋 이름(등록 행이 이미 준 값 — 새 읽기 없음)
+    datasetName: r.item.dataset?.name ?? null,
     ...(later !== null ? { registeredVersionId: later } : {}),
   }
 }

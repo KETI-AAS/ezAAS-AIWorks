@@ -4,7 +4,7 @@ import { provenanceWord } from "./provenance"
 
 const SHOWN_MISSING = 5
 
-// CSV 에 모델의 필수 입력 칸이 없으면 「추론해 보기」 를 끄는 까닭 한 줄. 없는 칸이 없으면 null.
+// CSV 에 모델의 필수 입력 칸이 없으면 「입력값으로 추론하기」 를 끄는 까닭 한 줄. 없는 칸이 없으면 null.
 export function csvMissingReason(missingRequired: string[]): string | null {
   if (missingRequired.length === 0) return null
   const shown = missingRequired.slice(0, SHOWN_MISSING).join(", ")
@@ -24,5 +24,5 @@ export function contractSourceLine(result: ContractResult): string | null {
 
 // 모델이 꺼져 있을 때의 상태 글. 추론할 수 없는 판에는 「누르면 켜집니다」 를 붙이지 않는다(누를 단추가 없다).
 export function servingOffText(canRun: boolean): string {
-  return canRun ? "모델이 꺼져 있습니다. 추론해 보기를 누르면 켜집니다" : "모델이 꺼져 있습니다"
+  return canRun ? "모델이 꺼져 있습니다. 입력값으로 추론하기를 누르면 켜집니다" : "모델이 꺼져 있습니다"
 }

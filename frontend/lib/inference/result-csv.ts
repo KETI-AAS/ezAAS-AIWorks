@@ -82,26 +82,62 @@ export function extraKeys(outputs: OutputField[], records: Row[]): string[] {
   return extras
 }
 
+// 정답 · 오차 칸 머리. 표와 CSV 가 같은 글을 쓴다.
+export const ANSWER_HEAD = "정답"
+export const ERROR_HEAD = "오차(예측−정답)"
+
+// 정답 열의 값을 수로 읽는다. 수는 그대로, 글은 Number() 로(빈 글 · 공백 · 못 읽는 글은 null).
+function readActual(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null
+  if (typeof v !== "string" || v.trim() === "") return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
+// 줄 하나의 오차 = 예측 − 정답. 받은 값의 차이 그대로이고 반올림하지 않는다. 예측이 수가 아니거나 정답이 비면 null.
+export function answerDiff(predicted: unknown, actual: unknown): number | null {
+  const a = readActual(actual)
+  return typeof predicted === "number" && Number.isFinite(predicted) && a !== null ? predicted - a : null
+}
+
+// 표에 보이는 오차 글. 0 보다 크면 + 를 붙인다.
+export const signedText = (n: number): string => (n > 0 ? `+${n}` : String(n))
+
 // 줄 · 입력 칸 · 계약 출력 칸 · 라벨 이름 칸 · 답에 더 있는 칸 순서. inputRows 는 records 와 줄이 같아야 한다.
+// answers 는 records 와 줄이 같은 정답 값. 주면 answerOutput(기본: 첫 출력 칸) 칸 바로 뒤에 정답 · 오차 칸을 더한다.
 export function resultCsvText({
   outputs,
   records,
   inputRows,
   inputColumns,
+  answers,
+  answerOutput,
 }: {
   outputs: OutputField[]
   records: Row[]
   inputRows?: Row[]
   inputColumns?: string[]
+  answers?: unknown[]
+  answerOutput?: string
 }): string {
   const extras = extraKeys(outputs, records)
   const inCols = inputRows ? (inputColumns ?? Object.keys(inputRows[0] ?? {})) : []
   const labelCols = outputs.filter((o) => o.labelNames || (o.kind === "label" && o.labels))
-  const headers = ["줄", ...inCols, ...outputs.map((o) => o.name), ...labelCols.map((o) => `${o.name}_이름`), ...extras]
+  const at = answers ? (answerOutput ?? outputs[0]?.name) : undefined
+  const headers = [
+    "줄",
+    ...inCols,
+    ...outputs.flatMap((o) => (o.name === at ? [o.name, ANSWER_HEAD, ERROR_HEAD] : [o.name])),
+    ...labelCols.map((o) => `${o.name}_이름`),
+    ...extras,
+  ]
   const body = records.map((r, i) => [
     i + 1,
     ...inCols.map((c) => inputRows?.[i]?.[c]),
-    ...outputs.map((o) => (o.name in r ? r[o.name] : "")),
+    ...outputs.flatMap((o) => {
+      const v = o.name in r ? r[o.name] : ""
+      return o.name === at ? [v, answers?.[i], answerDiff(r[o.name], answers?.[i])] : [v]
+    }),
     ...labelCols.map((o) => labelName(o, r[o.name]) ?? ""),
     ...extras.map((k) => r[k]),
   ])

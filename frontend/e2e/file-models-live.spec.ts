@@ -18,8 +18,8 @@ test.beforeEach(() => {
 })
 
 const SAMPLES = path.join(process.cwd(), "dev-data", "samples")
-const RANK_NOTE = "확률은 소수 한 자리로 줄여 보입니다. 원값은 JSON 탭에 있습니다."
-const TIME_NOTE = "시간은 소수 한 자리로 줄여 보입니다. 원값은 JSON 탭에 있습니다."
+const RANK_NOTE = "확률은 소수 한 자리로 줄여 보입니다. 원값은 「받은 그대로 보기」 에 있습니다."
+const TIME_NOTE = "시간은 소수 한 자리로 줄여 보입니다. 원값은 「받은 그대로 보기」 에 있습니다."
 
 // ---- inference.spec.ts 에서 옮김 ----
 test("실제 DE · 실제 저장소: 이미지를 올리면 SqueezeNet 의 순위 라벨이 나오고 머리글이 켜짐으로 바뀐다", async ({ page }) => {
