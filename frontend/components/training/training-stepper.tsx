@@ -4,17 +4,8 @@ import { Check } from "lucide-react"
 
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import { TRAINING_STEP_NAMES } from "@/lib/training/korean-names"
 import { cn } from "@/lib/utils"
-
-export const TRAINING_STEPS = [
-  "AI Model 선택",
-  "데이터 업로드",
-  "Semantic Mapping",
-  "데이터 검증",
-  "자동 전처리",
-  "AI Training",
-  "결과 확인",
-] as const
 
 export function TrainingStepper({
   currentStep,
@@ -30,19 +21,19 @@ export function TrainingStepper({
     <Card size="sm">
       <CardContent className="py-1">
         <ol className="flex items-center gap-1 overflow-x-auto">
-          {TRAINING_STEPS.map((label, index) => {
+          {TRAINING_STEP_NAMES.map((label, index) => {
             const stepNumber = index + 1
             const isPending = pending.includes(stepNumber)
             const isComplete = stepNumber < currentStep && !isPending
             const isCurrent = stepNumber === currentStep
             return (
-              <li key={label} className="flex min-w-0 items-center gap-1">
+              <li key={label} className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={() => onStepClick(stepNumber)}
                   className="flex shrink-0 items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-muted/60"
                   aria-current={isCurrent ? "step" : undefined}
-                  title={isPending ? "AI-ready data 서비스 연결 전" : undefined}
+                  title={isPending ? "학습 데이터 서비스 연결 전" : undefined}
                   data-pending={isPending ? "true" : undefined}
                 >
                   <span
@@ -71,7 +62,7 @@ export function TrainingStepper({
                   </span>
                   {isPending && <span className="whitespace-nowrap text-xs text-muted-foreground">연결 전</span>}
                 </button>
-                {index < TRAINING_STEPS.length - 1 && (
+                {index < TRAINING_STEP_NAMES.length - 1 && (
                   <Separator className="mx-1.5 hidden w-6 shrink-0 lg:block" />
                 )}
               </li>

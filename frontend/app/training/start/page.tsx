@@ -10,8 +10,8 @@ import { parsePreselectArg } from "@/lib/training/preselect"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "학습 시작 — AAS AIWorks",
-  description: "학습을 시작하고 진행 상태를 확인합니다.",
+  title: "모델 학습 — AAS AIWorks",
+  description: "등록된 모델의 꼴 그대로 내 데이터로 다시 학습합니다.",
 }
 
 // 카탈로그를 못 읽은 까닭 한 줄.

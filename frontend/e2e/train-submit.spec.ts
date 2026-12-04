@@ -1,6 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 
-// 학습 넣기 끝 시험 — 고른 모델 판의 학습 계약으로 넣는 길. 가짜 응답 없음. 시험 스택에서만 돈다(사람 PoC 스택 금지).
+import { algorithmName, dtypeName, problemName } from "../lib/training/korean-names"
+import { pickModel as pickCard } from "./train-pick"
+
+// 학습 넣기 끝 시험(0189 새 흐름: 1 단계 카드 · 6 단계 학습 실행 · 7 단계 결과) — 고른 모델 판의 학습 계약으로 넣는 길. 가짜 응답 없음. 시험 스택에서만 돈다(사람 PoC 스택 금지).
 // 보는 것: 계약 칸 = 엔진 학습 계약 · 잠긴 셋(알고리즘 · 문제 종류 · 정답 열) = 계약 값이고 고칠 칸이 아니다 ·
 //   데이터셋 고르기 = 그 판으로 만든 것만(다른 판으로 만든 것은 없다) · 실제 나간 POST /api/de/train-runs 본문 ·
 //   엔진 기록의 꼴 빌린 판 = 고른 판 · 판정 통과 · 문턱 미달 실패 코드 · 결과 화면 · 학습할 수 없는 판은 꺼진 단추 + 엔진 까닭.
@@ -35,13 +38,13 @@ async function pickModel(page: Page, composition: string): Promise<Contract> {
   await page.goto("/training/start")
   await expect(page.getByTestId("train-workbench")).toBeVisible()
   const got = page.waitForResponse((r) => CONTRACT_PATH.test(new URL(r.url()).pathname) && r.request().method() === "GET")
-  await page.getByTestId("train-composition").selectOption(composition)
+  await pickCard(page, composition)
   const res = await got
   expect(res.status()).toBe(200)
   return (await res.json()) as Contract
 }
 
-// 학습 넣기는 9월 일곱 단계(0128). 위쪽 단계 이름을 눌러 간다 — 1 모델 · 2 데이터셋 고르기 · 6 설정 + 넣기 · 7 결과.
+// 학습 넣기는 일곱 단계. 위쪽 단계 이름을 눌러 간다 — 1 모델 · 2 데이터셋 고르기 · 6 학습 실행(설정 + 넣기 + 진행) · 7 결과 확인.
 async function goStep(page: Page, n: number) {
   await page.getByTestId("train-stepper").getByRole("listitem").nth(n - 1).getByRole("button").click()
   await expect(page.getByTestId(`train-step-${n}`)).toBeVisible()
@@ -56,8 +59,8 @@ async function expectContractPanel(page: Page, c: Contract) {
   const panel = page.getByTestId("train-model-contract")
   await expect(panel.getByTestId("train-contract-trainable")).toHaveAttribute("data-trainable", String(c.trainable))
   await expect(page.getByText("엔진은 아직 학습 계약을 따로 주지 않는다")).toHaveCount(0)
-  if (c.algorithm) await expect(panel.getByTestId("train-contract-algorithm")).toContainText(c.algorithm)
-  if (c.problem_type) await expect(panel.getByTestId("train-contract-problem-type")).toContainText(c.problem_type)
+  if (c.algorithm) await expect(panel.getByTestId("train-contract-algorithm")).toContainText(algorithmName(c.algorithm))
+  if (c.problem_type) await expect(panel.getByTestId("train-contract-problem-type")).toContainText(problemName(c.problem_type))
   if (c.target) await expect(panel.getByTestId("train-contract-target")).toContainText(c.target.name)
   for (const l of c.target?.labels ?? []) await expect(panel.getByTestId("train-contract-labels")).toContainText(l)
   const rows = panel.getByTestId("train-contract-feature")
@@ -65,7 +68,7 @@ async function expectContractPanel(page: Page, c: Contract) {
   for (const [i, f] of c.features.entries()) {
     await expect(rows.nth(i)).toHaveAttribute("data-order", String(i + 1))
     await expect(rows.nth(i)).toContainText(f.name)
-    await expect(rows.nth(i)).toContainText(f.dtype)
+    await expect(rows.nth(i)).toContainText(dtypeName(f.dtype))
   }
 }
 
@@ -73,19 +76,29 @@ async function submit(page: Page, dataset: string, threshold: string) {
   await goStep(page, 2)
   await page.getByTestId("train-dataset").selectOption(dataset)
   await goStep(page, 6)
+  // ① 강도: 정밀 학습 타일을 눌러야 반복 칸이 나온다
+  await page.getByTestId("train-intensity").getByRole("button", { name: /정밀 학습/ }).click()
   await page.getByTestId("train-param-iterations").fill("100")
+  // 세부 설정(처음 닫힘): 나눔 방식 · 씨앗값
+  await page.getByTestId("train-advanced").locator("summary").click()
   await page.getByTestId("train-split-method").selectOption("random")
-  await page.getByTestId("train-ratio-train").fill("0.7")
-  await page.getByTestId("train-ratio-valid").fill("0.1")
-  await page.getByTestId("train-ratio-test").fill("0.2")
   await page.getByTestId("train-seed").fill("42")
+  // ② 분할: 비율 칸은 읽기 칸이다 — 손잡이 둘로 학습 70 · 검증 10 · 시험 20 을 맞춘다
+  await page.getByTestId("train-handle-a").fill("70")
+  await page.getByTestId("train-handle-b").fill("80")
+  await expect(page.getByTestId("train-ratio-train")).toHaveValue("70")
+  await expect(page.getByTestId("train-ratio-valid")).toHaveValue("10")
+  await expect(page.getByTestId("train-ratio-test")).toHaveValue("20")
+  // ③ 합격 기준
   await page.getByTestId("train-metric").selectOption("roc_auc")
   await page.getByTestId("train-threshold").fill(threshold)
-  const sent = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/de/train-runs")
+  const sent = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/de/train-runs")
   await page.getByTestId("train-submit").click()
-  const body = (await sent).postDataJSON()
-  await expect(page.getByTestId("train-job-id")).toBeVisible({ timeout: 30_000 })
-  return { body, jobId: (await page.getByTestId("train-job-id").innerText()).trim() }
+  const posted = await sent
+  const body = posted.request().postDataJSON()
+  const jobId = String((await posted.json()).job_id)
+  await expect(page.getByTestId("train-step-6")).toBeVisible() // 시작해도 6 단계에 머문다
+  return { body, jobId }
 }
 
 test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 · 결과 화면 · 다른 판 데이터셋 없음 · 학습할 수 없는 판은 막힘", async ({
@@ -106,13 +119,15 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
   await expectContractPanel(page, c)
   await goStep(page, 6)
   for (const [id, want] of [
-    ["train-algorithm", c.algorithm],
-    ["train-problem-type", c.problem_type],
+    ["train-algorithm", algorithmName(String(c.algorithm))],
+    ["train-problem-type", problemName(String(c.problem_type))],
     ["train-target", c.target?.name],
   ] as const) {
     await expect(page.getByTestId(id)).toContainText(String(want))
     await notAnInput(page.getByTestId(id))
   }
+  // 반복 칸은 정밀 학습 타일 안에, 나머지 매개변수는 세부 설정(닫힘) 안에 있다 — 값은 계약의 기본값
+  await page.getByTestId("train-intensity").getByRole("button", { name: /정밀 학습/ }).click()
   for (const p of c.params) await expect(page.getByTestId(`train-param-${p.name}`)).toHaveValue(String(p.default))
 
   // 2 데이터셋 고르기 = 그 판으로 만든 것만. 엔진 전체 목록(거르지 않음)의 빌드 판으로 따로 맞댄다.
@@ -145,11 +160,11 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
     validation: { metric: "roc_auc", threshold: 0.4 },
   })
   expect(ok.body.hyperparameters).toEqual({ iterations: 100 })
-  await expect(page.getByTestId("train-state")).toHaveText("완료", { timeout: 90_000 })
+  await expect(page.getByTestId("train-step-7")).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByTestId("train-band")).toHaveAttribute("data-tone", "ok", { timeout: 30_000 })
+  await expect(page.getByTestId("train-band")).toContainText("학습 완료")
   const okJob = await (await request.get(`/api/de/train-runs/${ok.jobId}`)).json()
   expect(okJob.status).toBe("succeeded")
-  const badge = (await page.getByTestId("train-provenance").innerText()).trim()
-  expect(badge).toBe(okJob.provenance === "real" ? "real" : okJob.provenance ? "예시 결과(실제 모델 값 아님)" : "실제 값인지 모름")
   const report = await (await request.get(`/api/de/train-runs/${ok.jobId}/report`)).json()
   expect(report.run.base_ai_model_version_id).toBe(c.ai_model_version_id)
   expect(report.recipe.hyperparameters_source).toBe("user")
@@ -158,15 +173,21 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
   // 4 결과 화면이 그대로 열린다
   await page.goto(`/training/runs/${ok.jobId}`)
   await expect(page.getByTestId("train-verdict")).toHaveAttribute("data-kind", "passed", { timeout: 30_000 })
+  const badge = (await page.getByTestId("train-provenance").innerText()).trim()
+  expect(badge).toBe(okJob.provenance === "real" ? "real" : okJob.provenance ? "예시 결과(실제 모델 값 아님)" : "실제 값인지 모름")
 
   // 5 같은 판 · 문턱 미달 → 엔진 실패 코드
   await pickModel(page, composition)
   const bad = await submit(page, dataset, "0.999")
   expect(bad.body.ai_model_version_id).toBe(c.ai_model_version_id)
-  await expect(page.getByTestId("train-state")).toHaveText("실패", { timeout: 90_000 })
+  await expect(page.getByTestId("train-step-7")).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByTestId("train-band")).toHaveAttribute("data-tone", "bad", { timeout: 30_000 })
+  await expect(page.getByTestId("train-band")).toContainText("학습 실패")
   const badJob = await (await request.get(`/api/de/train-runs/${bad.jobId}`)).json()
   expect(badJob.error.code).toBe("training.below_threshold")
-  await expect(page.getByTestId("train-failure-code")).toHaveText("training.below_threshold")
+  // 실패 코드 글은 학습 잡 화면이 보인다(7 단계 띠는 까닭 글만)
+  await page.goto(`/training/runs/${bad.jobId}`)
+  await expect(page.getByTestId("train-failure-code")).toHaveText("training.below_threshold", { timeout: 30_000 })
 
   // 6 학습할 수 없는 판: 꺼진 단추 + 엔진 까닭 낱말과 뜻
   const u = await pickModel(page, untrainable)

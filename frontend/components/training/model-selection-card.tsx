@@ -43,6 +43,7 @@ export function SelectableModelCard({
       aria-pressed={selected}
       aria-disabled={blocked}
       data-testid={`train-model-card-${model.id}`}
+      data-composition={card.composition ?? undefined}
       className={cn(
         "group flex h-full flex-col overflow-hidden rounded-xl border bg-card text-left outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary/40",
         blocked && "cursor-not-allowed opacity-60",

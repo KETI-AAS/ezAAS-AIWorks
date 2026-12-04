@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   METRIC_NAME_TABLE,
   algorithmName,
+  dtypeName,
   PARAM_NAME_TABLE,
   TRAINING_STEP_NAMES,
   isRatioMetric,
@@ -87,6 +88,12 @@ describe("한글 이름표", () => {
     expect(TRAINING_STEP_NAMES).toEqual([
       "모델 고르기", "데이터 올리기", "열 뜻 잇기", "데이터 검사", "자동 전처리", "학습 실행", "결과 확인",
     ])
+  })
+
+  it("자료 형식 이름은 한글이고 모르는 형식은 영어를 내지 않는다", () => {
+    expect(["float", "int", "string", "bool"].map(dtypeName)).toEqual(["실수", "정수", "글자", "참 · 거짓"])
+    expect(dtypeName("toString")).toBe("이름표 없는 형식")
+    expect(LATIN.test(dtypeName("new_type"))).toBe(false)
   })
 
   it("0 ~ 1 눈금 지표는 넷, 회귀 지표는 아니다", () => {

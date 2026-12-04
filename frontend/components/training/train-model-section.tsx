@@ -4,6 +4,7 @@ import Link from "next/link"
 
 import type { TrainContractState } from "@/hooks/use-train-contract"
 import type { TrainContractView } from "@/lib/de/client"
+import { algorithmName, dtypeName, problemName } from "@/lib/training/korean-names"
 import { contractView } from "@/lib/training/train-contract"
 
 import { CONTROL, Field } from "./train-fields"
@@ -101,10 +102,10 @@ function ContractBody({ view }: { view: TrainContractView }) {
         </p>
       )}
       <p>
-        알고리즘: <span data-testid="train-contract-algorithm">{c.algorithm ?? MISSING}</span>
+        알고리즘: <span data-testid="train-contract-algorithm">{c.algorithm === null ? MISSING : algorithmName(c.algorithm)}</span>
       </p>
       <p>
-        문제 종류: <span data-testid="train-contract-problem-type">{c.problemType ?? MISSING}</span>
+        문제 종류: <span data-testid="train-contract-problem-type">{c.problemType === null ? MISSING : problemName(c.problemType)}</span>
       </p>
       <p>
         정답 열: <span data-testid="train-contract-target">{c.target ?? MISSING}</span>
@@ -116,7 +117,7 @@ function ContractBody({ view }: { view: TrainContractView }) {
       <ol className="list-decimal pl-5">
         {c.features.map((f) => (
           <li key={f.order} data-testid="train-contract-feature" data-order={f.order}>
-            <code>{f.name}</code> — {f.dtype}
+            <code>{f.name}</code> — {dtypeName(f.dtype)}
           </li>
         ))}
       </ol>

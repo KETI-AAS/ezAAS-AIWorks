@@ -5,10 +5,13 @@ import { beforeAll, describe, expect, it } from "vitest"
 
 import { latinTexts, visibleTexts } from "./korean-text-scan"
 
-// 학습 화면 글은 한글만 쓴다(고유명사 예외 — korean-text-scan.ts 의 ALLOWED_NAMES). 1 · 6 · 7단계 파일의
+// 학습 화면 글은 한글만 쓴다(고유명사 예외 — korean-text-scan.ts 의 ALLOWED_NAMES). 단계 틀(작업대 · 단계 줄 · 연결 전 단계)과 1 · 6 · 7단계 파일의
 // JSX 글 · 글 속성 값에서 라틴 글자를 훑는다. 파일 셋으로 나뉘어 있던 것을 하나로 모았다(파서를 한 번만 올림).
 // 못 보는 것: 엔진이 준 값(모델 이름 · 오류 문구)이 화면에 실리는 자리의 글.
 const STEP_FILES = [
+  "train-workbench.tsx",
+  "training-stepper.tsx",
+  "train-pending-steps.tsx",
   "model-selection-step.tsx",
   "model-selection-card.tsx",
   "training-run-step.tsx",

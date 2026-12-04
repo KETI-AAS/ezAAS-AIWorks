@@ -10,6 +10,13 @@ const render = (currentStep: number, pending?: readonly number[]) =>
 const checks = (html: string) => (html.match(/lucide-check/g) ?? []).length
 const pendingMarks = (html: string) => (html.match(/data-pending="true"/g) ?? []).length
 
+describe("TrainingStepper 이름", () => {
+  it("단계 일곱의 이름이 차례대로 한글 이름이고 영어 이름이 없다", () => {
+    const names = [...render(1).matchAll(/<span class="whitespace-nowrap text-sm[^"]*">([^<]+)<\/span>/g)].map((m) => m[1])
+    expect(names).toEqual(["모델 고르기", "데이터 올리기", "열 뜻 잇기", "데이터 검사", "자동 전처리", "학습 실행", "결과 확인"])
+  })
+})
+
 describe("TrainingStepper pending", () => {
   it("pending 을 안 넘기면 9월 그대로 — 지나간 단계마다 ✓, 연결 전 표시 없음", () => {
     const html = render(6)

@@ -88,6 +88,22 @@ const ALGORITHM_NAMES: Record<string, string> = {
 export const algorithmName = (name: string): string =>
   Object.hasOwn(ALGORITHM_NAMES, name) ? ALGORITHM_NAMES[name] : "이름표 없는 방법"
 
+// 입력 열 · 정답 열의 자료 형식(엔진이 준 dtype). 모르는 것은 영어를 내지 않고 이름 없음 글을 낸다.
+const DTYPE_NAMES: Record<string, string> = {
+  float: "실수",
+  double: "실수",
+  int: "정수",
+  integer: "정수",
+  string: "글자",
+  str: "글자",
+  object: "글자",
+  category: "분류 값",
+  bool: "참 · 거짓",
+  boolean: "참 · 거짓",
+  datetime: "날짜 · 시각",
+}
+export const dtypeName = (name: string): string => (Object.hasOwn(DTYPE_NAMES, name) ? DTYPE_NAMES[name] : "이름표 없는 형식")
+
 export const problemName = (name: string): string => (Object.hasOwn(PROBLEM_NAMES, name) ? PROBLEM_NAMES[name] : "이름표 없는 종류")
 export const splitMethodName = (name: string): string =>
   Object.hasOwn(SPLIT_METHOD_NAMES, name) ? SPLIT_METHOD_NAMES[name] : "이름표 없는 방식"

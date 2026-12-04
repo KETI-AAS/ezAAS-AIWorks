@@ -10,9 +10,9 @@ import { ValidationStep } from "@/components/training/validation-step"
 import { TRAINING_MAPPING_ROWS, UPLOAD_PREVIEW_ROWS } from "@/lib/training-data"
 
 // 9월 학습 넣기의 2 ~ 5 단계(데이터 업로드 · Semantic Mapping · 데이터 검증 · 자동 전처리)를 되살린 자리.
-// 학습용 데이터를 올리고 · 짝 짓고 · 검증하고 · 전처리하는 일은 AI-ready data 서비스(서버1)가 맡는다. 그 서비스는 아직 붙지 않았다.
+// 학습용 데이터를 올리고 · 짝 짓고 · 검증하고 · 전처리하는 일은 학습 데이터 서비스(서버1)가 맡는다. 그 서비스는 아직 붙지 않았다.
 // 그래서 9월 부품은 고치지 않고 보이기만 한다: inert 로 감싸 눌러도 아무 일도 하지 않게 하고(가짜 올리기 · 가짜 저장 없음),
-// 위에 「AI-ready data 서비스 연결 전」 과 까닭을 붙인다. 이 단계들은 건너뛸 수 있다.
+// 위에 「학습 데이터 서비스 연결 전」 과 까닭을 붙인다. 이 단계들은 건너뛸 수 있다.
 const NOOP = () => undefined
 
 export function PendingFrame({
@@ -31,7 +31,7 @@ export function PendingFrame({
   return (
     <section className="flex flex-col gap-4" data-testid={`train-pending-${step}`}>
       <div className="flex flex-col gap-1 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200" data-testid="train-pending-banner" role="status">
-        <p className="font-semibold">AI-ready data 서비스 연결 전</p>
+        <p className="font-semibold">학습 데이터 서비스 연결 전</p>
         <p>{reason}</p>
         <p>이 단계는 건너뛸 수 있습니다. 아래 화면은 서비스가 연결되면 사용할 수 있으며, 지금은 누를 수 없습니다.</p>
       </div>
@@ -56,7 +56,7 @@ export function PendingUploadBody({ onPrev, onNext }: Nav) {
   return (
     <PendingFrame
       step={2}
-      reason="학습용 파일을 올려 열 · 행 수를 읽는 일은 AI-ready data 서비스가 합니다. 지금은 파일을 받지 않습니다. 이미 만들어 등록된 데이터셋은 위에서 고르세요."
+      reason="학습용 파일을 올려 열 · 행 수를 읽는 일은 학습 데이터 서비스가 합니다. 지금은 파일을 받지 않습니다. 이미 만들어 등록된 데이터셋은 위에서 고르세요."
       onPrev={onPrev}
       onNext={onNext}
     >
@@ -69,7 +69,7 @@ export function PendingMappingStep({ onPrev, onNext }: Nav) {
   return (
     <PendingFrame
       step={3}
-      reason="데이터 열을 모델 입력의 의미에 연결하는 일은 AI-ready data 서비스가 합니다. 아래 표의 값은 예시이며 이 데이터의 결과가 아닙니다."
+      reason="데이터 열을 모델 입력의 의미에 연결하는 일은 학습 데이터 서비스가 합니다. 아래 표의 값은 예시이며 이 데이터의 결과가 아닙니다."
       onPrev={onPrev}
       onNext={onNext}
     >
@@ -82,7 +82,7 @@ export function PendingValidationStep({ onPrev, onNext }: Nav) {
   return (
     <PendingFrame
       step={4}
-      reason="결측 · 라벨 · 불균형을 검사하고 권장 조치를 내는 일은 AI-ready data 서비스가 합니다. 아래 검사 결과는 예시이며 이 데이터의 결과가 아닙니다."
+      reason="결측 · 라벨 · 불균형을 검사하고 권장 조치를 내는 일은 학습 데이터 서비스가 합니다. 아래 검사 결과는 예시이며 이 데이터의 결과가 아닙니다."
       onPrev={onPrev}
       onNext={onNext}
     >
@@ -95,7 +95,7 @@ export function PendingPreprocessStep({ onPrev, onNext }: Nav) {
   return (
     <PendingFrame
       step={5}
-      reason="고른 조치로 데이터를 학습용으로 바꾸는 일은 AI-ready data 서비스가 합니다. 지금은 아무것도 처리하지 않으며 진행률도 오르지 않습니다."
+      reason="고른 조치로 데이터를 학습용으로 바꾸는 일은 학습 데이터 서비스가 합니다. 지금은 아무것도 처리하지 않으며 진행률도 오르지 않습니다."
       onPrev={onPrev}
       onNext={onNext}
     >
