@@ -12,6 +12,7 @@ import { aasxSourceText, aasxUnmatchedReasonText } from "@/lib/register/aasx-sou
 import { retryPrepare, syncTrainContract, type Registered } from "@/lib/register/client"
 import { inferLinkView } from "@/lib/register/infer-link-view"
 import { prepJobView } from "@/lib/register/prep-job-view"
+import { checkFieldWord } from "@/lib/register/code-words"
 import { readinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
 import type { ReviewPhase } from "@/lib/review/review-text"
@@ -228,7 +229,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
                   <ul className="list-disc pl-5">
                     {view.reasons.map((r) => (
                       <li key={r.what}>
-                        빠진 것 <code>{r.what}</code> — {r.fillText}
+                        빠진 것 <b className="font-semibold">{checkFieldWord(r.what)}</b> — {r.fillText}
                       </li>
                     ))}
                   </ul>
@@ -237,7 +238,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
                   <ul className="list-disc pl-5">
                     {view.conflicts.map((c) => (
                       <li key={c.field}>
-                        <code>{c.field}</code>: {c.text}
+                        <b className="font-semibold">{checkFieldWord(c.field)}</b>: {c.text}
                       </li>
                     ))}
                   </ul>

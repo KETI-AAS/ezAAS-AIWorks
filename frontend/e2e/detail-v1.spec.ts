@@ -93,6 +93,7 @@ for (const width of [1440, 1280, 390] as const) {
       ["model-details", "/models/reg-71", "모델 세부 사항"],
       ["pair", "/pairs/regp-71"],
       ["dataset", "/datasets/regd-9"],
+      ["home", "/"],
     ]
     for (const [name, url, tab] of screens) {
       await page.goto(url)
@@ -114,6 +115,41 @@ test("데이터 유형을 모르면 상세 세 화면은 「정형 데이터」 
     if (await tab.count()) await tab.click()
     await expect(page.locator("main"), url).not.toContainText("정형 데이터")
   }
+})
+
+// 판정이 ready 가 아닌 화면 — 위 훑기는 ready 판만 지나가서 까닭 줄 · 어긋남 판 · 결과 화면의 엔진 낱말을 한 번도 읽지 못했다(0187 · 0188 검증).
+// 값(AAS · 파일에서 온 것)만 빼고, 엔진 낱말 · 칸 키(risk · real · running · ai_framework · file_extension …)는 하나라도 남으면 실패다.
+const ENGINE_VALUES = ["scikit-learn", "catboost", ".pkl", ".cbm"]
+// 어긋남 판의 「도구」 고르기 목록(제품 이름)과 안내 글의 제품 이름 Registry
+const PRODUCT_NAMES = ["Registry", "XGBoost", "LightGBM", "ONNX", "PyTorch", "TensorFlow", "Keras"]
+async function latinLeft(page: Page): Promise<string[]> {
+  let text = await page.locator("main").innerText()
+  for (const word of [...DATA_VALUES, ...ENGINE_VALUES, ...PRODUCT_NAMES, ...PROPER, ...SHARED_BADGE]) text = text.split(word).join(" ")
+  return [...new Set(text.match(/[A-Za-z]{2,}(?:_[A-Za-z]+)*/g) ?? [])]
+}
+
+test("영어 훑기: 판정 risk 모델 상세의 까닭 줄 · 어긋남 판에 엔진 낱말이 없다", async ({ page }) => {
+  await page.goto("/models/reg-61")
+  await expect(page.getByTestId("infer-reason")).toContainText("판정: 엇갈림이 있음")
+  const locked = page.getByTestId("conflict-locked")
+  await locked.locator("summary").click()
+  await expect(page.getByTestId("conflict-locked-file_extension")).toContainText("모델 파일 확장자")
+  expect(await latinLeft(page)).toEqual([])
+})
+
+test("영어 훑기: 검사 중인 모델 상세의 까닭 줄에 잡 상태 낱말이 없다", async ({ page }) => {
+  await page.goto("/models/reg-62")
+  await expect(page.getByTestId("infer-reason")).toContainText("모델 올리기가 진행 중")
+  expect(await latinLeft(page)).toEqual([])
+})
+
+test("영어 훑기: 판정 risk 의 등록 결과 화면에 칸 키 · 출처 낱말이 없다", async ({ page }) => {
+  await page.goto("/register/result/61")
+  const result = page.getByTestId("registration-result")
+  await expect(result).toContainText("출처: 실제 모델")
+  await expect(result).toContainText("빠진 것 입력 칸 이름")
+  await expect(result).toContainText("도구: AAS 신고값과 파일 실측이 다르다")
+  expect(await latinLeft(page)).toEqual([])
 })
 
 // 영어 훑기 — 세 화면의 모든 탭에서 보이는 글(왼쪽 메뉴 · 위 띠 제외)의 라틴 낱말을 모은다.

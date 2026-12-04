@@ -98,6 +98,15 @@ test("개요 · 키워드가 저장 상한을 넘으면 칸 곁에 까닭이 보
   await expect(page.getByRole("button", { name: /입력 내용 검토/ })).toBeEnabled()
 })
 
+test("2 단계의 제목 · 공개 범위 · 개요 칸 곁에 뜻 한 줄이 있다", async ({ page }) => {
+  await toModelForm(page)
+  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "데이터셋 값은 아직 저장되지 않습니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
+  // 모델 쪽 칸은 fillSteps 로 3 단계까지 갔다가 돌아와 본다. 공개 범위 · 개요 줄은 0200 이 넣은 것이다
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
+  await backToModelForm(page)
+  for (const line of ["등록한 모델의 이름입니다", "아직 적용되지 않아 누구나 볼 수 있습니다", "모델 상세에 그대로 보입니다"]) await expect(page.getByText(line).first()).toBeVisible()
+})
+
 test("모델 상세: 고르기 전에 등록한 모델은 세 줄 없이 지금처럼 보인다", async ({ page }) => {
   await page.goto("/models/reg-71")
   await expect(page.getByText("모델 설명", { exact: true })).toBeVisible()

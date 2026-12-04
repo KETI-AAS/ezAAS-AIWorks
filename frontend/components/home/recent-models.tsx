@@ -10,7 +10,8 @@ import type { HomeModelLine } from "@/lib/registry/home-models"
 export function RecentModels({ lines }: { lines: HomeModelLine[] }) {
   return (
     <div className="flex flex-col gap-4" data-testid="home-recent-models">
-      <div className="grid gap-4 md:grid-cols-2">
+      {/* grid-cols-1(= minmax(0,1fr)) 이 없으면 좁은 폭에서 칸이 카드의 긴 한 줄 글만큼 넓어진다 */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {lines.map(({ model, datasetName }, i) => (
           <ModelCard key={model.id} model={model} index={i} datasetName={datasetName} />
         ))}

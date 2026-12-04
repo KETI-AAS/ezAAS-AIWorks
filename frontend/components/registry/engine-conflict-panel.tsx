@@ -11,6 +11,7 @@ import { StatusTag } from "@/components/works/primitives"
 import { getModelVersion } from "@/lib/de/client"
 import { conflictText } from "@/lib/de/conflict-text"
 import { retryPrepare, saveOverrides } from "@/lib/register/client"
+import { checkFieldWord } from "@/lib/register/code-words"
 import {
   buildSaveBody,
   FIELD_LABEL,
@@ -260,7 +261,7 @@ export function EngineConflictPanel({
           <ul className="mt-3 flex flex-col gap-3 text-sm">
             {plan.locked.map((l) => (
               <li key={l.conflictKey} data-testid={`conflict-locked-${l.conflictKey}`}>
-                <p className="font-medium">{l.conflictKey}</p>
+                <p className="font-medium">{checkFieldWord(l.conflictKey)}</p>
                 <p className="text-muted-foreground">{l.text}</p>
                 <p className="mt-0.5">{l.reason}</p>
               </li>

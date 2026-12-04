@@ -91,7 +91,7 @@ test("판정 degraded 와 risk 는 실패이고 까닭 줄이 path 별로 나온
   )
   expect(degraded).toMatchObject({ ok: false, source: "engine" })
   expect(problemsOf(degraded)).toEqual([
-    { path: "readiness", message: "판정 degraded — 추론은 ready 만 받는다." },
+    { path: "readiness", message: "판정: 빠진 것이 있음 — 추론은 확인된 모델만 받습니다." },
     { path: "readiness.missing.input_unit", message: "AAS 를 고쳐 다시 올린다." },
     { path: "readiness.missing.latency", message: "AI 엔진이 재야 하는 값이다(사용자가 고칠 수 없다)." },
   ])
@@ -108,7 +108,7 @@ test("모델 올리기 없음 · 진행 중 · 실패는 엔진 문구를 그대
   const off = spec({ prepared: false })
   expect(problemsOf(readContractFromDe(off, version(), 2))).toEqual([{ path: "prepare", message: "모델 올리기를 하지 않은 판이다." }])
   const running = version({ prepare: { job_id: 1, status: "running", error: null } })
-  expect(problemsOf(readContractFromDe(off, running, 2))[0].message).toBe("모델 올리기가 진행 중이다(상태 running).")
+  expect(problemsOf(readContractFromDe(off, running, 2))[0].message).toBe("모델 올리기가 진행 중이다(추론 준비 검사 중).")
   const failed = version({ prepare: { job_id: 1, status: "failed", error: { code: "prepare.scan_rejected", message: "pickle 금지" } } })
   expect(problemsOf(readContractFromDe(off, failed, 2))[0]).toEqual({
     path: "prepare",

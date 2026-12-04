@@ -1,7 +1,7 @@
 // 엔진의 올리기 판정 → 화면 낱말. React 없음. 출처 규칙(real 일 때만 판정)은 이 파일 한 곳에서만 쓴다.
 import type { ModelVersionStatus } from "@/lib/de/client"
 import { type ConflictRow, conflictRows } from "@/lib/de/conflict-text"
-import { normalizeProvenance } from "@/lib/inference/provenance"
+import { normalizeProvenance, provenanceWord } from "@/lib/inference/provenance"
 import { readinessWord } from "@/lib/register/code-words"
 
 export type ReadinessReason = { what: string; fill: string; fillText: string }
@@ -47,7 +47,7 @@ export function readinessView(v: Pick<ModelVersionStatus, "prepare" | "readiness
     judged: true,
     state: r.state,
     stateLabel: readinessWord(r.state),
-    provenanceText: "출처: real",
+    provenanceText: `출처: ${provenanceWord(prov)}`,
     reasons: (r.missing ?? []).map((m) => ({ what: m.what, fill: m.fill, fillText: FILL_TEXT[m.fill] ?? m.fill })),
     conflicts: conflictRows(r.conflicts),
     scanText,

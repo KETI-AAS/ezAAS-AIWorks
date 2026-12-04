@@ -1211,6 +1211,7 @@ export function RegisterWorkflow() {
                           placeholder="데이터셋 제목을 입력해 주세요"
                           className="h-11 px-4"
                         />
+                        <p className="text-xs text-muted-foreground">AAS 에 데이터셋 이름이 없을 때만 이 제목이 새 데이터셋의 이름이 됩니다.</p>
                       </Field>
                       <div className="grid gap-5 md:grid-cols-2">
                         <Field label="데이터 카테고리" auto>
@@ -1236,10 +1237,12 @@ export function RegisterWorkflow() {
                             <SelectTrigger data-reg-field="dsLicense" className="h-10 w-full rounded-lg"><SelectValue /></SelectTrigger>
                             <SelectContent>{visibilityOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
                           </Select>
+                          <p className="text-xs text-muted-foreground">누가 볼 수 있는지를 고르는 칸입니다 — 데이터셋 값은 아직 저장되지 않습니다.</p>
                         </Field>
                       </div>
                       <Field label="개요" required>
                         <Textarea data-reg-field="dsSummary" value={datasetInput.summary} onChange={(event) => setDatasetInput({ ...datasetInput, summary: event.target.value })} placeholder="데이터셋의 내용과 활용 목적을 설명해 주세요" className="min-h-28" />
+                        <p className="text-xs text-muted-foreground">데이터셋이 무엇이고 어디에 쓰는지 적는 칸입니다 — 아직 저장되지 않습니다.</p>
                       </Field>
                       <Field label="키워드" required>
                         <KeywordField fieldId="dsKeywords" value={datasetInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setDatasetInput({ ...datasetInput, keywords })} onRegister={registerKeyword} />
@@ -1290,6 +1293,7 @@ export function RegisterWorkflow() {
                       </div>
                       <Field label="제목" required>
                         <Input data-reg-field="title" value={modelInput.title} onChange={(event) => setModelInput({ ...modelInput, title: event.target.value })} placeholder="모델 제목을 입력해 주세요" className="h-11 px-4" />
+                        <p className="text-xs text-muted-foreground">등록한 모델의 이름입니다 — 모델 목록과 상세에 보입니다.</p>
                       </Field>
                       <Field label="모델 자산 유형" required>
                         <Select

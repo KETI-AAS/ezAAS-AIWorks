@@ -103,7 +103,7 @@ test("실제 엔진: 옛 등록 세 단계로 Hub 목록의 줄 + 묶음을 올�
 
   const prep = page.getByTestId("prep-job")
   await expect(prep).toContainText(READY, { timeout: 90_000 })
-  await expect(prep).toContainText("출처: real")
+  await expect(prep).toContainText("출처: 실제 모델")
   await expect(result.getByRole("link", { name: "추론해 보기" })).toHaveAttribute("href", `/models/reg-${v}/deploy`)
 
   // 올린 모델 목록의 그 줄
