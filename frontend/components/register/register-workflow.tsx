@@ -45,7 +45,7 @@ import {
   type AasAnalysis,
   type AssetKind,
 } from "@/lib/aas/extract-metadata"
-import { classNames, dataCategoryFromFileType, inferenceFieldsGapDetail, inferencePrefill, requirementsOf, submodelSections, withoutRequirements, type InferenceGapField } from "@/lib/aas/ai-submodel"
+import { classNames, classValuesPrefill, dataCategoryFromFileType, inferenceFieldsGapDetail, inferencePrefill, requirementsOf, submodelSections, withoutRequirements, type InferenceGapField } from "@/lib/aas/ai-submodel"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { AasInfoSections, RequirementsBox } from "@/components/register/aas-info-sections"
 import { InferenceFields } from "@/components/register/inference-fields"
@@ -733,11 +733,12 @@ export function RegisterWorkflow() {
   const datasetClassNames = useMemo(() => classNames(datasetSm), [datasetSm])
   // 고른 AAS · 서브모델이 바뀌면 추론 세 칸을 그 AAS 에서 다시 미리 채운다
   const inferPrefill = useMemo(() => inferencePrefill(modelSm, datasetSm), [modelSm, datasetSm])
+  const classPrefill = useMemo(() => classValuesPrefill(datasetSm).join(";"), [datasetSm])
   const [inferTouched, setInferTouched] = useState<ReadonlySet<InferenceGapField>>(new Set())
   useEffect(() => {
-    setInferForm(formFromPrefill(inferPrefill))
+    setInferForm({ ...formFromPrefill(inferPrefill), classValues: classPrefill })
     setInferTouched(new Set())
-  }, [inferPrefill])
+  }, [inferPrefill, classPrefill])
   const touchInferField = (field: InferenceGapField) => setInferTouched((t) => (t.has(field) ? t : new Set(t).add(field)))
   const inference = {
     modality: inferForm.modality,
@@ -1351,7 +1352,8 @@ export function RegisterWorkflow() {
                         </Select>
                         <p className="text-xs text-muted-foreground">AAS 에 적혀 있으면 AAS 값이 먼저입니다.</p>
                       </Field>
-                      <InferenceFields form={inferForm} prefill={inferPrefill} gap={inferenceGap} gapField={inferenceGapDetail?.field ?? null} touched={inferTouched} onTouch={touchInferField} classNameHints={datasetClassNames} onChange={setInferForm} />
+                      <InferenceFields form={inferForm} prefill={inferPrefill} gap={inferenceGap} gapField={inferenceGapDetail?.field ?? null} touched={inferTouched} onTouch={touchInferField} classPrefill={classPrefill}
+                        classNameHints={datasetClassNames} onChange={setInferForm} />
                     </section>
 
                     <div className="flex items-center justify-between border-t border-border pt-6">

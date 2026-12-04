@@ -164,6 +164,28 @@ const CATEGORY_TABLE: [string, string[]][] = [
   ["텍스트 데이터", ["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"]],
 ]
 
+const CLASS_PAIR = /^\s*(-?\d+)\s*:\s*(\S(?:.*\S)?)\s*$/ // "0:정상" → 값 "0". 엔진의 읽기와 같은 꼴
+
+/** 분류 값 칸을 미리 채울 값: AAS 의 클래스 이름을 엔진처럼 읽는다. 견본 자리(idShort ExampleLabel)는 채우지 않고,
+ * 서비스 규칙(; 없음 · 64자 이하)에 안 맞는 값이 하나라도 있으면 통째로 비운다. */
+export function classValuesPrefill(datasetSm: Submodel | undefined): string[] {
+  const labels = ["labeled", "classification", "labels"].reduce<SubmodelElement[] | undefined>((els, key) => {
+    const hit = els ? childByKey(els, key) : undefined
+    return hit ? children(hit) : undefined
+  }, datasetSm?.submodelElements ?? [])
+  const out: string[] = []
+  for (const item of labels ?? []) {
+    if (keyOf(item.idShort) === "examplelabel") continue
+    const cn = childByKey(children(item), "classname")
+    const text = cn ? leafText(cn) : ""
+    if (isPlaceholder(text)) continue
+    const value = CLASS_PAIR.exec(text)?.[1] ?? text
+    if (value.includes(";") || value.length > 64) return []
+    if (!out.includes(value)) out.push(value)
+  }
+  return out.length > 256 ? [] : out
+}
+
 /** 파일 형식 글 → 데이터 카테고리. 영문 숫자가 아닌 글자로 잘라 처음으로 알려진 확장자 · 형식 낱말인 조각의 카테고리를 쓴다("CSV (UTF-8 BOM)" → 표형). 모르면 기타. */
 export function dataCategoryFromFileType(fileType: string): string {
   for (const token of fileType.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)) {

@@ -58,7 +58,7 @@ const errorAria = (testId: string, error: string | null | undefined) =>
 
 type Option = { value: string; label: string }
 
-/** 고르는 칸(입력 종류 · 문제 종류). 트리거에는 고른 글이, 비었으면 placeholder 가 보인다. */
+/** 고르는 칸(입력 종류 · 문제 종류). help 는 칸 아래 뜻 한 줄. 트리거에는 고른 글이, 비었으면 placeholder 가 보인다. */
 function SelectBox({
   label,
   testId,
@@ -66,6 +66,7 @@ function SelectBox({
   options,
   value,
   origin,
+  help,
   locked = false,
   error = null,
   onChange,
@@ -76,6 +77,7 @@ function SelectBox({
   options: Option[]
   value: string
   origin: string | null
+  help?: string
   locked?: boolean // AAS 값이라 화면에서 바꾸지 않는 칸
   error?: string | null
   onChange: (value: string) => void
@@ -92,6 +94,7 @@ function SelectBox({
           {options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
         </SelectContent>
       </Select>
+      {help && <p className="text-xs text-muted-foreground">{help}</p>}
     </FieldBox>
   )
 }
@@ -132,20 +135,22 @@ function ClassValuesBox({
   regression,
   outputRaw,
   classNameHints,
+  prefilled,
   error = null,
   onChange,
 }: {
   value: string
   regression: boolean
+  prefilled: string // AAS 에서 미리 채운 글(없으면 "")
   outputRaw: string | null
   classNameHints: string[]
   error?: string | null
   onChange: (value: string) => void
 }) {
   return (
-    <FieldBox label="분류 값" testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 분류 값이 없습니다" : null} error={error}>
+    <FieldBox label="분류 값 (class labels)" testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 분류 값이 없습니다" : prefilled && value === prefilled ? "AAS 에서 가져옴 · Labeled / Classification / Labels" : null} error={error}>
       <Input
-        value={value}
+        value={regression ? "" : value}
         onChange={(e) => onChange(e.target.value)}
         disabled={regression}
         placeholder="값은 ; 로 나눠 적습니다 (예: O;P)"
@@ -161,7 +166,7 @@ function ClassValuesBox({
       )}
       {classNameHints.length > 0 && (
         <p className="text-xs text-muted-foreground" data-testid="inference-class-hint-names">
-          AAS 의 클래스 이름: {classNameHints.join(" · ")}
+          AAS 의 클래스 이름: {classNameHints.join(" · ")}{prefilled ? " (AI 엔진은 AAS 의 값을 화면 값보다 먼저 씁니다)" : ""}
         </p>
       )}
     </FieldBox>
@@ -176,6 +181,7 @@ export function InferenceFields({
   touched = new Set<InferenceGapField>(),
   onTouch,
   classNameHints,
+  classPrefill = "",
   onChange,
 }: {
   form: InferenceForm
@@ -184,7 +190,8 @@ export function InferenceFields({
   gapField?: InferenceGapField | null // 그 까닭이 걸린 칸. 사람이 그 칸을 만진 뒤에는 칸 아래에, 그 전에는 아래 한 줄에 보인다
   touched?: ReadonlySet<InferenceGapField> // 사람이 만진 칸(값은 register-workflow 가 들고 있다)
   onTouch?: (field: InferenceGapField) => void // 칸을 바꿀 때 불린다
-  classNameHints: string[] // AAS 데이터셋의 클래스 이름 칸(값 연결 없음, 힌트로만)
+  classNameHints: string[] // AAS 데이터셋의 클래스 이름 칸(힌트 글)
+  classPrefill?: string // 분류 값 칸을 AAS 에서 미리 채운 글
   onChange: (next: InferenceForm) => void
 }) {
   const same = unchanged(form, prefill)
@@ -201,7 +208,8 @@ export function InferenceFields({
     <div className="flex flex-col gap-4" data-testid="inference-fields">
       <h3 className="text-base font-semibold">추론에 필요한 정보</h3>
       <SelectBox
-        label="입력 종류"
+        label="입력 종류 (modality)"
+        help="모델이 받는 데이터의 꼴입니다 — 표(정형) · 이미지 · 소리."
         testId="inference-modality"
         placeholder="입력 종류 선택"
         options={MODALITY_OPTIONS}
@@ -212,7 +220,8 @@ export function InferenceFields({
         onChange={(v) => set({ modality: v }, "modality")}
       />
       <TextBox
-        label="맞히는 열"
+        label="맞히는 열 (target)"
+        help="학습 데이터에서 모델이 예측하는 열의 이름입니다."
         testId="inference-target"
         placeholder="모델이 맞히는 열 이름 (예: label)"
         value={form.outputTarget}
@@ -221,7 +230,7 @@ export function InferenceFields({
         onChange={(v) => set({ outputTarget: v }, "outputTarget")}
       />
       <TextBox
-        label="출력 이름"
+        label="출력 이름 (output fields)"
         testId="inference-names"
         placeholder="이름은 ; 로 나눠 적습니다 (예: label;prob_P)"
         value={form.outputNames}
@@ -232,7 +241,8 @@ export function InferenceFields({
         onChange={(v) => set({ outputNames: v }, "outputNames")}
       />
       <SelectBox
-        label="문제 종류"
+        label="문제 종류 (task)"
+        help="분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다."
         testId="inference-problem"
         placeholder="문제 종류 선택"
         options={PROBLEM_OPTIONS}
@@ -246,6 +256,7 @@ export function InferenceFields({
         regression={form.problem === "regression"}
         outputRaw={outputNames.raw}
         classNameHints={classNameHints}
+        prefilled={classPrefill}
         error={reasonOf("classValues")}
         onChange={(v) => set({ classValues: v }, "classValues")}
       />
