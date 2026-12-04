@@ -421,4 +421,7 @@ test("(가짜 응답) 옛 흐름 1 단계: 서비스가 준 AAS 구조가 옛 �
   // 2 단계: 데이터셋 버전은 구조의 「5.0」
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible()
+  // 데이터 카테고리 아래 출처 글은 한글 이름 + 고정폭 규격 경로
+  await expect(page.getByText("AAS 파일 형식 칸(Metadata.Filetype):")).toBeVisible()
+  await expect(page.getByText("AAS Metadata")).toHaveCount(0)
 })

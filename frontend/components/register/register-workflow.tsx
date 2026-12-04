@@ -1216,7 +1216,7 @@ export function RegisterWorkflow() {
                       <div className="grid gap-5 md:grid-cols-2">
                         <Field label="데이터 카테고리" auto>
                           <LockedBox value={dataCategory} />
-                          <p className="text-xs text-muted-foreground">AAS Metadata.Filetype: {datasetFileType || "—"}</p>
+                          <p className="text-xs text-muted-foreground">AAS 파일 형식 칸(<span className="font-mono">Metadata.Filetype</span>): {datasetFileType || "—"}</p>
                         </Field>
                         <Field label="세부 유형" required>
                           <Select value={datasetInput.detailType} onValueChange={(value) => setDatasetInput({ ...datasetInput, detailType: value as string })}>
