@@ -38,7 +38,7 @@ test("깨우기 중 다른 화면으로 가도 칩에 남아 다시 보내기가
   await expect(page.getByTestId("activity-chip")).toContainText("추론 준비 중")
 
   // 다른 화면으로 간다(떠나기 확인 → 이동). 칩은 그대로이고 보내기는 화면 없이 이어진다.
-  await page.getByTestId("main-nav").getByRole("link", { name: "내 데이터로 학습" }).click()
+  await page.getByTestId("main-nav").getByRole("link", { name: "모델 학습" }).click()
   await page.getByTestId("leave-dialog").getByRole("button", { name: "이동" }).click()
   await expect(page).toHaveURL(/\/training$/)
   await expect(page.getByTestId("activity-chip")).toContainText("추론 준비 중")

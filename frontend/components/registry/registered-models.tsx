@@ -6,6 +6,7 @@ import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { listRegistrations } from "@/lib/registry/registrations"
+import { taskWord } from "@/lib/register/code-words"
 import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
 import { toDatasetLines, toModelLines, toPairLines } from "@/lib/registry/registration-rows"
 
@@ -71,7 +72,7 @@ export async function RegisteredModels() {
         {toModelLines(r.items).map((m) => (
           <Row key={m.versionId} testId="db-model-row">
             <span className="font-semibold">{m.name}</span>
-            <span>Task {m.task ?? "—"}</span>
+            <span>과제 {m.task ? taskWord(m.task) : "—"}</span>
             <span>버전 {m.versionId}</span>
             <span>AAS {m.aasIdentifier ?? "—"}{m.aasVersion ? ` (${m.aasVersion})` : ""}</span>
             <span>

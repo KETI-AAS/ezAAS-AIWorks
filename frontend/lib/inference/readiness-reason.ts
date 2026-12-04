@@ -12,8 +12,3 @@ export function inferenceReason(entry: InferenceEntry): string | null {
   if (entry.state === "no_binding") return "AI 엔진에 연결되지 않은 모델입니다"
   return null
 }
-
-// 서버 페이지가 정한 판정(InferenceEntry)을 「다음 할 일」 단추의 상태로 옮긴다(0143). 판정 규칙은 위 한 곳이다.
-export function inferViewOfEntry(entry: InferenceEntry): { state: "ready" | "not_ready"; reason: string | null } {
-  return entry.state === "ready" ? { state: "ready", reason: null } : { state: "not_ready", reason: inferenceReason(entry) }
-}

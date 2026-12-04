@@ -11,7 +11,7 @@ const NAME = "e2e 버전 둘 모델"
 
 async function expectDetail(page: import("@playwright/test").Page, versionId: number, label: string) {
   await expect(page).toHaveURL(new RegExp(`/models/reg-${versionId}$`))
-  await expect(page.getByTestId("current-ai-name")).toHaveText(NAME) // 같은 모델
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME) // 같은 모델
   await expect(page.getByTestId("detail-badges")).toHaveAttribute("data-version-id", String(versionId)) // 고른 버전
   await expect(page.getByLabel("버전 선택")).toContainText(label) // 버전 고르기 칸의 값
 }

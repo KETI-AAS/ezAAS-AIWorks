@@ -1,24 +1,24 @@
 /*
- * 밝은 모드의 바탕 · 카드 · 주색 · 흐린 글 같은 값은 globals.css 의 :root(ver2 값, 0142)가 정한다. 이 파일은 층 밖(unlayered)이라
+ * 9월 판 색(982659c)으로 돌렸다(0125, 11-23 사람 「9월 판 스타일 + 테두리 대비만 유지」). 밝은 모드만 — 어두운 모드는 이 카드에서 안 바꿈.
+ * 바탕 · 카드 · 주색 · 흐린 글 같은 값은 globals.css 의 :root(9월 값 그대로)가 정한다. 이 파일은 층 밖(unlayered)이라
  * Astryx 테마(@layer astryx-theme)보다 이기므로, 아래에서 ① 테두리 토큰만 진하게 하고 ② Astryx 목록 화면 조각이
- * 같은 값을 쓰게 잇는다.
+ * 같은 9월 값을 쓰게 잇는다.
  *
- * 테두리 · 칸 테두리: ver2 값(oklch 0.9 0.008 95)은 회백 바탕과 1.2 : 1 이라 상자가 안 보인다(WCAG 2.1 SC 1.4.11 은 3 : 1).
- * 같은 색조(95)에서 밝기만 oklch 0.62 로 낮춘 #888680 — 회백 바탕(#f6f6f3)과 3.36 : 1, 흰 카드와 3.64 : 1, muted(#eeede8)와 3.11 : 1.
- * 사이드바는 이제 쓰지 않지만(위 가로 메뉴) 같은 값으로 둔다 — 셋이 한 값이라 시험이 한 곳만 본다.
+ * 테두리 · 칸 테두리: 9월 값(oklch 0.927 0.008 255)은 흰 바탕과 1.24 : 1 이라 상자가 안 보인다(WCAG 2.1 SC 1.4.11 은 3 : 1).
+ * 같은 색조(255)에서 밝기만 oklch 0.64 로 낮춘 #898c91 — 흰 바탕 · 카드와 3.36 : 1, 옅은 사이드바와 3.27 : 1.
  */
 :root:not(.dark) {
-  --border: #888680;
-  --input: #888680;
-  --sidebar-border: #888680;
+  --border: #898c91;
+  --input: #898c91;
+  --sidebar-border: #898c91;
 }
 
-/* Astryx 쪽(목록 화면 조각)도 앱과 같은 값을 쓴다. 테두리는 앱 테두리와 같은 값, 강조 테두리는 더 진하게. 노랑 accent 는 Astryx 의 「옅은 강조」 자리에 쓰지 않고 옅은 secondary 로 잇는다. */
+/* Astryx 쪽(목록 화면 조각)도 앱과 같은 9월 값을 쓴다. 테두리는 앱 테두리와 같은 값, 강조 테두리는 더 진하게. */
 :root:not(.dark) [data-astryx-theme] {
   --color-accent: var(--primary);
-  --color-accent-muted: var(--secondary);
-  --color-text-accent: var(--primary);
-  --color-info-muted: var(--secondary);
+  --color-accent-muted: var(--accent);
+  --color-text-accent: var(--accent-foreground);
+  --color-info-muted: var(--accent);
   --color-background-body: var(--background);
   --color-background-surface: var(--card);
   --color-background-card: var(--card);
@@ -26,14 +26,14 @@
   --color-background-muted: var(--muted);
   --color-text-primary: var(--foreground);
   --color-text-secondary: var(--muted-foreground);
-  --color-border: #888680;
-  --color-border-emphasized: #6a6862; /* 강조 테두리는 늘 기본 테두리보다 진하다 */
+  --color-border: #898c91;
+  --color-border-emphasized: #6a727d; /* 강조 테두리는 늘 기본 테두리보다 진하다 */
 }
 
-/* 글꼴 · 모서리는 밝은 · 어두운 모드 모두 앱과 같은 값(IBM Plex Sans KR · 앱 --radius 비율). */
+/* 글꼴 · 모서리는 밝은 · 어두운 모드 모두 9월 판 값(Geist · 앱 --radius 비율). */
 [data-astryx-theme] {
-  --font-family-body: var(--font-plex), 'IBM Plex Sans KR', system-ui, sans-serif;
-  --font-family-heading: var(--font-plex), 'IBM Plex Sans KR', system-ui, sans-serif;
+  --font-family-body: var(--font-geist-sans), 'Geist Fallback';
+  --font-family-heading: var(--font-geist-sans), 'Geist Fallback';
   --radius-inner: calc(var(--radius) * 0.8);
   --radius-element: var(--radius);
   --radius-container: calc(var(--radius) * 1.4);
@@ -41,7 +41,7 @@
 
 /*
  * 등록 화면(0121)이 쓰는 상태 색. 이름은 reg- 로 시작한다.
- * 성공 · 오류 · 주의 · 필수 색은 9월 판에 없던 상태 색이라 값 그대로. 주색 · 중립색(진행 · 대기 · 비활성 · 칸 · 구분선 · 글자 파랑)은 앱 토큰으로 이었다(글자 파랑은 새 주색).
+ * 성공 · 오류 · 주의 · 필수 색은 9월 판에 없던 상태 색이라 값 그대로. 주색 · 중립색(진행 · 대기 · 비활성 · 칸 · 구분선 · 글자 파랑)은 9월 값으로 이었다.
  * 대비: 글자 4.5 : 1 · 테두리 3 : 1 이상(lib/color-contrast.test.ts).
  * 어두운 모드는 이 카드에서 바꾸지 않으므로, 어두운 쪽은 앱의 기존 토큰으로 이어 둔다.
  */
@@ -57,17 +57,17 @@
   --reg-run-bd: #076be3;
   --reg-wait-fg: #3f4a5c;
   --reg-wait-bg: #f2f5f8;
-  --reg-wait-bd: #888680;
+  --reg-wait-bd: #898c91;
   --reg-warn-fg: #7a3e00;
   --reg-warn-bg: #fff4e0;
   --reg-warn-bd: #c77d1a;
   --reg-dis-fg: #566174;
   --reg-dis-bg: #f2f5f8;
-  --reg-dis-bd: #888680;
+  --reg-dis-bd: #898c91;
   --reg-req-fg: #9b1c14;
   --reg-req-bd: #e8a39b;
   --reg-divider: oklch(0.927 0.008 255);
-  --reg-ink: var(--primary); /* 예전엔 accent-foreground(파랑)였다 — 새 accent-foreground 는 갈색이라 주색으로 잇는다 */
+  --reg-ink: var(--accent-foreground);
   --reg-chip-bg: var(--muted);
   --reg-chip-bd: oklch(0.927 0.008 255);
   --reg-zone-bg: var(--muted);

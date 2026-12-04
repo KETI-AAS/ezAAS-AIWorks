@@ -14,6 +14,7 @@ import {
   datasetFilterGroups,
   datasetSampleCount,
 } from "@/lib/registry-facets"
+import { taskWord } from "@/lib/register/code-words"
 
 const sortOptions: SortOption[] = [
   { key: "latest", label: "최신순" },
@@ -33,7 +34,7 @@ export function DatasetExplorer({ catalog = [] }: { catalog?: CatalogDataset[] }
     return isCatalogId(d.id) ? { ...facets, domain: [], access: [] } : facets
   }, [])
   const getSearchText = useCallback(
-    (d: Dataset) => `${d.name} ${d.description} ${d.task} ${d.industry} ${d.tags.join(" ")}`,
+    (d: Dataset) => `${d.name} ${d.description} ${d.task} ${taskWord(d.task)} ${d.industry} ${d.tags.join(" ")}`,
     [],
   )
   const sortItems = useCallback((items: Dataset[], key: string) => {
@@ -58,8 +59,8 @@ export function DatasetExplorer({ catalog = [] }: { catalog?: CatalogDataset[] }
   if (all.length === 0) return null
   return (
     <RegistryExplorer<Dataset>
-      title="데이터셋"
-      description="AI 모델 학습에 사용된 데이터셋입니다. Task, 데이터 유형, 활용 분야 등 여러 조건을 조합해 원하는 데이터셋을 찾아보세요."
+      title="AI 데이터셋"
+      description="AI 모델 학습에 사용된 데이터셋입니다. 과제, 데이터 유형, 활용 분야 등 여러 조건을 조합해 원하는 데이터셋을 찾아보세요."
       searchPlaceholder="데이터셋 이름, 태그, 활용 분야로 찾아보세요"
       items={all}
       groups={datasetFilterGroups}

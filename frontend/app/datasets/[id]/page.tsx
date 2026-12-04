@@ -2,7 +2,6 @@ import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { getDataset, datasets } from "@/lib/registry-data"
 import { DatasetDetail } from "@/components/dataset/dataset-detail"
-import { DetailFrame } from "@/components/registry/detail-frame"
 import { CatalogDetailNotice, RealRowNote } from "@/components/registry/catalog-detail-notice"
 import { aasEnvironmentFor, toAasEnvironment, toDataset, toModel } from "@/lib/registry/catalog-adapter"
 import { catalogDatasetId } from "@/lib/registry/catalog-ids"
@@ -46,7 +45,7 @@ async function RegisteredDatasetPage({ datasetId }: { datasetId: number }) {
   const env = aasEnvironmentFor("dataset", toAasEnvironment(d.environment))
   const dataset = toDataset(d)
   return (
-    <DetailFrame kind="데이터셋" name={dataset.name} listHref="/datasets" next={nextFor(linked[0])}>
+    <>
       <RealRowNote>
         등록된 값입니다. 등록되지 않은 항목은 「—」으로 표시합니다.
         {all.kind !== "ok" ? " 이 데이터셋을 사용하는 모델 목록을 불러오지 못했습니다." : ""}
@@ -56,20 +55,8 @@ async function RegisteredDatasetPage({ datasetId }: { datasetId: number }) {
         linkedModels={linked}
         aas={env ? { env, versionLabel: d.pairs.find((p) => p.aas_version_label)?.aas_version_label ?? null } : null}
       />
-    </DetailFrame>
+    </>
   )
-}
-
-// 「다음 할 일」: 이 데이터로 학습 · 이어진 모델이 있으면 그 모델로 추론해보기(판정은 모델 목록과 같은 읽기)
-function nextFor(linkedModel?: { id: string; name: string }) {
-  return {
-    title: "이 데이터로 학습해 보세요",
-    description: linkedModel
-      ? `이 데이터셋으로 학습된 모델 「${linkedModel.name}」 로 추론해볼 수도 있습니다.`
-      : "학습 일곱 단계는 AI 모델을 고르는 것부터 시작합니다.",
-    modelId: linkedModel?.id,
-    trainLabel: "이 데이터로 학습",
-  }
 }
 
 export default async function DatasetPage({
@@ -82,9 +69,5 @@ export default async function DatasetPage({
   if (datasetId !== null) return RegisteredDatasetPage({ datasetId })
   const dataset = getDataset(id)
   if (!dataset) notFound()
-  return (
-    <DetailFrame kind="데이터셋" name={dataset.name} listHref="/datasets" next={nextFor()}>
-      <DatasetDetail dataset={dataset} />
-    </DetailFrame>
-  )
+  return <DatasetDetail dataset={dataset} />
 }

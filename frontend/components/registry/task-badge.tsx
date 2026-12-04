@@ -2,6 +2,7 @@ import { Boxes, Crosshair, ScanText, Shapes, TrendingUp, Waves } from "lucide-re
 
 import { Badge } from "@/components/ui/badge"
 import type { TaskType } from "@/lib/registry-data"
+import { taskWord } from "@/lib/register/code-words"
 import { cn } from "@/lib/utils"
 
 const taskIcon: Record<TaskType, typeof Boxes> = {
@@ -25,7 +26,7 @@ export function TaskBadge({
   return (
     <Badge variant="secondary" className={cn("gap-1.5", className)}>
       <Icon className="size-3.5" />
-      {task}
+      {taskWord(task)}
     </Badge>
   )
 }

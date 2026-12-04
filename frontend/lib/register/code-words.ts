@@ -5,6 +5,10 @@ import { MODALITY_OPTIONS, PROBLEM_OPTIONS } from "@/lib/register/inference-fiel
 
 const labelIn = (options: { value: string; label: string }[], code: string): string | undefined => options.find((o) => o.value === code)?.label
 
+function problemWordOf(code: string): string {
+  return labelIn(PROBLEM_OPTIONS, code) ?? code
+}
+
 // 읽기 알림(등록 응답 dataset.notes) — 서비스 dataset.py · annotation.py 가 내는 낱말
 const NOTE_WORDS: Record<string, string> = {
   dataset_problem_ambiguous: "문제 종류(분류 · 회귀)를 하나로 정하지 못했습니다",
@@ -51,6 +55,20 @@ const PREP_WORDS: Record<string, string> = {
   "prep.gates_pending": "끝나지 않은 검사 단계가 있습니다",
   "prep.agent_lost": "검사를 맡은 실행기가 답하지 않았습니다",
 }
+
+// 작업(과제) 종류 — 값은 그대로 두고 보이는 글만 한국어. 분류 · 회귀는 문제 종류 낱말(PROBLEM_OPTIONS)과 같은 것을 쓴다.
+const TASK_WORDS: Record<string, string> = {
+  Classification: problemWordOf("classification"),
+  Regression: problemWordOf("regression"),
+  "Object Detection": "객체 탐지",
+  Segmentation: "영역 분할",
+  "Anomaly Detection": "이상 탐지",
+  Forecasting: "예측",
+  OCR: "OCR",
+}
+
+/** 작업 종류의 한국어 낱말. 등록 DB 의 소문자 값(classification · regression)도 같은 말, 모르는 값은 그대로. */
+export const taskWord = (task: string): string => TASK_WORDS[task] ?? labelIn(PROBLEM_OPTIONS, task) ?? task
 
 export const modalityWord = (code: string): string => labelIn(MODALITY_OPTIONS, code) ?? code
 export const problemWord = (code: string): string => labelIn(PROBLEM_OPTIONS, code) ?? code

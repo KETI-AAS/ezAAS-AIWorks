@@ -14,6 +14,7 @@ import { sortModels } from "@/lib/registry/model-sort"
 import { representativeVersionId } from "@/lib/registry/model-links"
 import { datasetNameText } from "@/lib/registry/dataset-name"
 import type { CatalogModel } from "@/lib/registry/catalog-types"
+import { taskWord } from "@/lib/register/code-words"
 
 const sortOptions: SortOption[] = [
   { key: "latest", label: "최신순" },
@@ -46,7 +47,7 @@ export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
   )
   const getSearchText = useCallback(
     (m: Model) =>
-      `${m.name} ${m.description} ${m.task} ${m.framework} ${m.architecture} ${m.tags.join(" ")}`,
+      `${m.name} ${m.description} ${m.task} ${taskWord(m.task)} ${m.framework} ${m.architecture} ${m.tags.join(" ")}`,
     [],
   )
   const sortItems = useCallback((items: Model[], key: string) => sortModels(items, key), [])
@@ -58,9 +59,9 @@ export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
   if (all.length === 0) return null
   return (
     <RegistryExplorer<Model>
-      title="모델"
-      description="제조 현장의 문제를 해결하는 AI 모델 목록입니다. Task, 프레임워크, 아키텍처, 성능 지표 등으로 원하는 모델을 찾아보세요."
-      searchPlaceholder="모델 이름, Task, 프레임워크, 태그로 찾아보세요"
+      title="AI 모델"
+      description="제조 현장의 문제를 해결하는 AI 모델 목록입니다. 과제, 프레임워크, 아키텍처, 성능 지표 등으로 원하는 모델을 찾아보세요."
+      searchPlaceholder="모델 이름, 과제, 프레임워크, 태그로 찾아보세요"
       items={all}
       groups={modelFilterGroups}
       sortOptions={sortOptions}

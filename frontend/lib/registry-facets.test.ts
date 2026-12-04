@@ -12,8 +12,8 @@ test("추론 필터: 준비됨은 가능, 안 됨은 불가능, 모름은 어느
   expect(modelFacetValues(m).inference).toEqual([])
 })
 
-// 짝 목록의 왼쪽 필터(0143): 예전 드롭다운 셋과 같은 칸 · 같은 선택지, 값은 짝의 모델 · 과제에서 온다.
-test("짝 필터: 산업 분야 · 데이터 유형 · Task 셋이고 모든 견본 짝이 각 칸에 선택지 안의 값을 하나씩 낸다", () => {
+// 짝 목록의 위 드롭다운 셋: 값은 짝의 모델 · 과제에서 온다.
+test("짝 필터: 산업 분야 · 데이터 유형 · 과제 셋이고 모든 견본 짝이 각 칸에 선택지 안의 값을 하나씩 낸다", () => {
   expect(pairFilterGroups.map((g) => g.id)).toEqual(["industry", "dataType", "task"])
   expect(assetPairs.length).toBeGreaterThan(0)
   for (const p of assetPairs) {

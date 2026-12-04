@@ -20,7 +20,7 @@ test("진행 중에 메뉴 링크 → 「이동」 이 첫 번째에 옮긴다 (
   await fakeJob(page)
   await page.goto("/models")
   await expect(page.getByTestId("activity-chip")).toBeVisible()
-  await page.getByTestId("main-nav").getByRole("link", { name: "내 데이터로 학습" }).click()
+  await page.getByTestId("main-nav").getByRole("link", { name: "모델 학습" }).click()
   await page.getByTestId("leave-dialog").getByRole("button", { name: "이동" }).click()
   await expect(page).toHaveURL(/\/training$/)
 })

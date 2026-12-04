@@ -342,7 +342,7 @@ export function HomeExplorer({ registered = [] }: { registered?: CatalogModel[] 
               <EmptyTitle>보여 드릴 데이터셋 + 모델이 아직 없습니다</EmptyTitle>
 
               <EmptyDescription>
-                자산 등록에서 모델을 등록하면 AI 찾아보기에 나타납니다.
+                자산 등록에서 모델을 등록하면 AI 모델 목록에 나타납니다.
               </EmptyDescription>
             </EmptyHeader>
             <div className="flex flex-wrap justify-center gap-2">
@@ -350,7 +350,7 @@ export function HomeExplorer({ registered = [] }: { registered?: CatalogModel[] 
                 자산 등록으로 가기
               </Link>
               <Link href="/models" className={buttonVariants({ variant: "outline" })}>
-                AI 찾아보기로 가기
+                AI 모델 목록으로 가기
               </Link>
             </div>
           </Empty>

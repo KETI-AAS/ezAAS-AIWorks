@@ -3,7 +3,6 @@ import { notFound } from "next/navigation"
 
 import { CatalogPairDetailView } from "@/components/pairs/catalog-pair-detail"
 import { PairDetail } from "@/components/pairs/pair-detail"
-import { DetailFrame } from "@/components/registry/detail-frame"
 import { CatalogDetailNotice, RealRowNote } from "@/components/registry/catalog-detail-notice"
 import { datasetFromPairLine, toAasEnvironment, toAssetPair, toDataset, toModel } from "@/lib/registry/catalog-adapter"
 import { catalogPairId } from "@/lib/registry/catalog-ids"
@@ -28,13 +27,13 @@ export async function generateMetadata({
   if (pairId !== null) {
     const r = await getCatalogPair(pairId)
     return r.kind === "ok"
-      ? { title: `${datasetNameText(r.data.dataset_name)} → ${r.data.model_name} · AI Asset Pair` }
-      : { title: "AI Asset Pair" }
+      ? { title: `${datasetNameText(r.data.dataset_name)} → ${r.data.model_name} · AI 짝` }
+      : { title: "AI 짝" }
   }
   const pair = getAssetPair(id)
-  if (!pair) return { title: "Asset Pair Not Found" }
+  if (!pair) return { title: "AI 짝을 찾을 수 없습니다" }
   return {
-    title: `${pair.title} · AI Asset Pair`,
+    title: `${pair.title} · AI 짝`,
     description: pair.description,
   }
 }
@@ -50,25 +49,14 @@ async function RegisteredPairPage({ pairId }: { pairId: number }) {
   const pair = toAssetPair(d, toModel(d.model), dataset, d.model.serving?.readiness_state ?? null)
   const env = toAasEnvironment(d.environment)
   return (
-    <DetailFrame kind="짝" name={pair.title} listHref="/pairs" next={nextFor(pair.model.id)}>
+    <>
       <RealRowNote>
         등록된 값입니다. 등록되지 않은 항목은 「—」으로 표시합니다.
         {d.dataset === null ? " 이 짝의 데이터셋 정보를 불러오지 못해 이름만 보입니다." : ""}
       </RealRowNote>
       <CatalogPairDetailView view={{ pair, detail: d, aas: env ? { env, versionLabel: d.aas_version_label } : null }} />
-    </DetailFrame>
+    </>
   )
-}
-
-// 「다음 할 일」: 짝의 모델로 추론해보기(판정은 짝 상세의 「추론 가능」 표시와 같은 읽기) · 이 모델로 학습
-function nextFor(modelId: string) {
-  return {
-    title: "이 짝의 모델로 추론해 보거나 이어서 학습해 보세요",
-    description: "짝은 데이터셋 하나와 모델 하나를 묶은 것입니다. 추론은 그 모델로, 학습은 내 데이터로 이어서 합니다.",
-    modelId,
-    trainModelId: modelId,
-    trainLabel: "이 모델로 학습",
-  }
 }
 
 export default async function PairPage({
@@ -81,9 +69,5 @@ export default async function PairPage({
   if (pairId !== null) return RegisteredPairPage({ pairId })
   const pair = getAssetPair(id)
   if (!pair) notFound()
-  return (
-    <DetailFrame kind="짝" name={pair.title} listHref="/pairs" next={nextFor(pair.model.id)}>
-      <PairDetail pair={pair} />
-    </DetailFrame>
-  )
+  return <PairDetail pair={pair} />
 }

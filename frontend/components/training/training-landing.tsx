@@ -67,7 +67,7 @@ export function TrainingLanding() {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-16 px-4 py-8 md:px-8 md:py-12">
       {/* Hero */}
-      <section className="grid items-center gap-10 lg:grid-cols-2">
+      <section className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
         <div className="flex flex-col gap-6">
           <span className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-primary">
             <Sparkles className="size-4" />
@@ -168,7 +168,7 @@ export function TrainingLanding() {
 
 function HeroIllustration() {
   return (
-    <div className="flex items-center justify-center gap-3 rounded-3xl border border-border bg-gradient-to-b from-primary/5 to-transparent p-5 md:gap-4 md:p-8">
+    <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-gradient-to-b from-primary/5 to-transparent p-3 sm:gap-3 sm:p-5 md:gap-4 md:p-8">
       {/* Your Data */}
       <IllustrationNode label="내 데이터">
         <span className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">

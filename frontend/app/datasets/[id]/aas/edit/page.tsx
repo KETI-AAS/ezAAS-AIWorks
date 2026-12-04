@@ -34,7 +34,7 @@ export default async function DatasetAasEditPage({
       entityId={dataset.id}
       entityKind="dataset"
       title={dataset.name}
-      listLabel="AI Dataset"
+      listLabel="AI 데이터셋"
       listHref="/datasets"
       backHref={`/datasets/${dataset.id}`}
       versionMeta={dataset.versions}

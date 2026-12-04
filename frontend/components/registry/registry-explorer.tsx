@@ -34,10 +34,6 @@ interface RegistryExplorerProps<T> {
   getSearchText: (item: T) => string
   sortItems: (items: T[], sortKey: string) => T[]
   renderCard: (item: T, index: number) => ReactNode
-  /** 결과 줄의 모양. 기본은 카드 격자, 한 줄에 하나씩 길게 보일 항목(짝)은 "list". */
-  layout?: "grid" | "list"
-  /** 검색칸 아래에 얹는 칩 줄 따위(짝의 「전체 페어 · 검증 완료 · 다운로드 가능」) */
-  headerExtra?: ReactNode
 }
 
 type Selected = Record<string, string[]>
@@ -56,8 +52,6 @@ export function RegistryExplorer<T>({
   getSearchText,
   sortItems,
   renderCard,
-  layout = "grid",
-  headerExtra,
 }: RegistryExplorerProps<T>) {
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState(defaultSort)
@@ -150,7 +144,6 @@ export function RegistryExplorer<T>({
             className="h-11 rounded-xl pl-9 text-sm"
           />
         </div>
-        {headerExtra}
       </div>
 
       {/* Selected filter chips */}
@@ -239,11 +232,7 @@ export function RegistryExplorer<T>({
           </div>
 
           {filtered.length > 0 ? (
-            <div
-              className={
-                layout === "list" ? "flex flex-col gap-4" : "grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"
-              }
-            >
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {filtered.map((item, i) => (
                 <div key={getId(item)}>{renderCard(item, i)}</div>
               ))}
