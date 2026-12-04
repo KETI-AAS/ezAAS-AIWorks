@@ -17,6 +17,8 @@ export type HubItem = {
   deleted: boolean
   /** 명판에 URIOfTheProduct 값이 없어 마지막 「등록」 에서 거절될 줄(서비스가 등록과 같은 찾기로 셈). 옛 응답에는 없다. */
   product_uri_missing?: boolean
+  /** Hub 에 올린 사람의 로그인(대개 메일). 없거나 서비스가 못 읽으면 null. 옛 응답에는 없다. */
+  uploader_login?: string | null
 }
 export type HubSync = {
   as_of: string | null

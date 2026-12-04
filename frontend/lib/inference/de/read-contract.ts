@@ -4,6 +4,7 @@ import { conflictRows } from "@/lib/de/conflict-text"
 import { prepFailureWord } from "@/lib/register/code-words"
 import { reviewNotice } from "@/lib/review/review-text"
 import { displayKindOf } from "../answer-shape"
+import { modelSize } from "../image-fit"
 import type { ContractProblem, ContractResult, InputField, OutputField } from "../contract"
 
 const fail = (problems: ContractProblem[]): ContractResult => ({ ok: false, source: "engine", problems })
@@ -84,7 +85,14 @@ function inputsOf(spec: InputContractView): InputField[] | string {
     })
   }
   if (spec.modality === "image" || spec.modality === "audio") {
-    return [{ name: spec.modality, dtype: spec.modality, required: true }]
+    const field: InputField = { name: spec.modality, dtype: spec.modality, required: true }
+    if (spec.modality === "image") {
+      const size = modelSize(spec.input_contract?.input_size)
+      if (size) field.inputSize = [size.height, size.width]
+      const color = spec.input_contract?.color_mode
+      if (typeof color === "string" && color) field.colorMode = color
+    }
+    return [field]
   }
   return `모르는 입력 종류: ${String(spec.modality)}`
 }

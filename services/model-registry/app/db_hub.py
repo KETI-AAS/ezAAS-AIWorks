@@ -60,6 +60,14 @@ SELECT hub_instance_key, submodel_json FROM hub_aas_instance_submodel
 WHERE hub_instance_key = ANY(%s) AND missing_since IS NULL AND submodel_json IS NOT NULL AND capa_submodel_type = 'AIMN'
 ORDER BY hub_instance_key, hub_submodel_key
 """
+# 목록 한 쪽 줄의 올린 사람 로그인(Hub 의 사용자 아이디 — 대개 메일). 올린 사람, 비면 소유자.
+_PAGE_UPLOADERS = """
+SELECT h.hub_instance_key, COALESCE(NULLIF(btrim(c.login_id), ''), NULLIF(btrim(o.login_id), ''))
+FROM hub_aas_instance h
+LEFT JOIN hub_user c ON c.hub_user_key = h.hub_creator_key
+LEFT JOIN hub_user o ON o.hub_user_key = h.hub_owner_key
+WHERE h.hub_instance_key = ANY(%s)
+"""
 
 
 def _like(text: str) -> str:
@@ -110,10 +118,11 @@ def list_instances(db_url: str, *, q: str, include_deleted: bool, limit: int, of
             keys = [r[0] for r in rows]
             contains = dict(conn.execute(_CONTAINS, (keys,)).fetchall()) if keys else {}
             submodels = _page_submodels(conn, keys) if keys else {}
+            uploaders = _page_uploaders(conn, keys) if keys else {}
             sync = conn.execute(_SYNC).fetchone()
             newest = conn.execute("SELECT max(hub_updated_at) FROM hub_aas_instance").fetchone()[0]
         return {"rows": rows, "total": total, "total_not_deleted": not_deleted, "contains": contains, "sync": sync, "newest_updated_at": newest,
-                "submodels": submodels}
+                "submodels": submodels, "uploaders": uploaders}
 
     return _guard(_read)
 
@@ -134,6 +143,17 @@ def _page_submodels(conn, keys: list[int]) -> dict[int, list[Any]]:
         table.setdefault(key, []).append(value)
     out.update({k: _unwrap(v) for k, v in table.items()})
     return out
+
+
+def _page_uploaders(conn, keys: list[int]) -> dict[int, str]:
+    """인스턴스 키 → 올린 사람 로그인. 저장점 안에서 따로 읽는다 — 이 접속이 hub_user 를 못 읽어도 목록은 그대로 뜨고 칸만 빈다. 쓰기 0."""
+    try:
+        with conn.transaction():
+            rows = conn.execute(_PAGE_UPLOADERS, (keys,)).fetchall()
+    except psycopg.Error as exc:
+        log.warning("허브 올린 사람 읽기 실패(목록은 그대로): %s", type(exc).__name__)
+        return {}
+    return {key: login for key, login in rows if login}
 
 
 def get_environment_columns(db_url: str, instance_key: int, include_deleted: bool = False) -> tuple[Any, Any, Any, str, str] | None:

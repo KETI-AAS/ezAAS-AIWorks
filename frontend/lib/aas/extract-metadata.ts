@@ -19,7 +19,7 @@ import type {
   Submodel,
   SubmodelElement,
 } from "./aas-types"
-import { exactSubmodelKind } from "./ai-submodel"
+import { exactSubmodelKind, isPlaceholder } from "./ai-submodel"
 
 export type AssetKind = "dataset" | "model" | "none"
 
@@ -202,6 +202,22 @@ function pick(props: Map<string, string>, aliases: string[]): string | undefined
   return undefined
 }
 
+/** 이 서브모델의 버전: 바로 아래 항목만 본다. 안쪽 묶음(예: 참조 데이터셋)의 Version 은 이 서브모델의 버전이 아니다. 없거나 자리 표시 글이면 undefined. */
+function ownVersion(sm: Submodel): string | undefined {
+  for (const alias of ALIASES.version) {
+    const el = (sm.submodelElements ?? []).find((e) => norm(e.idShort) === alias)
+    if (!el) continue
+    const v =
+      el.modelType === "MultiLanguageProperty"
+        ? langValue(el.value)
+        : typeof el.value === "string" || typeof el.value === "number"
+          ? String(el.value)
+          : undefined
+    if (v !== undefined && !isPlaceholder(v)) return v.trim()
+  }
+  return undefined
+}
+
 const ALIASES = {
   title: [
     "title",
@@ -250,7 +266,7 @@ export function extractDatasetMeta(sm: Submodel): DatasetMeta {
   return {
     title: sm.idShort,
     author: pick(props, ALIASES.author),
-    version: pick(props, ALIASES.version),
+    version: ownVersion(sm),
     summary: pick(props, ALIASES.summary) ?? firstText(sm.description),
     dataType: pick(props, ALIASES.dataType),
     fileType:
@@ -268,7 +284,7 @@ export function extractModelMeta(sm: Submodel): ModelMeta {
   return {
     title: sm.idShort,
     author: pick(props, ALIASES.author),
-    version: pick(props, ALIASES.version),
+    version: ownVersion(sm),
     summary: pick(props, ALIASES.summary) ?? firstText(sm.description),
     framework: pick(props, ALIASES.framework),
     task: pick(props, ALIASES.task),

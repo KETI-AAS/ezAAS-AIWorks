@@ -36,12 +36,13 @@ test("reg-<판> 은 등록 서비스 행으로 연결을 만들고(DE_BINDINGS �
   expect(String(f.mock.calls[0][0])).toBe("http://reg.test/model-registrations/17")
 
   f.mockReturnValueOnce(json(404, { error: { code: "registration.not_found", message: "x", retryable: false } }))
+  f.mockReturnValueOnce(json(404, { error: { code: "catalog.not_found", message: "x", retryable: false } }))
   expect(await resolveDeployTarget("reg-18")).toEqual({ kind: "not_found" })
   f.mockRejectedValueOnce(new TypeError("fetch failed"))
   expect((await resolveDeployTarget("reg-19")).kind).toBe("unavailable")
 
   for (const bad of ["reg-0", "reg-01", "reg-x", "no-such-model"]) expect(await resolveDeployTarget(bad)).toEqual({ kind: "not_found" })
-  expect(f).toHaveBeenCalledTimes(3) // 꼴이 아닌 id 는 서비스를 부르지 않는다
+  expect(f).toHaveBeenCalledTimes(4) // 등록 행이 없으면 목록 읽기를 한 번 더 · 꼴이 아닌 id 는 서비스를 부르지 않는다
 
   const sample = await resolveDeployTarget("predictive-maintenance")
   expect(sample).toMatchObject({ kind: "sample", binding: { versionId: 3, compositionId: 4 } })
@@ -55,6 +56,26 @@ test("작업대 안내: 등록 행 없는 올린 판(reg-<판>)만 안내 대상
   // 등록 행이 있거나(registered) 서버에 못 닿았으면(unavailable — 모름) 안내가 아니다
   expect(isUnregisteredDeploy("reg-17", { kind: "registered", model: { id: "reg-17", name: "x" }, binding: { versionId: 17, compositionId: 9 } })).toBe(false)
   expect(isUnregisteredDeploy("reg-17", { kind: "unavailable", message: "m" })).toBe(false)
+})
+
+test("등록 행 없는 판: 짝 있는 이미지 · 음성만 목록의 짝 번호로 잇고, 표 입력 · 짝 없음은 그대로 not_found", async () => {
+  vi.stubEnv("REGISTRY_MODEL_REGISTRY_URL", "http://reg.test")
+  const f = vi.fn()
+  vi.stubGlobal("fetch", f)
+  const missing = () => json(404, { error: { code: "registration.not_found", message: "x", retryable: false } })
+  const detail = (modality: string, pair: object | null) =>
+    json(200, { ai_model_id: 3, first_version_id: 41, name: "파일 모델", version_count: 1, versions: [], pairs: [], pair, serving: { readiness_state: "ready", modality } })
+
+  for (const modality of ["image", "audio"]) {
+    f.mockReturnValueOnce(missing()).mockReturnValueOnce(detail(modality, { aas_composition_id: 39 }))
+    expect(await resolveDeployTarget("reg-41")).toEqual({ kind: "registered", model: { id: "reg-41", name: "파일 모델" }, binding: { versionId: 41, compositionId: 39 } })
+  }
+  expect(String(f.mock.calls[1][0])).toBe("http://reg.test/catalog/models/41")
+
+  f.mockReturnValueOnce(missing()).mockReturnValueOnce(detail("tabular", { aas_composition_id: 39 }))
+  expect(await resolveDeployTarget("reg-41")).toEqual({ kind: "not_found" })
+  f.mockReturnValueOnce(missing()).mockReturnValueOnce(detail("image", null))
+  expect(await resolveDeployTarget("reg-41")).toEqual({ kind: "not_found" })
 })
 
 test("작업대 안내 글", () => {

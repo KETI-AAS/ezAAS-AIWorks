@@ -179,3 +179,13 @@ test("올리기 검사 실패는 아는 코드면 쉬운 말 + 코드(엔진 원
     message: "올리기 검사가 실패했습니다 — 시험으로 띄워 보지 못했습니다(prep.trial_failed)",
   })
 })
+
+test("image 의 입력 크기 · 색은 input_contract 에서 옮기고, 동적 크기는 싣지 않는다", () => {
+  const field = (input_contract: Record<string, unknown>) => {
+    const r = readContractFromDe(spec({ modality: "image", features: [], output_contract: null, input_contract }), version(), 2)
+    if (!r.ok) throw new Error("ok 여야 한다")
+    return r.contract.inputs[0]
+  }
+  expect(field({ input_size: [224, 320], color_mode: "rgb" })).toMatchObject({ inputSize: [224, 320], colorMode: "rgb" })
+  expect(field({ input_size: [-1, -1] }).inputSize).toBeUndefined()
+})

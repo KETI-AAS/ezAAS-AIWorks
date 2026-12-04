@@ -5,6 +5,7 @@ import type { Binding } from "@/lib/de/bindings"
 import { bindingFor } from "@/lib/de/bindings"
 import { getModel } from "@/lib/registry-data"
 
+import { getCatalogModel } from "./catalog"
 import { registeredVersionOfLater } from "./later-version"
 import { getRegistration } from "./registrations"
 
@@ -32,6 +33,17 @@ export function isUnregisteredDeploy(id: string, target: DeployTarget): boolean 
 export const UNREGISTERED_MODEL_HEADLINE = "등록되지 않은 모델입니다"
 export const UNREGISTERED_MODEL_REASON = "엔진에만 있는 버전이라 이 화면에서 쓸 수 없습니다"
 
+// 등록 읽기는 AAS 파일이 있는 모델만 준다. AAS 없이 짝만 있는 이미지 · 음성 판은 목록 읽기 길의 짝 번호로 잇는다
+// (파일 입력이라 묶음의 기준 입력이 필요 없다). 표 입력 판은 지금처럼 등록 행이 있어야 한다.
+const FILE_MODALITIES: ReadonlySet<string> = new Set(["image", "audio"])
+
+/** 등록 행 없는 이미지 · 음성 판의 이름 · 짝 번호. 짝이 없거나 다른 입력 종류이거나 읽지 못하면 null(지어내지 않음). */
+export async function filePairOf(versionId: number): Promise<{ name: string; compositionId: number } | null> {
+  const r = await getCatalogModel(versionId)
+  if (r.kind !== "ok" || !r.data.pair || !FILE_MODALITIES.has(r.data.serving?.modality ?? "")) return null
+  return { name: r.data.name, compositionId: r.data.pair.aas_composition_id }
+}
+
 /** 추론 화면 id 를 모델 이름 · 연결로 푼다. 올린 판은 등록 서비스가 준 짝 번호를 쓴다(지어내지 않음). */
 export async function resolveDeployTarget(id: string): Promise<DeployTarget> {
   const versionId = registeredVersionOf(id)
@@ -41,7 +53,11 @@ export async function resolveDeployTarget(id: string): Promise<DeployTarget> {
     return { kind: "sample", model: { id: model.id, name: model.name }, binding: bindingFor(id) }
   }
   const r = await getRegistration(versionId)
-  if (r.kind === "not_found") return { kind: "not_found" }
+  if (r.kind === "not_found") {
+    const pair = await filePairOf(versionId)
+    if (!pair) return { kind: "not_found" }
+    return { kind: "registered", model: { id, name: pair.name }, binding: { versionId, compositionId: pair.compositionId } }
+  }
   if (r.kind === "unreachable") return { kind: "unavailable", message: "등록 서버에 연결하지 못해 등록한 모델 버전을 불러오지 못했습니다" }
   if (r.kind === "error") return { kind: "unavailable", message: `등록 서버 오류(${r.code})` }
   const later = registeredVersionOfLater(r.item)

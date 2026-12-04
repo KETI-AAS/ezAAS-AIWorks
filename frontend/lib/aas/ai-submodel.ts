@@ -108,6 +108,31 @@ export function submodelSections(sm: Submodel | undefined): AasSection[] {
 }
 
 /* ------------------------------------------------------------------ */
+/* 이름판: Requirements                                                */
+/* ------------------------------------------------------------------ */
+
+export type RequirementsInfo = { kind: "none" } | { kind: "path"; name: string; path: string } | { kind: "text"; text: string }
+
+/** 이름판 Details/Requirements. 파일 경로 · 파일 이름이면 이름만(파일 내용은 이 화면에 오지 않는다), 다른 글이면 그대로, 비었거나 자리 표시 글이면 none. */
+export function requirementsOf(modelSm: Submodel | undefined): RequirementsInfo {
+  const details = childByKey(modelSm?.submodelElements ?? [], "details")
+  const el = details ? childByKey(children(details), "requirements") : undefined
+  const text = el ? leafText(el) : ""
+  if (isPlaceholder(text)) return { kind: "none" }
+  if (/\s/.test(text) || !/[\\/]|\.(txt|ya?ml|toml|lock)$/i.test(text)) return { kind: "text", text }
+  // Hub 저장 이름 앞의 32자리 해시는 파일 이름이 아니다
+  const name = (text.split(/[\\/]/).pop() ?? text).replace(/^[0-9a-f]{32}_/i, "")
+  return { kind: "path", name, path: text }
+}
+
+/** Requirements 를 따로 보이므로 Details 구역의 그 줄은 목록에서 뺀다. 남는 줄이 없는 구역은 사라진다. */
+export function withoutRequirements(sections: AasSection[]): AasSection[] {
+  return sections
+    .map((s) => (keyOf(s.title) === "details" ? { ...s, rows: s.rows.filter((r) => keyOf(r.path) !== "requirements") } : s))
+    .filter((s) => s.rows.length > 0)
+}
+
+/* ------------------------------------------------------------------ */
 /* 데이터셋: 클래스 이름 · 데이터 카테고리                              */
 /* ------------------------------------------------------------------ */
 
@@ -138,6 +163,28 @@ const CATEGORY_TABLE: [string, string[]][] = [
   ["영상 데이터", ["mp4", "avi", "mov", "mkv", "webm"]],
   ["텍스트 데이터", ["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"]],
 ]
+
+const CLASS_PAIR = /^\s*(-?\d+)\s*:\s*(\S(?:.*\S)?)\s*$/ // "0:정상" → 값 "0". 엔진의 읽기와 같은 꼴
+
+/** 분류 값 칸을 미리 채울 값: AAS 의 클래스 이름을 엔진처럼 읽는다. 견본 자리(idShort ExampleLabel)는 채우지 않고,
+ * 서비스 규칙(; 없음 · 64자 이하)에 안 맞는 값이 하나라도 있으면 통째로 비운다. */
+export function classValuesPrefill(datasetSm: Submodel | undefined): string[] {
+  const labels = ["labeled", "classification", "labels"].reduce<SubmodelElement[] | undefined>((els, key) => {
+    const hit = els ? childByKey(els, key) : undefined
+    return hit ? children(hit) : undefined
+  }, datasetSm?.submodelElements ?? [])
+  const out: string[] = []
+  for (const item of labels ?? []) {
+    if (keyOf(item.idShort) === "examplelabel") continue
+    const cn = childByKey(children(item), "classname")
+    const text = cn ? leafText(cn) : ""
+    if (isPlaceholder(text)) continue
+    const value = CLASS_PAIR.exec(text)?.[1] ?? text
+    if (value.includes(";") || value.length > 64) return []
+    if (!out.includes(value)) out.push(value)
+  }
+  return out.length > 256 ? [] : out
+}
 
 /** 파일 형식 글 → 데이터 카테고리. 영문 숫자가 아닌 글자로 잘라 처음으로 알려진 확장자 · 형식 낱말인 조각의 카테고리를 쓴다("CSV (UTF-8 BOM)" → 표형). 모르면 기타. */
 export function dataCategoryFromFileType(fileType: string): string {

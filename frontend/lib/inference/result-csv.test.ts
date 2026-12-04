@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 
 import type { OutputField } from "./contract"
-import { labelName, pickName, probabilityHeadNote, resultCsvText } from "./result-csv"
+import { columnHelp, labelName, pickName, probabilityHeadNote, probabilitySubject, resultCsvText } from "./result-csv"
 
 const named = (labelNames: OutputField["labelNames"]): OutputField => ({ name: "t", kind: "value", labelNames })
 
@@ -38,4 +38,16 @@ test("확률 칸 머리는 같은 계약의 이름 표에서 값의 이름을 �
   expect(probabilityHeadNote(prob, [target, prob])).toBe(" — 「고장」 확률")
   expect(probabilityHeadNote(prob, [prob])).toBe(" — 「1」 의 확률")
   expect(probabilityHeadNote(target, [target, prob])).toBeNull()
+})
+
+test("칸 뜻 한 줄: 명세에 있는 것만 — 확률은 정해진 값일 확률, 없으면 없다고 말한다", () => {
+  const label: OutputField = { name: "y", kind: "value", labels: ["O", "P"] }
+  expect(columnHelp(label, [label])).toBe("모델이 예측한 값 · 가능한 값 O, P")
+  const of: OutputField = { name: "probability", kind: "probability", probabilityOf: "1" }
+  expect(columnHelp(of, [of])).toBe("예측과 상관없이 「1」일 확률")
+  const bare: OutputField = { name: "probability", kind: "probability" }
+  expect(columnHelp(bare, [bare])).toBe("어느 값의 확률인지 명세에 없음")
+  expect(probabilitySubject(bare, [bare])).toBeNull()
+  expect(columnHelp({ ...bare, description: "p of failure" }, [bare])).toBe("명세 설명: p of failure")
+  expect(columnHelp({ name: "v", kind: "value" }, [])).toBe("")
 })

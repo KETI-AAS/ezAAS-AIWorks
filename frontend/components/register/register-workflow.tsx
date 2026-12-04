@@ -45,9 +45,9 @@ import {
   type AasAnalysis,
   type AssetKind,
 } from "@/lib/aas/extract-metadata"
-import { classNames, dataCategoryFromFileType, inferenceFieldsGapDetail, inferencePrefill, submodelSections, type InferenceGapField } from "@/lib/aas/ai-submodel"
+import { classNames, classValuesPrefill, dataCategoryFromFileType, inferenceFieldsGapDetail, inferencePrefill, requirementsOf, submodelSections, withoutRequirements, type InferenceGapField } from "@/lib/aas/ai-submodel"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
-import { AasInfoSections } from "@/components/register/aas-info-sections"
+import { AasInfoSections, RequirementsBox } from "@/components/register/aas-info-sections"
 import { InferenceFields } from "@/components/register/inference-fields"
 import { modalityWord, problemWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
@@ -453,7 +453,7 @@ function LockedBox({ value }: { value: string }) {
       title={value || undefined}
     >
       <Lock className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 truncate whitespace-nowrap">{value || "—"}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{value || "—"}</span>
     </div>
   )
 }
@@ -546,6 +546,7 @@ export function RegisterWorkflow() {
   const [modelFile, setModelFile] = useState<File | null>(null)
   const [knownKeywords, setKnownKeywords] = useState(defaultKeywordSuggestions)
   // 진짜 등록 길: 허브 인스턴스 키 · 파이썬 판 · 등록 결과
+  const [hubUploader, setHubUploader] = useState<string | null>(null) // 고른 인스턴스를 Hub 에 올린 사람의 로그인
   const [hubKey, setHubKey] = useState<string | null>(null) // 허브 목록에서 고른 인스턴스 키 — 등록하면 서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다
   const [pyVer, setPyVer] = useState("")
   const [inferForm, setInferForm] = useState<InferenceForm>(EMPTY_INFERENCE_FORM) // 추론 세 칸: AAS 에서 미리 채운 값에서 시작해 사용자가 바꾼다
@@ -672,6 +673,7 @@ export function RegisterWorkflow() {
     const tree = parseAasTree(env)
     const result = analyzeAas(env)
     setHubKey(null)
+    setHubUploader(null)
     setUpload({ status: "parsed", fileName, fileSize, tree, env, source })
     setAnalysis(result)
     setDatasetFile(null)
@@ -693,10 +695,12 @@ export function RegisterWorkflow() {
     const size = new Blob([JSON.stringify(env)]).size
     loadEnv(`${item.name} (AAS 허브 ${item.instance_key})`, size, env, "hub")
     setHubKey(String(item.instance_key))
+    setHubUploader(item.uploader_login ?? null)
   }
 
   function clearUpload() {
     setHubKey(null)
+    setHubUploader(null)
     setUpload({ status: "empty" })
     setAnalysis(null)
     setAssignments({})
@@ -729,11 +733,12 @@ export function RegisterWorkflow() {
   const datasetClassNames = useMemo(() => classNames(datasetSm), [datasetSm])
   // 고른 AAS · 서브모델이 바뀌면 추론 세 칸을 그 AAS 에서 다시 미리 채운다
   const inferPrefill = useMemo(() => inferencePrefill(modelSm, datasetSm), [modelSm, datasetSm])
+  const classPrefill = useMemo(() => classValuesPrefill(datasetSm).join(";"), [datasetSm])
   const [inferTouched, setInferTouched] = useState<ReadonlySet<InferenceGapField>>(new Set())
   useEffect(() => {
-    setInferForm(formFromPrefill(inferPrefill))
+    setInferForm({ ...formFromPrefill(inferPrefill), classValues: classPrefill })
     setInferTouched(new Set())
-  }, [inferPrefill])
+  }, [inferPrefill, classPrefill])
   const touchInferField = (field: InferenceGapField) => setInferTouched((t) => (t.has(field) ? t : new Set(t).add(field)))
   const inference = {
     modality: inferForm.modality,
@@ -748,21 +753,22 @@ export function RegisterWorkflow() {
   const hasDataset = !!datasetSm
   const hasModel = !!modelSm
 
-  /* AAS metadata is read-only; author comes from the signed-in capability account. */
-  const capabilityAuthorEmail = "amrc@keti.re.kr"
+  /* AAS metadata is read-only. 작성자 = Hub 에 올린 사람의 로그인(목록 응답) — 없으면 지어내지 않고 「—」. */
+  const authorText = hubUploader?.trim() || "—"
   const dsVal = (f: keyof DatasetForm) => {
-    if (f === "author") return capabilityAuthorEmail
+    if (f === "author") return authorText
     if (f === "version") return dsVersion
     return datasetInput[f]
   }
   const mdVal = (f: keyof ModelForm) => {
-    if (f === "author") return capabilityAuthorEmail
+    if (f === "author") return authorText
     if (f === "version") return mdVersion
     if (f === "framework") return modelMeta.framework || "—"
     return modelInput[f]
   }
-  const dsVersion = datasetMeta.version || "v1.0"
-  const mdVersion = modelMeta.version || "v1.0"
+  // AAS 서브모델이 적은 버전. 없으면 지어내지 않는다(AAS 관리 버전이 아니라 데이터셋 · 모델의 버전)
+  const dsVersion = datasetMeta.version || "Hub 자료에 없음"
+  const mdVersion = modelMeta.version || "Hub 자료에 없음"
   const datasetFileType = datasetMeta.fileType || ""
   const dataCategory = dataCategoryFromFileType(datasetFileType)
   const detailTypeOptions = Array.from(new Set([...(detailTypesByCategory[dataCategory] || detailTypesByCategory["기타 데이터"]), "기타"]))
@@ -1156,8 +1162,8 @@ export function RegisterWorkflow() {
                     <section className="flex flex-col gap-4">
                       <GroupTitle title="AAS 에서 가져온 정보" />
                       <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-2">
-                        <Field label="작성자"><LockedBox value={capabilityAuthorEmail} /></Field>
-                        <Field label="버전"><LockedBox value={dsVersion} /></Field>
+                        <Field label="작성자"><LockedBox value={authorText} /></Field>
+                        <Field label="데이터셋 버전"><LockedBox value={dsVersion} /></Field>
                       </div>
                       <AasInfoSections sections={datasetSections} classNameList={datasetClassNames} testId="aas-info-dataset" />
                     </section>
@@ -1231,11 +1237,12 @@ export function RegisterWorkflow() {
                     <section className="flex flex-col gap-4">
                       <GroupTitle title="AAS 에서 가져온 정보" />
                       <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-3">
-                        <Field label="작성자"><LockedBox value={capabilityAuthorEmail} /></Field>
-                        <Field label="버전"><LockedBox value={mdVersion} /></Field>
+                        <Field label="작성자"><LockedBox value={authorText} /></Field>
+                        <Field label="모델 버전"><LockedBox value={mdVersion} /></Field>
                         <Field label="Framework"><LockedBox value={modelMeta.framework || "—"} /></Field>
                       </div>
-                      <AasInfoSections sections={modelSections} testId="aas-info-model" />
+                      <RequirementsBox info={requirementsOf(modelSm)} />
+                      <AasInfoSections sections={withoutRequirements(modelSections)} testId="aas-info-model" />
                     </section>
 
                     <section className="flex flex-col gap-6 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm ring-1 ring-primary/5 md:p-6">
@@ -1345,7 +1352,8 @@ export function RegisterWorkflow() {
                         </Select>
                         <p className="text-xs text-muted-foreground">AAS 에 적혀 있으면 AAS 값이 먼저입니다.</p>
                       </Field>
-                      <InferenceFields form={inferForm} prefill={inferPrefill} gap={inferenceGap} gapField={inferenceGapDetail?.field ?? null} touched={inferTouched} onTouch={touchInferField} classNameHints={datasetClassNames} onChange={setInferForm} />
+                      <InferenceFields form={inferForm} prefill={inferPrefill} gap={inferenceGap} gapField={inferenceGapDetail?.field ?? null} touched={inferTouched} onTouch={touchInferField} classPrefill={classPrefill}
+                        classNameHints={datasetClassNames} onChange={setInferForm} />
                     </section>
 
                     <div className="flex items-center justify-between border-t border-border pt-6">
@@ -1395,7 +1403,7 @@ export function RegisterWorkflow() {
                   <div className="flex flex-col divide-y divide-border/60">
                     <SummaryRow label="제목" value={dsVal("title")} />
                     <SummaryRow label="작성자" value={dsVal("author")} />
-                    <SummaryRow label="버전" value={dsVersion} />
+                    <SummaryRow label="데이터셋 버전" value={dsVersion} />
                     <SummaryRow label="데이터 카테고리" value={dataCategory} />
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
                     <SummaryRow label="적용 Task" value={dsVal("task")} />
@@ -1435,7 +1443,7 @@ export function RegisterWorkflow() {
                   <div className="flex flex-col divide-y divide-border/60">
                     <SummaryRow label="제목" value={mdVal("title")} />
                     <SummaryRow label="작성자" value={mdVal("author")} />
-                    <SummaryRow label="버전" value={mdVersion} />
+                    <SummaryRow label="모델 버전" value={mdVersion} />
                     <SummaryRow label="Framework" value={mdVal("framework")} />
                     <SummaryRow label="Task" value={mdVal("task")} />
                     <SummaryRow label="공개 범위" value={mdVal("license")} />
