@@ -40,7 +40,7 @@ export function readinessView(v: Pick<ModelVersionStatus, "prepare" | "readiness
     return { ...base, judged: false, state: null, stateLabel: "판정 아님 — 판정이 아직 없음", provenanceText: "출처: 없음" }
   }
   if (prov !== "real") {
-    const word = prov === "simulated" ? "simulated" : "없음"
+    const word = prov === "simulated" ? "예시" : "없음"
     return { ...base, judged: false, state: null, stateLabel: `판정 아님 — 출처: ${word}`, provenanceText: `출처: ${word}` }
   }
   return {

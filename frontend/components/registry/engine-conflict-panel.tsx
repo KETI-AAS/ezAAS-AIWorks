@@ -43,7 +43,18 @@ type Verdict = { kind: "loading" } | { kind: "none" } | { kind: "plan"; plan: Co
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 // versionNote: 고른 판이 등록한 판이 아닐 때 부르는 쪽이 주는 한 줄(어느 판 기준인지). 없으면 아무것도 더 그리지 않는다.
-export function EngineConflictPanel({ versionId, savedOverrides, versionNote }: { versionId: number; savedOverrides: unknown; versionNote?: string | null }) {
+export function EngineConflictPanel({
+  versionId,
+  savedOverrides,
+  versionNote,
+  shownBelow = [],
+}: {
+  versionId: number
+  savedOverrides: unknown
+  versionNote?: string | null
+  // 고친 값 · 출처 줄을 같은 화면의 「지원 환경」이 이미 보이는 칸. 여기서는 무엇을 고쳤는지만 적는다.
+  shownBelow?: FixField[]
+}) {
   const router = useRouter()
   const alive = useRef(true)
   const [verdict, setVerdict] = useState<Verdict>({ kind: "loading" })
@@ -227,8 +238,14 @@ export function EngineConflictPanel({ versionId, savedOverrides, versionNote }: 
           {saved.map((o) => (
             <li key={o.field} data-testid={`conflict-source-${o.field}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
               <span className="font-medium">{FIELD_LABEL[o.field]}</span>
-              <span className="text-foreground">{valueText(o.value)}</span>
-              <span className="text-xs text-muted-foreground">{sourceLine(o)}</span>
+              {shownBelow.includes(o.field) ? (
+                <span className="text-xs text-muted-foreground">직접 고침 — 값과 출처는 「지원 환경」에 있습니다</span>
+              ) : (
+                <>
+                  <span className="text-foreground">{valueText(o.value)}</span>
+                  <span className="text-xs text-muted-foreground">{sourceLine(o)}</span>
+                </>
+              )}
             </li>
           ))}
         </ul>

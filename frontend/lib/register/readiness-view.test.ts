@@ -19,7 +19,7 @@ test("출처가 real 일 때만 판정이고, 아니면 판정 아님이며 상�
     const v = readinessView(ver(p, { ...readiness, state: "ready" }))
     expect(v.judged).toBe(false)
     expect(v.state).toBeNull()
-    expect(v.stateLabel).toMatch(/^판정 아님 — 출처: (simulated|없음)$/)
+    expect(v.stateLabel).toMatch(/^판정 아님 — 출처: (예시|없음)$/)
     expect(v.reasons).toEqual([])
   }
   expect(readinessView(ver("real", null)).judged).toBe(false)
