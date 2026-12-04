@@ -453,7 +453,7 @@ function LockedBox({ value }: { value: string }) {
       title={value || undefined}
     >
       <Lock className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 truncate whitespace-nowrap">{value || "—"}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{value || "—"}</span>
     </div>
   )
 }
@@ -546,6 +546,7 @@ export function RegisterWorkflow() {
   const [modelFile, setModelFile] = useState<File | null>(null)
   const [knownKeywords, setKnownKeywords] = useState(defaultKeywordSuggestions)
   // 진짜 등록 길: 허브 인스턴스 키 · 파이썬 판 · 등록 결과
+  const [hubUploader, setHubUploader] = useState<string | null>(null) // 고른 인스턴스를 Hub 에 올린 사람의 로그인
   const [hubKey, setHubKey] = useState<string | null>(null) // 허브 목록에서 고른 인스턴스 키 — 등록하면 서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다
   const [pyVer, setPyVer] = useState("")
   const [inferForm, setInferForm] = useState<InferenceForm>(EMPTY_INFERENCE_FORM) // 추론 세 칸: AAS 에서 미리 채운 값에서 시작해 사용자가 바꾼다
@@ -672,6 +673,7 @@ export function RegisterWorkflow() {
     const tree = parseAasTree(env)
     const result = analyzeAas(env)
     setHubKey(null)
+    setHubUploader(null)
     setUpload({ status: "parsed", fileName, fileSize, tree, env, source })
     setAnalysis(result)
     setDatasetFile(null)
@@ -693,10 +695,12 @@ export function RegisterWorkflow() {
     const size = new Blob([JSON.stringify(env)]).size
     loadEnv(`${item.name} (AAS 허브 ${item.instance_key})`, size, env, "hub")
     setHubKey(String(item.instance_key))
+    setHubUploader(item.uploader_login ?? null)
   }
 
   function clearUpload() {
     setHubKey(null)
+    setHubUploader(null)
     setUpload({ status: "empty" })
     setAnalysis(null)
     setAssignments({})
@@ -748,8 +752,8 @@ export function RegisterWorkflow() {
   const hasDataset = !!datasetSm
   const hasModel = !!modelSm
 
-  /* AAS metadata is read-only. Hub 에 올린 사람 값은 아직 이 화면으로 오지 않는다 — 지어내지 않고 「—」. */
-  const authorText = "—"
+  /* AAS metadata is read-only. 작성자 = Hub 에 올린 사람의 로그인(목록 응답) — 없으면 지어내지 않고 「—」. */
+  const authorText = hubUploader?.trim() || "—"
   const dsVal = (f: keyof DatasetForm) => {
     if (f === "author") return authorText
     if (f === "version") return dsVersion

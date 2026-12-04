@@ -1,10 +1,12 @@
 # 가짜로 본 것 · 못 보는 것: 가짜 Deps 로 경로의 상태 · 오류 꼴 · 값 묶기만 본다. 진짜 hub_ 표 SQL(찾기 · 지워진 것 숨김 · 쪽 나누기)은 pg 표시 시험(tests/integration/test_hub_db.py)이 본다.
+import contextlib
 from datetime import datetime, timezone
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app import hub_view, main
+from app import db_hub, hub_view, main
 from app.errors import RegistrationError
 from app.register import Deps
 from app.settings import Settings
@@ -27,7 +29,22 @@ def test_목록_한_줄이_9월_견본_칸에_맞게_담긴다():
         "instance_key": 7, "name": "Delta Robot", "aas_identifier": "https://x/aas/1", "aas_id_short": "DeltaAAS",
         "asset_id": "https://x/asset/1", "platform": "ezAAS Hub", "updated_at": T.isoformat(),
         "contains": ["AID", "AIMN"], "submodel_count": 4, "status": "success", "deleted": False, "product_uri_missing": False,
+        "uploader_login": None,
     }
+
+
+def test_올린_사람_로그인은_있는_줄에만_싣고_못_읽으면_빈_값이다():
+    raw = {**_raw([_row(1), _row(2)]), "uploaders": {1: "uploader@example.test"}}
+    assert [i["uploader_login"] for i in hub_view.list_body(raw, 20, 0)["items"]] == ["uploader@example.test", None]
+
+    class _Denied:
+        def transaction(self):
+            return contextlib.nullcontext()
+
+        def execute(self, *a):
+            raise psycopg.errors.InsufficientPrivilege("permission denied")
+
+    assert db_hub._page_uploaders(_Denied(), [1, 2]) == {}
 
 
 def test_이름이_비면_idShort_그것도_없으면_키가_이름이다():
