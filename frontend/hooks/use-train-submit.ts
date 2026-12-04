@@ -44,5 +44,12 @@ export function useTrainSubmit(form: TrainForm, list: TrainAlgorithmList, locked
     else setMessage({ text: r.message, code: r.code, deMessage: r.deMessage })
   }
 
-  return { errors, busy, message, jobId, submit }
+  // 새 학습을 시작할 때: 앞 잡 · 오류 · 글을 비운다.
+  function reset() {
+    setJobId(null)
+    setMessage(null)
+    setErrors({})
+  }
+
+  return { errors, busy, message, jobId, submit, reset }
 }

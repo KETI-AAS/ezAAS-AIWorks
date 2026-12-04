@@ -16,6 +16,8 @@ export type DatasetSource =
   | { kind: "blocked"; reason: string }
   | { kind: "fail"; message: string; code: string | null }
 
+const PLAIN_HINT = "학습에 쓸 내 데이터입니다. 이 모델의 꼴로 만든 것만 보입니다."
+
 function Body({ source, value, onChange }: { source: DatasetSource; value: string; onChange: (v: string) => void }) {
   switch (source.kind) {
     case "idle":
@@ -60,14 +62,23 @@ export function DatasetField({
   value,
   onChange,
   error,
+  plain = false,
 }: {
   source: DatasetSource
   value: string
   onChange: (v: string) => void
   error?: string
+  // 6단계 바탕 절: 엔진 칸 이름을 내지 않고 한 줄 설명을 곁에 둔다.
+  plain?: boolean
 }) {
   return (
-    <Field label="데이터셋" engine="ai_ready_dataset_id" errorKey="dataset" error={error}>
+    <Field
+      label="데이터셋"
+      engine={plain ? undefined : "ai_ready_dataset_id"}
+      hint={plain ? PLAIN_HINT : undefined}
+      errorKey="dataset"
+      error={error}
+    >
       <Body source={source} value={value} onChange={onChange} />
     </Field>
   )

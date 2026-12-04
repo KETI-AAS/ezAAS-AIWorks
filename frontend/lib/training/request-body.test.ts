@@ -68,7 +68,7 @@ it("칸이 엔진 본문 이름 · 형 그대로 본문이 되고, 문턱 끔이
 
 it("막는 꼴마다 칸 이름이 붙은 문구를 낸다", () => {
   const r = buildTrainRunBody(
-    { ...FORM, ratioTest: "0.3", splitMethod: "time_based", timeColumn: " ", metric: "rmse", threshold: "" },
+    { ...FORM, ratioTest: "0.3", splitMethod: "time_based", timeColumn: " ", metric: "rmse", threshold: "abc" },
     LOCKED,
     METRICS,
   )
@@ -108,4 +108,25 @@ it("학습할 수 있는 판이면 본문 셋은 계약 값이고 판 번호가 
   expect(r.ok && Object.keys(r.body.hyperparameters)).toEqual(["iterations"])
   const untouched = buildTrainRunBody({ ...FORM, params: { iterations: "500", learning_rate: "0.1" } }, LOCKED, METRICS)
   expect(untouched.ok && untouched.body.hyperparameters).toEqual({})
+})
+
+it("문턱 글자가 비면 판정하지 않고(validation null) 지표 · 목록이 없어도 막지 않는다", () => {
+  for (const threshold of ["", "  "]) {
+    const r = buildTrainRunBody({ ...FORM, threshold }, LOCKED, METRICS)
+    expect(r.ok && r.body.validation).toBeNull()
+  }
+  // 문턱이 비면 지표를 못 불러와도 숫자만 내는 학습은 시작할 수 있다.
+  expect(buildTrainRunBody({ ...FORM, threshold: "" }, LOCKED, null).ok).toBe(true)
+  // 글자가 있으면 지금 규칙 그대로 — 글자가 숫자가 아니거나 지표 목록 밖이면 막는다.
+  const bad = buildTrainRunBody({ ...FORM, threshold: "0.4", metric: "rmse" }, LOCKED, METRICS)
+  expect(bad.ok === false && bad.errors.map((e) => e.field)).toEqual(["metric"])
+})
+
+it("설정 칸 오류 글은 한글 이름으로 시작하고 엔진 칸 이름을 내지 않는다", () => {
+  const r = buildTrainRunBody({ ...FORM, params: { iterations: "0", learning_rate: "0.2" } }, LOCKED, METRICS)
+  expect(r.ok).toBe(false)
+  if (r.ok) return
+  const e = r.errors.find((x) => x.field === "param:iterations")
+  expect(e?.message.startsWith("반복 횟수: ")).toBe(true)
+  expect(e?.message).not.toContain("iterations")
 })

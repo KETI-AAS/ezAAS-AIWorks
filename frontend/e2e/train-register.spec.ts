@@ -99,7 +99,7 @@ test("느린 끝 시험 — 실제 엔진: 통과 학습을 받아 보고 「등
   // 1. 받기 — 받은 파일 sha256 = 응답 머리글(엔진 행 해시)
   await page.goto(`/training/runs/${passedId}`)
   await expect(page.getByTestId("train-verdict")).toHaveAttribute("data-kind", "passed", { timeout: 30_000 })
-  await expect(page.getByTestId("train-artifacts")).toContainText("reference/")
+  await expect(page.getByTestId("train-artifacts")).toContainText("「참조」 폴더")
   // 받기 단추는 누를 때 같은 주소를 한 번 먼저 연다(probe: GET 후 몸통 cancel) 다음 앵커로 받는다.
   // 첫 GET 에서 엔진이 실제로 읽은 바이트는 브라우저에서 잴 수 없다(응답의 content-length 는 파일 크기일 뿐 흐른 양이 아니다).
   // 이 시험을 돌린 세션이 시험 스택 엔진 로그 · 저장소 접근 기록에서 이 시각의 GET 둘을 맞대 증거 폴더에 둔다.

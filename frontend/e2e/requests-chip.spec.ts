@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test"
 
 import { fillSteps } from "./old-flow-steps"
+import { pickModel } from "./train-pick"
 
 // 긴 요청(모델 등록 · 학습 시작)을 공급자가 쥐는지: 걸기 → 다른 화면 → 위 띠 칩 → 끝 토스트 → 눌러 결과(등록은 새 주소 /register/result/<판>).
 // 엔진 · 등록 서비스의 브라우저 쪽 응답은 모두 page.route 로 흉내 낸다(가짜 응답). 서버가 읽는 등록 행(결과 주소 · 학습 시작의 모델 목록)은 가짜 서버가 받는다:
@@ -189,7 +190,7 @@ test("학습을 시작하면 바로 칩에 오르고 주소가 학습 잡 화면
   await page.goto("/training/start")
   // 화면이 살아나기 전에 고르면 다시 비워진다 — 고른 판의 학습 계약이 읽혀 보일 때까지 다시 고른다.
   await expect(async () => {
-    await page.getByTestId("train-composition").selectOption("3")
+    await pickModel(page, 3)
     await expect(page.getByTestId("train-contract-trainable")).toBeVisible({ timeout: 1500 })
   }).toPass()
   await stepper.nth(1).getByRole("button").click()

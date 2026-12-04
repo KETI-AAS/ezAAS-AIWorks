@@ -4,10 +4,13 @@
 //   DE_API_URL=http://127.0.0.1:3158 DE_BINDINGS='{"predictive-maintenance":{"versionId":2,"compositionId":3}}' next start -H 127.0.0.1 -p 3157
 // 등록 서비스의 읽기(GET /model-registrations · /model-registrations/{판})도 같은 가짜가 받는다 — 등록 결과 주소 · 학습 시작 화면의 모델 목록이 서버에서 읽는다.
 //   REGISTRY_MODEL_REGISTRY_URL=http://127.0.0.1:3158 (사람 스택의 8102 에 닿지 않게 반드시 준다)
-// 읽기 길(GET /catalog/models · /catalog/models/{판})도 받는다 — 모델 11 하나에 버전 둘(첫 버전 2 · 둘째 버전 22). 어느 판 번호로 읽어도 같은 모델의 상세다(실제 서비스와 같다).
+// 세 번째 인자 look 을 주면 학습 화면 모양 시험(train-v1-look.spec.ts)용으로 한글 이름 · 분류 모델(판 2 · 짝 3) · 회귀 모델(판 22 · 짝 33) 둘을 준다:
+//   node e2e/fixtures/fake-engine.mjs 3158 look
+// 읽기 길(GET /catalog/models · /catalog/models/{판})도 받는다 — 모델 11 하나에 버전 둘(첫 버전 2 · 둘째 버전 22) + 학습 1단계 카드용 둘째 줄(목록에만). 어느 판 번호로 읽어도 같은 모델의 상세다(실제 서비스와 같다).
 import http from "node:http"
 
 const port = Number(process.argv[2] ?? 3158)
+const LOOK = process.argv[3] === "look"
 const SPEC = {
   ai_model_version_id: 2,
   prepared: true,
@@ -31,7 +34,12 @@ const row = (versionId, composition, name) => ({
   aas_version_label: "1.0",
   dataset,
 })
-const REGISTRATIONS = [row(2, 3, "e2e 학습 모델"), row(22, 33, "e2e 등록 모델")]
+const REGISTRATIONS = LOOK
+  ? [
+      { ...row(2, 3, "설비 고장 분류 모델"), task_type: "Classification", dataset: { ...dataset, name: "설비 고장 기록" } },
+      { ...row(22, 33, "설비 전력 회귀 모델"), ai_model_id: 12, task_type: "Regression", dataset: { ...dataset, ai_dataset_id: 6, name: "설비 전력 기록" } },
+    ]
+  : [row(2, 3, "e2e 학습 모델"), row(22, 33, "e2e 등록 모델")]
 
 // 읽기 길의 모델 11(버전 둘). 판 목록은 최신이 앞이다.
 const CATALOG_MODEL = {
@@ -53,9 +61,51 @@ const CATALOG_MODEL = {
   input_features: [],
   output_notes: [],
   dataset: null,
-  pair: null,
+  // 학습 1단계 카드가 등록 행(판 22 · 짝 33)과 이어지게 짝을 둔다.
+  pair: { aas_composition_id: 33, aas_identifier: null, aas_version_label: "1.0" },
   serving: null,
 }
+// 학습 1단계에 첫 버전(판 2 · 짝 3)의 카드가 있게 둘째 모델 줄을 목록에만 더한다(상세 길은 모델 11 하나).
+const CATALOG_MODEL_B = {
+  ...CATALOG_MODEL,
+  ai_model_id: 12,
+  first_version_id: 3,
+  name: "e2e 학습 모델 카드",
+  version_count: 1,
+  latest_version: { ai_model_version_id: 3, version: "1.0", created_at: "2026-11-26T01:00:00Z" },
+  pair: { aas_composition_id: 3, aas_identifier: null, aas_version_label: "1.0" },
+}
+// look 판: 학습 1단계 카드가 영어 없이 보이게 한글 이름 · 분류와 회귀 둘(카드의 영어는 공통 부품 TaskBadge 의 문제 종류뿐).
+const LOOK_MODELS = [
+  {
+    ...CATALOG_MODEL,
+    name: "설비 고장 분류 모델",
+    task_type: "Classification",
+    description: "센서 값으로 설비가 고장 나는지 맞힙니다. 표 형식 데이터를 씁니다.",
+    tags: ["설비", "분류"],
+    version_count: 1,
+    latest_version: { ai_model_version_id: 2, version: "1.0", created_at: "2026-11-26T01:00:00Z" },
+    framework: "CatBoost",
+    algorithm: "catboost",
+    dataset: { ai_dataset_id: 5, name: "설비 고장 기록" },
+    pair: { aas_composition_id: 3, aas_identifier: null, aas_version_label: "1.0" },
+  },
+  {
+    ...CATALOG_MODEL,
+    ai_model_id: 12,
+    first_version_id: 22,
+    name: "설비 전력 회귀 모델",
+    task_type: "Regression",
+    description: "센서 값으로 설비가 쓰는 전력을 숫자로 맞힙니다. 표 형식 데이터를 씁니다.",
+    tags: ["설비", "회귀"],
+    version_count: 1,
+    latest_version: { ai_model_version_id: 22, version: "1.0", created_at: "2026-11-26T02:00:00Z" },
+    framework: "CatBoost",
+    algorithm: "catboost",
+    dataset: { ai_dataset_id: 6, name: "설비 전력 기록" },
+    pair: { aas_composition_id: 33, aas_identifier: null, aas_version_label: "1.0" },
+  },
+]
 const CATALOG_VERSIONS = [
   { ai_model_version_id: 22, version: "train-9", created_at: "2026-11-26T02:00:00Z", metrics: {}, framework: null, algorithm: null },
   { ai_model_version_id: 2, version: "1.0", created_at: "2026-11-26T01:00:00Z", metrics: {}, framework: null, algorithm: null },
@@ -74,7 +124,7 @@ http
       const hit = REGISTRATIONS.find((r) => r.ai_model_version_id === Number(reg[1]))
       return hit ? send(200, hit) : send(404, { error: { code: "registration.not_found", message: "등록된 모델 판이 없다" } })
     }
-    if (p === "/catalog/models") return send(200, { items: [CATALOG_MODEL] })
+    if (p === "/catalog/models") return send(200, { items: LOOK ? LOOK_MODELS : [CATALOG_MODEL, CATALOG_MODEL_B] })
     const cat = /^\/catalog\/models\/(\d+)$/.exec(p)
     if (cat) {
       const known = CATALOG_VERSIONS.some((v) => v.ai_model_version_id === Number(cat[1]))

@@ -50,8 +50,9 @@ function checkRatios(form: TrainForm, errors: FieldError[]): [number, number, nu
 }
 
 // metrics 는 엔진이 준 이 문제 종류의 지표 목록. 엔진이 안 줬으면 null.
+// 문턱 글자가 비면 판정하지 않고 숫자만 낸다(validation null). 글자가 있으면 꼴 · 지표를 검사한다.
 function checkValidation(form: TrainForm, metrics: TrainMetric[] | null, errors: FieldError[]): TrainRunBody["validation"] {
-  if (!form.validationOn) return null
+  if (!form.validationOn || form.threshold.trim() === "") return null
   if (metrics === null) {
     errors.push({ field: "metric", message: "지표 목록을 불러오지 못해 문턱을 적을 수 없습니다." })
   } else if (!metrics.some((m) => m.name === form.metric)) {
@@ -66,7 +67,7 @@ function checkValidation(form: TrainForm, metrics: TrainMetric[] | null, errors:
 function checkParams(form: TrainForm, locked: LockedContract, errors: FieldError[]): Record<string, number | string> {
   const out: Record<string, number | string> = {}
   for (const f of paramFields(locked.params)) {
-    const r = parseParam(f, form.params[f.name] ?? "")
+    const r = parseParam(f, form.params[f.name] ?? "", locked.algorithm)
     if (!r.ok) {
       errors.push({ field: `param:${f.name}`, message: r.message })
       continue

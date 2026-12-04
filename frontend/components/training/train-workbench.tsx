@@ -1,39 +1,57 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { useTrainContract } from "@/hooks/use-train-contract"
 import { useTrainLists } from "@/hooks/use-train-lists"
 import { useTrainPreselect } from "@/hooks/use-train-preselect"
-import { useTrainSubmit, type SubmitMessage } from "@/hooks/use-train-submit"
+import { useTrainSubmit } from "@/hooks/use-train-submit"
 import type { TrainAlgorithmList } from "@/lib/de/client"
 import { EMPTY_FORM, formFromContract } from "@/lib/training/form-defaults"
 import type { TrainForm } from "@/lib/training/request-body"
+import { datasetNameText } from "@/lib/registry/dataset-name"
+import type { TrainModelCard } from "@/lib/training/model-cards"
 import type { PreselectArg } from "@/lib/training/preselect"
 import { lockedFromContract } from "@/lib/training/train-contract"
 
+import { ModelSelectionStep } from "./model-selection-step"
+import { ResultStep } from "./result-step"
 import { TrainingStepper } from "./training-stepper"
 import { DatasetField } from "./train-dataset-field"
-import { ModelContract, ModelPicker, modelBlockReason, type ModelChoices } from "./train-model-section"
+import { ModelContract, modelBlockReason, type ModelChoices } from "./train-model-section"
 import { PendingMappingStep, PendingPreprocessStep, PendingUploadBody, PendingValidationStep } from "./train-pending-steps"
-import { TrainRunStatus } from "./train-run-status"
-import { LockedFields, ParamFields, SplitFields, ValidationFields } from "./train-settings-fields"
+import { TrainingRunStep } from "./training-run-step"
 
-// 9월 stepper 의 일곱 단계 이름 · 차례(training-stepper.tsx TRAINING_STEPS)를 따른다.
-//  1 AI Model 선택 · 6 AI Training · 7 결과 확인 = 지금 진짜 부품(모델 판 · 설정 · 학습 잡 · 진행 · 결과).
-//  2 데이터 업로드 = 진짜 「등록된 데이터셋 고르기」 + 연결 전 업로드 · 3 Semantic Mapping · 4 데이터 검증 · 5 자동 전처리 = 연결 전.
+// 일곱 단계 이름 · 차례는 training-stepper.tsx(korean-names 의 TRAINING_STEP_NAMES)를 따른다.
+//  1 모델 고르기 · 6 학습 실행 · 7 결과 확인 = 지금 진짜 부품(카드 · 설정 · 학습 잡 · 진행 · 결과).
+//  1 에서 다음은 6 으로 바로 간다(2 ~ 5 건너뜀). 2 데이터 올리기 = 진짜 「등록된 데이터셋 고르기」 + 연결 전 업로드 · 3 열 뜻 잇기 · 4 데이터 검사 · 5 자동 전처리 = 연결 전.
 const LAST_STEP = 7
 // 연결 전인 단계(2 ~ 5). 건너뛰어도 단계 줄에 ✓(끝남)을 찍지 않고 「연결 전」 으로 보인다.
 const PENDING_STEPS = [2, 3, 4, 5] as const
 
 const NO_PRESELECT: PreselectArg = { kind: "none" }
 
-export function TrainWorkbench({ models, preselect = NO_PRESELECT }: { models: ModelChoices; preselect?: PreselectArg }) {
+const NO_CARDS = "모델 목록이 없습니다."
+
+// cards · cardsError = 1단계 모델 카드 값(서버 page 가 카탈로그를 읽어 넘김). 카드도 까닭도 없으면 목록이 없다고만 보인다.
+export function TrainWorkbench({
+  models,
+  preselect = NO_PRESELECT,
+  cards,
+  cardsError = null,
+}: {
+  models: ModelChoices
+  preselect?: PreselectArg
+  cards?: TrainModelCard[]
+  cardsError?: string | null
+}) {
   const [form, setForm] = useState<TrainForm>(EMPTY_FORM)
   const [step, setStep] = useState(1)
   const [gate, setGate] = useState<string | null>(null)
   const versionId = models.rows?.find((m) => String(m.composition) === form.composition)?.versionId ?? null
+  const modelRow = models.rows?.find((m) => String(m.composition) === form.composition)
+  const modelName = modelRow ? `${modelRow.name} · ${modelRow.versionLabel ?? "버전 이름 없음"}` : "고르지 않음"
   const { algos, datasets } = useTrainLists(versionId)
   const list = useMemo<TrainAlgorithmList>(() => (algos.kind === "ok" ? algos.list : { algorithms: [] }), [algos])
   const contract = useTrainContract(versionId)
@@ -42,7 +60,7 @@ export function TrainWorkbench({ models, preselect = NO_PRESELECT }: { models: M
     () => (contract.kind === "ok" && contract.view.ai_model_version_id === versionId ? lockedFromContract(contract.view) : null),
     [contract, versionId],
   )
-  const { errors, busy, message, jobId, submit } = useTrainSubmit(form, list, locked)
+  const { errors, busy, message, jobId, submit, reset } = useTrainSubmit(form, list, locked)
 
   // 주소가 모델 버전을 가리키면(0168) 그 판의 학습 계약을 보고 학습할 수 있을 때만 한 번 고른다. 사람이 먼저 골랐으면 건드리지 않는다.
   const pre = useTrainPreselect(preselect, models.rows)
@@ -58,13 +76,44 @@ export function TrainWorkbench({ models, preselect = NO_PRESELECT }: { models: M
     if (algos.kind === "ok" && locked) setForm((f) => formFromContract(locked, algos.list, f))
   }, [algos, locked])
 
-  // 학습 잡이 만들어지면 9월처럼 결과 확인 단계로 간다.
-  useEffect(() => {
-    if (jobId !== null) setStep(LAST_STEP)
-  }, [jobId])
+  // 학습을 시작해도 6단계에 머문다. 잡이 끝나면(성공 · 실패 · 취소) 진행 칸이 알려 주고 결과 확인 단계로 간다.
+  // 7단계에서 6단계로 돌아와도 같은 잡으로 다시 7단계로 튀지 않게, 이미 알린 잡 번호를 기억한다.
+  const handledJob = useRef<number | null>(null)
+  const [doneJob, setDoneJob] = useState<number | null>(null)
+  const onFinished = useCallback((id: number) => {
+    if (handledJob.current === id) return
+    handledJob.current = id
+    setDoneJob(id)
+    setStep(LAST_STEP)
+  }, [])
+  const running = jobId !== null && doneJob !== jobId
 
   const set = (patch: Partial<TrainForm>) => setForm((f) => ({ ...f, ...patch }))
-  const blocked = busy || algos.kind !== "ok" || modelBlockReason(models) !== null || locked === null || datasets.kind !== "list"
+  // 앞 학습의 잡 · 알림 · 끝났다는 기억을 비운다(다른 모델을 고르거나 새 학습을 시작할 때).
+  const clearRun = () => {
+    reset()
+    handledJob.current = null
+    setDoneJob(null)
+  }
+  const selectModel = (composition: string) => {
+    if (composition === form.composition) return
+    if (jobId !== null && !running) clearRun()
+    set({ composition, dataset: "" })
+  }
+  const restart = () => {
+    clearRun()
+    setForm(EMPTY_FORM)
+    setGate(null)
+    setStep(1)
+    try {
+      window.history.replaceState(window.history.state, "", "/training/start")
+    } catch {
+      // 주소를 못 바꿔도 새 학습은 시작된다.
+    }
+  }
+  const datasetName = datasets.kind === "list" ? (datasets.items.find((d) => String(d.ai_ready_dataset_id) === form.dataset)?.name ?? null) : null
+  const algosReady = algos.kind === "ok"
+  const blocked = busy || !algosReady || modelBlockReason(models) !== null || locked === null || datasets.kind !== "list"
 
   // 모델 판을 고르기 전에는 1 단계에 머문다(9월 stepper 와 같다).
   const goToStep = (n: number) => {
@@ -79,8 +128,8 @@ export function TrainWorkbench({ models, preselect = NO_PRESELECT }: { models: M
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-8 md:px-8" data-testid="train-workbench">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">학습 시작</h1>
-        <p className="text-sm text-muted-foreground">학습을 시작하고 진행 상태를 확인합니다. 칸 옆의 작은 이름은 AI 엔진 요청 본문의 칸 이름입니다.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">모델 학습</h1>
+        <p className="text-sm text-muted-foreground">등록된 모델의 꼴 그대로 내 데이터로 다시 학습합니다.</p>
       </header>
       <div data-testid="train-stepper">
         <TrainingStepper currentStep={step} onStepClick={goToStep} pending={PENDING_STEPS} />
@@ -90,22 +139,25 @@ export function TrainWorkbench({ models, preselect = NO_PRESELECT }: { models: M
           {gate}
         </p>
       )}
-      <div className="flex w-full max-w-3xl flex-col gap-5" data-testid={`train-step-${step}`}>
+      <div className={`flex w-full flex-col gap-5 ${step === 1 || step >= 6 ? "" : "max-w-3xl"}`} data-testid={`train-step-${step}`}>
         {step === 1 && (
-          <>
-            <ModelPicker choices={models} value={form.composition} onChange={(v) => set({ composition: v, dataset: "" })} error={errors.composition} />
-            {pre.note && (
-              <p className="text-sm text-destructive" role="status" data-testid="train-preselect-note">
-                {pre.note}
-              </p>
-            )}
-            <ModelContract state={contract} />
-            <div>
-              <Button data-testid="train-next" onClick={() => goToStep(2)}>
-                다음: 데이터 선택
-              </Button>
-            </div>
-          </>
+          <ModelSelectionStep
+            cards={cards ?? []}
+            loadError={cardsError ?? (cards === undefined ? NO_CARDS : null)}
+            selected={form.composition || null}
+            onSelect={selectModel}
+            onNext={() => goToStep(6)}
+            contractSlot={
+              <>
+                {pre.note && (
+                  <p className="text-sm text-destructive" role="status" data-testid="train-preselect-note">
+                    {pre.note}
+                  </p>
+                )}
+                <ModelContract state={contract} />
+              </>
+            }
+          />
         )}
         {step === 2 && (
           <>
@@ -116,76 +168,82 @@ export function TrainWorkbench({ models, preselect = NO_PRESELECT }: { models: M
         {step === 3 && <PendingMappingStep onPrev={() => goToStep(2)} onNext={() => goToStep(4)} />}
         {step === 4 && <PendingValidationStep onPrev={() => goToStep(3)} onNext={() => goToStep(5)} />}
         {step === 5 && <PendingPreprocessStep onPrev={() => goToStep(4)} onNext={() => goToStep(6)} />}
-        {step === 6 && (
-          <>
-            {algos.kind === "loading" && <p className="text-sm text-muted-foreground">알고리즘 목록을 불러오는 중</p>}
-            {algos.kind === "fail" && (
-              <p className="text-sm text-destructive" data-testid="train-algorithms-error">
-                알고리즘 목록을 불러오지 못했습니다. {algos.message}
-              </p>
-            )}
-            {algos.kind === "ok" && locked && (
-              <>
-                <LockedFields locked={locked} errors={errors} />
-                <ParamFields form={form} set={set} errors={errors} params={locked.params} />
-                <SplitFields form={form} set={set} errors={errors} list={list} />
-                <ValidationFields form={form} set={set} errors={errors} list={list} problemType={locked.problemType} />
-              </>
-            )}
-            {errors.dataset && (
-              <p className="text-sm text-destructive" data-testid="train-dataset-missing">
-                {errors.dataset} 데이터셋을 먼저 선택하세요(2단계).
-              </p>
-            )}
-            <div className="flex flex-col gap-2">
-              <div className="flex gap-2">
-                <Button variant="outline" data-testid="train-prev" onClick={() => goToStep(5)}>
-                  이전 단계
-                </Button>
-                <Button data-testid="train-submit" disabled={blocked} onClick={() => void submit()}>
-                  {busy ? "시작하는 중…" : "학습 시작"}
-                </Button>
-              </div>
-              {locked === null && contract.kind === "ok" && (
-                <p className="text-sm text-destructive" data-testid="train-submit-blocked">
-                  이 모델 버전은 학습할 수 없습니다. 1단계의 이유를 확인하세요.
-                </p>
-              )}
-              {message && <SubmitError msg={message} />}
-            </div>
-          </>
-        )}
-        {step === 7 && (
-          <>
-            {jobId !== null ? (
-              <TrainRunStatus key={jobId} jobId={jobId} />
-            ) : (
+        {step === 6 &&
+          (algosReady && locked ? (
+            <TrainingRunStep
+              modelName={modelName}
+              form={form}
+              set={set}
+              errors={errors}
+              datasets={datasets}
+              locked={locked}
+              list={list}
+              labels={contract.kind === "ok" ? (contract.view.target?.labels ?? null) : null}
+              jobId={jobId}
+              running={running}
+              busy={busy}
+              blocked={blocked}
+              message={message}
+              onSubmit={() => void submit()}
+              onBack={() => goToStep(1)}
+              onFinished={onFinished}
+            />
+          ) : (
+            <RunUnavailable algos={algos} blocked={locked === null && contract.kind === "ok"} onBack={() => goToStep(1)} />
+          ))}
+        {step === 7 &&
+          (jobId !== null ? (
+            <ResultStep
+              key={jobId}
+              jobId={jobId}
+              versionId={versionId}
+              modelName={modelRow?.name ?? null}
+              datasetName={datasetName === null ? null : datasetNameText(datasetName)}
+              onBack={() => goToStep(6)}
+              onRestart={restart}
+            />
+          ) : (
+            <>
               <p className="text-sm text-muted-foreground" data-testid="train-no-job">
                 아직 시작한 학습이 없습니다. 6단계에서 「학습 시작」을 누르세요.
               </p>
-            )}
-            <div>
-              <Button variant="outline" data-testid="train-prev" onClick={() => goToStep(6)}>
-                이전 단계
-              </Button>
-            </div>
-          </>
-        )}
+              <div>
+                <Button variant="outline" data-testid="train-prev" onClick={() => goToStep(6)}>
+                  이전 단계
+                </Button>
+              </div>
+            </>
+          ))}
       </div>
     </div>
   )
 }
 
-function SubmitError({ msg }: { msg: SubmitMessage }) {
+// 6단계 설정을 그릴 수 없을 때: 목록을 읽는 중 · 못 읽음 · 이 판은 학습할 수 없음.
+function RunUnavailable({ algos, blocked, onBack }: { algos: ReturnType<typeof useTrainLists>["algos"]; blocked: boolean; onBack: () => void }) {
+  const loading = algos.kind === "loading"
+  const failMessage = algos.kind === "fail" ? algos.message : null
   return (
-    <div className="flex flex-col gap-1 text-sm text-destructive" data-testid="train-submit-error">
-      <p>{msg.text}</p>
-      {msg.code && (
-        <p>
-          오류 코드 <code data-testid="train-submit-error-code">{msg.code}</code>
+    <>
+      {loading && <p className="text-sm text-muted-foreground">학습 방법 목록을 불러오는 중</p>}
+      {failMessage !== null && (
+        <p className="text-sm text-destructive" data-testid="train-algorithms-error">
+          학습 방법 목록을 불러오지 못했습니다. {failMessage}
         </p>
       )}
-      {msg.deMessage && <p>AI 엔진 문구: {msg.deMessage}</p>}
-    </div>
+      {blocked && (
+        <p className="text-sm text-destructive" data-testid="train-submit-blocked">
+          이 모델 버전은 학습할 수 없습니다. 1단계의 이유를 확인하세요.
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button variant="outline" data-testid="train-prev" onClick={onBack}>
+          이전 단계
+        </Button>
+        <Button data-testid="train-submit" disabled>
+          학습 시작
+        </Button>
+      </div>
+    </>
   )
 }
