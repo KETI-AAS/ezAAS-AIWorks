@@ -78,7 +78,8 @@ export function FilePicker({
           파일 고르기
         </Button>
         <span className="text-xs text-muted-foreground">
-          {look === "card" ? "이미지를 여기로 끌어 놓으세요. 받는 형식" : "여기로 끌어다 놓아도 됩니다. 받는 형식"}: {(field.fileFormats ?? []).join(", ")}
+          {look === "card" ? "이미지를 여기로 끌어 놓으세요." : "여기로 끌어다 놓아도 됩니다."}
+          {field.fileFormats?.length ? ` 받는 형식: ${field.fileFormats.join(", ")}` : ""}
         </span>
       </div>
 
