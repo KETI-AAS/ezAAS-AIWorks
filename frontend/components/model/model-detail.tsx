@@ -38,7 +38,7 @@ import { TrainLink, trainLinkFor } from "@/components/registry/next-actions"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { buildModelAasEnv } from "@/lib/aas/mock-aas"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
-import { getDataset, getTaskThumbnail, metricText, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
+import { getDataset, getTaskThumbnail, NO_METRIC, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { EngineConflictPanel } from "@/components/registry/engine-conflict-panel"
 import { ReprepareButton } from "@/components/registry/reprepare-panel"
@@ -47,36 +47,9 @@ import { detailPanelVersions } from "@/lib/registry/detail-versions"
 import { laterVersionLineFor } from "@/lib/registry/later-version"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
 import { deployEntryHref } from "@/lib/registry/model-links"
-
-function inputDataType(task: Model["task"]): string {
-  switch (task) {
-    case "OCR":
-      return "문서 이미지"
-    case "Anomaly Detection":
-      return "시계열 신호"
-    case "Segmentation":
-      return "이미지"
-    case "Classification":
-      return "이미지"
-    default:
-      return "이미지"
-  }
-}
-
-function primaryMetricLabel(task: Model["task"]): string {
-  switch (task) {
-    case "Anomaly Detection":
-      return "ROC-AUC"
-    case "Segmentation":
-      return "mIoU"
-    case "OCR":
-      return "CER"
-    case "Classification":
-      return "Top-1"
-    default:
-      return "mAP@50"
-  }
-}
+import { EngineInputTable, FrameworkSource, MetricsSource, OutputTable } from "@/components/registry/detail-values"
+import { performanceRows, type EngineIo, type SupportedFramework } from "@/lib/registry/detail-view"
+import { taskWord } from "@/lib/register/code-words"
 
 function hashString(str: string): number {
   let hash = 0
@@ -206,6 +179,9 @@ export type { InferenceEntry }
 // 진짜 줄(DB)의 AAS: 짝에 저장된 AAS 의 모델 쪽 환경 + 그 짝의 AAS 판 이름. null 이면 짝 · AAS 가 없는 모델.
 export type RealAas = { env: AasEnvironment; versionLabel: string | null } | null
 
+// 진짜 줄이 실제로 쓰는 값(엔진 입력 계약 · 고친 도구 · 지표). metrics 는 비율 그대로(0 ~ 1).
+export type RealValues = { io: EngineIo; framework: SupportedFramework; metrics: Record<string, number>; metricsFromAas: boolean }
+
 // dataset · aas: 진짜 줄(`reg-…`)일 때 부르는 쪽이 준다. aas 가 undefined 면 견본 줄이다(견본 데이터셋 · 지어낸 AAS).
 export function ModelDetail({
   model,
@@ -215,8 +191,11 @@ export function ModelDetail({
   registered,
   selectedVersion,
   trainModelId,
+  values,
 }: {
   model: Model
+  // 진짜 줄일 때만. 없으면 견본 줄이라 9월 판 값을 그대로 보인다
+  values?: RealValues
   // 「이 모델로 학습」 이 미리 고를 주소 번호(reg-N). 없으면 model.id
   trainModelId?: string
   inference: InferenceEntry
@@ -250,7 +229,7 @@ export function ModelDetail({
   const lastUpdated = lineage[lineage.length - 1]?.createdAt ?? model.versions?.[0]?.date ?? "—"
 
   // Dimension tables derived from the model's declared shapes.
-  const inputDimMeanings = ["Batch", "Channel", "Height", "Width"]
+  const inputDimMeanings = ["묶음 크기", "채널", "높이", "너비"]
   const inputDimRows = parseShape(inputShape).map((size, i) => ({
     dim: i + 1,
     size,
@@ -269,12 +248,22 @@ export function ModelDetail({
     { icon: TrendingUp, label: "기대 효과", value: model.expectedEffect },
   ]
 
-  const perfMetrics = [
-    { label: "Accuracy", value: model.accuracy },
-    { label: "Precision", value: model.precision },
-    { label: "Recall", value: model.recall },
-    { label: "F1 Score", value: model.f1 },
-  ]
+  // 진짜 줄은 그 과제의 지표만. 견본 줄은 9월 판의 네 칸(값은 % 라 비율로 되돌린다)
+  const perfRows = values
+    ? performanceRows(model.task, values.metrics)
+    : performanceRows("Classification", {
+        accuracy: model.accuracy / 100,
+        precision: model.precision / 100,
+        recall: model.recall / 100,
+        f1: model.f1 / 100,
+      })
+  const frameworkText = values ? values.framework.text : model.framework
+  const language = values && model.programLanguage !== "—" ? model.programLanguage : "Python"
+  const outputRows =
+    values?.io.kind === "ready" && values.io.outputs.length
+      ? values.io.outputs.map((o) => ({ name: o.name, shape: "—", description: o.meaning }))
+      : model.outputs.map((o) => ({ name: o.name, shape: o.shape, description: o.description }))
+  const outputNames = values?.io.kind === "ready" ? values.io.outputs.map((o) => o.name) : model.outputItems
 
   // Task-appropriate headline metric shown in the header.
   const seed = hashString(model.id)
@@ -431,10 +420,10 @@ export function ModelDetail({
                 <div className="flex min-h-[280px] flex-col rounded-3xl border border-border bg-card p-6 md:p-8">
                   <SectionTitle icon={TrendingUp}>학습 성능</SectionTitle>
 
-                  <div className="mt-5 grid flex-1 grid-cols-2 grid-rows-2">
-                    {perfMetrics.map((m, index) => (
+                  <div className="mt-5 grid flex-1 auto-rows-fr grid-cols-2" data-testid="performance">
+                    {perfRows.map((m, index) => (
                       <div
-                        key={m.label}
+                        key={m.name}
                         className={cn(
                           "flex flex-col justify-center px-6 py-4",
                           index % 2 === 1 && "border-l border-border",
@@ -446,11 +435,13 @@ export function ModelDetail({
                         </span>
 
                         <span className="mt-2 text-2xl font-semibold tabular-nums text-primary">
-                          {metricText(model, m.value)}
+                          {m.text}
                         </span>
                       </div>
                     ))}
+                    {perfRows.length === 0 && <p className="col-span-2 text-sm text-muted-foreground">{NO_METRIC}</p>}
                   </div>
+                  <MetricsSource fromAas={values?.metricsFromAas ?? false} />
                 </div>
               </div>
 
@@ -499,7 +490,7 @@ export function ModelDetail({
                         <div className="flex flex-col gap-1 px-4">
                           <span className="text-xs text-muted-foreground">라벨 수</span>
                           <span className="text-sm font-semibold tabular-nums">
-                            {dataset.classCount}종
+                            {real && dataset.classCount === 0 ? "—" : `${dataset.classCount}종`}
                           </span>
                         </div>
 
@@ -544,7 +535,7 @@ export function ModelDetail({
                       </span>
 
                       <div className="flex flex-col gap-1">
-                        <span className="text-sm font-medium">Python</span>
+                        <span className="text-sm font-medium">{language}</span>
                         <span className="text-xs text-muted-foreground">
                           프로그래밍 언어
                         </span>
@@ -557,8 +548,9 @@ export function ModelDetail({
                       </span>
 
                       <div className="flex flex-col gap-1">
-                        <span className="text-sm font-medium">{model.framework}</span>
+                        <span className="text-sm font-medium" data-testid="supported-framework">{frameworkText}</span>
                         <span className="text-xs text-muted-foreground">프레임워크</span>
+                        {values && <FrameworkSource framework={values.framework} />}
                       </div>
                     </div>
 
@@ -572,7 +564,7 @@ export function ModelDetail({
                           className="max-w-64 truncate whitespace-nowrap text-xs font-medium"
                           title={hardware}
                         >
-                          {hardware}
+                          {hardware || "—"}
                         </span>
                         <span className="text-xs text-muted-foreground">하드웨어</span>
                       </div>
@@ -666,8 +658,8 @@ export function ModelDetail({
               {/* Summary Bar */}
               <div className="grid grid-cols-2 border-b border-border md:grid-cols-4">
                 {[
-                  { icon: Target, label: "Task", value: model.task },
-                  { icon: Boxes, label: "프레임워크", value: model.framework },
+                  { icon: Target, label: "모델 유형", value: taskWord(model.task) },
+                  { icon: Boxes, label: "프레임워크", value: frameworkText },
                   { icon: Code2, label: "언어", value: model.programLanguage },
                   { icon: History, label: "버전", value: model.version },
                 ].map((item) => (
@@ -698,7 +690,7 @@ export function ModelDetail({
                     </div>
 
                     <div className="mt-6">
-                      <DimensionTable rows={inputDimRows} />
+                      {values ? <EngineInputTable io={values.io} /> : <DimensionTable rows={inputDimRows} />}
                     </div>
                   </div>
 
@@ -708,29 +700,12 @@ export function ModelDetail({
                     <SectionTitle icon={ArrowUpFromLine}>출력 정보</SectionTitle>
 
                     <div className="mt-5 flex flex-col divide-y divide-border/60">
-                      <SpecRow label="출력 형태" value={model.outputFormat} />
-                      <SpecRow label="출력 항목" value={model.outputItems.join(" / ")} />
+                      <SpecRow label="출력 형태" value={model.outputFormat || "—"} />
+                      <SpecRow label="출력 항목" value={outputNames.join(" / ") || "—"} />
                     </div>
 
-                    <div className="mt-6 overflow-hidden rounded-xl border border-border">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
-                            <th className="px-3 py-2 font-medium">항목</th>
-                            <th className="px-3 py-2 font-medium">차원</th>
-                            <th className="px-3 py-2 font-medium">결과</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {model.outputs.map((output) => (
-                            <tr key={output.name} className="border-b border-border/60 last:border-0">
-                              <td className="px-3 py-2 font-mono text-xs font-medium">{output.name}</td>
-                              <td className="px-3 py-2 font-mono text-xs">{output.shape}</td>
-                              <td className="px-3 py-2 text-muted-foreground">{output.description}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                    <div className="mt-6">
+                      <OutputTable rows={outputRows} />
                     </div>
                   </div>
                 </div>
@@ -743,46 +718,27 @@ export function ModelDetail({
                 <div className="flex flex-col gap-5 p-6 md:p-8">
                   <SectionTitle icon={TrendingUp}>학습 결과 상세</SectionTitle>
 
-                  <div className="grid grid-cols-1 gap-3">
-                    {[
-                      {
-                        label: "Accuracy",
-                        value: model.accuracy,
-                        description: "전체 예측 중 실제 정답과 일치한 비율입니다.",
-                      },
-                      {
-                        label: "Precision",
-                        value: model.precision,
-                        description: "모델이 결함이라고 판단한 결과 중 실제 결함인 비율입니다.",
-                      },
-                      {
-                        label: "Recall",
-                        value: model.recall,
-                        description: "실제 결함 중 모델이 놓치지 않고 찾아낸 비율입니다.",
-                      },
-                      {
-                        label: "F1 Score",
-                        value: model.f1,
-                        description: "Precision과 Recall의 균형을 함께 보여주는 종합 지표입니다.",
-                      },
-                    ].map((metric) => (
+                  <div className="grid grid-cols-1 gap-3" data-testid="performance-detail">
+                    {perfRows.map((metric) => (
                       <div
-                        key={metric.label}
+                        key={metric.name}
                         className="flex items-center justify-between gap-6 rounded-xl border border-border p-4"
                       >
                         <div className="flex flex-col gap-1">
                           <span className="text-sm font-semibold">{metric.label}</span>
                           <span className="text-xs leading-relaxed text-muted-foreground">
-                            {metric.description}
+                            {metric.hint}
                           </span>
                         </div>
 
                         <div className="shrink-0 text-2xl font-semibold tabular-nums text-primary">
-                          {metricText(model, metric.value)}
+                          {metric.text}
                         </div>
                       </div>
                     ))}
+                    {perfRows.length === 0 && <p className="text-sm text-muted-foreground">{NO_METRIC}</p>}
                   </div>
+                  <MetricsSource fromAas={values?.metricsFromAas ?? false} />
                 </div>
 
                 <div className="flex flex-col gap-5 border-t border-border p-6 md:p-8 lg:border-l lg:border-t-0">

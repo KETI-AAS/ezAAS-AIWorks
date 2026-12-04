@@ -4,10 +4,12 @@ import Link from "next/link"
 
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
-import { getTaskThumbnail, metricText, type Model } from "@/lib/registry-data"
+import { getTaskThumbnail, NO_METRIC, type Model } from "@/lib/registry-data"
+import { headlineOf } from "@/lib/registry/detail-view"
 import { modelEntryHref } from "@/lib/registry/model-links"
 
 export function LinkedModelCard({ model }: { model: Model }) {
+  const headline = headlineOf(model)
   return (
     <Link
       href={modelEntryHref(model.id)}
@@ -26,7 +28,7 @@ export function LinkedModelCard({ model }: { model: Model }) {
         <span className="truncate font-medium text-foreground">{model.name}</span>
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
           <Target className="size-3.5 text-primary" />
-          정확도 {metricText(model, model.accuracy)}
+          {headline ? `${headline.label} ${headline.text}` : `성능 ${NO_METRIC}`}
         </span>
       </div>
       <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />

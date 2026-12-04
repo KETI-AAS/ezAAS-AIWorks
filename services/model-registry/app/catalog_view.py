@@ -60,8 +60,12 @@ def _test_metrics_of(text: Any) -> dict[str, float]:
     return out
 
 
-def metrics_of(training_results: Any) -> dict[str, float]:
-    """판의 성능 값. 숫자 칸(판 만들 때 학습이 쓴 것)과 HoldoutMetrics(글자 숫자)에서 건수를 뺀 것, 그리고 엔진의 TrainingResult 한 줄 글의 test 값. 없으면 빈 칸."""
+# 명판 TrainingResults/RegressionMetrics 의 칸 이름(대소문자 · 기호 무시) → 응답 이름
+_NAMEPLATE_REGRESSION = {"rmse": "rmse", "mae": "mae", "mape": "mape", "r2": "r2", "r2score": "r2", "rsquared": "r2"}
+
+
+def _measured_metrics(training_results: Any) -> dict[str, float]:
+    """숫자 칸(판 만들 때 학습이 쓴 것)과 HoldoutMetrics(글자 숫자)에서 건수를 뺀 것, 그리고 엔진의 TrainingResult 한 줄 글의 test 값."""
     tr = _dict(training_results)
     out: dict[str, float] = {}
     for src in (tr, _dict(tr.get("HoldoutMetrics")), _test_metrics_of(tr.get("TrainingResult"))):
@@ -70,6 +74,31 @@ def metrics_of(training_results: Any) -> dict[str, float]:
             if x is not None and key.lower() not in _COUNT_METRICS:
                 out.setdefault(key, x)
     return out
+
+
+def _nameplate_metrics(training_results: Any) -> dict[str, float]:
+    """명판이 적은 회귀 지표(우리가 잰 값이 아니다). 숫자 아닌 값은 버린다. mape 는 「1.25%」 처럼 % 로 적힌 것만 받는다(단위를 짐작하지 않는다 · 값은 % 단위)."""
+    out: dict[str, float] = {}
+    for key, raw in _dict(_dict(training_results).get("RegressionMetrics")).items():
+        name = _NAMEPLATE_REGRESSION.get(re.sub(r"[^a-z0-9]", "", str(key).lower()))
+        if name == "mape":
+            text = raw.strip() if isinstance(raw, str) else ""
+            x = _num(text[:-1]) if text.endswith("%") else None
+        else:
+            x = _num(raw) if name else None
+        if x is not None:
+            out.setdefault(name, x)
+    return out
+
+
+def metrics_of(training_results: Any) -> dict[str, float]:
+    """판의 성능 값. 잰 값(학습이 남긴 것)이 있으면 그것만, 하나도 없으면 명판의 RegressionMetrics(둘을 섞지 않는다). 없으면 빈 칸."""
+    return _measured_metrics(training_results) or _nameplate_metrics(training_results)
+
+
+def metrics_source(training_results: Any) -> str | None:
+    """metrics_of 의 값이 명판에서 온 것이면 "aas"(화면이 출처 줄을 붙인다). 아니면 None."""
+    return "aas" if not _measured_metrics(training_results) and _nameplate_metrics(training_results) else None
 
 
 def _library_name(kind_of_learning: dict) -> str | None:
@@ -140,7 +169,7 @@ def model_item(r: dict) -> dict[str, Any]:
         "algorithm": _first_str(kol.get("Algorithm"), first_kol.get("Algorithm")),
         "file_extension": _first_str(_detail(details, "file_extension"), _detail(first_details, "file_extension")),
         "program_language": _first_str(_detail(details, "program_language"), _detail(first_details, "program_language")),
-        "metrics": metrics_of(r["training_results"]), "input_features": feature_names(r["inputs"]),
+        "metrics": metrics_of(r["training_results"]), "metrics_source": metrics_source(r["training_results"]), "input_features": feature_names(r["inputs"]),
         "output_notes": output_notes(r["outputs"]) or output_notes(r.get("first_outputs")),
         "dataset": {"ai_dataset_id": r["ai_dataset_id"], "name": r["dataset_name"]} if r["ai_dataset_id"] is not None else None,
         "pair": ({"aas_composition_id": r["aas_composition_id"], "aas_identifier": r["aas_identifier"],

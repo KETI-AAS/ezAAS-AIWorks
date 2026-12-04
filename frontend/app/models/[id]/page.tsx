@@ -7,6 +7,8 @@ import { CatalogDetailNotice, RealRowNote } from "@/components/registry/catalog-
 import { inferenceEntryFor } from "@/lib/inference/readiness"
 import { aasEnvironmentFor, modelAtVersion, toAasEnvironment, toDataset } from "@/lib/registry/catalog-adapter"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
+import { engineIoOf, supportedFramework } from "@/lib/registry/detail-view"
+import { loadContract } from "@/lib/inference/contract-source"
 import { getCatalogDataset, getCatalogModel } from "@/lib/registry/catalog"
 
 // 연결 값(DE_BINDINGS)과 AAS 계약을 요청 때 읽는다. 빌드 때 고정하면 안 된다.
@@ -44,12 +46,13 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
   const d = r.data
   const ds = d.dataset ? await getCatalogDataset(d.dataset.ai_dataset_id) : null
   const env = aasEnvironmentFor("model", toAasEnvironment(d.environment))
-  const inference = await inferenceEntryFor(id)
+  // 입력 칸은 명판이 아니라 고른 버전의 엔진 입력 계약에서 읽는다
+  const [inference, contract] = await Promise.all([inferenceEntryFor(id), loadContract(versionId)])
   const { model, selected } = modelAtVersion(d, versionId)
   return (
     <>
       <RealRowNote>
-        등록소에 있는 값입니다. 등록 때 받지 않은 항목(개요 · 지원 환경 · 학습 결과 그래프 · 산업 · 내려받기 수 등)은 「—」 · 「수치 없음」 으로 표시합니다.
+        등록소에 있는 값입니다. 등록 때 받지 않은 항목(개요 · 적용 분야 · 학습 결과 그래프 · 산업 · 내려받기 수 등)은 「—」 · 「수치 없음」 으로 표시합니다.
         {d.environment_omitted === "too_large" ? " AAS 용량이 커서 표시하지 않습니다." : ""}
       </RealRowNote>
       <ModelDetail
@@ -60,6 +63,12 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
         aas={env ? { env, versionLabel: d.pair?.aas_version_label ?? null } : null}
         selectedVersion={selected}
         registered={{ versionId: d.first_version_id, overrides: d.overrides }}
+        values={{
+          io: engineIoOf(contract),
+          framework: supportedFramework(d.framework, d.overrides),
+          metrics: d.metrics,
+          metricsFromAas: d.metrics_source === "aas",
+        }}
       />
     </>
   )

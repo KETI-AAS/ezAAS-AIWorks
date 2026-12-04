@@ -60,12 +60,20 @@ export const METRIC_NAME_TABLE: Record<string, MetricName> = {
 
 export const METRIC_ORDER: readonly string[] = Object.keys(METRIC_NAME_TABLE)
 
+// 엔진 학습 지표 일곱 밖의 이름 — 명판(AAS)이 적은 값을 상세 화면이 보일 때 쓴다. 비교 표(METRIC_ORDER)에는 들어가지 않는다.
+export const NAMEPLATE_METRIC_TABLE: Record<string, MetricName> = {
+  precision: { label: "정밀도", better: "높을수록", hint: "그 분류라고 답한 것 가운데 실제로 맞은 몫입니다. 0 ~ 1." },
+  recall: { label: "재현율", better: "높을수록", hint: "실제 그 분류인 것 가운데 놓치지 않고 찾아낸 몫입니다. 0 ~ 1." },
+  mape: { label: "평균 절대 백분율 오차", better: "낮을수록", hint: "실제 값에 견주어 몇 퍼센트 틀렸는지의 평균입니다." },
+}
+
 // 0 ~ 1 눈금 지표인가. 화면이 비교 막대를 쓸지 정할 때 쓴다.
 const RATIO_METRICS: ReadonlySet<string> = new Set(["accuracy", "f1", "roc_auc", "f1_macro"])
 export const isRatioMetric = (name: string): boolean => RATIO_METRICS.has(name)
 
 export function metricName(name: string): MetricName {
-  return Object.hasOwn(METRIC_NAME_TABLE, name) ? METRIC_NAME_TABLE[name] : UNKNOWN_METRIC
+  if (Object.hasOwn(METRIC_NAME_TABLE, name)) return METRIC_NAME_TABLE[name]
+  return Object.hasOwn(NAMEPLATE_METRIC_TABLE, name) ? NAMEPLATE_METRIC_TABLE[name] : UNKNOWN_METRIC
 }
 
 const PROBLEM_NAMES: Record<string, string> = {

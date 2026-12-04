@@ -260,3 +260,25 @@ def test_시간_초과가_아닌_연결_오류는_다시_붙지_않는다(monkey
     with pytest.raises(RegistrationError) as got:
         db_catalog.list_models("postgresql://x", 5)
     assert got.value.status == 503 and len(calls) == 1
+
+
+def test_명판_회귀_묶음을_읽고_출처를_aas_로_적는다():
+    tr = {"RegressionMetrics": {"MAPE": "1.25%", "RMSE": "0.0421", "MAE": "0.0312", "R2": "0.91"}}
+    assert cv.metrics_of(tr) == {"mape": 1.25, "rmse": 0.0421, "mae": 0.0312, "r2": 0.91}
+    assert cv.metrics_source(tr) == "aas"
+
+
+def test_명판_회귀_묶음이_없으면_빈_칸이고_출처도_없다():
+    for tr in ({}, None, {"RegressionMetrics": {}}, {"RegressionMetrics": "없음"}, {"ClassificationMetrics": {"Accuracy": "0.9"}}):
+        assert cv.metrics_of(tr) == {} and cv.metrics_source(tr) is None
+
+
+def test_명판_회귀_묶음의_숫자_아닌_값과_단위_모를_mape_는_버린다():
+    tr = {"RegressionMetrics": {"RMSE": "N/A", "MAE": "", "MAPE": "1.25", "R2": True, "Other": "3"}}
+    assert cv.metrics_of(tr) == {} and cv.metrics_source(tr) is None
+
+
+def test_잰_값이_있으면_명판_묶음을_섞지_않는다():
+    tr = {"accuracy": 0.991, "roc_auc": "0.9799", "RegressionMetrics": {"RMSE": "0.5"}}
+    assert cv.metrics_of(tr) == {"accuracy": 0.991, "roc_auc": 0.9799}
+    assert cv.metrics_source(tr) is None
