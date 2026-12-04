@@ -13,6 +13,8 @@ from .errors import RegistrationError
 
 HEADER_MAX_CHARS = 8192
 MODALITIES = ("tabular", "image", "audio")  # 엔진 낱말. text 는 엔진이 받지 않는다
+# 어긋남 고침(overrides)에서 사람이 고르는 도구(프레임워크) 낱말 — 엔진 env_profile 의 CHECK 집합(deployengine 0197)과 같다. 화면 목록(frontend/lib/register/inference-fields.ts)과 글자까지 맞춘다.
+AI_FRAMEWORKS = ("sklearn", "catboost", "xgboost", "lightgbm", "onnx", "pytorch", "tensorflow", "keras")
 SOURCES = ("aas", "screen")
 NAME_MAX_CHARS = 200  # output_target
 DIMENSION_NAME_MAX_CHARS = 128  # 엔진 계약의 출력 이름 상한

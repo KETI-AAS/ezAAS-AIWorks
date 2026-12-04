@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 
 import { conflictText } from "@/lib/de/conflict-text"
 
-import { buildSaveBody, parseOverrides, planConflicts, sourceLine, type Draft } from "./conflict-fix"
+import { buildSaveBody, checkDraft, parseOverrides, planConflicts, sourceLine, type Draft } from "./conflict-fix"
 
 const CONFLICTS = {
   output_target: { target: "Torque", source: "aas", answer_keys: ["label"] },
@@ -21,8 +21,9 @@ test("어긋남이 있는 칸만 열리고 칸 대응은 서비스와 같다 —
     ["outputs", "output_names"],
     ["class_labels", "output_labels"],
     ["modality", "modality"],
+    ["ai_framework", "ai_framework"], // 도구 칸은 0197 부터 고칠 수 있다
   ])
-  expect(p.locked.map((l) => l.conflictKey)).toEqual(["ai_framework", "python_version"])
+  expect(p.locked.map((l) => l.conflictKey)).toEqual(["python_version"])
   expect(p.locked.every((l) => l.reason.includes("고"))).toBe(true)
   expect(plan(null)).toEqual({ fix: [], locked: [] }) // 어긋남이 없으면 열리는 칸이 없다
   expect(plan({ output_dimensions: { declared: ["x"] }, output_names: { declared: ["y"] } }).fix).toHaveLength(1)
@@ -93,4 +94,32 @@ test("저장된 고침을 안전하게 읽고 출처 줄에 AAS 값 · 고친 �
   expect(sourceLine(saved.find((s) => s.field === "outputs")!)).toContain("AAS 값은 Torque")
   expect(parseOverrides(null)).toEqual([])
   expect(sourceLine({ field: "modality", value: "x", aasValue: null, conflict: "", actor: null, at: "나쁜 시각" })).toBe("직접 고침 · AAS 값은 —")
+})
+
+test("도구 칸: 244 꼴 판정(AAS 는 scikit-learn 1.7, 실제 파일은 catboost)은 고칠 칸 하나로 열리고 실제 도구로 미리 채운다", () => {
+  const p = plan({ ai_framework: { aas: "scikit-learn 1.7", file: "catboost", chosen: "file" } })
+  expect(p.locked).toEqual([])
+  expect(p.fix).toHaveLength(1)
+  const [item] = p.fix
+  expect([item.field, item.label, item.aasText, item.actualText]).toEqual(["ai_framework", "도구", "scikit-learn 1.7", "catboost"])
+  expect(item.initial).toEqual({ field: "ai_framework", value: "catboost" })
+  expect(buildSaveBody({ ai_framework: item.initial }).body).toEqual({ fields: { ai_framework: "catboost" } })
+  // 엔진이 여덟 낱말 밖의 값을 주면 미리 채우지 않고 사람이 고른다
+  expect(plan({ ai_framework: { aas: "torch", file: "Torch 2", chosen: "file" } }).fix[0].initial).toEqual({ field: "ai_framework", value: "" })
+})
+
+test("도구 칸 검사: 여덟 낱말과 글자까지 같아야 하고(대소문자 · 앞뒤 공백 · 별칭은 거절) 비어 있으면 저장에서 뺀다", () => {
+  const check = (value: string) => checkDraft({ field: "ai_framework", value })
+  expect(check("catboost")).toEqual({ ok: true, value: "catboost" })
+  expect(check("")).toEqual({ ok: "empty" })
+  for (const bad of ["CatBoost", " catboost", "torch"]) expect(check(bad)).toEqual({ ok: false, reason: "도구를 골라 주세요." })
+  expect(buildSaveBody({ ai_framework: { field: "ai_framework", value: "" } }).body).toBeNull()
+})
+
+test("도구 칸 저장된 고침도 출처 줄로 읽는다", () => {
+  const saved = parseOverrides({
+    ai_framework: { value: "catboost", source: "user", aas_value: "scikit-learn 1.7", conflict: "ai_framework", actor: 7, at: "2026-12-04T12:00:00+00:00" },
+  })
+  expect(saved).toEqual([{ field: "ai_framework", value: "catboost", aasValue: "scikit-learn 1.7", conflict: "ai_framework", actor: 7, at: "2026-12-04T12:00:00+00:00" }])
+  expect(sourceLine(saved[0])).toMatch(/^직접 고침 · AAS 값은 scikit-learn 1.7 · 사용자 7 · \d\d-\d\d \d\d:\d\d$/)
 })

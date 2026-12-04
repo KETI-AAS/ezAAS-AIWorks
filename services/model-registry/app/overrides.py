@@ -1,7 +1,7 @@
 # 엔진이 어긋남을 찾은 칸만 사람이 고쳐 적는 순서(0152). FastAPI · psycopg · httpx 를 모른다 — 부를 것은 인자로 받는다.
 # 순서: 판 있나 → 주인인가 → 엔진 판정(real)의 어긋남 읽기 → 받은 칸이 어긋남에 있나 → 값 검사 → 쓰기.
 # 저장 꼴: details._registry.overrides.<칸> = {value, source:"user", aas_value, conflict, actor, at} — AAS 원본 · 기존 _registry 값은 안 바뀐다.
-# 칸 이름 · 어긋남 키 · 값 꼴은 엔진 짝 카드(deployengine 0153)와 글자까지 같다. 오류 글에는 사람이 넣은 값을 싣지 않는다(칸 이름만).
+# 칸 이름 · 어긋남 키 · 값 꼴은 엔진 짝 카드(deployengine 0153 · 도구 칸은 0197)와 글자까지 같다. 오류 글에는 사람이 넣은 값을 싣지 않는다(칸 이름만).
 import logging
 import re
 from collections.abc import Callable
@@ -9,16 +9,17 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .errors import RegistrationError
-from .inference_fields import DIMENSION_NAME_MAX_CHARS, MODALITIES, _class_values, _dimensions, _name
+from .inference_fields import AI_FRAMEWORKS, DIMENSION_NAME_MAX_CHARS, MODALITIES, _class_values, _dimensions, _name
 
 log = logging.getLogger("model-registry")
 
-# 화면 칸 → 그 칸을 고칠 수 있게 하는 엔진 어긋남 키(앞에 있는 키가 이긴다). 파일 쪽(file_extension · ai_framework · python_version · input_order)은 없다.
+# 화면 칸 → 그 칸을 고칠 수 있게 하는 엔진 어긋남 키(앞에 있는 키가 이긴다). 파일 쪽 중 도구(ai_framework)는 0197 부터 고칠 수 있고, 나머지(file_extension · python_version · input_order)는 없다.
 FIELD_CONFLICTS: dict[str, tuple[str, ...]] = {
     "modality": ("modality",),
     "outputs": ("output_dimensions", "output_names"),
     "output_target": ("output_target",),
     "class_labels": ("output_labels", "class_labels"),
+    "ai_framework": ("ai_framework",),
 }
 MEANING_MAX_CHARS = 200
 SIZE_MAX = 1_000_000
@@ -73,6 +74,11 @@ def check_value(field: str, value: object) -> Any:
     if field == "modality":
         if value not in MODALITIES:
             raise _bad("modality 칸의 값이 올바르지 않다")
+        return value
+    if field == "ai_framework":
+        # 엔진 낱말 여덟 중 하나, 글자 그대로(별칭 · 버전 · 앞뒤 공백 · 대소문자 다름은 모두 거절). 문자열이 아니면(None · 숫자) 거절
+        if not isinstance(value, str) or value not in AI_FRAMEWORKS:
+            raise _bad("ai_framework 칸의 값이 올바르지 않다")
         return value
     if field == "outputs":
         return _outputs(value)
