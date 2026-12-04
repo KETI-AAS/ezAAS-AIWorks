@@ -748,15 +748,15 @@ export function RegisterWorkflow() {
   const hasDataset = !!datasetSm
   const hasModel = !!modelSm
 
-  /* AAS metadata is read-only; author comes from the signed-in capability account. */
-  const capabilityAuthorEmail = "amrc@keti.re.kr"
+  /* AAS metadata is read-only. Hub 에 올린 사람 값은 아직 이 화면으로 오지 않는다 — 지어내지 않고 「—」. */
+  const authorText = "—"
   const dsVal = (f: keyof DatasetForm) => {
-    if (f === "author") return capabilityAuthorEmail
+    if (f === "author") return authorText
     if (f === "version") return dsVersion
     return datasetInput[f]
   }
   const mdVal = (f: keyof ModelForm) => {
-    if (f === "author") return capabilityAuthorEmail
+    if (f === "author") return authorText
     if (f === "version") return mdVersion
     if (f === "framework") return modelMeta.framework || "—"
     return modelInput[f]
@@ -1156,7 +1156,7 @@ export function RegisterWorkflow() {
                     <section className="flex flex-col gap-4">
                       <GroupTitle title="AAS 에서 가져온 정보" />
                       <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-2">
-                        <Field label="작성자"><LockedBox value={capabilityAuthorEmail} /></Field>
+                        <Field label="작성자"><LockedBox value={authorText} /></Field>
                         <Field label="버전"><LockedBox value={dsVersion} /></Field>
                       </div>
                       <AasInfoSections sections={datasetSections} classNameList={datasetClassNames} testId="aas-info-dataset" />
@@ -1231,7 +1231,7 @@ export function RegisterWorkflow() {
                     <section className="flex flex-col gap-4">
                       <GroupTitle title="AAS 에서 가져온 정보" />
                       <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-3">
-                        <Field label="작성자"><LockedBox value={capabilityAuthorEmail} /></Field>
+                        <Field label="작성자"><LockedBox value={authorText} /></Field>
                         <Field label="버전"><LockedBox value={mdVersion} /></Field>
                         <Field label="Framework"><LockedBox value={modelMeta.framework || "—"} /></Field>
                       </div>
