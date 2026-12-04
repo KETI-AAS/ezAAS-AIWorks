@@ -71,6 +71,14 @@ function verdictsOf(g: Omit<Gate, "reason">): Verdicts {
   }
 }
 
+// 직접 입력에서 아직 비어 있는 필수 칸 수(v1 규칙: 필수 칸이 줄마다 다 차야 실행). 칸을 쌓은 모델은 한 건만 받아 첫 줄만 센다.
+// 값 검사(형이 틀림 등)는 여기서 하지 않는다 — 비어 있는지만 본다.
+export function remainingRequired(inputs: InputField[], rows: TextRow[]): number {
+  const need = inputs.filter((f) => f.required && !isFileField(f))
+  const counted = inputs.every(isValueField) ? rows : rows.slice(0, 1)
+  return counted.reduce((n, r) => n + need.filter((f) => (r[f.name] ?? "").trim() === "").length, 0)
+}
+
 // 실행 단추를 끄는 까닭 한 줄. 순서가 곧 우선순위다(위에서부터 처음 맞는 것).
 function disabledReason(a: GateArgs, g: Omit<Gate, "reason">): string | null {
   const v = verdictsOf(g)
@@ -79,6 +87,8 @@ function disabledReason(a: GateArgs, g: Omit<Gate, "reason">): string | null {
   if (!a.connected) return "AI 엔진에 연결되지 않은 모델입니다."
   if (g.plan.kind === "blocked") return g.plan.reason
   if (csvMissing) return csvMissing
+  const left = a.tab === "table" && g.plan.kind === "none" ? remainingRequired(a.inputs, a.rows) : 0
+  if (left > 0) return `입력 칸을 모두 채우면 추론할 수 있습니다 — 남은 칸 ${left}`
   if (filledOthers.length > 0) return `AI 엔진은 지금 파일 하나만 받아서 ${filledOthers.join(", ")} 값은 보낼 수 없습니다. 비워 주세요.`
   if (v.formatBad) return "고른 파일의 형식이 맞지 않아 실행할 수 없습니다."
   if (v.fileTooLarge !== null && g.chosen) return `고른 파일이 ${formatBytes(g.chosen.size)} 로 큰 추론 상한 ${formatBytes(v.fileTooLarge)} 을 넘어 보낼 수 없습니다.`

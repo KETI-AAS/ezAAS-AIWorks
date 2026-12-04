@@ -75,7 +75,12 @@ export function ServingStatus({
       </span>
       <div>
         <p className="text-sm font-medium">{title}</p>
-        {sub ? <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p> : null}
+        {sub ? (
+          // 엔진이 준 이름(프레임워크 · 알고리즘)은 자료라서 고정폭으로 둔다.
+          <p className={"mt-0.5 text-xs text-muted-foreground" + (sub === detail ? " font-mono" : "")} data-testid={sub === detail ? "engine-line" : undefined}>
+            {sub}
+          </p>
+        ) : null}
       </div>
     </div>
   )

@@ -16,9 +16,10 @@ import { cn } from "@/lib/utils"
 
 // 직접 입력 표에 그리는 줄 수의 끝. 더 많은 줄은 CSV 로 받는다.
 export const MAX_RENDERED_ROWS = 100
-const COL_WIDTH = 148
-const NUM_WIDTH = 68
-const DEL_WIDTH = 40
+// 칸 너비: 1280 폭에서도 칸 다섯이 가로 끌기 없이 들어가게 잡았다(곁칸 240 · 카드 안 표 상자 약 660). 칸이 더 많으면 표 안에서 끈다.
+const COL_WIDTH = 110
+const NUM_WIDTH = 60
+const DEL_WIDTH = 36
 
 type Props = {
   contract: InferenceContract
@@ -136,7 +137,7 @@ function TableInput({ contract, rows, onRowsChange, onUseCsv, errors, notices, d
       <div className="max-h-[26rem] max-w-full overflow-auto rounded-xl border border-border">
         <table
           className="border-collapse text-sm"
-          style={{ width: tableWidth, tableLayout: "fixed" }}
+          style={{ width: "100%", minWidth: tableWidth, tableLayout: "fixed" }}
           data-testid="input-table"
         >
           <colgroup>

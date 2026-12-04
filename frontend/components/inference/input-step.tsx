@@ -244,7 +244,7 @@ export function InputStep(p: Props) {
     <Card className="overflow-hidden" data-testid="input-card">
       <Band datasetName={p.datasetName ?? null} progress={progressOf(p)} />
       <CardContent className="flex flex-col gap-6 py-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_240px]">
           <div className="min-w-0">
             <InputBody modelId={p.modelId} contract={p.contract} input={p.input} gate={p.gate} busy={p.busy} sampleRows={p.sampleRows} />
           </div>
