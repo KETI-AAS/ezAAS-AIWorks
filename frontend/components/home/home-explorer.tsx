@@ -114,24 +114,27 @@ export function HomeExplorer({
         {counts && <HomeStats counts={counts} />}
       </section>
 
-      {(groups.length > 0 || searching) && (
-        <HomeFilters groups={groups} selected={selected} summary={summary} onToggle={toggle} onReset={reset} />
-      )}
-
-      <section className="flex flex-col gap-4" id="results">
-        <h2 className="text-lg font-semibold">{searching ? "검색 결과" : "최근 등록한 모델"}</h2>
-        {searching && foundModels.length + foundDatasets.length > 0 ? (
-          <HomeSearchResults models={foundModels} datasets={foundDatasets} />
-        ) : unreadModels || (searching && unreadDatasets) ? (
-          <p className="text-sm text-muted-foreground" data-testid="home-unread">목록을 불러오지 못했습니다.</p>
-        ) : searching ? (
-          <HomeNothingFound />
-        ) : recent.length > 0 ? (
-          <RecentModels lines={recent} />
-        ) : (
-          <HomeNoModels />
+      {/* 「찾아보기」 가 내려가는 자리는 9월 판처럼 필터 줄 머리다 */}
+      <div className="flex flex-col gap-8" id="results">
+        {(groups.length > 0 || searching) && (
+          <HomeFilters groups={groups} selected={selected} summary={summary} onToggle={toggle} onReset={reset} />
         )}
-      </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold">{searching ? "검색 결과" : "최근 등록한 모델"}</h2>
+          {searching && foundModels.length + foundDatasets.length > 0 ? (
+            <HomeSearchResults models={foundModels} datasets={foundDatasets} />
+          ) : unreadModels || (searching && unreadDatasets) ? (
+            <p className="text-sm text-muted-foreground" data-testid="home-unread">목록을 불러오지 못했습니다.</p>
+          ) : searching ? (
+            <HomeNothingFound />
+          ) : recent.length > 0 ? (
+            <RecentModels lines={recent} />
+          ) : (
+            <HomeNoModels />
+          )}
+        </section>
+      </div>
     </div>
   )
 }

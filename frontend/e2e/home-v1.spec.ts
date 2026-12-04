@@ -44,7 +44,7 @@ for (const width of [1440, 1280, 390] as const) {
     await expect(filters.getByRole("button", { name: "산업 분야", exact: true })).toHaveCount(0)
     // 위에서부터 찾기 칸 → 타일 → 필터 → 결과
     const tops = await Promise.all(
-      [page.getByRole("search"), page.getByTestId("home-stats"), filters, page.locator("#results")].map(async (l) => (await l.boundingBox())!.y),
+      [page.getByRole("search"), page.getByTestId("home-stats"), filters, page.getByRole("heading", { level: 2 })].map(async (l) => (await l.boundingBox())!.y),
     )
     expect(tops).toEqual([...tops].sort((a, b) => a - b))
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
