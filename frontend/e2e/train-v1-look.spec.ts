@@ -208,6 +208,13 @@ async function mockEngine(page: Page, kind: Kind, phase: { value: "running" | "s
         return r.fulfill(json({ job_id: s.jobId, kind: "train", status: "queued" }, 202))
       }
       if (/\/events$/.test(p)) return r.abort() // 쪽지 흐름을 끊어 3초 간격 다시 읽기로 간다
+      if (/\/logs$/.test(p)) {
+        // 프로그램 출력 줄(지어낸 견본): CatBoost 손실 줄 · 진행 줄 · 빈칸 없는 긴 줄. 이어 읽기는 after 로 거른다.
+        const after = Number(new URL(req.url()).searchParams.get("after") ?? 0)
+        const texts = ["0:	learn: 0.0900000	test: 0.0910000	total: 52ms	remaining: 26s", "단계 180/500 · 체크포인트 180", `Warning: ${"very_long_token_without_spaces_".repeat(8)}end`]
+        const lines = texts.map((text, i) => ({ seq: i + 1, at: "2026-12-04T01:00:00Z", attempt: 1, origin: "container", text })).filter((l) => l.seq > after)
+        return r.fulfill(json({ lines, next_after: 3, more: false, finished: phase.value === "succeeded", truncated: false, dropped_lines: 0, expired: false }))
+      }
       const rep = /\/train-runs\/(\d+)\/report$/.exec(p)
       if (rep) {
         const id = Number(rep[1])
@@ -292,7 +299,8 @@ async function latinWords(page: Page): Promise<string[]> {
     const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT)
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement
-      if (el === null || el.closest("code") || !el.checkVisibility() || getComputedStyle(el).clipPath.includes("inset(50%)")) continue // 화면 낭독용 숨은 글 제외
+      // 프로그램 출력 줄 본문은 학습 프로그램의 원문이라 보지 않는다(칸 이름 · 안내 글은 본다).
+      if (el === null || el.closest('code, [data-testid="train-output-lines"]') || !el.checkVisibility() || getComputedStyle(el).clipPath.includes("inset(50%)")) continue // 화면 낭독용 숨은 글 제외
       const t = (n.textContent ?? "").trim()
       if (t !== "") out.push({ t, where: whereOf(el) })
     }
@@ -372,6 +380,11 @@ for (const width of WIDTHS) {
       await expect(page.getByTestId("train-state")).toBeVisible()
       expect(posted.body).toMatchObject({ ai_model_version_id: s.version, aas_composition_id: s.composition, ai_ready_dataset_id: s.datasetId, problem_type: s.problem, target_name: s.target.name })
       await expect(page.getByTestId("train-step-6")).toBeVisible()
+      // 프로그램 출력 칸: 줄이 보이고, 빈칸 없는 긴 줄이 칸도 화면도 밀지 않는다.
+      await expect(page.getByTestId("train-output-line")).toHaveCount(3)
+      expect(await page.getByTestId("train-output-lines").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+      await page.getByTestId("train-output").screenshot({ path: path.join(SHOT_DIR, `${width}-6단계-출력-${kind}.png`) })
       await snap(page, width, kind, "6단계-진행", findings, outside, scans)
 
       // 끝나면 7단계

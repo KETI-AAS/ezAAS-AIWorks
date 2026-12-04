@@ -3,7 +3,7 @@
 import { useState, type MouseEvent } from "react"
 
 import { getTrainRunReport, trainRunModelFileUrl, type TrainRunReport } from "@/lib/de/client"
-import { downloadView, valueText } from "@/lib/training/report-view"
+import { downloadView, foundByText, valueText } from "@/lib/training/report-view"
 
 // 모델 파일 내려받기. 7단계 결과 · 다시 보기 화면(train-result-panel)이 함께 쓴다.
 export function Download({ jobId, report, below }: { jobId: number; report: TrainRunReport; below: boolean }) {
@@ -76,7 +76,7 @@ export function Download({ jobId, report, below }: { jobId: number; report: Trai
         )}
       </div>
       <p className="text-muted-foreground">
-        {valueText(f.file_name).text} · {valueText(f.size_bytes).text} 바이트 · 찾은 길 {valueText(f.found_by).text}
+        {valueText(f.file_name).text} · {valueText(f.size_bytes).text} 바이트 · 찾은 길 {foundByText(f.found_by)}
       </p>
       <p className="break-all text-muted-foreground">
         파일 검사 값 <code className="text-xs">{valueText(f.content_hash).text}</code>

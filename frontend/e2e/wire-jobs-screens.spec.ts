@@ -160,9 +160,9 @@ test("학습 잡 화면: 학습 로그에 상태 바뀜 줄이 시각 순으로 
       json: {
         run: { status: "failed" }, recipe: {}, result: null, model_file: null, container: null, log: null,
         events: [
-          { train_run_event_id: 3, from_status: "starting", to_status: "running", reason: "container_started", detail: null, created_at: "2026-11-23T01:00:10Z", train_run_id: 5 },
+          { train_run_event_id: 3, from_status: "starting", to_status: "running", reason: "claimed", detail: { attempt: 1, worker_id: "train-w1" }, created_at: "2026-11-23T01:00:10Z", train_run_id: 5 },
           { train_run_event_id: 2, from_status: "queued", to_status: "starting", reason: null, detail: null, created_at: "2026-11-23T01:00:05Z", train_run_id: 5 },
-          { train_run_event_id: 4, from_status: "running", to_status: "failed", reason: "train.oom", detail: "메모리 부족", created_at: "2026-11-23T01:02:00Z", train_run_id: 5 },
+          { train_run_event_id: 4, from_status: "running", to_status: "failed", reason: "failed", detail: "메모리 부족", created_at: "2026-11-23T01:02:00Z", train_run_id: 5 },
         ],
       },
     }),
@@ -175,8 +175,8 @@ test("학습 잡 화면: 학습 로그에 상태 바뀜 줄이 시각 순으로 
   const lines = log.getByTestId("train-log-lines").locator("li")
   await expect(lines).toHaveCount(3)
   await expect(lines.nth(0)).toContainText("대기 중 → 시작하는 중")
-  await expect(lines.nth(1)).toContainText("시작하는 중 → 실행 중 · container_started")
-  await expect(lines.nth(2)).toContainText("실행 중 → 실패 · train.oom · 메모리 부족")
+  await expect(lines.nth(1)).toContainText("시작하는 중 → 실행 중 · 실행기가 맡음 · 1번째 시도")
+  await expect(lines.nth(2)).toContainText("실행 중 → 실패 · 메모리 부족")
   // 엔진 기록 표(이벤트 묶음)는 그대로 있다.
   await expect(page.getByTestId("report-events")).toBeVisible()
   await page.screenshot({ path: "test-results/wire-학습로그.png" })

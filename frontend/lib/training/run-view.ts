@@ -33,11 +33,11 @@ export function failureView(job: JobBody): FailureView | null {
   return { message: jobFailureMessage(code), code, deMessage: job.error?.message ?? null }
 }
 
-// 성공한 잡의 출처. real 이면 그대로, 아니면 대역 표시, 없으면 모름.
+// 성공한 잡의 출처. real 이면 실제 값 표시, 아니면 대역 표시, 없으면 모름.
 export function provenanceView(job: JobBody): { text: string; real: boolean } | null {
   if (job.status !== "succeeded") return null
   const p = job.provenance
   if (!p) return { text: "실제 값인지 모름", real: false }
-  if (p === "real") return { text: "real", real: true }
+  if (p === "real") return { text: "실제 학습 결과", real: true }
   return { text: "예시 결과(실제 모델 값 아님)", real: false }
 }

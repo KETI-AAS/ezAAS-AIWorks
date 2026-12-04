@@ -5,6 +5,7 @@ import { useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { TrainOutput } from "@/components/training/train-output"
 import { TrainResultPanel } from "@/components/training/train-result-panel"
 import { useTrainRun } from "@/hooks/use-train-run"
 import { cancelTrainRun } from "@/lib/de/client"
@@ -73,6 +74,7 @@ export function TrainRunStatus({ jobId }: { jobId: number }) {
           {cancelMsg && <span className="text-sm text-destructive">{cancelMsg}</span>}
         </div>
       )}
+      <TrainOutput key={jobId} jobId={jobId} />
       <TrainResultPanel jobId={jobId} status={job?.status ?? null} />
     </section>
   )

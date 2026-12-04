@@ -174,7 +174,7 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
   await page.goto(`/training/runs/${ok.jobId}`)
   await expect(page.getByTestId("train-verdict")).toHaveAttribute("data-kind", "passed", { timeout: 30_000 })
   const badge = (await page.getByTestId("train-provenance").innerText()).trim()
-  expect(badge).toBe(okJob.provenance === "real" ? "real" : okJob.provenance ? "예시 결과(실제 모델 값 아님)" : "실제 값인지 모름")
+  expect(badge).toBe(okJob.provenance === "real" ? "실제 학습 결과" : okJob.provenance ? "예시 결과(실제 모델 값 아님)" : "실제 값인지 모름")
 
   // 5 같은 판 · 문턱 미달 → 엔진 실패 코드
   await pickModel(page, composition)

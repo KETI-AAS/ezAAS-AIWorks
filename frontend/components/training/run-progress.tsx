@@ -14,6 +14,7 @@ import { countLabel, countUnit } from "@/lib/training/intensity"
 import { failureView, isTerminal, provenanceView, statusText } from "@/lib/training/run-view"
 
 import { TrainLog } from "./train-log"
+import { TrainOutput } from "./train-output"
 
 // 시작 전: 준비 그림 · 요약 · 예상 시간.
 function Ready({ versionId, summary }: { versionId: number; summary: string[] }) {
@@ -122,13 +123,11 @@ function Running({ jobId, algorithm, onFinished }: { jobId: number; algorithm: s
     if (finished) onFinished(jobId)
   }, [finished, jobId, onFinished])
   return (
-    <div className="flex flex-1 flex-col gap-4 p-5" data-testid="train-status">
+    <div className="flex min-w-0 flex-1 flex-col gap-4 p-5" data-testid="train-status">
       <StatusBox job={job} jobId={jobId} algorithm={algorithm} />
       <Notices job={job} error={error} />
       {report && <TrainLog report={report} />}
-      <p className="text-xs text-muted-foreground" data-testid="train-program-output-pending">
-        프로그램 출력은 엔진 갱신 뒤 보입니다.
-      </p>
+      <TrainOutput jobId={jobId} />
     </div>
   )
 }
