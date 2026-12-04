@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs"
 
 import { expect, test, type APIRequestContext, type Page, type Response } from "@playwright/test"
 
+import { provenanceWord } from "../lib/inference/provenance"
+
 // 결과 값 정확도 시험. 가짜 응답 없음. 시험 스택(엔진) · 그 엔진을 가리키는 개발 서버가 떠 있어야 한다.
 // 화면 글자를 읽어 같은 요청의 API 응답과 바로 비교한다. 어긋나면 시험을 고치지 않고 알린다.
 // 사람 PoC 스택(8000 · 3000)에 대고 돌리지 않는다. 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
@@ -143,7 +145,6 @@ async function deDirect(page: Page, cap: Captured, version: number) {
 }
 
 const provOf = (v: unknown) => (v === "real" || v === "simulated" ? v : "unknown")
-const PROV_WORD = { real: "실제", simulated: "대역", unknown: "모름" } as const
 
 type Scope = Pick<Page, "getByTestId">
 async function expectProvenanceShown(page: Page, apiValue: unknown, scope: Scope = page) {
@@ -399,7 +400,7 @@ test("지난 결과: 목록이 API 와 한 칸씩 같고, 줄을 고르면 그 �
     expect(cells[3]).toBe(String(it.prediction_count))
     expect(cells[4]).toBe(it.execution_ms === null ? "-" : String(it.execution_ms))
     expect(cells[5]).toBe(it.inference_job_id !== null || it.continued_by_job !== null ? "작업으로 처리" : "바로 처리")
-    expect(cells[6]).toBe(PROV_WORD[provOf(it.provenance)])
+    expect(cells[6]).toBe(provenanceWord(it.provenance)) // 낱말은 화면과 같은 표(provenance.ts)에서 — 시험이 따로 적지 않는다
   }
 
   // 줄 수가 50 이하인 결과 하나를 골라, 화면의 표와 엔진의 예측을 비교한다.
