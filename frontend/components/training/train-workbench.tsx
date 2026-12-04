@@ -10,6 +10,7 @@ import { useTrainSubmit, type SubmitMessage } from "@/hooks/use-train-submit"
 import type { TrainAlgorithmList } from "@/lib/de/client"
 import { EMPTY_FORM, formFromContract } from "@/lib/training/form-defaults"
 import type { TrainForm } from "@/lib/training/request-body"
+import type { TrainModelCard } from "@/lib/training/model-cards"
 import type { PreselectArg } from "@/lib/training/preselect"
 import { lockedFromContract } from "@/lib/training/train-contract"
 
@@ -29,7 +30,16 @@ const PENDING_STEPS = [2, 3, 4, 5] as const
 
 const NO_PRESELECT: PreselectArg = { kind: "none" }
 
-export function TrainWorkbench({ models, preselect = NO_PRESELECT }: { models: ModelChoices; preselect?: PreselectArg }) {
+// cards · cardsError = 1단계 모델 카드 값(0189 C1). 아직 쓰지 않는다 — 단계 틀을 잇는 조각이 받아 쓴다.
+export function TrainWorkbench({
+  models,
+  preselect = NO_PRESELECT,
+}: {
+  models: ModelChoices
+  preselect?: PreselectArg
+  cards?: TrainModelCard[]
+  cardsError?: string | null
+}) {
   const [form, setForm] = useState<TrainForm>(EMPTY_FORM)
   const [step, setStep] = useState(1)
   const [gate, setGate] = useState<string | null>(null)
