@@ -29,6 +29,9 @@ REL_PREFIXES = (
     "http://www.admin-shell.io/aasx/relationships/",
 )
 LIST_NAMES = ("assetAdministrationShells", "submodels", "conceptDescriptions")
+# 명세 부분 · 관계 파일 하나를 풀었을 때의 상한. 합계 상한(500 MB)만으로는 1 MB 미만 업로드가 한 부분을 수백 MB 로 푼다.
+# 근거: Hub AASX 32 개를 잼(2026-12-04, 집계만) — 가장 큰 항목 2.51 MB · 해제 합 최대 2.51 MB. 그 10배를 넘겨 32 MiB.
+SPEC_PART_MAX_BYTES = 32 * 1024 * 1024
 
 
 def _bad(detail: str) -> RegistrationError:
@@ -47,11 +50,21 @@ def _check_zip(zf: ZipFile, max_entries: int, max_bytes: int) -> None:
             raise _bad("허용되지 않는 항목 이름이 있습니다")
 
 
-def _read(zf: ZipFile, name: str) -> bytes:
+def _read(zf: ZipFile, name: str, max_bytes: int | None = None) -> bytes:
+    """항목 하나를 읽는다. max_bytes 를 주면 머리글 크기와 실제로 읽은 바이트를 둘 다 본다(머리글이 거짓이어도 상한 밖은 읽지 않는다)."""
     try:
-        return zf.read(name)
+        if max_bytes is None:
+            return zf.read(name)
+        info = zf.getinfo(name)
+        if info.file_size > max_bytes:
+            raise _bad(f"부분이 너무 큽니다({name})")
+        with zf.open(info) as f:
+            data = f.read(max_bytes + 1)
     except (KeyError, BadZipFile, RuntimeError, OSError):
         raise _bad(f"부분을 읽지 못했습니다({name})") from None
+    if len(data) > max_bytes:
+        raise _bad(f"부분이 너무 큽니다({name})")
+    return data
 
 
 def _rels_name(part: str) -> str:
@@ -76,7 +89,7 @@ def _targets(zf: ZipFile, rels_name: str, suffix: str, source_dir: str, names: s
     if rels_name not in names:
         return []
     try:
-        root = DET.fromstring(_read(zf, rels_name))
+        root = DET.fromstring(_read(zf, rels_name, SPEC_PART_MAX_BYTES))
     except RegistrationError:
         raise
     except Exception as exc:  # 파서 오류 글은 버린다
@@ -136,7 +149,7 @@ def _json_to_env(data: bytes, part: str) -> tuple[str, dict[str, Any]]:
 
 
 def _parse_part(zf: ZipFile, part: str) -> tuple[str, dict[str, Any]]:
-    data = _read(zf, part)
+    data = _read(zf, part, SPEC_PART_MAX_BYTES)
     low = part.lower()
     if low.endswith(".json"):
         return _json_to_env(data, part)

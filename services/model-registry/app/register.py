@@ -12,6 +12,7 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
+from zipfile import BadZipFile, ZipFile
 
 from . import aasx, annotation, dataset, nameplate
 from .aasx_pack import bind_environment, check_readable, pack
@@ -25,6 +26,9 @@ from .store import StoreUnavailable
 log = logging.getLogger("model-registry")
 REGISTRY_KEY = "_registry"  # AAS idShort 는 `_` 로 시작할 수 없어 AAS 가 준 키와 겹치지 않는다
 AASX_CONTENT_TYPE = "application/asset-administration-shell-package"
+# 모델 묶음 zip 의 항목 수 상한. 기준 입력 읽기(GET …/reference-input)가 부를 때마다 목차 전체를 푼다.
+# 근거: poc 묶음 넷을 잼(2026-12-04) — 항목 4개. AASX 항목 상한과 같은 수
+BUNDLE_MAX_ENTRIES = 10_000
 
 
 @dataclass(frozen=True)
@@ -305,12 +309,28 @@ def _prepare_summary(res: PrepareResult) -> tuple[dict | None, dict | None]:
     return None, {"code": res.error_code, "status": res.status}
 
 
+def _check_bundle_entries(path: str) -> None:
+    """묶음 zip 의 항목 수만 본다. zip 이 아니면 지금처럼 DE 준비가 거른다(여기서 막지 않는다)."""
+    try:
+        with ZipFile(path) as zf:
+            count = len(zf.infolist())
+    except (BadZipFile, OSError):
+        return
+    if count > BUNDLE_MAX_ENTRIES:
+        raise RegistrationError(
+            422, "registration.bundle_too_many_entries", f"모델 묶음의 파일이 너무 많습니다(최대 {BUNDLE_MAX_ENTRIES}개)"
+        )
+
+
 def register_model(
     deps: Deps, bundle: BundleInfo, *, actor_id: int, aasx_ref: AasxRef, name: str, task_type: str,
     python_version: str | None, inference_fields: InferenceFields | None = None, dataset_title: str | None = None,
 ) -> dict:
     """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DE 준비가 실패해도 행은 둔다.
-    dataset_title(2단계 제목 · 선택)은 AAS 에 데이터셋 이름이 없을 때만 새 데이터셋의 이름이 된다(이미 있는 데이터셋 행은 그대로)."""
+    dataset_title(2단계 제목 · 선택)은 AAS 에 데이터셋 이름이 없을 때만 새 데이터셋의 이름이 된다(이미 있는 데이터셋 행은 그대로).
+    행위자 · 묶음 검사는 저장소에 올리기 전에 한다 — 없는 사용자로 올려 저장소를 채우지 못하게(0117 ⑤)."""
+    require_actor(deps, actor_id)
+    _check_bundle_entries(bundle.path)
     with tempfile.TemporaryDirectory(prefix="registry-aasx-") as tmpdir:
         aasx_path, hub_counts = _fetch_aasx(deps, aasx_ref, tmpdir)
         aasx_digest, aasx_size = hash_file(aasx_path)
