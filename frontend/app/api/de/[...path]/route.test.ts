@@ -321,3 +321,47 @@ test("승인 · 거절 경로의 GET · 다른 낱말 · 숫자가 아닌 번호
   }
   expect(fetchMock).not.toHaveBeenCalled()
 })
+
+test("질의는 경로마다 화면이 싣는 이름만 · 이름마다 첫 값만 넘기고 그 밖은 버린다", async () => {
+  // 근거: 보안 첫 바퀴 Registry 굳히기 — 질의 문자열을 그대로 DE 에 넘겼다.
+  fetchMock.mockImplementation(async () => Response.json({}))
+  for (const [p, path] of [
+    ["model-versions/1/inference-results?limit=20&before=71&user_id=9", "model-versions/1/inference-results"],
+    ["ai-ready-datasets?ai_model_version_id=7&limit=200&limit=1&before=x&all=1", "ai-ready-datasets"],
+    ["inference-jobs/5?user_id=9", "inference-jobs/5"],
+    ["model-versions/1/predict?token=t", "model-versions/1/predict"],
+  ] as const) {
+    const m = path.endsWith("predict") ? "POST" : "GET"
+    await (m === "POST" ? POST : GET)(new Request(`http://x/api/de/${p}`, { method: m, body: m === "POST" ? "{}" : undefined }), ctx(path))
+  }
+  expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+    "http://de.test:8000/model-versions/1/inference-results?limit=20&before=71",
+    "http://de.test:8000/ai-ready-datasets?limit=200&before=x&ai_model_version_id=7",
+    "http://de.test:8000/inference-jobs/5",
+    "http://de.test:8000/model-versions/1/predict",
+  ])
+})
+
+test("모든 응답에 nosniff, 내려받기 경로는 엔진이 attachment 를 빠뜨려도 attachment 로 준다", async () => {
+  // 근거: 보안 첫 바퀴 Registry 굳히기 — 같은 출처로 내려주는 파일에 nosniff · attachment 가 없었다.
+  const answer = (disposition?: string) =>
+    new Response("<html>x</html>", {
+      status: 200,
+      headers: { "Content-Type": "text/html", ...(disposition ? { "Content-Disposition": disposition } : {}) },
+    })
+  const cases = [
+    ["inference-results/3/file", undefined, "attachment"],
+    ["train-runs/9/model-file", "inline", "attachment"],
+    ["train-runs/9/artifacts/aasx", 'attachment; filename="m.aasx"', 'attachment; filename="m.aasx"'],
+    ["train-runs/9/report", undefined, null],
+  ] as const
+  for (const [p, sent, expected] of cases) {
+    fetchMock.mockResolvedValueOnce(answer(sent))
+    const res = await GET(new Request(`http://x/api/de/${p}`), ctx(p))
+    expect([p, res.headers.get("x-content-type-options"), res.headers.get("content-disposition")]).toEqual([
+      p,
+      "nosniff",
+      expected,
+    ])
+  }
+})
