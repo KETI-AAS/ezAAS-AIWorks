@@ -5,7 +5,7 @@ import { useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import type { OutputField } from "@/lib/inference/contract"
-import { extraKeys, labelName, probabilityHeadNote, resultCsvText } from "@/lib/inference/result-csv"
+import { columnHelp, extraKeys, labelName, probabilityHeadNote, probabilitySubject, resultCsvText } from "@/lib/inference/result-csv"
 import { compactJson, formatOutput } from "@/lib/inference/result-registry"
 import { cn } from "@/lib/utils"
 
@@ -81,6 +81,8 @@ export function TableResult({
 
   const showsPercent = outputs.some((o) => o.kind === "probability" && records.some((r) => typeof r[o.name] === "number"))
 
+  const helps = outputs.map((o) => columnHelp(o, outputs))
+
   const exportCsv = () => downloadCsv(resultCsvText({ outputs, records, inputRows, inputColumns }))
 
   const filterButton = (value: "all" | "range", label: string, count: number) => (
@@ -136,6 +138,19 @@ export function TableResult({
                 </th>
               ))}
             </tr>
+            {helps.some(Boolean) ? (
+              <tr data-testid="result-help-row">
+                <td className="sticky left-0 z-10 border-b border-r border-border bg-muted px-3 py-1.5" />
+                {outputs.map((o, i) => (
+                  <td key={o.name} className="min-w-44 max-w-80 border-b border-r border-border bg-primary/5 px-3 py-1.5 align-top text-xs text-muted-foreground">
+                    {helps[i]}
+                  </td>
+                ))}
+                {extras.map((k) => (
+                  <td key={k} className="border-b border-r border-border px-3 py-1.5" />
+                ))}
+              </tr>
+            ) : null}
           </thead>
           <tbody>
             {slice.map((i) => {
@@ -149,8 +164,14 @@ export function TableResult({
                     <td
                       key={o.name}
                       title={o.kind === "probability" && typeof r[o.name] === "number" ? compactJson(r[o.name]) : undefined}
-                      className="border-b border-r border-border bg-primary/[0.03] px-3 py-2 font-mono"
+                      className={cn(
+                        "border-b border-r border-border bg-primary/[0.03] px-3 py-2 font-mono",
+                        o.kind !== "probability" && (o.labels || o.labelNames) && "text-base font-semibold",
+                      )}
                     >
+                      {o.kind === "probability" && typeof r[o.name] === "number" && probabilitySubject(o, outputs) ? (
+                        <span className="mr-1.5 font-sans text-xs text-muted-foreground">{probabilitySubject(o, outputs)} </span>
+                      ) : null}
                       {o.name in r ? shown(o, r[o.name]) : <span className="text-muted-foreground">—</span>}
                     </td>
                   ))}

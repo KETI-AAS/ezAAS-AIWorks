@@ -32,14 +32,41 @@ export function labelName(o: OutputField, v: unknown): string | null {
   return typeof v === "number" && Number.isInteger(v) && v >= 0 && v < o.labels.length ? o.labels[v] : null
 }
 
-// 확률 칸 머리 뒤에 붙이는 글. probabilityOf 가 없으면 null. 같은 계약의 이름 표에서 그 값의 이름을 찾는다.
+// probabilityOf 값의 이름. 같은 계약의 이름 표에 없으면 null.
+function probabilityName(of: string, all: OutputField[]): string | null {
+  for (const t of all) {
+    const n = t.labelNames && Object.hasOwn(t.labelNames, of) ? pickName(t.labelNames[of]) : null
+    if (n !== null) return n
+  }
+  return null
+}
+
+// 확률 칸 머리 뒤에 붙이는 글. probabilityOf 가 없으면 null.
 export function probabilityHeadNote(o: OutputField, all: OutputField[]): string | null {
   if (!o.probabilityOf) return null
-  for (const t of all) {
-    const n = t.labelNames && Object.hasOwn(t.labelNames, o.probabilityOf) ? pickName(t.labelNames[o.probabilityOf]) : null
-    if (n !== null) return ` — 「${n}」 확률`
+  const n = probabilityName(o.probabilityOf, all)
+  return n !== null ? ` — 「${n}」 확률` : ` — 「${o.probabilityOf}」 의 확률`
+}
+
+// 확률 값 앞에 붙이는 말: 어느 값일 확률인지. 예측한 라벨이 아니라 명세가 정한 한 값이다. 명세에 없으면 null.
+export function probabilitySubject(o: OutputField, all: OutputField[]): string | null {
+  return o.probabilityOf ? `「${probabilityName(o.probabilityOf, all) ?? o.probabilityOf}」일 확률` : null
+}
+
+// 결과 칸 머리 아래 뜻 한 줄. 명세에 있는 것만 말한다. 할 말이 없으면 "".
+export function columnHelp(o: OutputField, all: OutputField[]): string {
+  const parts: string[] = []
+  if (o.kind === "probability") {
+    const subject = probabilitySubject(o, all)
+    if (subject) parts.push(`예측과 상관없이 ${subject}`)
+    else if (!o.description) parts.push("어느 값의 확률인지 명세에 없음")
+  } else if (o.labels?.length) {
+    parts.push(`모델이 예측한 값 · 가능한 값 ${o.labels.slice(0, 6).join(", ")}${o.labels.length > 6 ? " …" : ""}`)
+  } else if (o.labelNames) {
+    parts.push("모델이 예측한 값")
   }
-  return ` — 「${o.probabilityOf}」 의 확률`
+  if (o.description) parts.push(`명세 설명: ${o.description}`)
+  return parts.join(" · ")
 }
 
 // 계약에 없는데 답에 더 있는 칸 이름(처음 나온 순서).
