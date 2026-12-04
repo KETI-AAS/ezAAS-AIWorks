@@ -3,11 +3,11 @@ import { expect, test } from "vitest"
 
 import { NO_LIMITS } from "./checks"
 import type { InputField } from "./contract"
-import { decideRun, gateOf, inputProgress, stepOf, switchEffect, type GateArgs } from "./run-gate"
+import { decideRun, gateOf, inputProgress, remainingRequired, stepOf, switchEffect, type GateArgs } from "./run-gate"
 
 const num = (name: string): InputField => ({ name, dtype: "float", required: true })
 const inputs = [num("회전수"), num("공급 전류")]
-const base: GateArgs = { connected: true, tab: "table", inputs, limits: NO_LIMITS, rows: [{ 회전수: "", "공급 전류": "" }], files: {}, csv: null, checkErrorCount: 0, hintBytes: 10 }
+const base: GateArgs = { connected: true, tab: "table", inputs, limits: NO_LIMITS, rows: [{ 회전수: "1480", "공급 전류": "12.6" }], files: {}, csv: null, checkErrorCount: 0, hintBytes: 10 }
 
 test("걸음: 실행 단계로 1 · 2 · 3 을 세고, 결과를 접으면 걸음 1 이다", () => {
   expect(["idle", "error", "canceled"].map((p) => stepOf(p as never, false))).toEqual([1, 1, 1])
@@ -56,4 +56,18 @@ test("탭 오가기: 줄 → JSON 글 · JSON 글 → 줄, 글을 읽을 수 없
   expect(switchEffect(inputs, "json", "csv", rows, '[{"회전수": 7}]').rows?.[0]).toMatchObject({ 회전수: "7", "공급 전류": "" })
   expect(switchEffect(inputs, "json", "table", rows, "{")).toEqual({})
   expect(switchEffect(inputs, "table", "csv", rows, "[]")).toEqual({})
+})
+
+test("직접 입력은 필수 칸이 줄마다 다 차야 켜지고, 비어 있으면 남은 칸 수를 까닭으로 말한다(CSV · JSON 탭은 영향 없음)", () => {
+  const empty = [{ 회전수: "", "공급 전류": "" }, { 회전수: "1", "공급 전류": " " }]
+  expect(remainingRequired(inputs, empty)).toBe(3)
+  expect(gateOf({ ...base, rows: empty }).reason).toBe("입력 칸을 모두 채우면 추론할 수 있습니다 — 남은 칸 3")
+  // 필수가 아닌 칸은 세지 않는다.
+  const optional: InputField[] = [num("회전수"), { name: "비고", dtype: "string", required: false }]
+  expect(remainingRequired(optional, [{ 회전수: "1", 비고: "" }])).toBe(0)
+  expect(gateOf({ ...base, tab: "json", rows: empty }).reason).toBeNull()
+  expect(gateOf({ ...base, tab: "csv", rows: empty }).reason).toBeNull()
+  // 칸을 쌓은 모델(값 칸이 아닌 칸이 섞임)은 첫 줄만 센다.
+  const stacked: InputField[] = [num("회전수"), { name: "구조", dtype: "json", required: true }]
+  expect(remainingRequired(stacked, [{ 회전수: "1", 구조: "" }, { 회전수: "", 구조: "" }])).toBe(1)
 })

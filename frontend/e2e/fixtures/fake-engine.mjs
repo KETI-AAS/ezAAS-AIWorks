@@ -183,6 +183,10 @@ http
     if (p === "/catalog/counts") return send(200, COUNTS)
     if (p === "/catalog/models") return send(200, { items: find(LIST ? LIST_MODELS : LOOK ? LOOK_MODELS : [CATALOG_MODEL, CATALOG_MODEL_B], q) })
     const cat = /^\/catalog\/models\/(\d+)$/.exec(p)
+    if (cat && REGRESS && cat[1] === "23") {
+      // 회귀 판 23: 추론 화면 머리의 「프레임워크 · 알고리즘」 줄 시험용 값(지어낸 값)
+      return send(200, { ...CATALOG_MODEL, framework: "scikit-learn", algorithm: "RandomForestRegressor", overrides: {}, versions: [], pairs: [], environment: null, environment_omitted: "missing" })
+    }
     if (cat) {
       const known = CATALOG_VERSIONS.some((v) => v.ai_model_version_id === Number(cat[1]))
       return known
