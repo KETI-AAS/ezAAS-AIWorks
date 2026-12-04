@@ -22,3 +22,13 @@ it("엔진 이름 그대로 칸을 만들고, 형 · 범위 · 선택지를 검�
   for (const b of bad) expect(b.ok).toBe(false)
   expect(bad.map((b) => (b.ok ? "" : b.message))[1]).toContain("iterations")
 })
+
+it("학습 방법을 주면 오류 글 머리가 한글 이름이고, 안 주면 엔진 칸 이름 그대로다", () => {
+  const f = paramFields(PARAMS)
+  const msg = (r: ReturnType<typeof parseParam>) => (r.ok ? "" : r.message)
+  expect(msg(parseParam(f[0], "x", "catboost"))).toBe("반복 횟수: 숫자로 적으세요.")
+  expect(msg(parseParam(f[0], "0", "catboost"))).toBe("반복 횟수: 1 이상 10000 이하 이어야 합니다.")
+  expect(msg(parseParam(f[0], "1.5", "catboost"))).toBe("반복 횟수: 정수로 적으세요.")
+  expect(msg(parseParam(f[0], "x"))).toBe("iterations: 숫자로 적으세요.")
+  expect(msg(parseParam(f[2], "x", "catboost"))).toBe("이름표 없는 설정: 고를 수 있는 값은 gbdt · dart 입니다.")
+})

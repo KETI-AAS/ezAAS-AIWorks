@@ -1,0 +1,93 @@
+// 엔진의 영어 이름 → 화면 한글 이름 · 한 줄 설명. 순수 모듈. 화면에는 영어 이름을 내지 않는다.
+// 출처(엔진 D:\AAS-DeployEngine\repository 커밋 48ded4c):
+//   매개변수 15칸 — src/aas_engine/training/algorithms.py 36-71
+//   지표 일곱 · 나눔 방식 둘 — src/aas_engine/training/validation.py 29-47
+// 이름 · 설명 글은 aiworks 설계 「학습 6단계」 의 매개변수 표 · 지표 표 그대로.
+
+export type NameHint = { label: string; hint: string }
+export type MetricName = NameHint & { better: "높을수록" | "낮을수록" }
+
+export const UNKNOWN_PARAM: NameHint = { label: "이름표 없는 설정", hint: "엔진에 새로 생긴 설정입니다." }
+export const UNKNOWN_METRIC: MetricName = { label: "이름표 없는 지표", better: "높을수록", hint: "엔진에 새로 생긴 지표입니다." }
+
+const DEPTH = "깊을수록 복잡한 규칙을 배움"
+const RATE = "작을수록 천천히 · 꼼꼼히"
+const TREES = "나무를 몇 그루 만들지"
+const LEAF_MIN = "클수록 드문 경우에 덜 끌려감"
+
+// 학습 방법 → 엔진 칸 이름 → 화면 이름 · 곁에 둘 한 줄.
+export const PARAM_NAME_TABLE: Record<string, Record<string, NameHint>> = {
+  catboost: {
+    iterations: { label: "반복 횟수", hint: "나무를 몇 번 쌓을지" },
+    depth: { label: "나무 깊이", hint: DEPTH },
+    learning_rate: { label: "배우는 폭", hint: RATE },
+    l2_leaf_reg: { label: "누르는 세기", hint: "클수록 학습 데이터에만 맞는 것을 막음" },
+  },
+  xgboost: {
+    n_estimators: { label: "나무 개수", hint: TREES },
+    max_depth: { label: "나무 깊이", hint: DEPTH },
+    learning_rate: { label: "배우는 폭", hint: RATE },
+    subsample: { label: "줄 뽑는 비율", hint: "나무마다 쓰는 줄의 몫" },
+  },
+  lightgbm: {
+    n_estimators: { label: "나무 개수", hint: TREES },
+    num_leaves: { label: "잎 수", hint: "나무 하나가 가르는 끝 칸 수" },
+    learning_rate: { label: "배우는 폭", hint: RATE },
+    min_child_samples: { label: "잎 하나 최소 줄 수", hint: LEAF_MIN },
+  },
+  random_forest: {
+    n_estimators: { label: "나무 개수", hint: TREES },
+    max_depth: { label: "나무 깊이", hint: DEPTH },
+    min_samples_leaf: { label: "잎 하나 최소 줄 수", hint: LEAF_MIN },
+  },
+}
+
+export function paramName(algorithm: string, name: string): NameHint {
+  const hit = Object.hasOwn(PARAM_NAME_TABLE, algorithm) ? PARAM_NAME_TABLE[algorithm][name] : undefined
+  return hit ?? UNKNOWN_PARAM
+}
+
+// 엔진 지표 이름 → 화면 이름 · 좋은 쪽 · 한 줄. 객체 순서가 곧 표 순서(비교 줄 순서).
+export const METRIC_NAME_TABLE: Record<string, MetricName> = {
+  accuracy: { label: "정확도", better: "높을수록", hint: "맞힌 줄의 몫입니다. 분류가 고르게 섞였을 때 씁니다. 0 ~ 1." },
+  f1: { label: "균형 점수", better: "높을수록", hint: "찾아낸 것과 맞게 찾은 것을 함께 봅니다. 한쪽이 드물 때 씁니다. 0 ~ 1." },
+  roc_auc: { label: "구분력 점수", better: "높을수록", hint: "두 분류를 얼마나 잘 가르는지입니다. 기준선과 무관하게 비교할 때 씁니다. 0 ~ 1." },
+  f1_macro: { label: "분류별 균형 점수 평균", better: "높을수록", hint: "분류마다 균형 점수를 재어 평균합니다. 분류 크기가 달라도 고르게 보려 할 때 씁니다. 0 ~ 1." },
+  rmse: { label: "평균 제곱근 오차", better: "낮을수록", hint: "틀린 만큼을 제곱해 평균한 뒤 제곱근을 씁니다. 크게 틀린 줄을 더 무겁게 봅니다. 정답 열과 같은 단위입니다." },
+  mae: { label: "평균 절대 오차", better: "낮을수록", hint: "틀린 만큼의 평균입니다. 튀는 값에 덜 끌려가게 볼 때 씁니다. 정답 열과 같은 단위입니다." },
+  r2: { label: "결정 계수", better: "높을수록", hint: "값이 변하는 정도를 얼마나 설명하는지입니다. 1 이하이고, 음수도 나옵니다." },
+}
+
+export const METRIC_ORDER: readonly string[] = Object.keys(METRIC_NAME_TABLE)
+
+// 0 ~ 1 눈금 지표인가. 화면이 비교 막대를 쓸지 정할 때 쓴다.
+const RATIO_METRICS: ReadonlySet<string> = new Set(["accuracy", "f1", "roc_auc", "f1_macro"])
+export const isRatioMetric = (name: string): boolean => RATIO_METRICS.has(name)
+
+export function metricName(name: string): MetricName {
+  return Object.hasOwn(METRIC_NAME_TABLE, name) ? METRIC_NAME_TABLE[name] : UNKNOWN_METRIC
+}
+
+const PROBLEM_NAMES: Record<string, string> = {
+  binary_classification: "이진 분류",
+  multiclass_classification: "다중 분류",
+  regression: "회귀",
+  clustering: "군집",
+}
+const SPLIT_METHOD_NAMES: Record<string, string> = { random: "무작위", time_based: "시간 순" }
+
+// 모르는 값은 영어를 내지 않고 이름 없음 글을 낸다.
+export const problemName = (name: string): string => (Object.hasOwn(PROBLEM_NAMES, name) ? PROBLEM_NAMES[name] : "이름표 없는 종류")
+export const splitMethodName = (name: string): string =>
+  Object.hasOwn(SPLIT_METHOD_NAMES, name) ? SPLIT_METHOD_NAMES[name] : "이름표 없는 방식"
+
+// 학습 일곱 단계 이름. 단계 띠(stepper)에는 다른 조각이 잇는다.
+export const TRAINING_STEP_NAMES = [
+  "모델 고르기",
+  "데이터 올리기",
+  "열 뜻 잇기",
+  "데이터 검사",
+  "자동 전처리",
+  "학습 실행",
+  "결과 확인",
+] as const
