@@ -11,7 +11,7 @@ _PATCHED = {
     db_read: ("list_registrations", "get_registration", "registered_version_of", "bundle_ref", "find_by_aas"),
     db_contract: ("write_train_contract", "clear_train_contract"),
     db_hub: ("list_instances", "get_environment_columns"),
-    db_catalog: ("list_models", "get_model", "list_datasets", "get_dataset", "list_pairs", "get_pair"),
+    db_catalog: ("list_models", "get_model", "list_datasets", "get_dataset", "list_pairs", "get_pair", "count_rows"),
 }
 
 
@@ -50,6 +50,7 @@ def test_get_deps_의_람다가_모두_풀리고_엔진_읽기는_한_번에_2�
     deps.catalog_dataset(3)
     deps.catalog_pairs(5)
     deps.catalog_pair(44)
+    deps.catalog_counts()
     assert sorted(name for name, _ in calls) == sorted(n for names in _PATCHED.values() for n in names)
     for name in ("model_version_status", "train_contract"):
         (args,) = [a for n, a in calls if n == name]

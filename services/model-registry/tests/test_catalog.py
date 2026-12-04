@@ -178,7 +178,7 @@ def _use(**fns):
 
 
 def test_목록_셋은_행위자_머리글이_있어야_하고_limit_범위를_본다(client):
-    _use(catalog_models=lambda n: [], catalog_datasets=lambda n: [], catalog_pairs=lambda n: [])
+    _use(catalog_models=lambda n, q: [], catalog_datasets=lambda n, q: [], catalog_pairs=lambda n: [])
     for path in ("models", "datasets", "pairs"):
         assert client.get(f"/catalog/{path}").status_code == 400
         assert client.get(f"/catalog/{path}", headers=H).json() == {"items": []}
@@ -188,7 +188,7 @@ def test_목록_셋은_행위자_머리글이_있어야_하고_limit_범위를_�
 
 def test_모델_목록과_상세는_판_번호로_읽고_없으면_404이다(client):
     seen = []
-    _use(catalog_models=lambda n: seen.append(n) or [_model()],
+    _use(catalog_models=lambda n, q: seen.append(n) or [_model()],
          catalog_model=lambda v: {"model": _model(), "versions": [], "pairs": [_pair()], "aas_json": AAS} if v == 55 else None)
     assert client.get("/catalog/models?limit=7", headers=H).json()["items"][0]["name"] == "AI4I CatBoost" and seen == [7]
     body = client.get("/catalog/models/55", headers=H).json()
@@ -210,12 +210,30 @@ def test_데이터셋과_짝_상세도_번호를_보고_없으면_404이다(clie
 
 
 def test_DB_가_닿지_않으면_재시도_표시_있는_503이다(client):
-    def boom(_n):
+    def boom(_n, _q):
         raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True)
 
     _use(catalog_models=boom)
     r = client.get("/catalog/models", headers=H)
     assert r.status_code == 503 and r.headers["retry-after"] == "5" and r.json()["error"]["retryable"] is True
+
+
+def test_찾는_글은_앞뒤_빈칸을_떼어_넘기고_비면_거르지_않으며_너무_길거나_제어_글자는_400이다(client):
+    seen = []
+    _use(catalog_models=lambda n, q: seen.append(("m", q)) or [], catalog_datasets=lambda n, q: seen.append(("d", q)) or [])
+    for path, mark in (("models", "m"), ("datasets", "d")):
+        for sent, want in (("%20%EC%A7%84%EB%8F%99%20", "진동"), ("%20%20", None), ("", None), ("a" * 100, "a" * 100)):
+            assert client.get(f"/catalog/{path}?q={sent}", headers=H).status_code == 200
+            assert seen.pop() == (mark, want)
+        for bad in ("a" * 101, "a%00b", "a%0Ab"):
+            assert client.get(f"/catalog/{path}?q={bad}", headers=H).status_code == 400
+    assert seen == []
+
+
+def test_줄_수_길은_행위자_머리글이_있어야_하고_세_수만_싣는다(client):
+    _use(catalog_counts=lambda: {"models": 3, "datasets": 2, "pairs": 1, "extra": 9})
+    assert client.get("/catalog/counts").status_code == 400
+    assert client.get("/catalog/counts", headers=H).json() == {"models": 3, "datasets": 2, "pairs": 1}
 
 
 # 연결 시간 초과만 한 번 다시 붙는다(11-28 시험 스택 503 두 번 — registry 0171). 가짜 connect 로 몇 번 불렸는지만 본다.

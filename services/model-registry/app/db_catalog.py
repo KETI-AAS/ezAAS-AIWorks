@@ -68,6 +68,17 @@ SELECT aid_version_id, version, created_at, size_information, (metadata - 'aiwor
 FROM dataset_version WHERE aid_id = %s ORDER BY aid_version_id DESC
 """
 _PAIR = _PAIRS_OF + " WHERE c.aas_composition_id = %s"
+# 찾기: 이름 또는 태그 한 칸에 그 글이 들어 있으면(대소문자 안 가림). LIKE 가 아니라 position 이라 % · _ 는 글자 그대로다.
+_FIND = (" AND (position(lower(%s) in lower({t}.name)) > 0"
+         " OR EXISTS (SELECT 1 FROM unnest({t}.tags) AS x(tag) WHERE position(lower(%s) in lower(x.tag)) > 0))")
+# 홈 숫자 타일: 목록 화면이 보이는 줄과 같은 조건으로 센다(지운 줄 · 「미정」 자리 데이터셋 · 그 짝은 뺀다). limit 과 상관없는 실제 수다.
+_COUNTS = """
+SELECT (SELECT count(*) FROM ai_model WHERE deleted_at IS NULL) AS models,
+       (SELECT count(*) FROM ai_dataset WHERE deleted_at IS NULL AND product_aas_identifier <> %s) AS datasets,
+       (SELECT count(*) FROM aas_composition c
+        JOIN ai_model m ON m.ai_model_id = c.ai_model_id AND m.deleted_at IS NULL
+        JOIN ai_dataset d ON d.ai_dataset_id = c.ai_dataset_id AND d.deleted_at IS NULL AND d.product_aas_identifier <> %s) AS pairs
+"""
 
 
 def _connect(db_url: str):
@@ -100,9 +111,10 @@ def _all(db_url: str, sql: str, params: tuple) -> list[dict[str, Any]]:
     return _guard(_read)
 
 
-def list_models(db_url: str, limit: int) -> list[dict[str, Any]]:
-    """모델 줄(마지막 판 · 가장 새 짝 포함)을 첫 판 번호가 큰 것부터 limit 개."""
-    return _all(db_url, _MODEL + " ORDER BY m.ai_model_id DESC LIMIT %s", (limit,))
+def list_models(db_url: str, limit: int, q: str | None = None) -> list[dict[str, Any]]:
+    """모델 줄(마지막 판 · 가장 새 짝 포함)을 첫 판 번호가 큰 것부터 limit 개. q 가 있으면 이름 · 태그에 그 글이 든 줄만."""
+    find, words = (_FIND.format(t="m"), (q, q)) if q else ("", ())
+    return _all(db_url, _MODEL + find + " ORDER BY m.ai_model_id DESC LIMIT %s", (*words, limit))
 
 
 def get_model(db_url: str, version_id: int) -> dict[str, Any] | None:
@@ -132,9 +144,15 @@ def _first_aas(conn, pairs: list[dict[str, Any]]) -> Any:
     return None
 
 
-def list_datasets(db_url: str, limit: int) -> list[dict[str, Any]]:
-    """데이터셋 줄(대표 판 포함). 「미정」 자리 데이터셋은 빼고 번호가 큰 것부터 limit 개."""
-    return _all(db_url, _DATASET + " ORDER BY d.ai_dataset_id DESC LIMIT %s", (UNDECIDED_DATASET, limit))
+def list_datasets(db_url: str, limit: int, q: str | None = None) -> list[dict[str, Any]]:
+    """데이터셋 줄(대표 판 포함). 「미정」 자리 데이터셋은 빼고 번호가 큰 것부터 limit 개. q 가 있으면 이름 · 태그에 그 글이 든 줄만."""
+    find, words = (_FIND.format(t="d"), (q, q)) if q else ("", ())
+    return _all(db_url, _DATASET + find + " ORDER BY d.ai_dataset_id DESC LIMIT %s", (UNDECIDED_DATASET, *words, limit))
+
+
+def count_rows(db_url: str) -> dict[str, Any]:
+    """모델 · 데이터셋 · 짝의 실제 줄 수."""
+    return _all(db_url, _COUNTS, (UNDECIDED_DATASET, UNDECIDED_DATASET))[0]
 
 
 def get_dataset(db_url: str, dataset_id: int) -> dict[str, Any] | None:

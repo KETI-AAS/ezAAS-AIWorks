@@ -2,8 +2,9 @@
 // 쓰기 길은 없다. 없는 번호는 not_found.
 import { deDevActorUserId } from "@/lib/de/config"
 
-import { parseDataset, parseDatasetDetail, parseItems, parseModel, parseModelDetail, parsePairDetail, parsePairLine } from "./catalog-parse"
-import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairDetail, CatalogPairLine } from "./catalog-types"
+import { CATALOG_LIST_LIMIT } from "./catalog-limits"
+import { parseCounts, parseDataset, parseDatasetDetail, parseItems, parseModel, parseModelDetail, parsePairDetail, parsePairLine } from "./catalog-parse"
+import type { CatalogCounts, CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairDetail, CatalogPairLine } from "./catalog-types"
 import { registryModelRegistryUrl } from "./model-registry-config"
 
 export type CatalogResult<T> =
@@ -56,8 +57,12 @@ async function readOne<T>(path: string, one: (v: unknown) => T | null, what: str
   return data ? { kind: "ok", data } : bad(`${what} 상세`)
 }
 
-export const listCatalogModels = (): Promise<CatalogResult<CatalogModel[]>> => readList("/catalog/models?limit=200", parseModel, "모델")
-export const listCatalogDatasets = (): Promise<CatalogResult<CatalogDataset[]>> => readList("/catalog/datasets?limit=200", parseDataset, "데이터셋")
+const listQuery = (q: string): string => `?limit=${CATALOG_LIST_LIMIT}${q ? `&q=${encodeURIComponent(q)}` : ""}`
+
+// q 가 있으면 서비스가 이름 · 태그로 찾은 줄만 준다(화면에서 다시 거르지 않는다).
+export const listCatalogModels = (q = ""): Promise<CatalogResult<CatalogModel[]>> => readList(`/catalog/models${listQuery(q)}`, parseModel, "모델")
+export const listCatalogDatasets = (q = ""): Promise<CatalogResult<CatalogDataset[]>> => readList(`/catalog/datasets${listQuery(q)}`, parseDataset, "데이터셋")
+export const getCatalogCounts = (): Promise<CatalogResult<CatalogCounts>> => readOne("/catalog/counts", parseCounts, "줄 수")
 export const listCatalogPairs = (): Promise<CatalogResult<CatalogPairLine[]>> => readList("/catalog/pairs?limit=200", parsePairLine, "짝")
 export const getCatalogModel = (versionId: number): Promise<CatalogResult<CatalogModelDetail>> =>
   readOne(`/catalog/models/${encodeURIComponent(String(versionId))}`, parseModelDetail, "모델")

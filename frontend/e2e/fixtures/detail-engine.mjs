@@ -113,6 +113,7 @@ http
         dataset: { ai_dataset_id: 9, aid_version_id: 8, name: "두께 견본 데이터셋", version: "1.0", reused: true, notes: [] },
       }))
     }
+    if (p === "/catalog/counts") return send(200, { models: Object.keys(MODELS).length, datasets: 1, pairs: Object.keys(MODELS).length })
     if (p === "/catalog/models") return send(200, { items: Object.values(MODELS) })
     if (p === "/catalog/datasets") return send(200, { items: [DATASET] })
     if (p === "/catalog/pairs") return send(200, { items: Object.values(MODELS).map(pairLine) })

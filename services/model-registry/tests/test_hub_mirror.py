@@ -19,7 +19,7 @@ _OTHER_READS = {
     db: ("actor_exists",),
     db_read: ("list_registrations", "get_registration", "bundle_ref", "find_by_aas"),
     db_contract: ("write_train_contract", "clear_train_contract"),
-    db_catalog: ("list_models", "get_model", "list_datasets", "get_dataset", "list_pairs", "get_pair"),
+    db_catalog: ("list_models", "get_model", "list_datasets", "get_dataset", "list_pairs", "get_pair", "count_rows"),
 }
 
 
@@ -68,7 +68,8 @@ def test_거울_설정이_있어도_다른_읽기_쓰기는_늘_db_url(monkeypat
     deps.catalog_dataset(3)
     deps.catalog_pairs(5)
     deps.catalog_pair(44)
-    assert len(calls) == 13
+    deps.catalog_counts()
+    assert len(calls) == 14
     assert all(a[0] == DB_URL for _, a in calls), calls
     assert deps.db_url == DB_URL
 

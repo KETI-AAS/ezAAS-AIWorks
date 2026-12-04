@@ -135,6 +135,11 @@ const CATALOG_VERSIONS = [
   { ai_model_version_id: 2, version: "1.0", created_at: "2026-11-26T01:00:00Z", metrics: {}, framework: null, algorithm: null },
 ]
 
+// 찾기 대역: 진짜 서비스처럼 이름 · 태그에 q 가 든 줄만(진짜 SQL 은 서비스 통합 시험이 본다).
+const find = (rows, q) => (q ? rows.filter((r) => [r.name, ...r.tags].some((t) => t.toLowerCase().includes(q.toLowerCase()))) : rows)
+// 줄 수는 목록 길이와 일부러 다르게 둔다 — 타일이 목록을 세지 않고 줄 수 길을 읽는지 보이게.
+const COUNTS = LIST ? { models: 1234, datasets: 7, pairs: 3 } : { models: 2, datasets: 0, pairs: 0 }
+
 http
   .createServer((req, res) => {
     const send = (s, b) => {
@@ -149,7 +154,9 @@ http
       const hit = REGISTRATIONS.find((r) => r.ai_model_version_id === Number(reg[1]))
       return hit ? send(200, hit) : send(404, { error: { code: "registration.not_found", message: "등록된 모델 판이 없다" } })
     }
-    if (p === "/catalog/models") return send(200, { items: LIST ? LIST_MODELS : LOOK ? LOOK_MODELS : [CATALOG_MODEL, CATALOG_MODEL_B] })
+    const q = new URL(req.url ?? "/", "http://fake").searchParams.get("q")
+    if (p === "/catalog/counts") return send(200, COUNTS)
+    if (p === "/catalog/models") return send(200, { items: find(LIST ? LIST_MODELS : LOOK ? LOOK_MODELS : [CATALOG_MODEL, CATALOG_MODEL_B], q) })
     const cat = /^\/catalog\/models\/(\d+)$/.exec(p)
     if (cat) {
       const known = CATALOG_VERSIONS.some((v) => v.ai_model_version_id === Number(cat[1]))
@@ -157,7 +164,7 @@ http
         ? send(200, { ...CATALOG_MODEL, overrides: {}, versions: CATALOG_VERSIONS, pairs: [], environment: null, environment_omitted: "missing" })
         : send(404, { error: { code: "registration.not_found", message: "모델이 없다" } })
     }
-    if (p === "/catalog/datasets") return send(200, { items: LIST ? LIST_DATASETS : [] })
+    if (p === "/catalog/datasets") return send(200, { items: find(LIST ? LIST_DATASETS : [], q) })
     if (p === "/catalog/pairs") return send(200, { items: LIST ? LIST_PAIRS : [] })
     if (LIST && /^\/model-versions\/(2|22)$/.test(p)) return send(200, { ...READY_VERSION, ai_model_version_id: Number(p.split("/").pop()) })
     if (p === "/model-versions/22/input-contract") return send(200, { ...SPEC, ai_model_version_id: 22 })
