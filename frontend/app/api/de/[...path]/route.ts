@@ -5,7 +5,11 @@ import { REQUEST_ID_HEADER, routePattern, withRequestId } from "@/lib/request-id
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
-const ALLOWED: { method: string; pattern: RegExp }[] = [
+// query: 화면이 실제로 싣는 질의 이름(lib/de/client.ts). 그 밖의 이름은 버린다.
+// download: 파일 내려받기 — 같은 출처로 내려주므로 attachment 로만 준다.
+type Allowed = { method: string; pattern: RegExp; query?: readonly string[]; download?: true }
+
+const ALLOWED: Allowed[] = [
   { method: "GET", pattern: /^healthz$/ },
   { method: "GET", pattern: /^model-versions\/\d+$/ },
   { method: "GET", pattern: /^model-versions\/\d+\/events$/ },
@@ -13,9 +17,9 @@ const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "POST", pattern: /^model-versions\/\d+\/review\/(approve|reject)$/ },
   { method: "GET", pattern: /^model-versions\/\d+\/input-contract$/ },
   { method: "GET", pattern: /^model-versions\/\d+\/train-contract$/ },
-  { method: "GET", pattern: /^model-versions\/\d+\/inference-results$/ },
+  { method: "GET", pattern: /^model-versions\/\d+\/inference-results$/, query: ["limit", "before"] },
   { method: "GET", pattern: /^inference-results\/\d+$/ },
-  { method: "GET", pattern: /^inference-results\/\d+\/file$/ },
+  { method: "GET", pattern: /^inference-results\/\d+\/file$/, download: true },
   { method: "GET", pattern: /^inference-jobs\/\d+$/ },
   { method: "GET", pattern: /^inference-jobs\/\d+\/(events|result)$/ },
   { method: "POST", pattern: /^inference-jobs$/ },
@@ -28,9 +32,9 @@ const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^train-runs\/\d+$/ },
   { method: "GET", pattern: /^train-runs\/\d+\/events$/ },
   { method: "GET", pattern: /^train-runs\/\d+\/report$/ },
-  { method: "GET", pattern: /^train-runs\/\d+\/model-file$/ },
-  { method: "GET", pattern: /^train-runs\/\d+\/artifacts\/(bundle|aasx)$/ },
-  { method: "GET", pattern: /^ai-ready-datasets$/ },
+  { method: "GET", pattern: /^train-runs\/\d+\/model-file$/, download: true },
+  { method: "GET", pattern: /^train-runs\/\d+\/artifacts\/(bundle|aasx)$/, download: true },
+  { method: "GET", pattern: /^ai-ready-datasets$/, query: ["limit", "before", "ai_model_version_id"] },
 ]
 
 // 브라우저 값 중 이것만 넘긴다. X-Actor-User-Id 는 서버 설정값으로, X-Request-ID 는 검사한 값(lib/request-id.ts)으로만 붙인다.
@@ -71,18 +75,32 @@ async function relay(request: Request, ctx: Ctx): Promise<Response> {
   const joined = path.join("/")
   const method = request.method.toUpperCase()
 
-  if (!ALLOWED.some((a) => a.method === method && a.pattern.test(joined))) {
+  const allowed = ALLOWED.find((a) => a.method === method && a.pattern.test(joined))
+  if (!allowed) {
     // 허용 밖 경로는 브라우저가 정한 글이라 로그에 싣지 않는다.
     return withRequestId(request, "/api/de/(not_allowed)", async () =>
       errorResponse(404, "relay.not_allowed", "중계가 허용하지 않는 경로다", false),
     )
   }
   return withRequestId(request, `/api/de/${routePattern(joined)}`, (requestId) =>
-    forward(request, joined, method, requestId),
+    forward(request, joined, allowed, requestId),
   )
 }
 
-async function forward(request: Request, joined: string, method: string, requestId: string): Promise<Response> {
+// 허용한 이름만, 이름마다 첫 값 하나만 다시 만든다(lib/registry/relay.ts 와 같은 꼴).
+function allowedQuery(request: Request, names: readonly string[] = []): string {
+  const incoming = new URL(request.url).searchParams
+  const query = new URLSearchParams()
+  for (const name of names) {
+    const v = incoming.get(name)
+    if (v !== null) query.set(name, v)
+  }
+  const qs = query.toString()
+  return qs ? `?${qs}` : ""
+}
+
+async function forward(request: Request, joined: string, allowed: Allowed, requestId: string): Promise<Response> {
+  const method = allowed.method
   const headers = new Headers()
   for (const name of FORWARD_REQUEST_HEADERS) {
     const v = request.headers.get(name)
@@ -102,7 +120,7 @@ async function forward(request: Request, joined: string, method: string, request
       if (!read.ok) return errorResponse(413, "request.too_large", "입력이 너무 크다(25 MB 초과). 나눠서 보낸다.", false)
       body = read.body
     }
-    const upstream = await fetch(`${deApiUrl()}/${joined}${new URL(request.url).search}`, {
+    const upstream = await fetch(`${deApiUrl()}/${joined}${allowedQuery(request, allowed.query)}`, {
       method,
       headers,
       body,
@@ -114,6 +132,11 @@ async function forward(request: Request, joined: string, method: string, request
     for (const name of RESPONSE_HEADERS) {
       const v = upstream.headers.get(name)
       if (v) out.set(name, v)
+    }
+    // 같은 출처로 내려주는 응답이 브라우저에서 다른 종류(HTML 등)로 풀리지 않게 한다.
+    out.set("X-Content-Type-Options", "nosniff")
+    if (allowed.download && upstream.ok && !/^attachment\b/i.test(out.get("content-disposition") ?? "")) {
+      out.set("Content-Disposition", "attachment")
     }
     if (upstream.headers.get("content-type")?.includes("text/event-stream")) {
       out.set("Cache-Control", "no-cache, no-transform")
