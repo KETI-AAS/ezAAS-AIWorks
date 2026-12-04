@@ -95,7 +95,7 @@ async function fillDataset(page: Page) {
   await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill("e2e 데이터셋")
   await page.getByRole("combobox").filter({ hasText: "세부 유형 선택" }).click()
   await page.getByRole("option").first().click()
-  await page.getByRole("combobox").filter({ hasText: "Task 선택" }).click()
+  await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
   await page.getByRole("option").first().click()
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
   await page.getByLabel("키워드 추가").fill("e2e")
@@ -142,13 +142,13 @@ test("(가짜 응답) 등록 2 · 3 단계: 오른쪽 패널의 n/m 이 칸을 �
   await expect(page.getByPlaceholder("모델 제목을 입력해 주세요")).toBeVisible()
   await expect(count(page)).toHaveText("필수 8/16 완료")
 
-  // 모델 zip 카드: 빈 칸 → .tar(받는 형식 안이지만 .zip 만 등록) 오류 → .zip 고름
+  // 모델 zip 카드: 빈 칸 → .tar 오류(11-28 부터 모델 패키지 칸이 받는 형식은 .zip 하나라 「받는 형식: .zip」 글) → .zip 고름
   const modelCard = page.getByTestId("upload-card-model")
   await expect(modelCard).toHaveAttribute("data-status", "empty")
   const input = page.locator('input[type="file"]')
   await input.setInputFiles({ name: "model.tar", mimeType: "application/x-tar", buffer: Buffer.from("tar") })
   await expect(modelCard).toHaveAttribute("data-status", "error")
-  await expect(page.getByTestId("upload-card-model-message")).toContainText(".zip 만")
+  await expect(page.getByTestId("upload-card-model-message")).toContainText("받는 형식: .zip")
   await expect(page.getByTestId("completion-item-file")).toHaveAttribute("data-done", "false")
   await input.setInputFiles(zipFile("bundle.zip"))
   await expect(modelCard).toHaveAttribute("data-status", "picked")

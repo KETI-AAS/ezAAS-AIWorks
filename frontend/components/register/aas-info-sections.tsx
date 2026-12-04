@@ -43,7 +43,7 @@ export function RequirementsBox({ info }: { info: RequirementsInfo }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-card px-3 py-2.5 text-sm" data-testid="aas-requirements">
       <p className="font-medium">
-        Requirements <span className="text-xs font-normal text-muted-foreground">모델 실행에 필요한 라이브러리 목록</span>
+        필요 라이브러리 <span className="text-xs font-normal text-muted-foreground">모델 실행에 필요한 라이브러리 목록</span>
       </p>
       {info.kind === "none" && <p className="text-muted-foreground">Hub 자료에 없음</p>}
       {info.kind === "text" && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{info.text}</p>}

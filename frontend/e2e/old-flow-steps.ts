@@ -9,7 +9,7 @@ export async function fillSteps(
   await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill("e2e 데이터셋")
   await page.getByRole("combobox").filter({ hasText: "세부 유형 선택" }).click()
   await page.getByRole("option").first().click()
-  await page.getByRole("combobox").filter({ hasText: "Task 선택" }).click()
+  await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
   await page.getByRole("option").first().click()
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
   await page.getByLabel("키워드 추가").fill("e2e")
@@ -22,7 +22,7 @@ export async function fillSteps(
     await page.getByRole("combobox").first().click() // 모델 자산 유형(트리거에는 값 이름이 보인다)
     await page.getByRole("option", { name: new RegExp(opts.assetLabel) }).click()
   }
-  await page.getByRole("combobox").filter({ hasText: "Task 선택" }).click()
+  await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
   await page.getByRole("option").first().click()
   await page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요").fill("e2e 모델 개요")
   await page.getByLabel("키워드 추가").fill("e2e")
@@ -31,6 +31,7 @@ export async function fillSteps(
   // 가중치 유형은 모델 구조 참조 칸이 더 있다(처음 값은 이제 모델 패키지라, 가중치는 이름으로 골라야 한다)
   if (opts.assetLabel === "가중치") await page.getByPlaceholder("예: registry://models/yolov8-code:v1").fill("registry://models/e2e-code:v1")
   if (opts.python) {
+    await page.getByTestId("register-advanced").locator("summary").click() // 세부 설정(파이썬 버전)은 접혀 있다
     await page.getByRole("combobox").filter({ hasText: "고르지 않음" }).click()
     await page.getByRole("option", { name: opts.python }).click()
   }

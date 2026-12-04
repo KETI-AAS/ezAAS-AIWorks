@@ -148,7 +148,7 @@ function ClassValuesBox({
   onChange: (value: string) => void
 }) {
   return (
-    <FieldBox label="분류 값 (class labels)" testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 분류 값이 없습니다" : prefilled && value === prefilled ? "AAS 에서 가져옴 · Labeled / Classification / Labels" : null} error={error}>
+    <FieldBox label="분류 값" testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 분류 값이 없습니다" : prefilled && value === prefilled ? "AAS 에서 가져옴 · Labeled / Classification / Labels" : null} error={error}>
       <Input
         value={regression ? "" : value}
         onChange={(e) => onChange(e.target.value)}
@@ -208,7 +208,7 @@ export function InferenceFields({
     <div className="flex flex-col gap-4" data-testid="inference-fields">
       <h3 className="text-base font-semibold">추론에 필요한 정보</h3>
       <SelectBox
-        label="입력 종류 (modality)"
+        label="입력 종류"
         help="모델이 받는 데이터의 꼴입니다 — 표(정형) · 이미지 · 소리."
         testId="inference-modality"
         placeholder="입력 종류 선택"
@@ -220,7 +220,7 @@ export function InferenceFields({
         onChange={(v) => set({ modality: v }, "modality")}
       />
       <TextBox
-        label="맞히는 열 (target)"
+        label="맞히는 열"
         help="학습 데이터에서 모델이 예측하는 열의 이름입니다."
         testId="inference-target"
         placeholder="모델이 맞히는 열 이름 (예: label)"
@@ -230,7 +230,7 @@ export function InferenceFields({
         onChange={(v) => set({ outputTarget: v }, "outputTarget")}
       />
       <TextBox
-        label="출력 이름 (output fields)"
+        label="출력 이름"
         testId="inference-names"
         placeholder="이름은 ; 로 나눠 적습니다 (예: label;prob_P)"
         value={form.outputNames}
@@ -241,8 +241,8 @@ export function InferenceFields({
         onChange={(v) => set({ outputNames: v }, "outputNames")}
       />
       <SelectBox
-        label="문제 종류 (task)"
-        help="분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다."
+        label="문제 종류"
+        help="분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다. AI 엔진이 추론 · 학습에 쓰는 값이라 「적용 과제」 와 따로 정합니다."
         testId="inference-problem"
         placeholder="문제 종류 선택"
         options={PROBLEM_OPTIONS}
