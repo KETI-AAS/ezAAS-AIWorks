@@ -95,7 +95,7 @@ async function fillDataset(page: Page) {
   await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill("e2e 데이터셋")
   await page.getByRole("combobox").filter({ hasText: "세부 유형 선택" }).click()
   await page.getByRole("option").first().click()
-  await page.getByRole("combobox").filter({ hasText: "Task 선택" }).click()
+  await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
   await page.getByRole("option").first().click()
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
   await page.getByLabel("키워드 추가").fill("e2e")

@@ -102,7 +102,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill("e2e 데이터셋")
   await page.getByRole("combobox").filter({ hasText: "세부 유형 선택" }).click()
   await page.getByRole("option").first().click()
-  await page.getByRole("combobox").filter({ hasText: "Task 선택" }).click()
+  await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
   await page.getByRole("option").first().click()
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
   await page.getByLabel("키워드 추가").fill("e2e")
@@ -113,13 +113,14 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(modelName)
   await page.getByRole("combobox").first().click() // 모델 자산 유형
   await page.getByRole("option", { name: /모델 패키지/ }).click()
-  await page.getByRole("combobox").filter({ hasText: "Task 선택" }).click()
+  await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
   // 진짜 길이 받는 작업 종류 — 묶음의 모델에 맞는 Classification
-  await page.getByRole("option", { name: "Classification", exact: true }).click()
+  await page.getByRole("option", { name: "분류", exact: true }).click()
   await page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요").fill("e2e 모델 개요")
   await page.getByLabel("키워드 추가").fill("e2e")
   await page.getByLabel("키워드 추가").press("Enter")
   await page.locator('input[type="file"]').setInputFiles(bundle)
+  await page.getByTestId("register-advanced").locator("summary").click() // 세부 설정(파이썬 버전)은 접혀 있다
   await page.getByRole("combobox").filter({ hasText: "고르지 않음" }).click()
   await page.getByRole("option", { name: "3.12" }).click()
   // 추론에 필요한 세 칸(0136): AAS 가 미리 채운 칸은 두고 빈 칸만 시험 묶음의 답 열쇠로

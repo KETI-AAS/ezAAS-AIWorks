@@ -41,7 +41,7 @@ function datasetItems(d: DatasetStepInput): CheckItem[] {
   return [
     { key: "dsTitle", label: "데이터셋 제목", done: d.title.trim() !== "", where: "dataset" },
     { key: "dsDetailType", label: "데이터셋 세부 유형", done: !!d.detailType, where: "dataset" },
-    { key: "dsTask", label: "데이터셋 적용 Task", done: !!d.task, where: "dataset" },
+    { key: "dsTask", label: "데이터셋 적용 과제", done: !!d.task, where: "dataset" },
     { key: "dsLicense", label: "데이터셋 공개 범위", done: !!d.license, where: "dataset" },
     { key: "dsSummary", label: "데이터셋 개요", done: d.summary.trim() !== "", where: "dataset" },
     { key: "dsKeywords", label: "데이터셋 키워드", done: d.keywords.trim() !== "", where: "dataset" },
@@ -57,7 +57,7 @@ export function registerChecklist(i: GateInput, dataset?: DatasetStepInput): Che
     { key: "assetType", label: "모델 자산 유형", done: (ZIP_ASSET_TYPES as readonly string[]).includes(i.assetType), where: "model" },
     { key: "file", label: "모델 파일(.zip)", done: !!i.fileName && i.fileName.toLowerCase().endsWith(".zip"), where: "model" },
     { key: "title", label: "모델 제목", done: i.title.trim() !== "", where: "model" },
-    { key: "task", label: "적용 Task", done: i.task !== "", where: "model" },
+    { key: "task", label: "적용 과제", done: i.task !== "", where: "model" },
     { key: "modality", label: "입력 종류", done: f.modality.trim() !== "", where: "model" },
     { key: "target", label: "맞히는 열", done: f.outputTarget.trim() !== "", where: "model" },
     { key: "names", label: "출력 이름", done: namesOk(f.outputNames), where: "model" },

@@ -49,7 +49,7 @@ import { classNames, classValuesPrefill, dataCategoryFromFileType, inferenceFiel
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { AasInfoSections, RequirementsBox } from "@/components/register/aas-info-sections"
 import { InferenceFields } from "@/components/register/inference-fields"
-import { modalityWord, problemWord } from "@/lib/register/code-words"
+import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
 import { CompletionPanel, CompletionStrip } from "@/components/register/completion-panel"
 import { RegistrationResult } from "@/components/register/registration-result"
@@ -184,7 +184,7 @@ const modelAssetOptions: ModelAssetOption[] = [
     value: "package",
     label: "모델 패키지",
     examples: "Hugging Face, MLflow, ZIP",
-    description: "가중치, 설정, tokenizer, 코드 등을 하나의 압축 패키지로 등록합니다.",
+    description: "가중치, 설정, 토크나이저, 코드 등을 하나의 압축 패키지로 등록합니다.",
     source: "file",
     accept: ".zip", // 등록 서비스가 받는 모델 묶음은 zip 하나(0171 걷기 ③-13 — tar · gz 는 받지 않음)
   },
@@ -220,6 +220,8 @@ const datasetAssetAccept = [
 
 /** Registration exposes only two visibility levels. */
 const visibilityOptions = ["공개", "비공개"] as const
+// 적용 과제 고르기 목록: 저장 · 전송 값은 영어 코드 그대로, 화면에는 한국어 낱말
+const taskItems = taskTypes.map((t) => ({ value: t as string, label: taskWord(t) }))
 
 const defaultKeywordSuggestions = ["제조", "불량", "예측", "센서", "검사", "공정"]
 
@@ -549,6 +551,8 @@ export function RegisterWorkflow() {
   const [hubUploader, setHubUploader] = useState<string | null>(null) // 고른 인스턴스를 Hub 에 올린 사람의 로그인
   const [hubKey, setHubKey] = useState<string | null>(null) // 허브 목록에서 고른 인스턴스 키 — 등록하면 서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다
   const [pyVer, setPyVer] = useState("")
+  // 세부 설정(파이썬 버전) 접기: 처음엔 닫힘. 단계를 오가도(칸이 다시 그려져도) 사람이 연 채 · 닫은 채가 남게 여기 둔다
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [inferForm, setInferForm] = useState<InferenceForm>(EMPTY_INFERENCE_FORM) // 추론 세 칸: AAS 에서 미리 채운 값에서 시작해 사용자가 바꾼다
   const [regResult, setRegResult] = useState<Registered | null>(null)
   const [regError, setRegError] = useState<RegError | null>(null)
@@ -931,8 +935,8 @@ export function RegisterWorkflow() {
                     {done ? <Check className="size-4" /> : <Icon className="size-4" />}
                   </span>
                   <span className="flex min-w-0 flex-col leading-tight">
-                    <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                      Step {s.id}
+                    <span className="text-[11px] text-muted-foreground">
+                      {s.id}단계
                     </span>
                     <span
                       className={cn(
@@ -1165,7 +1169,16 @@ export function RegisterWorkflow() {
                         <Field label="작성자"><LockedBox value={authorText} /></Field>
                         <Field label="데이터셋 버전"><LockedBox value={dsVersion} /></Field>
                       </div>
-                      <AasInfoSections sections={datasetSections} classNameList={datasetClassNames} testId="aas-info-dataset" />
+                      {(datasetSections.length > 0 || datasetClassNames.length > 0) && (
+                        <details className="rounded-xl border border-border bg-muted/40 px-4 py-3" data-testid="aas-more-dataset">
+                          <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium">
+                            <span className="whitespace-nowrap">AAS 자세한 정보</span> <span className="text-xs font-normal text-muted-foreground">Hub 자료의 서브모델 내용입니다 — 읽기만 합니다.</span>
+                          </summary>
+                          <div className="mt-3 flex flex-col gap-3">
+                            <AasInfoSections sections={datasetSections} classNameList={datasetClassNames} testId="aas-info-dataset" />
+                          </div>
+                        </details>
+                      )}
                     </section>
 
                     <section className="flex flex-col gap-6 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm ring-1 ring-primary/5 md:p-6">
@@ -1195,11 +1208,12 @@ export function RegisterWorkflow() {
                           </Select>
                           <p className="text-xs text-muted-foreground">카테고리에 맞는 데이터의 구체적인 성격을 선택해 주세요.</p>
                         </Field>
-                        <Field label="적용 Task" required>
-                          <Select value={datasetInput.task} onValueChange={(value) => setDatasetInput({ ...datasetInput, task: value as string })}>
-                            <SelectTrigger data-reg-field="dsTask" className="h-10 w-full rounded-lg"><SelectValue placeholder="Task 선택" /></SelectTrigger>
-                            <SelectContent>{taskTypes.map((task) => <SelectItem key={task} value={task}>{task}</SelectItem>)}</SelectContent>
+                        <Field label="적용 과제" required>
+                          <Select items={taskItems} value={datasetInput.task} onValueChange={(value) => setDatasetInput({ ...datasetInput, task: value as string })}>
+                            <SelectTrigger data-reg-field="dsTask" className="h-10 w-full rounded-lg"><SelectValue placeholder="과제 선택" /></SelectTrigger>
+                            <SelectContent>{taskItems.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
                           </Select>
+                          <p className="text-xs text-muted-foreground">이 데이터셋이 쓰이는 일의 갈래입니다 — 목록 · 찾기에 쓰입니다.</p>
                         </Field>
                         <Field label="공개 범위" required>
                           <Select value={datasetInput.license} onValueChange={(value) => setDatasetInput({ ...datasetInput, license: value as string })}>
@@ -1239,10 +1253,17 @@ export function RegisterWorkflow() {
                       <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-3">
                         <Field label="작성자"><LockedBox value={authorText} /></Field>
                         <Field label="모델 버전"><LockedBox value={mdVersion} /></Field>
-                        <Field label="Framework"><LockedBox value={modelMeta.framework || "—"} /></Field>
+                        <Field label="프레임워크"><LockedBox value={modelMeta.framework || "—"} /></Field>
                       </div>
-                      <RequirementsBox info={requirementsOf(modelSm)} />
-                      <AasInfoSections sections={withoutRequirements(modelSections)} testId="aas-info-model" />
+                      <details className="rounded-xl border border-border bg-muted/40 px-4 py-3" data-testid="aas-more-model">
+                        <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium">
+                          <span className="whitespace-nowrap">AAS 자세한 정보</span> <span className="text-xs font-normal text-muted-foreground">Hub 자료의 서브모델 내용입니다 — 읽기만 합니다.</span>
+                        </summary>
+                        <div className="mt-3 flex flex-col gap-3">
+                          <RequirementsBox info={requirementsOf(modelSm)} />
+                          <AasInfoSections sections={withoutRequirements(modelSections)} testId="aas-info-model" />
+                        </div>
+                      </details>
                     </section>
 
                     <section className="flex flex-col gap-6 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm ring-1 ring-primary/5 md:p-6">
@@ -1287,11 +1308,12 @@ export function RegisterWorkflow() {
                         </div>
                       </Field>
                       <div className="grid gap-5 md:grid-cols-2">
-                        <Field label="적용 Task" required>
-                          <Select value={modelInput.task} onValueChange={(value) => setModelInput({ ...modelInput, task: value as string })}>
-                            <SelectTrigger data-reg-field="task" className="h-10 w-full rounded-lg"><SelectValue placeholder="Task 선택" /></SelectTrigger>
-                            <SelectContent>{taskTypes.map((task) => <SelectItem key={task} value={task}>{task}</SelectItem>)}</SelectContent>
+                        <Field label="적용 과제" required>
+                          <Select items={taskItems} value={modelInput.task} onValueChange={(value) => setModelInput({ ...modelInput, task: value as string })}>
+                            <SelectTrigger data-reg-field="task" className="h-10 w-full rounded-lg"><SelectValue placeholder="과제 선택" /></SelectTrigger>
+                            <SelectContent>{taskItems.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
                           </Select>
+                          <p className="text-xs text-muted-foreground">이 모델이 하는 일의 갈래입니다 — 목록 · 찾기에 쓰입니다. 추론 칸의 「문제 종류」 와는 따로 정합니다.</p>
                         </Field>
                         <Field label="공개 범위" required>
                           <Select value={modelInput.license} onValueChange={(value) => setModelInput({ ...modelInput, license: value as string })}>
@@ -1341,17 +1363,29 @@ export function RegisterWorkflow() {
                           />
                         </Field>
                       )}
-                      <Field label="파이썬 버전 (선택)">
-                        <Select value={pyVer} onValueChange={(value) => setPyVer(value === "none" ? "" : (value as string))}>
-                          <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="고르지 않음" /></SelectTrigger>
-                          <SelectContent>
-                            {[["none", "고르지 않음"], ["3.9", "3.9"], ["3.12", "3.12"]].map(([value, label]) => (
-                              <SelectItem key={value} value={value}>{label}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <p className="text-xs text-muted-foreground">AAS 에 적혀 있으면 AAS 값이 먼저입니다.</p>
-                      </Field>
+                      <details
+                        className="rounded-xl border border-border bg-muted/40 px-4 py-3"
+                        data-testid="register-advanced"
+                        open={advancedOpen}
+                        onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
+                      >
+                        <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium">
+                          <span className="whitespace-nowrap">세부 설정</span> <span className="text-xs font-normal text-muted-foreground">고르지 않아도 등록할 수 있습니다.</span>
+                        </summary>
+                        <div className="mt-3">
+                          <Field label="파이썬 버전 (선택)">
+                            <Select value={pyVer} onValueChange={(value) => setPyVer(value === "none" ? "" : (value as string))}>
+                              <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="고르지 않음" /></SelectTrigger>
+                              <SelectContent>
+                                {[["none", "고르지 않음"], ["3.9", "3.9"], ["3.12", "3.12"]].map(([value, label]) => (
+                                  <SelectItem key={value} value={value}>{label}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">AAS 에 적혀 있으면 AAS 값이 먼저입니다.</p>
+                          </Field>
+                        </div>
+                      </details>
                       <InferenceFields form={inferForm} prefill={inferPrefill} gap={inferenceGap} gapField={inferenceGapDetail?.field ?? null} touched={inferTouched} onTouch={touchInferField} classPrefill={classPrefill}
                         classNameHints={datasetClassNames} onChange={setInferForm} />
                     </section>
@@ -1406,7 +1440,7 @@ export function RegisterWorkflow() {
                     <SummaryRow label="데이터셋 버전" value={dsVersion} />
                     <SummaryRow label="데이터 카테고리" value={dataCategory} />
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
-                    <SummaryRow label="적용 Task" value={dsVal("task")} />
+                    <SummaryRow label="적용 과제" value={taskWord(dsVal("task"))} />
                     <SummaryRow label="공개 범위" value={dsVal("license")} />
                     <SummaryRow label="데이터 파일" value={datasetFile?.name || "—"} />
                   </div>
@@ -1444,8 +1478,8 @@ export function RegisterWorkflow() {
                     <SummaryRow label="제목" value={mdVal("title")} />
                     <SummaryRow label="작성자" value={mdVal("author")} />
                     <SummaryRow label="모델 버전" value={mdVersion} />
-                    <SummaryRow label="Framework" value={mdVal("framework")} />
-                    <SummaryRow label="Task" value={mdVal("task")} />
+                    <SummaryRow label="프레임워크" value={mdVal("framework")} />
+                    <SummaryRow label="적용 과제" value={taskWord(mdVal("task"))} />
                     <SummaryRow label="공개 범위" value={mdVal("license")} />
                     <SummaryRow label="모델 자산 유형" value={selectedModelAsset.label} />
                     <SummaryRow
@@ -1466,9 +1500,12 @@ export function RegisterWorkflow() {
               )}
             </div>
 
-            <p className="text-sm text-muted-foreground" data-testid="register-unused-note">
-              이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 AAS 허브 자료에서 옵니다. 등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 Task · 파이썬 버전 · 입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값 · 모델 파일(.zip) 입니다.
-            </p>
+            <details className="rounded-xl border border-border bg-muted/40 px-4 py-3">
+              <summary className="cursor-pointer text-sm font-medium">등록에 쓰이는 값 · 안 쓰이는 값</summary>
+              <p className="mt-2 text-sm text-muted-foreground" data-testid="register-unused-note">
+                이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 AAS 허브 자료에서 옵니다. 등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 과제 · 파이썬 버전 · 입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값 · 모델 파일(.zip) 입니다.
+              </p>
+            </details>
 
             {modelFile && !regResult && (
               <div className="flex flex-col gap-2" data-testid="register-send-card">
