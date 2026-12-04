@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 import { fillInferenceIfEmpty } from "./old-flow-steps"
 
 // 옛 등록 세 단계(/register)를 진짜 길 끝까지 누르는 시험. 가짜 응답 없음. 시험 스택(엔진 · 등록 서비스) · 그것을 가리키는 개발 서버가 떠 있어야 한다.
-// 보는 것: 1 단계 Hub 목록에서 이름으로 찾아 그 줄을 「가져오기」 → 옛 트리(AAS Hierarchy · AAS Environment) · 허브 안내 띠 → 옛 칸 입력(모델 패키지 유형 + .zip 묶음 + 파이썬 판) →
+// 보는 것: 1 단계 Hub 목록에서 이름으로 찾아 그 줄을 「가져오기」 → 옛 트리(AAS Hierarchy · AAS 환경) · 허브 안내 띠 → 옛 칸 입력(모델 패키지 유형 + .zip 묶음 + 파이썬 판) →
 //          「등록」(서비스가 시험 스택 PG 의 Hub 동기화 표 줄로 AASX 를 만들어 등록) → 올리기 검사 ready(출처 real) → 올린 모델 목록의 그 줄 → 추론 화면 링크.
 // 못 보는 것: 서버2 운영 거울(시험 스택 PG 에 시험이 넣은 줄이다 — 진짜 허브 자료가 아님) · File 요소의 첨부 파일(가져오지 않는다 — 시험 줄에도 첨부 없음) ·
 //          추론 실행(upload-to-inference.spec.ts 가 본다). 사람 PoC 스택(8000 · 3000)에 대고 돌리지 않는다.
@@ -54,7 +54,7 @@ test("실제 엔진: 옛 등록 세 단계로 Hub 목록의 줄 + 묶음을 올�
   await expect(page.getByTestId("reg-error")).toHaveCount(0)
   // 진짜 줄의 구조가 옛 트리 뷰어로 보인다(서비스가 읽은 구조 — 가짜 구조 아님)
   await expect(page.getByText("AAS 계층")).toBeVisible()
-  await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
+  await expect(page.getByText("AAS 환경", { exact: true })).toBeVisible()
   await expect(page.getByTestId("hub-notice")).toContainText("AAS 허브에서 고른 AAS 로 등록합니다")
   await page.getByRole("button", { name: "다음", exact: true }).click()
 

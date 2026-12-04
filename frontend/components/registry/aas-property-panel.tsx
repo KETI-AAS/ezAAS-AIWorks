@@ -5,6 +5,7 @@ import { FileText, Info, Layers, Link2, MousePointerClick } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import type { TreeNode } from "@/lib/aas/aas-types"
+import { nodeTypeText } from "@/lib/aas/parse-aas-tree"
 import { cn } from "@/lib/utils"
 
 /** Node types that carry a scalar value worth editing. */
@@ -131,7 +132,7 @@ export function AasPropertyPanel({
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="text-sm font-semibold">{node.label}</h4>
           <Badge variant="secondary" className="text-[10px]">
-            {node.type}
+            {nodeTypeText(node.type)}
           </Badge>
         </div>
       </div>

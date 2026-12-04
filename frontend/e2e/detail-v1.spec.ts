@@ -119,7 +119,7 @@ test("데이터 유형을 모르면 상세 세 화면은 「정형 데이터」 
 
 // 판정이 ready 가 아닌 화면 — 위 훑기는 ready 판만 지나가서 까닭 줄 · 어긋남 판 · 결과 화면의 엔진 낱말을 한 번도 읽지 못했다(0187 · 0188 검증).
 // 값(AAS · 파일에서 온 것)만 빼고, 엔진 낱말 · 칸 키(risk · real · running · ai_framework · file_extension …)는 하나라도 남으면 실패다.
-const ENGINE_VALUES = ["scikit-learn", "catboost", ".pkl", ".cbm"]
+const ENGINE_VALUES = ["scikit-learn", "catboost", "onnx", ".pkl", ".cbm"]
 // 어긋남 판의 「도구」 고르기 목록(제품 이름)과 안내 글의 제품 이름 Registry
 const PRODUCT_NAMES = ["Registry", "XGBoost", "LightGBM", "ONNX", "PyTorch", "TensorFlow", "Keras"]
 async function latinLeft(page: Page): Promise<string[]> {
@@ -134,6 +134,8 @@ test("영어 훑기: 판정 risk 모델 상세의 까닭 줄 · 어긋남 판에
   const locked = page.getByTestId("conflict-locked")
   await locked.locator("summary").click()
   await expect(page.getByTestId("conflict-locked-file_extension")).toContainText("모델 파일 확장자")
+  await expect(page.getByTestId("conflict-locked-input_order")).toContainText("1번째 자리: 지금 X1")
+  await expect(page.locator("main")).not.toContainText("원값 그대로")
   expect(await latinLeft(page)).toEqual([])
 })
 
@@ -148,7 +150,9 @@ test("영어 훑기: 판정 risk 의 등록 결과 화면에 칸 키 · 출처 �
   const result = page.getByTestId("registration-result")
   await expect(result).toContainText("출처: 실제 모델")
   await expect(result).toContainText("빠진 것 입력 칸 이름")
-  await expect(result).toContainText("도구: AAS 신고값과 파일 실측이 다르다")
+  await expect(result).toContainText("도구: 직접 고친 값과 파일 실측이 다르다")
+  await expect(result).toContainText("입력 순서: 모델 파일이 받는 입력 순서가 선언과 다르다")
+  await expect(result).not.toContainText("원값 그대로")
   expect(await latinLeft(page)).toEqual([])
 })
 

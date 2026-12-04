@@ -93,7 +93,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   await expect(page.getByTestId("reg-error")).toHaveCount(0)
   // 진짜 줄의 구조가 옛 트리 뷰어로 보인다(서비스가 읽은 구조 — 가짜 구조 아님)
   await expect(page.getByText("AAS 계층")).toBeVisible()
-  await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
+  await expect(page.getByText("AAS 환경", { exact: true })).toBeVisible()
   await expect(page.getByTestId("hub-notice")).toContainText("AAS 허브에서 고른 AAS 로 등록합니다")
   await page.getByRole("button", { name: "다음", exact: true }).click()
   lap("Hub 줄 가져오기")
