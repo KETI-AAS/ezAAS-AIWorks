@@ -56,6 +56,8 @@ test("503 이면 Retry-After 만큼 뒤 같은 키 · 같은 줄로 다시 보�
   expect(runs.get(2)?.state.kind).toBe("waiting")
   expect(timers[0].ms).toBe(2000)
   expect(waiting).toHaveLength(1)
+  // 엔진이 말한 예상 초가 알림에 실려 화면이 「엔진 예상 약 N초」 로 보일 수 있다.
+  expect(waiting[0].state).toMatchObject({ kind: "waiting", notice: { retryAfterSeconds: 2 } })
   await fire()
   expect(predict).toHaveBeenCalledTimes(2)
   expect(predict).toHaveBeenNthCalledWith(1, 2, 3, [{ a: 1 }], "k-1")

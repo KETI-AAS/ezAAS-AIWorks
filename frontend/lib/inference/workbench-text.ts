@@ -1,5 +1,6 @@
 // 추론 작업대 머리 · 실행 단추 곁의 글을 정하는 순수 함수. React 없음.
 import type { ContractResult } from "./contract"
+import { provenanceWord } from "./provenance"
 
 const SHOWN_MISSING = 5
 
@@ -17,7 +18,7 @@ export function contractSourceLine(result: ContractResult): string | null {
   if (!result.ok) return result.source === "engine" ? null : "입력 정보 출처: 개발 시드(AAS 파일)"
   const c = result.contract
   return c.source === "engine"
-    ? `입력 정보 출처: AI 엔진 서빙 명세 · 버전 ${c.versionId} · 출처 ${c.provenance ?? "모름"}`
+    ? `입력 정보 출처: AI 엔진 서빙 명세 · 버전 ${c.versionId} · 출처 ${provenanceWord(c.provenance)}`
     : "입력 정보 출처: 개발 시드(AAS 파일)"
 }
 

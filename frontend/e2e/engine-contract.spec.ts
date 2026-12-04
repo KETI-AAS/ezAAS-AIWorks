@@ -58,7 +58,7 @@ test("실제 엔진: 명세 이름(공백 · 단위)으로 칸을 그리고 보�
   const v = await versionOf(page)
   // 출처: 엔진 명세 · 그 판 · real. 개발 AAS 로 돌아가지 않았다.
   await expect(page.getByTestId("contract-blocked")).toHaveCount(0)
-  await expect(page.getByTestId("contract-source")).toHaveText(`입력 정보 출처: AI 엔진 서빙 명세 · 버전 ${v} · 출처 real`)
+  await expect(page.getByTestId("contract-source")).toHaveText(`입력 정보 출처: AI 엔진 서빙 명세 · 버전 ${v} · 출처 실제 모델`)
   await expect(page.getByTestId("contract-provenance-badge")).toHaveCount(0)
   for (const n of names) await expect(page.getByLabel(`1번째 줄 ${n}`)).toBeVisible()
   await expect(page.getByLabel("1번째 줄 air_temperature_k")).toHaveCount(0)

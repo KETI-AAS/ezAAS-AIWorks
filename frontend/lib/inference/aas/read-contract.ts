@@ -119,7 +119,7 @@ function read(doc: unknown): ContractResult {
   })
 
   if (problems.length > 0) return { ok: false, source: "aas", problems }
-  return { ok: true, contract: { source: "aas", provenance: null, versionId: null, answerShape: null, inputs, outputs }, notes }
+  return { ok: true, contract: { source: "aas", provenance: null, versionId: null, answerShape: null, problemType: null, inputs, outputs }, notes }
 }
 
 function readList(members: unknown[], idShort: string): string[] | undefined {
