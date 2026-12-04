@@ -11,6 +11,7 @@ import os
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Literal
 from zipfile import BadZipFile, ZipFile
 
@@ -21,6 +22,7 @@ from .de import PrepareResult
 from .errors import RegistrationError
 from .hub import HubClient
 from .inference_fields import InferenceFields, registry_entries, sources_summary, with_dataset_screen_values
+from .model_card import ModelCard
 from .store import StoreUnavailable
 
 log = logging.getLogger("model-registry")
@@ -134,6 +136,18 @@ def with_source_values(columns: dict, source: str, digest: str, hub_counts: dict
     registry = registry if isinstance(registry, dict) else {}
     added = {"aasx_source": source, "aasx_sha256": digest, "hub_attachments": hub_counts}
     return {**columns, "details": {**details, REGISTRY_KEY: {**registry, **added}}}
+
+
+def with_visibility(columns: dict, visibility: str | None, actor_id: int, at: str) -> dict:
+    """사람이 고른 공개 범위를 details._registry.visibility 에 더한다(표시만 · 아무것도 막지 않는다). 고르지 않았으면 그대로.
+    이미 있는 _registry 값은 그대로 둔다."""
+    if visibility is None:
+        return columns
+    details = columns["details"]
+    registry = details.get(REGISTRY_KEY)
+    registry = registry if isinstance(registry, dict) else {}
+    entry = {"value": visibility, "source": "user", "actor": actor_id, "at": at}
+    return {**columns, "details": {**details, REGISTRY_KEY: {**registry, "visibility": entry}}}
 
 
 def _read_dataset(
@@ -325,6 +339,7 @@ def _check_bundle_entries(path: str) -> None:
 def register_model(
     deps: Deps, bundle: BundleInfo, *, actor_id: int, aasx_ref: AasxRef, name: str, task_type: str,
     python_version: str | None, inference_fields: InferenceFields | None = None, dataset_title: str | None = None,
+    card: ModelCard = ModelCard(),
 ) -> dict:
     """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DE 준비가 실패해도 행은 둔다.
     dataset_title(2단계 제목 · 선택)은 AAS 에 데이터셋 이름이 없을 때만 새 데이터셋의 이름이 된다(이미 있는 데이터셋 행은 그대로).
@@ -337,6 +352,7 @@ def register_model(
         aas = read_aas(deps, aasx_path)
         source = aasx_source_of(aasx_ref, hub_counts)
         columns = with_source_values(with_screen_values(aas.columns, python_version, inference_fields), source, aasx_digest, hub_counts)
+        columns = with_visibility(columns, card.visibility, actor_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
         # 화면값 → labeled(첨부가 준 타깃 · 클래스는 첨부가 이긴다) · AAS 에 데이터셋 이름이 없으면 2단계 제목
         ds_rows = dataset.with_screen_title(with_dataset_screen_values(aas.dataset, inference_fields), dataset_title)
@@ -358,6 +374,8 @@ def register_model(
             aas_version_label=aas.version_label,
             aas_json=aas.environment,
             dataset=ds_rows,
+            description=card.summary,
+            tags=None if card.keywords is None else list(card.keywords),
         )
     if aas.dataset_notes:
         log.info("데이터셋 알림: %s", ",".join(aas.dataset_notes))  # 낱말만

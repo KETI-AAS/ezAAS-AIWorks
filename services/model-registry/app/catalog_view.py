@@ -4,6 +4,7 @@ import math
 import re
 from typing import Any
 
+from .model_card import VISIBILITIES
 from .register import environment_fields
 
 _COUNT_METRICS = {"rows", "failures", "true_positives", "predicted_failures", "trainrows", "holdoutrows"}  # 줄 수 · 건수는 성능이 아니다
@@ -202,8 +203,15 @@ def registry_overrides(details: Any) -> dict[str, dict]:
     return {k: v for k, v in found.items() if isinstance(v, dict)} if isinstance(found, dict) else {}
 
 
+def registry_visibility(details: Any) -> str | None:
+    """처음 등록한 판의 details._registry.visibility.value(등록 때 사람이 고른 공개 범위). public · private 밖의 꼴은 없음."""
+    found = _dict(_dict(_dict(details).get("_registry")).get("visibility")).get("value")
+    return found if found in VISIBILITIES else None
+
+
 def model_body(raw: dict, limit: int) -> dict[str, Any]:
-    return {**model_item(raw["model"]), "overrides": registry_overrides(raw["model"].get("first_details")), "versions": [_version_brief(v) for v in raw["versions"]],
+    return {**model_item(raw["model"]), "visibility": registry_visibility(raw["model"].get("first_details")),
+            "overrides": registry_overrides(raw["model"].get("first_details")), "versions": [_version_brief(v) for v in raw["versions"]],
             "pairs": [pair_item(p) for p in raw["pairs"]], **aas_fields(raw["aas_json"], limit)}
 
 

@@ -1,8 +1,9 @@
 // 옛 등록 세 단계에서 「등록」을 켜는 조건과 진짜 요청 몸통. React 없음.
-// 진짜 길(registerModel)은 허브 인스턴스 키 · 모델 이름 · 작업 종류 · 파이썬 판 · 추론 세 칸(입력 종류 · 출력 대상 · 출력 이름) · 모델 묶음(.zip) 만 받는다.
+// 진짜 길(registerModel)은 허브 인스턴스 키 · 모델 이름 · 작업 종류 · 파이썬 판 · 추론 세 칸(입력 종류 · 출력 대상 · 출력 이름) · 모델 개요 · 키워드 · 공개 범위 · 모델 묶음(.zip) 만 받는다.
 import { inferenceFieldsGap, type InferenceCheck } from "@/lib/aas/ai-submodel"
 import type { AasxSource, RegisterInput } from "@/lib/register/client"
 import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
+import { keywordsGap, summaryGap, type ModelCardForm } from "@/lib/register/model-card"
 
 // 모델 묶음(.zip)을 받을 수 있는 옛 「모델 자산 유형」. 그 밖의 유형(가중치 · 체크포인트 · 런타임 · 컨테이너 · 외부 참조)은 진짜 길이 못 받는다.
 export const ZIP_ASSET_TYPES = ["package", "adapter", "graph"] as const
@@ -26,6 +27,8 @@ export type GateInput = {
   title: string
   task: string
   inference: InferenceCheck // 추론에 필요한 칸(비면 등록 못 함)
+  summary?: string // 모델 개요 · 키워드 — 저장 상한을 넘으면 등록 못 함(서비스가 400)
+  keywords?: string
 }
 
 export type Gate = { ok: true } | { ok: false; reason: string }
@@ -45,7 +48,7 @@ export function registerGate(i: GateInput): Gate {
   }
   if (!i.fileName || !i.fileName.toLowerCase().endsWith(".zip")) return { ok: false, reason: "모델 파일은 .zip 만 등록할 수 있습니다." }
   if (!i.title.trim() || !i.task) return { ok: false, reason: "모델 제목과 적용 과제가 있어야 등록할 수 있습니다." }
-  const gap = inferenceFieldsGap(i.inference)
+  const gap = summaryGap(i.summary ?? "") ?? keywordsGap(i.keywords ?? "") ?? inferenceFieldsGap(i.inference)
   if (gap) return { ok: false, reason: gap }
   return { ok: true }
 }
@@ -54,8 +57,8 @@ export function registerGate(i: GateInput): Gate {
 // AASX 출처는 허브 인스턴스 키(hubInstanceKey) 하나뿐.
 // datasetTitle 은 2단계 데이터셋 제목 — AAS 에 데이터셋 이름이 없을 때만 서비스가 저장 이름으로 쓴다(0172 ①).
 export function toRegisterInput(
-  i: AasxSource & { title: string; task: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string },
+  i: AasxSource & { title: string; task: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string; modelCard?: ModelCardForm },
 ): RegisterInput {
   const common = { modelName: i.title, taskType: i.task, pythonVersion: i.pythonVersion, bundle: i.bundle, inferenceFields: i.inferenceFields }
-  return { ...common, hubInstanceKey: i.hubInstanceKey, ...(i.datasetTitle?.trim() ? { datasetTitle: i.datasetTitle } : {}) }
+  return { ...common, hubInstanceKey: i.hubInstanceKey, ...(i.datasetTitle?.trim() ? { datasetTitle: i.datasetTitle } : {}), ...(i.modelCard ? { modelCard: i.modelCard } : {}) }
 }

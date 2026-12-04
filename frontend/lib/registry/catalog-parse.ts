@@ -79,7 +79,8 @@ export function parseModelDetail(v: unknown): CatalogModelDetail | null {
   if (versions.includes(null) || pairs.includes(null)) return null
   // 사람이 고친 칸(0152). 모양은 화면 쪽 parseOverrides 가 다시 거른다 — 여기서는 사전이 아니면 빈 사전으로만 둔다.
   const overrides = typeof r.overrides === "object" && r.overrides !== null && !Array.isArray(r.overrides) ? (r.overrides as Record<string, unknown>) : {}
-  return { ...base, ...env(r), overrides, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[] }
+  const visibility = r.visibility === "public" || r.visibility === "private" ? r.visibility : null
+  return { ...base, ...env(r), overrides, visibility, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[] }
 }
 
 export function parseDataset(v: unknown): CatalogDataset | null {

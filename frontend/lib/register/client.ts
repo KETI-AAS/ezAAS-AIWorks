@@ -2,6 +2,7 @@
 // 오류는 서비스가 준 코드와 문구를 그대로 둔다(화면이 둘 다 보인다).
 
 import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
+import { modelCardHeaders, type ModelCardForm } from "@/lib/register/model-card"
 
 export type HubAttachments = { packed: number; unmatched: number; unmatched_reasons?: Record<string, number> }
 export type Registered = {
@@ -63,7 +64,7 @@ const asciiName = (name: string) => name.replace(/[^\x20-\x7e]/g, "_")
 // AASX 출처는 허브 목록에서 고른 인스턴스 키 하나뿐이다(서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다).
 export type AasxSource = { hubInstanceKey: string }
 // datasetTitle: 등록 2단계 데이터셋 제목(선택). 서비스는 AAS 에 데이터셋 이름이 없을 때만 그 값을 저장 이름으로 쓴다(0172 ①).
-export type RegisterInput = AasxSource & { modelName: string; taskType: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string }
+export type RegisterInput = AasxSource & { modelName: string; taskType: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string; modelCard?: ModelCardForm }
 
 export const registerModel = (i: RegisterInput) =>
   post<Registered>("/api/model-registrations", i.bundle, {
@@ -77,6 +78,8 @@ export const registerModel = (i: RegisterInput) =>
     ...(i.pythonVersion ? { "X-Python-Version": i.pythonVersion } : {}),
     // X-Model-Name 과 같이 UTF-8 퍼센트 인코딩(머리글은 ASCII 만) · 비었으면 보내지 않는다(옛 요청과 같음)
     ...(i.datasetTitle?.trim() ? { "X-Dataset-Title": encodeURIComponent(i.datasetTitle.trim()) } : {}),
+    // 모델 개요 · 키워드 · 공개 범위(X-Model-Summary · X-Model-Keywords · X-Visibility). 서비스가 모델 행에 저장한다.
+    ...(i.modelCard ? modelCardHeaders(i.modelCard) : {}),
   })
 
 export const retryPrepare = (versionId: number) =>

@@ -21,6 +21,7 @@ from .errors import RegistrationError
 from .hub import make_hub
 from .inference_fields import parse_header
 from .logsetup import setup_logging
+from .model_card import parse_card
 from .overrides import apply_overrides
 from .reference_input import INPUT_FILE, READY, UNREADABLE, read_for_version
 from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, upload_aasx
@@ -164,6 +165,7 @@ def _read_headers(request: Request) -> dict:
         "inference_fields": parse_header(request.headers.get("x-inference-fields")),  # 없으면 None(옛 호출)
         # 등록 2단계 데이터셋 제목(선택 · X-Model-Name 과 같이 UTF-8 퍼센트 인코딩) — AAS 에 이름이 없을 때만 쓴다. 없으면 None(옛 호출)
         "dataset_title": _text(request, "x-dataset-title", required=False) or None,
+        "card": parse_card(request.headers),  # 모델 개요 · 키워드 · 공개 범위 — 머리글이 없으면 저장하지 않는다
         "file_name": _text(request, "x-file-name", required=False, default="model.zip", pattern=_CTRL_PATH),
     }
 

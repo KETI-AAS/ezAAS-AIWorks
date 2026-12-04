@@ -47,7 +47,8 @@ import { detailPanelVersions } from "@/lib/registry/detail-versions"
 import { laterVersionLineFor } from "@/lib/registry/later-version"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
 import { deployEntryHref } from "@/lib/registry/model-links"
-import { EngineInputTable, FrameworkSource, MetricsSource, OutputTable } from "@/components/registry/detail-values"
+import { EngineInputTable, FrameworkSource, MetricsSource, OutputTable, RegisteredCard } from "@/components/registry/detail-values"
+import type { Visibility } from "@/lib/register/model-card"
 import { dataTypeText, performanceRows, type EngineIo, type SupportedFramework } from "@/lib/registry/detail-view"
 import { taskWord } from "@/lib/register/code-words"
 
@@ -202,7 +203,7 @@ export function ModelDetail({
   dataset?: Dataset
   aas?: RealAas
   // 진짜 줄일 때만: 엔진 판정의 어긋남을 보이고 고치는 자리(0152)에 줄 판 번호와 이미 고친 칸
-  registered?: { versionId: number; overrides: unknown }
+  registered?: { versionId: number; overrides: unknown; visibility: Visibility | null }
   // 진짜 줄일 때만: 주소 reg-N 의 N 번 버전을 고른 채로 보인다(label 은 그 버전의 이름 — 목록에 없으면 null)
   selectedVersion?: { versionId: number; label: string | null }
 }) {
@@ -393,9 +394,15 @@ export function ModelDetail({
                 <div className="flex min-h-[280px] flex-col rounded-3xl border border-border bg-card p-6 md:p-8">
                   <SectionTitle icon={Target}>모델 설명</SectionTitle>
 
-                  <p className="mt-5 text-base leading-7 text-muted-foreground text-pretty">
-                    {model.description}
-                  </p>
+                  {registered?.visibility ? (
+                    <div className="mt-5">
+                      <RegisteredCard summary={model.description} keywords={model.tags} visibility={registered.visibility} />
+                    </div>
+                  ) : (
+                    <p className="mt-5 text-base leading-7 text-muted-foreground text-pretty">
+                      {model.description}
+                    </p>
+                  )}
 
                   <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
                     {summaryItems.map((item) => (

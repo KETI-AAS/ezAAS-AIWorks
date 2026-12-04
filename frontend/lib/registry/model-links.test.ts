@@ -24,6 +24,7 @@ const twoVersions = (): CatalogModelDetail => ({
   ...modelItem({ ai_model_id: 11, first_version_id: 2, version_count: 2, name: "버전 둘 모델", latest_version: { ai_model_version_id: 22, version: "train-9", created_at: null } }),
   environment: null,
   overrides: {},
+  visibility: null,
   versions: [
     { ai_model_version_id: 22, version: "train-9", created_at: "2026-11-26T02:00:00+00:00", metrics: {}, framework: null, algorithm: null },
     { ai_model_version_id: 2, version: "1.0", created_at: "2026-11-26T01:00:00+00:00", metrics: {}, framework: null, algorithm: null },

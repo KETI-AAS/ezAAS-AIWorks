@@ -1,5 +1,7 @@
 // 목록 · 상세 읽기 길(등록 서비스 GET /catalog/...)이 주는 꼴. 서비스 catalog_view.py 와 같은 이름(snake_case)을 그대로 쓴다.
 // 순수 타입 — 서버 · 브라우저 어디서나 불러온다.
+import type { Visibility } from "@/lib/register/model-card"
+
 export type CatalogModel = {
   ai_model_id: number
   first_version_id: number
@@ -48,7 +50,13 @@ export type CatalogEnvironment = {
 }
 // overrides: 처음 등록한 판의 details._registry.overrides — 엔진이 어긋남을 찾은 칸을 사람이 고친 값(0152). 없으면 빈 사전.
 export type CatalogModelDetail = CatalogModel &
-  CatalogEnvironment & { versions: CatalogModelVersion[]; pairs: CatalogPairLine[]; overrides: Record<string, unknown> }
+  CatalogEnvironment & {
+    versions: CatalogModelVersion[]
+    pairs: CatalogPairLine[]
+    overrides: Record<string, unknown>
+    // 등록 때 사람이 고른 공개 범위(표시만 · 아무것도 막지 않는다). 고르기 전에 등록한 모델은 null.
+    visibility: Visibility | null
+  }
 
 export type CatalogDataset = {
   ai_dataset_id: number
