@@ -278,7 +278,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `registration.hub_login_failed` | 502 | Hub 로그인이 거절됐다(HTTP 200 + result error 포함) 또는 다시 로그인한 토큰도 Hub 가 받아 주지 않았다(재시도 불가) |
 | `registration.hub_download_failed` | 502 | Hub 가 AASX 를 주지 못했다(HTTP 500 JSON 등, 상태 숫자만 글에 싣는다) |
 | `registration.hub_bad_response` | 502 | Hub 응답이 AASX 파일이 아니다(Content-Type 이 다르거나 본문이 비었다) |
-| `registration.aasx_invalid` | 422 | AASX 를 읽을 수 없다(zip 아님 · 위험한 항목 이름 · 크기 · 명세 부분 없음 · AAS 3.0/3.1 아님) |
+| `registration.aasx_invalid` | 422 | AASX 를 읽을 수 없다(zip 아님 · 위험한 항목 이름 · 크기 · 명세 부분 · 관계 파일 하나가 풀어서 32 MiB 를 넘음 · 명세 부분 없음 · AAS 3.0/3.1 아님) |
 | `registration.aas_shell_count` | 422 | AAS 셸이 정확히 하나가 아니다 |
 | `registration.nameplate_missing` | 422 | 받는 semanticId · idShort 목록에 맞는 명판 서브모델이 없다 |
 | `registration.nameplate_ambiguous` | 422 | 같은 단계(semanticId 또는 idShort)에서 명판 서브모델이 둘 이상이다 |
@@ -286,7 +286,8 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `registration.dataset_missing` | 422 | 쓸 수 있는 AIDataset 서브모델이 없다(메시지에 알림 낱말). 짝에는 정해진 데이터셋이 있어야 한다. 재시도 불가 |
 | `registration.aasx_not_uploaded` | 404 | `X-Aasx-Sha256` 의 AASX 가 저장소에 없다. 먼저 올린다(재시도 불가) |
 | `registration.aas_already_registered` | 409 | 같은 AAS 의 같은 판(셸 id · version_label)이 이미 등록돼 있다. AAS 판을 올려 다시 등록한다 |
-| `registration.unknown_actor` | 403 | 등록하는 사용자가 app_user 에 없다 |
+| `registration.unknown_actor` | 403 | 등록하는 사용자가 app_user 에 없다. 등록은 이 검사를 저장소에 올리기 전에 한다 |
+| `registration.bundle_too_many_entries` | 422 | 모델 묶음 zip 의 항목이 10,000 개를 넘는다(올리기 전에 막음 · 재시도 불가). zip 이 아닌 묶음은 여기서 막지 않고 DE 준비가 거른다 |
 | `registration.undecided_dataset_missing` | 500 | 「미정」 데이터셋 행이 없다. 마이그레이션을 올린다(재시도 불가) |
 | `registration.train_not_registrable` | 409 | 학습 번호로 등록할 수 없다. `reason` 에 까닭: 서비스가 막은 `below_threshold`(문턱 미달 — 쓰기 전) · `verdict_unknown`(판정 머리글 없음 · 모르는 값 — 쓰기 전), 또는 엔진 409 `training.not_registrable` 의 낱말 그대로. 재시도 불가 |
 | `registration.train_artifact_missing` | 404 | 엔진 404 `training.artifact_missing` — 그 학습에 후보 묶음 · AASX 가 없다(결과가 아직 없거나 옛 학습) |

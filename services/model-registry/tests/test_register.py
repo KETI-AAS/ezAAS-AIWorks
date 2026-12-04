@@ -601,3 +601,38 @@ def test_AAS에_Labeled가_없어도_화면값으로_만들어_행에_가고_tas
                                           "annotation": {"target": {"column_name": "y", "source": "screen"}}}}
     assert rows.task_type == plain.rows[0]["dataset"].task_type
     assert spy.rows[0]["columns"]["details"]["_registry"]["class_values"] == {"value": [], "source": "aas"}
+
+
+def _bundle_zip(tmp_path, entries: int) -> bytes:
+    path = tmp_path / f"bundle-{entries}.zip"
+    with zipfile.ZipFile(path, "w") as z:
+        for i in range(entries):
+            z.writestr(f"f/{i}", b"")
+    return path.read_bytes()
+
+
+def test_묶음_항목이_상한을_넘으면_422_이고_Hub_저장소_행을_건드리지_않으며_poc_꼴_묶음은_그대로_등록된다(api, tmp_path, monkeypatch):
+    """0117 ⑤: 기준 입력 읽기가 부를 때마다 목차 전체를 풀므로 항목 수를 등록 때 막는다. zip 이 아닌 묶음은 지금처럼 지난다(다른 시험).
+    상한 값(10,000)은 따로 단언하고, 길은 작은 상한을 끼워 빠르게 본다."""
+    from app import register
+
+    assert register.BUNDLE_MAX_ENTRIES == 10_000
+    monkeypatch.setattr(register, "BUNDLE_MAX_ENTRIES", 5)
+    build, settings = api
+    main._state["settings"] = dataclasses.replace(settings, max_bytes=100_000)  # 이 파일의 기본 상한 100 바이트는 묶음 zip 에 작다
+    spy = Spy(_make_aasx(tmp_path))
+    r = build(spy).post("/model-registrations", content=_bundle_zip(tmp_path, 6), headers=HEADERS)
+    err = r.json()["error"]
+    assert (r.status_code, err["code"]) == (422, "registration.bundle_too_many_entries")
+    assert spy.untouched()
+    ok = build(spy).post("/model-registrations", content=_bundle_zip(tmp_path, 4), headers=HEADERS)  # poc 묶음은 항목 4개
+    assert ok.status_code == 201 and len(spy.rows) == 1
+
+
+def test_없는_사용자의_등록은_저장소에_올리기_전에_403_이다(api, tmp_path):
+    """0117 ⑤: 행 쓰기에서 403 이 나면 이미 올린 묶음이 남았다. 이제 Hub · 저장소 · 행 모두 안 건드린다."""
+    build, _ = api
+    spy = Spy(_make_aasx(tmp_path))
+    r = build(spy).post("/model-registrations", content=b"zipbytes", headers={**HEADERS, "X-Actor-User-Id": "8"})
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "registration.unknown_actor")
+    assert spy.untouched()
