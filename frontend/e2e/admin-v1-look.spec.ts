@@ -3,6 +3,8 @@ import path from "node:path"
 
 import { expect, test, type Page, type Route } from "@playwright/test"
 
+import { MENU_AI, stripProperNouns } from "./fixtures/proper-nouns"
+
 // 관리 화면(0191): 타일 다섯 · AAS 표 · 조치 · 「확인 필요」 탭을 세 폭에서 본다.
 // 가짜 응답 — 모델 · 데이터셋 · 짝 · 작업은 모두 지어낸 견본이다(실제 등록 값이 아니다).
 //
@@ -11,7 +13,6 @@ import { expect, test, type Page, type Route } from "@playwright/test"
 //   E2E_BASE_URL=http://127.0.0.1:3157 E2E_SHOT_DIR=<png 를 둘 폴더> pnpm exec playwright test e2e/admin-v1-look.spec.ts
 
 const SHOT_DIR = process.env.E2E_SHOT_DIR?.trim() ?? ""
-const PROPER = /CatBoost|AASX|AAS|AIWorks|AI/g
 
 test.beforeAll(() => {
   if (!SHOT_DIR) throw new Error("E2E_SHOT_DIR 이 없다")
@@ -85,7 +86,7 @@ for (const width of [1440, 1280, 390] as const) {
       return parts.map((n) => `${(n as HTMLElement).innerText} ${[...n.querySelectorAll("input")].map((i) => i.placeholder).join(" ")}`).join(" ")
     })
     // 오류 코드(prep.…)는 값이라 뺀다
-    expect(text.replace(/prep\.[a-z_]+/g, " ").replace(PROPER, " ").match(/[A-Za-z]{2,}/g) ?? [], "영어 낱말").toEqual([])
+    expect(stripProperNouns(text.replace(/prep\.[a-z_]+/g, " "), MENU_AI).match(/[A-Za-z]{2,}/g) ?? [], "영어 낱말").toEqual([])
   })
 }
 

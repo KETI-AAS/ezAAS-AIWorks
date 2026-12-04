@@ -3,6 +3,8 @@ import path from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
+import { FORMAT_VALUES, stripProperNouns } from "./fixtures/proper-nouns"
+
 import { pickModel } from "./train-pick"
 
 // 학습 화면 모양 시험(0189 조각 D) — 1단계(모델 고르기) · 6단계(학습 실행) · 7단계(결과 확인)를 세 폭(1440 · 1280 · 390)에서 분류 · 회귀로 돌며
@@ -23,8 +25,8 @@ import { pickModel } from "./train-pick"
 //   · 단계 줄 칸이 서로 겹치지 않음(좁은 폭에서 칸이 줄어 글자가 포개지는 것)
 //   제외: 글자 없는 아이콘 단추 · 안에 단락(p) · 칸(div) · 목록이 든 단추(강도 타일은 설명이 여러 줄인 것이 설계) · 안 보이는 것(display none · inert).
 //   학습 상자 밖(왼쪽 메뉴 · 위 띠 = 공통 부품, 0184 몫)은 걸려도 시험을 실패시키지 않고 시험 주석(annotation)으로만 남긴다.
-// 화면 글 영어 검사: 학습 상자(train-workbench) 안 보이는 글 + placeholder · aria-label · title · alt 에서 고유명사(CatBoost · XGBoost · LightGBM · AAS · AASX · AIWorks)를 빼고 라틴 글자 낱말이 0 이어야 한다.
-//   예외: 데이터셋 파일 형식 이름(csv · parquet — 엔진이 준 형식 값) · 0184 몫 — TaskBadge(모델 카드의 영어 문제 종류 Regression · Classification). code 칸(파일 검사 값 같은 엔진 값)은 보지 않는다.
+// 화면 글 영어 검사: 학습 상자(train-workbench) 안 보이는 글 + placeholder · aria-label · title · alt 에서 고유명사(fixtures/proper-nouns)를 빼고 라틴 글자 낱말이 0 이어야 한다.
+//   예외: 데이터셋 파일 형식 이름(csv · parquet — 엔진이 준 형식 값). code 칸(파일 검사 값 같은 엔진 값)은 보지 않는다.
 
 const SHOT_DIR = process.env.E2E_SHOT_DIR?.trim() ?? ""
 
@@ -280,14 +282,6 @@ async function scanButtons(page: Page) {
   })
 }
 
-// AASX = AAS 규격 파일 이름(고유명사). AASX 를 AAS 보다 먼저 뺀다.
-const ALLOWED = ["CatBoost", "XGBoost", "LightGBM", "AASX", "AAS", "AIWorks"]
-// 0184 몫 — TaskBadge 가 영어 문제 종류를 그대로 보인다(모델 카드 위 왼쪽 띠).
-const TASK_BADGE_WORDS = ["Regression", "Classification", "Object", "Detection", "Segmentation", "OCR", "Anomaly"]
-
-// 데이터셋 파일 형식 이름(csv · parquet)은 규격 이름이라 고유명사로 본다(엔진이 준 형식 값이 데이터셋 줄에 그대로 실린다).
-const FILE_FORMAT_WORDS = ["csv", "parquet"]
-
 // 학습 상자 안 화면 글(보이는 글 + 속성 글)의 라틴 낱말(앞뒤 글 조각 · 가장 가까운 testid 와 함께).
 async function latinWords(page: Page): Promise<string[]> {
   const texts = await page.evaluate(() => {
@@ -315,11 +309,10 @@ async function latinWords(page: Page): Promise<string[]> {
   })
   const found: string[] = []
   for (const { t, where } of texts) {
-    const rest = ALLOWED.reduce((s, w) => s.split(w).join(" ".repeat(w.length)), t)
+    const rest = stripProperNouns(t, FORMAT_VALUES)
     for (const m of rest.matchAll(/[A-Za-z][A-Za-z0-9_.-]*/g)) {
-      if (TASK_BADGE_WORDS.includes(m[0]) || FILE_FORMAT_WORDS.includes(m[0].toLowerCase())) continue
       const at = m.index ?? 0
-      found.push(`${m[0]} ← 「${t.slice(Math.max(0, at - 14), at + m[0].length + 14).replace(/\s+/g, " ")}」(${where})`)
+      found.push(`${m[0]} ← 「${rest.slice(Math.max(0, at - 14), at + m[0].length + 14).replace(/\s+/g, " ")}」(${where})`)
     }
   }
   return found

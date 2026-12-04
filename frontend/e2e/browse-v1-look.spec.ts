@@ -3,6 +3,8 @@ import path from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
+import { MENU_AI, PARQUET_FORMAT, SOURCE_BADGE, TEXT_FORMATS, stripProperNouns } from "./fixtures/proper-nouns"
+
 // 목록 세 화면(/pairs · /datasets · /models) 모양 시험(0186) — 진짜 줄만 보이는 판(예시 끔)에서 세 폭으로 돌며
 // ① png 를 남기고 ② 가로 넘침 ③ 화면 글 영어 ④ 서버에 없는 칸 · 단추가 없는 것 ⑤ 접힌 「등록한 …」 줄과 상태 낱말을 본다.
 // 가짜 응답 — 모델 · 데이터셋 · 짝은 모두 지어낸 견본이다(실제 등록 값이 아니다).
@@ -12,7 +14,7 @@ import { expect, test, type Page } from "@playwright/test"
 //   E2E_BASE_URL=http://127.0.0.1:3157 E2E_SHOT_DIR=<png 를 둘 폴더> pnpm exec playwright test e2e/browse-v1-look.spec.ts
 
 const SHOT_DIR = process.env.E2E_SHOT_DIR?.trim() ?? ""
-const PROPER = /CatBoost|XGBoost|LightGBM|AASX|AAS|AIWorks|CSV|JSON|Parquet|AI|DB|RMSE|ROC-AUC/g
+const EXTRA = [...MENU_AI, ...SOURCE_BADGE, ...TEXT_FORMATS, ...PARQUET_FORMAT]
 
 const PAGES = [
   { path: "/pairs", name: "짝", sorts: ["최신순", "성능순"], gone: ["내려받기순", "사용량순"] },
@@ -28,7 +30,7 @@ test.beforeAll(() => {
 /** main 안 보이는 글 + placeholder 에서 고유명사 · 숫자 단위를 뺀 라틴 낱말. 버전 글(v1.0)은 값이라 뺀다. */
 const englishIn = async (page: Page) => {
   const text = await page.locator("main").evaluate((el) => `${(el as HTMLElement).innerText} ${[...el.querySelectorAll("input")].map((i) => i.placeholder).join(" ")}`)
-  return text.replace(PROPER, " ").match(/[A-Za-z]{2,}/g) ?? []
+  return stripProperNouns(text, EXTRA).match(/[A-Za-z]{2,}/g) ?? []
 }
 
 for (const width of [1440, 1280, 390] as const) {

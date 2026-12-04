@@ -3,6 +3,8 @@ import path from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
+import { MENU_AI, SOURCE_BADGE, stripProperNouns } from "./fixtures/proper-nouns"
+
 // 홈(0185) — 찾기 칸(서버가 찾음) · 숫자 타일 셋 · 필터 · 결과. 진짜 줄만 보이는 판(예시 끔).
 // 대역: 등록 서비스는 가짜(e2e/fixtures/fake-engine.mjs list) — 모델 · 데이터셋 · 줄 수는 지어낸 견본이다.
 // 못 보는 것: 진짜 등록 서비스의 찾기 SQL(services/model-registry 통합 시험이 본다) · 진짜 줄 수.
@@ -12,8 +14,6 @@ import { expect, test, type Page } from "@playwright/test"
 //   E2E_BASE_URL=http://127.0.0.1:3167 [E2E_SHOT_DIR=<png 폴더>] playwright test e2e/home-v1.spec.ts
 
 const SHOT_DIR = process.env.E2E_SHOT_DIR?.trim() ?? ""
-// 「DB」 는 공통 카드 부품(SourceBadge)의 배지다 — 목록 시험(browse-v1-look)과 같이 빼 둔다(바꿀지는 사람 결정).
-const PROPER = /CatBoost|AIWorks|AAS|AI|DB/g
 const BOX = "데이터셋 · 모델 · 태그로 찾아보세요"
 
 async function shot(page: Page, name: string) {
@@ -26,7 +26,7 @@ async function shot(page: Page, name: string) {
 
 const englishIn = async (page: Page) => {
   const text = await page.locator("main").evaluate((el) => `${(el as HTMLElement).innerText} ${[...el.querySelectorAll("input")].map((i) => i.placeholder).join(" ")}`)
-  return text.replace(/v?\d+(\.\d+)+/g, " ").replace(PROPER, " ").match(/[A-Za-z]{2,}/g) ?? []
+  return stripProperNouns(text.replace(/v?\d+(\.\d+)+/g, " "), [...MENU_AI, ...SOURCE_BADGE]).match(/[A-Za-z]{2,}/g) ?? []
 }
 
 for (const width of [1440, 1280, 390] as const) {
