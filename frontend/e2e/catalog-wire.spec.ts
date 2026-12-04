@@ -1,10 +1,12 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
 
+import { CATALOG_LIST_LIMIT } from "../lib/registry/catalog-limits"
 import { datasetNameText } from "../lib/registry/dataset-name"
 import { expandLevels } from "./old-flow-steps"
 
 // 진짜 판(응답을 흉내 내지 않는다): 화면 → 등록 서비스 읽기 길(GET /catalog/...) → 등록 DB(읽기 전용 연결).
 // 필요한 것: 화면 서버(E2E_BASE_URL) · 등록 서비스(REGISTRY_MODEL_REGISTRY_URL · REGISTRY_DB_URL 이 모델 · 데이터셋 · 짝 · AAS 가 든 DB 를 가리킴 — 읽기만 한다) · DE_DEV_ACTOR_USER_ID.
+// REGISTRY_MODEL_REGISTRY_URL · DE_DEV_ACTOR_USER_ID 는 이 시험 명령에도 화면 서버와 같은 값을 준다 — 중계의 줄 수를 서비스 직접 응답과 견준다.
 // 예시 줄을 켜고 지은 판(NEXT_PUBLIC_REGISTRY_SHOW_SAMPLES=1)이면 이 명령에도 같은 값을 준다 — 예시 줄 표시가 있어야 하는지 없어야 하는지가 여기서 갈린다.
 // 보는 것: 목록(진짜 줄 「DB」 · 예시 줄 「예시」) → 상세(없는 칸은 「—」 · 「수치 없음」) → AAS 구조 보기 트리 · AAS 없는 모델 · 없는 번호 404 · 읽기 중계.
 // 줄 번호 · 이름 · 건수는 적어 두지 않고 읽기 중계의 응답에서 찾는다(어느 스택의 자료로도 돈다). 필요한 꼴의 줄이 없으면 건너뛰지 않고 실패한다:
@@ -12,6 +14,8 @@ import { expandLevels } from "./old-flow-steps"
 // 못 보는 것: 쓰기(길이 없다) · 응답이 DB 와 같은지(서비스 통합 시험이 본다).
 
 const SAMPLES = process.env.NEXT_PUBLIC_REGISTRY_SHOW_SAMPLES === "1"
+const SERVICE = process.env.REGISTRY_MODEL_REGISTRY_URL?.trim().replace(/\/+$/, "") ?? ""
+const ACTOR = process.env.DE_DEV_ACTOR_USER_ID?.trim() ?? ""
 
 type Model = {
   ai_model_id: number
@@ -35,7 +39,7 @@ async function read<T>(request: APIRequestContext, path: string): Promise<T> {
   return (await res.json()) as T
 }
 const items = async <T>(request: APIRequestContext, kind: "models" | "datasets" | "pairs"): Promise<T[]> =>
-  (await read<{ items: T[] }>(request, kind)).items
+  (await read<{ items: T[] }>(request, `${kind}?limit=${CATALOG_LIST_LIMIT}`)).items
 
 /** AAS 의 서브모델 이름을 데이터셋 것과 모델 것으로 가른다(화면 규칙: idShort · id · 의미 id 에 「dataset」). */
 function submodelNames(detail: Detail): { model: string[]; dataset: string[] } {
@@ -111,7 +115,10 @@ test("모델 목록 → 상세 → AAS 구조 트리: 진짜 줄은 DB 표시 ·
 
   await page.goto("/models")
   await expect(page.getByTestId("db-badge").first()).toBeVisible({ timeout: 20_000 })
-  expect(await page.getByTestId("db-badge").count()).toBeGreaterThanOrEqual(models.length)
+  // 진짜 줄의 모델 카드 수 = 응답의 모델 줄 수 = 「DB」 배지 수(예시 카드의 주소는 reg- 가 아니고 「DB」 가 없다)
+  const realCards = page.locator('a[href^="/models/reg-"]').filter({ has: page.locator('[data-slot="card"]') })
+  await expect(realCards).toHaveCount(models.length)
+  await expect(page.getByTestId("db-badge")).toHaveCount(models.length)
   await expectSampleRows(page)
   const card = page.locator(`a[href="${href}"]`).filter({ has: page.getByTestId("db-badge") })
   await expect(card).toContainText(model.name)
@@ -212,10 +219,17 @@ test("없는 번호는 404 이고 견본 상세는 그대로 예시 표시가 �
 })
 
 test("읽기 중계: 목록 · 상세는 읽고 쓰기 방법은 없다", async ({ request }) => {
+  if (!SERVICE || !ACTOR) throw new Error("REGISTRY_MODEL_REGISTRY_URL · DE_DEV_ACTOR_USER_ID 를 시험 명령에도 준다(화면 서버와 같은 값)")
   const models = await items<Model>(request, "models")
   const pairs = await items<PairLine>(request, "pairs")
-  expect(models.length).toBeGreaterThan(0)
-  expect(pairs.length).toBeGreaterThan(0)
+  expect(models.length, "앞 조건: 모델 줄이 있다").toBeGreaterThan(0)
+  expect(pairs.length, "앞 조건: 짝 줄이 있다").toBeGreaterThan(0)
+  for (const kind of ["models", "datasets", "pairs"] as const) {
+    const direct = await request.get(`${SERVICE}/catalog/${kind}?limit=${CATALOG_LIST_LIMIT}`, { headers: { "x-actor-user-id": ACTOR } })
+    expect(direct.status(), `서비스 직접 ${kind}`).toBe(200)
+    const rows = ((await direct.json()) as { items: unknown[] }).items
+    expect((await items<unknown>(request, kind)).length, `중계 ${kind} 줄 수`).toBe(rows.length)
+  }
   const [first] = pairs
   const one = await read<PairLine>(request, `pairs/${first.aas_composition_id}`)
   expect(one.aas_composition_id).toBe(first.aas_composition_id)
