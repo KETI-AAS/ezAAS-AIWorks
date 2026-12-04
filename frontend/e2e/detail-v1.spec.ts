@@ -1,0 +1,126 @@
+import { mkdirSync } from "node:fs"
+import path from "node:path"
+
+import { expect, test, type Page } from "@playwright/test"
+
+// 상세 세 화면(0187) — 모델 · 짝 · 데이터셋이 실제로 쓰는 값을 보이는지. 값은 지어낸 견본(e2e/fixtures/detail-engine.mjs)이다.
+//
+//   node e2e/fixtures/detail-engine.mjs 3187
+//   REGISTRY_MODEL_REGISTRY_URL=http://127.0.0.1:3187 DE_API_URL=http://127.0.0.1:3187 next start -H 127.0.0.1 -p 3186   (사람 스택 포트 3000 · 3100 에 닿지 않는다)
+//   E2E_BASE_URL=http://127.0.0.1:3186 [E2E_SHOT_DIR=<png 폴더>] playwright test e2e/detail-v1.spec.ts
+//
+// 보는 것: 입력 표 = 엔진 입력 계약 다섯 칸 · 준비 전 한 줄 · 고친 도구와 출처 줄 · 회귀에는 회귀 지표만 · 분류 값 그대로 · 세 폭 넘침 0.
+// 못 보는 것: 진짜 등록 서비스 · 엔진의 값.
+
+const SHOT_DIR = process.env.E2E_SHOT_DIR?.trim() ?? ""
+const CLASS_WORDS = ["정확도", "정밀도", "재현율", "균형 점수"]
+const COLUMNS = ["X1", "RATIO_2", "MIX3", "IN/OUT GAP", "AMBIENT_TEMP"]
+
+async function shot(page: Page, name: string) {
+  if (!SHOT_DIR) return
+  mkdirSync(SHOT_DIR, { recursive: true })
+  await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`), fullPage: true })
+}
+
+test("모델 상세: 고친 도구 · 회귀 지표 · 명판 출처 · 입력 다섯 칸", async ({ page }) => {
+  await page.goto("/models/reg-71")
+  await expect(page.getByTestId("supported-framework")).toHaveText("CatBoost")
+  await expect(page.getByTestId("framework-source")).toContainText("직접 고침 · AAS 값은 scikit-learn 1.7 · 사용자 43")
+
+  const perf = page.getByTestId("performance")
+  for (const text of ["평균 제곱근 오차", "0.0421", "평균 절대 오차", "0.0312", "결정 계수", "수치 없음", "1.25%"]) await expect(perf).toContainText(text)
+  for (const word of CLASS_WORDS) await expect(perf).not.toContainText(word)
+  await expect(page.getByTestId("metrics-source")).toHaveText("AAS 에 적힌 학습 성능")
+
+  await page.getByRole("tab", { name: "모델 세부 사항" }).click()
+  const table = page.getByTestId("input-columns")
+  await expect(table.locator("tbody tr")).toHaveCount(5)
+  for (const [i, name] of COLUMNS.entries()) {
+    await expect(table.locator("tbody tr").nth(i).locator("td")).toHaveText([name, "실수", "필수"])
+  }
+  await expect(page.getByText("Batch")).toHaveCount(0)
+  for (const word of CLASS_WORDS) await expect(page.getByTestId("performance-detail")).not.toContainText(word)
+})
+
+test("모델 상세: 분류는 잰 값 그대로이고 출처 줄이 없다", async ({ page }) => {
+  await page.goto("/models/reg-55")
+  const perf = page.getByTestId("performance")
+  for (const text of ["정확도", "99.1%", "구분력 점수", "98%"]) await expect(perf).toContainText(text)
+  await expect(perf).not.toContainText("평균 제곱근 오차")
+  await expect(page.getByTestId("metrics-source")).toHaveCount(0)
+  await expect(page.getByTestId("framework-source")).toHaveCount(0)
+})
+
+test("모델 상세: 준비 전이면 입력 칸을 지어내지 않고 한 줄로 말한다", async ({ page }) => {
+  await page.goto("/models/reg-80")
+  await page.getByRole("tab", { name: "모델 세부 사항" }).click()
+  await expect(page.getByTestId("input-not-ready")).toContainText("아직 실제 입력 칸을 알 수 없습니다")
+  await expect(page.getByTestId("input-columns")).toHaveCount(0)
+})
+
+test("짝 상세: v1 칸 자리 · 입력 다섯 칸 · 고친 도구 · 회귀 지표 · 이동 단추 둘", async ({ page }) => {
+  await page.goto("/pairs/regp-71")
+  for (const title of ["적용 환경 및 배경", "세부 정보", "기본 정보", "학습 및 성능 요약", "데이터셋 요약", "입력 · 출력 요약", "데이터셋 자세히 보기", "모델 자세히 보기"]) {
+    await expect(page.getByText(title, { exact: true }).first()).toBeVisible()
+  }
+  await expect(page.getByTestId("input-columns").locator("tbody tr")).toHaveCount(5)
+  await expect(page.getByTestId("framework-source")).toContainText("AAS 값은 scikit-learn 1.7")
+  await expect(page.getByTestId("performance")).toContainText("평균 제곱근 오차")
+  for (const word of CLASS_WORDS) await expect(page.getByTestId("performance")).not.toContainText(word)
+  await expect(page.getByRole("link", { name: "모델 화면으로 이동" })).toHaveAttribute("href", "/models/reg-71")
+  await expect(page.getByRole("link", { name: "데이터셋 화면으로 이동" })).toHaveAttribute("href", "/datasets/regd-9")
+})
+
+test("데이터셋 상세: 작업 종류는 한글, 연결된 회귀 모델에 정확도를 내지 않는다", async ({ page }) => {
+  await page.goto("/datasets/regd-9")
+  await expect(page.getByText("작업 종류").first()).toBeVisible()
+  await expect(page.getByText("Task", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("Regression", { exact: true })).toHaveCount(0)
+  await page.getByRole("tab", { name: "연결된 모델" }).click()
+  const card = page.locator('a[href="/models/reg-71"]')
+  await expect(card).toContainText("평균 제곱근 오차 0.0421")
+  await expect(card).not.toContainText("정확도")
+})
+
+for (const width of [1440, 1280, 390] as const) {
+  test(`세 화면 ${width}: 가로 넘침이 없다`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const screens: [string, string, string?][] = [
+      ["model", "/models/reg-71"],
+      ["model-details", "/models/reg-71", "모델 세부 사항"],
+      ["pair", "/pairs/regp-71"],
+      ["dataset", "/datasets/regd-9"],
+    ]
+    for (const [name, url, tab] of screens) {
+      await page.goto(url)
+      await page.waitForLoadState("networkidle")
+      if (tab) await page.getByRole("tab", { name: tab }).click()
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect.soft(over, `${name} ${width}`).toBeLessThanOrEqual(0)
+      await shot(page, `${name}-${width}`)
+    }
+  })
+}
+
+// 영어 훑기 — 세 화면의 모든 탭에서 보이는 글(왼쪽 메뉴 · 위 띠 제외)의 라틴 낱말을 모은다.
+// 빼는 것: 고유명사 · 모델과 데이터가 가진 값(칸 이름 · 출력 이름과 뜻 · 식별자) · 0188 「직접 고친 칸」 의 코드 값(catboost) · 공통 출처 배지(DB).
+const PROPER = ["AIWorks", "AASX", "AAS", "AI", "CatBoost", "Python", "scikit-learn"]
+const DATA_VALUES = ["IN/OUT GAP", "AMBIENT_TEMP", "RATIO_2", "MIX3", "X1", "Y1", "urn:test:shell:71", "urn:test:shell:55", "urn:test:dataset", "catboost"]
+const SHARED_BADGE = ["DB"]
+
+test("영어 훑기: 세 화면의 모든 탭에 영어 화면 글이 없다", async ({ page }) => {
+  const found: Record<string, string[]> = {}
+  for (const url of ["/models/reg-71", "/pairs/regp-71", "/datasets/regd-9"]) {
+    await page.goto(url)
+    await page.waitForLoadState("networkidle")
+    const tabs = await page.getByRole("tab").allInnerTexts()
+    for (const tab of tabs.length ? tabs : [""]) {
+      if (tab) await page.getByRole("tab", { name: tab.trim(), exact: true }).click()
+      let text = await page.locator("main").innerText()
+      for (const word of [...DATA_VALUES, ...PROPER, ...SHARED_BADGE]) text = text.split(word).join(" ")
+      const words = text.match(/[A-Za-z]{2,}/g)
+      if (words) found[`${url} ${tab}`] = [...new Set(words)]
+    }
+  }
+  expect(found).toEqual({})
+})

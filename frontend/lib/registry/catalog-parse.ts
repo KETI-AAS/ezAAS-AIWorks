@@ -61,7 +61,7 @@ export function parseModel(v: unknown): CatalogModel | null {
     latest_version: lv && int(lv.ai_model_version_id) !== null && str(lv.version) !== null
       ? { ai_model_version_id: lv.ai_model_version_id as number, version: lv.version as string, created_at: str(lv.created_at) } : null,
     framework: str(r.framework), algorithm: str(r.algorithm), file_extension: str(r.file_extension), program_language: str(r.program_language),
-    metrics: nums(r.metrics), input_features: strs(r.input_features), output_notes: strs(r.output_notes),
+    metrics: nums(r.metrics), metrics_source: r.metrics_source === "aas" ? "aas" : null, input_features: strs(r.input_features), output_notes: strs(r.output_notes),
     dataset: ds && int(ds.ai_dataset_id) !== null && str(ds.name) !== null ? { ai_dataset_id: ds.ai_dataset_id as number, name: ds.name as string } : null,
     pair: pair && int(pair.aas_composition_id) !== null
       ? { aas_composition_id: pair.aas_composition_id as number, aas_identifier: str(pair.aas_identifier), aas_version_label: str(pair.aas_version_label) } : null,

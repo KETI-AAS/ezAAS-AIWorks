@@ -16,6 +16,8 @@ export type CatalogModel = {
   file_extension: string | null
   program_language: string | null
   metrics: Record<string, number>
+  // "aas": metrics 가 명판 TrainingResults 에 적힌 값(우리가 잰 값이 아니다). 없거나 null 이면 그 밖.
+  metrics_source?: "aas" | null
   input_features: string[]
   output_notes: string[]
   dataset: { ai_dataset_id: number; name: string } | null

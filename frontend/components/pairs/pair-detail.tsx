@@ -38,6 +38,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { readinessLabel } from "@/lib/inference/readiness-label"
+import { taskWord } from "@/lib/register/code-words"
 import { deployEntryHref, modelEntryHref } from "@/lib/registry/model-links"
 import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
@@ -283,8 +284,8 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatTile
-            label="Task"
-            value={pair.task}
+            label="작업 종류"
+            value={taskWord(pair.task)}
             accent
           />
 
@@ -441,10 +442,10 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                   <DimensionTable
                     headers={["항목", "차원", "의미"]}
                     rows={[
-                      ["1", "1", "Batch"],
-                      ["2", "3", "Channel"],
-                      ["3", "1280", "Height"],
-                      ["4", "1280", "Width"],
+                      ["1", "1", "묶음 크기"],
+                      ["2", "3", "채널"],
+                      ["3", "1280", "높이"],
+                      ["4", "1280", "너비"],
                     ]}
                   />
                 </section>
@@ -541,7 +542,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <span>{pair.model.framework}</span>
                     <span className="text-border">|</span>
-                    <span>{pair.model.task}</span>
+                    <span>{taskWord(pair.model.task)}</span>
                     <span className="text-border">|</span>
                     <span>{pair.model.version}</span>
                   </div>

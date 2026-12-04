@@ -36,6 +36,7 @@ import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
+import { taskWord } from "@/lib/register/code-words"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { getModelsByDataset, getTaskThumbnail, type Dataset, type Model } from "@/lib/registry-data"
 import { SHOW_INACTIVE_ACTIONS } from "@/lib/visibility"
@@ -109,6 +110,10 @@ export function DatasetDetail({
   const trainSize = Math.round((total * trainPct) / 100)
   const valSize = Math.round((total * valPct) / 100)
   const testSize = total - trainSize - valSize
+  // 진짜 줄에서 라벨 이름이 하나도 없으면 「0개」가 아니라 모르는 것이다(회귀 데이터셋 포함)
+  const labelCount = real && dataset.classCount === 0 ? "—" : dataset.classCount
+  const labelSuffix = labelCount === "—" ? undefined : "개"
+
   // 진짜 줄(DB)은 분할 비율 · 분포 · 품질 칸이 없다 — 0 으로 그리지 않고 「—」 · 「수치 없음」으로 둔다
   const splitLabel = real ? "—" : `${trainPct} : ${valPct} : ${testPct}`
   const sizeText = (n: number) => (real ? "—" : fmt(n))
@@ -199,8 +204,8 @@ export function DatasetDetail({
         <TabsContent value="overview" className="flex flex-col gap-6">
           {/* Summary cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
-            <StatTile label="Task" value={dataset.task} accent />
-            <StatTile label="라벨 수" value={dataset.classCount} suffix="개" />
+            <StatTile label="작업 종류" value={taskWord(dataset.task)} accent />
+            <StatTile label="라벨 수" value={labelCount} suffix={labelSuffix} />
             <StatTile label="전체 건수" value={dataset.totalSamples} />
             <StatTile label="학습/검증/시험" value={splitLabel} />
             <StatTile label="저장 위치" value={dataset.storage.type} />
@@ -227,7 +232,7 @@ export function DatasetDetail({
                     />
                     <InfoRow label="이름" value={dataset.name} />
                     <InfoRow label="버전" value={dataset.version} />
-                    <InfoRow label="Task" value={dataset.task} />
+                    <InfoRow label="작업 종류" value={taskWord(dataset.task)} />
                     <InfoRow label="만든 날" value={dataset.createdAt} />
                     <InfoRow label="라이선스" value={dataset.license} />
                     <InfoRow
@@ -274,10 +279,12 @@ export function DatasetDetail({
 
                       <div className="text-center">
                         <p className="text-xl font-semibold tabular-nums">
-                          {dataset.classCount}
-                          <span className="ml-1 text-sm font-normal text-muted-foreground">
-                            개
-                          </span>
+                          {labelCount}
+                          {labelSuffix && (
+                            <span className="ml-1 text-sm font-normal text-muted-foreground">
+                              {labelSuffix}
+                            </span>
+                          )}
                         </p>
 
                         <p className="mt-1 text-xs font-medium text-muted-foreground">
