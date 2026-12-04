@@ -30,7 +30,7 @@ def _ref(key: str, file_name: str, hash_char: str) -> ObjectRef:
 
 
 def _register(db_url: str, actor_id: int, *, aas_identifier="urn:test:aas:1", bundle_key="m/b.zip",
-              version_label="1.0", dataset=None, aasx_key="m/m.aasx"):
+              version_label="1.0", dataset=None, aasx_key="m/m.aasx", **card):
     return register_rows(
         db_url,
         actor_id=actor_id,
@@ -44,6 +44,7 @@ def _register(db_url: str, actor_id: int, *, aas_identifier="urn:test:aas:1", bu
         aas_version_label=version_label,
         aas_json=AAS_JSON,
         dataset=dataset,
+        **card,
     )
 
 
@@ -67,6 +68,14 @@ def test_success_writes_one_of_each(db_url, conn, actor_id):
     assert dataset == "urn:aiworks:dataset:undecided"
     current = conn.execute("SELECT current_model_version_id FROM ai_model").fetchone()[0]
     assert current == ids.ai_model_version_id
+
+
+def test_summary_and_keywords_land_in_ai_model_and_stay_null_when_absent(db_url, conn, actor_id):
+    given = _register(db_url, actor_id, description="진동 진단\n둘째 줄", tags=["제조", "불량 예측"])
+    plain = _register(db_url, actor_id, version_label="2.0")
+    q = "SELECT description, tags FROM ai_model WHERE ai_model_id=%s"
+    assert conn.execute(q, (given.ai_model_id,)).fetchone() == ("진동 진단\n둘째 줄", ["제조", "불량 예측"])
+    assert conn.execute(q, (plain.ai_model_id,)).fetchone() == (None, None)
 
 
 def test_same_bundle_twice_reuses_objects_not_pairs_and_same_aas_version_is_409(db_url, conn, actor_id):
