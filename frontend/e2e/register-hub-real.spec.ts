@@ -38,7 +38,7 @@ test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → �
   await target.getByRole("button", { name: /가져오기/ }).click()
   await expect(page.getByText("AAS 허브에서 가져왔습니다")).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText("AAS 계층")).toBeVisible()
-  await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
+  await expect(page.getByText("AAS 환경", { exact: true })).toBeVisible()
   await expect(page.getByTestId("hub-notice")).toContainText("AAS 허브에서 고른 AAS 로 등록합니다")
 
   // 추출 · 입력 → 등록 확인: 허브 인스턴스도 등록 단추가 켜진다(누르면 서비스가 서버2 동기화 자료로 AASX 를 만들어 진짜로 등록하므로 여기서는 누르지 않는다)

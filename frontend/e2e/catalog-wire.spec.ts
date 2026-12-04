@@ -39,7 +39,7 @@ test("모델 목록 → 상세 → AAS 구조 트리: 진짜 줄은 DB 표시 ·
   await page.getByRole("button", { name: "AAS 구조 보기" }).click()
   const dialog = page.getByRole("dialog")
   await expect(dialog.getByText("AAS 구조")).toBeVisible()
-  await expect(dialog.getByRole("button", { name: /AAS Environment/ }).first()).toBeVisible()
+  await expect(dialog.getByRole("button", { name: /AAS 환경/ }).first()).toBeVisible()
   await expect(dialog.getByText("AINAMEPLATE")).toHaveCount(0) // 트리는 닫힌 채 시작한다(0137)
   await expandLevels(dialog, 2) // 뿌리 → 셸 → 서브모델이 보인다
   await expect(dialog.getByText("AINAMEPLATE").first()).toBeVisible()

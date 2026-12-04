@@ -22,6 +22,7 @@ import { useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import type { AasNodeType, TreeNode } from "@/lib/aas/aas-types"
+import { nodeTypeText } from "@/lib/aas/parse-aas-tree"
 import { cn } from "@/lib/utils"
 
 /** Icon + color-token mapping for each AAS node type. */
@@ -159,7 +160,7 @@ export function AasTreeNode({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="truncate text-sm font-medium">{node.label}</span>
           <span className="text-[11px] uppercase tracking-wide text-muted-foreground/70">
-            {node.type}
+            {nodeTypeText(node.type)}
           </span>
           {node.badge && (
             <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">

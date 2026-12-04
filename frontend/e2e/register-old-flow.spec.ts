@@ -125,7 +125,7 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   await expect(page.getByText("AAS 허브에서 가져왔습니다")).toBeVisible()
   await expect(page.getByText("AAS 계층")).toBeVisible()
   await expect(page.getByText("StructShell", { exact: true })).toHaveCount(0) // 트리는 닫힌 채 시작한다(0137)
-  await expandNode(page, "AAS Environment")
+  await expandNode(page, "AAS 환경")
   await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
   await expect(page.getByTestId("hub-notice")).toContainText("AAS 허브에서 고른 AAS 로 등록합니다")
   await expect(page.getByTestId("sample-notice")).toHaveCount(0)
@@ -390,13 +390,13 @@ test("(가짜 응답) 옛 흐름 1 단계: 서비스가 준 AAS 구조가 옛 �
 
   // 옛 트리 뷰어(9월 모양): 제목 · 뿌리 줄. 처음엔 모든 마디가 닫혀 뿌리만 보인다(0137)
   await expect(page.getByText("AAS 계층")).toBeVisible()
-  await expect(page.getByText("AAS Environment", { exact: true })).toBeVisible()
+  await expect(page.getByText("AAS 환경", { exact: true })).toBeVisible()
   await expect(page.getByText("StructShell", { exact: true })).toHaveCount(0)
   await expect(page.getByText("AIDataset", { exact: true })).toHaveCount(0)
   await expect(page.getByText("AIModelNameplate", { exact: true })).toHaveCount(0)
 
   // 뿌리를 누르면 한 단: 셸만 보인다(서브모델은 아직 닫힘)
-  await expandNode(page, "AAS Environment")
+  await expandNode(page, "AAS 환경")
   await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
   await expect(page.getByText("AIModelNameplate", { exact: true })).toHaveCount(0)
   // 셸을 누르면 서브모델이 보인다 · 속성은 아직 닫힘

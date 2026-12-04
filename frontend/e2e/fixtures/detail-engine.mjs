@@ -41,7 +41,8 @@ const RISK = {
   state: "risk",
   missing: [{ what: "input_names", fill: "screen" }],
   conflicts: {
-    ai_framework: { aas: "scikit-learn 1.7", file: "catboost", chosen: "file" },
+    ai_framework: { aas: "scikit-learn 1.7", file: "catboost", chosen: "file", override: "onnx" },
+    input_order: { positions: [0, 1], placed: ["X1", "RATIO_2"], candidates: [["RATIO_2"], ["X1"]] },
     file_extension: { aas: ".pkl", file: ".cbm", chosen: "file" },
   },
 }

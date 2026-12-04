@@ -29,3 +29,17 @@ test("엇갈림 꼴마다 엔진 값을 그대로 싣고, 모르는 꼴은 원�
     '모르는 꼴 — AI 엔진 원값 그대로: {"aas":"a","file":"b","chosen":"file","extra":1}',
   )
 })
+
+test("직접 고친 도구가 파일과 다른 꼴 · 입력 순서 꼴도 원값 JSON 이 아니라 글이다", () => {
+  expect(conflictText({ aas: "scikit-learn 1.7", file: "catboost", chosen: "file", override: "onnx" })).toBe(
+    "직접 고친 값과 파일 실측이 다르다 — AAS: scikit-learn 1.7 · 직접 고친 값: onnx · 파일: catboost · 채택: 파일.",
+  )
+  expect(conflictText({ aas: null, file: "catboost", chosen: "file", override: "onnx" })).toContain("AAS: 없음 · ")
+  expect(conflictText({ positions: [0, 2], placed: ["온도", "압력"], candidates: [["압력"], ["온도", "속도"]] })).toBe(
+    "모델 파일이 받는 입력 순서가 선언과 다르다 — 1번째 자리: 지금 온도, 맞을 수 있는 칸 압력 · 3번째 자리: 지금 압력, 맞을 수 있는 칸 온도, 속도.",
+  )
+  const seven = [0, 1, 2, 3, 4, 5, 6]
+  expect(conflictText({ positions: seven, placed: seven.map(String), candidates: seven.map(() => ["x"]) })).toContain("5번째 자리: 지금 4, 맞을 수 있는 칸 x · 그 밖 2자리.")
+  // 자리 수가 서로 다르면 모르는 꼴 — 빈 칸을 메워 읽지 않는다
+  expect(conflictText({ positions: [0, 1], placed: ["a"], candidates: [["b"]] })).toContain("모르는 꼴")
+})
