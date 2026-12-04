@@ -22,6 +22,7 @@ import { pairFacetValues, pairFilterGroups } from "@/lib/registry-facets"
 import { assetPairs as samplePairs, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
+import { taskWord } from "@/lib/register/code-words"
 
 type SortKey = "latest" | "downloads" | "performance" | "used"
 
@@ -69,7 +70,7 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const result = assetPairs.filter((p) => {
-      if (q && !`${p.title} ${p.description} ${p.task} ${p.framework} ${p.tags.join(" ")}`.toLowerCase().includes(q)) return false
+      if (q && !`${p.title} ${p.description} ${p.task} ${taskWord(p.task)} ${p.framework} ${p.tags.join(" ")}`.toLowerCase().includes(q)) return false
       const values = pairFacetValues(p)
       return pairFilterGroups.every((g) => {
         const wanted = selected[g.id] ?? []

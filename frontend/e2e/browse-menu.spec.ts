@@ -131,3 +131,23 @@ test("좁은 화면(390 px)은 「메뉴 열기」 안에 일곱이 있고, 1024
     expect(overflow, `${width}px 가로 넘침`).toBeLessThanOrEqual(0)
   }
 })
+
+test("목록 검색은 화면에 보이는 한글 과제 이름으로 찾아진다", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const [path, box, unit] of [
+    ["/models", "모델 이름, 과제", "모델"],
+    ["/datasets", "데이터셋 이름", "데이터셋"],
+    ["/pairs", "짝을 이름, 과제", "짝"],
+  ] as const) {
+    await page.goto(path)
+    // 검색이 거르는 것은 전체 목록뿐이다(위 「등록한 …」 줄은 그대로) — 전체 목록의 셈 줄로 본다
+    const count = page.locator("main").getByText(new RegExp(`^\\d+\\s*개의 ${unit}$`))
+    await expect(count, path).toBeVisible()
+    const all = await count.innerText()
+    await page.getByPlaceholder(box).fill("이상 탐지")
+    await expect(count, path).not.toHaveText(all)
+    await expect(count, path).toHaveText(new RegExp(`^[1-9]\\d*\\s*개의 ${unit}$`))
+    await page.getByPlaceholder(box).fill("없는 과제 이름")
+    await expect(count, path).toHaveText(new RegExp(`^0\\s*개의 ${unit}$`))
+  }
+})

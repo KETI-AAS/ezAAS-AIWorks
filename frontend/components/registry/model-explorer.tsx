@@ -14,6 +14,7 @@ import { sortModels } from "@/lib/registry/model-sort"
 import { representativeVersionId } from "@/lib/registry/model-links"
 import { datasetNameText } from "@/lib/registry/dataset-name"
 import type { CatalogModel } from "@/lib/registry/catalog-types"
+import { taskWord } from "@/lib/register/code-words"
 
 const sortOptions: SortOption[] = [
   { key: "latest", label: "최신순" },
@@ -46,7 +47,7 @@ export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
   )
   const getSearchText = useCallback(
     (m: Model) =>
-      `${m.name} ${m.description} ${m.task} ${m.framework} ${m.architecture} ${m.tags.join(" ")}`,
+      `${m.name} ${m.description} ${m.task} ${taskWord(m.task)} ${m.framework} ${m.architecture} ${m.tags.join(" ")}`,
     [],
   )
   const sortItems = useCallback((items: Model[], key: string) => sortModels(items, key), [])

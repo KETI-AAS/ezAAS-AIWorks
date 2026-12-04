@@ -31,6 +31,7 @@ import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { deployEntryHref } from "@/lib/registry/model-links"
 import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
+import { taskWord } from "@/lib/register/code-words"
 
 function formatCompact(n: number): string {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`
@@ -190,7 +191,7 @@ export function PairCard({
             <AssetNode
               kind="dataset"
               name={pair.dataset.name}
-              subtitle={`${pair.dataset.labelType} · ${pair.task}`}
+              subtitle={`${pair.dataset.labelType} · ${taskWord(pair.task)}`}
               featured={isFeatured}
             />
 

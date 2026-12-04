@@ -14,6 +14,7 @@ import {
   datasetFilterGroups,
   datasetSampleCount,
 } from "@/lib/registry-facets"
+import { taskWord } from "@/lib/register/code-words"
 
 const sortOptions: SortOption[] = [
   { key: "latest", label: "최신순" },
@@ -33,7 +34,7 @@ export function DatasetExplorer({ catalog = [] }: { catalog?: CatalogDataset[] }
     return isCatalogId(d.id) ? { ...facets, domain: [], access: [] } : facets
   }, [])
   const getSearchText = useCallback(
-    (d: Dataset) => `${d.name} ${d.description} ${d.task} ${d.industry} ${d.tags.join(" ")}`,
+    (d: Dataset) => `${d.name} ${d.description} ${d.task} ${taskWord(d.task)} ${d.industry} ${d.tags.join(" ")}`,
     [],
   )
   const sortItems = useCallback((items: Dataset[], key: string) => {
