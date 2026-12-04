@@ -765,8 +765,9 @@ export function RegisterWorkflow() {
     if (f === "framework") return modelMeta.framework || "—"
     return modelInput[f]
   }
-  const dsVersion = datasetMeta.version || "v1.0"
-  const mdVersion = modelMeta.version || "v1.0"
+  // AAS 서브모델이 적은 버전. 없으면 지어내지 않는다(AAS 관리 버전이 아니라 데이터셋 · 모델의 버전)
+  const dsVersion = datasetMeta.version || "Hub 자료에 없음"
+  const mdVersion = modelMeta.version || "Hub 자료에 없음"
   const datasetFileType = datasetMeta.fileType || ""
   const dataCategory = dataCategoryFromFileType(datasetFileType)
   const detailTypeOptions = Array.from(new Set([...(detailTypesByCategory[dataCategory] || detailTypesByCategory["기타 데이터"]), "기타"]))
@@ -1161,7 +1162,7 @@ export function RegisterWorkflow() {
                       <GroupTitle title="AAS 에서 가져온 정보" />
                       <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-2">
                         <Field label="작성자"><LockedBox value={authorText} /></Field>
-                        <Field label="버전"><LockedBox value={dsVersion} /></Field>
+                        <Field label="데이터셋 버전"><LockedBox value={dsVersion} /></Field>
                       </div>
                       <AasInfoSections sections={datasetSections} classNameList={datasetClassNames} testId="aas-info-dataset" />
                     </section>
@@ -1236,7 +1237,7 @@ export function RegisterWorkflow() {
                       <GroupTitle title="AAS 에서 가져온 정보" />
                       <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-3">
                         <Field label="작성자"><LockedBox value={authorText} /></Field>
-                        <Field label="버전"><LockedBox value={mdVersion} /></Field>
+                        <Field label="모델 버전"><LockedBox value={mdVersion} /></Field>
                         <Field label="Framework"><LockedBox value={modelMeta.framework || "—"} /></Field>
                       </div>
                       <AasInfoSections sections={modelSections} testId="aas-info-model" />
@@ -1399,7 +1400,7 @@ export function RegisterWorkflow() {
                   <div className="flex flex-col divide-y divide-border/60">
                     <SummaryRow label="제목" value={dsVal("title")} />
                     <SummaryRow label="작성자" value={dsVal("author")} />
-                    <SummaryRow label="버전" value={dsVersion} />
+                    <SummaryRow label="데이터셋 버전" value={dsVersion} />
                     <SummaryRow label="데이터 카테고리" value={dataCategory} />
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
                     <SummaryRow label="적용 Task" value={dsVal("task")} />
@@ -1439,7 +1440,7 @@ export function RegisterWorkflow() {
                   <div className="flex flex-col divide-y divide-border/60">
                     <SummaryRow label="제목" value={mdVal("title")} />
                     <SummaryRow label="작성자" value={mdVal("author")} />
-                    <SummaryRow label="버전" value={mdVersion} />
+                    <SummaryRow label="모델 버전" value={mdVersion} />
                     <SummaryRow label="Framework" value={mdVal("framework")} />
                     <SummaryRow label="Task" value={mdVal("task")} />
                     <SummaryRow label="공개 범위" value={mdVal("license")} />
