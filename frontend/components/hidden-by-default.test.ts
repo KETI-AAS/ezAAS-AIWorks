@@ -2,13 +2,18 @@ import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { modelItem } from "@/lib/registry/catalog-fixtures"
+import { datasets, models } from "@/lib/registry-data"
+import { datasetItem, modelItem, pairLine } from "@/lib/registry/catalog-fixtures"
 
 // 「진짜만 보이고 죽은 단추는 숨김」(사람 11-25). 기본 판은 예시 카드 · 숫자 · 표와 눌러도 아무 일 없는 단추를 그리지 않고,
 // 표시값(lib/visibility.ts)을 켜면 그대로 되돌아온다. 값은 빌드 때 박히는 환경 변수라 모듈을 새로 불러와 본다.
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }))
 vi.mock("@/components/admin/job-queue", () => ({ JobQueue: () => createElement("section", { "data-stub": "job-queue" }) }))
-vi.mock("@/components/admin/admin-reviews", () => ({ AdminReviewPanel: () => createElement("section", { "data-stub": "review-panel" }) }))
+vi.mock("@/components/admin/admin-reviews", () => ({
+  AdminReviewPanel: () => createElement("section", { "data-stub": "review-panel" }),
+  useAdminReviews: () => ({ pending: [], versions: {}, loaded: false, problem: null }),
+}))
+vi.mock("@/components/jobs/background-job-provider", () => ({ useBackgroundJobs: () => ({ upsertJob: () => undefined }) }))
 vi.mock("@/components/pairs/pair-card", () => ({ PairCard: () => createElement("div", { "data-stub": "pair-card" }) }))
 vi.mock("@/components/registry/aas-actions", () => ({ AasActions: () => createElement("span") }))
 
@@ -83,36 +88,67 @@ describe("홈", () => {
   })
 })
 
+// 관리 화면(0191): 타일 · 표는 실제 줄만 쓴다 — 실제 줄이면 보이고, 견본은 어느 판에서도 넣지 않는다.
+const REAL = {
+  models: [modelItem({ name: "실제모델" })],
+  datasets: [datasetItem({ name: "실제데이터" }), datasetItem({ ai_dataset_id: 5, name: "둘째데이터" })],
+  pairs: [pairLine({ model_name: "실제모델", dataset_name: "실제데이터" })],
+}
+const SAMPLE_NAMES = [datasets[0].name, models[0].name]
+const tile = (html: string, id: string) => new RegExp(`data-testid="${id}".*?data-testid="tile-count"[^>]*>([^<]*)<`).exec(html)?.[1]
+
 describe("관리", () => {
-  it("꺼진 판: 작업 큐만 남고 예시 숫자 카드 · AAS 표 · 등록 · 승인 · 삭제 단추가 없다", async () => {
+  it("꺼진 판: 읽은 목록이 없으면 견본 숫자 · 견본 줄이 없고(타일 「—」) 작업 큐는 있으며 영어 옛 제목 · 죽은 단추가 없다", async () => {
     const { admin } = await load(false, false)
     const html = renderToStaticMarkup(createElement(admin.AdminDashboard))
     expect(html).toContain('data-stub="job-queue"')
     expect(html).not.toContain("AAS Management")
     expect(html).not.toContain("Register AAS")
     expect(html).not.toContain("Pending Review")
+    for (const id of ["tile-datasets", "tile-models", "tile-pairs", "tile-pending", "tile-failed"]) expect(tile(html, id)).toBe("—")
+    for (const name of SAMPLE_NAMES) expect(html).not.toContain(name)
+    expect(html).toContain('data-testid="aas-partial"')
   })
 
-  it("확인 필요 띠는 관리 화면 첫 블록이고 작업 큐는 그 아래에 있다", async () => {
+  it("확인 필요 띠는 관리 화면 첫 블록이고 작업 큐는 AAS 표 아래에 있다", async () => {
     const { admin } = await load(false, false)
     const html = renderToStaticMarkup(createElement(admin.AdminDashboard))
     expect(html.indexOf('data-stub="review-panel"')).toBeGreaterThan(-1)
     expect(html.indexOf('data-stub="review-panel"')).toBeLessThan(html.indexOf("<h1"))
     expect(html.indexOf('data-stub="review-panel"')).toBeLessThan(html.indexOf('data-stub="job-queue"'))
+    expect(html.indexOf('data-testid="aas-table"')).toBeLessThan(html.indexOf('data-stub="job-queue"'))
   })
 
-  it("예시만 켠 판: 표는 보이되 등록 · 필터 단추와 줄 단추는 여전히 숨는다", async () => {
+  it("꺼진 판: 실제 줄이면 타일 수 · 표 줄 · 등록 링크가 보이고 필터 · 편집 단추는 숨는다", async () => {
+    const { admin } = await load(false, false)
+    const html = renderToStaticMarkup(createElement(admin.AdminDashboard, { catalog: REAL }))
+    expect(tile(html, "tile-datasets")).toBe("2")
+    expect(tile(html, "tile-models")).toBe("1")
+    expect(tile(html, "tile-pairs")).toBe("1")
+    expect(html).toContain("AAS 관리")
+    expect(html).toContain("실제모델")
+    expect(html).toContain("둘째데이터")
+    expect(html).toContain('href="/register"')
+    expect(html).not.toContain('aria-label="필터"')
+    expect(html).not.toContain('aria-label="편집"')
+    expect(html).not.toContain('data-testid="aas-partial"')
+  })
+
+  it("예시만 켠 판: 관리 화면은 견본을 섞지 않고 실제 줄만 보인다 · 줄 단추는 여전히 숨는다", async () => {
     const { admin } = await load(true, false)
-    const html = renderToStaticMarkup(createElement(admin.AdminDashboard))
-    expect(html).toContain("AAS Management")
+    const html = renderToStaticMarkup(createElement(admin.AdminDashboard, { catalog: REAL }))
+    expect(html).toContain("AAS 관리")
+    for (const name of SAMPLE_NAMES) expect(html).not.toContain(name)
+    expect(tile(html, "tile-models")).toBe("1")
     expect(html).not.toContain("Register AAS")
     expect(html).not.toContain('aria-label="편집"')
   })
 
-  it("둘 다 켠 판: 등록 단추와 줄 단추가 돌아온다", async () => {
+  it("둘 다 켠 판: 필터 단추와 줄 단추가 돌아온다", async () => {
     const { admin } = await load(true, true)
-    const html = renderToStaticMarkup(createElement(admin.AdminDashboard))
-    expect(html).toContain("Register AAS")
+    const html = renderToStaticMarkup(createElement(admin.AdminDashboard, { catalog: REAL }))
+    expect(html).toContain("AI 자산 등록")
+    expect(html).toContain('aria-label="필터"')
     expect(html).toContain('aria-label="편집"')
   })
 })
