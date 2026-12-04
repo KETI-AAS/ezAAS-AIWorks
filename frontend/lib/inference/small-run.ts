@@ -102,7 +102,7 @@ export function createSmallRuns(deps: SmallRunDeps) {
         return
       }
       e.timer = deps.setTimer(() => void attempt(e), decision.delayMs)
-      set(e, { kind: "waiting", notice: { code: r.code, message: r.message } })
+      set(e, { kind: "waiting", notice: { code: r.code, message: r.message, retryAfterSeconds: r.retryAfterSeconds } })
       return
     }
     if (req.storageObjectId !== null && isNotServed(r)) {

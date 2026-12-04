@@ -366,12 +366,15 @@ test("모든 응답에 nosniff, 내려받기 경로는 엔진이 attachment 를 
   }
 })
 
-test("학습 출력 줄 api 와 줄 흐름은 정한 질의 이름만 넘긴다", async () => {
+test("학습 · 추론 출력 줄 api 와 줄 흐름은 정한 질의 이름만 넘긴다", async () => {
   fetchMock.mockImplementation(async () => Response.json({ lines: [] }))
   for (const [p, q, want] of [
     ["train-runs/9/logs", "?after=12&limit=2000&x=1", "train-runs/9/logs?after=12&limit=2000"],
     ["train-runs/9/events", "?log=true&log_after=12&x=1", "train-runs/9/events?log=true&log_after=12"],
     ["train-runs/9/events", "", "train-runs/9/events"],
+    ["inference-jobs/1/logs", "?after=0&limit=2000&x=1", "inference-jobs/1/logs?after=0&limit=2000"],
+    ["inference-jobs/1/events", "?log=true&log_after=3&x=1", "inference-jobs/1/events?log=true&log_after=3"],
+    ["inference-jobs/1/events", "?x=1", "inference-jobs/1/events"],
   ] as const) {
     fetchMock.mockClear()
     const res = await GET(new Request(`http://x/api/de/${p}${q}`), ctx(p))

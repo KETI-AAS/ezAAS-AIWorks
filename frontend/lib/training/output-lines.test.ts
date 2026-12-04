@@ -41,3 +41,13 @@ test("묶음 자르기는 순서를 지키고 마지막 묶음만 짧다", () =>
   expect(chunksOf([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]])
   expect(chunksOf([], 2)).toEqual([])
 })
+
+test("scope 는 마지막으로 받은 값을 남기고, scope 없는 쪽(학습)은 지우지 않는다", () => {
+  expect(EMPTY_OUTPUT.scope).toBeNull()
+  const a = appendOutput(EMPTY_OUTPUT, { ...batch([1, 2]), scope: "request_tagged" })
+  expect(a.scope).toBe("request_tagged")
+  // 같은 줄 · 같은 scope 면 같은 값(다시 그리지 않음), 줄 없이 scope 만 바뀌어도 반영한다.
+  expect(appendOutput(a, { ...batch([1, 2]), scope: "request_tagged" })).toBe(a)
+  expect(appendOutput(a, batch([3])).scope).toBe("request_tagged")
+  expect(appendOutput(a, { ...batch([]), scope: "all" }).scope).toBe("all")
+})

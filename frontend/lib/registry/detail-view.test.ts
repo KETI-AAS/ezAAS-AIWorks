@@ -12,7 +12,7 @@ const contract = (inputs: { name: string; dtype: string; required: boolean }[]):
   ok: true,
   notes: [],
   contract: {
-    source: "engine", provenance: "real", versionId: 71, answerShape: "record",
+    source: "engine", provenance: "real", versionId: 71, answerShape: "record", problemType: null,
     inputs,
     outputs: [{ name: "Y1", kind: "number", description: "두께" }],
   },

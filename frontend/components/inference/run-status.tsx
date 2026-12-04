@@ -6,6 +6,7 @@ import { useEffect, useState } from "react"
 import type { Serving } from "@/hooks/use-model-serving"
 import { servingFailureMessage } from "@/lib/de/messages"
 import { elapsedSeconds } from "@/lib/inference/run-machine"
+import { prepareView, type PrepareWait } from "@/lib/inference/prepare-text"
 import { servingOffText } from "@/lib/inference/workbench-text"
 
 const BY_STATE: Record<string, string> = {
@@ -20,12 +21,15 @@ export function ServingStatus({
   loadError,
   connected,
   canRun = true,
+  detail = null,
 }: {
   serving: Serving | null
   loadError: string | null
   connected: boolean
   // 추론할 수 없는 판(계약을 못 읽음)이면 false — 꺼진 모델 글에 「누르면 켜집니다」 를 붙이지 않는다.
   canRun?: boolean
+  // 제목 아래 한 줄(예 「프레임워크 · 알고리즘」). 실패 까닭이 있으면 그 글이 먼저다.
+  detail?: string | null
 }) {
   const state = serving?.state
   const busy = state === "waking" || state === "sleeping"
@@ -39,7 +43,7 @@ export function ServingStatus({
           ? servingOffText(canRun)
           : (BY_STATE[state] ?? `모델 상태: ${state}`)
         : "모델 상태를 읽는 중입니다"
-  const sub = failed ? servingFailureMessage(serving?.error_code) : connected ? loadError : null
+  const sub = (failed ? servingFailureMessage(serving?.error_code) : connected ? loadError : null) ?? detail
 
   return (
     <div
@@ -93,40 +97,41 @@ export function PreparingNotice({
   startedAt,
   uploading = false,
 }: {
-  wait: { code: string; message: string } | null
+  wait: PrepareWait | null
   startedAt: number | null
   uploading?: boolean
 }) {
   const seconds = useElapsedSeconds(startedAt)
-  const warming = wait?.code.startsWith("inference.model_") ?? false
-  const title = uploading ? "파일을 올리는 중입니다" : warming ? "모델이 준비 중입니다" : wait ? "다시 시도하는 중입니다" : "보내는 중입니다"
+  const view = prepareView(wait, seconds, uploading)
   return (
     <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-4" data-testid="preparing" role="status">
       <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
       <div className="min-w-0">
-        <p className="text-sm font-medium">{title}</p>
-        {wait ? <p className="mt-0.5 text-sm text-muted-foreground">{wait.message}</p> : null}
-        <p className="mt-1 text-xs text-muted-foreground">
-          경과 <span className="font-mono">{seconds}</span>초
-          {warming && seconds >= 60 ? " · 오래 걸리고 있습니다. 모델을 끄거나 켜는 데 몇 분이 걸릴 수 있습니다." : ""}
-        </p>
+        <p className="text-sm font-medium">{view.title}</p>
+        {view.body ? <p className="mt-0.5 text-sm text-muted-foreground">{view.body}</p> : null}
+        {view.elapsed ? <p className="mt-1 text-xs text-muted-foreground">{view.elapsed}</p> : null}
+        {view.slow ? <p className="mt-1 text-xs text-muted-foreground">{view.slow}</p> : null}
       </div>
     </div>
   )
 }
 
+// 실패 알림. 우리 글이 앞이고, 엔진이 준 코드와 원문은 접어 둔다(엔진 날값을 글에 끼우지 않는다).
 export function DeError({ error }: { error: { code: string; message: string; detail?: string | null } }) {
   return (
     <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4" data-testid="de-error" role="alert">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
       <div className="min-w-0">
         <p className="text-sm font-medium">{error.message}</p>
-        {error.detail ? (
-          <p className="mt-1 break-words text-sm" data-testid="de-error-detail">
-            AI 엔진: {error.detail}
-          </p>
-        ) : null}
-        <p className="mt-1 font-mono text-xs text-muted-foreground">{error.code}</p>
+        <details className="mt-1 text-xs text-muted-foreground" data-testid="de-error-more">
+          <summary className="cursor-pointer">엔진이 준 까닭</summary>
+          {error.detail ? (
+            <p className="mt-1 break-words font-mono" data-testid="de-error-detail">
+              {error.detail}
+            </p>
+          ) : null}
+          <p className="mt-1 font-mono">{error.code}</p>
+        </details>
       </div>
     </div>
   )

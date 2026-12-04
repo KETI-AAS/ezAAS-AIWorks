@@ -3,7 +3,13 @@
 
 // uploading: 파일을 먼저 올리는 중(파일 입력만). 올리기가 끝나면 sending 으로 넘어간다.
 export type Phase = "idle" | "uploading" | "sending" | "waiting" | "job" | "done" | "canceled" | "error"
-export type Notice = { code: string; message: string; detail?: string | null }
+export type Notice = {
+  code: string
+  message: string
+  detail?: string | null
+  // 켜는 중 알림일 때 엔진이 말한 예상 초(Retry-After). 화면이 「엔진 예상 약 N초」 로 보인다.
+  retryAfterSeconds?: number
+}
 export type JobInfo = {
   id: number
   // 다시 붙은 직후에는 아직 읽지 못해 "unknown" 이다.

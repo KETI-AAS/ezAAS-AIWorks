@@ -126,6 +126,7 @@ export function readContractFromDe(
     // 열쇠 없음(옛 판) · null 은 둘 다 넣지 않는다.
     if (o.label_names) field.labelNames = o.label_names
     if (o.probability_of) field.probabilityOf = o.probability_of
+    if (o.is_target === true) field.isTarget = true
     return field
   })
   if (outputs.length === 0) {
@@ -133,7 +134,7 @@ export function readContractFromDe(
   }
   return {
     ok: true,
-    contract: { source: "engine", provenance: spec.provenance ?? null, versionId, answerShape: shapeOf(spec, outputs.length), inputs, outputs },
+    contract: { source: "engine", provenance: spec.provenance ?? null, versionId, answerShape: shapeOf(spec, outputs.length), problemType: spec.problem_type ?? null, inputs, outputs },
     notes,
   }
 }

@@ -58,7 +58,7 @@ test("실제 엔진: 명세 이름(공백 · 단위)으로 칸을 그리고 보�
   const v = await versionOf(page)
   // 출처: 엔진 명세 · 그 판 · real. 개발 AAS 로 돌아가지 않았다.
   await expect(page.getByTestId("contract-blocked")).toHaveCount(0)
-  await expect(page.getByTestId("contract-source")).toHaveText(`입력 정보 출처: AI 엔진 서빙 명세 · 버전 ${v} · 출처 real`)
+  await expect(page.getByTestId("contract-source")).toHaveText(`입력 정보 출처: AI 엔진 서빙 명세 · 버전 ${v} · 출처 실제 모델`)
   await expect(page.getByTestId("contract-provenance-badge")).toHaveCount(0)
   for (const n of names) await expect(page.getByLabel(`1번째 줄 ${n}`)).toBeVisible()
   await expect(page.getByLabel("1번째 줄 air_temperature_k")).toHaveCount(0)
@@ -76,14 +76,14 @@ test("실제 엔진: 명세 이름(공백 · 단위)으로 칸을 그리고 보�
   }
   await expect(page.getByTestId("load-sample")).toHaveCount(0)
 
-  // 「JSON」 탭은 입력 쪽(앞)과 결과 쪽(뒤) 둘이다. 입력 쪽을 누른다.
-  await page.getByRole("tab", { name: "JSON" }).first().click()
+  // 입력 탭 「JSON」 을 누른다(결과의 JSON 은 걸음 ③ 접힘 「받은 그대로 보기」 로 옮겼다).
+  await page.getByTestId("input-mode-json").click()
   await page.getByLabel("입력 JSON").fill(JSON.stringify(facts.rows))
   const predicted = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().endsWith(`/api/de/model-versions/${v}/predict`) && r.status() === 200,
     { timeout: 200_000 },
   )
-  await page.getByRole("button", { name: "추론해 보기" }).click()
+  await page.getByRole("button", { name: "입력값으로 추론하기" }).click()
   const res = await predicted
   const sent = res.request().postDataJSON() as { rows: Record<string, unknown>[] }
   const body = (await res.json()) as { result_id: number; predictions: unknown[]; provenance?: string }

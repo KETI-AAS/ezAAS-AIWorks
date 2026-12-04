@@ -1,11 +1,22 @@
 "use client"
 
 import { Download } from "lucide-react"
-import { useMemo, useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import type { OutputField } from "@/lib/inference/contract"
-import { columnHelp, extraKeys, labelName, probabilityHeadNote, probabilitySubject, resultCsvText } from "@/lib/inference/result-csv"
+import {
+  ANSWER_HEAD,
+  ERROR_HEAD,
+  answerDiff,
+  columnHelp,
+  extraKeys,
+  labelName,
+  probabilityHeadNote,
+  probabilitySubject,
+  resultCsvText,
+  signedText,
+} from "@/lib/inference/result-csv"
 import { compactJson, formatOutput } from "@/lib/inference/result-registry"
 import { cn } from "@/lib/utils"
 
@@ -35,12 +46,15 @@ const rawText = (v: unknown) => (v === null || v === undefined ? "" : typeof v =
 
 // 계약의 결과 칸 순서대로 놓고, 답에 더 있는 칸도 버리지 않고 뒤에 붙인다.
 // inputRows · inputColumns: 보낸 입력(내려받는 CSV 에 같이 넣는다). outOfRangeRows: 입력이 학습 범위 밖이었던 줄(0부터).
+// answers: CSV 의 정답 열 값(줄마다 하나). 주면 answerOutput(기본: 첫 출력 칸) 칸 뒤에 「정답」 · 「오차」 칸이 붙는다. 줄 수가 다르면 쓰지 않는다.
 export function TableResult({
   outputs,
   predictions,
   inputRows,
   inputColumns,
   outOfRangeRows,
+  answers,
+  answerOutput,
   onCsv,
   csvBusy,
 }: {
@@ -49,6 +63,8 @@ export function TableResult({
   inputRows?: Row[]
   inputColumns?: string[]
   outOfRangeRows?: number[]
+  answers?: unknown[]
+  answerOutput?: string
   // 주면 CSV 단추가 이것을 부른다(파일 결과: 전체를 다시 받아 만든다). busy 동안 꺼진다.
   onCsv?: () => void
   csvBusy?: boolean
@@ -83,7 +99,10 @@ export function TableResult({
 
   const helps = outputs.map((o) => columnHelp(o, outputs))
 
-  const exportCsv = () => downloadCsv(resultCsvText({ outputs, records, inputRows, inputColumns }))
+  // 정답이 줄마다 맞을 때만 정답 · 오차 칸을 둔다.
+  const answerList = answers && answers.length === records.length ? answers : undefined
+  const answerAt = answerList ? (answerOutput ?? outputs[0]?.name) : undefined
+  const exportCsv = () => downloadCsv(resultCsvText({ outputs, records, inputRows, inputColumns, answers: answerList, answerOutput: answerAt }))
 
   const filterButton = (value: "all" | "range", label: string, count: number) => (
     <Button
@@ -126,11 +145,23 @@ export function TableResult({
             <tr>
               <th className="sticky left-0 z-10 border-b border-r border-border bg-muted px-3 py-2 text-center font-semibold">줄</th>
               {outputs.map((o) => (
-                <th key={o.name} className="border-b border-r border-border bg-primary/5 px-3 py-2 text-left font-mono text-xs">
-                  {o.name}
-                  {probabilityHeadNote(o, outputs)}
-                  {o.unit ? <span className="ml-1 font-sans text-muted-foreground">({o.unit})</span> : null}
-                </th>
+                <Fragment key={o.name}>
+                  <th className="border-b border-r border-border bg-primary/5 px-3 py-2 text-left font-mono text-xs">
+                    {o.name}
+                    {probabilityHeadNote(o, outputs)}
+                    {o.unit ? <span className="ml-1 font-sans text-muted-foreground">({o.unit})</span> : null}
+                  </th>
+                  {o.name === answerAt ? (
+                    <>
+                      <th className="border-b border-r border-border px-3 py-2 text-left text-xs" data-testid="answer-head">
+                        {ANSWER_HEAD}
+                      </th>
+                      <th className="border-b border-r border-border px-3 py-2 text-left text-xs" data-testid="error-head">
+                        {ERROR_HEAD}
+                      </th>
+                    </>
+                  ) : null}
+                </Fragment>
               ))}
               {extras.map((k) => (
                 <th key={k} className="border-b border-r border-border px-3 py-2 text-left font-mono text-xs text-muted-foreground">
@@ -142,9 +173,17 @@ export function TableResult({
               <tr data-testid="result-help-row">
                 <td className="sticky left-0 z-10 border-b border-r border-border bg-muted px-3 py-1.5" />
                 {outputs.map((o, i) => (
-                  <td key={o.name} className="min-w-44 max-w-80 border-b border-r border-border bg-primary/5 px-3 py-1.5 align-top text-xs text-muted-foreground">
-                    {helps[i]}
-                  </td>
+                  <Fragment key={o.name}>
+                    <td className="min-w-44 max-w-80 border-b border-r border-border bg-primary/5 px-3 py-1.5 align-top text-xs text-muted-foreground">
+                      {helps[i]}
+                    </td>
+                    {o.name === answerAt ? (
+                      <>
+                        <td className="border-b border-r border-border px-3 py-1.5" />
+                        <td className="border-b border-r border-border px-3 py-1.5" />
+                      </>
+                    ) : null}
+                  </Fragment>
                 ))}
                 {extras.map((k) => (
                   <td key={k} className="border-b border-r border-border px-3 py-1.5" />
@@ -161,19 +200,21 @@ export function TableResult({
                     {i + 1}
                   </td>
                   {outputs.map((o) => (
-                    <td
-                      key={o.name}
-                      title={o.kind === "probability" && typeof r[o.name] === "number" ? compactJson(r[o.name]) : undefined}
-                      className={cn(
-                        "border-b border-r border-border bg-primary/[0.03] px-3 py-2 font-mono",
-                        o.kind !== "probability" && (o.labels || o.labelNames) && "text-base font-semibold",
-                      )}
-                    >
-                      {o.kind === "probability" && typeof r[o.name] === "number" && probabilitySubject(o, outputs) ? (
-                        <span className="mr-1.5 font-sans text-xs text-muted-foreground">{probabilitySubject(o, outputs)} </span>
-                      ) : null}
-                      {o.name in r ? shown(o, r[o.name]) : <span className="text-muted-foreground">—</span>}
-                    </td>
+                    <Fragment key={o.name}>
+                      <td
+                        title={o.kind === "probability" && typeof r[o.name] === "number" ? compactJson(r[o.name]) : undefined}
+                        className={cn(
+                          "border-b border-r border-border bg-primary/[0.03] px-3 py-2 font-mono",
+                          o.kind !== "probability" && (o.labels || o.labelNames) && "text-base font-semibold",
+                        )}
+                      >
+                        {o.kind === "probability" && typeof r[o.name] === "number" && probabilitySubject(o, outputs) ? (
+                          <span className="mr-1.5 font-sans text-xs text-muted-foreground">{probabilitySubject(o, outputs)} </span>
+                        ) : null}
+                        {o.name in r ? shown(o, r[o.name]) : <span className="text-muted-foreground">—</span>}
+                      </td>
+                      {o.name === answerAt && answerList ? <AnswerCells answer={answerList[i]} diff={answerDiff(r[o.name], answerList[i])} /> : null}
+                    </Fragment>
                   ))}
                   {extras.map((k) => (
                     <td key={k} className="border-b border-r border-border px-3 py-2 font-mono text-muted-foreground">
@@ -206,5 +247,20 @@ export function TableResult({
         </div>
       ) : null}
     </div>
+  )
+}
+
+// 정답 · 오차 두 칸. 정답이 비었거나 오차를 셈할 수 없으면 「—」.
+function AnswerCells({ answer, diff }: { answer: unknown; diff: number | null }) {
+  const text = rawText(answer)
+  return (
+    <>
+      <td className="border-b border-r border-border px-3 py-2 font-mono" data-testid="answer-cell">
+        {text.trim() === "" ? <span className="text-muted-foreground">—</span> : text}
+      </td>
+      <td className="border-b border-r border-border px-3 py-2 font-mono" data-testid="error-cell">
+        {diff === null ? <span className="text-muted-foreground">—</span> : signedText(diff)}
+      </td>
+    </>
   )
 }

@@ -37,6 +37,8 @@ export type OutputField = {
   labelNames?: Record<string, Record<string, string>>
   // 확률 칸이 어느 값의 확률인지(값 글)
   probabilityOf?: string
+  // 학습 때 정답이던 출력(엔진 계약 is_target). 추론 CSV 의 정답 열 이름을 알아보는 데 쓴다.
+  isTarget?: boolean
 }
 
 export type InferenceContract = {
@@ -46,6 +48,8 @@ export type InferenceContract = {
   versionId: number | null
   // 엔진 답의 모양. scalar: 줄마다 낱값(출력 이름 하나에 짝지음), record: 객체, null: 모름.
   answerShape: "scalar" | "record" | null
+  // 엔진 입력 계약의 문제 종류(regression · binary_classification …). 모르면 null — AAS 견본 계약은 늘 null.
+  problemType: string | null
   inputs: InputField[]
   outputs: OutputField[]
 }

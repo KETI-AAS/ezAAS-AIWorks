@@ -3,7 +3,6 @@
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
 
-import { CsvPanel, type CsvFileInfo } from "@/components/inference/csv-panel"
 import { SampleSlot } from "@/components/inference/sample-head"
 import { FieldTitle, IssueSummary, Messages } from "@/components/inference/input-parts"
 import { Button } from "@/components/ui/button"
@@ -25,8 +24,8 @@ type Props = {
   contract: InferenceContract
   rows: TextRow[]
   onRowsChange: (rows: TextRow[]) => void
-  // CSV 를 읽었을 때 그 파일과 머리 판정을 위로 올린다(파일 그대로 넣을지 가르는 데 쓴다).
-  onCsvFile?: (info: CsvFileInfo | null) => void
+  // 「CSV 로 올려 주세요」 글의 단추. CSV 는 위의 탭이 맡으므로 그 탭을 열어 달라고 알린다.
+  onUseCsv?: () => void
   errors: CellIssue[]
   notices: CellNotice[]
   disabled: boolean
@@ -94,46 +93,18 @@ function StackedInput({ contract, rows, onRowsChange, errors, notices, disabled,
   )
 }
 
-function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, disabled, sampleRows }: Props) {
+function TableInput({ contract, rows, onRowsChange, onUseCsv, errors, notices, disabled, sampleRows }: Props) {
   const { inputs } = contract
-  const [mode, setMode] = useState<"table" | "csv">("table")
   // 고른 줄. 줄 수가 바뀌면(추가 · 줄마다 지우기 · 견본 · CSV) 번호가 가리키는 줄이 달라지므로 고른 것을 버린다.
   const [sel, setSel] = useState<{ len: number; idx: number[] }>({ len: 0, idx: [] })
   const setCell = (r: number, name: string, v: string) =>
     onRowsChange(rows.map((row, i) => (i === r ? { ...row, [name]: v } : row)))
 
-  const modeButton = (value: "table" | "csv", label: string) => (
-    <Button
-      variant={mode === value ? "secondary" : "ghost"}
-      size="sm"
-      aria-pressed={mode === value}
-      data-testid={`input-mode-${value}`}
-      onClick={() => setMode(value)}
-    >
-      {label}
-    </Button>
-  )
-
-  const head = (
+  const head = sampleRows ? (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="flex gap-1 rounded-lg border border-border p-0.5" role="group" aria-label="입력 방식">
-        {modeButton("table", "표에 쓰기")}
-        {modeButton("csv", "CSV")}
-      </div>
-      {mode === "table" && sampleRows ? (
-        <SampleSlot sampleRows={sampleRows} inputs={inputs} disabled={disabled} onRowsChange={onRowsChange} />
-      ) : null}
+      <SampleSlot sampleRows={sampleRows} inputs={inputs} disabled={disabled} onRowsChange={onRowsChange} />
     </div>
-  )
-
-  if (mode === "csv") {
-    return (
-      <div className="flex flex-col gap-3">
-        {head}
-        <CsvPanel inputs={inputs} rows={rows} onRowsChange={onRowsChange} onFileLoaded={onCsvFile} disabled={disabled} />
-      </div>
-    )
-  }
+  ) : null
 
   const shown = Math.min(rows.length, MAX_RENDERED_ROWS)
   const picked = sel.len === rows.length ? pickedWithin(sel.idx, shown) : []
@@ -251,7 +222,7 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
       {rows.length > MAX_RENDERED_ROWS ? (
         <p className="text-xs text-muted-foreground" data-testid="row-limit-note">
           전체 {rows.length}줄 중 {MAX_RENDERED_ROWS}줄만 보입니다. 줄이 많을 때는{" "}
-          <button type="button" className="underline underline-offset-2" onClick={() => setMode("csv")}>
+          <button type="button" className="underline underline-offset-2" onClick={onUseCsv}>
             CSV
           </button>{" "}
           로 올려 주세요. 나머지 줄도 그대로 추론에 쓰입니다.

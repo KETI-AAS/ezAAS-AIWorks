@@ -189,3 +189,18 @@ test("image 의 입력 크기 · 색은 input_contract 에서 옮기고, 동적 
   expect(field({ input_size: [224, 320], color_mode: "rgb" })).toMatchObject({ inputSize: [224, 320], colorMode: "rgb" })
   expect(field({ input_size: [-1, -1] }).inputSize).toBeUndefined()
 })
+
+test("문제 종류와 정답 출력 표시를 옮긴다 · 정답 표시가 없으면 칸을 만들지 않는다 · AAS 견본은 문제 종류가 없다", () => {
+  const outputs = [
+    { name: "load_ratio", meaning: "부하율", is_target: true },
+    { name: "score", meaning: "점수", is_target: false },
+    { name: "old", meaning: "옛 판" },
+  ]
+  const r = readContractFromDe(spec({ problem_type: "regression", output_contract: { element: "object", outputs } }), version(), 2)
+  if (!r.ok) throw new Error("ok 여야 한다")
+  expect(r.contract.problemType).toBe("regression")
+  expect(r.contract.outputs.map((o) => o.isTarget)).toEqual([true, undefined, undefined])
+  expect("isTarget" in r.contract.outputs[1]).toBe(false)
+  const none = readContractFromDe(spec({ problem_type: null }), version(), 2)
+  expect(none.ok && none.contract.problemType).toBeNull()
+})

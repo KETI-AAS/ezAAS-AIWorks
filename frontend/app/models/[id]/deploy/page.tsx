@@ -65,6 +65,7 @@ export default async function ModelDeployPage({
       binding={binding}
       contract={contract}
       sampleRows={sampleRows}
+      datasetName={target.kind === "registered" ? (target.datasetName ?? null) : null}
       laterLine={target.kind === "registered" && target.registeredVersionId !== undefined && target.registeredVersionId !== target.binding.versionId
           ? laterVersionLine(target.registeredVersionId)
           : null}

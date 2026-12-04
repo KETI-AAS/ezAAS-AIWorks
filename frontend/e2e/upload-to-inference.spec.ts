@@ -169,18 +169,18 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
 
   // 3. 추론 화면
   await expect(page.getByTestId("contract-blocked")).toHaveCount(0)
-  await expect(page.getByTestId("contract-source")).toHaveText(`입력 정보 출처: AI 엔진 서빙 명세 · 버전 ${v} · 출처 real`)
+  await expect(page.getByTestId("contract-source")).toHaveText(`입력 정보 출처: AI 엔진 서빙 명세 · 버전 ${v} · 출처 실제 모델`)
   for (const n of names) await expect(page.getByLabel(`1번째 줄 ${n}`)).toBeVisible()
   lap("명세 칸 확인")
 
-  // 「JSON」 탭은 입력 쪽(앞)과 결과 쪽(뒤) 둘이다. 입력 쪽을 누른다.
-  await page.getByRole("tab", { name: "JSON" }).first().click()
+  // 입력 탭 「JSON」 을 누른다(결과의 JSON 은 걸음 ③ 접힘 「받은 그대로 보기」 로 옮겼다).
+  await page.getByTestId("input-mode-json").click()
   await page.getByLabel("입력 JSON").fill(JSON.stringify(facts.rows))
   const predicted = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().endsWith(`/api/de/model-versions/${v}/predict`) && r.status() === 200,
     { timeout: 120_000 }, // 모델을 깨우는 데 40초쯤 걸릴 수 있다
   )
-  await page.getByRole("button", { name: "추론해 보기" }).click()
+  await page.getByRole("button", { name: "입력값으로 추론하기" }).click()
   const res = await predicted
   const sent = res.request().postDataJSON() as { rows: Record<string, unknown>[] }
   const body = (await res.json()) as { result_id: number; predictions: unknown[]; provenance?: string }
@@ -257,6 +257,8 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   const expected = readZipJson(bundle, "reference/output.json") as unknown[]
   expect(reference.length).toBeGreaterThan(0)
   expect(expected.length).toBe(reference.length)
+  // 결과 카드가 입력 카드 자리를 대신하므로 「다른 값으로 다시 실행」 으로 입력 카드로 돌아온다.
+  await page.getByTestId("result-rerun").click()
   await page.getByRole("tab", { name: "직접 입력" }).click()
   await expect(page.getByTestId("sample-unavailable")).toHaveCount(0)
   await expect(page.getByTestId("sample-mismatch")).toHaveCount(0)
@@ -273,7 +275,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
     (r) => r.request().method() === "POST" && r.url().endsWith(`/api/de/model-versions/${v}/predict`) && r.status() === 200,
     { timeout: 120_000 },
   )
-  await page.getByRole("button", { name: "추론해 보기" }).click()
+  await page.getByRole("button", { name: "입력값으로 추론하기" }).click()
   const resRef = await predictedRef
   const sentRef = resRef.request().postDataJSON() as { rows: Record<string, unknown>[] }
   const bodyRef = (await resRef.json()) as { result_id: number; predictions: unknown[]; provenance?: string }
