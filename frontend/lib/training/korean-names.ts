@@ -68,7 +68,7 @@ export function metricName(name: string): MetricName {
   return Object.hasOwn(METRIC_NAME_TABLE, name) ? METRIC_NAME_TABLE[name] : UNKNOWN_METRIC
 }
 
-const PROBLEM_NAMES: Record<string, string> = {
+export const PROBLEM_NAMES: Record<string, string> = {
   binary_classification: "이진 분류",
   multiclass_classification: "다중 분류",
   regression: "회귀",
@@ -77,7 +77,7 @@ const PROBLEM_NAMES: Record<string, string> = {
 const SPLIT_METHOD_NAMES: Record<string, string> = { random: "무작위", time_based: "시간 순" }
 
 // 모르는 값은 영어를 내지 않고 이름 없음 글을 낸다.
-const ALGORITHM_NAMES: Record<string, string> = {
+export const ALGORITHM_NAMES: Record<string, string> = {
   catboost: "CatBoost",
   xgboost: "XGBoost",
   lightgbm: "LightGBM",

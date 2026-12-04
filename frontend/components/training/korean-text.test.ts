@@ -20,6 +20,8 @@ const STEP_FILES = [
   "result-compare.tsx",
   "train-verdict.tsx",
   "train-download.tsx",
+  "train-output.tsx",
+  "train-log.tsx",
 ]
 
 const read = (f: string) => readFileSync(path.join(__dirname, f), "utf-8")

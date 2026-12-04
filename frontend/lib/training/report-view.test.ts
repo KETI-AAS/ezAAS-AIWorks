@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import type { ReportRecord, TrainRunReport } from "./report-body"
 import { GROUP_ORDER, REPORT_FIELDS, fieldPath, type ReportGroup } from "./report-fields"
-import { MISSING_KEY, NO_RECORD, downloadView, reportRows, verdictView, type RowsGroupView } from "./report-view"
+import { MISSING_KEY, NO_RECORD, downloadView, foundByText, reportRows, verdictView, type RowsGroupView } from "./report-view"
 
 const BASE: Record<ReportGroup, number> = {
   run: 100, recipe: 200, result: 300, model_file: 400, events: 500, container: 600, log: 700,
@@ -32,6 +32,17 @@ function body(verdict: string | null, over: Partial<TrainRunReport> = {}): Train
 const rowsOf = (r: TrainRunReport, g: ReportGroup) => reportRows(r).find((x) => x.group === g) as RowsGroupView
 
 describe("학습 결과 칸 목록과 몸통 → 줄", () => {
+  it("학습 방법 · 문제 종류 · 찾은 길은 화면 낱말로, 모르는 값은 받은 그대로", () => {
+    const text = (algorithm: string, problem_type: string) => {
+      const rows = rowsOf(body("passed", { recipe: { algorithm, problem_type } }), "recipe").rows
+      return ["recipe.algorithm", "recipe.problem_type"].map((p) => rows.find((r) => r.path === p)?.text)
+    }
+    expect(text("catboost", "regression")).toEqual(["CatBoost", "회귀"])
+    expect(text("random_forest", "binary_classification")).toEqual(["랜덤 포레스트", "이진 분류"])
+    expect(text("new_one", "new_kind")).toEqual(["new_one", "new_kind"])
+    expect([foundByText("key_rule"), foundByText("model_version"), foundByText("other"), foundByText(null)]).toEqual(["학습 저장 규칙", "모델 버전 기록", "other", NO_RECORD])
+  })
+
   it("칸 목록이 번호 규칙을 지킨다", () => {
     const nos = REPORT_FIELDS.map((f) => f.no)
     expect(nos.length).toBeGreaterThan(0)

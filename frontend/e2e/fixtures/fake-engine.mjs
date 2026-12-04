@@ -9,6 +9,8 @@
 // 읽기 길(GET /catalog/models · /catalog/models/{판})도 받는다 — 모델 11 하나에 버전 둘(첫 버전 2 · 둘째 버전 22) + 학습 1단계 카드용 둘째 줄(목록에만). 어느 판 번호로 읽어도 같은 모델의 상세다(실제 서비스와 같다).
 import http from "node:http"
 
+import { trainOutput } from "./fake-train-output.mjs"
+
 const port = Number(process.argv[2] ?? 3158)
 const LOOK = process.argv[3] === "look"
 const SPEC = {
@@ -117,6 +119,7 @@ http
       res.writeHead(s, { "content-type": "application/json" })
       res.end(JSON.stringify(b))
     }
+    if (trainOutput(req, res, send)) return // 학습 잡 61 ~ 63 의 출력 줄(fake-train-output.mjs)
     const p = (req.url ?? "").split("?")[0]
     if (p === "/model-registrations") return send(200, { items: REGISTRATIONS })
     const reg = /^\/model-registrations\/(\d+)$/.exec(p)
