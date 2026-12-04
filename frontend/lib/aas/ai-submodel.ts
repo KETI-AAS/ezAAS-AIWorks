@@ -108,6 +108,31 @@ export function submodelSections(sm: Submodel | undefined): AasSection[] {
 }
 
 /* ------------------------------------------------------------------ */
+/* 이름판: Requirements                                                */
+/* ------------------------------------------------------------------ */
+
+export type RequirementsInfo = { kind: "none" } | { kind: "path"; name: string; path: string } | { kind: "text"; text: string }
+
+/** 이름판 Details/Requirements. 파일 경로 · 파일 이름이면 이름만(파일 내용은 이 화면에 오지 않는다), 다른 글이면 그대로, 비었거나 자리 표시 글이면 none. */
+export function requirementsOf(modelSm: Submodel | undefined): RequirementsInfo {
+  const details = childByKey(modelSm?.submodelElements ?? [], "details")
+  const el = details ? childByKey(children(details), "requirements") : undefined
+  const text = el ? leafText(el) : ""
+  if (isPlaceholder(text)) return { kind: "none" }
+  if (/\s/.test(text) || !/[\\/]|\.(txt|ya?ml|toml|lock)$/i.test(text)) return { kind: "text", text }
+  // Hub 저장 이름 앞의 32자리 해시는 파일 이름이 아니다
+  const name = (text.split(/[\\/]/).pop() ?? text).replace(/^[0-9a-f]{32}_/i, "")
+  return { kind: "path", name, path: text }
+}
+
+/** Requirements 를 따로 보이므로 Details 구역의 그 줄은 목록에서 뺀다. 남는 줄이 없는 구역은 사라진다. */
+export function withoutRequirements(sections: AasSection[]): AasSection[] {
+  return sections
+    .map((s) => (keyOf(s.title) === "details" ? { ...s, rows: s.rows.filter((r) => keyOf(r.path) !== "requirements") } : s))
+    .filter((s) => s.rows.length > 0)
+}
+
+/* ------------------------------------------------------------------ */
 /* 데이터셋: 클래스 이름 · 데이터 카테고리                              */
 /* ------------------------------------------------------------------ */
 

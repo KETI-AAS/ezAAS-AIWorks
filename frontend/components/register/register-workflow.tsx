@@ -45,9 +45,9 @@ import {
   type AasAnalysis,
   type AssetKind,
 } from "@/lib/aas/extract-metadata"
-import { classNames, dataCategoryFromFileType, inferenceFieldsGapDetail, inferencePrefill, submodelSections, type InferenceGapField } from "@/lib/aas/ai-submodel"
+import { classNames, dataCategoryFromFileType, inferenceFieldsGapDetail, inferencePrefill, requirementsOf, submodelSections, withoutRequirements, type InferenceGapField } from "@/lib/aas/ai-submodel"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
-import { AasInfoSections } from "@/components/register/aas-info-sections"
+import { AasInfoSections, RequirementsBox } from "@/components/register/aas-info-sections"
 import { InferenceFields } from "@/components/register/inference-fields"
 import { modalityWord, problemWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
@@ -1240,7 +1240,8 @@ export function RegisterWorkflow() {
                         <Field label="모델 버전"><LockedBox value={mdVersion} /></Field>
                         <Field label="Framework"><LockedBox value={modelMeta.framework || "—"} /></Field>
                       </div>
-                      <AasInfoSections sections={modelSections} testId="aas-info-model" />
+                      <RequirementsBox info={requirementsOf(modelSm)} />
+                      <AasInfoSections sections={withoutRequirements(modelSections)} testId="aas-info-model" />
                     </section>
 
                     <section className="flex flex-col gap-6 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm ring-1 ring-primary/5 md:p-6">
