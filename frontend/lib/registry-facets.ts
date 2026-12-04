@@ -6,6 +6,7 @@
 // consistent across renders.
 
 import { dataTypes, getDataset, industries, taskTypes, type AssetPair, type Dataset, type Model } from "./registry-data"
+import { taskWord } from "./register/code-words"
 
 /* ------------------------------------------------------------------ */
 /* Deterministic helpers                                               */
@@ -51,18 +52,6 @@ function dataTypeLabels(dataType: string): string[] {
   }
 }
 
-function taskLabel(task: string): string {
-  const labels: Record<string, string> = {
-    "Object Detection": "객체 탐지",
-    OCR: "OCR",
-    Segmentation: "영역 분할",
-    Classification: "분류",
-    "Anomaly Detection": "이상 탐지",
-    Forecasting: "예측",
-  }
-  return labels[task] ?? task
-}
-
 function accessLevel(license: string): string {
   const restricted = /NC|Internal|Proprietary|Restricted/i.test(license)
   if (!restricted) return "공개"
@@ -76,7 +65,7 @@ function accessLevel(license: string): string {
 export const datasetFilterGroups = [
   {
     id: "task",
-    label: "Task",
+    label: "과제",
     options: [
       "객체 탐지",
       "OCR",
@@ -156,7 +145,7 @@ function datasetDataTypeValues(d: Dataset): string[] {
 }
 
 function datasetTaskValues(d: Dataset): string[] {
-  const values = [taskLabel(d.task)]
+  const values = [taskWord(d.task)]
   if (d.dataType === "시계열") values.push("예측")
   return uniq(values)
 }
@@ -183,7 +172,7 @@ export function datasetSampleCount(d: Dataset): number {
 export const modelFilterGroups = [
   {
     id: "task",
-    label: "Task",
+    label: "과제",
     options: [
       "객체 탐지",
       "OCR",
@@ -281,7 +270,7 @@ export function modelFacetValues(
   readiness: "ready" | "not_ready" | "unknown" = "unknown",
 ): Record<string, string[]> {
   return {
-    task: [taskLabel(m.task)],
+    task: [taskWord(m.task)],
     inputType: modelInputTypeValues(m),
     framework: modelFrameworkValues(m),
     access: [modelAccessLevel(m)],
@@ -309,11 +298,11 @@ export function modelDate(m: Model): string {
 /* Pair facets                                                         */
 /* ------------------------------------------------------------------ */
 
-// 짝 목록의 왼쪽 필터(0143): 예전 위쪽 드롭다운 셋(산업 분야 · 데이터 유형 · Task)과 같은 칸 · 같은 선택지다.
+// 짝 목록의 위 드롭다운 셋(산업 분야 · 데이터 유형 · 과제)의 칸과 선택지.
 export const pairFilterGroups = [
   { id: "industry", label: "산업 분야", options: industries },
   { id: "dataType", label: "데이터 유형", options: dataTypes },
-  { id: "task", label: "Task", options: taskTypes },
+  { id: "task", label: "과제", options: taskTypes },
 ] as const
 
 /** Facet values for an asset pair, keyed by filter group id. */

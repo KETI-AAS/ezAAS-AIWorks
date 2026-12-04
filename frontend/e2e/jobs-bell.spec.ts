@@ -50,7 +50,7 @@ test("종이 엔진 잡 셋(올리기 검사 · 학습 · 추론)을 함께 보�
   const prep = page.locator('[data-job-id="prep-9"]')
   await expect(inference).toContainText("큰 추론 진행 중")
   await expect(inference).toContainText("3 / 10")
-  await expect(train).toContainText("AI Training 진행 중")
+  await expect(train).toContainText("모델 학습 진행 중")
   await expect(train).toContainText("대기 약 2번째")
   await expect(prep).toContainText("올리기 검사 진행 중")
   await expect(inference).toHaveAttribute("href", "/models/reg-3/deploy?job=12")
@@ -93,7 +93,7 @@ test("지켜보던 잡이 끝나면 종 항목이 완료로 바뀌고 알림 수
   phase = "done"
   await expect(bell(page)).toContainText("1", { timeout: 15_000 })
   await openBell(page)
-  await expect(page.locator('[data-job-id="train-5"]')).toContainText("AI Training 완료")
+  await expect(page.locator('[data-job-id="train-5"]')).toContainText("모델 학습 완료")
 })
 
 test("오래전에 끝난 잡은 처음부터는 종에 올리지 않는다 (가짜 응답)", async ({ page }) => {

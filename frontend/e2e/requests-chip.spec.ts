@@ -104,7 +104,7 @@ test("등록 중 다른 화면으로 가도 칩에 남아 요청이 이어지고
   // 요청이 나가는 동안 칩에 「등록 중」 · 앱 안 이동 확인은 보통 글
   await expect(page.getByTestId("activity-chip")).toContainText("등록 중")
   await expect(page.getByTestId("register-final")).toBeDisabled()
-  await page.getByTestId("main-nav").getByRole("link", { name: "내 데이터로 학습" }).click()
+  await page.getByTestId("main-nav").getByRole("link", { name: "모델 학습" }).click()
   const dialog = page.getByTestId("leave-dialog")
   await expect(dialog).toContainText("이동해도 계속 진행됩니다") // 앱 안 이동은 등록 요청을 끊지 않는다 — 보통 글
   await dialog.getByRole("button", { name: "이동" }).click()
@@ -203,12 +203,12 @@ test("학습을 시작하면 바로 칩에 오르고 주소가 학습 잡 화면
   await page.screenshot({ path: "test-results/requests-chip-학습-칩.png" })
 
   // 다른 화면으로 가고, 거기서 학습이 끝난다 → 끝 알림 → 눌러 학습 잡 화면
-  await page.getByTestId("main-nav").getByRole("link", { name: "내 데이터로 학습" }).click()
+  await page.getByTestId("main-nav").getByRole("link", { name: "모델 학습" }).click()
   await page.getByTestId("leave-dialog").getByRole("button", { name: "이동" }).click()
   await expect(page).toHaveURL(/\/training$/)
   done = true
   const toast = page.locator("[data-sonner-toast]")
-  await expect(toast).toContainText("AI Training 완료", { timeout: 6000 })
+  await expect(toast).toContainText("모델 학습 완료", { timeout: 6000 })
   await expect(page.getByTestId("activity-chip")).toHaveCount(0)
   await toast.getByRole("button", { name: "결과 보기" }).click()
   await expect(page).toHaveURL(/\/training\/runs\/5$/)

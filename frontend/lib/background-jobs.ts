@@ -42,7 +42,7 @@ export interface BackgroundJob {
 }
 
 const JOB_TYPE_LABEL: Record<JobType, string> = {
-  training: "AI Training",
+  training: "모델 학습",
   preprocessing: "자동 전처리",
   inference: "큰 추론",
   prep: "올리기 검사",

@@ -58,6 +58,9 @@ type DetailHeaderProps = {
     newTab?: boolean
     disabled?: boolean
     disabledReason?: string
+    /** 시험이 잡는 이름과 상태(추론 단추: ready · not_ready) */
+    testId?: string
+    state?: string
   }
   /** Extra action buttons rendered alongside the favorite / primary action. */
   actions?: React.ReactNode
@@ -118,6 +121,7 @@ export function DetailHeader({
         badges={badges}
         pairInfo={pairInfo}
         primaryAction={primaryAction}
+        actions={actions}
         favorite={favorite}
         onFavoriteChange={() => {
           setFavorite((current) => !current)
@@ -307,6 +311,8 @@ export function DetailHeader({
 
                 {primaryAction.href && !primaryAction.disabled ? (
                   <Button
+                    data-testid={primaryAction.testId}
+                    data-state={primaryAction.state}
                     nativeButton={false}
                     render={
                       <Link
@@ -322,6 +328,8 @@ export function DetailHeader({
                   </Button>
                 ) : (
                   <Button
+                    data-testid={primaryAction.testId}
+                    data-state={primaryAction.state}
                     disabled={primaryAction.disabled}
                     title={primaryAction.disabledReason}
                     className="ml-0 h-12 grow basis-full rounded-2xl px-6 text-base sm:ml-5 sm:h-16 sm:grow-0 sm:basis-auto"
@@ -351,6 +359,7 @@ type PairDetailHeaderProps = {
   badges: React.ReactNode
   pairInfo: NonNullable<DetailHeaderProps["pairInfo"]>
   primaryAction?: DetailHeaderProps["primaryAction"]
+  actions?: React.ReactNode
   favorite: boolean
   onFavoriteChange: () => void
 }
@@ -363,6 +372,7 @@ function PairDetailHeader({
   badges,
   pairInfo,
   primaryAction,
+  actions,
   favorite,
   onFavoriteChange,
 }: PairDetailHeaderProps) {
@@ -409,13 +419,13 @@ function PairDetailHeader({
           </div>
 
           <div className="flex min-w-0 flex-col">
-            <span className="text-sm font-semibold text-primary">AI Asset Pair</span>
+            <span className="text-sm font-semibold text-primary">AI 짝</span>
 
             <div className="mt-7 grid min-w-0 gap-5 xl:grid-cols-[240px_160px_275px] xl:items-center xl:justify-between xl:gap-x-5">
               <div className="min-w-0">
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-chart-3/10 px-3 py-1 text-sm font-medium text-chart-3">
                   <Database className="size-4" />
-                  AI Dataset
+                  AI 데이터셋
                 </div>
                 <h1 className="mt-3 w-[240px] max-w-full whitespace-normal break-words text-lg font-semibold tracking-tight text-pretty [overflow-wrap:anywhere] md:text-xl">{dataset.name}</h1>
               </div>
@@ -434,7 +444,7 @@ function PairDetailHeader({
               <div className="min-w-0">
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
                   <Cpu className="size-4" />
-                  AI Model
+                  AI 모델
                 </div>
                 <h2 className="mt-3 w-[275px] max-w-full whitespace-normal break-words text-xl font-semibold tracking-tight text-pretty [overflow-wrap:anywhere] md:text-2xl">{model.name}</h2>
               </div>
@@ -448,34 +458,41 @@ function PairDetailHeader({
                 ))}
               </div>
 
-              {primaryAction && PrimaryIcon && (
-                primaryAction.href && !primaryAction.disabled ? (
-                  <Button
-                    nativeButton={false}
-                    render={
-                      <Link
-                        href={primaryAction.href}
-                        target={primaryAction.newTab ? "_blank" : undefined}
-                        rel={primaryAction.newTab ? "noopener noreferrer" : undefined}
-                      />
-                    }
-                    className="h-12 rounded-2xl px-6 text-base"
-                  >
-                    <PrimaryIcon className="size-5" />
-                    {primaryAction.label}
-                  </Button>
-                ) : (
-                  <Button
-                    disabled={primaryAction.disabled}
-                    title={primaryAction.disabledReason}
-                    className="h-12 rounded-2xl px-6 text-base"
-                    onClick={() => toast.info(`${primaryAction.label} 요청을 시작했습니다`)}
-                  >
-                    <PrimaryIcon className="size-5" />
-                    {primaryAction.label}
-                  </Button>
-                )
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {actions}
+                {primaryAction && PrimaryIcon && (
+                  primaryAction.href && !primaryAction.disabled ? (
+                    <Button
+                      data-testid={primaryAction.testId}
+                      data-state={primaryAction.state}
+                      nativeButton={false}
+                      render={
+                        <Link
+                          href={primaryAction.href}
+                          target={primaryAction.newTab ? "_blank" : undefined}
+                          rel={primaryAction.newTab ? "noopener noreferrer" : undefined}
+                        />
+                      }
+                      className="h-12 rounded-2xl px-6 text-base"
+                    >
+                      <PrimaryIcon className="size-5" />
+                      {primaryAction.label}
+                    </Button>
+                  ) : (
+                    <Button
+                      data-testid={primaryAction.testId}
+                      data-state={primaryAction.state}
+                      disabled={primaryAction.disabled}
+                      title={primaryAction.disabledReason}
+                      className="h-12 rounded-2xl px-6 text-base"
+                      onClick={() => toast.info(`${primaryAction.label} 요청을 시작했습니다`)}
+                    >
+                      <PrimaryIcon className="size-5" />
+                      {primaryAction.label}
+                    </Button>
+                  )
+                )}
+              </div>
             </div>
           </div>
         </div>

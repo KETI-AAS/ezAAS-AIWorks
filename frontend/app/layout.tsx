@@ -11,22 +11,15 @@ import { RefreshLoadingOverlay } from '@/components/refresh-loading-overlay'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 
-// 본문 글꼴 — ver2 와 같은 IBM Plex Sans KR(400–700). 글꼴 파일을 리포(app/fonts)에 두어 빌드가 바깥 망(Google Fonts)에 닿지 않는다.
-// 한글 글리프가 커서 preload 하지 않는다(ver2 와 같음). 라이선스는 app/fonts/OFL-*.txt.
-// 글꼴이 오기 전 보이는 대체 글꼴은 Arial 크기 맞춤(next/font/google 이 만들던 것과 같은 방식)이다.
-const plexSans = localFont({
-  variable: '--font-plex',
-  src: [
-    { path: './fonts/IBMPlexSansKR-Regular.woff2', weight: '400', style: 'normal' },
-    { path: './fonts/IBMPlexSansKR-Medium.woff2', weight: '500', style: 'normal' },
-    { path: './fonts/IBMPlexSansKR-SemiBold.woff2', weight: '600', style: 'normal' },
-    { path: './fonts/IBMPlexSansKR-Bold.woff2', weight: '700', style: 'normal' },
-  ],
+// 본문 글꼴 — v1(c50eac5)과 같은 Geist · Geist Mono. 글꼴 파일을 리포(app/fonts)에 두어 빌드가 바깥 망(Google Fonts)에 닿지 않는다.
+// 둘 다 가변(굵기 100–900). Geist 에는 한글 글리프가 없어 한글은 v1 처럼 시스템 글꼴로 그려진다. 라이선스는 app/fonts/OFL-*.txt.
+const geistSans = localFont({
+  variable: '--font-geist-sans',
+  src: [{ path: './fonts/Geist-Variable.woff2', weight: '100 900', style: 'normal' }],
   display: 'swap',
   adjustFontFallback: 'Arial',
-  preload: false,
 })
-// Geist Mono — 가변(굵기 100–900), 라틴 범위. 고정폭이라 Arial 맞춤 대체 글꼴은 쓰지 않는다.
+// 고정폭이라 Arial 맞춤 대체 글꼴은 쓰지 않는다.
 const geistMono = localFont({
   variable: '--font-geist-mono',
   src: [{ path: './fonts/GeistMono-latin-wght-normal.woff2', weight: '100 900', style: 'normal' }],
@@ -44,7 +37,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f6f6f3' },
+    { media: '(prefers-color-scheme: light)', color: 'white' },
     { media: '(prefers-color-scheme: dark)', color: '#1a1d24' },
   ],
 }
@@ -57,7 +50,7 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${plexSans.variable} ${geistMono.variable} bg-background`}
+      className={`${geistSans.variable} ${geistMono.variable} bg-background`}
       suppressHydrationWarning
     >
       <head>

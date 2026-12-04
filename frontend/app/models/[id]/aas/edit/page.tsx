@@ -35,7 +35,7 @@ export default async function ModelAasEditPage({
       entityId={model.id}
       entityKind="model"
       title={model.name}
-      listLabel="AI Model"
+      listLabel="AI 모델"
       listHref="/models"
       backHref={modelEntryHref(model.id)}
       versionMeta={model.versions}

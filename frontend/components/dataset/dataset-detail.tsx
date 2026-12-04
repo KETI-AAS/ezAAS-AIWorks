@@ -24,6 +24,7 @@ import {
 
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
+import { TRAIN_HREF, TrainLink } from "@/components/registry/next-actions"
 import { DistributionChart } from "@/components/registry/distribution-chart"
 import { LinkedModelCard } from "@/components/registry/linked-model-card"
 import { InfoRow, StatTile } from "@/components/registry/stat-tile"
@@ -128,7 +129,7 @@ export function DatasetDetail({
         title={dataset.name}
         version={dataset.version}
         versions={dataset.versions}
-        breadcrumb={{ label: "데이터셋", href: "/datasets" }}
+        breadcrumb={{ label: "AI 데이터셋", href: "/datasets" }}
         tags={dataset.tags}
         badges={
           <>
@@ -146,7 +147,9 @@ export function DatasetDetail({
         // 내려받기는 아직 눌러도 아무 일이 없는 단추다 — 기능이 생기면 lib/visibility.ts 의 SHOW_INACTIVE_ACTIONS 로 다시 켠다
         primaryAction={SHOW_INACTIVE_ACTIONS ? { label: "내려받기", icon: Cpu } : undefined}
         actions={
-          !real ? (
+          <>
+          <TrainLink href={TRAIN_HREF} label="이 데이터로 학습" />
+          {!real ? (
             <AasActions
               entityId={dataset.id}
               entityKind="dataset"
@@ -166,7 +169,8 @@ export function DatasetDetail({
             />
           ) : (
             <span className="text-sm text-muted-foreground" data-testid="aas-missing">AAS 없음 — 이 데이터셋은 짝 · AAS 가 등록되지 않았습니다</span>
-          )
+          )}
+          </>
         }
       />
 

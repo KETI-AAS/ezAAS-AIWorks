@@ -58,8 +58,8 @@ export function DatasetExplorer({ catalog = [] }: { catalog?: CatalogDataset[] }
   if (all.length === 0) return null
   return (
     <RegistryExplorer<Dataset>
-      title="데이터셋"
-      description="AI 모델 학습에 사용된 데이터셋입니다. Task, 데이터 유형, 활용 분야 등 여러 조건을 조합해 원하는 데이터셋을 찾아보세요."
+      title="AI 데이터셋"
+      description="AI 모델 학습에 사용된 데이터셋입니다. 과제, 데이터 유형, 활용 분야 등 여러 조건을 조합해 원하는 데이터셋을 찾아보세요."
       searchPlaceholder="데이터셋 이름, 태그, 활용 분야로 찾아보세요"
       items={all}
       groups={datasetFilterGroups}

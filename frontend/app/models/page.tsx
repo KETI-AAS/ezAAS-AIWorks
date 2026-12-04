@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 
 import { MockBanner, MODEL_SAMPLE_TEXT } from "@/components/mock-banner"
-import { BrowseTabs } from "@/components/registry/browse-tabs"
 import { ModelExplorer } from "@/components/registry/model-explorer"
 import { CatalogNotice, RegisteredModels, SampleHeading } from "@/components/registry/registered-models"
 import { listCatalogModels } from "@/lib/registry/catalog"
@@ -11,7 +10,7 @@ import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "모델 — AAS AIWorks",
+  title: "AI 모델 — AAS AIWorks",
   description: "등록된 모델 목록을 찾아보세요.",
 }
 
@@ -19,7 +18,6 @@ export default async function ModelsPage() {
   const catalog = await listCatalogModels()
   return (
     <>
-      <BrowseTabs active="models" />
       <RegisteredModels />
       <SampleHeading />
       {SHOW_SAMPLE_DATA && <MockBanner>{MODEL_SAMPLE_TEXT}</MockBanner>}

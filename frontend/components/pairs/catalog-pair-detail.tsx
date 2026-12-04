@@ -5,6 +5,7 @@ import Link from "next/link"
 
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
+import { TrainLink, trainLinkFor } from "@/components/registry/next-actions"
 import { SourceBadge } from "@/components/registry/source-badge"
 import { InfoRow } from "@/components/registry/stat-tile"
 import { TaskBadge } from "@/components/registry/task-badge"
@@ -46,7 +47,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
         image={getTaskThumbnail(pair.task)}
         imageAlt={`${pair.title} 미리보기`}
         version={pair.version}
-        breadcrumb={{ label: "AI Asset Pair", href: "/pairs" }}
+        breadcrumb={{ label: "AI 짝", href: "/pairs" }}
         tags={pair.tags}
         badges={
           <>
@@ -62,8 +63,15 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
           dataset: { name: pair.dataset.name, totalSamples: pair.dataset.totalSamples, classCount: pair.dataset.classCount, fileType: pair.dataset.storage.fileType },
           model: { name: pair.model.name, framework: pair.model.framework, version: pair.model.version, task: pair.model.task },
         }}
-        primaryAction={label.kind === "ready" ? { label: "추론해 보기", icon: Rocket, href: deployEntryHref(pair.model.id), newTab: true } : undefined}
+        primaryAction={label.kind === "ready" ? { label: "추론해 보기", icon: Rocket, href: deployEntryHref(pair.model.id), newTab: true, testId: "infer-link", state: "ready" } : undefined}
+        actions={<TrainLink href={trainLinkFor(pair.model.id)} label="이 모델로 학습" />}
       />
+
+      {label.kind === "not_ready" && real.reason && (
+        <p className="text-sm text-muted-foreground" data-testid="infer-reason">
+          추론해 보기가 없는 까닭 — {real.reason}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>

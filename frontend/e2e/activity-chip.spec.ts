@@ -37,7 +37,7 @@ test("새로고침 사이에 끝난 잡도 끝 알림이 한 번 뜨고 「결�
   done = true
   await page.reload()
   const toast = page.locator("[data-sonner-toast]")
-  await expect(toast).toContainText("AI Training 완료")
+  await expect(toast).toContainText("모델 학습 완료")
   await expect(page.getByTestId("activity-chip")).toHaveCount(0)
   await expect(page.getByRole("button", { name: "알림" })).toContainText("1")
   await page.screenshot({ path: "test-results/activity-chip-끝-알림.png" })
@@ -81,14 +81,14 @@ test("진행 중인 일은 새로고침 뒤 응답을 기다리지 않고 되살
 
   // 앱 안 이동: 확인 대화(브라우저 confirm 이 아님) — 머무르면 그대로, 이동하면 가고 활동은 이어진다.
   const nav = page.getByTestId("main-nav")
-  await nav.getByRole("link", { name: "내 데이터로 학습" }).click()
+  await nav.getByRole("link", { name: "모델 학습" }).click()
   const dialog = page.getByTestId("leave-dialog")
   await expect(dialog).toContainText("진행 중인 일 1 개 — 이동해도 계속 진행됩니다. 이동할까요?")
   await page.screenshot({ path: "test-results/activity-chip-떠나기-확인.png" })
   await dialog.getByRole("button", { name: "머무르기" }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page).toHaveURL(/\/models$/)
-  await nav.getByRole("link", { name: "내 데이터로 학습" }).click()
+  await nav.getByRole("link", { name: "모델 학습" }).click()
   await dialog.getByRole("button", { name: "이동" }).click()
   await expect(page).toHaveURL(/\/training$/)
   await expect(page.getByTestId("activity-chip")).toBeVisible()

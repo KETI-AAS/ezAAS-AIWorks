@@ -34,6 +34,7 @@ import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
+import { TrainLink, trainLinkFor } from "@/components/registry/next-actions"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { buildModelAasEnv } from "@/lib/aas/mock-aas"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
@@ -213,8 +214,11 @@ export function ModelDetail({
   aas,
   registered,
   selectedVersion,
+  trainModelId,
 }: {
   model: Model
+  // 「이 모델로 학습」 이 미리 고를 주소 번호(reg-N). 없으면 model.id
+  trainModelId?: string
   inference: InferenceEntry
   dataset?: Dataset
   aas?: RealAas
@@ -297,7 +301,7 @@ export function ModelDetail({
         versions={model.versions}
         selectedVersion={selectedVersion?.label ?? undefined}
         versionNo={selectedVersion?.versionId}
-        breadcrumb={{ label: "모델", href: "/models" }}
+        breadcrumb={{ label: "AI 모델", href: "/models" }}
         tags={model.tags}
         badges={
           <>
@@ -319,9 +323,13 @@ export function ModelDetail({
           newTab: true,
           disabled: !inferenceReady,
           disabledReason: inferenceReason,
+          testId: "infer-link",
+          state: inferenceReady ? "ready" : "not_ready",
         }}
         actions={
-          !real ? (
+          <>
+          <TrainLink href={trainLinkFor(trainModelId ?? model.id)} label="이 모델로 학습" />
+          {!real ? (
             <AasActions
               entityId={model.id}
               entityKind="model"
@@ -341,9 +349,16 @@ export function ModelDetail({
             />
           ) : (
             <span className="text-sm text-muted-foreground" data-testid="aas-missing">AAS 없음 — 이 모델은 짝 · AAS 가 등록되지 않았습니다</span>
-          )
+          )}
+          </>
         }
       />
+
+      {!inferenceReady && inferenceReason && (
+        <p className="text-sm text-muted-foreground" data-testid="infer-reason">
+          추론하기가 꺼진 까닭 — {inferenceReason}
+        </p>
+      )}
 
       {registered && laterVersionLineFor(registered.versionId, selectedVersion?.versionId) && (
         <p className="text-sm text-muted-foreground" data-testid="later-version-line">

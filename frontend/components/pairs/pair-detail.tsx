@@ -29,6 +29,7 @@ import {
 } from "lucide-react"
 
 import { DetailHeader } from "@/components/registry/detail-header"
+import { TrainLink, trainLinkFor } from "@/components/registry/next-actions"
 import { InfoRow, StatTile } from "@/components/registry/stat-tile"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
@@ -169,7 +170,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
         image={getTaskThumbnail(pair.task)}
         imageAlt={`${pair.title} 미리보기`}
         version={pair.version}
-        breadcrumb={{ label: "AI Asset Pair", href: "/pairs" }}
+        breadcrumb={{ label: "AI 짝", href: "/pairs" }}
         tags={pair.tags}
         badges={
           <>
@@ -200,7 +201,10 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
           icon: Rocket,
           href: deployEntryHref(pair.model.id),
           newTab: true,
+          testId: "infer-link",
+          state: label.kind,
         }}
+        actions={<TrainLink href={trainLinkFor(pair.model.id)} label="이 모델로 학습" />}
       />
 
       {/*적용환경 및 배경*/}
