@@ -13,6 +13,11 @@ export const HOME_RECENT_LIMIT = 6
 
 export type HomeModelLine = { model: Model; datasetName: string | undefined }
 
+/** 읽기 길의 모델 줄 → 홈 카드 줄. 순서는 받은 그대로(찾기 결과는 서버 순서를 지킨다). */
+export function homeModelLines(catalog: readonly CatalogModel[]): HomeModelLine[] {
+  return catalog.map((c) => ({ model: toModel(c), datasetName: c.dataset ? datasetNameText(c.dataset.name) : undefined }))
+}
+
 /** 등록한 모델 최신순 앞 limit 개(기본 6). 줄마다 학습 데이터 이름을 함께 준다(없으면 undefined). */
 export function recentRegisteredModels(catalog: readonly CatalogModel[], limit = HOME_RECENT_LIMIT): HomeModelLine[] {
   const names = new Map(catalog.map((c) => [modelEntryId(representativeVersionId(c)), c.dataset ? datasetNameText(c.dataset.name) : undefined]))

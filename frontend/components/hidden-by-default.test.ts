@@ -7,7 +7,7 @@ import { datasetItem, modelItem, pairLine } from "@/lib/registry/catalog-fixture
 
 // 「진짜만 보이고 죽은 단추는 숨김」(사람 11-25). 기본 판은 예시 카드 · 숫자 · 표와 눌러도 아무 일 없는 단추를 그리지 않고,
 // 표시값(lib/visibility.ts)을 켜면 그대로 되돌아온다. 값은 빌드 때 박히는 환경 변수라 모듈을 새로 불러와 본다.
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }))
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: () => undefined }) }))
 vi.mock("@/components/admin/job-queue", () => ({ JobQueue: () => createElement("section", { "data-stub": "job-queue" }) }))
 vi.mock("@/components/admin/admin-reviews", () => ({
   AdminReviewPanel: () => createElement("section", { "data-stub": "review-panel" }),
@@ -50,7 +50,7 @@ describe("표시값 기본", () => {
 })
 
 describe("홈", () => {
-  it("꺼진 판: 숫자 카드 · 추천 카드 · 검색 칸이 없고 빈 상태 안내와 등록 · 찾아보기 링크가 있다", async () => {
+  it("줄 수를 못 받은 빈 판: 숫자 타일 · 추천 카드가 없고 찾기 칸 · 빈 상태 안내 · 등록 · 찾아보기 링크가 있다", async () => {
     const { home } = await load(false, false)
     const html = renderToStaticMarkup(createElement(home.HomeExplorer))
     expect(html).toContain("보여 드릴 데이터셋 + 모델이 아직 없습니다")
@@ -59,7 +59,8 @@ describe("홈", () => {
     expect(html).not.toContain("제공 기관")
     expect(html).not.toContain("내려받기 가능")
     expect(html).not.toContain('data-stub="pair-card"')
-    expect(html).not.toContain("placeholder=")
+    expect(html).toContain('placeholder="데이터셋 · 모델 · 태그로 찾아보세요"')
+    expect(html).not.toContain('data-testid="home-stats"')
   })
 
   it("꺼진 판에 등록한 모델이 있으면: 최신순으로 보이고 빈 글은 없다 · 예시 숫자 카드는 그대로 숨는다", async () => {
@@ -77,14 +78,52 @@ describe("홈", () => {
     expect(html).not.toContain('data-stub="pair-card"')
   })
 
-  it("켠 판: 숫자 카드 다섯 · 추천 카드 · Task 필터가 돌아온다", async () => {
+  it("받은 줄 수를 타일 셋에 그대로 쓰고, 셀 칸이 없는 타일은 없다 · 필터는 받은 줄에 있는 값만", async () => {
+    const { home } = await load(false, false)
+    const counts = { models: 1234, datasets: 7, pairs: 0 }
+    const html = renderToStaticMarkup(createElement(home.HomeExplorer, { counts, registered: [modelItem({ name: "실제모델" })] }))
+    const value = (key: string) => new RegExp(`data-testid="home-stat-${key}".*?data-testid="home-stat-value">([^<]*)<`).exec(html)?.[1]
+    expect([value("datasets"), value("models"), value("pairs")]).toEqual(["7", "1,234", "0"])
+    expect(html).not.toContain("제공 기관")
+    expect(html).not.toContain("내려받기 가능")
+    expect(html).toContain(">과제<")
+    expect(html).not.toContain(">Task<")
+    expect(html).not.toContain("산업 분야")
+  })
+
+  it("켠 판(예시 자료)에도 홈은 예시 숫자 · 추천 학습 조합을 넣지 않는다", async () => {
     const { home } = await load(true, false)
     const html = renderToStaticMarkup(createElement(home.HomeExplorer))
-    expect(html).toContain("제공 기관")
-    expect(html).toContain("내려받기 가능")
-    expect(html).toContain('data-stub="pair-card"')
+    expect(html).not.toContain("제공 기관")
+    expect(html).not.toContain("내려받기 가능")
+    expect(html).not.toContain('data-stub="pair-card"')
+    expect(html).not.toContain("추천 학습 조합")
     expect(html).not.toContain("AI Task")
-    expect(html).not.toContain("보여 드릴 데이터셋 + 모델이 아직 없습니다")
+    for (const name of SAMPLE_NAMES) expect(html).not.toContain(name)
+    expect(html).toContain("보여 드릴 데이터셋 + 모델이 아직 없습니다")
+  })
+
+  it("찾는 중이면 받은 줄을 받은 순서 그대로 「검색 결과」 에 그리고, 못 읽었으면 「없다 · 0개」 라고 말하지 않는다", async () => {
+    const { home } = await load(false, false)
+    const at = (n: number, created: string) =>
+      modelItem({ ai_model_id: n, first_version_id: n, name: `찾은모델${n}`, latest_version: { ai_model_version_id: n, version: "1.0", created_at: created } })
+    const found = renderToStaticMarkup(createElement(home.HomeExplorer, {
+      query: "찾은", registered: [at(1, "2026-11-01T00:00:00+00:00"), at(2, "2026-11-03T00:00:00+00:00")], datasets: [datasetItem({ name: "찾은데이터" })],
+    }))
+    expect(found).toContain("검색 결과")
+    expect(found).toContain("모델 2개 · 데이터셋 1개 검색됨")
+    expect(found.indexOf("찾은모델1")).toBeLessThan(found.indexOf("찾은모델2"))
+    expect(found).toContain("찾은데이터")
+    const none = renderToStaticMarkup(createElement(home.HomeExplorer, { query: "없는글" }))
+    expect(none).toContain("검색 결과가 없습니다")
+    expect(none).toContain("모델 0개 · 데이터셋 0개 검색됨")
+    const unread = renderToStaticMarkup(createElement(home.HomeExplorer, { query: "없는글", unreadModels: true, unreadDatasets: true }))
+    expect(unread).toContain("목록을 불러오지 못했습니다")
+    expect(unread).toContain("모델 — · 데이터셋 — 검색됨")
+    expect(unread).not.toContain("검색 결과가 없습니다")
+    const unreadHome = renderToStaticMarkup(createElement(home.HomeExplorer, { unreadModels: true }))
+    expect(unreadHome).toContain("목록을 불러오지 못했습니다")
+    expect(unreadHome).not.toContain("아직 없습니다")
   })
 })
 

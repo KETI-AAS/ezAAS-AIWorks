@@ -58,10 +58,12 @@ class Deps:
     find_registration_by_aas: Callable[..., dict | None] | None = None  # db_read.find_by_aas(db_url, 셸 id, 판, 묶음 해시)
     list_hub_instances: Callable[..., dict] | None = None  # db_hub.list_instances(db_url, q=·, include_deleted=·, limit=·, offset=·) — 읽기만
     hub_environment_columns: Callable[..., tuple | None] | None = None  # db_hub.get_environment_columns(db_url, ·, include_deleted=·) — 읽기만
-    # 목록 · 상세 읽기 길(db_catalog) — 모두 읽기만. 목록은 (limit), 상세는 (번호) → 날 값 · 없으면 None
-    catalog_models: Callable[[int], list[dict]] | None = None
+    # 목록 · 상세 읽기 길(db_catalog) — 모두 읽기만. 모델 · 데이터셋 목록은 (limit, 찾는 글 | None), 짝 목록은 (limit),
+    # 상세는 (번호) → 날 값 · 없으면 None, 줄 수는 () → {models, datasets, pairs}
+    catalog_models: Callable[[int, str | None], list[dict]] | None = None
+    catalog_counts: Callable[[], dict] | None = None
     catalog_model: Callable[[int], dict | None] | None = None
-    catalog_datasets: Callable[[int], list[dict]] | None = None
+    catalog_datasets: Callable[[int, str | None], list[dict]] | None = None
     catalog_dataset: Callable[[int], dict | None] | None = None
     catalog_pairs: Callable[[int], list[dict]] | None = None
     catalog_pair: Callable[[int], dict | None] | None = None

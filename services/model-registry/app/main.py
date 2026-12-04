@@ -78,9 +78,10 @@ def get_deps() -> Deps:
             list_hub_instances=lambda **kw: db_hub.list_instances(s.hub_mirror_dsn or s.db_url, **kw),
             hub_environment_columns=lambda key, include_deleted=False: db_hub.get_environment_columns(
                 s.hub_mirror_dsn or s.db_url, key, include_deleted=include_deleted),
-            catalog_models=lambda limit: db_catalog.list_models(s.db_url, limit),
+            catalog_models=lambda limit, q=None: db_catalog.list_models(s.db_url, limit, q),
+            catalog_counts=lambda: db_catalog.count_rows(s.db_url),
             catalog_model=lambda version_id: db_catalog.get_model(s.db_url, version_id),
-            catalog_datasets=lambda limit: db_catalog.list_datasets(s.db_url, limit),
+            catalog_datasets=lambda limit, q=None: db_catalog.list_datasets(s.db_url, limit, q),
             catalog_dataset=lambda dataset_id: db_catalog.get_dataset(s.db_url, dataset_id),
             catalog_pairs=lambda limit: db_catalog.list_pairs(s.db_url, limit),
             catalog_pair=lambda pair_id: db_catalog.get_pair(s.db_url, pair_id),
@@ -415,6 +416,7 @@ async def get_hub_instance_environment(instance_key: str, request: Request, incl
 
 
 _CATALOG_LIMIT_MAX = 200
+_CATALOG_QUERY_MAX = 100
 
 
 def _catalog_id(value: str, what: str) -> int:
@@ -429,11 +431,28 @@ def _catalog_limit(limit: str) -> int:
     return int(limit)
 
 
-@app.get("/catalog/models")
-async def get_catalog_models(request: Request, limit: str = "100"):
-    """모델 목록(모델마다 마지막 판 · 성능 · 가장 새 짝). 읽기만."""
+def _catalog_query(q: str) -> str | None:
+    """찾는 글. 앞뒤 빈칸을 떼고 비면 거르지 않는다. 너무 길거나 제어 글자가 있으면 400."""
+    text = q.strip()
+    if len(text) > _CATALOG_QUERY_MAX or any(ord(ch) < 32 for ch in text):
+        raise _bad_request(f"q 는 제어 글자 없이 {_CATALOG_QUERY_MAX}자까지다")
+    return text or None
+
+
+@app.get("/catalog/counts")
+async def get_catalog_counts(request: Request):
+    """모델 · 데이터셋 · 짝의 실제 줄 수. 읽기만."""
     _actor(request)
-    return catalog_view.models_body(await run_in_threadpool(get_deps().catalog_models, _catalog_limit(limit)))
+    row = await run_in_threadpool(get_deps().catalog_counts)
+    return {key: row[key] for key in ("models", "datasets", "pairs")}
+
+
+@app.get("/catalog/models")
+async def get_catalog_models(request: Request, limit: str = "100", q: str = ""):
+    """모델 목록(모델마다 마지막 판 · 성능 · 가장 새 짝). q 는 이름 · 태그 찾기. 읽기만."""
+    _actor(request)
+    rows = await run_in_threadpool(get_deps().catalog_models, _catalog_limit(limit), _catalog_query(q))
+    return catalog_view.models_body(rows)
 
 
 @app.get("/catalog/models/{version_id}")
@@ -447,9 +466,10 @@ async def get_catalog_model(version_id: str, request: Request):
 
 
 @app.get("/catalog/datasets")
-async def get_catalog_datasets(request: Request, limit: str = "100"):
+async def get_catalog_datasets(request: Request, limit: str = "100", q: str = ""):
     _actor(request)
-    return catalog_view.datasets_body(await run_in_threadpool(get_deps().catalog_datasets, _catalog_limit(limit)))
+    rows = await run_in_threadpool(get_deps().catalog_datasets, _catalog_limit(limit), _catalog_query(q))
+    return catalog_view.datasets_body(rows)
 
 
 @app.get("/catalog/datasets/{dataset_id}")

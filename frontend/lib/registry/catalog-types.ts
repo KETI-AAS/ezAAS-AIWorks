@@ -2,6 +2,9 @@
 // 순수 타입 — 서버 · 브라우저 어디서나 불러온다.
 import type { Visibility } from "@/lib/register/model-card"
 
+/** 읽기 길 GET /catalog/counts — 등록 DB 의 실제 줄 수(목록의 limit 와 상관없다). */
+export type CatalogCounts = { models: number; datasets: number; pairs: number }
+
 export type CatalogModel = {
   ai_model_id: number
   first_version_id: number

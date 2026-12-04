@@ -73,6 +73,25 @@ def test_데이터셋_목록은_미정_자리를_빼고_판_메타의_학습_계
     assert db_catalog.get_dataset(db_url, undecided) is None
 
 
+def test_찾기는_이름이나_태그에_그_글이_든_줄만_주고_퍼센트는_글자_그대로다(db_url, conn, seeded):
+    _a, _b, ds = seeded
+    conn.execute("UPDATE ai_model SET tags = ARRAY['Vibration','베어링'] WHERE name = '첫 모델'")
+    conn.execute("UPDATE ai_dataset SET tags = ARRAY['spindle'] WHERE ai_dataset_id = %s", (ds,))
+    names = lambda q: [r["name"] for r in db_catalog.list_models(db_url, 10, q)]  # noqa: E731
+    assert names("둘째") == ["둘째 모델"] and names("vibra") == ["첫 모델"] and names("베어") == ["첫 모델"]
+    assert names("모델") == ["둘째 모델", "첫 모델"] and names("%") == [] and names("_") == [] and names("없는 글") == []
+    datasets = lambda q: [r["ai_dataset_id"] for r in db_catalog.list_datasets(db_url, 10, q)]  # noqa: E731
+    assert datasets("진짜") == [ds] and datasets("SPIN") == [ds] and datasets("vibra") == []
+    assert datasets("미정") == []  # 「미정」 자리는 찾아도 나오지 않는다
+
+
+def test_줄_수는_목록이_보이는_줄만_센다(db_url, conn, seeded):
+    # 짝 둘 가운데 하나는 「미정」 데이터셋에 걸려 있어 짝 수에 넣지 않는다
+    assert db_catalog.count_rows(db_url) == {"models": 2, "datasets": 1, "pairs": 1}
+    conn.execute("UPDATE ai_model SET deleted_at = now() WHERE name = '둘째 모델'")
+    assert db_catalog.count_rows(db_url) == {"models": 1, "datasets": 1, "pairs": 0}
+
+
 def test_짝_목록과_상세는_모델_데이터셋_AAS_를_함께_준다(db_url, seeded):
     a, b, ds = seeded
     pairs = db_catalog.list_pairs(db_url, 10)

@@ -1,6 +1,7 @@
 // 순수 함수. 읽기 길 응답(unknown) → 정해진 꼴. 줄 하나라도 꼴이 틀리면 null(부르는 쪽이 「꼴이 틀리다」로 알린다).
 // 빈 칸은 null · 빈 목록으로 받는다 — 값을 지어내지 않는다.
 import type {
+  CatalogCounts,
   CatalogDataset,
   CatalogDatasetDetail,
   CatalogDatasetVersion,
@@ -33,6 +34,13 @@ function modelVersion(v: unknown): CatalogModelVersion | null {
   const id = int(r?.ai_model_version_id)
   if (!r || id === null || str(r.version) === null) return null
   return { ai_model_version_id: id, version: r.version as string, created_at: str(r.created_at), metrics: nums(r.metrics), framework: str(r.framework), algorithm: str(r.algorithm) }
+}
+
+export function parseCounts(v: unknown): CatalogCounts | null {
+  const r = rec(v)
+  if (!r) return null
+  const [models, datasets, pairs] = [int(r.models), int(r.datasets), int(r.pairs)]
+  return models === null || datasets === null || pairs === null ? null : { models, datasets, pairs }
 }
 
 export function parsePairLine(v: unknown): CatalogPairLine | null {

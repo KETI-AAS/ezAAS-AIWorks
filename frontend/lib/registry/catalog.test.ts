@@ -1,7 +1,7 @@
 // 가짜 fetch 로 본 것: 응답 꼴 확인(줄 하나라도 틀리면 error)과 not_found · unreachable 구분 · 머리글. 못 보는 것: 진짜 서비스 응답(서비스 시험 · 끝 시험이 본다).
 import { afterEach, expect, test, vi } from "vitest"
 
-import { getCatalogDataset, getCatalogModel, getCatalogPair, listCatalogDatasets, listCatalogModels, listCatalogPairs } from "./catalog"
+import { getCatalogCounts, getCatalogDataset, getCatalogModel, getCatalogPair, listCatalogDatasets, listCatalogModels, listCatalogPairs } from "./catalog"
 import { datasetItem, modelItem, pairLine } from "./catalog-fixtures"
 
 const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }))
@@ -37,6 +37,25 @@ test("목록 셋: ok · 닿지 못함 · 응답 오류 · 꼴 틀림을 가르�
   expect(await listCatalogModels()).toMatchObject({ kind: "error", code: "catalog.bad_shape" })
   f.mockReturnValueOnce(json(200, { nope: 1 }))
   expect(await listCatalogDatasets()).toMatchObject({ kind: "error", code: "catalog.bad_shape" })
+})
+
+test("찾는 글은 q 로 그대로 서비스에 보내고, 줄 수는 세 수가 모두 있어야 받는다", async () => {
+  vi.stubEnv("REGISTRY_MODEL_REGISTRY_URL", "http://reg.test")
+  const f = vi.fn()
+  vi.stubGlobal("fetch", f)
+
+  f.mockReturnValueOnce(json(200, { items: [] }))
+  await listCatalogModels("진동 & 50%")
+  expect(f.mock.calls[0][0]).toBe(`http://reg.test/catalog/models?limit=200&q=${encodeURIComponent("진동 & 50%")}`)
+  f.mockReturnValueOnce(json(200, { items: [] }))
+  await listCatalogDatasets("spindle")
+  expect(f.mock.calls[1][0]).toBe("http://reg.test/catalog/datasets?limit=200&q=spindle")
+
+  f.mockReturnValueOnce(json(200, { models: 3, datasets: 2, pairs: 0 }))
+  expect(await getCatalogCounts()).toEqual({ kind: "ok", data: { models: 3, datasets: 2, pairs: 0 } })
+  expect(f.mock.calls[2][0]).toBe("http://reg.test/catalog/counts")
+  f.mockReturnValueOnce(json(200, { models: 3, datasets: 2 }))
+  expect(await getCatalogCounts()).toMatchObject({ kind: "error", code: "catalog.bad_shape" })
 })
 
 test("상세 셋: 번호를 경로에 붙이고 404 는 not_found, 판 · 짝 목록이 없으면 꼴 틀림", async () => {
