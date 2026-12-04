@@ -1,7 +1,8 @@
 import { expect, test } from "vitest"
 
-import { contractNoticeWord, modalityWord, noteWord, prepFailureWord, problemWord } from "@/lib/register/code-words"
+import { contractNoticeWord, modalityWord, noteWord, prepFailureWord, problemWord, taskWord } from "@/lib/register/code-words"
 import { MODALITY_OPTIONS, PROBLEM_OPTIONS } from "@/lib/register/inference-fields"
+import { taskTypes } from "@/lib/registry-data"
 
 test("입력 종류 · 문제 종류는 2 단계 고르기 목록과 같은 말이다", () => {
   for (const o of MODALITY_OPTIONS) expect(modalityWord(o.value)).toBe(o.label)
@@ -24,4 +25,12 @@ test("올리기 검사 실패 코드: 아는 코드는 쉬운 말 · 모르는 �
   expect(prepFailureWord("prep.build_failed")).toBe("모델이 쓰는 패키지를 설치하지 못했습니다")
   expect(prepFailureWord("prep.something_new")).toBeNull()
   expect(prepFailureWord(null)).toBeNull()
+})
+
+test("작업 종류: 고를 수 있는 값은 모두 한국어이고, 분류 · 회귀는 문제 종류와 같은 말, 모르는 값은 그대로", () => {
+  for (const t of taskTypes) expect(taskWord(t), t).toMatch(/[가-힣]|^OCR$/)
+  expect(taskWord("Classification")).toBe(problemWord("classification"))
+  expect(taskWord("Regression")).toBe(problemWord("regression"))
+  expect(taskWord("regression")).toBe("회귀")
+  expect(taskWord("Something New")).toBe("Something New")
 })
