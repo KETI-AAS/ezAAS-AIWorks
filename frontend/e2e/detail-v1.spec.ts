@@ -3,6 +3,8 @@ import path from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
+import { MENU_AI, SERVICE_NAME, SOURCE_BADGE, stripProperNouns } from "./fixtures/proper-nouns"
+
 // 상세 세 화면(0187) — 모델 · 짝 · 데이터셋이 실제로 쓰는 값을 보이는지. 값은 지어낸 견본(e2e/fixtures/detail-engine.mjs)이다.
 //
 //   node e2e/fixtures/detail-engine.mjs 3187
@@ -120,11 +122,10 @@ test("데이터 유형을 모르면 상세 세 화면은 「정형 데이터」 
 // 판정이 ready 가 아닌 화면 — 위 훑기는 ready 판만 지나가서 까닭 줄 · 어긋남 판 · 결과 화면의 엔진 낱말을 한 번도 읽지 못했다(0187 · 0188 검증).
 // 값(AAS · 파일에서 온 것)만 빼고, 엔진 낱말 · 칸 키(risk · real · running · ai_framework · file_extension …)는 하나라도 남으면 실패다.
 const ENGINE_VALUES = ["scikit-learn", "catboost", "onnx", ".pkl", ".cbm"]
-// 어긋남 판의 「도구」 고르기 목록(제품 이름)과 안내 글의 제품 이름 Registry
-const PRODUCT_NAMES = ["Registry", "XGBoost", "LightGBM", "ONNX", "PyTorch", "TensorFlow", "Keras"]
 async function latinLeft(page: Page): Promise<string[]> {
   let text = await page.locator("main").innerText()
-  for (const word of [...DATA_VALUES, ...ENGINE_VALUES, ...PRODUCT_NAMES, ...PROPER, ...SHARED_BADGE]) text = text.split(word).join(" ")
+  for (const word of [...DATA_VALUES, ...ENGINE_VALUES]) text = text.split(word).join(" ")
+  text = stripProperNouns(text, [...MENU_AI, ...SOURCE_BADGE, ...SERVICE_NAME])
   return [...new Set(text.match(/[A-Za-z]{2,}(?:_[A-Za-z]+)*/g) ?? [])]
 }
 
@@ -157,10 +158,8 @@ test("영어 훑기: 판정 risk 의 등록 결과 화면에 칸 키 · 출처 �
 })
 
 // 영어 훑기 — 세 화면의 모든 탭에서 보이는 글(왼쪽 메뉴 · 위 띠 제외)의 라틴 낱말을 모은다.
-// 빼는 것: 고유명사 · 모델과 데이터가 가진 값(칸 이름 · 출력 이름과 뜻 · 식별자) · 공통 출처 배지(DB).
-const PROPER = ["AIWorks", "AASX", "AAS", "AI", "CatBoost", "Python", "scikit-learn"]
+// 빼는 것: 고유명사(fixtures/proper-nouns) · 모델과 데이터가 가진 값(칸 이름 · 출력 이름과 뜻 · 식별자) · 공통 출처 배지(DB).
 const DATA_VALUES = ["IN/OUT GAP", "AMBIENT_TEMP", "RATIO_2", "MIX3", "X1", "Y1", "urn:test:shell:71", "urn:test:shell:55", "urn:test:dataset"]
-const SHARED_BADGE = ["DB"]
 
 test("영어 훑기: 세 화면의 모든 탭에 영어 화면 글이 없다", async ({ page }) => {
   const found: Record<string, string[]> = {}
@@ -171,7 +170,8 @@ test("영어 훑기: 세 화면의 모든 탭에 영어 화면 글이 없다", a
     for (const tab of tabs.length ? tabs : [""]) {
       if (tab) await page.getByRole("tab", { name: tab.trim(), exact: true }).click()
       let text = await page.locator("main").innerText()
-      for (const word of [...DATA_VALUES, ...PROPER, ...SHARED_BADGE]) text = text.split(word).join(" ")
+      for (const word of DATA_VALUES) text = text.split(word).join(" ")
+      text = stripProperNouns(text, [...MENU_AI, ...SOURCE_BADGE])
       const words = text.match(/[A-Za-z]{2,}/g)
       if (words) found[`${url} ${tab}`] = [...new Set(words)]
     }

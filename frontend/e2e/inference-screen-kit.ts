@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 
+import { TEXT_FORMATS, stripRules } from "./fixtures/proper-nouns"
+
 // 0192 추론 화면 시험(inference-steps · inference-regression)이 같이 쓰는 도구. 시험 파일이 아니다.
 // 화면 서버는 가짜 엔진의 회귀 판(판 23 · `/models/reg-23/deploy`)에 닿아 있어야 한다: e2e/fixtures/fake-engine.mjs 머리말의 regress.
 // 못 보는 것: 실제 엔진 답 · 실제 모델이 내는 값(엔진 응답은 page.route 로 흉내 낸 값이다).
@@ -51,26 +53,22 @@ export const stepStates = (page: Page) =>
 
 export const runButton = (page: Page) => page.getByRole("button", { name: "입력값으로 추론하기" })
 
-// 화면 글에 영어가 없는지: 작업대 안의 보이는 글에서 고정폭 글꼴(font-mono) 요소 · 「CSV」 · 「JSON」 을 빼고 영어 낱말(두 글자 이상)을 모은다.
+// 화면 글에 영어가 없는지: 작업대 안의 보이는 글에서 고정폭 글꼴(font-mono) 요소 · 고유명사(fixtures/proper-nouns) · 「CSV」 · 「JSON」 을 빼고 영어 낱말(두 글자 이상)을 모은다.
 // 먼저 있어야 할 한글 줄(must)을 단언하고(화면이 그려졌다는 증거), 걸린 낱말은 실패 글에 그대로 적는다.
 export async function expectNoEnglish(page: Page, where: string, must: string) {
   await expect(page.getByTestId("inference-workbench"), `${where}: 먼저 있어야 할 한글 줄`).toContainText(must)
-  const found = await page.getByTestId("inference-workbench").evaluate((root) => {
+  const found = await page.getByTestId("inference-workbench").evaluate((root, rules) => {
     const words: string[] = []
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement
       if (!el || el.closest(".font-mono, script, style, textarea") || !el.checkVisibility()) continue
-      // 빼는 것: CSV · JSON(형식 이름) · 「AI 엔진」(제품 이름, 「AI」 홀로는 잡힘) · 숫자 뒤 바이트 단위 기호(KB · MB · GB).
-      const text = (n.textContent ?? "")
-        .replace(/\bCSV\b/g, " ")
-        .replace(/\bJSON\b/g, " ")
-        .replace(/\bAI(?= 엔진)/g, " ")
-        .replace(/(\d) ?[KMG]B\b/g, "$1 ")
+      let text = n.textContent ?? ""
+      for (const [pattern, replacement] of rules) text = text.replace(new RegExp(pattern, "g"), replacement)
       for (const m of text.match(/[A-Za-z]{2,}/g) ?? []) words.push(`${m}(${text.trim().slice(0, 40)})`)
     }
     return words
-  })
+  }, stripRules(TEXT_FORMATS))
   // soft: 걸린 낱말이 있어도 시험을 끝까지 돌려 모든 걸음의 낱말을 한 번에 모은다.
   expect.soft(found, `${where}: 영어 낱말(낱말 · 그 글 앞머리)`).toEqual([])
 }

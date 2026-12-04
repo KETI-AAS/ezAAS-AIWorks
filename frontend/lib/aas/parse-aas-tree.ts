@@ -186,8 +186,8 @@ function mapConceptDescription(cd: ConceptDescription, index: number): TreeNode 
   }
 }
 
-/** 노드 종류 꼬리표. 규격의 요소 종류(Submodel · Property …)는 그대로, 화면이 만든 뿌리 노드만 한글. */
-export const nodeTypeText = (type: AasNodeType): string => (type === "Environment" ? "환경" : type)
+/** 노드 종류 꼬리표. 규격의 요소 종류(Submodel · Property …)는 그대로, 화면이 만든 노드(뿌리 · 묶음)만 한글. */
+export const nodeTypeText = (type: AasNodeType): string => (type === "Environment" ? "환경" : type === "Group" ? "묶음" : type)
 
 export function parseAasTree(env: AasEnvironment): TreeNode {
   uid = 0

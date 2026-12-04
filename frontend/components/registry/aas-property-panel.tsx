@@ -179,9 +179,9 @@ export function AasPropertyPanel({
         )}
       </div>
 
-      {/* Description */}
+      {/* 설명 */}
       <div className="flex flex-col gap-3">
-        <SectionLabel icon={FileText}>Description</SectionLabel>
+        <SectionLabel icon={FileText}>설명</SectionLabel>
         {node.language !== undefined || node.type === "MultiLanguageProperty" ? (
           <Field
             label="language"
@@ -232,7 +232,7 @@ export function AasPropertyPanel({
       {/* Children summary for collections */}
       {childCount > 0 && (
         <div className="flex flex-col gap-3">
-          <SectionLabel icon={Layers}>Child Elements</SectionLabel>
+          <SectionLabel icon={Layers}>하위 요소</SectionLabel>
           <div className="flex flex-col gap-1.5">
             {node.children!.map((child) => (
               <div
@@ -241,7 +241,7 @@ export function AasPropertyPanel({
               >
                 <span className="min-w-0 truncate text-xs font-medium">{child.label}</span>
                 <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground/70">
-                  {child.type}
+                  {nodeTypeText(child.type)}
                 </span>
               </div>
             ))}

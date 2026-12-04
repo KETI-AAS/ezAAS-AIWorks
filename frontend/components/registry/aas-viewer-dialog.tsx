@@ -99,7 +99,7 @@ export function AasViewerDialog({
                   {versions.map((v, i) => (
                     <SelectItem key={v.version} value={v.version}>
                       {v.version}
-                      {i === 0 ? " (Latest)" : ""}
+                      {i === 0 ? " (최신)" : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
