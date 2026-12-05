@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { datasets, models } from "@/lib/registry-data"
 import { datasetItem, modelItem, pairLine } from "@/lib/registry/catalog-fixtures"
 
-// 화면 셋의 첫 불러오기(찬 변환)는 여기 머리에서 한 번만 한다 — 모으기 단계에는 시간 한도가 없다.
+// 화면 셋의 첫 불러오기(motion · base-ui 같은 바깥 패키지 첫 적재가 대부분)는 여기 머리에서 한 번만 한다 — 모으기 단계에는 시간 한도가 없다.
 // 예전에는 시험 앞 준비 hook 안에서 했는데, PC 가 바쁠 때 60초를 넘겨 파일 전체가 실패했다(합침 문 11-28 · 12-04). 시험 안의 다시 불러오기는 resetModules 뒤에도 싸다.
 import "@/components/home/home-explorer"
 import "@/components/admin/admin-dashboard"
