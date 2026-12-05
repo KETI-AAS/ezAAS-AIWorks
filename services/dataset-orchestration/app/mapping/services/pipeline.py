@@ -59,22 +59,7 @@ from app.mapping.schemas.mapping import (
 )
 from app.mapping.schemas.requirement import Attr, ModelInputRequirement, ReferenceProfile, RequirementSet
 from app.mapping.storage.repository import FileRepository
-
-
-class NotFound(KeyError):
-    pass
-
-
-class DecisionError(ValueError):
-    """사용자 결정이 정책상 허용되지 않음 (409)."""
-
-
-class NotReady(ValueError):
-    """확정/생성 조건 미충족 (409)."""
-
-    def __init__(self, message: str, issues: list[str] | None = None):
-        super().__init__(message)
-        self.issues = issues or []
+from app.common.errors import DecisionError, NotFound, NotReady  # noqa: F401  (기존 import 경로 호환)
 
 
 def _now() -> datetime:

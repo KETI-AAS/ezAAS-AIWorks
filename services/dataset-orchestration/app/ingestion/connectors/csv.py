@@ -18,6 +18,7 @@ from typing import Any, Optional
 import pandas as pd
 import pyarrow.parquet as pq
 
+from app.common.errors import SourceAccessError
 from app.mapping.schemas.legacy import ColumnMetadataInput
 
 from ..config import IngestionSettings
@@ -44,10 +45,6 @@ _ANNOTATION_ALIASES = {
     "variable_group": ("variable_group", "group", "variablegroup"),
     "dataset_name": ("dataset_name", "dataset", "데이터셋"),
 }
-
-
-class SourceAccessError(ValueError):
-    """원천 위치에 접근할 수 없음 (경로·권한·파일 없음)."""
 
 
 class CsvConnector(Connector):

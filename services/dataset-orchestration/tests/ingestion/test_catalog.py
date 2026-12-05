@@ -17,9 +17,7 @@ from .test_csv_connector import _confirm_motor
 
 def test_generate_publishes_dataset_aas_to_ai_ready_bucket(service, aas_env, landing):
     client = TestClient(create_app(service, IngestionSettings(s3_endpoint="")))
-    from app.ingestion.routes import svc as ingestion
-
-    ing = ingestion()
+    ing = client.app.state.ingestion
     body = (EXAMPLES / "legacy_motor_data.csv").read_bytes()
     ann = (landing / "motor_annotation.xlsx").read_bytes()
     up = ing.uploads.save([("motor_2026_09.csv", io.BytesIO(body))], ("motor_columns.xlsx", io.BytesIO(ann)))

@@ -15,15 +15,15 @@ from typing import Optional
 
 import pandas as pd
 
-from app.mapping.schemas.legacy import ColumnMetadataInput, LegacyDataset
-from app.mapping.services.pipeline import MappingService, NotFound, NotReady
-
-from .config import IngestionSettings
 from app.catalog import CatalogService
+from app.common.errors import NotFound, NotReady, SourceAccessError
+from app.mapping.schemas.legacy import ColumnMetadataInput, LegacyDataset
+from app.mapping.services.pipeline import MappingService
 from app.storage_layout import object_store_from
 
+from .config import IngestionSettings
 from .uploads import UploadService
-from .connectors import SourceAccessError, build_connector, connector_types
+from .connectors import build_connector, connector_types
 from .connectors.base import Connector
 from .schemas import (
     AnnotationInfo,
