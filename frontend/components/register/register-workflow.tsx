@@ -545,6 +545,7 @@ export function RegisterWorkflow() {
     }
   }, [])
   const [activeStep, setActiveStep] = useState(1)
+  const stepStrip = useRef<HTMLDivElement>(null)
   const [step2Asset, setStep2Asset] = useState<"dataset" | "model">("dataset")
   const [registrationComplete, setRegistrationComplete] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -900,6 +901,16 @@ export function RegisterWorkflow() {
     el.focus({ preventScroll: true })
   }, [jump])
 
+  // 걸음 띠가 넘칠 때 지금 걸음이 보이게 띠만 옆으로 민다(화면 세로 자리는 그대로).
+  useEffect(() => {
+    const strip = stepStrip.current
+    const current = strip?.querySelector<HTMLElement>(`[data-step="${activeStep}"]`)
+    if (!strip || !current) return
+    const box = strip.getBoundingClientRect()
+    const at = current.getBoundingClientRect()
+    strip.scrollLeft += at.left + at.width / 2 - (box.left + box.width / 2)
+  }, [activeStep])
+
   if (registrationComplete) {
     return (
       <Card
@@ -927,21 +938,22 @@ export function RegisterWorkflow() {
 
   return (
     <div className={cn("flex flex-col gap-10", showPanel && "xl:grid xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-x-6")}>
-      {/* Step indicator */}
-      <div className={cn("sticky top-16 z-10 -mx-4 border-b border-border bg-background/80 px-4 py-4 backdrop-blur-md md:-mx-8 md:px-8", showPanel && "xl:col-span-2")}>
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
+      {/* Step indicator — 좁으면 글을 접지 않고 한 줄로 두고 띠를 가로로 끈다 */}
+      <div ref={stepStrip} data-testid="register-steps" className={cn("sticky top-16 z-10 -mx-4 overflow-x-auto border-b border-border bg-background/80 px-4 py-4 backdrop-blur-md md:-mx-8 md:px-8", showPanel && "xl:col-span-2")}>
+        <div className="mx-auto flex min-w-fit max-w-4xl items-center justify-between gap-2">
           {steps.map((s, i) => {
             const active = activeStep === s.id
             const done = activeStep > s.id
             const locked = (s.id === 2 && !isParsed) || (s.id === 3 && (!datasetFormComplete || !modelFormComplete))
             const Icon = s.icon
             return (
-              <div key={s.id} className="flex min-w-0 flex-1 items-center gap-2">
+              <div key={s.id} className="flex min-w-max flex-1 items-center gap-2">
                 <button
                   type="button"
+                  data-step={s.id}
                   onClick={() => goTo(s.id)}
                   disabled={locked}
-                  className="flex min-w-0 items-center gap-2.5 text-left disabled:cursor-not-allowed disabled:opacity-45"
+                  className="flex items-center gap-2.5 whitespace-nowrap text-left disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <span
                     className={cn(
@@ -953,14 +965,14 @@ export function RegisterWorkflow() {
                   >
                     {done ? <Check className="size-4" /> : <Icon className="size-4" />}
                   </span>
-                  <span className="flex min-w-0 flex-col leading-tight">
+                  <span className="flex flex-col leading-tight">
                     <span className="text-[11px] text-muted-foreground">
                       {s.id}단계
                     </span>
                     <span
                       data-testid="register-step-label"
                       className={cn(
-                        "break-keep text-sm font-medium", // 좁은 화면에서는 자르지 않고 두 줄로
+                        "text-sm font-medium",
                         active ? "text-foreground" : "text-muted-foreground",
                       )}
                     >

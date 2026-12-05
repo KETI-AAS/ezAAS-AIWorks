@@ -44,10 +44,20 @@ async function contractOf(page: Page): Promise<{ v: string; c: Contract }> {
   return { v, c: (await res.json()) as Contract }
 }
 
-// 결과 표에 명세의 출력 칸만 있고 확률 % 칸은 없다(엔진 명세가 확률 출력을 주지 않을 때).
+// 결과 표(한 줄 분류면 판정 카드)에 명세의 출력 칸만 있고 확률 % 칸은 없다(엔진 명세가 확률 출력을 주지 않을 때).
 // scope: 결과 표가 둘 보일 때(결과 카드와 지난 결과 안) 어느 쪽인지 좁힌다. 기본은 화면 전체.
 async function expectOutputOnly(page: Page, scope: Pick<Page, "getByTestId" | "getByRole"> = page) {
   const { c } = await contractOf(page)
+  // 결과가 그려진 뒤에 어느 꼴인지 가른다. 분류 모델의 한 줄 결과는 표 대신 「최종 판정」 카드다(문제 종류는 엔진 명세가 정한다).
+  const single = scope.getByTestId("class-single")
+  await expect(scope.getByTestId("result-table").or(single)).toBeVisible()
+  if (await single.isVisible()) {
+    const names = await single.getByTestId("result-sheet-verdict").locator("dt").allTextContents()
+    for (const o of c.output_contract.outputs) expect(names.some((n) => n.trim().startsWith(o.name)), `${o.name} 판정 칸`).toBe(true)
+    await expect(single.getByTestId("class-probabilities")).toHaveCount(0)
+    await expect(single).not.toContainText("%")
+    return
+  }
   const heads = await scope.getByTestId("result-table").locator("thead th").allTextContents()
   for (const o of c.output_contract.outputs) expect(heads.some((h) => h.trim().startsWith(o.name)), `${o.name} 칸`).toBe(true)
   await expect(scope.getByRole("columnheader", { name: /probability|확률/ })).toHaveCount(0)
