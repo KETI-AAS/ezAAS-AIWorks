@@ -27,6 +27,7 @@ import {
   ORCHESTRATION_MODELS,
   findTrainingModel,
   reviewToRows,
+  supportsTabularMapping,
 } from "@/lib/training-orchestration"
 import {
   LiveMappingStep,
@@ -78,6 +79,8 @@ export function TrainingWorkbench() {
   }, [])
 
   const selectedModel = selectedModelId ? findTrainingModel(selectedModelId) : undefined
+  // 실제 연결은 정형·시계열 등 컬럼 데이터 모델에 적용 (이미지 모델은 기존 화면 흐름)
+  const live = LIVE && (!selectedModel || supportsTabularMapping(selectedModel))
 
   const goToStep = (step: number) => {
     // Only allow navigating to steps that are unlocked by prior selections.
@@ -86,14 +89,14 @@ export function TrainingWorkbench() {
       return
     }
     if (step >= 3 && !file) {
-      toast.error(LIVE ? "먼저 데이터를 연결하세요" : "먼저 데이터를 업로드하세요")
+      toast.error(live ? "먼저 데이터를 올리세요" : "먼저 데이터를 업로드하세요")
       return
     }
-    if (LIVE && step >= 5 && !specId) {
+    if (live && step >= 5 && !specId) {
       toast.error("데이터 검증에서 매핑을 먼저 확정하세요")
       return
     }
-    if (LIVE && step >= 6 && !aiReady) {
+    if (live && step >= 6 && !aiReady) {
       toast.error("자동 전처리가 끝나야 학습할 수 있습니다")
       return
     }
@@ -167,14 +170,22 @@ export function TrainingWorkbench() {
       {currentStep === 1 && (
         <ModelSelectionStep
           selectedModelId={selectedModelId}
-          onSelect={setSelectedModelId}
+          onSelect={(id) => {
+            if (id !== selectedModelId) {
+              // 모델이 바뀌면 요구조건이 달라지므로 데이터 분석을 다시 한다
+              resetLive()
+              setFile(null)
+            }
+            setSelectedModelId(id)
+          }}
           extraModels={LIVE ? ORCHESTRATION_MODELS : undefined}
           onNext={() => goToStep(2)}
         />
       )}
 
-      {LIVE && currentStep === 2 && (
+      {live && currentStep === 2 && (
         <LiveUploadStep
+          model={selectedModel!}
           session={session}
           onConnected={(s) => {
             resetLive()
@@ -197,11 +208,17 @@ export function TrainingWorkbench() {
         />
       )}
 
-      {LIVE && currentStep === 3 && session && (
+      {live && currentStep === 3 && session && (
         <LiveMappingStep
           session={session}
           rows={liveRows}
           onRowsChange={(rows) => {
+            setLiveRows(rows)
+            setSpecId(null)
+            setAiReady(null)
+          }}
+          onReuse={(s, rows) => {
+            setSession(s)
             setLiveRows(rows)
             setSpecId(null)
             setAiReady(null)
@@ -211,7 +228,7 @@ export function TrainingWorkbench() {
         />
       )}
 
-      {LIVE && currentStep === 4 && session && (
+      {live && currentStep === 4 && session && (
         <LiveValidationStep
           session={session}
           rows={liveRows}
@@ -229,7 +246,7 @@ export function TrainingWorkbench() {
         />
       )}
 
-      {LIVE && currentStep === 5 && session && specId && (
+      {live && currentStep === 5 && session && specId && (
         <LivePreprocessingStep
           session={session}
           rows={liveRows}
@@ -240,7 +257,7 @@ export function TrainingWorkbench() {
         />
       )}
 
-      {!LIVE && currentStep === 2 && (
+      {!live && currentStep === 2 && (
         <UploadStep
           file={file}
           onFileChange={setFile}
@@ -249,7 +266,7 @@ export function TrainingWorkbench() {
         />
       )}
 
-      {!LIVE && currentStep === 3 && (
+      {!live && currentStep === 3 && (
         <SemanticMappingStep
           mappingRows={mappingRows}
           onMappingRowsChange={setMappingRows}
@@ -258,7 +275,7 @@ export function TrainingWorkbench() {
         />
       )}
 
-      {!LIVE && currentStep === 4 && (
+      {!live && currentStep === 4 && (
         <ValidationStep
           mappingRows={mappingRows}
           onReupload={() => setCurrentStep(2)}
@@ -266,7 +283,7 @@ export function TrainingWorkbench() {
         />
       )}
 
-      {!LIVE && currentStep === 5 && (
+      {!live && currentStep === 5 && (
         <DataPreprocessingStep
           mappingRows={mappingRows}
           sourceRowCount={file?.rowCount ?? UPLOAD_PREVIEW_ROWS.length}

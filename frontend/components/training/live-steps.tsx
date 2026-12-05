@@ -14,14 +14,23 @@ import {
   Columns3,
   Database,
   Download,
+  FileArchive,
+  FileJson,
   FileSpreadsheet,
+  FileText,
   Filter,
   FolderSearch,
+  History,
   Info,
+  Network,
+  ListChecks,
   LoaderCircle,
   Rows3,
   Sparkles,
+  Trash2,
   Upload,
+  UploadCloud,
+  X,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -38,19 +47,41 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
-import { type AIReadyDataset, downloadUrl, fetchDatasetPreview } from "@/lib/api/dataset-orchestration"
+import { AasViewerDialog } from "@/components/registry/aas-viewer-dialog"
 import {
+  type AIReadyDataset,
+  type SchemaGroup,
+  type SpecSuggestion,
+  catalog as catalogApi,
+  catalogAasUrl,
+  downloadUrl,
+  fetchDatasetPreview,
+} from "@/lib/api/dataset-orchestration"
+import type { AasEnvironment } from "@/lib/aas/aas-types"
+import { parseAasTree } from "@/lib/aas/parse-aas-tree"
+import type { Model } from "@/lib/registry-data"
+import {
+  type Connection,
   type LiveMappingRow,
   type LiveSession,
   type LiveStatus,
-  SOURCE_PRESETS,
+  type ModelRequirements,
+  NeedsModelAasError,
+  UPLOAD_ACCEPT,
+  analyzeGroup,
+  applyReuse,
   candidateOf,
   confirmMapping,
-  connectAndAnalyze,
+  connectStorage,
+  describeRequirement,
   encodingOf,
   generateDataset,
+  resolveModelRequirements,
   selectColumn,
+  suggestSpecs,
+  uploadAndConnect,
 } from "@/lib/training-orchestration"
 import { cn } from "@/lib/utils"
 
@@ -93,6 +124,10 @@ const STATUS_STYLE: Record<LiveStatus, { label: string; className: string }> = {
   review: {
     label: "검토 필요",
     className: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-500",
+  },
+  reused: {
+    label: "이전 명세",
+    className: "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/50 dark:bg-sky-950/40 dark:text-sky-400",
   },
   missing: {
     label: "후보 없음",
@@ -141,50 +176,253 @@ function fmt(v: unknown): string | null {
   return String(v)
 }
 
-/* ================================================================== 2. 데이터 연결 */
+/* ================================================================== 2. 데이터 업로드 / 연결 */
+
+type SourceTab = "upload" | "storage"
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`
+  return `${(bytes / 1024 ** 3).toFixed(2)} GB`
+}
+
+/** 선택한 모델이 필요로 하는 데이터 (AAS 입력 요구조건) */
+function RequirementsPanel({
+  model,
+  requirements,
+  loading,
+  error,
+  needsAas,
+  onAasFile,
+}: {
+  model: Model
+  requirements: ModelRequirements | null
+  loading: boolean
+  error: string | null
+  needsAas: boolean
+  onAasFile: (f: File) => void
+}) {
+  const aasRef = useRef<HTMLInputElement>(null)
+  const rows = requirements?.set.inputs.map(describeRequirement) ?? []
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <ListChecks className="size-4 text-primary" />
+          <h3 className="text-sm font-semibold">{model.name}이(가) 필요로 하는 데이터</h3>
+        </div>
+        {requirements && (
+          <Badge variant="outline" className="font-normal">
+            기준: {requirements.sourceLabel}
+          </Badge>
+        )}
+      </div>
+
+      {loading && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" /> 모델 입력 요구조건을 불러오는 중
+        </p>
+      )}
+
+      {rows.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border border-border bg-background">
+          <table className="w-full min-w-[560px] text-xs">
+            <thead>
+              <tr className="border-b border-border bg-muted/40 text-left text-muted-foreground">
+                <th className="px-3 py-2 font-medium">입력 항목</th>
+                <th className="px-3 py-2 font-medium">의미</th>
+                <th className="px-3 py-2 font-medium">단위</th>
+                <th className="px-3 py-2 font-medium">자료형</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.name} className="border-b border-border last:border-0">
+                  <td className="px-3 py-2 font-mono">
+                    {r.name}
+                    {r.isTarget && <Badge variant="outline" className="ml-1.5 h-4 px-1 text-[10px]">정답</Badge>}
+                    {r.required && <span className="ml-1 text-red-500" title="필수">*</span>}
+                  </td>
+                  <td className="px-3 py-2 text-muted-foreground">{r.concept ?? r.definition ?? "-"}</td>
+                  <td className="px-3 py-2 font-mono text-muted-foreground">{r.unit ?? "-"}</td>
+                  <td className="px-3 py-2 font-mono text-muted-foreground">{r.type ?? "-"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <p className="text-xs leading-5 text-muted-foreground">
+          컬럼 이름이 달라도 괜찮습니다. 이 항목들의 의미·단위·자료형을 데이터와 비교해 대응되는 컬럼을 찾습니다.
+          정답(학습 목표) 컬럼이 있어야 추가 학습이 가능합니다.
+        </p>
+      )}
+
+      {(error || needsAas) && (
+        <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-400">
+          <p className="flex gap-1.5">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            {error}
+          </p>
+          {needsAas && (
+            <>
+              <input
+                ref={aasRef}
+                type="file"
+                accept=".json"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) onAasFile(f)
+                  e.target.value = ""
+                }}
+              />
+              <Button size="sm" variant="outline" className="w-fit" onClick={() => aasRef.current?.click()}>
+                <FileJson />
+                모델 AAS(JSON) 올리기
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function GroupChooser({
+  conn,
+  busy,
+  onChoose,
+}: {
+  conn: Connection
+  busy: boolean
+  onChoose: (g: SchemaGroup) => void
+}) {
+  const [picked, setPicked] = useState(conn.groups[0]?.group_id)
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-border p-4">
+      <div>
+        <h3 className="text-sm font-semibold">표 구조가 {conn.groups.length}가지입니다 — 학습에 쓸 표를 고르세요</h3>
+        <p className="mt-1 text-xs text-muted-foreground">컬럼 구성이 같은 파일끼리 하나의 표로 묶었습니다.</p>
+      </div>
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label="표 선택">
+        {conn.groups.map((g) => (
+          <button
+            key={g.group_id}
+            type="button"
+            role="radio"
+            aria-checked={picked === g.group_id}
+            onClick={() => setPicked(g.group_id)}
+            className={cn(
+              "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors",
+              picked === g.group_id ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border hover:bg-muted/40",
+            )}
+          >
+            <span className="text-sm font-medium">
+              파일 {g.file_count.toLocaleString()}개 · 컬럼 {g.columns.length}개
+              <span className="ml-2 font-normal text-muted-foreground">{formatBytes(g.total_bytes)}</span>
+            </span>
+            <span className="truncate font-mono text-xs text-muted-foreground">
+              {g.columns.slice(0, 8).map((c) => c.name).join(", ")}
+              {g.columns.length > 8 ? ` 외 ${g.columns.length - 8}개` : ""}
+            </span>
+          </button>
+        ))}
+      </div>
+      <Button
+        className="w-fit"
+        disabled={busy || !picked}
+        onClick={() => {
+          const g = conn.groups.find((x) => x.group_id === picked)
+          if (g) onChoose(g)
+        }}
+      >
+        {busy ? <LoaderCircle className="animate-spin" /> : <ArrowRight />}
+        이 표로 분석하기
+      </Button>
+    </section>
+  )
+}
 
 export function LiveUploadStep({
+  model,
   session,
   onConnected,
   onReset,
   onBack,
   onNext,
 }: {
+  model: Model
   session: LiveSession | null
   onConnected: (session: LiveSession) => void
   onReset: () => void
   onBack: () => void
   onNext: () => void
 }) {
-  const [presetId, setPresetId] = useState(SOURCE_PRESETS[0].id)
-  const [location, setLocation] = useState(SOURCE_PRESETS[0].config.location)
-  const [pattern, setPattern] = useState(SOURCE_PRESETS[0].config.pattern ?? "*.csv")
-  const [annotation, setAnnotation] = useState(SOURCE_PRESETS[0].config.annotation_uri ?? "")
-  const [busy, setBusy] = useState(false)
-  const [progress, setProgress] = useState<string[]>([])
-  const [error, setError] = useState<string | null>(null)
+  // 모델 요구조건
+  const [requirements, setRequirements] = useState<ModelRequirements | null>(session?.requirements ?? null)
+  const [reqLoading, setReqLoading] = useState(!session)
+  const [reqError, setReqError] = useState<string | null>(null)
+  const [needsAas, setNeedsAas] = useState(false)
 
-  const choose = (id: string) => {
-    const p = SOURCE_PRESETS.find((x) => x.id === id)
-    setPresetId(id)
-    if (p) {
-      setLocation(p.config.location)
-      setPattern(p.config.pattern ?? "*.csv")
-      setAnnotation(p.config.annotation_uri ?? "")
+  const loadRequirements = async (aasFile?: File) => {
+    setReqLoading(true)
+    setReqError(null)
+    try {
+      const r = await resolveModelRequirements(model, aasFile)
+      setRequirements(r)
+      setNeedsAas(false)
+    } catch (e) {
+      setRequirements(null)
+      setNeedsAas(e instanceof NeedsModelAasError || Boolean(aasFile))
+      setReqError((e as Error).message)
+    } finally {
+      setReqLoading(false)
     }
   }
 
-  const run = async () => {
+  useEffect(() => {
+    if (!session) loadRequirements()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model.id])
+
+  // 데이터
+  const [tab, setTab] = useState<SourceTab>("upload")
+  const [files, setFiles] = useState<File[]>([])
+  const [annotationFile, setAnnotationFile] = useState<File | null>(null)
+  const [location, setLocation] = useState("")
+  const [pattern, setPattern] = useState("**/*.csv")
+  const [annotationUri, setAnnotationUri] = useState("")
+  const [dragging, setDragging] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [bytes, setBytes] = useState<number | null>(null)
+  const [progress, setProgress] = useState<string[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [conn, setConn] = useState<Connection | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const annRef = useRef<HTMLInputElement>(null)
+
+  const addFiles = (list: FileList | null) => {
+    if (!list) return
+    const add = Array.from(list).filter((f) => !f.name.startsWith("."))
+    setFiles((prev) => {
+      const seen = new Set(prev.map((f) => `${f.name}:${f.size}`))
+      return [...prev, ...add.filter((f) => !seen.has(`${f.name}:${f.size}`))]
+    })
+  }
+
+  const log = (m: string) => setProgress((prev) => [...prev, m])
+
+  const analyze = async (c: Connection, g: SchemaGroup) => {
+    if (!requirements) return
     setBusy(true)
     setError(null)
-    setProgress([])
-    const name = SOURCE_PRESETS.find((p) => p.id === presetId)?.title ?? location
     try {
-      const s = await connectAndAnalyze(name, { location, pattern, annotation_uri: annotation || null }, (m) =>
-        setProgress((prev) => [...prev, m]),
-      )
+      const s = await analyzeGroup(c, g, requirements, log)
       onConnected(s)
-      toast.success("데이터 연결과 분석이 완료되었습니다")
+      toast.success("데이터 분석이 완료되었습니다")
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -192,89 +430,246 @@ export function LiveUploadStep({
     }
   }
 
+  const start = async () => {
+    if (!requirements) return
+    setBusy(true)
+    setError(null)
+    setProgress([])
+    setBytes(null)
+    setConn(null)
+    try {
+      const c =
+        tab === "upload"
+          ? await uploadAndConnect(files, annotationFile, log, setBytes)
+          : await connectStorage({ location, pattern, annotation_uri: annotationUri || null }, log)
+      setConn(c)
+      if (c.groups.length === 1) {
+        setBusy(false)
+        await analyze(c, c.groups[0])
+        return
+      }
+      log(`표 구조 ${c.groups.length}가지 발견 — 사용할 표를 선택하세요`)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const canStart = Boolean(requirements) && !busy && (tab === "upload" ? files.length > 0 : location.trim().length > 0)
+  const totalSize = files.reduce((n, f) => n + f.size, 0)
+
   return (
     <Card>
       <CardContent className="flex flex-col gap-6 py-2">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <StepHeader n={2} title="데이터 연결">
-            저장소에 있는 레거시 CSV를 업로드 없이 직접 읽어 분석합니다. 파일이 많아도 서버로 옮기지 않습니다.
+          <StepHeader n={2} title="데이터 업로드">
+            학습에 쓸 데이터를 올리세요. 형식(CSV·Excel·ZIP 등)이나 컬럼 이름이 모델과 달라도 됩니다 — 선택한 모델의 입력 요구조건을 기준으로 맞춥니다.
           </StepHeader>
           <LiveBadge />
         </div>
 
-        {!session ? (
-          <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-            <div className="flex flex-col gap-4">
-              <div className="grid gap-3 md:grid-cols-2" role="radiogroup" aria-label="데이터 소스 예시">
-                {SOURCE_PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={presetId === p.id}
-                    onClick={() => choose(p.id)}
-                    className={cn(
-                      "flex flex-col gap-1 rounded-xl border p-4 text-left transition-colors",
-                      presetId === p.id ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border hover:bg-muted/40",
-                    )}
-                  >
-                    <span className="flex items-center gap-2 text-sm font-medium">
-                      <Database className="size-4 text-primary" />
-                      {p.title}
-                    </span>
-                    <span className="text-xs leading-5 text-muted-foreground">{p.description}</span>
-                  </button>
-                ))}
-              </div>
+        <RequirementsPanel
+          model={model}
+          requirements={requirements}
+          loading={reqLoading}
+          error={reqError}
+          needsAas={needsAas}
+          onAasFile={(f) => loadRequirements(f)}
+        />
 
+        {!session ? (
+          <div className="flex flex-col gap-4">
+            <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm" role="tablist">
+              {([
+                { id: "upload", label: "파일 올리기", icon: UploadCloud },
+                { id: "storage", label: "저장소에서 연결", icon: Database },
+              ] as const).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  onClick={() => setTab(t.id)}
+                  className={cn(
+                    "flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors",
+                    tab === t.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <t.icon className="size-4" />
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {tab === "upload" ? (
+              <div className="flex flex-col gap-3">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  multiple
+                  accept={UPLOAD_ACCEPT}
+                  className="sr-only"
+                  onChange={(e) => {
+                    addFiles(e.target.files)
+                    e.target.value = ""
+                  }}
+                />
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => fileRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault()
+                      fileRef.current?.click()
+                    }
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragging(true)
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setDragging(false)
+                    addFiles(e.dataTransfer.files)
+                  }}
+                  className={cn(
+                    "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center transition-colors",
+                    dragging ? "border-primary bg-primary/5" : "border-border bg-muted/30 hover:border-primary/50 hover:bg-primary/5",
+                  )}
+                >
+                  <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <UploadCloud className="size-6" />
+                  </span>
+                  <div>
+                    <p className="font-medium">파일을 드래그하거나 클릭해서 추가 (여러 개 가능)</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      CSV · TSV · TXT · Excel(시트별) · Parquet · JSON · ZIP(폴더째 압축) — 한글 CSV(CP949)도 자동 변환
+                    </p>
+                  </div>
+                </div>
+
+                {files.length > 0 && (
+                  <ul className="flex max-h-56 flex-col divide-y divide-border overflow-y-auto rounded-xl border border-border">
+                    {files.map((f) => (
+                      <li key={`${f.name}:${f.size}`} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                        {f.name.toLowerCase().endsWith(".zip") ? (
+                          <FileArchive className="size-4 shrink-0 text-primary" />
+                        ) : (
+                          <FileSpreadsheet className="size-4 shrink-0 text-primary" />
+                        )}
+                        <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                        <span className="shrink-0 font-mono text-xs text-muted-foreground">{formatBytes(f.size)}</span>
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          aria-label={`${f.name} 제거`}
+                          disabled={busy}
+                          onClick={() => setFiles((prev) => prev.filter((x) => x !== f))}
+                        >
+                          <Trash2 />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <input
+                    ref={annRef}
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    className="sr-only"
+                    onChange={(e) => {
+                      setAnnotationFile(e.target.files?.[0] ?? null)
+                      e.target.value = ""
+                    }}
+                  />
+                  <Button size="sm" variant="outline" onClick={() => annRef.current?.click()} disabled={busy}>
+                    <FileText />
+                    컬럼 정의서 (선택)
+                  </Button>
+                  {annotationFile ? (
+                    <span className="flex items-center gap-1.5 text-xs">
+                      {annotationFile.name}
+                      <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => setAnnotationFile(null)}>
+                        <X className="size-3.5" />
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">컬럼 이름·설명·단위가 적힌 표가 있으면 매핑 정확도가 올라갑니다</span>
+                  )}
+                </div>
+              </div>
+            ) : (
               <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
+                <p className="text-xs leading-5 text-muted-foreground">
+                  이미 객체 저장소(S3·RustFS·MinIO)나 서버 폴더에 있는 대용량 데이터는 옮기지 않고 그 자리에서 읽습니다.
+                </p>
                 {[
-                  { label: "저장 위치 (URI)", value: location, set: setLocation, ph: "s3://landing/폴더/ 또는 서버 경로" },
+                  { label: "저장 위치 (URI)", value: location, set: setLocation, ph: "s3://버킷/폴더/" },
                   { label: "파일 패턴", value: pattern, set: setPattern, ph: "*.csv 또는 **/*.csv (하위 폴더 포함)" },
-                  { label: "컬럼 정의서 (선택)", value: annotation, set: setAnnotation, ph: "s3://landing/폴더/annotation.xlsx" },
+                  { label: "컬럼 정의서 위치 (선택)", value: annotationUri, set: setAnnotationUri, ph: "s3://버킷/폴더/columns.xlsx" },
                 ].map((f) => (
                   <label key={f.label} className="grid gap-1.5 text-sm">
                     <span className="font-medium">{f.label}</span>
                     <Input value={f.value} onChange={(e) => f.set(e.target.value)} placeholder={f.ph} className="font-mono text-xs" />
                   </label>
                 ))}
-                <Button onClick={run} disabled={busy || !location} className="mt-1">
-                  {busy ? <LoaderCircle className="animate-spin" /> : <FolderSearch />}
-                  {busy ? "연결 및 분석 중" : "연결하고 분석하기"}
-                </Button>
-                {progress.length > 0 && (
-                  <ol aria-live="polite" className="flex flex-col gap-1.5 text-sm">
-                    {progress.map((m, i) => {
-                      const done = i < progress.length - 1 || !busy
-                      return (
-                        <li key={m} className={cn("flex items-center gap-2", done ? "text-muted-foreground" : "font-medium")}>
-                          {done ? <Check className="size-4 text-emerald-500" /> : <LoaderCircle className="size-4 animate-spin text-primary" />}
-                          {m}
-                        </li>
-                      )
-                    })}
-                  </ol>
-                )}
-                {error && (
-                  <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                    {error}
-                  </p>
-                )}
               </div>
+            )}
+
+            <div className="flex flex-col gap-3">
+              <Button onClick={start} disabled={!canStart} className="w-fit">
+                {busy ? <LoaderCircle className="animate-spin" /> : tab === "upload" ? <UploadCloud /> : <FolderSearch />}
+                {busy
+                  ? "처리 중"
+                  : tab === "upload"
+                    ? `업로드하고 분석하기${files.length ? ` (${files.length}개 · ${formatBytes(totalSize)})` : ""}`
+                    : "연결하고 분석하기"}
+              </Button>
+              {!requirements && !reqLoading && (
+                <p className="text-xs text-muted-foreground">모델 입력 요구조건이 준비되어야 분석할 수 있습니다.</p>
+              )}
+              {bytes !== null && bytes < 1 && (
+                <div className="flex max-w-md items-center gap-3 text-xs text-muted-foreground">
+                  <Progress value={Math.round(bytes * 100)} className="flex-1" />
+                  <span className="font-mono tabular-nums">{Math.round(bytes * 100)}%</span>
+                </div>
+              )}
+              {progress.length > 0 && (
+                <ol aria-live="polite" className="flex flex-col gap-1.5 text-sm">
+                  {progress.map((m, i) => {
+                    const done = i < progress.length - 1 || !busy
+                    return (
+                      <li key={`${i}-${m}`} className={cn("flex items-center gap-2", done ? "text-muted-foreground" : "font-medium")}>
+                        {done ? <Check className="size-4 text-emerald-500" /> : <LoaderCircle className="size-4 animate-spin text-primary" />}
+                        {m}
+                      </li>
+                    )
+                  })}
+                </ol>
+              )}
+              {conn?.upload && (conn.upload.warnings.length > 0 || conn.upload.skipped.length > 0) && (
+                <ul className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
+                  {conn.upload.warnings.map((w) => (
+                    <li key={w}>• {w}</li>
+                  ))}
+                  {conn.upload.skipped.map((w) => (
+                    <li key={w} className="text-amber-700">• 건너뜀: {w}</li>
+                  ))}
+                </ul>
+              )}
+              {error && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {error}
+                </p>
+              )}
             </div>
 
-            <aside className="flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-4">
-              <div className="flex items-center gap-2">
-                <Info className="size-4 text-primary" />
-                <h3 className="text-sm font-semibold">데이터 수집 방식</h3>
-              </div>
-              <ul className="flex flex-col gap-2 text-xs leading-5 text-muted-foreground">
-                <li>• CSV 커넥터가 저장 위치의 파일 목록과 헤더를 읽어 같은 구조끼리 묶습니다.</li>
-                <li>• 샘플 행으로 컬럼 의미·단위·값 분포를 프로파일링하고, 전체 행 수를 집계합니다.</li>
-                <li>• 컬럼 정의서가 있으면 컬럼 설명·역할을 의미 해석 근거로 사용합니다.</li>
-                <li>• 한글 CSV(CP949) 인코딩을 자동 판별합니다.</li>
-              </ul>
-            </aside>
+            {conn && conn.groups.length > 1 && <GroupChooser conn={conn} busy={busy} onChoose={(g) => analyze(conn, g)} />}
           </div>
         ) : (
           <div className="flex flex-col gap-4">
@@ -287,13 +682,23 @@ export function LiveUploadStep({
                   <p className="truncate text-sm font-medium">{session.sourceName}</p>
                   <Check className="size-4 shrink-0 text-emerald-500" />
                 </div>
-                <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
-                  {location}
-                  {pattern}
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  {session.upload
+                    ? `업로드 → ${session.upload.storage === "s3" ? "객체 저장소" : "서버 저장소"}에 표 ${session.upload.tables.length}개로 저장`
+                    : "저장소에서 직접 읽음"}
                 </p>
               </div>
-              <Button size="sm" variant="outline" onClick={onReset}>
-                다른 데이터 연결
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setConn(null)
+                  setProgress([])
+                  setFiles([])
+                  onReset()
+                }}
+              >
+                다른 데이터 사용
               </Button>
             </div>
 
@@ -321,7 +726,11 @@ export function LiveUploadStep({
               <div className="grid grid-cols-2 gap-y-4 divide-border text-center md:grid-cols-4 md:divide-x">
                 {[
                   { icon: FileSpreadsheet, label: "파일 수", value: session.test.file_count.toLocaleString() },
-                  { icon: Rows3, label: "전체 행 수", value: session.legacy.record_count.toLocaleString() },
+                  {
+                    icon: Rows3,
+                    label: session.legacy.source_ref?.row_count_exact === false ? "전체 행 수 (추정)" : "전체 행 수",
+                    value: `${session.legacy.source_ref?.row_count_exact === false ? "≈ " : ""}${session.legacy.record_count.toLocaleString()}`,
+                  },
                   { icon: Columns3, label: "컬럼 수", value: String(session.legacy.column_count) },
                   { icon: Database, label: "인코딩", value: encodingOf(session.test) },
                 ].map((s) => (
@@ -336,8 +745,24 @@ export function LiveUploadStep({
               </div>
               <p className="text-xs text-muted-foreground">
                 {session.legacy.source_ref?.profile_basis ?? "샘플"} 기준으로 프로파일링했습니다.
-                {session.groupCount > 1 ? ` 컬럼 구성이 다른 파일 묶음 ${session.groupCount}개 중 가장 큰 묶음을 사용합니다.` : ""}
+                {session.groupCount > 1 ? ` 표 구조 ${session.groupCount}가지 중 선택한 표를 사용합니다.` : ""}
               </p>
+              {session.groupNotes.length > 0 && (
+                <ul className="flex flex-col gap-1 rounded-lg bg-sky-50 p-3 text-xs text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+                  {session.groupNotes.map((n) => (
+                    <li key={n} className="flex gap-1.5">
+                      <Info className="mt-0.5 size-3.5 shrink-0" />
+                      {n}
+                    </li>
+                  ))}
+                  {session.legacy.source_ref?.row_count_exact === false && (
+                    <li className="flex gap-1.5">
+                      <Info className="mt-0.5 size-3.5 shrink-0" />
+                      전체 행 수는 표본 파일로 추정한 값입니다. 정확한 행 수는 자동 전처리(AI-Ready 생성) 단계에서 확정됩니다.
+                    </li>
+                  )}
+                </ul>
+              )}
               {session.annotation?.warnings.length ? (
                 <ul className="flex flex-col gap-1 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
                   {session.annotation.warnings.map((w) => (
@@ -369,16 +794,122 @@ export function LiveUploadStep({
 
 /* ================================================================== 3. Semantic Mapping */
 
+/** 같은 모델로 확정했던 매핑 명세를 추천하고, 고르면 재사용한다 */
+function ReuseBanner({
+  session,
+  onReuse,
+}: {
+  session: LiveSession
+  onReuse: (session: LiveSession, rows: LiveMappingRow[]) => void
+}) {
+  const [items, setItems] = useState<SpecSuggestion[] | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    suggestSpecs(session)
+      .then((r) => alive && setItems(r))
+      .catch(() => alive && setItems([]))
+    return () => {
+      alive = false
+    }
+    // 같은 데이터·요구조건에 대해 한 번만 조회
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.legacy.legacy_dataset_id, session.requirementSetId])
+
+  if (session.reusedFrom) {
+    const imp = session.reusedFrom.impact
+    const again = imp.filter((i) => !i.reused)
+    return (
+      <section className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50/70 p-4 text-sm dark:border-sky-900/50 dark:bg-sky-950/30">
+        <p className="flex items-center gap-2 font-semibold text-sky-800 dark:text-sky-300">
+          <History className="size-4" />
+          이전 매핑 명세 v{session.reusedFrom.version}을(를) 재사용했습니다
+        </p>
+        <p className="text-xs leading-5 text-sky-800/80 dark:text-sky-300/80">
+          {imp.length - again.length}개 항목은 이전 결정을 그대로 승계했고
+          {again.length ? `, ${again.length}개 항목은 다시 확인이 필요합니다.` : " 다시 확인할 항목은 없습니다."} 확정하면 새 버전으로 기록됩니다.
+        </p>
+        {again.length > 0 && (
+          <ul className="flex flex-col gap-1 text-xs text-sky-900 dark:text-sky-200">
+            {again.map((i) => (
+              <li key={i.input_id}>
+                • <span className="font-mono">{i.input_name}</span>: {i.reasons.join(", ")}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    )
+  }
+  if (!items || items.length === 0) return null
+
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-900/50 dark:bg-sky-950/30">
+      <div className="flex items-center gap-2">
+        <History className="size-4 text-sky-700" />
+        <h3 className="text-sm font-semibold text-sky-900 dark:text-sky-200">이 모델로 확정했던 매핑 명세가 있습니다</h3>
+      </div>
+      <p className="text-xs leading-5 text-sky-900/80 dark:text-sky-200/80">
+        재사용하면 바뀌지 않은 항목은 이전 결정을 그대로 쓰고, 컬럼이 없어졌거나 자료형·단위가 달라진 항목만 다시 확인합니다.
+      </p>
+      <ul className="flex flex-col gap-2">
+        {items.map((sp) => (
+          <li key={sp.spec_id} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 text-sm">
+              <p className="font-medium">
+                v{sp.version} · {new Date(sp.created_at).toLocaleString("ko-KR")}
+                {sp.decided_by ? <span className="ml-1 font-normal text-muted-foreground">({sp.decided_by})</span> : null}
+              </p>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                원천 {sp.source_name} · 매핑 컬럼 {sp.present_count}/{sp.mapped_count} 일치
+                {sp.same_schema ? " · 같은 컬럼 구성" : ""}
+                {sp.generated_datasets ? ` · 생성 데이터셋 ${sp.generated_datasets}개` : ""}
+              </p>
+              {sp.missing_columns.length > 0 && (
+                <p className="mt-0.5 text-xs text-amber-700">이번 데이터에 없는 컬럼: {sp.missing_columns.join(", ")}</p>
+              )}
+            </div>
+            <Button
+              size="sm"
+              disabled={busy !== null}
+              onClick={async () => {
+                setBusy(sp.spec_id)
+                setError(null)
+                try {
+                  const r = await applyReuse(session, sp)
+                  onReuse(r.session, r.rows)
+                  toast.success(`매핑 명세 v${sp.version}을(를) 재사용했습니다`)
+                } catch (e) {
+                  setError((e as Error).message)
+                } finally {
+                  setBusy(null)
+                }
+              }}
+            >
+              {busy === sp.spec_id ? <LoaderCircle className="animate-spin" /> : <History />}이 명세 재사용
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="text-xs text-red-700">{error}</p>}
+    </section>
+  )
+}
+
 export function LiveMappingStep({
   session,
   rows,
   onRowsChange,
+  onReuse,
   onBack,
   onNext,
 }: {
   session: LiveSession
   rows: LiveMappingRow[]
   onRowsChange: (rows: LiveMappingRow[]) => void
+  onReuse: (session: LiveSession, rows: LiveMappingRow[]) => void
   onBack: () => void
   onNext: () => void
 }) {
@@ -395,12 +926,15 @@ export function LiveMappingStep({
             모델 AAS에 기술된 입력 요구조건(개념·단위·자료형)과 데이터 컬럼을 비교해 후보를 찾습니다. 근거가 부족하면 자동으로 연결하지 않습니다.
           </StepHeader>
           <div className="flex flex-wrap items-center gap-2">
+            {count("reused") > 0 && <Badge className={STATUS_STYLE.reused.className}>이전 명세 {count("reused")}</Badge>}
             <Badge className={STATUS_STYLE.auto.className}>자동 매핑 {count("auto")}</Badge>
             <Badge className={STATUS_STYLE.review.className}>검토 필요 {count("review")}</Badge>
             {count("missing") > 0 && <Badge className={STATUS_STYLE.missing.className}>후보 없음 {count("missing")}</Badge>}
             <Badge variant="secondary">제외 {count("excluded")}</Badge>
           </div>
         </div>
+
+        <ReuseBanner session={session} onReuse={onReuse} />
 
         <div className="grid gap-6 2xl:grid-cols-[1fr_300px]">
           <div className="min-w-0 overflow-x-auto rounded-xl border border-border">
@@ -439,6 +973,9 @@ export function LiveMappingStep({
                           }
                         >
                           <option value="">{row.candidates.length ? "사용 안 함" : "후보 없음"}</option>
+                          {row.reusedFrom?.column && !row.candidates.some((c) => c.column === row.reusedFrom?.column) && (
+                            <option value={row.reusedFrom.column}>{row.reusedFrom.column} (이전 명세)</option>
+                          )}
                           {row.candidates.map((cand) => (
                             <option key={cand.column} value={cand.column}>
                               {cand.column} ({Math.round(cand.score * 100)}%{cand.tier === "excluded" ? " · 부적합" : ""})
@@ -535,7 +1072,7 @@ export function LiveValidationStep({
   const [issues, setIssues] = useState<string[] | null>(null)
   const reviewRows = rows.filter((r) => r.status === "review")
   const missingRows = rows.filter((r) => r.status === "missing" || (r.status === "excluded" && r.required))
-  const normal = rows.filter((r) => r.status === "auto")
+  const normal = rows.filter((r) => r.status === "auto" || r.status === "reused")
   const excluded = rows.filter((r) => r.status === "excluded" && !r.required)
 
   const confirm = async () => {
@@ -614,6 +1151,9 @@ export function LiveValidationStep({
                           <span className="font-mono text-xs font-semibold">{row.inputName}</span>
                           <span className="text-xs text-muted-foreground">{row.meaning}</span>
                         </div>
+                        {row.reuseReasons?.length ? (
+                          <p className="mt-2 text-xs text-sky-700">이전 명세에서 바뀐 점: {row.reuseReasons.join(", ")}</p>
+                        ) : null}
                         <p className="mt-2 text-sm leading-5 text-muted-foreground">
                           {c?.unknowns.length
                             ? `데이터에 ${c.unknowns.join(", ")} 정보가 없어 요구조건 충족을 확정할 수 없습니다.`
@@ -667,7 +1207,7 @@ export function LiveValidationStep({
               <span className="flex size-6 items-center justify-center rounded-full bg-emerald-500 text-white">
                 <Check className="size-3.5" />
               </span>
-              <span className="font-semibold">자동 매핑 ({normal.length})</span>
+              <span className="font-semibold">자동 매핑 · 이전 명세 승계 ({normal.length})</span>
             </summary>
             <div className="flex flex-wrap gap-2 border-t border-border px-5 py-4">
               {normal.length === 0 && <span className="text-xs text-muted-foreground">없음</span>}
@@ -855,6 +1395,8 @@ export function LivePreprocessingStep({
               </ul>
             )}
 
+            <CatalogCard dataset={dataset} />
+
             <section className="flex flex-col gap-3">
               <div className="flex items-center gap-2">
                 <h3 className="font-semibold">AI-Ready 데이터 미리보기</h3>
@@ -897,5 +1439,118 @@ export function LivePreprocessingStep({
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+/* ================================================================== AAS 카탈로그 */
+
+const LAYER_LABEL: Record<string, string> = {
+  landing: "landing (외부 원천)",
+  raw: "raw (업로드 원본)",
+  standardized: "standardized (표준화 CSV)",
+  "ai-ready": "ai-ready (학습 데이터)",
+  external: "외부 위치",
+}
+
+/** 생성된 데이터셋이 AAS 카탈로그(ai-ready 버킷)에 어떻게 등록됐는지 */
+function CatalogCard({ dataset }: { dataset: AIReadyDataset }) {
+  const cat = dataset.catalog
+  const [env, setEnv] = useState<AasEnvironment | null>(null)
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  if (!cat?.aas_id) return null
+
+  const rows: { layer: string; uri: string | null | undefined; note: string }[] = [
+    {
+      layer: cat.layers?.standardized ? "raw" : cat.layers?.source_layer ?? "external",
+      uri: cat.layers?.raw,
+      note: cat.layers?.standardized ? "업로드한 원본 그대로" : "원천 데이터 위치",
+    },
+    ...(cat.layers?.standardized ? [{ layer: "standardized", uri: cat.layers.standardized, note: "UTF-8 CSV 로 표준화" }] : []),
+    { layer: "ai-ready", uri: cat.prefix, note: "data · aas.json · mapping-spec.json" },
+  ]
+
+  const openViewer = async () => {
+    if (!env) {
+      setLoading(true)
+      try {
+        setEnv((await catalogApi.datasetAas(dataset.ai_ready_dataset_id)) as unknown as AasEnvironment)
+      } catch (e) {
+        toast.error(`AAS 를 불러오지 못했습니다: ${(e as Error).message}`)
+        setLoading(false)
+        return
+      }
+      setLoading(false)
+    }
+    setOpen(true)
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/20">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <Network className="size-4 text-blue-600" />
+            AAS 카탈로그에 등록됨
+          </h3>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">{cat.aas_id}</p>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            onClick={openViewer}
+            disabled={loading}
+            className="border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300 hover:bg-blue-100"
+            variant="outline"
+          >
+            {loading ? <LoaderCircle className="animate-spin" /> : <Network />}
+            AAS 구조 보기
+          </Button>
+          <a
+            href={catalogAasUrl(dataset.ai_ready_dataset_id)}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          >
+            <Download className="size-4" />
+            aas.json
+          </a>
+        </div>
+      </div>
+      <p className="text-xs leading-5 text-muted-foreground">
+        데이터셋 AAS = AIDatasetForManufacturing(크기·입력/정답 변수·컬럼 통계) + DataSchema(컬럼 의미·semanticId) +
+        DataLineage(계층별 위치·매핑 명세·기준 모델 AAS 참조). 별도 카탈로그 DB 없이 ai-ready 버킷의 aas.json 이 카탈로그입니다.
+      </p>
+      <ol className="flex flex-col gap-1.5">
+        {rows.map((r, i) => (
+          <li key={r.layer} className="flex flex-col gap-0.5 rounded-lg bg-background px-3 py-2 text-xs sm:flex-row sm:items-center sm:gap-3">
+            <span className="flex shrink-0 items-center gap-1.5 font-medium sm:w-48">
+              <span className="flex size-4 items-center justify-center rounded-full bg-blue-100 text-[10px] text-blue-700">{i + 1}</span>
+              {LAYER_LABEL[r.layer] ?? r.layer}
+            </span>
+            <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground" title={r.uri ?? ""}>
+              {r.uri ?? "-"}
+            </span>
+            <span className="shrink-0 text-muted-foreground">{r.note}</span>
+          </li>
+        ))}
+      </ol>
+      {env && (
+        <AasViewerDialog
+          open={open}
+          onOpenChange={setOpen}
+          title={dataset.name}
+          versions={[
+            {
+              version: `v${dataset.version ?? "1"}`,
+              date: new Date().toISOString().slice(0, 10),
+              author: "dataset-orchestration",
+              note: "AI-Ready 생성 시 자동 생성",
+              tree: parseAasTree(env),
+            },
+          ]}
+        />
+      )}
+    </section>
   )
 }
