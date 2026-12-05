@@ -22,6 +22,7 @@ from app.mapping.config import settings
 from app.mapping.core.semantic import SemanticContext, enrich_requirement
 from app.mapping.schemas.common import EvidenceSource, Fact, InfoStatus
 from app.mapping.schemas.requirement import (
+    COMPARABLE_ATTRS,
     Attr,
     ModelInputRequirement,
     RequirementAttribute,
@@ -31,11 +32,16 @@ from app.mapping.schemas.requirement import (
 
 NAMEPLATE_HINTS = ("aimodelnameplate", "modelnameplate", "ai_model_nameplate")
 INPUT_CONTAINER_RE = re.compile(r"^(inputs?|inputparameters?|modelinputs?|inputfeatures?|features)$", re.I)
+OUTPUT_CONTAINER_RE = re.compile(r"^(outputs?|outputparameters?|modeloutputs?)$", re.I)
+# AI Model Nameplate 템플릿: Inputs/Outputs 아래 DimensionN SMC 하나가 파라미터 하나
+DIMENSION_RE = re.compile(r"^dimension\d+$", re.I)
+# DimensionN 의 Information/Result 값 "CU: Copper-related process variable" → (이름, 설명)
+NAMED_INFO_RE = re.compile(r"^([^:]{1,60}):(.+)$", re.S)
 
 FIELD_ALIASES: dict[str, tuple[str, ...]] = {
     "name": ("name", "inputname", "featurename", "parametername", "columnname"),
     "display_name": ("displayname", "label", "preferredname", "title"),
-    "description": ("description", "definition", "comment"),
+    "description": ("description", "definition", "comment", "information", "result"),
     "data_type": ("type", "datatype", "valuetype", "dtype"),
     "unit": ("unit", "unitofmeasure", "uom", "measurementunit"),
     "quantity": ("physicalquantity", "quantity", "quantitykind", "measurand"),
@@ -197,19 +203,28 @@ def find_nameplate_submodel(env: dict) -> Optional[dict]:
     return None
 
 
-def _find_input_container(elements: list[dict], path: str = "") -> Optional[tuple[dict, str]]:
+def _find_input_container(elements: list[dict], path: str = "",
+                          pattern: re.Pattern = INPUT_CONTAINER_RE) -> Optional[tuple[dict, str]]:
     for el in elements or []:
         p = f"{path}/{el.get('idShort', '')}"
-        if INPUT_CONTAINER_RE.match(el.get("idShort", "") or "") and _children(el):
+        if pattern.match(el.get("idShort", "") or "") and _children(el):
             return el, p
     for el in elements or []:
         p = f"{path}/{el.get('idShort', '')}"
         kids = _children(el)
         if kids:
-            found = _find_input_container(kids, p)
+            found = _find_input_container(kids, p, pattern)
             if found:
                 return found
     return None
+
+
+def _parameter_elements(container: dict) -> list[dict]:
+    """입력/출력 컬렉션 → 파라미터 요소.
+    DimensionN 이 있으면 그것만 파라미터로 보고, 형제 요소(KindOfInput, Preprocessing 등)는 컬렉션 메타데이터로 둔다."""
+    kids = _children(container)
+    dims = [el for el in kids if DIMENSION_RE.match(el.get("idShort") or "") and _children(el)]
+    return dims or kids
 
 
 def _fields_of_input(el: dict) -> tuple[dict[str, Any], dict[str, Optional[str]]]:
@@ -235,6 +250,10 @@ def _fields_of_input(el: dict) -> tuple[dict[str, Any], dict[str, Optional[str]]
             continue
         fields[f] = val
         sems[f] = _ref_value(child.get("semanticId"))
+    if "name" not in fields and DIMENSION_RE.match(el.get("idShort") or ""):
+        m = NAMED_INFO_RE.match(str(fields.get("description") or ""))
+        if m:
+            fields["name"], fields["description"] = m.group(1).strip(), m.group(2).strip()
     if "description" not in fields and el.get("description"):
         fields["description"] = _lang_text(el.get("description"))
     return fields, sems
@@ -275,6 +294,7 @@ def _build_input(
     path: str,
     cds: ConceptDescriptionIndex,
     warnings: list[str],
+    role: str = "input",
 ) -> tuple[ModelInputRequirement, dict]:
     fields, sems = _fields_of_input(el)
     id_short = el.get("idShort") or f"Input_{idx + 1}"
@@ -283,6 +303,13 @@ def _build_input(
 
     semantic_id = _ref_value(el.get("semanticId")) or sems.get("name")
     cd = cds.resolve(semantic_id)
+    if not cd:
+        # 템플릿 semanticId(DimensionN 공통)는 개념이 아니므로, 개념은 supplementalSemanticIds 에서 찾는다
+        for ref in el.get("supplementalSemanticIds") or []:
+            sup_cd = cds.resolve(_ref_value(ref))
+            if sup_cd:
+                semantic_id, cd = _ref_value(ref), sup_cd
+                break
     attrs: dict[Attr, RequirementAttribute] = {}
 
     def put(attr: Attr, value: Any, source: EvidenceSource, detail: str, ref: str | None = None):
@@ -311,7 +338,7 @@ def _build_input(
     elif semantic_id:
         warnings.append(f"{name}: semanticId '{semantic_id}' 의 Concept Description 을 환경에서 찾지 못함")
 
-    for a in Attr:
+    for a in COMPARABLE_ATTRS:
         attrs.setdefault(a, RequirementAttribute())
 
     required_input = True
@@ -334,7 +361,7 @@ def _build_input(
     definition = " / ".join(dict.fromkeys(str(t) for t in texts)) or None
     display = fields.get("display_name") or (cd or {}).get("preferred_name")
     req = ModelInputRequirement(
-        input_id=f"in_{idx + 1:02d}",
+        input_id=f"{'tg' if role == 'target' else 'in'}_{idx + 1:02d}",
         order_index=order_index,
         id_short=id_short,
         name=name,
@@ -343,6 +370,7 @@ def _build_input(
         semantic_id=semantic_id,
         concept_description_id=(cd or {}).get("id"),
         is_required_input=required_input,
+        role=role,
         attributes=attrs,
         value_condition=vc,
         aas_path=el_path,
@@ -391,7 +419,8 @@ def requirement_hash(inputs: list[ModelInputRequirement]) -> str:
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def parse_requirements(env: dict, ctx: SemanticContext) -> RequirementSet:
+def parse_requirements(env: dict, ctx: SemanticContext, include_targets: bool = False) -> RequirementSet:
+    """include_targets: 학습용 — AAS Outputs 도 정답 컬럼(role=target)으로 매핑 대상에 포함."""
     warnings: list[str] = []
     cds = ConceptDescriptionIndex(env.get("conceptDescriptions"))
     model_name = model_version = aas_id = None
@@ -400,10 +429,13 @@ def parse_requirements(env: dict, ctx: SemanticContext) -> RequirementSet:
         aas_id = shells[0].get("id")
 
     raw_inputs: list[tuple[dict, str]] = []
+    raw_targets: list[tuple[dict, str]] = []
     submodel = None
     if isinstance(env.get("inputs"), list) and not env.get("submodels"):
         # model_version.inputs (jsonb) 형식
         raw_inputs = [(_inputs_dict_to_smc(i, n), "/inputs") for n, i in enumerate(env["inputs"])]
+        if include_targets and isinstance(env.get("outputs"), list):
+            raw_targets = [(_inputs_dict_to_smc(o, n), "/outputs") for n, o in enumerate(env["outputs"])]
         model_name, model_version = env.get("model_name"), env.get("model_version")
     else:
         submodel = find_nameplate_submodel(env)
@@ -413,12 +445,22 @@ def parse_requirements(env: dict, ctx: SemanticContext) -> RequirementSet:
         if not found:
             raise ValueError("AI Model Nameplate 서브모델에서 입력 파라미터(Inputs) 컬렉션을 찾을 수 없습니다.")
         container, path = found
-        raw_inputs = [(el, path) for el in _children(container)]
+        raw_inputs = [(el, path) for el in _parameter_elements(container)]
+        if include_targets:
+            out = _find_input_container(submodel.get("submodelElements", []), pattern=OUTPUT_CONTAINER_RE)
+            if out:
+                raw_targets = [(el, out[1]) for el in _parameter_elements(out[0])]
+            else:
+                warnings.append("include_targets: AI Model Nameplate 에서 출력(Outputs) 컬렉션을 찾지 못함")
         model_name, model_version = _find_model_identity(submodel)
 
+    params = [(el, path, "input", i) for i, (el, path) in enumerate(raw_inputs)]
+    params += [(el, path, "target", i) for i, (el, path) in enumerate(raw_targets)]
     inputs: list[ModelInputRequirement] = []
-    for idx, (el, path) in enumerate(raw_inputs):
-        req, overrides = _build_input(idx, el, path, cds, warnings)
+    for el, path, role, idx in params:
+        req, overrides = _build_input(idx, el, path, cds, warnings, role)
+        if role == "target" and req.order_index == idx:
+            req.order_index = len(raw_inputs) + idx  # 정답 컬럼은 입력 뒤에 둔다
         notes: list[str] = []
         req = enrich_requirement(ctx, req, notes)
         req = _apply_required_policy(req, overrides)

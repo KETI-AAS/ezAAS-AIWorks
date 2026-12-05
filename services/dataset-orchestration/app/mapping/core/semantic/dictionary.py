@@ -122,7 +122,7 @@ class SemanticDictionary:
         low = [t.lower() for t in tokens]
         used = [False] * len(low)
         out: list[TermMatch] = []
-        for n in (3, 2, 1):
+        for n in (5, 4, 3, 2, 1):  # 화학식 H2SO4 → H,2,SO,4 처럼 4토큰 이상 약어 대응
             for i in range(0, len(low) - n + 1):
                 if any(used[i : i + n]):
                     continue

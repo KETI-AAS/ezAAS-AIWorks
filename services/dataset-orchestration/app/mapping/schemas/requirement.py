@@ -21,6 +21,9 @@ class Attr(str, Enum):
     MEASUREMENT_LOCATION = "measurement_location"  # 측정 위치 (drive_end ...)
     VALUE_REPRESENTATION = "value_representation"  # 값의 표현 방식 (rms, peak, mean ...)
     TIME_CONDITION = "time_condition"            # 시간 조건 (샘플링 주기 등)
+    # 아래 두 항목은 요구조건 속성이 아니라 후보 판단용 검사 항목 (COMPARABLE_ATTRS 에 넣지 않음)
+    VALUE_RANGE = "value_range"                  # 값 범위 — AAS 값 조건 또는 학습 데이터 참조 프로파일과 비교
+    DATA_AVAILABILITY = "data_availability"      # 값 존재 여부 (결측 비율)
 
 
 COMPARABLE_ATTRS: list[Attr] = [
@@ -51,6 +54,21 @@ class ValueCondition(BaseModel):
     nullable: Optional[bool] = None
 
 
+class ReferenceProfile(BaseModel):
+    """모델 학습 데이터셋에서 계산한 입력항목 값 분포 (값 범위 판단의 기준)."""
+
+    source: str                       # 참조 데이터셋 파일명/ID
+    column: str                       # 참조 데이터셋 컬럼명
+    unit: Optional[str] = None        # 참조값의 단위 (요구 단위로 가정)
+    count: int
+    min: float
+    max: float
+    mean: float
+    std: float
+    p05: float
+    p95: float
+
+
 class ModelInputRequirement(BaseModel):
     input_id: str                     # 요구조건 내 고유 ID (예: in_01)
     order_index: int                  # 모델 입력 순서
@@ -61,8 +79,10 @@ class ModelInputRequirement(BaseModel):
     semantic_id: Optional[str] = None
     concept_description_id: Optional[str] = None
     is_required_input: bool = True
+    role: str = "input"               # input | target(학습 정답, AAS Outputs)
     attributes: dict[Attr, RequirementAttribute] = Field(default_factory=dict)
     value_condition: Optional[ValueCondition] = None
+    reference_profile: Optional[ReferenceProfile] = None
     synonyms: list[str] = Field(default_factory=list)
     aas_path: Optional[str] = None    # 참조한 AAS 요소 경로
     semantic_text: Optional[str] = None  # 임베딩용 의미 표현 (의미정보 보완 후 채워짐)
@@ -86,5 +106,6 @@ class RequirementSet(BaseModel):
     submodel_semantic_id: Optional[str] = None
     inputs: list[ModelInputRequirement]
     warnings: list[str] = Field(default_factory=list)
+    reference_dataset: Optional[str] = None  # 참조 프로파일을 계산한 학습 데이터셋
     content_hash: Optional[str] = None
     created_at: datetime = Field(default_factory=utcnow)

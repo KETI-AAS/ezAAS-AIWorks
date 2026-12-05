@@ -20,6 +20,8 @@ class Settings:
     # 후보 검색
     default_top_k: int = int(os.getenv("DEFAULT_TOP_K", "5"))
     min_similarity: float = float(os.getenv("MIN_SIMILARITY", "0.05"))
+    # 이 유사도 미만이면서 개념도 일치하지 않는 후보는 잡음으로 보고 목록에서 뺀다
+    candidate_noise_floor: float = float(os.getenv("CANDIDATE_NOISE_FLOOR", "0.2"))
 
     # 임베딩: hashing(기본, 오프라인) / sentence_transformers / openai
     embedding_backend: str = os.getenv("EMBEDDING_BACKEND", "hashing")

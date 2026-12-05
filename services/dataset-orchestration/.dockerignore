@@ -1,0 +1,12 @@
+# 빌드 컨텍스트 최소화 (iCloud 동기화 폴더에서 빌드 시간 단축)
+data/
+landing/
+tests/
+tests 2/
+app 2/
+* 2
+**/__pycache__/
+.pytest_cache/
+.env
+*.md
+!README.md

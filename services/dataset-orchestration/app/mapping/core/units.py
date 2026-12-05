@@ -30,7 +30,13 @@ _UNITS: list[UnitDef] = [
     UnitDef("m/s", "velocity", 1.0, name="metre per second"),
     UnitDef("mm/s", "velocity", 1e-3, name="millimetre per second"),
     UnitDef("cm/s", "velocity", 1e-2, name="centimetre per second"),
+    UnitDef("m/min", "velocity", 1.0 / 60, name="metre per minute"),
+    UnitDef("mm/min", "velocity", 1e-3 / 60, name="millimetre per minute"),
+    UnitDef("µm/min", "velocity", 1e-6 / 60, name="micrometre per minute"),
     UnitDef("µm/s", "velocity", 1e-6, name="micrometre per second"),
+    UnitDef("nm/min", "velocity", 1e-9 / 60, name="nanometre per minute"),
+    UnitDef("nm/s", "velocity", 1e-9, name="nanometre per second"),
+    UnitDef("Å/min", "velocity", 1e-10 / 60, name="angstrom per minute"),
     UnitDef("in/s", "velocity", 0.0254, name="inch per second"),
     UnitDef("km/h", "velocity", 1 / 3.6, name="kilometre per hour"),
     # acceleration
@@ -41,6 +47,7 @@ _UNITS: list[UnitDef] = [
     UnitDef("m", "length", 1.0, name="metre"),
     UnitDef("mm", "length", 1e-3, name="millimetre"),
     UnitDef("µm", "length", 1e-6, name="micrometre"),
+    UnitDef("nm", "length", 1e-9, name="nanometre"),
     UnitDef("in", "length", 0.0254, name="inch"),
     # temperature
     UnitDef("K", "temperature", 1.0, 0.0, name="kelvin"),
@@ -53,6 +60,8 @@ _UNITS: list[UnitDef] = [
     UnitDef("bar", "pressure", 1e5, name="bar"),
     UnitDef("mbar", "pressure", 1e2, name="millibar"),
     UnitDef("psi", "pressure", 6894.757293168, name="pound per square inch"),
+    UnitDef("Torr", "pressure", 101325 / 760, name="torr"),
+    UnitDef("mTorr", "pressure", 101325 / 760 / 1000, name="millitorr"),
     # electric current / voltage / power
     UnitDef("A", "electric_current", 1.0, name="ampere"),
     UnitDef("mA", "electric_current", 1e-3, name="milliampere"),
@@ -79,6 +88,11 @@ _UNITS: list[UnitDef] = [
     # flow
     UnitDef("L/min", "volume_flow", 1.0 / 60000, name="litre per minute"),
     UnitDef("m³/h", "volume_flow", 1.0 / 3600, name="cubic metre per hour"),
+    UnitDef("sccm", "volume_flow", 1e-6 / 60, name="standard cubic centimetre per minute"),
+    UnitDef("slm", "volume_flow", 1e-3 / 60, name="standard litre per minute"),
+    # mass concentration (SI: kg/m³ = g/L)
+    UnitDef("g/L", "mass_concentration", 1.0, name="gram per litre"),
+    UnitDef("mg/L", "mass_concentration", 1e-3, name="milligram per litre"),
     # ratio
     UnitDef("%", "ratio", 0.01, name="percent"),
     UnitDef("1", "ratio", 1.0, name="dimensionless"),
@@ -92,6 +106,10 @@ _ALIASES: dict[str, str] = {
     "mm/s": "mm/s", "mm/sec": "mm/s", "mmps": "mm/s", "mm_s": "mm/s", "mms": "mm/s",
     "cm/s": "cm/s",
     "um/s": "µm/s", "μm/s": "µm/s", "µm/s": "µm/s",
+    "m/min": "m/min", "mpm": "m/min", "mm/min": "mm/min",
+    "um/min": "µm/min", "μm/min": "µm/min", "µm/min": "µm/min",
+    "nm/min": "nm/min", "nm/s": "nm/s", "å/min": "Å/min", "a/min": "Å/min", "angstrom/min": "Å/min",
+    "g/l": "g/L", "gpl": "g/L", "mg/l": "mg/L", "ppm": "mg/L",
     "in/s": "in/s", "ips": "in/s", "inch/s": "in/s",
     "km/h": "km/h", "kph": "km/h",
     "m/s2": "m/s²", "m/s^2": "m/s²", "m/s²": "m/s²", "m/s**2": "m/s²", "mps2": "m/s²", "m_s2": "m/s²",
@@ -102,13 +120,14 @@ _ALIASES: dict[str, str] = {
     "°c": "°C", "℃": "°C", "degc": "°C", "deg_c": "°C", "celsius": "°C", "c": "°C", "도": "°C",
     "°f": "°F", "℉": "°F", "degf": "°F", "fahrenheit": "°F", "f": "°F",
     "pa": "Pa", "kpa": "kPa", "mpa": "MPa", "bar": "bar", "mbar": "mbar", "psi": "psi",
+    "torr": "Torr", "mtorr": "mTorr", "sccm": "sccm", "slm": "slm",
     "a": "A", "amp": "A", "ampere": "A", "ma": "mA",
     "v": "V", "volt": "V", "mv": "mV", "kv": "kV",
     "w": "W", "kw": "kW",
     "hz": "Hz", "khz": "kHz",
     "rpm": "rpm", "r/min": "rpm", "1/min": "rpm", "rev/min": "rpm", "rps": "rps", "r/s": "rps",
     "s": "s", "sec": "s", "ms": "ms", "min": "min", "h": "h", "hr": "h",
-    "kg": "kg", "n": "N", "kn": "kN", "nm": "N·m", "n·m": "N·m", "n.m": "N·m", "n*m": "N·m",
+    "kg": "kg", "n": "N", "kn": "kN", "nm": "nm", "n·m": "N·m", "n.m": "N·m", "n*m": "N·m",
     "l/min": "L/min", "lpm": "L/min", "m3/h": "m³/h", "m³/h": "m³/h",
     "%": "%", "percent": "%", "pct": "%", "1": "1", "-": "1", "ratio": "1",
 }
@@ -118,6 +137,7 @@ _CODE_ALIASES: dict[str, str] = {
     "unit:MilliM-PER-SEC": "mm/s", "unit:M-PER-SEC": "m/s", "unit:M-PER-SEC2": "m/s²",
     "unit:DEG_C": "°C", "unit:KiloPA": "kPa", "unit:BAR": "bar", "unit:A": "A", "unit:V": "V",
     "unit:REV-PER-MIN": "rpm", "unit:HZ": "Hz",
+    "Nm": "N·m",  # 대소문자 구분 — 소문자 nm 은 nanometre
     "mm/s{ucum}": "mm/s", "Cel": "°C", "[psi]": "psi", "{rpm}": "rpm",
 }
 
@@ -146,6 +166,10 @@ def get_unit(symbol: Optional[str]) -> Optional[UnitDef]:
 def quantity_of(symbol: Optional[str]) -> Optional[str]:
     u = get_unit(symbol)
     return u.quantity if u else None
+
+
+def units_of(quantity: str) -> list[UnitDef]:
+    return [u for u in _UNITS if u.quantity == quantity]
 
 
 def unit_display_name(symbol: Optional[str]) -> str:
@@ -212,4 +236,36 @@ def extract_unit_from_text(text: str) -> Optional[tuple[str, str]]:
         norm = normalize_unit(p)
         if norm and p.lower() not in {"in", "min", "h", "s", "m", "ms", "c", "f", "n", "nm", "w"}:
             return norm, p
+    # 마지막 토큰이 한 글자 단위(temperature_c, voltage_v)이면 앞 토큰의 물리량과 맞을 때만 인정
+    if len(parts) >= 2:
+        norm = normalize_unit(parts[-1])
+        words = {w.lower() for w in parts[:-1]}
+        if norm and any(_QUANTITY_WORDS.get(w) == quantity_of(norm) for w in words):
+            return norm, parts[-1]
     return None
+
+
+def strip_unit_from_name(text: str) -> str:
+    """컬럼명에서 단위 표기 부분을 제거 — 'etch_rate_nm_min' 의 'min' 이 '최소값' 으로 읽히지 않도록."""
+    found = extract_unit_from_text(text)
+    if not found:
+        return text
+    frag = found[1]
+    if frag[:1] in "[(":
+        return text.replace(frag, " ").strip()
+    frag_parts = [f.lower() for f in re.split(r"[_\-\s.]+", frag) if f]
+    parts = [p for p in re.split(r"[_\-\s.]+", text) if p]
+    n = len(frag_parts)
+    for i in range(len(parts) - n, -1, -1):  # 단위는 보통 끝에 오므로 뒤에서부터
+        if [p.lower() for p in parts[i : i + n]] == frag_parts:
+            return " ".join(parts[:i] + parts[i + n :])
+    return text
+
+
+_QUANTITY_WORDS = {
+    "temp": "temperature", "temperature": "temperature", "온도": "temperature",
+    "voltage": "voltage", "volt": "voltage", "전압": "voltage",
+    "current": "electric_current", "전류": "electric_current",
+    "power": "power", "전력": "power",
+    "pressure": "pressure", "press": "pressure", "압력": "pressure",
+}

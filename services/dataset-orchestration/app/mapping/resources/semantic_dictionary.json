@@ -6,7 +6,7 @@
     {"concept_id": "vibration_velocity", "category": "measurand", "quantity": "velocity", "default_unit": "mm/s", "names": {"en": "vibration velocity", "ko": "진동속도"}, "definition": "진동하는 표면의 순간 속도. ISO 10816/20816 기계 상태 평가에 주로 사용", "synonyms": ["vibration velocity", "velocity vibration", "진동속도", "진동 속도", "진동 속도값"], "abbreviations": ["vv", "vvel", "vibvel"], "external_ids": ["urn:example:cd:VibrationVelocity"]},
     {"concept_id": "vibration_acceleration", "category": "measurand", "quantity": "acceleration", "default_unit": "m/s²", "names": {"en": "vibration acceleration", "ko": "진동가속도"}, "definition": "진동하는 표면의 가속도", "synonyms": ["vibration acceleration", "acceleration vibration", "진동가속도", "진동 가속도"], "abbreviations": ["va", "vacc", "vibacc"], "external_ids": ["urn:example:cd:VibrationAcceleration"]},
     {"concept_id": "vibration_displacement", "category": "measurand", "quantity": "length", "default_unit": "µm", "names": {"en": "vibration displacement", "ko": "진동변위"}, "definition": "진동하는 표면의 변위", "synonyms": ["vibration displacement", "진동변위", "진동 변위"], "abbreviations": ["vd", "vdisp"], "external_ids": []},
-    {"concept_id": "temperature", "category": "measurand", "quantity": "temperature", "default_unit": "°C", "names": {"en": "temperature", "ko": "온도"}, "definition": "온도", "synonyms": ["temperature", "온도"], "abbreviations": ["temp", "tmp"], "external_ids": []},
+    {"concept_id": "temperature", "category": "measurand", "quantity": "temperature", "default_unit": "°C", "names": {"en": "temperature", "ko": "온도"}, "definition": "온도", "synonyms": ["temperature", "온도"], "abbreviations": ["temp", "tmp", "temperate"], "external_ids": []},
     {"concept_id": "bearing_temperature", "category": "measurand", "quantity": "temperature", "default_unit": "°C", "names": {"en": "bearing temperature", "ko": "베어링 온도"}, "definition": "베어링 하우징 또는 외륜에서 측정한 온도", "synonyms": ["bearing temperature", "베어링 온도", "베어링온도"], "abbreviations": ["brgtemp", "bt"], "external_ids": ["urn:example:cd:BearingTemperature"]},
     {"concept_id": "winding_temperature", "category": "measurand", "quantity": "temperature", "default_unit": "°C", "names": {"en": "winding temperature", "ko": "권선 온도"}, "definition": "모터 고정자 권선 온도", "synonyms": ["winding temperature", "권선 온도", "권선온도"], "abbreviations": ["wdgtemp"], "external_ids": []},
     {"concept_id": "ambient_temperature", "category": "measurand", "quantity": "temperature", "default_unit": "°C", "names": {"en": "ambient temperature", "ko": "주위 온도"}, "definition": "설비 주변 공기 온도", "synonyms": ["ambient temperature", "ambient temp", "주위 온도", "주위온도", "외기 온도", "외기온도"], "abbreviations": ["ambtemp", "tamb"], "external_ids": ["urn:example:cd:AmbientTemperature"]},
@@ -38,7 +38,13 @@
     {"concept_id": "motor_winding", "category": "target", "names": {"en": "motor winding", "ko": "모터 권선"}, "synonyms": ["motor winding", "winding", "권선"], "abbreviations": ["wdg"], "external_ids": []},
     {"concept_id": "gearbox", "category": "target", "names": {"en": "gearbox", "ko": "감속기"}, "synonyms": ["gearbox", "gear box", "감속기", "기어박스"], "abbreviations": ["gbx", "gb"], "external_ids": []},
     {"concept_id": "pump", "category": "target", "names": {"en": "pump", "ko": "펌프"}, "synonyms": ["pump", "펌프"], "abbreviations": ["pmp"], "external_ids": []},
-    {"concept_id": "spindle", "category": "target", "names": {"en": "spindle", "ko": "주축"}, "synonyms": ["spindle", "주축", "스핀들"], "abbreviations": ["spdl", "sp"], "external_ids": []}
+    {"concept_id": "spindle", "category": "target", "names": {"en": "spindle", "ko": "주축"}, "synonyms": ["spindle", "주축", "스핀들"], "abbreviations": ["spdl", "sp"], "external_ids": []},
+    {"concept_id": "copper_concentration", "category": "measurand", "quantity": "mass_concentration", "default_unit": "g/L", "names": {"en": "copper concentration", "ko": "구리 농도"}, "definition": "식각액 중 용해된 구리(Cu) 농도", "synonyms": ["copper concentration", "copper content", "cu concentration", "구리 농도", "동 농도", "cu 농도"], "abbreviations": ["cu"], "external_ids": ["https://ezmodel-hub.re.kr/cd/etching/CopperConcentration/1/0"]},
+    {"concept_id": "sulfuric_acid_concentration", "category": "measurand", "quantity": "mass_concentration", "default_unit": "g/L", "names": {"en": "sulfuric acid concentration", "ko": "황산 농도"}, "definition": "식각액 중 황산(H2SO4) 농도", "synonyms": ["sulfuric acid concentration", "sulfuric acid", "h2so4 concentration", "황산 농도", "황산"], "abbreviations": ["h2so4"], "external_ids": ["https://ezmodel-hub.re.kr/cd/etching/SulfuricAcidConcentration/1/0"]},
+    {"concept_id": "hydrogen_peroxide_concentration", "category": "measurand", "quantity": "mass_concentration", "default_unit": "g/L", "names": {"en": "hydrogen peroxide concentration", "ko": "과산화수소 농도"}, "definition": "식각액 중 과산화수소(H2O2) 농도", "synonyms": ["hydrogen peroxide concentration", "hydrogen peroxide", "h2o2 concentration", "과산화수소 농도", "과산화수소"], "abbreviations": ["h2o2"], "external_ids": ["https://ezmodel-hub.re.kr/cd/etching/HydrogenPeroxideConcentration/1/0"]},
+    {"concept_id": "conveyor_speed", "category": "measurand", "quantity": "velocity", "default_unit": "m/min", "names": {"en": "conveyor speed", "ko": "컨베이어 속도"}, "definition": "식각 라인 컨베이어의 기판 이송 속도", "synonyms": ["conveyor speed", "line speed", "transport speed", "컨베이어 속도", "이송 속도", "라인 속도"], "abbreviations": ["cvspeed", "cv"], "external_ids": ["https://ezmodel-hub.re.kr/cd/etching/ConveyorSpeed/1/0"]},
+    {"concept_id": "etchant_temperature", "category": "measurand", "quantity": "temperature", "default_unit": "°C", "names": {"en": "etchant temperature", "ko": "식각액 온도"}, "definition": "식각 공정에 사용되는 식각액(용액)의 온도", "synonyms": ["etchant temperature", "solution temperature", "temperature of solution", "bath temperature", "식각액 온도", "약액 온도", "액온"], "abbreviations": [], "external_ids": ["https://ezmodel-hub.re.kr/cd/etching/EtchantTemperature/1/0"]},
+    {"concept_id": "etch_rate", "category": "measurand", "quantity": "velocity", "default_unit": "µm/min", "names": {"en": "etch rate", "ko": "식각률"}, "definition": "단위 시간당 PCB 동박이 식각되는 두께", "synonyms": ["etch rate", "etching rate", "식각률", "식각 속도", "에칭 레이트"], "abbreviations": ["er"], "external_ids": ["https://ezmodel-hub.re.kr/cd/etching/EtchRate/1/0"]}
   ],
   "compositions": [
     {"parts": ["vibration", "qw_velocity"], "result": "vibration_velocity"},
@@ -64,6 +70,10 @@
     ["drive_end", "opposite_of", "non_drive_end"],
     ["peak", "related_to", "peak_to_peak"],
     ["rms", "related_to", "peak"],
-    ["ambient_temperature", "broader", "temperature"]
+    ["ambient_temperature", "broader", "temperature"],
+    ["etchant_temperature", "broader", "temperature"],
+    ["copper_concentration", "related_to", "sulfuric_acid_concentration"],
+    ["copper_concentration", "related_to", "hydrogen_peroxide_concentration"],
+    ["sulfuric_acid_concentration", "related_to", "hydrogen_peroxide_concentration"]
   ]
 }

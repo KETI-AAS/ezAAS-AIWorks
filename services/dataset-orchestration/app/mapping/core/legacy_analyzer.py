@@ -137,7 +137,7 @@ def profile_series(s: pd.Series) -> DataProfile:
         prof.min, prof.max = float(numeric.min()), float(numeric.max())
         prof.mean, prof.std = float(numeric.mean()), float(numeric.std(ddof=0))
         prof.is_monotonic_increasing = bool(numeric.is_monotonic_increasing)
-        prof.hints.append(f"값 범위 [{prof.min:g}, {prof.max:g}] — 품질 참고용이며 물리량·단위 판단 근거로 사용하지 않음")
+        prof.hints.append(f"값 범위 [{prof.min:g}, {prof.max:g}] — 의미·단위를 확정하지 않고, 학습 데이터 범위와의 비교에만 사용")
     if prof.missing_ratio > 0.3:
         prof.hints.append(f"결측 비율 높음 ({prof.missing_ratio:.0%})")
     if prof.unique_count == 1 and n > 1:
