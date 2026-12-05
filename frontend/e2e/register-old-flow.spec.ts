@@ -428,6 +428,29 @@ test("(가짜 응답) 등록 걸음 띠의 이름은 390 폭에서 잘리지 않
   const labels = page.getByTestId("register-step-label")
   await expect(labels).toHaveText(["AAS 고르기", "정보 입력", "등록 확인"])
   expect(await labels.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))).toEqual([])
+  // 접히지도 않는다: 이름마다 한 줄
+  expect(await labels.evaluateAll((els) => els.filter((e) => e.getClientRects().length !== 1 || e.getBoundingClientRect().height > 24).map((e) => e.textContent))).toEqual([])
+})
+
+test("(가짜 응답) 등록 걸음 띠가 넘치면 가로로 끌 수 있고 지금 걸음이 띠 안에 보인다", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 })
+  await importHub(page)
+  const strip = page.getByTestId("register-steps")
+  const inStrip = (step: number) =>
+    strip.evaluate((el, n) => {
+      const box = el.getBoundingClientRect()
+      const at = el.querySelector(`[data-step="${n}"]`)!.getBoundingClientRect()
+      return at.left >= box.left - 1 && at.right <= box.right + 1
+    }, step)
+  expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  await expect.poll(() => inStrip(1)).toBe(true)
+
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
+  await expect.poll(() => inStrip(3)).toBe(true)
+  expect(await strip.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  // 띠만 옆으로 밀린다 — 화면 전체는 옆으로 넘치지 않는다
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 })
 
 const coll = (idShort: string, ...value: unknown[]) => ({ modelType: "SubmodelElementCollection", idShort, value })
