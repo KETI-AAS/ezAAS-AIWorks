@@ -15,3 +15,9 @@ models/
 artifacts/
 frontend/pnpm-lock.yaml
 tmp_frontend/
+
+# macOS
+.DS_Store
+
+# 팀 공용 테스트 데이터 (위 data/ 규칙의 예외)
+!test/data/
