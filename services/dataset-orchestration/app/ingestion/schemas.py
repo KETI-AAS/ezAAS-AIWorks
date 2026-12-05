@@ -75,6 +75,10 @@ class SchemaGroup(BaseModel):
     total_bytes: int = 0
     files: list[SourceFile] = Field(default_factory=list)
     type_conflicts: dict[str, list[str]] = Field(default_factory=dict)  # 파일마다 다르게 추론된 컬럼 자료형
+    # 스키마 확인 방식: exact = 모든 파일 헤더 확인 / sampled = 표본 파일 헤더로 추정
+    schema_basis: Literal["exact", "sampled"] = "exact"
+    checked_file_count: Optional[int] = None   # 헤더를 실제로 확인한 파일 수
+    notes: list[str] = Field(default_factory=list)
     legacy_dataset_id: Optional[str] = None
 
 

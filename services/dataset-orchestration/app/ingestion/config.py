@@ -30,9 +30,19 @@ class IngestionSettings:
         default_factory=lambda: [p.strip() for p in os.getenv("INGESTION_LOCAL_ROOTS", "").split(",") if p.strip()]
     )
 
+    # 서비스가 쓰는 저장소(업로드·AI-Ready·AAS): auto = S3 설정이 있으면 객체 저장소, 없으면 서버 로컬 / local = 항상 로컬
+    # 버킷·경로 규칙은 app/storage_layout.py (raw / standardized / ai-ready, 원천은 landing)
+    upload_storage: str = os.getenv("INGESTION_UPLOAD_STORAGE", "auto")
+    upload_max_bytes: int = int(os.getenv("INGESTION_UPLOAD_MAX_BYTES", str(2 * 1024**3)))   # 요청당 2GB
+
     # 샘플링 / 탐색 한도
     sample_rows: int = int(os.getenv("INGESTION_SAMPLE_ROWS", "5000"))       # 매핑·프로파일용 샘플 행 수
     sample_files: int = int(os.getenv("INGESTION_SAMPLE_FILES", "10"))       # 샘플을 고르게 뽑을 파일 수
     max_files: int = int(os.getenv("INGESTION_MAX_FILES", "20000"))          # 한 소스에서 다룰 최대 파일 수
     sniff_rows: int = int(os.getenv("INGESTION_SNIFF_ROWS", "2048"))         # 자료형 추론에 쓰는 행 수
     schema_check_limit: int = int(os.getenv("INGESTION_SCHEMA_CHECK_LIMIT", "2000"))  # 헤더를 개별 확인할 최대 파일 수
+    # 파일 수가 schema_check_limit 를 넘으면 전 파일 헤더 대신 고르게 뽑은 표본 파일의 헤더로 스키마를 추정한다
+    schema_probe_files: int = int(os.getenv("INGESTION_SCHEMA_PROBE_FILES", "200"))
+    # 이 파일 수를 넘으면 전체 행 수를 표본 파일로 추정한다 (정확한 행 수는 AI-Ready 생성 시 확정)
+    exact_count_file_limit: int = int(os.getenv("INGESTION_EXACT_COUNT_FILE_LIMIT", "2000"))
+    count_probe_files: int = int(os.getenv("INGESTION_COUNT_PROBE_FILES", "30"))

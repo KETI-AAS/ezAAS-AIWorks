@@ -59,6 +59,9 @@ def test_s3_source_end_to_end(s3, service, aas_env):
     out, report = service.generate(b.build_id, GenerateRequest(output_format="parquet"))
     assert report.passed and out.record_count == 200
     assert pd.read_parquet(out.stored_path).shape == (200, 4)
+    # 카탈로그: ai-ready 버킷 {model}/{dataset_id}/ 아래 데이터·AAS·명세
+    assert out.catalog["data_uri"].startswith("s3://ai-ready/") and out.catalog["aas_uri"].endswith(f"/{out.ai_ready_dataset_id}/aas.json")
+    assert [e["dataset_id"] for e in ing.catalog.list()] == [out.ai_ready_dataset_id]
 
 
 def test_s3_requires_endpoint(service, landing):
@@ -66,3 +69,21 @@ def test_s3_requires_endpoint(service, landing):
     src = ing.create(CreateSourceRequest(name="x", config={"location": "s3://landing/motor/"}))
     r = ing.test(src.source_id)
     assert not r.ok and "MINIO_ENDPOINT" in r.message
+
+
+def test_upload_goes_to_object_storage(s3, service, landing):
+    """S3 설정이 있으면 업로드 파일도 객체 저장소(uploads/{id}/raw·data)에 적재되고 s3:// 위치로 읽힌다."""
+    import io
+
+    st = IngestionSettings()
+    st.s3_endpoint, st.s3_access_key, st.s3_secret_key = s3, "test", "test"
+    ing = IngestionService(st, service, service.settings.data_dir)
+    body = (landing / "motor" / "line3_2026_09_part1.csv").read_bytes()
+    res = ing.uploads.save([("line3.csv", io.BytesIO(body))])
+    assert res.storage == "s3" and res.location.startswith("s3://standardized/up_") and res.raw_location.startswith("s3://raw/up_")
+    src = ing.create(CreateSourceRequest(name="up", config={"location": res.location, "pattern": res.pattern}))
+    t = ing.test(src.source_id)
+    assert t.ok and t.file_count == 1, t.message
+    src = ing.discover(src.source_id)
+    ds = ing.register_group(src.source_id, src.groups[0].group_id, RegisterGroupRequest(count_rows=True))
+    assert ds.record_count == 70

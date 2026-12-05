@@ -19,6 +19,10 @@ from app.mapping.schemas.legacy import ColumnMetadataInput, LegacyDataset
 from app.mapping.services.pipeline import MappingService, NotFound, NotReady
 
 from .config import IngestionSettings
+from app.catalog import CatalogService
+from app.storage_layout import object_store_from
+
+from .uploads import UploadService
 from .connectors import SourceAccessError, build_connector, connector_types
 from .connectors.base import Connector
 from .schemas import (
@@ -48,6 +52,20 @@ class IngestionService:
             (self.root / d).mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         mapping.register_source_loader("csv", self.load_columns_for_generate)
+        # 사용자 업로드: 객체 저장소(S3 설정 시) 또는 서버 로컬 폴더에 표준화해 저장 → 같은 CSV 커넥터로 읽는다
+        # 서비스 저장소 (버킷 체계: app/storage_layout.py). S3 미설정 시 {data_dir}/store/{bucket}/ 로컬 폴더
+        self.store = object_store_from(settings, root)
+        self.uploads = UploadService(settings, root, self.store)
+        # AAS 카탈로그: AI-Ready 생성 시 ai-ready/{model}/{dataset_id}/ 에 data·aas.json·mapping-spec.json 적재
+        self.catalog = CatalogService(self.store)
+        mapping.post_generate_hooks = [h for h in mapping.post_generate_hooks
+                                       if not isinstance(getattr(h, "__self__", None), CatalogService)]
+        mapping.post_generate_hooks.append(self.catalog.publish)
+        if not self.store.is_s3:
+            local = self.store.local_root.resolve()
+            local.mkdir(parents=True, exist_ok=True)
+            if str(local) not in settings.local_roots:
+                settings.local_roots = [*settings.local_roots, str(local)]
 
     # ------------------------------------------------------------------ 저장
     def _path(self, source_id: str) -> Path:
@@ -148,7 +166,13 @@ class IngestionService:
 
             meta.update(parse_column_metadata(req.metadata))
 
-        total_rows = conn.count_rows(g) if req.count_rows else None
+        total_rows: Optional[int] = None
+        row_count_exact = False
+        if req.count_rows:
+            if g.file_count > self.settings.exact_count_file_limit:
+                total_rows = conn.estimate_rows(g)   # 파일이 많으면 표본으로 추정 — 정확한 값은 생성 시 확정
+            else:
+                total_rows, row_count_exact = conn.count_rows(g), True
         mhash = manifest_hash(g.files)
         (self.root / "manifests" / f"{mhash}.json").write_text(
             json.dumps([f.model_dump() for f in g.files], ensure_ascii=False), encoding="utf-8")
@@ -163,7 +187,9 @@ class IngestionService:
             "total_bytes": g.total_bytes,
             "manifest_hash": mhash,
             "profile_basis": f"sample {len(df)} rows from {min(self.settings.sample_files, g.file_count)} files",
-            "row_count_exact": total_rows is not None,
+            "row_count_exact": row_count_exact,
+            "schema_basis": g.schema_basis,
+            "schema_checked_files": g.checked_file_count,
             "annotation": annotation.model_dump(exclude={"columns"}) if annotation else None,
             "type_conflicts": g.type_conflicts,
         }

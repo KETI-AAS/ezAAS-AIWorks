@@ -45,6 +45,10 @@ class Connector(ABC):
     def count_rows(self, group: SchemaGroup) -> int:
         """전체 행 수 (전체 스캔이 필요할 수 있음)."""
 
+    def estimate_rows(self, group: SchemaGroup) -> int:
+        """전체 행 수 추정 (기본: 정확히 센다). 파일이 매우 많을 때 커넥터가 표본 기반으로 재정의한다."""
+        return self.count_rows(group)
+
     @abstractmethod
     def extract(self, group: SchemaGroup, columns: list[str], out_path: Path) -> int:
         """지정 컬럼만 원천에서 읽어 Parquet 으로 저장. 반환: 행 수."""

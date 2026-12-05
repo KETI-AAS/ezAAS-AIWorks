@@ -195,3 +195,26 @@ curl -X POST localhost:8002/api/v1/mapping/legacy-datasets -F file=@examples/map
 | `MappingSpec` | `dataset_build.mapping_result.spec` 또는 별도 `mapping_spec` 테이블 |
 | `AIReadyDataset` | `ai_ready_dataset` (+ `storage_object`) |
 | `history/events.jsonl` | `audit_log` |
+
+
+## 저장소 버킷 체계 (RustFS / S3 호환)
+
+계층마다 버킷을 나눈다. 규칙은 `app/storage_layout.py` 한 곳에서 정의한다 (`GET /api/v1/catalog/layout` 으로 확인).
+
+| 버킷 | 내용 | 경로 |
+|---|---|---|
+| `landing` | 외부 시스템·사용자가 직접 넣는 원천 (서비스는 읽기만) | 자유 구조 (예: `pcb_integrated/`, `daeduck_cv/2026-02-04/`) |
+| `raw` | 화면에서 업로드한 원본 그대로 (재현·감사용) | `{upload_id}/원본`, `{upload_id}/_annotation/`, `{upload_id}/_upload.json` |
+| `standardized` | 업로드 파일을 UTF-8 CSV 로 표준화한 표 — CSV 커넥터가 읽는 곳 | `{upload_id}/*.csv` (Excel 은 시트별, ZIP 은 폴더 구조 유지) |
+| `ai-ready` | 학습용 산출물 + **AAS 카탈로그** | `{model_id}/{dataset_id}/data.csv · aas.json · mapping-spec.json` |
+
+S3 설정(`S3_ENDPOINT`)이 없으면 같은 구조를 `{data_dir}/store/{bucket}/` 에 만든다.
+
+### AAS 카탈로그
+
+AI-Ready 데이터셋을 만들면 데이터셋 AAS(`aas.json`)를 자동 생성해 데이터 옆에 둔다. 별도 카탈로그 DB 없이 `ai-ready` 버킷의 `aas.json` 목록이 카탈로그다 (`GET /api/v1/catalog/datasets`).
+
+- `AIDatasetForManufacturing` — 플랫폼 데이터셋 템플릿 (저장 위치, 크기, 입력/정답 변수, 컬럼별 Min/Max/Mean)
+- `DataSchema` — 컬럼별 의미·단위·자료형, 대응 모델 입력의 semanticId 로 태깅
+- `DataLineage` — 원천(raw/landing) → standardized → ai-ready 위치, 매핑 명세(버전·해시·결정 이력), 기준 모델 AAS 참조(Pair)
+

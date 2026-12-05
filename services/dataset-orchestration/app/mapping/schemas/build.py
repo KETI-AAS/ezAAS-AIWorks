@@ -91,6 +91,8 @@ class ValidationReport(BaseModel):
 class GenerateRequest(BaseModel):
     output_format: str = "csv"   # csv / parquet / json
     name: Optional[str] = None
+    # 카탈로그 폴더 키 = 플랫폼의 모델 ID (ai-ready/{catalog_key}/{dataset_id}/). 없으면 모델 AAS 에서 유도
+    catalog_key: Optional[str] = None
     processing: Optional[ProcessingOptions] = None
 
 
@@ -109,6 +111,8 @@ class AIReadyDataset(BaseModel):
     columns: list[str]
     validation: ValidationReport
     lineage: dict[str, Any] = Field(default_factory=dict)
+    # AAS 카탈로그 적재 정보 (aas_id, aas_uri, data_uri, spec_uri, prefix ...) — app.catalog 가 채운다
+    catalog: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=utcnow)
 
 

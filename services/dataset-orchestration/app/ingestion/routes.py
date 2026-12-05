@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Body, HTTPException, Query, status
+from fastapi import APIRouter, Body, File, HTTPException, Query, UploadFile, status
 
 from app.mapping.schemas.legacy import LegacyDataset
 from app.mapping.services.pipeline import NotFound, NotReady
@@ -18,6 +18,7 @@ from .schemas import (
     RegisterGroupRequest,
 )
 from .service import IngestionService
+from .uploads import UploadError, UploadResult
 
 router = APIRouter()
 _service: Optional[IngestionService] = None
@@ -41,7 +42,7 @@ def _handle(fn, *a, **kw):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: {e.args[0]}")
     except NotReady as e:
         raise HTTPException(status.HTTP_409_CONFLICT, {"message": str(e), "blocking_issues": e.issues})
-    except SourceAccessError as e:
+    except (SourceAccessError, UploadError) as e:
         raise HTTPException(422, {"message": str(e)})
     except ValueError as e:
         raise HTTPException(422, {"message": str(e)})
@@ -92,3 +93,14 @@ def annotation(source_id: str, group_id: str):
              summary="그룹을 레거시 데이터셋으로 등록 (샘플·annotation 기반 분석) → 이후 /api/v1/mapping 사용")
 def register_group(source_id: str, group_id: str, body: RegisterGroupRequest = Body(default_factory=RegisterGroupRequest)):
     return _handle(svc().register_group, source_id, group_id, body)
+
+
+@router.post("/uploads", response_model=UploadResult, status_code=201,
+             summary="사용자 파일 업로드 → UTF-8 CSV 로 표준화해 저장소에 적재 (반환된 location 으로 소스 생성)")
+def upload_files(files: list[UploadFile] = File(..., description="CSV·TSV·TXT·Excel·Parquet·JSON·ZIP (여러 개 가능)"),
+                 annotation: Optional[UploadFile] = File(None, description="(선택) 컬럼 정의서 xlsx/csv")):
+    return _handle(
+        svc().uploads.save,
+        [(f.filename or "upload.csv", f.file) for f in files],
+        (annotation.filename or "annotation.xlsx", annotation.file) if annotation and annotation.filename else None,
+    )

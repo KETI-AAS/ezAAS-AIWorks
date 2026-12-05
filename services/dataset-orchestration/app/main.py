@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.catalog.routes import init_catalog, router as catalog_router
 from app.ingestion.config import IngestionSettings
 from app.ingestion.routes import init_ingestion, router as ingestion_router
 from app.ingestion.service import IngestionService
@@ -22,6 +23,8 @@ def create_app(service: MappingService | None = None, ingestion_settings: Ingest
     ingestion = IngestionService(ingestion_settings or IngestionSettings(), svc, svc.settings.data_dir)
     init_ingestion(ingestion)
     app.include_router(ingestion_router, prefix="/api/v1/ingestion", tags=["ingestion"])
+    init_catalog(ingestion.catalog)
+    app.include_router(catalog_router, prefix="/api/v1/catalog", tags=["catalog"])
 
     @app.get("/health")
     async def health():
