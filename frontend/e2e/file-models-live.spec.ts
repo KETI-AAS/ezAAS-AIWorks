@@ -141,7 +141,7 @@ test("이미지: 다섯 이름 · 순서 · 확률 글자와 원값 · width · 
   }
 
   // 「받은 그대로 보기」 에도 원값이 있다.
-  await page.getByTestId("result-step").getByText("받은 그대로 보기").click()
+  await page.getByTestId("result-step").getByText("받은 그대로 보기", { exact: true }).click()
   const json = JSON.parse((await page.getByTestId("raw-json").locator("pre").last().textContent()) ?? "")
   expect(json.predictions).toEqual(de.predictions)
 })
@@ -175,7 +175,7 @@ test("음성: 구간 시작 · 끝 글자와 원값 · speech_seconds · duratio
     await expect(cards.locator(`xpath=.//p[normalize-space()='${k}']/following-sibling::p[1]`)).toHaveText(String(p[k]))
   }
 
-  await page.getByTestId("result-step").getByText("받은 그대로 보기").click()
+  await page.getByTestId("result-step").getByText("받은 그대로 보기", { exact: true }).click()
   const json = JSON.parse((await page.getByTestId("raw-json").locator("pre").last().textContent()) ?? "")
   expect(json.predictions).toEqual(de.predictions)
 })
