@@ -1,0 +1,5 @@
+data/
+landing/*
+!landing/README.md
+__pycache__/
+.pytest_cache/
