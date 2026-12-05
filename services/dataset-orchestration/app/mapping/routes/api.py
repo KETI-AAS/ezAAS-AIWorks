@@ -168,6 +168,11 @@ def generate(build_id: str, body: GenerateRequest = Body(default_factory=Generat
 
 
 # --------------------------------------------------------------------------- 명세 / 데이터셋 / 이력
+@router.get("/specs/suggest", summary="같은 모델로 확정했던 명세 추천 (새 데이터와의 컬럼 일치율 순)")
+def suggest_specs(requirement_set_id: str, legacy_dataset_id: str, limit: int = Query(5, ge=1, le=50)):
+    return _handle(svc().suggest_specs, requirement_set_id, legacy_dataset_id, limit)
+
+
 @router.get("/specs/{spec_id}", response_model=MappingSpec)
 def get_spec(spec_id: str):
     return _handle(svc().get_spec, spec_id)

@@ -218,3 +218,7 @@ AI-Ready 데이터셋을 만들면 데이터셋 AAS(`aas.json`)를 자동 생성
 - `DataSchema` — 컬럼별 의미·단위·자료형, 대응 모델 입력의 semanticId 로 태깅
 - `DataLineage` — 원천(raw/landing) → standardized → ai-ready 위치, 매핑 명세(버전·해시·결정 이력), 기준 모델 AAS 참조(Pair)
 
+### 매핑 명세 재사용
+
+`GET /api/v1/mapping/specs/suggest` 가 같은 모델(요구조건 해시)로 확정했던 명세를 새 데이터와의 컬럼 일치율 순으로 추천하고,
+`POST /api/v1/mapping/specs/{spec_id}/reuse` 로 재사용하면 바뀌지 않은 항목은 결정을 승계하고 바뀐 항목만 재검토한다 (확정 시 새 버전).
