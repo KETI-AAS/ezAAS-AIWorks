@@ -78,6 +78,10 @@ export interface SchemaGroup {
   file_count: number
   total_bytes: number
   type_conflicts: Record<string, string[]>
+  /** exact = 모든 파일 헤더 확인 / sampled = 표본 파일 헤더로 추정 (파일이 매우 많을 때) */
+  schema_basis?: "exact" | "sampled"
+  checked_file_count?: number | null
+  notes?: string[]
 }
 
 export interface DataSource {
@@ -103,7 +107,48 @@ export interface LegacyDataset {
   source_ref: DataSourceRef | null
 }
 
+/** 업로드 결과 — location/pattern 으로 바로 CSV 소스를 만들 수 있다 */
+export interface UploadResult {
+  upload_id: string
+  location: string
+  pattern: string
+  annotation_uri: string | null
+  storage: "s3" | "local"
+  tables: { path: string; source: string; encoding: string | null; rows: number | null; bytes: number }[]
+  skipped: string[]
+  warnings: string[]
+  total_bytes: number
+}
+
+/** 파일 업로드 (진행률 콜백을 위해 XMLHttpRequest 사용) */
+function uploadFiles(files: File[], annotation: File | null, onProgress?: (ratio: number) => void): Promise<UploadResult> {
+  if (!BASE) return Promise.reject(new Error("NEXT_PUBLIC_DATASET_ORCHESTRATION_API_URL 이 설정되지 않았어요"))
+  const form = new FormData()
+  for (const f of files) form.append("files", f, (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name)
+  if (annotation) form.append("annotation", annotation, annotation.name)
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open("POST", `${BASE}/api/v1/ingestion/uploads`)
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(e.loaded / e.total)
+    }
+    xhr.onload = () => {
+      let data: unknown = null
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null
+      } catch {
+        data = xhr.responseText
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data as UploadResult)
+      else reject(new OrchestrationError(xhr.status, (data as { detail?: unknown } | null)?.detail ?? data))
+    }
+    xhr.onerror = () => reject(new Error("업로드 중 연결이 끊겼습니다. 백엔드가 실행 중인지 확인하세요"))
+    xhr.send(form)
+  })
+}
+
 export const ingestion = {
+  upload: uploadFiles,
   createSource: (name: string, config: CsvSourceConfig) =>
     call<DataSource>("POST", "/ingestion/sources", { name, connector_type: "csv", config }),
   test: (sourceId: string) => call<ConnectionTest>("POST", `/ingestion/sources/${sourceId}/test`),
@@ -118,10 +163,31 @@ export const ingestion = {
 
 /* ------------------------------------------------------------------ 매핑 */
 
+export interface RequirementAttribute {
+  value: unknown
+  label: unknown
+  status: string
+  required?: boolean
+}
+
+export interface ModelInputRequirement {
+  input_id: string
+  order_index: number
+  name: string
+  display_name: string | null
+  definition: string | null
+  semantic_id: string | null
+  is_required_input: boolean
+  role: "input" | "target" | string
+  attributes: Record<string, RequirementAttribute | undefined>
+}
+
 export interface RequirementSet {
   requirement_set_id: string
   model_name: string | null
-  inputs: { input_id: string; name: string }[]
+  model_version: string | null
+  inputs: ModelInputRequirement[]
+  warnings: string[]
 }
 
 export type Tier = "recommended" | "needs_review" | "suspected_mismatch" | "excluded"
@@ -176,6 +242,51 @@ export interface UserDecision {
   comment?: string
 }
 
+/** 같은 모델로 확정했던 매핑 명세 추천 */
+export interface SpecSuggestion {
+  spec_id: string
+  version: number
+  created_at: string
+  decided_by: string | null
+  model_name: string | null
+  source_name: string
+  source_uri: string | null
+  same_requirements: boolean
+  same_schema: boolean
+  mapped_count: number
+  present_count: number
+  missing_columns: string[]
+  coverage: number
+  generated_datasets: number
+  entries: { input_name: string; source_column: string | null }[]
+}
+
+export interface ReuseImpact {
+  input_id: string
+  input_name: string
+  reused: boolean
+  reasons: string[]
+  source_column: string | null
+}
+
+export interface ReuseResult {
+  build_id: string
+  reused_from_spec_id: string
+  impact: ReuseImpact[]
+  needs_review: ReuseImpact[]
+}
+
+/** AAS 카탈로그 적재 정보 (ai-ready/{model}/{dataset_id}/) */
+export interface CatalogInfo {
+  aas_id: string
+  aas_uri: string
+  data_uri: string
+  spec_uri: string
+  prefix: string
+  model_slug: string
+  layers: { source_layer: string | null; raw: string | null; standardized: string | null }
+}
+
 export interface AIReadyDataset {
   ai_ready_dataset_id: string
   name: string
@@ -184,6 +295,9 @@ export interface AIReadyDataset {
   column_count: number
   columns: string[]
   validation: { passed: boolean; checks: Record<string, boolean>; issues: { code: string; severity: string; message: string }[] }
+  spec_id?: string
+  version?: string
+  catalog?: Partial<CatalogInfo>
 }
 
 export const mapping = {
@@ -200,8 +314,33 @@ export const mapping = {
     call<Review>("POST", `/mapping/builds/${buildId}/decisions`, { decisions, decided_by: decidedBy }),
   confirm: (buildId: string, decidedBy?: string) =>
     call<{ spec_id: string; spec_hash: string }>("POST", `/mapping/builds/${buildId}/confirm`, { decided_by: decidedBy }),
-  generate: (buildId: string, outputFormat = "csv") =>
-    call<AIReadyDataset>("POST", `/mapping/builds/${buildId}/generate`, { output_format: outputFormat }),
+  suggestSpecs: (requirementSetId: string, legacyDatasetId: string) =>
+    call<SpecSuggestion[]>("GET", "/mapping/specs/suggest", undefined, {
+      requirement_set_id: requirementSetId,
+      legacy_dataset_id: legacyDatasetId,
+    }),
+  reuseSpec: (specId: string, legacyDatasetId: string, requirementSetId: string) =>
+    call<ReuseResult>("POST", `/mapping/specs/${specId}/reuse`, {
+      legacy_dataset_id: legacyDatasetId,
+      requirement_set_id: requirementSetId,
+    }),
+  /** catalogKey: 카탈로그 폴더(ai-ready/{catalogKey}/{dataset_id}/) — 플랫폼 모델 ID */
+  generate: (buildId: string, opts: { outputFormat?: string; name?: string; catalogKey?: string } = {}) =>
+    call<AIReadyDataset>("POST", `/mapping/builds/${buildId}/generate`, {
+      output_format: opts.outputFormat ?? "csv",
+      name: opts.name,
+      catalog_key: opts.catalogKey,
+    }),
+}
+
+/* ------------------------------------------------------------------ AAS 카탈로그 */
+
+export const catalog = {
+  datasetAas: (datasetId: string) => call<Record<string, unknown>>("GET", `/catalog/datasets/${datasetId}/aas`),
+}
+
+export function catalogAasUrl(datasetId: string): string {
+  return `${BASE}/api/v1/catalog/datasets/${datasetId}/aas`
 }
 
 /** 생성된 AI-Ready CSV 를 받아 상위 n 행을 [헤더, ...행] 으로 돌려준다 (미리보기용). */
