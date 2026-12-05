@@ -1,7 +1,7 @@
 // 엔진 보고 몸통 → 화면 줄. 순수 모듈(React · fetch · fs 를 모른다).
-import { taskWord } from "@/lib/register/code-words"
+import { taskWord, trainRecordWord } from "@/lib/register/code-words"
 
-import { ALGORITHM_NAMES, PROBLEM_NAMES } from "./korean-names"
+import { ALGORITHM_NAMES, METRIC_NAME_TABLE, PROBLEM_NAMES } from "./korean-names"
 import type { ReportRecord, TrainRunReport } from "./report-body"
 import { fieldPath, fieldsOf, GROUP_LABELS, GROUP_ORDER, type ReportGroup } from "./report-fields"
 
@@ -31,11 +31,12 @@ export function valueText(v: unknown): { text: string; empty: boolean } {
   return { text: JSON.stringify(v, null, 2), empty: false }
 }
 
-// 학습 방법 · 문제 종류는 고유명사 · 과제 낱말로 보인다. 모르는 값은 엔진이 준 그대로(기록 표라 숨기지 않는다).
+// 엔진 값(학습 방법 · 문제 종류 · 지표 · 상태 · 까닭 …)은 화면 낱말로 보인다. 모르는 값은 엔진이 준 그대로(기록 표라 숨기지 않는다).
 function wordOf(key: string, v: string): string {
   if (key === "algorithm") return Object.hasOwn(ALGORITHM_NAMES, v) ? ALGORITHM_NAMES[v] : v
   if (key === "problem_type") return Object.hasOwn(PROBLEM_NAMES, v) ? PROBLEM_NAMES[v] : taskWord(v)
-  return v
+  if (key === "validation_metric" || key === "primary_metric_name") return Object.hasOwn(METRIC_NAME_TABLE, v) ? METRIC_NAME_TABLE[v].label : v
+  return trainRecordWord(key, v)
 }
 
 function cellText(key: string, v: unknown): { text: string; empty: boolean } {
@@ -45,12 +46,9 @@ function cellText(key: string, v: unknown): { text: string; empty: boolean } {
   return { text: wordOf(key, t.text), empty: false }
 }
 
-const FOUND_BY_WORDS: Record<string, string> = { key_rule: "학습 저장 규칙", model_version: "모델 버전 기록" }
-
 // 결과 받기 칸의 「찾은 길」. 모르는 값은 그대로.
 export function foundByText(v: unknown): string {
-  const t = valueText(v).text
-  return Object.hasOwn(FOUND_BY_WORDS, t) ? FOUND_BY_WORDS[t] : t
+  return trainRecordWord("found_by", valueText(v).text)
 }
 
 const isRecord = (v: unknown): v is ReportRecord => typeof v === "object" && v !== null && !Array.isArray(v)

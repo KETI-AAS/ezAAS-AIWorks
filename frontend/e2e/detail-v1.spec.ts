@@ -3,7 +3,7 @@ import path from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { MENU_AI, SERVICE_NAME, SOURCE_BADGE, stripProperNouns } from "./fixtures/proper-nouns"
+import { MENU_AI, SERVICE_NAME, stripProperNouns } from "./fixtures/proper-nouns"
 
 // 상세 세 화면(0187) — 모델 · 짝 · 데이터셋이 실제로 쓰는 값을 보이는지. 값은 지어낸 견본(e2e/fixtures/detail-engine.mjs)이다.
 //
@@ -125,7 +125,7 @@ const ENGINE_VALUES = ["scikit-learn", "catboost", "onnx", ".pkl", ".cbm"]
 async function latinLeft(page: Page): Promise<string[]> {
   let text = await page.locator("main").innerText()
   for (const word of [...DATA_VALUES, ...ENGINE_VALUES]) text = text.split(word).join(" ")
-  text = stripProperNouns(text, [...MENU_AI, ...SOURCE_BADGE, ...SERVICE_NAME])
+  text = stripProperNouns(text, [...MENU_AI, ...SERVICE_NAME])
   return [...new Set(text.match(/[A-Za-z]{2,}(?:_[A-Za-z]+)*/g) ?? [])]
 }
 
@@ -171,7 +171,7 @@ test("영어 훑기: 세 화면의 모든 탭에 영어 화면 글이 없다", a
       if (tab) await page.getByRole("tab", { name: tab.trim(), exact: true }).click()
       let text = await page.locator("main").innerText()
       for (const word of DATA_VALUES) text = text.split(word).join(" ")
-      text = stripProperNouns(text, [...MENU_AI, ...SOURCE_BADGE])
+      text = stripProperNouns(text, [...MENU_AI])
       const words = text.match(/[A-Za-z]{2,}/g)
       if (words) found[`${url} ${tab}`] = [...new Set(words)]
     }

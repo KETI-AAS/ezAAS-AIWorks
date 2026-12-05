@@ -43,6 +43,29 @@ describe("학습 결과 칸 목록과 몸통 → 줄", () => {
     expect([foundByText("key_rule"), foundByText("model_version"), foundByText("other"), foundByText(null)]).toEqual(["학습 저장 규칙", "모델 버전 기록", "other", NO_RECORD])
   })
 
+  it("상태 · 까닭 · 출처 같은 엔진 값은 표에서 한글 낱말이고, 모르는 값은 받은 그대로", () => {
+    const r = body("passed", {
+      run: { status: "succeeded" },
+      recipe: { split_method: "time_based", validation_metric: "f1_macro", hyperparameters_source: "preset" },
+      result: { provenance: "real", validation_verdict: "below_threshold", primary_metric_name: "rmse" },
+      model_file: { found_by: "key_rule", file_state: "present" },
+      container: { status: "exited" },
+      events: [
+        { from_status: null, to_status: "queued", reason: "submitted" },
+        { from_status: "queued", to_status: "running", reason: "claimed" },
+        { from_status: "running", to_status: "succeeded", reason: "new_reason" },
+      ],
+    })
+    const text = (g: ReportGroup, path: string) => rowsOf(r, g).rows.find((x) => x.path === path)?.text
+    expect(text("run", "run.status")).toBe("완료")
+    expect(["split_method", "validation_metric", "hyperparameters_source"].map((k) => text("recipe", `recipe.${k}`))).toEqual(["시간 순", "분류별 균형 점수 평균", "미리 정한 값"])
+    expect(["provenance", "validation_verdict", "primary_metric_name"].map((k) => text("result", `result.${k}`))).toEqual(["실제 실행", "합격 기준 미달", "평균 제곱근 오차"])
+    expect([text("model_file", "model_file.found_by"), text("model_file", "model_file.file_state"), text("container", "container.status")]).toEqual(["학습 저장 규칙", "있음", "끝남"])
+    const ev = reportRows(r).find((g) => g.group === "events")
+    if (ev?.kind !== "table") throw new Error("표가 아니다")
+    expect(ev.lines.map((l) => [l[2], l[3]])).toEqual([["대기 중", "접수"], ["실행 중", "실행기가 맡음"], ["완료", "new_reason"]])
+  })
+
   it("칸 목록이 번호 규칙을 지킨다", () => {
     const nos = REPORT_FIELDS.map((f) => f.no)
     expect(nos.length).toBeGreaterThan(0)

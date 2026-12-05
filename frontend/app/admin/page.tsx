@@ -29,7 +29,7 @@ export default async function AdminPage() {
   const catalog: AdminCatalog = { models: itemsOf(models), datasets: itemsOf(datasets), pairs: itemsOf(pairs) }
   // 학습으로 생긴 뒤 판의 작업도 그 모델 이름으로 읽힌다(뒤 판 번호는 첫 판 행이 알려 준다).
   const modelNames: Record<number, string> = r.kind === "ok" ? versionNames(r.items) : {}
-  // 「확인 필요」 읽기는 한 곳(Provider) — 맨 위 띠와 아래 작업 큐가 같이 쓴다.
+  // 검토 대기 읽기는 한 곳(Provider) — 「확인 필요」 탭의 칸과 아래 작업 큐가 같이 쓴다.
   return (
     <AdminReviewsProvider>
       <AdminDashboard modelNames={modelNames} catalog={catalog} />

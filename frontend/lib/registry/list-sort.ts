@@ -12,11 +12,11 @@ export function modelSortValue(m: Model, key: string): number | undefined {
   return undefined
 }
 
-// 진짜(DB) 데이터셋은 성능 · 사용량 값이 없다. 예시 줄의 「성능순」은 9월 그대로 건수다.
+// 「건수순」은 v1 정렬(982659c) 그대로 건수가 많은 것부터다. 건수가 없는 줄은 값이 없다.
+// 진짜(DB) 데이터셋은 사용량 값이 없다.
 export function datasetSortValue(d: Dataset, key: string): number | undefined {
-  if (isCatalogId(d.id)) return undefined
-  if (key === "performance") return datasetSampleCount(d)
-  if (key === "usage") return d.downloads
+  if (key === "count") return /[0-9]/.test(d.totalSamples) ? datasetSampleCount(d) : undefined
+  if (key === "usage") return isCatalogId(d.id) ? undefined : d.downloads
   return undefined
 }
 

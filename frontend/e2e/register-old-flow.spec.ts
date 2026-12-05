@@ -405,6 +405,31 @@ test("(가짜 응답) 옛 흐름: 문제 종류 칸이 비었으면 적용 과�
 })
 
 // AAS 가 입력 종류 · 출력 이름을 엔진이 읽는 꼴로 이미 갖고 있는 구조: 이름판 Inputs / KindOfInput · Outputs / Dimension1 / Result, 데이터셋 Metadata / TargetVariable.
+test("(가짜 응답) 옛 흐름: 문제 종류를 바꾸면 그 칸 아래에도 같은 알림이 보이고, 과제 목록의 OCR 은 우리말 이름이다", async ({ page }) => {
+  await importHub(page)
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
+
+  await toModelStep(page)
+  await expect(page.getByTestId("task-mismatch-problem")).toHaveCount(0)
+  await page.getByTestId("inference-problem").click()
+  await page.getByRole("option", { name: "회귀", exact: true }).click()
+  const notice = page.getByTestId("task-mismatch-problem")
+  await expect(notice).toHaveText("고른 적용 과제 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 적용 과제를 따릅니다")
+  expect((await notice.boundingBox())!.y).toBeGreaterThan((await page.getByTestId("inference-problem").boundingBox())!.y)
+
+  await page.locator('[data-reg-field="task"]').click()
+  await expect(page.getByRole("option", { name: "문자 인식(OCR)", exact: true })).toBeVisible()
+})
+
+test("(가짜 응답) 등록 걸음 띠의 이름은 390 폭에서 잘리지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  await importHub(page)
+  const labels = page.getByTestId("register-step-label")
+  await expect(labels).toHaveText(["AAS 고르기", "정보 입력", "등록 확인"])
+  expect(await labels.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))).toEqual([])
+})
+
 const coll = (idShort: string, ...value: unknown[]) => ({ modelType: "SubmodelElementCollection", idShort, value })
 const PREFILLED = {
   ...STRUCTURE,

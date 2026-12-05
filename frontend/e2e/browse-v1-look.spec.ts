@@ -3,7 +3,7 @@ import path from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { MENU_AI, PARQUET_FORMAT, SOURCE_BADGE, TEXT_FORMATS, stripProperNouns } from "./fixtures/proper-nouns"
+import { MENU_AI, PARQUET_FORMAT, TEXT_FORMATS, stripProperNouns } from "./fixtures/proper-nouns"
 
 // 목록 세 화면(/pairs · /datasets · /models) 모양 시험(0186) — 진짜 줄만 보이는 판(예시 끔)에서 세 폭으로 돌며
 // ① png 를 남기고 ② 가로 넘침 ③ 화면 글 영어 ④ 서버에 없는 칸 · 단추가 없는 것 ⑤ 접힌 「등록한 …」 줄과 상태 낱말을 본다.
@@ -14,11 +14,11 @@ import { MENU_AI, PARQUET_FORMAT, SOURCE_BADGE, TEXT_FORMATS, stripProperNouns }
 //   E2E_BASE_URL=http://127.0.0.1:3157 E2E_SHOT_DIR=<png 를 둘 폴더> pnpm exec playwright test e2e/browse-v1-look.spec.ts
 
 const SHOT_DIR = process.env.E2E_SHOT_DIR?.trim() ?? ""
-const EXTRA = [...MENU_AI, ...SOURCE_BADGE, ...TEXT_FORMATS, ...PARQUET_FORMAT]
+const EXTRA = [...MENU_AI, ...TEXT_FORMATS, ...PARQUET_FORMAT]
 
 const PAGES = [
   { path: "/pairs", name: "짝", sorts: ["최신순", "성능순"], gone: ["내려받기순", "사용량순"] },
-  { path: "/datasets", name: "데이터셋", sorts: ["최신순"], gone: ["성능순", "사용량순"] },
+  { path: "/datasets", name: "데이터셋", sorts: ["최신순", "건수순"], gone: ["성능순", "사용량순"] },
   { path: "/models", name: "모델", sorts: ["최신순", "성능순"], gone: ["사용량순"] },
 ] as const
 

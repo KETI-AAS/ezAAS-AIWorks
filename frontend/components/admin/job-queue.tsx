@@ -43,9 +43,9 @@ function failText(r: Exclude<DeResult<unknown>, { kind: "ok" }>): string {
 
 type Problem = { kind: "missing" } | { kind: "refresh" | "load"; text: string }
 
-// 「확인 필요」 패널은 관리 화면 맨 위로 옮겼다(components/admin/admin-reviews.tsx). 여기서는 그 읽기를 받아 표 줄의 상태만 맞춘다.
+// 검토 대기 칸은 AAS 표 「확인 필요」 탭 안에 있다(components/admin/admin-reviews.tsx). 여기서는 그 읽기를 받아 표 줄의 상태만 맞춘다.
 export function JobQueue() {
-  const reviews = useAdminReviews() // 「확인 필요」 읽기는 관리 화면 맨 위 띠와 같은 것(AdminReviewsProvider)
+  const reviews = useAdminReviews() // 검토 대기 읽기는 「확인 필요」 탭의 칸과 같은 것(AdminReviewsProvider)
   const [kind, setKind] = useState("")
   const [status, setStatus] = useState("")
   const [items, setItems] = useState<JobListItem[]>([])

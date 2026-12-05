@@ -74,6 +74,7 @@ test("(b) 같은 탭 관리 큐에서 승인하면 다음 읽기를 기다리지
   await fakeEngine(page)
   await page.goto("/admin")
   await bellKnowsPending(page)
+  await page.getByRole("tab", { name: /^확인 필요/ }).click()
   await page.getByTestId("review-row-prep-9").getByRole("button", { name: "승인" }).click()
   await expect(page.getByTestId("review-row-prep-9")).toHaveCount(0)
   // 읽기 간격(10초)보다 훨씬 짧은 한도 안에 떠야 한다
@@ -92,6 +93,7 @@ test("(b) 같은 탭 관리 큐에서 거절해도 곧바로 「관리자가 거
   await fakeEngine(page)
   await page.goto("/admin")
   await bellKnowsPending(page)
+  await page.getByRole("tab", { name: /^확인 필요/ }).click()
   await page.getByTestId("review-row-prep-9").getByRole("button", { name: "거절" }).click()
   await page.getByTestId("reject-reason").fill("의심 파일을 못 믿는다")
   await page.getByTestId("reject-submit").click()

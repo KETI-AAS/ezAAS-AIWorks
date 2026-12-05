@@ -93,11 +93,19 @@ const TASK_WORDS: Record<string, string> = {
   Segmentation: "영역 분할",
   "Anomaly Detection": "이상 탐지",
   Forecasting: "예측",
-  OCR: "OCR",
+  OCR: "문자 인식(OCR)",
 }
 
-/** 작업 종류의 한국어 낱말. 등록 DB 의 소문자 값(classification · regression)도 같은 말, 모르는 값은 그대로. */
-export const taskWord = (task: string): string => TASK_WORDS[task] ?? labelIn(PROBLEM_OPTIONS, task) ?? task
+/**
+ * 작업 종류의 한국어 낱말. 회귀 · 분류는 catalog-adapter taskOf 와 같은 정규화를 먼저 거친다 —
+ * 등록 DB · 엔진의 값 꼴(classification · multiclass_classification · binary_classification …)도 같은 말이다. 모르는 값은 그대로.
+ */
+export function taskWord(task: string): string {
+  const t = task.toLowerCase()
+  if (/regress/.test(t)) return problemWordOf("regression")
+  if (/classif/.test(t)) return problemWordOf("classification")
+  return TASK_WORDS[task] ?? labelIn(PROBLEM_OPTIONS, task) ?? task
+}
 
 export const modalityWord = (code: string): string => labelIn(MODALITY_OPTIONS, code) ?? code
 export const problemWord = (code: string): string => labelIn(PROBLEM_OPTIONS, code) ?? code
@@ -112,3 +120,55 @@ export const noteWord = (code: string): string => NOTE_WORDS[code] ?? code
 export const contractNoticeWord = (code: string): string => CONTRACT_WORDS[code] ?? code
 /** 아는 올리기 검사 실패 코드면 쉬운 말, 모르면 null(부르는 쪽이 엔진 글을 그대로 쓴다). */
 export const prepFailureWord = (code: string | null | undefined): string | null => (code ? PREP_WORDS[code] ?? null : null)
+
+// 학습 「자세한 기록」 표 · 이벤트 표 · 진행 기록 줄의 엔진 값 — 엔진 migrations/schema.sql 의 CHECK 목록과 ops/jobs/repository.py 의 까닭 낱말.
+// 학습 방법 · 문제 종류 · 지표 이름은 lib/training/korean-names 가 정본이라 여기 다시 적지 않는다.
+export const JOB_STATUS_WORDS: Record<string, string> = {
+  queued: "대기 중",
+  starting: "시작하는 중",
+  running: "실행 중",
+  succeeded: "완료",
+  failed: "실패",
+  canceled: "취소됨",
+}
+export const JOB_REASON_WORDS: Record<string, string> = {
+  submitted: "접수",
+  claimed: "실행기가 맡음",
+  started: "실행 시작",
+  succeeded: "완료",
+  failed: "실패",
+  cancel_requested: "취소 요청",
+  retry: "다시 시도",
+  drained: "서비스 갱신으로 다시 대기",
+  lease_expired: "실행기 응답 끊김",
+  timed_out: "시간 초과",
+  queue_expired: "대기 시간 초과",
+}
+// 컨테이너 상태(train_container.status)
+const CONTAINER_STATUS_WORDS: Record<string, string> = {
+  created: "만들어짐",
+  running: "실행 중",
+  paused: "일시 정지",
+  restarting: "다시 시작 중",
+  removing: "지우는 중",
+  exited: "끝남",
+  dead: "멈춤",
+}
+// 기록 표의 칸 이름(엔진 열쇠) → 그 칸에 오는 값의 낱말
+const TRAIN_RECORD_WORDS: Record<string, Record<string, string>> = {
+  status: { ...CONTAINER_STATUS_WORDS, ...JOB_STATUS_WORDS },
+  from_status: JOB_STATUS_WORDS,
+  to_status: JOB_STATUS_WORDS,
+  reason: JOB_REASON_WORDS,
+  provenance: { real: "실제 실행", simulated: "예시(실제 값 아님)", unknown: "모름" },
+  found_by: { key_rule: "학습 저장 규칙", model_version: "모델 버전 기록", conflict: "기록이 서로 어긋남" },
+  file_state: { present: "있음", purged: "삭제됨", absent: "파일 없음", unknown: "알 수 없음" },
+  validation_verdict: { passed: "합격", below_threshold: "합격 기준 미달", not_set: "합격 기준 없음" },
+  split_method: { random: "무작위", time_based: "시간 순", group: "묶음별", manual: "직접 지정" },
+  hyperparameters_source: { user: "사용자 입력", preset: "미리 정한 값", default: "기본값", aas: "AAS 값" },
+}
+/** 학습 기록 칸(key)의 엔진 값 → 한글 낱말. 모르는 칸 · 값은 받은 그대로. */
+export function trainRecordWord(key: string, value: string): string {
+  const table = Object.hasOwn(TRAIN_RECORD_WORDS, key) ? TRAIN_RECORD_WORDS[key] : undefined
+  return table && Object.hasOwn(table, value) ? table[value] : value
+}

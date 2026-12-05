@@ -2,6 +2,7 @@
 
 // 등록 2 단계 Model 칸의 「추론에 필요한 정보」: 입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값. 값은 register-workflow 가 들고, 여기는 그리기만 한다.
 // 입력 종류 · 출력 이름은 AAS 에서 엔진이 읽는 꼴로 채워졌으면 잠긴다(lockedFields).
+import { TaskMismatchNotice } from "@/components/register/task-mismatch-notice"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { InferenceGapField, InferencePrefill } from "@/lib/aas/ai-submodel"
@@ -69,6 +70,7 @@ function SelectBox({
   help,
   locked = false,
   error = null,
+  notice = null,
   onChange,
 }: {
   label: string
@@ -80,6 +82,7 @@ function SelectBox({
   help?: string
   locked?: boolean // AAS 값이라 화면에서 바꾸지 않는 칸
   error?: string | null
+  notice?: React.ReactNode // 칸 아래에 더 놓는 알림
   onChange: (value: string) => void
 }) {
   return (
@@ -95,6 +98,7 @@ function SelectBox({
         </SelectContent>
       </Select>
       {help && <p className="text-xs text-muted-foreground">{help}</p>}
+      {notice}
     </FieldBox>
   )
 }
@@ -182,6 +186,7 @@ export function InferenceFields({
   onTouch,
   classNameHints,
   classPrefill = "",
+  taskNotice = null,
   onChange,
 }: {
   form: InferenceForm
@@ -192,6 +197,7 @@ export function InferenceFields({
   onTouch?: (field: InferenceGapField) => void // 칸을 바꿀 때 불린다
   classNameHints: string[] // AAS 데이터셋의 클래스 이름 칸(힌트 글)
   classPrefill?: string // 분류 값 칸을 AAS 에서 미리 채운 글
+  taskNotice?: string | null // 「적용 과제」 와 「문제 종류」 가 다를 때의 알림 글(문제 종류 칸 아래)
   onChange: (next: InferenceForm) => void
 }) {
   const same = unchanged(form, prefill)
@@ -249,6 +255,7 @@ export function InferenceFields({
         value={form.problem}
         origin={originLine({ current: form.problem, unchanged: same.problem, from: problem.from, raw: null, emptyNote: problem.note ? PROBLEM_NOTES[problem.note] : null })}
         error={reasonOf("problem")}
+        notice={<TaskMismatchNotice text={taskNotice} testId="task-mismatch-problem" />}
         onChange={(v) => set({ problem: v }, "problem")}
       />
       <ClassValuesBox
