@@ -15,16 +15,68 @@ Swagger: http://localhost:8002/docs
 ```
 app/
   main.py          # 앱 진입점, /health, 라우터 등록
+  ingestion/       # 수집(커넥터): 원천 위치 등록 → 연결 테스트 → 스키마 그룹 → 샘플 → 명세 컬럼만 추출
   mapping/         # 의미 매핑 (AAS 입력 요구조건 ↔ 레거시 컬럼) → MappingSpec
   preprocessing/   # 공통·특화 전처리 (MappingSpec 기반)
 tests/
+  ingestion/
   mapping/
 examples/
   mapping/
+docker-compose.poc.yml   # PoC: RustFS(S3 호환) + 서비스 단독 실행
+scripts/upload_to_s3.sh
 ```
 
 `mapping` 과 `preprocessing` 사이의 경계는 `MappingSpec`(`app/mapping/schemas/mapping.py`) 입니다.
 `preprocessing` 은 `mapping` 내부 모듈을 직접 import 하지 않고 `MappingSpec` 과 데이터셋만 입력으로 받습니다.
+
+## Ingestion (`app/ingestion/`) — 대용량 원천을 업로드 없이 읽기
+
+원천 파일을 API 로 업로드하지 않습니다. **위치(객체 저장소 버킷/경로 + 패턴)만 등록**하면 커넥터가 DuckDB 로 원천을 직접 읽습니다.
+의미 매핑은 **샘플·프로파일·컬럼 정의 파일(annotation)** 만 쓰고, 전체 데이터는 **매핑 명세가 확정된 뒤 명세에 있는 컬럼만** 원천에서 추출합니다.
+
+```
+① 소스 등록      POST /api/v1/ingestion/sources            {name, connector_type:"csv", config:{location, pattern, annotation_uri}}
+② 연결 테스트    POST /api/v1/ingestion/sources/{id}/test   → 파일 수·용량
+③ 스키마 탐색    POST /api/v1/ingestion/sources/{id}/discover → 헤더가 같은 파일끼리 그룹(= 데이터셋 후보)
+   (선택)        GET  .../groups/{gid}/preview · GET .../groups/{gid}/annotation
+④ 데이터셋 등록  POST .../groups/{gid}/register             → legacy_dataset_id (샘플 N행 + annotation 으로 분석)
+⑤ 매핑           /api/v1/mapping/builds … decisions … confirm   (기존과 동일)
+⑥ 생성           POST /api/v1/mapping/builds/{id}/generate  → 명세 컬럼만 전체 파일에서 추출(Parquet 스트리밍) → 변환·검증
+```
+
+| 항목 | 동작 |
+|---|---|
+| 객체 저장소 | S3 호환이면 무엇이든 (`S3_ENDPOINT/S3_ACCESS_KEY/S3_SECRET_KEY`). PoC 는 RustFS — MinIO 는 공개 Docker 이미지 배포 중단 |
+| 커넥터 유형 | `csv` (객체 저장소 `s3://…` 또는 `INGESTION_LOCAL_ROOTS` 안의 서버 경로). 새 유형은 `connectors/base.py:Connector` 구현 후 `connectors/__init__.py` 에 등록 |
+| 스키마 그룹 | 파일마다 헤더·자료형을 추론해 **컬럼 구성이 같은 파일끼리** 묶음. 파일마다 자료형이 다르게 추론된 컬럼은 `type_conflicts` 로 표시 |
+| 샘플 | 그룹 안의 여러 파일에서 고르게 `INGESTION_SAMPLE_ROWS` 행. 프로파일은 샘플 기준(`source_ref.profile_basis`). 전체 행 수는 `count_rows:true` 일 때만 계산 |
+| annotation | `column_name, description, data_type, role, variable_group, [unit]` 열을 해석. **이름이 정확히 같은 컬럼에만** 적용하고, 비슷한 이름(오타)은 경고만 함. `unit` 열이 있으면 단위가 '명시' 정보가 됨 |
+| 추출 | 생성 시 명세의 원천 컬럼 + 시간 컬럼만 읽어 `data/ingestion/extracts/*.parquet` 로 스트리밍 저장 후 기존 생성·검증 로직 적용 |
+| 원천 보존·재현성 | 원천은 원래 위치에 그대로 두고, 등록 시점의 파일 구성(경로·크기)을 manifest 로 저장. 생성 시 원천이 바뀌었으면 409 → 재등록 후 명세 재사용(reuse) |
+| 보안 | 로컬 경로는 `INGESTION_LOCAL_ROOTS` 안만 허용(기본 비활성), 파라미터 바인딩으로 SQL 구성 |
+
+### PoC 실행
+
+```bash
+cd services/dataset-orchestration
+docker compose -f docker-compose.poc.yml up --build      # RustFS(:9000, 콘솔 :9001) + 서비스(:8002)
+scripts/upload_to_s3.sh ~/data/pcb_etching pcb_etching   # (다른 터미널) 로컬 CSV 폴더 → s3://landing/pcb_etching/
+```
+```bash
+# 소스 등록 → 테스트 → 탐색
+curl -X POST localhost:8002/api/v1/ingestion/sources -H 'Content-Type: application/json' -d '{
+  "name": "PCB 에칭", "connector_type": "csv",
+  "config": {"location": "s3://landing/pcb_etching/", "pattern": "*.csv",
+             "annotation_uri": "s3://landing/pcb_etching/annotation.xlsx"}}'
+curl -X POST localhost:8002/api/v1/ingestion/sources/<source_id>/test
+curl -X POST localhost:8002/api/v1/ingestion/sources/<source_id>/discover
+curl -X POST localhost:8002/api/v1/ingestion/sources/<source_id>/groups/<group_id>/register -H 'Content-Type: application/json' -d '{}'
+```
+이후 `legacy_dataset_id` 로 아래 Mapping API 를 그대로 사용합니다.
+
+제약(PoC): 생성 단계의 변환·검증은 추출된 **매핑 컬럼만** pandas 로 처리합니다(전체 컬럼이 아니라 수 개 컬럼 × 전체 행). 수억 행 규모는 변환·검증을 DuckDB SQL 로 옮기는 단계가 다음 작업입니다.
+인코딩은 기본 `auto` 입니다 — UTF-8 로 읽어 보고 깨지면 CP949 로 판정합니다(`duckdb-extension-encodings` 동봉, 오프라인 동작). 특정 인코딩은 `config.encoding` 으로 지정합니다.
 
 ## Mapping (`app/mapping/`)
 

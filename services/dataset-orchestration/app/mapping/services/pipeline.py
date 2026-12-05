@@ -15,7 +15,7 @@ import hashlib
 import json
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import pandas as pd
 
@@ -23,7 +23,7 @@ from app.mapping.config import Settings
 from app.mapping.core import dataset_builder, legacy_analyzer
 from app.mapping.core.aas_parser import parse_requirements, requirement_hash
 from app.mapping.core.embedding import build_embedding_provider
-from app.mapping.core.evaluator import ATTR_LABEL_KO, Evaluator
+from app.mapping.core.evaluator import ATTR_LABEL_KO, Evaluator, norm_name
 from app.mapping.core.retriever import resolve_top_k, retrieve_top_k, similarity_for
 from app.mapping.core.semantic import (
     SemanticContext,
@@ -31,8 +31,16 @@ from app.mapping.core.semantic import (
     build_interpreter,
     build_knowledge_graph,
 )
-from app.mapping.schemas.build import AIReadyDataset, BuildStep, DatasetBuild, GenerateRequest, ValidationReport
-from app.mapping.schemas.candidate import CandidateEvaluation, CheckStatus, InputCandidates, Tier, UnitConversion
+from app.mapping.schemas.build import (
+    AIReadyDataset,
+    BuildStep,
+    DatasetBuild,
+    FeasibilityReport,
+    GenerateRequest,
+    InputFeasibility,
+    ValidationReport,
+)
+from app.mapping.schemas.candidate import CandidateEvaluation, CheckStatus, Feasibility, InputCandidates, Tier, UnitConversion
 from app.mapping.schemas.legacy import ColumnMetadataInput, LegacyDataset
 from app.mapping.schemas.mapping import (
     ConfirmationInfo,
@@ -49,7 +57,7 @@ from app.mapping.schemas.mapping import (
     TransformSpec,
     UserDecision,
 )
-from app.mapping.schemas.requirement import Attr, ModelInputRequirement, RequirementSet
+from app.mapping.schemas.requirement import Attr, ModelInputRequirement, ReferenceProfile, RequirementSet
 from app.mapping.storage.repository import FileRepository
 
 
@@ -73,6 +81,48 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+VERDICT_LABEL = {
+    "feasible": "가능",
+    "conditional": "조건부 가능",
+    "infeasible": "불가",
+    "undeterminable": "판단 불가",
+}
+_LOW_INTERPRETABILITY = 0.2
+
+
+def _verdict(items: list[InputFeasibility], interpretability: float) -> str:
+    st = {i.feasibility for i in items}
+    if Feasibility.MISSING in st:
+        # 컬럼 대부분이 해석되지 않으면(예: 익명화된 컬럼명) '없음' 을 단정할 수 없다
+        return "undeterminable" if interpretability < _LOW_INTERPRETABILITY else "infeasible"
+    if Feasibility.UNDETERMINABLE in st:
+        return "undeterminable"
+    if st <= {Feasibility.MATCHED}:
+        return "feasible"
+    return "conditional"
+
+
+def _verdict_summary(inputs, targets, inference, training, interp) -> str:
+    def names(items, *fs):
+        return ", ".join(i.name for i in items if i.feasibility in fs)
+
+    n_ok = sum(1 for i in inputs if i.feasibility in (Feasibility.MATCHED, Feasibility.PROBABLE, Feasibility.AMBIGUOUS))
+    parts = [f"모델 입력 {len(inputs)}개 중 {n_ok}개 대응 컬럼 확인 → 추론 {VERDICT_LABEL[inference]}"]
+    if missing := names(inputs, Feasibility.MISSING):
+        label = "대응 컬럼 미확인" if interp < _LOW_INTERPRETABILITY else "없음"
+        parts.append(f"{label}: {missing}")
+    if unknown := names(inputs, Feasibility.UNDETERMINABLE):
+        parts.append(f"판단 불가: {unknown}")
+    if check := names(inputs, Feasibility.PROBABLE, Feasibility.AMBIGUOUS):
+        parts.append(f"확인 필요: {check}")
+    if training:
+        t_ok = names(targets, Feasibility.MATCHED, Feasibility.PROBABLE, Feasibility.AMBIGUOUS)
+        parts.append(f"정답 컬럼 {t_ok or '미확인'} → 학습 {VERDICT_LABEL[training]}")
+    if interp < _LOW_INTERPRETABILITY:
+        parts.append(f"원천 컬럼 중 의미를 해석한 비율 {interp:.0%} — 컬럼 설명·단위 메타데이터 보완 필요")
+    return " / ".join(parts)
+
+
 class MappingService:
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -84,9 +134,17 @@ class MappingService:
         self.interpreter = build_interpreter(settings.interpreter_backend, self.dictionary, self.kg)
         self.ctx = SemanticContext(self.dictionary, self.kg, self.interpreter)
         self.embedding = build_embedding_provider(settings.embedding_backend, settings.embedding_model)
-        self.evaluator = Evaluator(self.dictionary, self.kg, settings.allow_numeric_string_cast)
+        self.evaluator = Evaluator(self.dictionary, self.kg, settings.allow_numeric_string_cast,
+                                   settings.candidate_noise_floor)
         self.repo = FileRepository(settings.data_dir)
         self._df_cache: dict[str, pd.DataFrame] = {}
+        # connection_type → (legacy dataset, 필요한 컬럼) → DataFrame. 커넥터 기반 원천은 생성 시
+        # 매핑 명세의 컬럼만 원천에서 추출한다 (app.ingestion 이 등록).
+        self.source_loaders: dict[str, Callable[[LegacyDataset, list[str]], pd.DataFrame]] = {}
+
+    def register_source_loader(self, connection_type: str,
+                               loader: Callable[[LegacyDataset, list[str]], pd.DataFrame]) -> None:
+        self.source_loaders[connection_type] = loader
 
     # ===================================================================== 조회 헬퍼
     def get_requirements(self, rid: str) -> RequirementSet:
@@ -127,11 +185,45 @@ class MappingService:
         return self._df_cache[lds.legacy_dataset_id]
 
     # ===================================================================== 1. 요구조건
-    def parse_requirements(self, env: dict) -> RequirementSet:
-        rs = parse_requirements(env, self.ctx)
+    def parse_requirements(self, env: dict, include_targets: bool = False) -> RequirementSet:
+        rs = parse_requirements(env, self.ctx, include_targets)
         self.repo.save("requirements", rs.requirement_set_id, rs)
         self.repo.log("requirements.parsed", "requirement_set", rs.requirement_set_id,
                       {"inputs": [r.name for r in rs.inputs], "hash": rs.content_hash, "warnings": rs.warnings})
+        return rs
+
+    def attach_reference_profile(self, rid: str, data: bytes, filename: str,
+                                 column_map: Optional[dict[str, str]] = None) -> RequirementSet:
+        """모델 학습 데이터셋 → 입력항목별 값 분포(참조 프로파일). 이후 후보의 값 범위 판단 기준이 된다.
+        컬럼은 column_map{입력명: 컬럼} > 입력명/idShort 와 같은 이름 순으로 찾는다."""
+        rs = self.get_requirements(rid)
+        df = legacy_analyzer.read_table(data, legacy_analyzer.detect_format(filename))
+        column_map = column_map or {}
+        by_norm = {norm_name(c): str(c) for c in df.columns}
+        unmatched, inputs = [], []
+        for r in rs.inputs:
+            col = column_map.get(r.name) or column_map.get(r.input_id) \
+                or by_norm.get(norm_name(r.name)) or by_norm.get(norm_name(r.id_short))
+            if col is not None and col not in df.columns:
+                raise ValueError(f"column_map 의 '{col}' 이(가) 참조 데이터셋에 없습니다")
+            values = pd.to_numeric(df[col], errors="coerce").dropna() if col else pd.Series(dtype=float)
+            if values.empty:
+                unmatched.append(r.name)
+                inputs.append(r.model_copy(update={"reference_profile": None}))
+                continue
+            unit = r.attr(Attr.UNIT)
+            inputs.append(r.model_copy(update={"reference_profile": ReferenceProfile(
+                source=filename, column=col, unit=str(unit.value) if unit.known else None, count=int(len(values)),
+                min=float(values.min()), max=float(values.max()), mean=float(values.mean()), std=float(values.std(ddof=0)),
+                p05=float(values.quantile(0.05)), p95=float(values.quantile(0.95)),
+            )}))
+        warnings = [w for w in rs.warnings if not w.startswith("참조 데이터셋")]
+        if unmatched:
+            warnings.append(f"참조 데이터셋 {filename} 에서 값을 찾지 못한 입력: {', '.join(unmatched)} (column_map 으로 지정 가능)")
+        rs = rs.model_copy(update={"inputs": inputs, "reference_dataset": filename, "warnings": warnings})
+        self.repo.save("requirements", rs.requirement_set_id, rs)
+        self.repo.log("requirements.reference_profile", "requirement_set", rid,
+                      {"file": filename, "matched": [r.name for r in inputs if r.reference_profile], "unmatched": unmatched})
         return rs
 
     # ===================================================================== 2. 레거시
@@ -146,6 +238,53 @@ class MappingService:
         self.repo.log("legacy.registered", "legacy_dataset", tmp_id,
                       {"file": filename, "rows": ds.record_count, "columns": ds.column_count, "schema_hash": ds.schema_hash})
         return ds
+
+    def register_legacy_frame(
+        self,
+        df: pd.DataFrame,
+        name: str,
+        metadata: Any = None,
+        *,
+        connection_type: str,
+        source_uri: Optional[str],
+        content_hash: Optional[str],
+        record_count: int,
+        source_ref: Optional[dict] = None,
+    ) -> LegacyDataset:
+        """커넥터가 읽은 샘플 DataFrame 으로 레거시 데이터셋 등록. 원천 전체는 원래 위치에 두고,
+        샘플만 분석·미리보기용으로 보관한다. 생성 시에는 source_loaders 로 원천에서 다시 추출한다."""
+        lid = f"lds_{uuid.uuid4().hex[:12]}"
+        sample_path = self.repo.raw_path(lid, "sample.parquet")
+        df.to_parquet(sample_path, index=False)
+        if isinstance(metadata, dict) and all(isinstance(v, ColumnMetadataInput) for v in metadata.values()):
+            meta = metadata
+        else:
+            meta = legacy_analyzer.parse_column_metadata(metadata)
+        cols, time_col = legacy_analyzer.analyze_dataframe(self.ctx, df, meta)
+        ds = LegacyDataset(
+            legacy_dataset_id=lid, name=name, source_uri=source_uri, connection_type=connection_type,
+            file_format="parquet", stored_path=str(sample_path), content_hash=content_hash,
+            record_count=int(record_count), column_count=int(df.shape[1]), columns=cols, time_column=time_col,
+            source_ref=source_ref,
+        )
+        ds.schema_hash = legacy_analyzer.schema_hash(cols)
+        self._df_cache[lid] = df
+        self.repo.save("legacy", lid, ds)
+        self.repo.log("legacy.registered", "legacy_dataset", lid, {
+            "source": source_uri, "connection_type": connection_type, "sample_rows": int(len(df)),
+            "rows": int(record_count), "columns": ds.column_count, "schema_hash": ds.schema_hash,
+        })
+        return ds
+
+    def _source_frame(self, ds: LegacyDataset, spec: MappingSpec) -> pd.DataFrame:
+        """생성용 원천 데이터: 커넥터 원천이면 명세에 있는 컬럼(+시간 컬럼)만 원천에서 추출, 아니면 보존 파일."""
+        loader = self.source_loaders.get(ds.connection_type)
+        if loader is None:
+            return self.load_df(ds)
+        cols = [e.source_column for e in spec.entries if e.source_column]
+        if spec.time_column:
+            cols.append(spec.time_column)
+        return loader(ds, list(dict.fromkeys(cols)))
 
     def supplement_column(self, lid: str, column: str, supplement: ColumnMetadataInput, actor: str | None = None) -> LegacyDataset:
         ds = self.get_legacy(lid)
@@ -174,12 +313,52 @@ class MappingService:
             candidates=self._generate_candidates(rs, ds, k),
             states={r.input_id: InputMappingState(input_id=r.input_id) for r in rs.inputs},
         )
+        build.feasibility = self.assess_feasibility(rs, ds, build.candidates)
         self.repo.save("builds", build.build_id, build)
         self.repo.log("build.created", "dataset_build", build.build_id, {
             "requirement_set_id": rs.requirement_set_id, "legacy_dataset_id": ds.legacy_dataset_id, "top_k": k,
             "primary": {i: c.primary for i, c in build.candidates.items()},
+            "feasibility": {"inference": build.feasibility.inference, "training": build.feasibility.training},
         })
         return build
+
+    def get_feasibility(self, build_id: str) -> FeasibilityReport:
+        build = self.get_build(build_id)
+        if build.feasibility is None:  # 이전 버전에서 만든 빌드
+            build.feasibility = self.assess_feasibility(
+                self.get_requirements(build.requirement_set_id), self.get_legacy(build.legacy_dataset_id), build.candidates)
+        return build.feasibility
+
+    def assess_feasibility(self, rs: RequirementSet, ds: LegacyDataset, candidates: dict[str, InputCandidates]) -> FeasibilityReport:
+        filled = [c for c in ds.columns if c.profile.inferred_dtype != "empty"]
+        interp = round(sum(1 for c in filled if c.attr(Attr.CONCEPT).known) / len(filled), 3) if filled else 0.0
+        items = []
+        for r in rs.inputs:
+            ic = candidates[r.input_id]
+            col = ic.primary or ic.suggested
+            ev = next((e for e in ic.candidates if e.column_name == col), None)
+            notes = list(ev.needs_confirmation) if ev else []
+            if ic.feasibility == Feasibility.AMBIGUOUS:
+                close = [e.column_name for e in ic.candidates if e.column_name != col][:2]
+                notes.insert(0, f"비슷한 후보가 여럿 — {col} / {', '.join(close)} 중 선택 필요")
+            elif ic.feasibility == Feasibility.MISSING and ic.candidates:
+                notes.append("후보는 있으나 모두 불일치: " + "; ".join(
+                    f"{e.column_name}({'; '.join(e.mismatches)[:80]})" for e in ic.candidates[:2]))
+            items.append(InputFeasibility(input_id=r.input_id, name=r.name, role=r.role,
+                                          feasibility=ic.feasibility, column=col, notes=notes))
+        inputs = [i for i in items if i.role != "target"]
+        targets = [i for i in items if i.role == "target"]
+        inference = _verdict(inputs, interp)
+        training = _verdict(inputs + targets, interp) if targets else None
+        return FeasibilityReport(
+            inference=inference,
+            inference_label=VERDICT_LABEL[inference],
+            training=training,
+            training_label=VERDICT_LABEL[training] if training else None,
+            column_interpretability=interp,
+            summary=_verdict_summary(inputs, targets, inference, training, interp),
+            inputs=items,
+        )
 
     # ===================================================================== 4. 사용자 확인
     def _eval_column(self, req: ModelInputRequirement, ds: LegacyDataset, column: str) -> CandidateEvaluation:
@@ -266,7 +445,7 @@ class MappingService:
         # 사용자 선택 컬럼이 후보 목록에 없으면 추가하여 근거 유지
         if column not in {c.column_name for c in cands.candidates}:
             cands.candidates.append(ev)
-            build.candidates[d.input_id] = self.evaluator.finalize(req, cands.candidates, cands.top_k)
+            build.candidates[d.input_id] = self.evaluator.finalize(req, cands.candidates, cands.top_k, cands.filtered_out)
 
     def apply_decisions(self, build_id: str, req_body: DecisionRequest) -> ReviewResponse:
         build = self.get_build(build_id)
@@ -291,6 +470,7 @@ class MappingService:
                 continue
             self._apply_one(build, rs, ds, d, actor)
 
+        build.feasibility = self.assess_feasibility(rs, ds, build.candidates)
         build.current_step = BuildStep.CANDIDATES_READY
         build.spec_id = None  # 결정이 바뀌면 기존 명세는 더 이상 이 빌드의 현재 상태가 아님 → 재확정 필요
         build.updated_at = _now()
@@ -313,7 +493,8 @@ class MappingService:
                 st.blocking_issues.append(f"[{req.name}] 보완 정보 반영 결과 불일치가 확인되어 재확인 필요: {'; '.join(ev.mismatches)}")
             if st.column_name not in {c.column_name for c in build.candidates[iid].candidates}:
                 build.candidates[iid].candidates.append(ev)
-                build.candidates[iid] = self.evaluator.finalize(req, build.candidates[iid].candidates, build.top_k)
+                build.candidates[iid] = self.evaluator.finalize(req, build.candidates[iid].candidates, build.top_k,
+                                                                build.candidates[iid].filtered_out)
 
     def _preview(self, req: ModelInputRequirement, ds: LegacyDataset, ev: Optional[CandidateEvaluation], state: InputMappingState) -> list[PreviewRow]:
         if not ev:
@@ -483,7 +664,7 @@ class MappingService:
         spec = self.get_spec(build.spec_id)
         rs = self.get_requirements(spec.target.requirement_set_id)
         ds = self.get_legacy(spec.source.legacy_dataset_id)
-        df = self.load_df(ds)
+        df = self._source_frame(ds, spec)
         processing = body.processing or spec.processing
         out, report, log = dataset_builder.build_dataset(spec, df, rs, processing)
         build.last_validation = report
@@ -529,6 +710,7 @@ class MappingService:
                 "legacy_dataset_id": ds.legacy_dataset_id,
                 "source_content_hash": ds.content_hash,
                 "source_schema_hash": ds.schema_hash,
+                "source_ref": ds.source_ref,
                 "spec_id": spec.spec_id,
                 "spec_version": spec.version,
                 "processing": processing.model_dump(mode="json"),

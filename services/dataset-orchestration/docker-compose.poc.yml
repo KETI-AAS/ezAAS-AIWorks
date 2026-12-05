@@ -1,0 +1,62 @@
+# Dataset Orchestration PoC — RustFS(S3 호환 객체 저장소) + 서비스만 단독 실행
+#   docker compose -f docker-compose.poc.yml up --build
+#   RustFS 콘솔: http://localhost:9001 (ezaasadmin / ezaas-poc-secret), API 문서: http://localhost:8002/docs
+# ※ MinIO 는 공개 Docker 이미지 배포를 중단해 RustFS 로 대체. 서비스는 S3 표준만 사용하므로 MinIO/RustFS 모두 동작.
+name: do-poc
+
+x-s3-creds: &s3creds
+  AWS_ACCESS_KEY_ID: ezaasadmin
+  AWS_SECRET_ACCESS_KEY: ezaas-poc-secret
+  AWS_DEFAULT_REGION: us-east-1
+
+services:
+  rustfs:
+    image: rustfs/rustfs:latest
+    command: /data
+    environment:
+      RUSTFS_ACCESS_KEY: ezaasadmin
+      RUSTFS_SECRET_KEY: ezaas-poc-secret
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_OBS_LOGGER_LEVEL: error
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - rustfs_data:/data          # named volume: 권한(UID 10001) 설정 불필요
+
+  s3-init:                         # 수집용 버킷(landing) 생성
+    image: amazon/aws-cli:latest
+    depends_on:
+      - rustfs
+    environment: *s3creds
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 60); do aws --endpoint-url http://rustfs:9000 s3 ls >/dev/null 2>&1 && break; sleep 1; done
+        aws --endpoint-url http://rustfs:9000 s3 mb s3://landing 2>/dev/null || true
+        aws --endpoint-url http://rustfs:9000 s3 ls
+
+  dataset-orchestration:
+    build: .
+    ports:
+      - "8002:8002"
+    environment:
+      - PORT=8002
+      - SEMANTIC_MAPPING_DATA_DIR=/data
+      - S3_ENDPOINT=rustfs:9000
+      - S3_ACCESS_KEY=ezaasadmin
+      - S3_SECRET_KEY=ezaas-poc-secret
+      - S3_SECURE=false
+      - INGESTION_LOCAL_ROOTS=/landing     # 아래 볼륨으로 마운트한 서버 폴더도 원천으로 사용 가능
+    volumes:
+      - dataset_data:/data
+      - ./landing:/landing:ro             # 선택: 서버 폴더 원천 (읽기 전용)
+    depends_on:
+      s3-init:
+        condition: service_completed_successfully
+
+volumes:
+  rustfs_data:
+  dataset_data:

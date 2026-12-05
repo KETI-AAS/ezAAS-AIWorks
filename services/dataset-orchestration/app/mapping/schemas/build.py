@@ -10,7 +10,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
-from .candidate import InputCandidates
+from .candidate import Feasibility, InputCandidates
 from .common import utcnow
 from .mapping import InputMappingState, ProcessingOptions
 
@@ -22,6 +22,27 @@ class BuildStep(str, Enum):
     COMPLETED = "completed"                 # AI-Ready 데이터셋 생성 완료
 
 
+class InputFeasibility(BaseModel):
+    input_id: str
+    name: str
+    role: str                          # input / target
+    feasibility: Feasibility
+    column: Optional[str] = None       # 우선 추천 또는 유력 컬럼
+    notes: list[str] = Field(default_factory=list)
+
+
+class FeasibilityReport(BaseModel):
+    """원천 데이터로 이 모델을 추론/학습할 수 있는지에 대한 1차 판정 (컬럼 선별 기준)."""
+
+    inference: str                     # feasible / conditional / infeasible / undeterminable
+    inference_label: str
+    training: Optional[str] = None     # 정답(target) 요구조건이 있을 때만
+    training_label: Optional[str] = None
+    column_interpretability: float     # 값이 있는 컬럼 중 의미(개념)를 해석한 비율
+    summary: str
+    inputs: list[InputFeasibility] = Field(default_factory=list)
+
+
 class DatasetBuild(BaseModel):
     build_id: str
     requirement_set_id: str
@@ -29,6 +50,7 @@ class DatasetBuild(BaseModel):
     current_step: BuildStep = BuildStep.CANDIDATES_READY
     top_k: int
     candidates: dict[str, InputCandidates] = Field(default_factory=dict)
+    feasibility: Optional[FeasibilityReport] = None
     states: dict[str, InputMappingState] = Field(default_factory=dict)
     spec_id: Optional[str] = None
     ai_ready_dataset_id: Optional[str] = None

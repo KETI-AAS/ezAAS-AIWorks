@@ -302,12 +302,26 @@ def enrich_requirement(ctx: SemanticContext, req: ModelInputRequirement, notes: 
 
 
 # =========================================================================== 레거시 컬럼
+def _links_from_column_name(ctx: SemanticContext, name: str) -> list[_Link]:
+    """단위 표기 부분(nm_min, RPM)은 물리량 단서로만 쓰고 표현방식·위치 등으로 해석하지 않는다.
+    예) etch_rate_nm_min 의 'min' → '최소값' 오인 방지, Motor_RPM 의 'RPM' → 회전속도는 유지."""
+    links = _links_from_name(ctx, name, InfoStatus.INFERRED, EvidenceSource.COLUMN_NAME, "column_name")
+    stripped = units.strip_unit_from_name(name)
+    if stripped == name:
+        return links
+    kept = _links_from_name(ctx, stripped, InfoStatus.INFERRED, EvidenceSource.COLUMN_NAME, "column_name")
+    have = {l.concept.concept_id for l in kept}
+    kept += [l for l in links
+             if l.concept.category in ("measurand", "quantity_word") and l.concept.concept_id not in have]
+    return kept
+
+
 def enrich_column(ctx: SemanticContext, col: ColumnProfile) -> ColumnProfile:
     notes = list(col.notes)
     attrs = dict(col.attributes)
     links: list[_Link] = []
     links += _links_from_text(ctx, col.description, InfoStatus.DERIVED, EvidenceSource.SOURCE_DESCRIPTION, "description")
-    links += _links_from_name(ctx, col.column_name, InfoStatus.INFERRED, EvidenceSource.COLUMN_NAME, "column_name")
+    links += _links_from_column_name(ctx, col.column_name)
     attrs = _resolve(ctx, attrs, links, notes)
     all_links = _apply_compositions(ctx, links)
     col = col.model_copy(update={

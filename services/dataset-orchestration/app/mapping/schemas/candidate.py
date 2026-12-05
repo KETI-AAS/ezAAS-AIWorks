@@ -98,6 +98,16 @@ class CandidateEvaluation(BaseModel):
     summary: str = ""
 
 
+class Feasibility(str, Enum):
+    """입력항목 하나에 대해 원천 데이터가 대응 컬럼을 갖고 있는지에 대한 판정."""
+
+    MATCHED = "matched"                # 필수 조건을 충족하는 우선 추천 컬럼 있음
+    PROBABLE = "probable"              # 개념이 일치하는 컬럼은 있으나 단위 등 확인 필요
+    AMBIGUOUS = "ambiguous"            # 개념이 일치하는 컬럼이 여럿이라 선택 필요
+    MISSING = "missing"                # 대응 컬럼 없음 (후보가 없거나 모두 불일치)
+    UNDETERMINABLE = "undeterminable"  # 원천 컬럼의 의미를 알 수 없어 판단 불가
+
+
 class InputCandidates(BaseModel):
     input_id: str
     input_name: str
@@ -106,3 +116,6 @@ class InputCandidates(BaseModel):
     primary: Optional[str] = None          # 우선 추천 컬럼
     resolution: str                        # recommended / needs_user_input / no_candidate
     message: str = ""
+    feasibility: Feasibility = Feasibility.MISSING
+    suggested: Optional[str] = None        # 우선 추천이 없어도 가장 유력한 컬럼 (확인 후 선택)
+    filtered_out: list[str] = Field(default_factory=list)  # 유사도가 낮고 개념도 맞지 않아 후보에서 뺀 컬럼

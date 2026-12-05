@@ -32,3 +32,36 @@ def test_model_version_inputs_jsonb(service):
     assert [r.name for r in rs.inputs] == ["vib_de", "rpm"]
     assert rs.inputs[0].attr(Attr.MEASUREMENT_LOCATION).value == "drive_end"
     assert rs.inputs[1].is_required_input is False
+
+
+def _dim(n, key, text):
+    return {"idShort": f"Dimension{n}", "modelType": "SubmodelElementCollection", "value": [
+        {"idShort": "Size", "modelType": "Property", "valueType": "xs:string", "value": "1"},
+        {"idShort": key, "modelType": "MultiLanguageProperty", "value": [{"language": "en", "text": text}]}]}
+
+
+ETCH_NAMEPLATE = {"submodels": [{
+    "idShort": "AIModelNameplateForManufacturing", "id": "urn:sm:etch", "modelType": "Submodel",
+    "submodelElements": [
+        {"idShort": "Inputs", "modelType": "SubmodelElementCollection", "value": [
+            {"idShort": "KindOfInput", "modelType": "Property", "valueType": "xs:string", "value": "Tabular data"},
+            _dim(1, "Information", "CU: Copper-related process variable"),
+            _dim(2, "Information", "C/V SPEED: Conveyor/process speed"),
+            {"idShort": "Preprocessing", "modelType": "File", "contentType": "text/plain"}]},
+        {"idShort": "Outputs", "modelType": "SubmodelElementCollection", "value": [
+            _dim(1, "Result", "A1523: Etching rate")]}]}]}
+
+
+def test_ai_model_nameplate_dimension_template(service):
+    rs = service.parse_requirements(ETCH_NAMEPLATE)
+    # KindOfInput·Preprocessing 은 입력이 아니고, Information 의 "이름: 설명" 에서 이름을 얻는다
+    assert [r.name for r in rs.inputs] == ["CU", "C/V SPEED"]
+    assert rs.inputs[1].definition == "Conveyor/process speed"
+    assert all(r.role == "input" for r in rs.inputs)
+
+
+def test_include_targets_adds_outputs(service):
+    rs = service.parse_requirements(ETCH_NAMEPLATE, include_targets=True)
+    assert [(r.input_id, r.name, r.role) for r in rs.inputs] == [
+        ("in_01", "CU", "input"), ("in_02", "C/V SPEED", "input"), ("tg_01", "A1523", "target")]
+    assert rs.inputs[-1].definition == "Etching rate"

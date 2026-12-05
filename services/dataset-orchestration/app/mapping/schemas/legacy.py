@@ -81,6 +81,8 @@ class LegacyDataset(BaseModel):
     column_count: int = 0
     columns: list[ColumnProfile] = Field(default_factory=list)
     time_column: Optional[str] = None
+    # 커넥터 기반 원천 참조 (source_id, group_id, manifest_hash, 샘플 기준 등). 업로드 파일이면 None
+    source_ref: Optional[dict[str, Any]] = None
     created_at: datetime = Field(default_factory=utcnow)
 
     def column(self, name: str) -> Optional[ColumnProfile]:
