@@ -162,6 +162,12 @@ const RESULT = (id: number, v: number) => ({
   created_at: "2026-11-05T05:01:00+00:00",
   provenance: "real",
 })
+// 가짜 답 한 줄을 명세 꼴에 맞춘다. element 가 object 면 {첫 출력 이름: 값}(진짜 엔진 회귀 판처럼 기준 답이 객체인 판),
+// 아니면 낱값(판 2 · 24 의 number).
+const answerFor =
+  (c: Contract) =>
+  (v: number): unknown =>
+    c.output_contract.element === "object" ? { [c.output_contract.outputs[0].name]: v } : v
 
 // 화면만 보는 시험이라 모델은 켜져 있다고 답한다. 계약은 서버가 엔진(시험 스택)에서 읽으므로 브라우저 쪽 흉내는 계약에 영향이 없다.
 async function mockBase(page: Page) {
@@ -342,10 +348,12 @@ test("(가짜 응답) 지난 결과에서 줄을 고르면 그 결과가 그 안
 // 출처가 real 이 아닌 결과는 완료로 보이지 않고 말이 붙는다. 값은 그대로 보인다.
 test("(가짜 응답) 앞 조각이 대역이면 합친 결과는 대역 결과로 보이고 완료 글자가 없다", async ({ page }) => {
   await mockBase(page)
+  // 합치면 두 줄이라 표 화면이다. 가짜 답은 엔진 명세의 꼴(element)대로 낸다 — 명세를 읽은 뒤(아래 goto 다음) 정해진다.
+  let answer: (v: number) => unknown = (v) => v
   await page.route(/\/api\/de\/model-versions\/\d+\/predict$/, (r) =>
     r.fulfill({
       status: 202,
-      json: { job_id: 79, kind: "inference", status: "queued", done_result_id: 500, done_predictions: [1], done_provenance: "simulated" },
+      json: { job_id: 79, kind: "inference", status: "queued", done_result_id: 500, done_predictions: [answer(1)], done_provenance: "simulated" },
     }),
   )
   await page.route(/\/api\/de\/inference-jobs\/79\/events$/, (r) => r.fulfill({ headers: SSE, body: `event: end
@@ -356,10 +364,13 @@ data: {}
     r.fulfill({ json: { job_id: 79, kind: "inference", status: "succeeded", processed: 1, total: 1, provenance: "real" } }),
   )
   await page.route(/\/api\/de\/inference-jobs\/79\/result$/, (r) => r.fulfill({ json: { result_id: 502, provenance: "real" } }))
-  await page.route(/\/api\/de\/inference-results\/502$/, (r) => r.fulfill({ json: { ...RESULT(502, 0), inference_job_id: 79 } }))
+  await page.route(/\/api\/de\/inference-results\/502$/, (r) =>
+    r.fulfill({ json: { ...RESULT(502, 0), predictions: [answer(0)], inference_job_id: 79 } }),
+  )
   await page.route(/\/api\/de\/model-versions\/\d+\/inference-results/, (r) => r.fulfill(notFound))
 
   await page.goto(PAGE)
+  answer = answerFor((await contractOf(page)).c)
   await fillValid(page)
   await page.getByRole("button", { name: "입력값으로 추론하기" }).click()
   const result = page.getByTestId("prediction-result")
