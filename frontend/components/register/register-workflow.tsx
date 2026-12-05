@@ -64,6 +64,7 @@ import { registerChecklist, type CheckKey } from "@/lib/register/completion"
 import { datasetStepComplete, INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 import { fileProblem, uploadView } from "@/lib/register/upload-card"
 import { taskTypes } from "@/lib/registry-data"
+import { taskMismatchLine } from "@/lib/register/task-mismatch"
 import { cn } from "@/lib/utils"
 
 /** 고른 AAS 한 건을 읽은 결과. 허브 목록에서 고른 것(hub) 또는 화면 안 견본(import). */
@@ -761,6 +762,7 @@ export function RegisterWorkflow() {
   }
   const inferenceGapDetail = inferenceFieldsGapDetail(inference)
   const inferenceGap = inferenceGapDetail?.reason ?? null
+  const taskMismatch = taskMismatchLine(modelInput.task, inferForm.problem) // 알리기만 한다(등록은 막지 않는다)
 
   const hasDataset = !!datasetSm
   const hasModel = !!modelSm
@@ -1334,6 +1336,12 @@ export function RegisterWorkflow() {
                             <SelectContent>{taskItems.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
                           </Select>
                           <p className="text-xs text-muted-foreground">이 모델이 하는 일의 갈래입니다 — 목록 · 찾기에 쓰입니다. 추론 칸의 「문제 종류」 와는 따로 정합니다.</p>
+                          {taskMismatch && (
+                            <p className="flex items-start gap-1.5 text-xs font-medium text-foreground" role="status" data-testid="task-mismatch">
+                              <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-destructive" aria-hidden="true" />
+                              <span>{taskMismatch}</span>
+                            </p>
+                          )}
                         </Field>
                         <Field label="공개 범위" required>
                           <Select value={modelInput.license} onValueChange={(value) => setModelInput({ ...modelInput, license: value as string })}>

@@ -330,6 +330,80 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스
   await expect(page.getByTestId("inference-class-values-origin")).toHaveText("회귀 모델은 분류 값이 없습니다")
 })
 
+// (가짜 응답) 모델 「적용 과제」 와 추론 칸 「문제 종류」 맞대기(0203): 다르면 알림 한 줄뿐 — 등록 단추 · 요청 몸통은 그대로다.
+// fillSteps 는 과제 목록의 첫 항목(분류)을 고른다.
+const toModelStep = async (page: Page) => {
+  await page.getByRole("button", { name: "이전", exact: true }).click()
+  await page.getByRole("button", { name: /^모델 정보/ }).click()
+}
+
+test("(가짜 응답) 옛 흐름: 적용 과제(분류)와 문제 종류(회귀)가 다르면 알림 한 줄이 보이고 등록은 같은 몸통으로 그대로 간다", async ({ page }) => {
+  let sent: { headers: Record<string, string>; size: number } | null = null
+  await page.route("**/api/model-registrations", (route) => {
+    const req = route.request()
+    sent = { headers: req.headers(), size: req.postDataBuffer()?.length ?? 0 }
+    return json(route, 409, { error: { code: "registration.shell_exists", message: "같은 셸 · 판이 이미 등록되어 있다." } })
+  })
+  await importHub(page)
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, problem: "regression" })
+
+  await toModelStep(page)
+  await expect(page.getByTestId("task-mismatch")).toHaveCount(1)
+  await expect(page.getByTestId("task-mismatch")).toHaveText(
+    "고른 적용 과제 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 적용 과제를 따릅니다",
+  )
+  for (const width of [1440, 1280, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(page.getByTestId("task-mismatch")).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} 폭 가로 넘침`).toBe(0)
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.getByRole("button", { name: /입력 내용 검토/ }).click()
+  await expect(page.getByTestId("register-final")).toBeEnabled()
+  await expect(page.getByTestId("register-final-reason")).toHaveCount(0)
+  await page.getByTestId("register-final").click()
+  await expect(page.getByTestId("reg-error")).toBeVisible()
+
+  const h = sent!.headers
+  expect(h["x-task-type"]).toBe("Classification")
+  expect(JSON.parse(decodeURIComponent(h["x-inference-fields"]))).toEqual({
+    modality: { value: "tabular", source: "screen" },
+    output_target: { value: "label", source: "screen" },
+    output_dimensions: { value: ["label", "prob_P"], source: "screen" },
+    problem: { value: "regression", source: "screen" },
+    class_values: { value: [], source: "screen" },
+  })
+  expect(h["x-hub-instance-key"]).toBe("501")
+  expect(h["content-type"]).toBe("application/zip")
+  expect(sent!.size).toBe("PK-zip-bytes".length)
+})
+
+test("(가짜 응답) 옛 흐름: 적용 과제와 문제 종류가 같으면 알림이 없고, 과제를 바꾸면 그 자리에서 나타난다", async ({ page }) => {
+  await importHub(page)
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
+
+  await toModelStep(page)
+  await expect(page.getByTestId("inference-problem")).toContainText("분류")
+  await expect(page.getByTestId("task-mismatch")).toHaveCount(0)
+
+  await page.locator('[data-reg-field="task"]').click()
+  await page.getByRole("option", { name: "회귀", exact: true }).click()
+  await expect(page.getByTestId("task-mismatch")).toContainText("고른 적용 과제 회귀 · 추론 칸 문제 종류 분류")
+})
+
+test("(가짜 응답) 옛 흐름: 문제 종류 칸이 비었으면 적용 과제를 골라도 알림이 없다", async ({ page }) => {
+  await importHub(page)
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
+
+  await toModelStep(page)
+  await expect(page.locator('[data-reg-field="task"]')).toContainText("분류")
+  await expect(page.getByTestId("inference-problem")).toContainText("문제 종류 선택")
+  await expect(page.getByTestId("task-mismatch")).toHaveCount(0)
+})
+
 // AAS 가 입력 종류 · 출력 이름을 엔진이 읽는 꼴로 이미 갖고 있는 구조: 이름판 Inputs / KindOfInput · Outputs / Dimension1 / Result, 데이터셋 Metadata / TargetVariable.
 const coll = (idShort: string, ...value: unknown[]) => ({ modelType: "SubmodelElementCollection", idShort, value })
 const PREFILLED = {
