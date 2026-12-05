@@ -792,6 +792,48 @@ class MappingService:
         return {"build_id": build.build_id, "reused_from_spec_id": spec.spec_id, "impact": impact,
                 "needs_review": [i for i in impact if not i["reused"]]}
 
+    def suggest_specs(self, requirement_set_id: str, legacy_dataset_id: str, limit: int = 5) -> list[dict]:
+        """같은 모델(요구조건 해시 또는 모델 AAS·이름)로 확정했던 명세 중, 새 데이터에 매핑 컬럼이 남아 있는 것을 추천.
+        요구조건 세트 ID 는 파싱할 때마다 새로 발급되므로 ID 가 아니라 내용 해시로 같은 모델을 판단한다."""
+        rs = self.get_requirements(requirement_set_id)
+        ds = self.get_legacy(legacy_dataset_id)
+        specs = [sp for sp in self.repo.list("specs") if sp.status == "confirmed"]
+        parents = {sp.parent_spec_id for sp in specs if sp.parent_spec_id}
+        datasets = self.repo.list("datasets")
+        out = []
+        for sp in specs:
+            if sp.spec_id in parents:          # 더 새 버전으로 대체된 명세는 숨김
+                continue
+            same_req = bool(rs.content_hash) and sp.target.requirement_hash == rs.content_hash
+            same_model = bool(rs.model_name) and sp.target.model_name == rs.model_name and \
+                sp.target.aas_identifier == rs.aas_identifier
+            if not (same_req or same_model):
+                continue
+            mapped = [e.source_column for e in sp.entries if e.source_column]
+            present = [c for c in mapped if ds.column(c)]
+            if not mapped or not present:
+                continue
+            decided_by = next((e.confirmation.decided_by for e in sp.entries if e.confirmation.decided_by), None)
+            out.append({
+                "spec_id": sp.spec_id,
+                "version": sp.version,
+                "created_at": sp.created_at,
+                "decided_by": decided_by,
+                "model_name": sp.target.model_name,
+                "source_name": sp.source.name,
+                "source_uri": sp.source.source_uri,
+                "same_requirements": same_req,
+                "same_schema": sp.source.schema_hash == ds.schema_hash,
+                "mapped_count": len(mapped),
+                "present_count": len(present),
+                "missing_columns": [c for c in mapped if c not in present],
+                "coverage": round(len(present) / len(mapped), 3),
+                "generated_datasets": sum(1 for d in datasets if d.spec_id == sp.spec_id),
+                "entries": [{"input_name": e.input_name, "source_column": e.source_column} for e in sp.entries],
+            })
+        out.sort(key=lambda x: (x["same_requirements"], x["same_schema"], x["coverage"], x["created_at"]), reverse=True)
+        return out[:limit]
+
     def find_reusable_specs(self, requirement_set_id: str, legacy_dataset_id: str) -> list[MappingSpec]:
         ds = self.get_legacy(legacy_dataset_id)
         return self.repo.find_specs(requirement_set_id, ds.schema_hash)
