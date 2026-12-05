@@ -123,7 +123,7 @@ describe("등록 화면 오른쪽 패널: 칸 목록", () => {
 })
 
 describe("등록 화면 오른쪽 패널: 2 단계 데이터셋 필수 칸", () => {
-  const dsFull = { title: "데이터", detailType: "표", task: "Classification", license: "공개", summary: "개요", keywords: "a" }
+  const dsFull = { title: "데이터", detailType: "표", task: "Classification", visibility: "공개", summary: "개요", keywords: "a" }
   const keys = ["dsTitle", "dsDetailType", "dsTask", "dsLicense", "dsSummary", "dsKeywords"]
 
   it("데이터셋을 주면 여섯 칸이 AAS 칸 바로 뒤에 더해져 n/16 이 된다", () => {
@@ -139,9 +139,19 @@ describe("등록 화면 오른쪽 패널: 2 단계 데이터셋 필수 칸", () 
     expect(c).toMatchObject({ done: 13, total: 16, ready: false })
   })
 
+  it("개요 · 키워드가 저장 상한을 넘으면 길이 칸이 더해져 ready 가 아니고 datasetStepComplete 도 거짓이다(안 넘으면 칸 수 그대로)", () => {
+    expect(registerChecklist(full, { ...dsFull, summary: "짧음" }).total).toBe(16)
+    const long = { ...dsFull, summary: "가".repeat(501) }
+    expect(registerChecklist(full, long).missing.map((it) => it.key)).toEqual(["dsSummaryLen"])
+    expect(datasetStepComplete(long)).toBe(false)
+    const many = { ...dsFull, keywords: Array.from({ length: 11 }, (_, i) => `k${i}`).join(", ") }
+    expect(registerChecklist(full, many).missing.map((it) => it.key)).toEqual(["dsKeywordsLen"])
+    expect(datasetStepComplete(many)).toBe(false)
+  })
+
   it("칸 판정은 datasetStepComplete 와 같다: 한 칸씩 비우면 모두 ready 가 아니고, 다 차면 ready", () => {
     expect(registerChecklist(full, dsFull).ready).toBe(datasetStepComplete(dsFull))
-    for (const k of ["title", "detailType", "task", "license", "summary", "keywords"] as const) {
+    for (const k of ["title", "detailType", "task", "visibility", "summary", "keywords"] as const) {
       const d = { ...dsFull, [k]: "" }
       expect(registerChecklist(full, d).ready, k).toBe(datasetStepComplete(d))
       expect(registerChecklist(full, d).ready, k).toBe(false)

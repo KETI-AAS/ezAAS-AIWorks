@@ -52,6 +52,7 @@ async function RegisteredDatasetPage({ datasetId }: { datasetId: number }) {
       </RealRowNote>
       <DatasetDetail
         dataset={dataset}
+        visibility={d.visibility}
         linkedModels={linked}
         aas={env ? { env, versionLabel: d.pairs.find((p) => p.aas_version_label)?.aas_version_label ?? null } : null}
       />

@@ -209,6 +209,12 @@ def registry_visibility(details: Any) -> str | None:
     return found if found in VISIBILITIES else None
 
 
+def dataset_card_visibility(card: Any) -> str | None:
+    """그 데이터셋에 묶인 등록 중 처음 dataset_card 의 공개 범위(등록 때 사람이 고른 값). public · private 밖의 꼴은 없음."""
+    found = _dict(card).get("visibility")
+    return found if found in VISIBILITIES else None
+
+
 def model_body(raw: dict, limit: int) -> dict[str, Any]:
     return {**model_item(raw["model"]), "visibility": registry_visibility(raw["model"].get("first_details")),
             "overrides": registry_overrides(raw["model"].get("first_details")), "versions": [_version_brief(v) for v in raw["versions"]],
@@ -257,7 +263,8 @@ def _dataset_version_brief(v: dict) -> dict[str, Any]:
 
 
 def dataset_body(raw: dict, limit: int) -> dict[str, Any]:
-    return {**dataset_item(raw["dataset"]), "versions": [_dataset_version_brief(v) for v in raw["versions"]],
+    return {**dataset_item(raw["dataset"]), "visibility": dataset_card_visibility(raw.get("dataset_card")),
+            "versions": [_dataset_version_brief(v) for v in raw["versions"]],
             "pairs": [pair_item(p) for p in raw["pairs"]], **aas_fields(raw["aas_json"], limit)}
 
 

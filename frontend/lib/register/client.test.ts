@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { registerModel } from "@/lib/register/client"
+import { registerModel, saveDatasetCard } from "@/lib/register/client"
 
 // 가짜로 본 것: fetch 를 가로채 보내는 머리글만 본다. 서비스 · Hub 는 부르지 않는다.
 function stubFetch() {
@@ -73,5 +73,25 @@ describe("registerModel 오류 몸통", () => {
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: { code: "registration.too_large", message: "너무 크다" } }), { status: 413 }))
     const r = await registerModel({ ...rest, hubInstanceKey: "501" })
     expect(r).toEqual({ ok: false, error: { status: 413, code: "registration.too_large", message: "너무 크다" } })
+  })
+})
+
+describe("saveDatasetCard 데이터셋 글 따로 저장", () => {
+  it("같은 출처의 중계로 JSON 몸통만 보내고, 등록 요청(머리글 · 몸통)은 건드리지 않는다", async () => {
+    const sent: { url: string; headers: Record<string, string>; body: unknown }[] = []
+    vi.stubGlobal("fetch", async (url: string, init: { headers: Record<string, string>; body: unknown }) => {
+      sent.push({ url, headers: init.headers, body: init.body })
+      return new Response(JSON.stringify({ ai_model_version_id: 17, ai_dataset_id: 9, status: "written" }), { status: 200 })
+    })
+    const body = { summary: "개요", keywords: ["제조"], visibility: "private" as const }
+    const r = await saveDatasetCard(17, body)
+    expect(r).toMatchObject({ ok: true, data: { status: "written" } })
+    expect(sent[0].url).toBe("/api/model-registrations/17/dataset-card")
+    expect(sent[0].headers).toEqual({ "Content-Type": "application/json" })
+    expect(JSON.parse(sent[0].body as string)).toEqual(body)
+
+    // 등록 요청의 머리글 이름은 데이터셋 글이 생겨도 그대로다(데이터셋은 제목 하나만 싣는다)
+    await registerModel({ hubInstanceKey: "501", modelName: "이름", taskType: "Regression", pythonVersion: "", bundle: new File(["x"], "m.zip"), inferenceFields, datasetTitle: "제목" })
+    expect(Object.keys(sent[1].headers).sort()).toEqual(["Content-Type", "X-Dataset-Title", "X-File-Name", "X-Hub-Instance-Key", "X-Inference-Fields", "X-Model-Name", "X-Task-Type"])
   })
 })

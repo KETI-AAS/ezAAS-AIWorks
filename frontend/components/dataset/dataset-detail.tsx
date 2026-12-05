@@ -36,7 +36,9 @@ import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
+import { RegisteredCard } from "@/components/registry/detail-values"
 import { taskWord } from "@/lib/register/code-words"
+import type { Visibility } from "@/lib/register/model-card"
 import { dataTypeText } from "@/lib/registry/detail-view"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { getModelsByDataset, getTaskThumbnail, type Dataset, type Model } from "@/lib/registry-data"
@@ -98,10 +100,13 @@ export function DatasetDetail({
   dataset,
   linkedModels: linkedProp,
   aas,
+  visibility = null,
 }: {
   dataset: Dataset
   linkedModels?: Model[]
   aas?: RealDatasetAas
+  // 등록 때 사람이 고른 공개 범위(표시만). 있으면 개요 · 키워드와 함께 「등록 때 적은 값」 카드로 보인다.
+  visibility?: Visibility | null
 }) {
   const real = aas !== undefined
   const linkedModels = linkedProp ?? getModelsByDataset(dataset.id)
@@ -224,7 +229,11 @@ export function DatasetDetail({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4">
-                  <p className="leading-relaxed text-muted-foreground">{dataset.description}</p>
+                  {visibility ? (
+                    <RegisteredCard summary={dataset.description} keywords={dataset.tags} visibility={visibility} />
+                  ) : (
+                    <p className="leading-relaxed text-muted-foreground">{dataset.description}</p>
+                  )}
                   <Separator />
                   <div>
                     <InfoRow

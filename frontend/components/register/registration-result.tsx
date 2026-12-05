@@ -12,6 +12,7 @@ import { aasxSourceText, aasxUnmatchedReasonText } from "@/lib/register/aasx-sou
 import { retryPrepare, syncTrainContract, type Registered } from "@/lib/register/client"
 import { inferLinkView } from "@/lib/register/infer-link-view"
 import { prepJobView } from "@/lib/register/prep-job-view"
+import { cardSaveView, initialCardSave, resaveDatasetCard, type CardSaveState, type DatasetCardOutcome } from "@/lib/register/register-flow"
 import { checkFieldWord } from "@/lib/register/code-words"
 import { readinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
@@ -101,7 +102,31 @@ function stateTone(view: NonNullable<ReturnType<typeof readinessView>>): Tone {
   return "warn"
 }
 
-export function RegistrationResult({ result }: { result: Registered }) {
+// 등록은 됐고 데이터셋 개요 · 키워드 · 공개 범위만 못 남겼을 때의 한 줄과 「다시 저장」. 같은 몸통을 그대로 다시 보낸다(상태 · 글은 lib/register/register-flow.ts).
+// 주소로 다시 연 결과(from_row)에는 몸통이 없어 아무것도 보이지 않는다. 처음부터 잘 남겼으면 보일 것이 없다.
+function DatasetCardSave({ versionId, outcome }: { versionId: number; outcome: DatasetCardOutcome | null | undefined }) {
+  const [state, setState] = useState<CardSaveState | null>(() => initialCardSave(outcome))
+  if (!state || !outcome) return null
+  const view = cardSaveView(state)
+  async function save() {
+    if (!outcome) return
+    setState({ phase: "saving", message: null })
+    setState(await resaveDatasetCard(versionId, outcome.body))
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border-[1.5px] border-[color:var(--reg-warn-bd)] bg-[color:var(--reg-warn-bg)] px-4 py-3 text-sm" data-testid="dataset-card-save" role="status">
+      <p className="font-semibold text-[color:var(--reg-warn-fg)]" data-testid="dataset-card-line">{view.line}</p>
+      {view.message && <p className="text-muted-foreground" data-testid="dataset-card-message">{view.message}</p>}
+      {view.button && (
+        <Button size="sm" variant="outline" className="h-9 w-fit border-[1.5px] bg-card px-3.5 text-sm font-semibold" disabled={view.button.disabled} onClick={save} data-testid="dataset-card-retry">
+          {view.button.label}
+        </Button>
+      )}
+    </div>
+  )
+}
+
+export function RegistrationResult({ result, datasetCard }: { result: Registered; datasetCard?: DatasetCardOutcome | null }) {
   const versionId = result.ai_model_version_id
   const sourceText = aasxSourceText(result.aasx_source, result.hub_attachments)
   const unmatchedText = aasxUnmatchedReasonText(result.hub_attachments)
@@ -178,6 +203,8 @@ export function RegistrationResult({ result }: { result: Registered }) {
           {unmatchedText && <Row label="못 담은 첨부" value={unmatchedText} testId="aasx-unmatched" />}
         </dl>
       </Notice>
+
+      {!result.from_row && <DatasetCardSave versionId={versionId} outcome={datasetCard} />}
 
       {prepareErr && (
         <Notice tone="err" title="추론 준비를 시작하지 못했습니다">

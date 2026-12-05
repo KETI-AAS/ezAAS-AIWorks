@@ -12,6 +12,7 @@ import { fillSteps } from "./old-flow-steps"
 //   E2E_BASE_URL=http://127.0.0.1:3186 [E2E_SHOT_DIR=<png 폴더>] playwright test e2e/register-card.spec.ts
 //
 // 등록 요청은 화면의 중계를 거쳐 가짜 서버로 간다(중계가 머리글 셋을 넘기는지까지 본다). 허브 목록 · 구조는 브라우저에서 흉내 낸다.
+// 데이터셋 글(0201): 등록 요청은 그대로이고, 성공한 뒤 개요 · 키워드 · 공개 범위만 따로 저장 요청으로 간다.
 // 못 보는 것: 진짜 등록 서비스의 값 검사 · DB 저장(services/model-registry 의 pytest) · 진짜 Hub 자료 · 엔진.
 
 const SHOT_DIR = process.env.E2E_SHOT_DIR?.trim() ?? ""
@@ -100,7 +101,7 @@ test("개요 · 키워드가 저장 상한을 넘으면 칸 곁에 까닭이 보
 
 test("2 단계의 제목 · 공개 범위 · 개요 칸 곁에 뜻 한 줄이 있다", async ({ page }) => {
   await toModelForm(page)
-  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "데이터셋 값은 아직 저장되지 않습니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
+  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "저장되지만 아직 적용되지는 않습니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
   // 모델 쪽 칸은 fillSteps 로 3 단계까지 갔다가 돌아와 본다. 공개 범위 · 개요 줄은 0200 이 넣은 것이다
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
   await backToModelForm(page)
@@ -111,4 +112,89 @@ test("모델 상세: 고르기 전에 등록한 모델은 세 줄 없이 지금�
   await page.goto("/models/reg-71")
   await expect(page.getByText("모델 설명", { exact: true })).toBeVisible()
   await expect(page.getByTestId("registered-card")).toHaveCount(0)
+})
+
+// 등록 요청이 데이터셋 글 때문에 바뀌지 않았음을 맞대는 이름표. 지금까지(0200)의 머리글 그대로다 — X-Dataset-Summary 같은 이름은 없다.
+const REGISTER_HEADER_NAMES = ["content-type", "x-dataset-title", "x-file-name", "x-hub-instance-key", "x-inference-fields", "x-model-keywords", "x-model-name", "x-model-summary", "x-task-type", "x-visibility"]
+
+test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대로 · 따로 저장 · 못 남기면 다시 저장 · 상세에 그대로 보인다", async ({ page }) => {
+  let registerReq: { names: string[]; body: string } | null = null
+  const cardBodies: string[] = []
+  page.on("request", (r) => {
+    if (r.method() !== "POST") return
+    if (new URL(r.url()).pathname === "/api/model-registrations") {
+      registerReq = {
+        names: Object.keys(r.headers()).filter((n) => n === "content-type" || n.startsWith("x-")).sort(),
+        body: r.postDataBuffer()?.toString() ?? "",
+      }
+    }
+    if (r.url().endsWith("/dataset-card")) cardBodies.push(r.postData() ?? "")
+  })
+  // 처음 저장은 실패시키고 다시 저장부터 진짜 중계 · 가짜 서버로 보낸다
+  let cardCalls = 0
+  await page.route(/\/api\/model-registrations\/\d+\/dataset-card$/, (route) => {
+    cardCalls += 1
+    if (cardCalls === 1) return route.fulfill({ status: 503, json: { error: { code: "registration.service_unreachable", message: "모델 등록 서비스에 닿지 못했다", retryable: true } } })
+    return route.continue()
+  })
+
+  await toModelForm(page)
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
+  // 데이터셋 정보로 돌아가 공개 범위와 키워드 하나를 더 고친다
+  await page.getByRole("button", { name: "이전", exact: true }).click()
+  await page.locator('[data-reg-field="dsLicense"]').click()
+  await page.getByRole("option", { name: "비공개" }).click()
+  await page.getByLabel("키워드 추가").fill("진동")
+  await page.getByLabel("키워드 추가").press("Enter")
+  await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
+  await page.getByRole("button", { name: /입력 내용 검토/ }).click()
+  await page.getByTestId("register-final").click()
+  await expect(page.getByTestId("registration-result")).toContainText("등록했습니다")
+
+  // 1) 등록 요청: 머리글 이름과 몸통(모델 묶음 그대로)이 데이터셋 글 이전과 같다
+  expect(registerReq).not.toBeNull()
+  expect(registerReq!.names).toEqual(REGISTER_HEADER_NAMES)
+  expect(registerReq!.body).toBe("PK-zip-bytes")
+
+  // 2) 못 남겼다: 한 줄과 「다시 저장」(등록은 됐다) — 한글 줄이 그려진 것을 먼저 본 뒤 영어를 훑는다
+  const line = page.getByTestId("dataset-card-line")
+  await expect(line).toHaveText("데이터셋 개요 · 키워드를 남기지 못했습니다 — 등록은 됐습니다. 아래 단추로 다시 저장해 주세요.")
+  await expect(page.getByTestId("dataset-card-message")).toHaveText("모델 등록 서비스에 닿지 못했다")
+  await expect(page.getByTestId("dataset-card-retry")).toBeEnabled()
+  await expect(page.getByTestId("registration-result")).toContainText("등록했습니다")
+  expect(await page.getByTestId("dataset-card-save").innerText()).not.toContain("관리자")
+  const failedText = (await page.getByTestId("dataset-card-save").innerText()).split("다시 저장").join(" ")
+  expect(failedText.match(/[A-Za-z]{2,}/g)).toBeNull()
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect.soft(over, `등록 결과 ${width}`).toBeLessThanOrEqual(0)
+    await shot(page, `dataset-card-failed-${width}`)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  // 3) 다시 저장: 같은 몸통이 한 번 더 가고, 줄이 바뀌고 단추가 사라진다
+  await page.getByTestId("dataset-card-retry").click()
+  await expect(line).toHaveText("데이터셋 개요 · 키워드를 남겼습니다.")
+  await expect(page.getByTestId("dataset-card-retry")).toHaveCount(0)
+  expect(cardBodies).toHaveLength(2)
+  expect(cardBodies[1]).toBe(cardBodies[0])
+  expect(JSON.parse(cardBodies[0])).toEqual({ summary: "e2e 개요", keywords: ["e2e", "진동"], visibility: "private" })
+
+  // 4) 데이터셋 상세: 개요 · 키워드 · 공개 범위(아직 적용되지 않음)가 적은 그대로
+  await page.goto("/datasets/regd-9")
+  const card = page.getByTestId("registered-card")
+  await expect(card).toContainText("개요: e2e 개요")
+  await expect(card).toContainText("키워드: e2e · 진동")
+  await expect(card).toContainText("공개 범위: 비공개 — 아직 적용되지 않음")
+  await expect(card).toContainText("등록 때 적음")
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect.soft(over, `데이터셋 상세 ${width}`).toBeLessThanOrEqual(0)
+    await shot(page, `dataset-detail-card-${width}`)
+  }
+  let text = await card.innerText()
+  for (const word of ["e2e"]) text = text.split(word).join(" ")
+  expect(text.match(/[A-Za-z]{2,}/g)).toBeNull()
 })

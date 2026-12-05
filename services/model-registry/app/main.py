@@ -1,5 +1,6 @@
 # GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
-# · POST /model-registrations/{id}/train-contract · POST /model-registrations/{id}/overrides · GET /model-registrations/{id}/reference-input
+# · POST /model-registrations/{id}/train-contract · POST /model-registrations/{id}/overrides · POST /model-registrations/{id}/dataset-card
+# · GET /model-registrations/{id}/reference-input
 # · POST /train-runs/{id}/registration · GET /hub-instances(/{key}/environment — Hub 동기화 표 읽기만)
 # · GET /catalog/{models,datasets,pairs}(/{번호} — 목록 · 상세 화면용 읽기만). HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
@@ -16,7 +17,8 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import catalog_view, db, db_catalog, db_contract, db_hub, db_overrides, db_read, de, hub_view
+from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_hub, db_overrides, db_read, de, hub_view
+from .dataset_card import apply_dataset_card
 from .errors import RegistrationError
 from .hub import make_hub
 from .inference_fields import parse_header
@@ -88,6 +90,8 @@ def get_deps() -> Deps:
             registration_owner=lambda version_id: db_overrides.registration_owner(s.db_url, version_id),
             write_overrides=lambda version_id, entries, actor: db_overrides.write_overrides(
                 s.db_url, version_id, entries, actor),
+            write_dataset_card=lambda version_id, entry, actor: db_dataset_card.write_dataset_card(
+                s.db_url, version_id, entry, actor),
         )
     return _state["deps"]
 
@@ -348,6 +352,27 @@ async def post_overrides(version_id: str, request: Request):
     return await run_in_threadpool(
         apply_overrides, int(version_id), actor, body, get_registration=deps.get_registration,
         registration_owner=deps.registration_owner, model_status=deps.model_status, write=deps.write_overrides)
+
+
+_DATASET_CARD_MAX_BYTES = 16384
+
+
+@app.post("/model-registrations/{version_id}/dataset-card")
+async def post_dataset_card(version_id: str, request: Request):
+    """등록 뒤 데이터셋에 적은 개요 · 키워드 · 공개 범위를 남긴다. 본문 {summary?, keywords?, visibility?}. 등록한 사람만."""
+    actor = _actor(request)
+    if not version_id.isdigit() or int(version_id) <= 0:
+        raise _bad_request("모델 판 번호는 양의 정수여야 한다")
+    raw = await request.body()
+    if len(raw) > _DATASET_CARD_MAX_BYTES:
+        raise RegistrationError(413, "registration.too_large", "데이터셋 글이 너무 크다")
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        raise _bad_request("본문은 JSON 이어야 한다") from None
+    deps = get_deps()
+    return await run_in_threadpool(apply_dataset_card, int(version_id), actor, body,
+                                   registration_owner=deps.registration_owner, write=deps.write_dataset_card)
 
 
 @app.get("/model-registrations/{version_id}/reference-input")

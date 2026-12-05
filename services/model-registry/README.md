@@ -32,6 +32,7 @@
 | `app/main.py` | 경로 · 머리글 읽기 · 본문 흘리기 · 오류 → `{"error":{...}}` 바꾸기 |
 | `app/logsetup.py` | 로그 꼴(JSON 한 줄) · 요청 ID 그릇 · uvicorn 로거 걸기. input-files 의 같은 파일과 같다 |
 | `app/request_id.py` | 요청 ID 미들웨어(순수 ASGI, 가장 바깥). input-files 의 같은 파일과 같다 |
+| `app/dataset_card.py` · `app/db_dataset_card.py` | 등록 뒤 데이터셋 개요 · 키워드 · 공개 범위 저장 순서(본문 검사 · 주인 확인) · 쓰기 SQL. 검사는 `model_card.py` 것을 쓴다. psycopg 는 뒤쪽 파일에만 |
 | `app/audit.py` | `audit_log` 한 행 쓰기(`write_audit`) · detail 허용 목록. psycopg 연결은 부르는 쪽의 것 |
 | `tests/` | 단위 시험 |
 | `tests/integration/` | 시험 PG 에 붙는 통합 시험(`pg` 표시) |
@@ -82,6 +83,7 @@
 | `POST /train-runs/{job_id}/registration` | 학습 번호로 등록 한 번(본문 없음). 엔진에서 AASX · 묶음을 받아 판 · 짝 · 데이터셋을 쓰고, 엔진에 「이 학습 = 그 판」을 잇고, 준비를 부른다(아래 「학습 번호로 등록」). 번호가 양의 정수가 아니면 400 `bad_request` | 새로 만듦 201 · 이미 · 이어서 이음 200 |
 | `POST /model-registrations/{version_id}/prepare` | DE 띄우기 준비를 다시 부른다. DE 가 받으면 그 판의 학습 계약 거울을 지운다(판정 뒤 다시 채움) | 202(DE 응답 그대로) |
 | `POST /model-registrations/{version_id}/train-contract` | 그 판의 학습 계약을 엔진에서 읽어 데이터셋 판 메타에 맞춰 쓴다(아래 「학습 계약 거울」). `X-Actor-User-Id` 필요. 올린 판이 아니면 404 `not_found`. 응답 `{"ai_model_version_id","status","notice"}` | 200 |
+| `POST /model-registrations/{version_id}/dataset-card` | 등록 뒤 데이터셋에 적은 개요 · 키워드 · 공개 범위 저장. 본문 JSON `{"summary"?,"keywords"?,"visibility"?}`(최대 16 KB · 상한 · 낱말은 모델 개요와 같다 · 셋 다 비면 400). `X-Actor-User-Id` 필요, 등록한 사람만(남이면 403 `not_owner`, 없으면 404 `not_found`). 그 판에 `details._registry.dataset_card` 를 통째로 덮어 쓰고(다시 불러도 같은 결과), 데이터셋 행 `description` · `tags` 는 비어 있을 때만 채운다(`license` · `task_type` · 데이터셋 판은 안 건드림). 데이터셋이 없거나 「미정」 이면 409 `no_dataset`. 응답 `{"ai_model_version_id","ai_dataset_id","status"}` | 200 |
 
 DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE 의 오류 본문을 그대로 돌려준다.
 
@@ -249,6 +251,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `POST /model-registrations` | `model.register` | `model_version` | 모델 · 데이터셋 · 판 · 짝 · AAS 인스턴스 번호, 데이터셋 다시 씀 여부 |
 | `POST /train-runs/{job_id}/registration`(새로 쓸 때만) | `model.register_from_train` | `model_version` | 위와 같음 + 학습 번호 |
 | `POST /model-registrations/{id}/train-contract`(실제로 썼을 때만) | `train_contract.sync` | `model_version` | `status=written` |
+| `POST /model-registrations/{id}/dataset-card` | `dataset.card` | `model_version` | 데이터셋 번호 · `status=written` |
 
 감사를 남기지 않는 길: `POST /aasx-uploads`(행을 쓰지 않는다 — 저장소에만), `POST .../prepare`(엔진이 행을 쓰고 엔진이 감사를 남긴다), 학습 번호 등록의 이어하기 · 이미 이어짐(행을 쓰지 않는다), 읽기 때 게으른 맞추기 · 전부 맞추기 명령(사람 행위가 아니다). 다시 준비가 받아들여질 때 이 서비스가 지우는 학습 계약 거울(`clear_train_contract`)은 아직 감사에 넣지 않았다.
 

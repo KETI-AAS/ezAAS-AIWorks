@@ -12,10 +12,11 @@ export const ZIP_ASSET_TYPES = ["package", "adapter", "graph"] as const
 export const INITIAL_MODEL_ASSET_TYPE = "package" as const
 
 // 2 단계 데이터셋 칸이 다 찼는지. 데이터셋 파일은 선택(참고용)이라 비어 있어도 「다음」 을 막지 않는다 — 그래서 이 입력에 파일이 없다.
-export type DatasetStepInput = { title: string; detailType: string; task: string; license: string; summary: string; keywords: string }
+// visibility 는 「공개 범위」 고르기의 낱말(공개 · 비공개). 개요 · 키워드가 저장 상한을 넘으면 다음으로 못 간다(등록 뒤 저장이 400 으로 끝나지 않게).
+export type DatasetStepInput = { title: string; detailType: string; task: string; visibility: string; summary: string; keywords: string }
 
 export function datasetStepComplete(d: DatasetStepInput): boolean {
-  return Boolean(d.title.trim() && d.detailType && d.task && d.license && d.summary.trim() && d.keywords.trim())
+  return Boolean(d.title.trim() && d.detailType && d.task && d.visibility && d.summary.trim() && d.keywords.trim() && !summaryGap(d.summary) && !keywordsGap(d.keywords))
 }
 
 export type GateInput = {

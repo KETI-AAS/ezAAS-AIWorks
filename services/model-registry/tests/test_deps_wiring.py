@@ -61,3 +61,17 @@ def test_get_deps_의_람다가_모두_풀리고_엔진_읽기는_한_번에_2�
     assert args == ("http://de", 31, "aasx", 1, "dest", 1, 120.0)
     (args,) = [a for n, a in calls if n == "link_produced_version"]
     assert args == ("http://de", 31, 7, 1)
+
+
+def test_get_deps_의_데이터셋_글_쓰기_람다는_접속_문자열과_인자를_그대로_넘긴다(monkeypatch):
+    from app import db_dataset_card
+
+    calls = []
+    monkeypatch.setattr(db_dataset_card, "write_dataset_card", lambda *a: calls.append(a) or 3)
+    main._state.clear()
+    main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 1)
+    try:
+        assert main.get_deps().write_dataset_card(7, {"summary": "가"}, 2) == 3
+    finally:
+        main._state.clear()
+    assert calls == [("postgresql://x", 7, {"summary": "가"}, 2)]
