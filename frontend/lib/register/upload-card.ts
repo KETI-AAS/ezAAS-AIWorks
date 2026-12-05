@@ -1,4 +1,4 @@
-// 등록 2 단계 파일 칸(모델 zip · 데이터셋 파일)의 올리기 카드 상태. React 없음.
+// 등록 2 단계 파일 칸(모델 zip · 데이터셋 파일)의 올리기 카드 상태. React 없음. 카드는 0214 에서 걷어 냈고, 지금 화면이 쓰는 것은 fileProblem(파일 칸 아래 까닭 글)뿐이다 — uploadView 는 시험만.
 // 넷: 빈 칸(empty) · 고름(picked) · 보내는 중(sending) · 오류(error). 가짜 진행률은 없다 — 보내는 중은 등록 요청이 도는 동안(submitting)만이다.
 import { formatBytes } from "@/lib/inference/checks"
 

@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test"
 
 import { fillSteps } from "./old-flow-steps"
 
-// 카드 0146: 등록 화면 겉모양 — 오른쪽 완성 패널(필수 n/m) · 올리기 카드 상태 넷 · 묶음 검증 카드.
+// 등록 화면 겉모양: 9월 꼴 파일 칸(점선 상자 · 찾아보기 · 제거) · 완성 패널 없음(registry 0214) · 묶음 검증 카드(0146).
 // 모두 (가짜 응답)이다: 허브 목록 · 구조 · 등록 · 엔진 쪽 읽기를 page.route 가 흉내 낸다. 서버 쪽 읽기(결과 주소)는 가짜 서버가 받는다:
 //   node e2e/fixtures/fake-engine.mjs 3158
 //   DE_API_URL=http://127.0.0.1:3158 REGISTRY_MODEL_REGISTRY_URL=http://127.0.0.1:3158 next start -H 127.0.0.1 -p 3157   (사람 스택 포트에 닿지 않는다)
@@ -102,99 +102,115 @@ async function fillDataset(page: Page) {
   await page.getByLabel("키워드 추가").press("Enter")
 }
 
-const count = (page: Page) => page.getByTestId("completion-count")
 const zipFile = (name: string) => ({ name, mimeType: "application/zip", buffer: Buffer.from("PK-zip-bytes") })
+const csvFile = { name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") }
+const EMPTY = "파일을 선택해 주세요"
 
-test("(가짜 응답) 등록 2 · 3 단계: 오른쪽 패널의 n/m 이 칸을 채울 때마다 늘고, 칸을 누르면 그 칸으로 가며, 올리기 카드는 빈 칸 · 고름 · 오류로 바뀐다", async ({ page }) => {
+async function noPanel(page: Page) {
+  await expect(page.getByTestId("completion-panel")).toHaveCount(0)
+  await expect(page.getByTestId("completion-strip")).toHaveCount(0)
+}
+
+/** 파일 칸에 파일을 끌어 놓는다(고르기 창을 거치지 않는 길). */
+async function drop(page: Page, testId: string, name: string) {
+  const data = await page.evaluateHandle((n) => {
+    const dt = new DataTransfer()
+    dt.items.add(new File(["PK-zip-bytes"], n))
+    return dt
+  }, name)
+  await page.getByTestId(testId).dispatchEvent("drop", { dataTransfer: data })
+}
+
+test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 점선 상자로 고르기 · 끌어 놓기 · 제거가 된다", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await useFakes(page)
   await toStep2(page)
+  await noPanel(page)
 
-  // 넓은 화면: 오른쪽 패널이 보이고 위 띠는 숨는다. 허브에서 AAS 를 골랐고 모델 자산 유형 처음 값이 모델 패키지라 둘과 공개 범위 기본값(공개)이 이미 찼다
-  await expect(page.getByTestId("completion-panel")).toBeVisible()
-  await expect(page.getByTestId("completion-strip")).toBeHidden()
-  await expect(count(page)).toHaveText("필수 3/16 완료")
-  await expect(page.getByTestId("completion-item-aas")).toHaveAttribute("data-done", "true")
-  await expect(page.getByTestId("completion-item-title")).toHaveAttribute("data-done", "false")
-
-  // 데이터셋 파일 카드: 빈 칸 → 고름 → 오류(받는 형식 밖) → 다시 고름
-  const dsCard = page.getByTestId("upload-card-dataset")
-  await expect(dsCard).toHaveAttribute("data-status", "empty")
+  // 데이터셋 파일 칸: 빈 칸 → 고름(이름 · 제거) → 받는 형식 밖도 이름만(9월 꼴) → 제거 → 빈 칸 → 같은 파일 다시 → 끌어 놓기
+  const ds = page.getByTestId("asset-file-dataset")
+  await expect(ds).toContainText(EMPTY)
+  await expect(ds).toHaveAttribute("data-status", "empty")
+  await expect(ds).toContainText("찾아보기")
+  await expect(ds).toHaveCSS("border-top-style", "dashed")
+  await expect(ds.getByRole("button", { name: "제거" })).toHaveCount(0)
   const dsInput = page.locator('input[type="file"]')
-  await dsInput.setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") })
-  await expect(dsCard).toHaveAttribute("data-status", "picked")
-  await expect(dsCard).toContainText("data.csv")
-  await expect(dsCard).toContainText("골랐습니다")
+  await dsInput.setInputFiles(csvFile)
+  await expect(ds).toHaveAttribute("data-status", "picked")
+  await expect(ds).toContainText("data.csv")
   await dsInput.setInputFiles({ name: "tool.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") })
-  await expect(dsCard).toHaveAttribute("data-status", "error")
-  await expect(page.getByTestId("upload-card-dataset-message")).toContainText("받는 형식이 아닙니다")
-  await dsInput.setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") })
-  await expect(dsCard).toHaveAttribute("data-status", "picked")
+  await expect(ds).toHaveAttribute("data-status", "error")
+  await expect(page.getByTestId("asset-file-dataset-message")).toContainText("받는 형식이 아닙니다")
+  await expect(ds).toContainText("tool.exe")
+  await ds.getByRole("button", { name: "제거" }).click()
+  await expect(ds).toContainText(EMPTY)
+  await expect(page.getByTestId("asset-file-dataset-message")).toHaveCount(0)
+  await dsInput.setInputFiles(csvFile)
+  await expect(ds).toHaveAttribute("data-status", "picked")
+  await expect(ds).toContainText("data.csv")
+  await drop(page, "asset-file-dataset", "dropped.csv")
+  await expect(ds).toContainText("dropped.csv")
 
-  // 데이터셋 정보가 비어 있으면 모델 칸으로는 못 간다(패널 칸은 막힘 · 눌러도 그대로)
-  await expect(page.getByTestId("completion-item-title")).toHaveAttribute("aria-disabled", "true")
-  await page.getByTestId("completion-item-title").click({ force: true }) // aria-disabled 는 Playwright 가 「안 켜짐」 으로 봐서 힘주어 누른다
+  // 데이터셋 정보가 비어 있으면 모델 정보로는 못 간다
+  await expect(page.getByRole("button", { name: /다음: 모델 정보/ })).toBeDisabled()
   await expect(page.getByPlaceholder("데이터셋 제목을 입력해 주세요")).toBeVisible()
-  await page.screenshot({ path: `${SHOTS}/0146-넓은-2단계-데이터셋.png` })
+  await page.screenshot({ path: `${SHOTS}/0214-2단계-데이터셋-1440.png`, fullPage: true })
 
   await fillDataset(page)
   await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
   await expect(page.getByPlaceholder("모델 제목을 입력해 주세요")).toBeVisible()
-  await expect(count(page)).toHaveText("필수 8/16 완료")
+  await noPanel(page)
 
-  // 모델 zip 카드: 빈 칸 → .tar 오류(11-28 부터 모델 패키지 칸이 받는 형식은 .zip 하나라 「받는 형식: .zip」 글) → .zip 고름
-  const modelCard = page.getByTestId("upload-card-model")
-  await expect(modelCard).toHaveAttribute("data-status", "empty")
+  // 모델 zip 칸: 빈 칸 → .tar(상자 아래 까닭 글) → 제거 → .zip
+  const model = page.getByTestId("asset-file-model")
+  await expect(model).toContainText(EMPTY)
+  await expect(model).toHaveAttribute("data-status", "empty")
+  await expect(page.getByRole("button", { name: /입력 내용 검토/ })).toBeDisabled()
   const input = page.locator('input[type="file"]')
   await input.setInputFiles({ name: "model.tar", mimeType: "application/x-tar", buffer: Buffer.from("tar") })
-  await expect(modelCard).toHaveAttribute("data-status", "error")
-  await expect(page.getByTestId("upload-card-model-message")).toContainText("받는 형식: .zip")
-  await expect(page.getByTestId("completion-item-file")).toHaveAttribute("data-done", "false")
+  await expect(model).toHaveAttribute("data-status", "error")
+  await expect(page.getByTestId("asset-file-model-message")).toContainText("받는 형식: .zip")
+  await expect(model).toContainText("model.tar")
+  await model.getByRole("button", { name: "제거" }).click()
+  await expect(model).toContainText(EMPTY)
   await input.setInputFiles(zipFile("bundle.zip"))
-  await expect(modelCard).toHaveAttribute("data-status", "picked")
-  await expect(modelCard).toContainText("bundle.zip")
-  await expect(count(page)).toHaveText("필수 9/16 완료")
-  await expect(page.getByTestId("completion-item-file")).toHaveAttribute("data-done", "true")
-
-  // 제목을 쓰면 하나 늘고, 패널의 칸을 누르면 그 칸으로 가서 포커스가 간다
+  await expect(model).toHaveAttribute("data-status", "picked")
+  await expect(model).toContainText("bundle.zip")
+  await expect(model.getByRole("button", { name: "제거" })).toBeVisible()
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill("e2e 모델")
-  await expect(count(page)).toHaveText("필수 10/16 완료")
-  await page.getByTestId("completion-item-target").click()
-  await expect(page.getByTestId("inference-target")).toBeFocused()
-  await page.getByTestId("completion-item-title").click()
-  await expect(page.getByPlaceholder("모델 제목을 입력해 주세요")).toBeFocused()
-  await page.getByTestId("completion-item-file").click()
-  await expect(modelCard.getByRole("button", { name: "다른 파일로 바꾸기" })).toBeFocused()
-  await page.screenshot({ path: `${SHOTS}/0146-넓은-2단계-모델.png` })
+  await page.screenshot({ path: `${SHOTS}/0214-2단계-모델-1440.png`, fullPage: true })
 })
 
-test("(가짜 응답) 3 단계: 필수 n/m 이 다 차면 「등록」 이 켜지고, 비면 꺼지고 패널이 같은 수를 말한다 — 보내는 중 · 오류 카드까지", async ({ page }) => {
+test("(가짜 응답) 3 단계: 추론 칸이 비면 「등록」 이 꺼지고 까닭을 말하며, 다 차면 켜진다 — 서비스 거절 · 보내는 중까지", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   let release: () => void = () => {}
   const held = new Promise<void>((resolve) => {
     release = resolve
   })
   let tries = 0
+  let sent = ""
   await useFakes(page, {
     register: async (route) => {
       tries += 1
+      sent = route.request().postDataBuffer()?.toString() ?? ""
       if (tries === 1) return json(route, 409, { error: { code: "registration.conflict", message: "같은 이름의 모델이 이미 있습니다", retryable: false } })
       await held
       return json(route, 201, REGISTERED)
     },
   })
 
-  // (a) 추론 칸을 비운 채 3 단계: 패널 11/16 · 「등록」 꺼짐
+  // (a) 추론 칸을 비운 채 3 단계: 「등록」 꺼짐 + 까닭, 패널 없음
   await toStep2(page)
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "bundle.zip", mimeType: "application/zip" }, skipInference: true })
   await expect(page.getByTestId("register-final")).toBeDisabled()
-  await expect(page.getByTestId("completion-panel")).toHaveAttribute("data-ready", "false")
-  await expect(count(page)).toHaveText("필수 11/16 완료")
-  await expect(page.getByTestId("upload-card-send")).toHaveAttribute("data-status", "picked")
+  await expect(page.getByTestId("register-final-reason")).toContainText("추론에 필요한 칸")
+  await noPanel(page)
+  await expect(page.getByText("bundle.zip", { exact: true })).toBeVisible()
 
-  // 패널에서 빠진 칸을 누르면 2 단계 모델 정보의 그 칸으로 돌아간다
-  await page.getByTestId("completion-item-modality").click()
-  await expect(page.getByTestId("inference-modality")).toBeFocused()
+  // 「이전」 으로 2 단계 모델 정보에 돌아가 채운다 — 고른 파일은 남아 있다
+  await page.getByRole("button", { name: "이전", exact: true }).click()
+  await page.getByRole("button", { name: /모델 정보/ }).first().click()
+  await expect(page.getByTestId("asset-file-model")).toContainText("bundle.zip")
   await page.getByTestId("inference-modality").click()
   await page.getByRole("option", { name: /정형 데이터/ }).click()
   await page.getByTestId("inference-target").fill("label")
@@ -202,47 +218,37 @@ test("(가짜 응답) 3 단계: 필수 n/m 이 다 차면 「등록」 이 켜�
   await page.getByTestId("inference-problem").click()
   await page.getByRole("option", { name: /분류/ }).click()
   await page.getByTestId("inference-class-values").fill("O;P")
-  await expect(count(page)).toHaveText("필수 16/16 완료")
   await page.getByRole("button", { name: /입력 내용 검토/ }).click()
 
-  // (b) 다 찼다: 패널 16/16 · 「등록」 켜짐. 서비스가 거절하면 보내는 카드가 오류(서비스 글 그대로)
-  await expect(count(page)).toHaveText("필수 16/16 완료")
-  await expect(page.getByTestId("completion-panel")).toHaveAttribute("data-ready", "true")
+  // (b) 다 찼다: 「등록」 켜짐. 서비스가 거절하면 서비스 글 그대로
   await expect(page.getByTestId("register-final")).toBeEnabled()
+  await expect(page.getByTestId("register-final-reason")).toHaveCount(0)
+  await page.screenshot({ path: `${SHOTS}/0214-3단계-1440.png`, fullPage: true })
   await page.getByTestId("register-final").click()
-  await expect(page.getByTestId("reg-error")).toBeVisible()
-  await expect(page.getByTestId("upload-card-send")).toHaveAttribute("data-status", "error")
-  await expect(page.getByTestId("upload-card-send-message")).toContainText("같은 이름의 모델이 이미 있습니다")
-  await page.waitForTimeout(500) // 칸 색이 바뀌는 중간을 찍지 않게
-  await page.screenshot({ path: `${SHOTS}/0146-넓은-3단계-서비스-오류.png` })
+  await expect(page.getByTestId("reg-error")).toContainText("같은 이름의 모델이 이미 있습니다")
+  // 보낸 몸통은 모델 파일 바이트 그대로(데이터셋 파일은 싣지 않는다)
+  expect(sent).toBe("PK-zip-bytes")
 
-  // (c) 다시 누르면 요청이 도는 동안 보내는 카드가 「보내는 중」(진행률 숫자 없음) · 끝나면 결과
+  // (c) 다시 누르면 요청이 도는 동안 「등록」 이 「등록하는 중…」 으로 꺼진다(진행률 숫자 없음) · 끝나면 결과
   await page.getByTestId("register-final").click()
-  const send = page.getByTestId("upload-card-send")
-  await expect(send).toHaveAttribute("data-status", "sending")
-  await expect(send).toContainText("보내는 중")
+  await expect(page.getByTestId("register-final")).toBeDisabled()
+  await expect(page.getByTestId("register-final")).toContainText("등록하는 중")
   await expect(page.getByTestId("reg-error")).toHaveCount(0)
-  await page.waitForTimeout(500) // 칸 색이 바뀌는 중간을 찍지 않게
-  await page.screenshot({ path: `${SHOTS}/0146-넓은-3단계-보내는-중.png` })
   release()
   await expect(page.getByTestId("registration-result")).toBeVisible()
-  await expect(page.getByTestId("completion-panel")).toHaveCount(0) // 결과가 나온 뒤에는 패널이 없다
+  await noPanel(page)
 })
 
-test("(가짜 응답) 좁은 화면: 패널 대신 위 띠 한 줄이 같은 n/m 을 말한다", async ({ page }) => {
+test("(가짜 응답) 좁은 화면: 위 띠가 없고 가로 넘침이 없다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await useFakes(page)
   await toStep2(page)
-  await expect(page.getByTestId("completion-panel")).toBeHidden()
-  const strip = page.getByTestId("completion-strip")
-  await expect(strip).toBeVisible()
-  await expect(strip).toContainText("필수 3/16 완료")
-  await expect(strip).toContainText("13개 남음")
-  const box = await strip.boundingBox()
-  expect(box!.width).toBeLessThanOrEqual(390)
+  await noPanel(page)
+  await page.locator('input[type="file"]').setInputFiles({ ...csvFile, name: `${"긴-파일-이름-".repeat(8)}.csv` })
+  await expect(page.getByTestId("asset-file-dataset").getByRole("button", { name: "제거" })).toBeVisible()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
-  await page.screenshot({ path: `${SHOTS}/0146-좁은-2단계.png` })
+  await page.screenshot({ path: `${SHOTS}/0214-좁은-2단계.png` })
 })
 
 test("(가짜 응답) 결과: 묶음 검증 카드가 올리기 검사 잡 · 스캔 · 명판 · 계약 · 데이터셋 줄을 받은 값 그대로 보인다(통과 · 확인 필요)", async ({ page }) => {
@@ -301,7 +307,7 @@ test("(가짜 응답) 결과: 묶음 검증 카드가 올리기 검사 잡 · �
       return base
     }
     const out: { text: string; ratio: number }[] = []
-    for (const el of Array.from(document.querySelectorAll('[data-testid="validation-groups"] *, [data-testid="validation-card-model"] *, [data-testid="upload-card-send"] *'))) {
+    for (const el of Array.from(document.querySelectorAll('[data-testid="validation-groups"] *, [data-testid="validation-card-model"] *'))) {
       const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? "").trim() !== "")
       if (!own) continue
       const fg = rgba(getComputedStyle(el).color)

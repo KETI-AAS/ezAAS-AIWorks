@@ -1,4 +1,4 @@
-// 등록 화면 오른쪽 「필수 n/m 완료」 패널의 칸 목록. React 없음.
+// 등록 화면 오른쪽 「필수 n/m 완료」 패널의 칸 목록. React 없음. 패널은 0214 에서 걷어 내 지금 화면은 쓰지 않는다(시험만).
 // 새 규칙이 아니다 — 「등록」 단추를 막는 registerGate 와 같은 조건을 칸 하나씩 풀어 센 것이다.
 // 모든 칸이 차면(ready) registerGate 가 ok 인 것과 같아야 하고, 그 같음은 completion.test.ts 가 같은 입력 표로 지킨다.
 import { inferenceFieldsGap, type InferenceCheck } from "@/lib/aas/ai-submodel"
