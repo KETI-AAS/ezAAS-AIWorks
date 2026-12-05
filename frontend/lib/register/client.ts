@@ -1,6 +1,7 @@
 // 브라우저에서 부른다. 같은 출처의 /api 중계(model-registrations)만 부른다. AASX 파일을 올리는 길은 없다 — 등록은 허브 인스턴스 키로만 한다.
 // 오류는 서비스가 준 코드와 문구를 그대로 둔다(화면이 둘 다 보인다).
 
+import type { DatasetCardBody } from "@/lib/register/dataset-card"
 import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
 import { modelCardHeaders, type ModelCardForm } from "@/lib/register/model-card"
 
@@ -98,6 +99,15 @@ export const syncTrainContract = (versionId: number) =>
 export const saveOverrides = (versionId: number, body: unknown) =>
   post<{ ai_model_version_id: number; fields: string[]; status: string }>(
     `/api/model-registrations/${versionId}/overrides`,
+    JSON.stringify(body),
+    { "Content-Type": "application/json" },
+  )
+
+// 등록이 끝난 뒤 데이터셋 칸의 개요 · 키워드 · 공개 범위를 따로 남긴다(카드 0201). 같은 판에 같은 몸통으로 두 번 불러도 결과가 같다.
+// 등록 요청(registerModel)과 머리글은 따로이고, 이 길이 실패해도 등록은 그대로다.
+export const saveDatasetCard = (versionId: number, body: DatasetCardBody) =>
+  post<{ ai_model_version_id: number; ai_dataset_id: number; status: string }>(
+    `/api/model-registrations/${versionId}/dataset-card`,
     JSON.stringify(body),
     { "Content-Type": "application/json" },
   )

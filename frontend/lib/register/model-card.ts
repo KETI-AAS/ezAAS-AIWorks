@@ -11,7 +11,10 @@ export const VISIBILITY_WORDS: Record<Visibility, string> = { public: "공개", 
 export type ModelCardForm = { summary: string; keywords: string; visibility: string }
 
 const length = (text: string) => [...text].length
-const summaryOf = (text: string) => text.replace(/\r\n/g, "\n").trim()
+export const summaryOf = (text: string) => text.replace(/\r\n/g, "\n").trim()
+/** 고르기의 낱말(공개 · 비공개) → 서비스 낱말. 모르는 낱말이면 undefined. */
+export const visibilityOf = (word: string): Visibility | undefined =>
+  (Object.keys(VISIBILITY_WORDS) as Visibility[]).find((v) => VISIBILITY_WORDS[v] === word)
 export const keywordList = (text: string) => text.split(",").map((k) => k.trim()).filter(Boolean)
 
 export function summaryGap(summary: string): string | null {
@@ -30,7 +33,7 @@ export function keywordsGap(keywords: string): string | null {
 export function modelCardHeaders(form: ModelCardForm): Record<string, string> {
   const summary = summaryOf(form.summary)
   const words = [...new Set(keywordList(form.keywords))]
-  const visibility = (Object.keys(VISIBILITY_WORDS) as Visibility[]).find((v) => VISIBILITY_WORDS[v] === form.visibility)
+  const visibility = visibilityOf(form.visibility)
   return {
     ...(summary ? { "X-Model-Summary": encodeURIComponent(summary) } : {}),
     ...(words.length ? { "X-Model-Keywords": encodeURIComponent(JSON.stringify(words)) } : {}),

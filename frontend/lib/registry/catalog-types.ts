@@ -93,7 +93,9 @@ export type CatalogDatasetVersion = {
   records: number | null
   columns: number | null
 }
-export type CatalogDatasetDetail = CatalogDataset & CatalogEnvironment & { versions: CatalogDatasetVersion[]; pairs: CatalogPairLine[] }
+// visibility: 이 데이터셋에 묶인 등록 중 처음으로 데이터셋 글을 저장한 등록의 공개 범위(표시만 · 아무것도 막지 않는다). 저장한 적이 없으면 null.
+export type CatalogDatasetDetail = CatalogDataset &
+  CatalogEnvironment & { versions: CatalogDatasetVersion[]; pairs: CatalogPairLine[]; visibility: Visibility | null }
 
 export type CatalogPairDetail = CatalogPairLine &
   CatalogEnvironment & {

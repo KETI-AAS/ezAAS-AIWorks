@@ -74,6 +74,14 @@ const DATASET = {
   records: null, columns: null, file_size_bytes: null, file_format: null, labeled: true, label_classes: [], target: null,
   source: null, source_license: null, source_version: null, attribution: null, contact: {},
 }
+// 등록 뒤 데이터셋 글(0201): 화면이 따로 보낸 개요 · 키워드 · 공개 범위를 서비스처럼 데이터셋 상세에 싣는다. 보내기 전에는 비어 있다.
+let datasetCard = null
+const datasetBody = () => ({
+  ...datasetDetail,
+  description: datasetCard?.summary ?? null,
+  tags: datasetCard?.keywords ?? [],
+  visibility: datasetCard?.visibility ?? null,
+})
 const datasetDetail = { ...DATASET, versions: [{ aid_version_id: 8, version: "1.0", created_at: at, records: null, columns: null }], pairs: [pairLine(MODELS[71]), pairLine(MODELS[55])], environment: null, environment_omitted: "missing" }
 
 const spec = (id) => ({
@@ -113,17 +121,26 @@ http
         dataset: { ai_dataset_id: 9, aid_version_id: 8, name: "두께 견본 데이터셋", version: "1.0", reused: true, notes: [] },
       }))
     }
+    // 등록이 끝난 뒤 데이터셋 글 저장(0201). 값 검사 · 주인 확인 · DB 는 서비스 pytest 가 본다.
+    if ((m = /^\/model-registrations\/(\d+)\/dataset-card$/.exec(p)) && req.method === "POST") {
+      let raw = ""
+      req.on("data", (c) => (raw += c))
+      return req.on("end", () => {
+        datasetCard = JSON.parse(raw || "{}")
+        send(200, { ai_model_version_id: Number(m[1]), ai_dataset_id: 9, status: "written" })
+      })
+    }
     if (p === "/catalog/counts") return send(200, { models: Object.keys(MODELS).length, datasets: 1, pairs: Object.keys(MODELS).length })
     if (p === "/catalog/models") return send(200, { items: Object.values(MODELS) })
     if (p === "/catalog/datasets") return send(200, { items: [DATASET] })
     if (p === "/catalog/pairs") return send(200, { items: Object.values(MODELS).map(pairLine) })
     if ((m = /^\/catalog\/models\/(\d+)$/.exec(p))) return MODELS[m[1]] ? send(200, detail(MODELS[m[1]])) : notFound()
-    if (p === "/catalog/datasets/9") return send(200, datasetDetail)
+    if (p === "/catalog/datasets/9") return send(200, datasetBody())
     if ((m = /^\/catalog\/pairs\/(\d+)$/.exec(p))) {
       const hit = MODELS[m[1]]
       if (!hit) return notFound()
       const { environment, environment_omitted, ...inner } = detail(hit)
-      const { environment: _e, environment_omitted: _o, ...ds } = datasetDetail
+      const { environment: _e, environment_omitted: _o, ...ds } = datasetBody()
       return send(200, { ...pairLine(hit), environment, environment_omitted, model: inner, dataset: ds })
     }
     if (p === "/model-registrations") return send(200, { items: [] })

@@ -5,7 +5,7 @@ import { inferenceFieldsGap, type InferenceCheck } from "@/lib/aas/ai-submodel"
 import { keywordsGap, summaryGap } from "@/lib/register/model-card"
 import { ZIP_ASSET_TYPES, type DatasetStepInput, type GateInput } from "@/lib/register/old-flow"
 
-export type CheckKey = "aas" | "dsTitle" | "dsDetailType" | "dsTask" | "dsLicense" | "dsSummary" | "dsKeywords" | "assetType" | "file" | "title" | "task" | "summary" | "keywords" | "modality" | "target" | "names" | "problem" | "classValues"
+export type CheckKey = "aas" | "dsTitle" | "dsDetailType" | "dsTask" | "dsLicense" | "dsSummary" | "dsKeywords" | "dsSummaryLen" | "dsKeywordsLen" | "assetType" | "file" | "title" | "task" | "summary" | "keywords" | "modality" | "target" | "names" | "problem" | "classValues"
 
 export type CheckItem = {
   key: CheckKey
@@ -37,16 +37,20 @@ function classValuesOk(values: string[]): boolean {
   return kept.length > 0 && inferenceFieldsGap({ ...FILLER, outputNames: ["x"], problem: "classification", classValues: kept }) === null
 }
 
-// 2 단계 데이터셋 정보의 필수 칸 여섯. 칸 판정은 datasetStepComplete 와 같다(데이터셋 파일은 선택이라 세지 않는다).
+// 2 단계 데이터셋 정보의 필수 칸 여섯(상한을 넘으면 길이 칸이 더해진다). 칸 판정은 datasetStepComplete 와 같다(데이터셋 파일은 선택이라 세지 않는다).
 function datasetItems(d: DatasetStepInput): CheckItem[] {
-  return [
+  const items: CheckItem[] = [
     { key: "dsTitle", label: "데이터셋 제목", done: d.title.trim() !== "", where: "dataset" },
     { key: "dsDetailType", label: "데이터셋 세부 유형", done: !!d.detailType, where: "dataset" },
     { key: "dsTask", label: "데이터셋 적용 과제", done: !!d.task, where: "dataset" },
-    { key: "dsLicense", label: "데이터셋 공개 범위", done: !!d.license, where: "dataset" },
+    { key: "dsLicense", label: "데이터셋 공개 범위", done: !!d.visibility, where: "dataset" },
     { key: "dsSummary", label: "데이터셋 개요", done: d.summary.trim() !== "", where: "dataset" },
     { key: "dsKeywords", label: "데이터셋 키워드", done: d.keywords.trim() !== "", where: "dataset" },
   ]
+  // 개요 · 키워드의 저장 상한은 넘었을 때만 칸으로 센다(모델 쪽과 같다 — 평소의 칸 수는 그대로)
+  if (summaryGap(d.summary)) items.push({ key: "dsSummaryLen", label: "데이터셋 개요 길이", done: false, where: "dataset" })
+  if (keywordsGap(d.keywords)) items.push({ key: "dsKeywordsLen", label: "데이터셋 키워드 길이", done: false, where: "dataset" })
+  return items
 }
 
 // dataset 을 주면 2 단계 데이터셋 필수 칸도 센다(등록 요청에 실리는 칸은 아니지만 3 단계로 가려면 차야 하는 칸이다). 주지 않으면 모델 쪽 칸만 센다 — 이때 ready 는 registerGate 와 같다.

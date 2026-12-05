@@ -55,6 +55,8 @@ import { CompletionPanel, CompletionStrip } from "@/components/register/completi
 import { RegistrationResult } from "@/components/register/registration-result"
 import { UploadCard } from "@/components/register/upload-card"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
+import { datasetCardBody } from "@/lib/register/dataset-card"
+import { registerThenSaveCard, type DatasetCardOutcome } from "@/lib/register/register-flow"
 import { keywordsGap, summaryGap } from "@/lib/register/model-card"
 import { registrationResultHref, requestActivityId, settleRegister } from "@/lib/jobs/request-activity"
 import { HubImportPanel } from "@/components/register/hub-import-panel"
@@ -93,7 +95,7 @@ type DatasetForm = {
   summary: string
   detailType: string
   task: string
-  license: string
+  visibility: string
   keywords: string
 }
 
@@ -564,6 +566,7 @@ export function RegisterWorkflow() {
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [inferForm, setInferForm] = useState<InferenceForm>(EMPTY_INFERENCE_FORM) // 추론 세 칸: AAS 에서 미리 채운 값에서 시작해 사용자가 바꾼다
   const [regResult, setRegResult] = useState<Registered | null>(null)
+  const [cardOutcome, setCardOutcome] = useState<DatasetCardOutcome | null>(null) // 등록 뒤 데이터셋 글 저장의 결과(못 남겼으면 결과 화면이 다시 저장하게 몸통을 쥔다)
   const [regError, setRegError] = useState<RegError | null>(null)
   // 오른쪽 패널에서 칸을 눌렀을 때: 어느 칸으로 갈지(n 이 바뀔 때마다 한 번 간다)
   const [jump, setJump] = useState<{ key: CheckKey; n: number } | null>(null)
@@ -575,7 +578,7 @@ export function RegisterWorkflow() {
     summary: "",
     detailType: "",
     task: "",
-    license: "공개",
+    visibility: "공개",
     keywords: "",
   })
   const [modelInput, setModelInput] = useState<ModelForm>({
@@ -652,29 +655,36 @@ export function RegisterWorkflow() {
       modelCard: { summary: modelInput.summary, keywords: modelInput.keywords, visibility: modelInput.license },
     })
     const name = modelInput.title.trim() || "모델"
+    // 데이터셋 개요 · 키워드 · 공개 범위는 등록 요청에 싣지 않는다 — 등록이 성공한 뒤 같은 요청 활동 안에서 따로 남긴다(실패해도 등록은 성공)
+    const cardBody = datasetCardBody({ summary: datasetInput.summary, keywords: datasetInput.keywords, visibility: datasetInput.visibility })
     // 새로고침 · 탭 닫기는 요청을 끊는다(breaksOnLeave). 앱 안 이동은 요청을 끊지 않는다(stopsOnNavigate 없음 — 확인 대화는 보통 글).
     const r = await trackRequest({
       id: requestActivityId("register", Date.now(), Math.random().toString(36).slice(2, 6)), // 동시에 둘이어도 활동 줄이 겹치지 않게
       type: "register",
       title: name,
       breaksOnLeave: true,
-      run: () => registerModel(input),
-      settle: (res) => settleRegister(name, res),
+      run: () => registerThenSaveCard(() => registerModel(input), cardBody),
+      settle: (res) => {
+        const s = settleRegister(name, res.reg)
+        // 화면을 떠나 있어도 데이터셋 글을 못 남긴 것은 끝 알림이 알린다(등록은 성공 그대로)
+        return res.card?.error ? { ...s, title: `${s.title} · 데이터셋 개요 · 키워드는 남기지 못했습니다` } : s
+      },
     })
     if (!mounted.current) return // 화면을 떠났다 — 결과는 칩 · 끝 알림이 맡는다
     setSubmitting(false)
-    if (r.ok) {
-      setRegResult(r.data)
+    if (r.reg.ok) {
+      setRegResult(r.reg.data)
+      setCardOutcome(r.card)
       window.scrollTo({ top: 0, behavior: "smooth" })
       // 결과 화면에 주소를 붙인다: 새로고침해도 같은 결과가 다시 보인다(등록 흐름의 단계 · 칸은 그대로).
       try {
-        window.history.replaceState(window.history.state, "", registrationResultHref(r.data.ai_model_version_id))
+        window.history.replaceState(window.history.state, "", registrationResultHref(r.reg.data.ai_model_version_id))
       } catch {
         // 주소를 못 바꿔도 결과는 보인다.
       }
     } else {
       // 서비스가 Hub 에서 AASX 를 받는 설정(hub)인데 접속 정보가 없으면(503 hub_not_configured) 그 까닭을 말 그대로 보인다
-      setRegError(r.error.code === "registration.hub_not_configured" ? { ...r.error, message: HUB_REGISTER_REASON } : r.error)
+      setRegError(r.reg.error.code === "registration.hub_not_configured" ? { ...r.reg.error, message: HUB_REGISTER_REASON } : r.reg.error)
     }
   }
 
@@ -883,6 +893,8 @@ export function RegisterWorkflow() {
       dsLicense: '[data-reg-field="dsLicense"]',
       dsSummary: '[data-reg-field="dsSummary"]',
       dsKeywords: '[data-reg-field="dsKeywords"]',
+      dsSummaryLen: '[data-reg-field="dsSummary"]',
+      dsKeywordsLen: '[data-reg-field="dsKeywords"]',
       assetType: '[data-reg-field="assetType"]',
       file: '[data-reg-field="file"]',
       title: '[data-reg-field="title"]',
@@ -1249,20 +1261,22 @@ export function RegisterWorkflow() {
                           <p className="text-xs text-muted-foreground">이 데이터셋이 쓰이는 일의 갈래입니다 — 목록 · 찾기에 쓰입니다.</p>
                         </Field>
                         <Field label="공개 범위" required>
-                          <Select value={datasetInput.license} onValueChange={(value) => setDatasetInput({ ...datasetInput, license: value as string })}>
+                          <Select value={datasetInput.visibility} onValueChange={(value) => setDatasetInput({ ...datasetInput, visibility: value as string })}>
                             <SelectTrigger data-reg-field="dsLicense" className="h-10 w-full rounded-lg"><SelectValue /></SelectTrigger>
                             <SelectContent>{visibilityOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
                           </Select>
-                          <p className="text-xs text-muted-foreground">누가 볼 수 있는지를 고르는 칸입니다 — 데이터셋 값은 아직 저장되지 않습니다.</p>
+                          <p className="text-xs text-muted-foreground">누가 볼 수 있는지를 고르는 칸입니다 — 저장되지만 아직 적용되지는 않습니다.</p>
                         </Field>
                       </div>
                       <Field label="개요" required>
                         <Textarea data-reg-field="dsSummary" value={datasetInput.summary} onChange={(event) => setDatasetInput({ ...datasetInput, summary: event.target.value })} placeholder="데이터셋의 내용과 활용 목적을 설명해 주세요" className="min-h-28" />
-                        <p className="text-xs text-muted-foreground">데이터셋이 무엇이고 어디에 쓰는지 적는 칸입니다 — 아직 저장되지 않습니다.</p>
+                        <p className="text-xs text-muted-foreground">데이터셋이 무엇이고 어디에 쓰는지 적는 칸입니다 — 이 데이터셋을 처음 등록한 사람의 개요가 상세에 보입니다.</p>
+                        <FieldRule gap={summaryGap(datasetInput.summary)} rule="500자까지 저장합니다." />
                       </Field>
                       <Field label="키워드" required>
                         <KeywordField fieldId="dsKeywords" value={datasetInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setDatasetInput({ ...datasetInput, keywords })} onRegister={registerKeyword} />
                         <p className="text-xs text-muted-foreground">단어를 입력하거나 기존 키워드를 선택해 주세요.</p>
+                        <FieldRule gap={keywordsGap(datasetInput.keywords)} rule="10개까지 · 하나는 30자까지 저장합니다." />
                       </Field>
                       <Field label="데이터셋 파일 · 선택(참고용)">
                         <UploadCard testId="upload-card-dataset" accept={datasetAssetAccept} view={datasetCard} onChange={setDatasetFile} />
@@ -1481,7 +1495,7 @@ export function RegisterWorkflow() {
                     <SummaryRow label="데이터 카테고리" value={dataCategory} />
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
                     <SummaryRow label="적용 과제" value={taskWord(dsVal("task"))} />
-                    <SummaryRow label="공개 범위" value={dsVal("license")} />
+                    <SummaryRow label="공개 범위" value={dsVal("visibility")} />
                     <SummaryRow label="데이터 파일" value={datasetFile?.name || "—"} />
                   </div>
                 </div>
@@ -1565,7 +1579,7 @@ export function RegisterWorkflow() {
             )}
 
             {regResult ? (
-              <RegistrationResult result={regResult} />
+              <RegistrationResult result={regResult} datasetCard={cardOutcome} />
             ) : (
               <div className="flex items-center justify-between gap-3 pt-2">
                 <Button variant="outline" onClick={() => goTo(2)} disabled={submitting}>

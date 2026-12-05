@@ -124,7 +124,8 @@ export function parseDatasetDetail(v: unknown): CatalogDatasetDetail | null {
   const versions = r.versions.map(datasetVersion)
   const pairs = r.pairs.map(parsePairLine)
   if (versions.includes(null) || pairs.includes(null)) return null
-  return { ...base, ...env(r), versions: versions as CatalogDatasetVersion[], pairs: pairs as CatalogPairLine[] }
+  const visibility = r.visibility === "public" || r.visibility === "private" ? r.visibility : null
+  return { ...base, ...env(r), visibility, versions: versions as CatalogDatasetVersion[], pairs: pairs as CatalogPairLine[] }
 }
 
 export function parsePairDetail(v: unknown): CatalogPairDetail | null {

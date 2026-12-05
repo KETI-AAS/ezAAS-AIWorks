@@ -87,7 +87,7 @@ describe("2 단계 두 칸의 처음 모양", () => {
     expect(registerGate({ ...ok, assetType: INITIAL_MODEL_ASSET_TYPE })).toEqual({ ok: true })
   })
 
-  const filled = { title: "제목", detailType: "공정 데이터", task: "Classification", license: "공개", summary: "개요", keywords: "e2e" }
+  const filled = { title: "제목", detailType: "공정 데이터", task: "Classification", visibility: "공개", summary: "개요", keywords: "e2e" }
 
   it("데이터셋 파일이 없어도(선택 · 참고용) 나머지 칸이 차면 「다음」 이 열린다", () => {
     expect(datasetStepComplete(filled)).toBe(true)
