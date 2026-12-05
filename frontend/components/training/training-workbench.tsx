@@ -20,7 +20,23 @@ import {
   TRAINING_MAPPING_ROWS,
   UPLOAD_PREVIEW_ROWS,
 } from "@/lib/training-data"
-import { getModel } from "@/lib/registry-data"
+import { type AIReadyDataset, isOrchestrationLive } from "@/lib/api/dataset-orchestration"
+import {
+  type LiveMappingRow,
+  type LiveSession,
+  ORCHESTRATION_MODELS,
+  findTrainingModel,
+  reviewToRows,
+} from "@/lib/training-orchestration"
+import {
+  LiveMappingStep,
+  LivePreprocessingStep,
+  LiveUploadStep,
+  LiveValidationStep,
+} from "@/components/training/live-steps"
+
+/** 백엔드 주소가 설정되어 있으면 2~5단계를 dataset-orchestration 백엔드와 실제로 연결한다. */
+const LIVE = isOrchestrationLive()
 
 const DEFAULT_CONFIG: TrainingConfig = {
   intensity: "quick",
@@ -36,6 +52,19 @@ export function TrainingWorkbench() {
     TRAINING_MAPPING_ROWS.map((row) => ({ ...row })),
   )
 
+  // 실제 연결 모드 상태
+  const [session, setSession] = useState<LiveSession | null>(null)
+  const [liveRows, setLiveRows] = useState<LiveMappingRow[]>([])
+  const [specId, setSpecId] = useState<string | null>(null)
+  const [aiReady, setAiReady] = useState<AIReadyDataset | null>(null)
+
+  const resetLive = () => {
+    setSession(null)
+    setLiveRows([])
+    setSpecId(null)
+    setAiReady(null)
+  }
+
   const [config, setConfig] = useState<TrainingConfig>(DEFAULT_CONFIG)
   const [status, setStatus] = useState<TrainingStatus>("idle")
   const [progress, setProgress] = useState(0)
@@ -48,7 +77,7 @@ export function TrainingWorkbench() {
     }
   }, [])
 
-  const selectedModel = selectedModelId ? getModel(selectedModelId) : undefined
+  const selectedModel = selectedModelId ? findTrainingModel(selectedModelId) : undefined
 
   const goToStep = (step: number) => {
     // Only allow navigating to steps that are unlocked by prior selections.
@@ -57,7 +86,15 @@ export function TrainingWorkbench() {
       return
     }
     if (step >= 3 && !file) {
-      toast.error("먼저 데이터를 업로드하세요")
+      toast.error(LIVE ? "먼저 데이터를 연결하세요" : "먼저 데이터를 업로드하세요")
+      return
+    }
+    if (LIVE && step >= 5 && !specId) {
+      toast.error("데이터 검증에서 매핑을 먼저 확정하세요")
+      return
+    }
+    if (LIVE && step >= 6 && !aiReady) {
+      toast.error("자동 전처리가 끝나야 학습할 수 있습니다")
       return
     }
     setCurrentStep(step)
@@ -110,6 +147,7 @@ export function TrainingWorkbench() {
     setStatus("idle")
     setProgress(0)
     setLogIndex(0)
+    resetLive()
   }
 
   return (
@@ -130,11 +168,79 @@ export function TrainingWorkbench() {
         <ModelSelectionStep
           selectedModelId={selectedModelId}
           onSelect={setSelectedModelId}
+          extraModels={LIVE ? ORCHESTRATION_MODELS : undefined}
           onNext={() => goToStep(2)}
         />
       )}
 
-      {currentStep === 2 && (
+      {LIVE && currentStep === 2 && (
+        <LiveUploadStep
+          session={session}
+          onConnected={(s) => {
+            resetLive()
+            setSession(s)
+            setLiveRows(reviewToRows(s.review))
+            setFile({
+              name: s.sourceName,
+              sizeLabel: `파일 ${s.test.file_count.toLocaleString()}개`,
+              extension: "CSV",
+              columnCount: s.legacy.column_count,
+              rowCount: s.legacy.record_count,
+            })
+          }}
+          onReset={() => {
+            resetLive()
+            setFile(null)
+          }}
+          onBack={() => setCurrentStep(1)}
+          onNext={() => goToStep(3)}
+        />
+      )}
+
+      {LIVE && currentStep === 3 && session && (
+        <LiveMappingStep
+          session={session}
+          rows={liveRows}
+          onRowsChange={(rows) => {
+            setLiveRows(rows)
+            setSpecId(null)
+            setAiReady(null)
+          }}
+          onBack={() => setCurrentStep(2)}
+          onNext={() => setCurrentStep(4)}
+        />
+      )}
+
+      {LIVE && currentStep === 4 && session && (
+        <LiveValidationStep
+          session={session}
+          rows={liveRows}
+          onRowsChange={(rows) => {
+            setLiveRows(rows)
+            setSpecId(null)
+            setAiReady(null)
+          }}
+          onReupload={() => setCurrentStep(2)}
+          onConfirmed={(id) => {
+            setSpecId(id)
+            setAiReady(null)
+            setCurrentStep(5)
+          }}
+        />
+      )}
+
+      {LIVE && currentStep === 5 && session && specId && (
+        <LivePreprocessingStep
+          session={session}
+          rows={liveRows}
+          dataset={aiReady}
+          onGenerated={setAiReady}
+          onBack={() => setCurrentStep(4)}
+          onNext={() => setCurrentStep(6)}
+        />
+      )}
+
+      {!LIVE && currentStep === 2 && (
         <UploadStep
           file={file}
           onFileChange={setFile}
@@ -143,7 +249,7 @@ export function TrainingWorkbench() {
         />
       )}
 
-      {currentStep === 3 && (
+      {!LIVE && currentStep === 3 && (
         <SemanticMappingStep
           mappingRows={mappingRows}
           onMappingRowsChange={setMappingRows}
@@ -152,7 +258,7 @@ export function TrainingWorkbench() {
         />
       )}
 
-      {currentStep === 4 && (
+      {!LIVE && currentStep === 4 && (
         <ValidationStep
           mappingRows={mappingRows}
           onReupload={() => setCurrentStep(2)}
@@ -160,7 +266,7 @@ export function TrainingWorkbench() {
         />
       )}
 
-      {currentStep === 5 && (
+      {!LIVE && currentStep === 5 && (
         <DataPreprocessingStep
           mappingRows={mappingRows}
           sourceRowCount={file?.rowCount ?? UPLOAD_PREVIEW_ROWS.length}
