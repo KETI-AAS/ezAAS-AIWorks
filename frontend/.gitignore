@@ -19,3 +19,6 @@ node_modules
 /before-*.png
 /after-*.png
 /final-*.png
+
+# 로컬 시연용 모델 AAS (원본 데이터 — 커밋 금지)
+/public/aas/

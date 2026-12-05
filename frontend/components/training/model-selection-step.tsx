@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { getDataset, getTaskThumbnail, models, type Model } from "@/lib/registry-data"
+import { getDataset, getTaskThumbnail, models as registryModels, type Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
 /** First sentence of a description, for compact card summaries. */
@@ -32,22 +32,26 @@ export function ModelSelectionStep({
   selectedModelId,
   onSelect,
   onNext,
+  extraModels = [],
 }: {
   selectedModelId: string | null
   onSelect: (id: string) => void
   onNext: () => void
+  /** 실제 연결 모드에서 목록 앞에 추가로 보여 줄 모델 (예: AAS 기반 PCB 에칭률 예측) */
+  extraModels?: Model[]
 }) {
+  const models = useMemo(() => [...extraModels, ...registryModels], [extraModels])
   const [query, setQuery] = useState("")
   const [task, setTask] = useState<string>(ALL)
   const [framework, setFramework] = useState<string>(ALL)
 
   const tasks = useMemo(
     () => [ALL, ...Array.from(new Set(models.map((m) => m.task)))],
-    [],
+    [models],
   )
   const frameworks = useMemo(
     () => [ALL, ...Array.from(new Set(models.map((m) => m.framework)))],
-    [],
+    [models],
   )
 
   const filtered = useMemo(() => {
@@ -62,7 +66,7 @@ export function ModelSelectionStep({
       const matchesFramework = framework === ALL || m.framework === framework
       return matchesQuery && matchesTask && matchesFramework
     })
-  }, [query, task, framework])
+  }, [models, query, task, framework])
 
   return (
     <Card>
