@@ -51,9 +51,7 @@ import { AasInfoSections, RequirementsBox } from "@/components/register/aas-info
 import { InferenceFields } from "@/components/register/inference-fields"
 import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
-import { CompletionPanel, CompletionStrip } from "@/components/register/completion-panel"
 import { RegistrationResult } from "@/components/register/registration-result"
-import { UploadCard } from "@/components/register/upload-card"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { datasetCardBody } from "@/lib/register/dataset-card"
 import { registerThenSaveCard, type DatasetCardOutcome } from "@/lib/register/register-flow"
@@ -62,9 +60,8 @@ import { registrationResultHref, requestActivityId, settleRegister } from "@/lib
 import { HubImportPanel } from "@/components/register/hub-import-panel"
 import type { HubItem } from "@/lib/register/hub-client"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
-import { registerChecklist, type CheckKey } from "@/lib/register/completion"
 import { datasetStepComplete, INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
-import { fileProblem, uploadView } from "@/lib/register/upload-card"
+import { fileProblem } from "@/lib/register/upload-card"
 import { taskTypes } from "@/lib/registry-data"
 import { taskMismatchLine } from "@/lib/register/task-mismatch"
 import { TaskMismatchNotice } from "@/components/register/task-mismatch-notice"
@@ -347,7 +344,7 @@ function KeywordField({
   onChange,
   onRegister,
 }: {
-  fieldId?: string // 패널에서 칸을 눌렀을 때 찾아가는 표시
+  fieldId?: string // 시험이 칸을 짚는 표시
   value: string
   suggestions: string[]
   onChange: (value: string) => void
@@ -422,37 +419,89 @@ function KeywordField({
   )
 }
 
-// 9월 판 부품(파일 고르기 칸) — 0146 부터 화면은 UploadCard 로 그리지만, 9월 판 부품은 사람 줄 없이 지우지 않는다(사람 11-23 규칙).
-// 내보내 두어 쓰지 않아도 형 검사가 막지 않는다.
-export function AssetFileField({
+// 9월 판 파일 고르기 칸(점선 상자 · 「찾아보기」). 끌어 놓기 · 보내는 동안 막힘은 그대로 두고, 「제거」 는 파일을 고른 뒤에만 보인다.
+// 칸 규칙을 어긴 파일은 상자 바로 아래 한 줄로 까닭을 말한다(파일을 막지는 않는다 — 막는 것은 3 단계의 문 판정).
+function AssetFileField({
+  testId,
+  fieldKey,
   accept,
   file,
   onChange,
+  problem,
+  disabled = false,
 }: {
+  testId: string
+  fieldKey?: string // 시험이 칸을 짚는 표시(고르기 단추에 붙는다)
   accept: string
   file: File | null
   onChange: (file: File | null) => void
+  problem: string | null // fileProblem 의 결과
+  disabled?: boolean
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
+  const message = file && !disabled ? problem : null
 
   return (
     <>
+    <div
+      data-testid={testId}
+      data-status={!file ? "empty" : message ? "error" : "picked"}
+      onDragOver={(event) => {
+        if (disabled) return
+        event.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event) => {
+        if (disabled) return
+        event.preventDefault()
+        setDragging(false)
+        onChange(event.dataTransfer.files[0] ?? null)
+      }}
+      className={cn(
+        "flex min-h-12 w-full items-center rounded-xl border-2 border-dashed border-border transition-colors hover:border-primary/50 hover:bg-primary/5",
+        dragging && "border-primary/50 bg-primary/5",
+      )}
+    >
       <input
         ref={inputRef}
         type="file"
         accept={accept}
+        disabled={disabled}
         className="sr-only"
+        tabIndex={-1}
         onChange={(event) => onChange(event.target.files?.[0] ?? null)}
       />
       <button
         type="button"
+        data-reg-field={fieldKey}
+        disabled={disabled}
         onClick={() => inputRef.current?.click()}
-        className="flex min-h-12 w-full items-center gap-3 rounded-xl border-2 border-dashed border-border px-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5"
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 self-stretch rounded-xl px-4 text-left"
       >
         <UploadCloud className="size-5 shrink-0 text-primary" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{file?.name || "파일을 골라 주세요"}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{file?.name || "파일을 선택해 주세요"}</span>
         <span className="shrink-0 text-sm text-muted-foreground">찾아보기</span>
       </button>
+      {file && !disabled && (
+        <button
+          type="button"
+          onClick={() => {
+            if (inputRef.current) inputRef.current.value = "" // 같은 파일을 다시 골라도 바뀜이 잡히게
+            onChange(null)
+          }}
+          className="mr-2 shrink-0 rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          제거
+        </button>
+      )}
+    </div>
+    {message && (
+      <p className="text-xs text-destructive" role="alert" data-testid={`${testId}-message`}>
+        {message}
+      </p>
+    )}
     </>
   )
 }
@@ -568,8 +617,6 @@ export function RegisterWorkflow() {
   const [regResult, setRegResult] = useState<Registered | null>(null)
   const [cardOutcome, setCardOutcome] = useState<DatasetCardOutcome | null>(null) // 등록 뒤 데이터셋 글 저장의 결과(못 남겼으면 결과 화면이 다시 저장하게 몸통을 쥔다)
   const [regError, setRegError] = useState<RegError | null>(null)
-  // 오른쪽 패널에서 칸을 눌렀을 때: 어느 칸으로 갈지(n 이 바뀔 때마다 한 번 간다)
-  const [jump, setJump] = useState<{ key: CheckKey; n: number } | null>(null)
 
   const [datasetInput, setDatasetInput] = useState<DatasetForm>({
     title: "",
@@ -834,84 +881,14 @@ export function RegisterWorkflow() {
   // 「등록」 까닭 줄은 앞선 막힘 하나만 말한다(파일 · 제목이 앞). 추론 칸 막힘이 따로 있으면 그 까닭을 줄 아래에 보탠다.
   const extraInferenceGap = extraInferenceReason(gate, inferenceGap)
 
-  // 오른쪽 패널 · 위 띠의 「필수 n/m」: 「등록」 단추를 막는 같은 판정(gate)을 칸 하나씩 푼 것. 새 규칙 없음.
-  const checklist = registerChecklist({
-    source: isParsed && upload.source === "hub" ? "hub" : null,
-    hubKey,
-    assetType: modelInput.assetType,
-    assetLabel: selectedModelAsset.label,
-    fileName: modelFile?.name ?? null,
-    title: modelInput.title,
-    task: modelInput.task,
-    inference,
-    summary: modelInput.summary,
-    keywords: modelInput.keywords,
-  }, datasetInput)
-  const inModelView = activeStep === 2 && step2Asset === "model"
-  const canJumpModel = inModelView || datasetFormComplete
-  const showPanel = !regResult && (activeStep === 2 || activeStep === 3)
-
-  // 올리기 카드 상태(빈 칸 · 고름 · 보내는 중 · 오류). 데이터셋 파일은 등록 요청에 실리지 않으므로 「보내는 중」 이 없다.
-  const datasetCard = uploadView({
-    file: datasetFile,
-    problem: datasetFile ? fileProblem(datasetFile, { accept: datasetAssetAccept }) : null,
-    sending: false,
-    serviceError: null,
-  })
-  const modelRule = {
-    accept: selectedModelAsset.accept,
-    onlyExt: (ZIP_ASSET_TYPES as readonly string[]).includes(modelInput.assetType) ? ".zip" : undefined,
-  }
-  const modelProblem = modelFile ? fileProblem(modelFile, modelRule) : null
-  const modelCard = uploadView({ file: modelFile, problem: modelProblem, sending: submitting, serviceError: null })
-  const modelSendCard = uploadView({ file: modelFile, problem: modelProblem, sending: submitting, serviceError: regError?.message ?? null })
-
-  // 패널의 칸을 누르면 그 칸으로 간다(필요하면 단계 · 데이터셋/모델 보기를 먼저 바꾼다). 바뀐 화면이 그려진 뒤 스크롤 · 포커스.
-  function jumpTo(key: CheckKey) {
-    if (key === "aas") {
-      goTo(1)
-      return
-    }
-    if (key.startsWith("ds")) {
-      setActiveStep(2)
-      setStep2Asset("dataset")
-      setJump((current) => ({ key, n: (current?.n ?? 0) + 1 }))
-      return
-    }
-    if (!canJumpModel) return
-    setActiveStep(2)
-    setStep2Asset("model")
-    setJump((current) => ({ key, n: (current?.n ?? 0) + 1 }))
-  }
-
-  useEffect(() => {
-    if (!jump || jump.key === "aas") return
-    const selector = {
-      dsTitle: '[data-reg-field="dsTitle"]',
-      dsDetailType: '[data-reg-field="dsDetailType"]',
-      dsTask: '[data-reg-field="dsTask"]',
-      dsLicense: '[data-reg-field="dsLicense"]',
-      dsSummary: '[data-reg-field="dsSummary"]',
-      dsKeywords: '[data-reg-field="dsKeywords"]',
-      dsSummaryLen: '[data-reg-field="dsSummary"]',
-      dsKeywordsLen: '[data-reg-field="dsKeywords"]',
-      assetType: '[data-reg-field="assetType"]',
-      file: '[data-reg-field="file"]',
-      title: '[data-reg-field="title"]',
-      task: '[data-reg-field="task"]',
-      summary: '[data-reg-field="summary"]',
-      keywords: '[data-reg-field="keywords"]',
-      modality: '[data-testid="inference-modality"]',
-      target: '[data-testid="inference-target"]',
-      names: '[data-testid="inference-names"]',
-      problem: '[data-testid="inference-problem"]',
-      classValues: '[data-testid="inference-class-values"]',
-    }[jump.key]
-    const el = document.querySelector<HTMLElement>(selector)
-    if (!el) return
-    el.scrollIntoView({ behavior: "smooth", block: "center" })
-    el.focus({ preventScroll: true })
-  }, [jump])
+  // 파일 칸 아래 한 줄: 칸 규칙(받는 형식 · 모델 패키지류는 .zip 만)을 어긴 까닭.
+  const datasetFileProblem = datasetFile ? fileProblem(datasetFile, { accept: datasetAssetAccept }) : null
+  const modelFileProblem = modelFile
+    ? fileProblem(modelFile, {
+        accept: selectedModelAsset.accept,
+        onlyExt: (ZIP_ASSET_TYPES as readonly string[]).includes(modelInput.assetType) ? ".zip" : undefined,
+      })
+    : null
 
   // 걸음 띠가 넘칠 때 지금 걸음이 보이게 띠만 옆으로 민다(화면 세로 자리는 그대로).
   useEffect(() => {
@@ -949,9 +926,9 @@ export function RegisterWorkflow() {
   }
 
   return (
-    <div className={cn("flex flex-col gap-10", showPanel && "xl:grid xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-x-6")}>
+    <div className="flex flex-col gap-10">
       {/* Step indicator — 좁으면 글을 접지 않고 한 줄로 두고 띠를 가로로 끈다 */}
-      <div ref={stepStrip} data-testid="register-steps" className={cn("sticky top-16 z-10 -mx-4 overflow-x-auto border-b border-border bg-background/80 px-4 py-4 backdrop-blur-md md:-mx-8 md:px-8", showPanel && "xl:col-span-2")}>
+      <div ref={stepStrip} data-testid="register-steps" className="sticky top-16 z-10 -mx-4 overflow-x-auto border-b border-border bg-background/80 px-4 py-4 backdrop-blur-md md:-mx-8 md:px-8">
         <div className="mx-auto flex min-w-fit max-w-4xl items-center justify-between gap-2">
           {steps.map((s, i) => {
             const active = activeStep === s.id
@@ -1000,9 +977,6 @@ export function RegisterWorkflow() {
           })}
         </div>
       </div>
-
-      {/* 좁은 화면: 위 띠 한 줄(넓은 화면에서는 오른쪽 패널이 대신한다) */}
-      {showPanel && <CompletionStrip list={checklist} className="-mt-4" />}
 
       {/* Step 1 – 허브 목록에서 AAS 고르기 */}
       {activeStep === 1 && (
@@ -1279,7 +1253,7 @@ export function RegisterWorkflow() {
                         <FieldRule gap={keywordsGap(datasetInput.keywords)} rule="10개까지 · 하나는 30자까지 저장합니다." />
                       </Field>
                       <Field label="데이터셋 파일 · 선택(참고용)">
-                        <UploadCard testId="upload-card-dataset" accept={datasetAssetAccept} view={datasetCard} onChange={setDatasetFile} />
+                        <AssetFileField testId="asset-file-dataset" accept={datasetAssetAccept} file={datasetFile} onChange={setDatasetFile} problem={datasetFileProblem} />
                         <p className="text-xs text-muted-foreground">
                           참고용이라 올리지 않아도 됩니다. 압축 패키지 또는 CSV, Parquet, JSON, 이미지, 오디오, 영상, NumPy 등 실제 데이터 파일을 올릴 수 있습니다.
                         </p>
@@ -1385,13 +1359,15 @@ export function RegisterWorkflow() {
                       </Field>
                       {selectedModelAsset.source === "file" ? (
                         <Field label={`${selectedModelAsset.label} 파일`} required>
-                          <UploadCard
+                          <AssetFileField
                             key={selectedModelAsset.value}
-                            testId="upload-card-model"
+                            testId="asset-file-model"
                             fieldKey="file"
                             accept={selectedModelAsset.accept || ""}
-                            view={modelCard}
+                            file={modelFile}
                             onChange={setModelFile}
+                            problem={modelFileProblem}
+                            disabled={submitting}
                           />
                           <p className="text-xs text-muted-foreground">
                             지원 형식: {selectedModelAsset.accept?.split(",").join(", ")}
@@ -1561,13 +1537,6 @@ export function RegisterWorkflow() {
               </p>
             </details>
 
-            {modelFile && !regResult && (
-              <div className="flex flex-col gap-2" data-testid="register-send-card">
-                <p className="text-sm font-semibold">보내는 모델 파일</p>
-                <UploadCard testId="upload-card-send" accept="" view={modelSendCard} readOnly />
-              </div>
-            )}
-
             {regError && (
               <Alert variant="destructive" data-testid="reg-error">
                 <AlertCircle />
@@ -1606,16 +1575,6 @@ export function RegisterWorkflow() {
             )}
           </div>
         </Card>
-      )}
-
-      {/* 넓은 화면: 2 · 3 단계 오른쪽에 붙어 따라오는 완성 패널 */}
-      {showPanel && (
-        <CompletionPanel
-          list={checklist}
-          canJumpModel={canJumpModel}
-          onJump={jumpTo}
-          className="xl:sticky xl:top-36 xl:col-start-2 xl:row-start-2 xl:max-h-[calc(100vh-10rem)] xl:self-start xl:overflow-y-auto"
-        />
       )}
     </div>
   )
