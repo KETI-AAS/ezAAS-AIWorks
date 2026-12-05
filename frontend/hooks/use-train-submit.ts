@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
 import { submitTrainRun, type TrainAlgorithmList } from "@/lib/de/client"
+import { newRequestKey } from "@/lib/de/request-key"
 import { trainRunActivityId, trainRunHref, trainRunTitle } from "@/lib/jobs/request-activity"
 import { metricsFor } from "@/lib/training/choices"
 import { buildTrainRunBody, type TrainForm } from "@/lib/training/request-body"
@@ -29,7 +30,7 @@ export function useTrainSubmit(form: TrainForm, list: TrainAlgorithmList, locked
     setErrors({})
     setMessage(null)
     setBusy(true)
-    const r = await submitTrainRun(built.body, crypto.randomUUID())
+    const r = await submitTrainRun(built.body, newRequestKey())
     setBusy(false)
     if (r.kind === "ok") {
       const id = r.data.job_id
