@@ -26,7 +26,7 @@ services:
     volumes:
       - rustfs_data:/data          # named volume: 권한(UID 10001) 설정 불필요
 
-  s3-init:                         # 수집용 버킷(landing) 생성
+  s3-init:                         # 계층별 버킷 생성: landing / raw / standardized / ai-ready (app/storage_layout.py)
     image: amazon/aws-cli:latest
     depends_on:
       - rustfs
@@ -35,7 +35,9 @@ services:
     command:
       - |
         for i in $$(seq 1 60); do aws --endpoint-url http://rustfs:9000 s3 ls >/dev/null 2>&1 && break; sleep 1; done
-        aws --endpoint-url http://rustfs:9000 s3 mb s3://landing 2>/dev/null || true
+        for b in landing raw standardized ai-ready; do
+          aws --endpoint-url http://rustfs:9000 s3 mb s3://$$b 2>/dev/null || true
+        done
         aws --endpoint-url http://rustfs:9000 s3 ls
 
   dataset-orchestration:

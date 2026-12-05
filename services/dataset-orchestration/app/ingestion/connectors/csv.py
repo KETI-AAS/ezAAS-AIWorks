@@ -180,29 +180,65 @@ class CsvConnector(Connector):
             warnings=warnings,
         )
 
+    @staticmethod
+    def _spread(n: int, k: int) -> list[int]:
+        """0..n-1 에서 처음·끝을 포함해 고르게 k 개 인덱스 (파일명이 날짜·폴더 순이면 기간 전체를 덮는다)."""
+        if n <= k:
+            return list(range(n))
+        return sorted({round(i * (n - 1) / (k - 1)) for i in range(k)})
+
     def discover(self) -> list[SchemaGroup]:
         con = self._con()
         files = self._list_files(con)
-        self._prepare(con, probe=files[0].path)
-        if len(files) > min(self.settings.max_files, self.settings.schema_check_limit):
+        if len(files) > self.settings.max_files:
             raise SourceAccessError(
-                f"파일 {len(files)}개 — 한 번에 스키마를 확인할 수 있는 한도"
-                f"({min(self.settings.max_files, self.settings.schema_check_limit)})를 넘습니다. 패턴(기간·폴더)을 나눠 등록하세요")
+                f"파일 {len(files)}개 — 한 소스에서 다룰 수 있는 최대 파일 수({self.settings.max_files})를 넘습니다. "
+                "패턴(기간·폴더)을 나눠 등록하세요")
+        self._prepare(con, probe=files[0].path)
+
+        sampled = len(files) > self.settings.schema_check_limit
+        probe_idx = self._spread(len(files), max(2, self.settings.schema_probe_files)) if sampled else list(range(len(files)))
+
+        # 1) 헤더 확인 (전체 또는 표본)
+        keys: dict[int, tuple[str, ...]] = {}
         groups: dict[tuple[str, ...], dict[str, Any]] = {}
-        for f in files:
-            cols = self._describe(con, f.path, self.settings.sniff_rows)
+        for i in probe_idx:
+            cols = self._describe(con, files[i].path, self.settings.sniff_rows)
             key = tuple(c.name for c in cols)
-            g = groups.setdefault(key, {"columns": cols, "files": [], "types": {c.name: set() for c in cols}})
-            g["files"].append(f)
+            keys[i] = key
+            g = groups.setdefault(key, {"columns": cols, "files": [], "types": {c.name: set() for c in cols}, "checked": 0, "uncertain": 0})
+            g["checked"] += 1
             for c in cols:
                 g["types"][c.name].add(c.type)
+
+        # 2) 파일 배정 — 표본 모드에서는 확인하지 않은 파일을 바로 앞 표본 파일의 그룹으로 본다
+        probes = sorted(keys)
+        p = 0
+        for i, f in enumerate(files):
+            while p + 1 < len(probes) and probes[p + 1] <= i:
+                p += 1
+            key = keys[probes[p]]
+            g = groups[key]
+            g["files"].append(f)
+            if i not in keys and p + 1 < len(probes) and keys[probes[p + 1]] != key:
+                g["uncertain"] += 1   # 앞뒤 표본의 스키마가 달라 경계가 불확실한 구간
+
         out = []
         for key, g in groups.items():
             gid = "g_" + hashlib.sha1("\x1f".join(key).encode()).hexdigest()[:10]
             conflicts = {k: sorted(v) for k, v in g["types"].items() if len(v) > 1}
+            notes = []
+            if sampled:
+                notes.append(
+                    f"파일 {len(g['files']):,}개 중 {g['checked']:,}개의 헤더로 스키마를 확인했습니다 "
+                    f"(전체 {len(files):,}개 중 {len(probe_idx):,}개 표본, 파일명 순으로 고르게 선택)")
+                if g["uncertain"]:
+                    notes.append(f"스키마가 바뀌는 구간 근처의 파일 {g['uncertain']:,}개는 그룹 배정이 추정입니다 — "
+                                 "없는 컬럼은 생성 단계에서 결측으로 읽히고 입력 적합성 검증에서 드러납니다")
             out.append(SchemaGroup(
                 group_id=gid, columns=g["columns"], file_count=len(g["files"]),
                 total_bytes=sum(f.size or 0 for f in g["files"]), files=g["files"], type_conflicts=conflicts,
+                schema_basis="sampled" if sampled else "exact", checked_file_count=g["checked"], notes=notes,
             ))
         out.sort(key=lambda g: -g.file_count)
         return out
@@ -238,6 +274,20 @@ class CsvConnector(Connector):
         self._prepare(con, probe=group.files[0].path)
         sql, params = self._all_files_sql(group, "count(*)")
         return int(con.execute(sql, params).fetchone()[0])
+
+    def estimate_rows(self, group: SchemaGroup) -> int:
+        """표본 파일의 행 수로 전체 행 수를 추정한다 (바이트 비율 우선, 크기 정보가 없으면 파일 수 비율)."""
+        con = self._con()
+        self._prepare(con, probe=group.files[0].path)
+        idx = self._spread(len(group.files), max(1, self.settings.count_probe_files))
+        picked = [group.files[i] for i in idx]
+        opts, params = self._read_opts()
+        params["files"] = [f.path for f in picked]
+        rows = int(con.execute(f"SELECT count(*) FROM read_csv($files, {opts})", params).fetchone()[0])
+        picked_bytes = sum(f.size or 0 for f in picked)
+        if picked_bytes and group.total_bytes:
+            return round(rows * group.total_bytes / picked_bytes)
+        return round(rows * len(group.files) / len(picked))
 
     def extract(self, group: SchemaGroup, columns: list[str], out_path: Path) -> int:
         known = {c.name for c in group.columns}

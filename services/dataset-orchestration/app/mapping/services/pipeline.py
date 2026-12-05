@@ -141,6 +141,8 @@ class MappingService:
         # connection_type → (legacy dataset, 필요한 컬럼) → DataFrame. 커넥터 기반 원천은 생성 시
         # 매핑 명세의 컬럼만 원천에서 추출한다 (app.ingestion 이 등록).
         self.source_loaders: dict[str, Callable[[LegacyDataset, list[str]], pd.DataFrame]] = {}
+        # AI-Ready 생성 직후 호출 (dataset, spec, requirements, legacy) → 카탈로그 정보 dict (app.catalog 가 등록)
+        self.post_generate_hooks: list[Callable[..., Optional[dict]]] = []
 
     def register_source_loader(self, connection_type: str,
                                loader: Callable[[LegacyDataset, list[str]], pd.DataFrame]) -> None:
@@ -714,9 +716,14 @@ class MappingService:
                 "spec_id": spec.spec_id,
                 "spec_version": spec.version,
                 "processing": processing.model_dump(mode="json"),
+                "catalog_key": body.catalog_key,
                 "applied": log,
             },
         )
+        for hook in self.post_generate_hooks:
+            info = hook(dataset, spec, rs, ds)
+            if info:
+                dataset.catalog.update(info)
         self.repo.save("datasets", did, dataset)
         build.ai_ready_dataset_id = did
         build.current_step = BuildStep.COMPLETED
