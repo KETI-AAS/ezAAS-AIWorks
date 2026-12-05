@@ -67,6 +67,14 @@ _DATASET_VERSIONS = """
 SELECT aid_version_id, version, created_at, size_information, (metadata - 'aiworks_train_contract') AS metadata
 FROM dataset_version WHERE aid_id = %s ORDER BY aid_version_id DESC
 """
+# 이 데이터셋의 어느 판에든 묶인 등록 중 처음(번호가 가장 작은) dataset_card(0201). 글로 견줘 jsonb 값이 숫자가 아닌 행이 있어도 깨지지 않는다.
+_DATASET_CARD = """
+SELECT mv.details -> '_registry' -> 'dataset_card' AS card
+FROM model_version mv
+JOIN dataset_version dv ON dv.aid_version_id::text = mv.details -> '_registry' ->> 'dataset_version_id'
+WHERE dv.aid_id = %s AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_card') = 'object'
+ORDER BY mv.ai_model_version_id LIMIT 1
+"""
 _PAIR = _PAIRS_OF + " WHERE c.aas_composition_id = %s"
 # 찾기: 이름 또는 태그 한 칸에 그 글이 들어 있으면(대소문자 안 가림). LIKE 가 아니라 position 이라 % · _ 는 글자 그대로다.
 _FIND = (" AND (position(lower(%s) in lower({t}.name)) > 0"
@@ -165,7 +173,9 @@ def get_dataset(db_url: str, dataset_id: int) -> dict[str, Any] | None:
                 return None
             versions = conn.execute(_DATASET_VERSIONS, (dataset_id,)).fetchall()
             pairs = conn.execute(_PAIRS_OF + " WHERE c.ai_dataset_id = %s ORDER BY c.aas_composition_id DESC", (dataset_id,)).fetchall()
-            return {"dataset": row, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs)}
+            card = conn.execute(_DATASET_CARD, (dataset_id,)).fetchone()
+            return {"dataset": row, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs),
+                    "dataset_card": card["card"] if card else None}
 
     return _guard(_read)
 

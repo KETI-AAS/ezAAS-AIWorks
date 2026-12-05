@@ -70,6 +70,8 @@ class Deps:
     # 어긋남 칸 고치기(overrides) — 주인 읽기 · 고침 쓰기(db_overrides)
     registration_owner: Callable[[int], int | None] | None = None
     write_overrides: Callable[[int, dict, int], str] | None = None
+    # 등록 뒤 데이터셋 개요 · 키워드 · 공개 범위 저장(0201) — db_dataset_card.write_dataset_card(db_url, 판 번호, 항목, 행위자) → 데이터셋 번호
+    write_dataset_card: Callable[[int, dict, int], int] | None = None
 
 
 @dataclass(frozen=True)
