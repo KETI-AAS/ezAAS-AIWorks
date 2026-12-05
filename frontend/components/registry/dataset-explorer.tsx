@@ -16,7 +16,7 @@ import { taskWord } from "@/lib/register/code-words"
 
 const sortOptions: SortOption[] = [
   { key: "latest", label: "최신순" },
-  { key: "performance", label: "성능순" },
+  { key: "count", label: "건수순" },
   { key: "usage", label: "사용량순" },
 ]
 

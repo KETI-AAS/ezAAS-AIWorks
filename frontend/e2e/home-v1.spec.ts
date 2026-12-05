@@ -3,7 +3,7 @@ import path from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { MENU_AI, SOURCE_BADGE, stripProperNouns } from "./fixtures/proper-nouns"
+import { MENU_AI, stripProperNouns } from "./fixtures/proper-nouns"
 
 // 홈(0185) — 찾기 칸(서버가 찾음) · 숫자 타일 셋 · 필터 · 결과. 진짜 줄만 보이는 판(예시 끔).
 // 대역: 등록 서비스는 가짜(e2e/fixtures/fake-engine.mjs list) — 모델 · 데이터셋 · 줄 수는 지어낸 견본이다.
@@ -26,7 +26,7 @@ async function shot(page: Page, name: string) {
 
 const englishIn = async (page: Page) => {
   const text = await page.locator("main").evaluate((el) => `${(el as HTMLElement).innerText} ${[...el.querySelectorAll("input")].map((i) => i.placeholder).join(" ")}`)
-  return stripProperNouns(text.replace(/v?\d+(\.\d+)+/g, " "), [...MENU_AI, ...SOURCE_BADGE]).match(/[A-Za-z]{2,}/g) ?? []
+  return stripProperNouns(text.replace(/v?\d+(\.\d+)+/g, " "), [...MENU_AI]).match(/[A-Za-z]{2,}/g) ?? []
 }
 
 for (const width of [1440, 1280, 390] as const) {

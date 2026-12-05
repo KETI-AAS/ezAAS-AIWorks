@@ -53,17 +53,20 @@ async function fakeEngine(page: Page, init: Partial<Engine> = {}): Promise<Engin
 }
 
 const row = (page: Page) => page.getByTestId("review-row-prep-9")
+// 검토 대기 칸은 AAS 표의 「확인 필요」 탭 안에 있다
+const openAttention = (page: Page) => page.getByRole("tab", { name: /^확인 필요/ }).click()
 
 test("관리 큐: 확인 필요 줄(모델 · 버전 · 등록한 사람 · 때 · 의심 항목) → 승인 → 줄이 사라지고 종에 「관리자가 승인했습니다」 (가짜 응답)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await fakeEngine(page)
   await page.goto("/admin")
+  await openAttention(page)
   await expect(row(page)).toBeVisible()
   await expect(row(page).getByTestId("review-model")).toHaveText("e2e 등록 모델")
   await expect(row(page)).toContainText("22")
   await expect(row(page)).toContainText("사용자 1")
   await expect(row(page).getByTestId("review-suspect")).toHaveText("executable_name reference/run.sh")
-  await expect(page.getByTestId("review-panel")).toContainText("확인 필요 (1)")
+  await expect(page.getByTestId("review-panel")).toContainText("검토 대기 (1)")
   await page.getByTestId("review-panel").scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${SHOTS}/0164-관리-큐-확인-필요.png`, fullPage: true })
 
@@ -83,6 +86,7 @@ test("관리 큐: 거절은 까닭 없이 못 누르고, 까닭을 넣으면 거
   await page.setViewportSize({ width: 1280, height: 900 })
   const engine = await fakeEngine(page)
   await page.goto("/admin")
+  await openAttention(page)
   await row(page).getByRole("button", { name: "거절" }).click()
   const dialog = page.getByTestId("reject-dialog")
   await expect(dialog).toBeVisible()
@@ -110,6 +114,7 @@ test("관리 큐: 거절은 까닭 없이 못 누르고, 까닭을 넣으면 거
 test("관리 큐: 승인이 409(bundle_changed)면 쉬운 말 + 코드 괄호를 보이고 줄은 남는다 (가짜 응답)", async ({ page }) => {
   await fakeEngine(page, { approve: "bundle_changed" })
   await page.goto("/admin")
+  await openAttention(page)
   await row(page).getByRole("button", { name: "승인" }).click()
   const err = row(page).getByTestId("review-error")
   await expect(err).toContainText("등록 뒤 모델 파일이 바뀌어 승인할 수 없습니다")

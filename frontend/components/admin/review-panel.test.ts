@@ -15,7 +15,7 @@ const render = (pending: PendingReview[], loaded: boolean) =>
 test("승인 기다리는 판이 1 이상이면 노랑 띠(기존 경고 색)로 줄이 펼쳐져 보인다", () => {
   const html = render([pendingRow], true)
   expect(html).toContain('data-mode="alert"')
-  expect(html).toContain("확인 필요 (1)")
+  expect(html).toContain("검토 대기 (1)")
   expect(html).toContain("var(--reg-warn-bg)")
   expect(html).toContain('data-testid="review-row-prep-9"')
   expect(html).not.toContain("<details")
@@ -26,7 +26,7 @@ test("0 이면 한 줄로 접힌다(열 수 있는 details · open 없음) · �
   expect(html).toContain("<details")
   expect(html).not.toMatch(/<details[^>]* open/)
   expect(html).toContain('data-mode="quiet"')
-  expect(html).toContain("확인 필요 (0)")
+  expect(html).toContain("검토 대기 (0)")
   expect(html).toContain('data-testid="review-empty"')
   expect(html).not.toContain("var(--reg-warn-bg)")
 })

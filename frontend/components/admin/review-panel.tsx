@@ -1,12 +1,14 @@
 "use client"
 
+import Link from "next/link"
 import { useState } from "react"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import type { DeResult, ReviewDecisionBody } from "@/lib/de/client"
 import { formatQueueTime } from "@/lib/jobs/queue-view"
+import { modelHref } from "@/lib/registry/model-links"
 import { reviewBandMode, reviewBandSummary } from "@/lib/review/review-band"
 import { REJECT_REASON_MAX, REJECT_WARNING, rejectReasonProblem, reviewFailText, type PendingReview } from "@/lib/review/review-text"
 
@@ -51,7 +53,7 @@ export function ReviewPanel({
   }
 
   const mode = reviewBandMode(loaded, pending.length)
-  const title = `확인 필요 ${loaded ? `(${pending.length})` : ""}`
+  const title = `검토 대기 ${loaded ? `(${pending.length})` : ""}`
   const intro = "검사가 의심으로 남긴 모델 버전입니다. 승인하면 추론 준비로 올라가고, 거절하면 추론할 수 없는 채로 남습니다."
 
   return (
@@ -61,7 +63,7 @@ export function ReviewPanel({
         <section
           data-testid="review-panel"
           data-mode="alert"
-          className="mb-8 rounded-xl border border-[color:var(--reg-warn-bd)] bg-[color:var(--reg-warn-bg)] p-5"
+          className="mb-4 rounded-xl border border-[color:var(--reg-warn-bd)] bg-[color:var(--reg-warn-bg)] p-5"
           aria-labelledby="review-panel-title"
         >
           <div className="flex flex-col gap-0.5">
@@ -78,7 +80,7 @@ export function ReviewPanel({
         </section>
       ) : (
         // 0 이거나 아직 못 읽음: 한 줄로 접힘. 열면 설명이 보인다.
-        <details data-testid="review-panel" data-mode={mode} className="mb-8 rounded-xl border border-border bg-card px-5 py-3">
+        <details data-testid="review-panel" data-mode={mode} className="mb-4 rounded-xl border border-border bg-card px-5 py-3">
           <summary className="cursor-pointer text-sm">
             <span className="font-semibold">{title}</span>
             <span data-testid={mode === "quiet" ? "review-empty" : "review-loading"} className="ml-2 text-muted-foreground">
@@ -113,7 +115,7 @@ function ReviewRow({
       data-testid={`review-row-${p.key}`}
       className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-[color:var(--reg-warn-bd)] bg-card px-4 py-3"
     >
-      <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm">
+      <dl className="grid min-w-0 flex-1 basis-64 grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm">
         <dt className="text-muted-foreground">모델</dt>
         <dd className="font-semibold" data-testid="review-model">
           {name ?? "이름을 읽지 못함"}
@@ -129,8 +131,13 @@ function ReviewRow({
           {p.suspect}
         </dd>
       </dl>
-      <div className="flex flex-col items-end gap-1.5">
+      <div className="ml-auto flex flex-col items-end gap-1.5">
         <div className="flex gap-2">
+          {name && (
+            <Link href={modelHref(p.versionId)} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+              보기
+            </Link>
+          )}
           <Button size="sm" disabled={busy} onClick={onApprove}>
             승인
           </Button>

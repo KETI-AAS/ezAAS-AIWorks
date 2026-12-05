@@ -3,7 +3,7 @@
 import { Boxes, Database, Eye, Link2, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 
 import { mayReview } from "@/components/admin/review-panel"
 import { VersionHistoryDialog } from "@/components/admin/version-history"
@@ -43,21 +43,23 @@ const typeBadge: Record<AasType, string> = {
 const typeIcon = { dataset: Database, model: Boxes, pair: Link2 }
 
 export const ATTENTION_NOTE =
-  "허용 · 조치 기능은 뒤에 만듭니다. 지금은 어떤 모델에 어떤 문제가 있는지만 보여 드립니다. 검토 대기는 화면 맨 위 「확인 필요」 칸에서 승인 · 거절합니다."
+  "허용 · 조치 기능은 뒤에 만듭니다. 지금은 어떤 모델에 어떤 문제가 있는지만 보여 드립니다. 검토 대기는 아래 「검토 대기」 칸에서 승인 · 거절합니다."
 
 export type AasTableProps = {
   rows: AasRow[]
   reads: Readonly<Record<number, VersionRead | undefined>>
   /** 목록 셋 가운데 읽지 못한 것이 있는가 */
   partial: boolean
-  /** 결정을 기다리는 판(「확인 필요」 칸과 같은 목록) */
+  /** 결정을 기다리는 판(「검토 대기」 칸과 같은 목록) */
   pending: readonly PendingReview[]
   modelNames: Record<number, string>
   approve: (versionId: number) => Promise<DeResult<unknown>>
   reread: (versionId: number) => Promise<unknown>
+  /** 「확인 필요」 탭에 놓는 검토 대기(승인 · 거절) 칸 */
+  review?: ReactNode
 }
 
-type Attention = { key: string; name: string; version: string; state: RowState; href: string | null }
+type Attention = { key: string; versionId: number; name: string; version: string; state: RowState; href: string | null }
 
 /** 「확인 필요」 탭의 줄: 마지막 버전이 확인됨이 아닌 모델 + 표에 없는 앞 버전의 검토 대기. */
 export function attentionLines(
@@ -70,13 +72,14 @@ export function attentionLines(
   const out: Attention[] = []
   for (const row of models) {
     const state = stateOfVersion(reads[row.id])
-    if (needsAttention(state)) out.push({ key: row.key, name: row.name, version: row.version, state, href: row.href })
+    if (needsAttention(state)) out.push({ key: row.key, versionId: row.id, name: row.name, version: row.version, state, href: row.href })
   }
   const shown = new Set(models.map((r) => r.id))
   for (const p of pending) {
     if (shown.has(p.versionId)) continue
     out.push({
       key: p.key,
+      versionId: p.versionId,
       name: modelNames[p.versionId] ?? "이름을 읽지 못함",
       version: `${p.versionId}번`,
       state: { key: "pending", label: "검토 대기", tone: "warning", problems: [`검사가 의심으로 남긴 항목: ${p.suspect}`] },
@@ -86,7 +89,7 @@ export function attentionLines(
   return out
 }
 
-export function AasTable({ rows, reads, partial, pending, modelNames, approve, reread }: AasTableProps) {
+export function AasTable({ rows, reads, partial, pending, modelNames, approve, reread, review }: AasTableProps) {
   const [tab, setTab] = useState<Tab>("all")
   const [query, setQuery] = useState("")
   const [history, setHistory] = useState<AasRow | null>(null)
@@ -99,6 +102,9 @@ export function AasTable({ rows, reads, partial, pending, modelNames, approve, r
   const filtered = rows.filter((r) => (tab === "all" || r.type === tab) && matches(r.name))
   const attention = attentionLines(rows, reads, pending, modelNames)
   const attentionShown = attention.filter((a) => matches(a.name))
+  // 검토 대기인 판은 위 「검토 대기」 칸에 있으므로 아래 줄로 다시 쓰지 않는다. 탭의 수는 그대로 센다.
+  const waiting = new Set(pending.map((p) => p.versionId))
+  const attentionListed = attentionShown.filter((a) => !waiting.has(a.versionId))
   const unknown = rows.filter((r) => r.type === "model" && ["loading", "checking", "unreadable"].includes(stateOfVersion(reads[r.id]).key)).length
 
   async function act(row: AasRow, run: () => Promise<string | null>) {
@@ -180,16 +186,17 @@ export function AasTable({ rows, reads, partial, pending, modelNames, approve, r
             <p className="mb-3 text-sm text-muted-foreground" data-testid="attention-note">
               {ATTENTION_NOTE}
             </p>
+            {review}
             {unknown > 0 && (
               <p className="mb-3 text-sm text-muted-foreground" data-testid="attention-unknown">
                 모델 {unknown}개는 아직 판정을 몰라 이 목록에 넣지 않았습니다.
               </p>
             )}
-            {attentionShown.length === 0 ? (
+            {attentionShown.length === 0 && (needle || pending.length === 0) ? (
               <p className="py-10 text-center text-sm font-medium">{needle ? "검색 결과가 없습니다" : "확인할 모델이 없습니다"}</p>
             ) : (
               <ul className="flex flex-col gap-2.5">
-                {attentionShown.map((a) => (
+                {attentionListed.map((a) => (
                   <li key={a.key} data-testid={`attention-${a.key}`} className="flex flex-col gap-2 rounded-lg border border-border px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="break-all font-semibold">{a.name}</span>

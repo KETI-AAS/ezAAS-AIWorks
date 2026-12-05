@@ -12,7 +12,6 @@ export const TEXT_FORMATS = ["CSV", "JSON"] // 파일 형식 이름
 export const PARQUET_FORMAT = ["Parquet"]
 export const FORMAT_VALUES = ["csv", "parquet"] // 엔진이 준 형식 값이 데이터셋 줄에 그대로 실린다
 export const MENU_AI = ["AI"] // 메뉴 이름 「AI 모델」 · 「AI 데이터셋」 · 「AI 짝」 의 AI
-export const SOURCE_BADGE = ["DB"] // 공통 카드의 출처 배지 — 남길지는 사람 결정
 
 /** [정규식 원문, 바꿀 글] — 브라우저 안(page.evaluate)에도 그대로 넘길 수 있게 글자로 둔다. */
 export type StripRule = [pattern: string, replacement: string]

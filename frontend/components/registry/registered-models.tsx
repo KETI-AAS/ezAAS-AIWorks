@@ -3,7 +3,6 @@ import Link from "next/link"
 
 import { EngineVerdict } from "@/components/registry/engine-verdict"
 import { Alert, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { listRegistrations } from "@/lib/registry/registrations"
 import { taskWord } from "@/lib/register/code-words"
@@ -48,16 +47,11 @@ function Notice({ children }: { children: React.ReactNode }) {
   )
 }
 
-function DbBadge() {
-  return <Badge variant="outline">DB</Badge>
-}
-
 function Row({ testId, children }: { testId: string; children: React.ReactNode }) {
   return (
     <li data-testid={testId}>
       <Card className="gap-0 py-0">
         <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-sm">
-          <DbBadge />
           {children}
         </CardContent>
       </Card>
@@ -174,7 +168,7 @@ export function SampleHeading() {
   if (!SHOW_SAMPLE_DATA) return null
   return (
     <div className="px-4 pt-6 md:px-8">
-      <h2 className="text-xl font-semibold tracking-tight">전체 목록 — 「DB」 표시는 등록한 실제 줄 · 「예시」 표시는 예시 자료(실제 아님)</h2>
+      <h2 className="text-xl font-semibold tracking-tight">전체 목록 — 「예시」 표시가 붙은 줄은 예시 자료(실제 아님)</h2>
     </div>
   )
 }

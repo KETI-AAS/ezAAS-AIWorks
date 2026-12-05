@@ -64,9 +64,6 @@ export function AdminDashboard({ modelNames = {}, catalog = UNREAD_CATALOG }: { 
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-8 md:py-10">
-      {/* 확인 필요 — 관리 화면 첫 블록: 승인 기다리는 판이 있으면 노랑 띠 · 없으면 한 줄로 접힘 */}
-      <AdminReviewPanel modelNames={modelNames} />
-
       {/* Header */}
       <div className="flex flex-col gap-1.5 pb-8">
         <div className="flex items-center gap-2">
@@ -96,8 +93,9 @@ export function AdminDashboard({ modelNames = {}, catalog = UNREAD_CATALOG }: { 
         />
       </div>
 
-      {/* AAS Management */}
+      {/* AAS Management — 검토 대기(승인 · 거절) 칸은 「확인 필요」 탭 안에 있다(사람 12-04: 자리는 탭 하나) */}
       <AasTable
+        review={<AdminReviewPanel modelNames={modelNames} />}
         rows={rows}
         reads={reads}
         partial={partial}

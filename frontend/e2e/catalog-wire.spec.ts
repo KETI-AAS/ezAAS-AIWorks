@@ -8,7 +8,7 @@ import { expandLevels } from "./old-flow-steps"
 // 필요한 것: 화면 서버(E2E_BASE_URL) · 등록 서비스(REGISTRY_MODEL_REGISTRY_URL · REGISTRY_DB_URL 이 모델 · 데이터셋 · 짝 · AAS 가 든 DB 를 가리킴 — 읽기만 한다) · DE_DEV_ACTOR_USER_ID.
 // REGISTRY_MODEL_REGISTRY_URL · DE_DEV_ACTOR_USER_ID 는 이 시험 명령에도 화면 서버와 같은 값을 준다 — 중계의 줄 수를 서비스 직접 응답과 견준다.
 // 예시 줄을 켜고 지은 판(NEXT_PUBLIC_REGISTRY_SHOW_SAMPLES=1)이면 이 명령에도 같은 값을 준다 — 예시 줄 표시가 있어야 하는지 없어야 하는지가 여기서 갈린다.
-// 보는 것: 목록(진짜 줄 「DB」 · 예시 줄 「예시」) → 상세(없는 칸은 「—」 · 「수치 없음」) → AAS 구조 보기 트리 · AAS 없는 모델 · 없는 번호 404 · 읽기 중계.
+// 보는 것: 목록(진짜 줄은 배지 없음 · 예시 줄 「예시」) → 상세(없는 칸은 「—」 · 「수치 없음」) → AAS 구조 보기 트리 · AAS 없는 모델 · 없는 번호 404 · 읽기 중계.
 // 줄 번호 · 이름 · 건수는 적어 두지 않고 읽기 중계의 응답에서 찾는다(어느 스택의 자료로도 돈다). 필요한 꼴의 줄이 없으면 건너뛰지 않고 실패한다:
 //   ① AAS(모델 · 데이터셋 서브모델 둘 다) · 데이터셋 · 건수가 있는 짝  ② AAS 가 없고 추론 준비가 안 된 모델
 // 못 보는 것: 쓰기(길이 없다) · 응답이 DB 와 같은지(서비스 통합 시험이 본다).
@@ -106,7 +106,7 @@ async function expectAasTree(page: Page, shown: string[], hidden: string[]) {
   for (const name of hidden) await expect(dialog.getByText(name, { exact: true })).toHaveCount(0)
 }
 
-test("모델 목록 → 상세 → AAS 구조 트리: 진짜 줄은 DB 표시 · 없는 칸은 수치 없음 · 예시 줄은 켠 판에서만", async ({ page, request }) => {
+test("모델 목록 → 상세 → AAS 구조 트리: 진짜 줄은 출처 배지 없음 · 없는 칸은 수치 없음 · 예시 줄은 켠 판에서만", async ({ page, request }) => {
   const { model, names } = await fullPair(request)
   const models = await items<Model>(request, "models")
   const href = `/models/reg-${model.first_version_id}`
@@ -114,13 +114,13 @@ test("모델 목록 → 상세 → AAS 구조 트리: 진짜 줄은 DB 표시 ·
   const ratios = ["accuracy", "precision", "recall", "f1"]
 
   await page.goto("/models")
-  await expect(page.getByTestId("db-badge").first()).toBeVisible({ timeout: 20_000 })
-  // 진짜 줄의 모델 카드 수 = 응답의 모델 줄 수 = 「DB」 배지 수(예시 카드의 주소는 reg- 가 아니고 「DB」 가 없다)
+  await expect(page.locator('a[href^="/models/reg-"]').first()).toBeVisible({ timeout: 20_000 })
+  // 진짜 줄의 모델 카드 수 = 응답의 모델 줄 수(예시 카드의 주소는 reg- 가 아니다). 진짜 줄에는 「DB」 배지가 없다.
   const realCards = page.locator('a[href^="/models/reg-"]').filter({ has: page.locator('[data-slot="card"]') })
   await expect(realCards).toHaveCount(models.length)
-  await expect(page.getByTestId("db-badge")).toHaveCount(models.length)
+  await expect(page.getByTestId("db-badge")).toHaveCount(0)
   await expectSampleRows(page)
-  const card = page.locator(`a[href="${href}"]`).filter({ has: page.getByTestId("db-badge") })
+  const card = page.locator(`a[href="${href}"]`).filter({ has: page.locator('[data-slot="card"]') })
   await expect(card).toContainText(model.name)
   if (model.metrics.accuracy !== undefined) await expect(card).toContainText(percent(model.metrics.accuracy)) // 마지막 판의 정확도
   else await expect(card).not.toContainText("%")
@@ -160,7 +160,7 @@ test("데이터셋 목록 → 상세: 건수 · 클래스는 진짜 값, 분할 
   const href = `/datasets/regd-${dataset.ai_dataset_id}`
   const records = dataset.records!.toLocaleString("ko-KR")
   await page.goto("/datasets")
-  const card = page.locator(`a[href="${href}"]`).filter({ has: page.getByTestId("db-badge") })
+  const card = page.locator(`a[href="${href}"]`).filter({ has: page.locator('[data-slot="card"]') })
   await expect(card).toBeVisible({ timeout: 20_000 })
   await expect(card).toContainText(datasetNameText(dataset.name))
   await expect(card).toContainText(`${records}건`)
@@ -190,8 +190,7 @@ test("짝 목록 → 상세: 짝 · 모델 · 데이터셋은 DB 칸만, AAS 는
   await page.goto("/pairs")
   const card = page.locator(`a[href="${href}"]`).first()
   await expect(card).toBeVisible({ timeout: 20_000 })
-  const row = page.locator("div", { has: page.locator(`a[href="${href}"]`) }).filter({ has: page.getByTestId("db-badge") }).first()
-  await expect(row).toBeVisible()
+  await expect(page.getByTestId("db-badge")).toHaveCount(0)
   await expectSampleRows(page)
 
   await card.click()

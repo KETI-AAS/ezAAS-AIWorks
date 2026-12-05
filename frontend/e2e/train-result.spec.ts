@@ -82,7 +82,8 @@ test("실제 엔진: 통과 판 · 미달 판의 결과 화면 값 = 엔진 repo
     await expect(value(312)).toHaveText(String(report.result.primary_metric_value))
     await expect(value(304)).toHaveText(report.result.input_data_hash)
     await expect(value(407)).toHaveText(report.model_file.content_hash)
-    await expect(value(108)).toHaveText(report.run.status)
+    expect(report.run.status).toBe("succeeded")
+    await expect(value(108)).toHaveText("완료")
     const produced = report.result.produced_model_version_id
     await expect(value(303)).toHaveText(typeof produced === "number" ? String(produced) : "기록 없음")
     compared += 5
@@ -94,7 +95,7 @@ test("실제 엔진: 통과 판 · 미달 판의 결과 화면 값 = 엔진 repo
     await expect(value(218)).toHaveText(String(report.recipe.framework))
     await expect(value(219)).toHaveText(String(report.recipe.framework_version))
     expect(report.model_file.file_state).toBe("present")
-    await expect(value(415)).toHaveText("present")
+    await expect(value(415)).toHaveText("있음")
 
     // 엔진 몸통에 화면 목록에 없는 칸이 없다 — 어긋나면 여기서 빨개진다.
     await expect(page.getByTestId("report-row-unlisted")).toHaveCount(0)

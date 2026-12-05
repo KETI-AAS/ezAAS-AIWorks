@@ -6,7 +6,7 @@ import { ReviewPanel } from "@/components/admin/review-panel"
 import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
 import { useReviewQueue } from "@/hooks/use-review-queue"
 
-// 「확인 필요」 읽기 · 결정은 한 곳에서 하고, 맨 위 띠(AdminReviewPanel)와 아래 작업 큐(표의 줄 상태)가 같이 쓴다.
+// 검토 대기 읽기 · 결정은 한 곳에서 하고, AAS 표 「확인 필요」 탭의 칸(AdminReviewPanel)과 작업 큐(표의 줄 상태)가 같이 쓴다.
 export type ReviewQueue = ReturnType<typeof useReviewQueue>
 const Reviews = createContext<ReviewQueue | null>(null)
 

@@ -16,12 +16,17 @@ const dbDataset = toDataset(datasetItem({ file_format: "csv" }))
 const dbPair = toAssetPair(pairLine(), dbModel, dbDataset, "ready")
 
 test("진짜 줄만 있으면 값 없는 정렬 단추는 없고, 예시 줄이 있으면 9월 단추가 다 있다", () => {
-  expect(shown([dbDataset], keys("latest", "performance", "usage"), datasetSortValue)).toEqual(["latest"])
+  expect(shown([dbDataset], keys("latest", "count", "usage"), datasetSortValue)).toEqual(["latest", "count"])
   expect(shown([dbModel], keys("latest", "performance", "usage"), modelSortValue)).toEqual(["latest"])
   expect(shown([dbPair], keys("latest", "downloads", "performance", "used"), pairSortValue)).toEqual(["latest"])
-  expect(shown([dbDataset, ...datasets], keys("latest", "performance", "usage"), datasetSortValue)).toEqual(["latest", "performance", "usage"])
+  expect(shown([dbDataset, ...datasets], keys("latest", "count", "usage"), datasetSortValue)).toEqual(["latest", "count", "usage"])
   expect(shown([dbModel, ...models], keys("latest", "performance", "usage"), modelSortValue)).toEqual(["latest", "performance", "usage"])
   expect(shown([dbPair, ...assetPairs], keys("latest", "downloads", "performance", "used"), pairSortValue)).toEqual(["latest", "downloads", "performance", "used"])
+})
+
+test("건수순 값은 진짜 줄도 건수이고, 건수가 없는 줄은 값이 없다", () => {
+  expect(datasetSortValue(toDataset(datasetItem({ records: 1200 })), "count")).toBe(1200)
+  expect(datasetSortValue(toDataset(datasetItem({ records: null })), "count")).toBeUndefined()
 })
 
 test("진짜 줄의 거르개는 칸에 있는 값만 낸다 — 짐작한 산업 · 활용 분야 · 공개 범위 · 파일 형식은 없다", () => {

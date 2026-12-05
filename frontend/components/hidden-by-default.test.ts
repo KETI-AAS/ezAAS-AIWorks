@@ -149,12 +149,12 @@ describe("관리", () => {
     expect(html).toContain('data-testid="aas-partial"')
   })
 
-  it("확인 필요 띠는 관리 화면 첫 블록이고 작업 큐는 AAS 표 아래에 있다", async () => {
+  it("검토 대기 칸은 처음 화면에 없고(「확인 필요」 탭 안) 작업 큐는 AAS 표 아래에 있다", async () => {
     const { admin } = await load(false, false)
     const html = renderToStaticMarkup(createElement(admin.AdminDashboard))
-    expect(html.indexOf('data-stub="review-panel"')).toBeGreaterThan(-1)
-    expect(html.indexOf('data-stub="review-panel"')).toBeLessThan(html.indexOf("<h1"))
-    expect(html.indexOf('data-stub="review-panel"')).toBeLessThan(html.indexOf('data-stub="job-queue"'))
+    expect(html).not.toContain('data-stub="review-panel"')
+    expect(html).toContain("확인 필요")
+    expect(html.indexOf('data-testid="aas-table"')).toBeGreaterThan(-1)
     expect(html.indexOf('data-testid="aas-table"')).toBeLessThan(html.indexOf('data-stub="job-queue"'))
   })
 

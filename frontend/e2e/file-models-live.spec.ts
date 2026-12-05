@@ -6,6 +6,8 @@ import { expect, test, type Page, type Response } from "@playwright/test"
 // 파일 모델(SqueezeNet · Silero)과 파일 저장소(input-files)가 있는 스택에서만 도는 실제 시험.
 // 엔진 시험 스택(표 모델만 있음)에서는 돌지 않는다 — 필요한 환경 변수가 없으면 건너뛰지 않고 실패한다.
 //   E2E_BASE_URL  파일 모델 · 저장소가 연결된 개발 서버
+//   E2E_IMAGE_MODEL_PATH  이미지 모델의 화면 주소(예: /models/reg-41)
+//   E2E_VOICE_MODEL_PATH  음성 모델의 화면 주소(예: /models/reg-42)
 // 이 시험들의 내용은 inference.spec.ts · result-fidelity.spec.ts 에서 옮겼을 뿐 바꾸지 않았다.
 const need = (name: string): string => {
   const v = process.env[name]?.trim()
@@ -24,7 +26,7 @@ const TIME_NOTE = "시간은 소수 한 자리로 줄여 보입니다. 원값은
 // ---- inference.spec.ts 에서 옮김 ----
 test("실제 DE · 실제 저장소: 이미지를 올리면 SqueezeNet 의 순위 라벨이 나오고 머리글이 켜짐으로 바뀐다", async ({ page }) => {
   test.setTimeout(300_000)
-  await page.goto("/models/squeezenet-image-classification/deploy")
+  await page.goto(`${need("E2E_IMAGE_MODEL_PATH")}/deploy`)
   await page.getByLabel("파일 image").setInputFiles("dev-data/samples/squeezenet-image-classification.png")
   await page.getByRole("button", { name: "입력값으로 추론하기" }).click()
   await expect(page.getByTestId("prediction-result")).toBeVisible({ timeout: 180_000 })
@@ -36,7 +38,7 @@ test("실제 DE · 실제 저장소: 이미지를 올리면 SqueezeNet 의 순�
 
 test("실제 DE · 실제 저장소: WAV 를 올리면 Silero 의 말소리 구간이 나온다", async ({ page }) => {
   test.setTimeout(300_000)
-  await page.goto("/models/silero-voice-activity/deploy")
+  await page.goto(`${need("E2E_VOICE_MODEL_PATH")}/deploy`)
   await page.getByLabel("파일 audio").setInputFiles("dev-data/samples/silero-voice-activity.wav")
   await page.getByRole("button", { name: "입력값으로 추론하기" }).click()
   await expect(page.getByTestId("prediction-result")).toBeVisible({ timeout: 180_000 })
@@ -103,7 +105,7 @@ const pct = (v: number) => `${(v * 100).toFixed(1)}%`
 const runButton = (page: Page) => page.getByRole("button", { name: "입력값으로 추론하기" })
 
 test("이미지: 다섯 이름 · 순서 · 확률 글자와 원값 · width · height 가 API 와 같다", async ({ page }) => {
-  await page.goto("/models/squeezenet-image-classification/deploy")
+  await page.goto(`${need("E2E_IMAGE_MODEL_PATH")}/deploy`)
   const file = path.join(SAMPLES, "squeezenet-image-classification.png")
   const bytes = readFileSync(file)
   await page.getByLabel("파일 image").setInputFiles(file)
@@ -153,7 +155,7 @@ function clockExpected(s: number): string {
 }
 
 test("음성: 구간 시작 · 끝 글자와 원값 · speech_seconds · duration_seconds · sample_rate 가 API 와 같다", async ({ page }) => {
-  await page.goto("/models/silero-voice-activity/deploy")
+  await page.goto(`${need("E2E_VOICE_MODEL_PATH")}/deploy`)
   await page.getByLabel("파일 audio").setInputFiles(path.join(SAMPLES, "silero-voice-activity.wav"))
   const cap = await runAndCapture(page, () => runButton(page).click())
   const de = await deDirect(page, cap)

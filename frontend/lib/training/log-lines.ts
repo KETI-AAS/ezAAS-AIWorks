@@ -1,44 +1,24 @@
 // 학습 잡 보고의 상태 바뀜 기록(events) → 로그 칸의 줄. 순수 모듈.
 // 이 줄은 엔진이 적은 상태 바뀜(이전 상태 → 이후 상태 · 이유 · 세부)이다. 학습 프로그램이 출력한 로그(stdout)가 아니다.
 import { jobFailureMessage } from "@/lib/de/messages"
+import { JOB_REASON_WORDS, JOB_STATUS_WORDS } from "@/lib/register/code-words"
 
 import type { ReportRecord, TrainRunReport } from "./report-body"
 
 export const TRAIN_LOG_NOTE = "상태가 바뀐 기록이며 학습 프로그램의 출력은 아닙니다."
 
-const STATUS_WORD: Record<string, string> = {
-  queued: "대기 중",
-  starting: "시작하는 중",
-  running: "실행 중",
-  succeeded: "완료",
-  failed: "실패",
-  canceled: "취소됨",
-}
-
-// 엔진이 적는 까닭 낱말(jobs/repository). 성공 · 실패는 상태 낱말과 같은 말이라 덧붙이지 않는다.
-const REASON_WORD: Record<string, string> = {
-  submitted: "접수",
-  claimed: "실행기가 맡음",
-  started: "실행 시작",
-  succeeded: "",
-  failed: "",
-  cancel_requested: "취소 요청",
-  retry: "다시 시도",
-  drained: "서비스 갱신으로 다시 대기",
-  lease_expired: "실행기 응답 끊김",
-  timed_out: "시간 초과",
-  queue_expired: "대기 시간 초과",
-}
+// 상태 · 까닭 낱말은 lib/register/code-words 한 곳. 성공 · 실패 까닭은 상태 낱말과 같은 말이라 덧붙이지 않는다.
+const SAME_AS_STATUS: ReadonlySet<string> = new Set(["succeeded", "failed"])
 export const UNKNOWN_REASON = "이름표 없는 까닭"
 
 export type LogLine = { at: string | null; text: string }
 
 const isRecord = (v: unknown): v is ReportRecord => typeof v === "object" && v !== null && !Array.isArray(v)
-const word = (s: unknown): string | null => (typeof s === "string" && s ? (STATUS_WORD[s] ?? s) : null)
+const word = (s: unknown): string | null => (typeof s === "string" && s ? (JOB_STATUS_WORDS[s] ?? s) : null)
 
 function reasonText(reason: unknown): string {
-  if (typeof reason !== "string" || reason === "") return ""
-  return Object.hasOwn(REASON_WORD, reason) ? REASON_WORD[reason] : UNKNOWN_REASON
+  if (typeof reason !== "string" || reason === "" || SAME_AS_STATUS.has(reason)) return ""
+  return Object.hasOwn(JOB_REASON_WORDS, reason) ? JOB_REASON_WORDS[reason] : UNKNOWN_REASON
 }
 
 // 세부 객체에서 사람이 읽는 칸만 말로 바꾼다. 일꾼 번호 같은 나머지 칸은 아래 자세한 기록 표에 그대로 있다.

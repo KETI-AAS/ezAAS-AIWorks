@@ -84,7 +84,7 @@ export const datasetFilterGroups = [
     label: "과제",
     options: [
       "객체 탐지",
-      "OCR",
+      "문자 인식(OCR)",
       "영역 분할",
       "분류",
       "이상 탐지",
@@ -202,7 +202,7 @@ export const modelFilterGroups = [
     label: "과제",
     options: [
       "객체 탐지",
-      "OCR",
+      "문자 인식(OCR)",
       "분류",
       "이상 탐지",
       "영역 분할",

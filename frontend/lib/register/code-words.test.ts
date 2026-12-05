@@ -28,10 +28,11 @@ test("올리기 검사 실패 코드: 아는 코드는 쉬운 말 · 모르는 �
 })
 
 test("작업 종류: 고를 수 있는 값은 모두 한국어이고, 분류 · 회귀는 문제 종류와 같은 말, 모르는 값은 그대로", () => {
-  for (const t of taskTypes) expect(taskWord(t), t).toMatch(/[가-힣]|^OCR$/)
+  for (const t of taskTypes) expect(taskWord(t), t).toMatch(/[가-힣]/)
   expect(taskWord("Classification")).toBe(problemWord("classification"))
   expect(taskWord("Regression")).toBe(problemWord("regression"))
   expect(taskWord("regression")).toBe("회귀")
+  expect([taskWord("multiclass_classification"), taskWord("binary_classification")]).toEqual(["분류", "분류"])
   expect(taskWord("Something New")).toBe("Something New")
 })
 
