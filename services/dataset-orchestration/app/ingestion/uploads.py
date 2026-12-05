@@ -24,6 +24,7 @@ from typing import BinaryIO, Iterable, Optional
 import pandas as pd
 from pydantic import BaseModel, Field
 
+from app.common.errors import UploadError  # noqa: F401  (기존 import 경로 호환)
 from app.storage_layout import BUCKETS, ObjectStore, annotation_key, object_store_from, raw_key, standardized_key, upload_record_key
 
 from .config import IngestionSettings
@@ -35,10 +36,6 @@ ARCHIVE_EXT = {".zip"}
 SUPPORTED_EXT = TABLE_EXT | EXCEL_EXT | OTHER_EXT | ARCHIVE_EXT
 ANNOTATION_EXT = {".xlsx", ".xls", ".csv"}
 _CHUNK = 1 << 20
-
-
-class UploadError(ValueError):
-    """업로드 파일을 처리할 수 없음."""
 
 
 class UploadedTable(BaseModel):

@@ -4,7 +4,9 @@ from __future__ import annotations
 from ..config import IngestionSettings
 from ..schemas import ConnectorType, ConnectorTypeInfo
 from .base import Connector
-from .csv import CsvConnector, SourceAccessError, parse_annotation  # noqa: F401
+from app.common.errors import SourceAccessError  # noqa: F401  (기존 import 경로 호환)
+
+from .csv import CsvConnector, parse_annotation  # noqa: F401
 
 CONNECTORS: dict[str, type[Connector]] = {
     ConnectorType.CSV.value: CsvConnector,

@@ -1,12 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.catalog.routes import init_catalog, router as catalog_router
+from app.catalog.routes import router as catalog_router
+from app.common.web import register_error_handlers
 from app.ingestion.config import IngestionSettings
-from app.ingestion.routes import init_ingestion, router as ingestion_router
+from app.ingestion.routes import router as ingestion_router
 from app.ingestion.service import IngestionService
 from app.mapping.config import settings
-from app.mapping.routes.api import init_service, router as mapping_router
+from app.mapping.routes.api import router as mapping_router
 from app.mapping.services.pipeline import MappingService
 
 
@@ -17,13 +18,17 @@ def create_app(service: MappingService | None = None, ingestion_settings: Ingest
         version="0.1.0",
     )
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+    register_error_handlers(app)  # 서비스 예외(NotFound·NotReady 등) → HTTP 응답
+
+    # 서비스 인스턴스는 app.state 에 두고, 라우터는 Depends(get_<name>) 로 꺼내 쓴다
     svc = service or MappingService(settings)
-    init_service(svc)
-    app.include_router(mapping_router, prefix="/api/v1/mapping", tags=["mapping"])
     ingestion = IngestionService(ingestion_settings or IngestionSettings(), svc, svc.settings.data_dir)
-    init_ingestion(ingestion)
+    app.state.mapping = svc
+    app.state.ingestion = ingestion
+    app.state.catalog = ingestion.catalog
+
+    app.include_router(mapping_router, prefix="/api/v1/mapping", tags=["mapping"])
     app.include_router(ingestion_router, prefix="/api/v1/ingestion", tags=["ingestion"])
-    init_catalog(ingestion.catalog)
     app.include_router(catalog_router, prefix="/api/v1/catalog", tags=["catalog"])
 
     @app.get("/health")
