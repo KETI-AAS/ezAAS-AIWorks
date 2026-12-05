@@ -153,7 +153,7 @@ export function ResultBody({ shown, contract, sent }: { shown: Shown; contract: 
             결과가 파일로 저장돼 이 화면에서는 보이지 않습니다. 저장 객체 번호 <span className="font-mono">{shown.storageObjectId ?? "-"}</span>
           </p>
         )}
-        {records.length > 0 && !table ? <PredictionCards outputs={contract.outputs} predictions={records} inputFile={live?.file ?? null} /> : null}
+        {records.length > 0 && !table ? <PredictionCards outputs={contract.outputs} source={contract.source} predictions={records} inputFile={live?.file ?? null} /> : null}
         {records.length > 0 && table ? (
           <TableResult outputs={contract.outputs} predictions={records} inputRows={live?.rows} inputColumns={live ? inputColumns : undefined} outOfRangeRows={live?.outOfRange} />
         ) : null}
@@ -164,6 +164,6 @@ export function ResultBody({ shown, contract, sent }: { shown: Shown; contract: 
   if (records.length === 0) return null
   if (view === "regression") return <RegressionResult contract={contract} records={records} sent={live} />
   if (view === "classification") return <ClassResult contract={contract} records={records} sent={live} />
-  if (view === "file") return <PredictionCards outputs={contract.outputs} predictions={records} inputFile={live?.file ?? null} />
+  if (view === "file") return <PredictionCards outputs={contract.outputs} source={contract.source} predictions={records} inputFile={live?.file ?? null} />
   return <TableResult outputs={contract.outputs} predictions={records} inputRows={live?.rows} inputColumns={live ? inputColumns : undefined} outOfRangeRows={live?.outOfRange} />
 }
