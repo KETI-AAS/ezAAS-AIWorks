@@ -19,5 +19,7 @@ tmp_frontend/
 # macOS
 .DS_Store
 
-# 팀 공용 테스트 데이터 (위 data/ 규칙의 예외)
+# 팀 공용 테스트 데이터 (위 data/ · models/ 규칙의 예외 — 하위 폴더 이름이 data · models 여도 올린다)
 !test/data/
+!test/data/**
+test/data/**/.DS_Store
