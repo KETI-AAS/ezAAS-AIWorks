@@ -72,7 +72,7 @@ def test_s3_requires_endpoint(service, landing):
 
 
 def test_upload_goes_to_object_storage(s3, service, landing):
-    """S3 설정이 있으면 업로드 파일도 객체 저장소(uploads/{id}/raw·data)에 적재되고 s3:// 위치로 읽힌다."""
+    """S3 설정이 있으면 업로드 파일도 객체 저장소(legacy/{id}/original·converted)에 적재되고 s3:// 위치로 읽힌다."""
     import io
 
     st = IngestionSettings()
@@ -80,7 +80,8 @@ def test_upload_goes_to_object_storage(s3, service, landing):
     ing = IngestionService(st, service, service.settings.data_dir)
     body = (landing / "motor" / "line3_2026_09_part1.csv").read_bytes()
     res = ing.uploads.save([("line3.csv", io.BytesIO(body))])
-    assert res.storage == "s3" and res.location.startswith("s3://standardized/up_") and res.raw_location.startswith("s3://raw/up_")
+    assert res.storage == "s3" and res.location.startswith("s3://legacy/up_") and res.location.endswith("/converted/")
+    assert res.raw_location.startswith("s3://legacy/up_") and res.raw_location.endswith("/original/")
     src = ing.create(CreateSourceRequest(name="up", config={"location": res.location, "pattern": res.pattern}))
     t = ing.test(src.source_id)
     assert t.ok and t.file_count == 1, t.message

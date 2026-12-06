@@ -1,10 +1,11 @@
 """사용자 파일 업로드 → 표준화(UTF-8 CSV) → 객체 저장소 적재.
 
 업로드한 파일도 '저장 위치'의 한 종류로 다룬다. 버킷·경로 규칙은 app/storage_layout.py 가 기준이다.
-  raw/{upload_id}/...                원본 그대로 (재현·감사용)
-  raw/{upload_id}/_annotation/...    (선택) 컬럼 정의서
-  raw/{upload_id}/_upload.json       업로드 기록
-  standardized/{upload_id}/...csv    CSV 커넥터가 읽을 UTF-8 CSV
+모두 ① 레거시 단계(legacy 버킷)다.
+  legacy/{upload_id}/original/...       원본 그대로 (재현·감사용)
+  legacy/{upload_id}/converted/...csv   CSV 커넥터가 읽을 UTF-8 CSV 사본
+  legacy/{upload_id}/_annotation/...    (선택) 컬럼 정의서
+  legacy/{upload_id}/_upload.json       업로드 기록
 이후 처리는 기존 CSV 커넥터(test → discover → register)와 같다.
 
 지원 형식: CSV/TSV/TXT(인코딩 자동 판별: UTF-8 → CP949), Excel(xlsx/xlsm/xls, 시트마다 CSV 1개),
@@ -13,19 +14,21 @@ Parquet, JSON(레코드 배열), ZIP(위 형식들을 묶은 압축 — 폴더 �
 from __future__ import annotations
 
 import codecs
+import hashlib
 import re
 import shutil
 import uuid
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import BinaryIO, Iterable, Optional
+from typing import Any, BinaryIO, Iterable, Optional
 
 import pandas as pd
 from pydantic import BaseModel, Field
 
 from app.common.errors import UploadError  # noqa: F401  (기존 import 경로 호환)
-from app.storage_layout import BUCKETS, ObjectStore, annotation_key, object_store_from, raw_key, standardized_key, upload_record_key
+from app.storage_layout import (BUCKETS, ObjectStore, annotation_key, converted_key, object_store_from, original_key,
+                                upload_record_key)
 
 from .config import IngestionSettings
 
@@ -48,8 +51,8 @@ class UploadedTable(BaseModel):
 
 class UploadResult(BaseModel):
     upload_id: str
-    location: str                   # CSV 커넥터에 넘길 위치 = standardized/{upload_id}/ (s3://... 또는 서버 경로)
-    raw_location: str               # 원본 위치 = raw/{upload_id}/
+    location: str                   # CSV 커넥터에 넘길 위치 = legacy/{upload_id}/converted/ (s3://... 또는 서버 경로)
+    raw_location: str               # 원본 위치 = legacy/{upload_id}/original/ (필드 이름은 화면 호환으로 유지)
     pattern: str = "**/*.csv"
     annotation_uri: Optional[str] = None
     storage: str                    # "s3" | "local"
@@ -229,6 +232,16 @@ class UploadService:
         self.settings = settings
         self.root = Path(data_dir) / "ingestion"
         self.store = store or object_store_from(settings, data_dir)
+        self.recorder: Any = None  # AI Works 테이블 기록기 (AiWorksRecorder) — 설정 시 raw 원본을 storage_object 로 기록
+
+    @staticmethod
+    def _file_info(key: str, path: Path, content_type: Optional[str] = None) -> dict:
+        h = hashlib.sha256()
+        with path.open("rb") as f:
+            while chunk := f.read(_CHUNK):
+                h.update(chunk)
+        return {"key": key, "name": path.name, "size": path.stat().st_size, "sha256": h.hexdigest(),
+                "content_type": content_type}
 
     def save(self, files: list[tuple[str, BinaryIO]], annotation: Optional[tuple[str, BinaryIO]] = None) -> UploadResult:
         if not files:
@@ -263,14 +276,21 @@ class UploadService:
             if not work.tables:
                 raise UploadError("읽을 수 있는 표 형식 데이터가 없습니다. " + "; ".join(work.skipped[:5]))
 
-            # 3) 저장소 적재: raw/{id}/원본, standardized/{id}/표.csv
-            raw_b, std_b = BUCKETS.raw, BUCKETS.standardized
+            # 3) 저장소 적재: legacy/{id}/original/원본, legacy/{id}/converted/표.csv
+            bucket = BUCKETS.legacy
+            raw_files: list[dict] = []
+            converted_files: list[dict] = []
             for path, rel in saved:
-                self.store.put_file(raw_b, raw_key(upload_id, rel.as_posix()), path)
+                key = original_key(upload_id, rel.as_posix())
+                self.store.put_file(bucket, key, path)
+                raw_files.append(self._file_info(key, path))
             for t in work.tables:
-                self.store.put_file(std_b, standardized_key(upload_id, t.path), out_dir / t.path, "text/csv")
+                key = converted_key(upload_id, t.path)
+                self.store.put_file(bucket, key, out_dir / t.path, "text/csv")
+                converted_files.append(self._file_info(key, out_dir / t.path, "text/csv"))
 
             annotation_uri = None
+            annotation_file: Optional[dict] = None
             if annotation:
                 aname, afh = annotation
                 arel = _safe_rel(aname)
@@ -279,18 +299,26 @@ class UploadService:
                 apath = work_dir / f"annotation{arel.suffix.lower()}"
                 with apath.open("wb") as out:
                     shutil.copyfileobj(afh, out, _CHUNK)
-                annotation_uri = self.store.put_file(raw_b, annotation_key(upload_id, arel.name), apath)
+                annotation_uri = self.store.put_file(bucket, annotation_key(upload_id, arel.name), apath)
+                annotation_file = {**self._file_info(annotation_key(upload_id, arel.name), apath), "name": arel.name}
 
             result = UploadResult(
                 upload_id=upload_id,
-                location=self.store.uri(std_b, standardized_key(upload_id)),
-                raw_location=self.store.uri(raw_b, raw_key(upload_id)),
+                location=self.store.uri(bucket, converted_key(upload_id)),
+                raw_location=self.store.uri(bucket, original_key(upload_id)),
                 annotation_uri=annotation_uri,
                 storage="s3" if self.store.is_s3 else "local",
                 tables=work.tables, skipped=work.skipped, warnings=work.warnings,
                 total_bytes=sum(t.bytes for t in work.tables),
             )
-            self.store.put_json(raw_b, upload_record_key(upload_id), result.model_dump(mode="json"))
+            self.store.put_json(bucket, upload_record_key(upload_id), result.model_dump(mode="json"))
+            if self.recorder is not None:
+                try:
+                    self.recorder.record_upload(upload_id, bucket, raw_files, annotation_file, converted_files)
+                except Exception:
+                    # DB 에 남기지 못한 업로드는 저장소에도 남기지 않는다 (경로 없는 파일 방지)
+                    self.store.delete_prefix(bucket, f"{upload_id}/")
+                    raise
             return result
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)

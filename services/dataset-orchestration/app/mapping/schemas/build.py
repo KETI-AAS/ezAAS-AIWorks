@@ -1,6 +1,8 @@
 """빌드(변환 작업)·검증·AI-Ready 데이터셋 스키마 (특허 10~11절).
 
 DB ERD 대응: dataset_build / ai_ready_dataset 테이블.
+데이터셋 생성 3단계: ① 레거시(legacy_dataset) → ② 표준 데이터(StandardData, dataset_build 에 연결)
+→ ③ AI-Ready(AIReadyDataset). 저장 위치는 app/storage_layout.py 의 legacy / standard / ai-ready 버킷.
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ from .mapping import InputMappingState, ProcessingOptions
 class BuildStep(str, Enum):
     CANDIDATES_READY = "candidates_ready"   # 후보 검색·판단 완료, 사용자 확인 대기
     MAPPING_CONFIRMED = "mapping_confirmed"  # 매핑 명세 생성됨
+    STANDARD_READY = "standard_ready"       # ② 표준 데이터(시맨틱 매핑 + 공통 전처리) 생성됨
     VALIDATION_FAILED = "validation_failed"
     COMPLETED = "completed"                 # AI-Ready 데이터셋 생성 완료
 
@@ -54,6 +57,7 @@ class DatasetBuild(BaseModel):
     states: dict[str, InputMappingState] = Field(default_factory=dict)
     spec_id: Optional[str] = None
     ai_ready_dataset_id: Optional[str] = None
+    standard: Optional["StandardData"] = None   # ② 표준 데이터 (생성 전에는 None)
     last_validation: Optional["ValidationReport"] = None
     reused_from_spec_id: Optional[str] = None
     created_at: datetime = Field(default_factory=utcnow)
@@ -86,6 +90,25 @@ class ValidationReport(BaseModel):
     checks: dict[str, bool] = Field(default_factory=dict)
     issues: list[ValidationIssue] = Field(default_factory=list)
     column_stats: list[ColumnStat] = Field(default_factory=list)  # 품질 보조정보
+
+
+class StandardData(BaseModel):
+    """② 표준 데이터 — 확정한 매핑 명세로 추출·변환하고 공통 전처리까지 마친 표. AI-Ready 의 입력."""
+    build_id: str
+    spec_id: str
+    spec_hash: Optional[str] = None
+    format: str = "csv"
+    stored_path: str                       # 서비스 작업 사본 (로컬)
+    content_hash: str
+    record_count: int
+    column_count: int
+    columns: list[str]
+    validation: "ValidationReport"
+    processing: dict[str, Any] = Field(default_factory=dict)   # 공통 전처리 설정
+    applied: dict[str, Any] = Field(default_factory=dict)     # 적용 기록 (dataset_builder 로그)
+    # 저장소 적재 정보 (data_uri, spec_uri, prefix, data_bytes) — app.catalog 가 채운다
+    storage: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class GenerateRequest(BaseModel):

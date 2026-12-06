@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
@@ -38,6 +39,7 @@ from app.mapping.schemas.build import (
     FeasibilityReport,
     GenerateRequest,
     InputFeasibility,
+    StandardData,
     ValidationReport,
 )
 from app.mapping.schemas.candidate import CandidateEvaluation, CheckStatus, Feasibility, InputCandidates, Tier, UnitConversion
@@ -58,7 +60,8 @@ from app.mapping.schemas.mapping import (
     UserDecision,
 )
 from app.mapping.schemas.requirement import Attr, ModelInputRequirement, ReferenceProfile, RequirementSet
-from app.mapping.storage.repository import FileRepository
+from app.aiworks import make_repository
+from app.preprocessing import specialized
 from app.common.errors import DecisionError, NotFound, NotReady  # noqa: F401  (기존 import 경로 호환)
 
 
@@ -121,13 +124,20 @@ class MappingService:
         self.embedding = build_embedding_provider(settings.embedding_backend, settings.embedding_model)
         self.evaluator = Evaluator(self.dictionary, self.kg, settings.allow_numeric_string_cast,
                                    settings.candidate_noise_floor)
-        self.repo = FileRepository(settings.data_dir)
+        # AIWORKS_DATABASE_URL 이 있으면 AI Works 테이블에도 단계별로 기록 (없으면 파일만)
+        self.repo = make_repository(settings.data_dir)
         self._df_cache: dict[str, pd.DataFrame] = {}
         # connection_type → (legacy dataset, 필요한 컬럼) → DataFrame. 커넥터 기반 원천은 생성 시
         # 매핑 명세의 컬럼만 원천에서 추출한다 (app.ingestion 이 등록).
         self.source_loaders: dict[str, Callable[[LegacyDataset, list[str]], pd.DataFrame]] = {}
         # AI-Ready 생성 직후 호출 (dataset, spec, requirements, legacy) → 카탈로그 정보 dict (app.catalog 가 등록)
         self.post_generate_hooks: list[Callable[..., Optional[dict]]] = []
+        # 표준 데이터 생성 직후 호출 (standard, spec, requirements, legacy, catalog_key) → 저장 위치 dict (app.catalog 가 등록)
+        self.standard_hooks: list[Callable[..., Optional[dict]]] = []
+        # DB 기록 실패 시 그 단계에서 올린 파일 정리 (저장 위치 dict) (app.catalog 가 등록)
+        self.discard_hooks: list[Callable[[dict], None]] = []
+        self._std_cache: dict[str, pd.DataFrame] = {}
+        self.store: Any = None  # 객체 저장소 (app.ingestion 이 연결) — 직접 업로드 원본을 legacy 버킷에
 
     def register_source_loader(self, connection_type: str,
                                loader: Callable[[LegacyDataset, list[str]], pd.DataFrame]) -> None:
@@ -217,14 +227,36 @@ class MappingService:
     def register_legacy(self, data: bytes, filename: str, metadata: Any = None, name: Optional[str] = None) -> LegacyDataset:
         tmp_id = f"lds_{uuid.uuid4().hex[:12]}"
         raw_path = self.repo.raw_path(tmp_id, filename)
-        raw_path.write_bytes(data)  # 원천 보존
+        raw_path.write_bytes(data)  # 원천 보존 (서비스 작업 사본)
+        original_uri = self._store_original(tmp_id, filename, data)
         ds, df = legacy_analyzer.analyze_legacy_file(self.ctx, data, filename, metadata, name=name, stored_path=str(raw_path))
         ds.legacy_dataset_id = tmp_id
+        if original_uri:  # 분석기는 파일 이름을 넣는다 → 저장소의 원본 위치로
+            ds.source_uri = original_uri
         self._df_cache[tmp_id] = df
         self.repo.save("legacy", tmp_id, ds)
         self.repo.log("legacy.registered", "legacy_dataset", tmp_id,
                       {"file": filename, "rows": ds.record_count, "columns": ds.column_count, "schema_hash": ds.schema_hash})
         return ds
+
+    def _store_original(self, upload_id: str, filename: str, data: bytes) -> Optional[str]:
+        """직접 업로드한 원본도 legacy/{id}/original/ 에 두고, DB 기록이 켜져 있으면 storage_object 로 남긴다."""
+        if self.store is None:
+            return None
+        from app.storage_layout import BUCKETS, original_key
+
+        name = Path(filename).name
+        key = original_key(upload_id, name)
+        uri = self.store.put_bytes(BUCKETS.legacy, key, data)
+        recorder = getattr(self.repo, "recorder", None)
+        if recorder is not None:
+            try:
+                recorder.record_upload(upload_id, BUCKETS.legacy, [{
+                    "key": key, "name": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}])
+            except Exception:
+                self.store.delete_prefix(BUCKETS.legacy, f"{upload_id}/")
+                raise
+        return uri
 
     def register_legacy_frame(
         self,
@@ -460,6 +492,7 @@ class MappingService:
         build.feasibility = self.assess_feasibility(rs, ds, build.candidates)
         build.current_step = BuildStep.CANDIDATES_READY
         build.spec_id = None  # 결정이 바뀌면 기존 명세는 더 이상 이 빌드의 현재 상태가 아님 → 재확정 필요
+        build.standard = None  # 표준 데이터도 다시 만들어야 한다
         build.updated_at = _now()
         self.repo.save("builds", build.build_id, build)
         self.repo.log("build.decisions", "dataset_build", build.build_id,
@@ -615,6 +648,7 @@ class MappingService:
         spec.spec_hash = self._spec_hash(spec)
         self.repo.save("specs", spec.spec_id, spec)
         build.spec_id = spec.spec_id
+        build.standard = None  # 새 명세 → 표준 데이터는 다시 만든다
         build.current_step = BuildStep.MAPPING_CONFIRMED
         build.updated_at = _now()
         self.repo.save("builds", build.build_id, build)
@@ -643,11 +677,33 @@ class MappingService:
         }
         return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
-    # ===================================================================== 6. 생성·검증
-    def generate(self, build_id: str, body: GenerateRequest) -> tuple[Optional[AIReadyDataset], ValidationReport]:
+    # ===================================================================== 6. 생성·검증 (② 표준 → ③ AI-Ready)
+    @staticmethod
+    def _write_frame(df: pd.DataFrame, path, fmt: str) -> None:
+        if fmt == "csv":
+            df.to_csv(path, index=False)
+        elif fmt == "parquet":
+            df.to_parquet(path, index=False)
+        elif fmt == "json":
+            df.to_json(path, orient="records", force_ascii=False, date_format="iso")
+        else:
+            raise NotReady(f"지원하지 않는 출력 형식: {fmt}")
+
+    def _discard(self, info: dict) -> None:
+        """저장소에 올린 뒤 DB 기록에 실패한 단계의 파일 정리 (정리 실패는 원래 오류를 가리지 않는다)."""
+        for hook in self.discard_hooks:
+            try:
+                hook(info)
+            except Exception:
+                pass
+
+    def generate_standard(self, build_id: str, body: GenerateRequest) -> tuple[Optional[StandardData], ValidationReport]:
+        """② 표준 데이터: 확정한 매핑 명세로 추출·변환 + 공통 전처리 → standard 버킷 + DB."""
         build = self.get_build(build_id)
         if not build.spec_id:
             raise NotReady("확정된 매핑 명세가 없습니다 — 먼저 confirm 하세요")
+        if build.current_step == BuildStep.COMPLETED:
+            raise NotReady("이미 AI-Ready 데이터셋까지 만든 빌드입니다 — reuse 로 새 빌드를 만드세요")
         spec = self.get_spec(build.spec_id)
         rs = self.get_requirements(spec.target.requirement_set_id)
         ds = self.get_legacy(spec.source.legacy_dataset_id)
@@ -663,17 +719,50 @@ class MappingService:
                           {"issues": [i.model_dump() for i in report.issues if i.severity == "error"]})
             return None, report
 
+        path = self.repo.output_path(f"std_{build.build_id}", "csv")
+        out.to_csv(path, index=False)
+        std = StandardData(
+            build_id=build.build_id, spec_id=spec.spec_id, spec_hash=spec.spec_hash, format="csv",
+            stored_path=str(path), content_hash=hashlib.sha256(path.read_bytes()).hexdigest(),
+            record_count=int(len(out)), column_count=int(out.shape[1]), columns=[str(c) for c in out.columns],
+            validation=report, processing=processing.model_dump(mode="json"), applied=log,
+        )
+        for hook in self.standard_hooks:
+            info = hook(std, spec, rs, ds, body.catalog_key)
+            if info:
+                std.storage.update(info)
+        self._std_cache[build.build_id] = out
+        build.standard = std
+        build.ai_ready_dataset_id = None
+        build.current_step = BuildStep.STANDARD_READY
+        try:
+            self.repo.save("builds", build.build_id, build)
+        except Exception:
+            self._discard(std.storage)
+            raise
+        self.repo.log("standard.generated", "dataset_build", build.build_id,
+                      {"spec_id": spec.spec_id, "rows": std.record_count, "hash": std.content_hash,
+                       "uri": std.storage.get("data_uri")})
+        return std, report
+
+    def generate_ai_ready(self, build_id: str, body: GenerateRequest) -> AIReadyDataset:
+        """③ AI-Ready 데이터셋: 표준 데이터 + 특화 전처리 → ai-ready 버킷(데이터 + AAS 카탈로그) + DB."""
+        build = self.get_build(build_id)
+        std = build.standard
+        if build.current_step != BuildStep.STANDARD_READY or std is None:
+            raise NotReady("표준 데이터가 없습니다 — 먼저 표준 데이터를 생성하세요 (POST /builds/{id}/standard)")
+        spec = self.get_spec(std.spec_id)
+        rs = self.get_requirements(spec.target.requirement_set_id)
+        ds = self.get_legacy(spec.source.legacy_dataset_id)
+        std_df = self._std_cache.pop(build.build_id, None)
+        if std_df is None:
+            std_df = pd.read_csv(std.stored_path)
+        out, specialized_log = specialized.apply(std_df, spec, rs)
+
         fmt = body.output_format.lower()
         did = f"ard_{uuid.uuid4().hex[:12]}"
         path = self.repo.output_path(did, fmt)
-        if fmt == "csv":
-            out.to_csv(path, index=False)
-        elif fmt == "parquet":
-            out.to_parquet(path, index=False)
-        elif fmt == "json":
-            out.to_json(path, orient="records", force_ascii=False, date_format="iso")
-        else:
-            raise NotReady(f"지원하지 않는 출력 형식: {fmt}")
+        self._write_frame(out, path, fmt)
         content_hash = hashlib.sha256(path.read_bytes()).hexdigest()
         version = str(1 + sum(1 for d in self.repo.list("datasets") if d.spec_id == spec.spec_id))
         dataset = AIReadyDataset(
@@ -689,7 +778,7 @@ class MappingService:
             record_count=int(len(out)),
             column_count=int(out.shape[1]),
             columns=[str(c) for c in out.columns],
-            validation=report,
+            validation=std.validation,
             lineage={
                 "requirement_set_id": rs.requirement_set_id,
                 "requirement_hash": rs.content_hash,
@@ -700,23 +789,38 @@ class MappingService:
                 "source_ref": ds.source_ref,
                 "spec_id": spec.spec_id,
                 "spec_version": spec.version,
-                "processing": processing.model_dump(mode="json"),
+                "processing": std.processing,
                 "catalog_key": body.catalog_key,
-                "applied": log,
+                "applied": std.applied,
+                "standard": {"uri": std.storage.get("data_uri"), "content_hash": std.content_hash,
+                             "record_count": std.record_count},
+                "specialized": specialized_log,
             },
         )
         for hook in self.post_generate_hooks:
             info = hook(dataset, spec, rs, ds)
             if info:
                 dataset.catalog.update(info)
-        self.repo.save("datasets", did, dataset)
         build.ai_ready_dataset_id = did
         build.current_step = BuildStep.COMPLETED
         build.completed_at = _now()
-        self.repo.save("builds", build.build_id, build)
+        build.updated_at = _now()
+        try:
+            self.repo.save("datasets", did, dataset)
+            self.repo.save("builds", build.build_id, build)
+        except Exception:
+            self._discard(dataset.catalog)
+            raise
         self.repo.log("dataset.generated", "ai_ready_dataset", did,
                       {"build_id": build.build_id, "spec_id": spec.spec_id, "rows": dataset.record_count, "hash": content_hash})
-        return dataset, report
+        return dataset
+
+    def generate(self, build_id: str, body: GenerateRequest) -> tuple[Optional[AIReadyDataset], ValidationReport]:
+        """② 표준 → ③ AI-Ready 를 차례로 (기존 화면 호환: 한 번 부르면 AI-Ready 까지)."""
+        std, report = self.generate_standard(build_id, body)
+        if std is None:
+            return None, report
+        return self.generate_ai_ready(build_id, body), report
 
     # ===================================================================== 7. 재사용·변경 영향
     def reuse_spec(self, spec_id: str, legacy_dataset_id: str, requirement_set_id: Optional[str] = None) -> dict:

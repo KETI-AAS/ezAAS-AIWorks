@@ -1,22 +1,25 @@
 """객체 저장소(RustFS/MinIO 등 S3 호환) 버킷·경로 체계 — 서비스 전체의 단일 기준.
 
-계층마다 버킷을 나눈다. 버킷 이름만 보면 그 안의 데이터가 어떤 상태인지 알 수 있어야 한다.
+데이터셋 생성의 세 단계마다 버킷을 하나씩 둔다. 버킷 = 단계 = DB 테이블 = AAS 계보(DataLineage) 칸.
 
-  landing/        외부 시스템·사용자가 직접 넣는 원천. 서비스는 읽기만 한다.
-                  landing/{자유 구조}/...                       (예: pcb_integrated/, daeduck_cv/2026-02-04/)
-  raw/            화면에서 업로드한 파일 원본 그대로 (재현·감사용, 수정 금지)
-                  raw/{upload_id}/{원본 경로}                    (ZIP 은 압축 파일 그대로)
-                  raw/{upload_id}/_annotation/{컬럼 정의서}
-                  raw/{upload_id}/_upload.json                  업로드 기록 (파일 목록·변환 결과)
-  standardized/   업로드 파일을 UTF-8 CSV 로 표준화한 표. CSV 커넥터가 읽는 위치
-                  standardized/{upload_id}/{표}.csv             (Excel 은 시트마다 1개, ZIP 은 폴더 구조 유지)
-  ai-ready/       확정된 매핑 명세로 만든 학습용 데이터 + AAS 카탈로그
-                  ai-ready/{model_slug}/{dataset_id}/data.csv
-                  ai-ready/{model_slug}/{dataset_id}/aas.json           데이터셋 AAS (카탈로그 항목)
-                  ai-ready/{model_slug}/{dataset_id}/mapping-spec.json  생성에 쓴 매핑 명세
+  landing/    외부 시스템·사용자가 직접 넣는 원천. 서비스는 읽기만 한다 (단계 아님).
+              landing/{자유 구조}/...                          (예: pcb_integrated/, daeduck_cv/2026-02-04/)
+  legacy/     ① 레거시 데이터 — 사용자가 업로드한 데이터                        → DB legacy_dataset
+              legacy/{upload_id}/original/{원본 경로}         업로드 원본 그대로 (재현·감사용, 수정 금지. ZIP 은 압축 그대로)
+              legacy/{upload_id}/converted/{표}.csv           원본을 UTF-8 CSV 로 바꾼 사본. CSV 커넥터가 읽는 위치
+                                                              (Excel 은 시트마다 1개, ZIP 은 폴더 구조 유지)
+              legacy/{upload_id}/_annotation/{컬럼 정의서}
+              legacy/{upload_id}/_upload.json                 업로드 기록 (파일 목록·변환 결과)
+  standard/   ② 표준 데이터 — 시맨틱 매핑 + 공통 전처리 결과                 → DB dataset_build.standard_storage_object_id
+              standard/{model_slug}/{build_id}/data.csv
+              standard/{model_slug}/{build_id}/mapping-spec.json  확정한 매핑 명세
+  ai-ready/   ③ AI-Ready 데이터셋 — 특화 전처리 결과 + AAS 카탈로그          → DB ai_ready_dataset
+              ai-ready/{model_slug}/{dataset_id}/data.csv
+              ai-ready/{model_slug}/{dataset_id}/aas.json           데이터셋 AAS (카탈로그 항목)
+              ai-ready/{model_slug}/{dataset_id}/mapping-spec.json  생성에 쓴 매핑 명세
 
 S3 설정(S3_ENDPOINT)이 없으면 같은 구조를 서버 로컬 {data_dir}/store/{bucket}/... 에 만든다.
-버킷 이름은 환경변수로 바꿀 수 있다 (S3_BUCKET_LANDING / _RAW / _STANDARDIZED / _AI_READY).
+버킷 이름은 환경변수로 바꿀 수 있다 (S3_BUCKET_LANDING / _LEGACY / _STANDARD / _AI_READY).
 """
 from __future__ import annotations
 
@@ -32,12 +35,12 @@ from typing import Any, Optional
 @dataclass(frozen=True)
 class Buckets:
     landing: str = os.getenv("S3_BUCKET_LANDING", "landing")
-    raw: str = os.getenv("S3_BUCKET_RAW", "raw")
-    standardized: str = os.getenv("S3_BUCKET_STANDARDIZED", "standardized")
+    legacy: str = os.getenv("S3_BUCKET_LEGACY", "legacy")
+    standard: str = os.getenv("S3_BUCKET_STANDARD", "standard")
     ai_ready: str = os.getenv("S3_BUCKET_AI_READY", "ai-ready")
 
     def all(self) -> list[str]:
-        return [self.landing, self.raw, self.standardized, self.ai_ready]
+        return [self.landing, self.legacy, self.standard, self.ai_ready]
 
 
 BUCKETS = Buckets()
@@ -63,8 +66,22 @@ def model_key(catalog_key: Optional[str], model_name: Optional[str], aas_id: Opt
 
 
 # 경로 규칙 ------------------------------------------------------------------
-def raw_key(upload_id: str, rel: str = "") -> str:
-    return f"{upload_id}/{rel}".rstrip("/") if rel else f"{upload_id}/"
+ORIGINAL_DIR = "original"
+CONVERTED_DIR = "converted"
+
+
+def _under(upload_id: str, folder: str, rel: str) -> str:
+    return f"{upload_id}/{folder}/{rel}".rstrip("/") if rel else f"{upload_id}/{folder}/"
+
+
+def original_key(upload_id: str, rel: str = "") -> str:
+    """legacy/{upload_id}/original/{rel} — 업로드 원본."""
+    return _under(upload_id, ORIGINAL_DIR, rel)
+
+
+def converted_key(upload_id: str, rel: str = "") -> str:
+    """legacy/{upload_id}/converted/{rel} — UTF-8 CSV 사본 (커넥터가 읽는 곳)."""
+    return _under(upload_id, CONVERTED_DIR, rel)
 
 
 def annotation_key(upload_id: str, filename: str) -> str:
@@ -75,8 +92,9 @@ def upload_record_key(upload_id: str) -> str:
     return f"{upload_id}/_upload.json"
 
 
-def standardized_key(upload_id: str, rel: str = "") -> str:
-    return f"{upload_id}/{rel}".rstrip("/") if rel else f"{upload_id}/"
+def standard_prefix(model_slug: str, build_id: str) -> str:
+    """standard/{model_slug}/{build_id}/ — 표준 데이터 (시맨틱 매핑 + 공통 전처리)."""
+    return f"{model_slug}/{build_id}/"
 
 
 def ai_ready_prefix(model_slug: str, dataset_id: str) -> str:
@@ -205,23 +223,42 @@ class ObjectStore:
         return bucket, key + ("/" if uri.endswith("/") and key else "")
 
     def layer_of(self, uri: Optional[str]) -> Optional[str]:
-        """위치가 어느 계층(landing/raw/standardized/ai-ready)인지."""
+        """위치가 어느 계층(landing/legacy/standard/ai-ready)인지. 저장소 밖이면 external."""
         if not uri:
             return None
         sp = self.split(uri)
         if not sp:
             return "external"
-        names = {self.buckets.landing: "landing", self.buckets.raw: "raw",
-                 self.buckets.standardized: "standardized", self.buckets.ai_ready: "ai-ready"}
+        names = {self.buckets.landing: "landing", self.buckets.legacy: "legacy",
+                 self.buckets.standard: "standard", self.buckets.ai_ready: "ai-ready"}
         return names.get(sp[0], "external")
 
-    def raw_uri_for(self, standardized_uri: str) -> Optional[str]:
-        """standardized/{upload_id}/ → raw/{upload_id}/ (업로드 원천의 원본 위치)."""
-        sp = self.split(standardized_uri)
-        if not sp or sp[0] != self.buckets.standardized:
+    def upload_id_of(self, uri: Optional[str]) -> Optional[str]:
+        """legacy/{upload_id}/... 위치면 upload_id, 아니면 None."""
+        sp = self.split(uri) if uri else None
+        if not sp or sp[0] != self.buckets.legacy or not sp[1]:
             return None
-        upload_id = sp[1].split("/", 1)[0]
-        return self.uri(self.buckets.raw, raw_key(upload_id))
+        return sp[1].split("/", 1)[0] or None
+
+    def original_uri_for(self, uri: str) -> Optional[str]:
+        """legacy/{upload_id}/converted/ (커넥터가 읽는 사본) → legacy/{upload_id}/original/ (업로드 원본)."""
+        upload_id = self.upload_id_of(uri)
+        return self.uri(self.buckets.legacy, original_key(upload_id)) if upload_id else None
+
+    def delete_prefix(self, bucket: str, prefix: str) -> int:
+        """prefix 아래 객체를 지운다 (DB 기록에 실패한 단계의 파일 정리용). 지운 개수."""
+        if not prefix.strip("/"):
+            raise ValueError("빈 prefix 는 지우지 않습니다")
+        keys = self.list_keys(bucket, prefix)
+        if self.is_s3:
+            for i in range(0, len(keys), 1000):
+                chunk = keys[i:i + 1000]
+                if chunk:
+                    self._s3().delete_objects(Bucket=bucket, Delete={"Objects": [{"Key": k} for k in chunk]})
+        else:
+            for k in keys:
+                (self.local_root / bucket / k).unlink(missing_ok=True)
+        return len(keys)
 
 
 def object_store_from(settings: Any, data_dir: Path) -> ObjectStore:

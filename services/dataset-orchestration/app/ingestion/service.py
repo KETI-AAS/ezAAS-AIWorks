@@ -56,11 +56,21 @@ class IngestionService:
         # 서비스 저장소 (버킷 체계: app/storage_layout.py). S3 미설정 시 {data_dir}/store/{bucket}/ 로컬 폴더
         self.store = object_store_from(settings, root)
         self.uploads = UploadService(settings, root, self.store)
+        # AI Works 테이블 기록 (AIWORKS_DATABASE_URL 설정 시): 업로드 원본·레거시·AI-Ready 파일의 버킷/키를 같은 저장소 기준으로
+        if hasattr(mapping.repo, "attach_store"):
+            if not self.store.is_s3 and not mapping.repo.recorder.settings.allow_local_store:
+                raise RuntimeError("AI Works 테이블 기록(AIWORKS_DATABASE_URL)에는 RustFS 설정(S3_ENDPOINT)이 필요합니다 — "
+                                   "DB 에 남기는 파일 경로를 다른 서비스가 RustFS 에서 읽기 때문입니다")
+            mapping.repo.attach_store(self.store)
+            self.uploads.recorder = mapping.repo.recorder
         # AAS 카탈로그: AI-Ready 생성 시 ai-ready/{model}/{dataset_id}/ 에 data·aas.json·mapping-spec.json 적재
         self.catalog = CatalogService(self.store)
-        mapping.post_generate_hooks = [h for h in mapping.post_generate_hooks
-                                       if not isinstance(getattr(h, "__self__", None), CatalogService)]
-        mapping.post_generate_hooks.append(self.catalog.publish)
+        # 단계별 적재: ② 표준 데이터 → standard 버킷, ③ AI-Ready → ai-ready 버킷(+ AAS). DB 기록 실패 시 정리
+        for attr, fn in (("post_generate_hooks", self.catalog.publish), ("standard_hooks", self.catalog.publish_standard),
+                         ("discard_hooks", self.catalog.discard)):
+            hooks = [h for h in getattr(mapping, attr) if not isinstance(getattr(h, "__self__", None), CatalogService)]
+            setattr(mapping, attr, [*hooks, fn])
+        mapping.store = self.store
         if not self.store.is_s3:
             local = self.store.local_root.resolve()
             local.mkdir(parents=True, exist_ok=True)

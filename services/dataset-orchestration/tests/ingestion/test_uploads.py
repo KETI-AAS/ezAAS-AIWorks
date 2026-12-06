@@ -105,8 +105,8 @@ def test_upload_api_with_annotation(service, landing, motor):
     ])
     assert r.status_code == 201, r.text
     up = r.json()
-    assert "/raw/" in up["annotation_uri"] and up["annotation_uri"].endswith("/_annotation/cols.xlsx")
-    assert "/standardized/" in up["location"] and "/raw/" in up["raw_location"]
+    assert "/legacy/" in up["annotation_uri"] and up["annotation_uri"].endswith("/_annotation/cols.xlsx")
+    assert up["location"].endswith("/converted/") and up["raw_location"].endswith("/original/")
     s = client.post("/api/v1/ingestion/sources", json={"name": "u", "connector_type": "csv", "config": {
         "location": up["location"], "pattern": up["pattern"], "annotation_uri": up["annotation_uri"]}}).json()
     d = client.post(f"/api/v1/ingestion/sources/{s['source_id']}/discover").json()

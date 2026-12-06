@@ -104,7 +104,9 @@ def build_dataset_aas(
     aas_uri: Optional[str] = None,
     layers: Optional[dict[str, Optional[str]]] = None,
 ) -> dict:
-    """layers: {"landing"|"raw": 원천 위치, "standardized": 표준화 위치} — storage_layout 기준으로 서비스가 계산."""
+    """layers — storage_layout 기준으로 서비스가 계산한 단계별 위치:
+       source_layer(legacy/landing/external), legacy(원본 위치), legacy_converted(UTF-8 사본, 업로드일 때),
+       standard(② 표준 데이터 파일)."""
     did = dataset.ai_ready_dataset_id
     aas_id = f"urn:ezaas:dataset:{did}"
     created = dataset.created_at.isoformat() if isinstance(dataset.created_at, datetime) else str(dataset.created_at)
@@ -115,7 +117,8 @@ def build_dataset_aas(
     targets = [e.input_name for e in used if (req_by_name.get(e.input_name) and req_by_name[e.input_name].role == "target")]
     inputs = [e.input_name for e in used if e.input_name not in targets]
     src = legacy.source_ref or {}
-    layers = layers or {"raw": src.get("location"), "standardized": None}
+    layers = layers or {"legacy": src.get("location")}
+    std = dataset.lineage.get("standard") or {}
     time_col = spec.time_column if spec.time_column in dataset.columns else None
     period = None   # 수집 기간: 시간 컬럼이 있으면 서비스가 채운다 (현재 통계는 수치형만)
 
@@ -195,20 +198,24 @@ def build_dataset_aas(
         f"urn:ezaas:sm:dataset:{did}:DataLineage", "DataLineage", SM_LINEAGE,
         [
             smc("Layers", [
-                smc("Source", [
+                smc("Legacy", [   # ① 레거시 데이터
                     prop("Layer", layers.get("source_layer")),
-                    prop("Uri", layers.get("raw")),
+                    prop("Uri", layers.get("legacy")),
+                    prop("ConvertedUri", layers.get("legacy_converted")),
+                    prop("Note", "업로드 원본(original)과 UTF-8 CSV 사본(converted)" if layers.get("legacy_converted") else
+                         "저장소 원천을 직접 읽음"),
                     prop("Pattern", src.get("pattern")),
                     prop("FileCount", src.get("file_count"), "xs:int"),
                     prop("TotalBytes", src.get("total_bytes"), "xs:long"),
                     prop("ManifestHash", src.get("manifest_hash")),
                 ]),
-                smc("Standardized", [
-                    prop("Uri", layers.get("standardized")),
-                    prop("Note", "업로드 파일을 UTF-8 CSV 로 표준화한 계층" if layers.get("standardized") else
-                         "저장소 원천을 직접 읽음 (표준화 계층 없음)"),
+                smc("Standard", [   # ② 표준 데이터 = 시맨틱 매핑 + 공통 전처리
+                    file_el("Data", layers.get("standard"), "text/csv"),
+                    prop("ContentHash", std.get("content_hash")),
+                    prop("RecordCount", std.get("record_count"), "xs:int"),
+                    prop("Note", "확정한 매핑 명세로 추출·변환하고 공통 전처리를 마친 표"),
                 ]),
-                smc("AIReady", [
+                smc("AIReady", [   # ③ AI-Ready = 특화 전처리
                     file_el("Data", storage_uri, "text/csv" if dataset.format == "csv" else "application/octet-stream"),
                     prop("ContentHash", dataset.content_hash),
                     prop("RecordCount", dataset.record_count, "xs:int"),
@@ -235,7 +242,7 @@ def build_dataset_aas(
             ]),
             file_el("AASDocument", aas_uri, "application/json"),
         ],
-        "데이터 계보 — 원본·표준화·AI-Ready 계층과 매핑 명세, 기준 모델(Pair) 참조",
+        "데이터 계보 — 레거시 → 표준 → AI-Ready 3단계 위치와 매핑 명세, 기준 모델(Pair) 참조",
     )
 
     submodels = [dataset_sm, schema_sm, lineage_sm]

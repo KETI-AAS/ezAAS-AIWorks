@@ -15,17 +15,19 @@ get_catalog = state_dependency("catalog")
 CatalogDep = Annotated[CatalogService, Depends(get_catalog)]
 
 
-@router.get("/layout", summary="저장소 버킷 체계 (landing / raw / standardized / ai-ready)")
+@router.get("/layout", summary="저장소 버킷 체계 (landing / legacy / standard / ai-ready)")
 def layout(svc: CatalogDep) -> dict[str, Any]:
     s = svc.store
     return {
         "storage": "s3" if s.is_s3 else "local",
         "buckets": {
             "landing": {"uri": s.uri(BUCKETS.landing), "role": "외부에서 직접 넣는 원천 (서비스는 읽기만)"},
-            "raw": {"uri": s.uri(BUCKETS.raw), "role": "업로드 원본 그대로: {upload_id}/..."},
-            "standardized": {"uri": s.uri(BUCKETS.standardized), "role": "UTF-8 CSV 표준화: {upload_id}/*.csv"},
+            "legacy": {"uri": s.uri(BUCKETS.legacy),
+                       "role": "① 레거시 데이터: {upload_id}/original/ 업로드 원본 · {upload_id}/converted/*.csv UTF-8 사본"},
+            "standard": {"uri": s.uri(BUCKETS.standard),
+                         "role": "② 표준 데이터(시맨틱 매핑 + 공통 전처리): {model}/{build_id}/data.csv · mapping-spec.json"},
             "ai-ready": {"uri": s.uri(BUCKETS.ai_ready),
-                         "role": "학습 데이터 + AAS: {model}/{dataset_id}/data.csv · aas.json · mapping-spec.json"},
+                         "role": "③ AI-Ready(특화 전처리) + AAS: {model}/{dataset_id}/data.csv · aas.json · mapping-spec.json"},
         },
     }
 

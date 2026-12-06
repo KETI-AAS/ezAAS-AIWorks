@@ -136,7 +136,23 @@ def confirm(svc: MappingDep, build_id: str, body: ConfirmRequest = Body(default_
     return svc.confirm(build_id, body.decided_by)
 
 
-@router.post("/builds/{build_id}/generate", summary="매핑 명세 기반 추출·변환·검증 → AI-Ready 데이터셋")
+@router.post("/builds/{build_id}/standard", summary="② 표준 데이터 생성 — 매핑 명세로 추출·변환 + 공통 전처리 (standard 버킷)")
+def generate_standard(svc: MappingDep, build_id: str, body: GenerateRequest = Body(default_factory=GenerateRequest)):
+    std, report = svc.generate_standard(build_id, body)
+    if std is None:
+        raise HTTPException(422, {
+            "message": "최종 검증 실패 — 매핑 또는 변환 조건 수정 후 재처리하세요",
+            "validation": report.model_dump(mode="json"),
+        })
+    return std.model_dump(mode="json")
+
+
+@router.post("/builds/{build_id}/ai-ready", summary="③ AI-Ready 데이터셋 생성 — 표준 데이터 + 특화 전처리 (ai-ready 버킷 + AAS)")
+def generate_ai_ready(svc: MappingDep, build_id: str, body: GenerateRequest = Body(default_factory=GenerateRequest)):
+    return svc.generate_ai_ready(build_id, body).model_dump(mode="json")
+
+
+@router.post("/builds/{build_id}/generate", summary="② 표준 → ③ AI-Ready 를 한 번에 (기존 화면 호환)")
 def generate(svc: MappingDep, build_id: str, body: GenerateRequest = Body(default_factory=GenerateRequest)):
     dataset, report = svc.generate(build_id, body)
     if dataset is None:

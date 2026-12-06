@@ -91,12 +91,13 @@ DeployEngine 은 화면 쪽(AI Works)이 쓰는 테이블을 **읽기만** 합�
 
 ```bash
 # 1) PostgreSQL 17 (비밀번호는 셸에서 정하고 파일에 쓰지 않는다)
+#    호스트 포트는 55432 — 5432 는 다른 PostgreSQL 이 쓰는 경우가 많아 피한다
 read -rs AIWORKS_PG_PASSWORD && export AIWORKS_PG_PASSWORD
 docker run -d --name aiworks-db \
   -e POSTGRES_USER=aas -e POSTGRES_PASSWORD="$AIWORKS_PG_PASSWORD" -e POSTGRES_DB=aas \
   -e POSTGRES_INITDB_ARGS="--locale-provider=builtin --builtin-locale=C.UTF-8" \
   -e TZ=UTC -e PGTZ=UTC \
-  -p 127.0.0.1:5432:5432 -v aiworks_pgdata:/var/lib/postgresql/data postgres:17
+  -p 127.0.0.1:55432:5432 -v aiworks_pgdata:/var/lib/postgresql/data postgres:17
 
 # 2) 스키마 적용 (DeployEngine 저장소의 migrations/schema.sql)
 docker exec -i aiworks-db psql -U aas -d aas -v ON_ERROR_STOP=1 < schema.sql
