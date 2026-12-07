@@ -135,7 +135,7 @@ function TextBox({
   )
 }
 
-/** 클래스 값: 분류일 때만 쓴다. 회귀면 꺼 두고 까닭을 보인다. 힌트(명판 출력 설명 · AAS 클래스 이름)는 값을 대신 채우지 않는다. */
+/** 클래스 값: 분류일 때만 쓴다. 회귀면 칸을 그리지 않는다(0231 기준 3 · 관제 12-07). 힌트(명판 출력 설명 · AAS 클래스 이름)는 값을 대신 채우지 않는다. */
 function ClassValuesBox({
   value,
   regression,
@@ -157,6 +157,7 @@ function ClassValuesBox({
   error?: string | null
   onChange: (value: string) => void
 }) {
+  if (regression) return null
   return (
     <FieldBox label={FIELD_NAME.classValues} testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 라벨이 없습니다" : labelOrigin(value, prefilled, answerValues)} error={error} after={regression ? null : extra}>
       <Input

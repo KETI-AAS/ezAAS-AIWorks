@@ -100,9 +100,9 @@ describe("추론 칸 그리기: AAS 에서 가져온 입력 종류 · 출력 이
     expect(html).not.toContain("inference-class-values-locked")
   })
 
-  it("(d) 클래스 값 칸은 회귀일 때만 꺼진다(잠금과 무관한 기존 규칙)", () => {
+  it("(d) 클래스 값(라벨) 칸은 회귀면 그리지 않는다(0231 기준 3)", () => {
     const html = renderToStaticMarkup(render(FROM_AAS, { ...formFromPrefill(FROM_AAS), problem: "regression" }))
-    expect(isDisabled(html, "inference-class-values")).toBe(true)
+    expect(html).not.toContain('data-testid="inference-class-values"')
   })
 })
 

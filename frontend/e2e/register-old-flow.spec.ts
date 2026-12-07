@@ -351,11 +351,10 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스
   expect(fields.problem).toEqual({ value: "regression", source: "screen" })
   expect(fields.class_values).toEqual({ value: [], source: "screen" })
 
-  // 2 단계 문제 종류 물음으로 돌아가 보면 클래스 값 칸은 꺼져 있고 까닭 글이 보인다
+  // 2 단계 문제 종류 물음으로 돌아가 보면 회귀라 라벨 칸 자체가 없다(0231 기준 3)
   await page.getByRole("button", { name: "이전", exact: true }).click()
   await reopen(page, "A4")
-  await expect(page.getByTestId("inference-class-values")).toBeDisabled()
-  await expect(page.getByTestId("inference-class-values-origin")).toHaveText("회귀 모델은 라벨이 없습니다")
+  await expect(page.getByTestId("inference-class-values")).toHaveCount(0)
 })
 
 // (가짜 응답) 모델 「태스크」 와 추론 칸 「문제 종류」 맞대기(0203): 다르면 알림 한 줄뿐 — 등록 단추 · 요청 몸통은 그대로다.
