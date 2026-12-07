@@ -22,7 +22,7 @@ import {
   Workflow,
 } from "lucide-react"
 
-import { DatasetSummaryBlock } from "@/components/register/step2/dataset-summary-block"
+import { RegisteredOverview, RegisteredSource } from "@/components/dataset/registered-dataset"
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
 import { TRAIN_HREF, TrainLink } from "@/components/registry/next-actions"
@@ -37,10 +37,10 @@ import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
-import { RegisteredCard } from "@/components/registry/detail-values"
+import { useRowLimit } from "@/components/registry/detail-values"
 import { taskWord } from "@/lib/register/code-words"
-import type { DatasetSummary } from "@/lib/register/dataset-summary"
-import { SOURCE_WORDS } from "@/lib/register/field-names"
+import type { CatalogDatasetDetail } from "@/lib/registry/catalog-types"
+import { versionEntries } from "@/lib/registry/dataset-facts"
 import type { Visibility } from "@/lib/register/model-card"
 import { dataTypeText } from "@/lib/registry/detail-view"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
@@ -104,33 +104,28 @@ export function DatasetDetail({
   linkedModels: linkedProp,
   aas,
   visibility = null,
-  fileSummary,
+  record,
 }: {
   dataset: Dataset
   linkedModels?: Model[]
   aas?: RealDatasetAas
   // 등록 때 사람이 고른 공개 범위(표시만). 있으면 개요 · 키워드와 함께 「등록 때 적은 값」 카드로 보인다.
   visibility?: Visibility | null
-  // 올린 데이터셋 파일에서 읽은 값(0234). AAS 값과 따로 보인다 — 어느 쪽이 맞는지 판정하지 않는다.
-  fileSummary?: DatasetSummary
+  // 등록 서비스가 준 데이터셋 상세(0234). 있으면 진짜 줄 — 개요 · 출처 · 버전 기록을 이 값으로 그린다.
+  record?: CatalogDatasetDetail
 }) {
   const real = aas !== undefined
   const linkedModels = linkedProp ?? getModelsByDataset(dataset.id)
+  const { shown: shownModels, toggle: moreModels } = useRowLimit(linkedModels, linkedModels.length > 20 ? 5 : undefined)
 
   const total = toNumber(dataset.totalSamples)
   const [trainPct, valPct, testPct] = dataset.splitRatio
   const trainSize = Math.round((total * trainPct) / 100)
   const valSize = Math.round((total * valPct) / 100)
   const testSize = total - trainSize - valSize
-  // 진짜 줄에서 라벨 이름이 하나도 없으면 「0개」가 아니라 모르는 것이다(회귀 데이터셋 포함)
-  const labelCount = real && dataset.classCount === 0 ? "—" : dataset.classCount
-  const labelSuffix = labelCount === "—" ? undefined : "개"
-
-  // 진짜 줄(DB)은 분할 비율 · 분포 · 품질 칸이 없다 — 0 으로 그리지 않고 「—」 · 「수치 없음」으로 둔다
-  const splitLabel = real ? "—" : `${trainPct} : ${valPct} : ${testPct}`
-  const sizeText = (n: number) => (real ? "—" : fmt(n))
-  const totalText = real && total === 0 ? "—" : fmt(total)
-
+  const splitLabel = `${trainPct} : ${valPct} : ${testPct}`
+  const labelCount = dataset.classCount
+  const versions = record ? versionEntries(record) : dataset.versions
   // 품질 칸이 비면(진짜 줄) 평균을 내지 않는다
   const metadataCompleteness = dataset.quality.length
     ? Math.round(dataset.quality.reduce((acc, q) => acc + q.value, 0) / dataset.quality.length)
@@ -145,21 +140,24 @@ export function DatasetDetail({
         imageAlt={`${dataset.name} 미리보기`}
         title={dataset.name}
         version={dataset.version}
-        versions={dataset.versions}
+        versions={versions}
         breadcrumb={{ label: "AI 데이터셋", href: "/datasets" }}
         tags={dataset.tags}
         badges={
           <>
             <TaskBadge task={dataset.task} />
-            <Badge variant="secondary" className="gap-1">
-              <HardDrive className="size-3.5" />
-              {dataTypeText(dataset)}
-            </Badge>
+            {dataTypeText(dataset) !== "—" && (
+              <Badge variant="secondary" className="gap-1">
+                <HardDrive className="size-3.5" />
+                {dataTypeText(dataset)}
+              </Badge>
+            )}
           </>
         }
-        stats={[
-          { label: "내려받기", value: real ? "—" : dataset.downloads.toLocaleString() },
-          { label: "즐겨찾기", value: real ? "—" : dataset.stars.toLocaleString() },
+        // 내려받기 수 · 즐겨찾기는 등록된 값에 없다 — 견본에만 보인다
+        stats={real ? undefined : [
+          { label: "내려받기", value: dataset.downloads.toLocaleString() },
+          { label: "즐겨찾기", value: dataset.stars.toLocaleString() },
         ]}
         // 내려받기는 아직 눌러도 아무 일이 없는 단추다 — 기능이 생기면 lib/visibility.ts 의 SHOW_INACTIVE_ACTIONS 로 다시 켠다
         primaryAction={SHOW_INACTIVE_ACTIONS ? { label: "내려받기", icon: Cpu } : undefined}
@@ -214,10 +212,12 @@ export function DatasetDetail({
 
         {/* 개요 — Training Dataset Summary */}
         <TabsContent value="overview" className="flex flex-col gap-6">
+          {record ? <RegisteredOverview record={record} name={dataset.name} visibility={visibility} /> : (
+          <>
           {/* Summary cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
             <StatTile label="작업 종류" value={taskWord(dataset.task)} accent />
-            <StatTile label="라벨 수" value={labelCount} suffix={labelSuffix} />
+            <StatTile label="라벨 수" value={labelCount} suffix="개" />
             <StatTile label="전체 건수" value={dataset.totalSamples} />
             <StatTile label="학습/검증/시험" value={splitLabel} />
             <StatTile label="저장 위치" value={dataset.storage.type} />
@@ -235,11 +235,7 @@ export function DatasetDetail({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4">
-                  {visibility ? (
-                    <RegisteredCard summary={dataset.description} keywords={dataset.tags} visibility={visibility} />
-                  ) : (
-                    <p className="leading-relaxed text-muted-foreground">{dataset.description}</p>
-                  )}
+                  <p className="leading-relaxed text-muted-foreground">{dataset.description}</p>
                   <Separator />
                   <div>
                     <InfoRow
@@ -296,11 +292,7 @@ export function DatasetDetail({
                       <div className="text-center">
                         <p className="text-xl font-semibold tabular-nums">
                           {labelCount}
-                          {labelSuffix && (
-                            <span className="ml-1 text-sm font-normal text-muted-foreground">
-                              {labelSuffix}
-                            </span>
-                          )}
+                          <span className="ml-1 text-sm font-normal text-muted-foreground">개</span>
                         </p>
 
                         <p className="mt-1 text-xs font-medium text-muted-foreground">
@@ -338,9 +330,7 @@ export function DatasetDetail({
                         collapsedLegendHeight={160}
                       />
                     ) : (
-                      <p className="text-sm text-muted-foreground" data-testid="no-distribution">
-                        {real && dataset.classCount > 0 ? `라벨 ${dataset.classCount}개(분포 수치 없음)` : "수치 없음"}
-                      </p>
+                      <p className="text-sm text-muted-foreground">수치 없음</p>
                     )}
                   </div>
                 </CardContent>
@@ -358,24 +348,13 @@ export function DatasetDetail({
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                {totalText === "—" && fileSummary?.rows != null ? (
-                  <StatTile label="전체 건수(데이터셋 파일에서)" value={fmt(fileSummary.rows)} suffix="개" accent />
-                ) : (
-                  <StatTile label="전체 건수" value={totalText} suffix={totalText === "—" ? undefined : "개"} accent />
-                )}
-                <StatTile label="학습" value={sizeText(trainSize)} suffix={real ? undefined : "개"} />
-                <StatTile label="검증" value={sizeText(valSize)} suffix={real ? undefined : "개"} />
-                <StatTile label="시험" value={sizeText(testSize)} suffix={real ? undefined : "개"} />
+                <StatTile label="전체 건수" value={fmt(total)} suffix="개" accent />
+                <StatTile label="학습" value={fmt(trainSize)} suffix="개" />
+                <StatTile label="검증" value={fmt(valSize)} suffix="개" />
+                <StatTile label="시험" value={fmt(testSize)} suffix="개" />
                 <StatTile label="나눈 비율" value={splitLabel} />
               </div>
-              {fileSummary && (
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">{SOURCE_WORDS.datasetFile}</span>
-                  <DatasetSummaryBlock summary={fileSummary} />
-                </div>
-              )}
-              {/* Split ratio bar — 진짜 줄은 분할 칸이 없어 그리지 않는다 */}
-              {!real && (
+              {/* Split ratio bar */}
               <div className="flex flex-col gap-2">
                 <div className="flex h-3 w-full overflow-hidden rounded-full">
                   <span className="bg-chart-1" style={{ width: `${trainPct}%` }} aria-hidden />
@@ -394,13 +373,15 @@ export function DatasetDetail({
                   </span>
                 </div>
               </div>
-              )}
             </CardContent>
           </Card>
+          </>
+          )}
         </TabsContent>
 
         {/* 데이터 출처 — Data Source */}
         <TabsContent value="source" className="flex flex-col gap-6">
+          {record ? <RegisteredSource record={record} /> : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {/* Contact Information */}
             <Card>
@@ -484,6 +465,7 @@ export function DatasetDetail({
               </CardContent>
             </Card>
           </div>
+          )}
         </TabsContent>
 
         {/* 메타데이터 품질 — Metadata Quality */}
@@ -498,7 +480,7 @@ export function DatasetDetail({
               </CardHeader>
               <CardContent>
                 <p className="rounded-xl border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground" data-testid="no-quality">
-                  이 데이터셋의 품질 · 검증 결과가 아직 없습니다. 결과가 등록되면 여기에 표시됩니다.
+                  이 데이터셋의 품질 · 검증 결과가 아직 없습니다. AI-ready 데이터 처리 뒤에 채워집니다.
                 </p>
               </CardContent>
             </Card>
@@ -616,14 +598,15 @@ export function DatasetDetail({
                 </Badge>
                 <ArrowRight className="size-4 text-muted-foreground" />
                 <span className="text-sm text-muted-foreground">
-                  {linkedModels.length}개 모델이 학습에 사용했습니다
+                  {real ? `${linkedModels.length}개 모델이 이 데이터셋과 짝입니다` : `${linkedModels.length}개 모델이 학습에 사용했습니다`}
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {linkedModels.map((model) => (
+                {shownModels.map((model) => (
                   <LinkedModelCard key={model.id} model={model} />
                 ))}
               </div>
+              {moreModels}
             </CardContent>
           </Card>
         </TabsContent>
@@ -635,7 +618,7 @@ export function DatasetDetail({
               <CardTitle>버전 기록</CardTitle>
             </CardHeader>
             <CardContent>
-              <VersionTimeline versions={dataset.versions} />
+              <VersionTimeline versions={versions} />
             </CardContent>
           </Card>
         </TabsContent>

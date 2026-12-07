@@ -72,7 +72,7 @@ export function summaryLines(s: DatasetSummary): SummaryLine[] {
     out.push({ label: "확장자별", value: kinds.join(" · ") || "—" })
     out.push({ label: "라벨 파일", value: s.files.hasLabelFile ? "있음(이름이 label · annotation · classes)" : "이름으로는 찾지 못함" })
   }
-  out.push({ label: "파일 형식", value: s.format === "other" ? "그 밖" : s.format })
+  out.push({ label: "파일 형식", value: s.format === "other" ? "그 밖" : s.format.toUpperCase() })
   if (s.format === "xlsx" && s.columns !== null) out.push({ label: "읽은 시트", value: "첫 시트만" })
   if (s.sizeBytes !== null) out.push({ label: "크기", value: formatBytes(s.sizeBytes) })
   return out

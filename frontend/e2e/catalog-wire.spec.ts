@@ -28,7 +28,7 @@ type Model = {
   pair: { aas_composition_id: number; aas_identifier: string | null } | null
   serving: { readiness_state: string } | null
 }
-type Dataset = { ai_dataset_id: number; name: string; records: number | null }
+type Dataset = { ai_dataset_id: number; name: string; records: number | null; label_classes: string[] }
 type PairLine = { aas_composition_id: number; ai_model_id: number; ai_dataset_id: number; aas_identifier: string | null }
 type Submodel = { idShort?: string; id?: string; semanticId?: { keys?: { value?: string }[] } }
 type Detail = { environment: { submodels?: Submodel[] } | null }
@@ -171,8 +171,9 @@ test("데이터셋 목록 → 상세: 건수 · 클래스는 진짜 값, 분할 
   await expect(page).toHaveURL(new RegExp(`${href}$`))
   await expect(page.getByTestId("real-row-note")).toContainText("등록된 값")
   await expect(page.getByText(records).first()).toBeVisible()
-  await expect(page.getByTestId("no-distribution")).toBeVisible() // 분포 수치 없음
-  await expect(page.getByText("학습/검증/시험").locator("..")).toContainText("—")
+  if (dataset.label_classes.length) await expect(page.getByTestId("no-distribution")).toBeVisible() // 분포 수치 없음
+  await expect(page.getByTestId("dataset-tiles")).toContainText("전체 건수 (Records)")
+  await expect(page.locator("main")).not.toContainText("학습/검증/시험") // 나눔은 데이터셋 값이 아니다(0234)
   await page.getByRole("tab", { name: "데이터 품질" }).click()
   await expect(page.getByTestId("no-quality")).toContainText("품질 · 검증 결과가 아직 없습니다")
   await page.getByRole("tab", { name: "연결된 모델" }).click()

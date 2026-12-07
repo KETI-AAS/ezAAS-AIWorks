@@ -110,7 +110,12 @@ const datasetBody = () => ({
   tags: datasetCard?.keywords ?? [],
   visibility: datasetCard?.visibility ?? null,
 })
-const datasetDetail = { ...DATASET, versions: [{ aid_version_id: 8, version: "1.0", created_at: at, records: null, columns: null }], pairs: [pairLine(MODELS[71]), pairLine(MODELS[55])], environment: null, environment_omitted: "missing" }
+// 올라온 데이터셋 파일과 그 파일에서 읽은 요약(0234)
+const STORED = {
+  stored_file: { name: "두께 학습 데이터.csv", size_bytes: 1234567, format: "csv", uri: `s3://aas-datasets/sha256/${"b".repeat(64)}`, uploaded_at: at },
+  dataset_file: { format: "csv", size_bytes: 1234567, status: "read", rows: 4321, columns: 6, column_names: ["X1", "RATIO_2", "MIX3", "IN/OUT GAP", "AMBIENT_TEMP", "Y1"], column_types: ["number", "number", "number", "number", "number", "number"], files: null },
+}
+const datasetDetail = { ...DATASET, ...STORED, versions: [{ aid_version_id: 8, version: "1.0", created_at: at, records: null, columns: null, file_name: "두께 학습 데이터.csv", file_size_bytes: 1234567, file_rows: 4321 }], pairs: [pairLine(MODELS[71]), pairLine(MODELS[55])], environment: null, environment_omitted: "missing" }
 
 const spec = (id) => ({
   ai_model_version_id: id, prepared: true, modality: "tabular", problem_type: "regression",

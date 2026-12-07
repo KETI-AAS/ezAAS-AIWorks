@@ -72,8 +72,19 @@ LEFT JOIN LATERAL (SELECT v.* FROM dataset_version v WHERE v.aid_id = d.ai_datas
 WHERE d.deleted_at IS NULL AND d.product_aas_identifier <> %s
 """
 _DATASET_VERSIONS = """
-SELECT aid_version_id, version, created_at, size_information, (metadata - 'aiworks_train_contract') AS metadata
-FROM dataset_version WHERE aid_id = %s ORDER BY aid_version_id DESC
+SELECT dv.aid_version_id, dv.version, dv.created_at, dv.size_information, (dv.metadata - 'aiworks_train_contract') AS metadata,
+       so.file_name, so.size_bytes AS file_size_bytes
+FROM dataset_version dv
+LEFT JOIN storage_object so ON so.storage_object_id = dv.storage_object_id
+WHERE dv.aid_id = %s ORDER BY dv.aid_version_id DESC
+"""
+# 대표 판의 파일 한 줄: 자리 · 이름 · 크기 · 꼴 · 처음 올린 때(0234). 파일 없는 판이면 줄이 없다.
+# 올린 사용자는 싣지 않는다 — app_user 에는 이메일뿐이고, 이 응답은 로그인한 누구나 본다.
+_DATASET_OBJECT = """
+SELECT dv.storage AS uri, so.file_name, so.size_bytes, so.object_type, so.created_at
+FROM dataset_version dv
+JOIN storage_object so ON so.storage_object_id = dv.storage_object_id
+WHERE dv.aid_version_id = %s
 """
 # 이 데이터셋의 어느 판에든 묶인 등록 중 처음(번호가 가장 작은) dataset_card(0201). 글로 견줘 jsonb 값이 숫자가 아닌 행이 있어도 깨지지 않는다.
 _DATASET_CARD = """
@@ -83,7 +94,7 @@ JOIN dataset_version dv ON dv.aid_version_id::text = mv.details -> '_registry' -
 WHERE dv.aid_id = %s AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_card') = 'object'
 ORDER BY mv.ai_model_version_id LIMIT 1
 """
-# 대표 판에 올라온 데이터셋 파일에서 읽은 요약(0234). 같은 판은 같은 파일이라 어느 등록의 것이든 같다 — 가장 새 것 하나.
+# 데이터셋 판에 요약이 없을 때 모델 판에서 읽는다(0234 첫 판이 모델 판에만 적었다). 같은 데이터셋 판은 같은 파일이라 가장 새 것 하나.
 _DATASET_FILE = """
 SELECT mv.details -> '_registry' -> 'dataset_file' AS summary
 FROM model_version mv
@@ -190,9 +201,13 @@ def get_dataset(db_url: str, dataset_id: int) -> dict[str, Any] | None:
             versions = conn.execute(_DATASET_VERSIONS, (dataset_id,)).fetchall()
             pairs = conn.execute(_PAIRS_OF + " WHERE c.ai_dataset_id = %s ORDER BY c.aas_composition_id DESC", (dataset_id,)).fetchall()
             card = conn.execute(_DATASET_CARD, (dataset_id,)).fetchone()
-            found = conn.execute(_DATASET_FILE, (row["aid_version_id"],)).fetchone() if row["aid_version_id"] is not None else None
+            vid = row["aid_version_id"]
+            own = ((row["metadata"] or {}).get("_registry") or {}).get("dataset_file")
+            found = {"summary": own} if own else conn.execute(_DATASET_FILE, (vid,)).fetchone() if vid is not None else None
+            stored = conn.execute(_DATASET_OBJECT, (vid,)).fetchone() if vid is not None else None
             return {"dataset": row, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs),
-                    "dataset_card": card["card"] if card else None, "dataset_file": found["summary"] if found else None}
+                    "dataset_card": card["card"] if card else None, "dataset_file": found["summary"] if found else None,
+                    "stored_file": stored}
 
     return _guard(_read)
 

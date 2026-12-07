@@ -1,6 +1,6 @@
 "use client"
 
-// 모델 · 짝 상세만 쓰는 작은 부품: 엔진 입력 칸 표 · 출력 표 · 도구를 고친 출처 줄 · 성능 출처 줄.
+// 상세 화면이 쓰는 작은 부품: 엔진 입력 칸 표 · 출력 표 · 도구를 고친 출처 줄 · 성능 출처 줄.
 import { useState, useSyncExternalStore } from "react"
 
 import { sourceLine, valueText } from "@/lib/register/conflict-fix"
@@ -10,7 +10,7 @@ import { AAS_METRICS_LINE, type EngineIo, type SupportedFramework } from "@/lib/
 const HEAD = "border-b border-border bg-muted/40 text-left text-xs text-muted-foreground"
 
 /** limit 줄까지만 먼저 보이고 나머지는 「모두 보기」로 연다. limit 가 없으면 다 보인다. */
-function useRowLimit<T>(rows: T[], limit?: number) {
+export function useRowLimit<T>(rows: T[], limit?: number) {
   const [all, setAll] = useState(false)
   const over = limit !== undefined && rows.length > limit
   return {

@@ -1,0 +1,46 @@
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import { describe, expect, it } from "vitest"
+
+import { RegisteredOverview } from "@/components/dataset/registered-dataset"
+import { datasetItem, pairLine } from "@/lib/registry/catalog-fixtures"
+import { parseDatasetDetail } from "@/lib/registry/catalog-parse"
+import { datasetTiles, sourceGroups, versionEntries } from "@/lib/registry/dataset-facts"
+
+// 등록된 데이터셋 상세의 줄(0234): 파일 값이 먼저 · 다르면 AAS 값을 곁에 · 값 없는 줄은 만들지 않는다.
+const detail = (over: Record<string, unknown> = {}) =>
+  parseDatasetDetail({
+    ...datasetItem(), visibility: null, pairs: [pairLine()], environment: null, environment_omitted: "missing",
+    versions: [{ aid_version_id: 3, version: "1.0", created_at: "2026-12-07T01:00:00+00:00", records: null, columns: null, file_name: "a.csv", file_size_bytes: 2000, file_rows: 12 }],
+    stored_file: { name: "a.csv", size_bytes: 2000, format: "csv", uri: "s3://aas-datasets/sha256/abc", uploaded_at: "2026-12-07T01:00:00+00:00" },
+    dataset_file: { format: "csv", size_bytes: 2000, status: "read", rows: 12, columns: 7, column_names: ["a"], column_types: ["text"], files: null },
+    boundary: { Temperature: "20C", Count: 3 },
+    ...over,
+  })!
+const tile = (over: Record<string, unknown> = {}) => Object.fromEntries(datasetTiles(detail(over)).map((t) => [t.label, [t.value, t.hint]]))
+
+describe("등록된 데이터셋 상세", () => {
+  it("파일에서 온 값이 먼저이고, AAS 값이 다르면 곁에 적는다", () => {
+    const t = tile()
+    expect(t["전체 건수 (Records)"]).toEqual(["12", "AAS 에는 10,000"])
+    expect(t["파일 형식 (Format)"]).toEqual(["CSV", "데이터셋 파일에서"])
+    expect(t["저장 위치 (Storage)"][0]).toBe("Registry 저장소")
+    expect(versionEntries(detail())[0].changes).toBe("a.csv · 2.0 KB · 12행")
+  })
+
+  it("파일이 없으면 AAS 값만, 값이 없는 칸은 만들지 않는다", () => {
+    const t = tile({ stored_file: undefined, dataset_file: undefined, records: null, label_classes: [], task_type: null, file_size_bytes: null })
+    expect(Object.keys(t)).toEqual(["파일 형식 (Format)", "저장 위치 (Storage)"])
+    expect(t["파일 형식 (Format)"]).toEqual(["CSV", "AAS 에서"])
+    expect(t["저장 위치 (Storage)"][0]).toBe("저장된 파일 없음")
+  })
+
+  it("출처는 올린 기록 · AAS 출처 · 담당자 · 수집 조건(글 값만)이고, 개요에 나눔 · 내려받기 칸이 없다", () => {
+    const groups = sourceGroups(detail())
+    expect(groups.map((g) => g.title)).toEqual(["올린 기록", "AAS 에 적힌 출처", "담당자 정보", "수집 조건"])
+    expect(groups[3].facts).toEqual([{ label: "Temperature", value: "20C" }])
+    const html = renderToStaticMarkup(createElement(RegisteredOverview, { record: detail(), name: "AI4I 2020", visibility: null }))
+    expect(html).toContain("s3://aas-datasets/sha256/abc")
+    for (const gone of ["학습/검증/시험", "나눈 비율", "내려받기", "즐겨찾기"]) expect(html).not.toContain(gone)
+  })
+})

@@ -10,7 +10,7 @@ describe("데이터셋 파일 요약(0234)", () => {
 
   it("행 · 열 · 형식 · 크기를 줄로, 열 이름은 한글 꼴 낱말과 남은 수로 옮긴다", () => {
     const s = parseSummary(CSV)!
-    expect(summaryLines(s).map((l) => `${l.label}=${l.value}`).slice(0, 3)).toEqual(["행 수=1,200", "열 수=3", "파일 형식=csv"])
+    expect(summaryLines(s).map((l) => `${l.label}=${l.value}`).slice(0, 3)).toEqual(["행 수=1,200", "열 수=3", "파일 형식=CSV"])
     expect(columnLine(s)).toBe("id(정수) · 온도(실수) · 그 밖 1개")
     expect(statusNote(s)).toBeNull()
   })
