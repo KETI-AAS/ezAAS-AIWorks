@@ -3,7 +3,7 @@
 import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
 import { parseOutputNames } from "@/lib/register/inference-fields"
 import type { GroupBand, GroupId, QuestionId } from "@/lib/register/question-flow"
-import type { FieldId } from "@/lib/register/step2-fields"
+import { FIELDS, type FieldDef, type FieldId } from "@/lib/register/step2-fields"
 
 export const STEP2_HEAD = {
   title: "정보 입력 — 모델을 돌릴 계약서를 만듭니다",
@@ -154,9 +154,10 @@ export type AnswerValues = {
 
 const keywordCount = (keywords: string) => keywords.split(",").map((k) => k.trim()).filter(Boolean).length
 
-/** 답한 물음 한 줄의 글(물음 이름 뒤에 붙는다). 칸이 비었으면 「—」. */
-export function answerLine(id: QuestionId, v: AnswerValues): string {
+/** 답한 물음 한 줄의 글(물음 이름 뒤에 붙는다). 칸이 비었으면 「—」. 목록에서 끈 칸의 값은 싣지 않는다(list 는 시험이 끈 목록을 넣어 볼 때만). */
+export function answerLine(id: QuestionId, v: AnswerValues, list: readonly FieldDef[] = FIELDS): string {
   const dash = NOTE_TEXT.asYetNothing
+  const on = (field: FieldId) => list.some((f) => f.id === field && f.enabled)
   switch (id) {
     case "A1":
       return v.aasName || dash
@@ -174,17 +175,17 @@ export function answerLine(id: QuestionId, v: AnswerValues): string {
     case "M1":
       return v.modelFileName || dash
     case "M2":
-      return v.pythonVersion || "고르지 않음"
+      return on("pyVer") ? v.pythonVersion || "고르지 않음" : dash
     case "M3":
-      return [v.title.trim(), v.task ? taskWord(v.task) : ""].filter(Boolean).join(" · ") || dash
+      return [on("title") ? v.title.trim() : "", on("task") && v.task ? taskWord(v.task) : ""].filter(Boolean).join(" · ") || dash
     case "M4":
-      return `${v.modelVisibility} · 키워드 ${keywordCount(v.modelKeywords)}개`
+      return [on("license") ? v.modelVisibility : "", on("keywords") ? `키워드 ${keywordCount(v.modelKeywords)}개` : ""].filter(Boolean).join(" · ") || dash
     case "D1":
       return v.datasetFileName || dash
     case "D2":
-      return v.datasetDetailType || dash
+      return (on("dsDetailType") && v.datasetDetailType) || dash
     case "D4":
-      return v.datasetTitle.trim() || dash
+      return (on("dsTitle") && v.datasetTitle.trim()) || dash
     case "D3":
       return dash
   }

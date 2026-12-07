@@ -50,7 +50,7 @@ import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
 import { INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 import { ACTIVE, FIRST_QUESTION, LAST_QUESTION, inferenceReady, type QuestionId, type Ready } from "@/lib/register/question-flow"
 import type { AnswerValues } from "@/lib/register/question-text"
-import { enabledFieldIds, slotValues } from "@/lib/register/step2-fields"
+import { datasetCardValues, enabledFieldIds, slotValues } from "@/lib/register/step2-fields"
 import { step2Ready } from "@/lib/register/step2-ready"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { formatBytes } from "@/lib/inference/checks"
@@ -245,7 +245,7 @@ export function RegisterWorkflow() {
     })
     const name = modelInput.title.trim() || "모델"
     // 데이터셋 개요 · 키워드 · 공개 범위는 등록 요청에 싣지 않는다 — 등록이 성공한 뒤 같은 요청 활동 안에서 따로 남긴다(실패해도 등록은 성공)
-    const cardBody = datasetCardBody({ summary: datasetInput.summary, keywords: datasetInput.keywords, visibility: datasetInput.visibility })
+    const cardBody = datasetCardBody(datasetCardValues({ model: modelInput, dataset: datasetInput }))
     // 새로고침 · 탭 닫기는 요청을 끊는다(breaksOnLeave). 앱 안 이동은 요청을 끊지 않는다(stopsOnNavigate 없음 — 확인 대화는 보통 글).
     const r = await trackRequest({
       id: requestActivityId("register", Date.now(), Math.random().toString(36).slice(2, 6)), // 동시에 둘이어도 활동 줄이 겹치지 않게

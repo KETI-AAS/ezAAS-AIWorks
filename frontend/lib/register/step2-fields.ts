@@ -8,6 +8,7 @@
 //  · 서버로 가는 칸: 위 둘 + request 자리(request-slots.ts 표 한 줄) + 서비스가 그 머리글을 받아 저장하는 한 자리.
 //  · 끄기: enabled: false. 다른 물음으로: question. 순서: 줄 순서.
 import type { DatasetForm, ModelForm } from "@/components/register/step2/form-options"
+import type { DatasetCardForm } from "@/lib/register/dataset-card"
 import { keywordsGap, summaryGap } from "@/lib/register/model-card"
 import { REQUEST_SLOTS, type RequestSlot, type SlotValues } from "@/lib/register/request-slots"
 import type { QuestionId, Ready } from "@/lib/register/question-flow"
@@ -39,6 +40,8 @@ type Base = {
   row?: string
   /** 서버로 가는 칸의 요청 자리(request-slots.ts). 화면에서만 쓰면 없다. */
   request?: RequestSlot
+  /** 등록이 끝난 뒤 따로 저장하는 칸(데이터셋 개요 · 키워드 · 공개 범위)이 저장 몸통의 어느 자리인가. 끄면 그 값은 몸통에서 빠진다. */
+  saveAfter?: keyof DatasetCardForm
   /** true 면 등록 문 · 서버 몸통의 뼈대라 끌 수 없다(목록 시험이 지킨다). */
   core?: true
 }
@@ -74,9 +77,9 @@ export const FIELDS: readonly FieldDef[] = [
   { id: "dsFileRead", question: "D2", kind: "custom", custom: "datasetFileRead", required: false, enabled: true },
   { id: "dsTitle", question: "D4", kind: "text", form: "dataset", key: "title", required: true, enabled: true, request: "datasetTitle" },
   { id: "dsTask", question: "D4", kind: "select", options: "tasks", form: "dataset", key: "task", required: true, enabled: true, row: "intro", request: "datasetTask" },
-  { id: "dsLicense", question: "D4", kind: "select", options: "visibility", form: "dataset", key: "visibility", required: true, enabled: true, row: "intro" },
-  { id: "dsSummary", question: "D4", kind: "textarea", limit: "summary", form: "dataset", key: "summary", required: true, enabled: true },
-  { id: "dsKeywords", question: "D4", kind: "keywords", limit: "keywords", form: "dataset", key: "keywords", required: true, enabled: true },
+  { id: "dsLicense", question: "D4", kind: "select", options: "visibility", form: "dataset", key: "visibility", required: true, enabled: true, row: "intro", saveAfter: "visibility" },
+  { id: "dsSummary", question: "D4", kind: "textarea", limit: "summary", form: "dataset", key: "summary", required: true, enabled: true, saveAfter: "summary" },
+  { id: "dsKeywords", question: "D4", kind: "keywords", limit: "keywords", form: "dataset", key: "keywords", required: true, enabled: true, saveAfter: "keywords" },
 ]
 
 /** 그 물음에 그려지는 칸(켜진 것만, 목록 순서). */
@@ -121,6 +124,13 @@ export function slotValues(v: Pick<FieldValues, "model" | "dataset">, list: read
   for (const f of list) {
     if (f.enabled && f.kind !== "custom" && f.request) out[f.request] = valueOf(f, v)
   }
+  return out
+}
+
+/** 등록 뒤 따로 저장하는 데이터셋 글의 칸 값: 켜진 칸(saveAfter)만 싣고 끈 칸은 빈 글이다 — datasetCardBody 가 빈 칸을 빼고, 셋 다 비면 저장을 부르지 않는다. */
+export function datasetCardValues(v: Pick<FieldValues, "model" | "dataset">, list: readonly FieldDef[] = FIELDS): DatasetCardForm {
+  const out: DatasetCardForm = { summary: "", keywords: "", visibility: "" }
+  for (const f of list) if (f.enabled && f.kind !== "custom" && f.saveAfter) out[f.saveAfter] = valueOf(f, v)
   return out
 }
 

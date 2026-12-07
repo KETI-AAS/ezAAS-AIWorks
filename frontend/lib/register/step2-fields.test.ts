@@ -7,9 +7,10 @@ import { registerModel } from "@/lib/register/client"
 import { modelCardHeaders } from "@/lib/register/model-card"
 import { registerGate, toRegisterInput } from "@/lib/register/old-flow"
 import { QUESTIONS } from "@/lib/register/question-flow"
-import { FIELD_TEXT } from "@/lib/register/question-text"
+import { datasetCardBody } from "@/lib/register/dataset-card"
+import { FIELD_TEXT, answerLine, type AnswerValues } from "@/lib/register/question-text"
 import { REQUEST_SLOTS, SLOT_FORWARD_HEADERS, slotHeaders } from "@/lib/register/request-slots"
-import { FIELDS, enabledFieldIds, fieldsOf, readyOf, requestHeadersOf, slotValues, type FieldDef, type FieldValues } from "@/lib/register/step2-fields"
+import { FIELDS, datasetCardValues, enabledFieldIds, fieldsOf, readyOf, requestHeadersOf, slotValues, type FieldDef, type FieldValues } from "@/lib/register/step2-fields"
 
 const model: ModelForm = {
   title: "베어링 모델", author: "", version: "v1.0", summary: "개요", framework: "", task: "Regression", license: "공개",
@@ -103,6 +104,32 @@ describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
     expect(readyOf(v, moved).M3).toBe(false)
     expect(readyOf(v, moved).M4).toBe(true)
     expect(readyOf(v).M4).toBe(false)
+  })
+
+  it("끈 데이터셋 칸은 등록 뒤 저장 몸통에서 빠지고, 셋 다 끄면 저장 요청 자체가 없다(몸통 null)", () => {
+    const ds = { ...dataset, summary: "데이터 개요", keywords: "제조, 센서", visibility: "비공개" }
+    const v = { model, dataset: ds }
+    expect(datasetCardBody(datasetCardValues(v))).toEqual({ summary: "데이터 개요", keywords: ["제조", "센서"], visibility: "private" })
+    expect(datasetCardBody(datasetCardValues(v, without("dsLicense")))).toEqual({ summary: "데이터 개요", keywords: ["제조", "센서"] })
+    expect(datasetCardBody(datasetCardValues(v, without("dsKeywords")))).toEqual({ summary: "데이터 개요", visibility: "private" })
+    expect(datasetCardBody(datasetCardValues(v, without("dsSummary", "dsKeywords", "dsLicense")))).toBeNull()
+    // 모델 쪽 같은 이름 칸(개요 · 키워드 · 공개 범위)은 저장 몸통에 섞이지 않는다
+    expect(datasetCardBody(datasetCardValues({ model: { ...model, summary: "모델 개요" }, dataset: { ...ds, summary: "" } }))?.summary).toBeUndefined()
+  })
+
+  it("답한 줄 글은 끈 칸의 값을 싣지 않는다(꺼지지 않은 칸은 그대로)", () => {
+    const a: AnswerValues = {
+      aasName: "", modality: "", outputTarget: "", outputNames: "", problem: "", classValues: "", modelFileName: "", pythonVersion: "3.12", title: "베어링 모델",
+      task: "Regression", modelVisibility: "비공개", modelKeywords: "제조, 센서", datasetFileName: "", datasetDetailType: "진동 데이터", datasetTitle: "베어링 진동",
+    }
+    expect(answerLine("M4", a)).toBe("비공개 · 키워드 2개")
+    expect(answerLine("M4", a, without("keywords"))).toBe("비공개")
+    expect(answerLine("M4", a, without("license", "keywords"))).toBe("—")
+    expect(answerLine("M3", a, without("task"))).toBe("베어링 모델")
+    expect(answerLine("M2", a, without("pyVer"))).toBe("—")
+    expect(answerLine("D2", a, without("dsDetailType"))).toBe("—")
+    expect(answerLine("D4", a, without("dsTitle"))).toBe("—")
+    expect(answerLine("D4", a)).toBe("베어링 진동")
   })
 
   it("칸 순서는 목록 줄 순서이고, 같은 row 이름이 이어진 칸은 두 열 한 줄 후보다", () => {
