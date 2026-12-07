@@ -284,9 +284,9 @@ export function ModelDetail({
   const downloads = 1500 + (seed % 8000)
   const favorites = 60 + (seed % 400)
 
-  // 진짜 줄은 내려받기 · 즐겨찾기 수 칸이 없다(견본의 이 수는 모델 번호에서 지어낸 값이다)
+  // 진짜 줄은 내려받기 · 즐겨찾기 수를 모으지 않아 칸 자체를 보이지 않는다(늘 「—」 인 칸은 두지 않음 · 0233 검증 12-07). 견본의 수는 모델 번호에서 지어낸 값이다
   const headerStats = real
-    ? [{ label: "내려받기", value: "—" }, { label: "즐겨찾기", value: "—" }]
+    ? []
     : [
         { label: "내려받기", value: formatCompact(downloads) },
         { label: "즐겨찾기", value: String(favorites) },
