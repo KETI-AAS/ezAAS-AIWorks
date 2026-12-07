@@ -68,13 +68,11 @@ export const basicFacts = (d: CatalogDatasetDetail, name: string): Fact[] =>
     ["열 수 (Columns)", d.file_summary?.columns ?? d.columns],
   ])
 
+/** 저장 정보 카드. 저장 위치 · 형식 · 크기는 위 타일이 보이므로 여기서 되풀이하지 않는다. */
 export const storageFacts = (d: CatalogDatasetDetail): Fact[] =>
   rows([
-    ["저장 위치 (Storage)", d.stored_file ? STORE_NAME : NO_STORED_FILE],
     ["저장 경로 (Path)", d.stored_file?.uri],
     ["파일 이름 (File)", d.stored_file?.name],
-    ["파일 형식 (Format)", d.stored_file ? kind(d.stored_file.format) : null],
-    ["파일 크기 (Size)", d.stored_file?.size_bytes != null ? formatBytes(d.stored_file.size_bytes) : null],
     ["AAS 에 적힌 위치", d.aas_storage],
   ])
 

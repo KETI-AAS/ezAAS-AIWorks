@@ -57,6 +57,10 @@ describe("등록된 데이터셋 상세", () => {
     expect(groups[3].facts).toEqual([{ label: "Temperature", value: "20C" }])
     const html = renderToStaticMarkup(createElement(RegisteredOverview, { record: detail(), name: "AI4I 2020", visibility: null }))
     expect(html).toContain("s3://aas-datasets/sha256/abc")
+    // 같은 값은 한 번만: 크기 · 형식 이름은 타일에만, 아래 요약은 열 이름만
+    expect(html.split(">2.0 KB<")).toHaveLength(2) // 타일의 title 속성은 세지 않는다
+    expect(html).not.toContain("행 수")
+    expect(html).toContain("열 이름")
     for (const gone of ["학습/검증/시험", "나눈 비율", "내려받기", "즐겨찾기"]) expect(html).not.toContain(gone)
   })
 })
