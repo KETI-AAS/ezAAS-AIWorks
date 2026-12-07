@@ -213,3 +213,44 @@ def test_File_값_쪽_같은_경로가_두_번이면_한_파일로_짝(tmp_path)
     path = _hub_zip(tmp_path, {"aasx/files/a.csv": b"1"})
     got, reasons = aasx.read_hub_attachments(path, ["p/a.csv", "p/a.csv"])
     assert got == {"p/a.csv": b"1"} and reasons == {}
+
+
+# ---- Hub 저장 이름(인스턴스 첨부 = <uuid4().hex>_<원래 이름>) — 카드 0235 Hub 코드 대조 ----
+# Hub aasInstanceModule.py 598: realpath = mainpath/<seq>/<uuid4().hex>_<원래 이름>
+# Hub basyxAasenvironmentModule.py prepare_aasx_structure: zip 안 이름 = aasx/files/<realpath 의 basename>
+
+U1 = "0123456789abcdef0123456789abcdef"
+U2 = "fedcba9876543210fedcba9876543210"
+
+
+def test_Hub_인스턴스_첨부는_zip_안_이름에_uuid_앞붙이가_있어도_원래_이름으로_짝(tmp_path):
+    path = _hub_zip(tmp_path, {f"aasx/files/{U1}__Annotation.xlsx": b"X", f"aasx/files/{U2}_data.csv": b"D", "aasx/files/model.png": b"M"})
+    got, reasons = aasx.read_hub_attachments(path, ["aasx/files/_Annotation.xlsx", "aas_files/aas/7/data.csv", "aasx/files/model.png"])
+    assert got == {"aasx/files/_Annotation.xlsx": b"X", "aas_files/aas/7/data.csv": b"D", "aasx/files/model.png": b"M"}
+    assert reasons == {}
+
+
+def test_File_값에_다른_uuid_앞붙이가_있어도_원래_이름이_같으면_짝_정확한_이름이_있으면_그것(tmp_path):
+    path = _hub_zip(tmp_path, {f"aasx/files/{U2}_a.csv": b"new", f"aasx/files/{U1}_b.csv": b"B"})
+    got, reasons = aasx.read_hub_attachments(path, [f"aas_files/aas/7/{U1}_a.csv", f"aas_files/aas/7/{U1}_b.csv"])
+    assert got == {f"aas_files/aas/7/{U1}_a.csv": b"new", f"aas_files/aas/7/{U1}_b.csv": b"B"} and reasons == {}
+
+
+def test_앞붙이를_뗀_이름과_그대로인_이름이_zip_에_함께_있으면_짝_안_한다(tmp_path):
+    path = _hub_zip(tmp_path, {"aasx/files/a.csv": b"1", f"aasx/files/{U1}_a.csv": b"2", f"aasx/files/{U1}_c.csv": b"3", f"aasx/files/{U2}_c.csv": b"4"})
+    got, reasons = aasx.read_hub_attachments(path, ["a.csv", "c.csv"])
+    assert got == {} and reasons == {"ambiguous_name": 2}
+
+
+def test_File_값_쪽_앞붙이만_다른_두_경로는_둘_다_짝_안_한다(tmp_path):
+    path = _hub_zip(tmp_path, {f"aasx/files/{U1}_a.csv": b"1"})
+    got, reasons = aasx.read_hub_attachments(path, ["p/a.csv", f"q/{U2}_a.csv"])
+    assert got == {} and reasons == {"ambiguous_name": 2}
+
+
+def test_앞붙이_꼴이_아니면_떼지_않는다(tmp_path):
+    # 대문자 16진 · 31자 · 밑줄 없음 · 앞붙이뿐인 이름은 Hub 저장 이름이 아니다
+    names = {f"aasx/files/{U1.upper()}_a.csv": b"1", f"aasx/files/{U1[:31]}_b.csv": b"2", f"aasx/files/{U1}c.csv": b"3", f"aasx/files/{U1}_": b"4"}
+    path = _hub_zip(tmp_path, names)
+    got, reasons = aasx.read_hub_attachments(path, ["a.csv", "b.csv", "c.csv"])
+    assert got == {} and reasons == {"not_in_hub_aasx": 3}

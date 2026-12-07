@@ -82,6 +82,9 @@ class HttpHub:
                 body = r.json()
             except ValueError:
                 body = None
+                # Hub nginx 는 /api/login 만 백엔드로 보낸다 — 주소에 /api 가 빠지면 화면(HTML 200)이 답한다. 형식만 남긴다
+                ctype = r.headers.get("content-type", "").split(";")[0].strip().lower()
+                log.warning("Hub 로그인 응답이 JSON 이 아님(형식 %s) — 주소 끝 /api 를 확인한다", ctype[:80] or "없음")
             if isinstance(body, dict) and body.get("result") == "ok" and isinstance(body.get("data"), dict):
                 data = body["data"]
         if data is None:
