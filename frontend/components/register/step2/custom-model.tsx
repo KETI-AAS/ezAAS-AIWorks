@@ -128,7 +128,7 @@ export function PythonVersionView({ m }: { m: ModelView }) {
   return (
     <Field label={FIELD_NAME.python}>
       <Select value={m.pythonVersion || "none"} onValueChange={(value) => m.setPythonVersion(value === "none" ? "" : (value as string))}>
-        <SelectTrigger data-reg-field="pyVer" className="h-10 w-full rounded-lg"><SelectValue placeholder={NOTE_TEXT.pythonNone} /></SelectTrigger>
+        <SelectTrigger data-reg-field="pyVer" className="h-10 w-full rounded-lg"><SelectValue>{(v: string | null) => (!v || v === "none" ? NOTE_TEXT.pythonNone : v)}</SelectValue></SelectTrigger>
         <SelectContent>
           {[["none", NOTE_TEXT.pythonNone], ["3.9", "3.9"], ["3.12", "3.12"]].map(([value, label]) => (
             <SelectItem key={value} value={value}>{label}</SelectItem>
