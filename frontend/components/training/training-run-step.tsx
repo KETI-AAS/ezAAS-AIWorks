@@ -7,7 +7,7 @@ import type { SubmitMessage } from "@/hooks/use-train-submit"
 import type { TrainAlgorithmList } from "@/lib/de/client"
 import type { Blocked } from "@/lib/training/blocked-reason"
 import { datasetLabel } from "@/lib/training/choices"
-import { countParam, intensityOf, type Intensity } from "@/lib/training/intensity"
+import { changedOthers } from "@/lib/training/intensity"
 import { paramFields } from "@/lib/training/params"
 import type { TrainForm } from "@/lib/training/request-body"
 import { firstErrorSub, SUB_STEPS, subIndex, type SubStep } from "@/lib/training/run-steps"
@@ -68,8 +68,7 @@ function datasetText(source: DatasetSource, value: string): string | null {
 // 6단계 「모델 학습」: 왼쪽 학습 설정(한 번에 하나) · 오른쪽 진행 상황 · 아래 단추 줄.
 export function TrainingRunStep(p: TrainingRunStepProps) {
   const { form, set, errors, locked, running } = p
-  // 강도 타일 선택은 화면 상태다. 처음에는 칸 값이 모두 기본이면 빠른, 아니면 정밀.
-  const [mode, setMode] = useState<Intensity>(() => intensityOf(form, paramFields(locked.params), locked.algorithm))
+  const others = changedOthers(form, paramFields(locked.params), locked.algorithm)
   const [sub, setSub] = useState<SubStep>("data")
   // 넣기 검사에서 걸리면 그 칸이 있는 차례로 데려간다(안 보이는 칸의 오류가 없게).
   useEffect(() => {
@@ -97,7 +96,7 @@ export function TrainingRunStep(p: TrainingRunStepProps) {
             {shows.data && (
               <RunBasis modelName={p.modelName} datasets={p.datasets} dataset={form.dataset} onDataset={(v) => set({ dataset: v })} datasetError={errors.dataset} locked={locked} labels={p.labels} disabled={running} />
             )}
-            {shows.params && <RunIntensity {...common} locked={locked} mode={mode} onMode={setMode} />}
+            {shows.params && <RunIntensity {...common} locked={locked} />}
             {shows.split && (
               <>
                 <RunSplit {...common} />
@@ -105,9 +104,9 @@ export function TrainingRunStep(p: TrainingRunStepProps) {
               </>
             )}
             {shows.criterion && <RunCriterion {...common} locked={locked} list={p.list} />}
-            {shows.summary && <RunReview form={form} mode={mode} algorithm={locked.algorithm} datasetText={datasetText(p.datasets, form.dataset)} onPick={setSub} />}
+            {shows.summary && <RunReview form={form} others={others} algorithm={locked.algorithm} datasetText={datasetText(p.datasets, form.dataset)} onPick={setSub} />}
           </section>
-          <RunProgress jobId={p.jobId} versionId={locked.versionId} algorithm={locked.algorithm} summary={summaryLines(form, mode, locked.algorithm, countParam(locked.algorithm))} onFinished={p.onFinished} />
+          <RunProgress jobId={p.jobId} versionId={locked.versionId} algorithm={locked.algorithm} summary={summaryLines(form, locked.algorithm, others)} onFinished={p.onFinished} />
         </div>
         <RunFooter
           running={running}

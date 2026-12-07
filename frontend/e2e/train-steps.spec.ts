@@ -73,9 +73,9 @@ test("일곱 단계: 2 ~ 5 는 연결 전 표시 · 건너뛰기 · 진행률 �
   await test.info().attach("단계줄-6단계", { body: await page.getByTestId("train-stepper").screenshot(), contentType: "image/png" })
   // 2 단계에서 고른 데이터셋이 6 단계 「이 학습의 바탕」 에 그대로 있다
   await expect(page.getByTestId("train-dataset")).toHaveValue(dataset)
-  // 하이퍼파라미터 차례: 직접 설정 타일을 눌러야 반복 칸이 나온다
+  // 하이퍼파라미터 차례: 반복 칸은 늘 보이고, 고를 타일은 없다
   await openSetting(page, "params")
-  await page.getByTestId("train-intensity").getByRole("button", { name: /직접 설정/ }).click()
+  await expect(page.getByTestId("train-intensity").getByRole("button")).toHaveCount(0)
   await page.getByTestId("train-param-iterations").fill("100")
   // 데이터 분할 차례: 분할 방식 · 난수 시드(접힘)
   await openSetting(page, "split")

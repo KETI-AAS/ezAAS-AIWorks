@@ -424,7 +424,6 @@ export type TrainRunBody = {
     test_ratio: number
     random_seed: number | null
   }
-  requested_gpus: number
   validation: { metric: string; threshold: number } | null
 }
 // 엔진 계약 `ReadyDatasetItem` 이 비울 수 있다고 한 칸(이름 · 판 · 형식 · 행 수 · 열 수)은 null 로 받는다.

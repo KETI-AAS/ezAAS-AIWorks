@@ -5,7 +5,7 @@ import type { ParamField } from "@/lib/training/params"
 
 import { RUN_INPUT, RunField, type RunFormProps } from "./run-field"
 
-// 직접 설정일 때의 나머지 하이퍼파라미터(처음 닫힘). 반복 횟수 · 트리 개수 칸은 위 타일 아래에 있어 여기 없다.
+// 「세부 설정」: 나머지 하이퍼파라미터(처음 닫힘). 반복 횟수 · 트리 개수 칸은 위에 늘 보여 여기 없다.
 function rangeHint(f: ParamField, hint: string): string {
   const range = f.min !== null || f.max !== null ? ` 범위 ${f.min ?? "…"} ~ ${f.max ?? "…"} ·` : ""
   return `${hint}${range} 처음 ${f.defaultText}`
@@ -40,7 +40,7 @@ export function RunParams({ fields, algorithm, props }: { fields: ParamField[]; 
   const failed = fields.some((f) => props.errors[`param:${f.name}`])
   return (
     <details className="mt-3" data-testid="train-advanced" open={failed ? true : undefined}>
-      <summary className="cursor-pointer text-sm font-medium">다른 하이퍼파라미터 {fields.length}개</summary>
+      <summary className="cursor-pointer text-sm font-medium">세부 설정 · 다른 하이퍼파라미터 {fields.length}개</summary>
       <div className="mt-4 flex flex-col gap-4">
         {fields.map((f) => (
           <ParamInput key={f.name} f={f} algorithm={algorithm} props={props} />

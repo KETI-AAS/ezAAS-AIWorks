@@ -368,11 +368,10 @@ for (const width of WIDTHS) {
       if (s.threshold) await page.getByTestId("train-threshold").fill(s.threshold)
       await snap(page, width, kind, "6단계-지표", findings, outside, scans)
 
-      // 직접 설정 타일(반복 칸) + 다른 하이퍼파라미터 열림
+      // 반복 칸(늘 보임) + 세부 설정 열림
       await openSetting(page, "params")
-      await page.getByTestId("train-intensity").getByRole("button", { name: /직접 설정/ }).click()
-      await page.getByTestId("train-advanced").locator("summary").click()
       await expect(page.getByTestId("train-param-iterations")).toBeVisible()
+      await page.getByTestId("train-advanced").locator("summary").click()
       await snap(page, width, kind, "6단계-세부", findings, outside, scans)
 
       // 요약 → 시작 → 6단계에 머물며 진행

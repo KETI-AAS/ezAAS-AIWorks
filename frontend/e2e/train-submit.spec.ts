@@ -76,9 +76,9 @@ async function submit(page: Page, dataset: string, threshold: string) {
   await goStep(page, 2)
   await page.getByTestId("train-dataset").selectOption(dataset)
   await goStep(page, 6)
-  // 하이퍼파라미터 차례: 직접 설정 타일을 눌러야 반복 칸이 나온다
+  // 하이퍼파라미터 차례: 반복 칸은 늘 보이고, 고를 타일은 없다
   await openSetting(page, "params")
-  await page.getByTestId("train-intensity").getByRole("button", { name: /직접 설정/ }).click()
+  await expect(page.getByTestId("train-intensity").getByRole("button")).toHaveCount(0)
   await page.getByTestId("train-param-iterations").fill("100")
   // 데이터 분할 차례: 분할 방식 · 난수 시드(접힘)
   await openSetting(page, "split")
@@ -130,9 +130,10 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
     await expect(page.getByTestId(id)).toContainText(String(want))
     await notAnInput(page.getByTestId(id))
   }
-  // 반복 칸은 직접 설정 타일 아래에, 나머지 매개변수는 그 밑 접힘 안에 있다 — 값은 계약의 기본값
+  // 반복 칸은 늘 보이고, 나머지 매개변수는 「세부 설정」 접힘 안에 있다(처음 닫힘) — 값은 계약의 기본값
   await openSetting(page, "params")
-  await page.getByTestId("train-intensity").getByRole("button", { name: /직접 설정/ }).click()
+  await expect(page.getByTestId("train-param-iterations")).toBeVisible()
+  await expect(page.getByTestId("train-advanced")).not.toHaveAttribute("open", /.*/)
   for (const p of c.params) await expect(page.getByTestId(`train-param-${p.name}`)).toHaveValue(String(p.default))
 
   // 2 데이터셋 고르기 = 그 판으로 만든 것만. 엔진 전체 목록(거르지 않음)의 빌드 판으로 따로 맞댄다.
@@ -165,6 +166,7 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
     validation: { metric: "roc_auc", threshold: 0.4 },
   })
   expect(ok.body.hyperparameters).toEqual({ iterations: 100 })
+  expect(ok.body).not.toHaveProperty("requested_gpus")
   await expect(page.getByTestId("train-step-7")).toBeVisible({ timeout: 90_000 })
   await expect(page.getByTestId("train-band")).toHaveAttribute("data-tone", "ok", { timeout: 30_000 })
   await expect(page.getByTestId("train-band")).toContainText("학습 완료")

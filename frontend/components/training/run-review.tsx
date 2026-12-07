@@ -1,7 +1,6 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { countLabel, countParam, countUnit, type Intensity } from "@/lib/training/intensity"
 import { metricName, splitMethodName } from "@/lib/training/korean-names"
 import type { TrainForm } from "@/lib/training/request-body"
 import type { SubStep } from "@/lib/training/run-steps"
@@ -12,27 +11,23 @@ type Row = { sub: SubStep; label: string; value: string; warn?: string }
 // 요약 차례: 고른 값을 한 줄씩 보이고 그 차례로 돌아가 고친다.
 export function RunReview({
   form,
-  mode,
+  others,
   algorithm,
   datasetText,
   onPick,
 }: {
   form: TrainForm
-  mode: Intensity
+  // 세부 설정에서 바꾼 칸 수.
+  others: number
   algorithm: string
   // 고른 데이터셋의 글. 안 골랐으면 null.
   datasetText: string | null
   onPick: (sub: SubStep) => void
 }) {
-  const count = countParam(algorithm)
-  const [strength, split, gate] = summaryLines(form, mode, algorithm, count)
+  const [strength, split, gate] = summaryLines(form, algorithm, others)
   const rows: Row[] = [
     { sub: "data", label: "데이터셋", value: datasetText ?? "고르지 않음", warn: datasetText === null ? "데이터셋을 골라야 시작할 수 있습니다." : undefined },
-    {
-      sub: "params",
-      label: "하이퍼파라미터 (Hyperparameters)",
-      value: mode === "quick" ? `${strength} · ${countLabel(algorithm)} ${form.params[count] ?? "?"} ${countUnit(algorithm)}` : strength,
-    },
+    { sub: "params", label: "하이퍼파라미터 (Hyperparameters)", value: strength },
     {
       sub: "split",
       label: "데이터 분할 (Split)",
