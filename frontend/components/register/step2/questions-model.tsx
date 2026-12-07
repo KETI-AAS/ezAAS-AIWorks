@@ -154,7 +154,7 @@ function IntroQuestion({ m, nav }: { m: ModelView; nav: QuestionNav }) {
           <SelectTrigger data-reg-field="license" className="h-10 w-full rounded-lg"><SelectValue /></SelectTrigger>
           <SelectContent>{visibilityOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
         </Select>
-        <p className="text-xs text-muted-foreground">저장해 모델 상세에 보입니다 — 아직 적용되지 않아 누구나 볼 수 있습니다.</p>
+        <p className="text-xs text-muted-foreground">저장해 모델 상세에 보입니다 — 내려받기에만 적용됩니다.</p>
       </Field>
       <Field label="개요" required>
         <Textarea data-reg-field="summary" value={form.summary} onChange={(event) => m.setForm({ ...form, summary: event.target.value })} placeholder="모델의 목적과 활용 방식을 설명해 주세요" className="min-h-28" />
