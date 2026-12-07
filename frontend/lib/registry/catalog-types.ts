@@ -29,6 +29,8 @@ export type CatalogModel = {
   dataset: { ai_dataset_id: number; name: string } | null
   pair: { aas_composition_id: number; aas_identifier: string | null; aas_version_label: string | null } | null
   serving: { readiness_state: string; modality: string | null; problem_type: string | null } | null
+  // 처음 등록한 판의 details._registry.overrides — 엔진이 어긋남을 찾은 칸을 사람이 고친 값(0152). 파서가 없으면 빈 사전으로 채운다.
+  overrides?: Record<string, unknown>
 }
 export type CatalogPairLine = {
   aas_composition_id: number
@@ -59,7 +61,6 @@ export type CatalogEnvironment = {
   environment: unknown | null
   environment_omitted?: string
 }
-// overrides: 처음 등록한 판의 details._registry.overrides — 엔진이 어긋남을 찾은 칸을 사람이 고친 값(0152). 없으면 빈 사전.
 export type CatalogModelDetail = CatalogModel &
   CatalogEnvironment & {
     versions: CatalogModelVersion[]

@@ -184,6 +184,8 @@ def model_item(r: dict) -> dict[str, Any]:
         "program_language": _first_str(_detail(details, "program_language"), _detail(first_details, "program_language")),
         "metrics": metrics_of(r["training_results"]), "metrics_source": metrics_source(r["training_results"]), "input_features": feature_names(r["inputs"]),
         "output_notes": output_notes(r["outputs"]) or output_notes(r.get("first_outputs")),
+        # 사람이 고친 칸(0152) — 목록 카드도 상세와 같은 값을 보여야 해서 목록 줄에 싣는다(0233)
+        "overrides": registry_overrides(r.get("first_details")),
         "dataset": {"ai_dataset_id": r["ai_dataset_id"], "name": r["dataset_name"]} if r["ai_dataset_id"] is not None else None,
         "pair": ({"aas_composition_id": r["aas_composition_id"], "aas_identifier": r["aas_identifier"],
                   "aas_version_label": r["aas_version_label"]} if r["aas_composition_id"] is not None else None),
@@ -229,7 +231,7 @@ def dataset_card_visibility(card: Any) -> str | None:
 
 def model_body(raw: dict, limit: int) -> dict[str, Any]:
     return {**model_item(raw["model"]), "visibility": registry_visibility(raw["model"].get("first_details")),
-            "overrides": registry_overrides(raw["model"].get("first_details")), "versions": [_version_brief(v) for v in raw["versions"]],
+            "versions": [_version_brief(v) for v in raw["versions"]],
             "pairs": [pair_item(p) for p in raw["pairs"]], **aas_fields(raw["aas_json"], limit)}
 
 

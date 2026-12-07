@@ -7,6 +7,7 @@ import type { AasEnvironment, Submodel } from "@/lib/aas/aas-types"
 
 import { datasetEntryId, modelEntryId, pairEntryId } from "./catalog-ids"
 import { datasetNameText } from "./dataset-name"
+import { supportedFramework } from "./detail-view"
 import { representativeVersionId } from "./model-links"
 import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairLine, CatalogVersionFiles } from "./catalog-types"
 
@@ -60,7 +61,8 @@ function timeOf(iso: string | null | undefined): { sortTime?: number } {
 /** 줄 번호를 고른 버전 번호로 지은 모델 줄 — 상세 /models/reg-N 이 N 번 버전을 고른 채로 쓴다. */
 export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: number): Model {
   const id = modelEntryId(versionId)
-  const framework = (m.framework ?? NONE) as Framework // ▽ 9월 형은 네 값이지만 진짜 프레임워크 이름(scikit-learn · CatBoost …)을 그대로 둔다
+  // 사람이 고친 도구가 있으면 상세와 같은 값(0233). ▽ 9월 형은 네 값이지만 진짜 프레임워크 이름(scikit-learn · CatBoost …)을 그대로 둔다
+  const framework = supportedFramework(m.framework, m.overrides).text as Framework
   const latest = m.latest_version
   const versions = "versions" in m
     ? versionEntries(m.versions)

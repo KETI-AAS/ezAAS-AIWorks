@@ -85,7 +85,10 @@ export function parseModel(v: unknown): CatalogModel | null {
   const ds = rec(r.dataset)
   const pair = rec(r.pair)
   const sv = rec(r.serving)
+  // 사람이 고친 칸(0152). 모양은 화면 쪽 parseOverrides 가 다시 거른다 — 여기서는 사전이 아니면 빈 사전으로만 둔다.
+  const overrides = rec(r.overrides) && !Array.isArray(r.overrides) ? (r.overrides as Record<string, unknown>) : {}
   return {
+    overrides,
     ai_model_id: mid, first_version_id: first, name: r.name as string, task_type: str(r.task_type), license: str(r.license),
     description: str(r.description), tags: strs(r.tags), created_at: str(r.created_at), version_count: count,
     latest_version: lv && int(lv.ai_model_version_id) !== null && str(lv.version) !== null
@@ -107,10 +110,8 @@ export function parseModelDetail(v: unknown): CatalogModelDetail | null {
   const versions = r.versions.map(modelVersion)
   const pairs = r.pairs.map(parsePairLine)
   if (versions.includes(null) || pairs.includes(null)) return null
-  // 사람이 고친 칸(0152). 모양은 화면 쪽 parseOverrides 가 다시 거른다 — 여기서는 사전이 아니면 빈 사전으로만 둔다.
-  const overrides = typeof r.overrides === "object" && r.overrides !== null && !Array.isArray(r.overrides) ? (r.overrides as Record<string, unknown>) : {}
   const visibility = r.visibility === "public" || r.visibility === "private" ? r.visibility : null
-  return { ...base, ...env(r), overrides, visibility, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[] }
+  return { ...base, overrides: base.overrides ?? {}, ...env(r), visibility, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[] }
 }
 
 export function parseDataset(v: unknown): CatalogDataset | null {

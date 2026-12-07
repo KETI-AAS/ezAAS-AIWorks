@@ -300,3 +300,9 @@ def test_잰_값이_있으면_명판_묶음을_섞지_않는다():
     tr = {"accuracy": 0.991, "roc_auc": "0.9799", "RegressionMetrics": {"RMSE": "0.5"}}
     assert cv.metrics_of(tr) == {"accuracy": 0.991, "roc_auc": 0.9799}
     assert cv.metrics_source(tr) is None
+
+
+def test_model_list_line_carries_user_overrides():
+    fixed = {"ai_framework": {"source": "user", "value": "catboost", "aas_value": "scikit-learn 1.7"}}
+    assert cv.models_body([_model(first_details={"_registry": {"overrides": fixed}})])["items"][0]["overrides"] == fixed
+    assert cv.models_body([_model(first_details=None)])["items"][0]["overrides"] == {}
