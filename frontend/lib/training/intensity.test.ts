@@ -4,7 +4,7 @@ import { applyIntensity, countLabel, countUnit, countParam, intensityOf } from "
 import { EMPTY_FORM } from "./form-defaults"
 import { paramFields } from "./params"
 
-// 반복 칸 되돌리기만 본다. 못 보는 것: 화면 타일이 이 함수를 부르는 흐름(화면 시험이 본다).
+// 기본값 되돌리기를 본다. 못 보는 것: 화면 타일이 이 함수를 부르는 흐름(화면 시험이 본다).
 const CAT = paramFields([
   { name: "iterations", type: "int", default: 500, minimum: 1, maximum: 10000 },
   { name: "depth", type: "int", default: 6, minimum: 1, maximum: 16 },
@@ -20,12 +20,11 @@ describe("학습 강도", () => {
     expect([countUnit("catboost"), countUnit("lightgbm")]).toEqual(["회", "개"])
   })
 
-  it("빠른은 반복 칸만 기본값으로 되돌리고 정밀은 그대로 둔다", () => {
+  it("빠른(기본값)은 모든 설정 칸을 기본값으로 되돌리고 정밀은 그대로 둔다", () => {
     const f = form({ iterations: "2000", depth: "9" })
-    expect(applyIntensity(f, "quick", CAT, "catboost").params).toEqual({ iterations: "500", depth: "9" })
-    expect(applyIntensity(f, "precise", CAT, "catboost")).toBe(f)
+    expect(applyIntensity(f, "quick", CAT).params).toEqual({ iterations: "500", depth: "6" })
+    expect(applyIntensity(f, "precise", CAT)).toBe(f)
     expect(f.params.iterations).toBe("2000")
-    expect(applyIntensity(f, "quick", CAT, "xgboost")).toBe(f)
   })
 
   it("모두 기본값이면 빠른, 하나라도 다르면 정밀", () => {

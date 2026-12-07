@@ -7,12 +7,12 @@ import type { LockedContract } from "@/lib/training/train-contract"
 
 import { RUN_INPUT, RunField, SectionHead, type RunFormProps } from "./run-field"
 
-// ③ 평가 지표 · 합격 임계값: 무엇으로 잴지 · 넘어야 할 선. 임계값을 비우면 판정하지 않고 숫자만 낸다.
+// 평가 지표 · 합격 임계값: 무엇으로 잴지 · 넘어야 할 선. 임계값을 비우면 판정하지 않고 숫자만 낸다.
 export function RunCriterion({ form, set, errors, disabled, locked, list }: RunFormProps & { locked: LockedContract; list: TrainAlgorithmList }) {
   const metrics = metricsFor(list, locked.problemType)
   return (
     <div className="px-5 py-5" data-testid="train-criterion">
-      <SectionHead num="3" title="평가 지표 · 합격 임계값" hint="학습이 끝난 뒤 「잘 됐다」 를 무엇으로 재고, 어디부터 합격으로 볼지 정합니다." />
+      <SectionHead num="4" title="평가 지표 · 합격 임계값" hint="학습이 끝난 뒤 「잘 됐다」 를 무엇으로 재고, 어디부터 합격으로 볼지 정합니다." />
       {metrics === null ? (
         <p className="text-xs leading-5 text-muted-foreground" data-testid="train-metrics-missing">
           평가 지표 목록을 불러오지 못해 합격 임계값을 적을 수 없습니다. 비워 두면 숫자만 냅니다.

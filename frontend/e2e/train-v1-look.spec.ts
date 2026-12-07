@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { FORMAT_VALUES, stripProperNouns } from "./fixtures/proper-nouns"
 
-import { pickModel } from "./train-pick"
+import { openSetting, pickModel } from "./train-pick"
 
 // 학습 화면 모양 시험(0189 조각 D) — 1단계(모델 고르기) · 6단계(학습 실행) · 7단계(결과 확인)를 세 폭(1440 · 1280 · 390)에서 분류 · 회귀로 돌며
 // ① 화면을 png 로 남기고 ② 내려간 단추 · 글자를 검사하고 ③ 학습 상자 안 화면 글에 영어가 없는지 본다. 가짜 응답 — 숫자는 모두 지어낸 견본이다(실제 엔진 값이 아니다).
@@ -309,7 +309,8 @@ async function latinWords(page: Page): Promise<string[]> {
   })
   const found: string[] = []
   for (const { t, where } of texts) {
-    const rest = stripProperNouns(t, FORMAT_VALUES)
+    // 괄호 안 영어 병기(사람 12-07 「한국어 기술 용어 (English)」)와 규제 이름 L2 는 영어 글로 세지 않는다. 병기 밖 영어는 그대로 걸린다.
+    const rest = stripProperNouns(t.replace(/\([A-Za-z][A-Za-z0-9_ -]*\)/g, " ").replace(/\bL2\b/g, " "), FORMAT_VALUES)
     for (const m of rest.matchAll(/[A-Za-z][A-Za-z0-9_.-]*/g)) {
       const at = m.index ?? 0
       found.push(`${m[0]} ← 「${rest.slice(Math.max(0, at - 14), at + m[0].length + 14).replace(/\s+/g, " ")}」(${where})`)
@@ -357,17 +358,24 @@ for (const width of WIDTHS) {
       await page.getByTestId("train-model-next").click()
       await expect(page.getByTestId("train-run-step")).toBeVisible()
       await page.getByTestId("train-dataset").selectOption(String(s.datasetId))
+      await snap(page, width, kind, "6단계", findings, outside, scans)
+      await openSetting(page, "split")
+      await snap(page, width, kind, "6단계-분할", findings, outside, scans)
+      await openSetting(page, "criterion")
       await page.getByTestId("train-metric").selectOption(s.metric)
       if (s.threshold) await page.getByTestId("train-threshold").fill(s.threshold)
-      await snap(page, width, kind, "6단계", findings, outside, scans)
+      await snap(page, width, kind, "6단계-지표", findings, outside, scans)
 
-      // 직접 설정 타일(반복 칸) + 세부 설정 열림
+      // 직접 설정 타일(반복 칸) + 다른 하이퍼파라미터 열림
+      await openSetting(page, "params")
       await page.getByTestId("train-intensity").getByRole("button", { name: /직접 설정/ }).click()
       await page.getByTestId("train-advanced").locator("summary").click()
       await expect(page.getByTestId("train-param-iterations")).toBeVisible()
       await snap(page, width, kind, "6단계-세부", findings, outside, scans)
 
-      // 시작 → 6단계에 머물며 진행
+      // 요약 → 시작 → 6단계에 머물며 진행
+      await openSetting(page, "summary")
+      await snap(page, width, kind, "6단계-요약", findings, outside, scans)
       await page.getByTestId("train-submit").click()
       await expect(page.getByTestId("train-cancel")).toBeVisible()
       await expect(page.getByTestId("train-state")).toBeVisible()

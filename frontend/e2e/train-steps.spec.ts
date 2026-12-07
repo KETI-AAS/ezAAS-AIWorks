@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { pickModel } from "./train-pick"
+import { openSetting, pickModel } from "./train-pick"
 
 // 학습 넣기 일곱 단계(0189 이름 · 차례) 끝 시험 — 1 단계 「다음」 은 6 단계로 바로 가고(2 ~ 5 건너뜀), 단계 줄로 2 ~ 5 를 열면 「학습 데이터 서비스 연결 전」 을 보고 넘어간다.
 // 1 · 2(데이터셋 고르기) · 6 · 7 은 진짜 길로 학습 잡까지 간다. 6 단계는 학습을 시작해도 머물고 끝나면 7 단계가 열린다. 가짜 응답 없음.
@@ -73,22 +73,29 @@ test("일곱 단계: 2 ~ 5 는 연결 전 표시 · 건너뛰기 · 진행률 �
   await test.info().attach("단계줄-6단계", { body: await page.getByTestId("train-stepper").screenshot(), contentType: "image/png" })
   // 2 단계에서 고른 데이터셋이 6 단계 「이 학습의 바탕」 에 그대로 있다
   await expect(page.getByTestId("train-dataset")).toHaveValue(dataset)
-  // ① 하이퍼파라미터: 직접 설정 타일을 눌러야 반복 칸이 나온다
+  // 하이퍼파라미터 차례: 직접 설정 타일을 눌러야 반복 칸이 나온다
+  await openSetting(page, "params")
   await page.getByTestId("train-intensity").getByRole("button", { name: /직접 설정/ }).click()
   await page.getByTestId("train-param-iterations").fill("100")
-  // 세부 설정(처음 닫힘): 데이터 분할 · 난수 시드
-  await page.getByTestId("train-advanced").locator("summary").click()
+  // 데이터 분할 차례: 분할 방식 · 난수 시드(접힘)
+  await openSetting(page, "split")
   await page.getByTestId("train-split-method").selectOption("random")
+  await page.getByTestId("train-seed-more").locator("summary").click()
   await page.getByTestId("train-seed").fill("42")
-  // ② 분할: 비율 칸은 읽기 칸이고 손잡이 둘로 맞춘다(학습 70 · 검증 10 · 시험 20)
+  // 비율 칸은 읽기 칸이고 손잡이 둘로 맞춘다(학습 70 · 검증 10 · 테스트 20)
   await page.getByTestId("train-handle-a").fill("70")
   await page.getByTestId("train-handle-b").fill("80")
   await expect(page.getByTestId("train-ratio-train")).toHaveValue("70")
   await expect(page.getByTestId("train-ratio-valid")).toHaveValue("10")
   await expect(page.getByTestId("train-ratio-test")).toHaveValue("20")
-  // ③ 합격 기준
+  // 평가 지표 차례
+  await openSetting(page, "criterion")
   await page.getByTestId("train-metric").selectOption("roc_auc")
   await page.getByTestId("train-threshold").fill("0.4")
+  // 요약 차례: 고른 값이 한 줄씩 보이고 「학습 시작」 은 여기에만 있다
+  await expect(page.getByTestId("train-submit")).toHaveCount(0)
+  await openSetting(page, "summary")
+  await expect(page.getByTestId("train-review-params")).toContainText("100")
   const sent = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/de/train-runs")
   await page.getByTestId("train-submit").click()
   const posted = await sent

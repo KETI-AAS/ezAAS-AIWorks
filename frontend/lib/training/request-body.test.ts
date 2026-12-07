@@ -122,11 +122,11 @@ it("문턱 글자가 비면 판정하지 않고(validation null) 지표 · 목�
   expect(bad.ok === false && bad.errors.map((e) => e.field)).toEqual(["metric"])
 })
 
-it("설정 칸 오류 글은 한글 이름으로 시작하고 엔진 칸 이름을 내지 않는다", () => {
+it("설정 칸 오류 글은 화면 이름(한국어 + 괄호 안 영어)으로 시작하고 괄호 없는 엔진 칸 이름을 내지 않는다", () => {
   const r = buildTrainRunBody({ ...FORM, params: { iterations: "0", learning_rate: "0.2" } }, LOCKED, METRICS)
   expect(r.ok).toBe(false)
   if (r.ok) return
   const e = r.errors.find((x) => x.field === "param:iterations")
-  expect(e?.message.startsWith("반복 횟수: ")).toBe(true)
+  expect(e?.message.startsWith("반복 횟수 (Iterations): ")).toBe(true)
   expect(e?.message).not.toContain("iterations")
 })

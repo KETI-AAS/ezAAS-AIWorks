@@ -19,14 +19,14 @@ function RatioCell({ label, value, testid }: { label: string; value: number; tes
   )
 }
 
-// ② 데이터 분할: 학습 | 검증 | 테스트 막대. 손잡이 둘이 경계 둘이다(셋의 합은 늘 100 %).
+// 데이터 분할: 학습 | 검증 | 테스트 막대. 손잡이 둘이 경계 둘이다(셋의 합은 늘 100 %).
 export function RunSplit({ form, set, errors, disabled }: RunFormProps) {
   const [a, b] = toHandles(form)
   const move = (na: number, nb: number) => set(fromHandles(na, nb))
   const missing = validMissing(form)
   return (
-    <div className="border-b border-border px-5 py-5" data-testid="train-split">
-      <SectionHead num="2" title="데이터 분할 (Split)" hint="학습 · 검증 · 테스트에 쓸 비율을 나눕니다. 손잡이 둘을 끌어 맞춥니다." />
+    <div className="px-5 pt-5" data-testid="train-split">
+      <SectionHead num="3" title="데이터 분할 (Split)" hint="학습 · 검증 · 테스트에 쓸 비율을 나눕니다. 손잡이 둘을 끌어 맞춥니다." />
       <div className="grid grid-cols-3 gap-3">
         <RatioCell label="학습 (Train)" value={a} testid="train-ratio-train" />
         <RatioCell label="검증 (Validation)" value={b - a} testid="train-ratio-valid" />

@@ -16,7 +16,7 @@ describe("6단계 계산", () => {
     expect(summaryLines(f, "quick", "catboost", "iterations")).toEqual(["하이퍼파라미터 기본값 (Default)", "학습 70 / 검증 10 / 테스트 20 %", "합격 임계값 없음 — 숫자만 냅니다"])
     expect(summaryLines({ ...f, threshold: "0.5" }, "precise", "catboost", "iterations")).toEqual([
       "하이퍼파라미터 직접 설정 (Custom) · 반복 횟수 (Iterations) 800 회",
-      "학습 70 / 검증 10 / 시험 20 %",
+      "학습 70 / 검증 10 / 테스트 20 %",
       "합격 임계값 0.5",
     ])
   })

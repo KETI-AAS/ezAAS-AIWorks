@@ -53,7 +53,7 @@ export function RunBasis({
   disabled: boolean
 }) {
   return (
-    <div className="flex flex-col gap-4 border-b border-border bg-muted/20 px-5 py-5" data-testid="train-basis">
+    <div className="flex flex-col gap-4 bg-muted/20 px-5 py-5" data-testid="train-basis">
       <h4 className="font-semibold">이 학습의 바탕</h4>
       <div className="flex flex-col gap-0.5">
         <p className="text-sm">

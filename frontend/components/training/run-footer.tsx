@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Play, Square } from "lucide-react"
+import { ArrowLeft, ArrowRight, Play, Square } from "lucide-react"
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -24,7 +24,10 @@ function SubmitError({ msg }: { msg: SubmitMessage }) {
   )
 }
 
-// 아래 단추 줄: 왼쪽 이전 단계 · 오른쪽 도는 중이면 학습 중지, 아니면 학습 시작 · 그 아래 제출 오류.
+// 설정 차례를 옮기는 단추 하나. 이름은 가려는 차례.
+type Setting = { name: string; go: () => void } | null
+
+// 아래 단추 줄: 왼쪽 이전 단계 · 오른쪽 도는 중이면 학습 중지, 아니면 다음 설정(요약에서는 학습 시작) · 위에 꺼진 까닭 · 아래 제출 오류.
 export function RunFooter({
   running,
   busy,
@@ -33,6 +36,8 @@ export function RunFooter({
   message,
   onSubmit,
   onBack,
+  prevSetting,
+  nextSetting,
 }: {
   running: boolean
   busy: boolean
@@ -41,6 +46,8 @@ export function RunFooter({
   message: SubmitMessage | null
   onSubmit: () => void
   onBack: () => void
+  prevSetting: Setting
+  nextSetting: Setting
 }) {
   const [cancelMsg, setCancelMsg] = useState<string | null>(null)
   async function cancel() {
@@ -65,10 +72,24 @@ export function RunFooter({
             </Button>
           </div>
         ) : (
-          <Button type="button" size="lg" data-testid="train-submit" disabled={blocked !== null} onClick={onSubmit} className="sm:min-w-56">
-            <Play className="size-4" />
-            {busy ? "시작하는 중…" : "학습 시작"}
-          </Button>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+            {prevSetting && (
+              <Button type="button" variant="ghost" data-testid="train-sub-prev" onClick={prevSetting.go}>
+                이전 설정
+              </Button>
+            )}
+            {nextSetting ? (
+              <Button type="button" size="lg" data-testid="train-sub-next" onClick={nextSetting.go} className="sm:min-w-56">
+                다음: {nextSetting.name}
+                <ArrowRight className="size-4" />
+              </Button>
+            ) : (
+              <Button type="button" size="lg" data-testid="train-submit" disabled={blocked !== null} onClick={onSubmit} className="sm:min-w-56">
+                <Play className="size-4" />
+                {busy ? "시작하는 중…" : "학습 시작"}
+              </Button>
+            )}
+          </div>
         )}
       </div>
       {message && <SubmitError msg={message} />}
