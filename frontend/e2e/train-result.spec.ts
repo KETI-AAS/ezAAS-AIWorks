@@ -82,8 +82,10 @@ test("실제 엔진: 통과 판 · 미달 판의 결과 화면 값 = 엔진 repo
     await expect(value(312)).toHaveText(String(report.result.primary_metric_value))
     await expect(value(304)).toHaveText(report.result.input_data_hash)
     await expect(value(407)).toHaveText(report.model_file.content_hash)
-    expect(report.run.status).toBe("succeeded")
-    await expect(value(108)).toHaveText("완료")
+    // 합격 임계값 미달은 엔진이 작업을 실패(training.below_threshold)로 끝낸다 — 지표 값과 모델 파일은 남는다.
+    const passed = run.kind === "passed"
+    expect(report.run.status).toBe(passed ? "succeeded" : "failed")
+    await expect(value(108)).toHaveText(passed ? "완료" : "실패")
     const produced = report.result.produced_model_version_id
     await expect(value(303)).toHaveText(typeof produced === "number" ? String(produced) : "기록 없음")
     compared += 5
