@@ -58,7 +58,8 @@ export type CatalogPairView = {
 }
 
 const dash = (v: string | null | undefined): string => v || "—"
-const TABLE_ROWS = 5
+// 짝 상세의 입력 · 출력 표는 다섯 줄이 넘으면 접는다(0233). 다른 화면의 기본은 long-list 의 20줄
+const TABLE_FOLD_OVER = 5
 const NO_TRAIN_RESULT = "학습 결과 없음"
 
 export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
@@ -244,14 +245,14 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
                   <InfoRow label="입력 형태" value={dataTypeText(pair.model)} />
                   <InfoRow label="데이터 명" value={datasetName} />
                   <div className="mt-5">
-                    <EngineInputTable io={io} limit={TABLE_ROWS} />
+                    <EngineInputTable io={io} foldOver={TABLE_FOLD_OVER} />
                   </div>
                 </section>
                 <section className="min-w-0">
                   {problem && <InfoRow label="출력 형태" value={taskWord(problem)} />}
                   <InfoRow label="출력 항목" value={outputRows.map((o) => o.name).join(" / ") || "—"} />
                   <div className="mt-5">
-                    <OutputTable rows={outputRows} limit={TABLE_ROWS} hideEmptyColumns />
+                    <OutputTable rows={outputRows} foldOver={TABLE_FOLD_OVER} hideEmptyColumns />
                   </div>
                 </section>
               </div>

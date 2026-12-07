@@ -2,13 +2,13 @@
 
 import { GitCommitVertical } from "lucide-react"
 
-import { useRowLimit } from "@/components/registry/detail-values"
 import { Badge } from "@/components/ui/badge"
+import { useLongList } from "@/components/ui/long-list"
 import type { VersionEntry } from "@/lib/registry-data"
 
 // 값이 「—」 인 줄(바뀐 것 · 작성자)은 그리지 않는다. 20판이 넘으면 앞 다섯 판만 먼저 보인다.
 export function VersionTimeline({ versions }: { versions: VersionEntry[] }) {
-  const { shown, toggle } = useRowLimit(versions, versions.length > 20 ? 5 : undefined)
+  const { shown, toggle } = useLongList(versions)
   return (
     <div className="flex flex-col gap-2">
     <ol className="relative flex flex-col">
