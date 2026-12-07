@@ -1,4 +1,4 @@
-# 올린 데이터셋 파일 안의 사실 읽기(0234): 행 · 열 · 열 이름 · 열 꼴 추정, zip 이면 파일 수 · 확장자별 수 · 라벨 파일.
+# 올린 데이터셋 파일 안의 사실 읽기(0234): csv · tsv · xlsx(첫 시트) · parquet 은 행 · 열 · 열 이름 · 열 꼴, zip 은 파일 수 · 확장자별 수 · 라벨 파일.
 # 순수 읽기 — 저장소 · DB · HTTP 를 모른다. 파일은 흘려 읽고(메모리에 다 올리지 않는다) 시간 상한을 넘으면 「timeout」 으로 남긴다.
 # 값을 지어내지 않는다: 다 세지 못한 수는 None 이다. 로그에 파일 이름 · 열 이름을 싣지 않는다.
 import codecs
@@ -12,9 +12,11 @@ from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
+from .dataset_summary_xlsx import DATE, Sheet, TooBig, read_first_sheet
+
 log = logging.getLogger("model-registry")
 
-READER = 1                   # 읽는 코드의 판. 읽는 꼴이 늘면 올린다 — 옛 요약은 다시 읽는다
+READER = 2                   # 읽는 코드의 판. 읽는 꼴이 늘면 올린다 — 옛 요약은 다시 읽는다
 DEFAULT_SECONDS = 30.0
 MAX_COLUMNS = 200            # 이름 · 꼴을 싣는 열 수(열 수 자체는 다 센다)
 MAX_NAME = 200               # 열 이름 하나의 글자 상한
@@ -58,6 +60,8 @@ def summarize(path: str, fmt: str, size: int, *, seconds: float = DEFAULT_SECOND
         reader(path, out, _deadline(seconds, clock))
     except _TooSlow:
         out["status"], out["rows"] = "timeout", None  # 앞에서 읽은 열 이름은 사실이라 둔다. 덜 센 줄 수는 버린다
+    except TooBig:
+        out["status"], out["rows"] = "too_large", None
     except Exception as e:  # 깨진 파일의 오류 종류는 읽는 쪽마다 다르다. 형 이름만 남긴다
         log.warning("데이터셋 파일 읽기 실패(%s): %s", fmt, type(e).__name__)
         return _base(fmt, size, "failed")
@@ -80,9 +84,11 @@ def _encoding(head: bytes) -> str | None:
 
 
 def _kind(values: list[str]) -> str:
-    """빈 칸을 뺀 값들의 꼴 추정: integer · number · boolean · text · empty."""
+    """빈 칸을 뺀 값들의 꼴 추정: integer · number · boolean · datetime(xlsx 날짜 칸) · text · empty."""
     if not values:
         return "empty"
+    if all(v == DATE for v in values):
+        return "datetime"
     if all(v.lower() in _BOOL for v in values):
         return "boolean"
     for name, parse in (("integer", int), ("number", float)):
@@ -179,8 +185,50 @@ def _read_zip(path: str, out: dict, check: Callable[[], None]) -> None:
     out["files"] = {"count": total, "by_extension": top, "other": rest, "has_label_file": labeled}
 
 
+# ── xlsx · parquet ───────────────────────────────────────────────────────────
+
+def _read_xlsx(path: str, out: dict, check: Callable[[], None]) -> None:
+    size = _directory_bytes(path)
+    if size is not None and size > MAX_DIRECTORY_BYTES:
+        out["status"] = "too_large"
+        return
+    sheet = Sheet()
+    try:
+        read_first_sheet(path, sheet, check, max_columns=MAX_COLUMNS, sample_rows=TYPE_ROWS)
+    finally:  # 줄을 세다가 멈춰도 이미 읽은 열은 남긴다
+        if sheet.header is not None:
+            out["columns"], out["rows"] = sheet.width, sheet.rows
+            out["column_names"] = [name[:MAX_NAME] for name in sheet.header]
+            out["column_types"] = [_kind(v) for v in sheet.samples or []]
+
+
+def _arrow_kind(t: Any) -> str:
+    from pyarrow import types
+
+    if types.is_dictionary(t):
+        t = t.value_type
+    for kind, tests in (("boolean", (types.is_boolean,)), ("integer", (types.is_integer,)),
+                        ("number", (types.is_floating, types.is_decimal)), ("datetime", (types.is_temporal,)),
+                        ("text", (types.is_string, types.is_large_string)), ("empty", (types.is_null,))):
+        if any(test(t) for test in tests):
+            return kind
+    return "other"
+
+
+def _read_parquet(path: str, out: dict, check: Callable[[], None]) -> None:
+    import pyarrow.parquet as pq  # 무거워서 parquet 이 올 때만 읽어 들인다
+
+    with pq.ParquetFile(path) as f:  # 바닥글(스키마 · 줄 수)만 읽는다
+        schema = f.schema_arrow
+        out["rows"], out["columns"] = f.metadata.num_rows, len(schema.names)
+        out["column_names"] = [name[:MAX_NAME] for name in schema.names[:MAX_COLUMNS]]
+        out["column_types"] = [_arrow_kind(t) for t in schema.types[:MAX_COLUMNS]]
+
+
 _READERS: dict[str, Callable[[str, dict, Callable[[], None]], None]] = {
     "csv": lambda path, out, check: _read_table(path, out, check, ","),
     "tsv": lambda path, out, check: _read_table(path, out, check, "\t"),
     "zip": _read_zip,
+    "xlsx": _read_xlsx,
+    "parquet": _read_parquet,
 }

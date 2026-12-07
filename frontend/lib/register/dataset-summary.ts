@@ -21,10 +21,10 @@ const STATUS_NOTE: Record<DatasetSummary["status"], string | null> = {
   unsupported: "이 형식은 파일 안을 읽지 못합니다. 크기만 보입니다.",
   failed: "파일 안을 읽다가 실패했습니다. 파일이 깨졌는지 확인해 주세요.",
   timeout: "읽는 시간이 넘어 행 수를 다 세지 못했습니다.",
-  too_large: "묶음 안의 파일이 너무 많아 세지 않았습니다.",
+  too_large: "너무 커서 다 세지 않았습니다.",
 }
 export const TOO_BIG_TO_PICK = "큰 파일은 등록 뒤 상세에 요약이 보입니다."
-const TYPE_WORD: Record<string, string> = { integer: "정수", number: "실수", boolean: "참 · 거짓", text: "글", empty: "빈 칸" }
+const TYPE_WORD: Record<string, string> = { integer: "정수", number: "실수", boolean: "참 · 거짓", text: "글", empty: "빈 칸", datetime: "날짜 · 시각", other: "그 밖" }
 
 const rec = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
 const count = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null)
@@ -73,6 +73,7 @@ export function summaryLines(s: DatasetSummary): SummaryLine[] {
     out.push({ label: "라벨 파일", value: s.files.hasLabelFile ? "있음(이름이 label · annotation · classes)" : "이름으로는 찾지 못함" })
   }
   out.push({ label: "파일 형식", value: s.format === "other" ? "그 밖" : s.format })
+  if (s.format === "xlsx" && s.columns !== null) out.push({ label: "읽은 시트", value: "첫 시트만" })
   if (s.sizeBytes !== null) out.push({ label: "크기", value: formatBytes(s.sizeBytes) })
   return out
 }

@@ -4,7 +4,10 @@ import io
 import json
 import zipfile
 
-from app import dataset_summary
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from app import dataset_summary, dataset_summary_xlsx
 from app.catalog_view import dataset_body
 from app.dataset_summary import summarize
 from tests.test_catalog import _dataset
@@ -101,3 +104,53 @@ def test_데이터셋_상세는_파일_요약을_AAS_값과_따로_싣고_없으
     body = dataset_body({**raw, "dataset_file": {"status": "read", "rows": 7}}, 1000)
     assert body["dataset_file"] == {"status": "read", "rows": 7}
     assert body["records"] == dataset_body(raw, 1000)["records"]
+
+
+def _xlsx(rows_xml: str, shared: list[str]) -> bytes:
+    """xlsx 의 뼈대만 손으로 짓는다(openpyxl 없음). 시트 둘 — 첫 시트만 읽어야 한다."""
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    rel = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+    parts = {
+        "xl/workbook.xml": f'<workbook {ns} {rel}><sheets><sheet name="첫" sheetId="1" r:id="rId2"/>'
+                           f'<sheet name="둘" sheetId="2" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                                      '<Relationship Id="rId1" Target="worksheets/sheet2.xml"/>'
+                                      '<Relationship Id="rId2" Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/styles.xml": f'<styleSheet {ns}><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>',
+        "xl/sharedStrings.xml": f'<sst {ns}>' + "".join(f"<si><t>{s}</t></si>" for s in shared) + "</sst>",
+        "xl/worksheets/sheet1.xml": f"<worksheet {ns}><sheetData>{rows_xml}</sheetData></worksheet>",
+        "xl/worksheets/sheet2.xml": f'<worksheet {ns}><sheetData><row><c r="A1"><v>9</v></c></row></sheetData></worksheet>',
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, text in parts.items():
+            zf.writestr(name, text)
+    return buf.getvalue()
+
+
+def test_xlsx_는_첫_시트의_열_이름_행_수_꼴을_읽고_서식만_있는_빈_줄은_안_센다(tmp_path):
+    rows = ('<row r="1"><c r="B1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c><c r="D1" t="inlineStr"><is><t>ok</t></is></c></row>'
+            '<row r="2"><c r="B2" s="1"><v>46000</v></c><c r="C2"><v>2.5</v></c><c r="D2" t="b"><v>1</v></c></row>'
+            '<row r="3"><c r="B3" s="1"/></row>'
+            '<row r="4"><c r="B4" s="1"><v>46001</v></c><c r="D4" t="b"><v>0</v></c></row>')
+    got = _read(tmp_path, "a.xlsx", _xlsx(rows, ["날짜", "온도"]), "xlsx")
+    assert (got["status"], got["rows"], got["columns"]) == ("read", 2, 3)
+    assert got["column_names"] == ["날짜", "온도", "ok"]
+    assert got["column_types"] == ["datetime", "number", "boolean"]
+
+
+def test_xlsx_가_줄_상한을_넘으면_too_large_이고_열_이름은_남는다(tmp_path, monkeypatch):
+    monkeypatch.setattr(dataset_summary_xlsx, "MAX_SHEET_ROWS", 1001)
+    rows = '<row r="1"><c r="A1" t="inlineStr"><is><t>a</t></is></c></row>' + "<row><c><v>1</v></c></row>" * 1002
+    got = _read(tmp_path, "big.xlsx", _xlsx(rows, []), "xlsx")
+    assert (got["status"], got["rows"], got["columns"], got["column_names"]) == ("too_large", None, 1, ["a"])
+
+
+def test_parquet_은_바닥글에서_행_열_꼴을_읽는다(tmp_path):
+    table = pa.table({"id": [1, 2, 3], "값": [0.5, None, 1.0], "이름": ["a", "b", "c"], "ok": [True, False, True]})
+    path = tmp_path / "a.parquet"
+    pq.write_table(table, path)
+    got = summarize(str(path), "parquet", path.stat().st_size)
+    assert (got["status"], got["rows"], got["columns"]) == ("read", 3, 4)
+    assert got["column_names"] == ["id", "값", "이름", "ok"]
+    assert got["column_types"] == ["integer", "number", "text", "boolean"]
