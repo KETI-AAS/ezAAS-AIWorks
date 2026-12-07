@@ -56,7 +56,8 @@ import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
 import { INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 import { ACTIVE, FIRST_QUESTION, LAST_QUESTION, inferenceReady, type QuestionId, type Ready } from "@/lib/register/question-flow"
 import { NOTE_TEXT, type AnswerValues } from "@/lib/register/question-text"
-import { datasetCardValues, enabledFieldIds, slotValues } from "@/lib/register/step2-fields"
+import { aasDatasetName } from "@/lib/register/aas-dataset-name"
+import { datasetCardValues, enabledFieldIds, fieldsForAas, slotValues } from "@/lib/register/step2-fields"
 import { step2Ready } from "@/lib/register/step2-ready"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { formatBytes } from "@/lib/inference/checks"
@@ -172,7 +173,6 @@ export function RegisterWorkflow() {
     version: "v1.0",
     summary: "",
     detailType: "",
-    task: "",
     keywords: "",
   })
   const [modelInput, setModelInput] = useState<ModelForm>({
@@ -182,7 +182,7 @@ export function RegisterWorkflow() {
     summary: "",
     framework: "",
     task: "",
-    license: "공개",
+    license: "비공개", // 처음 값(0242) — 넓히는 것은 사람이 고른다
     keywords: "",
     assetType: INITIAL_MODEL_ASSET_TYPE,
     artifactReference: "",
@@ -251,15 +251,15 @@ export function RegisterWorkflow() {
       return buildBundle(modelFile, materials)
     }
     // 데이터셋 파일은 「등록」 을 누를 때 먼저 올리고(지문), 그 지문과 세부 유형 · 태스크를 등록 머리글에 싣는다(0221 · 0224)
-    // 서버로 가는 2 단계 칸(데이터셋 제목 · 세부 유형 · 태스크 · 모델 개요 · 키워드 · 공개 범위)은 칸 목록의 request 가 정한다(step2-fields · request-slots)
-    const slots = slotValues({ model: modelInput, dataset: datasetInput })
+    // 서버로 가는 2 단계 칸(데이터셋 제목 · 세부 유형 · 데이터셋 태스크(모델 태스크 값) · 모델 개요 · 키워드 · 공개 범위)은 칸 목록의 request 가 정한다(step2-fields · request-slots)
+    const slots = slotValues({ model: modelInput, dataset: datasetInput }, fields)
     const input = (file: File, datasetSha256?: string) => toRegisterInput({
       hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: aasPython ? "" : pyVer, bundle: file,
       inferenceFields: toInferenceBody(inferForm, inferPrefill), slots, datasetSha256,
     })
     const name = modelInput.title.trim() || "모델"
     // 데이터셋 개요 · 키워드 · 공개 범위는 등록 요청에 싣지 않는다 — 등록이 성공한 뒤 같은 요청 활동 안에서 따로 남긴다(실패해도 등록은 성공)
-    const cardBody = datasetCardBody(datasetCardValues({ model: modelInput, dataset: datasetInput }))
+    const cardBody = datasetCardBody(datasetCardValues({ model: modelInput, dataset: datasetInput }, fields))
     // 새로고침 · 탭 닫기는 요청을 끊는다(breaksOnLeave). 앱 안 이동은 요청을 끊지 않는다(stopsOnNavigate 없음 — 확인 대화는 보통 글).
     const r = await trackRequest({
       id: requestActivityId("register", Date.now(), Math.random().toString(36).slice(2, 6)), // 동시에 둘이어도 활동 줄이 겹치지 않게
@@ -365,6 +365,9 @@ export function RegisterWorkflow() {
   // AAS 명판이 파이썬 버전을 밝혔으면 고르지 않고 머리글도 싣지 않는다(엔진이 AAS 값을 읽는다 — 0226)
   const aasPython = useMemo(() => aasPythonVersion(modelSm), [modelSm])
   const datasetClassNames = useMemo(() => classNames(datasetSm), [datasetSm])
+  // AAS 가 데이터셋 이름을 주면 제목은 묻지 않는다(0242)
+  const aasName = useMemo(() => aasDatasetName(datasetSm), [datasetSm])
+  const fields = useMemo(() => fieldsForAas(aasName), [aasName])
   // 고른 AAS · 서브모델이 바뀌면 추론 세 칸을 그 AAS 에서 다시 미리 채운다
   const inferPrefill = useMemo(() => inferencePrefill(modelSm, datasetSm), [modelSm, datasetSm])
   const classPrefill = useMemo(() => classValuesPrefill(datasetSm).join(";"), [datasetSm])
@@ -432,7 +435,7 @@ export function RegisterWorkflow() {
   const inferReady = inferenceReady(inference)
   const ready: Ready = step2Ready({
     model: modelInput, dataset: datasetInput, modelArtifactReady, datasetFileOk: Boolean(datasetFile && datasetFile.size > 0), inference: inferReady,
-  })
+  }, fields)
   const allReady = ACTIVE.every((q) => ready[q.id])
 
   const isParsed = upload.status === "parsed"
@@ -449,7 +452,7 @@ export function RegisterWorkflow() {
     summary: modelInput.summary,
     keywords: modelInput.keywords,
     datasetFileName: datasetFile?.name ?? null,
-    fields: enabledFieldIds(),
+    fields: enabledFieldIds(fields),
   })
 
   // 「등록」 까닭 줄은 앞선 막힘 하나만 말한다(파일 · 제목이 앞). 추론 칸 막힘이 따로 있으면 그 까닭을 줄 아래에 보탠다.
@@ -713,6 +716,7 @@ export function RegisterWorkflow() {
                 setCurrent={setCurrent}
                 ready={ready}
                 answers={answers}
+                fields={fields}
                 aas={aasSummary}
                 inference={inferenceView}
                 model={modelView}
@@ -762,12 +766,11 @@ export function RegisterWorkflow() {
                     </span>
                   </div>
                   <div className="flex flex-col divide-y divide-border/60">
-                    <SummaryRow label="제목" value={dsVal("title")} />
+                    <SummaryRow label="제목" value={aasName ? `${aasName} · ${SOURCE_WORDS.aas}` : dsVal("title")} />
                     <SummaryRow label="작성자" value={dsVal("author")} />
                     <SummaryRow label="데이터셋 버전" value={dsVersion} />
                     <SummaryRow label="데이터 카테고리" value={datasetFileType ? dataCategory : NOTE_TEXT.asYetNothing} />
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
-                    <SummaryRow label="태스크" value={taskWord(dsVal("task"))} />
                     <SummaryRow label="데이터 파일" value={datasetFile ? `${datasetFile.name} (${formatBytes(datasetFile.size)} · ${datasetFileShape(datasetFile.name)})` : "—"} />
                   </div>
                 </div>
@@ -829,7 +832,7 @@ export function RegisterWorkflow() {
             <details className="rounded-xl border border-border bg-muted/40 px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium">등록에 쓰이는 값 · 안 쓰이는 값</summary>
               <p className="mt-2 text-sm text-muted-foreground" data-testid="register-unused-note">
-                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 태스크 · 모델 개요 · 모델 키워드 · 공개 범위(내려받기에만 적용됩니다) · 파이썬 버전 · 입력 종류 · 타깃 열 · 출력 이름 · 문제 종류 · 라벨 · 모델 파일 · 기준 입력 · 기준 답(또는 이미 만든 zip 묶음) · 학습 데이터셋 파일 · 데이터셋 세부 유형 · 데이터셋 태스크 입니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 새 이름이 되고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
+                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 태스크 · 모델 개요 · 모델 키워드 · 공개 범위(내려받기에만 적용됩니다) · 파이썬 버전 · 입력 종류 · 타깃 열 · 출력 이름 · 문제 종류 · 라벨 · 모델 파일 · 기준 입력 · 기준 답(또는 이미 만든 zip 묶음) · 학습 데이터셋 파일 · 데이터셋 세부 유형 입니다. 데이터셋 태스크는 모델 태스크를 따릅니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 묻고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
               </p>
             </details>
 

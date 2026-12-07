@@ -76,7 +76,7 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
   },
   D4: {
     title: "데이터셋 소개",
-    help: "제목은 AAS 에 데이터셋 이름이 없을 때만 새 이름이 됩니다. 나머지는 등록 뒤 따로 저장되며, 실패해도 등록은 됩니다.",
+    help: "개요 · 키워드는 등록 뒤 따로 저장되며, 실패해도 등록은 됩니다. 데이터셋의 태스크는 모델 태스크를 따릅니다.",
   },
 }
 
@@ -129,14 +129,13 @@ export const FIELD_TEXT: Partial<Record<FieldId, FieldText>> = {
   keywords: { label: FIELD_NAME.keywords, help: "입력하거나 기존 키워드를 눌러 모델에 추가해 주세요.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
   dsDetailType: { label: FIELD_NAME.datasetDetailType, placeholder: "세부 유형 선택", help: "카테고리에 맞는 데이터의 구체적인 성격을 선택해 주세요." },
   dsTitle: { label: FIELD_NAME.title, placeholder: "데이터셋 제목을 입력해 주세요", help: "AAS 에 데이터셋 이름이 없을 때만 이 제목이 새 데이터셋의 이름이 됩니다." },
-  dsTask: { label: FIELD_NAME.task, placeholder: "과제 선택", help: "이 데이터셋이 쓰이는 일의 갈래입니다 — 등록 때 서버에 저장됩니다." },
   dsSummary: {
     label: FIELD_NAME.summary,
     placeholder: "데이터셋의 내용과 활용 목적을 설명해 주세요",
     help: "데이터셋이 무엇이고 어디에 쓰는지 적는 칸입니다 — 이 데이터셋을 처음 등록한 사람의 개요가 상세에 보입니다.",
     rule: "500자까지 저장합니다.",
   },
-  dsKeywords: { label: FIELD_NAME.keywords, help: "단어를 입력하거나 기존 키워드를 선택해 주세요.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
+  dsKeywords: { label: FIELD_NAME.keywords, help: "데이터셋 상세에 보이고 목록 검색에 걸립니다 — 이 데이터셋을 처음 등록한 사람의 키워드가 남습니다.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
 }
 
 /** 칸 설명이 쓰는 안내 글(한 곳). */

@@ -11,7 +11,7 @@ const model: ModelForm = {
   keywords: "제조, 센서", assetType: "package", artifactReference: "", dependencyReference: "",
 }
 const dataset: DatasetForm = {
-  title: "베어링 진동", author: "", version: "v1.0", summary: "개요", detailType: "진동 데이터", task: "Regression", keywords: "제조",
+  title: "베어링 진동", author: "", version: "v1.0", summary: "개요", detailType: "진동 데이터", keywords: "제조",
 }
 const full: ReadyValues = { model, dataset, modelArtifactReady: true, datasetFileOk: true, inference: { A2: true, A3: true, A4: true } }
 const IDS = QUESTIONS.map((q) => q.id)
@@ -62,8 +62,8 @@ describe("2 단계 물음별 채움 판정(고정)", () => {
     expect(only(step2Ready(withDataset({ detailType: "" })), ["D2"])).toBe(true)
   })
 
-  it("D4: 제목 · 태스크 · 공개 범위 · 개요 · 키워드 중 하나라도 비면 못 간다", () => {
-    for (const patch of [{ title: " " }, { task: "" }, { summary: "" }, { keywords: "" }]) expect(only(step2Ready(withDataset(patch)), ["D4"]), JSON.stringify(patch)).toBe(true)
+  it("D4: 제목 · 공개 범위 · 개요 · 키워드 중 하나라도 비면 못 간다", () => {
+    for (const patch of [{ title: " " }, { summary: "" }, { keywords: "" }]) expect(only(step2Ready(withDataset(patch)), ["D4"]), JSON.stringify(patch)).toBe(true)
     expect(only(step2Ready(withModel({ license: "" })), ["D4"])).toBe(true) // 공개 범위는 맨 끝 칸(모델 · 데이터셋 한 값)
   })
 

@@ -25,6 +25,7 @@ import {
   type QuestionId,
   type Ready,
 } from "@/lib/register/question-flow"
+import type { FieldDef } from "@/lib/register/step2-fields"
 import { answerLine, BUTTON_TEXT, QUESTION_NAME, STEP2_HEAD, type AnswerValues } from "@/lib/register/question-text"
 
 export type Step2BodyProps = {
@@ -32,6 +33,8 @@ export type Step2BodyProps = {
   setCurrent: (id: QuestionId) => void
   ready: Ready
   answers: AnswerValues
+  /** 고른 AAS 에 맞춘 칸 목록(fieldsForAas). */
+  fields: readonly FieldDef[]
   aas: AasSummary
   inference: InferenceView
   model: ModelView
@@ -86,11 +89,11 @@ export function Step2Body(p: Step2BodyProps) {
 
       <div className="flex flex-col gap-2">
         {answeredBefore(current).map((id) => (
-          <AnsweredRow key={id} id={id} name={QUESTION_NAME[id as Shown]} answer={answerLine(id, p.answers)} onEdit={() => go(reopen(id))} />
+          <AnsweredRow key={id} id={id} name={QUESTION_NAME[id as Shown]} answer={answerLine(id, p.answers, p.fields)} onEdit={() => go(reopen(id))} />
         ))}
       </div>
 
-      <QuestionFields id={current as Shown} views={{ aas: p.aas, inference: p.inference, model, dataset: p.dataset }} nav={nav} />
+      <QuestionFields id={current as Shown} views={{ aas: p.aas, inference: p.inference, model, dataset: p.dataset }} nav={nav} list={p.fields} />
     </div>
   )
 }

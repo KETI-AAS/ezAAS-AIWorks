@@ -67,8 +67,8 @@ function draw(f: FieldDef, v: QuestionViews, fields: FieldDef[]): ReactNode {
   return <Fragment key={f.id}>{CUSTOM_VIEWS[f.custom](v)}</Fragment>
 }
 
-export function QuestionFields({ id, views, nav }: { id: Exclude<QuestionId, "D3">; views: QuestionViews; nav: QuestionNav }) {
-  const fields = fieldsOf(id)
+export function QuestionFields({ id, views, nav, list }: { id: Exclude<QuestionId, "D3">; views: QuestionViews; nav: QuestionNav; list: readonly FieldDef[] }) {
+  const fields = fieldsOf(id, list)
   const nodes: ReactNode[] = []
   for (let i = 0; i < fields.length; i++) {
     const f = fields[i]

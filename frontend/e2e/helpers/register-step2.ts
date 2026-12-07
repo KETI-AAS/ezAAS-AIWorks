@@ -212,8 +212,10 @@ export async function answerDatasetShape(page: Page) {
 /** D4: 데이터셋 소개. review 가 true 면 마지막 「입력 내용 검토」 까지 누른다. */
 export async function answerDatasetIntro(page: Page, o: { title?: string; review?: boolean } = {}) {
   await expectOpen(page, "D4")
-  await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill(o.title ?? "e2e 데이터셋")
-  await pickFirstOption(page, "과제 선택")
+  // 제목 칸은 AAS 에 데이터셋 이름이 없을 때만 있다(0242) — 칸이 그려진 뒤에 있는지 본다
+  await expect(page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요")).toBeVisible()
+  const title = page.getByPlaceholder("데이터셋 제목을 입력해 주세요")
+  if (await title.count()) await title.fill(o.title ?? "e2e 데이터셋")
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
   await addKeyword(page)
   if (o.review !== false) await next(page)
