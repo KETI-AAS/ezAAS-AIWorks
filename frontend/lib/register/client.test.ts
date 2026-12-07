@@ -43,11 +43,11 @@ describe("registerModel AASX 출처 머리글", () => {
 
   it("2단계 데이터셋 제목은 UTF-8 퍼센트 인코딩한 X-Dataset-Title 로 · 비었으면 머리글이 없다(0172 ①)", async () => {
     const calls = stubFetch()
-    await registerModel({ ...rest, hubInstanceKey: "501", datasetTitle: "  베어링 진동 데이터 " })
+    await registerModel({ ...rest, hubInstanceKey: "501", slots: { datasetTitle: "  베어링 진동 데이터 " } })
     const raw = calls[0].headers["X-Dataset-Title"]
     expect(raw).toMatch(/^[ -~]+$/)
     expect(decodeURIComponent(raw)).toBe("베어링 진동 데이터")
-    await registerModel({ ...rest, hubInstanceKey: "501", datasetTitle: "   " })
+    await registerModel({ ...rest, hubInstanceKey: "501", slots: { datasetTitle: "   " } })
     await registerModel({ ...rest, hubInstanceKey: "501" })
     expect(calls[1].headers).not.toHaveProperty("X-Dataset-Title")
     expect(calls[2].headers).not.toHaveProperty("X-Dataset-Title")
@@ -91,7 +91,7 @@ describe("saveDatasetCard 데이터셋 글 따로 저장", () => {
     expect(JSON.parse(sent[0].body as string)).toEqual(body)
 
     // 등록 요청의 머리글 이름은 데이터셋 글이 생겨도 그대로다(데이터셋은 제목 하나만 싣는다)
-    await registerModel({ hubInstanceKey: "501", modelName: "이름", taskType: "Regression", pythonVersion: "", bundle: new File(["x"], "m.zip"), inferenceFields, datasetTitle: "제목" })
+    await registerModel({ hubInstanceKey: "501", modelName: "이름", taskType: "Regression", pythonVersion: "", bundle: new File(["x"], "m.zip"), inferenceFields, slots: { datasetTitle: "제목" } })
     expect(Object.keys(sent[1].headers).sort()).toEqual(["Content-Type", "X-Dataset-Title", "X-File-Name", "X-Hub-Instance-Key", "X-Inference-Fields", "X-Model-Name", "X-Task-Type"])
   })
 })
@@ -124,7 +124,7 @@ describe("학습 데이터셋 파일 올리기 · 등록 머리글 셋(0221)", (
 
   it("registerModel: 지문은 그대로 · 세부 유형 · 적용 과제는 퍼센트 인코딩 · 없으면 머리글 셋이 모두 없다(파일 이름은 싣지 않는다)", async () => {
     const calls = stubFetch()
-    await registerModel({ ...rest, hubInstanceKey: "501", datasetSha256: "cd".repeat(32), datasetDetailType: "시계열 표", datasetTask: " 이상 탐지 " })
+    await registerModel({ ...rest, hubInstanceKey: "501", datasetSha256: "cd".repeat(32), slots: { datasetDetailType: "시계열 표", datasetTask: " 이상 탐지 " } })
     const h = calls[0].headers
     expect(h["X-Dataset-Sha256"]).toBe("cd".repeat(32))
     expect(decodeURIComponent(h["X-Dataset-Detail-Type"])).toBe("시계열 표")

@@ -1,8 +1,10 @@
+import { SLOT_FORWARD_HEADERS } from "@/lib/register/request-slots"
 import { relayGetToRegistry, relayToRegistry } from "@/lib/registry/relay"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
+// 뼈대 머리글(파일 · 출처 · 모델 이름 · 작업 종류 · 파이썬 판 · 추론 칸 · 데이터셋 지문)은 여기, 2 단계 칸이 싣는 머리글은 request-slots.ts 표에서 나온다(0225).
 const FORWARD_REQUEST_HEADERS = [
   "content-type",
   "x-file-name",
@@ -12,13 +14,8 @@ const FORWARD_REQUEST_HEADERS = [
   "x-task-type",
   "x-python-version",
   "x-inference-fields",
-  "x-dataset-title", // 2단계 데이터셋 제목(선택 · 0172 ①)
-  "x-model-summary", // 모델 개요 · 키워드 · 공개 범위(0200)
-  "x-model-keywords",
-  "x-visibility",
-  "x-dataset-sha256", // 먼저 올린 학습 데이터셋 파일의 지문 · 세부 유형 · 적용 과제(0221). 파일 이름은 올리기 요청에만 싣는다
-  "x-dataset-detail-type",
-  "x-dataset-task",
+  "x-dataset-sha256", // 먼저 올린 학습 데이터셋 파일의 지문(0221). 파일 이름은 올리기 요청에만 싣는다
+  ...SLOT_FORWARD_HEADERS,
 ]
 
 // 본문(모델 묶음 zip)은 읽지 않고 그대로 서비스로 흘린다(메모리에 모으지 않는다).

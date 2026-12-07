@@ -1,15 +1,16 @@
 "use client"
 
 // 2 단계 몸통: 머리 · 위 띠 · 답한 물음 줄들 · 지금 열린 물음 하나. 값은 register-workflow 가 들고, 여기는 순서대로 그리기만 한다(카드 0224).
-// 물음의 순서 · 이동 규칙은 lib/register/question-flow.ts 한 곳, 글은 lib/register/question-text.ts 한 곳.
+// 물음의 순서 · 이동 규칙은 lib/register/question-flow.ts 한 곳, 물음 안의 칸은 lib/register/step2-fields.ts 한 곳, 글은 lib/register/question-text.ts 한 곳.
 import { Sparkles } from "lucide-react"
 
 import { AnsweredRow } from "@/components/register/step2/answered-row"
 import { QuestionBand } from "@/components/register/step2/question-band"
 import type { QuestionNav } from "@/components/register/step2/question-shell"
-import { AasQuestion, type AasSummary, type InferenceView } from "@/components/register/step2/questions-aas"
-import { DatasetQuestion, type DatasetView } from "@/components/register/step2/questions-dataset"
-import { ModelQuestion, type ModelView } from "@/components/register/step2/questions-model"
+import type { AasSummary, InferenceView } from "@/components/register/step2/custom-aas"
+import type { DatasetView } from "@/components/register/step2/custom-dataset"
+import type { ModelView } from "@/components/register/step2/custom-model"
+import { QuestionFields } from "@/components/register/step2/question-fields"
 import {
   advance,
   answeredBefore,
@@ -66,7 +67,6 @@ export function Step2Body(p: Step2BodyProps) {
         }
       : undefined,
   }
-  const group = questionOf(current).group
   // 「문제 종류로 돌아가기」 는 모델 묶음의 알림에서 AAS 묶음의 문제 종류 물음을 연다.
   const model: ModelView = { ...p.model, onBackToProblem: () => go(reopen(PROBLEM_QUESTION)) }
 
@@ -90,9 +90,7 @@ export function Step2Body(p: Step2BodyProps) {
         ))}
       </div>
 
-      {group === "aas" && <AasQuestion id={current as "A1" | "A2" | "A3" | "A4"} aas={p.aas} inference={p.inference} nav={nav} />}
-      {group === "model" && <ModelQuestion id={current as "M1" | "M2" | "M3" | "M4"} model={model} nav={nav} />}
-      {group === "dataset" && <DatasetQuestion id={current as "D1" | "D2" | "D4"} dataset={p.dataset} nav={nav} />}
+      <QuestionFields id={current as Shown} views={{ aas: p.aas, inference: p.inference, model, dataset: p.dataset }} nav={nav} />
     </div>
   )
 }

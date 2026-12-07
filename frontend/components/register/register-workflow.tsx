@@ -43,7 +43,6 @@ import { RegistrationResult } from "@/components/register/registration-result"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { datasetCardBody } from "@/lib/register/dataset-card"
 import { registerThenSaveCard, type DatasetCardOutcome } from "@/lib/register/register-flow"
-import { keywordsGap, summaryGap } from "@/lib/register/model-card"
 import { registrationResultHref, requestActivityId, settleRegister } from "@/lib/jobs/request-activity"
 import { HubImportPanel } from "@/components/register/hub-import-panel"
 import type { HubItem } from "@/lib/register/hub-client"
@@ -51,6 +50,8 @@ import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
 import { INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 import { ACTIVE, FIRST_QUESTION, LAST_QUESTION, inferenceReady, type QuestionId, type Ready } from "@/lib/register/question-flow"
 import type { AnswerValues } from "@/lib/register/question-text"
+import { datasetCardValues, enabledFieldIds, slotValues } from "@/lib/register/step2-fields"
+import { step2Ready } from "@/lib/register/step2-ready"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { formatBytes } from "@/lib/inference/checks"
 import { fileProblem } from "@/lib/register/upload-card"
@@ -236,16 +237,15 @@ export function RegisterWorkflow() {
     setSubmitting(true)
     setRegError(null)
     // 데이터셋 파일은 「등록」 을 누를 때 먼저 올리고(지문), 그 지문과 세부 유형 · 적용 과제를 등록 머리글에 싣는다(0221 · 0224)
+    // 서버로 가는 2 단계 칸(데이터셋 제목 · 세부 유형 · 적용 과제 · 모델 개요 · 키워드 · 공개 범위)은 칸 목록의 request 가 정한다(step2-fields · request-slots)
+    const slots = slotValues({ model: modelInput, dataset: datasetInput })
     const input = (datasetSha256?: string) => toRegisterInput({
       hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile,
-      inferenceFields: toInferenceBody(inferForm, inferPrefill), datasetTitle: datasetInput.title,
-      // 이 칸의 이름은 license 지만 화면에서는 「공개 범위」 고르기다
-      modelCard: { summary: modelInput.summary, keywords: modelInput.keywords, visibility: modelInput.license },
-      datasetSha256, datasetDetailType: datasetInput.detailType, datasetTask: datasetInput.task,
+      inferenceFields: toInferenceBody(inferForm, inferPrefill), slots, datasetSha256,
     })
     const name = modelInput.title.trim() || "모델"
     // 데이터셋 개요 · 키워드 · 공개 범위는 등록 요청에 싣지 않는다 — 등록이 성공한 뒤 같은 요청 활동 안에서 따로 남긴다(실패해도 등록은 성공)
-    const cardBody = datasetCardBody({ summary: datasetInput.summary, keywords: datasetInput.keywords, visibility: datasetInput.visibility })
+    const cardBody = datasetCardBody(datasetCardValues({ model: modelInput, dataset: datasetInput }))
     // 새로고침 · 탭 닫기는 요청을 끊는다(breaksOnLeave). 앱 안 이동은 요청을 끊지 않는다(stopsOnNavigate 없음 — 확인 대화는 보통 글).
     const r = await trackRequest({
       id: requestActivityId("register", Date.now(), Math.random().toString(36).slice(2, 6)), // 동시에 둘이어도 활동 줄이 겹치지 않게
@@ -393,20 +393,9 @@ export function RegisterWorkflow() {
 
   // 물음마다 채워졌는지(다음으로 갈 수 있는지). 순서 · 이동 규칙은 lib/register/question-flow.ts, 추론 칸 다섯은 그 안의 inferenceReady 한 곳이 가른다.
   const inferReady = inferenceReady(inference)
-  const ready: Ready = {
-    A1: true,
-    A2: inferReady.A2,
-    A3: inferReady.A3,
-    A4: inferReady.A4,
-    M1: modelArtifactReady,
-    M2: true, // 선택 물음 — 비어 있어도 된다(넘기기 · 다음)
-    M3: Boolean(modelInput.title.trim() && modelInput.task),
-    M4: Boolean(modelInput.license && modelInput.summary.trim() && modelInput.keywords.trim() && !summaryGap(modelInput.summary) && !keywordsGap(modelInput.keywords)),
-    D1: Boolean(datasetFile && datasetFile.size > 0), // 학습 데이터셋 파일은 필수(사람 결정 12-07)
-    D2: Boolean(datasetInput.detailType),
-    D3: true, // 0222 가 켠다(지금은 question-flow 에서 꺼져 있다)
-    D4: Boolean(datasetInput.title.trim() && datasetInput.task && datasetInput.visibility && datasetInput.summary.trim() && datasetInput.keywords.trim() && !summaryGap(datasetInput.summary) && !keywordsGap(datasetInput.keywords)),
-  }
+  const ready: Ready = step2Ready({
+    model: modelInput, dataset: datasetInput, modelArtifactReady, datasetFileOk: Boolean(datasetFile && datasetFile.size > 0), inference: inferReady,
+  })
   const allReady = ACTIVE.every((q) => ready[q.id])
 
   const isParsed = upload.status === "parsed"
@@ -422,6 +411,7 @@ export function RegisterWorkflow() {
     summary: modelInput.summary,
     keywords: modelInput.keywords,
     datasetFileName: datasetFile?.name ?? null,
+    fields: enabledFieldIds(),
   })
 
   // 「등록」 까닭 줄은 앞선 막힘 하나만 말한다(파일 · 제목이 앞). 추론 칸 막힘이 따로 있으면 그 까닭을 줄 아래에 보탠다.

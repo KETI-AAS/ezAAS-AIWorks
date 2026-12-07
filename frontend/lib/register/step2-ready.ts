@@ -1,0 +1,24 @@
+// 등록 2 단계 물음마다 「채워졌나」(다음으로 갈 수 있나). React 없음(카드 0225). 식은 C1 에서 register-workflow 에서 그대로 꺼내 시험으로 고정했고, C2 에서 칸 목록이 판정한다.
+import type { DatasetForm, ModelForm } from "@/components/register/step2/form-options"
+import type { Ready } from "@/lib/register/question-flow"
+import { readyOf } from "@/lib/register/step2-fields"
+
+export type ReadyValues = {
+  model: ModelForm
+  dataset: DatasetForm
+  /** M1: 모델 파일(또는 참조) 칸이 찼나 — 화면이 고른 자산 유형 · 파일에서 계산해 넘긴다. */
+  modelArtifactReady: boolean
+  /** D1: 학습 데이터셋 파일이 있고 비어 있지 않나. */
+  datasetFileOk: boolean
+  /** A2 ~ A4: 추론 칸 다섯의 물음별 판정(규칙은 question-flow 의 inferenceReady 한 곳). */
+  inference: { A2: boolean; A3: boolean; A4: boolean }
+}
+
+/** 물음마다 채워졌나. 판정은 칸 목록(step2-fields)이 한다 — 여기는 화면이 계산한 값을 목록의 말로 옮길 뿐이다. */
+export function step2Ready(v: ReadyValues): Ready {
+  return readyOf({
+    model: v.model,
+    dataset: v.dataset,
+    filled: { inferA2: v.inference.A2, inferA3: v.inference.A3, inferA4: v.inference.A4, modelArtifact: v.modelArtifactReady, datasetFile: v.datasetFileOk },
+  })
+}
