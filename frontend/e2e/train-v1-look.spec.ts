@@ -350,6 +350,8 @@ for (const width of WIDTHS) {
       // 1단계: 카드를 고르면 오른쪽에 학습 정보가 붙는다
       await page.goto("/training/start")
       await expect(page.getByTestId("train-workbench")).toBeVisible()
+      // 가짜 엔진을 look 판 없이 띄우면 모델 이름이 「e2e …」 라 영어 검사가 자료 값을 잡는다 — 여기서 까닭을 말하고 멈춘다.
+      await expect(page.getByTestId("train-workbench"), "가짜 엔진을 look 판으로 띄워야 합니다: node e2e/fixtures/fake-engine.mjs <포트> look").not.toContainText("e2e ")
       await pickModel(page, s.composition)
       await expect(page.getByTestId("train-contract-trainable")).toHaveAttribute("data-trainable", "true")
       await snap(page, width, kind, "1단계", findings, outside, scans)
