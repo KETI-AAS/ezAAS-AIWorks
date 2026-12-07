@@ -95,3 +95,42 @@ def test_find_dataset_object_는_행_번호를_주고_없거나_비워진_행이
     assert find_dataset_object(db_url, "aas-datasets", "sha256/" + "0" * 64) is None
     conn.execute("UPDATE storage_object SET purged_at = now()")
     assert find_dataset_object(db_url, "aas-datasets", f.key) is None
+
+
+# ---- 내려받기 읽기(0221 A4): 대상 객체 · 첫 판 details · 상세 files ----
+def test_내려받기_대상은_모델_zip_과_묶인_데이터셋_파일이고_파일_없는_옛_등록은_데이터셋이_None(db_url, conn, actor_id):
+    from app.db_catalog import get_model
+    from app.db_dataset_file import read_download_target
+    f = _file(db_url, actor_id, "e")
+    new = _register(db_url, actor_id, version_label="1.0", dataset=_dataset(), dataset_file=f)
+    old = _register(db_url, actor_id, aas_identifier="urn:test:aas:2", version_label="2.0", bundle_key="m/b2.zip", aasx_key="m/m2.aasx",
+                    dataset=_dataset("d" * 64, product="urn:test:dataset:2"))
+    vid = new.ai_model_version_id
+    model = read_download_target(db_url, vid, "model")["object"]
+    assert (model["bucket_name"], model["object_key"], model["file_name"]) == ("aas-models", "m/b.zip", "b.zip")
+    assert model["content_hash"] == "a" * 64 and model["size_bytes"] == 10
+    ds = read_download_target(db_url, vid, "dataset")["object"]
+    assert (ds["storage_object_id"], ds["bucket_name"], ds["object_key"], ds["file_name"]) == (f.storage_object_id, "aas-datasets", f.key, "e.csv")
+    assert ds["content_hash"] == "e" * 64 and ds["content_type"] == "text/csv"
+    assert read_download_target(db_url, old.ai_model_version_id, "dataset")["object"] is None  # 파일 없는 옛 등록
+    assert read_download_target(db_url, old.ai_model_version_id, "model")["object"] is not None
+    assert read_download_target(db_url, 99999, "model") is None
+    assert read_download_target(db_url, vid, "model")["first_details"] is not None
+    conn.execute("UPDATE ai_model SET deleted_at = now() WHERE ai_model_id = %s", (new.ai_model_id,))
+    assert read_download_target(db_url, vid, "model") is None  # 지운 모델은 없는 것으로
+
+    # 상세 판 목록의 files 도 같은 자리에서 읽힌다(두 파일 · 없으면 None)
+    both = get_model(db_url, old.ai_model_version_id)["versions"][0]
+    assert both["model_file_name"] == "b.zip" and both["dataset_file_name"] is None
+
+
+def test_첫_판_details_가_공개_범위를_가진다_모델_판이_둘이어도_첫_판을_읽는다(db_url, conn, actor_id):
+    from app.db_dataset_file import read_download_target
+    first = _register(db_url, actor_id, version_label="1.0", dataset=_dataset())
+    conn.execute("UPDATE model_version SET details = '{\"_registry\": {\"visibility\": {\"value\": \"private\"}}}'")
+    conn.execute("INSERT INTO model_version (ai_model_id, version, storage_object_id, storage, content_hash, kind_of_learning, inputs, outputs,"
+                 " training_results, details, ai_type_specific_information, contact_information)"
+                 " SELECT ai_model_id, '2.0', storage_object_id, 'x', 'z', '{}', '{}', '{}', '{}', '{}', '{}', '{}' FROM model_version LIMIT 1")
+    later = conn.execute("SELECT max(ai_model_version_id) FROM model_version").fetchone()[0]
+    got = read_download_target(db_url, later, "model")
+    assert got["first_details"]["_registry"]["visibility"]["value"] == "private" and got["object"] is not None

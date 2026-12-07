@@ -7,6 +7,7 @@ from typing import Any
 import psycopg
 
 from .db import ObjectRef
+from .db_catalog import _connect, _guard  # 읽기 전용 연결(시간 초과 한 번 다시 붙음) · DB 오류 → RegistrationError
 from .errors import RegistrationError
 
 log = logging.getLogger("model-registry")
@@ -56,3 +57,37 @@ def find_dataset_object(db_url: str, bucket: str, key: str) -> int | None:
             return row[0] if row else None
     except psycopg.Error as exc:
         raise _db_error(exc, "데이터셋 파일 행 읽기") from None
+
+
+# 내려받기 대상(0221): 그 판 · 그 판이 속한 모델의 첫 판 details(공개 범위가 거기 있다) · 대상 storage_object.
+# 지운 모델의 판은 없는 것으로 본다(목록 · 상세와 같다). 데이터셋은 판이 등록 때 묶은 dataset_version(details._registry.dataset_version_id)의 파일 —
+# 글로 견줘 jsonb 값이 숫자가 아닌 행이 있어도 깨지지 않는다(db_catalog._DATASET_CARD 와 같은 꼴).
+_TARGET = """
+SELECT (SELECT f.details FROM model_version f WHERE f.ai_model_id = mv.ai_model_id ORDER BY f.ai_model_version_id LIMIT 1) AS first_details,
+       o.storage_object_id, o.bucket_name, o.object_key, o.file_name, o.content_type, o.content_hash, o.size_bytes
+FROM model_version mv
+JOIN ai_model m ON m.ai_model_id = mv.ai_model_id AND m.deleted_at IS NULL
+{join}
+WHERE mv.ai_model_version_id = %s
+"""
+_TARGET_JOIN = {
+    "model": "LEFT JOIN storage_object o ON o.storage_object_id = mv.storage_object_id",
+    "dataset": "LEFT JOIN dataset_version dv ON dv.aid_version_id::text = mv.details -> '_registry' ->> 'dataset_version_id'"
+               " LEFT JOIN storage_object o ON o.storage_object_id = dv.storage_object_id",
+}
+
+
+def read_download_target(db_url: str, version_id: int, kind: str) -> dict[str, Any] | None:
+    """내려받을 파일의 자리. 판이 없으면 None. 있으면 {first_details, object} — 파일이 없으면 object 는 None,
+    있으면 {storage_object_id, bucket_name, object_key, file_name, content_type, content_hash, size_bytes}. kind 는 model | dataset."""
+
+    def _read():
+        with _connect(db_url) as conn:
+            row = conn.execute(_TARGET.format(join=_TARGET_JOIN[kind]), (version_id,)).fetchone()
+            if row is None:
+                return None
+            obj = {k: row[k] for k in ("storage_object_id", "bucket_name", "object_key", "file_name", "content_type",
+                                       "content_hash", "size_bytes")} if row["storage_object_id"] is not None else None
+            return {"first_details": row["first_details"], "object": obj}
+
+    return _guard(_read)

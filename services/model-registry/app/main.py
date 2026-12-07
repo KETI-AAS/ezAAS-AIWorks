@@ -1,6 +1,6 @@
 # GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /dataset-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
 # · POST /model-registrations/{id}/train-contract · POST /model-registrations/{id}/overrides · POST /model-registrations/{id}/dataset-card
-# · GET /model-registrations/{id}/reference-input
+# · GET /model-registrations/{id}/reference-input · GET /model-registrations/{id}/files/{model|dataset}(파일 내려받기)
 # · POST /train-runs/{id}/registration · GET /hub-instances(/{key}/environment — Hub 동기화 표 읽기만)
 # · GET /catalog/{models,datasets,pairs}(/{번호} — 목록 · 상세 화면용 읽기만). HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
@@ -15,11 +15,12 @@ from urllib.parse import unquote
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, de, hub_view
 from .dataset_card import apply_dataset_card
 from .dataset_file import DEFAULT_CONTENT_TYPE, upload_dataset
+from .download import open_download
 from .errors import RegistrationError
 from .hub import make_hub
 from .inference_fields import parse_header
@@ -94,6 +95,7 @@ def get_deps() -> Deps:
                 s.db_url, version_id, entries, actor),
             write_dataset_card=lambda version_id, entry, actor: db_dataset_card.write_dataset_card(
                 s.db_url, version_id, entry, actor),
+            download_target=lambda version_id, kind: db_dataset_file.read_download_target(s.db_url, version_id, kind),
             find_dataset_object=lambda bucket, key: db_dataset_file.find_dataset_object(s.db_url, bucket, key),
             write_dataset_object=lambda ref, object_type, actor: db_dataset_file.upsert_dataset_object(
                 s.db_url, ref, object_type, actor),
@@ -364,6 +366,16 @@ async def get_model_registration(version_id: str, request: Request):
         raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
     out = (await _with_contracts(deps, [row]))[0]
     return db_read.as_later_version(out, vid) if first is not None else out
+
+
+@app.get("/model-registrations/{version_id}/files/{kind}")
+async def get_registration_file(version_id: str, kind: str, request: Request):
+    """그 판의 모델 zip(model) 또는 묶인 데이터셋 파일(dataset)을 저장소에서 흘려 보낸다. 공개 범위 규칙은 download.py 한 곳."""
+    actor = _actor(request)
+    if not version_id.isdigit() or int(version_id) <= 0:
+        raise _bad_request("모델 판 번호는 양의 정수여야 한다")
+    out = await run_in_threadpool(open_download, get_deps(), int(version_id), kind, actor)
+    return StreamingResponse(out.chunks, media_type=out.content_type, headers=out.headers)
 
 
 @app.post("/model-registrations/{version_id}/train-contract")

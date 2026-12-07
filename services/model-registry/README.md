@@ -8,7 +8,7 @@
 |---|---|
 | `app/settings.py` | 환경 변수만 읽는다. 필수 값이 없으면 변수 이름만 대고 시작을 멈춘다 |
 | `app/errors.py` | `RegistrationError(status, code, message, retryable)` |
-| `app/store.py` | 객체 저장소(S3 호환). 있나 · 올리기 · 받기(`download`) · 범위 읽기로 열기(`open_ranged`). input-files 와 같은 꼴. 클라이언트 둘: 올리기 · 받기는 연결 5초 · 읽기 60초 · 다시 둘, 범위 읽기는 연결 2초 · 읽기 2초 · 다시 시도 없음 |
+| `app/store.py` | 객체 저장소(S3 호환). 있나 · 올리기 · 받기(`download`) · 범위 읽기로 열기(`open_ranged`) · 크기 보기(`stat`) · 1 MiB 덩어리로 흘려 읽기(`open_stream`) · 버킷 고르기(`bucket=` — 데이터셋 버킷). input-files 와 같은 꼴. 클라이언트 둘: 올리기 · 받기는 연결 5초 · 읽기 60초 · 다시 둘, 범위 읽기는 연결 2초 · 읽기 2초 · 다시 시도 없음 |
 | `app/hub.py` | Hub 경계. `HubClient` 규약 · 설정 셋이 있으면 `HttpHub`(로그인 `POST {base}/login` → 토큰 묶음을 `Authorization: Bearer` 로 · `POST {base}/basyx/instance/download?format=aasx` 로 받기 · 토큰은 메모리에만 · 401 · 403 이면 한 번 다시 로그인) · 하나라도 비면 `UnconfiguredHub` 가 실패 |
 | `app/aasx_pack.py` | 서버2 거울의 세 JSON 칸 → environment(`bind_environment`) → AASX 바이트(`pack`). 순수(우리 모듈 중 `errors` 만 가져온다). 먼저 aas_core3 3.1 · 3.0 jsonization 으로 읽히는지만 본다(메타모델 제약 `verify` 는 하지 않고, 자료를 고치지도 않는다). 손으로 zip: 항목 순서 · 시각 1980-01-01 · 만든 체제 0 · 속성 · 압축 없음 · 본문 키 정렬로 같은 자료면 같은 바이트. 첨부 없음 |
 | `app/aasx.py` | AASX → AAS JSON(`read_environment`). zip 을 디스크에 풀지 않고, 원본 AAS 를 고치지 않는다. 셸의 administration 판 → `version_label`. `File` 값이 가리키는 패키지 안 파일 하나를 메모리로(`read_supplementary`) |
@@ -33,6 +33,8 @@
 | `app/logsetup.py` | 로그 꼴(JSON 한 줄) · 요청 ID 그릇 · uvicorn 로거 걸기. input-files 의 같은 파일과 같다 |
 | `app/request_id.py` | 요청 ID 미들웨어(순수 ASGI, 가장 바깥). input-files 의 같은 파일과 같다 |
 | `app/dataset_card.py` · `app/db_dataset_card.py` | 등록 뒤 데이터셋 개요 · 키워드 · 공개 범위 저장 순서(본문 검사 · 주인 확인) · 쓰기 SQL. 검사는 `model_card.py` 것을 쓴다. psycopg 는 뒤쪽 파일에만 |
+| `app/dataset_file.py` · `app/db_dataset_file.py` | 학습 데이터셋 파일 올리기 순서(`upload_dataset` — 꼴 가름 `detect_format` · 저장소에 없을 때만 올림 · storage_object 한 행) · SQL(`upsert_dataset_object` · 등록 때 행 확인 `find_dataset_object` · 내려받기 대상 읽기 `read_download_target`). psycopg 는 뒤쪽 파일에만 |
+| `app/download.py` | 파일 내려받기 순서(`open_download` — 판 찾기 → 대상 객체 → 공개 범위 규칙 `check_visibility` → 저장소에서 열기 → 머리글). 공개 범위 규칙은 이 파일 한 곳. FastAPI 를 모른다 |
 | `app/audit.py` | `audit_log` 한 행 쓰기(`write_audit`) · detail 허용 목록. psycopg 연결은 부르는 쪽의 것 |
 | `tests/` | 단위 시험 |
 | `tests/integration/` | 시험 PG 에 붙는 통합 시험(`pg` 표시) |
@@ -59,6 +61,8 @@
 | `AAS_HUB_LOGIN_PW` | Hub 도구 계정 비밀번호(**비밀** — 서버는 env 파일 0600, PC 는 로컬 `.env` 만. 리포 · 로그 · 결과에 쓰지 않는다) | 빈 값 |
 | `REGISTRY_HUB_URL` | `AAS_HUB_BASE_URL` 의 옛 이름(별칭). 둘 다 있으면 `AAS_HUB_BASE_URL` 이 이긴다. 위 셋(주소 · id · 비밀번호) 중 하나라도 비면 Hub 미설정 — `AAS_HUB_AASX_SOURCE=hub` 면 시작을 멈추고, 시작 검사를 거치지 않은 시험 등에서는 등록이 hub_not_configured 로 실패 | 빈 값 |
 | `REGISTRY_MODEL_MAX_BYTES` | 모델 묶음 상한 | 500,000,000 바이트 |
+| `REGISTRY_DATASET_BUCKET` | 학습 데이터셋 파일 버킷(열쇠는 `sha256/<지문>`). 없으면 첫 사용 때 만든다 | `aas-datasets` |
+| `REGISTRY_DATASET_MAX_BYTES` | 올리는 데이터셋 파일 한 개 상한(정수가 아니면 시작을 멈춘다). 넘으면 413 | 1,000,000,000 바이트 |
 | `REGISTRY_AASX_MAX_BYTES` | 올리는 AASX 한 개 상한(정수가 아니면 시작을 멈춘다) | 100,000,000 바이트 |
 | `REGISTRY_DE_ARTIFACT_TIMEOUT_SECONDS` | 엔진에서 학습 산출(묶음 · AASX) 하나를 흘려 받는 전체 시간 상한. 0 보다 큰 숫자가 아니면 시작을 멈춘다. 읽기용 2초 상한과 따로다. 크기 상한은 `REGISTRY_MODEL_MAX_BYTES` 를 쓴다 | 120 초 |
 | `REGISTRY_NAMEPLATE_SEMANTIC_IDS` | 규격 값(IDTA)과 Hub 템플릿 두 꼴(ezmodel-hub SubmodelTemplate · Submodel, 기본으로 받음 — 2026-11-24 실측)에 더해 명판으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
@@ -73,13 +77,15 @@
 | `GET /model-registrations/{version_id}` | 판 하나(행 꼴은 아래). 번호가 양의 정수가 아니면 400 `bad_request`, 없으면 404 `not_found` | 200 |
 | `GET /model-registrations/{version_id}/reference-input` | 올린 묶음 zip 안의 `reference/input.json` 을 범위 읽기로 읽어 엔진(`prep/reference.py`, 2b0c7a2)과 같은 규칙으로 거른다. 번호 검사 · 없는 판 404 는 한 건 읽기와 같다. 저장소에 닿지 못하면 503 `store_unavailable` — 범위 읽기의 짧은 상한이라 저장소가 멈춰도 약 2초 안에 답한다(화면 쪽 상한 5초보다 짧게) | 200 |
 | `GET /hub-instances?q=&include_deleted=&limit=&offset=` | Hub 동기화 표의 인스턴스 목록(**읽기만**). `X-Actor-User-Id` 필요. `include_deleted` 기본 false(**목록 조건** — `hub_is_deleted='N'` · `hub_status='success'` · 안 사라진 서브모델 줄에 `capa_submodel_type` `AID` 와 `AIMN` 이 둘 다 있음 — 밖은 숨김, true 면 조건을 풀어 다 보임 = 검수용) · limit 1~100 기본 20 · offset 0 이상 · q 는 이름 · AAS id · idShort 에 부분 일치(숫자면 키도). 잘못된 값은 400 `bad_request`. 응답: `{"items":[{"instance_key","name","aas_identifier","aas_id_short","asset_id","platform","updated_at","contains","submodel_count","status","deleted"}],"total","total_not_deleted","limit","offset","sync":{"as_of","stalled","consecutive_failures","last_attempt_at","last_error","newest_hub_updated_at"}}`. 새로 갱신된 것부터. `total` = 조건(include_deleted 면 조건 없이)과 찾기에 맞는 수, `total_not_deleted` = 거르기 전 수(Hub 에서 지워지지 않은 전체 — 찾기 · 조건과 상관없음, 화면 「… 212 건 / 전체 335」 의 뒤 숫자). `asset_id`(첫 셸의 globalAssetId) · `platform`(「ezAAS Hub」 고정) · `contains`(서브모델 표의 capa_submodel_type 모음, 사라진 것 · 빈 값 뺌)는 표에서 유추한 칸이다. `sync.as_of` = hub_sync_state(aas_instance)의 `last_delta_run_at`, `stalled` = 연속 실패 > 0(상태 행이 없으면 둘 다 null) | 200 |
-| `GET /catalog/models?limit=&q=` · `GET /catalog/models/{판 번호}` | 모델 목록(`q` 는 이름 또는 태그 한 칸에 그 글이 든 줄만 · 대소문자 안 가림 · `%` `_` 는 글자 그대로 · 앞뒤 빈칸을 떼고 비면 거르지 않음 · 100자를 넘거나 제어 글자가 있으면 400 · 모델마다 마지막 판 · 성능 · 가장 새 짝 · 서빙 준비 상태, **읽기만**) · 판 번호 하나가 속한 모델의 상세(판 목록 · 짝 목록 · 가장 새 AAS `environment`). `X-Actor-User-Id` 필요 · limit 1~200 기본 100 · 번호는 양의 정수(아니면 400) · 없으면 404 `not_found`. 모델 줄: `ai_model_id · first_version_id · name · task_type · license · description · tags · version_count · latest_version · framework · algorithm · file_extension · program_language · metrics(숫자만) · input_features · output_notes · dataset · pair · serving`. 상세에는 `visibility`(처음 등록한 판의 `details._registry.visibility.value` · `public` · `private` · 없으면 null)가 더 있다. 명판 칸(framework 등)은 마지막 판에 없으면 처음 등록한 판의 값. `metrics` 는 `training_results` 의 숫자 칸과 `HoldoutMetrics`(글자 숫자)에서 건수(rows 등)를 뺀 것. 그 값이 하나도 없으면 명판 `RegressionMetrics` 의 RMSE · MAE · MAPE(「%」 로 적힌 것만) · R2 를 읽고 `metrics_source: "aas"` 를 함께 준다(그 밖에는 null) | 200 |
+| `GET /catalog/models?limit=&q=` · `GET /catalog/models/{판 번호}` | 모델 목록(`q` 는 이름 또는 태그 한 칸에 그 글이 든 줄만 · 대소문자 안 가림 · `%` `_` 는 글자 그대로 · 앞뒤 빈칸을 떼고 비면 거르지 않음 · 100자를 넘거나 제어 글자가 있으면 400 · 모델마다 마지막 판 · 성능 · 가장 새 짝 · 서빙 준비 상태, **읽기만**) · 판 번호 하나가 속한 모델의 상세(판 목록 · 짝 목록 · 가장 새 AAS `environment`). `X-Actor-User-Id` 필요 · limit 1~200 기본 100 · 번호는 양의 정수(아니면 400) · 없으면 404 `not_found`. 모델 줄: `ai_model_id · first_version_id · name · task_type · license · description · tags · version_count · latest_version · framework · algorithm · file_extension · program_language · metrics(숫자만) · input_features · output_notes · dataset · pair · serving`. 상세의 판 목록에는 판마다 `files: {model: {name, size_bytes, sha256} | null, dataset: {name, size_bytes, sha256, format} | null}` 가 있다(`format` = `storage_object.object_type`, 없으면 `other` · 파일 없는 옛 등록은 `dataset: null`). 상세에는 `visibility`(처음 등록한 판의 `details._registry.visibility.value` · `public` · `private` · 없으면 null)가 더 있다. 명판 칸(framework 등)은 마지막 판에 없으면 처음 등록한 판의 값. `metrics` 는 `training_results` 의 숫자 칸과 `HoldoutMetrics`(글자 숫자)에서 건수(rows 등)를 뺀 것. 그 값이 하나도 없으면 명판 `RegressionMetrics` 의 RMSE · MAE · MAPE(「%」 로 적힌 것만) · R2 를 읽고 `metrics_source: "aas"` 를 함께 준다(그 밖에는 null) | 200 |
 | `GET /catalog/counts` | 모델 · 데이터셋 · 짝의 실제 줄 수 `{models, datasets, pairs}`(**읽기만** · limit 와 상관없음). 지운 줄 · 「미정」 자리 데이터셋 · 그 데이터셋에 걸린 짝은 세지 않는다. `X-Actor-User-Id` 필요 | 200 |
 | `GET /catalog/datasets?limit=&q=` · `GET /catalog/datasets/{번호}` | 데이터셋 목록(`q` 는 모델 목록과 같은 찾기 · 대표 판 = 현재 판 또는 마지막 판 · 「미정」 자리 데이터셋은 뺌, **읽기만**) · 상세(판 목록 · 이어진 짝 · AAS `environment`). 칸: `records · columns · file_size_bytes · file_format · labeled · label_classes · target · source · source_license · attribution · contact`(판의 `size_information` · `labeled` · `metadata` · `contact_information` 에서 고른 칸) | 200 |
 | `GET /catalog/pairs?limit=` · `GET /catalog/pairs/{짝 번호}` | 짝(aas_composition) 목록 · 상세(짝 줄 + AAS `environment` + 모델 상세 + 데이터셋 상세). AAS 는 맨 위 한 번만 싣는다. AAS 가 없는 짝은 `environment: null` + `environment_omitted: "missing"`, 상한(`REGISTRY_AASX_MAX_BYTES`)을 넘으면 `"too_large"` | 200 |
 | `GET /hub-instances/{instance_key}/environment?include_deleted=` | 인스턴스 하나의 `aas_shells_json` · `aas_submodels_json` · `aas_concept_desc_json` 을 `{"assetAdministrationShells","submodels","conceptDescriptions"}` 로 묶은 `environment`(**읽기만**). JSON 바이트가 `REGISTRY_AASX_MAX_BYTES` 를 넘으면 `environment: null` + `environment_omitted: "too_large"`(올리기 응답과 같은 꼴). 키가 양의 정수가 아니거나 `include_deleted` 가 true · false 가 아니면 400, 표에 없으면 404 `hub_instance_not_found`. 기본은 목록과 같은 조건 안의 것만 열고, 표에는 있으나 조건 밖(지워짐 · 검증 fail · AID 나 AIMN 없음)이면 404 `hub_instance_not_in_list`. `include_deleted=true` 면 조건 없이 읽힌다(`deleted` 로 알림 — 검수용) | 200 |
 | `POST /aasx-uploads` | 본문 = AASX 그대로(raw). 등록과 같은 검사를 하고 통과하면 저장소에만 올린다(행 없음) | 201 |
-| `POST /model-registrations` | 본문 = 모델 묶음 zip 그대로. 등록 한 번 | 201 |
+| `POST /dataset-uploads` | 본문 = 학습 데이터셋 파일 그대로(꼴은 가리지 않는다 · 상한 `REGISTRY_DATASET_MAX_BYTES`). 행위자 → 상한 413 → 본문 흘려 지문 · 크기 → 꼴 가름 → 저장소 `aas-datasets` 에 `sha256/<지문>` 이 없을 때만 올림 → `storage_object` 한 행(`object_type` = 꼴). 같은 파일을 또 올리면 객체 · 행은 한 벌, 응답은 처음 올린 이름 · 꼴. 응답 `{sha256, size_bytes, file_name, format, storage_object_id}`. 빈 파일 400 `empty` · 저장소 멈춤 503 `store_unavailable` | 201 |
+| `POST /model-registrations` | 본문 = 모델 묶음 zip 그대로. 등록 한 번. 데이터셋 파일 머리글 셋(아래)이 있으면 그 파일을 데이터셋 판에 잇는다 | 201 |
+| `GET /model-registrations/{version_id}/files/{kind}` | 그 판의 파일을 1 MiB 덩어리로 흘려 보낸다. `kind` = `model`(모델 zip) · `dataset`(그 판이 등록 때 묶은 데이터셋 판의 파일), 그 밖이면 400 `bad_request`. 판이 없으면 404 `not_found` · 데이터셋 파일이 없으면 404 `no_dataset_file` · 저장소에 객체가 없으면 404 `file_missing` · 저장소 멈춤 503 `store_unavailable`. **공개 범위**(`download.py` 한 곳): 모델 파일은 그 모델 첫 판의 `details._registry.visibility`, 데이터셋 파일은 첫 판의 `details._registry.dataset_card.visibility`(없으면 모델 값)를 따르고, `private` 이고 요청한 사람이 등록한 사람이 아니면 403 `not_owner` — 공개이거나 값이 없는 옛 등록은 누구나. **로그인이 생기기 전까지 이름뿐인 통제다**(행위자는 스스로 밝힌 머리글 값). 응답 머리글: `Content-Type` · `Content-Length` · `X-Content-Sha256` · `Content-Disposition: attachment; filename="<ASCII 대체>"; filename*=UTF-8''<퍼센트 인코딩>` | 200 |
 | `POST /train-runs/{job_id}/registration` | 학습 번호로 등록 한 번(본문 없음). 엔진에서 AASX · 묶음을 받아 판 · 짝 · 데이터셋을 쓰고, 엔진에 「이 학습 = 그 판」을 잇고, 준비를 부른다(아래 「학습 번호로 등록」). 번호가 양의 정수가 아니면 400 `bad_request` | 새로 만듦 201 · 이미 · 이어서 이음 200 |
 | `POST /model-registrations/{version_id}/prepare` | DE 띄우기 준비를 다시 부른다. DE 가 받으면 그 판의 학습 계약 거울을 지운다(판정 뒤 다시 채움) | 202(DE 응답 그대로) |
 | `POST /model-registrations/{version_id}/train-contract` | 그 판의 학습 계약을 엔진에서 읽어 데이터셋 판 메타에 맞춰 쓴다(아래 「학습 계약 거울」). `X-Actor-User-Id` 필요. 올린 판이 아니면 404 `not_found`. 응답 `{"ai_model_version_id","status","notice"}` | 200 |
@@ -93,6 +99,15 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 |---|---|---|
 | `X-Actor-User-Id` | 예 | 양의 정수. 아니면 400 `bad_actor`. `app_user` 에 없으면 403 `unknown_actor`(본문을 받기 전에 본다) |
 | `X-File-Name` | 아니오 | 정리 뒤 비면 `aas.aasx` |
+
+### 머리글 (`POST /dataset-uploads`)
+
+| 머리글 | 필수 | 규칙 |
+|---|---|---|
+| `X-Actor-User-Id` | 예 | 양의 정수. 아니면 400 `bad_actor`. `app_user` 에 없으면 403 `unknown_actor`(본문을 받기 전에 본다) |
+| `X-File-Name` | 아니오 | URI 인코딩된 UTF-8 · 경로 글자(`/` `\`)와 제어 문자 제거 · 255자까지. 정리 뒤 비면 `dataset.bin`. `storage_object.file_name` 에 남는다 |
+| `Content-Type` | 아니오 | `type/subtype` 꼴이면 그대로 저장소 객체와 행에 적고, 아니면 `application/octet-stream` |
+| `Content-Length` | 아니오 | 있으면 상한을 먼저 본다(넘으면 본문을 읽지 않고 413) |
 
 ### 머리글 (`POST /model-registrations`)
 
@@ -109,6 +124,8 @@ DE 가 202 가 아닌 상태로 답하면 다시 부르기는 그 상태와 DE �
 | `X-Model-Keywords` | 아니오 | `encodeURIComponent(JSON 글 배열)` · 1~10개 · 각 1~30자 · 겹침 없음. 아니면 400 `bad_request`. `ai_model.tags` 에 둔다. 없으면 null |
 | `X-Visibility` | 아니오 | `public` · `private`. 아니면 400 `bad_request`. 판 `details._registry.visibility` 에 `{"value","source":"user","actor","at"}` 로 둔다. **표시만 — 아무것도 막지 않는다.** 없으면 칸을 두지 않는다 |
 | `X-File-Name` | 아니오 | 묶음 파일 이름. 정리 뒤 비면 `model.zip` |
+| `X-Dataset-Sha256` | 아니오 | 학습 데이터셋 파일. `POST /dataset-uploads` 가 준 `sha256`(소문자 hex 64자, 아니면 400 `bad_request`). 있으면 행을 쓰기 전에 저장소 `aas-datasets` 의 객체와 `storage_object` 행이 모두 있는지 보고, 하나라도 없으면 400 `dataset_file_not_uploaded`(저장소 멈춤은 503). 있으면 데이터셋 판 `storage`(`s3://<버킷>/<열쇠>`) · `storage_object_id` 를 적는다. 판 다시 쓰기는 **같은 파일일 때만**(파일 없는 판끼리도 같다 · 파일 없는 옛 판은 파일을 실은 등록이 고치지 않고 새 판 ` (2)` 를 만든다). 없으면 지금과 같다(빈 `storage` · NULL) |
+| `X-Dataset-Detail-Type` · `X-Dataset-Task` | 아니오 | 등록 2단계의 세부 유형 · 데이터셋 적용 과제. 퍼센트 인코딩 UTF-8 · 255자까지. 하나라도 있으면 모델 판 `details._registry.dataset_screen = {detail_type, task}` 에 둔다(없는 쪽은 null). 데이터셋 판 `metadata` 에는 넣지 않는다 |
 
 \* 두 머리글 가운데 **정확히 하나**만 있어야 한다. 둘 다 없거나 둘 다 있거나 sha 꼴이 틀리면 400 `bad_request`(저장소 · Hub · DB 를 부르지 않는다).
 
@@ -220,8 +237,8 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 6. 행을 한 트랜잭션에 쓴다(`db.register_rows`). `URIOfTheProduct` 로 `ai_dataset` 을 찾아(없으면 만들어) 같은 내용 해시에 다섯 jsonb 칸이 모두 같은 판은 행을 쓰지 않고 그대로 쓰고 아니면 새 `dataset_version` 을 더하며, `current_dataset_version_id` 를 이 판으로 옮기고 짝을 그 데이터셋에 건다. (db 층의 미정 데이터셋 길은 남아 있으나 등록은 더는 쓰지 않는다.)
 7. DE 띄우기 준비를 부른다. 실패해도 던지지 않고 응답에 `prepare_error` 로 싣는다.
 
-`dataset_version.storage` 는 늘 빈 값이다 - Registry 는 데이터 파일을 갖지 않는다. 짝(`aas_composition`)이 판이 아니라 데이터셋을 가리키는 코어 표의 한계로, 같은 데이터셋의 다른 판이 뒤에 오면 `current_dataset_version_id` 가 옮겨 간다.
-같은 내용 해시여도 jsonb 칸(`labeled` · `size_information` · `metadata` · `contact_information` · `boundary_conditions`) 하나라도 다르면 새 판을 더하고 앞 판 행은 고치지 않는다 - 앞 판을 가리키는 추론 · 학습 작업이 보던 값이 그대로다. `metadata` 는 학습 계약 열쇠와 `_registry.aas_version_label` 을 빼고 견준다. 같은 해시 · 같은 칸이면 판 행을 쓰지 않는다(학습 계약 사전만 옮겨 적고, 이미 같은 값이면 그것도 쓰지 않는다). 판 이름은 AAS 글 그대로 적는다. 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` … 첫 빈 번호를 붙이고, 그때만 AAS 가 준 원래 이름을 `metadata._registry.aas_version_label` 에 남긴다(판 이름 유일 조건은 코어 표 몫이라 그대로 둔다). 같은 `URIOfTheProduct` 의 등록은 `ai_dataset` 행을 잠가(`FOR UPDATE`) 줄 세워, 같은 이름을 동시에 등록해도 이름이 부딪히지 않는다. 같은 `URIOfTheProduct` 를 처음 동시에 등록하면 `ai_dataset` 이 둘 생길 수 있다(코어 표에 유일 조건이 없다 — 코어팀 몫).
+`dataset_version.storage` 는 데이터셋 파일을 싣지 않은 등록에서는 빈 값이다(`storage_object_id` 는 NULL). 파일을 실은 등록(`X-Dataset-Sha256`)은 새 판에 `s3://<데이터셋 버킷>/sha256/<지문>` 과 `storage_object_id` 를 적는다 — 이미 있는 판 행은 고치지 않는다. 짝(`aas_composition`)이 판이 아니라 데이터셋을 가리키는 코어 표의 한계로, 같은 데이터셋의 다른 판이 뒤에 오면 `current_dataset_version_id` 가 옮겨 간다.
+같은 내용 해시여도 jsonb 칸(`labeled` · `size_information` · `metadata` · `contact_information` · `boundary_conditions`) 하나라도 다르면 새 판을 더하고 앞 판 행은 고치지 않는다 - 앞 판을 가리키는 추론 · 학습 작업이 보던 값이 그대로다. `metadata` 는 학습 계약 열쇠와 `_registry.aas_version_label` 을 빼고 견준다. 세부 유형 · 적용 과제(`dataset_screen`)는 모델 판 `details` 에만 남아 이 판정에 들어가지 않는다. 같은 해시 · 같은 칸이고 파일(`storage_object_id`)도 같으면(둘 다 없음도 같다) 판 행을 쓰지 않는다(학습 계약 사전만 옮겨 적고, 이미 같은 값이면 그것도 쓰지 않는다). 판 이름은 AAS 글 그대로 적는다. 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` … 첫 빈 번호를 붙이고, 그때만 AAS 가 준 원래 이름을 `metadata._registry.aas_version_label` 에 남긴다(판 이름 유일 조건은 코어 표 몫이라 그대로 둔다). 같은 `URIOfTheProduct` 의 등록은 `ai_dataset` 행을 잠가(`FOR UPDATE`) 줄 세워, 같은 이름을 동시에 등록해도 이름이 부딪히지 않는다. 같은 `URIOfTheProduct` 를 처음 동시에 등록하면 `ai_dataset` 이 둘 생길 수 있다(코어 표에 유일 조건이 없다 — 코어팀 몫).
 
 1~4 에서 실패하면 아무것도 올리지 않고 행도 없다. 임시 파일과 받은 AASX 는 언제나 지운다.
 
@@ -274,7 +291,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `registration.hub_instance_not_found` | 404 | 그 키의 허브 인스턴스가 동기화 표에 없다(재시도 불가) |
 | `registration.not_found` | 404 | 읽기: 그 번호의 올린 판이 없다(재시도 불가) |
 | `registration.empty` | 400 | 본문이 비었다 |
-| `registration.too_large` | 413 | 묶음이 `REGISTRY_MODEL_MAX_BYTES`(올리기는 `REGISTRY_AASX_MAX_BYTES`)를 넘었다(선언된 길이 또는 흘리는 중). Hub 에서 받는 AASX 도 `REGISTRY_AASX_MAX_BYTES` 를 넘으면 같은 코드다. 학습 번호로 등록에서는 엔진에서 받는 묶음 · AASX 가 `REGISTRY_MODEL_MAX_BYTES` 를 넘은 경우 |
+| `registration.too_large` | 413 | 묶음이 `REGISTRY_MODEL_MAX_BYTES`(AASX 올리기는 `REGISTRY_AASX_MAX_BYTES`, 데이터셋 올리기는 `REGISTRY_DATASET_MAX_BYTES`)를 넘었다(선언된 길이 또는 흘리는 중). Hub 에서 받는 AASX 도 `REGISTRY_AASX_MAX_BYTES` 를 넘으면 같은 코드다. 학습 번호로 등록에서는 엔진에서 받는 묶음 · AASX 가 `REGISTRY_MODEL_MAX_BYTES` 를 넘은 경우 |
 | `registration.store_unavailable` | 503 | 객체 저장소에 닿지 못했다(재시도 가능) |
 | `registration.de_unreachable` | 503 | 다시 부르기에서 DE 에 닿지 못했다(재시도 가능). 등록에서는 `prepare_error.code` 로만 나온다. 학습 번호로 등록에서는 엔진 받기 · 잇기에 닿지 못했거나 엔진이 503(`engine.storage_unavailable` · `engine.db_unavailable`)로 답한 경우도 이 낱말이다 |
 | `registration.de_rejected` | DE 상태 | DE 가 202 가 아니라고 답했다. 다시 부르기는 DE 본문을 그대로 돌려주고, 등록에서는 `prepare_error.code` 로만 나온다. 학습 번호로 등록에서는 위 표에 없는 엔진 실패를 502 로 옮긴 것이다(재시도 불가) |
@@ -292,6 +309,11 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `registration.nameplate_ambiguous` | 422 | 같은 단계(semanticId 또는 idShort)에서 명판 서브모델이 둘 이상이다 |
 | `registration.product_uri_missing` | 422 | 명판에 URIOfTheProduct 값이 없다 |
 | `registration.dataset_missing` | 422 | 쓸 수 있는 AIDataset 서브모델이 없다(메시지에 알림 낱말). 짝에는 정해진 데이터셋이 있어야 한다. 재시도 불가 |
+| `registration.dataset_file_not_uploaded` | 400 | `X-Dataset-Sha256` 의 파일이 저장소에 없거나 `storage_object` 행이 없다. 먼저 `POST /dataset-uploads` 로 올린다(`dataset_missing` 과 다른 뜻 — 그쪽은 AAS 에 AIDataset 서브모델이 없다) |
+| `registration.no_dataset_file` | 404 | 내려받기: 그 판이 묶인 데이터셋 판에 파일이 없다(파일을 싣지 않은 옛 등록) |
+| `registration.file_missing` | 404 | 내려받기: 행은 있으나 저장소에 객체가 없거나 우리 버킷이 아니다 |
+| `registration.not_owner` | 403 | 내려받기: 비공개 파일을 등록한 사람이 아닌 사람이 받으려 했다(데이터셋 글 저장 · 어긋남 고치기에서도 같은 코드) |
+| `registration.dataset_store_not_wired` | 500 | 데이터셋 저장소가 연결돼 있지 않다(서비스 엮기 오류 — 시험 · 개발 때만) |
 | `registration.aasx_not_uploaded` | 404 | `X-Aasx-Sha256` 의 AASX 가 저장소에 없다. 먼저 올린다(재시도 불가) |
 | `registration.aas_already_registered` | 409 | 같은 AAS 의 같은 판(셸 id · version_label)이 이미 등록돼 있다. AAS 판을 올려 다시 등록한다 |
 | `registration.unknown_actor` | 403 | 등록하는 사용자가 app_user 에 없다. 등록은 이 검사를 저장소에 올리기 전에 한다 |

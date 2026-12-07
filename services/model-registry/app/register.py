@@ -74,6 +74,7 @@ class Deps:
     write_dataset_card: Callable[[int, dict, int], int] | None = None
     # 학습 데이터셋 파일(0221): 데이터셋 버킷 저장소(exists · upload · stat · open_stream) — 없으면 올리기 · 내려받기 길이 닫힌다
     dataset_store: Any = None
+    download_target: Callable[[int, str], dict | None] | None = None  # db_dataset_file.read_download_target(db_url, 판 번호, 종류) → {first_details, object} | None
     find_dataset_object: Callable[[str, str], int | None] | None = None  # db_dataset_file.find_dataset_object(db_url, 버킷, 열쇠) → storage_object_id | None
     write_dataset_object: Callable[[Any, str, int], dict] | None = None  # db_dataset_file.upsert_dataset_object(db_url, ObjectRef, 꼴, 행위자) → {storage_object_id, file_name, object_type, size_bytes}
 

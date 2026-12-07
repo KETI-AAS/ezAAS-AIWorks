@@ -37,9 +37,17 @@ LEFT JOIN LATERAL (SELECT s.* FROM serving_spec s WHERE s.ai_model_version_id = 
                    ORDER BY s.serving_spec_id DESC LIMIT 1) ss ON true
 WHERE m.deleted_at IS NULL
 """
+# 판마다 모델 파일 · 묶인 데이터셋 파일(0221). 파일이 없는 판(옛 등록 · 학습으로 늘어난 판)은 LEFT JOIN 이라 칸이 비고, 데이터셋 판은 글로 견준다(_DATASET_CARD 와 같은 꼴).
 _VERSIONS = """
-SELECT ai_model_version_id, version, created_at, training_results, details, kind_of_learning
-FROM model_version WHERE ai_model_id = %s ORDER BY ai_model_version_id DESC
+SELECT v.ai_model_version_id, v.version, v.created_at, v.training_results, v.details, v.kind_of_learning,
+       mo.file_name AS model_file_name, mo.size_bytes AS model_file_size, mo.content_hash AS model_file_sha256,
+       dso.file_name AS dataset_file_name, dso.size_bytes AS dataset_file_size, dso.content_hash AS dataset_file_sha256,
+       dso.object_type AS dataset_file_format
+FROM model_version v
+LEFT JOIN storage_object mo ON mo.storage_object_id = v.storage_object_id
+LEFT JOIN dataset_version dv ON dv.aid_version_id::text = v.details -> '_registry' ->> 'dataset_version_id'
+LEFT JOIN storage_object dso ON dso.storage_object_id = dv.storage_object_id
+WHERE v.ai_model_id = %s ORDER BY v.ai_model_version_id DESC
 """
 # 모델 · 데이터셋 상세가 붙이는 짝 목록(AAS 는 있으면). aas_json 은 가장 새 것 하나만 따로 읽는다.
 _PAIRS_OF = """
