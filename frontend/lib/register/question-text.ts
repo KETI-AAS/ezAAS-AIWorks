@@ -3,6 +3,7 @@
 import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
 import { parseOutputNames } from "@/lib/register/inference-fields"
 import type { GroupBand, GroupId, QuestionId } from "@/lib/register/question-flow"
+import type { FieldId } from "@/lib/register/step2-fields"
 
 export const STEP2_HEAD = {
   title: "정보 입력 — 모델을 돌릴 계약서를 만듭니다",
@@ -91,6 +92,33 @@ export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
   D1: "데이터셋 파일",
   D2: "데이터 꼴",
   D4: "데이터셋 소개",
+}
+
+/** 칸 하나의 글(카드 0225). 칸 목록(step2-fields)의 text · textarea · select · keywords 칸마다 한 줄 — custom 칸(파일 · 추론 · 잠긴 값)의 글은 그리는 쪽에 둔다.
+ *  label 칸 이름 · placeholder 비었을 때 보이는 글 · help 칸 아래 설명 · rule 저장 상한 한 줄(상한을 넘으면 같은 자리에 까닭이 나온다). */
+export type FieldText = { label: string; placeholder?: string; help?: string; rule?: string }
+
+export const FIELD_TEXT: Partial<Record<FieldId, FieldText>> = {
+  title: { label: "제목", placeholder: "모델 제목을 입력해 주세요", help: "등록한 모델의 이름입니다 — 모델 목록과 상세에 보입니다." },
+  task: {
+    label: "적용 과제",
+    placeholder: "과제 선택",
+    help: "이 모델이 하는 일의 갈래입니다 — 목록 · 찾기에 쓰입니다. 추론 칸의 「문제 종류」 와는 따로 정합니다.",
+  },
+  license: { label: "공개 범위", help: "저장해 모델 상세에 보입니다 — 내려받기에만 적용됩니다." },
+  summary: { label: "개요", placeholder: "모델의 목적과 활용 방식을 설명해 주세요", rule: "500자까지 저장합니다 — 모델 상세에 그대로 보입니다." },
+  keywords: { label: "키워드", help: "입력하거나 기존 키워드를 눌러 모델에 추가해 주세요.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
+  dsDetailType: { label: "세부 유형", placeholder: "세부 유형 선택", help: "카테고리에 맞는 데이터의 구체적인 성격을 선택해 주세요." },
+  dsTitle: { label: "제목", placeholder: "데이터셋 제목을 입력해 주세요", help: "AAS 에 데이터셋 이름이 없을 때만 이 제목이 새 데이터셋의 이름이 됩니다." },
+  dsTask: { label: "적용 과제", placeholder: "과제 선택", help: "이 데이터셋이 쓰이는 일의 갈래입니다 — 등록 때 서버에 저장됩니다." },
+  dsLicense: { label: "공개 범위", help: "누가 볼 수 있는지를 고르는 칸입니다 — 저장되고, 데이터셋 파일 내려받기에만 적용됩니다." },
+  dsSummary: {
+    label: "개요",
+    placeholder: "데이터셋의 내용과 활용 목적을 설명해 주세요",
+    help: "데이터셋이 무엇이고 어디에 쓰는지 적는 칸입니다 — 이 데이터셋을 처음 등록한 사람의 개요가 상세에 보입니다.",
+    rule: "500자까지 저장합니다.",
+  },
+  dsKeywords: { label: "키워드", help: "단어를 입력하거나 기존 키워드를 선택해 주세요.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
 }
 
 /** 칸 설명이 쓰는 안내 글(한 곳). */

@@ -1,7 +1,7 @@
-// 등록 2 단계 물음마다 「채워졌나」(다음으로 갈 수 있나). React 없음(카드 0225). register-workflow 안의 식을 그대로 꺼냈다(C1).
+// 등록 2 단계 물음마다 「채워졌나」(다음으로 갈 수 있나). React 없음(카드 0225). 식은 C1 에서 register-workflow 에서 그대로 꺼내 시험으로 고정했고, C2 에서 칸 목록이 판정한다.
 import type { DatasetForm, ModelForm } from "@/components/register/step2/form-options"
 import type { Ready } from "@/lib/register/question-flow"
-import { keywordsGap, summaryGap } from "@/lib/register/model-card"
+import { readyOf } from "@/lib/register/step2-fields"
 
 export type ReadyValues = {
   model: ModelForm
@@ -14,20 +14,11 @@ export type ReadyValues = {
   inference: { A2: boolean; A3: boolean; A4: boolean }
 }
 
+/** 물음마다 채워졌나. 판정은 칸 목록(step2-fields)이 한다 — 여기는 화면이 계산한 값을 목록의 말로 옮길 뿐이다. */
 export function step2Ready(v: ReadyValues): Ready {
-  const { model, dataset } = v
-  return {
-    A1: true,
-    A2: v.inference.A2,
-    A3: v.inference.A3,
-    A4: v.inference.A4,
-    M1: v.modelArtifactReady,
-    M2: true, // 선택 물음 — 비어 있어도 된다(넘기기 · 다음)
-    M3: Boolean(model.title.trim() && model.task),
-    M4: Boolean(model.license && model.summary.trim() && model.keywords.trim() && !summaryGap(model.summary) && !keywordsGap(model.keywords)),
-    D1: v.datasetFileOk, // 학습 데이터셋 파일은 필수(사람 결정 12-07)
-    D2: Boolean(dataset.detailType),
-    D3: true, // 0222 가 켠다(지금은 question-flow 에서 꺼져 있다)
-    D4: Boolean(dataset.title.trim() && dataset.task && dataset.visibility && dataset.summary.trim() && dataset.keywords.trim() && !summaryGap(dataset.summary) && !keywordsGap(dataset.keywords)),
-  }
+  return readyOf({
+    model: v.model,
+    dataset: v.dataset,
+    filled: { inferA2: v.inference.A2, inferA3: v.inference.A3, inferA4: v.inference.A4, modelArtifact: v.modelArtifactReady, datasetFile: v.datasetFileOk },
+  })
 }

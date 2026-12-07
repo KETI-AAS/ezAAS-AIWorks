@@ -3,7 +3,9 @@
 import { inferenceFieldsGap, type InferenceCheck } from "@/lib/aas/ai-submodel"
 import type { AasxSource, RegisterInput } from "@/lib/register/client"
 import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
-import { keywordsGap, summaryGap, type ModelCardForm } from "@/lib/register/model-card"
+import { keywordsGap, summaryGap } from "@/lib/register/model-card"
+import type { SlotValues } from "@/lib/register/request-slots"
+import type { FieldId } from "@/lib/register/step2-fields"
 
 // 모델 묶음(.zip)을 받을 수 있는 옛 「모델 자산 유형」. 그 밖의 유형(가중치 · 체크포인트 · 런타임 · 컨테이너 · 외부 참조)은 진짜 길이 못 받는다.
 export const ZIP_ASSET_TYPES = ["package", "adapter", "graph"] as const
@@ -34,6 +36,8 @@ export type GateInput = {
   keywords?: string
   // 고른 학습 데이터셋 파일 이름(필수). null · 빈 글이면 막는다(0221 · 0224 가 필수 형으로 좁힘)
   datasetFileName: string | null
+  // 켜진 2 단계 칸(칸 목록 step2-fields 의 enabledFieldIds). 끈 칸의 저장 상한은 보지 않는다 — 없으면 모든 칸이 켜진 것으로 본다(옛 부름과 같다)
+  fields?: ReadonlySet<FieldId>
 }
 
 export const DATASET_FILE_REASON = "학습 데이터셋 파일을 올려야 등록할 수 있습니다."
@@ -55,7 +59,8 @@ export function registerGate(i: GateInput): Gate {
   }
   if (!i.fileName || !i.fileName.toLowerCase().endsWith(".zip")) return { ok: false, reason: "모델 파일은 .zip 만 등록할 수 있습니다." }
   if (!i.title.trim() || !i.task) return { ok: false, reason: "모델 제목과 적용 과제가 있어야 등록할 수 있습니다." }
-  const gap = summaryGap(i.summary ?? "") ?? keywordsGap(i.keywords ?? "") ?? inferenceFieldsGap(i.inference)
+  const on = (id: FieldId) => !i.fields || i.fields.has(id)
+  const gap = (on("summary") ? summaryGap(i.summary ?? "") : null) ?? (on("keywords") ? keywordsGap(i.keywords ?? "") : null) ?? inferenceFieldsGap(i.inference)
   if (gap) return { ok: false, reason: gap }
   if (!i.datasetFileName?.trim()) return { ok: false, reason: DATASET_FILE_REASON }
   return { ok: true }
@@ -63,8 +68,8 @@ export function registerGate(i: GateInput): Gate {
 
 // 옛 칸의 값 → 진짜 요청 몸통.
 // AASX 출처는 허브 인스턴스 키(hubInstanceKey) 하나뿐.
-// datasetTitle 은 2단계 데이터셋 제목 — AAS 에 데이터셋 이름이 없을 때만 서비스가 저장 이름으로 쓴다(0172 ①).
-// datasetSha256 · datasetDetailType · datasetTask(0221): 올린 데이터셋 파일의 지문과 2단계 세부 유형 · 적용 과제 — 있으면 그대로 넘긴다.
+// slots: 2 단계 칸 중 서버로 가는 것의 글(칸 목록 step2-fields 의 slotValues — 끈 칸은 없다). 머리글이 되는 길은 request-slots.ts.
+// datasetSha256(0221): 올린 데이터셋 파일의 지문 — 있으면 그대로 넘긴다.
 export function toRegisterInput(
   i: AasxSource & {
     title: string
@@ -72,21 +77,15 @@ export function toRegisterInput(
     pythonVersion: string
     bundle: File
     inferenceFields: InferenceFieldsBody
-    datasetTitle?: string
-    modelCard?: ModelCardForm
+    slots?: SlotValues
     datasetSha256?: string
-    datasetDetailType?: string
-    datasetTask?: string
   },
 ): RegisterInput {
   const common = { modelName: i.title, taskType: i.task, pythonVersion: i.pythonVersion, bundle: i.bundle, inferenceFields: i.inferenceFields }
   return {
     ...common,
     hubInstanceKey: i.hubInstanceKey,
-    ...(i.datasetTitle?.trim() ? { datasetTitle: i.datasetTitle } : {}),
-    ...(i.modelCard ? { modelCard: i.modelCard } : {}),
+    ...(i.slots && Object.keys(i.slots).length ? { slots: i.slots } : {}),
     ...(i.datasetSha256 ? { datasetSha256: i.datasetSha256 } : {}),
-    ...(i.datasetDetailType?.trim() ? { datasetDetailType: i.datasetDetailType } : {}),
-    ...(i.datasetTask?.trim() ? { datasetTask: i.datasetTask } : {}),
   }
 }

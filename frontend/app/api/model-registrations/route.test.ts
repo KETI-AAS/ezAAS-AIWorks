@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
+import { REQUEST_SLOTS } from "@/lib/register/request-slots"
+
 import { GET, POST } from "./route"
 
 const fetchMock = vi.fn()
@@ -49,6 +51,15 @@ test("브라우저의 X-Actor-User-Id 를 버리고 서버값을 붙이며 허�
   expect(h.get("x-dataset-title")).toBe("%EB%B2%A0%EC%96%B4%EB%A7%81")
   expect(h.get("cookie")).toBeNull()
   expect(init.duplex).toBe("half")
+})
+
+test("2 단계 칸이 싣는 머리글은 요청 자리 표(request-slots)에서 나온 것 전부 서비스로 넘긴다(0225)", async () => {
+  fetchMock.mockResolvedValue(Response.json({ ai_model_id: 1 }, { status: 201 }))
+  const sent = Object.fromEntries(Object.values(REQUEST_SLOTS).map((s) => [s.header, "v"]))
+  await POST(new Request("http://x/api/model-registrations", { method: "POST", headers: { ...sent, "X-Dataset-Sha256": "ab".repeat(32) }, body: "abc" }))
+  const h = fetchMock.mock.calls[0][1].headers as Headers
+  for (const s of Object.values(REQUEST_SLOTS)) expect(h.get(s.header.toLowerCase()), s.header).toBe("v")
+  expect(h.get("x-dataset-sha256")).toBe("ab".repeat(32))
 })
 
 test("서비스의 상태와 본문을 그대로 돌려준다", async () => {

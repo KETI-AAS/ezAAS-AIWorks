@@ -61,7 +61,7 @@ describe("모델 개요 · 키워드 · 공개 범위 머리글", () => {
       problem: { value: "regression", source: "aas" as const },
       class_values: { value: [], source: "screen" as const },
     }
-    await registerModel(toRegisterInput({ hubInstanceKey: "501", title: "이름", task: "Regression", pythonVersion: "", bundle, inferenceFields, modelCard: card }))
+    await registerModel(toRegisterInput({ hubInstanceKey: "501", title: "이름", task: "Regression", pythonVersion: "", bundle, inferenceFields, slots: { modelSummary: card.summary, modelKeywords: card.keywords, modelVisibility: card.visibility } }))
     expect(calls[0].headers).toMatchObject(modelCardHeaders(card))
     expect(calls[0].body).toBe(bundle)
   })
