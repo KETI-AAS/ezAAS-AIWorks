@@ -9,6 +9,8 @@
 // 세 번째 인자 regress 를 주면 추론 화면 시험(inference-steps · inference-regression · wire-jobs-screens)용으로 판 둘을 더 준다 — 이름 · 칸 이름은 지어낸 한글이다:
 //   회귀 판(판 23 · 짝 34, `/models/reg-23/deploy`) · 분류 판정 판(판 24 · 짝 35, `/models/reg-24/deploy`, 문제 종류 binary_classification).
 //   node e2e/fixtures/fake-engine.mjs 3177 regress
+// 세 번째 인자 trainds 를 주면 등록 행에 training_dataset(0245)을 싣는다 — 판 2 = linked(AI-Ready 번호 91) · 판 22 = column_mismatch(데이터셋에 없는 A1523 · 모델에 없는 LOT_ID) · 판 23(짝 34) = not_linked(target_unknown).
+//   node e2e/fixtures/fake-engine.mjs 3158 trainds
 // 읽기 길(GET /catalog/models · /catalog/models/{판})도 받는다 — 모델 11 하나에 버전 둘(첫 버전 2 · 둘째 버전 22) + 학습 1단계 카드용 둘째 줄(목록에만). 어느 판 번호로 읽어도 같은 모델의 상세다(실제 서비스와 같다).
 import http from "node:http"
 
@@ -19,6 +21,7 @@ const port = Number(process.argv[2] ?? 3158)
 const LIST = process.argv[3] === "list"
 const LOOK = process.argv[3] === "look" || LIST
 const REGRESS = process.argv[3] === "regress"
+const TRAINDS = process.argv[3] === "trainds"
 // 회귀 판(판 23): 입력 다섯(단위 없음 · 학습 범위 있음) · 출력 `load_ratio` 하나(정답 열 이름과 같다) · 줄마다 객체.
 const REGRESS_SPEC = {
   ai_model_version_id: 23,
@@ -60,8 +63,9 @@ const REGISTRATIONS = LOOK
       { ...row(22, 33, "설비 전력 회귀 모델"), ai_model_id: 12, task_type: "Regression", dataset: { ...dataset, ai_dataset_id: 6, name: "설비 전력 기록" } },
     ]
   : [
-      row(2, 3, "e2e 학습 모델"),
-      row(22, 33, "e2e 등록 모델"),
+      { ...row(2, 3, "e2e 학습 모델"), ...(TRAINDS ? { training_dataset: { state: "linked", ai_ready_dataset_id: 91 } } : {}) },
+      { ...row(22, 33, "e2e 등록 모델"), ...(TRAINDS ? { training_dataset: { state: "column_mismatch", missing: ["A1523"], extra: ["LOT_ID"] } } : {}) },
+      ...(TRAINDS ? [{ ...row(23, 34, "e2e 이어지지 않은 모델"), training_dataset: { state: "not_linked", reason: "target_unknown" } }] : []),
       ...(REGRESS
         ? [
             { ...row(23, 34, "설비 부하율 회귀 모델"), ai_model_id: 13, task_type: "Regression", dataset: { ...dataset, ai_dataset_id: 7, name: "설비 부하 기록" } },

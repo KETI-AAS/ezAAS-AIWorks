@@ -9,6 +9,7 @@ import { useTrainPreselect } from "@/hooks/use-train-preselect"
 import { useTrainSubmit } from "@/hooks/use-train-submit"
 import type { TrainAlgorithmList } from "@/lib/de/client"
 import { blockedReason, type Blocked } from "@/lib/training/blocked-reason"
+import { withRegistrationReason } from "@/lib/training/empty-dataset-text"
 import { EMPTY_FORM, formFromContract } from "@/lib/training/form-defaults"
 import type { TrainForm } from "@/lib/training/request-body"
 import { datasetNameText } from "@/lib/registry/dataset-name"
@@ -54,7 +55,9 @@ export function TrainWorkbench({
   const versionId = models.rows?.find((m) => String(m.composition) === form.composition)?.versionId ?? null
   const modelRow = models.rows?.find((m) => String(m.composition) === form.composition)
   const modelName = modelRow ? `${modelRow.name} · ${modelRow.versionLabel ?? "버전 이름 없음"}` : "고르지 않음"
-  const { algos, datasets } = useTrainLists(versionId)
+  const { algos, datasets: listed } = useTrainLists(versionId)
+  // 목록이 비었을 때의 까닭은 등록 행이 안다 — 칸 · 꺼진 까닭이 같은 글을 쓴다.
+  const datasets = useMemo(() => withRegistrationReason(listed, modelRow?.trainingDataset, versionId), [listed, modelRow, versionId])
   const list = useMemo<TrainAlgorithmList>(() => (algos.kind === "ok" ? algos.list : { algorithms: [] }), [algos])
   const contract = useTrainContract(versionId)
   // 다른 판의 계약이 한 번 남아 있어도 잠그지 않는다.
@@ -115,7 +118,7 @@ export function TrainWorkbench({
   }
   const datasetName = datasets.kind === "list" ? (datasets.items.find((d) => String(d.ai_ready_dataset_id) === form.dataset)?.name ?? null) : null
   const algosReady = algos.kind === "ok"
-  const blocked = blockedReason({ busy, algos, modelBlock: modelBlockReason(models), modelsReachable: models.rows !== null, versionId, contract, datasets })
+  const blocked = blockedReason({ busy, algos, modelBlock: modelBlockReason(models), modelsReachable: models.rows !== null, versionId, contract, datasets, trainingDataset: modelRow?.trainingDataset ?? null })
 
   // 모델 판을 고르기 전에는 1 단계에 머문다(9월 stepper 와 같다).
   const goToStep = (n: number) => {

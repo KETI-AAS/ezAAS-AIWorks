@@ -71,3 +71,29 @@ test("0161: 행의 AASX 출처 셋을 읽어 주고, 옛 행 · 이상한 값은
   const odd = await getRegistration(7)
   expect(odd.kind === "ok" && odd.item).toMatchObject({ aasx_source: null, aasx_sha256: null, hub_attachments: null })
 })
+
+test("0245: 행의 training_dataset 을 읽어 주고, 옛 행은 칸 없음 · 모르는 꼴은 null 이며 행 전체를 거절하지 않는다", async () => {
+  vi.stubEnv("REGISTRY_MODEL_REGISTRY_URL", "http://reg.test")
+  const f = vi.fn()
+  vi.stubGlobal("fetch", f)
+
+  f.mockReturnValueOnce(json(200, { ...row(5), training_dataset: { state: "column_mismatch", missing: ["A"], extra: ["B", 3] } }))
+  const mm = await getRegistration(5)
+  expect(mm.kind === "ok" && mm.item.training_dataset).toEqual({ state: "column_mismatch", missing: ["A"], extra: ["B"] })
+
+  f.mockReturnValueOnce(json(200, { ...row(6), training_dataset: { state: "linked", ai_ready_dataset_id: 9 } }))
+  const lk = await getRegistration(6)
+  expect(lk.kind === "ok" && lk.item.training_dataset).toEqual({ state: "linked", ai_ready_dataset_id: 9 })
+
+  f.mockReturnValueOnce(json(200, row(7))) // 옛 행: 칸이 없다
+  const old = await getRegistration(7)
+  expect(old.kind === "ok" && "training_dataset" in old.item).toBe(false)
+
+  f.mockReturnValueOnce(json(200, { ...row(8), training_dataset: { state: "from_the_future" } }))
+  const odd = await getRegistration(8)
+  expect(odd.kind === "ok" && odd.item.training_dataset).toBeNull()
+
+  f.mockReturnValueOnce(json(200, { items: [{ ...row(9), training_dataset: null }, { ...row(10), training_dataset: "garbled" }] }))
+  const list = await listRegistrations()
+  expect(list.kind === "ok" && list.items.map((i) => i.training_dataset)).toEqual([null, null])
+})

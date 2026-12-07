@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest"
+
+import { NOT_LINKED_REASON_TEXT, parseTrainingDataset, trainingDatasetLine } from "./training-dataset-line"
+
+const line = (v: unknown, versionId = 7) => trainingDatasetLine(parseTrainingDataset(v), versionId)
+
+describe("training_dataset 읽기", () => {
+  it.each([[null], [undefined], ["linked"], [3], [[]], [{}], [{ state: "mystery" }], [{ state: 5 }]])("%j 는 줄 없음(null)", (v) => {
+    expect(parseTrainingDataset(v)).toBeNull()
+    expect(line(v)).toBeNull()
+  })
+
+  it("linked 는 번호가 있으면 담고, 깨진 번호는 버린다", () => {
+    expect(parseTrainingDataset({ state: "linked", legacy_dataset_id: 1, ai_ready_dataset_id: 9 })).toEqual({ state: "linked", ai_ready_dataset_id: 9 })
+    expect(parseTrainingDataset({ state: "linked", ai_ready_dataset_id: "9" })).toEqual({ state: "linked" })
+  })
+
+  it("column_mismatch 는 문자열 아닌 값 · 빈 이름을 버린다. 배열이 아니면 빈 목록", () => {
+    expect(parseTrainingDataset({ state: "column_mismatch", missing: ["a", 3, "", null], extra: "x" })).toEqual({ state: "column_mismatch", missing: ["a"], extra: [] })
+  })
+
+  it("not_linked 의 까닭이 문자열이 아니면 빈 낱말", () => {
+    expect(parseTrainingDataset({ state: "not_linked", reason: 4 })).toEqual({ state: "not_linked", reason: "" })
+  })
+})
+
+describe("학습 데이터셋 한 줄", () => {
+  it("이어짐", () => {
+    expect(line({ state: "linked", ai_ready_dataset_id: 1 })).toBe("학습 데이터셋으로 이어짐 — 학습 1단계에서 이 데이터셋을 고를 수 있습니다.")
+  })
+
+  it("열 어긋남: 데이터셋에 없는 모델 열과 모델에 없는 파일 열을 이름과 함께 낸다", () => {
+    expect(line({ state: "column_mismatch", missing: ["A1523"], extra: ["LOT_ID"] })).toBe(
+      "데이터셋 열이 모델 입력 · 타깃과 다릅니다 — 다른 칸: A1523(데이터셋에 없음) · LOT_ID(모델에 없음). 학습 데이터셋으로 잇지 않았습니다.",
+    )
+    expect(line({ state: "column_mismatch", missing: [], extra: ["x"] })).toContain("x(모델에 없음)")
+  })
+
+  it("열 어긋남인데 이름이 하나도 없으면 「다른 칸」 을 쓰지 않는다", () => {
+    expect(line({ state: "column_mismatch", missing: [], extra: [] })).toBe("데이터셋 열이 모델 입력 · 타깃과 다릅니다. 학습 데이터셋으로 잇지 않았습니다.")
+  })
+
+  it("긴 목록은 여덟 개까지 보이고 「외 n개」", () => {
+    const missing = Array.from({ length: 12 }, (_, i) => `c${i}`)
+    const got = line({ state: "column_mismatch", missing, extra: ["z1", "z2"] })!
+    expect(got).toContain("c7(데이터셋에 없음)")
+    expect(got).not.toContain("c8")
+    expect(got).not.toContain("z1")
+    expect(got).toContain("외 6개")
+  })
+
+  it("정확히 여덟 개면 「외」 가 없다", () => {
+    const got = line({ state: "column_mismatch", missing: Array.from({ length: 8 }, (_, i) => `c${i}`), extra: [] })!
+    expect(got).toContain("c7")
+    expect(got).not.toContain("외 ")
+  })
+
+  it.each(Object.entries(NOT_LINKED_REASON_TEXT))("이어지지 않음 %s: 우리말 까닭 + 잇지 않았다는 말", (reason, part) => {
+    const got = line({ state: "not_linked", reason })!
+    expect(got).toBe(`${part} 학습 데이터셋으로 잇지 않았습니다.`)
+    expect(got).not.toContain(reason)
+    expect(got.replace("CSV", "")).not.toMatch(/[A-Za-z]/) // 파일 형식 이름 CSV 만 영어로 남는다
+  })
+
+  it("까닭 낱말을 모르면(not_wired · 새 낱말 · 프로토타입 열쇠 포함) 일반 문장, 낱말은 화면에 안 나간다", () => {
+    for (const reason of ["not_wired", "decide_failed", "brand_new_reason", "", "constructor", "__proto__"]) {
+      expect(line({ state: "not_linked", reason })).toBe("학습 데이터셋으로 잇지 않았습니다.")
+    }
+  })
+
+  it("이어 붙이기 실패: 등록은 끝났다 + 관리자에게 모델 버전 번호", () => {
+    expect(line({ state: "link_failed" }, 41)).toBe("학습 데이터셋으로 잇지 못했습니다 — 등록은 끝났습니다. 관리자에게 모델 버전 번호 41 을 알려 주세요.")
+  })
+})
