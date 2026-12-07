@@ -31,7 +31,6 @@ const FORM: TrainForm = {
   ratioValid: "0.1",
   ratioTest: "0.2",
   seed: "42",
-  gpus: "0",
   validationOn: true,
   metric: "f1",
   threshold: "0.4",
@@ -50,7 +49,6 @@ it("칸이 엔진 본문 이름 · 형 그대로 본문이 되고, 문턱 끔이
       target_name: "label",
       problem_type: "binary_classification",
       split: { method: "random", train_ratio: 0.7, valid_ratio: 0.1, test_ratio: 0.2, random_seed: 42 },
-      requested_gpus: 0,
       validation: { metric: "f1", threshold: 0.4 },
     },
   })
@@ -84,6 +82,13 @@ it("막는 꼴마다 칸 이름이 붙은 문구를 낸다", () => {
   const unknown = buildTrainRunBody(FORM, LOCKED, null)
   expect(unknown.ok).toBe(false)
   if (!unknown.ok) expect(unknown.errors).toEqual([{ field: "metric", message: "평가 지표 목록을 불러오지 못해 합격 임계값을 적을 수 없습니다." }])
+})
+
+it("그래픽 카드 수는 본문에 싣지 않고, 난수 시드 오류 글은 화면 이름으로 시작한다", () => {
+  const r = buildTrainRunBody(FORM, LOCKED, METRICS)
+  expect(r.ok && Object.keys(r.body)).not.toContain("requested_gpus")
+  const bad = buildTrainRunBody({ ...FORM, seed: "1.5" }, LOCKED, METRICS)
+  expect(bad.ok === false && bad.errors).toEqual([{ field: "seed", message: "난수 시드 (Random seed)는 정수로 적거나 비우세요." }])
 })
 
 it("계약이 없거나 학습할 수 없는 판이면 본문이 없다", () => {

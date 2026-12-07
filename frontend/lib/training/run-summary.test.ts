@@ -11,13 +11,14 @@ describe("6단계 계산", () => {
     expect(validMissing({ ...EMPTY_FORM, threshold: "  ", ratioValid: "0" })).toBe(false)
   })
 
-  it("요약은 강도 · 몫 · 문턱 세 줄", () => {
+  it("요약은 횟수 · 몫 · 문턱 세 줄 — 횟수는 칸에 적힌 값 그대로", () => {
     const f = { ...EMPTY_FORM, params: { iterations: "800" } }
-    expect(summaryLines(f, "quick", "catboost", "iterations")).toEqual(["하이퍼파라미터 기본값 (Default)", "학습 70 / 검증 10 / 테스트 20 %", "합격 임계값 없음 — 숫자만 냅니다"])
-    expect(summaryLines({ ...f, threshold: "0.5" }, "precise", "catboost", "iterations")).toEqual([
-      "하이퍼파라미터 직접 설정 (Custom) · 반복 횟수 (Iterations) 800 회",
+    expect(summaryLines(f, "catboost", 0)).toEqual(["반복 횟수 (Iterations) 800 회", "학습 70 / 검증 10 / 테스트 20 %", "합격 임계값 없음 — 숫자만 냅니다"])
+    expect(summaryLines({ ...f, threshold: "0.5" }, "catboost", 2)).toEqual([
+      "반복 횟수 (Iterations) 800 회 · 세부 설정 2개 바꿈",
       "학습 70 / 검증 10 / 테스트 20 %",
       "합격 임계값 0.5",
     ])
+    expect(summaryLines(EMPTY_FORM, "xgboost", 0)[0]).toBe("트리 개수 (Estimators) 비어 있음")
   })
 })

@@ -15,7 +15,6 @@ export type TrainForm = {
   ratioValid: string
   ratioTest: string
   seed: string
-  gpus: string
   validationOn: boolean
   metric: string
   threshold: string
@@ -84,7 +83,7 @@ function checkSplitExtras(form: TrainForm, errors: FieldError[]): number | null 
   }
   const seedText = form.seed.trim()
   const seed = seedText === "" ? null : intOf(seedText)
-  if (seedText !== "" && seed === null) errors.push({ field: "seed", message: "seed 는 정수로 적거나 비우세요." })
+  if (seedText !== "" && seed === null) errors.push({ field: "seed", message: "난수 시드 (Random seed)는 정수로 적거나 비우세요." })
   return seed
 }
 
@@ -99,8 +98,6 @@ export function buildTrainRunBody(form: TrainForm, locked: LockedContract | null
   const hyperparameters = checkParams(form, locked, errors)
   const [tr, va, te] = checkRatios(form, errors)
   const seed = checkSplitExtras(form, errors)
-  const gpus = intOf(form.gpus)
-  if (gpus === null || gpus < 0) errors.push({ field: "gpus", message: "GPU 수는 0 이상의 정수로 적으세요." })
   const validation = checkValidation(form, metrics, errors)
   if (errors.length > 0) return { ok: false, errors }
   return {
@@ -121,7 +118,6 @@ export function buildTrainRunBody(form: TrainForm, locked: LockedContract | null
         test_ratio: te,
         random_seed: seed,
       },
-      requested_gpus: gpus as number,
       validation,
     },
   }
