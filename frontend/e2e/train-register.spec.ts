@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 
 import { expect, test, type APIRequestContext } from "@playwright/test"
+import { readinessWord } from "../lib/register/code-words"
 import { trainPlanFor, type TrainPlan } from "./train-contract-of"
 
 import { readZipJson } from "./zip-entry"
@@ -156,6 +157,8 @@ test("느린 끝 시험 — 실제 엔진: 통과 학습을 받아 보고 「등
   }
   expect(prep.status).toBe("succeeded")
   expect(prep.provenance).toBe("real")
+  // 「등록」 뒤 줄은 「시작했습니다」 에서 멈추지 않고 새로고침 없이 준비 판정까지 따라간다
+  await expect(page.getByTestId("train-register-readiness")).toHaveText(`추론 준비: ${readinessWord("ready")}`, { timeout: 30_000 })
 
   // 4. 그 판의 기준 입력 답 = 묶음 reference/output.json
   // 꺼진 모델은 요청이 깨운다(503 + Retry-After). 같은 Idempotency-Key 로 깨어날 때까지 다시 부른다.

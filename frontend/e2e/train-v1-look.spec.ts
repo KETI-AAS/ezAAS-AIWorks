@@ -23,7 +23,7 @@ import { openSetting, pickModel } from "./train-pick"
 //   · 넘침: scrollWidth ≤ clientWidth + 1 (글자가 단추 밖으로 잘리거나 삐져나오지 않는다)
 //   · 두 줄 꺾임: 글자 조각들이 차지한 높이 < 한 줄 높이(줄 높이)의 1.6 배
 //   · 단계 줄 칸이 서로 겹치지 않음(좁은 폭에서 칸이 줄어 글자가 포개지는 것)
-//   제외: 글자 없는 아이콘 단추 · 안에 단락(p) · 칸(div) · 목록이 든 단추(강도 타일은 설명이 여러 줄인 것이 설계) · 안 보이는 것(display none · inert).
+//   제외: 글자 없는 아이콘 단추 · 안에 단락(p) · 칸(div) · 목록이 든 단추 · 안 보이는 것(display none · inert).
 //   학습 상자 밖(왼쪽 메뉴 · 위 띠 = 공통 부품, 0184 몫)은 걸려도 시험을 실패시키지 않고 시험 주석(annotation)으로만 남긴다.
 // 화면 글 영어 검사: 학습 상자(train-workbench) 안 보이는 글 + placeholder · aria-label · title · alt 에서 고유명사(fixtures/proper-nouns)를 빼고 라틴 글자 낱말이 0 이어야 한다.
 //   예외: 데이터셋 파일 형식 이름(csv · parquet — 엔진이 준 형식 값). code 칸(파일 검사 값 같은 엔진 값)은 보지 않는다.
