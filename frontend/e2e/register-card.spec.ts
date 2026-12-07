@@ -3,7 +3,7 @@ import path from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { fillSteps } from "./old-flow-steps"
+import { advanceToReview, fillSteps, mockDatasetUpload, reopen } from "./helpers/register-step2"
 
 // 등록 → 모델 상세(0200): 2 단계에 적은 개요 · 키워드 · 공개 범위가 머리글로 가고 상세에 그대로 보인다.
 //
@@ -40,6 +40,7 @@ const ENVIRONMENT = {
 }
 
 async function toModelForm(page: Page) {
+  await mockDatasetUpload(page) // 「등록」 이 먼저 부르는 데이터셋 파일 올리기(서비스 쪽은 0221 시험이 본다)
   await page.route(/\/api\/hub-instances(\?.*)?$/, (r) => r.fulfill({ json: HUB_LIST }))
   await page.route(/\/api\/hub-instances\/\d+\/environment$/, (r) => r.fulfill({ json: { instance_key: 501, deleted: false, environment: ENVIRONMENT } }))
   await page.goto("/register")
@@ -48,11 +49,11 @@ async function toModelForm(page: Page) {
   await page.getByRole("button", { name: "다음", exact: true }).click()
 }
 
-// 3 단계의 「이전」 은 2 단계 데이터셋 정보로 간다 — 위 띠에서 모델 정보를 다시 고른다.
+// 3 단계의 「이전」 은 2 단계 끝 물음(데이터셋 소개)으로 간다 — 답한 줄의 「고치기」 로 모델 소개를 다시 연다.
 async function backToModelForm(page: Page) {
   await page.getByRole("button", { name: "이전", exact: true }).click()
-  await page.locator("button[aria-pressed]").filter({ hasText: "모델" }).last().click()
-  await expect(page.getByPlaceholder("모델 제목을 입력해 주세요")).toBeVisible()
+  await reopen(page, "M4")
+  await expect(page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요")).toBeVisible()
 }
 
 test("등록에 적은 개요 · 키워드 · 공개 범위가 모델 상세에 그대로 보인다", async ({ page }) => {
@@ -62,8 +63,8 @@ test("등록에 적은 개요 · 키워드 · 공개 범위가 모델 상세에 
   await backToModelForm(page)
   await page.getByRole("combobox").filter({ hasText: "공개" }).click()
   await page.getByRole("option", { name: "비공개" }).click()
-  await expect(page.getByText("아직 적용되지 않아 누구나 볼 수 있습니다")).toBeVisible()
-  await page.getByRole("button", { name: /입력 내용 검토/ }).click()
+  await expect(page.getByText("공개 범위는 저장만 되고 아직 적용되지 않습니다")).toBeVisible()
+  await advanceToReview(page)
   await expect(page.getByTestId("register-final")).toBeEnabled()
   await page.getByTestId("register-final").click()
   await expect(page.getByTestId("registration-result")).toContainText("등록했습니다")
@@ -91,21 +92,24 @@ test("개요 · 키워드가 저장 상한을 넘으면 칸 곁에 까닭이 보
   await backToModelForm(page)
   await page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요").fill("가".repeat(501))
   await expect(page.getByText("개요는 500자까지 저장합니다 — 지금 501자입니다.")).toBeVisible()
-  await expect(page.getByRole("button", { name: /입력 내용 검토/ })).toBeDisabled()
+  await expect(page.getByTestId("step2-next")).toBeDisabled()
   await expect(page.getByText("등록할 수 있습니다", { exact: true })).toHaveCount(0)
   await page.setViewportSize({ width: 390, height: 900 })
   await shot(page, "limit-390")
   await page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요").fill(SUMMARY)
-  await expect(page.getByRole("button", { name: /입력 내용 검토/ })).toBeEnabled()
+  await expect(page.getByTestId("step2-next")).toBeEnabled()
 })
 
 test("2 단계의 제목 · 공개 범위 · 개요 칸 곁에 뜻 한 줄이 있다", async ({ page }) => {
   await toModelForm(page)
-  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "저장되지만 아직 적용되지는 않습니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
-  // 모델 쪽 칸은 fillSteps 로 3 단계까지 갔다가 돌아와 본다. 공개 범위 · 개요 줄은 0200 이 넣은 것이다
+  // 끝까지 채우고 3 단계에서 「이전」 — 끝 물음(데이터셋 소개)이 열리고, 「고치기」 로 모델 소개 · 제목 물음을 차례로 다시 연다
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
-  await backToModelForm(page)
-  for (const line of ["등록한 모델의 이름입니다", "아직 적용되지 않아 누구나 볼 수 있습니다", "모델 상세에 그대로 보입니다"]) await expect(page.getByText(line).first()).toBeVisible()
+  await page.getByRole("button", { name: "이전", exact: true }).click()
+  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "저장되지만 아직 적용되지는 않습니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
+  await reopen(page, "M4")
+  for (const line of ["아직 적용되지 않아 누구나 볼 수 있습니다", "모델 상세에 그대로 보입니다"]) await expect(page.getByText(line).first()).toBeVisible()
+  await reopen(page, "M3")
+  await expect(page.getByText("등록한 모델의 이름입니다").first()).toBeVisible()
 })
 
 test("모델 상세: 고르기 전에 등록한 모델은 세 줄 없이 지금처럼 보인다", async ({ page }) => {
@@ -115,7 +119,7 @@ test("모델 상세: 고르기 전에 등록한 모델은 세 줄 없이 지금�
 })
 
 // 등록 요청이 데이터셋 글 때문에 바뀌지 않았음을 맞대는 이름표. 지금까지(0200)의 머리글 그대로다 — X-Dataset-Summary 같은 이름은 없다.
-const REGISTER_HEADER_NAMES = ["content-type", "x-dataset-title", "x-file-name", "x-hub-instance-key", "x-inference-fields", "x-model-keywords", "x-model-name", "x-model-summary", "x-task-type", "x-visibility"]
+const REGISTER_HEADER_NAMES = ["content-type", "x-dataset-detail-type", "x-dataset-sha256", "x-dataset-task", "x-dataset-title", "x-file-name", "x-hub-instance-key", "x-inference-fields", "x-model-keywords", "x-model-name", "x-model-summary", "x-task-type", "x-visibility"]
 
 test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대로 · 따로 저장 · 못 남기면 다시 저장 · 상세에 그대로 보인다", async ({ page }) => {
   let registerReq: { names: string[]; body: string } | null = null
@@ -140,13 +144,12 @@ test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대
 
   await toModelForm(page)
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
-  // 데이터셋 정보로 돌아가 공개 범위와 키워드 하나를 더 고친다
+  // 데이터셋 소개(끝 물음)로 돌아가 공개 범위와 키워드 하나를 더 고친다
   await page.getByRole("button", { name: "이전", exact: true }).click()
   await page.locator('[data-reg-field="dsLicense"]').click()
   await page.getByRole("option", { name: "비공개" }).click()
   await page.getByLabel("키워드 추가").fill("진동")
   await page.getByLabel("키워드 추가").press("Enter")
-  await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
   await page.getByRole("button", { name: /입력 내용 검토/ }).click()
   await page.getByTestId("register-final").click()
   await expect(page.getByTestId("registration-result")).toContainText("등록했습니다")

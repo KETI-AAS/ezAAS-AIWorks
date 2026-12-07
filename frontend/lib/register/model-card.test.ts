@@ -35,7 +35,7 @@ describe("모델 개요 · 키워드 · 공개 범위 머리글", () => {
 
   it("상한을 넘으면 「등록」 판정과 필수 패널이 같이 막는다 · 안 넘으면 칸 수가 늘지 않는다", () => {
     const ok: GateInput = {
-      source: "hub", hubKey: "501", assetType: "package", assetLabel: "모델 패키지", fileName: "m.zip", title: "이름", task: "Regression",
+      source: "hub", hubKey: "501", assetType: "package", assetLabel: "모델 패키지", fileName: "m.zip", datasetFileName: "data.csv", title: "이름", task: "Regression",
       inference: { modality: "tabular", outputTarget: "y", outputNames: ["y"], problem: "regression", classValues: [] },
     }
     const base = registerChecklist(ok)

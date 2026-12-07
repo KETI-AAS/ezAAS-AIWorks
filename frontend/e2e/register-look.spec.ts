@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test"
 
-import { fillSteps } from "./old-flow-steps"
+import { answerA1, answerDatasetIntro, answerDatasetShape, answerInference, answerModelIntro, answerModelTitle, answerPython, expectOpen, fillStep2, fillSteps, mockDatasetUpload, nextButton } from "./helpers/register-step2"
 
 // 등록 화면 겉모양: 9월 꼴 파일 칸(점선 상자 · 찾아보기 · 제거) · 완성 패널 없음(registry 0214) · 묶음 검증 카드(0146).
 // 모두 (가짜 응답)이다: 허브 목록 · 구조 · 등록 · 엔진 쪽 읽기를 page.route 가 흉내 낸다. 서버 쪽 읽기(결과 주소)는 가짜 서버가 받는다:
@@ -63,6 +63,7 @@ const REGISTERED = {
 }
 
 async function useFakes(page: Page, opts: { register?: (route: Route) => Promise<void> | void; job?: object; version?: object; contract?: object } = {}) {
+  await mockDatasetUpload(page) // 「등록」 이 먼저 부르는 데이터셋 파일 올리기
   await page.route("**/api/admin/jobs*", (r) => json(r, 200, emptyJobs))
   await page.route(/\/api\/hub-instances(\?.*)?$/, (r) => json(r, 200, HUB_LIST))
   await page.route(/\/api\/hub-instances\/\d+\/environment$/, (r) => json(r, 200, { instance_key: 501, deleted: false, environment: STRUCTURE }))
@@ -88,18 +89,7 @@ async function toStep2(page: Page) {
   await page.getByTestId("hub-row").first().getByRole("button", { name: /가져오기/ }).click()
   await expect(page.getByText("AAS 허브에서 가져왔습니다")).toBeVisible()
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "메타데이터 확인 및 입력" })).toBeVisible()
-}
-
-async function fillDataset(page: Page) {
-  await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill("e2e 데이터셋")
-  await page.getByRole("combobox").filter({ hasText: "세부 유형 선택" }).click()
-  await page.getByRole("option").first().click()
-  await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
-  await page.getByRole("option").first().click()
-  await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
-  await page.getByLabel("키워드 추가").fill("e2e")
-  await page.getByLabel("키워드 추가").press("Enter")
+  await expect(page.getByRole("heading", { name: "정보 입력 — 모델을 돌릴 계약서를 만듭니다" })).toBeVisible()
 }
 
 const zipFile = (name: string) => ({ name, mimeType: "application/zip", buffer: Buffer.from("PK-zip-bytes") })
@@ -126,46 +116,18 @@ test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 �
   await useFakes(page)
   await toStep2(page)
   await noPanel(page)
-
-  // 데이터셋 파일 칸: 빈 칸 → 고름(이름 · 제거) → 받는 형식 밖도 이름만(9월 꼴) → 제거 → 빈 칸 → 같은 파일 다시 → 끌어 놓기
-  const ds = page.getByTestId("asset-file-dataset")
-  await expect(ds).toContainText(EMPTY)
-  await expect(ds).toHaveAttribute("data-status", "empty")
-  await expect(ds).toContainText("찾아보기")
-  await expect(ds).toHaveCSS("border-top-style", "dashed")
-  await expect(ds.getByRole("button", { name: "제거" })).toHaveCount(0)
-  const dsInput = page.locator('input[type="file"]')
-  await dsInput.setInputFiles(csvFile)
-  await expect(ds).toHaveAttribute("data-status", "picked")
-  await expect(ds).toContainText("data.csv")
-  await dsInput.setInputFiles({ name: "tool.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") })
-  await expect(ds).toHaveAttribute("data-status", "error")
-  await expect(page.getByTestId("asset-file-dataset-message")).toContainText("받는 형식이 아닙니다")
-  await expect(ds).toContainText("tool.exe")
-  await ds.getByRole("button", { name: "제거" }).click()
-  await expect(ds).toContainText(EMPTY)
-  await expect(page.getByTestId("asset-file-dataset-message")).toHaveCount(0)
-  await dsInput.setInputFiles(csvFile)
-  await expect(ds).toHaveAttribute("data-status", "picked")
-  await expect(ds).toContainText("data.csv")
-  await drop(page, "asset-file-dataset", "dropped.csv")
-  await expect(ds).toContainText("dropped.csv")
-
-  // 데이터셋 정보가 비어 있으면 모델 정보로는 못 간다
-  await expect(page.getByRole("button", { name: /다음: 모델 정보/ })).toBeDisabled()
-  await expect(page.getByPlaceholder("데이터셋 제목을 입력해 주세요")).toBeVisible()
-  await page.screenshot({ path: `${SHOTS}/0214-2단계-데이터셋-1440.png`, fullPage: true })
-
-  await fillDataset(page)
-  await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
-  await expect(page.getByPlaceholder("모델 제목을 입력해 주세요")).toBeVisible()
-  await noPanel(page)
+  await answerA1(page)
+  await answerInference(page)
 
   // 모델 zip 칸: 빈 칸 → .tar(상자 아래 까닭 글) → 제거 → .zip
+  await expectOpen(page, "M1")
   const model = page.getByTestId("asset-file-model")
   await expect(model).toContainText(EMPTY)
   await expect(model).toHaveAttribute("data-status", "empty")
-  await expect(page.getByRole("button", { name: /입력 내용 검토/ })).toBeDisabled()
+  await expect(model).toHaveCSS("border-top-style", "dashed")
+  await expect(model).toContainText("찾아보기")
+  await expect(model.getByRole("button", { name: "제거" })).toHaveCount(0)
+  await expect(nextButton(page)).toBeDisabled() // 파일을 고르기 전에는 다음 물음으로 못 간다
   const input = page.locator('input[type="file"]')
   await input.setInputFiles({ name: "model.tar", mimeType: "application/x-tar", buffer: Buffer.from("tar") })
   await expect(model).toHaveAttribute("data-status", "error")
@@ -177,11 +139,50 @@ test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 �
   await expect(model).toHaveAttribute("data-status", "picked")
   await expect(model).toContainText("bundle.zip")
   await expect(model.getByRole("button", { name: "제거" })).toBeVisible()
-  await page.getByPlaceholder("모델 제목을 입력해 주세요").fill("e2e 모델")
-  await page.screenshot({ path: `${SHOTS}/0214-2단계-모델-1440.png`, fullPage: true })
+  await page.screenshot({ path: `${SHOTS}/0224-2단계-모델-파일-1440.png`, fullPage: true })
+  await nextButton(page).click()
+  await answerPython(page)
+  await answerModelTitle(page)
+  await answerModelIntro(page)
+  await noPanel(page)
+
+  // 데이터셋 파일 칸: 빈 칸 → 고름(이름 · 제거) → 꼴은 가리지 않는다(.exe 도 이름만) → 제거 → 빈 칸 → 같은 파일 다시 → 끌어 놓기
+  await expectOpen(page, "D1")
+  const ds = page.getByTestId("asset-file-dataset")
+  await expect(ds).toContainText(EMPTY)
+  await expect(ds).toHaveAttribute("data-status", "empty")
+  await expect(ds).toContainText("찾아보기")
+  await expect(ds).toHaveCSS("border-top-style", "dashed")
+  await expect(ds.getByRole("button", { name: "제거" })).toHaveCount(0)
+  await expect(nextButton(page)).toBeDisabled() // 데이터셋 파일은 필수라 고르기 전에는 못 간다
+  await input.setInputFiles(csvFile)
+  await expect(ds).toHaveAttribute("data-status", "picked")
+  await expect(ds).toContainText("data.csv")
+  await input.setInputFiles({ name: "tool.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") })
+  await expect(ds).toHaveAttribute("data-status", "picked")
+  await expect(page.getByTestId("asset-file-dataset-message")).toHaveCount(0)
+  await expect(ds).toContainText("tool.exe")
+  await ds.getByRole("button", { name: "제거" }).click()
+  await expect(ds).toContainText(EMPTY)
+  await expect(nextButton(page)).toBeDisabled()
+  await input.setInputFiles(csvFile)
+  await expect(ds).toHaveAttribute("data-status", "picked")
+  await expect(ds).toContainText("data.csv")
+  await drop(page, "asset-file-dataset", "dropped.csv")
+  await expect(ds).toContainText("dropped.csv")
+  await page.screenshot({ path: `${SHOTS}/0224-2단계-데이터셋-파일-1440.png`, fullPage: true })
+  await nextButton(page).click()
+  await answerDatasetShape(page)
+
+  // 데이터셋 소개가 비어 있으면 검토로는 못 간다
+  await expectOpen(page, "D4")
+  await expect(page.getByTestId("step2-next")).toContainText("입력 내용 검토")
+  await expect(nextButton(page)).toBeDisabled()
+  await answerDatasetIntro(page, { review: false })
+  await expect(nextButton(page)).toBeEnabled()
 })
 
-test("(가짜 응답) 3 단계: 추론 칸이 비면 「등록」 이 꺼지고 까닭을 말하며, 다 차면 켜진다 — 서비스 거절 · 보내는 중까지", async ({ page }) => {
+test("(가짜 응답) 3 단계: 추론 칸이 비면 다음 물음이 막히고 까닭을 말하며, 다 차면 「등록」 이 켜진다 — 서비스 거절 · 보내는 중까지", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   let release: () => void = () => {}
   const held = new Promise<void>((resolve) => {
@@ -199,26 +200,14 @@ test("(가짜 응답) 3 단계: 추론 칸이 비면 「등록」 이 꺼지고 
     },
   })
 
-  // (a) 추론 칸을 비운 채 3 단계: 「등록」 꺼짐 + 까닭, 패널 없음
+  // (a) 추론 칸을 비우면 다음 물음으로 못 가고 까닭이 보인다(3 단계까지 못 간다), 패널 없음
   await toStep2(page)
-  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "bundle.zip", mimeType: "application/zip" }, skipInference: true })
-  await expect(page.getByTestId("register-final")).toBeDisabled()
-  await expect(page.getByTestId("register-final-reason")).toContainText("추론에 필요한 칸")
+  await answerA1(page)
+  await expectOpen(page, "A2")
+  await expect(nextButton(page)).toBeDisabled()
+  await expect(page.getByTestId("inference-gap")).toContainText("추론에 필요한 칸")
   await noPanel(page)
-  await expect(page.getByText("bundle.zip", { exact: true })).toBeVisible()
-
-  // 「이전」 으로 2 단계 모델 정보에 돌아가 채운다 — 고른 파일은 남아 있다
-  await page.getByRole("button", { name: "이전", exact: true }).click()
-  await page.getByRole("button", { name: /모델 정보/ }).first().click()
-  await expect(page.getByTestId("asset-file-model")).toContainText("bundle.zip")
-  await page.getByTestId("inference-modality").click()
-  await page.getByRole("option", { name: /정형 데이터/ }).click()
-  await page.getByTestId("inference-target").fill("label")
-  await page.getByTestId("inference-names").fill("label;prob_P")
-  await page.getByTestId("inference-problem").click()
-  await page.getByRole("option", { name: /분류/ }).click()
-  await page.getByTestId("inference-class-values").fill("O;P")
-  await page.getByRole("button", { name: /입력 내용 검토/ }).click()
+  await fillStep2(page, { from: "A2", assetLabel: "모델 패키지", modelFile: { name: "bundle.zip", mimeType: "application/zip" } })
 
   // (b) 다 찼다: 「등록」 켜짐. 서비스가 거절하면 서비스 글 그대로
   await expect(page.getByTestId("register-final")).toBeEnabled()
@@ -244,6 +233,7 @@ test("(가짜 응답) 좁은 화면: 위 띠가 없고 가로 넘침이 없다",
   await useFakes(page)
   await toStep2(page)
   await noPanel(page)
+  await fillStep2(page, { stopAt: "D1", modelFile: { name: "bundle.zip", mimeType: "application/zip" } }) // 데이터셋 파일 물음까지
   await page.locator('input[type="file"]').setInputFiles({ ...csvFile, name: `${"긴-파일-이름-".repeat(8)}.csv` })
   await expect(page.getByTestId("asset-file-dataset").getByRole("button", { name: "제거" })).toBeVisible()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

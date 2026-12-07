@@ -1,7 +1,8 @@
 import { expect, test, type Route } from "@playwright/test"
 import type { Page } from "@playwright/test"
 
-import { expandNode, fillSteps } from "./old-flow-steps"
+import { DATASET_SHA, advanceToReview, answerA1, answerInference, expectOpen, fillSteps, mockDatasetUpload, nextButton, reopen } from "./helpers/register-step2"
+import { expandNode } from "./old-flow-steps"
 
 // /register 는 옛 세 단계 흐름(허브 목록에서 AAS 고르기 → 추출 · 입력 → 등록 확인)이다. 파일 올리기 길은 없다(카드 0135).
 // 허브 목록은 등록 서비스가 서버2 에 동기화된 Hub 표를 읽어 준 진짜 목록이고(hub-instances 중계), 허브 인스턴스는 키(X-Hub-Instance-Key)로만 등록한다.
@@ -71,6 +72,7 @@ const STRUCTURE = {
 
 // 허브 인스턴스 하나를 가져온 상태까지 가는 공통 줄: 서비스가 준 허브 목록 · 구조를 흉내 내고 /register → 첫 줄 「가져오기」 → 「가져오기 완료」.
 async function importHub(page: Page, env: unknown = STRUCTURE) {
+  await mockDatasetUpload(page) // 「등록」 이 먼저 부르는 데이터셋 파일 올리기(서비스 쪽은 0221 시험이 본다)
   await page.route(HUB_LIST_URL, (route) => json(route, 200, HUB_LIST))
   await page.route(HUB_ENV_URL, (route) => json(route, 200, { instance_key: 501, deleted: false, environment: env }))
   await page.goto("/register")
@@ -83,6 +85,7 @@ async function importHub(page: Page, env: unknown = STRUCTURE) {
 test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오기 → 트리 · 추출 → 등록은 허브 키로 가고 서비스가 접속 정보 없음(503)을 답하면 그 까닭을 보인다", async ({ page }) => {
   const asked: string[] = []
   let sent: Record<string, string> | null = null
+  await mockDatasetUpload(page)
   await page.route("**/api/model-registrations", (route) => {
     sent = route.request().headers()
     return json(route, 503, { error: { code: "registration.hub_not_configured", message: "Hub 접속 정보가 아직 없다", retryable: false } })
@@ -132,7 +135,7 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   await page.getByRole("button", { name: "다음", exact: true }).click()
 
   // 2 단계: 추출 칸은 그 구조에서 채워진다(데이터셋 버전 5.0) · 3 단계까지
-  await expect(page.getByRole("heading", { name: "메타데이터 확인 및 입력" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "정보 입력 — 모델을 돌릴 계약서를 만듭니다" })).toBeVisible()
   await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible()
   await fillSteps(page, { modelFile: { name: "model.zip", mimeType: "application/zip" }, assetLabel: "모델 패키지" })
 
@@ -150,7 +153,7 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   expect(sent!["x-hub-instance-key"]).toBe("501")
   expect(sent!["x-aasx-sha256"]).toBeUndefined()
   await expect(page.getByTestId("registration-result")).toHaveCount(0)
-  await expect(page.getByTestId("register-unused-note")).toContainText("이 값들은 등록에 쓰이지 않습니다")
+  await expect(page.getByTestId("register-unused-note")).toContainText("그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다")
   await expect(page.getByTestId("register-unused-note")).toContainText("입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값")
   const stored = await page.evaluate(() => localStorage.getItem("ai-model-validation-records-v1"))
   expect(stored).toBeNull()
@@ -188,10 +191,10 @@ test("/register/aasx 는 없다(404) — AASX 한 화면 등록은 지워졌다"
 // 아래 셋은 서버 응답을 흉내 낸 시험이다((가짜 응답) — 허브에서 가져온 뒤 화면이 옛 칸 값을 진짜 요청 몸통(허브 키 머리글)으로 보내는지 · 거절을 진짜 길과 같은 말로 보이는지만 본다).
 // 엔진까지 가는 진짜 판은 register-old-flow-real.spec.ts.
 test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 · 입력 → 등록이 옛 칸 값을 진짜 요청 몸통으로 보내고 결과를 보인다", async ({ page }) => {
-  let sent: { headers: Record<string, string>; size: number } | null = null
+  let sent: { headers: Record<string, string>; size: number; uploadsBefore: number } | null = null
   await page.route("**/api/model-registrations", (route) => {
     const req = route.request()
-    sent = { headers: req.headers(), size: req.postDataBuffer()?.length ?? 0 }
+    sent = { headers: req.headers(), size: req.postDataBuffer()?.length ?? 0, uploadsBefore: uploads.length }
     return json(route, 200, {
       ai_model_id: 11,
       ai_model_version_id: 22,
@@ -205,6 +208,7 @@ test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 ·
   })
 
   await importHub(page)
+  const uploads = await mockDatasetUpload(page) // importHub 의 흉내 위에 겹쳐, 올린 파일을 이 시험이 센다
   // 1 단계: 허브에서 가져옴(견본 안내 없음)
   await expect(page.getByTestId("hub-notice")).toBeVisible()
   await expect(page.getByTestId("sample-notice")).toHaveCount(0)
@@ -240,6 +244,12 @@ test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 ·
   })
   expect(h["content-type"]).toBe("application/zip")
   expect(sent!.size).toBe("PK-zip-bytes".length)
+  // 데이터셋 파일은 등록보다 먼저 한 번 올라가고(0221), 지문 · 세부 유형 · 적용 과제만 머리글로 간다
+  expect(sent!.uploadsBefore).toBe(1)
+  expect(uploads).toEqual([{ fileName: "data.csv", bytes: "a,b\n1,2\n".length }])
+  expect(h["x-dataset-sha256"]).toBe(DATASET_SHA)
+  expect(decodeURIComponent(h["x-dataset-detail-type"])).toBeTruthy()
+  expect(decodeURIComponent(h["x-dataset-task"])).toBeTruthy()
 
   // 진짜 결과 부품이 보인다(올리기 준비 호출 실패는 응답에 적힌 그대로)
   await expect(page.getByTestId("registration-result")).toContainText("등록했습니다")
@@ -267,21 +277,21 @@ test("(가짜 응답) 옛 흐름: 등록이 거절되면(409) 진짜 길과 같�
   await expect(page.getByTestId("registration-result")).toHaveCount(0)
 })
 
-test("(가짜 응답) 옛 흐름: 데이터셋 파일은 선택(참고용)이라 파일 없이도 다음으로 가고, 모델 자산 유형은 처음부터 모델 패키지다", async ({ page }) => {
+test("(가짜 응답) 옛 흐름: 데이터셋 파일은 필수라 고르기 전에는 다음으로 못 가고, 모델 자산 유형은 처음부터 모델 패키지다", async ({ page }) => {
   await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill("e2e 데이터셋")
-  await page.getByRole("combobox").filter({ hasText: "세부 유형 선택" }).click()
-  await page.getByRole("option").first().click()
-  await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
-  await page.getByRole("option").first().click()
-  await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
-  await page.getByLabel("키워드 추가").fill("e2e")
-  await page.getByLabel("키워드 추가").press("Enter")
-  await expect(page.getByText("데이터셋 파일 · 선택(참고용)")).toBeVisible()
-  await expect(page.getByRole("button", { name: /다음: 모델 정보/ })).toBeEnabled() // 데이터셋 파일을 고르지 않았다
-  await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
-  await expect(page.getByRole("combobox").first()).toContainText("모델 패키지")
+  await answerA1(page)
+  await answerInference(page)
+  await expectOpen(page, "M1")
+  await page.getByTestId("asset-type-details").locator("summary").click()
+  await expect(page.getByTestId("asset-type-details").getByRole("combobox")).toContainText("모델 패키지")
+  await page.getByTestId("asset-type-details").locator("summary").click()
+  await fillSteps(page, { from: "M1", stopAt: "D1", modelFile: { name: "model.zip", mimeType: "application/zip" } })
+  await expectOpen(page, "D1")
+  await expect(page.getByTestId("step2-question-title")).toContainText("데이터셋 파일을 올려 주세요")
+  await expect(nextButton(page)).toBeDisabled() // 데이터셋 파일을 고르지 않았다
+  await page.locator('input[type="file"]').setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") })
+  await expect(nextButton(page)).toBeEnabled()
 })
 
 test("(가짜 응답) 옛 흐름: .zip 을 못 받는 유형(가중치)은 등록 단추가 꺼지고 까닭을 말한다", async ({ page }) => {
@@ -294,15 +304,33 @@ test("(가짜 응답) 옛 흐름: .zip 을 못 받는 유형(가중치)은 등�
   await expect(page.getByTestId("register-final-reason")).toContainText(".zip")
 })
 
-test("(가짜 응답) 옛 흐름: 추론 세 칸이 비어 있으면 등록 단추가 꺼지고 까닭이 보인다", async ({ page }) => {
+test("(가짜 응답) 옛 흐름: 추론 칸이 비어 있으면 그 물음에서 다음이 꺼지고 까닭이 보인다(3 단계까지 못 간다)", async ({ page }) => {
   await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
+  await answerA1(page)
 
-  // 「작성 내용 검토」는 추론 칸에 막히지 않고(3 단계까지 왔다), 마지막 「등록」만 막힌다
   const reason = "추론에 필요한 칸(입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류, 분류면 분류 값)을 채워야 등록할 수 있습니다."
-  await expect(page.getByTestId("register-final")).toBeDisabled()
-  await expect(page.getByTestId("register-final-reason")).toHaveText(reason)
+  await expectOpen(page, "A2")
+  await expect(nextButton(page)).toBeDisabled()
+  await expect(page.getByTestId("inference-gap")).toHaveText(reason)
+  await page.getByTestId("inference-modality").click()
+  await page.getByRole("option", { name: /정형 데이터/ }).click()
+  await nextButton(page).click()
+
+  await expectOpen(page, "A3")
+  await expect(nextButton(page)).toBeDisabled()
+  await page.getByTestId("inference-target").fill("label")
+  await expect(nextButton(page)).toBeDisabled() // 출력 이름이 아직 없다
+  await page.getByTestId("inference-names").fill("label;prob_P")
+  await nextButton(page).click()
+
+  await expectOpen(page, "A4")
+  await expect(nextButton(page)).toBeDisabled()
+  await page.getByTestId("inference-problem").click()
+  await page.getByRole("option", { name: /분류/ }).click()
+  await expect(nextButton(page)).toBeDisabled() // 분류인데 분류 값이 아직 없다
+  await page.getByTestId("inference-class-values").fill("O;P")
+  await expect(nextButton(page)).toBeEnabled()
 })
 
 test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스 값 칸이 꺼지고 값 없이도 등록 단추가 켜지며 몸통에는 빈 목록이 간다", async ({ page }) => {
@@ -323,9 +351,9 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스
   expect(fields.problem).toEqual({ value: "regression", source: "screen" })
   expect(fields.class_values).toEqual({ value: [], source: "screen" })
 
-  // 2 단계 Model 정보로 돌아가 보면 클래스 값 칸은 꺼져 있고 까닭 글이 보인다
+  // 2 단계 문제 종류 물음으로 돌아가 보면 클래스 값 칸은 꺼져 있고 까닭 글이 보인다
   await page.getByRole("button", { name: "이전", exact: true }).click()
-  await page.getByRole("button", { name: /^모델 정보/ }).click()
+  await reopen(page, "A4")
   await expect(page.getByTestId("inference-class-values")).toBeDisabled()
   await expect(page.getByTestId("inference-class-values-origin")).toHaveText("회귀 모델은 분류 값이 없습니다")
 })
@@ -334,7 +362,7 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스
 // fillSteps 는 과제 목록의 첫 항목(분류)을 고른다.
 const toModelStep = async (page: Page) => {
   await page.getByRole("button", { name: "이전", exact: true }).click()
-  await page.getByRole("button", { name: /^모델 정보/ }).click()
+  await reopen(page, "M3") // 제목 · 적용 과제 물음 — 알림은 여기 있다
 }
 
 test("(가짜 응답) 옛 흐름: 적용 과제(분류)와 문제 종류(회귀)가 다르면 알림 한 줄이 보이고 등록은 같은 몸통으로 그대로 간다", async ({ page }) => {
@@ -359,7 +387,7 @@ test("(가짜 응답) 옛 흐름: 적용 과제(분류)와 문제 종류(회귀)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} 폭 가로 넘침`).toBe(0)
   }
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.getByRole("button", { name: /입력 내용 검토/ }).click()
+  await advanceToReview(page)
   await expect(page.getByTestId("register-final")).toBeEnabled()
   await expect(page.getByTestId("register-final-reason")).toHaveCount(0)
   await page.getByTestId("register-final").click()
@@ -385,7 +413,7 @@ test("(가짜 응답) 옛 흐름: 적용 과제와 문제 종류가 같으면 �
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
 
   await toModelStep(page)
-  await expect(page.getByTestId("inference-problem")).toContainText("분류")
+  await expect(page.getByTestId("answered-A4")).toContainText("분류")
   await expect(page.getByTestId("task-mismatch")).toHaveCount(0)
 
   await page.locator('[data-reg-field="task"]').click()
@@ -393,30 +421,43 @@ test("(가짜 응답) 옛 흐름: 적용 과제와 문제 종류가 같으면 �
   await expect(page.getByTestId("task-mismatch")).toContainText("고른 적용 과제 회귀 · 추론 칸 문제 종류 분류")
 })
 
-test("(가짜 응답) 옛 흐름: 문제 종류 칸이 비었으면 적용 과제를 골라도 알림이 없다", async ({ page }) => {
+test("(가짜 응답) 옛 흐름: 알림 곁의 「문제 종류로 돌아가기」 는 문제 종류 물음을 열고, 고친 뒤 다음으로 내려오면 알림이 사라진다", async ({ page }) => {
   await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, problem: "regression" })
 
   await toModelStep(page)
-  await expect(page.locator('[data-reg-field="task"]')).toContainText("분류")
-  await expect(page.getByTestId("inference-problem")).toContainText("문제 종류 선택")
+  await expect(page.getByTestId("task-mismatch")).toBeVisible()
+  await page.getByTestId("task-mismatch-back").click()
+  await expectOpen(page, "A4")
+  await page.getByTestId("inference-problem").click()
+  await page.getByRole("option", { name: /분류/ }).click()
+  await page.getByTestId("inference-class-values").fill("O;P")
+  for (const id of ["M1", "M2", "M3"] as const) {
+    await nextButton(page).click()
+    await expectOpen(page, id)
+  }
   await expect(page.getByTestId("task-mismatch")).toHaveCount(0)
 })
 
 // AAS 가 입력 종류 · 출력 이름을 엔진이 읽는 꼴로 이미 갖고 있는 구조: 이름판 Inputs / KindOfInput · Outputs / Dimension1 / Result, 데이터셋 Metadata / TargetVariable.
-test("(가짜 응답) 옛 흐름: 문제 종류를 바꾸면 그 칸 아래에도 같은 알림이 보이고, 과제 목록의 OCR 은 우리말 이름이다", async ({ page }) => {
+test("(가짜 응답) 옛 흐름: 문제 종류를 바꾼 뒤 제목 물음으로 오면 알림이 보이고, 과제 목록의 OCR 은 우리말 이름이다", async ({ page }) => {
   await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
 
-  await toModelStep(page)
-  await expect(page.getByTestId("task-mismatch-problem")).toHaveCount(0)
+  await page.getByRole("button", { name: "이전", exact: true }).click()
+  await reopen(page, "A4")
+  await expect(page.getByTestId("task-mismatch-problem")).toHaveCount(0) // 문제 종류 물음에는 알림이 없다 — 알림은 제목 · 적용 과제 물음 한 곳
   await page.getByTestId("inference-problem").click()
   await page.getByRole("option", { name: "회귀", exact: true }).click()
-  const notice = page.getByTestId("task-mismatch-problem")
+  for (const id of ["M1", "M2", "M3"] as const) {
+    await nextButton(page).click()
+    await expectOpen(page, id)
+  }
+  const notice = page.getByTestId("task-mismatch")
   await expect(notice).toHaveText("고른 적용 과제 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 적용 과제를 따릅니다")
-  expect((await notice.boundingBox())!.y).toBeGreaterThan((await page.getByTestId("inference-problem").boundingBox())!.y)
+  expect((await notice.boundingBox())!.y).toBeGreaterThan((await page.locator('[data-reg-field="task"]').boundingBox())!.y)
 
   await page.locator('[data-reg-field="task"]').click()
   await expect(page.getByRole("option", { name: "문자 인식(OCR)", exact: true })).toBeVisible()
@@ -472,18 +513,23 @@ const PREFILLED = {
 test("(가짜 응답) 옛 흐름: AAS 에서 가져온 입력 종류 · 출력 이름은 꺼져 있고, 빈 칸은 적을 수 있다", async ({ page }) => {
   await importHub(page, PREFILLED)
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
-  await page.getByRole("button", { name: "이전", exact: true }).click() // 3 단계에서 2 단계 Model 정보로 돌아간다
-  await page.getByRole("button", { name: /^모델 정보/ }).click()
+  await answerA1(page)
 
+  await expectOpen(page, "A2")
   await expect(page.getByTestId("inference-modality")).toBeDisabled()
   await expect(page.getByTestId("inference-modality-origin")).toContainText("AAS 에서 가져옴")
+  await expect(page.getByTestId("inference-modality-locked")).toBeVisible()
+  await nextButton(page).click() // AAS 가 채운 칸이라 바로 다음으로 간다
+
+  await expectOpen(page, "A3")
   await expect(page.getByTestId("inference-names")).toBeDisabled()
   await expect(page.getByTestId("inference-names")).toHaveValue("label;prob_P")
   await expect(page.getByTestId("inference-names-origin")).toContainText("AAS 에서 가져옴")
-  await expect(page.getByTestId("inference-modality-locked")).toBeVisible()
   // 화면 값이 이기는 칸은 그대로 고칠 수 있다
   await expect(page.getByTestId("inference-target")).toBeEnabled()
+  await nextButton(page).click()
+
+  await expectOpen(page, "A4")
   await expect(page.getByTestId("inference-problem")).toBeEnabled()
   // 문제 종류 · 클래스 값은 이 구조에 없어 비어 있고, 적으면 받는다
   await page.getByTestId("inference-problem").click()
@@ -495,11 +541,14 @@ test("(가짜 응답) 옛 흐름: AAS 에서 가져온 입력 종류 · 출력 �
 test("(가짜 응답) 옛 흐름: AAS 에 값이 없으면 입력 종류 · 출력 이름이 켜져 있어 적을 수 있다", async ({ page }) => {
   await importHub(page) // STRUCTURE 에는 추론 칸 값이 없다
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, skipInference: true })
-  await page.getByRole("button", { name: "이전", exact: true }).click() // 3 단계에서 2 단계 Model 정보로 돌아간다
-  await page.getByRole("button", { name: /^모델 정보/ }).click()
+  await answerA1(page)
 
+  await expectOpen(page, "A2")
   await expect(page.getByTestId("inference-modality")).toBeEnabled()
+  await page.getByTestId("inference-modality").click()
+  await page.getByRole("option", { name: /정형 데이터/ }).click()
+  await nextButton(page).click()
+  await expectOpen(page, "A3")
   await expect(page.getByTestId("inference-names")).toBeEnabled()
   await page.getByTestId("inference-names").fill("label;prob_P")
   await expect(page.getByTestId("inference-names")).toHaveValue("label;prob_P")
@@ -542,8 +591,9 @@ test("(가짜 응답) 옛 흐름 1 단계: 서비스가 준 AAS 구조가 옛 �
 
   // 2 단계: 데이터셋 버전은 구조의 「5.0」
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible()
-  // 데이터 카테고리 아래 출처 글은 한글 이름 + 고정폭 규격 경로
+  await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible() // A1: AAS 에 적힌 학습 데이터 판
+  // 데이터 카테고리 아래 출처 글(D2)은 한글 이름 + 고정폭 규격 경로
+  await fillSteps(page, { from: "A1", stopAt: "D2", modelFile: { name: "model.zip", mimeType: "application/zip" } })
   await expect(page.getByText("AAS 파일 형식 칸(Metadata.Filetype):")).toBeVisible()
   await expect(page.getByText("AAS Metadata")).toHaveCount(0)
 })

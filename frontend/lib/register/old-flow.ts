@@ -32,8 +32,8 @@ export type GateInput = {
   inference: InferenceCheck // 추론에 필요한 칸(비면 등록 못 함)
   summary?: string // 모델 개요 · 키워드 — 저장 상한을 넘으면 등록 못 함(서비스가 400)
   keywords?: string
-  // 고른 학습 데이터셋 파일 이름(0221 · 필수). null · 빈 글이면 막는다. 넘기지 않는(undefined) 옛 부름은 지금과 같다 — 2단계를 다시 그린 화면(0224)은 늘 넘긴다.
-  datasetFileName?: string | null
+  // 고른 학습 데이터셋 파일 이름(필수). null · 빈 글이면 막는다(0221 · 0224 가 필수 형으로 좁힘)
+  datasetFileName: string | null
 }
 
 export const DATASET_FILE_REASON = "학습 데이터셋 파일을 올려야 등록할 수 있습니다."
@@ -57,7 +57,7 @@ export function registerGate(i: GateInput): Gate {
   if (!i.title.trim() || !i.task) return { ok: false, reason: "모델 제목과 적용 과제가 있어야 등록할 수 있습니다." }
   const gap = summaryGap(i.summary ?? "") ?? keywordsGap(i.keywords ?? "") ?? inferenceFieldsGap(i.inference)
   if (gap) return { ok: false, reason: gap }
-  if (i.datasetFileName !== undefined && !i.datasetFileName?.trim()) return { ok: false, reason: DATASET_FILE_REASON }
+  if (!i.datasetFileName?.trim()) return { ok: false, reason: DATASET_FILE_REASON }
   return { ok: true }
 }
 
