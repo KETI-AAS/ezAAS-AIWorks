@@ -40,6 +40,8 @@ import { defaultKeywordSuggestions, detailTypesByCategory, modelAssetOptions, ty
 import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
 import { RegistrationResult } from "@/components/register/registration-result"
+import { useBundleMaterials } from "@/hooks/use-bundle-materials"
+import { buildBundle, bundleName, type Built } from "@/lib/register/bundle/assemble"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { datasetCardBody } from "@/lib/register/dataset-card"
 import { registerThenSaveCard, type DatasetCardOutcome } from "@/lib/register/register-flow"
@@ -231,16 +233,24 @@ export function RegisterWorkflow() {
 
   /** 「등록」: 옛 칸의 값을 진짜 요청 몸통으로 보낸다. 판정 · 올리기 잡은 RegistrationResult 가 보인다. */
   async function register() {
-    if (!gate.ok || !modelFile || submitting) return
+    if (!gate.ok || submitting) return
     // 등록은 허브 목록에서 고른 인스턴스 키로만 한다(서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만든다)
     if (!hubKey) return
     setSubmitting(true)
     setRegError(null)
+    // 모델 묶음: zip 을 골랐거나 다른 자산 유형이면 그 파일 그대로, 아니면 세 칸에서 지금 짓는다(0226)
+    const pickedZip = packaged ? bundle.zip : modelFile
+    const materials = bundle.judged.materials
+    const makeBundle = async (): Promise<Built> => {
+      if (pickedZip) return { ok: true, file: pickedZip }
+      if (!modelFile || !materials) return { ok: false, error: { status: 0, code: "registration.bundle_missing", message: bundle.judged.gap ?? "" } }
+      return buildBundle(modelFile, materials)
+    }
     // 데이터셋 파일은 「등록」 을 누를 때 먼저 올리고(지문), 그 지문과 세부 유형 · 적용 과제를 등록 머리글에 싣는다(0221 · 0224)
     // 서버로 가는 2 단계 칸(데이터셋 제목 · 세부 유형 · 적용 과제 · 모델 개요 · 키워드 · 공개 범위)은 칸 목록의 request 가 정한다(step2-fields · request-slots)
     const slots = slotValues({ model: modelInput, dataset: datasetInput })
-    const input = (datasetSha256?: string) => toRegisterInput({
-      hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile,
+    const input = (file: File, datasetSha256?: string) => toRegisterInput({
+      hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: file,
       inferenceFields: toInferenceBody(inferForm, inferPrefill), slots, datasetSha256,
     })
     const name = modelInput.title.trim() || "모델"
@@ -252,7 +262,12 @@ export function RegisterWorkflow() {
       type: "register",
       title: name,
       breaksOnLeave: true,
-      run: () => registerThenSaveCard(() => uploadThenRegister(datasetFile, (sha) => registerModel(input(sha))), cardBody),
+      run: () =>
+        registerThenSaveCard(async () => {
+          const built = await makeBundle()
+          if (!built.ok) return built
+          return uploadThenRegister(datasetFile, (sha) => registerModel(input(built.file, sha)))
+        }, cardBody),
       settle: (res) => {
         const s = settleRegister(name, res.reg)
         // 화면을 떠나 있어도 데이터셋 글을 못 남긴 것은 끝 알림이 알린다(등록은 성공 그대로)
@@ -292,6 +307,7 @@ export function RegisterWorkflow() {
     setAnalysis(result)
     setDatasetFile(null)
     setModelFile(null)
+    bundle.reset()
     setModelInput((current) => ({
       ...current,
       assetType: INITIAL_MODEL_ASSET_TYPE,
@@ -387,9 +403,23 @@ export function RegisterWorkflow() {
   const detailTypeOptions = Array.from(new Set([...(detailTypesByCategory[dataCategory] || detailTypesByCategory["기타 데이터"]), "기타"]))
   const selectedModelAsset =
     modelAssetOptions.find((option) => option.value === modelInput.assetType) ?? modelAssetOptions[0]
-  const modelArtifactReady = selectedModelAsset.source === "file"
-    ? Boolean(modelFile && (!selectedModelAsset.dependencyLabel || modelInput.dependencyReference.trim()))
-    : Boolean(modelInput.artifactReference.trim())
+  // 모델 패키지는 세 칸(모델 파일 · 기준 입력 · 기준 답) 또는 이미 만든 zip — 고른 순간 점검은 lib/register/bundle(0226)
+  const packaged = modelInput.assetType === "package"
+  const bundle = useBundleMaterials({
+    modelFile, target: inference.outputTarget, problem: inference.problem, classValues: inference.classValues,
+    aasTool: modelMeta.framework || "", needReference: inference.modality === "tabular",
+  })
+  const zipProblem = bundle.zip ? (fileProblem(bundle.zip, { accept: ".zip", onlyExt: ".zip" }) ?? bundle.zipSeen?.gap ?? null) : null
+  // 막는 까닭: zip 을 골랐으면 그 점검, 아니면 세 칸의 점검
+  const bundleGap = !packaged ? null : bundle.zip ? (bundle.zipSeen ? zipProblem : "고른 zip 을 읽는 중입니다") : bundle.judged.gap
+  const bundleFileName = !packaged ? (modelFile?.name ?? null) : bundle.zip ? bundle.zip.name : bundle.judged.materials && modelFile ? bundleName(modelFile.name) : null
+  /** 화면에 보일 모델 파일 이름(고른 것 그대로) */
+  const pickedModelName = (packaged ? bundle.zip?.name : undefined) ?? modelFile?.name ?? modelInput.artifactReference
+  const modelArtifactReady = packaged
+    ? bundleGap === null
+    : selectedModelAsset.source === "file"
+      ? Boolean(modelFile && (!selectedModelAsset.dependencyLabel || modelInput.dependencyReference.trim()))
+      : Boolean(modelInput.artifactReference.trim())
 
   // 물음마다 채워졌는지(다음으로 갈 수 있는지). 순서 · 이동 규칙은 lib/register/question-flow.ts, 추론 칸 다섯은 그 안의 inferenceReady 한 곳이 가른다.
   const inferReady = inferenceReady(inference)
@@ -404,7 +434,8 @@ export function RegisterWorkflow() {
     hubKey,
     assetType: modelInput.assetType,
     assetLabel: selectedModelAsset.label,
-    fileName: modelFile?.name ?? null,
+    fileName: bundleFileName,
+    bundleGap,
     title: modelInput.title,
     task: modelInput.task,
     inference,
@@ -441,7 +472,7 @@ export function RegisterWorkflow() {
     touched: inferTouched, onTouch: touchInferField, classPrefill, classNameHints: datasetClassNames, onChange: setInferForm,
   }
   const modelView = {
-    form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem,
+    form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem, bundle, zipProblem,
     selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, setPythonVersion: setPyVer, taskMismatch,
     onBackToProblem: () => undefined, // Step2Body 가 문제 종류 물음 열기로 바꿔 끼운다
     knownKeywords, onRegisterKeyword: registerKeyword,
@@ -452,7 +483,7 @@ export function RegisterWorkflow() {
   }
   const answers: AnswerValues = {
     aasName: aasSummary.fileName, modality: inferForm.modality, outputTarget: inferForm.outputTarget, outputNames: inferForm.outputNames,
-    problem: inferForm.problem, classValues: inferForm.classValues, modelFileName: modelFile?.name || modelInput.artifactReference,
+    problem: inferForm.problem, classValues: inferForm.classValues, modelFileName: pickedModelName,
     pythonVersion: pyVer, title: modelInput.title, task: modelInput.task, modelVisibility: modelInput.license, modelKeywords: modelInput.keywords,
     datasetFileName: datasetFile?.name ?? "", datasetDetailType: datasetInput.detailType, datasetTitle: datasetInput.title,
   }
@@ -772,14 +803,14 @@ export function RegisterWorkflow() {
                     <SummaryRow label="모델 자산 유형" value={selectedModelAsset.label} />
                     <SummaryRow
                       label={selectedModelAsset.source === "file" ? "모델 파일" : "모델 참조"}
-                      value={modelFile?.name || modelInput.artifactReference || "—"}
+                      value={pickedModelName || "—"}
                     />
                     {selectedModelAsset.dependencyLabel && (
                       <SummaryRow label={selectedModelAsset.dependencyLabel} value={modelInput.dependencyReference} />
                     )}
                     <SummaryRow label="파이썬 버전" value={pyVer || "고르지 않음"} />
                     <SummaryRow label="입력 종류" value={inferForm.modality ? modalityWord(inferForm.modality) : "—"} />
-                    <SummaryRow label="맞히는 열" value={inferForm.outputTarget.trim() || "—"} />
+                    <SummaryRow label="정답 열" value={inferForm.outputTarget.trim() || "—"} />
                     <SummaryRow label="출력 이름" value={inference.outputNames.join(" · ") || "—"} />
                     <SummaryRow label="문제 종류" value={inferForm.problem ? problemWord(inferForm.problem) : "—"} />
                     <SummaryRow label="분류 값" value={inferForm.problem === "regression" ? "없음(회귀)" : inference.classValues.join(" · ") || "—"} />
@@ -791,7 +822,7 @@ export function RegisterWorkflow() {
             <details className="rounded-xl border border-border bg-muted/40 px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium">등록에 쓰이는 값 · 안 쓰이는 값</summary>
               <p className="mt-2 text-sm text-muted-foreground" data-testid="register-unused-note">
-                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 과제 · 모델 개요 · 모델 키워드 · 모델 공개 범위(내려받기에만 적용됩니다) · 파이썬 판 · 입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값 · 모델 파일(.zip) · 학습 데이터셋 파일 · 데이터셋 세부 유형 · 데이터셋 적용 과제 입니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 새 이름이 되고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
+                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 과제 · 모델 개요 · 모델 키워드 · 모델 공개 범위(내려받기에만 적용됩니다) · 파이썬 판 · 입력 종류 · 정답 열 · 출력 이름 · 문제 종류 · 분류 값 · 모델 파일 · 기준 입력 · 기준 답(또는 이미 만든 zip 묶음) · 학습 데이터셋 파일 · 데이터셋 세부 유형 · 데이터셋 적용 과제 입니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 새 이름이 되고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
               </p>
             </details>
 

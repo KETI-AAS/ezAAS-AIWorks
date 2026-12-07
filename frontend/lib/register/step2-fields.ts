@@ -17,11 +17,11 @@ import { QUESTIONS } from "@/lib/register/question-flow"
 /** 칸 이름표. 시험이 칸을 짚는 data-reg-field 값이 있는 칸은 그 값을 그대로 쓴다. */
 export type FieldId =
   | "aasConfirm" | "modality" | "outputTarget" | "outputNames" | "problem" | "classValues"
-  | "file" | "assetType" | "pyVer" | "title" | "task" | "license" | "summary" | "keywords"
+  | "file" | "refInput" | "refAnswer" | "bundleZip" | "assetType" | "pyVer" | "title" | "task" | "license" | "summary" | "keywords"
   | "dsFile" | "dsCategory" | "dsDetailType" | "dsFileRead" | "dsTitle" | "dsTask" | "dsLicense" | "dsSummary" | "dsKeywords"
 
 /** 그리는 틀이 특별한 칸(목록은 「이 물음에 있고 필수인가」만 쥐고, 그리기는 이 이름의 그림이 맡는다). inference 는 같은 물음의 inference 칸을 한 덩이로 그린다. */
-export type CustomKind = "aasConfirm" | "inference" | "modelFile" | "assetType" | "pythonVersion" | "datasetFile" | "datasetCategory" | "datasetFileRead"
+export type CustomKind = "aasConfirm" | "inference" | "modelFile" | "referenceInput" | "referenceAnswer" | "bundleZip" | "assetType" | "pythonVersion" | "datasetFile" | "datasetCategory" | "datasetFileRead"
 
 /** custom 칸이 찼는지는 화면이 파일 · 추론 칸에서 계산해 넘긴다 — 이름은 그 계산의 이름. */
 export type FilledBy = "inferA2" | "inferA3" | "inferA4" | "modelArtifact" | "datasetFile"
@@ -63,6 +63,9 @@ export const FIELDS: readonly FieldDef[] = [
   { id: "classValues", question: "A4", kind: "custom", custom: "inference", filledBy: "inferA4", required: true, enabled: true, core: true },
   // 모델 묶음
   { id: "file", question: "M1", kind: "custom", custom: "modelFile", filledBy: "modelArtifact", required: true, enabled: true, core: true },
+  { id: "refInput", question: "M1", kind: "custom", custom: "referenceInput", filledBy: "modelArtifact", required: true, enabled: true, core: true },
+  { id: "refAnswer", question: "M1", kind: "custom", custom: "referenceAnswer", filledBy: "modelArtifact", required: true, enabled: true, core: true },
+  { id: "bundleZip", question: "M1", kind: "custom", custom: "bundleZip", required: false, enabled: true },
   { id: "assetType", question: "M1", kind: "custom", custom: "assetType", required: false, enabled: true },
   { id: "pyVer", question: "M2", kind: "custom", custom: "pythonVersion", required: false, enabled: true },
   { id: "title", question: "M3", kind: "text", form: "model", key: "title", required: true, enabled: true, core: true },

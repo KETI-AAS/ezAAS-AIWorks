@@ -1,7 +1,7 @@
 import { expect, test, type Route } from "@playwright/test"
 import type { Page } from "@playwright/test"
 
-import { DATASET_SHA, advanceToReview, answerA1, answerInference, expectOpen, fillSteps, mockDatasetUpload, nextButton, reopen } from "./helpers/register-step2"
+import { DATASET_SHA, advanceToReview, answerA1, answerInference, expectOpen, fakeBundle, fillSteps, mockDatasetUpload, nextButton, reopen } from "./helpers/register-step2"
 import { expandNode } from "./old-flow-steps"
 
 // /register 는 옛 세 단계 흐름(허브 목록에서 AAS 고르기 → 추출 · 입력 → 등록 확인)이다. 파일 올리기 길은 없다(카드 0135).
@@ -154,7 +154,7 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   expect(sent!["x-aasx-sha256"]).toBeUndefined()
   await expect(page.getByTestId("registration-result")).toHaveCount(0)
   await expect(page.getByTestId("register-unused-note")).toContainText("그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다")
-  await expect(page.getByTestId("register-unused-note")).toContainText("입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값")
+  await expect(page.getByTestId("register-unused-note")).toContainText("입력 종류 · 정답 열 · 출력 이름 · 문제 종류 · 분류 값")
   const stored = await page.evaluate(() => localStorage.getItem("ai-model-validation-records-v1"))
   expect(stored).toBeNull()
 })
@@ -243,7 +243,7 @@ test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 ·
     class_values: { value: ["O", "P"], source: "screen" },
   })
   expect(h["content-type"]).toBe("application/zip")
-  expect(sent!.size).toBe("PK-zip-bytes".length)
+  expect(sent!.size).toBe((await fakeBundle()).length)
   // 데이터셋 파일은 등록보다 먼저 한 번 올라가고(0221), 지문 · 세부 유형 · 적용 과제만 머리글로 간다
   expect(sent!.uploadsBefore).toBe(1)
   expect(uploads).toEqual([{ fileName: "data.csv", bytes: "a,b\n1,2\n".length }])
@@ -309,7 +309,7 @@ test("(가짜 응답) 옛 흐름: 추론 칸이 비어 있으면 그 물음에�
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await answerA1(page)
 
-  const reason = "추론에 필요한 칸(입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류, 분류면 분류 값)을 채워야 등록할 수 있습니다."
+  const reason = "추론에 필요한 칸(입력 종류 · 정답 열 · 출력 이름 · 문제 종류, 분류면 분류 값)을 채워야 등록할 수 있습니다."
   await expectOpen(page, "A2")
   await expect(nextButton(page)).toBeDisabled()
   await expect(page.getByTestId("inference-gap")).toHaveText(reason)
@@ -404,7 +404,7 @@ test("(가짜 응답) 옛 흐름: 적용 과제(분류)와 문제 종류(회귀)
   })
   expect(h["x-hub-instance-key"]).toBe("501")
   expect(h["content-type"]).toBe("application/zip")
-  expect(sent!.size).toBe("PK-zip-bytes".length)
+  expect(sent!.size).toBe((await fakeBundle()).length)
 })
 
 test("(가짜 응답) 옛 흐름: 적용 과제와 문제 종류가 같으면 알림이 없고, 과제를 바꾸면 그 자리에서 나타난다", async ({ page }) => {

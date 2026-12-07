@@ -5,6 +5,7 @@
 import { Fragment, type ReactNode } from "react"
 
 import { AasConfirmView, InferenceBlock, type AasSummary, type InferenceView } from "@/components/register/step2/custom-aas"
+import { BundleZipView, ReferenceAnswerView, ReferenceInputView } from "@/components/register/step2/custom-bundle"
 import { DatasetCategoryView, DatasetFileReadView, DatasetFileView, type DatasetView } from "@/components/register/step2/custom-dataset"
 import { AssetTypeView, ModelFileView, PythonVersionView, TaskMismatchBelow, type ModelView } from "@/components/register/step2/custom-model"
 import { FieldView } from "@/components/register/step2/field-view"
@@ -23,6 +24,10 @@ const asInferenceField = (id: FieldId) => id as InferenceGapField
 const CUSTOM_VIEWS: Record<Exclude<CustomKind, "inference">, (v: QuestionViews) => ReactNode> = {
   aasConfirm: (v) => <AasConfirmView aas={v.aas} prefill={v.inference.prefill} />,
   modelFile: (v) => <ModelFileView m={v.model} />,
+  // 아래 셋은 모델 패키지의 칸이다 — 다른 자산 유형에는 없다
+  referenceInput: (v) => (v.model.selectedAsset.value === "package" ? <ReferenceInputView m={v.model} /> : null),
+  referenceAnswer: (v) => (v.model.selectedAsset.value === "package" ? <ReferenceAnswerView m={v.model} /> : null),
+  bundleZip: (v) => (v.model.selectedAsset.value === "package" ? <BundleZipView m={v.model} /> : null),
   assetType: (v) => <AssetTypeView m={v.model} />,
   pythonVersion: (v) => <PythonVersionView m={v.model} />,
   datasetFile: (v) => <DatasetFileView d={v.dataset} />,

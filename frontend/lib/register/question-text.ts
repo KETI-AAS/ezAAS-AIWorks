@@ -42,8 +42,8 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
     help: "계약서에 들어가 AI 엔진이 추론 입력을 받는 꼴을 정합니다. AAS 에 적혀 있으면 그 값으로 잠깁니다.",
   },
   A3: {
-    title: "모델이 맞히는 열과 내놓는 답의 이름은 무엇입니까",
-    help: "맞히는 열은 학습 계약의 정답 자리입니다. 출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 하며, 데이터셋 파일과 대조합니다.",
+    title: "표의 정답 열과 모델이 내놓는 답의 이름은 무엇입니까",
+    help: "정답 열은 학습 계약의 정답 자리입니다. 출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 하며, 데이터셋 파일과 대조합니다.",
   },
   A4: {
     title: "분류입니까, 회귀입니까",
@@ -51,7 +51,7 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
   },
   M1: {
     title: "모델 파일을 올려 주세요",
-    help: "계약서의 증명입니다. 등록 때 서버로 가고, 준비 검사가 이 파일을 검사 · 시험합니다.",
+    help: "이 서비스는 모델을 늘 켜 두지 않고 필요할 때 깨웁니다. 그래서 등록 때 한 번 띄워, 준 입력을 넣고 낸 답과 같은지 확인합니다. 같으면 「추론 가능」 이 됩니다.",
   },
   M2: {
     title: "파이썬 판을 정해 두시겠습니까",
@@ -83,7 +83,7 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
 export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
   A1: "고른 AAS",
   A2: "입력 종류",
-  A3: "맞히는 열 · 출력 이름",
+  A3: "정답 열 · 출력 이름",
   A4: "문제 종류",
   M1: "모델 파일",
   M2: "파이썬 판",
@@ -94,11 +94,26 @@ export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
   D4: "데이터셋 소개",
 }
 
-/** 칸 하나의 글(카드 0225). 칸 목록(step2-fields)의 text · textarea · select · keywords 칸마다 한 줄 — custom 칸(파일 · 추론 · 잠긴 값)의 글은 그리는 쪽에 둔다.
+/** 칸 하나의 글(카드 0225). 칸 목록(step2-fields)의 text · textarea · select · keywords 칸마다 한 줄. custom 칸 중 모델 재료 셋(0226)의 글도 여기 두고, 나머지 custom 칸(추론 · 잠긴 값)의 글은 그리는 쪽에 둔다.
  *  label 칸 이름 · placeholder 비었을 때 보이는 글 · help 칸 아래 설명 · rule 저장 상한 한 줄(상한을 넘으면 같은 자리에 까닭이 나온다). */
 export type FieldText = { label: string; placeholder?: string; help?: string; rule?: string }
 
 export const FIELD_TEXT: Partial<Record<FieldId, FieldText>> = {
+  file: {
+    label: "모델 파일",
+    help: "깨울 대상입니다 — 등록 때 한 번 띄워 보고, 추론 요청이 오면 이 파일로 답합니다.",
+    rule: "CatBoost .cbm · XGBoost .ubj .json · LightGBM .txt · scikit-learn .joblib .pkl",
+  },
+  refInput: {
+    label: "기준 입력",
+    help: "띄운 모델에 넣어 볼 몇 줄입니다 — 이 표의 열이 추론 · 학습의 입력 칸이 됩니다.",
+    rule: "csv 또는 json(줄 목록) · 첫 줄은 열 이름 · 64 KiB 까지",
+  },
+  refAnswer: {
+    label: "기준 답",
+    help: "그 입력에 나와야 하는 답입니다 — 모델이 낸 답과 같으면 「추론 가능」 이 됩니다.",
+    rule: "csv 또는 json · 입력과 같은 줄 수 · 정답 열이 있어야 합니다",
+  },
   title: { label: "제목", placeholder: "모델 제목을 입력해 주세요", help: "등록한 모델의 이름입니다 — 모델 목록과 상세에 보입니다." },
   task: {
     label: "적용 과제",
@@ -129,6 +144,15 @@ export const NOTE_TEXT = {
   assetTypeSummary: "모델 자산 유형",
   assetTypeHelp: "기본은 모델 패키지입니다. .zip 으로 올리는 패키지 · 어댑터 · 실행 그래프만 등록할 수 있습니다.",
   classHint: "이 데이터셋의 클래스 이름",
+  limitsTitle: "무엇이 되고 안 되나",
+  ownCodeSummary: "실행 코드를 직접 줄 때",
+  entryLabel: "실행 코드(entry.py)",
+  entryHelp: "load(model_dir) 가 predict(rows) 를 가진 것을 돌려줘야 합니다.",
+  requirementsLabel: "필요한 패키지(requirements.txt)",
+  requirementsHelp: "기준 실행 환경에 없는 패키지만 적습니다 — 없으면 비워 두세요.",
+  zipSummary: "이미 묶음(zip)이 있으면",
+  zipHelp: "맨 위에 entry.py · model/ · reference/input.json · reference/output.json 이 있어야 합니다.",
+  zipWins: "zip 묶음을 골랐습니다 — 위의 모델 파일 · 기준 입력 · 기준 답은 쓰지 않습니다.",
   datasetRead: "고른 파일",
   datasetReadHelp: "브라우저가 아는 것(이름 · 크기 · 꼴)만 보입니다. 파일 안의 열은 아직 읽지 않고, AAS · 모델과 맞대지도 않습니다.",
 } as const

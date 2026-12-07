@@ -1,0 +1,126 @@
+// 세 칸(모델 파일 · 기준 입력 · 기준 답)의 고른 순간 점검(카드 0226). React 없음.
+// 점검은 고른 파일과 AAS 묶음의 답(정답 열 · 문제 종류 · 분류 값 · AAS 도구)에서 매번 다시 계산한다 — 앞 물음을 고치면 글도 바뀐다.
+import { isIntegerText, referenceJson, referenceRows, tooLong, type ReferenceRead, type ReferenceSide } from "@/lib/register/bundle/reference"
+import { modelPlan, type ModelPlan, type Tool } from "@/lib/register/bundle/tools"
+
+export type MaterialsInput = {
+  modelFileName: string | null
+  /** 사람이 고른 entry.py · requirements.txt(없으면 null) */
+  entry: Blob | null
+  requirements: Blob | null
+  input: ReferenceRead | null
+  answer: ReferenceRead | null
+  /** A-3 정답 열 */
+  target: string
+  /** A-4 문제 종류(classification · regression) · 분류 값 */
+  problem: string
+  classValues: string[]
+  /** AAS 의 도구 글(비어 있을 수 있다) */
+  aasTool: string
+}
+
+/** 묶음을 지을 재료. 세 칸이 다 있고 점검을 모두 지나야 생긴다. */
+export type Materials = {
+  /** 우리가 만드는 실행 코드의 도구. 사람이 준 실행 코드면 null. */
+  tool: Tool | null
+  /** 사람이 준 실행 코드. 우리가 만들면 null. */
+  own: { entry: Blob; requirements: Blob | null } | null
+  columns: string[]
+  outputs: string[]
+  classes: (number | string)[] | null
+  target: string
+  inputJson: string
+  answerJson: string
+}
+
+export type Judged = {
+  /** 고른 모델 파일이 가는 길(파일을 아직 안 골랐으면 null) */
+  plan: ModelPlan | null
+  entryGap: string | null
+  modelGap: string | null
+  /** 막지 않는 알림(AAS 도구와 파일이 다름) */
+  modelNote: string | null
+  inputGap: string | null
+  answerGap: string | null
+  /** 기준 입력을 읽었을 때: 「이 열 n개가 추론 · 학습의 입력 칸이 됩니다: …」 */
+  columnsLine: string | null
+  /** 분류인데 기준 답의 값이 분류 값에 없을 때: 두 값을 나란히 알린다(막지 않는다) */
+  classNote: string | null
+  materials: Materials | null
+  /** materials 가 없을 때 등록 문이 말할 까닭. */
+  gap: string | null
+}
+
+export const MISSING_MATERIALS = "모델 파일 · 기준 입력 · 기준 답을 모두 골라야 등록할 수 있습니다."
+export const MISSING_ENTRY = "이 모델 파일은 실행 코드(entry.py)가 있어야 합니다"
+
+export const columnsLineOf = (columns: string[]) => `이 열 ${columns.length}개가 추론 · 학습의 입력 칸이 됩니다: ${columns.join(", ")}`
+
+type Side = { gap: string | null; columns: string[]; json: string; count: number | null }
+
+function side(read: ReferenceRead | null, name: ReferenceSide, label?: { name: string; integer: boolean }): Side {
+  const empty: Side = { gap: null, columns: [], json: "", count: null }
+  if (!read) return empty
+  if (!read.ok) return { ...empty, gap: read.reason }
+  const rows = referenceRows(read.file, label)
+  const json = referenceJson(rows)
+  const base = { ...empty, columns: read.file.columns, count: rows.length }
+  return json.ok ? { ...base, json: json.json } : { ...base, gap: tooLong(name, json.fits) }
+}
+
+/** 우리 실행 코드의 입력 칸은 숫자(빈 값 · true · false 포함)만 — 글 칸을 받지 않는다. */
+function textColumns(read: ReferenceRead | null): string[] {
+  if (!read?.ok) return []
+  const rows = referenceRows(read.file)
+  return read.file.columns.filter((c) => rows.some((row) => row[c] !== null && typeof row[c] !== "number" && typeof row[c] !== "boolean"))
+}
+
+function classNoteOf(answer: ReferenceRead | null, target: string, classes: string[] | null): string | null {
+  if (!classes || classes.length === 0 || !answer?.ok || !answer.file.columns.includes(target)) return null
+  const values = [...new Set(referenceRows(answer.file).map((row) => String(row[target])))]
+  if (values.every((v) => classes.includes(v))) return null
+  return `기준 답의 값은 ${values.slice(0, 10).join(" · ")}, 적은 분류 값은 ${classes.join(" · ")} 입니다 — 다르면 분류 값 물음에서 고쳐 주세요`
+}
+
+function rowsGap(input: Side, answer: Side): string | null {
+  if (input.count === null || answer.count === null) return null
+  if (input.count !== answer.count) return `기준 입력은 ${input.count}줄, 기준 답은 ${answer.count}줄입니다 — 줄 수가 같아야 합니다`
+  return input.count === 0 ? "기준 입력은 0줄, 기준 답은 0줄입니다 — 한 줄 이상이어야 합니다" : null
+}
+
+export function judgeMaterials(i: MaterialsInput): Judged {
+  const classes = i.problem === "classification" ? i.classValues : null
+  const integer = !!classes && classes.length > 0 && classes.every(isIntegerText)
+  const target = i.target.trim()
+  const input = side(i.input, "기준 입력")
+  const answer = side(i.answer, "기준 답", classes ? { name: target, integer } : undefined)
+
+  const plan = i.modelFileName ? modelPlan(i.modelFileName, i.aasTool, !!i.entry) : null
+  const modelGap = plan?.kind === "blocked" ? plan.reason : null
+  const entryGap = plan?.kind === "own-code" && !i.entry ? MISSING_ENTRY : null
+  const texts = plan?.kind === "own-code" ? [] : textColumns(i.input)
+  const inputGap = input.gap ?? (texts.length > 0 ? `글 칸 ${texts.length}개(${texts.join(", ")}) — 이 길은 숫자 칸만 받습니다` : null)
+  const noTarget = i.answer?.ok && answer.columns.length > 0 && !answer.columns.includes(target)
+  const answerGap =
+    answer.gap ?? rowsGap(input, answer) ?? (noTarget ? `기준 답에 정답 열 〈${target}〉이 없습니다 — 정답 열 물음으로` : null)
+
+  const complete = !!plan && plan.kind !== "blocked" && !!i.input?.ok && !!i.answer?.ok
+  const gap = modelGap ?? entryGap ?? inputGap ?? answerGap ?? (complete ? null : MISSING_MATERIALS)
+  const materials: Materials | null =
+    gap === null && complete
+      ? {
+          tool: plan.kind === "generated" ? plan.tool : null,
+          own: plan.kind === "own-code" && i.entry ? { entry: i.entry, requirements: i.requirements } : null,
+          columns: input.columns,
+          outputs: answer.columns,
+          classes: classes ? classes.map((c) => (integer ? Number(c) : c)) : null,
+          target,
+          inputJson: input.json,
+          answerJson: answer.json,
+        }
+      : null
+  const columnsLine = input.columns.length > 0 ? columnsLineOf(input.columns) : null
+  const classNote = classNoteOf(i.answer, target, classes)
+  const modelNote = plan && plan.kind !== "blocked" ? plan.note : null
+  return { plan, modelNote, modelGap, entryGap, inputGap, answerGap, columnsLine, classNote, materials, gap }
+}

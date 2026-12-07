@@ -124,7 +124,7 @@ export function bandOf(current: QuestionId): GroupBand[] {
 }
 
 /**
- * 추론 칸 다섯이 AAS 묶음의 세 물음(입력 종류 · 맞히는 열과 출력 이름 · 문제 종류와 분류 값)에 나뉘어 있다 — 물음마다 채워졌나.
+ * 추론 칸 다섯이 AAS 묶음의 세 물음(입력 종류 · 정답 열과 출력 이름 · 문제 종류와 분류 값)에 나뉘어 있다 — 물음마다 채워졌나.
  * 규칙은 inferenceFieldsGapDetail 한 곳이다: 다른 물음의 칸은 맞는 값으로 가정하고 그 물음의 칸에서 막히는지만 본다.
  */
 export function inferenceReady(f: InferenceCheck): { A2: boolean; A3: boolean; A4: boolean } {

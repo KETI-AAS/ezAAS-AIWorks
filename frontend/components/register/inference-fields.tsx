@@ -163,7 +163,7 @@ function ClassValuesBox({
         {...errorAria("inference-class-values", error)}
       />
       <p className="text-xs text-muted-foreground">모델이 내는 분류 답 값을 그대로 적습니다(예: O;P 또는 0;1).</p>
-      {outputRaw && (
+      {outputRaw && !regression && (
         <p className="text-xs text-muted-foreground" data-testid="inference-class-hint-output">
           AAS 의 출력 설명: "{outputRaw.length > 80 ? `${outputRaw.slice(0, 80)}…` : outputRaw}"
         </p>
@@ -230,12 +230,12 @@ export function InferenceFields({
         onChange={(v) => set({ modality: v }, "modality")}
       />}
       {has("outputTarget") && <TextBox
-        label="맞히는 열"
-        help="학습 데이터에서 모델이 예측하는 열의 이름입니다."
+        label="정답 열"
+        help="표의 정답 열(엑셀 열과 같은 뜻 · 표 모델만)"
         testId="inference-target"
-        placeholder="모델이 맞히는 열 이름 (예: label)"
+        placeholder="정답 열 이름 (예: label)"
         value={form.outputTarget}
-        origin={originLine({ current: form.outputTarget, unchanged: same.outputTarget, from: outputTarget.from, raw: outputTarget.raw })}
+        origin={same.outputTarget ? "AAS 데이터셋 설명에서" : originLine({ current: form.outputTarget, unchanged: false, from: outputTarget.from, raw: outputTarget.raw })}
         error={reasonOf("outputTarget")}
         onChange={(v) => set({ outputTarget: v }, "outputTarget")}
       />}
@@ -246,7 +246,7 @@ export function InferenceFields({
         value={form.outputNames}
         origin={originLine({ current: form.outputNames, unchanged: same.outputNames, from: outputNames.from, raw: outputNames.raw })}
         locked={locked.outputNames}
-        help="출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 합니다. 답이 값 하나이면 맞히는 열 이름을 하나 적어 주세요."
+        help="출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 합니다. 답이 값 하나이면 정답 열 이름을 하나 적어 주세요."
         error={reasonOf("outputNames")}
         onChange={(v) => set({ outputNames: v }, "outputNames")}
       />}

@@ -1,0 +1,107 @@
+// 모델 파일 → 어떤 길로 묶음을 만드나(카드 0226). 이 갈래와 도구 표 · 한계 글은 이 파일 한 곳이다. React 없음.
+//  · generated: 아는 도구 넷의 표 모델 — 실행 코드는 우리가 넣는다.
+//  · own-code: 사람이 준 entry.py(와 requirements.txt)를 넣는다. AI 엔진에 실행 환경이 있는 도구일 때만.
+//  · blocked: 등록해도 추론 준비에서 멈출 것을 고른 순간 막는다(엔진 prep/trial_gate.py 는 도구 이름으로 기준 이미지를 고르고, 그 이미지는 넷뿐이다).
+
+/** 실행 코드 본(assets/bundle/entry.py)이 아는 알고리즘 이름. scikit-learn 은 학습 묶음의 이름(random_forest)을 그대로 쓴다 — joblib 로 여는 갈래다. */
+export type Algorithm = "catboost" | "xgboost" | "lightgbm" | "random_forest"
+
+export type Tool = { algorithm: Algorithm; label: string; framework: string; extension: string }
+
+const tool = (extension: string, algorithm: Algorithm, label: string, framework: string): Tool => ({ extension, algorithm, label, framework })
+
+export const TOOLS: readonly Tool[] = [
+  tool(".cbm", "catboost", "CatBoost", "catboost"),
+  tool(".ubj", "xgboost", "XGBoost", "xgboost"),
+  tool(".json", "xgboost", "XGBoost", "xgboost"),
+  tool(".txt", "lightgbm", "LightGBM", "lightgbm"),
+  tool(".joblib", "random_forest", "scikit-learn", "sklearn"),
+  tool(".pkl", "random_forest", "scikit-learn", "sklearn"),
+  tool(".pickle", "random_forest", "scikit-learn", "sklearn"),
+]
+
+/** 고르기 창에서는 보이되 확장자만으로 실행 코드를 만들 수 없는 것(자주 올리는 것). */
+const OTHER_EXTENSIONS = [".bin", ".dat", ".onnx", ".pt", ".pth", ".safetensors", ".h5", ".keras", ".zip"]
+
+export const MODEL_ACCEPT = [...TOOLS.map((t) => t.extension), ...OTHER_EXTENSIONS].join(",")
+
+export const NO_RUNTIME = "이 도구는 AI 엔진에 실행 환경이 없어 등록해도 추론 준비에서 멈춥니다"
+export const ONNX_BLOCKED = "ONNX 모델은 아직 안 됩니다"
+export const toolUnknown = (ext: string) =>
+  `파일 꼴(${ext})만으로는 도구를 알 수 없습니다 — AAS 의 AI 도구 칸이 비어 있어 등록해도 추론 준비에서 멈춥니다`
+export const ZIP_IN_MODEL_FIELD = "zip 묶음은 아래 「이미 묶음(zip)이 있으면」 칸에 올려 주세요"
+
+/** 2 단계 모델 물음에 늘 보이는 한계 글(무엇이 되고 안 되나). */
+export const TOOL_LIMITS: readonly string[] = [
+  "CatBoost · XGBoost · LightGBM · scikit-learn 표 모델(숫자 칸)은 파일 셋으로 됩니다",
+  "표 도구 넷인데 전처리나 파일 꼴이 다르면 실행 코드(entry.py)를 함께 올려 주세요",
+  "그 밖의 도구는 AI 엔진에 실행 환경이 없어 아직 안 됩니다",
+  "ONNX · 이미지 · 소리 모델은 아직 안 됩니다",
+]
+
+export function extensionOf(name: string): string {
+  const dot = name.lastIndexOf(".")
+  return dot >= 0 ? name.slice(dot).toLowerCase() : ""
+}
+
+export const toolOf = (fileName: string): Tool | null => TOOLS.find((t) => t.extension === extensionOf(fileName)) ?? null
+
+// AAS 도구 글(「CatBoost 1.2.5」 · 「scikit-learn (joblib)」)에서 이름 하나를 고른다 — 엔진 prep/match.py 의 낱말 맞대기를 따른다.
+const ALIASES: Record<string, string> = {
+  sklearn: "sklearn", scikitlearn: "sklearn", xgboost: "xgboost", lightgbm: "lightgbm", lgbm: "lightgbm",
+  catboost: "catboost", pytorch: "pytorch", torch: "pytorch", onnx: "onnx", tensorflow: "tensorflow", keras: "keras",
+}
+const FRAMEWORK_LABEL: Record<string, string> = {
+  sklearn: "scikit-learn", xgboost: "XGBoost", lightgbm: "LightGBM", catboost: "CatBoost", pytorch: "PyTorch", onnx: "ONNX", tensorflow: "TensorFlow", keras: "Keras",
+}
+/** AI 엔진에 기준 실행 환경이 있는 도구(엔진 env_profiles.py 의 넷). */
+const RUNNABLE = new Set(TOOLS.map((t) => t.framework))
+
+/** AAS 도구 글 → 아는 이름 하나. 비었거나 모르는 글 · 이름이 둘 이상이면 null(맞대지 않는다). */
+export function aasFramework(raw: string): string | null {
+  const words = raw.trim().toLowerCase().split(/[\s,;()/[\]]+/).filter(Boolean)
+  const keys = words.map((w) => w.replace(/[-_]?v?\d[\d.]*$/, "").replace(/[^a-z0-9]/g, ""))
+  const pairs = keys.slice(1).map((k, i) => keys[i] + k)
+  const found = new Set([...keys, ...pairs].flatMap((k) => (Object.hasOwn(ALIASES, k) ? [ALIASES[k]] : [])))
+  return found.size === 1 ? [...found][0] : null
+}
+
+/** note: 막지는 않지만 고른 순간 알릴 것. */
+export type ModelPlan =
+  | { kind: "generated"; tool: Tool; note: string | null }
+  | { kind: "own-code"; note: string | null }
+  | { kind: "blocked"; reason: string }
+
+/** 확장자가 도구를 말하면 엔진은 파일 쪽으로 띄우고 「어긋남」 만 남긴다(엔진 prep/match.py) — 사람이 모델 상세에서 고쳐 저장한다. */
+export const toolNote = (tool: Tool, aasToolText: string) =>
+  `AAS 의 도구는 ${aasToolText.trim()} 인데 모델 파일은 ${tool.label}(${tool.extension})입니다 — 등록은 됩니다. 등록 뒤 「어긋남」 이 뜨면 모델 상세에서 ${tool.label} 로 고쳐 저장하세요`
+
+const blocked = (reason: string): ModelPlan => ({ kind: "blocked", reason })
+const mismatch = (tool: Tool, declared: string) =>
+  blocked(`모델 파일은 ${tool.label}(${tool.extension})인데 AAS 도구는 ${FRAMEWORK_LABEL[declared]} 입니다`)
+
+/** 확장자만으로 엔진이 도구를 아는 것(엔진 prep/match.py 의 _AUTO_EXTENSIONS 중 도구가 있는 것) — 이 둘은 AAS 도구와 달라도 막지 않는다.
+ * .json · .txt · pickle 은 AAS 도구가 말해야 한다. */
+const SELF_NAMING = new Set([".cbm", ".ubj"])
+
+/** hasOwnCode: 사람이 entry.py 를 골랐나. 파일 확장자가 도구를 말하면 AAS 도구와 맞아야 하고, 말하지 않으면 AAS 도구가 실행 환경을 정한다. */
+export function modelPlan(fileName: string, aasToolText: string, hasOwnCode: boolean): ModelPlan {
+  const ext = extensionOf(fileName)
+  if (ext === ".zip") return blocked(ZIP_IN_MODEL_FIELD)
+  if (ext === ".onnx") return blocked(ONNX_BLOCKED)
+  if (ext === ".pt" || ext === ".pth") return blocked(NO_RUNTIME) // 엔진이 확장자로 PyTorch 로 본다
+  const tool = toolOf(fileName)
+  const declared = aasFramework(aasToolText)
+  if (tool && SELF_NAMING.has(ext)) {
+    const note = aasToolText.trim() && declared !== tool.framework ? toolNote(tool, aasToolText) : null
+    return hasOwnCode ? { kind: "own-code", note } : { kind: "generated", tool, note }
+  }
+  if (tool) {
+    if (!declared) return blocked(aasToolText.trim() ? NO_RUNTIME : toolUnknown(ext))
+    // pickle(joblib · pkl)은 확장자가 도구를 말하지 않는다 — 실행 코드를 주면 AAS 도구의 실행 환경에서 돈다
+    if (tool.framework === "sklearn" && hasOwnCode) return RUNNABLE.has(declared) ? { kind: "own-code", note: null } : blocked(NO_RUNTIME)
+    if (declared !== tool.framework) return mismatch(tool, declared)
+    return hasOwnCode ? { kind: "own-code", note: null } : { kind: "generated", tool, note: null }
+  }
+  return declared && RUNNABLE.has(declared) ? { kind: "own-code", note: null } : blocked(NO_RUNTIME)
+}

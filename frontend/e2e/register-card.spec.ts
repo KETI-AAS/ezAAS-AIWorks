@@ -3,7 +3,7 @@ import path from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { advanceToReview, fillSteps, mockDatasetUpload, reopen } from "./helpers/register-step2"
+import { advanceToReview, fillSteps, mockDatasetUpload, reopen, fakeBundle } from "./helpers/register-step2"
 
 // 등록 → 모델 상세(0200): 2 단계에 적은 개요 · 키워드 · 공개 범위가 머리글로 가고 상세에 그대로 보인다.
 //
@@ -157,7 +157,7 @@ test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대
   // 1) 등록 요청: 머리글 이름과 몸통(모델 묶음 그대로)이 데이터셋 글 이전과 같다
   expect(registerReq).not.toBeNull()
   expect(registerReq!.names).toEqual(REGISTER_HEADER_NAMES)
-  expect(registerReq!.body).toBe("PK-zip-bytes")
+  expect(registerReq!.body).toBe((await fakeBundle()).toString())
 
   // 2) 못 남겼다: 한 줄과 「다시 저장」(등록은 됐다) — 한글 줄이 그려진 것을 먼저 본 뒤 영어를 훑는다
   const line = page.getByTestId("dataset-card-line")
