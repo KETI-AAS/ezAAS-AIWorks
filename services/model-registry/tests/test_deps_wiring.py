@@ -91,6 +91,20 @@ def test_get_deps_의_학습_데이터셋_잇기_람다는_접속_문자열을_�
     assert calls == [(("postgresql://x",), {"version_id": 7, "name": "n"})]
 
 
+def test_get_deps_의_잇기_실패_표시_람다는_접속_문자열과_판_번호를_넘긴다(monkeypatch):
+    from app import db_training_dataset
+
+    calls = []
+    monkeypatch.setattr(db_training_dataset, "mark_link_failed", lambda *a: calls.append(a))
+    main._state.clear()
+    main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 1)
+    try:
+        main.get_deps().mark_link_failed(7)
+    finally:
+        main._state.clear()
+    assert calls == [("postgresql://x", 7)]
+
+
 def test_get_deps_의_데이터셋_파일_람다는_접속_문자열과_인자를_그대로_넘기고_저장소는_데이터셋_버킷이다(monkeypatch):
     from app import db_dataset_file
 

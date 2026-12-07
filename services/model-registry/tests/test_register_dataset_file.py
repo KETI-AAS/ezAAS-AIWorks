@@ -43,7 +43,7 @@ def reg(tmp_path):
     main._state.clear()
     main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 100_000)
 
-    def build(store=None, objects=None, link=None):
+    def build(store=None, objects=None, link=None, mark=None):
         spy = Spy(_make_aasx(tmp_path))
         store = store or FakeDatasetStore()
         rows = {("aas-datasets", KEY): 41} if objects is None else objects
@@ -51,7 +51,7 @@ def reg(tmp_path):
             spy, spy, spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists,
             hub_environment_columns=lambda key, include_deleted=False: _cols(spy.aasx_path),
             dataset_store=store, find_dataset_object=lambda bucket, key: rows.get((bucket, key)),
-            link_training_dataset=link)
+            link_training_dataset=link, mark_link_failed=mark)
         return TestClient(main.app), spy, store
 
     yield build
@@ -162,6 +162,25 @@ def test_잇다가_실패해도_등록은_끝나고_응답은_link_failed_이며
     assert r.status_code == 201 and r.json()["ai_model_version_id"] == 2
     assert r.json()["training_dataset"] == {"state": "link_failed"} and len(link.calls) == 1
     assert "RuntimeError" in caplog.text and "SECRET-VALUE" not in caplog.text
+
+
+def test_잇기_실패는_판에_표시를_한_번_남기고_성공하면_남기지_않는다(reg):
+    marked = []
+    for fail, want in ((True, [2]), (False, [])):
+        marked.clear()
+        c, _, _ = reg(store=FakeDatasetStore(notes=_note(["y", "x1"])), link=Linker(fail=fail), mark=marked.append)
+        assert c.post("/model-registrations", content=_bundle("x1"), headers=LINK_HEADERS).status_code == 201
+        assert marked == want
+
+
+def test_실패_표시_쓰기마저_실패해도_등록은_201_link_failed_이고_로그에는_종류만_남는다(reg, caplog):
+    def mark(version_id):
+        raise ConnectionError("SECRET-DSN")
+
+    c, _, _ = reg(store=FakeDatasetStore(notes=_note(["y", "x1"])), link=Linker(fail=True), mark=mark)
+    r = c.post("/model-registrations", content=_bundle("x1"), headers=LINK_HEADERS)
+    assert r.status_code == 201 and r.json()["training_dataset"] == {"state": "link_failed"}
+    assert "ConnectionError" in caplog.text and "SECRET" not in caplog.text
 
 
 def test_열이_어긋나면_잇지_않고_까닭을_행과_응답에_남긴다(reg):

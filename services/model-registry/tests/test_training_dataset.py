@@ -99,3 +99,15 @@ def test_행으로_내보내는_꼴은_번호_낱말_열_이름만_다시_만들
     assert shown({"training_dataset": {"state": "link_failed", "x": 1}}) == {"state": "link_failed"}
     for odd in ({"training_dataset": {"state": "linked"}}, {"training_dataset": {"state": "?"}}, {"training_dataset": 3}, {}, None):
         assert shown(odd) is None
+
+
+def test_모델_상세에는_이어지지_않은_까닭의_낱말만_싣고_열_이름과_번호는_싣지_않는다():
+    from app.catalog_view import registry_training_dataset as shown
+
+    of = lambda entry: shown({"_registry": {"training_dataset": entry}})
+    assert of({"state": "link_failed"}) == {"state": "link_failed"}
+    assert of({"state": "column_mismatch", "missing": ["a"], "extra": ["z"]}) == {"state": "column_mismatch"}
+    assert of({"state": "not_linked", "reason": "not_csv", "x": 1}) == {"state": "not_linked", "reason": "not_csv"}
+    for odd in ({"state": "linked", "ai_ready_dataset_id": 3}, {"state": "?"}, {"state": "not_linked"}, 3, None):
+        assert of(odd) is None
+    assert shown(None) is None and shown({}) is None

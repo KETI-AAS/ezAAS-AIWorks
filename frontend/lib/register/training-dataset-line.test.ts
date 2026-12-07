@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { NOT_LINKED_REASON_TEXT, parseTrainingDataset, trainingDatasetLine } from "./training-dataset-line"
+import { detailTrainingLine, NOT_LINKED_REASON_TEXT, parseTrainingDataset, trainingDatasetLine } from "./training-dataset-line"
+import { modelItem } from "@/lib/registry/catalog-fixtures"
+import { parseModelDetail } from "@/lib/registry/catalog-parse"
 
 const line = (v: unknown, versionId = 7) => trainingDatasetLine(parseTrainingDataset(v), versionId)
 
@@ -71,4 +73,28 @@ describe("학습 데이터셋 한 줄", () => {
   it("이어 붙이기 실패: 등록은 끝났다 + 관리자에게 모델 버전 번호", () => {
     expect(line({ state: "link_failed" }, 41)).toBe("학습 데이터셋으로 잇지 못했습니다 — 등록은 끝났습니다. 관리자에게 모델 버전 번호 41 을 알려 주세요.")
   })
+})
+
+describe("모델 상세의 까닭 줄(0247)", () => {
+  const detail = (v: unknown, selected?: number) => detailTrainingLine(parseTrainingDataset(v), 41, selected)
+
+  it("이어지지 않은 까닭은 등록 결과와 같은 글이고, 열 이름이 안 온 column_mismatch 는 이름 없이 말한다", () => {
+    expect(detail({ state: "link_failed" }, 41)).toBe(line({ state: "link_failed" }, 41))
+    expect(detail({ state: "not_linked", reason: "not_csv" })).toBe(line({ state: "not_linked", reason: "not_csv" }, 41))
+    expect(detail({ state: "column_mismatch" })).toBe("데이터셋 열이 모델 입력 · 타깃과 다릅니다. 학습 데이터셋으로 잇지 않았습니다.")
+  })
+
+  it("이어졌거나 기록이 없거나 학습이 만든 뒤 버전을 보면 줄이 없다", () => {
+    expect(detail({ state: "linked", ai_ready_dataset_id: 3 })).toBeNull()
+    expect(detail(null)).toBeNull()
+    expect(detail({ state: "link_failed" }, 42)).toBeNull()
+  })
+})
+
+it("0247: 모델 상세 읽기는 training_dataset 을 읽어 주고, 옛 응답 · 모르는 꼴은 칸이 없다", () => {
+  const body = { ...modelItem(), versions: [], pairs: [] }
+  expect(parseModelDetail({ ...body, training_dataset: { state: "link_failed" } })?.training_dataset).toEqual({ state: "link_failed" })
+  for (const odd of [{}, { training_dataset: null }, { training_dataset: { state: "from_the_future" } }]) {
+    expect("training_dataset" in (parseModelDetail({ ...body, ...odd }) ?? {})).toBe(false)
+  }
 })

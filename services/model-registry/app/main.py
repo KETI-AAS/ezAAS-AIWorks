@@ -100,6 +100,7 @@ def get_deps() -> Deps:
             write_dataset_object=lambda ref, object_type, actor: db_dataset_file.upsert_dataset_object(
                 s.db_url, ref, object_type, actor),
             link_training_dataset=lambda **kw: db_training_dataset.link_ready_dataset(s.db_url, **kw),
+            mark_link_failed=lambda version_id: db_training_dataset.mark_link_failed(s.db_url, version_id),
         )
     return _state["deps"]
 

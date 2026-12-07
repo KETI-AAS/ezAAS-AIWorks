@@ -81,6 +81,8 @@ class Deps:
     write_dataset_object: Callable[[Any, str, int], dict] | None = None  # db_dataset_file.upsert_dataset_object(db_url, ObjectRef, 꼴, 행위자) → {storage_object_id, file_name, object_type, size_bytes}
     # 학습 데이터셋 잇기(0245): db_training_dataset.link_ready_dataset(db_url, ·키워드 인자) → details 에 적은 칸. 없으면 잇지 않고 not_wired 로 남긴다
     link_training_dataset: Callable[..., dict] | None = None
+    # 잇기 실패를 판 details 에 남긴다(0247): db_training_dataset.mark_link_failed(db_url, version_id)
+    mark_link_failed: Callable[[int], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -418,7 +420,8 @@ def _check_bundle_entries(path: str) -> None:
 def _link_training_dataset(
     deps: Deps, ids, dataset_file: DatasetFileRef, summary: dict, dataset_sha256: str, actor_id: int, name: str,
 ) -> dict:
-    """열이 맞는 판에 엔진 학습 데이터셋 사슬을 만든다(한 트랜잭션). 어떤 실패도 등록을 막지 않는다 — 예외 종류만 로그에 남기고 link_failed."""
+    """열이 맞는 판에 엔진 학습 데이터셋 사슬을 만든다(한 트랜잭션). 어떤 실패도 등록을 막지 않는다 — 예외 종류만 로그에 남기고 link_failed.
+    link_failed 는 판 details 에도 남긴다(0247) — 그 쓰기마저 실패하면 종류만 로그에 남긴다."""
     if deps.link_training_dataset is None:
         return {"state": "not_linked", "reason": "not_wired"}
     rows = summary.get("rows")
@@ -430,6 +433,11 @@ def _link_training_dataset(
             source_uri=f"registry:dataset-upload/{dataset_sha256}")
     except Exception as e:  # 잇기가 깨져도 등록은 이미 끝났다
         log.warning("학습 데이터셋 잇기 실패: %s", type(e).__name__)  # 종류만 — 값 · 열 이름은 싣지 않는다
+        if deps.mark_link_failed is not None:
+            try:
+                deps.mark_link_failed(ids.ai_model_version_id)
+            except Exception as mark_error:
+                log.warning("학습 데이터셋 잇기 실패 표시를 남기지 못함: %s", type(mark_error).__name__)
         return {"state": "link_failed"}
 
 

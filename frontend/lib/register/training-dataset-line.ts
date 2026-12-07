@@ -68,3 +68,9 @@ export function trainingDatasetLine(info: TrainingDatasetInfo | null, versionId:
       return `학습 데이터셋으로 잇지 못했습니다 — 등록은 끝났습니다. 관리자에게 모델 버전 번호 ${versionId} 을 알려 주세요.`
   }
 }
+
+/** 모델 상세의 까닭 줄 — 이어지지 않은 등록만, 등록한 버전을 보고 있을 때만(학습이 만든 뒤 버전의 일이 아니다). 열 이름은 읽기 길이 싣지 않는다. */
+export function detailTrainingLine(info: TrainingDatasetInfo | null | undefined, registeredVersionId: number, selectedVersionId: number | undefined): string | null {
+  if (!info || info.state === "linked" || (selectedVersionId ?? registeredVersionId) !== registeredVersionId) return null
+  return trainingDatasetLine(info, registeredVersionId)
+}

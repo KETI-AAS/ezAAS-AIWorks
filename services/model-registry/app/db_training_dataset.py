@@ -16,6 +16,8 @@ SET details = jsonb_set(CASE WHEN jsonb_typeof(details) = 'object' THEN details 
                         {_REG} || jsonb_build_object('training_dataset', %s::jsonb))
 WHERE ai_model_version_id = %s
 """
+# 잇기 실패 표시는 linked 를 덮지 않는다 — 거래는 끝났는데 답만 끊긴 경우에 사슬이 있는 판을 「실패」로 적지 않게(0247)
+_MARK_FAILED = _WRITE_DETAILS + "  AND details -> '_registry' -> 'training_dataset' ->> 'state' IS DISTINCT FROM 'linked'"
 
 
 def link_ready_dataset(
@@ -45,3 +47,12 @@ def link_ready_dataset(
             return entry
     except psycopg.Error as exc:
         raise _db_error(exc, "학습 데이터셋 사슬 쓰기") from None
+
+
+def mark_link_failed(db_url: str, version_id: int) -> None:
+    """사슬 쓰기가 실패한 판의 training_dataset 칸에 {state: link_failed} 를 남긴다(0247). 다른 칸은 그대로."""
+    try:
+        with psycopg.connect(db_url, connect_timeout=5) as conn:
+            conn.execute(_MARK_FAILED, (Jsonb({"state": "link_failed"}), version_id))
+    except psycopg.Error as exc:
+        raise _db_error(exc, "학습 데이터셋 잇기 실패 표시") from None

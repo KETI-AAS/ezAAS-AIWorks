@@ -2,7 +2,9 @@
 import pytest
 
 from app.db_read import get_registration, list_registrations
-from app.db_training_dataset import link_ready_dataset
+from app.db_catalog import get_model
+from app.db_training_dataset import link_ready_dataset, mark_link_failed
+from app.catalog_view import model_body
 from app.errors import RegistrationError
 from tests.integration.test_dataset_file_db import _file
 from tests.integration.test_db import _dataset, _register
@@ -104,3 +106,25 @@ def test_등록_읽기가_잇기_결과를_내보내고_이은_적이_없는_판
     assert get_registration(db_url, plain.ai_model_version_id)["training_dataset"] is None
     assert {r["ai_model_version_id"]: r["training_dataset"] for r in list_registrations(db_url, 10)} == {
         linked.ai_model_version_id: want, plain.ai_model_version_id: None}
+
+
+def test_잇기_실패_표시는_training_dataset_한_칸만_남기고_등록_읽기와_모델_상세가_내보낸다(db_url, conn, actor_id):
+    f = _file(db_url, actor_id, "e")
+    ids = _register(db_url, actor_id, dataset=_dataset(), dataset_file=f)
+    conn.execute("UPDATE model_version SET details = jsonb_build_object('note', '한글', '_registry', jsonb_build_object('aasx_source', 'mirror'))")
+    with pytest.raises(RegistrationError):  # 진짜 거래 실패(파일 행 없음) 뒤에 표시를 쓴다
+        _link(db_url, actor_id, ids.ai_model_version_id, f, storage_object_id=9999)
+    mark_link_failed(db_url, ids.ai_model_version_id)
+    want = {"state": "link_failed"}
+    details = conn.execute("SELECT details FROM model_version").fetchone()[0]
+    assert details == {"note": "한글", "_registry": {"aasx_source": "mirror", "training_dataset": want}}
+    assert get_registration(db_url, ids.ai_model_version_id)["training_dataset"] == want
+    assert model_body(get_model(db_url, ids.ai_model_version_id), 1_000_000)["training_dataset"] == want
+
+
+def test_이어진_판은_실패_표시가_덮지_않는다(db_url, conn, actor_id):
+    f = _file(db_url, actor_id, "e")
+    ids = _register(db_url, actor_id, dataset=_dataset(), dataset_file=f)
+    entry = _link(db_url, actor_id, ids.ai_model_version_id, f)
+    mark_link_failed(db_url, ids.ai_model_version_id)
+    assert conn.execute("SELECT details -> '_registry' -> 'training_dataset' FROM model_version").fetchone()[0] == entry

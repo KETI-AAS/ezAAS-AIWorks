@@ -223,6 +223,18 @@ def registry_visibility(details: Any) -> str | None:
     return found if found in VISIBILITIES else None
 
 
+def registry_training_dataset(details: Any) -> dict[str, str] | None:
+    """처음 등록한 판의 학습 데이터셋이 이어지지 않은 까닭(0247) — 상태 낱말(not_linked 는 까닭 낱말까지)만. 열 이름 · 번호는 싣지 않는다.
+    이어졌거나(linked) 기록이 없거나 모르는 꼴이면 None."""
+    entry = _dict(_dict(_dict(details).get("_registry")).get("training_dataset"))
+    state = entry.get("state")
+    if state in ("link_failed", "column_mismatch"):
+        return {"state": state}
+    if state == "not_linked" and isinstance(entry.get("reason"), str):
+        return {"state": state, "reason": entry["reason"]}
+    return None
+
+
 def dataset_card_visibility(card: Any) -> str | None:
     """그 데이터셋에 묶인 등록 중 처음 dataset_card 의 공개 범위(등록 때 사람이 고른 값). public · private 밖의 꼴은 없음."""
     found = _dict(card).get("visibility")
@@ -242,6 +254,7 @@ def lineage_item(r: dict) -> dict[str, Any]:
 
 def model_body(raw: dict, limit: int) -> dict[str, Any]:
     return {**model_item(raw["model"]), "visibility": registry_visibility(raw["model"].get("first_details")),
+            "training_dataset": registry_training_dataset(raw["model"].get("first_details")),
             "versions": [_version_brief(v) for v in raw["versions"]],
             "pairs": [pair_item(p) for p in raw["pairs"]], "lineage": [lineage_item(r) for r in raw.get("lineage") or []],
             **aas_fields(raw["aas_json"], limit)}
