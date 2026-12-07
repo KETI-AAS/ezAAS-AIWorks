@@ -206,7 +206,7 @@ export function RegistrationResult({ result, datasetCard }: { result: Registered
           {unmatchedText && <Row label="못 담은 첨부" value={unmatchedText} testId="aasx-unmatched" />}
         </dl>
         {trainingLine && (
-          <p className="mt-2.5 text-sm font-medium text-foreground" data-testid="register-training-dataset" data-state={trainingDataset?.state}>
+          <p className={`mt-2.5 text-sm font-medium ${trainingDataset?.state === "linked" ? "text-foreground" : "rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-amber-950"}`} data-testid="register-training-dataset" data-state={trainingDataset?.state}>
             {trainingLine}
           </p>
         )}

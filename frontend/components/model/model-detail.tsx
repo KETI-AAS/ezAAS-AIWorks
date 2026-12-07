@@ -482,7 +482,7 @@ export function ModelDetail({
                 <div className="flex min-h-[280px] flex-col rounded-3xl border border-border bg-card p-6 md:p-8">
                   <SectionTitle icon={Database}>학습 데이터셋</SectionTitle>
                   {trainingLine && (
-                    <p className="mt-4 text-sm font-medium text-foreground" data-testid="detail-training-dataset" data-state={registered?.trainingDataset?.state}>
+                    <p className={`mt-4 text-sm font-medium ${registered?.trainingDataset?.state === "linked" ? "text-foreground" : "rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-amber-950"}`} data-testid="detail-training-dataset" data-state={registered?.trainingDataset?.state}>
                       {trainingLine}
                     </p>
                   )}
