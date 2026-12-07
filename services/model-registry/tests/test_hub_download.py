@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import logging
+import re
 import zipfile
 
 import httpx
@@ -94,9 +95,9 @@ def fake_hub(tmp_path):
     made = []
 
     def make(src: str | None = None, annotation: bytes | None = e2e_fake_hub.DEFAULT_ANNOTATION.encode(), prefix: str = "",
-             attach: dict | None = None, dup: list | None = None):
+             attach: dict | None = None, dup: list | None = None, stored: list | None = None):
         src = src or _aasx_with_dataset(tmp_path, CSV)  # File 값 /aasx/suppl/a.csv — 서버2 쪽 자료도 이 AASX 를 거울 칸 꼴로 편 것
-        pkg = e2e_fake_hub.Package(src, annotation, attach, dup)
+        pkg = e2e_fake_hub.Package(src, annotation, attach, dup, stored)
         h = e2e_fake_hub.FakeHub(pkg, prefix=prefix, login_id="fake-id", login_pw=FAKE_PW).start_thread()
         h.src = src
         made.append(h)
@@ -161,6 +162,25 @@ def test_허브_키로_등록하면_서버2_포장_안에_Hub_첨부가_File_값
     annotation = row["dataset"].labeled["_registry"]["annotation"]
     assert annotation["file"] == "/aasx/suppl/a.csv" and annotation["target"]["column_name"] == "machine_failure"
     assert body["dataset"]["notes"] == []
+
+
+def test_Hub_인스턴스_첨부_이름_꼴_uuid_앞붙이여도_서버2_File_값_경로로_담긴다(api, fake_hub):
+    # 카드 0235: 진짜 Hub 는 인스턴스 첨부를 zip 안 aasx/files/<32자 16진>_<원래 이름> 에 둔다 — 서버2 File 값은 /aasx/suppl/a.csv
+    h = fake_hub(stored=["a.csv"], attach={"b.xlsx": b"B"})
+    spy = Spy(None)
+    r = _post(api(h, spy))
+    assert r.status_code == 201, r.text
+    served = _last(h)
+    paths = sorted(a["path"] for a in served["attachments"])
+    assert paths == ["aasx/files/" + e2e_fake_hub.stored_name("a.csv"), "aasx/files/b.xlsx"]
+    assert re.fullmatch(r"aasx/files/[0-9a-f]{32}_a\.csv", paths[0])  # 가짜가 진짜 Hub 꼴을 내는지
+    body = r.json()
+    assert body["hub_attachments"] == {"packed": 1, "unmatched": 0, "unmatched_reasons": {}}  # 서버2 File 값은 a.csv 하나뿐
+    attach = e2e_fake_hub.DEFAULT_ANNOTATION.encode()
+    expected = pack(bind_environment(*_cols(h.src)[:3]), {"aasx/suppl/a.csv": attach})
+    assert body["aasx_sha256"] == hashlib.sha256(expected).hexdigest()  # 앞붙이 꼴로 받아도 원래 이름으로 받은 것과 같은 바이트
+    annotation = spy.rows[0]["dataset"].labeled["_registry"]["annotation"]
+    assert annotation["target"]["column_name"] == "machine_failure"
 
 
 def test_같은_자료와_첨부로_두_번_등록하면_같은_해시이고_저장소에는_한_번만_올린다(api, fake_hub):
