@@ -108,12 +108,12 @@ export const FIELD_TEXT: Partial<Record<FieldId, FieldText>> = {
   refInput: {
     label: FIELD_NAME.refInput,
     help: "띄운 모델에 넣어 볼 몇 줄입니다 — 이 표의 열이 추론 · 학습의 입력 칸이 됩니다.",
-    rule: "csv 또는 json(줄 목록) · 첫 줄은 열 이름 · 64 KiB 까지",
+    rule: "csv 또는 json(줄 목록) · 첫 줄은 열 이름 · 64 KiB 까지 — 예(csv): 첫 줄 temp,speed · 다음 줄 21.5,300",
   },
   refAnswer: {
     label: FIELD_NAME.refAnswer,
     help: "그 입력에 나와야 하는 답입니다 — 모델이 낸 답과 같으면 「추론 가능」 이 됩니다.",
-    rule: "csv 또는 json · 입력과 같은 줄 수 · 타깃 열이 있어야 합니다",
+    rule: "csv 또는 json · 입력과 같은 줄 수 · 타깃 열이 있어야 합니다 — 예(csv): 첫 줄 yield · 다음 줄 0.93",
   },
   title: { label: FIELD_NAME.title, placeholder: "모델 제목을 입력해 주세요", help: "등록한 모델의 이름입니다 — 모델 목록과 상세에 보입니다." },
   task: {
