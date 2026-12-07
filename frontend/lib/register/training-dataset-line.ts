@@ -65,7 +65,7 @@ export function trainingDatasetLine(info: TrainingDatasetInfo | null, versionId:
       return part ? `${part} ${NOT_LINKED}` : NOT_LINKED
     }
     case "link_failed":
-      return `학습 데이터셋으로 잇지 못했습니다 — 등록은 끝났습니다. 관리자에게 모델 버전 번호 ${versionId} 을 알려 주세요.`
+      return `학습 데이터셋으로 잇지 못했습니다 — 등록은 끝났습니다. 관리자에게 이 모델 버전 번호(${versionId})를 알려 주세요.`
   }
 }
 
