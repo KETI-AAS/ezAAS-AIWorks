@@ -261,7 +261,17 @@ def dataset_item(r: dict) -> dict[str, Any]:
         "source_version": meta.get("Version") if isinstance(meta.get("Version"), str) else None,
         "attribution": meta.get("Attribution") if isinstance(meta.get("Attribution"), str) else None,
         "contact": {k: v for k, v in _dict(r["contact_information"]).items() if isinstance(v, str)},
+        **_file_counts(r.get("file_summary")),
     }
+
+
+def _file_counts(summary: Any) -> dict[str, Any]:
+    """올린 파일에서 읽은 건수 · 열 수 · 형식(0234). 목록도 보이게 줄에 싣는다 — 값이 있는 것만, AAS 값(records · columns)과 따로."""
+    read = _dict(summary)
+    fmt = read.get("format")
+    found = {"file_rows": _int(read.get("rows")), "file_columns": _int(read.get("columns")),
+             "file_type": fmt if isinstance(fmt, str) and fmt != "other" else None}
+    return {k: v for k, v in found.items() if v is not None}
 
 
 def datasets_body(rows: list[dict]) -> dict[str, Any]:

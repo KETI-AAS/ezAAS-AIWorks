@@ -119,6 +119,8 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
   const id = datasetEntryId(d.ai_dataset_id)
   const task = taskOf(d.task_type)
   const format = d.file_format
+  const count = d.file_rows ?? d.records // 올린 파일에서 센 값이 먼저(0234)
+  const fileType = d.file_type ?? format
   const versions = "versions" in d
     ? d.versions.map((v) => ({ version: v.version, date: dateOf(v.created_at), author: NONE, changes: v.records !== null ? `${v.records.toLocaleString("ko-KR")}행` : NONE }))
     : d.version ? [{ version: d.version.version, date: dateOf(d.version.created_at), author: NONE, changes: NONE }] : []
@@ -129,7 +131,8 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     description: d.description ?? d.source ?? "",
     createdAt: dateOf(d.created_at),
     license: d.license ?? d.source_license ?? NONE,
-    totalSamples: d.records !== null ? d.records.toLocaleString("ko-KR") : NONE,
+    totalSamples: count !== null ? count.toLocaleString("ko-KR") : NONE,
+    ...(d.file_rows !== undefined ? { countFromFile: true } : {}),
     classCount: d.label_classes.length,
     labelType: d.label_classes.length ? "Classification" : d.target ?? NONE,
     synthetic: false, // ▽ 칸 없음 — 화면은 이 값을 따로 보이지 않는다
@@ -143,7 +146,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     ...(knownDataType(null, format) ? {} : { dataTypeUnknown: true }),
     columns: [],
     distribution: [],
-    storage: { type: NONE, basePath: NONE, uri: NONE, fileType: format ? format.toUpperCase() : NONE, annotationFile: NONE, annotationFormat: NONE },
+    storage: { type: NONE, basePath: NONE, uri: NONE, fileType: fileType ? fileType.toUpperCase() : NONE, annotationFile: NONE, annotationFormat: NONE },
     directoryStructure: [],
     preprocessing: [],
     traceability: {

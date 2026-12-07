@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest"
 
 import { RegisteredOverview } from "@/components/dataset/registered-dataset"
 import { datasetItem, pairLine } from "@/lib/registry/catalog-fixtures"
-import { parseDatasetDetail } from "@/lib/registry/catalog-parse"
-import { datasetTiles, sourceGroups, versionEntries } from "@/lib/registry/dataset-facts"
+import { toDataset } from "@/lib/registry/catalog-adapter"
+import { parseDataset, parseDatasetDetail } from "@/lib/registry/catalog-parse"
+import { datasetTiles, pairDatasetValues, sourceGroups, versionEntries } from "@/lib/registry/dataset-facts"
 
 // 등록된 데이터셋 상세의 줄(0234): 파일 값이 먼저 · 다르면 AAS 값을 곁에 · 값 없는 줄은 만들지 않는다.
 const detail = (over: Record<string, unknown> = {}) =>
@@ -32,6 +33,15 @@ describe("등록된 데이터셋 상세", () => {
     const dataset_file = { format: "csv", status: "read", rows: 12, labels: { column: "result", counts: { NG: 2, OK: 9, "": 1 } } }
     expect(detail({ dataset_file }).file_summary?.labels?.counts.map((c) => c.label)).toEqual(["OK", "NG", ""])
     expect(tile({ dataset_file })["라벨 수 (Classes)"]).toEqual(["3", "AAS 에는 2"])
+  })
+
+  it("목록 줄과 짝 상세의 건수 · 열 수 · 형식도 파일 값으로 채우고 출처를 붙인다", () => {
+    const line = parseDataset({ ...datasetItem({ records: null, columns: null, file_format: null }), file_rows: 8265, file_columns: 6, file_type: "csv" })!
+    expect([toDataset(line).totalSamples, toDataset(line).countFromFile, toDataset(line).storage.fileType]).toEqual(["8,265", true, "CSV"])
+    expect(pairDatasetValues(detail({ records: null, columns: 9, file_format: null }))).toEqual({
+      records: "12건 (데이터셋 파일에서)", columns: "7 (데이터셋 파일에서) · AAS 에는 9", format: "CSV (데이터셋 파일에서)",
+    })
+    expect(pairDatasetValues(null)).toEqual({ records: "—", columns: "—", format: "—" })
   })
 
   it("파일이 없으면 AAS 값만, 값이 없는 칸은 만들지 않는다", () => {

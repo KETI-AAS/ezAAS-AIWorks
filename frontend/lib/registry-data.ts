@@ -207,6 +207,8 @@ export interface Dataset {
   license: string
   /** Total preprocessed sample count (derived = sum of distribution). */
   totalSamples: string
+  /** totalSamples 가 올린 데이터셋 파일에서 센 값일 때 true(0234) */
+  countFromFile?: boolean
   classCount: number
   labelType: string
   synthetic: boolean

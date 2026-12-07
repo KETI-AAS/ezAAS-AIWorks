@@ -25,6 +25,23 @@ function pick(label: string, file: string | null, aas: string | null): Tile[] {
   return aas !== null ? [{ label, value: aas, hint: SOURCE_WORDS.aas }] : []
 }
 
+/** 한 줄짜리 값(짝 상세): 파일 값이 있으면 출처를 붙이고 AAS 값이 다르면 곁에 적는다. 둘 다 없으면 「—」. */
+function sourced(file: string | null, aas: string | null): string {
+  if (file === null) return aas ?? "—"
+  return `${file} (${SOURCE_WORDS.datasetFile})${aas !== null && aas !== file ? ` · AAS 에는 ${aas}` : ""}`
+}
+
+/** 짝 상세 「데이터셋 요약」의 건수 · 열 수 · 파일 형식. */
+export function pairDatasetValues(d: Pick<CatalogDatasetDetail, "file_summary" | "records" | "columns" | "file_format"> | null): { records: string; columns: string; format: string } {
+  const s = d?.file_summary
+  const text = (n: number | null | undefined, unit = "") => (n === null || n === undefined ? null : `${num(n)}${unit}`)
+  return {
+    records: sourced(text(s?.rows, "건"), text(d?.records, "건")),
+    columns: sourced(text(s?.columns), text(d?.columns)),
+    format: sourced(s && s.format !== "other" ? kind(s.format) : null, d?.file_format ? kind(d.file_format) : null),
+  }
+}
+
 export function datasetTiles(d: CatalogDatasetDetail): Tile[] {
   const file = d.stored_file
   const task = taskOf(d.task_type)

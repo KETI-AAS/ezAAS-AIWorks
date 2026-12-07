@@ -93,6 +93,10 @@ export type CatalogDataset = {
   source_version: string | null
   attribution: string | null
   contact: Record<string, string>
+  // 올린 파일에서 읽은 건수 · 열 수 · 형식(0234). 값이 있을 때만 칸이 있다
+  file_rows?: number
+  file_columns?: number
+  file_type?: string
 }
 /** 데이터셋의 대표 판에 올라온 파일(0234). uploaded_at 은 처음 올린 때. */
 export type CatalogStoredFile = { name: string; size_bytes: number | null; format: string; uri: string | null; uploaded_at: string | null }
