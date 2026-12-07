@@ -281,9 +281,23 @@ def _entry_base(name: str) -> str:
     return unquote(posixpath.basename(name.replace("\\", "/")))
 
 
+# Hub 는 인스턴스 첨부를 디스크에 `uuid4().hex + "_" + 원래 이름` 으로 두고(aasInstanceModule.py 598), AASX 를 만들 때 zip 안 이름을
+# 그 디스크 이름(realpath 의 basename)으로 쓴다(basyxAasenvironmentModule.py prepare_aasx_structure). 모델 · 서브모델 첨부는 원래 이름 그대로.
+# 그래서 File 값 `.../_Annotation.xlsx` 의 짝은 zip 안 `aasx/files/<32자 16진>__Annotation.xlsx` 일 수 있다 — 이 앞붙이를 떼고도 맞대 본다.
+_HUB_STORE_PREFIX = re.compile(r"[0-9a-f]{32}_")
+
+
+def _plain_base(base: str) -> str:
+    """Hub 저장 앞붙이(32자 소문자 16진 + `_`)를 뗀 이름. 앞붙이가 없으면 그대로."""
+    m = _HUB_STORE_PREFIX.match(base)
+    return base[m.end():] if m and m.end() < len(base) else base
+
+
 def read_hub_attachments(hub_aasx_path: str, wanted: list[str]) -> tuple[dict[str, bytes], dict[str, int]]:
     """Hub 가 준 AASX 에서 wanted 경로마다 basename 으로 파일을 짝 맞춘다. (경로 → 바이트, 못 담은 까닭 낱말 → 수).
-    Hub 는 첨부를 `aasx/files/<basename>` 에 두지만 zip 안 어디든 basename 으로 찾는다. 같은 basename 이 zip 안에 둘 이상이거나 wanted 의 서로 다른 경로 둘 이상이 같은 basename 이면 짝 안 함(ambiguous_name),
+    Hub 는 첨부를 `aasx/files/<디스크 이름>` 에 두고, 인스턴스 첨부의 디스크 이름은 `<32자 16진>_<원래 이름>` 이다. 그래서 후보는
+    zip 안 어디든 ① basename 이 같은 것 ② Hub 저장 앞붙이를 양쪽에서 뗀 이름이 같은 것을 합친 것이고, 후보가 꼭 하나일 때만 짝이다.
+    후보가 둘 이상이거나 wanted 의 서로 다른 경로 둘 이상이 (앞붙이를 뗀) 같은 이름이면 짝 안 함(ambiguous_name) — 엉뚱한 짝 0,
     하나도 없으면 not_in_hub_aasx. 이름은 돌려주지 않는다(까닭 낱말과 수만). 명세 부분 · 관계 파일 · 디렉터리는 후보가 아니다."""
     packed: dict[str, bytes] = {}
     reasons: dict[str, int] = {}
@@ -292,20 +306,24 @@ def read_hub_attachments(hub_aasx_path: str, wanted: list[str]) -> tuple[dict[st
             _check_zip(zf, 10_000, 500_000_000)
             skip = set(_find_spec_parts(zf))
             by_base: dict[str, list[str]] = {}
+            by_plain: dict[str, list[str]] = {}
             for i in zf.infolist():
                 name = i.filename.lstrip("/")
                 if i.is_dir() or name in skip or _reserved(name) or name.startswith("aasx/aasx-origin"):
                     continue
-                by_base.setdefault(_entry_base(name), []).append(i.filename)
-            # File 값 쪽도 같다: 서로 다른 경로 둘 이상이 같은 basename 이면 Hub(aasx/files/<basename>) 의 한 파일이 어느 쪽 것인지 모른다 — 모두 짝 안 함
-            wanted_base: dict[str, int] = {}
+                base = _entry_base(name)
+                by_base.setdefault(base, []).append(i.filename)
+                by_plain.setdefault(_plain_base(base), []).append(i.filename)
+            # File 값 쪽도 같다: 서로 다른 경로 둘 이상이 (앞붙이를 뗀) 같은 이름이면 Hub 의 한 파일이 어느 쪽 것인지 모른다 — 모두 짝 안 함
+            wanted_plain: dict[str, int] = {}
             for path in set(wanted):
-                base = posixpath.basename(path)
-                wanted_base[base] = wanted_base.get(base, 0) + 1
+                plain = _plain_base(posixpath.basename(path))
+                wanted_plain[plain] = wanted_plain.get(plain, 0) + 1
             for path in wanted:
                 base = posixpath.basename(path)
-                found = by_base.get(base, [])
-                if len(found) == 1 and wanted_base[base] == 1:
+                plain = _plain_base(base)
+                found = sorted(set(by_base.get(base, [])) | set(by_plain.get(plain, [])))
+                if len(found) == 1 and wanted_plain[plain] == 1:
                     packed[path] = _read(zf, found[0])
                 else:
                     word = "ambiguous_name" if found else "not_in_hub_aasx"

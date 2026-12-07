@@ -260,6 +260,18 @@ def test_비밀번호와_토큰이_로그에_없다(hub, tmp_path, caplog):
     assert FAKE_PW not in text and FAKE_JWT not in text
 
 
+def test_로그인_응답이_HTML_이면_로그에_형식과_api_앞머리_확인을_남기고_값은_싣지_않는다(hub, tmp_path, caplog):
+    # 카드 0235: Hub nginx 는 /api/login 만 백엔드로 보낸다 — 주소에 /api 가 빠지면 화면이 HTML 200 으로 답한다
+    caplog.set_level(logging.DEBUG)
+    h = hub()
+    h.login_mode = "not_json"
+    with pytest.raises(RegistrationError):
+        _client(h).fetch_aasx("1", str(tmp_path))
+    text = "\n".join(r.getMessage() for r in caplog.records)
+    assert "JSON 이 아님(형식 text/html)" in text and "/api" in text
+    assert FAKE_PW not in text and "fake-id" not in text
+
+
 # ---- 설정 ----
 
 def _s(url="http://hub.test/api", id_="fake-id", pw=FAKE_PW):
