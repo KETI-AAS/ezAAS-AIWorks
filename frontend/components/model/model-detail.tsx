@@ -48,7 +48,8 @@ import { laterVersionLineFor } from "@/lib/registry/later-version"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
 import { deployEntryHref } from "@/lib/registry/model-links"
 import { ModelFiles } from "@/components/model/model-files"
-import type { CatalogVersionFiles } from "@/lib/registry/catalog-types"
+import { LineageLine } from "@/components/registry/lineage-line"
+import type { CatalogLineage, CatalogVersionFiles } from "@/lib/registry/catalog-types"
 import { EngineInputTable, FrameworkSource, MetricsSource, OutputTable, RegisteredCard } from "@/components/registry/detail-values"
 import type { Visibility } from "@/lib/register/model-card"
 import { dataTypeText, performanceRows, type EngineIo, type SupportedFramework } from "@/lib/registry/detail-view"
@@ -194,6 +195,7 @@ export function ModelDetail({
   registered,
   selectedVersion,
   files,
+  trainLineage,
   trainModelId,
   values,
 }: {
@@ -211,6 +213,8 @@ export function ModelDetail({
   selectedVersion?: { versionId: number; label: string | null }
   // 진짜 줄일 때만: 고른 판의 모델 · 데이터셋 파일(0221). 있으면 판 아래에 내려받기 단추 둘을 둔다 — 견본 줄에는 내지 않는다
   files?: CatalogVersionFiles
+  /** 고른 버전이 학습에서 나왔을 때만(0233). */
+  trainLineage?: CatalogLineage
 }) {
   const real = aas !== undefined
   // 확인 줄은 고른 판을, 어긋남 자리는 등록한 판을 본다(고친 값은 등록한 판에 저장된다)
@@ -364,6 +368,8 @@ export function ModelDetail({
       {panels && <ReviewStatusLine versionId={panels.reviewVersionId} />}
 
       {real && selectedVersion && <ReprepareButton key={selectedVersion.versionId} versionId={selectedVersion.versionId} />}
+
+      {real && trainLineage && <LineageLine lineage={trainLineage} />}
 
       {real && selectedVersion && files && <ModelFiles key={selectedVersion.versionId} versionId={selectedVersion.versionId} files={files} />}
 

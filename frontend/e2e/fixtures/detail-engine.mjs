@@ -27,7 +27,10 @@ const MODELS = {
     metrics_source: "aas",
     overrides: { ai_framework: { source: "user", value: "catboost", aas_value: "scikit-learn 1.7", conflict: "ai_framework", actor: 43, at } },
   }),
-  55: model(55, { name: "고장 분류 견본", task_type: "Classification", framework: "CatBoost", metrics: { accuracy: 0.991, roc_auc: 0.9799 }, visibility: "private", serving: { readiness_state: "ready", modality: "tabular", problem_type: "classification" } }),
+  55: model(55, { name: "고장 분류 견본", task_type: "Classification", framework: "CatBoost", metrics: { accuracy: 0.991, roc_auc: 0.9799 }, visibility: "private",
+    // 55 는 학습이 만든 판 — 계보 한 줄 견본(0233)
+    lineage: [{ ai_model_version_id: 55, train_run_id: 60, base: { ai_model_version_id: 71, model_name: "두께 회귀 견본" }, ai_ready_dataset_id: 9, dataset_name: "두께 학습용 자료" }],
+    serving: { readiness_state: "ready", modality: "tabular", problem_type: "classification" } }),
   80: model(80, { name: "준비 전 견본", framework: null, serving: null }),
   61: model(61, {
     name: "엇갈림 견본",

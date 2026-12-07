@@ -105,3 +105,25 @@ def test_읽기_연결은_쓰기를_DB_가_막는다(db_url, seeded):
     with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
         with db_catalog._connect(db_url) as c:
             c.execute("UPDATE ai_model SET name = 'x'")
+
+
+def test_학습이_만든_판의_상세에는_원래_모델_학습_작업_데이터셋_계보가_온다(db_url, conn, actor_id, seeded):
+    a, b, ds = seeded
+    one = lambda query, *params: conn.execute(query, params).fetchone()[0]
+    env = one("INSERT INTO env_profile (framework, framework_version, python_version) VALUES ('catboost', %s, '3.12') RETURNING env_profile_id",
+              f"t-{b.ai_model_version_id}-{a.ai_model_version_id}-{ds}")
+    recipe = one("INSERT INTO train_recipe (algorithm, split_method, train_ratio, test_ratio, created_by_app_user_id)"
+                 " VALUES ('CatBoost', 'random', 0.8, 0.2, %s) RETURNING train_recipe_id", actor_id)
+    run = one("INSERT INTO train_run (aas_composition_id, train_recipe_id, base_ai_model_version_id, aid_version_id, env_profile_id,"
+              " trace_id, global_trace_id, created_by_app_user_id)"
+              " SELECT min(c.aas_composition_id), %s, %s, (SELECT min(aid_version_id) FROM dataset_version WHERE aid_id = %s), %s, 't', 'g', %s"
+              " FROM aas_composition c RETURNING train_run_id", recipe, a.ai_model_version_id, ds, env, actor_id)
+    conn.execute("INSERT INTO train_result (train_run_id, produced_model_version_id, input_data_hash, routine_version, input_contract, provenance)"
+                 " VALUES (%s, %s, %s, 'r1', '{}'::jsonb, 'real')", (run, b.ai_model_version_id, "d" * 64))
+
+    made = catalog_view.model_body(db_catalog.get_model(db_url, b.ai_model_version_id), 10_000)["lineage"]
+    assert made == [{"ai_model_version_id": b.ai_model_version_id, "train_run_id": run,
+                     "base": {"ai_model_version_id": a.ai_model_version_id, "model_name": "첫 모델"},
+                     "ai_ready_dataset_id": None, "dataset_name": "진짜 데이터셋"}]
+    assert catalog_view.model_body(db_catalog.get_model(db_url, a.ai_model_version_id), 10_000)["lineage"] == []
+

@@ -22,6 +22,7 @@ import { DatasetSummaryBlock } from "@/components/register/step2/dataset-summary
 import { ModelFiles } from "@/components/model/model-files"
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
+import { LineageLine } from "@/components/registry/lineage-line"
 import { EngineInputTable, FrameworkSource, MetricsSource, OutputTable } from "@/components/registry/detail-values"
 import { TrainLink, trainLinkFor } from "@/components/registry/next-actions"
 import { SourceBadge } from "@/components/registry/source-badge"
@@ -80,6 +81,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
   const visibility = model?.visibility ?? dataset?.visibility ?? null
   const problem = model?.serving?.problem_type ?? model?.task_type ?? null
   const fileVersionId = model ? representativeVersionId(model) : null
+  const lineage = model?.lineage.find((x) => x.ai_model_version_id === fileVersionId)
   const outputRows =
     io.kind === "ready" && io.outputs.length
       ? io.outputs.map((o) => ({ name: o.name, shape: "—", description: o.meaning }))
@@ -118,6 +120,8 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
           추론해 보기가 없는 까닭 — {real.reason}
         </p>
       )}
+
+      {lineage && <LineageLine lineage={lineage} />}
 
       {model && fileVersionId !== null && <ModelFiles versionId={fileVersionId} files={versionFilesAt(model, fileVersionId)} />}
 
