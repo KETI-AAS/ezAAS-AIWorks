@@ -601,4 +601,6 @@ test("(가짜 응답) 옛 흐름 1 단계: 서비스가 준 AAS 구조가 옛 �
   await fillSteps(page, { from: "A1", stopAt: "D2", modelFile: { name: "model.zip", mimeType: "application/zip" } })
   await expect(page.getByText("AAS 파일 형식 칸(Metadata.Filetype):")).toBeVisible()
   await expect(page.getByText("AAS Metadata")).toHaveCount(0)
+  // 고른 데이터셋 파일에서 읽은 값(0234 · 가짜 요약)
+  await expect(page.getByTestId("dataset-summary")).toContainText("행 수")
 })

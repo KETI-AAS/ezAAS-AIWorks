@@ -2,7 +2,10 @@
 
 // 데이터셋 묶음의 특별한 칸(카드 0225): 데이터셋 파일(D1) · 읽은 데이터 카테고리 · 고른 파일 줄(D2). D3(대조)은 0222 가 목록에 칸을 넣는다.
 // 글 · 고르기 · 긴 글 · 키워드 칸(세부 유형 · 제목 · 태스크 · 공개 범위 · 개요 · 키워드)은 칸 목록과 field-view 가 그린다.
+import { DatasetSummaryBlock } from "@/components/register/step2/dataset-summary-block"
+import { TOO_BIG_TO_PICK } from "@/lib/register/dataset-summary"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
+import type { DatasetRead } from "@/lib/register/use-dataset-summary"
 import { AssetFileField, Field, LockedBox } from "@/components/register/step2/field-parts"
 import type { DatasetForm } from "@/components/register/step2/form-options"
 import { formatBytes } from "@/lib/inference/checks"
@@ -13,6 +16,8 @@ export type DatasetView = {
   setForm: (next: DatasetForm) => void
   file: File | null
   setFile: (file: File | null) => void
+  /** 고른 파일에서 읽은 값(0234) */
+  read: DatasetRead
   fileProblem: string | null
   submitting: boolean
   category: string
@@ -20,6 +25,14 @@ export type DatasetView = {
   detailTypeOptions: string[]
   knownKeywords: string[]
   onRegisterKeyword: (keyword: string) => void
+}
+
+const READ_TEXT: Record<DatasetRead["state"], string> = {
+  none: NOTE_TEXT.datasetReadHelp,
+  reading: "파일 안을 읽는 중입니다.",
+  done: "AAS · 모델과 맞대어 보지는 않습니다.",
+  too_big: TOO_BIG_TO_PICK,
+  failed: "파일 안을 지금 읽지 못했습니다. 등록은 그대로 할 수 있습니다.",
 }
 
 function extensionOf(name: string) {
@@ -52,7 +65,13 @@ export function DatasetFileReadView({ d }: { d: DatasetView }) {
       <div data-testid="dataset-file-read">
         <LockedBox value={file ? `${file.name} · ${formatBytes(file.size)}${extensionOf(file.name) ? ` · ${extensionOf(file.name)}` : ""}` : "—"} />
       </div>
-      <p className="text-xs text-muted-foreground">{NOTE_TEXT.datasetReadHelp}</p>
+      {d.read.state === "done" && (
+        <>
+          <span className="text-xs text-muted-foreground">{SOURCE_WORDS.datasetFile}</span>
+          <DatasetSummaryBlock summary={d.read.summary} />
+        </>
+      )}
+      <p className="text-xs text-muted-foreground" aria-live="polite">{READ_TEXT[d.read.state]}</p>
     </Field>
   )
 }

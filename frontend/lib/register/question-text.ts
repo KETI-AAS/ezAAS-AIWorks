@@ -159,7 +159,7 @@ export const NOTE_TEXT = {
   zipHelp: "맨 위에 entry.py · model/ · reference/input.json · reference/output.json 이 있어야 합니다.",
   zipWins: "zip 묶음을 골랐습니다 — 위의 모델 파일 · 기준 입력 · 기준 답은 쓰지 않습니다.",
   datasetRead: "고른 파일",
-  datasetReadHelp: "브라우저가 아는 것(이름 · 크기 · 형식)만 보입니다. 파일 안의 열은 아직 읽지 않고, AAS · 모델과 맞대지도 않습니다.",
+  datasetReadHelp: "파일을 고르면 행 · 열을 읽어 보입니다. AAS · 모델과 맞대어 보지는 않습니다.",
 } as const
 
 /** 답한 줄에 보일 값들. 화면이 값에서 만들어 넘긴다. */

@@ -263,11 +263,15 @@ export const DATASET_SHA = "a".repeat(64)
 /**
  * 「등록」 이 먼저 부르는 데이터셋 파일 올리기(/api/dataset-uploads)를 가짜로 받는다(서비스 쪽은 0221 시험이 본다).
  * 돌려주는 배열에 올린 요청의 머리글 · 몸통 크기가 쌓인다 — 등록 요청보다 먼저였는지는 calls 순서로 본다.
+ * 파일을 고를 때의 「요약만 받기」(0234)는 저장이 아니라 배열에 넣지 않고 아래 요약으로 답한다.
  */
 export async function mockDatasetUpload(page: Page, opts: { fail?: boolean } = {}) {
   const uploads: { fileName: string; bytes: number }[] = []
   await page.route("**/api/dataset-uploads", async (route) => {
     const req = route.request()
+    if (req.headers()["x-dataset-inspect-only"] === "1") {
+      return route.fulfill({ status: 200, json: { summary: { format: "csv", size_bytes: 8, status: "read", rows: 1, columns: 2, column_names: ["a", "b"], column_types: ["integer", "integer"] } } })
+    }
     uploads.push({ fileName: decodeURIComponent(req.headers()["x-file-name"] ?? ""), bytes: req.postDataBuffer()?.length ?? 0 })
     if (opts.fail) return route.fulfill({ status: 503, json: { error: { code: "registration.service_unreachable", message: "저장소에 닿지 못했다", retryable: true } } })
     return route.fulfill({ status: 201, json: { sha256: DATASET_SHA, size_bytes: uploads[uploads.length - 1].bytes, file_name: uploads[uploads.length - 1].fileName, format: "csv", storage_object_id: 7 } })

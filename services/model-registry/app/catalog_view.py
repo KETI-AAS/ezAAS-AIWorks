@@ -275,7 +275,9 @@ def _dataset_version_brief(v: dict) -> dict[str, Any]:
 
 
 def dataset_body(raw: dict, limit: int) -> dict[str, Any]:
+    summary = raw.get("dataset_file")  # 올린 파일에서 읽은 값(0234). 없으면 칸 자체를 싣지 않는다. AAS 값(records · columns)은 그대로다
     return {**dataset_item(raw["dataset"]), "visibility": dataset_card_visibility(raw.get("dataset_card")),
+            **({"dataset_file": summary} if isinstance(summary, dict) else {}),
             "versions": [_dataset_version_brief(v) for v in raw["versions"]],
             "pairs": [pair_item(p) for p in raw["pairs"]], **aas_fields(raw["aas_json"], limit)}
 

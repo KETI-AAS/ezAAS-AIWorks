@@ -134,3 +134,13 @@ def test_첫_판_details_가_공개_범위를_가진다_모델_판이_둘이어�
     later = conn.execute("SELECT max(ai_model_version_id) FROM model_version").fetchone()[0]
     got = read_download_target(db_url, later, "model")
     assert got["first_details"]["_registry"]["visibility"]["value"] == "private" and got["object"] is not None
+
+
+def test_데이터셋_상세는_묶인_등록의_파일_요약을_읽고_요약_없는_데이터셋은_None(db_url, conn, actor_id):
+    from app.db_catalog import get_dataset
+    f = _file(db_url, actor_id, "e")
+    with_file = _register(db_url, actor_id, version_label="1.0", dataset=_dataset(), dataset_file=f)
+    assert get_dataset(db_url, with_file.ai_dataset_id)["dataset_file"] is None  # 요약 없는 등록
+    conn.execute("UPDATE model_version SET details = jsonb_set(details, '{_registry,dataset_file}', '{\"rows\": 3}'::jsonb)"
+                 " WHERE ai_model_version_id = %s", (with_file.ai_model_version_id,))
+    assert get_dataset(db_url, with_file.ai_dataset_id)["dataset_file"] == {"rows": 3}

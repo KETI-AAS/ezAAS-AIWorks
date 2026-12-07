@@ -36,6 +36,7 @@ import {
 import { classNames, classValuesPrefill, dataCategoryFromFileType, inferenceFieldsGapDetail, inferencePrefill, type InferenceGapField } from "@/lib/aas/ai-submodel"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { Step2Body } from "@/components/register/step2/step2-body"
+import { useDatasetSummary } from "@/lib/register/use-dataset-summary"
 import { defaultKeywordSuggestions, detailTypesByCategory, modelAssetOptions, type DatasetForm, type ModelForm } from "@/components/register/step2/form-options"
 import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
@@ -152,6 +153,7 @@ export function RegisterWorkflow() {
   const [analysis, setAnalysis] = useState<AasAnalysis | null>(null)
   const [assignments, setAssignments] = useState<Record<string, AssetKind>>({})
   const [datasetFile, setDatasetFile] = useState<File | null>(null)
+  const datasetRead = useDatasetSummary(datasetFile) // 고른 파일에서 읽은 값(0234)
   const [modelFile, setModelFile] = useState<File | null>(null)
   const [knownKeywords, setKnownKeywords] = useState(defaultKeywordSuggestions)
   // 진짜 등록 길: 허브 인스턴스 키 · 파이썬 판 · 등록 결과
@@ -481,7 +483,7 @@ export function RegisterWorkflow() {
     knownKeywords, onRegisterKeyword: registerKeyword,
   }
   const datasetView = {
-    form: datasetInput, setForm: setDatasetInput, file: datasetFile, setFile: setDatasetFile, fileProblem: datasetFileProblem, submitting,
+    form: datasetInput, setForm: setDatasetInput, file: datasetFile, setFile: setDatasetFile, read: datasetRead, fileProblem: datasetFileProblem, submitting,
     category: dataCategory, fileType: datasetFileType, detailTypeOptions, knownKeywords, onRegisterKeyword: registerKeyword,
   }
   const answers: AnswerValues = {

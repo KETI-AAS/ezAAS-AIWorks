@@ -83,6 +83,14 @@ JOIN dataset_version dv ON dv.aid_version_id::text = mv.details -> '_registry' -
 WHERE dv.aid_id = %s AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_card') = 'object'
 ORDER BY mv.ai_model_version_id LIMIT 1
 """
+# 대표 판에 올라온 데이터셋 파일에서 읽은 요약(0234). 같은 판은 같은 파일이라 어느 등록의 것이든 같다 — 가장 새 것 하나.
+_DATASET_FILE = """
+SELECT mv.details -> '_registry' -> 'dataset_file' AS summary
+FROM model_version mv
+WHERE mv.details -> '_registry' ->> 'dataset_version_id' = %s::text
+  AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_file') = 'object'
+ORDER BY mv.ai_model_version_id DESC LIMIT 1
+"""
 _PAIR = _PAIRS_OF + " WHERE c.aas_composition_id = %s"
 # 찾기: 이름 또는 태그 한 칸에 그 글이 들어 있으면(대소문자 안 가림). LIKE 가 아니라 position 이라 % · _ 는 글자 그대로다.
 _FIND = (" AND (position(lower(%s) in lower({t}.name)) > 0"
@@ -182,8 +190,9 @@ def get_dataset(db_url: str, dataset_id: int) -> dict[str, Any] | None:
             versions = conn.execute(_DATASET_VERSIONS, (dataset_id,)).fetchall()
             pairs = conn.execute(_PAIRS_OF + " WHERE c.ai_dataset_id = %s ORDER BY c.aas_composition_id DESC", (dataset_id,)).fetchall()
             card = conn.execute(_DATASET_CARD, (dataset_id,)).fetchone()
+            found = conn.execute(_DATASET_FILE, (row["aid_version_id"],)).fetchone() if row["aid_version_id"] is not None else None
             return {"dataset": row, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs),
-                    "dataset_card": card["card"] if card else None}
+                    "dataset_card": card["card"] if card else None, "dataset_file": found["summary"] if found else None}
 
     return _guard(_read)
 
