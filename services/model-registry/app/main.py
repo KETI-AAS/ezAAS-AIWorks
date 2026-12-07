@@ -1,4 +1,4 @@
-# GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
+# GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /dataset-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
 # · POST /model-registrations/{id}/train-contract · POST /model-registrations/{id}/overrides · POST /model-registrations/{id}/dataset-card
 # · GET /model-registrations/{id}/reference-input
 # · POST /train-runs/{id}/registration · GET /hub-instances(/{key}/environment — Hub 동기화 표 읽기만)
@@ -17,8 +17,9 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_hub, db_overrides, db_read, de, hub_view
+from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, de, hub_view
 from .dataset_card import apply_dataset_card
+from .dataset_file import DEFAULT_CONTENT_TYPE, upload_dataset
 from .errors import RegistrationError
 from .hub import make_hub
 from .inference_fields import parse_header
@@ -93,6 +94,8 @@ def get_deps() -> Deps:
                 s.db_url, version_id, entries, actor),
             write_dataset_card=lambda version_id, entry, actor: db_dataset_card.write_dataset_card(
                 s.db_url, version_id, entry, actor),
+            write_dataset_object=lambda ref, object_type, actor: db_dataset_file.upsert_dataset_object(
+                s.db_url, ref, object_type, actor),
         )
     return _state["deps"]
 
@@ -139,6 +142,15 @@ def _text(request: Request, header: str, *, required: bool, default: str = "", p
     if not value and required:
         raise _bad_request(f"{header} 머리글이 필요하다")
     return value or default
+
+
+_CONTENT_TYPE_OK = re.compile(r"[A-Za-z0-9][\w.+-]*/[A-Za-z0-9][\w.+-]*(\s*;[ -~]*)?", re.ASCII)
+
+
+def _content_type(request: Request) -> str:
+    """Content-Type 머리글이 정상 꼴(type/subtype · 제어 글자 없음 · 255자 안)이면 그대로, 아니면 application/octet-stream."""
+    value = (request.headers.get("content-type") or "").strip()
+    return value if len(value) <= 255 and _CONTENT_TYPE_OK.fullmatch(value) else DEFAULT_CONTENT_TYPE
 
 
 def _aasx_ref(request: Request) -> AasxRef:
@@ -208,6 +220,29 @@ async def post_aasx_uploads(request: Request):
     try:
         digest, size = await _stream_to_file(request, fd, max_bytes, "AASX 파일")
         body = await run_in_threadpool(upload_aasx, deps, tmp, digest, size, file_name, environment_limit=max_bytes)
+        return JSONResponse(body, status_code=201)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+@app.post("/dataset-uploads")
+async def post_dataset_uploads(request: Request):
+    """본문 = 학습 데이터셋 파일 그대로(꼴은 가리지 않는다). 저장소에 없을 때만 올리고 storage_object 한 행을 남긴다. 등록은 따로(X-Dataset-Sha256)."""
+    actor = _actor(request)
+    file_name = _text(request, "x-file-name", required=False, default="dataset.bin", pattern=_CTRL_PATH)
+    max_bytes = get_settings().dataset_max_bytes
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > max_bytes:
+        raise RegistrationError(413, "registration.too_large", "데이터셋 파일이 너무 크다")
+    deps = get_deps()
+    await run_in_threadpool(require_actor, deps, actor)  # 행위자 → 본문 → 저장소 → 행(없는 사용자로 저장소를 채우지 못하게)
+    fd, tmp = tempfile.mkstemp(prefix="dataset-upload-")
+    try:
+        digest, size = await _stream_to_file(request, fd, max_bytes, "데이터셋 파일")
+        body = await run_in_threadpool(upload_dataset, deps, tmp, digest, size, file_name, _content_type(request), actor)
         return JSONResponse(body, status_code=201)
     finally:
         try:

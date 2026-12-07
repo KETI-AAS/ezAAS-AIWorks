@@ -74,6 +74,7 @@ class Deps:
     write_dataset_card: Callable[[int, dict, int], int] | None = None
     # 학습 데이터셋 파일(0221): 데이터셋 버킷 저장소(exists · upload · stat · open_stream) — 없으면 올리기 · 내려받기 길이 닫힌다
     dataset_store: Any = None
+    write_dataset_object: Callable[[Any, str, int], dict] | None = None  # db_dataset_file.upsert_dataset_object(db_url, ObjectRef, 꼴, 행위자) → {storage_object_id, file_name, object_type, size_bytes}
 
 
 @dataclass(frozen=True)
