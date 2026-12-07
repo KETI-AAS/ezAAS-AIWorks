@@ -104,7 +104,11 @@ test("일곱 단계: 2 ~ 5 는 연결 전 표시 · 건너뛰기 · 진행률 �
   const jobId = String((await posted.json()).job_id)
   // 시작해도 6 단계에 머문다(끝나야 7 단계)
   await expect(page.getByTestId("train-step-6")).toBeVisible()
-  await expect(page.getByTestId("train-step-7")).toBeVisible({ timeout: 30_000 })
+  // 학습 중: 6 단계에 머문 채 프로그램 출력 줄이 보인다(줄은 컨테이너가 찍고 몇 초 뒤 읽힌다)
+  await expect(page.getByTestId("train-output-line").first()).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId("train-run-step")).toBeVisible()
+  // 끝 처리까지 30 초를 넘길 때가 있다(36 초 실측) — train-submit 과 같은 90 초를 둔다
+  await expect(page.getByTestId("train-step-7")).toBeVisible({ timeout: 90_000 })
   await expect(page.getByTestId("train-result-step")).toBeVisible()
   // 7 단계: ✓ 는 끝낸 1 · 6 단계뿐, 연결 전 단계는 그대로
   for (const i of [1, 2, 3, 4]) await expect(checks(i)).toHaveCount(0)
@@ -113,4 +117,11 @@ test("일곱 단계: 2 ~ 5 는 연결 전 표시 · 건너뛰기 · 진행률 �
   const job = await (await request.get(`/api/de/train-runs/${jobId}`)).json()
   expect(job.job_id).toBe(Number(jobId))
   await expect(page.getByTestId("train-band")).not.toContainText("학습 중", { timeout: 30_000 })
+  // 끝난 것을 화면이 알면 머리띠 칩도 같이 내려간다
+  await expect(page.getByTestId("activity-chip")).toHaveCount(0, { timeout: 1_000 })
+  // 7 단계 「자세한 학습 기록」 에 프로그램 출력 줄이 엔진이 가진 만큼 남는다
+  await page.getByTestId("train-detail").locator("summary").click()
+  const logs = await (await request.get(`/api/de/train-runs/${jobId}/logs?after=0&limit=2000`)).json()
+  expect(logs.lines.length).toBeGreaterThan(0)
+  await expect(page.getByTestId("train-output-line")).toHaveCount(logs.lines.length, { timeout: 15_000 })
 })
