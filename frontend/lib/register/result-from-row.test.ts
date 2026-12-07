@@ -56,3 +56,10 @@ test("데이터셋 버전이 아직 정해지지 않은 행은 번호 0 · 빈 �
   expect(r.dataset.aid_version_id).toBe(0)
   expect(r.dataset.version).toBe("")
 })
+
+test("0245: 행의 training_dataset 은 결과 화면 꼴로 그대로 넘어가고, 행에 없으면 지어내지 않는다", () => {
+  const td = { state: "column_mismatch" as const, missing: ["A1523"], extra: ["LOT_ID"] }
+  expect(registeredFromRow({ ...row, training_dataset: td }, null).training_dataset).toEqual(td)
+  expect(registeredFromRow({ ...row, training_dataset: null }, null).training_dataset).toBeNull() // 파일을 안 올림 — 줄 없음
+  expect("training_dataset" in registeredFromRow(row, null)).toBe(false) // 옛 행
+})

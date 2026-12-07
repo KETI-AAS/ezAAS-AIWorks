@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useLongList } from "@/components/ui/long-list"
 import type { TrainContractState } from "@/hooks/use-train-contract"
 import type { TrainContractView } from "@/lib/de/client"
+import type { TrainingDatasetInfo } from "@/lib/register/training-dataset-line"
 import { reasonFix } from "@/lib/training/blocked-reason"
 import { algorithmName, dtypeName, problemName } from "@/lib/training/korean-names"
 import { contractView } from "@/lib/training/train-contract"
@@ -12,7 +13,14 @@ import { contractView } from "@/lib/training/train-contract"
 import { CONTROL, Field } from "./train-fields"
 
 // 서버가 넘긴 「올린 모델」 행에서 화면에 쓰는 칸만.
-export type ModelChoice = { composition: number; versionId: number; name: string; versionLabel: string | null }
+export type ModelChoice = {
+  composition: number
+  versionId: number
+  name: string
+  versionLabel: string | null
+  // 등록 행의 「학습 데이터셋으로 이어졌나」(0245). 없으면 모른다.
+  trainingDataset?: TrainingDatasetInfo | null
+}
 // rows 가 null 이면 등록 서비스에 닿지 못한 것이다.
 export type ModelChoices = { rows: ModelChoice[] | null }
 

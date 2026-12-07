@@ -32,6 +32,7 @@ export default async function TrainingStartPage({ searchParams }: { searchParams
             versionId: i.ai_model_version_id,
             name: i.name,
             versionLabel: i.aas_version_label,
+            trainingDataset: i.training_dataset ?? null,
           }))
         : null,
   }

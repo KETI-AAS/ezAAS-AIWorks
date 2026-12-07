@@ -53,6 +53,24 @@ def _source_fields(registry: Any) -> dict[str, Any]:
     }
 
 
+def _names(value: Any) -> list[str]:
+    return [n for n in value if isinstance(n, str)] if isinstance(value, list) else []
+
+
+def _training_dataset(registry: Any) -> dict[str, Any] | None:
+    """등록 때 details._registry.training_dataset 에 남긴 학습 데이터셋 잇기 결과(0245)를 내보낼 꼴로 다시 만든다 — 번호 · 낱말 · 열 이름 목록만.
+    옛 행 · 모르는 꼴 · 모르는 상태는 None(오류 아님)."""
+    entry = registry.get("training_dataset") if isinstance(registry, dict) else None
+    state = entry.get("state") if isinstance(entry, dict) else None
+    if state == "linked" and type(entry.get("ai_ready_dataset_id")) is int:
+        return {"state": state, "ai_ready_dataset_id": entry["ai_ready_dataset_id"]}
+    if state == "column_mismatch":
+        return {"state": state, "missing": _names(entry.get("missing")), "extra": _names(entry.get("extra"))}
+    if state == "not_linked" and isinstance(entry.get("reason"), str):
+        return {"state": state, "reason": entry["reason"]}
+    return {"state": state} if state == "link_failed" else None
+
+
 def _row(r: tuple) -> dict[str, Any]:
     return {
         "ai_model_version_id": r[0], "ai_model_id": r[1], "name": r[2], "task_type": r[3],
@@ -65,6 +83,7 @@ def _row(r: tuple) -> dict[str, Any]:
         },
         "has_train_contract": bool(r[13]),
         **_source_fields(r[14]),
+        "training_dataset": _training_dataset(r[14]),
         "registered_version_id": r[0], "later_version": False, "later_versions": list(r[15]),
     }
 

@@ -1,18 +1,20 @@
 # 등록 잇기(0221 A3): 머리글 셋 → 데이터셋 파일 확인 → 행 인자. 가짜 저장소 · 가짜 행 쓰기.
 # 판 다시 쓰기 · 새 판 ` (2)` · storage 칸은 진짜 DB 로 tests/integration/test_dataset_file_db.py 가 본다.
 import hashlib
-
+import io
+import json
+import zipfile
 from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main
+from app import dataset_summary, main
 from app.db import DatasetFileRef
 from app.register import Deps
 from app.settings import Settings
 from app.store import StoreUnavailable
-from tests.test_register import HEADERS, Spy, _cols, _make_aasx
+from tests.test_register import HEADERS, Spy, _cols, _inference_header, _make_aasx
 
 SHA = "ab" * 32
 KEY = f"sha256/{SHA}"
@@ -39,16 +41,17 @@ class FakeDatasetStore:
 @pytest.fixture
 def reg(tmp_path):
     main._state.clear()
-    main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 100)
+    main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 100_000)
 
-    def build(store=None, objects=None):
+    def build(store=None, objects=None, link=None):
         spy = Spy(_make_aasx(tmp_path))
         store = store or FakeDatasetStore()
         rows = {("aas-datasets", KEY): 41} if objects is None else objects
         main._state["deps"] = Deps(
             spy, spy, spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists,
             hub_environment_columns=lambda key, include_deleted=False: _cols(spy.aasx_path),
-            dataset_store=store, find_dataset_object=lambda bucket, key: rows.get((bucket, key)))
+            dataset_store=store, find_dataset_object=lambda bucket, key: rows.get((bucket, key)),
+            link_training_dataset=link)
         return TestClient(main.app), spy, store
 
     yield build
@@ -108,3 +111,86 @@ def test_지문_꼴이_틀리면_400_bad_request_이다(reg):
         r = c.post("/model-registrations", content=b"zip", headers={**HEADERS, "X-Dataset-Sha256": bad})
         assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.bad_request")
     assert spy.untouched()
+
+
+# ---- 학습 데이터셋 잇기(0245): 열 대조 → 사슬 쓰기. 쓰기 SQL 은 tests/integration/test_training_dataset_db.py ----
+
+def _note(names, fmt="csv"):
+    """올리기가 남기는 요약 json(summary/<지문>.json)."""
+    body = {"format": fmt, "status": "read", "rows": 7, "columns": len(names), "column_names": names, "reader": dataset_summary.READER}
+    return {f"summary/{SHA}.json": json.dumps(body).encode()}
+
+
+def _bundle(*features):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("reference/input.json", json.dumps([{f: 1 for f in features}]))
+    return buf.getvalue()
+
+
+LINK_HEADERS = {**FILE_HEADERS, "X-Inference-Fields": _inference_header()}  # 타깃 열 y
+
+
+class Linker:
+    def __init__(self, fail=False):
+        self.calls, self.fail = [], fail
+
+    def __call__(self, **kw):
+        self.calls.append(kw)
+        if self.fail:
+            raise RuntimeError("SECRET-VALUE")
+        return {"state": "linked", "legacy_dataset_id": 11, "dataset_build_id": 12, "ai_ready_dataset_id": 13, "storage_object_id": 41}
+
+
+def test_열이_입력_칸_더하기_타깃과_같으면_사슬을_한_번_잇고_응답에_번호를_싣는다(reg):
+    link = Linker()
+    c, spy, _ = reg(store=FakeDatasetStore(notes=_note(["y", "x1", "x2"])), link=link)
+    r = c.post("/model-registrations", content=_bundle("x1", "x2"), headers=LINK_HEADERS)
+    assert r.status_code == 201
+    assert r.json()["training_dataset"] == {"state": "linked", "legacy_dataset_id": 11, "dataset_build_id": 12,
+                                            "ai_ready_dataset_id": 13, "storage_object_id": 41}
+    assert link.calls == [{
+        "version_id": 2, "storage_object_id": 41, "actor_id": 7, "name": "urn:test:dataset:1", "version_label": "1.0-abc",
+        "record_count": 7, "column_count": 3, "source_uri": f"registry:dataset-upload/{SHA}"}]
+    assert "training_dataset" not in spy.rows[0]["columns"]["details"]["_registry"]  # 번호는 잇고 나서 db 가 적는다
+
+
+def test_잇다가_실패해도_등록은_끝나고_응답은_link_failed_이며_로그에_값이_없다(reg, caplog):
+    link = Linker(fail=True)
+    c, spy, _ = reg(store=FakeDatasetStore(notes=_note(["y", "x1"])), link=link)
+    r = c.post("/model-registrations", content=_bundle("x1"), headers=LINK_HEADERS)
+    assert r.status_code == 201 and r.json()["ai_model_version_id"] == 2
+    assert r.json()["training_dataset"] == {"state": "link_failed"} and len(link.calls) == 1
+    assert "RuntimeError" in caplog.text and "SECRET-VALUE" not in caplog.text
+
+
+def test_열이_어긋나면_잇지_않고_까닭을_행과_응답에_남긴다(reg):
+    link = Linker()
+    c, spy, _ = reg(store=FakeDatasetStore(notes=_note(["y", "x1", "z"])), link=link)
+    r = c.post("/model-registrations", content=_bundle("x1", "x2"), headers=LINK_HEADERS)
+    want = {"state": "column_mismatch", "missing": ["x2"], "extra": ["z"]}
+    assert r.status_code == 201 and r.json()["training_dataset"] == want and not link.calls
+    assert spy.rows[0]["columns"]["details"]["_registry"]["training_dataset"] == want
+
+
+def test_요약이_없으면_not_linked_summary_missing_이다(reg):
+    link = Linker()
+    c, spy, _ = reg(link=link)
+    r = c.post("/model-registrations", content=_bundle("x1"), headers=LINK_HEADERS)
+    want = {"state": "not_linked", "reason": "summary_missing"}
+    assert r.json()["training_dataset"] == want and not link.calls
+    assert spy.rows[0]["columns"]["details"]["_registry"]["training_dataset"] == want
+
+
+def test_잇는_길이_연결돼_있지_않으면_not_wired_이고_등록은_된다(reg):
+    c, spy, _ = reg(store=FakeDatasetStore(notes=_note(["y", "x1"])))
+    r = c.post("/model-registrations", content=_bundle("x1"), headers=LINK_HEADERS)
+    assert r.status_code == 201 and r.json()["training_dataset"] == {"state": "not_linked", "reason": "not_wired"}
+
+
+def test_데이터셋_파일이_없으면_잇기를_보지_않고_training_dataset_은_None이다(reg):
+    link = Linker()
+    c, spy, _ = reg(store=FakeDatasetStore(notes=_note(["y", "x1"])), link=link)
+    r = c.post("/model-registrations", content=_bundle("x1"), headers={**HEADERS, "X-Inference-Fields": _inference_header()})
+    assert r.status_code == 201 and r.json()["training_dataset"] is None and not link.calls
+    assert "training_dataset" not in spy.rows[0]["columns"]["details"]["_registry"]

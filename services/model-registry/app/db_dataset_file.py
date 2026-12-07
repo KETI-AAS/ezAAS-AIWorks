@@ -1,5 +1,5 @@
 # 학습 데이터셋 파일(0221) 쓰기 · 읽기 SQL. storage_object 한 행이 파일 하나 — 이름 · 자리(버킷 + 열쇠) · 지문 · 꼴(object_type) · 크기.
-# psycopg 는 db.py · db_read.py · db_contract.py · db_hub.py · db_catalog.py · db_overrides.py · db_dataset_card.py 와 이 파일에만. 메시지 · 로그에 접속 문자열도 값도 싣지 않는다.
+# psycopg 는 db.py · db_read.py · db_contract.py · db_hub.py · db_catalog.py · db_overrides.py · db_dataset_card.py · db_training_dataset.py 와 이 파일에만. 메시지 · 로그에 접속 문자열도 값도 싣지 않는다.
 # 새 표 · 새 칸 없음 — 엔진 schema.sql 에 있는 칸만 쓴다.
 import logging
 from typing import Any

@@ -17,7 +17,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, de, hub_view
+from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, db_training_dataset, de, hub_view
 from .dataset_card import apply_dataset_card
 from .dataset_file import DEFAULT_CONTENT_TYPE, inspect_dataset, upload_dataset
 from .download import open_download
@@ -99,6 +99,7 @@ def get_deps() -> Deps:
             find_dataset_object=lambda bucket, key: db_dataset_file.find_dataset_object(s.db_url, bucket, key),
             write_dataset_object=lambda ref, object_type, actor: db_dataset_file.upsert_dataset_object(
                 s.db_url, ref, object_type, actor),
+            link_training_dataset=lambda **kw: db_training_dataset.link_ready_dataset(s.db_url, **kw),
         )
     return _state["deps"]
 

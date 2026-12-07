@@ -22,6 +22,8 @@ export type Registered = {
   aasx_size_bytes?: number
   hub_attachments?: HubAttachments | null
   dataset: { ai_dataset_id: number; aid_version_id: number; name: string; version: string; reused: boolean; notes: string[] }
+  // 올린 데이터셋 파일이 학습 데이터셋으로 이어졌는지(0245). 파일을 안 올렸으면 null · 옛 응답에는 없다. 화면은 parseTrainingDataset 으로 읽는다(모르는 꼴은 줄 없음).
+  training_dataset?: unknown
   // 주소로 다시 연 결과(등록 행에서 다시 만든 꼴)면 true — 등록 요청의 응답에만 있던 값(읽기 알림 · 이미 있던 데이터셋 · 메모)은 없다(카드 0161)
   from_row?: true
 }

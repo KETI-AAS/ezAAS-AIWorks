@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from typing import Any, Literal
 from zipfile import BadZipFile, ZipFile
 
-from . import aasx, annotation, dataset, nameplate
+from . import aasx, annotation, dataset, nameplate, training_dataset
 from .aasx_pack import bind_environment, check_readable, pack
 from .db import DatasetFileRef, ObjectRef
 from .dataset_summary import keep_target_labels
@@ -79,6 +79,8 @@ class Deps:
     download_target: Callable[[int, str], dict | None] | None = None  # db_dataset_file.read_download_target(db_url, 판 번호, 종류) → {first_details, object} | None
     find_dataset_object: Callable[[str, str], int | None] | None = None  # db_dataset_file.find_dataset_object(db_url, 버킷, 열쇠) → storage_object_id | None
     write_dataset_object: Callable[[Any, str, int], dict] | None = None  # db_dataset_file.upsert_dataset_object(db_url, ObjectRef, 꼴, 행위자) → {storage_object_id, file_name, object_type, size_bytes}
+    # 학습 데이터셋 잇기(0245): db_training_dataset.link_ready_dataset(db_url, ·키워드 인자) → details 에 적은 칸. 없으면 잇지 않고 not_wired 로 남긴다
+    link_training_dataset: Callable[..., dict] | None = None
 
 
 @dataclass(frozen=True)
@@ -192,6 +194,17 @@ def _target_of(rows: dataset.DatasetRows | None) -> tuple[str | None, str | None
     note = (registry.get("annotation") or {}).get("target") or {}
     column = note.get("column_name") or rows.metadata.get("TargetVariable")
     return column if isinstance(column, str) else None, registry.get("problem") or rows.problem
+
+
+def with_training_dataset(columns: dict, entry: dict | None) -> dict:
+    """데이터셋 파일의 열이 입력 칸 + 타깃과 다르거나 잇지 못한 까닭(0245)을 details._registry.training_dataset 에 남긴다. 없으면 그대로.
+    이미 있는 _registry 값은 그대로 둔다."""
+    if entry is None:
+        return columns
+    details = columns["details"]
+    registry = details.get(REGISTRY_KEY)
+    registry = registry if isinstance(registry, dict) else {}
+    return {**columns, "details": {**details, REGISTRY_KEY: {**registry, "training_dataset": entry}}}
 
 
 def dataset_store_of(deps: Deps):
@@ -402,6 +415,24 @@ def _check_bundle_entries(path: str) -> None:
         )
 
 
+def _link_training_dataset(
+    deps: Deps, ids, dataset_file: DatasetFileRef, summary: dict, dataset_sha256: str, actor_id: int, name: str,
+) -> dict:
+    """열이 맞는 판에 엔진 학습 데이터셋 사슬을 만든다(한 트랜잭션). 어떤 실패도 등록을 막지 않는다 — 예외 종류만 로그에 남기고 link_failed."""
+    if deps.link_training_dataset is None:
+        return {"state": "not_linked", "reason": "not_wired"}
+    rows = summary.get("rows")
+    try:
+        return deps.link_training_dataset(
+            version_id=ids.ai_model_version_id, storage_object_id=dataset_file.storage_object_id,
+            actor_id=actor_id, name=name, version_label=ids.aid_version_label,
+            record_count=rows if type(rows) is int else None, column_count=len(summary["column_names"]),
+            source_uri=f"registry:dataset-upload/{dataset_sha256}")
+    except Exception as e:  # 잇기가 깨져도 등록은 이미 끝났다
+        log.warning("학습 데이터셋 잇기 실패: %s", type(e).__name__)  # 종류만 — 값 · 열 이름은 싣지 않는다
+        return {"state": "link_failed"}
+
+
 def register_model(
     deps: Deps, bundle: BundleInfo, *, actor_id: int, aasx_ref: AasxRef, name: str, task_type: str,
     python_version: str | None, inference_fields: InferenceFields | None = None, dataset_title: str | None = None,
@@ -424,12 +455,21 @@ def register_model(
         columns = with_source_values(with_screen_values(aas.columns, python_version, inference_fields), source, aasx_digest, hub_counts)
         columns = with_visibility(columns, card.visibility, actor_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))
         columns = with_dataset_screen(columns, dataset_detail_type, dataset_task)
+        summary = load_summary(dataset_store_of(deps), dataset_sha256) if dataset_sha256 else None
 
         # 화면값 → labeled(첨부가 준 타깃 · 클래스는 첨부가 이긴다) · AAS 에 데이터셋 이름이 없으면 2단계 제목
         ds_rows = dataset.with_screen_title(with_dataset_screen_values(aas.dataset, inference_fields), dataset_title)
         if dataset_sha256:
-            summary = load_summary(dataset_store_of(deps), dataset_sha256)
             columns = with_dataset_file(columns, keep_target_labels(summary, *_target_of(ds_rows)))
+        decision = None  # 학습 데이터셋 잇기 판정(0245) — 데이터셋 파일이 있을 때만. 못 이으면 까닭을 행에 같이 쓴다
+        if dataset_sha256:
+            try:
+                decision = training_dataset.decide(summary, training_dataset.reference_features(bundle.path),
+                                                   training_dataset.target_of(ds_rows.labeled, ds_rows.metadata))
+            except Exception as e:  # 판정이 깨져도 등록은 계속한다
+                log.warning("학습 데이터셋 판정 실패: %s", type(e).__name__)
+                decision = training_dataset.Decision(training_dataset.NOT_LINKED, "decide_failed")
+            columns = with_training_dataset(columns, training_dataset.details_entry(decision))
 
         _put_if_missing(deps, bundle.path, bundle.sha256, "application/zip")
         _put_if_missing(deps, aasx_path, aasx_digest, AASX_CONTENT_TYPE)
@@ -454,6 +494,11 @@ def register_model(
         )
     if aas.dataset_notes:
         log.info("데이터셋 알림: %s", ",".join(aas.dataset_notes))  # 낱말만
+    linked = None
+    if decision is not None:
+        linked = (_link_training_dataset(deps, ids, dataset_file, summary, dataset_sha256, actor_id,
+                                         aas.dataset.name if ids.dataset_reused else ds_rows.name)
+                  if decision.state == training_dataset.LINKABLE else training_dataset.details_entry(decision))
     prepare, prepare_error = _prepare_summary(deps.prepare(ids.ai_model_version_id, actor_id))
     return {
         "ai_model_id": ids.ai_model_id,
@@ -478,4 +523,6 @@ def register_model(
             "reused": ids.dataset_reused,
             "notes": aas.dataset_notes,
         },
+        # 학습 데이터셋 잇기(0245) — 데이터셋 파일이 없으면 None. linked{사슬 번호} | column_mismatch{missing, extra} | not_linked{reason} | link_failed
+        "training_dataset": linked,
     }

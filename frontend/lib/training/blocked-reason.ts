@@ -4,7 +4,10 @@ import type { DatasetSource } from "@/components/training/train-dataset-field"
 import type { TrainContractState } from "@/hooks/use-train-contract"
 import type { AlgorithmsLoaded } from "@/hooks/use-train-lists"
 
+import type { TrainingDatasetInfo } from "@/lib/register/training-dataset-line"
+
 import { reasonText } from "./contract-reasons"
+import { NO_DATASET_TEXT, registrationReasonLine } from "./empty-dataset-text"
 import { lockedFromContract } from "./train-contract"
 
 // go: 곁에 둘 이동 단추. step1 = 학습 1단계(모델 고르기), register = 자산 등록 화면.
@@ -43,6 +46,8 @@ export type BlockedInput = {
   versionId: number | null
   contract: TrainContractState
   datasets: DatasetSource
+  // 고른 모델 버전의 등록 행이 말하는 「학습 데이터셋으로 이어졌나」(0245). 모르면 없음 · null — 일반 문장을 낸다.
+  trainingDataset?: TrainingDatasetInfo | null
 }
 
 export function blockedReason(p: BlockedInput): Blocked | null {
@@ -65,23 +70,31 @@ export function blockedReason(p: BlockedInput): Blocked | null {
     if (view.reason !== null) return { text: `이 모델 버전은 학습할 수 없습니다. ${reasonText(view.reason)}`, ...reasonFix(view.reason) }
     return { text: "이 모델 버전은 학습할 수 없습니다. 학습 스키마에 알고리즘 · 문제 유형 · 타깃 열 가운데 빈 것이 있습니다.", ...UNKNOWN_FIX }
   }
-  return datasetBlocked(p.datasets, p.versionId)
+  return datasetBlocked(p.datasets, p.versionId, p.trainingDataset ?? null)
 }
 
-// 등록 서비스는 학습 데이터셋을 만들지 않는다 — 「데이터셋 파일을 다시 올리라」 고 안내하지 않는다.
-function datasetBlocked(d: DatasetSource, versionId: number): Blocked | null {
+// 등록 서비스는 올린 데이터셋 파일의 열이 모델과 맞으면 학습 데이터셋으로 이어 둔다(0245). 비어 있으면 까닭은 등록 행이 안다.
+const EMPTY_FIX: Fix = {
+  fix: "등록 때 올린 데이터셋 파일의 열이 모델과 다를 때 · 데이터셋 없이 등록했을 때 학습 데이터셋이 생기지 않습니다. 열을 모델 입력 · 타깃에 맞춘 데이터셋 파일로 모델을 다시 등록하세요.",
+  go: "register",
+}
+const EMPTY_FIX_BY_STATE: Partial<Record<TrainingDatasetInfo["state"], Fix>> = {
+  column_mismatch: { fix: "열을 모델 입력 · 타깃에 맞춘 데이터셋 파일로 모델을 다시 등록하세요.", go: "register" },
+  link_failed: { fix: "관리자에게 알려 주세요.", go: null },
+}
+
+function datasetBlocked(d: DatasetSource, versionId: number, info: TrainingDatasetInfo | null): Blocked | null {
   switch (d.kind) {
     case "list":
       return null
     case "idle":
     case "loading":
       return { text: "학습 데이터셋 목록을 불러오는 중입니다.", fix: WAIT, go: null }
-    case "empty":
-      return {
-        text: "이 모델 버전에 맞는 학습 데이터셋이 없습니다.",
-        fix: `등록 때 올린 데이터셋 파일만으로는 학습 데이터셋이 생기지 않습니다. 관리자에게 모델 버전 번호 ${versionId} 의 학습 데이터 준비를 요청하세요.`,
-        go: null,
-      }
+    case "empty": {
+      const line = registrationReasonLine(info, versionId)
+      if (line === null || info === null) return { text: NO_DATASET_TEXT, ...EMPTY_FIX }
+      return { text: line, ...(EMPTY_FIX_BY_STATE[info.state] ?? EMPTY_FIX) }
+    }
     case "blocked":
       return { text: d.reason, fix: "관리자에게 알려 주세요.", go: null }
     case "fail":

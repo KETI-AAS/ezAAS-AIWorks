@@ -1,6 +1,8 @@
 // 서버 전용. 등록 서비스의 읽기 경로 셋을 부른다. 닿지 못하거나 꼴이 틀리면 지어내지 않고 unreachable / error 로 답한다.
 import { deDevActorUserId } from "@/lib/de/config"
 
+import { parseTrainingDataset, type TrainingDatasetInfo } from "@/lib/register/training-dataset-line"
+
 import { registryModelRegistryUrl } from "./model-registry-config"
 
 export type RegistrationDataset = {
@@ -30,6 +32,8 @@ export type RegistrationRow = {
   registered_version_id?: number
   later_version?: boolean
   later_versions?: number[]
+  // 등록 때 올린 데이터셋 파일이 학습 데이터셋으로 이어졌는지(0245). 옛 행에는 없다(없음 · null = 줄 없음). 모르는 꼴은 null.
+  training_dataset?: TrainingDatasetInfo | null
 }
 
 export type RegistrationsResult =
@@ -120,6 +124,7 @@ export function parseRow(v: unknown): RegistrationRow | null {
     },
     ...sourceFields(r),
     ...laterFields(r),
+    ...(Object.hasOwn(r, "training_dataset") ? { training_dataset: parseTrainingDataset(r.training_dataset) } : {}),
   }
 }
 

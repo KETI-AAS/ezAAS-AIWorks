@@ -9,7 +9,7 @@ export type DatasetsForVersion =
   | { kind: "list"; items: ReadyDatasetItem[] }
 
 export const NO_BUILD_VERSION = "엔진이 데이터셋을 만든 모델 버전을 알려 주지 않아 고를 수 없습니다."
-export const NO_DATASET_FOR_VERSION = "이 모델 버전으로 만든 학습 데이터가 없습니다."
+export const NO_DATASET_FOR_VERSION = "이 모델 버전에 맞는 학습 데이터셋이 없습니다."
 
 export function datasetsForVersion(items: ReadyDatasetItem[], versionId: number): DatasetsForVersion {
   if (items.some((d) => d.build_ai_model_version_id === undefined)) return { kind: "blocked", reason: NO_BUILD_VERSION }

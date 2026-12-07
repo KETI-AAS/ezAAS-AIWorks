@@ -16,6 +16,7 @@ import { cardSaveView, initialCardSave, resaveDatasetCard, type CardSaveState, t
 import { checkFieldWord } from "@/lib/register/code-words"
 import { readinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
+import { parseTrainingDataset, trainingDatasetLine } from "@/lib/register/training-dataset-line"
 import type { ReviewPhase } from "@/lib/review/review-text"
 import { validationGroups, type ContractPhase } from "@/lib/register/validation-view"
 import { cn } from "@/lib/utils"
@@ -130,6 +131,8 @@ export function RegistrationResult({ result, datasetCard }: { result: Registered
   const versionId = result.ai_model_version_id
   const sourceText = aasxSourceText(result.aasx_source, result.hub_attachments)
   const unmatchedText = aasxUnmatchedReasonText(result.hub_attachments)
+  const trainingDataset = parseTrainingDataset(result.training_dataset)
+  const trainingLine = trainingDatasetLine(trainingDataset, versionId)
   const [jobId, setJobId] = useState<number | null>(result.prepare?.job_id ?? null)
   const [prepareErr, setPrepareErr] = useState(result.prepare_error)
   const [retrying, setRetrying] = useState(false)
@@ -202,6 +205,11 @@ export function RegistrationResult({ result, datasetCard }: { result: Registered
           {sourceText && <Row label="AASX 출처" value={sourceText} testId="aasx-source" />}
           {unmatchedText && <Row label="못 담은 첨부" value={unmatchedText} testId="aasx-unmatched" />}
         </dl>
+        {trainingLine && (
+          <p className="mt-2.5 text-sm font-medium text-foreground" data-testid="register-training-dataset" data-state={trainingDataset?.state}>
+            {trainingLine}
+          </p>
+        )}
       </Notice>
 
       {!result.from_row && <DatasetCardSave versionId={versionId} outcome={datasetCard} />}

@@ -46,7 +46,7 @@ describe("학습 시작이 꺼진 까닭", () => {
     ["타깃 없는 모델", { contract: { kind: "ok", view: view({ trainable: false, reason: "target_missing", target: null }) } }, "타깃 열을 하나로 정하지 못했습니다", "register"],
     ["표가 아닌 모델", { contract: { kind: "ok", view: view({ trainable: false, reason: "not_tabular" }) } }, "표 형식 모델만", "step1"],
     ["데이터셋 읽는 중", { datasets: { kind: "loading" } }, "학습 데이터셋 목록을 불러오는 중", null],
-    ["데이터셋 0건", { datasets: { kind: "empty", reason: "x" } }, "맞는 학습 데이터셋이 없습니다", null],
+    ["데이터셋 0건", { datasets: { kind: "empty", reason: "x" } }, "맞는 학습 데이터셋이 없습니다", "register"],
     ["데이터셋 거를 근거 없음", { datasets: { kind: "blocked", reason: "엔진이 알려 주지 않아" } }, "엔진이 알려 주지 않아", null],
     ["데이터셋 목록 실패", { datasets: { kind: "fail", message: "502", code: null } }, "학습 데이터셋 목록을 불러오지 못했습니다. 502", null],
   ])("%s", (_name, patch, text, go) => {
@@ -56,11 +56,37 @@ describe("학습 시작이 꺼진 까닭", () => {
     expect(got?.fix.trim()).not.toBe("")
   })
 
-  it("데이터셋이 없을 때는 모델 버전 번호를 알려 주고, 파일을 다시 올리라고 하지 않는다", () => {
-    const got = of({ datasets: { kind: "empty", reason: "x" } })
-    expect(got?.fix).toContain("모델 버전 번호 7")
-    expect(got?.fix).toContain("관리자에게")
-    expect(got?.fix).not.toContain("올리세요")
+  it("데이터셋이 없고 까닭을 모르면: 일반 문장 + 열을 맞춰 모델을 다시 등록하라는 할 일(등록 화면으로)", () => {
+    for (const trainingDataset of [undefined, null, { state: "linked" as const, ai_ready_dataset_id: 3 }]) {
+      const got = of({ datasets: { kind: "empty", reason: "x" }, trainingDataset })
+      expect(got?.text).toBe("이 모델 버전에 맞는 학습 데이터셋이 없습니다.")
+      expect(got?.fix).toContain("열을 모델 입력 · 타깃에 맞춘 데이터셋 파일로 모델을 다시 등록하세요.")
+      expect(got?.fix).toContain("데이터셋 없이 등록했을 때")
+      expect(got?.go).toBe("register")
+    }
+  })
+
+  it("데이터셋이 없고 열이 어긋났다고 등록 행이 말하면: 그 한 줄이 까닭 글이다", () => {
+    const got = of({ datasets: { kind: "empty", reason: "x" }, trainingDataset: { state: "column_mismatch", missing: ["A1523"], extra: ["LOT_ID"] } })
+    expect(got?.text).toContain("다른 칸: A1523(데이터셋에 없음) · LOT_ID(모델에 없음)")
+    expect(got?.text).toContain("학습 데이터셋으로 잇지 않았습니다.")
+    expect(got?.text).not.toContain("이 모델 버전에 맞는 학습 데이터셋이 없습니다")
+    expect(got?.fix).toContain("다시 등록하세요")
+    expect(got?.go).toBe("register")
+  })
+
+  it("이어지지 않음 · 이어 붙이기 실패도 그 한 줄을 낸다. 이어 붙이기 실패는 관리자에게(모델 버전 번호를 글에 담는다)", () => {
+    const nl = of({ datasets: { kind: "empty", reason: "x" }, trainingDataset: { state: "not_linked", reason: "not_csv" } })
+    expect(nl?.text).toBe("CSV 파일이 아니라 학습 데이터셋으로 잇지 않았습니다.")
+    expect(nl?.go).toBe("register")
+    const lf = of({ datasets: { kind: "empty", reason: "x" }, trainingDataset: { state: "link_failed" } })
+    expect(lf?.text).toContain("모델 버전 번호 7")
+    expect(lf?.fix).toContain("관리자에게")
+    expect(lf?.go).toBeNull()
+  })
+
+  it("등록 행의 까닭은 데이터셋이 비었을 때만 쓴다(목록이 있으면 까닭이 없다)", () => {
+    expect(of({ datasets: { kind: "list", items: [] }, trainingDataset: { state: "column_mismatch", missing: ["x"], extra: [] } })).toBeNull()
   })
 
   it("까닭 낱말마다 뜻과 할 일이 짝으로 있다", () => {
