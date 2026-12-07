@@ -58,6 +58,11 @@ export function TrainWorkbench({
   const { algos, datasets: listed } = useTrainLists(versionId)
   // 목록이 비었을 때의 까닭은 등록 행이 안다 — 칸 · 꺼진 까닭이 같은 글을 쓴다.
   const datasets = useMemo(() => withRegistrationReason(listed, modelRow?.trainingDataset, versionId), [listed, modelRow, versionId])
+  // 고를 데이터셋이 하나뿐이면 처음부터 그것을 골라 둔다(0239 검증 기준 밖 알림 · 요약 「골라야 시작」과 켜진 단추가 엇갈리던 것).
+  const onlyDataset = datasets.kind === "list" && datasets.items.length === 1 ? String(datasets.items[0].ai_ready_dataset_id) : null
+  useEffect(() => {
+    if (onlyDataset !== null && form.dataset === "") setForm((f) => (f.dataset === "" ? { ...f, dataset: onlyDataset } : f))
+  }, [onlyDataset, form.dataset])
   const list = useMemo<TrainAlgorithmList>(() => (algos.kind === "ok" ? algos.list : { algorithms: [] }), [algos])
   const contract = useTrainContract(versionId)
   // 다른 판의 계약이 한 번 남아 있어도 잠그지 않는다.
