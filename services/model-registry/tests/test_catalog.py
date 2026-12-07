@@ -310,10 +310,10 @@ def test_model_list_line_carries_user_overrides():
 
 def test_model_detail_carries_training_lineage():
     row = {"ai_model_version_id": 76, "train_run_id": 60, "base_ai_model_version_id": 75, "base_model_name": "base",
-           "ai_ready_dataset_id": 9, "dataset_name": "data"}
+           "ai_ready_dataset_id": 9, "dataset_name": "data", "trained_by": 43}
     raw = {"model": _model(), "versions": [], "pairs": [], "aas_json": None, "lineage": [row, {**row, "base_ai_model_version_id": None}]}
     first, scratch = cv.model_body(raw, 10_000)["lineage"]
     assert first == {"ai_model_version_id": 76, "train_run_id": 60, "base": {"ai_model_version_id": 75, "model_name": "base"},
-                     "ai_ready_dataset_id": 9, "dataset_name": "data"}
+                     "ai_ready_dataset_id": 9, "dataset_name": "data", "trained_by": 43}
     assert scratch["base"] is None
     assert cv.model_body({**raw, "lineage": []}, 10_000)["lineage"] == []

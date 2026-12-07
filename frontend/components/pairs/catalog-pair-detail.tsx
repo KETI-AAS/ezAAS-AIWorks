@@ -57,6 +57,8 @@ export type CatalogPairView = {
   aas: { env: AasEnvironment; versionLabel: string | null } | null
   io: EngineIo
   framework: SupportedFramework
+  /** 엔진에 요청하는 사용자 번호(웹 서버 설정) — 학습 기록 링크를 낼지 가른다. */
+  viewerId: number | null
 }
 
 const dash = (v: string | null | undefined): string => v || "—"
@@ -65,7 +67,7 @@ const TABLE_FOLD_OVER = 5
 const NO_TRAIN_RESULT = "학습 결과 없음"
 
 export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
-  const { pair, detail, aas, io, framework } = view
+  const { pair, detail, aas, io, framework, viewerId } = view
   const readiness = useInferenceReadiness()
   const real = readiness.readinessOf(pair.model.id)
   const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null })
@@ -121,7 +123,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
         </p>
       )}
 
-      {lineage && <LineageLine lineage={lineage} />}
+      {lineage && <LineageLine lineage={lineage} viewerId={viewerId} />}
 
       {model && fileVersionId !== null && <ModelFiles versionId={fileVersionId} files={versionFilesAt(model, fileVersionId)} />}
 

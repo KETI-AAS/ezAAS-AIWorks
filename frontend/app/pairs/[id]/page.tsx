@@ -12,6 +12,7 @@ import { assetPairs, getAssetPair } from "@/lib/registry-data"
 import { engineIoOf, supportedFramework } from "@/lib/registry/detail-view"
 import { representativeVersionId } from "@/lib/registry/model-links"
 import { loadContract } from "@/lib/inference/contract-source"
+import { deViewerId } from "@/lib/de/config"
 
 // 진짜 줄은 요청 때 DB 에서 읽는다.
 export const dynamic = "force-dynamic"
@@ -60,7 +61,7 @@ async function RegisteredPairPage({ pairId }: { pairId: number }) {
         등록된 값입니다. 등록되지 않은 항목은 「—」으로 표시합니다.
         {d.dataset === null ? " 이 짝의 데이터셋 정보를 불러오지 못해 이름만 보입니다." : ""}
       </RealRowNote>
-      <CatalogPairDetailView view={{ pair, detail: d, aas: env ? { env, versionLabel: d.aas_version_label } : null, io, framework }} />
+      <CatalogPairDetailView view={{ pair, detail: d, aas: env ? { env, versionLabel: d.aas_version_label } : null, io, framework, viewerId: deViewerId() }} />
     </>
   )
 }

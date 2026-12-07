@@ -124,6 +124,6 @@ def test_학습이_만든_판의_상세에는_원래_모델_학습_작업_데이
     made = catalog_view.model_body(db_catalog.get_model(db_url, b.ai_model_version_id), 10_000)["lineage"]
     assert made == [{"ai_model_version_id": b.ai_model_version_id, "train_run_id": run,
                      "base": {"ai_model_version_id": a.ai_model_version_id, "model_name": "첫 모델"},
-                     "ai_ready_dataset_id": None, "dataset_name": "진짜 데이터셋"}]
+                     "ai_ready_dataset_id": None, "dataset_name": "진짜 데이터셋", "trained_by": actor_id}]
     assert catalog_view.model_body(db_catalog.get_model(db_url, a.ai_model_version_id), 10_000)["lineage"] == []
 

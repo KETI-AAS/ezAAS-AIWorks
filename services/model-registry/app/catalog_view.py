@@ -236,6 +236,7 @@ def lineage_item(r: dict) -> dict[str, Any]:
         "ai_model_version_id": r["ai_model_version_id"], "train_run_id": r["train_run_id"],
         "base": None if base is None else {"ai_model_version_id": base, "model_name": r["base_model_name"]},
         "ai_ready_dataset_id": r["ai_ready_dataset_id"], "dataset_name": r["dataset_name"],
+        "trained_by": r["trained_by"],  # 학습 기록 화면은 넣은 사람만 연다(AI 엔진 규칙) — 화면이 링크를 낼지 가른다
     }
 
 

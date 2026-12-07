@@ -113,7 +113,7 @@ function lineageLine(v: unknown): CatalogLineage | null {
   return {
     ai_model_version_id: vid, train_run_id: run,
     base: baseId === null ? null : { ai_model_version_id: baseId, model_name: str(base?.model_name) },
-    ai_ready_dataset_id: int(r.ai_ready_dataset_id), dataset_name: str(r.dataset_name),
+    ai_ready_dataset_id: int(r.ai_ready_dataset_id), dataset_name: str(r.dataset_name), trained_by: int(r.trained_by),
   }
 }
 

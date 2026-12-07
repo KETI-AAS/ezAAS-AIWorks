@@ -9,6 +9,7 @@ import { aasEnvironmentFor, modelAtVersion, toAasEnvironment, toDataset, version
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 import { engineIoOf, supportedFramework } from "@/lib/registry/detail-view"
 import { loadContract } from "@/lib/inference/contract-source"
+import { deViewerId } from "@/lib/de/config"
 import { getCatalogDataset, getCatalogModel } from "@/lib/registry/catalog"
 
 // 연결 값(DE_BINDINGS)과 AAS 계약을 요청 때 읽는다. 빌드 때 고정하면 안 된다.
@@ -64,6 +65,7 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
         selectedVersion={selected}
         files={versionFilesAt(d, versionId)}
         trainLineage={d.lineage.find((x) => x.ai_model_version_id === versionId)}
+        viewerId={deViewerId()}
         registered={{ versionId: d.first_version_id, overrides: d.overrides, visibility: d.visibility }}
         values={{
           io: engineIoOf(contract),

@@ -196,6 +196,7 @@ export function ModelDetail({
   selectedVersion,
   files,
   trainLineage,
+  viewerId = null,
   trainModelId,
   values,
 }: {
@@ -215,6 +216,7 @@ export function ModelDetail({
   files?: CatalogVersionFiles
   /** 고른 버전이 학습에서 나왔을 때만(0233). */
   trainLineage?: CatalogLineage
+  viewerId?: number | null
 }) {
   const real = aas !== undefined
   // 확인 줄은 고른 판을, 어긋남 자리는 등록한 판을 본다(고친 값은 등록한 판에 저장된다)
@@ -369,7 +371,7 @@ export function ModelDetail({
 
       {real && selectedVersion && <ReprepareButton key={selectedVersion.versionId} versionId={selectedVersion.versionId} />}
 
-      {real && trainLineage && <LineageLine lineage={trainLineage} />}
+      {real && trainLineage && <LineageLine lineage={trainLineage} viewerId={viewerId} />}
 
       {real && selectedVersion && files && <ModelFiles key={selectedVersion.versionId} versionId={selectedVersion.versionId} files={files} />}
 
