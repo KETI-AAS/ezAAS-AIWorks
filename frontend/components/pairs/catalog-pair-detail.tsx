@@ -5,6 +5,7 @@ import {
   ArrowRightLeft,
   Building2,
   CheckCircle2,
+  ChevronDown,
   Cpu,
   Database,
   HelpCircle,
@@ -17,6 +18,7 @@ import {
 import Image from "next/image"
 import Link from "next/link"
 
+import { ModelFiles } from "@/components/model/model-files"
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
 import { EngineInputTable, FrameworkSource, MetricsSource, OutputTable } from "@/components/registry/detail-values"
@@ -32,6 +34,8 @@ import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { readinessLabel } from "@/lib/inference/readiness-label"
 import { taskWord } from "@/lib/register/code-words"
+import { VISIBILITY_WORDS } from "@/lib/register/model-card"
+import { versionFilesAt } from "@/lib/registry/catalog-adapter"
 import { datasetEntryId } from "@/lib/registry/catalog-ids"
 import type { CatalogPairDetail } from "@/lib/registry/catalog-types"
 import { datasetNameText } from "@/lib/registry/dataset-name"
@@ -40,7 +44,8 @@ import { deployEntryHref, modelHref, representativeVersionId } from "@/lib/regis
 import { getTaskThumbnail, NO_METRIC, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
-// 진짜 짝(DB)의 상세. 칸 자리는 9월 짝 상세(pair-detail.tsx)와 같고 값은 등록소 · AI 엔진에 있는 것만 보인다. 없는 칸은 「—」 · 「수치 없음」.
+// 진짜 짝(DB)의 상세. 칸 자리는 9월 짝 상세(pair-detail.tsx)와 같고 값은 등록소 · AI 엔진에 있는 것만 보인다. 데이터에 값이 없는 칸은 「—」,
+// 공개 범위 · 출력 형태는 값이 있을 때만 줄을 그리고, 성능은 잰 지표만 보인다(하나도 없으면 한 줄 · 0233).
 // (9월 몸통의 학습 설정 · 설명문은 모델 이름 길이로 지어낸 값이라 진짜 줄에는 쓰지 않는다.)
 export type CatalogPairView = {
   pair: AssetPair
@@ -51,6 +56,8 @@ export type CatalogPairView = {
 }
 
 const dash = (v: string | null | undefined): string => v || "—"
+const TABLE_ROWS = 5
+const NO_TRAIN_RESULT = "학습 결과 없음"
 
 export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
   const { pair, detail, aas, io, framework } = view
@@ -59,11 +66,16 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
   const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null })
   const model = detail.model
   const dataset = detail.dataset
-  const metrics = performanceRows(pair.task, model?.metrics ?? {})
+  // 잰 지표만 보인다. 하나도 없으면 「학습 결과 없음」 한 줄
+  const metrics = performanceRows(pair.task, model?.metrics ?? {}).filter((m) => m.text !== NO_METRIC)
   const headline = metrics[0]
   const datasetName = datasetNameText(dataset?.name ?? detail.dataset_name)
   const records = dataset && dataset.records !== null ? `${dataset.records.toLocaleString("ko-KR")}건` : "—"
   const labels = dataset && dataset.label_classes.length ? dataset.label_classes.join(", ") : "—"
+  // 공개 범위는 모델 · 데이터셋이 같은 한 값이다(사람 12-07). 파일은 추론 단추가 여는 대표 버전의 것
+  const visibility = model?.visibility ?? dataset?.visibility ?? null
+  const problem = model?.serving?.problem_type ?? model?.task_type ?? null
+  const fileVersionId = model ? representativeVersionId(model) : null
   const outputRows =
     io.kind === "ready" && io.outputs.length
       ? io.outputs.map((o) => ({ name: o.name, shape: "—", description: o.meaning }))
@@ -103,47 +115,17 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
         </p>
       )}
 
-      {/* 적용 환경 및 배경 — 등록 때 받는 칸이 아직 없다 */}
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b border-border bg-muted/20 px-6 py-5">
-          <div className="flex flex-col gap-1.5">
-            <CardTitle className="text-xl font-semibold tracking-tight">적용 환경 및 배경</CardTitle>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Sparkles className="size-3.5 text-primary" />
-              등록할 때 받지 않은 항목이라 비어 있습니다.
-            </p>
-          </div>
-        </CardHeader>
-        <CardContent className="p-6">
-          <div className="grid gap-x-8 gap-y-8 md:grid-cols-2 lg:grid-cols-4">
-            <ContextBlock icon={Building2} title="적용 환경" />
-            <ContextBlock icon={HelpCircle} title="등장 배경" />
-            <ContextBlock icon={Target} title="이 짝의 목적" />
-            <ContextBlock icon={Zap} title="핵심 강점" />
-          </div>
-          <div className="mt-8 border-t border-border pt-6">
-            <div className="flex flex-col gap-3">
-              <span className="flex items-center gap-2 text-sm font-semibold">
-                <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Sparkles className="size-3.5" />
-                </span>
-                주요 활용 범위
-              </span>
-              <p className="text-sm text-muted-foreground">—</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {model && fileVersionId !== null && <ModelFiles versionId={fileVersionId} files={versionFilesAt(model, fileVersionId)} />}
 
       {/* 세부 정보: 학습 · 성능 · 입력 · 출력 */}
       <div className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">세부 정보</h2>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className={cn("grid grid-cols-2 gap-4", headline ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
           <StatTile label="작업 종류" value={taskWord(pair.task)} accent />
           <StatTile label="프레임워크" value={framework.text} />
           <StatTile label="모델 버전" value={pair.model.version} />
-          <StatTile label={headline?.label ?? "성능"} value={headline?.text ?? NO_METRIC} accent />
+          {headline && <StatTile label={headline.label} value={headline.text} accent />}
         </div>
         <FrameworkSource framework={framework} />
 
@@ -166,8 +148,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
                 <InfoRow label="AAS 버전" value={dash(detail.aas_version_label)} />
                 <InfoRow label="만든 날" value={detail.created_at ? detail.created_at.slice(0, 10) : "—"} />
                 <InfoRow label="라이선스" value={dash(dataset?.license)} />
-                <InfoRow label="공개 범위" value="—" />
-                <InfoRow label="내려받기 · 즐겨찾기" value="—" />
+                {visibility && <InfoRow label="공개 범위" value={VISIBILITY_WORDS[visibility]} />}
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 {aas ? (
@@ -204,9 +185,9 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
                       <span className="text-xl font-semibold tabular-nums text-primary">{m.text}</span>
                     </div>
                   ))}
-                  {metrics.length === 0 && <p className="col-span-2 text-sm text-muted-foreground">{NO_METRIC}</p>}
+                  {metrics.length === 0 && <p className="col-span-2 text-sm text-muted-foreground">{NO_TRAIN_RESULT}</p>}
                 </div>
-                <MetricsSource fromAas={model?.metrics_source === "aas"} />
+                <MetricsSource fromAas={metrics.length > 0 && model?.metrics_source === "aas"} />
               </div>
               <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
                 <span className="text-xs font-medium text-muted-foreground">학습 정보</span>
@@ -255,14 +236,14 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
                   <InfoRow label="입력 형태" value={dataTypeText(pair.model)} />
                   <InfoRow label="데이터 명" value={datasetName} />
                   <div className="mt-5">
-                    <EngineInputTable io={io} />
+                    <EngineInputTable io={io} limit={TABLE_ROWS} />
                   </div>
                 </section>
                 <section className="min-w-0">
-                  <InfoRow label="출력 형태" value="—" />
+                  {problem && <InfoRow label="출력 형태" value={taskWord(problem)} />}
                   <InfoRow label="출력 항목" value={outputRows.map((o) => o.name).join(" / ") || "—"} />
                   <div className="mt-5">
-                    <OutputTable rows={outputRows} />
+                    <OutputTable rows={outputRows} limit={TABLE_ROWS} hideEmptyColumns />
                   </div>
                 </section>
               </div>
@@ -311,6 +292,41 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
           </CardContent>
         </Card>
       </div>
+
+      {/* 적용 환경 및 배경 — 등록 때 받는 칸이 아직 없다. 맨 아래에 접어 둔다(사람 12-07): 뒤에 자동으로 뽑은 값이 들어갈 자리 */}
+      <Card className="overflow-hidden py-0">
+        <details className="group" data-testid="pair-context">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 bg-muted/20 px-6 py-5 [&::-webkit-details-marker]:hidden">
+            <div className="flex flex-col gap-1.5">
+              <CardTitle className="text-xl font-semibold tracking-tight">적용 환경 및 배경</CardTitle>
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Sparkles className="size-3.5 text-primary" />
+                등록할 때 받지 않은 항목이라 비어 있습니다.
+              </p>
+            </div>
+            <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <CardContent className="border-t border-border p-6">
+            <div className="grid gap-x-8 gap-y-8 md:grid-cols-2 lg:grid-cols-4">
+              <ContextBlock icon={Building2} title="적용 환경" />
+              <ContextBlock icon={HelpCircle} title="등장 배경" />
+              <ContextBlock icon={Target} title="이 짝의 목적" />
+              <ContextBlock icon={Zap} title="핵심 강점" />
+            </div>
+            <div className="mt-8 border-t border-border pt-6">
+              <div className="flex flex-col gap-3">
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Sparkles className="size-3.5" />
+                  </span>
+                  주요 활용 범위
+                </span>
+                <p className="text-sm text-muted-foreground">—</p>
+              </div>
+            </div>
+          </CardContent>
+        </details>
+      </Card>
     </div>
   )
 }

@@ -197,7 +197,7 @@ test("짝 목록 → 상세: 짝 · 모델 · 데이터셋은 DB 칸만, AAS 는
   await expect(page).toHaveURL(new RegExp(`${href}$`))
   await expect(page.getByTestId("real-row-note")).toContainText("등록된 값")
   await expect(page.getByTestId("pair-info")).toContainText(identifier)
-  await expect(page.getByTestId("pair-info")).toContainText("—") // 공개 범위 · 내려받기 칸 없음
+  await expect(page.getByTestId("pair-info")).not.toContainText("즐겨찾기") // 기능 없는 줄은 없다(0233)
   await expect(page.getByTestId("pair-model")).toContainText(model.name)
   const framework = await plainFramework(request, model)
   if (framework) await expect(page.getByTestId("pair-model")).toContainText(framework)
