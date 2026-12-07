@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test"
 
-import { fillSteps } from "./old-flow-steps"
+import { fillSteps, mockDatasetUpload } from "./helpers/register-step2"
 import { pickModel } from "./train-pick"
 
 // 긴 요청(모델 등록 · 학습 시작)을 공급자가 쥐는지: 걸기 → 다른 화면 → 위 띠 칩 → 끝 토스트 → 눌러 결과(등록은 새 주소 /register/result/<판>).
@@ -92,6 +92,7 @@ test("등록 중 다른 화면으로 가도 칩에 남아 요청이 이어지고
   await page.route("**/api/de/model-versions/22", (r) =>
     json(r, 200, { ai_model_version_id: 22, prepare: { job_id: 7, status: "succeeded", error: null }, serving: { state: "off", desired_state: "off", changed_at: null } }),
   )
+  await mockDatasetUpload(page) // 「등록」 이 먼저 부르는 데이터셋 파일 올리기
   await page.route("**/api/de/prep-jobs/7", (r) => json(r, 200, { job_id: 7, kind: "prep", status: "succeeded", error: null }))
   await page.route("**/api/model-registrations/22/train-contract", (r) => json(r, 200, { ai_model_version_id: 22, status: "unchanged", notice: null }))
 

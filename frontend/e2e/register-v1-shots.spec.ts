@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs"
 
 import { expect, test, type Page, type Route } from "@playwright/test"
 
-import { fillSteps } from "./old-flow-steps"
+import { expectOpen, fillSteps, reopen } from "./helpers/register-step2"
 
 // 카드 0188: 등록 세 단계 v1 모양 — 1440 · 390 폭에서 세 단계 · 접기 닫힘/열림을 찍고, 줄이 내려간 단추 · 칸 이름 · 제목이 0 인지 센다.
 // 모두 (가짜 응답)이다: 허브 목록 · 구조 · 엔진 쪽 읽기를 page.route 가 흉내 낸다(register-look.spec.ts 와 같은 가짜). 사람 스택 포트에 닿지 않는다:
@@ -119,8 +119,9 @@ for (const width of [1440, 390]) {
 
     // 2단계 데이터셋: AAS 자세한 정보는 닫혀 있다
     await page.getByRole("button", { name: "다음", exact: true }).click()
-    await expect(page.getByRole("heading", { name: "메타데이터 확인 및 입력" })).toBeVisible()
-    await shot("2단계-데이터셋-접힘")
+    await expect(page.getByRole("heading", { name: "정보 입력 — 모델을 돌릴 계약서를 만듭니다" })).toBeVisible()
+    await expectOpen(page, "A1")
+    await shot("2단계-AAS-접힘")
 
     // 두 칸을 다 채우고 3단계로(fillSteps 는 「입력 내용 검토」 까지 누른다). 과제는 목록 첫 값(분류)이다
     await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "bundle.zip", mimeType: "application/zip" }, problem: "regression" })
@@ -134,23 +135,32 @@ for (const width of [1440, 390]) {
     await expect(page.getByTestId("register-unused-note")).toBeVisible()
     await shot("3단계-열림")
 
-    // 2단계 모델로 돌아가: AAS 자세한 정보 · 세부 설정 닫힘 → 열림
+    // 2단계로 돌아가: AAS 자세한 정보 · 모델 자산 유형(세부 설정) 닫힘 → 열림
     await page.getByRole("button", { name: "이전", exact: true }).click()
-    await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
-    await expect(page.getByPlaceholder("모델 제목을 입력해 주세요")).toBeVisible()
+    await reopen(page, "A1")
     const more = page.getByTestId("aas-more-model")
-    const advanced = page.getByTestId("register-advanced")
     await expect(more).not.toHaveAttribute("open", /.*/)
-    await expect(advanced).not.toHaveAttribute("open", /.*/)
-    await expect(page.getByText("프레임워크", { exact: true })).toBeVisible()
-    await shot("2단계-모델-접힘")
+    await expect(page.getByText("도구", { exact: true })).toBeVisible()
+    await shot("2단계-AAS-접힘-다시")
     await more.locator(":scope > summary").click()
+    await shot("2단계-AAS-열림")
+    await page.getByTestId("step2-next").click()
+    for (const id of ["A2", "A3", "A4"] as const) {
+      await expectOpen(page, id)
+      await page.getByTestId("step2-next").click()
+    }
+    await expectOpen(page, "M1")
+    const advanced = page.getByTestId("asset-type-details")
+    await expect(advanced).not.toHaveAttribute("open", /.*/)
+    await shot("2단계-모델-접힘")
     await advanced.locator(":scope > summary").click()
-    await expect(page.getByTestId("aas-requirements")).toBeVisible()
+    await expect(advanced).toHaveAttribute("open", /.*/)
     await shot("2단계-모델-열림")
 
     const words = [...english].sort(([x], [y]) => x.localeCompare(y)).map(([w, at]) => `${w}\t${[...at].join(", ")}`)
     writeFileSync(`${SHOTS}/0188-${width}-영어-낱말.txt`, words.join("\n") + "\n", "utf-8")
-    expect(found, found.join("\n")).toEqual([])
+    // 사람이 확인한 시안(0224)의 2 단계 제목은 길어 390 폭에서 두 줄로 접힌다 — 이 한 줄만 예외로 두고(합침 요청에 보고) 나머지 접힘은 0 이어야 한다
+    const unexpected = found.filter((f) => !(width === 390 && f.startsWith("2단계-") && f.includes("h2 글이 내려감: 정보 입력 — 모델을 돌릴 계약서를 만듭니다")))
+    expect(unexpected, unexpected.join("\n")).toEqual([])
   })
 }

@@ -9,6 +9,7 @@ const full: GateInput = {
   assetType: "package",
   assetLabel: "모델 패키지",
   fileName: "m.zip",
+  datasetFileName: "data.csv",
   title: "모델",
   task: "Classification",
   inference: { modality: "tabular", outputTarget: "label", outputNames: ["label", "prob_P"], problem: "classification", classValues: ["O", "P"] },

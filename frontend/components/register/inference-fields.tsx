@@ -187,6 +187,7 @@ export function InferenceFields({
   classNameHints,
   classPrefill = "",
   taskNotice = null,
+  show,
   onChange,
 }: {
   form: InferenceForm
@@ -198,6 +199,7 @@ export function InferenceFields({
   classNameHints: string[] // AAS 데이터셋의 클래스 이름 칸(힌트 글)
   classPrefill?: string // 분류 값 칸을 AAS 에서 미리 채운 글
   taskNotice?: string | null // 「적용 과제」 와 「문제 종류」 가 다를 때의 알림 글(문제 종류 칸 아래)
+  show?: readonly InferenceGapField[] // 이 칸들만 그린다(한 번에 한 물음 · 0224). 없으면 다섯 칸 전부 + 제목
   onChange: (next: InferenceForm) => void
 }) {
   const same = unchanged(form, prefill)
@@ -210,10 +212,12 @@ export function InferenceFields({
   const detail = gap && gapField ? { field: gapField, reason: gap } : null
   const reasonOf = (field: InferenceGapField) => fieldReason(detail, touched, field)
   const shownUnderField = !!detail && touched.has(detail.field) // 칸 아래에 보이면 아래 한 줄은 같은 글을 되풀이하지 않는다
+  const has = (field: InferenceGapField) => !show || show.includes(field)
+  const gapHere = !show || (!!gapField && show.includes(gapField)) // 그리지 않는 칸의 까닭은 그 칸이 열릴 때 보인다
   return (
     <div className="flex flex-col gap-4" data-testid="inference-fields">
-      <h3 className="text-base font-semibold">추론에 필요한 정보</h3>
-      <SelectBox
+      {!show && <h3 className="text-base font-semibold">추론에 필요한 정보</h3>}
+      {has("modality") && <SelectBox
         label="입력 종류"
         help="모델이 받는 데이터의 꼴입니다 — 표(정형) · 이미지 · 소리."
         testId="inference-modality"
@@ -224,8 +228,8 @@ export function InferenceFields({
         locked={locked.modality}
         error={reasonOf("modality")}
         onChange={(v) => set({ modality: v }, "modality")}
-      />
-      <TextBox
+      />}
+      {has("outputTarget") && <TextBox
         label="맞히는 열"
         help="학습 데이터에서 모델이 예측하는 열의 이름입니다."
         testId="inference-target"
@@ -234,8 +238,8 @@ export function InferenceFields({
         origin={originLine({ current: form.outputTarget, unchanged: same.outputTarget, from: outputTarget.from, raw: outputTarget.raw })}
         error={reasonOf("outputTarget")}
         onChange={(v) => set({ outputTarget: v }, "outputTarget")}
-      />
-      <TextBox
+      />}
+      {has("outputNames") && <TextBox
         label="출력 이름"
         testId="inference-names"
         placeholder="이름은 ; 로 나눠 적습니다 (예: label;prob_P)"
@@ -245,8 +249,8 @@ export function InferenceFields({
         help="출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 합니다. 답이 값 하나이면 맞히는 열 이름을 하나 적어 주세요."
         error={reasonOf("outputNames")}
         onChange={(v) => set({ outputNames: v }, "outputNames")}
-      />
-      <SelectBox
+      />}
+      {has("problem") && <SelectBox
         label="문제 종류"
         help="분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다. AI 엔진이 추론 · 학습에 쓰는 값이라 「적용 과제」 와 따로 정합니다."
         testId="inference-problem"
@@ -257,8 +261,8 @@ export function InferenceFields({
         error={reasonOf("problem")}
         notice={<TaskMismatchNotice text={taskNotice} testId="task-mismatch-problem" />}
         onChange={(v) => set({ problem: v }, "problem")}
-      />
-      <ClassValuesBox
+      />}
+      {has("classValues") && <ClassValuesBox
         value={form.classValues}
         regression={form.problem === "regression"}
         outputRaw={outputNames.raw}
@@ -266,13 +270,13 @@ export function InferenceFields({
         prefilled={classPrefill}
         error={reasonOf("classValues")}
         onChange={(v) => set({ classValues: v }, "classValues")}
-      />
-      {gap && !shownUnderField && (
+      />}
+      {gap && !shownUnderField && gapHere && (
         <p className="text-xs text-destructive" data-testid="inference-gap">
           {gap}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">AAS 자료는 바꾸지 않습니다 — 여기 적은 값은 등록 기록에 따로 남습니다.</p>
+      {has("modality") && <p className="text-xs text-muted-foreground">AAS 자료는 바꾸지 않습니다 — 여기 적은 값은 등록 기록에 따로 남습니다.</p>}
     </div>
   )
 }

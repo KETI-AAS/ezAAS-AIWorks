@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { fillSteps } from "./old-flow-steps"
+import { fillSteps } from "./helpers/register-step2"
 
 // 진짜 판(응답을 흉내 내지 않는다): 화면 → 중계 → 등록 서비스 → Hub 동기화 표(읽기만).
 // 필요한 것: 화면 서버(E2E_BASE_URL) · 등록 서비스(REGISTRY_MODEL_REGISTRY_URL · REGISTRY_DB_URL 이 hub_ 표가 든 DB 를 가리킴 · 읽기만 한다) · DE_DEV_ACTOR_USER_ID.
@@ -43,7 +43,7 @@ test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → �
 
   // 추출 · 입력 → 등록 확인: 허브 인스턴스도 등록 단추가 켜진다(누르면 서비스가 서버2 동기화 자료로 AASX 를 만들어 진짜로 등록하므로 여기서는 누르지 않는다)
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "메타데이터 확인 및 입력" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "정보 입력 — 모델을 돌릴 계약서를 만듭니다" })).toBeVisible()
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
   const final = page.getByTestId("register-final")
   await expect(final).toBeEnabled()

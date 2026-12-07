@@ -12,11 +12,8 @@ import {
   Database,
   FileJson,
   Link2,
-  Lock,
   LoaderCircle,
   Sparkles,
-  Tag,
-  UploadCloud,
   X,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -26,15 +23,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
 import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
 import { AasViewer } from "@/components/registry/aas-viewer"
 import type { AasEnvironment, TreeNode } from "@/lib/aas/aas-types"
@@ -45,10 +33,10 @@ import {
   type AasAnalysis,
   type AssetKind,
 } from "@/lib/aas/extract-metadata"
-import { classNames, classValuesPrefill, dataCategoryFromFileType, inferenceFieldsGapDetail, inferencePrefill, requirementsOf, submodelSections, withoutRequirements, type InferenceGapField } from "@/lib/aas/ai-submodel"
+import { classNames, classValuesPrefill, dataCategoryFromFileType, inferenceFieldsGapDetail, inferencePrefill, type InferenceGapField } from "@/lib/aas/ai-submodel"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
-import { AasInfoSections, RequirementsBox } from "@/components/register/aas-info-sections"
-import { InferenceFields } from "@/components/register/inference-fields"
+import { Step2Body } from "@/components/register/step2/step2-body"
+import { defaultKeywordSuggestions, detailTypesByCategory, modelAssetOptions, type DatasetForm, type ModelForm } from "@/components/register/step2/form-options"
 import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
 import { RegistrationResult } from "@/components/register/registration-result"
@@ -60,11 +48,13 @@ import { registrationResultHref, requestActivityId, settleRegister } from "@/lib
 import { HubImportPanel } from "@/components/register/hub-import-panel"
 import type { HubItem } from "@/lib/register/hub-client"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
-import { datasetStepComplete, INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
+import { INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
+import { ACTIVE, FIRST_QUESTION, LAST_QUESTION, inferenceReady, type QuestionId, type Ready } from "@/lib/register/question-flow"
+import type { AnswerValues } from "@/lib/register/question-text"
+import { uploadThenRegister } from "@/lib/register/upload-then-register"
+import { formatBytes } from "@/lib/inference/checks"
 import { fileProblem } from "@/lib/register/upload-card"
-import { taskTypes } from "@/lib/registry-data"
 import { taskMismatchLine } from "@/lib/register/task-mismatch"
-import { TaskMismatchNotice } from "@/components/register/task-mismatch-notice"
 import { cn } from "@/lib/utils"
 
 /** 고른 AAS 한 건을 읽은 결과. 허브 목록에서 고른 것(hub) 또는 화면 안 견본(import). */
@@ -84,460 +74,6 @@ const steps = [
   { id: 2, label: "정보 입력", icon: Sparkles },
   { id: 3, label: "등록 확인", icon: Check },
 ]
-
-type DatasetForm = {
-  title: string
-  author: string
-  version: string
-  summary: string
-  detailType: string
-  task: string
-  visibility: string
-  keywords: string
-}
-
-type ModelForm = {
-  title: string
-  author: string
-  version: string
-  summary: string
-  framework: string
-  task: string
-  license: string
-  keywords: string
-  assetType: ModelAssetType
-  artifactReference: string
-  dependencyReference: string
-}
-
-type ModelAssetType =
-  | "weights"
-  | "checkpoint"
-  | "adapter"
-  | "graph"
-  | "runtime"
-  | "package"
-  | "container"
-  | "external"
-
-type ModelAssetOption = {
-  value: ModelAssetType
-  label: string
-  examples: string
-  description: string
-  source: "file" | "reference"
-  accept?: string
-  referenceLabel?: string
-  referencePlaceholder?: string
-  dependencyLabel?: string
-  dependencyPlaceholder?: string
-}
-
-const modelAssetOptions: ModelAssetOption[] = [
-  {
-    value: "weights",
-    label: "가중치",
-    examples: ".pth, .pt, .safetensors",
-    description: "학습된 텐서 값입니다. 추론에 사용할 모델 구조나 코드가 함께 필요합니다.",
-    source: "file",
-    accept: ".pth,.pt,.safetensors",
-    dependencyLabel: "모델 구조 또는 코드 참조",
-    dependencyPlaceholder: "예: registry://models/yolov8-code:v1",
-  },
-  {
-    value: "checkpoint",
-    label: "학습 체크포인트",
-    examples: ".ckpt, .pt, .tar",
-    description: "가중치와 학습 상태가 포함된 체크포인트입니다.",
-    source: "file",
-    accept: ".ckpt,.pt,.tar",
-    dependencyLabel: "모델 구조 또는 학습 코드 참조",
-    dependencyPlaceholder: "예: https://git.example.com/models/project",
-  },
-  {
-    value: "adapter",
-    label: "어댑터 / Delta",
-    examples: "LoRA, PEFT adapter",
-    description: "원본 모델과의 차이값입니다. 함께 사용할 Base Model이 필요합니다.",
-    source: "file",
-    accept: ".safetensors,.bin,.pt,.zip",
-    dependencyLabel: "Base Model 참조",
-    dependencyPlaceholder: "예: hf://organization/base-model@v1",
-  },
-  {
-    value: "graph",
-    label: "실행 그래프",
-    examples: ".onnx, SavedModel",
-    description: "연산 그래프와 가중치, 입출력 구조를 포함합니다. SavedModel은 ZIP으로 올려주세요.",
-    source: "file",
-    accept: ".onnx,.pb,.zip",
-  },
-  {
-    value: "runtime",
-    label: "런타임 전용 엔진",
-    examples: ".engine, .tflite, OpenVINO IR",
-    description: "특정 실행 환경에 최적화된 모델입니다. 필요한 런타임 정보를 함께 입력합니다.",
-    source: "file",
-    accept: ".engine,.tflite,.xml,.bin,.blob",
-    dependencyLabel: "필요 런타임 / 실행 환경",
-    dependencyPlaceholder: "예: TensorRT 10 · CUDA 12.4 · NVIDIA L4",
-  },
-  {
-    value: "package",
-    label: "모델 패키지",
-    examples: "Hugging Face, MLflow, ZIP",
-    description: "가중치, 설정, 토크나이저, 코드 등을 하나의 압축 패키지로 등록합니다.",
-    source: "file",
-    accept: ".zip", // 등록 서비스가 받는 모델 묶음은 zip 하나(0171 걷기 ③-13 — tar · gz 는 받지 않음)
-  },
-  {
-    value: "container",
-    label: "컨테이너",
-    examples: "OCI / Docker image",
-    description: "코드, 라이브러리, 모델이 포함된 컨테이너 이미지 위치를 등록합니다.",
-    source: "reference",
-    referenceLabel: "컨테이너 이미지 URI",
-    referencePlaceholder: "예: registry.example.com/ai/model:1.0",
-  },
-  {
-    value: "external",
-    label: "외부 모델 참조",
-    examples: "API URL, Registry URI",
-    description: "파일 대신 외부 서비스 또는 모델 레지스트리의 위치와 버전을 등록합니다.",
-    source: "reference",
-    referenceLabel: "API URL 또는 Registry URI",
-    referencePlaceholder: "예: https://api.example.com/models/v1 또는 registry://models/name@v1",
-  },
-]
-
-const datasetAssetAccept = [
-  ".zip", ".tar", ".gz", ".tgz",
-  ".csv", ".tsv", ".parquet", ".xlsx", ".xls",
-  ".json", ".jsonl", ".txt", ".xml", ".yaml", ".yml",
-  ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff",
-  ".wav", ".flac", ".mp3", ".ogg",
-  ".mp4", ".avi", ".mov", ".mkv", ".webm",
-  ".npy", ".npz",
-].join(",")
-
-/** Registration exposes only two visibility levels. */
-const visibilityOptions = ["공개", "비공개"] as const
-// 적용 과제 고르기 목록: 저장 · 전송 값은 영어 코드 그대로, 화면에는 한국어 낱말
-const taskItems = taskTypes.map((t) => ({ value: t as string, label: taskWord(t) }))
-
-const defaultKeywordSuggestions = ["제조", "불량", "예측", "센서", "검사", "공정"]
-
-const detailTypesByCategory: Record<string, string[]> = {
-  "이미지 데이터": ["검사 이미지", "제품 이미지", "결함 이미지", "열화상 이미지"],
-  "표형 데이터": ["공정 데이터", "센서 데이터", "진동 데이터", "시계열 데이터", "품질 데이터"],
-  "오디오 데이터": ["음성 데이터", "설비 소음 데이터", "환경음 데이터"],
-  "영상 데이터": ["검사 영상", "공정 영상", "CCTV 영상"],
-  "텍스트 데이터": ["문서 데이터", "로그 데이터", "자연어 데이터"],
-  "구조화 데이터": ["메타데이터", "이벤트 데이터", "트랜잭션 데이터"],
-  "기타 데이터": ["센서 데이터", "공정 데이터", "복합 데이터"],
-}
-
-async function inspectPyTorchStructure(file: File) {
-  if (file.size < 4) return { valid: false, message: "파일이 비어 있거나 손상되었습니다." }
-
-  const prefix = new Uint8Array(await file.slice(0, Math.min(file.size, 2 * 1024 * 1024)).arrayBuffer())
-  const header = prefix.subarray(0, 4)
-  const isZip = header[0] === 0x50 && header[1] === 0x4b && header[2] === 0x03 && header[3] === 0x04
-  const isPickle = header[0] === 0x80 && header[1] >= 0x02 && header[1] <= 0x05
-  const zipManifest = isZip ? new TextDecoder("latin1").decode(prefix) : ""
-  const hasPyTorchEntry = /data\.pkl|constants\.pkl|archive\/version/.test(zipManifest)
-  return (isZip && hasPyTorchEntry) || isPickle
-    ? { valid: true, message: "PyTorch 모델 파일의 기본 구조가 확인되었습니다." }
-    : { valid: false, message: "PyTorch 모델 헤더를 확인할 수 없습니다." }
-}
-
-function fileExtension(fileName: string) {
-  const dot = fileName.lastIndexOf(".")
-  return dot >= 0 ? fileName.slice(dot).toLowerCase() : ""
-}
-
-async function inspectModelArtifact(
-  option: ModelAssetOption,
-  file: File | null,
-  artifactReference: string,
-  dependencyReference: string,
-) {
-  if (option.source === "reference") {
-    const reference = artifactReference.trim()
-    const isExternal = option.value === "external"
-      ? /^(https?:\/\/|registry:\/\/|hf:\/\/|s3:\/\/)/i.test(reference)
-      : /^(?:[a-z0-9.-]+(?::[0-9]+)?\/)?[a-z0-9._/-]+(?::[a-z0-9._-]+|@sha256:[a-f0-9]+)$/i.test(reference)
-    return isExternal
-      ? { valid: true, message: `${option.label} 참조 형식이 확인되었습니다.` }
-      : { valid: false, message: `${option.referenceLabel} 형식을 확인해 주세요.` }
-  }
-
-  if (!file) return { valid: false, message: "모델 자산 파일이 없습니다." }
-  if (file.size < 4) return { valid: false, message: "파일이 비어 있거나 손상되었습니다." }
-
-  const extension = fileExtension(file.name)
-  const allowed = option.accept?.split(",").map((item) => item.trim().toLowerCase()) ?? []
-  if (!allowed.includes(extension)) {
-    return { valid: false, message: `${option.label}에서 지원하지 않는 파일 형식입니다.` }
-  }
-
-  if ([".pt", ".pth", ".ckpt"].includes(extension)) {
-    const pytorch = await inspectPyTorchStructure(file)
-    if (!pytorch.valid) return pytorch
-  }
-
-  if (option.dependencyLabel && !dependencyReference.trim()) {
-    return { valid: false, message: `${option.dependencyLabel}가 필요합니다.` }
-  }
-
-  return { valid: true, message: `${option.label} 파일과 필수 실행 정보가 확인되었습니다.` }
-}
-
-/* ------------------------------------------------------------------ */
-/* Small building blocks                                               */
-/* ------------------------------------------------------------------ */
-
-/** 칸 곁 한 줄: 저장 상한. 넘으면 지금 값이 왜 안 되는지(이때 다음 단계 단추가 막힌다). */
-function FieldRule({ gap, rule }: { gap: string | null; rule: string }) {
-  return <p className={cn("text-xs", gap ? "text-destructive" : "text-muted-foreground")} role={gap ? "alert" : undefined}>{gap ?? rule}</p>
-}
-
-function Field({
-  label,
-  children,
-  className,
-  auto,
-  required,
-}: {
-  label: string
-  children: React.ReactNode
-  className?: string
-  auto?: boolean
-  required?: boolean
-}) {
-  return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
-      <div className="flex items-center gap-2">
-        <label className="text-sm font-semibold text-foreground">
-          {label}
-          {required && <span className="ml-1 text-destructive" aria-hidden="true">*</span>}
-        </label>
-        {auto && (
-          <Badge
-            variant="secondary"
-            className="h-5 gap-1 px-1.5 text-[10px] font-normal text-chart-2"
-          >
-            <Sparkles className="size-3" />
-            자동으로 읽음
-          </Badge>
-        )}
-      </div>
-      {children}
-    </div>
-  )
-}
-
-function KeywordField({
-  fieldId,
-  value,
-  suggestions,
-  onChange,
-  onRegister,
-}: {
-  fieldId?: string // 시험이 칸을 짚는 표시
-  value: string
-  suggestions: string[]
-  onChange: (value: string) => void
-  onRegister: (keyword: string) => void
-}) {
-  const [draft, setDraft] = useState("")
-  const [open, setOpen] = useState(false)
-  const keywords = value.split(",").map((keyword) => keyword.trim()).filter(Boolean)
-  const available = suggestions.filter((keyword) => !keywords.includes(keyword))
-
-  function addKeyword(rawKeyword: string) {
-    const keyword = rawKeyword.trim().replace(/^#/, "")
-    if (!keyword) return
-    if (!keywords.includes(keyword)) onChange([...keywords, keyword].join(", "))
-    onRegister(keyword)
-    setDraft("")
-  }
-
-  function removeKeyword(keyword: string) {
-    onChange(keywords.filter((item) => item !== keyword).join(", "))
-  }
-
-  return (
-    <div className="relative">
-      <div className="flex min-h-11 flex-wrap items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
-        {keywords.map((keyword) => (
-          <Badge key={keyword} variant="secondary" className="gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium">
-            <Tag className="size-3.5" />
-            {keyword}
-            <button type="button" aria-label={`${keyword} 키워드 삭제`} onClick={() => removeKeyword(keyword)}>
-              <X className="size-3.5 text-muted-foreground" />
-            </button>
-          </Badge>
-        ))}
-        <input
-          data-reg-field={fieldId}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onFocus={() => setOpen(true)}
-          onBlur={() => window.setTimeout(() => setOpen(false), 120)}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return
-            if (["Enter", ",", " "].includes(event.key)) {
-              event.preventDefault()
-              addKeyword(draft)
-            } else if (event.key === "Backspace" && !draft && keywords.length > 0) {
-              removeKeyword(keywords[keywords.length - 1])
-            }
-          }}
-          placeholder={keywords.length > 0 ? "키워드 추가" : "단어를 입력하거나 기존 키워드를 선택해 주세요"}
-          className="h-7 min-w-48 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-          aria-label="키워드 추가"
-        />
-      </div>
-      {open && available.length > 0 && (
-        <div className="absolute left-0 top-[calc(100%+0.375rem)] z-20 flex w-full flex-wrap gap-2 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-md">
-          <p className="w-full text-xs font-medium text-muted-foreground">기존에 등록된 키워드</p>
-          {available.map((keyword) => (
-            <button
-              key={keyword}
-              type="button"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => addKeyword(keyword)}
-              className="rounded-full bg-muted px-2.5 py-1 text-xs transition-colors hover:bg-primary/10 hover:text-primary"
-            >
-              #{keyword}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// 9월 판 파일 고르기 칸(점선 상자 · 「찾아보기」). 끌어 놓기 · 보내는 동안 막힘은 그대로 두고, 「제거」 는 파일을 고른 뒤에만 보인다.
-// 칸 규칙을 어긴 파일은 상자 바로 아래 한 줄로 까닭을 말한다(파일을 막지는 않는다 — 막는 것은 3 단계의 문 판정).
-function AssetFileField({
-  testId,
-  fieldKey,
-  accept,
-  file,
-  onChange,
-  problem,
-  disabled = false,
-}: {
-  testId: string
-  fieldKey?: string // 시험이 칸을 짚는 표시(고르기 단추에 붙는다)
-  accept: string
-  file: File | null
-  onChange: (file: File | null) => void
-  problem: string | null // fileProblem 의 결과
-  disabled?: boolean
-}) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = useState(false)
-  const message = file && !disabled ? problem : null
-
-  return (
-    <>
-    <div
-      data-testid={testId}
-      data-status={!file ? "empty" : message ? "error" : "picked"}
-      onDragOver={(event) => {
-        if (disabled) return
-        event.preventDefault()
-        setDragging(true)
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={(event) => {
-        if (disabled) return
-        event.preventDefault()
-        setDragging(false)
-        onChange(event.dataTransfer.files[0] ?? null)
-      }}
-      className={cn(
-        "flex min-h-12 w-full items-center rounded-xl border-2 border-dashed border-border transition-colors hover:border-primary/50 hover:bg-primary/5",
-        dragging && "border-primary/50 bg-primary/5",
-      )}
-    >
-      <input
-        ref={inputRef}
-        type="file"
-        accept={accept}
-        disabled={disabled}
-        className="sr-only"
-        tabIndex={-1}
-        onChange={(event) => onChange(event.target.files?.[0] ?? null)}
-      />
-      <button
-        type="button"
-        data-reg-field={fieldKey}
-        disabled={disabled}
-        onClick={() => inputRef.current?.click()}
-        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 self-stretch rounded-xl px-4 text-left"
-      >
-        <UploadCloud className="size-5 shrink-0 text-primary" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{file?.name || "파일을 선택해 주세요"}</span>
-        <span className="shrink-0 text-sm text-muted-foreground">찾아보기</span>
-      </button>
-      {file && !disabled && (
-        <button
-          type="button"
-          onClick={() => {
-            if (inputRef.current) inputRef.current.value = "" // 같은 파일을 다시 골라도 바뀜이 잡히게
-            onChange(null)
-          }}
-          className="mr-2 shrink-0 rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          제거
-        </button>
-      )}
-    </div>
-    {message && (
-      <p className="text-xs text-destructive" role="alert" data-testid={`${testId}-message`}>
-        {message}
-      </p>
-    )}
-    </>
-  )
-}
-
-/** Read-only display for values extracted from the AAS template. */
-function LockedBox({ value }: { value: string }) {
-  return (
-    <div
-      className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-foreground"
-      title={value || undefined}
-    >
-      <Lock className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 [overflow-wrap:anywhere]">{value || "—"}</span>
-    </div>
-  )
-}
-
-function GroupTitle({
-  step,
-  title,
-  description,
-}: {
-  step?: string
-  title: string
-  description?: string
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      {step && (
-        <span className="text-xs font-medium uppercase tracking-wide text-primary">{step}</span>
-      )}
-      <h3 className="text-base font-semibold">{title}</h3>
-      {description && <p className="text-sm text-muted-foreground text-pretty">{description}</p>}
-    </div>
-  )
-}
 
 /** 허브 목록에서 고른 AAS 한 줄. X 로 지우면 다시 목록을 보인다. */
 function PickedAas({
@@ -564,6 +100,12 @@ function PickedAas({
       </Button>
     </div>
   )
+}
+
+/** 3 단계 「데이터 파일」 줄: 이름 뒤 괄호의 꼴. 브라우저가 아는 것(확장자)만 — 열 읽기는 0222. */
+function datasetFileShape(name: string) {
+  const dot = name.lastIndexOf(".")
+  return dot >= 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : "꼴 모름"
 }
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
@@ -597,7 +139,7 @@ export function RegisterWorkflow() {
   }, [])
   const [activeStep, setActiveStep] = useState(1)
   const stepStrip = useRef<HTMLDivElement>(null)
-  const [step2Asset, setStep2Asset] = useState<"dataset" | "model">("dataset")
+  const [current, setCurrent] = useState<QuestionId>(FIRST_QUESTION) // 2 단계에서 지금 열린 물음(한 번에 하나)
   const [registrationComplete, setRegistrationComplete] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [redirectCountdown, setRedirectCountdown] = useState(5)
@@ -611,8 +153,6 @@ export function RegisterWorkflow() {
   const [hubUploader, setHubUploader] = useState<string | null>(null) // 고른 인스턴스를 Hub 에 올린 사람의 로그인
   const [hubKey, setHubKey] = useState<string | null>(null) // 허브 목록에서 고른 인스턴스 키 — 등록하면 서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다
   const [pyVer, setPyVer] = useState("")
-  // 세부 설정(파이썬 버전) 접기: 처음엔 닫힘. 단계를 오가도(칸이 다시 그려져도) 사람이 연 채 · 닫은 채가 남게 여기 둔다
-  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [inferForm, setInferForm] = useState<InferenceForm>(EMPTY_INFERENCE_FORM) // 추론 세 칸: AAS 에서 미리 채운 값에서 시작해 사용자가 바꾼다
   const [regResult, setRegResult] = useState<Registered | null>(null)
   const [cardOutcome, setCardOutcome] = useState<DatasetCardOutcome | null>(null) // 등록 뒤 데이터셋 글 저장의 결과(못 남겼으면 결과 화면이 다시 저장하게 몸통을 쥔다)
@@ -680,9 +220,9 @@ export function RegisterWorkflow() {
   function goTo(step: number) {
     if (regResult) return
     if (step === 2 && !isParsed) return
-    if (step === 3 && (!datasetFormComplete || !modelFormComplete)) return
+    if (step === 3 && !allReady) return
     setActiveStep(step)
-    if (step === 2) setStep2Asset("dataset")
+    if (step === 3) setCurrent(LAST_QUESTION) // 3 단계의 「이전」 은 2 단계 끝 물음으로 돌아온다
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" })
     }
@@ -695,11 +235,13 @@ export function RegisterWorkflow() {
     if (!hubKey) return
     setSubmitting(true)
     setRegError(null)
-    const input = toRegisterInput({
+    // 데이터셋 파일은 「등록」 을 누를 때 먼저 올리고(지문), 그 지문과 세부 유형 · 적용 과제를 등록 머리글에 싣는다(0221 · 0224)
+    const input = (datasetSha256?: string) => toRegisterInput({
       hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: modelFile,
       inferenceFields: toInferenceBody(inferForm, inferPrefill), datasetTitle: datasetInput.title,
       // 이 칸의 이름은 license 지만 화면에서는 「공개 범위」 고르기다
       modelCard: { summary: modelInput.summary, keywords: modelInput.keywords, visibility: modelInput.license },
+      datasetSha256, datasetDetailType: datasetInput.detailType, datasetTask: datasetInput.task,
     })
     const name = modelInput.title.trim() || "모델"
     // 데이터셋 개요 · 키워드 · 공개 범위는 등록 요청에 싣지 않는다 — 등록이 성공한 뒤 같은 요청 활동 안에서 따로 남긴다(실패해도 등록은 성공)
@@ -710,7 +252,7 @@ export function RegisterWorkflow() {
       type: "register",
       title: name,
       breaksOnLeave: true,
-      run: () => registerThenSaveCard(() => registerModel(input), cardBody),
+      run: () => registerThenSaveCard(() => uploadThenRegister(datasetFile, (sha) => registerModel(input(sha))), cardBody),
       settle: (res) => {
         const s = settleRegister(name, res.reg)
         // 화면을 떠나 있어도 데이터셋 글을 못 남긴 것은 끝 알림이 알린다(등록은 성공 그대로)
@@ -756,7 +298,7 @@ export function RegisterWorkflow() {
       artifactReference: "",
       dependencyReference: "",
     }))
-    setStep2Asset("dataset")
+    setCurrent(FIRST_QUESTION)
     const init: Record<string, AssetKind> = {}
     for (const s of result.submodels) init[s.key] = s.autoKind
     setAssignments(init)
@@ -800,8 +342,6 @@ export function RegisterWorkflow() {
     [modelSm],
   )
 
-  const datasetSections = useMemo(() => submodelSections(datasetSm), [datasetSm])
-  const modelSections = useMemo(() => submodelSections(modelSm), [modelSm])
   const datasetClassNames = useMemo(() => classNames(datasetSm), [datasetSm])
   // 고른 AAS · 서브모델이 바뀌면 추론 세 칸을 그 AAS 에서 다시 미리 채운다
   const inferPrefill = useMemo(() => inferencePrefill(modelSm, datasetSm), [modelSm, datasetSm])
@@ -851,18 +391,23 @@ export function RegisterWorkflow() {
     ? Boolean(modelFile && (!selectedModelAsset.dependencyLabel || modelInput.dependencyReference.trim()))
     : Boolean(modelInput.artifactReference.trim())
 
-  // 데이터셋 파일(datasetFile)은 선택(참고용)이라 완료 판단에 넣지 않는다.
-  const datasetFormComplete = datasetStepComplete(datasetInput)
-  const modelFormComplete = Boolean(
-    modelInput.title.trim() &&
-      modelInput.task &&
-      modelInput.license &&
-      modelInput.summary.trim() &&
-      modelInput.keywords.trim() &&
-      !summaryGap(modelInput.summary) &&
-      !keywordsGap(modelInput.keywords) &&
-      modelArtifactReady,
-  )
+  // 물음마다 채워졌는지(다음으로 갈 수 있는지). 순서 · 이동 규칙은 lib/register/question-flow.ts, 추론 칸 다섯은 그 안의 inferenceReady 한 곳이 가른다.
+  const inferReady = inferenceReady(inference)
+  const ready: Ready = {
+    A1: true,
+    A2: inferReady.A2,
+    A3: inferReady.A3,
+    A4: inferReady.A4,
+    M1: modelArtifactReady,
+    M2: true, // 선택 물음 — 비어 있어도 된다(넘기기 · 다음)
+    M3: Boolean(modelInput.title.trim() && modelInput.task),
+    M4: Boolean(modelInput.license && modelInput.summary.trim() && modelInput.keywords.trim() && !summaryGap(modelInput.summary) && !keywordsGap(modelInput.keywords)),
+    D1: Boolean(datasetFile && datasetFile.size > 0), // 학습 데이터셋 파일은 필수(사람 결정 12-07)
+    D2: Boolean(datasetInput.detailType),
+    D3: true, // 0222 가 켠다(지금은 question-flow 에서 꺼져 있다)
+    D4: Boolean(datasetInput.title.trim() && datasetInput.task && datasetInput.visibility && datasetInput.summary.trim() && datasetInput.keywords.trim() && !summaryGap(datasetInput.summary) && !keywordsGap(datasetInput.keywords)),
+  }
+  const allReady = ACTIVE.every((q) => ready[q.id])
 
   const isParsed = upload.status === "parsed"
   const gate = registerGate({
@@ -876,19 +421,51 @@ export function RegisterWorkflow() {
     inference,
     summary: modelInput.summary,
     keywords: modelInput.keywords,
+    datasetFileName: datasetFile?.name ?? null,
   })
 
   // 「등록」 까닭 줄은 앞선 막힘 하나만 말한다(파일 · 제목이 앞). 추론 칸 막힘이 따로 있으면 그 까닭을 줄 아래에 보탠다.
   const extraInferenceGap = extraInferenceReason(gate, inferenceGap)
 
   // 파일 칸 아래 한 줄: 칸 규칙(받는 형식 · 모델 패키지류는 .zip 만)을 어긴 까닭.
-  const datasetFileProblem = datasetFile ? fileProblem(datasetFile, { accept: datasetAssetAccept }) : null
+  const datasetFileProblem = datasetFile && datasetFile.size === 0 ? "빈 파일은 올릴 수 없습니다 — 다른 파일을 골라 주세요." : null // 꼴은 가리지 않는다(0221)
   const modelFileProblem = modelFile
     ? fileProblem(modelFile, {
         accept: selectedModelAsset.accept,
         onlyExt: (ZIP_ASSET_TYPES as readonly string[]).includes(modelInput.assetType) ? ".zip" : undefined,
       })
     : null
+
+  // 2 단계 물음들에 넘기는 보기(값은 이 컴포넌트가 들고, 물음 컴포넌트는 그리기만 한다)
+  const aasSummary = {
+    fileName: upload.status === "parsed" ? upload.fileName : "",
+    fileSize: upload.status === "parsed" ? upload.fileSize : 0,
+    tree: upload.status === "parsed" ? upload.tree : undefined,
+    author: authorText,
+    modelVersion: mdVersion,
+    datasetVersion: dsVersion,
+    framework: modelMeta.framework || "",
+  }
+  const inferenceView = {
+    form: inferForm, prefill: inferPrefill, gap: inferenceGap, gapField: inferenceGapDetail?.field ?? null,
+    touched: inferTouched, onTouch: touchInferField, classPrefill, classNameHints: datasetClassNames, onChange: setInferForm,
+  }
+  const modelView = {
+    form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem,
+    selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, setPythonVersion: setPyVer, taskMismatch,
+    onBackToProblem: () => undefined, // Step2Body 가 문제 종류 물음 열기로 바꿔 끼운다
+    knownKeywords, onRegisterKeyword: registerKeyword,
+  }
+  const datasetView = {
+    form: datasetInput, setForm: setDatasetInput, file: datasetFile, setFile: setDatasetFile, fileProblem: datasetFileProblem, submitting,
+    category: dataCategory, fileType: datasetFileType, detailTypeOptions, knownKeywords, onRegisterKeyword: registerKeyword,
+  }
+  const answers: AnswerValues = {
+    aasName: aasSummary.fileName, modality: inferForm.modality, outputTarget: inferForm.outputTarget, outputNames: inferForm.outputNames,
+    problem: inferForm.problem, classValues: inferForm.classValues, modelFileName: modelFile?.name || modelInput.artifactReference,
+    pythonVersion: pyVer, title: modelInput.title, task: modelInput.task, modelVisibility: modelInput.license, modelKeywords: modelInput.keywords,
+    datasetFileName: datasetFile?.name ?? "", datasetDetailType: datasetInput.detailType, datasetTitle: datasetInput.title,
+  }
 
   // 걸음 띠가 넘칠 때 지금 걸음이 보이게 띠만 옆으로 민다(화면 세로 자리는 그대로).
   useEffect(() => {
@@ -933,7 +510,7 @@ export function RegisterWorkflow() {
           {steps.map((s, i) => {
             const active = activeStep === s.id
             const done = activeStep > s.id
-            const locked = (s.id === 2 && !isParsed) || (s.id === 3 && (!datasetFormComplete || !modelFormComplete))
+            const locked = (s.id === 2 && !isParsed) || (s.id === 3 && !allReady)
             const Icon = s.icon
             return (
               <div key={s.id} className="flex min-w-max flex-1 items-center gap-2">
@@ -1080,355 +657,46 @@ export function RegisterWorkflow() {
         </Card>
       )}
 
-      {/* Step 2 – Extraction review & input */}
+      {/* Step 2 – 정보 입력: 한 번에 한 물음(AAS → 모델 → 데이터셋) */}
       {activeStep === 2 && (
         <Card className="p-6 md:p-8">
-          <div className="flex flex-col gap-8">
-            <div className="flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Sparkles className="size-5" />
-              </span>
-              <div className="flex flex-col">
-                <h2 className="text-lg font-semibold">메타데이터 확인 및 입력</h2>
-                <p className="text-sm text-muted-foreground">
-                  AAS에서 가져온 정보는 확인하고, 등록에 필요한 정보는 직접 입력해 주세요.
-                </p>
-              </div>
+          {!analysis ? (
+            <Alert>
+              <AlertCircle />
+              <AlertTitle>고른 AAS 가 없습니다</AlertTitle>
+              <AlertDescription>
+                이전 단계에서 AAS 허브의 모델을 가져와 주세요.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <div className="flex flex-col gap-6">
+              {!hasDataset && !hasModel && (
+                <Alert>
+                  <AlertCircle />
+                  <AlertTitle>데이터셋 또는 모델 정보를 찾지 못했습니다</AlertTitle>
+                  <AlertDescription>
+                    고른 AAS 에서 데이터셋 또는 모델 정보를 찾지 못했습니다.
+                  </AlertDescription>
+                </Alert>
+              )}
+              <Step2Body
+                current={current}
+                setCurrent={setCurrent}
+                ready={ready}
+                answers={answers}
+                aas={aasSummary}
+                inference={inferenceView}
+                model={modelView}
+                dataset={datasetView}
+                onLeaveFirst={() => goTo(1)}
+                onReview={() => goTo(3)}
+                reviewReady={allReady}
+                onSkipped={(id) => {
+                  if (id === "M2") setPyVer("")
+                }}
+              />
             </div>
-
-            {!analysis ? (
-              <Alert>
-                <AlertCircle />
-                <AlertTitle>고른 AAS 가 없습니다</AlertTitle>
-                <AlertDescription>
-                  이전 단계에서 AAS 허브의 모델을 가져와 주세요.
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <>
-                {!hasDataset && !hasModel && (
-                  <Alert>
-                    <AlertCircle />
-                    <AlertTitle>데이터셋 또는 모델 정보를 찾지 못했습니다</AlertTitle>
-                    <AlertDescription>
-                      고른 AAS 에서 데이터셋 또는 모델 정보를 찾지 못했습니다.
-                    </AlertDescription>
-                  </Alert>
-                )}
-
-                {hasDataset && hasModel && (
-                  <div className="rounded-2xl border border-border bg-muted/20 p-3 md:p-4">
-                    <div className="mb-3 flex items-center justify-between gap-3 px-1">
-                      <div>
-                        <p className="text-sm font-semibold">2단계 입력 순서</p>
-                        <p className="text-xs text-muted-foreground">데이터셋 또는 모델 카드를 눌러 입력 화면을 바꿀 수 있습니다.</p>
-                      </div>
-                      <Badge variant="outline" className="shrink-0">데이터셋 → 모델</Badge>
-                    </div>
-                    <div className="grid items-center gap-3 md:grid-cols-[minmax(0,1fr)_140px_minmax(0,1fr)]">
-                      <button
-                        type="button"
-                        onClick={() => setStep2Asset("dataset")}
-                        aria-pressed={step2Asset === "dataset"}
-                        className={cn(
-                          "flex min-w-0 items-center gap-3 rounded-xl border px-4 py-3 text-left transition-all",
-                          step2Asset === "dataset"
-                            ? "border-chart-3/60 bg-chart-3/10 ring-2 ring-chart-3/15"
-                            : "border-border bg-card hover:border-chart-3/40 hover:bg-chart-3/5",
-                        )}
-                      >
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-chart-3/15 text-chart-3"><Database className="size-5" /></span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold">데이터셋 정보</span>
-                          <span className={cn("block text-xs", datasetFormComplete ? "text-chart-3" : "text-muted-foreground")}>{datasetFormComplete ? "필수 정보 입력 완료" : "먼저 입력해 주세요"}</span>
-                        </span>
-                        {datasetFormComplete && <CheckCircle2 className="size-4 shrink-0 text-chart-3" />}
-                      </button>
-
-                      <div className="flex items-center text-primary" aria-label="데이터셋이 모델 학습에 쓰였습니다">
-                        <span className="h-px min-w-3 flex-1 bg-primary/30" />
-                        <span className="mx-2 inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/5 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap">
-                          <Link2 className="size-3.5" />
-                          학습에 사용됨
-                        </span>
-                        <span className="relative h-px min-w-3 flex-1 bg-primary/30">
-                          <span className="absolute -right-px -top-[3px] size-1.5 rotate-45 border-r border-t border-primary/50" />
-                        </span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setStep2Asset("model")}
-                        disabled={!datasetFormComplete}
-                        aria-pressed={step2Asset === "model"}
-                        className={cn(
-                          "flex min-w-0 items-center gap-3 rounded-xl border px-4 py-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-50",
-                          step2Asset === "model"
-                            ? "border-primary/60 bg-primary/10 ring-2 ring-primary/15"
-                            : "border-border bg-card hover:border-primary/40 hover:bg-primary/5",
-                        )}
-                      >
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary"><Cpu className="size-5" /></span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold">모델 정보</span>
-                          <span className={cn("block text-xs", modelFormComplete ? "text-primary" : "text-muted-foreground")}>{modelFormComplete ? "필수 정보 입력 완료" : datasetFormComplete ? "입력할 수 있어요" : "데이터셋 완료 후 입력"}</span>
-                        </span>
-                        {modelFormComplete && <CheckCircle2 className="size-4 shrink-0 text-primary" />}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {step2Asset === "dataset" && hasDataset && (
-                  <div className="flex flex-col gap-8">
-                    <section className="flex flex-col gap-4">
-                      <GroupTitle title="AAS 에서 가져온 정보" />
-                      <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-2">
-                        <Field label="작성자"><LockedBox value={authorText} /></Field>
-                        <Field label="데이터셋 버전"><LockedBox value={dsVersion} /></Field>
-                      </div>
-                      {(datasetSections.length > 0 || datasetClassNames.length > 0) && (
-                        <details className="rounded-xl border border-border bg-muted/40 px-4 py-3" data-testid="aas-more-dataset">
-                          <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium">
-                            <span className="whitespace-nowrap">AAS 자세한 정보</span> <span className="text-xs font-normal text-muted-foreground">Hub 자료의 서브모델 내용입니다 — 읽기만 합니다.</span>
-                          </summary>
-                          <div className="mt-3 flex flex-col gap-3">
-                            <AasInfoSections sections={datasetSections} classNameList={datasetClassNames} testId="aas-info-dataset" />
-                          </div>
-                        </details>
-                      )}
-                    </section>
-
-                    <section className="flex flex-col gap-6 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm ring-1 ring-primary/5 md:p-6">
-                      <GroupTitle title="직접 입력하는 정보" />
-                      <div className="flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-2.5 text-sm text-primary">
-                        <Sparkles className="mt-0.5 size-4 shrink-0" />
-                        <p><span className="font-semibold">아래는 직접 입력하는 항목입니다.</span> 빨간 별표가 있는 칸을 모두 입력해야 모델 정보로 넘어갈 수 있습니다.</p>
-                      </div>
-                      <Field label="제목" required>
-                        <Input
-                          data-reg-field="dsTitle"
-                          value={datasetInput.title}
-                          onChange={(event) => setDatasetInput({ ...datasetInput, title: event.target.value })}
-                          placeholder="데이터셋 제목을 입력해 주세요"
-                          className="h-11 px-4"
-                        />
-                        <p className="text-xs text-muted-foreground">AAS 에 데이터셋 이름이 없을 때만 이 제목이 새 데이터셋의 이름이 됩니다.</p>
-                      </Field>
-                      <div className="grid gap-5 md:grid-cols-2">
-                        <Field label="데이터 카테고리" auto>
-                          <LockedBox value={dataCategory} />
-                          <p className="text-xs text-muted-foreground">AAS 파일 형식 칸(<span className="font-mono">Metadata.Filetype</span>): {datasetFileType || "—"}</p>
-                        </Field>
-                        <Field label="세부 유형" required>
-                          <Select value={datasetInput.detailType} onValueChange={(value) => setDatasetInput({ ...datasetInput, detailType: value as string })}>
-                            <SelectTrigger data-reg-field="dsDetailType" className="h-10 w-full rounded-lg"><SelectValue placeholder="세부 유형 선택" /></SelectTrigger>
-                            <SelectContent>{detailTypeOptions.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent>
-                          </Select>
-                          <p className="text-xs text-muted-foreground">카테고리에 맞는 데이터의 구체적인 성격을 선택해 주세요.</p>
-                        </Field>
-                        <Field label="적용 과제" required>
-                          <Select items={taskItems} value={datasetInput.task} onValueChange={(value) => setDatasetInput({ ...datasetInput, task: value as string })}>
-                            <SelectTrigger data-reg-field="dsTask" className="h-10 w-full rounded-lg"><SelectValue placeholder="과제 선택" /></SelectTrigger>
-                            <SelectContent>{taskItems.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
-                          </Select>
-                          <p className="text-xs text-muted-foreground">이 데이터셋이 쓰이는 일의 갈래입니다 — 목록 · 찾기에 쓰입니다.</p>
-                        </Field>
-                        <Field label="공개 범위" required>
-                          <Select value={datasetInput.visibility} onValueChange={(value) => setDatasetInput({ ...datasetInput, visibility: value as string })}>
-                            <SelectTrigger data-reg-field="dsLicense" className="h-10 w-full rounded-lg"><SelectValue /></SelectTrigger>
-                            <SelectContent>{visibilityOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
-                          </Select>
-                          <p className="text-xs text-muted-foreground">누가 볼 수 있는지를 고르는 칸입니다 — 저장되지만 아직 적용되지는 않습니다.</p>
-                        </Field>
-                      </div>
-                      <Field label="개요" required>
-                        <Textarea data-reg-field="dsSummary" value={datasetInput.summary} onChange={(event) => setDatasetInput({ ...datasetInput, summary: event.target.value })} placeholder="데이터셋의 내용과 활용 목적을 설명해 주세요" className="min-h-28" />
-                        <p className="text-xs text-muted-foreground">데이터셋이 무엇이고 어디에 쓰는지 적는 칸입니다 — 이 데이터셋을 처음 등록한 사람의 개요가 상세에 보입니다.</p>
-                        <FieldRule gap={summaryGap(datasetInput.summary)} rule="500자까지 저장합니다." />
-                      </Field>
-                      <Field label="키워드" required>
-                        <KeywordField fieldId="dsKeywords" value={datasetInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setDatasetInput({ ...datasetInput, keywords })} onRegister={registerKeyword} />
-                        <p className="text-xs text-muted-foreground">단어를 입력하거나 기존 키워드를 선택해 주세요.</p>
-                        <FieldRule gap={keywordsGap(datasetInput.keywords)} rule="10개까지 · 하나는 30자까지 저장합니다." />
-                      </Field>
-                      <Field label="데이터셋 파일 · 선택(참고용)">
-                        <AssetFileField testId="asset-file-dataset" accept={datasetAssetAccept} file={datasetFile} onChange={setDatasetFile} problem={datasetFileProblem} />
-                        <p className="text-xs text-muted-foreground">
-                          참고용이라 올리지 않아도 됩니다. 압축 패키지 또는 CSV, Parquet, JSON, 이미지, 오디오, 영상, NumPy 등 실제 데이터 파일을 올릴 수 있습니다.
-                        </p>
-                      </Field>
-                    </section>
-
-                    <div className="flex items-center justify-between border-t border-border pt-6">
-                      <Button variant="outline" onClick={() => goTo(1)}><ArrowLeft data-icon="inline-start" />이전 단계</Button>
-                      <Button onClick={() => { setStep2Asset("model"); window.scrollTo({ top: 0, behavior: "smooth" }) }} disabled={!datasetFormComplete}>
-                        다음: 모델 정보<ArrowRight data-icon="inline-end" />
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {step2Asset === "model" && hasModel && (
-                  <div className="flex flex-col gap-8">
-                    <section className="flex flex-col gap-4">
-                      <GroupTitle title="AAS 에서 가져온 정보" />
-                      <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-3">
-                        <Field label="작성자"><LockedBox value={authorText} /></Field>
-                        <Field label="모델 버전"><LockedBox value={mdVersion} /></Field>
-                        <Field label="프레임워크"><LockedBox value={modelMeta.framework || "—"} /></Field>
-                      </div>
-                      <details className="rounded-xl border border-border bg-muted/40 px-4 py-3" data-testid="aas-more-model">
-                        <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium">
-                          <span className="whitespace-nowrap">AAS 자세한 정보</span> <span className="text-xs font-normal text-muted-foreground">Hub 자료의 서브모델 내용입니다 — 읽기만 합니다.</span>
-                        </summary>
-                        <div className="mt-3 flex flex-col gap-3">
-                          <RequirementsBox info={requirementsOf(modelSm)} />
-                          <AasInfoSections sections={withoutRequirements(modelSections)} testId="aas-info-model" />
-                        </div>
-                      </details>
-                    </section>
-
-                    <section className="flex flex-col gap-6 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm ring-1 ring-primary/5 md:p-6">
-                      <GroupTitle title="직접 입력하는 정보" />
-                      <div className="flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-2.5 text-sm text-primary">
-                        <Sparkles className="mt-0.5 size-4 shrink-0" />
-                        <p><span className="font-semibold">아래는 직접 입력하는 항목입니다.</span> 빨간 별표가 있는 칸을 모두 입력해야 입력 내용을 검토할 수 있습니다.</p>
-                      </div>
-                      <Field label="제목" required>
-                        <Input data-reg-field="title" value={modelInput.title} onChange={(event) => setModelInput({ ...modelInput, title: event.target.value })} placeholder="모델 제목을 입력해 주세요" className="h-11 px-4" />
-                        <p className="text-xs text-muted-foreground">등록한 모델의 이름입니다 — 모델 목록과 상세에 보입니다.</p>
-                      </Field>
-                      <Field label="모델 자산 유형" required>
-                        <Select
-                          value={modelInput.assetType}
-                          onValueChange={(value) => {
-                            setModelFile(null)
-                            setModelInput({
-                              ...modelInput,
-                              assetType: value as ModelAssetType,
-                              artifactReference: "",
-                              dependencyReference: "",
-                            })
-                          }}
-                        >
-                          <SelectTrigger data-reg-field="assetType" className="h-11 w-full rounded-lg">
-                            {/* 고른 값의 이름을 보인다(목록을 열기 전에도 「package」 같은 값 글자가 아니라 「모델 패키지」) */}
-                            <SelectValue>
-                              {(v: string | null) => modelAssetOptions.find((o) => o.value === v)?.label ?? ""}
-                            </SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            {modelAssetOptions.map((option) => (
-                              <SelectItem key={option.value} value={option.value}>
-                                {option.label} · {option.examples}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <div className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3">
-                          <p className="text-sm font-medium text-foreground">{selectedModelAsset.examples}</p>
-                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{selectedModelAsset.description}</p>
-                        </div>
-                      </Field>
-                      <div className="grid gap-5 md:grid-cols-2">
-                        <Field label="적용 과제" required>
-                          <Select items={taskItems} value={modelInput.task} onValueChange={(value) => setModelInput({ ...modelInput, task: value as string })}>
-                            <SelectTrigger data-reg-field="task" className="h-10 w-full rounded-lg"><SelectValue placeholder="과제 선택" /></SelectTrigger>
-                            <SelectContent>{taskItems.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
-                          </Select>
-                          <p className="text-xs text-muted-foreground">이 모델이 하는 일의 갈래입니다 — 목록 · 찾기에 쓰입니다. 추론 칸의 「문제 종류」 와는 따로 정합니다.</p>
-                          <TaskMismatchNotice text={taskMismatch} testId="task-mismatch" />
-                        </Field>
-                        <Field label="공개 범위" required>
-                          <Select value={modelInput.license} onValueChange={(value) => setModelInput({ ...modelInput, license: value as string })}>
-                            <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue /></SelectTrigger>
-                            <SelectContent>{visibilityOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
-                          </Select>
-                          <p className="text-xs text-muted-foreground">저장해 모델 상세에 보입니다 — 아직 적용되지 않아 누구나 볼 수 있습니다.</p>
-                        </Field>
-                      </div>
-                      <Field label="개요" required>
-                        <Textarea data-reg-field="summary" value={modelInput.summary} onChange={(event) => setModelInput({ ...modelInput, summary: event.target.value })} placeholder="모델의 목적과 활용 방식을 설명해 주세요" className="min-h-28" />
-                        <FieldRule gap={summaryGap(modelInput.summary)} rule="500자까지 저장합니다 — 모델 상세에 그대로 보입니다." />
-                      </Field>
-                      <Field label="키워드" required>
-                        <KeywordField fieldId="keywords" value={modelInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setModelInput({ ...modelInput, keywords })} onRegister={registerKeyword} />
-                        <p className="text-xs text-muted-foreground">입력하거나 기존 키워드를 눌러 모델에 추가해 주세요.</p>
-                        <FieldRule gap={keywordsGap(modelInput.keywords)} rule="10개까지 · 하나는 30자까지 저장합니다." />
-                      </Field>
-                      {selectedModelAsset.source === "file" ? (
-                        <Field label={`${selectedModelAsset.label} 파일`} required>
-                          <AssetFileField
-                            key={selectedModelAsset.value}
-                            testId="asset-file-model"
-                            fieldKey="file"
-                            accept={selectedModelAsset.accept || ""}
-                            file={modelFile}
-                            onChange={setModelFile}
-                            problem={modelFileProblem}
-                            disabled={submitting}
-                          />
-                          <p className="text-xs text-muted-foreground">
-                            지원 형식: {selectedModelAsset.accept?.split(",").join(", ")}
-                          </p>
-                        </Field>
-                      ) : (
-                        <Field label={selectedModelAsset.referenceLabel || "모델 참조"} required>
-                          <Input
-                            value={modelInput.artifactReference}
-                            onChange={(event) => setModelInput({ ...modelInput, artifactReference: event.target.value })}
-                            placeholder={selectedModelAsset.referencePlaceholder}
-                            className="h-11 px-4 font-mono text-sm"
-                          />
-                        </Field>
-                      )}
-                      {selectedModelAsset.dependencyLabel && (
-                        <Field label={selectedModelAsset.dependencyLabel} required>
-                          <Input
-                            value={modelInput.dependencyReference}
-                            onChange={(event) => setModelInput({ ...modelInput, dependencyReference: event.target.value })}
-                            placeholder={selectedModelAsset.dependencyPlaceholder}
-                            className="h-11 px-4"
-                          />
-                        </Field>
-                      )}
-                      <details
-                        className="rounded-xl border border-border bg-muted/40 px-4 py-3"
-                        data-testid="register-advanced"
-                        open={advancedOpen}
-                        onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
-                      >
-                        <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium">
-                          <span className="whitespace-nowrap">세부 설정</span> <span className="text-xs font-normal text-muted-foreground">고르지 않아도 등록할 수 있습니다.</span>
-                        </summary>
-                        <div className="mt-3">
-                          <Field label="파이썬 버전 (선택)">
-                            <Select value={pyVer} onValueChange={(value) => setPyVer(value === "none" ? "" : (value as string))}>
-                              <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="고르지 않음" /></SelectTrigger>
-                              <SelectContent>
-                                {[["none", "고르지 않음"], ["3.9", "3.9"], ["3.12", "3.12"]].map(([value, label]) => (
-                                  <SelectItem key={value} value={value}>{label}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <p className="text-xs text-muted-foreground">AAS 에 적혀 있으면 AAS 값이 먼저입니다.</p>
-                          </Field>
-                        </div>
-                      </details>
-                      <InferenceFields form={inferForm} prefill={inferPrefill} gap={inferenceGap} gapField={inferenceGapDetail?.field ?? null} touched={inferTouched} onTouch={touchInferField} classPrefill={classPrefill}
-                        classNameHints={datasetClassNames} taskNotice={taskMismatch} onChange={setInferForm} />
-                    </section>
-
-                    <div className="flex items-center justify-between border-t border-border pt-6">
-                      <Button variant="outline" onClick={() => { setStep2Asset("dataset"); window.scrollTo({ top: 0, behavior: "smooth" }) }}><ArrowLeft data-icon="inline-start" />데이터셋 정보</Button>
-                      <Button onClick={() => goTo(3)} disabled={!datasetFormComplete || !modelFormComplete}>입력 내용 검토<ArrowRight data-icon="inline-end" /></Button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+          )}
         </Card>
       )}
 
@@ -1472,7 +740,7 @@ export function RegisterWorkflow() {
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
                     <SummaryRow label="적용 과제" value={taskWord(dsVal("task"))} />
                     <SummaryRow label="공개 범위" value={dsVal("visibility")} />
-                    <SummaryRow label="데이터 파일" value={datasetFile?.name || "—"} />
+                    <SummaryRow label="데이터 파일" value={datasetFile ? `${datasetFile.name} (${formatBytes(datasetFile.size)} · ${datasetFileShape(datasetFile.name)})` : "—"} />
                   </div>
                 </div>
               )}
@@ -1533,7 +801,7 @@ export function RegisterWorkflow() {
             <details className="rounded-xl border border-border bg-muted/40 px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium">등록에 쓰이는 값 · 안 쓰이는 값</summary>
               <p className="mt-2 text-sm text-muted-foreground" data-testid="register-unused-note">
-                이 값들은 등록에 쓰이지 않습니다 — 데이터셋은 AAS 허브 자료에서 옵니다. 등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 과제 · 모델 개요 · 모델 키워드 · 모델 공개 범위(저장만 하고 아직 적용되지 않음) · 파이썬 버전 · 입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값 · 모델 파일(.zip) 입니다.
+                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 과제 · 모델 개요 · 모델 키워드 · 모델 공개 범위(내려받기에만 적용됩니다) · 파이썬 판 · 입력 종류 · 맞히는 열 · 출력 이름 · 문제 종류 · 분류 값 · 모델 파일(.zip) · 학습 데이터셋 파일 · 데이터셋 세부 유형 · 데이터셋 적용 과제 입니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 새 이름이 되고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
               </p>
             </details>
 

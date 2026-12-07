@@ -4,11 +4,14 @@ import { CLASS_VALUES_REASON, INFERENCE_GAP_REASON, OUTPUT_NAMES_REASON } from "
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
 import { DATASET_FILE_REASON, datasetStepComplete, INITIAL_MODEL_ASSET_TYPE, NOT_HUB_REASON, registerGate, SAMPLE_REASON, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 
-const ok = { source: "hub" as const, hubKey: "501", assetType: "package", assetLabel: "모델 패키지", fileName: "m.zip", title: "모델", task: "Classification", inference: { modality: "tabular", outputTarget: "label", outputNames: ["label"], problem: "classification", classValues: ["O", "P"] } }
+const ok = { source: "hub" as const, hubKey: "501", assetType: "package", assetLabel: "모델 패키지", fileName: "m.zip", datasetFileName: "data.csv", title: "모델", task: "Classification", inference: { modality: "tabular", outputTarget: "label", outputNames: ["label"], problem: "classification", classValues: ["O", "P"] } }
 
 describe("옛 등록 「등록」 켜는 조건", () => {
   it("허브 키가 있고 .zip 유형 · .zip 파일 · 제목 · Task 가 있으면 켠다", () => {
     expect(registerGate(ok)).toEqual({ ok: true })
+    // 학습 데이터셋 파일은 필수(0221 · 0224): 이름이 없거나 비면 막고 까닭을 말한다
+    expect(registerGate({ ...ok, datasetFileName: null })).toEqual({ ok: false, reason: DATASET_FILE_REASON })
+    expect(registerGate({ ...ok, datasetFileName: "  " })).toEqual({ ok: false, reason: DATASET_FILE_REASON })
     for (const t of ZIP_ASSET_TYPES) expect(registerGate({ ...ok, assetType: t }).ok, t).toBe(true)
   })
 
@@ -99,11 +102,11 @@ describe("2 단계 두 칸의 처음 모양", () => {
 })
 
 describe("등록 문: 학습 데이터셋 파일 필수(0221)", () => {
-  it("파일 이름이 null · 빈 글 · 공백이면 막고 까닭을 말하며, 이름이 있거나 칸을 넘기지 않은(undefined) 옛 부름은 막지 않는다", () => {
+  // 0224 가 datasetFileName 을 필수 형(string | null)으로 좁혀, 칸을 넘기지 않은(undefined) 옛 부름은 타입에서 막힌다
+  it("파일 이름이 null · 빈 글 · 공백이면 막고 까닭을 말하며, 이름이 있으면 막지 않는다", () => {
     expect(DATASET_FILE_REASON).toBe("학습 데이터셋 파일을 올려야 등록할 수 있습니다.")
     for (const none of [null, "", "  "]) expect(registerGate({ ...ok, datasetFileName: none })).toEqual({ ok: false, reason: DATASET_FILE_REASON })
     expect(registerGate({ ...ok, datasetFileName: "진동.csv" })).toEqual({ ok: true })
-    expect(registerGate({ ...ok, datasetFileName: undefined })).toEqual({ ok: true })
     expect(registerGate(ok)).toEqual({ ok: true })
   })
 })

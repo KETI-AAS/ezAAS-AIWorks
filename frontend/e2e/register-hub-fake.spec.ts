@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
 
-import { fillInferenceIfEmpty, fillSteps } from "./old-flow-steps"
+import { fillStep2, fillSteps } from "./helpers/register-step2"
 
 // 카드 0155(0156 결정): hub 길(AAS_HUB_AASX_SOURCE=hub)을 가짜 Hub 로 끝까지 누르는 시험. 화면 응답은 흉내 내지 않는다 —
 // 화면 → 중계 → 등록 서비스 → 서버2 거울 자료로 포장 → (File 값에 실제 파일이 있을 때만) 로그인 → POST /basyx/instance/download?format=aasx → 가짜 Hub(services/model-registry/tests/e2e_fake_hub.py).
@@ -80,7 +80,7 @@ async function pickHubRow(page: Page, hubKey: string, hubName: string) {
   expect((await envRes).status()).toBe(200)
   await expect(page.getByText("AAS 허브에서 가져왔습니다")).toBeVisible({ timeout: 60_000 })
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "메타데이터 확인 및 입력" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "정보 입력 — 모델을 돌릴 계약서를 만듭니다" })).toBeVisible()
 }
 
 /** 「등록」을 누르고 등록 요청의 응답을 돌려준다(요청은 허브 키로만 간다). */
@@ -104,32 +104,9 @@ async function pressRegister(page: Page, hubKey: string) {
   return { status: () => seen.status, json: async () => seen.body }
 }
 
-/** 2 · 3 단계(바뀌지 않음): 옛 칸을 채우고 「입력 내용 검토」까지 — register-old-flow-real 과 같은 줄. */
+/** 2 · 3 단계: 물음대로 채우고 「입력 내용 검토」까지 — register-old-flow-real 과 같은 줄(e2e/helpers/register-step2.ts). 진짜 허브 자료가 미리 채운 칸은 두고 빈 칸만 채운다. */
 async function fillThroughReview(page: Page, modelName: string) {
-  await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill("e2e 데이터셋")
-  await page.getByRole("combobox").filter({ hasText: "세부 유형 선택" }).click()
-  await page.getByRole("option").first().click()
-  await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
-  await page.getByRole("option").first().click()
-  await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
-  await page.getByLabel("키워드 추가").fill("e2e")
-  await page.getByLabel("키워드 추가").press("Enter")
-  await page.locator('input[type="file"]').setInputFiles({ name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") })
-  await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
-  await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(modelName)
-  await page.getByRole("combobox").first().click()
-  await page.getByRole("option", { name: /모델 패키지/ }).click()
-  await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
-  await page.getByRole("option", { name: "분류", exact: true }).click()
-  await page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요").fill("e2e 모델 개요")
-  await page.getByLabel("키워드 추가").fill("e2e")
-  await page.getByLabel("키워드 추가").press("Enter")
-  await page.locator('input[type="file"]').setInputFiles(need("E2E_BUNDLE"))
-  await page.getByTestId("register-advanced").locator("summary").click() // 세부 설정(파이썬 버전)은 접혀 있다
-  await page.getByRole("combobox").filter({ hasText: "고르지 않음" }).click()
-  await page.getByRole("option", { name: "3.12" }).click()
-  await fillInferenceIfEmpty(page)
-  await page.getByRole("button", { name: /입력 내용 검토/ }).click()
+  await fillStep2(page, { modelFile: need("E2E_BUNDLE"), modelTitle: modelName, modelTask: "분류", python: "3.12", inference: "ifEmpty" })
 }
 
 const stamp = () => new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14)
