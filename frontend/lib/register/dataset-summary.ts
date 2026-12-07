@@ -85,6 +85,12 @@ export function summaryLines(s: DatasetSummary): SummaryLine[] {
   return out
 }
 
+// 데이터셋 상세에서 타일 · 줄이 이미 보이는 값
+const SHOWN_ELSEWHERE = ["행 수", "열 수", "파일 수", "파일 형식", "크기"]
+export const extraLines = (s: DatasetSummary): SummaryLine[] => summaryLines(s).filter((l) => !SHOWN_ELSEWHERE.includes(l.label))
+/** 위에서 보인 값을 빼고도 더 보일 것(열 이름 · 묶음 속 · 읽지 못한 까닭)이 있는가. */
+export const hasExtras = (s: DatasetSummary): boolean => extraLines(s).length > 0 || s.columnNames.length > 0 || STATUS_NOTE[s.status] !== null
+
 export const statusNote = (s: DatasetSummary): string | null => STATUS_NOTE[s.status]
 
 /** 「이름(꼴)」 목록. 열 수가 이름보다 많으면 남은 수를 끝에 적는다. */

@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useLongList } from "@/components/ui/long-list"
 import { Separator } from "@/components/ui/separator"
-import type { DatasetSummary } from "@/lib/register/dataset-summary"
+import { hasExtras, type DatasetSummary } from "@/lib/register/dataset-summary"
 import { SOURCE_WORDS } from "@/lib/register/field-names"
 import type { Visibility } from "@/lib/register/model-card"
 import type { CatalogDatasetDetail } from "@/lib/registry/catalog-types"
@@ -117,7 +117,7 @@ export function RegisteredOverview({ record, name, visibility }: { record: Catal
           </CardContent>
         </Card>
         <div className="flex flex-col gap-6">
-          <Facts title="저장 정보" icon={HardDrive} facts={storageFacts(record)} />
+          {storageFacts(record).length > 0 && <Facts title="저장 정보" icon={HardDrive} facts={storageFacts(record)} />}
           {record.file_summary?.labels ? (
             <LabelCounts labels={record.file_summary.labels} />
           ) : (
@@ -126,6 +126,7 @@ export function RegisteredOverview({ record, name, visibility }: { record: Catal
         </div>
       </div>
 
+      {(!record.file_summary || hasExtras(record.file_summary)) && (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -137,7 +138,7 @@ export function RegisteredOverview({ record, name, visibility }: { record: Catal
           {record.file_summary ? (
             <>
               <span className="text-xs font-medium text-muted-foreground">{SOURCE_WORDS.datasetFile}</span>
-              <DatasetSummaryBlock summary={record.file_summary} />
+              <DatasetSummaryBlock summary={record.file_summary} extrasOnly />
             </>
           ) : (
             <p className="text-sm text-muted-foreground" data-testid="no-file-summary">
@@ -146,6 +147,7 @@ export function RegisteredOverview({ record, name, visibility }: { record: Catal
           )}
         </CardContent>
       </Card>
+      )}
     </>
   )
 }
