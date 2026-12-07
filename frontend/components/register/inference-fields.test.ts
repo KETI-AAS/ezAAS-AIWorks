@@ -56,7 +56,7 @@ describe("추론 칸 그리기: AAS 에서 가져온 입력 종류 · 출력 이
   it("(a) 입력 종류를 AAS 에서 가져왔으면 꺼져 있고 출처 줄은 그대로", () => {
     const html = renderToStaticMarkup(render(FROM_AAS))
     expect(isDisabled(html, "inference-modality")).toBe(true)
-    expect(html).toContain("AAS 에서 가져옴 · Inputs / KindOfInput")
+    expect(html).toContain("AAS 에서")
     expect(html).toContain('data-testid="inference-modality-locked"')
   })
 
@@ -64,7 +64,7 @@ describe("추론 칸 그리기: AAS 에서 가져온 입력 종류 · 출력 이
     const html = renderToStaticMarkup(render(FROM_AAS))
     expect(isDisabled(html, "inference-names")).toBe(true)
     expect(tagOf(html, "inference-names")).toContain('value="label;prob_P"')
-    expect(html).toContain("AAS 에서 가져옴 · Outputs / Dimension1 / Result")
+    expect(html).toContain("AAS 에서")
     expect(html).toContain('data-testid="inference-names-locked"')
   })
 

@@ -64,7 +64,7 @@ export function registerChecklist(i: GateInput, dataset?: DatasetStepInput): Che
     { key: "title", label: "모델 제목", done: i.title.trim() !== "", where: "model" },
     { key: "task", label: "적용 과제", done: i.task !== "", where: "model" },
     { key: "modality", label: "입력 종류", done: f.modality.trim() !== "", where: "model" },
-    { key: "target", label: "정답 열", done: f.outputTarget.trim() !== "", where: "model" },
+    { key: "target", label: "타깃 열", done: f.outputTarget.trim() !== "", where: "model" },
     { key: "names", label: "출력 이름", done: namesOk(f.outputNames), where: "model" },
     { key: "problem", label: "문제 종류", done: f.problem.trim() !== "", where: "model" },
   ]

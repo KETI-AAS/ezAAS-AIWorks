@@ -16,7 +16,7 @@ const model: ModelForm = {
   title: "베어링 모델", author: "", version: "v1.0", summary: "개요", framework: "", task: "Regression", license: "공개",
   keywords: "제조, 센서", assetType: "package", artifactReference: "", dependencyReference: "",
 }
-const dataset: DatasetForm = { title: "베어링 진동", author: "", version: "v1.0", summary: "개요", detailType: "진동 데이터", task: "Regression", visibility: "공개", keywords: "제조" }
+const dataset: DatasetForm = { title: "베어링 진동", author: "", version: "v1.0", summary: "개요", detailType: "진동 데이터", task: "Regression", keywords: "제조" }
 const filled = { inferA2: true, inferA3: true, inferA4: true, modelArtifact: true, datasetFile: true }
 const values = (patch: Partial<FieldValues> = {}): FieldValues => ({ model, dataset, filled, ...patch })
 const without = (...ids: string[]): FieldDef[] => FIELDS.map((f) => (ids.includes(f.id) ? { ...f, enabled: false } : f))
@@ -57,7 +57,7 @@ describe("칸 정의 목록", () => {
 describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
   it("키워드 칸을 끄면 그 물음의 그림 · 판정에서 빠진다(비어 있거나 상한을 넘어도 막지 않는다) — 다른 물음은 그대로", () => {
     const off = without("keywords")
-    expect(fieldsOf("M4", off).map((f) => f.id)).toEqual(["license", "summary"])
+    expect(fieldsOf("M4", off).map((f) => f.id)).toEqual(["summary"])
     const v = values({ model: { ...model, keywords: manyWords } })
     expect(readyOf(v).M4).toBe(false)
     expect(readyOf(v, off).M4).toBe(true)
@@ -99,7 +99,7 @@ describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
   it("칸을 다른 물음으로 옮기면(question 한 줄) 그 물음에서 그려지고 채움 판정도 따라간다", () => {
     const moved = FIELDS.map((f) => (f.id === "summary" ? { ...f, question: "M3" as const } : f))
     expect(fieldsOf("M3", moved).map((f) => f.id)).toEqual(["title", "task", "summary"])
-    expect(fieldsOf("M4", moved).map((f) => f.id)).toEqual(["license", "keywords"])
+    expect(fieldsOf("M4", moved).map((f) => f.id)).toEqual(["keywords"])
     const v = values({ model: { ...model, summary: "" } })
     expect(readyOf(v, moved).M3).toBe(false)
     expect(readyOf(v, moved).M4).toBe(true)
@@ -107,13 +107,13 @@ describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
   })
 
   it("끈 데이터셋 칸은 등록 뒤 저장 몸통에서 빠지고, 셋 다 끄면 저장 요청 자체가 없다(몸통 null)", () => {
-    const ds = { ...dataset, summary: "데이터 개요", keywords: "제조, 센서", visibility: "비공개" }
-    const v = { model, dataset: ds }
+    const ds = { ...dataset, summary: "데이터 개요", keywords: "제조, 센서" }
+    const v = { model: { ...model, license: "비공개" }, dataset: ds } // 공개 범위는 모델 · 데이터셋이 같이 쓰는 한 칸
     expect(datasetCardBody(datasetCardValues(v))).toEqual({ summary: "데이터 개요", keywords: ["제조", "센서"], visibility: "private" })
-    expect(datasetCardBody(datasetCardValues(v, without("dsLicense")))).toEqual({ summary: "데이터 개요", keywords: ["제조", "센서"] })
+    expect(datasetCardBody(datasetCardValues(v, without("license")))).toEqual({ summary: "데이터 개요", keywords: ["제조", "센서"] })
     expect(datasetCardBody(datasetCardValues(v, without("dsKeywords")))).toEqual({ summary: "데이터 개요", visibility: "private" })
-    expect(datasetCardBody(datasetCardValues(v, without("dsSummary", "dsKeywords", "dsLicense")))).toBeNull()
-    // 모델 쪽 같은 이름 칸(개요 · 키워드 · 공개 범위)은 저장 몸통에 섞이지 않는다
+    expect(datasetCardBody(datasetCardValues(v, without("dsSummary", "dsKeywords", "license")))).toBeNull()
+    // 모델 쪽 같은 이름 칸(개요 · 키워드)은 저장 몸통에 섞이지 않는다
     expect(datasetCardBody(datasetCardValues({ model: { ...model, summary: "모델 개요" }, dataset: { ...ds, summary: "" } }))?.summary).toBeUndefined()
   })
 
@@ -122,19 +122,18 @@ describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
       aasName: "", modality: "", outputTarget: "", outputNames: "", problem: "", classValues: "", modelFileName: "", pythonVersion: "3.12", title: "베어링 모델",
       task: "Regression", modelVisibility: "비공개", modelKeywords: "제조, 센서", datasetFileName: "", datasetDetailType: "진동 데이터", datasetTitle: "베어링 진동",
     }
-    expect(answerLine("M4", a)).toBe("비공개 · 키워드 2개")
-    expect(answerLine("M4", a, without("keywords"))).toBe("비공개")
-    expect(answerLine("M4", a, without("license", "keywords"))).toBe("—")
+    expect(answerLine("M4", a)).toBe("키워드 2개")
+    expect(answerLine("M4", a, without("keywords"))).toBe("—")
+    expect(answerLine("D4", a, without("dsTitle", "license"))).toBe("—")
     expect(answerLine("M3", a, without("task"))).toBe("베어링 모델")
     expect(answerLine("M2", a, without("pyVer"))).toBe("—")
     expect(answerLine("D2", a, without("dsDetailType"))).toBe("—")
-    expect(answerLine("D4", a, without("dsTitle"))).toBe("—")
-    expect(answerLine("D4", a)).toBe("베어링 진동")
+    expect(answerLine("D4", a, without("dsTitle"))).toBe("비공개")
+    expect(answerLine("D4", a)).toBe("베어링 진동 · 비공개")
   })
 
   it("칸 순서는 목록 줄 순서이고, 같은 row 이름이 이어진 칸은 두 열 한 줄 후보다", () => {
-    expect(fieldsOf("D4").map((f) => f.id)).toEqual(["dsTitle", "dsTask", "dsLicense", "dsSummary", "dsKeywords"])
-    expect(fieldsOf("D4").filter((f) => f.row === "intro").map((f) => f.id)).toEqual(["dsTask", "dsLicense"])
+    expect(fieldsOf("D4").map((f) => f.id)).toEqual(["dsTitle", "dsTask", "dsSummary", "dsKeywords", "license"])
     expect(fieldsOf("D2").map((f) => f.id)).toEqual(["dsCategory", "dsDetailType", "dsFileRead"])
   })
 })

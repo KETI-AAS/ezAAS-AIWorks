@@ -1,5 +1,6 @@
 // 등록 2 단계 「추론에 필요한 정보」 세 칸(입력 종류 · 출력 대상 · 출력 이름)의 값 · 출처 · 요청 몸통. React 없음.
 // AAS 에서 미리 채운 값과 같으면 출처 aas, 사용자가 바꾸거나 새로 적었으면 screen. AAS 자료 자체는 바꾸지 않는다.
+import { SOURCE_WORDS } from "@/lib/register/field-names"
 import type { InferenceGapField, InferencePrefill } from "@/lib/aas/ai-submodel"
 
 export type FieldSource = "aas" | "screen"
@@ -92,9 +93,9 @@ const RAW_LIMIT = 60
 
 /** 칸 아래 작은 출처 줄. 보일 말이 없으면 null. */
 export function originLine(args: { current: string; unchanged: boolean; from: string | null; raw: string | null; emptyNote?: string | null }): string | null {
-  const { current, unchanged: same, from, raw, emptyNote } = args
-  if (same) return `AAS 에서 가져옴 · ${from ?? ""}`
-  if (current.trim()) return "직접 입력"
+  const { current, unchanged: same, raw, emptyNote } = args
+  if (same) return SOURCE_WORDS.aas
+  if (current.trim()) return SOURCE_WORDS.typed
   if (raw) {
     const text = raw.length > RAW_LIMIT ? `${raw.slice(0, RAW_LIMIT)}…` : raw
     return `AAS 글: "${text}" — AI 엔진이 읽을 수 없는 꼴이라 직접 고르세요`

@@ -1,5 +1,5 @@
 // 세 칸(모델 파일 · 기준 입력 · 기준 답)의 고른 순간 점검(카드 0226). React 없음.
-// 점검은 고른 파일과 AAS 묶음의 답(정답 열 · 문제 종류 · 분류 값 · AAS 도구)에서 매번 다시 계산한다 — 앞 물음을 고치면 글도 바뀐다.
+// 점검은 고른 파일과 AAS 묶음의 답(타깃 열 · 문제 종류 · 분류 값 · AAS 도구)에서 매번 다시 계산한다 — 앞 물음을 고치면 글도 바뀐다.
 import { isIntegerText, referenceJson, referenceRows, tooLong, type ReferenceRead, type ReferenceSide } from "@/lib/register/bundle/reference"
 import { modelPlan, type ModelPlan, type Tool } from "@/lib/register/bundle/tools"
 
@@ -10,7 +10,7 @@ export type MaterialsInput = {
   requirements: Blob | null
   input: ReferenceRead | null
   answer: ReferenceRead | null
-  /** A-3 정답 열 */
+  /** A-3 타깃 열 */
   target: string
   /** A-4 문제 종류(classification · regression) · 분류 값 */
   problem: string
@@ -79,7 +79,7 @@ function classNoteOf(answer: ReferenceRead | null, target: string, classes: stri
   if (!classes || classes.length === 0 || !answer?.ok || !answer.file.columns.includes(target)) return null
   const values = [...new Set(referenceRows(answer.file).map((row) => String(row[target])))]
   if (values.every((v) => classes.includes(v))) return null
-  return `기준 답의 값은 ${values.slice(0, 10).join(" · ")}, 적은 분류 값은 ${classes.join(" · ")} 입니다 — 다르면 분류 값 물음에서 고쳐 주세요`
+  return `기준 답의 값은 ${values.slice(0, 10).join(" · ")}, 적은 라벨은 ${classes.join(" · ")} 입니다 — 다르면 라벨 물음에서 고쳐 주세요`
 }
 
 function rowsGap(input: Side, answer: Side): string | null {
@@ -102,7 +102,7 @@ export function judgeMaterials(i: MaterialsInput): Judged {
   const inputGap = input.gap ?? (texts.length > 0 ? `글 칸 ${texts.length}개(${texts.join(", ")}) — 이 길은 숫자 칸만 받습니다` : null)
   const noTarget = i.answer?.ok && answer.columns.length > 0 && !answer.columns.includes(target)
   const answerGap =
-    answer.gap ?? rowsGap(input, answer) ?? (noTarget ? `기준 답에 정답 열 〈${target}〉이 없습니다 — 정답 열 물음으로` : null)
+    answer.gap ?? rowsGap(input, answer) ?? (noTarget ? `기준 답에 타깃 열 〈${target}〉이 없습니다 — 타깃 열 물음으로` : null)
 
   const complete = !!plan && plan.kind !== "blocked" && !!i.input?.ok && !!i.answer?.ok
   const gap = modelGap ?? entryGap ?? inputGap ?? answerGap ?? (complete ? null : MISSING_MATERIALS)

@@ -296,7 +296,7 @@ export function inferencePrefill(modelSm: Submodel | undefined, datasetSm: Submo
   return { modality: modalityPrefill(modelSm), outputTarget: targetPrefill(datasetSm), outputNames: outputNamesPrefill(modelSm), problem: problemPrefill(datasetSm) }
 }
 
-export const INFERENCE_GAP_REASON = "추론에 필요한 칸(입력 종류 · 정답 열 · 출력 이름 · 문제 종류, 분류면 분류 값)을 채워야 등록할 수 있습니다."
+export const INFERENCE_GAP_REASON = "추론에 필요한 칸(입력 종류 · 타깃 열 · 출력 이름 · 문제 종류, 분류면 라벨)을 채워야 등록할 수 있습니다."
 export const OUTPUT_NAMES_REASON = "출력 이름은 ; 로 나눈 이름이어야 합니다(콜론 없이 · 이름마다 128자 이하 · 서로 다르게)."
 export const CLASS_VALUES_REASON = "분류 값은 ; 로 나눈 값이어야 합니다(값마다 64자 이하 · 서로 다르게)."
 
@@ -319,7 +319,7 @@ function classValuesProblem(values: string[]): boolean {
 /** 등록 문이 보는 추론 칸. 이름 · 값은 ";" 로 나눠 다듬은 조각(겹침을 남긴 채), 클래스 값은 분류일 때만 쓴다. */
 export type InferenceCheck = { modality: string; outputTarget: string; outputNames: string[]; problem: string; classValues: string[] }
 
-/** 까닭이 걸린 칸. 화면 칸 다섯(입력 종류 · 정답 열 · 출력 이름 · 문제 종류 · 분류 값)과 하나씩 짝이 맞는다. */
+/** 까닭이 걸린 칸. 화면 칸 다섯(입력 종류 · 타깃 열 · 출력 이름 · 문제 종류 · 분류 값)과 하나씩 짝이 맞는다. */
 export type InferenceGapField = "modality" | "outputTarget" | "outputNames" | "problem" | "classValues"
 
 /** 가장 앞선 막힘 하나: 어느 칸이고 까닭 글이 무엇인가. 칸이 비었으면 그 칸(분류일 때만 클래스 값도 필수), 이름 · 클래스 값이 서비스 규칙을 어기면 그 칸, 다 맞으면 null. 규칙은 여기 한 곳뿐이다. */

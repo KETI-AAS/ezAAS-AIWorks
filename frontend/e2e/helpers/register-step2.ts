@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test"
 import { storeZip } from "../../lib/register/bundle/store-zip"
 
 // 등록 2 단계(한 번에 한 물음 · 카드 0224)를 물음대로 채우는 도우미 한 곳. 물음 순서 · 칸이 바뀌면 이 파일만 고친다 — 등록 e2e 들은 여기를 부른다.
-// 순서: AAS(A1 이 AAS 로 등록합니까 · A2 입력 종류 · A3 정답 열 · 출력 이름 · A4 문제 종류) → 모델(M1 파일 · M2 파이썬 판 · M3 제목 · 적용 과제 · M4 소개) → 데이터셋(D1 파일 · D2 세부 유형 · D4 소개).
+// 순서: AAS(A1 이 AAS 로 등록합니까 · A2 입력 종류 · A3 타깃 열 · 출력 이름 · A4 문제 종류) → 모델(M1 파일 · M2 파이썬 판 · M3 제목 · 적용 과제 · M4 소개) → 데이터셋(D1 파일 · D2 세부 유형 · D4 소개).
 // 이 순서는 lib/register/question-flow.ts 가 정본이다. 단추 · 칸 글은 lib/register/question-text.ts.
 
 let bundleBytes: Promise<Buffer> | null = null
@@ -105,7 +105,7 @@ export async function answerModality(page: Page, mode: InferenceMode = "fixed") 
   await next(page)
 }
 
-/** A3 정답 열 · 출력 이름. */
+/** A3 타깃 열 · 출력 이름. */
 export async function answerTargetNames(page: Page, mode: InferenceMode = "fixed") {
   await expectOpen(page, "A3")
   const target = page.getByTestId("inference-target")

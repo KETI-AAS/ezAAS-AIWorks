@@ -18,7 +18,7 @@ import { QUESTIONS } from "@/lib/register/question-flow"
 export type FieldId =
   | "aasConfirm" | "modality" | "outputTarget" | "outputNames" | "problem" | "classValues"
   | "file" | "refInput" | "refAnswer" | "bundleZip" | "assetType" | "pyVer" | "title" | "task" | "license" | "summary" | "keywords"
-  | "dsFile" | "dsCategory" | "dsDetailType" | "dsFileRead" | "dsTitle" | "dsTask" | "dsLicense" | "dsSummary" | "dsKeywords"
+  | "dsFile" | "dsCategory" | "dsDetailType" | "dsFileRead" | "dsTitle" | "dsTask" | "dsSummary" | "dsKeywords"
 
 /** 그리는 틀이 특별한 칸(목록은 「이 물음에 있고 필수인가」만 쥐고, 그리기는 이 이름의 그림이 맡는다). inference 는 같은 물음의 inference 칸을 한 덩이로 그린다. */
 export type CustomKind = "aasConfirm" | "inference" | "modelFile" | "referenceInput" | "referenceAnswer" | "bundleZip" | "assetType" | "pythonVersion" | "datasetFile" | "datasetCategory" | "datasetFileRead"
@@ -70,7 +70,6 @@ export const FIELDS: readonly FieldDef[] = [
   { id: "pyVer", question: "M2", kind: "custom", custom: "pythonVersion", required: false, enabled: true },
   { id: "title", question: "M3", kind: "text", form: "model", key: "title", required: true, enabled: true, core: true },
   { id: "task", question: "M3", kind: "select", options: "tasks", form: "model", key: "task", required: true, enabled: true, core: true },
-  { id: "license", question: "M4", kind: "select", options: "visibility", form: "model", key: "license", required: true, enabled: true, request: "modelVisibility" },
   { id: "summary", question: "M4", kind: "textarea", limit: "summary", form: "model", key: "summary", required: true, enabled: true, request: "modelSummary" },
   { id: "keywords", question: "M4", kind: "keywords", limit: "keywords", form: "model", key: "keywords", required: true, enabled: true, request: "modelKeywords" },
   // 데이터셋 묶음
@@ -79,10 +78,11 @@ export const FIELDS: readonly FieldDef[] = [
   { id: "dsDetailType", question: "D2", kind: "select", options: "detailType", form: "dataset", key: "detailType", required: true, enabled: true, row: "shape", request: "datasetDetailType" },
   { id: "dsFileRead", question: "D2", kind: "custom", custom: "datasetFileRead", required: false, enabled: true },
   { id: "dsTitle", question: "D4", kind: "text", form: "dataset", key: "title", required: true, enabled: true, request: "datasetTitle" },
-  { id: "dsTask", question: "D4", kind: "select", options: "tasks", form: "dataset", key: "task", required: true, enabled: true, row: "intro", request: "datasetTask" },
-  { id: "dsLicense", question: "D4", kind: "select", options: "visibility", form: "dataset", key: "visibility", required: true, enabled: true, row: "intro", saveAfter: "visibility" },
+  { id: "dsTask", question: "D4", kind: "select", options: "tasks", form: "dataset", key: "task", required: true, enabled: true, request: "datasetTask" },
   { id: "dsSummary", question: "D4", kind: "textarea", limit: "summary", form: "dataset", key: "summary", required: true, enabled: true, saveAfter: "summary" },
   { id: "dsKeywords", question: "D4", kind: "keywords", limit: "keywords", form: "dataset", key: "keywords", required: true, enabled: true, saveAfter: "keywords" },
+  // 공개 범위는 맨 끝에 한 번만(사람 결정 12-07): 모델은 요청 머리글, 데이터셋은 등록 뒤 저장 — 같은 칸의 값이다
+  { id: "license", question: "D4", kind: "select", options: "visibility", form: "model", key: "license", required: true, enabled: true, request: "modelVisibility", saveAfter: "visibility" },
 ]
 
 /** 그 물음에 그려지는 칸(켜진 것만, 목록 순서). */

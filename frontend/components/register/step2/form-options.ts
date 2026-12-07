@@ -9,7 +9,6 @@ export type DatasetForm = {
   summary: string
   detailType: string
   task: string
-  visibility: string
   keywords: string
 }
 

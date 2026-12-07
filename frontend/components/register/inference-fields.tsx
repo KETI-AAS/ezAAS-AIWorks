@@ -6,6 +6,7 @@ import { TaskMismatchNotice } from "@/components/register/task-mismatch-notice"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { InferenceGapField, InferencePrefill } from "@/lib/aas/ai-submodel"
+import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import { MODALITY_OPTIONS, PROBLEM_NOTES, PROBLEM_OPTIONS, fieldReason, lockedFields, originLine, unchanged, type InferenceForm } from "@/lib/register/inference-fields"
 
 function FieldBox({
@@ -152,7 +153,7 @@ function ClassValuesBox({
   onChange: (value: string) => void
 }) {
   return (
-    <FieldBox label="분류 값" testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 분류 값이 없습니다" : prefilled && value === prefilled ? "AAS 에서 가져옴 · Labeled / Classification / Labels" : null} error={error}>
+    <FieldBox label={FIELD_NAME.classValues} testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 라벨이 없습니다" : prefilled && value === prefilled ? SOURCE_WORDS.aas : value.trim() ? SOURCE_WORDS.typed : null} error={error}>
       <Input
         value={regression ? "" : value}
         onChange={(e) => onChange(e.target.value)}
@@ -162,7 +163,7 @@ function ClassValuesBox({
         data-testid="inference-class-values"
         {...errorAria("inference-class-values", error)}
       />
-      <p className="text-xs text-muted-foreground">모델이 내는 분류 답 값을 그대로 적습니다(예: O;P 또는 0;1).</p>
+      <p className="text-xs text-muted-foreground">모델이 내는 라벨을 그대로 적습니다(예: O;P 또는 0;1).</p>
       {outputRaw && !regression && (
         <p className="text-xs text-muted-foreground" data-testid="inference-class-hint-output">
           AAS 의 출력 설명: "{outputRaw.length > 80 ? `${outputRaw.slice(0, 80)}…` : outputRaw}"
@@ -218,7 +219,7 @@ export function InferenceFields({
     <div className="flex flex-col gap-4" data-testid="inference-fields">
       {!show && <h3 className="text-base font-semibold">추론에 필요한 정보</h3>}
       {has("modality") && <SelectBox
-        label="입력 종류"
+        label={FIELD_NAME.modality}
         help="모델이 받는 데이터의 꼴입니다 — 표(정형) · 이미지 · 소리."
         testId="inference-modality"
         placeholder="입력 종류 선택"
@@ -230,28 +231,28 @@ export function InferenceFields({
         onChange={(v) => set({ modality: v }, "modality")}
       />}
       {has("outputTarget") && <TextBox
-        label="정답 열"
-        help="표의 정답 열(엑셀 열과 같은 뜻 · 표 모델만)"
+        label={FIELD_NAME.target}
+        help="표의 타깃(정답) 열 — 엑셀의 열과 같은 뜻입니다(표 모델만)."
         testId="inference-target"
-        placeholder="정답 열 이름 (예: label)"
+        placeholder="타깃 열 이름 (예: label)"
         value={form.outputTarget}
-        origin={same.outputTarget ? "AAS 데이터셋 설명에서" : originLine({ current: form.outputTarget, unchanged: false, from: outputTarget.from, raw: outputTarget.raw })}
+        origin={originLine({ current: form.outputTarget, unchanged: same.outputTarget, from: outputTarget.from, raw: outputTarget.raw })}
         error={reasonOf("outputTarget")}
         onChange={(v) => set({ outputTarget: v }, "outputTarget")}
       />}
       {has("outputNames") && <TextBox
-        label="출력 이름"
+        label={FIELD_NAME.outputNames}
         testId="inference-names"
         placeholder="이름은 ; 로 나눠 적습니다 (예: label;prob_P)"
         value={form.outputNames}
         origin={originLine({ current: form.outputNames, unchanged: same.outputNames, from: outputNames.from, raw: outputNames.raw })}
         locked={locked.outputNames}
-        help="출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 합니다. 답이 값 하나이면 정답 열 이름을 하나 적어 주세요."
+        help="출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 합니다. 답이 값 하나이면 타깃 열 이름을 하나 적어 주세요."
         error={reasonOf("outputNames")}
         onChange={(v) => set({ outputNames: v }, "outputNames")}
       />}
       {has("problem") && <SelectBox
-        label="문제 종류"
+        label={FIELD_NAME.problem}
         help="분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다. AI 엔진이 추론 · 학습에 쓰는 값이라 「적용 과제」 와 따로 정합니다."
         testId="inference-problem"
         placeholder="문제 종류 선택"

@@ -34,7 +34,7 @@ describe("고른 순간 점검 글", () => {
   })
 
   it("답에 정답 열이 없으면", () => {
-    expect(judge({ answer: csv("z\n1\n2\n") }).answerGap).toBe("기준 답에 정답 열 〈y〉이 없습니다 — 정답 열 물음으로")
+    expect(judge({ answer: csv("z\n1\n2\n") }).answerGap).toBe("기준 답에 타깃 열 〈y〉이 없습니다 — 타깃 열 물음으로")
   })
 
   it("입력에 글 칸이 있으면(우리 실행 코드는 숫자만) — 직접 준 실행 코드면 막지 않는다", () => {
@@ -46,14 +46,14 @@ describe("고른 순간 점검 글", () => {
   it(".cbm · .ubj 는 AAS 도구와 달라도 막지 않고 알린다 — 엔진이 파일 쪽으로 띄운다", () => {
     const j = judge({ aasTool: "scikit-learn 1.7" })
     expect(j.gap).toBeNull()
-    expect(j.modelNote).toBe("AAS 의 도구는 scikit-learn 1.7 인데 모델 파일은 CatBoost(.cbm)입니다 — 등록은 됩니다. 등록 뒤 「어긋남」 이 뜨면 모델 상세에서 CatBoost 로 고쳐 저장하세요")
+    expect(j.modelNote).toBe("AAS 의 프레임워크는 scikit-learn 1.7 인데 모델 파일은 CatBoost(.cbm)입니다 — 등록은 됩니다. 등록 뒤 「어긋남」 이 뜨면 모델 상세에서 CatBoost 로 고쳐 저장하세요")
     expect(judge({ aasTool: "CatBoostRegressor" }).modelNote).toContain("등록은 됩니다")
     expect(judge({ aasTool: "" }).modelNote).toBeNull()
     expect(judge({ aasTool: "CatBoost 1.2" }).modelNote).toBeNull()
   })
 
   it("파일 꼴이 도구를 확실히 말하지 않는 것은 AAS 도구와 다르면 막는다", () => {
-    expect(judge({ modelFileName: "m.txt", aasTool: "XGBoost" }).modelGap).toBe("모델 파일은 LightGBM(.txt)인데 AAS 도구는 XGBoost 입니다")
+    expect(judge({ modelFileName: "m.txt", aasTool: "XGBoost" }).modelGap).toBe("모델 파일은 LightGBM(.txt)인데 AAS 프레임워크는 XGBoost 입니다")
   })
 
   it("분류 값이 모두 정수 꼴이면 라벨 · 답의 정답 열이 정수다", () => {
@@ -67,7 +67,7 @@ describe("고른 순간 점검 글", () => {
 describe("분류 값 알림", () => {
   it("기준 답의 값이 적은 분류 값에 없으면 두 값을 나란히 알리고 막지는 않는다", () => {
     const j = judge({ problem: "classification", classValues: ["O", "P"], answer: csv("y\n1\n0\n") })
-    expect(j.classNote).toBe("기준 답의 값은 1 · 0, 적은 분류 값은 O · P 입니다 — 다르면 분류 값 물음에서 고쳐 주세요")
+    expect(j.classNote).toBe("기준 답의 값은 1 · 0, 적은 라벨은 O · P 입니다 — 다르면 라벨 물음에서 고쳐 주세요")
     expect(j.gap).toBeNull()
     expect(judge({ problem: "classification", classValues: ["0", "1", "2"], answer: csv("y\n1\n0\n") }).classNote).toBeNull()
     expect(judge().classNote).toBeNull()

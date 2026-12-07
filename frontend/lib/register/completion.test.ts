@@ -37,7 +37,7 @@ const TABLE: [string, GateInput][] = [
   ["Task 없음", { ...full, task: "" }],
   ["입력 종류 없음", inf({ modality: "" })],
   ["입력 종류 공백", inf({ modality: "  " })],
-  ["정답 열 없음", inf({ outputTarget: "" })],
+  ["타깃 열 없음", inf({ outputTarget: "" })],
   ["출력 이름 없음", inf({ outputNames: [] })],
   ["출력 이름 공백뿐", inf({ outputNames: [" ", ""] })],
   ["출력 이름에 콜론", inf({ outputNames: ["a:b"] })],

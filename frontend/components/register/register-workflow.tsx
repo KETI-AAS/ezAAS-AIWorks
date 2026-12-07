@@ -41,6 +41,8 @@ import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
 import { RegistrationResult } from "@/components/register/registration-result"
 import { useBundleMaterials } from "@/hooks/use-bundle-materials"
+import { aasPythonVersion } from "@/lib/aas/python-version"
+import { SOURCE_WORDS } from "@/lib/register/field-names"
 import { buildBundle, bundleName, type Built } from "@/lib/register/bundle/assemble"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { datasetCardBody } from "@/lib/register/dataset-card"
@@ -168,7 +170,6 @@ export function RegisterWorkflow() {
     summary: "",
     detailType: "",
     task: "",
-    visibility: "공개",
     keywords: "",
   })
   const [modelInput, setModelInput] = useState<ModelForm>({
@@ -250,7 +251,7 @@ export function RegisterWorkflow() {
     // 서버로 가는 2 단계 칸(데이터셋 제목 · 세부 유형 · 적용 과제 · 모델 개요 · 키워드 · 공개 범위)은 칸 목록의 request 가 정한다(step2-fields · request-slots)
     const slots = slotValues({ model: modelInput, dataset: datasetInput })
     const input = (file: File, datasetSha256?: string) => toRegisterInput({
-      hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: pyVer, bundle: file,
+      hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: aasPython ? "" : pyVer, bundle: file,
       inferenceFields: toInferenceBody(inferForm, inferPrefill), slots, datasetSha256,
     })
     const name = modelInput.title.trim() || "모델"
@@ -358,6 +359,8 @@ export function RegisterWorkflow() {
     [modelSm],
   )
 
+  // AAS 명판이 파이썬 버전을 밝혔으면 고르지 않고 머리글도 싣지 않는다(엔진이 AAS 값을 읽는다 — 0226)
+  const aasPython = useMemo(() => aasPythonVersion(modelSm), [modelSm])
   const datasetClassNames = useMemo(() => classNames(datasetSm), [datasetSm])
   // 고른 AAS · 서브모델이 바뀌면 추론 세 칸을 그 AAS 에서 다시 미리 채운다
   const inferPrefill = useMemo(() => inferencePrefill(modelSm, datasetSm), [modelSm, datasetSm])
@@ -473,7 +476,7 @@ export function RegisterWorkflow() {
   }
   const modelView = {
     form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem, bundle, zipProblem,
-    selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, setPythonVersion: setPyVer, taskMismatch,
+    selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, aasPythonVersion: aasPython, setPythonVersion: setPyVer, taskMismatch,
     onBackToProblem: () => undefined, // Step2Body 가 문제 종류 물음 열기로 바꿔 끼운다
     knownKeywords, onRegisterKeyword: registerKeyword,
   }
@@ -484,7 +487,7 @@ export function RegisterWorkflow() {
   const answers: AnswerValues = {
     aasName: aasSummary.fileName, modality: inferForm.modality, outputTarget: inferForm.outputTarget, outputNames: inferForm.outputNames,
     problem: inferForm.problem, classValues: inferForm.classValues, modelFileName: pickedModelName,
-    pythonVersion: pyVer, title: modelInput.title, task: modelInput.task, modelVisibility: modelInput.license, modelKeywords: modelInput.keywords,
+    pythonVersion: aasPython ?? pyVer, title: modelInput.title, task: modelInput.task, modelVisibility: modelInput.license, modelKeywords: modelInput.keywords,
     datasetFileName: datasetFile?.name ?? "", datasetDetailType: datasetInput.detailType, datasetTitle: datasetInput.title,
   }
 
@@ -587,7 +590,7 @@ export function RegisterWorkflow() {
               <div className="flex min-w-0 flex-col">
                 <h2 className="text-lg font-semibold">AAS 허브에서 모델 가져오기</h2>
                 <p className="text-sm text-muted-foreground xl:whitespace-nowrap">
-                  고른 AAS 에서 데이터셋과 모델 정보를 나누어 자동으로 읽습니다.
+                  고른 AAS 에서 데이터셋과 모델 정보를 나누어 읽습니다.
                 </p>
               </div>
             </div>
@@ -760,7 +763,6 @@ export function RegisterWorkflow() {
                     <SummaryRow label="데이터 카테고리" value={dataCategory} />
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
                     <SummaryRow label="적용 과제" value={taskWord(dsVal("task"))} />
-                    <SummaryRow label="공개 범위" value={dsVal("visibility")} />
                     <SummaryRow label="데이터 파일" value={datasetFile ? `${datasetFile.name} (${formatBytes(datasetFile.size)} · ${datasetFileShape(datasetFile.name)})` : "—"} />
                   </div>
                 </div>
@@ -799,7 +801,7 @@ export function RegisterWorkflow() {
                     <SummaryRow label="모델 버전" value={mdVersion} />
                     <SummaryRow label="프레임워크" value={mdVal("framework")} />
                     <SummaryRow label="적용 과제" value={taskWord(mdVal("task"))} />
-                    <SummaryRow label="공개 범위" value={mdVal("license")} />
+                    <SummaryRow label="공개 범위 (모델 · 데이터셋)" value={mdVal("license")} />
                     <SummaryRow label="모델 자산 유형" value={selectedModelAsset.label} />
                     <SummaryRow
                       label={selectedModelAsset.source === "file" ? "모델 파일" : "모델 참조"}
@@ -808,12 +810,12 @@ export function RegisterWorkflow() {
                     {selectedModelAsset.dependencyLabel && (
                       <SummaryRow label={selectedModelAsset.dependencyLabel} value={modelInput.dependencyReference} />
                     )}
-                    <SummaryRow label="파이썬 버전" value={pyVer || "고르지 않음"} />
+                    <SummaryRow label="파이썬 버전" value={aasPython ? `${aasPython} · ${SOURCE_WORDS.aas}` : pyVer || "고르지 않음"} />
                     <SummaryRow label="입력 종류" value={inferForm.modality ? modalityWord(inferForm.modality) : "—"} />
-                    <SummaryRow label="정답 열" value={inferForm.outputTarget.trim() || "—"} />
+                    <SummaryRow label="타깃 열" value={inferForm.outputTarget.trim() || "—"} />
                     <SummaryRow label="출력 이름" value={inference.outputNames.join(" · ") || "—"} />
                     <SummaryRow label="문제 종류" value={inferForm.problem ? problemWord(inferForm.problem) : "—"} />
-                    <SummaryRow label="분류 값" value={inferForm.problem === "regression" ? "없음(회귀)" : inference.classValues.join(" · ") || "—"} />
+                    <SummaryRow label="라벨" value={inferForm.problem === "regression" ? "없음(회귀)" : inference.classValues.join(" · ") || "—"} />
                   </div>
                 </div>
               )}
@@ -822,7 +824,7 @@ export function RegisterWorkflow() {
             <details className="rounded-xl border border-border bg-muted/40 px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium">등록에 쓰이는 값 · 안 쓰이는 값</summary>
               <p className="mt-2 text-sm text-muted-foreground" data-testid="register-unused-note">
-                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 과제 · 모델 개요 · 모델 키워드 · 모델 공개 범위(내려받기에만 적용됩니다) · 파이썬 판 · 입력 종류 · 정답 열 · 출력 이름 · 문제 종류 · 분류 값 · 모델 파일 · 기준 입력 · 기준 답(또는 이미 만든 zip 묶음) · 학습 데이터셋 파일 · 데이터셋 세부 유형 · 데이터셋 적용 과제 입니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 새 이름이 되고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
+                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 과제 · 모델 개요 · 모델 키워드 · 공개 범위(내려받기에만 적용됩니다) · 파이썬 버전 · 입력 종류 · 타깃 열 · 출력 이름 · 문제 종류 · 라벨 · 모델 파일 · 기준 입력 · 기준 답(또는 이미 만든 zip 묶음) · 학습 데이터셋 파일 · 데이터셋 세부 유형 · 데이터셋 적용 과제 입니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 새 이름이 되고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
               </p>
             </details>
 

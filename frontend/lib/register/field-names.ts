@@ -1,0 +1,34 @@
+// 등록 2 단계의 칸 이름과 출처 낱말(카드 0226 · 사람 결정 12-07). 아무것도 import 하지 않는 잎 파일 — 어디서든 가져다 쓴다.
+// 칸 이름은 「한국어 기술 용어 (English)」. 설명 문장 안에서는 괄호 없이 한국어만 쓴다.
+
+export const FIELD_NAME = {
+  modality: "입력 종류 (Modality)",
+  target: "타깃 열 (Target)",
+  outputNames: "출력 이름 (Output)",
+  problem: "문제 종류 (Problem type)",
+  classValues: "라벨 (Label)",
+  framework: "프레임워크 (Framework)",
+  python: "파이썬 버전 (Python)",
+  task: "적용 과제 (Task)",
+  assetType: "모델 자산 유형 (Asset type)",
+  modelFile: "모델 파일 (Model)",
+  refInput: "기준 입력 (Input)",
+  refAnswer: "기준 답 (Expected output)",
+  title: "제목 (Title)",
+  visibility: "공개 범위 (Visibility)",
+  summary: "개요 (Summary)",
+  keywords: "키워드 (Keywords)",
+  datasetFile: "데이터셋 파일 (Dataset)",
+  datasetCategory: "데이터 카테고리 (Category)",
+  datasetDetailType: "세부 유형 (Subtype)",
+} as const
+
+/** 값이 어디서 왔나 — 모든 칸이 이 낱말만 쓴다. */
+export const SOURCE_WORDS = {
+  aas: "AAS 에서",
+  datasetFile: "데이터셋 파일에서",
+  modelFile: "모델 파일에서",
+  typed: "직접 입력",
+  /** 데이터 카테고리: AAS 의 파일 형식 칸에서 정해진다 */
+  aasFileType: "AAS 파일 형식에서",
+} as const

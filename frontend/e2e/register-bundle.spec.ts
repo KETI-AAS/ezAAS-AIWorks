@@ -16,7 +16,7 @@ const environment = (framework: string) => ({
   ],
   submodels: [
     { modelType: "Submodel", id: "urn:e2e:sm:ds", idShort: "AIDataset", submodelElements: [prop("DatasetName", "e2e-bundle-set"), prop("Version", "1.0")] },
-    { modelType: "Submodel", id: "urn:e2e:sm:model", idShort: "AIModelNameplate", submodelElements: [prop("Version", "1.0"), prop("Framework", framework)] },
+    { modelType: "Submodel", id: "urn:e2e:sm:model", idShort: "AIModelNameplate", submodelElements: [prop("Version", "1.0"), prop("Framework", framework), prop("ProgrammingLanguage", "Python 3.12")] },
   ],
   conceptDescriptions: [],
 })
@@ -37,7 +37,7 @@ async function toStep2(page: Page, framework = "CatBoost") {
   await page.getByRole("button", { name: "다음", exact: true }).click()
 }
 
-/** A1 ~ A4 를 회귀 · 정답 열 yield 로 채우고 모델 파일 물음을 연다. */
+/** A1 ~ A4 를 회귀 · 타깃 열 yield 로 채우고 모델 파일 물음을 연다. */
 async function toModelQuestion(page: Page) {
   await answerA1(page)
   await answerModality(page)
@@ -69,10 +69,10 @@ function zipNames(zip: Buffer): string[] {
 
 test("(가짜 응답) 세 칸: 점검 글이 칸 아래에 뜨고, 맞으면 등록 몸통은 화면이 지은 zip 하나다", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
-  const sent: { type: string; name: string; body: Buffer }[] = []
+  const sent: { type: string; name: string; python: string | undefined; body: Buffer }[] = []
   await page.route("**/api/model-registrations", (route) => {
     const req = route.request()
-    sent.push({ type: req.headers()["content-type"], name: decodeURIComponent(req.headers()["x-file-name"] ?? ""), body: req.postDataBuffer()! })
+    sent.push({ type: req.headers()["content-type"], python: req.headers()["x-python-version"], name: decodeURIComponent(req.headers()["x-file-name"] ?? ""), body: req.postDataBuffer()! })
     return json(route, 409, { error: { code: "registration.shell_exists", message: "같은 셸 · 판이 이미 등록되어 있다." } })
   })
   await toStep2(page)
@@ -91,16 +91,20 @@ test("(가짜 응답) 세 칸: 점검 글이 칸 아래에 뜨고, 맞으면 등
   await expect(nextButton(page)).toBeEnabled()
   await page.screenshot({ path: `${process.env.E2E_SHOT_DIR ?? "test-results"}/0226-모델-재료-1440.png`, fullPage: true })
   await nextButton(page).click()
+  // AAS 명판이 파이썬 버전을 밝혔으면 고르는 칸 없이 값과 출처를 보인다
+  await expect(page.getByTestId("python-from-aas")).toContainText("3.12")
+  await expect(page.getByTestId("python-origin")).toHaveText("AAS 에서")
   await fillStep2(page, { from: "M2", modelFile: "" })
 
   await page.getByTestId("register-final").click()
   await expect(page.getByTestId("reg-error")).toBeVisible()
   expect(sent).toHaveLength(1)
   expect(sent[0].type).toBe("application/zip")
+  expect(sent[0].python).toBeUndefined() // 엔진이 AAS 값을 읽는다
   expect(sent[0].name).toBe("pcb.zip")
   expect(zipNames(sent[0].body)).toEqual(["entry.py", "meta.json", "model/model.cbm", "reference/input.json", "reference/output.json", "requirements.txt"])
   const text = sent[0].body.toString("utf8")
-  expect(text).toContain("def load(model_dir)")
+  expect(text).toContain("def load(model_dir: str)")
   expect(text).toContain('[{"yield":0.5},{"yield":0.7}]')
 })
 

@@ -25,17 +25,17 @@ const OTHER_EXTENSIONS = [".bin", ".dat", ".onnx", ".pt", ".pth", ".safetensors"
 
 export const MODEL_ACCEPT = [...TOOLS.map((t) => t.extension), ...OTHER_EXTENSIONS].join(",")
 
-export const NO_RUNTIME = "이 도구는 AI 엔진에 실행 환경이 없어 등록해도 추론 준비에서 멈춥니다"
+export const NO_RUNTIME = "이 프레임워크는 AI 엔진에 실행 환경이 없어 등록해도 추론 준비에서 멈춥니다"
 export const ONNX_BLOCKED = "ONNX 모델은 아직 안 됩니다"
 export const toolUnknown = (ext: string) =>
-  `파일 꼴(${ext})만으로는 도구를 알 수 없습니다 — AAS 의 AI 도구 칸이 비어 있어 등록해도 추론 준비에서 멈춥니다`
+  `파일 꼴(${ext})만으로는 프레임워크를 알 수 없습니다 — AAS 의 프레임워크 칸이 비어 있어 등록해도 추론 준비에서 멈춥니다`
 export const ZIP_IN_MODEL_FIELD = "zip 묶음은 아래 「이미 묶음(zip)이 있으면」 칸에 올려 주세요"
 
 /** 2 단계 모델 물음에 늘 보이는 한계 글(무엇이 되고 안 되나). */
 export const TOOL_LIMITS: readonly string[] = [
   "CatBoost · XGBoost · LightGBM · scikit-learn 표 모델(숫자 칸)은 파일 셋으로 됩니다",
-  "표 도구 넷인데 전처리나 파일 꼴이 다르면 실행 코드(entry.py)를 함께 올려 주세요",
-  "그 밖의 도구는 AI 엔진에 실행 환경이 없어 아직 안 됩니다",
+  "표 프레임워크 넷인데 전처리나 파일 꼴이 다르면 실행 코드(entry.py)를 함께 올려 주세요",
+  "그 밖의 프레임워크는 AI 엔진에 실행 환경이 없어 아직 안 됩니다",
   "ONNX · 이미지 · 소리 모델은 아직 안 됩니다",
 ]
 
@@ -74,11 +74,11 @@ export type ModelPlan =
 
 /** 확장자가 도구를 말하면 엔진은 파일 쪽으로 띄우고 「어긋남」 만 남긴다(엔진 prep/match.py) — 사람이 모델 상세에서 고쳐 저장한다. */
 export const toolNote = (tool: Tool, aasToolText: string) =>
-  `AAS 의 도구는 ${aasToolText.trim()} 인데 모델 파일은 ${tool.label}(${tool.extension})입니다 — 등록은 됩니다. 등록 뒤 「어긋남」 이 뜨면 모델 상세에서 ${tool.label} 로 고쳐 저장하세요`
+  `AAS 의 프레임워크는 ${aasToolText.trim()} 인데 모델 파일은 ${tool.label}(${tool.extension})입니다 — 등록은 됩니다. 등록 뒤 「어긋남」 이 뜨면 모델 상세에서 ${tool.label} 로 고쳐 저장하세요`
 
 const blocked = (reason: string): ModelPlan => ({ kind: "blocked", reason })
 const mismatch = (tool: Tool, declared: string) =>
-  blocked(`모델 파일은 ${tool.label}(${tool.extension})인데 AAS 도구는 ${FRAMEWORK_LABEL[declared]} 입니다`)
+  blocked(`모델 파일은 ${tool.label}(${tool.extension})인데 AAS 프레임워크는 ${FRAMEWORK_LABEL[declared]} 입니다`)
 
 /** 확장자만으로 엔진이 도구를 아는 것(엔진 prep/match.py 의 _AUTO_EXTENSIONS 중 도구가 있는 것) — 이 둘은 AAS 도구와 달라도 막지 않는다.
  * .json · .txt · pickle 은 AAS 도구가 말해야 한다. */

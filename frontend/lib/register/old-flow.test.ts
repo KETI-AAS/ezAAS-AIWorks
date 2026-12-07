@@ -46,7 +46,7 @@ describe("옛 등록 「등록」 켜는 조건", () => {
   })
 
   it("추론 세 칸 중 하나라도 비면 켜지지 않고 같은 까닭을 말한다(앞선 검사 뒤에 본다)", () => {
-    expect(INFERENCE_GAP_REASON).toBe("추론에 필요한 칸(입력 종류 · 정답 열 · 출력 이름 · 문제 종류, 분류면 분류 값)을 채워야 등록할 수 있습니다.")
+    expect(INFERENCE_GAP_REASON).toBe("추론에 필요한 칸(입력 종류 · 타깃 열 · 출력 이름 · 문제 종류, 분류면 라벨)을 채워야 등록할 수 있습니다.")
     const empty = ok.inference
     for (const inference of [{ ...empty, modality: "" }, { ...empty, outputTarget: "  " }, { ...empty, outputNames: [] }, { ...empty, problem: "" }, { ...empty, classValues: [] }]) {
       expect(registerGate({ ...ok, inference })).toEqual({ ok: false, reason: INFERENCE_GAP_REASON })
