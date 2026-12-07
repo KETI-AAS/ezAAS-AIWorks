@@ -85,3 +85,19 @@ test("목록 읽기(GET): 서비스에 닿지 못하면 503", async () => {
   const res = await GET(new Request("http://x/api/model-registrations"))
   expect(res.status).toBe(503)
 })
+
+test("등록 중계는 데이터셋 지문 · 세부 유형 · 적용 과제 머리글 셋을 더 넘긴다(0221)", async () => {
+  fetchMock.mockResolvedValue(Response.json({ ai_model_id: 1 }, { status: 201 }))
+  await POST(
+    new Request("http://x/api/model-registrations", {
+      method: "POST",
+      headers: { "X-Dataset-Sha256": "cd".repeat(32), "X-Dataset-Detail-Type": "%ED%91%9C", "X-Dataset-Task": "%EC%B6%94%EC%A0%95", "X-Dataset-File-Name": "x.csv" },
+      body: "abc",
+    }),
+  )
+  const h = fetchMock.mock.calls[0][1].headers as Headers
+  expect(h.get("x-dataset-sha256")).toBe("cd".repeat(32))
+  expect(h.get("x-dataset-detail-type")).toBe("%ED%91%9C")
+  expect(h.get("x-dataset-task")).toBe("%EC%B6%94%EC%A0%95")
+  expect(h.get("x-dataset-file-name")).toBeNull()
+})

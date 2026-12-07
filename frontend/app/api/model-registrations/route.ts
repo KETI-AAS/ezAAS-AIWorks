@@ -16,6 +16,9 @@ const FORWARD_REQUEST_HEADERS = [
   "x-model-summary", // 모델 개요 · 키워드 · 공개 범위(0200)
   "x-model-keywords",
   "x-visibility",
+  "x-dataset-sha256", // 먼저 올린 학습 데이터셋 파일의 지문 · 세부 유형 · 적용 과제(0221). 파일 이름은 올리기 요청에만 싣는다
+  "x-dataset-detail-type",
+  "x-dataset-task",
 ]
 
 // 본문(모델 묶음 zip)은 읽지 않고 그대로 서비스로 흘린다(메모리에 모으지 않는다).

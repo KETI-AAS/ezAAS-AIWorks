@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { CLASS_VALUES_REASON, INFERENCE_GAP_REASON, OUTPUT_NAMES_REASON } from "@/lib/aas/ai-submodel"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
-import { datasetStepComplete, INITIAL_MODEL_ASSET_TYPE, NOT_HUB_REASON, registerGate, SAMPLE_REASON, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
+import { DATASET_FILE_REASON, datasetStepComplete, INITIAL_MODEL_ASSET_TYPE, NOT_HUB_REASON, registerGate, SAMPLE_REASON, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 
 const ok = { source: "hub" as const, hubKey: "501", assetType: "package", assetLabel: "모델 패키지", fileName: "m.zip", title: "모델", task: "Classification", inference: { modality: "tabular", outputTarget: "label", outputNames: ["label"], problem: "classification", classValues: ["O", "P"] } }
 
@@ -95,5 +95,15 @@ describe("2 단계 두 칸의 처음 모양", () => {
 
   it("파일이 아닌 칸이 하나라도 비면 여전히 닫힌다", () => {
     for (const key of Object.keys(filled) as (keyof typeof filled)[]) expect(datasetStepComplete({ ...filled, [key]: "" }), key).toBe(false)
+  })
+})
+
+describe("등록 문: 학습 데이터셋 파일 필수(0221)", () => {
+  it("파일 이름이 null · 빈 글 · 공백이면 막고 까닭을 말하며, 이름이 있거나 칸을 넘기지 않은(undefined) 옛 부름은 막지 않는다", () => {
+    expect(DATASET_FILE_REASON).toBe("학습 데이터셋 파일을 올려야 등록할 수 있습니다.")
+    for (const none of [null, "", "  "]) expect(registerGate({ ...ok, datasetFileName: none })).toEqual({ ok: false, reason: DATASET_FILE_REASON })
+    expect(registerGate({ ...ok, datasetFileName: "진동.csv" })).toEqual({ ok: true })
+    expect(registerGate({ ...ok, datasetFileName: undefined })).toEqual({ ok: true })
+    expect(registerGate(ok)).toEqual({ ok: true })
   })
 })

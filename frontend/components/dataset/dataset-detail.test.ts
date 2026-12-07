@@ -26,12 +26,12 @@ describe("데이터셋 상세: 공개 범위", () => {
     expect(parseDatasetDetail(body({}))?.visibility).toBeNull()
   })
 
-  it("공개 범위가 있으면 개요 · 키워드 · 공개 범위 「아직 적용되지 않음」 · 출처가 한 카드로 보인다", () => {
+  it("공개 범위가 있으면 개요 · 키워드 · 공개 범위 「내려받기에만 적용됩니다」 · 출처가 한 카드로 보인다", () => {
     const { html } = render({ visibility: "private" })
     expect(html).toContain('data-testid="registered-card"')
     expect(html).toContain("개요: 설비 진동을 모은 표")
     expect(html).toContain("키워드: 제조 · 진동")
-    expect(html).toContain("공개 범위: 비공개 — 아직 적용되지 않음")
+    expect(html).toContain("공개 범위: 비공개 — 내려받기에만 적용됩니다")
     expect(html).toContain("등록 때 적음")
     expect(html).toContain("라이선스") // 라이선스 줄은 그대로
   })

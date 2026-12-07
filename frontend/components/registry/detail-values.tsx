@@ -94,13 +94,13 @@ export function MetricsSource({ fromAas }: { fromAas: boolean }) {
   )
 }
 
-/** 등록 때 사람이 적은 세 줄. 공개 범위는 저장 · 표시만 하고 아직 아무것도 막지 않는다 — 그 말을 값 곁에 적는다. */
+/** 등록 때 사람이 적은 세 줄. 공개 범위는 내려받기에만 적용된다 — 그 말을 값 곁에 적는다. */
 export function RegisteredCard({ summary, keywords, visibility }: { summary: string; keywords: string[]; visibility: Visibility }) {
   return (
     <div className="flex flex-col gap-2" data-testid="registered-card">
       <p className="whitespace-pre-line break-words text-base leading-7 text-muted-foreground">개요: {summary || "—"}</p>
       <p className="break-words text-sm text-muted-foreground">키워드: {keywords.length ? keywords.join(" · ") : "—"}</p>
-      <p className="text-sm text-muted-foreground">공개 범위: {VISIBILITY_WORDS[visibility]} — 아직 적용되지 않음</p>
+      <p className="text-sm text-muted-foreground">공개 범위: {VISIBILITY_WORDS[visibility]} — 내려받기에만 적용됩니다</p>
       <p className="text-xs text-muted-foreground">등록 때 적음</p>
     </div>
   )

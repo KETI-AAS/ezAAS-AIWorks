@@ -8,7 +8,7 @@ import type { AasEnvironment, Submodel } from "@/lib/aas/aas-types"
 import { datasetEntryId, modelEntryId, pairEntryId } from "./catalog-ids"
 import { datasetNameText } from "./dataset-name"
 import { representativeVersionId } from "./model-links"
-import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairLine } from "./catalog-types"
+import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairLine, CatalogVersionFiles } from "./catalog-types"
 
 export const NONE = "—"
 const RATIO_METRICS = new Set(["accuracy", "precision", "recall", "f1", "roc_auc", "auc"]) // 0~1 비율 → 9월 화면의 % 로
@@ -162,6 +162,11 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     downloads: 0,
     stars: 0,
   }
+}
+
+/** 고른 판에 딸린 파일(0221). 판 목록에 그 번호가 없으면 둘 다 null. */
+export function versionFilesAt(d: CatalogModelDetail, versionId: number): CatalogVersionFiles {
+  return d.versions.find((v) => v.ai_model_version_id === versionId)?.files ?? { model: null, dataset: null }
 }
 
 /** 상세 /models/reg-N: 그 버전이 속한 모델 줄(번호 reg-N)과 고른 버전. 판 목록에 N 이 없으면 label 은 null. */

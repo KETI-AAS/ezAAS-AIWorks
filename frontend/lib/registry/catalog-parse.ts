@@ -4,13 +4,16 @@ import type {
   CatalogCounts,
   CatalogDataset,
   CatalogDatasetDetail,
+  CatalogDatasetFile,
   CatalogDatasetVersion,
   CatalogEnvironment,
   CatalogModel,
   CatalogModelDetail,
+  CatalogModelFile,
   CatalogModelVersion,
   CatalogPairDetail,
   CatalogPairLine,
+  CatalogVersionFiles,
 } from "./catalog-types"
 
 type Rec = Record<string, unknown>
@@ -29,11 +32,29 @@ function env(r: Rec): CatalogEnvironment {
   return { environment: r.environment ?? null, ...(omitted ? { environment_omitted: omitted } : {}) }
 }
 
+// 파일 한 개: 이름 · 크기 · 지문이 꼴대로 있어야 한다. 하나라도 틀리면 null(없는 것으로 본다 — 값을 지어내지 않는다).
+function modelFile(v: unknown): CatalogModelFile | null {
+  const r = rec(v)
+  const [name, size, sha] = [str(r?.name), int(r?.size_bytes), str(r?.sha256)]
+  return !name || size === null || size < 0 || sha === null ? null : { name, size_bytes: size, sha256: sha }
+}
+
+function datasetFile(v: unknown): CatalogDatasetFile | null {
+  const base = modelFile(v)
+  return base ? { ...base, format: str(rec(v)?.format) || "other" } : null
+}
+
+/** 판의 files 블록. 옛 응답(블록 없음) · 꼴이 틀린 블록은 둘 다 null. */
+export function parseVersionFiles(v: unknown): CatalogVersionFiles {
+  const r = rec(v)
+  return { model: modelFile(r?.model), dataset: datasetFile(r?.dataset) }
+}
+
 function modelVersion(v: unknown): CatalogModelVersion | null {
   const r = rec(v)
   const id = int(r?.ai_model_version_id)
   if (!r || id === null || str(r.version) === null) return null
-  return { ai_model_version_id: id, version: r.version as string, created_at: str(r.created_at), metrics: nums(r.metrics), framework: str(r.framework), algorithm: str(r.algorithm) }
+  return { ai_model_version_id: id, version: r.version as string, created_at: str(r.created_at), metrics: nums(r.metrics), framework: str(r.framework), algorithm: str(r.algorithm), files: parseVersionFiles(r.files) }
 }
 
 export function parseCounts(v: unknown): CatalogCounts | null {
