@@ -247,8 +247,8 @@ export function RegisterWorkflow() {
       if (!modelFile || !materials) return { ok: false, error: { status: 0, code: "registration.bundle_missing", message: bundle.judged.gap ?? "" } }
       return buildBundle(modelFile, materials)
     }
-    // 데이터셋 파일은 「등록」 을 누를 때 먼저 올리고(지문), 그 지문과 세부 유형 · 적용 과제를 등록 머리글에 싣는다(0221 · 0224)
-    // 서버로 가는 2 단계 칸(데이터셋 제목 · 세부 유형 · 적용 과제 · 모델 개요 · 키워드 · 공개 범위)은 칸 목록의 request 가 정한다(step2-fields · request-slots)
+    // 데이터셋 파일은 「등록」 을 누를 때 먼저 올리고(지문), 그 지문과 세부 유형 · 태스크를 등록 머리글에 싣는다(0221 · 0224)
+    // 서버로 가는 2 단계 칸(데이터셋 제목 · 세부 유형 · 태스크 · 모델 개요 · 키워드 · 공개 범위)은 칸 목록의 request 가 정한다(step2-fields · request-slots)
     const slots = slotValues({ model: modelInput, dataset: datasetInput })
     const input = (file: File, datasetSha256?: string) => toRegisterInput({
       hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: aasPython ? "" : pyVer, bundle: file,
@@ -762,7 +762,7 @@ export function RegisterWorkflow() {
                     <SummaryRow label="데이터셋 버전" value={dsVersion} />
                     <SummaryRow label="데이터 카테고리" value={dataCategory} />
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
-                    <SummaryRow label="적용 과제" value={taskWord(dsVal("task"))} />
+                    <SummaryRow label="태스크" value={taskWord(dsVal("task"))} />
                     <SummaryRow label="데이터 파일" value={datasetFile ? `${datasetFile.name} (${formatBytes(datasetFile.size)} · ${datasetFileShape(datasetFile.name)})` : "—"} />
                   </div>
                 </div>
@@ -800,7 +800,7 @@ export function RegisterWorkflow() {
                     <SummaryRow label="작성자" value={mdVal("author")} />
                     <SummaryRow label="모델 버전" value={mdVersion} />
                     <SummaryRow label="프레임워크" value={mdVal("framework")} />
-                    <SummaryRow label="적용 과제" value={taskWord(mdVal("task"))} />
+                    <SummaryRow label="태스크" value={taskWord(mdVal("task"))} />
                     <SummaryRow label="공개 범위 (모델 · 데이터셋)" value={mdVal("license")} />
                     <SummaryRow label="모델 자산 유형" value={selectedModelAsset.label} />
                     <SummaryRow
@@ -824,7 +824,7 @@ export function RegisterWorkflow() {
             <details className="rounded-xl border border-border bg-muted/40 px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium">등록에 쓰이는 값 · 안 쓰이는 값</summary>
               <p className="mt-2 text-sm text-muted-foreground" data-testid="register-unused-note">
-                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 적용 과제 · 모델 개요 · 모델 키워드 · 공개 범위(내려받기에만 적용됩니다) · 파이썬 버전 · 입력 종류 · 타깃 열 · 출력 이름 · 문제 종류 · 라벨 · 모델 파일 · 기준 입력 · 기준 답(또는 이미 만든 zip 묶음) · 학습 데이터셋 파일 · 데이터셋 세부 유형 · 데이터셋 적용 과제 입니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 새 이름이 되고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
+                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 태스크 · 모델 개요 · 모델 키워드 · 공개 범위(내려받기에만 적용됩니다) · 파이썬 버전 · 입력 종류 · 타깃 열 · 출력 이름 · 문제 종류 · 라벨 · 모델 파일 · 기준 입력 · 기준 답(또는 이미 만든 zip 묶음) · 학습 데이터셋 파일 · 데이터셋 세부 유형 · 데이터셋 태스크 입니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 새 이름이 되고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
               </p>
             </details>
 

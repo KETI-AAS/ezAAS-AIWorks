@@ -64,7 +64,7 @@ const asciiName = (name: string) => name.replace(/[^\x20-\x7e]/g, "_")
 
 // AASX 출처는 허브 목록에서 고른 인스턴스 키 하나뿐이다(서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다).
 export type AasxSource = { hubInstanceKey: string }
-// slots: 2 단계 칸 중 서버로 가는 것(데이터셋 제목 · 세부 유형 · 적용 과제 · 모델 개요 · 키워드 · 공개 범위)의 글 — 어느 칸이 싣고 머리글 이름 · 인코딩이 무엇인지는 request-slots.ts 한 표(칸 목록의 request)다. 비어 있으면 머리글을 보내지 않는다(옛 요청과 같음).
+// slots: 2 단계 칸 중 서버로 가는 것(데이터셋 제목 · 세부 유형 · 태스크 · 모델 개요 · 키워드 · 공개 범위)의 글 — 어느 칸이 싣고 머리글 이름 · 인코딩이 무엇인지는 request-slots.ts 한 표(칸 목록의 request)다. 비어 있으면 머리글을 보내지 않는다(옛 요청과 같음).
 // datasetSha256: 먼저 uploadDataset 으로 올린 학습 데이터셋 파일의 지문(0221) — 칸이 아니라 올린 파일에서 나온다.
 export type RegisterInput = AasxSource & {
   modelName: string
@@ -86,7 +86,7 @@ export const registerModel = (i: RegisterInput) =>
     // 추론 세 칸(입력 종류 · 출력 대상 · 출력 이름)과 각 값의 출처(aas · screen). JSON 을 URL 인코딩한 한 줄.
     "X-Inference-Fields": encodeURIComponent(JSON.stringify(i.inferenceFields)),
     ...(i.pythonVersion ? { "X-Python-Version": i.pythonVersion } : {}),
-    // 2 단계 칸이 싣는 머리글(데이터셋 제목 · 세부 유형 · 적용 과제 · 모델 개요 · 키워드 · 공개 범위): request-slots.ts 표에서. 머리글은 ASCII 만이라 UTF-8 퍼센트 인코딩 · 비면 보내지 않는다.
+    // 2 단계 칸이 싣는 머리글(데이터셋 제목 · 세부 유형 · 태스크 · 모델 개요 · 키워드 · 공개 범위): request-slots.ts 표에서. 머리글은 ASCII 만이라 UTF-8 퍼센트 인코딩 · 비면 보내지 않는다.
     ...slotHeaders(i.slots),
     // 학습 데이터셋 파일(0221): 지문은 hex 그대로. 파일 이름은 올리기 요청에만 싣는다(머리글 묶음 16 KB 상한).
     ...(i.datasetSha256 ? { "X-Dataset-Sha256": i.datasetSha256 } : {}),

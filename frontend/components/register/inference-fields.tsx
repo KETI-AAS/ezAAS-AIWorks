@@ -199,7 +199,7 @@ export function InferenceFields({
   onTouch?: (field: InferenceGapField) => void // 칸을 바꿀 때 불린다
   classNameHints: string[] // AAS 데이터셋의 클래스 이름 칸(힌트 글)
   classPrefill?: string // 분류 값 칸을 AAS 에서 미리 채운 글
-  taskNotice?: string | null // 「적용 과제」 와 「문제 종류」 가 다를 때의 알림 글(문제 종류 칸 아래)
+  taskNotice?: string | null // 「태스크」 와 「문제 종류」 가 다를 때의 알림 글(문제 종류 칸 아래)
   show?: readonly InferenceGapField[] // 이 칸들만 그린다(한 번에 한 물음 · 0224). 없으면 다섯 칸 전부 + 제목
   onChange: (next: InferenceForm) => void
 }) {
@@ -220,7 +220,7 @@ export function InferenceFields({
       {!show && <h3 className="text-base font-semibold">추론에 필요한 정보</h3>}
       {has("modality") && <SelectBox
         label={FIELD_NAME.modality}
-        help="모델이 받는 데이터의 꼴입니다 — 표(정형) · 이미지 · 소리."
+        help="모델이 받는 데이터의 모달리티입니다 — 표(정형 · Tabular) · 이미지 (Image) · 소리 (Audio)."
         testId="inference-modality"
         placeholder="입력 종류 선택"
         options={MODALITY_OPTIONS}
@@ -253,7 +253,7 @@ export function InferenceFields({
       />}
       {has("problem") && <SelectBox
         label={FIELD_NAME.problem}
-        help="분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다. AI 엔진이 추론 · 학습에 쓰는 값이라 「적용 과제」 와 따로 정합니다."
+        help="분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다. AI 엔진이 추론 · 학습에 쓰는 값이라 「태스크」 와 따로 정합니다."
         testId="inference-problem"
         placeholder="문제 종류 선택"
         options={PROBLEM_OPTIONS}

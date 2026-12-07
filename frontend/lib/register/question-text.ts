@@ -39,8 +39,8 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
     help: "Hub 에서 가져온 값이라 여기서는 고치지 않습니다. 도구가 실제 파일과 다르면 등록 뒤 모델 상세에서 맞춥니다.",
   },
   A2: {
-    title: "모델이 받는 데이터의 꼴은 무엇입니까",
-    help: "계약서에 들어가 AI 엔진이 추론 입력을 받는 꼴을 정합니다. AAS 에 적혀 있으면 그 값으로 잠깁니다.",
+    title: "모델 입력 모달리티 (Input modality)",
+    help: "계약서에 들어가 AI 엔진이 추론 입력을 받는 형식을 정합니다. AAS 에 적혀 있으면 그 값으로 잠깁니다.",
   },
   A3: {
     title: "표의 타깃 열과 모델이 내놓는 답의 이름은 무엇입니까",
@@ -60,7 +60,7 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
   },
   M3: {
     title: "이 모델을 무엇이라 부르고, 어떤 일에 씁니까",
-    help: "제목은 모델 목록 · 상세에 보입니다. 적용 과제는 홈 · 목록 배지가 되고, 추론 칸의 문제 종류와는 따로 정합니다.",
+    help: "제목은 모델 목록 · 상세에 보입니다. 태스크는 홈 · 목록 배지가 되고, 추론 칸의 문제 종류와는 따로 정합니다.",
   },
   M4: {
     title: "모델 소개",
@@ -68,10 +68,10 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
   },
   D1: {
     title: "이 모델을 학습한 데이터셋 파일을 올려 주세요",
-    help: "계약서의 대조 재료입니다. 서버에 보관되어 공개 때 모델과 함께 내려받고, 다음 물음에서 AAS · 모델과 맞춰 봅니다. 꼴은 가리지 않습니다.",
+    help: "계약서의 대조 재료입니다. 서버에 보관되어 공개 때 모델과 함께 내려받고, 다음 물음에서 AAS · 모델과 맞춰 봅니다. 파일 형식은 가리지 않습니다.",
   },
   D2: {
-    title: "어떤 꼴의 데이터입니까",
+    title: "데이터 모달리티 (Modality)",
     help: "카테고리는 AAS 파일 형식에서 읽어 잠깁니다. 세부 유형은 데이터의 구체적인 성격이며 등록 때 서버에 저장됩니다.",
   },
   D4: {
@@ -88,10 +88,10 @@ export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
   A4: "문제 종류",
   M1: "모델 파일",
   M2: "파이썬 버전",
-  M3: "제목 · 적용 과제",
+  M3: "제목 · 태스크",
   M4: "모델 소개",
   D1: "데이터셋 파일",
-  D2: "데이터 꼴",
+  D2: "데이터 모달리티",
   D4: "데이터셋 소개",
 }
 
@@ -159,7 +159,7 @@ export const NOTE_TEXT = {
   zipHelp: "맨 위에 entry.py · model/ · reference/input.json · reference/output.json 이 있어야 합니다.",
   zipWins: "zip 묶음을 골랐습니다 — 위의 모델 파일 · 기준 입력 · 기준 답은 쓰지 않습니다.",
   datasetRead: "고른 파일",
-  datasetReadHelp: "브라우저가 아는 것(이름 · 크기 · 꼴)만 보입니다. 파일 안의 열은 아직 읽지 않고, AAS · 모델과 맞대지도 않습니다.",
+  datasetReadHelp: "브라우저가 아는 것(이름 · 크기 · 형식)만 보입니다. 파일 안의 열은 아직 읽지 않고, AAS · 모델과 맞대지도 않습니다.",
 } as const
 
 /** 답한 줄에 보일 값들. 화면이 값에서 만들어 넘긴다. */

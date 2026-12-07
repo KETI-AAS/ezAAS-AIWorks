@@ -61,7 +61,7 @@ export function registerGate(i: GateInput): Gate {
   }
   if (i.bundleGap) return { ok: false, reason: i.bundleGap }
   if (!i.fileName || !i.fileName.toLowerCase().endsWith(".zip")) return { ok: false, reason: "모델 파일은 .zip 만 등록할 수 있습니다." }
-  if (!i.title.trim() || !i.task) return { ok: false, reason: "모델 제목과 적용 과제가 있어야 등록할 수 있습니다." }
+  if (!i.title.trim() || !i.task) return { ok: false, reason: "모델 제목과 태스크가 있어야 등록할 수 있습니다." }
   const on = (id: FieldId) => !i.fields || i.fields.has(id)
   const gap = (on("summary") ? summaryGap(i.summary ?? "") : null) ?? (on("keywords") ? keywordsGap(i.keywords ?? "") : null) ?? inferenceFieldsGap(i.inference)
   if (gap) return { ok: false, reason: gap }

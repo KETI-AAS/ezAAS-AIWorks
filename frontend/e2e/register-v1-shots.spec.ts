@@ -126,7 +126,7 @@ for (const width of [1440, 390]) {
     // 두 칸을 다 채우고 3단계로(fillSteps 는 「입력 내용 검토」 까지 누른다). 과제는 목록 첫 값(분류)이다
     await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "bundle.zip", mimeType: "application/zip" }, problem: "regression" })
 
-    // 3단계: 적용 과제는 한글 값 · 등록에 쓰이는 값 글은 접혀 있다
+    // 3단계: 태스크는 한글 값 · 등록에 쓰이는 값 글은 접혀 있다
     await expect(page.getByRole("heading", { name: "등록 내용 확인" })).toBeVisible()
     await expect(page.getByText("Classification", { exact: true })).toHaveCount(0)
     await expect(page.getByTestId("register-unused-note")).toBeHidden()

@@ -122,7 +122,7 @@ describe("학습 데이터셋 파일 올리기 · 등록 머리글 셋(0221)", (
     expect(await uploadDataset(new File(["x"], "d.csv"))).toEqual({ ok: false, error: { status: 413, code: "dataset.too_large", message: "너무 크다" } })
   })
 
-  it("registerModel: 지문은 그대로 · 세부 유형 · 적용 과제는 퍼센트 인코딩 · 없으면 머리글 셋이 모두 없다(파일 이름은 싣지 않는다)", async () => {
+  it("registerModel: 지문은 그대로 · 세부 유형 · 태스크는 퍼센트 인코딩 · 없으면 머리글 셋이 모두 없다(파일 이름은 싣지 않는다)", async () => {
     const calls = stubFetch()
     await registerModel({ ...rest, hubInstanceKey: "501", datasetSha256: "cd".repeat(32), slots: { datasetDetailType: "시계열 표", datasetTask: " 이상 탐지 " } })
     const h = calls[0].headers

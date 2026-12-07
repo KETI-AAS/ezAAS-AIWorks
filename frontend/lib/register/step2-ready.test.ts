@@ -37,7 +37,7 @@ describe("2 단계 물음별 채움 판정(고정)", () => {
     expect(step2Ready(withModel({ assetType: "weights", artifactReference: "" })).M2).toBe(true)
   })
 
-  it("M3: 제목이 비었거나 공백뿐이거나 적용 과제가 비면 못 간다", () => {
+  it("M3: 제목이 비었거나 공백뿐이거나 태스크가 비면 못 간다", () => {
     expect(only(step2Ready(withModel({ title: "" })), ["M3"])).toBe(true)
     expect(only(step2Ready(withModel({ title: "   " })), ["M3"])).toBe(true)
     expect(only(step2Ready(withModel({ task: "" })), ["M3"])).toBe(true)
@@ -62,7 +62,7 @@ describe("2 단계 물음별 채움 판정(고정)", () => {
     expect(only(step2Ready(withDataset({ detailType: "" })), ["D2"])).toBe(true)
   })
 
-  it("D4: 제목 · 적용 과제 · 공개 범위 · 개요 · 키워드 중 하나라도 비면 못 간다", () => {
+  it("D4: 제목 · 태스크 · 공개 범위 · 개요 · 키워드 중 하나라도 비면 못 간다", () => {
     for (const patch of [{ title: " " }, { task: "" }, { summary: "" }, { keywords: "" }]) expect(only(step2Ready(withDataset(patch)), ["D4"]), JSON.stringify(patch)).toBe(true)
     expect(only(step2Ready(withModel({ license: "" })), ["D4"])).toBe(true) // 공개 범위는 맨 끝 칸(모델 · 데이터셋 한 값)
   })

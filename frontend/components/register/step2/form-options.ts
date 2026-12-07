@@ -128,7 +128,7 @@ export const modelAssetOptions: ModelAssetOption[] = [
 
 /** 공개 범위는 두 가지뿐이다. */
 export const visibilityOptions = ["공개", "비공개"] as const
-// 적용 과제 고르기 목록: 저장 · 전송 값은 영어 코드 그대로, 화면에는 한국어 낱말
+// 태스크 고르기 목록: 저장 · 전송 값은 영어 코드 그대로, 화면에는 한국어 낱말
 export const taskItems = taskTypes.map((t) => ({ value: t as string, label: taskWord(t) }))
 
 export const defaultKeywordSuggestions = ["제조", "불량", "예측", "센서", "검사", "공정"]

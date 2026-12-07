@@ -244,7 +244,7 @@ test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 ·
   })
   expect(h["content-type"]).toBe("application/zip")
   expect(sent!.size).toBe((await fakeBundle()).length)
-  // 데이터셋 파일은 등록보다 먼저 한 번 올라가고(0221), 지문 · 세부 유형 · 적용 과제만 머리글로 간다
+  // 데이터셋 파일은 등록보다 먼저 한 번 올라가고(0221), 지문 · 세부 유형 · 태스크만 머리글로 간다
   expect(sent!.uploadsBefore).toBe(1)
   expect(uploads).toEqual([{ fileName: "data.csv", bytes: "a,b\n1,2\n".length }])
   expect(h["x-dataset-sha256"]).toBe(DATASET_SHA)
@@ -358,14 +358,14 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스
   await expect(page.getByTestId("inference-class-values-origin")).toHaveText("회귀 모델은 라벨이 없습니다")
 })
 
-// (가짜 응답) 모델 「적용 과제」 와 추론 칸 「문제 종류」 맞대기(0203): 다르면 알림 한 줄뿐 — 등록 단추 · 요청 몸통은 그대로다.
+// (가짜 응답) 모델 「태스크」 와 추론 칸 「문제 종류」 맞대기(0203): 다르면 알림 한 줄뿐 — 등록 단추 · 요청 몸통은 그대로다.
 // fillSteps 는 과제 목록의 첫 항목(분류)을 고른다.
 const toModelStep = async (page: Page) => {
   await page.getByRole("button", { name: "이전", exact: true }).click()
-  await reopen(page, "M3") // 제목 · 적용 과제 물음 — 알림은 여기 있다
+  await reopen(page, "M3") // 제목 · 태스크 물음 — 알림은 여기 있다
 }
 
-test("(가짜 응답) 옛 흐름: 적용 과제(분류)와 문제 종류(회귀)가 다르면 알림 한 줄이 보이고 등록은 같은 몸통으로 그대로 간다", async ({ page }) => {
+test("(가짜 응답) 옛 흐름: 태스크(분류)와 문제 종류(회귀)가 다르면 알림 한 줄이 보이고 등록은 같은 몸통으로 그대로 간다", async ({ page }) => {
   let sent: { headers: Record<string, string>; size: number } | null = null
   await page.route("**/api/model-registrations", (route) => {
     const req = route.request()
@@ -379,7 +379,7 @@ test("(가짜 응답) 옛 흐름: 적용 과제(분류)와 문제 종류(회귀)
   await toModelStep(page)
   await expect(page.getByTestId("task-mismatch")).toHaveCount(1)
   await expect(page.getByTestId("task-mismatch")).toHaveText(
-    "고른 적용 과제 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 적용 과제를 따릅니다",
+    "고른 태스크 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다",
   )
   for (const width of [1440, 1280, 390]) {
     await page.setViewportSize({ width, height: 900 })
@@ -407,7 +407,7 @@ test("(가짜 응답) 옛 흐름: 적용 과제(분류)와 문제 종류(회귀)
   expect(sent!.size).toBe((await fakeBundle()).length)
 })
 
-test("(가짜 응답) 옛 흐름: 적용 과제와 문제 종류가 같으면 알림이 없고, 과제를 바꾸면 그 자리에서 나타난다", async ({ page }) => {
+test("(가짜 응답) 옛 흐름: 태스크와 문제 종류가 같으면 알림이 없고, 과제를 바꾸면 그 자리에서 나타난다", async ({ page }) => {
   await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
@@ -418,7 +418,7 @@ test("(가짜 응답) 옛 흐름: 적용 과제와 문제 종류가 같으면 �
 
   await page.locator('[data-reg-field="task"]').click()
   await page.getByRole("option", { name: "회귀", exact: true }).click()
-  await expect(page.getByTestId("task-mismatch")).toContainText("고른 적용 과제 회귀 · 추론 칸 문제 종류 분류")
+  await expect(page.getByTestId("task-mismatch")).toContainText("고른 태스크 회귀 · 추론 칸 문제 종류 분류")
 })
 
 test("(가짜 응답) 옛 흐름: 알림 곁의 「문제 종류로 돌아가기」 는 문제 종류 물음을 열고, 고친 뒤 다음으로 내려오면 알림이 사라진다", async ({ page }) => {
@@ -448,7 +448,7 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 바꾼 뒤 제목 물음으�
 
   await page.getByRole("button", { name: "이전", exact: true }).click()
   await reopen(page, "A4")
-  await expect(page.getByTestId("task-mismatch-problem")).toHaveCount(0) // 문제 종류 물음에는 알림이 없다 — 알림은 제목 · 적용 과제 물음 한 곳
+  await expect(page.getByTestId("task-mismatch-problem")).toHaveCount(0) // 문제 종류 물음에는 알림이 없다 — 알림은 제목 · 태스크 물음 한 곳
   await page.getByTestId("inference-problem").click()
   await page.getByRole("option", { name: "회귀", exact: true }).click()
   for (const id of ["M1", "M2", "M3"] as const) {
@@ -456,7 +456,7 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 바꾼 뒤 제목 물음으�
     await expectOpen(page, id)
   }
   const notice = page.getByTestId("task-mismatch")
-  await expect(notice).toHaveText("고른 적용 과제 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 적용 과제를 따릅니다")
+  await expect(notice).toHaveText("고른 태스크 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다")
   // 물음을 넘기면 부드러운 스크롤이 돈다 — 두 자리를 한 그림(같은 순간)에서 재야 스크롤 도중에도 위아래가 맞다
   const [noticeTop, taskTop] = await page.evaluate(() => [
     document.querySelector('[data-testid="task-mismatch"]')!.getBoundingClientRect().top,

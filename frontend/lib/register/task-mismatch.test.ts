@@ -7,10 +7,10 @@ import { taskTypes } from "@/lib/registry-data"
 describe("taskMismatchLine", () => {
   it("다르면 두 값을 한글로 함께 말한다", () => {
     expect(taskMismatchLine("Classification", "regression")).toBe(
-      "고른 적용 과제 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 적용 과제를 따릅니다",
+      "고른 태스크 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다",
     )
     expect(taskMismatchLine("Regression", "classification")).toBe(
-      "고른 적용 과제 회귀 · 추론 칸 문제 종류 분류 — 서로 다릅니다. 홈 · 목록 배지는 적용 과제를 따릅니다",
+      "고른 태스크 회귀 · 추론 칸 문제 종류 분류 — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다",
     )
   })
 

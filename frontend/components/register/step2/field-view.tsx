@@ -36,7 +36,7 @@ export function FieldView({
   onChange: (value: string) => void
   options: FieldOptions
   keywords: { suggestions: string[]; onRegister: (keyword: string) => void }
-  /** 칸 설명 아래에 붙는 것(예: 적용 과제와 문제 종류가 엇갈린다는 알림). */
+  /** 칸 설명 아래에 붙는 것(예: 태스크와 문제 종류가 엇갈린다는 알림). */
   below?: React.ReactNode
 }) {
   const text = FIELD_TEXT[def.id]

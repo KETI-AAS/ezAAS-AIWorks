@@ -14,7 +14,7 @@ const uri = (v: string) => (v.trim() ? encodeURIComponent(v.trim()) : null)
 export const REQUEST_SLOTS: Record<RequestSlot, { header: string; encode: (value: string) => string | null }> = {
   // 2 단계 데이터셋 제목(0172 ①) — 서비스는 AAS 에 데이터셋 이름이 없을 때만 저장 이름으로 쓴다
   datasetTitle: { header: "X-Dataset-Title", encode: uri },
-  // 세부 유형 · 적용 과제(0221) — UTF-8 퍼센트 인코딩(머리글은 ASCII 만)
+  // 세부 유형 · 태스크(0221) — UTF-8 퍼센트 인코딩(머리글은 ASCII 만)
   datasetDetailType: { header: "X-Dataset-Detail-Type", encode: uri },
   datasetTask: { header: "X-Dataset-Task", encode: uri },
   // 모델 개요 · 키워드 · 공개 범위(0200) — 낱말은 model-card.ts 와 같다(model-card.test 가 modelCardHeaders 와 같은 출력인지 본다)

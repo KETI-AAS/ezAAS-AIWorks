@@ -1,7 +1,7 @@
 "use client"
 
-// 모델 묶음의 특별한 칸(카드 0225): 모델 파일(또는 참조) · 모델 자산 유형 · 파이썬 판 · 적용 과제 밑 알림.
-// 글 · 고르기 · 긴 글 · 키워드 칸(제목 · 적용 과제 · 공개 범위 · 개요 · 키워드)은 칸 목록과 field-view 가 그린다.
+// 모델 묶음의 특별한 칸(카드 0225): 모델 파일(또는 참조) · 모델 자산 유형 · 파이썬 판 · 태스크 밑 알림.
+// 글 · 고르기 · 긴 글 · 키워드 칸(제목 · 태스크 · 공개 범위 · 개요 · 키워드)은 칸 목록과 field-view 가 그린다.
 import { TaskMismatchNotice } from "@/components/register/task-mismatch-notice"
 import { ModelWeightsView } from "@/components/register/step2/custom-bundle"
 import { AssetFileField, Field, LockedBox } from "@/components/register/step2/field-parts"
@@ -140,7 +140,7 @@ export function PythonVersionView({ m }: { m: ModelView }) {
   )
 }
 
-/** 적용 과제 칸 밑: 추론 칸의 문제 종류와 엇갈리면 알리고(등록은 막지 않는다) 문제 종류 물음으로 돌아가는 단추. */
+/** 태스크 칸 밑: 추론 칸의 문제 종류와 엇갈리면 알리고(등록은 막지 않는다) 문제 종류 물음으로 돌아가는 단추. */
 export function TaskMismatchBelow({ m }: { m: ModelView }) {
   return (
     <>
