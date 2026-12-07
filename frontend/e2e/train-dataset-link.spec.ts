@@ -70,7 +70,7 @@ async function fakeEngineReads(page: Page) {
 test("이어짐: 등록 결과에 이어졌다는 줄 · 학습 데이터셋 칸에 그 데이터셋이 보인다", async ({ page }) => {
   await page.goto("/register/result/2")
   const line = page.getByTestId("register-training-dataset")
-  await expect(line).toHaveText("학습 데이터셋으로 이어짐 — 학습 1단계에서 이 데이터셋을 고를 수 있습니다.")
+  await expect(line).toHaveText("학습 데이터셋으로 이어짐 — 학습 화면의 데이터셋 칸에서 이 데이터셋을 고를 수 있습니다.")
   await expect(line).toHaveAttribute("data-state", "linked")
 
   await fakeEngineReads(page)

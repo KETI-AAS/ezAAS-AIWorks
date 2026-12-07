@@ -209,6 +209,6 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
   await goStep(page, 2)
   // 그 판으로 만든 데이터셋이 없다 — 고르기 대신 없음 글이고, 꺼진 칸 · 없음 글 · 계약 칸 어디에도 「null」 글자가 없다.
   await expect(page.getByTestId("train-dataset")).toHaveCount(0)
-  await expect(page.getByTestId("train-dataset-empty")).toHaveText("이 모델 버전으로 만든 학습 데이터가 없습니다.")
+  await expect(page.getByTestId("train-dataset-empty")).toHaveText("이 모델 버전에 맞는 학습 데이터셋이 없습니다.")
   await expect(page.getByTestId("train-workbench")).not.toContainText("null")
 })

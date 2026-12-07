@@ -26,7 +26,7 @@ describe("training_dataset 읽기", () => {
 
 describe("학습 데이터셋 한 줄", () => {
   it("이어짐", () => {
-    expect(line({ state: "linked", ai_ready_dataset_id: 1 })).toBe("학습 데이터셋으로 이어짐 — 학습 1단계에서 이 데이터셋을 고를 수 있습니다.")
+    expect(line({ state: "linked", ai_ready_dataset_id: 1 })).toBe("학습 데이터셋으로 이어짐 — 학습 화면의 데이터셋 칸에서 이 데이터셋을 고를 수 있습니다.")
   })
 
   it("열 어긋남: 데이터셋에 없는 모델 열과 모델에 없는 파일 열을 이름과 함께 낸다", () => {

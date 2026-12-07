@@ -55,7 +55,7 @@ export function trainingDatasetLine(info: TrainingDatasetInfo | null, versionId:
   if (info === null) return null
   switch (info.state) {
     case "linked":
-      return "학습 데이터셋으로 이어짐 — 학습 1단계에서 이 데이터셋을 고를 수 있습니다."
+      return "학습 데이터셋으로 이어짐 — 학습 화면의 데이터셋 칸에서 이 데이터셋을 고를 수 있습니다."
     case "column_mismatch": {
       const names = mismatchNames(info.missing, info.extra)
       return `데이터셋 열이 모델 입력 · 타깃과 다릅니다${names ? ` — 다른 칸: ${names}` : ""}. ${NOT_LINKED}`
