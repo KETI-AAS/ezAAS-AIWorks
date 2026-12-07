@@ -4,8 +4,11 @@ import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
 import { useBaseModelName } from "@/hooks/use-base-model-name"
+import { usePrepJob } from "@/hooks/use-prep-job"
 import { useTrainRegister } from "@/hooks/use-train-register"
 import type { RegError, RegisteredTrain } from "@/lib/register/client"
+import { prepJobView } from "@/lib/register/prep-job-view"
+import { readinessView } from "@/lib/register/readiness-view"
 import { deployHref, type RegisterView } from "@/lib/training/register-view"
 import { trainedName } from "@/lib/training/trained-name"
 
@@ -14,12 +17,17 @@ type RegisterState = ReturnType<typeof useTrainRegister>
 // 등록이 끝난 뒤의 줄. 준비 시작이 안 받아졌으면 다시 준비 단추가 붙는다.
 function Registered({ versionId, result, s }: { versionId: number; result: RegisteredTrain | null; s: RegisterState }) {
   const started = result !== null && result.prepare != null && !result.prepare_error
+  // 준비 잡을 끝까지 따라가 판정을 보인다(등록 결과 화면과 같은 훅 · 12-07 서버1 바퀴: 「시작했습니다」 에서 멈춰 보이던 것)
+  const { job, version, finished } = usePrepJob(started ? (result?.prepare?.job_id ?? null) : null, started ? versionId : null)
+  const view = finished ? readinessView(version) : null
+  const progress = started ? (view ? view.stateLabel : prepJobView(job, { review: version?.review ?? null }).word) : null
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2 text-sm" data-testid="train-registered">
       <p className="font-medium">
         {`등록했습니다 — 모델 버전 ${versionId}`}
         {started ? " · 추론 준비를 시작했습니다" : ""}
       </p>
+      {progress && <p className="text-muted-foreground" data-testid="train-register-readiness">{`추론 준비: ${progress}`}</p>}
       {result?.prepare_error && (
         <div className="flex flex-col gap-1" data-testid="train-register-prepare-error">
           <p className="text-destructive">준비를 시작하지 못했습니다 <span className="text-xs">({result.prepare_error.code})</span>. 등록한 모델 버전은 남아 있습니다.</p>
