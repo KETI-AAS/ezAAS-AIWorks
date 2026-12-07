@@ -80,7 +80,7 @@ describe("학습 시작이 꺼진 까닭", () => {
     expect(nl?.text).toBe("CSV 파일이 아니라 학습 데이터셋으로 잇지 않았습니다.")
     expect(nl?.go).toBe("register")
     const lf = of({ datasets: { kind: "empty", reason: "x" }, trainingDataset: { state: "link_failed" } })
-    expect(lf?.text).toContain("모델 버전 번호 7")
+    expect(lf?.text).toContain("모델 버전 번호(7)")
     expect(lf?.fix).toContain("관리자에게")
     expect(lf?.go).toBeNull()
   })

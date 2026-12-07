@@ -13,7 +13,7 @@ it("까닭을 아는 경우만 한 줄을 낸다(이어졌다고 하거나 모�
   expect(registrationReasonLine(null, 7)).toBeNull()
   expect(registrationReasonLine(undefined, 7)).toBeNull()
   expect(registrationReasonLine({ state: "linked", ai_ready_dataset_id: 1 }, 7)).toBeNull()
-  expect(registrationReasonLine({ state: "link_failed" }, 7)).toContain("모델 버전 번호 7")
+  expect(registrationReasonLine({ state: "link_failed" }, 7)).toContain("모델 버전 번호(7)")
 })
 
 it("비었을 때만 까닭 글을 바꾼다. 목록 · 읽는 중 · 막힘 · 실패는 그대로", () => {
