@@ -89,7 +89,7 @@ function IntroQuestion({ d, nav }: { d: DatasetView; nav: QuestionNav }) {
             <SelectTrigger data-reg-field="dsLicense" className="h-10 w-full rounded-lg"><SelectValue /></SelectTrigger>
             <SelectContent>{visibilityOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">누가 볼 수 있는지를 고르는 칸입니다 — 저장되지만 아직 적용되지는 않습니다.</p>
+          <p className="text-xs text-muted-foreground">누가 볼 수 있는지를 고르는 칸입니다 — 저장되고, 데이터셋 파일 내려받기에만 적용됩니다.</p>
         </Field>
       </div>
       <Field label="개요" required>

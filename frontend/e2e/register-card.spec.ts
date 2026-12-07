@@ -105,7 +105,7 @@ test("2 단계의 제목 · 공개 범위 · 개요 칸 곁에 뜻 한 줄이 �
   // 끝까지 채우고 3 단계에서 「이전」 — 끝 물음(데이터셋 소개)이 열리고, 「고치기」 로 모델 소개 · 제목 물음을 차례로 다시 연다
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
   await page.getByRole("button", { name: "이전", exact: true }).click()
-  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "저장되지만 아직 적용되지는 않습니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
+  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "저장되고, 데이터셋 파일 내려받기에만 적용됩니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
   await reopen(page, "M4")
   for (const line of ["내려받기에만 적용됩니다", "모델 상세에 그대로 보입니다"]) await expect(page.getByText(line).first()).toBeVisible()
   await reopen(page, "M3")

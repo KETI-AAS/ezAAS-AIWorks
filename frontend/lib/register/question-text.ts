@@ -102,7 +102,7 @@ export const NOTE_TEXT = {
   assetTypeHelp: "기본은 모델 패키지입니다. .zip 으로 올리는 패키지 · 어댑터 · 실행 그래프만 등록할 수 있습니다.",
   classHint: "이 데이터셋의 클래스 이름",
   datasetRead: "고른 파일",
-  datasetReadHelp: "브라우저가 아는 것만 보입니다. 열 읽기와 대조는 다음 단계에서 합니다.",
+  datasetReadHelp: "브라우저가 아는 것(이름 · 크기 · 꼴)만 보입니다. 파일 안의 열은 아직 읽지 않고, AAS · 모델과 맞대지도 않습니다.",
 } as const
 
 /** 답한 줄에 보일 값들. 화면이 값에서 만들어 넘긴다. */
