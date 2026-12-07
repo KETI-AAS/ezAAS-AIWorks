@@ -94,7 +94,12 @@ export type CatalogDataset = {
   attribution: string | null
   contact: Record<string, string>
 }
+/** 데이터셋의 대표 판에 올라온 파일(0234). uploaded_by 는 처음 올린 사용자. */
+export type CatalogStoredFile = { name: string; size_bytes: number | null; format: string; uri: string | null; uploaded_at: string | null; uploaded_by: string | null }
 export type CatalogDatasetVersion = {
+  file_name?: string
+  file_size_bytes?: number
+  file_rows?: number
   aid_version_id: number
   version: string
   created_at: string | null
@@ -104,7 +109,16 @@ export type CatalogDatasetVersion = {
 // visibility: 이 데이터셋에 묶인 등록 중 처음으로 데이터셋 글을 저장한 등록의 공개 범위(표시만 · 아무것도 막지 않는다). 저장한 적이 없으면 null.
 export type CatalogDatasetDetail = CatalogDataset &
   // file_summary: 올린 데이터셋 파일에서 읽은 값(0234). 없거나 옛 응답이면 칸이 없다
-  CatalogEnvironment & { versions: CatalogDatasetVersion[]; pairs: CatalogPairLine[]; visibility: Visibility | null; file_summary?: DatasetSummary }
+  CatalogEnvironment & {
+    versions: CatalogDatasetVersion[]
+    pairs: CatalogPairLine[]
+    visibility: Visibility | null
+    file_summary?: DatasetSummary
+    // 아래 셋도 값이 있을 때만 칸이 생긴다: 올라온 파일 · AAS 의 수집 조건(글 값만) · AAS 에 적힌 저장 위치
+    stored_file?: CatalogStoredFile
+    boundary?: Record<string, string>
+    aas_storage?: string
+  }
 
 export type CatalogPairDetail = CatalogPairLine &
   CatalogEnvironment & {

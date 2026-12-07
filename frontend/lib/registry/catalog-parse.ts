@@ -136,7 +136,26 @@ function datasetVersion(v: unknown): CatalogDatasetVersion | null {
   const r = rec(v)
   const id = int(r?.aid_version_id)
   if (!r || id === null || str(r.version) === null) return null
-  return { aid_version_id: id, version: r.version as string, created_at: str(r.created_at), records: int(r.records), columns: int(r.columns) }
+  const [name, size, rowCount] = [str(r.file_name), int(r.file_size_bytes), int(r.file_rows)]
+  return {
+    aid_version_id: id, version: r.version as string, created_at: str(r.created_at), records: int(r.records), columns: int(r.columns),
+    ...(name !== null ? { file_name: name } : {}), ...(size !== null ? { file_size_bytes: size } : {}), ...(rowCount !== null ? { file_rows: rowCount } : {}),
+  }
+}
+
+/** 값이 있을 때만 생기는 칸들: 올라온 파일 · 수집 조건 · AAS 저장 위치. */
+function datasetExtras(r: Record<string, unknown>) {
+  const f = rec(r.stored_file)
+  const name = str(f?.name)
+  const boundary = Object.entries(rec(r.boundary) ?? {}).filter((e): e is [string, string] => typeof e[1] === "string")
+  const aasStorage = str(r.aas_storage)
+  return {
+    ...(f && name !== null
+      ? { stored_file: { name, size_bytes: int(f.size_bytes), format: str(f.format) ?? "other", uri: str(f.uri), uploaded_at: str(f.uploaded_at), uploaded_by: str(f.uploaded_by) } }
+      : {}),
+    ...(boundary.length ? { boundary: Object.fromEntries(boundary) } : {}),
+    ...(aasStorage !== null ? { aas_storage: aasStorage } : {}),
+  }
 }
 
 export function parseDatasetDetail(v: unknown): CatalogDatasetDetail | null {
@@ -148,7 +167,7 @@ export function parseDatasetDetail(v: unknown): CatalogDatasetDetail | null {
   if (versions.includes(null) || pairs.includes(null)) return null
   const visibility = r.visibility === "public" || r.visibility === "private" ? r.visibility : null
   const summary = parseSummary(r.dataset_file)
-  return { ...base, ...env(r), visibility, versions: versions as CatalogDatasetVersion[], pairs: pairs as CatalogPairLine[], ...(summary ? { file_summary: summary } : {}) }
+  return { ...base, ...env(r), visibility, versions: versions as CatalogDatasetVersion[], pairs: pairs as CatalogPairLine[], ...(summary ? { file_summary: summary } : {}), ...datasetExtras(r) }
 }
 
 export function parsePairDetail(v: unknown): CatalogPairDetail | null {

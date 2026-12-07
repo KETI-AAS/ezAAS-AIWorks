@@ -270,13 +270,32 @@ def datasets_body(rows: list[dict]) -> dict[str, Any]:
 
 def _dataset_version_brief(v: dict) -> dict[str, Any]:
     size = _dict(v["size_information"])
+    read = _dict(_dict(_dict(v.get("metadata")).get("_registry")).get("dataset_file"))
     return {"aid_version_id": v["aid_version_id"], "version": v["version"], "created_at": _iso(v["created_at"]),
-            "records": _int(size.get("NumberOfRecords", size.get("rows"))), "columns": _int(size.get("NumberOfColumns"))}
+            "records": _int(size.get("NumberOfRecords", size.get("rows"))), "columns": _int(size.get("NumberOfColumns")),
+            "file_name": v.get("file_name"), "file_size_bytes": _int(v.get("file_size_bytes")), "file_rows": _int(read.get("rows"))}
+
+
+def _texts(value: Any) -> dict[str, str]:
+    """값이 글인 칸만(빈 글 제외)."""
+    return {k: v for k, v in _dict(value).items() if isinstance(v, str) and v.strip()}
+
+
+def _stored_file(row: dict | None) -> dict[str, Any] | None:
+    if not row:
+        return None
+    return {"name": row["file_name"], "size_bytes": _int(row["size_bytes"]), "format": row["object_type"] or "other",
+            "uri": row["uri"] or None, "uploaded_at": _iso(row["created_at"]), "uploaded_by": row["uploaded_by"]}
 
 
 def dataset_body(raw: dict, limit: int) -> dict[str, Any]:
     summary = raw.get("dataset_file")  # 올린 파일에서 읽은 값(0234). 없으면 칸 자체를 싣지 않는다. AAS 값(records · columns)은 그대로다
+    meta = _dict(raw["dataset"].get("metadata"))
+    aas_storage = _dict(meta.get("_registry")).get("aas_storage")
     return {**dataset_item(raw["dataset"]), "visibility": dataset_card_visibility(raw.get("dataset_card")),
+            "stored_file": _stored_file(raw.get("stored_file")),  # 우리 저장소에 올라온 파일(0234)
+            "boundary": _texts(raw["dataset"].get("boundary_conditions")),
+            "aas_storage": aas_storage.strip() or None if isinstance(aas_storage, str) else None,
             **({"dataset_file": summary} if isinstance(summary, dict) else {}),
             "versions": [_dataset_version_brief(v) for v in raw["versions"]],
             "pairs": [pair_item(p) for p in raw["pairs"]], **aas_fields(raw["aas_json"], limit)}

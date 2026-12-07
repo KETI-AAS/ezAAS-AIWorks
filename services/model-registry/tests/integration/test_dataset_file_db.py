@@ -3,7 +3,7 @@ import pytest
 
 from app.db import DatasetFileRef, ObjectRef
 from app.db_dataset_file import find_dataset_object, upsert_dataset_object
-from tests.integration.test_db import _dataset, _register
+from tests.integration.test_db import COLUMNS, _dataset, _register
 
 pytestmark = pytest.mark.pg
 
@@ -144,3 +144,19 @@ def test_데이터셋_상세는_묶인_등록의_파일_요약을_읽고_요약_
     conn.execute("UPDATE model_version SET details = jsonb_set(details, '{_registry,dataset_file}', '{\"rows\": 3}'::jsonb)"
                  " WHERE ai_model_version_id = %s", (with_file.ai_model_version_id,))
     assert get_dataset(db_url, with_file.ai_dataset_id)["dataset_file"] == {"rows": 3}
+
+
+def test_새_데이터셋_판은_파일_요약을_갖고_같은_파일을_다시_등록해도_판은_늘지_않는다(db_url, conn, actor_id, monkeypatch):
+    from app.db_catalog import get_dataset
+    f = _file(db_url, actor_id, "e")
+    monkeypatch.setitem(COLUMNS, "details", {"_registry": {"dataset_file": {"rows": 3}}})
+    first = _register(db_url, actor_id, version_label="1.0", dataset=_dataset(), dataset_file=f)
+    assert conn.execute("SELECT metadata -> '_registry' -> 'dataset_file' FROM dataset_version").fetchone()[0] == {"rows": 3}
+    again = _register(db_url, actor_id, version_label="2.0", dataset=_dataset(), dataset_file=f)
+    assert (again.aid_version_id, again.dataset_reused) == (first.aid_version_id, True)
+    got = get_dataset(db_url, first.ai_dataset_id)
+    assert got["dataset_file"] == {"rows": 3}
+    stored = got["stored_file"]
+    assert (stored["file_name"], stored["size_bytes"], stored["object_type"], stored["uri"]) == ("e.csv", 10, "csv", f"s3://aas-datasets/{f.key}")
+    assert stored["uploaded_by"] and stored["created_at"]
+    assert (got["versions"][0]["file_name"], got["versions"][0]["file_size_bytes"]) == ("e.csv", 10)

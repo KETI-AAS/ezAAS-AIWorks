@@ -133,16 +133,20 @@ def _optional_json(value: dict | None) -> Jsonb | None:
 LABEL_KEY = "aas_version_label"  # metadata._registry 안: 판 이름이 부딪혀 바뀌었을 때만 AAS 가 준 원래 이름을 둔다
 
 
-def metadata_matches(stored: dict, incoming: dict) -> bool:
-    """저장된 판 metadata 가 이번 metadata 와 같은가. 학습 계약 열쇠와 `_registry.aas_version_label` 은 견주지 않는다.
+FILE_KEY = "dataset_file"  # metadata._registry 안: 이 판의 파일에서 읽은 요약(0234). AAS 가 준 값이 아니다
+_ADDED_KEYS = (LABEL_KEY, FILE_KEY)  # 저장할 때 우리가 더한 열쇠 — 판 견줌에서 뺀다
 
-    이름이 바뀐 판은 `_registry` 에 원래 이름만 더 갖는다. 그것을 빼서 `_registry` 가 비면(이번 값에 `_registry` 가
+
+def metadata_matches(stored: dict, incoming: dict) -> bool:
+    """저장된 판 metadata 가 이번 metadata 와 같은가. 학습 계약 열쇠와 우리가 더한 `_registry` 열쇠(_ADDED_KEYS)는 견주지 않는다.
+
+    우리가 열쇠를 더한 판은 `_registry` 에 그것만 더 갖는다. 그것을 빼서 `_registry` 가 비면(이번 값에 `_registry` 가
     없을 때) `_registry` 째로 뺀다. 이름이 안 바뀐 옛 행은 그대로 견준다.
     """
     cmp = {k: v for k, v in stored.items() if k != CONTRACT_KEY}
     reg = cmp.get("_registry")
-    if isinstance(reg, dict) and LABEL_KEY in reg:
-        reg = {k: v for k, v in reg.items() if k != LABEL_KEY}
+    if isinstance(reg, dict) and any(k in reg for k in _ADDED_KEYS):
+        reg = {k: v for k, v in reg.items() if k not in _ADDED_KEYS}
         if reg or "_registry" in incoming:
             cmp["_registry"] = reg
         else:
@@ -166,7 +170,8 @@ def _free_label(taken: set[str], wanted: str) -> str:
 
 
 def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows,
-                   dataset_file: DatasetFileRef | None = None) -> tuple[int, int, bool, str]:
+                   dataset_file: DatasetFileRef | None = None,
+                   file_summary: dict | None = None) -> tuple[int, int, bool, str]:
     """(ai_dataset_id, aid_version_id, 판을 다시 썼는가, 실제 판 이름). 데이터셋은 URI 로 찾고 없으면 만든다.
 
     같은 해시에 다섯 jsonb 칸(labeled · size_information · metadata · contact_information · boundary_conditions)이
@@ -176,6 +181,7 @@ def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows,
     판 이름은 AAS 가 준 그대로다. 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` 을 붙이고,
     원래 이름은 metadata._registry.aas_version_label 에 둔다.
     새 판의 storage 는 파일이 있으면 s3://<버킷>/<열쇠> 와 storage_object_id, 없으면 빈 값 · NULL 이다.
+    file_summary(파일에서 읽은 요약 · 0234)는 새 판의 metadata._registry.dataset_file 에만 적는다 — 다시 쓰는 판은 고치지 않는다.
     """
     # FOR UPDATE: 같은 데이터셋 등록을 줄 세운다. 판 이름 유일 조건이 있어서, 같은 이름을 동시에 등록하면 둘 다 같은 이름을 골라 부딪힌다
     row = conn.execute(
@@ -216,6 +222,9 @@ def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows,
         if version != rows.version:  # 이름이 바뀐 판만 원래 이름을 남긴다
             reg = metadata.get("_registry")
             metadata = {**metadata, "_registry": {**(reg if isinstance(reg, dict) else {}), LABEL_KEY: rows.version}}
+        if dataset_file and file_summary:
+            reg = metadata.get("_registry")
+            metadata = {**metadata, "_registry": {**(reg if isinstance(reg, dict) else {}), FILE_KEY: file_summary}}
         storage = f"s3://{dataset_file.bucket}/{dataset_file.key}" if dataset_file else ""
         version_id, reused = conn.execute(
             "INSERT INTO dataset_version (aid_id, version, storage, storage_object_id, content_hash, labeled,"
@@ -286,7 +295,8 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
     if dataset is None:
         dataset_id, aid_version_id, reused, label = _undecided_dataset_id(conn), None, None, None
     else:
-        dataset_id, aid_version_id, reused, label = _write_dataset(conn, actor_id, dataset, dataset_file)
+        found = (columns.get("details") or {}).get("_registry") or {}  # 등록이 모델 판에 적는 파일 요약을 데이터셋 판에도
+        dataset_id, aid_version_id, reused, label = _write_dataset(conn, actor_id, dataset, dataset_file, found.get(FILE_KEY))
         _pin_dataset_version(conn, version_id, aid_version_id)
     composition_id, instance_id = _insert_pair(
         conn, actor_id, model_id, dataset_id, aas_identifier, aas_version_label, aas_json

@@ -47,13 +47,13 @@ async function RegisteredDatasetPage({ datasetId }: { datasetId: number }) {
   return (
     <>
       <RealRowNote>
-        등록된 값입니다. 등록되지 않은 항목은 「—」으로 표시합니다.
+        등록된 값입니다. 값이 없는 항목은 보이지 않습니다.
         {all.kind !== "ok" ? " 이 데이터셋을 사용하는 모델 목록을 불러오지 못했습니다." : ""}
       </RealRowNote>
       <DatasetDetail
         dataset={dataset}
         visibility={d.visibility}
-        fileSummary={d.file_summary}
+        record={d}
         linkedModels={linked}
         aas={env ? { env, versionLabel: d.pairs.find((p) => p.aas_version_label)?.aas_version_label ?? null } : null}
       />

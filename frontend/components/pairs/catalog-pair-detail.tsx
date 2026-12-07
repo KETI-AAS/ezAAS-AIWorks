@@ -18,6 +18,7 @@ import {
 import Image from "next/image"
 import Link from "next/link"
 
+import { DatasetSummaryBlock } from "@/components/register/step2/dataset-summary-block"
 import { ModelFiles } from "@/components/model/model-files"
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
@@ -36,6 +37,7 @@ import { readinessLabel } from "@/lib/inference/readiness-label"
 import { taskWord } from "@/lib/register/code-words"
 import { VISIBILITY_WORDS } from "@/lib/register/model-card"
 import { versionFilesAt } from "@/lib/registry/catalog-adapter"
+import { SOURCE_WORDS } from "@/lib/register/field-names"
 import { datasetEntryId } from "@/lib/registry/catalog-ids"
 import type { CatalogPairDetail } from "@/lib/registry/catalog-types"
 import { datasetNameText } from "@/lib/registry/dataset-name"
@@ -218,6 +220,12 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
               <InfoRow label="파일 형식" value={pair.dataset.storage.fileType} />
               <InfoRow label="버전" value={dash(dataset?.version?.version)} />
               <InfoRow label="출처" value={<span className="break-all">{dash(dataset?.source)}</span>} />
+              {dataset?.file_summary && (
+                <div className="mt-3 flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">{SOURCE_WORDS.datasetFile}</span>
+                  <DatasetSummaryBlock summary={dataset.file_summary} />
+                </div>
+              )}
             </CardContent>
           </Card>
 

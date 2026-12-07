@@ -8,6 +8,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from app import dataset_summary, dataset_summary_xlsx
+from app.db import metadata_matches
 from app.catalog_view import dataset_body
 from app.dataset_summary import summarize
 from tests.test_catalog import _dataset
@@ -154,3 +155,9 @@ def test_parquet_은_바닥글에서_행_열_꼴을_읽는다(tmp_path):
     assert (got["status"], got["rows"], got["columns"]) == ("read", 3, 4)
     assert got["column_names"] == ["id", "값", "이름", "ok"]
     assert got["column_types"] == ["integer", "number", "text", "boolean"]
+
+
+def test_판_견줌은_우리가_더한_요약_열쇠를_빼고_본다():
+    incoming = {"Name": "n"}
+    assert metadata_matches({"Name": "n", "_registry": {"dataset_file": {"rows": 3}}}, incoming)
+    assert not metadata_matches({"Name": "다름", "_registry": {"dataset_file": {"rows": 3}}}, incoming)

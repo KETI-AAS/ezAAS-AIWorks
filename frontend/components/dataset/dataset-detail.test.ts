@@ -15,7 +15,7 @@ const body = (over: Record<string, unknown>) => ({
 })
 const render = (over: Record<string, unknown>) => {
   const d = parseDatasetDetail(body(over))!
-  return { d, html: renderToStaticMarkup(createElement(DatasetDetail, { dataset: toDataset(d), visibility: d.visibility, linkedModels: [], aas: null })) }
+  return { d, html: renderToStaticMarkup(createElement(DatasetDetail, { dataset: toDataset(d), visibility: d.visibility, linkedModels: [], aas: null, record: d })) }
 }
 
 describe("데이터셋 상세: 공개 범위", () => {
