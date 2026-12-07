@@ -102,11 +102,11 @@ describe("2 단계 두 칸의 처음 모양", () => {
 })
 
 describe("등록 문: 학습 데이터셋 파일 필수(0221)", () => {
-  it("파일 이름이 null · 빈 글 · 공백이면 막고 까닭을 말하며, 이름이 있거나 칸을 넘기지 않은(undefined) 옛 부름은 막지 않는다", () => {
+  // 0224 가 datasetFileName 을 필수 형(string | null)으로 좁혀, 칸을 넘기지 않은(undefined) 옛 부름은 타입에서 막힌다
+  it("파일 이름이 null · 빈 글 · 공백이면 막고 까닭을 말하며, 이름이 있으면 막지 않는다", () => {
     expect(DATASET_FILE_REASON).toBe("학습 데이터셋 파일을 올려야 등록할 수 있습니다.")
     for (const none of [null, "", "  "]) expect(registerGate({ ...ok, datasetFileName: none })).toEqual({ ok: false, reason: DATASET_FILE_REASON })
     expect(registerGate({ ...ok, datasetFileName: "진동.csv" })).toEqual({ ok: true })
-    expect(registerGate({ ...ok, datasetFileName: undefined })).toEqual({ ok: true })
     expect(registerGate(ok)).toEqual({ ok: true })
   })
 })
