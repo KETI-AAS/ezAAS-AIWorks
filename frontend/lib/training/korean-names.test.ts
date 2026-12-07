@@ -46,10 +46,10 @@ describe("한글 이름표", () => {
   })
 
   it("설계 표의 이름과 좋은 쪽이 그대로다", () => {
-    expect(paramName("catboost", "iterations")).toEqual({ label: "반복 횟수", hint: "나무를 몇 번 쌓을지" })
-    expect(paramName("xgboost", "n_estimators").label).toBe("나무 개수")
-    expect(paramName("lightgbm", "num_leaves").label).toBe("잎 수")
-    expect(paramName("random_forest", "min_samples_leaf").label).toBe("잎 하나 최소 줄 수")
+    expect(paramName("catboost", "iterations")).toEqual({ label: "반복 횟수 (Iterations)", hint: "트리를 몇 번 쌓을지" })
+    expect(paramName("xgboost", "n_estimators").label).toBe("트리 개수 (Estimators)")
+    expect(paramName("lightgbm", "num_leaves").label).toBe("리프 수 (num_leaves)")
+    expect(paramName("random_forest", "min_samples_leaf").label).toBe("리프 최소 샘플 수 (min_samples_leaf)")
     expect(ENGINE_METRICS.map((n) => metricName(n).label)).toEqual([
       "정확도", "균형 점수", "구분력 점수", "분류별 균형 점수 평균", "평균 제곱근 오차", "평균 절대 오차", "결정 계수",
     ])
@@ -67,7 +67,7 @@ describe("한글 이름표", () => {
     expect(LATIN.test(problemName("graph") + splitMethodName("grouped"))).toBe(false)
   })
 
-  it("모든 이름 · 설명 · 문제 종류 · 나눔 · 단계 이름에 라틴 글자가 없다", () => {
+  it("모든 이름 · 설명 · 문제 종류 · 나눔 · 단계 이름에 라틴 글자는 설정 이름의 괄호 안 영어 병기(와 L2)뿐이다", () => {
     const texts: string[] = []
     for (const table of Object.values(PARAM_NAME_TABLE)) for (const h of Object.values(table)) texts.push(h.label, h.hint)
     for (const m of Object.values(METRIC_NAME_TABLE)) texts.push(m.label, m.hint, m.better)
@@ -76,7 +76,10 @@ describe("한글 이름표", () => {
     for (const s of ["random", "time_based"]) texts.push(splitMethodName(s))
     texts.push(...TRAINING_STEP_NAMES)
     expect(texts.length).toBeGreaterThan(50)
-    expect(texts.filter((t) => LATIN.test(t))).toEqual([])
+    // 괄호 안 영어 병기(사람 12-07)와 규제 이름 L2 만 빼고 본다. 병기 없는 영어는 그대로 걸린다.
+    const bare = (t: string) => t.replace(/\([A-Za-z][A-Za-z0-9_ -]*\)/g, "").replace(/\bL2\b/g, "")
+    expect(texts.filter((t) => LATIN.test(bare(t)))).toEqual([])
+    for (const table of Object.values(PARAM_NAME_TABLE)) for (const h of Object.values(table)) expect(h.label).toMatch(/^[^(]*[가-힣][^(]* \([A-Za-z][A-Za-z0-9_]*\)$/)
     expect(texts.filter((t) => t.trim() === "")).toEqual([])
   })
 

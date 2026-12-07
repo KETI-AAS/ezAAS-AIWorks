@@ -69,12 +69,12 @@ const MISSING = "정보 없음"
 export function ModelContract({ state }: { state: TrainContractState }) {
   return (
     <section className="rounded-lg border border-border p-3 text-sm" data-testid="train-model-contract">
-      <h3 className="font-medium">고른 모델의 학습 정보</h3>
-      {state.kind === "idle" && <p className="text-muted-foreground">모델을 고르면 학습에 필요한 정보를 불러옵니다.</p>}
+      <h3 className="font-medium">학습 스키마 (Training schema)</h3>
+      {state.kind === "idle" && <p className="text-muted-foreground">모델을 고르면 그 모델의 학습 스키마를 불러옵니다.</p>}
       {state.kind === "loading" && <p className="text-muted-foreground">불러오는 중</p>}
       {state.kind === "fail" && (
         <p className="text-destructive" data-testid="train-contract-error">
-          학습 정보를 불러오지 못했습니다. {state.message}
+          학습 스키마를 불러오지 못했습니다. {state.message}
           {state.code && <> ({state.code})</>}
         </p>
       )}
@@ -108,15 +108,15 @@ function ContractBody({ view }: { view: TrainContractView }) {
         알고리즘: <span data-testid="train-contract-algorithm">{c.algorithm === null ? MISSING : algorithmName(c.algorithm)}</span>
       </p>
       <p>
-        문제 종류: <span data-testid="train-contract-problem-type">{c.problemType === null ? MISSING : problemName(c.problemType)}</span>
+        문제 유형: <span data-testid="train-contract-problem-type">{c.problemType === null ? MISSING : problemName(c.problemType)}</span>
       </p>
       <p>
-        정답 열: <span data-testid="train-contract-target">{c.target ?? MISSING}</span>
+        타깃 열: <span data-testid="train-contract-target">{c.target ?? MISSING}</span>
       </p>
       <p>
         라벨: <span data-testid="train-contract-labels">{c.labels === null ? MISSING : c.labels.join(" · ")}</span>
       </p>
-      <p>입력 열 {c.features.length}개</p>
+      <p>피처 열 {c.features.length}개</p>
       <ol className="list-decimal pl-5">
         {c.features.map((f) => (
           <li key={f.order} data-testid="train-contract-feature" data-order={f.order}>

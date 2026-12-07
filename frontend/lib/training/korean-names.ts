@@ -1,4 +1,4 @@
-// 엔진의 영어 이름 → 화면 한글 이름 · 한 줄 설명. 순수 모듈. 화면에는 영어 이름을 내지 않는다.
+// 엔진의 영어 이름 → 화면 이름 · 한 줄 설명. 순수 모듈. 설정 이름은 「한국어 기술 용어 (English)」 이고 영어는 괄호 안에만 낸다(사람 12-07).
 // 출처(엔진 D:\AAS-DeployEngine\repository 커밋 48ded4c):
 //   매개변수 15칸 — src/aas_engine/training/algorithms.py 36-71
 //   지표 일곱 · 나눔 방식 둘 — src/aas_engine/training/validation.py 29-47
@@ -11,34 +11,34 @@ export const UNKNOWN_PARAM: NameHint = { label: "이름표 없는 설정", hint:
 export const UNKNOWN_METRIC: MetricName = { label: "이름표 없는 지표", better: "높을수록", hint: "엔진에 새로 생긴 지표입니다." }
 
 const DEPTH = "깊을수록 복잡한 규칙을 배움"
-const RATE = "작을수록 천천히 · 꼼꼼히"
-const TREES = "나무를 몇 그루 만들지"
+const RATE = "작을수록 천천히 · 꼼꼼히 배움"
+const TREES = "트리를 몇 개 만들지"
 const LEAF_MIN = "클수록 드문 경우에 덜 끌려감"
 
 // 학습 방법 → 엔진 칸 이름 → 화면 이름 · 곁에 둘 한 줄.
 export const PARAM_NAME_TABLE: Record<string, Record<string, NameHint>> = {
   catboost: {
-    iterations: { label: "반복 횟수", hint: "나무를 몇 번 쌓을지" },
-    depth: { label: "나무 깊이", hint: DEPTH },
-    learning_rate: { label: "배우는 폭", hint: RATE },
-    l2_leaf_reg: { label: "누르는 세기", hint: "클수록 학습 데이터에만 맞는 것을 막음" },
+    iterations: { label: "반복 횟수 (Iterations)", hint: "트리를 몇 번 쌓을지" },
+    depth: { label: "트리 깊이 (depth)", hint: DEPTH },
+    learning_rate: { label: "학습률 (learning_rate)", hint: RATE },
+    l2_leaf_reg: { label: "L2 정규화 (l2_leaf_reg)", hint: "클수록 과적합을 막음" },
   },
   xgboost: {
-    n_estimators: { label: "나무 개수", hint: TREES },
-    max_depth: { label: "나무 깊이", hint: DEPTH },
-    learning_rate: { label: "배우는 폭", hint: RATE },
-    subsample: { label: "줄 뽑는 비율", hint: "나무마다 쓰는 줄의 몫" },
+    n_estimators: { label: "트리 개수 (Estimators)", hint: TREES },
+    max_depth: { label: "트리 깊이 (max_depth)", hint: DEPTH },
+    learning_rate: { label: "학습률 (learning_rate)", hint: RATE },
+    subsample: { label: "행 샘플링 비율 (subsample)", hint: "트리마다 쓰는 행의 비율" },
   },
   lightgbm: {
-    n_estimators: { label: "나무 개수", hint: TREES },
-    num_leaves: { label: "잎 수", hint: "나무 하나가 가르는 끝 칸 수" },
-    learning_rate: { label: "배우는 폭", hint: RATE },
-    min_child_samples: { label: "잎 하나 최소 줄 수", hint: LEAF_MIN },
+    n_estimators: { label: "트리 개수 (Estimators)", hint: TREES },
+    num_leaves: { label: "리프 수 (num_leaves)", hint: "트리 하나가 가르는 끝 칸 수" },
+    learning_rate: { label: "학습률 (learning_rate)", hint: RATE },
+    min_child_samples: { label: "리프 최소 샘플 수 (min_child_samples)", hint: LEAF_MIN },
   },
   random_forest: {
-    n_estimators: { label: "나무 개수", hint: TREES },
-    max_depth: { label: "나무 깊이", hint: DEPTH },
-    min_samples_leaf: { label: "잎 하나 최소 줄 수", hint: LEAF_MIN },
+    n_estimators: { label: "트리 개수 (Estimators)", hint: TREES },
+    max_depth: { label: "트리 깊이 (max_depth)", hint: DEPTH },
+    min_samples_leaf: { label: "리프 최소 샘플 수 (min_samples_leaf)", hint: LEAF_MIN },
   },
 }
 

@@ -19,18 +19,18 @@ function RatioCell({ label, value, testid }: { label: string; value: number; tes
   )
 }
 
-// ② 데이터 분할: 학습 | 검증 | 시험 막대. 손잡이 둘이 경계 둘이다(셋의 합은 늘 100 %).
+// ② 데이터 분할: 학습 | 검증 | 테스트 막대. 손잡이 둘이 경계 둘이다(셋의 합은 늘 100 %).
 export function RunSplit({ form, set, errors, disabled }: RunFormProps) {
   const [a, b] = toHandles(form)
   const move = (na: number, nb: number) => set(fromHandles(na, nb))
   const missing = validMissing(form)
   return (
     <div className="border-b border-border px-5 py-5" data-testid="train-split">
-      <SectionHead num="2" title="데이터 분할" hint="학습 · 검증 · 시험에 쓸 몫을 나눕니다. 손잡이 둘을 끌어 맞춥니다." />
+      <SectionHead num="2" title="데이터 분할 (Split)" hint="학습 · 검증 · 테스트에 쓸 비율을 나눕니다. 손잡이 둘을 끌어 맞춥니다." />
       <div className="grid grid-cols-3 gap-3">
-        <RatioCell label="학습" value={a} testid="train-ratio-train" />
-        <RatioCell label="검증" value={b - a} testid="train-ratio-valid" />
-        <RatioCell label="시험" value={100 - b} testid="train-ratio-test" />
+        <RatioCell label="학습 (Train)" value={a} testid="train-ratio-train" />
+        <RatioCell label="검증 (Validation)" value={b - a} testid="train-ratio-valid" />
+        <RatioCell label="테스트 (Test)" value={100 - b} testid="train-ratio-test" />
       </div>
       <div className="mt-4 flex h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
         <div className="bg-primary transition-[width]" style={{ width: `${a}%` }} />
@@ -43,14 +43,15 @@ export function RunSplit({ form, set, errors, disabled }: RunFormProps) {
           <input type="range" min={5} max={95} step={5} value={a} disabled={disabled} aria-label="학습과 검증 사이 손잡이" onChange={(e) => move(Number(e.target.value), Math.max(b, Number(e.target.value)))} className="h-2 w-full cursor-pointer accent-primary disabled:cursor-not-allowed" data-testid="train-handle-a" />
         </label>
         <label className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="w-28 shrink-0">검증 | 시험 경계</span>
-          <input type="range" min={5} max={95} step={5} value={b} disabled={disabled} aria-label="검증과 시험 사이 손잡이" onChange={(e) => move(a, Number(e.target.value))} className="h-2 w-full cursor-pointer accent-primary disabled:cursor-not-allowed" data-testid="train-handle-b" />
+          <span className="w-28 shrink-0">검증 | 테스트 경계</span>
+          <input type="range" min={5} max={95} step={5} value={b} disabled={disabled} aria-label="검증과 테스트 사이 손잡이" onChange={(e) => move(a, Number(e.target.value))} className="h-2 w-full cursor-pointer accent-primary disabled:cursor-not-allowed" data-testid="train-handle-b" />
         </label>
       </div>
-      <p className="mt-3 text-xs leading-5 text-muted-foreground">학습 몫은 모델이 배우는 줄, 검증 몫은 합격 기준을 재는 줄, 시험 몫은 끝난 뒤 성능을 재는 줄입니다.</p>
+      <p className="mt-3 text-xs leading-5 text-muted-foreground">학습 행은 모델이 배우는 데 쓰고, 검증 행은 합격 임계값을 재며, 테스트 행은 7단계 결과 숫자가 됩니다.</p>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground" data-testid="train-split-default">기본 학습 70 · 검증 10 · 테스트 20 · 무작위 — 고르지 않아도 됩니다.</p>
       {missing && (
         <p className="mt-2 text-xs text-destructive" role="alert" data-testid="train-valid-missing">
-          합격 문턱을 적으면 검증 몫이 0 보다 커야 합니다.
+          합격 임계값을 적으면 검증 비율이 0 보다 커야 합니다.
         </p>
       )}
       {RATIO_KEYS.map((k) =>

@@ -78,19 +78,19 @@ it("막는 꼴마다 칸 이름이 붙은 문구를 낸다", () => {
   expect(Object.keys(by).sort()).toEqual(["metric", "ratio_sum", "threshold", "time_column"])
   expect(by.ratio_sum).toContain("합은 1")
   expect(by.time_column).toContain("시간 열")
-  expect(by.metric).toContain("지표")
-  expect(by.threshold).toContain("문턱")
+  expect(by.metric).toContain("평가 지표")
+  expect(by.threshold).toContain("합격 임계값")
   // 엔진이 지표 목록을 안 주면 문턱 켬은 막힌다.
   const unknown = buildTrainRunBody(FORM, LOCKED, null)
   expect(unknown.ok).toBe(false)
-  if (!unknown.ok) expect(unknown.errors).toEqual([{ field: "metric", message: "지표 목록을 불러오지 못해 문턱을 적을 수 없습니다." }])
+  if (!unknown.ok) expect(unknown.errors).toEqual([{ field: "metric", message: "평가 지표 목록을 불러오지 못해 합격 임계값을 적을 수 없습니다." }])
 })
 
 it("계약이 없거나 학습할 수 없는 판이면 본문이 없다", () => {
   const r = buildTrainRunBody(FORM, null, METRICS)
   expect(r).toEqual({
     ok: false,
-    errors: [{ field: "contract", message: "고른 모델 버전의 학습 정보를 불러오지 못했거나 학습할 수 없는 버전입니다." }],
+    errors: [{ field: "contract", message: "고른 모델 버전의 학습 스키마를 불러오지 못했거나 학습할 수 없는 버전입니다." }],
   })
   expect("body" in r).toBe(false)
 })

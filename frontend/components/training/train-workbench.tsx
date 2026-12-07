@@ -225,10 +225,10 @@ function RunUnavailable({ algos, blocked, onBack }: { algos: ReturnType<typeof u
   const failMessage = algos.kind === "fail" ? algos.message : null
   return (
     <>
-      {loading && <p className="text-sm text-muted-foreground">학습 방법 목록을 불러오는 중</p>}
+      {loading && <p className="text-sm text-muted-foreground">알고리즘 목록을 불러오는 중</p>}
       {failMessage !== null && (
         <p className="text-sm text-destructive" data-testid="train-algorithms-error">
-          학습 방법 목록을 불러오지 못했습니다. {failMessage}
+          알고리즘 목록을 불러오지 못했습니다. {failMessage}
         </p>
       )}
       {blocked && (

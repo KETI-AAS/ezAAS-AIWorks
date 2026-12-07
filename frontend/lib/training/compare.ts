@@ -18,7 +18,7 @@ export function pickPrevious(current: { jobId: number; versionId: number }, jobs
   return best
 }
 
-export type SameConditions = { ok: true } | { ok: false; reason: "데이터가 다릅니다" | "나눔이 다릅니다" }
+export type SameConditions = { ok: true } | { ok: false; reason: "데이터가 다릅니다" | "데이터 분할이 다릅니다" }
 
 const isRecord = (v: unknown): v is ReportRecord => typeof v === "object" && v !== null && !Array.isArray(v)
 
@@ -42,7 +42,7 @@ const SPLIT_KEYS = ["split_method", "time_column", "train_ratio", "valid_ratio",
 export function sameConditions(prev: TrainRunReport, cur: TrainRunReport): SameConditions {
   if (!same(prev.run.ai_ready_dataset_id, cur.run.ai_ready_dataset_id)) return { ok: false, reason: "데이터가 다릅니다" }
   const splitSame = SPLIT_KEYS.every((k) => same(prev.recipe[k], cur.recipe[k]))
-  if (!splitSame || seedOf(prev) !== seedOf(cur)) return { ok: false, reason: "나눔이 다릅니다" }
+  if (!splitSame || seedOf(prev) !== seedOf(cur)) return { ok: false, reason: "데이터 분할이 다릅니다" }
   return { ok: true }
 }
 

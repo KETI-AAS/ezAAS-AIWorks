@@ -3,7 +3,7 @@ import { countLabel, countUnit, type Intensity } from "./intensity"
 import { toNumber } from "./params"
 import type { TrainForm } from "./request-body"
 
-// 문턱이 적혀 있는데 검증 몫이 0 이하이면 엔진이 거절한다(검증 몫이 있어야 합격 기준을 잰다).
+// 합격 임계값이 적혀 있는데 검증 비율이 0 이하이면 엔진이 거절한다(검증 행이 있어야 임계값을 잰다).
 export function validMissing(form: TrainForm): boolean {
   if (form.threshold.trim() === "") return false
   const valid = toNumber(form.ratioValid)
@@ -19,7 +19,7 @@ const percent = (text: string): string => {
 export function summaryLines(form: TrainForm, mode: Intensity, algorithm: string, countName: string): string[] {
   const count = form.params[countName] ?? ""
   const strength = mode === "quick" ? "하이퍼파라미터 기본값 (Default)" : `하이퍼파라미터 직접 설정 (Custom) · ${countLabel(algorithm)} ${count} ${countUnit(algorithm)}`
-  const split = `학습 ${percent(form.ratioTrain)} / 검증 ${percent(form.ratioValid)} / 시험 ${percent(form.ratioTest)} %`
-  const gate = form.threshold.trim() === "" ? "합격 문턱 없음 — 숫자만 냅니다" : `합격 문턱 ${form.threshold.trim()}`
+  const split = `학습 ${percent(form.ratioTrain)} / 검증 ${percent(form.ratioValid)} / 테스트 ${percent(form.ratioTest)} %`
+  const gate = form.threshold.trim() === "" ? "합격 임계값 없음 — 숫자만 냅니다" : `합격 임계값 ${form.threshold.trim()}`
   return [strength, split, gate]
 }

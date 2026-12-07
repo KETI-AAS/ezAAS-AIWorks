@@ -48,8 +48,8 @@ function SplitOptions({ props, list }: { props: RunFormProps; list: TrainAlgorit
   const showTime = (methods?.includes(TIME_BASED) ?? false) && form.splitMethod === TIME_BASED
   return (
     <>
-      <RunField label="나눔 방식" errorKey="split_method" error={errors.split_method} hint="무작위로 섞을지, 시간 순으로 자를지입니다. 시간에 따라 바뀌는 데이터면 시간 순을 고르세요.">
-        <select className={RUN_INPUT} data-testid="train-split-method" aria-label="나눔 방식" disabled={disabled} value={form.splitMethod} onChange={(e) => set({ splitMethod: e.target.value })}>
+      <RunField label="분할 방식 (Split strategy)" errorKey="split_method" error={errors.split_method} hint="무작위로 섞을지, 시간 순으로 자를지입니다. 시간에 따라 바뀌는 데이터면 시간 순을 고르세요.">
+        <select className={RUN_INPUT} data-testid="train-split-method" aria-label="분할 방식 (Split strategy)" disabled={disabled} value={form.splitMethod} onChange={(e) => set({ splitMethod: e.target.value })}>
           {options.map((m) => (
             <option key={m} value={m}>
               {splitMethodName(m)}
@@ -58,13 +58,13 @@ function SplitOptions({ props, list }: { props: RunFormProps; list: TrainAlgorit
         </select>
         {methods === null && (
           <p className="text-xs text-muted-foreground" data-testid="train-split-methods-missing">
-            나누는 방식 목록을 불러오지 못해 기본값(무작위)으로 진행합니다.
+            분할 방식 목록을 불러오지 못해 기본값(무작위)으로 진행합니다.
           </p>
         )}
       </RunField>
       {showTime && (
-        <RunField label="시간 열" errorKey="time_column" error={errors.time_column} hint="시간 순일 때 기준이 되는 열 이름입니다. 시간 순이면 꼭 적습니다.">
-          <input className={RUN_INPUT} data-testid="train-time-column" aria-label="시간 열" disabled={disabled} value={form.timeColumn} onChange={(e) => set({ timeColumn: e.target.value })} />
+        <RunField label="시간 열 (Time column)" errorKey="time_column" error={errors.time_column} hint="시간 순일 때 기준이 되는 열 이름입니다. 시간 순이면 꼭 적습니다.">
+          <input className={RUN_INPUT} data-testid="train-time-column" aria-label="시간 열 (Time column)" disabled={disabled} value={form.timeColumn} onChange={(e) => set({ timeColumn: e.target.value })} />
         </RunField>
       )}
     </>
@@ -84,7 +84,7 @@ export function RunAdvanced({ form, set, errors, disabled, locked, list }: RunFo
           <ParamInput key={f.name} f={f} algorithm={locked.algorithm} props={props} />
         ))}
         <SplitOptions props={props} list={list} />
-        <RunField label="난수 시드 (Random seed)" errorKey="seed" error={errors.seed} hint="같은 숫자면 같은 줄로 나뉩니다. 앞 학습과 비교하려면 바꾸지 마세요.">
+        <RunField label="난수 시드 (Random seed)" errorKey="seed" error={errors.seed} hint="같은 숫자면 같은 행으로 나뉩니다. 앞 학습과 비교하려면 바꾸지 마세요.">
           <input className={RUN_INPUT} data-testid="train-seed" aria-label="난수 시드 (Random seed)" disabled={disabled} value={form.seed} onChange={(e) => set({ seed: e.target.value })} />
         </RunField>
       </div>

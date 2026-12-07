@@ -42,9 +42,9 @@ function checkRatios(form: TrainForm, errors: FieldError[]): [number, number, nu
   const te = toNumber(form.ratioTest)
   if (tr === null || tr <= 0 || tr >= 1) errors.push({ field: "ratio_train", message: "학습 비율은 0 보다 크고 1 보다 작은 숫자로 적으세요." })
   if (va === null || va < 0 || va >= 1) errors.push({ field: "ratio_valid", message: "검증 비율은 0 이상 1 미만의 숫자로 적으세요." })
-  if (te === null || te <= 0 || te >= 1) errors.push({ field: "ratio_test", message: "시험 비율은 0 보다 크고 1 보다 작은 숫자로 적으세요." })
+  if (te === null || te <= 0 || te >= 1) errors.push({ field: "ratio_test", message: "테스트 비율은 0 보다 크고 1 보다 작은 숫자로 적으세요." })
   if (tr !== null && va !== null && te !== null && Math.round((tr + va + te) * 1000) / 1000 !== 1) {
-    errors.push({ field: "ratio_sum", message: "학습 · 검증 · 시험 비율의 합은 1 이어야 합니다." })
+    errors.push({ field: "ratio_sum", message: "학습 · 검증 · 테스트 비율의 합은 1 이어야 합니다." })
   }
   return [tr ?? 0, va ?? 0, te ?? 0]
 }
@@ -54,12 +54,12 @@ function checkRatios(form: TrainForm, errors: FieldError[]): [number, number, nu
 function checkValidation(form: TrainForm, metrics: TrainMetric[] | null, errors: FieldError[]): TrainRunBody["validation"] {
   if (!form.validationOn || form.threshold.trim() === "") return null
   if (metrics === null) {
-    errors.push({ field: "metric", message: "지표 목록을 불러오지 못해 문턱을 적을 수 없습니다." })
+    errors.push({ field: "metric", message: "평가 지표 목록을 불러오지 못해 합격 임계값을 적을 수 없습니다." })
   } else if (!metrics.some((m) => m.name === form.metric)) {
-    errors.push({ field: "metric", message: "이 문제 종류의 지표를 고르세요." })
+    errors.push({ field: "metric", message: "이 문제 유형의 평가 지표를 고르세요." })
   }
   const th = toNumber(form.threshold)
-  if (th === null) errors.push({ field: "threshold", message: "문턱을 숫자로 적으세요." })
+  if (th === null) errors.push({ field: "threshold", message: "합격 임계값을 숫자로 적으세요." })
   return { metric: form.metric, threshold: th ?? 0 }
 }
 
@@ -80,7 +80,7 @@ function checkParams(form: TrainForm, locked: LockedContract, errors: FieldError
 
 function checkSplitExtras(form: TrainForm, errors: FieldError[]): number | null {
   if (form.splitMethod === "time_based" && form.timeColumn.trim() === "") {
-    errors.push({ field: "time_column", message: "시간 순 나눔에는 시간 열이 필요합니다." })
+    errors.push({ field: "time_column", message: "시간 순 분할에는 시간 열이 필요합니다." })
   }
   const seedText = form.seed.trim()
   const seed = seedText === "" ? null : intOf(seedText)
@@ -88,7 +88,7 @@ function checkSplitExtras(form: TrainForm, errors: FieldError[]): number | null 
   return seed
 }
 
-const NO_CONTRACT = "고른 모델 버전의 학습 정보를 불러오지 못했거나 학습할 수 없는 버전입니다."
+const NO_CONTRACT = "고른 모델 버전의 학습 스키마를 불러오지 못했거나 학습할 수 없는 버전입니다."
 
 // locked 는 고른 모델 판의 학습 계약에서 온 잠금 값. 없으면 본문을 만들지 않는다.
 // 알고리즘 · 문제 종류 · 정답 열 · 판 번호는 폼 글자가 아니라 locked 에서만 온다.

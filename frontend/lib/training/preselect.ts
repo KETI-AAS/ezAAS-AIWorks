@@ -44,7 +44,7 @@ export function resolvePreselect(plan: PreselectPlan, contract: TrainContractSta
   if (plan.kind === "none") return { composition: null, note: null }
   if (plan.kind === "note") return { composition: null, note: plan.message }
   if (contract.kind === "idle" || contract.kind === "loading") return { composition: null, note: null }
-  if (contract.kind === "fail") return { composition: null, note: `이 모델 버전의 학습 정보를 불러오지 못해 고르지 않았습니다. ${contract.message}` }
+  if (contract.kind === "fail") return { composition: null, note: `이 모델 버전의 학습 스키마를 불러오지 못해 고르지 않았습니다. ${contract.message}` }
   const c = contractView(contract.view)
   if (c.trainable) return { composition: plan.composition, note: null }
   const why = c.reason === null ? "AI 엔진이 까닭을 적지 않았습니다." : `${c.reason} — ${c.reasonText}`

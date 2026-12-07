@@ -92,6 +92,7 @@ export function RunIntensity({ form, set, errors, disabled, locked, mode, onMode
   return (
     <div className="border-b border-border px-5 py-5" data-testid="train-intensity">
       <SectionHead num="1" title="하이퍼파라미터 (Hyperparameters)" hint={`${label} 를 엔진 기본값으로 둘지 직접 적을지 고릅니다. 많을수록 오래 걸리고 더 자세히 배웁니다.`} />
+      <p className="-mt-2 mb-3 pl-8 text-xs leading-5 text-muted-foreground" data-testid="train-no-epoch">트리 모델에는 에포크 (Epoch)가 없습니다. 반복 횟수나 트리 개수가 그 자리입니다.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Tile on={mode === "quick"} disabled={disabled} onClick={() => pick("quick")} icon={<Zap className="size-4 text-emerald-500" />} title="기본값 (Default)">
           <p className="mt-2 font-mono text-sm font-semibold" data-testid="train-quick-count">

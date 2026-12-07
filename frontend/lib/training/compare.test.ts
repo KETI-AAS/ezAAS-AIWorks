@@ -48,7 +48,7 @@ describe("같은 조건", () => {
     expect(sameConditions(report(), report({ dataset: 4 }))).toEqual({ ok: false, reason: "데이터가 다릅니다" })
   })
   it("씨앗값 · 방식 · 비율이 다르면 나눔이 다름", () => {
-    const bad = { ok: false, reason: "나눔이 다릅니다" }
+    const bad = { ok: false, reason: "데이터 분할이 다릅니다" }
     expect(sameConditions(report(), report({ seed: 7 }))).toEqual(bad)
     expect(sameConditions(report(), report({ method: "time_based" }))).toEqual(bad)
     expect(sameConditions(report(), report({ ratios: [0.6, 0.2, 0.2] }))).toEqual(bad)
@@ -84,7 +84,7 @@ describe("비교 보기", () => {
   })
   it("데이터 · 나눔이 다르면 까닭 한 줄", () => {
     expect(compareView(prevJob, report({ dataset: 9 }), report())).toEqual({ kind: "none", reason: "데이터가 다릅니다" })
-    expect(compareView(prevJob, report({ seed: 1 }), report())).toEqual({ kind: "none", reason: "나눔이 다릅니다" })
+    expect(compareView(prevJob, report({ seed: 1 }), report())).toEqual({ kind: "none", reason: "데이터 분할이 다릅니다" })
   })
   it("분류 지표만이면 막대 눈금 · 회귀면 막대 없음 · 겹치는 지표가 없으면 까닭", () => {
     const cls = compareView(prevJob, report({ metrics: { accuracy: 0.8, f1: 0.7 } }), report({ metrics: { accuracy: 0.85, f1: 0.7 } }))
