@@ -31,6 +31,7 @@ import { servingTitle } from "@/lib/jobs/serving-watch"
 import { keepsDecision, readSaved, shouldNotifySettle, vanishedEngineJobs, writeSaved } from "@/lib/jobs/activity-store"
 import { toEngineJobInput, type ReviewSnapshot } from "@/lib/jobs/engine-jobs"
 import { registeredReader } from "@/lib/jobs/registered-reader"
+import { keepsFinishedTrain } from "@/lib/jobs/settle-train"
 import { interruptedOf, isRequestType, trackRequest as runTracked, type TrackSpec } from "@/lib/jobs/request-activity"
 
 type JobInput = {
@@ -195,7 +196,7 @@ export function BackgroundJobProvider({ children }: { children: React.ReactNode 
         put(input)
         return
       }
-      if (keepsDecision(existing, input)) return
+      if (keepsDecision(existing, input) || keepsFinishedTrain(existing, input)) return
       if (existing.status !== input.status) {
         // 상태가 바뀜(알림 · 토스트는 put 이 한 번만). 다른 곳이 올린 제목 · 링크는 그대로 둔다.
         put(engineOwned.current.has(input.id) ? input : { ...input, title: existing.title, href: existing.href ?? input.href })

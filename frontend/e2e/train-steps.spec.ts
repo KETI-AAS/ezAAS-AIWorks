@@ -113,4 +113,11 @@ test("일곱 단계: 2 ~ 5 는 연결 전 표시 · 건너뛰기 · 진행률 �
   const job = await (await request.get(`/api/de/train-runs/${jobId}`)).json()
   expect(job.job_id).toBe(Number(jobId))
   await expect(page.getByTestId("train-band")).not.toContainText("학습 중", { timeout: 30_000 })
+  // 끝난 것을 화면이 알면 머리띠 칩도 같이 내려간다
+  await expect(page.getByTestId("activity-chip")).toHaveCount(0, { timeout: 1_000 })
+  // 7 단계 「자세한 학습 기록」 에 프로그램 출력 줄이 엔진이 가진 만큼 남는다
+  await page.getByTestId("train-detail").locator("summary").click()
+  const logs = await (await request.get(`/api/de/train-runs/${jobId}/logs?after=0&limit=2000`)).json()
+  expect(logs.lines.length).toBeGreaterThan(0)
+  await expect(page.getByTestId("train-output-line")).toHaveCount(logs.lines.length, { timeout: 15_000 })
 })

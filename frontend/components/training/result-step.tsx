@@ -11,6 +11,7 @@ import { ResultCompare } from "@/components/training/result-compare"
 import { TrainArtifacts } from "@/components/training/train-artifacts"
 import { Download } from "@/components/training/train-download"
 import { TrainLog } from "@/components/training/train-log"
+import { TrainOutput } from "@/components/training/train-output"
 import { TrainRegister } from "@/components/training/train-register"
 import { TrainResultRows } from "@/components/training/train-result-rows"
 import { Verdict } from "@/components/training/train-verdict"
@@ -156,6 +157,7 @@ export function ResultStep({
             <summary className="cursor-pointer text-sm font-semibold">자세한 학습 기록</summary>
             <div className="mt-3 flex flex-col gap-4">
               <TrainLog report={report} />
+              <TrainOutput key={jobId} jobId={jobId} />
               <TrainResultRows groups={reportRows(report)} />
             </div>
           </details>
