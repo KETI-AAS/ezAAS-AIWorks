@@ -3,14 +3,16 @@
 import io
 import json
 import zipfile
+from types import SimpleNamespace
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from app import dataset_summary, dataset_summary_xlsx
 from app.db import metadata_matches
+from app.register import _target_of
 from app.catalog_view import dataset_body
-from app.dataset_summary import summarize
+from app.dataset_summary import summarize, keep_target_labels
 from tests.test_catalog import _dataset
 from tests.test_dataset_upload import H, up  # noqa: F401 — 올리기 시험의 가짜 저장소 · 행
 from tests.test_register_dataset_file import FILE_HEADERS, SHA, FakeDatasetStore, reg  # noqa: F401
@@ -161,3 +163,27 @@ def test_판_견줌은_우리가_더한_요약_열쇠를_빼고_본다():
     incoming = {"Name": "n"}
     assert metadata_matches({"Name": "n", "_registry": {"dataset_file": {"rows": 3}}}, incoming)
     assert not metadata_matches({"Name": "다름", "_registry": {"dataset_file": {"rows": 3}}}, incoming)
+
+
+def test_값이_몇_가지뿐인_열만_세고_DB_에는_타깃_열의_것만_남긴다(tmp_path):
+    lines = ["id,result,note"] + [f"{i},{'NG' if i % 3 == 0 else 'OK'},n{i}" for i in range(60)]
+    got = _read(tmp_path, "a.csv", "\n".join(lines).encode(), "csv")
+    assert got["value_counts"] == {"result": {"NG": 20, "OK": 40}}  # id · note 는 60가지라 세지 않는다
+    kept = keep_target_labels(got, "result", "classification")
+    assert "value_counts" not in kept and kept["labels"] == {"column": "result", "counts": {"NG": 20, "OK": 40}}
+    assert "labels" not in keep_target_labels(got, "result", "regression")
+    assert "labels" not in keep_target_labels(got, "id", "classification") and keep_target_labels(None, "result", None) is None
+
+
+def test_세는_칸_상한을_넘으면_값_세기만_버리고_줄_수는_다_센다(tmp_path, monkeypatch):
+    monkeypatch.setattr(dataset_summary, "MAX_COUNTED_CELLS", 4)
+    got = _read(tmp_path, "a.csv", b"a,b\n1,2\n1,2\n1,2\n", "csv")
+    assert (got["rows"], "value_counts" in got) == (3, False)
+
+
+def test_타깃_열은_화면_첨부가_정한_열이_먼저이고_없으면_AAS_의_TargetVariable():
+    screen = SimpleNamespace(labeled={"_registry": {"problem": "classification", "annotation": {"target": {"column_name": "result"}}}},
+                             metadata={"TargetVariable": "old"}, problem="regression")
+    aas = SimpleNamespace(labeled=None, metadata={"TargetVariable": "old"}, problem="regression")
+    assert _target_of(screen) == ("result", "classification")
+    assert _target_of(aas) == ("old", "regression") and _target_of(None) == (None, None)

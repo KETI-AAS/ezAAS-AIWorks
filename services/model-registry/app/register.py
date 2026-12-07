@@ -18,6 +18,7 @@ from zipfile import BadZipFile, ZipFile
 from . import aasx, annotation, dataset, nameplate
 from .aasx_pack import bind_environment, check_readable, pack
 from .db import DatasetFileRef, ObjectRef
+from .dataset_summary import keep_target_labels
 from .dataset_summary_store import load_summary
 from .de import PrepareResult
 from .errors import RegistrationError
@@ -181,6 +182,16 @@ def with_dataset_file(columns: dict, summary: dict | None) -> dict:
     registry = details.get(REGISTRY_KEY)
     registry = registry if isinstance(registry, dict) else {}
     return {**columns, "details": {**details, REGISTRY_KEY: {**registry, "dataset_file": summary}}}
+
+
+def _target_of(rows: dataset.DatasetRows | None) -> tuple[str | None, str | None]:
+    """(타깃 열 이름, 문제 종류). 타깃은 화면 · 첨부가 정한 열(labeled._registry.annotation.target), 없으면 AAS 의 TargetVariable."""
+    if rows is None:
+        return None, None
+    registry = (rows.labeled or {}).get(REGISTRY_KEY) or {}
+    note = (registry.get("annotation") or {}).get("target") or {}
+    column = note.get("column_name") or rows.metadata.get("TargetVariable")
+    return column if isinstance(column, str) else None, registry.get("problem") or rows.problem
 
 
 def dataset_store_of(deps: Deps):
@@ -413,11 +424,12 @@ def register_model(
         columns = with_source_values(with_screen_values(aas.columns, python_version, inference_fields), source, aasx_digest, hub_counts)
         columns = with_visibility(columns, card.visibility, actor_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))
         columns = with_dataset_screen(columns, dataset_detail_type, dataset_task)
-        if dataset_sha256:
-            columns = with_dataset_file(columns, load_summary(dataset_store_of(deps), dataset_sha256))
 
         # 화면값 → labeled(첨부가 준 타깃 · 클래스는 첨부가 이긴다) · AAS 에 데이터셋 이름이 없으면 2단계 제목
         ds_rows = dataset.with_screen_title(with_dataset_screen_values(aas.dataset, inference_fields), dataset_title)
+        if dataset_sha256:
+            summary = load_summary(dataset_store_of(deps), dataset_sha256)
+            columns = with_dataset_file(columns, keep_target_labels(summary, *_target_of(ds_rows)))
 
         _put_if_missing(deps, bundle.path, bundle.sha256, "application/zip")
         _put_if_missing(deps, aasx_path, aasx_digest, AASX_CONTENT_TYPE)

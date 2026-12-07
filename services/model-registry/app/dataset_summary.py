@@ -16,13 +16,15 @@ from .dataset_summary_xlsx import DATE, Sheet, TooBig, read_first_sheet
 
 log = logging.getLogger("model-registry")
 
-READER = 2                   # 읽는 코드의 판. 읽는 꼴이 늘면 올린다 — 옛 요약은 다시 읽는다
+READER = 3                   # 읽는 코드의 판. 읽는 꼴이 늘면 올린다 — 옛 요약은 다시 읽는다
 DEFAULT_SECONDS = 30.0
 MAX_COLUMNS = 200            # 이름 · 꼴을 싣는 열 수(열 수 자체는 다 센다)
 MAX_NAME = 200               # 열 이름 하나의 글자 상한
 TYPE_ROWS = 1000             # 열 꼴을 추정하는 앞 줄 수
 MAX_EXTENSIONS = 20          # 확장자별 수에 싣는 가짓수(나머지는 other 에 합친다)
 MAX_DIRECTORY_BYTES = 32 << 20  # zip 목차가 이보다 크면 읽지 않는다(항목 수십만 개 — 메모리)
+MAX_LABELS = 50              # 값 가짓수가 이보다 많은 열은 값 세기를 그만둔다
+MAX_COUNTED_CELLS = 5_000_000  # 값을 세는 칸 수 상한(넘으면 값 세기를 남기지 않는다 · 줄 수는 끝까지 센다)
 _CHUNK = 1 << 20
 _FIELD_LIMIT = 1 << 20       # csv 한 칸의 글자 상한
 _LABEL_WORDS = ("label", "labels", "annotation", "annotations", "classes")
@@ -121,9 +123,16 @@ def _read_table(path: str, out: dict, check: Callable[[], None], delimiter: str)
         out["columns"] = len(header)
         out["column_names"] = [name.strip()[:MAX_NAME] for name in shown]
         samples: list[list[str]] = [[] for _ in shown]
-        count = 0
+        tallies: dict[int, dict[str, int]] = {i: {} for i in range(len(shown))}  # 열마다 값 → 몇 줄(라벨 분포용)
+        count = counted = 0
         for row in rows:
             count += 1
+            if tallies:
+                counted += len(tallies)
+                if counted > MAX_COUNTED_CELLS:
+                    tallies = {}
+                else:
+                    _tally(tallies, row)
             if count <= TYPE_ROWS:
                 for values, cell in zip(samples, row):
                     if cell.strip():
@@ -134,6 +143,33 @@ def _read_table(path: str, out: dict, check: Callable[[], None], delimiter: str)
                 check()
         out["rows"] = count
         out["column_types"] = [_kind(v) for v in samples] if count < TYPE_ROWS else out["column_types"]
+        if found := {out["column_names"][i]: seen for i, seen in tallies.items() if seen}:
+            out["value_counts"] = found
+
+
+def _tally(tallies: dict[int, dict[str, int]], row: list[str]) -> None:
+    for i in list(tallies):
+        value = row[i].strip() if i < len(row) else ""
+        if not value:
+            continue
+        seen = tallies[i]
+        if value in seen:
+            seen[value] += 1
+        elif len(seen) < MAX_LABELS and len(value) <= MAX_NAME:
+            seen[value] = 1
+        else:
+            del tallies[i]  # 값이 너무 여러 가지인 열(번호 · 실수)은 라벨이 아니다
+
+
+def keep_target_labels(summary: dict | None, target: str | None, problem: str | None) -> dict | None:
+    """DB 에 남길 요약: 열마다의 값 세기(value_counts)는 버리고 타깃 열의 것만 labels 로 남긴다. 회귀면 남기지 않는다."""
+    if summary is None:
+        return None
+    out = {k: v for k, v in summary.items() if k != "value_counts"}
+    counts = (summary.get("value_counts") or {}).get((target or "").strip()) if problem != "regression" else None
+    if counts:
+        out["labels"] = {"column": target.strip(), "counts": counts}
+    return out
 
 
 # ── zip · xlsx 공통 ──────────────────────────────────────────────────────────

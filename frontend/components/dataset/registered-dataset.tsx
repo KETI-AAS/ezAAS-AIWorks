@@ -5,10 +5,12 @@ import { Building2, Database, HardDrive, ScrollText, Tags } from "lucide-react"
 
 import { DatasetSummaryBlock } from "@/components/register/step2/dataset-summary-block"
 import { RegisteredCard, useRowLimit } from "@/components/registry/detail-values"
+import { DistributionChart } from "@/components/registry/distribution-chart"
 import { InfoRow, StatTile } from "@/components/registry/stat-tile"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import type { DatasetSummary } from "@/lib/register/dataset-summary"
 import { SOURCE_WORDS } from "@/lib/register/field-names"
 import type { Visibility } from "@/lib/register/model-card"
 import type { CatalogDatasetDetail } from "@/lib/registry/catalog-types"
@@ -32,6 +34,26 @@ function Facts({ title, icon: Icon, facts }: { title: string; icon: typeof Datab
           <InfoRow key={f.label} label={f.label} value={<span className="[overflow-wrap:anywhere]">{f.value}</span>} />
         ))}
         {toggle}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** 올린 파일의 타깃 열을 센 분포. */
+function LabelCounts({ labels }: { labels: NonNullable<DatasetSummary["labels"]> }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Tags className="size-4 text-primary" />
+          라벨별 분포 (Label)
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3" data-testid="label-counts">
+        <DistributionChart data={labels.counts} collapsibleLegend collapsedLegendRows={5} collapsedLegendHeight={200} />
+        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          타깃 열 {labels.column} · {SOURCE_WORDS.datasetFile} 센 줄 수
+        </p>
       </CardContent>
     </Card>
   )
@@ -98,7 +120,11 @@ export function RegisteredOverview({ record, name, visibility }: { record: Catal
         </Card>
         <div className="flex flex-col gap-6">
           <Facts title="저장 정보" icon={HardDrive} facts={storageFacts(record)} />
-          {record.label_classes.length > 0 && <Labels names={record.label_classes} />}
+          {record.file_summary?.labels ? (
+            <LabelCounts labels={record.file_summary.labels} />
+          ) : (
+            record.label_classes.length > 0 && <Labels names={record.label_classes} />
+          )}
         </div>
       </div>
 
