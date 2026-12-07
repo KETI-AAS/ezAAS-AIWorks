@@ -63,6 +63,7 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
         aas={env ? { env, versionLabel: d.pair?.aas_version_label ?? null } : null}
         selectedVersion={selected}
         files={versionFilesAt(d, versionId)}
+        trainLineage={d.lineage.find((x) => x.ai_model_version_id === versionId)}
         registered={{ versionId: d.first_version_id, overrides: d.overrides, visibility: d.visibility }}
         values={{
           io: engineIoOf(contract),

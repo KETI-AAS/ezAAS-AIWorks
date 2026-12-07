@@ -138,6 +138,23 @@ test("짝 목록 카드(0233): 사람이 고친 도구를 상세와 같은 값�
   await shot(page, "pairs-0233-list")
 })
 
+test("계보(0233): 학습이 만든 판은 모델 · 짝 상세에 원래 모델 · 학습 데이터셋 · 학습 작업 링크 한 줄, 아닌 판에는 없다", async ({ page }) => {
+  for (const url of ["/pairs/regp-55", "/models/reg-55"]) {
+    await page.goto(url)
+    const line = page.getByTestId("lineage-line")
+    await expect(line, url).toContainText("원래 모델 두께 회귀 견본(버전 71)")
+    await expect(line, url).toContainText("학습 데이터셋 두께 학습용 자료")
+    await expect(line.getByRole("link", { name: "두께 회귀 견본" })).toHaveAttribute("href", "/models/reg-71")
+    await expect(line.getByRole("link", { name: "다시 보기" })).toHaveAttribute("href", "/training/runs/60")
+  }
+  await shot(page, "model-0233-lineage")
+  for (const url of ["/pairs/regp-71", "/models/reg-71"]) {
+    await page.goto(url)
+    await expect(page.getByTestId("performance").first(), url).toBeVisible()
+    await expect(page.getByTestId("lineage-line"), url).toHaveCount(0)
+  }
+})
+
 test("데이터셋 상세: 작업 종류는 한글, 연결된 회귀 모델에 정확도를 내지 않는다", async ({ page }) => {
   await page.goto("/datasets/regd-9")
   await expect(page.getByTestId("dataset-tiles")).toContainText("태스크 (Task)")

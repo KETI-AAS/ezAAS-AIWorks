@@ -58,6 +58,21 @@ JOIN ai_model m ON m.ai_model_id = c.ai_model_id AND m.deleted_at IS NULL
 JOIN ai_dataset d ON d.ai_dataset_id = c.ai_dataset_id AND d.deleted_at IS NULL
 LEFT JOIN aas_instance ai ON ai.aas_composition_id = c.aas_composition_id
 """
+# 이 모델의 판 중 학습이 만든 것의 계보(0233): 학습 작업 · 원래 모델 판 · 학습 데이터셋. 학습 표는 AI 엔진 것이라 읽기만 한다.
+# 원래 모델이 없는 학습(처음부터)은 base 칸이 비고, 지운 모델은 이름만 비운다.
+_LINEAGE = """
+SELECT t.produced_model_version_id AS ai_model_version_id, r.train_run_id, r.base_ai_model_version_id,
+       bm.name AS base_model_name, r.ai_ready_dataset_id, COALESCE(a.name, d.name) AS dataset_name
+FROM model_version v
+JOIN train_result t ON t.produced_model_version_id = v.ai_model_version_id
+JOIN train_run r ON r.train_run_id = t.train_run_id
+LEFT JOIN model_version bv ON bv.ai_model_version_id = r.base_ai_model_version_id
+LEFT JOIN ai_model bm ON bm.ai_model_id = bv.ai_model_id AND bm.deleted_at IS NULL
+LEFT JOIN ai_ready_dataset a ON a.ai_ready_dataset_id = r.ai_ready_dataset_id
+LEFT JOIN dataset_version dv ON dv.aid_version_id = r.aid_version_id
+LEFT JOIN ai_dataset d ON d.ai_dataset_id = dv.aid_id
+WHERE v.ai_model_id = %s ORDER BY t.produced_model_version_id DESC
+"""
 _AAS_OF_PAIR = "SELECT aas_json FROM aas_instance WHERE aas_composition_id = %s"
 # 데이터셋 한 줄 + 대표 판(현재 판, 없으면 마지막 판). 판 메타의 학습 계약 거울(aiworks_train_contract)은 화면에 안 나가서 뺀다.
 _DATASET = """
@@ -163,7 +178,8 @@ def get_model(db_url: str, version_id: int) -> dict[str, Any] | None:
             mid = model["ai_model_id"]
             versions = conn.execute(_VERSIONS, (mid,)).fetchall()
             pairs = conn.execute(_PAIRS_OF + " WHERE c.ai_model_id = %s ORDER BY c.aas_composition_id DESC", (mid,)).fetchall()
-            return {"model": model, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs)}
+            lineage = conn.execute(_LINEAGE, (mid,)).fetchall()
+            return {"model": model, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs), "lineage": lineage}
 
     return _guard(_read)
 

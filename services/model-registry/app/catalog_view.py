@@ -229,10 +229,21 @@ def dataset_card_visibility(card: Any) -> str | None:
     return found if found in VISIBILITIES else None
 
 
+def lineage_item(r: dict) -> dict[str, Any]:
+    """학습이 만든 판 하나의 계보. 원래 모델이 없는 학습이면 base 가 None."""
+    base = r["base_ai_model_version_id"]
+    return {
+        "ai_model_version_id": r["ai_model_version_id"], "train_run_id": r["train_run_id"],
+        "base": None if base is None else {"ai_model_version_id": base, "model_name": r["base_model_name"]},
+        "ai_ready_dataset_id": r["ai_ready_dataset_id"], "dataset_name": r["dataset_name"],
+    }
+
+
 def model_body(raw: dict, limit: int) -> dict[str, Any]:
     return {**model_item(raw["model"]), "visibility": registry_visibility(raw["model"].get("first_details")),
             "versions": [_version_brief(v) for v in raw["versions"]],
-            "pairs": [pair_item(p) for p in raw["pairs"]], **aas_fields(raw["aas_json"], limit)}
+            "pairs": [pair_item(p) for p in raw["pairs"]], "lineage": [lineage_item(r) for r in raw.get("lineage") or []],
+            **aas_fields(raw["aas_json"], limit)}
 
 
 def models_body(rows: list[dict]) -> dict[str, Any]:

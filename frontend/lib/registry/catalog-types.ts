@@ -57,6 +57,14 @@ export type CatalogModelVersion = {
   // 옛 응답에는 없다 — 파서가 둘 다 null 로 채운다.
   files: CatalogVersionFiles
 }
+// 학습이 만든 판의 계보(0233). base 가 null 이면 원래 모델 없이 처음부터 학습한 것, model_name 이 null 이면 원래 모델이 지워진 것.
+export type CatalogLineage = {
+  ai_model_version_id: number
+  train_run_id: number
+  base: { ai_model_version_id: number; model_name: string | null } | null
+  ai_ready_dataset_id: number | null
+  dataset_name: string | null
+}
 export type CatalogEnvironment = {
   environment: unknown | null
   environment_omitted?: string
@@ -66,6 +74,8 @@ export type CatalogModelDetail = CatalogModel &
     versions: CatalogModelVersion[]
     pairs: CatalogPairLine[]
     overrides: Record<string, unknown>
+    // 학습이 만든 판만 한 줄씩. 옛 응답에는 없다 — 파서가 빈 목록으로 채운다.
+    lineage: CatalogLineage[]
     // 등록 때 사람이 고른 공개 범위(표시만 · 아무것도 막지 않는다). 고르기 전에 등록한 모델은 null.
     visibility: Visibility | null
   }

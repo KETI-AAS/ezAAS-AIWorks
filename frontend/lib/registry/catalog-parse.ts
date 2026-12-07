@@ -9,7 +9,7 @@ import type {
   CatalogDatasetVersion,
   CatalogEnvironment,
   CatalogModel,
-  CatalogModelDetail,
+  CatalogLineage, CatalogModelDetail,
   CatalogModelFile,
   CatalogModelVersion,
   CatalogPairDetail,
@@ -103,6 +103,20 @@ export function parseModel(v: unknown): CatalogModel | null {
   }
 }
 
+// 계보 한 줄. 판 · 학습 번호가 없는 줄은 버린다(계보는 곁 정보라 그 때문에 상세를 못 읽는 일이 없게).
+function lineageLine(v: unknown): CatalogLineage | null {
+  const r = rec(v)
+  const [vid, run] = [int(r?.ai_model_version_id), int(r?.train_run_id)]
+  if (!r || vid === null || run === null) return null
+  const base = rec(r.base)
+  const baseId = int(base?.ai_model_version_id)
+  return {
+    ai_model_version_id: vid, train_run_id: run,
+    base: baseId === null ? null : { ai_model_version_id: baseId, model_name: str(base?.model_name) },
+    ai_ready_dataset_id: int(r.ai_ready_dataset_id), dataset_name: str(r.dataset_name),
+  }
+}
+
 export function parseModelDetail(v: unknown): CatalogModelDetail | null {
   const base = parseModel(v)
   const r = rec(v)
@@ -111,7 +125,8 @@ export function parseModelDetail(v: unknown): CatalogModelDetail | null {
   const pairs = r.pairs.map(parsePairLine)
   if (versions.includes(null) || pairs.includes(null)) return null
   const visibility = r.visibility === "public" || r.visibility === "private" ? r.visibility : null
-  return { ...base, overrides: base.overrides ?? {}, ...env(r), visibility, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[] }
+  const lineage = (Array.isArray(r.lineage) ? r.lineage : []).map(lineageLine).filter((x) => x !== null)
+  return { ...base, overrides: base.overrides ?? {}, lineage, ...env(r), visibility, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[] }
 }
 
 export function parseDataset(v: unknown): CatalogDataset | null {
