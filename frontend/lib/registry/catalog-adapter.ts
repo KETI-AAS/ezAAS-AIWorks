@@ -165,7 +165,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
 }
 
 /** 고른 판에 딸린 파일(0221). 판 목록에 그 번호가 없으면 둘 다 null. */
-export function versionFilesAt(d: CatalogModelDetail, versionId: number): CatalogVersionFiles {
+export function versionFilesAt(d: Pick<CatalogModelDetail, "versions">, versionId: number): CatalogVersionFiles {
   return d.versions.find((v) => v.ai_model_version_id === versionId)?.files ?? { model: null, dataset: null }
 }
 

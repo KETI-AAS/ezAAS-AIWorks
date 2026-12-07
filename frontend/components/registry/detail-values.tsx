@@ -1,7 +1,7 @@
 "use client"
 
 // 모델 · 짝 상세만 쓰는 작은 부품: 엔진 입력 칸 표 · 출력 표 · 도구를 고친 출처 줄 · 성능 출처 줄.
-import { useSyncExternalStore } from "react"
+import { useState, useSyncExternalStore } from "react"
 
 import { sourceLine, valueText } from "@/lib/register/conflict-fix"
 import { VISIBILITY_WORDS, type Visibility } from "@/lib/register/model-card"
@@ -9,8 +9,23 @@ import { AAS_METRICS_LINE, type EngineIo, type SupportedFramework } from "@/lib/
 
 const HEAD = "border-b border-border bg-muted/40 text-left text-xs text-muted-foreground"
 
+/** limit 줄까지만 먼저 보이고 나머지는 「모두 보기」로 연다. limit 가 없으면 다 보인다. */
+function useRowLimit<T>(rows: T[], limit?: number) {
+  const [all, setAll] = useState(false)
+  const over = limit !== undefined && rows.length > limit
+  return {
+    shown: over && !all ? rows.slice(0, limit) : rows,
+    toggle: over ? (
+      <button type="button" className="self-start text-xs font-medium text-primary underline-offset-4 hover:underline" aria-expanded={all} onClick={() => setAll(!all)} data-testid="show-all-rows">
+        {all ? "접기" : `모두 보기(${rows.length}줄)`}
+      </button>
+    ) : null,
+  }
+}
+
 /** 추론 때 실제로 넣는 칸(엔진 input-contract). 계약이 없으면 까닭 한 줄만 보인다. */
-export function EngineInputTable({ io }: { io: EngineIo }) {
+export function EngineInputTable({ io, limit }: { io: EngineIo; limit?: number }) {
+  const { shown, toggle } = useRowLimit(io.kind === "ready" ? io.inputs : [], limit)
   if (io.kind !== "ready") {
     return (
       <p className="rounded-xl border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground" data-testid="input-not-ready">
@@ -30,7 +45,7 @@ export function EngineInputTable({ io }: { io: EngineIo }) {
             </tr>
           </thead>
           <tbody>
-            {io.inputs.map((f) => (
+            {shown.map((f) => (
               <tr key={f.name} className="border-b border-border/60 last:border-0">
                 <td className="break-all px-3 py-2 font-mono text-xs font-medium">{f.name}</td>
                 <td className="px-3 py-2 text-xs">{f.dtype}</td>
@@ -40,33 +55,40 @@ export function EngineInputTable({ io }: { io: EngineIo }) {
           </tbody>
         </table>
       </div>
+      {toggle}
       <p className="text-xs text-muted-foreground">추론할 때 AI 엔진이 실제로 받는 칸입니다. 모두 {io.inputs.length}칸입니다.</p>
     </div>
   )
 }
 
-/** 출력 표(v1 의 항목 · 차원 · 결과 자리). rows 는 부르는 쪽이 만든다. */
-export function OutputTable({ rows }: { rows: { name: string; shape: string; description: string }[] }) {
+/** 출력 표(v1 의 항목 · 차원 · 결과 자리). rows 는 부르는 쪽이 만든다. hideEmptyColumns 면 모든 줄이 「—」 인 열은 그리지 않는다. */
+export function OutputTable({ rows, limit, hideEmptyColumns }: { rows: { name: string; shape: string; description: string }[]; limit?: number; hideEmptyColumns?: boolean }) {
+  const { shown, toggle } = useRowLimit(rows, limit)
+  const filled = (key: "shape" | "description") => !hideEmptyColumns || rows.some((r) => r[key] !== "—")
+  const [shape, description] = [filled("shape"), filled("description")]
   return (
-    <div className="overflow-hidden rounded-xl border border-border">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className={HEAD}>
-            <th className="px-3 py-2 font-medium">항목</th>
-            <th className="px-3 py-2 font-medium">차원</th>
-            <th className="px-3 py-2 font-medium">결과</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.name} className="border-b border-border/60 last:border-0">
-              <td className="break-all px-3 py-2 font-mono text-xs font-medium">{r.name}</td>
-              <td className="px-3 py-2 font-mono text-xs">{r.shape}</td>
-              <td className="px-3 py-2 text-muted-foreground">{r.description}</td>
+    <div className="flex flex-col gap-2">
+      <div className="overflow-hidden rounded-xl border border-border">
+        <table className="w-full text-sm" data-testid="output-columns">
+          <thead>
+            <tr className={HEAD}>
+              <th className="px-3 py-2 font-medium">항목</th>
+              {shape && <th className="px-3 py-2 font-medium">차원</th>}
+              {description && <th className="px-3 py-2 font-medium">결과</th>}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.name} className="border-b border-border/60 last:border-0">
+                <td className="break-all px-3 py-2 font-mono text-xs font-medium">{r.name}</td>
+                {shape && <td className="px-3 py-2 font-mono text-xs">{r.shape}</td>}
+                {description && <td className="px-3 py-2 text-muted-foreground">{r.description}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {toggle}
     </div>
   )
 }

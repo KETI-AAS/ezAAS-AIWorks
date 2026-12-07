@@ -76,6 +76,47 @@ test("짝 상세: v1 칸 자리 · 입력 다섯 칸 · 고친 도구 · 회귀 
   await expect(page.getByRole("link", { name: "데이터셋 화면으로 이동" })).toHaveAttribute("href", "/datasets/regd-9")
 })
 
+test("짝 상세(0233): 적용 환경 묶음은 맨 아래에 접힘 · 파일 단추 · 출력 형태 · 즐겨찾기 줄 없음", async ({ page }) => {
+  await page.goto("/pairs/regp-71")
+  const context = page.getByTestId("pair-context")
+  await expect(context).not.toHaveAttribute("open", /.*/)
+  await expect(context.getByText("등장 배경")).toBeHidden()
+  const below = (await context.boundingBox())!.y > (await page.getByRole("link", { name: "모델 화면으로 이동" }).boundingBox())!.y
+  expect(below).toBe(true)
+  await shot(page, "pair-0233-reg71")
+  await context.locator("summary").click()
+  await expect(context.getByText("등장 배경")).toBeVisible()
+
+  await expect(page.getByTestId("download-model-file")).toHaveAttribute("href", "/api/model-registrations/71/files/model")
+  await expect(page.getByTestId("download-dataset-file")).toHaveAttribute("href", "/api/model-registrations/71/files/dataset")
+  const main = page.locator("main")
+  await expect(main).toContainText("출력 형태회귀")
+  await expect(main).not.toContainText("즐겨찾기")
+  await expect(page.getByTestId("pair-info")).not.toContainText("공개 범위") // 고르기 전에 등록한 모델은 줄이 없다
+  await expect(page.getByTestId("performance")).not.toContainText("수치 없음")
+  await expect(page.getByTestId("show-all-rows")).toHaveCount(0) // 다섯 줄은 단추가 없다
+})
+
+test("짝 상세(0233): 일곱 칸은 다섯 줄 + 모두 보기 · 공개 범위 값 · 데이터셋 파일이 없으면 단추가 막힘", async ({ page }) => {
+  await page.goto("/pairs/regp-55")
+  const rows = page.getByTestId("input-columns").locator("tbody tr")
+  await expect(rows).toHaveCount(5)
+  await shot(page, "pair-0233-reg55")
+  await page.getByTestId("show-all-rows").click()
+  await expect(rows).toHaveCount(7)
+  await page.getByTestId("show-all-rows").click()
+  await expect(rows).toHaveCount(5)
+  await expect(page.getByTestId("pair-info")).toContainText("공개 범위비공개")
+  await expect(page.locator("main")).toContainText("출력 형태분류")
+  await expect(page.getByTestId("download-dataset-file")).toBeDisabled()
+})
+
+test("짝 상세(0233): 잰 지표가 없으면 「학습 결과 없음」 한 줄이고 「수치 없음」 이 없다", async ({ page }) => {
+  await page.goto("/pairs/regp-80")
+  await expect(page.getByTestId("performance")).toHaveText("학습 결과 없음")
+  await expect(page.locator("main")).not.toContainText("수치 없음")
+})
+
 test("데이터셋 상세: 작업 종류는 한글, 연결된 회귀 모델에 정확도를 내지 않는다", async ({ page }) => {
   await page.goto("/datasets/regd-9")
   await expect(page.getByText("작업 종류").first()).toBeVisible()
