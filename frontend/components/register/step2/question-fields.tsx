@@ -71,11 +71,11 @@ export function QuestionFields({ id, views, nav }: { id: Exclude<QuestionId, "D3
       nodes.push(draw(f, views, fields))
       continue
     }
-    // 같은 row 이름이 이어진 칸들은 한 줄(두 열)로 묶는다
+    // 같은 row 이름이 이어진 칸들은 한 줄(두 열)로 묶는다. 한 칸만 켜져 남으면 온 폭을 쓴다(반 폭으로 남지 않게)
     const group = [f]
     while (i + 1 < fields.length && fields[i + 1].row === f.row) group.push(fields[++i])
     nodes.push(
-      <div key={`row-${f.row}`} className="grid gap-5 md:grid-cols-2">
+      <div key={`row-${f.row}`} className={group.length > 1 ? "grid gap-5 md:grid-cols-2" : "grid gap-5"}>
         {group.map((g) => draw(g, views, fields))}
       </div>,
     )

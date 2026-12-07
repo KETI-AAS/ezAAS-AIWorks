@@ -457,7 +457,12 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 바꾼 뒤 제목 물음으�
   }
   const notice = page.getByTestId("task-mismatch")
   await expect(notice).toHaveText("고른 적용 과제 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 적용 과제를 따릅니다")
-  expect((await notice.boundingBox())!.y).toBeGreaterThan((await page.locator('[data-reg-field="task"]').boundingBox())!.y)
+  // 물음을 넘기면 부드러운 스크롤이 돈다 — 두 자리를 한 그림(같은 순간)에서 재야 스크롤 도중에도 위아래가 맞다
+  const [noticeTop, taskTop] = await page.evaluate(() => [
+    document.querySelector('[data-testid="task-mismatch"]')!.getBoundingClientRect().top,
+    document.querySelector('[data-reg-field="task"]')!.getBoundingClientRect().top,
+  ])
+  expect(noticeTop).toBeGreaterThan(taskTop)
 
   await page.locator('[data-reg-field="task"]').click()
   await expect(page.getByRole("option", { name: "문자 인식(OCR)", exact: true })).toBeVisible()
