@@ -9,6 +9,7 @@ import type { LockedContract } from "@/lib/training/train-contract"
 import { cn } from "@/lib/utils"
 
 import { RUN_INPUT, RunField, SectionHead, type RunFormProps } from "./run-field"
+import { RunParams } from "./run-params"
 
 type Props = RunFormProps & {
   locked: LockedContract
@@ -74,7 +75,7 @@ function PreciseCount({ props, field, name, label, unit }: { props: RunFormProps
   )
 }
 
-// ① 학습 강도: 빠른(엔진 기본 횟수) · 정밀(횟수를 직접 적음). 횟수 칸은 늘 여기에만 있다.
+// 하이퍼파라미터 차례: 기본값(모든 설정이 엔진 기본) · 직접 설정(횟수를 적고, 나머지는 접힘 안에서).
 export function RunIntensity({ form, set, errors, disabled, locked, mode, onMode }: Props) {
   const fields = paramFields(locked.params)
   const name = countParam(locked.algorithm)
@@ -86,12 +87,13 @@ export function RunIntensity({ form, set, errors, disabled, locked, mode, onMode
   const pick = (m: Intensity) => {
     if (disabled) return
     onMode(m)
-    if (m === "quick") set({ params: applyIntensity(form, "quick", fields, locked.algorithm).params })
+    if (m === "quick") set({ params: applyIntensity(form, "quick", fields).params })
   }
 
   return (
-    <div className="border-b border-border px-5 py-5" data-testid="train-intensity">
-      <SectionHead num="1" title="하이퍼파라미터 (Hyperparameters)" hint={`${label} 를 엔진 기본값으로 둘지 직접 적을지 고릅니다. 많을수록 오래 걸리고 더 자세히 배웁니다.`} />
+    <div className="px-5 py-5" data-testid="train-intensity">
+      <SectionHead num="2" title="하이퍼파라미터 (Hyperparameters)" hint={`${label} 를 엔진 기본값으로 둘지 직접 적을지 고릅니다. 많을수록 오래 걸리고 더 자세히 배웁니다.`} />
+      <p className="-mt-2 mb-3 pl-8 text-xs leading-5 text-muted-foreground" data-testid="train-no-epoch">트리 모델에는 에포크 (Epoch)가 없습니다. 반복 횟수나 트리 개수가 그 자리입니다.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Tile on={mode === "quick"} disabled={disabled} onClick={() => pick("quick")} icon={<Zap className="size-4 text-emerald-500" />} title="기본값 (Default)">
           <p className="mt-2 font-mono text-sm font-semibold" data-testid="train-quick-count">
@@ -104,6 +106,7 @@ export function RunIntensity({ form, set, errors, disabled, locked, mode, onMode
         </Tile>
       </div>
       {precise && field && <PreciseCount props={{ form, set, errors, disabled }} field={field} name={name} label={label} unit={unit} />}
+      {precise && <RunParams fields={fields.filter((f) => f.name !== name)} algorithm={locked.algorithm} props={{ form, set, errors, disabled }} />}
     </div>
   )
 }

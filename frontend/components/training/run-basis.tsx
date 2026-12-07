@@ -27,8 +27,8 @@ function LockedRow({ label, value, hint, testid }: { label: string; value: strin
 
 // 정답 열 곁 글: 회귀는 숫자 하나, 분류는 계약의 분류 값 목록이 있으면 보인다.
 function targetHint(locked: LockedContract, labels: string[] | null): string {
-  if (locked.problemType === "regression") return "학습이 맞히려는 열입니다. 숫자 하나 · 분류 값 없음."
-  const list = labels !== null && labels.length > 0 ? ` 분류 값: ${labels.join(" · ")}.` : ""
+  if (locked.problemType === "regression") return "학습이 맞히려는 열입니다. 숫자 하나 · 라벨 없음."
+  const list = labels !== null && labels.length > 0 ? ` 라벨: ${labels.join(" · ")}.` : ""
   return `학습이 맞히려는 열입니다. 모델이 정합니다.${list}`
 }
 
@@ -53,7 +53,7 @@ export function RunBasis({
   disabled: boolean
 }) {
   return (
-    <div className="flex flex-col gap-4 border-b border-border bg-muted/20 px-5 py-5" data-testid="train-basis">
+    <div className="flex flex-col gap-4 bg-muted/20 px-5 py-5" data-testid="train-basis">
       <h4 className="font-semibold">이 학습의 바탕</h4>
       <div className="flex flex-col gap-0.5">
         <p className="text-sm">
@@ -67,9 +67,9 @@ export function RunBasis({
       <fieldset disabled={disabled} className="min-w-0 border-0 p-0">
         <DatasetField source={datasets} value={dataset} onChange={onDataset} error={datasetError} plain />
       </fieldset>
-      <LockedRow label="학습 방법" value={algorithmName(locked.algorithm)} hint="모델이 정한 방법이라 바꿀 수 없습니다." testid="train-algorithm" />
-      <LockedRow label="문제 종류" value={problemName(locked.problemType)} hint="맞히는 것이 분류인지 값인지입니다. 모델이 정합니다." testid="train-problem-type" />
-      <LockedRow label="정답 열" value={locked.target} hint={targetHint(locked, labels)} testid="train-target" />
+      <LockedRow label="알고리즘 (Algorithm)" value={algorithmName(locked.algorithm)} hint="모델이 정한 알고리즘이라 바꿀 수 없습니다." testid="train-algorithm" />
+      <LockedRow label="문제 유형 (Problem type)" value={problemName(locked.problemType)} hint="맞히는 것이 분류인지 값인지입니다. 모델이 정합니다." testid="train-problem-type" />
+      <LockedRow label="타깃 열 (Target)" value={locked.target} hint={targetHint(locked, labels)} testid="train-target" />
     </div>
   )
 }

@@ -23,11 +23,11 @@ export function bandView(status: string | null, verdict: { kind: VerdictKind; te
   if (status !== "succeeded" || verdict === null) return { tone: "neutral", title: "학습 중", text: "학습이 끝나면 결과가 여기에 보입니다." }
   switch (verdict.kind) {
     case "passed":
-      return { tone: "ok", title: "학습 완료", text: "합격 기준을 넘었습니다. 새 모델을 등록할 수 있습니다." }
+      return { tone: "ok", title: "학습 완료", text: "합격 임계값을 넘었습니다. 새 모델을 등록할 수 있습니다." }
     case "not_set":
-      return { tone: "neutral", title: "학습 완료", text: "합격 기준 없이 학습했습니다. 숫자를 보고 등록을 정하세요." }
+      return { tone: "neutral", title: "학습 완료", text: "합격 임계값 없이 학습했습니다. 숫자를 보고 등록을 정하세요." }
     case "below_threshold":
-      return { tone: "bad", title: "합격 기준 미달", text: "합격 기준에 못 미쳐 새 모델을 만들지 않았습니다." }
+      return { tone: "bad", title: "합격 임계값 미달", text: "합격 임계값에 못 미쳐 새 모델을 만들지 않았습니다." }
     default:
       return { tone: "neutral", title: "학습 완료", text: verdict.text }
   }

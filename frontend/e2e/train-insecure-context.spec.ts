@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { pickModel } from "./train-pick"
+import { openSetting, pickModel } from "./train-pick"
 
 // 보안 문맥이 아닌 화면(http://서버주소)에서도 「학습 시작」 이 학습 요청을 보낸다 — 가짜 응답(실제 엔진 값이 아니다).
 // localhost 는 늘 보안 문맥이라, 그런 화면에 없는 crypto.randomUUID 를 초기 스크립트로 지워 흉내 낸다.
@@ -75,7 +75,9 @@ test("crypto.randomUUID 가 없는 화면에서 「학습 시작」 → 학습 P
   await pickModel(page, 3)
   await page.getByTestId("train-model-next").click()
   await page.getByTestId("train-dataset").selectOption("5")
+  await openSetting(page, "criterion")
   await page.getByTestId("train-metric").selectOption("accuracy")
+  await openSetting(page, "summary")
   await page.getByTestId("train-submit").click()
 
   await expect(page.getByTestId("train-state")).toBeVisible()

@@ -163,7 +163,7 @@ const TRAIN_RECORD_WORDS: Record<string, Record<string, string>> = {
   provenance: { real: "실제 실행", simulated: "예시(실제 값 아님)", unknown: "모름" },
   found_by: { key_rule: "학습 저장 규칙", model_version: "모델 버전 기록", conflict: "기록이 서로 어긋남" },
   file_state: { present: "있음", purged: "삭제됨", absent: "파일 없음", unknown: "알 수 없음" },
-  validation_verdict: { passed: "합격", below_threshold: "합격 기준 미달", not_set: "합격 기준 없음" },
+  validation_verdict: { passed: "합격", below_threshold: "합격 임계값 미달", not_set: "합격 임계값 없음" },
   split_method: { random: "무작위", time_based: "시간 순", group: "묶음별", manual: "직접 지정" },
   hyperparameters_source: { user: "사용자 입력", preset: "미리 정한 값", default: "기본값", aas: "AAS 값" },
 }

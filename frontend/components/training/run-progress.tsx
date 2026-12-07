@@ -26,7 +26,7 @@ function Ready({ versionId, summary }: { versionId: number; summary: string[] })
         <Play className="size-7" />
       </span>
       <h4 className="mt-5 text-lg font-semibold">학습을 시작할 준비가 되었습니다.</h4>
-      <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">고른 설정을 확인한 뒤 아래 「학습 시작」 을 눌러 주세요.</p>
+      <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">설정을 차례로 확인한 뒤 「요약」 에서 「학습 시작」 을 눌러 주세요.</p>
       <ul className="mt-5 w-full max-w-sm rounded-lg border border-border bg-muted/20 p-3 text-left text-sm" data-testid="train-summary">
         {summary.map((l) => (
           <li key={l}>{l}</li>

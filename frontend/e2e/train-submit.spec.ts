@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 
 import { algorithmName, dtypeName, problemName } from "../lib/training/korean-names"
-import { pickModel as pickCard } from "./train-pick"
+import { openSetting, pickModel as pickCard } from "./train-pick"
 
 // 학습 넣기 끝 시험(0189 새 흐름: 1 단계 카드 · 6 단계 학습 실행 · 7 단계 결과) — 고른 모델 판의 학습 계약으로 넣는 길. 가짜 응답 없음. 시험 스택에서만 돈다(사람 PoC 스택 금지).
 // 보는 것: 계약 칸 = 엔진 학습 계약 · 잠긴 셋(알고리즘 · 문제 종류 · 정답 열) = 계약 값이고 고칠 칸이 아니다 ·
@@ -76,22 +76,26 @@ async function submit(page: Page, dataset: string, threshold: string) {
   await goStep(page, 2)
   await page.getByTestId("train-dataset").selectOption(dataset)
   await goStep(page, 6)
-  // ① 하이퍼파라미터: 직접 설정 타일을 눌러야 반복 칸이 나온다
+  // 하이퍼파라미터 차례: 직접 설정 타일을 눌러야 반복 칸이 나온다
+  await openSetting(page, "params")
   await page.getByTestId("train-intensity").getByRole("button", { name: /직접 설정/ }).click()
   await page.getByTestId("train-param-iterations").fill("100")
-  // 세부 설정(처음 닫힘): 데이터 분할 · 난수 시드
-  await page.getByTestId("train-advanced").locator("summary").click()
+  // 데이터 분할 차례: 분할 방식 · 난수 시드(접힘)
+  await openSetting(page, "split")
   await page.getByTestId("train-split-method").selectOption("random")
+  await page.getByTestId("train-seed-more").locator("summary").click()
   await page.getByTestId("train-seed").fill("42")
-  // ② 분할: 비율 칸은 읽기 칸이다 — 손잡이 둘로 학습 70 · 검증 10 · 시험 20 을 맞춘다
+  // 비율 칸은 읽기 칸이다 — 손잡이 둘로 학습 70 · 검증 10 · 테스트 20 을 맞춘다
   await page.getByTestId("train-handle-a").fill("70")
   await page.getByTestId("train-handle-b").fill("80")
   await expect(page.getByTestId("train-ratio-train")).toHaveValue("70")
   await expect(page.getByTestId("train-ratio-valid")).toHaveValue("10")
   await expect(page.getByTestId("train-ratio-test")).toHaveValue("20")
-  // ③ 합격 기준
+  // 평가 지표 차례
+  await openSetting(page, "criterion")
   await page.getByTestId("train-metric").selectOption("roc_auc")
   await page.getByTestId("train-threshold").fill(threshold)
+  await openSetting(page, "summary")
   const sent = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/de/train-runs")
   await page.getByTestId("train-submit").click()
   const posted = await sent
@@ -126,7 +130,8 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
     await expect(page.getByTestId(id)).toContainText(String(want))
     await notAnInput(page.getByTestId(id))
   }
-  // 반복 칸은 직접 설정 타일 안에, 나머지 매개변수는 세부 설정(닫힘) 안에 있다 — 값은 계약의 기본값
+  // 반복 칸은 직접 설정 타일 아래에, 나머지 매개변수는 그 밑 접힘 안에 있다 — 값은 계약의 기본값
+  await openSetting(page, "params")
   await page.getByTestId("train-intensity").getByRole("button", { name: /직접 설정/ }).click()
   for (const p of c.params) await expect(page.getByTestId(`train-param-${p.name}`)).toHaveValue(String(p.default))
 
@@ -198,6 +203,9 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
   await expect(page.getByTestId("train-contract-reason-text")).not.toBeEmpty()
   await goStep(page, 6)
   await expect(page.getByTestId("train-submit")).toBeDisabled()
+  // 단추 곁에 왜 꺼졌는지와 할 일이 보인다(검수 45 · 60)
+  await expect(page.getByTestId("train-blocked-text")).toContainText("학습할 수 없습니다")
+  await expect(page.getByTestId("train-blocked-fix")).not.toBeEmpty()
   await goStep(page, 2)
   // 그 판으로 만든 데이터셋이 없다 — 고르기 대신 없음 글이고, 꺼진 칸 · 없음 글 · 계약 칸 어디에도 「null」 글자가 없다.
   await expect(page.getByTestId("train-dataset")).toHaveCount(0)

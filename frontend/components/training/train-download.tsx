@@ -68,7 +68,7 @@ export function Download({ jobId, report, below }: { jobId: number; report: Trai
         >
           모델 파일 내려받기
         </a>
-        {below && <span className="text-muted-foreground">합격 기준에 못 미쳐 모델을 만들지 않았습니다.</span>}
+        {below && <span className="text-muted-foreground">합격 임계값에 못 미쳐 모델을 만들지 않았습니다.</span>}
         {failure && (
           <span className="text-destructive" data-testid="train-download-error">
             {failure}

@@ -81,7 +81,7 @@ function StepHeader() {
       <div>
         <h2 className="text-lg font-semibold">모델 고르기</h2>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">
-          내 데이터와 같은 일을 하는 모델을 고르세요. 학습은 그 모델의 꼴(입력 열 · 정답 열)을 그대로 씁니다.
+          내 데이터와 같은 일을 하는 모델을 고르세요. 학습은 그 모델의 꼴(피처 열 · 타깃 열)을 그대로 씁니다.
         </p>
       </div>
     </div>
@@ -132,8 +132,8 @@ function FilterBar({
           />
         </div>
       </FieldLine>
-      <FieldLine label="문제 종류" help="분류는 정해진 값 가운데 하나를, 회귀는 숫자를 맞힙니다. 내 데이터의 정답 열과 같은 종류를 고르세요.">
-        <FilterSelect value={task} values={tasks} text={taskText} onChange={onTask} label="문제 종류" />
+      <FieldLine label="문제 유형 (Problem type)" help="분류는 정해진 값 가운데 하나를, 회귀는 숫자를 맞힙니다. 내 데이터의 타깃 열과 같은 유형을 고르세요.">
+        <FilterSelect value={task} values={tasks} text={taskText} onChange={onTask} label="문제 유형 (Problem type)" />
       </FieldLine>
       <FieldLine label="프레임워크" help="모델을 만든 도구입니다. 특별한 까닭이 없으면 전체로 두세요.">
         <FilterSelect value={framework} values={frameworks} text={(v) => v} onChange={onFramework} label="프레임워크" />

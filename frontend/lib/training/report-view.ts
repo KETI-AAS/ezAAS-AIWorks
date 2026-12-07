@@ -121,11 +121,11 @@ export function verdictView(report: TrainRunReport): { kind: VerdictKind; text: 
   const v = report.result.validation_verdict
   switch (v) {
     case "passed":
-      return { kind: "passed", text: "합격 기준을 넘었습니다." }
+      return { kind: "passed", text: "합격 임계값을 넘었습니다." }
     case "below_threshold":
-      return { kind: "below_threshold", text: "합격 기준에 못 미쳐 모델을 만들지 않았습니다." }
+      return { kind: "below_threshold", text: "합격 임계값에 못 미쳐 모델을 만들지 않았습니다." }
     case "not_set":
-      return { kind: "not_set", text: "합격 기준을 정하지 않았습니다." }
+      return { kind: "not_set", text: "합격 임계값을 정하지 않았습니다." }
     default:
       return { kind: "unknown", text: `알 수 없는 값: ${valueText(v).text}` }
   }

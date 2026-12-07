@@ -1,6 +1,5 @@
 // 학습 강도(빠른 · 정밀) ↔ 반복 횟수 · 나무 개수 칸. 순수 모듈.
-import type { ParamField } from "./params"
-import { toNumber } from "./params"
+import { defaultParamTexts, toNumber, type ParamField } from "./params"
 import type { TrainForm } from "./request-body"
 
 export type Intensity = "quick" | "precise"
@@ -27,13 +26,10 @@ function sameAsDefault(f: ParamField, text: string | undefined): boolean {
   return n !== null && d !== null && n === d
 }
 
-// 빠른 = 반복 칸을 엔진 기본값 글자로 되돌림(다른 칸은 그대로). 정밀 = 그대로.
-export function applyIntensity(form: TrainForm, intensity: Intensity, params: ParamField[], algorithm: string): TrainForm {
+// 빠른(기본값) = 모든 설정 칸을 엔진 기본값 글자로 되돌림 — 「기본값」 이라 적고 바꾼 값을 몰래 보내지 않는다. 정밀 = 그대로.
+export function applyIntensity(form: TrainForm, intensity: Intensity, params: ParamField[]): TrainForm {
   if (intensity === "precise") return form
-  const name = countParam(algorithm)
-  const field = params.find((f) => f.name === name)
-  if (field === undefined) return form
-  return { ...form, params: { ...form.params, [name]: field.defaultText } }
+  return { ...form, params: { ...form.params, ...defaultParamTexts(params) } }
 }
 
 // 모든 설정 칸이 기본값이면 빠른, 하나라도 다르면 정밀.

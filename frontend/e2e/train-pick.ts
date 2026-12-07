@@ -5,6 +5,13 @@ import { expect, type Locator, type Page } from "@playwright/test"
 
 const CARD = '[data-testid^="train-model-card-"]'
 
+/** 6단계 설정 차례(data · params · split · criterion · summary)를 연다. 「학습 시작」 은 summary 에만 있다. */
+export async function openSetting(page: Page, key: "data" | "params" | "split" | "criterion" | "summary"): Promise<void> {
+  const tab = page.getByTestId(`train-sub-${key}`)
+  await tab.click()
+  await expect(tab).toHaveAttribute("aria-current", "step")
+}
+
 export const modelCard = (page: Page, composition: string | number): Locator => page.locator(`${CARD}[data-composition="${composition}"]`)
 
 /** 짝 번호의 카드를 눌러 고르고, 고른 표시(aria-pressed)가 선 것까지 기다린다. */
