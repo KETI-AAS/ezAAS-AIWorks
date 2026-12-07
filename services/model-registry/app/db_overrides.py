@@ -1,5 +1,5 @@
 # 어긋남 칸 고침 쓰기 · 주인 읽기(0152) — model_version.details._registry.overrides.<칸>.
-# psycopg 는 db.py · db_read.py · db_contract.py · db_hub.py · db_catalog.py 와 이 파일에만. 메시지 · 로그에 접속 문자열도 값도 싣지 않는다.
+# psycopg 는 db.py · db_read.py · db_contract.py · db_hub.py · db_catalog.py · db_dataset_card.py · db_dataset_file.py · db_training_dataset.py 와 이 파일에만. 메시지 · 로그에 접속 문자열도 값도 싣지 않는다.
 import logging
 
 import psycopg

@@ -77,6 +77,20 @@ def test_get_deps_의_데이터셋_글_쓰기_람다는_접속_문자열과_인�
     assert calls == [("postgresql://x", 7, {"summary": "가"}, 2)]
 
 
+def test_get_deps_의_학습_데이터셋_잇기_람다는_접속_문자열을_앞에_붙이고_키워드_인자를_그대로_넘긴다(monkeypatch):
+    from app import db_training_dataset
+
+    calls = []
+    monkeypatch.setattr(db_training_dataset, "link_ready_dataset", lambda *a, **kw: calls.append((a, kw)) or {"state": "linked"})
+    main._state.clear()
+    main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 1)
+    try:
+        assert main.get_deps().link_training_dataset(version_id=7, name="n") == {"state": "linked"}
+    finally:
+        main._state.clear()
+    assert calls == [(("postgresql://x",), {"version_id": 7, "name": "n"})]
+
+
 def test_get_deps_의_데이터셋_파일_람다는_접속_문자열과_인자를_그대로_넘기고_저장소는_데이터셋_버킷이다(monkeypatch):
     from app import db_dataset_file
 

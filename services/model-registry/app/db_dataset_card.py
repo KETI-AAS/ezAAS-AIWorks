@@ -1,5 +1,5 @@
 # 데이터셋 개요 · 키워드 · 공개 범위 쓰기(0201) — model_version.details._registry.dataset_card(등록마다) + ai_dataset.description · tags(비었을 때만).
-# psycopg 는 db.py · db_read.py · db_contract.py · db_hub.py · db_catalog.py · db_overrides.py 와 이 파일에만. 메시지 · 로그에 접속 문자열도 값도 싣지 않는다.
+# psycopg 는 db.py · db_read.py · db_contract.py · db_hub.py · db_catalog.py · db_overrides.py · db_dataset_file.py · db_training_dataset.py 와 이 파일에만. 메시지 · 로그에 접속 문자열도 값도 싣지 않는다.
 # ai_dataset.license · task_type 과 dataset_version 은 건드리지 않는다(판 다시 쓰기 판정 metadata_matches 가 그대로).
 import logging
 from typing import Any

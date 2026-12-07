@@ -34,6 +34,7 @@
 | `app/request_id.py` | 요청 ID 미들웨어(순수 ASGI, 가장 바깥). input-files 의 같은 파일과 같다 |
 | `app/dataset_card.py` · `app/db_dataset_card.py` | 등록 뒤 데이터셋 개요 · 키워드 · 공개 범위 저장 순서(본문 검사 · 주인 확인) · 쓰기 SQL. 검사는 `model_card.py` 것을 쓴다. psycopg 는 뒤쪽 파일에만 |
 | `app/dataset_file.py` · `app/db_dataset_file.py` | 학습 데이터셋 파일 올리기 순서(`upload_dataset` — 꼴 가름 `detect_format` · 저장소에 없을 때만 올림 · storage_object 한 행) · SQL(`upsert_dataset_object` · 등록 때 행 확인 `find_dataset_object` · 내려받기 대상 읽기 `read_download_target`). psycopg 는 뒤쪽 파일에만 |
+| `app/training_dataset.py` · `app/db_training_dataset.py` | 학습 데이터셋 잇기(0245) — 열 대조(`decide` · 순수: 기준 입력의 입력 칸 + 타깃 = 올린 csv 의 열) · 엔진 학습 데이터셋 사슬 쓰기(`link_ready_dataset`). psycopg 는 뒤쪽 파일에만 |
 | `app/download.py` | 파일 내려받기 순서(`open_download` — 판 찾기 → 대상 객체 → 공개 범위 규칙 `check_visibility` → 저장소에서 열기 → 머리글). 공개 범위 규칙은 이 파일 한 곳. FastAPI 를 모른다 |
 | `app/audit.py` | `audit_log` 한 행 쓰기(`write_audit`) · detail 허용 목록. psycopg 연결은 부르는 쪽의 것 |
 | `tests/` | 단위 시험 |
@@ -156,7 +157,7 @@ AASX 출처(`X-Hub-Instance-Key` · `X-Aasx-Sha256`) · `X-Python-Version` · `X
 
 ### 응답 201 (`POST /model-registrations`)
 
-`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `aasx_source`(`hub` = Hub 에서 받음 · `mirror` = 서버2 사본으로 만듦 · `upload` = 올린 파일) · `aasx_sha256` · `aasx_size_bytes`(저장한 AASX 의 해시 · 바이트 수 — 응답에만 싣고 행 · 저장 꼴은 그대로, 카드 0155) · `dataset`(`{ai_dataset_id, aid_version_id, name, version, reused, notes}` - `version` 은 DB 에 적힌 판 이름이다: AAS 가 준 글 그대로이고, 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` 이 붙는다(재사용이면 그 판의 이름). `notes` 는 알림 낱말).
+`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `aasx_source`(`hub` = Hub 에서 받음 · `mirror` = 서버2 사본으로 만듦 · `upload` = 올린 파일) · `aasx_sha256` · `aasx_size_bytes`(저장한 AASX 의 해시 · 바이트 수 — 응답에만 싣고 행 · 저장 꼴은 그대로, 카드 0155) · `dataset`(`{ai_dataset_id, aid_version_id, name, version, reused, notes}` - `version` 은 DB 에 적힌 판 이름이다: AAS 가 준 글 그대로이고, 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` 이 붙는다(재사용이면 그 판의 이름). `notes` 는 알림 낱말) · `training_dataset`(데이터셋 파일이 없으면 null. `{state:"linked", legacy_dataset_id, dataset_build_id, ai_ready_dataset_id, storage_object_id}` | `{state:"column_mismatch", missing:[열 이름], extra:[열 이름]}` | `{state:"not_linked", reason}` | `{state:"link_failed"}`).
 
 `prepare_error` 는 행이 이미 써진 뒤 DE 준비가 실패했다는 뜻이다. 행은 남는다. `code` 가 `registration.de_unreachable` 이면 DE 에 닿지 못한 것(`status` 는 null), `registration.de_rejected` 이면 DE 가 202 가 아닌 `status` 로 답한 것이다. 둘 다 다시 부르기 경로로 재시도한다.
 
@@ -189,7 +190,9 @@ AASX 출처(`X-Hub-Instance-Key` · `X-Aasx-Sha256`) · `X-Python-Version` · `X
  "aas_composition_id", "aas_identifier", "aas_version_label",
  "dataset": {"ai_dataset_id", "name", "product_aas_identifier", "undecided",
              "current_aid_version_id"|null, "current_version"|null},
- "train_contract": {"present", "notice"|null}}
+ "train_contract": {"present", "notice"|null},
+ "training_dataset": null | {"state":"linked","ai_ready_dataset_id"} | {"state":"column_mismatch","missing":[…],"extra":[…]}
+                          | {"state":"not_linked","reason"} | {"state":"link_failed"}}
 ```
 
 짝 · AAS 가 없는 판(엔진 학습이 만든 판 등)과 지운 모델의 판은 나오지 않는다. 한 모델에 짝이 여럿이면 가장 나중 짝 하나만 쓴다. `undecided` 는 데이터셋이 「미정」 데이터셋인가. `dataset.current_*` 는 짝이 가리키는 **데이터셋의 지금 판**이다(짝은 판이 아니라 데이터셋을 가리킨다).
@@ -239,6 +242,8 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 
 `dataset_version.storage` 는 데이터셋 파일을 싣지 않은 등록에서는 빈 값이다(`storage_object_id` 는 NULL). 파일을 실은 등록(`X-Dataset-Sha256`)은 새 판에 `s3://<데이터셋 버킷>/sha256/<지문>` 과 `storage_object_id` 를 적는다 — 이미 있는 판 행은 고치지 않는다. 짝(`aas_composition`)이 판이 아니라 데이터셋을 가리키는 코어 표의 한계로, 같은 데이터셋의 다른 판이 뒤에 오면 `current_dataset_version_id` 가 옮겨 간다.
 같은 내용 해시여도 jsonb 칸(`labeled` · `size_information` · `metadata` · `contact_information` · `boundary_conditions`) 하나라도 다르면 새 판을 더하고 앞 판 행은 고치지 않는다 - 앞 판을 가리키는 추론 · 학습 작업이 보던 값이 그대로다. `metadata` 는 학습 계약 열쇠와 `_registry.aas_version_label` 을 빼고 견준다. 세부 유형 · 적용 과제(`dataset_screen`)는 모델 판 `details` 에만 남아 이 판정에 들어가지 않는다. 같은 해시 · 같은 칸이고 파일(`storage_object_id`)도 같으면(둘 다 없음도 같다) 판 행을 쓰지 않는다(학습 계약 사전만 옮겨 적고, 이미 같은 값이면 그것도 쓰지 않는다). 판 이름은 AAS 글 그대로 적는다. 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` … 첫 빈 번호를 붙이고, 그때만 AAS 가 준 원래 이름을 `metadata._registry.aas_version_label` 에 남긴다(판 이름 유일 조건은 코어 표 몫이라 그대로 둔다). 같은 `URIOfTheProduct` 의 등록은 `ai_dataset` 행을 잠가(`FOR UPDATE`) 줄 세워, 같은 이름을 동시에 등록해도 이름이 부딪히지 않는다. 같은 `URIOfTheProduct` 를 처음 동시에 등록하면 `ai_dataset` 이 둘 생길 수 있다(코어 표에 유일 조건이 없다 — 코어팀 몫).
+
+**학습 데이터셋 잇기(0245).** 데이터셋 파일(`X-Dataset-Sha256`)을 실은 등록에서, 올린 csv 의 열이 모델의 입력 칸(묶음 `reference/input.json` 의 열 이름) + 타깃(`labeled._registry.annotation.target.column_name`, 없으면 `TargetVariable`)과 순서 무관하게 정확히 같으면, 등록 행을 쓴 바로 뒤에 엔진이 찾는 사슬 한 줄(`legacy_dataset` → `dataset_build` → `ai_ready_dataset`)을 **한 트랜잭션**에 만든다 — 엔진 `GET /ai-ready-datasets?ai_model_version_id=` 가 그 판의 데이터셋으로 돌려준다. 올리기가 쓴 `storage_object` 행을 그대로 가리키므로 새 객체 · 새 `storage_object` 행은 없다(같은 파일로 판을 더 등록하면 사슬만 판마다 하나씩 는다). 열이 다르거나(`column_mismatch` — 빠진 열 · 넘친 열) 판정할 수 없으면(`not_linked` — 낱말 `summary_missing` · `not_csv` · `columns_unread` · `features_unknown` · `target_unknown` · `target_is_feature` · `not_wired`) 잇지 않고 까닭을 `details._registry.training_dataset` 에 남긴다. 잇다가 실패해도 등록은 끝난다(응답 `link_failed`, 로그에는 예외 종류만). 이은 사슬의 번호는 같은 칸에 적힌다. 되돌리기: 그 번호로 `ai_ready_dataset` → `dataset_build` → `legacy_dataset` 순으로 지운다(`storage_object` 는 남긴다).
 
 1~4 에서 실패하면 아무것도 올리지 않고 행도 없다. 임시 파일과 받은 AASX 는 언제나 지운다.
 
