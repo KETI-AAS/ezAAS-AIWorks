@@ -2,11 +2,12 @@
 
 // 칸 목록(lib/register/step2-fields.ts)의 text · textarea · select · keywords 칸을 그리는 한 곳(카드 0225).
 // 칸마다 글 · 이름 · 설명 · 저장 상한 줄은 FIELD_TEXT, 어떤 칸이 어느 물음에 있는지는 목록이 정한다. 생김새는 카드 0224 의 물음 컴포넌트가 칸마다 직접 그리던 것과 같다.
-import { Field, FieldRule, KeywordField } from "@/components/register/step2/field-parts"
+import { Field, FieldRule, KeywordField, SourceLine } from "@/components/register/step2/field-parts"
 import { taskItems, visibilityOptions } from "@/components/register/step2/form-options"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { SOURCE_WORDS } from "@/lib/register/field-names"
 import { keywordsGap, summaryGap } from "@/lib/register/model-card"
 import { FIELD_TEXT } from "@/lib/register/question-text"
 import type { StdField } from "@/lib/register/step2-fields"
@@ -42,6 +43,8 @@ export function FieldView({
   const text = FIELD_TEXT[def.id]
   if (!text) throw new Error(`칸 글이 없는 칸: ${def.id}`) // 목록 시험이 미리 잡는다
   const help = text.help ? <p className="text-xs text-muted-foreground">{text.help}</p> : null
+  // 이 칸들은 미리 채우지 않으므로 값이 있으면 사람이 적은 것이다. 공개 범위는 처음 값이 있어 붙이지 않는다
+  const origin = value.trim() && def.options !== "visibility" ? <SourceLine text={SOURCE_WORDS.typed} testId={`origin-${def.id}`} /> : null
   const rule = def.limit && text.rule ? <FieldRule gap={def.limit === "summary" ? summaryGap(value) : keywordsGap(value)} rule={text.rule} /> : null
 
   if (def.kind === "text") {
@@ -49,6 +52,7 @@ export function FieldView({
       <Field label={text.label} required={def.required}>
         <Input data-reg-field={def.id} value={value} onChange={(event) => onChange(event.target.value)} placeholder={text.placeholder} className="h-11 px-4" />
         {help}
+        {origin}
         {below}
       </Field>
     )
@@ -59,6 +63,7 @@ export function FieldView({
         <Textarea data-reg-field={def.id} value={value} onChange={(event) => onChange(event.target.value)} placeholder={text.placeholder} className="min-h-28" />
         {help}
         {rule}
+        {origin}
         {below}
       </Field>
     )
@@ -69,6 +74,7 @@ export function FieldView({
         <KeywordField fieldId={def.id} value={value} suggestions={keywords.suggestions} onChange={onChange} onRegister={keywords.onRegister} />
         {help}
         {rule}
+        {origin}
         {below}
       </Field>
     )
@@ -87,6 +93,7 @@ export function FieldView({
         </SelectContent>
       </Select>
       {help}
+      {origin}
       {below}
     </Field>
   )

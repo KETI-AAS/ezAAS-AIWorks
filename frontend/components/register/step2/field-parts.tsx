@@ -12,6 +12,16 @@ export function FieldRule({ gap, rule }: { gap: string | null; rule: string }) {
   return <p className={cn("text-xs", gap ? "text-destructive" : "text-muted-foreground")} role={gap ? "alert" : undefined}>{gap ?? rule}</p>
 }
 
+/** 값이 어디서 왔는지 · 못 뽑았으면 무엇을 해야 하는지 — 칸 아래 한 줄. 2 단계의 모든 칸이 이 부품으로 그린다(0231). */
+export function SourceLine({ text, testId }: { text: string | null | undefined; testId?: string }) {
+  if (!text) return null
+  return (
+    <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]" data-testid={testId}>
+      {text}
+    </p>
+  )
+}
+
 export function Field({
   label,
   children,
@@ -33,9 +43,9 @@ export function Field({
           {label}
           {required && <span className="ml-1 text-destructive" aria-hidden="true">*</span>}
         </label>
-        {source && <span className="text-xs text-muted-foreground">{source}</span>}
       </div>
       {children}
+      <SourceLine text={source} />
     </div>
   )
 }

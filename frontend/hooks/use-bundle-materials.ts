@@ -62,6 +62,8 @@ export function useBundleMaterials(c: BundleContext) {
   return {
     refInput, setRefInput, refAnswer, setRefAnswer, entry, setEntry, requirements, setRequirements, zip, setZip,
     judged,
+    /** 읽은 기준 답(읽는 중 · 안 골랐으면 null) — 라벨 미리 채움이 쓴다(0231) */
+    answer,
     zipSeen,
     reset,
   }
