@@ -4,11 +4,12 @@
 import { Building2, Database, HardDrive, ScrollText, Tags } from "lucide-react"
 
 import { DatasetSummaryBlock } from "@/components/register/step2/dataset-summary-block"
-import { RegisteredCard, useRowLimit } from "@/components/registry/detail-values"
+import { RegisteredCard } from "@/components/registry/detail-values"
 import { DistributionChart } from "@/components/registry/distribution-chart"
 import { InfoRow, StatTile } from "@/components/registry/stat-tile"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useLongList } from "@/components/ui/long-list"
 import { Separator } from "@/components/ui/separator"
 import type { DatasetSummary } from "@/lib/register/dataset-summary"
 import { SOURCE_WORDS } from "@/lib/register/field-names"
@@ -16,11 +17,8 @@ import type { Visibility } from "@/lib/register/model-card"
 import type { CatalogDatasetDetail } from "@/lib/registry/catalog-types"
 import { basicFacts, datasetTiles, sourceGroups, storageFacts, type Fact } from "@/lib/registry/dataset-facts"
 
-/** 20줄이 넘으면 앞 다섯 줄만 먼저 보인다. */
-export const foldOver20 = (length: number) => (length > 20 ? 5 : undefined)
-
 function Facts({ title, icon: Icon, facts }: { title: string; icon: typeof Database; facts: Fact[] }) {
-  const { shown, toggle } = useRowLimit(facts, foldOver20(facts.length))
+  const { shown, toggle } = useLongList(facts)
   return (
     <Card>
       <CardHeader>
@@ -60,7 +58,7 @@ function LabelCounts({ labels }: { labels: NonNullable<DatasetSummary["labels"]>
 }
 
 function Labels({ names }: { names: string[] }) {
-  const { shown, toggle } = useRowLimit(names, foldOver20(names.length))
+  const { shown, toggle } = useLongList(names)
   return (
     <Card>
       <CardHeader>

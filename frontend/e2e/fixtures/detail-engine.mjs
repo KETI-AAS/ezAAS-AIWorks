@@ -27,7 +27,7 @@ const MODELS = {
     metrics_source: "aas",
     overrides: { ai_framework: { source: "user", value: "catboost", aas_value: "scikit-learn 1.7", conflict: "ai_framework", actor: 43, at } },
   }),
-  55: model(55, { name: "고장 분류 견본", task_type: "Classification", framework: "CatBoost", metrics: { accuracy: 0.991, roc_auc: 0.9799 }, visibility: "private" }),
+  55: model(55, { name: "고장 분류 견본", task_type: "Classification", framework: "CatBoost", metrics: { accuracy: 0.991, roc_auc: 0.9799 }, visibility: "private", serving: { readiness_state: "ready", modality: "tabular", problem_type: "classification" } }),
   80: model(80, { name: "준비 전 견본", framework: null, serving: null }),
   61: model(61, {
     name: "엇갈림 견본",
@@ -120,7 +120,7 @@ const datasetDetail = { ...DATASET, ...STORED, versions: [{ aid_version_id: 8, v
 const spec = (id) => ({
   ai_model_version_id: id, prepared: true, modality: "tabular", problem_type: "regression",
   // 55 는 일곱 칸 — 짝 상세의 「다섯 줄 + 모두 보기」 견본(0233)
-  features: ["X1", "RATIO_2", "MIX3", "IN/OUT GAP", "AMBIENT_TEMP", ...(id === 55 ? ["X6", "X7"] : [])].map(feature),
+  features: ["X1", "RATIO_2", "MIX3", "IN/OUT GAP", "AMBIENT_TEMP", ...(id === 55 ? ["sap_unwind_tension", "a_very_long_feature_name_that_has_to_be_cut_with_an_ellipsis"] : [])].map(feature),
   output_contract: { element: "object", outputs: [{ name: "Y1", meaning: "두께" }] },
   provenance: "real",
 })

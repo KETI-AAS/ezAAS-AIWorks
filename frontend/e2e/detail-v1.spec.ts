@@ -104,6 +104,19 @@ test("짝 상세(0233): 일곱 칸은 다섯 줄 + 모두 보기 · 공개 범�
   await shot(page, "pair-0233-reg55")
   await page.getByTestId("show-all-rows").click()
   await expect(rows).toHaveCount(7)
+  // 긴 이름은 한 줄 말줄임 + 올리면 전체, 짧은 이름(18자)은 잘리지 않는다 — 좁은 폭에서도 표 밖으로 밀리지 않는다
+  const long = "a_very_long_feature_name_that_has_to_be_cut_with_an_ellipsis"
+  const cut = (name: string) => page.getByTestId("input-columns").getByTitle(name).evaluate((el) => ({ cut: el.scrollWidth > el.clientWidth, height: el.clientHeight }))
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await cut(long), `긴 이름 ${width}`).toMatchObject({ cut: true })
+    expect((await cut(long)).height, `한 줄 ${width}`).toBeLessThan(24)
+    expect(await cut("sap_unwind_tension"), `짧은 이름 ${width}`).toMatchObject({ cut: false })
+    const hidden = await page.getByTestId("input-columns").evaluate((el) => el.scrollWidth - el.parentElement!.clientWidth)
+    expect(hidden, `표가 잘리지 않음 ${width}`).toBeLessThanOrEqual(0)
+    await shot(page, `pair-0233-longnames-${width}`)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByTestId("show-all-rows").click()
   await expect(rows).toHaveCount(5)
   await expect(page.getByTestId("pair-info")).toContainText("공개 범위비공개")

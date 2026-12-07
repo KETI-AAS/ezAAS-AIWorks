@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 
+import { useLongList } from "@/components/ui/long-list"
 import type { TrainContractState } from "@/hooks/use-train-contract"
 import type { TrainContractView } from "@/lib/de/client"
 import { reasonFix } from "@/lib/training/blocked-reason"
@@ -86,6 +87,7 @@ export function ModelContract({ state }: { state: TrainContractState }) {
 
 function ContractBody({ view }: { view: TrainContractView }) {
   const c = contractView(view)
+  const features = useLongList(c.features)
   return (
     <div className="flex flex-col gap-1">
       {c.simulated && (
@@ -124,12 +126,13 @@ function ContractBody({ view }: { view: TrainContractView }) {
       </p>
       <p>피처 열 {c.features.length}개</p>
       <ol className="list-decimal pl-5">
-        {c.features.map((f) => (
+        {features.shown.map((f) => (
           <li key={f.order} data-testid="train-contract-feature" data-order={f.order}>
             <code>{f.name}</code> — {dtypeName(f.dtype)}
           </li>
         ))}
       </ol>
+      {features.toggle}
         </div>
       </details>
     </div>

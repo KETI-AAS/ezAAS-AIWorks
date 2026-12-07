@@ -37,7 +37,7 @@ import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
-import { useRowLimit } from "@/components/registry/detail-values"
+import { useLongList } from "@/components/ui/long-list"
 import { taskWord } from "@/lib/register/code-words"
 import type { CatalogDatasetDetail } from "@/lib/registry/catalog-types"
 import { versionEntries } from "@/lib/registry/dataset-facts"
@@ -116,7 +116,7 @@ export function DatasetDetail({
 }) {
   const real = aas !== undefined
   const linkedModels = linkedProp ?? getModelsByDataset(dataset.id)
-  const { shown: shownModels, toggle: moreModels } = useRowLimit(linkedModels, linkedModels.length > 20 ? 5 : undefined)
+  const { shown: shownModels, toggle: moreModels } = useLongList(linkedModels)
 
   const total = toNumber(dataset.totalSamples)
   const [trainPct, valPct, testPct] = dataset.splitRatio
