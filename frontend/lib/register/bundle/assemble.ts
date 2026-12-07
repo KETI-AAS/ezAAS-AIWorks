@@ -1,0 +1,72 @@
+// 세 칸의 재료 + 실행 코드 본 → 엔진 묶음 zip 하나(카드 0226). React 없음.
+// 묶음 꼴은 학습 묶음과 같다: entry.py · meta.json · requirements.txt · model/model.<확장자> · reference/input.json · output.json.
+// 등록 요청은 이 zip 을 지금의 모델 묶음 그대로 싣는다(요청 몸통 · 머리글 바뀜 없음).
+import type { Materials } from "@/lib/register/bundle/materials"
+import { storeZip } from "@/lib/register/bundle/store-zip"
+import type { RegError } from "@/lib/register/client"
+
+/** 화면 서버가 실행 코드 본(assets/bundle/entry.py)을 그대로 내주는 길. */
+export const ENTRY_URL = "/api/bundle-entry"
+/** 주석만 있는 requirements — 엔진이 「짓기 필요 없음」으로 보고 그 도구의 기준 이미지를 쓴다. */
+export const REQUIREMENTS = "# no extra packages: the base image of the tool is used\n"
+export const ENTRY_FAILED = "실행 코드를 받지 못해 묶음을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요."
+
+const problemType = (classes: Materials["classes"]) =>
+  !classes ? "regression" : classes.length === 2 ? "binary_classification" : "multiclass_classification"
+
+/** 우리 실행 코드는 학습 묶음처럼 model/model.<확장자> 를 읽고, 사람이 준 실행 코드는 원래 이름을 읽는다. */
+export const modelFileInBundle = (m: Materials, originalName: string) => (m.tool ? `model${m.tool.extension}` : originalName)
+
+export function metaJson(m: Materials, originalName: string): string {
+  return JSON.stringify({
+    algorithm: m.tool?.algorithm,
+    model_file: modelFileInBundle(m, originalName),
+    columns: m.columns,
+    classes: m.classes,
+    target: m.target,
+    problem_type: problemType(m.classes),
+    outputs: m.outputs,
+    original_file: originalName,
+  })
+}
+
+/** 묶음 이름: 모델 파일 이름의 확장자만 .zip 으로. */
+export const bundleName = (modelFileName: string) => `${modelFileName.replace(/\.[^.]*$/, "") || "model"}.zip`
+
+const text = (value: string) => new Blob([value])
+
+/** entry: 우리 실행 코드 본의 글(사람이 준 실행 코드면 쓰지 않는다 — 그때 meta.json 도 만들지 않는다). */
+export async function assembleBundle(model: File, m: Materials, entry: string): Promise<File> {
+  const code = m.own
+    ? [
+        { name: "entry.py", data: m.own.entry },
+        ...(m.own.requirements ? [{ name: "requirements.txt", data: m.own.requirements }] : []),
+      ]
+    : [
+        { name: "entry.py", data: text(entry) },
+        { name: "meta.json", data: text(metaJson(m, model.name)) },
+        { name: "requirements.txt", data: text(REQUIREMENTS) },
+      ]
+  const zip = await storeZip([
+    ...code,
+    { name: `model/${modelFileInBundle(m, model.name)}`, data: model },
+    { name: "reference/input.json", data: text(m.inputJson) },
+    { name: "reference/output.json", data: text(m.answerJson) },
+  ])
+  return new File([zip], bundleName(model.name), { type: "application/zip" })
+}
+
+export type Built = { ok: true; file: File } | { ok: false; error: RegError }
+
+/** 「등록」 때: 실행 코드 본을 받아 묶음을 짓는다. 못 받으면 등록 요청을 보내지 않는다. */
+export async function buildBundle(model: File, m: Materials): Promise<Built> {
+  const failed = (status: number): Built => ({ ok: false, error: { status, code: "registration.bundle_entry_unavailable", message: ENTRY_FAILED } })
+  try {
+    if (m.own) return { ok: true, file: await assembleBundle(model, m, "") }
+    const res = await fetch(ENTRY_URL, { cache: "no-store" })
+    if (!res.ok) return failed(res.status)
+    return { ok: true, file: await assembleBundle(model, m, await res.text()) }
+  } catch {
+    return failed(0)
+  }
+}

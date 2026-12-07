@@ -1,0 +1,143 @@
+import { expect, test, type Page, type Route } from "@playwright/test"
+
+import { storeZip } from "../lib/register/bundle/store-zip"
+import { answerA1, answerModality, expectOpen, fakeBundle, fillStep2, mockDatasetUpload, nextButton, openZipField } from "./helpers/register-step2"
+
+// 모델 파일 · 기준 입력 · 기준 답 세 칸으로 묶음을 짓는 길과 zip 점검(카드 0226). 서버 응답은 흉내 낸다((가짜 응답)) — 실행 코드 본(/api/bundle-entry)만 진짜다.
+// 못 보는 것: 지은 묶음이 엔진에서 「추론 가능」 이 되는지(카드의 실측이 본다).
+
+const json = (route: Route, status: number, body: unknown) =>
+  route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
+const prop = (idShort: string, value: string) => ({ modelType: "Property", idShort, valueType: "xs:string", value })
+const ref = (value: string) => ({ type: "ModelReference", keys: [{ type: "Submodel", value }] })
+const environment = (framework: string) => ({
+  assetAdministrationShells: [
+    { modelType: "AssetAdministrationShell", id: "urn:e2e:aas:b", idShort: "BundleShell", assetInformation: { assetKind: "Instance" }, submodels: [ref("urn:e2e:sm:ds"), ref("urn:e2e:sm:model")] },
+  ],
+  submodels: [
+    { modelType: "Submodel", id: "urn:e2e:sm:ds", idShort: "AIDataset", submodelElements: [prop("DatasetName", "e2e-bundle-set"), prop("Version", "1.0")] },
+    { modelType: "Submodel", id: "urn:e2e:sm:model", idShort: "AIModelNameplate", submodelElements: [prop("Version", "1.0"), prop("Framework", framework), prop("ProgrammingLanguage", "Python 3.12")] },
+  ],
+  conceptDescriptions: [],
+})
+
+async function toStep2(page: Page, framework = "CatBoost") {
+  await mockDatasetUpload(page)
+  await page.route(/\/api\/hub-instances(\?.*)?$/, (route) =>
+    json(route, 200, {
+      items: [{ instance_key: 501, name: "허브 회귀", aas_identifier: "urn:e2e:hub:aas", aas_id_short: "HubAAS", asset_id: "urn:e2e:hub:asset", platform: "ezAAS Hub", updated_at: "2026-11-13T05:10:23+00:00", submodel_count: 2, deleted: false, contains: ["AID", "AIMN"], status: "success" }],
+      total: 1, total_not_deleted: 1, limit: 20, offset: 0,
+      sync: { as_of: "2026-11-13T05:40:17+00:00", stalled: false, consecutive_failures: 0, last_attempt_at: "2026-11-23T08:13:53+00:00", last_error: null, newest_hub_updated_at: "2026-11-13T05:10:23+00:00" },
+    }),
+  )
+  await page.route(/\/api\/hub-instances\/\d+\/environment$/, (route) => json(route, 200, { instance_key: 501, deleted: false, environment: environment(framework) }))
+  await page.goto("/register")
+  await page.getByTestId("hub-row").first().getByRole("button", { name: /가져오기/ }).click()
+  await expect(page.getByText("AAS 허브에서 가져왔습니다")).toBeVisible()
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+}
+
+/** A1 ~ A4 를 회귀 · 타깃 열 yield 로 채우고 모델 파일 물음을 연다. */
+async function toModelQuestion(page: Page) {
+  await answerA1(page)
+  await answerModality(page)
+  await expectOpen(page, "A3")
+  await page.getByTestId("inference-target").fill("yield")
+  await page.getByTestId("inference-names").fill("yield")
+  await nextButton(page).click()
+  await expectOpen(page, "A4")
+  await page.getByTestId("inference-problem").click()
+  await page.getByRole("option", { name: /회귀/ }).click()
+  await nextButton(page).click()
+  await expectOpen(page, "M1")
+}
+
+const pick = (page: Page, testId: string, name: string, text: string | Buffer) =>
+  page.getByTestId(testId).locator('input[type="file"]').setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(text) })
+
+/** zip 의 항목 이름(중앙 목록). */
+function zipNames(zip: Buffer): string[] {
+  const names: string[] = []
+  let p = zip.readUInt32LE(zip.length - 6)
+  while (zip.readUInt32LE(p) === 0x02014b50) {
+    const length = zip.readUInt16LE(p + 28)
+    names.push(zip.toString("utf8", p + 46, p + 46 + length))
+    p += 46 + length
+  }
+  return names
+}
+
+test("(가짜 응답) 세 칸: 점검 글이 칸 아래에 뜨고, 맞으면 등록 몸통은 화면이 지은 zip 하나다", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const sent: { type: string; name: string; python: string | undefined; body: Buffer }[] = []
+  await page.route("**/api/model-registrations", (route) => {
+    const req = route.request()
+    sent.push({ type: req.headers()["content-type"], python: req.headers()["x-python-version"], name: decodeURIComponent(req.headers()["x-file-name"] ?? ""), body: req.postDataBuffer()! })
+    return json(route, 409, { error: { code: "registration.shell_exists", message: "같은 셸 · 판이 이미 등록되어 있다." } })
+  })
+  await toStep2(page)
+  await toModelQuestion(page)
+  await expect(page.getByTestId("bundle-limits")).toContainText("ONNX · 이미지 · 소리 모델은 아직 안 됩니다")
+  await expect(nextButton(page)).toBeDisabled()
+
+  await pick(page, "asset-file-weights", "pcb.cbm", "CBM-BYTES")
+  await pick(page, "asset-file-ref-input", "input.csv", "temp,speed\n1.5,2\n3,4\n")
+  await expect(page.getByTestId("bundle-columns")).toHaveText("이 열 2개가 추론 · 학습의 입력 칸이 됩니다: temp, speed")
+  await pick(page, "asset-file-ref-answer", "answer.csv", "yield\n0.5\n")
+  await expect(page.getByTestId("asset-file-ref-answer-message")).toHaveText("기준 입력은 2줄, 기준 답은 1줄입니다 — 줄 수가 같아야 합니다")
+  await expect(nextButton(page)).toBeDisabled()
+  await pick(page, "asset-file-ref-answer", "answer.csv", "yield\n0.5\n0.7\n")
+  await expect(page.getByTestId("asset-file-ref-answer-message")).toHaveCount(0)
+  await expect(nextButton(page)).toBeEnabled()
+  await page.screenshot({ path: `${process.env.E2E_SHOT_DIR ?? "test-results"}/0226-모델-재료-1440.png`, fullPage: true })
+  await nextButton(page).click()
+  // AAS 명판이 파이썬 버전을 밝혔으면 고르는 칸 없이 값과 출처를 보인다
+  await expect(page.getByTestId("python-from-aas")).toContainText("3.12")
+  await expect(page.getByTestId("python-origin")).toHaveText("AAS 에서")
+  await fillStep2(page, { from: "M2", modelFile: "" })
+
+  await page.getByTestId("register-final").click()
+  await expect(page.getByTestId("reg-error")).toBeVisible()
+  expect(sent).toHaveLength(1)
+  expect(sent[0].type).toBe("application/zip")
+  expect(sent[0].python).toBeUndefined() // 엔진이 AAS 값을 읽는다
+  expect(sent[0].name).toBe("pcb.zip")
+  expect(zipNames(sent[0].body)).toEqual(["entry.py", "meta.json", "model/model.cbm", "reference/input.json", "reference/output.json", "requirements.txt"])
+  const text = sent[0].body.toString("utf8")
+  expect(text).toContain("def load(model_dir: str)")
+  expect(text).toContain('[{"yield":0.5},{"yield":0.7}]')
+})
+
+test("(가짜 응답) 실행 환경이 없는 도구는 고른 순간 막고, 모르는 파일 꼴은 실행 코드 칸이 열린다 · 좁은 화면 넘침 없음", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await toStep2(page)
+  await toModelQuestion(page)
+  await pick(page, "asset-file-weights", "net.onnx", "onnx")
+  await expect(page.getByTestId("asset-file-weights-message")).toHaveText("ONNX 모델은 아직 안 됩니다")
+  await pick(page, "asset-file-weights", "weights.bin", "bin")
+  await expect(page.getByTestId("asset-file-entry")).toBeVisible() // 접힘 없이 바로
+  await expect(page.getByTestId("own-code-details")).toHaveCount(0)
+  await expect(page.getByTestId("asset-file-entry-help")).toHaveText("load(model_dir) 가 predict(rows) 를 가진 것을 돌려줘야 합니다.")
+  await pick(page, "asset-file-ref-input", "input.csv", `${"긴_열_이름_".repeat(12)}\n1\n`)
+  await pick(page, "asset-file-ref-answer", "answer.csv", "yield\n0.5\n")
+  await expect(nextButton(page)).toBeDisabled() // entry.py 가 아직 없다
+  await pick(page, "asset-file-entry", "entry.py", "def load(d): pass\n")
+  await expect(nextButton(page)).toBeEnabled()
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+})
+
+test("(가짜 응답) zip: 맨 위 자리를 보여 주고 둘 수 없는 이름 · 없는 필수 파일은 붉게, 맞는 zip 이면 다음으로 간다", async ({ page }) => {
+  await toStep2(page)
+  await toModelQuestion(page)
+  await openZipField(page)
+  const wrapped = Buffer.from(await (await storeZip([{ name: "mybundle/entry.py", data: new Blob(["x"]) }])).arrayBuffer())
+  await pick(page, "asset-file-model", "wrapped.zip", wrapped)
+  await expect(page.getByTestId("asset-file-model-message")).toContainText("mybundle/ 은 둘 수 없습니다")
+  await expect(page.getByTestId("bundle-zip-tree").locator("[data-bad]").filter({ hasText: "entry.py — 없습니다" })).toHaveCount(1)
+  await expect(nextButton(page)).toBeDisabled()
+  await pick(page, "asset-file-model", "good.zip", await fakeBundle())
+  await expect(page.getByTestId("asset-file-model-message")).toHaveCount(0)
+  await expect(page.getByTestId("bundle-zip-tree").locator("[data-bad]")).toHaveCount(0)
+  await expect(nextButton(page)).toBeEnabled()
+})

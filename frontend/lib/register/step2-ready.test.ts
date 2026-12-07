@@ -11,7 +11,7 @@ const model: ModelForm = {
   keywords: "제조, 센서", assetType: "package", artifactReference: "", dependencyReference: "",
 }
 const dataset: DatasetForm = {
-  title: "베어링 진동", author: "", version: "v1.0", summary: "개요", detailType: "진동 데이터", task: "Regression", visibility: "공개", keywords: "제조",
+  title: "베어링 진동", author: "", version: "v1.0", summary: "개요", detailType: "진동 데이터", task: "Regression", keywords: "제조",
 }
 const full: ReadyValues = { model, dataset, modelArtifactReady: true, datasetFileOk: true, inference: { A2: true, A3: true, A4: true } }
 const IDS = QUESTIONS.map((q) => q.id)
@@ -43,8 +43,8 @@ describe("2 단계 물음별 채움 판정(고정)", () => {
     expect(only(step2Ready(withModel({ task: "" })), ["M3"])).toBe(true)
   })
 
-  it("M4: 공개 범위 · 개요 · 키워드가 비면 못 가고, 개요 500자 · 키워드 10개 · 하나 30자 상한을 넘어도 못 간다", () => {
-    for (const patch of [{ license: "" }, { summary: "  " }, { keywords: "" }, { keywords: "   " }]) expect(only(step2Ready(withModel(patch)), ["M4"]), JSON.stringify(patch)).toBe(true)
+  it("M4: 개요 · 키워드가 비면 못 가고, 개요 500자 · 키워드 10개 · 하나 30자 상한을 넘어도 못 간다", () => {
+    for (const patch of [{ summary: "  " }, { keywords: "" }, { keywords: "   " }]) expect(only(step2Ready(withModel(patch)), ["M4"]), JSON.stringify(patch)).toBe(true)
     // 옛 식의 그대로: 쉼표뿐인 키워드(" , ")는 글자가 남아 「빈 칸」 으로 안 본다(서비스로 가는 키워드 목록은 비지만 다음 물음으로는 간다)
     expect(step2Ready(withModel({ keywords: " , " })).M4).toBe(true)
     expect(step2Ready(withModel({ summary: over(500) })).M4).toBe(true)
@@ -63,7 +63,8 @@ describe("2 단계 물음별 채움 판정(고정)", () => {
   })
 
   it("D4: 제목 · 적용 과제 · 공개 범위 · 개요 · 키워드 중 하나라도 비면 못 간다", () => {
-    for (const patch of [{ title: " " }, { task: "" }, { visibility: "" }, { summary: "" }, { keywords: "" }]) expect(only(step2Ready(withDataset(patch)), ["D4"]), JSON.stringify(patch)).toBe(true)
+    for (const patch of [{ title: " " }, { task: "" }, { summary: "" }, { keywords: "" }]) expect(only(step2Ready(withDataset(patch)), ["D4"]), JSON.stringify(patch)).toBe(true)
+    expect(only(step2Ready(withModel({ license: "" })), ["D4"])).toBe(true) // 공개 범위는 맨 끝 칸(모델 · 데이터셋 한 값)
   })
 
   it("D4: 개요 · 키워드가 저장 상한을 넘으면 못 간다", () => {
@@ -72,7 +73,7 @@ describe("2 단계 물음별 채움 판정(고정)", () => {
   })
 
   it("한 물음의 칸이 비어도 다른 물음의 판정은 안 바뀐다(모델 칸을 다 비워도 데이터셋 물음은 그대로)", () => {
-    const r = step2Ready({ ...full, model: { ...model, title: "", task: "", license: "", summary: "", keywords: "" } })
+    const r = step2Ready({ ...full, model: { ...model, title: "", task: "", summary: "", keywords: "" } })
     expect(only(r, ["M3", "M4"])).toBe(true)
   })
 })

@@ -3,11 +3,14 @@
 // 모델 묶음의 특별한 칸(카드 0225): 모델 파일(또는 참조) · 모델 자산 유형 · 파이썬 판 · 적용 과제 밑 알림.
 // 글 · 고르기 · 긴 글 · 키워드 칸(제목 · 적용 과제 · 공개 범위 · 개요 · 키워드)은 칸 목록과 field-view 가 그린다.
 import { TaskMismatchNotice } from "@/components/register/task-mismatch-notice"
-import { AssetFileField, Field } from "@/components/register/step2/field-parts"
+import { ModelWeightsView } from "@/components/register/step2/custom-bundle"
+import { AssetFileField, Field, LockedBox } from "@/components/register/step2/field-parts"
 import { modelAssetOptions, type ModelAssetOption, type ModelAssetType, type ModelForm } from "@/components/register/step2/form-options"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import type { BundleMaterials } from "@/hooks/use-bundle-materials"
+import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import { BUTTON_TEXT, NOTE_TEXT } from "@/lib/register/question-text"
 
 export type ModelView = {
@@ -16,9 +19,14 @@ export type ModelView = {
   file: File | null
   setFile: (file: File | null) => void
   fileProblem: string | null
+  /** 모델 패키지의 재료(세 칸 · zip)와 점검(0226) */
+  bundle: BundleMaterials
+  zipProblem: string | null
   selectedAsset: ModelAssetOption
   submitting: boolean
   pythonVersion: string
+  /** AAS 명판이 밝힌 버전(없으면 null) — 있으면 고르지 않는다 */
+  aasPythonVersion: string | null
   setPythonVersion: (value: string) => void
   taskMismatch: string | null
   onBackToProblem: () => void
@@ -28,6 +36,7 @@ export type ModelView = {
 
 export function ModelFileView({ m }: { m: ModelView }) {
   const { form, selectedAsset } = m
+  if (selectedAsset.value === "package") return <ModelWeightsView m={m} />
   return (
     <>
       {selectedAsset.source === "file" ? (
@@ -106,16 +115,27 @@ export function AssetTypeView({ m }: { m: ModelView }) {
 }
 
 export function PythonVersionView({ m }: { m: ModelView }) {
+  if (m.aasPythonVersion) {
+    return (
+      <Field label={FIELD_NAME.python}>
+        <div data-reg-field="pyVer" data-testid="python-from-aas">
+          <LockedBox value={m.aasPythonVersion} />
+        </div>
+        <p className="text-xs text-muted-foreground" data-testid="python-origin">{SOURCE_WORDS.aas}</p>
+      </Field>
+    )
+  }
   return (
-    <Field label="파이썬 판">
+    <Field label={FIELD_NAME.python}>
       <Select value={m.pythonVersion || "none"} onValueChange={(value) => m.setPythonVersion(value === "none" ? "" : (value as string))}>
-        <SelectTrigger data-reg-field="pyVer" className="h-10 w-full rounded-lg"><SelectValue placeholder="고르지 않음" /></SelectTrigger>
+        <SelectTrigger data-reg-field="pyVer" className="h-10 w-full rounded-lg"><SelectValue placeholder={NOTE_TEXT.pythonNone} /></SelectTrigger>
         <SelectContent>
-          {[["none", "고르지 않음"], ["3.9", "3.9"], ["3.12", "3.12"]].map(([value, label]) => (
+          {[["none", NOTE_TEXT.pythonNone], ["3.9", "3.9"], ["3.12", "3.12"]].map(([value, label]) => (
             <SelectItem key={value} value={value}>{label}</SelectItem>
           ))}
         </SelectContent>
       </Select>
+      <p className="text-xs text-muted-foreground" data-testid="python-origin">{m.pythonVersion ? SOURCE_WORDS.typed : NOTE_TEXT.pythonMissing}</p>
     </Field>
   )
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test"
 
-import { answerA1, answerDatasetIntro, answerDatasetShape, answerInference, answerModelIntro, answerModelTitle, answerPython, expectOpen, fillStep2, fillSteps, mockDatasetUpload, nextButton } from "./helpers/register-step2"
+import { answerA1, answerDatasetIntro, answerDatasetShape, answerInference, answerModelIntro, answerModelTitle, answerPython, expectOpen, fakeBundle, fillStep2, fillSteps, mockDatasetUpload, nextButton, openZipField } from "./helpers/register-step2"
 
 // 등록 화면 겉모양: 9월 꼴 파일 칸(점선 상자 · 찾아보기 · 제거) · 완성 패널 없음(registry 0214) · 묶음 검증 카드(0146).
 // 모두 (가짜 응답)이다: 허브 목록 · 구조 · 등록 · 엔진 쪽 읽기를 page.route 가 흉내 낸다. 서버 쪽 읽기(결과 주소)는 가짜 서버가 받는다:
@@ -92,7 +92,7 @@ async function toStep2(page: Page) {
   await expect(page.getByRole("heading", { name: "정보 입력 — 모델을 돌릴 계약서를 만듭니다" })).toBeVisible()
 }
 
-const zipFile = (name: string) => ({ name, mimeType: "application/zip", buffer: Buffer.from("PK-zip-bytes") })
+const zipFile = async (name: string) => ({ name, mimeType: "application/zip", buffer: await fakeBundle() })
 const csvFile = { name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") }
 const EMPTY = "파일을 선택해 주세요"
 
@@ -121,6 +121,7 @@ test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 �
 
   // 모델 zip 칸: 빈 칸 → .tar(상자 아래 까닭 글) → 제거 → .zip
   await expectOpen(page, "M1")
+  await openZipField(page)
   const model = page.getByTestId("asset-file-model")
   await expect(model).toContainText(EMPTY)
   await expect(model).toHaveAttribute("data-status", "empty")
@@ -128,14 +129,14 @@ test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 �
   await expect(model).toContainText("찾아보기")
   await expect(model.getByRole("button", { name: "제거" })).toHaveCount(0)
   await expect(nextButton(page)).toBeDisabled() // 파일을 고르기 전에는 다음 물음으로 못 간다
-  const input = page.locator('input[type="file"]')
-  await input.setInputFiles({ name: "model.tar", mimeType: "application/x-tar", buffer: Buffer.from("tar") })
+  const zipInput = model.locator('input[type="file"]')
+  await zipInput.setInputFiles({ name: "model.tar", mimeType: "application/x-tar", buffer: Buffer.from("tar") })
   await expect(model).toHaveAttribute("data-status", "error")
   await expect(page.getByTestId("asset-file-model-message")).toContainText("받는 형식: .zip")
   await expect(model).toContainText("model.tar")
   await model.getByRole("button", { name: "제거" }).click()
   await expect(model).toContainText(EMPTY)
-  await input.setInputFiles(zipFile("bundle.zip"))
+  await zipInput.setInputFiles(await zipFile("bundle.zip"))
   await expect(model).toHaveAttribute("data-status", "picked")
   await expect(model).toContainText("bundle.zip")
   await expect(model.getByRole("button", { name: "제거" })).toBeVisible()
@@ -148,6 +149,7 @@ test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 �
 
   // 데이터셋 파일 칸: 빈 칸 → 고름(이름 · 제거) → 꼴은 가리지 않는다(.exe 도 이름만) → 제거 → 빈 칸 → 같은 파일 다시 → 끌어 놓기
   await expectOpen(page, "D1")
+  const input = page.locator('input[type="file"]')
   const ds = page.getByTestId("asset-file-dataset")
   await expect(ds).toContainText(EMPTY)
   await expect(ds).toHaveAttribute("data-status", "empty")
@@ -216,7 +218,7 @@ test("(가짜 응답) 3 단계: 추론 칸이 비면 다음 물음이 막히고 
   await page.getByTestId("register-final").click()
   await expect(page.getByTestId("reg-error")).toContainText("같은 이름의 모델이 이미 있습니다")
   // 보낸 몸통은 모델 파일 바이트 그대로(데이터셋 파일은 싣지 않는다)
-  expect(sent).toBe("PK-zip-bytes")
+  expect(sent).toBe((await fakeBundle()).toString())
 
   // (c) 다시 누르면 요청이 도는 동안 「등록」 이 「등록하는 중…」 으로 꺼진다(진행률 숫자 없음) · 끝나면 결과
   await page.getByTestId("register-final").click()

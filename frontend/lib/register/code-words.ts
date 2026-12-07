@@ -20,7 +20,7 @@ const NOTE_WORDS: Record<string, string> = {
   annotation_format_unsupported: "첨부 표의 형식(.csv 가 아님)을 읽을 수 없습니다",
   annotation_columns_missing: "첨부 표에 필요한 열이 없습니다",
   annotation_duplicate_column: "첨부 표에 같은 이름의 열이 여럿 있습니다",
-  annotation_target_count: "첨부 표에서 맞히는 열을 하나로 정하지 못했습니다",
+  annotation_target_count: "첨부 표에서 타깃 열을 하나로 정하지 못했습니다",
   annotation_category_duplicate: "분류 값이 겹쳐 분류 이름을 쓰지 않았습니다",
   annotation_category_names_mismatch: "분류 이름이 분류 값과 맞지 않습니다",
   annotation_category_name_too_long: "분류 이름이 너무 깁니다",

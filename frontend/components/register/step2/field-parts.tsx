@@ -1,7 +1,7 @@
 "use client"
 
 // 등록 2 단계 물음들이 같이 쓰는 칸 부품(칸 틀 · 칸 아래 한 줄 · 키워드 · 점선 파일 상자 · 잠긴 값). register-workflow 에 있던 것을 그대로 옮겼다(카드 0224).
-import { Lock, Sparkles, Tag, UploadCloud, X } from "lucide-react"
+import { Lock, Tag, UploadCloud, X } from "lucide-react"
 import { useRef, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
@@ -16,13 +16,14 @@ export function Field({
   label,
   children,
   className,
-  auto,
+  source,
   required,
 }: {
   label: string
   children: React.ReactNode
   className?: string
-  auto?: boolean
+  /** 값이 온 곳(lib/register/field-names 의 SOURCE_WORDS) */
+  source?: string
   required?: boolean
 }) {
   return (
@@ -32,15 +33,7 @@ export function Field({
           {label}
           {required && <span className="ml-1 text-destructive" aria-hidden="true">*</span>}
         </label>
-        {auto && (
-          <Badge
-            variant="secondary"
-            className="h-5 gap-1 px-1.5 text-[10px] font-normal text-chart-2"
-          >
-            <Sparkles className="size-3" />
-            자동으로 읽음
-          </Badge>
-        )}
+        {source && <span className="text-xs text-muted-foreground">{source}</span>}
       </div>
       {children}
     </div>

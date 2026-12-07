@@ -1,6 +1,7 @@
 // 등록 2 단계 물음마다의 제목 · 「계약서에서의 뜻」 한 줄 · 단추 · 띠 글. React 없음. 글은 이 한 곳에만 둔다(카드 0224 시안 「화면 글」 표 그대로).
 // 모두 한글이다 — 고유명사(파일 형식 · 도구 이름)만 예외. 내부 코드는 화면에 쓰지 않는다.
 import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
+import { FIELD_NAME } from "@/lib/register/field-names"
 import { parseOutputNames } from "@/lib/register/inference-fields"
 import type { GroupBand, GroupId, QuestionId } from "@/lib/register/question-flow"
 import { FIELDS, type FieldDef, type FieldId } from "@/lib/register/step2-fields"
@@ -42,8 +43,8 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
     help: "계약서에 들어가 AI 엔진이 추론 입력을 받는 꼴을 정합니다. AAS 에 적혀 있으면 그 값으로 잠깁니다.",
   },
   A3: {
-    title: "모델이 맞히는 열과 내놓는 답의 이름은 무엇입니까",
-    help: "맞히는 열은 학습 계약의 정답 자리입니다. 출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 하며, 데이터셋 파일과 대조합니다.",
+    title: "표의 타깃 열과 모델이 내놓는 답의 이름은 무엇입니까",
+    help: "타깃 열은 학습 계약의 정답 자리입니다. 출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 하며, 데이터셋 파일과 대조합니다.",
   },
   A4: {
     title: "분류입니까, 회귀입니까",
@@ -51,11 +52,11 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
   },
   M1: {
     title: "모델 파일을 올려 주세요",
-    help: "계약서의 증명입니다. 등록 때 서버로 가고, 준비 검사가 이 파일을 검사 · 시험합니다.",
+    help: "이 서비스는 모델을 늘 켜 두지 않고 필요할 때 깨웁니다. 그래서 등록 때 한 번 띄워, 준 입력을 넣고 낸 답과 같은지 확인합니다. 같으면 「추론 가능」 이 됩니다.",
   },
   M2: {
-    title: "파이썬 판을 정해 두시겠습니까",
-    help: "실행 환경을 정하는 계약 값입니다. AAS 에 적혀 있으면 AAS 값이 먼저이고, 고르지 않으면 서버 기본값을 씁니다.",
+    title: "모델을 만든 파이썬 버전은 무엇입니까",
+    help: "실행 환경을 정하는 계약 값입니다. AAS 에 적혀 있으면 그 값을 쓰고, 없으면 여기서 고릅니다.",
   },
   M3: {
     title: "이 모델을 무엇이라 부르고, 어떤 일에 씁니까",
@@ -63,7 +64,7 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
   },
   M4: {
     title: "모델 소개",
-    help: "저장되어 상세에 보입니다. 공개 범위는 저장되고, 내려받기에만 적용됩니다. 개요는 500자, 키워드는 10개 · 30자까지입니다.",
+    help: "저장되어 상세에 보입니다. 개요는 500자, 키워드는 10개 · 30자까지입니다.",
   },
   D1: {
     title: "이 모델을 학습한 데이터셋 파일을 올려 주세요",
@@ -83,10 +84,10 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
 export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
   A1: "고른 AAS",
   A2: "입력 종류",
-  A3: "맞히는 열 · 출력 이름",
+  A3: "타깃 열 · 출력 이름",
   A4: "문제 종류",
   M1: "모델 파일",
-  M2: "파이썬 판",
+  M2: "파이썬 버전",
   M3: "제목 · 적용 과제",
   M4: "모델 소개",
   D1: "데이터셋 파일",
@@ -94,31 +95,48 @@ export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
   D4: "데이터셋 소개",
 }
 
-/** 칸 하나의 글(카드 0225). 칸 목록(step2-fields)의 text · textarea · select · keywords 칸마다 한 줄 — custom 칸(파일 · 추론 · 잠긴 값)의 글은 그리는 쪽에 둔다.
+/** 칸 하나의 글(카드 0225). 칸 목록(step2-fields)의 text · textarea · select · keywords 칸마다 한 줄. custom 칸 중 모델 재료 셋(0226)의 글도 여기 두고, 나머지 custom 칸(추론 · 잠긴 값)의 글은 그리는 쪽에 둔다.
  *  label 칸 이름 · placeholder 비었을 때 보이는 글 · help 칸 아래 설명 · rule 저장 상한 한 줄(상한을 넘으면 같은 자리에 까닭이 나온다). */
 export type FieldText = { label: string; placeholder?: string; help?: string; rule?: string }
 
 export const FIELD_TEXT: Partial<Record<FieldId, FieldText>> = {
-  title: { label: "제목", placeholder: "모델 제목을 입력해 주세요", help: "등록한 모델의 이름입니다 — 모델 목록과 상세에 보입니다." },
+  file: {
+    label: FIELD_NAME.modelFile,
+    help: "깨울 대상입니다 — 등록 때 한 번 띄워 보고, 추론 요청이 오면 이 파일로 답합니다.",
+    rule: "CatBoost .cbm · XGBoost .ubj .json · LightGBM .txt · scikit-learn .joblib .pkl",
+  },
+  refInput: {
+    label: FIELD_NAME.refInput,
+    help: "띄운 모델에 넣어 볼 몇 줄입니다 — 이 표의 열이 추론 · 학습의 입력 칸이 됩니다.",
+    rule: "csv 또는 json(줄 목록) · 첫 줄은 열 이름 · 64 KiB 까지",
+  },
+  refAnswer: {
+    label: FIELD_NAME.refAnswer,
+    help: "그 입력에 나와야 하는 답입니다 — 모델이 낸 답과 같으면 「추론 가능」 이 됩니다.",
+    rule: "csv 또는 json · 입력과 같은 줄 수 · 타깃 열이 있어야 합니다",
+  },
+  title: { label: FIELD_NAME.title, placeholder: "모델 제목을 입력해 주세요", help: "등록한 모델의 이름입니다 — 모델 목록과 상세에 보입니다." },
   task: {
-    label: "적용 과제",
+    label: FIELD_NAME.task,
     placeholder: "과제 선택",
     help: "이 모델이 하는 일의 갈래입니다 — 목록 · 찾기에 쓰입니다. 추론 칸의 「문제 종류」 와는 따로 정합니다.",
   },
-  license: { label: "공개 범위", help: "저장해 모델 상세에 보입니다 — 내려받기에만 적용됩니다." },
-  summary: { label: "개요", placeholder: "모델의 목적과 활용 방식을 설명해 주세요", rule: "500자까지 저장합니다 — 모델 상세에 그대로 보입니다." },
-  keywords: { label: "키워드", help: "입력하거나 기존 키워드를 눌러 모델에 추가해 주세요.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
-  dsDetailType: { label: "세부 유형", placeholder: "세부 유형 선택", help: "카테고리에 맞는 데이터의 구체적인 성격을 선택해 주세요." },
-  dsTitle: { label: "제목", placeholder: "데이터셋 제목을 입력해 주세요", help: "AAS 에 데이터셋 이름이 없을 때만 이 제목이 새 데이터셋의 이름이 됩니다." },
-  dsTask: { label: "적용 과제", placeholder: "과제 선택", help: "이 데이터셋이 쓰이는 일의 갈래입니다 — 등록 때 서버에 저장됩니다." },
-  dsLicense: { label: "공개 범위", help: "누가 볼 수 있는지를 고르는 칸입니다 — 저장되고, 데이터셋 파일 내려받기에만 적용됩니다." },
+  license: {
+    label: FIELD_NAME.visibility,
+    help: "모델과 데이터셋에 함께 적용됩니다. 비공개면 파일은 등록한 사람만 내려받습니다 — 목록 · 상세 · 추론 · 학습에서는 가리지 않습니다. 이미 있는 모델의 새 버전은 처음 고른 값을 따르고, 로그인이 생기기 전까지는 이름으로만 가립니다.",
+  },
+  summary: { label: FIELD_NAME.summary, placeholder: "모델의 목적과 활용 방식을 설명해 주세요", rule: "500자까지 저장합니다 — 모델 상세에 그대로 보입니다." },
+  keywords: { label: FIELD_NAME.keywords, help: "입력하거나 기존 키워드를 눌러 모델에 추가해 주세요.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
+  dsDetailType: { label: FIELD_NAME.datasetDetailType, placeholder: "세부 유형 선택", help: "카테고리에 맞는 데이터의 구체적인 성격을 선택해 주세요." },
+  dsTitle: { label: FIELD_NAME.title, placeholder: "데이터셋 제목을 입력해 주세요", help: "AAS 에 데이터셋 이름이 없을 때만 이 제목이 새 데이터셋의 이름이 됩니다." },
+  dsTask: { label: FIELD_NAME.task, placeholder: "과제 선택", help: "이 데이터셋이 쓰이는 일의 갈래입니다 — 등록 때 서버에 저장됩니다." },
   dsSummary: {
-    label: "개요",
+    label: FIELD_NAME.summary,
     placeholder: "데이터셋의 내용과 활용 목적을 설명해 주세요",
     help: "데이터셋이 무엇이고 어디에 쓰는지 적는 칸입니다 — 이 데이터셋을 처음 등록한 사람의 개요가 상세에 보입니다.",
     rule: "500자까지 저장합니다.",
   },
-  dsKeywords: { label: "키워드", help: "단어를 입력하거나 기존 키워드를 선택해 주세요.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
+  dsKeywords: { label: FIELD_NAME.keywords, help: "단어를 입력하거나 기존 키워드를 선택해 주세요.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
 }
 
 /** 칸 설명이 쓰는 안내 글(한 곳). */
@@ -126,9 +144,20 @@ export const NOTE_TEXT = {
   asYetNothing: "—",
   aasTreeSummary: "AAS 자세한 정보",
   aasTreeHelp: "1단계와 같은 트리입니다. 읽기만 합니다.",
-  assetTypeSummary: "모델 자산 유형",
+  assetTypeSummary: FIELD_NAME.assetType,
   assetTypeHelp: "기본은 모델 패키지입니다. .zip 으로 올리는 패키지 · 어댑터 · 실행 그래프만 등록할 수 있습니다.",
   classHint: "이 데이터셋의 클래스 이름",
+  pythonMissing: "AAS 에 파이썬 버전이 없습니다 — 모델을 만든 버전을 골라 주세요. 고르지 않으면 추론 준비가 멈춥니다",
+  pythonNone: "고르지 않음",
+  limitsTitle: "무엇이 되고 안 되나",
+  ownCodeSummary: "실행 코드를 직접 줄 때",
+  entryLabel: "실행 코드(entry.py)",
+  entryHelp: "load(model_dir) 가 predict(rows) 를 가진 것을 돌려줘야 합니다.",
+  requirementsLabel: "필요한 패키지(requirements.txt)",
+  requirementsHelp: "기준 실행 환경에 없는 패키지만 적습니다 — 없으면 비워 두세요.",
+  zipSummary: "이미 묶음(zip)이 있으면",
+  zipHelp: "맨 위에 entry.py · model/ · reference/input.json · reference/output.json 이 있어야 합니다.",
+  zipWins: "zip 묶음을 골랐습니다 — 위의 모델 파일 · 기준 입력 · 기준 답은 쓰지 않습니다.",
   datasetRead: "고른 파일",
   datasetReadHelp: "브라우저가 아는 것(이름 · 크기 · 꼴)만 보입니다. 파일 안의 열은 아직 읽지 않고, AAS · 모델과 맞대지도 않습니다.",
 } as const
@@ -179,13 +208,13 @@ export function answerLine(id: QuestionId, v: AnswerValues, list: readonly Field
     case "M3":
       return [on("title") ? v.title.trim() : "", on("task") && v.task ? taskWord(v.task) : ""].filter(Boolean).join(" · ") || dash
     case "M4":
-      return [on("license") ? v.modelVisibility : "", on("keywords") ? `키워드 ${keywordCount(v.modelKeywords)}개` : ""].filter(Boolean).join(" · ") || dash
+      return on("keywords") ? `키워드 ${keywordCount(v.modelKeywords)}개` : dash
     case "D1":
       return v.datasetFileName || dash
     case "D2":
       return (on("dsDetailType") && v.datasetDetailType) || dash
     case "D4":
-      return (on("dsTitle") && v.datasetTitle.trim()) || dash
+      return [on("dsTitle") ? v.datasetTitle.trim() : "", on("license") ? v.modelVisibility : ""].filter(Boolean).join(" · ") || dash
     case "D3":
       return dash
   }

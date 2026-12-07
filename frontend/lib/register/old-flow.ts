@@ -29,6 +29,8 @@ export type GateInput = {
   assetType: string
   assetLabel: string
   fileName: string | null
+  // 2 단계 모델 묶음(세 칸 또는 zip)의 고른 순간 점검에서 남은 까닭(0226). 있으면 그 글로 막는다.
+  bundleGap?: string | null
   title: string
   task: string
   inference: InferenceCheck // 추론에 필요한 칸(비면 등록 못 함)
@@ -57,6 +59,7 @@ export function registerGate(i: GateInput): Gate {
       reason: `「${i.assetLabel}」 유형은 아직 등록하지 못합니다 — .zip 으로 올리는 모델 패키지 · 어댑터 · 실행 그래프를 고르세요.`,
     }
   }
+  if (i.bundleGap) return { ok: false, reason: i.bundleGap }
   if (!i.fileName || !i.fileName.toLowerCase().endsWith(".zip")) return { ok: false, reason: "모델 파일은 .zip 만 등록할 수 있습니다." }
   if (!i.title.trim() || !i.task) return { ok: false, reason: "모델 제목과 적용 과제가 있어야 등록할 수 있습니다." }
   const on = (id: FieldId) => !i.fields || i.fields.has(id)

@@ -140,7 +140,7 @@ for (const width of [1440, 390]) {
     await reopen(page, "A1")
     const more = page.getByTestId("aas-more-model")
     await expect(more).not.toHaveAttribute("open", /.*/)
-    await expect(page.getByText("도구", { exact: true })).toBeVisible()
+    await expect(page.getByText("프레임워크 (Framework)", { exact: true })).toBeVisible()
     await shot("2단계-AAS-접힘-다시")
     await more.locator(":scope > summary").click()
     await shot("2단계-AAS-열림")

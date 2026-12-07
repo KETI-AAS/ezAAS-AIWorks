@@ -3,7 +3,7 @@ import path from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { advanceToReview, fillSteps, mockDatasetUpload, reopen } from "./helpers/register-step2"
+import { advanceToReview, fillSteps, mockDatasetUpload, reopen, fakeBundle } from "./helpers/register-step2"
 
 // 등록 → 모델 상세(0200): 2 단계에 적은 개요 · 키워드 · 공개 범위가 머리글로 가고 상세에 그대로 보인다.
 //
@@ -59,11 +59,11 @@ async function backToModelForm(page: Page) {
 test("등록에 적은 개요 · 키워드 · 공개 범위가 모델 상세에 그대로 보인다", async ({ page }) => {
   await toModelForm(page)
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
-  // fillSteps 는 3 단계까지 간다 — 공개 범위를 고치러 2 단계 모델 정보로 돌아간다
-  await backToModelForm(page)
-  await page.getByRole("combobox").filter({ hasText: "공개" }).click()
+  // fillSteps 는 3 단계까지 간다 — 「이전」 이 끝 물음(공개 범위가 있는 곳)을 연다
+  await page.getByRole("button", { name: "이전", exact: true }).click()
+  await page.locator('[data-reg-field="license"]').click()
   await page.getByRole("option", { name: "비공개" }).click()
-  await expect(page.getByText("공개 범위는 저장되고, 내려받기에만 적용됩니다")).toBeVisible()
+  await expect(page.getByText("모델과 데이터셋에 함께 적용됩니다")).toBeVisible()
   await advanceToReview(page)
   await expect(page.getByTestId("register-final")).toBeEnabled()
   await page.getByTestId("register-final").click()
@@ -105,9 +105,10 @@ test("2 단계의 제목 · 공개 범위 · 개요 칸 곁에 뜻 한 줄이 �
   // 끝까지 채우고 3 단계에서 「이전」 — 끝 물음(데이터셋 소개)이 열리고, 「고치기」 로 모델 소개 · 제목 물음을 차례로 다시 연다
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
   await page.getByRole("button", { name: "이전", exact: true }).click()
-  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "저장되고, 데이터셋 파일 내려받기에만 적용됩니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
+  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "비공개면 파일은 등록한 사람만 내려받습니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
   await reopen(page, "M4")
-  for (const line of ["내려받기에만 적용됩니다", "모델 상세에 그대로 보입니다"]) await expect(page.getByText(line).first()).toBeVisible()
+  await expect(page.getByText("모델 상세에 그대로 보입니다").first()).toBeVisible()
+  await expect(page.locator('[data-reg-field="license"]')).toHaveCount(0) // 공개 범위는 맨 끝에 한 번만
   await reopen(page, "M3")
   await expect(page.getByText("등록한 모델의 이름입니다").first()).toBeVisible()
 })
@@ -122,7 +123,7 @@ test("모델 상세: 고르기 전에 등록한 모델은 세 줄 없이 지금�
 const REGISTER_HEADER_NAMES = ["content-type", "x-dataset-detail-type", "x-dataset-sha256", "x-dataset-task", "x-dataset-title", "x-file-name", "x-hub-instance-key", "x-inference-fields", "x-model-keywords", "x-model-name", "x-model-summary", "x-task-type", "x-visibility"]
 
 test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대로 · 따로 저장 · 못 남기면 다시 저장 · 상세에 그대로 보인다", async ({ page }) => {
-  let registerReq: { names: string[]; body: string } | null = null
+  let registerReq: { names: string[]; body: string; visibility?: string } | null = null
   const cardBodies: string[] = []
   page.on("request", (r) => {
     if (r.method() !== "POST") return
@@ -130,6 +131,7 @@ test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대
       registerReq = {
         names: Object.keys(r.headers()).filter((n) => n === "content-type" || n.startsWith("x-")).sort(),
         body: r.postDataBuffer()?.toString() ?? "",
+        visibility: r.headers()["x-visibility"],
       }
     }
     if (r.url().endsWith("/dataset-card")) cardBodies.push(r.postData() ?? "")
@@ -146,7 +148,7 @@ test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
   // 데이터셋 소개(끝 물음)로 돌아가 공개 범위와 키워드 하나를 더 고친다
   await page.getByRole("button", { name: "이전", exact: true }).click()
-  await page.locator('[data-reg-field="dsLicense"]').click()
+  await page.locator('[data-reg-field="license"]').click()
   await page.getByRole("option", { name: "비공개" }).click()
   await page.getByLabel("키워드 추가").fill("진동")
   await page.getByLabel("키워드 추가").press("Enter")
@@ -157,7 +159,8 @@ test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대
   // 1) 등록 요청: 머리글 이름과 몸통(모델 묶음 그대로)이 데이터셋 글 이전과 같다
   expect(registerReq).not.toBeNull()
   expect(registerReq!.names).toEqual(REGISTER_HEADER_NAMES)
-  expect(registerReq!.body).toBe("PK-zip-bytes")
+  expect(registerReq!.visibility).toBe("private") // 한 칸의 값이 모델(머리글)과 데이터셋(아래 저장)에 같이 간다
+  expect(registerReq!.body).toBe((await fakeBundle()).toString())
 
   // 2) 못 남겼다: 한 줄과 「다시 저장」(등록은 됐다) — 한글 줄이 그려진 것을 먼저 본 뒤 영어를 훑는다
   const line = page.getByTestId("dataset-card-line")
