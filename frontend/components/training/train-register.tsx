@@ -3,9 +3,11 @@
 import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
+import { useBaseModelName } from "@/hooks/use-base-model-name"
 import { useTrainRegister } from "@/hooks/use-train-register"
 import type { RegError, RegisteredTrain } from "@/lib/register/client"
 import { deployHref, type RegisterView } from "@/lib/training/register-view"
+import { trainedName } from "@/lib/training/trained-name"
 
 type RegisterState = ReturnType<typeof useTrainRegister>
 
@@ -45,20 +47,21 @@ function ErrorText({ error }: { error: RegError }) {
 // 「등록」 한 번. 단추를 켜고 끄는 판단은 view(register-view)가 하고, 이 부품은 누름 · 결과만 보인다.
 export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; view: RegisterView; onRegistered: () => void }) {
   const s = useTrainRegister(jobId, onRegistered)
+  const base = useBaseModelName(view.register === "on" ? (view.draft?.baseVersionId ?? null) : null)
 
   // 이번에 누른 결과가 있으면 그것이, 없으면 엔진 보고가 말하는 「등록됨」이 먼저다.
   const versionId = s.result?.ai_model_version_id ?? view.versionId
   if (versionId !== null) return <Registered versionId={versionId} result={s.result} s={s} />
   if (view.register === "none") return null
 
-  const draft = view.draft
+  const draft = view.draft && base.name !== null ? { ...view.draft, name: trainedName(base.name, jobId) } : view.draft
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2 text-sm">
       <h4 className="font-semibold">등록</h4>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          disabled={view.register === "off" || draft === null || s.busy}
+          disabled={view.register === "off" || draft === null || !base.ready || s.busy}
           onClick={() => draft && void s.register(draft)}
           data-testid="train-register"
         >
