@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, de, hub_view
 from .dataset_card import apply_dataset_card
-from .dataset_file import DEFAULT_CONTENT_TYPE, upload_dataset
+from .dataset_file import DEFAULT_CONTENT_TYPE, inspect_dataset, upload_dataset
 from .download import open_download
 from .errors import RegistrationError
 from .hub import make_hub
@@ -244,8 +244,10 @@ async def post_aasx_uploads(request: Request):
 
 @app.post("/dataset-uploads")
 async def post_dataset_uploads(request: Request):
-    """본문 = 학습 데이터셋 파일 그대로(꼴은 가리지 않는다). 저장소에 없을 때만 올리고 storage_object 한 행을 남긴다. 등록은 따로(X-Dataset-Sha256)."""
+    """본문 = 학습 데이터셋 파일 그대로(꼴은 가리지 않는다). 저장소에 없을 때만 올리고 storage_object 한 행을 남긴다. 등록은 따로(X-Dataset-Sha256).
+    X-Dataset-Inspect-Only: 1 이면 파일 안의 요약만 돌려준다(200) — 저장소 · 행 0, 받은 임시 파일은 지운다."""
     actor = _actor(request)
+    inspect = request.headers.get("x-dataset-inspect-only") == "1"
     file_name = _text(request, "x-file-name", required=False, default="dataset.bin", pattern=_CTRL_PATH)
     max_bytes = get_settings().dataset_max_bytes
     declared = request.headers.get("content-length", "")
@@ -256,6 +258,8 @@ async def post_dataset_uploads(request: Request):
     fd, tmp = tempfile.mkstemp(prefix="dataset-upload-")
     try:
         digest, size = await _stream_to_file(request, fd, max_bytes, "데이터셋 파일")
+        if inspect:
+            return JSONResponse(await run_in_threadpool(inspect_dataset, tmp, digest, size, file_name))
         body = await run_in_threadpool(upload_dataset, deps, tmp, digest, size, file_name, _content_type(request), actor)
         return JSONResponse(body, status_code=201)
     finally:

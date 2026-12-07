@@ -2,6 +2,7 @@
 // 오류는 서비스가 준 코드와 문구를 그대로 둔다(화면이 둘 다 보인다).
 
 import type { DatasetCardBody } from "@/lib/register/dataset-card"
+import { parseSummary, type DatasetSummary } from "@/lib/register/dataset-summary"
 import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
 import { slotHeaders, type SlotValues } from "@/lib/register/request-slots"
 
@@ -105,6 +106,16 @@ export async function uploadDataset(file: File): Promise<RegResult<DatasetUpload
   if (!r.ok) return r
   const d = r.data
   return { ok: true, data: { sha256: d.sha256, sizeBytes: d.size_bytes, fileName: d.file_name, format: d.format, storageObjectId: d.storage_object_id } }
+}
+
+// 파일을 고를 때 안의 요약만 받는다(0234). 서비스는 저장하지 않고 받은 파일을 지운다.
+export async function inspectDataset(file: File): Promise<RegResult<DatasetSummary | null>> {
+  const r = await post<{ summary?: unknown }>("/api/dataset-uploads", file, {
+    "Content-Type": file.type || "application/octet-stream",
+    "X-File-Name": encodeURIComponent(file.name),
+    "X-Dataset-Inspect-Only": "1",
+  })
+  return r.ok ? { ok: true, data: parseSummary(r.data?.summary) } : r
 }
 
 export const retryPrepare = (versionId: number) =>

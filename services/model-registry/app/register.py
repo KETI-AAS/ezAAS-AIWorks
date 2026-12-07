@@ -18,6 +18,7 @@ from zipfile import BadZipFile, ZipFile
 from . import aasx, annotation, dataset, nameplate
 from .aasx_pack import bind_environment, check_readable, pack
 from .db import DatasetFileRef, ObjectRef
+from .dataset_summary_store import load_summary
 from .de import PrepareResult
 from .errors import RegistrationError
 from .hub import HubClient
@@ -169,6 +170,17 @@ def with_dataset_screen(columns: dict, detail_type: str | None, task: str | None
     registry = registry if isinstance(registry, dict) else {}
     entry = {"detail_type": detail_type, "task": task}
     return {**columns, "details": {**details, REGISTRY_KEY: {**registry, "dataset_screen": entry}}}
+
+
+def with_dataset_file(columns: dict, summary: dict | None) -> dict:
+    """올린 데이터셋 파일에서 읽은 요약(0234)을 details._registry.dataset_file 에 남긴다. 없으면 그대로.
+    AAS 가 준 칸은 고치지 않는다 — 두 값은 따로 보인다. 이미 있는 _registry 값은 그대로 둔다."""
+    if summary is None:
+        return columns
+    details = columns["details"]
+    registry = details.get(REGISTRY_KEY)
+    registry = registry if isinstance(registry, dict) else {}
+    return {**columns, "details": {**details, REGISTRY_KEY: {**registry, "dataset_file": summary}}}
 
 
 def dataset_store_of(deps: Deps):
@@ -401,6 +413,8 @@ def register_model(
         columns = with_source_values(with_screen_values(aas.columns, python_version, inference_fields), source, aasx_digest, hub_counts)
         columns = with_visibility(columns, card.visibility, actor_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))
         columns = with_dataset_screen(columns, dataset_detail_type, dataset_task)
+        if dataset_sha256:
+            columns = with_dataset_file(columns, load_summary(dataset_store_of(deps), dataset_sha256))
 
         # 화면값 → labeled(첨부가 준 타깃 · 클래스는 첨부가 이긴다) · AAS 에 데이터셋 이름이 없으면 2단계 제목
         ds_rows = dataset.with_screen_title(with_dataset_screen_values(aas.dataset, inference_fields), dataset_title)

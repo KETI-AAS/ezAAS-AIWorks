@@ -22,8 +22,12 @@ FILE_HEADERS = {**HEADERS, "X-Dataset-Sha256": SHA, "X-Dataset-Detail-Type": "%E
 class FakeDatasetStore:
     bucket = "aas-datasets"
 
-    def __init__(self, sizes=None, down=False):
+    def __init__(self, sizes=None, down=False, notes=None):
         self.sizes, self.down, self.stats = sizes if sizes is not None else {KEY: 10}, down, []
+        self.notes = notes or {}  # 요약 json(0234)
+
+    def open_stream(self, key):
+        return (len(self.notes[key]), iter([self.notes[key]])) if key in self.notes else None
 
     def stat(self, key):
         self.stats.append(key)

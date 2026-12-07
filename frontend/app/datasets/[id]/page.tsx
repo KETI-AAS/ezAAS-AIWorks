@@ -53,6 +53,7 @@ async function RegisteredDatasetPage({ datasetId }: { datasetId: number }) {
       <DatasetDetail
         dataset={dataset}
         visibility={d.visibility}
+        fileSummary={d.file_summary}
         linkedModels={linked}
         aas={env ? { env, versionLabel: d.pairs.find((p) => p.aas_version_label)?.aas_version_label ?? null } : null}
       />

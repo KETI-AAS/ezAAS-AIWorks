@@ -159,6 +159,14 @@ class ObjectStore:
 
         return size, chunks()
 
+    def put_bytes(self, key: str, data: bytes, content_type: str) -> None:
+        """작은 값 하나(요약 json)를 바로 올린다. 큰 파일은 upload 를 쓴다."""
+        try:
+            self.ensure_bucket()
+            self._c.put_object(Bucket=self._bucket, Key=key, Body=data, ContentType=content_type)
+        except (ClientError, BotoCoreError, OSError) as e:
+            raise StoreUnavailable(type(e).__name__) from None
+
     def upload(self, path: str, key: str, content_type: str) -> None:
         try:
             self.ensure_bucket()

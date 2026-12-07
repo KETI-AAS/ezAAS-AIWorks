@@ -1,5 +1,6 @@
 // 목록 · 상세 읽기 길(등록 서비스 GET /catalog/...)이 주는 꼴. 서비스 catalog_view.py 와 같은 이름(snake_case)을 그대로 쓴다.
 // 순수 타입 — 서버 · 브라우저 어디서나 불러온다.
+import type { DatasetSummary } from "@/lib/register/dataset-summary"
 import type { Visibility } from "@/lib/register/model-card"
 
 /** 읽기 길 GET /catalog/counts — 등록 DB 의 실제 줄 수(목록의 limit 와 상관없다). */
@@ -102,7 +103,8 @@ export type CatalogDatasetVersion = {
 }
 // visibility: 이 데이터셋에 묶인 등록 중 처음으로 데이터셋 글을 저장한 등록의 공개 범위(표시만 · 아무것도 막지 않는다). 저장한 적이 없으면 null.
 export type CatalogDatasetDetail = CatalogDataset &
-  CatalogEnvironment & { versions: CatalogDatasetVersion[]; pairs: CatalogPairLine[]; visibility: Visibility | null }
+  // file_summary: 올린 데이터셋 파일에서 읽은 값(0234). 없거나 옛 응답이면 칸이 없다
+  CatalogEnvironment & { versions: CatalogDatasetVersion[]; pairs: CatalogPairLine[]; visibility: Visibility | null; file_summary?: DatasetSummary }
 
 export type CatalogPairDetail = CatalogPairLine &
   CatalogEnvironment & {

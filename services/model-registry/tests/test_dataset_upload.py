@@ -19,11 +19,18 @@ class FakeDatasetStore:
 
     def __init__(self, down: bool = False):
         self.blobs, self.uploads, self.down = {}, [], down
+        self.notes = {}  # 요약 json(0234)
 
     def exists(self, key):
         if self.down:
             raise StoreUnavailable("EndpointConnectionError")
         return key in self.blobs
+
+    def open_stream(self, key):
+        return (len(self.notes[key]), iter([self.notes[key]])) if key in self.notes else None
+
+    def put_bytes(self, key, data, content_type):
+        self.notes[key] = data
 
     def upload(self, path, key, content_type):
         with open(path, "rb") as f:

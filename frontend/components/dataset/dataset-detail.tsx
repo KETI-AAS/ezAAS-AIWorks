@@ -22,6 +22,7 @@ import {
   Workflow,
 } from "lucide-react"
 
+import { DatasetSummaryBlock } from "@/components/register/step2/dataset-summary-block"
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
 import { TRAIN_HREF, TrainLink } from "@/components/registry/next-actions"
@@ -38,6 +39,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
 import { RegisteredCard } from "@/components/registry/detail-values"
 import { taskWord } from "@/lib/register/code-words"
+import type { DatasetSummary } from "@/lib/register/dataset-summary"
+import { SOURCE_WORDS } from "@/lib/register/field-names"
 import type { Visibility } from "@/lib/register/model-card"
 import { dataTypeText } from "@/lib/registry/detail-view"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
@@ -101,12 +104,15 @@ export function DatasetDetail({
   linkedModels: linkedProp,
   aas,
   visibility = null,
+  fileSummary,
 }: {
   dataset: Dataset
   linkedModels?: Model[]
   aas?: RealDatasetAas
   // 등록 때 사람이 고른 공개 범위(표시만). 있으면 개요 · 키워드와 함께 「등록 때 적은 값」 카드로 보인다.
   visibility?: Visibility | null
+  // 올린 데이터셋 파일에서 읽은 값(0234). AAS 값과 따로 보인다 — 어느 쪽이 맞는지 판정하지 않는다.
+  fileSummary?: DatasetSummary
 }) {
   const real = aas !== undefined
   const linkedModels = linkedProp ?? getModelsByDataset(dataset.id)
@@ -352,12 +358,22 @@ export function DatasetDetail({
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                <StatTile label="전체 건수" value={totalText} suffix={totalText === "—" ? undefined : "개"} accent />
+                {totalText === "—" && fileSummary?.rows != null ? (
+                  <StatTile label="전체 건수(데이터셋 파일에서)" value={fmt(fileSummary.rows)} suffix="개" accent />
+                ) : (
+                  <StatTile label="전체 건수" value={totalText} suffix={totalText === "—" ? undefined : "개"} accent />
+                )}
                 <StatTile label="학습" value={sizeText(trainSize)} suffix={real ? undefined : "개"} />
                 <StatTile label="검증" value={sizeText(valSize)} suffix={real ? undefined : "개"} />
                 <StatTile label="시험" value={sizeText(testSize)} suffix={real ? undefined : "개"} />
                 <StatTile label="나눈 비율" value={splitLabel} />
               </div>
+              {fileSummary && (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">{SOURCE_WORDS.datasetFile}</span>
+                  <DatasetSummaryBlock summary={fileSummary} />
+                </div>
+              )}
               {/* Split ratio bar — 진짜 줄은 분할 칸이 없어 그리지 않는다 */}
               {!real && (
               <div className="flex flex-col gap-2">
