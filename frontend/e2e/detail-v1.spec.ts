@@ -145,7 +145,9 @@ test("계보(0233): 학습이 만든 판은 모델 · 짝 상세에 원래 모�
     await expect(line, url).toContainText("원래 모델 두께 회귀 견본(버전 71)")
     await expect(line, url).toContainText("학습 데이터셋 두께 학습용 자료")
     await expect(line.getByRole("link", { name: "두께 회귀 견본" })).toHaveAttribute("href", "/models/reg-71")
-    await expect(line.getByRole("link", { name: "다시 보기" })).toHaveAttribute("href", "/training/runs/60")
+    // 웹 서버를 DE_DEV_ACTOR_USER_ID=43 으로 띄우면 링크, 아니면 「학습한 사람만」 — 둘 중 하나여야 한다
+    if (process.env.E2E_VIEWER_ID === "43") await expect(line.getByRole("link", { name: "다시 보기" })).toHaveAttribute("href", "/training/runs/60")
+    else await expect(line).toContainText("학습 작업 60 (학습한 사람만 열 수 있음)")
   }
   await shot(page, "model-0233-lineage")
   for (const url of ["/pairs/regp-71", "/models/reg-71"]) {

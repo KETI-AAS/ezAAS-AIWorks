@@ -62,7 +62,8 @@ LEFT JOIN aas_instance ai ON ai.aas_composition_id = c.aas_composition_id
 # 원래 모델이 없는 학습(처음부터)은 base 칸이 비고, 지운 모델은 이름만 비운다.
 _LINEAGE = """
 SELECT t.produced_model_version_id AS ai_model_version_id, r.train_run_id, r.base_ai_model_version_id,
-       bm.name AS base_model_name, r.ai_ready_dataset_id, COALESCE(a.name, d.name) AS dataset_name
+       bm.name AS base_model_name, r.ai_ready_dataset_id, COALESCE(a.name, d.name) AS dataset_name,
+       r.created_by_app_user_id AS trained_by
 FROM model_version v
 JOIN train_result t ON t.produced_model_version_id = v.ai_model_version_id
 JOIN train_run r ON r.train_run_id = t.train_run_id

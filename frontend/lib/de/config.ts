@@ -14,3 +14,10 @@ export function deDevActorUserId(): string | undefined {
   const v = process.env.DE_DEV_ACTOR_USER_ID?.trim()
   return v ? v : undefined
 }
+
+/** 엔진에 요청하는 사용자 번호(숫자). 설정이 없거나 숫자가 아니면 null. */
+export function deViewerId(): number | null {
+  const v = deDevActorUserId()
+  return v && /^[0-9]+$/.test(v) ? Number(v) : null
+}
+

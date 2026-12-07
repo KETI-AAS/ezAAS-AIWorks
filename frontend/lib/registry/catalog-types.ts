@@ -64,6 +64,8 @@ export type CatalogLineage = {
   base: { ai_model_version_id: number; model_name: string | null } | null
   ai_ready_dataset_id: number | null
   dataset_name: string | null
+  // 학습을 넣은 사용자 번호. 학습 기록 화면은 AI 엔진이 넣은 사람에게만 연다.
+  trained_by: number | null
 }
 export type CatalogEnvironment = {
   environment: unknown | null
