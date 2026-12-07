@@ -285,7 +285,7 @@ def _stored_file(row: dict | None) -> dict[str, Any] | None:
     if not row:
         return None
     return {"name": row["file_name"], "size_bytes": _int(row["size_bytes"]), "format": row["object_type"] or "other",
-            "uri": row["uri"] or None, "uploaded_at": _iso(row["created_at"]), "uploaded_by": row["uploaded_by"]}
+            "uri": row["uri"] or None, "uploaded_at": _iso(row["created_at"])}
 
 
 def dataset_body(raw: dict, limit: int) -> dict[str, Any]:

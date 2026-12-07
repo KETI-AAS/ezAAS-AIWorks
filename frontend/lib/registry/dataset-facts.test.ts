@@ -12,7 +12,7 @@ const detail = (over: Record<string, unknown> = {}) =>
   parseDatasetDetail({
     ...datasetItem(), visibility: null, pairs: [pairLine()], environment: null, environment_omitted: "missing",
     versions: [{ aid_version_id: 3, version: "1.0", created_at: "2026-12-07T01:00:00+00:00", records: null, columns: null, file_name: "a.csv", file_size_bytes: 2000, file_rows: 12 }],
-    stored_file: { name: "a.csv", size_bytes: 2000, format: "csv", uri: "s3://aas-datasets/sha256/abc", uploaded_at: "2026-12-07T01:00:00+00:00", uploaded_by: "dev@example.com" },
+    stored_file: { name: "a.csv", size_bytes: 2000, format: "csv", uri: "s3://aas-datasets/sha256/abc", uploaded_at: "2026-12-07T01:00:00+00:00" },
     dataset_file: { format: "csv", size_bytes: 2000, status: "read", rows: 12, columns: 7, column_names: ["a"], column_types: ["text"], files: null },
     boundary: { Temperature: "20C", Count: 3 },
     ...over,

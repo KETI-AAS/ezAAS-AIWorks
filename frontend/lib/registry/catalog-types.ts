@@ -94,8 +94,8 @@ export type CatalogDataset = {
   attribution: string | null
   contact: Record<string, string>
 }
-/** 데이터셋의 대표 판에 올라온 파일(0234). uploaded_by 는 처음 올린 사용자. */
-export type CatalogStoredFile = { name: string; size_bytes: number | null; format: string; uri: string | null; uploaded_at: string | null; uploaded_by: string | null }
+/** 데이터셋의 대표 판에 올라온 파일(0234). uploaded_at 은 처음 올린 때. */
+export type CatalogStoredFile = { name: string; size_bytes: number | null; format: string; uri: string | null; uploaded_at: string | null }
 export type CatalogDatasetVersion = {
   file_name?: string
   file_size_bytes?: number

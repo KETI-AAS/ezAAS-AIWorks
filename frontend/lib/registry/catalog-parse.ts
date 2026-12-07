@@ -151,7 +151,7 @@ function datasetExtras(r: Record<string, unknown>) {
   const aasStorage = str(r.aas_storage)
   return {
     ...(f && name !== null
-      ? { stored_file: { name, size_bytes: int(f.size_bytes), format: str(f.format) ?? "other", uri: str(f.uri), uploaded_at: str(f.uploaded_at), uploaded_by: str(f.uploaded_by) } }
+      ? { stored_file: { name, size_bytes: int(f.size_bytes), format: str(f.format) ?? "other", uri: str(f.uri), uploaded_at: str(f.uploaded_at) } }
       : {}),
     ...(boundary.length ? { boundary: Object.fromEntries(boundary) } : {}),
     ...(aasStorage !== null ? { aas_storage: aasStorage } : {}),

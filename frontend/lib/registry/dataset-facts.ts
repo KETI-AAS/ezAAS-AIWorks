@@ -66,7 +66,7 @@ export type SourceGroup = { title: string; facts: Fact[] }
 /** 출처 탭의 묶음. 줄이 하나도 없는 묶음은 빠진다. */
 export function sourceGroups(d: CatalogDatasetDetail): SourceGroup[] {
   return [
-    { title: "올린 기록", facts: rows([["올린 사람", d.stored_file?.uploaded_by], ["처음 올린 날", day(d.stored_file?.uploaded_at)], ["파일 이름 (File)", d.stored_file?.name]]) },
+    { title: "올린 기록", facts: rows([["처음 올린 날", day(d.stored_file?.uploaded_at)], ["파일 이름 (File)", d.stored_file?.name]]) },
     {
       title: "AAS 에 적힌 출처",
       facts: rows([["출처 (Source)", d.source], ["원본 라이선스", d.source_license], ["원본 버전", d.source_version], ["저작자 표시", d.attribution], ["제품 식별자 (Product URI)", d.product_aas_identifier]]),

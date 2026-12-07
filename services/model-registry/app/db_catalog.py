@@ -78,12 +78,12 @@ FROM dataset_version dv
 LEFT JOIN storage_object so ON so.storage_object_id = dv.storage_object_id
 WHERE dv.aid_id = %s ORDER BY dv.aid_version_id DESC
 """
-# 대표 판의 파일 한 줄: 자리 · 이름 · 크기 · 꼴 · 처음 올린 때와 올린 사람(0234). 파일 없는 판이면 줄이 없다.
+# 대표 판의 파일 한 줄: 자리 · 이름 · 크기 · 꼴 · 처음 올린 때(0234). 파일 없는 판이면 줄이 없다.
+# 올린 사용자는 싣지 않는다 — app_user 에는 이메일뿐이고, 이 응답은 로그인한 누구나 본다.
 _DATASET_OBJECT = """
-SELECT dv.storage AS uri, so.file_name, so.size_bytes, so.object_type, so.created_at, u.email AS uploaded_by
+SELECT dv.storage AS uri, so.file_name, so.size_bytes, so.object_type, so.created_at
 FROM dataset_version dv
 JOIN storage_object so ON so.storage_object_id = dv.storage_object_id
-LEFT JOIN app_user u ON u.app_user_id = so.created_by_app_user_id
 WHERE dv.aid_version_id = %s
 """
 # 이 데이터셋의 어느 판에든 묶인 등록 중 처음(번호가 가장 작은) dataset_card(0201). 글로 견줘 jsonb 값이 숫자가 아닌 행이 있어도 깨지지 않는다.

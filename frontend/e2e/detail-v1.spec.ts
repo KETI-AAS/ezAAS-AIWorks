@@ -124,7 +124,7 @@ test("데이터셋 상세: 작업 종류는 한글, 연결된 회귀 모델에 �
   await expect(page.getByTestId("dataset-summary")).toContainText("4,321")
   await expect(page.locator("main")).not.toContainText("나눈 비율")
   await page.getByRole("tab", { name: "출처" }).click()
-  await expect(page.locator("main")).toContainText("tester@example.com")
+  await expect(page.locator("main")).toContainText("처음 올린 날")
   await page.getByRole("tab", { name: "버전 기록" }).click()
   await expect(page.locator("main")).toContainText("두께 학습 데이터.csv · 1.23 MB · 4,321행")
   await page.goto("/pairs/regp-71")
@@ -212,7 +212,7 @@ test("영어 훑기: 판정 risk 의 등록 결과 화면에 칸 키 · 출처 �
 // 빼는 것: 고유명사(fixtures/proper-nouns) · 모델과 데이터가 가진 값(칸 이름 · 출력 이름과 뜻 · 식별자) · 공통 출처 배지(DB) · 올린 파일 이름 · 파일 꼴 이름(CSV)(0221 내려받기 단추).
 // 데이터셋 상세의 칸 이름은 「한국어 기술 용어 (English)」(사람 12-07) — 괄호째 정한 것만 뺀다.
 const PAIRED_NAMES = ["(Task)", "(Classes)", "(Records)", "(Files)", "(Format)", "(Size)", "(Storage)", "(Name)", "(Version)", "(Columns)", "(Path)", "(File)", "(License)", "(Target)", "(Label)", "(Source)", "(Product URI)", "AI-ready"]
-const STORED_VALUES = [`s3://aas-datasets/sha256/${"b".repeat(64)}`, "tester@example.com"] // 올라온 파일의 자리 · 올린 사람(0234)
+const STORED_VALUES = [`s3://aas-datasets/sha256/${"b".repeat(64)}`] // 올라온 파일의 자리(0234)
 const DATA_VALUES = ["IN/OUT GAP", "AMBIENT_TEMP", "RATIO_2", "MIX3", "X1", "Y1", "urn:test:shell:71", "urn:test:shell:55", "urn:test:dataset", "thickness-model.zip", "두께 학습 데이터.csv"]
 
 test("영어 훑기: 세 화면의 모든 탭에 영어 화면 글이 없다", async ({ page }) => {
