@@ -10,10 +10,11 @@ import { AAS_METRICS_LINE, type EngineIo, type SupportedFramework } from "@/lib/
 
 const HEAD = "border-b border-border bg-muted/40 text-left text-xs text-muted-foreground"
 
-/** 표의 이름 칸: 글자 중간에서 줄을 바꾸지 않는다. 넘치면 말줄임, 마우스를 올리면 전체 이름. */
-function NameText({ name }: { name: string }) {
+/** 표의 이름 칸: 글자 중간에서 줄을 바꾸지 않는다. 넘치면 말줄임, 마우스를 올리면 전체 이름.
+ *  폭은 부르는 칸이 정한다 — 좁은 2단 배치에서도 표가 밖으로 밀리지 않아야 한다. */
+function NameText({ name, className }: { name: string; className: string }) {
   return (
-    <span className="block min-w-32 max-w-36 truncate sm:max-w-56" title={name}>
+    <span className={`block truncate ${className}`} title={name}>
       {name}
     </span>
   )
@@ -43,7 +44,7 @@ export function EngineInputTable({ io, foldOver }: { io: EngineIo; foldOver?: nu
           <tbody>
             {shown.map((f) => (
               <tr key={f.name} className="border-b border-border/60 last:border-0">
-                <td className="px-3 py-2 font-mono text-xs font-medium"><NameText name={f.name} /></td>
+                <td className="w-full max-w-0 px-3 py-2 font-mono text-xs font-medium"><NameText name={f.name} className="min-w-32" /></td>
                 <td className="px-3 py-2 text-xs">{f.dtype}</td>
                 <td className="px-3 py-2 text-xs">{f.required ? "필수" : "선택"}</td>
               </tr>
@@ -76,7 +77,7 @@ export function OutputTable({ rows, foldOver, hideEmptyColumns }: { rows: { name
           <tbody>
             {shown.map((r) => (
               <tr key={r.name} className="border-b border-border/60 last:border-0">
-                <td className="px-3 py-2 font-mono text-xs font-medium"><NameText name={r.name} /></td>
+                <td className="px-3 py-2 font-mono text-xs font-medium"><NameText name={r.name} className="min-w-24 max-w-36" /></td>
                 {shape && <td className="px-3 py-2 font-mono text-xs">{r.shape}</td>}
                 {description && <td className="px-3 py-2 text-muted-foreground">{r.description}</td>}
               </tr>
