@@ -44,3 +44,15 @@ def upsert_dataset_object(db_url: str, ref: ObjectRef, object_type: str, actor_i
             return {"storage_object_id": row[0], "file_name": row[1], "object_type": row[2], "size_bytes": row[3]}
     except psycopg.Error as exc:
         raise _db_error(exc, "데이터셋 파일 행 쓰기") from None
+
+
+def find_dataset_object(db_url: str, bucket: str, key: str) -> int | None:
+    """(버킷, 열쇠)의 storage_object 행 번호. 없거나 비워진(purged) 행이면 None — 등록이 파일을 올렸는지 보는 데 쓴다."""
+    try:
+        with psycopg.connect(db_url, connect_timeout=5, options=_READ_ONLY) as conn:
+            row = conn.execute(
+                "SELECT storage_object_id FROM storage_object WHERE bucket_name=%s AND object_key=%s AND purged_at IS NULL",
+                (bucket, key)).fetchone()
+            return row[0] if row else None
+    except psycopg.Error as exc:
+        raise _db_error(exc, "데이터셋 파일 행 읽기") from None

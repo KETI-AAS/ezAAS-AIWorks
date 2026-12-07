@@ -82,12 +82,14 @@ def test_get_deps_의_데이터셋_파일_람다는_접속_문자열과_인자�
 
     calls = []
     monkeypatch.setattr(db_dataset_file, "upsert_dataset_object", lambda *a: calls.append(a) or {"storage_object_id": 5})
+    monkeypatch.setattr(db_dataset_file, "find_dataset_object", lambda *a: calls.append(("find", *a)) or 8)
     main._state.clear()
     main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 1)
     try:
         deps = main.get_deps()
         assert deps.write_dataset_object("ref", "csv", 2) == {"storage_object_id": 5}
+        assert deps.find_dataset_object("aas-datasets", "sha256/k") == 8
         assert (deps.store.bucket, deps.dataset_store.bucket) == ("bkt", "aas-datasets")
     finally:
         main._state.clear()
-    assert calls == [("postgresql://x", "ref", "csv", 2)]
+    assert calls == [("postgresql://x", "ref", "csv", 2), ("find", "postgresql://x", "aas-datasets", "sha256/k")]

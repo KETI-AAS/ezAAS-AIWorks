@@ -1,8 +1,9 @@
 """데이터셋 파일 행 쓰기 통합 시험 — 실제 PostgreSQL 17 (pg 표시). 새 표 · 칸 없이 엔진 schema.sql 의 storage_object 만 쓴다."""
 import pytest
 
-from app.db import ObjectRef
-from app.db_dataset_file import upsert_dataset_object
+from app.db import DatasetFileRef, ObjectRef
+from app.db_dataset_file import find_dataset_object, upsert_dataset_object
+from tests.integration.test_db import _dataset, _register
 
 pytestmark = pytest.mark.pg
 
@@ -32,3 +33,65 @@ def test_비워진_행이면_되살리고_다른_파일은_다른_행이다(db_u
     # 번호는 건너뛸 수 있다(충돌한 INSERT 도 번호를 하나 쓴다) — 같은 파일 = 같은 번호, 다른 파일 = 다른 번호만 본다
     assert again["storage_object_id"] == 1 and other["storage_object_id"] != 1 and other["object_type"] == "parquet"
     assert conn.execute("SELECT count(*) FROM storage_object").fetchone()[0] == 2
+
+
+# ---- 등록 잇기(0221 A3): 판 다시 쓰기 조건 · 새 판의 storage 칸 ----
+
+def _file(db_url, actor_id, char: str) -> DatasetFileRef:
+    """올리기가 하는 일: storage_object 행 하나 → 등록이 받는 파일 자리."""
+    key = "sha256/" + char * 64
+    row = upsert_dataset_object(db_url, ObjectRef("aas-datasets", key, char * 64, 10, f"{char}.csv", "text/csv"), "csv", actor_id)
+    return DatasetFileRef(row["storage_object_id"], "aas-datasets", key)
+
+
+def _versions(conn):
+    return conn.execute("SELECT version, storage, storage_object_id FROM dataset_version ORDER BY aid_version_id").fetchall()
+
+
+def test_파일을_실은_등록은_새_판에_storage_와_storage_object_id_를_적고_같은_파일이면_그_판을_다시_쓴다(db_url, conn, actor_id):
+    f = _file(db_url, actor_id, "e")
+    first = _register(db_url, actor_id, version_label="1.0", dataset=_dataset(), dataset_file=f)
+    assert first.dataset_reused is False
+    assert _versions(conn) == [("1.0", f"s3://aas-datasets/{f.key}", f.storage_object_id)]
+    again = _register(db_url, actor_id, version_label="2.0", dataset=_dataset(), dataset_file=f)  # 같은 파일 · 같은 내용
+    assert (again.aid_version_id, again.dataset_reused) == (first.aid_version_id, True)
+    assert len(_versions(conn)) == 1
+
+
+def test_다른_파일이면_같은_내용이어도_새_판_이름_2_이고_옛_판은_그대로다(db_url, conn, actor_id):
+    f1, f2 = _file(db_url, actor_id, "e"), _file(db_url, actor_id, "f")
+    first = _register(db_url, actor_id, version_label="1.0", dataset=_dataset(), dataset_file=f1)
+    other = _register(db_url, actor_id, version_label="2.0", dataset=_dataset(), dataset_file=f2)
+    assert other.dataset_reused is False and other.aid_version_label == "1.0 (2)" and other.aid_version_id != first.aid_version_id
+    assert _versions(conn) == [("1.0", f"s3://aas-datasets/{f1.key}", f1.storage_object_id),
+                               ("1.0 (2)", f"s3://aas-datasets/{f2.key}", f2.storage_object_id)]
+    # 모델은 등록 때 본 판에 묶인다 — 두 번째 모델은 새 판
+    pins = [r[0] for r in conn.execute("SELECT (details -> '_registry' ->> 'dataset_version_id')::bigint FROM model_version ORDER BY 1")]
+    assert pins == [first.aid_version_id, other.aid_version_id]
+
+
+def test_파일_없는_옛_판은_파일을_실은_등록이_고치지_않고_파일_없는_등록은_그_판을_그대로_다시_쓴다(db_url, conn, actor_id):
+    old = _register(db_url, actor_id, version_label="1.0", dataset=_dataset())  # 지금까지의 등록(파일 없음)
+    f = _file(db_url, actor_id, "e")
+    withfile = _register(db_url, actor_id, version_label="2.0", dataset=_dataset(), dataset_file=f)
+    assert withfile.dataset_reused is False and withfile.aid_version_id != old.aid_version_id
+    assert _versions(conn)[0] == ("1.0", "", None)  # 옛 행은 그대로
+    plain = _register(db_url, actor_id, version_label="3.0", dataset=_dataset())  # 파일 없는 등록은 지금과 같다 — 파일 없는 옛 판 재사용
+    assert (plain.aid_version_id, plain.dataset_reused) == (old.aid_version_id, True)
+    assert len(_versions(conn)) == 2
+
+
+def test_파일_없는_등록이_파일_있는_판과_내용이_같아도_그_판을_쓰지_않는다(db_url, conn, actor_id):
+    f = _file(db_url, actor_id, "e")
+    withfile = _register(db_url, actor_id, version_label="1.0", dataset=_dataset(), dataset_file=f)
+    plain = _register(db_url, actor_id, version_label="2.0", dataset=_dataset())
+    assert plain.dataset_reused is False and plain.aid_version_id != withfile.aid_version_id and plain.aid_version_label == "1.0 (2)"
+    assert _versions(conn)[1] == ("1.0 (2)", "", None)
+
+
+def test_find_dataset_object_는_행_번호를_주고_없거나_비워진_행이면_None(db_url, conn, actor_id):
+    f = _file(db_url, actor_id, "e")
+    assert find_dataset_object(db_url, "aas-datasets", f.key) == f.storage_object_id
+    assert find_dataset_object(db_url, "aas-datasets", "sha256/" + "0" * 64) is None
+    conn.execute("UPDATE storage_object SET purged_at = now()")
+    assert find_dataset_object(db_url, "aas-datasets", f.key) is None

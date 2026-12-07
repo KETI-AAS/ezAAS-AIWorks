@@ -6,7 +6,7 @@ import os
 
 from .db import ObjectRef
 from .errors import RegistrationError
-from .register import Deps
+from .register import Deps, dataset_store_of
 from .store import StoreUnavailable
 
 log = logging.getLogger("model-registry")
@@ -36,16 +36,10 @@ def _head(path: str) -> bytes:
         return f.read(4)
 
 
-def store_of(deps: Deps):
-    if deps.dataset_store is None:
-        raise RegistrationError(500, "registration.dataset_store_not_wired", "데이터셋 저장소가 연결돼 있지 않다")
-    return deps.dataset_store
-
-
 def upload_dataset(deps: Deps, path: str, digest: str, size: int, file_name: str, content_type: str, actor_id: int) -> dict:
     """올린 데이터셋 파일을 저장소에 없을 때만 올리고 storage_object 행을 쓴다. 같은 파일을 또 올려도 객체 · 행은 한 벌이다.
     이미 행이 있으면 그 행의 이름 · 꼴을 돌려준다(처음 올린 이름)."""
-    store, key = store_of(deps), dataset_key(digest)
+    store, key = dataset_store_of(deps), dataset_key(digest)
     fmt = detect_format(_head(path), file_name)
     try:
         if not store.exists(key):

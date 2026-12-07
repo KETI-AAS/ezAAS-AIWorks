@@ -94,6 +94,7 @@ def get_deps() -> Deps:
                 s.db_url, version_id, entries, actor),
             write_dataset_card=lambda version_id, entry, actor: db_dataset_card.write_dataset_card(
                 s.db_url, version_id, entry, actor),
+            find_dataset_object=lambda bucket, key: db_dataset_file.find_dataset_object(s.db_url, bucket, key),
             write_dataset_object=lambda ref, object_type, actor: db_dataset_file.upsert_dataset_object(
                 s.db_url, ref, object_type, actor),
         )
@@ -168,6 +169,13 @@ def _aasx_ref(request: Request) -> AasxRef:
     return AasxRef("upload", sha)
 
 
+def _dataset_sha(request: Request) -> str | None:
+    sha = (request.headers.get("x-dataset-sha256") or "").strip()
+    if sha and not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise _bad_request("X-Dataset-Sha256 은 소문자 hex 64자여야 한다")
+    return sha or None
+
+
 def _read_headers(request: Request) -> dict:
     actor = _actor(request)
     aasx_ref = _aasx_ref(request)
@@ -185,6 +193,10 @@ def _read_headers(request: Request) -> dict:
         "dataset_title": _text(request, "x-dataset-title", required=False) or None,
         "card": parse_card(request.headers),  # 모델 개요 · 키워드 · 공개 범위 — 머리글이 없으면 저장하지 않는다
         "file_name": _text(request, "x-file-name", required=False, default="model.zip", pattern=_CTRL_PATH),
+        # 학습 데이터셋 파일(0221): 올리기(/dataset-uploads)가 돌려준 지문 · 세부 유형 · 적용 과제(UTF-8 퍼센트 인코딩). 없으면 None(옛 호출)
+        "dataset_sha256": _dataset_sha(request),
+        "dataset_detail_type": _text(request, "x-dataset-detail-type", required=False) or None,
+        "dataset_task": _text(request, "x-dataset-task", required=False) or None,
     }
 
 
