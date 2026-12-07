@@ -8,7 +8,6 @@ export type DatasetForm = {
   version: string
   summary: string
   detailType: string
-  task: string
   keywords: string
 }
 

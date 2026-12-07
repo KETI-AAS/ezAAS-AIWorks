@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { DatasetForm, ModelForm } from "@/components/register/step2/form-options"
+import { aasDatasetName } from "@/lib/register/aas-dataset-name"
 import { registerModel } from "@/lib/register/client"
 import { modelCardHeaders } from "@/lib/register/model-card"
 import { registerGate, toRegisterInput } from "@/lib/register/old-flow"
@@ -10,13 +11,13 @@ import { QUESTIONS } from "@/lib/register/question-flow"
 import { datasetCardBody } from "@/lib/register/dataset-card"
 import { FIELD_TEXT, answerLine, type AnswerValues } from "@/lib/register/question-text"
 import { REQUEST_SLOTS, SLOT_FORWARD_HEADERS, slotHeaders } from "@/lib/register/request-slots"
-import { FIELDS, datasetCardValues, enabledFieldIds, fieldsOf, readyOf, requestHeadersOf, slotValues, type FieldDef, type FieldValues } from "@/lib/register/step2-fields"
+import { FIELDS, datasetCardValues, enabledFieldIds, fieldsForAas, fieldsOf, readyOf, requestHeadersOf, slotValues, type FieldDef, type FieldValues } from "@/lib/register/step2-fields"
 
 const model: ModelForm = {
   title: "베어링 모델", author: "", version: "v1.0", summary: "개요", framework: "", task: "Regression", license: "공개",
   keywords: "제조, 센서", assetType: "package", artifactReference: "", dependencyReference: "",
 }
-const dataset: DatasetForm = { title: "베어링 진동", author: "", version: "v1.0", summary: "개요", detailType: "진동 데이터", task: "Regression", keywords: "제조" }
+const dataset: DatasetForm = { title: "베어링 진동", author: "", version: "v1.0", summary: "개요", detailType: "진동 데이터", keywords: "제조" }
 const filled = { inferA2: true, inferA3: true, inferA4: true, modelArtifact: true, datasetFile: true }
 const values = (patch: Partial<FieldValues> = {}): FieldValues => ({ model, dataset, filled, ...patch })
 const without = (...ids: string[]): FieldDef[] => FIELDS.map((f) => (ids.includes(f.id) ? { ...f, enabled: false } : f))
@@ -133,7 +134,31 @@ describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
   })
 
   it("칸 순서는 목록 줄 순서이고, 같은 row 이름이 이어진 칸은 두 열 한 줄 후보다", () => {
-    expect(fieldsOf("D4").map((f) => f.id)).toEqual(["dsTitle", "dsTask", "dsSummary", "dsKeywords", "license"])
+    expect(fieldsOf("D4").map((f) => f.id)).toEqual(["dsTitle", "dsSummary", "dsKeywords", "license"])
     expect(fieldsOf("D2").map((f) => f.id)).toEqual(["dsCategory", "dsDetailType", "dsFileRead"])
+  })
+})
+
+describe("AAS 가 데이터셋 이름을 주면 제목을 묻지 않는다(0242)", () => {
+  const name = (value: string, idShort = "Name") => ({ idShort, modelType: "Property", value })
+
+  it("이름은 얕은 것부터 idShort Name 인 Property 에서 읽고, 없거나 빈 값 · 빈 자리 글이면 없음이다(서비스와 같은 규칙)", () => {
+    expect(aasDatasetName({ submodelElements: [name(" PCB 검사 ")] })).toBe("PCB 검사")
+    const nested = { idShort: "MetaData", modelType: "SubmodelElementCollection", value: [name("안쪽 이름")] }
+    expect(aasDatasetName({ submodelElements: [nested] })).toBe("안쪽 이름")
+    expect(aasDatasetName({ submodelElements: [nested, name("바깥 이름")] })).toBe("바깥 이름")
+    for (const none of [undefined, {}, { submodelElements: [name("  ")] }, { submodelElements: [name("Null")] }, { submodelElements: [name("e2e", "DatasetName")] }]) {
+      expect(aasDatasetName(none), JSON.stringify(none)).toBeNull()
+    }
+  })
+
+  it("이름이 있으면 제목 칸이 그림 · 판정 · 요청 머리글 · 답한 줄에서 빠지고, 없으면 그대로 필수다", () => {
+    const named = fieldsForAas("PCB 검사")
+    expect(fieldsOf("D4", named).map((f) => f.id)).toEqual(["dsSummary", "dsKeywords", "license"])
+    const untitled = values({ dataset: { ...dataset, title: "" } })
+    expect(readyOf(untitled, named).D4).toBe(true)
+    expect(readyOf(untitled, fieldsForAas(null)).D4).toBe(false)
+    expect(slotValues({ model, dataset }, named)).not.toHaveProperty("datasetTitle")
+    expect(slotValues({ model, dataset }, fieldsForAas(null))).toHaveProperty("datasetTitle", "베어링 진동")
   })
 })

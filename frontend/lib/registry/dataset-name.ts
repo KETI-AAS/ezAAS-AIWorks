@@ -4,6 +4,9 @@ const PLACEHOLDERS = new Set(["null", "none", "nil", "undefined", "n/a", "na", "
 
 export const NO_DATASET_NAME = "이름 없음"
 
+/** AAS 이름 칸의 글이 「값 없음」 뜻의 빈 자리 글인가. */
+export const isNamePlaceholder = (raw: string) => PLACEHOLDERS.has(raw.trim().toLowerCase())
+
 /** 빈 자리 글(trim 뒤 비었거나 null · none · nil · undefined · n/a · na · - · --, 대소문자 무시)이면 「이름 없음(AAS 값 원문)」, 아니면 원문 그대로. */
 export function datasetNameText(raw: string | null | undefined): string {
   if (raw === null || raw === undefined) return NO_DATASET_NAME
