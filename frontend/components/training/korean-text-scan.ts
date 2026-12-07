@@ -36,7 +36,9 @@ export function visibleTexts(src: string): string[] {
   return out.map((t) => t.trim()).filter((t) => t !== "")
 }
 
-export const stripAllowed = (t: string): string => ALLOWED_NAMES.reduce((s, w) => s.split(w).join(""), t)
+// 사람 결정(12-07 16:0x): 칸 이름은 「한국어 기술 용어 (English)」 — 괄호 안 영어 병기는 허용한다(괄호 밖 영어 낱말만 잡는다).
+const stripGloss = (t: string): string => t.replace(/\([A-Za-z][A-Za-z \-]*\)/g, "")
+export const stripAllowed = (t: string): string => ALLOWED_NAMES.reduce((s, w) => s.split(w).join(""), stripGloss(t))
 
 // 라틴 글자가 남은 화면 글만 돌려준다. 비어 있어야 통과.
 export const latinTexts = (src: string): string[] => visibleTexts(src).map(stripAllowed).filter((t) => /[A-Za-z]/.test(t))

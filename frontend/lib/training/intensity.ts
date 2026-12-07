@@ -11,7 +11,7 @@ export function countParam(algorithm: string): string {
 }
 
 export function countLabel(algorithm: string): string {
-  return algorithm === "catboost" ? "반복 횟수" : "나무 개수"
+  return algorithm === "catboost" ? "반복 횟수 (Iterations)" : "트리 개수 (Estimators)"
 }
 
 // 횟수의 낱말: 반복 횟수는 「회」, 나무 개수는 「개」.

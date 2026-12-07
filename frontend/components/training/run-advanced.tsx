@@ -71,24 +71,21 @@ function SplitOptions({ props, list }: { props: RunFormProps; list: TrainAlgorit
   )
 }
 
-// 세부 설정(처음 닫힘): 매개변수(횟수 칸은 ① 에만 있어 뺀다) · 나눔 방식 · 씨앗값 · 그래픽 카드.
+// 세부 설정(처음 닫힘): 하이퍼파라미터(횟수 칸은 ① 에만 있어 뺀다) · 데이터 분할 · 난수 시드. 그래픽 카드 수 칸은 지웠다(사람 12-07 · 엔진은 쓰지 않아 요청에는 0 그대로).
 export function RunAdvanced({ form, set, errors, disabled, locked, list }: RunFormProps & { locked: LockedContract; list: TrainAlgorithmList }) {
   const props = { form, set, errors, disabled }
   const count = countParam(locked.algorithm)
   const fields = paramFields(locked.params).filter((f) => f.name !== count)
   return (
     <details className="border-t border-border px-5 py-4" data-testid="train-advanced">
-      <summary className="cursor-pointer text-sm font-medium">세부 설정 — 매개변수 · 나눔 방식 · 씨앗값 · 그래픽 카드</summary>
+      <summary className="cursor-pointer text-sm font-medium">세부 설정 — 하이퍼파라미터 (Hyperparameters) · 데이터 분할 (Split) · 난수 시드 (Random seed)</summary>
       <div className="mt-4 flex flex-col gap-4">
         {fields.map((f) => (
           <ParamInput key={f.name} f={f} algorithm={locked.algorithm} props={props} />
         ))}
         <SplitOptions props={props} list={list} />
-        <RunField label="씨앗값" errorKey="seed" error={errors.seed} hint="같은 숫자면 같은 줄로 나뉩니다. 앞 학습과 비교하려면 바꾸지 마세요.">
-          <input className={RUN_INPUT} data-testid="train-seed" aria-label="씨앗값" disabled={disabled} value={form.seed} onChange={(e) => set({ seed: e.target.value })} />
-        </RunField>
-        <RunField label="그래픽 카드 수" errorKey="gpus" error={errors.gpus} hint="지금 엔진은 그래픽 카드를 쓰지 않아 0 으로 둡니다.">
-          <input className={RUN_INPUT} data-testid="train-gpus" aria-label="그래픽 카드 수" disabled={disabled} value={form.gpus} onChange={(e) => set({ gpus: e.target.value })} />
+        <RunField label="난수 시드 (Random seed)" errorKey="seed" error={errors.seed} hint="같은 숫자면 같은 줄로 나뉩니다. 앞 학습과 비교하려면 바꾸지 마세요.">
+          <input className={RUN_INPUT} data-testid="train-seed" aria-label="난수 시드 (Random seed)" disabled={disabled} value={form.seed} onChange={(e) => set({ seed: e.target.value })} />
         </RunField>
       </div>
     </details>

@@ -76,10 +76,10 @@ async function submit(page: Page, dataset: string, threshold: string) {
   await goStep(page, 2)
   await page.getByTestId("train-dataset").selectOption(dataset)
   await goStep(page, 6)
-  // ① 강도: 정밀 학습 타일을 눌러야 반복 칸이 나온다
-  await page.getByTestId("train-intensity").getByRole("button", { name: /정밀 학습/ }).click()
+  // ① 하이퍼파라미터: 직접 설정 타일을 눌러야 반복 칸이 나온다
+  await page.getByTestId("train-intensity").getByRole("button", { name: /직접 설정/ }).click()
   await page.getByTestId("train-param-iterations").fill("100")
-  // 세부 설정(처음 닫힘): 나눔 방식 · 씨앗값
+  // 세부 설정(처음 닫힘): 데이터 분할 · 난수 시드
   await page.getByTestId("train-advanced").locator("summary").click()
   await page.getByTestId("train-split-method").selectOption("random")
   await page.getByTestId("train-seed").fill("42")
@@ -126,8 +126,8 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
     await expect(page.getByTestId(id)).toContainText(String(want))
     await notAnInput(page.getByTestId(id))
   }
-  // 반복 칸은 정밀 학습 타일 안에, 나머지 매개변수는 세부 설정(닫힘) 안에 있다 — 값은 계약의 기본값
-  await page.getByTestId("train-intensity").getByRole("button", { name: /정밀 학습/ }).click()
+  // 반복 칸은 직접 설정 타일 안에, 나머지 매개변수는 세부 설정(닫힘) 안에 있다 — 값은 계약의 기본값
+  await page.getByTestId("train-intensity").getByRole("button", { name: /직접 설정/ }).click()
   for (const p of c.params) await expect(page.getByTestId(`train-param-${p.name}`)).toHaveValue(String(p.default))
 
   // 2 데이터셋 고르기 = 그 판으로 만든 것만. 엔진 전체 목록(거르지 않음)의 빌드 판으로 따로 맞댄다.

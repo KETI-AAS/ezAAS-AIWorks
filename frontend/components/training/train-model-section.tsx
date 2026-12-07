@@ -101,6 +101,9 @@ function ContractBody({ view }: { view: TrainContractView }) {
           <span data-testid="train-contract-reason-text">{c.reasonText}</span>
         </p>
       )}
+      <details className="mt-1" data-testid="train-contract-more">
+        <summary className="cursor-pointer text-xs text-muted-foreground">자세히 — 알고리즘 · 문제 유형 · 타깃 열 · 라벨 · 피처 열 {c.features.length}개</summary>
+        <div className="mt-1 flex flex-col gap-1">
       <p>
         알고리즘: <span data-testid="train-contract-algorithm">{c.algorithm === null ? MISSING : algorithmName(c.algorithm)}</span>
       </p>
@@ -121,6 +124,8 @@ function ContractBody({ view }: { view: TrainContractView }) {
           </li>
         ))}
       </ol>
+        </div>
+      </details>
     </div>
   )
 }

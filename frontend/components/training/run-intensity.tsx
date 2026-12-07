@@ -91,16 +91,16 @@ export function RunIntensity({ form, set, errors, disabled, locked, mode, onMode
 
   return (
     <div className="border-b border-border px-5 py-5" data-testid="train-intensity">
-      <SectionHead num="1" title="학습 강도" hint={`${label}를 얼마나 크게 할지 고릅니다. 많을수록 오래 걸리고 더 자세히 배웁니다.`} />
+      <SectionHead num="1" title="하이퍼파라미터 (Hyperparameters)" hint={`${label} 를 엔진 기본값으로 둘지 직접 적을지 고릅니다. 많을수록 오래 걸리고 더 자세히 배웁니다.`} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <Tile on={mode === "quick"} disabled={disabled} onClick={() => pick("quick")} icon={<Zap className="size-4 text-emerald-500" />} title="빠른 학습">
+        <Tile on={mode === "quick"} disabled={disabled} onClick={() => pick("quick")} icon={<Zap className="size-4 text-emerald-500" />} title="기본값 (Default)">
           <p className="mt-2 font-mono text-sm font-semibold" data-testid="train-quick-count">
             {label} {field?.defaultText ?? "?"} {unit}
           </p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">엔진 기본값 그대로 빠르게 학습합니다. 처음에는 이것을 고르세요.</p>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">엔진 기본값 그대로 학습합니다. 처음에는 이것을 고르세요.</p>
         </Tile>
-        <Tile on={precise} disabled={disabled} onClick={() => pick("precise")} icon={<Target className="size-4 text-violet-500" />} title="정밀 학습">
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">{label}를 직접 적습니다. 너무 크면 학습 데이터에만 맞습니다.</p>
+        <Tile on={precise} disabled={disabled} onClick={() => pick("precise")} icon={<Target className="size-4 text-violet-500" />} title="직접 설정 (Custom)">
+          <p className="mt-2 text-xs leading-5 text-muted-foreground">{label} 를 직접 적습니다. 너무 크면 학습 데이터에만 맞습니다 — 과적합 (Overfitting).</p>
         </Tile>
       </div>
       {precise && field && <PreciseCount props={{ form, set, errors, disabled }} field={field} name={name} label={label} unit={unit} />}

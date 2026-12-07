@@ -18,7 +18,7 @@ const percent = (text: string): string => {
 // 시작 전 요약 한 줄 셋: 강도 · 몫 셋 · 문턱.
 export function summaryLines(form: TrainForm, mode: Intensity, algorithm: string, countName: string): string[] {
   const count = form.params[countName] ?? ""
-  const strength = mode === "quick" ? "빠른 학습" : `정밀 학습 · ${countLabel(algorithm)} ${count} ${countUnit(algorithm)}`
+  const strength = mode === "quick" ? "하이퍼파라미터 기본값 (Default)" : `하이퍼파라미터 직접 설정 (Custom) · ${countLabel(algorithm)} ${count} ${countUnit(algorithm)}`
   const split = `학습 ${percent(form.ratioTrain)} / 검증 ${percent(form.ratioValid)} / 시험 ${percent(form.ratioTest)} %`
   const gate = form.threshold.trim() === "" ? "합격 문턱 없음 — 숫자만 냅니다" : `합격 문턱 ${form.threshold.trim()}`
   return [strength, split, gate]

@@ -15,8 +15,8 @@ describe("학습 강도", () => {
   it("반복 칸 이름과 글자는 학습 방법을 따른다", () => {
     expect(countParam("catboost")).toBe("iterations")
     for (const a of ["xgboost", "lightgbm", "random_forest"]) expect(countParam(a)).toBe("n_estimators")
-    expect(countLabel("catboost")).toBe("반복 횟수")
-    expect(countLabel("xgboost")).toBe("나무 개수")
+    expect(countLabel("catboost")).toBe("반복 횟수 (Iterations)")
+    expect(countLabel("xgboost")).toBe("트리 개수 (Estimators)")
     expect([countUnit("catboost"), countUnit("lightgbm")]).toEqual(["회", "개"])
   })
 

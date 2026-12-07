@@ -73,10 +73,10 @@ test("일곱 단계: 2 ~ 5 는 연결 전 표시 · 건너뛰기 · 진행률 �
   await test.info().attach("단계줄-6단계", { body: await page.getByTestId("train-stepper").screenshot(), contentType: "image/png" })
   // 2 단계에서 고른 데이터셋이 6 단계 「이 학습의 바탕」 에 그대로 있다
   await expect(page.getByTestId("train-dataset")).toHaveValue(dataset)
-  // ① 강도: 정밀 학습 타일을 눌러야 반복 칸이 나온다
-  await page.getByTestId("train-intensity").getByRole("button", { name: /정밀 학습/ }).click()
+  // ① 하이퍼파라미터: 직접 설정 타일을 눌러야 반복 칸이 나온다
+  await page.getByTestId("train-intensity").getByRole("button", { name: /직접 설정/ }).click()
   await page.getByTestId("train-param-iterations").fill("100")
-  // 세부 설정(처음 닫힘): 나눔 방식 · 씨앗값
+  // 세부 설정(처음 닫힘): 데이터 분할 · 난수 시드
   await page.getByTestId("train-advanced").locator("summary").click()
   await page.getByTestId("train-split-method").selectOption("random")
   await page.getByTestId("train-seed").fill("42")
