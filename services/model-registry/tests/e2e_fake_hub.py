@@ -6,7 +6,7 @@
 받기가 주는 AASX(진짜 Hub 와 같은 꼴 — 카드 0156 2-1): --aasx 로 준 파일의 AAS 자료(우리 읽기 aasx.read_environment)를 받을 때마다 셸 id 에 꼬리를 붙여
 새로 묶는다. 첨부는 `aasx/files/<이름>` 에 두고 File 값을 그 경로로 바꾼다 — 첨부는 (1) 원본 zip 안에서 File 값이 가리키는 파일 · (2) --annotation 을 주면
 AnnotationFile 값의 이름으로 그 CSV · (3) --attach 이름[=파일] · (4) --dup 이름(같은 이름을 다른 폴더에도 한 번 더 둔다 — 이름이 겹침). 첨부마다 명세 부분에서
-aas-suppl 관계를 단다. 첨부가 하나도 없으면 시작하지 않는다. 등록 서비스는 이 AASX 를 저장하지 않고 첨부만 꺼낸다.
+aas-suppl 관계를 단다. --stored-name 이름 을 주면 그 첨부는 진짜 Hub 의 인스턴스 첨부처럼 `aasx/files/<32자 16진>_<이름>` 에 둔다(카드 0235 — 나머지는 원래 이름). 첨부가 하나도 없으면 시작하지 않는다. 등록 서비스는 이 AASX 를 저장하지 않고 첨부만 꺼낸다.
 시험이 고르는 모드(앞머리와 상관없는 길):
   POST /__e2e/mode  {"login": "ok"|"error", "download": "ok"|"big"|"drop"|"error500", "big_bytes": n}
       big: Content-Length 를 big_bytes(기본 10^12)로 알리고 몇 바이트 뒤 끊는다 → 등록 서비스의 AASX 상한(413)
@@ -15,7 +15,7 @@ aas-suppl 관계를 단다. 첨부가 하나도 없으면 시작하지 않는다
   GET  /__e2e/last  마지막으로 준 AASX 의 {sha256, size_bytes, entries, attachments: [{path, size_bytes}], suppl_relationships, shell_id, logins, downloads, served}
 로그인 id · 비밀번호는 이 가짜만의 시험 값(환경 변수 E2E_FAKE_HUB_ID · E2E_FAKE_HUB_PW, 기본 e2e-fake-id · e2e-fake-pw)이다 — 진짜 계정이 아니다.
 pytest 가 모으지 않는 이름이다(test_ 로 시작하지 않음).
-쓰는 법: .venv/Scripts/python.exe -m tests.e2e_fake_hub --aasx <파일> [--port 18190] [--prefix /api] [--annotation <csv|default>] [--attach 이름[=파일]]... [--dup 이름]...
+쓰는 법: .venv/Scripts/python.exe -m tests.e2e_fake_hub --aasx <파일> [--port 18190] [--prefix /api] [--annotation <csv|default>] [--attach 이름[=파일]]... [--dup 이름]... [--stored-name 이름]...
 출력: 뜨면 한 줄 JSON {"fake_hub": "<주소>", "attachments": n}. 받기마다 한 줄(키 · 바이트 · sha256 · 첨부 수).
 """
 import argparse
@@ -77,13 +77,22 @@ def _base(value: str) -> str:
     return posixpath.basename((value or "").strip().replace("\\", "/"))
 
 
-class Package:
-    """원본 AASX 에서 셸 자료 · 첨부를 한 번 읽어 두고, 받을 때마다 새 셸 id 로 묶는다(File 값은 첨부가 있으면 /aasx/files/<이름> 으로 바꾼다)."""
+def stored_name(name: str) -> str:
+    """진짜 Hub 의 인스턴스 첨부 디스크 이름 꼴 `<32자 소문자 16진>_<원래 이름>`(Hub aasInstanceModule.py 598 은 uuid4().hex).
+    시험이 되풀이되게 16진은 이름에서 정한다 — md5 는 보안 용도가 아니라 32자 16진을 얻으려는 것이다."""
+    return f"{hashlib.md5(name.encode('utf-8')).hexdigest()}_{name}"
 
-    def __init__(self, src: str, annotation: bytes | None = None, attach: dict[str, bytes] | None = None, dup: list[str] | None = None):
+
+class Package:
+    """원본 AASX 에서 셸 자료 · 첨부를 한 번 읽어 두고, 받을 때마다 새 셸 id 로 묶는다(File 값은 첨부가 있으면 /aasx/files/<zip 안 이름> 으로 바꾼다).
+    stored 에 든 이름은 진짜 Hub 의 인스턴스 첨부처럼 zip 안 이름이 stored_name(이름) 이다(카드 0235) — 나머지는 원래 이름(Hub 의 모델 · 서브모델 첨부 꼴)."""
+
+    def __init__(self, src: str, annotation: bytes | None = None, attach: dict[str, bytes] | None = None, dup: list[str] | None = None,
+                 stored: list[str] | None = None):
         self.env = aasx.read_environment(src)["environment"]
-        self.attachments: dict[str, bytes] = {}  # 이름(basename) → 바이트. Hub 안에서는 aasx/files/<이름>
+        self.attachments: dict[str, bytes] = {}  # 이름(basename) → 바이트. Hub 안에서는 aasx/files/<zip 안 이름>
         self.dups = list(dup or [])
+        self.stored = set(stored or [])
         files: list[dict] = []
         _walk_files(self.env, files)
         if annotation is not None:  # AnnotationFile 값의 이름으로 그 CSV 를 둔다 — 원본이 가리키던 표는 쓰지 않는다
@@ -104,9 +113,15 @@ class Package:
         self.attachments.update(attach or {})
         if not self.attachments:
             raise SystemExit("--aasx 의 File 값이 가리키는 첨부가 zip 안에 하나도 없다 — --annotation <csv> 또는 --attach 이름 으로 하나를 넣는다")
+        missing = sorted(self.stored - set(self.attachments))
+        if missing:
+            raise SystemExit(f"--stored-name 의 이름이 첨부에 없다: {', '.join(missing)}")
+
+    def zip_name(self, name: str) -> str:
+        return stored_name(name) if name in self.stored else name
 
     def _parts(self) -> dict[str, bytes]:
-        parts = {f"aasx/files/{n}": d for n, d in self.attachments.items()}
+        parts = {f"aasx/files/{self.zip_name(n)}": d for n, d in self.attachments.items()}
         for n in self.dups:  # 같은 이름이 둘 — 등록 서비스는 이 이름을 짝 맞추지 않는다
             parts[f"aasx/files/dup/{n}"] = self.attachments.get(n, b"dup")
         return parts
@@ -117,9 +132,9 @@ class Package:
         shell["id"] = f"{shell['id']}-{tail}"
         rewritten: list[dict] = []
         _walk_files(env, rewritten)
-        for f in rewritten:  # 진짜 Hub 처럼: 첨부가 있는 File 값은 /aasx/files/<이름> 으로
+        for f in rewritten:  # 진짜 Hub 처럼: 첨부가 있는 File 값은 /aasx/files/<zip 안 이름> 으로
             if _base(f.get("value")) in self.attachments:
-                f["value"] = "/aasx/files/" + _base(f["value"])
+                f["value"] = "/aasx/files/" + self.zip_name(_base(f["value"]))
         parts = self._parts()
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -282,6 +297,8 @@ def main() -> None:
     ap.add_argument("--annotation", help="AnnotationFile 로 넣을 CSV 파일. 'default' 면 이 파일의 작은 견본 CSV")
     ap.add_argument("--attach", action="append", default=[], help="이름[=파일] — aasx/files/<이름> 첨부를 더한다(파일이 없으면 이름만 든 작은 바이트)")
     ap.add_argument("--dup", action="append", default=[], help="이름 — 같은 이름을 aasx/files/dup/ 에도 두어 이름이 겹치게 한다")
+    ap.add_argument("--stored-name", action="append", default=[], dest="stored",
+                    help="이름 — 그 첨부를 진짜 Hub 인스턴스 첨부처럼 aasx/files/<32자 16진>_<이름> 에 둔다")
     a = ap.parse_args()
     annotation = None
     if a.annotation == "default":
@@ -293,7 +310,7 @@ def main() -> None:
     for item in a.attach:
         name, _, path = item.partition("=")
         attach[name] = open(path, "rb").read() if path else f"e2e attachment {name}".encode()
-    hub = FakeHub(Package(a.aasx, annotation, attach, a.dup), port=a.port, prefix=a.prefix,
+    hub = FakeHub(Package(a.aasx, annotation, attach, a.dup, a.stored), port=a.port, prefix=a.prefix,
                   login_id=os.environ.get("E2E_FAKE_HUB_ID", "e2e-fake-id"), login_pw=os.environ.get("E2E_FAKE_HUB_PW", "e2e-fake-pw"), echo=True)
     print(json.dumps({"fake_hub": hub.base, "attachments": len(hub.package.attachments)}), flush=True)
     try:

@@ -14,7 +14,8 @@ import { fillStep2, fillSteps } from "./helpers/register-step2"
 // 진짜 Hub 에는 닿지 않는다. 사람 PoC 스택(8000 · 8102 · 3000 · 3100)에 대고 돌리지 않는다.
 //
 // 돌리기 전에(개발 관제):
-//   1) 가짜 Hub:   cd services/model-registry && .venv/Scripts/python.exe -m tests.e2e_fake_hub --aasx <AASX> --port 18190 --annotation default --attach b.xlsx
+//   1) 가짜 Hub:   cd services/model-registry && .venv/Scripts/python.exe -m tests.e2e_fake_hub --aasx <AASX> --port 18190 --annotation default --attach b.xlsx --stored-name a.csv
+//                  (--stored-name a.csv: 진짜 Hub 처럼 정답 csv 를 zip 안 aasx/files/<32자 16진>_a.csv 에 둔다 — 인스턴스 첨부 꼴 · b.xlsx 는 원래 이름 그대로 — 모델 · 서브모델 첨부 꼴 · 카드 0235)
 //                  (--aasx 의 AnnotationFile 밖 File 값은 모두 「-」 여야 한다 — 다른 값이 남으면 그 수만큼 「못 담음」 이 늘어 담음 2 · 못 담음 1 이 깨진다 · 리뷰 11-26)
 //                  (AASX 의 데이터셋 AnnotationFile 값이 a.csv 로 끝나야 한다 — 시드가 /aas_files/aas/<번호>/a.csv 로 바꾼다. 가짜 Hub 의 AASX 는 aasx/files/a.csv · b.xlsx 를 담는다)
 //   2) 시험 스택:  위 가짜 Hub 를 가리키는 환경으로 start-test-stack.ps1 -Name t1 -RegistryTree <이 워크트리> 를 띄운다
@@ -149,6 +150,11 @@ test("가짜 Hub: 첨부 있는 줄을 등록하면 서버2 포장 안에 Hub �
   expect(served.model_key).toBe(hubKey)
   // 등록 한 번에 Hub 가 AASX 를 준 것은 한 번. 로그인 · 받기 시도 수는 세지 않는다 — 등록 서비스가 토큰을 쥐고 있어 가짜 Hub 를 다시 켜면 첫 받기가 401 → 다시 로그인한다(리뷰 11-26)
   expect(served.served).toBe(1)
+  // 가짜 Hub 가 준 AASX 의 첨부 이름 두 꼴(카드 0235): 정답 csv 는 진짜 Hub 인스턴스 첨부처럼 <32자 16진>_a.csv · b.xlsx 는 원래 이름
+  const hubPaths = served.attachments.map((a) => a.path)
+  expect(hubPaths).toHaveLength(2)
+  expect(hubPaths.filter((p) => /^aasx\/files\/[0-9a-f]{32}_a\.csv$/.test(p))).toHaveLength(1)
+  expect(hubPaths).toContain("aasx/files/b.xlsx")
   expect(body.aasx_source).toBe("mirror+hub")
   expect(body.hub_attachments).toEqual({ packed: 2, unmatched: 1, unmatched_reasons: { not_in_hub_aasx: 1 } })
   expect(body.aasx_sha256).not.toBe(served.sha256) // Hub 가 준 AASX 는 저장하지 않는다
