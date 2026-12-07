@@ -65,10 +65,16 @@ SELECT d.ai_dataset_id, d.name, d.task_type, d.license, d.description, d.tags, d
        (SELECT count(*) FROM dataset_version x WHERE x.aid_id = d.ai_dataset_id) AS version_count,
        (SELECT count(*) FROM aas_composition c WHERE c.ai_dataset_id = d.ai_dataset_id) AS pair_count,
        dv.aid_version_id, dv.version, dv.storage, dv.created_at AS version_created_at, dv.size_information,
-       dv.labeled, dv.contact_information, dv.boundary_conditions, (dv.metadata - 'aiworks_train_contract') AS metadata
+       dv.labeled, dv.contact_information, dv.boundary_conditions, (dv.metadata - 'aiworks_train_contract') AS metadata,
+       COALESCE(dv.metadata -> '_registry' -> 'dataset_file', mf.summary) AS file_summary
 FROM ai_dataset d
 LEFT JOIN LATERAL (SELECT v.* FROM dataset_version v WHERE v.aid_id = d.ai_dataset_id
                    ORDER BY (v.aid_version_id = d.current_dataset_version_id) DESC, v.aid_version_id DESC LIMIT 1) dv ON true
+-- 데이터셋 판에 파일 요약(0234)이 없으면 그 판에 묶인 모델 판에서(첫 판이 거기에만 적었다). 같은 판은 같은 파일이라 가장 새 것 하나.
+LEFT JOIN LATERAL (SELECT mv.details -> '_registry' -> 'dataset_file' AS summary FROM model_version mv
+                   WHERE mv.details -> '_registry' ->> 'dataset_version_id' = dv.aid_version_id::text
+                     AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_file') = 'object'
+                   ORDER BY mv.ai_model_version_id DESC LIMIT 1) mf ON true
 WHERE d.deleted_at IS NULL AND d.product_aas_identifier <> %s
 """
 _DATASET_VERSIONS = """
@@ -93,14 +99,6 @@ FROM model_version mv
 JOIN dataset_version dv ON dv.aid_version_id::text = mv.details -> '_registry' ->> 'dataset_version_id'
 WHERE dv.aid_id = %s AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_card') = 'object'
 ORDER BY mv.ai_model_version_id LIMIT 1
-"""
-# 데이터셋 판에 요약이 없을 때 모델 판에서 읽는다(0234 첫 판이 모델 판에만 적었다). 같은 데이터셋 판은 같은 파일이라 가장 새 것 하나.
-_DATASET_FILE = """
-SELECT mv.details -> '_registry' -> 'dataset_file' AS summary
-FROM model_version mv
-WHERE mv.details -> '_registry' ->> 'dataset_version_id' = %s::text
-  AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_file') = 'object'
-ORDER BY mv.ai_model_version_id DESC LIMIT 1
 """
 _PAIR = _PAIRS_OF + " WHERE c.aas_composition_id = %s"
 # 찾기: 이름 또는 태그 한 칸에 그 글이 들어 있으면(대소문자 안 가림). LIKE 가 아니라 position 이라 % · _ 는 글자 그대로다.
@@ -202,11 +200,9 @@ def get_dataset(db_url: str, dataset_id: int) -> dict[str, Any] | None:
             pairs = conn.execute(_PAIRS_OF + " WHERE c.ai_dataset_id = %s ORDER BY c.aas_composition_id DESC", (dataset_id,)).fetchall()
             card = conn.execute(_DATASET_CARD, (dataset_id,)).fetchone()
             vid = row["aid_version_id"]
-            own = ((row["metadata"] or {}).get("_registry") or {}).get("dataset_file")
-            found = {"summary": own} if own else conn.execute(_DATASET_FILE, (vid,)).fetchone() if vid is not None else None
             stored = conn.execute(_DATASET_OBJECT, (vid,)).fetchone() if vid is not None else None
             return {"dataset": row, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs),
-                    "dataset_card": card["card"] if card else None, "dataset_file": found["summary"] if found else None,
+                    "dataset_card": card["card"] if card else None, "dataset_file": row["file_summary"],
                     "stored_file": stored}
 
     return _guard(_read)

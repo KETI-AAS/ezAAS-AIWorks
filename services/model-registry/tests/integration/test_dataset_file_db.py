@@ -160,3 +160,5 @@ def test_새_데이터셋_판은_파일_요약을_갖고_같은_파일을_다시
     assert (stored["file_name"], stored["size_bytes"], stored["object_type"], stored["uri"]) == ("e.csv", 10, "csv", f"s3://aas-datasets/{f.key}")
     assert stored["created_at"] and sorted(stored) == ["created_at", "file_name", "object_type", "size_bytes", "uri"]  # 올린 사용자는 없다
     assert (got["versions"][0]["file_name"], got["versions"][0]["file_size_bytes"]) == ("e.csv", 10)
+    from app.db_catalog import list_datasets
+    assert list_datasets(db_url, 10)[0]["file_summary"] == {"rows": 3}  # 목록 줄도 읽는다

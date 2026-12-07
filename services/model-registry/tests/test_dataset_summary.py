@@ -11,7 +11,7 @@ import pyarrow.parquet as pq
 from app import dataset_summary, dataset_summary_xlsx
 from app.db import metadata_matches
 from app.register import _target_of
-from app.catalog_view import dataset_body
+from app.catalog_view import dataset_body, dataset_item
 from app.dataset_summary import summarize, keep_target_labels
 from tests.test_catalog import _dataset
 from tests.test_dataset_upload import H, up  # noqa: F401 — 올리기 시험의 가짜 저장소 · 행
@@ -187,3 +187,9 @@ def test_타깃_열은_화면_첨부가_정한_열이_먼저이고_없으면_AAS
     aas = SimpleNamespace(labeled=None, metadata={"TargetVariable": "old"}, problem="regression")
     assert _target_of(screen) == ("result", "classification")
     assert _target_of(aas) == ("old", "regression") and _target_of(None) == (None, None)
+
+
+def test_목록_줄은_파일에서_읽은_건수_열_수_형식을_AAS_값과_따로_싣는다():
+    line = dataset_item(_dataset(file_summary={"rows": 8265, "columns": 6, "format": "csv"}))
+    assert (line["file_rows"], line["file_columns"], line["file_type"], line["records"]) == (8265, 6, "csv", 10000)
+    assert not {"file_rows", "file_columns", "file_type"} & set(dataset_item(_dataset(file_summary={"rows": None, "format": "other"})))

@@ -9,6 +9,7 @@ import { SourceBadge } from "@/components/registry/source-badge"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
+import { SOURCE_WORDS } from "@/lib/register/field-names"
 import { getModelsByDataset, getTaskThumbnail, type Dataset } from "@/lib/registry-data"
 
 // usedByCount: 진짜 줄은 이어진 모델 수를 부르는 쪽이 준다(없으면 견본 목록에서 센다)
@@ -59,6 +60,7 @@ export function DatasetCard({ dataset, index = 0, usedByCount }: { dataset: Data
                 <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                   <Images className="size-4 text-primary" />
                   {dataset.totalSamples}건
+                  {dataset.countFromFile && <span className="text-xs">· {SOURCE_WORDS.datasetFile}</span>}
                 </span>
               )}
               <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap">

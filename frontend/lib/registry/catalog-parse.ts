@@ -121,7 +121,9 @@ export function parseDataset(v: unknown): CatalogDataset | null {
   const ver = rec(r.version)
   const contact: Record<string, string> = {}
   for (const [k, x] of Object.entries(rec(r.contact) ?? {})) if (typeof x === "string") contact[k] = x
+  const [fileRows, fileColumns, fileType] = [int(r.file_rows), int(r.file_columns), str(r.file_type)]
   return {
+    ...(fileRows !== null ? { file_rows: fileRows } : {}), ...(fileColumns !== null ? { file_columns: fileColumns } : {}), ...(fileType !== null ? { file_type: fileType } : {}),
     ai_dataset_id: id, name: r.name as string, task_type: str(r.task_type), license: str(r.license), description: str(r.description),
     tags: strs(r.tags), created_at: str(r.created_at), product_aas_identifier: str(r.product_aas_identifier), version_count: versions, pair_count: pairs,
     version: ver && int(ver.aid_version_id) !== null && str(ver.version) !== null

@@ -39,6 +39,7 @@ import { VISIBILITY_WORDS } from "@/lib/register/model-card"
 import { versionFilesAt } from "@/lib/registry/catalog-adapter"
 import { SOURCE_WORDS } from "@/lib/register/field-names"
 import { datasetEntryId } from "@/lib/registry/catalog-ids"
+import { pairDatasetValues } from "@/lib/registry/dataset-facts"
 import type { CatalogPairDetail } from "@/lib/registry/catalog-types"
 import { datasetNameText } from "@/lib/registry/dataset-name"
 import { dataTypeText, performanceRows, type EngineIo, type SupportedFramework } from "@/lib/registry/detail-view"
@@ -73,7 +74,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
   const metrics = performanceRows(pair.task, model?.metrics ?? {}).filter((m) => m.text !== NO_METRIC)
   const headline = metrics[0]
   const datasetName = datasetNameText(dataset?.name ?? detail.dataset_name)
-  const records = dataset && dataset.records !== null ? `${dataset.records.toLocaleString("ko-KR")}건` : "—"
+  const { records, columns, format } = pairDatasetValues(dataset)
   const labels = dataset && dataset.label_classes.length ? dataset.label_classes.join(", ") : "—"
   // 공개 범위는 모델 · 데이터셋이 같은 한 값이다(사람 12-07). 파일은 추론 단추가 여는 대표 버전의 것
   const visibility = model?.visibility ?? dataset?.visibility ?? null
@@ -215,10 +216,10 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
               <InfoRow label="이름" value={datasetName} />
               <InfoRow label="데이터 종류" value={dataset ? dataTypeText(pair.dataset) : "—"} />
               <InfoRow label="전체 건수" value={records} />
-              <InfoRow label="열 수" value={dataset?.columns ?? "—"} />
+              <InfoRow label="열 수" value={columns} />
               <InfoRow label="정답 열" value={dash(dataset?.target)} />
               <InfoRow label="라벨" value={labels} />
-              <InfoRow label="파일 형식" value={pair.dataset.storage.fileType} />
+              <InfoRow label="파일 형식" value={format} />
               <InfoRow label="버전" value={dash(dataset?.version?.version)} />
               <InfoRow label="출처" value={<span className="break-all">{dash(dataset?.source)}</span>} />
               {dataset?.file_summary && (
