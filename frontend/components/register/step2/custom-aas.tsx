@@ -57,11 +57,11 @@ export function AasConfirmView({ aas, prefill }: { aas: AasSummary; prefill: Inf
       <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-2">
         <ReadonlyRow label="고른 AAS" value={aas.fileName} source={SOURCE_WORDS.hub} testId="a1-aas" />
         <ReadonlyRow label="작성자" value={aas.author} source={SOURCE_WORDS.hub} />
-        <ReadonlyRow label="모델 판" value={aas.modelVersion} source={SOURCE_WORDS.aas} />
-        <ReadonlyRow label="AAS 에 적힌 학습 데이터 판" value={aas.datasetVersion} source={SOURCE_WORDS.aas} />
+        <ReadonlyRow label="모델 버전 (Model version)" value={aas.modelVersion} source={SOURCE_WORDS.aas} />
+        <ReadonlyRow label="학습 데이터셋 버전 (Dataset version)" value={aas.datasetVersion} source={SOURCE_WORDS.aas} />
         <ReadonlyRow label={FIELD_NAME.framework} value={aas.framework || "—"} source={SOURCE_WORDS.aas} />
-        <ReadonlyRow label="AAS 가 밝힌 입력" value={modality} source={SOURCE_WORDS.aas} />
-        <ReadonlyRow label="AAS 가 밝힌 출력" value={outputs} source={SOURCE_WORDS.aas} />
+        <ReadonlyRow label={FIELD_NAME.modality} value={modality} source={SOURCE_WORDS.aas} />
+        <ReadonlyRow label={FIELD_NAME.outputNames} value={outputs} source={SOURCE_WORDS.aas} />
       </div>
       {aas.tree && (
         <details className="rounded-xl border border-border bg-muted/40 px-4 py-3" data-testid="aas-more-model">
