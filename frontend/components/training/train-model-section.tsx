@@ -4,6 +4,7 @@ import Link from "next/link"
 
 import type { TrainContractState } from "@/hooks/use-train-contract"
 import type { TrainContractView } from "@/lib/de/client"
+import { reasonFix } from "@/lib/training/blocked-reason"
 import { algorithmName, dtypeName, problemName } from "@/lib/training/korean-names"
 import { contractView } from "@/lib/training/train-contract"
 
@@ -99,6 +100,11 @@ function ContractBody({ view }: { view: TrainContractView }) {
         <p>
           이유 <code data-testid="train-contract-reason">{c.reason}</code> —{" "}
           <span data-testid="train-contract-reason-text">{c.reasonText}</span>
+        </p>
+      )}
+      {c.reason !== null && (
+        <p className="text-muted-foreground" data-testid="train-contract-reason-fix">
+          {reasonFix(c.reason).fix}
         </p>
       )}
       <details className="mt-1" data-testid="train-contract-more">

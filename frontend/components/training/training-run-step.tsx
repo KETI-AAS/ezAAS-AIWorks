@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import type { SubmitMessage } from "@/hooks/use-train-submit"
 import type { TrainAlgorithmList } from "@/lib/de/client"
+import type { Blocked } from "@/lib/training/blocked-reason"
 import { countParam, intensityOf, type Intensity } from "@/lib/training/intensity"
 import { paramFields } from "@/lib/training/params"
 import type { TrainForm } from "@/lib/training/request-body"
@@ -34,7 +35,8 @@ export type TrainingRunStepProps = {
   // 학습이 도는 중(잡이 있고 아직 안 끝남).
   running: boolean
   busy: boolean
-  blocked: boolean
+  // 「학습 시작」 이 꺼진 까닭. null 이면 켜진다.
+  blocked: Blocked | null
   message: SubmitMessage | null
   onSubmit: () => void
   onBack: () => void

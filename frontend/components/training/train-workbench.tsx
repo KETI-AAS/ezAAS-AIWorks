@@ -8,6 +8,7 @@ import { useTrainLists } from "@/hooks/use-train-lists"
 import { useTrainPreselect } from "@/hooks/use-train-preselect"
 import { useTrainSubmit } from "@/hooks/use-train-submit"
 import type { TrainAlgorithmList } from "@/lib/de/client"
+import { blockedReason, type Blocked } from "@/lib/training/blocked-reason"
 import { EMPTY_FORM, formFromContract } from "@/lib/training/form-defaults"
 import type { TrainForm } from "@/lib/training/request-body"
 import { datasetNameText } from "@/lib/registry/dataset-name"
@@ -18,6 +19,7 @@ import { lockedFromContract } from "@/lib/training/train-contract"
 import { ModelSelectionStep } from "./model-selection-step"
 import { ResultStep } from "./result-step"
 import { TrainingStepper } from "./training-stepper"
+import { RunBlocked } from "./run-blocked"
 import { DatasetField } from "./train-dataset-field"
 import { ModelContract, modelBlockReason, type ModelChoices } from "./train-model-section"
 import { PendingMappingStep, PendingPreprocessStep, PendingUploadBody, PendingValidationStep } from "./train-pending-steps"
@@ -113,7 +115,7 @@ export function TrainWorkbench({
   }
   const datasetName = datasets.kind === "list" ? (datasets.items.find((d) => String(d.ai_ready_dataset_id) === form.dataset)?.name ?? null) : null
   const algosReady = algos.kind === "ok"
-  const blocked = busy || !algosReady || modelBlockReason(models) !== null || locked === null || datasets.kind !== "list"
+  const blocked = blockedReason({ busy, algos, modelBlock: modelBlockReason(models), modelsReachable: models.rows !== null, versionId, contract, datasets })
 
   // 모델 판을 고르기 전에는 1 단계에 머문다(9월 stepper 와 같다).
   const goToStep = (n: number) => {
@@ -189,7 +191,7 @@ export function TrainWorkbench({
               onFinished={onFinished}
             />
           ) : (
-            <RunUnavailable algos={algos} blocked={locked === null && contract.kind === "ok"} onBack={() => goToStep(1)} />
+            <RunUnavailable blocked={blocked} onBack={() => goToStep(1)} />
           ))}
         {step === 7 &&
           (jobId !== null ? (
@@ -219,23 +221,11 @@ export function TrainWorkbench({
   )
 }
 
-// 6단계 설정을 그릴 수 없을 때: 목록을 읽는 중 · 못 읽음 · 이 판은 학습할 수 없음.
-function RunUnavailable({ algos, blocked, onBack }: { algos: ReturnType<typeof useTrainLists>["algos"]; blocked: boolean; onBack: () => void }) {
-  const loading = algos.kind === "loading"
-  const failMessage = algos.kind === "fail" ? algos.message : null
+// 6단계 설정을 그릴 수 없을 때(목록 · 학습 스키마를 읽는 중 · 못 읽음 · 학습할 수 없는 모델): 설정 자리에 까닭과 할 일을 보인다.
+function RunUnavailable({ blocked, onBack }: { blocked: Blocked | null; onBack: () => void }) {
   return (
     <>
-      {loading && <p className="text-sm text-muted-foreground">알고리즘 목록을 불러오는 중</p>}
-      {failMessage !== null && (
-        <p className="text-sm text-destructive" data-testid="train-algorithms-error">
-          알고리즘 목록을 불러오지 못했습니다. {failMessage}
-        </p>
-      )}
-      {blocked && (
-        <p className="text-sm text-destructive" data-testid="train-submit-blocked">
-          이 모델 버전은 학습할 수 없습니다. 1단계의 이유를 확인하세요.
-        </p>
-      )}
+      {blocked !== null && <RunBlocked blocked={blocked} onStep1={onBack} />}
       <div className="flex gap-2">
         <Button variant="outline" data-testid="train-prev" onClick={onBack}>
           이전 단계

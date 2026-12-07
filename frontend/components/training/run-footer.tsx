@@ -5,7 +5,10 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import type { SubmitMessage } from "@/hooks/use-train-submit"
+import type { Blocked } from "@/lib/training/blocked-reason"
 import { cancelTrainRun } from "@/lib/de/client"
+
+import { RunBlocked } from "./run-blocked"
 
 function SubmitError({ msg }: { msg: SubmitMessage }) {
   return (
@@ -33,7 +36,7 @@ export function RunFooter({
 }: {
   running: boolean
   busy: boolean
-  blocked: boolean
+  blocked: Blocked | null
   jobId: number | null
   message: SubmitMessage | null
   onSubmit: () => void
@@ -47,6 +50,7 @@ export function RunFooter({
   }
   return (
     <div className="flex flex-col gap-2 border-t border-border px-5 py-5">
+      {!running && blocked !== null && <RunBlocked blocked={blocked} onStep1={onBack} />}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Button type="button" variant="outline" data-testid="train-prev" onClick={onBack} disabled={running}>
           <ArrowLeft className="size-4" />
@@ -61,7 +65,7 @@ export function RunFooter({
             </Button>
           </div>
         ) : (
-          <Button type="button" size="lg" data-testid="train-submit" disabled={blocked} onClick={onSubmit} className="sm:min-w-56">
+          <Button type="button" size="lg" data-testid="train-submit" disabled={blocked !== null} onClick={onSubmit} className="sm:min-w-56">
             <Play className="size-4" />
             {busy ? "시작하는 중…" : "학습 시작"}
           </Button>
