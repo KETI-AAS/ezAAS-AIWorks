@@ -23,8 +23,9 @@ def test_어긋나면_빠진_열은_기대_순서로_넘친_열은_파일_순서
     assert td.details_entry(d) == {"state": "column_mismatch", "missing": ["b", "y"], "extra": ["z", "w"]}
 
 
-def test_머리줄에_같은_이름이_두_번_있으면_어긋남이다():
-    assert td.decide(_summary(["a", "a", "b", "y"]), ["a", "b"], "y").state == td.COLUMN_MISMATCH
+def test_머리줄에_같은_이름이_두_번_있으면_잇지_않고_까닭은_duplicate_column이다():
+    d = td.decide(_summary(["a", "a", "b", "y"]), ["a", "b"], "y")
+    assert (d.state, d.reason) == (td.NOT_LINKED, "duplicate_column")
 
 
 def test_잇지_못하는_까닭은_정해진_차례대로_낱말로_남는다():

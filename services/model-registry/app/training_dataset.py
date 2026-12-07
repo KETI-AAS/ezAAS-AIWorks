@@ -103,8 +103,10 @@ def decide(summary: dict | None, features: list[str] | None, target: str | None)
         return Decision(NOT_LINKED, "target_unknown")
     if target in features:
         return Decision(NOT_LINKED, "target_is_feature")
+    if len(set(header)) != len(header):
+        return Decision(NOT_LINKED, "duplicate_column")  # 엔진 read_header 도 같은 이름 두 번이면 받지 않는다
     expected = [*features, target]
-    if len(set(header)) == len(header) and set(header) == set(expected):
+    if set(header) == set(expected):
         return Decision(LINKABLE)
     present = set(header)
     return Decision(COLUMN_MISMATCH,
