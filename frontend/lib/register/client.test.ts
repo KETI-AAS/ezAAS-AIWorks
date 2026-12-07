@@ -93,6 +93,11 @@ describe("saveDatasetCard 데이터셋 글 따로 저장", () => {
     // 등록 요청의 머리글 이름은 데이터셋 글이 생겨도 그대로다(데이터셋은 제목 하나만 싣는다)
     await registerModel({ hubInstanceKey: "501", modelName: "이름", taskType: "Regression", pythonVersion: "", bundle: new File(["x"], "m.zip"), inferenceFields, slots: { datasetTitle: "제목" } })
     expect(Object.keys(sent[1].headers).sort()).toEqual(["Content-Type", "X-Dataset-Title", "X-File-Name", "X-Hub-Instance-Key", "X-Inference-Fields", "X-Model-Name", "X-Task-Type"])
+
+    // 묶음 파일 이름: 한글을 _ 로 바꾸지 않고 UTF-8 퍼센트 인코딩(0244 바퀴 — 「모델-CatBoost_best.zip」 이 「__-CatBoost_best.zip」 으로 저장되던 것)
+    await registerModel({ hubInstanceKey: "501", modelName: "이름", taskType: "Regression", pythonVersion: "", bundle: new File(["x"], "모델-CatBoost_best.zip"), inferenceFields })
+    expect(sent[2].headers["X-File-Name"]).toMatch(/^[ -~]+$/)
+    expect(decodeURIComponent(sent[2].headers["X-File-Name"])).toBe("모델-CatBoost_best.zip")
   })
 })
 

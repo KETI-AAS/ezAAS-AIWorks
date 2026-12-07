@@ -60,8 +60,6 @@ export async function post<T>(url: string, body: BodyInit | undefined, headers: 
   }
 }
 
-// 머리글 값은 ISO-8859-1 만 된다. 파일 이름의 그 밖의 글자는 _ 로 바꾼다.
-const asciiName = (name: string) => name.replace(/[^\x20-\x7e]/g, "_")
 
 // AASX 출처는 허브 목록에서 고른 인스턴스 키 하나뿐이다(서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다).
 export type AasxSource = { hubInstanceKey: string }
@@ -80,7 +78,7 @@ export type RegisterInput = AasxSource & {
 export const registerModel = (i: RegisterInput) =>
   post<Registered>("/api/model-registrations", i.bundle, {
     "Content-Type": "application/zip",
-    "X-File-Name": asciiName(i.bundle.name),
+    "X-File-Name": encodeURIComponent(i.bundle.name), // 머리글은 ASCII 만 — UTF-8 퍼센트 인코딩(서비스 _text 가 unquote). 한글 이름을 _ 로 바꾸지 않는다
     "X-Hub-Instance-Key": i.hubInstanceKey,
     "X-Model-Name": encodeURIComponent(i.modelName.trim()),
     "X-Task-Type": encodeURIComponent(i.taskType),
