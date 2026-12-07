@@ -34,7 +34,7 @@ export function useTrainRegister(jobId: number, onRegistered: () => void) {
     const r = await trackRequest({
       id: requestActivityId("train-register", Date.now(), String(jobId)),
       type: "train-register",
-      title: `${draft.name} · 학습 ${jobId}`,
+      title: draft.name,
       run: () => registerFromTrain(jobId, draft),
       settle: (res) => settleTrainRegister(draft.name, res),
     })

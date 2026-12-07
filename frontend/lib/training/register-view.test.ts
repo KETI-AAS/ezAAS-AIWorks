@@ -61,4 +61,13 @@ describe("registerView", () => {
     if (c.task) expect(v.draft).toEqual({ name: "random_forest 학습 9", taskType: c.task })
     if (v.register === "off") expect(v.offReason).toBeTruthy()
   })
+
+  it("바탕 판 번호가 있으면 이름을 고를 때 쓰도록 싣는다", () => {
+    const base = report(CASES[3])
+    expect(registerView({ ...base, run: { train_run_id: 9, base_ai_model_version_id: 3 } }, "succeeded").draft).toEqual({
+      name: "random_forest 학습 9",
+      taskType: "Classification",
+      baseVersionId: 3,
+    })
+  })
 })

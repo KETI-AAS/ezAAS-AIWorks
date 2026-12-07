@@ -135,6 +135,12 @@ test("느린 끝 시험 — 실제 엔진: 통과 학습을 받아 보고 「등
   const v = body.ai_model_version_id
   versionSeen = v
   await expect(page.getByTestId("train-registered")).toContainText(`등록했습니다 — 모델 버전 ${v}`)
+  // 새 모델 이름 = 「원래 모델 이름 · 학습 작업 번호」(학습의 바탕이 된 판의 모델 이름)
+  const baseVersion = (report as unknown as { run: { base_ai_model_version_id: number } }).run.base_ai_model_version_id
+  const rows = ((await (await request.get("/api/model-registrations?limit=200")).json()) as { items: { ai_model_version_id: number; name: string }[] }).items
+  const baseName = rows.find((r) => r.ai_model_version_id === baseVersion)?.name
+  expect(baseName).toBeTruthy()
+  expect(rows.find((r) => r.ai_model_version_id === v)?.name).toBe(`${baseName} · 학습 ${passedId}`)
   await expect(page.getByTestId("train-register-deploy")).toHaveAttribute("href", `/models/reg-${v}/deploy`)
 
   // 3. 엔진 쪽 — 학습이 그 판에 이어졌고, 올리기(준비)가 real 로 끝난다

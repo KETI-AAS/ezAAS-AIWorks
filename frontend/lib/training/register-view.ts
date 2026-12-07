@@ -21,7 +21,8 @@ export type RegisterKind =
   | "no_candidate"
   | "blocked"
 
-export type RegisterDraft = { name: string; taskType: "Classification" | "Regression" }
+// name 은 원래 모델 이름을 못 읽을 때의 이름이다. baseVersionId 가 있으면 화면이 그 모델 이름으로 바꿔 보낸다(trained-name).
+export type RegisterDraft = { name: string; taskType: "Classification" | "Regression"; baseVersionId?: number }
 
 export type RegisterView = {
   kind: RegisterKind
@@ -50,9 +51,10 @@ export function registerDraft(report: TrainRunReport): RegisterDraft | null {
   const { algorithm, problem_type: problem } = report.recipe
   const jobId = report.run.train_run_id
   if (typeof algorithm !== "string" || !algorithm.trim() || !isId(jobId)) return null
-  const name = `${algorithm.trim()} 학습 ${jobId}`
-  if (problem === "binary_classification" || problem === "multiclass_classification") return { name, taskType: "Classification" }
-  if (problem === "regression") return { name, taskType: "Regression" }
+  const base = report.run.base_ai_model_version_id
+  const named = { name: `${algorithm.trim()} 학습 ${jobId}`, ...(isId(base) ? { baseVersionId: base } : {}) }
+  if (problem === "binary_classification" || problem === "multiclass_classification") return { ...named, taskType: "Classification" }
+  if (problem === "regression") return { ...named, taskType: "Regression" }
   return null
 }
 
