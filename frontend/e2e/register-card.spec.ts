@@ -72,7 +72,7 @@ test("등록에 적은 개요 · 키워드 · 공개 범위가 모델 상세에 
   const card = page.getByTestId("registered-card")
   await expect(card).toContainText(`개요: ${SUMMARY}`)
   await expect(card).toContainText("키워드: e2e")
-  await expect(card).toContainText("공개 범위: 비공개 — 아직 적용되지 않음")
+  await expect(card).toContainText("공개 범위: 비공개 — 내려받기에만 적용됩니다")
   await expect(card).toContainText("등록 때 적음")
   for (const width of [1440, 1280, 390]) {
     await page.setViewportSize({ width, height: 900 })
@@ -181,12 +181,12 @@ test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대
   expect(cardBodies[1]).toBe(cardBodies[0])
   expect(JSON.parse(cardBodies[0])).toEqual({ summary: "e2e 개요", keywords: ["e2e", "진동"], visibility: "private" })
 
-  // 4) 데이터셋 상세: 개요 · 키워드 · 공개 범위(아직 적용되지 않음)가 적은 그대로
+  // 4) 데이터셋 상세: 개요 · 키워드 · 공개 범위(내려받기에만 적용됩니다)가 적은 그대로
   await page.goto("/datasets/regd-9")
   const card = page.getByTestId("registered-card")
   await expect(card).toContainText("개요: e2e 개요")
   await expect(card).toContainText("키워드: e2e · 진동")
-  await expect(card).toContainText("공개 범위: 비공개 — 아직 적용되지 않음")
+  await expect(card).toContainText("공개 범위: 비공개 — 내려받기에만 적용됩니다")
   await expect(card).toContainText("등록 때 적음")
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })

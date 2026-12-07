@@ -1,6 +1,7 @@
 // 상세 세 화면 시험 전용 가짜 서버(등록 서비스 읽기 길 + 엔진 입력 계약을 한 자리에서). 값은 지어낸 것이다.
 //   node e2e/fixtures/detail-engine.mjs 3187
 // 모델 71 = 회귀 · 도구를 사람이 고침 · 명판 지표 · 입력 다섯 칸 / 모델 55 = 분류 · 잰 지표 / 모델 80 = 준비 전(입력 계약 없음).
+// 파일 내려받기(0221): 모델 71 = 모델 · 데이터셋 파일 둘 / 모델 55 = 모델 파일만(12-07 앞 등록 꼴) / 그 밖 = 파일 정보 없음(옛 응답처럼 files 칸이 없다).
 // 모델 61 = 판정 risk(도구 · 확장자 엇갈림 · 입력 칸 이름 빠짐) · 긴 데이터셋 이름(홈 좁은 폭) / 모델 62 = 올리기 검사 진행 중.
 import http from "node:http"
 
@@ -59,13 +60,40 @@ const engineRow = (id) => ({
   dataset: { ai_dataset_id: 9, name: "두께 견본 데이터셋", product_aas_identifier: "urn:test:dataset", undecided: false, current_aid_version_id: 8, current_version: "1.0" },
 })
 
+const SHA_MODEL = "ab".repeat(32)
+const SHA_DATASET = "cd".repeat(32)
+const FILES = {
+  71: {
+    model: { name: "thickness-model.zip", size_bytes: 5242880, sha256: SHA_MODEL },
+    dataset: { name: "두께 학습 데이터.csv", size_bytes: 1234567, sha256: SHA_DATASET, format: "csv" },
+  },
+  55: { model: { name: "fault-model.zip", size_bytes: 20480, sha256: SHA_MODEL }, dataset: null },
+}
+// 서비스처럼 파일을 흘려 보낸다(머리글 넷). 55 의 데이터셋은 파일이 없어 404 registration.no_dataset_file.
+const download = (id, kind, res) => {
+  const f = FILES[id]?.[kind]
+  if (!f) {
+    res.writeHead(404, { "content-type": "application/json" })
+    return res.end(JSON.stringify({ error: { code: id in FILES ? "registration.no_dataset_file" : "registration.not_found", message: "파일이 없습니다", retryable: false } }))
+  }
+  const body = kind === "model" ? "MODEL-BYTES" : "a,b\n1,2\n"
+  res.writeHead(200, {
+    "content-type": kind === "model" ? "application/zip" : "text/csv",
+    "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+    "content-length": Buffer.byteLength(body),
+    "x-content-sha256": f.sha256,
+    "set-cookie": "leak=1", // 중계가 넘기지 않아야 한다
+  })
+  res.end(body)
+}
+
 const pairLine = (m) => ({
   aas_composition_id: m.ai_model_id, ai_model_id: m.ai_model_id, model_name: m.name, ai_dataset_id: 9, dataset_name: "두께 견본 데이터셋",
   aas_identifier: m.pair.aas_identifier, aas_version_label: "1.0", created_at: at,
 })
 const detail = (m) => ({
   overrides: {}, ...m,
-  versions: [{ ai_model_version_id: m.ai_model_id, version: "1.0", created_at: at, metrics: m.metrics, framework: m.framework, algorithm: null }],
+  versions: [{ ai_model_version_id: m.ai_model_id, version: "1.0", created_at: at, metrics: m.metrics, framework: m.framework, algorithm: null, ...(FILES[m.ai_model_id] ? { files: FILES[m.ai_model_id] } : {}) }],
   pairs: [pairLine(m)], environment: null, environment_omitted: "missing",
 })
 const DATASET = {
@@ -130,6 +158,7 @@ http
         send(200, { ai_model_version_id: Number(m[1]), ai_dataset_id: 9, status: "written" })
       })
     }
+    if ((m = /^\/model-registrations\/(\d+)\/files\/(model|dataset)$/.exec(p)) && req.method === "GET") return download(Number(m[1]), m[2], res)
     if (p === "/catalog/counts") return send(200, { models: Object.keys(MODELS).length, datasets: 1, pairs: Object.keys(MODELS).length })
     if (p === "/catalog/models") return send(200, { items: Object.values(MODELS) })
     if (p === "/catalog/datasets") return send(200, { items: [DATASET] })

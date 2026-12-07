@@ -39,6 +39,11 @@ export type CatalogPairLine = {
   aas_version_label: string | null
   created_at: string | null
 }
+// 판에 딸린 파일(0221). 모델 파일은 등록 때 올린 zip, 데이터셋 파일은 등록 때 함께 올린 학습 데이터(옛 등록에는 없다 → null).
+// format: 서비스가 가른 꼴(csv · tsv · parquet · json · xlsx · zip · other). 모르는 낱말은 other 로 받는다.
+export type CatalogModelFile = { name: string; size_bytes: number; sha256: string }
+export type CatalogDatasetFile = CatalogModelFile & { format: string }
+export type CatalogVersionFiles = { model: CatalogModelFile | null; dataset: CatalogDatasetFile | null }
 export type CatalogModelVersion = {
   ai_model_version_id: number
   version: string
@@ -46,6 +51,8 @@ export type CatalogModelVersion = {
   metrics: Record<string, number>
   framework: string | null
   algorithm: string | null
+  // 옛 응답에는 없다 — 파서가 둘 다 null 로 채운다.
+  files: CatalogVersionFiles
 }
 export type CatalogEnvironment = {
   environment: unknown | null

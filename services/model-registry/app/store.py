@@ -1,6 +1,7 @@
 # input-files/app/store.py 와 같은 꼴에 오류만 StoreUnavailable 로 바꿨다. boto3 는 이 파일에서만 import 한다.
 # 객체 저장소(S3 호환) 접근. path 스타일 + s3v4. 버킷은 첫 사용 때 한 번 확인한다.
 import io
+from collections.abc import Iterator
 from typing import Any, BinaryIO
 
 import boto3
@@ -18,6 +19,7 @@ class StoreUnavailable(Exception):
 
 
 _NOT_FOUND = ("404", "NoSuchKey", "NotFound")
+STREAM_CHUNK = 1 << 20  # 내려받기를 흘려 보내는 덩어리(1 MiB)
 
 
 class _RangedObject(io.RawIOBase):
@@ -77,9 +79,9 @@ def _client(s: Settings, connect: int, read: int, retries: dict[str, Any]) -> An
 
 
 class ObjectStore:
-    def __init__(self, s: Settings, client: Any = None):
-        """client 가 주어지면 boto3 클라이언트를 만들지 않고 그것을 쓴다(시험용)."""
-        self._bucket = s.bucket
+    def __init__(self, s: Settings, client: Any = None, bucket: str | None = None):
+        """client 가 주어지면 boto3 클라이언트를 만들지 않고 그것을 쓴다(시험용). bucket 을 주면 s.bucket 대신 그 버킷을 쓴다(데이터셋 버킷)."""
+        self._bucket = bucket or s.bucket
         self._ready = False
         # 올리기 · 받기: 큰 파일이라 길게(legacy 의 max_attempts 2 = 첫 시도 + 다시 둘).
         self._c = client if client is not None else _client(s, 5, 60, {"max_attempts": 2})
@@ -115,6 +117,47 @@ class ObjectStore:
             raise StoreUnavailable(type(e).__name__) from None
         except (BotoCoreError, OSError) as e:
             raise StoreUnavailable(type(e).__name__) from None
+
+    @property
+    def bucket(self) -> str:
+        return self._bucket
+
+    def stat(self, key: str) -> int | None:
+        """key 의 객체 크기(바이트). 없으면 None, 그 밖의 오류는 StoreUnavailable. 읽기만 하므로 버킷을 만들지 않는다."""
+        try:
+            return int(self._c.head_object(Bucket=self._bucket, Key=key)["ContentLength"])
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in _NOT_FOUND:
+                return None
+            raise StoreUnavailable(type(e).__name__) from None
+        except (BotoCoreError, OSError) as e:
+            raise StoreUnavailable(type(e).__name__) from None
+
+    def open_stream(self, key: str) -> tuple[int, Iterator[bytes]] | None:
+        """key 의 객체를 (크기, 1 MiB 덩어리 반복자)로 연다. 통째로 메모리에 모으지 않는다. 없으면 None.
+
+        열기(GetObject)는 여기서 끝낸다 — 없음 · 저장소 오류가 응답 머리글을 보내기 전에 드러나게. 흘리는 중의 오류는 StoreUnavailable 로 올라간다.
+        """
+        try:
+            out = self._c.get_object(Bucket=self._bucket, Key=key)
+            size, body = int(out["ContentLength"]), out["Body"]
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in _NOT_FOUND:
+                return None
+            raise StoreUnavailable(type(e).__name__) from None
+        except (BotoCoreError, OSError) as e:
+            raise StoreUnavailable(type(e).__name__) from None
+
+        def chunks() -> Iterator[bytes]:
+            try:
+                while data := body.read(STREAM_CHUNK):
+                    yield data
+            except (ClientError, BotoCoreError, OSError) as e:
+                raise StoreUnavailable(type(e).__name__) from None
+            finally:
+                body.close()
+
+        return size, chunks()
 
     def upload(self, path: str, key: str, content_type: str) -> None:
         try:

@@ -140,10 +140,22 @@ def _detail(details: dict, field: str) -> str | None:
     return _first_str(*(v for k, v in details.items() if re.sub(r"[^a-z0-9]", "", str(k).lower()) in _DETAIL_KEYS[field]))
 
 
+def _file_brief(row: dict, prefix: str, *extra: str) -> dict[str, Any] | None:
+    """판 줄의 <prefix>_file_* 칸 → {name, size_bytes, sha256(, format)}. 파일이 없으면(칸이 비면) None. format 은 object_type, 없으면 other."""
+    name = row.get(f"{prefix}_file_name")
+    if name is None:
+        return None
+    out: dict[str, Any] = {"name": name, "size_bytes": _int(row.get(f"{prefix}_file_size")), "sha256": row.get(f"{prefix}_file_sha256")}
+    if "format" in extra:
+        out["format"] = row.get(f"{prefix}_file_format") or "other"
+    return out
+
+
 def _version_brief(row: dict) -> dict[str, Any]:
     details = _dict(row.get("details"))
     kol = _dict(row.get("kind_of_learning"))
     return {
+        "files": {"model": _file_brief(row, "model"), "dataset": _file_brief(row, "dataset", "format")},
         "ai_model_version_id": row["ai_model_version_id"], "version": row["version"], "created_at": _iso(row["created_at"]),
         "metrics": metrics_of(row.get("training_results")),
         "framework": _detail(details, "framework") or _library_name(kol),

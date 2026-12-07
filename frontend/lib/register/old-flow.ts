@@ -11,11 +11,13 @@ export const ZIP_ASSET_TYPES = ["package", "adapter", "graph"] as const
 // 모델 자산 유형 칸의 처음 값. 등록할 수 있는 유형(ZIP_ASSET_TYPES)이어야 처음부터 「등록」 길이 막히지 않는다.
 export const INITIAL_MODEL_ASSET_TYPE = "package" as const
 
-// 2 단계 데이터셋 칸이 다 찼는지. 데이터셋 파일은 선택(참고용)이라 비어 있어도 「다음」 을 막지 않는다 — 그래서 이 입력에 파일이 없다.
+// 2 단계 데이터셋 칸이 다 찼는지.
 // visibility 는 「공개 범위」 고르기의 낱말(공개 · 비공개). 개요 · 키워드가 저장 상한을 넘으면 다음으로 못 간다(등록 뒤 저장이 400 으로 끝나지 않게).
-export type DatasetStepInput = { title: string; detailType: string; task: string; visibility: string; summary: string; keywords: string }
+// fileName: 고른 학습 데이터셋 파일 이름(0221 · 사람 결정으로 필수). 이 칸을 넘기는 부름(string | null)만 파일을 본다 — 넘기지 않는 옛 부름은 지금과 같다.
+export type DatasetStepInput = { title: string; detailType: string; task: string; visibility: string; summary: string; keywords: string; fileName?: string | null }
 
 export function datasetStepComplete(d: DatasetStepInput): boolean {
+  if (d.fileName !== undefined && !d.fileName?.trim()) return false
   return Boolean(d.title.trim() && d.detailType && d.task && d.visibility && d.summary.trim() && d.keywords.trim() && !summaryGap(d.summary) && !keywordsGap(d.keywords))
 }
 
@@ -30,7 +32,11 @@ export type GateInput = {
   inference: InferenceCheck // 추론에 필요한 칸(비면 등록 못 함)
   summary?: string // 모델 개요 · 키워드 — 저장 상한을 넘으면 등록 못 함(서비스가 400)
   keywords?: string
+  // 고른 학습 데이터셋 파일 이름(0221 · 필수). null · 빈 글이면 막는다. 넘기지 않는(undefined) 옛 부름은 지금과 같다 — 2단계를 다시 그린 화면(0224)은 늘 넘긴다.
+  datasetFileName?: string | null
 }
+
+export const DATASET_FILE_REASON = "학습 데이터셋 파일을 올려야 등록할 수 있습니다."
 
 export type Gate = { ok: true } | { ok: false; reason: string }
 
@@ -51,15 +57,36 @@ export function registerGate(i: GateInput): Gate {
   if (!i.title.trim() || !i.task) return { ok: false, reason: "모델 제목과 적용 과제가 있어야 등록할 수 있습니다." }
   const gap = summaryGap(i.summary ?? "") ?? keywordsGap(i.keywords ?? "") ?? inferenceFieldsGap(i.inference)
   if (gap) return { ok: false, reason: gap }
+  if (i.datasetFileName !== undefined && !i.datasetFileName?.trim()) return { ok: false, reason: DATASET_FILE_REASON }
   return { ok: true }
 }
 
 // 옛 칸의 값 → 진짜 요청 몸통.
 // AASX 출처는 허브 인스턴스 키(hubInstanceKey) 하나뿐.
 // datasetTitle 은 2단계 데이터셋 제목 — AAS 에 데이터셋 이름이 없을 때만 서비스가 저장 이름으로 쓴다(0172 ①).
+// datasetSha256 · datasetDetailType · datasetTask(0221): 올린 데이터셋 파일의 지문과 2단계 세부 유형 · 적용 과제 — 있으면 그대로 넘긴다.
 export function toRegisterInput(
-  i: AasxSource & { title: string; task: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string; modelCard?: ModelCardForm },
+  i: AasxSource & {
+    title: string
+    task: string
+    pythonVersion: string
+    bundle: File
+    inferenceFields: InferenceFieldsBody
+    datasetTitle?: string
+    modelCard?: ModelCardForm
+    datasetSha256?: string
+    datasetDetailType?: string
+    datasetTask?: string
+  },
 ): RegisterInput {
   const common = { modelName: i.title, taskType: i.task, pythonVersion: i.pythonVersion, bundle: i.bundle, inferenceFields: i.inferenceFields }
-  return { ...common, hubInstanceKey: i.hubInstanceKey, ...(i.datasetTitle?.trim() ? { datasetTitle: i.datasetTitle } : {}), ...(i.modelCard ? { modelCard: i.modelCard } : {}) }
+  return {
+    ...common,
+    hubInstanceKey: i.hubInstanceKey,
+    ...(i.datasetTitle?.trim() ? { datasetTitle: i.datasetTitle } : {}),
+    ...(i.modelCard ? { modelCard: i.modelCard } : {}),
+    ...(i.datasetSha256 ? { datasetSha256: i.datasetSha256 } : {}),
+    ...(i.datasetDetailType?.trim() ? { datasetDetailType: i.datasetDetailType } : {}),
+    ...(i.datasetTask?.trim() ? { datasetTask: i.datasetTask } : {}),
+  }
 }

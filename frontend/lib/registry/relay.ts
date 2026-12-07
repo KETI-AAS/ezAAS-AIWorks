@@ -82,3 +82,34 @@ async function relayGetBody(request: Request, path: string, allowedQuery: readon
     return registryErrorResponse(503, "registration.service_unreachable", "모델 등록 서버에 연결하지 못했습니다", true)
   }
 }
+
+// 파일 내려받기(GET) 중계(0221): 서비스가 흘려 주는 파일을 메모리에 모으지 않고 그대로 브라우저로 흘린다.
+// 브라우저로 넘기는 머리글은 아래 넷뿐이다(오류 몸통도 content-type 으로 알린다). X-Actor-User-Id 는 서버 설정값으로만 붙인다.
+export const DOWNLOAD_RESPONSE_HEADERS = ["content-type", "content-disposition", "content-length", "x-content-sha256"] as const
+
+export function relayDownload(request: Request, path: string): Promise<Response> {
+  return withRequestId(request, `/api${path}`, (requestId) => relayDownloadBody(request, path, requestId))
+}
+
+async function relayDownloadBody(request: Request, path: string, requestId: string): Promise<Response> {
+  const headers = new Headers()
+  headers.set(REQUEST_ID_HEADER, requestId)
+  const actor = deDevActorUserId()
+  if (actor) headers.set("x-actor-user-id", actor)
+  try {
+    const upstream = await fetch(`${registryModelRegistryUrl()}${path}`, {
+      method: "GET",
+      headers,
+      signal: request.signal,
+      cache: "no-store",
+    })
+    const out = new Headers({ "Cache-Control": "no-store" })
+    for (const name of DOWNLOAD_RESPONSE_HEADERS) {
+      const v = upstream.headers.get(name)
+      if (v) out.set(name, v)
+    }
+    return new Response(upstream.body, { status: upstream.status, headers: out })
+  } catch {
+    return registryErrorResponse(503, "registration.service_unreachable", "모델 등록 서버에 연결하지 못했습니다", true)
+  }
+}

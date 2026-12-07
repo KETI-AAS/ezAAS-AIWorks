@@ -17,7 +17,7 @@ from zipfile import BadZipFile, ZipFile
 
 from . import aasx, annotation, dataset, nameplate
 from .aasx_pack import bind_environment, check_readable, pack
-from .db import ObjectRef
+from .db import DatasetFileRef, ObjectRef
 from .de import PrepareResult
 from .errors import RegistrationError
 from .hub import HubClient
@@ -72,6 +72,11 @@ class Deps:
     write_overrides: Callable[[int, dict, int], str] | None = None
     # 등록 뒤 데이터셋 개요 · 키워드 · 공개 범위 저장(0201) — db_dataset_card.write_dataset_card(db_url, 판 번호, 항목, 행위자) → 데이터셋 번호
     write_dataset_card: Callable[[int, dict, int], int] | None = None
+    # 학습 데이터셋 파일(0221): 데이터셋 버킷 저장소(exists · upload · stat · open_stream) — 없으면 올리기 · 내려받기 길이 닫힌다
+    dataset_store: Any = None
+    download_target: Callable[[int, str], dict | None] | None = None  # db_dataset_file.read_download_target(db_url, 판 번호, 종류) → {first_details, object} | None
+    find_dataset_object: Callable[[str, str], int | None] | None = None  # db_dataset_file.find_dataset_object(db_url, 버킷, 열쇠) → storage_object_id | None
+    write_dataset_object: Callable[[Any, str, int], dict] | None = None  # db_dataset_file.upsert_dataset_object(db_url, ObjectRef, 꼴, 행위자) → {storage_object_id, file_name, object_type, size_bytes}
 
 
 @dataclass(frozen=True)
@@ -152,6 +157,40 @@ def with_visibility(columns: dict, visibility: str | None, actor_id: int, at: st
     registry = registry if isinstance(registry, dict) else {}
     entry = {"value": visibility, "source": "user", "actor": actor_id, "at": at}
     return {**columns, "details": {**details, REGISTRY_KEY: {**registry, "visibility": entry}}}
+
+
+def with_dataset_screen(columns: dict, detail_type: str | None, task: str | None) -> dict:
+    """화면 2단계의 세부 유형 · 데이터셋 적용 과제를 details._registry.dataset_screen = {detail_type, task} 에 남긴다(0221).
+    둘 다 없으면 그대로. 판 metadata 에는 넣지 않는다 — 넣으면 판 다시 쓰기 판정이 바뀐다. 이미 있는 _registry 값은 그대로 둔다."""
+    if detail_type is None and task is None:
+        return columns
+    details = columns["details"]
+    registry = details.get(REGISTRY_KEY)
+    registry = registry if isinstance(registry, dict) else {}
+    entry = {"detail_type": detail_type, "task": task}
+    return {**columns, "details": {**details, REGISTRY_KEY: {**registry, "dataset_screen": entry}}}
+
+
+def dataset_store_of(deps: Deps):
+    if deps.dataset_store is None:
+        raise RegistrationError(500, "registration.dataset_store_not_wired", "데이터셋 저장소가 연결돼 있지 않다")
+    return deps.dataset_store
+
+
+def check_dataset_file(deps: Deps, sha256: str) -> DatasetFileRef:
+    """등록이 가리킨 데이터셋 파일이 올라와 있는지: 저장소에 객체가 있고 storage_object 행도 있어야 한다. 하나라도 없으면 400.
+    저장소에 닿지 못하면 503. 행을 쓰기 전에 부른다."""
+    store, key = dataset_store_of(deps), f"sha256/{sha256}"
+    try:
+        size = store.stat(key)
+    except StoreUnavailable as e:
+        log.warning("저장소 오류: %s", e)
+        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True) from None
+    object_id = deps.find_dataset_object(store.bucket, key) if size is not None else None
+    if size is None or object_id is None:
+        raise RegistrationError(400, "registration.dataset_file_not_uploaded",
+                                "올린 데이터셋 파일이 없다 — 먼저 데이터셋 파일을 올린다")
+    return DatasetFileRef(object_id, store.bucket, key)
 
 
 def _read_dataset(
@@ -343,13 +382,17 @@ def _check_bundle_entries(path: str) -> None:
 def register_model(
     deps: Deps, bundle: BundleInfo, *, actor_id: int, aasx_ref: AasxRef, name: str, task_type: str,
     python_version: str | None, inference_fields: InferenceFields | None = None, dataset_title: str | None = None,
-    card: ModelCard = ModelCard(),
+    card: ModelCard = ModelCard(), dataset_sha256: str | None = None, dataset_detail_type: str | None = None,
+    dataset_task: str | None = None,
 ) -> dict:
     """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DE 준비가 실패해도 행은 둔다.
+    dataset_sha256(학습 데이터셋 파일 · 선택)이 있으면 저장소와 storage_object 에 올라와 있는지 먼저 보고(없으면 400 dataset_file_not_uploaded),
+    데이터셋 판에 그 파일 자리를 적는다. dataset_detail_type · dataset_task 는 details._registry.dataset_screen 에 남는다.
     dataset_title(2단계 제목 · 선택)은 AAS 에 데이터셋 이름이 없을 때만 새 데이터셋의 이름이 된다(이미 있는 데이터셋 행은 그대로).
     행위자 · 묶음 검사는 저장소에 올리기 전에 한다 — 없는 사용자로 올려 저장소를 채우지 못하게(0117 ⑤)."""
     require_actor(deps, actor_id)
     _check_bundle_entries(bundle.path)
+    dataset_file = check_dataset_file(deps, dataset_sha256) if dataset_sha256 else None  # 비싼 AASX 읽기 전에
     with tempfile.TemporaryDirectory(prefix="registry-aasx-") as tmpdir:
         aasx_path, hub_counts = _fetch_aasx(deps, aasx_ref, tmpdir)
         aasx_digest, aasx_size = hash_file(aasx_path)
@@ -357,6 +400,7 @@ def register_model(
         source = aasx_source_of(aasx_ref, hub_counts)
         columns = with_source_values(with_screen_values(aas.columns, python_version, inference_fields), source, aasx_digest, hub_counts)
         columns = with_visibility(columns, card.visibility, actor_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        columns = with_dataset_screen(columns, dataset_detail_type, dataset_task)
 
         # 화면값 → labeled(첨부가 준 타깃 · 클래스는 첨부가 이긴다) · AAS 에 데이터셋 이름이 없으면 2단계 제목
         ds_rows = dataset.with_screen_title(with_dataset_screen_values(aas.dataset, inference_fields), dataset_title)
@@ -380,6 +424,7 @@ def register_model(
             dataset=ds_rows,
             description=card.summary,
             tags=None if card.keywords is None else list(card.keywords),
+            dataset_file=dataset_file,
         )
     if aas.dataset_notes:
         log.info("데이터셋 알림: %s", ",".join(aas.dataset_notes))  # 낱말만

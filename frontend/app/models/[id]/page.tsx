@@ -5,7 +5,7 @@ import { MockBanner, MODEL_SAMPLE_TEXT } from "@/components/mock-banner"
 import { ModelDetail } from "@/components/model/model-detail"
 import { CatalogDetailNotice, RealRowNote } from "@/components/registry/catalog-detail-notice"
 import { inferenceEntryFor } from "@/lib/inference/readiness"
-import { aasEnvironmentFor, modelAtVersion, toAasEnvironment, toDataset } from "@/lib/registry/catalog-adapter"
+import { aasEnvironmentFor, modelAtVersion, toAasEnvironment, toDataset, versionFilesAt } from "@/lib/registry/catalog-adapter"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 import { engineIoOf, supportedFramework } from "@/lib/registry/detail-view"
 import { loadContract } from "@/lib/inference/contract-source"
@@ -62,6 +62,7 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
         dataset={ds?.kind === "ok" ? toDataset(ds.data) : undefined}
         aas={env ? { env, versionLabel: d.pair?.aas_version_label ?? null } : null}
         selectedVersion={selected}
+        files={versionFilesAt(d, versionId)}
         registered={{ versionId: d.first_version_id, overrides: d.overrides, visibility: d.visibility }}
         values={{
           io: engineIoOf(contract),

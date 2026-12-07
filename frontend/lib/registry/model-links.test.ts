@@ -26,8 +26,8 @@ const twoVersions = (): CatalogModelDetail => ({
   overrides: {},
   visibility: null,
   versions: [
-    { ai_model_version_id: 22, version: "train-9", created_at: "2026-11-26T02:00:00+00:00", metrics: {}, framework: null, algorithm: null },
-    { ai_model_version_id: 2, version: "1.0", created_at: "2026-11-26T01:00:00+00:00", metrics: {}, framework: null, algorithm: null },
+    { ai_model_version_id: 22, version: "train-9", created_at: "2026-11-26T02:00:00+00:00", metrics: {}, framework: null, algorithm: null, files: { model: null, dataset: null } },
+    { ai_model_version_id: 2, version: "1.0", created_at: "2026-11-26T01:00:00+00:00", metrics: {}, framework: null, algorithm: null, files: { model: null, dataset: null } },
   ],
   pairs: [],
 })

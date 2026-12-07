@@ -1,6 +1,6 @@
-# GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
+# GET /health · GET /model-registrations(/{id}) · POST /aasx-uploads · POST /dataset-uploads · POST /model-registrations · POST /model-registrations/{id}/prepare
 # · POST /model-registrations/{id}/train-contract · POST /model-registrations/{id}/overrides · POST /model-registrations/{id}/dataset-card
-# · GET /model-registrations/{id}/reference-input
+# · GET /model-registrations/{id}/reference-input · GET /model-registrations/{id}/files/{model|dataset}(파일 내려받기)
 # · POST /train-runs/{id}/registration · GET /hub-instances(/{key}/environment — Hub 동기화 표 읽기만)
 # · GET /catalog/{models,datasets,pairs}(/{번호} — 목록 · 상세 화면용 읽기만). HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
@@ -15,10 +15,12 @@ from urllib.parse import unquote
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_hub, db_overrides, db_read, de, hub_view
+from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, de, hub_view
 from .dataset_card import apply_dataset_card
+from .dataset_file import DEFAULT_CONTENT_TYPE, upload_dataset
+from .download import open_download
 from .errors import RegistrationError
 from .hub import make_hub
 from .inference_fields import parse_header
@@ -53,6 +55,7 @@ def get_deps() -> Deps:
         s = get_settings()
         _state["deps"] = Deps(
             store=ObjectStore(s),
+            dataset_store=ObjectStore(s, bucket=s.dataset_bucket),
             hub=make_hub(s),
             register_rows=db.register_rows,
             prepare=lambda version_id, actor: de.prepare(s.de_url, version_id, actor),
@@ -92,6 +95,10 @@ def get_deps() -> Deps:
                 s.db_url, version_id, entries, actor),
             write_dataset_card=lambda version_id, entry, actor: db_dataset_card.write_dataset_card(
                 s.db_url, version_id, entry, actor),
+            download_target=lambda version_id, kind: db_dataset_file.read_download_target(s.db_url, version_id, kind),
+            find_dataset_object=lambda bucket, key: db_dataset_file.find_dataset_object(s.db_url, bucket, key),
+            write_dataset_object=lambda ref, object_type, actor: db_dataset_file.upsert_dataset_object(
+                s.db_url, ref, object_type, actor),
         )
     return _state["deps"]
 
@@ -140,6 +147,15 @@ def _text(request: Request, header: str, *, required: bool, default: str = "", p
     return value or default
 
 
+_CONTENT_TYPE_OK = re.compile(r"[A-Za-z0-9][\w.+-]*/[A-Za-z0-9][\w.+-]*(\s*;[ -~]*)?", re.ASCII)
+
+
+def _content_type(request: Request) -> str:
+    """Content-Type 머리글이 정상 꼴(type/subtype · 제어 글자 없음 · 255자 안)이면 그대로, 아니면 application/octet-stream."""
+    value = (request.headers.get("content-type") or "").strip()
+    return value if len(value) <= 255 and _CONTENT_TYPE_OK.fullmatch(value) else DEFAULT_CONTENT_TYPE
+
+
 def _aasx_ref(request: Request) -> AasxRef:
     """AASX 출처는 정확히 하나: 허브 인스턴스 키(설정 AAS_HUB_AASX_SOURCE 에 따라 서버2 거울 포장 또는 Hub 받기) 또는 올리기 경로가 준 sha256."""
     hub_key = (request.headers.get("x-hub-instance-key") or "").strip()
@@ -153,6 +169,13 @@ def _aasx_ref(request: Request) -> AasxRef:
     if not re.fullmatch(r"[0-9a-f]{64}", sha):
         raise _bad_request("X-Aasx-Sha256 은 소문자 hex 64자여야 한다")
     return AasxRef("upload", sha)
+
+
+def _dataset_sha(request: Request) -> str | None:
+    sha = (request.headers.get("x-dataset-sha256") or "").strip()
+    if sha and not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise _bad_request("X-Dataset-Sha256 은 소문자 hex 64자여야 한다")
+    return sha or None
 
 
 def _read_headers(request: Request) -> dict:
@@ -172,6 +195,10 @@ def _read_headers(request: Request) -> dict:
         "dataset_title": _text(request, "x-dataset-title", required=False) or None,
         "card": parse_card(request.headers),  # 모델 개요 · 키워드 · 공개 범위 — 머리글이 없으면 저장하지 않는다
         "file_name": _text(request, "x-file-name", required=False, default="model.zip", pattern=_CTRL_PATH),
+        # 학습 데이터셋 파일(0221): 올리기(/dataset-uploads)가 돌려준 지문 · 세부 유형 · 적용 과제(UTF-8 퍼센트 인코딩). 없으면 None(옛 호출)
+        "dataset_sha256": _dataset_sha(request),
+        "dataset_detail_type": _text(request, "x-dataset-detail-type", required=False) or None,
+        "dataset_task": _text(request, "x-dataset-task", required=False) or None,
     }
 
 
@@ -207,6 +234,29 @@ async def post_aasx_uploads(request: Request):
     try:
         digest, size = await _stream_to_file(request, fd, max_bytes, "AASX 파일")
         body = await run_in_threadpool(upload_aasx, deps, tmp, digest, size, file_name, environment_limit=max_bytes)
+        return JSONResponse(body, status_code=201)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+@app.post("/dataset-uploads")
+async def post_dataset_uploads(request: Request):
+    """본문 = 학습 데이터셋 파일 그대로(꼴은 가리지 않는다). 저장소에 없을 때만 올리고 storage_object 한 행을 남긴다. 등록은 따로(X-Dataset-Sha256)."""
+    actor = _actor(request)
+    file_name = _text(request, "x-file-name", required=False, default="dataset.bin", pattern=_CTRL_PATH)
+    max_bytes = get_settings().dataset_max_bytes
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > max_bytes:
+        raise RegistrationError(413, "registration.too_large", "데이터셋 파일이 너무 크다")
+    deps = get_deps()
+    await run_in_threadpool(require_actor, deps, actor)  # 행위자 → 본문 → 저장소 → 행(없는 사용자로 저장소를 채우지 못하게)
+    fd, tmp = tempfile.mkstemp(prefix="dataset-upload-")
+    try:
+        digest, size = await _stream_to_file(request, fd, max_bytes, "데이터셋 파일")
+        body = await run_in_threadpool(upload_dataset, deps, tmp, digest, size, file_name, _content_type(request), actor)
         return JSONResponse(body, status_code=201)
     finally:
         try:
@@ -316,6 +366,16 @@ async def get_model_registration(version_id: str, request: Request):
         raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
     out = (await _with_contracts(deps, [row]))[0]
     return db_read.as_later_version(out, vid) if first is not None else out
+
+
+@app.get("/model-registrations/{version_id}/files/{kind}")
+async def get_registration_file(version_id: str, kind: str, request: Request):
+    """그 판의 모델 zip(model) 또는 묶인 데이터셋 파일(dataset)을 저장소에서 흘려 보낸다. 공개 범위 규칙은 download.py 한 곳."""
+    actor = _actor(request)
+    if not version_id.isdigit() or int(version_id) <= 0:
+        raise _bad_request("모델 판 번호는 양의 정수여야 한다")
+    out = await run_in_threadpool(open_download, get_deps(), int(version_id), kind, actor)
+    return StreamingResponse(out.chunks, media_type=out.content_type, headers=out.headers)
 
 
 @app.post("/model-registrations/{version_id}/train-contract")

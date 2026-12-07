@@ -158,8 +158,8 @@ test("영어 훑기: 판정 risk 의 등록 결과 화면에 칸 키 · 출처 �
 })
 
 // 영어 훑기 — 세 화면의 모든 탭에서 보이는 글(왼쪽 메뉴 · 위 띠 제외)의 라틴 낱말을 모은다.
-// 빼는 것: 고유명사(fixtures/proper-nouns) · 모델과 데이터가 가진 값(칸 이름 · 출력 이름과 뜻 · 식별자) · 공통 출처 배지(DB).
-const DATA_VALUES = ["IN/OUT GAP", "AMBIENT_TEMP", "RATIO_2", "MIX3", "X1", "Y1", "urn:test:shell:71", "urn:test:shell:55", "urn:test:dataset"]
+// 빼는 것: 고유명사(fixtures/proper-nouns) · 모델과 데이터가 가진 값(칸 이름 · 출력 이름과 뜻 · 식별자) · 공통 출처 배지(DB) · 올린 파일 이름 · 파일 꼴 이름(CSV)(0221 내려받기 단추).
+const DATA_VALUES = ["IN/OUT GAP", "AMBIENT_TEMP", "RATIO_2", "MIX3", "X1", "Y1", "urn:test:shell:71", "urn:test:shell:55", "urn:test:dataset", "thickness-model.zip", "두께 학습 데이터.csv"]
 
 test("영어 훑기: 세 화면의 모든 탭에 영어 화면 글이 없다", async ({ page }) => {
   const found: Record<string, string[]> = {}
@@ -171,7 +171,7 @@ test("영어 훑기: 세 화면의 모든 탭에 영어 화면 글이 없다", a
       if (tab) await page.getByRole("tab", { name: tab.trim(), exact: true }).click()
       let text = await page.locator("main").innerText()
       for (const word of DATA_VALUES) text = text.split(word).join(" ")
-      text = stripProperNouns(text, [...MENU_AI])
+      text = stripProperNouns(text, [...MENU_AI, "CSV"])
       const words = text.match(/[A-Za-z]{2,}/g)
       if (words) found[`${url} ${tab}`] = [...new Set(words)]
     }
