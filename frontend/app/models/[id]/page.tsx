@@ -66,7 +66,7 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
         files={versionFilesAt(d, versionId)}
         trainLineage={d.lineage.find((x) => x.ai_model_version_id === versionId)}
         viewerId={deViewerId()}
-        registered={{ versionId: d.first_version_id, overrides: d.overrides, visibility: d.visibility }}
+        registered={{ versionId: d.first_version_id, overrides: d.overrides, visibility: d.visibility, trainingDataset: d.training_dataset }}
         values={{
           io: engineIoOf(contract),
           framework: supportedFramework(d.framework, d.overrides),

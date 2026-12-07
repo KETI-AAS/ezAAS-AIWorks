@@ -1,5 +1,6 @@
 // 목록 · 상세 읽기 길(등록 서비스 GET /catalog/...)이 주는 꼴. 서비스 catalog_view.py 와 같은 이름(snake_case)을 그대로 쓴다.
 // 순수 타입 — 서버 · 브라우저 어디서나 불러온다.
+import type { TrainingDatasetInfo } from "@/lib/register/training-dataset-line"
 import type { DatasetSummary } from "@/lib/register/dataset-summary"
 import type { Visibility } from "@/lib/register/model-card"
 
@@ -80,6 +81,8 @@ export type CatalogModelDetail = CatalogModel &
     lineage: CatalogLineage[]
     // 등록 때 사람이 고른 공개 범위(표시만 · 아무것도 막지 않는다). 고르기 전에 등록한 모델은 null.
     visibility: Visibility | null
+    // 등록 때 올린 데이터셋이 학습 데이터셋으로 이어지지 않은 까닭(처음 등록한 판). 이어졌거나 기록이 없으면 칸이 없다.
+    training_dataset?: TrainingDatasetInfo
   }
 
 export type CatalogDataset = {

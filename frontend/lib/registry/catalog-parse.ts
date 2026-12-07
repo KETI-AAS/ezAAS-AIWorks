@@ -1,6 +1,7 @@
 // 순수 함수. 읽기 길 응답(unknown) → 정해진 꼴. 줄 하나라도 꼴이 틀리면 null(부르는 쪽이 「꼴이 틀리다」로 알린다).
 // 빈 칸은 null · 빈 목록으로 받는다 — 값을 지어내지 않는다.
 import { parseSummary } from "@/lib/register/dataset-summary"
+import { parseTrainingDataset } from "@/lib/register/training-dataset-line"
 import type {
   CatalogCounts,
   CatalogDataset,
@@ -126,7 +127,8 @@ export function parseModelDetail(v: unknown): CatalogModelDetail | null {
   if (versions.includes(null) || pairs.includes(null)) return null
   const visibility = r.visibility === "public" || r.visibility === "private" ? r.visibility : null
   const lineage = (Array.isArray(r.lineage) ? r.lineage : []).map(lineageLine).filter((x) => x !== null)
-  return { ...base, overrides: base.overrides ?? {}, lineage, ...env(r), visibility, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[] }
+  const training = parseTrainingDataset(r.training_dataset)
+  return { ...base, overrides: base.overrides ?? {}, lineage, ...env(r), visibility, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[], ...(training ? { training_dataset: training } : {}) }
 }
 
 export function parseDataset(v: unknown): CatalogDataset | null {

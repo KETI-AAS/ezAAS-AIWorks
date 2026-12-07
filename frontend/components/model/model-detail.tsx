@@ -36,6 +36,7 @@ import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
 import { TrainLink, trainLinkFor } from "@/components/registry/next-actions"
 import { TaskBadge } from "@/components/registry/task-badge"
+import { detailTrainingLine, type TrainingDatasetInfo } from "@/lib/register/training-dataset-line"
 import { buildModelAasEnv } from "@/lib/aas/mock-aas"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { getDataset, getTaskThumbnail, NO_METRIC, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
@@ -209,7 +210,7 @@ export function ModelDetail({
   dataset?: Dataset
   aas?: RealAas
   // 진짜 줄일 때만: 엔진 판정의 어긋남을 보이고 고치는 자리(0152)에 줄 판 번호와 이미 고친 칸
-  registered?: { versionId: number; overrides: unknown; visibility: Visibility | null }
+  registered?: { versionId: number; overrides: unknown; visibility: Visibility | null; trainingDataset?: TrainingDatasetInfo }
   // 진짜 줄일 때만: 주소 reg-N 의 N 번 버전을 고른 채로 보인다(label 은 그 버전의 이름 — 목록에 없으면 null)
   selectedVersion?: { versionId: number; label: string | null }
   // 진짜 줄일 때만: 고른 판의 모델 · 데이터셋 파일(0221). 있으면 판 아래에 내려받기 단추 둘을 둔다 — 견본 줄에는 내지 않는다
@@ -222,6 +223,7 @@ export function ModelDetail({
   // 확인 줄은 고른 판을, 어긋남 자리는 등록한 판을 본다(고친 값은 등록한 판에 저장된다)
   const panels = registered ? detailPanelVersions(registered.versionId, selectedVersion?.versionId) : null
   const inferenceReady = inference.state === "ready"
+  const trainingLine = registered ? detailTrainingLine(registered.trainingDataset, registered.versionId, selectedVersion?.versionId) : null
   const inferenceReason = inferenceReasonOf(inference) ?? undefined
   const dataset = datasetProp ?? getDataset(model.datasetId)
   const inputExample = dataset?.sampleImages?.[0] ?? dataset?.image ?? model.image
@@ -479,6 +481,11 @@ export function ModelDetail({
                 {/* 학습 데이터셋 */}
                 <div className="flex min-h-[280px] flex-col rounded-3xl border border-border bg-card p-6 md:p-8">
                   <SectionTitle icon={Database}>학습 데이터셋</SectionTitle>
+                  {trainingLine && (
+                    <p className="mt-4 text-sm font-medium text-foreground" data-testid="detail-training-dataset" data-state={registered?.trainingDataset?.state}>
+                      {trainingLine}
+                    </p>
+                  )}
                   {dataset ? (
                     <>
                       <div className="mt-5 flex items-center gap-4">
