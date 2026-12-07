@@ -6,7 +6,7 @@ import { DatasetSummaryBlock } from "@/components/register/step2/dataset-summary
 import { TOO_BIG_TO_PICK } from "@/lib/register/dataset-summary"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import type { DatasetRead } from "@/lib/register/use-dataset-summary"
-import { AssetFileField, Field, LockedBox } from "@/components/register/step2/field-parts"
+import { AssetFileField, Field, LockedBox, SourceLine } from "@/components/register/step2/field-parts"
 import type { DatasetForm } from "@/components/register/step2/form-options"
 import { formatBytes } from "@/lib/inference/checks"
 import { NOTE_TEXT } from "@/lib/register/question-text"
@@ -51,8 +51,8 @@ export function DatasetFileView({ d }: { d: DatasetView }) {
 
 export function DatasetCategoryView({ d }: { d: DatasetView }) {
   return (
-    <Field label={FIELD_NAME.datasetCategory} source={SOURCE_WORDS.aasFileType}>
-      <LockedBox value={d.category} />
+    <Field label={FIELD_NAME.datasetCategory} source={d.fileType ? SOURCE_WORDS.aasFileType : NOTE_TEXT.noFileType}>
+      <LockedBox value={d.fileType ? d.category : ""} />
       <p className="text-xs text-muted-foreground">AAS 파일 형식 칸(<span className="font-mono">Metadata.Filetype</span>): {d.fileType || "—"}</p>
     </Field>
   )
@@ -65,12 +65,8 @@ export function DatasetFileReadView({ d }: { d: DatasetView }) {
       <div data-testid="dataset-file-read">
         <LockedBox value={file ? `${file.name} · ${formatBytes(file.size)}${extensionOf(file.name) ? ` · ${extensionOf(file.name)}` : ""}` : "—"} />
       </div>
-      {d.read.state === "done" && (
-        <>
-          <span className="text-xs text-muted-foreground">{SOURCE_WORDS.datasetFile}</span>
-          <DatasetSummaryBlock summary={d.read.summary} />
-        </>
-      )}
+      <SourceLine text={file ? SOURCE_WORDS.datasetFile : null} testId="origin-dataset-file" />
+      {d.read.state === "done" && <DatasetSummaryBlock summary={d.read.summary} />}
       <p className="text-xs text-muted-foreground" aria-live="polite">{READ_TEXT[d.read.state]}</p>
     </Field>
   )

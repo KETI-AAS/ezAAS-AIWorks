@@ -4,7 +4,7 @@
 // 글 · 고르기 · 긴 글 · 키워드 칸(제목 · 태스크 · 공개 범위 · 개요 · 키워드)은 칸 목록과 field-view 가 그린다.
 import { TaskMismatchNotice } from "@/components/register/task-mismatch-notice"
 import { ModelWeightsView } from "@/components/register/step2/custom-bundle"
-import { AssetFileField, Field, LockedBox } from "@/components/register/step2/field-parts"
+import { AssetFileField, Field, LockedBox, SourceLine } from "@/components/register/step2/field-parts"
 import { modelAssetOptions, type ModelAssetOption, type ModelAssetType, type ModelForm } from "@/components/register/step2/form-options"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -121,7 +121,7 @@ export function PythonVersionView({ m }: { m: ModelView }) {
         <div data-reg-field="pyVer" data-testid="python-from-aas">
           <LockedBox value={m.aasPythonVersion} />
         </div>
-        <p className="text-xs text-muted-foreground" data-testid="python-origin">{SOURCE_WORDS.aas}</p>
+        <SourceLine text={SOURCE_WORDS.aas} testId="python-origin" />
       </Field>
     )
   }
@@ -135,7 +135,7 @@ export function PythonVersionView({ m }: { m: ModelView }) {
           ))}
         </SelectContent>
       </Select>
-      <p className="text-xs text-muted-foreground" data-testid="python-origin">{m.pythonVersion ? SOURCE_WORDS.typed : NOTE_TEXT.pythonMissing}</p>
+      <SourceLine text={m.pythonVersion ? SOURCE_WORDS.typed : NOTE_TEXT.pythonMissing} testId="python-origin" />
     </Field>
   )
 }

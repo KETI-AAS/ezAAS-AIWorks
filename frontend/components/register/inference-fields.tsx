@@ -2,11 +2,13 @@
 
 // 등록 2 단계 Model 칸의 「추론에 필요한 정보」: 입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값. 값은 register-workflow 가 들고, 여기는 그리기만 한다.
 // 입력 종류 · 출력 이름은 AAS 에서 엔진이 읽는 꼴로 채워졌으면 잠긴다(lockedFields).
+import { SourceLine } from "@/components/register/step2/field-parts"
 import { TaskMismatchNotice } from "@/components/register/task-mismatch-notice"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { InferenceGapField, InferencePrefill } from "@/lib/aas/ai-submodel"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
+import { NOTE_TEXT } from "@/lib/register/question-text"
 import { MODALITY_OPTIONS, PROBLEM_NOTES, PROBLEM_OPTIONS, fieldReason, lockedFields, originLine, unchanged, type InferenceForm } from "@/lib/register/inference-fields"
 
 function FieldBox({
@@ -16,8 +18,10 @@ function FieldBox({
   required = true,
   lockedNote = false,
   error = null,
+  after,
   children,
 }: {
+  after?: React.ReactNode // 출처 · 까닭 줄 아래에 놓는 것(칸 값의 출처가 아래 것의 출처로 읽히지 않게)
   label: string
   origin: string | null
   testId: string
@@ -33,11 +37,7 @@ function FieldBox({
         {required && <span className="ml-1 text-destructive" aria-hidden="true">*</span>}
       </label>
       {children}
-      {origin && (
-        <p className="text-xs text-muted-foreground" data-testid={`${testId}-origin`}>
-          {origin}
-        </p>
-      )}
+      <SourceLine text={origin} testId={`${testId}-origin`} />
       {lockedNote && (
         <p className="text-xs text-muted-foreground" data-testid={`${testId}-locked`}>
           AAS 에 적힌 값이라 여기서 바꿀 수 없습니다
@@ -48,6 +48,7 @@ function FieldBox({
           {error}
         </p>
       )}
+      {after}
     </div>
   )
 }
@@ -141,19 +142,23 @@ function ClassValuesBox({
   outputRaw,
   classNameHints,
   prefilled,
+  answerValues,
+  extra,
   error = null,
   onChange,
 }: {
   value: string
   regression: boolean
   prefilled: string // AAS 에서 미리 채운 글(없으면 "")
+  answerValues: string // 기준 답에서 뽑은 글(없으면 "")
+  extra?: React.ReactNode // 칸 아래: 기준 답에서 채우기
   outputRaw: string | null
   classNameHints: string[]
   error?: string | null
   onChange: (value: string) => void
 }) {
   return (
-    <FieldBox label={FIELD_NAME.classValues} testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 라벨이 없습니다" : prefilled && value === prefilled ? SOURCE_WORDS.aas : value.trim() ? SOURCE_WORDS.typed : null} error={error}>
+    <FieldBox label={FIELD_NAME.classValues} testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 라벨이 없습니다" : labelOrigin(value, prefilled, answerValues)} error={error} after={regression ? null : extra}>
       <Input
         value={regression ? "" : value}
         onChange={(e) => onChange(e.target.value)}
@@ -169,13 +174,21 @@ function ClassValuesBox({
           AAS 의 출력 설명: "{outputRaw.length > 80 ? `${outputRaw.slice(0, 80)}…` : outputRaw}"
         </p>
       )}
-      {classNameHints.length > 0 && (
+      {classNameHints.length > 0 && !regression && (
         <p className="text-xs text-muted-foreground" data-testid="inference-class-hint-names">
           AAS 의 클래스 이름: {classNameHints.join(" · ")}{prefilled ? " (AI 엔진은 AAS 의 값을 화면 값보다 먼저 씁니다)" : ""}
         </p>
       )}
     </FieldBox>
   )
+}
+
+/** 라벨 칸의 출처: AAS 가 먼저, 다음이 기준 답, 그 밖은 직접 입력. 비었으면 무엇을 해야 하는지. */
+function labelOrigin(value: string, aas: string, answer: string): string | null {
+  if (aas && value === aas) return SOURCE_WORDS.aas
+  if (answer && value === answer) return SOURCE_WORDS.answerFile
+  if (value.trim()) return SOURCE_WORDS.typed
+  return aas ? null : NOTE_TEXT.labelsMissing
 }
 
 export function InferenceFields({
@@ -187,6 +200,8 @@ export function InferenceFields({
   onTouch,
   classNameHints,
   classPrefill = "",
+  answerValues = "",
+  classExtra,
   taskNotice = null,
   show,
   onChange,
@@ -199,6 +214,8 @@ export function InferenceFields({
   onTouch?: (field: InferenceGapField) => void // 칸을 바꿀 때 불린다
   classNameHints: string[] // AAS 데이터셋의 클래스 이름 칸(힌트 글)
   classPrefill?: string // 분류 값 칸을 AAS 에서 미리 채운 글
+  answerValues?: string // 기준 답에서 뽑은 라벨 글
+  classExtra?: React.ReactNode
   taskNotice?: string | null // 「태스크」 와 「문제 종류」 가 다를 때의 알림 글(문제 종류 칸 아래)
   show?: readonly InferenceGapField[] // 이 칸들만 그린다(한 번에 한 물음 · 0224). 없으면 다섯 칸 전부 + 제목
   onChange: (next: InferenceForm) => void
@@ -225,7 +242,7 @@ export function InferenceFields({
         placeholder="입력 종류 선택"
         options={MODALITY_OPTIONS}
         value={form.modality}
-        origin={originLine({ current: form.modality, unchanged: same.modality, from: modality.from, raw: modality.raw })}
+        origin={originLine({ current: form.modality, unchanged: same.modality, from: modality.from, raw: modality.raw, emptyNote: NOTE_TEXT.modalityMissing })}
         locked={locked.modality}
         error={reasonOf("modality")}
         onChange={(v) => set({ modality: v }, "modality")}
@@ -236,7 +253,7 @@ export function InferenceFields({
         testId="inference-target"
         placeholder="타깃 열 이름 (예: label)"
         value={form.outputTarget}
-        origin={originLine({ current: form.outputTarget, unchanged: same.outputTarget, from: outputTarget.from, raw: outputTarget.raw })}
+        origin={originLine({ current: form.outputTarget, unchanged: same.outputTarget, from: outputTarget.from, raw: outputTarget.raw, emptyNote: NOTE_TEXT.targetMissing })}
         error={reasonOf("outputTarget")}
         onChange={(v) => set({ outputTarget: v }, "outputTarget")}
       />}
@@ -245,7 +262,7 @@ export function InferenceFields({
         testId="inference-names"
         placeholder="이름은 ; 로 나눠 적습니다 (예: label;prob_P)"
         value={form.outputNames}
-        origin={originLine({ current: form.outputNames, unchanged: same.outputNames, from: outputNames.from, raw: outputNames.raw })}
+        origin={originLine({ current: form.outputNames, unchanged: same.outputNames, from: outputNames.from, raw: outputNames.raw, emptyNote: NOTE_TEXT.outputsMissing })}
         locked={locked.outputNames}
         help="출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 합니다. 답이 값 하나이면 타깃 열 이름을 하나 적어 주세요."
         error={reasonOf("outputNames")}
@@ -269,6 +286,8 @@ export function InferenceFields({
         outputRaw={outputNames.raw}
         classNameHints={classNameHints}
         prefilled={classPrefill}
+        answerValues={answerValues}
+        extra={classExtra}
         error={reasonOf("classValues")}
         onChange={(v) => set({ classValues: v }, "classValues")}
       />}

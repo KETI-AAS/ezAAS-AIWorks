@@ -41,6 +41,7 @@ import { defaultKeywordSuggestions, detailTypesByCategory, modelAssetOptions, ty
 import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
 import { RegistrationResult } from "@/components/register/registration-result"
+import { useAnswerLabels } from "@/hooks/use-answer-labels"
 import { useBundleMaterials } from "@/hooks/use-bundle-materials"
 import { aasPythonVersion } from "@/lib/aas/python-version"
 import { SOURCE_WORDS } from "@/lib/register/field-names"
@@ -54,7 +55,7 @@ import type { HubItem } from "@/lib/register/hub-client"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
 import { INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 import { ACTIVE, FIRST_QUESTION, LAST_QUESTION, inferenceReady, type QuestionId, type Ready } from "@/lib/register/question-flow"
-import type { AnswerValues } from "@/lib/register/question-text"
+import { NOTE_TEXT, type AnswerValues } from "@/lib/register/question-text"
 import { datasetCardValues, enabledFieldIds, slotValues } from "@/lib/register/step2-fields"
 import { step2Ready } from "@/lib/register/step2-ready"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
@@ -401,8 +402,8 @@ export function RegisterWorkflow() {
     return modelInput[f]
   }
   // AAS 서브모델이 적은 버전. 없으면 지어내지 않는다(AAS 관리 버전이 아니라 데이터셋 · 모델의 버전)
-  const dsVersion = datasetMeta.version || "Hub 자료에 없음"
-  const mdVersion = modelMeta.version || "Hub 자료에 없음"
+  const dsVersion = datasetMeta.version || NOTE_TEXT.notInHub
+  const mdVersion = modelMeta.version || NOTE_TEXT.notInHub
   const datasetFileType = datasetMeta.fileType || ""
   const dataCategory = dataCategoryFromFileType(datasetFileType)
   const detailTypeOptions = Array.from(new Set([...(detailTypesByCategory[dataCategory] || detailTypesByCategory["기타 데이터"]), "기타"]))
@@ -414,6 +415,7 @@ export function RegisterWorkflow() {
     modelFile, target: inference.outputTarget, problem: inference.problem, classValues: inference.classValues,
     aasTool: modelMeta.framework || "", needReference: inference.modality === "tabular",
   })
+  const answerLabels = useAnswerLabels({ answer: bundle.answer, inference: inferForm, aas: classPrefill, setForm: setInferForm })
   const zipProblem = bundle.zip ? (fileProblem(bundle.zip, { accept: ".zip", onlyExt: ".zip" }) ?? bundle.zipSeen?.gap ?? null) : null
   // 막는 까닭: zip 을 골랐으면 그 점검, 아니면 세 칸의 점검
   const bundleGap = !packaged ? null : bundle.zip ? (bundle.zipSeen ? zipProblem : "고른 zip 을 읽는 중입니다") : bundle.judged.gap
@@ -475,6 +477,7 @@ export function RegisterWorkflow() {
   const inferenceView = {
     form: inferForm, prefill: inferPrefill, gap: inferenceGap, gapField: inferenceGapDetail?.field ?? null,
     touched: inferTouched, onTouch: touchInferField, classPrefill, classNameHints: datasetClassNames, onChange: setInferForm,
+    answer: { ...answerLabels, file: bundle.refAnswer, setFile: bundle.setRefAnswer, submitting },
   }
   const modelView = {
     form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem, bundle, zipProblem,
@@ -762,7 +765,7 @@ export function RegisterWorkflow() {
                     <SummaryRow label="제목" value={dsVal("title")} />
                     <SummaryRow label="작성자" value={dsVal("author")} />
                     <SummaryRow label="데이터셋 버전" value={dsVersion} />
-                    <SummaryRow label="데이터 카테고리" value={dataCategory} />
+                    <SummaryRow label="데이터 카테고리" value={datasetFileType ? dataCategory : NOTE_TEXT.asYetNothing} />
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
                     <SummaryRow label="태스크" value={taskWord(dsVal("task"))} />
                     <SummaryRow label="데이터 파일" value={datasetFile ? `${datasetFile.name} (${formatBytes(datasetFile.size)} · ${datasetFileShape(datasetFile.name)})` : "—"} />

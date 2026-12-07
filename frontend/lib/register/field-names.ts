@@ -29,6 +29,10 @@ export const SOURCE_WORDS = {
   datasetFile: "데이터셋 파일에서",
   modelFile: "모델 파일에서",
   typed: "직접 입력",
+  /** Hub 의 기록(고른 항목 · 올린 사람) — AAS 안의 값이 아니다(0231) */
+  hub: "Hub 에서",
+  /** 라벨: 기준 답 파일의 타깃 열에서(0231) */
+  answerFile: "기준 답 파일에서",
   /** 데이터 카테고리: AAS 의 파일 형식 칸에서 정해진다 */
   aasFileType: "AAS 파일 형식에서",
 } as const
