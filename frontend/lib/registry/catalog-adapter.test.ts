@@ -119,3 +119,10 @@ test("데이터셋 이름이 「Null」 이면 화면 줄 이름은 「이름 �
   expect(p.title).toBe("이름 없음(AAS 값 Null) → AI4I CatBoost")
   expect(toDataset(datasetFromPairLine(pairLine({ dataset_name: "None" }))).name).toBe("이름 없음(AAS 값 None)")
 })
+
+test("목록 줄: 사람이 고친 도구가 있으면 그 값(상세와 같음), 뒤 버전이 자기 도구를 적었으면 그 값", () => {
+  const overrides = { ai_framework: { source: "user", value: "catboost", aas_value: "scikit-learn 1.7", conflict: "ai_framework", actor: 43, at: "2026-12-07T09:00:00Z" } }
+  expect(toModel(modelItem({ framework: "scikit-learn 1.7", overrides })).framework).toBe("CatBoost")
+  expect(toModel(modelItem({ framework: "LightGBM", overrides })).framework).toBe("LightGBM")
+  expect(toModel(modelItem({ framework: "scikit-learn 1.7" })).framework).toBe("scikit-learn 1.7")
+})

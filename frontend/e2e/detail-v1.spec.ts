@@ -130,6 +130,14 @@ test("짝 상세(0233): 잰 지표가 없으면 「학습 결과 없음」 한 �
   await expect(page.locator("main")).not.toContainText("수치 없음")
 })
 
+test("짝 목록 카드(0233): 사람이 고친 도구를 상세와 같은 값으로 보인다", async ({ page }) => {
+  await page.goto("/pairs")
+  const card = page.locator('a[href="/pairs/regp-71"]').first().locator("xpath=ancestor::*[@data-slot='card'][1]")
+  await expect(card).toContainText("CatBoost")
+  await expect(card).not.toContainText("scikit-learn")
+  await shot(page, "pairs-0233-list")
+})
+
 test("데이터셋 상세: 작업 종류는 한글, 연결된 회귀 모델에 정확도를 내지 않는다", async ({ page }) => {
   await page.goto("/datasets/regd-9")
   await expect(page.getByTestId("dataset-tiles")).toContainText("태스크 (Task)")
