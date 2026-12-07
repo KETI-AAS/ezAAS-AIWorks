@@ -36,7 +36,8 @@ export function RunSplitOptions({ form, set, errors, disabled, list }: RunFormPr
           <input className={RUN_INPUT} data-testid="train-time-column" aria-label="시간 열 (Time column)" disabled={disabled} value={form.timeColumn} onChange={(e) => set({ timeColumn: e.target.value })} />
         </RunField>
       )}
-      <details data-testid="train-seed-more">
+      {/* 오류가 접힘 안에 숨지 않게, 걸리면 펼친다. */}
+      <details data-testid="train-seed-more" open={errors.seed ? true : undefined}>
         <summary className="cursor-pointer text-sm font-medium">난수 시드 (Random seed) — {form.seed.trim() === "" ? "엔진이 정함" : form.seed}</summary>
         <div className="mt-3">
           <RunField label="난수 시드 (Random seed)" errorKey="seed" error={errors.seed} hint="같은 숫자면 같은 행으로 나뉩니다. 앞 학습과 비교하려면 바꾸지 마세요.">

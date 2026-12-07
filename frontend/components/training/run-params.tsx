@@ -36,8 +36,10 @@ function ParamInput({ f, algorithm, props }: { f: ParamField; algorithm: string;
 
 export function RunParams({ fields, algorithm, props }: { fields: ParamField[]; algorithm: string; props: RunFormProps }) {
   if (fields.length === 0) return null
+  // 오류가 접힘 안에 숨지 않게, 걸리면 펼친다.
+  const failed = fields.some((f) => props.errors[`param:${f.name}`])
   return (
-    <details className="mt-3" data-testid="train-advanced">
+    <details className="mt-3" data-testid="train-advanced" open={failed ? true : undefined}>
       <summary className="cursor-pointer text-sm font-medium">다른 하이퍼파라미터 {fields.length}개</summary>
       <div className="mt-4 flex flex-col gap-4">
         {fields.map((f) => (
