@@ -53,6 +53,7 @@ def get_deps() -> Deps:
         s = get_settings()
         _state["deps"] = Deps(
             store=ObjectStore(s),
+            dataset_store=ObjectStore(s, bucket=s.dataset_bucket),
             hub=make_hub(s),
             register_rows=db.register_rows,
             prepare=lambda version_id, actor: de.prepare(s.de_url, version_id, actor),

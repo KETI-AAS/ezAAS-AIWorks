@@ -72,6 +72,8 @@ class Deps:
     write_overrides: Callable[[int, dict, int], str] | None = None
     # 등록 뒤 데이터셋 개요 · 키워드 · 공개 범위 저장(0201) — db_dataset_card.write_dataset_card(db_url, 판 번호, 항목, 행위자) → 데이터셋 번호
     write_dataset_card: Callable[[int, dict, int], int] | None = None
+    # 학습 데이터셋 파일(0221): 데이터셋 버킷 저장소(exists · upload · stat · open_stream) — 없으면 올리기 · 내려받기 길이 닫힌다
+    dataset_store: Any = None
 
 
 @dataclass(frozen=True)

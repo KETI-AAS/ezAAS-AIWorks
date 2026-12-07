@@ -40,6 +40,9 @@ class Settings:
     hub_mirror_dsn: str | None = field(default=None, repr=False)
     # AAS_HUB_AASX_SOURCE — 허브 인스턴스를 등록할 때 AASX 를 어디서 얻나. mirror(기본) = 서버2 거울 자료로 우리가 AASX 를 만듦 · hub = 같은 서버2 포장 + File 값이 가리키는 첨부만 Hub 에서 받아 보탬.
     hub_aasx_source: str = "mirror"
+    # 학습 데이터셋 파일(0221): 올리는 파일 한 개 상한과 객체 저장소 버킷. 열쇠는 sha256/<지문>(모델 · AASX 와 같은 꼴)
+    dataset_max_bytes: int = 1_000_000_000
+    dataset_bucket: str = "aas-datasets"
 
 
 def _list(name: str) -> tuple[str, ...]:
@@ -57,6 +60,11 @@ def load_settings() -> Settings:
         aasx_max_bytes = int(raw_aasx) if raw_aasx else 100_000_000
     except ValueError:
         raise MissingSetting("환경 변수 REGISTRY_AASX_MAX_BYTES 는 정수여야 한다") from None
+    raw_dataset = os.environ.get("REGISTRY_DATASET_MAX_BYTES", "").strip()
+    try:
+        dataset_max_bytes = int(raw_dataset) if raw_dataset else 1_000_000_000
+    except ValueError:
+        raise MissingSetting("환경 변수 REGISTRY_DATASET_MAX_BYTES 는 정수여야 한다") from None
     raw_timeout = os.environ.get("REGISTRY_DE_ARTIFACT_TIMEOUT_SECONDS", "").strip()
     try:
         artifact_timeout = float(raw_timeout) if raw_timeout else 120.0
@@ -88,6 +96,8 @@ def load_settings() -> Settings:
         hub_login_pw=_opt("AAS_HUB_LOGIN_PW", ""),
         hub_mirror_dsn=_opt("AAS_HUB_MIRROR_DSN", "") or None,
         hub_aasx_source=hub_aasx_source,
+        dataset_max_bytes=dataset_max_bytes,
+        dataset_bucket=_opt("REGISTRY_DATASET_BUCKET", "aas-datasets"),
     )
 
 
