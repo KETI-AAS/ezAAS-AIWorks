@@ -28,6 +28,12 @@ describe("등록된 데이터셋 상세", () => {
     expect(versionEntries(detail())[0].changes).toBe("a.csv · 2.0 KB · 12행")
   })
 
+  it("타깃 열의 라벨 수를 파일에서 세어 보이고 AAS 와 다르면 곁에 적는다", () => {
+    const dataset_file = { format: "csv", status: "read", rows: 12, labels: { column: "result", counts: { NG: 2, OK: 9, "": 1 } } }
+    expect(detail({ dataset_file }).file_summary?.labels?.counts.map((c) => c.label)).toEqual(["OK", "NG", ""])
+    expect(tile({ dataset_file })["라벨 수 (Classes)"]).toEqual(["3", "AAS 에는 2"])
+  })
+
   it("파일이 없으면 AAS 값만, 값이 없는 칸은 만들지 않는다", () => {
     const t = tile({ stored_file: undefined, dataset_file: undefined, records: null, label_classes: [], task_type: null, file_size_bytes: null })
     expect(Object.keys(t)).toEqual(["파일 형식 (Format)", "저장 위치 (Storage)"])

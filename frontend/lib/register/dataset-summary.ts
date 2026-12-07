@@ -14,6 +14,8 @@ export type DatasetSummary = {
   columnNames: string[]
   columnTypes: string[]
   files: { count: number; byExtension: [string, number][]; other: number; hasLabelFile: boolean } | null
+  /** 타깃 열의 값마다 몇 줄(많은 것부터). 서비스가 타깃 열을 알고 값이 몇 가지뿐일 때만 있다. */
+  labels?: { column: string; counts: { label: string; value: number }[] }
 }
 
 const STATUS_NOTE: Record<DatasetSummary["status"], string | null> = {
@@ -37,7 +39,12 @@ export function parseSummary(v: unknown): DatasetSummary | null {
   if (!r || typeof r.format !== "string" || typeof status !== "string" || !Object.hasOwn(STATUS_NOTE, status)) return null
   const files = rec(r.files)
   const total = count(files?.count)
+  const labels = rec(r.labels)
+  const counts = Object.entries(rec(labels?.counts) ?? {})
+    .flatMap(([label, n]) => (count(n) === null ? [] : [{ label, value: n as number }]))
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
   return {
+    ...(typeof labels?.column === "string" && counts.length ? { labels: { column: labels.column, counts } } : {}),
     format: r.format,
     sizeBytes: count(r.size_bytes),
     status: status as DatasetSummary["status"],

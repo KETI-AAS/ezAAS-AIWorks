@@ -37,7 +37,9 @@ def detect_format(head: bytes, file_name: str) -> str:
 def inspect_dataset(path: str, digest: str, size: int, file_name: str) -> dict:
     """요약만 읽는다(2 단계에서 파일을 고를 때). 저장소 · 행은 건드리지 않는다."""
     fmt = detect_format(_head(path), file_name)
-    return {"sha256": digest, "size_bytes": size, "format": fmt, "summary": dataset_summary.summarize(path, fmt, size)}
+    summary = dataset_summary.summarize(path, fmt, size)
+    summary.pop("value_counts", None)  # 2 단계 화면은 쓰지 않는다 — 타깃 열의 라벨 수는 등록 뒤에 보인다
+    return {"sha256": digest, "size_bytes": size, "format": fmt, "summary": summary}
 
 
 def _head(path: str) -> bytes:

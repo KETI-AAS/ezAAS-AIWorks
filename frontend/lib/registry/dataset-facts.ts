@@ -32,7 +32,7 @@ export function datasetTiles(d: CatalogDatasetDetail): Tile[] {
   const files = d.file_summary?.files
   return [
     ...(task === "기타" ? [] : [{ label: "태스크 (Task)", value: taskWord(task) }]),
-    ...(d.label_classes.length ? [{ label: "라벨 수 (Classes)", value: num(d.label_classes.length), hint: SOURCE_WORDS.aas }] : []),
+    ...pick("라벨 수 (Classes)", d.file_summary?.labels ? num(d.file_summary.labels.counts.length) : null, d.label_classes.length ? num(d.label_classes.length) : null),
     ...pick("전체 건수 (Records)", fileRows != null ? num(fileRows) : null, d.records !== null ? num(d.records) : null),
     ...(files ? [{ label: "파일 수 (Files)", value: num(files.count), hint: SOURCE_WORDS.datasetFile }] : []),
     ...pick("파일 형식 (Format)", file ? kind(file.format) : null, d.file_format ? kind(d.file_format) : null),
