@@ -46,10 +46,10 @@ import {
   type AssetKind,
 } from "@/lib/aas/extract-metadata"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
-import { aasTarget, inferenceFromAas } from "@/lib/api/capability-discovery"
+import { aasProblem, aasTarget, inferenceFromAas } from "@/lib/api/capability-discovery"
 import { DE_MODEL_FILE_EXTENSIONS, isDeModelFile, isZipName, toModelBundle } from "@/lib/api/model-bundle"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
-import { labelsFromDataset, PCB_DEFAULT_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
+import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { bundleFromDataset } from "@/lib/register/v1-bundle"
 import { getHubEnvironment, listHubInstances, type HubItem } from "@/lib/register/hub-client"
@@ -1056,6 +1056,13 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
     ? inferenceFromAas(upload.env, datasetLabels?.ok ? { problem: PCB_DEFAULT_PROBLEM, classValues: datasetLabels.classValues } : undefined)
     : null
   const singleModelFile = !!modelFile && !isZipName(modelFile.name)
+  // registry 0267: 「Task」 칸 처음 값을 AAS 문제 종류(없으면 PCB 기본값)로 — 사람이 이미 고른 값은 두고 빈 칸만 채운다.
+  const liveTask = LIVE && upload.status === "parsed" ? TASK_OF_PROBLEM[aasProblem(upload.env) || PCB_DEFAULT_PROBLEM] ?? "" : ""
+  useEffect(() => {
+    if (!liveTask) return
+    setDatasetInput((d) => (d.task ? d : { ...d, task: liveTask }))
+    setModelInput((m) => (m.task ? m : { ...m, task: liveTask }))
+  }, [liveTask])
   // registry 0267: 데이터셋 파일을 고르면 AAS 의 맞히는 열을 그 머리에서 찾아 분류 값을 읽는다(pcb-defaults).
   useEffect(() => {
     if (!LIVE || !datasetFile) {

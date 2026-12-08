@@ -3,8 +3,11 @@
 // 분류 값은 그 열을 사람이 고른 데이터셋 파일의 머리에서 찾아 그 열의 값에서 읽는다. React 없음.
 import { parseCsv } from "@/lib/inference/csv"
 
-/** PCB 기본값: AAS 가 문제 종류를 정하지 못하면(분류 · 회귀가 둘 다 적힘 · 없음) 분류로 본다. AAS 가 정했으면 AAS 값을 쓴다. */
-export const PCB_DEFAULT_PROBLEM = "classification"
+/** PCB 기본값: AAS 가 문제 종류를 정하지 못하면 회귀로 본다(PCB 모델은 회귀 — 회사 데이터 대장). AAS 가 정했으면 AAS 값을 쓴다. */
+export const PCB_DEFAULT_PROBLEM = "regression"
+
+/** 문제 종류 → 등록 화면 「Task」 칸의 처음 값(lib/registry-data taskTypes 의 글). 목록 · 상세 · 홈 거름 뱃지가 엔진 계약과 같게 한다. */
+export const TASK_OF_PROBLEM: Readonly<Record<string, string>> = { classification: "Classification", regression: "Regression" }
 
 /** 분류 값 수의 한도 — 서비스 한도(inferenceFieldsGap 의 256)와 같다. 넘으면 분류 열이 아니라고 보고 분류 값을 비운다. */
 export const CLASS_VALUES_MAX = 256

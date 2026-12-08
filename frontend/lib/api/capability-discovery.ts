@@ -52,5 +52,8 @@ function aasPrefill(env: AasEnvironment) {
   return inferencePrefill(modelSm, datasetSm)
 }
 
+/** registry 0267: AAS 가 말한 문제 종류(classification · regression). 정하지 못하면 빈 글. */
+export const aasProblem = (env: AasEnvironment) => formFromPrefill(aasPrefill(env)).problem
+
 /** registry 0267: AAS 의 맞히는 열(데이터셋 파일 머리에서 찾을 열). 없으면 빈 글. */
 export const aasTarget = (env: AasEnvironment) => aasPrefill(env).outputTarget.value
