@@ -3,9 +3,9 @@
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowDown,
   Check,
   CircleCheck,
-  Columns3,
   Database,
   Download,
   Filter,
@@ -40,6 +40,7 @@ export function DataPreprocessingStep({
   onNext: () => void
 }) {
   const [progress, setProgress] = useState(0)
+  const [selectedStep, setSelectedStep] = useState<number | null>(null)
   const includedRows = mappingRows.filter((row) => row.status !== "excluded")
   const excludedRows = mappingRows.filter((row) => row.status === "excluded")
   const reviewRows = mappingRows.filter((row) => row.status === "review")
@@ -53,12 +54,20 @@ export function DataPreprocessingStep({
   const finalRowCount = Math.max(sourceRowCount - Math.round(sourceRowCount * 0.015), 0)
   const isComplete = progress >= 100
   const processSteps = [
-    "검증 결과 및 권장 조치 불러오기",
-    "제외 컬럼 제거",
-    "결측치 및 라벨 데이터 변환",
-    "학습 데이터셋 생성",
+    { title: "원본 확인", icon: Database, summary: "업로드 데이터와 컬럼 확인", details: mappingRows.map(({ column, meaning }) => `${column} · ${meaning}`) },
+    { title: "기본 데이터 정리", icon: Sparkles, summary: "제외 컬럼과 결측치 확인", details: [
+      `제외 컬럼: ${excludedRows.map(({ column }) => column).join(", ") || "없음"}`,
+      `결측치 처리 권장 조치: ${TRAINING_VALIDATION_RESULTS[0].recommendation}`,
+    ] },
+    { title: "정리 결과 확인", icon: Filter, summary: "기본 정리 전후 비교", details: [] },
+    { title: "AI 모델 입력에 맞추기", icon: Rows3, summary: "학습 입력 구성 확인", details: [
+      `학습에 사용할 컬럼: ${includedColumns.join(", ") || "없음"}`,
+      `라벨 변환 권장 조치: ${TRAINING_VALIDATION_RESULTS[1].recommendation}`,
+      "모델별 입력 배열과 실제 라벨 변환 결과는 이 미리보기에서 제공되지 않습니다.",
+    ] },
   ]
   const activeStep = Math.min(Math.floor(progress / 25), processSteps.length - 1)
+  const showPreview = isComplete && selectedStep === processSteps.length - 1
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -99,7 +108,7 @@ export function DataPreprocessingStep({
             <div>
               <h2 className="text-xl font-semibold">자동 전처리</h2>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                데이터 검증에서 선택한 조치에 따라 자동 전처리가 완료되었습니다.
+                {isComplete ? "자동 전처리 미리보기가 완료되었습니다." : "데이터 검증 결과를 바탕으로 자동 전처리를 미리 보는 중입니다."}
                 <br className="hidden sm:block" />
                 처리된 데이터를 확인한 후 AI Training을 진행하세요.
               </p>
@@ -122,9 +131,9 @@ export function DataPreprocessingStep({
           </div>
         </div>
 
-        {!isComplete ? (
+        {!isComplete && (
           <div className="px-5 py-5">
-            <section className="mx-auto flex max-w-3xl flex-col gap-6 rounded-xl border border-border bg-muted/10 px-6 py-8">
+            <section className="mx-auto flex max-w-3xl flex-col gap-6 py-4">
               <div className="flex items-center gap-4">
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Sparkles className="size-6 animate-pulse" />
@@ -139,32 +148,11 @@ export function DataPreprocessingStep({
 
               <div>
                 <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-medium">{processSteps[activeStep]}</span>
+                  <span className="font-medium">{processSteps[activeStep].title}</span>
                   <span className="font-mono font-semibold tabular-nums">{progress}%</span>
                 </div>
                 <Progress value={progress} />
               </div>
-
-              <ol className="grid gap-3 sm:grid-cols-2">
-                {processSteps.map((step, index) => {
-                  const done = index < activeStep
-                  const active = index === activeStep
-                  return (
-                    <li key={step} className="flex items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm">
-                      {done ? (
-                        <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white">
-                          <Check className="size-3.5" />
-                        </span>
-                      ) : active ? (
-                        <LoaderCircle className="size-5 animate-spin text-primary" />
-                      ) : (
-                        <span className="size-5 rounded-full border border-border bg-muted" />
-                      )}
-                      <span className={active ? "font-medium text-foreground" : "text-muted-foreground"}>{step}</span>
-                    </li>
-                  )
-                })}
-              </ol>
 
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                 <Badge variant="secondary">대상 컬럼 {includedRows.length}개</Badge>
@@ -173,44 +161,72 @@ export function DataPreprocessingStep({
               </div>
             </section>
           </div>
-        ) : (
+        )}
+
+        {isComplete && (
+        <section className="space-y-4 px-5 py-5" aria-labelledby="preprocessing-workflow-title">
+          <h3 id="preprocessing-workflow-title" className="font-semibold">전처리 흐름</h3>
+          <ol className="flex flex-col xl:flex-row xl:items-stretch">
+            {processSteps.map(({ title, icon: Icon, summary }, index) => {
+              return (
+                <li key={title} className="flex min-w-0 flex-1 flex-col items-stretch xl:flex-row xl:items-center">
+                  <button
+                    type="button"
+                    aria-expanded={selectedStep === index}
+                    aria-controls={selectedStep === index ? "preprocessing-stage-detail" : undefined}
+                    onClick={() => setSelectedStep(index)}
+                    className={`flex h-full min-w-0 flex-1 flex-col gap-2 rounded-xl border bg-background p-4 text-left text-sm hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-primary ${selectedStep === index ? "border-primary ring-1 ring-primary" : "border-border"}`}
+                  >
+                    <span className="flex items-center gap-2 font-semibold"><Icon className="size-4 shrink-0 text-primary" aria-hidden />{title}</span>
+                    <span className="text-xs text-muted-foreground">{summary}</span>
+                    <span className="mt-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <CircleCheck className="size-4 text-emerald-600" aria-hidden />
+                      완료
+                    </span>
+                  </button>
+                  {index < processSteps.length - 1 && <>
+                    <ArrowDown className="my-1 size-4 self-center text-muted-foreground xl:hidden" aria-hidden />
+                    <ArrowRight className="mx-1 hidden size-4 shrink-0 text-muted-foreground xl:block" aria-hidden />
+                  </>}
+                </li>
+              )
+            })}
+          </ol>
+          {selectedStep !== null && (
+          <div id="preprocessing-stage-detail" className="rounded-xl border border-border bg-muted/20 p-4">
+            <h4 className="font-semibold">{processSteps[selectedStep].title} 상세</h4>
+            {selectedStep === 2 ? (
+              <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-background">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-muted/40">
+                    <tr>{["항목", "정리 전", "정리 후"].map((label) => <th key={label} scope="col" className="px-3 py-2 font-medium">{label}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {excludedRows.map(({ column }) => (
+                      <tr key={column} className="border-t border-border">
+                        <th scope="row" className="px-3 py-2 font-mono font-medium">{column}</th>
+                        <td className="px-3 py-2">원본 데이터에 포함</td>
+                        <td className="px-3 py-2">미리보기에서 제외</td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-border">
+                      <th scope="row" className="px-3 py-2 font-medium">결측값</th>
+                      <td className="px-3 py-2">원본 데이터 기준</td>
+                      <td className="px-3 py-2">실제 대체값 비교 미제공</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            ) : <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+              {processSteps[selectedStep].details.map((detail) => <li key={detail}>{detail}</li>)}
+            </ul>}
+          </div>
+          )}
+        </section>
+        )}
+
+        {showPreview && (
         <div className="flex flex-col gap-6 px-5 py-5">
-          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="전처리 결과 요약">
-            <SummaryCard
-              icon={<Database className="size-5" />}
-              title="원본 컬럼"
-              value={String(mappingRows.length)}
-              suffix="개"
-              description="Semantic Mapping 대상 컬럼"
-              iconClassName="bg-blue-50 text-blue-600"
-            />
-            <SummaryCard
-              icon={<Columns3 className="size-5" />}
-              title="전처리 후 컬럼"
-              value={String(includedRows.length)}
-              suffix="개"
-              description="학습 데이터에 포함된 컬럼"
-              iconClassName="bg-emerald-50 text-emerald-600"
-            />
-            <SummaryCard
-              icon={<Filter className="size-5" />}
-              title="제외된 컬럼"
-              value={String(excludedRows.length)}
-              suffix="개"
-              description={excludedRows.map((row) => row.column).join(", ") || "없음"}
-              iconClassName="bg-orange-50 text-orange-600"
-            />
-            <SummaryCard
-              icon={<Rows3 className="size-5" />}
-              title="최종 데이터"
-              value={finalRowCount.toLocaleString("ko-KR")}
-              suffix={`행 × ${includedRows.length} 컬럼`}
-              description="전처리가 완료된 최종 학습 데이터"
-              iconClassName="bg-violet-50 text-violet-600"
-            />
-          </section>
-
-
           <section className="overflow-hidden rounded-xl border border-border">
             <div className="flex flex-col gap-3 border-b border-border bg-muted/15 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -288,37 +304,5 @@ export function DataPreprocessingStep({
         </div>
       </CardContent>
     </Card>
-  )
-}
-
-function SummaryCard({
-  icon,
-  title,
-  value,
-  suffix,
-  description,
-  iconClassName,
-}: {
-  icon: React.ReactNode
-  title: string
-  value: string
-  suffix: string
-  description: string
-  iconClassName: string
-}) {
-  return (
-    <div className="rounded-xl border border-border bg-background p-5">
-      <div className="flex items-start gap-4">
-        <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${iconClassName}`}>{icon}</span>
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-muted-foreground">{title}</p>
-          <div className="mt-1 flex flex-wrap items-baseline gap-1.5">
-            <strong className="font-mono text-2xl font-bold tracking-tight tabular-nums">{value}</strong>
-            <span className="text-sm font-medium text-muted-foreground">{suffix}</span>
-          </div>
-          <p className="mt-1.5 truncate text-xs leading-5 text-muted-foreground" title={description}>{description}</p>
-        </div>
-      </div>
-    </div>
   )
 }
