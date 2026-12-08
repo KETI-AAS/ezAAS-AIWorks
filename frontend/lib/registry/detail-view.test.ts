@@ -45,6 +45,11 @@ describe("지원 환경의 도구", () => {
     expect(got.text).toBe("CatBoost")
     expect(got.override?.aasValue).toBe("scikit-learn 1.7")
   })
+  it("뒷단이 이미 고친 값을 앞세워 주어도(0270) 고친 칸 출처를 그대로 준다", () => {
+    const got = supportedFramework("catboost", overrides)
+    expect(got.text).toBe("CatBoost")
+    expect(got.override?.aasValue).toBe("scikit-learn 1.7")
+  })
   it("뒤 버전이 자기 도구를 적었으면 고침을 덧씌우지 않는다", () => {
     expect(supportedFramework("xgboost", overrides)).toEqual({ text: "xgboost", override: null })
   })

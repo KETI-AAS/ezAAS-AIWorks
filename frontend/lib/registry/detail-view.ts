@@ -38,7 +38,8 @@ export type SupportedFramework = { text: string; override: SavedOverride | null 
  */
 export function supportedFramework(framework: string | null, overrides: unknown): SupportedFramework {
   const fix = parseOverrides(overrides).find((o) => o.field === "ai_framework")
-  if (fix && typeof fix.value === "string" && (framework === null || framework === valueText(fix.aasValue))) {
+  // 뒷단은 0270 부터 framework 에 고친 값을 앞세워 준다 — 그 값이어도(옛 뒷단처럼 AAS 값이어도) 고친 칸으로 본다
+  if (fix && typeof fix.value === "string" && (framework === null || framework === fix.value || framework === valueText(fix.aasValue))) {
     return { text: AI_FRAMEWORK_OPTIONS.find((o) => o.value === fix.value)?.label ?? fix.value, override: fix }
   }
   return { text: framework ?? "—", override: null }

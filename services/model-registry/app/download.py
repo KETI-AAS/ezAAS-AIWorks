@@ -92,6 +92,12 @@ def open_download(deps: Deps, version_id: int, kind: str, actor: int) -> Downloa
             raise RegistrationError(404, "registration.no_dataset_file", "이 등록에는 데이터셋 파일이 없다")
         raise RegistrationError(404, "registration.file_missing", "저장소에 파일이 없다")
     check_visibility(deps, kind, version_id, actor, target["first_details"])
+    return stream_object(deps, obj, nosniff=kind == "annotation")
+
+
+def stream_object(deps: Deps, obj: dict, *, nosniff: bool = False) -> Download:
+    """객체 자리(bucket_name · object_key · file_name · content_type · content_hash) → 흘려 보내기. 공개 범위는 부르는 쪽이 먼저 본다.
+    우리 버킷이 아니거나 저장소에 없으면 404, 저장소가 멈췄으면 503."""
     store = _store_for(deps, obj["bucket_name"])
     try:
         opened = store.open_stream(obj["object_key"]) if store is not None else None
@@ -104,6 +110,6 @@ def open_download(deps: Deps, version_id: int, kind: str, actor: int) -> Downloa
     headers = {"Content-Length": str(size), "Content-Disposition": content_disposition(obj["file_name"])}
     if obj["content_hash"]:
         headers["X-Content-Sha256"] = obj["content_hash"].strip()
-    if kind == "annotation":
+    if nosniff:
         headers["X-Content-Type-Options"] = "nosniff"  # 받은 쪽이 내용을 보고 꼴을 바꾸지 않게(AAS 형식 표시가 틀렸던 파일)
     return Download(obj["content_type"] or DEFAULT_CONTENT_TYPE, chunks, headers)

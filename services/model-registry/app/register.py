@@ -84,6 +84,11 @@ class Deps:
     link_training_dataset: Callable[..., dict] | None = None
     # 잇기 실패를 판 details 에 남긴다(0247): db_training_dataset.mark_link_failed(db_url, version_id)
     mark_link_failed: Callable[[int], None] | None = None
+    # 저장소 둘러보기(0270 · db_storage) — 읽기만. 버킷 묶음은 storage_browse.buckets_of 가 준다
+    storage_objects: Callable[..., dict] | None = None  # db_storage.list_objects(db_url, 버킷들, bucket=·, ref=·, limit=·)
+    storage_object: Callable[..., dict | None] | None = None  # db_storage.get_object(db_url, 버킷들, object_id=· | location=·)
+    storage_buckets: Callable[[tuple], list[dict]] | None = None  # db_storage.bucket_summary(db_url, 버킷들)
+    storage_bucket_objects: Callable[[str, str, int], list[dict]] | None = None  # db_storage.bucket_objects(db_url, 버킷, 앞머리, limit)
 
 
 @dataclass(frozen=True)

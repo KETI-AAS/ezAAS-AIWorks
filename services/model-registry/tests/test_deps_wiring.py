@@ -124,3 +124,27 @@ def test_get_deps_의_데이터셋_파일_람다는_접속_문자열과_인자�
         main._state.clear()
     assert calls == [("postgresql://x", "ref", "csv", 2), ("find", "postgresql://x", "aas-datasets", "sha256/k"),
                      ("target", "postgresql://x", 7, "dataset")]
+
+
+def test_get_deps_의_저장소_둘러보기_람다는_접속_문자열을_앞에_붙이고_인자를_그대로_넘긴다(monkeypatch):
+    from app import db_storage
+
+    calls = []
+    for name in ("list_objects", "get_object", "bucket_summary", "bucket_objects"):
+        monkeypatch.setattr(db_storage, name, lambda *a, _n=name, **kw: calls.append((_n, a, kw)))
+    main._state.clear()
+    main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 1)
+    try:
+        deps = main.get_deps()
+        deps.storage_objects(("bkt",), bucket=None, ref=("model_version", 5), limit=10)
+        deps.storage_object(("bkt",), object_id=11)
+        deps.storage_buckets(("bkt",))
+        deps.storage_bucket_objects("bkt", "sha256/", 50)
+    finally:
+        main._state.clear()
+    assert calls == [
+        ("list_objects", ("postgresql://x", ("bkt",)), {"bucket": None, "ref": ("model_version", 5), "limit": 10}),
+        ("get_object", ("postgresql://x", ("bkt",)), {"object_id": 11}),
+        ("bucket_summary", ("postgresql://x", ("bkt",)), {}),
+        ("bucket_objects", ("postgresql://x", "bkt", "sha256/", 50), {}),
+    ]

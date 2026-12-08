@@ -18,7 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, db_training_dataset, de, hub_view
+from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, db_storage, db_training_dataset, de, hub_view, storage_browse
 from .dataset_card import apply_dataset_card
 from .dataset_file import DEFAULT_CONTENT_TYPE, inspect_dataset, upload_dataset
 from .download import open_download
@@ -103,6 +103,10 @@ def get_deps() -> Deps:
                 s.db_url, ref, object_type, actor),
             link_training_dataset=lambda **kw: db_training_dataset.link_ready_dataset(s.db_url, **kw),
             mark_link_failed=lambda version_id: db_training_dataset.mark_link_failed(s.db_url, version_id),
+            storage_objects=lambda buckets, **kw: db_storage.list_objects(s.db_url, buckets, **kw),
+            storage_object=lambda buckets, **kw: db_storage.get_object(s.db_url, buckets, **kw),
+            storage_buckets=lambda buckets: db_storage.bucket_summary(s.db_url, buckets),
+            storage_bucket_objects=lambda bucket, prefix, limit: db_storage.bucket_objects(s.db_url, bucket, prefix, limit),
         )
     return _state["deps"]
 
@@ -611,3 +615,72 @@ async def get_catalog_pair(pair_id: str, request: Request):
     if raw is None:
         raise RegistrationError(404, "registration.not_found", "짝이 없다")
     return catalog_view.pair_body(raw, get_settings().aasx_max_bytes)
+
+
+# 저장소 둘러보기(0270 · v1 화면 R13 · R14) — 읽기만. 모양 · 공개 범위는 storage_browse.py, SQL 은 db_storage.py.
+@app.get("/storage-objects")
+async def get_storage_objects(request: Request, bucket: str = "", ref_table: str = "", ref_id: str = "", limit: str = ""):
+    """우리 버킷의 저장 객체 행(새 것 먼저 · 쓰는 판 줄). ref_table · ref_id 로 한 판의 파일만."""
+    _actor(request)
+    deps = get_deps()
+    found = await run_in_threadpool(deps.storage_objects, storage_browse.buckets_of(deps), bucket=storage_browse.bucket_of(deps, bucket),
+                                    ref=storage_browse.ref_of(ref_table, ref_id), limit=storage_browse.limit_of(limit))
+    return storage_browse.list_body(found)
+
+
+def _object_id(raw: str) -> int:
+    if not re.fullmatch(r"[1-9][0-9]{0,17}", raw):
+        raise _bad_request("저장 객체 번호는 양의 정수여야 한다")
+    return int(raw)
+
+
+@app.get("/storage-objects/{object_id}")
+async def get_storage_object(object_id: str, request: Request):
+    _actor(request)
+    deps = get_deps()
+    found = await run_in_threadpool(deps.storage_object, storage_browse.buckets_of(deps), object_id=_object_id(object_id))
+    if found is None:
+        raise RegistrationError(404, "storage.not_found", "저장된 파일이 없다")
+    return storage_browse.object_item(found["object"], found["refs"])
+
+
+@app.get("/storage-objects/{object_id}/content")
+async def get_storage_object_content(object_id: str, request: Request):
+    """객체 내용. 공개 범위는 download.check_visibility 한 곳(storage_browse.check_access 가 부른다)."""
+    actor = _actor(request)
+    deps = get_deps()
+    found = await run_in_threadpool(deps.storage_object, storage_browse.buckets_of(deps), object_id=_object_id(object_id))
+    out = await run_in_threadpool(storage_browse.open_object, deps, found, actor)
+    return StreamingResponse(out.chunks, media_type=out.content_type, headers=out.headers)
+
+
+@app.get("/storage/buckets")
+async def get_storage_buckets(request: Request):
+    _actor(request)
+    deps = get_deps()
+    return storage_browse.buckets_body(await run_in_threadpool(deps.storage_buckets, storage_browse.buckets_of(deps)))
+
+
+@app.get("/storage/buckets/{bucket}/objects")
+async def get_storage_bucket_objects(bucket: str, request: Request, prefix: str = "", limit: str = ""):
+    _actor(request)
+    deps = get_deps()
+    name = storage_browse.bucket_of(deps, bucket)
+    if len(prefix) > 1024 or any(ord(ch) < 32 for ch in prefix):
+        raise _bad_request("prefix 는 제어 글자 없이 1024자까지다")
+    n = storage_browse.limit_of(limit, storage_browse.MAX_LIMIT)
+    rows = await run_in_threadpool(deps.storage_bucket_objects, name, prefix, n)
+    return storage_browse.bucket_listing(name, prefix, rows, n)
+
+
+@app.get("/storage/buckets/{bucket}/object")
+async def get_storage_bucket_object(bucket: str, request: Request, key: str = ""):
+    """버킷 · 열쇠로 받기. 열쇠는 DB 행이 있을 때만(행이 없는 객체는 받지 않는다) — 공개 범위는 번호로 받을 때와 같다."""
+    actor = _actor(request)
+    deps = get_deps()
+    name = storage_browse.bucket_of(deps, bucket)
+    if not key or len(key) > 1024 or any(ord(ch) < 32 for ch in key):
+        raise _bad_request("key 는 제어 글자 없이 1~1024자여야 한다")
+    found = await run_in_threadpool(deps.storage_object, storage_browse.buckets_of(deps), location=(name, key))
+    out = await run_in_threadpool(storage_browse.open_object, deps, found, actor)
+    return StreamingResponse(out.chunks, media_type=out.content_type, headers=out.headers)
