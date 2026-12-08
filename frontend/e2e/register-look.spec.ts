@@ -186,9 +186,11 @@ test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 �
   // 데이터셋 소개가 비어 있으면 검토로는 못 간다
   await expectOpen(page, "D4")
   await expect(nextButton(page)).toBeDisabled()
-  await expect(page.getByTestId("field-ok")).toHaveCount(0) // 빈 글 칸에는 표시가 없다
+  // 개요 칸은 미리 채우지 않는다(0256) — 이름 · 키워드는 미리 찰 수 있어 개요 칸만 본다
+  const summaryOk = page.locator('[data-reg-field="dsSummary"]').locator("..").getByTestId("field-ok")
+  await expect(summaryOk).toHaveCount(0) // 빈 글 칸에는 표시가 없다
   await page.locator('[data-reg-field="dsSummary"]').fill("요약")
-  await expect(page.getByTestId("field-ok")).toHaveText("입력됨")
+  await expect(summaryOk).toHaveText("입력됨")
   await page.screenshot({ path: `${SHOTS}/0253-글-칸-확인-1440.png`, fullPage: true })
   await answerDatasetIntro(page)
   // 맨 끝 물음(AI 페어 공개 범위)은 처음 값 「비공개」 로 채워져 있어 바로 검토로 간다
