@@ -28,6 +28,9 @@ export type DatasetView = {
   onRegisterKeyword: (keyword: string) => void
   /** AAS 묶음에서 적은 타깃 열 — 읽은 파일 열에 없으면 알린다(0256 감사 7) */
   target: string
+  /** 카테고리를 데이터셋 파일 확장자에서 정했나(아니면 AAS 파일 형식 칸) · 입력 모달리티와 다를 때의 알림(0256 감사 14) */
+  categoryFromFile: boolean
+  modalityNote: string | null
 }
 
 const READ_TEXT: Record<DatasetRead["state"], string> = {
@@ -54,9 +57,10 @@ export function DatasetFileView({ d }: { d: DatasetView }) {
 
 export function DatasetCategoryView({ d }: { d: DatasetView }) {
   return (
-    <Field label={FIELD_NAME.datasetCategory} source={d.fileType ? SOURCE_WORDS.aasFileType : NOTE_TEXT.noFileType}>
-      <LockedBox value={d.fileType ? d.category : ""} />
+    <Field label={FIELD_NAME.datasetCategory} source={d.categoryFromFile ? SOURCE_WORDS.datasetFileFormat : d.fileType ? SOURCE_WORDS.aasFileType : NOTE_TEXT.noFileType}>
+      <LockedBox value={d.categoryFromFile || d.fileType ? d.category : ""} />
       <p className="text-xs text-muted-foreground">AAS 파일 형식 칸(<span className="font-mono">Metadata.Filetype</span>): {d.fileType || "—"}</p>
+      {d.modalityNote && <p className="text-xs text-destructive [overflow-wrap:anywhere]" role="alert" data-testid="dataset-modality-note">{d.modalityNote}</p>}
     </Field>
   )
 }

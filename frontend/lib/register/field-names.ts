@@ -50,4 +50,6 @@ export const SOURCE_WORDS = {
   answerFile: "기준 답 파일에서",
   /** 데이터 카테고리: AAS 의 파일 형식 칸에서 정해진다 */
   aasFileType: "AAS 파일 형식에서",
+  /** 데이터 카테고리: 올린 데이터셋 파일의 확장자에서(AAS 칸보다 먼저 · 0256) */
+  datasetFileFormat: "데이터셋 파일 형식에서",
 } as const

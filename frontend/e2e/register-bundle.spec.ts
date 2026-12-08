@@ -175,7 +175,7 @@ test("(가짜 응답) 기준 답 없이 등록: 넘기면 묶음에 reference/ou
   expect(text).toContain('"outputs":null')
 })
 
-test("(가짜 응답) 앞 답과 파일 열이 다르면 뒤 물음에서 알린다: 기준 답 열 ↔ 출력 이름(한 번 눌러 바꿈) · 데이터셋 파일 열 ↔ 타깃 열 (0256 감사 6 · 7)", async ({ page }) => {
+test("(가짜 응답) 앞 답과 파일 열이 다르면 뒤 물음에서 알린다: 기준 답 열 ↔ 출력 이름(한 번 눌러 바꿈) · 데이터셋 파일 열 ↔ 타깃 열 (0256 감사 6 · 7 · 14)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   // 데이터셋 파일 요약: 타깃 열 yield 가 없는 열 둘
   await page.route("**/api/dataset-uploads", (route) =>
@@ -215,6 +215,10 @@ test("(가짜 응답) 앞 답과 파일 열이 다르면 뒤 물음에서 알린
   // 데이터셋 파일에 타깃 열이 없으면 데이터셋 물음에서 알린다(막지는 않는다)
   await expectOpen(page, "D2")
   await expect(page.getByTestId("dataset-target-note")).toContainText("데이터셋 파일에 타깃 열 〈yield〉이 없습니다(파일의 열: temp · speed)")
+  // 데이터셋 종류는 올린 파일 형식(csv)에서 정해지고, 입력 모달리티(표)와 같아 알림이 없다(감사 14)
+  await expect(page.getByTestId("step2-question-title")).toContainText("데이터셋 종류")
+  await expect(page.getByText("데이터셋 파일 형식에서")).toBeVisible()
+  await expect(page.getByTestId("dataset-modality-note")).toHaveCount(0)
   await shot(page, "0256-타깃-열-알림-1440")
 })
 

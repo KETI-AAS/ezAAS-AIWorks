@@ -54,6 +54,7 @@ import { registrationResultHref, requestActivityId, settleRegister } from "@/lib
 import { HubImportPanel } from "@/components/register/hub-import-panel"
 import type { HubItem } from "@/lib/register/hub-client"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
+import { categoryOfFile, modalityCategoryNote } from "@/lib/register/column-checks"
 import { aasPrefill, datasetNameFromFile, refill, type Prefill } from "@/lib/register/prefill"
 import { INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 import { activeFor, FIRST_QUESTION, LAST_QUESTION, inferenceReady, type Branch, type ModelPath, type QuestionId, type Ready } from "@/lib/register/question-flow"
@@ -429,7 +430,9 @@ export function RegisterWorkflow() {
   const dsVersion = datasetMeta.version || NOTE_TEXT.notInHub
   const mdVersion = modelMeta.version || NOTE_TEXT.notInHub
   const datasetFileType = datasetMeta.fileType || ""
-  const dataCategory = dataCategoryFromFileType(datasetFileType)
+  // 카테고리는 올린 데이터셋 파일의 확장자가 먼저, 모르는 확장자면 AAS 파일 형식 칸(0256 감사 14)
+  const fileCategory = datasetFile ? categoryOfFile(datasetFile.name) : null
+  const dataCategory = fileCategory ?? dataCategoryFromFileType(datasetFileType)
   const detailTypeOptions = Array.from(new Set([...(detailTypesByCategory[dataCategory] || detailTypesByCategory["기타 데이터"]), "기타"]))
   const selectedModelAsset =
     modelAssetOptions.find((option) => option.value === modelInput.assetType) ?? modelAssetOptions[0]
@@ -545,6 +548,8 @@ export function RegisterWorkflow() {
     form: datasetInput, setForm: setDatasetInput, file: datasetFile, setFile: pickDatasetFile, read: datasetRead, fileProblem: datasetFileProblem, submitting,
     category: dataCategory, fileType: datasetFileType, detailTypeOptions, knownKeywords, onRegisterKeyword: registerKeyword,
     target: inference.outputTarget,
+    categoryFromFile: fileCategory !== null,
+    modalityNote: modalityCategoryNote(inference.modality, fileCategory ?? (datasetFileType ? dataCategory : null)),
   }
   const answers: AnswerValues = {
     aasName: aasSummary.fileName, modality: inferForm.modality, outputTarget: inferForm.outputTarget, outputNames: inferForm.outputNames,
