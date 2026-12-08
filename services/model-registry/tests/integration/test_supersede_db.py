@@ -1,0 +1,120 @@
+# 업로드 검사가 실패한 등록을 같은 AAS 다시 등록이 대신한다(registry 0262) — 일회용 PG 에서 엔진 schema.sql 그대로.
+# 못 보는 것: 두 다시 등록이 동시에 들어올 때의 잠금(한 연결씩만 돈다) · 화면 글.
+import psycopg
+import pytest
+from psycopg.types.json import Jsonb
+
+from app.db import register_rows
+from app.db_read import find_by_aas, get_registration, list_registrations
+from app.db_supersede import tombstone_label
+from app.errors import RegistrationError
+from tests.integration.test_db import AAS_JSON, COLUMNS, _dataset, _ref
+
+pytestmark = pytest.mark.pg
+AAS = "urn:test:aas:retry"
+
+
+def _register(db_url: str, actor_id: int, *, bundle_char="a", supersede_failed=True, dataset=None):
+    return register_rows(
+        db_url, actor_id=actor_id, bundle=_ref(f"m/{bundle_char}.zip", "b.zip", bundle_char),
+        aasx=_ref("m/m.aasx", "m.aasx", "b"), name="모델", task_type="regression",
+        product_aas_identifier="urn:test:model:1", columns=COLUMNS, aas_identifier=AAS,
+        aas_version_label="1.0", aas_json=AAS_JSON, supersede_failed=supersede_failed, dataset=dataset,
+    )
+
+
+def _prep(conn: psycopg.Connection, version_id: int, actor_id: int, status: str) -> None:
+    """엔진 제약을 맞춘 업로드 검사 한 줄. status: queued · failed · succeeded · review_pending · review_approved · review_rejected
+    (확인 필요 셋은 error_code prep.needs_review 인 failed 잡 · 결정은 gate_issues.review)."""
+    review = status.removeprefix("review_") if status.startswith("review_") else None
+    state = "failed" if review else status
+    done = state != "queued"
+    issues = None if review in (None, "pending") else Jsonb({"review": {"decision": review}})
+    error = "prep.needs_review" if review else ("prep.output_mismatch" if state == "failed" else None)
+    conn.execute(
+        "INSERT INTO prep_job (ai_model_version_id, status, claimed_at, finished_at, error_code, scan_verdict,"
+        " target_file_hash, gate_issues, trace_id, global_trace_id, created_by_app_user_id)"
+        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'t','g',%s)",
+        (version_id, state, "now" if done else None, "now" if done else None, error,
+         "clean" if state == "succeeded" else None, "f" * 64 if state == "succeeded" else None, issues, actor_id),
+    )
+
+
+def _label(conn: psycopg.Connection, instance_id: int) -> str:
+    return conn.execute("SELECT version_label FROM aas_instance WHERE aas_instance_id=%s", (instance_id,)).fetchone()[0]
+
+
+def test_검사_실패_기록_없는_판은_다시_등록이_대신하고_옛_판은_숨되_지우지_않는다(db_url, conn, actor_id):
+    old = _register(db_url, actor_id)
+    _prep(conn, old.ai_model_version_id, actor_id, "failed")
+    _prep(conn, old.ai_model_version_id, actor_id, "failed")  # 다시 시도도 실패
+    new = _register(db_url, actor_id, bundle_char="c")
+    assert new.superseded_version_id == old.ai_model_version_id
+    assert _label(conn, old.aas_instance_id) == tombstone_label("1.0", old.aas_instance_id)
+    assert _label(conn, new.aas_instance_id) == "1.0"
+    deleted, by = conn.execute(
+        "SELECT m.deleted_at IS NOT NULL, v.details -> '_registry' ->> 'superseded_by' FROM ai_model m"
+        " JOIN model_version v ON v.ai_model_id = m.ai_model_id WHERE v.ai_model_version_id=%s",
+        (old.ai_model_version_id,)).fetchone()
+    assert (deleted, by) == (True, str(new.ai_model_version_id))
+    assert conn.execute("SELECT count(*) FROM prep_job WHERE ai_model_version_id=%s",
+                        (old.ai_model_version_id,)).fetchone()[0] == 2  # 검사 기록은 그대로
+    audit = conn.execute("SELECT target_id, detail ->> 'superseded_by' FROM audit_log WHERE action='model.supersede'"
+                         " ORDER BY audit_log_id DESC LIMIT 1").fetchone()
+    assert audit == (old.ai_model_version_id, str(new.ai_model_version_id))
+    # 목록 · 한 건 · 이어하기 찾기는 새 판만 본다
+    assert [r["ai_model_version_id"] for r in list_registrations(db_url, 10)] == [new.ai_model_version_id]
+    assert get_registration(db_url, old.ai_model_version_id) is None
+    assert find_by_aas(db_url, AAS, "1.0")["ai_model_version_id"] == new.ai_model_version_id
+
+
+def test_확인_필요를_관리자가_거절한_판도_대신한다(db_url, conn, actor_id):
+    old = _register(db_url, actor_id)
+    _prep(conn, old.ai_model_version_id, actor_id, "review_rejected")
+    assert _register(db_url, actor_id, bundle_char="c").superseded_version_id == old.ai_model_version_id
+
+
+@pytest.mark.parametrize("last", ["succeeded", "queued", None, "review_pending", "review_approved"])
+def test_검사_성공_검사_중_검사_없음_확인_대기_승인은_지금처럼_409(db_url, conn, actor_id, last):
+    old = _register(db_url, actor_id)
+    if last is not None:
+        _prep(conn, old.ai_model_version_id, actor_id, "failed")
+        _prep(conn, old.ai_model_version_id, actor_id, last)
+    with pytest.raises(RegistrationError) as err:
+        _register(db_url, actor_id, bundle_char="c")
+    assert (err.value.status, err.value.code) == (409, "registration.aas_already_registered")
+    assert _label(conn, old.aas_instance_id) == "1.0"
+    assert conn.execute("SELECT count(*) FROM ai_model WHERE deleted_at IS NULL").fetchone()[0] == 1
+
+
+def test_추론_기록이_붙은_실패_판은_409_이고_거래가_되돌아_아무것도_바뀌지_않는다(db_url, conn, actor_id):
+    old = _register(db_url, actor_id, dataset=_dataset())
+    _prep(conn, old.ai_model_version_id, actor_id, "failed")
+    env_id = conn.execute("INSERT INTO env_profile (framework, framework_version, python_version)"
+                          " VALUES ('catboost','1','3.12') RETURNING env_profile_id").fetchone()[0]
+    try:
+        conn.execute(
+            "INSERT INTO inference_job (aas_composition_id, ai_model_version_id, env_profile_id, input_kind,"
+            " aid_version_id, input_hash, serving_manifest_hash, trace_id, global_trace_id, created_by_app_user_id)"
+            " VALUES (%s,%s,%s,'uploaded_file',%s,%s,%s,'t','g',%s)",
+            (old.aas_composition_id, old.ai_model_version_id, env_id, old.aid_version_id, "0" * 64, "0" * 64, actor_id))
+        before = conn.execute("SELECT count(*) FROM model_version").fetchone()[0]
+        audits = conn.execute("SELECT count(*) FROM audit_log WHERE action='model.supersede'").fetchone()[0]  # 표는 시험마다 비우지 않는다
+        with pytest.raises(RegistrationError) as err:
+            _register(db_url, actor_id, bundle_char="c", dataset=_dataset())
+        assert err.value.status == 409
+        assert _label(conn, old.aas_instance_id) == "1.0"
+        assert conn.execute("SELECT count(*) FROM model_version").fetchone()[0] == before
+        assert conn.execute("SELECT count(*) FROM audit_log WHERE action='model.supersede'").fetchone()[0] == audits
+    finally:
+        conn.execute("DELETE FROM inference_job")
+        conn.execute("DELETE FROM env_profile WHERE env_profile_id=%s", (env_id,))
+
+
+def test_대신하기를_켜지_않은_등록_길은_실패_판이라도_409(db_url, conn, actor_id):
+    old = _register(db_url, actor_id)
+    _prep(conn, old.ai_model_version_id, actor_id, "failed")
+    with pytest.raises(RegistrationError) as err:
+        _register(db_url, actor_id, bundle_char="c", supersede_failed=False)  # 학습 등록 길(이어하기)
+    assert err.value.status == 409
+    assert _label(conn, old.aas_instance_id) == "1.0"

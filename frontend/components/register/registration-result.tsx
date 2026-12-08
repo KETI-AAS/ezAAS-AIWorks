@@ -16,6 +16,7 @@ import { cardSaveView, initialCardSave, resaveDatasetCard, type CardSaveState, t
 import { checkFieldWord, prepFailureWord } from "@/lib/register/code-words"
 import { readinessView } from "@/lib/register/readiness-view"
 import { prepareStartFailText } from "@/lib/register/reprepare"
+import { supersededText } from "@/lib/register/superseded"
 import { trainContractText } from "@/lib/register/train-contract-text"
 import { parseTrainingDataset, trainingDatasetLine } from "@/lib/register/training-dataset-line"
 import type { ReviewPhase } from "@/lib/review/review-text"
@@ -133,6 +134,7 @@ export function RegistrationResult({ result, datasetCard }: { result: Registered
   const sourceText = aasxSourceText(result.aasx_source, result.hub_attachments)
   const unmatchedText = aasxUnmatchedReasonText(result.hub_attachments)
   const namesText = attachmentNamesText(result.hub_attachment_names)
+  const replacedText = supersededText(result.superseded)
   const trainingDataset = parseTrainingDataset(result.training_dataset)
   const trainingLine = trainingDatasetLine(trainingDataset, versionId)
   const [jobId, setJobId] = useState<number | null>(result.prepare?.job_id ?? null)
@@ -208,6 +210,7 @@ export function RegistrationResult({ result, datasetCard }: { result: Registered
           {namesText && <Row label="담은 첨부" value={namesText} testId="aasx-attachment-names" />}
           {unmatchedText && <Row label="못 담은 첨부" value={unmatchedText} testId="aasx-unmatched" />}
         </dl>
+        {replacedText && <p className="mt-2.5 text-sm font-medium text-foreground" data-testid="register-superseded">{replacedText}</p>}
         {trainingLine && (
           <p className={`mt-2.5 text-sm font-medium ${trainingDataset?.state === "linked" ? "text-foreground" : "rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-amber-950"}`} data-testid="register-training-dataset" data-state={trainingDataset?.state}>
             {trainingLine}

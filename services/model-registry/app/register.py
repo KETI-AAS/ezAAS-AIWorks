@@ -535,6 +535,7 @@ def register_model(
             description=card.summary,
             tags=None if card.keywords is None else list(card.keywords),
             dataset_file=dataset_file,
+            supersede_failed=True,  # 같은 AAS 의 업로드 검사 실패 판이면 대신한다(0262). 학습 등록 길은 이어하기라 쓰지 않는다
         )
     if aas.dataset_notes:
         log.info("데이터셋 알림: %s", ",".join(aas.dataset_notes))  # 낱말만
@@ -549,6 +550,8 @@ def register_model(
         "ai_model_version_id": ids.ai_model_version_id,
         "aas_composition_id": ids.aas_composition_id,
         "aas_instance_id": ids.aas_instance_id,
+        # 이 등록이 대신한 업로드 검사 실패 판 번호(0262) — 옛 판은 목록에서 숨는다. 대신하지 않았으면 None
+        "superseded": ids.superseded_version_id,
         "prepare": prepare,
         "prepare_error": prepare_error,
         "skipped": aas.skipped,

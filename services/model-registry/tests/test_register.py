@@ -142,6 +142,7 @@ def test_성공하면_201과_행_인자와_화면값_자리를_본다(api, tmp_p
     kw = spy.rows[0]
     assert kw["aas_version_label"] == "2.1" and kw["product_aas_identifier"] == "urn:test:product:1"
     assert kw["name"] == "모델" and kw["aas_identifier"] == "urn:test:shell:1"
+    assert kw["supersede_failed"] is True and body["superseded"] is None  # 화면 등록은 실패 판 대신하기를 켠다(0262)
     assert len(kw["columns"]) == 7
     details = kw["columns"]["details"]
     # 0161: 화면값 곁에 AASX 출처 셋이 같은 _registry 에 남는다(응답의 값과 같다)
