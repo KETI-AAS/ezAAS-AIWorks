@@ -43,6 +43,7 @@ export function stepsOf(o: {
     weightsFile: o.modelPicked && j.fileBlock === null,
     entryFile: o.entryPicked || !j.entryNeeded,
     refInputFile: !!o.input?.ok && j.inputGap === null,
-    refAnswerFile: !o.answerPicked || (!!o.answer?.ok && j.answerGap === null),
+    // 답을 올렸으면 짝 입력도 맞아야 한다 — 이 물음에서 입력 파일을 바꿀 수 있다(검수 72)
+    refAnswerFile: !o.answerPicked || (!!o.answer?.ok && j.answerGap === null && !!o.input?.ok && j.inputGap === null),
   }
 }

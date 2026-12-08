@@ -930,6 +930,13 @@ export function RegisterWorkflow() {
               </Alert>
             )}
 
+            {/* 검수 72: 자동으로 채운 기준 입력 + 따로 만든 기준 답은 짝이 아니기 쉽다 — 막지 않고 알린다 */}
+            {!regResult && packaged && bundle.path === "files" && bundle.auto.state === "table" && bundle.refAnswer && (
+              <p className="rounded-lg border border-amber-400/60 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100" role="status" data-testid="register-answer-pair-note">
+                {NOTE_TEXT.answerPairFinal}
+              </p>
+            )}
+
             {regResult ? (
               <RegistrationResult result={regResult} datasetCard={cardOutcome} />
             ) : (

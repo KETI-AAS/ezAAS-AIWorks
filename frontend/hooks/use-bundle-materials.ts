@@ -62,14 +62,16 @@ export function useBundleMaterials(c: BundleContext) {
   const cells = edits && edits.file === source && edits.target === c.target ? edits.cells : null
   const answerRows = answer?.ok ? referenceRows(answer.file).length : null
   const table = useMemo(() => (head?.ok ? autoTable(head, answerRows, cells ?? {}) : null), [head, answerRows, cells])
+  // 사람이 기준 입력 파일을 올리면(기준 답과 짝인 것) 그 파일이 자동 표를 대신한다(검수 72)
+  const filled = refInput ? null : table
   const input = useMemo<ReferenceRead | null>(
-    () => (table ? tableRead(table) : manualInput),
-    [table, manualInput],
+    () => (filled ? tableRead(filled) : manualInput),
+    [filled, manualInput],
   )
   const setCell = (row: number, column: number, value: string) => {
     if (source) setEdits({ file: source, target: c.target, cells: { ...cells, [cellKey(row, column)]: value } })
   }
-  const auto: AutoInput = !source
+  const auto: AutoInput = !source || refInput
     ? { state: "off" }
     : table
       ? { state: "table", ...table, setCell }
@@ -115,6 +117,8 @@ export function useBundleMaterials(c: BundleContext) {
     /** 읽은 기준 입력(자동 채움이면 그 표, 아니면 올린 파일. 읽는 중 · 없으면 null) */
     input,
     auto,
+    /** 데이터셋 파일에서 채울 표가 있다(올린 기준 입력 파일이 대신하고 있어도) */
+    autoAvailable: !!table,
     /** 읽은 기준 답(읽는 중 · 안 골랐으면 null) — 라벨 미리 채움이 쓴다(0231) */
     answer,
     zipSeen,
