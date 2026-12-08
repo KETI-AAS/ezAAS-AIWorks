@@ -2,13 +2,14 @@
 
 // 등록 2 단계 Model 칸의 「추론에 필요한 정보」: 입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값. 값은 register-workflow 가 들고, 여기는 그리기만 한다.
 // 입력 종류 · 출력 이름은 AAS 에서 엔진이 읽는 꼴로 채워졌으면 잠긴다(lockedFields).
-import { SourceLine } from "@/components/register/step2/field-parts"
+import { OkMark, SourceLine } from "@/components/register/step2/field-parts"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { InferenceGapField, InferencePrefill } from "@/lib/aas/ai-submodel"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
-import { NOTE_TEXT } from "@/lib/register/question-text"
-import { MODALITY_OPTIONS, PROBLEM_NOTES, PROBLEM_OPTIONS, fieldReason, lockedFields, originLine, unchanged, type InferenceForm } from "@/lib/register/inference-fields"
+import { FILL_WORDS, NOTE_TEXT } from "@/lib/register/question-text"
+import { inferenceFieldOk } from "@/lib/register/question-flow"
+import { MODALITY_OPTIONS, PROBLEM_NOTES, PROBLEM_OPTIONS, fieldReason, lockedFields, originLine, unchanged, type InferenceForm, parseOutputNames } from "@/lib/register/inference-fields"
 
 function FieldBox({
   label,
@@ -18,8 +19,10 @@ function FieldBox({
   lockedNote = false,
   error = null,
   after,
+  mark = null,
   children,
 }: {
+  mark?: string | null // 칸이 통과했을 때의 낱말
   after?: React.ReactNode // 출처 · 까닭 줄 아래에 놓는 것(칸 값의 출처가 아래 것의 출처로 읽히지 않게)
   label: string
   origin: string | null
@@ -31,10 +34,13 @@ function FieldBox({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-semibold text-foreground">
-        {label}
-        {required && <span className="ml-1 text-destructive" aria-hidden="true">*</span>}
-      </label>
+      <div className="flex items-center gap-2">
+        <label className="text-sm font-semibold text-foreground">
+          {label}
+          {required && <span className="ml-1 text-destructive" aria-hidden="true">*</span>}
+        </label>
+        {mark && <OkMark word={mark} />}
+      </div>
       {children}
       <SourceLine text={origin} testId={`${testId}-origin`} />
       {lockedNote && (
@@ -71,8 +77,10 @@ function SelectBox({
   help,
   locked = false,
   error = null,
+  ok = false,
   onChange,
 }: {
+  ok?: boolean
   label: string
   testId: string
   placeholder: string
@@ -85,7 +93,7 @@ function SelectBox({
   onChange: (value: string) => void
 }) {
   return (
-    <FieldBox label={label} testId={testId} origin={origin} lockedNote={locked} error={error}>
+    <FieldBox label={label} testId={testId} origin={origin} lockedNote={locked} error={error} mark={ok ? FILL_WORDS.picked : null}>
       <Select value={value} disabled={locked} onValueChange={(v) => onChange((v as string) ?? "")}>
         <SelectTrigger className="h-10 w-full rounded-lg" data-testid={testId} {...errorAria(testId, error)}>
           <SelectValue placeholder={placeholder}>
@@ -111,8 +119,10 @@ function TextBox({
   help,
   locked = false,
   error = null,
+  ok = false,
   onChange,
 }: {
+  ok?: boolean
   label: string
   testId: string
   placeholder: string
@@ -124,7 +134,7 @@ function TextBox({
   onChange: (value: string) => void
 }) {
   return (
-    <FieldBox label={label} testId={testId} origin={origin} lockedNote={locked} error={error}>
+    <FieldBox label={label} testId={testId} origin={origin} lockedNote={locked} error={error} mark={ok ? FILL_WORDS.typed : null}>
       <Input value={value} onChange={(e) => onChange(e.target.value)} disabled={locked} placeholder={placeholder} className="h-11 px-4" data-testid={testId} {...errorAria(testId, error)} />
       {help && <p className="text-xs text-muted-foreground">{help}</p>}
     </FieldBox>
@@ -142,8 +152,10 @@ function ClassValuesBox({
   extra,
   locked = false,
   error = null,
+  ok = false,
   onChange,
 }: {
+  ok?: boolean
   value: string
   regression: boolean
   locked?: boolean // AAS 값이라 화면에서 바꾸지 않는다
@@ -157,7 +169,7 @@ function ClassValuesBox({
 }) {
   if (regression) return null
   return (
-    <FieldBox label={FIELD_NAME.classValues} testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 라벨이 없습니다" : labelOrigin(value, prefilled, answerValues)} lockedNote={locked && !regression} error={error} after={regression ? null : extra}>
+    <FieldBox label={FIELD_NAME.classValues} testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 라벨이 없습니다" : labelOrigin(value, prefilled, answerValues)} lockedNote={locked && !regression} error={error} after={regression ? null : extra} mark={ok ? FILL_WORDS.typed : null}>
       <Input
         value={regression ? "" : value}
         onChange={(e) => onChange(e.target.value)}
@@ -228,6 +240,8 @@ export function InferenceFields({
   const reasonOf = (field: InferenceGapField) => fieldReason(detail, touched, field)
   const shownUnderField = !!detail && touched.has(detail.field) // 칸 아래에 보이면 아래 한 줄은 같은 글을 되풀이하지 않는다
   const has = (field: InferenceGapField) => !show || show.includes(field)
+  const check = { ...form, outputNames: parseOutputNames(form.outputNames), classValues: parseOutputNames(form.classValues) }
+  const okOf = (field: InferenceGapField) => inferenceFieldOk(field, check)
   const gapHere = !show || (!!gapField && show.includes(gapField)) // 그리지 않는 칸의 까닭은 그 칸이 열릴 때 보인다
   return (
     <div className="flex flex-col gap-4" data-testid="inference-fields">
@@ -242,6 +256,7 @@ export function InferenceFields({
         origin={originLine({ current: form.modality, unchanged: same.modality, from: modality.from, raw: modality.raw, emptyNote: NOTE_TEXT.modalityMissing })}
         locked={locked.modality}
         error={reasonOf("modality")}
+        ok={okOf("modality")}
         onChange={(v) => set({ modality: v }, "modality")}
       />}
       {has("outputTarget") && <TextBox
@@ -252,6 +267,7 @@ export function InferenceFields({
         value={form.outputTarget}
         origin={originLine({ current: form.outputTarget, unchanged: same.outputTarget, from: outputTarget.from, raw: outputTarget.raw, emptyNote: NOTE_TEXT.targetMissing })}
         error={reasonOf("outputTarget")}
+        ok={okOf("outputTarget")}
         onChange={(v) => set({ outputTarget: v }, "outputTarget")}
       />}
       {has("outputNames") && <TextBox
@@ -263,6 +279,7 @@ export function InferenceFields({
         locked={locked.outputNames}
         help="출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 합니다. 답이 값 하나이면 타깃 열 이름을 하나 적어 주세요."
         error={reasonOf("outputNames")}
+        ok={okOf("outputNames")}
         onChange={(v) => set({ outputNames: v }, "outputNames")}
       />}
       {has("problem") && <SelectBox
@@ -274,6 +291,7 @@ export function InferenceFields({
         value={form.problem}
         origin={originLine({ current: form.problem, unchanged: same.problem, from: problem.from, raw: null, emptyNote: problem.note ? PROBLEM_NOTES[problem.note] : null })}
         error={reasonOf("problem")}
+        ok={okOf("problem")}
         onChange={(v) => set({ problem: v }, "problem")}
       />}
       {has("classValues") && <ClassValuesBox
@@ -286,6 +304,7 @@ export function InferenceFields({
         answerValues={answerValues}
         extra={classExtra}
         error={reasonOf("classValues")}
+        ok={okOf("classValues")}
         onChange={(v) => set({ classValues: v }, "classValues")}
       />}
       {gap && !shownUnderField && gapHere && (

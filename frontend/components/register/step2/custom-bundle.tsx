@@ -26,6 +26,8 @@ type FileFieldProps = {
   onChange: (file: File | null) => void
   problem: string | null
   disabled: boolean
+  checking?: boolean
+  contentChecked?: boolean
 }
 
 /** 이름 · 「왜 주나」 한 줄 · 점선 상자 · 받는 꼴 한 줄. */
@@ -33,7 +35,7 @@ function BundleFile(p: FileFieldProps) {
   return (
     <Field label={p.label} required={p.required}>
       <p className="text-xs text-muted-foreground" data-testid={`${p.testId}-help`}>{p.help}</p>
-      <AssetFileField testId={p.testId} fieldKey={p.fieldKey} accept={p.accept} file={p.file} onChange={p.onChange} problem={p.problem} disabled={p.disabled} />
+      <AssetFileField testId={p.testId} fieldKey={p.fieldKey} accept={p.accept} file={p.file} onChange={p.onChange} problem={p.problem} disabled={p.disabled} checking={p.checking} contentChecked={p.contentChecked} />
       {p.rule && <p className="text-xs text-muted-foreground">{p.rule}</p>}
     </Field>
   )
@@ -110,8 +112,11 @@ export function EntryView({ m }: { m: ModelView }) {
       <BundleFile
         label={NOTE_TEXT.entryLabel} help={NOTE_TEXT.entryHelp} required={b.judged.entryNeeded}
         testId="asset-file-entry" fieldKey="entry" accept=".py" file={b.entry} onChange={b.setEntry}
-        problem={b.entry && b.entry.name !== "entry.py" ? `${b.entry.name} 은(는) 묶음에 entry.py 라는 이름으로 담깁니다` : null} disabled={m.submitting}
+        problem={null} contentChecked={false} disabled={m.submitting}
       />
+      {b.entry && b.entry.name !== "entry.py" && (
+        <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-entry-name">{`${b.entry.name} 은(는) 묶음에 entry.py 라는 이름으로 담깁니다`}</p>
+      )}
       {b.judged.entryNeeded && !b.entry && b.judged.modelGap && (
         <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-entry-why">{b.judged.modelGap}</p>
       )}
@@ -125,7 +130,7 @@ export function RequirementsView({ m }: { m: ModelView }) {
     <BundleFile
       label={NOTE_TEXT.requirementsLabel} help={NOTE_TEXT.requirementsHelp}
       testId="asset-file-requirements" fieldKey="requirements" accept=".txt" file={b.requirements} onChange={b.setRequirements}
-      problem={null} disabled={m.submitting}
+      problem={null} contentChecked={false} disabled={m.submitting}
     />
   )
 }
@@ -183,7 +188,7 @@ export function ReferenceInputView({ m, target }: { m: ModelView; target: string
       {b.auto.state === "failed" && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-auto-failed">{b.auto.reason}</p>}
       <BundleFile
         {...textOf("refInput")} required testId="asset-file-ref-input" fieldKey="refInput" accept=".csv,.json"
-        file={b.refInput} onChange={b.setRefInput} problem={b.judged.inputGap} disabled={m.submitting}
+        file={b.refInput} onChange={b.setRefInput} problem={b.judged.inputGap} checking={!!b.refInput && !b.input} disabled={m.submitting}
       />
       {b.judged.columnsLine && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-columns">{b.judged.columnsLine}</p>}
     </div>
@@ -196,7 +201,7 @@ export function ReferenceAnswerView({ m }: { m: ModelView }) {
     <div className="flex flex-col gap-1.5">
       <BundleFile
         {...textOf("refAnswer")} testId="asset-file-ref-answer" fieldKey="refAnswer" accept=".csv,.json"
-        file={b.refAnswer} onChange={b.setRefAnswer} problem={b.judged.answerGap} disabled={m.submitting}
+        file={b.refAnswer} onChange={b.setRefAnswer} problem={b.judged.answerGap} checking={!!b.refAnswer && !b.answer} disabled={m.submitting}
       />
       {!b.refAnswer && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-no-answer">{NOTE_TEXT.noAnswer}</p>}
       {b.auto.state === "table" && b.refAnswer && <p className="text-xs text-foreground" data-testid="bundle-auto-rows">{autoRowsLine(b.auto.rows.length)}</p>}
@@ -211,7 +216,7 @@ export function BundleZipView({ m }: { m: ModelView }) {
   const lines = b.zipSeen?.lines ?? []
   return (
     <div className="flex flex-col gap-1.5">
-      <AssetFileField testId="asset-file-model" fieldKey="zip" accept=".zip" file={b.zip} onChange={b.setZip} problem={m.zipProblem} disabled={m.submitting} />
+      <AssetFileField testId="asset-file-model" fieldKey="zip" accept=".zip" file={b.zip} onChange={b.setZip} problem={m.zipProblem} checking={!!b.zip && !b.zipSeen} disabled={m.submitting} />
       {b.zip && lines.length > 0 && (
         <ul className="mt-1 font-mono text-xs leading-relaxed" data-testid="bundle-zip-tree">
           {lines.map((line, i) => (

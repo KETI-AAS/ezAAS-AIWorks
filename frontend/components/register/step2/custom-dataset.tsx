@@ -43,7 +43,7 @@ function extensionOf(name: string) {
 export function DatasetFileView({ d }: { d: DatasetView }) {
   return (
     <Field label={FIELD_NAME.datasetFile} required>
-      <AssetFileField testId="asset-file-dataset" fieldKey="dsFile" accept="" file={d.file} onChange={d.setFile} problem={d.fileProblem} disabled={d.submitting} />
+      <AssetFileField testId="asset-file-dataset" fieldKey="dsFile" accept="" file={d.file} onChange={d.setFile} problem={d.fileProblem} contentChecked={false} disabled={d.submitting} />
       <p className="text-xs text-muted-foreground">CSV · Parquet · 이미지 묶음 .zip 등 학습에 쓴 파일을 그대로 올려 주세요.</p>
     </Field>
   )

@@ -126,6 +126,7 @@ test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 �
   await expect(model).toContainText(EMPTY)
   await expect(model).toHaveAttribute("data-status", "empty")
   await expect(model).toHaveCSS("border-top-style", "dashed")
+  await expect(model).not.toHaveClass(/destructive/) // 손대기 전의 빈 필수 칸에 빨강 없음(0253)
   await expect(model).toContainText("찾아보기")
   await expect(model.getByRole("button", { name: "제거" })).toHaveCount(0)
   await expect(nextButton(page)).toBeDisabled() // 파일을 고르기 전에는 다음 물음으로 못 간다
@@ -134,11 +135,16 @@ test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 �
   await expect(model).toHaveAttribute("data-status", "error")
   await expect(page.getByTestId("asset-file-model-message")).toContainText("받는 형식: .zip")
   await expect(model).toContainText("model.tar")
+  await expect(page.getByTestId("asset-file-model-state")).toHaveText("3 B · 오류")
+  await expect(model).toHaveClass(/border-destructive/)
   await model.getByRole("button", { name: "제거" }).click()
   await expect(model).toContainText(EMPTY)
   await zipInput.setInputFiles(await zipFile("bundle.zip"))
   await expect(model).toHaveAttribute("data-status", "picked")
   await expect(model).toContainText("bundle.zip")
+  await expect(page.getByTestId("asset-file-model-state")).toContainText("파일 확인됨")
+  await expect(model).toHaveClass(/border-success/)
+  await expect(model).toHaveCSS("border-top-style", "solid")
   await expect(model.getByRole("button", { name: "제거" })).toBeVisible()
   await page.screenshot({ path: `${SHOTS}/0224-2단계-모델-파일-1440.png`, fullPage: true })
   await nextButton(page).click()
@@ -160,6 +166,7 @@ test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 �
   await input.setInputFiles(csvFile)
   await expect(ds).toHaveAttribute("data-status", "picked")
   await expect(ds).toContainText("data.csv")
+  await expect(page.getByTestId("asset-file-dataset-state")).toContainText("선택됨") // 내용을 점검하지 않는 칸은 「확인됨」 이라 하지 않는다
   await input.setInputFiles({ name: "tool.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") })
   await expect(ds).toHaveAttribute("data-status", "picked")
   await expect(page.getByTestId("asset-file-dataset-message")).toHaveCount(0)
@@ -179,6 +186,10 @@ test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 �
   // 데이터셋 소개가 비어 있으면 검토로는 못 간다
   await expectOpen(page, "D4")
   await expect(nextButton(page)).toBeDisabled()
+  await expect(page.getByTestId("field-ok")).toHaveCount(0) // 빈 글 칸에는 표시가 없다
+  await page.locator('[data-reg-field="dsSummary"]').fill("요약")
+  await expect(page.getByTestId("field-ok")).toHaveText("입력됨")
+  await page.screenshot({ path: `${SHOTS}/0253-글-칸-확인-1440.png`, fullPage: true })
   await answerDatasetIntro(page)
   // 맨 끝 물음(AI 페어 공개 범위)은 처음 값 「비공개」 로 채워져 있어 바로 검토로 간다
   await expectOpen(page, "P1")

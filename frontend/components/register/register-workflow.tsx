@@ -503,7 +503,7 @@ export function RegisterWorkflow() {
   const inferenceView = {
     form: inferForm, prefill: inferPrefill, gap: inferenceGap, gapField: inferenceGapDetail?.field ?? null,
     touched: inferTouched, onTouch: touchInferField, classPrefill, classNameHints: datasetClassNames, onChange: setInferForm,
-    answer: { ...answerLabels, file: bundle.refAnswer, setFile: bundle.setRefAnswer, submitting },
+    answer: { ...answerLabels, file: bundle.refAnswer, checking: !!bundle.refAnswer && !bundle.answer, setFile: bundle.setRefAnswer, submitting },
   }
   const modelView = {
     form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem, bundle, zipProblem, choosePath, pathNote,

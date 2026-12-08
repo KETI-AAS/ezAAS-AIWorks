@@ -115,12 +115,16 @@ export function valueOf(f: StdField, v: Pick<FieldValues, "model" | "dataset">):
 
 const limitGap = (f: StdField, value: string) => (f.limit === "summary" ? summaryGap(value) : f.limit === "keywords" ? keywordsGap(value) : null)
 
-/** 칸 하나가 이 값으로 「다음으로 갈 만한가」: 필수면 찼고, 상한이 있으면 안 넘었다. */
-function fieldOk(f: FieldDef, v: FieldValues): boolean {
-  if (f.kind === "custom") return !f.required || !f.filledBy || v.filled[f.filledBy]
-  const value = valueOf(f, v)
+/** 글 · 고르기 칸이 이 글로 통과하나: 필수면 찼고, 상한이 있으면 안 넘었다. 칸의 확인 표시도 이 판정을 쓴다. */
+export function stdFieldOk(f: StdField, value: string): boolean {
   if (f.required && !(f.kind === "select" ? value : value.trim())) return false
   return limitGap(f, value) === null
+}
+
+/** 칸 하나가 이 값으로 「다음으로 갈 만한가」. */
+function fieldOk(f: FieldDef, v: FieldValues): boolean {
+  if (f.kind === "custom") return !f.required || !f.filledBy || v.filled[f.filledBy]
+  return stdFieldOk(f, valueOf(f, v))
 }
 
 /** 물음의 칸이 다 찼나. 칸이 없으면 채운 것으로 본다(대조 D3 · 칸을 다 끈 물음). */

@@ -7,11 +7,11 @@ import { aasDatasetName } from "@/lib/register/aas-dataset-name"
 import { registerModel } from "@/lib/register/client"
 import { modelCardHeaders } from "@/lib/register/model-card"
 import { registerGate, toRegisterInput } from "@/lib/register/old-flow"
-import { QUESTIONS } from "@/lib/register/question-flow"
+import { QUESTIONS, inferenceFieldOk } from "@/lib/register/question-flow"
 import { datasetCardBody } from "@/lib/register/dataset-card"
 import { FIELD_TEXT, answerLine, type AnswerValues } from "@/lib/register/question-text"
 import { REQUEST_SLOTS, SLOT_FORWARD_HEADERS, slotHeaders } from "@/lib/register/request-slots"
-import { FIELDS, datasetCardValues, enabledFieldIds, fieldsForAas, fieldsOf, readyOf, requestHeadersOf, slotValues, type FieldDef, type FieldValues } from "@/lib/register/step2-fields"
+import { FIELDS, datasetCardValues, enabledFieldIds, fieldsForAas, fieldsOf, readyOf, requestHeadersOf, slotValues, stdFieldOk, type FieldDef, type FieldValues, type StdField } from "@/lib/register/step2-fields"
 
 const model: ModelForm = {
   title: "베어링 모델", author: "", version: "v1.0", summary: "개요", framework: "", task: "Regression", license: "공개",
@@ -184,4 +184,19 @@ describe("AAS 가 데이터셋 이름을 주면 제목을 묻지 않는다(0242)
     expect(slotValues({ model, dataset }, named)).not.toHaveProperty("datasetTitle")
     expect(slotValues({ model, dataset }, fieldsForAas(null))).toHaveProperty("datasetTitle", "베어링 진동")
   })
+})
+
+it("글 칸 확인 표시의 판정: 필수 빈 칸 · 상한 넘김은 통과가 아니다(0253)", () => {
+  const summary = FIELDS.find((f) => f.id === "dsSummary") as StdField
+  expect(stdFieldOk(summary, "  ")).toBe(false)
+  expect(stdFieldOk(summary, "요약")).toBe(true)
+  expect(stdFieldOk(summary, "가".repeat(100_000))).toBe(false)
+})
+
+it("추론 칸 확인 표시: 칸마다 따로 가른다(0253)", () => {
+  const f = { modality: "tabular", outputTarget: "", outputNames: ["label"], problem: "classification", classValues: ["O"] }
+  expect(inferenceFieldOk("outputTarget", f)).toBe(false)
+  expect(inferenceFieldOk("outputNames", f)).toBe(true)
+  expect(inferenceFieldOk("classValues", f)).toBe(false)
+  expect(inferenceFieldOk("classValues", { ...f, classValues: ["O", "P"] })).toBe(true)
 })

@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { BundleMaterials } from "@/hooks/use-bundle-materials"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import type { ModelPath } from "@/lib/register/question-flow"
-import { NOTE_TEXT } from "@/lib/register/question-text"
+import { FILL_WORDS, NOTE_TEXT } from "@/lib/register/question-text"
 
 export type ModelView = {
   form: ModelForm
@@ -54,7 +54,7 @@ export function ModelFileView({ m }: { m: ModelView }) {
           <p className="text-xs text-muted-foreground">지원 형식: {selectedAsset.accept?.split(",").join(", ")}</p>
         </Field>
       ) : (
-        <Field label={selectedAsset.referenceLabel || "모델 참조"} required>
+        <Field label={selectedAsset.referenceLabel || "모델 참조"} required mark={form.artifactReference.trim() ? FILL_WORDS.typed : null}>
           <Input
             value={form.artifactReference}
             onChange={(event) => m.setForm({ ...form, artifactReference: event.target.value })}
@@ -64,7 +64,7 @@ export function ModelFileView({ m }: { m: ModelView }) {
         </Field>
       )}
       {selectedAsset.dependencyLabel && (
-        <Field label={selectedAsset.dependencyLabel} required>
+        <Field label={selectedAsset.dependencyLabel} required mark={form.dependencyReference.trim() ? FILL_WORDS.typed : null}>
           <Input
             value={form.dependencyReference}
             onChange={(event) => m.setForm({ ...form, dependencyReference: event.target.value })}
@@ -126,7 +126,7 @@ export function PythonVersionView({ m }: { m: ModelView }) {
     )
   }
   return (
-    <Field label={FIELD_NAME.python}>
+    <Field label={FIELD_NAME.python} mark={m.pythonVersion ? FILL_WORDS.picked : null}>
       <Select value={m.pythonVersion} onValueChange={(value) => m.setPythonVersion((value as string) ?? "")}>
         <SelectTrigger data-reg-field="pyVer" className="h-10 w-full rounded-lg"><SelectValue placeholder={NOTE_TEXT.pythonPlaceholder}>{(v: string | null) => v || NOTE_TEXT.pythonPlaceholder}</SelectValue></SelectTrigger>
         <SelectContent>

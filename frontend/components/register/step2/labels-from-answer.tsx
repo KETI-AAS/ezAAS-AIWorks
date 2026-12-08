@@ -11,6 +11,7 @@ import { NOTE_TEXT } from "@/lib/register/question-text"
 export type AnswerLabels = {
   values: string
   reason: string | null
+  checking: boolean
   file: File | null
   setFile: (file: File | null) => void
   submitting: boolean
@@ -28,7 +29,7 @@ export function LabelsFromAnswer({ v }: { v: InferenceView }) {
         <div className="mt-1 flex flex-col gap-1.5" data-testid="labels-from-answer">
           <p className="text-xs text-muted-foreground">{NOTE_TEXT.labelsFromAnswerHelp}</p>
           <p className="text-xs font-medium">{FIELD_NAME.refAnswer}</p>
-          <AssetFileField testId="asset-file-labels" fieldKey="labelsAnswer" accept=".csv,.json" file={answer.file} onChange={answer.setFile} problem={answer.reason} disabled={answer.submitting} />
+          <AssetFileField testId="asset-file-labels" fieldKey="labelsAnswer" accept=".csv,.json" file={answer.file} onChange={answer.setFile} problem={answer.reason} checking={answer.checking} disabled={answer.submitting} />
         </div>
       )}
       {picker && !!answer.values && !differs && <SourceLine text={NOTE_TEXT.labelsFilled} testId="labels-filled" />}

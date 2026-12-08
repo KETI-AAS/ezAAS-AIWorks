@@ -310,3 +310,6 @@ export function answerLine(id: QuestionId, v: AnswerValues, list: readonly Field
       return dash
   }
 }
+
+/** 칸이 채워진 상태의 낱말(카드 0253). 「파일 확인됨」 은 고른 파일의 화면 점검이다 — 올리기 판정 「확인됨」 과 다르다. */
+export const FILL_WORDS = { checked: "파일 확인됨", picked: "선택됨", checking: "확인 중", error: "오류", typed: "입력됨" } as const
