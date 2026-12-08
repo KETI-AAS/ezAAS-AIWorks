@@ -145,7 +145,7 @@ def _screen_target(target: dict, fields: InferenceFields) -> dict:
 def with_dataset_screen_values(rows: DatasetRows, fields: InferenceFields | None) -> DatasetRows:
     """화면값을 데이터셋 행의 labeled._registry 에 둔다(엔진이 읽는 자리): problem(화면값) · problem_source · problem_aas(AAS 가
     고른 낱말 또는 null) · annotation.target 의 column_name · categories. Labeled 가 AAS 에 없으면 우리 키만으로 만든다.
-    task_type 은 고치지 않는다. 입력은 고치지 않고 복사한다."""
+    데이터셋 행의 task_type 도 같은 화면 A4 값으로 맞춘다(목록 배지와 엔진이 같은 값을 읽게 · 한 곳이 정본). 입력은 고치지 않고 복사한다."""
     if fields is None:
         return rows
     labeled = rows.labeled or {}
@@ -154,4 +154,4 @@ def with_dataset_screen_values(rows: DatasetRows, fields: InferenceFields | None
     new_note = {**note, "target": _screen_target(note.get("target") or {}, fields)}
     new_registry = {**registry, "problem": fields.problem, "problem_source": fields.problem_source,
                     "problem_aas": registry.get("problem"), "annotation": new_note}
-    return dataclasses.replace(rows, labeled={**labeled, "_registry": new_registry})
+    return dataclasses.replace(rows, task_type=fields.problem, labeled={**labeled, "_registry": new_registry})

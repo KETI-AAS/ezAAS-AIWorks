@@ -64,7 +64,7 @@ def test_머리글_셋이_오면_행에_파일_자리가_가고_화면값은_dat
     assert r.status_code == 201
     kw = spy.rows[0]
     assert kw["dataset_file"] == DatasetFileRef(41, "aas-datasets", KEY)
-    assert kw["columns"]["details"]["_registry"]["dataset_screen"] == {"detail_type": "표형", "task": "불량 탐지"}
+    assert kw["columns"]["details"]["_registry"]["dataset_screen"] == {"detail_type": "표형"}  # X-Dataset-Task 는 보내도 읽지 않는다
     assert "dataset_screen" not in str(kw["dataset"].metadata)  # 넣으면 판 다시 쓰기 판정이 바뀐다
 
 
@@ -96,13 +96,22 @@ def test_머리글이_없으면_지금과_같다_저장소를_보지_않고_파�
     assert kw["dataset_file"] is None and "dataset_screen" not in kw["columns"]["details"]["_registry"] and not store.stats
 
 
-@pytest.mark.parametrize("only", [("X-Dataset-Detail-Type", "표형", {"detail_type": "표형", "task": None}),
-                                  ("X-Dataset-Task", "분류", {"detail_type": None, "task": "분류"})])
-def test_세부_유형이나_적용_과제_하나만_있어도_dataset_screen_은_남고_파일_없이도_된다(reg, only):
+def test_세부_유형만_있어도_dataset_screen_은_남고_파일_없이도_된다(reg):
     c, spy, _ = reg()
-    assert c.post("/model-registrations", content=b"zip", headers={**HEADERS, only[0]: quote(only[1])}).status_code == 201
-    assert spy.rows[0]["columns"]["details"]["_registry"]["dataset_screen"] == only[2]
+    assert c.post("/model-registrations", content=b"zip", headers={**HEADERS, "X-Dataset-Detail-Type": quote("표형")}).status_code == 201
+    assert spy.rows[0]["columns"]["details"]["_registry"]["dataset_screen"] == {"detail_type": "표형"}
     assert spy.rows[0]["dataset_file"] is None
+
+
+def test_X_Dataset_Task_머리글은_보내도_읽지_않는다_실패도_저장도_없다(reg):
+    # 옛 화면이 아직 보내도 된다 — 데이터셋 적용 과제는 화면 A4 답(X-Inference-Fields.problem) 하나
+    c, spy, _ = reg()
+    assert c.post("/model-registrations", content=b"zip", headers={**HEADERS, "X-Dataset-Task": quote("분류")}).status_code == 201
+    assert "dataset_screen" not in spy.rows[0]["columns"]["details"]["_registry"] and "분류" not in str(spy.rows[0])
+    c, spy, _ = reg()
+    both = {**HEADERS, "X-Dataset-Task": quote("분류"), "X-Dataset-Detail-Type": quote("표형")}
+    assert c.post("/model-registrations", content=b"zip", headers=both).status_code == 201
+    assert spy.rows[0]["columns"]["details"]["_registry"]["dataset_screen"] == {"detail_type": "표형"}
 
 
 def test_지문_꼴이_틀리면_400_bad_request_이다(reg):

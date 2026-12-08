@@ -7,10 +7,9 @@ import { taskItems, visibilityOptions } from "@/components/register/step2/form-o
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { SOURCE_WORDS } from "@/lib/register/field-names"
-import { keywordsGap, summaryGap } from "@/lib/register/model-card"
 import { FIELD_TEXT, FILL_WORDS } from "@/lib/register/question-text"
-import { stdFieldOk, type StdField } from "@/lib/register/step2-fields"
+import { originWord, type PrefillOne } from "@/lib/register/prefill"
+import { limitGap, stdFieldOk, type StdField } from "@/lib/register/step2-fields"
 
 /** 고르기 칸의 보기 목록. detailType 은 데이터 카테고리에 따라 달라 화면이 넘긴다. */
 export type FieldOptions = { detailType: readonly string[] }
@@ -31,6 +30,7 @@ export function FieldView({
   options,
   keywords,
   below,
+  prefill,
 }: {
   def: StdField
   value: string
@@ -39,13 +39,15 @@ export function FieldView({
   keywords: { suggestions: string[]; onRegister: (keyword: string) => void }
   /** 칸 설명 아래에 붙는 것(예: 칸 값에 붙는 알림). */
   below?: React.ReactNode
+  /** 이미 가진 값으로 미리 채웠으면 그 값과 출처(lib/register/prefill) — 그대로면 출처 줄이 그 출처를 말한다. */
+  prefill?: PrefillOne
 }) {
   const text = FIELD_TEXT[def.id]
   if (!text) throw new Error(`칸 글이 없는 칸: ${def.id}`) // 목록 시험이 미리 잡는다
   const help = text.help ? <p className="text-xs text-muted-foreground">{text.help}</p> : null
-  // 이 칸들은 미리 채우지 않으므로 값이 있으면 사람이 적은 것이다. 공개 범위는 처음 값이 있어 붙이지 않는다
-  const origin = value.trim() && def.options !== "visibility" ? <SourceLine text={SOURCE_WORDS.typed} testId={`origin-${def.id}`} /> : null
-  const rule = def.limit && text.rule ? <FieldRule gap={def.limit === "summary" ? summaryGap(value) : keywordsGap(value)} rule={text.rule} /> : null
+  // 미리 채운 값 그대로면 그 출처, 아니면 사람이 적은 것이다. 공개 범위는 처음 값이 있어 붙이지 않는다
+  const origin = def.options !== "visibility" ? <SourceLine text={originWord(value, prefill)} testId={`origin-${def.id}`} /> : null
+  const rule = def.limit && text.rule ? <FieldRule gap={limitGap(def, value)} rule={text.rule} /> : null
 
   // 빈 칸에는 표시가 없다(선택 칸 포함)
   const mark = value.trim() && stdFieldOk(def, value) ? (def.kind === "select" ? FILL_WORDS.picked : FILL_WORDS.typed) : null
@@ -55,6 +57,7 @@ export function FieldView({
       <Field label={text.label} required={def.required} mark={mark}>
         <Input data-reg-field={def.id} value={value} onChange={(event) => onChange(event.target.value)} placeholder={text.placeholder} className="h-11 px-4" />
         {help}
+        {rule}
         {origin}
         {below}
       </Field>

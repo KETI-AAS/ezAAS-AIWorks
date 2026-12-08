@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import { CLASS_VALUES_REASON, INFERENCE_GAP_REASON, OUTPUT_NAMES_REASON } from "@/lib/aas/ai-submodel"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
-import { DATASET_FILE_REASON, datasetStepComplete, INITIAL_MODEL_ASSET_TYPE, NOT_HUB_REASON, registerGate, SAMPLE_REASON, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
+import { modelAssetOptions } from "@/components/register/step2/form-options"
+import { DATASET_FILE_REASON, datasetStepComplete, INITIAL_MODEL_ASSET_TYPE, isRegistrableAsset, NOT_HUB_REASON, registerGate, SAMPLE_REASON, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 
 const ok = { source: "hub" as const, hubKey: "501", assetType: "package", assetLabel: "모델 패키지", fileName: "m.zip", datasetFileName: "data.csv", title: "모델", task: "Classification", inference: { modality: "tabular", outputTarget: "label", outputNames: ["label"], problem: "classification", classValues: ["O", "P"] } }
 
@@ -88,6 +89,11 @@ describe("2 단계 두 칸의 처음 모양", () => {
   it("모델 자산 유형의 처음 값은 등록할 수 있는 유형이라 처음부터 「등록」 이 유형 때문에 막히지 않는다", () => {
     expect((ZIP_ASSET_TYPES as readonly string[]).includes(INITIAL_MODEL_ASSET_TYPE)).toBe(true)
     expect(registerGate({ ...ok, assetType: INITIAL_MODEL_ASSET_TYPE })).toEqual({ ok: true })
+  })
+
+  it("고르기 목록이 끄는 유형은 등록 문이 막는 유형과 같다(목록 여덟 중 셋만 켜짐)", () => {
+    expect(modelAssetOptions.filter((o) => isRegistrableAsset(o.value)).map((o) => o.value)).toEqual(["adapter", "graph", "package"])
+    for (const o of modelAssetOptions) expect(registerGate({ ...ok, assetType: o.value }).ok, o.value).toBe(isRegistrableAsset(o.value))
   })
 
   const filled = { title: "제목", detailType: "공정 데이터", task: "Classification", visibility: "공개", summary: "개요", keywords: "e2e" }

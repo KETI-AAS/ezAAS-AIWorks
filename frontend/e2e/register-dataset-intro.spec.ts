@@ -49,7 +49,7 @@ async function toStep2(page: Page, datasetElements: object[]): Promise<Seen> {
 }
 
 const MODEL = { modelFile: { name: "model.zip", mimeType: "application/zip" } }
-const TITLE = "데이터셋 제목을 입력해 주세요"
+const TITLE = "데이터셋 이름을 입력해 주세요"
 const SUMMARY = "데이터셋의 내용과 활용 목적을 설명해 주세요"
 
 async function fillIntro(page: Page) {
@@ -68,7 +68,7 @@ async function register(page: Page, seen: Seen) {
   return { headers: kept, card: seen.card[0].postDataJSON() as Record<string, unknown> }
 }
 
-test("이름 있는 AAS: 제목 · 태스크를 묻지 않고, 공개 범위 처음 값은 비공개, 요청에 제목 없음 · 데이터셋 태스크 = 모델 태스크(문제 유형에서 계산)", async ({ page }) => {
+test("이름 있는 AAS: 제목 · 태스크를 묻지 않고, 공개 범위 처음 값은 비공개, 요청에 제목 없음 · 데이터셋 태스크 머리글 없음(서비스가 문제 유형으로 적음)", async ({ page }) => {
   const seen = await toStep2(page, [prop("Name", "검증 데이터 이름")])
   await fillStep2(page, { ...MODEL, stopAt: "D4" })
   await expectOpen(page, "D4")
@@ -96,8 +96,8 @@ test("이름 있는 AAS: 제목 · 태스크를 묻지 않고, 공개 범위 처
   const sent = await register(page, seen)
   console.log("SENT named " + JSON.stringify(sent))
   expect(sent.headers).not.toHaveProperty("x-dataset-title")
-  expect(sent.headers["x-dataset-task"]).toBeTruthy()
-  expect(sent.headers["x-dataset-task"]).toBe(sent.headers["x-task-type"])
+  expect(sent.headers).not.toHaveProperty("x-dataset-task") // 데이터셋 태스크는 서비스가 A4 로 적는다(0256 감사 10)
+  expect(sent.headers["x-task-type"]).toBeTruthy()
   expect(sent.headers["x-visibility"]).toBe("private")
   expect(sent.card).toEqual({ summary: "검증 개요", keywords: ["검증어"], visibility: "private" })
 })
@@ -112,10 +112,20 @@ for (const [label, elements] of [
     await fillStep2(page, { ...MODEL, stopAt: "D4" })
     await expectOpen(page, "D4")
     await expect(page.getByPlaceholder(TITLE)).toBeVisible()
+    // 이름 칸은 데이터셋 파일 이름(data.csv → data)으로 미리 차 있고 출처를 말한다(0256 감사 11)
+    await expect(page.getByPlaceholder(TITLE)).toHaveValue("data")
+    await expect(page.getByTestId("origin-dsTitle")).toHaveText("데이터셋 파일 이름에서")
     await fillIntro(page)
-    await expect(nextButton(page)).toBeDisabled() // 제목이 비면 못 간다
+    await expect(nextButton(page)).toBeEnabled()
+    await page.getByPlaceholder(TITLE).fill("")
+    await expect(nextButton(page)).toBeDisabled() // 이름이 비면 못 간다
+    // 물음 제목을 이름으로 적으면 못 간다(3100 데이터셋 13 의 이름이 「데이터셋 소개」 로 저장된 꼴)
+    await page.getByPlaceholder(TITLE).fill("데이터셋 소개")
+    await expect(nextButton(page)).toBeDisabled()
+    await expect(page.getByRole("alert").filter({ hasText: "칸 이름이라 데이터셋 이름으로 쓸 수 없습니다" })).toBeVisible()
     await page.getByPlaceholder(TITLE).fill("사람이 적은 제목")
     await expect(nextButton(page)).toBeEnabled()
+    await expect(page.getByTestId("origin-dsTitle")).toHaveText("직접 입력")
     if (label === "Name 없음") await page.screenshot({ path: `${SHOTS}/0242-이름없음-D4.png`, fullPage: true })
     await nextButton(page).click()
     await expectOpen(page, "P1")
@@ -124,7 +134,7 @@ for (const [label, elements] of [
     const sent = await register(page, seen)
     console.log(`SENT unnamed(${label}) ` + JSON.stringify(sent))
     expect(sent.headers["x-dataset-title"]).toBe("사람이 적은 제목")
-    expect(sent.headers["x-dataset-task"]).toBe(sent.headers["x-task-type"])
+    expect(sent.headers).not.toHaveProperty("x-dataset-task")
     expect(sent.headers["x-visibility"]).toBe("private")
   })
 }

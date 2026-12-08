@@ -3,6 +3,7 @@
 import { modalityWord, problemWord } from "@/lib/register/code-words"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import { parseOutputNames } from "@/lib/register/inference-fields"
+import { DATASET_NAME_RULE } from "@/lib/register/prefill"
 import type { GroupBand, GroupId, ModelPath, QuestionId } from "@/lib/register/question-flow"
 import { FIELDS, type FieldDef, type FieldId } from "@/lib/register/step2-fields"
 
@@ -94,8 +95,9 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
     help: "계약서의 대조 재료입니다. 서버에 보관되어 공개 때 모델과 함께 내려받고, 다음 물음에서 AAS · 모델과 맞춰 봅니다. 파일 형식은 가리지 않습니다.",
   },
   D2: {
-    title: "데이터 모달리티 (Modality)",
-    help: "카테고리는 AAS 파일 형식에서 읽어 잠깁니다. 세부 유형은 데이터의 구체적인 성격이며 등록 때 서버에 저장됩니다.",
+    // 입력 모달리티(A2)와 같은 이름이라 두 번 묻는 것처럼 보이던 것(0256 감사 14) — 이 물음은 데이터셋의 종류다
+    title: "데이터셋 종류 (Category)",
+    help: "카테고리는 올린 데이터셋 파일의 형식에서 정해집니다(모르는 형식이면 AAS 파일 형식 칸). 세부 유형은 데이터의 구체적인 성격이며 등록 때 서버에 저장됩니다.",
   },
   P1: {
     title: "AI 페어 공개 범위 (Visibility)",
@@ -182,7 +184,8 @@ export const FIELD_TEXT: Partial<Record<FieldId, FieldText>> = {
   summary: { label: FIELD_NAME.summary, placeholder: "모델의 목적과 활용 방식을 설명해 주세요", rule: "500자까지 저장합니다 — 모델 상세에 그대로 보입니다." },
   keywords: { label: FIELD_NAME.keywords, help: "입력하거나 기존 키워드를 눌러 모델에 추가해 주세요.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
   dsDetailType: { label: FIELD_NAME.datasetDetailType, placeholder: "세부 유형 선택", help: "카테고리에 맞는 데이터의 구체적인 성격을 선택해 주세요." },
-  dsTitle: { label: FIELD_NAME.title, placeholder: "데이터셋 제목을 입력해 주세요", help: "AAS 에 데이터셋 이름이 없을 때만 이 제목이 새 데이터셋의 이름이 됩니다." },
+  // 칸 이름이 물음 제목(데이터셋 소개)과 헷갈려 그 글이 이름으로 저장되던 것(0256 감사 11): 「데이터셋 이름」 · 파일 이름으로 미리 채움 · 칸 글과 같은 값은 막음
+  dsTitle: { label: FIELD_NAME.datasetName, placeholder: "데이터셋 이름을 입력해 주세요", help: "AAS 에 데이터셋 이름이 없어 이 이름이 새 데이터셋의 이름이 됩니다 — 처음 값은 데이터셋 파일 이름입니다.", rule: DATASET_NAME_RULE },
   dsSummary: {
     label: FIELD_NAME.summary,
     placeholder: "데이터셋의 내용과 활용 목적을 설명해 주세요",
@@ -199,6 +202,10 @@ export const NOTE_TEXT = {
   aasTreeHelp: "1단계와 같은 트리입니다. 읽기만 합니다.",
   assetTypeSummary: FIELD_NAME.assetType,
   assetTypeHelp: "기본은 모델 패키지입니다. .zip 으로 올리는 패키지 · 어댑터 · 실행 그래프만 등록할 수 있습니다.",
+  // 등록 못 하는 유형은 목록에 남기되 꺼 두고 이 글을 붙인다(3 단계에서야 막히던 것 — 0256 감사 15)
+  assetTypeNotYet: "아직 등록 못 함",
+  // 기준 답 열 ↔ 출력 이름이 다를 때 한 번 눌러 바꾸는 단추(0256 감사 6)
+  applyAnswerOutputs: "출력 이름을 기준 답 열로 바꾸기",
   classHint: "이 데이터셋의 클래스 이름",
   pythonMissing: "AAS 에 파이썬 버전이 없습니다 — 모델을 만든 버전을 골라 주세요. 고르기 전에는 다음으로 갈 수 없습니다",
   pythonPlaceholder: "파이썬 버전 선택",

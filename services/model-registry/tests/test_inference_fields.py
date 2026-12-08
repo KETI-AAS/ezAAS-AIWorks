@@ -1,5 +1,6 @@
 # 추론 화면값 셋(X-Inference-Fields)의 검사 · 저장 꼴 · 출력 대상 → annotation 타깃. 순수 함수만 본다(HTTP · DB 는 test_register.py).
 import copy
+import dataclasses
 import json
 from urllib.parse import quote
 
@@ -165,6 +166,16 @@ def test_화면_문제_종류가_AAS가_고른_낱말을_덮고_원래_낱말은
     assert "categories" not in out["annotation"]["target"]  # 회귀는 클래스를 쓰지 않는다
     none_pick = _registry(with_dataset_screen_values(_rows({"_registry": {}}), _fields()))
     assert none_pick["problem_aas"] is None and none_pick["problem"] == "classification"
+
+
+def test_데이터셋_task_type_은_화면_A4_값을_따르고_AAS_낱말과_달라도_덮는다():
+    for aas_pick, screen in (("classification", "regression"), ("regression", "classification"), (None, "regression")):
+        rows = _rows({"_registry": {"problem": aas_pick}} if aas_pick else {"_registry": {}})
+        out = with_dataset_screen_values(dataclasses.replace(rows, task_type=aas_pick or "unknown", problem=aas_pick), _fields(problem=screen))
+        assert out.task_type == screen == _registry(out)["problem"]
+        assert out.problem == aas_pick  # AAS 가 고른 낱말은 problem_aas 에 남고 행의 problem 은 그대로
+    unknown = dataclasses.replace(_rows(None), task_type="unknown")
+    assert with_dataset_screen_values(unknown, None).task_type == "unknown"  # 화면값이 없으면 지금과 같다
 
 
 def test_Labeled가_AAS에_없으면_우리_키만으로_만든다():

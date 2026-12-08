@@ -589,7 +589,7 @@ def test_추론_머리글이_틀리면_400이고_값을_싣지_않으며_어댑�
     assert spy.untouched()
 
 
-def test_AAS에_Labeled가_없어도_화면값으로_만들어_행에_가고_task_type은_그대로다(api, tmp_path):
+def test_AAS에_Labeled가_없어도_화면값으로_만들어_행에_가고_task_type은_화면_A4_값이다(api, tmp_path):
     build, _ = api
     plain, spy = Spy(_make_aasx(tmp_path)), Spy(_make_aasx(tmp_path))
     build(plain).post("/model-registrations", content=b"z", headers=HEADERS)
@@ -599,7 +599,8 @@ def test_AAS에_Labeled가_없어도_화면값으로_만들어_행에_가고_tas
     rows = spy.rows[0]["dataset"]
     assert rows.labeled == {"_registry": {"problem": "regression", "problem_source": "screen", "problem_aas": None,
                                           "annotation": {"target": {"column_name": "y", "source": "screen"}}}}
-    assert rows.task_type == plain.rows[0]["dataset"].task_type
+    assert plain.rows[0]["dataset"].task_type != "regression"  # 화면값이 없으면 AAS 가 준 대로
+    assert rows.task_type == "regression" == rows.labeled["_registry"]["problem"]  # 목록 배지(task_type)와 엔진(_registry.problem)이 한 값
     assert spy.rows[0]["columns"]["details"]["_registry"]["class_values"] == {"value": [], "source": "aas"}
 
 

@@ -23,7 +23,9 @@ def test_진짜_이름이면_있는_것(name):
 
 
 def test_이름이_있으면_AAS_그대로_없으면_2단계_제목():
-    rows, _ = extract({"submodels": [_ai4i()]})
+    sm = _ai4i()
+    sm["submodelElements"].append({"modelType": "Property", "idShort": "Name", "valueType": "xs:string", "value": "AI4I"})  # 맨 위 Name
+    rows, _ = extract({"submodels": [sm]})
     assert rows.name == "AI4I"
     assert with_screen_title(rows, "화면 제목") is rows  # AAS 값이 있으면 그대로
     null = dataclasses.replace(rows, name="Null")

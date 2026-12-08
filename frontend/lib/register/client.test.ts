@@ -127,13 +127,13 @@ describe("학습 데이터셋 파일 올리기 · 등록 머리글 셋(0221)", (
     expect(await uploadDataset(new File(["x"], "d.csv"))).toEqual({ ok: false, error: { status: 413, code: "dataset.too_large", message: "너무 크다" } })
   })
 
-  it("registerModel: 지문은 그대로 · 세부 유형 · 태스크는 퍼센트 인코딩 · 없으면 머리글 셋이 모두 없다(파일 이름은 싣지 않는다)", async () => {
+  it("registerModel: 지문은 그대로 · 세부 유형은 퍼센트 인코딩 · 데이터셋 태스크는 싣지 않음(0256) · 없으면 머리글이 모두 없다(파일 이름은 싣지 않는다)", async () => {
     const calls = stubFetch()
-    await registerModel({ ...rest, hubInstanceKey: "501", datasetSha256: "cd".repeat(32), slots: { datasetDetailType: "시계열 표", datasetTask: " 이상 탐지 " } })
+    await registerModel({ ...rest, hubInstanceKey: "501", datasetSha256: "cd".repeat(32), slots: { datasetDetailType: "시계열 표" } })
     const h = calls[0].headers
     expect(h["X-Dataset-Sha256"]).toBe("cd".repeat(32))
     expect(decodeURIComponent(h["X-Dataset-Detail-Type"])).toBe("시계열 표")
-    expect(decodeURIComponent(h["X-Dataset-Task"])).toBe("이상 탐지")
+    expect(h).not.toHaveProperty("X-Dataset-Task")
     expect(h["X-Dataset-Detail-Type"]).toMatch(/^[ -~]+$/)
     expect(h).not.toHaveProperty("X-Dataset-File-Name")
     await registerModel({ ...rest, hubInstanceKey: "501" })

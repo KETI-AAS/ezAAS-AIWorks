@@ -249,7 +249,7 @@ test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 ·
   expect(uploads).toEqual([{ fileName: "data.csv", bytes: "a,b\n1,2\n".length }])
   expect(h["x-dataset-sha256"]).toBe(DATASET_SHA)
   expect(decodeURIComponent(h["x-dataset-detail-type"])).toBeTruthy()
-  expect(decodeURIComponent(h["x-dataset-task"])).toBe("binary_classification")
+  expect(h).not.toHaveProperty("x-dataset-task") // 서비스가 A4 로 적는다(0256 감사 10)
 
   // 진짜 결과 부품이 보인다(올리기 준비 호출 실패는 응답에 적힌 그대로)
   await expect(page.getByTestId("registration-result")).toContainText("등록했습니다")
@@ -285,6 +285,14 @@ test("(가짜 응답) 옛 흐름: 데이터셋 파일은 필수라 고르기 전
   await expectOpen(page, "M1")
   await page.getByTestId("asset-type-details").locator("summary").click()
   await expect(page.getByTestId("asset-type-details").getByRole("combobox")).toContainText("모델 패키지")
+  // 등록 못 하는 다섯 유형은 목록에 남되 꺼져 있다(0256 감사 15 — 3 단계에서야 막히던 것)
+  await page.getByTestId("asset-type-details").getByRole("combobox").click()
+  for (const off of ["weights", "checkpoint", "runtime", "container", "external"]) {
+    await expect(page.getByTestId(`asset-type-${off}`)).toHaveAttribute("data-disabled", /.*/)
+    await expect(page.getByTestId(`asset-type-${off}`)).toContainText("아직 등록 못 함")
+  }
+  for (const on of ["package", "adapter", "graph"]) await expect(page.getByTestId(`asset-type-${on}`)).not.toHaveAttribute("data-disabled", /.*/)
+  await page.keyboard.press("Escape")
   await page.getByTestId("asset-type-details").locator("summary").click()
   await fillSteps(page, { from: "M1", stopAt: "D1", modelFile: { name: "model.zip", mimeType: "application/zip" } })
   await expectOpen(page, "D1")
@@ -294,14 +302,21 @@ test("(가짜 응답) 옛 흐름: 데이터셋 파일은 필수라 고르기 전
   await expect(nextButton(page)).toBeEnabled()
 })
 
-test("(가짜 응답) 옛 흐름: .zip 을 못 받는 유형(가중치)은 등록 단추가 꺼지고 까닭을 말한다", async ({ page }) => {
+test("(가짜 응답) 옛 흐름: .zip 을 못 받는 유형(가중치)은 고를 수 없다 — 3 단계에서야 막히던 것을 고르는 자리에서 막는다(0256 감사 15 · 등록 문의 까닭 글은 old-flow.test 가 본다)", async ({ page }) => {
   await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await fillSteps(page, { assetLabel: "가중치", modelFile: { name: "model.pt", mimeType: "application/octet-stream" } })
-
-  await expect(page.getByTestId("register-final")).toBeDisabled()
-  await expect(page.getByTestId("register-final-reason")).toContainText("가중치")
-  await expect(page.getByTestId("register-final-reason")).toContainText(".zip")
+  await answerA1(page)
+  await answerInference(page)
+  await expectOpen(page, "M1")
+  await page.getByTestId("asset-type-details").locator("summary").click()
+  const select = page.getByTestId("asset-type-details").getByRole("combobox")
+  await select.click()
+  const weights = page.getByRole("option", { name: /가중치/ })
+  await expect(weights).toHaveAttribute("aria-disabled", "true")
+  await expect(weights).toContainText("아직 등록 못 함")
+  await weights.click({ force: true })
+  await page.keyboard.press("Escape")
+  await expect(select).toContainText("모델 패키지") // 눌러도 바뀌지 않는다
 })
 
 test("(가짜 응답) 옛 흐름: 추론 칸이 비어 있으면 그 물음에서 다음이 꺼지고 까닭이 보인다(3 단계까지 못 간다)", async ({ page }) => {
@@ -392,7 +407,7 @@ test("(가짜 응답) 옛 흐름: 제목 물음에는 태스크 칸이 없고, �
 
   const h = seen[0].headers
   expect(decodeURIComponent(h["x-task-type"])).toBe("binary_classification")
-  expect(decodeURIComponent(h["x-dataset-task"])).toBe("binary_classification")
+  expect(h).not.toHaveProperty("x-dataset-task") // 서비스가 A4 로 적는다(0256 감사 10)
 })
 
 test("(가짜 응답) 옛 흐름: 문제 유형을 회귀로 고치면(고치기) 3 단계 요약 · 요청 모두 회귀가 되고 묵은 태스크가 남지 않는다", async ({ page }) => {
@@ -412,7 +427,7 @@ test("(가짜 응답) 옛 흐름: 문제 유형을 회귀로 고치면(고치기
 
   const h = seen[0].headers
   expect(decodeURIComponent(h["x-task-type"])).toBe("regression")
-  expect(decodeURIComponent(h["x-dataset-task"])).toBe("regression")
+  expect(h).not.toHaveProperty("x-dataset-task") // 서비스가 A4 로 적는다(0256 감사 10)
 })
 
 test("(가짜 응답) 옛 흐름: 분류는 라벨을 두 개 이상 적어야 다음으로 간다(하나면 까닭 한 줄)", async ({ page }) => {

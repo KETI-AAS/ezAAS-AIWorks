@@ -107,7 +107,7 @@ test("2 단계의 제목 · 공개 범위 · 개요 칸 곁에 뜻 한 줄이 �
   await page.getByRole("button", { name: "이전", exact: true }).click()
   await expect(page.getByText("비공개면 파일은 등록한 사람만 내려받습니다")).toBeVisible()
   await page.getByRole("button", { name: "이전", exact: true }).click()
-  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
+  for (const line of ["이 이름이 새 데이터셋의 이름이 됩니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
   await reopen(page, "M4")
   await expect(page.getByText("모델 상세에 그대로 보입니다").first()).toBeVisible()
   await expect(page.locator('[data-reg-field="license"]')).toHaveCount(0) // 공개 범위는 맨 끝에 한 번만
@@ -122,7 +122,7 @@ test("모델 상세: 고르기 전에 등록한 모델은 세 줄 없이 지금�
 })
 
 // 등록 요청이 데이터셋 글 때문에 바뀌지 않았음을 맞대는 이름표. 지금까지(0200)의 머리글 그대로다 — X-Dataset-Summary 같은 이름은 없다.
-const REGISTER_HEADER_NAMES = ["content-type", "x-dataset-detail-type", "x-dataset-sha256", "x-dataset-task", "x-dataset-title", "x-file-name", "x-hub-instance-key", "x-inference-fields", "x-model-keywords", "x-model-name", "x-model-summary", "x-python-version", "x-task-type", "x-visibility"]
+const REGISTER_HEADER_NAMES = ["content-type", "x-dataset-detail-type", "x-dataset-sha256", "x-dataset-title", "x-file-name", "x-hub-instance-key", "x-inference-fields", "x-model-keywords", "x-model-name", "x-model-summary", "x-python-version", "x-task-type", "x-visibility"]
 
 test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대로 · 따로 저장 · 못 남기면 다시 저장 · 상세에 그대로 보인다", async ({ page }) => {
   let registerReq: { names: string[]; body: string; visibility?: string } | null = null

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { BundleMaterials } from "@/hooks/use-bundle-materials"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
+import { isRegistrableAsset } from "@/lib/register/old-flow"
 import type { ModelPath } from "@/lib/register/question-flow"
 import { FILL_WORDS, NOTE_TEXT } from "@/lib/register/question-text"
 
@@ -32,6 +33,9 @@ export type ModelView = {
   setPythonVersion: (value: string) => void
   knownKeywords: string[]
   onRegisterKeyword: (keyword: string) => void
+  /** AAS 묶음에서 적은 출력 이름 · 바꾸기 — 기준 답 물음이 기준 답 열과 맞대어 다르면 한 번 눌러 바꾼다(0256 감사 6) */
+  outputNames: string[]
+  setOutputNames: (names: string[]) => void
 }
 
 export function ModelFileView({ m }: { m: ModelView }) {
@@ -98,11 +102,15 @@ export function AssetTypeView({ m }: { m: ModelView }) {
             <SelectValue>{(v: string | null) => modelAssetOptions.find((o) => o.value === v)?.label ?? ""}</SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {modelAssetOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label} · {option.examples}
-              </SelectItem>
-            ))}
+            {modelAssetOptions.map((option) => {
+              const off = !isRegistrableAsset(option.value)
+              return (
+                <SelectItem key={option.value} value={option.value} disabled={off} data-testid={`asset-type-${option.value}`}>
+                  {option.label} · {option.examples}
+                  {off && <span className="text-xs text-muted-foreground"> — {NOTE_TEXT.assetTypeNotYet}</span>}
+                </SelectItem>
+              )
+            })}
           </SelectContent>
         </Select>
         <div className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3">

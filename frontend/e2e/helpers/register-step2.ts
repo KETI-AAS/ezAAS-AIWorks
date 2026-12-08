@@ -223,7 +223,7 @@ export async function answerDatasetIntro(page: Page, o: { title?: string } = {})
   await expectOpen(page, "D4")
   // 제목 칸은 AAS 에 데이터셋 이름이 없을 때만 있다(0242) — 칸이 그려진 뒤에 있는지 본다
   await expect(page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요")).toBeVisible()
-  const title = page.getByPlaceholder("데이터셋 제목을 입력해 주세요")
+  const title = page.getByPlaceholder("데이터셋 이름을 입력해 주세요")
   if (await title.count()) await title.fill(o.title ?? "e2e 데이터셋")
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
   await addKeyword(page)

@@ -27,6 +27,7 @@ import {
   type Ready,
 } from "@/lib/register/question-flow"
 import type { FieldDef } from "@/lib/register/step2-fields"
+import type { Prefill } from "@/lib/register/prefill"
 import { answerLine, BUTTON_TEXT, questionName, questionText, STEP2_HEAD, type AnswerValues, type QuestionState } from "@/lib/register/question-text"
 
 export type Step2BodyProps = {
@@ -44,6 +45,8 @@ export type Step2BodyProps = {
   inference: InferenceView
   model: ModelView
   dataset: DatasetView
+  /** 이미 가진 값으로 미리 채운 글 칸(출처 줄) */
+  prefill: Prefill
   /** 첫 물음의 「이전」: 1 단계로. */
   onLeaveFirst: () => void
   /** 끝 물음의 「입력 내용 검토」: 3 단계로. */
@@ -100,7 +103,7 @@ export function Step2Body(p: Step2BodyProps) {
         ))}
       </div>
 
-      <QuestionFields id={current as Shown} views={{ aas: p.aas, inference: p.inference, model: p.model, dataset: p.dataset }} nav={nav} list={p.fields} text={questionText(current as Shown, p.state)} />
+      <QuestionFields id={current as Shown} views={{ aas: p.aas, inference: p.inference, model: p.model, dataset: p.dataset, prefill: p.prefill }} nav={nav} list={p.fields} text={questionText(current as Shown, p.state)} />
     </div>
   )
 }
