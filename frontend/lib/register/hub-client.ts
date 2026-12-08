@@ -45,6 +45,8 @@ export type HubEnvironment = {
   environment_omitted?: "too_large"
   /** 서브모델을 어디서 모았나: 인스턴스 행의 칸 · 그 칸이 비어 서브모델 표로 채움. */
   submodels_source?: "instance" | "submodel_table"
+  /** 등록이 Hub 에서 첨부를 받아 담는 설정(hub)인지 · 서버2 사본만 쓰는지(mirror)(0258). 옛 응답에는 없다. */
+  aasx_source?: "hub" | "mirror"
 }
 
 const bad = (what: string): RegResult<never> => ({

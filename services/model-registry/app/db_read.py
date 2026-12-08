@@ -40,6 +40,7 @@ def _source_fields(registry: Any) -> dict[str, Any]:
     hub_attachments 는 셈(정수)과 까닭 낱말만 다시 만들어 낸다 — 행에 다른 것이 있어도 내보내지 않는다."""
     reg = registry if isinstance(registry, dict) else {}
     source, digest, hub = reg.get("aasx_source"), reg.get("aasx_sha256"), reg.get("hub_attachments")
+    names = reg.get("hub_attachment_names")
     if isinstance(hub, dict) and all(type(hub.get(k)) is int for k in ("packed", "unmatched")):
         reasons = hub.get("unmatched_reasons")
         reasons = {k: v for k, v in reasons.items() if isinstance(k, str) and type(v) is int} if isinstance(reasons, dict) else {}
@@ -50,6 +51,8 @@ def _source_fields(registry: Any) -> dict[str, Any]:
         "aasx_source": source if isinstance(source, str) else None,
         "aasx_sha256": digest if isinstance(digest, str) else None,
         "hub_attachments": hub,
+        # 담은 첨부의 파일 이름(0258) — 글만, 옛 행은 None
+        "hub_attachment_names": _names(names) if isinstance(names, list) else None,
     }
 
 

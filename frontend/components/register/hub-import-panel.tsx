@@ -17,7 +17,7 @@ const PAGE = 20
 
 type ListState = { status: "loading" } | { status: "error"; error: RegError } | { status: "ok"; data: HubList }
 
-export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvironment) => void }) {
+export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvironment, aasxSource: "hub" | "mirror" | null) => void }) {
   const [text, setText] = useState("")
   const [q, setQ] = useState("")
   const [withDeleted, setWithDeleted] = useState(false)
@@ -59,7 +59,8 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
     if (!r.data.environment) {
       return setImportError({ key: item.instance_key, message: "AAS 구조가 너무 커서 가져오지 않았습니다." })
     }
-    onImport(item, r.data.environment)
+    const s = r.data.aasx_source
+    onImport(item, r.data.environment, s === "hub" || s === "mirror" ? s : null)
   }
 
   const data = list.status === "ok" ? list.data : null

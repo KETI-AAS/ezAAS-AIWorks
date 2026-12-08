@@ -26,6 +26,7 @@ export function registeredFromRow(row: RegistrationRow, lookup: PrepareLookup): 
     ...(row.aasx_source ? { aasx_source: row.aasx_source } : {}),
     ...(row.aasx_sha256 ? { aasx_sha256: row.aasx_sha256 } : {}),
     ...(row.hub_attachments ? { hub_attachments: row.hub_attachments } : {}),
+    ...(row.hub_attachment_names ? { hub_attachment_names: row.hub_attachment_names } : {}),
     ...(row.training_dataset !== undefined ? { training_dataset: row.training_dataset } : {}),
     from_row: true,
     dataset: {

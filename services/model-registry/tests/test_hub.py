@@ -1,5 +1,6 @@
 # 가짜로 본 것 · 못 보는 것: 가짜 Deps 로 경로의 상태 · 오류 꼴 · 값 묶기만 본다. 진짜 hub_ 표 SQL(찾기 · 지워진 것 숨김 · 쪽 나누기)은 pg 표시 시험(tests/integration/test_hub_db.py)이 본다.
 import contextlib
+import dataclasses
 from datetime import datetime, timezone
 
 import psycopg
@@ -142,6 +143,9 @@ def test_행위자_머리글이_없으면_목록도_구조도_400이다(client):
 def test_구조_경로가_있는_것은_묶어_주고_없는_것은_404이고_키가_이상하면_400이다(client):
     ok = client.get("/hub-instances/9/environment", headers=H)
     assert ok.status_code == 200 and ok.json()["environment"]["assetAdministrationShells"] == [{"id": "s"}]
+    assert ok.json()["aasx_source"] == "mirror"  # 0258: 1단계 안내 글이 고르는 설정(기본 mirror)
+    main._state["settings"] = dataclasses.replace(main._state["settings"], hub_aasx_source="hub")
+    assert client.get("/hub-instances/9/environment", headers=H).json()["aasx_source"] == "hub"
     miss = client.get("/hub-instances/10/environment", headers=H)
     assert miss.status_code == 404 and miss.json()["error"]["code"] == "registration.hub_instance_not_found"
     for bad in ("0", "abc", "-3", "99999999999999999999"):

@@ -37,6 +37,7 @@ import { classNames, classValuesPrefill, dataCategoryFromFileType, inferenceFiel
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { Step2Body } from "@/components/register/step2/step2-body"
 import { useDatasetSummary } from "@/lib/register/use-dataset-summary"
+import { hubNoticeText } from "@/lib/register/aasx-source"
 import { defaultKeywordSuggestions, detailTypesByCategory, modelAssetOptions, type DatasetForm, type ModelForm } from "@/components/register/step2/form-options"
 import { modalityWord, problemWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
@@ -162,6 +163,7 @@ export function RegisterWorkflow() {
   const [knownKeywords, setKnownKeywords] = useState(defaultKeywordSuggestions)
   // 진짜 등록 길: 허브 인스턴스 키 · 파이썬 판 · 등록 결과
   const [hubUploader, setHubUploader] = useState<string | null>(null) // 고른 인스턴스를 Hub 에 올린 사람의 로그인
+  const [hubAasxSource, setHubAasxSource] = useState<"hub" | "mirror" | null>(null) // 등록이 Hub 첨부를 담는 설정인가(0258)
   const [hubKey, setHubKey] = useState<string | null>(null) // 허브 목록에서 고른 인스턴스 키 — 등록하면 서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다
   const [pyVer, setPyVer] = useState("")
   const [inferForm, setInferForm] = useState<InferenceForm>(EMPTY_INFERENCE_FORM) // 추론 세 칸: AAS 에서 미리 채운 값에서 시작해 사용자가 바꾼다
@@ -328,11 +330,12 @@ export function RegisterWorkflow() {
   }
 
   /** 진짜 허브 인스턴스: 등록 서비스가 서버2 에 동기화된 Hub 자료에서 묶어 준 구조를 옛 트리 · 옛 추출로 그대로 넘긴다. */
-  function handleHubImport(item: HubItem, env: AasEnvironment) {
+  function handleHubImport(item: HubItem, env: AasEnvironment, aasxSource: "hub" | "mirror" | null) {
     const size = new Blob([JSON.stringify(env)]).size
     loadEnv(`${item.name} (AAS 허브 ${item.instance_key})`, size, env, "hub")
     setHubKey(String(item.instance_key))
     setHubUploader(item.uploader_login ?? null)
+    setHubAasxSource(aasxSource)
   }
 
   function clearUpload() {
@@ -634,7 +637,7 @@ export function RegisterWorkflow() {
                 <AlertCircle />
                 <AlertTitle>AAS 허브에서 고른 AAS 로 등록합니다</AlertTitle>
                 <AlertDescription>
-                  AAS 허브의 최신 사본으로 등록용 파일을 만듭니다. 파일을 올릴 필요는 없고, AAS 에 딸린 첨부 파일 내용은 가져오지 않습니다.
+                  {hubNoticeText(hubAasxSource)}
                 </AlertDescription>
               </Alert>
             )}

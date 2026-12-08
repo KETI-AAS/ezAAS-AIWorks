@@ -505,7 +505,9 @@ async def get_hub_instance_environment(instance_key: str, request: Request, incl
     cols = await run_in_threadpool(deps.hub_environment_columns, int(instance_key), include_deleted=include_deleted == "true")
     if cols is None:
         raise RegistrationError(404, "registration.hub_instance_not_found", "허브 인스턴스가 없다")
-    return hub_view.environment_body(int(instance_key), cols, get_settings().aasx_max_bytes)
+    s = get_settings()
+    # aasx_source(0258): 등록이 Hub 에서 첨부를 받아 담는 설정(hub)인지 · 서버2 사본만 쓰는지(mirror) — 1단계 안내 글이 고른다
+    return {**hub_view.environment_body(int(instance_key), cols, s.aasx_max_bytes), "aasx_source": s.hub_aasx_source}
 
 
 _CATALOG_LIMIT_MAX = 200
