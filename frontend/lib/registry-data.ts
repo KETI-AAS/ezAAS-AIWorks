@@ -1,5 +1,6 @@
 // Central mock data for the AI Model Registry platform.
 // All pages read from here so relationships (traceability) stay consistent.
+import type { CatalogAncestry } from "@/lib/registry/catalog-types"
 
 export type Framework = "PyTorch" | "TensorFlow" | "ONNX" | "TensorRT"
 
@@ -105,6 +106,8 @@ export interface Model {
   answersNotCompared?: boolean
   // 최신순 정렬에 쓰는 시각(밀리초 · 마지막 버전이 생긴 때). 진짜 줄만 있고 예시 줄은 없다(날짜 칸으로 정렬)
   sortTime?: number
+  // 이 줄이 가리키는 버전의 바탕 모델 계보(0259). 진짜 줄만 있고 예시 줄은 없다
+  ancestry?: CatalogAncestry
   datasetId: string
   description: string
   input: string

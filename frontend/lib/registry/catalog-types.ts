@@ -35,6 +35,19 @@ export type CatalogModel = {
   serving: { readiness_state: string; modality: string | null; problem_type: string | null; answer_check?: string } | null
   // 처음 등록한 판의 details._registry.overrides — 엔진이 어긋남을 찾은 칸을 사람이 고친 값(0152). 파서가 없으면 빈 사전으로 채운다.
   overrides?: Record<string, unknown>
+  // 판마다 바탕 모델 계보(0259). 옛 응답에는 없다 — 파서가 빈 목록으로 채운다.
+  ancestry?: CatalogAncestry[]
+}
+// 판 하나의 계보 한 줄(0259 · 서비스 catalog_view.ancestry_item). generation 1 은 뿌리(등록한 판 · 처음부터 학습한 판).
+// model_name 이 null 이면 그 모델이 지워진 것. broken 이면 위 기록이 끊겨 세대는 「n대째 이상」 이다.
+export type CatalogAncestry = {
+  ai_model_version_id: number
+  generation: number
+  parent: { ai_model_version_id: number; model_name: string | null } | null
+  root: { ai_model_version_id: number; model_name: string | null }
+  base_model: { name: string; timestamp: string | null } | null
+  from_scratch: boolean
+  broken: boolean
 }
 export type CatalogPairLine = {
   aas_composition_id: number

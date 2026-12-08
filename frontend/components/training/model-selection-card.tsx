@@ -4,8 +4,10 @@ import { Check, Database } from "lucide-react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 
+import { AncestryLine } from "@/components/registry/ancestry-line"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
+import { ancestryWorthShowing } from "@/lib/registry/ancestry-text"
 import { NONE } from "@/lib/registry/catalog-adapter"
 import { getTaskThumbnail } from "@/lib/registry-data"
 import { firstSentence, type TrainModelCard } from "@/lib/training/model-cards"
@@ -83,6 +85,7 @@ export function SelectableModelCard({
           )}
         </div>
         {summary && <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{summary}</p>}
+        {card.ancestry && ancestryWorthShowing(card.ancestry) && <AncestryLine ancestry={card.ancestry} compact />}
         {framework !== NONE && (
           <div className="flex items-start gap-2 border-t border-border pt-3 text-xs">
             <span className="shrink-0 text-muted-foreground">프레임워크</span>

@@ -214,6 +214,7 @@ export function TrainWorkbench({
               jobId={jobId}
               versionId={versionId}
               modelName={modelRow?.name ?? null}
+              startAncestry={cards?.find((c) => c.ancestry !== null && c.ancestry.ai_model_version_id === versionId)?.ancestry ?? null}
               datasetName={datasetName === null ? null : datasetNameText(datasetName)}
               onBack={() => goToStep(6)}
               onRestart={restart}

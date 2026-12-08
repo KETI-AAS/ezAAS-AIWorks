@@ -5,12 +5,14 @@ import Image from "next/image"
 import Link from "next/link"
 import { ArrowUpRight, CircleCheck, Database, Target } from "lucide-react"
 
+import { AncestryLine } from "@/components/registry/ancestry-line"
 import { SourceBadge } from "@/components/registry/source-badge"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { readinessLabel } from "@/lib/inference/readiness-label"
+import { ancestryWorthShowing } from "@/lib/registry/ancestry-text"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { modelEntryHref } from "@/lib/registry/model-links"
 import { getDataset, getTaskThumbnail, metricText, NO_METRIC, type Model } from "@/lib/registry-data"
@@ -82,6 +84,7 @@ export function ModelCard({ model, index = 0, datasetName }: { model: Model; ind
             <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
               {model.description}
             </p>
+            {model.ancestry && ancestryWorthShowing(model.ancestry) && <AncestryLine ancestry={model.ancestry} compact />}
             <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
               {!(fromDb && accuracy === NO_METRIC) && (
                 <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-muted-foreground">

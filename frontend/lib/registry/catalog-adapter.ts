@@ -70,10 +70,13 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     : latest ? versionEntries([{ version: latest.version, created_at: latest.created_at, algorithm: m.algorithm }]) : []
   const task = taskOf(m.task_type)
   const x = m.metrics
+  const ancestry = m.ancestry?.find((a) => a.ai_model_version_id === versionId)
   return {
     id,
     name: m.name,
     task,
+    // 이 줄이 가리키는 버전의 계보(0259). 없으면 칸을 만들지 않는다
+    ...(ancestry ? { ancestry } : {}),
     dataType: dataTypeOf(m.serving?.modality ?? null, null),
     ...(knownDataType(m.serving?.modality ?? null, null) ? {} : { dataTypeUnknown: true }),
     // 카탈로그의 serving 은 마지막 판의 것이다 — 그 판을 보일 때만 옮긴다
