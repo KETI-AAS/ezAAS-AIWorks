@@ -6,7 +6,7 @@
 // 원문(엔진 · 서비스 응답 · 화면 글)은 V1_OUT(리포 밖)에만 쓴다. 칸 이름 · 값을 요약에 쓰지 않는다 — 번호 · 상태 · 수 · 해시만.
 //
 // 깨우기: 학습으로 생긴 판은 꺼진 채로 추론 화면에 간다. 화면의 첫 추론은 엔진 깨우기 503 을 콘솔 오류로 찍는다(0268 문제 · 0271 몫).
-//         V1_PREWAKE=1(a8 12-08 21:0x 기본값)이면 대본이 엔진 API 로 먼저 깨우고 서빙이 뜰 때까지 기다린 뒤 화면 추론을 한다.
+//         V1_PREWAKE=1(a8 기본값 12-08)이면 대본이 엔진 API 로 먼저 깨우고 서빙이 뜰 때까지 기다린 뒤 화면 추론을 한다.
 // 환경: V1_BASE · V1_REG · V1_DE · V1_ACTOR · V1_TRAIN_FROM · V1_OUT · V1_PREWAKE
 import { expect, test, type ConsoleMessage, type Page, type Response } from "@playwright/test"
 import { createHash } from "node:crypto"
