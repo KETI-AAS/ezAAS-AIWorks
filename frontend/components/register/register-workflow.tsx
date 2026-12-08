@@ -448,6 +448,8 @@ export function RegisterWorkflow() {
     aasTool: modelMeta.framework || "", needReference: inference.modality === "tabular", datasetFile,
   })
   const answerLabels = useAnswerLabels({ answer: bundle.answer, inference: inferForm, aas: classPrefill, setForm: setInferForm })
+  /** 라벨을 기준 답 파일에서 채웠다 — 그 파일을 비우면 라벨 칸도 같이 비워진다(0231) */
+  const answerFillsLabels = inferForm.problem === "classification" && !classPrefill && !!answerLabels.values
   const zipProblem = bundle.zip ? (fileProblem(bundle.zip, { accept: ".zip", onlyExt: ".zip" }) ?? bundle.zipSeen?.gap ?? null) : null
   const zipPath = packaged && bundle.path === "zip"
   // 막는 까닭: 고른 방법의 점검
@@ -478,8 +480,7 @@ export function RegisterWorkflow() {
   function choosePath(next: ModelPath) {
     if (next === bundle.path) return
     // 라벨을 기준 답에서 채웠으면 그 파일은 둔다(비우면 라벨 칸도 같이 비워진다 · 0231)
-    const keepAnswer = inferForm.problem === "classification" && !classPrefill && !!answerLabels.values
-    const dropped = droppedOnPick(next, { zip: bundle.zip, model: modelFile, entry: bundle.entry, requirements: bundle.requirements, refInput: bundle.refInput, refAnswer: bundle.refAnswer }, keepAnswer)
+    const dropped = droppedOnPick(next, { zip: bundle.zip, model: modelFile, entry: bundle.entry, requirements: bundle.requirements, refInput: bundle.refInput, refAnswer: bundle.refAnswer }, answerFillsLabels)
     const clear = { zip: bundle.setZip, model: setModelFile, entry: bundle.setEntry, requirements: bundle.setRequirements, refInput: bundle.setRefInput, refAnswer: bundle.setRefAnswer }
     for (const d of dropped) clear[d.slot](null)
     setPathNote(dropped.length > 0 ? droppedNote(dropped.map((d) => d.name)) : null)
@@ -531,7 +532,7 @@ export function RegisterWorkflow() {
     answer: { ...answerLabels, file: bundle.refAnswer, checking: !!bundle.refAnswer && !bundle.answer, setFile: bundle.setRefAnswer, submitting },
   }
   const modelView = {
-    form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem, bundle, zipProblem, choosePath, pathNote,
+    form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem, bundle, zipProblem, choosePath, pathNote, answerFillsLabels,
     selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, aasPythonVersion: aasPython, setPythonVersion: setPyVer,
     knownKeywords, onRegisterKeyword: registerKeyword,
     outputNames: inference.outputNames,

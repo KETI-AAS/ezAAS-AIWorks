@@ -45,5 +45,10 @@ describe("파일 물음의 채움", () => {
     expect(steps({ modelFileName: "m.cbm", input })).toMatchObject({ refInputFile: true, refAnswerFile: true })
     expect(steps({ modelFileName: "m.cbm", input, answerPicked: true }).refAnswerFile).toBe(false) // 읽는 중
     expect(steps({ modelFileName: "m.cbm", input, answer, answerPicked: true }).refAnswerFile).toBe(false) // 줄 수가 다르다
+    // 답이 맞아도 짝 입력이 틀렸으면 못 지나간다(검수 72)
+    const one = await readReferenceFile(new File(["y\n1\n"], "out.csv"), "기준 답")
+    const broken = await readReferenceFile(new File(["a,a\n1,2\n"], "in.csv"), "기준 입력")
+    expect(steps({ modelFileName: "m.cbm", input, answer: one, answerPicked: true }).refAnswerFile).toBe(true)
+    expect(steps({ modelFileName: "m.cbm", input: broken, answer: one, answerPicked: true }).refAnswerFile).toBe(false)
   })
 })

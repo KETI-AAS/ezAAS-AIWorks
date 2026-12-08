@@ -242,6 +242,7 @@ export const NOTE_TEXT = {
   answerSkip: "넘김",
   answerUpload: "기준 답 올리기",
   answerPairAsk: "이 답과 짝인 기준 입력 파일로 바꾸세요 — 지금 기준 입력은 데이터셋 파일 앞 줄이라 이 답의 입력이 아닐 수 있습니다",
+  answerKeepsLabels: "이 답 파일에서 라벨을 채웠습니다 — 「제거」 하면 라벨 칸도 비워집니다",
   answerPairBack: "기준 입력 파일을 「제거」 하면 데이터셋 파일 앞 줄로 다시 채웁니다",
   answerPairFinal: "기준 입력은 데이터셋 파일에서 채웠는데 기준 답을 올렸습니다 — 그 입력에 대한 모델 출력이 아니면 업로드 검사가 실패합니다",
   labelsFromAnswerHelp: "라벨을 모르고 기준 답 파일이 있으면 골라 주세요 — 타깃 열의 값을 뽑아 채웁니다. 뒤의 「기준 답」 물음과 같은 파일입니다.",

@@ -235,7 +235,8 @@ export function ReferenceAnswerView({ m }: { m: ModelView }) {
   const asks = !b.autoAvailable || upload
   return (
     <div className="flex flex-col gap-1.5">
-      {b.autoAvailable && (
+      {b.autoAvailable && m.answerFillsLabels && <p className="text-xs text-foreground" data-testid="bundle-answer-labels">{NOTE_TEXT.answerKeepsLabels}</p>}
+      {b.autoAvailable && !m.answerFillsLabels && (
         <AnswerChoice upload={upload} disabled={m.submitting} onUpload={() => setWanted(true)} onSkip={() => { setWanted(false); b.setRefAnswer(null) }} />
       )}
       {asks && (
