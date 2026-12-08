@@ -19,6 +19,8 @@ import { usePreviousRun } from "@/hooks/use-previous-run"
 import { useTrainReport } from "@/hooks/use-train-report"
 import { useTrainRun } from "@/hooks/use-train-run"
 import type { TrainRunReport } from "@/lib/de/client"
+import { nextGeneration } from "@/lib/registry/ancestry-text"
+import type { CatalogAncestry } from "@/lib/registry/catalog-types"
 import { modelHref } from "@/lib/registry/model-links"
 import { registerView, type RegisterView } from "@/lib/training/register-view"
 import { trainedName } from "@/lib/training/trained-name"
@@ -68,13 +70,22 @@ function Header() {
   )
 }
 
-type InfoProps = { report: TrainRunReport | null; reg: RegisterView | null; jobId: number; modelName: string | null; datasetName: string | null }
+type InfoProps = {
+  report: TrainRunReport | null
+  reg: RegisterView | null
+  jobId: number
+  modelName: string | null
+  datasetName: string | null
+  startAncestry: CatalogAncestry | null
+}
 
 // 오른쪽 「모델 정보」. 모델 버전은 등록된 뒤에만 정해진다.
-function ModelInfo({ report, reg, jobId, modelName, datasetName }: InfoProps) {
+function ModelInfo({ report, reg, jobId, modelName, datasetName, startAncestry }: InfoProps) {
   const datasetId = report ? valueText(report.run.ai_ready_dataset_id) : null
   const dataset = datasetName ?? (datasetId && !datasetId.empty ? `데이터셋 ${datasetId.text}` : NO_RECORD)
   const version = reg?.versionId != null ? `버전 ${reg.versionId}` : "등록하면 정해집니다"
+  // 새 모델의 바탕 모델 · 세대(0259): 출발 모델 버전의 계보에서 — 바탕 모델은 이어 받고 세대 + 1. 출발 버전의 계보를 모르면 두 줄을 두지 않는다
+  const next = startAncestry ? nextGeneration(startAncestry) : null
   return (
     <aside className="flex flex-col gap-4 rounded-xl border border-border p-5" data-testid="train-model-info">
       <h3 className="text-sm font-semibold">모델 정보</h3>
@@ -83,6 +94,14 @@ function ModelInfo({ report, reg, jobId, modelName, datasetName }: InfoProps) {
       <Separator />
       <InfoRow label="출발 모델" value={modelName ?? NO_RECORD} />
       <Separator />
+      {next && (
+        <>
+          <InfoRow label="바탕 모델 (Base model)" value={next.baseModel} />
+          <Separator />
+          <InfoRow label="세대 (Generation)" value={`새 모델 ${next.generation}`} />
+          <Separator />
+        </>
+      )}
       <InfoRow label="모델 버전 (Version)" value={version} />
       <Separator />
       <InfoRow label="학습 데이터" value={dataset} mono />
@@ -105,6 +124,7 @@ export function ResultStep({
   jobId,
   versionId,
   modelName,
+  startAncestry = null,
   datasetName,
   onBack,
   onRestart,
@@ -112,6 +132,8 @@ export function ResultStep({
   jobId: number
   versionId: number | null
   modelName: string | null
+  /** 출발 모델 버전(versionId)의 바탕 모델 계보(0259). 모르면 null. */
+  startAncestry?: CatalogAncestry | null
   datasetName: string | null
   onBack: () => void
   onRestart: () => void
@@ -143,7 +165,7 @@ export function ResultStep({
             )}
             {done && <ResultCompare view={view} loading={loading} />}
           </div>
-          <ModelInfo report={report} reg={reg} jobId={jobId} modelName={modelName} datasetName={datasetName} />
+          <ModelInfo report={report} reg={reg} jobId={jobId} modelName={modelName} datasetName={datasetName} startAncestry={startAncestry} />
         </div>
 
         <div className={`flex items-start gap-3 rounded-xl border p-4 ${style.box}`} data-testid="train-band" data-tone={band.tone}>

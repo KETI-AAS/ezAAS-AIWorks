@@ -2,7 +2,7 @@
 // 카탈로그 모델 줄(CatalogModel) + 등록 행(ModelChoices.rows) → 카드 줄. 카드 순서는 카탈로그 순서 그대로다.
 import { NONE, toModel } from "@/lib/registry/catalog-adapter"
 import { datasetEntryId } from "@/lib/registry/catalog-ids"
-import type { CatalogModel } from "@/lib/registry/catalog-types"
+import type { CatalogAncestry, CatalogModel } from "@/lib/registry/catalog-types"
 import type { Model, TaskType } from "@/lib/registry-data"
 
 export type TrainModelCard = {
@@ -16,6 +16,8 @@ export type TrainModelCard = {
   datasetHref: string | null
   /** 이 카드를 고를 수 없는 까닭 한 줄. 고를 수 있으면 null. */
   blockReason: string | null
+  /** 학습에 쓸 판(versionId)의 바탕 모델 계보(0259). 판이 없으면 대표 버전의 것, 그것도 없으면 null. 7단계가 새 모델의 세대를 여기서 센다. */
+  ancestry: CatalogAncestry | null
 }
 
 /** 등록 행에서 쓰는 두 칸(train-model-section 의 ModelChoices.rows 와 같은 꼴). 순수 모듈이 부품 파일을 import 하지 않게 여기 둔다. */
@@ -30,13 +32,16 @@ export function buildModelCards(catalog: CatalogModel[], rows: readonly CardChoi
     const composition = m.pair?.aas_composition_id ?? null
     const versionId = composition === null ? null : (versionBy.get(composition) ?? null)
     const blockReason = composition === null ? REASON_NO_PAIR : versionId === null ? REASON_NO_ROW : null
+    const model = toModel(m)
+    const ancestry = (versionId === null ? undefined : m.ancestry?.find((a) => a.ai_model_version_id === versionId)) ?? model.ancestry ?? null
     return {
-      model: toModel(m),
+      model,
       composition,
       versionId,
       datasetName: m.dataset?.name ?? null,
       datasetHref: m.dataset ? `/datasets/${datasetEntryId(m.dataset.ai_dataset_id)}` : null,
       blockReason,
+      ancestry,
     }
   })
 }

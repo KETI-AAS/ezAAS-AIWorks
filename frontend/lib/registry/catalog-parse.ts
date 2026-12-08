@@ -10,6 +10,7 @@ import type {
   CatalogDatasetVersion,
   CatalogEnvironment,
   CatalogModel,
+  CatalogAncestry,
   CatalogLineage, CatalogModelDetail,
   CatalogModelFile,
   CatalogModelVersion,
@@ -90,6 +91,7 @@ export function parseModel(v: unknown): CatalogModel | null {
   const overrides = rec(r.overrides) && !Array.isArray(r.overrides) ? (r.overrides as Record<string, unknown>) : {}
   return {
     overrides,
+    ancestry: (Array.isArray(r.ancestry) ? r.ancestry : []).map(ancestryLine).filter((x) => x !== null),
     ai_model_id: mid, first_version_id: first, name: r.name as string, task_type: str(r.task_type), license: str(r.license),
     description: str(r.description), tags: strs(r.tags), created_at: str(r.created_at), version_count: count,
     latest_version: lv && int(lv.ai_model_version_id) !== null && str(lv.version) !== null
@@ -103,6 +105,26 @@ export function parseModel(v: unknown): CatalogModel | null {
     serving: sv && str(sv.readiness_state) !== null
       ? { readiness_state: sv.readiness_state as string, modality: str(sv.modality), problem_type: str(sv.problem_type),
           ...(str(sv.answer_check) !== null ? { answer_check: sv.answer_check as string } : {}) } : null,
+  }
+}
+
+// 바탕 모델 계보 한 줄(0259). 판 번호 · 세대(1 이상) · 맨 처음 판이 꼴대로 없으면 버린다 — 곁 정보라 목록 · 상세를 못 읽는 일이 없게.
+function modelRef(v: unknown): { ai_model_version_id: number; model_name: string | null } | null {
+  const r = rec(v)
+  const id = int(r?.ai_model_version_id)
+  return id === null ? null : { ai_model_version_id: id, model_name: str(r?.model_name) }
+}
+function ancestryLine(v: unknown): CatalogAncestry | null {
+  const r = rec(v)
+  const [vid, generation] = [int(r?.ai_model_version_id), int(r?.generation)]
+  const root = modelRef(r?.root)
+  if (!r || vid === null || generation === null || generation < 1 || !root) return null
+  const base = rec(r.base_model)
+  const baseName = str(base?.name)
+  return {
+    ai_model_version_id: vid, generation, parent: modelRef(r.parent), root,
+    base_model: baseName ? { name: baseName, timestamp: str(base?.timestamp) } : null,
+    from_scratch: r.from_scratch === true, broken: r.broken === true,
   }
 }
 

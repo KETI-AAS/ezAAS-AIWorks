@@ -50,6 +50,7 @@ import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib
 import { READY_UNCOMPARED_WORD } from "@/lib/register/code-words"
 import { deployEntryHref } from "@/lib/registry/model-links"
 import { ModelFiles } from "@/components/model/model-files"
+import { AncestryLine } from "@/components/registry/ancestry-line"
 import { LineageLine } from "@/components/registry/lineage-line"
 import type { CatalogLineage, CatalogVersionFiles } from "@/lib/registry/catalog-types"
 import { formatFileSize } from "@/components/registry/aas-viewer"
@@ -377,6 +378,8 @@ export function ModelDetail({
       {panels && <ReviewStatusLine versionId={panels.reviewVersionId} />}
 
       {real && selectedVersion && <ReprepareButton key={selectedVersion.versionId} versionId={selectedVersion.versionId} />}
+
+      {real && model.ancestry && <AncestryLine ancestry={model.ancestry} />}
 
       {real && trainLineage && <LineageLine lineage={trainLineage} viewerId={viewerId} />}
 
