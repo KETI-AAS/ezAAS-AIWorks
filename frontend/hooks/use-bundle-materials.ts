@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react"
 import { judgeMaterials, type MaterialsInput } from "@/lib/register/bundle/materials"
 import { readReferenceFile, type ReferenceRead, type ReferenceSide } from "@/lib/register/bundle/reference"
 import { zipReport, type ZipReport } from "@/lib/register/bundle/zip-top"
+import type { ModelPath } from "@/lib/register/question-flow"
 
 /** 고른 파일을 비동기로 읽은 값. 파일이 바뀌면 앞 파일의 값은 쓰지 않는다. */
 function useRead<T>(file: File | null, read: (file: File) => Promise<T>, key: string): T | null {
@@ -35,6 +36,7 @@ export type BundleContext = Pick<MaterialsInput, "target" | "problem" | "classVa
 }
 
 export function useBundleMaterials(c: BundleContext) {
+  const [path, setPath] = useState<ModelPath | null>(null) // 올리기 방법(0237). 고르기 전에는 null
   const [refInput, setRefInput] = useState<File | null>(null)
   const [refAnswer, setRefAnswer] = useState<File | null>(null)
   const [entry, setEntry] = useState<File | null>(null)
@@ -53,6 +55,7 @@ export function useBundleMaterials(c: BundleContext) {
     [c.modelFile, entry, requirements, input, answer, c.target, c.problem, classValues, c.aasTool],
   )
   const reset = () => {
+    setPath(null)
     setRefInput(null)
     setRefAnswer(null)
     setEntry(null)
@@ -60,8 +63,11 @@ export function useBundleMaterials(c: BundleContext) {
     setZip(null)
   }
   return {
+    path, setPath,
     refInput, setRefInput, refAnswer, setRefAnswer, entry, setEntry, requirements, setRequirements, zip, setZip,
     judged,
+    /** 읽은 기준 입력(읽는 중 · 안 골랐으면 null) */
+    input,
     /** 읽은 기준 답(읽는 중 · 안 골랐으면 null) — 라벨 미리 채움이 쓴다(0231) */
     answer,
     zipSeen,

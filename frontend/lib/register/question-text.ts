@@ -3,7 +3,7 @@
 import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
 import { FIELD_NAME } from "@/lib/register/field-names"
 import { parseOutputNames } from "@/lib/register/inference-fields"
-import type { GroupBand, GroupId, QuestionId } from "@/lib/register/question-flow"
+import type { GroupBand, GroupId, ModelPath, QuestionId } from "@/lib/register/question-flow"
 import { FIELDS, type FieldDef, type FieldId } from "@/lib/register/step2-fields"
 
 export const STEP2_HEAD = {
@@ -51,8 +51,32 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
     help: "분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다. AI 엔진이 추론 · 학습에 쓰는 값입니다.",
   },
   M1: {
-    title: "모델 파일을 올려 주세요",
+    title: "모델 파일을 어떻게 올립니까",
     help: "이 서비스는 모델을 늘 켜 두지 않고 필요할 때 깨웁니다. 그래서 등록 때 한 번 띄워, 준 입력을 넣고 낸 답과 같은지 확인합니다. 같으면 「추론 가능」 이 됩니다.",
+  },
+  MZ: {
+    title: "묶음(zip)을 올려 주세요",
+    help: "맨 위에 entry.py · model/ · reference/input.json · reference/output.json 이 있어야 합니다.",
+  },
+  MF: {
+    title: "모델 파일을 올려 주세요",
+    help: "추론 요청이 오면 AI 엔진이 이 파일로 답합니다.",
+  },
+  ME: {
+    title: "직접 만든 실행 코드가 있습니까",
+    help: "없으면 넘기세요 — 표 모델 넷(CatBoost · XGBoost · LightGBM · scikit-learn)은 실행 코드를 화면이 넣습니다.",
+  },
+  MR: {
+    title: "더 필요한 라이브러리가 있습니까",
+    help: "올린 실행 코드가 기준 실행 환경에 없는 패키지를 쓰면 목록을 올려 주세요. 없으면 넘기세요.",
+  },
+  MI: {
+    title: "기준 입력을 올려 주세요",
+    help: "등록 때 모델을 한 번 띄워 이 입력을 넣어 봅니다.",
+  },
+  MO: {
+    title: "기준 답을 올려 주세요",
+    help: "모델이 낸 답이 이 답과 같으면 「추론 가능」 이 됩니다.",
   },
   M2: {
     title: "모델을 만든 파이썬 버전은 무엇입니까",
@@ -90,7 +114,13 @@ export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
   A2: "입력 종류",
   A3: "타깃 열 · 출력 이름",
   A4: "문제 종류",
-  M1: "모델 파일",
+  M1: "올리기 방법",
+  MZ: "묶음(zip)",
+  MF: "모델 파일",
+  ME: "실행 코드",
+  MR: "라이브러리 목록",
+  MI: "기준 입력",
+  MO: "기준 답",
   M2: "파이썬 버전",
   M3: "제목 · 태스크",
   M4: "모델 소개",
@@ -99,6 +129,18 @@ export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
   D4: "데이터셋 소개",
   P1: "AI 페어 공개 범위",
 }
+
+/** 고른 것에 따라 달라지는 물음 글: 모델 패키지가 아니면 M1 은 파일을 바로 묻고, 실행 코드가 꼭 필요한 파일이면 ME 는 올려 달라고 한다. */
+export type QuestionState = { packaged: boolean; entryNeeded: boolean }
+
+export function questionText(id: Exclude<QuestionId, "D3">, s: QuestionState): QuestionText {
+  if (id === "M1" && !s.packaged) return { ...QUESTION_TEXT.M1, title: "모델 파일을 올려 주세요" }
+  if (id === "ME" && s.entryNeeded) return { title: "실행 코드(entry.py)를 올려 주세요", help: "이 모델 파일은 실행 코드가 있어야 돕니다." }
+  return QUESTION_TEXT[id]
+}
+
+export const questionName = (id: Exclude<QuestionId, "D3">, s: Pick<QuestionState, "packaged">): string =>
+  id === "M1" && !s.packaged ? "모델 파일" : QUESTION_NAME[id]
 
 /** 칸 하나의 글(카드 0225). 칸 목록(step2-fields)의 text · textarea · select · keywords 칸마다 한 줄. custom 칸 중 모델 재료 셋(0226)의 글도 여기 두고, 나머지 custom 칸(추론 · 잠긴 값)의 글은 그리는 쪽에 둔다.
  *  label 칸 이름 · placeholder 비었을 때 보이는 글 · help 칸 아래 설명 · rule 저장 상한 한 줄(상한을 넘으면 같은 자리에 까닭이 나온다). */
@@ -154,14 +196,15 @@ export const NOTE_TEXT = {
   pythonMissing: "AAS 에 파이썬 버전이 없습니다 — 모델을 만든 버전을 골라 주세요. 고르지 않으면 추론 준비가 멈춥니다",
   pythonNone: "고르지 않음",
   limitsTitle: "무엇이 되고 안 되나",
-  ownCodeSummary: "실행 코드를 직접 줄 때",
+  pathZip: "묶음(zip)이 있음",
+  pathZipHelp: "실행 코드 · 모델 · 기준 입력 · 기준 답을 zip 하나로 이미 묶어 둔 경우",
+  pathFiles: "파일을 하나씩",
+  pathFilesHelp: "모델 파일부터 차례로 올리면 화면이 묶음을 만듭니다",
   entryLabel: "실행 코드(entry.py)",
   entryHelp: "load(model_dir) 가 predict(rows) 를 가진 것을 돌려줘야 합니다.",
   requirementsLabel: "필요한 패키지(requirements.txt)",
   requirementsHelp: "기준 실행 환경에 없는 패키지만 적습니다 — 없으면 비워 두세요.",
-  zipSummary: "이미 묶음(zip)이 있으면",
-  zipHelp: "맨 위에 entry.py · model/ · reference/input.json · reference/output.json 이 있어야 합니다.",
-  zipWins: "zip 묶음을 골랐습니다 — 위의 모델 파일 · 기준 입력 · 기준 답은 쓰지 않습니다.",
+  entryAfter: "직접 만든 실행 코드(entry.py)가 있으면 다음 물음에서 올려 주세요",
   notInHub: "Hub 자료에 없음",
   notInAas: "AAS 에 적히지 않음",
   noFileType: "AAS 에 파일 형식이 없습니다 — 세부 유형을 골라 주세요",
@@ -169,7 +212,7 @@ export const NOTE_TEXT = {
   targetMissing: "AAS 에 타깃 열이 없습니다 — 직접 적어 주세요",
   outputsMissing: "AAS 에 출력 이름이 없습니다 — 직접 적어 주세요",
   labelsMissing: "AAS 에 라벨이 없습니다 — 모델이 내는 라벨을 적어 주세요",
-  labelsFromAnswerHelp: "라벨을 모르면 기준 답 파일을 골라 주세요 — 타깃 열의 값을 뽑아 채웁니다. 모델 파일 물음의 「기준 답」 과 같은 파일입니다.",
+  labelsFromAnswerHelp: "라벨을 모르면 기준 답 파일을 골라 주세요 — 타깃 열의 값을 뽑아 채웁니다. 뒤의 「기준 답」 물음과 같은 파일입니다.",
   labelsFilled: "기준 답에 나온 값만 담았습니다 — 빠진 라벨이 있으면 더 적어 주세요",
   labelsInAnswer: "기준 답에 나온 값",
   labelsNotRead: "기준 답의 타깃 열에서 라벨을 뽑지 못했습니다 — 직접 적어 주세요",
@@ -186,6 +229,13 @@ export type AnswerValues = {
   problem: string
   classValues: string
   modelFileName: string
+  /** 모델 패키지에서 고른 올리기 방법(다른 자산 유형 · 아직이면 "") */
+  modelPath?: ModelPath | ""
+  zipName?: string
+  entryName?: string
+  requirementsName?: string
+  refInputName?: string
+  refAnswerName?: string
   pythonVersion: string
   title: string
   task: string
@@ -217,7 +267,20 @@ export function answerLine(id: QuestionId, v: AnswerValues, list: readonly Field
       return v.problem === "classification" && values ? `${problemWord(v.problem)} · ${values}` : problemWord(v.problem)
     }
     case "M1":
+      if (v.modelPath) return v.modelPath === "zip" ? NOTE_TEXT.pathZip : NOTE_TEXT.pathFiles
       return v.modelFileName || dash
+    case "MZ":
+      return v.zipName || dash
+    case "MF":
+      return v.modelFileName || dash
+    case "ME":
+      return v.entryName || "고르지 않음"
+    case "MR":
+      return v.requirementsName || "고르지 않음"
+    case "MI":
+      return v.refInputName || dash
+    case "MO":
+      return v.refAnswerName || dash
     case "M2":
       return on("pyVer") ? v.pythonVersion || "고르지 않음" : dash
     case "M3":

@@ -13,7 +13,8 @@ const model: ModelForm = {
 const dataset: DatasetForm = {
   title: "베어링 진동", author: "", version: "v1.0", summary: "개요", detailType: "진동 데이터", keywords: "제조",
 }
-const full: ReadyValues = { model, dataset, modelArtifactReady: true, datasetFileOk: true, inference: { A2: true, A3: true, A4: true } }
+const bundle = { zipFile: true, weightsFile: true, entryFile: true, refInputFile: true, refAnswerFile: true }
+const full: ReadyValues = { model, dataset, bundle, modelArtifactReady: true, datasetFileOk: true, inference: { A2: true, A3: true, A4: true } }
 const IDS = QUESTIONS.map((q) => q.id)
 const only = (r: Record<QuestionId, boolean>, falseIds: QuestionId[]) => IDS.filter((id) => !r[id]).sort().join() === [...falseIds].sort().join()
 const withModel = (patch: Partial<ModelForm>): ReadyValues => ({ ...full, model: { ...model, ...patch } })
@@ -35,6 +36,11 @@ describe("2 단계 물음별 채움 판정(고정)", () => {
   it("M1 은 모델 파일(참조) 판정만 따르고 M2(선택)는 늘 채움이다", () => {
     expect(only(step2Ready({ ...full, modelArtifactReady: false }), ["M1"])).toBe(true)
     expect(step2Ready(withModel({ assetType: "weights", artifactReference: "" })).M2).toBe(true)
+  })
+
+  it("MZ ~ MO 는 파일 물음 판정을 하나씩 따른다(라이브러리 목록 MR 은 늘 채움)", () => {
+    const keys = [["zipFile", "MZ"], ["weightsFile", "MF"], ["entryFile", "ME"], ["refInputFile", "MI"], ["refAnswerFile", "MO"]] as const
+    for (const [key, id] of keys) expect(only(step2Ready({ ...full, bundle: { ...bundle, [key]: false } }), [id]), id).toBe(true)
   })
 
   it("M3: 제목이 비었거나 공백뿐이거나 태스크가 비면 못 간다", () => {

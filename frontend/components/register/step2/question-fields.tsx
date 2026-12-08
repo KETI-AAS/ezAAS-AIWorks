@@ -5,7 +5,7 @@
 import { Fragment, type ReactNode } from "react"
 
 import { AasConfirmView, InferenceBlock, type AasSummary, type InferenceView } from "@/components/register/step2/custom-aas"
-import { BundleZipView, ReferenceAnswerView, ReferenceInputView } from "@/components/register/step2/custom-bundle"
+import { BundleZipView, EntryView, ReferenceAnswerView, ReferenceInputView, RequirementsView, WeightsView } from "@/components/register/step2/custom-bundle"
 import { DatasetCategoryView, DatasetFileReadView, DatasetFileView, type DatasetView } from "@/components/register/step2/custom-dataset"
 import { AssetTypeView, ModelFileView, PythonVersionView, TaskMismatchBelow, type ModelView } from "@/components/register/step2/custom-model"
 import { FieldView } from "@/components/register/step2/field-view"
@@ -14,6 +14,7 @@ import type { InferenceGapField } from "@/lib/aas/ai-submodel"
 import type { CustomKind, FieldDef, FieldId, StdField } from "@/lib/register/step2-fields"
 import { fieldsOf, valueOf } from "@/lib/register/step2-fields"
 import type { QuestionId } from "@/lib/register/question-flow"
+import type { QuestionText } from "@/lib/register/question-text"
 
 export type QuestionViews = { aas: AasSummary; inference: InferenceView; model: ModelView; dataset: DatasetView }
 
@@ -24,10 +25,13 @@ const asInferenceField = (id: FieldId) => id as InferenceGapField
 const CUSTOM_VIEWS: Record<Exclude<CustomKind, "inference">, (v: QuestionViews) => ReactNode> = {
   aasConfirm: (v) => <AasConfirmView aas={v.aas} prefill={v.inference.prefill} />,
   modelFile: (v) => <ModelFileView m={v.model} />,
-  // 아래 셋은 모델 패키지의 칸이다 — 다른 자산 유형에는 없다
-  referenceInput: (v) => (v.model.selectedAsset.value === "package" ? <ReferenceInputView m={v.model} /> : null),
-  referenceAnswer: (v) => (v.model.selectedAsset.value === "package" ? <ReferenceAnswerView m={v.model} /> : null),
-  bundleZip: (v) => (v.model.selectedAsset.value === "package" ? <BundleZipView m={v.model} /> : null),
+  // 아래 여섯은 모델 패키지의 칸이다 — 그 물음은 올리기 방법을 골랐을 때만 목록에 있다(question-flow activeFor)
+  bundleZip: (v) => <BundleZipView m={v.model} />,
+  weightsFile: (v) => <WeightsView m={v.model} />,
+  entryFile: (v) => <EntryView m={v.model} />,
+  requirementsFile: (v) => <RequirementsView m={v.model} />,
+  referenceInput: (v) => <ReferenceInputView m={v.model} />,
+  referenceAnswer: (v) => <ReferenceAnswerView m={v.model} />,
   assetType: (v) => <AssetTypeView m={v.model} />,
   pythonVersion: (v) => <PythonVersionView m={v.model} />,
   datasetFile: (v) => <DatasetFileView d={v.dataset} />,
@@ -67,7 +71,7 @@ function draw(f: FieldDef, v: QuestionViews, fields: FieldDef[]): ReactNode {
   return <Fragment key={f.id}>{CUSTOM_VIEWS[f.custom](v)}</Fragment>
 }
 
-export function QuestionFields({ id, views, nav, list }: { id: Exclude<QuestionId, "D3">; views: QuestionViews; nav: QuestionNav; list: readonly FieldDef[] }) {
+export function QuestionFields({ id, views, nav, list, text }: { id: Exclude<QuestionId, "D3">; views: QuestionViews; nav: QuestionNav; list: readonly FieldDef[]; text: QuestionText }) {
   const fields = fieldsOf(id, list)
   const nodes: ReactNode[] = []
   for (let i = 0; i < fields.length; i++) {
@@ -85,5 +89,5 @@ export function QuestionFields({ id, views, nav, list }: { id: Exclude<QuestionI
       </div>,
     )
   }
-  return <QuestionShell id={id} nav={nav}>{nodes}</QuestionShell>
+  return <QuestionShell id={id} text={text} nav={nav}>{nodes}</QuestionShell>
 }

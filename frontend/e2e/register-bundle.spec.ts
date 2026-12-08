@@ -1,9 +1,9 @@
 import { expect, test, type Page, type Route } from "@playwright/test"
 
 import { storeZip } from "../lib/register/bundle/store-zip"
-import { answerA1, answerModality, expectOpen, fakeBundle, fillStep2, mockDatasetUpload, nextButton, openZipField } from "./helpers/register-step2"
+import { answerA1, answerModality, choosePath, expectOpen, fakeBundle, fillStep2, mockDatasetUpload, nextButton, reopen } from "./helpers/register-step2"
 
-// 모델 파일 · 기준 입력 · 기준 답 세 칸으로 묶음을 짓는 길과 zip 점검(카드 0226). 서버 응답은 흉내 낸다((가짜 응답)) — 실행 코드 본(/api/bundle-entry)만 진짜다.
+// 올리기 방법 고르기(0237) · 파일을 하나씩 올려 묶음을 짓는 길과 zip 점검(카드 0226). 서버 응답은 흉내 낸다((가짜 응답)) — 실행 코드 본(/api/bundle-entry)만 진짜다.
 // 못 보는 것: 지은 묶음이 엔진에서 「추론 가능」 이 되는지(카드의 실측이 본다).
 
 const json = (route: Route, status: number, body: unknown) =>
@@ -67,7 +67,9 @@ function zipNames(zip: Buffer): string[] {
   return names
 }
 
-test("(가짜 응답) 세 칸: 점검 글이 칸 아래에 뜨고, 맞으면 등록 몸통은 화면이 지은 zip 하나다", async ({ page }) => {
+const shot = (page: Page, name: string) => page.screenshot({ path: `${process.env.E2E_SHOT_DIR ?? "test-results"}/${name}.png`, fullPage: true })
+
+test("(가짜 응답) 파일을 하나씩: 물음마다 칸 하나이고 점검 글이 칸 아래에 뜨며, 맞으면 등록 몸통은 화면이 지은 zip 하나다", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   const sent: { type: string; name: string; python: string | undefined; body: Buffer }[] = []
   await page.route("**/api/model-registrations", (route) => {
@@ -79,17 +81,29 @@ test("(가짜 응답) 세 칸: 점검 글이 칸 아래에 뜨고, 맞으면 등
   await toModelQuestion(page)
   await expect(page.getByTestId("bundle-limits")).toContainText("ONNX · 이미지 · 소리 모델은 아직 안 됩니다")
   await expect(nextButton(page)).toBeDisabled()
+  // 고르기 전에는 파일 칸이 하나도 없다
+  await expect(page.locator('input[type="file"]')).toHaveCount(0)
 
+  await choosePath(page, "files")
+  await expect(page.locator('input[type="file"]')).toHaveCount(1) // 물음마다 칸 하나
+  await expect(nextButton(page)).toBeDisabled()
   await pick(page, "asset-file-weights", "pcb.cbm", "CBM-BYTES")
+  await nextButton(page).click()
+  await expectOpen(page, "ME")
+  await expect(page.getByTestId("step2-skip")).toBeVisible()
+  await page.getByTestId("step2-skip").click()
+  await expectOpen(page, "MI") // 실행 코드를 넘기면 라이브러리 목록은 안 묻는다
   await pick(page, "asset-file-ref-input", "input.csv", "temp,speed\n1.5,2\n3,4\n")
   await expect(page.getByTestId("bundle-columns")).toHaveText("이 열 2개가 추론 · 학습의 입력 칸이 됩니다: temp, speed")
+  await nextButton(page).click()
+  await expectOpen(page, "MO")
   await pick(page, "asset-file-ref-answer", "answer.csv", "yield\n0.5\n")
   await expect(page.getByTestId("asset-file-ref-answer-message")).toHaveText("기준 입력은 2줄, 기준 답은 1줄입니다 — 줄 수가 같아야 합니다")
   await expect(nextButton(page)).toBeDisabled()
   await pick(page, "asset-file-ref-answer", "answer.csv", "yield\n0.5\n0.7\n")
   await expect(page.getByTestId("asset-file-ref-answer-message")).toHaveCount(0)
   await expect(nextButton(page)).toBeEnabled()
-  await page.screenshot({ path: `${process.env.E2E_SHOT_DIR ?? "test-results"}/0226-모델-재료-1440.png`, fullPage: true })
+  await shot(page, "0237-하나씩-기준-답-1440")
   await nextButton(page).click()
   // AAS 명판이 파이썬 버전을 밝혔으면 고르는 칸 없이 값과 출처를 보인다
   await expect(page.getByTestId("python-from-aas")).toContainText("3.12")
@@ -108,29 +122,56 @@ test("(가짜 응답) 세 칸: 점검 글이 칸 아래에 뜨고, 맞으면 등
   expect(text).toContain('[{"yield":0.5},{"yield":0.7}]')
 })
 
-test("(가짜 응답) 실행 환경이 없는 도구는 고른 순간 막고, 모르는 파일 꼴은 실행 코드 칸이 열린다 · 좁은 화면 넘침 없음", async ({ page }) => {
+test("(가짜 응답) 실행 환경이 없는 도구는 고른 순간 막고, 모르는 파일 꼴은 실행 코드 물음을 넘길 수 없다 · 좁은 화면 넘침 없음", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await toStep2(page)
   await toModelQuestion(page)
+  await shot(page, "0237-고르기-390")
+  await choosePath(page, "files")
   await pick(page, "asset-file-weights", "net.onnx", "onnx")
   await expect(page.getByTestId("asset-file-weights-message")).toHaveText("ONNX 모델은 아직 안 됩니다")
+  await expect(nextButton(page)).toBeDisabled()
   await pick(page, "asset-file-weights", "weights.bin", "bin")
-  await expect(page.getByTestId("asset-file-entry")).toBeVisible() // 접힘 없이 바로
-  await expect(page.getByTestId("own-code-details")).toHaveCount(0)
+  await expect(page.getByTestId("bundle-model-note")).toContainText("실행 코드(entry.py)가 있어야 합니다")
+  await shot(page, "0237-하나씩-모델-파일-390")
+  await nextButton(page).click()
+  await expectOpen(page, "ME")
   await expect(page.getByTestId("asset-file-entry-help")).toHaveText("load(model_dir) 가 predict(rows) 를 가진 것을 돌려줘야 합니다.")
-  await pick(page, "asset-file-ref-input", "input.csv", `${"긴_열_이름_".repeat(12)}\n1\n`)
-  await pick(page, "asset-file-ref-answer", "answer.csv", "yield\n0.5\n")
-  await expect(nextButton(page)).toBeDisabled() // entry.py 가 아직 없다
+  await expect(page.getByTestId("step2-skip")).toHaveCount(0) // 꼭 필요하면 넘길 수 없다
+  await expect(nextButton(page)).toBeDisabled()
   await pick(page, "asset-file-entry", "entry.py", "def load(d): pass\n")
+  await nextButton(page).click()
+  await expectOpen(page, "MR")
+  await page.getByTestId("step2-skip").click()
+  await expectOpen(page, "MI")
+  await pick(page, "asset-file-ref-input", "input.csv", `${"긴_열_이름_".repeat(12)}\n1\n`)
   await expect(nextButton(page)).toBeEnabled()
+  await shot(page, "0237-하나씩-기준-입력-390")
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
+})
+
+test("(가짜 응답) 올리기 방법을 바꾸면 앞에서 고른 파일은 비우고 한 줄로 알린다 (0237)", async ({ page }) => {
+  await toStep2(page)
+  await toModelQuestion(page)
+  await choosePath(page, "files")
+  await pick(page, "asset-file-weights", "pcb.cbm", "CBM-BYTES")
+  await reopen(page, "M1")
+  await expect(page.getByTestId("model-path-note")).toHaveCount(0)
+  await page.getByTestId("model-path-zip").click()
+  await expect(page.getByTestId("model-path-note")).toHaveText("올리기 방법을 바꿔서 앞에서 고른 파일은 비웠습니다: pcb.cbm")
+  await page.getByTestId("model-path-files").click()
+  await expect(page.getByTestId("model-path-note")).toHaveCount(0) // zip 쪽에는 고른 것이 없었다
+  await nextButton(page).click()
+  await expectOpen(page, "MF")
+  await expect(page.getByTestId("asset-file-weights")).not.toContainText("pcb.cbm")
 })
 
 test("(가짜 응답) zip: 맨 위 자리를 보여 주고 둘 수 없는 이름 · 없는 필수 파일은 붉게, 맞는 zip 이면 다음으로 간다", async ({ page }) => {
   await toStep2(page)
   await toModelQuestion(page)
-  await openZipField(page)
+  await choosePath(page, "zip")
+  await expect(page.locator('input[type="file"]')).toHaveCount(1) // zip 칸 하나만
   const wrapped = Buffer.from(await (await storeZip([{ name: "mybundle/entry.py", data: new Blob(["x"]) }])).arrayBuffer())
   await pick(page, "asset-file-model", "wrapped.zip", wrapped)
   await expect(page.getByTestId("asset-file-model-message")).toContainText("mybundle/ 은 둘 수 없습니다")
@@ -166,6 +207,12 @@ test("(가짜 응답) AAS 에 라벨이 없으면 라벨 물음에서 기준 답
   await expect(origin).toHaveText("직접 입력")
   await expect(page.getByTestId("labels-in-answer")).toHaveText("기준 답에 나온 값: O · P")
   await nextButton(page).click()
-  await expectOpen(page, "M1")
+  await choosePath(page, "files")
+  await pick(page, "asset-file-weights", "pcb.cbm", "CBM-BYTES")
+  await nextButton(page).click()
+  await page.getByTestId("step2-skip").click()
+  await pick(page, "asset-file-ref-input", "input.csv", "x\n1\n2\n3\n")
+  await nextButton(page).click()
+  await expectOpen(page, "MO")
   await expect(page.getByTestId("asset-file-ref-answer")).toContainText("answer.csv")
 })

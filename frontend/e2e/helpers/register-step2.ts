@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test"
 import { storeZip } from "../../lib/register/bundle/store-zip"
 
 // 등록 2 단계(한 번에 한 물음 · 카드 0224)를 물음대로 채우는 도우미 한 곳. 물음 순서 · 칸이 바뀌면 이 파일만 고친다 — 등록 e2e 들은 여기를 부른다.
-// 순서: AAS(A1 이 AAS 로 등록합니까 · A2 입력 종류 · A3 타깃 열 · 출력 이름 · A4 문제 종류) → 모델(M1 파일 · M2 파이썬 판 · M3 제목 · 태스크 · M4 소개) → 데이터셋(D1 파일 · D2 세부 유형 · D4 소개).
+// 순서: AAS(A1 이 AAS 로 등록합니까 · A2 입력 종류 · A3 타깃 열 · 출력 이름 · A4 문제 종류) → 모델(M1 올리기 방법 · MZ 또는 MF ~ MO 파일(여기 도우미의 M1 단계가 함께 넘긴다) · M2 파이썬 판 · M3 제목 · 태스크 · M4 소개) → 데이터셋(D1 파일 · D2 세부 유형 · D4 소개).
 // 이 순서는 lib/register/question-flow.ts 가 정본이다. 단추 · 칸 글은 lib/register/question-text.ts.
 
 let bundleBytes: Promise<Buffer> | null = null
@@ -17,6 +17,8 @@ export function fakeBundle(): Promise<Buffer> {
 }
 
 export type QuestionName = "A1" | "A2" | "A3" | "A4" | "M1" | "M2" | "M3" | "M4" | "D1" | "D2" | "D4" | "P1"
+/** 올리기 방법에 따라 열리는 파일 물음(fillStep2 의 순서에는 없다 — M1 단계가 함께 넘긴다). */
+export type FileQuestionName = "MZ" | "MF" | "ME" | "MR" | "MI" | "MO"
 /** 올릴 파일: 이름 · 종류(내용은 buffer 로 따로) 또는 디스크 경로. */
 export type FileSpec = { name: string; mimeType: string } | string
 
@@ -45,7 +47,7 @@ const ORDER: QuestionName[] = ["A1", "A2", "A3", "A4", "M1", "M2", "M3", "M4", "
 /** 지금 열린 물음(한 번에 하나뿐이다). */
 export const openQuestion = (page: Page): Locator => page.getByTestId("step2-question")
 
-export async function expectOpen(page: Page, id: QuestionName) {
+export async function expectOpen(page: Page, id: QuestionName | FileQuestionName) {
   await expect(openQuestion(page)).toHaveAttribute("data-question", id)
 }
 
@@ -59,7 +61,7 @@ export async function next(page: Page) {
 }
 
 /** 답한 줄의 「고치기」 로 그 물음을 다시 연다(뒤 물음은 접힌다). */
-export async function reopen(page: Page, id: QuestionName) {
+export async function reopen(page: Page, id: QuestionName | FileQuestionName) {
   await page.getByTestId(`edit-${id}`).click()
   await expectOpen(page, id)
 }
@@ -147,13 +149,21 @@ export async function answerInference(page: Page, o: { problem?: "classification
 
 // ── 모델 묶음 ────────────────────────────────────────────────────────────
 
-/** 모델 패키지의 「이미 묶음(zip)이 있으면」 을 편다(다른 자산 유형에는 접힘이 없다). */
-export async function openZipField(page: Page) {
-  const details = page.getByTestId("bundle-zip-details")
-  if ((await details.count()) && (await details.getAttribute("open")) === null) await details.locator("summary").click()
+/** M1(모델 패키지): 올리기 방법을 고르고 「다음」 으로 그 방법의 첫 물음을 연다(0237). */
+export async function choosePath(page: Page, path: "zip" | "files") {
+  await expectOpen(page, "M1")
+  await page.getByTestId(`model-path-${path}`).click()
+  await next(page)
+  await expectOpen(page, path === "zip" ? "MZ" : "MF")
 }
 
-/** M1: 모델 자산 유형(접힘 — 고를 때만 연다) · 파일. 모델 패키지는 zip 칸에 넣는다(세 칸 길은 register-bundle.spec.ts). 가중치 유형은 모델 구조 참조 칸이 더 있다. */
+/** 모델 패키지면 「묶음(zip)이 있음」 을 골라 zip 물음을 연다(다른 자산 유형은 M1 이 바로 파일 칸이다). */
+export async function openZipField(page: Page) {
+  await expect(page.getByTestId("step2-question")).toBeVisible()
+  if (await page.getByTestId("model-path-zip").count()) await choosePath(page, "zip")
+}
+
+/** M1: 모델 자산 유형(접힘 — 고를 때만 연다) · 파일. 모델 패키지는 「묶음(zip)이 있음」 으로 넣는다(하나씩 방법은 register-bundle.spec.ts). 가중치 유형은 모델 구조 참조 칸이 더 있다. */
 export async function answerModelFile(page: Page, o: { assetLabel?: string; file: FileSpec; buffer?: Buffer<ArrayBufferLike>; stop?: boolean }) {
   await expectOpen(page, "M1")
   if (o.assetLabel) {

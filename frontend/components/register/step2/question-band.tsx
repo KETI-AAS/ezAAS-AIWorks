@@ -5,12 +5,12 @@
 import { ArrowRight, Check } from "lucide-react"
 import { Fragment } from "react"
 
-import { bandOf, firstOf, type GroupId, type QuestionId } from "@/lib/register/question-flow"
+import { bandOf, firstOf, type GroupId, type Question, type QuestionId } from "@/lib/register/question-flow"
 import { bandText } from "@/lib/register/question-text"
 import { cn } from "@/lib/utils"
 
-export function QuestionBand({ current, onOpen }: { current: QuestionId; onOpen: (id: QuestionId) => void }) {
-  const band = bandOf(current)
+export function QuestionBand({ current, list, onOpen }: { current: QuestionId; list: readonly Question[]; onOpen: (id: QuestionId) => void }) {
+  const band = bandOf(current, list)
   return (
     <ol data-testid="step2-band" className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2 text-sm">
       {band.map((b, i) => {

@@ -29,7 +29,7 @@ export const NO_RUNTIME = "이 프레임워크는 AI 엔진에 실행 환경이 
 export const ONNX_BLOCKED = "ONNX 모델은 아직 안 됩니다"
 export const toolUnknown = (ext: string) =>
   `파일 꼴(${ext})만으로는 프레임워크를 알 수 없습니다 — AAS 의 프레임워크 칸이 비어 있어 등록해도 추론 준비에서 멈춥니다`
-export const ZIP_IN_MODEL_FIELD = "zip 묶음은 아래 「이미 묶음(zip)이 있으면」 칸에 올려 주세요"
+export const ZIP_IN_MODEL_FIELD = "zip 묶음은 「이전」 으로 돌아가 「묶음(zip)이 있음」 을 골라 올려 주세요"
 
 /** 2 단계 모델 물음에 늘 보이는 한계 글(무엇이 되고 안 되나). */
 export const TOOL_LIMITS: readonly string[] = [
