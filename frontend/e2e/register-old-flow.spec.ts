@@ -560,39 +560,50 @@ test("(가짜 응답) 옛 흐름: AAS 에 값이 없으면 입력 종류 · 출�
 // 서비스가 준 AAS 구조는 1 단계가 옛 트리 뷰어로 그리고 2 단계 칸도 그 구조에서 채운다(서버 응답을 흉내 낸 시험). 진짜 허브 줄로 트리가 보이는지는 register-old-flow-real.spec.ts.
 test("(가짜 응답) 옛 흐름 1 단계: 서비스가 준 AAS 구조가 옛 트리 뷰어로 보이고 펼쳐지며, 2 단계 칸은 그 구조에서 채워진다", async ({ page }) => {
   await importHub(page)
+  // 트리 단언은 트리 안에서만 — 1 단계 「찾은 자리」 카드도 서브모델 이름을 보인다(0250)
+  const tree = page.getByTestId("aas-tree")
+  // 찾은 자리(0250): 어느 서브모델을 무엇으로 찾았나 — 「자동으로 찾음」 한마디는 없다
+  await expect(page.getByTestId("found-dataset-where")).toContainText("AIDataset")
+  await expect(page.getByTestId("found-model-where")).toContainText("AIModelNameplate")
+  await expect(page.getByTestId("found-model")).not.toHaveAttribute("data-found-by", "none")
+  await expect(page.getByText("자동으로 찾음")).toHaveCount(0)
 
   // 옛 트리 뷰어(9월 모양): 제목 · 뿌리 줄. 처음엔 모든 마디가 닫혀 뿌리만 보인다(0137)
   await expect(page.getByText("AAS 계층")).toBeVisible()
   await expect(page.getByText("AAS 환경", { exact: true })).toBeVisible()
-  await expect(page.getByText("StructShell", { exact: true })).toHaveCount(0)
-  await expect(page.getByText("AIDataset", { exact: true })).toHaveCount(0)
-  await expect(page.getByText("AIModelNameplate", { exact: true })).toHaveCount(0)
+  await expect(tree.getByText("StructShell", { exact: true })).toHaveCount(0)
+  await expect(tree.getByText("AIDataset", { exact: true })).toHaveCount(0)
+  await expect(tree.getByText("AIModelNameplate", { exact: true })).toHaveCount(0)
 
   // 뿌리를 누르면 한 단: 셸만 보인다(서브모델은 아직 닫힘)
-  await expandNode(page, "AAS 환경")
-  await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
-  await expect(page.getByText("AIModelNameplate", { exact: true })).toHaveCount(0)
+  await expandNode(tree, "AAS 환경")
+  await expect(tree.getByText("StructShell", { exact: true })).toBeVisible()
+  await expect(tree.getByText("AIModelNameplate", { exact: true })).toHaveCount(0)
   // 셸을 누르면 서브모델이 보인다 · 속성은 아직 닫힘
-  await expandNode(page, "StructShell")
-  await expect(page.getByText("AIDataset", { exact: true }).first()).toBeVisible()
-  await expect(page.getByText("AIModelNameplate", { exact: true }).first()).toBeVisible()
-  await expect(page.getByText("Framework", { exact: true })).toHaveCount(0)
+  await expandNode(tree, "StructShell")
+  await expect(tree.getByText("AIDataset", { exact: true }).first()).toBeVisible()
+  await expect(tree.getByText("AIModelNameplate", { exact: true }).first()).toBeVisible()
+  await expect(tree.getByText("Framework", { exact: true })).toHaveCount(0)
   // 펼치기: 서브모델을 펼치면 속성이 보이고, 다른 서브모델은 닫힌 채다
-  await expandNode(page, "AIModelNameplate")
-  await expect(page.getByText("Framework", { exact: true })).toBeVisible()
-  await expect(page.getByText("DatasetName", { exact: true })).toHaveCount(0)
+  await expandNode(tree, "AIModelNameplate")
+  await expect(tree.getByText("Framework", { exact: true })).toBeVisible()
+  await expect(tree.getByText("DatasetName", { exact: true })).toHaveCount(0)
   // 다시 누르면 접힌다 · 다른 마디(셸)는 열린 채
-  await page
+  await tree
     .getByText("AIModelNameplate", { exact: true })
     .first()
     .locator("xpath=ancestor::div[contains(@class,'group')][1]")
     .getByRole("button", { name: "접기" })
     .click()
-  await expect(page.getByText("Framework", { exact: true })).toHaveCount(0)
-  await expect(page.getByText("AIDataset", { exact: true }).first()).toBeVisible()
+  await expect(tree.getByText("Framework", { exact: true })).toHaveCount(0)
+  await expect(tree.getByText("AIDataset", { exact: true }).first()).toBeVisible()
 
   // 2 단계: 데이터셋 버전은 구조의 「5.0」
   await page.getByRole("button", { name: "다음", exact: true }).click()
+  // 위 띠 아래 칸 단위 접힘 줄(0250): 접힌 채 한 줄, 펴면 칸마다 상태
+  await expect(page.getByTestId("field-tally-head")).toContainText("필수 칸")
+  await page.getByTestId("field-tally-head").click()
+  await expect(page.getByTestId("tally-title")).toHaveAttribute("data-state", "missing")
   await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible() // A1: 학습 데이터셋 버전 (Dataset version)
   // 데이터 카테고리 아래 출처 글(D2)은 한글 이름 + 고정폭 규격 경로
   await fillSteps(page, { from: "A1", stopAt: "D2", modelFile: { name: "model.zip", mimeType: "application/zip" } })
