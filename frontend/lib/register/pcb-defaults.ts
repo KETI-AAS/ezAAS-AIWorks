@@ -38,7 +38,7 @@ export async function labelsFromDataset(file: Blob & { name: string }, target: s
     return { ok: false, reason: LABELS_UNREADABLE }
   }
   if (cut) text = text.slice(0, text.lastIndexOf("\n") + 1)
-  const { headers, rows } = parseCsv(text.replace(/^﻿/, ""))
+  const { headers, rows } = parseCsv(text.replace(/^\uFEFF/, ""))
   const at = headers.indexOf(want)
   if (headers.length === 0 || rows.length === 0) return { ok: false, reason: LABELS_UNREADABLE }
   if (at < 0) return { ok: false, reason: LABELS_TARGET_MISSING }
