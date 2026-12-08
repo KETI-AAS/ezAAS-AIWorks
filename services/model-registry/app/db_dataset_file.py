@@ -77,9 +77,33 @@ _TARGET_JOIN = {
 }
 
 
+# 주석 파일(0258): 판이 묶은 데이터셋 판의 labeled._registry.annotation(등록이 적은 이름 · 꼴 · 크기 · sha256). 파일은 모델 저장소 sha256/<해시>.
+_ANNOTATION = """
+SELECT (SELECT f.details FROM model_version f WHERE f.ai_model_id = mv.ai_model_id ORDER BY f.ai_model_version_id LIMIT 1) AS first_details,
+       dv.labeled -> '_registry' -> 'annotation' AS annotation
+FROM model_version mv
+JOIN ai_model m ON m.ai_model_id = mv.ai_model_id AND m.deleted_at IS NULL
+LEFT JOIN dataset_version dv ON dv.aid_version_id::text = mv.details -> '_registry' ->> 'dataset_version_id'
+WHERE mv.ai_model_version_id = %s
+"""
+
+
+def read_annotation_target(db_url: str, version_id: int) -> dict[str, Any] | None:
+    """주석 파일 내려받기 자리. 판이 없으면 None. 있으면 {first_details, annotation} — annotation 은 알림 칸 그대로(없으면 None)."""
+
+    def _read():
+        with _connect(db_url) as conn:
+            row = conn.execute(_ANNOTATION, (version_id,)).fetchone()
+            return None if row is None else {"first_details": row["first_details"], "annotation": row["annotation"]}
+
+    return _guard(_read)
+
+
 def read_download_target(db_url: str, version_id: int, kind: str) -> dict[str, Any] | None:
     """내려받을 파일의 자리. 판이 없으면 None. 있으면 {first_details, object} — 파일이 없으면 object 는 None,
     있으면 {storage_object_id, bucket_name, object_key, file_name, content_type, content_hash, size_bytes}. kind 는 model | dataset."""
+    if kind == "annotation":
+        return read_annotation_target(db_url, version_id)
 
     def _read():
         with _connect(db_url) as conn:

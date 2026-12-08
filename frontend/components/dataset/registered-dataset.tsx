@@ -3,6 +3,7 @@
 // 등록된 데이터셋(regd-…) 상세의 개요 · 출처 탭(0234). 줄은 lib/registry/dataset-facts 가 만든다 — 값이 없는 줄은 오지 않는다.
 import { Building2, Database, HardDrive, ScrollText, Tags } from "lucide-react"
 
+import { AnnotationFileRow } from "@/components/dataset/annotation-file"
 import { DatasetSummaryBlock } from "@/components/register/step2/dataset-summary-block"
 import { RegisteredCard } from "@/components/registry/detail-values"
 import { DistributionChart } from "@/components/registry/distribution-chart"
@@ -17,7 +18,7 @@ import type { Visibility } from "@/lib/register/model-card"
 import type { CatalogDatasetDetail } from "@/lib/registry/catalog-types"
 import { basicFacts, datasetTiles, sourceGroups, storageFacts, type Fact } from "@/lib/registry/dataset-facts"
 
-function Facts({ title, icon: Icon, facts }: { title: string; icon: typeof Database; facts: Fact[] }) {
+function Facts({ title, icon: Icon, facts, children }: { title: string; icon: typeof Database; facts: Fact[]; children?: React.ReactNode }) {
   const { shown, toggle } = useLongList(facts)
   return (
     <Card>
@@ -32,6 +33,7 @@ function Facts({ title, icon: Icon, facts }: { title: string; icon: typeof Datab
           <InfoRow key={f.label} label={f.label} value={<span className="[overflow-wrap:anywhere]">{f.value}</span>} />
         ))}
         {toggle}
+        {children}
       </CardContent>
     </Card>
   )
@@ -117,7 +119,11 @@ export function RegisteredOverview({ record, name, visibility }: { record: Catal
           </CardContent>
         </Card>
         <div className="flex flex-col gap-6">
-          {storageFacts(record).length > 0 && <Facts title="저장 정보" icon={HardDrive} facts={storageFacts(record)} />}
+          {(storageFacts(record).length > 0 || record.annotation_file) && (
+            <Facts title="저장 정보" icon={HardDrive} facts={storageFacts(record)}>
+              {record.annotation_file && <AnnotationFileRow file={record.annotation_file} />}
+            </Facts>
+          )}
           {record.file_summary?.labels ? (
             <LabelCounts labels={record.file_summary.labels} />
           ) : (

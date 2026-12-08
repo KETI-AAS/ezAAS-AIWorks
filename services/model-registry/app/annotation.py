@@ -1,13 +1,21 @@
-# annotation 표(CSV) → 타깃 행 하나. 순수 함수: 파일 · 네트워크를 모른다(바이트를 받는다).
+# annotation 표(CSV · xlsx) → 타깃 행 하나 · 입력 열 행들. 순수 함수: 파일 · 네트워크를 모른다(바이트를 받는다).
 # 스펙 v1 의 필수 열(column_name · role · data_type)과 role=Y 한 행만 본다. 문제는 던지지 않고 알림 낱말로 돌려준다.
+# 꼴은 내용으로 가린다(0258): zip 안에 xl/workbook.xml 이 있으면 xlsx, 아니면 UTF-8 글이면 CSV. 이름 · AAS 의 형식 표시(contentType)는 믿지 않는다.
 import csv
 import dataclasses
 import io
 import re
 
+from .dataset_summary_xlsx import TooBig, is_xlsx, read_sheet_rows
+
 MAX_ROWS = 10_000
 MAX_NAME_CHARS = 200  # 값 이름 하나의 글자 수 상한. 넘는 이름만 버린다.
 REQUIRED = ("column_name", "role", "data_type")
+XLSX, CSV = "xlsx", "csv"
+XLSX_MAX_XML_BYTES = 50_000_000  # 풀린 시트 XML 하나의 상한(파일 자체는 aasx.read_supplementary 의 5 MB)
+XLSX_MAX_COLUMNS = 64            # 주석 표는 열 몇 개다 — 앞 64 열만 본다
+XLSX_HEADER_ROWS = 20            # 시트마다 앞 20 줄 안에서 필수 열이 다 있는 줄을 열 이름 줄로 본다
+MIME = {XLSX: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", CSV: "text/csv; charset=utf-8"}
 
 
 def _at(row: list[str], i: int | None) -> str | None:
@@ -25,6 +33,8 @@ class AnnotationRead:
     probabilities: list[dict]
     issue: str | None
     notes: tuple[str, ...]
+    inputs: tuple[dict, ...] = ()  # role=X 행(열 이름 · 형 · 단위 · 설명) — 입력 칸 단위 · 뜻의 재료
+    format: str | None = None      # 내용으로 가린 꼴(xlsx | csv). 못 가렸으면 None
 
 
 def _split_items(text: str | None) -> list[tuple[str, str | None]]:
@@ -47,14 +57,46 @@ def _language_columns(index: dict[str, int]) -> list[tuple[str, int]]:
     return found
 
 
-def _rows(data: bytes, file_name: str):
-    """(머리 칸 번호, 본문 줄, 알림 낱말). 알림이 있으면 앞 둘은 None."""
-    if not file_name.strip().lower().endswith(".csv"):
-        return None, None, "annotation_format_unsupported"
+def sniff_format(data: bytes) -> str | None:
+    """내용으로 가린 꼴: xlsx | csv | None(zip 인데 엑셀이 아니거나 UTF-8 글이 아님)."""
+    if data[:4] == b"PK\x03\x04":
+        return XLSX if is_xlsx(io.BytesIO(data)) else None
     try:
-        rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
-    except (UnicodeDecodeError, csv.Error):
-        return None, None, "annotation_unreadable"
+        data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
+    return CSV
+
+
+def _table(data: bytes, fmt: str | None) -> tuple[list[list[str]] | None, str | None]:
+    """(머리 줄부터의 줄들, 알림 낱말). CSV 는 첫 줄이 머리, xlsx 는 시트 차례로 앞 줄들 안에서 필수 열이 다 있는 첫 줄이 머리."""
+    if fmt == CSV:
+        try:
+            return list(csv.reader(io.StringIO(data.decode("utf-8-sig")))), None
+        except csv.Error:
+            return None, "annotation_unreadable"
+    try:
+        sheets = read_sheet_rows(io.BytesIO(data), max_rows=MAX_ROWS + XLSX_HEADER_ROWS,
+                                 max_xml_bytes=XLSX_MAX_XML_BYTES, max_columns=XLSX_MAX_COLUMNS)
+    except TooBig:
+        return None, "annotation_too_large"
+    except Exception:  # 깨진 통합 문서(XML · 관계 · 목차) — 까닭은 낱말 하나로
+        return None, "annotation_unreadable"
+    for rows in sheets:
+        for at, row in enumerate(rows[:XLSX_HEADER_ROWS]):
+            if all(c in {h.strip().lower() for h in row} for c in REQUIRED):
+                return rows[at:], None
+    return [], None
+
+
+def _rows(data: bytes, file_name: str):
+    """(머리 칸 번호, 본문 줄, 알림 낱말). 알림이 있으면 앞 둘은 None. file_name 은 꼴 가르기에 쓰지 않는다."""
+    fmt = sniff_format(data)
+    if fmt is None:
+        return None, None, "annotation_unreadable" if data[:4] != b"PK\x03\x04" else "annotation_format_unsupported"
+    rows, issue = _table(data, fmt)
+    if issue:
+        return None, None, issue
     if not rows:
         return None, None, "annotation_columns_missing"
     index: dict[str, int] = {}
@@ -69,6 +111,19 @@ def _rows(data: bytes, file_name: str):
     if len(set(named)) != len(named):
         return None, None, "annotation_duplicate_column"
     return index, body, None
+
+
+def _inputs(body, index) -> tuple[dict, ...]:
+    """role=X 행 → (열 이름 · 형 · 단위 · 설명). 열 이름이 빈 행은 뺀다. 단위 · 설명이 긴 글은 MAX_NAME_CHARS 에서 자른다."""
+    def short(v: str | None) -> str | None:
+        return v[:MAX_NAME_CHARS] if v else None
+
+    return tuple(
+        {"column_name": name, "data_type": (_cell(r, index, "data_type") or "").lower() or None,
+         "unit": short(_cell(r, index, "unit")), "description": short(_cell(r, index, "description"))}
+        for r in body
+        if (_cell(r, index, "role") or "").upper() == "X" and (name := _cell(r, index, "column_name"))
+    )
 
 
 def _target_dict(r: list[str], index: dict[str, int]) -> dict:
@@ -141,15 +196,16 @@ def _probabilities(body, index, target: dict, notes: list[str]) -> list[dict]:
 
 def read_annotation(data: bytes, file_name: str) -> AnnotationRead:
     """타깃 행 + 값 이름 표 + 확률 행. 문제는 던지지 않고 알림 낱말로 돌려준다(사용자 글은 싣지 않는다)."""
+    fmt = sniff_format(data)
     target, issue = read_target(data, file_name)
     if target is None:
-        return AnnotationRead(None, [], issue, ())
+        return AnnotationRead(None, [], issue, (), format=fmt)
     index, body, _ = _rows(data, file_name)
     r = next(r for r in body if (_cell(r, index, "role") or "").upper() == "Y")
     notes: list[str] = []
     target["category_names"] = _category_names(r, index, target["categories"] or [], notes)
     probs = _probabilities(body, index, target, notes)
-    return AnnotationRead(target, probs, None, tuple(notes))
+    return AnnotationRead(target, probs, None, tuple(notes), _inputs(body, index), fmt)
 
 
 def read_target(data: bytes, file_name: str) -> tuple[dict | None, str | None]:

@@ -19,7 +19,13 @@ export const NO_DATASET_FILE_REASON = "이 등록에는 데이터셋 파일이 �
 
 export const FILE_DOWNLOAD_NOTE = "이 판을 등록할 때 올린 파일을 그대로 받습니다. 공개 범위가 비공개이면 등록한 사람만 받을 수 있습니다."
 
-export type FileKind = "model" | "dataset"
+export type FileKind = "model" | "dataset" | "annotation"
+
+// 주석 파일 줄(0258) — 데이터셋 · AI 페어 상세. 꼴은 등록이 내용으로 가린 것(AAS 에 적힌 형식 표시는 틀릴 수 있다)
+export const ANNOTATION_LABEL = "주석 파일 (Annotation)"
+export const ANNOTATION_FORMAT_WORDS: Record<"xlsx" | "csv", string> = { xlsx: "엑셀(xlsx)", csv: "CSV" }
+export const ANNOTATION_NOT_PACKED = "AAS 에 경로만 있고 파일은 담기지 않았습니다"
+export const ANNOTATION_NO_DOWNLOAD = "이 데이터셋에 묶인 등록이 없어 받을 수 없습니다"
 
 /** 같은 출처의 중계 주소. versionId 는 고른 판 번호. */
 export function fileDownloadHref(versionId: number, kind: FileKind): string {

@@ -134,6 +134,16 @@ export type CatalogDatasetVersion = {
   columns: number | null
 }
 // visibility: 이 데이터셋에 묶인 등록 중 처음으로 데이터셋 글을 저장한 등록의 공개 범위(표시만 · 아무것도 막지 않는다). 저장한 적이 없으면 null.
+// 주석 파일 줄(0258). name · size_bytes 는 등록이 파일을 담았을 때만, download_version_id 는 받을 수 있을 때만(그 판의 files/annotation).
+// issue 는 읽기 알림 낱말(code-words noteWord 로 글을 만든다). format 은 등록이 내용으로 가린 꼴.
+export type CatalogAnnotationFile = {
+  name: string | null
+  format: "xlsx" | "csv" | null
+  size_bytes: number | null
+  issue: string | null
+  download_version_id: number | null
+}
+
 export type CatalogDatasetDetail = CatalogDataset &
   // file_summary: 올린 데이터셋 파일에서 읽은 값(0234). 없거나 옛 응답이면 칸이 없다
   CatalogEnvironment & {
@@ -145,6 +155,8 @@ export type CatalogDatasetDetail = CatalogDataset &
     stored_file?: CatalogStoredFile
     boundary?: Record<string, string>
     aas_storage?: string
+    // AAS 에 주석 파일 자리가 있을 때만(0258)
+    annotation_file?: CatalogAnnotationFile
   }
 
 export type CatalogPairDetail = CatalogPairLine &

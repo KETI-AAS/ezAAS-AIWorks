@@ -17,7 +17,7 @@ const NOTE_WORDS: Record<string, string> = {
   annotation_file_missing: "AAS 에 적힌 첨부 표 파일을 찾지 못했습니다",
   annotation_too_large: "첨부 표가 너무 커서 읽지 않았습니다",
   annotation_unreadable: "첨부 표를 읽지 못했습니다",
-  annotation_format_unsupported: "첨부 표의 형식(.csv 가 아님)을 읽을 수 없습니다",
+  annotation_format_unsupported: "첨부 표의 형식(CSV · 엑셀이 아님)을 읽을 수 없습니다",
   annotation_columns_missing: "첨부 표에 필요한 열이 없습니다",
   annotation_duplicate_column: "첨부 표에 같은 이름의 열이 여럿 있습니다",
   annotation_target_count: "첨부 표에서 타깃 열을 하나로 정하지 못했습니다",

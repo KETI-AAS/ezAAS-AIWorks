@@ -257,12 +257,42 @@ def _annotation_note(aasx_path: str, file_name: str, notes_out: list[str]) -> di
     """첨부 annotation 표를 읽은 알림 칸(타깃 · 확률 또는 까닭 낱말). 알림 낱말은 notes_out 에 더한다."""
     data, issue = aasx.read_supplementary(aasx_path, file_name)
     read = annotation.read_annotation(data, file_name) if data is not None else None
+    # 담긴 파일이면 내려받기 자리(0258): 이름 · 내용으로 가린 꼴 · 크기 · sha256 — 파일은 등록이 저장소 sha256/<해시> 에 따로 둔다
+    stored = ({"name": posixpath.basename(file_name.replace("\\", "/")) or None, "format": read.format if read else None,
+               "size_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()} if data is not None else {})
     if read is not None and read.target is not None:
         notes_out.extend(read.notes)
-        return {"file": file_name, "target": read.target, **({"probabilities": read.probabilities} if read.probabilities else {})}
+        return {"file": file_name, **stored, "target": read.target,
+                **({"probabilities": read.probabilities} if read.probabilities else {}),
+                **({"inputs": list(read.inputs)} if read.inputs else {})}
     issue = read.issue if read is not None else issue
     notes_out.append(str(issue))
-    return {"file": file_name, "issue": issue}
+    return {"file": file_name, **stored, "issue": issue}
+
+
+def annotation_of(labeled: dict | None) -> dict | None:
+    """labeled._registry.annotation(등록이 읽은 주석 파일 알림 칸). 없으면 None."""
+    note = ((labeled or {}).get(REGISTRY_KEY) or {}).get("annotation")
+    return note if isinstance(note, dict) else None
+
+
+def _store_annotation(deps: Deps, aasx_path: str, labeled: dict | None) -> None:
+    """AASX 에 담긴 주석 파일을 모델 저장소 sha256/<해시> 에 따로 둔다(없을 때만) — 상세의 「주석 파일」 내려받기가 읽는다(0258).
+    AASX 에서 다시 꺼낸 바이트의 해시가 알림 칸 것과 다르면 두지 않는다(받기는 그때 404)."""
+    note = annotation_of(labeled)
+    if not note or not isinstance(note.get("sha256"), str) or not isinstance(note.get("file"), str):
+        return
+    data, _ = aasx.read_supplementary(aasx_path, note["file"])
+    if data is None or hashlib.sha256(data).hexdigest() != note["sha256"]:
+        log.warning("주석 파일을 다시 꺼내지 못해 따로 두지 않음")
+        return
+    key = f"sha256/{note['sha256']}"
+    try:
+        if not deps.store.exists(key):
+            deps.store.put_bytes(key, data, annotation.MIME.get(note.get("format"), "application/octet-stream"))
+    except StoreUnavailable as e:
+        log.warning("저장소 오류: %s", e)
+        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True) from None
 
 
 def read_aas(deps: Deps, aasx_path: str) -> AasRead:
@@ -486,6 +516,7 @@ def register_model(
 
         _put_if_missing(deps, bundle.path, bundle.sha256, "application/zip")
         _put_if_missing(deps, aasx_path, aasx_digest, AASX_CONTENT_TYPE)
+        _store_annotation(deps, aasx_path, aas.dataset.labeled)
         ids = deps.register_rows(
             deps.db_url,
             actor_id=actor_id,

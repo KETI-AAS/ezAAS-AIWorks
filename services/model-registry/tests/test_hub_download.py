@@ -191,7 +191,7 @@ def test_같은_자료와_첨부로_두_번_등록하면_같은_해시이고_저
     for _ in range(2):
         assert _post(client).status_code == 201
     assert spy.rows[0]["aasx"].content_hash == spy.rows[1]["aasx"].content_hash
-    assert len(spy.uploads) == 2  # 묶음 하나 + AASX 하나
+    assert len(spy.uploads) == 3  # 묶음 하나 + AASX 하나 + 주석 파일 하나(0258) — 두 번째 등록은 아무것도 다시 올리지 않는다
 
 
 def test_첨부가_없는_AAS_는_Hub_에_닿지_않고_거울_포장과_같은_바이트다(api, fake_hub, tmp_path):

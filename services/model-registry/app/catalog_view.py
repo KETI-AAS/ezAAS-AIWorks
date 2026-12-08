@@ -333,12 +333,32 @@ def _stored_file(row: dict | None) -> dict[str, Any] | None:
             "uri": row["uri"] or None, "uploaded_at": _iso(row["created_at"])}
 
 
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def annotation_file(labeled: Any, bound_version_id: Any) -> dict[str, Any] | None:
+    """주석 파일 줄(0258): labeled._registry.annotation → {name, format, size_bytes, issue, download_version_id}. AAS 에 주석 파일 자리가
+    없으면 None. 등록이 파일을 담았으면(sha256) name · 크기가 있고, 받기는 download_version_id 판의 files/annotation 으로 한다(담기지 않았으면 None).
+    경로 글(file)과 타깃 · 입력 행은 싣지 않는다 — 입력 칸 단위 · 뜻은 엔진 계약 길로 간다."""
+    note = _dict(_dict(_dict(labeled).get("_registry")).get("annotation"))
+    if not note:
+        return None
+    stored = isinstance(note.get("sha256"), str) and bool(_SHA256.fullmatch(note["sha256"])) and isinstance(note.get("name"), str)
+    issue = note.get("issue")
+    fmt = note.get("format")
+    return {"name": note["name"] if stored else None, "format": fmt if fmt in ("xlsx", "csv") else None,
+            "size_bytes": _int(note.get("size_bytes")) if stored else None,
+            "issue": issue if isinstance(issue, str) else None,
+            "download_version_id": bound_version_id if stored and isinstance(bound_version_id, int) else None}
+
+
 def dataset_body(raw: dict, limit: int) -> dict[str, Any]:
     summary = raw.get("dataset_file")  # 올린 파일에서 읽은 값(0234). 없으면 칸 자체를 싣지 않는다. AAS 값(records · columns)은 그대로다
     meta = _dict(raw["dataset"].get("metadata"))
     aas_storage = _dict(meta.get("_registry")).get("aas_storage")
     return {**dataset_item(raw["dataset"]), "visibility": dataset_card_visibility(raw.get("dataset_card")),
             "stored_file": _stored_file(raw.get("stored_file")),  # 우리 저장소에 올라온 파일(0234)
+            "annotation_file": annotation_file(raw["dataset"].get("labeled"), raw.get("bound_version_id")),
             "boundary": rows_of(raw["dataset"].get("boundary_conditions")),
             "aas_storage": aas_storage.strip() or None if isinstance(aas_storage, str) else None,
             **({"dataset_file": summary} if isinstance(summary, dict) else {}),

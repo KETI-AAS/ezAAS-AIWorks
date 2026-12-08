@@ -85,7 +85,8 @@ async function relayGetBody(request: Request, path: string, allowedQuery: readon
 
 // 파일 내려받기(GET) 중계(0221): 서비스가 흘려 주는 파일을 메모리에 모으지 않고 그대로 브라우저로 흘린다.
 // 브라우저로 넘기는 머리글은 아래 넷뿐이다(오류 몸통도 content-type 으로 알린다). X-Actor-User-Id 는 서버 설정값으로만 붙인다.
-export const DOWNLOAD_RESPONSE_HEADERS = ["content-type", "content-disposition", "content-length", "x-content-sha256"] as const
+// x-content-type-options(0258): 서비스가 주석 파일에 nosniff 를 붙인다 — 브라우저가 내용을 보고 꼴을 바꾸지 않게 그대로 넘긴다
+export const DOWNLOAD_RESPONSE_HEADERS = ["content-type", "content-disposition", "content-length", "x-content-sha256", "x-content-type-options"] as const
 
 export function relayDownload(request: Request, path: string): Promise<Response> {
   return withRequestId(request, `/api${path}`, (requestId) => relayDownloadBody(request, path, requestId))

@@ -253,9 +253,9 @@ test("영어 훑기: 판정 risk 의 등록 결과 화면에 칸 키 · 출처 �
 // 영어 훑기 — 세 화면의 모든 탭에서 보이는 글(왼쪽 메뉴 · 위 띠 제외)의 라틴 낱말을 모은다.
 // 빼는 것: 고유명사(fixtures/proper-nouns) · 모델과 데이터가 가진 값(칸 이름 · 출력 이름과 뜻 · 식별자) · 공통 출처 배지(DB) · 올린 파일 이름 · 파일 꼴 이름(CSV)(0221 내려받기 단추).
 // 데이터셋 상세의 칸 이름은 「한국어 기술 용어 (English)」(사람 12-07) — 괄호째 정한 것만 뺀다.
-const PAIRED_NAMES = ["(Task)", "(Classes)", "(Records)", "(Files)", "(Format)", "(Size)", "(Storage)", "(Name)", "(Version)", "(Columns)", "(Path)", "(File)", "(License)", "(Target)", "(Label)", "(Source)", "(Product URI)", "AI-ready"]
+const PAIRED_NAMES = ["(Task)", "(Classes)", "(Records)", "(Files)", "(Format)", "(Size)", "(Storage)", "(Name)", "(Version)", "(Columns)", "(Path)", "(File)", "(License)", "(Target)", "(Label)", "(Source)", "(Product URI)", "AI-ready", "(Annotation)", "(xlsx)"]
 const STORED_VALUES = [`s3://aas-datasets/sha256/${"b".repeat(64)}`] // 올라온 파일의 자리(0234)
-const DATA_VALUES = ["IN/OUT GAP", "AMBIENT_TEMP", "RATIO_2", "MIX3", "X1", "Y1", "urn:test:shell:71", "urn:test:shell:55", "urn:test:dataset", "thickness-model.zip", "두께 학습 데이터.csv"]
+const DATA_VALUES = ["IN/OUT GAP", "AMBIENT_TEMP", "RATIO_2", "MIX3", "X1", "Y1", "urn:test:shell:71", "urn:test:shell:55", "urn:test:dataset", "thickness-model.zip", "두께 학습 데이터.csv", "tmp-ann.xlsx"]
 
 test("영어 훑기: 세 화면의 모든 탭에 영어 화면 글이 없다", async ({ page }) => {
   const found: Record<string, string[]> = {}
@@ -291,4 +291,23 @@ test("빈 칸(0251): 분할 · 하드웨어 까닭 · 입력 설명 · 출력 �
   await expect(page.getByTestId("aas-input-notes").locator("li")).toHaveCount(2)
   await expect(page.getByTestId("output-columns").locator("tbody tr").first().locator("td").nth(1)).toHaveText("1")
   await shot(page, "0251-pair")
+})
+
+test("주석 파일(0258): 데이터셋 · 짝 상세에 「주석 파일 (Annotation)」 줄과 받기 · 등록 결과에 「담은 첨부」", async ({ page, request }) => {
+  for (const url of ["/datasets/regd-9", "/pairs/regp-71"]) {
+    await page.goto(url)
+    const row = page.getByTestId("annotation-file")
+    await expect(row, url).toContainText("tmp-ann.xlsx")
+    await expect(row, url).toContainText("엑셀(xlsx) · 2.0 KB")
+    await expect(page.getByText("주석 파일 (Annotation)").first(), url).toBeVisible()
+    await expect(page.getByTestId("download-annotation-file"), url).toHaveAttribute("href", "/api/model-registrations/71/files/annotation")
+  }
+  await shot(page, "0258-pair-annotation")
+  const r = await request.get("/api/model-registrations/71/files/annotation")
+  expect(r.status()).toBe(200)
+  expect(r.headers()["content-type"]).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+  expect(r.headers()["x-content-type-options"]).toBe("nosniff")
+  await page.goto("/register/result/61")
+  await expect(page.getByTestId("aasx-attachment-names")).toContainText("tmp-ann.xlsx")
+  await expect(page.getByTestId("aasx-attachment-names")).toContainText("담은 첨부")
 })

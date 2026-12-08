@@ -16,6 +16,9 @@ H = {"X-Actor-User-Id": "7"}
 MODEL_BYTES = b"M" * 2500
 DATASET_BYTES = "열,값\n1,2\n".encode() * 100
 
+ANN_BYTES = b"PK" + b"A" * 700  # 주석 파일(0258) — 저장소는 내용을 보지 않는다
+ANN_SHA = hashlib.sha256(ANN_BYTES).hexdigest()
+ANN_NOTE = {"file": "/aasx/files/tmp-ann.xlsx", "name": "tmp-ann.xlsx", "format": "xlsx", "size_bytes": len(ANN_BYTES), "sha256": ANN_SHA}
 
 class FakeStore:
     def __init__(self, bucket, blobs, down=False):
@@ -49,15 +52,16 @@ def dl():
     main._state.clear()
     main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 100)
 
-    def build(details=None, owner=7, model_obj="default", dataset_obj="default", down=None, known=(5,)):
-        model_store = FakeStore("bkt", {"sha256/m": MODEL_BYTES}, down=down == "model")
+    def build(details=None, owner=7, model_obj="default", dataset_obj="default", down=None, known=(5,), annotation="default"):
+        model_store = FakeStore("bkt", {"sha256/m": MODEL_BYTES, f"sha256/{ANN_SHA}": ANN_BYTES}, down=down == "model")
         dataset_store = FakeStore("aas-datasets", {"sha256/d": DATASET_BYTES}, down=down == "dataset")
         objects = {"model": _obj("bkt", "sha256/m", "model.zip", MODEL_BYTES, "application/zip") if model_obj == "default" else model_obj,
                    "dataset": _obj("aas-datasets", "sha256/d", "학습 데이터셋.csv", DATASET_BYTES, "text/csv") if dataset_obj == "default" else dataset_obj}
         main._state["deps"] = Deps(
             model_store, None, None, None, "postgresql://x", "bkt", lambda a: True, dataset_store=dataset_store,
             registration_owner=lambda vid: owner,
-            download_target=lambda vid, kind: {"first_details": details if details is not None else _details(), "object": objects[kind]} if vid in known else None)
+            download_target=lambda vid, kind: {"first_details": details if details is not None else _details(), "object": objects.get(kind),
+                                               "annotation": ANN_NOTE if annotation == "default" else annotation} if vid in known else None)
         return TestClient(main.app)
 
     yield build
@@ -143,3 +147,29 @@ def test_상세의_판마다_files_블록에_두_파일_정보가_있고_없으�
     odd = {**both, "dataset_file_format": None}  # object_type 이 비면 other
     assert cv._version_brief(odd)["files"]["dataset"]["format"] == "other"
     assert cv._version_brief({"ai_model_version_id": 3, "version": "1", "created_at": T})["files"] == {"model": None, "dataset": None}
+
+
+def test_주석_파일은_가린_꼴의_형식으로_흘려_받고_nosniff_다(dl):
+    # 0258: AAS 의 형식 표시(text/plain)가 아니라 등록이 내용으로 가린 꼴(xlsx)의 형식으로 낸다
+    r = dl().get("/model-registrations/5/files/annotation", headers=H)
+    assert r.status_code == 200 and r.content == ANN_BYTES
+    assert r.headers["content-type"] == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    assert (r.headers["x-content-sha256"], r.headers["x-content-type-options"]) == (ANN_SHA, "nosniff")
+    assert r.headers["content-disposition"] == "attachment; filename=\"tmp-ann.xlsx\"; filename*=UTF-8''tmp-ann.xlsx"
+    r = dl(annotation={**ANN_NOTE, "format": None}).get("/model-registrations/5/files/annotation", headers=H)
+    assert r.status_code == 200 and r.headers["content-type"] == "application/octet-stream"  # 못 가린 꼴
+
+
+def test_주석_파일이_없으면_404_no_annotation_file_이고_공개_범위는_데이터셋_카드를_따른다(dl):
+    for note in (None, {"file": "/a.xlsx", "issue": "annotation_file_missing"}, {**ANN_NOTE, "sha256": "../x"},
+                 {**ANN_NOTE, "name": ""}, "글"):
+        r = dl(annotation=note).get("/model-registrations/5/files/annotation", headers=H)
+        assert (r.status_code, r.json()["error"]["code"]) == (404, "registration.no_annotation_file"), note
+    r = dl(annotation={**ANN_NOTE, "sha256": "0" * 64}).get("/model-registrations/5/files/annotation", headers=H)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "registration.file_missing")  # 저장소에 없음
+    c = dl(details=_details(model_vis="private", card_vis="public"), owner=3)
+    assert c.get("/model-registrations/5/files/annotation", headers=H).status_code == 200
+    c = dl(details=_details(model_vis="public", card_vis="private"), owner=3)
+    assert c.get("/model-registrations/5/files/annotation", headers=H).status_code == 403
+    r = dl().get("/model-registrations/5/files/aasx", headers=H)
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.bad_request")

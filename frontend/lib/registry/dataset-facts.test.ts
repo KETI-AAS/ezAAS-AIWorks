@@ -79,3 +79,43 @@ describe("등록된 데이터셋 상세", () => {
     for (const gone of ["학습/검증/시험", "나눈 비율", "내려받기", "즐겨찾기"]) expect(html).not.toContain(gone)
   })
 })
+
+// 0258: 데이터셋 상세 「저장 정보」 의 「주석 파일 (Annotation)」 줄 — 담긴 파일이면 받기 링크, 아니면 까닭
+describe("주석 파일 줄", () => {
+  const html = (annotation_file: unknown) =>
+    renderToStaticMarkup(createElement(RegisteredOverview, { record: detail({ annotation_file }), name: "데이터셋", visibility: null }))
+
+  it("담긴 파일이면 이름 · 꼴 · 크기와 그 판의 files/annotation 받기 링크", () => {
+    const d = detail({ annotation_file: { name: "tmp-ann.xlsx", format: "xlsx", size_bytes: 2048, issue: null, download_version_id: 80 } })
+    expect(d.annotation_file).toEqual({ name: "tmp-ann.xlsx", format: "xlsx", size_bytes: 2048, issue: null, download_version_id: 80 })
+    const out = html({ name: "tmp-ann.xlsx", format: "xlsx", size_bytes: 2048, issue: null, download_version_id: 80 })
+    expect(out).toContain("주석 파일 (Annotation)")
+    expect(out).toContain('href="/api/model-registrations/80/files/annotation"')
+    expect(out).toContain("tmp-ann.xlsx")
+    expect(out).toContain("엑셀(xlsx) · 2.0 KB")
+    expect(out).not.toContain("annotation-file-reason")
+  })
+
+  it("경로만 있고 담기지 않았으면 링크 없이 까닭 한 줄 · 알림 낱말은 한글로", () => {
+    const out = html({ name: null, format: null, size_bytes: null, issue: "annotation_file_missing", download_version_id: null })
+    expect(out).toContain("주석 파일 (Annotation)")
+    expect(out).toContain("AAS 에 경로만 있고 파일은 담기지 않았습니다")
+    expect(out).not.toContain("files/annotation")
+    expect(out).not.toContain("annotation_file_missing")
+  })
+
+  it("담겼지만 읽지 못했으면 받기는 두고 읽기 알림을 한글로 · 묶인 등록이 없으면 받기 없음", () => {
+    const out = html({ name: "a.bin", format: null, size_bytes: 10, issue: "annotation_format_unsupported", download_version_id: 7 })
+    expect(out).toContain('href="/api/model-registrations/7/files/annotation"')
+    expect(out).toContain("첨부 표의 형식(CSV · 엑셀이 아님)을 읽을 수 없습니다")
+    expect(out).not.toContain("annotation_format_unsupported")
+    const none = html({ name: "a.xlsx", format: "xlsx", size_bytes: 10, issue: null, download_version_id: null })
+    expect(none).toContain("이 데이터셋에 묶인 등록이 없어 받을 수 없습니다")
+    expect(none).not.toContain("files/annotation")
+  })
+
+  it("AAS 에 주석 파일 자리가 없으면 줄이 없다 · 모르는 꼴은 null", () => {
+    expect(html(undefined)).not.toContain("주석 파일 (Annotation)")
+    expect(detail({ annotation_file: { name: "x", format: "exe", size_bytes: 1, issue: null, download_version_id: 1 } }).annotation_file?.format).toBeNull()
+  })
+})

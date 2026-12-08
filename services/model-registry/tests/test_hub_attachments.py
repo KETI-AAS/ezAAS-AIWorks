@@ -176,8 +176,9 @@ def test_Hub_가_준_AASX_는_저장하지_않고_받은_파일은_지운다(tmp
     res = _register(spy, _cols(src), tmp_path, "hub")
     assert res["hub_attachments"] == {"packed": 1, "unmatched": 0, "unmatched_reasons": {}}
     hub_sha = hashlib.sha256(open(src, "rb").read()).hexdigest()
-    assert f"sha256/{hub_sha}" not in spy.uploads  # 묶음 하나 + 우리 포장 하나뿐
-    assert len(spy.uploads) == 2
+    assert f"sha256/{hub_sha}" not in spy.uploads  # 묶음 하나 + 우리 포장 하나 + 주석 파일 하나(0258 — 담긴 첨부 중 주석 파일만 따로 둔다)
+    csv_sha = hashlib.sha256(CSV.encode() if isinstance(CSV, str) else CSV).hexdigest()
+    assert len(spy.uploads) == 3 and f"sha256/{csv_sha}" in spy.uploads
 
 
 def test_읽히지_않는_거울_자료는_Hub_에_닿기_전에_거절한다(tmp_path):
