@@ -94,7 +94,8 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
     asked.push(route.request().url())
     return json(route, 200, HUB_LIST)
   })
-  await page.route(HUB_ENV_URL, (route) => json(route, 200, { instance_key: 501, deleted: false, environment: STRUCTURE }))
+  // aasx_source(0258): 이 서비스는 Hub 에서 첨부를 받아 담는 설정 — 1단계 알림이 그렇게 말한다
+  await page.route(HUB_ENV_URL, (route) => json(route, 200, { instance_key: 501, deleted: false, environment: STRUCTURE, aasx_source: "hub" }))
   await page.goto("/register")
 
   // 노란 띠(MockBanner)는 없다 — 허브 목록 · 등록 모두 실제로 붙은 길이다. AASX 한 화면 링크도 없다
@@ -131,6 +132,8 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   await expandNode(page, "AAS 환경")
   await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
   await expect(page.getByTestId("hub-notice")).toContainText("AAS 허브에서 고른 AAS 로 등록합니다")
+  await expect(page.getByTestId("hub-notice")).toContainText("첨부 파일(주석 파일 등)을 받아 함께 담습니다")
+  await expect(page.getByTestId("hub-notice")).not.toContainText("가져오지 않습니다")
   await expect(page.getByTestId("sample-notice")).toHaveCount(0)
   await page.getByRole("button", { name: "다음", exact: true }).click()
 
