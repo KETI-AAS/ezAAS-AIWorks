@@ -9,8 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { SOURCE_WORDS } from "@/lib/register/field-names"
 import { keywordsGap, summaryGap } from "@/lib/register/model-card"
-import { FIELD_TEXT } from "@/lib/register/question-text"
-import type { StdField } from "@/lib/register/step2-fields"
+import { FIELD_TEXT, FILL_WORDS } from "@/lib/register/question-text"
+import { stdFieldOk, type StdField } from "@/lib/register/step2-fields"
 
 /** 고르기 칸의 보기 목록. detailType 은 데이터 카테고리에 따라 달라 화면이 넘긴다. */
 export type FieldOptions = { detailType: readonly string[] }
@@ -47,9 +47,12 @@ export function FieldView({
   const origin = value.trim() && def.options !== "visibility" ? <SourceLine text={SOURCE_WORDS.typed} testId={`origin-${def.id}`} /> : null
   const rule = def.limit && text.rule ? <FieldRule gap={def.limit === "summary" ? summaryGap(value) : keywordsGap(value)} rule={text.rule} /> : null
 
+  // 빈 칸에는 표시가 없다(선택 칸 포함)
+  const mark = value.trim() && stdFieldOk(def, value) ? (def.kind === "select" ? FILL_WORDS.picked : FILL_WORDS.typed) : null
+
   if (def.kind === "text") {
     return (
-      <Field label={text.label} required={def.required}>
+      <Field label={text.label} required={def.required} mark={mark}>
         <Input data-reg-field={def.id} value={value} onChange={(event) => onChange(event.target.value)} placeholder={text.placeholder} className="h-11 px-4" />
         {help}
         {origin}
@@ -59,7 +62,7 @@ export function FieldView({
   }
   if (def.kind === "textarea") {
     return (
-      <Field label={text.label} required={def.required}>
+      <Field label={text.label} required={def.required} mark={mark}>
         <Textarea data-reg-field={def.id} value={value} onChange={(event) => onChange(event.target.value)} placeholder={text.placeholder} className="min-h-28" />
         {help}
         {rule}
@@ -70,7 +73,7 @@ export function FieldView({
   }
   if (def.kind === "keywords") {
     return (
-      <Field label={text.label} required={def.required}>
+      <Field label={text.label} required={def.required} mark={mark}>
         <KeywordField fieldId={def.id} value={value} suggestions={keywords.suggestions} onChange={onChange} onRegister={keywords.onRegister} />
         {help}
         {rule}
@@ -81,7 +84,7 @@ export function FieldView({
   }
   const choices = choicesOf(def, options)
   return (
-    <Field label={text.label} required={def.required}>
+    <Field label={text.label} required={def.required} mark={mark}>
       <Select items={def.options === "tasks" ? taskItems : undefined} value={value} onValueChange={(v) => onChange(v as string)}>
         <SelectTrigger data-reg-field={def.id} className="h-10 w-full rounded-lg">
           <SelectValue placeholder={text.placeholder} />

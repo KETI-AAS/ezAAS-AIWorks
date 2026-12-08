@@ -2,7 +2,7 @@
 // 묶음은 셋(AAS → 모델 → 데이터셋)이고 묶음 안에서 물음이 하나씩 열린다. 순서를 바꾸거나 물음을 켜고 끌 때는 이 파일 한 곳만 고친다.
 // 값은 여기서 들지 않는다 — 물음이 채워졌는지(ready)만 받아서 다음으로 갈 수 있는지를 판정한다.
 
-import { inferenceFieldsGapDetail, type InferenceCheck } from "@/lib/aas/ai-submodel"
+import { inferenceFieldsGapDetail, type InferenceCheck, type InferenceGapField } from "@/lib/aas/ai-submodel"
 
 export type GroupId = "aas" | "model" | "dataset" | "pair"
 
@@ -149,14 +149,23 @@ export function bandOf(current: QuestionId, list: readonly Question[] = ACTIVE):
   }))
 }
 
+/** 다른 칸은 맞는 값으로 가정하고 patch 한 칸에서만 막히는지 본다. */
+const gap = (patch: Partial<InferenceCheck>) => inferenceFieldsGapDetail({ modality: "tabular", outputTarget: "x", outputNames: ["x"], problem: "regression", classValues: [], ...patch })
+
+/** 추론 칸 하나가 채워졌고 규칙에 맞나(칸의 확인 표시 · 카드 0253). */
+export function inferenceFieldOk(field: InferenceGapField, f: InferenceCheck): boolean {
+  if (field === "modality") return !!f.modality.trim()
+  if (field === "outputTarget") return !!f.outputTarget.trim()
+  if (field === "outputNames") return gap({ outputNames: f.outputNames }) === null
+  if (field === "problem") return !!f.problem.trim()
+  return gap({ problem: "classification", classValues: f.classValues }) === null
+}
+
 /**
  * 추론 칸 다섯이 AAS 묶음의 세 물음(입력 종류 · 타깃 열과 출력 이름 · 문제 종류와 분류 값)에 나뉘어 있다 — 물음마다 채워졌나.
  * 규칙은 inferenceFieldsGapDetail 한 곳이다: 다른 물음의 칸은 맞는 값으로 가정하고 그 물음의 칸에서 막히는지만 본다.
  */
 export function inferenceReady(f: InferenceCheck): { A2: boolean; A3: boolean; A4: boolean } {
-  const okModality = "tabular"
-  const okNames = ["x"]
-  const gap = (patch: Partial<InferenceCheck>) => inferenceFieldsGapDetail({ modality: okModality, outputTarget: "x", outputNames: okNames, problem: "regression", classValues: [], ...patch })
   return {
     A2: !!f.modality.trim(),
     A3: gap({ outputTarget: f.outputTarget, outputNames: f.outputNames }) === null,

@@ -1,10 +1,12 @@
 "use client"
 
 // 등록 2 단계 물음들이 같이 쓰는 칸 부품(칸 틀 · 칸 아래 한 줄 · 키워드 · 점선 파일 상자 · 잠긴 값). register-workflow 에 있던 것을 그대로 옮겼다(카드 0224).
-import { Lock, Tag, UploadCloud, X } from "lucide-react"
+import { CircleAlert, CircleCheck, Clock, Lock, Tag, UploadCloud, X } from "lucide-react"
 import { useRef, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
+import { formatBytes } from "@/lib/inference/checks"
+import { FILL_WORDS } from "@/lib/register/question-text"
 import { cn } from "@/lib/utils"
 
 /** 칸 곁 한 줄: 저장 상한. 넘으면 지금 값이 왜 안 되는지(이때 다음 단계 단추가 막힌다). */
@@ -22,13 +24,26 @@ export function SourceLine({ text, testId }: { text: string | null | undefined; 
   )
 }
 
+/** 칸 이름 오른쪽의 「제대로 들어갔다」 표시(카드 0253). 색만으로 말하지 않게 아이콘 + 글. */
+export function OkMark({ word }: { word: string }) {
+  return (
+    <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-medium text-success" data-testid="field-ok">
+      <CircleCheck className="size-3.5" aria-hidden="true" />
+      {word}
+    </span>
+  )
+}
+
 export function Field({
   label,
   children,
   className,
   source,
   required,
+  mark,
 }: {
+  /** 칸이 통과했을 때의 낱말(없으면 표시도 없다) */
+  mark?: string | null
   label: string
   children: React.ReactNode
   className?: string
@@ -43,6 +58,7 @@ export function Field({
           {label}
           {required && <span className="ml-1 text-destructive" aria-hidden="true">*</span>}
         </label>
+        {mark && <OkMark word={mark} />}
       </div>
       {children}
       <SourceLine text={source} />
@@ -142,7 +158,11 @@ export function AssetFileField({
   onChange,
   problem,
   disabled = false,
+  checking = false,
+  contentChecked = true,
 }: {
+  checking?: boolean // 파일을 읽는 중 — 점검이 끝나기 전에는 「확인됨」 이라 하지 않는다
+  contentChecked?: boolean // false 면 고른 것만 말한다(내용을 점검하지 않는 칸)
   testId: string
   fieldKey?: string // 시험이 칸을 짚는 표시(고르기 단추에 붙는다)
   accept: string
@@ -154,6 +174,10 @@ export function AssetFileField({
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const message = file && !disabled ? problem : null
+  // 보이는 상태: 빔 · 오류 · 읽는 중 · 통과. data-status 는 앞의 셋(empty · error · picked) 그대로다.
+  const look = !file ? "empty" : problem ? "error" : checking ? "checking" : "ok"
+  const Icon = { empty: UploadCloud, error: CircleAlert, checking: Clock, ok: CircleCheck }[look]
+  const word = look === "error" ? FILL_WORDS.error : look === "checking" ? FILL_WORDS.checking : contentChecked ? FILL_WORDS.checked : FILL_WORDS.picked
 
   return (
     <>
@@ -173,7 +197,11 @@ export function AssetFileField({
         onChange(event.dataTransfer.files[0] ?? null)
       }}
       className={cn(
-        "flex min-h-12 w-full items-center rounded-xl border-2 border-dashed border-border transition-colors hover:border-primary/50 hover:bg-primary/5",
+        "flex min-h-12 w-full items-center rounded-xl border-2 transition-colors duration-150",
+        look === "empty" && "border-dashed border-border hover:border-primary/50 hover:bg-primary/5",
+        look === "checking" && "border-dashed border-border bg-muted/40",
+        look === "ok" && "border-solid border-success/60 bg-success/10",
+        look === "error" && "border-solid border-destructive/60 bg-destructive/10",
         dragging && "border-primary/50 bg-primary/5",
       )}
     >
@@ -193,8 +221,18 @@ export function AssetFileField({
         onClick={() => inputRef.current?.click()}
         className="flex min-h-11 min-w-0 flex-1 items-center gap-3 self-stretch rounded-xl px-4 text-left"
       >
-        <UploadCloud className="size-5 shrink-0 text-primary" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{file?.name || "파일을 선택해 주세요"}</span>
+        <Icon
+          aria-hidden="true"
+          className={cn("size-5 shrink-0", { empty: "text-primary", checking: "text-muted-foreground", ok: "text-success", error: "text-destructive" }[look])}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{file?.name || "파일을 선택해 주세요"}</span>
+          {file && (
+            <span className="block text-xs text-muted-foreground" data-testid={`${testId}-state`}>
+              {formatBytes(file.size)} · <span className={cn("font-medium", look === "ok" && "text-success", look === "error" && "text-destructive")}>{word}</span>
+            </span>
+          )}
+        </span>
         <span className="shrink-0 text-sm text-muted-foreground">찾아보기</span>
       </button>
       {file && !disabled && (
