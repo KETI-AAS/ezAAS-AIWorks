@@ -116,8 +116,16 @@ test("0270 — v1 상세 칸 = 등록 서비스 GET · 저장된 파일 칸 · �
   const facet = listText.slice(listText.indexOf("추론 가능 여부"), listText.indexOf("추론 가능 여부") + 60)
   const facetReady = Number(/추론 가능\s*\n?\s*(\d+)/.exec(facet.replace("추론 가능 여부", ""))?.[1] ?? NaN)
   const facetNot = Number(/추론 불가능\s*\n?\s*(\d+)/.exec(facet)?.[1] ?? NaN)
-  const cardsReady = (await page.getByText(/^추론 가능$/).count())
-  const cardsNot = (await page.getByText(/^추론 준비 (안 됨|실패)$/).count())
+  // 카드 뱃지만 센다(거르기 칸의 「추론 가능」 이름표는 카드 링크 밖이다)
+  const cards = page.locator('a[href^="/models/"]')
+  const cardsReady = await cards.filter({ has: page.getByText(/^추론 가능$/) }).count()
+  const cardsNot = await cards.filter({ has: page.getByText(/^추론 준비 (안 됨|실패)$/) }).count()
+
+  // 관리 화면의 저장소 둘러보기(R13 목록 · R14 버킷) — 오류 글 · 콘솔
+  await page.goto("/admin", { waitUntil: "networkidle" })
+  await page.waitForTimeout(1500)
+  const adminText = await page.locator("body").innerText()
+  saveRaw("admin.txt", adminText)
 
   const f = model.model_file
   const record = {
@@ -125,7 +133,8 @@ test("0270 — v1 상세 칸 = 등록 서비스 GET · 저장된 파일 칸 · �
     model: {
       framework: field(modelText, model.framework ? [model.framework] : []),
       learning_kind: field(modelText, model.learning_kind ? [model.learning_kind] : []),
-      input_kind: field(modelText, model.input_kind ? [model.input_kind] : []),
+      // v1 은 이 값을 inputs[].type → inputFormat 으로만 두고 어느 화면에도 그리지 않는다(model-detail.tsx:250) — 값만 기록
+      input_kind: { hasValue: Boolean(model.input_kind), notDrawnByV1: true, hash: model.input_kind ? h12(model.input_kind) : null },
       input_fields: { count: model.input_fields.length, ...field(modelText, model.input_fields.map((x) => x.name)) },
       output_fields: { count: model.output_fields.length, ...field(modelText, model.output_fields.map((x) => x.name)) },
       hyperparameters: { count: model.hyperparameters.length, ...field(modelText, model.hyperparameters.flatMap((x) => [x.name, x.value])) },
@@ -147,6 +156,8 @@ test("0270 — v1 상세 칸 = 등록 서비스 GET · 저장된 파일 칸 · �
       modelPanelError: modelText.includes("읽지 못했습니다") || modelText.includes("저장소 서비스에 연결하지 못했습니다"),
       datasetPanelError: datasetText.includes("읽지 못했습니다") || datasetText.includes("저장소 서비스에 연결하지 못했습니다"),
       modelPanelShowsObject: f ? modelText.includes(`s3://${f.bucket}/${f.key}`) : null,
+      adminError: adminText.includes("읽지 못했습니다") || adminText.includes("저장소 서비스에 연결하지 못했습니다"),
+      adminShowsObject: f ? adminText.includes(f.key) : null,
     },
     list: { facetReady, facetNot, cardsReady, cardsNot },
     consoleKept: seen.kept.length, consoleFiltered: seen.filtered,
@@ -162,6 +173,8 @@ test("0270 — v1 상세 칸 = 등록 서비스 GET · 저장된 파일 칸 · �
   expect(record.storage.modelPanelError, "모델 「저장된 파일」 오류 글").toBe(false)
   expect(record.storage.datasetPanelError, "데이터셋 「저장된 파일」 오류 글").toBe(false)
   if (f) expect(record.storage.modelPanelShowsObject, "모델 묶음 자리가 「저장된 파일」 에").toBe(true)
+  expect(record.storage.adminError, "관리 화면 저장소 둘러보기 오류 글").toBe(false)
+  if (f) expect(record.storage.adminShowsObject, "관리 화면 저장소 목록에 모델 묶음").toBe(true)
   expect(facetReady, "거르기 「추론 가능」 셈 = 카드").toBe(cardsReady)
   expect(facetNot, "거르기 「추론 불가능」 셈 = 카드").toBe(cardsNot)
   expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
