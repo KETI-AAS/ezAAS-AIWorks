@@ -1,0 +1,39 @@
+// v1 등록 화면의 「모델 파일 하나 + 데이터셋 파일」 → 엔진 묶음 zip (registry 0267). React 없음.
+// 묶음 짜기는 우리 화면(Registry 09ba2fc lib/register/bundle/*)을 그대로 옮긴 조각을 부른다 — 여기는 잇는 일만 한다:
+//   데이터셋 첫 줄(맞히는 열 뺌) → 기준 입력 · 확장자 → 실행 코드 도구 · 분류 값 → meta.json · entry.py 는 화면 서버 /api/bundle-entry.
+// 기준 답은 받지 않는다(없으면 엔진이 답 대조 없이 준비한다).
+import { autoTable, readDatasetHead, tableRead } from "@/lib/register/bundle/auto-input"
+import { buildBundle, type Built } from "@/lib/register/bundle/assemble"
+import { judgeMaterials } from "@/lib/register/bundle/materials"
+
+export type BundleAsk = {
+  model: File
+  dataset: File
+  /** AAS 의 맞히는 열(데이터셋 머리에서 빼는 열) */
+  target: string
+  problem: string
+  classValues: string[]
+  /** AAS 모델 명판의 도구 글(비어 있을 수 있다) */
+  aasTool: string
+}
+
+const fail = (code: string, message: string): Built => ({ ok: false, error: { status: 0, code, message } })
+
+export async function bundleFromDataset(a: BundleAsk): Promise<Built> {
+  const head = await readDatasetHead(a.dataset, a.target)
+  if (!head.ok) return fail("registration.reference_input_unreadable", head.reason)
+  const judged = judgeMaterials({
+    modelFileName: a.model.name,
+    entry: null,
+    requirements: null,
+    input: tableRead(autoTable(head, null, {})),
+    answer: null,
+    answerPicked: false,
+    target: a.target,
+    problem: a.problem,
+    classValues: a.classValues,
+    aasTool: a.aasTool,
+  })
+  if (!judged.materials) return fail("registration.bundle_materials_missing", judged.gap ?? "모델 파일과 기준 입력이 있어야 등록할 수 있습니다.")
+  return buildBundle(a.model, judged.materials)
+}

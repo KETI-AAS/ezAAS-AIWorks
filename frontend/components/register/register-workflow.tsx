@@ -46,9 +46,12 @@ import {
   type AssetKind,
 } from "@/lib/aas/extract-metadata"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
-import { inferenceFromAas } from "@/lib/api/capability-discovery"
+import { aasTarget, inferenceFromAas } from "@/lib/api/capability-discovery"
 import { DE_MODEL_FILE_EXTENSIONS, isDeModelFile, isZipName, toModelBundle } from "@/lib/api/model-bundle"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
+import { labelsFromDataset, PCB_DEFAULT_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
+import { uploadThenRegister } from "@/lib/register/upload-then-register"
+import { bundleFromDataset } from "@/lib/register/v1-bundle"
 import { getHubEnvironment, listHubInstances, type HubItem } from "@/lib/register/hub-client"
 import { sampleInstances, type SampleInstance } from "@/lib/aas/sample-instances"
 import { startModelValidation } from "@/lib/model-validation-store"
@@ -640,18 +643,25 @@ function LiveImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvir
   const [items, setItems] = useState<HubItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loadingKey, setLoadingKey] = useState<number | null>(null)
+  // registry 0267: 앞 50줄 밖의 Instance 도 고를 수 있게 찾기 칸(서비스 q — 이름 · 번호).
+  const [query, setQuery] = useState("")
 
   useEffect(() => {
     let alive = true
-    listHubInstances({ q: "", includeDeleted: false, limit: 50, offset: 0 }).then((r) => {
-      if (!alive) return
-      if (r.ok) setItems(r.data.items)
-      else setError(r.error.message)
-    })
+    const timer = window.setTimeout(() => {
+      listHubInstances({ q: query.trim(), includeDeleted: false, limit: 50, offset: 0 }).then((r) => {
+        if (!alive) return
+        if (r.ok) {
+          setItems(r.data.items)
+          setError(null)
+        } else setError(r.error.message)
+      })
+    }, query ? 300 : 0)
     return () => {
       alive = false
+      window.clearTimeout(timer)
     }
-  }, [])
+  }, [query])
 
   async function pick(item: HubItem) {
     setLoadingKey(item.instance_key)
@@ -669,6 +679,13 @@ function LiveImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvir
         <Server className="size-3.5 text-primary" />
         ezAAS 허브에서 내 Instance를 선택해 가져옵니다.
       </div>
+      <Input
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Instance 이름 또는 번호로 찾기"
+        aria-label="허브 Instance 찾기"
+        className="h-10"
+      />
       {error && (
         <Alert variant="destructive">
           <AlertCircle />
@@ -753,6 +770,8 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
   const [hubKey, setHubKey] = useState<string | null>(null)
   const [regResult, setRegResult] = useState<Registered | null>(null)
   const [regError, setRegError] = useState<RegError | null>(null)
+  // registry 0267: 데이터셋 파일에서 읽은 분류 값(맞히는 열은 AAS 에서). 파일을 안 골랐으면 null.
+  const [datasetLabels, setDatasetLabels] = useState<DatasetLabels | null>(null)
 
   const [datasetInput, setDatasetInput] = useState<DatasetForm>({
     title: "",
@@ -828,17 +847,37 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
     if (!liveGate.ok || !modelFile || !hubKey || !liveInference || !liveInference.ok || submitting) return
     setSubmitting(true)
     setRegError(null)
-    // 모델 파일 하나면 DE 묶음(zip, model/<파일>)으로 감싼다. 이미 .zip 이면 그대로 보낸다.
-    const bundle = await toModelBundle(modelFile)
-    const r = await registerModel({
-      hubInstanceKey: hubKey,
-      modelName: modelInput.title,
-      taskType: modelInput.task,
-      pythonVersion: "",
-      bundle,
-      inferenceFields: liveInference.body,
-      datasetTitle: datasetInput.title,
-    })
+    // registry 0267: .zip 이면 그대로, 모델 파일 하나면 데이터셋 첫 줄로 기준 입력을 채운 엔진 묶음을 짓는다(우리 화면 묶음 조각).
+    // 데이터셋 파일이 없으면 예전처럼 model/<파일> 로만 감싼다(준비에서 멈춤 — liveGate 가 먼저 막는다).
+    const body = liveInference.body
+    const built = isZipName(modelFile.name) || !datasetFile
+      ? { ok: true as const, file: await toModelBundle(modelFile) }
+      : await bundleFromDataset({
+          model: modelFile,
+          dataset: datasetFile,
+          target: body.output_target.value,
+          problem: body.problem.value,
+          classValues: body.class_values.value,
+          aasTool: modelMeta.framework ?? "",
+        })
+    if (!built.ok) {
+      setSubmitting(false)
+      setRegError(built.error)
+      return
+    }
+    // 데이터셋 파일이 있으면 먼저 올리고 그 지문을 등록 요청에 싣는다(학습 데이터셋으로 이어짐).
+    const r = await uploadThenRegister(datasetFile, (datasetSha256) =>
+      registerModel({
+        hubInstanceKey: hubKey,
+        modelName: modelInput.title,
+        taskType: modelInput.task,
+        pythonVersion: "",
+        bundle: built.file,
+        inferenceFields: body,
+        datasetTitle: datasetInput.title,
+        datasetSha256,
+      }),
+    )
     setSubmitting(false)
     if (r.ok) {
       setRegResult(r.data)
@@ -1012,7 +1051,25 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
   const isParsed = upload.status === "parsed"
 
   // 실제 연결 모드의 등록 조건: 허브에서 고른 AAS · 모델 파일 .zip · AAS 에서 추론 칸을 다 채울 수 있음
-  const liveInference = LIVE && upload.status === "parsed" ? inferenceFromAas(upload.env) : null
+  const liveTarget = LIVE && upload.status === "parsed" ? aasTarget(upload.env) : ""
+  const liveInference = LIVE && upload.status === "parsed"
+    ? inferenceFromAas(upload.env, datasetLabels?.ok ? { problem: PCB_DEFAULT_PROBLEM, classValues: datasetLabels.classValues } : undefined)
+    : null
+  const singleModelFile = !!modelFile && !isZipName(modelFile.name)
+  // registry 0267: 데이터셋 파일을 고르면 AAS 의 맞히는 열을 그 머리에서 찾아 분류 값을 읽는다(pcb-defaults).
+  useEffect(() => {
+    if (!LIVE || !datasetFile) {
+      setDatasetLabels(null)
+      return
+    }
+    let alive = true
+    labelsFromDataset(datasetFile, liveTarget).then((r) => {
+      if (alive) setDatasetLabels(r)
+    })
+    return () => {
+      alive = false
+    }
+  }, [LIVE, datasetFile, liveTarget])
   const liveGate: { ok: true } | { ok: false; reason: string } = !LIVE
     ? { ok: true }
     : !hubKey
@@ -1023,9 +1080,13 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
             reason:
               "모델 파일은 「학습된 모델 파일 (ML)」(.cbm · .pkl · .joblib · .json · .ubj · .txt · .onnx · .pt) 또는 「모델 패키지」(.zip)로 올려야 등록할 수 있습니다.",
           }
-        : liveInference && !liveInference.ok
-          ? { ok: false, reason: liveInference.reason }
-          : { ok: true }
+        : singleModelFile && !datasetFile
+          ? { ok: false, reason: "모델 파일 하나로 올릴 때는 데이터셋 파일(CSV)을 함께 골라야 합니다 — 첫 줄로 기준 입력을 채웁니다." }
+          : datasetLabels && !datasetLabels.ok
+            ? { ok: false, reason: datasetLabels.reason }
+            : liveInference && !liveInference.ok
+              ? { ok: false, reason: liveInference.reason }
+              : { ok: true }
 
   if (regResult) {
     const prepareText = regResult.prepare
@@ -1457,7 +1518,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                         <AssetFileField accept={datasetAssetAccept} file={datasetFile} onChange={setDatasetFile} />
                         <p className="text-xs text-muted-foreground">
                           {LIVE
-                            ? "데이터셋 정보는 허브 AAS에서 가져옵니다. 파일은 선택이며 지금은 등록 요청에 함께 보내지 않습니다."
+                            ? "데이터셋 정보는 허브 AAS에서 가져옵니다. CSV 파일을 고르면 학습 데이터셋으로 함께 올리고, 모델 파일 하나로 올릴 때는 첫 줄로 기준 입력을 채웁니다."
                             : "압축 패키지 또는 CSV, Parquet, JSON, 이미지, 오디오, 영상, NumPy 등 실제 데이터 파일을 업로드해 주세요."}
                         </p>
                       </Field>

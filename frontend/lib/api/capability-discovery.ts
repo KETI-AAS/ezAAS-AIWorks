@@ -9,7 +9,7 @@
  */
 import { exactSubmodelKind, inferenceFieldsGap, inferencePrefill } from "@/lib/aas/ai-submodel"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
-import { formFromPrefill, toInferenceBody, type InferenceFieldsBody } from "@/lib/register/inference-fields"
+import { formFromPrefill, parseOutputNames, toInferenceBody, type InferenceFieldsBody } from "@/lib/register/inference-fields"
 
 /** 등록한 모델의 「추론하기」를 막아 둘 때 보이는 까닭. 추론 화면(배포 엔진)을 연결하면 지운다. */
 export const DEPLOY_NOT_CONNECTED = "등록한 모델의 추론 화면은 아직 연결 전입니다."
@@ -20,20 +20,21 @@ export const DEPLOY_NOT_CONNECTED = "등록한 모델의 추론 화면은 아직
  */
 export function inferenceFromAas(
   env: AasEnvironment,
+  /** registry 0267: AAS 가 못 준 칸을 데이터셋 파일에서 메운 값(lib/register/pcb-defaults). 없으면 예전처럼 AAS 값만. */
+  fill?: { problem: string; classValues: string[] },
 ): { ok: true; body: InferenceFieldsBody } | { ok: false; reason: string } {
-  const submodels = env.submodels ?? []
-  const datasetSm = submodels.find((s) => exactSubmodelKind(s) === "dataset")
-  const modelSm = submodels.find((s) => exactSubmodelKind(s) === "model")
-  const prefill = inferencePrefill(modelSm, datasetSm)
+  const prefill = aasPrefill(env)
   const form = formFromPrefill(prefill)
+  if (fill && !form.problem) form.problem = fill.problem
+  if (fill && form.problem === "classification") form.classValues = fill.classValues.join(";")
   const gap = inferenceFieldsGap({
     modality: form.modality,
     outputTarget: form.outputTarget,
     outputNames: prefill.outputNames.value,
     problem: form.problem,
-    classValues: [],
+    classValues: parseOutputNames(form.classValues),
   })
-  if (gap || prefill.problem.value === "classification") {
+  if (gap || (!fill && form.problem === "classification")) {
     return {
       ok: false,
       reason:
@@ -43,3 +44,13 @@ export function inferenceFromAas(
   }
   return { ok: true, body: toInferenceBody(form, prefill) }
 }
+
+function aasPrefill(env: AasEnvironment) {
+  const submodels = env.submodels ?? []
+  const datasetSm = submodels.find((s) => exactSubmodelKind(s) === "dataset")
+  const modelSm = submodels.find((s) => exactSubmodelKind(s) === "model")
+  return inferencePrefill(modelSm, datasetSm)
+}
+
+/** registry 0267: AAS 의 맞히는 열(데이터셋 파일 머리에서 찾을 열). 없으면 빈 글. */
+export const aasTarget = (env: AasEnvironment) => aasPrefill(env).outputTarget.value

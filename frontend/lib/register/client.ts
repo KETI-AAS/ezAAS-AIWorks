@@ -63,7 +63,8 @@ const asciiName = (name: string) => name.replace(/[^\x20-\x7e]/g, "_")
 // AASX 출처는 허브 목록에서 고른 인스턴스 키 하나뿐이다(서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다).
 export type AasxSource = { hubInstanceKey: string }
 // datasetTitle: 등록 2단계 데이터셋 제목(선택). 서비스는 AAS 에 데이터셋 이름이 없을 때만 그 값을 저장 이름으로 쓴다(0172 ①).
-export type RegisterInput = AasxSource & { modelName: string; taskType: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string }
+// datasetSha256: 먼저 uploadDataset 으로 올린 학습 데이터셋 파일의 지문(registry 0267 — 우리 화면 09ba2fc 의 0221 과 같은 머리글).
+export type RegisterInput = AasxSource & { modelName: string; taskType: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string; datasetSha256?: string }
 
 export const registerModel = (i: RegisterInput) =>
   post<Registered>("/api/model-registrations", i.bundle, {
@@ -77,7 +78,23 @@ export const registerModel = (i: RegisterInput) =>
     ...(i.pythonVersion ? { "X-Python-Version": i.pythonVersion } : {}),
     // X-Model-Name 과 같이 UTF-8 퍼센트 인코딩(머리글은 ASCII 만) · 비었으면 보내지 않는다(옛 요청과 같음)
     ...(i.datasetTitle?.trim() ? { "X-Dataset-Title": encodeURIComponent(i.datasetTitle.trim()) } : {}),
+    ...(i.datasetSha256 ? { "X-Dataset-Sha256": i.datasetSha256 } : {}),
   })
+
+// 학습 데이터셋 파일 올리기(registry 0267 — 우리 화면 09ba2fc lib/register/client.ts uploadDataset 그대로).
+// 서비스가 지문을 열쇠로 저장하고 그 지문을 돌려준다 — 등록 요청이 X-Dataset-Sha256 으로 싣는다.
+export type DatasetUpload = { sha256: string; sizeBytes: number; fileName: string; format: string; storageObjectId: number }
+type DatasetUploadBody = { sha256: string; size_bytes: number; file_name: string; format: string; storage_object_id: number }
+
+export async function uploadDataset(file: File): Promise<RegResult<DatasetUpload>> {
+  const r = await post<DatasetUploadBody>("/api/dataset-uploads", file, {
+    "Content-Type": file.type || "application/octet-stream",
+    "X-File-Name": encodeURIComponent(file.name),
+  })
+  if (!r.ok) return r
+  const d = r.data
+  return { ok: true, data: { sha256: d.sha256, sizeBytes: d.size_bytes, fileName: d.file_name, format: d.format, storageObjectId: d.storage_object_id } }
+}
 
 export const retryPrepare = (versionId: number) =>
   post<{ job_id: number; status: string }>(`/api/model-registrations/${versionId}/prepare`, undefined, {})

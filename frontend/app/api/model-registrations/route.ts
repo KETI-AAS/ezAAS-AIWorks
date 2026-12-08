@@ -13,6 +13,7 @@ const FORWARD_REQUEST_HEADERS = [
   "x-python-version",
   "x-inference-fields",
   "x-dataset-title", // 2단계 데이터셋 제목(선택 · 0172 ①)
+  "x-dataset-sha256", // 먼저 올린 학습 데이터셋 파일의 지문(registry 0267)
 ]
 
 // 본문(모델 묶음 zip)은 읽지 않고 그대로 서비스로 흘린다(메모리에 모으지 않는다).
