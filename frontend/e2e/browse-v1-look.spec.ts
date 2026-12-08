@@ -17,7 +17,7 @@ const SHOT_DIR = process.env.E2E_SHOT_DIR?.trim() ?? ""
 const EXTRA = [...MENU_AI, ...TEXT_FORMATS, ...PARQUET_FORMAT]
 
 const PAGES = [
-  { path: "/pairs", name: "AI 페어", sorts: ["최신순", "성능순"], gone: ["내려받기순", "사용량순"] },
+  { path: "/pairs", name: "페어", sorts: ["최신순", "성능순"], gone: ["내려받기순", "사용량순"] },
   { path: "/datasets", name: "데이터셋", sorts: ["최신순", "건수순"], gone: ["성능순", "사용량순"] },
   { path: "/models", name: "모델", sorts: ["최신순", "성능순"], gone: ["사용량순"] },
 ] as const

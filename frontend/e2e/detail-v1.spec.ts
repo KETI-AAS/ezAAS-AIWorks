@@ -176,7 +176,7 @@ test("데이터셋 상세: 작업 종류는 한글, 연결된 회귀 모델에 �
   await expect(page.getByText("Regression", { exact: true })).toHaveCount(0)
   await page.getByRole("tab", { name: "연결된 모델" }).click()
   const card = page.locator('a[href="/models/reg-71"]')
-  await expect(card).toContainText("평균 제곱근 오차 0.0421")
+  await expect(card).toContainText("평균 제곱근 오차 (RMSE) 0.0421")
   await expect(card).not.toContainText("정확도")
 })
 

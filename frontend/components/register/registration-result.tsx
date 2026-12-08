@@ -15,6 +15,7 @@ import { prepJobView } from "@/lib/register/prep-job-view"
 import { cardSaveView, initialCardSave, resaveDatasetCard, type CardSaveState, type DatasetCardOutcome } from "@/lib/register/register-flow"
 import { checkFieldWord, prepFailureWord } from "@/lib/register/code-words"
 import { readinessView } from "@/lib/register/readiness-view"
+import { prepareStartFailText } from "@/lib/register/reprepare"
 import { trainContractText } from "@/lib/register/train-contract-text"
 import { parseTrainingDataset, trainingDatasetLine } from "@/lib/register/training-dataset-line"
 import type { ReviewPhase } from "@/lib/review/review-text"
@@ -164,7 +165,7 @@ export function RegistrationResult({ result, datasetCard }: { result: Registered
       setPrepareErr(null)
       setJobId(r.data.job_id)
     } else {
-      setRetryMsg(r.error.message)
+      setRetryMsg(prepareStartFailText(r.error, "「다시 시작」 을"))
     }
   }
 

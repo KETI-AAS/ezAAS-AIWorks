@@ -416,7 +416,7 @@ test("(가짜 응답) 옛 흐름: 태스크와 문제 종류가 같으면 알림
   await expect(page.getByTestId("task-mismatch")).toHaveCount(0)
 
   await page.locator('[data-reg-field="task"]').click()
-  await page.getByRole("option", { name: "회귀", exact: true }).click()
+  await page.getByRole("option", { name: "회귀 (Regression)", exact: true }).click()
   await expect(page.getByTestId("task-mismatch")).toContainText("고른 태스크 회귀 · 추론 칸 문제 유형 분류")
 })
 

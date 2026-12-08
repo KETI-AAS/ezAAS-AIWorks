@@ -83,8 +83,8 @@ test("(가짜 응답) 회귀 199줄 CSV: 정답 열은 모델에 안 가고, 걸
   const rmse = Math.sqrt(diffs.reduce((a, e) => a + e * e, 0) / N)
   expect(await statsOf(page.getByTestId("regression-errors"))).toEqual({
     "정답 있는 줄": String(N),
-    "평균 절대 오차": sig6(mae),
-    "평균 제곱근 오차": sig6(rmse),
+    "평균 절대 오차 (MAE)": sig6(mae),
+    "평균 제곱근 오차 (RMSE)": sig6(rmse),
     "가장 큰 오차": sig6(Math.max(...diffs.map(Math.abs))),
   })
   await expect(page.getByTestId("regression-non-numeric")).toHaveCount(0)

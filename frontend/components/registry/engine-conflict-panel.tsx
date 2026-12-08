@@ -29,6 +29,7 @@ import {
 } from "@/lib/register/conflict-fix"
 import { AI_FRAMEWORK_OPTIONS } from "@/lib/register/inference-fields"
 import { readinessView } from "@/lib/register/readiness-view"
+import { prepareStartFailText } from "@/lib/register/reprepare"
 import { cn } from "@/lib/utils"
 
 // 모델 상세의 「엔진이 찾은 어긋남」 자리(0152). 엔진 판정(real)에 어긋남이 있을 때만 보인다 — 없고 고친 칸도 없으면 아무것도 그리지 않는다.
@@ -126,7 +127,9 @@ export function EngineConflictPanel({
     const p = await retryPrepare(versionId)
     if (!p.ok) {
       setPhase("failed")
-      return setMessage(`고친 값은 저장했지만 다시 준비를 시작하지 못했습니다 — ${p.error.message} 「다시 준비만」 을 눌러 한 번 더 시도해 주세요.`)
+      const why = prepareStartFailText(p.error, "「다시 준비만」 을")
+      const again = why === p.error.message ? " 「다시 준비만」 을 눌러 한 번 더 시도해 주세요." : ""
+      return setMessage(`고친 값은 저장했지만 다시 준비를 시작하지 못했습니다 — ${why}${again}`)
     }
     const end = await waitPrepared(p.data.job_id)
     if (!alive.current) return
@@ -146,7 +149,7 @@ export function EngineConflictPanel({
     const p = await retryPrepare(versionId)
     if (!p.ok) {
       setPhase("failed")
-      return setMessage(`다시 준비를 시작하지 못했습니다 — ${p.error.message}`)
+      return setMessage(`다시 준비를 시작하지 못했습니다 — ${prepareStartFailText(p.error, "「다시 준비만」 을")}`)
     }
     const end = await waitPrepared(p.data.job_id)
     if (!alive.current) return

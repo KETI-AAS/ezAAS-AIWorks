@@ -2,7 +2,7 @@
 import { expect, test } from "vitest"
 
 import type { ModelVersionStatus } from "@/lib/de/client"
-import { canReprepare, isScanRejection, prepareFailureText, REPREPARE_LABEL, reprepareActivity } from "./reprepare"
+import { canReprepare, isScanRejection, prepareFailureText, prepareStartFailText, REPREPARE_LABEL, reprepareActivity } from "./reprepare"
 
 const view = (prepare: ModelVersionStatus["prepare"], over: Partial<ModelVersionStatus> = {}): ModelVersionStatus => ({
   ai_model_version_id: 7,
@@ -70,4 +70,12 @@ test("활동 줄은 등록 때의 올리기 검사 줄(엔진 잡 목록)과 같
     title: "업로드 검사 · 버전 7 · 작업 12",
     href: "/register/result/7",
   })
+})
+
+test("다시 준비를 시작 못 할 때: 엔진이 잠깐 못 받으면 다음 할 일, 그 밖은 서버 글 — 내부 코드는 안 보인다", () => {
+  for (const code of ["engine.db_unavailable", "registration.de_unreachable", "relay.de_unreachable"]) {
+    const text = prepareStartFailText({ code, message: "DB 에 닿지 않는다" }, "「다시 준비만」 을")
+    expect(text).toBe("엔진이 지금 요청을 받지 못합니다(다시 띄우는 중일 수 있습니다). 잠시 뒤 「다시 준비만」 을 눌러 주세요.")
+  }
+  expect(prepareStartFailText({ code: "registration.not_found", message: "없는 판입니다." }, "「다시 준비만」 을")).toBe("없는 판입니다.")
 })

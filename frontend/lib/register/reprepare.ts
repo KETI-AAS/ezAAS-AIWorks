@@ -9,6 +9,15 @@ import { NEEDS_REVIEW_CODE } from "@/lib/register/prep-job-view"
 
 export const REPREPARE_LABEL = "다시 준비"
 
+// 엔진이 잠깐 못 받는 실패: 엔진의 DB 가 아직 안 붙었거나 엔진에 닿지 못함. 같은 요청을 잠시 뒤 다시 보내면 되는 것들이다.
+const ENGINE_AWAY: ReadonlySet<string> = new Set(["engine.db_unavailable", "registration.de_unreachable", "relay.de_unreachable"])
+
+/** 다시 준비를 시작하지 못한 까닭. 엔진이 잠깐 못 받는 실패면 다음 할 일(press — 예: 「다시 준비만」 을)을 함께 말하고, 그 밖은 서버 글. 내부 코드는 쓰지 않는다. */
+export function prepareStartFailText(error: { code: string; message: string }, press: string): string {
+  if (!ENGINE_AWAY.has(error.code)) return error.message
+  return `엔진이 지금 요청을 받지 못합니다(다시 띄우는 중일 수 있습니다). 잠시 뒤 ${press} 눌러 주세요.`
+}
+
 type PrepareLike = Pick<NonNullable<ModelVersionStatus["prepare"]>, "status" | "error" | "scan_verdict">
 
 function errorOf(error: unknown): { code: string | null; message: string | null } {
