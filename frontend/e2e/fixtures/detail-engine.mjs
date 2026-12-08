@@ -61,6 +61,7 @@ const engineRow = (id) => ({
   ...registration(id),
   aas_version_label: "1.0",
   dataset: { ai_dataset_id: 9, name: "두께 견본 데이터셋", product_aas_identifier: "urn:test:dataset", undecided: false, current_aid_version_id: 8, current_version: "1.0" },
+  hub_attachment_names: ["tmp-ann.xlsx"], // 담은 첨부 이름(0258) — 등록 결과의 「담은 첨부」 줄
 })
 
 const SHA_MODEL = "ab".repeat(32)
@@ -115,6 +116,8 @@ const datasetBody = () => ({
 })
 // 올라온 데이터셋 파일과 그 파일에서 읽은 요약(0234)
 const STORED = {
+  // 주석 파일 줄(0258): 담긴 xlsx · 71 판에서 받는다
+  annotation_file: { name: "tmp-ann.xlsx", format: "xlsx", size_bytes: 2048, issue: null, download_version_id: 71 },
   stored_file: { name: "두께 학습 데이터.csv", size_bytes: 1234567, format: "csv", uri: `s3://aas-datasets/sha256/${"b".repeat(64)}`, uploaded_at: at },
   dataset_file: { format: "csv", size_bytes: 1234567, status: "read", rows: 4321, columns: 6, column_names: ["X1", "RATIO_2", "MIX3", "IN/OUT GAP", "AMBIENT_TEMP", "Y1"], column_types: ["number", "number", "number", "number", "number", "number"], files: null },
 }
@@ -168,6 +171,13 @@ http
       })
     }
     if ((m = /^\/model-registrations\/(\d+)\/files\/(model|dataset)$/.exec(p)) && req.method === "GET") return download(Number(m[1]), m[2], res)
+    if (p === "/model-registrations/71/files/annotation" && req.method === "GET") {
+      res.writeHead(200, {
+        "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "x-content-type-options": "nosniff",
+        "content-disposition": "attachment; filename=\"tmp-ann.xlsx\"; filename*=UTF-8''tmp-ann.xlsx", "content-length": "9",
+      })
+      return res.end("PK-BYTES!")
+    }
     if (p === "/catalog/counts") return send(200, { models: Object.keys(MODELS).length, datasets: 1, pairs: Object.keys(MODELS).length })
     if (p === "/catalog/models") return send(200, { items: Object.values(MODELS) })
     if (p === "/catalog/datasets") return send(200, { items: [DATASET] })

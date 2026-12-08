@@ -91,7 +91,8 @@ describe("주석 파일 줄", () => {
     const out = html({ name: "tmp-ann.xlsx", format: "xlsx", size_bytes: 2048, issue: null, download_version_id: 80 })
     expect(out).toContain("주석 파일 (Annotation)")
     expect(out).toContain('href="/api/model-registrations/80/files/annotation"')
-    expect(out).toContain("tmp-ann.xlsx · 엑셀(xlsx) · 2.0 KB")
+    expect(out).toContain("tmp-ann.xlsx")
+    expect(out).toContain("엑셀(xlsx) · 2.0 KB")
     expect(out).not.toContain("annotation-file-reason")
   })
 
