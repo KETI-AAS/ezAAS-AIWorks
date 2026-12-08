@@ -27,15 +27,25 @@ function semanticValues(ref?: AasReference): string[] {
   return (ref?.keys ?? []).map((k) => (k?.value ?? "").trim()).filter(Boolean)
 }
 
-/** 의미 번호(semanticId 열쇠 값 아무거나) → 그다음 idShort 가 목록과 똑같을 때만 종류를 돌려준다. 못 맞추면 null. */
-export function exactSubmodelKind(sm: Submodel): SubmodelKind | null {
+/** 정확 판별의 근거: 무엇이(의미 번호 · idShort) 어떤 값으로 목록과 똑같았나(0250 — 1 단계 「찾은 자리」 줄). */
+export type ExactMatch = { kind: SubmodelKind; by: "semantic" | "idShort"; value: string }
+
+/** 의미 번호(semanticId 열쇠 값 아무거나) → 그다음 idShort 가 목록과 똑같을 때만 맞춘 근거를 돌려준다. 못 맞추면 null. */
+export function exactSubmodelMatch(sm: Submodel): ExactMatch | null {
   const sem = semanticValues(sm.semanticId)
-  if (sem.some((v) => DATASET_SEMANTIC_IDS.includes(v))) return "dataset"
-  if (sem.some((v) => MODEL_SEMANTIC_IDS.includes(v))) return "model"
+  const ds = sem.find((v) => DATASET_SEMANTIC_IDS.includes(v))
+  if (ds) return { kind: "dataset", by: "semantic", value: ds }
+  const md = sem.find((v) => MODEL_SEMANTIC_IDS.includes(v))
+  if (md) return { kind: "model", by: "semantic", value: md }
   const id = (sm.idShort ?? "").trim()
-  if (DATASET_ID_SHORTS.includes(id)) return "dataset"
-  if (MODEL_ID_SHORTS.includes(id)) return "model"
+  if (DATASET_ID_SHORTS.includes(id)) return { kind: "dataset", by: "idShort", value: id }
+  if (MODEL_ID_SHORTS.includes(id)) return { kind: "model", by: "idShort", value: id }
   return null
+}
+
+/** 의미 번호 → idShort 순으로 목록과 똑같을 때만 종류. 못 맞추면 null. */
+export function exactSubmodelKind(sm: Submodel): SubmodelKind | null {
+  return exactSubmodelMatch(sm)?.kind ?? null
 }
 
 /* ------------------------------------------------------------------ */

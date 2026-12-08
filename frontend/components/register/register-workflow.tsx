@@ -53,6 +53,8 @@ import { datasetCardBody } from "@/lib/register/dataset-card"
 import { registerThenSaveCard, type DatasetCardOutcome } from "@/lib/register/register-flow"
 import { registrationResultHref, requestActivityId, settleRegister } from "@/lib/jobs/request-activity"
 import { HubImportPanel } from "@/components/register/hub-import-panel"
+import { FoundWhereCards } from "@/components/register/found-where-cards"
+import { foundWhere } from "@/lib/register/found-where"
 import type { HubItem } from "@/lib/register/hub-client"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
 import type { ZipMeta } from "@/lib/register/bundle/zip-meta"
@@ -62,8 +64,8 @@ import { INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPE
 import { activeFor, FIRST_QUESTION, LAST_QUESTION, inferenceReady, type Branch, type ModelPath, type QuestionId, type Ready } from "@/lib/register/question-flow"
 import { NOTE_TEXT, type AnswerValues } from "@/lib/register/question-text"
 import { aasDatasetName } from "@/lib/register/aas-dataset-name"
-import { datasetCardValues, enabledFieldIds, fieldsForAas, slotValues } from "@/lib/register/step2-fields"
-import { step2Ready } from "@/lib/register/step2-ready"
+import { datasetCardValues, enabledFieldIds, fieldStatesOf, fieldsForAas, slotValues } from "@/lib/register/step2-fields"
+import { fieldValuesOf, step2Ready } from "@/lib/register/step2-ready"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { formatBytes } from "@/lib/inference/checks"
 import { fileProblem } from "@/lib/register/upload-card"
@@ -464,15 +466,22 @@ export function RegisterWorkflow() {
   // 물음마다 채워졌는지(다음으로 갈 수 있는지). 순서 · 이동 규칙은 lib/register/question-flow.ts, 추론 칸 다섯은 그 안의 inferenceReady 한 곳이 가른다.
   const inferReady = inferenceReady(inference)
   const branch: Branch = { path: packaged ? bundle.path : null, hasEntry: !!bundle.entry }
-  const ready: Ready = step2Ready({
+  const readyValues = {
     bundle: stepsOf({
       judged: bundle.judged, zipPicked: !!bundle.zip, zipSeen: !!bundle.zipSeen, zipProblem,
       modelPicked: !!modelFile, entryPicked: !!bundle.entry, input: bundle.input,
       answerPicked: !!bundle.refAnswer, answer: bundle.answer,
     }),
     model: modelUse, dataset: datasetInput, modelArtifactReady, datasetFileOk: Boolean(datasetFile && datasetFile.size > 0), pythonVersionOk: !!aasPython || !!pyVer, inference: inferReady,
-  }, fields)
+  }
+  const ready: Ready = step2Ready(readyValues, fields)
   const allReady = activeFor(branch).every((q) => ready[q.id])
+  // 칸 단위 찬 것 · 남은 것(0250): 물음 판정과 같은 값 · 같은 칸 목록. 비어도 통과하는 파일 칸(실행 코드 · 기준 답)은 실제로 골랐나를 함께 준다.
+  const tally = fieldStatesOf(
+    { ...fieldValuesOf(readyValues), given: { entryFile: !!bundle.entry, refAnswerFile: !!bundle.refAnswer } },
+    activeFor(branch).map((q) => q.id),
+    fields,
+  )
 
   /** 올리기 방법을 고른다: 다른 방법에서 고른 파일은 비우고 한 줄로 알린다. */
   function choosePath(next: ModelPath) {
@@ -694,55 +703,8 @@ export function RegisterWorkflow() {
 
             {isParsed && analysis && (
               <>
-                {/* Auto-detection summary */}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div
-                    className={cn(
-                      "flex items-center gap-3 rounded-xl border p-4",
-                      hasDataset
-                        ? "border-chart-3/40 bg-chart-3/5"
-                        : "border-border bg-muted/30",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "flex size-9 items-center justify-center rounded-lg",
-                        hasDataset
-                          ? "bg-chart-3/15 text-chart-3"
-                          : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      <Database className="size-4" />
-                    </span>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium">데이터셋 정보</span>
-                      <span className="text-xs text-muted-foreground">
-                        {hasDataset ? "자동으로 찾음" : "찾지 못함"}
-                      </span>
-                    </div>
-                  </div>
-                  <div
-                    className={cn(
-                      "flex items-center gap-3 rounded-xl border p-4",
-                      hasModel ? "border-primary/40 bg-primary/5" : "border-border bg-muted/30",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "flex size-9 items-center justify-center rounded-lg",
-                        hasModel ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      <Cpu className="size-4" />
-                    </span>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium">모델 정보</span>
-                      <span className="text-xs text-muted-foreground">
-                        {hasModel ? "자동으로 찾음" : "찾지 못함"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                {/* 찾은 자리: 어느 서브모델을 무엇으로 찾았고 무슨 값을 읽었나(0250) */}
+                <FoundWhereCards dataset={foundWhere(analysis, assignments, "dataset")} model={foundWhere(analysis, assignments, "model")} />
 
                 <div className="flex flex-col gap-6 border-t border-border pt-6">
                   {upload.tree && (
@@ -807,6 +769,7 @@ export function RegisterWorkflow() {
                 onLeaveFirst={() => goTo(1)}
                 onReview={() => goTo(3)}
                 reviewReady={allReady}
+                tally={tally}
                 onSkipped={(id) => {
                   if (id === "ME") bundle.setEntry(null)
                   if (id === "MR") bundle.setRequirements(null)

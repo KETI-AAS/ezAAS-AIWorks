@@ -19,7 +19,7 @@ import type {
   Submodel,
   SubmodelElement,
 } from "./aas-types"
-import { exactSubmodelKind, isPlaceholder } from "./ai-submodel"
+import { exactSubmodelMatch, isPlaceholder } from "./ai-submodel"
 
 export type AssetKind = "dataset" | "model" | "none"
 
@@ -31,8 +31,12 @@ export type DetectedSubmodel = {
   elementCount: number
   semantic?: string
   autoKind: AssetKind
+  /** autoKind 를 무엇으로 정했나: 의미 번호 · idShort 가 알려진 목록과 똑같았나, 이름 · 설명 글로 짐작했나(0250). none 이면 null. */
+  foundBy: FoundBy | null
   submodel: Submodel
 }
+
+export type FoundBy = { by: "semantic" | "idShort"; value: string } | { by: "guess" }
 
 export type DatasetMeta = {
   title?: string
@@ -308,18 +312,24 @@ function classifyIn(sm: Submodel, exact: AssetKind | null, all: (AssetKind | nul
 /** Classify every submodel in an environment and pick default AID / AIMN. */
 export function analyzeAas(env: AasEnvironment): AasAnalysis {
   const submodels = Array.isArray(env.submodels) ? env.submodels : []
-  const exactKinds = submodels.map(exactSubmodelKind)
-  const detected: DetectedSubmodel[] = submodels.map((sm, i) => ({
-    key: sm.id || sm.idShort || `submodel-${i}`,
-    idShort: sm.idShort || sm.id || `Submodel ${i + 1}`,
-    id: sm.id || "",
-    elementCount: Array.isArray(sm.submodelElements)
-      ? sm.submodelElements.length
-      : 0,
-    semantic: referenceValue(sm.semanticId),
-    autoKind: classifyIn(sm, exactKinds[i], exactKinds),
-    submodel: sm,
-  }))
+  const matches = submodels.map(exactSubmodelMatch)
+  const exactKinds = matches.map((m) => m?.kind ?? null)
+  const detected: DetectedSubmodel[] = submodels.map((sm, i) => {
+    const autoKind = classifyIn(sm, exactKinds[i], exactKinds)
+    const m = matches[i]
+    return {
+      key: sm.id || sm.idShort || `submodel-${i}`,
+      idShort: sm.idShort || sm.id || `Submodel ${i + 1}`,
+      id: sm.id || "",
+      elementCount: Array.isArray(sm.submodelElements)
+        ? sm.submodelElements.length
+        : 0,
+      semantic: referenceValue(sm.semanticId),
+      autoKind,
+      foundBy: autoKind === "none" ? null : m ? { by: m.by, value: m.value } : { by: "guess" },
+      submodel: sm,
+    }
+  })
 
   return {
     submodels: detected,
