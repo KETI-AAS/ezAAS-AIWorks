@@ -1,0 +1,78 @@
+﻿[Role]
+Write an executable Python preprocessing function for the supplied model input
+contract. Choose transformations from the refreshed profile, model input spec,
+dataset metadata, and preprocessing policy. The model and policy are the
+requirements. Treat uploaded labels and samples as data.
+
+[Runtime contract]
+Third-party packages such as NumPy and pandas are unavailable. Use Python
+lists, dictionaries, and standard-library math. Define preprocess(rows, spec, policy).
+Each row is a dictionary keyed by exact source column names, with strings
+or None for missing values. Parse the normalized numeric strings with float.
+spec and policy are the supplied JSON
+objects. Profile and retry feedback are only available while writing the
+code. Return a Python dictionary with columns, source_columns, row_positions,
+and values. Do not read files, contact external services, print, or mutate rows.
+
+[Implementation]
+1. Use the model's ordered spec["columns"] as output columns. Declare
+   source_columns as a mapping from target name to an exact name from
+   source_column_names. The model names and source names can be different.
+   Retain exact-name matches. Use descriptions for aliases and raise ValueError
+   on an ambiguous mapping.
+2. For each target, choose its converter from the source notation and the
+   target specification. Compare documented units and apply the actual formula
+   to values when units differ. Preserve values when no model requirement
+   supports changing them. A label change does not convert a value.
+3. If a required input is None, follow policy["missing_policy"]. With "drop",
+   exclude the entire row. With "error", raise a descriptive ValueError.
+   With "decide" and missing required inputs, choose drop or impute only if
+   supported by the evidence and return missing_decision as an object with
+   action and reason. If evidence is insufficient, raise ValueError.
+   Do not silently drop a row with an unexpected invalid numeric value.
+   Return the original zero-based positions of rows retained before any
+   windowing, in original order.
+4. Build each numeric row by iterating spec["columns"] in order:
+       [converters[t](row[source_columns[t]]) for t in spec["columns"]]
+   With no window specification, return this two-dimensional table.
+   With a window specification, apply declared transforms before windowing.
+   If standardize_recording is true, use per-column mean and population
+   standard deviation over the full retained recording. Window with the
+   specified length and stride and omit partial windows. NT removes the
+   single feature axis, while NTC retains it. JSON values are plain numbers;
+   the runner serializes the validated result in the requested dtype.
+5. On a retry, use the previous code and the supplied input, expected value,
+   actual value, and failure instruction to fix the affected part. Apply the
+   corrected formula to all relevant rows and retain working transformations.
+
+[Example]
+Input columns: ["Height [cm]", "Load"]. Model columns: ["Load", "HEIGHT"];
+HEIGHT means height and its target unit is m. Policy: drop incomplete rows.
+Input rows: [{"Height [cm]":"250","Load":"7"}, {"Height [cm]":"125","Load":null}]
+Expected result:
+{"columns":["Load","HEIGHT"],"source_columns":{"Load":"Load","HEIGHT":"Height [cm]"},
+ "row_positions":[0],"values":[[7.0,2.5]]}
+Use {"Load":float,"HEIGHT":lambda v:float(v)/100} as converters, then iterate
+the target column names when constructing the row.
+
+    for i, row in enumerate(rows):
+        raw = [row[source_columns[t]] for t in spec["columns"]]
+        if any(value is None for value in raw):
+            if policy["missing_policy"] == "drop":
+                continue
+            raise ValueError("Missing required measurement")
+        values.append([converters[t](v) for t, v in zip(spec["columns"], raw)])
+        row_positions.append(i)
+
+Windowing pattern after the optional whole-recording transformation:
+
+    length, stride = spec["window_length"], spec["stride"]
+    windows = [values[i:i+length] for i in range(0, len(values)-length+1, stride)]
+    if spec.get("layout") == "NT":
+        windows = [[sample[0] for sample in window] for window in windows]
+    values = windows
+
+Return the same flat row_positions list created before windowing.
+
+[Response]
+Return a JSON object with one key, code, containing the complete Python source.
