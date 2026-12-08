@@ -91,14 +91,16 @@ async function walkToReview(page: Page, title: string) {
 
   await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill(`${title} 데이터셋`)
   await pick(page, "세부 유형 선택", null)
-  await pick(page, "Task 선택", /^Classification$/)
+  // Task 는 고르지 않는다 — AAS 문제 종류(PCB: 회귀)로 미리 채워져 있어야 한다(feat/v1front-pcb 8ab8055)
+  await expect(page.getByRole("combobox").filter({ hasText: "Regression" }).first()).toBeVisible()
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("0267 시험 — PCB 학습 데이터셋")
   await keyword(page, "시험")
   await page.locator('input[type="file"]').setInputFiles(DATASET)
   await page.getByRole("button", { name: /다음: Model 정보/ }).click()
 
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(title)
-  await pick(page, "Task 선택", /^Classification$/)
+  // Task 는 고르지 않는다 — AAS 문제 종류(PCB: 회귀)로 미리 채워져 있어야 한다(feat/v1front-pcb 8ab8055)
+  await expect(page.getByRole("combobox").filter({ hasText: "Regression" }).first()).toBeVisible()
   await page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요").fill("0267 시험 — PCB 모델 파일 하나")
   await keyword(page, "시험")
   await page.locator('input[type="file"]').setInputFiles(MODEL)
@@ -218,6 +220,7 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
     expect(summary.uploadBytes).toBe(fs.statSync(DATASET).size)
     expect(summary.datasetShaHeader).toBe(true)
     expect(summary.hubKey).toBe(String(HUB_KEY))
+    expect(summary.taskType).toBe("Regression")
     return
   }
 
@@ -276,6 +279,8 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
     model: regBody.ai_model_id,
     composition: regBody.aas_composition_id,
     datasetLinked: regBody.training_dataset !== undefined && regBody.training_dataset !== null,
+    taskType: (row.body as { task_type?: string }).task_type ?? null,
+    hubAttachments: (row.body as { hub_attachments?: unknown }).hub_attachments ?? null,
     prepJob: jobId,
     prepStatus,
     firstReadiness: firstState,
@@ -294,6 +299,7 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
   saveRaw("console-kept.json", seen.kept)
 
   expect(prepStatus).toBe("succeeded")
+  expect(record.taskType, "Task = AAS 문제 종류").toBe("Regression")
   expect(mvBody.ai_model_version_id).toBe(v)
   expect(mvBody.prepare?.status).toBe("succeeded")
   expect(mvBody.readiness?.state).toBe("ready")
