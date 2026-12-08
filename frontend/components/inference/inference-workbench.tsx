@@ -1,5 +1,6 @@
 "use client"
 
+import { settleThenable } from "@/lib/inference/settle-thenable"
 import { useEffect, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 
@@ -58,7 +59,9 @@ function Steps({ model, binding, contract, notes, live, sampleRows, datasetName,
   const [reference, setReference] = useState<SampleRows | null>(null)
   useEffect(() => {
     let live = true
-    sampleRows?.then((v) => live && setReference(v)).catch(() => undefined)
+    settleThenable(sampleRows, (v) => {
+      if (live) setReference(v)
+    })
     return () => {
       live = false
     }
