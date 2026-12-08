@@ -30,7 +30,6 @@ const RUN = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)
 // 콘솔 오류 중 알려진 예외 — 이 셋뿐이다(a8 기본값 · 관제 받아들임 12-08, 0267 대본과 같음). 그 밖은 하나라도 실패.
 const KNOWN_404 = [
   { name: "vercel-insights", match: (u: string) => u.includes("/_vercel/insights") },
-  { name: "R13-storage-objects", match: (u: string) => u.includes("/api/storage/objects") },
   { name: "favicon", match: (u: string) => new URL(u).pathname === "/favicon.ico" },
 ]
 
@@ -242,5 +241,5 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   saveRaw("summary.json", summary)
   saveRaw("console.json", seen)
   console.log(JSON.stringify(summary, null, 2))
-  expect(seen.kept, "콘솔 오류(예외 셋 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(예외 둘 밖)").toEqual([])
 })

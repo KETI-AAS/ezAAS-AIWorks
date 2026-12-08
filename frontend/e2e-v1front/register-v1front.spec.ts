@@ -28,12 +28,10 @@ const OUT = need("V1_OUT")
 fs.mkdirSync(OUT, { recursive: true })
 const RUN = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)
 
-// 콘솔 오류 중 알려진 예외 — 이 셋뿐이다(a8 기본값 · 관제 받아들임 12-08). 그 밖은 하나라도 실패.
+// 콘솔 오류 중 알려진 예외 — 이 둘뿐이다(a8 기본값 · 관제 받아들임 12-08 · 0270 이 저장소 읽기 길을 두어 R13 예외를 뺌). 그 밖은 하나라도 실패.
 const KNOWN_404 = [
   // v1 layout.tsx 의 Vercel Analytics 가 부르는 길. 우리 서버(next start)에는 없다 — v1 코드, 운영 꼴에서만.
   { name: "vercel-insights", match: (u: string) => u.includes("/_vercel/insights") },
-  // 대조표 R13 — 저장 객체 둘러보기 길(/api/storage/objects)은 우리 뒷단에 없다(0270 범위). 흐름은 막지 않는다.
-  { name: "R13-storage-objects", match: (u: string) => u.includes("/api/storage/objects") },
   // v1 에 favicon 이 없어 브라우저가 스스로 부르는 404(walk 확인). 무해.
   { name: "favicon", match: (u: string) => new URL(u).pathname === "/favicon.ico" },
 ]
@@ -163,7 +161,7 @@ test("① 모델 파일 하나만 올린 등록(R4b) — 어디서 멈추고 무
   record.consoleFiltered = seen.filtered
   save("1-record.json", record)
   console.log("① 기록", JSON.stringify({ ...record, modelVersion: undefined, prepJob: (record.prepJob as { status?: string; error_code?: string } | undefined) }, null, 0).slice(0, 1500))
-  expect(seen.kept, "콘솔 오류(알려진 예외 셋 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
 })
 
 test("② 같은 AAS 에 완성 zip — 실패 판 대신하기 · 준비 succeeded · readiness ready · 목록 · 상세 「추론 가능」", async ({ page }) => {
@@ -228,5 +226,5 @@ test("② 같은 AAS 에 완성 zip — 실패 판 대신하기 · 준비 succee
   expect(record.detailReady).toBe(true)
   expect(record.listHasTitle).toBe(true)
   expect(record.resultPageHasVersion).toBe(true)
-  expect(seen.kept, "콘솔 오류(알려진 예외 셋 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
 })

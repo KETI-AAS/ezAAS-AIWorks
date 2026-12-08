@@ -28,12 +28,10 @@ const DRY = process.env.V1_DRY === "1"
 fs.mkdirSync(OUT, { recursive: true })
 const RUN = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)
 
-// 콘솔 오류 중 알려진 예외 — 이 셋뿐이다(a8 기본값 · 관제 받아들임 12-08). 그 밖은 하나라도 실패.
+// 콘솔 오류 중 알려진 예외 — 이 둘뿐이다(a8 기본값 · 관제 받아들임 12-08 · 0270 이 저장소 읽기 길을 두어 R13 예외를 뺌). 그 밖은 하나라도 실패.
 const KNOWN_404 = [
   // v1 layout.tsx 의 Vercel Analytics 가 부르는 길. 우리 서버(next start)에는 없다 — v1 코드, 운영 꼴에서만.
   { name: "vercel-insights", match: (u: string) => u.includes("/_vercel/insights") },
-  // 대조표 R13 — 저장 객체 둘러보기 길(/api/storage/objects)은 우리 뒷단에 없다(0270 범위). 흐름은 막지 않는다.
-  { name: "R13-storage-objects", match: (u: string) => u.includes("/api/storage/objects") },
   // v1 에 favicon 이 없어 브라우저가 스스로 부르는 404(walk 확인). 무해.
   { name: "favicon", match: (u: string) => new URL(u).pathname === "/favicon.ico" },
 ]
@@ -181,7 +179,7 @@ test("이미 등록된 PCB 판 — 결과 · 목록 · 상세 화면 · 콘솔�
   expect(screens.listHasTitle).toBe(true)
   expect(screens.detailReady).toBe(true)
   expect(screens.detailRiskGone).toBe(true)
-  expect(seen.kept, "콘솔 오류(알려진 예외 셋 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
 })
 
 test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succeeded · readiness ready → 목록 · 상세 「추론 가능」", async ({ page }) => {
@@ -308,5 +306,5 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
   expect(screens.listHasTitle).toBe(true)
   expect(screens.detailReady).toBe(true)
   expect(screens.detailRiskGone).toBe(true)
-  expect(seen.kept, "콘솔 오류(알려진 예외 셋 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
 })
