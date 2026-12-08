@@ -54,6 +54,8 @@ const versionStatus = (id) => {
   const base = { ai_model_version_id: id, prepare: null, serving: null, readiness: { state: "ready", missing: null, conflicts: null }, review: null }
   if (id === 61) return { ...base, prepare: prepared(61, "succeeded"), readiness: RISK }
   if (id === 62) return { ...base, prepare: prepared(62, "running"), readiness: null }
+  // 71 = 도구를 고친 뒤 올리기 검사가 다시 끝난 판(판정 = 추론 가능) — 어긋남 자리는 접힌 한 줄이 된다(0243)
+  if (id === 71) return { ...base, prepare: prepared(71, "succeeded") }
   return id === 80 ? { ...base, readiness: null } : base
 }
 // 61 · 62 만 등록 행을 서비스 꼴 그대로(dataset 객체) 준다 — 그래야 화면이 엔진 판에 이어 까닭 줄 · 등록 결과를 그린다.
