@@ -52,6 +52,8 @@ export type ModelMeta = {
   version?: string
   summary?: string
   framework?: string
+  /** AAS 가 말한 모델 파일 확장자 글(엔진 nameplate 의 FileExtension) */
+  fileExtension?: string
   task?: string
   license?: string
   keywords?: string
@@ -287,6 +289,7 @@ export function extractModelMeta(sm: Submodel): ModelMeta {
     version: ownVersion(sm),
     summary: pick(props, ALIASES.summary) ?? firstText(sm.description),
     framework: pick(props, ALIASES.framework),
+    fileExtension: pick(props, ["fileextension", "modelfileextension"]),
     task: pick(props, ALIASES.task),
     license: pick(props, ALIASES.license),
     keywords: pick(props, ALIASES.keywords),

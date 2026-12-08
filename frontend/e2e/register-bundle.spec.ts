@@ -10,18 +10,18 @@ const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) })
 const prop = (idShort: string, value: string) => ({ modelType: "Property", idShort, valueType: "xs:string", value })
 const ref = (value: string) => ({ type: "ModelReference", keys: [{ type: "Submodel", value }] })
-const environment = (framework: string) => ({
+const environment = (framework: string, extension = "") => ({
   assetAdministrationShells: [
     { modelType: "AssetAdministrationShell", id: "urn:e2e:aas:b", idShort: "BundleShell", assetInformation: { assetKind: "Instance" }, submodels: [ref("urn:e2e:sm:ds"), ref("urn:e2e:sm:model")] },
   ],
   submodels: [
     { modelType: "Submodel", id: "urn:e2e:sm:ds", idShort: "AIDataset", submodelElements: [prop("DatasetName", "e2e-bundle-set"), prop("Version", "1.0")] },
-    { modelType: "Submodel", id: "urn:e2e:sm:model", idShort: "AIModelNameplate", submodelElements: [prop("Version", "1.0"), prop("Framework", framework), prop("ProgrammingLanguage", "Python 3.12")] },
+    { modelType: "Submodel", id: "urn:e2e:sm:model", idShort: "AIModelNameplate", submodelElements: [prop("Version", "1.0"), prop("Framework", framework), prop("ProgrammingLanguage", "Python 3.12"), ...(extension ? [prop("FileExtension", extension)] : [])] },
   ],
   conceptDescriptions: [],
 })
 
-async function toStep2(page: Page, framework = "CatBoost") {
+async function toStep2(page: Page, framework = "CatBoost", extension = "") {
   await mockDatasetUpload(page)
   await page.route(/\/api\/hub-instances(\?.*)?$/, (route) =>
     json(route, 200, {
@@ -30,7 +30,7 @@ async function toStep2(page: Page, framework = "CatBoost") {
       sync: { as_of: "2026-11-13T05:40:17+00:00", stalled: false, consecutive_failures: 0, last_attempt_at: "2026-11-23T08:13:53+00:00", last_error: null, newest_hub_updated_at: "2026-11-13T05:10:23+00:00" },
     }),
   )
-  await page.route(/\/api\/hub-instances\/\d+\/environment$/, (route) => json(route, 200, { instance_key: 501, deleted: false, environment: environment(framework) }))
+  await page.route(/\/api\/hub-instances\/\d+\/environment$/, (route) => json(route, 200, { instance_key: 501, deleted: false, environment: environment(framework, extension) }))
   await page.goto("/register")
   await page.getByTestId("hub-row").first().getByRole("button", { name: /가져오기/ }).click()
   await expect(page.getByText("AAS 허브에서 가져왔습니다")).toBeVisible()
@@ -404,4 +404,38 @@ test("(가짜 응답) 라벨을 기준 답에서 채웠으면 기준 답 물음�
   await expect(page.getByTestId("bundle-pair-ask")).toBeVisible()
   await expect(page.getByTestId("asset-file-ref-answer")).toContainText("answer.csv")
   await expect(page.getByTestId("answered-A4")).toContainText("O · P")
+})
+
+test("(가짜 응답) 올리는 순간 어긋남: 확장자 · 출력 이름 · 전처리 뒤 열 이름을 알리고 막지는 않는다 (0237 4-3)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  await toStep2(page, "CatBoost", ".cbm")
+  await toModelQuestion(page)
+  await choosePath(page, "zip")
+  const zipOf = async (model: string, input: string, output: string) =>
+    Buffer.from(
+      await (
+        await storeZip(
+          [["entry.py", "x"], [model, "x"], ["reference/input.json", input], ["reference/output.json", output]].map(([name, text]) => ({ name, data: new Blob([text]) })),
+        )
+      ).arrayBuffer(),
+    )
+  await pick(page, "asset-file-model", "fit.zip", await zipOf("model/m.cbm", '[{"a":1}]', '[{"yield":0.5}]'))
+  await expect(page.getByTestId("bundle-zip-row")).toHaveCount(4)
+  await expect(page.getByTestId("bundle-extension-note")).toHaveCount(0)
+  await expect(page.getByTestId("bundle-transformed-note")).toHaveCount(0)
+  await expect(page.getByTestId("bundle-outputs-note")).toHaveCount(0)
+  await pick(page, "asset-file-model", "other.zip", await zipOf("model/m.pkl", '[{"numeric__a":1}]', '[{"churn":0}]'))
+  await expect(page.getByTestId("bundle-extension-note")).toContainText("이 AAS 의 모델이 아닌 것 같습니다 — 파일 · AAS 를 확인하세요. AAS 의 파일 확장자는 .cbm 인데 올린 모델 파일은 .pkl 입니다")
+  await expect(page.getByTestId("bundle-transformed-note")).toContainText("모델 입력 전 원래 열로 만든 기준 입력을 올려 주세요")
+  await expect(page.getByTestId("bundle-outputs-note")).toContainText("이 AAS 의 모델이 아닌 것 같습니다")
+  await expect(nextButton(page)).toBeEnabled() // 알리기만 한다
+  await shot(page, "0237-올리는-순간-어긋남-390")
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  // 파일을 하나씩: 모델 파일을 고른 순간
+  await reopen(page, "M1")
+  await choosePath(page, "files")
+  await pick(page, "asset-file-weights", "m.pkl", "x")
+  await expect(page.getByTestId("bundle-extension-note")).toContainText("올린 모델 파일은 .pkl 입니다")
+  await pick(page, "asset-file-weights", "m.cbm", "x")
+  await expect(page.getByTestId("bundle-extension-note")).toHaveCount(0)
 })

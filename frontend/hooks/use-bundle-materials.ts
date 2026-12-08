@@ -6,10 +6,11 @@ import { useEffect, useMemo, useState } from "react"
 
 import { autoTable, cellKey, readDatasetHead, tableRead, type AutoTable, type Edits } from "@/lib/register/bundle/auto-input"
 import { judgeMaterials, type MaterialsInput } from "@/lib/register/bundle/materials"
-import { readReferenceFile, referenceRows, type ReferenceRead, type ReferenceSide } from "@/lib/register/bundle/reference"
+import { MAX_REFERENCE_BYTES, parseReference, readReferenceFile, referenceRows, type ReferenceRead, type ReferenceSide } from "@/lib/register/bundle/reference"
+import { extensionNote, transformedNote } from "@/lib/register/bundle/upload-checks"
 import { parseZipMeta, readZipMeta, type ZipMeta } from "@/lib/register/bundle/zip-meta"
 import { seenZip, type Role, type ZipSeen } from "@/lib/register/bundle/zip-map"
-import { readZip } from "@/lib/register/bundle/zip-top"
+import { itemText, readZip, type ZipItem } from "@/lib/register/bundle/zip-top"
 import type { ModelPath } from "@/lib/register/question-flow"
 
 /** 고른 파일을 비동기로 읽은 값. 파일이 바뀌면 앞 파일의 값은 쓰지 않는다. */
@@ -30,12 +31,21 @@ function useRead<T>(file: File | null, read: (file: File) => Promise<T>, key: st
   return done && done.file === file && done.key === key ? done.value : null
 }
 
+/** zip 안 기준 파일의 열 이름. 없거나 못 읽으면 빈 목록. */
+async function zipColumns(file: Blob, item: ZipItem | undefined): Promise<string[]> {
+  const text = item ? await itemText(file, item, MAX_REFERENCE_BYTES) : null
+  const read = text === null ? null : parseReference(text, "reference.json")
+  return read?.ok ? read.file.columns : []
+}
+
 const readSide = (side: ReferenceSide) => (file: File): Promise<ReferenceRead> => readReferenceFile(file, side)
 
 export type BundleContext = Pick<MaterialsInput, "target" | "problem" | "classValues" | "aasTool"> & {
   modelFile: File | null
   /** 표 모델이면 zip 묶음에도 기준 파일이 있어야 한다. */
   needReference: boolean
+  /** AAS 가 말한 모델 파일 확장자 글(없으면 빈 글) */
+  aasExtension: string
   /** 학습 데이터셋 파일 — 표 모델의 기준 입력을 이 파일 앞 줄에서 채운다(0237 B-①) */
   datasetFile: File | null
 }
@@ -91,6 +101,27 @@ export function useBundleMaterials(c: BundleContext) {
   }
   // 묶음 맨 위 meta.json(엔진이 먼저 읽는 값) — 앞 답과 맞대어 다르면 zip 물음에서 알린다(0256 감사 5). 못 읽으면 null
   const zipMeta: ZipMeta | null = useRead(zip, async (file) => { const t = await readZipMeta(file); return t === null ? null : parseZipMeta(t) }, "zip-meta")
+  // 올리는 순간의 어긋남(0237 4-3). zip 은 지금 역할 표가 가리키는 파일을 본다(이름을 바꿔 고른 것도)
+  const zipRow = (role: Role) => zipSeen?.rows.find((r) => r.role === role && r.to)
+  const zipRefPaths = [zipRow("refInput")?.path, zipRow("refAnswer")?.path]
+  const zipRefs = useRead(
+    zipSeen?.items ? zip : null,
+    async (file) => {
+      const [inputItem, answerItem] = zipRefPaths.map((path) => zipSeen?.items?.find((i) => i.raw === path))
+      return { input: await zipColumns(file, inputItem), answer: await zipColumns(file, answerItem) }
+    },
+    `refs-${zipRefPaths.join("|")}`,
+  )
+  const zipModels = zipSeen?.rows.filter((r) => r.role === "model" && r.to).map((r) => r.path) ?? []
+  const checks = {
+    /** 파일을 하나씩: 모델 파일 확장자 · 기준 입력 열 이름 */
+    extension: c.modelFile ? extensionNote([c.modelFile.name], c.aasExtension) : null,
+    transformed: input?.ok ? transformedNote(input.file.columns, !!filled) : null,
+    /** zip: 같은 둘 + 기준 답 열(출력 이름과는 화면이 맞댄다) */
+    zipExtension: zip ? extensionNote(zipModels, c.aasExtension) : null,
+    zipTransformed: transformedNote(zipRefs?.input ?? []),
+    zipAnswerColumns: zipRefs?.answer ?? [],
+  }
   const classValues = c.classValues.join(";")
   const judged = useMemo(
     () =>
@@ -123,6 +154,7 @@ export function useBundleMaterials(c: BundleContext) {
     answer,
     zipSeen,
     setZipRole,
+    checks,
     zipMeta,
     reset,
   }
