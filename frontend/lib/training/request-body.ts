@@ -2,6 +2,7 @@
 // 검증 조각 규칙(valid_split_required)은 엔진 거절 문구를 그대로 보인다. 순수 모듈.
 import type { TrainMetric, TrainRunBody } from "@/lib/de/client"
 
+import { hyperparametersSource, type ParamOrigin } from "./param-origin"
 import { paramFields, parseParam, toNumber } from "./params"
 import type { LockedContract } from "./train-contract"
 
@@ -18,6 +19,10 @@ export type TrainForm = {
   validationOn: boolean
   metric: string
   threshold: string
+  // 설정 칸마다 처음 값의 출처(formFromContract 가 채움). 없는 칸은 엔진 기본값에서 시작한 것이다.
+  paramOrigins?: Record<string, ParamOrigin>
+  // 설정 칸 위 한 줄(AAS 를 못 읽은 까닭 · 엔진 칸이 아닌 AAS 이름).
+  paramNotes?: string[]
 }
 
 export type FieldError = { field: string; message: string }
@@ -62,9 +67,10 @@ function checkValidation(form: TrainForm, metrics: TrainMetric[] | null, errors:
   return { metric: form.metric, threshold: th ?? 0 }
 }
 
-// 설정 칸 검사. 기본값과 값이 다른 칸만 싣는다 — 하나도 안 바꾸면 {} 이고 엔진이 기본값을 채운다.
+// 설정 칸 검사. 엔진 기본값과 값이 다른 칸과 모델 AAS 에서 온 칸을 싣는다 — 둘 다 없으면 {} 이고 엔진이 기본값을 채운다.
 function checkParams(form: TrainForm, locked: LockedContract, errors: FieldError[]): Record<string, number | string> {
   const out: Record<string, number | string> = {}
+  const origins = form.paramOrigins ?? {}
   for (const f of paramFields(locked.params)) {
     const r = parseParam(f, form.params[f.name] ?? "", locked.algorithm)
     if (!r.ok) {
@@ -72,7 +78,7 @@ function checkParams(form: TrainForm, locked: LockedContract, errors: FieldError
       continue
     }
     const same = f.kind === "choice" ? r.value === f.defaultText : r.value === Number(f.defaultText)
-    if (!same) out[f.name] = r.value
+    if (!same || origins[f.name]?.source === "aas") out[f.name] = r.value
   }
   return out
 }
@@ -96,6 +102,7 @@ export function buildTrainRunBody(form: TrainForm, locked: LockedContract | null
   const errors: FieldError[] = []
   checkIds(form, errors)
   const hyperparameters = checkParams(form, locked, errors)
+  const hpSource = hyperparametersSource(paramFields(locked.params), form.params, form.paramOrigins ?? {}, hyperparameters)
   const [tr, va, te] = checkRatios(form, errors)
   const seed = checkSplitExtras(form, errors)
   const validation = checkValidation(form, metrics, errors)
@@ -108,6 +115,7 @@ export function buildTrainRunBody(form: TrainForm, locked: LockedContract | null
       ai_ready_dataset_id: intOf(form.dataset) as number,
       algorithm: locked.algorithm,
       hyperparameters,
+      ...(hpSource === null ? {} : { hyperparameters_source: hpSource }),
       target_name: locked.target,
       problem_type: locked.problemType,
       split: {

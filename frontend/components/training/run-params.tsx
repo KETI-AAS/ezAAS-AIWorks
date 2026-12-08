@@ -4,11 +4,13 @@ import { paramName } from "@/lib/training/korean-names"
 import type { ParamField } from "@/lib/training/params"
 
 import { RUN_INPUT, RunField, type RunFormProps } from "./run-field"
+import { ParamSource } from "./run-param-source"
 
 // 「세부 설정」: 나머지 하이퍼파라미터(처음 닫힘). 반복 횟수 · 트리 개수 칸은 위에 늘 보여 여기 없다.
+// 처음 값과 그 출처는 칸 아래 출처 줄이 말한다(모델 AAS 학습 설정 · 엔진 기본값 · 직접 고침).
 function rangeHint(f: ParamField, hint: string): string {
-  const range = f.min !== null || f.max !== null ? ` 범위 ${f.min ?? "…"} ~ ${f.max ?? "…"} ·` : ""
-  return `${hint}${range} 처음 ${f.defaultText}`
+  const range = f.min !== null || f.max !== null ? ` 범위 ${f.min ?? "…"} ~ ${f.max ?? "…"}` : ""
+  return `${hint}${range}`
 }
 
 function ParamInput({ f, algorithm, props }: { f: ParamField; algorithm: string; props: RunFormProps }) {
@@ -30,6 +32,7 @@ function ParamInput({ f, algorithm, props }: { f: ParamField; algorithm: string;
       ) : (
         <input className={RUN_INPUT} data-testid={id} aria-label={label} type="number" min={f.min ?? undefined} max={f.max ?? undefined} step={f.kind === "int" ? 1 : "any"} disabled={disabled} value={form.params[f.name] ?? ""} onChange={(e) => change(e.target.value)} />
       )}
+      <ParamSource field={f} props={props} />
     </RunField>
   )
 }

@@ -19,7 +19,9 @@ const percent = (text: string): string => {
 export function summaryLines(form: TrainForm, algorithm: string, others: number): string[] {
   const count = (form.params[countParam(algorithm)] ?? "").trim()
   const changed = others > 0 ? ` · 세부 설정 ${others}개 바꿈` : ""
-  const strength = `${countLabel(algorithm)} ${count === "" ? "비어 있음" : `${count} ${countUnit(algorithm)}`}${changed}`
+  const fromAas = Object.values(form.paramOrigins ?? {}).filter((o) => o.source === "aas").length
+  const origin = fromAas > 0 ? ` · 처음 값 ${fromAas}개는 모델 AAS 학습 설정에서` : ""
+  const strength = `${countLabel(algorithm)} ${count === "" ? "비어 있음" : `${count} ${countUnit(algorithm)}`}${changed}${origin}`
   const split = `학습 ${percent(form.ratioTrain)} / 검증 ${percent(form.ratioValid)} / 테스트 ${percent(form.ratioTest)} %`
   const gate = form.threshold.trim() === "" ? "합격 임계값 없음 — 숫자만 냅니다" : `합격 임계값 ${form.threshold.trim()}`
   return [strength, split, gate]
