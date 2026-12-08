@@ -130,7 +130,7 @@ def test_학습이_만든_판의_상세에는_원래_모델_학습_작업_데이
 
 def test_계보는_거슬러_세어_세대_바로_위_맨_처음_바탕_모델을_주고_지운_중간_처음부터_고리를_견딘다(db_url, conn, actor_id, seeded):
     # A(바탕 Qwen) → B → C 두 번 학습 · B 모델은 지움 · E 는 위 판 없이 학습 · F ↔ G 고리. 학습 표는 엔진 것이라 SQL 로 직접 넣는다
-    a, b, _ds = seeded
+    a, b, ds = seeded
     c, e, f, g = (_register(db_url, actor_id, f"urn:test:aas:{n}", name) for n, name in ((3, "셋째 모델"), (4, "처음부터 모델"), (5, "고리 하나"), (6, "고리 둘")))
     one = lambda query, *params: conn.execute(query, params).fetchone()[0]
     env = one("INSERT INTO env_profile (framework, framework_version, python_version) VALUES ('catboost', 'anc', '3.12') RETURNING env_profile_id")
@@ -138,9 +138,10 @@ def test_계보는_거슬러_세어_세대_바로_위_맨_처음_바탕_모델�
                  " VALUES ('CatBoost', 'random', 0.8, 0.2, %s) RETURNING train_recipe_id", actor_id)
 
     def trained(base, made):
-        run = one("INSERT INTO train_run (aas_composition_id, train_recipe_id, base_ai_model_version_id, env_profile_id, trace_id, global_trace_id,"
-                  " created_by_app_user_id) SELECT min(aas_composition_id), %s, %s, %s, 't', 'g', %s FROM aas_composition RETURNING train_run_id",
-                  recipe, base.ai_model_version_id if base else None, env, actor_id)
+        run = one("INSERT INTO train_run (aas_composition_id, train_recipe_id, base_ai_model_version_id, aid_version_id, env_profile_id, trace_id,"
+                  " global_trace_id, created_by_app_user_id) SELECT min(aas_composition_id), %s, %s,"
+                  " (SELECT min(aid_version_id) FROM dataset_version WHERE aid_id = %s), %s, 't', 'g', %s FROM aas_composition RETURNING train_run_id",
+                  recipe, base.ai_model_version_id if base else None, ds, env, actor_id)  # 데이터는 둘 중 하나(ck_train_run_data)
         conn.execute("INSERT INTO train_result (train_run_id, produced_model_version_id, input_data_hash, routine_version, input_contract, provenance)"
                      " VALUES (%s, %s, %s, 'r1', '{}'::jsonb, 'real')", (run, made.ai_model_version_id, "d" * 64))
 
