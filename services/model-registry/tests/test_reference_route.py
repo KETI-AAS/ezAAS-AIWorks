@@ -68,3 +68,85 @@ def test_기준_입력_경로가_상태와_오류를_답한다(put):
     assert r.json()["error"]["code"] == "registration.store_unavailable"
 
     assert put(b"").get(url, headers={"X-Actor-User-Id": "abc"}).status_code == 400
+
+
+# 0269 R10 — 학습으로 생긴 뒤 판(LATER)은 제 묶음의 기준 입력을 먼저, 없으면 그 모델 첫 판(FIRST)의 것을 준다.
+FIRST, LATER = 47, 57
+
+
+def _later(bundles: dict[int, bytes | None]):
+    """판마다 묶음 바이트(None 이면 묶음 행 없음). 등록 행은 FIRST 에만 있다."""
+    main._state.clear()
+    keys = {v: f"sha256/{v}" for v, b in bundles.items() if b is not None}
+    objs = {keys[v]: b for v, b in bundles.items() if b is not None}
+    asked: list[int] = []
+
+    class Store:
+        def open_ranged(self, key):
+            return io.BytesIO(objs[key]) if key in objs else None
+
+    def bundle_ref(v):
+        asked.append(v)
+        return ("bkt", keys[v]) if v in keys else None
+
+    main._state["deps"] = Deps(
+        Store(), None, None, None, "postgresql://x", "bkt", None,
+        get_registration=lambda v: {"ai_model_version_id": v} if v == FIRST else None,
+        registered_version_of=lambda v: FIRST if v == LATER else None,
+        bundle_ref=bundle_ref,
+    )
+    return TestClient(main.app), asked
+
+
+def _ref(rows) -> bytes:
+    return _zip({"reference/input.json": json.dumps(rows).encode()})
+
+
+def test_뒤_판은_제_묶음의_기준_입력을_먼저_준다():
+    c, asked = _later({FIRST: _ref([{"a": 1}]), LATER: _ref([{"a": 2}])})
+    r = c.get(f"/model-registrations/{LATER}/reference-input", headers=H)
+    main._state.clear()
+    assert r.status_code == 200
+    assert r.json() == {"ai_model_version_id": LATER, "state": "ready", "file": "reference/input.json", "rows": [{"a": 2}]}
+    assert asked == [LATER]
+
+
+def test_뒤_판_묶음에_기준_입력이_없으면_첫_판의_것을_준다():
+    c, asked = _later({FIRST: _ref([{"a": 1}]), LATER: _zip({"model/m.bin": b"1"})})
+    r = c.get(f"/model-registrations/{LATER}/reference-input", headers=H)
+    main._state.clear()
+    assert r.status_code == 200
+    assert r.json() == {"ai_model_version_id": LATER, "state": "ready", "file": "reference/input.json",
+                        "rows": [{"a": 1}], "read_from_version_id": FIRST}
+    assert asked == [LATER, FIRST]
+
+
+def test_뒤_판_묶음_행이_없어도_첫_판의_것을_준다():
+    c, asked = _later({FIRST: _ref([{"a": 1}]), LATER: None})
+    r = c.get(f"/model-registrations/{LATER}/reference-input", headers=H)
+    main._state.clear()
+    assert r.json()["state"] == "ready" and r.json()["read_from_version_id"] == FIRST
+    assert asked == [LATER, FIRST]
+
+
+def test_뒤_판_기준_입력이_못_읽히면_첫_판으로_가리지_않는다():  # 묶음에 있는데 깨진 것은 그 판의 상태 그대로
+    c, asked = _later({FIRST: _ref([{"a": 1}]), LATER: _zip({"reference/input.json": b"{}"})})
+    r = c.get(f"/model-registrations/{LATER}/reference-input", headers=H)
+    main._state.clear()
+    assert r.json()["state"] == "unreadable" and r.json()["reason"] == "reference_not_list"
+    assert "read_from_version_id" not in r.json() and asked == [LATER]
+
+
+def test_첫_판은_전처럼_제_것만_읽는다():
+    c, asked = _later({FIRST: _zip({"model/m.bin": b"1"})})
+    r = c.get(f"/model-registrations/{FIRST}/reference-input", headers=H)
+    main._state.clear()
+    assert r.json()["state"] == "missing" and "read_from_version_id" not in r.json()
+    assert asked == [FIRST]
+
+
+def test_등록_행도_뒤_판도_아닌_판은_404():
+    c, asked = _later({FIRST: _ref([{"a": 1}])})
+    r = c.get("/model-registrations/99/reference-input", headers=H)
+    main._state.clear()
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "registration.not_found") and asked == []
