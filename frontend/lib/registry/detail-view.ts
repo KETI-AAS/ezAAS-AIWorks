@@ -7,7 +7,7 @@ import { NO_METRIC, type Model, type TaskType } from "@/lib/registry-data"
 import { dtypeName, isRatioMetric, metricName } from "@/lib/training/korean-names"
 
 export type InputRow = { name: string; dtype: string; required: boolean }
-export type OutputRow = { name: string; meaning: string }
+export type OutputRow = { name: string; meaning: string; size?: number }
 export type EngineIo = { kind: "ready"; inputs: InputRow[]; outputs: OutputRow[] } | { kind: "not_ready"; line: string }
 
 export const INPUT_NOT_READY = "아직 실제 입력 칸을 알 수 없습니다 — 모델 준비(업로드 검사)가 끝나면 보입니다."
@@ -26,7 +26,7 @@ export function engineIoOf(contract: ContractResult): EngineIo {
     if (file) return { name: MODALITY_OPTIONS.find((o) => o.value === f.name)?.label ?? file, dtype: file, required: f.required }
     return { name: f.name, dtype: dtypeName(f.dtype), required: f.required }
   })
-  const outputs = contract.contract.outputs.map((o) => ({ name: o.name, meaning: o.description ?? "—" }))
+  const outputs = contract.contract.outputs.map((o) => ({ name: o.name, meaning: o.description ?? "—", ...(o.size !== undefined ? { size: o.size } : {}) }))
   return { kind: "ready", inputs, outputs }
 }
 

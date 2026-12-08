@@ -275,3 +275,20 @@ test("영어 훑기: 세 화면의 모든 탭에 영어 화면 글이 없다", a
   }
   expect(found).toEqual({})
 })
+
+test("빈 칸(0251): 분할 · 하드웨어 까닭 · 입력 설명 · 출력 차원이 그려진다", async ({ page }) => {
+  await page.goto("/models/reg-71")
+  await expect(page.getByText("60:30:10").first()).toBeVisible()
+  await expect(page.getByText("학습/검증/시험 · AAS 에서")).toBeVisible()
+  await expect(page.getByText("하드웨어 (AI 엔진이 알려 주지 않음)")).toBeVisible()
+  await page.getByRole("tab", { name: "모델 세부 사항" }).click()
+  const notes = page.getByTestId("aas-input-notes")
+  await expect(notes.locator("li")).toHaveText(["첫째 설명", "둘째 설명"])
+  await expect(notes).toContainText("AAS 는 2칸, AI 엔진은 5칸을 받습니다.")
+  await expect(page.getByTestId("output-columns").locator("tbody tr").first().locator("td").nth(1)).toHaveText("1")
+  await shot(page, "0251-model-details")
+  await page.goto("/pairs/regp-71")
+  await expect(page.getByTestId("aas-input-notes").locator("li")).toHaveCount(2)
+  await expect(page.getByTestId("output-columns").locator("tbody tr").first().locator("td").nth(1)).toHaveText("1")
+  await shot(page, "0251-pair")
+})

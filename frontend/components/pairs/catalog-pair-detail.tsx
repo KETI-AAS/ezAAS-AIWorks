@@ -22,7 +22,7 @@ import { ModelFiles } from "@/components/model/model-files"
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
 import { LineageLine } from "@/components/registry/lineage-line"
-import { EngineInputTable, FrameworkSource, MetricsSource, OutputTable } from "@/components/registry/detail-values"
+import { AasInputNotes, EngineInputTable, engineOutputRows, FrameworkSource, MetricsSource, OUTPUT_SIZE_NOTE, OutputTable } from "@/components/registry/detail-values"
 import { TrainLink, trainLinkFor } from "@/components/registry/next-actions"
 import { SourceBadge } from "@/components/registry/source-badge"
 import { InfoRow, StatTile } from "@/components/registry/stat-tile"
@@ -84,7 +84,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
   const lineage = model?.lineage.find((x) => x.ai_model_version_id === fileVersionId)
   const outputRows =
     io.kind === "ready" && io.outputs.length
-      ? io.outputs.map((o) => ({ name: o.name, shape: "—", description: o.meaning }))
+      ? engineOutputRows(io.outputs)
       : (model?.output_notes ?? []).map((name) => ({ name, shape: "—", description: "—" }))
 
   return (
@@ -164,7 +164,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
                     entityId={pair.id}
                     entityKind="model"
                     title={pair.title}
-                    versionMeta={[{ version: aas.versionLabel ?? "—", date: "—", author: "—", changes: "AI 페어에 저장된 AAS" }]}
+                    versionMeta={[{ version: aas.versionLabel ?? "—", date: detail.created_at?.slice(0, 10) ?? "—", author: "—", changes: "AI 페어에 저장된 AAS" }]}
                     env={aas.env}
                     editable={false}
                   />
@@ -245,13 +245,14 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
                   <InfoRow label="데이터 명" value={datasetName} />
                   <div className="mt-5">
                     <EngineInputTable io={io} foldOver={TABLE_FOLD_OVER} />
+                    <AasInputNotes notes={model?.input_notes} io={io} />
                   </div>
                 </section>
                 <section className="min-w-0">
                   {problem && <InfoRow label="출력 형태" value={taskWord(problem)} />}
                   <InfoRow label="출력 항목" value={outputRows.map((o) => o.name).join(" / ") || "—"} />
                   <div className="mt-5">
-                    <OutputTable rows={outputRows} foldOver={TABLE_FOLD_OVER} hideEmptyColumns />
+                    <OutputTable rows={outputRows} foldOver={TABLE_FOLD_OVER} hideEmptyColumns note={io.kind === "ready" && io.outputs.some((o) => o.size !== undefined) ? OUTPUT_SIZE_NOTE : undefined} />
                   </div>
                 </section>
               </div>

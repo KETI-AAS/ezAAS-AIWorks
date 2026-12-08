@@ -4,7 +4,7 @@ import math
 import re
 from typing import Any
 
-from .aas_values import contact_of, rows_of
+from .aas_values import contact_of, input_notes, rows_of, specific_type, text_of
 from .model_card import VISIBILITIES
 from .register import environment_fields
 from .training_dataset import target_of
@@ -161,7 +161,7 @@ def _version_brief(row: dict) -> dict[str, Any]:
         "ai_model_version_id": row["ai_model_version_id"], "version": row["version"], "created_at": _iso(row["created_at"]),
         "metrics": metrics_of(row.get("training_results")),
         "framework": _detail(details, "framework") or _library_name(kol),
-        "algorithm": kol.get("Algorithm") if isinstance(kol.get("Algorithm"), str) else None,
+        "algorithm": _first_str(kol.get("Algorithm"), specific_type(row.get("ai_type"))),
     }
 
 
@@ -181,11 +181,13 @@ def model_item(r: dict) -> dict[str, Any]:
         "license": r["license"], "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
         "version_count": r["version_count"], "latest_version": latest,
         "framework": _first_str(_detail(details, "framework"), _library_name(kol), _detail(first_details, "framework"), _library_name(first_kol)),
-        "algorithm": _first_str(kol.get("Algorithm"), first_kol.get("Algorithm")),
+        # 명판 KindOfLearning 에 없으면 도구별 정보 묶음의 Type(0251)
+        "algorithm": _first_str(kol.get("Algorithm"), first_kol.get("Algorithm"), specific_type(r.get("ai_type")), specific_type(r.get("first_ai_type"))),
         "file_extension": _first_str(_detail(details, "file_extension"), _detail(first_details, "file_extension")),
         "program_language": _first_str(_detail(details, "program_language"), _detail(first_details, "program_language")),
         "metrics": metrics_of(r["training_results"]), "metrics_source": metrics_source(r["training_results"]), "input_features": feature_names(r["inputs"]),
         "output_notes": output_notes(r["outputs"]) or output_notes(r.get("first_outputs")),
+        "input_notes": input_notes(r["inputs"]) or input_notes(r.get("first_inputs")),
         # 사람이 고친 칸(0152) — 목록 카드도 상세와 같은 값을 보여야 해서 목록 줄에 싣는다(0233)
         "overrides": registry_overrides(r.get("first_details")),
         "dataset": {"ai_dataset_id": r["ai_dataset_id"], "name": r["dataset_name"]} if r["ai_dataset_id"] is not None else None,
@@ -256,8 +258,14 @@ def lineage_item(r: dict) -> dict[str, Any]:
     }
 
 
+def _file_ranges(details: Any) -> dict[str, Any]:
+    """등록 때 올린 데이터셋 파일의 열별 [최소, 최대]. 있을 때만 칸을 만든다(0251)."""
+    ranges = _dict(_dict(_dict(_dict(details).get("_registry")).get("dataset_file")).get("column_ranges"))
+    return {"input_ranges": ranges} if ranges else {}
+
+
 def model_body(raw: dict, limit: int) -> dict[str, Any]:
-    return {**model_item(raw["model"]), "visibility": registry_visibility(raw["model"].get("first_details")),
+    return {**_file_ranges(raw["model"].get("first_details")), **model_item(raw["model"]), "visibility": registry_visibility(raw["model"].get("first_details")),
             "training_dataset": registry_training_dataset(raw["model"].get("first_details")),
             "versions": [_version_brief(v) for v in raw["versions"]],
             "pairs": [pair_item(p) for p in raw["pairs"]], "lineage": [lineage_item(r) for r in raw.get("lineage") or []],
@@ -285,6 +293,7 @@ def dataset_item(r: dict) -> dict[str, Any]:
         "records": _int(size.get("NumberOfRecords", size.get("rows"))), "columns": _int(size.get("NumberOfColumns")),
         "file_size_bytes": _int(size.get("FileSizeBytes")), "file_format": storage.get("Format") if isinstance(storage.get("Format"), str) else None,
         "labeled": bool(labeled) if r["labeled"] is not None else None, "label_classes": _label_classes(r["labeled"]),
+        "split_ratio": text_of(size.get("SplitRatio")),  # AAS 글 그대로(「70:20:10」)
         "target": target_of(r["labeled"], meta),  # 학습이 쓰는 정답 열과 같은 찾기(화면 · 첨부가 정한 열 → MetaData 안 어느 깊이든 TargetVariable)
         "source": meta.get("Source") if isinstance(meta.get("Source"), str) else None,
         "source_license": meta.get("License") if isinstance(meta.get("License"), str) else None,
@@ -310,7 +319,8 @@ def datasets_body(rows: list[dict]) -> dict[str, Any]:
 
 def _dataset_version_brief(v: dict) -> dict[str, Any]:
     size = _dict(v["size_information"])
-    read = _dict(_dict(_dict(v.get("metadata")).get("_registry")).get("dataset_file"))
+    # 판 메타에 파일 요약이 없으면 그 판에 묶인 모델 판의 것(db_catalog 의 file_summary)
+    read = _dict(_dict(_dict(v.get("metadata")).get("_registry")).get("dataset_file")) or _dict(v.get("file_summary"))
     return {"aid_version_id": v["aid_version_id"], "version": v["version"], "created_at": _iso(v["created_at"]),
             "records": _int(size.get("NumberOfRecords", size.get("rows"))), "columns": _int(size.get("NumberOfColumns")),
             "file_name": v.get("file_name"), "file_size_bytes": _int(v.get("file_size_bytes")), "file_rows": _int(read.get("rows"))}

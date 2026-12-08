@@ -355,3 +355,31 @@ def test_수집_조건은_묶음_안의_글까지_펴서_싣는다():
 def test_입력_열_이름은_columns_목록에서도_읽는다():
     assert cv.feature_names({"columns": ["a", "", 3, "b"]}) == ["a", "b"]
     assert cv.feature_names({}) == []
+
+
+def test_알고리즘은_명판에_없으면_도구별_정보의_Type_하나일_때만_읽는다():
+    one = {"Type": {"en": "Tree ensembles"}, "TreeBased": {"CatBoostSpecificInformation": {"Type": {"en": "CatBoost"}}}}
+    two = {"TreeBased": {"CatBoostSpecificInformation": {"Type": "CatBoost"}, "XGBoostSpecificInformation": {"Type": "XGBoost"}}}
+    line = lambda **kw: cv.models_body([_model(kind_of_learning={}, first_kol={}, **kw)])["items"][0]["algorithm"]
+    assert line(first_ai_type=one) == "CatBoost"
+    assert line(ai_type=two) is None and line(ai_type={"Type": {"en": "Tree ensembles"}}) is None and line() is None
+
+
+def test_입력_설명은_Dimension_번호_순이고_뒤_버전에_없으면_처음_버전의_것():
+    inputs = {"KindOfInput": "table", "Dimension10": {"Information": "열째"}, "Dimension2": {"Information": {"en": "second"}}, "Dimension1": {"Size": "1"}}
+    assert cv.models_body([_model(inputs={}, first_inputs=inputs)])["items"][0]["input_notes"] == ["second", "열째"]
+
+
+def test_분할_비율은_AAS_글_그대로이고_버전_행_수는_묶인_모델_버전의_파일_요약에서도_읽는다():
+    assert _dataset_line(size_information={"SplitRatio": "70:20:10"})["split_ratio"] == "70:20:10"
+    assert _dataset_line(size_information={})["split_ratio"] is None
+    version = {"aid_version_id": 3, "version": "1.0", "created_at": T, "size_information": {}, "metadata": {}, "file_summary": {"rows": 12}}
+    body = cv.dataset_body({"dataset": _dataset(), "versions": [version], "pairs": [], "aas_json": None}, 10_000)
+    assert body["versions"][0]["file_rows"] == 12
+
+
+def test_모델_상세는_등록_파일의_열별_범위를_있을_때만_싣는다():
+    raw = lambda details: {"model": _model(first_details=details), "versions": [], "pairs": [], "aas_json": None}
+    details = {"_registry": {"dataset_file": {"column_ranges": {"feature_a": [1.0, 9.5]}}}}
+    assert cv.model_body(raw(details), 10_000)["input_ranges"] == {"feature_a": [1.0, 9.5]}
+    assert "input_ranges" not in cv.model_body(raw({}), 10_000)

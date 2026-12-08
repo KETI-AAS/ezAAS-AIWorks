@@ -15,6 +15,8 @@ export type InputField = {
   unit?: string
   trainMin?: number
   trainMax?: number
+  // 범위를 어디서 얻었나. 없으면 엔진 계약의 학습 범위, "file" 이면 등록 때 올린 데이터셋 파일에서(0251)
+  rangeSource?: "file"
   allowedValues?: string[]
   // 범주 값을 모델에 넣을 때의 변환. 예 {"L":0,"M":1,"H":2}
   valueMapping?: Record<string, string | number | boolean>
@@ -26,6 +28,9 @@ export type InputField = {
   maxSeconds?: number
 }
 
+// 범위를 부르는 말. 파일에서 얻은 범위를 「학습 범위」 라고 하지 않는다.
+export const rangeWord = (inputs: InputField[]) => (inputs.some((f) => f.rangeSource === "file") ? "데이터셋 범위" : "학습 범위")
+
 // 결과 칸 하나. kind 로 결과 부품을 고른다. 모르는 값도 그대로 둔다. 화면은 JSON 으로 보인다.
 export type OutputField = {
   name: string
@@ -33,6 +38,8 @@ export type OutputField = {
   description?: string
   unit?: string
   labels?: string[]
+  // 출력 차원(엔진 계약 size)
+  size?: number
   // 값 글 → 언어 → 이름(엔진 계약). 없으면 순번 길(AAS 견본 계약).
   labelNames?: Record<string, Record<string, string>>
   // 확률 칸이 어느 값의 확률인지(값 글)

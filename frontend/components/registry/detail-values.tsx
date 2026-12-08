@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react"
 
 import { useLongList } from "@/components/ui/long-list"
 import { sourceLine, valueText } from "@/lib/register/conflict-fix"
+import { SOURCE_WORDS } from "@/lib/register/field-names"
 import { VISIBILITY_WORDS, type Visibility } from "@/lib/register/model-card"
 import { AAS_METRICS_LINE, type EngineIo, type SupportedFramework } from "@/lib/registry/detail-view"
 
@@ -59,7 +60,7 @@ export function EngineInputTable({ io, foldOver }: { io: EngineIo; foldOver?: nu
 }
 
 /** 출력 표(v1 의 항목 · 차원 · 결과 자리). rows 는 부르는 쪽이 만든다. hideEmptyColumns 면 모든 줄이 「—」 인 열은 그리지 않는다. */
-export function OutputTable({ rows, foldOver, hideEmptyColumns }: { rows: { name: string; shape: string; description: string }[]; foldOver?: number; hideEmptyColumns?: boolean }) {
+export function OutputTable({ rows, foldOver, hideEmptyColumns, note }: { rows: { name: string; shape: string; description: string }[]; foldOver?: number; hideEmptyColumns?: boolean; note?: string }) {
   const { shown, toggle } = useLongList(rows, foldOver)
   const filled = (key: "shape" | "description") => !hideEmptyColumns || rows.some((r) => r[key] !== "—")
   const [shape, description] = [filled("shape"), filled("description")]
@@ -86,6 +87,33 @@ export function OutputTable({ rows, foldOver, hideEmptyColumns }: { rows: { name
         </table>
       </div>
       {toggle}
+      {note && <p className="text-xs text-muted-foreground">{note}</p>}
+    </div>
+  )
+}
+
+export const OUTPUT_SIZE_NOTE = "차원은 AI 엔진 명세에서 읽었습니다."
+
+/** 엔진 출력 줄의 「차원 · 결과」. 차원을 모르면 「—」. */
+export const engineOutputRows = (outputs: { name: string; meaning: string; size?: number }[]) =>
+  outputs.map((o) => ({ name: o.name, shape: o.size !== undefined ? String(o.size) : "—", description: o.meaning }))
+
+/** AAS Inputs/Dimension<번호>/Information 글 그대로. 어느 칸의 글인지 AAS 에 없어 위 표(AI 엔진 칸)와 짝짓지 않는다. */
+export function AasInputNotes({ notes, io }: { notes?: string[]; io?: EngineIo }) {
+  if (!notes?.length) return null
+  const engine = io?.kind === "ready" ? io.inputs.length : null
+  return (
+    <div className="mt-4 rounded-lg border border-border p-3" data-testid="aas-input-notes">
+      <p className="text-xs font-medium">AAS 에 적힌 입력 설명 {notes.length}칸 ({SOURCE_WORDS.aas})</p>
+      <ol className="mt-2 list-decimal pl-5 text-xs">
+        {notes.map((n, i) => (
+          <li key={i} className="break-words">{n}</li>
+        ))}
+      </ol>
+      <p className="mt-2 text-xs text-muted-foreground">
+        어느 입력 칸의 설명인지는 AAS 에 적혀 있지 않습니다.
+        {engine !== null && engine !== notes.length ? ` AAS 는 ${notes.length}칸, AI 엔진은 ${engine}칸을 받습니다.` : ""}
+      </p>
     </div>
   )
 }

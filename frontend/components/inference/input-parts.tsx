@@ -2,10 +2,10 @@
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { SHORT_REASON, summarizeIssues, type CellIssue, type CellNotice } from "@/lib/inference/checks"
-import type { InputField } from "@/lib/inference/contract"
+import { rangeWord, type InputField } from "@/lib/inference/contract"
 
 const rangeText = (f: InputField) =>
-  f.trainMin !== undefined || f.trainMax !== undefined ? `학습 범위 ${f.trainMin ?? ""}~${f.trainMax ?? ""}` : null
+  f.trainMin !== undefined || f.trainMax !== undefined ? `${rangeWord([f])} ${f.trainMin ?? ""}~${f.trainMax ?? ""}` : null
 
 // 칸 이름은 모델의 입력 이름 그대로다. 길면 줄을 바꿔 보인다.
 export function FieldTitle({ f }: { f: InputField }) {

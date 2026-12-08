@@ -128,7 +128,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
   const fileType = d.file_type ?? format
   const dataType = knownDataType(null, d.file_type ?? null) ?? knownDataType(null, format) // △ 올린 파일의 형식 먼저, 모르면 AAS 형식
   const versions = "versions" in d
-    ? d.versions.map((v) => ({ version: v.version, date: dateOf(v.created_at), author: NONE, changes: v.records !== null ? `${v.records.toLocaleString("ko-KR")}행` : NONE }))
+    ? d.versions.map((v) => ({ version: v.version, date: dateOf(v.created_at), author: NONE, changes: (v.file_rows ?? v.records) !== null ? `${(v.file_rows ?? v.records)!.toLocaleString("ko-KR")}행` : NONE }))
     : d.version ? [{ version: d.version.version, date: dateOf(d.version.created_at), author: NONE, changes: NONE }] : []
   return {
     id,
@@ -143,7 +143,8 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     labelType: d.label_classes.length ? "Classification" : d.target ?? NONE,
     synthetic: false, // ▽ 칸 없음 — 화면은 이 값을 따로 보이지 않는다
     labeled: d.labeled === true,
-    splitRatio: [0, 0, 0], // 칸 없음 — 상세는 진짜 줄이면 분할 칸을 「—」로 둔다
+    splitRatio: [0, 0, 0], // 견본 줄의 숫자 칸. 진짜 줄은 splitText(AAS 글)만 보인다
+    ...(d.split_ratio ? { splitText: d.split_ratio } : {}),
     tags: d.tags,
     image: "",
     task,

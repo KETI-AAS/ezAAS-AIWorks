@@ -127,3 +127,16 @@ def test_학습이_만든_판의_상세에는_원래_모델_학습_작업_데이
                      "ai_ready_dataset_id": None, "dataset_name": "진짜 데이터셋", "trained_by": actor_id}]
     assert catalog_view.model_body(db_catalog.get_model(db_url, a.ai_model_version_id), 10_000)["lineage"] == []
 
+
+
+def test_도구별_정보와_판의_파일_요약이_상세까지_읽힌다(db_url, conn, seeded):
+    a, _b, ds = seeded
+    version = conn.execute("SELECT aid_version_id FROM dataset_version WHERE aid_id = %s", (ds,)).fetchone()[0]
+    details = {"_registry": {"dataset_version_id": str(version), "dataset_file": {"rows": 12, "column_ranges": {"a": [1, 2]}}}}
+    conn.execute("UPDATE model_version SET details = %s::jsonb, kind_of_learning = '{}'::jsonb, ai_type_specific_information = %s::jsonb"
+                 " WHERE ai_model_version_id = %s",
+                 (json.dumps(details), json.dumps({"TreeBased": {"CatBoostSpecificInformation": {"Type": "CatBoost"}}}), a.ai_model_version_id))
+    model = catalog_view.model_body(db_catalog.get_model(db_url, a.ai_model_version_id), 10_000)
+    assert model["algorithm"] == "CatBoost" and model["versions"][0]["algorithm"] == "CatBoost"
+    assert model["input_ranges"] == {"a": [1, 2]}
+    assert catalog_view.dataset_body(db_catalog.get_dataset(db_url, ds), 10_000)["versions"][0]["file_rows"] == 12

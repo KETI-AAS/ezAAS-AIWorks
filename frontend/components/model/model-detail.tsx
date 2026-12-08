@@ -52,7 +52,8 @@ import { deployEntryHref } from "@/lib/registry/model-links"
 import { ModelFiles } from "@/components/model/model-files"
 import { LineageLine } from "@/components/registry/lineage-line"
 import type { CatalogLineage, CatalogVersionFiles } from "@/lib/registry/catalog-types"
-import { EngineInputTable, FrameworkSource, MetricsSource, OutputTable, RegisteredCard } from "@/components/registry/detail-values"
+import { formatFileSize } from "@/components/registry/aas-viewer"
+import { AasInputNotes, EngineInputTable, engineOutputRows, FrameworkSource, MetricsSource, OUTPUT_SIZE_NOTE, OutputTable, RegisteredCard } from "@/components/registry/detail-values"
 import type { Visibility } from "@/lib/register/model-card"
 import { dataTypeText, performanceRows, type EngineIo, type SupportedFramework } from "@/lib/registry/detail-view"
 import { taskWord } from "@/lib/register/code-words"
@@ -183,10 +184,10 @@ function Lineage({ root }: { root: TreeNode }) {
 export type { InferenceEntry }
 
 // 진짜 줄(DB)의 AAS: 짝에 저장된 AAS 의 모델 쪽 환경 + 그 짝의 AAS 판 이름. null 이면 짝 · AAS 가 없는 모델.
-export type RealAas = { env: AasEnvironment; versionLabel: string | null } | null
+export type RealAas = { env: AasEnvironment; versionLabel: string | null; createdAt?: string | null } | null
 
 // 진짜 줄이 실제로 쓰는 값(엔진 입력 계약 · 고친 도구 · 지표). metrics 는 비율 그대로(0 ~ 1).
-export type RealValues = { io: EngineIo; framework: SupportedFramework; metrics: Record<string, number>; metricsFromAas: boolean }
+export type RealValues = { io: EngineIo; framework: SupportedFramework; metrics: Record<string, number>; metricsFromAas: boolean; inputNotes?: string[] }
 
 // dataset · aas: 진짜 줄(`reg-…`)일 때 부르는 쪽이 준다. aas 가 undefined 면 견본 줄이다(견본 데이터셋 · 지어낸 AAS).
 export function ModelDetail({
@@ -241,7 +242,10 @@ export function ModelDetail({
   const hasOutputImage = !!model.resultImage
 
   const lineage = model.tree ? flattenTree(model.tree) : []
-  const lastUpdated = lineage[lineage.length - 1]?.createdAt ?? model.versions?.[0]?.date ?? "—"
+  // 진짜 줄은 가장 새 버전을 만든 날(버전 목록은 새 것부터). 나무의 날짜는 모델을 처음 만든 날이다
+  const lastUpdated = (real ? undefined : lineage[lineage.length - 1]?.createdAt) ?? model.versions?.[0]?.date ?? "—"
+  // 파일 용량은 고른 버전의 모델 파일에서
+  const treeRoot = model.tree && files?.model ? { ...model.tree, size: formatFileSize(files.model.size_bytes) } : model.tree
 
   // Dimension tables derived from the model's declared shapes.
   const inputDimMeanings = ["묶음 크기", "채널", "높이", "너비"]
@@ -276,7 +280,7 @@ export function ModelDetail({
   const language = values && model.programLanguage !== "—" ? model.programLanguage : "Python"
   const outputRows =
     values?.io.kind === "ready" && values.io.outputs.length
-      ? values.io.outputs.map((o) => ({ name: o.name, shape: "—", description: o.meaning }))
+      ? engineOutputRows(values.io.outputs)
       : model.outputs.map((o) => ({ name: o.name, shape: o.shape, description: o.description }))
   const outputNames = values?.io.kind === "ready" ? values.io.outputs.map((o) => o.name) : model.outputItems
 
@@ -347,7 +351,7 @@ export function ModelDetail({
               entityId={model.id}
               entityKind="model"
               title={model.name}
-              versionMeta={[{ version: aas.versionLabel ?? "—", date: "—", author: "—", changes: "AI 페어에 저장된 AAS" }]}
+              versionMeta={[{ version: aas.versionLabel ?? "—", date: aas.createdAt?.slice(0, 10) ?? "—", author: "—", changes: "AI 페어에 저장된 AAS" }]}
               env={aas.env}
               editable={false}
             />
@@ -532,10 +536,10 @@ export function ModelDetail({
                         <div className="flex flex-col gap-1 pl-4">
                           <span className="text-xs text-muted-foreground">데이터 분할</span>
                           <span className="text-sm font-semibold tabular-nums">
-                            {real ? "—" : dataset.splitRatio.join(" / ")}
+                            {real ? (dataset.splitText ?? "—") : dataset.splitRatio.join(" / ")}
                           </span>
                           <span className="text-[10px] text-muted-foreground">
-                            학습/검증/시험
+                            학습/검증/시험{real ? (dataset.splitText ? " · AAS 에서" : " · AAS 에 없음") : ""}
                           </span>
                         </div>
                       </div>
@@ -601,7 +605,7 @@ export function ModelDetail({
                         >
                           {hardware || "—"}
                         </span>
-                        <span className="text-xs text-muted-foreground">하드웨어</span>
+                        <span className="text-xs text-muted-foreground">하드웨어{real && !hardware ? " (AI 엔진이 알려 주지 않음)" : ""}</span>
                       </div>
                     </div>
                   </div>
@@ -726,6 +730,7 @@ export function ModelDetail({
 
                     <div className="mt-6">
                       {values ? <EngineInputTable io={values.io} /> : <DimensionTable rows={inputDimRows} />}
+                      <AasInputNotes notes={values?.inputNotes} io={values?.io} />
                     </div>
                   </div>
 
@@ -740,7 +745,7 @@ export function ModelDetail({
                     </div>
 
                     <div className="mt-6">
-                      <OutputTable rows={outputRows} />
+                      <OutputTable rows={outputRows} note={values?.io.kind === "ready" && values.io.outputs.some((o) => o.size !== undefined) ? OUTPUT_SIZE_NOTE : undefined} />
                     </div>
                   </div>
                 </div>
@@ -806,7 +811,7 @@ export function ModelDetail({
               <div className="flex min-h-[420px] flex-col gap-5 p-6 md:p-8">
                 <SectionTitle icon={GitBranch}>모델 트리</SectionTitle>
                 {model.tree ? (
-                  <Lineage root={model.tree} />
+                  <Lineage root={treeRoot ?? model.tree} />
                 ) : (
                   <p className="text-sm text-muted-foreground">모델 트리 정보가 없습니다.</p>
                 )}

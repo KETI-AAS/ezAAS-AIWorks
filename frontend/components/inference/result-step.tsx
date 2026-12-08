@@ -9,7 +9,7 @@ import { PastResults } from "@/components/inference/past-results"
 import { ProvenanceBadges, RawJson, ResultBody, SummaryLine, viewOfShown, type Shown } from "@/components/inference/result-body"
 import { Button, buttonVariants } from "@/components/ui/button"
 import type { useInferenceRun } from "@/hooks/use-inference-run"
-import type { InferenceContract } from "@/lib/inference/contract"
+import { rangeWord, type InferenceContract } from "@/lib/inference/contract"
 import { hasTrainRange, type NextStep } from "@/lib/inference/next-steps"
 import { resultNumbers, resultTitle } from "@/lib/inference/result-numbers"
 import { cn } from "@/lib/utils"
@@ -97,7 +97,7 @@ export function ResultStep({
           </Button>
         </div>
 
-        <NumbersRow run={run} sent={sent} ranged={hasTrainRange(contract)} />
+        <NumbersRow run={run} sent={sent} ranged={hasTrainRange(contract)} inputs={contract.inputs} />
 
         <SummaryLine shown={shown} />
         <ResultBody shown={shown} contract={contract} sent={sent} />
@@ -146,7 +146,7 @@ function NextSteps({ steps, onNext }: { steps: NextStep[]; onNext?: (id: NextSte
   )
 }
 
-function NumbersRow({ run, sent, ranged }: { run: Run; sent: SentInput | null; ranged: boolean }) {
+function NumbersRow({ run, sent, ranged, inputs }: { run: Run; sent: SentInput | null; ranged: boolean; inputs: InferenceContract["inputs"] }) {
   const n = resultNumbers({
     executionMs: run.executionMs,
     elapsedFromDe: run.elapsedFromDe,
@@ -161,7 +161,7 @@ function NumbersRow({ run, sent, ranged }: { run: Run; sent: SentInput | null; r
       {n.modelMs !== null ? <NumberChip label="모델 처리 시간" value={`${n.modelMs} ms`} /> : null}
       {n.totalSeconds !== null ? <NumberChip label="전체 걸린 시간" value={`${n.totalSeconds}초`} /> : null}
       {/* 입력 칸에 학습 범위가 하나도 없으면 범위 밖 줄은 늘 0 이라 뜻이 없다(0255) — 숨긴다 */}
-      {ranged && n.outOfRange !== null ? <NumberChip label="학습 범위 밖" value={`${n.outOfRange}줄`} /> : null}
+      {ranged && n.outOfRange !== null ? <NumberChip label={`${rangeWord(inputs)} 밖`} value={`${n.outOfRange}줄`} /> : null}
     </div>
   )
 }

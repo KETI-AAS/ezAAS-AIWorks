@@ -1,5 +1,5 @@
 // 사용자가 적은 줄을 입력 계약에 맞춰 검사하고 모델에 보낼 값으로 바꾼다. React 없음.
-import type { InputField } from "./contract"
+import { rangeWord, type InputField } from "./contract"
 
 export const ONLINE_TABLE_HINT_BYTES = 1_000_000 // 안내용 시작값. 실제 판단은 DE 설정이 한다.
 
@@ -79,7 +79,7 @@ export function checkRows(inputs: InputField[], inputRows: Record<string, string
               row,
               field: f.name,
               reason: "out_of_range",
-              message: `${row + 1}번째 줄 ${f.name}: 학습 범위(${range}) 밖의 값입니다.`,
+              message: `${row + 1}번째 줄 ${f.name}: ${rangeWord([f])}(${range}) 밖의 값입니다.`,
             })
           }
           break

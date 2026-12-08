@@ -126,6 +126,7 @@ export function readContractFromDe(
     if (o.label_names) field.labelNames = o.label_names
     if (o.probability_of) field.probabilityOf = o.probability_of
     if (o.is_target === true) field.isTarget = true
+    if (typeof o.size === "number") field.size = o.size
     return field
   })
   if (outputs.length === 0) {

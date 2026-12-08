@@ -55,7 +55,7 @@ async function RegisteredDatasetPage({ datasetId }: { datasetId: number }) {
         visibility={d.visibility}
         record={d}
         linkedModels={linked}
-        aas={env ? { env, versionLabel: d.pairs.find((p) => p.aas_version_label)?.aas_version_label ?? null } : null}
+        aas={env ? { env, versionLabel: d.pairs.find((p) => p.aas_version_label)?.aas_version_label ?? null, createdAt: d.pairs.find((p) => p.aas_identifier)?.created_at } : null}
       />
     </>
   )

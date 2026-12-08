@@ -5,6 +5,7 @@ import codecs
 import csv
 import io
 import logging
+import math
 import os
 import time
 import zipfile
@@ -16,7 +17,7 @@ from .dataset_summary_xlsx import DATE, Sheet, TooBig, read_first_sheet
 
 log = logging.getLogger("model-registry")
 
-READER = 3                   # 읽는 코드의 판. 읽는 꼴이 늘면 올린다 — 옛 요약은 다시 읽는다
+READER = 4                   # 읽는 코드의 판. 읽는 꼴이 늘면 올린다 — 옛 요약은 다시 읽는다
 DEFAULT_SECONDS = 30.0
 MAX_COLUMNS = 200            # 이름 · 꼴을 싣는 열 수(열 수 자체는 다 센다)
 MAX_NAME = 200               # 열 이름 하나의 글자 상한
@@ -124,9 +125,13 @@ def _read_table(path: str, out: dict, check: Callable[[], None], delimiter: str)
         out["column_names"] = [name.strip()[:MAX_NAME] for name in shown]
         samples: list[list[str]] = [[] for _ in shown]
         tallies: dict[int, dict[str, int]] = {i: {} for i in range(len(shown))}  # 열마다 값 → 몇 줄(라벨 분포용)
+        ranges: dict[int, tuple[float, float] | None] = dict.fromkeys(range(len(shown)))  # 열마다 최소 · 최대(0251)
         count = counted = 0
         for row in rows:
             count += 1
+            if ranges and count * len(shown) > MAX_COUNTED_CELLS:
+                ranges = {}  # 일부만 본 범위는 사실이 아니라 남기지 않는다
+            _widen(ranges, row)
             if tallies:
                 counted += len(tallies)
                 if counted > MAX_COUNTED_CELLS:
@@ -145,6 +150,25 @@ def _read_table(path: str, out: dict, check: Callable[[], None], delimiter: str)
         out["column_types"] = [_kind(v) for v in samples] if count < TYPE_ROWS else out["column_types"]
         if found := {out["column_names"][i]: seen for i, seen in tallies.items() if seen}:
             out["value_counts"] = found
+        if spans := {out["column_names"][i]: list(span) for i, span in ranges.items() if span}:
+            out["column_ranges"] = spans
+
+
+def _widen(ranges: dict[int, tuple[float, float] | None], row: list[str]) -> None:
+    """수만 있는 열의 최소 · 최대를 넓힌다. 수가 아닌 값(글 · nan · inf)이 한 번이라도 나온 열은 뺀다. 빈 칸은 건너뛴다."""
+    for i in list(ranges):
+        cell = row[i].strip() if i < len(row) else ""
+        if not cell:
+            continue
+        try:
+            value = math.nan if "_" in cell else float(cell)
+        except ValueError:
+            value = math.nan
+        if not math.isfinite(value):
+            del ranges[i]
+            continue
+        low, high = ranges[i] or (value, value)
+        ranges[i] = (min(low, value), max(high, value))
 
 
 def _tally(tallies: dict[int, dict[str, int]], row: list[str]) -> None:
