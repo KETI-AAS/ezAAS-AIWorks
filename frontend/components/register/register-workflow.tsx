@@ -46,7 +46,7 @@ import { useAnswerLabels } from "@/hooks/use-answer-labels"
 import { useBundleMaterials } from "@/hooks/use-bundle-materials"
 import { aasPythonVersion } from "@/lib/aas/python-version"
 import { SOURCE_WORDS } from "@/lib/register/field-names"
-import { buildBundle, bundleName, type Built } from "@/lib/register/bundle/assemble"
+import { buildBundle, bundleName, repackPicked, type Built } from "@/lib/register/bundle/assemble"
 import { droppedNote, droppedOnPick, stepsOf, ZIP_MISSING } from "@/lib/register/bundle/path"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { datasetCardBody } from "@/lib/register/dataset-card"
@@ -254,7 +254,8 @@ export function RegisterWorkflow() {
     const pickedZip = !packaged ? modelFile : bundle.path === "zip" ? bundle.zip : null
     const materials = bundle.judged.materials
     const makeBundle = async (): Promise<Built> => {
-      if (pickedZip) return { ok: true, file: pickedZip }
+      // 역할을 바꿔 고른 zip 은 표준 이름으로 다시 묶어 보낸다(0237 4-2)
+      if (pickedZip) return packaged ? repackPicked(pickedZip, bundle.zipSeen) : { ok: true, file: pickedZip }
       if (!modelFile || !materials) return { ok: false, error: { status: 0, code: "registration.bundle_missing", message: bundle.judged.gap ?? "" } }
       return buildBundle(modelFile, materials)
     }

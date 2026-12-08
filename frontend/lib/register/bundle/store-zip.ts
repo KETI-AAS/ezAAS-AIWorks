@@ -40,43 +40,45 @@ function record(size: number, fill: (view: DataView) => void): Uint8Array<ArrayB
 }
 
 /** 지역 머리글 · 중앙 목록이 같이 쓰는 칸(offset 부터 26 바이트): 판 · 깃발 · 압축 방식 · 시각 · 날짜 · CRC · 크기 둘 · 이름 길이 · 덧붙임 길이. */
-function common(view: DataView, at: number, crc: number, size: number, nameLength: number) {
+function common(view: DataView, at: number, entry: RawEntry, nameLength: number) {
   view.setUint16(at, VERSION, true)
-  view.setUint16(at + 2, 0x0800, true) // 이름은 UTF-8
-  view.setUint16(at + 4, 0, true) // STORE
+  // 이름은 UTF-8. 압축 방식이 쓰는 깃발(1 · 2)과 암호(0)는 두고, 뒤따르는 크기 기록(3)은 머리글에 적으므로 끈다
+  view.setUint16(at + 2, ((entry.flags ?? 0) & 0x7) | 0x0800, true)
+  view.setUint16(at + 4, entry.method, true)
   view.setUint16(at + 6, 0, true)
   view.setUint16(at + 8, DOS_DATE, true)
-  view.setUint32(at + 10, crc, true)
-  view.setUint32(at + 14, size, true)
-  view.setUint32(at + 18, size, true)
+  view.setUint32(at + 10, entry.crc, true)
+  view.setUint32(at + 14, entry.data.size, true)
+  view.setUint32(at + 18, entry.size, true)
   view.setUint16(at + 22, nameLength, true)
   view.setUint16(at + 24, 0, true)
 }
 
-export async function storeZip(entries: readonly ZipEntry[]): Promise<Blob> {
+/** 이미 압축된(또는 STORE) 바이트를 그대로 담는 항목. size 는 푼 크기. */
+export type RawEntry = ZipEntry & { method: number; crc: number; size: number; flags?: number }
+
+export function writeZip(entries: readonly RawEntry[]): Blob {
   const sorted = [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   const parts: BlobPart[] = []
   const central: Uint8Array<ArrayBuffer>[] = []
   let offset = 0
   for (const entry of sorted) {
     const name = new Uint8Array(new TextEncoder().encode(entry.name))
-    const size = entry.data.size
-    const crc = await crc32OfBlob(entry.data)
     const local = record(30, (v) => {
       v.setUint32(0, 0x04034b50, true)
-      common(v, 4, crc, size, name.length)
+      common(v, 4, entry, name.length)
     })
     central.push(
       record(46, (v) => {
         v.setUint32(0, 0x02014b50, true)
         v.setUint16(4, VERSION, true)
-        common(v, 6, crc, size, name.length)
+        common(v, 6, entry, name.length)
         v.setUint32(42, offset, true)
       }),
       name,
     )
     parts.push(local, name, entry.data)
-    offset += local.length + name.length + size
+    offset += local.length + name.length + entry.data.size
     if (offset >= 0xffffffff) throw new Error("묶음이 4 GB 를 넘습니다")
   }
   const centralSize = central.reduce((n, c) => n + c.length, 0)
@@ -88,4 +90,10 @@ export async function storeZip(entries: readonly ZipEntry[]): Promise<Blob> {
     v.setUint32(16, offset, true)
   })
   return new Blob([...parts, ...central, end], { type: "application/zip" })
+}
+
+export async function storeZip(entries: readonly ZipEntry[]): Promise<Blob> {
+  const raw: RawEntry[] = []
+  for (const entry of entries) raw.push({ ...entry, method: 0, crc: await crc32OfBlob(entry.data), size: entry.data.size })
+  return writeZip(raw)
 }

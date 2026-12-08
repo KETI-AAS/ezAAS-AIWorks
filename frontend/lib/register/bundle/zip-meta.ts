@@ -1,43 +1,14 @@
 // 이미 만든 zip 묶음의 맨 위 meta.json 을 읽어, 앞에서 적은 AAS 답(A3 타깃 · 출력 이름 · A4 문제 유형 · 라벨)과 맞댄다(0256 감사 5). React 없음.
 // 엔진은 묶음 meta.json 을 먼저 읽는다(prep/problem_type.py · 추론 출력) — 화면 값과 다르면 추론과 학습 계약이 갈라진다.
 // zip 은 끝 머리글 · 중앙 목록 · meta.json 한 항목만 File.slice 로 읽는다. 압축(deflate)은 브라우저 DecompressionStream 으로 푼다.
+// 목록 읽기는 zip-top, 어느 항목이 맨 위가 되는지는 zip-map(폴더 한 겹은 벗긴다 · 0237 4-2).
 // 못 읽으면(zip64 · 다른 압축 · 깨짐 · 너무 큼) 맞대지 않는다 — 엔진이 다시 모두 읽는다.
 
-const EOCD_SEARCH = 22 + 0xffff
+import { metaItem } from "@/lib/register/bundle/zip-map"
+import { itemData, readZip } from "@/lib/register/bundle/zip-top"
+
 /** meta.json 은 열 이름 · 라벨 몇 개의 작은 글이다 — 이보다 크면 읽지 않는다. */
 export const META_MAX_BYTES = 64 * 1024
-
-type Entry = { name: string; method: number; compressed: number; size: number; offset: number }
-
-async function centralEntries(file: Blob): Promise<Entry[] | null> {
-  const base = Math.max(0, file.size - EOCD_SEARCH)
-  const tail = new DataView(await file.slice(base).arrayBuffer())
-  let at = tail.byteLength - 22
-  while (at >= 0 && tail.getUint32(at, true) !== 0x06054b50) at--
-  if (at < 0) return null
-  const count = tail.getUint16(at + 10, true)
-  const size = tail.getUint32(at + 12, true)
-  if (count === 0xffff || size === 0xffffffff) return null
-  const start = base + at - size
-  if (start < 0) return null
-  const bytes = new Uint8Array(await file.slice(start, start + size).arrayBuffer())
-  const view = new DataView(bytes.buffer)
-  const out: Entry[] = []
-  let p = 0
-  for (let i = 0; i < count; i++) {
-    if (p + 46 > bytes.length || view.getUint32(p, true) !== 0x02014b50) return null
-    const nameLength = view.getUint16(p + 28, true)
-    out.push({
-      name: new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLength)),
-      method: view.getUint16(p + 10, true),
-      compressed: view.getUint32(p + 20, true),
-      size: view.getUint32(p + 24, true),
-      offset: view.getUint32(p + 42, true),
-    })
-    p += 46 + nameLength + view.getUint16(p + 30, true) + view.getUint16(p + 32, true)
-  }
-  return out
-}
 
 async function inflate(data: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))
@@ -47,12 +18,10 @@ async function inflate(data: Uint8Array): Promise<Uint8Array> {
 /** 맨 위 meta.json 의 글. 없거나 못 읽으면 null. */
 export async function readZipMeta(file: Blob): Promise<string | null> {
   try {
-    const entry = (await centralEntries(file))?.find((e) => e.name === "meta.json")
-    if (!entry || entry.size > META_MAX_BYTES || entry.compressed > META_MAX_BYTES) return null
-    const head = new DataView(await file.slice(entry.offset, entry.offset + 30).arrayBuffer())
-    if (head.byteLength < 30 || head.getUint32(0, true) !== 0x04034b50) return null
-    const dataAt = entry.offset + 30 + head.getUint16(26, true) + head.getUint16(28, true)
-    const raw = new Uint8Array(await file.slice(dataAt, dataAt + entry.compressed).arrayBuffer())
+    const items = await readZip(file)
+    const entry = items ? metaItem(items) : undefined
+    if (!entry || entry.size > META_MAX_BYTES || entry.compressedSize > META_MAX_BYTES) return null
+    const raw = new Uint8Array(await (await itemData(file, entry)).arrayBuffer())
     const body = entry.method === 0 ? raw : entry.method === 8 ? await inflate(raw) : null
     return body ? new TextDecoder().decode(body) : null
   } catch {
