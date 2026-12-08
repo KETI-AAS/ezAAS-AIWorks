@@ -88,7 +88,7 @@ class Deps:
     storage_objects: Callable[..., dict] | None = None  # db_storage.list_objects(db_url, 버킷들, bucket=·, ref=·, limit=·)
     storage_object: Callable[..., dict | None] | None = None  # db_storage.get_object(db_url, 버킷들, object_id=· | location=·)
     storage_buckets: Callable[[tuple], list[dict]] | None = None  # db_storage.bucket_summary(db_url, 버킷들)
-    storage_bucket_objects: Callable[[str, str, int], list[dict]] | None = None  # db_storage.bucket_objects(db_url, 버킷, 앞머리, limit)
+    storage_bucket_objects: Callable[[str, str, int], dict] | None = None  # db_storage.bucket_objects(db_url, 버킷, 앞머리, limit)
 
 
 @dataclass(frozen=True)

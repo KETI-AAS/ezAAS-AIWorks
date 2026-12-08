@@ -59,8 +59,10 @@ def sb():
             storage_objects=list_objects, storage_object=get_object,
             storage_buckets=lambda buckets: [{"name": b, "created_at": T if b == "bkt" else None, "object_count": 1 if b == "bkt" else 0,
                                               "size_bytes": len(BYTES) if b == "bkt" else 0} for b in buckets],
-            storage_bucket_objects=lambda bucket, prefix, limit: [
-                {"storage_object_id": i, "object_key": f"{prefix}k{i}", "size_bytes": i, "created_at": T} for i in range(1, 4)],
+            storage_bucket_objects=lambda bucket, prefix, limit: {
+                "objects": [{"storage_object_id": i, "object_key": f"{prefix}k{i}", "size_bytes": i, "created_at": T,
+                             "created_by_app_user_id": 3} for i in range(1, 4)],
+                "refs": [_ref(oid=i, ref_id=5, mv=5) for i in range(1, 4)]},
         )
         return TestClient(main.app)
 
@@ -160,3 +162,40 @@ def test_버킷_목록과_버킷_안_객체_목록(sb):
     assert listing["bucket"] == "bkt" and listing["prefix"] == "sha256/" and listing["truncated"] is True
     assert listing["items"] == [{"key": "sha256/k1", "size_bytes": 1, "last_modified": "2026-12-08T12:00:00+00:00", "storage_object_id": 1},
                                 {"key": "sha256/k2", "size_bytes": 2, "last_modified": "2026-12-08T12:00:00+00:00", "storage_object_id": 2}]
+
+
+# ── 목록도 공개 범위로 거른다(a8 12-08) ──
+def test_비공개_판의_객체는_다른_사람_목록에서_빠지고_주인에게는_보인다(sb):
+    build, _ = sb
+    private = {5: _vis("private")}
+    assert build(details=private, owner=3).get("/storage-objects", headers=H).json()["items"] == []
+    assert [x["storage_object_id"] for x in build(details=private, owner=7).get("/storage-objects", headers=H).json()["items"]] == [11]
+    # 한 객체 읽기도 — 볼 수 없으면 있는지도 알리지 않는다(404)
+    r = build(details=private, owner=3).get("/storage-objects/11", headers=H)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "storage.not_found")
+    assert build(details=private, owner=7).get("/storage-objects/11", headers=H).status_code == 200
+
+
+def test_쓰는_판이_없는_객체는_올린_사람_목록에만(sb):
+    build, _ = sb
+    objects = [_row(oid=11, creator=3), _row(oid=12, key="sha256/x", creator=7)]
+    items = build(objects=objects, refs=[]).get("/storage-objects", headers=H).json()["items"]
+    assert [x["storage_object_id"] for x in items] == [12]
+
+
+def test_버킷_안_목록도_거르고_잘림은_거르기_전_셈이다(sb):
+    build, _ = sb
+    listing = build(details={5: _vis("private")}, owner=3).get("/storage/buckets/bkt/objects?limit=2", headers=H).json()
+    assert listing["items"] == [] and listing["truncated"] is True
+    assert len(build(details={5: _vis("private")}, owner=7).get("/storage/buckets/bkt/objects?limit=2", headers=H).json()["items"]) == 2
+
+
+def test_같은_판은_한_요청에서_한_번만_판정한다(sb):
+    build, _ = sb
+    asked = []
+    c = build(objects=[_row(oid=i, key=f"k{i}") for i in range(1, 6)], refs=[_ref(oid=i) for i in range(1, 6)])
+    deps = main._state["deps"]
+    original = deps.download_target
+    main._state["deps"] = __import__("dataclasses").replace(deps, download_target=lambda v, k: asked.append(v) or original(v, k))
+    assert len(c.get("/storage-objects", headers=H).json()["items"]) == 5
+    assert asked == [5]

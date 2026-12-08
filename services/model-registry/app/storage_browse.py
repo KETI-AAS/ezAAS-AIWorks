@@ -1,7 +1,9 @@
 # 저장소 둘러보기(0270 · v1 화면 R13 · R14): 상세 「저장된 파일」 칸과 관리 화면이 부르는 읽기 길. 쓰기 · 지우기 길은 없다.
 # DB 는 Deps 의 storage_* 로만 받는다(FastAPI · psycopg 를 모른다). 버킷은 우리 둘(모델 묶음 · 데이터셋 파일)만 — 다른 버킷 이름은 404.
-# 내려받기의 공개 범위는 download.check_visibility 한 곳을 지난다: 객체를 쓰는 판 중 하나라도 받을 수 있으면 받는다
-# (같은 내용은 sha256 열쇠 하나를 여러 등록이 함께 쓴다). 어느 판도 쓰지 않는 객체(올리고 아직 등록 안 한 것 등)는 올린 사람만.
+# 공개 범위는 download.check_visibility 한 곳을 지난다 — 목록 줄 · 한 객체 읽기 · 내용 받기가 모두 같은 규칙(a8 12-08: 목록도 거름).
+# 객체를 쓰는 판 중 하나라도 볼 수 있으면 보인다(같은 내용은 sha256 열쇠 하나를 여러 등록이 함께 쓴다).
+# 어느 판도 쓰지 않는 객체(올리고 아직 등록 안 한 것 · 등록 AASX 등)는 올린 사람에게만. 볼 수 없는 객체는 목록에서 빠지고, 번호로 물으면 404
+# (있는지도 알리지 않는다). 버킷 요약의 객체 수 · 크기 합은 DB 전체 셈이다(이름 · 열쇠는 싣지 않는다).
 import re
 from typing import Any
 
@@ -80,8 +82,10 @@ def object_item(row: dict, refs: list[dict]) -> dict[str, Any]:
     }
 
 
-def list_body(found: dict) -> dict[str, Any]:
-    return {"items": [object_item(o, found["refs"]) for o in found["objects"]]}
+def list_body(deps: Deps, found: dict, actor: int) -> dict[str, Any]:
+    """볼 수 있는 줄만(새 것 먼저 · DB 가 고른 limit 안에서 거른다)."""
+    see = Visibility(deps, actor)
+    return {"items": [object_item(o, found["refs"]) for o in found["objects"] if see.can_see(o, found["refs"])]}
 
 
 def buckets_body(rows: list[dict]) -> dict[str, Any]:
@@ -89,34 +93,64 @@ def buckets_body(rows: list[dict]) -> dict[str, Any]:
                        "size_bytes": int(r["size_bytes"]), "truncated": False} for r in rows]}
 
 
-def bucket_listing(bucket: str, prefix: str, rows: list[dict], limit: int) -> dict[str, Any]:
+def bucket_listing(deps: Deps, bucket: str, prefix: str, found: dict, limit: int, actor: int) -> dict[str, Any]:
+    """버킷 안 객체(열쇠 순) 중 볼 수 있는 것만. truncated 는 DB 가 limit 보다 많이 냈는가(거르기 전)."""
+    rows, see = found["objects"], Visibility(deps, actor)
     return {"bucket": bucket, "prefix": prefix, "truncated": len(rows) > limit,
             "items": [{"key": r["object_key"], "size_bytes": r["size_bytes"], "last_modified": _iso(r["created_at"]),
-                       "storage_object_id": r["storage_object_id"]} for r in rows[:limit]]}
+                       "storage_object_id": r["storage_object_id"]} for r in rows[:limit] if see.can_see(r, found["refs"])]}
 
 
-def check_access(deps: Deps, found: dict, actor: int) -> None:
-    """객체를 쓰는 판 중 하나라도 공개 범위를 지나면 통과. 판이 없으면 올린 사람만. 모두 막히면 마지막 403 을 그대로."""
-    refs = [r for r in found["refs"] if isinstance(r.get("model_version_id"), int)]
-    if not refs:
-        if found["object"].get("created_by_app_user_id") != actor:
-            raise RegistrationError(403, "registration.not_owner", "어느 등록에도 쓰이지 않은 파일은 올린 사람만 받을 수 있다")
-        return
-    denied: RegistrationError | None = None
-    for r in refs:
-        target = deps.download_target(r["model_version_id"], "model")
-        if target is None:
-            continue
-        try:
-            check_visibility(deps, r["kind"], r["model_version_id"], actor, target["first_details"])
-            return
-        except RegistrationError as e:
-            denied = e
-    raise denied or RegistrationError(403, "registration.not_owner", "이 파일을 받을 수 있는 등록이 없다")
+class Visibility:
+    """한 요청 안에서 판마다 공개 범위 판정을 한 번만(목록은 같은 판의 객체가 여럿이다)."""
+
+    def __init__(self, deps: Deps, actor: int):
+        self.deps, self.actor, self._seen = deps, actor, {}
+
+    def _version(self, kind: str, version_id: int) -> RegistrationError | None:
+        key = (kind, version_id)
+        if key not in self._seen:
+            target = self.deps.download_target(version_id, "model")
+            if target is None:
+                self._seen[key] = RegistrationError(404, "storage.not_found", "저장된 파일이 없다")
+            else:
+                try:
+                    check_visibility(self.deps, kind, version_id, self.actor, target["first_details"])
+                    self._seen[key] = None
+                except RegistrationError as e:
+                    self._seen[key] = e
+        return self._seen[key]
+
+    def denial(self, obj: dict, refs: list[dict]) -> RegistrationError | None:
+        """볼 수 있으면 None, 아니면 막는 까닭(쓰는 판이 모두 막으면 마지막 판의 것)."""
+        mine = [r for r in refs if r["oid"] == obj["storage_object_id"] and isinstance(r.get("model_version_id"), int)]
+        if not mine:
+            if obj.get("created_by_app_user_id") == self.actor:
+                return None
+            return RegistrationError(403, "registration.not_owner", "어느 등록에도 쓰이지 않은 파일은 올린 사람만 받을 수 있다")
+        denied = None
+        for r in mine:
+            denied = self._version(r["kind"], r["model_version_id"])
+            if denied is None:
+                return None
+        return denied
+
+    def can_see(self, obj: dict, refs: list[dict]) -> bool:
+        return self.denial(obj, refs) is None
+
+
+def visible_one(deps: Deps, found: dict | None, actor: int) -> dict:
+    """번호 · 자리로 읽은 객체 하나. 없거나 볼 수 없으면 404(있는지 알리지 않는다)."""
+    if found is None or not Visibility(deps, actor).can_see(found["object"], found["refs"]):
+        raise _not_found()
+    return found
 
 
 def open_object(deps: Deps, found: dict | None, actor: int) -> Download:
+    """내용 받기. 없으면 404, 볼 수 없으면 그 까닭(403) — 받기는 왜 막혔는지 알린다(번호 받기 길 download.py 와 같다)."""
     if found is None:
         raise _not_found()
-    check_access(deps, found, actor)
+    denied = Visibility(deps, actor).denial(found["object"], found["refs"])
+    if denied is not None:
+        raise denied
     return stream_object(deps, found["object"])

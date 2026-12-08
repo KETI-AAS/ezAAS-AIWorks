@@ -2,9 +2,10 @@
 등록(register_rows)이 쓴 행 그대로 읽는다: 모델 묶음(aas-models) · AASX(aas-models · 어느 판도 쓰지 않음) · 데이터셋 파일(aas-datasets)."""
 import pytest
 
-from app import catalog_view
+from app import catalog_view, db_dataset_file, db_overrides, storage_browse
 from app.db_catalog import list_models
 from app.db_storage import bucket_objects, bucket_summary, get_object, list_objects
+from app.register import Deps
 from tests.integration.test_dataset_file_db import _file
 from tests.integration.test_db import _dataset, _register
 
@@ -60,13 +61,49 @@ def test_한_객체는_번호나_자리로_읽고_남의_버킷_비워진_행은
 def test_버킷_요약과_앞머리_목록(db_url, registered):
     summary = {r["name"]: (r["object_count"], r["size_bytes"]) for r in bucket_summary(db_url, OURS + ("empty-bucket",))}
     assert summary == {"aas-models": (2, 20), "aas-datasets": (1, 10), "empty-bucket": (0, 0)}
-    rows = bucket_objects(db_url, "aas-datasets", "sha256/", 5)
+    rows = bucket_objects(db_url, "aas-datasets", "sha256/", 5)["objects"]
     assert [r["object_key"] for r in rows] == ["sha256/" + "e" * 64]
-    assert bucket_objects(db_url, "aas-datasets", "sha256/%", 5) == []  # 앞머리는 글자 그대로(LIKE 아님)
-    assert len(bucket_objects(db_url, "aas-models", "", 1)) == 2  # limit + 1 줄로 잘림을 알린다
+    assert bucket_objects(db_url, "aas-datasets", "sha256/%", 5)["objects"] == []  # 앞머리는 글자 그대로(LIKE 아님)
+    assert len(bucket_objects(db_url, "aas-models", "", 1)["objects"]) == 2  # limit + 1 줄로 잘림을 알린다
 
 
 def test_목록_줄의_모델_묶음_자리는_마지막_판의_객체다(db_url, registered):
     ids, _ = registered
     (row,) = list_models(db_url, 10)
     assert catalog_view.model_file_of(row) == {"bucket": "aas-models", "key": "m/b.zip", "file_name": "b.zip", "size_bytes": 10}
+
+
+# ── 목록도 공개 범위로(a8 12-08): 진짜 SQL(주인 · 첫 판 details · 쓰는 줄) + storage_browse 거르기 ──
+def _real_deps(db_url):
+    return Deps(None, None, None, None, db_url, "aas-models", lambda a: True,
+                registration_owner=lambda v: db_overrides.registration_owner(db_url, v),
+                download_target=lambda v, k: db_dataset_file.read_download_target(db_url, v, k))
+
+
+def _private(conn, version_id):
+    conn.execute("UPDATE model_version SET details = jsonb_set(details, '{_registry,visibility}', '{\"value\": \"private\"}', true)"
+                 " WHERE ai_model_version_id = %s", (version_id,))
+
+
+def test_비공개_등록의_파일은_다른_사용자_목록에서_안_보이고_주인에게는_보인다(db_url, conn, registered, actor_id):
+    ids, f = registered
+    other = conn.execute("INSERT INTO app_user (email, created_at) VALUES ('other@example.test', now()) RETURNING app_user_id").fetchone()[0]
+    deps = _real_deps(db_url)
+    found = list_objects(db_url, OURS, bucket=None, ref=None, limit=100)
+    # 공개(값 없음) — 남도 모델 묶음 · 데이터셋 파일을 본다. 등록 AASX(쓰는 판 없음)는 올린 사람만
+    seen = {x["storage_object_id"] for x in storage_browse.list_body(deps, found, other)["items"]}
+    assert seen == {ids.bundle_storage_object_id, f.storage_object_id}
+    owner_seen = {x["storage_object_id"] for x in storage_browse.list_body(deps, found, actor_id)["items"]}
+    assert owner_seen == {ids.bundle_storage_object_id, f.storage_object_id, ids.aasx_storage_object_id}
+
+    _private(conn, ids.ai_model_version_id)
+    found = list_objects(db_url, OURS, bucket=None, ref=None, limit=100)
+    assert storage_browse.list_body(deps, found, other)["items"] == []
+    assert {x["storage_object_id"] for x in storage_browse.list_body(deps, found, actor_id)["items"]} == owner_seen
+    listing = storage_browse.bucket_listing(deps, "aas-datasets", "", bucket_objects(db_url, "aas-datasets", "", 50), 50, other)
+    assert listing["items"] == []
+    one = get_object(db_url, OURS, object_id=ids.bundle_storage_object_id)
+    with pytest.raises(Exception) as e:
+        storage_browse.visible_one(deps, one, other)
+    assert e.value.status == 404
+    assert storage_browse.visible_one(deps, one, actor_id) is one

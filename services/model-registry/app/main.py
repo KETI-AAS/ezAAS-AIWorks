@@ -620,12 +620,12 @@ async def get_catalog_pair(pair_id: str, request: Request):
 # 저장소 둘러보기(0270 · v1 화면 R13 · R14) — 읽기만. 모양 · 공개 범위는 storage_browse.py, SQL 은 db_storage.py.
 @app.get("/storage-objects")
 async def get_storage_objects(request: Request, bucket: str = "", ref_table: str = "", ref_id: str = "", limit: str = ""):
-    """우리 버킷의 저장 객체 행(새 것 먼저 · 쓰는 판 줄). ref_table · ref_id 로 한 판의 파일만."""
-    _actor(request)
+    """우리 버킷의 저장 객체 행(새 것 먼저 · 쓰는 판 줄). ref_table · ref_id 로 한 판의 파일만. 볼 수 없는 줄은 뺀다."""
+    actor = _actor(request)
     deps = get_deps()
     found = await run_in_threadpool(deps.storage_objects, storage_browse.buckets_of(deps), bucket=storage_browse.bucket_of(deps, bucket),
                                     ref=storage_browse.ref_of(ref_table, ref_id), limit=storage_browse.limit_of(limit))
-    return storage_browse.list_body(found)
+    return await run_in_threadpool(storage_browse.list_body, deps, found, actor)
 
 
 def _object_id(raw: str) -> int:
@@ -636,17 +636,16 @@ def _object_id(raw: str) -> int:
 
 @app.get("/storage-objects/{object_id}")
 async def get_storage_object(object_id: str, request: Request):
-    _actor(request)
+    actor = _actor(request)
     deps = get_deps()
     found = await run_in_threadpool(deps.storage_object, storage_browse.buckets_of(deps), object_id=_object_id(object_id))
-    if found is None:
-        raise RegistrationError(404, "storage.not_found", "저장된 파일이 없다")
+    found = await run_in_threadpool(storage_browse.visible_one, deps, found, actor)
     return storage_browse.object_item(found["object"], found["refs"])
 
 
 @app.get("/storage-objects/{object_id}/content")
 async def get_storage_object_content(object_id: str, request: Request):
-    """객체 내용. 공개 범위는 download.check_visibility 한 곳(storage_browse.check_access 가 부른다)."""
+    """객체 내용. 공개 범위는 download.check_visibility 한 곳(storage_browse.Visibility 가 부른다 — 목록 · 한 객체와 같은 규칙)."""
     actor = _actor(request)
     deps = get_deps()
     found = await run_in_threadpool(deps.storage_object, storage_browse.buckets_of(deps), object_id=_object_id(object_id))
@@ -663,14 +662,14 @@ async def get_storage_buckets(request: Request):
 
 @app.get("/storage/buckets/{bucket}/objects")
 async def get_storage_bucket_objects(bucket: str, request: Request, prefix: str = "", limit: str = ""):
-    _actor(request)
+    actor = _actor(request)
     deps = get_deps()
     name = storage_browse.bucket_of(deps, bucket)
     if len(prefix) > 1024 or any(ord(ch) < 32 for ch in prefix):
         raise _bad_request("prefix 는 제어 글자 없이 1024자까지다")
     n = storage_browse.limit_of(limit, storage_browse.MAX_LIMIT)
-    rows = await run_in_threadpool(deps.storage_bucket_objects, name, prefix, n)
-    return storage_browse.bucket_listing(name, prefix, rows, n)
+    found = await run_in_threadpool(deps.storage_bucket_objects, name, prefix, n)
+    return await run_in_threadpool(storage_browse.bucket_listing, deps, name, prefix, found, n, actor)
 
 
 @app.get("/storage/buckets/{bucket}/object")

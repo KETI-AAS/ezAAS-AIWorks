@@ -84,12 +84,14 @@ def bucket_summary(db_url: str, buckets: tuple[str, ...]) -> list[dict]:
     return _guard(run)
 
 
-def bucket_objects(db_url: str, bucket: str, prefix: str, limit: int) -> list[dict]:
-    """한 버킷에서 열쇠가 prefix 로 시작하는 객체(열쇠 순). limit + 1 줄을 읽어 잘렸는지 부르는 쪽이 안다. prefix 는 글자 그대로 견준다."""
+def bucket_objects(db_url: str, bucket: str, prefix: str, limit: int) -> dict[str, Any]:
+    """한 버킷에서 열쇠가 prefix 로 시작하는 객체(열쇠 순) + 그 행들을 쓰는 줄(공개 범위 거르기용). limit + 1 줄을 읽어
+    잘렸는지 부르는 쪽이 안다. prefix 는 글자 그대로 견준다."""
     def run():
         with _connect(db_url) as conn:
-            return conn.execute(
-                "SELECT storage_object_id, object_key, size_bytes, created_at FROM storage_object"
+            rows = conn.execute(
+                "SELECT storage_object_id, object_key, size_bytes, created_at, created_by_app_user_id FROM storage_object"
                 " WHERE bucket_name = %s AND purged_at IS NULL AND left(object_key, length(%s)) = %s"
                 " ORDER BY object_key LIMIT %s", (bucket, prefix, prefix, limit + 1)).fetchall()
+            return {"objects": rows, "refs": _refs_of(conn, [r["storage_object_id"] for r in rows])}
     return _guard(run)
