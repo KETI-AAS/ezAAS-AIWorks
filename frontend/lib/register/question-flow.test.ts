@@ -26,10 +26,10 @@ const all = ready(QUESTIONS.map((q) => q.id))
 const none = ready([])
 
 describe("한 번에 한 물음", () => {
-  it("순서는 AAS 넷 → 모델 넷 → 데이터셋 셋으로 열한 물음이고 대조(D3)는 목록에만 있다", () => {
-    expect(ACTIVE.map((q) => q.id)).toEqual(["A1", "A2", "A3", "A4", "M1", "M2", "M3", "M4", "D1", "D2", "D4"])
+  it("순서는 AAS 넷 → 모델 넷 → 데이터셋 셋 → 맨 끝 AI 페어 공개 범위 하나로 열두 물음이고 대조(D3)는 목록에만 있다", () => {
+    expect(ACTIVE.map((q) => q.id)).toEqual(["A1", "A2", "A3", "A4", "M1", "M2", "M3", "M4", "D1", "D2", "D4", "P1"])
     expect(QUESTIONS.find((q) => q.id === "D3")?.enabled).toBe(false)
-    expect(LAST_QUESTION).toBe("D4")
+    expect(LAST_QUESTION).toBe("P1")
   })
 
   it("채워지지 않은 물음에서는 다음으로 못 가고 그대로 있다", () => {
@@ -39,9 +39,10 @@ describe("한 번에 한 물음", () => {
   })
 
   it("끝 물음에는 다음이 없다 — 검토로 간다", () => {
-    expect(nextOf("D4")).toBeNull()
-    expect(canNext("D4", all)).toBe(false)
-    expect(advance("D4", all)).toBe("D4")
+    expect(nextOf("D4")).toBe("P1")
+    expect(nextOf("P1")).toBeNull()
+    expect(canNext("P1", all)).toBe(false)
+    expect(advance("P1", all)).toBe("P1")
   })
 
   it("고치기: 그 물음이 다시 열리고 뒤 물음은 접힌다(위에 남는 줄이 줄어든다)", () => {
@@ -81,10 +82,12 @@ describe("한 번에 한 물음", () => {
       { group: "aas", state: "done", position: null, total: 4 },
       { group: "model", state: "current", position: 2, total: 4 },
       { group: "dataset", state: "later", position: null, total: 3 },
+      { group: "pair", state: "later", position: null, total: 1 },
     ])
-    expect(bandOf("A1").map((b) => b.state)).toEqual(["current", "later", "later"])
-    expect(bandOf("D4").map((b) => b.state)).toEqual(["done", "done", "current"])
+    expect(bandOf("A1").map((b) => b.state)).toEqual(["current", "later", "later", "later"])
+    expect(bandOf("D4").map((b) => b.state)).toEqual(["done", "done", "current", "later"])
     expect(positionIn("D4")).toEqual({ position: 3, total: 3 })
+    expect(bandOf("P1").map((b) => b.state)).toEqual(["done", "done", "done", "current"])
   })
 
   it("끝낸 묶음 이름을 누르면 그 묶음의 첫 물음으로 간다", () => {

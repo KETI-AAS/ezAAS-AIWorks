@@ -11,7 +11,7 @@ export const STEP2_HEAD = {
   help: "AAS 가 밝힌 것을 확인하고, 모델 파일로 증명하고, 학습 데이터셋으로 대조합니다. 한 번에 한 물음씩 묻습니다.",
 } as const
 
-export const GROUP_LABEL: Record<GroupId, string> = { aas: "AAS", model: "모델", dataset: "데이터셋" }
+export const GROUP_LABEL: Record<GroupId, string> = { aas: "AAS", model: "모델", dataset: "데이터셋", pair: "공개 범위" }
 
 export const BUTTON_TEXT = {
   prev: "이전",
@@ -74,6 +74,10 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
     title: "데이터 모달리티 (Modality)",
     help: "카테고리는 AAS 파일 형식에서 읽어 잠깁니다. 세부 유형은 데이터의 구체적인 성격이며 등록 때 서버에 저장됩니다.",
   },
+  P1: {
+    title: "AI 페어 공개 범위 (Visibility)",
+    help: "이 AI 페어(모델 · AAS · 데이터셋)를 통째로 공개할지 비공개로 둘지 고릅니다. 고른 값이 모델과 데이터셋에 함께 적용됩니다.",
+  },
   D4: {
     title: "데이터셋 소개",
     help: "개요 · 키워드는 등록 뒤 따로 저장되며, 실패해도 등록은 됩니다. 데이터셋의 태스크는 모델 태스크를 따릅니다.",
@@ -93,6 +97,7 @@ export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
   D1: "데이터셋 파일",
   D2: "데이터 모달리티",
   D4: "데이터셋 소개",
+  P1: "AI 페어 공개 범위",
 }
 
 /** 칸 하나의 글(카드 0225). 칸 목록(step2-fields)의 text · textarea · select · keywords 칸마다 한 줄. custom 칸 중 모델 재료 셋(0226)의 글도 여기 두고, 나머지 custom 칸(추론 · 잠긴 값)의 글은 그리는 쪽에 둔다.
@@ -123,7 +128,7 @@ export const FIELD_TEXT: Partial<Record<FieldId, FieldText>> = {
   },
   license: {
     label: FIELD_NAME.visibility,
-    help: "모델과 데이터셋에 함께 적용됩니다. 비공개면 파일은 등록한 사람만 내려받습니다 — 목록 · 상세 · 추론 · 학습에서는 가리지 않습니다. 이미 있는 모델의 새 버전은 처음 고른 값을 따르고, 로그인이 생기기 전까지는 이름으로만 가립니다.",
+    help: "AI 페어 전체(모델 · AAS · 데이터셋)에 함께 적용됩니다. 비공개면 파일은 등록한 사람만 내려받습니다 — 목록 · 상세 · 추론 · 학습에서는 가리지 않습니다. 이미 있는 모델의 새 버전은 처음 고른 값을 따르고, 로그인이 생기기 전까지는 이름으로만 가립니다.",
   },
   summary: { label: FIELD_NAME.summary, placeholder: "모델의 목적과 활용 방식을 설명해 주세요", rule: "500자까지 저장합니다 — 모델 상세에 그대로 보입니다." },
   keywords: { label: FIELD_NAME.keywords, help: "입력하거나 기존 키워드를 눌러 모델에 추가해 주세요.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
@@ -224,7 +229,9 @@ export function answerLine(id: QuestionId, v: AnswerValues, list: readonly Field
     case "D2":
       return (on("dsDetailType") && v.datasetDetailType) || dash
     case "D4":
-      return [on("dsTitle") ? v.datasetTitle.trim() : "", on("license") ? v.modelVisibility : ""].filter(Boolean).join(" · ") || dash
+      return (on("dsTitle") && v.datasetTitle.trim()) || (on("dsSummary") ? "개요 · 키워드" : dash)
+    case "P1":
+      return (on("license") && v.modelVisibility) || dash
     case "D3":
       return dash
   }

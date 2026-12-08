@@ -16,7 +16,7 @@ export function fakeBundle(): Promise<Buffer> {
   return bundleBytes
 }
 
-export type QuestionName = "A1" | "A2" | "A3" | "A4" | "M1" | "M2" | "M3" | "M4" | "D1" | "D2" | "D4"
+export type QuestionName = "A1" | "A2" | "A3" | "A4" | "M1" | "M2" | "M3" | "M4" | "D1" | "D2" | "D4" | "P1"
 /** 올릴 파일: 이름 · 종류(내용은 buffer 로 따로) 또는 디스크 경로. */
 export type FileSpec = { name: string; mimeType: string } | string
 
@@ -40,7 +40,7 @@ export type Step2Options = {
   datasetBuffer?: Buffer<ArrayBufferLike>
 }
 
-const ORDER: QuestionName[] = ["A1", "A2", "A3", "A4", "M1", "M2", "M3", "M4", "D1", "D2", "D4"]
+const ORDER: QuestionName[] = ["A1", "A2", "A3", "A4", "M1", "M2", "M3", "M4", "D1", "D2", "D4", "P1"]
 
 /** 지금 열린 물음(한 번에 하나뿐이다). */
 export const openQuestion = (page: Page): Locator => page.getByTestId("step2-question")
@@ -209,8 +209,8 @@ export async function answerDatasetShape(page: Page) {
   await next(page)
 }
 
-/** D4: 데이터셋 소개. review 가 true 면 마지막 「입력 내용 검토」 까지 누른다. */
-export async function answerDatasetIntro(page: Page, o: { title?: string; review?: boolean } = {}) {
+/** D4: 데이터셋 소개(공개 범위는 맨 끝 따로 P1). */
+export async function answerDatasetIntro(page: Page, o: { title?: string } = {}) {
   await expectOpen(page, "D4")
   // 제목 칸은 AAS 에 데이터셋 이름이 없을 때만 있다(0242) — 칸이 그려진 뒤에 있는지 본다
   await expect(page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요")).toBeVisible()
@@ -218,6 +218,13 @@ export async function answerDatasetIntro(page: Page, o: { title?: string; review
   if (await title.count()) await title.fill(o.title ?? "e2e 데이터셋")
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("e2e 개요")
   await addKeyword(page)
+  await next(page)
+}
+
+/** P1: AI 페어 공개 범위(처음 값 「비공개」 그대로). review 가 true 면 마지막 「입력 내용 검토」 까지 누른다. */
+export async function answerVisibility(page: Page, o: { review?: boolean } = {}) {
+  await expectOpen(page, "P1")
+  await expect(page.locator('[data-reg-field="license"]')).toContainText("비공개")
   if (o.review !== false) await next(page)
 }
 
@@ -235,7 +242,8 @@ const ACTIONS: Record<QuestionName, Action> = {
   M4: (page) => answerModelIntro(page),
   D1: (page, o) => answerDatasetFile(page, o.datasetFile, o.datasetBuffer),
   D2: (page) => answerDatasetShape(page),
-  D4: (page, o) => answerDatasetIntro(page, { review: !o.noReview }),
+  D4: (page) => answerDatasetIntro(page),
+  P1: (page, o) => answerVisibility(page, { review: !o.noReview }),
 }
 
 /**
@@ -256,7 +264,7 @@ export async function advanceToReview(page: Page) {
   for (let i = 0; i < ORDER.length; i++) {
     const id = await openQuestion(page).getAttribute("data-question")
     await next(page)
-    if (id === "D4") return
+    if (id === "P1") return
   }
 }
 

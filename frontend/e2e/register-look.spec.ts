@@ -178,9 +178,11 @@ test("(가짜 응답) 등록 2 단계: 완성 패널이 없고, 파일 칸은 �
 
   // 데이터셋 소개가 비어 있으면 검토로는 못 간다
   await expectOpen(page, "D4")
-  await expect(page.getByTestId("step2-next")).toContainText("입력 내용 검토")
   await expect(nextButton(page)).toBeDisabled()
-  await answerDatasetIntro(page, { review: false })
+  await answerDatasetIntro(page)
+  // 맨 끝 물음(AI 페어 공개 범위)은 처음 값 「비공개」 로 채워져 있어 바로 검토로 간다
+  await expectOpen(page, "P1")
+  await expect(page.getByTestId("step2-next")).toContainText("입력 내용 검토")
   await expect(nextButton(page)).toBeEnabled()
 })
 

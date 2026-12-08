@@ -23,7 +23,7 @@ const STRUCTURE = {
   conceptDescriptions: [],
 }
 const MODEL_ZIP = { name: "model.zip", mimeType: "application/zip" }
-const ORDER = ["A1", "A2", "A3", "A4", "M1", "M2", "M3", "M4", "D1", "D2", "D4"] as const
+const ORDER = ["A1", "A2", "A3", "A4", "M1", "M2", "M3", "M4", "D1", "D2", "D4", "P1"] as const
 
 async function toStep2(page: Page) {
   await mockDatasetUpload(page)
@@ -46,7 +46,7 @@ for (const width of [1440, 390]) {
       await expectOpen(page, id)
       await page.mouse.move(0, 0)
       await page.screenshot({ path: `${SHOTS}/2단계-${String(i + 1).padStart(2, "0")}-${id}-${width}.png`, fullPage: true, animations: "disabled", caret: "hide" })
-      if (id === "D4") break
+      if (id === "P1") break
       await fillStep2(page, { from: id, stopAt: ORDER[i + 1], modelFile: MODEL_ZIP })
     }
   })

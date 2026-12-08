@@ -102,10 +102,12 @@ test("개요 · 키워드가 저장 상한을 넘으면 칸 곁에 까닭이 보
 
 test("2 단계의 제목 · 공개 범위 · 개요 칸 곁에 뜻 한 줄이 있다", async ({ page }) => {
   await toModelForm(page)
-  // 끝까지 채우고 3 단계에서 「이전」 — 끝 물음(데이터셋 소개)이 열리고, 「고치기」 로 모델 소개 · 제목 물음을 차례로 다시 연다
+  // 끝까지 채우고 3 단계에서 「이전」 — 끝 물음(AI 페어 공개 범위)이 열리고, 한 번 더 「이전」 이면 데이터셋 소개, 「고치기」 로 모델 소개 · 제목 물음을 차례로 다시 연다
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
   await page.getByRole("button", { name: "이전", exact: true }).click()
-  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "비공개면 파일은 등록한 사람만 내려받습니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
+  await expect(page.getByText("비공개면 파일은 등록한 사람만 내려받습니다")).toBeVisible()
+  await page.getByRole("button", { name: "이전", exact: true }).click()
+  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
   await reopen(page, "M4")
   await expect(page.getByText("모델 상세에 그대로 보입니다").first()).toBeVisible()
   await expect(page.locator('[data-reg-field="license"]')).toHaveCount(0) // 공개 범위는 맨 끝에 한 번만
@@ -146,12 +148,14 @@ test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대
 
   await toModelForm(page)
   await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
-  // 데이터셋 소개(끝 물음)로 돌아가 공개 범위와 키워드 하나를 더 고친다
+  // 끝 물음(AI 페어 공개 범위)으로 돌아가 공개 범위를, 한 번 더 이전(데이터셋 소개)에서 키워드 하나를 더 고친다
   await page.getByRole("button", { name: "이전", exact: true }).click()
   await page.locator('[data-reg-field="license"]').click()
   await page.getByRole("option", { name: "비공개" }).click()
+  await page.getByRole("button", { name: "이전", exact: true }).click()
   await page.getByLabel("키워드 추가").fill("진동")
   await page.getByLabel("키워드 추가").press("Enter")
+  await page.getByRole("button", { name: "다음", exact: true }).click()
   await page.getByRole("button", { name: /입력 내용 검토/ }).click()
   await page.getByTestId("register-final").click()
   await expect(page.getByTestId("registration-result")).toContainText("등록했습니다")

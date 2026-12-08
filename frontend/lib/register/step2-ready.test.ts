@@ -62,9 +62,9 @@ describe("2 단계 물음별 채움 판정(고정)", () => {
     expect(only(step2Ready(withDataset({ detailType: "" })), ["D2"])).toBe(true)
   })
 
-  it("D4: 제목 · 공개 범위 · 개요 · 키워드 중 하나라도 비면 못 간다", () => {
+  it("D4: 제목 · 개요 · 키워드 중 하나라도 비면 못 간다 · P1: 공개 범위가 비면 못 간다", () => {
     for (const patch of [{ title: " " }, { summary: "" }, { keywords: "" }]) expect(only(step2Ready(withDataset(patch)), ["D4"]), JSON.stringify(patch)).toBe(true)
-    expect(only(step2Ready(withModel({ license: "" })), ["D4"])).toBe(true) // 공개 범위는 맨 끝 칸(모델 · 데이터셋 한 값)
+    expect(only(step2Ready(withModel({ license: "" })), ["P1"])).toBe(true) // 공개 범위는 맨 끝 따로 한 물음(AI 페어 전체 · 모델 · 데이터셋 한 값)
   })
 
   it("D4: 개요 · 키워드가 저장 상한을 넘으면 못 간다", () => {

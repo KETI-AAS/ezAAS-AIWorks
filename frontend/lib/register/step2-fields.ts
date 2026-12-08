@@ -82,7 +82,7 @@ export const FIELDS: readonly FieldDef[] = [
   { id: "dsSummary", question: "D4", kind: "textarea", limit: "summary", form: "dataset", key: "summary", required: true, enabled: true, saveAfter: "summary" },
   { id: "dsKeywords", question: "D4", kind: "keywords", limit: "keywords", form: "dataset", key: "keywords", required: true, enabled: true, saveAfter: "keywords" },
   // 공개 범위는 맨 끝에 한 번만(사람 결정 12-07): 모델은 요청 머리글, 데이터셋은 등록 뒤 저장 — 같은 칸의 값이다
-  { id: "license", question: "D4", kind: "select", options: "visibility", form: "model", key: "license", required: true, enabled: true, request: "modelVisibility", saveAfter: "visibility" },
+  { id: "license", question: "P1", kind: "select", options: "visibility", form: "model", key: "license", required: true, enabled: true, request: "modelVisibility", saveAfter: "visibility" },
 ]
 
 /** 고른 AAS 에 맞춘 칸 목록: AAS 가 데이터셋 이름을 주면 제목 칸을 끈다(0242) — 그리기 · 채움 · 요청 · 답한 줄이 이 목록을 따른다. */

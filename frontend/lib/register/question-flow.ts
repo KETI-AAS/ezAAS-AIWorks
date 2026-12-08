@@ -4,10 +4,10 @@
 
 import { inferenceFieldsGapDetail, type InferenceCheck } from "@/lib/aas/ai-submodel"
 
-export type GroupId = "aas" | "model" | "dataset"
+export type GroupId = "aas" | "model" | "dataset" | "pair"
 
-/** 물음 이름표. 앞 글자가 묶음(A = AAS · M = 모델 · D = 데이터셋)이고 숫자는 묶음 안 순서의 이름표일 뿐이다(D3 이 비어 있다). */
-export type QuestionId = "A1" | "A2" | "A3" | "A4" | "M1" | "M2" | "M3" | "M4" | "D1" | "D2" | "D3" | "D4"
+/** 물음 이름표. 앞 글자가 묶음(A = AAS · M = 모델 · D = 데이터셋 · P = AI 페어 공개 범위)이고 숫자는 묶음 안 순서의 이름표일 뿐이다(D3 이 비어 있다). */
+export type QuestionId = "A1" | "A2" | "A3" | "A4" | "M1" | "M2" | "M3" | "M4" | "D1" | "D2" | "D3" | "D4" | "P1"
 
 export type Question = {
   id: QuestionId
@@ -18,7 +18,7 @@ export type Question = {
   optional?: boolean
 }
 
-export const GROUPS: readonly GroupId[] = ["aas", "model", "dataset"]
+export const GROUPS: readonly GroupId[] = ["aas", "model", "dataset", "pair"]
 
 /** 물음 순서의 정본. D3(데이터셋 대조)은 0222 가 켠다 — 지금은 목록에만 둔다. */
 export const QUESTIONS: readonly Question[] = [
@@ -34,6 +34,8 @@ export const QUESTIONS: readonly Question[] = [
   { id: "D2", group: "dataset", enabled: true },
   { id: "D3", group: "dataset", enabled: false },
   { id: "D4", group: "dataset", enabled: true },
+  // 맨 끝 따로: AI 페어(모델 · AAS · 데이터셋) 전체의 공개 범위(검수 50 · 12-08 사람 「맨 마지막에 따로 … pairs 자체가 공개인지」).
+  { id: "P1", group: "pair", enabled: true },
 ]
 
 /** 화면에 나오는 물음만, 순서대로. */

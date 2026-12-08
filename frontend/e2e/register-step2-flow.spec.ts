@@ -52,13 +52,13 @@ test("(가짜 응답) 한 번에 한 물음: 첫 물음은 AAS 확인이고 이�
   await page.screenshot({ path: `${SHOTS}/0224-2단계-AAS-1440.png`, fullPage: true })
 
   // 한 물음씩 따라가며 뜻 줄이 비지 않는지 본다
-  for (const id of ["A1", "A2", "A3", "A4", "M1", "M2", "M3", "M4", "D1", "D2", "D4"] as const) {
+  for (const id of ["A1", "A2", "A3", "A4", "M1", "M2", "M3", "M4", "D1", "D2", "D4", "P1"] as const) {
     await expectOpen(page, id)
     await expect(page.getByTestId("step2-question-title")).not.toBeEmpty()
     await expect(page.getByTestId("step2-question-help")).not.toBeEmpty()
     await expect(page.getByTestId("step2-question")).toHaveCount(1)
-    if (id === "D4") break
-    await fillStep2(page, { from: id, stopAt: ((): "A2" | "A3" | "A4" | "M1" | "M2" | "M3" | "M4" | "D1" | "D2" | "D4" => ({ A1: "A2", A2: "A3", A3: "A4", A4: "M1", M1: "M2", M2: "M3", M3: "M4", M4: "D1", D1: "D2", D2: "D4" } as const)[id])(), modelFile: MODEL_ZIP })
+    if (id === "P1") break
+    await fillStep2(page, { from: id, stopAt: ((): "A2" | "A3" | "A4" | "M1" | "M2" | "M3" | "M4" | "D1" | "D2" | "D4" | "P1" => ({ A1: "A2", A2: "A3", A3: "A4", A4: "M1", M1: "M2", M2: "M3", M3: "M4", M4: "D1", D1: "D2", D2: "D4", D4: "P1" } as const)[id])(), modelFile: MODEL_ZIP })
   }
   await page.screenshot({ path: `${SHOTS}/0224-2단계-데이터셋-1440.png`, fullPage: true })
 })

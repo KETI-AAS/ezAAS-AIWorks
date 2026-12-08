@@ -125,16 +125,19 @@ describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
     }
     expect(answerLine("M4", a)).toBe("키워드 2개")
     expect(answerLine("M4", a, without("keywords"))).toBe("—")
-    expect(answerLine("D4", a, without("dsTitle", "license"))).toBe("—")
+    expect(answerLine("D4", a, without("dsTitle", "dsSummary"))).toBe("—")
     expect(answerLine("M3", a, without("task"))).toBe("베어링 모델")
     expect(answerLine("M2", a, without("pyVer"))).toBe("—")
     expect(answerLine("D2", a, without("dsDetailType"))).toBe("—")
-    expect(answerLine("D4", a, without("dsTitle"))).toBe("비공개")
-    expect(answerLine("D4", a)).toBe("베어링 진동 · 비공개")
+    expect(answerLine("D4", a, without("dsTitle"))).toBe("개요 · 키워드")
+    expect(answerLine("D4", a)).toBe("베어링 진동")
+    expect(answerLine("P1", a)).toBe("비공개")
+    expect(answerLine("P1", a, without("license"))).toBe("—")
   })
 
   it("칸 순서는 목록 줄 순서이고, 같은 row 이름이 이어진 칸은 두 열 한 줄 후보다", () => {
-    expect(fieldsOf("D4").map((f) => f.id)).toEqual(["dsTitle", "dsSummary", "dsKeywords", "license"])
+    expect(fieldsOf("D4").map((f) => f.id)).toEqual(["dsTitle", "dsSummary", "dsKeywords"])
+    expect(fieldsOf("P1").map((f) => f.id)).toEqual(["license"])
     expect(fieldsOf("D2").map((f) => f.id)).toEqual(["dsCategory", "dsDetailType", "dsFileRead"])
   })
 })
@@ -154,7 +157,7 @@ describe("AAS 가 데이터셋 이름을 주면 제목을 묻지 않는다(0242)
 
   it("이름이 있으면 제목 칸이 그림 · 판정 · 요청 머리글 · 답한 줄에서 빠지고, 없으면 그대로 필수다", () => {
     const named = fieldsForAas("PCB 검사")
-    expect(fieldsOf("D4", named).map((f) => f.id)).toEqual(["dsSummary", "dsKeywords", "license"])
+    expect(fieldsOf("D4", named).map((f) => f.id)).toEqual(["dsSummary", "dsKeywords"])
     const untitled = values({ dataset: { ...dataset, title: "" } })
     expect(readyOf(untitled, named).D4).toBe(true)
     expect(readyOf(untitled, fieldsForAas(null)).D4).toBe(false)
