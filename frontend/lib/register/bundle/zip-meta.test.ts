@@ -47,6 +47,8 @@ describe("zip 묶음 meta.json 맞대기(0256 감사 5)", () => {
     expect(await readZipMeta(zipOf([{ name: "meta.json", text: META, deflate: true }, { name: "model/m.cbm", text: "b" }]))).toBe(META)
     expect(await readZipMeta(zipOf([{ name: "code/meta.json", text: META }]))).toBeNull()
     expect(await readZipMeta(new Blob(["not a zip"]))).toBeNull()
+    // 폴더 한 겹으로 싼 zip 은 벗겨서 보내므로 그 meta.json 을 맞댄다(0237 4-2)
+    expect(await readZipMeta(zipOf([{ name: "pkg/entry.py", text: "x" }, { name: "pkg/meta.json", text: META }]))).toBe(META)
   })
 
   it("엔진 낱말을 분류 · 회귀로 읽고, 꼴이 틀리면 그 칸은 없음", () => {

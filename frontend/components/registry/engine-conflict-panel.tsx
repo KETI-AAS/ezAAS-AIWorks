@@ -1,10 +1,11 @@
 "use client"
 
 import { ArrowRight, FileWarning, Plus, ShieldAlert, X } from "lucide-react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { StatusTag } from "@/components/works/primitives"
@@ -12,6 +13,7 @@ import { getModelVersion } from "@/lib/de/client"
 import { conflictText } from "@/lib/de/conflict-text"
 import { retryPrepare, saveOverrides } from "@/lib/register/client"
 import { checkFieldWord } from "@/lib/register/code-words"
+import { candidatesOf, fixedSummary, otherModelReason, sameChoice, type Candidate, type DatasetHints } from "@/lib/register/conflict-candidates"
 import {
   buildSaveBody,
   FIELD_LABEL,
@@ -27,20 +29,25 @@ import {
   type FixItem,
   type SavedOverride,
 } from "@/lib/register/conflict-fix"
+import { SOURCE_WORDS } from "@/lib/register/field-names"
 import { AI_FRAMEWORK_OPTIONS } from "@/lib/register/inference-fields"
 import { readinessView } from "@/lib/register/readiness-view"
 import { prepareStartFailText } from "@/lib/register/reprepare"
 import { cn } from "@/lib/utils"
 
 // 모델 상세의 「엔진이 찾은 어긋남」 자리(0152). 엔진 판정(real)에 어긋남이 있을 때만 보인다 — 없고 고친 칸도 없으면 아무것도 그리지 않는다.
-// 고칠 수 있는 칸은 AAS 값 ↔ 실제 값을 나란히 보이고 입력을 실제 값으로 미리 채운다. 저장하면 같은 자리에서 다시 준비를 부르고 진행을 보인다.
+// 고칠 수 있는 칸은 AAS 값 ↔ 실제 값을 나란히 보이고, 우리가 가진 후보를 출처와 함께 고르게 한다(직접 입력은 마지막). 저장하면 같은 자리에서 다시 준비를 부르고 진행을 보인다.
+// 올린 파일이 다른 모델 같으면 칸을 잠그고 다시 등록하는 길만 연다(0243). 고친 뒤 추론 가능이 되면 접힌 한 줄만 남는다.
 // 고칠 수 없는 칸(파일 · 환경 쪽)은 접어 두고 까닭만 말한다. AAS 원본은 바뀌지 않는다 — 고친 값은 Registry 에만 남는다.
 
 const POLL_MS = 3000
 const POLL_MAX = 100 // 약 5분
 
 type Phase = "idle" | "saving" | "preparing" | "failed"
-type Verdict = { kind: "loading" } | { kind: "none" } | { kind: "plan"; plan: ConflictPlan; stateLabel: string }
+type Verdict =
+  | { kind: "loading" }
+  | { kind: "none" }
+  | { kind: "plan"; plan: ConflictPlan; stateLabel: string; ready: boolean; conflicts: unknown }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -50,12 +57,15 @@ export function EngineConflictPanel({
   savedOverrides,
   versionNote,
   shownBelow = [],
+  hints,
 }: {
   versionId: number
   savedOverrides: unknown
   versionNote?: string | null
   // 고친 값 · 출처 줄을 같은 화면의 「지원 환경」이 이미 보이는 칸. 여기서는 무엇을 고쳤는지만 적는다.
   shownBelow?: FixField[]
+  // 후보에 쓸 데이터셋 값
+  hints?: DatasetHints
 }) {
   const router = useRouter()
   const alive = useRef(true)
@@ -77,8 +87,9 @@ export function EngineConflictPanel({
     if (r.kind !== "ok") return setVerdict({ kind: "none" }) // 엔진에 닿지 못하면 목록 줄이 이미 그 말을 한다 — 이 자리는 비운다
     const view = readinessView(r.data)
     if (!view.judged) return setVerdict({ kind: "none" })
-    const plan = planConflicts(r.data.readiness?.conflicts, conflictText)
-    setVerdict({ kind: "plan", plan, stateLabel: view.stateLabel })
+    const conflicts = r.data.readiness?.conflicts
+    const plan = planConflicts(conflicts, conflictText)
+    setVerdict({ kind: "plan", plan, stateLabel: view.stateLabel, ready: view.state === "ready", conflicts })
     setDrafts(Object.fromEntries(plan.fix.map((f) => [f.field, f.initial])))
   }, [versionId])
 
@@ -165,6 +176,43 @@ export function EngineConflictPanel({
   const lockedCount = plan?.locked.length ?? 0
   if (fixCount === 0 && lockedCount === 0 && saved.length === 0) return null
   const busy = phase === "saving" || phase === "preparing"
+  const conflicts = verdict.kind === "plan" ? verdict.conflicts : null
+  const otherModel = verdict.kind === "plan" ? otherModelReason(conflicts, saved) : null
+
+  const savedList = (
+    <ul data-testid="conflict-saved" className="mt-5 flex flex-col gap-2 border-t border-border pt-4">
+      {saved.map((o) => (
+        <li key={o.field} data-testid={`conflict-source-${o.field}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+          <span className="font-medium">{FIELD_LABEL[o.field]}</span>
+          {shownBelow.includes(o.field) ? (
+            <span className="text-xs text-muted-foreground">직접 고침 — 값과 출처는 「지원 환경」에 있습니다</span>
+          ) : (
+            <>
+              <span className="text-foreground">{valueText(o.value)}</span>
+              <span className="text-xs text-muted-foreground">{sourceLine(o)}</span>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+
+  // 고친 값으로 추론 가능이 됐으면 상자를 남기지 않는다 — 접힌 한 줄(펼치면 누가 언제)
+  if (verdict.kind === "plan" && verdict.ready && fixCount + lockedCount === 0 && phase !== "failed") {
+    return (
+      <details data-testid="engine-conflict-panel" className="rounded-xl border border-border bg-muted/40 px-4 py-3">
+        <summary data-testid="conflict-fixed-line" className="cursor-pointer break-words text-sm text-muted-foreground">
+          {fixedSummary(saved)}
+        </summary>
+        {versionNote && (
+          <p className="mt-2 text-sm leading-6 text-muted-foreground" data-testid="conflict-version-note">
+            {versionNote}
+          </p>
+        )}
+        {savedList}
+      </details>
+    )
+  }
 
   return (
     <section
@@ -189,7 +237,17 @@ export function EngineConflictPanel({
           {versionNote}
         </p>
       )}
-      {fixCount + lockedCount > 0 && (
+      {otherModel && (
+        <div role="alert" data-testid="conflict-other-model" className="mt-4 rounded-2xl border border-destructive/50 bg-destructive/5 p-4">
+          <p className="text-base font-semibold">이 파일은 이 AAS 의 모델이 아닌 것 같습니다</p>
+          <p className="mt-1 break-words text-sm leading-6">{otherModel}</p>
+          <p className="mt-1 text-sm text-muted-foreground">칸을 고치면 AAS 와 더 어긋나므로 잠갔습니다.</p>
+          <Link href="/register" data-testid="conflict-reregister" className={cn(buttonVariants(), "mt-3")}>
+            올바른 파일로 다시 등록
+          </Link>
+        </div>
+      )}
+      {fixCount + lockedCount > 0 && !otherModel && (
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           AAS 에 적힌 값과 모델이 실제로 하는 일이 다른 칸입니다. 어긋난 칸만 고칠 수 있고, 고친 값은 Registry 에만 남으며 AAS 원본은 바뀌지 않습니다.
         </p>
@@ -201,6 +259,9 @@ export function EngineConflictPanel({
             <FixRow
               key={item.field}
               item={item}
+              candidates={candidatesOf(item.field, conflicts, hints, saved)}
+              columns={hints?.columns ?? []}
+              locked={otherModel !== null}
               draft={drafts[item.field] ?? item.initial}
               error={fieldErrors[item.field]}
               disabled={busy}
@@ -210,7 +271,7 @@ export function EngineConflictPanel({
         </ul>
       )}
 
-      {plan && plan.fix.length > 0 && (
+      {plan && plan.fix.length > 0 && !otherModel && (
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button type="button" data-testid="conflict-save" disabled={busy} onClick={() => void save(plan)}>
             저장하고 다시 준비
@@ -237,23 +298,7 @@ export function EngineConflictPanel({
         </p>
       )}
 
-      {saved.length > 0 && (
-        <ul data-testid="conflict-saved" className="mt-5 flex flex-col gap-2 border-t border-border pt-4">
-          {saved.map((o) => (
-            <li key={o.field} data-testid={`conflict-source-${o.field}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-              <span className="font-medium">{FIELD_LABEL[o.field]}</span>
-              {shownBelow.includes(o.field) ? (
-                <span className="text-xs text-muted-foreground">직접 고침 — 값과 출처는 「지원 환경」에 있습니다</span>
-              ) : (
-                <>
-                  <span className="text-foreground">{valueText(o.value)}</span>
-                  <span className="text-xs text-muted-foreground">{sourceLine(o)}</span>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {saved.length > 0 && savedList}
 
       {plan && plan.locked.length > 0 && (
         <details data-testid="conflict-locked" className="mt-5 rounded-xl border border-border bg-muted/40 px-4 py-3">
@@ -278,17 +323,25 @@ export function EngineConflictPanel({
 
 function FixRow({
   item,
+  candidates,
+  columns,
+  locked,
   draft,
   error,
   disabled,
   onChange,
 }: {
   item: FixItem
+  candidates: Candidate[]
+  columns: string[]
+  locked: boolean
   draft: Draft
   error: string | undefined
   disabled: boolean
   onChange: (d: Draft) => void
 }) {
+  const [typing, setTyping] = useState(false)
+  const direct = typing || candidates.length === 0
   return (
     <li
       data-testid={`conflict-row-${item.field}`}
@@ -308,14 +361,73 @@ function FixRow({
         <ArrowRight className="mt-6 hidden size-4 text-muted-foreground md:block" aria-hidden />
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">
-            고쳐 적을 값{item.actualText !== null && <span className="ml-2 font-normal">AI 엔진이 본 값: {item.actualText}</span>}
+            {locked ? "고칠 수 없음 — 파일부터 확인" : "고를 값"}
+            {item.actualText !== null && <span className="ml-2 font-normal">AI 엔진이 본 값: {item.actualText}</span>}
           </p>
-          <div className="mt-1">
-            <Editor item={item} draft={draft} disabled={disabled} onChange={onChange} />
-          </div>
+          {!locked && (
+            <div className="mt-1 flex flex-col items-start gap-2">
+              {candidates.map((c, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-pressed={!typing && sameChoice(c.draft, draft)}
+                  disabled={disabled}
+                  data-testid={`conflict-candidate-${item.field}-${i}`}
+                  onClick={() => {
+                    setTyping(false)
+                    onChange(c.draft)
+                  }}
+                  className={cn(CHOICE, !typing && sameChoice(c.draft, draft) ? CHOICE_ON : CHOICE_OFF)}
+                >
+                  <span className="break-all font-medium">{c.text}</span>
+                  <span className="text-xs opacity-80">{c.sources.join(" · ")}</span>
+                </button>
+              ))}
+              {item.field === "output_target" && columns.length > 0 && (
+                <label className="flex w-full flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  {SOURCE_WORDS.datasetFile} 열 고르기
+                  <select
+                    data-testid="conflict-column-select"
+                    disabled={disabled}
+                    value={draft.field === "output_target" && columns.includes(draft.value) ? draft.value : ""}
+                    onChange={(e) => {
+                      if (!e.target.value) return
+                      setTyping(false)
+                      onChange({ field: "output_target", value: e.target.value })
+                    }}
+                    className="max-w-full rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
+                  >
+                    <option value="">열 선택</option>
+                    {columns.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {candidates.length > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={typing}
+                  disabled={disabled}
+                  data-testid={`conflict-direct-${item.field}`}
+                  onClick={() => setTyping(true)}
+                  className={cn(CHOICE, typing ? CHOICE_ON : CHOICE_OFF)}
+                >
+                  {SOURCE_WORDS.typed}
+                </button>
+              )}
+              {direct && (
+                <div className="w-full">
+                  <Editor item={item} draft={draft} disabled={disabled} onChange={onChange} />
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
-      {item.note && (
+      {item.note && !locked && (
         <p data-testid={`conflict-note-${item.field}`} className="mt-2 text-sm text-muted-foreground">
           {item.note}
         </p>
@@ -328,6 +440,10 @@ function FixRow({
     </li>
   )
 }
+
+const CHOICE = "flex max-w-full flex-wrap items-baseline gap-x-2 rounded-xl border px-3 py-1.5 text-left text-sm transition-colors disabled:opacity-50"
+const CHOICE_ON = "border-primary bg-primary text-primary-foreground"
+const CHOICE_OFF = "border-border bg-background hover:bg-muted"
 
 function Chip({ active, disabled, onClick, children, testId }: { active: boolean; disabled: boolean; onClick: () => void; children: React.ReactNode; testId?: string }) {
   return (
@@ -361,20 +477,7 @@ function Editor({ item, draft, disabled, onChange }: { item: FixItem; draft: Dra
     )
   }
   if (draft.field === "output_target") {
-    return (
-      <div className="flex flex-col gap-2">
-        <Input id={id} data-testid={id} aria-label={item.label} value={draft.value} disabled={disabled} onChange={(e) => onChange({ field: "output_target", value: e.target.value })} />
-        {item.options.length > 1 && ( // 후보가 하나뿐이면 입력칸에 이미 채워져 있다
-          <div className="flex flex-wrap gap-2" role="group" aria-label="모델 출력 키에서 고르기">
-            {item.options.map((o) => (
-              <Chip key={o} active={draft.value === o} disabled={disabled} onClick={() => onChange({ field: "output_target", value: o })}>
-                {o}
-              </Chip>
-            ))}
-          </div>
-        )}
-      </div>
-    )
+    return <Input id={id} data-testid={id} aria-label={item.label} value={draft.value} disabled={disabled} onChange={(e) => onChange({ field: "output_target", value: e.target.value })} />
   }
   if (draft.field === "outputs") {
     const set = (rows: typeof draft.rows) => onChange({ field: "outputs", rows })

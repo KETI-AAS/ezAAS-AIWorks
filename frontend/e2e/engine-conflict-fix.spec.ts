@@ -22,7 +22,8 @@ const verdict = (done: boolean) => ({
         missing: null,
         conflicts: {
           output_target: { target: "Torque", source: "aas", answer_keys: ["label"] },
-          output_names: { declared: ["Torque"], answer_keys: ["label", "prob_P"], absent: ["Torque"] },
+          // AAS 이름 하나(prob_P)는 맞는다 — 하나도 안 맞으면 「다른 모델」 이라 칸이 잠긴다(0243)
+          output_names: { declared: ["Torque", "prob_P"], answer_keys: ["label", "prob_P"], absent: ["Torque"] },
           ai_framework: { aas: "torch", file: "sklearn", chosen: "file" },
         },
       },
@@ -49,14 +50,22 @@ test("어긋남 → 고침 → 저장 몸통 → 다시 준비 요청 → 진행
   await expect(panel).toBeVisible({ timeout: 20_000 })
   await expect(panel.getByTestId("conflict-count")).toContainText("어긋난 칸 3개")
 
-  // 고칠 수 있는 칸은 셋(출력 대상 · 출력 이름 · 도구) — AAS 값이 왼쪽에 · 입력은 엔진이 본 값으로 미리 채워져 있다
+  // 고칠 수 있는 칸은 셋(출력 대상 · 출력 이름 · 도구) — AAS 값이 왼쪽에 · 후보는 출처와 함께, 엔진이 본 값이 미리 골라져 있다
   await expect(panel.getByTestId("conflict-aas-output_target")).toHaveText("Torque")
+  await expect(panel.getByTestId("conflict-candidate-output_target-0")).toContainText("label")
+  await expect(panel.getByTestId("conflict-candidate-output_target-0")).toContainText("모델이 낸 답에서")
+  await expect(panel.getByTestId("conflict-candidate-output_target-0")).toHaveAttribute("aria-pressed", "true")
+  await expect(panel.getByTestId("conflict-input-output_target")).toHaveCount(0) // 직접 입력은 고를 때만 열린다
+  await panel.getByTestId("conflict-direct-output_target").click()
   await expect(panel.getByTestId("conflict-input-output_target")).toHaveValue("label")
+  await panel.getByTestId("conflict-direct-outputs").click()
   await expect(panel.getByTestId("conflict-input-outputs-name-0")).toHaveValue("label")
   await expect(panel.getByTestId("conflict-input-outputs-name-1")).toHaveValue("prob_P")
   // 도구(ai_framework)도 고칠 수 있는 칸이다 — AAS 는 torch, 엔진이 본 파일은 sklearn 이라 sklearn 칩이 미리 눌려 있다
   await expect(panel.getByTestId("conflict-row-ai_framework")).toBeVisible()
   await expect(panel.getByTestId("conflict-aas-ai_framework")).toHaveText("torch")
+  await expect(panel.getByTestId("conflict-candidate-ai_framework-0")).toContainText("모델 파일에서")
+  await panel.getByTestId("conflict-direct-ai_framework").click()
   await expect(panel.getByTestId("conflict-input-ai_framework-sklearn")).toHaveAttribute("aria-pressed", "true")
   await expect(panel.getByTestId("conflict-input-ai_framework-pytorch")).toHaveAttribute("aria-pressed", "false")
   // 고칠 수 없는 어긋남이 이 판정에는 없다 — 접힌 자리도 없다
@@ -80,4 +89,26 @@ test("어긋남 → 고침 → 저장 몸통 → 다시 준비 요청 → 진행
   await expect.poll(() => prepared).toBe(1)
   // 다시 준비가 끝나면(판정이 어긋남 없음으로 바뀜) 어긋남 자리가 사라진다 — 고친 칸 줄은 서버가 새로 읽은 값이 있을 때 남는다(실제 확인에서 봄)
   await expect(panel.getByTestId("conflict-count")).toHaveCount(0, { timeout: 30_000 })
+})
+
+// 3100 에서 실제로 난 판정(12-07 · .pkl 을 .cbm AAS 에 올림)의 어긋남 그대로
+const OTHER_MODEL = {
+  output_names: { absent: ["A1523"], declared: ["A1523"], answer_keys: ["machine_failure"], undescribed: ["machine_failure"] },
+  output_target: { source: "annotation", target: "A1523", answer_keys: ["machine_failure"] },
+  file_extension: { aas: ".cbm", file: ".pkl", chosen: "file" },
+}
+
+test("다른 모델: 까닭 한 줄과 다시 등록 단추만 — 고치는 칸 · 저장 단추가 없다", async ({ page }) => {
+  await page.route(`**/api/de/model-versions/${VERSION}`, (route) =>
+    route.fulfill({ json: { ...verdict(false), readiness: { state: "risk", missing: null, conflicts: OTHER_MODEL } } }),
+  )
+  await page.goto(`/models/reg-${VERSION}`)
+  const panel = page.getByTestId("engine-conflict-panel")
+  const banner = panel.getByTestId("conflict-other-model")
+  await expect(banner).toContainText("이 파일은 이 AAS 의 모델이 아닌 것 같습니다", { timeout: 20_000 })
+  await expect(banner).toContainText("AAS 의 파일 형식은 .cbm 인데 올린 모델 파일은 .pkl 입니다.")
+  await expect(banner).toContainText("AAS 의 출력 이름(A1523)이 모델이 낸 키(machine_failure)에 하나도 없습니다.")
+  await expect(panel.getByTestId("conflict-reregister")).toHaveAttribute("href", "/register")
+  await expect(panel.getByTestId("conflict-save")).toHaveCount(0)
+  await expect(panel.locator('[data-testid^="conflict-candidate-"], [data-testid^="conflict-input-"], [data-testid^="conflict-direct-"]')).toHaveCount(0)
 })

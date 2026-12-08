@@ -3,6 +3,7 @@
 // 등록 요청은 이 zip 을 지금의 모델 묶음 그대로 싣는다(요청 몸통 · 머리글 바뀜 없음).
 import type { Materials } from "@/lib/register/bundle/materials"
 import { storeZip } from "@/lib/register/bundle/store-zip"
+import { repackZip, type ZipSeen } from "@/lib/register/bundle/zip-map"
 import type { RegError } from "@/lib/register/client"
 import { taskOfProblem } from "@/lib/register/task-of-problem"
 
@@ -58,6 +59,18 @@ export async function assembleBundle(model: File, m: Materials, entry: string): 
 }
 
 export type Built = { ok: true; file: File } | { ok: false; error: RegError }
+
+export const REPACK_FAILED = "고른 zip 을 다시 묶지 못했습니다. zip 을 새로 만들어 올려 주세요."
+
+/** 「등록」 때(zip 을 고른 길): 바꿀 것이 없으면 고른 파일 그대로, 있으면 표준 이름으로 다시 묶는다. */
+export async function repackPicked(zip: File, seen: ZipSeen | null): Promise<Built> {
+  if (!seen?.items || !seen.changed) return { ok: true, file: zip }
+  try {
+    return { ok: true, file: await repackZip(zip, seen.items, seen) }
+  } catch {
+    return { ok: false, error: { status: 0, code: "registration.bundle_repack_failed", message: REPACK_FAILED } }
+  }
+}
 
 /** 「등록」 때: 실행 코드 본을 받아 묶음을 짓는다. 못 받으면 등록 요청을 보내지 않는다. */
 export async function buildBundle(model: File, m: Materials): Promise<Built> {

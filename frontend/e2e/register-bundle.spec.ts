@@ -258,19 +258,21 @@ test("(가짜 응답) 올리기 방법을 바꾸면 앞에서 고른 파일은 �
   await expect(page.getByTestId("asset-file-weights")).not.toContainText("pcb.cbm")
 })
 
-test("(가짜 응답) zip: 맨 위 자리를 보여 주고 둘 수 없는 이름 · 없는 필수 파일은 붉게, 맞는 zip 이면 다음으로 간다", async ({ page }) => {
+test("(가짜 응답) zip: 파일마다 역할을 보여 주고 빠진 필수 역할은 말한다, 표준 이름 zip 이면 체크하고 다음으로 간다", async ({ page }) => {
   await toStep2(page)
   await toModelQuestion(page)
   await choosePath(page, "zip")
   await expect(page.locator('input[type="file"]')).toHaveCount(1) // zip 칸 하나만
   const wrapped = Buffer.from(await (await storeZip([{ name: "mybundle/entry.py", data: new Blob(["x"]) }])).arrayBuffer())
   await pick(page, "asset-file-model", "wrapped.zip", wrapped)
-  await expect(page.getByTestId("asset-file-model-message")).toContainText("mybundle/ 은 둘 수 없습니다")
-  await expect(page.getByTestId("bundle-zip-tree").locator("[data-bad]").filter({ hasText: "entry.py — 없습니다" })).toHaveCount(1)
+  await expect(page.getByTestId("asset-file-model-message")).toContainText("묶음에 모델 파일(model/) · 기준 입력(reference/input.json) 이(가) 없습니다")
+  await expect(page.getByTestId("bundle-zip-note").first()).toHaveText("mybundle/ 폴더 한 겹은 벗기고 보냅니다")
   await expect(nextButton(page)).toBeDisabled()
   await pick(page, "asset-file-model", "good.zip", await fakeBundle())
   await expect(page.getByTestId("asset-file-model-message")).toHaveCount(0)
-  await expect(page.getByTestId("bundle-zip-tree").locator("[data-bad]")).toHaveCount(0)
+  await expect(page.getByTestId("bundle-zip-row")).toHaveCount(4)
+  await expect(page.getByTestId("bundle-zip-mark").filter({ hasText: "표준 이름" })).toHaveCount(4)
+  await expect(page.getByLabel("entry.py 역할", { exact: true })).toHaveValue("entry")
   await expect(page.getByTestId("bundle-zip-meta-note")).toHaveCount(0) // meta.json 이 없으면 맞대지 않는다
   await expect(nextButton(page)).toBeEnabled()
   // 묶음 meta.json 이 앞 답(회귀 · 타깃 yield · 출력 yield)과 다르면 칸마다 두 값을 보이고, 한 번 눌러 앞 답을 바꾼다(0256 감사 5)
@@ -286,6 +288,43 @@ test("(가짜 응답) zip: 맨 위 자리를 보여 주고 둘 수 없는 이름
   await page.getByTestId("bundle-zip-meta-apply").click()
   await expect(note).toHaveCount(0)
   await expect(page.getByTestId("answered-A3")).toContainText("y2 / y2")
+})
+
+test("(가짜 응답) zip: 이름이 다른 파일은 역할을 골라 맞추고, 보내는 묶음은 표준 이름이다 (0237 4-2)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  const sent: { name: string; body: Buffer }[] = []
+  await page.route("**/api/model-registrations", (route) => {
+    sent.push({ name: decodeURIComponent(route.request().headers()["x-file-name"] ?? ""), body: route.request().postDataBuffer()! })
+    return json(route, 409, { error: { code: "registration.shell_exists", message: "같은 셸 · 판이 이미 등록되어 있다." } })
+  })
+  await toStep2(page)
+  await toModelQuestion(page)
+  await choosePath(page, "zip")
+  const names = ["predict.py", "weights/m.cbm", "sample.json", "README.md"]
+  const odd = Buffer.from(await (await storeZip(names.map((name) => ({ name, data: new Blob([name]) })))).arrayBuffer())
+  await pick(page, "asset-file-model", "odd.zip", odd)
+  await expect(page.getByTestId("asset-file-model-message")).toContainText("실행 코드(entry.py)")
+  await expect(nextButton(page)).toBeDisabled()
+  await page.getByLabel("predict.py 역할").selectOption("entry")
+  await page.getByLabel("weights/m.cbm 역할").selectOption("model")
+  await expect(page.getByTestId("asset-file-model-message")).toContainText("묶음에 기준 입력(reference/input.json) 이(가) 없습니다")
+  await page.getByLabel("sample.json 역할").selectOption("refInput")
+  await expect(page.getByTestId("asset-file-model-message")).toHaveCount(0)
+  await expect(page.getByTestId("bundle-zip-row").filter({ hasText: "predict.py" })).toContainText("→ entry.py")
+  await expect(page.getByTestId("bundle-zip-row").filter({ hasText: "README.md" })).toContainText("보내지 않음")
+  await expect(page.getByTestId("bundle-zip-mark").filter({ hasText: "선택됨" })).toHaveCount(3)
+  await expect(nextButton(page)).toBeEnabled()
+  await shot(page, "0237-zip-역할-390")
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  await nextButton(page).click()
+  await expectOpen(page, "M2")
+  await fillStep2(page, { from: "M2", modelFile: "" })
+  await page.getByTestId("register-final").click()
+  await expect(page.getByTestId("reg-error")).toBeVisible()
+  expect(sent).toHaveLength(1)
+  expect(sent[0].name).toBe("odd.zip")
+  expect(zipNames(sent[0].body)).toEqual(["entry.py", "model/m.cbm", "reference/input.json"])
+  expect(sent[0].body.toString("utf8")).toContain("weights/m.cbm") // 내용은 원래 파일 것 그대로
 })
 
 test("(가짜 응답) AAS 에 라벨이 없으면 라벨 물음에서 기준 답을 골라 타깃 열 고유값으로 채우고, 같은 파일이 모델 물음에 남는다 (0231)", async ({ page }) => {

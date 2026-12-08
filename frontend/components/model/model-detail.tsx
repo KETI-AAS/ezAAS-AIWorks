@@ -42,6 +42,7 @@ import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { getDataset, getTaskThumbnail, NO_METRIC, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { EngineConflictPanel } from "@/components/registry/engine-conflict-panel"
+import type { DatasetHints } from "@/lib/register/conflict-candidates"
 import { ReprepareButton } from "@/components/registry/reprepare-panel"
 import { ReviewStatusLine } from "@/components/registry/review-status-line"
 import { detailPanelVersions } from "@/lib/registry/detail-versions"
@@ -212,7 +213,7 @@ export function ModelDetail({
   dataset?: Dataset
   aas?: RealAas
   // 진짜 줄일 때만: 엔진 판정의 어긋남을 보이고 고치는 자리(0152)에 줄 판 번호와 이미 고친 칸
-  registered?: { versionId: number; overrides: unknown; visibility: Visibility | null; trainingDataset?: TrainingDatasetInfo }
+  registered?: { versionId: number; overrides: unknown; visibility: Visibility | null; trainingDataset?: TrainingDatasetInfo; hints?: DatasetHints }
   // 진짜 줄일 때만: 주소 reg-N 의 N 번 버전을 고른 채로 보인다(label 은 그 버전의 이름 — 목록에 없으면 null)
   selectedVersion?: { versionId: number; label: string | null }
   // 진짜 줄일 때만: 고른 판의 모델 · 데이터셋 파일(0221). 있으면 판 아래에 내려받기 단추 둘을 둔다 — 견본 줄에는 내지 않는다
@@ -388,6 +389,7 @@ export function ModelDetail({
           savedOverrides={registered.overrides}
           versionNote={panels.conflictNote}
           shownBelow={values?.framework.override ? ["ai_framework"] : []}
+          hints={registered.hints}
         />
       )}
 
