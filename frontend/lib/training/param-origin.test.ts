@@ -41,18 +41,19 @@ describe("처음 값", () => {
     const p = prefillParams(CAT, found({ depth: "4", max_bin: "64" }))
     expect(p.texts.depth).toBe("4")
     expect(p.texts).not.toHaveProperty("max_bin")
-    expect(p.notes).toEqual(["AAS 학습 설정의 max_bin 은 이 알고리즘의 엔진 칸이 아니어서 쓰지 않았습니다."])
+    expect(p.notes).toEqual(["모델 AAS 학습 설정 값 가운데 1개는 이 알고리즘의 칸이 아니어서 쓰지 않았습니다."])
   })
 })
 
 describe("칸 출처 한 줄", () => {
   const p = prefillParams(CAT, found({ depth: "4" }))
-  it("처음 값 그대로면 AAS 경로 또는 엔진 기본값, 고치면 「직접 고침」 과 처음 값", () => {
-    expect(paramSourceText(field("depth"), p.origins.depth, "4")).toBe(`출처: 모델 AAS 학습 설정 (${FROM})`)
-    expect(paramSourceText(field("depth"), p.origins.depth, "4.0")).toBe(`출처: 모델 AAS 학습 설정 (${FROM})`)
-    expect(paramSourceText(field("depth"), p.origins.depth, "8")).toBe("출처: 직접 고침 · AAS 값은 4")
+  it("처음 값 그대로면 AAS 에서 또는 엔진 기본값, 고치면 「직접 입력」 과 처음 값 — 화면 글에 AAS 경로(영어)는 없다", () => {
+    expect(p.origins.depth).toEqual({ source: "aas", aasText: "4", from: FROM })
+    expect(paramSourceText(field("depth"), p.origins.depth, "4")).toBe("출처: AAS 에서 (모델 학습 설정)")
+    expect(paramSourceText(field("depth"), p.origins.depth, "4.0")).toBe("출처: AAS 에서 (모델 학습 설정)")
+    expect(paramSourceText(field("depth"), p.origins.depth, "8")).toBe("출처: 직접 입력 · AAS 값은 4")
     expect(paramSourceText(field("iterations"), p.origins.iterations, "500")).toBe("출처: 엔진 기본값 500")
-    expect(paramSourceText(field("iterations"), p.origins.iterations, "900")).toBe("출처: 직접 고침 · 엔진 기본값은 500")
+    expect(paramSourceText(field("iterations"), p.origins.iterations, "900")).toBe("출처: 직접 입력 · 엔진 기본값은 500")
   })
 })
 

@@ -15,7 +15,7 @@ export const AAS_HP_REASONS = {
   noEnvironment: "모델 AAS 를 받지 못해 엔진 기본값으로 채웠습니다.",
   omitted: "모델 AAS 가 커서 등록 서비스가 보내지 않아 엔진 기본값으로 채웠습니다.",
   noNameplate: "모델 AAS 에 AI 모델 명판 서브모델이 없어 엔진 기본값으로 채웠습니다.",
-  noElement: "모델 AAS 에 학습 설정 칸(AITypeSpecificInformation / Hyperparameter)이 없어 엔진 기본값으로 채웠습니다.",
+  noElement: "모델 AAS 에 학습 설정 칸이 없어 엔진 기본값으로 채웠습니다.",
   empty: "모델 AAS 의 학습 설정 칸이 비어 있어 엔진 기본값으로 채웠습니다.",
   unreadable: "모델 AAS 의 학습 설정 글을 「이름=값」 으로 읽지 못해 엔진 기본값으로 채웠습니다.",
 } as const

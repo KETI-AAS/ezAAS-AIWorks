@@ -1,6 +1,9 @@
 // 하이퍼파라미터 칸의 처음 값과 출처. 순수 모듈.
 // 처음 값: 모델 AAS 학습 설정에 그 칸 이름이 있으면 그 값 그대로(범위 밖이어도 바꾸지 않는다 — 칸 오류로 보인다), 없으면 엔진 기본값.
-// 출처 글은 칸의 지금 글자를 처음 값과 맞대어 정한다: AAS 에서 · 엔진 기본 · 직접 고침.
+// 출처 글은 칸의 지금 글자를 처음 값과 맞대어 정한다: AAS 에서 · 엔진 기본값 · 직접 입력(낱말은 등록 화면의 SOURCE_WORDS).
+// AAS 안 경로 · 엔진 칸 이름은 화면 글에 넣지 않는다(영어 낱말) — 경로는 출처 줄의 data-from 에만 둔다.
+import { SOURCE_WORDS } from "@/lib/register/field-names"
+
 import type { AasHyperparameters } from "./aas-hyperparameters"
 import { parseParam, toNumber, type ParamField } from "./params"
 
@@ -32,7 +35,7 @@ export function prefillParams(fields: ParamField[], aas: AasHyperparameters | nu
   if (found) {
     const known = new Set(fields.map((f) => f.name))
     const extra = Object.keys(found.values).filter((n) => !known.has(n))
-    if (extra.length > 0) notes.push(`AAS 학습 설정의 ${extra.join(" · ")} 은 이 알고리즘의 엔진 칸이 아니어서 쓰지 않았습니다.`)
+    if (extra.length > 0) notes.push(`모델 AAS 학습 설정 값 가운데 ${extra.length}개는 이 알고리즘의 칸이 아니어서 쓰지 않았습니다.`)
   }
   return { texts, origins, notes }
 }
@@ -51,8 +54,8 @@ function initialText(f: ParamField, origin: ParamOrigin | undefined): string {
 /** 칸 아래 출처 한 줄. */
 export function paramSourceText(f: ParamField, origin: ParamOrigin | undefined, current: string): string {
   const first = initialText(f, origin)
-  if (sameText(current, first)) return origin?.source === "aas" ? `출처: 모델 AAS 학습 설정 (${origin.from})` : `출처: 엔진 기본값 ${f.defaultText}`
-  return origin?.source === "aas" ? `출처: 직접 고침 · AAS 값은 ${origin.aasText}` : `출처: 직접 고침 · 엔진 기본값은 ${f.defaultText}`
+  if (sameText(current, first)) return origin?.source === "aas" ? `출처: ${SOURCE_WORDS.aas} (모델 학습 설정)` : `출처: 엔진 기본값 ${f.defaultText}`
+  return origin?.source === "aas" ? `출처: ${SOURCE_WORDS.typed} · AAS 값은 ${origin.aasText}` : `출처: ${SOURCE_WORDS.typed} · 엔진 기본값은 ${f.defaultText}`
 }
 
 /** AAS 에서 온 값이 손대지 않은 채 엔진 범위 밖이면 그 칸 오류 글(열자마자 보이게). 아니면 null. */
