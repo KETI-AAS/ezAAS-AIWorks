@@ -22,10 +22,9 @@ const RUN_ID = Number(need("V1_LINEAGE_RUN"))
 fs.mkdirSync(OUT, { recursive: true })
 const RUN = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)
 
-// 콘솔 오류 중 알려진 예외 — 0267 · 0269 대본과 같은 셋.
+// 콘솔 오류 중 알려진 예외 — 이 둘뿐이다(0270 이 저장소 읽기 길을 두어 R13 예외를 뺌).
 const KNOWN_404 = [
   { name: "vercel-insights", match: (u: string) => u.includes("/_vercel/insights") },
-  { name: "R13-storage-objects", match: (u: string) => u.includes("/api/storage/objects") },
   { name: "favicon", match: (u: string) => new URL(u).pathname === "/favicon.ico" },
 ]
 
@@ -113,5 +112,5 @@ test("v1 모델 상세 계보 한 줄 = 등록 서비스 GET = 엔진 학습 기
   saveRaw("console.json", seen)
   saveRaw("summary.json", summary)
   console.log(JSON.stringify(summary, null, 2))
-  expect(seen.kept, "콘솔 오류(알려진 예외 셋 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
 })
