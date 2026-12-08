@@ -162,3 +162,25 @@ def test_새_데이터셋_판은_파일_요약을_갖고_같은_파일을_다시
     assert (got["versions"][0]["file_name"], got["versions"][0]["file_size_bytes"]) == ("e.csv", 10)
     from app.db_catalog import list_datasets
     assert list_datasets(db_url, 10)[0]["file_summary"] == {"rows": 3}  # 목록 줄도 읽는다
+
+
+# ---- 주석 파일(0258): 받기 자리는 묶인 데이터셋 판의 labeled._registry.annotation · 상세는 대표 판에 묶인 가장 새 등록 ----
+def test_주석_파일_받기_자리와_데이터셋_상세의_묶인_등록_판(db_url, conn, actor_id):
+    import dataclasses
+
+    from app.db_catalog import get_dataset
+    from app.db_dataset_file import read_download_target
+    note = {"file": "/aasx/files/t.xlsx", "name": "t.xlsx", "format": "xlsx", "size_bytes": 9, "sha256": "f" * 64}
+    ds = dataclasses.replace(_dataset(), labeled={"Classification": {}, "_registry": {"annotation": note}})
+    first = _register(db_url, actor_id, version_label="1.0", dataset=ds)
+    got = read_download_target(db_url, first.ai_model_version_id, "annotation")
+    assert got["annotation"] == note and got["first_details"] is not None
+    again = _register(db_url, actor_id, version_label="2.0", dataset=ds)  # 같은 데이터셋 판을 다시 씀
+    assert again.aid_version_id == first.aid_version_id
+    assert get_dataset(db_url, first.ai_dataset_id)["bound_version_id"] == again.ai_model_version_id  # 가장 새 등록
+    plain = _register(db_url, actor_id, aas_identifier="urn:test:aas:2", version_label="3.0", bundle_key="m/b2.zip",
+                      aasx_key="m/m2.aasx", dataset=_dataset("d" * 64, product="urn:test:dataset:2"))
+    assert read_download_target(db_url, plain.ai_model_version_id, "annotation")["annotation"] == {"file": "a.csv"}
+    assert read_download_target(db_url, 99999, "annotation") is None
+    conn.execute("UPDATE ai_model SET deleted_at = now() WHERE ai_model_id = %s", (again.ai_model_id,))
+    assert read_download_target(db_url, again.ai_model_version_id, "annotation") is None  # 지운 모델은 없는 것으로

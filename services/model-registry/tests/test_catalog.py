@@ -383,3 +383,21 @@ def test_모델_상세는_등록_파일의_열별_범위를_있을_때만_싣는
     details = {"_registry": {"dataset_file": {"column_ranges": {"feature_a": [1.0, 9.5]}}}}
     assert cv.model_body(raw(details), 10_000)["input_ranges"] == {"feature_a": [1.0, 9.5]}
     assert "input_ranges" not in cv.model_body(raw({}), 10_000)
+
+
+def test_주석_파일_줄은_담긴_파일만_받기_판을_싣고_경로_글과_행은_싣지_않는다():
+    # 0258: 데이터셋 · 짝 상세의 「주석 파일 (Annotation)」 줄
+    sha = "a" * 64
+    note = {"file": "/aasx/files/t.xlsx", "name": "t.xlsx", "format": "xlsx", "size_bytes": 900, "sha256": sha,
+            "target": {"column_name": "y"}, "inputs": [{"column_name": "x"}]}
+    labeled = {"_registry": {"annotation": note}}
+    assert cv.annotation_file(labeled, 12) == {"name": "t.xlsx", "format": "xlsx", "size_bytes": 900, "issue": None,
+                                               "download_version_id": 12}
+    assert cv.annotation_file(labeled, None)["download_version_id"] is None  # 묶인 등록이 없으면 받기 없음
+    missing = {"_registry": {"annotation": {"file": "/aasx/files/t.xlsx", "issue": "annotation_file_missing"}}}
+    assert cv.annotation_file(missing, 12) == {"name": None, "format": None, "size_bytes": None,
+                                               "issue": "annotation_file_missing", "download_version_id": None}
+    bad = {"_registry": {"annotation": {**note, "sha256": "../x", "format": "exe"}}}
+    assert cv.annotation_file(bad, 12)["download_version_id"] is None and cv.annotation_file(bad, 12)["format"] is None
+    for empty in (None, {}, {"_registry": {}}, {"Classification": {}}):
+        assert cv.annotation_file(empty, 12) is None
