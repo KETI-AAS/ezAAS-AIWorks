@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { SearchInput } from "@/components/ui/search-input"
+import { LIVE_SEARCH_DELAY_MS } from "@/lib/search/live-search"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import type { RegError } from "@/lib/register/client"
 import { getHubEnvironment, listHubInstances, type HubItem, type HubList } from "@/lib/register/hub-client"
@@ -104,6 +105,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
           placeholder="이름 · AAS 식별자로 찾기"
           value={q}
           onSearch={search}
+          delayMs={LIVE_SEARCH_DELAY_MS}
           wrapperClassName="w-full max-w-xs"
         />
         {/* 줄을 둔 채 다시 읽는 동안: 칸 옆에서 돌아 아래 목록이 밀리지 않는다 */}

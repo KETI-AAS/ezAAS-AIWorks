@@ -19,13 +19,15 @@ type SearchInputProps = Omit<ComponentProps<typeof Input>, "value" | "defaultVal
   /** 보내기 전 글 손질. 처음 한 번만 읽는다. */
   normalize?: (text: string) => string
   wrapperClassName?: string
+  /** 멈춤(ms). 받아 둔 목록을 거르는 칸은 0(치는 즉시) · 서버에 묻는 칸(홈 · Hub 목록)만 LIVE_SEARCH_DELAY_MS 를 넘긴다(0241 · 검수 46). */
+  delayMs?: number
 }
 
-export function SearchInput({ value, onSearch, onEnter, normalize = trim, wrapperClassName, className, onKeyDown, ...props }: SearchInputProps) {
+export function SearchInput({ value, onSearch, onEnter, normalize = trim, wrapperClassName, className, onKeyDown, delayMs = 0, ...props }: SearchInputProps) {
   const [text, setText] = useState(value)
   const composing = useRef(false)
   const send = useRef(onSearch)
-  const [live] = useState(() => createLiveSearch({ initial: value, normalize, send: (q) => send.current(q) }))
+  const [live] = useState(() => createLiveSearch({ initial: value, normalize, delayMs, send: (q) => send.current(q) }))
 
   const input = useRef<HTMLInputElement>(null)
   const seen = useRef(value)
