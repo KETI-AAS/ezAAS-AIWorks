@@ -18,6 +18,7 @@ import {
 import Image from "next/image"
 import Link from "next/link"
 
+import { AnnotationFileRow } from "@/components/dataset/annotation-file"
 import { ModelFiles } from "@/components/model/model-files"
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
@@ -224,6 +225,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
               <InfoRow label="정답 열" value={dash(dataset?.target)} />
               <InfoRow label="라벨" value={labels} />
               <InfoRow label="파일 형식" value={format} />
+              {dataset?.annotation_file && <AnnotationFileRow file={dataset.annotation_file} />}
               <InfoRow label="버전" value={dash(dataset?.version?.version)} />
               <InfoRow label="출처" value={<span className="break-all">{dash(dataset?.source)}</span>} />
             </CardContent>

@@ -173,12 +173,23 @@ function datasetExtras(r: Record<string, unknown>) {
   const name = str(f?.name)
   const boundary = Object.entries(rec(r.boundary) ?? {}).filter((e): e is [string, string] => typeof e[1] === "string")
   const aasStorage = str(r.aas_storage)
+  const ann = rec(r.annotation_file)
+  const rawFormat = str(ann?.format)
+  const annFormat: "xlsx" | "csv" | null = rawFormat === "xlsx" || rawFormat === "csv" ? rawFormat : null
   return {
     ...(f && name !== null
       ? { stored_file: { name, size_bytes: int(f.size_bytes), format: str(f.format) ?? "other", uri: str(f.uri), uploaded_at: str(f.uploaded_at) } }
       : {}),
     ...(boundary.length ? { boundary: Object.fromEntries(boundary) } : {}),
     ...(aasStorage !== null ? { aas_storage: aasStorage } : {}),
+    ...(ann
+      ? {
+          annotation_file: {
+            name: str(ann.name), format: annFormat, size_bytes: int(ann.size_bytes),
+            issue: str(ann.issue), download_version_id: int(ann.download_version_id),
+          },
+        }
+      : {}),
   }
 }
 
