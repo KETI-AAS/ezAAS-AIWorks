@@ -61,7 +61,7 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
         trainModelId={id}
         inference={inference}
         dataset={ds?.kind === "ok" ? toDataset(ds.data) : undefined}
-        aas={env ? { env, versionLabel: d.pair?.aas_version_label ?? null } : null}
+        aas={env ? { env, versionLabel: d.pair?.aas_version_label ?? null, createdAt: d.pairs.find((p) => p.aas_identifier)?.created_at } : null}
         selectedVersion={selected}
         files={versionFilesAt(d, versionId)}
         trainLineage={d.lineage.find((x) => x.ai_model_version_id === versionId)}
@@ -72,6 +72,7 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
           framework: supportedFramework(d.framework, d.overrides),
           metrics: d.metrics,
           metricsFromAas: d.metrics_source === "aas",
+          inputNotes: d.input_notes,
         }}
       />
     </>

@@ -96,7 +96,7 @@ function registryBadge(status: Dataset["validation"]["registryStatus"]) {
 }
 
 // 진짜 줄(DB)의 AAS: 짝에 저장된 AAS 의 데이터셋 쪽 환경 + AAS 판 이름. null 이면 짝 · AAS 가 없는 데이터셋.
-export type RealDatasetAas = { env: AasEnvironment; versionLabel: string | null } | null
+export type RealDatasetAas = { env: AasEnvironment; versionLabel: string | null; createdAt?: string | null } | null
 
 // linkedModels · aas: 진짜 줄(`regd-…`)일 때 부르는 쪽이 준다. aas 가 undefined 면 견본 줄이다.
 export function DatasetDetail({
@@ -178,7 +178,7 @@ export function DatasetDetail({
               entityId={dataset.id}
               entityKind="dataset"
               title={dataset.name}
-              versionMeta={[{ version: aas.versionLabel ?? "—", date: "—", author: "—", changes: "AI 페어에 저장된 AAS" }]}
+              versionMeta={[{ version: aas.versionLabel ?? "—", date: aas.createdAt?.slice(0, 10) ?? "—", author: "—", changes: "AI 페어에 저장된 AAS" }]}
               env={aas.env}
               editable={false}
             />

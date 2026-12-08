@@ -96,6 +96,7 @@ export function parseModel(v: unknown): CatalogModel | null {
       ? { ai_model_version_id: lv.ai_model_version_id as number, version: lv.version as string, created_at: str(lv.created_at) } : null,
     framework: str(r.framework), algorithm: str(r.algorithm), file_extension: str(r.file_extension), program_language: str(r.program_language),
     metrics: nums(r.metrics), metrics_source: r.metrics_source === "aas" ? "aas" : null, input_features: strs(r.input_features), output_notes: strs(r.output_notes),
+    ...(strs(r.input_notes).length ? { input_notes: strs(r.input_notes) } : {}),
     dataset: ds && int(ds.ai_dataset_id) !== null && str(ds.name) !== null ? { ai_dataset_id: ds.ai_dataset_id as number, name: ds.name as string } : null,
     pair: pair && int(pair.aas_composition_id) !== null
       ? { aas_composition_id: pair.aas_composition_id as number, aas_identifier: str(pair.aas_identifier), aas_version_label: str(pair.aas_version_label) } : null,
@@ -129,7 +130,8 @@ export function parseModelDetail(v: unknown): CatalogModelDetail | null {
   const visibility = r.visibility === "public" || r.visibility === "private" ? r.visibility : null
   const lineage = (Array.isArray(r.lineage) ? r.lineage : []).map(lineageLine).filter((x) => x !== null)
   const training = parseTrainingDataset(r.training_dataset)
-  return { ...base, overrides: base.overrides ?? {}, lineage, ...env(r), visibility, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[], ...(training ? { training_dataset: training } : {}) }
+  const ranges = Object.entries(rec(r.input_ranges) ?? {}).filter((e): e is [string, [number, number]] => Array.isArray(e[1]) && e[1].length === 2 && e[1].every((n) => typeof n === "number"))
+  return { ...(ranges.length ? { input_ranges: Object.fromEntries(ranges) } : {}), ...base, overrides: base.overrides ?? {}, lineage, ...env(r), visibility, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[], ...(training ? { training_dataset: training } : {}) }
 }
 
 export function parseDataset(v: unknown): CatalogDataset | null {
@@ -142,6 +144,7 @@ export function parseDataset(v: unknown): CatalogDataset | null {
   for (const [k, x] of Object.entries(rec(r.contact) ?? {})) if (typeof x === "string") contact[k] = x
   const [fileRows, fileColumns, fileType] = [int(r.file_rows), int(r.file_columns), str(r.file_type)]
   return {
+    ...(str(r.split_ratio) ? { split_ratio: str(r.split_ratio) as string } : {}),
     ...(fileRows !== null ? { file_rows: fileRows } : {}), ...(fileColumns !== null ? { file_columns: fileColumns } : {}), ...(fileType !== null ? { file_type: fileType } : {}),
     ai_dataset_id: id, name: r.name as string, task_type: str(r.task_type), license: str(r.license), description: str(r.description),
     tags: strs(r.tags), created_at: str(r.created_at), product_aas_identifier: str(r.product_aas_identifier), version_count: versions, pair_count: pairs,

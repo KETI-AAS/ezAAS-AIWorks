@@ -27,6 +27,8 @@ export type CatalogModel = {
   metrics_source?: "aas" | null
   input_features: string[]
   output_notes: string[]
+  // AAS Inputs/Dimension*/Information 번호 순(0251). 값이 있을 때만
+  input_notes?: string[]
   dataset: { ai_dataset_id: number; name: string } | null
   pair: { aas_composition_id: number; aas_identifier: string | null; aas_version_label: string | null } | null
   // answer_check: 기준 답 없이 올려 답은 맞대지 않은 판만 온다
@@ -78,6 +80,8 @@ export type CatalogModelDetail = CatalogModel &
     versions: CatalogModelVersion[]
     pairs: CatalogPairLine[]
     overrides: Record<string, unknown>
+    // 등록 때 올린 데이터셋 파일의 열별 [최소, 최대](0251). 값이 있을 때만
+    input_ranges?: Record<string, [number, number]>
     // 학습이 만든 판만 한 줄씩. 옛 응답에는 없다 — 파서가 빈 목록으로 채운다.
     lineage: CatalogLineage[]
     // 등록 때 사람이 고른 공개 범위(표시만 · 아무것도 막지 않는다). 고르기 전에 등록한 모델은 null.
@@ -110,6 +114,8 @@ export type CatalogDataset = {
   source_version: string | null
   attribution: string | null
   contact: Record<string, string>
+  // AAS SizeInformation/SplitRatio 글 그대로(0251). 값이 있을 때만
+  split_ratio?: string
   // 올린 파일에서 읽은 건수 · 열 수 · 형식(0234). 값이 있을 때만 칸이 있다
   file_rows?: number
   file_columns?: number

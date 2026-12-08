@@ -97,7 +97,8 @@ function mapSubmodelNode(
 ): TreeNode {
   const raw = obj as Record<string, unknown>
   const modelType = typeof obj.modelType === "string" ? obj.modelType : "Property"
-  const externalId = typeof raw.id === "string" ? raw.id : referenceValue(obj.semanticId)
+  // 「id」 칸은 규격의 id 만. semanticId 는 속성판에 따로 보인다(0251)
+  const externalId = typeof raw.id === "string" ? raw.id : undefined
   const type = modelTypeOf(raw)
 
   let structuralChildren: SubmodelElement[] = []
@@ -125,7 +126,7 @@ function mapSubmodelNode(
   const rawData = { ...raw }
   if (childKey) delete rawData[childKey]
   const idShort = obj.idShort
-  const label = idShort || externalId || modelType
+  const label = idShort || externalId || referenceValue(obj.semanticId) || modelType
 
   return {
     id: nextId("aas-node"),
@@ -153,6 +154,20 @@ function mapSubmodelNode(
       ),
     ),
   }
+}
+
+// shell.assetInformation: 글 값 · 특정 자산 식별자 · 썸네일 경로를 잎으로(0251). AAS 요소가 아니라 modelType 은 달지 않는다.
+function assetNode(info: Record<string, unknown>, path: string): TreeNode {
+  const leaf = (label: string, value: string, key: string): TreeNode => ({ id: nextId("asset-field"), label, type: "Property", idShort: label, valuePath: `${path}.${key}`, value, children: [] })
+  const children = Object.entries(info).flatMap(([key, v]) => {
+    if (typeof v === "string") return [leaf(key, v, key)]
+    if (key === "specificAssetIds" && Array.isArray(v)) {
+      return v.flatMap((x, i) => (typeof x?.name === "string" && typeof x?.value === "string" ? [leaf(x.name, x.value, `${key}[${i}]`)] : []))
+    }
+    const thumbnail = (v as { path?: unknown } | null)?.path
+    return typeof thumbnail === "string" ? [leaf(key, thumbnail, key)] : []
+  })
+  return { id: nextId("asset"), label: "assetInformation", type: "AssetInformation", valuePath: path, rawData: info, children }
 }
 
 function mapShell(
@@ -190,8 +205,8 @@ function mapShell(
     valuePath: path,
     rawData,
     ...described(shell.description),
-    badge: children.length ? `${children.length}` : undefined,
-    children,
+    badge: children.length ? `${children.length}` : undefined, // 서브모델 수
+    children: shell.assetInformation ? [assetNode(shell.assetInformation, `${path}.assetInformation`), ...children] : children,
   }
 }
 

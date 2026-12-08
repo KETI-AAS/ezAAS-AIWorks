@@ -40,3 +40,19 @@ test("참조는 열쇠 값, 범위는 최소 ~ 최대이고 설명은 그 설명
   expect(n.open.value).toBe("~ 10")
   expect([n.plain.value, n.plain.description, n.plain.language]).toEqual(["7", "Wert", "de"])
 })
+
+test("「id」 는 규격의 id 만이고 이름 없는 요소의 라벨은 semanticId 를 쓴다 · assetInformation 은 shell 아래에 보인다", () => {
+  const semanticId = { type: "ExternalReference", keys: [{ type: "GlobalReference", value: "urn:example:meaning" }] }
+  const tree = parseAasTree({
+    assetAdministrationShells: [{ id: "urn:example:aas", idShort: "Shell", assetInformation: { assetKind: "Instance", globalAssetId: "urn:example:asset" }, submodels: [{ type: "ModelReference", keys: [{ type: "Submodel", value: "urn:example:sm" }] }] }],
+    submodels: [{ modelType: "Submodel", id: "urn:example:sm", idShort: "Sm", submodelElements: [{ modelType: "SubmodelElementList", idShort: "List", semanticId, value: [{ modelType: "Property", semanticId, value: "x" }] }] }],
+  } as never)
+  const shell = JSON.stringify(tree)
+  expect(shell).toContain('"label":"assetInformation"')
+  expect(shell).toContain('"value":"urn:example:asset"')
+  const find = (node: TreeNode, label: string): TreeNode | undefined =>
+    node.label === label ? node : (node.children ?? []).map((n) => find(n, label)).find(Boolean)
+  expect(find(tree, "List")?.externalId).toBeUndefined()
+  expect(find(tree, "urn:example:meaning")?.externalId).toBeUndefined()
+  expect(find(tree, "Sm")?.externalId).toBe("urn:example:sm")
+})

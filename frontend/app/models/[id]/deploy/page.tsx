@@ -6,6 +6,7 @@ import { UnregisteredModel } from "@/components/inference/unregistered-model"
 import { isFileField } from "@/lib/inference/contract"
 import { loadContract } from "@/lib/inference/contract-source"
 import { engineLineOf } from "@/lib/inference/engine-line"
+import { withFileRanges } from "@/lib/inference/file-ranges"
 import { loadDevSeedContract } from "@/lib/inference/dev-seed-contract"
 import { loadReferenceRows } from "@/lib/inference/reference-source"
 import type { SampleRows } from "@/lib/inference/sample-notes"
@@ -37,14 +38,19 @@ export async function generateMetadata({
   }
 }
 
-// 상세 화면 「지원 환경」 과 같은 값(같은 읽기 · 같은 고침 반영). 실패 · 값 없음은 null.
-async function engineLineFor(versionId: number | null): Promise<string | null> {
-  if (versionId === null) return null
+// 머리 줄은 상세 화면 「지원 환경」 과 같은 값(같은 읽기 · 같은 고침 반영). 파일 열 범위는 추론하는 버전이 등록 때 버전일 때만. 실패 · 값 없음은 빈 값.
+async function catalogFor(versionId: number | null, runVersionId: number | undefined) {
+  const none = { engineLine: null, ranges: undefined }
+  if (versionId === null) return none
   try {
     const r = await getCatalogModel(versionId)
-    return r.kind === "ok" ? engineLineOf(supportedFramework(r.data.framework, r.data.overrides).text, r.data.algorithm) : null
+    if (r.kind !== "ok") return none
+    return {
+      engineLine: engineLineOf(supportedFramework(r.data.framework, r.data.overrides).text, r.data.algorithm),
+      ranges: runVersionId === r.data.first_version_id ? r.data.input_ranges : undefined,
+    }
   } catch {
-    return null
+    return none
   }
 }
 
@@ -63,10 +69,11 @@ export default async function ModelDeployPage({
   if (target.kind === "unavailable") throw new Error(target.message)
   const { model, binding } = target
   // 머리 「프레임워크 · 알고리즘」 줄: 등록 판만, 계약 읽기와 나란히. 읽지 못하거나 값이 없으면 줄이 없다(화면을 막지 않는다).
-  const [contract, engineLine] = await Promise.all([
+  const [loaded, { engineLine, ranges }] = await Promise.all([
     binding ? loadContract(binding.versionId) : loadDevSeedContract(id),
-    target.kind === "registered" ? engineLineFor(registeredVersionOf(id)) : null,
+    catalogFor(target.kind === "registered" ? registeredVersionOf(id) : null, binding?.versionId),
   ])
+  const contract = withFileRanges(loaded, ranges)
 
   // 테스트 줄: 올린 판은 묶음의 기준 입력(등록 서비스), 견본 모델은 견본 CSV. 파일 칸이 있으면 표가 없어 읽지 않는다.
   // 기준 입력을 기다리지 않고 먼저 그린다 — 그 칸만 Suspense 로 나중에(저장소가 멈춰도 화면 전체가 늦지 않게).

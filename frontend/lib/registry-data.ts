@@ -217,6 +217,8 @@ export interface Dataset {
   labeled: boolean
   /** Train / Validation / Test percentage split. */
   splitRatio: [number, number, number]
+  // 진짜 줄: AAS 에 적힌 분할 비율 글(0251)
+  splitText?: string
   tags: string[]
   image: string
   task: TaskType

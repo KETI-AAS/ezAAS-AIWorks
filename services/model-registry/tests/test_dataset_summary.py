@@ -193,3 +193,18 @@ def test_목록_줄은_파일에서_읽은_건수_열_수_형식을_AAS_값과_�
     line = dataset_item(_dataset(file_summary={"rows": 8265, "columns": 6, "format": "csv"}))
     assert (line["file_rows"], line["file_columns"], line["file_type"], line["records"]) == (8265, 6, "csv", 10000)
     assert not {"file_rows", "file_columns", "file_type"} & set(dataset_item(_dataset(file_summary={"rows": None, "format": "other"})))
+
+
+def test_수만_있는_열의_최소_최대를_남기고_글이_섞인_열과_빈_열은_뺀다(tmp_path):
+    path = tmp_path / "x.csv"
+    path.write_text("a,b,c,d\n3,1,x,\n-1.5,two,2,\n,5,1,\n10,7,nan,\n", encoding="utf-8")
+    out = dataset_summary.summarize(str(path), "csv", path.stat().st_size)
+    assert out["column_ranges"] == {"a": [-1.5, 10.0]}
+
+
+def test_세는_칸_상한을_넘으면_범위를_남기지_않는다(tmp_path, monkeypatch):
+    monkeypatch.setattr(dataset_summary, "MAX_COUNTED_CELLS", 2)
+    path = tmp_path / "x.csv"
+    path.write_text("a\n1\n2\n3\n", encoding="utf-8")
+    out = dataset_summary.summarize(str(path), "csv", path.stat().st_size)
+    assert out["rows"] == 3 and "column_ranges" not in out

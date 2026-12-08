@@ -30,6 +30,32 @@ def contact_of(raw: Any) -> dict[str, str]:
     return out
 
 
+def specific_type(raw: Any) -> str | None:
+    """AITypeSpecificInformation 안 「…SpecificInformation」 묶음의 Type(알고리즘 이름). 서로 다른 값이 둘 이상이면 고르지 않는다."""
+    found: set[str] = set()
+
+    def walk(value: Any) -> None:
+        for key, child in value.items() if isinstance(value, dict) else ():
+            if str(key).endswith("SpecificInformation") and isinstance(child, dict):
+                text = text_of(child.get("Type"))
+                if text:
+                    found.add(text.strip())
+            walk(child)
+
+    walk(raw)
+    return found.pop() if len(found) == 1 else None
+
+
+def input_notes(raw: Any) -> list[str]:
+    """Inputs/Dimension<번호>/Information 글을 번호 순으로. 엔진 입력 칸과 짝짓지 않는다(AAS 에 짝이 적혀 있지 않다)."""
+    found: list[tuple[int, str]] = []
+    for key, dim in raw.items() if isinstance(raw, dict) else ():
+        number = re.fullmatch(r"Dimension(\d+)", str(key))
+        if number and isinstance(dim, dict) and (text := text_of(dim.get("Information"))):
+            found.append((int(number[1]), text))
+    return [text for _, text in sorted(found)]
+
+
 def rows_of(raw: Any) -> dict[str, str]:
     """묶음 안의 글을 모두 「묶음 / 칸」 이름으로 편다. 목록은 1부터 번호를 붙인다."""
     out: dict[str, str] = {}

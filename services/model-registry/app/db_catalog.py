@@ -22,12 +22,13 @@ SELECT m.ai_model_id, m.name, m.task_type, m.license, m.description, m.tags, m.c
        lv.ai_model_version_id AS latest_version_id, lv.version, lv.created_at AS version_created_at,
        lv.training_results, lv.details, lv.kind_of_learning, lv.inputs, lv.outputs,
        fv.details AS first_details, fv.kind_of_learning AS first_kol, fv.outputs AS first_outputs,
+       fv.inputs AS first_inputs, lv.ai_type_specific_information AS ai_type, fv.ai_type_specific_information AS first_ai_type,
        c.aas_composition_id, d.ai_dataset_id, d.name AS dataset_name, ai.aas_identifier, ai.version_label AS aas_version_label,
        ss.readiness_state, ss.modality, ss.problem_type, ss.output_contract ->> 'answer_check' AS answer_check
 FROM ai_model m
 LEFT JOIN LATERAL (SELECT v.* FROM model_version v WHERE v.ai_model_id = m.ai_model_id
                    ORDER BY v.ai_model_version_id DESC LIMIT 1) lv ON true
-LEFT JOIN LATERAL (SELECT v.details, v.kind_of_learning, v.outputs FROM model_version v WHERE v.ai_model_id = m.ai_model_id
+LEFT JOIN LATERAL (SELECT v.details, v.kind_of_learning, v.inputs, v.outputs, v.ai_type_specific_information FROM model_version v WHERE v.ai_model_id = m.ai_model_id
                    ORDER BY v.ai_model_version_id ASC LIMIT 1) fv ON true
 LEFT JOIN LATERAL (SELECT c2.* FROM aas_composition c2 WHERE c2.ai_model_id = m.ai_model_id
                    ORDER BY c2.aas_composition_id DESC LIMIT 1) c ON true
@@ -40,6 +41,7 @@ WHERE m.deleted_at IS NULL
 # 판마다 모델 파일 · 묶인 데이터셋 파일(0221). 파일이 없는 판(옛 등록 · 학습으로 늘어난 판)은 LEFT JOIN 이라 칸이 비고, 데이터셋 판은 글로 견준다(_DATASET_CARD 와 같은 꼴).
 _VERSIONS = """
 SELECT v.ai_model_version_id, v.version, v.created_at, v.training_results, v.details, v.kind_of_learning,
+       v.ai_type_specific_information AS ai_type,
        mo.file_name AS model_file_name, mo.size_bytes AS model_file_size, mo.content_hash AS model_file_sha256,
        dso.file_name AS dataset_file_name, dso.size_bytes AS dataset_file_size, dso.content_hash AS dataset_file_sha256,
        dso.object_type AS dataset_file_format
@@ -95,9 +97,13 @@ WHERE d.deleted_at IS NULL AND d.product_aas_identifier <> %s
 """
 _DATASET_VERSIONS = """
 SELECT dv.aid_version_id, dv.version, dv.created_at, dv.size_information, (dv.metadata - 'aiworks_train_contract') AS metadata,
-       so.file_name, so.size_bytes AS file_size_bytes
+       so.file_name, so.size_bytes AS file_size_bytes, mf.summary AS file_summary
 FROM dataset_version dv
 LEFT JOIN storage_object so ON so.storage_object_id = dv.storage_object_id
+LEFT JOIN LATERAL (SELECT mv.details -> '_registry' -> 'dataset_file' AS summary FROM model_version mv
+                   WHERE mv.details -> '_registry' ->> 'dataset_version_id' = dv.aid_version_id::text
+                     AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_file') = 'object'
+                   ORDER BY mv.ai_model_version_id DESC LIMIT 1) mf ON true
 WHERE dv.aid_id = %s ORDER BY dv.aid_version_id DESC
 """
 # 대표 판의 파일 한 줄: 자리 · 이름 · 크기 · 꼴 · 처음 올린 때(0234). 파일 없는 판이면 줄이 없다.

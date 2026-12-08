@@ -6,7 +6,7 @@ import { useMemo, useRef, useState } from "react"
 import { IssueSummary } from "@/components/inference/input-parts"
 import { Button } from "@/components/ui/button"
 import { checkRows, formatBytes } from "@/lib/inference/checks"
-import type { InputField, OutputField } from "@/lib/inference/contract"
+import { rangeWord, type InputField, type OutputField } from "@/lib/inference/contract"
 import { csvToInputRows, parseCsv } from "@/lib/inference/csv"
 import { answerCells, splitCsvColumns } from "@/lib/inference/csv-columns"
 import type { TextRow } from "@/lib/inference/row-text"
@@ -204,7 +204,7 @@ export function CsvPanel({
           {blocked ? null : <IssueSummary errors={checked.errors} testId="csv-issues" />}
           {checked.notices.length > 0 ? (
             <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="csv-notices">
-              학습 범위 밖의 값 {checked.notices.length}칸 (추론은 할 수 있습니다)
+              {rangeWord(inputs)} 밖의 값 {checked.notices.length}칸 (추론은 할 수 있습니다)
             </p>
           ) : null}
           <p className="text-xs text-muted-foreground" data-testid="csv-preview-note">

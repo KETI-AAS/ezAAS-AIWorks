@@ -13,7 +13,7 @@ const model = (id, over) => ({
   ai_model_id: id, first_version_id: id, name: `견본 모델 ${id}`, task_type: "Regression", license: null, description: null, tags: [], created_at: at,
   version_count: 1, latest_version: { ai_model_version_id: id, version: "1.0", created_at: at },
   framework: "scikit-learn 1.7", algorithm: null, file_extension: ".cbm", program_language: "Python 3.12",
-  metrics: {}, metrics_source: null, input_features: [], output_notes: ["Y1: 두께"],
+  metrics: {}, metrics_source: null, input_features: [], output_notes: ["Y1: 두께"], input_notes: ["첫째 설명", "둘째 설명"],
   dataset: { ai_dataset_id: 9, name: "두께 견본 데이터셋" },
   pair: { aas_composition_id: id, aas_identifier: `urn:test:shell:${id}`, aas_version_label: "1.0" },
   serving: { readiness_state: "ready", modality: "tabular", problem_type: "regression" },
@@ -102,7 +102,7 @@ const detail = (m) => ({
 const DATASET = {
   ai_dataset_id: 9, name: "두께 견본 데이터셋", task_type: "regression", license: null, description: null, tags: [], created_at: at,
   product_aas_identifier: "urn:test:dataset", version_count: 1, pair_count: 1, version: { aid_version_id: 8, version: "1.0", created_at: at },
-  records: null, columns: null, file_size_bytes: null, file_format: null, labeled: true, label_classes: [], target: null,
+  records: null, columns: null, file_size_bytes: null, file_format: null, labeled: true, label_classes: [], target: null, split_ratio: "60:30:10",
   source: null, source_license: null, source_version: null, attribution: null, contact: {},
 }
 // 등록 뒤 데이터셋 글(0201): 화면이 따로 보낸 개요 · 키워드 · 공개 범위를 서비스처럼 데이터셋 상세에 싣는다. 보내기 전에는 비어 있다.
@@ -124,7 +124,7 @@ const spec = (id) => ({
   ai_model_version_id: id, prepared: true, modality: "tabular", problem_type: "regression",
   // 55 는 일곱 칸 — 짝 상세의 「다섯 줄 + 모두 보기」 견본(0233)
   features: ["X1", "RATIO_2", "MIX3", "IN/OUT GAP", "AMBIENT_TEMP", ...(id === 55 ? ["sap_unwind_tension", "a_very_long_feature_name_that_has_to_be_cut_with_an_ellipsis"] : [])].map(feature),
-  output_contract: { element: "object", outputs: [{ name: "Y1", meaning: "두께" }] },
+  output_contract: { element: "object", outputs: [{ name: "Y1", meaning: "두께", size: 1 }] },
   provenance: "real",
 })
 const registration = (id) => ({
