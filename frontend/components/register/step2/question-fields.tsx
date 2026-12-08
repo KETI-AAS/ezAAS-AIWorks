@@ -30,7 +30,7 @@ const CUSTOM_VIEWS: Record<Exclude<CustomKind, "inference">, (v: QuestionViews) 
   weightsFile: (v) => <WeightsView m={v.model} />,
   entryFile: (v) => <EntryView m={v.model} />,
   requirementsFile: (v) => <RequirementsView m={v.model} />,
-  referenceInput: (v) => <ReferenceInputView m={v.model} />,
+  referenceInput: (v) => <ReferenceInputView m={v.model} target={v.inference.form.outputTarget.trim()} />,
   referenceAnswer: (v) => <ReferenceAnswerView m={v.model} />,
   assetType: (v) => <AssetTypeView m={v.model} />,
   pythonVersion: (v) => <PythonVersionView m={v.model} />,

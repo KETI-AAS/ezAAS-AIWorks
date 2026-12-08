@@ -2,7 +2,7 @@
 import type { ModelVersionStatus } from "@/lib/de/client"
 import { type ConflictRow, conflictRows } from "@/lib/de/conflict-text"
 import { normalizeProvenance, provenanceWord } from "@/lib/inference/provenance"
-import { readinessWord } from "@/lib/register/code-words"
+import { ANSWERS_NOT_COMPARED, READY_UNCOMPARED_WORD, readinessWord } from "@/lib/register/code-words"
 
 export type ReadinessReason = { what: string; fill: string; fillText: string }
 export type ReadinessConflictRow = ConflictRow
@@ -15,6 +15,8 @@ export type ReadinessView = {
   reasons: ReadinessReason[]
   conflicts: ReadinessConflictRow[]
   scanText: string | null
+  /** 확인은 지났지만 기준 답이 없어 값은 맞대지 않았다 — 「확인됨」 이라 말하지 않는다. */
+  answersNotCompared?: true
 }
 
 const FILL_TEXT: Record<string, string> = {
@@ -43,10 +45,12 @@ export function readinessView(v: Pick<ModelVersionStatus, "prepare" | "readiness
     const word = prov === "simulated" ? "예시" : "없음"
     return { ...base, judged: false, state: null, stateLabel: `판정 아님 — 출처: ${word}`, provenanceText: `출처: ${word}` }
   }
+  const uncompared = r.state === "ready" && r.answer_check === ANSWERS_NOT_COMPARED
   return {
     judged: true,
     state: r.state,
-    stateLabel: readinessWord(r.state),
+    stateLabel: uncompared ? READY_UNCOMPARED_WORD : readinessWord(r.state),
+    ...(uncompared ? { answersNotCompared: true as const } : {}),
     provenanceText: `출처: ${provenanceWord(prov)}`,
     reasons: (r.missing ?? []).map((m) => ({ what: m.what, fill: m.fill, fillText: FILL_TEXT[m.fill] ?? m.fill })),
     conflicts: conflictRows(r.conflicts),

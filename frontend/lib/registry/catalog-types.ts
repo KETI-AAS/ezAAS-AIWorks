@@ -29,7 +29,8 @@ export type CatalogModel = {
   output_notes: string[]
   dataset: { ai_dataset_id: number; name: string } | null
   pair: { aas_composition_id: number; aas_identifier: string | null; aas_version_label: string | null } | null
-  serving: { readiness_state: string; modality: string | null; problem_type: string | null } | null
+  // answer_check: 기준 답 없이 올려 답은 맞대지 않은 판만 온다
+  serving: { readiness_state: string; modality: string | null; problem_type: string | null; answer_check?: string } | null
   // 처음 등록한 판의 details._registry.overrides — 엔진이 어긋남을 찾은 칸을 사람이 고친 값(0152). 파서가 없으면 빈 사전으로 채운다.
   overrides?: Record<string, unknown>
 }

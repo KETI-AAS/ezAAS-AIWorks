@@ -143,7 +143,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
   const isValidated = pair.validation === "Validated"
   const readiness = useInferenceReadiness()
   const real = readiness.readinessOf(pair.model.id)
-  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null })
+  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null, answersNotCompared: pair.model.answersNotCompared })
   const training = trainingInfo(pair)
   const metrics = performanceMetrics(pair)
   const ctx = applicationContext(pair)

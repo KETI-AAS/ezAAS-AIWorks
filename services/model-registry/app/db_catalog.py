@@ -23,7 +23,7 @@ SELECT m.ai_model_id, m.name, m.task_type, m.license, m.description, m.tags, m.c
        lv.training_results, lv.details, lv.kind_of_learning, lv.inputs, lv.outputs,
        fv.details AS first_details, fv.kind_of_learning AS first_kol, fv.outputs AS first_outputs,
        c.aas_composition_id, d.ai_dataset_id, d.name AS dataset_name, ai.aas_identifier, ai.version_label AS aas_version_label,
-       ss.readiness_state, ss.modality, ss.problem_type
+       ss.readiness_state, ss.modality, ss.problem_type, ss.output_contract ->> 'answer_check' AS answer_check
 FROM ai_model m
 LEFT JOIN LATERAL (SELECT v.* FROM model_version v WHERE v.ai_model_id = m.ai_model_id
                    ORDER BY v.ai_model_version_id DESC LIMIT 1) lv ON true

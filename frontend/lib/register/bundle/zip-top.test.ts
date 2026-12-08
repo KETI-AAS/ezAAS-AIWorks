@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 
 import { storeZip } from "@/lib/register/bundle/store-zip"
-import { NOT_A_ZIP, zipReport } from "@/lib/register/bundle/zip-top"
+import { NO_ANSWER_IN_ZIP, NOT_A_ZIP, zipReport } from "@/lib/register/bundle/zip-top"
 
 const zip = (...names: string[]) => storeZip(names.map((name) => ({ name, data: new Blob(["x"]) })))
 const GOOD = ["entry.py", "model/m.cbm", "reference/input.json", "reference/output.json"]
@@ -26,8 +26,14 @@ describe("zip 맨 위 자리", () => {
   })
 
   it("entry.py · model/ · 기준 파일이 없으면 무엇이 없는지 말한다", async () => {
-    expect((await zipReport(await zip("model/m.cbm"), true)).gap).toBe("묶음에 entry.py · reference/input.json · reference/output.json 이(가) 없습니다")
+    expect((await zipReport(await zip("model/m.cbm"), true)).gap).toBe("묶음에 entry.py · reference/input.json 이(가) 없습니다")
     expect((await zipReport(await zip("entry.py"), false)).gap).toBe("묶음에 model/ 아래 모델 파일 이(가) 없습니다")
+  })
+
+  it("기준 답이 없는 zip 은 막지 않고 맞대지 않는다고 알린다", async () => {
+    const report = await zipReport(await zip("entry.py", "model/a.cbm", "reference/input.json"), true)
+    expect(report.gap).toBeNull()
+    expect(report.lines).toContainEqual({ text: NO_ANSWER_IN_ZIP, bad: false })
   })
 
   it("표 모델이 아니면 기준 파일은 따지지 않는다", async () => {

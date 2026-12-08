@@ -9,7 +9,7 @@ import { offendingTop } from "@/lib/register/bundle/zip-top"
 
 const csv = (text: string) => parseReference(text, "a.csv")
 const base: MaterialsInput = {
-  modelFileName: "pcb.cbm", entry: null, requirements: null, input: csv("a,b\n1,2\n3,\n"), answer: csv("y\n1.5\n2.5\n"),
+  modelFileName: "pcb.cbm", entry: null, requirements: null, input: csv("a,b\n1,2\n3,\n"), answer: csv("y\n1.5\n2.5\n"), answerPicked: true,
   target: "y", problem: "regression", classValues: [], aasTool: "CatBoost 1.2",
 }
 const judge = (patch: Partial<MaterialsInput> = {}) => judgeMaterials({ ...base, ...patch })
@@ -22,7 +22,16 @@ describe("고른 순간 점검 글", () => {
     expect([j.materials?.columns, j.materials?.outputs, j.materials?.classes, j.materials?.tool?.algorithm]).toEqual([["a", "b"], ["y"], null, "catboost"])
   })
 
-  it("세 칸 중 하나라도 없으면 막는다", () => {
+  it("기준 답을 안 고르면 답 없는 묶음이 된다 — reference/output.json 을 넣지 않고 출력 이름도 정하지 않는다", async () => {
+    const j = judge({ answer: null, answerPicked: false })
+    expect([j.gap, j.materials?.answerJson, j.materials?.outputs]).toEqual([null, null, null])
+    const text = await (await assembleBundle(new File(["m"], "pcb.cbm"), j.materials!, "# entry")).text()
+    expect(text).toContain("reference/input.json")
+    expect(text).not.toContain("reference/output.json")
+    expect(text).toContain('"outputs":null')
+  })
+
+  it("모델 파일 · 기준 입력이 없거나 고른 기준 답을 아직 못 읽었으면 막는다", () => {
     for (const patch of [{ modelFileName: null }, { input: null }, { answer: null }] as Partial<MaterialsInput>[]) {
       expect(judge(patch).gap).toBe(MISSING_MATERIALS)
     }

@@ -101,6 +101,8 @@ export interface Model {
   metricsMeasured?: boolean
   // 진짜(DB) 줄만: 데이터 유형을 알 칸이 없어 dataType 이 중립값이다 — 거르개에 넣지 않는다
   dataTypeUnknown?: boolean
+  /** 기준 답 없이 올려 답은 맞대지 않은 판(0237) */
+  answersNotCompared?: boolean
   // 최신순 정렬에 쓰는 시각(밀리초 · 마지막 버전이 생긴 때). 진짜 줄만 있고 예시 줄은 없다(날짜 칸으로 정렬)
   sortTime?: number
   datasetId: string

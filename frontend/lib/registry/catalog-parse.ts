@@ -100,7 +100,8 @@ export function parseModel(v: unknown): CatalogModel | null {
     pair: pair && int(pair.aas_composition_id) !== null
       ? { aas_composition_id: pair.aas_composition_id as number, aas_identifier: str(pair.aas_identifier), aas_version_label: str(pair.aas_version_label) } : null,
     serving: sv && str(sv.readiness_state) !== null
-      ? { readiness_state: sv.readiness_state as string, modality: str(sv.modality), problem_type: str(sv.problem_type) } : null,
+      ? { readiness_state: sv.readiness_state as string, modality: str(sv.modality), problem_type: str(sv.problem_type),
+          ...(str(sv.answer_check) !== null ? { answer_check: sv.answer_check as string } : {}) } : null,
   }
 }
 

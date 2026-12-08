@@ -47,6 +47,7 @@ import { ReviewStatusLine } from "@/components/registry/review-status-line"
 import { detailPanelVersions } from "@/lib/registry/detail-versions"
 import { laterVersionLineFor } from "@/lib/registry/later-version"
 import { inferenceReason as inferenceReasonOf, type InferenceEntry } from "@/lib/inference/readiness-reason"
+import { READY_UNCOMPARED_WORD } from "@/lib/register/code-words"
 import { deployEntryHref } from "@/lib/registry/model-links"
 import { ModelFiles } from "@/components/model/model-files"
 import { LineageLine } from "@/components/registry/lineage-line"
@@ -314,7 +315,7 @@ export function ModelDetail({
               className={cn("gap-1 border-success/30 bg-success/15 text-success", !inferenceReady && "border-border bg-muted text-muted-foreground")}
             >
               {inferenceReady ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3" />}
-              {inferenceReady ? "추론 가능" : "추론 준비 안 됨"}
+              {inferenceReady ? (model.answersNotCompared ? READY_UNCOMPARED_WORD : "추론 가능") : "추론 준비 안 됨"}
             </Badge>
           </>
         }

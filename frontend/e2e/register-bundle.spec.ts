@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test"
 
 import { storeZip } from "../lib/register/bundle/store-zip"
-import { answerA1, answerModality, choosePath, expectOpen, fakeBundle, fillStep2, mockDatasetUpload, nextButton, reopen } from "./helpers/register-step2"
+import { answerA1, answerDatasetFile, answerModality, choosePath, expectOpen, fakeBundle, fillStep2, mockDatasetUpload, nextButton, reopen } from "./helpers/register-step2"
 
 // 올리기 방법 고르기(0237) · 파일을 하나씩 올려 묶음을 짓는 길과 zip 점검(카드 0226). 서버 응답은 흉내 낸다((가짜 응답)) — 실행 코드 본(/api/bundle-entry)만 진짜다.
 // 못 보는 것: 지은 묶음이 엔진에서 「추론 가능」 이 되는지(카드의 실측이 본다).
@@ -67,6 +67,14 @@ function zipNames(zip: Buffer): string[] {
   return names
 }
 
+/** 파이썬 · 제목 · 소개를 지나 데이터셋 파일을 올리고 기준 입력 물음(MI)을 연다. */
+async function toReferenceInput(page: Page, name: string, text: string) {
+  await expectOpen(page, "M2")
+  await fillStep2(page, { from: "M2", stopAt: "D1", modelFile: "" })
+  await answerDatasetFile(page, { name, mimeType: "application/octet-stream" }, Buffer.from(text))
+  await expectOpen(page, "MI")
+}
+
 const shot = (page: Page, name: string) => page.screenshot({ path: `${process.env.E2E_SHOT_DIR ?? "test-results"}/${name}.png`, fullPage: true })
 
 test("(가짜 응답) 파일을 하나씩: 물음마다 칸 하나이고 점검 글이 칸 아래에 뜨며, 맞으면 등록 몸통은 화면이 지은 zip 하나다", async ({ page }) => {
@@ -92,23 +100,38 @@ test("(가짜 응답) 파일을 하나씩: 물음마다 칸 하나이고 점검 
   await expectOpen(page, "ME")
   await expect(page.getByTestId("step2-skip")).toBeVisible()
   await page.getByTestId("step2-skip").click()
-  await expectOpen(page, "MI") // 실행 코드를 넘기면 라이브러리 목록은 안 묻는다
-  await pick(page, "asset-file-ref-input", "input.csv", "temp,speed\n1.5,2\n3,4\n")
-  await expect(page.getByTestId("bundle-columns")).toHaveText("이 열 2개가 추론 · 학습의 입력 칸이 됩니다: temp, speed")
+  // 실행 코드를 넘기면 라이브러리 목록은 안 묻는다. 기준 입력은 데이터셋 파일 첫 줄에서 타깃 열을 빼고 채워진다(올리지 않는다)
+  await toReferenceInput(page, "data.csv", "temp,yield,speed\n1.5,0.5,2\n3,0.7,4\n9,0.9,9\n")
+  await expect(page.getByTestId("bundle-auto-table")).toBeVisible()
+  await expect(page.getByTestId("asset-file-ref-input")).toHaveCount(0)
+  await expect(page.getByLabel("temp 1번째 줄")).toHaveValue("1.5")
+  await expect(page.getByLabel("speed 1번째 줄")).toHaveValue("2")
+  await expect(page.getByTestId("bundle-auto-source")).toHaveText("데이터셋 파일에서 · 타깃 열 〈yield〉 은 뺐습니다")
+  await page.getByLabel("speed 1번째 줄").fill("5")
+  await expect(page.getByTestId("bundle-auto-source")).toContainText("직접 고친 칸 1개")
+  await expect(nextButton(page)).toBeEnabled()
   await nextButton(page).click()
   await expectOpen(page, "MO")
-  await pick(page, "asset-file-ref-answer", "answer.csv", "yield\n0.5\n")
-  await expect(page.getByTestId("asset-file-ref-answer-message")).toHaveText("기준 입력은 2줄, 기준 답은 1줄입니다 — 줄 수가 같아야 합니다")
-  await expect(nextButton(page)).toBeDisabled()
+  // 기준 답은 선택이다 — 비워도 다음으로 갈 수 있고 맞대지 않는다고 한 줄로 알린다
+  await expect(page.getByTestId("bundle-no-answer")).toContainText("값은 맞대지 않습니다")
+  await expect(nextButton(page)).toBeEnabled()
+  await expect(page.getByTestId("step2-skip")).toBeVisible()
+  // 기준 답이 두 줄이면 입력도 데이터셋 앞 두 줄이 되고, 고친 칸은 남는다
   await pick(page, "asset-file-ref-answer", "answer.csv", "yield\n0.5\n0.7\n")
+  await expect(page.getByTestId("bundle-auto-rows")).toContainText("앞 2줄")
   await expect(page.getByTestId("asset-file-ref-answer-message")).toHaveCount(0)
   await expect(nextButton(page)).toBeEnabled()
   await shot(page, "0237-하나씩-기준-답-1440")
   await nextButton(page).click()
   // AAS 명판이 파이썬 버전을 밝혔으면 고르는 칸 없이 값과 출처를 보인다
+  await reopen(page, "M2")
   await expect(page.getByTestId("python-from-aas")).toContainText("3.12")
   await expect(page.getByTestId("python-origin")).toHaveText("AAS 에서")
-  await fillStep2(page, { from: "M2", modelFile: "" })
+  for (const id of ["M3", "M4", "D1", "MI", "MO", "D2"] as const) {
+    await nextButton(page).click()
+    await expectOpen(page, id)
+  }
+  await fillStep2(page, { from: "D2", modelFile: "" })
 
   await page.getByTestId("register-final").click()
   await expect(page.getByTestId("reg-error")).toBeVisible()
@@ -120,6 +143,36 @@ test("(가짜 응답) 파일을 하나씩: 물음마다 칸 하나이고 점검 
   const text = sent[0].body.toString("utf8")
   expect(text).toContain("def load(model_dir: str)")
   expect(text).toContain('[{"yield":0.5},{"yield":0.7}]')
+  expect(text).toContain('[{"temp":1.5,"speed":5},{"temp":3,"speed":4}]')
+})
+
+test("(가짜 응답) 기준 답 없이 등록: 넘기면 묶음에 reference/output.json 이 없고 기준 입력은 데이터셋 첫 줄 하나다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  const sent: Buffer[] = []
+  await page.route("**/api/model-registrations", (route) => {
+    sent.push(route.request().postDataBuffer()!)
+    return json(route, 409, { error: { code: "registration.shell_exists", message: "같은 셸 · 판이 이미 등록되어 있다." } })
+  })
+  await toStep2(page)
+  await toModelQuestion(page)
+  await choosePath(page, "files")
+  await pick(page, "asset-file-weights", "pcb.cbm", "CBM-BYTES")
+  await nextButton(page).click()
+  await expectOpen(page, "ME")
+  await page.getByTestId("step2-skip").click()
+  await toReferenceInput(page, "data.csv", "temp,yield,speed\n1.5,0.5,2\n3,0.7,4\n")
+  await nextButton(page).click()
+  await expectOpen(page, "MO")
+  await shot(page, "0237-기준-답-없음-390")
+  await page.getByTestId("step2-skip").click()
+  await expectOpen(page, "D2")
+  await fillStep2(page, { from: "D2", modelFile: "" })
+  await page.getByTestId("register-final").click()
+  await expect(page.getByTestId("reg-error")).toBeVisible()
+  expect(zipNames(sent[0])).toEqual(["entry.py", "meta.json", "model/model.cbm", "reference/input.json", "requirements.txt"])
+  const text = sent[0].toString("utf8")
+  expect(text).toContain('[{"temp":1.5,"speed":2}]')
+  expect(text).toContain('"outputs":null')
 })
 
 test("(가짜 응답) 실행 환경이 없는 도구는 고른 순간 막고, 모르는 파일 꼴은 실행 코드 물음을 넘길 수 없다 · 좁은 화면 넘침 없음", async ({ page }) => {
@@ -143,8 +196,8 @@ test("(가짜 응답) 실행 환경이 없는 도구는 고른 순간 막고, �
   await nextButton(page).click()
   await expectOpen(page, "MR")
   await page.getByTestId("step2-skip").click()
-  await expectOpen(page, "MI")
-  await pick(page, "asset-file-ref-input", "input.csv", `${"긴_열_이름_".repeat(12)}\n1\n`)
+  await toReferenceInput(page, "data.csv", `${"긴_열_이름_".repeat(12)},yield\n1,0.5\n`)
+  await expect(page.getByTestId("bundle-auto-table")).toBeVisible()
   await expect(nextButton(page)).toBeEnabled()
   await shot(page, "0237-하나씩-기준-입력-390")
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -211,7 +264,10 @@ test("(가짜 응답) AAS 에 라벨이 없으면 라벨 물음에서 기준 답
   await pick(page, "asset-file-weights", "pcb.cbm", "CBM-BYTES")
   await nextButton(page).click()
   await page.getByTestId("step2-skip").click()
+  await toReferenceInput(page, "data.xlsx", "not-csv")
+  await expect(page.getByTestId("bundle-auto-failed")).toContainText("CSV 가 아니라")
   await pick(page, "asset-file-ref-input", "input.csv", "x\n1\n2\n3\n")
+  await expect(page.getByTestId("bundle-columns")).toHaveText("이 열 1개가 추론 · 학습의 입력 칸이 됩니다: x")
   await nextButton(page).click()
   await expectOpen(page, "MO")
   await expect(page.getByTestId("asset-file-ref-answer")).toContainText("answer.csv")

@@ -34,6 +34,7 @@ export function stepsOf(o: {
   modelPicked: boolean
   entryPicked: boolean
   input: ReferenceRead | null
+  answerPicked: boolean
   answer: ReferenceRead | null
 }): BundleSteps {
   const j = o.judged
@@ -42,6 +43,6 @@ export function stepsOf(o: {
     weightsFile: o.modelPicked && j.fileBlock === null,
     entryFile: o.entryPicked || !j.entryNeeded,
     refInputFile: !!o.input?.ok && j.inputGap === null,
-    refAnswerFile: !!o.answer?.ok && j.answerGap === null,
+    refAnswerFile: !o.answerPicked || (!!o.answer?.ok && j.answerGap === null),
   }
 }

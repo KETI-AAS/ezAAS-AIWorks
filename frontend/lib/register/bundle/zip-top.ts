@@ -6,6 +6,7 @@ const TOP_FILES = ["entry.py", "requirements.txt", "meta.json"]
 const TOP_DIRS = ["model", "code", "reference"]
 const EOCD_SEARCH = 22 + 0xffff
 
+export const NO_ANSWER_IN_ZIP = "reference/output.json 없음(선택) — 답은 맞대지 않습니다"
 export const NOT_A_ZIP = "zip 묶음이 아니거나 깨졌습니다 — 다른 파일을 골라 주세요"
 export const topGap = (name: string) =>
   `맨 위에 둘 수 있는 것은 entry.py · requirements.txt · meta.json · model/ · code/ · reference/ 입니다 — ${name} 은 둘 수 없습니다`
@@ -62,7 +63,7 @@ export function missingRequired(names: readonly string[], needReference: boolean
   const missing: string[] = []
   if (!files.has("entry.py")) missing.push("entry.py")
   if (![...files].some((n) => n.startsWith("model/"))) missing.push("model/ 아래 모델 파일")
-  if (needReference) for (const n of ["reference/input.json", "reference/output.json"]) if (!files.has(n)) missing.push(n)
+  if (needReference && !files.has("reference/input.json")) missing.push("reference/input.json") // 기준 답(output.json)은 선택
   return missing
 }
 
@@ -93,5 +94,6 @@ export async function zipReport(file: Blob, needReference: boolean): Promise<Zip
   const bad = offendingTop(names)
   const missing = missingRequired(names, needReference)
   const gap = bad !== null ? topGap(bad) : missing.length > 0 ? missingGap(missing) : null
-  return { gap, lines: zipLines(names, missing) }
+  const noAnswer = needReference && !names.includes("reference/output.json")
+  return { gap, lines: [...zipLines(names, missing), ...(noAnswer ? [{ text: NO_ANSWER_IN_ZIP, bad: false }] : [])] }
 }

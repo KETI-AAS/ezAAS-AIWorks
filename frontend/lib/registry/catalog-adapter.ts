@@ -1,6 +1,7 @@
 // 순수 함수. 읽기 길의 진짜 줄 → 9월 판 화면 부품이 읽는 꼴(Model · Dataset · AssetPair). 9월 부품은 이 꼴만 안다.
 // 원칙: 진짜 자료에 없는 칸은 지어내지 않는다 — 글은 「—」, 숫자는 성능이면 NaN(→ 「수치 없음」), 목록은 빈 목록, 건수 · 분포는 비운다.
 // △ = 다른 칸에서 유추한 것 · ▽ = 형이 꼭 한 값을 요구해 중립값을 둔 것. 칸 대응표는 docs/0129-결과.
+import { ANSWERS_NOT_COMPARED } from "@/lib/register/code-words"
 import type { Dataset, DataType, Model, AssetPair, TaskType, VersionEntry, PairValidation, Framework } from "@/lib/registry-data"
 import { NO_METRIC } from "@/lib/registry-data"
 import type { AasEnvironment, Submodel } from "@/lib/aas/aas-types"
@@ -75,6 +76,8 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     task,
     dataType: dataTypeOf(m.serving?.modality ?? null, null),
     ...(knownDataType(m.serving?.modality ?? null, null) ? {} : { dataTypeUnknown: true }),
+    // 카탈로그의 serving 은 마지막 판의 것이다 — 그 판을 보일 때만 옮긴다
+    ...(m.serving?.answer_check === ANSWERS_NOT_COMPARED && latest?.ai_model_version_id === versionId ? { answersNotCompared: true } : {}),
     industry: "기타", // ▽ 산업 칸이 DB 에 없다
     version: latest?.version ?? NONE,
     framework,

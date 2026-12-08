@@ -126,7 +126,7 @@ export function stateOfVersion(read: VersionRead | undefined): RowState {
   if (!r.judged || r.state === null) {
     return state("unjudged", "판정 없음", "neutral", ["AI 엔진의 판정이 아직 없거나 실제 검사 결과가 아닙니다."])
   }
-  if (r.state === "ready") return state("ready", readinessWord("ready"), "success")
+  if (r.state === "ready") return state("ready", r.stateLabel, "success")
   const approved = view.review?.decision === "approved" ? ["관리자가 승인했지만 아직 추론할 수 없습니다."] : []
   const problems = [...approved, ...judgedProblems(view)]
   const withText = problems.length > 0 ? problems : [`올리기 판정: ${readinessWord(r.state)}`]

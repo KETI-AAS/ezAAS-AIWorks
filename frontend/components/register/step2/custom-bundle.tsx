@@ -3,12 +3,14 @@
 // 모델 묶음의 재료 칸(카드 0226 · 0237): 올리기 방법 고르기(한계 글) · 모델 파일 · 실행 코드 · 라이브러리 목록 · 기준 입력 · 기준 답 · 이미 만든 zip. 칸마다 물음 하나다.
 // 모델 자산 유형이 「모델 패키지」일 때만 그린다 — 다른 유형은 custom-model 의 옛 칸 그대로다.
 // 칸 글은 lib/register/question-text.ts, 무엇이 되고 안 되나와 도구 갈래는 lib/register/bundle/tools.ts.
-import { AssetFileField, Field } from "@/components/register/step2/field-parts"
+import { AssetFileField, Field, SourceLine } from "@/components/register/step2/field-parts"
 import type { ModelView } from "@/components/register/step2/custom-model"
+import type { BundleMaterials } from "@/hooks/use-bundle-materials"
 import { MISSING_ENTRY } from "@/lib/register/bundle/materials"
 import { MODEL_ACCEPT, TOOL_LIMITS } from "@/lib/register/bundle/tools"
+import { FIELD_NAME } from "@/lib/register/field-names"
 import type { ModelPath } from "@/lib/register/question-flow"
-import { FIELD_TEXT, NOTE_TEXT } from "@/lib/register/question-text"
+import { autoRowName, autoRowsLine, autoSource, FIELD_TEXT, NOTE_TEXT } from "@/lib/register/question-text"
 import type { FieldId } from "@/lib/register/step2-fields"
 import { cn } from "@/lib/utils"
 
@@ -88,7 +90,7 @@ export function PathChoiceView({ m }: { m: ModelView }) {
 export function WeightsView({ m }: { m: ModelView }) {
   const { fileBlock, entryNeeded, modelGap, modelNote } = m.bundle.judged
   // 실행 코드를 주면 풀리는 것은 막는 글(붉은 글)이 아니라 다음 물음으로 안내하는 글이다
-  const after = entryNeeded && !m.bundle.entry ? `${modelGap ?? MISSING_ENTRY} — ${NOTE_TEXT.entryAfter}` : null
+  const after = entryNeeded && !m.bundle.entry ? (modelGap ? `${modelGap} — ${NOTE_TEXT.entryToRun}` : `${MISSING_ENTRY} — ${NOTE_TEXT.entryAfter}`) : null
   const note = after ?? modelNote
   return (
     <>
@@ -128,10 +130,57 @@ export function RequirementsView({ m }: { m: ModelView }) {
   )
 }
 
-export function ReferenceInputView({ m }: { m: ModelView }) {
+/** 데이터셋 앞 줄에서 채운 표: 열 하나가 한 줄, 데이터 줄이 한 열. 칸은 고칠 수 있고 열은 늘리거나 빼지 않는다. */
+function AutoTableView({ table, disabled }: { table: Extract<BundleMaterials["auto"], { state: "table" }>; disabled: boolean }) {
+  return (
+    <div className="max-h-80 overflow-auto rounded-xl border border-border" data-testid="bundle-auto-table">
+      <table className="w-full text-xs">
+        <thead className="sticky top-0 bg-muted">
+          <tr>
+            <th className="px-3 py-2 text-left font-medium">{NOTE_TEXT.autoColumn}</th>
+            {table.rows.map((_, r) => (
+              <th key={r} className="px-2 py-2 text-left font-medium whitespace-nowrap">{autoRowName(r)}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.columns.map((column, c) => (
+            <tr key={column} className="border-t border-border">
+              <th scope="row" className="max-w-40 px-3 py-1 text-left font-mono font-normal [overflow-wrap:anywhere]">{column}</th>
+              {table.rows.map((row, r) => (
+                <td key={r} className="px-2 py-1">
+                  <input
+                    aria-label={`${column} ${autoRowName(r)}`} value={row[c]} disabled={disabled}
+                    onChange={(event) => table.setCell(r, c, event.target.value)}
+                    className="w-full min-w-24 rounded-md border border-border bg-card px-2 py-1 font-mono"
+                  />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function ReferenceInputView({ m, target }: { m: ModelView; target: string }) {
   const b = m.bundle
+  if (b.auto.state === "reading") return <p className="text-xs text-muted-foreground" role="status">{NOTE_TEXT.autoReading}</p>
+  if (b.auto.state === "table") {
+    return (
+      <Field label={FIELD_NAME.refInput} required>
+        <AutoTableView table={b.auto} disabled={m.submitting} />
+        <SourceLine text={autoSource(target, b.auto.targetFound, b.auto.edited)} testId="bundle-auto-source" />
+        {b.judged.inputGap && (
+          <p className="text-xs text-destructive [overflow-wrap:anywhere]" data-testid="bundle-auto-gap">{`${b.judged.inputGap} — ${NOTE_TEXT.autoGapHelp}`}</p>
+        )}
+      </Field>
+    )
+  }
   return (
     <div className="flex flex-col gap-1.5">
+      {b.auto.state === "failed" && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-auto-failed">{b.auto.reason}</p>}
       <BundleFile
         {...textOf("refInput")} required testId="asset-file-ref-input" fieldKey="refInput" accept=".csv,.json"
         file={b.refInput} onChange={b.setRefInput} problem={b.judged.inputGap} disabled={m.submitting}
@@ -146,9 +195,12 @@ export function ReferenceAnswerView({ m }: { m: ModelView }) {
   return (
     <div className="flex flex-col gap-1.5">
       <BundleFile
-        {...textOf("refAnswer")} required testId="asset-file-ref-answer" fieldKey="refAnswer" accept=".csv,.json"
+        {...textOf("refAnswer")} testId="asset-file-ref-answer" fieldKey="refAnswer" accept=".csv,.json"
         file={b.refAnswer} onChange={b.setRefAnswer} problem={b.judged.answerGap} disabled={m.submitting}
       />
+      {!b.refAnswer && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-no-answer">{NOTE_TEXT.noAnswer}</p>}
+      {b.auto.state === "table" && b.refAnswer && <p className="text-xs text-foreground" data-testid="bundle-auto-rows">{autoRowsLine(b.auto.rows.length)}</p>}
+      {b.auto.state === "table" && b.judged.inputGap && <p className="text-xs text-destructive [overflow-wrap:anywhere]">{b.judged.inputGap}</p>}
       {b.judged.classNote && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-class-note">{b.judged.classNote}</p>}
     </div>
   )

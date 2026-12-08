@@ -9,10 +9,10 @@ const file = (name: string) => ({ name })
 const picked: Record<PathSlot, { name: string } | null> = {
   zip: file("m.zip"), model: file("m.cbm"), entry: null, requirements: null, refInput: file("in.csv"), refAnswer: file("out.csv"),
 }
-const base: MaterialsInput = { modelFileName: null, entry: null, requirements: null, input: null, answer: null, target: "y", problem: "regression", classValues: [], aasTool: "CatBoost" }
+const base: MaterialsInput = { modelFileName: null, entry: null, requirements: null, input: null, answer: null, answerPicked: false, target: "y", problem: "regression", classValues: [], aasTool: "CatBoost" }
 const steps = (patch: Partial<MaterialsInput>, entryPicked = false) => {
   const i = { ...base, ...patch }
-  return stepsOf({ judged: judgeMaterials(i), zipPicked: false, zipSeen: false, zipProblem: null, modelPicked: !!i.modelFileName, entryPicked, input: i.input, answer: i.answer })
+  return stepsOf({ judged: judgeMaterials(i), zipPicked: false, zipSeen: false, zipProblem: null, modelPicked: !!i.modelFileName, entryPicked, input: i.input, answerPicked: i.answerPicked, answer: i.answer })
 }
 
 describe("올리기 방법 바꾸기", () => {
@@ -39,10 +39,11 @@ describe("파일 물음의 채움", () => {
     expect(steps({ modelFileName: "m.txt", aasTool: "CatBoost" }).weightsFile).toBe(false)
   })
 
-  it("기준 입력 · 답은 읽혔고 점검을 지나야 채워진다", async () => {
+  it("기준 입력은 읽혀야 채워지고, 기준 답은 안 골라도 되지만 고르면 점검을 지나야 한다", async () => {
     const input = await readReferenceFile(new File(["a,b\n1,2\n"], "in.csv"), "기준 입력")
     const answer = await readReferenceFile(new File(["y\n1\n2\n"], "out.csv"), "기준 답")
-    expect(steps({ modelFileName: "m.cbm", input })).toMatchObject({ refInputFile: true, refAnswerFile: false })
-    expect(steps({ modelFileName: "m.cbm", input, answer }).refAnswerFile).toBe(false) // 줄 수가 다르다
+    expect(steps({ modelFileName: "m.cbm", input })).toMatchObject({ refInputFile: true, refAnswerFile: true })
+    expect(steps({ modelFileName: "m.cbm", input, answerPicked: true }).refAnswerFile).toBe(false) // 읽는 중
+    expect(steps({ modelFileName: "m.cbm", input, answer, answerPicked: true }).refAnswerFile).toBe(false) // 줄 수가 다르다
   })
 })

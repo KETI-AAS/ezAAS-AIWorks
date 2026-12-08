@@ -78,6 +78,11 @@ def test_모델_한_줄은_표_칸만_싣고_없는_칸은_None_빈_목록이다
     assert item["file_extension"] is None and item["program_language"] is None and item["description"] == ""
 
 
+def test_기준_답_없이_올린_판만_serving_에_answer_check_가_실린다():
+    assert "answer_check" not in cv.model_item(_model())["serving"]
+    assert cv.model_item(_model(answer_check="answers_not_compared"))["serving"]["answer_check"] == "answers_not_compared"
+
+
 def test_명판에_프레임워크가_있으면_그것이_먼저이고_짝이_없으면_짝_칸이_None이다():
     item = cv.model_item(_model(details={"ai_framework": "CatBoost", "file_extension": ".cbm", "program_language": "Python 3.12"},
                                 aas_composition_id=None, ai_dataset_id=None, readiness_state=None, latest_version_id=None))
