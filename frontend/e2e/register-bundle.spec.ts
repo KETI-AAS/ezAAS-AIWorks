@@ -175,6 +175,49 @@ test("(가짜 응답) 기준 답 없이 등록: 넘기면 묶음에 reference/ou
   expect(text).toContain('"outputs":null')
 })
 
+test("(가짜 응답) 앞 답과 파일 열이 다르면 뒤 물음에서 알린다: 기준 답 열 ↔ 출력 이름(한 번 눌러 바꿈) · 데이터셋 파일 열 ↔ 타깃 열 (0256 감사 6 · 7)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  // 데이터셋 파일 요약: 타깃 열 yield 가 없는 열 둘
+  await page.route("**/api/dataset-uploads", (route) =>
+    json(route, 200, { summary: { format: "csv", size_bytes: 30, status: "read", rows: 2, columns: 2, column_names: ["temp", "speed"], column_types: ["number", "number"] } }),
+  )
+  await toStep2(page)
+  await toModelQuestion(page) // 타깃 yield · 출력 이름 yield
+  await choosePath(page, "files")
+  await pick(page, "asset-file-weights", "pcb.cbm", "CBM-BYTES")
+  await nextButton(page).click()
+  await expectOpen(page, "ME")
+  await page.getByTestId("step2-skip").click()
+  await toReferenceInput(page, "data.csv", "temp,yield,speed
+1.5,0.5,2
+3,0.7,4
+")
+  await nextButton(page).click()
+  await expectOpen(page, "MO")
+  // 같은 이름이면 알림 없음
+  await pick(page, "asset-file-ref-answer", "answer.csv", "yield
+0.5
+0.7
+")
+  await expect(page.getByTestId("bundle-auto-rows")).toContainText("앞 2줄")
+  await expect(page.getByTestId("bundle-outputs-note")).toHaveCount(0)
+  // 기준 답에 열이 더 있으면 두 값을 보이고, 눌러 출력 이름을 기준 답 열로 바꾸면 사라진다
+  await pick(page, "asset-file-ref-answer", "answer2.csv", "yield,proba
+0.5,0.1
+0.7,0.2
+")
+  await expect(page.getByTestId("bundle-outputs-note")).toContainText("기준 답의 열은 yield · proba, 적은 출력 이름은 yield 입니다")
+  await shot(page, "0256-기준-답-열-알림-1440")
+  await page.getByTestId("bundle-outputs-apply").click()
+  await expect(page.getByTestId("bundle-outputs-note")).toHaveCount(0)
+  await expect(page.getByTestId("answered-A3")).toContainText("yield · proba")
+  await nextButton(page).click()
+  // 데이터셋 파일에 타깃 열이 없으면 데이터셋 물음에서 알린다(막지는 않는다)
+  await expectOpen(page, "D2")
+  await expect(page.getByTestId("dataset-target-note")).toContainText("데이터셋 파일에 타깃 열 〈yield〉이 없습니다(파일의 열: temp · speed)")
+  await shot(page, "0256-타깃-열-알림-1440")
+})
+
 test("(가짜 응답) 실행 환경이 없는 도구는 고른 순간 막고, 모르는 파일 꼴은 실행 코드 물음을 넘길 수 없다 · 좁은 화면 넘침 없음", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await toStep2(page)

@@ -54,6 +54,8 @@ export type Judged = {
   columnsLine: string | null
   /** 분류인데 기준 답의 값이 분류 값에 없을 때: 두 값을 나란히 알린다(막지 않는다) */
   classNote: string | null
+  /** 읽은 기준 답의 열(못 읽었으면 빈 목록) — 출력 이름과 맞대어 알린다(column-checks) */
+  answerColumns: string[]
   materials: Materials | null
   /** materials 가 없을 때 등록 문이 말할 까닭. */
   gap: string | null
@@ -134,5 +136,6 @@ export function judgeMaterials(i: MaterialsInput): Judged {
   const columnsLine = input.columns.length > 0 ? columnsLineOf(input.columns) : null
   const classNote = classNoteOf(i.answer, target, classes)
   const modelNote = plan && plan.kind !== "blocked" ? plan.note : null
-  return { plan, modelNote, modelGap, entryNeeded, fileBlock, entryGap, inputGap, answerGap, columnsLine, classNote, materials, gap }
+  const answerColumns = i.answer?.ok ? answer.columns : []
+  return { plan, modelNote, modelGap, entryNeeded, fileBlock, entryGap, inputGap, answerGap, columnsLine, classNote, answerColumns, materials, gap }
 }

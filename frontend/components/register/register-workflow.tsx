@@ -526,6 +526,11 @@ export function RegisterWorkflow() {
     form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem, bundle, zipProblem, choosePath, pathNote,
     selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, aasPythonVersion: aasPython, setPythonVersion: setPyVer,
     knownKeywords, onRegisterKeyword: registerKeyword,
+    outputNames: inference.outputNames,
+    setOutputNames: (names: string[]) => {
+      setInferForm((f) => ({ ...f, outputNames: names.join(";") }))
+      touchInferField("outputNames")
+    },
   }
   /** 데이터셋 파일을 고른다: 이름 칸이 비었거나 지난 파일 이름 그대로면 이 파일 이름으로 채운다(0256 감사 11). */
   function pickDatasetFile(file: File | null) {
@@ -539,6 +544,7 @@ export function RegisterWorkflow() {
   const datasetView = {
     form: datasetInput, setForm: setDatasetInput, file: datasetFile, setFile: pickDatasetFile, read: datasetRead, fileProblem: datasetFileProblem, submitting,
     category: dataCategory, fileType: datasetFileType, detailTypeOptions, knownKeywords, onRegisterKeyword: registerKeyword,
+    target: inference.outputTarget,
   }
   const answers: AnswerValues = {
     aasName: aasSummary.fileName, modality: inferForm.modality, outputTarget: inferForm.outputTarget, outputNames: inferForm.outputNames,

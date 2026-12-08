@@ -6,7 +6,9 @@
 import { AssetFileField, Field, SourceLine } from "@/components/register/step2/field-parts"
 import type { ModelView } from "@/components/register/step2/custom-model"
 import type { BundleMaterials } from "@/hooks/use-bundle-materials"
+import { Button } from "@/components/ui/button"
 import { MISSING_ENTRY } from "@/lib/register/bundle/materials"
+import { answerOutputsNote } from "@/lib/register/column-checks"
 import { MODEL_ACCEPT, TOOL_LIMITS } from "@/lib/register/bundle/tools"
 import { FIELD_NAME } from "@/lib/register/field-names"
 import type { ModelPath } from "@/lib/register/question-flow"
@@ -202,6 +204,21 @@ export function ReferenceAnswerView({ m }: { m: ModelView }) {
       {b.auto.state === "table" && b.refAnswer && <p className="text-xs text-foreground" data-testid="bundle-auto-rows">{autoRowsLine(b.auto.rows.length)}</p>}
       {b.auto.state === "table" && b.judged.inputGap && <p className="text-xs text-destructive [overflow-wrap:anywhere]">{b.judged.inputGap}</p>}
       {b.judged.classNote && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-class-note">{b.judged.classNote}</p>}
+      <AnswerOutputsNote m={m} />
+    </div>
+  )
+}
+
+/** 기준 답 열 ↔ 출력 이름이 다르면 두 값을 보이고 한 번 눌러 출력 이름을 기준 답 열로 바꾼다(0256 감사 6). */
+function AnswerOutputsNote({ m }: { m: ModelView }) {
+  const note = answerOutputsNote(m.bundle.judged.answerColumns, m.outputNames)
+  if (!note) return null
+  return (
+    <div className="flex flex-col items-start gap-1 rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100" data-testid="bundle-outputs-note">
+      <p className="text-xs [overflow-wrap:anywhere]">{note.text}</p>
+      <Button type="button" variant="outline" size="sm" data-testid="bundle-outputs-apply" onClick={() => m.setOutputNames(note.columns)} disabled={m.submitting}>
+        {NOTE_TEXT.applyAnswerOutputs}
+      </Button>
     </div>
   )
 }

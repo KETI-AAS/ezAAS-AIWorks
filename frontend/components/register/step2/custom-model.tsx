@@ -33,6 +33,9 @@ export type ModelView = {
   setPythonVersion: (value: string) => void
   knownKeywords: string[]
   onRegisterKeyword: (keyword: string) => void
+  /** AAS 묶음에서 적은 출력 이름 · 바꾸기 — 기준 답 물음이 기준 답 열과 맞대어 다르면 한 번 눌러 바꾼다(0256 감사 6) */
+  outputNames: string[]
+  setOutputNames: (names: string[]) => void
 }
 
 export function ModelFileView({ m }: { m: ModelView }) {
