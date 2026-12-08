@@ -21,6 +21,7 @@ import { useTrainRun } from "@/hooks/use-train-run"
 import type { TrainRunReport } from "@/lib/de/client"
 import { modelHref } from "@/lib/registry/model-links"
 import { registerView, type RegisterView } from "@/lib/training/register-view"
+import { trainedName } from "@/lib/training/trained-name"
 import { NO_RECORD, reportRows, valueText, verdictView } from "@/lib/training/report-view"
 import { bandView, finishedText, primaryMetricText, type BandTone } from "@/lib/training/result-text"
 import { failureView } from "@/lib/training/run-view"
@@ -77,7 +78,10 @@ function ModelInfo({ report, reg, jobId, modelName, datasetName }: InfoProps) {
   return (
     <aside className="flex flex-col gap-4 rounded-xl border border-border p-5" data-testid="train-model-info">
       <h3 className="text-sm font-semibold">모델 정보</h3>
-      <InfoRow label="모델 이름" value={modelName ?? NO_RECORD} />
+      {/* 출발 모델과 학습 결과로 생길 새 모델을 따로 — 새 모델 칸에 출발 모델 이름이 보이던 것(전수표 어긋남 · 12-08) */}
+      <InfoRow label="새 모델 이름" value={modelName ? `${trainedName(modelName, jobId)}${reg?.versionId != null ? "" : " (등록하면)"}` : NO_RECORD} />
+      <Separator />
+      <InfoRow label="출발 모델" value={modelName ?? NO_RECORD} />
       <Separator />
       <InfoRow label="판" value={version} />
       <Separator />
