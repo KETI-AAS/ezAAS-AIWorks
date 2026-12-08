@@ -51,7 +51,7 @@ export async function assembleBundle(model: File, m: Materials, entry: string): 
     ...code,
     { name: `model/${modelFileInBundle(m, model.name)}`, data: model },
     { name: "reference/input.json", data: text(m.inputJson) },
-    { name: "reference/output.json", data: text(m.answerJson) },
+    ...(m.answerJson === null ? [] : [{ name: "reference/output.json", data: text(m.answerJson) }]),
   ])
   return new File([zip], bundleName(model.name), { type: "application/zip" })
 }

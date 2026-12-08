@@ -56,6 +56,10 @@ const PREP_WORDS: Record<string, string> = {
   "prep.agent_lost": "검사를 맡은 실행기가 답하지 않았습니다",
 }
 
+// 기준 답 없이 올려 값은 맞대지 않은 판(엔진 readiness.answer_check · serving_spec.output_contract 의 answer_check · 0237)
+export const ANSWERS_NOT_COMPARED = "answers_not_compared"
+export const READY_UNCOMPARED_WORD = "추론 가능(답 대조 안 함)"
+
 // 엔진의 올리기 판정 상태(등록 줄 · 결과 · 상세가 같이 쓴다) — 엔진 낱말은 화면에 쓰지 않는다
 const READINESS_WORDS: Record<string, string> = {
   ready: "확인됨",

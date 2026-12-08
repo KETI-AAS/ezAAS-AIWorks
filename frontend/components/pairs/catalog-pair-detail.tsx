@@ -68,7 +68,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
   const { pair, detail, aas, io, framework, viewerId } = view
   const readiness = useInferenceReadiness()
   const real = readiness.readinessOf(pair.model.id)
-  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null })
+  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null, answersNotCompared: pair.model.answersNotCompared })
   const model = detail.model
   const dataset = detail.dataset
   // 잰 지표만 보인다. 하나도 없으면 「학습 결과 없음」 한 줄

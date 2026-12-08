@@ -79,10 +79,10 @@ export function useBundleMaterials(c: BundleContext) {
   const judged = useMemo(
     () =>
       judgeMaterials({
-        modelFileName: c.modelFile?.name ?? null, entry, requirements, input, answer,
+        modelFileName: c.modelFile?.name ?? null, entry, requirements, input, answer, answerPicked: !!refAnswer,
         target: c.target, problem: c.problem, classValues: classValues ? classValues.split(";") : [], aasTool: c.aasTool,
       }),
-    [c.modelFile, entry, requirements, input, answer, c.target, c.problem, classValues, c.aasTool],
+    [c.modelFile, entry, requirements, input, answer, refAnswer, c.target, c.problem, classValues, c.aasTool],
   )
   const reset = () => {
     setPath(null)

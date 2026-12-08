@@ -29,6 +29,8 @@ export type Readiness = {
   state: string
   missing: ReadinessMissing[] | null
   conflicts: Record<string, ReadinessConflict> | null
+  /** answers_not_compared 면 기준 답이 없어 값은 맞대지 않았다. 맞댄 판 · 옛 엔진에는 없다. */
+  answer_check?: string | null
 }
 export type PrepareInfo = {
   job_id: number

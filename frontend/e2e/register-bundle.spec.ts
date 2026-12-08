@@ -112,7 +112,10 @@ test("(가짜 응답) 파일을 하나씩: 물음마다 칸 하나이고 점검 
   await expect(nextButton(page)).toBeEnabled()
   await nextButton(page).click()
   await expectOpen(page, "MO")
-  await expect(page.getByTestId("bundle-auto-rows")).toContainText("앞 1줄")
+  // 기준 답은 선택이다 — 비워도 다음으로 갈 수 있고 맞대지 않는다고 한 줄로 알린다
+  await expect(page.getByTestId("bundle-no-answer")).toContainText("값은 맞대지 않습니다")
+  await expect(nextButton(page)).toBeEnabled()
+  await expect(page.getByTestId("step2-skip")).toBeVisible()
   // 기준 답이 두 줄이면 입력도 데이터셋 앞 두 줄이 되고, 고친 칸은 남는다
   await pick(page, "asset-file-ref-answer", "answer.csv", "yield\n0.5\n0.7\n")
   await expect(page.getByTestId("bundle-auto-rows")).toContainText("앞 2줄")
@@ -141,6 +144,35 @@ test("(가짜 응답) 파일을 하나씩: 물음마다 칸 하나이고 점검 
   expect(text).toContain("def load(model_dir: str)")
   expect(text).toContain('[{"yield":0.5},{"yield":0.7}]')
   expect(text).toContain('[{"temp":1.5,"speed":5},{"temp":3,"speed":4}]')
+})
+
+test("(가짜 응답) 기준 답 없이 등록: 넘기면 묶음에 reference/output.json 이 없고 기준 입력은 데이터셋 첫 줄 하나다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  const sent: Buffer[] = []
+  await page.route("**/api/model-registrations", (route) => {
+    sent.push(route.request().postDataBuffer()!)
+    return json(route, 409, { error: { code: "registration.shell_exists", message: "같은 셸 · 판이 이미 등록되어 있다." } })
+  })
+  await toStep2(page)
+  await toModelQuestion(page)
+  await choosePath(page, "files")
+  await pick(page, "asset-file-weights", "pcb.cbm", "CBM-BYTES")
+  await nextButton(page).click()
+  await expectOpen(page, "ME")
+  await page.getByTestId("step2-skip").click()
+  await toReferenceInput(page, "data.csv", "temp,yield,speed\n1.5,0.5,2\n3,0.7,4\n")
+  await nextButton(page).click()
+  await expectOpen(page, "MO")
+  await shot(page, "0237-기준-답-없음-390")
+  await page.getByTestId("step2-skip").click()
+  await expectOpen(page, "D2")
+  await fillStep2(page, { from: "D2", modelFile: "" })
+  await page.getByTestId("register-final").click()
+  await expect(page.getByTestId("reg-error")).toBeVisible()
+  expect(zipNames(sent[0])).toEqual(["entry.py", "meta.json", "model/model.cbm", "reference/input.json", "requirements.txt"])
+  const text = sent[0].toString("utf8")
+  expect(text).toContain('[{"temp":1.5,"speed":2}]')
+  expect(text).toContain('"outputs":null')
 })
 
 test("(가짜 응답) 실행 환경이 없는 도구는 고른 순간 막고, 모르는 파일 꼴은 실행 코드 물음을 넘길 수 없다 · 좁은 화면 넘침 없음", async ({ page }) => {

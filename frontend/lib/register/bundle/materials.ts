@@ -10,6 +10,8 @@ export type MaterialsInput = {
   requirements: Blob | null
   input: ReferenceRead | null
   answer: ReferenceRead | null
+  /** 기준 답 파일을 골랐나(읽는 중이면 answer 는 아직 null — 답 없이 짓지 않게). 안 골라도 등록된다. */
+  answerPicked: boolean
   /** A-3 타깃 열 */
   target: string
   /** A-4 문제 종류(classification · regression) · 분류 값 */
@@ -26,11 +28,13 @@ export type Materials = {
   /** 사람이 준 실행 코드. 우리가 만들면 null. */
   own: { entry: Blob; requirements: Blob | null } | null
   columns: string[]
-  outputs: string[]
+  /** 기준 답의 열 이름. 답이 없으면 null — 실행 코드가 낼 수 있는 답을 다 낸다. */
+  outputs: string[] | null
   classes: (number | string)[] | null
   target: string
   inputJson: string
-  answerJson: string
+  /** 기준 답이 없으면 null — 묶음에 reference/output.json 을 넣지 않는다. */
+  answerJson: string | null
 }
 
 export type Judged = {
@@ -55,7 +59,7 @@ export type Judged = {
   gap: string | null
 }
 
-export const MISSING_MATERIALS = "모델 파일 · 기준 입력 · 기준 답을 모두 골라야 등록할 수 있습니다."
+export const MISSING_MATERIALS = "모델 파일과 기준 입력이 있어야 등록할 수 있습니다."
 export const MISSING_ENTRY = "이 모델 파일은 실행 코드(entry.py)가 있어야 합니다"
 
 export const columnsLineOf = (columns: string[]) => `이 열 ${columns.length}개가 추론 · 학습의 입력 칸이 됩니다: ${columns.join(", ")}`
@@ -112,7 +116,7 @@ export function judgeMaterials(i: MaterialsInput): Judged {
   const answerGap =
     answer.gap ?? rowsGap(input, answer) ?? (noTarget ? `기준 답에 타깃 열 〈${target}〉이 없습니다 — 타깃 열 물음으로` : null)
 
-  const complete = !!plan && plan.kind !== "blocked" && !!i.input?.ok && !!i.answer?.ok
+  const complete = !!plan && plan.kind !== "blocked" && !!i.input?.ok && (!i.answerPicked || !!i.answer?.ok)
   const gap = modelGap ?? entryGap ?? inputGap ?? answerGap ?? (complete ? null : MISSING_MATERIALS)
   const materials: Materials | null =
     gap === null && complete
@@ -120,11 +124,11 @@ export function judgeMaterials(i: MaterialsInput): Judged {
           tool: plan.kind === "generated" ? plan.tool : null,
           own: plan.kind === "own-code" && i.entry ? { entry: i.entry, requirements: i.requirements } : null,
           columns: input.columns,
-          outputs: answer.columns,
+          outputs: i.answer ? answer.columns : null,
           classes: classes ? classes.map((c) => (integer ? Number(c) : c)) : null,
           target,
           inputJson: input.json,
-          answerJson: answer.json,
+          answerJson: i.answer ? answer.json : null,
         }
       : null
   const columnsLine = input.columns.length > 0 ? columnsLineOf(input.columns) : null

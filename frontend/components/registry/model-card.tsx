@@ -25,7 +25,7 @@ export function ModelCard({ model, index = 0, datasetName }: { model: Model; ind
   const readiness = useInferenceReadiness()
   const real = readiness.readinessOf(model.id)
   // 「추론 가능」은 서버가 실제로 준비됐다고 한 모델에만 붙는다.
-  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null })
+  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null, answersNotCompared: model.answersNotCompared })
   const isReady = label.kind === "ready"
   // 진짜(DB) 줄에 값이 없는 칸은 숨긴다. 예시 줄은 9월 모양 그대로(「수치 없음」 · 「—」).
   const fromDb = isCatalogId(model.id)

@@ -1,6 +1,7 @@
 // 등록 결과의 「묶음 검증」 카드(모델 · 데이터셋) 한 장마다의 검사 줄. React 없음.
 // 값은 결과 화면이 이미 받는 것만 옮긴다 — 올리기 검사 잡 · 스캔 판정 · 학습 계약 맞추기 · 엔진 판정(명판) · 데이터셋 등록 응답.
 // 없는 값은 지어내지 않고 「대기 / 판정 아님 / 알 수 없음」 으로 두며, 통과(ok)는 그 값이 실제로 통과를 말할 때만이다.
+import { READY_UNCOMPARED_WORD } from "@/lib/register/code-words"
 import type { ReviewInfo } from "@/lib/de/client"
 import type { Registered, RegResult, TrainContractSynced } from "@/lib/register/client"
 import { noteWord } from "@/lib/register/code-words"
@@ -75,6 +76,7 @@ function plateLine(i: ValidationInput): CheckLine {
   if (!i.finished) return { key: "plate", label, tone: "wait", word: "대기", text: AFTER_JOB }
   const v = i.view
   if (!v || !v.judged) return { key: "plate", label, tone: "wait", word: "판정 아님", text: v?.stateLabel ?? null }
+  if (v.answersNotCompared) return { key: "plate", label, tone: "ok", word: READY_UNCOMPARED_WORD, text: "기준 답이 없어 값은 맞대지 않았습니다" }
   const hit = (v.state ? READY_WORD[v.state] : undefined) ?? { tone: "warn" as Tone, word: v.state ?? "확인 필요" }
   const counts = [v.reasons.length > 0 ? `빠진 것 ${v.reasons.length}` : null, v.conflicts.length > 0 ? `엇갈림 ${v.conflicts.length}` : null].filter(Boolean)
   return { key: "plate", label, tone: hit.tone, word: hit.word, text: counts.length > 0 ? `${v.stateLabel} — ${counts.join(" · ")}` : v.stateLabel }
@@ -104,7 +106,7 @@ export function rollUp(lines: CheckLine[], finished: boolean): { tone: Tone; wor
   if (lines.some((l) => l.tone === "err")) return { tone: "err", word: "검증 실패" }
   if (lines.some((l) => l.tone === "warn")) return { tone: "warn", word: "확인 필요" }
   if (lines.some((l) => l.tone === "run")) return { tone: "run", word: "검증 중" }
-  if (lines.every((l) => l.tone === "ok")) return { tone: "ok", word: "검증 통과" }
+  if (lines.every((l) => l.tone === "ok")) return { tone: "ok", word: lines.some((l) => l.word === READY_UNCOMPARED_WORD) ? READY_UNCOMPARED_WORD : "검증 통과" }
   return { tone: "wait", word: finished ? "일부 결과 없음" : "대기" }
 }
 

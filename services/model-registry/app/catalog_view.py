@@ -189,7 +189,9 @@ def model_item(r: dict) -> dict[str, Any]:
         "dataset": {"ai_dataset_id": r["ai_dataset_id"], "name": r["dataset_name"]} if r["ai_dataset_id"] is not None else None,
         "pair": ({"aas_composition_id": r["aas_composition_id"], "aas_identifier": r["aas_identifier"],
                   "aas_version_label": r["aas_version_label"]} if r["aas_composition_id"] is not None else None),
-        "serving": ({"readiness_state": r["readiness_state"], "modality": r["modality"], "problem_type": r["problem_type"]}
+        "serving": ({"readiness_state": r["readiness_state"], "modality": r["modality"], "problem_type": r["problem_type"],
+                     # 기준 답 없이 올려 답은 맞대지 않은 판만 싣는다(화면은 「확인됨」 이라 말하지 않는다 · 0237)
+                     **({"answer_check": r["answer_check"]} if r.get("answer_check") else {})}
                     if r["readiness_state"] is not None else None),
     }
 

@@ -45,7 +45,7 @@ export const QUESTIONS: readonly Question[] = [
   { id: "D1", group: "dataset", enabled: true },
   // 기준 입력은 데이터셋 파일에서 채우므로 그 파일 물음 뒤에서 묻는다(0237 B-①)
   { id: "MI", group: "dataset", enabled: true, path: "files" },
-  { id: "MO", group: "dataset", enabled: true, path: "files" },
+  { id: "MO", group: "dataset", enabled: true, path: "files", optional: true },
   { id: "D2", group: "dataset", enabled: true },
   { id: "D3", group: "dataset", enabled: false },
   { id: "D4", group: "dataset", enabled: true },

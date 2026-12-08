@@ -195,10 +195,11 @@ export function ReferenceAnswerView({ m }: { m: ModelView }) {
   return (
     <div className="flex flex-col gap-1.5">
       <BundleFile
-        {...textOf("refAnswer")} required testId="asset-file-ref-answer" fieldKey="refAnswer" accept=".csv,.json"
+        {...textOf("refAnswer")} testId="asset-file-ref-answer" fieldKey="refAnswer" accept=".csv,.json"
         file={b.refAnswer} onChange={b.setRefAnswer} problem={b.judged.answerGap} disabled={m.submitting}
       />
-      {b.auto.state === "table" && <p className="text-xs text-foreground" data-testid="bundle-auto-rows">{autoRowsLine(b.auto.rows.length)}</p>}
+      {!b.refAnswer && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-no-answer">{NOTE_TEXT.noAnswer}</p>}
+      {b.auto.state === "table" && b.refAnswer && <p className="text-xs text-foreground" data-testid="bundle-auto-rows">{autoRowsLine(b.auto.rows.length)}</p>}
       {b.auto.state === "table" && b.judged.inputGap && <p className="text-xs text-destructive [overflow-wrap:anywhere]">{b.judged.inputGap}</p>}
       {b.judged.classNote && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-class-note">{b.judged.classNote}</p>}
     </div>

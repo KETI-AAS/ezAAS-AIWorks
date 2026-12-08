@@ -71,7 +71,7 @@ describe("한 번에 한 물음", () => {
     expect(skip("M2")).toBe("M3")
     expect(skip("M1")).toBe("M1")
     expect(skip("D2")).toBe("D2")
-    expect(QUESTIONS.filter((q) => q.optional).map((q) => q.id)).toEqual(["ME", "MR", "M2"])
+    expect(QUESTIONS.filter((q) => q.optional).map((q) => q.id)).toEqual(["ME", "MR", "M2", "MO"])
   })
 
   it("선택 물음은 비어 있어도 다음으로 갈 수 있다", () => {

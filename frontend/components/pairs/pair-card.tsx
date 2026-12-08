@@ -149,7 +149,7 @@ export function PairCard({
   const isFeatured = variant === "featured"
   const readiness = useInferenceReadiness()
   const real = readiness.readinessOf(pair.model.id)
-  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null })
+  const label = readinessLabel({ loaded: readiness.loaded, ready: real.ready, storeStatus: null, answersNotCompared: pair.model.answersNotCompared })
   // 진짜(DB) 짝은 공개 범위 · 내려받기 · 즐겨찾기 칸이 없고 성능 수치가 없을 수 있다 — 없는 칸은 숨긴다
   const fromDb = isCatalogId(pair.id)
   const labelType = pair.dataset.labelType === "—" ? null : taskWord(pair.dataset.labelType)

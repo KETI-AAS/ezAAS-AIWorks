@@ -441,7 +441,8 @@ export function RegisterWorkflow() {
   const ready: Ready = step2Ready({
     bundle: stepsOf({
       judged: bundle.judged, zipPicked: !!bundle.zip, zipSeen: !!bundle.zipSeen, zipProblem,
-      modelPicked: !!modelFile, entryPicked: !!bundle.entry, input: bundle.input, answer: bundle.answer,
+      modelPicked: !!modelFile, entryPicked: !!bundle.entry, input: bundle.input,
+      answerPicked: !!bundle.refAnswer, answer: bundle.answer,
     }),
     model: modelInput, dataset: datasetInput, modelArtifactReady, datasetFileOk: Boolean(datasetFile && datasetFile.size > 0), inference: inferReady,
   }, fields)
@@ -756,6 +757,7 @@ export function RegisterWorkflow() {
                   if (id === "M2") setPyVer("")
                   if (id === "ME") bundle.setEntry(null)
                   if (id === "MR") bundle.setRequirements(null)
+                  if (id === "MO") bundle.setRefAnswer(null)
                 }}
               />
             </div>
