@@ -2,6 +2,7 @@
 # 못 보는 것: 두 다시 등록이 동시에 들어올 때의 잠금(한 연결씩만 돈다) · 화면 글.
 import psycopg
 import pytest
+from psycopg.types.json import Jsonb
 
 from app.db import register_rows
 from app.db_read import find_by_aas, get_registration, list_registrations
@@ -23,14 +24,19 @@ def _register(db_url: str, actor_id: int, *, bundle_char="a", supersede_failed=T
 
 
 def _prep(conn: psycopg.Connection, version_id: int, actor_id: int, status: str) -> None:
-    """엔진 제약을 맞춘 업로드 검사 한 줄(queued · failed · succeeded)."""
-    done = status != "queued"
+    """엔진 제약을 맞춘 업로드 검사 한 줄. status: queued · failed · succeeded · review_pending · review_approved · review_rejected
+    (확인 필요 셋은 error_code prep.needs_review 인 failed 잡 · 결정은 gate_issues.review)."""
+    review = status.removeprefix("review_") if status.startswith("review_") else None
+    state = "failed" if review else status
+    done = state != "queued"
+    issues = None if review in (None, "pending") else Jsonb({"review": {"decision": review}})
+    error = "prep.needs_review" if review else ("prep.output_mismatch" if state == "failed" else None)
     conn.execute(
         "INSERT INTO prep_job (ai_model_version_id, status, claimed_at, finished_at, error_code, scan_verdict,"
-        " target_file_hash, trace_id, global_trace_id, created_by_app_user_id) VALUES (%s,%s,%s,%s,%s,%s,%s,'t','g',%s)",
-        (version_id, status, "now" if done else None, "now" if done else None,
-         "gate.load_test" if status == "failed" else None, "clean" if status == "succeeded" else None,
-         "f" * 64 if status == "succeeded" else None, actor_id),
+        " target_file_hash, gate_issues, trace_id, global_trace_id, created_by_app_user_id)"
+        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'t','g',%s)",
+        (version_id, state, "now" if done else None, "now" if done else None, error,
+         "clean" if state == "succeeded" else None, "f" * 64 if state == "succeeded" else None, issues, actor_id),
     )
 
 
@@ -62,8 +68,14 @@ def test_검사_실패_기록_없는_판은_다시_등록이_대신하고_옛_�
     assert find_by_aas(db_url, AAS, "1.0")["ai_model_version_id"] == new.ai_model_version_id
 
 
-@pytest.mark.parametrize("last", ["succeeded", "queued", None])
-def test_검사_성공_검사_중_검사_없음은_지금처럼_409(db_url, conn, actor_id, last):
+def test_확인_필요를_관리자가_거절한_판도_대신한다(db_url, conn, actor_id):
+    old = _register(db_url, actor_id)
+    _prep(conn, old.ai_model_version_id, actor_id, "review_rejected")
+    assert _register(db_url, actor_id, bundle_char="c").superseded_version_id == old.ai_model_version_id
+
+
+@pytest.mark.parametrize("last", ["succeeded", "queued", None, "review_pending", "review_approved"])
+def test_검사_성공_검사_중_검사_없음_확인_대기_승인은_지금처럼_409(db_url, conn, actor_id, last):
     old = _register(db_url, actor_id)
     if last is not None:
         _prep(conn, old.ai_model_version_id, actor_id, "failed")

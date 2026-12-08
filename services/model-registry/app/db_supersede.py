@@ -14,15 +14,21 @@ WHERE ai.aas_identifier = %s AND ai.version_label = %s
 FOR UPDATE OF ai
 """
 
-# 대신해도 되는 모델의 판 하나: 뒤 판 없음 · 마지막 검사 실패 · 성공 한 번도 없음 · 학습 · 추론 · 서빙 기록 0.
+# 대신해도 되는 모델의 판 하나: 뒤 판 없음 · 마지막 검사 실패 · 성공 한 번도 없음 · 학습 · 추론 · 서빙 기록 0 · 추론 가능 판정(blocked 밖) 없음.
+# 확인 필요(prep.needs_review)도 잡은 failed 로 남는다 — 관리자가 거절했을 때만 대신하고, 결정 전 · 승인은 409(엔진 0165 gate_issues.review).
 # 등록이 스스로 만드는 행(prep_job · 그 사건 · agent_task · job_output_line · dataset_build · serving_spec 류)은 기록으로 치지 않는다.
 _REPLACEABLE = """
 SELECT mv.ai_model_version_id
 FROM model_version mv
 WHERE mv.ai_model_id = %(model)s
   AND (SELECT count(*) FROM model_version x WHERE x.ai_model_id = %(model)s) = 1
-  AND (SELECT p.status FROM prep_job p WHERE p.ai_model_version_id = mv.ai_model_version_id
-       ORDER BY p.prep_job_id DESC LIMIT 1) = 'failed'
+  AND EXISTS (SELECT 1 FROM (SELECT p.status, p.error_code, p.gate_issues FROM prep_job p
+                             WHERE p.ai_model_version_id = mv.ai_model_version_id ORDER BY p.prep_job_id DESC LIMIT 1) last
+              WHERE last.status = 'failed'
+                AND (last.error_code IS DISTINCT FROM 'prep.needs_review'
+                     OR last.gate_issues -> 'review' ->> 'decision' = 'rejected'))
+  AND NOT EXISTS (SELECT 1 FROM serving_spec s WHERE s.ai_model_version_id = mv.ai_model_version_id
+                  AND s.readiness_state <> 'blocked')
   AND NOT EXISTS (SELECT 1 FROM prep_job p WHERE p.ai_model_version_id = mv.ai_model_version_id AND p.status = 'succeeded')
   AND NOT EXISTS (SELECT 1 FROM inference_job j WHERE j.ai_model_version_id = mv.ai_model_version_id
                   OR j.aas_composition_id IN (SELECT c.aas_composition_id FROM aas_composition c WHERE c.ai_model_id = %(model)s))
