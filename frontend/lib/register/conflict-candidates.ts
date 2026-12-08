@@ -23,8 +23,16 @@ export function sameChoice(a: Draft, b: Draft): boolean {
   return a.field === b.field && key(a) === key(b)
 }
 
+/** 이 목록이 사람이 고쳐 저장한 값 그대로인가(출력 이름은 이름만 맞댄다). */
+function isFixed(saved: SavedOverride[], field: "outputs" | "class_labels", list: string[]): boolean {
+  const value = saved.find((o) => o.field === field)?.value
+  if (!Array.isArray(value) || list.length === 0) return false
+  const mine = value.map((v) => (isRecord(v) ? word(v.name) : word(v)))
+  return JSON.stringify(mine) === JSON.stringify(list)
+}
+
 /** 칸 하나의 후보. 같은 값이 여러 곳에서 오면 한 줄에 출처를 모은다. */
-export function candidatesOf(field: FixField, conflicts: unknown, hints?: DatasetHints): Candidate[] {
+export function candidatesOf(field: FixField, conflicts: unknown, hints?: DatasetHints, saved: SavedOverride[] = []): Candidate[] {
   const out: Candidate[] = []
   const of = (key: string): Record<string, unknown> => {
     const c = isRecord(conflicts) ? conflicts[key] : null
@@ -37,7 +45,7 @@ export function candidatesOf(field: FixField, conflicts: unknown, hints?: Datase
   }
 
   if (field === "modality") {
-    for (const [source, v] of [[SOURCE_WORDS.aas, of("modality").aas], [SOURCE_WORDS.registerScreen, of("modality").registry]] as const) {
+    for (const [source, v] of [[SOURCE_WORDS.aas, of("modality").aas], [SOURCE_WORDS.registerRecord, of("modality").registry]] as const) {
       if ((MODALITIES as readonly string[]).includes(word(v))) add(source, { field, value: word(v) }, MODALITY_LABEL[word(v)])
     }
   } else if (field === "ai_framework") {
@@ -50,24 +58,31 @@ export function candidatesOf(field: FixField, conflicts: unknown, hints?: Datase
   } else if (field === "output_target") {
     const c = of("output_target")
     for (const key of names(c.answer_keys)) add(SOURCE_WORDS.modelAnswer, { field, value: key }, key)
-    if (word(c.target)) add(c.source === "annotation" ? SOURCE_WORDS.annotation : SOURCE_WORDS.aas, { field, value: word(c.target) }, word(c.target))
+    // 엔진의 타깃 출처 낱말 셋: annotation(등록 기록) · target_variable(AAS) · override(고친 값). 모르는 낱말은 AAS 라 하지 않는다
+    const from = c.source === "target_variable" || c.source === "aas" ? SOURCE_WORDS.aas : c.source === "override" ? SOURCE_WORDS.fixed : SOURCE_WORDS.registerRecord
+    if (word(c.target)) add(from, { field, value: word(c.target) }, word(c.target))
     if (hints?.target) add(SOURCE_WORDS.datasetRecord, { field, value: hints.target }, hints.target)
   } else if (field === "outputs") {
     const set = (source: string, list: string[]) => {
       if (list.length) add(source, { field, rows: list.map((name) => ({ name, meaning: "" })) }, list.join(", "))
     }
     set(SOURCE_WORDS.modelAnswer, names(of("output_names").answer_keys))
-    set(SOURCE_WORDS.aas, names(of("output_dimensions").aas))
-    set(SOURCE_WORDS.aas, names(of("output_names").declared))
-    set(SOURCE_WORDS.registerScreen, names(of("output_dimensions").registry))
+    const fromAas = names(of("output_dimensions").aas)
+    set(SOURCE_WORDS.aas, fromAas)
+    if (!fromAas.length) {
+      const declared = names(of("output_names").declared)
+      set(isFixed(saved, "outputs", declared) ? SOURCE_WORDS.fixed : SOURCE_WORDS.declared, declared)
+    }
+    set(SOURCE_WORDS.registerRecord, names(of("output_dimensions").registry))
     set(SOURCE_WORDS.datasetRecord, hints?.target ? [hints.target] : [])
   } else {
     const set = (source: string, list: string[]) => {
       if (list.length) add(source, { field, text: list.join("\n") }, list.join(", "))
     }
     set(SOURCE_WORDS.aas, names(of("class_labels").aas))
-    set(SOURCE_WORDS.aas, names(of("output_labels").labels))
-    set(SOURCE_WORDS.registerScreen, names(of("class_labels").registry))
+    const matched = names(of("output_labels").labels)
+    set(isFixed(saved, "class_labels", matched) ? SOURCE_WORDS.fixed : SOURCE_WORDS.declared, matched)
+    set(SOURCE_WORDS.registerRecord, names(of("class_labels").registry))
     set(SOURCE_WORDS.datasetRecord, hints?.labels ?? [])
     set(SOURCE_WORDS.datasetFile, hints?.fileLabels ?? [])
   }
@@ -81,8 +96,9 @@ const short = (list: string[]) => (list.length > SHOWN ? `${list.slice(0, SHOWN)
  * 올린 파일이 이 AAS 의 모델이 아닌 것 같으면 까닭 한 줄, 아니면 null. 두 가지뿐이다:
  * AAS 의 파일 형식과 올린 파일의 확장자가 다르다 · AAS 의 출력 이름이 모델이 낸 키에 하나도 없다.
  * 프레임워크 이름만 다른 것은 여기 넣지 않는다 — 고쳐 저장하면 지나가는 길이다(0197).
+ * 맞댄 출력 이름이 사람이 고쳐 적은 값이면 세지 않는다 — 잘못 고친 칸을 잠그면 되돌릴 길이 없다.
  */
-export function otherModelReason(conflicts: unknown): string | null {
+export function otherModelReason(conflicts: unknown, saved: SavedOverride[] = []): string | null {
   if (!isRecord(conflicts)) return null
   const reasons: string[] = []
   const ext = conflicts.file_extension
@@ -91,7 +107,7 @@ export function otherModelReason(conflicts: unknown): string | null {
   if (isRecord(out)) {
     const declared = names(out.declared)
     const keys = names(out.answer_keys)
-    if (declared.length && keys.length && !declared.some((n) => keys.includes(n))) {
+    if (declared.length && keys.length && !declared.some((n) => keys.includes(n)) && !isFixed(saved, "outputs", declared)) {
       reasons.push(`AAS 의 출력 이름(${short(declared)})이 모델이 낸 키(${short(keys)})에 하나도 없습니다.`)
     }
   }

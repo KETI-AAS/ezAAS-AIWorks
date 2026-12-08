@@ -47,7 +47,7 @@ type Phase = "idle" | "saving" | "preparing" | "failed"
 type Verdict =
   | { kind: "loading" }
   | { kind: "none" }
-  | { kind: "plan"; plan: ConflictPlan; stateLabel: string; ready: boolean; conflicts: unknown; otherModel: string | null }
+  | { kind: "plan"; plan: ConflictPlan; stateLabel: string; ready: boolean; conflicts: unknown }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -89,7 +89,7 @@ export function EngineConflictPanel({
     if (!view.judged) return setVerdict({ kind: "none" })
     const conflicts = r.data.readiness?.conflicts
     const plan = planConflicts(conflicts, conflictText)
-    setVerdict({ kind: "plan", plan, stateLabel: view.stateLabel, ready: view.state === "ready", conflicts, otherModel: otherModelReason(conflicts) })
+    setVerdict({ kind: "plan", plan, stateLabel: view.stateLabel, ready: view.state === "ready", conflicts })
     setDrafts(Object.fromEntries(plan.fix.map((f) => [f.field, f.initial])))
   }, [versionId])
 
@@ -177,7 +177,7 @@ export function EngineConflictPanel({
   if (fixCount === 0 && lockedCount === 0 && saved.length === 0) return null
   const busy = phase === "saving" || phase === "preparing"
   const conflicts = verdict.kind === "plan" ? verdict.conflicts : null
-  const otherModel = verdict.kind === "plan" ? verdict.otherModel : null
+  const otherModel = verdict.kind === "plan" ? otherModelReason(conflicts, saved) : null
 
   const savedList = (
     <ul data-testid="conflict-saved" className="mt-5 flex flex-col gap-2 border-t border-border pt-4">
@@ -259,7 +259,7 @@ export function EngineConflictPanel({
             <FixRow
               key={item.field}
               item={item}
-              candidates={candidatesOf(item.field, conflicts, hints)}
+              candidates={candidatesOf(item.field, conflicts, hints, saved)}
               columns={hints?.columns ?? []}
               locked={otherModel !== null}
               draft={drafts[item.field] ?? item.initial}
