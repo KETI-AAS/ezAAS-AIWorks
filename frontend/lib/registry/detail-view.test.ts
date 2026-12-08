@@ -58,27 +58,27 @@ describe("학습 성능 = 그 과제의 지표만", () => {
   it("회귀는 오차 셋이고 분류 지표가 섞여 있어도 내지 않는다", () => {
     const rows = performanceRows("Regression", { rmse: 0.0421, mae: 0.0312, accuracy: 0.9 })
     expect(rows.map((r) => [r.label, r.text])).toEqual([
-      ["평균 제곱근 오차", "0.0421"], ["평균 절대 오차", "0.0312"], ["결정 계수", NO_METRIC],
+      ["평균 제곱근 오차 (RMSE)", "0.0421"], ["평균 절대 오차 (MAE)", "0.0312"], ["결정 계수 (R²)", NO_METRIC],
     ])
   })
   it("명판의 mape 는 있을 때만 % 로 더한다", () => {
     const rows = performanceRows("Regression", { mape: 1.25 })
-    expect(rows.at(-1)).toMatchObject({ label: "평균 절대 백분율 오차", text: "1.25%" })
+    expect(rows.at(-1)).toMatchObject({ label: "평균 절대 백분율 오차 (MAPE)", text: "1.25%" })
     expect(metricName("mape").better).toBe("낮을수록")
   })
   it("분류는 네 칸 + 있는 구분력 점수, 값은 % 이고 회귀 지표는 내지 않는다", () => {
     const rows = performanceRows("Classification", { accuracy: 0.991, roc_auc: 0.9799, rmse: 1 })
     expect(rows.map((r) => [r.label, r.text])).toEqual([
-      ["정확도", "99.1%"], ["정밀도", NO_METRIC], ["재현율", NO_METRIC], ["균형 점수", NO_METRIC], ["구분력 점수", "98%"],
+      ["정확도 (Accuracy)", "99.1%"], ["정밀도 (Precision)", NO_METRIC], ["재현율 (Recall)", NO_METRIC], ["F1 점수 (F1)", NO_METRIC], ["곡선 아래 면적 (ROC-AUC)", "98%"],
     ])
   })
-  it("지표 이름 · 설명에 영어 지표 이름이 없다", () => {
+  it("지표 이름 · 설명의 영어는 괄호 안 병기뿐이다", () => {
     const all = [...performanceRows("Regression", { mape: 1 }), ...performanceRows("Classification", { roc_auc: 1, f1_macro: 1 })]
-    expect(all.filter((r) => /[A-Za-z]{2,}/.test(`${r.label} ${r.hint}`))).toEqual([])
+    expect(all.filter((r) => /[A-Za-z]{2,}/.test(`${r.label} ${r.hint}`.replace(/\([^)]*\)/g, "")))).toEqual([])
   })
   it("연결된 모델 카드의 대표 지표도 과제를 따른다", () => {
-    expect(headlineOf(toModel(modelItem({ task_type: "regression", metrics: { rmse: 0.5 } })))).toMatchObject({ label: "평균 제곱근 오차", text: "0.5" })
-    expect(headlineOf(toModel(modelItem({ metrics: { accuracy: 0.992 } })))).toMatchObject({ label: "정확도", text: "99.2%" })
+    expect(headlineOf(toModel(modelItem({ task_type: "regression", metrics: { rmse: 0.5 } })))).toMatchObject({ label: "평균 제곱근 오차 (RMSE)", text: "0.5" })
+    expect(headlineOf(toModel(modelItem({ metrics: { accuracy: 0.992 } })))).toMatchObject({ label: "정확도 (Accuracy)", text: "99.2%" })
   })
 })
 

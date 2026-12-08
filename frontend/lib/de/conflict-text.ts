@@ -68,15 +68,15 @@ const SHAPES: readonly Shape[] = [
   // output_target (output_match.py)
   {
     keys: ["target", "source", "answer_keys"],
-    text: (c) => `타깃 이름이 답의 열쇠에 없다 — 타깃: ${val(c.target)}(출처 ${val(c.source)}) · 답의 열쇠: ${val(c.answer_keys)}.`,
+    text: (c) => `타깃 이름이 모델 출력 키에 없다 — 타깃: ${val(c.target)}(출처 ${val(c.source)}) · 모델 출력 키: ${val(c.answer_keys)}.`,
   },
   // output_names (output_match.py) — undescribed 는 타깃을 알 때만 온다
   {
     keys: ["declared", "answer_keys", "absent"],
     optional: ["undescribed"],
     text: (c) =>
-      `명판의 출력 이름과 답의 열쇠가 맞지 않다 — 명판: ${val(c.declared)} · 답의 열쇠: ${val(c.answer_keys)} · ` +
-      `답에 없는 이름: ${val(c.absent)}${"undescribed" in c ? ` · 명판 설명이 없는 열쇠: ${val(c.undescribed)}` : ""}.`,
+      `AAS 의 출력 이름과 모델 출력 키가 맞지 않다 — AAS: ${val(c.declared)} · 모델 출력 키: ${val(c.answer_keys)} · ` +
+      `모델 출력에 없는 이름: ${val(c.absent)}${"undescribed" in c ? ` · AAS 에 설명이 없는 출력 키: ${val(c.undescribed)}` : ""}.`,
   },
   // output_labels (output_match.py)
   {

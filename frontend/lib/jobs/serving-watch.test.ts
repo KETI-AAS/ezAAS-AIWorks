@@ -87,7 +87,7 @@ test("끝나는 길: failed · 판 없음(404) · 시간 넘김은 failed, 꺼�
   const a = setup({ reads: [status("failed", "on", "model.load_failed")] })
   a.w.watch(target)
   await a.w.tick()
-  expect(a.seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 버전 2 · 켜지지 않았습니다(model.load_failed)" })
+  expect(a.seen[1]).toMatchObject({ status: "failed", title: "예지 보전 · 버전 2 · 켜지지 않았습니다" })
 
   const b = setup({ reads: [{ kind: "error", status: 404, code: "model_version.not_found", message: "", retryable: false, deMessage: null }] })
   b.w.watch(target)

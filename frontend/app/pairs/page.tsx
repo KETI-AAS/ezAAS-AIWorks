@@ -9,7 +9,7 @@ import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "AI 짝 — AAS AIWorks",
+  title: "AI 페어 — AAS AIWorks",
   description:
     "AAS 메타데이터로 연결된 데이터셋–모델 페어를 탐색하세요. 하나의 데이터셋과 하나의 모델이 1:1로 연계됩니다.",
 }
@@ -22,7 +22,7 @@ export default async function PairsPage() {
     <>
       <SampleHeading />
       {SHOW_SAMPLE_DATA && <MockBanner>{PAIR_SAMPLE_TEXT}</MockBanner>}
-      {!ok && <CatalogNotice what="짝" code={failed?.kind === "error" ? failed.code : undefined} />}
+      {!ok && <CatalogNotice what="AI 페어" code={failed?.kind === "error" ? failed.code : undefined} />}
       <PairsExplorer catalog={ok ? { pairs: pairs.data, models: models.data, datasets: datasets.data } : undefined} />
       <RegisteredPairs />
     </>

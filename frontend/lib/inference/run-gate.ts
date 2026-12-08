@@ -88,7 +88,7 @@ function disabledReason(a: GateArgs, g: Omit<Gate, "reason">): string | null {
   if (g.plan.kind === "blocked") return g.plan.reason
   if (csvMissing) return csvMissing
   const left = a.tab === "table" && g.plan.kind === "none" ? remainingRequired(a.inputs, a.rows) : 0
-  if (left > 0) return `입력 칸을 모두 채우면 추론할 수 있습니다 — 남은 칸 ${left}`
+  if (left > 0) return `피처를 모두 채우면 추론할 수 있습니다 — 남은 칸 ${left}`
   if (filledOthers.length > 0) return `AI 엔진은 지금 파일 하나만 받아서 ${filledOthers.join(", ")} 값은 보낼 수 없습니다. 비워 주세요.`
   if (v.formatBad) return "고른 파일의 형식이 맞지 않아 실행할 수 없습니다."
   if (v.fileTooLarge !== null && g.chosen) return `고른 파일이 ${formatBytes(g.chosen.size)} 로 큰 추론 상한 ${formatBytes(v.fileTooLarge)} 을 넘어 보낼 수 없습니다.`

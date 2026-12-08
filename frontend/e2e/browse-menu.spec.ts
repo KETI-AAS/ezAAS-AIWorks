@@ -9,7 +9,7 @@ const NOT_READY = "squeezenet-image-classification"
 
 const MENU: [string, string][] = [
   ["홈", "/"],
-  ["AI 짝", "/pairs"],
+  ["AI 페어", "/pairs"],
   ["AI 데이터셋", "/datasets"],
   ["AI 모델", "/models"],
   ["모델 학습", "/training"],
@@ -50,12 +50,12 @@ test("짝 · 데이터셋 · 모델은 따로 된 화면이고, 짝은 위 드�
     await expect(page.getByTestId("browse-tabs")).toHaveCount(0)
     await expect(page.locator("main aside").getByText("필터", { exact: true })).toBeVisible()
   }
-  await nav.getByRole("link", { name: "AI 짝", exact: true }).click()
+  await nav.getByRole("link", { name: "AI 페어", exact: true }).click()
   await expect(page).toHaveURL(/\/pairs$/)
-  await expect(page.getByRole("heading", { level: 1, name: "AI 짝", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "AI 페어", exact: true })).toBeVisible()
   await expect(page.getByTestId("browse-tabs")).toHaveCount(0)
   await expect(page.locator("main aside")).toHaveCount(0)
-  for (const name of ["산업 분야", "데이터 유형", "과제"]) {
+  for (const name of ["산업 분야", "데이터 유형", "태스크"]) {
     await expect(page.getByTestId("pair-filters").getByRole("button", { name, exact: true })).toBeVisible()
   }
 })
@@ -135,9 +135,9 @@ test("좁은 화면(390 px)은 「메뉴 열기」 안에 일곱이 있고, 1024
 test("목록 검색은 화면에 보이는 한글 과제 이름으로 찾아진다", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   for (const [path, box, unit] of [
-    ["/models", "모델 이름, 과제", "모델"],
+    ["/models", "모델 이름, 태스크", "모델"],
     ["/datasets", "데이터셋 이름", "데이터셋"],
-    ["/pairs", "짝을 이름, 과제", "짝"],
+    ["/pairs", "AI 페어를 이름, 태스크", "AI 페어"],
   ] as const) {
     await page.goto(path)
     // 검색이 거르는 것은 전체 목록뿐이다(아래 접힌 「등록한 …」 줄은 그대로) — 전체 목록의 셈 줄로 본다
@@ -147,7 +147,7 @@ test("목록 검색은 화면에 보이는 한글 과제 이름으로 찾아진�
     await page.getByPlaceholder(box).fill("이상 탐지")
     await expect(count, path).not.toHaveText(all)
     await expect(count, path).toHaveText(new RegExp(`^[1-9]\\d*\\s*개의 ${unit}$`))
-    await page.getByPlaceholder(box).fill("없는 과제 이름")
+    await page.getByPlaceholder(box).fill("없는 태스크 이름")
     await expect(count, path).toHaveText(new RegExp(`^0\\s*개의 ${unit}$`))
   }
 })

@@ -15,11 +15,11 @@ test("엇갈림 꼴마다 엔진 값을 그대로 싣고, 모르는 꼴은 원�
     '파일에 적힌 판과 AI 엔진에 설치된 판이 다르다 — 파일: ["1.5.2"] · 설치: 1.9.1 · 채택: 설치된 판.',
   )
   expect(conflictText({ target: "Machine failure", source: "target_variable", answer_keys: ["machine_failure"] })).toBe(
-    '타깃 이름이 답의 열쇠에 없다 — 타깃: Machine failure(출처 target_variable) · 답의 열쇠: ["machine_failure"].',
+    '타깃 이름이 모델 출력 키에 없다 — 타깃: Machine failure(출처 target_variable) · 모델 출력 키: ["machine_failure"].',
   )
   expect(conflictText({ declared: ["failure_flag"], answer_keys: ["machine_failure"], absent: ["failure_flag"], undescribed: [] })).toBe(
-    '명판의 출력 이름과 답의 열쇠가 맞지 않다 — 명판: ["failure_flag"] · 답의 열쇠: ["machine_failure"] · ' +
-      '답에 없는 이름: ["failure_flag"] · 명판 설명이 없는 열쇠: [].',
+    'AAS 의 출력 이름과 모델 출력 키가 맞지 않다 — AAS: ["failure_flag"] · 모델 출력 키: ["machine_failure"] · ' +
+      '모델 출력에 없는 이름: ["failure_flag"] · AAS 에 설명이 없는 출력 키: [].',
   )
   expect(conflictText({ target: "machine_failure", labels: ["0", "1"] })).toBe(
     '분류 답 값이 클래스 목록 밖이다 — 타깃: machine_failure · 클래스: ["0","1"].',

@@ -104,7 +104,7 @@ export function registerView(report: TrainRunReport, jobStatus: string | null): 
   }
   if (verdict !== "passed" && verdict !== "not_set") return off("합격 여부를 알 수 없어 등록하지 않았습니다")
   const draft = registerDraft(report)
-  if (draft === null) return off("이 학습의 문제 종류 · 알고리즘을 모델 이름 · 종류로 옮길 수 없어 등록하지 않았습니다")
+  if (draft === null) return off("이 학습의 문제 유형 · 알고리즘을 모델 이름 · 종류로 옮길 수 없어 등록하지 않았습니다")
   const kind = verdict === "passed" ? "ready" : "not_set"
   return {
     ...BASE,

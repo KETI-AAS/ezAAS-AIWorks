@@ -20,7 +20,7 @@ export const BUTTON_TEXT = {
   edit: "고치기",
   confirmAas: "이 AAS 로 등록합니다",
   review: "입력 내용 검토",
-  backToProblem: "문제 종류로 돌아가기",
+  backToProblem: "문제 유형으로 돌아가기",
 } as const
 
 /** 띠 한 칸의 글: 「AAS 완료」 · 「모델 · 물음 2 / 4」 · 「데이터셋」. */
@@ -44,11 +44,11 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
   },
   A3: {
     title: "표의 타깃 열과 모델이 내놓는 답의 이름은 무엇입니까",
-    help: "타깃 열은 학습 계약의 정답 자리입니다. 출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 하며, 데이터셋 파일과 대조합니다.",
+    help: "타깃 열은 학습 스키마의 정답 자리입니다. 출력 이름은 모델이 내놓는 답의 항목 이름과 같아야 하며, 데이터셋 파일과 대조합니다.",
   },
   A4: {
     title: "분류입니까, 회귀입니까",
-    help: "분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다. AI 엔진이 추론 · 학습에 쓰는 값입니다.",
+    help: "분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다. 지금 AI 엔진의 추론 · 학습이 다루는 것이 이 둘이라 둘 중에서 고릅니다.",
   },
   M1: {
     title: "모델 파일을 어떻게 올립니까",
@@ -84,7 +84,7 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
   },
   M3: {
     title: "이 모델을 무엇이라 부르고, 어떤 일에 씁니까",
-    help: "제목은 모델 목록 · 상세에 보입니다. 태스크는 홈 · 목록 배지가 되고, 추론 칸의 문제 종류와는 따로 정합니다.",
+    help: "제목은 모델 목록 · 상세에 보입니다. 태스크는 홈 · 목록 배지가 되고, 추론 칸의 문제 유형과는 따로 정합니다.",
   },
   M4: {
     title: "모델 소개",
@@ -111,9 +111,9 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
 /** 물음마다 칸 위 짧은 이름(답한 줄의 앞머리). */
 export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
   A1: "고른 AAS",
-  A2: "입력 종류",
+  A2: "입력 모달리티",
   A3: "타깃 열 · 출력 이름",
-  A4: "문제 종류",
+  A4: "문제 유형",
   M1: "올리기 방법",
   MZ: "묶음(zip)",
   MF: "모델 파일",
@@ -165,8 +165,8 @@ export const FIELD_TEXT: Partial<Record<FieldId, FieldText>> = {
   title: { label: FIELD_NAME.title, placeholder: "모델 제목을 입력해 주세요", help: "등록한 모델의 이름입니다 — 모델 목록과 상세에 보입니다." },
   task: {
     label: FIELD_NAME.task,
-    placeholder: "과제 선택",
-    help: "이 모델이 하는 일의 갈래입니다 — 목록 · 찾기에 쓰입니다. 추론 칸의 「문제 종류」 와는 따로 정합니다.",
+    placeholder: "태스크 선택",
+    help: "이 모델이 하는 일의 갈래입니다 — 목록 · 찾기에 쓰입니다. 추론 칸의 「문제 유형」 과는 따로 정합니다.",
   },
   license: {
     label: FIELD_NAME.visibility,
@@ -208,7 +208,7 @@ export const NOTE_TEXT = {
   notInHub: "Hub 자료에 없음",
   notInAas: "AAS 에 적히지 않음",
   noFileType: "AAS 에 파일 형식이 없습니다 — 세부 유형을 골라 주세요",
-  modalityMissing: "AAS 에 입력 종류가 없습니다 — 직접 골라 주세요",
+  modalityMissing: "AAS 에 모달리티가 없습니다 — 직접 골라 주세요",
   targetMissing: "AAS 에 타깃 열이 없습니다 — 직접 적어 주세요",
   outputsMissing: "AAS 에 출력 이름이 없습니다 — 직접 적어 주세요",
   labelsMissing: "AAS 에 라벨이 없습니다 — 모델이 내는 라벨을 적어 주세요",

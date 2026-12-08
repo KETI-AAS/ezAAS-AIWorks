@@ -296,7 +296,7 @@ export function inferencePrefill(modelSm: Submodel | undefined, datasetSm: Submo
   return { modality: modalityPrefill(modelSm), outputTarget: targetPrefill(datasetSm), outputNames: outputNamesPrefill(modelSm), problem: problemPrefill(datasetSm) }
 }
 
-export const INFERENCE_GAP_REASON = "추론에 필요한 칸(입력 종류 · 타깃 열 · 출력 이름 · 문제 종류, 분류면 라벨)을 채워야 등록할 수 있습니다."
+export const INFERENCE_GAP_REASON = "추론에 필요한 칸(모달리티 · 타깃 열 · 출력 이름 · 문제 유형, 분류면 라벨)을 채워야 등록할 수 있습니다."
 export const OUTPUT_NAMES_REASON = "출력 이름은 ; 로 나눈 이름이어야 합니다(콜론 없이 · 이름마다 128자 이하 · 서로 다르게)."
 export const CLASS_VALUES_REASON = "분류 값은 ; 로 나눈 값이어야 합니다(값마다 64자 이하 · 서로 다르게)."
 

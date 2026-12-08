@@ -81,11 +81,11 @@ function accessLevel(license: string): string {
 export const datasetFilterGroups = [
   {
     id: "task",
-    label: "과제",
+    label: "태스크",
     options: [
       "객체 탐지",
       "문자 인식(OCR)",
-      "영역 분할",
+      "세그멘테이션",
       "분류",
       "이상 탐지",
       "예측",
@@ -199,13 +199,13 @@ export function datasetSampleCount(d: Dataset): number {
 export const modelFilterGroups = [
   {
     id: "task",
-    label: "과제",
+    label: "태스크",
     options: [
       "객체 탐지",
       "문자 인식(OCR)",
       "분류",
       "이상 탐지",
-      "영역 분할",
+      "세그멘테이션",
       "예측",
     ],
   },
@@ -331,7 +331,7 @@ export function modelDate(m: Model): string {
 export const pairFilterGroups = [
   { id: "industry", label: "산업 분야", options: industries },
   { id: "dataType", label: "데이터 유형", options: dataTypes },
-  { id: "task", label: "과제", options: taskTypes.map(taskWord) },
+  { id: "task", label: "태스크", options: taskTypes.map(taskWord) },
 ] as const
 
 /** Facet values for an asset pair, keyed by filter group id. */

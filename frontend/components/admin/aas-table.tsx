@@ -126,7 +126,7 @@ export function AasTable({ rows, reads, partial, pending, modelNames, approve, r
   const reprepareRow = (row: AasRow) =>
     act(row, async () => {
       const r = await retryPrepare(row.id)
-      if (!r.ok) return `다시 검증을 시작하지 못했습니다 — ${r.error.message} (${r.error.code})`
+      if (!r.ok) return `다시 검증을 시작하지 못했습니다 — ${r.error.message}`
       upsertJob(reprepareActivity(row.id, r.data.job_id))
       await reread(row.id)
       return null

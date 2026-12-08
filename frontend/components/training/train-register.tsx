@@ -30,7 +30,7 @@ function Registered({ versionId, result, s }: { versionId: number; result: Regis
       {progress && <p className="text-muted-foreground" data-testid="train-register-readiness">{`추론 준비: ${progress}`}</p>}
       {result?.prepare_error && (
         <div className="flex flex-col gap-1" data-testid="train-register-prepare-error">
-          <p className="text-destructive">준비를 시작하지 못했습니다 <span className="text-xs">({result.prepare_error.code})</span>. 등록한 모델 버전은 남아 있습니다.</p>
+          <p className="text-destructive">준비를 시작하지 못했습니다. 등록한 모델 버전은 남아 있습니다.</p>
           <Button className="w-fit" size="sm" variant="outline" disabled={s.retrying} onClick={() => void s.retry()} data-testid="train-register-retry">
             {s.retrying ? "시작하는 중…" : "다시 준비"}
           </Button>
@@ -47,7 +47,7 @@ function Registered({ versionId, result, s }: { versionId: number; result: Regis
 function ErrorText({ error }: { error: RegError }) {
   return (
     <p className="text-destructive" data-testid="train-register-error">
-      {error.message} <code className="text-xs">({error.code})</code>
+      {error.message}
     </p>
   )
 }

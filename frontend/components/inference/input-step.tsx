@@ -73,8 +73,8 @@ function Band({ datasetName, progress }: { datasetName: string | null; progress:
               <span className="break-all">{datasetName}</span>
             </div>
           ) : null}
-          <h2 className="text-xl font-semibold">모델 입력값을 넣어 주세요</h2>
-          <p className="mt-1 text-sm text-muted-foreground">모델이 받는 입력 칸만 보입니다. 필수 칸(*)을 모두 채우면 추론할 수 있습니다.</p>
+          <h2 className="text-xl font-semibold">추론 입력 (Inference input)</h2>
+          <p className="mt-1 text-sm text-muted-foreground">모델이 받는 피처 (Feature)만 보입니다. 필수 피처(*)를 모두 채우면 추론할 수 있습니다.</p>
         </div>
         <ProgressBox progress={progress} />
       </div>

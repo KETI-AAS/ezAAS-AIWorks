@@ -240,7 +240,7 @@ export function InferenceFields({
         label={FIELD_NAME.modality}
         help="모델이 받는 데이터의 모달리티입니다 — 표(정형 · Tabular) · 이미지 (Image) · 소리 (Audio)."
         testId="inference-modality"
-        placeholder="입력 종류 선택"
+        placeholder="모달리티 선택"
         options={MODALITY_OPTIONS}
         value={form.modality}
         origin={originLine({ current: form.modality, unchanged: same.modality, from: modality.from, raw: modality.raw, emptyNote: NOTE_TEXT.modalityMissing })}
@@ -273,7 +273,7 @@ export function InferenceFields({
         label={FIELD_NAME.problem}
         help="분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다. AI 엔진이 추론 · 학습에 쓰는 값이라 「태스크」 와 따로 정합니다."
         testId="inference-problem"
-        placeholder="문제 종류 선택"
+        placeholder="문제 유형 선택"
         options={PROBLEM_OPTIONS}
         value={form.problem}
         origin={originLine({ current: form.problem, unchanged: same.problem, from: problem.from, raw: null, emptyNote: problem.note ? PROBLEM_NOTES[problem.note] : null })}

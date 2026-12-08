@@ -222,7 +222,7 @@ for (const c of [
     expect(err.reason).toBe(c.reason) // 밑 까닭은 응답에 남는다(화면 글에는 쓰지 않는다)
     const shown = page.getByTestId("reg-error")
     await expect(shown).toContainText("Hub 에서 첨부 파일을 받지 못했습니다")
-    await expect(shown).toContainText("registration.hub_attachments_failed")
+    await expect(shown).not.toContainText("registration.hub_attachments_failed")
     await expect(page.getByTestId("registration-result")).toHaveCount(0)
   })
 }

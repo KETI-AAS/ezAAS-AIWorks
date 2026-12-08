@@ -29,7 +29,7 @@ export const UNREAD_CATALOG: AdminCatalog = { models: null, datasets: null, pair
 export type VersionRead = { kind: "ok"; view: ModelVersionStatus } | { kind: "missing" } | { kind: "unreadable" }
 
 export type AasType = "dataset" | "model" | "pair"
-export const TYPE_WORDS: Record<AasType, string> = { dataset: "AI 데이터셋", model: "AI 모델", pair: "AI 짝" }
+export const TYPE_WORDS: Record<AasType, string> = { dataset: "AI 데이터셋", model: "AI 모델", pair: "AI 페어" }
 
 export type AasRow = {
   key: string

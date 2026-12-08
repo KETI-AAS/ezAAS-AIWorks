@@ -42,7 +42,8 @@ test("등록 서비스 답을 화면 줄 · 꺼진 단추 까닭으로 바꾼다
   f.mockReturnValueOnce(json({ error: { code: "registration.store_unavailable", message: "저장소" } }, 503))
   const down = (await loadReferenceRows(7, INPUTS)).unavailable
   expect(down).toContain("예시 입력을 읽지 못했습니다")
-  expect(down).toContain("registration.store_unavailable")
+  expect(down).toContain("등록 서비스 응답 오류")
+  expect(down).not.toContain("registration.store_unavailable")
 
   vi.useFakeTimers()
   f.mockImplementationOnce(

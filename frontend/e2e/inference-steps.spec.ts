@@ -34,13 +34,13 @@ test("(가짜 응답) 걸음 1 → 2 → 3: 걸음 표시가 차례로 바뀌고
   await expect(page.getByTestId("engine-line")).toHaveText("프레임워크 scikit-learn · 알고리즘 RandomForestRegressor")
   // 입력이 다 차기 전에는 실행 단추가 꺼지고 남은 칸을 말한다(v1 그대로). 빈 칸 다섯 → 하나씩 채우면 줄어든다
   await expect(runButton(page)).toBeDisabled()
-  await expect(page.getByTestId("run-disabled-reason")).toHaveText("입력 칸을 모두 채우면 추론할 수 있습니다 — 남은 칸 5")
+  await expect(page.getByTestId("run-disabled-reason")).toHaveText("피처를 모두 채우면 추론할 수 있습니다 — 남은 칸 5")
   await page.getByLabel("1번째 줄 회전수").fill(VALUES[0])
-  await expect(page.getByTestId("run-disabled-reason")).toHaveText("입력 칸을 모두 채우면 추론할 수 있습니다 — 남은 칸 4")
+  await expect(page.getByTestId("run-disabled-reason")).toHaveText("피처를 모두 채우면 추론할 수 있습니다 — 남은 칸 4")
   await fillRow(page, VALUES)
   await expect(page.getByTestId("run-disabled-reason")).toHaveCount(0)
   await expect(runButton(page)).toBeEnabled()
-  await expectNoEnglish(page, "걸음 ①", "모델 입력값을 넣어 주세요")
+  await expectNoEnglish(page, "걸음 ①", "추론 입력")
   for (const w of [1440, 1280, 390]) {
     await page.setViewportSize({ width: w, height: 900 })
     await expectFits(page, w, runButton(page), page.locator("a", { hasText: "이전 단계" }), "걸음 ① 실행")

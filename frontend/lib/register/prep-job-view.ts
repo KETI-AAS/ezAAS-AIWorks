@@ -2,6 +2,7 @@
 // 엔진은 검사가 의심으로 남으면(예: 묶음 안 실행 파일 이름) 거절하지 않고 사람이 보게 한다 — 잡은 failed 로 끝나되 코드가 prep.needs_review 다(0158).
 // 그 코드만 「확인 필요」 · 노랑(주의 토큰)으로 갈라 보이고, 그 밖의 failed 는 「실패」 · 빨강 그대로다.
 import { reviewNotice, suspectLabel, type ReviewNoticeInput, type ReviewPhase } from "@/lib/review/review-text"
+import { prepFailureWord } from "@/lib/register/code-words"
 
 export type PrepTone = "wait" | "run" | "ok" | "err" | "warn"
 
@@ -48,6 +49,6 @@ export function prepJobView(job: PrepJobLike | null | undefined, extra?: Pick<Re
     return { ...PHASE_WORD[notice.phase], needsReview: notice.phase === "pending", phase: notice.phase, detail: notice.text }
   }
   const word = JOB_WORD[job.status] ?? job.status
-  const detail = job.status === "failed" && job.error?.code ? `${job.error.code}${job.error.message ? `: ${job.error.message}` : ""}` : null
+  const detail = job.status === "failed" && job.error?.code ? prepFailureWord(job.error.code) ?? job.error.message ?? null : null
   return { word, tone: JOB_TONE[job.status] ?? "wait", needsReview: false, phase: null, detail }
 }

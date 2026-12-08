@@ -86,7 +86,7 @@ const BY_CODE: Record<string, string> = {
   "training.not_registrable": "이 학습을 모델 버전으로 등록할 수 없습니다. 이유는 문구 끝 괄호의 reason 낱말을 확인해 주세요.",
   "training.below_threshold": "평가 지표가 합격 임계값에 못 미쳐 모델 버전을 만들지 않았습니다. 학습 결과는 남아 있습니다.",
   // 꼴을 빌린 학습(엔진 계약 6장 「학습 계약 · 꼴을 빌린 학습」). 뜻은 계약 오류 표 그대로.
-  "training.model_not_in_pair": "고른 모델 버전이 고른 짝의 모델 것이 아닙니다. 짝과 버전을 다시 골라 주세요.",
+  "training.model_not_in_pair": "고른 모델 버전이 고른 AI 페어의 모델 것이 아닙니다. AI 페어와 버전을 다시 골라 주세요.",
   "training.dataset_not_for_model": "고른 데이터셋은 이 모델 버전으로 만든 것이 아닙니다. 이 버전에 맞는 데이터셋을 골라 주세요.",
   "training.model_not_trainable": "이 모델 버전은 우리 학습 알고리즘으로 학습할 수 없습니다.",
   "training.contract_mismatch": "학습 설정(알고리즘 · 타깃 열 · 문제 유형 · 열 수)이 모델 버전의 학습 스키마와 다릅니다.",

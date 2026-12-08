@@ -47,6 +47,6 @@ export async function loadReferenceRows(versionId: number, inputs: InputField[])
     case "timeout":
       return unavailable(`예시 입력을 읽지 못했습니다(등록 서비스가 ${r.seconds}초 안에 답하지 않았습니다)`)
     case "error":
-      return unavailable(`예시 입력을 읽지 못했습니다(등록 서비스 응답 오류 ${r.code})`)
+      return unavailable("예시 입력을 읽지 못했습니다(등록 서비스 응답 오류)")
   }
 }

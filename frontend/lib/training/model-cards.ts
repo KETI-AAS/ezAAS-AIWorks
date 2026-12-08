@@ -21,7 +21,7 @@ export type TrainModelCard = {
 /** 등록 행에서 쓰는 두 칸(train-model-section 의 ModelChoices.rows 와 같은 꼴). 순수 모듈이 부품 파일을 import 하지 않게 여기 둔다. */
 export type CardChoiceRow = { composition: number; versionId: number }
 
-export const REASON_NO_PAIR = "이 모델은 AAS 와 짝지어지지 않았습니다."
+export const REASON_NO_PAIR = "이 모델은 AAS 와 AI 페어로 묶이지 않았습니다."
 export const REASON_NO_ROW = "학습에 쓸 등록 정보가 없습니다."
 
 export function buildModelCards(catalog: CatalogModel[], rows: readonly CardChoiceRow[] | null): TrainModelCard[] {
@@ -49,14 +49,14 @@ export function firstSentence(text: string): string | null {
   return (match ? match[0] : t).trim()
 }
 
-/** 화면에 보일 문제 종류 이름. 모르는 것은 「기타」. */
+/** 화면에 보일 태스크 이름. 모르는 것은 「기타」. */
 const TASK_LABEL: Record<TaskType, string> = {
   Regression: "회귀",
   Classification: "분류",
-  "Object Detection": "물체 찾기",
-  Segmentation: "영역 나누기",
-  OCR: "글자 읽기",
-  "Anomaly Detection": "이상 찾기",
+  "Object Detection": "객체 탐지",
+  Segmentation: "세그멘테이션",
+  OCR: "문자 인식(OCR)",
+  "Anomaly Detection": "이상 탐지",
   기타: "기타",
 }
 export const taskLabel = (task: TaskType): string => TASK_LABEL[task]

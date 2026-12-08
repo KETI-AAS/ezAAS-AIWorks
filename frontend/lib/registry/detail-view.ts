@@ -10,7 +10,7 @@ export type InputRow = { name: string; dtype: string; required: boolean }
 export type OutputRow = { name: string; meaning: string }
 export type EngineIo = { kind: "ready"; inputs: InputRow[]; outputs: OutputRow[] } | { kind: "not_ready"; line: string }
 
-export const INPUT_NOT_READY = "아직 실제 입력 칸을 알 수 없습니다 — 모델 준비(올리기 검사)가 끝나면 보입니다."
+export const INPUT_NOT_READY = "아직 실제 입력 칸을 알 수 없습니다 — 모델 준비(업로드 검사)가 끝나면 보입니다."
 export const INPUT_UNREACHABLE = "AI 엔진에서 입력 칸을 읽지 못했습니다 — 잠시 뒤 새로고침해 주세요."
 
 const FILE_KIND: Record<string, string> = { image: "이미지 파일", audio: "소리 파일" }

@@ -51,7 +51,7 @@ function Body({ source, value, onChange }: { source: DatasetSource; value: strin
       return (
         <p className="text-sm text-destructive" data-testid="train-dataset-error">
           데이터셋 목록을 불러오지 못했습니다. {source.message}
-          {source.code && <> ({source.code})</>}
+          
         </p>
       )
   }

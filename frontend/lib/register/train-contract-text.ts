@@ -6,7 +6,7 @@ export function trainContractText(r: RegResult<TrainContractSynced>): string {
   if (!r.ok) return `학습에 필요한 입력 · 출력 정보를 맞추지 못했습니다 — ${r.error.code}`
   switch (r.data.status) {
     case "written":
-      return "학습에 필요한 입력 · 출력 정보를 데이터셋 버전에 적었습니다"
+      return "학습에 필요한 입력 · 출력 정보를 데이터셋 등록 버전에 적었습니다"
     case "unchanged":
       return "학습에 필요한 입력 · 출력 정보가 이미 같습니다"
     case "not_judged":

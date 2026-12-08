@@ -6,7 +6,7 @@ import type { CatalogCounts } from "@/lib/registry/catalog-types"
 const TILES = [
   { key: "datasets", label: "AI 데이터셋", icon: Database },
   { key: "models", label: "AI 모델", icon: Cpu },
-  { key: "pairs", label: "연계 짝", icon: Boxes },
+  { key: "pairs", label: "AI 페어", icon: Boxes },
 ] as const
 
 export function HomeStats({ counts }: { counts: CatalogCounts }) {

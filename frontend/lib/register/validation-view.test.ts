@@ -47,7 +47,7 @@ describe("묶음 검증 카드: 모델", () => {
 
   it("잡 시작이 안 받아졌으면 오류 줄 · 카드는 검증 실패", () => {
     const g = model({ jobId: null, prepareError: { code: "prepare.not_started", status: null } })
-    expect(line(g, "job")).toMatchObject({ tone: "err", word: "시작하지 못함", text: "prepare.not_started" })
+    expect(line(g, "job")).toMatchObject({ tone: "err", word: "시작하지 못함", text: null })
     expect(g).toMatchObject({ tone: "err", word: "검증 실패" })
   })
 

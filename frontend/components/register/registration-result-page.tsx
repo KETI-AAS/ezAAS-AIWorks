@@ -33,7 +33,7 @@ export function RegistrationResultPage({ row }: { row: RegistrationRow }) {
     <div className="flex flex-col gap-4">
       {lookup.value === null && (
         <p className="text-sm text-muted-foreground" data-testid="registration-result-engine-note">
-          AI 엔진에서 올리기 검사 상태를 읽지 못했습니다. 등록한 내용만 보입니다.
+          AI 엔진에서 업로드 검사 상태를 읽지 못했습니다. 등록한 내용만 보입니다.
         </p>
       )}
       <RegistrationResult result={registeredFromRow(row, lookup.value)} />

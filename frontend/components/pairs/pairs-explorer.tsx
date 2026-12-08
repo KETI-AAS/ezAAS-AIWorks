@@ -93,9 +93,9 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
       <section className="border-b border-border bg-muted/30 px-4 py-8 md:px-8 md:py-10">
         <div className="mx-auto flex max-w-7xl flex-col gap-5">
           <div className="flex flex-col gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">AI 짝</h1>
+            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">AI 페어</h1>
             <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground text-pretty md:text-base">
-              표준화된 데이터셋–모델 짝을 살펴보세요. 각 짝은 하나의 AI 데이터셋과 하나의 AI 모델을
+              표준화된 데이터셋–모델 페어를 살펴보세요. 각 페어는 하나의 AI 데이터셋과 하나의 AI 모델을
               AAS 메타데이터로 연결하며, 검증된 학습 기록을 함께 제공합니다.
             </p>
           </div>
@@ -105,13 +105,13 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="짝을 이름, 과제, 프레임워크, 태그로 찾아보세요"
+              placeholder="AI 페어를 이름, 태스크, 프레임워크, 태그로 찾아보세요"
               className="h-11 rounded-xl pl-9 text-sm"
             />
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <StatChip label="전체 짝" value={assetPairs.length} />
+            <StatChip label="전체 AI 페어" value={assetPairs.length} />
             <StatChip label="검증 완료" value={validatedCount} />
             {hasSamples && <StatChip label="내려받기 가능" value={downloadableCount} />}
           </div>
@@ -122,7 +122,7 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
         <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 ring-1 ring-foreground/5 md:p-5" data-testid="pair-filters">
           <div className="flex items-center gap-1.5 text-sm font-medium">
             <SlidersHorizontal className="size-4 text-primary" />
-            짝 필터
+            AI 페어 필터
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -147,7 +147,7 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">{filtered.length}</span>개 짝을 찾았습니다
+                  <span className="font-medium text-foreground">{filtered.length}</span>개 AI 페어를 찾았습니다
                 </span>
                 <Button type="button" variant="ghost" size="sm" onClick={reset}>
                   <X data-icon="inline-start" />
@@ -161,7 +161,7 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
         <div className="flex min-w-0 flex-1 flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm text-muted-foreground" data-testid="pair-count">
-              <span className="font-semibold text-foreground">{filtered.length}</span>개의 짝
+              <span className="font-semibold text-foreground">{filtered.length}</span>개의 AI 페어
             </span>
             <div className="flex flex-wrap rounded-lg border border-border bg-card p-1">
               {sorts.map((o) => (
@@ -192,7 +192,7 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
                 <EmptyMedia variant="icon">
                   <Search className="size-5" />
                 </EmptyMedia>
-                <EmptyTitle>조건에 맞는 짝이 없습니다</EmptyTitle>
+                <EmptyTitle>조건에 맞는 AI 페어가 없습니다</EmptyTitle>
                 <EmptyDescription>필터를 조정하거나 검색어를 변경해 보세요.</EmptyDescription>
               </EmptyHeader>
               {hasFilters && (

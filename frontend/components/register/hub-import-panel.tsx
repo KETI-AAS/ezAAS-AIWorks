@@ -55,7 +55,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
     setImportError(null)
     const r = await getHubEnvironment(item.instance_key, withDeleted)
     setBusyKey(null)
-    if (!r.ok) return setImportError({ key: item.instance_key, message: `${r.error.message} (${r.error.code})` })
+    if (!r.ok) return setImportError({ key: item.instance_key, message: r.error.message })
     if (!r.data.environment) {
       return setImportError({ key: item.instance_key, message: "AAS 구조가 너무 커서 가져오지 않았습니다." })
     }
@@ -131,7 +131,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
           <AlertCircle />
           <AlertTitle>AAS 허브 목록을 읽지 못했습니다</AlertTitle>
           <AlertDescription>
-            {list.error.message} ({list.error.code})
+            {list.error.message}
           </AlertDescription>
         </Alert>
       )}

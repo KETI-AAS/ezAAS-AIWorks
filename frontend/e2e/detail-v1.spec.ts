@@ -15,7 +15,7 @@ import { MENU_AI, SERVICE_NAME, stripProperNouns } from "./fixtures/proper-nouns
 // 못 보는 것: 진짜 등록 서비스 · 엔진의 값.
 
 const SHOT_DIR = process.env.E2E_SHOT_DIR?.trim() ?? ""
-const CLASS_WORDS = ["정확도", "정밀도", "재현율", "균형 점수"]
+const CLASS_WORDS = ["정확도", "정밀도", "재현율", "F1 점수"]
 const COLUMNS = ["X1", "RATIO_2", "MIX3", "IN/OUT GAP", "AMBIENT_TEMP"]
 
 async function shot(page: Page, name: string) {
@@ -50,7 +50,7 @@ test("모델 상세: 고친 도구 · 회귀 지표 · 명판 출처 · 입력 �
 test("모델 상세: 분류는 잰 값 그대로이고 출처 줄이 없다", async ({ page }) => {
   await page.goto("/models/reg-55")
   const perf = page.getByTestId("performance")
-  for (const text of ["정확도", "99.1%", "구분력 점수", "98%"]) await expect(perf).toContainText(text)
+  for (const text of ["정확도", "99.1%", "ROC-AUC", "98%"]) await expect(perf).toContainText(text)
   await expect(perf).not.toContainText("평균 제곱근 오차")
   await expect(page.getByTestId("metrics-source")).toHaveCount(0)
   await expect(page.getByTestId("framework-source")).toHaveCount(0)

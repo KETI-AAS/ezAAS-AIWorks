@@ -70,7 +70,7 @@ export function ModelHead({ model, binding, result, serving, loadError, laterLin
               {binding ? <Badge variant="secondary" className="font-mono">버전 번호 {binding.versionId}</Badge> : null}
             </div>
             <h1 className="text-balance text-2xl font-semibold tracking-tight md:text-3xl">{model.name}</h1>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">모델이 받는 입력 칸에 값을 넣어 추론 결과를 확인합니다.</p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">모델이 받는 피처에 값을 넣어 추론 결과를 확인합니다.</p>
             {laterLine ? (
               <p className="mt-1 text-sm text-muted-foreground" data-testid="later-version-line">
                 {laterLine}

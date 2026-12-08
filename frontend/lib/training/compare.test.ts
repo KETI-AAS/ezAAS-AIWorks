@@ -63,8 +63,8 @@ describe("줄 만들기", () => {
   it("회귀 오차는 낮을수록 좋아서 0.03 → 0.025 는 좋아짐, 숫자는 그대로", () => {
     const rows = compareRows(report({ metrics: { rmse: 0.03, r2: 0.5 } }), report({ metrics: { rmse: 0.025, r2: 0.4 } }))
     expect(rows.map((r) => [r.name, r.label, r.better])).toEqual([
-      ["rmse", "평균 제곱근 오차", "좋아짐"],
-      ["r2", "결정 계수", "나빠짐"],
+      ["rmse", "평균 제곱근 오차 (RMSE)", "좋아짐"],
+      ["r2", "결정 계수 (R²)", "나빠짐"],
     ])
     expect(rows[0]).toMatchObject({ before: 0.03, after: 0.025, diff: 0.025 - 0.03 })
   })

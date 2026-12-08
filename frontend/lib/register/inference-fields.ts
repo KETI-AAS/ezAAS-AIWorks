@@ -105,7 +105,7 @@ export function originLine(args: { current: string; unchanged: boolean; from: st
 
 export const PROBLEM_NOTES = {
   ambiguous: "AAS 에 분류 · 회귀가 둘 다 적혀 있어 고르지 못했습니다 — 직접 고르세요",
-  not_found: "AAS 에서 문제 종류를 찾지 못했습니다 — 직접 고르세요",
+  not_found: "AAS 에서 문제 유형을 찾지 못했습니다 — 직접 고르세요",
 } as const
 
 /**

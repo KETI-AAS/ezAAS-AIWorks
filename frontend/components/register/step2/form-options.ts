@@ -1,5 +1,6 @@
 // 등록 2 단계 칸의 형 · 고르기 목록. React 없음(카드 0224). register-workflow 에 있던 것을 그대로 옮겼다.
 import { taskWord } from "@/lib/register/code-words"
+import { TASK_OPTION_NAME } from "@/lib/register/field-names"
 import { taskTypes } from "@/lib/registry-data"
 
 export type DatasetForm = {
@@ -127,8 +128,8 @@ export const modelAssetOptions: ModelAssetOption[] = [
 
 /** 공개 범위는 두 가지뿐이다. */
 export const visibilityOptions = ["공개", "비공개"] as const
-// 태스크 고르기 목록: 저장 · 전송 값은 영어 코드 그대로, 화면에는 한국어 낱말
-export const taskItems = taskTypes.map((t) => ({ value: t as string, label: taskWord(t) }))
+// 태스크 고르기 목록: 저장 · 전송 값은 영어 코드 그대로, 화면에는 「한국어 (English)」
+export const taskItems = taskTypes.map((t) => ({ value: t as string, label: TASK_OPTION_NAME[t] ?? taskWord(t) }))
 
 export const defaultKeywordSuggestions = ["제조", "불량", "예측", "센서", "검사", "공정"]
 

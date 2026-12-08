@@ -171,7 +171,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
         image={getTaskThumbnail(pair.task)}
         imageAlt={`${pair.title} 미리보기`}
         version={pair.version}
-        breadcrumb={{ label: "AI 짝", href: "/pairs" }}
+        breadcrumb={{ label: "AI 페어", href: "/pairs" }}
         tags={pair.tags}
         badges={
           <>
@@ -219,7 +219,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
 
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Sparkles className="size-3.5 text-primary" />
-              예시 설명입니다. 실제 짝의 설명이 아닙니다.
+              예시 설명입니다. 실제 AI 페어의 설명이 아닙니다.
             </p>
           </div>
         </CardHeader>

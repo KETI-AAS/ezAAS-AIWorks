@@ -13,7 +13,7 @@ export type NavItem = {
 
 export const NAV: readonly NavItem[] = [
   { label: "홈", href: "/", icon: Home },
-  { label: "AI 짝", href: "/pairs", icon: Link2 },
+  { label: "AI 페어", href: "/pairs", icon: Link2 },
   { label: "AI 데이터셋", href: "/datasets", icon: Database },
   { label: "AI 모델", href: "/models", icon: Boxes },
   { label: "모델 학습", href: "/training", icon: Brain, badge: "신규" },

@@ -63,10 +63,10 @@ const listQuery = (q: string): string => `?limit=${CATALOG_LIST_LIMIT}${q ? `&q=
 export const listCatalogModels = (q = ""): Promise<CatalogResult<CatalogModel[]>> => readList(`/catalog/models${listQuery(q)}`, parseModel, "모델")
 export const listCatalogDatasets = (q = ""): Promise<CatalogResult<CatalogDataset[]>> => readList(`/catalog/datasets${listQuery(q)}`, parseDataset, "데이터셋")
 export const getCatalogCounts = (): Promise<CatalogResult<CatalogCounts>> => readOne("/catalog/counts", parseCounts, "줄 수")
-export const listCatalogPairs = (): Promise<CatalogResult<CatalogPairLine[]>> => readList("/catalog/pairs?limit=200", parsePairLine, "짝")
+export const listCatalogPairs = (): Promise<CatalogResult<CatalogPairLine[]>> => readList("/catalog/pairs?limit=200", parsePairLine, "AI 페어")
 export const getCatalogModel = (versionId: number): Promise<CatalogResult<CatalogModelDetail>> =>
   readOne(`/catalog/models/${encodeURIComponent(String(versionId))}`, parseModelDetail, "모델")
 export const getCatalogDataset = (id: number): Promise<CatalogResult<CatalogDatasetDetail>> =>
   readOne(`/catalog/datasets/${encodeURIComponent(String(id))}`, parseDatasetDetail, "데이터셋")
 export const getCatalogPair = (id: number): Promise<CatalogResult<CatalogPairDetail>> =>
-  readOne(`/catalog/pairs/${encodeURIComponent(String(id))}`, parsePairDetail, "짝")
+  readOne(`/catalog/pairs/${encodeURIComponent(String(id))}`, parsePairDetail, "AI 페어")

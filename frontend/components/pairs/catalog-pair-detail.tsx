@@ -95,7 +95,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
         image={getTaskThumbnail(pair.task)}
         imageAlt={`${pair.title} 미리보기`}
         version={pair.version}
-        breadcrumb={{ label: "AI 짝", href: "/pairs" }}
+        breadcrumb={{ label: "AI 페어", href: "/pairs" }}
         tags={pair.tags}
         badges={
           <>
@@ -151,7 +151,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
               <div>
                 <InfoRow label="데이터셋" value={datasetName} />
                 <InfoRow label="모델" value={detail.model_name} />
-                <InfoRow label="짝 번호" value={detail.aas_composition_id} />
+                <InfoRow label="AI 페어 번호" value={detail.aas_composition_id} />
                 <InfoRow label="AAS 식별자" value={<span className="break-all font-mono text-xs">{dash(detail.aas_identifier)}</span>} />
                 <InfoRow label="AAS 버전" value={dash(detail.aas_version_label)} />
                 <InfoRow label="만든 날" value={detail.created_at ? detail.created_at.slice(0, 10) : "—"} />
@@ -164,13 +164,13 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
                     entityId={pair.id}
                     entityKind="model"
                     title={pair.title}
-                    versionMeta={[{ version: aas.versionLabel ?? "—", date: "—", author: "—", changes: "짝에 저장된 AAS" }]}
+                    versionMeta={[{ version: aas.versionLabel ?? "—", date: "—", author: "—", changes: "AI 페어에 저장된 AAS" }]}
                     env={aas.env}
                     editable={false}
                   />
                 ) : (
                   <p className="text-sm text-muted-foreground" data-testid="aas-missing">
-                    AAS 없음 — 이 짝에는 저장된 AAS 가 없습니다{detail.environment_omitted === "too_large" ? "(용량이 커서 표시하지 않습니다)" : ""}
+                    AAS 없음 — 이 AI 페어에는 저장된 AAS 가 없습니다{detail.environment_omitted === "too_large" ? "(용량이 커서 표시하지 않습니다)" : ""}
                   </p>
                 )}
               </div>
@@ -318,7 +318,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
             <div className="grid gap-x-8 gap-y-8 md:grid-cols-2 lg:grid-cols-4">
               <ContextBlock icon={Building2} title="적용 환경" />
               <ContextBlock icon={HelpCircle} title="등장 배경" />
-              <ContextBlock icon={Target} title="이 짝의 목적" />
+              <ContextBlock icon={Target} title="이 AI 페어의 목적" />
               <ContextBlock icon={Zap} title="핵심 강점" />
             </div>
             <div className="mt-8 border-t border-border pt-6">

@@ -51,7 +51,7 @@ describe("한글 이름표", () => {
     expect(paramName("lightgbm", "num_leaves").label).toBe("리프 수 (num_leaves)")
     expect(paramName("random_forest", "min_samples_leaf").label).toBe("리프 최소 샘플 수 (min_samples_leaf)")
     expect(ENGINE_METRICS.map((n) => metricName(n).label)).toEqual([
-      "정확도", "균형 점수", "구분력 점수", "분류별 균형 점수 평균", "평균 제곱근 오차", "평균 절대 오차", "결정 계수",
+      "정확도 (Accuracy)", "F1 점수 (F1)", "곡선 아래 면적 (ROC-AUC)", "매크로 F1 (Macro F1)", "평균 제곱근 오차 (RMSE)", "평균 절대 오차 (MAE)", "결정 계수 (R²)",
     ])
     expect(ENGINE_METRICS.map((n) => metricName(n).better)).toEqual([
       "높을수록", "높을수록", "높을수록", "높을수록", "낮을수록", "낮을수록", "높을수록",
@@ -67,7 +67,7 @@ describe("한글 이름표", () => {
     expect(LATIN.test(problemName("graph") + splitMethodName("grouped"))).toBe(false)
   })
 
-  it("모든 이름 · 설명 · 문제 종류 · 나눔 · 단계 이름에 라틴 글자는 설정 이름의 괄호 안 영어 병기(와 L2)뿐이다", () => {
+  it("모든 이름 · 설명 · 문제 종류 · 나눔 · 단계 이름에 라틴 글자는 설정 이름의 괄호 안 영어 병기(와 L2 · F1)뿐이다", () => {
     const texts: string[] = []
     for (const table of Object.values(PARAM_NAME_TABLE)) for (const h of Object.values(table)) texts.push(h.label, h.hint)
     for (const m of Object.values(METRIC_NAME_TABLE)) texts.push(m.label, m.hint, m.better)
@@ -76,8 +76,8 @@ describe("한글 이름표", () => {
     for (const s of ["random", "time_based"]) texts.push(splitMethodName(s))
     texts.push(...TRAINING_STEP_NAMES)
     expect(texts.length).toBeGreaterThan(50)
-    // 괄호 안 영어 병기(사람 12-07)와 규제 이름 L2 만 빼고 본다. 병기 없는 영어는 그대로 걸린다.
-    const bare = (t: string) => t.replace(/\([A-Za-z][A-Za-z0-9_ -]*\)/g, "").replace(/\bL2\b/g, "")
+    // 괄호 안 영어 병기(사람 12-07)와 규제 이름 L2 · 지표 이름 F1 만 빼고 본다. 병기 없는 영어는 그대로 걸린다.
+    const bare = (t: string) => t.replace(/\([A-Za-z][A-Za-z0-9_ ²-]*\)/g, "").replace(/\b(L2|F1)\b/g, "")
     expect(texts.filter((t) => LATIN.test(bare(t)))).toEqual([])
     for (const table of Object.values(PARAM_NAME_TABLE)) for (const h of Object.values(table)) expect(h.label).toMatch(/^[^(]*[가-힣][^(]* \([A-Za-z][A-Za-z0-9_]*\)$/)
     expect(texts.filter((t) => t.trim() === "")).toEqual([])
@@ -87,7 +87,7 @@ describe("한글 이름표", () => {
     expect(["binary_classification", "multiclass_classification", "regression", "clustering"].map(problemName)).toEqual([
       "이진 분류", "다중 분류", "회귀", "군집",
     ])
-    expect(["random", "time_based"].map(splitMethodName)).toEqual(["무작위", "시간 순"])
+    expect(["random", "time_based"].map(splitMethodName)).toEqual(["무작위 (Random)", "시간 순 (Time-based)"])
     expect(TRAINING_STEP_NAMES).toEqual([
       "모델 고르기", "데이터 올리기", "열 뜻 잇기", "데이터 검사", "자동 전처리", "학습 실행", "결과 확인",
     ])

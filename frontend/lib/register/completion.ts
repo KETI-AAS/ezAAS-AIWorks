@@ -63,10 +63,10 @@ export function registerChecklist(i: GateInput, dataset?: DatasetStepInput): Che
     { key: "file", label: "모델 파일(.zip)", done: !!i.fileName && i.fileName.toLowerCase().endsWith(".zip"), where: "model" },
     { key: "title", label: "모델 제목", done: i.title.trim() !== "", where: "model" },
     { key: "task", label: "태스크", done: i.task !== "", where: "model" },
-    { key: "modality", label: "입력 종류", done: f.modality.trim() !== "", where: "model" },
+    { key: "modality", label: "모달리티", done: f.modality.trim() !== "", where: "model" },
     { key: "target", label: "타깃 열", done: f.outputTarget.trim() !== "", where: "model" },
     { key: "names", label: "출력 이름", done: namesOk(f.outputNames), where: "model" },
-    { key: "problem", label: "문제 종류", done: f.problem.trim() !== "", where: "model" },
+    { key: "problem", label: "문제 유형", done: f.problem.trim() !== "", where: "model" },
   ]
   // 분류 값은 분류일 때만 필요하다(회귀면 칸 자체가 없다). 문제 종류를 아직 안 골랐으면 있는 칸으로 센다.
   if (f.problem === "classification" || f.problem.trim() === "") {

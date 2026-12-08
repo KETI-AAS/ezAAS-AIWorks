@@ -77,7 +77,7 @@ for (const width of [1440, 1280, 390] as const) {
     await page.getByRole("tab", { name: /^확인 필요/ }).click()
     await expect(page.getByTestId("attention-note")).toContainText("허용 · 조치 기능은 뒤에 만듭니다")
     const item = page.getByTestId("attention-list").getByRole("listitem").filter({ hasText: "설비 전력 회귀 모델" }).first()
-    await expect(item).toContainText("올리기 검사가 실패했습니다")
+    await expect(item).toContainText("업로드 검사가 실패했습니다")
     await expect(page.getByTestId("attention-list")).not.toContainText("설비 고장 분류 모델")
     await page.screenshot({ path: path.join(SHOT_DIR, `admin-attention-${width}.png`), fullPage: true })
 

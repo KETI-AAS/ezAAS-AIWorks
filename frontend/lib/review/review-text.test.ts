@@ -158,19 +158,19 @@ describe("거절 까닭 · 오류 글", () => {
 
   const fail = (code: string, deMessage: string | null) => ({ status: 409, code, message: "지금 상태에서는 할 수 없습니다.", deMessage })
 
-  it("409 prep.review_refused 는 reason 낱말을 쉬운 말로 + 코드 괄호", () => {
+  it("409 prep.review_refused 는 reason 낱말을 쉬운 말로(코드는 안 보인다)", () => {
     expect(reviewFailText(fail("prep.review_refused", "이 판의 확인 필요 결정을 할 수 없다 (reason=bundle_changed)"))).toBe(
-      "등록 뒤 모델 파일이 바뀌어 승인할 수 없습니다(거절은 할 수 있습니다) (prep.review_refused · bundle_changed)",
+      "등록 뒤 모델 파일이 바뀌어 승인할 수 없습니다(거절은 할 수 있습니다)",
     )
     expect(reviewFailText(fail("prep.review_refused", "x (reason=already_decided)"))).toContain("이미 관리자가 승인하거나 거절한")
     expect(reviewFailText(fail("prep.review_refused", "x (reason=no_held_contract)"))).toContain("계약")
     expect(reviewFailText(fail("prep.review_refused", "x (reason=not_needs_review)"))).toContain("확인 필요 상태가 아닙니다")
-    expect(reviewFailText(fail("prep.review_refused", "낱말 없음"))).toBe("지금은 승인 · 거절할 수 없습니다 (prep.review_refused)")
+    expect(reviewFailText(fail("prep.review_refused", "낱말 없음"))).toBe("지금은 승인 · 거절할 수 없습니다")
   })
 
-  it("승인이 계약을 쓰다 막힌 409 도 코드 괄호와 함께", () => {
-    expect(reviewFailText(fail("prep.spec_frozen", null))).toBe("이 판의 서빙 명세가 얼려 있어 승인할 수 없습니다 (prep.spec_frozen)")
-    expect(reviewFailText({ status: 400, code: "request.invalid", message: "입력이 올바르지 않습니다.", deMessage: null })).toBe("입력이 올바르지 않습니다. (request.invalid)")
+  it("승인이 계약을 쓰다 막힌 409 도 쉬운 말만", () => {
+    expect(reviewFailText(fail("prep.spec_frozen", null))).toBe("이 판의 서빙 명세가 얼려 있어 승인할 수 없습니다")
+    expect(reviewFailText({ status: 400, code: "request.invalid", message: "입력이 올바르지 않습니다.", deMessage: null })).toBe("입력이 올바르지 않습니다.")
   })
 })
 

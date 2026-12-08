@@ -35,7 +35,7 @@ export default async function RegistrationResultRoute({ params }: { params: Prom
           <RegistrationResultPage row={r.item} />
         ) : (
           <p className="text-sm text-destructive" role="alert" data-testid="registration-result-error">
-            {r.kind === "unreachable" ? "등록 서버에 연결하지 못했습니다. 잠시 뒤 다시 열어 주세요." : `${r.message} (${r.code})`}
+            {r.kind === "unreachable" ? "등록 서버에 연결하지 못했습니다. 잠시 뒤 다시 열어 주세요." : r.message}
           </p>
         )}
       </div>

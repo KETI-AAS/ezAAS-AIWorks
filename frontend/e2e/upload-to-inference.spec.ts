@@ -13,7 +13,7 @@ import { fillStep2 } from "./helpers/register-step2"
 //          답 = 묶음의 reference/output.json(묶음을 만든 스크립트가 모델을 엔진 밖에서 직접 돌려 쓴 값) = 엔진 결과 행.
 //          기댓값은 화면 · 등록 서비스를 거치지 않고 시험이 E2E_BUNDLE zip 에서 바로 읽는다.
 //          끝으로 시험 스택의 객체 저장소를 잠깐 멈추고(docker pause) 같은 추론 화면을 다시 연다(카드 0067 고침):
-//          화면은 바로 뜨고 그 칸만 「읽는 중」 → 「기준 입력을 못 읽음(registration.store_unavailable)」 + 꺼진 단추.
+//          화면은 바로 뜨고 그 칸만 「읽는 중」 → 「기준 입력을 못 읽음(등록 서비스 응답 오류)」 + 꺼진 단추.
 // 못 보는 것: 서버2 운영 거울(Hub 줄은 시험이 시험 스택 PG 에 넣은 것 — services/model-registry/tests/e2e_hub_seed.py 로 돌리기 전에 새 셸 id 로 넣는다) · File 요소의 첨부 파일(가져오지 않는다).
 //          사람 PoC 스택(8000 · 3000)에 대고 돌리지 않는다.
 //          저장소가 꺼져 연결이 거절되는 경우(즉시 실패)는 보지 않는다 — 멈춤(응답 없음)이 더 늦는 쪽이다.
@@ -115,7 +115,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
   const v = await rowValue("모델 버전 번호")
   expect(v).toMatch(/^\d+$/)
   versionSeen = v
-  expect((await rowValue("데이터셋 버전")).length).toBeGreaterThan(0)
+  expect((await rowValue("데이터셋 등록 버전")).length).toBeGreaterThan(0)
   expect(await rowValue("데이터셋")).toMatch(/^\d+ · .+/)
   lap("등록")
 
@@ -278,7 +278,8 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
     await expect(page.getByTestId("sample-loading")).toBeVisible()
     const why = page.getByTestId("sample-unavailable")
     await expect(why).toContainText("예시 입력을 읽지 못했습니다", { timeout: PAUSED_REASON_MS })
-    await expect(why).toContainText("registration.store_unavailable")
+    await expect(why).toContainText("등록 서비스 응답 오류")
+    await expect(why).not.toContainText("registration.store_unavailable")
     const reasoned = Date.now() - t
     await expect(page.getByTestId("load-sample")).toBeDisabled()
     test.info().annotations.push({ type: "초", description: `저장소 멈춤: 화면 ${(drawn / 1000).toFixed(1)} · 까닭 ${(reasoned / 1000).toFixed(1)}` })

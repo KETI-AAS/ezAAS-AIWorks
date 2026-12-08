@@ -798,7 +798,7 @@ export function RegisterWorkflow() {
                   <div className="flex flex-col divide-y divide-border/60">
                     <SummaryRow label="제목" value={aasName ? `${aasName} · ${SOURCE_WORDS.aas}` : dsVal("title")} />
                     <SummaryRow label="작성자" value={dsVal("author")} />
-                    <SummaryRow label="데이터셋 버전" value={dsVersion} />
+                    <SummaryRow label="학습 데이터셋 버전 (Dataset version)" value={dsVersion} />
                     <SummaryRow label="데이터 카테고리" value={datasetFileType ? dataCategory : NOTE_TEXT.asYetNothing} />
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
                     <SummaryRow label="데이터 파일" value={datasetFile ? `${datasetFile.name} (${formatBytes(datasetFile.size)} · ${datasetFileShape(datasetFile.name)})` : "—"} />
@@ -849,10 +849,10 @@ export function RegisterWorkflow() {
                       <SummaryRow label={selectedModelAsset.dependencyLabel} value={modelInput.dependencyReference} />
                     )}
                     <SummaryRow label="파이썬 버전" value={aasPython ? `${aasPython} · ${SOURCE_WORDS.aas}` : pyVer || "고르지 않음"} />
-                    <SummaryRow label="입력 종류" value={inferForm.modality ? modalityWord(inferForm.modality) : "—"} />
+                    <SummaryRow label="모달리티 (Modality)" value={inferForm.modality ? modalityWord(inferForm.modality) : "—"} />
                     <SummaryRow label="타깃 열" value={inferForm.outputTarget.trim() || "—"} />
                     <SummaryRow label="출력 이름" value={inference.outputNames.join(" · ") || "—"} />
-                    <SummaryRow label="문제 종류" value={inferForm.problem ? problemWord(inferForm.problem) : "—"} />
+                    <SummaryRow label="문제 유형 (Problem type)" value={inferForm.problem ? problemWord(inferForm.problem) : "—"} />
                     <SummaryRow label="라벨" value={inferForm.problem === "regression" ? "없음(회귀)" : inference.classValues.join(" · ") || "—"} />
                   </div>
                 </div>
@@ -862,7 +862,7 @@ export function RegisterWorkflow() {
             <details className="rounded-xl border border-border bg-muted/40 px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium">등록에 쓰이는 값 · 안 쓰이는 값</summary>
               <p className="mt-2 text-sm text-muted-foreground" data-testid="register-unused-note">
-                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 태스크 · 모델 개요 · 모델 키워드 · 공개 범위(내려받기에만 적용됩니다) · 파이썬 버전 · 입력 종류 · 타깃 열 · 출력 이름 · 문제 종류 · 라벨 · 모델 파일 · 기준 입력 · 기준 답(또는 이미 만든 zip 묶음) · 학습 데이터셋 파일 · 데이터셋 세부 유형 입니다. 데이터셋 태스크는 모델 태스크를 따릅니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 묻고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
+                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 태스크 · 모델 개요 · 모델 키워드 · 공개 범위(내려받기에만 적용됩니다) · 파이썬 버전 · 모달리티 · 타깃 열 · 출력 이름 · 문제 유형 · 라벨 · 모델 파일 · 기준 입력 · 기준 답(또는 이미 만든 zip 묶음) · 학습 데이터셋 파일 · 데이터셋 세부 유형 입니다. 데이터셋 태스크는 모델 태스크를 따릅니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 묻고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
               </p>
             </details>
 
@@ -871,7 +871,7 @@ export function RegisterWorkflow() {
                 <AlertCircle />
                 <AlertTitle>등록하지 못했습니다</AlertTitle>
                 <AlertDescription>
-                  {regError.message} <code>({regError.code})</code>
+                  {regError.message}
                 </AlertDescription>
               </Alert>
             )}

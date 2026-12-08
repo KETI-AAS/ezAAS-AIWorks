@@ -132,7 +132,7 @@ export function createServingWatch(deps: ServingWatchDeps) {
         return
       }
       if (s.state === "failed") {
-        settle(w, "failed", s.error_code ? `켜지지 않았습니다(${s.error_code})` : "켜지지 않았습니다")
+        settle(w, "failed", "켜지지 않았습니다")
         return
       }
       // 꺼져 있고 더 켜질 뜻도 없으면(desired 가 on 이 아님) 켜기는 없던 일이다.

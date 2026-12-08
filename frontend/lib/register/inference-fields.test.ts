@@ -37,7 +37,7 @@ describe("추론 세 칸의 값 · 출처", () => {
   })
 
   it("출처 줄: AAS 가 문제 종류를 못 골랐을 때 까닭 글(비어 있을 때만)", () => {
-    const note = "AAS 에서 문제 종류를 찾지 못했습니다 — 직접 고르세요"
+    const note = "AAS 에서 문제 유형을 찾지 못했습니다 — 직접 고르세요"
     expect(originLine({ current: "", unchanged: false, from: null, raw: null, emptyNote: note })).toBe(note)
     expect(originLine({ current: "regression", unchanged: false, from: null, raw: null, emptyNote: note })).toBe("직접 입력")
   })

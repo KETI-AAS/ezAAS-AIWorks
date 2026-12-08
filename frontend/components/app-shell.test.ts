@@ -17,7 +17,7 @@ describe("AppShell(왼쪽 메뉴)", () => {
   it("왼쪽 메뉴 일곱이 v1 순서 · 주소로 있다", () => {
     const items: [string, string][] = [
       ["홈", "/"],
-      ["AI 짝", "/pairs"],
+      ["AI 페어", "/pairs"],
       ["AI 데이터셋", "/datasets"],
       ["AI 모델", "/models"],
       ["모델 학습", "/training"],

@@ -192,9 +192,9 @@ export async function answerModelTitle(page: Page, title = "e2e 모델", task?: 
   await expectOpen(page, "M3")
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(title)
   if (task) {
-    await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
-    await page.getByRole("option", { name: task, exact: true }).click()
-  } else await pickFirstOption(page, "과제 선택")
+    await page.getByRole("combobox").filter({ hasText: "태스크 선택" }).click()
+    await page.getByRole("option", { name: new RegExp(`^${task} \\(`) }).click() // 보기는 「분류 (Classification)」 꼴
+  } else await pickFirstOption(page, "태스크 선택")
   await next(page)
 }
 
