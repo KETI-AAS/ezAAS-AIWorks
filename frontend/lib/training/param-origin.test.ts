@@ -13,7 +13,7 @@ const CAT = paramFields([
   { name: "border_count", type: "int", default: 254, minimum: 1, maximum: 65535 },
 ])
 const FROM = "AIModelNameplate / AITypeSpecificInformation / Hyperparameter / Hyperparameter"
-const found = (values: Record<string, string>): AasHyperparameters => ({ kind: "found", values, from: FROM })
+const found = (values: Record<string, string>, skipped = 0): AasHyperparameters => ({ kind: "found", values, from: FROM, skipped })
 const field = (name: string) => CAT.find((f) => f.name === name)!
 
 describe("처음 값", () => {
@@ -42,6 +42,7 @@ describe("처음 값", () => {
     expect(p.texts.depth).toBe("4")
     expect(p.texts).not.toHaveProperty("max_bin")
     expect(p.notes).toEqual(["모델 AAS 학습 설정 값 가운데 1개는 이 알고리즘의 칸이 아니어서 쓰지 않았습니다."])
+    expect(prefillParams(CAT, found({ depth: "4" }, 2)).notes).toEqual(["모델 AAS 학습 설정 글 가운데 2조각은 「이름=값」 으로 읽지 못해 쓰지 않았습니다."])
   })
 })
 

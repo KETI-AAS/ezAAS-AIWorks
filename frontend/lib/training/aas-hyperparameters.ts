@@ -8,7 +8,8 @@ import type { Submodel, SubmodelElement } from "@/lib/aas/aas-types"
 export const AAS_HP_PATH = ["AITypeSpecificInformation", "Hyperparameter", "Hyperparameter"] as const
 
 export type AasHyperparameters =
-  | { kind: "found"; values: Record<string, string>; from: string }
+  // skipped = 「이름=값」 꼴이 아니거나 같은 이름이 두 번 나와 읽지 않은 조각 수(그 이름은 값으로 쓰지 않는다)
+  | { kind: "found"; values: Record<string, string>; from: string; skipped: number }
   | { kind: "none"; reason: string }
 
 export const AAS_HP_REASONS = {
@@ -47,21 +48,30 @@ function findLine(sm: Submodel): Hit | undefined {
   return { text, from: [sm.idShort ?? "", a?.idShort, b?.idShort, c.idShort].join(" / ") }
 }
 
-/** 「이름=값, 이름=값; 꼬리」 → { 이름: 값 }. 「;」 뒤는 읽지 않는다. 한 조각이라도 꼴이 틀리면 null(짐작하지 않는다). */
-export function parseHyperparameterLine(text: string): Record<string, string> | null {
+/** 「이름=값, 이름=값; 꼬리」 → 꼴이 맞는 조각만 { 이름: 값 }. 「;」 뒤는 읽지 않는다.
+ *  꼴이 틀린 조각(= 없음 · 빈 이름 · 빈 값)은 건너뛰어 센다. 같은 이름이 두 번이면 어느 값인지 모르므로 그 이름을 통째로 뺀다(짐작하지 않는다).
+ *  읽은 조각이 하나도 없으면 null. */
+export function parseHyperparameterLine(text: string): { values: Record<string, string>; skipped: number } | null {
   const head = text.split(";")[0] ?? ""
   const parts = head.split(",").map((p) => p.trim()).filter((p) => p !== "")
-  if (parts.length === 0) return null
-  const out: Record<string, string> = {}
+  const seen: Record<string, string[]> = {}
+  let skipped = 0
   for (const p of parts) {
     const eq = p.indexOf("=")
-    if (eq <= 0) return null
-    const name = p.slice(0, eq).trim()
-    const value = p.slice(eq + 1).trim()
-    if (name === "" || value === "" || name in out) return null
-    out[name] = value
+    const name = eq > 0 ? p.slice(0, eq).trim() : ""
+    const value = eq > 0 ? p.slice(eq + 1).trim() : ""
+    if (name === "" || value === "") {
+      skipped += 1
+      continue
+    }
+    ;(seen[name] ??= []).push(value)
   }
-  return out
+  const values: Record<string, string> = {}
+  for (const [name, list] of Object.entries(seen)) {
+    if (list.length === 1) values[name] = list[0]
+    else skipped += list.length
+  }
+  return Object.keys(values).length === 0 ? null : { values, skipped }
 }
 
 /** env = 등록 서비스가 준 그 모델 버전의 AAS(environment). omitted = 서비스가 AAS 를 뺀 까닭(있으면). */
@@ -74,9 +84,9 @@ export function readAasHyperparameters(env: unknown, omitted?: string | null): A
     const hit = plates.map(findLine).find((h) => h !== undefined)
     if (!hit) return { kind: "none", reason: AAS_HP_REASONS.noElement }
     if (isPlaceholder(hit.text)) return { kind: "none", reason: AAS_HP_REASONS.empty }
-    const values = parseHyperparameterLine(hit.text)
-    if (values === null) return { kind: "none", reason: AAS_HP_REASONS.unreadable }
-    return { kind: "found", values, from: hit.from }
+    const parsed = parseHyperparameterLine(hit.text)
+    if (parsed === null) return { kind: "none", reason: AAS_HP_REASONS.unreadable }
+    return { kind: "found", values: parsed.values, from: hit.from, skipped: parsed.skipped }
   } catch {
     return { kind: "none", reason: AAS_HP_REASONS.unreadable }
   }

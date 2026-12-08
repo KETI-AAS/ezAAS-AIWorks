@@ -36,6 +36,7 @@ export function prefillParams(fields: ParamField[], aas: AasHyperparameters | nu
     const known = new Set(fields.map((f) => f.name))
     const extra = Object.keys(found.values).filter((n) => !known.has(n))
     if (extra.length > 0) notes.push(`모델 AAS 학습 설정 값 가운데 ${extra.length}개는 이 알고리즘의 칸이 아니어서 쓰지 않았습니다.`)
+    if (found.skipped > 0) notes.push(`모델 AAS 학습 설정 글 가운데 ${found.skipped}조각은 「이름=값」 으로 읽지 못해 쓰지 않았습니다.`)
   }
   return { texts, origins, notes }
 }

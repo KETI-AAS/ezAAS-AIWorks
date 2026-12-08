@@ -17,7 +17,8 @@ function parse(body: unknown, versionId: number): AasHyperparameters | null {
   if (b.kind === "none" && typeof b.reason === "string") return { kind: "none", reason: b.reason }
   if (b.kind !== "found" || typeof b.from !== "string" || typeof b.values !== "object" || b.values === null) return null
   const values = Object.fromEntries(Object.entries(b.values as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string"))
-  return { kind: "found", values, from: b.from }
+  const skipped = typeof b.skipped === "number" && Number.isInteger(b.skipped) && b.skipped >= 0 ? b.skipped : 0
+  return { kind: "found", values, from: b.from, skipped }
 }
 
 // 판 번호가 바뀌면 다시 읽는다. 늦게 온 앞 판의 응답 · 다른 판 번호의 응답은 버린다(useTrainContract 와 같다).

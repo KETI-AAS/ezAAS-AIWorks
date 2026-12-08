@@ -39,6 +39,7 @@ test("그 판 AAS 의 학습 설정 줄만 돌려주고 AAS 전체는 보내지 
     kind: "found",
     values: { depth: "4", iterations: "300" },
     from: "AIModelNameplate / AITypeSpecificInformation / Hyperparameter / Hyperparameter",
+    skipped: 0,
   })
 })
 

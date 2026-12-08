@@ -23,12 +23,13 @@ describe("모델 AAS 학습 설정 읽기", () => {
       kind: "found",
       values: { iterations: "300", depth: "4", learning_rate: "0.08", l2_leaf_reg: "5" },
       from: "AIModelNameplateForManufacturing / AITypeSpecificInformation / Hyperparameter / Hyperparameter",
+      skipped: 0,
     })
   })
 
   it("엔진이 만든 명판의 「; random_seed=…; split=…」 꼬리는 읽지 않는다", () => {
     const r = readAasHyperparameters(env(plate("AIModelNameplate", "depth=6, iterations=500; random_seed=42; split=random")))
-    expect(r).toEqual({ kind: "found", values: { depth: "6", iterations: "500" }, from: "AIModelNameplate / AITypeSpecificInformation / Hyperparameter / Hyperparameter" })
+    expect(r).toEqual({ kind: "found", values: { depth: "6", iterations: "500" }, from: "AIModelNameplate / AITypeSpecificInformation / Hyperparameter / Hyperparameter", skipped: 0 })
   })
 
   it("칸이 없거나 비었거나 꼴이 틀리면 까닭을 주고 값을 지어내지 않는다", () => {
@@ -37,13 +38,16 @@ describe("모델 AAS 학습 설정 읽기", () => {
     expect(readAasHyperparameters(env({ modelType: "Submodel", idShort: "Nameplate", submodelElements: [] }))).toEqual({ kind: "none", reason: AAS_HP_REASONS.noNameplate })
     expect(readAasHyperparameters(env(plate("AIModelNameplate", null)))).toEqual({ kind: "none", reason: AAS_HP_REASONS.noElement })
     expect(readAasHyperparameters(env(plate("AIModelNameplate", "Null")))).toEqual({ kind: "none", reason: AAS_HP_REASONS.empty })
-    expect(readAasHyperparameters(env(plate("AIModelNameplate", "depth 6, iterations=500")))).toEqual({ kind: "none", reason: AAS_HP_REASONS.unreadable })
+    expect(readAasHyperparameters(env(plate("AIModelNameplate", "depth 6, iterations")))).toEqual({ kind: "none", reason: AAS_HP_REASONS.unreadable })
   })
 
-  it("한 조각이라도 틀리면(빈 값 · 같은 이름 두 번) 줄 전체를 읽지 않는다", () => {
-    expect(parseHyperparameterLine("depth=, iterations=500")).toBeNull()
+  it("꼴이 맞는 조각만 읽고 틀린 조각은 세어 둔다 — 같은 이름 두 번은 그 이름을 통째로 뺀다", () => {
+    expect(parseHyperparameterLine(" depth = 4 ,iterations=500 ")).toEqual({ values: { depth: "4", iterations: "500" }, skipped: 0 })
+    // 값 안의 쉼표(목록 값)는 조각을 깨지만 다른 칸은 그대로 읽힌다
+    expect(parseHyperparameterLine("depth=4, class_weights=[1, 2], iterations=500")).toEqual({ values: { depth: "4", class_weights: "[1", iterations: "500" }, skipped: 1 })
+    expect(parseHyperparameterLine("depth=, iterations=500")).toEqual({ values: { iterations: "500" }, skipped: 1 })
+    expect(parseHyperparameterLine("depth=4, depth=5, iterations=500")).toEqual({ values: { iterations: "500" }, skipped: 2 })
     expect(parseHyperparameterLine("depth=4, depth=5")).toBeNull()
     expect(parseHyperparameterLine("; random_seed=1")).toBeNull()
-    expect(parseHyperparameterLine(" depth = 4 ,iterations=500 ")).toEqual({ depth: "4", iterations: "500" })
   })
 })

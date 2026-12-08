@@ -24,7 +24,7 @@ const PARAMS = [
 const FROM = "AIModelNameplate / AITypeSpecificInformation / Hyperparameter / Hyperparameter"
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) })
 
-type Aas = { kind: "found"; values: Record<string, string>; from: string } | { kind: "none"; reason: string }
+type Aas = { kind: "found"; values: Record<string, string>; from: string; skipped: number } | { kind: "none"; reason: string }
 
 async function mock(page: Page, aas: Aas, posted: { body: Record<string, unknown> | null }) {
   await page.route(/\/api\/aas-hyperparameters\/\d+$/, (r) => r.fulfill(json({ ai_model_version_id: VERSION, ...aas })))
@@ -89,7 +89,7 @@ const source = (page: Page, name: string) => page.getByTestId(`train-param-sourc
 
 test("AAS 에 학습 설정 넷이 있으면 처음 값 넷이 AAS 값이고 칸마다 「AAS 에서」 — 그대로 넣으면 출처 aas, 고치면 user (가짜 응답)", async ({ page }) => {
   const posted: { body: Record<string, unknown> | null } = { body: null }
-  await mock(page, { kind: "found", values: { iterations: "300", depth: "4", learning_rate: "0.08", l2_leaf_reg: "5" }, from: FROM }, posted)
+  await mock(page, { kind: "found", values: { iterations: "300", depth: "4", learning_rate: "0.08", l2_leaf_reg: "5" }, from: FROM, skipped: 0 }, posted)
   await openParams(page)
   await page.getByTestId("train-advanced").locator("summary").click()
   const want = { iterations: "300", depth: "4", learning_rate: "0.08", l2_leaf_reg: "5" }
@@ -118,7 +118,7 @@ test("AAS 에 학습 설정 넷이 있으면 처음 값 넷이 AAS 값이고 칸
 })
 
 test("AAS 값이 엔진 범위 밖이면 엔진 기본값으로 돌리지 않고 열자마자 그 칸 오류 — 세부 설정이 펼쳐져 있다 (가짜 응답)", async ({ page }) => {
-  await mock(page, { kind: "found", values: { iterations: "300", depth: "40" }, from: FROM }, { body: null })
+  await mock(page, { kind: "found", values: { iterations: "300", depth: "40" }, from: FROM, skipped: 0 }, { body: null })
   await openParams(page)
   await expect(page.getByTestId("train-advanced")).toHaveAttribute("open", "")
   await expect(page.getByTestId("train-param-depth")).toHaveValue("40")
