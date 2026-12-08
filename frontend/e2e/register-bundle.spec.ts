@@ -177,11 +177,11 @@ test("(가짜 응답) 기준 답 없이 등록: 넘기면 묶음에 reference/ou
 
 test("(가짜 응답) 앞 답과 파일 열이 다르면 뒤 물음에서 알린다: 기준 답 열 ↔ 출력 이름(한 번 눌러 바꿈) · 데이터셋 파일 열 ↔ 타깃 열 (0256 감사 6 · 7 · 14)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
-  // 데이터셋 파일 요약: 타깃 열 yield 가 없는 열 둘
+  await toStep2(page)
+  // 데이터셋 파일 요약: 타깃 열 yield 가 없는 열 둘(toStep2 의 가짜 요약보다 뒤에 걸어야 이긴다)
   await page.route("**/api/dataset-uploads", (route) =>
     json(route, 200, { summary: { format: "csv", size_bytes: 30, status: "read", rows: 2, columns: 2, column_names: ["temp", "speed"], column_types: ["number", "number"] } }),
   )
-  await toStep2(page)
   await toModelQuestion(page) // 타깃 yield · 출력 이름 yield
   await choosePath(page, "files")
   await pick(page, "asset-file-weights", "pcb.cbm", "CBM-BYTES")

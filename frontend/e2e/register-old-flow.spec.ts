@@ -302,14 +302,21 @@ test("(가짜 응답) 옛 흐름: 데이터셋 파일은 필수라 고르기 전
   await expect(nextButton(page)).toBeEnabled()
 })
 
-test("(가짜 응답) 옛 흐름: .zip 을 못 받는 유형(가중치)은 등록 단추가 꺼지고 까닭을 말한다", async ({ page }) => {
+test("(가짜 응답) 옛 흐름: .zip 을 못 받는 유형(가중치)은 고를 수 없다 — 3 단계에서야 막히던 것을 고르는 자리에서 막는다(0256 감사 15 · 등록 문의 까닭 글은 old-flow.test 가 본다)", async ({ page }) => {
   await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await fillSteps(page, { assetLabel: "가중치", modelFile: { name: "model.pt", mimeType: "application/octet-stream" } })
-
-  await expect(page.getByTestId("register-final")).toBeDisabled()
-  await expect(page.getByTestId("register-final-reason")).toContainText("가중치")
-  await expect(page.getByTestId("register-final-reason")).toContainText(".zip")
+  await answerA1(page)
+  await answerInference(page)
+  await expectOpen(page, "M1")
+  await page.getByTestId("asset-type-details").locator("summary").click()
+  const select = page.getByTestId("asset-type-details").getByRole("combobox")
+  await select.click()
+  const weights = page.getByRole("option", { name: /가중치/ })
+  await expect(weights).toHaveAttribute("aria-disabled", "true")
+  await expect(weights).toContainText("아직 등록 못 함")
+  await weights.click({ force: true })
+  await page.keyboard.press("Escape")
+  await expect(select).toContainText("모델 패키지") // 눌러도 바뀌지 않는다
 })
 
 test("(가짜 응답) 옛 흐름: 추론 칸이 비어 있으면 그 물음에서 다음이 꺼지고 까닭이 보인다(3 단계까지 못 간다)", async ({ page }) => {

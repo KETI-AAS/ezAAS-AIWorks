@@ -107,7 +107,7 @@ test("2 단계의 제목 · 공개 범위 · 개요 칸 곁에 뜻 한 줄이 �
   await page.getByRole("button", { name: "이전", exact: true }).click()
   await expect(page.getByText("비공개면 파일은 등록한 사람만 내려받습니다")).toBeVisible()
   await page.getByRole("button", { name: "이전", exact: true }).click()
-  for (const line of ["이 제목이 새 데이터셋의 이름이 됩니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
+  for (const line of ["이 이름이 새 데이터셋의 이름이 됩니다", "어디에 쓰는지 적는 칸입니다"]) await expect(page.getByText(line)).toBeVisible()
   await reopen(page, "M4")
   await expect(page.getByText("모델 상세에 그대로 보입니다").first()).toBeVisible()
   await expect(page.locator('[data-reg-field="license"]')).toHaveCount(0) // 공개 범위는 맨 끝에 한 번만
