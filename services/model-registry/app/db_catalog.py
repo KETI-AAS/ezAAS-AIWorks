@@ -122,13 +122,14 @@ JOIN dataset_version dv ON dv.aid_version_id::text = mv.details -> '_registry' -
 WHERE dv.aid_id = %s AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_card') = 'object'
 ORDER BY mv.ai_model_version_id LIMIT 1
 """
-# 대표 판에 묶인 등록(지우지 않은 모델의 가장 새 판) — 그 판의 주석 파일 받기 주소에 쓴다(0258)
+# 대표 판에 묶인 등록(지우지 않은 모델의 가장 이른 판) — 그 판의 주석 파일 받기 주소에 쓴다(0258).
+# 이른 판인 까닭: 데이터셋 상세의 공개 범위(_DATASET_CARD)도 가장 이른 등록의 것이라, 받기의 공개 범위 확인과 화면이 같은 등록을 본다.
 _BOUND_VERSION = """
 SELECT mv.ai_model_version_id
 FROM model_version mv
 JOIN ai_model m ON m.ai_model_id = mv.ai_model_id AND m.deleted_at IS NULL
 WHERE mv.details -> '_registry' ->> 'dataset_version_id' = %s
-ORDER BY mv.ai_model_version_id DESC LIMIT 1
+ORDER BY mv.ai_model_version_id LIMIT 1
 """
 _PAIR = _PAIRS_OF + " WHERE c.aas_composition_id = %s"
 # 찾기: 이름 또는 태그 한 칸에 그 글이 들어 있으면(대소문자 안 가림). LIKE 가 아니라 position 이라 % · _ 는 글자 그대로다.

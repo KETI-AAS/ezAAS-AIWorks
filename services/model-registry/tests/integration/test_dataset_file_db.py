@@ -177,10 +177,13 @@ def test_주석_파일_받기_자리와_데이터셋_상세의_묶인_등록_판
     assert got["annotation"] == note and got["first_details"] is not None
     again = _register(db_url, actor_id, version_label="2.0", dataset=ds)  # 같은 데이터셋 판을 다시 씀
     assert again.aid_version_id == first.aid_version_id
-    assert get_dataset(db_url, first.ai_dataset_id)["bound_version_id"] == again.ai_model_version_id  # 가장 새 등록
+    assert get_dataset(db_url, first.ai_dataset_id)["bound_version_id"] == first.ai_model_version_id  # 가장 이른 등록(공개 범위와 같은 등록)
     plain = _register(db_url, actor_id, aas_identifier="urn:test:aas:2", version_label="3.0", bundle_key="m/b2.zip",
                       aasx_key="m/m2.aasx", dataset=_dataset("d" * 64, product="urn:test:dataset:2"))
     assert read_download_target(db_url, plain.ai_model_version_id, "annotation")["annotation"] == {"file": "a.csv"}
     assert read_download_target(db_url, 99999, "annotation") is None
-    conn.execute("UPDATE ai_model SET deleted_at = now() WHERE ai_model_id = %s", (again.ai_model_id,))
-    assert read_download_target(db_url, again.ai_model_version_id, "annotation") is None  # 지운 모델은 없는 것으로
+    conn.execute("UPDATE ai_model SET deleted_at = now() WHERE ai_model_id = %s", (first.ai_model_id,))
+    assert read_download_target(db_url, first.ai_model_version_id, "annotation") is None  # 지운 모델은 없는 것으로
+    # 지운 모델의 판은 건너뛴다 — 두 등록이 같은 모델의 판이면 묶인 등록이 남지 않는다
+    expected = None if again.ai_model_id == first.ai_model_id else again.ai_model_version_id
+    assert get_dataset(db_url, first.ai_dataset_id)["bound_version_id"] == expected
