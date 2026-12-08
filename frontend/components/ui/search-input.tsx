@@ -27,13 +27,26 @@ export function SearchInput({ value, onSearch, onEnter, normalize = trim, wrappe
   const send = useRef(onSearch)
   const [live] = useState(() => createLiveSearch({ initial: value, normalize, send: (q) => send.current(q) }))
 
+  const input = useRef<HTMLInputElement>(null)
+  const seen = useRef(value)
+
   useEffect(() => {
     send.current = onSearch
   })
+  // 바깥 값이 실제로 바뀐 때만 받는다. 처음 붙을 때 받으면 방금 친 글을 덮고 보내려던 것을 버린다.
   useEffect(() => {
+    if (seen.current === value) return
+    seen.current = value
     const next = live.receive(value)
     if (next !== null) setText(next)
   }, [live, value])
+  // 화면 스크립트가 붙기 전에 친 글(칸에는 있는데 아직 모르는 글)은 이어받아 찾는다.
+  useEffect(() => {
+    const typed = input.current?.value
+    if (typed === undefined || typed === seen.current) return
+    setText(typed)
+    live.change(typed, false)
+  }, [live])
   useEffect(() => live.cancel, [live])
 
   return (
@@ -41,6 +54,7 @@ export function SearchInput({ value, onSearch, onEnter, normalize = trim, wrappe
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         {...props}
+        ref={input}
         value={text}
         className={cn("pl-9", className)}
         onChange={(e) => {
