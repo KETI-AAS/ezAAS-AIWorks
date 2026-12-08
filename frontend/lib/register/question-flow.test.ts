@@ -67,14 +67,15 @@ describe("한 번에 한 물음", () => {
     expect(back("A1")).toBe("A1")
   })
 
-  it("넘기기는 선택 물음(파이썬 판)에서만 된다", () => {
-    expect(skip("M2")).toBe("M3")
+  it("넘기기는 선택 물음에서만 된다 — 파이썬 판은 엔진이 실행 이미지를 고르는 데 쓰므로 넘길 수 없다", () => {
+    expect(skip("M2")).toBe("M2")
     expect(skip("M1")).toBe("M1")
     expect(skip("D2")).toBe("D2")
-    expect(QUESTIONS.filter((q) => q.optional).map((q) => q.id)).toEqual(["ME", "MR", "M2", "MO"])
+    expect(QUESTIONS.filter((q) => q.optional).map((q) => q.id)).toEqual(["ME", "MR", "MO"])
   })
 
-  it("선택 물음은 비어 있어도 다음으로 갈 수 있다", () => {
+  it("파이썬 판은 채워져야 다음으로 간다(선택 물음이 아니다)", () => {
+    expect(canNext("M2", none)).toBe(false)
     expect(canNext("M2", ready(["M2"]))).toBe(true)
   })
 

@@ -59,8 +59,8 @@ test("실제 엔진: 옛 등록 세 단계로 Hub 목록의 줄 + 묶음을 올�
   await page.getByRole("button", { name: "다음", exact: true }).click()
 
   // 2 단계: 물음대로 채운다(AAS → 모델 → 데이터셋 · e2e/helpers/register-step2.ts). 진짜 허브 자료가 미리 채운 칸은 두고 빈 칸만 시험 묶음의 답 열쇠로 채운다(0136).
-  // 진짜 길이 받는 작업 종류 — 묶음의 모델에 맞는 Classification
-  await fillStep2(page, { modelFile: bundle, modelTitle: modelName, modelTask: "분류", python: "3.12", inference: "ifEmpty" })
+  // 진짜 길이 받는 작업 종류 — 태스크는 묻지 않고 문제 유형 · 라벨 수에서 나온다(이진 · 다중 분류 · 회귀)
+  await fillStep2(page, { modelFile: bundle, modelTitle: modelName, python: "3.12", inference: "ifEmpty" })
 
   // 3 단계: 등록 → 결과 → 올리기 검사 ready · real
   await expect(page.getByTestId("register-final")).toBeEnabled()

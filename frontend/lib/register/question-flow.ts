@@ -39,7 +39,7 @@ export const QUESTIONS: readonly Question[] = [
   { id: "MF", group: "model", enabled: true, path: "files" },
   { id: "ME", group: "model", enabled: true, path: "files", optional: true },
   { id: "MR", group: "model", enabled: true, path: "files", optional: true, needsEntry: true },
-  { id: "M2", group: "model", enabled: true, optional: true },
+  { id: "M2", group: "model", enabled: true },
   { id: "M3", group: "model", enabled: true },
   { id: "M4", group: "model", enabled: true },
   { id: "D1", group: "dataset", enabled: true },

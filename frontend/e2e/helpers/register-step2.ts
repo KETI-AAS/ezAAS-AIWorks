@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test"
 import { storeZip } from "../../lib/register/bundle/store-zip"
 
 // 등록 2 단계(한 번에 한 물음 · 카드 0224)를 물음대로 채우는 도우미 한 곳. 물음 순서 · 칸이 바뀌면 이 파일만 고친다 — 등록 e2e 들은 여기를 부른다.
-// 순서: AAS(A1 이 AAS 로 등록합니까 · A2 입력 종류 · A3 타깃 열 · 출력 이름 · A4 문제 종류) → 모델(M1 올리기 방법 · MZ 또는 MF ~ MO 파일(여기 도우미의 M1 단계가 함께 넘긴다) · M2 파이썬 판 · M3 제목 · 태스크 · M4 소개) → 데이터셋(D1 파일 · D2 세부 유형 · D4 소개).
+// 순서: AAS(A1 이 AAS 로 등록합니까 · A2 입력 종류 · A3 타깃 열 · 출력 이름 · A4 문제 종류) → 모델(M1 올리기 방법 · MZ 또는 MF ~ MO 파일(여기 도우미의 M1 단계가 함께 넘긴다) · M2 파이썬 판 · M3 제목 · M4 소개) → 데이터셋(D1 파일 · D2 세부 유형 · D4 소개).
 // 이 순서는 lib/register/question-flow.ts 가 정본이다. 단추 · 칸 글은 lib/register/question-text.ts.
 
 let bundleBytes: Promise<Buffer> | null = null
@@ -26,8 +26,7 @@ export type Step2Options = {
   assetLabel?: string // 모델 자산 유형(처음 값은 모델 패키지)
   modelFile: FileSpec
   modelTitle?: string // 처음 값은 「e2e 모델」
-  modelTask?: string // 태스크 낱말(처음 값은 목록 첫째)
-  python?: string
+  python?: string // AAS 가 파이썬 버전을 주지 않았을 때 고를 버전(처음 값 3.12) — 파이썬 판은 넘길 수 없다(0256)
   problem?: "classification" | "regression"
   /** fixed = 정해 둔 값으로 채움(기본). ifEmpty = AAS 가 미리 채운 칸은 그대로 두고 빈 칸만 채움(진짜 허브 자료) */
   inference?: "fixed" | "ifEmpty"
@@ -134,7 +133,9 @@ export async function answerProblem(page: Page, o: { problem?: "classification" 
   }
   if (!(await problem.textContent())?.includes("회귀")) {
     const values = page.getByTestId("inference-class-values")
-    if (mode === "fixed") await values.fill("O;P")
+    if (mode === "fixed") {
+      if (await values.isEnabled()) await values.fill("O;P") // AAS 가 라벨을 두 개 이상 주면 칸이 잠겨 있다
+    }
     else if (!(await values.inputValue()).trim()) await values.fill(process.env.E2E_CLASS_VALUES ?? "0;1")
   }
   await next(page)
@@ -177,24 +178,22 @@ export async function answerModelFile(page: Page, o: { assetLabel?: string; file
   if (!o.stop) await next(page)
 }
 
-export async function answerPython(page: Page, version?: string) {
+/** M2: 파이썬 판은 넘길 수 없다 — AAS 가 주었으면(값이 잠겨 있다) 그대로 다음, 아니면 고른다. */
+export async function answerPython(page: Page, version = "3.12") {
   await expectOpen(page, "M2")
-  if (version) {
+  await expect(page.getByTestId("step2-skip")).toHaveCount(0)
+  if (!(await page.getByTestId("python-from-aas").count())) {
     await page.locator('[data-reg-field="pyVer"]').click()
     await page.getByRole("option", { name: version }).click()
-    await next(page)
-  } else {
-    await page.getByTestId("step2-skip").click() // 넘기기
   }
+  await next(page)
 }
 
-export async function answerModelTitle(page: Page, title = "e2e 모델", task?: string) {
+/** M3: 제목만 묻는다 — 태스크는 묻지 않고 A4 의 문제 유형에서 계산한다(0256). */
+export async function answerModelTitle(page: Page, title = "e2e 모델") {
   await expectOpen(page, "M3")
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(title)
-  if (task) {
-    await page.getByRole("combobox").filter({ hasText: "태스크 선택" }).click()
-    await page.getByRole("option", { name: new RegExp(`^${task} \\(`) }).click() // 보기는 「분류 (Classification)」 꼴
-  } else await pickFirstOption(page, "태스크 선택")
+  await expect(page.locator('[data-reg-field="task"]')).toHaveCount(0)
   await next(page)
 }
 
@@ -248,7 +247,7 @@ const ACTIONS: Record<QuestionName, Action> = {
   A4: (page, o) => answerProblem(page, { problem: o.problem, mode: o.inference }),
   M1: (page, o) => answerModelFile(page, { assetLabel: o.assetLabel, file: o.modelFile, buffer: o.modelFileBuffer }),
   M2: (page, o) => answerPython(page, o.python),
-  M3: (page, o) => answerModelTitle(page, o.modelTitle, o.modelTask),
+  M3: (page, o) => answerModelTitle(page, o.modelTitle),
   M4: (page) => answerModelIntro(page),
   D1: (page, o) => answerDatasetFile(page, o.datasetFile, o.datasetBuffer),
   D2: (page) => answerDatasetShape(page),

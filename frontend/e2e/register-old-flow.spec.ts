@@ -232,7 +232,7 @@ test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 ·
   expect(h["x-hub-instance-key"]).toBe("501")
   expect(h["x-aasx-sha256"]).toBeUndefined()
   expect(decodeURIComponent(h["x-model-name"])).toBe("e2e 모델")
-  expect(decodeURIComponent(h["x-task-type"])).toBeTruthy()
+  expect(decodeURIComponent(h["x-task-type"])).toBe("binary_classification") // 태스크는 묻지 않고 문제 유형(분류) · 라벨 둘에서 나온다(0256)
   expect(h["x-python-version"]).toBe("3.12")
   // 추론 세 칸: 이 구조에는 미리 채울 값이 없어 모두 화면에서 적은 값(screen)이다
   expect(JSON.parse(decodeURIComponent(h["x-inference-fields"]))).toEqual({
@@ -249,7 +249,7 @@ test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 ·
   expect(uploads).toEqual([{ fileName: "data.csv", bytes: "a,b\n1,2\n".length }])
   expect(h["x-dataset-sha256"]).toBe(DATASET_SHA)
   expect(decodeURIComponent(h["x-dataset-detail-type"])).toBeTruthy()
-  expect(decodeURIComponent(h["x-dataset-task"])).toBeTruthy()
+  expect(decodeURIComponent(h["x-dataset-task"])).toBe("binary_classification")
 
   // 진짜 결과 부품이 보인다(올리기 준비 호출 실패는 응답에 적힌 그대로)
   await expect(page.getByTestId("registration-result")).toContainText("등록했습니다")
@@ -357,114 +357,76 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스
   await expect(page.getByTestId("inference-class-values")).toHaveCount(0)
 })
 
-// (가짜 응답) 모델 「태스크」 와 추론 칸 「문제 종류」 맞대기(0203): 다르면 알림 한 줄뿐 — 등록 단추 · 요청 몸통은 그대로다.
-// fillSteps 는 과제 목록의 첫 항목(분류)을 고른다.
-const toModelStep = async (page: Page) => {
-  await page.getByRole("button", { name: "이전", exact: true }).click()
-  await reopen(page, "M3") // 제목 · 태스크 물음 — 알림은 여기 있다
-}
-
-test("(가짜 응답) 옛 흐름: 태스크(분류)와 문제 종류(회귀)가 다르면 알림 한 줄이 보이고 등록은 같은 몸통으로 그대로 간다", async ({ page }) => {
-  let sent: { headers: Record<string, string>; size: number } | null = null
+// (가짜 응답) 한 번만 묻기(0256): 모델 「태스크」 는 묻지 않는다. A4 문제 유형 · 라벨 수에서 쓰는 자리마다 계산해 모델 태스크(X-Task-Type)와 데이터셋 태스크가 같은 값으로 간다.
+const MODEL_ZIP = { name: "model.zip", mimeType: "application/zip" }
+const mockRegisterFails = async (page: Page) => {
+  const seen: { headers: Record<string, string> }[] = []
   await page.route("**/api/model-registrations", (route) => {
-    const req = route.request()
-    sent = { headers: req.headers(), size: req.postDataBuffer()?.length ?? 0 }
+    seen.push({ headers: route.request().headers() })
     return json(route, 409, { error: { code: "registration.shell_exists", message: "같은 셸 · 판이 이미 등록되어 있다." } })
   })
+  return seen
+}
+
+test("(가짜 응답) 옛 흐름: 제목 물음에는 태스크 칸이 없고, 분류 · 라벨 둘은 이진 분류로 모델 태스크 · 데이터셋 태스크가 같이 간다", async ({ page }) => {
+  const seen = await mockRegisterFails(page)
   await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, problem: "regression" })
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: MODEL_ZIP })
 
-  await toModelStep(page)
-  await expect(page.getByTestId("task-mismatch")).toHaveCount(1)
-  await expect(page.getByTestId("task-mismatch")).toHaveText(
-    "고른 태스크 분류 · 추론 칸 문제 유형 회귀 — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다",
-  )
+  await page.getByRole("button", { name: "이전", exact: true }).click()
+  await reopen(page, "M3")
+  await expect(page.locator('[data-reg-field="task"]')).toHaveCount(0)
+  await expect(page.getByTestId("task-mismatch")).toHaveCount(0)
+  await expect(page.getByTestId("step2-question")).not.toContainText("태스크")
+  await expect(page.getByTestId("answered-A4")).toContainText("분류")
   for (const width of [1440, 1280, 390]) {
     await page.setViewportSize({ width, height: 900 })
-    await expect(page.getByTestId("task-mismatch")).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} 폭 가로 넘침`).toBe(0)
   }
   await page.setViewportSize({ width: 1280, height: 720 })
   await advanceToReview(page)
   await expect(page.getByTestId("register-final")).toBeEnabled()
-  await expect(page.getByTestId("register-final-reason")).toHaveCount(0)
   await page.getByTestId("register-final").click()
   await expect(page.getByTestId("reg-error")).toBeVisible()
 
-  const h = sent!.headers
-  expect(h["x-task-type"]).toBe("Classification")
-  expect(JSON.parse(decodeURIComponent(h["x-inference-fields"]))).toEqual({
-    modality: { value: "tabular", source: "screen" },
-    output_target: { value: "label", source: "screen" },
-    output_dimensions: { value: ["label", "prob_P"], source: "screen" },
-    problem: { value: "regression", source: "screen" },
-    class_values: { value: [], source: "screen" },
-  })
-  expect(h["x-hub-instance-key"]).toBe("501")
-  expect(h["content-type"]).toBe("application/zip")
-  expect(sent!.size).toBe((await fakeBundle()).length)
+  const h = seen[0].headers
+  expect(decodeURIComponent(h["x-task-type"])).toBe("binary_classification")
+  expect(decodeURIComponent(h["x-dataset-task"])).toBe("binary_classification")
 })
 
-test("(가짜 응답) 옛 흐름: 태스크와 문제 종류가 같으면 알림이 없고, 과제를 바꾸면 그 자리에서 나타난다", async ({ page }) => {
+test("(가짜 응답) 옛 흐름: 문제 유형을 회귀로 고치면(고치기) 3 단계 요약 · 요청 모두 회귀가 되고 묵은 태스크가 남지 않는다", async ({ page }) => {
+  const seen = await mockRegisterFails(page)
   await importHub(page)
   await page.getByRole("button", { name: "다음", exact: true }).click()
-  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
+  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: MODEL_ZIP, noReview: true })
 
-  await toModelStep(page)
-  await expect(page.getByTestId("answered-A4")).toContainText("분류")
-  await expect(page.getByTestId("task-mismatch")).toHaveCount(0)
-
-  await page.locator('[data-reg-field="task"]').click()
-  await page.getByRole("option", { name: "회귀 (Regression)", exact: true }).click()
-  await expect(page.getByTestId("task-mismatch")).toContainText("고른 태스크 회귀 · 추론 칸 문제 유형 분류")
-})
-
-test("(가짜 응답) 옛 흐름: 알림 곁의 「문제 종류로 돌아가기」 는 문제 종류 물음을 열고, 고친 뒤 다음으로 내려오면 알림이 사라진다", async ({ page }) => {
-  await importHub(page)
-  await page.getByRole("button", { name: "다음", exact: true }).click()
-  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" }, problem: "regression" })
-
-  await toModelStep(page)
-  await expect(page.getByTestId("task-mismatch")).toBeVisible()
-  await page.getByTestId("task-mismatch-back").click()
-  await expectOpen(page, "A4")
-  await page.getByTestId("inference-problem").click()
-  await page.getByRole("option", { name: /분류/ }).click()
-  await page.getByTestId("inference-class-values").fill("O;P")
-  for (const id of ["M1", "MZ", "M2", "M3"] as const) {
-    await nextButton(page).click()
-    await expectOpen(page, id)
-  }
-  await expect(page.getByTestId("task-mismatch")).toHaveCount(0)
-})
-
-// AAS 가 입력 종류 · 출력 이름을 엔진이 읽는 꼴로 이미 갖고 있는 구조: 이름판 Inputs / KindOfInput · Outputs / Dimension1 / Result, 데이터셋 Metadata / TargetVariable.
-test("(가짜 응답) 옛 흐름: 문제 종류를 바꾼 뒤 제목 물음으로 오면 알림이 보이고, 과제 목록의 OCR 은 우리말 이름이다", async ({ page }) => {
-  await importHub(page)
-  await page.getByRole("button", { name: "다음", exact: true }).click()
-  await fillSteps(page, { assetLabel: "모델 패키지", modelFile: { name: "model.zip", mimeType: "application/zip" } })
-
-  await page.getByRole("button", { name: "이전", exact: true }).click()
   await reopen(page, "A4")
-  await expect(page.getByTestId("task-mismatch-problem")).toHaveCount(0) // 문제 종류 물음에는 알림이 없다 — 알림은 제목 · 태스크 물음 한 곳
   await page.getByTestId("inference-problem").click()
   await page.getByRole("option", { name: "회귀", exact: true }).click()
-  for (const id of ["M1", "MZ", "M2", "M3"] as const) {
-    await nextButton(page).click()
-    await expectOpen(page, id)
-  }
-  const notice = page.getByTestId("task-mismatch")
-  await expect(notice).toHaveText("고른 태스크 분류 · 추론 칸 문제 유형 회귀 — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다")
-  // 물음을 넘기면 부드러운 스크롤이 돈다 — 두 자리를 한 그림(같은 순간)에서 재야 스크롤 도중에도 위아래가 맞다
-  const [noticeTop, taskTop] = await page.evaluate(() => [
-    document.querySelector('[data-testid="task-mismatch"]')!.getBoundingClientRect().top,
-    document.querySelector('[data-reg-field="task"]')!.getBoundingClientRect().top,
-  ])
-  expect(noticeTop).toBeGreaterThan(taskTop)
+  await advanceToReview(page)
+  await expect(page.getByText("문제 유형 (Problem type)").first()).toBeVisible()
+  await expect(page.getByText("태스크", { exact: true })).toHaveCount(0) // 3 단계 요약에 따로 태스크 줄이 없다
+  await page.getByTestId("register-final").click()
+  await expect(page.getByTestId("reg-error")).toBeVisible()
 
-  await page.locator('[data-reg-field="task"]').click()
-  await expect(page.getByRole("option", { name: "문자 인식 (OCR)", exact: true })).toBeVisible()
+  const h = seen[0].headers
+  expect(decodeURIComponent(h["x-task-type"])).toBe("regression")
+  expect(decodeURIComponent(h["x-dataset-task"])).toBe("regression")
+})
+
+test("(가짜 응답) 옛 흐름: 분류는 라벨을 두 개 이상 적어야 다음으로 간다(하나면 까닭 한 줄)", async ({ page }) => {
+  await importHub(page)
+  await page.getByRole("button", { name: "다음", exact: true }).click()
+  await answerA1(page)
+  await answerInference(page, { problem: "classification" })
+  await page.getByRole("button", { name: "이전", exact: true }).click() // A4 가 다시 열린다
+  await expectOpen(page, "A4")
+  await page.getByTestId("inference-class-values").fill("O")
+  await expect(nextButton(page)).toBeDisabled()
+  await expect(page.getByTestId("inference-class-values-error")).toHaveText("분류는 라벨을 두 개 이상 적어야 합니다(예: O;P).")
+  await page.getByTestId("inference-class-values").fill("O;P")
+  await expect(nextButton(page)).toBeEnabled()
 })
 
 test("(가짜 응답) 등록 걸음 띠의 이름은 390 폭에서 잘리지 않는다", async ({ page }) => {
@@ -514,6 +476,7 @@ const PREFILLED = {
 
 // (가짜 응답) AAS 에서 가져온 입력 종류 · 출력 이름은 읽기만(엔진이 AAS 값을 먼저 읽는다), 출력 대상 · 문제 종류 · 클래스 값은 그대로 고칠 수 있다.
 // 비어 있는 칸(이 구조에 없는 문제 종류 · 클래스 값, 그리고 AAS 값이 없는 구조의 입력 종류 · 출력 이름)은 적을 수 있다.
+// AAS 가 입력 종류 · 출력 이름을 엔진이 읽는 꼴로 이미 갖고 있는 구조: 이름판 Inputs / KindOfInput · Outputs / Dimension1 / Result, 데이터셋 Metadata / TargetVariable.
 test("(가짜 응답) 옛 흐름: AAS 에서 가져온 입력 종류 · 출력 이름은 꺼져 있고, 빈 칸은 적을 수 있다", async ({ page }) => {
   await importHub(page, PREFILLED)
   await page.getByRole("button", { name: "다음", exact: true }).click()

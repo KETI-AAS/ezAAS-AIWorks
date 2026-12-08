@@ -4,6 +4,7 @@
 import type { Materials } from "@/lib/register/bundle/materials"
 import { storeZip } from "@/lib/register/bundle/store-zip"
 import type { RegError } from "@/lib/register/client"
+import { taskOfProblem } from "@/lib/register/task-of-problem"
 
 /** 화면 서버가 실행 코드 본(assets/bundle/entry.py)을 그대로 내주는 길. */
 export const ENTRY_URL = "/api/bundle-entry"
@@ -11,8 +12,8 @@ export const ENTRY_URL = "/api/bundle-entry"
 export const REQUIREMENTS = "# no extra packages: the base image of the tool is used\n"
 export const ENTRY_FAILED = "실행 코드를 받지 못해 묶음을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요."
 
-const problemType = (classes: Materials["classes"]) =>
-  !classes ? "regression" : classes.length === 2 ? "binary_classification" : "multiclass_classification"
+// 요청의 과제 낱말(X-Task-Type)과 같은 낱말을 쓴다 — 한 곳(task-of-problem)에서 만든다
+const problemType = (classes: Materials["classes"]) => taskOfProblem(classes ? "classification" : "regression", classes ?? [])
 
 /** 우리 실행 코드는 학습 묶음처럼 model/model.<확장자> 를 읽고, 사람이 준 실행 코드는 원래 이름을 읽는다. */
 export const modelFileInBundle = (m: Materials, originalName: string) => (m.tool ? `model${m.tool.extension}` : originalName)

@@ -66,14 +66,17 @@ export function unchanged(form: InferenceForm, p: InferencePrefill) {
 }
 
 /**
- * 화면에서 못 바꾸는 칸. 입력 종류 · 출력 이름은 엔진이 AAS 값을 먼저 읽어, 화면에서 바꾸면 엔진은 AAS 값을 쓰고 어긋남만 기록한다.
+ * 화면에서 못 바꾸는 칸. 입력 종류 · 출력 이름 · 라벨은 엔진이 AAS 값을 먼저 읽어, 화면에서 바꾸면 엔진은 AAS 값을 쓰고 어긋남만 기록한다.
  * 그래서 AAS 에서 엔진이 읽는 꼴로 미리 채운 칸(source 가 aas)만 잠근다. 읽을 수 없는 AAS 글(source null, raw 만 있음)이나 빈 칸은 사람이 채운다.
- * 출력 대상 · 문제 종류 · 클래스 값은 화면 값이 이기므로 잠그지 않는다.
+ * 라벨(classPrefill = AAS Labeled / Classification / Labels 의 클래스 이름, 엔진 output_dataset _class_labels 와 같은 읽기)은 두 개 이상일 때만 잠근다 —
+ * 하나뿐인 값을 잠그면 분류는 라벨 두 개 이상 규칙에 걸려 사람이 막다른 곳에 선다.
+ * 출력 대상 · 문제 종류는 화면 값이 이기므로 잠그지 않는다(출력 대상의 첨부 annotation 은 서비스가 읽어 화면이 값을 모른다).
  */
-export function lockedFields(p: InferencePrefill): { modality: boolean; outputNames: boolean } {
+export function lockedFields(p: InferencePrefill, classPrefill = ""): { modality: boolean; outputNames: boolean; classValues: boolean } {
   return {
     modality: p.modality.source === "aas" && p.modality.value !== "",
     outputNames: p.outputNames.source === "aas" && p.outputNames.value.length > 0,
+    classValues: parseOutputNames(classPrefill).length >= 2,
   }
 }
 

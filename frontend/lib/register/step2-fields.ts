@@ -24,7 +24,7 @@ export type FieldId =
 export type CustomKind = "aasConfirm" | "inference" | "modelFile" | "bundleZip" | "weightsFile" | "entryFile" | "requirementsFile" | "referenceInput" | "referenceAnswer" | "assetType" | "pythonVersion" | "datasetFile" | "datasetCategory" | "datasetFileRead"
 
 /** custom 칸이 찼는지는 화면이 파일 · 추론 칸에서 계산해 넘긴다 — 이름은 그 계산의 이름. */
-export type FilledBy = "inferA2" | "inferA3" | "inferA4" | "modelArtifact" | "zipFile" | "weightsFile" | "entryFile" | "refInputFile" | "refAnswerFile" | "datasetFile"
+export type FilledBy = "inferA2" | "inferA3" | "inferA4" | "modelArtifact" | "zipFile" | "weightsFile" | "entryFile" | "refInputFile" | "refAnswerFile" | "datasetFile" | "pythonVersion"
 
 export type OptionsKey = "tasks" | "visibility" | "detailType"
 
@@ -44,6 +44,8 @@ type Base = {
   saveAfter?: keyof DatasetCardForm
   /** true 면 등록 문 · 서버 몸통의 뼈대라 끌 수 없다(목록 시험이 지킨다). */
   core?: true
+  /** true 면 사람에게 묻지 않는 칸이다 — 다른 물음의 답에서 쓰는 자리에서 계산한 값이 이 칸에 실린다(그리지도 · 채움을 따지지도 않는다). 요청 자리 · 문 · 몸통에는 그대로 남는다. */
+  derived?: true
 }
 export type StdField = Base & { kind: "text" | "textarea" | "keywords" | "select"; options?: OptionsKey; limit?: "summary" | "keywords" } & (
   | { form: "model"; key: keyof ModelForm }
@@ -71,10 +73,11 @@ export const FIELDS: readonly FieldDef[] = [
   { id: "requirements", question: "MR", kind: "custom", custom: "requirementsFile", required: false, enabled: true },
   { id: "refInput", question: "MI", kind: "custom", custom: "referenceInput", filledBy: "refInputFile", required: true, enabled: true, core: true },
   { id: "refAnswer", question: "MO", kind: "custom", custom: "referenceAnswer", filledBy: "refAnswerFile", required: true, enabled: true, core: true },
-  { id: "pyVer", question: "M2", kind: "custom", custom: "pythonVersion", required: false, enabled: true },
+  // 파이썬 버전은 엔진이 실행 이미지를 고르는 데 쓰므로 넘길 수 없다 — AAS 가 주었거나 사람이 골랐으면 찬 것이다
+  { id: "pyVer", question: "M2", kind: "custom", custom: "pythonVersion", filledBy: "pythonVersion", required: true, enabled: true, core: true },
   { id: "title", question: "M3", kind: "text", form: "model", key: "title", required: true, enabled: true, core: true },
-  // 태스크의 요청 자리는 데이터셋 태스크다(모델 태스크는 X-Task-Type 으로 따로 간다) — 데이터셋 태스크를 따로 묻지 않고 같은 값을 쓴다(0242)
-  { id: "task", question: "M3", kind: "select", options: "tasks", form: "model", key: "task", required: true, enabled: true, core: true, request: "datasetTask" },
+  // 태스크는 묻지 않는다(derived): 문제 유형(A4)과 라벨 수에서 쓰는 자리에서 계산해(task-of-problem) 모델 태스크(X-Task-Type) · 데이터셋 태스크(요청 자리)에 같은 값을 싣는다(0256)
+  { id: "task", question: "M3", kind: "select", options: "tasks", form: "model", key: "task", required: true, enabled: true, core: true, derived: true, request: "datasetTask" },
   { id: "summary", question: "M4", kind: "textarea", limit: "summary", form: "model", key: "summary", required: true, enabled: true, request: "modelSummary" },
   { id: "keywords", question: "M4", kind: "keywords", limit: "keywords", form: "model", key: "keywords", required: true, enabled: true, request: "modelKeywords" },
   // 데이터셋 묶음
@@ -93,9 +96,9 @@ export const FIELDS: readonly FieldDef[] = [
 export const fieldsForAas = (aasName: string | null, list: readonly FieldDef[] = FIELDS): readonly FieldDef[] =>
   aasName === null ? list : list.map((f) => (f.id === "dsTitle" ? { ...f, enabled: false } : f))
 
-/** 그 물음에 그려지는 칸(켜진 것만, 목록 순서). */
+/** 그 물음에 그려지는 칸(켜진 것만, 목록 순서). 묻지 않는 칸(derived)은 그리지도 채움을 따지지도 않아 여기 없다. */
 /** list 는 고른 AAS 에 맞춘 목록(fieldsForAas) 또는 시험이 칸을 끈 목록. */
-export const fieldsOf = (question: QuestionId, list: readonly FieldDef[] = FIELDS): FieldDef[] => list.filter((f) => f.question === question && f.enabled)
+export const fieldsOf = (question: QuestionId, list: readonly FieldDef[] = FIELDS): FieldDef[] => list.filter((f) => f.question === question && f.enabled && !f.derived)
 
 export type FieldValues = {
   model: ModelForm

@@ -18,9 +18,13 @@ const model: ModelForm = {
   keywords: "제조, 센서", assetType: "package", artifactReference: "", dependencyReference: "",
 }
 const dataset: DatasetForm = { title: "베어링 진동", author: "", version: "v1.0", summary: "개요", detailType: "진동 데이터", keywords: "제조" }
-const filled = { inferA2: true, inferA3: true, inferA4: true, modelArtifact: true, zipFile: true, weightsFile: true, entryFile: true, refInputFile: true, refAnswerFile: true, datasetFile: true }
+const filled = { inferA2: true, inferA3: true, inferA4: true, modelArtifact: true, zipFile: true, weightsFile: true, entryFile: true, refInputFile: true, refAnswerFile: true, datasetFile: true, pythonVersion: true }
 const values = (patch: Partial<FieldValues> = {}): FieldValues => ({ model, dataset, filled, ...patch })
 const without = (...ids: string[]): FieldDef[] => FIELDS.map((f) => (ids.includes(f.id) ? { ...f, enabled: false } : f))
+const answers: AnswerValues = {
+  aasName: "", modality: "", outputTarget: "", outputNames: "", problem: "", classValues: "", modelFileName: "", pythonVersion: "3.12", title: "베어링 모델",
+  modelVisibility: "비공개", modelKeywords: "제조, 센서", datasetFileName: "", datasetDetailType: "진동 데이터", datasetTitle: "베어링 진동",
+}
 const manyWords = Array.from({ length: 11 }, (_, i) => `k${i}`).join(", ")
 
 afterEach(() => vi.unstubAllGlobals())
@@ -45,6 +49,22 @@ describe("칸 정의 목록", () => {
   it("끌 수 없는 뼈대 칸(core)은 켜져 있고 필수이며, 필수인 custom 칸은 채움을 어디서 읽는지(filledBy)를 가진다", () => {
     for (const f of FIELDS.filter((x) => x.core)) expect([f.id, f.enabled, f.required]).toEqual([f.id, true, true])
     for (const f of FIELDS) if (f.kind === "custom" && f.required) expect(f.filledBy, f.id).toBeTruthy()
+  })
+
+  it("태스크 칸은 묻지 않는 칸(derived)이다 — 그리지도 채움을 따지지도 않지만 요청 자리 · 뼈대는 그대로 남는다(0256)", () => {
+    const task = FIELDS.find((f) => f.id === "task")
+    expect(task).toMatchObject({ derived: true, core: true, enabled: true, request: "datasetTask" })
+    expect(fieldsOf("M3").map((f) => f.id)).toEqual(["title"])
+    expect(readyOf(values({ model: { ...model, task: "" } })).M3).toBe(true)
+    expect(slotValues({ model, dataset })).toHaveProperty("datasetTask", "Regression")
+    expect(answerLine("M3", { ...answers, title: "베어링 모델" })).toBe("베어링 모델")
+  })
+
+  it("파이썬 판은 넘길 수 없다 — AAS 가 주었거나 사람이 골랐을 때만 찬다", () => {
+    const py = FIELDS.find((f) => f.id === "pyVer")
+    expect(py).toMatchObject({ kind: "custom", filledBy: "pythonVersion", required: true, core: true })
+    expect(readyOf(values({ filled: { ...filled, pythonVersion: false } })).M2).toBe(false)
+    expect(readyOf(values()).M2).toBe(true)
   })
 
   it("서버로 가는 칸의 요청 자리는 표에 있고 한 자리를 한 칸만 쓰며, 그 머리글이 중계 목록에 있다", () => {
@@ -99,7 +119,7 @@ describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
 
   it("칸을 다른 물음으로 옮기면(question 한 줄) 그 물음에서 그려지고 채움 판정도 따라간다", () => {
     const moved = FIELDS.map((f) => (f.id === "summary" ? { ...f, question: "M3" as const } : f))
-    expect(fieldsOf("M3", moved).map((f) => f.id)).toEqual(["title", "task", "summary"])
+    expect(fieldsOf("M3", moved).map((f) => f.id)).toEqual(["title", "summary"])
     expect(fieldsOf("M4", moved).map((f) => f.id)).toEqual(["keywords"])
     const v = values({ model: { ...model, summary: "" } })
     expect(readyOf(v, moved).M3).toBe(false)
@@ -121,7 +141,7 @@ describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
   it("답한 줄 글은 끈 칸의 값을 싣지 않는다(꺼지지 않은 칸은 그대로)", () => {
     const a: AnswerValues = {
       aasName: "", modality: "", outputTarget: "", outputNames: "", problem: "", classValues: "", modelFileName: "", pythonVersion: "3.12", title: "베어링 모델",
-      task: "Regression", modelVisibility: "비공개", modelKeywords: "제조, 센서", datasetFileName: "", datasetDetailType: "진동 데이터", datasetTitle: "베어링 진동",
+      modelVisibility: "비공개", modelKeywords: "제조, 센서", datasetFileName: "", datasetDetailType: "진동 데이터", datasetTitle: "베어링 진동",
     }
     expect(answerLine("M4", a)).toBe("키워드 2개")
     expect(answerLine("M4", a, without("keywords"))).toBe("—")

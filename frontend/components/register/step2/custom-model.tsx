@@ -1,18 +1,16 @@
 "use client"
 
-// 모델 묶음의 특별한 칸(카드 0225): 모델 파일(또는 참조) · 모델 자산 유형 · 파이썬 판 · 태스크 밑 알림.
-// 글 · 고르기 · 긴 글 · 키워드 칸(제목 · 태스크 · 공개 범위 · 개요 · 키워드)은 칸 목록과 field-view 가 그린다.
-import { TaskMismatchNotice } from "@/components/register/task-mismatch-notice"
+// 모델 묶음의 특별한 칸(카드 0225): 모델 파일(또는 참조) · 모델 자산 유형 · 파이썬 판.
+// 글 · 고르기 · 긴 글 · 키워드 칸(제목 · 공개 범위 · 개요 · 키워드)은 칸 목록과 field-view 가 그린다.
 import { PathChoiceView } from "@/components/register/step2/custom-bundle"
 import { AssetFileField, Field, LockedBox, SourceLine } from "@/components/register/step2/field-parts"
 import { modelAssetOptions, type ModelAssetOption, type ModelAssetType, type ModelForm } from "@/components/register/step2/form-options"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { BundleMaterials } from "@/hooks/use-bundle-materials"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import type { ModelPath } from "@/lib/register/question-flow"
-import { BUTTON_TEXT, NOTE_TEXT } from "@/lib/register/question-text"
+import { NOTE_TEXT } from "@/lib/register/question-text"
 
 export type ModelView = {
   form: ModelForm
@@ -32,8 +30,6 @@ export type ModelView = {
   /** AAS 명판이 밝힌 버전(없으면 null) — 있으면 고르지 않는다 */
   aasPythonVersion: string | null
   setPythonVersion: (value: string) => void
-  taskMismatch: string | null
-  onBackToProblem: () => void
   knownKeywords: string[]
   onRegisterKeyword: (keyword: string) => void
 }
@@ -131,31 +127,15 @@ export function PythonVersionView({ m }: { m: ModelView }) {
   }
   return (
     <Field label={FIELD_NAME.python}>
-      <Select value={m.pythonVersion || "none"} onValueChange={(value) => m.setPythonVersion(value === "none" ? "" : (value as string))}>
-        <SelectTrigger data-reg-field="pyVer" className="h-10 w-full rounded-lg"><SelectValue>{(v: string | null) => (!v || v === "none" ? NOTE_TEXT.pythonNone : v)}</SelectValue></SelectTrigger>
+      <Select value={m.pythonVersion} onValueChange={(value) => m.setPythonVersion((value as string) ?? "")}>
+        <SelectTrigger data-reg-field="pyVer" className="h-10 w-full rounded-lg"><SelectValue placeholder={NOTE_TEXT.pythonPlaceholder}>{(v: string | null) => v || NOTE_TEXT.pythonPlaceholder}</SelectValue></SelectTrigger>
         <SelectContent>
-          {[["none", NOTE_TEXT.pythonNone], ["3.9", "3.9"], ["3.12", "3.12"]].map(([value, label]) => (
-            <SelectItem key={value} value={value}>{label}</SelectItem>
+          {["3.9", "3.12"].map((value) => (
+            <SelectItem key={value} value={value}>{value}</SelectItem>
           ))}
         </SelectContent>
       </Select>
       <SourceLine text={m.pythonVersion ? SOURCE_WORDS.typed : NOTE_TEXT.pythonMissing} testId="python-origin" />
     </Field>
-  )
-}
-
-/** 태스크 칸 밑: 추론 칸의 문제 종류와 엇갈리면 알리고(등록은 막지 않는다) 문제 종류 물음으로 돌아가는 단추. */
-export function TaskMismatchBelow({ m }: { m: ModelView }) {
-  return (
-    <>
-      <TaskMismatchNotice text={m.taskMismatch} testId="task-mismatch" />
-      {m.taskMismatch && (
-        <div>
-          <Button variant="outline" size="sm" onClick={m.onBackToProblem} data-testid="task-mismatch-back">
-            {BUTTON_TEXT.backToProblem}
-          </Button>
-        </div>
-      )}
-    </>
   )
 }

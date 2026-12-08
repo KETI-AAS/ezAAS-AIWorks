@@ -14,6 +14,8 @@ export type ReadyValues = {
   bundle: BundleSteps
   /** D1: 학습 데이터셋 파일이 있고 비어 있지 않나. */
   datasetFileOk: boolean
+  /** M2: 파이썬 버전을 알고 있나(AAS 가 주었거나 사람이 골랐다). */
+  pythonVersionOk: boolean
   /** A2 ~ A4: 추론 칸 다섯의 물음별 판정(규칙은 question-flow 의 inferenceReady 한 곳). */
   inference: { A2: boolean; A3: boolean; A4: boolean }
 }
@@ -23,6 +25,6 @@ export function step2Ready(v: ReadyValues, list: readonly FieldDef[] = FIELDS): 
   return readyOf({
     model: v.model,
     dataset: v.dataset,
-    filled: { inferA2: v.inference.A2, inferA3: v.inference.A3, inferA4: v.inference.A4, modelArtifact: v.modelArtifactReady, ...v.bundle, datasetFile: v.datasetFileOk },
+    filled: { inferA2: v.inference.A2, inferA3: v.inference.A3, inferA4: v.inference.A4, modelArtifact: v.modelArtifactReady, ...v.bundle, datasetFile: v.datasetFileOk, pythonVersion: v.pythonVersionOk },
   }, list)
 }
