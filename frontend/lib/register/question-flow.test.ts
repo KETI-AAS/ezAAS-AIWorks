@@ -110,12 +110,15 @@ describe("한 번에 한 물음", () => {
   it("올리기 방법을 고르면 그 방법의 물음만 모델 묶음에 끼고, 라이브러리 목록은 실행 코드를 올렸을 때만 나온다(0237)", () => {
     const model = (path: "zip" | "files", hasEntry = false) => activeFor({ path, hasEntry }).filter((q) => q.group === "model").map((q) => q.id)
     expect(model("zip")).toEqual(["M1", "MZ", "M2", "M3", "M4"])
-    expect(model("files")).toEqual(["M1", "MF", "ME", "MI", "MO", "M2", "M3", "M4"])
-    expect(model("files", true)).toEqual(["M1", "MF", "ME", "MR", "MI", "MO", "M2", "M3", "M4"])
+    expect(model("files")).toEqual(["M1", "MF", "ME", "M2", "M3", "M4"])
+    expect(model("files", true)).toEqual(["M1", "MF", "ME", "MR", "M2", "M3", "M4"])
+    // 기준 입력 · 답은 데이터셋 파일 물음 바로 뒤(0237 B-①)
+    expect(activeFor({ path: "files", hasEntry: false }).filter((q) => q.group === "dataset").map((q) => q.id)).toEqual(["D1", "MI", "MO", "D2", "D4"])
+    expect(activeFor({ path: "zip", hasEntry: false }).filter((q) => q.group === "dataset").map((q) => q.id)).toEqual(["D1", "D2", "D4"])
     const files = activeFor({ path: "files", hasEntry: false })
-    expect(skip("ME", files)).toBe("MI")
-    expect(back("M2", files)).toBe("MO")
-    expect(bandOf("MI", files)[1]).toEqual({ group: "model", state: "current", position: 4, total: 8 })
+    expect(skip("ME", files)).toBe("M2")
+    expect(back("D2", files)).toBe("MO")
+    expect(bandOf("MI", files)[2]).toEqual({ group: "dataset", state: "current", position: 2, total: 5 })
   })
 
   it("추론 칸 다섯은 세 물음으로 나뉘어 물음마다 따로 채워졌는지 본다", () => {

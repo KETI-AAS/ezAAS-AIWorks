@@ -33,7 +33,7 @@ export const ZIP_IN_MODEL_FIELD = "zip 묶음은 「이전」 으로 돌아가 �
 
 /** 2 단계 모델 물음에 늘 보이는 한계 글(무엇이 되고 안 되나). */
 export const TOOL_LIMITS: readonly string[] = [
-  "CatBoost · XGBoost · LightGBM · scikit-learn 표 모델(숫자 칸)은 파일 셋으로 됩니다",
+  "CatBoost · XGBoost · LightGBM · scikit-learn 표 모델(숫자 칸)은 모델 파일과 기준 답으로 됩니다(기준 입력은 데이터셋 파일에서 채웁니다)",
   "표 프레임워크 넷인데 전처리나 파일 꼴이 다르면 실행 코드(entry.py)를 함께 올려 주세요",
   "그 밖의 프레임워크는 AI 엔진에 실행 환경이 없어 아직 안 됩니다",
   "ONNX · 이미지 · 소리 모델은 아직 안 됩니다",

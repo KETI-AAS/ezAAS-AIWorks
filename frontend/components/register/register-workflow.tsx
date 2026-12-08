@@ -419,7 +419,7 @@ export function RegisterWorkflow() {
   const packaged = modelInput.assetType === "package"
   const bundle = useBundleMaterials({
     modelFile, target: inference.outputTarget, problem: inference.problem, classValues: inference.classValues,
-    aasTool: modelMeta.framework || "", needReference: inference.modality === "tabular",
+    aasTool: modelMeta.framework || "", needReference: inference.modality === "tabular", datasetFile,
   })
   const answerLabels = useAnswerLabels({ answer: bundle.answer, inference: inferForm, aas: classPrefill, setForm: setInferForm })
   const zipProblem = bundle.zip ? (fileProblem(bundle.zip, { accept: ".zip", onlyExt: ".zip" }) ?? bundle.zipSeen?.gap ?? null) : null
@@ -517,7 +517,7 @@ export function RegisterWorkflow() {
     aasName: aasSummary.fileName, modality: inferForm.modality, outputTarget: inferForm.outputTarget, outputNames: inferForm.outputNames,
     problem: inferForm.problem, classValues: inferForm.classValues, modelFileName: pickedModelName,
     modelPath: branch.path ?? "", zipName: bundle.zip?.name, entryName: bundle.entry?.name, requirementsName: bundle.requirements?.name,
-    refInputName: bundle.refInput?.name, refAnswerName: bundle.refAnswer?.name,
+    refInputName: bundle.auto.state === "table" ? `${SOURCE_WORDS.datasetFile} ${bundle.auto.rows.length}줄` : bundle.refInput?.name, refAnswerName: bundle.refAnswer?.name,
     pythonVersion: aasPython ?? pyVer, title: modelInput.title, task: modelInput.task, modelVisibility: modelInput.license, modelKeywords: modelInput.keywords,
     datasetFileName: datasetFile?.name ?? "", datasetDetailType: datasetInput.detailType, datasetTitle: datasetInput.title,
   }
@@ -742,7 +742,7 @@ export function RegisterWorkflow() {
                 }}
                 ready={ready}
                 branch={branch}
-                state={{ packaged, entryNeeded: bundle.judged.entryNeeded }}
+                state={{ packaged, entryNeeded: bundle.judged.entryNeeded, autoInput: bundle.auto.state === "table" }}
                 answers={answers}
                 fields={fields}
                 aas={aasSummary}

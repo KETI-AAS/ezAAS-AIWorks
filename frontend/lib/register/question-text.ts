@@ -1,7 +1,7 @@
 // 등록 2 단계 물음마다의 제목 · 「계약서에서의 뜻」 한 줄 · 단추 · 띠 글. React 없음. 글은 이 한 곳에만 둔다(카드 0224 시안 「화면 글」 표 그대로).
 // 모두 한글이다 — 고유명사(파일 형식 · 도구 이름)만 예외. 내부 코드는 화면에 쓰지 않는다.
 import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
-import { FIELD_NAME } from "@/lib/register/field-names"
+import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import { parseOutputNames } from "@/lib/register/inference-fields"
 import type { GroupBand, GroupId, ModelPath, QuestionId } from "@/lib/register/question-flow"
 import { FIELDS, type FieldDef, type FieldId } from "@/lib/register/step2-fields"
@@ -76,7 +76,7 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
   },
   MO: {
     title: "기준 답을 올려 주세요",
-    help: "모델이 낸 답이 이 답과 같으면 「추론 가능」 이 됩니다.",
+    help: "기준 입력에 나와야 하는 답입니다. 모델이 낸 답이 이 답과 같으면 「추론 가능」 이 됩니다.",
   },
   M2: {
     title: "모델을 만든 파이썬 버전은 무엇입니까",
@@ -131,12 +131,23 @@ export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
 }
 
 /** 고른 것에 따라 달라지는 물음 글: 모델 패키지가 아니면 M1 은 파일을 바로 묻고, 실행 코드가 꼭 필요한 파일이면 ME 는 올려 달라고 한다. */
-export type QuestionState = { packaged: boolean; entryNeeded: boolean }
+export type QuestionState = { packaged: boolean; entryNeeded: boolean; autoInput: boolean }
 
 export function questionText(id: Exclude<QuestionId, "D3">, s: QuestionState): QuestionText {
   if (id === "M1" && !s.packaged) return { ...QUESTION_TEXT.M1, title: "모델 파일을 올려 주세요" }
   if (id === "ME" && s.entryNeeded) return { title: "실행 코드(entry.py)를 올려 주세요", help: "이 모델 파일은 실행 코드가 있어야 돕니다." }
+  if (id === "MI" && s.autoInput) {
+    return { title: "기준 입력을 확인해 주세요", help: "올린 데이터셋 파일의 첫 줄에서 채웠습니다. 등록 때 모델을 한 번 띄워 이 입력을 넣어 봅니다. 다르면 칸을 고쳐 주세요." }
+  }
   return QUESTION_TEXT[id]
+}
+
+/** 자동 채움 표의 글(0237 B-①). */
+export const autoRowName = (row: number) => `${row + 1}번째 줄`
+export const autoRowsLine = (rows: number) => `기준 입력은 데이터셋 파일 앞 ${rows}줄입니다 — 줄 수는 기준 답을 따릅니다`
+export function autoSource(target: string, targetFound: boolean, edited: number): string {
+  const dropped = targetFound ? `타깃 열 〈${target}〉 은 뺐습니다` : `타깃 열 〈${target}〉 이 파일에 없어 모든 열을 담았습니다 — 타깃 열 물음을 확인해 주세요`
+  return `${SOURCE_WORDS.datasetFile} · ${dropped}${edited > 0 ? ` · 직접 고친 칸 ${edited}개` : ""}`
 }
 
 export const questionName = (id: Exclude<QuestionId, "D3">, s: Pick<QuestionState, "packaged">): string =>
@@ -204,7 +215,11 @@ export const NOTE_TEXT = {
   entryHelp: "load(model_dir) 가 predict(rows) 를 가진 것을 돌려줘야 합니다.",
   requirementsLabel: "필요한 패키지(requirements.txt)",
   requirementsHelp: "기준 실행 환경에 없는 패키지만 적습니다 — 없으면 비워 두세요.",
-  entryAfter: "직접 만든 실행 코드(entry.py)가 있으면 다음 물음에서 올려 주세요",
+  entryAfter: "다음 물음에서 올려 주세요",
+  entryToRun: "직접 만든 실행 코드(entry.py)로 돌리려면 다음 물음에서 올려 주세요",
+  autoColumn: "열 이름",
+  autoReading: "데이터셋 파일의 첫 줄을 읽는 중입니다",
+  autoGapHelp: "글 칸이 있는 데이터는 「실행 코드」 물음에서 entry.py 를 올려야 합니다",
   notInHub: "Hub 자료에 없음",
   notInAas: "AAS 에 적히지 않음",
   noFileType: "AAS 에 파일 형식이 없습니다 — 세부 유형을 골라 주세요",

@@ -4,8 +4,9 @@
 // 점검 규칙은 lib/register/bundle 에 있고 여기는 파일을 읽어 넘기기만 한다. 읽는 중에는 「아직」 으로 본다(다음 단추가 막힌다).
 import { useEffect, useMemo, useState } from "react"
 
+import { autoTable, cellKey, readDatasetHead, tableRead, type AutoTable, type Edits } from "@/lib/register/bundle/auto-input"
 import { judgeMaterials, type MaterialsInput } from "@/lib/register/bundle/materials"
-import { readReferenceFile, type ReferenceRead, type ReferenceSide } from "@/lib/register/bundle/reference"
+import { readReferenceFile, referenceRows, type ReferenceRead, type ReferenceSide } from "@/lib/register/bundle/reference"
 import { zipReport, type ZipReport } from "@/lib/register/bundle/zip-top"
 import type { ModelPath } from "@/lib/register/question-flow"
 
@@ -33,7 +34,15 @@ export type BundleContext = Pick<MaterialsInput, "target" | "problem" | "classVa
   modelFile: File | null
   /** 표 모델이면 zip 묶음에도 기준 파일이 있어야 한다. */
   needReference: boolean
+  /** 학습 데이터셋 파일 — 표 모델의 기준 입력을 이 파일 앞 줄에서 채운다(0237 B-①) */
+  datasetFile: File | null
 }
+
+/** 기준 입력 자동 채움의 상태. off: 표 모델이 아니거나 데이터셋 파일이 없다(파일로 올린다). */
+export type AutoInput =
+  | { state: "off" | "reading" }
+  | { state: "failed"; reason: string }
+  | ({ state: "table"; setCell: (row: number, column: number, value: string) => void } & AutoTable)
 
 export function useBundleMaterials(c: BundleContext) {
   const [path, setPath] = useState<ModelPath | null>(null) // 올리기 방법(0237). 고르기 전에는 null
@@ -42,8 +51,29 @@ export function useBundleMaterials(c: BundleContext) {
   const [entry, setEntry] = useState<File | null>(null)
   const [requirements, setRequirements] = useState<File | null>(null)
   const [zip, setZip] = useState<File | null>(null)
-  const input = useRead(refInput, readSide("기준 입력"), "input")
+  const manualInput = useRead(refInput, readSide("기준 입력"), "input")
   const answer = useRead(refAnswer, readSide("기준 답"), "answer")
+  const source = c.needReference ? c.datasetFile : null
+  const head = useRead(source, (file) => readDatasetHead(file, c.target), `head-${c.target}`)
+  // 고친 칸은 그 데이터셋 파일 · 타깃 열에서만 유효하다
+  const [edits, setEdits] = useState<{ file: File; target: string; cells: Edits } | null>(null)
+  const cells = edits && edits.file === source && edits.target === c.target ? edits.cells : null
+  const answerRows = answer?.ok ? referenceRows(answer.file).length : null
+  const table = useMemo(() => (head?.ok ? autoTable(head, answerRows, cells ?? {}) : null), [head, answerRows, cells])
+  const input = useMemo<ReferenceRead | null>(
+    () => (table ? tableRead(table) : manualInput),
+    [table, manualInput],
+  )
+  const setCell = (row: number, column: number, value: string) => {
+    if (source) setEdits({ file: source, target: c.target, cells: { ...cells, [cellKey(row, column)]: value } })
+  }
+  const auto: AutoInput = !source
+    ? { state: "off" }
+    : table
+      ? { state: "table", ...table, setCell }
+      : head && !head.ok
+        ? { state: "failed", reason: head.reason }
+        : { state: "reading" }
   const zipSeen: ZipReport | null = useRead(zip, (file) => zipReport(file, c.needReference), `zip-${c.needReference}`)
   const classValues = c.classValues.join(";")
   const judged = useMemo(
@@ -61,13 +91,15 @@ export function useBundleMaterials(c: BundleContext) {
     setEntry(null)
     setRequirements(null)
     setZip(null)
+    setEdits(null)
   }
   return {
     path, setPath,
     refInput, setRefInput, refAnswer, setRefAnswer, entry, setEntry, requirements, setRequirements, zip, setZip,
     judged,
-    /** 읽은 기준 입력(읽는 중 · 안 골랐으면 null) */
+    /** 읽은 기준 입력(자동 채움이면 그 표, 아니면 올린 파일. 읽는 중 · 없으면 null) */
     input,
+    auto,
     /** 읽은 기준 답(읽는 중 · 안 골랐으면 null) — 라벨 미리 채움이 쓴다(0231) */
     answer,
     zipSeen,
