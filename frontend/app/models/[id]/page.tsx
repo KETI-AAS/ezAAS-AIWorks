@@ -11,6 +11,8 @@ import { engineIoOf, supportedFramework } from "@/lib/registry/detail-view"
 import { loadContract } from "@/lib/inference/contract-source"
 import { deViewerId } from "@/lib/de/config"
 import { getCatalogDataset, getCatalogModel } from "@/lib/registry/catalog"
+import type { CatalogDatasetDetail } from "@/lib/registry/catalog-types"
+import type { DatasetHints } from "@/lib/register/conflict-candidates"
 
 // 연결 값(DE_BINDINGS)과 AAS 계약을 요청 때 읽는다. 빌드 때 고정하면 안 된다.
 export const dynamic = "force-dynamic"
@@ -66,7 +68,7 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
         files={versionFilesAt(d, versionId)}
         trainLineage={d.lineage.find((x) => x.ai_model_version_id === versionId)}
         viewerId={deViewerId()}
-        registered={{ versionId: d.first_version_id, overrides: d.overrides, visibility: d.visibility, trainingDataset: d.training_dataset }}
+        registered={{ versionId: d.first_version_id, overrides: d.overrides, visibility: d.visibility, trainingDataset: d.training_dataset, hints: ds?.kind === "ok" ? datasetHintsOf(ds.data) : undefined }}
         values={{
           io: engineIoOf(contract),
           framework: supportedFramework(d.framework, d.overrides),
@@ -77,6 +79,12 @@ async function RegisteredModelPage({ id, versionId }: { id: string; versionId: n
       />
     </>
   )
+}
+
+// 어긋남 고침 칸의 후보에 쓸 데이터셋 값
+function datasetHintsOf(d: CatalogDatasetDetail): DatasetHints {
+  const s = d.file_summary
+  return { target: d.target, labels: d.label_classes, columns: s?.columnNames ?? [], fileLabels: s?.labels?.counts.map((c) => c.label) ?? [] }
 }
 
 export default async function ModelPage({

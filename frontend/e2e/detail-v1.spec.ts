@@ -29,6 +29,9 @@ test("모델 상세: 고친 도구 · 회귀 지표 · 명판 출처 · 입력 �
   await expect(page.getByTestId("supported-framework")).toHaveText("CatBoost")
   await expect(page.getByTestId("framework-source")).toContainText("직접 고침 · AAS 값은 scikit-learn 1.7 · 사용자 43")
   // 고친 값과 출처는 「지원 환경」 한 곳. 위 「직접 고친 칸」 은 무엇을 고쳤는지만 적는다
+  // 고친 뒤 추론 가능이면 상자 대신 접힌 한 줄(0243)
+  await expect(page.getByTestId("conflict-fixed-line")).toHaveText("직접 고친 칸 1개 — 도구 CatBoost (AAS 값은 scikit-learn 1.7)")
+  await expect(page.getByTestId("engine-conflict-panel")).not.toHaveAttribute("open")
   const fixedLine = page.getByTestId("conflict-source-ai_framework")
   await expect(fixedLine).toHaveText("도구직접 고침 — 값과 출처는 「지원 환경」에 있습니다")
 
@@ -225,6 +228,7 @@ async function latinLeft(page: Page): Promise<string[]> {
 test("영어 훑기: 판정 risk 모델 상세의 까닭 줄 · 어긋남 판에 엔진 낱말이 없다", async ({ page }) => {
   await page.goto("/models/reg-61")
   await expect(page.getByTestId("infer-reason")).toContainText("판정: 엇갈림이 있음")
+  await expect(page.getByTestId("conflict-other-model")).toContainText("올린 모델 파일은 .cbm 입니다")
   const locked = page.getByTestId("conflict-locked")
   await locked.locator("summary").click()
   await expect(page.getByTestId("conflict-locked-file_extension")).toContainText("모델 파일 확장자")

@@ -52,4 +52,12 @@ export const SOURCE_WORDS = {
   aasFileType: "AAS 파일 형식에서",
   /** 데이터 카테고리: 올린 데이터셋 파일의 확장자에서(AAS 칸보다 먼저 · 0256) */
   datasetFileFormat: "데이터셋 파일 형식에서",
+  /** 어긋남 고침 후보(0243): 준비 검사에서 모델이 실제로 낸 답의 키 */
+  modelAnswer: "모델이 낸 답에서",
+  /** 등록 2 단계에 사람이 적은 값 */
+  registerScreen: "등록 화면에서",
+  /** 첨부 주석 파일이 말한 타깃 */
+  annotation: "첨부 주석 파일에서",
+  /** 등록소에 남은 데이터셋의 타깃 · 라벨 */
+  datasetRecord: "데이터셋 정보에서",
 } as const
