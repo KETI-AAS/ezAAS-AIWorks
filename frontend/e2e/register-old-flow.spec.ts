@@ -148,6 +148,12 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   // 2 단계: 추출 칸은 그 구조에서 채워진다(데이터셋 버전 5.0) · 3 단계까지
   await expect(page.getByRole("heading", { name: "정보 입력 — 모델을 돌릴 계약서를 만듭니다" })).toBeVisible()
   await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible()
+  // 2 단계(검수 9): 「AAS 자세한 정보」 의 트리에도 찾기 칸이 있고, 값으로 찾으면 그 가지가 펼쳐진다
+  const more = page.getByTestId("aas-more-model")
+  await more.locator("summary").click()
+  await more.getByLabel("AAS 트리에서 찾기").fill("torch-e2e")
+  await expect(more.locator("[data-match]")).toContainText("Framework")
+  await more.locator("summary").click()
   await fillSteps(page, { modelFile: { name: "model.zip", mimeType: "application/zip" }, assetLabel: "모델 패키지" })
 
   // 허브 인스턴스도 등록 단추가 켜지고, 누르면 허브 키로 간다(파일 해시 없음). 서비스가 접속 정보 없음(503)을 답하면 그 까닭(설정 이름 포함 · 파일 업로드 안내 없음)을 내부 코드 없이 보인다
