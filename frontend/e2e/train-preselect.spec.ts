@@ -91,5 +91,10 @@ test("미리 고른 뒤에도 사람이 다른 모델로 바꿀 수 있다 (가�
   await expectPicked(page, 33)
   await pickModel(page, 3)
   await expectPicked(page, 3)
+  // 검색 칸(0241): 치는 대로 걸러지고, 지우면 고른 카드가 그대로 돌아온다
+  await page.getByLabel("모델 이름 · 태그로 찾기").fill("없는글")
+  await expect(page.getByTestId("train-workbench")).toContainText("「없는글」 와 맞는 항목이 없습니다")
+  await page.getByLabel("모델 이름 · 태그로 찾기").fill("")
+  await expectPicked(page, 3)
   await expect(page.getByTestId("train-model-contract").getByTestId("train-contract-trainable")).toHaveAttribute("data-trainable", "true")
 })

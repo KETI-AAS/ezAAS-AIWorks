@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { toAssetPairs } from "@/lib/registry/catalog-adapter"
 import type { CatalogDataset, CatalogModel, CatalogPairLine } from "@/lib/registry/catalog-types"
 import { pairFacetValues, pairFilterGroups, presentFilterGroups } from "@/lib/registry-facets"
@@ -26,6 +26,7 @@ import { assetPairs as samplePairs, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { SHOW_SAMPLE_DATA } from "@/lib/visibility"
 import { taskWord } from "@/lib/register/code-words"
+import { noMatchText } from "@/lib/search/live-search"
 
 type SortKey = "latest" | "downloads" | "performance" | "used"
 
@@ -100,15 +101,13 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
             </p>
           </div>
 
-          <div className="relative max-w-2xl">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="AI 페어를 이름, 태스크, 프레임워크, 태그로 찾아보세요"
-              className="h-11 rounded-xl pl-9 text-sm"
-            />
-          </div>
+          <SearchInput
+            value={query}
+            onSearch={setQuery}
+            placeholder="AI 페어를 이름, 태스크, 프레임워크, 태그로 찾아보세요"
+            wrapperClassName="max-w-2xl"
+            className="h-11 rounded-xl text-sm"
+          />
 
           <div className="flex flex-wrap gap-2">
             <StatChip label="전체 AI 페어" value={assetPairs.length} />
@@ -193,7 +192,7 @@ export function PairsExplorer({ catalog }: { catalog?: PairsCatalog }) {
                   <Search className="size-5" />
                 </EmptyMedia>
                 <EmptyTitle>조건에 맞는 AI 페어가 없습니다</EmptyTitle>
-                <EmptyDescription>필터를 조정하거나 검색어를 변경해 보세요.</EmptyDescription>
+                <EmptyDescription>{query ? noMatchText(query) : "필터를 조정하거나 검색어를 변경해 보세요."}</EmptyDescription>
               </EmptyHeader>
               {hasFilters && (
                 <Button variant="outline" onClick={reset}>

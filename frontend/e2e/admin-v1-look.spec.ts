@@ -98,6 +98,10 @@ test("조치: 버전 기록은 등록 서버의 버전을 보이고, 다시 검�
     return json(r, 202, { job_id: 63, status: "queued" })
   })
   await page.goto("/admin")
+  // 검색 칸(0241): 치는 대로 걸러지고, 맞는 것이 없으면 한 줄로 말한다
+  await page.getByLabel("AAS 검색").fill("없는글")
+  await expect(page.getByTestId("aas-table")).toContainText("「없는글」 와 맞는 항목이 없습니다")
+  await page.getByLabel("AAS 검색").fill("")
   await expect(modelRow(page, "설비 전력 회귀 모델").getByTestId("aas-state")).toHaveText("검사 실패")
 
   await modelRow(page, "설비 고장 분류 모델").getByRole("button", { name: "더 보기" }).click()

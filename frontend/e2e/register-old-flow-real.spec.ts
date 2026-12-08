@@ -42,7 +42,6 @@ test("실제 엔진: 옛 등록 세 단계로 Hub 목록의 줄 + 묶음을 올�
   await page.goto("/register")
   await expect(page.getByTestId("hub-row").first()).toBeVisible({ timeout: 20_000 })
   await page.getByLabel("AAS 찾기").fill(hubName)
-  await page.getByTestId("hub-search").click()
   const row = page.getByTestId("hub-row").filter({ hasText: hubName })
   await expect(row).toHaveCount(1, { timeout: 20_000 })
   await expect(page.getByTestId("hub-row")).toHaveCount(1) // 찾기 결과가 그 줄 하나뿐이다

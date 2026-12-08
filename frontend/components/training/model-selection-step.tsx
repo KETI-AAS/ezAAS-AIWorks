@@ -1,11 +1,11 @@
 "use client"
 
-import { ArrowRight, Search } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   ALL,
@@ -16,6 +16,7 @@ import {
   type TrainModelCard,
 } from "@/lib/training/model-cards"
 import type { TaskType } from "@/lib/registry-data"
+import { noMatchText } from "@/lib/search/live-search"
 
 import { SelectableModelCard } from "./model-selection-card"
 
@@ -58,7 +59,7 @@ export function ModelSelectionStep({
           />
         )}
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <ModelGrid cards={filtered} loadError={loadError} selected={chosen} onSelect={onSelect} />
+          <ModelGrid cards={filtered} query={query} loadError={loadError} selected={chosen} onSelect={onSelect} />
           <SelectedPanel card={chosen} contractSlot={contractSlot} />
         </div>
         <div className="flex justify-end border-t border-border pt-5">
@@ -121,16 +122,7 @@ function FilterBar({
   return (
     <div className="flex flex-col gap-4 sm:flex-row">
       <FieldLine label="찾기" help="모델 이름이나 태그에 들어 있는 낱말로 목록을 좁힙니다.">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => onQuery(e.target.value)}
-            placeholder="모델 이름 · 태그로 찾기"
-            aria-label="모델 이름 · 태그로 찾기"
-            className="pl-9"
-          />
-        </div>
+        <SearchInput value={query} onSearch={onQuery} placeholder="모델 이름 · 태그로 찾기" aria-label="모델 이름 · 태그로 찾기" />
       </FieldLine>
       <FieldLine label="문제 유형 (Problem type)" help="분류는 정해진 값 가운데 하나를, 회귀는 숫자를 맞힙니다. 내 데이터의 타깃 열과 같은 유형을 고르세요.">
         <FilterSelect value={task} values={tasks} text={taskText} onChange={onTask} label="문제 유형 (Problem type)" />
@@ -173,11 +165,13 @@ function FilterSelect({
 
 function ModelGrid({
   cards,
+  query,
   loadError,
   selected,
   onSelect,
 }: {
   cards: TrainModelCard[]
+  query: string
   loadError: string | null
   selected: TrainModelCard | null
   onSelect: (composition: string) => void
@@ -197,7 +191,7 @@ function ModelGrid({
     return (
       <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-muted/20 py-12 text-center">
         <p className="text-sm font-medium">조건에 맞는 모델이 없습니다</p>
-        <p className="text-xs text-muted-foreground">찾는 낱말이나 거르개를 바꿔 보세요.</p>
+        <p className="text-xs text-muted-foreground">{query ? noMatchText(query) : "찾는 낱말이나 거르개를 바꿔 보세요."}</p>
       </div>
     )
   }

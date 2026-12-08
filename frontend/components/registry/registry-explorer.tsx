@@ -5,10 +5,11 @@ import { useMemo, useState, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { presentFilterGroups } from "@/lib/registry-facets"
 import { cn } from "@/lib/utils"
+import { noMatchText } from "@/lib/search/live-search"
 
 export interface FilterGroup {
   id: string
@@ -139,15 +140,13 @@ export function RegistryExplorer<T>({
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
           <p className="max-w-2xl text-muted-foreground text-pretty">{description}</p>
         </div>
-        <div className="relative max-w-2xl">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={searchPlaceholder}
-            className="h-11 rounded-xl pl-9 text-sm"
-          />
-        </div>
+        <SearchInput
+          value={query}
+          onSearch={setQuery}
+          placeholder={searchPlaceholder}
+          wrapperClassName="max-w-2xl"
+          className="h-11 rounded-xl text-sm"
+        />
       </div>
 
       {/* Selected filter chips */}
@@ -248,7 +247,7 @@ export function RegistryExplorer<T>({
                   <Search className="size-5" />
                 </EmptyMedia>
                 <EmptyTitle>조건에 맞는 결과가 없습니다</EmptyTitle>
-                <EmptyDescription>필터를 조정하거나 검색어를 변경해 보세요.</EmptyDescription>
+                <EmptyDescription>{query ? noMatchText(query) : "필터를 조정하거나 검색어를 변경해 보세요."}</EmptyDescription>
               </EmptyHeader>
               {hasFilters && (
                 <Button variant="outline" onClick={clearAll}>

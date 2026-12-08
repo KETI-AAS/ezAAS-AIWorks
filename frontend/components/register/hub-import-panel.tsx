@@ -2,27 +2,29 @@
 
 // 등록 1 단계 「ezAAS 허브에서 모델 가져오기」 목록. 등록 서비스가 Hub 동기화 표를 읽기만 해서 준 진짜 목록이다(견본 아님).
 // 가져오기를 누르면 그 인스턴스의 AAS 구조(environment)를 받아 부모가 옛 트리 · 옛 추출로 넘긴다. 오류는 지어내지 않고 서비스가 준 글을 보인다.
-import { AlertCircle, ArrowRight, Boxes, LoaderCircle, Search, Server } from "lucide-react"
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
+import { AlertCircle, ArrowRight, Boxes, LoaderCircle, Server } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import type { RegError } from "@/lib/register/client"
 import { getHubEnvironment, listHubInstances, type HubItem, type HubList } from "@/lib/register/hub-client"
 import { filterLine, isProductUriMissing, itemMeta, PRODUCT_URI_MISSING_TEXT, showDeletedToggle, syncLine } from "@/lib/register/hub-view"
+import { noMatchText } from "@/lib/search/live-search"
 
 const PAGE = 20
 
-type ListState = { status: "loading" } | { status: "error"; error: RegError } | { status: "ok"; data: HubList }
+// q: 그 목록을 받을 때 찾은 글(칸에 더 친 글과 다를 수 있다)
+type ListState = { status: "loading" } | { status: "error"; error: RegError } | { status: "ok"; data: HubList; q: string }
 
 export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvironment, aasxSource: "hub" | "mirror" | null) => void }) {
-  const [text, setText] = useState("")
   const [q, setQ] = useState("")
   const [withDeleted, setWithDeleted] = useState(false)
   const [offset, setOffset] = useState(0)
   const [list, setList] = useState<ListState>({ status: "loading" })
+  const [fetching, setFetching] = useState(true)
   const [busyKey, setBusyKey] = useState<number | null>(null)
   const [importError, setImportError] = useState<{ key: number; message: string } | null>(null)
   const [showToggle, setShowToggle] = useState(false) // 주소에 ?all=1 이 있을 때만 「지워진 것도 보기」 를 그린다(검수용). 처음 그릴 때는 없다.
@@ -34,20 +36,22 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
 
   const load = useCallback(async () => {
     const mine = ++seq.current
-    setList({ status: "loading" })
+    // 받아 둔 줄은 새 답이 올 때까지 둔다 — 치는 동안 목록이 깜박이지 않게
+    setFetching(true)
+    setList((prev) => (prev.status === "ok" ? prev : { status: "loading" }))
     const r = await listHubInstances({ q, includeDeleted: withDeleted, limit: PAGE, offset })
-    if (mine !== seq.current) return
-    setList(r.ok ? { status: "ok", data: r.data } : { status: "error", error: r.error })
+    if (mine !== seq.current) return // 늦게 온 앞선 답은 버린다
+    setFetching(false)
+    setList(r.ok ? { status: "ok", data: r.data, q } : { status: "error", error: r.error })
   }, [q, withDeleted, offset])
 
   useEffect(() => {
     void load()
   }, [load])
 
-  function search(e: FormEvent) {
-    e.preventDefault()
+  function search(next: string) {
     setOffset(0)
-    setQ(text)
+    setQ(next)
   }
 
   async function pick(item: HubItem) {
@@ -64,6 +68,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
   }
 
   const data = list.status === "ok" ? list.data : null
+  const shownQuery = list.status === "ok" ? list.q : ""
   const sync = data ? syncLine(data.sync) : null
 
   return (
@@ -89,22 +94,20 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
 
       {data && (
         <p data-testid="hub-filter-line" className="px-1 text-xs text-muted-foreground">
-          {filterLine(data, { withDeleted, searching: q !== "" })}
+          {filterLine(data, { withDeleted, searching: shownQuery !== "" })}
         </p>
       )}
 
-      <form onSubmit={search} className="flex flex-wrap items-center gap-2">
-        <Input
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput
           aria-label="AAS 찾기"
           placeholder="이름 · AAS 식별자로 찾기"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          className="max-w-xs"
+          value={q}
+          onSearch={search}
+          wrapperClassName="w-full max-w-xs"
         />
-        <Button type="submit" variant="outline" size="sm" data-testid="hub-search">
-          <Search data-icon="inline-start" />
-          찾기
-        </Button>
+        {/* 줄을 둔 채 다시 읽는 동안: 칸 옆에서 돌아 아래 목록이 밀리지 않는다 */}
+        {fetching && list.status === "ok" && <LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-label="찾는 중" data-testid="hub-fetching" />}
         {showToggle && (
           <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <input
@@ -118,7 +121,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
             AAS 허브에서 지워진 것도 보기
           </label>
         )}
-      </form>
+      </div>
 
       {list.status === "loading" && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="hub-loading">
@@ -139,7 +142,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
 
       {data && data.items.length === 0 && (
         <p className="text-sm text-muted-foreground" data-testid="hub-empty">
-          {q ? "찾은 AAS 가 없습니다." : "AAS 허브에 AAS 가 없습니다."}
+          {shownQuery ? noMatchText(shownQuery) : "AAS 허브에 AAS 가 없습니다."}
         </p>
       )}
 
@@ -160,10 +163,10 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
             {data.offset + 1}–{data.offset + data.items.length} / {data.total}
           </span>
           <span className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={data.offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
+            <Button variant="outline" size="sm" disabled={fetching || data.offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
               이전
             </Button>
-            <Button variant="outline" size="sm" disabled={data.offset + data.items.length >= data.total} onClick={() => setOffset(offset + PAGE)}>
+            <Button variant="outline" size="sm" disabled={fetching || data.offset + data.items.length >= data.total} onClick={() => setOffset(offset + PAGE)}>
               다음
             </Button>
           </span>
