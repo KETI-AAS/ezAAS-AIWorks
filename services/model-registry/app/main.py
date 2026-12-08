@@ -29,7 +29,7 @@ from .inputs_forward import forward as forward_inference_input
 from .logsetup import setup_logging
 from .model_card import parse_card
 from .overrides import apply_overrides
-from .reference_input import INPUT_FILE, READY, UNREADABLE, read_for_version
+from .reference_input import BUNDLE_NOT_STORED, INPUT_FILE, MISSING, READY, UNREADABLE, read_for_version
 from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, upload_aasx
 from .request_id import RequestIdApp
 from .settings import Settings, check_hub_source, load_settings
@@ -370,16 +370,22 @@ async def get_model_registration(version_id: str, request: Request):
         raise _bad_request("모델 판 번호는 양의 정수여야 한다")
     deps = get_deps()
     vid = int(version_id)
+    row, first = await _registration_or_later(deps, vid)
+    out = (await _with_contracts(deps, [row]))[0]
+    return db_read.as_later_version(out, vid) if first is not None else out
+
+
+async def _registration_or_later(deps: Deps, vid: int) -> tuple[dict, int | None]:
+    """판의 등록 행과, 학습으로 생긴 뒤 판이면 그 모델의 첫 판 번호. 등록 행이 없으면 404.
+    뒤 판은 그 모델의 첫 판 등록 행을 읽는다(읽기만 — 맞추기 · 고치기는 등록한 판 몫)."""
     row = await run_in_threadpool(deps.get_registration, vid)
     first = None
     if row is None and deps.registered_version_of is not None:
-        # 학습으로 생긴 뒤 판: 그 모델의 첫 판 등록 행을 읽어 그 판 번호로 돌려준다(읽기만 — 맞추기 · 고치기는 등록한 판 몫).
         first = await run_in_threadpool(deps.registered_version_of, vid)
         row = await run_in_threadpool(deps.get_registration, first) if first is not None else None
     if row is None:
         raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
-    out = (await _with_contracts(deps, [row]))[0]
-    return db_read.as_later_version(out, vid) if first is not None else out
+    return row, first
 
 
 @app.get("/model-registrations/{version_id}/files/{kind}")
@@ -457,16 +463,24 @@ async def get_reference_input(version_id: str, request: Request):
         raise _bad_request("모델 판 번호는 양의 정수여야 한다")
     deps = get_deps()
     vid = int(version_id)
-    if await run_in_threadpool(deps.get_registration, vid) is None:
-        raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
+    _, first = await _registration_or_later(deps, vid)
+    # 학습으로 생긴 뒤 판은 제 묶음의 기준 입력을 먼저 읽고, 묶음에 없을 때만(없음 · 묶음 행 없음) 그 모델 첫 판의 것을 준다(0269 R10).
+    read_from = vid
     try:
         out = await run_in_threadpool(
             read_for_version, vid, bundle_ref=deps.bundle_ref, open_object=deps.store.open_ranged, bucket=deps.bucket
         )
+        if first is not None and (out.state == MISSING or out.reason == BUNDLE_NOT_STORED):
+            read_from = first
+            out = await run_in_threadpool(
+                read_for_version, first, bundle_ref=deps.bundle_ref, open_object=deps.store.open_ranged, bucket=deps.bucket
+            )
     except StoreUnavailable as e:
         log.error("기준 입력 읽기 중 저장소 오류: %s", str(e))
         raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True) from None
     body: dict = {"ai_model_version_id": vid, "state": out.state, "file": INPUT_FILE}
+    if read_from != vid:
+        body["read_from_version_id"] = read_from  # 뒤 판 묶음에 기준 입력이 없어 첫 판의 것을 줬다
     if out.state == READY:
         body["rows"] = out.rows
         if out.expected is not None:  # 기준 답(선택) — 화면의 「등록 때 기준 답과 같음」(0255)
