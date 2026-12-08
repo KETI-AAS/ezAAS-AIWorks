@@ -128,6 +128,45 @@ def test_학습이_만든_판의_상세에는_원래_모델_학습_작업_데이
     assert catalog_view.model_body(db_catalog.get_model(db_url, a.ai_model_version_id), 10_000)["lineage"] == []
 
 
+def test_계보는_거슬러_세어_세대_바로_위_맨_처음_바탕_모델을_주고_지운_중간_처음부터_고리를_견딘다(db_url, conn, actor_id, seeded):
+    # A(바탕 Qwen) → B → C 두 번 학습 · B 모델은 지움 · E 는 위 판 없이 학습 · F ↔ G 고리. 학습 표는 엔진 것이라 SQL 로 직접 넣는다
+    a, b, _ds = seeded
+    c, e, f, g = (_register(db_url, actor_id, f"urn:test:aas:{n}", name) for n, name in ((3, "셋째 모델"), (4, "처음부터 모델"), (5, "고리 하나"), (6, "고리 둘")))
+    one = lambda query, *params: conn.execute(query, params).fetchone()[0]
+    env = one("INSERT INTO env_profile (framework, framework_version, python_version) VALUES ('catboost', 'anc', '3.12') RETURNING env_profile_id")
+    recipe = one("INSERT INTO train_recipe (algorithm, split_method, train_ratio, test_ratio, created_by_app_user_id)"
+                 " VALUES ('CatBoost', 'random', 0.8, 0.2, %s) RETURNING train_recipe_id", actor_id)
+
+    def trained(base, made):
+        run = one("INSERT INTO train_run (aas_composition_id, train_recipe_id, base_ai_model_version_id, env_profile_id, trace_id, global_trace_id,"
+                  " created_by_app_user_id) SELECT min(aas_composition_id), %s, %s, %s, 't', 'g', %s FROM aas_composition RETURNING train_run_id",
+                  recipe, base.ai_model_version_id if base else None, env, actor_id)
+        conn.execute("INSERT INTO train_result (train_run_id, produced_model_version_id, input_data_hash, routine_version, input_contract, provenance)"
+                     " VALUES (%s, %s, %s, 'r1', '{}'::jsonb, 'real')", (run, made.ai_model_version_id, "d" * 64))
+
+    for base, made in ((a, b), (b, c), (None, e), (g, f), (f, g)):
+        trained(base, made)
+    qwen = {"TransferLearning": {"Name": "Qwen2.5-7B", "TimeStamp": ""}}
+    conn.execute("UPDATE model_version SET ai_type_specific_information = %s::jsonb WHERE ai_model_version_id = %s", (json.dumps(qwen), a.ai_model_version_id))
+    conn.execute("UPDATE ai_model SET deleted_at = now() WHERE ai_model_id = (SELECT ai_model_id FROM model_version WHERE ai_model_version_id = %s)",
+                 (b.ai_model_version_id,))
+
+    lines = {it["name"]: it["ancestry"] for it in catalog_view.models_body(db_catalog.list_models(db_url, 50))["items"]}
+    assert "둘째 모델" not in lines and all(len(x) == 1 for x in lines.values())
+    assert lines["셋째 모델"][0] == {
+        "ai_model_version_id": c.ai_model_version_id, "generation": 3,
+        "parent": {"ai_model_version_id": b.ai_model_version_id, "model_name": None},  # 지운 중간: 이름만 빈다
+        "root": {"ai_model_version_id": a.ai_model_version_id, "model_name": "첫 모델"},
+        "base_model": {"name": "Qwen2.5-7B", "timestamp": None}, "from_scratch": False, "broken": False}
+    first = lines["첫 모델"][0]
+    assert (first["generation"], first["parent"], first["base_model"]["name"], first["from_scratch"]) == (1, None, "Qwen2.5-7B", False)
+    assert (lines["처음부터 모델"][0]["generation"], lines["처음부터 모델"][0]["from_scratch"]) == (1, True)
+    loop = lines["고리 하나"][0]
+    assert (loop["generation"], loop["broken"], loop["root"]["ai_model_version_id"]) == (2, True, g.ai_model_version_id)
+    # 상세 · AI 페어 상세(같은 get_model 길)도 같은 줄
+    assert catalog_view.model_body(db_catalog.get_model(db_url, c.ai_model_version_id), 10_000)["ancestry"] == lines["셋째 모델"]
+
+
 
 def test_도구별_정보와_판의_파일_요약이_상세까지_읽힌다(db_url, conn, seeded):
     a, _b, ds = seeded

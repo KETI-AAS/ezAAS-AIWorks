@@ -76,6 +76,38 @@ LEFT JOIN dataset_version dv ON dv.aid_version_id = r.aid_version_id
 LEFT JOIN ai_dataset d ON d.ai_dataset_id = dv.aid_id
 WHERE v.ai_model_id = %s ORDER BY t.produced_model_version_id DESC
 """
+# 판마다 바탕 모델 계보(0259): 시작 판 → train_result → train_run.base_ai_model_version_id → … 를 거슬러 센다. 뿌리는 저장하지 않는다.
+# 위 칸이 없는 판이 뿌리(맨 위)다. 지나온 판을 다시 만나거나 50 단을 넘으면 멈춘다 — 그 판은 학습 결과인데 위로 못 간 것이라 끊김으로 본다(catalog_view).
+# 지운 모델(deleted_at)의 판도 지나가고 이름만 비운다. 바탕 모델 이름은 판의 AITypeSpecificInformation 에서 순수 함수가 읽는다(시작 판 · 뿌리 판 둘을 싣는다).
+_ANCESTRY = """
+WITH RECURSIVE up AS (
+    SELECT v.ai_model_version_id AS start_id, v.ai_model_version_id AS cur_id, 1 AS depth, ARRAY[v.ai_model_version_id] AS seen
+    FROM model_version v WHERE v.ai_model_id = ANY(%s)
+  UNION ALL
+    SELECT up.start_id, r.base_ai_model_version_id, up.depth + 1, up.seen || r.base_ai_model_version_id
+    FROM up
+    JOIN train_result t ON t.produced_model_version_id = up.cur_id
+    JOIN train_run r ON r.train_run_id = t.train_run_id
+    WHERE r.base_ai_model_version_id IS NOT NULL AND r.base_ai_model_version_id <> ALL (up.seen) AND up.depth < 50
+)
+SELECT top.start_id AS ai_model_version_id, sv.ai_model_id, top.depth AS generation,
+       sv.ai_type_specific_information AS own_ai_type,
+       p.cur_id AS parent_id, pm.name AS parent_name,
+       top.cur_id AS root_id, rm.name AS root_name, rv.ai_model_version_id IS NOT NULL AS root_found,
+       rv.ai_type_specific_information AS root_ai_type,
+       rt.train_result_id IS NOT NULL AS root_trained, rt.base_ai_model_version_id AS root_base_id
+FROM (SELECT DISTINCT ON (start_id) start_id, cur_id, depth FROM up ORDER BY start_id, depth DESC) top
+JOIN model_version sv ON sv.ai_model_version_id = top.start_id
+LEFT JOIN up p ON p.start_id = top.start_id AND p.depth = 2
+LEFT JOIN model_version pv ON pv.ai_model_version_id = p.cur_id
+LEFT JOIN ai_model pm ON pm.ai_model_id = pv.ai_model_id AND pm.deleted_at IS NULL
+LEFT JOIN model_version rv ON rv.ai_model_version_id = top.cur_id
+LEFT JOIN ai_model rm ON rm.ai_model_id = rv.ai_model_id AND rm.deleted_at IS NULL
+LEFT JOIN LATERAL (SELECT t.train_result_id, r.base_ai_model_version_id FROM train_result t
+                   JOIN train_run r ON r.train_run_id = t.train_run_id
+                   WHERE t.produced_model_version_id = top.cur_id LIMIT 1) rt ON true
+ORDER BY top.start_id DESC
+"""
 _AAS_OF_PAIR = "SELECT aas_json FROM aas_instance WHERE aas_composition_id = %s"
 # 데이터셋 한 줄 + 대표 판(현재 판, 없으면 마지막 판). 판 메타의 학습 계약 거울(aiworks_train_contract)은 화면에 안 나가서 뺀다.
 _DATASET = """
@@ -178,7 +210,25 @@ def _all(db_url: str, sql: str, params: tuple) -> list[dict[str, Any]]:
 def list_models(db_url: str, limit: int, q: str | None = None) -> list[dict[str, Any]]:
     """모델 줄(마지막 판 · 가장 새 짝 포함)을 첫 판 번호가 큰 것부터 limit 개. q 가 있으면 이름 · 태그에 그 글이 든 줄만."""
     find, words = (_FIND.format(t="m"), (q, q)) if q else ("", ())
-    return _all(db_url, _MODEL + find + " ORDER BY m.ai_model_id DESC LIMIT %s", (*words, limit))
+
+    def _read():
+        with _connect(db_url) as conn:
+            rows = conn.execute(_MODEL + find + " ORDER BY m.ai_model_id DESC LIMIT %s", (*words, limit)).fetchall()
+            _attach_ancestry(conn, rows)
+            return rows
+
+    return _guard(_read)
+
+
+def _attach_ancestry(conn, rows: list[dict[str, Any]]) -> None:
+    """모델 줄마다 그 모델의 판 전부의 계보 줄(새 판부터)을 ancestry 칸에 붙인다. 목록 한 번에 거슬러 세기 한 번."""
+    ids = [r["ai_model_id"] for r in rows]
+    found: dict[int, list[dict[str, Any]]] = {}
+    if ids:
+        for a in conn.execute(_ANCESTRY, (ids,)).fetchall():
+            found.setdefault(a["ai_model_id"], []).append(a)
+    for r in rows:
+        r["ancestry"] = found.get(r["ai_model_id"], [])
 
 
 def get_model(db_url: str, version_id: int) -> dict[str, Any] | None:
@@ -192,6 +242,7 @@ def get_model(db_url: str, version_id: int) -> dict[str, Any] | None:
             if model is None:
                 return None
             mid = model["ai_model_id"]
+            _attach_ancestry(conn, [model])
             versions = conn.execute(_VERSIONS, (mid,)).fetchall()
             pairs = conn.execute(_PAIRS_OF + " WHERE c.ai_model_id = %s ORDER BY c.aas_composition_id DESC", (mid,)).fetchall()
             lineage = conn.execute(_LINEAGE, (mid,)).fetchall()

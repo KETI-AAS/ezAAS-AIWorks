@@ -190,6 +190,8 @@ def model_item(r: dict) -> dict[str, Any]:
         "input_notes": input_notes(r["inputs"]) or input_notes(r.get("first_inputs")),
         # 사람이 고친 칸(0152) — 목록 카드도 상세와 같은 값을 보여야 해서 목록 줄에 싣는다(0233)
         "overrides": registry_overrides(r.get("first_details")),
+        # 판마다 바탕 모델 계보(0259) — 목록 카드 · 상세 · 학습 화면이 같은 줄을 쓴다
+        "ancestry": [ancestry_item(a) for a in r.get("ancestry") or []],
         "dataset": {"ai_dataset_id": r["ai_dataset_id"], "name": r["dataset_name"]} if r["ai_dataset_id"] is not None else None,
         "pair": ({"aas_composition_id": r["aas_composition_id"], "aas_identifier": r["aas_identifier"],
                   "aas_version_label": r["aas_version_label"]} if r["aas_composition_id"] is not None else None),
@@ -255,6 +257,56 @@ def lineage_item(r: dict) -> dict[str, Any]:
         "base": None if base is None else {"ai_model_version_id": base, "model_name": r["base_model_name"]},
         "ai_ready_dataset_id": r["ai_ready_dataset_id"], "dataset_name": r["dataset_name"],
         "trained_by": r["trained_by"],  # 학습 기록 화면은 넣은 사람만 연다(AI 엔진 규칙) — 화면이 링크를 낼지 가른다
+    }
+
+
+# 학습이 만든 판의 명판은 TransferLearning 에 바로 위 판을 이 머리의 URN 글로 적는다(엔진 training/artifact/nameplate.py)
+_TRAINED_URN = "urn:aiworks:model-version:"
+
+
+def _transfer_blocks(ai_type: Any) -> list[dict]:
+    """AITypeSpecificInformation 안 어느 깊이든 TransferLearning 묶음(Hub 명판은 여러 곳에 둔다)."""
+    found: list[dict] = []
+
+    def walk(value: Any) -> None:
+        for key, child in value.items() if isinstance(value, dict) else ():
+            if key == "TransferLearning" and isinstance(child, dict):
+                found.append(child)
+            walk(child)
+
+    walk(ai_type)
+    return found
+
+
+def base_model_of(ai_type: Any) -> dict[str, Any] | None:
+    """TransferLearning/Name(바탕 모델 이름)과 같은 묶음의 TimeStamp. 빈 글은 없음, 서로 다른 이름이 둘 이상이면 고르지 않는다."""
+    named = [(text_of(b.get("Name")), text_of(b.get("TimeStamp"))) for b in _transfer_blocks(ai_type)]
+    named = [(n.strip(), t.strip() if t else None) for n, t in named if n]
+    if len({n for n, _ in named}) != 1:
+        return None
+    return {"name": named[0][0], "timestamp": next((t for _, t in named if t), None)}
+
+
+def _claims_parent(ai_type: Any) -> bool:
+    """명판이 바로 위 판 URN 을 적었는가 — 학습 결과로 만든 판이라는 표시."""
+    return any(isinstance(v, str) and v.startswith(_TRAINED_URN) for b in _transfer_blocks(ai_type) for v in b.values())
+
+
+def ancestry_item(r: dict) -> dict[str, Any]:
+    """판 하나의 계보 한 줄(0259): 세대 · 바로 위 · 맨 처음 · 바탕 모델 · 처음부터 학습 · 끊김.
+    끊김: 맨 위 판이 학습 결과인데 위로 못 갔다(고리 · 50 단) · 맨 위 판 행이 없다 · 학습 기록이 없는데 명판은 바로 위 판을 적었다(학습 표가 지워짐)."""
+    generation = r["generation"]
+    cut = bool(r["root_trained"]) and r["root_base_id"] is not None
+    unlinked = not r["root_trained"] and _claims_parent(r["root_ai_type"])
+    from_scratch = generation == 1 and bool(r["root_trained"]) and r["root_base_id"] is None
+    return {
+        "ai_model_version_id": r["ai_model_version_id"], "generation": generation,
+        "parent": {"ai_model_version_id": r["parent_id"], "model_name": r["parent_name"]} if generation > 1 else None,
+        "root": {"ai_model_version_id": r["root_id"], "model_name": r["root_name"]},
+        # 판 자신의 명판 먼저, 없으면 맨 처음 판의 것(학습 결과 판은 아직 이름을 이어 쓰지 않는다)
+        "base_model": base_model_of(r["own_ai_type"]) or (base_model_of(r["root_ai_type"]) if generation > 1 else None),
+        "from_scratch": from_scratch,
+        "broken": cut or not r["root_found"] or unlinked,
     }
 
 
