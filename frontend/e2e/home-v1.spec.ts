@@ -53,7 +53,6 @@ for (const width of [1440, 1280, 390] as const) {
     await shot(page, `home-${width}`)
 
     await page.getByPlaceholder(BOX).fill("회귀")
-    await page.getByRole("button", { name: "찾아보기" }).click()
     await expect(page.getByTestId("home-search-results")).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "찾은 뒤 넘침").toBeLessThanOrEqual(0)
     expect(await englishIn(page), "찾은 뒤 영어 낱말").toEqual([])
@@ -76,21 +75,24 @@ test("찾기는 서버가 한다: 주소에 q 가 붙고 그 응답 줄만 보�
   await expect(page.getByTestId("home-stat-value")).toHaveText(["7", "1,234", "3"]) // 타일은 찾기와 상관없는 전체 수
 
   // 이름으로 찾기: 모델과 데이터셋이 함께
-  await page.getByPlaceholder(BOX).fill("고장")
-  await page.getByRole("button", { name: "찾아보기" }).click()
+  await expect(page.getByRole("button", { name: "찾아보기" })).toHaveCount(0)
+  await page.getByPlaceholder(BOX).fill("고장") // Enter 도 단추도 없이
   await expect(page.getByTestId("home-found")).toHaveText("모델 1개 · 데이터셋 1개 검색됨")
   await expect(page.getByTestId("home-found-datasets")).toContainText("설비 고장 기록")
 
   // 없는 글
   await page.getByPlaceholder(BOX).fill("없는글")
   await page.getByPlaceholder(BOX).press("Enter")
-  await expect(page.getByTestId("home-nothing-found")).toBeVisible()
+  await expect(page.getByTestId("home-nothing-found")).toContainText("「없는글」 와 맞는 항목이 없습니다")
   await expect(page.getByTestId("home-search-results")).toHaveCount(0)
 
-  // 뒤로 가면 칸의 글도 따라온다
-  await page.goBack()
-  await expect(page.getByPlaceholder(BOX)).toHaveValue("고장")
+  // 지우면 전체로, 다시 치면 바로. 치는 동안 방문 기록은 쌓이지 않는다
+  const visits = await page.evaluate(() => history.length)
+  await page.getByPlaceholder(BOX).fill("")
+  await expect(page.getByRole("heading", { name: "최근 등록한 모델" })).toBeVisible()
+  await page.getByPlaceholder(BOX).fill("고장")
   await expect(page.getByTestId("home-found-datasets")).toBeVisible()
+  expect(await page.evaluate(() => history.length)).toBe(visits)
 
   await page.getByRole("button", { name: "필터 초기화" }).click()
   await expect(page.getByRole("heading", { name: "최근 등록한 모델" })).toBeVisible()

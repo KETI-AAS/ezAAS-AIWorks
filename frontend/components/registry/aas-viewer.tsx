@@ -1,10 +1,14 @@
 "use client"
 
 import { CheckCircle2, FileJson, Network } from "lucide-react"
+import { useMemo, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
+import { SearchInput } from "@/components/ui/search-input"
 import type { TreeNode } from "@/lib/aas/aas-types"
+import { searchTree } from "@/lib/aas/tree-search"
+import { noMatchText } from "@/lib/search/live-search"
 import { AasTree } from "./aas-tree"
 
 /** Format a byte count into a short human-readable string. */
@@ -25,6 +29,8 @@ export function AasViewer({
   fileSize: number
   tree: TreeNode
 }) {
+  const [query, setQuery] = useState("")
+  const search = useMemo(() => searchTree(tree, query), [tree, query])
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
@@ -60,7 +66,19 @@ export function AasViewer({
           <Network className="size-4 text-primary" />
           AAS 계층
         </div>
-        <AasTree root={tree} />
+        <SearchInput
+          value={query}
+          onSearch={setQuery}
+          aria-label="AAS 트리에서 찾기"
+          placeholder="이름(idShort) · 값으로 찾기"
+          wrapperClassName="mb-2 max-w-sm"
+        />
+        {search && (
+          <p role="status" className="mb-2 text-xs text-muted-foreground" data-testid="aas-tree-found">
+            {search.matched.size > 0 ? `${search.matched.size}곳에서 찾았습니다` : noMatchText(query)}
+          </p>
+        )}
+        <AasTree root={tree} search={search} />
       </Card>
     </div>
   )

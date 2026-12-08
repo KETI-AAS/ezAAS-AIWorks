@@ -26,13 +26,12 @@ test("진짜 허브 사본: 목록 → 찾기 → 가져오기 → 트리 → �
   // 찾기: 줄 수가 줄고 모든 줄이 찾은 글을 이름 · 식별자 어디엔가 담는다
   const query = process.env.E2E_HUB_QUERY!.trim()
   await page.getByLabel("AAS 찾기").fill(query)
-  await page.getByTestId("hub-search").click()
   await expect.poll(pagerTotal).toBeLessThan(total)
   for (const text of await rows.allInnerTexts()) expect(text.toLowerCase()).toContain(query.toLowerCase())
 
   // AID · AIMN 이 있는 줄을 가져온다 → 옛 트리
   await page.getByLabel("AAS 찾기").fill("")
-  await page.getByTestId("hub-search").click()
+  await expect.poll(pagerTotal).toBe(total)
   const target = rows.filter({ hasText: "데이터셋 · 모델" }).first()
   await expect(target).toBeVisible()
   await target.getByRole("button", { name: /가져오기/ }).click()

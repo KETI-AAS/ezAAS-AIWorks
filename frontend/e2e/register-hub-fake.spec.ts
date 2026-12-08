@@ -73,7 +73,6 @@ async function pickHubRow(page: Page, hubKey: string, hubName: string) {
   await page.goto("/register")
   await expect(page.getByTestId("hub-row").first()).toBeVisible({ timeout: 20_000 })
   await page.getByLabel("AAS 찾기").fill(hubName)
-  await page.getByTestId("hub-search").click()
   const row = page.getByTestId("hub-row").filter({ hasText: hubName })
   await expect(row).toHaveCount(1, { timeout: 20_000 })
   const envRes = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/hub-instances/${hubKey}/environment`, { timeout: 60_000 })

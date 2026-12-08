@@ -12,7 +12,7 @@ import { CATALOG_LIST_LIMIT } from "@/lib/registry/catalog-limits"
 import { toDataset } from "@/lib/registry/catalog-adapter"
 import type { CatalogCounts, CatalogDataset, CatalogModel } from "@/lib/registry/catalog-types"
 import { homeModelLines, recentRegisteredModels } from "@/lib/registry/home-models"
-import { homeFacetValues, matchesSelected, readHomeQuery } from "@/lib/registry/home-search"
+import { homeFacetValues, matchesSelected } from "@/lib/registry/home-search"
 import { pairFilterGroups, presentFilterGroups } from "@/lib/registry-facets"
 
 // 홈 — 9월 판(982659c)의 자리 그대로: 머리 글 · 찾기 칸 · 숫자 타일 · 필터 줄 · 결과. 값은 모두 등록 DB 의 실제 값이다.
@@ -35,14 +35,7 @@ export function HomeExplorer({
 }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
-  const [draft, setDraft] = useState(query)
-  const [shownQuery, setShownQuery] = useState(query)
   const [selected, setSelected] = useState<Record<string, string[]>>({})
-  // 뒤로 가기처럼 주소의 q 가 바뀌면 칸의 글도 따라간다.
-  if (query !== shownQuery) {
-    setShownQuery(query)
-    setDraft(query)
-  }
 
   const modelLines = useMemo(() => homeModelLines(registered), [registered])
   const datasetLines = useMemo(() => datasets.map((d) => ({ dataset: toDataset(d), usedByCount: d.pair_count })), [datasets])
@@ -62,10 +55,8 @@ export function HomeExplorer({
     ? `모델 ${countText(unreadModels, foundModels.length)} · 데이터셋 ${countText(unreadDatasets, foundDatasets.length)} 검색됨${capped ? ` (한 번에 ${CATALOG_LIST_LIMIT}개까지만 봅니다)` : ""}`
     : null
 
-  const go = (text: string) => {
-    const q = readHomeQuery(text)
-    startTransition(() => router.push(q ? `/?q=${encodeURIComponent(q)}` : "/", { scroll: false }))
-  }
+  // 치는 동안 주소가 계속 바뀌므로 방문 기록을 쌓지 않는다(replace)
+  const go = (q: string) => startTransition(() => router.replace(q ? `/?q=${encodeURIComponent(q)}` : "/", { scroll: false }))
 
   const toggle = (groupId: string, option: string) =>
     setSelected((prev) => {
@@ -75,7 +66,6 @@ export function HomeExplorer({
 
   const reset = () => {
     setSelected({})
-    setDraft("")
     if (query) go("")
   }
 
@@ -102,19 +92,16 @@ export function HomeExplorer({
         </div>
 
         <HomeSearchBox
-          value={draft}
+          value={query}
           pending={pending}
-          onChange={setDraft}
-          onSubmit={() => {
-            go(draft)
-            document.getElementById("results")?.scrollIntoView({ behavior: "smooth" })
-          }}
+          onSearch={go}
+          onEnter={() => document.getElementById("results")?.scrollIntoView({ behavior: "smooth" })}
         />
 
         {counts && <HomeStats counts={counts} />}
       </section>
 
-      {/* 「찾아보기」 가 내려가는 자리는 9월 판처럼 필터 줄 머리다 */}
+      {/* Enter 가 내려가는 자리는 9월 판처럼 필터 줄 머리다 */}
       <div className="flex flex-col gap-8" id="results">
         {(groups.length > 0 || searching) && (
           <HomeFilters groups={groups} selected={selected} summary={summary} onToggle={toggle} onReset={reset} />
@@ -127,7 +114,7 @@ export function HomeExplorer({
           ) : unreadModels || (searching && unreadDatasets) ? (
             <p className="text-sm text-muted-foreground" data-testid="home-unread">목록을 불러오지 못했습니다.</p>
           ) : searching ? (
-            <HomeNothingFound />
+            <HomeNothingFound query={query} />
           ) : recent.length > 0 ? (
             <RecentModels lines={recent} />
           ) : (

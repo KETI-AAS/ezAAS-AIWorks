@@ -118,16 +118,27 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   expect(first.searchParams.get("include_deleted")).toBe("false")
   expect(first.searchParams.get("limit")).toBe("20")
 
-  // 찾기는 서비스에 q 로 간다
-  await page.getByLabel("AAS 찾기").fill("모터")
-  await page.getByTestId("hub-search").click()
+  // 찾기는 서비스에 q 로 간다 — 단추 없이, 글자마다가 아니라 멈춘 뒤 한 번
+  await expect(page.getByTestId("hub-search")).toHaveCount(0)
+  const before = asked.length
+  await page.getByLabel("AAS 찾기").pressSequentially("모터", { delay: 50 })
   await expect.poll(() => new URL(asked[asked.length - 1]).searchParams.get("q")).toBe("모터")
+  await page.waitForTimeout(600)
+  expect(asked.length - before).toBe(1)
 
   // 가져오기: 구조를 받아 옛 트리로 그리고, 허브 안내 띠가 뜬다(견본 안내는 없다)
   await page.getByTestId("hub-row").first().getByRole("button", { name: /가져오기/ }).click()
   await expect(page.getByText("AAS 허브에서 가져왔습니다")).toBeVisible()
   await expect(page.getByText("AAS 계층")).toBeVisible()
   await expect(page.getByText("StructShell", { exact: true })).toHaveCount(0) // 트리는 닫힌 채 시작한다(0137)
+  // 트리 안 찾기: 값으로 찾으면 그 가지가 펼쳐지고 표시되며, 지우면 닫힌 모습으로 돌아온다
+  await page.getByLabel("AAS 트리에서 찾기").fill("torch-e2e")
+  await expect(page.getByTestId("aas-tree-found")).toHaveText("1곳에서 찾았습니다")
+  await expect(page.locator("[data-match]")).toContainText("Framework")
+  await page.getByLabel("AAS 트리에서 찾기").fill("없는글")
+  await expect(page.getByTestId("aas-tree-found")).toHaveText("「없는글」 와 맞는 항목이 없습니다")
+  await page.getByLabel("AAS 트리에서 찾기").fill("")
+  await expect(page.getByText("StructShell", { exact: true })).toHaveCount(0)
   await expandNode(page, "AAS 환경")
   await expect(page.getByText("StructShell", { exact: true })).toBeVisible()
   await expect(page.getByTestId("hub-notice")).toContainText("AAS 허브에서 고른 AAS 로 등록합니다")

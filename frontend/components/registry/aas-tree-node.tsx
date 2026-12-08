@@ -23,6 +23,7 @@ import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import type { AasNodeType, TreeNode } from "@/lib/aas/aas-types"
 import { nodeTypeText } from "@/lib/aas/parse-aas-tree"
+import type { TreeSearch } from "@/lib/aas/tree-search"
 import { cn } from "@/lib/utils"
 
 /** Icon + color-token mapping for each AAS node type. */
@@ -77,6 +78,7 @@ export function AasTreeNode({
   defaultOpen,
   selectedId,
   onSelect,
+  search,
 }: {
   node: TreeNode
   depth: number
@@ -84,10 +86,16 @@ export function AasTreeNode({
   /** When provided, rows are selectable and the matching id is highlighted. */
   selectedId?: string
   onSelect?: (node: TreeNode) => void
+  search?: TreeSearch | null
 }) {
   const hasChildren = !!node.children && node.children.length > 0
   // 0137: every node starts collapsed (root row visible, expand chevron only).
-  const [open, setOpen] = useState(defaultOpen ?? false)
+  const [manual, setManual] = useState(defaultOpen ?? false)
+  // 찾는 동안은 맞은 곳까지 펼친다. 손으로 접고 편 것은 그 찾는 글에서만 — 글을 지우면 찾기 전 모습으로 돌아온다.
+  const [duringSearch, setDuringSearch] = useState<{ query: string; open: boolean } | null>(null)
+  const open = !search ? manual : duringSearch?.query === search.query ? duringSearch.open : search.open.has(node.id)
+  const toggle = () => (search ? setDuringSearch({ query: search.query, open: !open }) : setManual(!open))
+  const isMatch = search?.matched.has(node.id) ?? false
 
   const style = NODE_STYLE[node.type] ?? NODE_STYLE.Attribute
   const Icon = style.icon
@@ -104,7 +112,9 @@ export function AasTreeNode({
             : "hover:border-border hover:bg-muted/50",
           isSelected &&
             "border-primary/40 bg-primary/10 hover:border-primary/40 hover:bg-primary/10",
+          isMatch && "border-amber-500 bg-amber-100 hover:border-amber-500 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-950/40",
         )}
+        data-match={isMatch || undefined}
         style={{ marginLeft: depth * 20 }}
         role={selectable ? "button" : undefined}
         tabIndex={selectable ? 0 : undefined}
@@ -133,7 +143,7 @@ export function AasTreeNode({
             type="button"
             onClick={(e) => {
               e.stopPropagation()
-              setOpen((v) => !v)
+              toggle()
             }}
             className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             aria-label={open ? "접기" : "펼치기"}
@@ -184,6 +194,7 @@ export function AasTreeNode({
               depth={depth + 1}
               selectedId={selectedId}
               onSelect={onSelect}
+              search={search}
             />
           ))}
         </div>

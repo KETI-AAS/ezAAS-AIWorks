@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import type { HomeModelLine } from "@/lib/registry/home-models"
 import type { Dataset } from "@/lib/registry-data"
+import { noMatchText } from "@/lib/search/live-search"
 
 export type HomeDatasetLine = { dataset: Dataset; usedByCount: number }
 
@@ -39,7 +40,7 @@ export function HomeSearchResults({ models, datasets }: { models: HomeModelLine[
   )
 }
 
-export function HomeNothingFound() {
+export function HomeNothingFound({ query = "" }: { query?: string }) {
   return (
     <Empty className="rounded-2xl border border-dashed border-border" data-testid="home-nothing-found">
       <EmptyHeader>
@@ -47,7 +48,7 @@ export function HomeNothingFound() {
           <Search />
         </EmptyMedia>
         <EmptyTitle>검색 결과가 없습니다</EmptyTitle>
-        <EmptyDescription>다른 키워드나 필터로 다시 시도해 보세요.</EmptyDescription>
+        <EmptyDescription>{query ? noMatchText(query) : "다른 키워드나 필터로 다시 시도해 보세요."}</EmptyDescription>
       </EmptyHeader>
     </Empty>
   )

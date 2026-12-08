@@ -1,6 +1,6 @@
 "use client"
 
-import { Boxes, Database, Eye, Link2, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal } from "lucide-react"
+import { Boxes, Database, Eye, Link2, MoreHorizontal, Pencil, Plus, SlidersHorizontal } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useState, type ReactNode } from "react"
@@ -11,7 +11,7 @@ import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StatusTag } from "@/components/works/primitives"
 import { needsAttention, stateOfVersion, TYPE_WORDS, type AasRow, type AasType, type RowState, type VersionRead } from "@/lib/admin/admin-rows"
@@ -23,6 +23,7 @@ import { modelHref } from "@/lib/registry/model-links"
 import { reviewFailText, type PendingReview } from "@/lib/review/review-text"
 import { cn } from "@/lib/utils"
 import { SHOW_INACTIVE_ACTIONS } from "@/lib/visibility"
+import { noMatchText } from "@/lib/search/live-search"
 
 type Tab = "all" | AasType | "attention"
 
@@ -141,10 +142,7 @@ export function AasTable({ rows, reads, partial, pending, modelNames, approve, r
         </div>
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <div className="relative min-w-0 flex-1 md:w-64 md:flex-none">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="이름 검색" className="pl-9" aria-label="AAS 검색" />
-            </div>
+            <SearchInput value={query} onSearch={setQuery} placeholder="이름 검색" aria-label="AAS 검색" wrapperClassName="min-w-0 flex-1 md:w-64 md:flex-none" />
             {SHOW_INACTIVE_ACTIONS && (
               <Button variant="outline" size="icon" aria-label="필터">
                 <SlidersHorizontal data-icon="inline-start" />
@@ -193,7 +191,7 @@ export function AasTable({ rows, reads, partial, pending, modelNames, approve, r
               </p>
             )}
             {attentionShown.length === 0 && (needle || pending.length === 0) ? (
-              <p className="py-10 text-center text-sm font-medium">{needle ? "검색 결과가 없습니다" : "확인할 모델이 없습니다"}</p>
+              <p className="py-10 text-center text-sm font-medium">{needle ? noMatchText(query) : "확인할 모델이 없습니다"}</p>
             ) : (
               <ul className="flex flex-col gap-2.5">
                 {attentionListed.map((a) => (
@@ -222,7 +220,7 @@ export function AasTable({ rows, reads, partial, pending, modelNames, approve, r
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1 py-16 text-center">
-            <p className="text-sm font-medium">{needle ? "검색 결과가 없습니다" : partial ? "보여 드릴 줄을 읽지 못했습니다" : "등록된 AAS가 아직 없습니다"}</p>
+            <p className="text-sm font-medium">{needle ? noMatchText(query) : partial ? "보여 드릴 줄을 읽지 못했습니다" : "등록된 AAS가 아직 없습니다"}</p>
             {needle && <p className="text-xs text-muted-foreground">다른 검색어나 필터를 시도해 보세요.</p>}
           </div>
         ) : (
