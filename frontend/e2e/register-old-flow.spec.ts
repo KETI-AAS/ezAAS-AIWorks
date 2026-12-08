@@ -285,6 +285,14 @@ test("(가짜 응답) 옛 흐름: 데이터셋 파일은 필수라 고르기 전
   await expectOpen(page, "M1")
   await page.getByTestId("asset-type-details").locator("summary").click()
   await expect(page.getByTestId("asset-type-details").getByRole("combobox")).toContainText("모델 패키지")
+  // 등록 못 하는 다섯 유형은 목록에 남되 꺼져 있다(0256 감사 15 — 3 단계에서야 막히던 것)
+  await page.getByTestId("asset-type-details").getByRole("combobox").click()
+  for (const off of ["weights", "checkpoint", "runtime", "container", "external"]) {
+    await expect(page.getByTestId(`asset-type-${off}`)).toHaveAttribute("data-disabled", /.*/)
+    await expect(page.getByTestId(`asset-type-${off}`)).toContainText("아직 등록 못 함")
+  }
+  for (const on of ["package", "adapter", "graph"]) await expect(page.getByTestId(`asset-type-${on}`)).not.toHaveAttribute("data-disabled", /.*/)
+  await page.keyboard.press("Escape")
   await page.getByTestId("asset-type-details").locator("summary").click()
   await fillSteps(page, { from: "M1", stopAt: "D1", modelFile: { name: "model.zip", mimeType: "application/zip" } })
   await expectOpen(page, "D1")

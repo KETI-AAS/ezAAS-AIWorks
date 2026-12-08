@@ -199,6 +199,8 @@ export const NOTE_TEXT = {
   aasTreeHelp: "1단계와 같은 트리입니다. 읽기만 합니다.",
   assetTypeSummary: FIELD_NAME.assetType,
   assetTypeHelp: "기본은 모델 패키지입니다. .zip 으로 올리는 패키지 · 어댑터 · 실행 그래프만 등록할 수 있습니다.",
+  // 등록 못 하는 유형은 목록에 남기되 꺼 두고 이 글을 붙인다(3 단계에서야 막히던 것 — 0256 감사 15)
+  assetTypeNotYet: "아직 등록 못 함",
   classHint: "이 데이터셋의 클래스 이름",
   pythonMissing: "AAS 에 파이썬 버전이 없습니다 — 모델을 만든 버전을 골라 주세요. 고르기 전에는 다음으로 갈 수 없습니다",
   pythonPlaceholder: "파이썬 버전 선택",

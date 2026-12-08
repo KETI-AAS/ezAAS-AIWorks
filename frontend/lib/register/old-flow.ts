@@ -9,6 +9,8 @@ import type { FieldId } from "@/lib/register/step2-fields"
 
 // 모델 묶음(.zip)을 받을 수 있는 옛 「모델 자산 유형」. 그 밖의 유형(가중치 · 체크포인트 · 런타임 · 컨테이너 · 외부 참조)은 진짜 길이 못 받는다.
 export const ZIP_ASSET_TYPES = ["package", "adapter", "graph"] as const
+/** 등록할 수 있는 유형인가 — 고르기 목록이 나머지를 꺼 두고(0256 감사 15), 등록 문이 다시 막는다. */
+export const isRegistrableAsset = (assetType: string): boolean => (ZIP_ASSET_TYPES as readonly string[]).includes(assetType)
 
 // 모델 자산 유형 칸의 처음 값. 등록할 수 있는 유형(ZIP_ASSET_TYPES)이어야 처음부터 「등록」 길이 막히지 않는다.
 export const INITIAL_MODEL_ASSET_TYPE = "package" as const
