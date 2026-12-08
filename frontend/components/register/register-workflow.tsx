@@ -46,6 +46,10 @@ import {
   type AssetKind,
 } from "@/lib/aas/extract-metadata"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
+import { inferenceFromAas } from "@/lib/api/capability-discovery"
+import { DE_MODEL_FILE_EXTENSIONS, isDeModelFile, isZipName, toModelBundle } from "@/lib/api/model-bundle"
+import { registerModel, type RegError, type Registered } from "@/lib/register/client"
+import { getHubEnvironment, listHubInstances, type HubItem } from "@/lib/register/hub-client"
 import { sampleInstances, type SampleInstance } from "@/lib/aas/sample-instances"
 import { startModelValidation } from "@/lib/model-validation-store"
 import { assetPairs, models, taskTypes } from "@/lib/registry-data"
@@ -96,6 +100,7 @@ type ModelForm = {
 }
 
 type ModelAssetType =
+  | "ml"
   | "weights"
   | "checkpoint"
   | "adapter"
@@ -166,6 +171,14 @@ const modelAssetOptions: ModelAssetOption[] = [
     accept: ".engine,.tflite,.xml,.bin,.blob",
     dependencyLabel: "필요 런타임 / 실행 환경",
     dependencyPlaceholder: "예: TensorRT 10 · CUDA 12.4 · NVIDIA L4",
+  },
+  {
+    value: "ml",
+    label: "학습된 모델 파일 (ML)",
+    examples: "CatBoost .cbm, scikit-learn .pkl/.joblib, XGBoost .json/.ubj, LightGBM .txt, ONNX, PyTorch .pt",
+    description: "머신러닝 모델 파일 하나를 등록합니다. 등록할 때 배포 엔진이 받는 묶음(zip)으로 자동으로 감쌉니다.",
+    source: "file",
+    accept: DE_MODEL_FILE_EXTENSIONS.join(","),
   },
   {
     value: "package",
@@ -622,6 +635,86 @@ function ImportPanel({ onImport }: { onImport: (instance: SampleInstance) => voi
   )
 }
 
+/** 실제 연결 모드의 허브 목록: capability-discovery 가 허브 동기화 표에서 읽은 인스턴스(AID · AIMN 이 모두 있는 것만). */
+function LiveImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvironment) => void }) {
+  const [items, setItems] = useState<HubItem[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loadingKey, setLoadingKey] = useState<number | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    listHubInstances({ q: "", includeDeleted: false, limit: 50, offset: 0 }).then((r) => {
+      if (!alive) return
+      if (r.ok) setItems(r.data.items)
+      else setError(r.error.message)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  async function pick(item: HubItem) {
+    setLoadingKey(item.instance_key)
+    setError(null)
+    const r = await getHubEnvironment(item.instance_key)
+    setLoadingKey(null)
+    if (!r.ok) return setError(r.error.message)
+    if (!r.data.environment) return setError("AAS 구조가 너무 커서 화면에 불러오지 못했습니다.")
+    onImport(item, r.data.environment)
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+        <Server className="size-3.5 text-primary" />
+        ezAAS 허브에서 내 Instance를 선택해 가져옵니다.
+      </div>
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>허브 목록을 불러오지 못했습니다</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {items === null && !error && (
+        <div className="flex items-center gap-2 px-1 py-4 text-sm text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" />
+          허브 목록을 불러오는 중
+        </div>
+      )}
+      {items?.length === 0 && (
+        <p className="px-1 py-4 text-sm text-muted-foreground">가져올 수 있는 Instance가 없습니다.</p>
+      )}
+      {items?.map((item) => (
+        <div key={item.instance_key} className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Boxes className="size-5" />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-medium">{item.name}</span>
+            <span className="truncate text-xs text-muted-foreground">
+              {item.platform} · {item.contains.join(", ")} · {item.updated_at ? item.updated_at.slice(0, 10) : "—"}
+            </span>
+            {item.product_uri_missing && (
+              <span className="text-xs text-destructive">모델 명판에 URIOfTheProduct 값이 없어 등록할 수 없습니다.</span>
+            )}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={loadingKey !== null || item.product_uri_missing}
+            onClick={() => pick(item)}
+          >
+            {loadingKey === item.instance_key ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : null}
+            가져오기
+            <ArrowRight data-icon="inline-end" />
+          </Button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex min-w-0 items-start justify-between gap-4 py-2 text-sm">
@@ -640,7 +733,9 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 /* Main workflow                                                       */
 /* ------------------------------------------------------------------ */
 
-export function RegisterWorkflow() {
+/** live: RegistryEngine 연결 여부. 서버 페이지(app/register/page.tsx)가 요청 때 정해 넘긴다. */
+export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
+  const LIVE = live
   const router = useRouter()
   const [activeStep, setActiveStep] = useState(1)
   const [step2Asset, setStep2Asset] = useState<"dataset" | "model">("dataset")
@@ -654,6 +749,10 @@ export function RegisterWorkflow() {
   const [datasetFile, setDatasetFile] = useState<File | null>(null)
   const [modelFile, setModelFile] = useState<File | null>(null)
   const [knownKeywords, setKnownKeywords] = useState(defaultKeywordSuggestions)
+  // 실제 연결 모드: 고른 허브 인스턴스 번호 · 등록 결과 · 오류
+  const [hubKey, setHubKey] = useState<string | null>(null)
+  const [regResult, setRegResult] = useState<Registered | null>(null)
+  const [regError, setRegError] = useState<RegError | null>(null)
 
   const [datasetInput, setDatasetInput] = useState<DatasetForm>({
     title: "",
@@ -674,7 +773,7 @@ export function RegisterWorkflow() {
     task: "",
     license: "공개",
     keywords: "",
-    assetType: "weights",
+    assetType: LIVE ? "ml" : "weights",
     artifactReference: "",
     dependencyReference: "",
   })
@@ -724,7 +823,33 @@ export function RegisterWorkflow() {
     }
   }
 
+  /** 실제 연결 모드의 등록: 허브 인스턴스 번호 + 모델 파일(.zip) + 화면 값 → capability-discovery. */
+  async function registerLive() {
+    if (!liveGate.ok || !modelFile || !hubKey || !liveInference || !liveInference.ok || submitting) return
+    setSubmitting(true)
+    setRegError(null)
+    // 모델 파일 하나면 DE 묶음(zip, model/<파일>)으로 감싼다. 이미 .zip 이면 그대로 보낸다.
+    const bundle = await toModelBundle(modelFile)
+    const r = await registerModel({
+      hubInstanceKey: hubKey,
+      modelName: modelInput.title,
+      taskType: modelInput.task,
+      pythonVersion: "",
+      bundle,
+      inferenceFields: liveInference.body,
+      datasetTitle: datasetInput.title,
+    })
+    setSubmitting(false)
+    if (r.ok) {
+      setRegResult(r.data)
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    } else {
+      setRegError(r.error)
+    }
+  }
+
   async function completeRegistration() {
+    if (LIVE) return registerLive()
     if (!modelArtifactReady || submitting) return
     setSubmitting(true)
 
@@ -770,7 +895,7 @@ export function RegisterWorkflow() {
     setModelFile(null)
     setModelInput((current) => ({
       ...current,
-      assetType: "weights",
+      assetType: LIVE ? "ml" : "weights",
       artifactReference: "",
       dependencyReference: "",
     }))
@@ -802,7 +927,15 @@ export function RegisterWorkflow() {
     loadEnv(`${inst.name}.json`, size, inst.env, "import")
   }
 
+  function handleHubImport(item: HubItem, env: AasEnvironment) {
+    const size = new Blob([JSON.stringify(env)]).size
+    loadEnv(`${item.name} (AAS 허브 ${item.instance_key})`, size, env, "import")
+    setHubKey(String(item.instance_key))
+  }
+
   function clearUpload() {
+    setHubKey(null)
+    setRegError(null)
     setUpload({ status: "empty" })
     setAnalysis(null)
     setAssignments({})
@@ -864,7 +997,8 @@ export function RegisterWorkflow() {
       datasetInput.license &&
       datasetInput.summary.trim() &&
       datasetInput.keywords.trim() &&
-      datasetFile,
+      // 실제 연결 모드에서는 데이터셋을 허브 AAS 에서 가져오므로 파일은 선택(참고용)
+      (LIVE || datasetFile),
   )
   const modelFormComplete = Boolean(
     modelInput.title.trim() &&
@@ -876,6 +1010,78 @@ export function RegisterWorkflow() {
   )
 
   const isParsed = upload.status === "parsed"
+
+  // 실제 연결 모드의 등록 조건: 허브에서 고른 AAS · 모델 파일 .zip · AAS 에서 추론 칸을 다 채울 수 있음
+  const liveInference = LIVE && upload.status === "parsed" ? inferenceFromAas(upload.env) : null
+  const liveGate: { ok: true } | { ok: false; reason: string } = !LIVE
+    ? { ok: true }
+    : !hubKey
+      ? { ok: false, reason: "ezAAS 허브에서 AAS를 골라야 등록할 수 있습니다." }
+      : !modelFile || !(isZipName(modelFile.name) || isDeModelFile(modelFile.name))
+        ? {
+            ok: false,
+            reason:
+              "모델 파일은 「학습된 모델 파일 (ML)」(.cbm · .pkl · .joblib · .json · .ubj · .txt · .onnx · .pt) 또는 「모델 패키지」(.zip)로 올려야 등록할 수 있습니다.",
+          }
+        : liveInference && !liveInference.ok
+          ? { ok: false, reason: liveInference.reason }
+          : { ok: true }
+
+  if (regResult) {
+    const prepareText = regResult.prepare
+      ? `준비 작업 ${regResult.prepare.job_id} · ${regResult.prepare.status}`
+      : regResult.prepare_error
+        ? `준비를 부르지 못함 (${regResult.prepare_error.code}) — 등록 행은 저장되었습니다`
+        : "—"
+    return (
+      <Card className="flex flex-col gap-6 p-8" role="status" aria-live="polite">
+        <div className="flex items-center gap-3">
+          <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <CheckCircle2 className="size-6" />
+          </span>
+          <div className="flex flex-col gap-1">
+            <h2 className="text-xl font-semibold">등록 완료</h2>
+            <p className="text-sm text-muted-foreground">모델과 데이터셋이 AI Works 테이블에 등록되었습니다.</p>
+          </div>
+        </div>
+        <div className="flex flex-col divide-y divide-border/60 rounded-xl border border-border p-4">
+          <SummaryRow label="모델" value={`${modelInput.title} (모델 ${regResult.ai_model_id} · 판 ${regResult.ai_model_version_id})`} />
+          <SummaryRow
+            label="데이터셋"
+            value={`${regResult.dataset.name} ${regResult.dataset.version} (데이터셋 ${regResult.dataset.ai_dataset_id}${regResult.dataset.reused ? " · 기존 판 재사용" : ""})`}
+          />
+          <SummaryRow label="모델 쌍" value={`쌍 ${regResult.aas_composition_id} · AAS ${regResult.aas_instance_id}`} />
+          <SummaryRow label="배포 준비" value={prepareText} />
+          {regResult.dataset.notes.length > 0 && <SummaryRow label="알림" value={regResult.dataset.notes.join(", ")} />}
+        </div>
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setRegResult(null)
+              clearUpload()
+              setActiveStep(1)
+            }}
+          >
+            다른 모델 등록
+          </Button>
+          <Button variant="outline" onClick={() => router.push(`/register/result/${regResult.ai_model_version_id}`)}>
+            등록 결과 · 추론 준비 상태
+          </Button>
+          <Button variant="outline" onClick={() => router.push(`/pairs/regp-${regResult.aas_composition_id}`)}>
+            쌍 상세
+          </Button>
+          <Button variant="outline" onClick={() => router.push(`/models/reg-${regResult.ai_model_version_id}`)}>
+            모델 상세
+          </Button>
+          <Button onClick={() => router.replace("/")}>
+            홈으로 이동
+            <ArrowRight data-icon="inline-end" />
+          </Button>
+        </div>
+      </Card>
+    )
+  }
 
   if (registrationComplete) {
     return (
@@ -1006,6 +1212,8 @@ export function RegisterWorkflow() {
               <UploadZone upload={upload} onFile={handleFile} onClear={clearUpload} />
             ) : isParsed ? (
               <UploadZone upload={upload} onFile={handleFile} onClear={clearUpload} />
+            ) : LIVE ? (
+              <LiveImportPanel onImport={handleHubImport} />
             ) : (
               <ImportPanel onImport={handleImport} />
             )}
@@ -1245,10 +1453,12 @@ export function RegisterWorkflow() {
                         <KeywordField value={datasetInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setDatasetInput({ ...datasetInput, keywords })} onRegister={registerKeyword} />
                         <p className="text-xs text-muted-foreground">단어를 입력하거나 기존 키워드를 선택해 주세요.</p>
                       </Field>
-                      <Field label="데이터셋 파일" required>
+                      <Field label="데이터셋 파일" required={!LIVE}>
                         <AssetFileField accept={datasetAssetAccept} file={datasetFile} onChange={setDatasetFile} />
                         <p className="text-xs text-muted-foreground">
-                          압축 패키지 또는 CSV, Parquet, JSON, 이미지, 오디오, 영상, NumPy 등 실제 데이터 파일을 업로드해 주세요.
+                          {LIVE
+                            ? "데이터셋 정보는 허브 AAS에서 가져옵니다. 파일은 선택이며 지금은 등록 요청에 함께 보내지 않습니다."
+                            : "압축 패키지 또는 CSV, Parquet, JSON, 이미지, 오디오, 영상, NumPy 등 실제 데이터 파일을 업로드해 주세요."}
                         </p>
                       </Field>
                     </section>
@@ -1416,7 +1626,7 @@ export function RegisterWorkflow() {
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
                     <SummaryRow label="적용 Task" value={dsVal("task")} />
                     <SummaryRow label="공개 범위" value={dsVal("license")} />
-                    <SummaryRow label="데이터 파일" value={datasetFile?.name || "—"} />
+                    <SummaryRow label="데이터 파일" value={datasetFile?.name || (LIVE ? "허브 AAS" : "—")} />
                   </div>
                 </div>
               )}
@@ -1468,14 +1678,31 @@ export function RegisterWorkflow() {
               )}
             </div>
 
+            {LIVE && !liveGate.ok && (
+              <Alert>
+                <AlertCircle />
+                <AlertTitle>아직 등록할 수 없습니다</AlertTitle>
+                <AlertDescription>{liveGate.reason}</AlertDescription>
+              </Alert>
+            )}
+            {regError && (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertTitle>등록하지 못했습니다</AlertTitle>
+                <AlertDescription>
+                  {regError.message} ({regError.code})
+                </AlertDescription>
+              </Alert>
+            )}
+
             <div className="flex items-center justify-between gap-3 pt-2">
               <Button variant="outline" onClick={() => goTo(2)}>
                 <ArrowLeft data-icon="inline-start" />
                 이전
               </Button>
-              <Button size="lg" onClick={completeRegistration} disabled={submitting}>
+              <Button size="lg" onClick={completeRegistration} disabled={submitting || (LIVE && !liveGate.ok)}>
                 {submitting ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <CheckCircle2 data-icon="inline-start" />}
-                {submitting ? "모델 자산 확인 중" : "등록 완료"}
+                {submitting ? (LIVE ? "등록 중" : "모델 자산 확인 중") : "등록 완료"}
               </Button>
             </div>
           </div>

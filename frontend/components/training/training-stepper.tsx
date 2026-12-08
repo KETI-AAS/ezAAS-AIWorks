@@ -19,9 +19,12 @@ export const TRAINING_STEPS = [
 export function TrainingStepper({
   currentStep,
   onStepClick,
+  // 아직 연결되지 않은 단계 번호. 지나가도 ✓(끝남)를 찍지 않고 「연결 전」으로 보인다. 안 넘기면 그대로.
+  pending = [],
 }: {
   currentStep: number
   onStepClick: (step: number) => void
+  pending?: readonly number[]
 }) {
   return (
     <Card size="sm">
@@ -29,7 +32,8 @@ export function TrainingStepper({
         <ol className="flex w-full items-center overflow-x-auto">
           {TRAINING_STEPS.map((label, index) => {
             const stepNumber = index + 1
-            const isComplete = stepNumber < currentStep
+            const isPending = pending.includes(stepNumber)
+            const isComplete = stepNumber < currentStep && !isPending
             const isCurrent = stepNumber === currentStep
 
             return (
@@ -45,6 +49,8 @@ export function TrainingStepper({
                   onClick={() => onStepClick(stepNumber)}
                   className="flex shrink-0 items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-muted/60"
                   aria-current={isCurrent ? "step" : undefined}
+                  title={isPending ? "연결 전" : undefined}
+                  data-pending={isPending ? "true" : undefined}
                 >
                   <span
                     className={cn(
@@ -71,6 +77,7 @@ export function TrainingStepper({
                   >
                     {label}
                   </span>
+                  {isPending && <span className="whitespace-nowrap text-xs text-muted-foreground">연결 전</span>}
                 </button>
 
                 {index < TRAINING_STEPS.length - 1 && (

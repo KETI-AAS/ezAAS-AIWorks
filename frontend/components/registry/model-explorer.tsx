@@ -1,10 +1,12 @@
 "use client"
 
+import { AlertCircle } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 
 import { ModelCard } from "@/components/registry/model-card"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { RegistryExplorer, type SortOption } from "@/components/registry/registry-explorer"
-import { models, type Model } from "@/lib/registry-data"
+import { models as sampleModels, type Model } from "@/lib/registry-data"
 import { modelDate, modelFacetValues, modelFilterGroups, modelStats } from "@/lib/registry-facets"
 import {
   getModelValidation,
@@ -18,9 +20,18 @@ const sortOptions: SortOption[] = [
   { key: "usage", label: "사용량순" },
 ]
 
-export function ModelExplorer() {
+/**
+ * items: 실제 연결 모드에서 페이지(서버)가 DB 에서 읽어 넘기는 모델 목록. 없으면 예시 데이터.
+ * datasetNames: 모델 id → 학습 데이터 이름. catalogError: DB 목록을 읽지 못한 까닭.
+ */
+export function ModelExplorer({
+  items,
+  datasetNames,
+  catalogError,
+}: { items?: Model[]; datasetNames?: Record<string, string>; catalogError?: string } = {}) {
+  const models = items ?? sampleModels
   const [validationByModel, setValidationByModel] = useState<Record<string, ModelValidationStatus>>(
-    () => Object.fromEntries(models.map((model) => [model.id, "valid"])),
+    () => Object.fromEntries((items ?? sampleModels).map((model) => [model.id, "valid"])),
   )
 
   useEffect(() => {
@@ -42,7 +53,7 @@ export function ModelExplorer() {
       window.removeEventListener("storage", refresh)
       window.removeEventListener(MODEL_VALIDATION_EVENT, refresh)
     }
-  }, [])
+  }, [models])
 
   const getId = useCallback((m: Model) => m.id, [])
   const getFacetValues = useCallback(
@@ -68,7 +79,10 @@ export function ModelExplorer() {
     }
     return sorted
   }, [])
-  const renderCard = useCallback((m: Model, i: number) => <ModelCard model={m} index={i} />, [])
+  const renderCard = useCallback(
+    (m: Model, i: number) => <ModelCard model={m} index={i} datasetName={datasetNames?.[m.id]} />,
+    [datasetNames],
+  )
 
   return (
     <RegistryExplorer<Model>
@@ -85,6 +99,17 @@ export function ModelExplorer() {
       getSearchText={getSearchText}
       sortItems={sortItems}
       renderCard={renderCard}
+      notice={
+        catalogError ? (
+          <Alert variant="destructive" className="mb-6">
+            <AlertCircle />
+            <AlertTitle>등록된 모델 목록을 불러오지 못했습니다</AlertTitle>
+            <AlertDescription>{catalogError}</AlertDescription>
+          </Alert>
+        ) : undefined
+      }
+      emptyTitle={items ? "등록된 모델이 없습니다" : undefined}
+      emptyDescription={items ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다." : undefined}
     />
   )
 }

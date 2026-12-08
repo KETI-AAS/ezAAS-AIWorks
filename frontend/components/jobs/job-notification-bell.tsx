@@ -1,18 +1,18 @@
 "use client"
 
-import { Bell, CheckCircle2, Loader2, XCircle } from "lucide-react"
+import { Bell } from "lucide-react"
 
 import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
+import { JobRow } from "@/components/jobs/job-row"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { type BackgroundJob, describeJob, formatRelativeTime } from "@/lib/background-jobs"
 
 export function JobNotificationBell() {
-  const { jobs, unreadCount, markAllRead } = useBackgroundJobs()
+  const { jobs, unreadCount, engineError, markAllRead } = useBackgroundJobs()
 
   return (
     <DropdownMenu
@@ -35,7 +35,12 @@ export function JobNotificationBell() {
       <DropdownMenuContent align="end" className="w-80 p-0">
         <div className="border-b border-border px-4 py-3">
           <p className="text-sm font-semibold">알림</p>
-          <p className="text-xs text-muted-foreground">백그라운드 작업 상태</p>
+          <p className="text-xs text-muted-foreground">백그라운드 작업 상태 · AI 엔진 잡 목록을 진행 중이면 2초 · 아니면 10초마다 읽습니다</p>
+          {engineError ? (
+            <p role="status" data-testid="engine-jobs-error" className="mt-1 text-xs text-destructive">
+              AI 엔진 잡 목록을 읽지 못했습니다: {engineError}
+            </p>
+          ) : null}
         </div>
         <div className="max-h-80 overflow-y-auto py-1">
           {jobs.length === 0 ? (
@@ -49,27 +54,4 @@ export function JobNotificationBell() {
       </DropdownMenuContent>
     </DropdownMenu>
   )
-}
-
-function JobRow({ job }: { job: BackgroundJob }) {
-  return (
-    <div className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-accent/50">
-      <JobStatusIcon status={job.status} />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-sm font-medium">{describeJob(job)}</p>
-        <p className="truncate text-xs text-muted-foreground">{job.title}</p>
-        <p className="text-[11px] text-muted-foreground/70">{formatRelativeTime(job.updatedAt)}</p>
-      </div>
-    </div>
-  )
-}
-
-function JobStatusIcon({ status }: { status: BackgroundJob["status"] }) {
-  if (status === "running") {
-    return <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
-  }
-  if (status === "completed") {
-    return <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-  }
-  return <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
 }

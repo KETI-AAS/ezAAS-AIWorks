@@ -34,6 +34,11 @@ interface RegistryExplorerProps<T> {
   getSearchText: (item: T) => string
   sortItems: (items: T[], sortKey: string) => T[]
   renderCard: (item: T, index: number) => ReactNode
+  /** 목록 위에 보일 안내(예: DB 목록을 읽지 못함) */
+  notice?: ReactNode
+  /** 목록 자체가 비었을 때(검색 · 필터와 상관없이) 보일 문구. 없으면 기본 문구 */
+  emptyTitle?: string
+  emptyDescription?: string
 }
 
 type Selected = Record<string, string[]>
@@ -52,6 +57,9 @@ export function RegistryExplorer<T>({
   getSearchText,
   sortItems,
   renderCard,
+  notice,
+  emptyTitle,
+  emptyDescription,
 }: RegistryExplorerProps<T>) {
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState(defaultSort)
@@ -129,6 +137,7 @@ export function RegistryExplorer<T>({
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-8 md:py-10">
+      {notice}
       {/* Header */}
       <div className="flex flex-col gap-4 pb-6">
         <div className="flex flex-col gap-2">
@@ -243,8 +252,10 @@ export function RegistryExplorer<T>({
                 <EmptyMedia variant="icon">
                   <Search className="size-5" />
                 </EmptyMedia>
-                <EmptyTitle>조건에 맞는 결과가 없습니다</EmptyTitle>
-                <EmptyDescription>필터를 조정하거나 검색어를 변경해 보세요.</EmptyDescription>
+                <EmptyTitle>{items.length === 0 && emptyTitle ? emptyTitle : "조건에 맞는 결과가 없습니다"}</EmptyTitle>
+                <EmptyDescription>
+                  {items.length === 0 && emptyDescription ? emptyDescription : "필터를 조정하거나 검색어를 변경해 보세요."}
+                </EmptyDescription>
               </EmptyHeader>
               {hasFilters && (
                 <Button variant="outline" onClick={clearAll}>

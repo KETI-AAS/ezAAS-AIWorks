@@ -87,6 +87,10 @@ export interface FlowStep {
 
 export interface Model {
   id: string
+  // false 면 성능 수치가 없다(DB 에서 읽은 모델 중 수치가 등록되지 않은 것). 화면은 0% 대신 「수치 없음」을 보인다
+  metricsMeasured?: boolean
+  // 최신순 정렬에 쓰는 시각(밀리초). DB 에서 읽은 모델에만 있다
+  sortTime?: number
   name: string
   task: TaskType
   dataType: Dataset["dataType"]
@@ -130,6 +134,9 @@ export interface Model {
   programLanguage: string
   architecture: string
   hyperparameters: { label: string; value: string }[]
+  /** 등록 모델(AAS): 학습 방식 · 모델 파일 크기(바이트). 예시 모델에는 없다. */
+  learningKind?: string
+  modelFileSize?: number
 }
 
 export const industries = [
@@ -173,6 +180,9 @@ export type TaskType =
   | "Classification"
   | "OCR"
   | "Anomaly Detection"
+  // DB 에서 읽은 모델의 작업 종류(예시 데이터에는 없다). 전용 그림이 없어 자리표시 그림을 쓴다
+  | "Regression"
+  | "기타"
 
 export const taskThumbnails: Record<TaskType, string> = {
   "Object Detection": "/images/task-thumbnails/object-detection.png",
@@ -180,7 +190,12 @@ export const taskThumbnails: Record<TaskType, string> = {
   Segmentation: "/images/task-thumbnails/segmentation.png",
   OCR: "/images/task-thumbnails/ocr.png",
   "Anomaly Detection": "/images/task-thumbnails/anomaly-detection.png",
+  Regression: "/placeholder.svg",
+  기타: "/placeholder.svg",
 }
+
+/** 성능 수치가 없을 때 보이는 글자 */
+export const NO_METRIC = "수치 없음"
 
 export function getTaskThumbnail(task: TaskType): string {
   return taskThumbnails[task]
@@ -202,6 +217,14 @@ export interface Dataset {
   labeled: boolean
   /** Train / Validation / Test percentage split. */
   splitRatio: [number, number, number]
+  /** 등록 데이터셋(AAS): 실제 Train / Validation / Test 개수 · 입력 열 · 목표 변수 · 수집 기간 · 라벨 설명. 예시 데이터에는 없다. */
+  splitSizes?: [number, number, number]
+  featureColumns?: string[]
+  target?: string
+  collectionPeriod?: string
+  labelDescription?: string
+  /** AAS SyntheticData 원문(Real 등). 없으면 합성 여부를 모른다. */
+  syntheticNote?: string
   tags: string[]
   image: string
   task: TaskType

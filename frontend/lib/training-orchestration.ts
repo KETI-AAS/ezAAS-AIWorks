@@ -1,7 +1,7 @@
 /**
  * AI Training 워크벤치 ↔ Dataset Orchestration 백엔드 연결층 (실제 연결 모드).
  *
- * NEXT_PUBLIC_DATASET_ORCHESTRATION_API_URL 이 설정된 경우에만 사용된다.
+ * DatasetEngine 이 연결된 경우(서버가 넘긴 datasetEngineLive)에만 사용된다.
  * 설정이 없으면 워크벤치는 기존 mock 데이터(lib/training-data.ts)로 동작한다.
  *
  * 기준은 "사용자가 고른 모델"이다. 데이터 형태는 미리 정하지 않는다.
@@ -32,6 +32,7 @@ import {
   mapping,
 } from "@/lib/api/dataset-orchestration"
 import { type Model, getModel, models } from "@/lib/registry-data"
+import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 
 /* ------------------------------------------------------------------ 모델 */
 
@@ -70,8 +71,20 @@ export const PCB_ETCHING_MODEL: Model = {
 
 export const ORCHESTRATION_MODELS: Model[] = [PCB_ETCHING_MODEL]
 
-export function findTrainingModel(id: string): Model | undefined {
-  return id === PCB_ETCHING_MODEL.id ? PCB_ETCHING_MODEL : getModel(id)
+/** extra: 라이브(DB 연결)에서 페이지가 넘긴 등록 모델들 — 번호가 reg-<판> 이다. */
+export function findTrainingModel(id: string, extra: Model[] = []): Model | undefined {
+  return extra.find((m) => m.id === id) ?? (id === PCB_ETCHING_MODEL.id ? PCB_ETCHING_MODEL : getModel(id))
+}
+
+/** 등록된 모델(reg-<판>)의 AAS: 등록 때 AI Works 테이블에 저장한 원본 AAS 를 /api/catalog 중계로 읽는다. 없으면 null. */
+async function registeredModelAas(model: Model): Promise<unknown | null> {
+  const versionId = catalogModelVersion(model.id)
+  if (versionId === null) return null
+  const res = await fetch(`/api/catalog/models/${versionId}`, { cache: "no-store" }).catch(() => null)
+  if (!res?.ok) return null
+  const body = (await res.json().catch(() => null)) as { environment?: unknown } | null
+  const env = body?.environment
+  return env && typeof env === "object" ? env : null
 }
 
 /** 이미지 모델은 컬럼 매핑이 아닌 별도(이미지) 파이프라인 대상 — 기존 화면 흐름 유지 */
@@ -116,8 +129,11 @@ export async function resolveModelRequirements(model: Model, aasFile?: File | nu
     }
     result = { model: { id: model.id, name: model.name }, set: await mapping.parseRequirements(env, true), source: "uploaded-aas", sourceLabel: `업로드한 AAS (${aasFile.name})` }
   } else {
-    const res = await fetch(`${AAS_BASE}/${encodeURIComponent(model.id)}.json`).catch(() => null)
-    if (res?.ok) {
+    const registered = await registeredModelAas(model)
+    const res = registered ? null : await fetch(`${AAS_BASE}/${encodeURIComponent(model.id)}.json`).catch(() => null)
+    if (registered) {
+      result = { model: { id: model.id, name: model.name }, set: await mapping.parseRequirements(registered, true), source: "model-aas", sourceLabel: "등록된 모델 AAS (AI Works 테이블)" }
+    } else if (res?.ok) {
       result = { model: { id: model.id, name: model.name }, set: await mapping.parseRequirements(await res.json(), true), source: "model-aas", sourceLabel: "모델 AAS (AI Model Nameplate)" }
     } else {
       const ins = model.inputs ?? []

@@ -34,8 +34,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
-import { getModelsByDataset, getTaskThumbnail, type Dataset } from "@/lib/registry-data"
+import { StorageFiles } from "@/components/storage/storage-files"
+import { isCatalogId } from "@/lib/registry/catalog-ids"
+import { getModelsByDataset, getTaskThumbnail, type Dataset, type Model } from "@/lib/registry-data"
+
+const NONE = "—"
 
 /** Parse a count string like "12,480" into a number. */
 function toNumber(value: string) {
@@ -85,15 +90,35 @@ function registryBadge(status: Dataset["validation"]["registryStatus"]) {
   )
 }
 
-export function DatasetDetail({ dataset }: { dataset: Dataset }) {
-  const linkedModels = getModelsByDataset(dataset.id)
+/**
+ * 데이터셋 상세. 등록된 데이터셋(번호 regd-N)은 페이지가 DB 에서 읽은 연결 모델(linkedModels)과 원본 AAS(aasEnv)를 넘긴다.
+ * 등록된 데이터셋은 DB 에 없는 칸(분할 · 분포 · 품질 · 검증 · 다운로드 수)을 지어내지 않고 「—」로 두거나 숨긴다.
+ */
+export function DatasetDetail({
+  dataset,
+  linkedModels: catalogModels,
+  aasEnv,
+  versionIds,
+}: {
+  dataset: Dataset
+  linkedModels?: Model[]
+  aasEnv?: AasEnvironment | null
+  /** 라이브: 이 데이터셋의 판 번호들 — RustFS 에 저장된 파일을 찾는다. */
+  versionIds?: number[]
+}) {
+  const isRegistered = isCatalogId(dataset.id)
+  const linkedModels = isRegistered ? (catalogModels ?? []) : getModelsByDataset(dataset.id)
+  const classCount = isRegistered && !dataset.classCount ? NONE : dataset.classCount
+  const classSuffix = classCount === NONE ? undefined : "종"
 
   const total = toNumber(dataset.totalSamples)
   const [trainPct, valPct, testPct] = dataset.splitRatio
-  const trainSize = Math.round((total * trainPct) / 100)
-  const valSize = Math.round((total * valPct) / 100)
-  const testSize = total - trainSize - valSize
-  const splitLabel = `${trainPct} : ${valPct} : ${testPct}`
+  // 등록 데이터셋은 AAS 에 나누기가 있을 때만 보인다(없으면 [0,0,0] → 「—」). 개수는 AAS 의 실제 값이 있으면 그것을 쓴다.
+  const hasSplit = !isRegistered || dataset.splitRatio.some((x) => x > 0)
+  const trainSize = dataset.splitSizes?.[0] ?? Math.round((total * trainPct) / 100)
+  const valSize = dataset.splitSizes?.[1] ?? Math.round((total * valPct) / 100)
+  const testSize = dataset.splitSizes?.[2] ?? total - trainSize - valSize
+  const splitLabel = hasSplit ? `${trainPct} : ${valPct} : ${testPct}` : NONE
 
   const metadataCompleteness = Math.round(
     dataset.quality.reduce((acc, q) => acc + q.value, 0) / dataset.quality.length,
@@ -120,19 +145,33 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
             </Badge>
           </>
         }
-        stats={[
-          { label: "다운로드", value: dataset.downloads.toLocaleString() },
-          { label: "즐겨찾기", value: dataset.stars.toLocaleString() },
-        ]}
-        primaryAction={{ label: "Download", icon: Cpu }}
+        stats={
+          isRegistered
+            ? undefined
+            : [
+                { label: "다운로드", value: dataset.downloads.toLocaleString() },
+                { label: "즐겨찾기", value: dataset.stars.toLocaleString() },
+              ]
+        }
+        primaryAction={
+          isRegistered
+            ? { label: "Download", icon: Cpu, disabled: true, disabledReason: "등록한 데이터셋 내려받기는 아직 연결 전입니다." }
+            : { label: "Download", icon: Cpu }
+        }
         actions={
-          <AasActions
-            entityId={dataset.id}
-            entityKind="dataset"
-            title={dataset.name}
-            versionMeta={dataset.versions}
-            env={buildDatasetAasEnv(dataset)}
-          />
+          isRegistered ? (
+            aasEnv ? (
+              <AasActions entityId={dataset.id} entityKind="dataset" title={dataset.name} versionMeta={dataset.versions} env={aasEnv} editable={false} />
+            ) : undefined
+          ) : (
+            <AasActions
+              entityId={dataset.id}
+              entityKind="dataset"
+              title={dataset.name}
+              versionMeta={dataset.versions}
+              env={buildDatasetAasEnv(dataset)}
+            />
+          )
         }
       />
 
@@ -145,9 +184,11 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
             <TabsTrigger value="source" className={triggerClass}>
               데이터 출처
             </TabsTrigger>
-            <TabsTrigger value="quality" className={triggerClass}>
-              메타데이터 품질
-            </TabsTrigger>
+            {!isRegistered && (
+              <TabsTrigger value="quality" className={triggerClass}>
+                메타데이터 품질
+              </TabsTrigger>
+            )}
             <TabsTrigger value="links" className={triggerClass}>
               연계 정보
             </TabsTrigger>
@@ -162,7 +203,7 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
           {/* Summary cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
             <StatTile label="Task 유형" value={dataset.task} accent />
-            <StatTile label="라벨 수" value={dataset.classCount} suffix="종" />
+            <StatTile label="라벨 수" value={classCount} suffix={classSuffix} />
             <StatTile label="전체 샘플" value={dataset.totalSamples} />
             <StatTile label="Train/Val/Test" value={splitLabel} />
             <StatTile label="저장 위치" value={dataset.storage.type} />
@@ -180,7 +221,7 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4">
-                  <p className="leading-relaxed text-muted-foreground">{dataset.description}</p>
+                  <p className="leading-relaxed text-muted-foreground">{dataset.description || NONE}</p>
                   <Separator />
                   <div>
                     <InfoRow
@@ -196,6 +237,21 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
                       label="라벨링 여부 (Labeled)"
                       value={<BoolBadge value={dataset.labeled} trueLabel="라벨 있음" falseLabel="라벨 없음" />}
                     />
+                    {isRegistered && (
+                      <>
+                        <InfoRow label="목표 변수 (Target)" value={<span className="font-mono text-xs">{dataset.target ?? NONE}</span>} />
+                        <InfoRow
+                          label={`입력 열${dataset.featureColumns ? ` (${dataset.featureColumns.length}개)` : ""}`}
+                          value={<span className="font-mono text-xs break-all">{dataset.featureColumns?.join(", ") ?? NONE}</span>}
+                        />
+                        <InfoRow label="수집 기간" value={dataset.collectionPeriod ?? NONE} />
+                        <InfoRow label="라벨 설명" value={dataset.labelDescription ?? NONE} />
+                        <InfoRow
+                          label="합성 데이터 여부"
+                          value={dataset.syntheticNote ? `${dataset.synthetic ? "합성 데이터" : "실제 데이터"} (${dataset.syntheticNote})` : NONE}
+                        />
+                      </>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -236,10 +292,12 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
 
                       <div className="text-center">
                         <p className="text-xl font-semibold tabular-nums">
-                          {dataset.classCount}
-                          <span className="ml-1 text-sm font-normal text-muted-foreground">
-                            종
-                          </span>
+                          {classCount}
+                          {classSuffix && (
+                            <span className="ml-1 text-sm font-normal text-muted-foreground">
+                              {classSuffix}
+                            </span>
+                          )}
                         </p>
 
                         <p className="mt-1 text-xs font-medium text-muted-foreground">
@@ -269,12 +327,16 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
 
                   <div className="flex flex-1 flex-col gap-2">
                     <span className="text-xs font-medium text-muted-foreground">클래스 분포</span>
-                    <DistributionChart
-                      data={dataset.distribution}
-                      collapsibleLegend
-                      collapsedLegendRows={4}
-                      collapsedLegendHeight={160}
-                    />
+                    {isRegistered && dataset.distribution.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">클래스 분포 정보가 없습니다.</p>
+                    ) : (
+                      <DistributionChart
+                        data={dataset.distribution}
+                        collapsibleLegend
+                        collapsedLegendRows={4}
+                        collapsedLegendHeight={160}
+                      />
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -289,6 +351,15 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
                 데이터셋 요약 (Dataset Summary)
               </CardTitle>
             </CardHeader>
+            {!hasSplit ? (
+              <CardContent className="flex flex-col gap-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                  <StatTile label="전체 크기" value={dataset.totalSamples} accent />
+                  <StatTile label="분할 비율" value={NONE} />
+                </div>
+                <p className="text-sm text-muted-foreground">Train / Validation / Test 분할 정보가 없습니다.</p>
+              </CardContent>
+            ) : (
             <CardContent className="flex flex-col gap-5">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 <StatTile label="전체 크기" value={fmt(total)} suffix="개" accent />
@@ -317,6 +388,7 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
                 </div>
               </div>
             </CardContent>
+            )}
           </Card>
         </TabsContent>
 
@@ -354,6 +426,9 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
                 <InfoRow
                   label="이메일 (Email)"
                   value={
+                    dataset.traceability.email === NONE ? (
+                      NONE
+                    ) : (
                     <a
                       href={`mailto:${dataset.traceability.email}`}
                       className="inline-flex items-center gap-1.5 font-mono text-xs text-primary underline-offset-4 hover:underline"
@@ -361,6 +436,7 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
                       <Mail className="size-3.5" />
                       {dataset.traceability.email}
                     </a>
+                    )
                   }
                 />
               </CardContent>
@@ -408,6 +484,7 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
         </TabsContent>
 
         {/* 메타데이터 품질 — Metadata Quality */}
+        {!isRegistered && (
         <TabsContent value="quality" className="flex flex-col gap-6">
           <Card>
             <CardHeader>
@@ -502,6 +579,7 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
             </Card>
           </div>
         </TabsContent>
+        )}
 
         {/* 연계 정보 — Linked Models + Traceability */}
         <TabsContent value="links" className="flex flex-col gap-6">
@@ -543,6 +621,11 @@ export function DatasetDetail({ dataset }: { dataset: Dataset }) {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* 라이브: RustFS 에 저장된 데이터 파일 */}
+      {isRegistered && versionIds && (
+        <StorageFiles sources={versionIds.map((id) => ({ refTable: "dataset_version", refId: id }))} />
+      )}
     </div>
   )
 }

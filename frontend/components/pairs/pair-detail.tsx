@@ -38,6 +38,10 @@ import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { useModelValidation } from "@/hooks/use-model-validation"
+import { StorageFiles } from "@/components/storage/storage-files"
+import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-reason"
+import { deployEntryHref } from "@/lib/registry/model-links"
+import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
@@ -50,8 +54,20 @@ function formatCompact(n: number): string {
 /* Derived, deterministic detail content (no extra data model needed) */
 /* ------------------------------------------------------------------ */
 
+/** DB 에서 읽은(등록된) 페어인가. 등록된 페어는 아래의 예시용으로 지어낸 값 대신 등록된 값만 보이고, 없으면 「—」. */
+const NONE = "—"
+const isRegistered = (pair: AssetPair) => isCatalogId(pair.id)
+
 function trainingInfo(pair: AssetPair) {
   const { model, dataset } = pair
+  if (isRegistered(pair)) {
+    return [
+      { icon: Layers, label: "알고리즘", value: model.architecture || NONE },
+      { icon: Gauge, label: "프레임워크", value: model.framework || NONE },
+      { icon: SlidersHorizontal, label: "모델 파일", value: model.modelFileExtension || NONE },
+      { icon: Repeat, label: "언어", value: model.programLanguage || NONE },
+    ]
+  }
   const seed = model.name.length + dataset.classCount
   const epochs = 80 + (seed % 40)
   const bestEpoch = Math.max(1, epochs - 6 - (seed % 8))
@@ -67,6 +83,13 @@ function trainingInfo(pair: AssetPair) {
 
 function performanceMetrics(pair: AssetPair) {
   const { model } = pair
+  if (isRegistered(pair)) {
+    const real = model.metrics
+      .filter((m) => Number.isFinite(m.value))
+      .slice(0, 4)
+      .map((m) => ({ label: m.name, value: String(m.value) }))
+    return real.length ? real : [{ label: pair.metric.label, value: pair.metric.value }]
+  }
   return [
     { label: pair.metric.label, value: pair.metric.value },
     { label: "mAP@50-95", value: (model.accuracy / 100 - 0.16).toFixed(3) },
@@ -81,10 +104,16 @@ const scopeByTask: Record<AssetPair["task"], string[]> = {
   Classification: ["양·불 판정 자동화", "제품 등급 분류", "라인 품질 선별", "검사 리포트 자동화"],
   OCR: ["부품 각인 판독", "라벨·시리얼 인식", "문서 자동화", "생산 이력 추적"],
   "Anomaly Detection": ["설비 이상 조기 감지", "예지 보전", "센서 이상 탐지", "라인 다운타임 예방"],
+  // DB 에서 읽은 모델의 작업 종류 — 예시 문구가 없다
+  Regression: [],
+  기타: [],
 }
 
 function applicationContext(pair: AssetPair) {
   const { dataset, model } = pair
+  if (isRegistered(pair)) {
+    return { environment: NONE, background: NONE, purpose: model.purpose || NONE, strength: NONE, scope: [] as string[] }
+  }
   return {
     environment: `실제 산업 현장에서는 ${dataset.name}를 기반으로 한 검사·분석 작업을 빠르고 일관되게 수행해 품질을 보장하고 생산 효율을 높여야 합니다.`,
     background:
@@ -115,15 +144,16 @@ function ioSummary(pair: AssetPair) {
   const { model, dataset } = pair
   const input = model.inputs[0]
   const output = model.outputs[0]
+  const registered = isRegistered(pair)
   return {
     input: {
-      type: "이미지",
+      type: registered ? model.dataType : "이미지",
       format: dataset.storage.fileType,
       shape: input?.shape ?? "640 × 640 × 3",
       description: input?.description ?? model.input,
     },
     output: {
-      type: model.resultType,
+      type: registered ? pair.task : model.resultType,
       format: output?.shape ?? output?.type ?? "-",
       classes: pair.dataset.classCount,
       description: output?.description ?? model.output,
@@ -135,8 +165,18 @@ function ioSummary(pair: AssetPair) {
 
 /* ------------------------------------------------------------------ */
 
-export function PairDetail({ pair }: { pair: AssetPair }) {
-  const isValidated = pair.validation === "Validated"
+/** 라이브(DB) 쌍 상세에 더 붙는 값 — 페이지(서버)가 DB · AI 엔진에서 읽어 넘긴다. */
+export type PairDetailLive = {
+  inference: InferenceEntry
+  /** RustFS 에 저장된 파일을 찾을 행: 모델 판 · 데이터셋 판 번호 */
+  modelVersionIds: number[]
+  datasetVersionIds: number[]
+}
+
+export function PairDetail({ pair, live }: { pair: AssetPair; live?: PairDetailLive }) {
+  const liveReady = live?.inference.state === "ready"
+  const liveReason = live ? inferenceReason(live.inference) : "AI 엔진 연결 정보를 읽지 못했습니다."
+  const isValidated = live ? liveReady : pair.validation === "Validated"
   const modelValidation = useModelValidation(pair.model.id)
   const isModelValidating = modelValidation?.status === "validating"
   const isModelInvalid = modelValidation?.status === "invalid"
@@ -145,6 +185,8 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
   const ctx = applicationContext(pair)
   const matrix = confusionMatrix(pair)
   const io = ioSummary(pair)
+  const registered = isRegistered(pair)
+  const sampleUnit = registered ? "건" : "장"
   const samples = pair.dataset.sampleImages?.length
     ? pair.dataset.sampleImages
     : [pair.dataset.image]
@@ -174,7 +216,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
             <TaskBadge task={pair.task} />
             <Badge variant={isModelInvalid ? "destructive" : isValidated ? "default" : "secondary"} className="gap-1">
               {isModelValidating ? <LoaderCircle className="size-3.5 animate-spin" /> : isModelInvalid ? <ShieldAlert className="size-3.5" /> : <CheckCircle2 className="size-3.5" />}
-              {isModelValidating ? "추론 가능 여부 확인 중" : isModelInvalid ? "추론 준비 실패" : isValidated ? "추론 가능" : "검증 대기"}
+              {isModelValidating ? "추론 가능 여부 확인 중" : isModelInvalid ? "추론 준비 실패" : isValidated ? "추론 가능" : live ? "추론 준비 안 됨" : "검증 대기"}
             </Badge>
           </>
         }
@@ -192,14 +234,20 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
             task: pair.model.task,
           },
         }}
-        primaryAction={{
-          label: "추론하기",
-          icon: Rocket,
-          href: `/models/${pair.model.id}/deploy`,
-          newTab: true,
-          disabled: isModelValidating || isModelInvalid,
-          disabledReason: isModelValidating ? "추론 가능 여부를 확인하고 있습니다." : isModelInvalid ? modelValidation?.message : undefined,
-        }}
+        primaryAction={
+          isRegistered(pair)
+            ? liveReady
+              ? { label: "추론하기", icon: Rocket, href: deployEntryHref(pair.model.id), newTab: true }
+              : { label: "추론하기", icon: Rocket, disabled: true, disabledReason: liveReason ?? undefined }
+            : {
+                label: "추론하기",
+                icon: Rocket,
+                href: `/models/${pair.model.id}/deploy`,
+                newTab: true,
+                disabled: isModelValidating || isModelInvalid,
+                disabledReason: isModelValidating ? "추론 가능 여부를 확인하고 있습니다." : isModelInvalid ? modelValidation?.message : undefined,
+              }
+        }
       />
 
       {/*적용환경 및 배경*/}
@@ -257,6 +305,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
               </span>
 
               <div className="flex flex-wrap gap-2">
+                {ctx.scope.length === 0 && <span className="text-sm text-muted-foreground">{NONE}</span>}
                 {ctx.scope.map((scope) => (
                   <Badge
                     key={scope}
@@ -380,12 +429,12 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
               <div className="flex flex-col divide-y divide-border">
                 <SummaryRow
                   label="데이터 종류"
-                  value="이미지"
+                  value={registered ? pair.dataset.dataType : "이미지"}
                 />
 
                 <SummaryRow
                   label="전체 샘플"
-                  value={`${pair.dataset.totalSamples} 장`}
+                  value={`${pair.dataset.totalSamples} ${sampleUnit}`}
                 />
 
                 <SummaryRow
@@ -434,13 +483,19 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                   </div>
 
                   <DimensionTable
-                    headers={["항목", "차원", "의미"]}
-                    rows={[
-                      ["1", "1", "Batch"],
-                      ["2", "3", "Channel"],
-                      ["3", "1280", "Height"],
-                      ["4", "1280", "Width"],
-                    ]}
+                    headers={registered ? ["번호", "입력 이름", "설명"] : ["항목", "차원", "의미"]}
+                    rows={
+                      registered
+                        ? pair.model.inputs.length
+                          ? pair.model.inputs.map((x, i) => [String(i + 1), x.name, x.description])
+                          : [[NONE, NONE, NONE]]
+                        : [
+                            ["1", "1", "Batch"],
+                            ["2", "3", "Channel"],
+                            ["3", "1280", "Height"],
+                            ["4", "1280", "Width"],
+                          ]
+                    }
                   />
                 </section>
 
@@ -454,17 +509,23 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
 
                     <SummaryRow
                       label="출력 항목"
-                      value="결함 위치 / 결함 종류 / 신뢰도"
+                      value={registered ? pair.model.output || NONE : "결함 위치 / 결함 종류 / 신뢰도"}
                     />
                   </div>
 
                   <DimensionTable
-                    headers={["항목", "차원", "결과"]}
-                    rows={[
-                      ["boxes", "[N, 4]", "결함 영역 좌표 (xyxy)"],
-                      ["scores", "[N]", "검출 신뢰도"],
-                      ["classes", "[N]", "결함 클래스 인덱스"],
-                    ]}
+                    headers={registered ? ["번호", "출력", "설명"] : ["항목", "차원", "결과"]}
+                    rows={
+                      registered
+                        ? pair.model.outputs.length
+                          ? pair.model.outputs.map((x, i) => [String(i + 1), x.name, x.description])
+                          : [[NONE, NONE, NONE]]
+                        : [
+                            ["boxes", "[N, 4]", "결함 영역 좌표 (xyxy)"],
+                            ["scores", "[N]", "검출 신뢰도"],
+                            ["classes", "[N]", "결함 클래스 인덱스"],
+                          ]
+                    }
                   />
                 </section>
               </div>
@@ -493,7 +554,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                   <span className="font-semibold leading-tight text-pretty">{pair.dataset.name}</span>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <span className="text-border">|</span>
-                    <span>{pair.dataset.totalSamples} 장</span>
+                    <span>{pair.dataset.totalSamples} {sampleUnit}</span>
                     <span className="text-border">|</span>
                     <span>{pair.dataset.classCount}종 라벨</span>
                     <span className="text-border">|</span>
@@ -501,7 +562,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                   </div>
                 </div>
               </div>
-              <ImageGrid images={samples} cols={2} max={4} total={totalNum} />
+              {!registered && <ImageGrid images={samples} cols={2} max={4} total={totalNum} />}
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
               {pair.dataset.description}
@@ -542,12 +603,14 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
                   </div>
                 </div>
               </div>
-              <ImageGrid
-                images={[pair.model.resultImage, ...samples].filter(Boolean)}
-                cols={3}
-                max={6}
-                total={totalNum}
-              />
+              {!registered && (
+                <ImageGrid
+                  images={[pair.model.resultImage, ...samples].filter(Boolean)}
+                  cols={3}
+                  max={6}
+                  total={totalNum}
+                />
+              )}
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
               {pair.model.description}
@@ -563,6 +626,16 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
           </CardContent>
         </Card>
       </div>
+
+      {/* 라이브: RustFS 에 저장된 모델 묶음 · 데이터 파일 */}
+      {live && (
+        <StorageFiles
+          sources={[
+            ...live.modelVersionIds.map((id) => ({ refTable: "model_version", refId: id })),
+            ...live.datasetVersionIds.map((id) => ({ refTable: "dataset_version", refId: id })),
+          ]}
+        />
+      )}
     </div>
   )
 }

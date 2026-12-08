@@ -1,10 +1,12 @@
 "use client"
 
+import { AlertCircle } from "lucide-react"
 import { useCallback } from "react"
 
 import { DatasetCard } from "@/components/registry/dataset-card"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { RegistryExplorer, type SortOption } from "@/components/registry/registry-explorer"
-import { datasets, type Dataset } from "@/lib/registry-data"
+import { datasets as sampleDatasets, type Dataset } from "@/lib/registry-data"
 import {
   datasetFacetValues,
   datasetFilterGroups,
@@ -17,7 +19,16 @@ const sortOptions: SortOption[] = [
   { key: "usage", label: "사용량순" },
 ]
 
-export function DatasetExplorer() {
+/**
+ * items: 실제 연결 모드에서 페이지(서버)가 DB 에서 읽어 넘기는 데이터셋 목록. 없으면 예시 데이터.
+ * usedBy: 데이터셋 id → 연계 모델(쌍) 수. catalogError: DB 목록을 읽지 못한 까닭.
+ */
+export function DatasetExplorer({
+  items,
+  usedBy,
+  catalogError,
+}: { items?: Dataset[]; usedBy?: Record<string, number>; catalogError?: string } = {}) {
+  const datasets = items ?? sampleDatasets
   const getId = useCallback((d: Dataset) => d.id, [])
   const getFacetValues = useCallback((d: Dataset) => datasetFacetValues(d), [])
   const getSearchText = useCallback(
@@ -39,8 +50,8 @@ export function DatasetExplorer() {
     return sorted
   }, [])
   const renderCard = useCallback(
-    (d: Dataset, i: number) => <DatasetCard dataset={d} index={i} />,
-    [],
+    (d: Dataset, i: number) => <DatasetCard dataset={d} index={i} usedBy={usedBy?.[d.id]} />,
+    [usedBy],
   )
 
   return (
@@ -58,6 +69,17 @@ export function DatasetExplorer() {
       getSearchText={getSearchText}
       sortItems={sortItems}
       renderCard={renderCard}
+      notice={
+        catalogError ? (
+          <Alert variant="destructive" className="mb-6">
+            <AlertCircle />
+            <AlertTitle>등록된 데이터셋 목록을 불러오지 못했습니다</AlertTitle>
+            <AlertDescription>{catalogError}</AlertDescription>
+          </Alert>
+        ) : undefined
+      }
+      emptyTitle={items ? "등록된 데이터셋이 없습니다" : undefined}
+      emptyDescription={items ? "AI 자산 등록에서 모델을 등록하면 학습 데이터셋이 함께 표시됩니다." : undefined}
     />
   )
 }

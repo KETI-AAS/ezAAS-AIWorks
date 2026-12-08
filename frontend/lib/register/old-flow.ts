@@ -1,0 +1,61 @@
+// 옛 등록 세 단계에서 「등록」을 켜는 조건과 진짜 요청 몸통. React 없음.
+// 진짜 길(registerModel)은 허브 인스턴스 키 · 모델 이름 · 작업 종류 · 파이썬 판 · 추론 세 칸(입력 종류 · 출력 대상 · 출력 이름) · 모델 묶음(.zip) 만 받는다.
+import { inferenceFieldsGap, type InferenceCheck } from "@/lib/aas/ai-submodel"
+import type { AasxSource, RegisterInput } from "@/lib/register/client"
+import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
+
+// 모델 묶음(.zip)을 받을 수 있는 옛 「모델 자산 유형」. 그 밖의 유형(가중치 · 체크포인트 · 런타임 · 컨테이너 · 외부 참조)은 진짜 길이 못 받는다.
+export const ZIP_ASSET_TYPES = ["package", "adapter", "graph"] as const
+
+// 모델 자산 유형 칸의 처음 값. 등록할 수 있는 유형(ZIP_ASSET_TYPES)이어야 처음부터 「등록」 길이 막히지 않는다.
+export const INITIAL_MODEL_ASSET_TYPE = "package" as const
+
+// 2 단계 데이터셋 칸이 다 찼는지. 데이터셋 파일은 선택(참고용)이라 비어 있어도 「다음」 을 막지 않는다 — 그래서 이 입력에 파일이 없다.
+export type DatasetStepInput = { title: string; detailType: string; task: string; license: string; summary: string; keywords: string }
+
+export function datasetStepComplete(d: DatasetStepInput): boolean {
+  return Boolean(d.title.trim() && d.detailType && d.task && d.license && d.summary.trim() && d.keywords.trim())
+}
+
+export type GateInput = {
+  source: "sample" | "hub" | null
+  hubKey?: string | null // 허브 목록에서 고른 인스턴스 키. 있으면 서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다
+  assetType: string
+  assetLabel: string
+  fileName: string | null
+  title: string
+  task: string
+  inference: InferenceCheck // 추론에 필요한 칸(비면 등록 못 함)
+}
+
+export type Gate = { ok: true } | { ok: false; reason: string }
+
+export const SAMPLE_REASON = "예시 자료는 등록할 수 없습니다 — AAS 허브에서 AAS 를 골라 주세요."
+
+export const NOT_HUB_REASON = "AAS 허브에서 AAS 를 골라야 등록할 수 있습니다."
+
+export function registerGate(i: GateInput): Gate {
+  if (i.source === "sample") return { ok: false, reason: SAMPLE_REASON }
+  if (i.source !== "hub" || !i.hubKey) return { ok: false, reason: NOT_HUB_REASON }
+  if (!(ZIP_ASSET_TYPES as readonly string[]).includes(i.assetType)) {
+    return {
+      ok: false,
+      reason: `「${i.assetLabel}」 유형은 아직 등록하지 못합니다 — .zip 으로 올리는 모델 패키지 · 어댑터 · 실행 그래프를 고르세요.`,
+    }
+  }
+  if (!i.fileName || !i.fileName.toLowerCase().endsWith(".zip")) return { ok: false, reason: "모델 파일은 .zip 만 등록할 수 있습니다." }
+  if (!i.title.trim() || !i.task) return { ok: false, reason: "모델 제목과 적용 Task 가 있어야 등록할 수 있습니다." }
+  const gap = inferenceFieldsGap(i.inference)
+  if (gap) return { ok: false, reason: gap }
+  return { ok: true }
+}
+
+// 옛 칸의 값 → 진짜 요청 몸통.
+// AASX 출처는 허브 인스턴스 키(hubInstanceKey) 하나뿐.
+// datasetTitle 은 2단계 데이터셋 제목 — AAS 에 데이터셋 이름이 없을 때만 서비스가 저장 이름으로 쓴다(0172 ①).
+export function toRegisterInput(
+  i: AasxSource & { title: string; task: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string },
+): RegisterInput {
+  const common = { modelName: i.title, taskType: i.task, pythonVersion: i.pythonVersion, bundle: i.bundle, inferenceFields: i.inferenceFields }
+  return { ...common, hubInstanceKey: i.hubInstanceKey, ...(i.datasetTitle?.trim() ? { datasetTitle: i.datasetTitle } : {}) }
+}
