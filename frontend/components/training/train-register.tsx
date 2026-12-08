@@ -1,8 +1,9 @@
 "use client"
 
+import { ArrowRight } from "lucide-react"
 import Link from "next/link"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { useBaseModelName } from "@/hooks/use-base-model-name"
 import { usePrepJob } from "@/hooks/use-prep-job"
 import { useTrainRegister } from "@/hooks/use-train-register"
@@ -11,6 +12,7 @@ import { prepJobView } from "@/lib/register/prep-job-view"
 import { readinessView } from "@/lib/register/readiness-view"
 import { deployHref, type RegisterView } from "@/lib/training/register-view"
 import { trainedName } from "@/lib/training/trained-name"
+import { cn } from "@/lib/utils"
 
 type RegisterState = ReturnType<typeof useTrainRegister>
 
@@ -37,8 +39,10 @@ function Registered({ versionId, result, s }: { versionId: number; result: Regis
           {s.retryError && <ErrorText error={s.retryError} />}
         </div>
       )}
-      <Link href={deployHref(versionId)} className="w-fit text-primary underline" data-testid="train-register-deploy">
+      {/* 다음에 할 일(0255): 등록한 새 모델 버전으로 추론하러 가는 것이 시나리오의 다음 걸음이라 주 단추로 둔다. */}
+      <Link href={deployHref(versionId)} className={cn(buttonVariants(), "mt-1 w-fit")} data-testid="train-register-deploy">
         추론 화면으로 가기
+        <ArrowRight />
       </Link>
     </div>
   )

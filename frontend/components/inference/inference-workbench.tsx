@@ -16,7 +16,8 @@ import { useInputState } from "@/hooks/use-input-state"
 import { useSendInput } from "@/hooks/use-send-input"
 import { useWorkbenchRun } from "@/hooks/use-workbench-run"
 import type { Binding } from "@/lib/de/bindings"
-import type { ContractResult, ContractProblem, InferenceContract } from "@/lib/inference/contract"
+import { isTableContract, type ContractResult, type ContractProblem, type InferenceContract } from "@/lib/inference/contract"
+import { nextSteps } from "@/lib/inference/next-steps"
 import { stepOf } from "@/lib/inference/run-gate"
 import type { SampleRows } from "@/lib/inference/sample-notes"
 import type { Model } from "@/lib/registry-data"
@@ -42,10 +43,11 @@ type StepsProps = {
   live: Live
   sampleRows?: Promise<SampleRows | null> | null
   datasetName: string | null
+  onTurnOff: () => void
 }
 
 // 걸음 표시와 걸음 카드 하나. 걸음 ①②는 입력 카드(② 동안 잠김) + 진행 칸, ③ 은 결과 카드가 입력 카드 자리를 대신한다.
-function Steps({ model, binding, contract, notes, live, sampleRows, datasetName }: StepsProps) {
+function Steps({ model, binding, contract, notes, live, sampleRows, datasetName, onTurnOff }: StepsProps) {
   const { run, adopted } = live
   const input = useInputState(contract.inputs)
   const { sent, gate, busy, onRun, onClear } = useSendInput({ run, input, inputs: contract.inputs, limits: live.limits, binding, clearAdopted: live.clearAdopted })
@@ -63,7 +65,20 @@ function Steps({ model, binding, contract, notes, live, sampleRows, datasetName 
         <StepIndicator currentStep={step} />
       </div>
       {step === 3 ? (
-        <ResultStep run={run} contract={contract} versionId={versionId} sent={sent ?? (adopted ? { rows: adopted } : null)} onRerun={() => setFold({ startedAt: run.startedAt })} />
+        <ResultStep
+          run={run}
+          contract={contract}
+          versionId={versionId}
+          sent={sent ?? (adopted ? { rows: adopted } : null)}
+          onRerun={() => setFold({ startedAt: run.startedAt })}
+          next={nextSteps({ versionId, compositionId: binding?.compositionId ?? null, csv: isTableContract(contract), servingOn: live.serving?.state === "on" })}
+          onNext={(id) => {
+            if (id === "csv") {
+              input.switchTab("csv")
+              setFold({ startedAt: run.startedAt })
+            } else if (id === "off") onTurnOff()
+          }}
+        />
       ) : (
         <InputStep
           modelId={model.id}
@@ -115,7 +130,7 @@ export function InferenceWorkbench({ model, binding, contract: result, sampleRow
         onTurnOff={() => void turnOff()}
       />
       {result.ok ? (
-        <Steps model={model} binding={binding} contract={result.contract} notes={result.notes} live={live} sampleRows={sampleRows} datasetName={datasetName} />
+        <Steps model={model} binding={binding} contract={result.contract} notes={result.notes} live={live} sampleRows={sampleRows} datasetName={datasetName} onTurnOff={() => void turnOff()} />
       ) : (
         <ContractBlocked problems={result.problems} source={result.source} />
       )}

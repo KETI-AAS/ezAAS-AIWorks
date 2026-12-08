@@ -1,15 +1,18 @@
 "use client"
 
-import { RotateCcw } from "lucide-react"
+import { ArrowRight, RotateCcw } from "lucide-react"
+import Link from "next/link"
 import { useState } from "react"
 
 import { JobLog } from "@/components/inference/job-log"
 import { PastResults } from "@/components/inference/past-results"
 import { ProvenanceBadges, RawJson, ResultBody, SummaryLine, viewOfShown, type Shown } from "@/components/inference/result-body"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import type { useInferenceRun } from "@/hooks/use-inference-run"
 import type { InferenceContract } from "@/lib/inference/contract"
+import { hasTrainRange, type NextStep } from "@/lib/inference/next-steps"
 import { resultNumbers, resultTitle } from "@/lib/inference/result-numbers"
+import { cn } from "@/lib/utils"
 
 type Run = ReturnType<typeof useInferenceRun>
 
@@ -59,12 +62,17 @@ export function ResultStep({
   versionId,
   sent,
   onRerun,
+  next = [],
+  onNext,
 }: {
   run: Run
   contract: InferenceContract
   versionId: number | null
   sent: SentInput | null
   onRerun: () => void
+  // 결과 아래 「다음에 할 일」(0255). 주소가 없는 걸음(CSV · 끄기)은 onNext 가 맡는다.
+  next?: NextStep[]
+  onNext?: (id: NextStep["id"]) => void
 }) {
   // 「지난 결과」 는 한 번 펼친 뒤에만 이력을 읽는다. 펼치지 않으면 읽지 않는다.
   const [pastSeen, setPastSeen] = useState(false)
@@ -89,11 +97,13 @@ export function ResultStep({
           </Button>
         </div>
 
-        <NumbersRow run={run} sent={sent} />
+        <NumbersRow run={run} sent={sent} ranged={hasTrainRange(contract)} />
 
         <SummaryLine shown={shown} />
         <ResultBody shown={shown} contract={contract} sent={sent} />
       </div>
+
+      {next.length > 0 ? <NextSteps steps={next} onNext={onNext} /> : null}
 
       <details className={detailsClass} data-testid="past-results-fold" onToggle={(e) => e.currentTarget.open && setPastSeen(true)}>
         <summary className="cursor-pointer text-sm font-medium">지난 결과</summary>
@@ -110,7 +120,33 @@ export function ResultStep({
 }
 
 // 숫자 칸 셋: 모델 처리 시간(엔진 값) · 전체 걸린 시간(화면이 잰 값) · 학습 범위 밖 입력 줄 수. 값을 모르는 칸은 숨긴다.
-function NumbersRow({ run, sent }: { run: Run; sent: SentInput | null }) {
+// 다음에 할 일 카드. 시나리오 순서 그대로, 주 걸음(학습) 하나만 채운 단추다.
+function NextSteps({ steps, onNext }: { steps: NextStep[]; onNext?: (id: NextStep["id"]) => void }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/20 p-4" data-testid="result-next-steps">
+      <p className="text-sm font-semibold">다음에 할 일</p>
+      <ul className="flex flex-col gap-2">
+        {steps.map((s) => (
+          <li key={s.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3" data-testid={`result-next-${s.id}`}>
+            {"href" in s ? (
+              <Link href={s.href} className={cn(buttonVariants({ variant: s.primary ? "default" : "outline" }), "w-fit")}>
+                {s.label}
+                {s.primary ? <ArrowRight /> : null}
+              </Link>
+            ) : (
+              <Button variant="outline" className="w-fit" onClick={() => onNext?.(s.id)}>
+                {s.label}
+              </Button>
+            )}
+            <span className="text-xs text-muted-foreground">{s.help}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function NumbersRow({ run, sent, ranged }: { run: Run; sent: SentInput | null; ranged: boolean }) {
   const n = resultNumbers({
     executionMs: run.executionMs,
     elapsedFromDe: run.elapsedFromDe,
@@ -124,7 +160,8 @@ function NumbersRow({ run, sent }: { run: Run; sent: SentInput | null }) {
     <div className="flex flex-wrap gap-2" data-testid="result-numbers">
       {n.modelMs !== null ? <NumberChip label="모델 처리 시간" value={`${n.modelMs} ms`} /> : null}
       {n.totalSeconds !== null ? <NumberChip label="전체 걸린 시간" value={`${n.totalSeconds}초`} /> : null}
-      {n.outOfRange !== null ? <NumberChip label="학습 범위 밖" value={`${n.outOfRange}줄`} /> : null}
+      {/* 입력 칸에 학습 범위가 하나도 없으면 범위 밖 줄은 늘 0 이라 뜻이 없다(0255) — 숨긴다 */}
+      {ranged && n.outOfRange !== null ? <NumberChip label="학습 범위 밖" value={`${n.outOfRange}줄`} /> : null}
     </div>
   )
 }
