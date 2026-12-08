@@ -42,10 +42,12 @@ import { buildModelAasEnv } from "@/lib/aas/mock-aas"
 import { EngineConflictPanel } from "@/components/registry/engine-conflict-panel"
 import { ReprepareButton } from "@/components/registry/reprepare-panel"
 import { ReviewStatusLine } from "@/components/registry/review-status-line"
+import { TrainLineageLine } from "@/components/registry/train-lineage-line"
 import { StorageFiles } from "@/components/storage/storage-files"
 import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-reason"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { detailPanelVersions } from "@/lib/registry/detail-versions"
+import type { TrainLineage } from "@/lib/registry/train-lineage"
 import { deployEntryHref, trainHref } from "@/lib/registry/model-links"
 import { getDataset, getTaskThumbnail, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
@@ -224,6 +226,8 @@ export type ModelDetailLive = {
   selectedVersionId: number
   versionIds: number[]
   datasetVersionIds: number[]
+  /** 고른 판이 학습으로 생긴 것이면 계보(0272). 옛 호출은 없음. */
+  trainLineage?: TrainLineage | null
 }
 
 export function ModelDetail({
@@ -379,6 +383,7 @@ export function ModelDetail({
               <span className="text-muted-foreground">{notReadyReason}</span>
             </div>
           )}
+          {live.trainLineage && <TrainLineageLine lineage={live.trainLineage} />}
           <ReviewStatusLine versionId={panels.reviewVersionId} />
           <div className="flex flex-wrap items-center gap-2">
             <ReprepareButton key={live.selectedVersionId} versionId={live.selectedVersionId} />

@@ -25,6 +25,7 @@ import {
   type CatalogResult,
 } from "@/lib/registry/catalog"
 import { datasetNameText } from "@/lib/registry/dataset-name"
+import { trainLineageFor, type TrainLineage } from "@/lib/registry/train-lineage"
 import type { AssetPair, Dataset, Model } from "@/lib/registry-data"
 
 export type CatalogPairs = {
@@ -108,6 +109,8 @@ export type CatalogModelPage = {
   versionIds: number[]
   /** 학습 데이터셋의 판 번호들(저장된 데이터 파일을 찾을 때). */
   datasetVersionIds: number[]
+  /** 고른 판이 학습으로 생긴 것이면 바탕 모델 · 학습 실행 계보(0272). 아니면 null. */
+  trainLineage: TrainLineage | null
 }
 
 /** 모델 상세 /models/reg-N: 모델 버전 N 과 그 학습 데이터셋 · 원본 AAS. */
@@ -143,6 +146,7 @@ export async function loadCatalogModel(versionId: number): Promise<DetailLoad<Ca
       selectedVersionId: versionId,
       versionIds: d.versions.map((v) => v.ai_model_version_id),
       datasetVersionIds,
+      trainLineage: trainLineageFor(versionId, d.train_lineage ?? [], d.ancestry ?? []),
     },
   }
 }

@@ -1,5 +1,6 @@
 // 목록 · 상세 읽기 길(등록 서비스 GET /catalog/...)이 주는 꼴. 서비스 catalog_view.py 와 같은 이름(snake_case)을 그대로 쓴다.
 // 순수 타입 — 서버 · 브라우저 어디서나 불러온다.
+import type { AncestryRow, TrainLineageRow } from "./train-lineage"
 export type CatalogModel = {
   ai_model_id: number
   first_version_id: number
@@ -55,8 +56,15 @@ export type CatalogEnvironment = {
   environment_omitted?: string
 }
 // overrides: 처음 등록한 판의 details._registry.overrides — 엔진이 어긋남을 찾은 칸을 사람이 고친 값(0152). 없으면 빈 사전.
+// train_lineage · ancestry: 학습으로 생긴 버전의 계보(0272 · 서비스 lineage · ancestry 열쇠). 옛 응답이면 빈 목록.
 export type CatalogModelDetail = CatalogModel &
-  CatalogEnvironment & { versions: CatalogModelVersion[]; pairs: CatalogPairLine[]; overrides: Record<string, unknown> }
+  CatalogEnvironment & {
+    versions: CatalogModelVersion[]
+    pairs: CatalogPairLine[]
+    overrides: Record<string, unknown>
+    train_lineage?: TrainLineageRow[]
+    ancestry?: AncestryRow[]
+  }
 
 export type CatalogDataset = {
   ai_dataset_id: number
