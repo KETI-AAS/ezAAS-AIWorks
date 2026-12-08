@@ -26,6 +26,7 @@ import {
   type FixItem,
   type SavedOverride,
 } from "@/lib/register/conflict-fix"
+import { AI_FRAMEWORK_OPTIONS } from "@/lib/register/inference-fields"
 import { readinessView } from "@/lib/register/readiness-view"
 import { cn } from "@/lib/utils"
 
@@ -327,6 +328,18 @@ function Chip({ active, disabled, onClick, children, testId }: { active: boolean
 
 function Editor({ item, draft, disabled, onChange }: { item: FixItem; draft: Draft; disabled: boolean; onChange: (d: Draft) => void }) {
   const id = `conflict-input-${item.field}`
+  // registry 0267: 도구 칸(우리 화면 09ba2fc 0197 그대로)
+  if (draft.field === "ai_framework") {
+    return (
+      <div className="flex flex-wrap gap-2" role="group" aria-label={item.label}>
+        {AI_FRAMEWORK_OPTIONS.map((o) => (
+          <Chip key={o.value} testId={`${id}-${o.value}`} active={draft.value === o.value} disabled={disabled} onClick={() => onChange({ field: "ai_framework", value: o.value })}>
+            {o.label}
+          </Chip>
+        ))}
+      </div>
+    )
+  }
   if (draft.field === "modality") {
     return (
       <div className="flex flex-wrap gap-2" role="group" aria-label={item.label}>
