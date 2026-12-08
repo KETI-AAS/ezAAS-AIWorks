@@ -86,7 +86,7 @@ export function sourceGroups(d: CatalogDatasetDetail): SourceGroup[] {
       title: "AAS 에 적힌 출처",
       facts: rows([["출처 (Source)", d.source], ["원본 라이선스", d.source_license], ["원본 버전", d.source_version], ["저작자 표시", d.attribution], ["제품 식별자 (Product URI)", d.product_aas_identifier]]),
     },
-    { title: "담당자 정보", facts: rows([["부서", d.contact.RoleOfContact], ["담당자", d.contact.NameOfContact], ["이메일", d.contact.Email]]) },
+    { title: "담당자 정보", facts: rows([["부서", d.contact.Department], ["담당자", d.contact.NameOfContact], ["이메일", d.contact.Email], ["역할 (Role)", d.contact.RoleOfContactPerson ?? d.contact.RoleOfContact]]) },
     { title: "수집 조건", facts: rows(Object.entries(d.boundary ?? {})) },
   ].filter((g) => g.facts.length > 0)
 }

@@ -187,7 +187,7 @@ export function AasPropertyPanel({
             label="language"
             value={node.language}
             editable={editable}
-            placeholder="ko"
+            placeholder={editable ? "ko" : "—"}
             onChange={(v) => patch({ language: v })}
           />
         ) : null}

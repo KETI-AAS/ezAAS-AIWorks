@@ -4,8 +4,10 @@ import math
 import re
 from typing import Any
 
+from .aas_values import contact_of, rows_of
 from .model_card import VISIBILITIES
 from .register import environment_fields
+from .training_dataset import target_of
 
 _COUNT_METRICS = {"rows", "failures", "true_positives", "predicted_failures", "trainrows", "holdoutrows"}  # 줄 수 · 건수는 성능이 아니다
 
@@ -272,7 +274,6 @@ def _label_classes(labeled: Any) -> list[str]:
 def dataset_item(r: dict) -> dict[str, Any]:
     size, meta, labeled = _dict(r["size_information"]), _dict(r["metadata"]), _dict(r["labeled"])
     storage = _dict(_dict(meta.get("_registry")).get("aas_storage"))
-    target = meta.get("TargetVariable")
     return {
         "ai_dataset_id": r["ai_dataset_id"], "name": r["name"], "task_type": r["task_type"], "license": r["license"],
         "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
@@ -282,12 +283,12 @@ def dataset_item(r: dict) -> dict[str, Any]:
         "records": _int(size.get("NumberOfRecords", size.get("rows"))), "columns": _int(size.get("NumberOfColumns")),
         "file_size_bytes": _int(size.get("FileSizeBytes")), "file_format": storage.get("Format") if isinstance(storage.get("Format"), str) else None,
         "labeled": bool(labeled) if r["labeled"] is not None else None, "label_classes": _label_classes(r["labeled"]),
-        "target": target if isinstance(target, str) else None,
+        "target": target_of(r["labeled"], meta),  # 학습이 쓰는 정답 열과 같은 찾기(화면 · 첨부가 정한 열 → MetaData 안 어느 깊이든 TargetVariable)
         "source": meta.get("Source") if isinstance(meta.get("Source"), str) else None,
         "source_license": meta.get("License") if isinstance(meta.get("License"), str) else None,
         "source_version": meta.get("Version") if isinstance(meta.get("Version"), str) else None,
         "attribution": meta.get("Attribution") if isinstance(meta.get("Attribution"), str) else None,
-        "contact": {k: v for k, v in _dict(r["contact_information"]).items() if isinstance(v, str)},
+        "contact": contact_of(r["contact_information"]),
         **_file_counts(r.get("file_summary")),
     }
 
@@ -313,11 +314,6 @@ def _dataset_version_brief(v: dict) -> dict[str, Any]:
             "file_name": v.get("file_name"), "file_size_bytes": _int(v.get("file_size_bytes")), "file_rows": _int(read.get("rows"))}
 
 
-def _texts(value: Any) -> dict[str, str]:
-    """값이 글인 칸만(빈 글 제외)."""
-    return {k: v for k, v in _dict(value).items() if isinstance(v, str) and v.strip()}
-
-
 def _stored_file(row: dict | None) -> dict[str, Any] | None:
     if not row:
         return None
@@ -331,7 +327,7 @@ def dataset_body(raw: dict, limit: int) -> dict[str, Any]:
     aas_storage = _dict(meta.get("_registry")).get("aas_storage")
     return {**dataset_item(raw["dataset"]), "visibility": dataset_card_visibility(raw.get("dataset_card")),
             "stored_file": _stored_file(raw.get("stored_file")),  # 우리 저장소에 올라온 파일(0234)
-            "boundary": _texts(raw["dataset"].get("boundary_conditions")),
+            "boundary": rows_of(raw["dataset"].get("boundary_conditions")),
             "aas_storage": aas_storage.strip() or None if isinstance(aas_storage, str) else None,
             **({"dataset_file": summary} if isinstance(summary, dict) else {}),
             "versions": [_dataset_version_brief(v) for v in raw["versions"]],

@@ -123,6 +123,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
   const format = d.file_format
   const count = d.file_rows ?? d.records // 올린 파일에서 센 값이 먼저(0234)
   const fileType = d.file_type ?? format
+  const dataType = knownDataType(null, d.file_type ?? null) ?? knownDataType(null, format) // △ 올린 파일의 형식 먼저, 모르면 AAS 형식
   const versions = "versions" in d
     ? d.versions.map((v) => ({ version: v.version, date: dateOf(v.created_at), author: NONE, changes: v.records !== null ? `${v.records.toLocaleString("ko-KR")}행` : NONE }))
     : d.version ? [{ version: d.version.version, date: dateOf(d.version.created_at), author: NONE, changes: NONE }] : []
@@ -144,8 +145,8 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     image: "",
     task,
     industry: "기타", // ▽
-    dataType: dataTypeOf(null, format),
-    ...(knownDataType(null, format) ? {} : { dataTypeUnknown: true }),
+    dataType: dataType ?? "정형 데이터", // ▽ 둘 다 모르면 중립값 + 모름 표시
+    ...(dataType ? {} : { dataTypeUnknown: true }),
     columns: [],
     distribution: [],
     storage: { type: NONE, basePath: NONE, uri: NONE, fileType: fileType ? fileType.toUpperCase() : NONE, annotationFile: NONE, annotationFormat: NONE },
@@ -153,7 +154,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     preprocessing: [],
     traceability: {
       contactOrg: NONE,
-      department: d.contact.RoleOfContact ?? NONE,
+      department: d.contact.Department ?? NONE,
       contactPerson: d.contact.NameOfContact ?? NONE,
       email: d.contact.Email ?? NONE,
       dataCollector: NONE,

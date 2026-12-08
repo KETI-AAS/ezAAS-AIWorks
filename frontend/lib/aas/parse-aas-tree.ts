@@ -22,8 +22,16 @@ function nextId(prefix: string): string {
   return `${prefix}-${uid}`
 }
 
-function firstText(description?: LangString[]): string | undefined {
-  return description?.find((item) => item?.text)?.text
+/** 여러 말 값에서 하나: ko → en → 글이 있는 첫 값(서비스 aas_values.py 와 같은 순서). 목록 꼴이 아니면 없음. */
+function pickText(list: unknown): LangString | undefined {
+  if (!Array.isArray(list)) return undefined
+  const filled = (list as (LangString | null)[]).filter((item): item is LangString => typeof item?.text === "string" && item.text.trim() !== "")
+  return filled.find((item) => item.language === "ko") ?? filled.find((item) => item.language === "en") ?? filled[0]
+}
+
+const described = (description?: LangString[]): { description?: string; language?: string } => {
+  const picked = pickText(description)
+  return { description: picked?.text, language: picked?.language }
 }
 
 function referenceValue(reference?: AasReference): string | undefined {
@@ -56,6 +64,20 @@ function scalarValue(value: unknown): string | undefined {
     return String(value)
   }
   return undefined
+}
+
+/** 트리 · 속성판에 보일 값 한 줄. 여러 말 값 · 참조 · 범위는 글이 아닌 꼴이라 따로 읽는다. 없으면 undefined. */
+function displayValue(raw: Record<string, unknown>): string | undefined {
+  if (raw.modelType === "MultiLanguageProperty") return pickText(raw.value)?.text
+  if (raw.modelType === "ReferenceElement") {
+    const keys = (raw.value as AasReference | undefined)?.keys
+    return keys?.map((key) => key.value).filter(Boolean).join(" / ") || undefined
+  }
+  if (raw.modelType === "Range") {
+    const [min, max] = [scalarValue(raw.min), scalarValue(raw.max)]
+    return min || max ? `${min ?? ""} ~ ${max ?? ""}`.trim() : undefined
+  }
+  return scalarValue(raw.value)
 }
 
 function linkedConceptDescription(
@@ -116,11 +138,12 @@ function mapSubmodelNode(
     originalValue: obj.value,
     rawData,
     conceptDescription: linkedConceptDescription(obj.semanticId, conceptDescriptions),
-    value: scalarValue(obj.value),
-    badge: typeof raw.valueType === "string" ? (raw.valueType as string) : undefined,
+    value: displayValue(raw),
+    // 여러 말 값은 고른 값의 언어를 꼬리표로
+    badge: typeof raw.valueType === "string" ? (raw.valueType as string) : modelType === "MultiLanguageProperty" ? pickText(obj.value)?.language : undefined,
     valueType: typeof raw.valueType === "string" ? (raw.valueType as string) : undefined,
     contentType: typeof raw.contentType === "string" ? (raw.contentType as string) : undefined,
-    description: firstText(obj.description),
+    ...described(obj.description),
     semanticId: obj.semanticId,
     children: structuralChildren.map((child, index) =>
       mapSubmodelNode(
@@ -166,7 +189,7 @@ function mapShell(
     modelType: "AssetAdministrationShell",
     valuePath: path,
     rawData,
-    description: firstText(shell.description),
+    ...described(shell.description),
     badge: children.length ? `${children.length}` : undefined,
     children,
   }
@@ -182,7 +205,7 @@ function mapConceptDescription(cd: ConceptDescription, index: number): TreeNode 
     modelType: "ConceptDescription",
     valuePath: `conceptDescriptions[${index}]`,
     rawData: { ...(cd as Record<string, unknown>) },
-    description: firstText(cd.description),
+    ...described(cd.description),
   }
 }
 
