@@ -15,6 +15,7 @@ export const FIELD_NAME = {
   refInput: "기준 입력 (Input)",
   refAnswer: "기준 답 (Expected output)",
   title: "제목 (Title)",
+  datasetName: "데이터셋 이름 (Dataset name)",
   visibility: "공개 범위 (Visibility)",
   summary: "개요 (Summary)",
   keywords: "키워드 (Keywords)",
@@ -39,6 +40,8 @@ export const TASK_OPTION_NAME: Record<string, string> = {
 export const SOURCE_WORDS = {
   aas: "AAS 에서",
   datasetFile: "데이터셋 파일에서",
+  /** 데이터셋 이름: 고른 데이터셋 파일의 이름에서(0256) */
+  datasetFileName: "데이터셋 파일 이름에서",
   modelFile: "모델 파일에서",
   typed: "직접 입력",
   /** Hub 의 기록(고른 항목 · 올린 사람) — AAS 안의 값이 아니다(0231) */

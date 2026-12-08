@@ -10,6 +10,7 @@
 import type { DatasetForm, ModelForm } from "@/components/register/step2/form-options"
 import type { DatasetCardForm } from "@/lib/register/dataset-card"
 import { keywordsGap, summaryGap } from "@/lib/register/model-card"
+import { datasetNameGap } from "@/lib/register/prefill"
 import { REQUEST_SLOTS, type RequestSlot, type SlotValues } from "@/lib/register/request-slots"
 import type { QuestionId, Ready } from "@/lib/register/question-flow"
 import { QUESTIONS } from "@/lib/register/question-flow"
@@ -47,7 +48,7 @@ type Base = {
   /** true 면 사람에게 묻지 않는 칸이다 — 다른 물음의 답에서 쓰는 자리에서 계산한 값이 이 칸에 실린다(그리지도 · 채움을 따지지도 않는다). 요청 자리 · 문 · 몸통에는 그대로 남는다. */
   derived?: true
 }
-export type StdField = Base & { kind: "text" | "textarea" | "keywords" | "select"; options?: OptionsKey; limit?: "summary" | "keywords" } & (
+export type StdField = Base & { kind: "text" | "textarea" | "keywords" | "select"; options?: OptionsKey; limit?: "summary" | "keywords" | "datasetName" } & (
   | { form: "model"; key: keyof ModelForm }
   | { form: "dataset"; key: keyof DatasetForm }
 )
@@ -85,7 +86,7 @@ export const FIELDS: readonly FieldDef[] = [
   { id: "dsCategory", question: "D2", kind: "custom", custom: "datasetCategory", required: false, enabled: true, row: "shape" },
   { id: "dsDetailType", question: "D2", kind: "select", options: "detailType", form: "dataset", key: "detailType", required: true, enabled: true, row: "shape", request: "datasetDetailType" },
   { id: "dsFileRead", question: "D2", kind: "custom", custom: "datasetFileRead", required: false, enabled: true },
-  { id: "dsTitle", question: "D4", kind: "text", form: "dataset", key: "title", required: true, enabled: true, request: "datasetTitle" },
+  { id: "dsTitle", question: "D4", kind: "text", limit: "datasetName", form: "dataset", key: "title", required: true, enabled: true, request: "datasetTitle" },
   { id: "dsSummary", question: "D4", kind: "textarea", limit: "summary", form: "dataset", key: "summary", required: true, enabled: true, saveAfter: "summary" },
   { id: "dsKeywords", question: "D4", kind: "keywords", limit: "keywords", form: "dataset", key: "keywords", required: true, enabled: true, saveAfter: "keywords" },
   // 공개 범위는 맨 끝에 한 번만(사람 결정 12-07): 모델은 요청 머리글, 데이터셋은 등록 뒤 저장 — 같은 칸의 값이다
@@ -113,7 +114,9 @@ export function valueOf(f: StdField, v: Pick<FieldValues, "model" | "dataset">):
   return form[f.key]
 }
 
-const limitGap = (f: StdField, value: string) => (f.limit === "summary" ? summaryGap(value) : f.limit === "keywords" ? keywordsGap(value) : null)
+/** 칸 값이 상한 · 규칙을 어긴 까닭(없으면 null) — 채움 판정과 칸 아래 줄이 같은 것을 쓴다. */
+export const limitGap = (f: StdField, value: string): string | null =>
+  f.limit === "summary" ? summaryGap(value) : f.limit === "keywords" ? keywordsGap(value) : f.limit === "datasetName" ? datasetNameGap(value) : null
 
 /** 칸 하나가 이 값으로 「다음으로 갈 만한가」: 필수면 찼고, 상한이 있으면 안 넘었다. */
 function fieldOk(f: FieldDef, v: FieldValues): boolean {

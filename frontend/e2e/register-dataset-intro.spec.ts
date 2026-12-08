@@ -49,7 +49,7 @@ async function toStep2(page: Page, datasetElements: object[]): Promise<Seen> {
 }
 
 const MODEL = { modelFile: { name: "model.zip", mimeType: "application/zip" } }
-const TITLE = "데이터셋 제목을 입력해 주세요"
+const TITLE = "데이터셋 이름을 입력해 주세요"
 const SUMMARY = "데이터셋의 내용과 활용 목적을 설명해 주세요"
 
 async function fillIntro(page: Page) {
@@ -112,10 +112,20 @@ for (const [label, elements] of [
     await fillStep2(page, { ...MODEL, stopAt: "D4" })
     await expectOpen(page, "D4")
     await expect(page.getByPlaceholder(TITLE)).toBeVisible()
+    // 이름 칸은 데이터셋 파일 이름(data.csv → data)으로 미리 차 있고 출처를 말한다(0256 감사 11)
+    await expect(page.getByPlaceholder(TITLE)).toHaveValue("data")
+    await expect(page.getByTestId("origin-dsTitle")).toHaveText("데이터셋 파일 이름에서")
     await fillIntro(page)
-    await expect(nextButton(page)).toBeDisabled() // 제목이 비면 못 간다
+    await expect(nextButton(page)).toBeEnabled()
+    await page.getByPlaceholder(TITLE).fill("")
+    await expect(nextButton(page)).toBeDisabled() // 이름이 비면 못 간다
+    // 물음 제목을 이름으로 적으면 못 간다(3100 데이터셋 13 의 이름이 「데이터셋 소개」 로 저장된 꼴)
+    await page.getByPlaceholder(TITLE).fill("데이터셋 소개")
+    await expect(nextButton(page)).toBeDisabled()
+    await expect(page.getByRole("alert").filter({ hasText: "칸 이름이라 데이터셋 이름으로 쓸 수 없습니다" })).toBeVisible()
     await page.getByPlaceholder(TITLE).fill("사람이 적은 제목")
     await expect(nextButton(page)).toBeEnabled()
+    await expect(page.getByTestId("origin-dsTitle")).toHaveText("직접 입력")
     if (label === "Name 없음") await page.screenshot({ path: `${SHOTS}/0242-이름없음-D4.png`, fullPage: true })
     await nextButton(page).click()
     await expectOpen(page, "P1")

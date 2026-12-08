@@ -14,9 +14,11 @@ import type { InferenceGapField } from "@/lib/aas/ai-submodel"
 import type { CustomKind, FieldDef, FieldId, StdField } from "@/lib/register/step2-fields"
 import { fieldsOf, valueOf } from "@/lib/register/step2-fields"
 import type { QuestionId } from "@/lib/register/question-flow"
+import type { Prefill } from "@/lib/register/prefill"
 import type { QuestionText } from "@/lib/register/question-text"
 
-export type QuestionViews = { aas: AasSummary; inference: InferenceView; model: ModelView; dataset: DatasetView }
+/** prefill: 이미 가진 값으로 미리 채운 글 칸(lib/register/prefill) — 출처 줄이 쓴다. */
+export type QuestionViews = { aas: AasSummary; inference: InferenceView; model: ModelView; dataset: DatasetView; prefill?: Prefill }
 
 /** 칸 이름표 중 InferenceFields 가 아는 추론 칸 이름과 같은 것(custom: "inference" 인 칸의 id). */
 const asInferenceField = (id: FieldId) => id as InferenceGapField
@@ -50,6 +52,7 @@ function drawStd(f: StdField, v: QuestionViews): ReactNode {
       onChange={(value) => (view.setForm as (next: Record<string, string>) => void)({ ...form, [f.key]: value })}
       options={{ detailType: v.dataset.detailTypeOptions }}
       keywords={{ suggestions: view.knownKeywords, onRegister: view.onRegisterKeyword }}
+      prefill={v.prefill?.[f.id]}
     />
   )
 }

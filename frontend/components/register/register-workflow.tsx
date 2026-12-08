@@ -54,6 +54,7 @@ import { registrationResultHref, requestActivityId, settleRegister } from "@/lib
 import { HubImportPanel } from "@/components/register/hub-import-panel"
 import type { HubItem } from "@/lib/register/hub-client"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
+import { aasPrefill, datasetNameFromFile, refill, type Prefill } from "@/lib/register/prefill"
 import { INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
 import { activeFor, FIRST_QUESTION, LAST_QUESTION, inferenceReady, type Branch, type ModelPath, type QuestionId, type Ready } from "@/lib/register/question-flow"
 import { NOTE_TEXT, type AnswerValues } from "@/lib/register/question-text"
@@ -168,6 +169,7 @@ export function RegisterWorkflow() {
   const [regResult, setRegResult] = useState<Registered | null>(null)
   const [cardOutcome, setCardOutcome] = useState<DatasetCardOutcome | null>(null) // 등록 뒤 데이터셋 글 저장의 결과(못 남겼으면 결과 화면이 다시 저장하게 몸통을 쥔다)
   const [regError, setRegError] = useState<RegError | null>(null)
+  const [prefill, setPrefill] = useState<Prefill>({}) // 이미 가진 값으로 미리 채운 글 칸(AAS 개요 · 키워드 · 데이터셋 파일 이름 — 0256)
 
   const [datasetInput, setDatasetInput] = useState<DatasetForm>({
     title: "",
@@ -307,6 +309,12 @@ export function RegisterWorkflow() {
   ) {
     const tree = parseAasTree(env)
     const result = analyzeAas(env)
+    // AAS 가 준 개요 · 키워드로 글 칸을 미리 채운다 — 사람이 고친 값은 덮지 않고, 지난 AAS 에서 채운 값은 바꾼다(0256 감사 17)
+    const smOf = (key: string | undefined) => result.submodels.find((s) => s.key === key)?.submodel
+    const md = smOf(result.modelKey)
+    const ds = smOf(result.datasetKey)
+    const mm = md ? extractModelMeta(md) : {}
+    const fromAas = aasPrefill({ modelSummary: mm.summary, modelKeywords: mm.keywords, datasetKeywords: ds ? extractDatasetMeta(ds).keywords : undefined })
     setHubKey(null)
     setHubUploader(null)
     setUpload({ status: "parsed", fileName, fileSize, tree, env, source })
@@ -317,10 +325,19 @@ export function RegisterWorkflow() {
     setPathNote(null)
     setModelInput((current) => ({
       ...current,
+      summary: refill(current.summary, prefill.summary, fromAas.summary),
+      keywords: refill(current.keywords, prefill.keywords, fromAas.keywords),
       assetType: INITIAL_MODEL_ASSET_TYPE,
       artifactReference: "",
       dependencyReference: "",
     }))
+    // 데이터셋 파일을 비우므로 파일 이름에서 채운 이름도 거둔다
+    setDatasetInput((current) => ({
+      ...current,
+      title: refill(current.title, prefill.dsTitle, undefined),
+      keywords: refill(current.keywords, prefill.dsKeywords, fromAas.dsKeywords),
+    }))
+    setPrefill(fromAas)
     setCurrent(FIRST_QUESTION)
     const init: Record<string, AssetKind> = {}
     for (const s of result.submodels) init[s.key] = s.autoKind
@@ -510,8 +527,17 @@ export function RegisterWorkflow() {
     selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, aasPythonVersion: aasPython, setPythonVersion: setPyVer,
     knownKeywords, onRegisterKeyword: registerKeyword,
   }
+  /** 데이터셋 파일을 고른다: 이름 칸이 비었거나 지난 파일 이름 그대로면 이 파일 이름으로 채운다(0256 감사 11). */
+  function pickDatasetFile(file: File | null) {
+    setDatasetFile(file)
+    const name = file ? datasetNameFromFile(file.name) : ""
+    const next = name ? { value: name, source: SOURCE_WORDS.datasetFileName } : undefined
+    setDatasetInput((current) => ({ ...current, title: refill(current.title, prefill.dsTitle, next) }))
+    setPrefill((p) => ({ ...p, dsTitle: next }))
+  }
+
   const datasetView = {
-    form: datasetInput, setForm: setDatasetInput, file: datasetFile, setFile: setDatasetFile, read: datasetRead, fileProblem: datasetFileProblem, submitting,
+    form: datasetInput, setForm: setDatasetInput, file: datasetFile, setFile: pickDatasetFile, read: datasetRead, fileProblem: datasetFileProblem, submitting,
     category: dataCategory, fileType: datasetFileType, detailTypeOptions, knownKeywords, onRegisterKeyword: registerKeyword,
   }
   const answers: AnswerValues = {
@@ -750,6 +776,7 @@ export function RegisterWorkflow() {
                 inference={inferenceView}
                 model={modelView}
                 dataset={datasetView}
+                prefill={prefill}
                 onLeaveFirst={() => goTo(1)}
                 onReview={() => goTo(3)}
                 reviewReady={allReady}

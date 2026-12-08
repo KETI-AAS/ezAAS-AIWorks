@@ -3,6 +3,7 @@
 import { modalityWord, problemWord } from "@/lib/register/code-words"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import { parseOutputNames } from "@/lib/register/inference-fields"
+import { DATASET_NAME_RULE } from "@/lib/register/prefill"
 import type { GroupBand, GroupId, ModelPath, QuestionId } from "@/lib/register/question-flow"
 import { FIELDS, type FieldDef, type FieldId } from "@/lib/register/step2-fields"
 
@@ -182,7 +183,8 @@ export const FIELD_TEXT: Partial<Record<FieldId, FieldText>> = {
   summary: { label: FIELD_NAME.summary, placeholder: "모델의 목적과 활용 방식을 설명해 주세요", rule: "500자까지 저장합니다 — 모델 상세에 그대로 보입니다." },
   keywords: { label: FIELD_NAME.keywords, help: "입력하거나 기존 키워드를 눌러 모델에 추가해 주세요.", rule: "10개까지 · 하나는 30자까지 저장합니다." },
   dsDetailType: { label: FIELD_NAME.datasetDetailType, placeholder: "세부 유형 선택", help: "카테고리에 맞는 데이터의 구체적인 성격을 선택해 주세요." },
-  dsTitle: { label: FIELD_NAME.title, placeholder: "데이터셋 제목을 입력해 주세요", help: "AAS 에 데이터셋 이름이 없을 때만 이 제목이 새 데이터셋의 이름이 됩니다." },
+  // 칸 이름이 물음 제목(데이터셋 소개)과 헷갈려 그 글이 이름으로 저장되던 것(0256 감사 11): 「데이터셋 이름」 · 파일 이름으로 미리 채움 · 칸 글과 같은 값은 막음
+  dsTitle: { label: FIELD_NAME.datasetName, placeholder: "데이터셋 이름을 입력해 주세요", help: "AAS 에 데이터셋 이름이 없어 이 이름이 새 데이터셋의 이름이 됩니다 — 처음 값은 데이터셋 파일 이름입니다.", rule: DATASET_NAME_RULE },
   dsSummary: {
     label: FIELD_NAME.summary,
     placeholder: "데이터셋의 내용과 활용 목적을 설명해 주세요",
