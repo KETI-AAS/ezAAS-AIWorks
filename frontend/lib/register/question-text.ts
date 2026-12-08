@@ -215,7 +215,7 @@ export const NOTE_TEXT = {
   limitsTitle: "무엇이 되고 안 되나",
   pathZip: "묶음(zip)이 있음",
   pathZipHelp: "실행 코드 · 모델 · 기준 입력(· 기준 답)을 zip 하나로 이미 묶어 둔 경우",
-  zipRolesHelp: "체크는 표준 이름으로 알아본 파일입니다. 다르면 파일마다 역할을 골라 주세요 — 표준 이름으로 바꿔 담아 보냅니다.",
+  zipRolesHelp: "「표준 이름」은 화면이 알아본 파일, 「선택됨」은 직접 고른 파일입니다. 이름이 다르면 파일마다 역할을 골라 주세요 — 표준 이름으로 바꿔 담아 보냅니다.",
   zipStandard: "표준 이름",
   zipRole: "역할",
   zipUnsent: "보내지 않음",
