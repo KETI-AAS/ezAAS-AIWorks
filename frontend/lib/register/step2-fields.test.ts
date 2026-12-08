@@ -165,10 +165,10 @@ describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
 describe("AAS 가 데이터셋 이름을 주면 제목을 묻지 않는다(0242)", () => {
   const name = (value: string, idShort = "Name") => ({ idShort, modelType: "Property", value })
 
-  it("이름은 얕은 것부터 idShort Name 인 Property 에서 읽고, 없거나 빈 값 · 빈 자리 글이면 없음이다(서비스와 같은 규칙)", () => {
+  it("이름은 맨 위 idShort Name 인 Property 에서만 읽고(안쪽은 파일 항목 이름), 없거나 빈 값 · 빈 자리 글이면 없음이다(서비스와 같은 규칙)", () => {
     expect(aasDatasetName({ submodelElements: [name(" PCB 검사 ")] })).toBe("PCB 검사")
-    const nested = { idShort: "MetaData", modelType: "SubmodelElementCollection", value: [name("안쪽 이름")] }
-    expect(aasDatasetName({ submodelElements: [nested] })).toBe("안쪽 이름")
+    const nested = { idShort: "MetaData", modelType: "SubmodelElementCollection", value: [name("train_2024.csv")] }
+    expect(aasDatasetName({ submodelElements: [nested] })).toBeNull()
     expect(aasDatasetName({ submodelElements: [nested, name("바깥 이름")] })).toBe("바깥 이름")
     for (const none of [undefined, {}, { submodelElements: [name("  ")] }, { submodelElements: [name("Null")] }, { submodelElements: [name("e2e", "DatasetName")] }]) {
       expect(aasDatasetName(none), JSON.stringify(none)).toBeNull()
