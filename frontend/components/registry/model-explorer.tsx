@@ -4,6 +4,8 @@ import { AlertCircle } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 
 import { ModelCard } from "@/components/registry/model-card"
+import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
+import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { RegistryExplorer, type SortOption } from "@/components/registry/registry-explorer"
 import { models as sampleModels, type Model } from "@/lib/registry-data"
@@ -56,9 +58,15 @@ export function ModelExplorer({
   }, [models])
 
   const getId = useCallback((m: Model) => m.id, [])
+  // 등록 모델(DB)은 카드와 같은 AI 엔진 판정으로 센다(카드 model-card.tsx 와 같은 길) — 읽는 중이면 셈에서 뺀다. 예시 모델만 브라우저 기록
+  const readiness = useInferenceReadiness()
   const getFacetValues = useCallback(
-    (m: Model) => modelFacetValues(m, validationByModel[m.id] ?? "valid"),
-    [validationByModel],
+    (m: Model) => {
+      if (!isCatalogId(m.id)) return modelFacetValues(m, validationByModel[m.id] ?? "valid")
+      if (!readiness.loaded) return modelFacetValues(m, "validating")
+      return modelFacetValues(m, readiness.readinessOf(m.id).ready ? "valid" : "invalid")
+    },
+    [validationByModel, readiness],
   )
   const getSearchText = useCallback(
     (m: Model) =>
