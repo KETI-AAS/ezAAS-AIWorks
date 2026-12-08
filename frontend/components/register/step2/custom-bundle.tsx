@@ -97,6 +97,16 @@ export function PathChoiceView({ m }: { m: ModelView }) {
   )
 }
 
+/** 노란 알림 한 줄 — 알리기만 하고 막지 않는다(0237 4-3 · 검수 72). */
+function Warn({ text, testId }: { text: string | null; testId: string }) {
+  if (!text) return null
+  return (
+    <p className="rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs text-amber-950 [overflow-wrap:anywhere] dark:bg-amber-950/30 dark:text-amber-100" role="status" data-testid={testId}>
+      {text}
+    </p>
+  )
+}
+
 export function WeightsView({ m }: { m: ModelView }) {
   const { fileBlock, entryNeeded, modelGap, modelNote } = m.bundle.judged
   // 실행 코드를 주면 풀리는 것은 막는 글(붉은 글)이 아니라 다음 물음으로 안내하는 글이다
@@ -109,6 +119,7 @@ export function WeightsView({ m }: { m: ModelView }) {
         file={m.file} onChange={m.setFile} problem={fileBlock} disabled={m.submitting}
       />
       {note && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-model-note">{note}</p>}
+      <Warn text={m.bundle.checks.extension} testId="bundle-extension-note" />
     </>
   )
 }
@@ -185,6 +196,7 @@ export function ReferenceInputView({ m, target }: { m: ModelView; target: string
       <Field label={FIELD_NAME.refInput} required>
         <AutoTableView table={b.auto} disabled={m.submitting} />
         <SourceLine text={autoSource(target, b.auto.targetFound, b.auto.edited)} testId="bundle-auto-source" />
+        <Warn text={b.checks.transformed} testId="bundle-transformed-note" />
         {b.judged.inputGap && (
           <p className="text-xs text-destructive [overflow-wrap:anywhere]" data-testid="bundle-auto-gap">{`${b.judged.inputGap} — ${NOTE_TEXT.autoGapHelp}`}</p>
         )}
@@ -199,11 +211,10 @@ export function ReferenceInputView({ m, target }: { m: ModelView; target: string
         file={b.refInput} onChange={b.setRefInput} problem={b.judged.inputGap} checking={!!b.refInput && !b.input} disabled={m.submitting}
       />
       {b.judged.columnsLine && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-columns">{b.judged.columnsLine}</p>}
+      <Warn text={b.checks.transformed} testId="bundle-transformed-note" />
     </div>
   )
 }
-
-const AMBER = "rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs text-amber-950 [overflow-wrap:anywhere] dark:bg-amber-950/30 dark:text-amber-100"
 
 /** 기준 입력을 자동으로 채웠을 때의 처음 값은 「넘김」 이다 — 답을 올리려면 고른다(검수 72). */
 function AnswerChoice({ upload, onSkip, onUpload, disabled }: { upload: boolean; onSkip: () => void; onUpload: () => void; disabled: boolean }) {
@@ -248,25 +259,26 @@ export function ReferenceAnswerView({ m }: { m: ModelView }) {
       {!b.refAnswer && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-no-answer">{NOTE_TEXT.noAnswer}</p>}
       {b.autoAvailable && b.refAnswer && (
         <>
-          {!b.refInput && <p className={AMBER} role="status" data-testid="bundle-pair-ask">{NOTE_TEXT.answerPairAsk}</p>}
+          <Warn text={b.refInput ? null : NOTE_TEXT.answerPairAsk} testId="bundle-pair-ask" />
           <BundleFile
             {...textOf("refInput")} testId="asset-file-ref-input" fieldKey="refInput" accept=".csv,.json"
             file={b.refInput} onChange={b.setRefInput} problem={b.refInput ? b.judged.inputGap : null} checking={!!b.refInput && !b.input} disabled={m.submitting}
           />
           {b.refInput && <p className="text-xs text-muted-foreground">{NOTE_TEXT.answerPairBack}</p>}
+          <Warn text={b.refInput ? b.checks.transformed : null} testId="bundle-transformed-note" />
         </>
       )}
       {b.auto.state === "table" && b.refAnswer && <p className="text-xs text-foreground" data-testid="bundle-auto-rows">{autoRowsLine(b.auto.rows.length)}</p>}
       {b.auto.state === "table" && b.judged.inputGap && <p className="text-xs text-destructive [overflow-wrap:anywhere]">{b.judged.inputGap}</p>}
       {b.judged.classNote && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-class-note">{b.judged.classNote}</p>}
-      <AnswerOutputsNote m={m} />
+      <AnswerOutputsNote m={m} columns={b.judged.answerColumns} />
     </div>
   )
 }
 
 /** 기준 답 열 ↔ 출력 이름이 다르면 두 값을 보이고 한 번 눌러 출력 이름을 기준 답 열로 바꾼다(0256 감사 6). */
-function AnswerOutputsNote({ m }: { m: ModelView }) {
-  const note = answerOutputsNote(m.bundle.judged.answerColumns, m.outputNames)
+function AnswerOutputsNote({ m, columns }: { m: ModelView; columns: readonly string[] }) {
+  const note = answerOutputsNote(columns, m.outputNames)
   if (!note) return null
   return (
     <div className="flex flex-col items-start gap-1 rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100" data-testid="bundle-outputs-note">
@@ -328,6 +340,9 @@ export function BundleZipView({ m }: { m: ModelView }) {
           {seen.notes.map((note) => (
             <p key={note} className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-zip-note">{note}</p>
           ))}
+          <Warn text={b.checks.zipExtension} testId="bundle-extension-note" />
+          <Warn text={b.checks.zipTransformed} testId="bundle-transformed-note" />
+          <AnswerOutputsNote m={m} columns={b.checks.zipAnswerColumns} />
         </>
       )}
       <ZipMetaNote m={m} />

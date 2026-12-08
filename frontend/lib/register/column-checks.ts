@@ -3,6 +3,7 @@
 // 감사 14: 데이터 카테고리는 올린 데이터셋 파일의 실제 형식이 먼저이고(AAS 파일 형식 칸은 그다음), 입력 모달리티(A2)와 다르면 알린다.
 // 맞대기 규칙은 엔진과 같다: 출력 이름 ↔ 답의 열쇠(prep/output_match.py output_names) · 타깃 ↔ 학습 데이터 열(registry training_dataset column_mismatch).
 import { dataCategoryFromFileType } from "@/lib/aas/ai-submodel"
+import { OTHER_MODEL } from "@/lib/register/bundle/upload-checks"
 import { modalityWord } from "@/lib/register/code-words"
 
 /** 기준 답 열 ↔ 출력 이름: 순서는 보지 않고 같은 이름의 모임인가. 다르면 알림 글과 바꿀 값. 답 열을 못 읽었으면 없음. */
@@ -13,10 +14,10 @@ export function answerOutputsNote(answerColumns: readonly string[], outputNames:
   const same = cols.length === names.length && cols.every((c) => names.includes(c))
   if (same) return null
   const shown = (xs: readonly string[]) => (xs.length ? xs.join(" · ") : "없음")
-  return {
-    text: `기준 답의 열은 ${shown(cols)}, 적은 출력 이름은 ${shown(names)} 입니다 — 다르면 등록 뒤 엔진이 「출력 이름 어긋남」 으로 봅니다`,
-    columns: cols,
-  }
+  // 하나도 안 겹치면 다른 모델일 수 있다(0237 4-3 · 등록 뒤 판정 0243 과 같은 경우)
+  const said = `기준 답의 열은 ${shown(cols)}, 적은 출력 이름은 ${shown(names)} 입니다`
+  const other = names.length > 0 && !cols.some((c) => names.includes(c))
+  return { text: other ? `${OTHER_MODEL}. ${said}` : `${said} — 다르면 등록 뒤 엔진이 「출력 이름 어긋남」 으로 봅니다`, columns: cols }
 }
 
 /** 데이터셋 파일 열 ↔ 타깃 열: 파일 열을 읽었고 타깃이 그 안에 없으면 알림. */

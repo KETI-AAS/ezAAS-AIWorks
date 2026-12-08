@@ -5,25 +5,17 @@
 // 못 읽으면(zip64 · 다른 압축 · 깨짐 · 너무 큼) 맞대지 않는다 — 엔진이 다시 모두 읽는다.
 
 import { metaItem } from "@/lib/register/bundle/zip-map"
-import { itemData, readZip } from "@/lib/register/bundle/zip-top"
+import { itemText, readZip } from "@/lib/register/bundle/zip-top"
 
 /** meta.json 은 열 이름 · 라벨 몇 개의 작은 글이다 — 이보다 크면 읽지 않는다. */
 export const META_MAX_BYTES = 64 * 1024
-
-async function inflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))
-  return new Uint8Array(await new Response(stream).arrayBuffer())
-}
 
 /** 맨 위 meta.json 의 글. 없거나 못 읽으면 null. */
 export async function readZipMeta(file: Blob): Promise<string | null> {
   try {
     const items = await readZip(file)
     const entry = items ? metaItem(items) : undefined
-    if (!entry || entry.size > META_MAX_BYTES || entry.compressedSize > META_MAX_BYTES) return null
-    const raw = new Uint8Array(await (await itemData(file, entry)).arrayBuffer())
-    const body = entry.method === 0 ? raw : entry.method === 8 ? await inflate(raw) : null
-    return body ? new TextDecoder().decode(body) : null
+    return entry ? await itemText(file, entry, META_MAX_BYTES) : null
   } catch {
     return null
   }

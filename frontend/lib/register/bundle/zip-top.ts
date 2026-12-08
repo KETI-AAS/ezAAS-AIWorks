@@ -73,6 +73,18 @@ export async function itemData(file: Blob, item: ZipItem): Promise<Blob> {
   return file.slice(from, from + item.compressedSize)
 }
 
+/** 작은 항목 하나의 글(저장 0 · deflate 8 — 브라우저 DecompressionStream). max 를 넘거나 못 읽으면 null. */
+export async function itemText(file: Blob, item: ZipItem, max: number): Promise<string | null> {
+  try {
+    if (item.size > max || item.compressedSize > max || (item.method !== 0 && item.method !== 8)) return null
+    const data = await itemData(file, item)
+    const body = item.method === 0 ? data.stream() : data.stream().pipeThrough(new DecompressionStream("deflate-raw"))
+    return new TextDecoder().decode(await new Response(body).arrayBuffer())
+  } catch {
+    return null
+  }
+}
+
 /** 묶는 도구가 붙이는 것 — 엔진처럼 버린다. */
 export const dropped = (name: string) => name.split("/")[0] === "__MACOSX" || name.replace(/\/$/, "").split("/").pop() === ".DS_Store"
 

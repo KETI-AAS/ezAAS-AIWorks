@@ -445,7 +445,7 @@ export function RegisterWorkflow() {
   const packaged = modelInput.assetType === "package"
   const bundle = useBundleMaterials({
     modelFile, target: inference.outputTarget, problem: inference.problem, classValues: inference.classValues,
-    aasTool: modelMeta.framework || "", needReference: inference.modality === "tabular", datasetFile,
+    aasTool: modelMeta.framework || "", aasExtension: modelMeta.fileExtension || "", needReference: inference.modality === "tabular", datasetFile,
   })
   const answerLabels = useAnswerLabels({ answer: bundle.answer, inference: inferForm, aas: classPrefill, setForm: setInferForm })
   /** 라벨을 기준 답 파일에서 채웠다 — 그 파일을 비우면 라벨 칸도 같이 비워진다(0231) */
