@@ -17,14 +17,14 @@ import { QUESTIONS } from "@/lib/register/question-flow"
 /** 칸 이름표. 시험이 칸을 짚는 data-reg-field 값이 있는 칸은 그 값을 그대로 쓴다. */
 export type FieldId =
   | "aasConfirm" | "modality" | "outputTarget" | "outputNames" | "problem" | "classValues"
-  | "file" | "refInput" | "refAnswer" | "bundleZip" | "assetType" | "pyVer" | "title" | "task" | "license" | "summary" | "keywords"
+  | "file" | "bundleZip" | "weights" | "entry" | "requirements" | "refInput" | "refAnswer" | "assetType" | "pyVer" | "title" | "task" | "license" | "summary" | "keywords"
   | "dsFile" | "dsCategory" | "dsDetailType" | "dsFileRead" | "dsTitle" | "dsSummary" | "dsKeywords"
 
 /** 그리는 틀이 특별한 칸(목록은 「이 물음에 있고 필수인가」만 쥐고, 그리기는 이 이름의 그림이 맡는다). inference 는 같은 물음의 inference 칸을 한 덩이로 그린다. */
-export type CustomKind = "aasConfirm" | "inference" | "modelFile" | "referenceInput" | "referenceAnswer" | "bundleZip" | "assetType" | "pythonVersion" | "datasetFile" | "datasetCategory" | "datasetFileRead"
+export type CustomKind = "aasConfirm" | "inference" | "modelFile" | "bundleZip" | "weightsFile" | "entryFile" | "requirementsFile" | "referenceInput" | "referenceAnswer" | "assetType" | "pythonVersion" | "datasetFile" | "datasetCategory" | "datasetFileRead"
 
 /** custom 칸이 찼는지는 화면이 파일 · 추론 칸에서 계산해 넘긴다 — 이름은 그 계산의 이름. */
-export type FilledBy = "inferA2" | "inferA3" | "inferA4" | "modelArtifact" | "datasetFile"
+export type FilledBy = "inferA2" | "inferA3" | "inferA4" | "modelArtifact" | "zipFile" | "weightsFile" | "entryFile" | "refInputFile" | "refAnswerFile" | "datasetFile"
 
 export type OptionsKey = "tasks" | "visibility" | "detailType"
 
@@ -63,10 +63,14 @@ export const FIELDS: readonly FieldDef[] = [
   { id: "classValues", question: "A4", kind: "custom", custom: "inference", filledBy: "inferA4", required: true, enabled: true, core: true },
   // 모델 묶음
   { id: "file", question: "M1", kind: "custom", custom: "modelFile", filledBy: "modelArtifact", required: true, enabled: true, core: true },
-  { id: "refInput", question: "M1", kind: "custom", custom: "referenceInput", filledBy: "modelArtifact", required: true, enabled: true, core: true },
-  { id: "refAnswer", question: "M1", kind: "custom", custom: "referenceAnswer", filledBy: "modelArtifact", required: true, enabled: true, core: true },
-  { id: "bundleZip", question: "M1", kind: "custom", custom: "bundleZip", required: false, enabled: true },
   { id: "assetType", question: "M1", kind: "custom", custom: "assetType", required: false, enabled: true },
+  // 모델 패키지: M1 에서 고른 방법의 칸만 물음 하나씩(0237). 실행 코드 칸의 「채움」은 코드가 필요 없는 모델 파일이면 비어도 참이다.
+  { id: "bundleZip", question: "MZ", kind: "custom", custom: "bundleZip", filledBy: "zipFile", required: true, enabled: true, core: true },
+  { id: "weights", question: "MF", kind: "custom", custom: "weightsFile", filledBy: "weightsFile", required: true, enabled: true, core: true },
+  { id: "entry", question: "ME", kind: "custom", custom: "entryFile", filledBy: "entryFile", required: true, enabled: true, core: true },
+  { id: "requirements", question: "MR", kind: "custom", custom: "requirementsFile", required: false, enabled: true },
+  { id: "refInput", question: "MI", kind: "custom", custom: "referenceInput", filledBy: "refInputFile", required: true, enabled: true, core: true },
+  { id: "refAnswer", question: "MO", kind: "custom", custom: "referenceAnswer", filledBy: "refAnswerFile", required: true, enabled: true, core: true },
   { id: "pyVer", question: "M2", kind: "custom", custom: "pythonVersion", required: false, enabled: true },
   { id: "title", question: "M3", kind: "text", form: "model", key: "title", required: true, enabled: true, core: true },
   // 태스크의 요청 자리는 데이터셋 태스크다(모델 태스크는 X-Task-Type 으로 따로 간다) — 데이터셋 태스크를 따로 묻지 않고 같은 값을 쓴다(0242)

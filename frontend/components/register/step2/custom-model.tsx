@@ -3,7 +3,7 @@
 // 모델 묶음의 특별한 칸(카드 0225): 모델 파일(또는 참조) · 모델 자산 유형 · 파이썬 판 · 태스크 밑 알림.
 // 글 · 고르기 · 긴 글 · 키워드 칸(제목 · 태스크 · 공개 범위 · 개요 · 키워드)은 칸 목록과 field-view 가 그린다.
 import { TaskMismatchNotice } from "@/components/register/task-mismatch-notice"
-import { ModelWeightsView } from "@/components/register/step2/custom-bundle"
+import { PathChoiceView } from "@/components/register/step2/custom-bundle"
 import { AssetFileField, Field, LockedBox, SourceLine } from "@/components/register/step2/field-parts"
 import { modelAssetOptions, type ModelAssetOption, type ModelAssetType, type ModelForm } from "@/components/register/step2/form-options"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { BundleMaterials } from "@/hooks/use-bundle-materials"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
+import type { ModelPath } from "@/lib/register/question-flow"
 import { BUTTON_TEXT, NOTE_TEXT } from "@/lib/register/question-text"
 
 export type ModelView = {
@@ -22,6 +23,9 @@ export type ModelView = {
   /** 모델 패키지의 재료(세 칸 · zip)와 점검(0226) */
   bundle: BundleMaterials
   zipProblem: string | null
+  /** 올리기 방법 고르기(0237) — 다른 방법에서 고른 파일은 비우고 pathNote 로 알린다 */
+  choosePath: (path: ModelPath) => void
+  pathNote: string | null
   selectedAsset: ModelAssetOption
   submitting: boolean
   pythonVersion: string
@@ -36,7 +40,7 @@ export type ModelView = {
 
 export function ModelFileView({ m }: { m: ModelView }) {
   const { form, selectedAsset } = m
-  if (selectedAsset.value === "package") return <ModelWeightsView m={m} />
+  if (selectedAsset.value === "package") return <PathChoiceView m={m} />
   return (
     <>
       {selectedAsset.source === "file" ? (

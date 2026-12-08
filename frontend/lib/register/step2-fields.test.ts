@@ -18,7 +18,7 @@ const model: ModelForm = {
   keywords: "제조, 센서", assetType: "package", artifactReference: "", dependencyReference: "",
 }
 const dataset: DatasetForm = { title: "베어링 진동", author: "", version: "v1.0", summary: "개요", detailType: "진동 데이터", keywords: "제조" }
-const filled = { inferA2: true, inferA3: true, inferA4: true, modelArtifact: true, datasetFile: true }
+const filled = { inferA2: true, inferA3: true, inferA4: true, modelArtifact: true, zipFile: true, weightsFile: true, entryFile: true, refInputFile: true, refAnswerFile: true, datasetFile: true }
 const values = (patch: Partial<FieldValues> = {}): FieldValues => ({ model, dataset, filled, ...patch })
 const without = (...ids: string[]): FieldDef[] => FIELDS.map((f) => (ids.includes(f.id) ? { ...f, enabled: false } : f))
 const manyWords = Array.from({ length: 11 }, (_, i) => `k${i}`).join(", ")

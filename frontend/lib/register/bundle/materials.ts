@@ -38,6 +38,10 @@ export type Judged = {
   plan: ModelPlan | null
   entryGap: string | null
   modelGap: string | null
+  /** 실행 코드(entry.py)를 함께 올려야만 되는 모델 파일인가 */
+  entryNeeded: boolean
+  /** 실행 코드를 올려도 못 고치는 막힘 — 모델 파일 물음에서 막는다 */
+  fileBlock: string | null
   /** 막지 않는 알림(AAS 도구와 파일이 다름) */
   modelNote: string | null
   inputGap: string | null
@@ -97,6 +101,10 @@ export function judgeMaterials(i: MaterialsInput): Judged {
 
   const plan = i.modelFileName ? modelPlan(i.modelFileName, i.aasTool, !!i.entry) : null
   const modelGap = plan?.kind === "blocked" ? plan.reason : null
+  const bare = i.modelFileName ? modelPlan(i.modelFileName, i.aasTool, false) : null
+  const withCode = i.modelFileName ? modelPlan(i.modelFileName, i.aasTool, true) : null
+  const fileBlock = withCode?.kind === "blocked" ? withCode.reason : null
+  const entryNeeded = !!bare && bare.kind !== "generated" && fileBlock === null
   const entryGap = plan?.kind === "own-code" && !i.entry ? MISSING_ENTRY : null
   const texts = plan?.kind === "own-code" ? [] : textColumns(i.input)
   const inputGap = input.gap ?? (texts.length > 0 ? `글 칸 ${texts.length}개(${texts.join(", ")}) — 이 길은 숫자 칸만 받습니다` : null)
@@ -122,5 +130,5 @@ export function judgeMaterials(i: MaterialsInput): Judged {
   const columnsLine = input.columns.length > 0 ? columnsLineOf(input.columns) : null
   const classNote = classNoteOf(i.answer, target, classes)
   const modelNote = plan && plan.kind !== "blocked" ? plan.note : null
-  return { plan, modelNote, modelGap, entryGap, inputGap, answerGap, columnsLine, classNote, materials, gap }
+  return { plan, modelNote, modelGap, entryNeeded, fileBlock, entryGap, inputGap, answerGap, columnsLine, classNote, materials, gap }
 }

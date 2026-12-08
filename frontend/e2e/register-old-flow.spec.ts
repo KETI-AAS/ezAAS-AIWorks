@@ -432,7 +432,7 @@ test("(가짜 응답) 옛 흐름: 알림 곁의 「문제 종류로 돌아가기
   await page.getByTestId("inference-problem").click()
   await page.getByRole("option", { name: /분류/ }).click()
   await page.getByTestId("inference-class-values").fill("O;P")
-  for (const id of ["M1", "M2", "M3"] as const) {
+  for (const id of ["M1", "MZ", "M2", "M3"] as const) {
     await nextButton(page).click()
     await expectOpen(page, id)
   }
@@ -450,7 +450,7 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 바꾼 뒤 제목 물음으�
   await expect(page.getByTestId("task-mismatch-problem")).toHaveCount(0) // 문제 종류 물음에는 알림이 없다 — 알림은 제목 · 태스크 물음 한 곳
   await page.getByTestId("inference-problem").click()
   await page.getByRole("option", { name: "회귀", exact: true }).click()
-  for (const id of ["M1", "M2", "M3"] as const) {
+  for (const id of ["M1", "MZ", "M2", "M3"] as const) {
     await nextButton(page).click()
     await expectOpen(page, id)
   }

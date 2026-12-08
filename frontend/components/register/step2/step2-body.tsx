@@ -12,6 +12,7 @@ import type { DatasetView } from "@/components/register/step2/custom-dataset"
 import type { ModelView } from "@/components/register/step2/custom-model"
 import { QuestionFields } from "@/components/register/step2/question-fields"
 import {
+  activeFor,
   advance,
   answeredBefore,
   back,
@@ -22,16 +23,21 @@ import {
   questionOf,
   reopen,
   skip,
+  type Branch,
   type QuestionId,
   type Ready,
 } from "@/lib/register/question-flow"
 import type { FieldDef } from "@/lib/register/step2-fields"
-import { answerLine, BUTTON_TEXT, QUESTION_NAME, STEP2_HEAD, type AnswerValues } from "@/lib/register/question-text"
+import { answerLine, BUTTON_TEXT, questionName, questionText, STEP2_HEAD, type AnswerValues, type QuestionState } from "@/lib/register/question-text"
 
 export type Step2BodyProps = {
   current: QuestionId
   setCurrent: (id: QuestionId) => void
   ready: Ready
+  /** 올리기 방법 · 실행 코드 — 나오는 물음이 이것으로 정해진다 */
+  branch: Branch
+  /** 모델 패키지인가 · 실행 코드가 꼭 필요한가 — 물음 글이 따른다 */
+  state: QuestionState
   answers: AnswerValues
   /** 고른 AAS 에 맞춘 칸 목록(fieldsForAas). */
   fields: readonly FieldDef[]
@@ -57,21 +63,25 @@ export function Step2Body(p: Step2BodyProps) {
     p.setCurrent(id)
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" })
   }
+  const questions = activeFor(p.branch)
+  // 「넘기기」 는 선택 물음만. 실행 코드가 꼭 필요한 모델 파일이면 그 물음은 넘길 수 없다.
+  const skippable = questionOf(current).optional && !(current === "ME" && p.state.entryNeeded)
   const last = isLast(current)
   const nav: QuestionNav = {
-    onPrev: () => (current === FIRST_QUESTION ? p.onLeaveFirst() : go(back(current))),
-    onNext: () => (last ? p.onReview() : go(advance(current, p.ready))),
-    nextDisabled: last ? !p.ready[current] || !p.reviewReady : !canNext(current, p.ready),
+    onPrev: () => (current === FIRST_QUESTION ? p.onLeaveFirst() : go(back(current, questions))),
+    onNext: () => (last ? p.onReview() : go(advance(current, p.ready, questions))),
+    nextDisabled: last ? !p.ready[current] || !p.reviewReady : !canNext(current, p.ready, questions),
     nextLabel: current === "A1" ? BUTTON_TEXT.confirmAas : last ? BUTTON_TEXT.review : undefined,
-    onSkip: questionOf(current).optional
+    onSkip: skippable
       ? () => {
           p.onSkipped(current)
-          go(skip(current))
+          // 실행 코드를 넘기면 그 코드의 라이브러리 목록 물음도 없다
+          go(skip(current, current === "ME" ? activeFor({ ...p.branch, hasEntry: false }) : questions))
         }
       : undefined,
   }
   // 「문제 종류로 돌아가기」 는 모델 묶음의 알림에서 AAS 묶음의 문제 종류 물음을 연다.
-  const model: ModelView = { ...p.model, onBackToProblem: () => go(reopen(PROBLEM_QUESTION)) }
+  const model: ModelView = { ...p.model, onBackToProblem: () => go(reopen(PROBLEM_QUESTION, questions)) }
 
   return (
     <div className="flex flex-col gap-6" data-testid="step2-body">
@@ -85,15 +95,15 @@ export function Step2Body(p: Step2BodyProps) {
         </div>
       </div>
 
-      <QuestionBand current={current} onOpen={go} />
+      <QuestionBand current={current} list={questions} onOpen={go} />
 
       <div className="flex flex-col gap-2">
-        {answeredBefore(current).map((id) => (
-          <AnsweredRow key={id} id={id} name={QUESTION_NAME[id as Shown]} answer={answerLine(id, p.answers, p.fields)} onEdit={() => go(reopen(id))} />
+        {answeredBefore(current, questions).map((id) => (
+          <AnsweredRow key={id} id={id} name={questionName(id as Shown, p.state)} answer={answerLine(id, p.answers, p.fields)} onEdit={() => go(reopen(id, questions))} />
         ))}
       </div>
 
-      <QuestionFields id={current as Shown} views={{ aas: p.aas, inference: p.inference, model, dataset: p.dataset }} nav={nav} list={p.fields} />
+      <QuestionFields id={current as Shown} views={{ aas: p.aas, inference: p.inference, model, dataset: p.dataset }} nav={nav} list={p.fields} text={questionText(current as Shown, p.state)} />
     </div>
   )
 }

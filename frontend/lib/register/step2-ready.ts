@@ -3,11 +3,15 @@ import type { DatasetForm, ModelForm } from "@/components/register/step2/form-op
 import type { Ready } from "@/lib/register/question-flow"
 import { FIELDS, readyOf, type FieldDef } from "@/lib/register/step2-fields"
 
+export type BundleSteps = { zipFile: boolean; weightsFile: boolean; entryFile: boolean; refInputFile: boolean; refAnswerFile: boolean }
+
 export type ReadyValues = {
   model: ModelForm
   dataset: DatasetForm
-  /** M1: 모델 파일(또는 참조) 칸이 찼나 — 화면이 고른 자산 유형 · 파일에서 계산해 넘긴다. */
+  /** M1: 모델 패키지면 올리기 방법을 골랐나, 다른 자산 유형이면 파일(또는 참조)이 찼나. */
   modelArtifactReady: boolean
+  /** MZ ~ MO: 모델 패키지의 파일 물음마다의 판정(규칙은 bundle/materials 의 stepsOf). */
+  bundle: BundleSteps
   /** D1: 학습 데이터셋 파일이 있고 비어 있지 않나. */
   datasetFileOk: boolean
   /** A2 ~ A4: 추론 칸 다섯의 물음별 판정(규칙은 question-flow 의 inferenceReady 한 곳). */
@@ -19,6 +23,6 @@ export function step2Ready(v: ReadyValues, list: readonly FieldDef[] = FIELDS): 
   return readyOf({
     model: v.model,
     dataset: v.dataset,
-    filled: { inferA2: v.inference.A2, inferA3: v.inference.A3, inferA4: v.inference.A4, modelArtifact: v.modelArtifactReady, datasetFile: v.datasetFileOk },
+    filled: { inferA2: v.inference.A2, inferA3: v.inference.A3, inferA4: v.inference.A4, modelArtifact: v.modelArtifactReady, ...v.bundle, datasetFile: v.datasetFileOk },
   }, list)
 }

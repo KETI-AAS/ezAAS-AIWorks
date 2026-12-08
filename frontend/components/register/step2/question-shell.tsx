@@ -4,7 +4,7 @@
 import { ArrowLeft, ArrowRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { BUTTON_TEXT, QUESTION_TEXT } from "@/lib/register/question-text"
+import { BUTTON_TEXT, type QuestionText } from "@/lib/register/question-text"
 import type { QuestionId } from "@/lib/register/question-flow"
 
 /** 물음 아래 단추가 하는 일. 물음마다 같은 꼴로 넘긴다. */
@@ -18,8 +18,7 @@ export type QuestionNav = {
   onSkip?: () => void
 }
 
-export function QuestionShell({ id, nav, children }: { id: Exclude<QuestionId, "D3">; nav: QuestionNav; children: React.ReactNode }) {
-  const text = QUESTION_TEXT[id]
+export function QuestionShell({ id, text, nav, children }: { id: Exclude<QuestionId, "D3">; text: QuestionText; nav: QuestionNav; children: React.ReactNode }) {
   return (
     <section data-testid="step2-question" data-question={id} className="flex flex-col gap-6 rounded-2xl border border-primary/25 bg-card p-5 shadow-sm ring-1 ring-primary/5 md:p-6">
       <div className="flex flex-col gap-1">

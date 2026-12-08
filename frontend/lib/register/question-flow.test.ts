@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   ACTIVE,
+  activeFor,
   LAST_QUESTION,
   PROBLEM_QUESTION,
   QUESTIONS,
@@ -70,7 +71,7 @@ describe("한 번에 한 물음", () => {
     expect(skip("M2")).toBe("M3")
     expect(skip("M1")).toBe("M1")
     expect(skip("D2")).toBe("D2")
-    expect(QUESTIONS.filter((q) => q.optional).map((q) => q.id)).toEqual(["M2"])
+    expect(QUESTIONS.filter((q) => q.optional).map((q) => q.id)).toEqual(["ME", "MR", "M2"])
   })
 
   it("선택 물음은 비어 있어도 다음으로 갈 수 있다", () => {
@@ -104,6 +105,17 @@ describe("한 번에 한 물음", () => {
 
   it("모르는 물음이나 꺼 둔 물음을 고치려 하면 첫 물음으로 돌아간다", () => {
     expect(reopen("D3")).toBe("A1")
+  })
+
+  it("올리기 방법을 고르면 그 방법의 물음만 모델 묶음에 끼고, 라이브러리 목록은 실행 코드를 올렸을 때만 나온다(0237)", () => {
+    const model = (path: "zip" | "files", hasEntry = false) => activeFor({ path, hasEntry }).filter((q) => q.group === "model").map((q) => q.id)
+    expect(model("zip")).toEqual(["M1", "MZ", "M2", "M3", "M4"])
+    expect(model("files")).toEqual(["M1", "MF", "ME", "MI", "MO", "M2", "M3", "M4"])
+    expect(model("files", true)).toEqual(["M1", "MF", "ME", "MR", "MI", "MO", "M2", "M3", "M4"])
+    const files = activeFor({ path: "files", hasEntry: false })
+    expect(skip("ME", files)).toBe("MI")
+    expect(back("M2", files)).toBe("MO")
+    expect(bandOf("MI", files)[1]).toEqual({ group: "model", state: "current", position: 4, total: 8 })
   })
 
   it("추론 칸 다섯은 세 물음으로 나뉘어 물음마다 따로 채워졌는지 본다", () => {

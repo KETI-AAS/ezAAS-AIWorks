@@ -46,6 +46,7 @@ import { useBundleMaterials } from "@/hooks/use-bundle-materials"
 import { aasPythonVersion } from "@/lib/aas/python-version"
 import { SOURCE_WORDS } from "@/lib/register/field-names"
 import { buildBundle, bundleName, type Built } from "@/lib/register/bundle/assemble"
+import { droppedNote, droppedOnPick, stepsOf, ZIP_MISSING } from "@/lib/register/bundle/path"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { datasetCardBody } from "@/lib/register/dataset-card"
 import { registerThenSaveCard, type DatasetCardOutcome } from "@/lib/register/register-flow"
@@ -54,7 +55,7 @@ import { HubImportPanel } from "@/components/register/hub-import-panel"
 import type { HubItem } from "@/lib/register/hub-client"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
 import { INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
-import { ACTIVE, FIRST_QUESTION, LAST_QUESTION, inferenceReady, type QuestionId, type Ready } from "@/lib/register/question-flow"
+import { activeFor, FIRST_QUESTION, LAST_QUESTION, inferenceReady, type Branch, type ModelPath, type QuestionId, type Ready } from "@/lib/register/question-flow"
 import { NOTE_TEXT, type AnswerValues } from "@/lib/register/question-text"
 import { aasDatasetName } from "@/lib/register/aas-dataset-name"
 import { datasetCardValues, enabledFieldIds, fieldsForAas, slotValues } from "@/lib/register/step2-fields"
@@ -157,6 +158,7 @@ export function RegisterWorkflow() {
   const [datasetFile, setDatasetFile] = useState<File | null>(null)
   const datasetRead = useDatasetSummary(datasetFile) // 고른 파일에서 읽은 값(0234)
   const [modelFile, setModelFile] = useState<File | null>(null)
+  const [pathNote, setPathNote] = useState<string | null>(null) // 올리기 방법을 바꿔 비운 파일 알림(0237)
   const [knownKeywords, setKnownKeywords] = useState(defaultKeywordSuggestions)
   // 진짜 등록 길: 허브 인스턴스 키 · 파이썬 판 · 등록 결과
   const [hubUploader, setHubUploader] = useState<string | null>(null) // 고른 인스턴스를 Hub 에 올린 사람의 로그인
@@ -242,8 +244,8 @@ export function RegisterWorkflow() {
     if (!hubKey) return
     setSubmitting(true)
     setRegError(null)
-    // 모델 묶음: zip 을 골랐거나 다른 자산 유형이면 그 파일 그대로, 아니면 세 칸에서 지금 짓는다(0226)
-    const pickedZip = packaged ? bundle.zip : modelFile
+    // 모델 묶음: 「묶음(zip)이 있음」 이거나 다른 자산 유형이면 그 파일 그대로, 「파일을 하나씩」 이면 지금 짓는다(0226 · 0237)
+    const pickedZip = !packaged ? modelFile : bundle.path === "zip" ? bundle.zip : null
     const materials = bundle.judged.materials
     const makeBundle = async (): Promise<Built> => {
       if (pickedZip) return { ok: true, file: pickedZip }
@@ -312,6 +314,7 @@ export function RegisterWorkflow() {
     setDatasetFile(null)
     setModelFile(null)
     bundle.reset()
+    setPathNote(null)
     setModelInput((current) => ({
       ...current,
       assetType: INITIAL_MODEL_ASSET_TYPE,
@@ -412,7 +415,7 @@ export function RegisterWorkflow() {
   const detailTypeOptions = Array.from(new Set([...(detailTypesByCategory[dataCategory] || detailTypesByCategory["기타 데이터"]), "기타"]))
   const selectedModelAsset =
     modelAssetOptions.find((option) => option.value === modelInput.assetType) ?? modelAssetOptions[0]
-  // 모델 패키지는 세 칸(모델 파일 · 기준 입력 · 기준 답) 또는 이미 만든 zip — 고른 순간 점검은 lib/register/bundle(0226)
+  // 모델 패키지는 올리기 방법(이미 만든 zip · 파일을 하나씩)을 먼저 고른다(0237) — 고른 순간 점검은 lib/register/bundle(0226)
   const packaged = modelInput.assetType === "package"
   const bundle = useBundleMaterials({
     modelFile, target: inference.outputTarget, problem: inference.problem, classValues: inference.classValues,
@@ -420,23 +423,41 @@ export function RegisterWorkflow() {
   })
   const answerLabels = useAnswerLabels({ answer: bundle.answer, inference: inferForm, aas: classPrefill, setForm: setInferForm })
   const zipProblem = bundle.zip ? (fileProblem(bundle.zip, { accept: ".zip", onlyExt: ".zip" }) ?? bundle.zipSeen?.gap ?? null) : null
-  // 막는 까닭: zip 을 골랐으면 그 점검, 아니면 세 칸의 점검
-  const bundleGap = !packaged ? null : bundle.zip ? (bundle.zipSeen ? zipProblem : "고른 zip 을 읽는 중입니다") : bundle.judged.gap
-  const bundleFileName = !packaged ? (modelFile?.name ?? null) : bundle.zip ? bundle.zip.name : bundle.judged.materials && modelFile ? bundleName(modelFile.name) : null
+  const zipPath = packaged && bundle.path === "zip"
+  // 막는 까닭: 고른 방법의 점검
+  const bundleGap = !packaged ? null : !zipPath ? bundle.judged.gap : !bundle.zip ? ZIP_MISSING : bundle.zipSeen ? zipProblem : "고른 zip 을 읽는 중입니다"
+  const bundleFileName = !packaged ? (modelFile?.name ?? null) : zipPath ? (bundle.zip?.name ?? null) : bundle.judged.materials && modelFile ? bundleName(modelFile.name) : null
   /** 화면에 보일 모델 파일 이름(고른 것 그대로) */
-  const pickedModelName = (packaged ? bundle.zip?.name : undefined) ?? modelFile?.name ?? modelInput.artifactReference
+  const pickedModelName = (zipPath ? bundle.zip?.name : undefined) ?? modelFile?.name ?? modelInput.artifactReference
   const modelArtifactReady = packaged
-    ? bundleGap === null
+    ? bundle.path !== null
     : selectedModelAsset.source === "file"
       ? Boolean(modelFile && (!selectedModelAsset.dependencyLabel || modelInput.dependencyReference.trim()))
       : Boolean(modelInput.artifactReference.trim())
 
   // 물음마다 채워졌는지(다음으로 갈 수 있는지). 순서 · 이동 규칙은 lib/register/question-flow.ts, 추론 칸 다섯은 그 안의 inferenceReady 한 곳이 가른다.
   const inferReady = inferenceReady(inference)
+  const branch: Branch = { path: packaged ? bundle.path : null, hasEntry: !!bundle.entry }
   const ready: Ready = step2Ready({
+    bundle: stepsOf({
+      judged: bundle.judged, zipPicked: !!bundle.zip, zipSeen: !!bundle.zipSeen, zipProblem,
+      modelPicked: !!modelFile, entryPicked: !!bundle.entry, input: bundle.input, answer: bundle.answer,
+    }),
     model: modelInput, dataset: datasetInput, modelArtifactReady, datasetFileOk: Boolean(datasetFile && datasetFile.size > 0), inference: inferReady,
   }, fields)
-  const allReady = ACTIVE.every((q) => ready[q.id])
+  const allReady = activeFor(branch).every((q) => ready[q.id])
+
+  /** 올리기 방법을 고른다: 다른 방법에서 고른 파일은 비우고 한 줄로 알린다. */
+  function choosePath(next: ModelPath) {
+    if (next === bundle.path) return
+    // 라벨을 기준 답에서 채웠으면 그 파일은 둔다(비우면 라벨 칸도 같이 비워진다 · 0231)
+    const keepAnswer = inferForm.problem === "classification" && !classPrefill && !!answerLabels.values
+    const dropped = droppedOnPick(next, { zip: bundle.zip, model: modelFile, entry: bundle.entry, requirements: bundle.requirements, refInput: bundle.refInput, refAnswer: bundle.refAnswer }, keepAnswer)
+    const clear = { zip: bundle.setZip, model: setModelFile, entry: bundle.setEntry, requirements: bundle.setRequirements, refInput: bundle.setRefInput, refAnswer: bundle.setRefAnswer }
+    for (const d of dropped) clear[d.slot](null)
+    setPathNote(dropped.length > 0 ? droppedNote(dropped.map((d) => d.name)) : null)
+    bundle.setPath(next)
+  }
 
   const isParsed = upload.status === "parsed"
   const gate = registerGate({
@@ -483,7 +504,7 @@ export function RegisterWorkflow() {
     answer: { ...answerLabels, file: bundle.refAnswer, setFile: bundle.setRefAnswer, submitting },
   }
   const modelView = {
-    form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem, bundle, zipProblem,
+    form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem, bundle, zipProblem, choosePath, pathNote,
     selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, aasPythonVersion: aasPython, setPythonVersion: setPyVer, taskMismatch,
     onBackToProblem: () => undefined, // Step2Body 가 문제 종류 물음 열기로 바꿔 끼운다
     knownKeywords, onRegisterKeyword: registerKeyword,
@@ -495,6 +516,8 @@ export function RegisterWorkflow() {
   const answers: AnswerValues = {
     aasName: aasSummary.fileName, modality: inferForm.modality, outputTarget: inferForm.outputTarget, outputNames: inferForm.outputNames,
     problem: inferForm.problem, classValues: inferForm.classValues, modelFileName: pickedModelName,
+    modelPath: branch.path ?? "", zipName: bundle.zip?.name, entryName: bundle.entry?.name, requirementsName: bundle.requirements?.name,
+    refInputName: bundle.refInput?.name, refAnswerName: bundle.refAnswer?.name,
     pythonVersion: aasPython ?? pyVer, title: modelInput.title, task: modelInput.task, modelVisibility: modelInput.license, modelKeywords: modelInput.keywords,
     datasetFileName: datasetFile?.name ?? "", datasetDetailType: datasetInput.detailType, datasetTitle: datasetInput.title,
   }
@@ -713,8 +736,13 @@ export function RegisterWorkflow() {
               )}
               <Step2Body
                 current={current}
-                setCurrent={setCurrent}
+                setCurrent={(id) => {
+                  if (id !== "M1") setPathNote(null)
+                  setCurrent(id)
+                }}
                 ready={ready}
+                branch={branch}
+                state={{ packaged, entryNeeded: bundle.judged.entryNeeded }}
                 answers={answers}
                 fields={fields}
                 aas={aasSummary}
@@ -726,6 +754,8 @@ export function RegisterWorkflow() {
                 reviewReady={allReady}
                 onSkipped={(id) => {
                   if (id === "M2") setPyVer("")
+                  if (id === "ME") bundle.setEntry(null)
+                  if (id === "MR") bundle.setRequirements(null)
                 }}
               />
             </div>
