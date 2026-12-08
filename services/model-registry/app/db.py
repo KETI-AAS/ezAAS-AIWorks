@@ -9,6 +9,7 @@ from psycopg.types.json import Jsonb
 
 from .audit import write_audit
 from .dataset import DatasetRows
+from .db_supersede import supersede_failed as _supersede_failed
 from .db_contract import CONTRACT_KEY, contracts_before_write, put_contracts
 from .errors import RegistrationError
 
@@ -59,6 +60,7 @@ class RegisteredIds:
     aid_version_id: int | None = None  # 데이터셋이 없으면 None
     dataset_reused: bool | None = None  # 같은 해시의 판을 다시 썼는가. 데이터셋이 없으면 None
     aid_version_label: str | None = None  # DB 에 적힌 판 이름(AAS 글 그대로, 같은 이름이 이미 있을 때만 ` (2)` 가 붙는다. 재사용이면 그 판의 이름)
+    superseded_version_id: int | None = None  # 이 등록이 대신한 업로드 검사 실패 판(0262). 대신하지 않았으면 None
 
 
 def _upsert_object(conn: psycopg.Connection, ref: ObjectRef, actor_id: int) -> int:
@@ -284,7 +286,8 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
                aas_identifier: str, aas_version_label: str, aas_json: dict,
                dataset: DatasetRows | None = None, audit_action: str = "model.register",
                audit_extra: dict | None = None, description: str | None = None,
-               tags: list[str] | None = None, dataset_file: DatasetFileRef | None = None) -> RegisteredIds:
+               tags: list[str] | None = None, dataset_file: DatasetFileRef | None = None,
+               supersede_failed: bool = False) -> RegisteredIds:
     if not conn.execute("SELECT 1 FROM app_user WHERE app_user_id=%s", (actor_id,)).fetchone():
         raise RegistrationError(403, "registration.unknown_actor", "등록할 수 없는 사용자다")
     bundle_object_id = _upsert_object(conn, bundle, actor_id)
@@ -298,6 +301,9 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
         found = (columns.get("details") or {}).get("_registry") or {}  # 등록이 모델 판에 적는 파일 요약을 데이터셋 판에도
         dataset_id, aid_version_id, reused, label = _write_dataset(conn, actor_id, dataset, dataset_file, found.get(FILE_KEY))
         _pin_dataset_version(conn, version_id, aid_version_id)
+    superseded = (_supersede_failed(conn, actor_id=actor_id, aas_identifier=aas_identifier,
+                                    version_label=aas_version_label, new_version_id=version_id)
+                  if supersede_failed else None)  # 새 짝 INSERT 전에 — 대신하지 못하면 아래 INSERT 가 409
     composition_id, instance_id = _insert_pair(
         conn, actor_id, model_id, dataset_id, aas_identifier, aas_version_label, aas_json
     )
@@ -310,7 +316,7 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
     )
     return RegisteredIds(
         model_id, version_id, composition_id, instance_id, bundle_object_id, aasx_object_id,
-        dataset_id, aid_version_id, reused, label,
+        dataset_id, aid_version_id, reused, label, superseded,
     )
 
 
@@ -332,10 +338,11 @@ def register_rows(db_url: str, *, actor_id: int, bundle: ObjectRef, aasx: Object
                   aas_version_label: str, aas_json: dict, dataset: DatasetRows | None = None,
                   audit_action: str = "model.register", audit_extra: dict | None = None,
                   description: str | None = None, tags: list[str] | None = None,
-                  dataset_file: DatasetFileRef | None = None) -> RegisteredIds:
+                  dataset_file: DatasetFileRef | None = None, supersede_failed: bool = False) -> RegisteredIds:
     """모델 한 벌의 등록 행을 한 트랜잭션에 쓴다(dataset 이 있으면 그 데이터셋에 판도 쓴다). 실패하면 아무 행도 남지 않는다.
     dataset_file 이 있으면 데이터셋 판에 그 파일 자리를 적는다(없으면 지금처럼 빈 storage · NULL).
 
+    supersede_failed 면 같은 AAS 의 같은 판이 업로드 검사 실패 · 기록 없는 판일 때 그 판을 대신한다(db_supersede, 0262).
     같은 트랜잭션에서 audit_log 한 행(행위자 = actor_id, 요청 ID = 지금 요청). audit_extra 는 허용 낱말(audit.py)만.
     """
     fields = {k: v for k, v in locals().items() if k != "db_url"}  # 서명의 키워드 인자 그대로

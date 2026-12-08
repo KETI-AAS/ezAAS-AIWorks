@@ -158,7 +158,7 @@ AASX 출처(`X-Hub-Instance-Key` · `X-Aasx-Sha256`) · `X-Python-Version` · `X
 
 ### 응답 201 (`POST /model-registrations`)
 
-`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `aasx_source`(`hub` = Hub 에서 받음 · `mirror` = 서버2 사본으로 만듦 · `upload` = 올린 파일) · `aasx_sha256` · `aasx_size_bytes`(저장한 AASX 의 해시 · 바이트 수 — 응답에만 싣고 행 · 저장 꼴은 그대로, 카드 0155) · `dataset`(`{ai_dataset_id, aid_version_id, name, version, reused, notes}` - `version` 은 DB 에 적힌 판 이름이다: AAS 가 준 글 그대로이고, 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` 이 붙는다(재사용이면 그 판의 이름). `notes` 는 알림 낱말) · `training_dataset`(데이터셋 파일이 없으면 null. `{state:"linked", legacy_dataset_id, dataset_build_id, ai_ready_dataset_id, storage_object_id}` | `{state:"column_mismatch", missing:[열 이름], extra:[열 이름]}` | `{state:"not_linked", reason}` | `{state:"link_failed"}`).
+`ai_model_id` · `ai_model_version_id` · `aas_composition_id` · `aas_instance_id` · `superseded`(이 등록이 대신한 업로드 검사 실패 판 번호 또는 null — 카드 0262) · `prepare`(`{job_id,status}` 또는 null) · `prepare_error`(null 또는 `{code,status}`) · `skipped`(명판에서 못 옮긴 요소) · `aasx_source`(`hub` = Hub 에서 받음 · `mirror` = 서버2 사본으로 만듦 · `upload` = 올린 파일) · `aasx_sha256` · `aasx_size_bytes`(저장한 AASX 의 해시 · 바이트 수 — 응답에만 싣고 행 · 저장 꼴은 그대로, 카드 0155) · `dataset`(`{ai_dataset_id, aid_version_id, name, version, reused, notes}` - `version` 은 DB 에 적힌 판 이름이다: AAS 가 준 글 그대로이고, 같은 데이터셋에 같은 이름이 이미 있을 때만 ` (2)` ` (3)` 이 붙는다(재사용이면 그 판의 이름). `notes` 는 알림 낱말) · `training_dataset`(데이터셋 파일이 없으면 null. `{state:"linked", legacy_dataset_id, dataset_build_id, ai_ready_dataset_id, storage_object_id}` | `{state:"column_mismatch", missing:[열 이름], extra:[열 이름]}` | `{state:"not_linked", reason}` | `{state:"link_failed"}`).
 
 `prepare_error` 는 행이 이미 써진 뒤 DE 준비가 실패했다는 뜻이다. 행은 남는다. `code` 가 `registration.de_unreachable` 이면 DE 에 닿지 못한 것(`status` 는 null), `registration.de_rejected` 이면 DE 가 202 가 아닌 `status` 로 답한 것이다. 둘 다 다시 부르기 경로로 재시도한다.
 
@@ -321,7 +321,7 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `registration.not_owner` | 403 | 내려받기: 비공개 파일을 등록한 사람이 아닌 사람이 받으려 했다(데이터셋 글 저장 · 어긋남 고치기에서도 같은 코드) |
 | `registration.dataset_store_not_wired` | 500 | 데이터셋 저장소가 연결돼 있지 않다(서비스 엮기 오류 — 시험 · 개발 때만) |
 | `registration.aasx_not_uploaded` | 404 | `X-Aasx-Sha256` 의 AASX 가 저장소에 없다. 먼저 올린다(재시도 불가) |
-| `registration.aas_already_registered` | 409 | 같은 AAS 의 같은 판(셸 id · version_label)이 이미 등록돼 있다. AAS 판을 올려 다시 등록한다 |
+| `registration.aas_already_registered` | 409 | 같은 AAS 의 같은 판(셸 id · version_label)이 이미 등록돼 있다. AAS 판을 올려 다시 등록한다. 단 화면 등록은 옛 판이 업로드 검사 실패(마지막 검사 failed · 성공 없음) · 뒤 판 없음 · 추론 · 학습 · 서빙 기록 0 이면 409 없이 그 판을 대신한다 — 옛 aas_instance.version_label 을 `<판>~superseded-<행 번호>` 로 바꾸고 옛 모델 deleted_at · 판 details._registry.superseded_by · 감사 `model.supersede`(한 거래, 지우는 행 없음, 0262) |
 | `registration.unknown_actor` | 403 | 등록하는 사용자가 app_user 에 없다. 등록은 이 검사를 저장소에 올리기 전에 한다 |
 | `registration.bundle_too_many_entries` | 422 | 모델 묶음 zip 의 항목이 10,000 개를 넘는다(올리기 전에 막음 · 재시도 불가). zip 이 아닌 묶음은 여기서 막지 않고 DE 준비가 거른다 |
 | `registration.undecided_dataset_missing` | 500 | 「미정」 데이터셋 행이 없다. 마이그레이션을 올린다(재시도 불가) |

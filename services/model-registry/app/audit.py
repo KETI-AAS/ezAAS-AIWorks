@@ -9,7 +9,7 @@ from .logsetup import current_request_id
 
 ALLOWED_DETAIL = frozenset({
     "ai_model_id", "ai_dataset_id", "aid_version_id", "aas_composition_id", "aas_instance_id",
-    "train_job_id", "dataset_reused", "status",
+    "train_job_id", "dataset_reused", "status", "superseded_by",
 })
 _CODE = re.compile(r"[a-z][a-z0-9_]{0,39}")
 
