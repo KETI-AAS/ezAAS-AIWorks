@@ -188,24 +188,15 @@ test("(가짜 응답) 앞 답과 파일 열이 다르면 뒤 물음에서 알린
   await nextButton(page).click()
   await expectOpen(page, "ME")
   await page.getByTestId("step2-skip").click()
-  await toReferenceInput(page, "data.csv", "temp,yield,speed
-1.5,0.5,2
-3,0.7,4
-")
+  await toReferenceInput(page, "data.csv", "temp,yield,speed\n1.5,0.5,2\n3,0.7,4\n")
   await nextButton(page).click()
   await expectOpen(page, "MO")
   // 같은 이름이면 알림 없음
-  await pick(page, "asset-file-ref-answer", "answer.csv", "yield
-0.5
-0.7
-")
+  await pick(page, "asset-file-ref-answer", "answer.csv", "yield\n0.5\n0.7\n")
   await expect(page.getByTestId("bundle-auto-rows")).toContainText("앞 2줄")
   await expect(page.getByTestId("bundle-outputs-note")).toHaveCount(0)
   // 기준 답에 열이 더 있으면 두 값을 보이고, 눌러 출력 이름을 기준 답 열로 바꾸면 사라진다
-  await pick(page, "asset-file-ref-answer", "answer2.csv", "yield,proba
-0.5,0.1
-0.7,0.2
-")
+  await pick(page, "asset-file-ref-answer", "answer2.csv", "yield,proba\n0.5,0.1\n0.7,0.2\n")
   await expect(page.getByTestId("bundle-outputs-note")).toContainText("기준 답의 열은 yield · proba, 적은 출력 이름은 yield 입니다")
   await shot(page, "0256-기준-답-열-알림-1440")
   await page.getByTestId("bundle-outputs-apply").click()
