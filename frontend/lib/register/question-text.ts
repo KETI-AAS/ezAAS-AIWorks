@@ -56,7 +56,7 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
   },
   MZ: {
     title: "묶음(zip)을 올려 주세요",
-    help: "맨 위에 entry.py · model/ · reference/input.json 이 있어야 합니다. 기준 답(reference/output.json)은 선택입니다.",
+    help: "실행 코드 · 모델 · 기준 입력이 있어야 합니다. 이름이 entry.py · model/ · reference/input.json 이 아니면 올린 뒤 파일마다 역할을 골라 주세요. 기준 답은 선택입니다.",
   },
   MF: {
     title: "모델 파일을 올려 주세요",
@@ -215,6 +215,10 @@ export const NOTE_TEXT = {
   limitsTitle: "무엇이 되고 안 되나",
   pathZip: "묶음(zip)이 있음",
   pathZipHelp: "실행 코드 · 모델 · 기준 입력(· 기준 답)을 zip 하나로 이미 묶어 둔 경우",
+  zipRolesHelp: "체크는 표준 이름으로 알아본 파일입니다. 다르면 파일마다 역할을 골라 주세요 — 표준 이름으로 바꿔 담아 보냅니다.",
+  zipStandard: "표준 이름",
+  zipRole: "역할",
+  zipUnsent: "보내지 않음",
   pathFiles: "파일을 하나씩",
   pathFilesHelp: "모델 파일부터 차례로 올리면 화면이 묶음을 만듭니다",
   entryLabel: "실행 코드(entry.py)",

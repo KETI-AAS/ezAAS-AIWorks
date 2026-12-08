@@ -8,7 +8,8 @@ import { autoTable, cellKey, readDatasetHead, tableRead, type AutoTable, type Ed
 import { judgeMaterials, type MaterialsInput } from "@/lib/register/bundle/materials"
 import { readReferenceFile, referenceRows, type ReferenceRead, type ReferenceSide } from "@/lib/register/bundle/reference"
 import { parseZipMeta, readZipMeta, type ZipMeta } from "@/lib/register/bundle/zip-meta"
-import { zipReport, type ZipReport } from "@/lib/register/bundle/zip-top"
+import { seenZip, type Role, type ZipSeen } from "@/lib/register/bundle/zip-map"
+import { readZip } from "@/lib/register/bundle/zip-top"
 import type { ModelPath } from "@/lib/register/question-flow"
 
 /** 고른 파일을 비동기로 읽은 값. 파일이 바뀌면 앞 파일의 값은 쓰지 않는다. */
@@ -75,7 +76,17 @@ export function useBundleMaterials(c: BundleContext) {
       : head && !head.ok
         ? { state: "failed", reason: head.reason }
         : { state: "reading" }
-  const zipSeen: ZipReport | null = useRead(zip, (file) => zipReport(file, c.needReference), `zip-${c.needReference}`)
+  // zip 목록은 한 번 읽고, 역할 고르기(그 zip 에서만 유효)에 따라 계획을 다시 센다. 읽는 중이면 null
+  const zipItems = useRead(zip, async (file) => ({ items: await readZip(file) }), "zip")
+  const [zipPicks, setZipPicks] = useState<{ file: File; roles: Record<string, Role> } | null>(null)
+  const roles = zipPicks && zipPicks.file === zip ? zipPicks.roles : null
+  const zipSeen: ZipSeen | null = useMemo(() => (zipItems ? seenZip(zipItems.items, roles ?? {}, c.needReference) : null), [zipItems, roles, c.needReference])
+  /** 한 자리 역할(실행 코드 · 기준 입력 · 기준 답 · 라이브러리 목록)은 새로 고른 파일이 가진다. */
+  const setZipRole = (path: string, role: Role) => {
+    if (!zip) return
+    const kept = Object.entries(roles ?? {}).filter(([, held]) => role === "model" || role === "none" || held !== role)
+    setZipPicks({ file: zip, roles: { ...Object.fromEntries(kept), [path]: role } })
+  }
   // 묶음 맨 위 meta.json(엔진이 먼저 읽는 값) — 앞 답과 맞대어 다르면 zip 물음에서 알린다(0256 감사 5). 못 읽으면 null
   const zipMeta: ZipMeta | null = useRead(zip, async (file) => { const t = await readZipMeta(file); return t === null ? null : parseZipMeta(t) }, "zip-meta")
   const classValues = c.classValues.join(";")
@@ -95,6 +106,7 @@ export function useBundleMaterials(c: BundleContext) {
     setRequirements(null)
     setZip(null)
     setEdits(null)
+    setZipPicks(null)
   }
   return {
     path, setPath,
@@ -106,6 +118,7 @@ export function useBundleMaterials(c: BundleContext) {
     /** 읽은 기준 답(읽는 중 · 안 골랐으면 null) — 라벨 미리 채움이 쓴다(0231) */
     answer,
     zipSeen,
+    setZipRole,
     zipMeta,
     reset,
   }

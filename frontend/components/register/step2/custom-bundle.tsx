@@ -3,6 +3,8 @@
 // 모델 묶음의 재료 칸(카드 0226 · 0237): 올리기 방법 고르기(한계 글) · 모델 파일 · 실행 코드 · 라이브러리 목록 · 기준 입력 · 기준 답 · 이미 만든 zip. 칸마다 물음 하나다.
 // 모델 자산 유형이 「모델 패키지」일 때만 그린다 — 다른 유형은 custom-model 의 옛 칸 그대로다.
 // 칸 글은 lib/register/question-text.ts, 무엇이 되고 안 되나와 도구 갈래는 lib/register/bundle/tools.ts.
+import { CircleAlert, CircleCheck } from "lucide-react"
+
 import { AssetFileField, Field, SourceLine } from "@/components/register/step2/field-parts"
 import type { ModelView } from "@/components/register/step2/custom-model"
 import type { BundleMaterials } from "@/hooks/use-bundle-materials"
@@ -12,9 +14,10 @@ import { answerOutputsNote } from "@/lib/register/column-checks"
 import { zipMetaGaps, type ZipMetaGap } from "@/lib/register/bundle/zip-meta"
 import { problemWord } from "@/lib/register/code-words"
 import { MODEL_ACCEPT, TOOL_LIMITS } from "@/lib/register/bundle/tools"
+import { ROLE_NAME, type Role, type ZipRow } from "@/lib/register/bundle/zip-map"
 import { FIELD_NAME } from "@/lib/register/field-names"
 import type { ModelPath } from "@/lib/register/question-flow"
-import { autoRowName, autoRowsLine, autoSource, FIELD_TEXT, NOTE_TEXT } from "@/lib/register/question-text"
+import { autoRowName, autoRowsLine, autoSource, FIELD_TEXT, FILL_WORDS, NOTE_TEXT } from "@/lib/register/question-text"
 import type { FieldId } from "@/lib/register/step2-fields"
 import { cn } from "@/lib/utils"
 
@@ -230,20 +233,57 @@ function AnswerOutputsNote({ m }: { m: ModelView }) {
   )
 }
 
+/** 파일 줄의 표시 — 0253 칸 표시와 같은 색 · 아이콘 + 글: 겹침은 오류, 표준 이름 · 사람이 고른 역할은 체크. */
+function ZipMark({ row }: { row: ZipRow }) {
+  if (!row.clash && (row.role === "none" || !row.to)) return null
+  const Icon = row.clash ? CircleAlert : CircleCheck
+  const word = row.clash ? FILL_WORDS.error : row.standard ? NOTE_TEXT.zipStandard : FILL_WORDS.picked
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-1 font-medium", row.clash ? "text-destructive" : "text-success")} data-testid="bundle-zip-mark">
+      <Icon className="size-3.5" aria-hidden="true" />
+      {word}
+    </span>
+  )
+}
+
+/** zip 안의 파일 하나가 한 줄: 표시, 역할 고르기, 보낼 이름이 다르면 그 이름(0237 4-2). */
+function ZipRows({ rows, onRole, disabled }: { rows: readonly ZipRow[]; onRole: (path: string, role: Role) => void; disabled: boolean }) {
+  return (
+    <ul className="max-h-96 divide-y divide-border overflow-auto rounded-xl border border-border" data-testid="bundle-zip-tree">
+      {rows.map((row) => (
+        <li key={row.path} data-testid="bundle-zip-row" data-path={row.path} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 text-xs">
+          <span className="min-w-0 flex-1 basis-40 font-mono [overflow-wrap:anywhere]">{row.path}</span>
+          <ZipMark row={row} />
+          {row.to !== row.path && <span className="font-mono text-muted-foreground [overflow-wrap:anywhere]">{row.to ? `→ ${row.to}` : NOTE_TEXT.zipUnsent}</span>}
+          <select
+            aria-label={`${row.path} ${NOTE_TEXT.zipRole}`} value={row.role} disabled={disabled}
+            onChange={(event) => onRole(row.path, event.target.value as Role)}
+            className="rounded-md border border-border bg-card px-2 py-1"
+          >
+            {row.choices.map((role) => (
+              <option key={role} value={role}>{ROLE_NAME[role]}</option>
+            ))}
+          </select>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function BundleZipView({ m }: { m: ModelView }) {
   const b = m.bundle
-  const lines = b.zipSeen?.lines ?? []
+  const seen = b.zipSeen
   return (
     <div className="flex flex-col gap-1.5">
       <AssetFileField testId="asset-file-model" fieldKey="zip" accept=".zip" file={b.zip} onChange={b.setZip} problem={m.zipProblem} checking={!!b.zip && !b.zipSeen} disabled={m.submitting} />
-      {b.zip && lines.length > 0 && (
-        <ul className="mt-1 font-mono text-xs leading-relaxed" data-testid="bundle-zip-tree">
-          {lines.map((line, i) => (
-            <li key={i} data-bad={line.bad ? "true" : undefined} className={cn("whitespace-pre-wrap [overflow-wrap:anywhere]", line.bad ? "text-destructive" : "text-muted-foreground")}>
-              {line.text}
-            </li>
+      {b.zip && seen && seen.rows.length > 0 && (
+        <>
+          <p className="text-xs text-muted-foreground">{NOTE_TEXT.zipRolesHelp}</p>
+          <ZipRows rows={seen.rows} onRole={b.setZipRole} disabled={m.submitting} />
+          {seen.notes.map((note) => (
+            <p key={note} className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-zip-note">{note}</p>
           ))}
-        </ul>
+        </>
       )}
       <ZipMetaNote m={m} />
     </div>
