@@ -28,6 +28,7 @@ import { UPLOAD_PREVIEW_COLUMNS, UPLOAD_PREVIEW_ROWS } from "@/lib/training-data
 import { cn } from "@/lib/utils"
 
 export interface UploadedFile {
+  raw: File
   name: string
   sizeLabel: string
   extension: string
@@ -66,6 +67,7 @@ export function UploadStep({
     }
     // Mock derived metadata — real parsing would populate these values.
     onFileChange({
+      raw,
       name: raw.name,
       sizeLabel: formatBytes(raw.size),
       extension: ext.replace(".", "").toUpperCase(),

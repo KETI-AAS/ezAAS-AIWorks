@@ -1,6 +1,7 @@
 from inspect import signature
 
 from operations.common_cleaning_operations import OPERATIONS
+from modules.data_profiler_core import json_safe
 from operations.common_cleaning_operations import (
     numeric_conversion, standardize_missing_values, standardize_numeric_format, trim_whitespace,
 )
@@ -33,7 +34,9 @@ def normalize_representation(data):
         original = data[name]
         if not any(isinstance(value, str) for value in original):
             continue
-        values = standardize_missing_values(trim_whitespace(original), ["", "NULL", "null", "NA", "N/A"])
+        trimmed = trim_whitespace(original)
+        normalized = standardize_missing_values(trimmed, ["", "NULL", "null", "NA", "N/A"])
+        values = normalized
         action = "trim_and_normalize_missing"
         # Only attempt numeric inference for a consistently numeric-looking column.
         # Preserve identifiers with leading zeros and strings with uncertain locale.
@@ -64,8 +67,21 @@ def normalize_representation(data):
                 action = "normalize_numeric_representation"
             except ValueError:
                 action = "trim_and_normalize_missing"
+        operations = {
+            "trim_whitespace": sum(isinstance(before, str) and before != before.strip() for before in original),
+            "standardize_missing_values": int((trimmed.notna() & normalized.isna()).sum()),
+            "normalize_numeric_representation": int(normalized.notna().sum()) if values is not normalized else 0,
+        }
+        examples = []
+        for row, (before, after) in enumerate(zip(original, values), 1):
+            if isinstance(before, str) and (not isinstance(after, str) or before != after):
+                examples.append({"row": row, "before": before, "after": json_safe(after)})
+                if len(examples) == 5:
+                    break
         result[name] = values
         log.append({"column": name, "operation": action, "dtype_before": str(original.dtype),
+                    "operations": {key: count for key, count in operations.items() if count},
+                    "examples": examples,
                     "dtype_after": str(values.dtype), "null_count_after": int(values.isna().sum()),
                     "changed_values": sum(
                         isinstance(before, str) and (not isinstance(after, str) or before != after)

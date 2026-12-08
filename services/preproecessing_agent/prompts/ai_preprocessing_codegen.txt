@@ -11,7 +11,10 @@ Each row is a dictionary keyed by exact source column names, with strings
 or None for missing values. Parse the normalized numeric strings with float.
 spec and policy are the supplied JSON
 objects. Profile and retry feedback are only available while writing the
-code. Return a Python dictionary with columns, source_columns, row_positions,
+code. The selected source mapping must be a dictionary literal defined inside
+the generated function. Neither spec nor policy contains source_columns,
+source_column_names, or profile. Never access those keys at runtime.
+Return a Python dictionary with columns, source_columns, row_positions,
 and values. Do not read files, contact external services, print, or mutate rows.
 
 [Implementation]
@@ -34,6 +37,9 @@ and values. Do not read files, contact external services, print, or mutate rows.
    windowing, in original order.
 4. Build each numeric row by iterating spec["columns"] in order:
        [converters[t](row[source_columns[t]]) for t in spec["columns"]]
+   Every nonmissing input value is supplied as a string, even if it looks
+   numeric. Always call the converters when appending values, including for
+   exact source-name matches. Never append raw source cells.
    With no window specification, return this two-dimensional table.
    With a window specification, apply declared transforms before windowing.
    If standardize_recording is true, use per-column mean and population
@@ -75,4 +81,7 @@ Windowing pattern after the optional whole-recording transformation:
 Return the same flat row_positions list created before windowing.
 
 [Response]
-Return a JSON object with one key, code, containing the complete Python source.
+Return a JSON object with code (the complete Python source) and plan (one to
+six short Korean sentences describing the actual transformations in that
+code, including input mapping and any applicable missing-value or windowing
+rules). Do not report execution results in the plan.

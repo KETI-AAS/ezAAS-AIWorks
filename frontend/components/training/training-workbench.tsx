@@ -18,7 +18,6 @@ import { ValidationStep } from "@/components/training/validation-step"
 import {
   TRAINING_LOG_LINES,
   TRAINING_MAPPING_ROWS,
-  UPLOAD_PREVIEW_ROWS,
 } from "@/lib/training-data"
 import { getModel } from "@/lib/registry-data"
 
@@ -32,6 +31,7 @@ export function TrainingWorkbench() {
   const [currentStep, setCurrentStep] = useState(1)
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null)
   const [file, setFile] = useState<UploadedFile | null>(null)
+  const [preprocessingPassed, setPreprocessingPassed] = useState(false)
   const [mappingRows, setMappingRows] = useState(() =>
     TRAINING_MAPPING_ROWS.map((row) => ({ ...row })),
   )
@@ -58,6 +58,10 @@ export function TrainingWorkbench() {
     }
     if (step >= 3 && !file) {
       toast.error("먼저 데이터를 업로드하세요")
+      return
+    }
+    if (step >= 6 && !preprocessingPassed) {
+      toast.error("자동 전처리 검증을 먼저 완료하세요")
       return
     }
     setCurrentStep(step)
@@ -105,6 +109,7 @@ export function TrainingWorkbench() {
     setCurrentStep(1)
     setSelectedModelId(null)
     setFile(null)
+    setPreprocessingPassed(false)
     setMappingRows(TRAINING_MAPPING_ROWS.map((row) => ({ ...row })))
     setConfig(DEFAULT_CONFIG)
     setStatus("idle")
@@ -129,7 +134,10 @@ export function TrainingWorkbench() {
       {currentStep === 1 && (
         <ModelSelectionStep
           selectedModelId={selectedModelId}
-          onSelect={setSelectedModelId}
+          onSelect={(nextModelId) => {
+            setSelectedModelId(nextModelId)
+            setPreprocessingPassed(false)
+          }}
           onNext={() => goToStep(2)}
         />
       )}
@@ -137,7 +145,10 @@ export function TrainingWorkbench() {
       {currentStep === 2 && (
         <UploadStep
           file={file}
-          onFileChange={setFile}
+          onFileChange={(nextFile) => {
+            setFile(nextFile)
+            setPreprocessingPassed(false)
+          }}
           onBack={() => setCurrentStep(1)}
           onNext={() => goToStep(3)}
         />
@@ -160,10 +171,11 @@ export function TrainingWorkbench() {
         />
       )}
 
-      {currentStep === 5 && (
+      {currentStep === 5 && file && selectedModelId && (
         <DataPreprocessingStep
-          mappingRows={mappingRows}
-          sourceRowCount={file?.rowCount ?? UPLOAD_PREVIEW_ROWS.length}
+          file={file.raw}
+          modelId={selectedModelId}
+          onValidated={setPreprocessingPassed}
           onBack={() => setCurrentStep(4)}
           onReupload={() => setCurrentStep(2)}
           onNext={() => setCurrentStep(6)}

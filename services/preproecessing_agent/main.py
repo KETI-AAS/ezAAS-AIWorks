@@ -13,8 +13,38 @@ from modules import preprocessing_codegen, preprocessing_validator
 
 ROOT = Path(__file__).resolve().parent
 CRITERIA = {"accuracy", "relevance", "completeness", "conciseness"}
-CODE_SCHEMA = {"type": "object", "properties": {"code": {"type": "string"}},
-               "required": ["code"], "additionalProperties": False}
+QUALITY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "flag": {"type": "boolean"},
+        "criteria": {
+            "type": "object",
+            "properties": {criterion: {"type": "boolean"} for criterion in sorted(CRITERIA)},
+            "required": sorted(CRITERIA),
+            "additionalProperties": False,
+        },
+        "findings": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+                "criterion": {"enum": sorted(CRITERIA)},
+                "kind": {"enum": ["issue", "evidence_gap"]},
+                "columns": {"type": "array", "items": {"type": "string"}},
+                "evidence": {"type": "string"},
+            },
+            "required": ["criterion", "kind", "columns", "evidence"],
+            "additionalProperties": False,
+        }},
+    },
+    "required": ["flag", "criteria", "findings"],
+    "additionalProperties": False,
+}
+CODE_SCHEMA = {
+    "type": "object",
+    "properties": {"code": {"type": "string"}, "plan": {
+        "type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 6,
+    }},
+    "required": ["code", "plan"], "additionalProperties": False,
+}
 
 
 def ask(stage, context, model):
@@ -23,7 +53,7 @@ def ask(stage, context, model):
         "http://localhost:11434/api/chat",
         data=json.dumps({
             "model": model, "stream": False,
-            "format": "json" if stage == "inspect_data_quality" else CODE_SCHEMA,
+            "format": QUALITY_SCHEMA if stage == "inspect_data_quality" else CODE_SCHEMA,
             "options": {"temperature": 0.1,
                         "num_predict": 1500 if stage == "ai_preprocessing_codegen" else 900},
             "messages": [
@@ -36,11 +66,17 @@ def ask(stage, context, model):
     for attempt in range(2):
         try:
             with urlopen(request, timeout=180) as response:
-                return json.loads(json.load(response)["message"]["content"])
+                result = json.loads(json.load(response)["message"]["content"])
+            if stage == "inspect_data_quality":
+                check_assessment(result)
+            return result
         except HTTPError as error:
             detail = error.read(2048).decode("utf-8", errors="replace")
             if error.code not in (500, 502, 503, 504) or attempt == 1:
                 raise RuntimeError(f"Ollama HTTP {error.code}: {detail}") from error
+        except ValueError:
+            if attempt == 1 or stage != "inspect_data_quality":
+                raise
 
 
 def check_assessment(result):
@@ -102,7 +138,6 @@ def run(args):
         save(stage, initial)
         stage = "quality_assessment"
         assessment = ask("inspect_data_quality", {**context, "profile": initial}, args.model)
-        check_assessment(assessment)
         save(stage, assessment)
         stage = "common_cleaning_plan"
         save(stage, {"status": "planned", "issues": [], "steps": [{

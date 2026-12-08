@@ -76,7 +76,11 @@ def check_output(output, spec, rows, missing_policy, sampling_rate):
         }]
     values = np.asarray(output.get("values"))
     if values.dtype.kind not in "iuf" or not np.isfinite(values).all():
-        return None, [{"error": "Return a rectangular array of finite numeric values."}]
+        return None, [{
+            "error": "Return a rectangular array of finite numeric values.",
+            "actual_dtype": str(values.dtype),
+            "instruction": "Convert each nonmissing source string with its converter before appending it to values.",
+        }]
     if "dtype" in spec:
         values = values.astype(spec["dtype"])
     report = validate(values, spec, len(positions), sampling_rate)
@@ -203,8 +207,13 @@ def generate_and_execute(data, spec, missing_policy, profile, inputs, image, ask
         try:
             response = ask({**context, "previous_code": previous_code, "validation_feedback": feedback})
             code = response["code"]
+            plan = response["plan"]
+            if (not isinstance(plan, list) or not 1 <= len(plan) <= 6
+                    or any(not isinstance(line, str) or not line.strip() or len(line) > 300 for line in plan)):
+                raise ValueError("Model response must contain a concise preprocessing plan")
             if not isinstance(code, str) or not code.strip():
                 raise ValueError("Model response must contain Python source")
+            save("ai_preprocessing_plan", {"status": "proposed", "summary": plan})
             previous_code = code
             (output / f"generated_preprocessing_{attempt}.py").write_text(code, encoding="utf-8")
             syntax = ast.parse(code, filename="<generated>")
@@ -230,6 +239,7 @@ def generate_and_execute(data, spec, missing_policy, profile, inputs, image, ask
         if array is not None:
             save("ai_preprocessing_plan", {
                 "status": "planned", "issues": [],
+                "summary": plan,
                 "steps": [{"operation": "generated_preprocessing", "parameters": {
                     "source_columns": result_detail["source_columns"],
                     "code_file": f"generated_preprocessing_{attempt}.py",
