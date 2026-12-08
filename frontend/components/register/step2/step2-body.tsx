@@ -99,7 +99,7 @@ export function Step2Body(p: Step2BodyProps) {
       </div>
 
       <QuestionBand current={current} list={questions} onOpen={go} />
-      <FieldTally rows={p.tally} />
+      <FieldTally rows={p.tally} packaged={p.state.packaged} />
 
       <div className="flex flex-col gap-2">
         {answeredBefore(current, questions).map((id) => (

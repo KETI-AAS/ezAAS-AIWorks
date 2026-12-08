@@ -359,6 +359,9 @@ export const FIELD_LABEL: Record<FieldId, string> = {
   dsKeywords: FIELD_NAME.keywords,
 }
 
+/** 접힘 줄의 칸 이름: 모델 패키지면 M1 의 칸은 파일이 아니라 올리기 방법을 고르는 칸이다(파일은 묶음 · 모델 파일 칸이 따로 센다). */
+export const tallyLabel = (id: FieldId, packaged: boolean): string => (id === "file" && packaged ? QUESTION_NAME.M1 : FIELD_LABEL[id])
+
 /** 2 단계 위 띠 아래 접힘 줄(0250). */
 export const TALLY_TEXT = {
   head: (filled: number, total: number) => `필수 칸 ${total}개 중 ${filled}개 찼습니다`,

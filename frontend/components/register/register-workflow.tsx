@@ -478,7 +478,7 @@ export function RegisterWorkflow() {
   const allReady = activeFor(branch).every((q) => ready[q.id])
   // 칸 단위 찬 것 · 남은 것(0250): 물음 판정과 같은 값 · 같은 칸 목록. 비어도 통과하는 파일 칸(실행 코드 · 기준 답)은 실제로 골랐나를 함께 준다.
   const tally = fieldStatesOf(
-    { ...fieldValuesOf(readyValues), given: { entryFile: !!bundle.entry, refAnswerFile: !!bundle.refAnswer } },
+    { ...fieldValuesOf(readyValues), given: { entryFile: !!bundle.entry, refAnswerFile: !!bundle.refAnswer }, inference },
     activeFor(branch).map((q) => q.id),
     fields,
   )

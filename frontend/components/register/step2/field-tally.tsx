@@ -5,7 +5,7 @@
 import { Check, Circle, Minus } from "lucide-react"
 
 import { GROUPS, questionOf } from "@/lib/register/question-flow"
-import { FIELD_LABEL, GROUP_LABEL, TALLY_TEXT } from "@/lib/register/question-text"
+import { GROUP_LABEL, tallyLabel, TALLY_TEXT } from "@/lib/register/question-text"
 import type { FieldDef, FieldState } from "@/lib/register/step2-fields"
 import { cn } from "@/lib/utils"
 
@@ -13,7 +13,7 @@ export type FieldTallyRow = { field: FieldDef; state: FieldState }
 
 const WORD: Record<FieldState, string> = { filled: TALLY_TEXT.filled, missing: TALLY_TEXT.missing, skipped: TALLY_TEXT.skippedWord }
 
-export function FieldTally({ rows }: { rows: readonly FieldTallyRow[] }) {
+export function FieldTally({ rows, packaged }: { rows: readonly FieldTallyRow[]; packaged: boolean }) {
   const filled = rows.filter((r) => r.state === "filled").length
   const missing = rows.filter((r) => r.state === "missing").length
   const skipped = rows.filter((r) => r.state === "skipped").length
@@ -43,7 +43,7 @@ export function FieldTally({ rows }: { rows: readonly FieldTallyRow[] }) {
                     ) : (
                       <Minus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     )}
-                    <span className="min-w-0 truncate">{FIELD_LABEL[r.field.id]}</span>
+                    <span className="min-w-0 truncate">{tallyLabel(r.field.id, packaged)}</span>
                     <span className={cn("ml-auto shrink-0 text-xs", r.state === "missing" ? "font-medium text-foreground" : "text-muted-foreground")}>{WORD[r.state]}</span>
                   </li>
                 ))}

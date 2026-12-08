@@ -8,7 +8,10 @@ import { NOTE_TEXT } from "@/lib/register/question-text"
 import type { DatasetForm, ModelForm } from "@/components/register/step2/form-options"
 import { activeFor } from "@/lib/register/question-flow"
 import { FIELD_LABEL } from "@/lib/register/question-text"
-import { countedFields, FIELDS, fieldsForAas, fieldStatesOf, type FieldValues } from "@/lib/register/step2-fields"
+import { countedFields, FIELDS, fieldsForAas, fieldStatesOf, readyOf } from "@/lib/register/step2-fields"
+import type { InferenceCheck } from "@/lib/aas/ai-submodel"
+import { inferenceReady } from "@/lib/register/question-flow"
+import { tallyLabel } from "@/lib/register/question-text"
 
 // 가짜로 본 것: 손으로 만든 서브모델 — PCB(Hub 244) 꼴은 의미 번호 둘이 ezmodel-hub 목록과 같고, mock-aas 꼴은 모델 idShort 만 같고 데이터셋은 이름 짐작이다.
 const prop = (idShort: string, value: string): SubmodelElement => ({ modelType: "Property", idShort, valueType: "xs:string", value })
@@ -76,7 +79,8 @@ const model: ModelForm = {
 }
 const dataset: DatasetForm = { title: "진동", author: "", version: "v1.0", summary: "", detailType: "", keywords: "" }
 const filled = { inferA2: true, inferA3: true, inferA4: false, modelArtifact: true, zipFile: false, weightsFile: true, entryFile: true, refInputFile: true, refAnswerFile: true, datasetFile: false, pythonVersion: true }
-const v = (given: { entryFile?: boolean; refAnswerFile?: boolean } = {}): FieldValues & { given: typeof given } => ({ model, dataset, filled, given })
+const inference: InferenceCheck = { modality: "tabular", outputTarget: "y", outputNames: ["y"], problem: "", classValues: [] }
+const v = (given: { entryFile?: boolean; refAnswerFile?: boolean } = {}, inf: InferenceCheck = inference) => ({ model, dataset, filled, given, inference: inf })
 const ids = (path: "zip" | "files" | null, hasEntry = true) => activeFor({ path, hasEntry }).map((q) => q.id)
 
 describe("2 단계 칸 단위 찬 것 · 남은 것(0250)", () => {
@@ -107,6 +111,45 @@ describe("2 단계 칸 단위 찬 것 · 남은 것(0250)", () => {
     const states = fieldStatesOf(v(), ids("files"), list)
     expect(states.map((s) => s.field.id)).not.toContain("dsTitle")
     expect(states.length).toBe(countedFields(ids("files"), list).length)
+  })
+
+  it("추론 칸은 칸마다 판정한다 — 회귀면 라벨은 비워 둠, 문제 유형만 채우면 그 칸만 찬 것", () => {
+    const st = (inf: Partial<InferenceCheck>) => Object.fromEntries(fieldStatesOf(v({}, { ...inference, ...inf }), ids("files")).map((s) => [s.field.id, s.state]))
+    expect(st({ problem: "regression" })).toMatchObject({ problem: "filled", classValues: "skipped" })
+    expect(st({ problem: "classification" })).toMatchObject({ problem: "filled", classValues: "missing" })
+    expect(st({ problem: "classification", classValues: ["OK", "NG"] })).toMatchObject({ problem: "filled", classValues: "filled" })
+    expect(st({ outputTarget: "", outputNames: ["y"] })).toMatchObject({ outputTarget: "missing", outputNames: "filled" })
+  })
+
+  it("물음 판정과 칸 판정이 같은 근원이다: 물음이 찼다 ⇔ 그 물음의 센 칸에 남은 것이 없다", () => {
+    const combos: InferenceCheck[] = [
+      inference,
+      { ...inference, modality: "" },
+      { ...inference, outputTarget: "", outputNames: [] },
+      { ...inference, outputNames: [] },
+      { ...inference, problem: "regression" },
+      { ...inference, problem: "classification", classValues: ["a"] },
+      { ...inference, problem: "classification", classValues: ["a", "b"] },
+      { ...inference, problem: "binary_classification", classValues: ["a", "b"] },
+    ]
+    for (const inf of combos) {
+      const r = inferenceReady({ ...inf })
+      const vals = { ...v({}, inf), filled: { ...filled, inferA2: r.A2, inferA3: r.A3, inferA4: r.A4 } }
+      const ready = readyOf(vals)
+      const states = fieldStatesOf(vals, ids("files"))
+      for (const q of ["A2", "A3", "A4"] as const) {
+        const noneMissing = states.filter((s) => s.field.question === q).every((s) => s.state !== "missing")
+        expect(noneMissing, `${q} ${JSON.stringify(inf)}`).toBe(ready[q])
+      }
+    }
+  })
+
+  it("한 묶음 안에서 센 칸 이름이 겹치지 않는다 — 모델 패키지면 M1 은 「올리기 방법」", () => {
+    for (const [path, packaged] of [["zip", true], ["files", true], [null, false]] as const) {
+      const names = fieldStatesOf(v(), ids(path)).filter((s) => ["M1", "MZ", "MF", "ME", "MR", "M2", "M3", "M4"].includes(s.field.question)).map((s) => tallyLabel(s.field.id, packaged))
+      expect(new Set(names).size, `${path}: ${names.join(" / ")}`).toBe(names.length)
+    }
+    expect(tallyLabel("file", true)).toBe("올리기 방법")
   })
 
   it("모든 칸에 한글 이름이 있다(칸 키가 화면에 나가지 않는다)", () => {

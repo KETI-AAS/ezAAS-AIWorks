@@ -390,6 +390,10 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 회귀로 고르면 클래스
   await page.getByRole("button", { name: "이전", exact: true }).click()
   await reopen(page, "A4")
   await expect(page.getByTestId("inference-class-values")).toHaveCount(0)
+  // 칸 단위 줄(0250): 회귀의 라벨은 「남음」 도 「찼음」 도 아닌 「비워 둠」, 모델 패키지의 M1 줄은 「올리기 방법」
+  await page.getByTestId("field-tally-head").click()
+  await expect(page.getByTestId("tally-classValues")).toHaveAttribute("data-state", "skipped")
+  await expect(page.getByTestId("tally-file")).toContainText("올리기 방법")
 })
 
 // (가짜 응답) 한 번만 묻기(0256): 모델 「태스크」 는 묻지 않는다. A4 문제 유형 · 라벨 수에서 쓰는 자리마다 계산해 모델 태스크(X-Task-Type)와 데이터셋 태스크가 같은 값으로 간다.

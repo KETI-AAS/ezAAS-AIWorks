@@ -13,7 +13,8 @@ import { keywordsGap, summaryGap } from "@/lib/register/model-card"
 import { datasetNameGap } from "@/lib/register/prefill"
 import { REQUEST_SLOTS, type RequestSlot, type SlotValues } from "@/lib/register/request-slots"
 import type { QuestionId, Ready } from "@/lib/register/question-flow"
-import { QUESTIONS } from "@/lib/register/question-flow"
+import { inferenceFieldOk, QUESTIONS } from "@/lib/register/question-flow"
+import type { InferenceCheck, InferenceGapField } from "@/lib/aas/ai-submodel"
 
 /** 칸 이름표. 시험이 칸을 짚는 data-reg-field 값이 있는 칸은 그 값을 그대로 쓴다. */
 export type FieldId =
@@ -152,11 +153,18 @@ export const countedFields = (questions: readonly QuestionId[], list: readonly F
  * 고르지 않은 기준 답)은 「찬 것」 으로 세지 않고 skipped 로 둔다. given 은 그런 파일 칸에 사람이 실제로 무엇을 넣었나.
  */
 export function fieldStatesOf(
-  v: FieldValues & { given: Readonly<Partial<Record<FilledBy, boolean>>> },
+  v: FieldValues & { given: Readonly<Partial<Record<FilledBy, boolean>>>; inference: InferenceCheck },
   questions: readonly QuestionId[],
   list: readonly FieldDef[] = FIELDS,
 ): { field: FieldDef; state: FieldState }[] {
   return countedFields(questions, list).map((f) => {
+    // 추론 칸은 한 물음에 둘씩 있어 물음 판정(filledBy)을 함께 쓰면 칸마다 틀린다 — 칸 하나씩 inferenceFieldOk(칸의 확인 표시와 같은 판정)로 본다.
+    // 회귀면 라벨 칸은 꺼져 있다(쓰지 않음 · 「비워 둠」).
+    if (f.kind === "custom" && f.custom === "inference") {
+      const id = f.id as InferenceGapField
+      if (id === "classValues" && v.inference.problem === "regression") return { field: f, state: "skipped" as const }
+      return { field: f, state: inferenceFieldOk(id, v.inference) ? ("filled" as const) : ("missing" as const) }
+    }
     const ok = fieldOk(f, v)
     const empty = f.kind === "custom" ? (f.filledBy !== undefined && v.given[f.filledBy] === false) : !valueOf(f, v).trim()
     const state: FieldState = !ok ? "missing" : empty ? "skipped" : "filled"
