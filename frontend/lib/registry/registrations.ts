@@ -27,6 +27,7 @@ export type RegistrationRow = {
   aasx_source?: "hub" | "mirror" | "mirror+hub" | "upload" | null
   aasx_sha256?: string | null
   hub_attachments?: { packed: number; unmatched: number; unmatched_reasons?: Record<string, number> } | null
+  hub_attachment_names?: string[] | null
   // 학습으로 생긴 뒤 판(0171). 한 건 읽기에서 뒤 판 번호를 물으면 ai_model_version_id 는 물은 번호, registered_version_id 는 등록한 판(첫 판), later_version 은 true.
   // 목록 행(첫 판)의 later_versions 는 그 모델의 뒤 판 번호들. 옛 서비스 응답에는 없다.
   registered_version_id?: number
@@ -68,7 +69,7 @@ const SOURCES = ["hub", "mirror", "mirror+hub", "upload"] as const
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0
 
 /** 출처 셋은 있으면 읽고 모르는 꼴은 「없음」 으로 둔다 — 옛 행 · 이상한 값으로 화면이 깨지지 않게(행 전체를 거절하지 않는다). */
-function sourceFields(r: Record<string, unknown>): Pick<RegistrationRow, "aasx_source" | "aasx_sha256" | "hub_attachments"> {
+function sourceFields(r: Record<string, unknown>): Pick<RegistrationRow, "aasx_source" | "aasx_sha256" | "hub_attachments" | "hub_attachment_names"> {
   const hub = r.hub_attachments as Record<string, unknown> | null | undefined
   const reasons = hub && typeof hub.unmatched_reasons === "object" && hub.unmatched_reasons ? (hub.unmatched_reasons as Record<string, unknown>) : null
   return {
@@ -82,6 +83,9 @@ function sourceFields(r: Record<string, unknown>): Pick<RegistrationRow, "aasx_s
             unmatched_reasons: Object.fromEntries(Object.entries(reasons ?? {}).filter(([, n]) => isCount(n))) as Record<string, number>,
           }
         : null,
+    hub_attachment_names: Array.isArray(r.hub_attachment_names)
+      ? r.hub_attachment_names.filter((n): n is string => typeof n === "string")
+      : null,
   }
 }
 

@@ -8,7 +8,7 @@ import { Notice, StatePill, StepCard, type Tone } from "@/components/register/re
 import { CheckLines, ValidationGroups } from "@/components/register/validation-groups"
 import { Button } from "@/components/ui/button"
 import { usePrepJob } from "@/hooks/use-prep-job"
-import { aasxSourceText, aasxUnmatchedReasonText } from "@/lib/register/aasx-source"
+import { aasxSourceText, aasxUnmatchedReasonText, attachmentNamesText } from "@/lib/register/aasx-source"
 import { retryPrepare, syncTrainContract, type Registered } from "@/lib/register/client"
 import { inferLinkView } from "@/lib/register/infer-link-view"
 import { prepJobView } from "@/lib/register/prep-job-view"
@@ -132,6 +132,7 @@ export function RegistrationResult({ result, datasetCard }: { result: Registered
   const versionId = result.ai_model_version_id
   const sourceText = aasxSourceText(result.aasx_source, result.hub_attachments)
   const unmatchedText = aasxUnmatchedReasonText(result.hub_attachments)
+  const namesText = attachmentNamesText(result.hub_attachment_names)
   const trainingDataset = parseTrainingDataset(result.training_dataset)
   const trainingLine = trainingDatasetLine(trainingDataset, versionId)
   const [jobId, setJobId] = useState<number | null>(result.prepare?.job_id ?? null)
@@ -204,6 +205,7 @@ export function RegistrationResult({ result, datasetCard }: { result: Registered
           {/* 다시 붙은 결과(주소로 연 화면)에서 데이터셋 버전이 아직 정해지지 않았으면 번호 0 이 아니라 「미정」 */}
           <Row label="데이터셋 등록 버전 (Registry version)" value={result.dataset.aid_version_id > 0 ? `${result.dataset.aid_version_id} · ${result.dataset.version}` : "미정"} />
           {sourceText && <Row label="AASX 출처" value={sourceText} testId="aasx-source" />}
+          {namesText && <Row label="담은 첨부" value={namesText} testId="aasx-attachment-names" />}
           {unmatchedText && <Row label="못 담은 첨부" value={unmatchedText} testId="aasx-unmatched" />}
         </dl>
         {trainingLine && (

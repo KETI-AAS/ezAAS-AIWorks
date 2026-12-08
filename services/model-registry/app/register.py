@@ -8,6 +8,7 @@ import hashlib
 import json
 import logging
 import os
+import posixpath
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -143,13 +144,15 @@ def aasx_source_of(aasx_ref: AasxRef, hub_counts: dict | None) -> str:
     return "mirror+hub" if hub_counts is not None else aasx_ref.kind if aasx_ref.kind == "upload" else "mirror"
 
 
-def with_source_values(columns: dict, source: str, digest: str, hub_counts: dict | None) -> dict:
+def with_source_values(columns: dict, source: str, digest: str, hub_counts: dict | None, hub_names: list[str] | None = None) -> dict:
     """AASX 출처 셋(aasx_source · aasx_sha256 · hub_attachments)을 details._registry 에 더한다 — 결과를 주소로 다시 열 때 읽는다(0161).
     hub_attachments 는 셈과 까닭 낱말만(이름 · 셸 id 없음) · Hub 에 닿지 않았으면 None. 이미 있는 _registry 값은 그대로 둔다."""
     details = columns["details"]
     registry = details.get(REGISTRY_KEY)
     registry = registry if isinstance(registry, dict) else {}
     added = {"aasx_source": source, "aasx_sha256": digest, "hub_attachments": hub_counts}
+    if hub_names is not None:  # 담은 첨부의 파일 이름(0258 — 등록 결과 화면이 보인다). 로그에는 싣지 않는다
+        added["hub_attachment_names"] = hub_names
     return {**columns, "details": {**details, REGISTRY_KEY: {**registry, **added}}}
 
 
@@ -310,30 +313,32 @@ def _hub_attachments(deps: Deps, key: str, tmpdir: str, wanted: list[str]) -> tu
         ) from None
 
 
-def _pack_mirror(deps: Deps, key: str, tmpdir: str, *, use_hub: bool = False) -> tuple[str, dict | None]:
+def _pack_mirror(deps: Deps, key: str, tmpdir: str, *, use_hub: bool = False) -> tuple[str, dict | None, list[str] | None]:
     """서버2 거울의 인스턴스 자료로 AASX 를 만들어 tmpdir/hub-<키>.aasx 에 쓴다. 목록 조건 밖이면 db_hub 가 404 를 던진다.
     use_hub 이고 File 값 가운데 실제 파일을 가리키는 것이 있을 때만 Hub 에서 첨부를 받아 포장에 보탠다(environment 는 고치지 않는다).
-    돌려주는 것: (경로, Hub 첨부 셈 — Hub 에 닿지 않았으면 None)."""
+    돌려주는 것: (경로, Hub 첨부 셈 — Hub 에 닿지 않았으면 None, 담은 첨부의 파일 이름 — Hub 에 닿지 않았으면 None)."""
     cols = _mirror_columns(deps, key)
     environment = bind_environment(cols[0], cols[1], cols[2])
     wanted = aasx.attachment_paths(environment) if use_hub else []
     files: dict[str, bytes] = {}
     counts: dict | None = None
+    names: list[str] | None = None
     if wanted:
         check_readable(environment)  # 읽히지 않는 자료로 Hub 에 닿지 않는다
         files, reasons = _hub_attachments(deps, key, tmpdir, wanted)
         counts = {"packed": len(files), "unmatched": len(wanted) - len(files), "unmatched_reasons": reasons}
+        names = sorted(posixpath.basename(p) for p in files)  # 사람에게 보일 이름(0258) — 로그에는 셈만
         log.info("Hub 첨부: 담음 %d · 못 담음 %d · 까닭 %s", counts["packed"], counts["unmatched"], json.dumps(reasons, sort_keys=True))  # 셈만
     data = pack(environment, files)
     path = os.path.join(tmpdir, f"hub-{key}.aasx")
     with open(path, "wb") as f:
         f.write(data)
     log.info("거울 자료로 AASX 포장: 키 %s · %d 바이트 · sha256 %s", key, len(data), hashlib.sha256(data).hexdigest())
-    return path, counts
+    return path, counts, names
 
 
-def _fetch_aasx(deps: Deps, ref: AasxRef, tmpdir: str) -> tuple[str, dict | None]:
-    """AASX 를 tmpdir 에 만들어 (경로, Hub 첨부 셈)을 돌려준다. 어댑터끼리 부르지 않으므로 엮는 일은 여기서 한다."""
+def _fetch_aasx(deps: Deps, ref: AasxRef, tmpdir: str) -> tuple[str, dict | None, list[str] | None]:
+    """AASX 를 tmpdir 에 만들어 (경로, Hub 첨부 셈, 담은 첨부 이름)을 돌려준다. 어댑터끼리 부르지 않으므로 엮는 일은 여기서 한다."""
     if ref.kind in ("mirror", "hub"):
         return _pack_mirror(deps, ref.value, tmpdir, use_hub=ref.kind == "hub")
     dest = os.path.join(tmpdir, f"{ref.value[:12]}.aasx")
@@ -348,7 +353,7 @@ def _fetch_aasx(deps: Deps, ref: AasxRef, tmpdir: str) -> tuple[str, dict | None
         raise RegistrationError(404, "registration.aasx_not_uploaded", "올린 AASX 가 없다 — 먼저 AASX 를 올린다")
     if hash_file(dest)[0] != ref.value:
         raise RegistrationError(422, "registration.aasx_invalid", "저장소의 AASX 가 해시와 맞지 않는다")
-    return dest, None
+    return dest, None, None
 
 
 def require_actor(deps: Deps, actor_id: int) -> None:
@@ -456,11 +461,12 @@ def register_model(
     _check_bundle_entries(bundle.path)
     dataset_file = check_dataset_file(deps, dataset_sha256) if dataset_sha256 else None  # 비싼 AASX 읽기 전에
     with tempfile.TemporaryDirectory(prefix="registry-aasx-") as tmpdir:
-        aasx_path, hub_counts = _fetch_aasx(deps, aasx_ref, tmpdir)
+        aasx_path, hub_counts, hub_names = _fetch_aasx(deps, aasx_ref, tmpdir)
         aasx_digest, aasx_size = hash_file(aasx_path)
         aas = read_aas(deps, aasx_path)
         source = aasx_source_of(aasx_ref, hub_counts)
-        columns = with_source_values(with_screen_values(aas.columns, python_version, inference_fields), source, aasx_digest, hub_counts)
+        columns = with_source_values(with_screen_values(aas.columns, python_version, inference_fields), source, aasx_digest, hub_counts,
+                                     hub_names)
         columns = with_visibility(columns, card.visibility, actor_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))
         columns = with_dataset_screen(columns, dataset_detail_type, dataset_task)
         summary = load_summary(dataset_store_of(deps), dataset_sha256) if dataset_sha256 else None
@@ -520,6 +526,8 @@ def register_model(
         # hub_attachments: Hub 에 닿았을 때만 {packed, unmatched, unmatched_reasons: {낱말: 수}} — 이름 · 셸 id 는 싣지 않는다
         "aasx_source": source,
         "hub_attachments": hub_counts,
+        # hub_attachment_names(0258): 담은 첨부의 파일 이름(경로 없이) — 등록 결과 화면이 보인다. Hub 에 닿지 않았으면 None
+        "hub_attachment_names": hub_names,
         "aasx_sha256": aasx_digest,
         "aasx_size_bytes": aasx_size,
         "dataset": {

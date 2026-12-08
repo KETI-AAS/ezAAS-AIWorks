@@ -54,12 +54,16 @@ def test_올린_AASX_등록은_출처_upload_와_올린_파일_해시를_남긴�
     assert _stored(spy) == {"aasx_source": "upload", "aasx_sha256": digest, "hub_attachments": None}
 
 
-def test_행에는_첨부_이름도_셸_id도_들어가지_않는다(tmp_path):
+def test_행에는_담은_첨부의_파일_이름만_남고_경로도_셸_id도_들어가지_않는다(tmp_path):
+    # 0258 에서 바뀜(전: 이름도 남기지 않음) — 등록 결과 화면이 담은 첨부 이름을 보인다. 셈 칸(hub_attachments)에는 여전히 셈뿐
     src = _aasx_with_dataset(tmp_path, CSV)
     spy = Spy(src)
-    _register(spy, _cols(src), tmp_path, AasxRef("hub", "42"))
-    text = json.dumps(_stored(spy), ensure_ascii=False)
-    assert "a.csv" not in text and "urn:test:shell" not in text
+    res = _register(spy, _cols(src), tmp_path, AasxRef("hub", "42"))
+    stored = _stored(spy)
+    assert stored["hub_attachment_names"] == res["hub_attachment_names"] == ["a.csv"]
+    text = json.dumps({k: v for k, v in stored.items() if k != "hub_attachment_names"}, ensure_ascii=False)
+    assert "a.csv" not in text and "urn:test:shell" not in json.dumps(stored, ensure_ascii=False)
+    assert "/aasx/" not in json.dumps(stored["hub_attachment_names"])  # 경로 없이 이름만
 
 
 def test_화면값이_있어도_기존_registry_칸을_지우지_않고_셋을_더한다(tmp_path):
@@ -78,13 +82,15 @@ def test_화면값이_있어도_기존_registry_칸을_지우지_않고_셋을_�
 
 def test_행에서_셋을_꺼내고_옛_행_모르는_꼴은_모두_None(tmp_path):
     full = {"aasx_source": "mirror+hub", "aasx_sha256": "a" * 64,
-            "hub_attachments": {"packed": 2, "unmatched": 1, "unmatched_reasons": {"not_in_hub_aasx": 1}}}
+            "hub_attachments": {"packed": 2, "unmatched": 1, "unmatched_reasons": {"not_in_hub_aasx": 1}},
+            "hub_attachment_names": ["logo.png", "주석.xlsx"]}
     assert _source_fields(full) == full
-    none = {"aasx_source": None, "aasx_sha256": None, "hub_attachments": None}
+    assert _source_fields({**full, "hub_attachment_names": ["a", 3, None]})["hub_attachment_names"] == ["a"]  # 글만
+    none = {"aasx_source": None, "aasx_sha256": None, "hub_attachments": None, "hub_attachment_names": None}
     for old in (None, {}, {"python_version": {"value": "3.12"}}, "x", [], 3):
         assert _source_fields(old) == none
     only = _source_fields({"aasx_source": "mirror", "aasx_sha256": "b" * 64, "hub_attachments": None})
-    assert only == {"aasx_source": "mirror", "aasx_sha256": "b" * 64, "hub_attachments": None}
+    assert only == {"aasx_source": "mirror", "aasx_sha256": "b" * 64, "hub_attachments": None, "hub_attachment_names": None}
 
 
 def test_읽을_때_첨부_셈은_정수와_낱말만_다시_만들어_낸다():

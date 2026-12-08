@@ -21,6 +21,8 @@ export type Registered = {
   aasx_sha256?: string
   aasx_size_bytes?: number
   hub_attachments?: HubAttachments | null
+  // 담은 첨부의 파일 이름(0258) — Hub 에 닿았을 때만(null = 닿지 않음 · 옛 응답에는 없다)
+  hub_attachment_names?: string[] | null
   dataset: { ai_dataset_id: number; aid_version_id: number; name: string; version: string; reused: boolean; notes: string[] }
   // 올린 데이터셋 파일이 학습 데이터셋으로 이어졌는지(0245). 파일을 안 올렸으면 null · 옛 응답에는 없다. 화면은 parseTrainingDataset 으로 읽는다(모르는 꼴은 줄 없음).
   training_dataset?: unknown

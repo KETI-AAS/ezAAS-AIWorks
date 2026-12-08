@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 
-import { aasxSourceText, aasxUnmatchedReasonText } from "@/lib/register/aasx-source"
+import { aasxSourceText, aasxUnmatchedReasonText, attachmentNamesText, hubNoticeText } from "@/lib/register/aasx-source"
 
 test("AASX 출처 한 줄: hub · mirror · upload 는 글로, 없거나 모르는 값은 줄 없음", () => {
   expect(aasxSourceText("hub")).toBe("Hub 에서 받음")
@@ -31,4 +31,19 @@ test("못 담은 까닭 한 줄: 사용자 말 + 코드 낱말은 괄호로 곁�
   expect(aasxUnmatchedReasonText({ packed: 1, unmatched: 1 })).toBeNull()
   expect(aasxUnmatchedReasonText(null)).toBeNull()
   expect(aasxUnmatchedReasonText(undefined)).toBeNull()
+})
+
+test("0258 1단계 Hub 알림: hub 는 첨부를 담는다고 · mirror 는 담기지 않는다고 · 모르면 첨부를 말하지 않는다", () => {
+  expect(hubNoticeText("hub")).toContain("첨부 파일(주석 파일 등)을 받아 함께 담습니다")
+  expect(hubNoticeText("mirror")).toContain("첨부 파일 내용은 담기지 않습니다")
+  expect(hubNoticeText(null)).not.toContain("첨부")
+  expect(hubNoticeText("hub")).not.toContain("가져오지 않습니다")
+})
+
+test("0258 담은 첨부 이름 한 줄: 이름을 · 로 잇고 빈 것은 뺀다", () => {
+  expect(attachmentNamesText(["logo.png", " ann.xlsx "])).toBe("logo.png · ann.xlsx")
+  expect(attachmentNamesText([])).toBeNull()
+  expect(attachmentNamesText(["  "])).toBeNull()
+  expect(attachmentNamesText(null)).toBeNull()
+  expect(attachmentNamesText(undefined)).toBeNull()
 })

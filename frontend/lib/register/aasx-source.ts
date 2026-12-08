@@ -45,3 +45,17 @@ export function aasxUnmatchedReasonText(hub: unknown): string | null {
     .map(([word, n]) => `${Object.hasOwn(REASON_TEXT, word) ? REASON_TEXT[word] : "그 밖의 까닭"} ${n} (${word})`)
   return parts.length > 0 ? parts.join(" · ") : null
 }
+
+// 1단계 Hub 알림(0258): 등록 서비스 설정에 맞는 글. 설정을 모르면(옛 응답) 첨부를 말하지 않는다.
+export function hubNoticeText(source: "hub" | "mirror" | null): string {
+  const base = "AAS 허브의 최신 사본으로 등록용 파일을 만듭니다. 파일을 올릴 필요는 없습니다."
+  if (source === "hub") return `${base} 등록할 때 AAS 허브에서 AAS 에 딸린 첨부 파일(주석 파일 등)을 받아 함께 담습니다.`
+  if (source === "mirror") return `${base} 이 서버는 AAS 허브에서 첨부 파일을 받지 않게 설정돼 있어, AAS 에 딸린 첨부 파일 내용은 담기지 않습니다.`
+  return base
+}
+
+/** 담은 첨부의 파일 이름 한 줄(0258). 없거나 비면 null. */
+export function attachmentNamesText(names: readonly string[] | null | undefined): string | null {
+  const shown = (names ?? []).map((n) => n.trim()).filter(Boolean)
+  return shown.length ? shown.join(" · ") : null
+}
