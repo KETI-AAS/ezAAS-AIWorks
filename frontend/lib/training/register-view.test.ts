@@ -34,9 +34,9 @@ const CASES: Case[] = [
   { name: "학습이 아직 돈다", status: "running", result: null, kind: "running", bundle: false, aasx: false, register: "none", text: RUNNING_TEXT },
   { name: "잡 상태를 아직 모른다", status: null, result: null, kind: "running", bundle: false, aasx: false, register: "none", text: RUNNING_TEXT },
   { name: "끝났는데 결과 행 없음", status: "failed", result: null, kind: "no_result", bundle: false, aasx: false, register: "none", text: "결과가 기록되지 않았습니다" },
-  { name: "통과", status: "succeeded", result: res({}), kind: "ready", bundle: true, aasx: true, register: "on", text: REFERENCE_NOTICE, task: "Classification" },
-  { name: "다중 분류도 Classification", status: "succeeded", result: res({}), recipe: { problem_type: "multiclass_classification" }, kind: "ready", bundle: true, aasx: true, register: "on", task: "Classification" },
-  { name: "회귀는 Regression", status: "succeeded", result: res({}), recipe: { problem_type: "regression" }, kind: "ready", bundle: true, aasx: true, register: "on", task: "Regression" },
+  { name: "통과", status: "succeeded", result: res({}), kind: "ready", bundle: true, aasx: true, register: "on", text: REFERENCE_NOTICE, task: "binary_classification" },
+  { name: "다중 분류는 엔진 낱말 그대로", status: "succeeded", result: res({}), recipe: { problem_type: "multiclass_classification" }, kind: "ready", bundle: true, aasx: true, register: "on", task: "multiclass_classification" },
+  { name: "회귀는 엔진 낱말 그대로", status: "succeeded", result: res({}), recipe: { problem_type: "regression" }, kind: "ready", bundle: true, aasx: true, register: "on", task: "regression" },
   { name: "판정 안 함", status: "succeeded", result: res({ validation_verdict: "not_set" }), kind: "not_set", bundle: true, aasx: true, register: "on", text: NOT_SET_NOTE },
   { name: "미달", status: "succeeded", result: res({ validation_verdict: "below_threshold" }), kind: "below_threshold", bundle: true, aasx: true, register: "off", text: BELOW_TEXT },
   { name: "이미 이어짐", status: "succeeded", result: res({ produced_model_version_id: 12 }), kind: "linked", bundle: true, aasx: true, register: "none", text: "등록했습니다 — 모델 버전 12", version: 12 },
@@ -66,7 +66,7 @@ describe("registerView", () => {
     const base = report(CASES[3])
     expect(registerView({ ...base, run: { train_run_id: 9, base_ai_model_version_id: 3 } }, "succeeded").draft).toEqual({
       name: "random_forest 학습 9",
-      taskType: "Classification",
+      taskType: "binary_classification",
       baseVersionId: 3,
     })
   })
