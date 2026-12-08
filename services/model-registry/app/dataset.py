@@ -27,8 +27,8 @@ TOP = ("Labeled", "SizeInformation", "MetaData", "ContactInformation", "Boundary
 class DatasetRows:
     product_aas_identifier: str
     name: str
-    task_type: str  # classification | regression | unknown
-    problem: str | None  # task_type 이 unknown 이면 None - labeled._registry.problem 에 적는다
+    task_type: str  # classification | regression | unknown. 화면 A4 답이 오면 그 값으로 바뀐다(with_dataset_screen_values)
+    problem: str | None  # AAS 가 고른 문제 종류(없으면 None) - labeled._registry.problem 의 처음 값. 화면 A4 가 오면 _registry.problem 이 덮는다
     version: str
     content_hash: str
     labeled: dict | None
@@ -115,6 +115,17 @@ def _pick_problem(labeled_el: dict) -> tuple[dict | None, str | None, bool]:
     return None, None, False
 
 
+def top_level_name(sm: dict) -> str | None:
+    """데이터셋 서브모델 맨 위(submodelElements 바로 아래)의 Name Property 값(앞뒤 공백 뗌). 없거나 비면 None.
+    안쪽 컬렉션의 Name(파일 항목 이름 등)은 데이터셋 이름이 아니다 — 화면(lib/register/aas-dataset-name.ts)도 같은 규칙을 따른다."""
+    for el in sm.get("submodelElements") or []:
+        if el.get("idShort") == "Name" and el.get("modelType") == "Property":
+            value = (el.get("value") or "").strip()
+            if value:
+                return value
+    return None
+
+
 def extract(
     environment: dict, *, semantic_ids: tuple[str, ...] = (), id_shorts: tuple[str, ...] = DATASET_ID_SHORTS
 ) -> tuple[DatasetRows | None, tuple[str, ...]]:
@@ -170,7 +181,7 @@ def extract(
     return (
         DatasetRows(
             product_aas_identifier=product,
-            name=find_property(sm, "Name") or product,
+            name=top_level_name(sm) or product,
             task_type=problem or "unknown",
             problem=problem,
             version=find_property(sm, "Version") or version_label(sm),

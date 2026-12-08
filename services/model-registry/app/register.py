@@ -165,15 +165,15 @@ def with_visibility(columns: dict, visibility: str | None, actor_id: int, at: st
     return {**columns, "details": {**details, REGISTRY_KEY: {**registry, "visibility": entry}}}
 
 
-def with_dataset_screen(columns: dict, detail_type: str | None, task: str | None) -> dict:
-    """화면 2단계의 세부 유형 · 데이터셋 적용 과제를 details._registry.dataset_screen = {detail_type, task} 에 남긴다(0221).
-    둘 다 없으면 그대로. 판 metadata 에는 넣지 않는다 — 넣으면 판 다시 쓰기 판정이 바뀐다. 이미 있는 _registry 값은 그대로 둔다."""
-    if detail_type is None and task is None:
+def with_dataset_screen(columns: dict, detail_type: str | None) -> dict:
+    """화면 2단계의 세부 유형을 details._registry.dataset_screen = {detail_type} 에 남긴다(0221). 적용 과제는 받지 않는다 — 화면 A4 답(inference_fields.problem)이 정본이다.
+    없으면 그대로. 판 metadata 에는 넣지 않는다 — 넣으면 판 다시 쓰기 판정이 바뀐다. 이미 있는 _registry 값은 그대로 둔다."""
+    if detail_type is None:
         return columns
     details = columns["details"]
     registry = details.get(REGISTRY_KEY)
     registry = registry if isinstance(registry, dict) else {}
-    entry = {"detail_type": detail_type, "task": task}
+    entry = {"detail_type": detail_type}
     return {**columns, "details": {**details, REGISTRY_KEY: {**registry, "dataset_screen": entry}}}
 
 
@@ -445,11 +445,10 @@ def register_model(
     deps: Deps, bundle: BundleInfo, *, actor_id: int, aasx_ref: AasxRef, name: str, task_type: str,
     python_version: str | None, inference_fields: InferenceFields | None = None, dataset_title: str | None = None,
     card: ModelCard = ModelCard(), dataset_sha256: str | None = None, dataset_detail_type: str | None = None,
-    dataset_task: str | None = None,
 ) -> dict:
     """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DE 준비가 실패해도 행은 둔다.
     dataset_sha256(학습 데이터셋 파일 · 선택)이 있으면 저장소와 storage_object 에 올라와 있는지 먼저 보고(없으면 400 dataset_file_not_uploaded),
-    데이터셋 판에 그 파일 자리를 적는다. dataset_detail_type · dataset_task 는 details._registry.dataset_screen 에 남는다.
+    데이터셋 판에 그 파일 자리를 적는다. dataset_detail_type 은 details._registry.dataset_screen 에 남는다.
     dataset_title(2단계 제목 · 선택)은 AAS 에 데이터셋 이름이 없을 때만 새 데이터셋의 이름이 된다(이미 있는 데이터셋 행은 그대로).
     행위자 · 묶음 검사는 저장소에 올리기 전에 한다 — 없는 사용자로 올려 저장소를 채우지 못하게(0117 ⑤)."""
     require_actor(deps, actor_id)
@@ -462,7 +461,7 @@ def register_model(
         source = aasx_source_of(aasx_ref, hub_counts)
         columns = with_source_values(with_screen_values(aas.columns, python_version, inference_fields), source, aasx_digest, hub_counts)
         columns = with_visibility(columns, card.visibility, actor_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))
-        columns = with_dataset_screen(columns, dataset_detail_type, dataset_task)
+        columns = with_dataset_screen(columns, dataset_detail_type)
         summary = load_summary(dataset_store_of(deps), dataset_sha256) if dataset_sha256 else None
 
         # 화면값 → labeled(첨부가 준 타깃 · 클래스는 첨부가 이긴다) · AAS 에 데이터셋 이름이 없으면 2단계 제목

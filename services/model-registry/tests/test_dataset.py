@@ -51,7 +51,7 @@ def test_extracts_ai4i_dataset():
     rows, notes = extract(env)
     assert env == before and notes == ()
     assert rows.product_aas_identifier == "urn:example:dataset:ai4i"
-    assert rows.name == "AI4I"
+    assert rows.name == "urn:example:dataset:ai4i"  # MetaData 안쪽 Name 은 이름이 아니다 → 제품 주소(맨 위 Name 이 없을 때)
     assert rows.task_type == "classification"
     assert rows.version == "9.1"  # Version Property 가 administration 보다 먼저
     assert extract({"submodels": [_without("Version")]})[0].version == "2.3"
@@ -80,6 +80,25 @@ def test_extracts_ai4i_dataset():
     empty = _ai4i()  # 값 있는 종류가 없고 종류가 둘이면 고르지 않는다
     empty["submodelElements"][1] = _coll("Labeled", [_coll("Classification", []), _coll("Regression", [])])
     assert extract({"submodels": [empty]})[0].problem is None
+
+
+def _with_top(*extra):
+    sm = _ai4i()
+    sm["submodelElements"] = [*sm["submodelElements"], *extra]
+    return {"submodels": [sm]}
+
+
+def test_데이터셋_이름은_맨_위_Name_만_읽고_안쪽_Name_은_무시한다():
+    # 실물: 맨 위 Name 이 없고 파일 항목(xxx.csv)의 Name 만 있는 AAS — 그 파일 이름이 데이터셋 이름이 되면 안 된다
+    nested = _with_top(_coll("Files", [_coll("Item", [_prop("Name", "train.csv")])]))
+    assert extract(nested)[0].name == "urn:example:dataset:ai4i"  # 안쪽 Name 둘(MetaData · Files/Item) 모두 무시 → 제품 주소
+    assert extract(_with_top(_prop("Name", "  베어링 진동  ")))[0].name == "베어링 진동"  # 맨 위는 앞뒤 공백을 뗀다
+    both = _with_top(_coll("Files", [_prop("Name", "train.csv")]), _prop("Name", "맨 위"))
+    assert extract(both)[0].name == "맨 위"  # 맨 위가 있으면 안쪽보다 먼저
+    for blank in ("", "   "):  # 맨 위 Name 이 비면 없는 것 → 제품 주소(안쪽 Name 으로 내려가지 않는다)
+        assert extract(_with_top(_prop("Name", blank)))[0].name == "urn:example:dataset:ai4i"
+    not_prop = _with_top(_coll("Name", [_prop("Name", "x")]))  # 맨 위 Name 이 Property 가 아니면 없는 것
+    assert extract(not_prop)[0].name == "urn:example:dataset:ai4i"
 
 
 def test_content_hash_is_canonical_and_absent_is_none():

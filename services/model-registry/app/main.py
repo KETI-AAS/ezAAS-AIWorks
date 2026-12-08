@@ -197,10 +197,9 @@ def _read_headers(request: Request) -> dict:
         "dataset_title": _text(request, "x-dataset-title", required=False) or None,
         "card": parse_card(request.headers),  # 모델 개요 · 키워드 · 공개 범위 — 머리글이 없으면 저장하지 않는다
         "file_name": _text(request, "x-file-name", required=False, default="model.zip", pattern=_CTRL_PATH),
-        # 학습 데이터셋 파일(0221): 올리기(/dataset-uploads)가 돌려준 지문 · 세부 유형 · 적용 과제(UTF-8 퍼센트 인코딩). 없으면 None(옛 호출)
+        # 학습 데이터셋 파일(0221): 올리기(/dataset-uploads)가 돌려준 지문 · 세부 유형(UTF-8 퍼센트 인코딩 · X-Dataset-Task 는 더 읽지 않는다 — 적용 과제는 화면 A4 답). 없으면 None(옛 호출)
         "dataset_sha256": _dataset_sha(request),
         "dataset_detail_type": _text(request, "x-dataset-detail-type", required=False) or None,
-        "dataset_task": _text(request, "x-dataset-task", required=False) or None,
     }
 
 
