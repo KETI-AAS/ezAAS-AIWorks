@@ -2,7 +2,7 @@
 import { expect, test } from "vitest"
 
 import type { ModelVersionStatus } from "@/lib/de/client"
-import { canReprepare, isScanRejection, prepareFailureText, REPREPARE_LABEL, reprepareActivity } from "./reprepare"
+import { canReprepare, isScanRejection, prepareFailureText, prepareStartFailText, REPREPARE_LABEL, reprepareActivity } from "./reprepare"
 
 const view = (prepare: ModelVersionStatus["prepare"], over: Partial<ModelVersionStatus> = {}): ModelVersionStatus => ({
   ai_model_version_id: 7,
@@ -55,11 +55,11 @@ test("끝나지 않았거나 성공했거나 잡이 없으면 단추가 없다",
 })
 
 test("까닭 글은 아는 코드면 쉬운 말 + 코드, 모르는 코드는 엔진 코드 · 글 그대로, 없으면 한 줄만 남는다", () => {
-  expect(prepareFailureText(failed("prep.trial_failed", "시험 띄우기가 실패했다"))).toBe("올리기 검사가 실패했습니다 — 시험으로 띄워 보지 못했습니다(prep.trial_failed)")
-  expect(prepareFailureText(failed("prep.agent_lost"))).toBe("올리기 검사가 실패했습니다 — 검사를 맡은 실행기가 답하지 않았습니다(prep.agent_lost)")
-  expect(prepareFailureText(failed("prep.something_new", "새 글"))).toBe("올리기 검사가 실패했습니다. prep.something_new: 새 글") // 모르는 코드는 엔진 글 그대로
-  expect(prepareFailureText(failed())).toBe("올리기 검사가 실패했습니다.")
-  expect(prepareFailureText(null)).toBe("올리기 검사가 실패했습니다.")
+  expect(prepareFailureText(failed("prep.trial_failed", "시험 띄우기가 실패했다"))).toBe("업로드 검사가 실패했습니다 — 시험으로 띄워 보지 못했습니다")
+  expect(prepareFailureText(failed("prep.agent_lost"))).toBe("업로드 검사가 실패했습니다 — 검사를 맡은 실행기가 답하지 않았습니다")
+  expect(prepareFailureText(failed("prep.something_new", "새 글"))).toBe("업로드 검사가 실패했습니다. 새 글") // 모르는 코드는 엔진 글만(코드는 안 보인다)
+  expect(prepareFailureText(failed())).toBe("업로드 검사가 실패했습니다.")
+  expect(prepareFailureText(null)).toBe("업로드 검사가 실패했습니다.")
 })
 
 test("활동 줄은 등록 때의 올리기 검사 줄(엔진 잡 목록)과 같은 열쇠 · 제목 · 링크다", () => {
@@ -67,7 +67,15 @@ test("활동 줄은 등록 때의 올리기 검사 줄(엔진 잡 목록)과 같
     id: "prep-12",
     type: "prep",
     status: "running",
-    title: "올리기 검사 · 버전 7 · 작업 12",
+    title: "업로드 검사 · 버전 7 · 작업 12",
     href: "/register/result/7",
   })
+})
+
+test("다시 준비를 시작 못 할 때: 엔진이 잠깐 못 받으면 다음 할 일, 그 밖은 서버 글 — 내부 코드는 안 보인다", () => {
+  for (const code of ["engine.db_unavailable", "registration.de_unreachable", "relay.de_unreachable"]) {
+    const text = prepareStartFailText({ code, message: "DB 에 닿지 않는다" }, "「다시 준비만」 을")
+    expect(text).toBe("엔진이 지금 요청을 받지 못합니다(다시 띄우는 중일 수 있습니다). 잠시 뒤 「다시 준비만」 을 눌러 주세요.")
+  }
+  expect(prepareStartFailText({ code: "registration.not_found", message: "없는 판입니다." }, "「다시 준비만」 을")).toBe("없는 판입니다.")
 })

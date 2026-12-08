@@ -100,7 +100,7 @@ type InferenceMode = "fixed" | "ifEmpty"
 export async function answerModality(page: Page, mode: InferenceMode = "fixed") {
   await expectOpen(page, "A2")
   const modality = page.getByTestId("inference-modality")
-  if (mode === "fixed" || (await modality.textContent())?.includes("입력 종류 선택")) {
+  if (mode === "fixed" || (await modality.textContent())?.includes("모달리티 선택")) {
     await modality.click()
     await page.getByRole("option", { name: /정형 데이터/ }).click()
   }
@@ -128,7 +128,7 @@ export async function answerProblem(page: Page, o: { problem?: "classification" 
   const regression = (o.problem ?? (process.env.E2E_PROBLEM === "regression" ? "regression" : "classification")) === "regression"
   await expectOpen(page, "A4")
   const problem = page.getByTestId("inference-problem")
-  if (mode === "fixed" || (await problem.textContent())?.includes("문제 종류 선택")) {
+  if (mode === "fixed" || (await problem.textContent())?.includes("문제 유형 선택")) {
     await problem.click()
     await page.getByRole("option", { name: regression ? /회귀/ : /분류/ }).click()
   }
@@ -192,9 +192,9 @@ export async function answerModelTitle(page: Page, title = "e2e 모델", task?: 
   await expectOpen(page, "M3")
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(title)
   if (task) {
-    await page.getByRole("combobox").filter({ hasText: "과제 선택" }).click()
-    await page.getByRole("option", { name: task, exact: true }).click()
-  } else await pickFirstOption(page, "과제 선택")
+    await page.getByRole("combobox").filter({ hasText: "태스크 선택" }).click()
+    await page.getByRole("option", { name: new RegExp(`^${task} \\(`) }).click() // 보기는 「분류 (Classification)」 꼴
+  } else await pickFirstOption(page, "태스크 선택")
   await next(page)
 }
 

@@ -11,7 +11,10 @@ export const SERVICE_NAME = ["Registry"] // 어긋남 판 안내 글의 서비�
 export const TEXT_FORMATS = ["CSV", "JSON"] // 파일 형식 이름
 export const PARQUET_FORMAT = ["Parquet"]
 export const FORMAT_VALUES = ["csv", "parquet"] // 엔진이 준 형식 값이 데이터셋 줄에 그대로 실린다
-export const MENU_AI = ["AI"] // 메뉴 이름 「AI 모델」 · 「AI 데이터셋」 · 「AI 짝」 의 AI
+export const MENU_AI = ["AI"] // 메뉴 이름 「AI 모델」 · 「AI 데이터셋」 · 「AI 페어」 의 AI
+
+// 칸 이름의 영어 병기(사람 12-07 「한국어 기술 용어 (English)」). 괄호째 정한 것만 뺀다 — 괄호 밖 영어는 그대로 잡는다.
+export const GLOSSES = ["Inference input", "Feature", "Accuracy", "Precision", "Recall", "F1", "Macro F1", "ROC-AUC", "RMSE", "MAE", "MAPE", "R²", "Upload check", "Security scan", "Nameplate check", "Training schema", "Registry version", "Dataset version", "Modality", "Problem type"]
 
 /** [정규식 원문, 바꿀 글] — 브라우저 안(page.evaluate)에도 그대로 넘길 수 있게 글자로 둔다. */
 export type StripRule = [pattern: string, replacement: string]
@@ -22,6 +25,7 @@ const escaped = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 export function stripRules(extra: readonly string[] = []): StripRule[] {
   const words = [...ALGORITHMS, ...LIBRARIES_AND_PRODUCTS, ...AAS_WORDS, ...extra].sort((a, b) => b.length - a.length)
   return [
+    [`\((?:${GLOSSES.map(escaped).join("|")})\)`, " "],
     [`(?<!${EDGE})AI(?= 엔진)`, " "],
     [`(\\d) ?[KMG]B(?!${EDGE})`, "$1 "],
     [`(?<!${EDGE})(?:${words.map(escaped).join("|")})(?!${EDGE})`, " "],

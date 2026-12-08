@@ -62,7 +62,7 @@ function Row({ testId, children }: { testId: string; children: React.ReactNode }
 function Empty({ what }: { what: string }) {
   return (
     <Notice>
-      아직 등록한 {what}이 없습니다. <Link href="/register" className="underline">자산 등록으로 가기</Link>
+      아직 등록한 {what}{what === "AI 페어" ? "가" : "이"} 없습니다. <Link href="/register" className="underline">자산 등록으로 가기</Link>
     </Notice>
   )
 }
@@ -71,8 +71,7 @@ export async function RegisteredModels() {
   const r = await listRegistrations()
   const title = "등록한 모델"
   if (r.kind !== "ok") {
-    const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 모델을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 모델을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="모델" /></Shell>
   const lines = toModelLines(r.items)
@@ -82,7 +81,7 @@ export async function RegisteredModels() {
         {lines.map((m) => (
           <Row key={m.versionId} testId="db-model-row">
             <span className="font-semibold">{m.name}</span>
-            <span>과제 {m.task ? taskWord(m.task) : "—"}</span>
+            <span>태스크 {m.task ? taskWord(m.task) : "—"}</span>
             <span>버전 {m.versionId}</span>
             <span>AAS {m.aasIdentifier ?? "—"}{m.aasVersion ? ` (${m.aasVersion})` : ""}</span>
             <span>
@@ -101,19 +100,18 @@ export async function RegisteredModels() {
 
 export async function RegisteredPairs() {
   const r = await listRegistrations()
-  const title = "등록한 짝"
+  const title = "등록한 AI 페어"
   if (r.kind !== "ok") {
-    const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 짝을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 AI 페어를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.</Notice></Shell>
   }
-  if (r.items.length === 0) return <Shell title={title}><Empty what="짝" /></Shell>
+  if (r.items.length === 0) return <Shell title={title}><Empty what="AI 페어" /></Shell>
   const lines = toPairLines(r.items)
   return (
-    <Fold title={title} count={lines.length} hint="짝 번호 보기">
+    <Fold title={title} count={lines.length} hint="AI 페어 번호 보기">
       <ul className="flex flex-col gap-2">
         {lines.map((p) => (
           <Row key={p.pairNo} testId="db-pair-row">
-            <span>짝 {p.pairNo}</span>
+            <span>AI 페어 {p.pairNo}</span>
             <span className="font-semibold">모델 {p.modelName}</span>
             <span>{p.datasetUndecided ? "데이터셋 정보 없음" : `데이터셋 ${p.datasetName}`}</span>
           </Row>
@@ -127,8 +125,7 @@ export async function RegisteredDatasets() {
   const r = await listRegistrations()
   const title = "등록한 데이터셋"
   if (r.kind !== "ok") {
-    const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 데이터셋을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 데이터셋을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="데이터셋" /></Shell>
   const lines = toDatasetLines(r.items)
@@ -155,9 +152,8 @@ export function CatalogNotice({ what, code }: { what: string; code?: string }) {
   return (
     <div className="px-4 pt-4 md:px-8" data-testid="catalog-notice" data-code={code}>
       <Notice>
-        등록 서버에 연결하지 못해 {what}을 불러오지 못했습니다.
+        등록 서버에 연결하지 못해 {what}{what === "AI 페어" ? "를" : "을"} 불러오지 못했습니다.
         {SHOW_SAMPLE_DATA ? " 아래는 예시 자료(실제 아님)만 보입니다." : " 잠시 뒤 다시 시도해 주세요."}
-        {code ? ` (${code})` : ""}
       </Notice>
     </div>
   )

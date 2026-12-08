@@ -11,7 +11,7 @@ export const PROBLEM_LABELS: Record<string, string> = {
   clustering: "군집",
 }
 
-const SPLIT_LABELS: Record<string, string> = { random: "무작위", time_based: "시간 순" }
+const SPLIT_LABELS: Record<string, string> = { random: "무작위 (Random)", time_based: "시간 순 (Time-based)" }
 
 export function problemLabel(problemType: string): string {
   const k = PROBLEM_LABELS[problemType]

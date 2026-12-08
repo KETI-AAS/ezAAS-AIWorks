@@ -81,7 +81,7 @@ export function AdminDashboard({ modelNames = {}, catalog = UNREAD_CATALOG }: { 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <SummaryCard testId="tile-datasets" icon={Database} title="AI 데이터셋" count={countText(catalog.datasets)} description="등록된 데이터셋 AAS" />
         <SummaryCard testId="tile-models" icon={Boxes} title="AI 모델" count={countText(catalog.models)} description="등록된 모델 AAS" />
-        <SummaryCard testId="tile-pairs" icon={Link2} title="AI 짝" count={countText(catalog.pairs)} description="데이터셋-모델 연계 자산" />
+        <SummaryCard testId="tile-pairs" icon={Link2} title="AI 페어" count={countText(catalog.pairs)} description="데이터셋-모델 연계 자산" />
         <SummaryCard testId="tile-pending" icon={Clock} title="검토 대기" count={pending} description="검토가 필요한 항목" accent="warning" />
         <SummaryCard
           testId="tile-failed"

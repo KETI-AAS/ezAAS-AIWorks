@@ -112,7 +112,7 @@ test("모델 올리기 없음 · 진행 중 · 실패는 엔진 문구를 그대
   const failed = version({ prepare: { job_id: 1, status: "failed", error: { code: "prepare.scan_rejected", message: "pickle 금지" } } })
   expect(problemsOf(readContractFromDe(off, failed, 2))[0]).toEqual({
     path: "prepare",
-    message: "모델 올리기가 실패했다. prepare.scan_rejected pickle 금지",
+    message: "모델 올리기가 실패했다. pickle 금지",
   })
 })
 
@@ -123,7 +123,7 @@ test("image 는 파일 칸 하나와 출력 없음 안내, 빈 표와 모르는 
   expect(img.contract.outputs).toEqual([])
   expect(img.notes).toEqual([{ path: "output_contract", message: "AI 엔진 명세에 출력 이름이 없어 받은 값을 그대로 보입니다." }])
   expect(problemsOf(readContractFromDe(spec({ features: [] }), version(), 2))[0].message).toBe("AI 엔진 명세에 입력 칸이 없다.")
-  expect(problemsOf(readContractFromDe(spec({ modality: "video" }), version(), 2))[0].message).toBe("모르는 입력 종류: video")
+  expect(problemsOf(readContractFromDe(spec({ modality: "video" }), version(), 2))[0].message).toBe("모르는 입력 모달리티: video")
 })
 
 test("이름 표 · 확률 대상 두 열쇠를 옮기고, null 과 열쇠 없음(옛 판)은 넣지 않는다", () => {
@@ -171,12 +171,12 @@ test("확인 필요 판은 실패라 하지 않는다 — 결정 전은 승인 �
   expect(problemsOf(readContractFromDe(off, approvedNotReady, 2))[0].message).toBe("승인됨 — 빠진 정보가 있어 아직 추론 못 함")
 })
 
-test("올리기 검사 실패는 아는 코드면 쉬운 말 + 코드(엔진 원문 「…했다」 대신)", () => {
+test("업로드 검사 실패는 아는 코드면 쉬운 말(엔진 원문 「…했다」 대신)", () => {
   const off = spec({ prepared: false })
   const trial = version({ prepare: { job_id: 7, status: "failed", error: { code: "prep.trial_failed", message: "시험 띄우기가 실패했다" } } })
   expect(problemsOf(readContractFromDe(off, trial, 2))[0]).toEqual({
     path: "prepare",
-    message: "올리기 검사가 실패했습니다 — 시험으로 띄워 보지 못했습니다(prep.trial_failed)",
+    message: "업로드 검사가 실패했습니다 — 시험으로 띄워 보지 못했습니다",
   })
 })
 

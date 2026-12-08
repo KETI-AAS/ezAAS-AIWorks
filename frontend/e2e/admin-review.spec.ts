@@ -111,14 +111,14 @@ test("관리 큐: 거절은 까닭 없이 못 누르고, 까닭을 넣으면 거
   await expect(page.getByTestId("validation-line-model-job")).toContainText("거절됨")
 })
 
-test("관리 큐: 승인이 409(bundle_changed)면 쉬운 말 + 코드 괄호를 보이고 줄은 남는다 (가짜 응답)", async ({ page }) => {
+test("관리 큐: 승인이 409(bundle_changed)면 쉬운 말만(내부 코드 없이) 보이고 줄은 남는다 (가짜 응답)", async ({ page }) => {
   await fakeEngine(page, { approve: "bundle_changed" })
   await page.goto("/admin")
   await openAttention(page)
   await row(page).getByRole("button", { name: "승인" }).click()
   const err = row(page).getByTestId("review-error")
   await expect(err).toContainText("등록 뒤 모델 파일이 바뀌어 승인할 수 없습니다")
-  await expect(err).toContainText("(prep.review_refused · bundle_changed)")
+  await expect(err).not.toContainText("prep.review_refused")
   await expect(row(page)).toBeVisible()
 })
 

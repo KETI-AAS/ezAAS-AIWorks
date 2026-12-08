@@ -31,13 +31,13 @@ export async function generateMetadata({
   if (pairId !== null) {
     const r = await getCatalogPair(pairId)
     return r.kind === "ok"
-      ? { title: `${datasetNameText(r.data.dataset_name)} → ${r.data.model_name} · AI 짝` }
-      : { title: "AI 짝" }
+      ? { title: `${datasetNameText(r.data.dataset_name)} → ${r.data.model_name} · AI 페어` }
+      : { title: "AI 페어" }
   }
   const pair = getAssetPair(id)
-  if (!pair) return { title: "AI 짝을 찾을 수 없습니다" }
+  if (!pair) return { title: "AI 페어를 찾을 수 없습니다" }
   return {
-    title: `${pair.title} · AI 짝`,
+    title: `${pair.title} · AI 페어`,
     description: pair.description,
   }
 }
@@ -46,9 +46,9 @@ export async function generateMetadata({
 async function RegisteredPairPage({ pairId }: { pairId: number }) {
   const r = await getCatalogPair(pairId)
   if (r.kind === "not_found") notFound()
-  if (r.kind !== "ok") return <CatalogDetailNotice what="짝" listHref="/pairs" code={r.kind === "error" ? r.code : undefined} />
+  if (r.kind !== "ok") return <CatalogDetailNotice what="AI 페어" listHref="/pairs" code={r.kind === "error" ? r.code : undefined} />
   const d = r.data
-  if (!d.model) return <CatalogDetailNotice what="짝의 모델" listHref="/pairs" code="catalog.model_missing" />
+  if (!d.model) return <CatalogDetailNotice what="AI 페어의 모델" listHref="/pairs" code="catalog.model_missing" />
   const dataset = d.dataset ? toDataset(d.dataset) : toDataset(datasetFromPairLine(d))
   const pair = toAssetPair(d, toModel(d.model), dataset, d.model.serving?.readiness_state ?? null)
   const env = toAasEnvironment(d.environment)
@@ -59,7 +59,7 @@ async function RegisteredPairPage({ pairId }: { pairId: number }) {
     <>
       <RealRowNote>
         등록된 값입니다. 등록되지 않은 항목은 「—」으로 표시합니다.
-        {d.dataset === null ? " 이 짝의 데이터셋 정보를 불러오지 못해 이름만 보입니다." : ""}
+        {d.dataset === null ? " 이 AI 페어의 데이터셋 정보를 불러오지 못해 이름만 보입니다." : ""}
       </RealRowNote>
       <CatalogPairDetailView view={{ pair, detail: d, aas: env ? { env, versionLabel: d.aas_version_label } : null, io, framework, viewerId: deViewerId() }} />
     </>

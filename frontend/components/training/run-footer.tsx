@@ -12,13 +12,8 @@ import { RunBlocked } from "./run-blocked"
 
 function SubmitError({ msg }: { msg: SubmitMessage }) {
   return (
-    <div className="flex flex-col gap-1 text-sm text-destructive" data-testid="train-submit-error">
+    <div className="flex flex-col gap-1 text-sm text-destructive" data-testid="train-submit-error" data-code={msg.code ?? undefined}>
       <p>{msg.text}</p>
-      {msg.code && (
-        <p>
-          오류 코드 <code data-testid="train-submit-error-code">{msg.code}</code>
-        </p>
-      )}
       {msg.deMessage && <p>엔진이 보낸 문구: {msg.deMessage}</p>}
     </div>
   )

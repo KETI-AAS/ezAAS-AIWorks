@@ -59,7 +59,7 @@ export async function resolveDeployTarget(id: string): Promise<DeployTarget> {
     return { kind: "registered", model: { id, name: pair.name }, binding: { versionId, compositionId: pair.compositionId } }
   }
   if (r.kind === "unreachable") return { kind: "unavailable", message: "등록 서버에 연결하지 못해 등록한 모델 버전을 불러오지 못했습니다" }
-  if (r.kind === "error") return { kind: "unavailable", message: `등록 서버 오류(${r.code})` }
+  if (r.kind === "error") return { kind: "unavailable", message: "등록 서버 오류" }
   const later = registeredVersionOfLater(r.item)
   return {
     kind: "registered",

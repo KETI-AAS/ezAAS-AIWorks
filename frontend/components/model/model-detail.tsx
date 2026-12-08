@@ -346,12 +346,12 @@ export function ModelDetail({
               entityId={model.id}
               entityKind="model"
               title={model.name}
-              versionMeta={[{ version: aas.versionLabel ?? "—", date: "—", author: "—", changes: "짝에 저장된 AAS" }]}
+              versionMeta={[{ version: aas.versionLabel ?? "—", date: "—", author: "—", changes: "AI 페어에 저장된 AAS" }]}
               env={aas.env}
               editable={false}
             />
           ) : (
-            <span className="text-sm text-muted-foreground" data-testid="aas-missing">AAS 없음 — 이 모델은 짝 · AAS 가 등록되지 않았습니다</span>
+            <span className="text-sm text-muted-foreground" data-testid="aas-missing">AAS 없음 — 이 모델은 AI 페어 · AAS 가 등록되지 않았습니다</span>
           )}
           </>
         }

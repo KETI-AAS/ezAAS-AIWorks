@@ -17,7 +17,7 @@ const SHOT_DIR = process.env.E2E_SHOT_DIR?.trim() ?? ""
 const EXTRA = [...MENU_AI, ...TEXT_FORMATS, ...PARQUET_FORMAT]
 
 const PAGES = [
-  { path: "/pairs", name: "짝", sorts: ["최신순", "성능순"], gone: ["내려받기순", "사용량순"] },
+  { path: "/pairs", name: "페어", sorts: ["최신순", "성능순"], gone: ["내려받기순", "사용량순"] },
   { path: "/datasets", name: "데이터셋", sorts: ["최신순", "건수순"], gone: ["성능순", "사용량순"] },
   { path: "/models", name: "모델", sorts: ["최신순", "성능순"], gone: ["사용량순"] },
 ] as const
@@ -101,7 +101,7 @@ test("서버에 없는 칸은 카드에 없다 — 정확도 · 행 수 · 산�
   await page.goto("/pairs")
   const filters = page.getByTestId("pair-filters")
   await expect(filters.getByRole("button", { name: "산업 분야", exact: true })).toHaveCount(0)
-  for (const name of ["데이터 유형", "과제"]) await expect(filters.getByRole("button", { name, exact: true })).toBeVisible()
+  for (const name of ["데이터 유형", "태스크"]) await expect(filters.getByRole("button", { name, exact: true })).toBeVisible()
   await expect(page.locator("main").getByText("즐겨찾기", { exact: true })).toHaveCount(0)
   await expect(page.locator("main").getByText("비공개", { exact: true })).toHaveCount(0)
 })

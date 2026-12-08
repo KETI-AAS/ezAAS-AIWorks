@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { StatusTag } from "@/components/works/primitives"
 import { getModelVersion, type ModelVersionStatus } from "@/lib/de/client"
 import { retryPrepare } from "@/lib/register/client"
-import { canReprepare, prepareFailureText, REPREPARE_LABEL, reprepareActivity } from "@/lib/register/reprepare"
+import { canReprepare, prepareFailureText, prepareStartFailText, REPREPARE_LABEL, reprepareActivity } from "@/lib/register/reprepare"
 
 const POLL_MS = 3000
 const POLL_MAX = 100 // 약 5분
@@ -50,7 +50,7 @@ export function ReprepareButton({ versionId }: { versionId: number }) {
     if (!alive.current) return
     if (!p.ok) {
       setPhase("failed")
-      return setMessage(`다시 준비를 시작하지 못했습니다 — ${p.error.message} (${p.error.code})`)
+      return setMessage(`다시 준비를 시작하지 못했습니다 — ${prepareStartFailText(p.error, `「${REPREPARE_LABEL}」 를`)}`)
     }
     const jobId = p.data.job_id
     upsertJob(reprepareActivity(versionId, jobId))
@@ -73,11 +73,11 @@ export function ReprepareButton({ versionId }: { versionId: number }) {
   return (
     <section
       data-testid="reprepare-panel"
-      aria-label="올리기 검사 다시 준비"
+      aria-label="업로드 검사 다시 준비"
       className="flex flex-wrap items-center gap-3 rounded-3xl border border-border bg-card px-6 py-4"
     >
       <p className="min-w-0 flex-1 text-sm leading-6 text-muted-foreground" data-testid="reprepare-reason">
-        {busy ? "올리기 검사를 다시 하고 있습니다. 끝나면 알려 드립니다." : prepareFailureText(view)}
+        {busy ? "업로드 검사를 다시 하고 있습니다. 끝나면 알려 드립니다." : prepareFailureText(view)}
       </p>
       {busy ? (
         <span data-testid="reprepare-progress" role="status">

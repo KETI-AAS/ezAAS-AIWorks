@@ -18,7 +18,7 @@ describe("7단계 짧은 글", () => {
   })
   it("대표 지표 줄은 한글 이름과 반올림하지 않은 값", () => {
     const r = { run: {}, recipe: {}, result: { primary_metric_name: "rmse", primary_metric_value: 10.123456789 }, model_file: null, events: [], container: null, log: null } as TrainRunReport
-    expect(primaryMetricText(r)).toBe("이번 학습의 평균 제곱근 오차: 10.123456789")
+    expect(primaryMetricText(r)).toBe("이번 학습의 평균 제곱근 오차 (RMSE): 10.123456789")
     expect(primaryMetricText({ ...r, result: null })).toBeNull()
   })
 })

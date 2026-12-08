@@ -9,7 +9,7 @@ describe("메뉴 항목", () => {
   it("일곱이 v1 순서 · 주소 그대로이고 이름은 한글", () => {
     expect(NAV.map((i) => [i.label, i.href])).toEqual([
       ["홈", "/"],
-      ["AI 짝", "/pairs"],
+      ["AI 페어", "/pairs"],
       ["AI 데이터셋", "/datasets"],
       ["AI 모델", "/models"],
       ["모델 학습", "/training"],
@@ -24,12 +24,12 @@ describe("지금 있는 곳 — 한 번에 하나만 켜진다", () => {
     ["/", "홈"],
     ["/models", "AI 모델"],
     ["/datasets", "AI 데이터셋"],
-    ["/pairs", "AI 짝"],
+    ["/pairs", "AI 페어"],
     ["/models/reg-55", "AI 모델"],
     ["/models/reg-55/deploy", "AI 모델"],
     ["/models/reg-55/aas/edit", "AI 모델"],
     ["/datasets/regd-4", "AI 데이터셋"],
-    ["/pairs/regp-46", "AI 짝"],
+    ["/pairs/regp-46", "AI 페어"],
     ["/register", "AI 자산 등록"],
     ["/register/aasx", "AI 자산 등록"],
     ["/training", "모델 학습"],

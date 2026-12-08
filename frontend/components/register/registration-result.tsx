@@ -13,8 +13,9 @@ import { retryPrepare, syncTrainContract, type Registered } from "@/lib/register
 import { inferLinkView } from "@/lib/register/infer-link-view"
 import { prepJobView } from "@/lib/register/prep-job-view"
 import { cardSaveView, initialCardSave, resaveDatasetCard, type CardSaveState, type DatasetCardOutcome } from "@/lib/register/register-flow"
-import { checkFieldWord } from "@/lib/register/code-words"
+import { checkFieldWord, prepFailureWord } from "@/lib/register/code-words"
 import { readinessView } from "@/lib/register/readiness-view"
+import { prepareStartFailText } from "@/lib/register/reprepare"
 import { trainContractText } from "@/lib/register/train-contract-text"
 import { parseTrainingDataset, trainingDatasetLine } from "@/lib/register/training-dataset-line"
 import type { ReviewPhase } from "@/lib/review/review-text"
@@ -164,7 +165,7 @@ export function RegistrationResult({ result, datasetCard }: { result: Registered
       setPrepareErr(null)
       setJobId(r.data.job_id)
     } else {
-      setRetryMsg(`${r.error.message} (${r.error.code})`)
+      setRetryMsg(prepareStartFailText(r.error, "「다시 시작」 을"))
     }
   }
 
@@ -198,10 +199,10 @@ export function RegistrationResult({ result, datasetCard }: { result: Registered
         <dl className="mt-2 w-full overflow-hidden rounded-[10px] border border-[#9fcdb0] bg-card text-foreground">
           <Row label="모델 버전 번호" value={String(versionId)} />
           <Row label="모델 번호" value={String(result.ai_model_id)} />
-          <Row label="짝 번호" value={String(result.aas_composition_id)} />
+          <Row label="AI 페어 번호" value={String(result.aas_composition_id)} />
           <Row label="데이터셋" value={`${result.dataset.ai_dataset_id} · ${datasetNameText(result.dataset.name)}${result.dataset.reused ? " (이미 등록된 데이터셋)" : ""}`} />
           {/* 다시 붙은 결과(주소로 연 화면)에서 데이터셋 버전이 아직 정해지지 않았으면 번호 0 이 아니라 「미정」 */}
-          <Row label="데이터셋 버전" value={result.dataset.aid_version_id > 0 ? `${result.dataset.aid_version_id} · ${result.dataset.version}` : "미정"} />
+          <Row label="데이터셋 등록 버전 (Registry version)" value={result.dataset.aid_version_id > 0 ? `${result.dataset.aid_version_id} · ${result.dataset.version}` : "미정"} />
           {sourceText && <Row label="AASX 출처" value={sourceText} testId="aasx-source" />}
           {unmatchedText && <Row label="못 담은 첨부" value={unmatchedText} testId="aasx-unmatched" />}
         </dl>
@@ -217,7 +218,7 @@ export function RegistrationResult({ result, datasetCard }: { result: Registered
       {prepareErr && (
         <Notice tone="err" title="추론 준비를 시작하지 못했습니다">
           <p>
-            까닭: <code className="rounded border border-[color:var(--reg-req-bd)] bg-card px-1.5 text-[0.92em]">{prepareErr.code}</code>
+            {prepFailureWord(prepareErr.code) ? `까닭: ${prepFailureWord(prepareErr.code)}` : "AI 엔진에 추론 준비를 맡기지 못했습니다"}
             {prepareErr.status ? ` (상태 ${prepareErr.status})` : ""}. 등록한 모델은 남아 있습니다.
           </p>
           <Button size="sm" variant="outline" className="mt-2.5 h-9 border-[1.5px] bg-card px-3.5 text-sm font-semibold" disabled={retrying} onClick={retry}>

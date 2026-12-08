@@ -3,7 +3,7 @@ import path from "node:path"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { FORMAT_VALUES, stripProperNouns } from "./fixtures/proper-nouns"
+import { FORMAT_VALUES, MENU_AI, stripProperNouns } from "./fixtures/proper-nouns"
 
 import { openSetting, pickModel } from "./train-pick"
 
@@ -310,7 +310,7 @@ async function latinWords(page: Page): Promise<string[]> {
   const found: string[] = []
   for (const { t, where } of texts) {
     // 괄호 안 영어 병기(사람 12-07 「한국어 기술 용어 (English)」)와 규제 이름 L2 는 영어 글로 세지 않는다. 병기 밖 영어는 그대로 걸린다.
-    const rest = stripProperNouns(t.replace(/\([A-Za-z][A-Za-z0-9_ -]*\)/g, " ").replace(/\bL2\b/g, " "), FORMAT_VALUES)
+    const rest = stripProperNouns(t.replace(/\([A-Za-z][A-Za-z0-9_ -]*\)/g, " ").replace(/\bL2\b/g, " "), [...FORMAT_VALUES, ...MENU_AI])
     for (const m of rest.matchAll(/[A-Za-z][A-Za-z0-9_.-]*/g)) {
       const at = m.index ?? 0
       found.push(`${m[0]} ← 「${rest.slice(Math.max(0, at - 14), at + m[0].length + 14).replace(/\s+/g, " ")}」(${where})`)

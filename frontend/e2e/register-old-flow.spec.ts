@@ -139,7 +139,7 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   await expect(page.getByText("5.0", { exact: true }).first()).toBeVisible()
   await fillSteps(page, { modelFile: { name: "model.zip", mimeType: "application/zip" }, assetLabel: "모델 패키지" })
 
-  // 허브 인스턴스도 등록 단추가 켜지고, 누르면 허브 키로 간다(파일 해시 없음). 서비스가 접속 정보 없음(503)을 답하면 그 까닭(설정 이름 포함 · 파일 업로드 안내 없음)을 코드와 함께 보인다
+  // 허브 인스턴스도 등록 단추가 켜지고, 누르면 허브 키로 간다(파일 해시 없음). 서비스가 접속 정보 없음(503)을 답하면 그 까닭(설정 이름 포함 · 파일 업로드 안내 없음)을 내부 코드 없이 보인다
   const final = page.getByTestId("register-final")
   await expect(final).toBeVisible()
   await expect(final).toBeEnabled()
@@ -148,13 +148,13 @@ test("(가짜 응답) 옛 등록 흐름: 허브 목록 → 찾기 → 가져오�
   const err = page.getByTestId("reg-error")
   await expect(err).toContainText("AAS 허브에 연결할 수 없어 등록하지 못했습니다")
   await expect(err).not.toContainText("파일 업로드")
-  await expect(err).toContainText("registration.hub_not_configured")
+  await expect(err).not.toContainText("registration.hub_not_configured")
   expect(sent).not.toBeNull()
   expect(sent!["x-hub-instance-key"]).toBe("501")
   expect(sent!["x-aasx-sha256"]).toBeUndefined()
   await expect(page.getByTestId("registration-result")).toHaveCount(0)
   await expect(page.getByTestId("register-unused-note")).toContainText("그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다")
-  await expect(page.getByTestId("register-unused-note")).toContainText("입력 종류 · 타깃 열 · 출력 이름 · 문제 종류 · 라벨")
+  await expect(page.getByTestId("register-unused-note")).toContainText("모달리티 · 타깃 열 · 출력 이름 · 문제 유형 · 라벨")
   const stored = await page.evaluate(() => localStorage.getItem("ai-model-validation-records-v1"))
   expect(stored).toBeNull()
 })
@@ -165,7 +165,7 @@ test("(가짜 응답) 허브 목록 길이 안 되면 견본으로 돌아가지 
   )
   await page.goto("/register")
   await expect(page.getByTestId("hub-list-error")).toContainText("DB 에 닿지 못했다")
-  await expect(page.getByTestId("hub-list-error")).toContainText("registration.db_unavailable")
+  await expect(page.getByTestId("hub-list-error")).not.toContainText("registration.db_unavailable")
   await expect(page.getByTestId("hub-row")).toHaveCount(0)
   await expect(page.getByText("Motor PdM AAS")).toHaveCount(0)
 })
@@ -272,7 +272,7 @@ test("(가짜 응답) 옛 흐름: 등록이 거절되면(409) 진짜 길과 같�
   const err = page.getByTestId("reg-error")
   await expect(err).toContainText("등록하지 못했습니다")
   await expect(err).toContainText("같은 셸 · 판이 이미 등록되어 있다.")
-  await expect(err).toContainText("registration.shell_exists")
+  await expect(err).not.toContainText("registration.shell_exists")
   await expect(page.getByTestId("register-final")).toBeEnabled()
   await expect(page.getByTestId("registration-result")).toHaveCount(0)
 })
@@ -309,7 +309,7 @@ test("(가짜 응답) 옛 흐름: 추론 칸이 비어 있으면 그 물음에�
   await page.getByRole("button", { name: "다음", exact: true }).click()
   await answerA1(page)
 
-  const reason = "추론에 필요한 칸(입력 종류 · 타깃 열 · 출력 이름 · 문제 종류, 분류면 라벨)을 채워야 등록할 수 있습니다."
+  const reason = "추론에 필요한 칸(모달리티 · 타깃 열 · 출력 이름 · 문제 유형, 분류면 라벨)을 채워야 등록할 수 있습니다."
   await expectOpen(page, "A2")
   await expect(nextButton(page)).toBeDisabled()
   await expect(page.getByTestId("inference-gap")).toHaveText(reason)
@@ -378,7 +378,7 @@ test("(가짜 응답) 옛 흐름: 태스크(분류)와 문제 종류(회귀)가 
   await toModelStep(page)
   await expect(page.getByTestId("task-mismatch")).toHaveCount(1)
   await expect(page.getByTestId("task-mismatch")).toHaveText(
-    "고른 태스크 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다",
+    "고른 태스크 분류 · 추론 칸 문제 유형 회귀 — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다",
   )
   for (const width of [1440, 1280, 390]) {
     await page.setViewportSize({ width, height: 900 })
@@ -416,8 +416,8 @@ test("(가짜 응답) 옛 흐름: 태스크와 문제 종류가 같으면 알림
   await expect(page.getByTestId("task-mismatch")).toHaveCount(0)
 
   await page.locator('[data-reg-field="task"]').click()
-  await page.getByRole("option", { name: "회귀", exact: true }).click()
-  await expect(page.getByTestId("task-mismatch")).toContainText("고른 태스크 회귀 · 추론 칸 문제 종류 분류")
+  await page.getByRole("option", { name: "회귀 (Regression)", exact: true }).click()
+  await expect(page.getByTestId("task-mismatch")).toContainText("고른 태스크 회귀 · 추론 칸 문제 유형 분류")
 })
 
 test("(가짜 응답) 옛 흐름: 알림 곁의 「문제 종류로 돌아가기」 는 문제 종류 물음을 열고, 고친 뒤 다음으로 내려오면 알림이 사라진다", async ({ page }) => {
@@ -455,7 +455,7 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 바꾼 뒤 제목 물음으�
     await expectOpen(page, id)
   }
   const notice = page.getByTestId("task-mismatch")
-  await expect(notice).toHaveText("고른 태스크 분류 · 추론 칸 문제 종류 회귀 — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다")
+  await expect(notice).toHaveText("고른 태스크 분류 · 추론 칸 문제 유형 회귀 — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다")
   // 물음을 넘기면 부드러운 스크롤이 돈다 — 두 자리를 한 그림(같은 순간)에서 재야 스크롤 도중에도 위아래가 맞다
   const [noticeTop, taskTop] = await page.evaluate(() => [
     document.querySelector('[data-testid="task-mismatch"]')!.getBoundingClientRect().top,
@@ -464,7 +464,7 @@ test("(가짜 응답) 옛 흐름: 문제 종류를 바꾼 뒤 제목 물음으�
   expect(noticeTop).toBeGreaterThan(taskTop)
 
   await page.locator('[data-reg-field="task"]').click()
-  await expect(page.getByRole("option", { name: "문자 인식(OCR)", exact: true })).toBeVisible()
+  await expect(page.getByRole("option", { name: "문자 인식 (OCR)", exact: true })).toBeVisible()
 })
 
 test("(가짜 응답) 등록 걸음 띠의 이름은 390 폭에서 잘리지 않는다", async ({ page }) => {

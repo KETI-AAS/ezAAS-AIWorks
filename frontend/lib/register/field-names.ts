@@ -2,10 +2,10 @@
 // 칸 이름은 「한국어 기술 용어 (English)」. 설명 문장 안에서는 괄호 없이 한국어만 쓴다.
 
 export const FIELD_NAME = {
-  modality: "입력 종류 (Modality)",
+  modality: "모달리티 (Modality)",
   target: "타깃 열 (Target)",
   outputNames: "출력 이름 (Output)",
-  problem: "문제 종류 (Problem type)",
+  problem: "문제 유형 (Problem type)",
   classValues: "라벨 (Label)",
   framework: "프레임워크 (Framework)",
   python: "파이썬 버전 (Python)",
@@ -22,6 +22,18 @@ export const FIELD_NAME = {
   datasetCategory: "데이터 카테고리 (Category)",
   datasetDetailType: "세부 유형 (Subtype)",
 } as const
+
+/** 태스크 고르기 목록의 이름 — 저장 값은 영어 코드 그대로다. 배지 · 표는 괄호 없는 낱말(code-words taskWord)을 쓴다. */
+export const TASK_OPTION_NAME: Record<string, string> = {
+  Classification: "분류 (Classification)",
+  "Object Detection": "객체 탐지 (Object Detection)",
+  Segmentation: "세그멘테이션 (Segmentation)",
+  "Anomaly Detection": "이상 탐지 (Anomaly Detection)",
+  Regression: "회귀 (Regression)",
+  Forecasting: "예측 (Forecasting)",
+  OCR: "문자 인식 (OCR)",
+  기타: "기타 (Other)",
+}
 
 /** 값이 어디서 왔나 — 모든 칸이 이 낱말만 쓴다. */
 export const SOURCE_WORDS = {

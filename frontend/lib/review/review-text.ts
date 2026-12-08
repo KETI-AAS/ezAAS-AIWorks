@@ -198,14 +198,14 @@ export const REVIEW_REFUSED_CODE = "prep.review_refused"
 /** 엔진 409 글 끝 괄호의 reason=<낱말>. 없으면 null. */
 export const refusedReasonOf = (deMessage: string | null | undefined): string | null => /reason=([a-z_]+)/.exec(deMessage ?? "")?.[1] ?? null
 
-/** 승인 · 거절 요청이 실패했을 때 사람에게 보일 글: 쉬운 말 + 코드 괄호. */
+/** 승인 · 거절 요청이 실패했을 때 사람에게 보일 글: 쉬운 말만(내부 코드는 안 보인다). */
 export function reviewFailText(f: Pick<DeFail, "status" | "code" | "message" | "deMessage">): string {
   if (f.code === REVIEW_REFUSED_CODE) {
     const reason = refusedReasonOf(f.deMessage)
     const text = (reason && REFUSED_REASON_TEXT[reason]) || "지금은 승인 · 거절할 수 없습니다"
-    return `${text} (${REVIEW_REFUSED_CODE}${reason ? ` · ${reason}` : ""})`
+    return text
   }
   const write = WRITE_REFUSED_TEXT[f.code]
-  if (write) return `${write} (${f.code})`
-  return `${f.message} (${f.code})`
+  if (write) return write
+  return f.message
 }

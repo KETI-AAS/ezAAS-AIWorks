@@ -30,7 +30,7 @@ export function modelBlockReason(choices: ModelChoices): string | null {
   return null
 }
 
-const label = (m: ModelChoice) => `${m.name} · ${m.versionLabel ?? "버전 이름 없음"} · 짝 ${m.composition}`
+const label = (m: ModelChoice) => `${m.name} · ${m.versionLabel ?? "버전 이름 없음"} · AI 페어 ${m.composition}`
 
 export function ModelPicker({
   choices,
@@ -46,7 +46,7 @@ export function ModelPicker({
   const reason = modelBlockReason(choices)
   return (
     <div className="flex flex-col gap-3">
-      <Field label="모델(짝) 고르기" engine="aas_composition_id" errorKey="composition" error={error}>
+      <Field label="모델(AI 페어) 고르기" engine="aas_composition_id" errorKey="composition" error={error}>
         <select
           className={CONTROL}
           data-testid="train-composition"
@@ -85,7 +85,7 @@ export function ModelContract({ state }: { state: TrainContractState }) {
       {state.kind === "fail" && (
         <p className="text-destructive" data-testid="train-contract-error">
           학습 스키마를 불러오지 못했습니다. {state.message}
-          {state.code && <> ({state.code})</>}
+          
         </p>
       )}
       {state.kind === "ok" && <ContractBody view={state.view} />}

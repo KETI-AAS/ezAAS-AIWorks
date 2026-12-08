@@ -27,13 +27,13 @@ test("열쇠에 종류가 들어가 번호가 같아도 겹치지 않고, 추론
   expect(toEngineJobInput(job({ job_id: 7, kind: "train" }), false, NOW)?.id).toBe("train-7")
 })
 
-test("링크: 추론은 그 판의 추론 화면에 잡을 달고, 학습은 학습 잡 화면, 올리기 검사는 그 버전의 등록 결과 화면", () => {
+test("링크: 추론은 그 판의 추론 화면에 잡을 달고, 학습은 학습 잡 화면, 업로드 검사는 그 버전의 등록 결과 화면", () => {
   expect(hrefOfEngineJob({ kind: "inference", job_id: 12, ai_model_version_id: 3 })).toBe("/models/reg-3/deploy?job=12")
   expect(hrefOfEngineJob({ kind: "train", job_id: 5, ai_model_version_id: 3 })).toBe("/training/runs/5")
   expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: 4 })).toBe("/register/result/4")
 })
 
-test("링크: 버전 번호가 없으면 지어내지 않는다(추론은 없음, 올리기 검사는 목록)", () => {
+test("링크: 버전 번호가 없으면 지어내지 않는다(추론은 없음, 업로드 검사는 목록)", () => {
   expect(hrefOfEngineJob({ kind: "inference", job_id: 12, ai_model_version_id: null })).toBeNull()
   expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: null })).toBe("/models")
   expect(hrefOfEngineJob({ kind: "other", job_id: 9, ai_model_version_id: 1 })).toBeNull()
@@ -42,7 +42,7 @@ test("링크: 버전 번호가 없으면 지어내지 않는다(추론은 없음
 test("제목은 엔진이 준 값만 쓴다: 대기 순번 · 처리한 줄", () => {
   expect(titleOfEngineJob(job({ job_id: 11, status: "queued", queue_position: 2 }))).toBe("추론 · 버전 3 · 작업 11 · 대기 약 2번째")
   expect(titleOfEngineJob(job({ job_id: 12, kind: "train", status: "running", processed: 3, total: 10 }))).toBe("학습 · 버전 3 · 작업 12 · 3 / 10")
-  expect(titleOfEngineJob(job({ job_id: 13, kind: "prep", status: "failed", ai_model_version_id: null }))).toBe("올리기 검사 · 작업 13")
+  expect(titleOfEngineJob(job({ job_id: 13, kind: "prep", status: "failed", ai_model_version_id: null }))).toBe("업로드 검사 · 작업 13")
 })
 
 test("종류 셋이 각자 종 항목이 된다", () => {
@@ -118,16 +118,16 @@ test("종 시각: 같은 줄이 주기마다 다시 와도 시각은 그대로�
 // ── 등록 행 없는 판(엔진에만 있는 판)의 작업은 404 로 보내지 않는다 ───────────────────────
 const reg = (...v: number[]) => registeredVersionsFromBody({ items: v.map((n) => ({ ai_model_version_id: n })) }, 200)
 
-test("링크(등록 행 있음): 있는 판의 추론 · 올리기 검사는 지금 주소", () => {
+test("링크(등록 행 있음): 있는 판의 추론 · 업로드 검사는 지금 주소", () => {
   expect(hrefOfEngineJob({ kind: "inference", job_id: 12, ai_model_version_id: 3 }, reg(3))).toBe("/models/reg-3/deploy?job=12")
   expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: 4 }, reg(4))).toBe("/register/result/4")
 })
 
-test("링크(등록 행 없음): 목록에 없는 판의 추론 · 올리기 검사는 링크하지 않는다 · 학습은 등록 행과 상관없이 그대로", () => {
+test("링크(등록 행 없음): 목록에 없는 판의 추론 · 업로드 검사는 링크하지 않는다 · 학습은 등록 행과 상관없이 그대로", () => {
   expect(hrefOfEngineJob({ kind: "inference", job_id: 12, ai_model_version_id: 3 }, reg(5))).toBeNull()
   expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: 4 }, reg(5))).toBeNull()
   expect(hrefOfEngineJob({ kind: "train", job_id: 5, ai_model_version_id: 3 }, reg(5))).toBe("/training/runs/5")
-  // 판 번호가 없는 올리기 검사는 모델 목록(등록 행과 무관)
+  // 판 번호가 없는 업로드 검사는 모델 목록(등록 행과 무관)
   expect(hrefOfEngineJob({ kind: "prep", job_id: 9, ai_model_version_id: null }, reg(5))).toBe("/models")
 })
 
@@ -150,7 +150,7 @@ test("종 항목: 등록 행 없는 판은 href 없이 unregistered 표시, 있�
   expect(unknown).not.toHaveProperty("unregistered")
 })
 
-test("등록 행 없음 판정은 추론 · 올리기 검사 줄에만, 링크 규칙과 같은 판정이다", () => {
+test("등록 행 없음 판정은 추론 · 업로드 검사 줄에만, 링크 규칙과 같은 판정이다", () => {
   expect(isUnregisteredJob({ kind: "inference", ai_model_version_id: 3 }, reg(5))).toBe(true)
   expect(isUnregisteredJob({ kind: "prep", ai_model_version_id: 3 }, reg(5))).toBe(true)
   expect(isUnregisteredJob({ kind: "train", ai_model_version_id: 3 }, reg(5))).toBe(false)

@@ -19,7 +19,7 @@ export function CatalogDetailNotice({ what, listHref, code }: { what: string; li
       <Alert role="note" className="border-border bg-primary/5 text-foreground">
         <Info />
         <AlertTitle>
-          등록 서버에 연결하지 못해 {what}을 불러오지 못했습니다. <Link href={listHref} className="underline">목록으로 가기</Link>{code ? ` (${code})` : ""}
+          등록 서버에 연결하지 못해 {what}{what === "AI 페어" ? "를" : "을"} 불러오지 못했습니다. <Link href={listHref} className="underline">목록으로 가기</Link>
         </AlertTitle>
       </Alert>
     </div>

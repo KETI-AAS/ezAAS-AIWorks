@@ -7,17 +7,17 @@ import { AI_FRAMEWORK_OPTIONS } from "./inference-fields"
 export type FixField = "modality" | "outputs" | "output_target" | "class_labels" | "ai_framework"
 
 export const FIELD_LABEL: Record<FixField, string> = {
-  modality: "입력 종류",
+  modality: "모달리티",
   outputs: "출력 이름",
-  output_target: "출력 대상",
+  output_target: "타깃 열",
   class_labels: "클래스 값",
   ai_framework: "도구",
 }
 // 칸 아래 한 줄 설명 — 무엇이 어긋났나(엔진 판정이 말한 것)
 const FIELD_HINT: Record<FixField, string> = {
-  modality: "AAS 가 말한 입력 종류와 모델이 실제로 받는 종류가 다릅니다.",
-  outputs: "AAS 에 적힌 출력 이름이 모델이 실제로 내놓는 답의 열쇠와 맞지 않습니다.",
-  output_target: "AAS 에 적힌 출력 대상이 모델 답의 열쇠에 없습니다.",
+  modality: "AAS 가 말한 모달리티와 모델이 실제로 받는 모달리티가 다릅니다.",
+  outputs: "AAS 에 적힌 출력 이름이 모델이 실제로 내놓는 출력 키와 맞지 않습니다.",
+  output_target: "AAS 에 적힌 타깃 열이 모델 출력 키에 없습니다.",
   class_labels: "AAS 에 적힌 클래스 값이 모델 답의 값과 맞지 않습니다.",
   ai_framework: "AAS 에 적힌 도구가 실제 파일과 다르면 여기서 맞춥니다.",
 }
@@ -170,7 +170,7 @@ const dup = (xs: string[]) => new Set(xs).size !== xs.length
 export function checkDraft(d: Draft): Checked {
   switch (d.field) {
     case "modality":
-      return d.value === "" ? { ok: "empty" } : (MODALITIES as readonly string[]).includes(d.value) ? { ok: true, value: d.value } : { ok: false, reason: "입력 종류를 골라 주세요." }
+      return d.value === "" ? { ok: "empty" } : (MODALITIES as readonly string[]).includes(d.value) ? { ok: true, value: d.value } : { ok: false, reason: "모달리티를 골라 주세요." }
     case "output_target": {
       const v = d.value.trim()
       if (v === "") return { ok: "empty" }

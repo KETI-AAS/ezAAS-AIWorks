@@ -35,12 +35,12 @@ for (const width of [1440, 1280, 390] as const) {
     await page.goto("/")
     await expect(page.getByPlaceholder(BOX)).toBeVisible()
     await expect(page.getByTestId("home-stat-value")).toHaveText(["7", "1,234", "3"])
-    for (const label of ["AI 데이터셋", "AI 모델", "연계 짝"]) await expect(page.getByTestId("home-stats")).toContainText(label)
+    for (const label of ["AI 데이터셋", "AI 모델", "AI 페어"]) await expect(page.getByTestId("home-stats")).toContainText(label)
     await expect(page.getByRole("heading", { name: "최근 등록한 모델" })).toBeVisible()
     const main = page.locator("main")
     for (const gone of ["추천 학습 조합", "내려받기 가능", "제공 기관"]) await expect(main).not.toContainText(gone)
     const filters = page.getByTestId("home-filters")
-    for (const name of ["데이터 유형", "과제"]) await expect(filters.getByRole("button", { name, exact: true })).toBeVisible()
+    for (const name of ["데이터 유형", "태스크"]) await expect(filters.getByRole("button", { name, exact: true })).toBeVisible()
     await expect(filters.getByRole("button", { name: "산업 분야", exact: true })).toHaveCount(0)
     // 위에서부터 찾기 칸 → 타일 → 필터 → 결과
     const tops = await Promise.all(
@@ -101,7 +101,7 @@ test("찾기는 서버가 한다: 주소에 q 가 붙고 그 응답 줄만 보�
 test("필터를 고르면 맞는 줄만 남고 고른 값을 지우면 돌아온다 · 주소로 바로 열어도 같은 결과다", async ({ page }) => {
   await page.goto("/")
   await page.waitForLoadState("networkidle") // 드롭다운은 화면이 살아난 뒤에야 열린다
-  await page.getByTestId("home-filters").getByRole("button", { name: "과제", exact: true }).click()
+  await page.getByTestId("home-filters").getByRole("button", { name: "태스크", exact: true }).click()
   await page.getByRole("menuitemcheckbox", { name: "회귀", exact: true }).click()
   await page.keyboard.press("Escape")
   await expect(page.getByTestId("home-found")).toHaveText("모델 1개 · 데이터셋 1개 검색됨")

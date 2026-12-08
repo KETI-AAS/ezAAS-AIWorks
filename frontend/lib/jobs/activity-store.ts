@@ -78,7 +78,7 @@ const DOING: Record<JobType, string> = {
   training: "학습 중",
   preprocessing: "자동 전처리 중",
   inference: "큰 추론 중",
-  prep: "올리기 검사 중",
+  prep: "업로드 검사 중",
   serving: "추론 준비 중",
   register: "등록 중",
   "train-register": "학습 결과 등록 중",

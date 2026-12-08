@@ -24,8 +24,7 @@ const FILL_TEXT: Record<string, string> = {
 function errorText(error: unknown): string {
   if (typeof error !== "object" || error === null) return ""
   const e = error as { code?: unknown; message?: unknown }
-  const parts = [typeof e.code === "string" ? e.code : "", typeof e.message === "string" ? e.message : ""]
-  return parts.filter(Boolean).join(" ")
+  return typeof e.message === "string" ? e.message : ""
 }
 
 function codeOf(error: unknown): string | null {
@@ -49,13 +48,13 @@ export function problemsFromVersion(view: ModelVersionStatus | null): ContractPr
       : NEEDS_REVIEW_REASON
     out.push({ path: "prepare", message: text })
   } else if (prepare && prepare.status === "failed") {
-    // 아는 실패 코드는 쉬운 말 + 코드(엔진 원문 「…했다」 대신) · 모르는 코드는 엔진 글 그대로
+    // 아는 실패 코드는 쉬운 말(엔진 원문 「…했다」 대신) · 모르는 코드는 엔진 글. 내부 코드는 보이지 않는다
     const code = codeOf(prepare.error)
     const word = prepFailureWord(code)
     const detail = errorText(prepare.error)
     out.push({
       path: "prepare",
-      message: word ? `올리기 검사가 실패했습니다 — ${word}(${code})` : `모델 올리기가 실패했다.${detail ? ` ${detail}` : ""}`,
+      message: word ? `업로드 검사가 실패했습니다 — ${word}` : `모델 올리기가 실패했다.${detail ? ` ${detail}` : ""}`,
     })
   }
   if (readiness && readiness.state !== "ready") {
@@ -95,7 +94,7 @@ function inputsOf(spec: InputContractView): InputField[] | string {
     }
     return [field]
   }
-  return `모르는 입력 종류: ${String(spec.modality)}`
+  return `모르는 입력 모달리티: ${String(spec.modality)}`
 }
 
 const SCALAR_ELEMENTS = new Set(["number", "string", "bool"])

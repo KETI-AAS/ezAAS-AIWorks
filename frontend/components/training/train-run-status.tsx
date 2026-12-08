@@ -50,11 +50,8 @@ export function TrainRunStatus({ jobId }: { jobId: number }) {
       {error && <p className="text-sm text-destructive">{error}</p>}
       {failure && (
         <div className="flex flex-col gap-1 text-sm">
-          <p className="text-destructive" data-testid="train-failure-message">
+          <p className="text-destructive" data-testid="train-failure-message" data-code={failure.code ?? undefined}>
             {failure.message}
-          </p>
-          <p>
-            오류 코드 <code data-testid="train-failure-code">{failure.code ?? ""}</code>
           </p>
           {failure.deMessage && <p className="text-muted-foreground">AI 엔진 문구: {failure.deMessage}</p>}
         </div>

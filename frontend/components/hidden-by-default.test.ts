@@ -84,7 +84,7 @@ describe("홈", () => {
     expect([value("datasets"), value("models"), value("pairs")]).toEqual(["7", "1,234", "0"])
     expect(html).not.toContain("제공 기관")
     expect(html).not.toContain("내려받기 가능")
-    expect(html).toContain(">과제<")
+    expect(html).toContain(">태스크<")
     expect(html).not.toContain(">Task<")
     expect(html).not.toContain("산업 분야")
   })

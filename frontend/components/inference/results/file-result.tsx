@@ -55,7 +55,7 @@ async function buildFullCsv(
   const file = await openInferenceResultFile(resultId)
   if (file.kind !== "ok") {
     const q = problemOf(file)
-    throw new Error(`${q.message} (${q.code})${q.deMessage ? ` ${q.deMessage}` : ""}`)
+    throw new Error(`${q.message}${q.deMessage ? ` ${q.deMessage}` : ""}`)
   }
   let rows: unknown[]
   try {
@@ -123,7 +123,7 @@ export function FileResult({
     const { code, message, deMessage } = phase.problem
     return (
       <p role="alert" data-testid="result-file-error" data-code={code} className="text-sm text-destructive">
-        {message} <span className="font-mono">{code}</span>
+        {message}
         {deMessage ? <span className="ml-1 text-muted-foreground">{deMessage}</span> : null}
       </p>
     )

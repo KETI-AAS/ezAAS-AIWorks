@@ -56,8 +56,8 @@ export function ModelExplorer({ catalog = [] }: { catalog?: CatalogModel[] }) {
   return (
     <RegistryExplorer<Model>
       title="AI 모델"
-      description="제조 현장의 문제를 해결하는 AI 모델 목록입니다. 과제, 프레임워크, 아키텍처, 성능 지표 등으로 원하는 모델을 찾아보세요."
-      searchPlaceholder="모델 이름, 과제, 프레임워크, 태그로 찾아보세요"
+      description="제조 현장의 문제를 해결하는 AI 모델 목록입니다. 태스크, 프레임워크, 아키텍처, 성능 지표 등으로 원하는 모델을 찾아보세요."
+      searchPlaceholder="모델 이름, 태스크, 프레임워크, 태그로 찾아보세요"
       items={all}
       groups={modelFilterGroups}
       sortOptions={sorts}

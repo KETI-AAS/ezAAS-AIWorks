@@ -9,6 +9,15 @@ import { NEEDS_REVIEW_CODE } from "@/lib/register/prep-job-view"
 
 export const REPREPARE_LABEL = "다시 준비"
 
+// 엔진이 잠깐 못 받는 실패: 엔진의 DB 가 아직 안 붙었거나 엔진에 닿지 못함. 같은 요청을 잠시 뒤 다시 보내면 되는 것들이다.
+const ENGINE_AWAY: ReadonlySet<string> = new Set(["engine.db_unavailable", "registration.de_unreachable", "relay.de_unreachable"])
+
+/** 다시 준비를 시작하지 못한 까닭. 엔진이 잠깐 못 받는 실패면 다음 할 일(press — 예: 「다시 준비만」 을)을 함께 말하고, 그 밖은 서버 글. 내부 코드는 쓰지 않는다. */
+export function prepareStartFailText(error: { code: string; message: string }, press: string): string {
+  if (!ENGINE_AWAY.has(error.code)) return error.message
+  return `엔진이 지금 요청을 받지 못합니다(다시 띄우는 중일 수 있습니다). 잠시 뒤 ${press} 눌러 주세요.`
+}
+
 type PrepareLike = Pick<NonNullable<ModelVersionStatus["prepare"]>, "status" | "error" | "scan_verdict">
 
 function errorOf(error: unknown): { code: string | null; message: string | null } {
@@ -33,13 +42,13 @@ export function canReprepare(view: Pick<ModelVersionStatus, "prepare" | "review"
   return code !== NEEDS_REVIEW_CODE && !isScanRejection(code)
 }
 
-/** 실패한 올리기 검사의 한 줄 까닭(단추 옆). 엔진이 준 코드 · 글을 그대로 보인다. */
+/** 실패한 업로드 검사의 한 줄 까닭(단추 옆). 아는 코드는 쉬운 말, 모르면 엔진 글. 내부 코드는 보이지 않는다. */
 export function prepareFailureText(view: Pick<ModelVersionStatus, "prepare"> | null | undefined): string {
   const { code, message } = errorOf(view?.prepare?.error)
   const word = prepFailureWord(code)
-  if (word) return `올리기 검사가 실패했습니다 — ${word}(${code})`
-  const detail = [code, message].filter(Boolean).join(": ")
-  return `올리기 검사가 실패했습니다.${detail ? ` ${detail}` : ""}`
+  if (word) return `업로드 검사가 실패했습니다 — ${word}`
+  const detail = message ?? ""
+  return `업로드 검사가 실패했습니다.${detail ? ` ${detail}` : ""}`
 }
 
 /** 「다시 준비」 가 받아들여진 순간 활동 띠 · 종에 올릴 줄. 등록 때의 올리기 검사 줄(엔진 잡 목록이 만드는 줄)과 같은 열쇠 · 제목 · 링크라 곧 하나로 합쳐진다. */

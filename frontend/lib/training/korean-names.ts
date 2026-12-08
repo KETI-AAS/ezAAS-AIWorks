@@ -49,22 +49,22 @@ export function paramName(algorithm: string, name: string): NameHint {
 
 // 엔진 지표 이름 → 화면 이름 · 좋은 쪽 · 한 줄. 객체 순서가 곧 표 순서(비교 줄 순서).
 export const METRIC_NAME_TABLE: Record<string, MetricName> = {
-  accuracy: { label: "정확도", better: "높을수록", hint: "맞힌 줄의 몫입니다. 분류가 고르게 섞였을 때 씁니다. 0 ~ 1." },
-  f1: { label: "균형 점수", better: "높을수록", hint: "찾아낸 것과 맞게 찾은 것을 함께 봅니다. 한쪽이 드물 때 씁니다. 0 ~ 1." },
-  roc_auc: { label: "구분력 점수", better: "높을수록", hint: "두 분류를 얼마나 잘 가르는지입니다. 기준선과 무관하게 비교할 때 씁니다. 0 ~ 1." },
-  f1_macro: { label: "분류별 균형 점수 평균", better: "높을수록", hint: "분류마다 균형 점수를 재어 평균합니다. 분류 크기가 달라도 고르게 보려 할 때 씁니다. 0 ~ 1." },
-  rmse: { label: "평균 제곱근 오차", better: "낮을수록", hint: "틀린 만큼을 제곱해 평균한 뒤 제곱근을 씁니다. 크게 틀린 줄을 더 무겁게 봅니다. 정답 열과 같은 단위입니다." },
-  mae: { label: "평균 절대 오차", better: "낮을수록", hint: "틀린 만큼의 평균입니다. 튀는 값에 덜 끌려가게 볼 때 씁니다. 정답 열과 같은 단위입니다." },
-  r2: { label: "결정 계수", better: "높을수록", hint: "값이 변하는 정도를 얼마나 설명하는지입니다. 1 이하이고, 음수도 나옵니다." },
+  accuracy: { label: "정확도 (Accuracy)", better: "높을수록", hint: "맞힌 줄의 몫입니다. 분류가 고르게 섞였을 때 씁니다. 0 ~ 1." },
+  f1: { label: "F1 점수 (F1)", better: "높을수록", hint: "찾아낸 것과 맞게 찾은 것을 함께 봅니다. 한쪽이 드물 때 씁니다. 0 ~ 1." },
+  roc_auc: { label: "곡선 아래 면적 (ROC-AUC)", better: "높을수록", hint: "두 분류를 얼마나 잘 가르는지입니다. 기준선과 무관하게 비교할 때 씁니다. 0 ~ 1." },
+  f1_macro: { label: "매크로 F1 (Macro F1)", better: "높을수록", hint: "분류마다 F1 점수를 재어 평균합니다. 분류 크기가 달라도 고르게 보려 할 때 씁니다. 0 ~ 1." },
+  rmse: { label: "평균 제곱근 오차 (RMSE)", better: "낮을수록", hint: "틀린 만큼을 제곱해 평균한 뒤 제곱근을 씁니다. 크게 틀린 줄을 더 무겁게 봅니다. 정답 열과 같은 단위입니다." },
+  mae: { label: "평균 절대 오차 (MAE)", better: "낮을수록", hint: "틀린 만큼의 평균입니다. 튀는 값에 덜 끌려가게 볼 때 씁니다. 정답 열과 같은 단위입니다." },
+  r2: { label: "결정 계수 (R²)", better: "높을수록", hint: "값이 변하는 정도를 얼마나 설명하는지입니다. 1 이하이고, 음수도 나옵니다." },
 }
 
 export const METRIC_ORDER: readonly string[] = Object.keys(METRIC_NAME_TABLE)
 
 // 엔진 학습 지표 일곱 밖의 이름 — 명판(AAS)이 적은 값을 상세 화면이 보일 때 쓴다. 비교 표(METRIC_ORDER)에는 들어가지 않는다.
 export const NAMEPLATE_METRIC_TABLE: Record<string, MetricName> = {
-  precision: { label: "정밀도", better: "높을수록", hint: "그 분류라고 답한 것 가운데 실제로 맞은 몫입니다. 0 ~ 1." },
-  recall: { label: "재현율", better: "높을수록", hint: "실제 그 분류인 것 가운데 놓치지 않고 찾아낸 몫입니다. 0 ~ 1." },
-  mape: { label: "평균 절대 백분율 오차", better: "낮을수록", hint: "실제 값에 견주어 몇 퍼센트 틀렸는지의 평균입니다." },
+  precision: { label: "정밀도 (Precision)", better: "높을수록", hint: "그 분류라고 답한 것 가운데 실제로 맞은 몫입니다. 0 ~ 1." },
+  recall: { label: "재현율 (Recall)", better: "높을수록", hint: "실제 그 분류인 것 가운데 놓치지 않고 찾아낸 몫입니다. 0 ~ 1." },
+  mape: { label: "평균 절대 백분율 오차 (MAPE)", better: "낮을수록", hint: "실제 값에 견주어 몇 퍼센트 틀렸는지의 평균입니다." },
 }
 
 // 0 ~ 1 눈금 지표인가. 화면이 비교 막대를 쓸지 정할 때 쓴다.
@@ -82,7 +82,7 @@ export const PROBLEM_NAMES: Record<string, string> = {
   regression: "회귀",
   clustering: "군집",
 }
-const SPLIT_METHOD_NAMES: Record<string, string> = { random: "무작위", time_based: "시간 순" }
+const SPLIT_METHOD_NAMES: Record<string, string> = { random: "무작위 (Random)", time_based: "시간 순 (Time-based)" }
 
 // 모르는 값은 영어를 내지 않고 이름 없음 글을 낸다.
 export const ALGORITHM_NAMES: Record<string, string> = {

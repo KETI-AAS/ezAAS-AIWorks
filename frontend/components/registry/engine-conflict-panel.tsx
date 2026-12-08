@@ -29,6 +29,7 @@ import {
 } from "@/lib/register/conflict-fix"
 import { AI_FRAMEWORK_OPTIONS } from "@/lib/register/inference-fields"
 import { readinessView } from "@/lib/register/readiness-view"
+import { prepareStartFailText } from "@/lib/register/reprepare"
 import { cn } from "@/lib/utils"
 
 // 모델 상세의 「엔진이 찾은 어긋남」 자리(0152). 엔진 판정(real)에 어긋남이 있을 때만 보인다 — 없고 고친 칸도 없으면 아무것도 그리지 않는다.
@@ -114,7 +115,7 @@ export function EngineConflictPanel({
     const s = await saveOverrides(versionId, body)
     if (!s.ok) {
       setPhase("failed")
-      return setMessage(`저장하지 못했습니다 — ${s.error.message} (${s.error.code})`)
+      return setMessage(`저장하지 못했습니다 — ${s.error.message}`)
     }
     setJustSaved({
       base: savedOverrides,
@@ -126,7 +127,9 @@ export function EngineConflictPanel({
     const p = await retryPrepare(versionId)
     if (!p.ok) {
       setPhase("failed")
-      return setMessage(`고친 값은 저장했지만 다시 준비를 시작하지 못했습니다 — ${p.error.message} (${p.error.code}). 「다시 준비만」 을 눌러 한 번 더 시도해 주세요.`)
+      const why = prepareStartFailText(p.error, "「다시 준비만」 을")
+      const again = why === p.error.message ? " 「다시 준비만」 을 눌러 한 번 더 시도해 주세요." : ""
+      return setMessage(`고친 값은 저장했지만 다시 준비를 시작하지 못했습니다 — ${why}${again}`)
     }
     const end = await waitPrepared(p.data.job_id)
     if (!alive.current) return
@@ -146,7 +149,7 @@ export function EngineConflictPanel({
     const p = await retryPrepare(versionId)
     if (!p.ok) {
       setPhase("failed")
-      return setMessage(`다시 준비를 시작하지 못했습니다 — ${p.error.message} (${p.error.code})`)
+      return setMessage(`다시 준비를 시작하지 못했습니다 — ${prepareStartFailText(p.error, "「다시 준비만」 을")}`)
     }
     const end = await waitPrepared(p.data.job_id)
     if (!alive.current) return
@@ -362,7 +365,7 @@ function Editor({ item, draft, disabled, onChange }: { item: FixItem; draft: Dra
       <div className="flex flex-col gap-2">
         <Input id={id} data-testid={id} aria-label={item.label} value={draft.value} disabled={disabled} onChange={(e) => onChange({ field: "output_target", value: e.target.value })} />
         {item.options.length > 1 && ( // 후보가 하나뿐이면 입력칸에 이미 채워져 있다
-          <div className="flex flex-wrap gap-2" role="group" aria-label="답의 열쇠에서 고르기">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="모델 출력 키에서 고르기">
             {item.options.map((o) => (
               <Chip key={o} active={draft.value === o} disabled={disabled} onClick={() => onChange({ field: "output_target", value: o })}>
                 {o}

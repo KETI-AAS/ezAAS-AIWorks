@@ -12,5 +12,5 @@ const PROBLEM_OF_TASK: Record<string, string> = {
 export function taskMismatchLine(task: string, problem: string): string | null {
   const expected = Object.hasOwn(PROBLEM_OF_TASK, task) ? PROBLEM_OF_TASK[task] : null
   if (!expected || !problem || expected === problem) return null
-  return `고른 태스크 ${taskWord(task)} · 추론 칸 문제 종류 ${problemWord(problem)} — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다`
+  return `고른 태스크 ${taskWord(task)} · 추론 칸 문제 유형 ${problemWord(problem)} — 서로 다릅니다. 홈 · 목록 배지는 태스크를 따릅니다`
 }

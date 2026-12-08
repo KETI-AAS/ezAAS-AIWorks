@@ -11,7 +11,7 @@ function problemWordOf(code: string): string {
 
 // 읽기 알림(등록 응답 dataset.notes) — 서비스 dataset.py · annotation.py 가 내는 낱말
 const NOTE_WORDS: Record<string, string> = {
-  dataset_problem_ambiguous: "문제 종류(분류 · 회귀)를 하나로 정하지 못했습니다",
+  dataset_problem_ambiguous: "문제 유형(분류 · 회귀)을 하나로 정하지 못했습니다",
   annotation_external: "첨부 표가 바깥 주소를 가리켜 읽지 않았습니다",
   annotation_path_invalid: "첨부 표의 경로가 올바르지 않습니다",
   annotation_file_missing: "AAS 에 적힌 첨부 표 파일을 찾지 못했습니다",
@@ -71,13 +71,13 @@ const CHECK_FIELD_WORDS: Record<string, string> = {
   ai_framework: "도구",
   framework_version: "도구 판",
   python_version: "파이썬 판",
-  modality: "입력 종류",
+  modality: "모달리티",
   input_names: "입력 칸 이름",
   input_order: "입력 순서",
   input_unit: "입력 단위",
   aidataset: "데이터셋",
-  problem_type: "문제 종류",
-  output_target: "출력 대상",
+  problem_type: "문제 유형",
+  output_target: "타깃 열",
   output_names: "출력 이름",
   output_dimensions: "출력 이름",
   output_result_names: "출력 설명",
@@ -90,7 +90,7 @@ const TASK_WORDS: Record<string, string> = {
   Classification: problemWordOf("classification"),
   Regression: problemWordOf("regression"),
   "Object Detection": "객체 탐지",
-  Segmentation: "영역 분할",
+  Segmentation: "세그멘테이션",
   "Anomaly Detection": "이상 탐지",
   Forecasting: "예측",
   OCR: "문자 인식(OCR)",
@@ -122,7 +122,7 @@ export const contractNoticeWord = (code: string): string => CONTRACT_WORDS[code]
 export const prepFailureWord = (code: string | null | undefined): string | null => (code ? PREP_WORDS[code] ?? null : null)
 
 // 학습 「자세한 기록」 표 · 이벤트 표 · 진행 기록 줄의 엔진 값 — 엔진 migrations/schema.sql 의 CHECK 목록과 ops/jobs/repository.py 의 까닭 낱말.
-// 학습 방법 · 문제 종류 · 지표 이름은 lib/training/korean-names 가 정본이라 여기 다시 적지 않는다.
+// 학습 방법 · 문제 유형 · 지표 이름은 lib/training/korean-names 가 정본이라 여기 다시 적지 않는다.
 export const JOB_STATUS_WORDS: Record<string, string> = {
   queued: "대기 중",
   starting: "시작하는 중",
@@ -164,7 +164,7 @@ const TRAIN_RECORD_WORDS: Record<string, Record<string, string>> = {
   found_by: { key_rule: "학습 저장 규칙", model_version: "모델 버전 기록", conflict: "기록이 서로 어긋남" },
   file_state: { present: "있음", purged: "삭제됨", absent: "파일 없음", unknown: "알 수 없음" },
   validation_verdict: { passed: "합격", below_threshold: "합격 임계값 미달", not_set: "합격 임계값 없음" },
-  split_method: { random: "무작위", time_based: "시간 순", group: "묶음별", manual: "직접 지정" },
+  split_method: { random: "무작위 (Random)", time_based: "시간 순 (Time-based)", group: "그룹 (Group)", manual: "직접 지정 (Manual)" },
   hyperparameters_source: { user: "사용자 입력", preset: "미리 정한 값", default: "기본값", aas: "AAS 값" },
 }
 /** 학습 기록 칸(key)의 엔진 값 → 한글 낱말. 모르는 칸 · 값은 받은 그대로. */

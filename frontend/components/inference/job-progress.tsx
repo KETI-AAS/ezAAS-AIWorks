@@ -121,8 +121,7 @@ export function JobProgress({ state, onCancel, onRetry }: Props) {
         <div className="flex items-start gap-2 text-sm" role="alert" data-testid="job-error">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
           <div>
-            <p className="font-medium">{job.error.message}</p>
-            <p className="font-mono text-xs text-muted-foreground">{job.error.code}</p>
+            <p className="font-medium" data-code={job.error.code}>{job.error.message}</p>
           </div>
         </div>
       ) : null}

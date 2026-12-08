@@ -61,7 +61,7 @@ test("탭 오가기: 줄 → JSON 글 · JSON 글 → 줄, 글을 읽을 수 없
 test("직접 입력은 필수 칸이 줄마다 다 차야 켜지고, 비어 있으면 남은 칸 수를 까닭으로 말한다(CSV · JSON 탭은 영향 없음)", () => {
   const empty = [{ 회전수: "", "공급 전류": "" }, { 회전수: "1", "공급 전류": " " }]
   expect(remainingRequired(inputs, empty)).toBe(3)
-  expect(gateOf({ ...base, rows: empty }).reason).toBe("입력 칸을 모두 채우면 추론할 수 있습니다 — 남은 칸 3")
+  expect(gateOf({ ...base, rows: empty }).reason).toBe("피처를 모두 채우면 추론할 수 있습니다 — 남은 칸 3")
   // 필수가 아닌 칸은 세지 않는다.
   const optional: InputField[] = [num("회전수"), { name: "비고", dtype: "string", required: false }]
   expect(remainingRequired(optional, [{ 회전수: "1", 비고: "" }])).toBe(0)

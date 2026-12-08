@@ -52,7 +52,7 @@ test("종이 엔진 잡 셋(올리기 검사 · 학습 · 추론)을 함께 보�
   await expect(inference).toContainText("3 / 10")
   await expect(train).toContainText("모델 학습 진행 중")
   await expect(train).toContainText("대기 약 2번째")
-  await expect(prep).toContainText("올리기 검사 진행 중")
+  await expect(prep).toContainText("업로드 검사 진행 중")
   await expect(inference).toHaveAttribute("href", "/models/reg-3/deploy?job=12")
   await expect(train).toHaveAttribute("href", "/training/runs/5")
   await expect(prep).toHaveAttribute("href", "/register/result/4")

@@ -17,7 +17,7 @@ describe("추론 준비 검사 잡 보이기", () => {
 
   it("그 밖의 failed 는 「실패」 · 빨강 그대로", () => {
     const v = prepJobView({ status: "failed", error: { code: "prep.boom", message: "터짐" } })
-    expect(v).toMatchObject({ word: "실패", tone: "err", needsReview: false, detail: "prep.boom: 터짐" })
+    expect(v).toMatchObject({ word: "실패", tone: "err", needsReview: false, detail: "터짐" })
     expect(prepJobView({ status: "failed" })).toMatchObject({ word: "실패", tone: "err", detail: null })
   })
 

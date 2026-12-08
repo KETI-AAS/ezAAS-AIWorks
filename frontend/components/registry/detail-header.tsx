@@ -419,7 +419,7 @@ function PairDetailHeader({
           </div>
 
           <div className="flex min-w-0 flex-col">
-            <span className="text-sm font-semibold text-primary">AI 짝</span>
+            <span className="text-sm font-semibold text-primary">AI 페어</span>
 
             <div className="mt-7 grid min-w-0 gap-5 xl:grid-cols-[240px_160px_275px] xl:items-center xl:justify-between xl:gap-x-5">
               <div className="min-w-0">

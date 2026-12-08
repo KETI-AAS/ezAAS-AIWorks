@@ -32,7 +32,7 @@ describe("사람이 볼 차례를 가르는 한 곳", () => {
     expect(statusOfItem(prep({ status: "succeeded", error: null }))).toBe("completed")
     expect(statusOfItem(prep({ status: "running", error: null }))).toBe("running")
     expect(statusOfItem(prep({ status: "weird" }))).toBeNull()
-    // 같은 코드라도 올리기 검사가 아닌 잡은 실패 그대로다.
+    // 같은 코드라도 업로드 검사가 아닌 잡은 실패 그대로다.
     expect(statusOfItem(prep({ kind: "train" }))).toBe("failed")
   })
 })
@@ -40,9 +40,9 @@ describe("사람이 볼 차례를 가르는 한 곳", () => {
 describe("알림 종 · 끝 알림", () => {
   test("종 항목은 needs_review 로 오르고 글은 「확인 필요」 다(실패가 아니다)", () => {
     const input = toEngineJobInput(prep({}), true, NOW)
-    expect(input).toMatchObject({ id: "prep-9", type: "prep", status: "needs_review", title: "올리기 검사 · 버전 10 · 작업 9" })
-    expect(describeJob({ type: "prep", status: "needs_review" })).toBe("올리기 검사 확인 필요")
-    expect(describeJob({ type: "prep", status: "failed" })).toBe("올리기 검사 실패")
+    expect(input).toMatchObject({ id: "prep-9", type: "prep", status: "needs_review", title: "업로드 검사 · 버전 10 · 작업 9" })
+    expect(describeJob({ type: "prep", status: "needs_review" })).toBe("업로드 검사 확인 필요")
+    expect(describeJob({ type: "prep", status: "failed" })).toBe("업로드 검사 실패")
   })
 
   test("다른 failed 는 그대로 failed 로 오른다", () => {
@@ -56,16 +56,16 @@ describe("알림 종 · 끝 알림", () => {
   })
 
   test("끝난 일로 센다: 칩 · 떠나기 경고에 들지 않는다", () => {
-    const jobs: BackgroundJob[] = [{ id: "prep-9", type: "prep", status: "needs_review", title: "올리기 검사 · 버전 10 · 작업 9", updatedAt: NOW }]
+    const jobs: BackgroundJob[] = [{ id: "prep-9", type: "prep", status: "needs_review", title: "업로드 검사 · 버전 10 · 작업 9", updatedAt: NOW }]
     expect(runningOf(jobs)).toEqual([])
     expect(chipSummary(jobs, NOW)).toBeNull()
     expect(leavePrompt(jobs)).toBeNull()
   })
 
   test("새로고침 복원(sessionStorage): needs_review 줄이 살아 돌아온다", () => {
-    const saved = JSON.stringify({ jobs: [{ id: "prep-9", type: "prep", status: "needs_review", title: "올리기 검사 · 버전 10 · 작업 9", updatedAt: NOW, href: "/register/result/10" }], unread: 1 })
+    const saved = JSON.stringify({ jobs: [{ id: "prep-9", type: "prep", status: "needs_review", title: "업로드 검사 · 버전 10 · 작업 9", updatedAt: NOW, href: "/register/result/10" }], unread: 1 })
     expect(parseSaved(saved)?.jobs).toEqual([
-      { id: "prep-9", type: "prep", status: "needs_review", title: "올리기 검사 · 버전 10 · 작업 9", updatedAt: NOW, href: "/register/result/10" },
+      { id: "prep-9", type: "prep", status: "needs_review", title: "업로드 검사 · 버전 10 · 작업 9", updatedAt: NOW, href: "/register/result/10" },
     ])
     // 모르는 상태 낱말은 여전히 버린다.
     expect(parseSaved(JSON.stringify({ jobs: [{ id: "x", type: "prep", status: "weird", title: "t", updatedAt: 1 }], unread: 0 }))?.jobs).toEqual([])
@@ -73,7 +73,7 @@ describe("알림 종 · 끝 알림", () => {
 })
 
 describe("결과 보기 가는 곳", () => {
-  test("올리기 검사는 어떻게 끝났든 그 버전의 등록 결과 주소로 간다(추론 화면이 아니다)", () => {
+  test("업로드 검사는 어떻게 끝났든 그 버전의 등록 결과 주소로 간다(추론 화면이 아니다)", () => {
     expect(toEngineJobInput(prep({}), true, NOW)?.href).toBe("/register/result/10")
     expect(toEngineJobInput(prep({ error: { code: "prep.boom" } }), true, NOW)?.href).toBe("/register/result/10")
     expect(toEngineJobInput(prep({ status: "succeeded", error: null }), true, NOW)?.href).toBe("/register/result/10")
@@ -82,11 +82,11 @@ describe("결과 보기 가는 곳", () => {
   test("버전 번호를 모르면 지금처럼 모델 목록이고 제목에 「버전」 이 없다", () => {
     const item = prep({ ai_model_version_id: null })
     expect(toEngineJobInput(item, true, NOW)?.href).toBe("/models")
-    expect(titleOfEngineJob(item)).toBe("올리기 검사 · 작업 9")
+    expect(titleOfEngineJob(item)).toBe("업로드 검사 · 작업 9")
   })
 
   test("제목은 「판」 이 아니라 「버전」 이다", () => {
-    expect(titleOfEngineJob(prep({ status: "running", error: null }))).toBe("올리기 검사 · 버전 10 · 작업 9")
+    expect(titleOfEngineJob(prep({ status: "running", error: null }))).toBe("업로드 검사 · 버전 10 · 작업 9")
   })
 })
 

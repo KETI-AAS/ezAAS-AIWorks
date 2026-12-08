@@ -194,7 +194,7 @@ test("실제 엔진: 고른 판의 계약으로 넣어 성공 · 미달 실패 �
   expect(badJob.error.code).toBe("training.below_threshold")
   // 실패 코드 글은 학습 잡 화면이 보인다(7 단계 띠는 까닭 글만)
   await page.goto(`/training/runs/${bad.jobId}`)
-  await expect(page.getByTestId("train-failure-code")).toHaveText("training.below_threshold", { timeout: 30_000 })
+  await expect(page.getByTestId("train-failure-message")).toHaveAttribute("data-code", "training.below_threshold", { timeout: 30_000 })
 
   // 6 학습할 수 없는 판: 꺼진 단추 + 엔진 까닭 낱말과 뜻
   const u = await pickModel(page, untrainable)

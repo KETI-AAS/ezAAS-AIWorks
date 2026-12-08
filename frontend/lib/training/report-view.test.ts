@@ -58,8 +58,8 @@ describe("학습 결과 칸 목록과 몸통 → 줄", () => {
     })
     const text = (g: ReportGroup, path: string) => rowsOf(r, g).rows.find((x) => x.path === path)?.text
     expect(text("run", "run.status")).toBe("완료")
-    expect(["split_method", "validation_metric", "hyperparameters_source"].map((k) => text("recipe", `recipe.${k}`))).toEqual(["시간 순", "분류별 균형 점수 평균", "미리 정한 값"])
-    expect(["provenance", "validation_verdict", "primary_metric_name"].map((k) => text("result", `result.${k}`))).toEqual(["실제 실행", "합격 임계값 미달", "평균 제곱근 오차"])
+    expect(["split_method", "validation_metric", "hyperparameters_source"].map((k) => text("recipe", `recipe.${k}`))).toEqual(["시간 순 (Time-based)", "매크로 F1 (Macro F1)", "미리 정한 값"])
+    expect(["provenance", "validation_verdict", "primary_metric_name"].map((k) => text("result", `result.${k}`))).toEqual(["실제 실행", "합격 임계값 미달", "평균 제곱근 오차 (RMSE)"])
     expect([text("model_file", "model_file.found_by"), text("model_file", "model_file.file_state"), text("container", "container.status")]).toEqual(["학습 저장 규칙", "있음", "끝남"])
     const ev = reportRows(r).find((g) => g.group === "events")
     if (ev?.kind !== "table") throw new Error("표가 아니다")
