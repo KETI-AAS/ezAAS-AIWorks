@@ -317,3 +317,36 @@ def test_model_detail_carries_training_lineage():
                      "ai_ready_dataset_id": 9, "dataset_name": "data", "trained_by": 43}
     assert scratch["base"] is None
     assert cv.model_body({**raw, "lineage": []}, 10_000)["lineage"] == []
+
+
+def _dataset_line(**kw):
+    return cv.datasets_body([_dataset(**kw)])["items"][0]
+
+
+def test_정답_열은_MetaData_한_층_아래_TargetVariable_도_읽는다():
+    assert _dataset_line(metadata={"AdditionalInformation": {"TargetVariable": "y_col"}})["target"] == "y_col"
+
+
+def test_정답_열은_등록_때_정한_열이_AAS_보다_먼저다():
+    labeled = {"_registry": {"annotation": {"target": {"column_name": "picked"}}}}
+    assert _dataset_line(labeled=labeled, metadata={"TargetVariable": "y_col"})["target"] == "picked"
+    assert _dataset_line(labeled=None, metadata={})["target"] is None
+
+
+def test_담당자는_여러_말_값을_ko_en_첫_값_순으로_읽고_이메일은_묶음_안에서_읽는다():
+    contact = {"NameOfContact": {"en": "Kim", "ko": "김담당"}, "Department": {"de": "Abteilung"}, "Company": {"de": "Firma", "en": "Firm"},
+               "RoleOfContactPerson": "role-code", "Email": {"EmailAddress": "a@example.com", "PublicKey": {}},
+               "Phone": {"TelephoneNumber": {"en": "000"}}, "NationalCode": {"en": " "}}
+    assert _dataset_line(contact_information=contact)["contact"] == {
+        "NameOfContact": "김담당", "Department": "Abteilung", "Company": "Firm", "RoleOfContactPerson": "role-code", "Email": "a@example.com"}
+
+
+def test_수집_조건은_묶음_안의_글까지_펴서_싣는다():
+    boundary = {"DataCollectors": {"Collector": {"CollectorName": "plc", "Location": ""}}, "SyntheticData": {"en": "no"}, "Count": 3, "Empty": {}}
+    body = cv.dataset_body({"dataset": _dataset(boundary_conditions=boundary), "versions": [], "pairs": [], "aas_json": None}, 10_000)
+    assert body["boundary"] == {"DataCollectors / Collector / CollectorName": "plc", "SyntheticData": "no"}
+
+
+def test_입력_열_이름은_columns_목록에서도_읽는다():
+    assert cv.feature_names({"columns": ["a", "", 3, "b"]}) == ["a", "b"]
+    assert cv.feature_names({}) == []

@@ -51,6 +51,21 @@ describe("등록된 데이터셋 상세", () => {
     expect(t["저장 위치 (Storage)"][0]).toBe("저장된 파일 없음")
   })
 
+  it("담당자 정보는 부서 · 담당자 · 이메일 · 역할이고 옛 열쇠 RoleOfContact 도 역할로 받는다", () => {
+    const facts = (contact: Record<string, string>) => sourceGroups(detail({ contact })).find((g) => g.title === "담당자 정보")?.facts.map((f) => [f.label, f.value])
+    expect(facts({ Department: "품질팀", NameOfContact: "김담당", Email: "a@example.com", RoleOfContactPerson: "role-code" })).toEqual(
+      [["부서", "품질팀"], ["담당자", "김담당"], ["이메일", "a@example.com"], ["역할 (Role)", "role-code"]])
+    expect(facts({ RoleOfContact: "old-role" })).toEqual([["역할 (Role)", "old-role"]])
+  })
+
+  it("데이터 종류는 올린 파일의 형식으로도 안다 — 둘 다 모르면 모름", () => {
+    const line = (over: Record<string, unknown>) => toDataset(parseDataset({ ...datasetItem({ file_format: null }), ...over })!)
+    expect([line({ file_type: "csv" }).dataType, line({ file_type: "csv" }).dataTypeUnknown]).toEqual(["정형 데이터", undefined])
+    expect(line({ file_type: "png", file_format: "csv" }).dataType).toBe("이미지")
+    expect(line({ file_type: "zip", file_format: "png" }).dataType).toBe("이미지")
+    expect(line({}).dataTypeUnknown).toBe(true)
+  })
+
   it("출처는 올린 기록 · AAS 출처 · 담당자 · 수집 조건(글 값만)이고, 개요에 나눔 · 내려받기 칸이 없다", () => {
     const groups = sourceGroups(detail())
     expect(groups.map((g) => g.title)).toEqual(["올린 기록", "AAS 에 적힌 출처", "담당자 정보", "수집 조건"])
