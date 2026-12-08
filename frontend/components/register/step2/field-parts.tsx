@@ -228,8 +228,8 @@ export function AssetFileField({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{file?.name || "파일을 선택해 주세요"}</span>
           {file && (
-            <span className="block text-xs text-muted-foreground" data-testid={`${testId}-state`}>
-              {formatBytes(file.size)} · <span className={cn("font-medium", look === "ok" && "text-success", look === "error" && "text-destructive")}>{word}</span>
+            <span className={cn("block text-xs", look === "checking" ? "text-muted-foreground" : "text-foreground")} data-testid={`${testId}-state`}>
+              {formatBytes(file.size)} · <span className="font-medium">{word}</span>
             </span>
           )}
         </span>
