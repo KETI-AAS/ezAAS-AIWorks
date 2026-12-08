@@ -33,9 +33,9 @@ def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def _member(zf: zipfile.ZipFile, name: str):
+def _member(zf: zipfile.ZipFile, name: str, limit: int | None = None):
     info = zf.getinfo(name)
-    if info.file_size > MAX_XML_BYTES:
+    if info.file_size > (MAX_XML_BYTES if limit is None else limit):
         raise TooBig
     return zf.open(info)
 
@@ -94,10 +94,10 @@ def _cell(c, dates: set[int]) -> tuple[str, str] | None:
     return ("text", value)
 
 
-def _rows(zf: zipfile.ZipFile, path: str, dates: set[int]) -> Iterator[dict[int, tuple[str, str]]]:
+def _rows(zf: zipfile.ZipFile, path: str, dates: set[int], limit: int | None = None) -> Iterator[dict[int, tuple[str, str]]]:
     """값이 하나라도 있는 줄을 {열 번호: (종류, 글)} 로."""
     data = None
-    with _member(zf, path) as f:
+    with _member(zf, path, limit) as f:
         for event, el in iterparse(f, events=("start", "end")):
             name = _local(el.tag)
             if event == "start":
@@ -117,11 +117,11 @@ def _rows(zf: zipfile.ZipFile, path: str, dates: set[int]) -> Iterator[dict[int,
                 yield found
 
 
-def _shared(zf: zipfile.ZipFile, wanted: set[int], check: Callable[[], None]) -> dict[int, str]:
+def _shared(zf: zipfile.ZipFile, wanted: set[int], check: Callable[[], None], limit: int | None = None) -> dict[int, str]:
     if not wanted or "xl/sharedStrings.xml" not in zf.namelist():
         return {}
     out, index, root, last = {}, 0, None, max(wanted)
-    with _member(zf, "xl/sharedStrings.xml") as f:
+    with _member(zf, "xl/sharedStrings.xml", limit) as f:
         for event, el in iterparse(f, events=("start", "end")):
             if root is None:
                 root = el
@@ -169,3 +169,52 @@ def read_first_sheet(path: str, sheet: Sheet, check: Callable[[], None], *, max_
             if count % 1000 == 0:
                 check()
         sheet.rows = count
+
+
+# ---- 시트마다 줄을 열 자리대로(0258 주석 파일) — 작은 표만. 열 자리를 지키므로 빈 칸은 "" 로 남는다 ----
+
+def _sheet_paths(zf: zipfile.ZipFile, limit: int) -> list[str]:
+    """통합 문서의 시트 경로를 문서 차례대로."""
+    book = fromstring(_member(zf, "xl/workbook.xml", limit).read())
+    rels = fromstring(_member(zf, "xl/_rels/workbook.xml.rels", limit).read())
+    targets = {e.attrib.get("Id"): e.attrib.get("Target", "") for e in rels}
+    out = []
+    for sheet in (e for e in book.iter() if _local(e.tag) == "sheet"):
+        rid = next((v for k, v in sheet.attrib.items() if _local(k) == "id"), None)
+        target = targets.get(rid)
+        if target:
+            out.append(target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join("xl", target)))
+    return out
+
+
+def is_xlsx(source) -> bool:
+    """zip 이고 xl/workbook.xml 이 있으면 xlsx. 이름 · 형식 표시는 보지 않는다."""
+    try:
+        with zipfile.ZipFile(source) as zf:
+            return "xl/workbook.xml" in zf.namelist()
+    except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError):
+        return False
+
+
+def read_sheet_rows(source, *, max_rows: int, max_xml_bytes: int, max_columns: int) -> list[list[list[str]]]:
+    """시트마다 값이 있는 줄들 — 줄은 A 열부터 마지막 값 열까지(앞 max_columns 열만)의 글 목록(빈 칸은 ""). 날짜 표시 없이 칸의 글 그대로.
+    한 시트의 줄이 max_rows 를 넘거나 풀린 XML 하나가 max_xml_bytes 를 넘으면 TooBig. source 는 경로 또는 파일 꼴."""
+    with zipfile.ZipFile(source) as zf:
+        names = set(zf.namelist())
+        sheets: list[list[dict[int, tuple[str, str]]]] = []
+        for path in _sheet_paths(zf, max_xml_bytes):
+            if path not in names:
+                continue
+            rows = []
+            for row in _rows(zf, path, set(), max_xml_bytes):
+                row = {i: c for i, c in row.items() if i < max_columns}
+                if not row:
+                    continue
+                rows.append(row)
+                if len(rows) > max_rows:
+                    raise TooBig
+            sheets.append(rows)
+        wanted = {int(v) for rows in sheets for r in rows for kind, v in r.values() if kind == "s"}
+        strings = _shared(zf, wanted, lambda: None, max_xml_bytes)
+        return [[[(strings.get(int(r[i][1]), "") if r[i][0] == "s" else r[i][1]) if i in r else "" for i in range(max(r) + 1)]
+                 for r in rows] for rows in sheets]

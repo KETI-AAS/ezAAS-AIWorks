@@ -87,6 +87,10 @@ class Spy:
         with open(path, "rb") as f:
             self.blobs[key] = f.read()
 
+    def put_bytes(self, key, data, content_type):
+        self.uploads[key] = content_type
+        self.blobs[key] = data
+
     def download(self, key, dest_path):
         self.downloads += 1
         if key not in self.blobs:
@@ -232,11 +236,11 @@ def test_길이_없이_흘리다_상한을_넘으면_413이고_임시_파일이_
     assert spy.untouched()
 
 
-def _aasx_with_dataset(tmp_path, csv_text, file_value="/aasx/suppl/a.csv"):
+def _aasx_with_dataset(tmp_path, csv_text, file_value="/aasx/suppl/a.csv", member="aasx/suppl/a.csv", content_type="text/csv"):
     base = _make_aasx(tmp_path, dataset=False)
     with zipfile.ZipFile(base) as z:
         env = json.loads(z.read("aasx/data.json"))
-    file_el = t.File(id_short="AnnotationFile", content_type="text/csv", value=file_value)
+    file_el = t.File(id_short="AnnotationFile", content_type=content_type, value=file_value)
     classification = t.SubmodelElementCollection(id_short="Classification", value=[file_el])
     labeled = t.SubmodelElementCollection(id_short="Labeled", value=[classification])
     ds = t.Submodel(id="urn:test:sm:ds", id_short="AIDataset",
@@ -248,7 +252,7 @@ def _aasx_with_dataset(tmp_path, csv_text, file_value="/aasx/suppl/a.csv"):
             if info.filename != "aasx/data.json":
                 dst.writestr(info.filename, src.read(info.filename))
         dst.writestr("aasx/data.json", json.dumps(env))
-        dst.writestr("aasx/suppl/a.csv", csv_text)
+        dst.writestr(member, csv_text)
     return str(out)
 
 
@@ -283,6 +287,49 @@ def test_새_꼴_annotation_이_이름_표와_확률_행째_labeled_registry_에
     old = Spy(_aasx_with_dataset(tmp_path, "column_name,role,data_type\nx,X,float\ny,Y,int\n"))
     build(old).post("/model-registrations", content=b"z", headers=HEADERS)
     assert "probabilities" not in old.rows[0]["dataset"].labeled["_registry"]["annotation"]
+
+
+def test_엑셀_주석_파일이_읽히고_따로_저장되며_알림_칸에_받기_자리가_실린다(api, tmp_path):
+    # 0258: AAS 형식 표시가 text/plain 으로 틀린 xlsx — 내용으로 가려 읽는다. 합성 통합 문서(지어낸 열 이름)만 쓴다
+    import hashlib
+
+    from tests.test_annotation import ROWS, make_xlsx
+
+    build, _ = api
+    data = make_xlsx([ROWS])
+    spy = Spy(_aasx_with_dataset(tmp_path, data, "/aasx/files/tmp-ann.xlsx", "aasx/files/tmp-ann.xlsx", "text/plain"))
+    r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS)
+    assert r.status_code == 201 and r.json()["dataset"]["notes"] == []
+    ann = spy.rows[0]["dataset"].labeled["_registry"]["annotation"]
+    digest = hashlib.sha256(data).hexdigest()
+    assert {k: ann[k] for k in ("file", "name", "format", "size_bytes", "sha256")} == {
+        "file": "/aasx/files/tmp-ann.xlsx", "name": "tmp-ann.xlsx", "format": "xlsx", "size_bytes": len(data), "sha256": digest}
+    assert ann["target"]["column_name"] == "flatness"
+    assert [i["column_name"] for i in ann["inputs"]] == ["coil_temp", "spindle_load"]
+    assert spy.blobs[f"sha256/{digest}"] == data
+    assert spy.uploads[f"sha256/{digest}"].startswith("application/vnd.openxmlformats")
+    # 읽지 못한 파일도 담겨 있으면 받기 자리는 남는다(내려받아 사람이 볼 수 있게)
+    spy = Spy(_aasx_with_dataset(tmp_path, b"PK\x03\x04 broken", "/aasx/files/b.xlsx", "aasx/files/b.xlsx"))
+    r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS)
+    ann = spy.rows[0]["dataset"].labeled["_registry"]["annotation"]
+    assert (ann["issue"], ann["format"], ann["name"]) == ("annotation_format_unsupported", None, "b.xlsx")
+    assert f"sha256/{ann['sha256']}" in spy.blobs
+    # AASX 에 파일이 없으면(경로만) 받기 자리도 저장도 없다
+    spy = Spy(_aasx_with_dataset(tmp_path, "x", "/aasx/files/none.xlsx", "aasx/files/other.bin"))
+    r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS)
+    ann = spy.rows[0]["dataset"].labeled["_registry"]["annotation"]
+    assert ann == {"file": "/aasx/files/none.xlsx", "issue": "annotation_file_missing"}
+
+
+def test_올리기_검사는_주석_파일을_따로_저장하지_않는다(api, tmp_path):
+    from tests.test_annotation import ROWS, make_xlsx
+
+    build, _ = api
+    path = _aasx_with_dataset(tmp_path, make_xlsx([ROWS]), "/aasx/files/a.xlsx", "aasx/files/a.xlsx")
+    spy = Spy()
+    assert _upload(build(spy), path).status_code == 201
+    with open(path, "rb") as f:
+        assert list(spy.blobs.values()) == [f.read()]  # 올린 AASX 하나뿐
 
 
 def _upload(client, path, **extra):
