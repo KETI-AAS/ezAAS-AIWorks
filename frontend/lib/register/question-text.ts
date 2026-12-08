@@ -334,3 +334,48 @@ export function answerLine(id: QuestionId, v: AnswerValues, list: readonly Field
 
 /** 칸이 채워진 상태의 낱말(카드 0253). 「파일 확인됨」 은 고른 파일의 화면 점검이다 — 올리기 판정 「확인됨」 과 다르다. */
 export const FILL_WORDS = { checked: "파일 확인됨", picked: "선택됨", checking: "확인 중", error: "오류", typed: "입력됨" } as const
+
+/** 칸마다 이름(0250 「찬 것 · 남은 것」 줄) — 칸을 짚는 모든 칸이 한 줄씩 있다(FIELD_TEXT 는 글 칸만이라 따로). */
+export const FIELD_LABEL: Record<FieldId, string> = {
+  aasConfirm: "AAS 확인",
+  modality: FIELD_NAME.modality,
+  outputTarget: FIELD_NAME.target,
+  outputNames: FIELD_NAME.outputNames,
+  problem: FIELD_NAME.problem,
+  classValues: FIELD_NAME.classValues,
+  file: FIELD_NAME.modelFile,
+  assetType: FIELD_NAME.assetType,
+  bundleZip: "묶음 (zip)",
+  weights: FIELD_NAME.modelFile,
+  entry: NOTE_TEXT.entryLabel,
+  requirements: NOTE_TEXT.requirementsLabel,
+  refInput: FIELD_NAME.refInput,
+  refAnswer: FIELD_NAME.refAnswer,
+  pyVer: FIELD_NAME.python,
+  title: FIELD_NAME.title,
+  task: FIELD_NAME.task,
+  license: FIELD_NAME.visibility,
+  summary: FIELD_NAME.summary,
+  keywords: FIELD_NAME.keywords,
+  dsFile: FIELD_NAME.datasetFile,
+  dsCategory: FIELD_NAME.datasetCategory,
+  dsDetailType: FIELD_NAME.datasetDetailType,
+  dsFileRead: NOTE_TEXT.datasetRead,
+  dsTitle: FIELD_NAME.datasetName,
+  dsSummary: FIELD_NAME.summary,
+  dsKeywords: FIELD_NAME.keywords,
+}
+
+/** 접힘 줄의 칸 이름: 모델 패키지면 M1 의 칸은 파일이 아니라 올리기 방법을 고르는 칸이다(파일은 묶음 · 모델 파일 칸이 따로 센다). */
+export const tallyLabel = (id: FieldId, packaged: boolean): string => (id === "file" && packaged ? QUESTION_NAME.M1 : FIELD_LABEL[id])
+
+/** 2 단계 위 띠 아래 접힘 줄(0250). */
+export const TALLY_TEXT = {
+  head: (filled: number, total: number) => `필수 칸 ${total}개 중 ${filled}개 찼습니다`,
+  left: (n: number) => (n === 0 ? "남은 칸 없음" : `남은 칸 ${n}개`),
+  skipped: (n: number) => `비워 둔 선택 칸 ${n}개`,
+  filled: "찼음",
+  missing: "남음",
+  skippedWord: "비워 둠",
+  help: "지금 고른 올리기 방법에서 묻는 칸만 셉니다.",
+} as const

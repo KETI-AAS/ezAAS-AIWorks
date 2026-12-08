@@ -61,7 +61,7 @@ export function AasViewer({
       </div>
 
       {/* Tree */}
-      <Card className="p-4 md:p-5">
+      <Card className="p-4 md:p-5" data-testid="aas-tree">
         <div className="mb-3 flex items-center gap-2 text-sm font-medium text-muted-foreground">
           <Network className="size-4 text-primary" />
           AAS 계층

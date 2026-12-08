@@ -13,7 +13,8 @@ import { keywordsGap, summaryGap } from "@/lib/register/model-card"
 import { datasetNameGap } from "@/lib/register/prefill"
 import { REQUEST_SLOTS, type RequestSlot, type SlotValues } from "@/lib/register/request-slots"
 import type { QuestionId, Ready } from "@/lib/register/question-flow"
-import { QUESTIONS } from "@/lib/register/question-flow"
+import { inferenceFieldOk, QUESTIONS } from "@/lib/register/question-flow"
+import type { InferenceCheck, InferenceGapField } from "@/lib/aas/ai-submodel"
 
 /** 칸 이름표. 시험이 칸을 짚는 data-reg-field 값이 있는 칸은 그 값을 그대로 쓴다. */
 export type FieldId =
@@ -136,6 +137,40 @@ export const fieldsReady = (question: QuestionId, v: FieldValues, list: readonly
 
 /** 물음마다 채움(question-flow 의 Ready). */
 export const readyOf = (v: FieldValues, list: readonly FieldDef[] = FIELDS): Ready => Object.fromEntries(QUESTIONS.map((q) => [q.id, fieldsReady(q.id, v, list)])) as Ready
+
+/** 칸 하나의 상태(0250 — 2 단계 「찬 것 · 남은 것」 줄): 찼다 · 남았다 · 비워 둬도 되는 선택 칸을 비웠다. */
+export type FieldState = "filled" | "missing" | "skipped"
+
+/**
+ * 「찬 것 · 남은 것」 에 드는 칸: 지금 길의 물음(activeFor)에 있고 · 켜졌고 · 묻는 칸(derived 아님)이며 ·
+ * 찼는지 판정이 있는 칸(글 · 고르기 칸, 또는 filledBy 가 있는 파일 · 추론 칸)이다. 판정이 없는 칸(AAS 확인 · 자산 유형 · 카테고리 · 고른 파일 · requirements)은 세지 않는다.
+ */
+export const countedFields = (questions: readonly QuestionId[], list: readonly FieldDef[] = FIELDS): FieldDef[] =>
+  list.filter((f) => f.enabled && !f.derived && questions.includes(f.question) && (f.kind !== "custom" || !!f.filledBy))
+
+/**
+ * 칸마다 상태. 판정은 다음으로 가는 판정(fieldOk)과 같다 — 다만 비어 있어도 통과하는 칸(비필수 글 칸 · 실행 코드가 필요 없을 때의 실행 코드 ·
+ * 고르지 않은 기준 답)은 「찬 것」 으로 세지 않고 skipped 로 둔다. given 은 그런 파일 칸에 사람이 실제로 무엇을 넣었나.
+ */
+export function fieldStatesOf(
+  v: FieldValues & { given: Readonly<Partial<Record<FilledBy, boolean>>>; inference: InferenceCheck },
+  questions: readonly QuestionId[],
+  list: readonly FieldDef[] = FIELDS,
+): { field: FieldDef; state: FieldState }[] {
+  return countedFields(questions, list).map((f) => {
+    // 추론 칸은 한 물음에 둘씩 있어 물음 판정(filledBy)을 함께 쓰면 칸마다 틀린다 — 칸 하나씩 inferenceFieldOk(칸의 확인 표시와 같은 판정)로 본다.
+    // 회귀면 라벨 칸은 꺼져 있다(쓰지 않음 · 「비워 둠」).
+    if (f.kind === "custom" && f.custom === "inference") {
+      const id = f.id as InferenceGapField
+      if (id === "classValues" && v.inference.problem === "regression") return { field: f, state: "skipped" as const }
+      return { field: f, state: inferenceFieldOk(id, v.inference) ? ("filled" as const) : ("missing" as const) }
+    }
+    const ok = fieldOk(f, v)
+    const empty = f.kind === "custom" ? (f.filledBy !== undefined && v.given[f.filledBy] === false) : !valueOf(f, v).trim()
+    const state: FieldState = !ok ? "missing" : empty ? "skipped" : "filled"
+    return { field: f, state }
+  })
+}
 
 /** 켜진 칸의 이름표 — 등록 문(registerGate)이 개요 · 키워드 상한을 볼지 정한다. 끈 칸은 문도 보지 않는다. */
 export const enabledFieldIds = (list: readonly FieldDef[] = FIELDS): ReadonlySet<FieldId> => new Set(list.filter((f) => f.enabled).map((f) => f.id))

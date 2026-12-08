@@ -1,10 +1,11 @@
 "use client"
 
-// 2 단계 몸통: 머리 · 위 띠 · 답한 물음 줄들 · 지금 열린 물음 하나. 값은 register-workflow 가 들고, 여기는 순서대로 그리기만 한다(카드 0224).
+// 2 단계 몸통: 머리 · 위 띠 · 칸 단위 접힘 줄(0250) · 답한 물음 줄들 · 지금 열린 물음 하나. 값은 register-workflow 가 들고, 여기는 순서대로 그리기만 한다(카드 0224).
 // 물음의 순서 · 이동 규칙은 lib/register/question-flow.ts 한 곳, 물음 안의 칸은 lib/register/step2-fields.ts 한 곳, 글은 lib/register/question-text.ts 한 곳.
 import { Sparkles } from "lucide-react"
 
 import { AnsweredRow } from "@/components/register/step2/answered-row"
+import { FieldTally, type FieldTallyRow } from "@/components/register/step2/field-tally"
 import { QuestionBand } from "@/components/register/step2/question-band"
 import type { QuestionNav } from "@/components/register/step2/question-shell"
 import type { AasSummary, InferenceView } from "@/components/register/step2/custom-aas"
@@ -55,6 +56,8 @@ export type Step2BodyProps = {
   reviewReady: boolean
   /** 선택 물음을 넘길 때 그 값을 비운다. */
   onSkipped: (id: QuestionId) => void
+  /** 칸 단위 찬 것 · 남은 것(0250) — 위 띠 아래 접힘 줄. */
+  tally: readonly FieldTallyRow[]
 }
 
 type Shown = Exclude<QuestionId, "D3">
@@ -96,6 +99,7 @@ export function Step2Body(p: Step2BodyProps) {
       </div>
 
       <QuestionBand current={current} list={questions} onOpen={go} />
+      <FieldTally rows={p.tally} packaged={p.state.packaged} />
 
       <div className="flex flex-col gap-2">
         {answeredBefore(current, questions).map((id) => (

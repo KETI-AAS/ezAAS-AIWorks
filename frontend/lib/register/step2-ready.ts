@@ -1,7 +1,7 @@
 // 등록 2 단계 물음마다 「채워졌나」(다음으로 갈 수 있나). React 없음(카드 0225). 식은 C1 에서 register-workflow 에서 그대로 꺼내 시험으로 고정했고, C2 에서 칸 목록이 판정한다.
 import type { DatasetForm, ModelForm } from "@/components/register/step2/form-options"
 import type { Ready } from "@/lib/register/question-flow"
-import { FIELDS, readyOf, type FieldDef } from "@/lib/register/step2-fields"
+import { FIELDS, readyOf, type FieldDef, type FieldValues } from "@/lib/register/step2-fields"
 
 export type BundleSteps = { zipFile: boolean; weightsFile: boolean; entryFile: boolean; refInputFile: boolean; refAnswerFile: boolean }
 
@@ -22,9 +22,14 @@ export type ReadyValues = {
 
 /** 물음마다 채워졌나. 판정은 칸 목록(step2-fields)이 한다 — 여기는 화면이 계산한 값을 목록의 말로 옮길 뿐이다. */
 export function step2Ready(v: ReadyValues, list: readonly FieldDef[] = FIELDS): Ready {
-  return readyOf({
+  return readyOf(fieldValuesOf(v), list)
+}
+
+/** 화면이 계산한 값을 칸 목록의 말(FieldValues)로 — 물음 판정(step2Ready)과 칸 판정(fieldStatesOf · 0250)이 같은 것을 쓴다. */
+export function fieldValuesOf(v: ReadyValues): FieldValues {
+  return {
     model: v.model,
     dataset: v.dataset,
     filled: { inferA2: v.inference.A2, inferA3: v.inference.A3, inferA4: v.inference.A4, modelArtifact: v.modelArtifactReady, ...v.bundle, datasetFile: v.datasetFileOk, pythonVersion: v.pythonVersionOk },
-  }, list)
+  }
 }
