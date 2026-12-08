@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 
-import { predict, predictFile } from "@/lib/de/client"
+import { getModelVersion, predict, predictFile, wakeModel } from "@/lib/de/client"
 import { createSmallRuns, type SmallRun, type SmallRuns } from "@/lib/inference/small-run"
 
 // 작은 추론 보내기 · 다시 보내기를 공급자가 쥔다. 추론 화면은 시작하고 구독해 결과를 받아 볼 뿐이라,
@@ -19,6 +19,8 @@ export function useSmallRuns(handlers: {
   const [runs] = useState<SmallRuns>(() =>
     createSmallRuns({
       send: { predict, predictFile },
+      // 줄 입력은 판 상태를 읽고, 꺼져 있으면 깨운 뒤 켜지면 보낸다(registry 0271 — 깨우기 503 을 콘솔에 남기지 않으려고).
+      serving: { read: getModelVersion, wake: wakeModel },
       now: Date.now,
       setTimer: (fn, ms) => setTimeout(fn, ms),
       clearTimer: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
