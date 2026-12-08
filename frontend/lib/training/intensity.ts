@@ -1,4 +1,4 @@
-// 반복 횟수 · 나무 개수 칸의 이름과, 세부 설정에서 기본값과 다르게 적은 칸 세기. 순수 모듈.
+// 반복 횟수 · 나무 개수 칸의 이름과, 세부 설정에서 처음 값과 다르게 적은 칸 세기. 순수 모듈.
 import { toNumber, type ParamField } from "./params"
 import type { TrainForm } from "./request-body"
 
@@ -16,16 +16,19 @@ export function countUnit(algorithm: string): string {
   return algorithm === "catboost" ? "회" : "개"
 }
 
-function sameAsDefault(f: ParamField, text: string | undefined): boolean {
+// 처음 값 = 모델 AAS 학습 설정에서 왔으면 그 값, 아니면 엔진 기본값.
+function sameAsInitial(f: ParamField, text: string | undefined, form: TrainForm): boolean {
   if (text === undefined) return true
-  if (f.kind === "choice") return text === f.defaultText
+  const origin = form.paramOrigins?.[f.name]
+  const first = origin?.source === "aas" ? origin.aasText : f.defaultText
+  if (f.kind === "choice") return text === first
   const n = toNumber(text)
-  const d = toNumber(f.defaultText)
+  const d = toNumber(first)
   return n !== null && d !== null && n === d
 }
 
-// 횟수 칸을 뺀 설정 가운데 엔진 기본값과 다르게 적힌 칸 수. 요약 글이 세부 설정을 바꿨는지 말할 때 쓴다.
+// 횟수 칸을 뺀 설정 가운데 처음 값과 다르게 적힌 칸 수. 요약 글이 세부 설정을 바꿨는지 말할 때 쓴다.
 export function changedOthers(form: TrainForm, params: ParamField[], algorithm: string): number {
   const count = countParam(algorithm)
-  return params.filter((f) => f.name !== count && !sameAsDefault(f, form.params[f.name])).length
+  return params.filter((f) => f.name !== count && !sameAsInitial(f, form.params[f.name], form)).length
 }

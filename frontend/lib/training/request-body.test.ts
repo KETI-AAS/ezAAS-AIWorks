@@ -135,3 +135,20 @@ it("설정 칸 오류 글은 화면 이름(한국어 + 괄호 안 영어)으로 
   expect(e?.message.startsWith("반복 횟수 (Iterations): ")).toBe(true)
   expect(e?.message).not.toContain("iterations")
 })
+
+it("모델 AAS 에서 온 칸은 기본값과 같아도 싣고 출처 aas, 하나라도 고치면 user, AAS 칸이 없으면 출처를 안 보낸다", () => {
+  const from = "AIModelNameplate / AITypeSpecificInformation / Hyperparameter / Hyperparameter"
+  const origins = { iterations: { source: "aas" as const, aasText: "500", from }, learning_rate: { source: "aas" as const, aasText: "0.2", from } }
+  const asIs = buildTrainRunBody({ ...FORM, params: { iterations: "500", learning_rate: "0.2" }, paramOrigins: origins }, LOCKED, METRICS)
+  expect(asIs.ok && asIs.body.hyperparameters).toEqual({ iterations: 500, learning_rate: 0.2 })
+  expect(asIs.ok && asIs.body.hyperparameters_source).toBe("aas")
+  const edited = buildTrainRunBody({ ...FORM, params: { iterations: "800", learning_rate: "0.2" }, paramOrigins: origins }, LOCKED, METRICS)
+  expect(edited.ok && edited.body.hyperparameters).toEqual({ iterations: 800, learning_rate: 0.2 })
+  expect(edited.ok && edited.body.hyperparameters_source).toBe("user")
+  const plain = buildTrainRunBody({ ...FORM, params: { iterations: "500", learning_rate: "0.1" } }, LOCKED, METRICS)
+  expect(plain.ok && "hyperparameters_source" in plain.body).toBe(false)
+  // AAS 에서 온 칸이 없으면 예전 본문 그대로(엔진이 user 로 적는다)
+  const typed = buildTrainRunBody({ ...FORM, params: { iterations: "700", learning_rate: "0.1" } }, LOCKED, METRICS)
+  expect(typed.ok && typed.body.hyperparameters).toEqual({ iterations: 700 })
+  expect(typed.ok && "hyperparameters_source" in typed.body).toBe(false)
+})

@@ -416,6 +416,8 @@ export type TrainRunBody = {
   ai_ready_dataset_id: number
   algorithm: string
   hyperparameters: Record<string, number | string>
+  // 적은 값의 출처(엔진 레시피 hyperparameters_source). aas = 모델 AAS 학습 설정 그대로 · user = 사람이 고침. 실을 값이 없으면 안 보낸다.
+  hyperparameters_source?: "aas" | "user"
   target_name: string
   problem_type: string
   split: {

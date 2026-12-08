@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { useAasHyperparameters } from "@/hooks/use-aas-hyperparameters"
 import { useTrainContract } from "@/hooks/use-train-contract"
 import { useTrainLists } from "@/hooks/use-train-lists"
 import { useTrainPreselect } from "@/hooks/use-train-preselect"
@@ -71,6 +72,10 @@ export function TrainWorkbench({
     [contract, versionId],
   )
   const { errors, busy, message, jobId, submit, reset } = useTrainSubmit(form, list, locked)
+  // 설정 칸 처음 값은 그 판 AAS 의 학습 설정에서(없으면 엔진 기본값). 다른 판의 답은 쓰지 않는다.
+  const aasState = useAasHyperparameters(versionId)
+  const aasReady = aasState.kind === "done" && aasState.versionId === versionId
+  const aas = aasReady ? aasState.value : null
 
   // 주소가 모델 버전을 가리키면(0168) 그 판의 학습 계약을 보고 학습할 수 있을 때만 한 번 고른다. 사람이 먼저 골랐으면 건드리지 않는다.
   const pre = useTrainPreselect(preselect, models.rows)
@@ -81,10 +86,11 @@ export function TrainWorkbench({
     setForm((f) => (f.composition ? f : { ...f, composition: pre.composition!, dataset: "" }))
   }, [pre.composition])
 
-  // 알고리즘 목록과 계약이 다 오면(짝을 바꾸면 다시) 계약 값으로 설정 칸을 채운다. 다른 칸은 앞 값을 둔다.
+  // 알고리즘 목록 · 계약 · AAS 학습 설정이 다 오면(짝을 바꾸면 다시) 설정 칸을 채운다. 다른 칸은 앞 값을 둔다.
+  // AAS 답을 기다렸다 한 번에 채운다 — 엔진 기본값으로 먼저 채우고 덮으면 그 사이 사람이 적은 값이 지워진다.
   useEffect(() => {
-    if (algos.kind === "ok" && locked) setForm((f) => formFromContract(locked, algos.list, f))
-  }, [algos, locked])
+    if (algos.kind === "ok" && locked && aasReady) setForm((f) => formFromContract(locked, algos.list, f, aas))
+  }, [algos, locked, aasReady, aas])
 
   // 학습을 시작해도 6단계에 머문다. 잡이 끝나면(성공 · 실패 · 취소) 진행 칸이 알려 주고 결과 확인 단계로 간다.
   // 7단계에서 6단계로 돌아와도 같은 잡으로 다시 7단계로 튀지 않게, 이미 알린 잡 번호를 기억한다.
