@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test"
 
-import { answerA1, answerInference, expectOpen, fillStep2, mockDatasetUpload, nextButton, prevButton, reopen } from "./helpers/register-step2"
+import { answerA1, answerInference, answerPython, expectOpen, fillStep2, mockDatasetUpload, nextButton, prevButton, reopen } from "./helpers/register-step2"
 
 // 카드 0224: 등록 2 단계 다시 그리기 — AAS → 모델 → 데이터셋 세 묶음을 한 번에 한 물음씩 묻는다.
 // 모두 (가짜 응답)이다: 허브 목록 · 구조를 page.route 가 흉내 낸다. 못 보는 것: 서비스 · 엔진 판정, 데이터셋 파일 올리기의 서비스 쪽(0221 시험이 본다).
@@ -93,15 +93,16 @@ test("(가짜 응답) 고치기: 답한 줄의 「고치기」 가 그 물음을
   await expectOpen(page, "A4")
 })
 
-test("(가짜 응답) 파이썬 판은 선택 물음이라 「넘기기」 로 지나가고, 넘기면 3 단계 요약에 「고르지 않음」 이 된다", async ({ page }) => {
+test("(가짜 응답) 파이썬 판은 넘길 수 없다 — 고르기 전에는 다음이 꺼져 있고, 고르면 다음 물음으로 간다(0256)", async ({ page }) => {
   await toStep2(page)
   await answerA1(page)
   await answerInference(page)
   await fillStep2(page, { from: "M1", stopAt: "M2", modelFile: MODEL_ZIP })
   await expectOpen(page, "M2")
-  await expect(nextButton(page)).toBeEnabled() // 비어 있어도 된다
-  await expect(page.getByTestId("step2-skip")).toBeVisible()
-  await page.getByTestId("step2-skip").click()
+  await expect(nextButton(page)).toBeDisabled() // 비어 있으면 못 간다
+  await expect(page.getByTestId("step2-skip")).toHaveCount(0)
+  await expect(page.getByTestId("python-origin")).toContainText("고르기 전에는 다음으로 갈 수 없습니다")
+  await answerPython(page, "3.9")
   await expectOpen(page, "M3")
   // 필수 물음에는 넘기기가 없다
   await expect(page.getByTestId("step2-skip")).toHaveCount(0)

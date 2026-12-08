@@ -92,4 +92,12 @@ describe("학습 시작이 꺼진 까닭", () => {
   it("까닭 낱말마다 뜻과 할 일이 짝으로 있다", () => {
     expect(Object.keys(REASON_FIX).sort()).toEqual(Object.keys(REASON_TEXT).sort())
   })
+
+  it("문제 유형이 없을 때의 할 일은 등록 2단계 AAS 묶음의 문제 유형 물음 하나를 가리킨다(태스크가 아니라)(0256)", () => {
+    expect(REASON_FIX.problem_type_missing).toEqual({
+      fix: "등록 2단계 AAS 묶음의 문제 유형 (Problem type) 에서 분류 / 회귀를 골라 모델을 다시 등록하세요.",
+      go: "register",
+    })
+    expect(REASON_FIX.problem_type_missing.fix).not.toContain("태스크")
+  })
 })

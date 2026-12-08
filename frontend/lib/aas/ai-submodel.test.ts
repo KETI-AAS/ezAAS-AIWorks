@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { Submodel, SubmodelElement } from "./aas-types"
 import {
   classNames,
+  CLASS_VALUES_MIN_REASON,
   CLASS_VALUES_REASON,
   dataCategoryFromFileType,
   exactSubmodelKind,
@@ -166,6 +167,15 @@ describe("막힌 칸 알려 주기(inferenceFieldsGapDetail)", () => {
     expect(inferenceFieldsGapDetail({ ...ok, outputNames: [] })).toEqual({ field: "outputNames", reason: INFERENCE_GAP_REASON })
     expect(inferenceFieldsGapDetail({ ...ok, problem: "" })).toEqual({ field: "problem", reason: INFERENCE_GAP_REASON })
     expect(inferenceFieldsGapDetail({ modality: "", outputTarget: "", outputNames: [], problem: "", classValues: [] })?.field).toBe("modality")
+  })
+
+  it("분류는 라벨이 두 개 이상이어야 한다 — 하나면 분류 값 칸 · 두 개 이상 까닭, 둘이면 통과, 회귀는 해당 없음", () => {
+    expect(inferenceFieldsGapDetail({ ...ok, classValues: ["O"] })).toEqual({ field: "classValues", reason: CLASS_VALUES_MIN_REASON })
+    expect(inferenceFieldsGapDetail({ ...ok, classValues: [" O ", " "] })).toEqual({ field: "classValues", reason: CLASS_VALUES_MIN_REASON }) // 빈 값은 세지 않는다
+    expect(CLASS_VALUES_MIN_REASON).toBe("분류는 라벨을 두 개 이상 적어야 합니다(예: O;P).")
+    expect(inferenceFieldsGapDetail({ ...ok, classValues: ["O", "P"] })).toBeNull()
+    expect(inferenceFieldsGapDetail({ ...ok, classValues: ["a", "b", "c"] })).toBeNull()
+    expect(inferenceFieldsGapDetail({ ...ok, problem: "regression", classValues: ["O"] })).toBeNull()
   })
 
   it("클래스 값은 분류일 때만 걸린다 — 값이 없거나 규칙을 어기면 분류 값 칸, 회귀면 null", () => {

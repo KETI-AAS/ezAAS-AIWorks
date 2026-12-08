@@ -1,6 +1,6 @@
 // 등록 2 단계 물음마다의 제목 · 「계약서에서의 뜻」 한 줄 · 단추 · 띠 글. React 없음. 글은 이 한 곳에만 둔다(카드 0224 시안 「화면 글」 표 그대로).
 // 모두 한글이다 — 고유명사(파일 형식 · 도구 이름)만 예외. 내부 코드는 화면에 쓰지 않는다.
-import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
+import { modalityWord, problemWord } from "@/lib/register/code-words"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import { parseOutputNames } from "@/lib/register/inference-fields"
 import type { GroupBand, GroupId, ModelPath, QuestionId } from "@/lib/register/question-flow"
@@ -20,7 +20,6 @@ export const BUTTON_TEXT = {
   edit: "고치기",
   confirmAas: "이 AAS 로 등록합니다",
   review: "입력 내용 검토",
-  backToProblem: "문제 유형으로 돌아가기",
 } as const
 
 /** 띠 한 칸의 글: 「AAS 완료」 · 「모델 · 물음 2 / 4」 · 「데이터셋」. */
@@ -83,8 +82,8 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
     help: "실행 환경을 정하는 계약 값입니다. AAS 에 적혀 있으면 그 값을 쓰고, 없으면 여기서 고릅니다.",
   },
   M3: {
-    title: "이 모델을 무엇이라 부르고, 어떤 일에 씁니까",
-    help: "제목은 모델 목록 · 상세에 보입니다. 태스크는 홈 · 목록 배지가 되고, 추론 칸의 문제 유형과는 따로 정합니다.",
+    title: "이 모델을 무엇이라 부릅니까",
+    help: "제목은 모델 목록 · 상세에 보입니다. 홈 · 목록의 분류 · 회귀 배지는 AAS 묶음에서 고른 문제 유형을 따릅니다.",
   },
   M4: {
     title: "모델 소개",
@@ -104,7 +103,7 @@ export const QUESTION_TEXT: Record<Exclude<QuestionId, "D3">, QuestionText> = {
   },
   D4: {
     title: "데이터셋 소개",
-    help: "개요 · 키워드는 등록 뒤 따로 저장되며, 실패해도 등록은 됩니다. 데이터셋의 태스크는 모델 태스크를 따릅니다.",
+    help: "개요 · 키워드는 등록 뒤 따로 저장되며, 실패해도 등록은 됩니다. 데이터셋의 태스크는 앞서 고른 문제 유형을 따릅니다.",
   },
 }
 
@@ -122,7 +121,7 @@ export const QUESTION_NAME: Record<Exclude<QuestionId, "D3">, string> = {
   MI: "기준 입력",
   MO: "기준 답",
   M2: "파이썬 버전",
-  M3: "제목 · 태스크",
+  M3: "제목",
   M4: "모델 소개",
   D1: "데이터셋 파일",
   D2: "데이터 모달리티",
@@ -174,11 +173,8 @@ export const FIELD_TEXT: Partial<Record<FieldId, FieldText>> = {
     rule: "csv 또는 json · 입력과 같은 줄 수 · 타깃 열이 있어야 합니다 — 예(csv): 첫 줄 yield · 다음 줄 0.93",
   },
   title: { label: FIELD_NAME.title, placeholder: "모델 제목을 입력해 주세요", help: "등록한 모델의 이름입니다 — 모델 목록과 상세에 보입니다." },
-  task: {
-    label: FIELD_NAME.task,
-    placeholder: "태스크 선택",
-    help: "이 모델이 하는 일의 갈래입니다 — 목록 · 찾기에 쓰입니다. 추론 칸의 「문제 유형」 과는 따로 정합니다.",
-  },
+  // 태스크는 묻지 않는다(step2-fields 의 derived) — 칸 글은 목록 시험이 요구하는 이름뿐이다
+  task: { label: FIELD_NAME.task },
   license: {
     label: FIELD_NAME.visibility,
     help: "AI 페어 전체(모델 · AAS · 데이터셋)에 함께 적용됩니다. 비공개면 파일은 등록한 사람만 내려받습니다 — 목록 · 상세 · 추론 · 학습에서는 가리지 않습니다. 이미 있는 모델의 새 버전은 처음 고른 값을 따르고, 로그인이 생기기 전까지는 이름으로만 가립니다.",
@@ -204,8 +200,8 @@ export const NOTE_TEXT = {
   assetTypeSummary: FIELD_NAME.assetType,
   assetTypeHelp: "기본은 모델 패키지입니다. .zip 으로 올리는 패키지 · 어댑터 · 실행 그래프만 등록할 수 있습니다.",
   classHint: "이 데이터셋의 클래스 이름",
-  pythonMissing: "AAS 에 파이썬 버전이 없습니다 — 모델을 만든 버전을 골라 주세요. 고르지 않으면 추론 준비가 멈춥니다",
-  pythonNone: "고르지 않음",
+  pythonMissing: "AAS 에 파이썬 버전이 없습니다 — 모델을 만든 버전을 골라 주세요. 고르기 전에는 다음으로 갈 수 없습니다",
+  pythonPlaceholder: "파이썬 버전 선택",
   limitsTitle: "무엇이 되고 안 되나",
   pathZip: "묶음(zip)이 있음",
   pathZipHelp: "실행 코드 · 모델 · 기준 입력(· 기준 답)을 zip 하나로 이미 묶어 둔 경우",
@@ -254,7 +250,6 @@ export type AnswerValues = {
   refAnswerName?: string
   pythonVersion: string
   title: string
-  task: string
   modelVisibility: string
   modelKeywords: string
   datasetFileName: string
@@ -300,7 +295,7 @@ export function answerLine(id: QuestionId, v: AnswerValues, list: readonly Field
     case "M2":
       return on("pyVer") ? v.pythonVersion || "고르지 않음" : dash
     case "M3":
-      return [on("title") ? v.title.trim() : "", on("task") && v.task ? taskWord(v.task) : ""].filter(Boolean).join(" · ") || dash
+      return (on("title") && v.title.trim()) || dash
     case "M4":
       return on("keywords") ? `키워드 ${keywordCount(v.modelKeywords)}개` : dash
     case "D1":

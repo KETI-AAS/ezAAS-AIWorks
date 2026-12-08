@@ -19,7 +19,6 @@ import {
   canNext,
   FIRST_QUESTION,
   isLast,
-  PROBLEM_QUESTION,
   questionOf,
   reopen,
   skip,
@@ -80,8 +79,6 @@ export function Step2Body(p: Step2BodyProps) {
         }
       : undefined,
   }
-  // 「문제 종류로 돌아가기」 는 모델 묶음의 알림에서 AAS 묶음의 문제 종류 물음을 연다.
-  const model: ModelView = { ...p.model, onBackToProblem: () => go(reopen(PROBLEM_QUESTION, questions)) }
 
   return (
     <div className="flex flex-col gap-6" data-testid="step2-body">
@@ -103,7 +100,7 @@ export function Step2Body(p: Step2BodyProps) {
         ))}
       </div>
 
-      <QuestionFields id={current as Shown} views={{ aas: p.aas, inference: p.inference, model, dataset: p.dataset }} nav={nav} list={p.fields} text={questionText(current as Shown, p.state)} />
+      <QuestionFields id={current as Shown} views={{ aas: p.aas, inference: p.inference, model: p.model, dataset: p.dataset }} nav={nav} list={p.fields} text={questionText(current as Shown, p.state)} />
     </div>
   )
 }

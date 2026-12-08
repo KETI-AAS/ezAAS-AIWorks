@@ -1,7 +1,7 @@
 "use client"
 
 // 데이터셋 묶음의 특별한 칸(카드 0225): 데이터셋 파일(D1) · 읽은 데이터 카테고리 · 고른 파일 줄(D2). D3(대조)은 0222 가 목록에 칸을 넣는다.
-// 글 · 고르기 · 긴 글 · 키워드 칸(세부 유형 · 제목 · 태스크 · 공개 범위 · 개요 · 키워드)은 칸 목록과 field-view 가 그린다.
+// 글 · 고르기 · 긴 글 · 키워드 칸(세부 유형 · 제목 · 공개 범위 · 개요 · 키워드)은 칸 목록과 field-view 가 그린다.
 import { DatasetSummaryBlock } from "@/components/register/step2/dataset-summary-block"
 import { TOO_BIG_TO_PICK } from "@/lib/register/dataset-summary"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"

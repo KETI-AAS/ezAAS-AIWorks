@@ -48,7 +48,7 @@ async function toStep2(page: Page, datasetElements: object[]): Promise<Seen> {
   return seen
 }
 
-const MODEL = { modelFile: { name: "model.zip", mimeType: "application/zip" }, modelTask: "분류" }
+const MODEL = { modelFile: { name: "model.zip", mimeType: "application/zip" } }
 const TITLE = "데이터셋 제목을 입력해 주세요"
 const SUMMARY = "데이터셋의 내용과 활용 목적을 설명해 주세요"
 
@@ -68,7 +68,7 @@ async function register(page: Page, seen: Seen) {
   return { headers: kept, card: seen.card[0].postDataJSON() as Record<string, unknown> }
 }
 
-test("이름 있는 AAS: 제목 · 태스크를 묻지 않고, 공개 범위 처음 값은 비공개, 요청에 제목 없음 · 데이터셋 태스크 = 모델 태스크", async ({ page }) => {
+test("이름 있는 AAS: 제목 · 태스크를 묻지 않고, 공개 범위 처음 값은 비공개, 요청에 제목 없음 · 데이터셋 태스크 = 모델 태스크(문제 유형에서 계산)", async ({ page }) => {
   const seen = await toStep2(page, [prop("Name", "검증 데이터 이름")])
   await fillStep2(page, { ...MODEL, stopAt: "D4" })
   await expectOpen(page, "D4")
@@ -78,7 +78,7 @@ test("이름 있는 AAS: 제목 · 태스크를 묻지 않고, 공개 범위 처
   await expect(page.getByRole("combobox")).toHaveCount(0) // 공개 범위는 데이터셋 소개 밖 맨 끝 따로(검수 50)
   await expect(page.locator('[data-reg-field="license"]')).toHaveCount(0)
   await expect(page.getByText("데이터셋 상세에 보이고 목록 검색에 걸립니다")).toBeVisible()
-  await expect(page.getByText("데이터셋의 태스크는 모델 태스크를 따릅니다")).toBeVisible()
+  await expect(page.getByText("데이터셋의 태스크는 앞서 고른 문제 유형을 따릅니다")).toBeVisible()
   await expect(nextButton(page)).toBeDisabled()
   await page.screenshot({ path: `${SHOTS}/0242-이름있음-D4-처음.png`, fullPage: true })
   await fillIntro(page)

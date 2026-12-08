@@ -100,7 +100,7 @@ test("실제 엔진: 등록 화면으로 Hub 목록의 줄 + 묶음을 등록해
 
   // 2 단계: 물음대로 채운다(AAS → 모델 → 데이터셋 · e2e/helpers/register-step2.ts). 진짜 허브 자료가 미리 채운 칸은 두고 빈 칸만 시험 묶음의 답 열쇠로 채운다(0136).
   // 진짜 길이 받는 작업 종류 — 묶음의 모델에 맞는 Classification
-  await fillStep2(page, { modelFile: bundle, modelTitle: modelName, modelTask: "분류", python: "3.12", inference: "ifEmpty" })
+  await fillStep2(page, { modelFile: bundle, modelTitle: modelName, python: "3.12", inference: "ifEmpty" })
 
   // 3 단계: 등록
   await expect(page.getByTestId("register-final")).toBeEnabled()

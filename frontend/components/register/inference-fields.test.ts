@@ -39,16 +39,23 @@ const isDisabled = (html: string, testId: string) => /\sdisabled(=|\s|>)/.test(t
 
 describe("잠글 칸 정하기(lockedFields)", () => {
   it("AAS 가 엔진이 읽는 꼴로 준 입력 종류 · 출력 이름만 잠근다", () => {
-    expect(lockedFields(FROM_AAS)).toEqual({ modality: true, outputNames: true })
+    expect(lockedFields(FROM_AAS)).toEqual({ modality: true, outputNames: true, classValues: false })
   })
   it("비었거나 엔진이 읽을 수 없는 AAS 글이면 잠그지 않는다", () => {
-    expect(lockedFields(EMPTY)).toEqual({ modality: false, outputNames: false })
-    expect(lockedFields(UNREADABLE)).toEqual({ modality: false, outputNames: false })
+    expect(lockedFields(EMPTY)).toEqual({ modality: false, outputNames: false, classValues: false })
+    expect(lockedFields(UNREADABLE)).toEqual({ modality: false, outputNames: false, classValues: false })
     expect(lockedFields({ ...FROM_AAS, modality: { value: "", source: null, from: null, raw: "x" } }).modality).toBe(false)
   })
   it("한 칸만 AAS 값이면 그 칸만 잠근다", () => {
-    expect(lockedFields({ ...EMPTY, modality: FROM_AAS.modality })).toEqual({ modality: true, outputNames: false })
-    expect(lockedFields({ ...EMPTY, outputNames: FROM_AAS.outputNames })).toEqual({ modality: false, outputNames: true })
+    expect(lockedFields({ ...EMPTY, modality: FROM_AAS.modality })).toEqual({ modality: true, outputNames: false, classValues: false })
+    expect(lockedFields({ ...EMPTY, outputNames: FROM_AAS.outputNames })).toEqual({ modality: false, outputNames: true, classValues: false })
+  })
+  it("라벨은 AAS 에서 읽은 값이 두 개 이상일 때만 잠근다 — 하나뿐이면 라벨 두 개 이상 규칙에 막다른 길이 되므로 풀어 둔다(0256)", () => {
+    expect(lockedFields(EMPTY, "O;P").classValues).toBe(true)
+    expect(lockedFields(EMPTY, "a;b;c").classValues).toBe(true)
+    expect(lockedFields(EMPTY, "O").classValues).toBe(false)
+    expect(lockedFields(EMPTY, " ; ").classValues).toBe(false)
+    expect(lockedFields(EMPTY, "").classValues).toBe(false)
   })
 })
 
@@ -98,6 +105,16 @@ describe("추론 칸 그리기: AAS 에서 가져온 입력 종류 · 출력 이
     expect(html).not.toContain("inference-target-locked")
     expect(html).not.toContain("inference-problem-locked")
     expect(html).not.toContain("inference-class-values-locked")
+  })
+
+  it("(d) 라벨을 AAS 에서 두 개 이상 읽었으면 라벨 칸은 꺼지고 안내 줄이 붙는다 — 하나뿐이면 켜져 있다(0256)", () => {
+    const form = { ...formFromPrefill(FROM_AAS), classValues: "O;P" }
+    const locked = renderToStaticMarkup(createElement(InferenceFields, { form, prefill: FROM_AAS, gap: null, classNameHints: [], classPrefill: "O;P", onChange: () => {} }))
+    expect(isDisabled(locked, "inference-class-values")).toBe(true)
+    expect(locked).toContain("inference-class-values-locked")
+    const one = renderToStaticMarkup(createElement(InferenceFields, { form: { ...form, classValues: "O" }, prefill: FROM_AAS, gap: null, classNameHints: [], classPrefill: "O", onChange: () => {} }))
+    expect(isDisabled(one, "inference-class-values")).toBe(false)
+    expect(one).not.toContain("inference-class-values-locked")
   })
 
   it("(d) 클래스 값(라벨) 칸은 회귀면 그리지 않는다(0231 기준 3)", () => {

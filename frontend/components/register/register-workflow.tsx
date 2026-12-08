@@ -38,7 +38,7 @@ import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { Step2Body } from "@/components/register/step2/step2-body"
 import { useDatasetSummary } from "@/lib/register/use-dataset-summary"
 import { defaultKeywordSuggestions, detailTypesByCategory, modelAssetOptions, type DatasetForm, type ModelForm } from "@/components/register/step2/form-options"
-import { modalityWord, problemWord, taskWord } from "@/lib/register/code-words"
+import { modalityWord, problemWord } from "@/lib/register/code-words"
 import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutputNames, toInferenceBody, type InferenceForm } from "@/lib/register/inference-fields"
 import { RegistrationResult } from "@/components/register/registration-result"
 import { useAnswerLabels } from "@/hooks/use-answer-labels"
@@ -63,7 +63,7 @@ import { step2Ready } from "@/lib/register/step2-ready"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { formatBytes } from "@/lib/inference/checks"
 import { fileProblem } from "@/lib/register/upload-card"
-import { taskMismatchLine } from "@/lib/register/task-mismatch"
+import { taskOfProblem } from "@/lib/register/task-of-problem"
 import { cn } from "@/lib/utils"
 
 /** 고른 AAS 한 건을 읽은 결과. 허브 목록에서 고른 것(hub) 또는 화면 안 견본(import). */
@@ -254,14 +254,14 @@ export function RegisterWorkflow() {
     }
     // 데이터셋 파일은 「등록」 을 누를 때 먼저 올리고(지문), 그 지문과 세부 유형 · 태스크를 등록 머리글에 싣는다(0221 · 0224)
     // 서버로 가는 2 단계 칸(데이터셋 제목 · 세부 유형 · 데이터셋 태스크(모델 태스크 값) · 모델 개요 · 키워드 · 공개 범위)은 칸 목록의 request 가 정한다(step2-fields · request-slots)
-    const slots = slotValues({ model: modelInput, dataset: datasetInput }, fields)
+    const slots = slotValues({ model: modelUse, dataset: datasetInput }, fields)
     const input = (file: File, datasetSha256?: string) => toRegisterInput({
-      hubInstanceKey: hubKey, title: modelInput.title, task: modelInput.task, pythonVersion: aasPython ? "" : pyVer, bundle: file,
+      hubInstanceKey: hubKey, title: modelInput.title, task: modelUse.task, pythonVersion: aasPython ? "" : pyVer, bundle: file,
       inferenceFields: toInferenceBody(inferForm, inferPrefill), slots, datasetSha256,
     })
     const name = modelInput.title.trim() || "모델"
     // 데이터셋 개요 · 키워드 · 공개 범위는 등록 요청에 싣지 않는다 — 등록이 성공한 뒤 같은 요청 활동 안에서 따로 남긴다(실패해도 등록은 성공)
-    const cardBody = datasetCardBody(datasetCardValues({ model: modelInput, dataset: datasetInput }, fields))
+    const cardBody = datasetCardBody(datasetCardValues({ model: modelUse, dataset: datasetInput }, fields))
     // 새로고침 · 탭 닫기는 요청을 끊는다(breaksOnLeave). 앱 안 이동은 요청을 끊지 않는다(stopsOnNavigate 없음 — 확인 대화는 보통 글).
     const r = await trackRequest({
       id: requestActivityId("register", Date.now(), Math.random().toString(36).slice(2, 6)), // 동시에 둘이어도 활동 줄이 겹치지 않게
@@ -389,7 +389,8 @@ export function RegisterWorkflow() {
   }
   const inferenceGapDetail = inferenceFieldsGapDetail(inference)
   const inferenceGap = inferenceGapDetail?.reason ?? null
-  const taskMismatch = taskMismatchLine(modelInput.task, inferForm.problem) // 알리기만 한다(등록은 막지 않는다)
+  // 모델 태스크는 묻지 않는다(0256): 문제 유형(A4)과 라벨 수에서 쓰는 자리마다 계산한다 — 상태로 따로 들고 있지 않아 A4 를 고쳐도 묵은 값이 남지 않는다.
+  const modelUse: ModelForm = { ...modelInput, task: taskOfProblem(inference.problem, inference.classValues) }
 
   const hasDataset = !!datasetSm
   const hasModel = !!modelSm
@@ -444,7 +445,7 @@ export function RegisterWorkflow() {
       modelPicked: !!modelFile, entryPicked: !!bundle.entry, input: bundle.input,
       answerPicked: !!bundle.refAnswer, answer: bundle.answer,
     }),
-    model: modelInput, dataset: datasetInput, modelArtifactReady, datasetFileOk: Boolean(datasetFile && datasetFile.size > 0), inference: inferReady,
+    model: modelUse, dataset: datasetInput, modelArtifactReady, datasetFileOk: Boolean(datasetFile && datasetFile.size > 0), pythonVersionOk: !!aasPython || !!pyVer, inference: inferReady,
   }, fields)
   const allReady = activeFor(branch).every((q) => ready[q.id])
 
@@ -469,7 +470,7 @@ export function RegisterWorkflow() {
     fileName: bundleFileName,
     bundleGap,
     title: modelInput.title,
-    task: modelInput.task,
+    task: modelUse.task,
     inference,
     summary: modelInput.summary,
     keywords: modelInput.keywords,
@@ -506,8 +507,7 @@ export function RegisterWorkflow() {
   }
   const modelView = {
     form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem, bundle, zipProblem, choosePath, pathNote,
-    selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, aasPythonVersion: aasPython, setPythonVersion: setPyVer, taskMismatch,
-    onBackToProblem: () => undefined, // Step2Body 가 문제 종류 물음 열기로 바꿔 끼운다
+    selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, aasPythonVersion: aasPython, setPythonVersion: setPyVer,
     knownKeywords, onRegisterKeyword: registerKeyword,
   }
   const datasetView = {
@@ -519,7 +519,7 @@ export function RegisterWorkflow() {
     problem: inferForm.problem, classValues: inferForm.classValues, modelFileName: pickedModelName,
     modelPath: branch.path ?? "", zipName: bundle.zip?.name, entryName: bundle.entry?.name, requirementsName: bundle.requirements?.name,
     refInputName: bundle.auto.state === "table" ? `${SOURCE_WORDS.datasetFile} ${bundle.auto.rows.length}줄` : bundle.refInput?.name, refAnswerName: bundle.refAnswer?.name,
-    pythonVersion: aasPython ?? pyVer, title: modelInput.title, task: modelInput.task, modelVisibility: modelInput.license, modelKeywords: modelInput.keywords,
+    pythonVersion: aasPython ?? pyVer, title: modelInput.title, modelVisibility: modelInput.license, modelKeywords: modelInput.keywords,
     datasetFileName: datasetFile?.name ?? "", datasetDetailType: datasetInput.detailType, datasetTitle: datasetInput.title,
   }
 
@@ -754,7 +754,6 @@ export function RegisterWorkflow() {
                 onReview={() => goTo(3)}
                 reviewReady={allReady}
                 onSkipped={(id) => {
-                  if (id === "M2") setPyVer("")
                   if (id === "ME") bundle.setEntry(null)
                   if (id === "MR") bundle.setRequirements(null)
                   if (id === "MO") bundle.setRefAnswer(null)
@@ -840,7 +839,6 @@ export function RegisterWorkflow() {
                     <SummaryRow label="작성자" value={mdVal("author")} />
                     <SummaryRow label="모델 버전" value={mdVersion} />
                     <SummaryRow label="프레임워크" value={mdVal("framework")} />
-                    <SummaryRow label="태스크" value={taskWord(mdVal("task"))} />
                     <SummaryRow label="공개 범위 (모델 · 데이터셋)" value={mdVal("license")} />
                     <SummaryRow label="모델 자산 유형" value={selectedModelAsset.label} />
                     <SummaryRow
@@ -850,7 +848,7 @@ export function RegisterWorkflow() {
                     {selectedModelAsset.dependencyLabel && (
                       <SummaryRow label={selectedModelAsset.dependencyLabel} value={modelInput.dependencyReference} />
                     )}
-                    <SummaryRow label="파이썬 버전" value={aasPython ? `${aasPython} · ${SOURCE_WORDS.aas}` : pyVer || "고르지 않음"} />
+                    <SummaryRow label="파이썬 버전" value={aasPython ? `${aasPython} · ${SOURCE_WORDS.aas}` : pyVer || "—"} />
                     <SummaryRow label="모달리티 (Modality)" value={inferForm.modality ? modalityWord(inferForm.modality) : "—"} />
                     <SummaryRow label="타깃 열" value={inferForm.outputTarget.trim() || "—"} />
                     <SummaryRow label="출력 이름" value={inference.outputNames.join(" · ") || "—"} />
@@ -864,7 +862,7 @@ export function RegisterWorkflow() {
             <details className="rounded-xl border border-border bg-muted/40 px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium">등록에 쓰이는 값 · 안 쓰이는 값</summary>
               <p className="mt-2 text-sm text-muted-foreground" data-testid="register-unused-note">
-                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 태스크 · 모델 개요 · 모델 키워드 · 공개 범위(내려받기에만 적용됩니다) · 파이썬 버전 · 모달리티 · 타깃 열 · 출력 이름 · 문제 유형 · 라벨 · 모델 파일 · 기준 입력 · 기준 답(또는 이미 만든 zip 묶음) · 학습 데이터셋 파일 · 데이터셋 세부 유형 입니다. 데이터셋 태스크는 모델 태스크를 따릅니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 묻고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
+                등록에 쓰이는 것은 AAS 허브에서 고른 AAS · 모델 제목 · 모델 개요 · 모델 키워드 · 공개 범위(내려받기에만 적용됩니다) · 파이썬 버전 · 모달리티 · 타깃 열 · 출력 이름 · 문제 유형 · 라벨 · 모델 파일 · 기준 입력 · 기준 답(또는 이미 만든 zip 묶음) · 학습 데이터셋 파일 · 데이터셋 세부 유형 입니다. 모델 · 데이터셋의 태스크(분류 · 회귀)는 문제 유형에서 정해집니다. 데이터셋 제목은 AAS 에 데이터셋 이름이 없을 때만 묻고, 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장됩니다. 그 밖에 화면에 적은 값은 등록에 쓰이지 않습니다.
               </p>
             </details>
 

@@ -107,7 +107,7 @@ async function pressRegister(page: Page, hubKey: string) {
 
 /** 2 · 3 단계: 물음대로 채우고 「입력 내용 검토」까지 — register-old-flow-real 과 같은 줄(e2e/helpers/register-step2.ts). 진짜 허브 자료가 미리 채운 칸은 두고 빈 칸만 채운다. */
 async function fillThroughReview(page: Page, modelName: string) {
-  await fillStep2(page, { modelFile: need("E2E_BUNDLE"), modelTitle: modelName, modelTask: "분류", python: "3.12", inference: "ifEmpty" })
+  await fillStep2(page, { modelFile: need("E2E_BUNDLE"), modelTitle: modelName, python: "3.12", inference: "ifEmpty" })
 }
 
 const stamp = () => new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14)

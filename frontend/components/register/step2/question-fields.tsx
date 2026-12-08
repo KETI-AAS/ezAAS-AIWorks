@@ -7,7 +7,7 @@ import { Fragment, type ReactNode } from "react"
 import { AasConfirmView, InferenceBlock, type AasSummary, type InferenceView } from "@/components/register/step2/custom-aas"
 import { BundleZipView, EntryView, ReferenceAnswerView, ReferenceInputView, RequirementsView, WeightsView } from "@/components/register/step2/custom-bundle"
 import { DatasetCategoryView, DatasetFileReadView, DatasetFileView, type DatasetView } from "@/components/register/step2/custom-dataset"
-import { AssetTypeView, ModelFileView, PythonVersionView, TaskMismatchBelow, type ModelView } from "@/components/register/step2/custom-model"
+import { AssetTypeView, ModelFileView, PythonVersionView, type ModelView } from "@/components/register/step2/custom-model"
 import { FieldView } from "@/components/register/step2/field-view"
 import { QuestionShell, type QuestionNav } from "@/components/register/step2/question-shell"
 import type { InferenceGapField } from "@/lib/aas/ai-submodel"
@@ -39,11 +39,6 @@ const CUSTOM_VIEWS: Record<Exclude<CustomKind, "inference">, (v: QuestionViews) 
   datasetFileRead: (v) => <DatasetFileReadView d={v.dataset} />,
 }
 
-/** 칸 설명 밑에 붙는 알림 · 단추(칸 이름표 → 그림). */
-const BELOW: Partial<Record<FieldId, (v: QuestionViews) => ReactNode>> = {
-  task: (v) => <TaskMismatchBelow m={v.model} />,
-}
-
 function drawStd(f: StdField, v: QuestionViews): ReactNode {
   const view = f.form === "model" ? v.model : v.dataset
   const form = view.form as Record<string, string>
@@ -55,7 +50,6 @@ function drawStd(f: StdField, v: QuestionViews): ReactNode {
       onChange={(value) => (view.setForm as (next: Record<string, string>) => void)({ ...form, [f.key]: value })}
       options={{ detailType: v.dataset.detailTypeOptions }}
       keywords={{ suggestions: view.knownKeywords, onRegister: view.onRegisterKeyword }}
-      below={BELOW[f.id]?.(v)}
     />
   )
 }

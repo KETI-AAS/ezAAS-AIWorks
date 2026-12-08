@@ -22,7 +22,7 @@ export const REASON_FIX: Record<string, Fix> = {
   no_features: { fix: "열 이름이 든 머리줄이 있는 기준 입력으로 모델을 다시 등록하세요.", go: "register" },
   feature_type_unsupported: { fix: "피처 열이 모두 숫자인 기준 입력으로 모델을 다시 등록하세요.", go: "register" },
   target_missing: { fix: "등록 2단계에서 타깃 열을 하나 적어 모델을 다시 등록하세요.", go: "register" },
-  problem_type_missing: { fix: "등록 2단계에서 문제 유형을 골라 모델을 다시 등록하세요.", go: "register" },
+  problem_type_missing: { fix: "등록 2단계 AAS 묶음의 문제 유형 (Problem type) 에서 분류 / 회귀를 골라 모델을 다시 등록하세요.", go: "register" },
   labels_missing: { fix: "등록 2단계에서 라벨을 문제 유형에 맞게(이진 2개 · 다중 3개 이상) 적어 다시 등록하세요.", go: "register" },
   algorithm_unknown: { fix: "1단계에서 지원하는 알고리즘의 모델을 고르세요.", go: "step1" },
   class_unsupported: { fix: "1단계에서 지원하는 알고리즘의 모델을 고르세요.", go: "step1" },

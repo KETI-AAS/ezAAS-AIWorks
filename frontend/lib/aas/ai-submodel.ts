@@ -298,6 +298,7 @@ export function inferencePrefill(modelSm: Submodel | undefined, datasetSm: Submo
 
 export const INFERENCE_GAP_REASON = "추론에 필요한 칸(모달리티 · 타깃 열 · 출력 이름 · 문제 유형, 분류면 라벨)을 채워야 등록할 수 있습니다."
 export const OUTPUT_NAMES_REASON = "출력 이름은 ; 로 나눈 이름이어야 합니다(콜론 없이 · 이름마다 128자 이하 · 서로 다르게)."
+export const CLASS_VALUES_MIN_REASON = "분류는 라벨을 두 개 이상 적어야 합니다(예: O;P)."
 export const CLASS_VALUES_REASON = "분류 값은 ; 로 나눈 값이어야 합니다(값마다 64자 이하 · 서로 다르게)."
 
 // 서비스가 받는 한도(어기면 400 이라 화면에서 먼저 막는다)
@@ -333,7 +334,9 @@ export function inferenceFieldsGapDetail(f: InferenceCheck): { field: InferenceG
   if (!f.problem.trim()) return { field: "problem", reason: INFERENCE_GAP_REASON }
   if (classification && values.length === 0) return { field: "classValues", reason: INFERENCE_GAP_REASON }
   if (namesProblem(names)) return { field: "outputNames", reason: OUTPUT_NAMES_REASON }
-  return classification && classValuesProblem(values) ? { field: "classValues", reason: CLASS_VALUES_REASON } : null
+  if (classification && classValuesProblem(values)) return { field: "classValues", reason: CLASS_VALUES_REASON }
+  // 라벨 하나로는 이진 · 다중을 가르지 못해 엔진이 학습 문제 유형을 못 정한다(등록은 되고 학습만 막힘)
+  return classification && values.length < 2 ? { field: "classValues", reason: CLASS_VALUES_MIN_REASON } : null
 }
 
 /** 칸이 비었으면 까닭 글(분류일 때만 클래스 값도 필수), 이름 · 클래스 값이 서비스 규칙을 어기면 그 까닭, 다 맞으면 null. */

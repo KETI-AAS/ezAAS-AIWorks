@@ -3,7 +3,6 @@
 // 등록 2 단계 Model 칸의 「추론에 필요한 정보」: 입력 종류 · 출력 대상 · 출력 이름 · 문제 종류 · 클래스 값. 값은 register-workflow 가 들고, 여기는 그리기만 한다.
 // 입력 종류 · 출력 이름은 AAS 에서 엔진이 읽는 꼴로 채워졌으면 잠긴다(lockedFields).
 import { SourceLine } from "@/components/register/step2/field-parts"
-import { TaskMismatchNotice } from "@/components/register/task-mismatch-notice"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { InferenceGapField, InferencePrefill } from "@/lib/aas/ai-submodel"
@@ -72,7 +71,6 @@ function SelectBox({
   help,
   locked = false,
   error = null,
-  notice = null,
   onChange,
 }: {
   label: string
@@ -84,7 +82,6 @@ function SelectBox({
   help?: string
   locked?: boolean // AAS 값이라 화면에서 바꾸지 않는 칸
   error?: string | null
-  notice?: React.ReactNode // 칸 아래에 더 놓는 알림
   onChange: (value: string) => void
 }) {
   return (
@@ -100,7 +97,6 @@ function SelectBox({
         </SelectContent>
       </Select>
       {help && <p className="text-xs text-muted-foreground">{help}</p>}
-      {notice}
     </FieldBox>
   )
 }
@@ -144,11 +140,13 @@ function ClassValuesBox({
   prefilled,
   answerValues,
   extra,
+  locked = false,
   error = null,
   onChange,
 }: {
   value: string
   regression: boolean
+  locked?: boolean // AAS 값이라 화면에서 바꾸지 않는다
   prefilled: string // AAS 에서 미리 채운 글(없으면 "")
   answerValues: string // 기준 답에서 뽑은 글(없으면 "")
   extra?: React.ReactNode // 칸 아래: 기준 답에서 채우기
@@ -159,11 +157,11 @@ function ClassValuesBox({
 }) {
   if (regression) return null
   return (
-    <FieldBox label={FIELD_NAME.classValues} testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 라벨이 없습니다" : labelOrigin(value, prefilled, answerValues)} error={error} after={regression ? null : extra}>
+    <FieldBox label={FIELD_NAME.classValues} testId="inference-class-values" required={!regression} origin={regression ? "회귀 모델은 라벨이 없습니다" : labelOrigin(value, prefilled, answerValues)} lockedNote={locked && !regression} error={error} after={regression ? null : extra}>
       <Input
         value={regression ? "" : value}
         onChange={(e) => onChange(e.target.value)}
-        disabled={regression}
+        disabled={regression || locked}
         placeholder="값은 ; 로 나눠 적습니다 (예: O;P)"
         className="h-11 px-4"
         data-testid="inference-class-values"
@@ -203,7 +201,6 @@ export function InferenceFields({
   classPrefill = "",
   answerValues = "",
   classExtra,
-  taskNotice = null,
   show,
   onChange,
 }: {
@@ -217,13 +214,12 @@ export function InferenceFields({
   classPrefill?: string // 분류 값 칸을 AAS 에서 미리 채운 글
   answerValues?: string // 기준 답에서 뽑은 라벨 글
   classExtra?: React.ReactNode
-  taskNotice?: string | null // 「태스크」 와 「문제 종류」 가 다를 때의 알림 글(문제 종류 칸 아래)
   show?: readonly InferenceGapField[] // 이 칸들만 그린다(한 번에 한 물음 · 0224). 없으면 다섯 칸 전부 + 제목
   onChange: (next: InferenceForm) => void
 }) {
   const same = unchanged(form, prefill)
   const { modality, outputTarget, outputNames, problem } = prefill
-  const locked = lockedFields(prefill) // 입력 종류 · 출력 이름: 엔진이 AAS 값을 먼저 읽으므로 AAS 에서 읽은 칸은 잠근다
+  const locked = lockedFields(prefill, classPrefill) // 입력 종류 · 출력 이름 · 라벨: 엔진이 AAS 값을 먼저 읽으므로 AAS 에서 읽은 칸은 잠근다
   const set = (patch: Partial<InferenceForm>, field: InferenceGapField) => {
     onTouch?.(field)
     onChange({ ...form, ...patch })
@@ -271,14 +267,13 @@ export function InferenceFields({
       />}
       {has("problem") && <SelectBox
         label={FIELD_NAME.problem}
-        help="분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다. AI 엔진이 추론 · 학습에 쓰는 값이라 「태스크」 와 따로 정합니다."
+        help="분류는 정해진 값 가운데 하나를 맞히고, 회귀는 숫자를 예측합니다. AI 엔진이 추론 · 학습에 쓰고, 모델 목록의 분류 · 회귀 배지도 이 값을 따릅니다."
         testId="inference-problem"
         placeholder="문제 유형 선택"
         options={PROBLEM_OPTIONS}
         value={form.problem}
         origin={originLine({ current: form.problem, unchanged: same.problem, from: problem.from, raw: null, emptyNote: problem.note ? PROBLEM_NOTES[problem.note] : null })}
         error={reasonOf("problem")}
-        notice={<TaskMismatchNotice text={taskNotice} testId="task-mismatch-problem" />}
         onChange={(v) => set({ problem: v }, "problem")}
       />}
       {has("classValues") && <ClassValuesBox
@@ -287,6 +282,7 @@ export function InferenceFields({
         outputRaw={outputNames.raw}
         classNameHints={classNameHints}
         prefilled={classPrefill}
+        locked={locked.classValues}
         answerValues={answerValues}
         extra={classExtra}
         error={reasonOf("classValues")}
