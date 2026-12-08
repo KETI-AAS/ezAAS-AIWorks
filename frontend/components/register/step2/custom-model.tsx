@@ -37,6 +37,8 @@ export type ModelView = {
   /** AAS 묶음에서 적은 출력 이름 · 바꾸기 — 기준 답 물음이 기준 답 열과 맞대어 다르면 한 번 눌러 바꾼다(0256 감사 6) */
   outputNames: string[]
   setOutputNames: (names: string[]) => void
+  /** 라벨을 기준 답 파일에서 채웠다 — 기준 답 물음은 「넘김」 으로 그 파일을 비우지 않는다(검수 72) */
+  answerFillsLabels: boolean
   /** 앞에서 적은 추론 칸(A3 · A4) · 묶음 meta.json 값으로 바꾸기 — zip 물음이 맞대어 다르면 한 번 눌러 바꾼다(0256 감사 5) */
   answered: AnsweredInference
   applyZipMeta: (meta: ZipMeta) => void

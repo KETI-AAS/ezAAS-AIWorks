@@ -4,6 +4,7 @@
 // 모델 자산 유형이 「모델 패키지」일 때만 그린다 — 다른 유형은 custom-model 의 옛 칸 그대로다.
 // 칸 글은 lib/register/question-text.ts, 무엇이 되고 안 되나와 도구 갈래는 lib/register/bundle/tools.ts.
 import { CircleAlert, CircleCheck } from "lucide-react"
+import { useState } from "react"
 
 import { AssetFileField, Field, SourceLine } from "@/components/register/step2/field-parts"
 import type { ModelView } from "@/components/register/step2/custom-model"
@@ -202,15 +203,59 @@ export function ReferenceInputView({ m, target }: { m: ModelView; target: string
   )
 }
 
+const AMBER = "rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs text-amber-950 [overflow-wrap:anywhere] dark:bg-amber-950/30 dark:text-amber-100"
+
+/** 기준 입력을 자동으로 채웠을 때의 처음 값은 「넘김」 이다 — 답을 올리려면 고른다(검수 72). */
+function AnswerChoice({ upload, onSkip, onUpload, disabled }: { upload: boolean; onSkip: () => void; onUpload: () => void; disabled: boolean }) {
+  const choices = [
+    { on: !upload, label: NOTE_TEXT.answerSkip, testId: "ref-answer-skip", pick: onSkip },
+    { on: upload, label: NOTE_TEXT.answerUpload, testId: "ref-answer-upload", pick: onUpload },
+  ]
+  return (
+    <>
+      <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-answer-rule">{NOTE_TEXT.answerAutoRule}</p>
+      <div role="radiogroup" className="grid grid-cols-2 gap-2">
+        {choices.map((c) => (
+          <button
+            key={c.testId} type="button" role="radio" aria-checked={c.on} disabled={disabled} data-testid={c.testId} onClick={c.pick}
+            className={cn("rounded-xl border px-3 py-2 text-sm font-medium", c.on ? "border-primary bg-primary/10" : "border-border bg-card")}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
 export function ReferenceAnswerView({ m }: { m: ModelView }) {
   const b = m.bundle
+  const [wanted, setWanted] = useState(false)
+  const upload = wanted || !!b.refAnswer
+  const asks = !b.autoAvailable || upload
   return (
     <div className="flex flex-col gap-1.5">
-      <BundleFile
-        {...textOf("refAnswer")} testId="asset-file-ref-answer" fieldKey="refAnswer" accept=".csv,.json"
-        file={b.refAnswer} onChange={b.setRefAnswer} problem={b.judged.answerGap} checking={!!b.refAnswer && !b.answer} disabled={m.submitting}
-      />
+      {b.autoAvailable && m.answerFillsLabels && <p className="text-xs text-foreground" data-testid="bundle-answer-labels">{NOTE_TEXT.answerKeepsLabels}</p>}
+      {b.autoAvailable && !m.answerFillsLabels && (
+        <AnswerChoice upload={upload} disabled={m.submitting} onUpload={() => setWanted(true)} onSkip={() => { setWanted(false); b.setRefAnswer(null) }} />
+      )}
+      {asks && (
+        <BundleFile
+          {...textOf("refAnswer")} testId="asset-file-ref-answer" fieldKey="refAnswer" accept=".csv,.json"
+          file={b.refAnswer} onChange={b.setRefAnswer} problem={b.judged.answerGap} checking={!!b.refAnswer && !b.answer} disabled={m.submitting}
+        />
+      )}
       {!b.refAnswer && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-no-answer">{NOTE_TEXT.noAnswer}</p>}
+      {b.autoAvailable && b.refAnswer && (
+        <>
+          {!b.refInput && <p className={AMBER} role="status" data-testid="bundle-pair-ask">{NOTE_TEXT.answerPairAsk}</p>}
+          <BundleFile
+            {...textOf("refInput")} testId="asset-file-ref-input" fieldKey="refInput" accept=".csv,.json"
+            file={b.refInput} onChange={b.setRefInput} problem={b.refInput ? b.judged.inputGap : null} checking={!!b.refInput && !b.input} disabled={m.submitting}
+          />
+          {b.refInput && <p className="text-xs text-muted-foreground">{NOTE_TEXT.answerPairBack}</p>}
+        </>
+      )}
       {b.auto.state === "table" && b.refAnswer && <p className="text-xs text-foreground" data-testid="bundle-auto-rows">{autoRowsLine(b.auto.rows.length)}</p>}
       {b.auto.state === "table" && b.judged.inputGap && <p className="text-xs text-destructive [overflow-wrap:anywhere]">{b.judged.inputGap}</p>}
       {b.judged.classNote && <p className="text-xs text-foreground [overflow-wrap:anywhere]" data-testid="bundle-class-note">{b.judged.classNote}</p>}
