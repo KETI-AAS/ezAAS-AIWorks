@@ -1,12 +1,11 @@
 "use client"
 
 import { ArrowDown, ArrowLeft, ArrowRight, Database, Filter, LoaderCircle, Rows3, Sparkles } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
 const steps = [
@@ -108,39 +107,52 @@ export function DataPreprocessingStep({
   onValidated: (passed: boolean) => void
 }) {
   const [selectedStep, setSelectedStep] = useState<number | null>(null)
-  const [spec, setSpec] = useState<File | null>(null)
-  const [samplingRate, setSamplingRate] = useState("")
-  const [pending, setPending] = useState(false)
+  const isCsv = file.name.toLowerCase().endsWith(".csv")
+  const [attempt, setAttempt] = useState(0)
+  const [pending, setPending] = useState(isCsv)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<PreprocessingResult | null>(null)
-  const isCsv = file.name.toLowerCase().endsWith(".csv")
+  const request = useRef<{ attempt: number; promise: Promise<PreprocessingResult> } | null>(null)
 
-  async function preprocess() {
-    if (pending || !spec || !isCsv) return
-    setPending(true)
-    onValidated(false)
-    setSelectedStep(null)
-    setResult(null)
-    setError(null)
-    try {
+  useEffect(() => {
+    if (!isCsv) return
+    let active = true
+    if (request.current?.attempt !== attempt) {
       const body = new FormData()
       body.set("file", file)
       body.set("modelId", modelId)
-      body.set("spec", await spec.text())
-      body.set("samplingRate", samplingRate)
-      const response = await fetch("/api/training/preprocessing", { method: "POST", body })
-      const data = await response.json()
-      if (!response.ok) {
-        setError(data.error ?? "전처리 요청에 실패했습니다.")
-        return
+      request.current = {
+        attempt,
+        promise: fetch("/api/training/preprocessing", { method: "POST", body }).then(async (response) => {
+          const data = await response.json()
+          if (!response.ok) throw new Error(data.error ?? "전처리 요청에 실패했습니다.")
+          return data
+        }),
       }
-      setResult(data)
-      onValidated(data.passed)
-    } catch {
-      setError("전처리 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.")
-    } finally {
-      setPending(false)
     }
+    onValidated(false)
+    void request.current.promise.then(
+      (data) => {
+        if (!active) return
+        setResult(data)
+        onValidated(data.passed)
+        setPending(false)
+      },
+      (reason: unknown) => {
+        if (!active) return
+        setError(reason instanceof Error ? reason.message : "전처리 요청에 실패했습니다.")
+        setPending(false)
+      },
+    )
+    return () => { active = false }
+  }, [attempt, file, isCsv, modelId, onValidated])
+
+  function retry() {
+    setSelectedStep(null)
+    setError(null)
+    setResult(null)
+    setPending(true)
+    setAttempt((current) => current + 1)
   }
 
   return (
@@ -165,24 +177,12 @@ export function DataPreprocessingStep({
         ) : (
           <>
             {!result?.passed && (
-              <form className="space-y-4 px-6 py-5" onSubmit={(event) => { event.preventDefault(); void preprocess() }}>
-                {isCsv ? (
-                  <>
-                    <div className="flex flex-wrap items-end gap-3">
-                      <label className="block space-y-1 text-sm font-medium">
-                        <span>선택한 모델의 입력 명세 JSON</span>
-                        <Input type="file" accept=".json,application/json" onChange={(event) => setSpec(event.target.files?.[0] ?? null)} />
-                      </label>
-                      <label className="block space-y-1 text-sm font-medium">
-                        <span>실제 수집 주파수 (필요 시)</span>
-                        <Input type="number" step="any" min="0" value={samplingRate} onChange={(event) => setSamplingRate(event.target.value)} placeholder="Hz" />
-                      </label>
-                      <Button type="submit" disabled={!spec}>전처리 실행</Button>
-                    </div>
-                    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-                  </>
-                ) : <p className="text-sm text-muted-foreground">이 전처리 흐름은 CSV 파일을 사용합니다. <button type="button" className="text-primary underline" onClick={onReupload}>CSV 다시 선택</button></p>}
-              </form>
+              <div className="space-y-3 px-6 py-5">
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                {isCsv
+                  ? <Button type="button" variant="outline" onClick={retry}>다시 실행</Button>
+                  : <p className="text-sm text-muted-foreground">이 전처리 흐름은 CSV 파일을 사용합니다. <button type="button" className="text-primary underline" onClick={onReupload}>CSV 다시 선택</button></p>}
+              </div>
             )}
 
             {result && (

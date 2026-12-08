@@ -32,43 +32,27 @@ export async function POST(request: Request) {
   try {
     const form = await request.formData()
     const file = form.get("file")
-    const spec = form.get("spec")
     const modelId = form.get("modelId")
     const model = typeof modelId === "string" ? getModel(modelId) : undefined
     if (!model || !(file instanceof File) || !file.name.toLowerCase().endsWith(".csv")
-      || !file.size || file.size > maxUploadBytes || typeof spec !== "string" || spec.length > 65_536) {
-      return Response.json({ error: "AI 모델, CSV 파일, 모델 입력 명세 JSON을 확인해 주세요." }, { status: 400 })
+      || !file.size || file.size > maxUploadBytes) {
+      return Response.json({ error: "AI 모델과 CSV 파일을 확인해 주세요." }, { status: 400 })
     }
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(spec.replace(/^\uFEFF/, ""))
-      if (!parsed || typeof parsed !== "object" || !("columns" in parsed) || !Array.isArray(parsed.columns)) throw new Error()
-    } catch {
-      return Response.json({ error: "모델 입력 명세는 columns 배열을 포함한 JSON이어야 합니다." }, { status: 400 })
+    const testAas = process.env.AIWORKS_PREPROCESSING_TEST_AAS
+    const testCsv = process.env.AIWORKS_PREPROCESSING_TEST_CSV
+    if (!testAas || !testCsv || file.name !== testCsv) {
+      return Response.json({ error: "이 CSV에 연결된 모델 입력 명세가 없습니다." }, { status: 422 })
     }
     directory = await mkdtemp(path.join(tmpdir(), "aiworks-preprocessing-"))
     const input = path.join(directory, "input.csv")
-    const specification = path.join(directory, "spec.json")
     const output = path.join(directory, "result")
-    await Promise.all([
-      writeFile(input, Buffer.from(await file.arrayBuffer())),
-      writeFile(specification, JSON.stringify(parsed)),
-    ])
+    await writeFile(input, Buffer.from(await file.arrayBuffer()))
     const args = [
       path.resolve(process.cwd(), "../services/preproecessing_agent/main.py"),
-      input, "--spec", specification, "--task", model.task, "--output", output,
+      input, "--aas", testAas,
+      "--task", process.env.AIWORKS_PREPROCESSING_TEST_TASK || model.task, "--output", output,
       "--codegen-image", image,
     ]
-    const samplingRate = form.get("samplingRate")
-    if (typeof samplingRate === "string" && samplingRate !== "") {
-      const hz = Number(samplingRate)
-      if (!Number.isFinite(hz) || hz <= 0) {
-        return Response.json({ error: "실제 수집 주파수는 양수여야 합니다." }, { status: 400 })
-      }
-      const metadata = path.join(directory, "metadata.json")
-      await writeFile(metadata, JSON.stringify({ sampling_rate_hz: hz }))
-      args.push("--metadata", metadata)
-    }
     const readResult = async (name: string) => {
       try {
         return JSON.parse(await readFile(path.join(output, name + ".json"), "utf8"))
