@@ -11,14 +11,15 @@ import type { SampleRows } from "./sample-notes"
 
 const unavailable = (why: string): SampleRows => ({ rows: [], note: "", origin: "reference", unavailable: why })
 
-function fromRows(inputs: InputField[], rows: unknown[]): SampleRows {
+function fromRows(inputs: InputField[], rows: unknown[], expected?: unknown[]): SampleRows {
   const v = judgeReference(inputs, rows)
   if ("notRows" in v) return unavailable("예시 입력의 줄이 표 형식(객체)이 아닙니다")
   const note = `모델에 딸린 예시 입력 ${rows.length}줄`
   if ("missing" in v) return { rows: [], note, origin: "reference", missing: v.missing }
   if ("wrongType" in v) return { rows: [], note, origin: "reference", wrongType: v.wrongType }
   const cut = v.ignored.length > 0 ? ` · 모델이 받지 않아 뺀 칸: ${v.ignored.join(", ")}` : ""
-  return { rows: v.rows, note: note + cut, origin: "reference" }
+  const answers = expected && expected.length === v.rows.length ? { expected } : {}
+  return { rows: v.rows, note: note + cut, origin: "reference", ...answers }
 }
 
 // 등록 서비스가 저장소에 잠깐 못 닿았다(503 registration.store_unavailable · 재시도 표시)면 1초 뒤 한 번만 다시 읽는다.
@@ -35,7 +36,7 @@ export async function loadReferenceRows(versionId: number, inputs: InputField[])
   }
   switch (r.kind) {
     case "ready":
-      return fromRows(inputs, r.rows)
+      return fromRows(inputs, r.rows, r.expected)
     case "missing":
       return unavailable("모델에 예시 입력이 없습니다")
     case "unreadable":

@@ -46,6 +46,23 @@ def test_기준_입력을_엔진과_같은_규칙으로_거른다():
         assert (got.state, got.reason, got.rows) == (ri.UNREADABLE, reason, None), name
 
 
+def test_기준_답은_줄_수가_같고_읽힐_때만_곁들인다():
+    rows, answers = [{"a": 1}, {"a": 2}], [0.5, 1.5]
+    both = ri.read_from_zip(_zip([(ri.INPUT_FILE, json.dumps(rows).encode()), (ri.OUTPUT_FILE, json.dumps(answers).encode())]))
+    assert (both.state, both.rows, both.expected) == (ri.READY, rows, answers)
+    cases = {
+        "답 없음": [(ri.INPUT_FILE, json.dumps(rows).encode())],
+        "줄 수 다름": [(ri.INPUT_FILE, json.dumps(rows).encode()), (ri.OUTPUT_FILE, b"[1]")],
+        "답이 JSON 아님": [(ri.INPUT_FILE, json.dumps(rows).encode()), (ri.OUTPUT_FILE, b"nope")],
+        "답 같은 이름 둘": [(ri.INPUT_FILE, json.dumps(rows).encode()), (ri.OUTPUT_FILE, b"[1,2]"), (ri.OUTPUT_FILE, b"[1,2]")],
+    }
+    for name, files in cases.items():
+        got = ri.read_from_zip(_zip(files))
+        assert (got.state, got.rows, got.expected) == (ri.READY, rows, None), name  # 상태는 그대로 ready
+    only_answer = ri.read_from_zip(_zip([(ri.OUTPUT_FILE, b"[1]")]))
+    assert (only_answer.state, only_answer.expected) == (ri.MISSING, None)
+
+
 class _Body:
     def __init__(self, data: bytes) -> None:
         self._d = data

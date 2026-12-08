@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight, RotateCcw } from "lucide-react"
+import { ArrowRight, CheckCircle2, RotateCcw } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 
@@ -11,6 +11,8 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import type { useInferenceRun } from "@/hooks/use-inference-run"
 import { rangeWord, type InferenceContract } from "@/lib/inference/contract"
 import { hasTrainRange, type NextStep } from "@/lib/inference/next-steps"
+import { referenceMatch } from "@/lib/inference/reference-match"
+import type { SampleRows } from "@/lib/inference/sample-notes"
 import { resultNumbers, resultTitle } from "@/lib/inference/result-numbers"
 import { cn } from "@/lib/utils"
 
@@ -64,6 +66,7 @@ export function ResultStep({
   onRerun,
   next = [],
   onNext,
+  reference = null,
 }: {
   run: Run
   contract: InferenceContract
@@ -73,6 +76,8 @@ export function ResultStep({
   // 결과 아래 「다음에 할 일」(0255). 주소가 없는 걸음(CSV · 끄기)은 onNext 가 맡는다.
   next?: NextStep[]
   onNext?: (id: NextStep["id"]) => void
+  // 묶음 기준 입력 · 답(origin reference). 같은 입력을 넣었을 때만 기준 답과 맞댄 한 줄을 보인다.
+  reference?: SampleRows | null
 }) {
   // 「지난 결과」 는 한 번 펼친 뒤에만 이력을 읽는다. 펼치지 않으면 읽지 않는다.
   const [pastSeen, setPastSeen] = useState(false)
@@ -100,6 +105,13 @@ export function ResultStep({
         <NumbersRow run={run} sent={sent} ranged={hasTrainRange(contract)} inputs={contract.inputs} />
 
         <SummaryLine shown={shown} />
+        <ReferenceLine
+          match={
+            shown.kind === "rows"
+              ? referenceMatch({ sentRows: sent?.rows ?? null, predictions: shown.predictions, referenceRows: reference?.rows ?? null, expected: reference?.expected ?? null })
+              : null
+          }
+        />
         <ResultBody shown={shown} contract={contract} sent={sent} />
       </div>
 
@@ -120,6 +132,21 @@ export function ResultStep({
 }
 
 // 숫자 칸 셋: 모델 처리 시간(엔진 값) · 전체 걸린 시간(화면이 잰 값) · 학습 범위 밖 입력 줄 수. 값을 모르는 칸은 숨긴다.
+// 같은 입력의 기준 답과 맞댄 한 줄. 맞댈 수 없으면(다른 입력 · 기준 답 없음) 그리지 않는다. 색만이 아니라 아이콘 + 글로 말한다.
+function ReferenceLine({ match }: { match: "same" | "differs" | null }) {
+  if (match === null) return null
+  return match === "same" ? (
+    <p className="flex items-center gap-1.5 text-sm text-success" data-testid="result-reference-match">
+      <CheckCircle2 className="size-4" />
+      등록 때 기준 답과 같음
+    </p>
+  ) : (
+    <p className="text-sm text-muted-foreground" data-testid="result-reference-match">
+      등록 때 기준 답과 다름 — 같은 입력의 기준 답과 값이 다릅니다
+    </p>
+  )
+}
+
 // 다음에 할 일 카드. 시나리오 순서 그대로, 주 걸음(학습) 하나만 채운 단추다.
 function NextSteps({ steps, onNext }: { steps: NextStep[]; onNext?: (id: NextStep["id"]) => void }) {
   return (

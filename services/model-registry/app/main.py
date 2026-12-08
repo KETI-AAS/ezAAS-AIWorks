@@ -461,6 +461,8 @@ async def get_reference_input(version_id: str, request: Request):
     body: dict = {"ai_model_version_id": vid, "state": out.state, "file": INPUT_FILE}
     if out.state == READY:
         body["rows"] = out.rows
+        if out.expected is not None:  # 기준 답(선택) — 화면의 「등록 때 기준 답과 같음」(0255)
+            body["expected"] = out.expected
     elif out.state == UNREADABLE:
         body["reason"] = out.reason
     return body

@@ -47,7 +47,7 @@ export type RegistrationResult =
   | { kind: "error"; code: string; message: string }
 
 export type ReferenceInputResult =
-  | { kind: "ready"; rows: unknown[] }
+  | { kind: "ready"; rows: unknown[]; expected?: unknown[] }
   | { kind: "missing" }
   | { kind: "unreadable"; reason: string }
   | { kind: "not_found" }
@@ -197,10 +197,14 @@ export async function getReferenceInput(versionId: number): Promise<ReferenceInp
   if (!r) return { kind: "unreachable" }
   if (r.status === 404) return { kind: "not_found" }
   if (r.status !== 200) return errorOf(r.status, r.body)
-  const b = r.body as { state?: unknown; rows?: unknown; reason?: unknown } | null
+  const b = r.body as { state?: unknown; rows?: unknown; reason?: unknown; expected?: unknown } | null
   if (!b || typeof b !== "object") return bad("기준 입력 본문이 객체가 아니다")
   if (b.state === "missing") return { kind: "missing" }
   if (b.state === "unreadable") return { kind: "unreadable", reason: typeof b.reason === "string" ? b.reason : "unknown" }
-  if (b.state === "ready") return Array.isArray(b.rows) ? { kind: "ready", rows: b.rows } : bad("rows 가 배열이 아니다")
+  // 기준 답(선택 · 0255)은 줄 수가 같은 배열일 때만 곁들인다. 아니면 없는 것으로.
+  if (b.state === "ready")
+    return Array.isArray(b.rows)
+      ? { kind: "ready", rows: b.rows, ...(Array.isArray(b.expected) && b.expected.length === b.rows.length ? { expected: b.expected } : {}) }
+      : bad("rows 가 배열이 아니다")
   return bad("state 를 알 수 없다")
 }

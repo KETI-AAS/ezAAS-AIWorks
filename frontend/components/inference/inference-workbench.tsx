@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 
 import { ContractBlocked } from "@/components/inference/contract-blocked"
@@ -54,6 +54,15 @@ function Steps({ model, binding, contract, notes, live, sampleRows, datasetName,
   // 「다른 값으로 다시 실행」 을 누른 실행. 새 실행이 시작되면(시작 시각이 바뀌면) 저절로 풀린다. 입력 · 보낸 값은 남는다.
   const [fold, setFold] = useState<{ startedAt: number | null } | null>(null)
   const step = stepOf(run.phase, fold !== null && fold.startedAt === run.startedAt)
+  // 결과 카드의 「등록 때 기준 답과 같음」 이 맞댈 묶음 기준 입력 · 답(0255). 입력 카드가 이미 읽는 같은 약속을 기다린다.
+  const [reference, setReference] = useState<SampleRows | null>(null)
+  useEffect(() => {
+    let live = true
+    sampleRows?.then((v) => live && setReference(v)).catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [sampleRows])
   const versionId = binding?.versionId ?? null
   // 작은 추론의 실패 글은 걸음 ① 의 실행 단추 위에. 큰 추론의 실패 · 취소는 진행 칸이 그린다.
   const notice = run.phase === "error" && run.error && run.job?.status !== "failed" ? <DeError error={run.error} /> : null
@@ -70,6 +79,7 @@ function Steps({ model, binding, contract, notes, live, sampleRows, datasetName,
           contract={contract}
           versionId={versionId}
           sent={sent ?? (adopted ? { rows: adopted } : null)}
+          reference={reference?.origin === "reference" ? reference : null}
           onRerun={() => setFold({ startedAt: run.startedAt })}
           next={nextSteps({ versionId, compositionId: binding?.compositionId ?? null, csv: isTableContract(contract), servingOn: live.serving?.state === "on" })}
           onNext={(id) => {

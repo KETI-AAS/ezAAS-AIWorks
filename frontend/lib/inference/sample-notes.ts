@@ -11,6 +11,8 @@ export type SampleRows = {
   note: string
   // 견본 CSV 인가 묶음 기준 입력인가 — 엇갈림 알림 낱말을 가른다.
   origin: "sample" | "reference"
+  // 묶음 기준 입력이 기준 답(reference/output.json)을 함께 가졌을 때만, rows 와 같은 순서 · 같은 길이(0255 「등록 때 기준 답과 같음」).
+  expected?: unknown[]
   missing?: string[]
   wrongType?: string[]
   unavailable?: string
