@@ -55,6 +55,7 @@ import { registrationResultHref, requestActivityId, settleRegister } from "@/lib
 import { HubImportPanel } from "@/components/register/hub-import-panel"
 import type { HubItem } from "@/lib/register/hub-client"
 import { HUB_REGISTER_REASON } from "@/lib/register/hub-view"
+import type { ZipMeta } from "@/lib/register/bundle/zip-meta"
 import { categoryOfFile, modalityCategoryNote } from "@/lib/register/column-checks"
 import { aasPrefill, datasetNameFromFile, refill, type Prefill } from "@/lib/register/prefill"
 import { INITIAL_MODEL_ASSET_TYPE, registerGate, toRegisterInput, ZIP_ASSET_TYPES } from "@/lib/register/old-flow"
@@ -536,6 +537,17 @@ export function RegisterWorkflow() {
     setOutputNames: (names: string[]) => {
       setInferForm((f) => ({ ...f, outputNames: names.join(";") }))
       touchInferField("outputNames")
+    },
+    answered: { outputTarget: inference.outputTarget, outputNames: inference.outputNames, problem: inference.problem, classValues: inference.classValues },
+    applyZipMeta: (meta: ZipMeta) => {
+      setInferForm((f) => ({
+        ...f,
+        ...(meta.problem ? { problem: meta.problem } : {}),
+        ...(meta.target ? { outputTarget: meta.target } : {}),
+        ...(meta.outputs ? { outputNames: meta.outputs.join(";") } : {}),
+        ...(meta.classes ? { classValues: meta.classes.join(";") } : {}),
+      }))
+      for (const field of ["problem", "outputTarget", "outputNames", "classValues"] as const) touchInferField(field)
     },
   }
   /** 데이터셋 파일을 고른다: 이름 칸이 비었거나 지난 파일 이름 그대로면 이 파일 이름으로 채운다(0256 감사 11). */

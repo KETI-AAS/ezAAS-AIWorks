@@ -9,6 +9,8 @@ import type { BundleMaterials } from "@/hooks/use-bundle-materials"
 import { Button } from "@/components/ui/button"
 import { MISSING_ENTRY } from "@/lib/register/bundle/materials"
 import { answerOutputsNote } from "@/lib/register/column-checks"
+import { zipMetaGaps, type ZipMetaGap } from "@/lib/register/bundle/zip-meta"
+import { problemWord } from "@/lib/register/code-words"
 import { MODEL_ACCEPT, TOOL_LIMITS } from "@/lib/register/bundle/tools"
 import { FIELD_NAME } from "@/lib/register/field-names"
 import type { ModelPath } from "@/lib/register/question-flow"
@@ -243,6 +245,30 @@ export function BundleZipView({ m }: { m: ModelView }) {
           ))}
         </ul>
       )}
+      <ZipMetaNote m={m} />
+    </div>
+  )
+}
+
+const ZIP_META_FIELD: Record<ZipMetaGap["field"], string> = { problem: FIELD_NAME.problem, target: FIELD_NAME.target, outputs: FIELD_NAME.outputNames, classes: FIELD_NAME.classValues }
+const zipMetaValue = (g: ZipMetaGap, v: string) => (g.field === "problem" ? problemWord(v) : v)
+
+/** 묶음 meta.json 이 앞 답과 다르면 칸마다 두 값을 보이고, 한 번 눌러 앞 답을 meta.json 값으로 바꾼다(0256 감사 5) — 엔진은 meta.json 을 먼저 읽는다. */
+function ZipMetaNote({ m }: { m: ModelView }) {
+  const meta = m.bundle.zip ? m.bundle.zipMeta : null
+  const gaps = meta ? zipMetaGaps(meta, m.answered) : []
+  if (!meta || gaps.length === 0) return null
+  return (
+    <div className="flex flex-col items-start gap-1 rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100" data-testid="bundle-zip-meta-note">
+      <p className="text-xs">{NOTE_TEXT.zipMetaHead}</p>
+      <ul className="text-xs [overflow-wrap:anywhere]">
+        {gaps.map((g) => (
+          <li key={g.field}>{`${ZIP_META_FIELD[g.field]}: 묶음 ${zipMetaValue(g, g.meta)} · 적은 값 ${zipMetaValue(g, g.answered)}`}</li>
+        ))}
+      </ul>
+      <Button type="button" variant="outline" size="sm" data-testid="bundle-zip-meta-apply" onClick={() => m.applyZipMeta(meta)} disabled={m.submitting}>
+        {NOTE_TEXT.applyZipMeta}
+      </Button>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { BundleMaterials } from "@/hooks/use-bundle-materials"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import { isRegistrableAsset } from "@/lib/register/old-flow"
+import type { AnsweredInference, ZipMeta } from "@/lib/register/bundle/zip-meta"
 import type { ModelPath } from "@/lib/register/question-flow"
 import { FILL_WORDS, NOTE_TEXT } from "@/lib/register/question-text"
 
@@ -36,6 +37,9 @@ export type ModelView = {
   /** AAS 묶음에서 적은 출력 이름 · 바꾸기 — 기준 답 물음이 기준 답 열과 맞대어 다르면 한 번 눌러 바꾼다(0256 감사 6) */
   outputNames: string[]
   setOutputNames: (names: string[]) => void
+  /** 앞에서 적은 추론 칸(A3 · A4) · 묶음 meta.json 값으로 바꾸기 — zip 물음이 맞대어 다르면 한 번 눌러 바꾼다(0256 감사 5) */
+  answered: AnsweredInference
+  applyZipMeta: (meta: ZipMeta) => void
 }
 
 export function ModelFileView({ m }: { m: ModelView }) {

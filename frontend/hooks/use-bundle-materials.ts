@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react"
 import { autoTable, cellKey, readDatasetHead, tableRead, type AutoTable, type Edits } from "@/lib/register/bundle/auto-input"
 import { judgeMaterials, type MaterialsInput } from "@/lib/register/bundle/materials"
 import { readReferenceFile, referenceRows, type ReferenceRead, type ReferenceSide } from "@/lib/register/bundle/reference"
+import { parseZipMeta, readZipMeta, type ZipMeta } from "@/lib/register/bundle/zip-meta"
 import { zipReport, type ZipReport } from "@/lib/register/bundle/zip-top"
 import type { ModelPath } from "@/lib/register/question-flow"
 
@@ -75,6 +76,8 @@ export function useBundleMaterials(c: BundleContext) {
         ? { state: "failed", reason: head.reason }
         : { state: "reading" }
   const zipSeen: ZipReport | null = useRead(zip, (file) => zipReport(file, c.needReference), `zip-${c.needReference}`)
+  // 묶음 맨 위 meta.json(엔진이 먼저 읽는 값) — 앞 답과 맞대어 다르면 zip 물음에서 알린다(0256 감사 5). 못 읽으면 null
+  const zipMeta: ZipMeta | null = useRead(zip, async (file) => { const t = await readZipMeta(file); return t === null ? null : parseZipMeta(t) }, "zip-meta")
   const classValues = c.classValues.join(";")
   const judged = useMemo(
     () =>
@@ -103,6 +106,7 @@ export function useBundleMaterials(c: BundleContext) {
     /** 읽은 기준 답(읽는 중 · 안 골랐으면 null) — 라벨 미리 채움이 쓴다(0231) */
     answer,
     zipSeen,
+    zipMeta,
     reset,
   }
 }
