@@ -206,6 +206,9 @@ export const NOTE_TEXT = {
   assetTypeNotYet: "아직 등록 못 함",
   // 기준 답 열 ↔ 출력 이름이 다를 때 한 번 눌러 바꾸는 단추(0256 감사 6)
   applyAnswerOutputs: "출력 이름을 기준 답 열로 바꾸기",
+  // zip 묶음 meta.json 이 앞 답과 다를 때(0256 감사 5)
+  zipMetaHead: "묶음 meta.json 의 값이 앞에서 적은 값과 다릅니다 — AI 엔진은 묶음 값을 먼저 씁니다",
+  applyZipMeta: "앞 답을 묶음 meta.json 값으로 바꾸기",
   classHint: "이 데이터셋의 클래스 이름",
   pythonMissing: "AAS 에 파이썬 버전이 없습니다 — 모델을 만든 버전을 골라 주세요. 고르기 전에는 다음으로 갈 수 없습니다",
   pythonPlaceholder: "파이썬 버전 선택",

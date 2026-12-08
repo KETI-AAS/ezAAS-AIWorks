@@ -271,7 +271,21 @@ test("(가짜 응답) zip: 맨 위 자리를 보여 주고 둘 수 없는 이름
   await pick(page, "asset-file-model", "good.zip", await fakeBundle())
   await expect(page.getByTestId("asset-file-model-message")).toHaveCount(0)
   await expect(page.getByTestId("bundle-zip-tree").locator("[data-bad]")).toHaveCount(0)
+  await expect(page.getByTestId("bundle-zip-meta-note")).toHaveCount(0) // meta.json 이 없으면 맞대지 않는다
   await expect(nextButton(page)).toBeEnabled()
+  // 묶음 meta.json 이 앞 답(회귀 · 타깃 yield · 출력 yield)과 다르면 칸마다 두 값을 보이고, 한 번 눌러 앞 답을 바꾼다(0256 감사 5)
+  const files = ["entry.py", "model/m.cbm", "reference/input.json", "reference/output.json"].map((name) => ({ name, data: new Blob(["x"]) }))
+  const meta = JSON.stringify({ algorithm: "catboost", target: "y2", problem_type: "regression", outputs: ["y2"], classes: null })
+  const withMeta = Buffer.from(await (await storeZip([...files, { name: "meta.json", data: new Blob([meta]) }])).arrayBuffer())
+  await pick(page, "asset-file-model", "meta.zip", withMeta)
+  const note = page.getByTestId("bundle-zip-meta-note")
+  await expect(note).toContainText("타깃 열 (Target): 묶음 y2 · 적은 값 yield")
+  await expect(note).toContainText("출력 이름 (Output): 묶음 y2 · 적은 값 yield")
+  await expect(note).not.toContainText("문제 유형") // 같은 칸은 말하지 않는다
+  await shot(page, "0256-zip-meta-알림-1440")
+  await page.getByTestId("bundle-zip-meta-apply").click()
+  await expect(note).toHaveCount(0)
+  await expect(page.getByTestId("answered-A3")).toContainText("y2 / y2")
 })
 
 test("(가짜 응답) AAS 에 라벨이 없으면 라벨 물음에서 기준 답을 골라 타깃 열 고유값으로 채우고, 같은 파일이 모델 물음에 남는다 (0231)", async ({ page }) => {
