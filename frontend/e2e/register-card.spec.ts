@@ -122,7 +122,7 @@ test("모델 상세: 고르기 전에 등록한 모델은 세 줄 없이 지금�
 })
 
 // 등록 요청이 데이터셋 글 때문에 바뀌지 않았음을 맞대는 이름표. 지금까지(0200)의 머리글 그대로다 — X-Dataset-Summary 같은 이름은 없다.
-const REGISTER_HEADER_NAMES = ["content-type", "x-dataset-detail-type", "x-dataset-sha256", "x-dataset-task", "x-dataset-title", "x-file-name", "x-hub-instance-key", "x-inference-fields", "x-model-keywords", "x-model-name", "x-model-summary", "x-python-version", "x-task-type", "x-visibility"]
+const REGISTER_HEADER_NAMES = ["content-type", "x-dataset-detail-type", "x-dataset-sha256", "x-dataset-title", "x-file-name", "x-hub-instance-key", "x-inference-fields", "x-model-keywords", "x-model-name", "x-model-summary", "x-python-version", "x-task-type", "x-visibility"]
 
 test("데이터셋 개요 · 키워드 · 공개 범위: 등록 요청은 그대로 · 따로 저장 · 못 남기면 다시 저장 · 상세에 그대로 보인다", async ({ page }) => {
   let registerReq: { names: string[]; body: string; visibility?: string } | null = null

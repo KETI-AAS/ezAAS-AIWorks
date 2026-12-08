@@ -51,12 +51,13 @@ describe("칸 정의 목록", () => {
     for (const f of FIELDS) if (f.kind === "custom" && f.required) expect(f.filledBy, f.id).toBeTruthy()
   })
 
-  it("태스크 칸은 묻지 않는 칸(derived)이다 — 그리지도 채움을 따지지도 않지만 요청 자리 · 뼈대는 그대로 남는다(0256)", () => {
+  it("태스크 칸은 묻지 않는 칸(derived)이다 — 그리지도 채움을 따지지도 않고 뼈대로 남으며, 데이터셋 태스크 요청 자리는 없다(0256)", () => {
     const task = FIELDS.find((f) => f.id === "task")
-    expect(task).toMatchObject({ derived: true, core: true, enabled: true, request: "datasetTask" })
+    expect(task).toMatchObject({ derived: true, core: true, enabled: true })
+    expect(task).not.toHaveProperty("request")
     expect(fieldsOf("M3").map((f) => f.id)).toEqual(["title"])
     expect(readyOf(values({ model: { ...model, task: "" } })).M3).toBe(true)
-    expect(slotValues({ model, dataset })).toHaveProperty("datasetTask", "Regression")
+    expect(slotValues({ model, dataset })).not.toHaveProperty("datasetTask")
     expect(answerLine("M3", { ...answers, title: "베어링 모델" })).toBe("베어링 모델")
   })
 
@@ -114,7 +115,7 @@ describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
     expect(h).toMatchObject(modelCardHeaders(card))
     expect(decodeURIComponent(h["X-Dataset-Title"])).toBe("베어링 진동")
     expect(decodeURIComponent(h["X-Dataset-Detail-Type"])).toBe("진동 데이터")
-    expect(h["X-Dataset-Task"]).toBe("Regression")
+    expect(h).not.toHaveProperty("X-Dataset-Task")
   })
 
   it("칸을 다른 물음으로 옮기면(question 한 줄) 그 물음에서 그려지고 채움 판정도 따라간다", () => {

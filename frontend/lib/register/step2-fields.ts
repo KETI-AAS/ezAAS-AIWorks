@@ -77,8 +77,9 @@ export const FIELDS: readonly FieldDef[] = [
   // 파이썬 버전은 엔진이 실행 이미지를 고르는 데 쓰므로 넘길 수 없다 — AAS 가 주었거나 사람이 골랐으면 찬 것이다
   { id: "pyVer", question: "M2", kind: "custom", custom: "pythonVersion", filledBy: "pythonVersion", required: true, enabled: true, core: true },
   { id: "title", question: "M3", kind: "text", form: "model", key: "title", required: true, enabled: true, core: true },
-  // 태스크는 묻지 않는다(derived): 문제 유형(A4)과 라벨 수에서 쓰는 자리에서 계산해(task-of-problem) 모델 태스크(X-Task-Type) · 데이터셋 태스크(요청 자리)에 같은 값을 싣는다(0256)
-  { id: "task", question: "M3", kind: "select", options: "tasks", form: "model", key: "task", required: true, enabled: true, core: true, derived: true, request: "datasetTask" },
+  // 태스크는 묻지 않는다(derived): 문제 유형(A4)과 라벨 수에서 쓰는 자리에서 계산해(task-of-problem) 모델 태스크(X-Task-Type)에 싣는다(0256).
+  // 데이터셋 태스크는 따로 보내지 않는다 — 서비스가 A4 하나로 적는다(0256 감사 10)
+  { id: "task", question: "M3", kind: "select", options: "tasks", form: "model", key: "task", required: true, enabled: true, core: true, derived: true },
   { id: "summary", question: "M4", kind: "textarea", limit: "summary", form: "model", key: "summary", required: true, enabled: true, request: "modelSummary" },
   { id: "keywords", question: "M4", kind: "keywords", limit: "keywords", form: "model", key: "keywords", required: true, enabled: true, request: "modelKeywords" },
   // 데이터셋 묶음

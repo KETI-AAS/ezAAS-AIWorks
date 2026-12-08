@@ -97,7 +97,7 @@ test("목록 읽기(GET): 서비스에 닿지 못하면 503", async () => {
   expect(res.status).toBe(503)
 })
 
-test("등록 중계는 데이터셋 지문 · 세부 유형 · 적용 과제 머리글 셋을 더 넘긴다(0221)", async () => {
+test("등록 중계는 데이터셋 지문 · 세부 유형 머리글을 더 넘기고, 적용 과제 머리글은 넘기지 않는다(0221 · 0256)", async () => {
   fetchMock.mockResolvedValue(Response.json({ ai_model_id: 1 }, { status: 201 }))
   await POST(
     new Request("http://x/api/model-registrations", {
@@ -109,6 +109,6 @@ test("등록 중계는 데이터셋 지문 · 세부 유형 · 적용 과제 머
   const h = fetchMock.mock.calls[0][1].headers as Headers
   expect(h.get("x-dataset-sha256")).toBe("cd".repeat(32))
   expect(h.get("x-dataset-detail-type")).toBe("%ED%91%9C")
-  expect(h.get("x-dataset-task")).toBe("%EC%B6%94%EC%A0%95")
+  expect(h.get("x-dataset-task")).toBeNull()
   expect(h.get("x-dataset-file-name")).toBeNull()
 })

@@ -249,7 +249,7 @@ test("(가짜 응답) 옛 흐름: 허브 인스턴스 가져오기 → 추출 ·
   expect(uploads).toEqual([{ fileName: "data.csv", bytes: "a,b\n1,2\n".length }])
   expect(h["x-dataset-sha256"]).toBe(DATASET_SHA)
   expect(decodeURIComponent(h["x-dataset-detail-type"])).toBeTruthy()
-  expect(decodeURIComponent(h["x-dataset-task"])).toBe("binary_classification")
+  expect(h).not.toHaveProperty("x-dataset-task") // 서비스가 A4 로 적는다(0256 감사 10)
 
   // 진짜 결과 부품이 보인다(올리기 준비 호출 실패는 응답에 적힌 그대로)
   await expect(page.getByTestId("registration-result")).toContainText("등록했습니다")
@@ -400,7 +400,7 @@ test("(가짜 응답) 옛 흐름: 제목 물음에는 태스크 칸이 없고, �
 
   const h = seen[0].headers
   expect(decodeURIComponent(h["x-task-type"])).toBe("binary_classification")
-  expect(decodeURIComponent(h["x-dataset-task"])).toBe("binary_classification")
+  expect(h).not.toHaveProperty("x-dataset-task") // 서비스가 A4 로 적는다(0256 감사 10)
 })
 
 test("(가짜 응답) 옛 흐름: 문제 유형을 회귀로 고치면(고치기) 3 단계 요약 · 요청 모두 회귀가 되고 묵은 태스크가 남지 않는다", async ({ page }) => {
@@ -420,7 +420,7 @@ test("(가짜 응답) 옛 흐름: 문제 유형을 회귀로 고치면(고치기
 
   const h = seen[0].headers
   expect(decodeURIComponent(h["x-task-type"])).toBe("regression")
-  expect(decodeURIComponent(h["x-dataset-task"])).toBe("regression")
+  expect(h).not.toHaveProperty("x-dataset-task") // 서비스가 A4 로 적는다(0256 감사 10)
 })
 
 test("(가짜 응답) 옛 흐름: 분류는 라벨을 두 개 이상 적어야 다음으로 간다(하나면 까닭 한 줄)", async ({ page }) => {

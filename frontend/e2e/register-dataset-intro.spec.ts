@@ -68,7 +68,7 @@ async function register(page: Page, seen: Seen) {
   return { headers: kept, card: seen.card[0].postDataJSON() as Record<string, unknown> }
 }
 
-test("이름 있는 AAS: 제목 · 태스크를 묻지 않고, 공개 범위 처음 값은 비공개, 요청에 제목 없음 · 데이터셋 태스크 = 모델 태스크(문제 유형에서 계산)", async ({ page }) => {
+test("이름 있는 AAS: 제목 · 태스크를 묻지 않고, 공개 범위 처음 값은 비공개, 요청에 제목 없음 · 데이터셋 태스크 머리글 없음(서비스가 문제 유형으로 적음)", async ({ page }) => {
   const seen = await toStep2(page, [prop("Name", "검증 데이터 이름")])
   await fillStep2(page, { ...MODEL, stopAt: "D4" })
   await expectOpen(page, "D4")
@@ -96,8 +96,8 @@ test("이름 있는 AAS: 제목 · 태스크를 묻지 않고, 공개 범위 처
   const sent = await register(page, seen)
   console.log("SENT named " + JSON.stringify(sent))
   expect(sent.headers).not.toHaveProperty("x-dataset-title")
-  expect(sent.headers["x-dataset-task"]).toBeTruthy()
-  expect(sent.headers["x-dataset-task"]).toBe(sent.headers["x-task-type"])
+  expect(sent.headers).not.toHaveProperty("x-dataset-task") // 데이터셋 태스크는 서비스가 A4 로 적는다(0256 감사 10)
+  expect(sent.headers["x-task-type"]).toBeTruthy()
   expect(sent.headers["x-visibility"]).toBe("private")
   expect(sent.card).toEqual({ summary: "검증 개요", keywords: ["검증어"], visibility: "private" })
 })
@@ -134,7 +134,7 @@ for (const [label, elements] of [
     const sent = await register(page, seen)
     console.log(`SENT unnamed(${label}) ` + JSON.stringify(sent))
     expect(sent.headers["x-dataset-title"]).toBe("사람이 적은 제목")
-    expect(sent.headers["x-dataset-task"]).toBe(sent.headers["x-task-type"])
+    expect(sent.headers).not.toHaveProperty("x-dataset-task")
     expect(sent.headers["x-visibility"]).toBe("private")
   })
 }
