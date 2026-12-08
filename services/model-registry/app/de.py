@@ -1,5 +1,5 @@
 # DE 부르기(띄우기 준비 · 판 상태 · 학습 계약 읽기 · 학습 산출 받기 · 학습 = 판 잇기).
-# httpx 는 이 파일에서만 import 한다. HTTP · 네트워크 오류는 던지지 않고 결과로 바꾼다.
+# 엔진 부르기의 httpx 는 이 파일에서만 import 한다(Hub 는 hub.py · 입력 파일 넘김은 inputs_forward.py). HTTP · 네트워크 오류는 던지지 않고 결과로 바꾼다.
 import hashlib
 import logging
 import re

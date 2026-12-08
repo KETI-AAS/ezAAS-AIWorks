@@ -25,7 +25,7 @@
 | `app/catalog_view.py` | 목록 · 상세의 날 값 → 응답 모양(성능 값 · 프레임워크 · 입력 열 · 데이터셋 건수 · AAS environment). 표에 없는 칸은 None · 빈 목록. 순수 |
 | `app/hub_view.py` | 허브 표의 날 값 → 응답 모양(`list_body` · `environment_body` — 환경 묶기는 `aasx_pack.bind_environment`) · 동기화 기준 시각 · 멈춤(`sync_view`). 순수 |
 | `app/db_contract.py` | 학습 계약 거울 쓰기 · 지우기(`write_train_contract` · `clear_train_contract`) - 짝 → 데이터셋 → 현재 판의 `metadata.aiworks_train_contract["<판 번호>"]`. 판 다시 쓰기 · 새 판 넣기 때 계약 지키기 |
-| `app/de.py` | DE 띄우기 준비 부르기(`prepare`) · 판 상태 · 학습 계약 읽기 · 학습 산출 받기(`fetch_artifact`: 임시 파일로 흘리며 해시 · 크기 · 전체 시간 상한) · 학습 = 판 잇기(`link_produced_version`). httpx 는 이 파일에만. 던지지 않고 결과 꼴로 돌려준다 |
+| `app/de.py` | DE 띄우기 준비 부르기(`prepare`) · 판 상태 · 학습 계약 읽기 · 학습 산출 받기(`fetch_artifact`: 임시 파일로 흘리며 해시 · 크기 · 전체 시간 상한) · 학습 = 판 잇기(`link_produced_version`). 엔진 부르기의 httpx 는 이 파일에만(Hub 는 `hub.py` · 입력 파일 넘김은 `inputs_forward.py`). 던지지 않고 결과 꼴로 돌려준다 |
 | `app/train_contract.py` | 학습 계약 맞추기 순서(`sync_one`) · 읽기 때 게으른 맞추기(`fill_missing`) · 쓸 값 검사(`check_form`). 어댑터는 인자로 받는다 |
 | `app/sync_train_contracts.py` | 전부 맞추기 명령(`uv run python -m app.sync_train_contracts`) |
 | `app/register.py` | 등록 순서 · AASX 검사 한 곳(`read_aas`, 등록과 올리기가 같이 부른다) · 올리기(`upload_aasx`). 어댑터를 `Deps` 로 받는다. FastAPI 를 모른다 |
@@ -36,6 +36,7 @@
 | `app/dataset_card.py` · `app/db_dataset_card.py` | 등록 뒤 데이터셋 개요 · 키워드 · 공개 범위 저장 순서(본문 검사 · 주인 확인) · 쓰기 SQL. 검사는 `model_card.py` 것을 쓴다. psycopg 는 뒤쪽 파일에만 |
 | `app/dataset_file.py` · `app/db_dataset_file.py` | 학습 데이터셋 파일 올리기 순서(`upload_dataset` — 꼴 가름 `detect_format` · 저장소에 없을 때만 올림 · storage_object 한 행) · SQL(`upsert_dataset_object` · 등록 때 행 확인 `find_dataset_object` · 내려받기 대상 읽기 `read_download_target`). psycopg 는 뒤쪽 파일에만 |
 | `app/training_dataset.py` · `app/db_training_dataset.py` | 학습 데이터셋 잇기(0245) — 열 대조(`decide` · 순수: 기준 입력의 입력 칸 + 타깃 = 올린 csv 의 열) · 엔진 학습 데이터셋 사슬 쓰기(`link_ready_dataset`). psycopg 는 뒤쪽 파일에만 |
+| `app/inputs_forward.py` | `POST /inference-inputs` 넘김(0268) — 머리글 넷(`Content-Type` · `Content-Length` · `X-File-Name` · `X-Actor-User-Id`) + 받아들인 요청 ID 를 붙여 본문을 조각 단위로 입력 파일 서비스에 흘리고, 그 응답 코드 · 몸 · `Content-Type` · `Retry-After` 를 그대로 돌려준다. 꺼짐 · 연결 실패 502 · 시간 넘김 504. 본문을 모으지도 디스크에 쓰지도 않는다 |
 | `app/download.py` | 파일 내려받기 순서(`open_download` — 판 찾기 → 대상 객체 → 공개 범위 규칙 `check_visibility` → 저장소에서 열기 → 머리글). 공개 범위 규칙은 이 파일 한 곳. FastAPI 를 모른다 |
 | `app/audit.py` | `audit_log` 한 행 쓰기(`write_audit`) · detail 허용 목록. psycopg 연결은 부르는 쪽의 것 |
 | `tests/` | 단위 시험 |
@@ -67,6 +68,8 @@
 | `REGISTRY_DATASET_MAX_BYTES` | 올리는 데이터셋 파일 한 개 상한(정수가 아니면 시작을 멈춘다). 넘으면 413 | 1,000,000,000 바이트 |
 | `REGISTRY_AASX_MAX_BYTES` | 올리는 AASX 한 개 상한(정수가 아니면 시작을 멈춘다) | 100,000,000 바이트 |
 | `REGISTRY_DE_ARTIFACT_TIMEOUT_SECONDS` | 엔진에서 학습 산출(묶음 · AASX) 하나를 흘려 받는 전체 시간 상한. 0 보다 큰 숫자가 아니면 시작을 멈춘다. 읽기용 2초 상한과 따로다. 크기 상한은 `REGISTRY_MODEL_MAX_BYTES` 를 쓴다 | 120 초 |
+| `REGISTRY_INPUTS_URL` | `POST /inference-inputs` 를 넘길 입력 파일 서비스 주소(끝 `/` 는 뗀다). `http(s)://` 가 아니면 시작을 멈춘다 | `http://127.0.0.1:8101` |
+| `REGISTRY_INPUTS_TIMEOUT_SECONDS` | 넘김 한 번의 보내기 · 답 기다리기 상한(입력 파일 서비스가 본문을 다 받은 뒤 저장소에 올리고 행을 쓰는 시간까지 든다. 연결은 5초 따로). 0 보다 큰 숫자가 아니면 시작을 멈춘다 | 120 초 |
 | `REGISTRY_NAMEPLATE_SEMANTIC_IDS` | 규격 값(IDTA)과 Hub 템플릿 두 꼴(ezmodel-hub SubmodelTemplate · Submodel, 기본으로 받음 — 2026-11-24 실측)에 더해 명판으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
 | `REGISTRY_DATASET_SEMANTIC_IDS` | 규격 값(IDTA)과 Hub 템플릿 두 꼴(기본으로 받음)에 더해 데이터셋으로 받을 semanticId(쉼표로 가른 목록, 선택) | 빈 값 |
 
@@ -86,6 +89,7 @@
 | `GET /hub-instances/{instance_key}/environment?include_deleted=` | 인스턴스 하나의 `aas_shells_json` · `aas_submodels_json` · `aas_concept_desc_json` 을 `{"assetAdministrationShells","submodels","conceptDescriptions"}` 로 묶은 `environment`(**읽기만**). JSON 바이트가 `REGISTRY_AASX_MAX_BYTES` 를 넘으면 `environment: null` + `environment_omitted: "too_large"`(올리기 응답과 같은 꼴). 키가 양의 정수가 아니거나 `include_deleted` 가 true · false 가 아니면 400, 표에 없으면 404 `hub_instance_not_found`. 기본은 목록과 같은 조건 안의 것만 열고, 표에는 있으나 조건 밖(지워짐 · 검증 fail · AID 나 AIMN 없음)이면 404 `hub_instance_not_in_list`. `include_deleted=true` 면 조건 없이 읽힌다(`deleted` 로 알림 — 검수용) | 200 |
 | `POST /aasx-uploads` | 본문 = AASX 그대로(raw). 등록과 같은 검사를 하고 통과하면 저장소에만 올린다(행 없음) | 201 |
 | `POST /dataset-uploads` | 본문 = 학습 데이터셋 파일 그대로(꼴은 가리지 않는다 · 상한 `REGISTRY_DATASET_MAX_BYTES`). 행위자 → 상한 413 → 본문 흘려 지문 · 크기 → 꼴 가름 → 저장소 `aas-datasets` 에 `sha256/<지문>` 이 없을 때만 올림 → `storage_object` 한 행(`object_type` = 꼴). 같은 파일을 또 올리면 객체 · 행은 한 벌, 응답은 처음 올린 이름 · 꼴. 응답 `{sha256, size_bytes, file_name, format, storage_object_id}`. 빈 파일 400 `empty` · 저장소 멈춤 503 `store_unavailable` | 201 |
+| `POST /inference-inputs` | v1 화면의 입력 파일 올리기(0268). 본문 = 입력 파일 그대로. **검사 · 저장은 입력 파일 서비스 몫** — 여기서는 그대로 넘기고 그 답(201 `{storage_object_id, content_hash, size_bytes, reused}` 또는 그쪽 오류)을 코드 · 몸 그대로 돌려준다. 입력 파일 서비스에 닿지 못하면 502 `input.service_unreachable`, 시간을 넘기면 504 `input.service_timeout`(둘 다 재시도 가능) | 입력 파일 서비스의 답 그대로 |
 | `POST /model-registrations` | 본문 = 모델 묶음 zip 그대로. 등록 한 번. 데이터셋 파일 머리글 셋(아래)이 있으면 그 파일을 데이터셋 판에 잇는다 | 201 |
 | `GET /model-registrations/{version_id}/files/{kind}` | 그 판의 파일을 1 MiB 덩어리로 흘려 보낸다. `kind` = `model`(모델 zip) · `dataset`(그 판이 등록 때 묶은 데이터셋 판의 파일), 그 밖이면 400 `bad_request`. 판이 없으면 404 `not_found` · 데이터셋 파일이 없으면 404 `no_dataset_file` · 저장소에 객체가 없으면 404 `file_missing` · 저장소 멈춤 503 `store_unavailable`. **공개 범위**(`download.py` 한 곳): 모델 파일은 그 모델 첫 판의 `details._registry.visibility`, 데이터셋 파일은 첫 판의 `details._registry.dataset_card.visibility`(없으면 모델 값)를 따르고, `private` 이고 요청한 사람이 등록한 사람이 아니면 403 `not_owner` — 공개이거나 값이 없는 옛 등록은 누구나. **로그인이 생기기 전까지 이름뿐인 통제다**(행위자는 스스로 밝힌 머리글 값). 응답 머리글: `Content-Type` · `Content-Length` · `X-Content-Sha256` · `Content-Disposition: attachment; filename="<ASCII 대체>"; filename*=UTF-8''<퍼센트 인코딩>` | 200 |
 | `POST /train-runs/{job_id}/registration` | 학습 번호로 등록 한 번(본문 없음). 엔진에서 AASX · 묶음을 받아 판 · 짝 · 데이터셋을 쓰고, 엔진에 「이 학습 = 그 판」을 잇고, 준비를 부른다(아래 「학습 번호로 등록」). 번호가 양의 정수가 아니면 400 `bad_request` | 새로 만듦 201 · 이미 · 이어서 이음 200 |
@@ -331,6 +335,9 @@ ReadyDataset 이 고른 모델의 학습 데이터 계약을 공유 DB 에서 �
 | `registration.train_not_found` | 404 | 엔진 404 `job.not_found` — 없는 학습이거나 남의 학습 |
 | `registration.artifact_hash_mismatch` | 502 | 받은 바이트의 해시가 엔진 `X-Content-SHA256` 와 다르거나 엔진이 해시를 말하지 않았다(재시도 불가) |
 | `registration.db_unavailable` | 503 | DB 에 닿지 못했다(재시도 가능) |
+| `input.service_unreachable` | 502 | `POST /inference-inputs` 넘김 — 입력 파일 서비스가 꺼졌거나 닿지 못했다 · 중간에 끊겼다(재시도 가능) |
+| `input.service_timeout` | 504 | `POST /inference-inputs` 넘김 — 입력 파일 서비스가 `REGISTRY_INPUTS_TIMEOUT_SECONDS` 안에 답하지 않았다(재시도 가능) |
+| `input.client_disconnected` | 400 | `POST /inference-inputs` 넘김 — 보낸 쪽이 본문을 다 보내기 전에 끊었다 |
 | `registration.db_error` | 500 | DB 쓰기(읽기 경로는 읽기)가 실패했다. 한 트랜잭션이라 행이 남지 않는다 |
 
 ## 실행

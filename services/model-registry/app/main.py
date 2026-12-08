@@ -2,7 +2,8 @@
 # · POST /model-registrations/{id}/train-contract · POST /model-registrations/{id}/overrides · POST /model-registrations/{id}/dataset-card
 # · GET /model-registrations/{id}/reference-input · GET /model-registrations/{id}/files/{model|dataset}(파일 내려받기)
 # · POST /train-runs/{id}/registration · GET /hub-instances(/{key}/environment — Hub 동기화 표 읽기만)
-# · GET /catalog/{models,datasets,pairs}(/{번호} — 목록 · 상세 화면용 읽기만). HTTP 만 안다.
+# · GET /catalog/{models,datasets,pairs}(/{번호} — 목록 · 상세 화면용 읽기만)
+# · POST /inference-inputs(입력 파일 서비스로 그대로 넘김 — inputs_forward.py). HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
 import hashlib
 import json
@@ -24,6 +25,7 @@ from .download import open_download
 from .errors import RegistrationError
 from .hub import make_hub
 from .inference_fields import parse_header
+from .inputs_forward import forward as forward_inference_input
 from .logsetup import setup_logging
 from .model_card import parse_card
 from .overrides import apply_overrides
@@ -217,6 +219,13 @@ async def _stream_to_file(
     if total == 0:
         raise RegistrationError(400, "registration.empty", "빈 파일이다")
     return h.hexdigest(), total
+
+
+@app.post("/inference-inputs")
+async def post_inference_inputs(request: Request):
+    """v1 화면의 입력 파일 올리기(0268). 본문 · 머리글을 입력 파일 서비스로 흘리고 그 답을 그대로 돌려준다 — 검사 · 저장은 그쪽 몫."""
+    s = get_settings()
+    return await forward_inference_input(request, s.inputs_url, s.inputs_timeout_seconds)
 
 
 # 화면에서는 지웠다. 사람 스택 시드(deployengine 0021 poc_seed.py · extra_pin_run.py)와 DE 통합 시험(test_de_prepare · test_de_train_contract)이 쓰므로 남긴다.
