@@ -70,11 +70,11 @@ function Header() {
 
 type InfoProps = { report: TrainRunReport | null; reg: RegisterView | null; jobId: number; modelName: string | null; datasetName: string | null }
 
-// 오른쪽 「모델 정보」. 판은 등록된 뒤에만 정해진다.
+// 오른쪽 「모델 정보」. 모델 버전은 등록된 뒤에만 정해진다.
 function ModelInfo({ report, reg, jobId, modelName, datasetName }: InfoProps) {
   const datasetId = report ? valueText(report.run.ai_ready_dataset_id) : null
   const dataset = datasetName ?? (datasetId && !datasetId.empty ? `데이터셋 ${datasetId.text}` : NO_RECORD)
-  const version = reg?.versionId != null ? `판 ${reg.versionId}` : "등록하면 정해짐"
+  const version = reg?.versionId != null ? `버전 ${reg.versionId}` : "등록하면 정해집니다"
   return (
     <aside className="flex flex-col gap-4 rounded-xl border border-border p-5" data-testid="train-model-info">
       <h3 className="text-sm font-semibold">모델 정보</h3>
@@ -83,7 +83,7 @@ function ModelInfo({ report, reg, jobId, modelName, datasetName }: InfoProps) {
       <Separator />
       <InfoRow label="출발 모델" value={modelName ?? NO_RECORD} />
       <Separator />
-      <InfoRow label="판" value={version} />
+      <InfoRow label="모델 버전 (Version)" value={version} />
       <Separator />
       <InfoRow label="학습 데이터" value={dataset} mono />
       <Separator />

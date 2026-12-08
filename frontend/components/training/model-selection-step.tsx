@@ -227,7 +227,7 @@ function SelectedPanel({ card, contractSlot }: { card: TrainModelCard | null; co
         ) : (
           <dl className="mt-2 flex flex-col gap-1 text-xs">
             <Row name="모델" value={card.model.name} />
-            <Row name="판" value={card.model.version} />
+            <Row name="모델 버전 (Version)" value={card.model.version} />
             <Row name="AI 페어 번호" value={String(card.composition)} />
             <Row name="기존 학습 데이터셋" value={card.datasetName ?? "연결된 데이터셋 없음"} />
           </dl>
