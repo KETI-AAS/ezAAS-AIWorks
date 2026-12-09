@@ -244,24 +244,10 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
   const firstState = first.readiness?.state ?? null
   const firstConflictKeys = Object.keys(first.readiness?.conflicts ?? {})
 
-  // 어긋남이 남았으면(판정 risk) 상세의 「AI 엔진이 찾은 어긋남」 에서 고쳐 저장하고 다시 준비한다(대조표 R8 → R6).
-  // PCB AAS 는 도구 칸이 모델 파일과 달라 늘 이 갈래를 탄다 — 칸은 실제 값(파일 쪽)으로 미리 채워져 있어 저장만 누른다.
-  let fixedPrepJob: number | null = null
-  if (firstState !== "ready") {
-    expect(firstConflictKeys, "고칠 어긋남").toEqual(["ai_framework"])
-    await page.goto(`/models/reg-${v}`)
-    const save = page.getByTestId("conflict-save")
-    await expect(save).toBeEnabled({ timeout: 60_000 })
-    await save.click()
-    const deadline = Date.now() + 15 * 60_000
-    let now: MV = first
-    while (Date.now() < deadline) {
-      now = (await getJson(`${DE}/model-versions/${v}`)).body as MV
-      if (now.prepare && now.prepare.job_id !== first.prepare?.job_id && ["succeeded", "failed", "canceled"].includes(now.prepare.status)) break
-      await new Promise((r) => setTimeout(r, 3000))
-    }
-    fixedPrepJob = now.prepare?.job_id ?? null
-  }
+  // 0274: 엔진이 모델 파일에서 읽는 값(도구 · 확장자)은 파일 값으로 서빙하고 AAS 어긋남은 알림으로만 남긴다 —
+  // PCB(AAS 도구 scikit-learn 1.7 ↔ 파일 catboost)도 준비 한 번에 ready 이고, 어긋남을 고쳐 다시 준비하는 갈래가 없다.
+  expect(firstState, "준비 1번에 ready").toBe("ready")
+  expect(firstConflictKeys, "남은 어긋남").toEqual([])
   const mv = await getJson(`${DE}/model-versions/${v}`)
   saveRaw("model-version.json", mv)
   const row = await getJson(`${REG}/model-registrations/${v}`)
@@ -283,7 +269,6 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
     prepStatus,
     firstReadiness: firstState,
     firstConflictKeys,
-    fixedPrepJob,
     mvPrepareJob: mvBody.prepare?.job_id ?? null,
     mvPrepareStatus: mvBody.prepare?.status ?? null,
     readinessState: mvBody.readiness?.state ?? null,

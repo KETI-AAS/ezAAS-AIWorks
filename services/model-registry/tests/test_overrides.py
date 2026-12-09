@@ -72,7 +72,7 @@ def test_엔진이_어긋남을_찾지_않은_칸_파일_쪽만_있는_판정_re
     assert "modality" in r.json()["error"]["message"] and w.written == []
     file_only = World(conflicts={"ai_framework": CONFLICTS["ai_framework"]})
     assert _post(client(file_only), {"modality": "tabular"}).status_code == 409
-    assert _post(client(file_only), {"ai_framework": "torch"}).status_code == 400  # 도구 칸은 이제 받지만 "torch" 는 엔진 낱말 여덟에 없다
+    assert _post(client(file_only), {"ai_framework": "sklearn"}).status_code == 400  # 도구는 0274 부터 고칠 칸이 아니다(파일 값으로 서빙)
     sim = World(provenance={"provenance": "simulated"})
     assert _post(client(sim), {"output_target": "label"}).json()["error"]["code"] == "registration.override_no_conflict"
     assert file_only.written == [] and sim.written == []
@@ -88,7 +88,7 @@ def test_엔진이_어긋남을_찾지_않은_칸_파일_쪽만_있는_판정_re
     {"class_labels": ["ZZQ", "ZZQ"]},                     # 겹침
     {"class_labels": []},                                 # classification 은 1개 이상
     {"modality": "ZZQ"},                                  # 엔진이 받지 않는 낱말
-    {"ai_framework": "ZZQ"},                              # 도구 낱말 여덟에 없다
+    {"ai_framework": "ZZQ"},                              # 도구는 고칠 칸이 아니다(0274)
 ])
 def test_꼴이_틀린_값은_400이고_오류_글에_넣은_값을_싣지_않는다(client, fields):
     w = World(conflicts={**CONFLICTS, "modality": {"aas": "image", "registry": "tabular", "chosen": "aas"}})
@@ -133,20 +133,11 @@ def test_쓰기에는_overrides_항목만_넘어간다(client):
     assert (w2.written[0][1]["outputs"]["aas_value"], w2.written[0][1]["outputs"]["conflict"]) == (["Torque"], "output_dimensions")
 
 
-def test_도구_칸은_엔진_어긋남의_aas_값과_함께_저장_꼴로_쓴다(client, monkeypatch):
-    """244 꼴 판정: AAS 는 scikit-learn 1.7 이라 적었으나 실제 파일은 catboost — 고른 낱말이 value, AAS 글이 aas_value 로 남는다(엔진 0197)."""
-    w = World(conflicts={"ai_framework": {"aas": "scikit-learn 1.7", "file": "catboost", "chosen": "file"}})
-    monkeypatch.setattr("app.overrides.datetime", type("D", (), {"now": staticmethod(lambda tz=None: NOW)}))
-    r = _post(client(w), {"ai_framework": "catboost"})
-    assert r.status_code == 200
-    [(_, entries, _)] = w.written
-    assert entries == {"ai_framework": {"value": "catboost", "source": "user", "aas_value": "scikit-learn 1.7",
-                                        "conflict": "ai_framework", "actor": 7, "at": "2026-11-25T17:00:00+00:00"}}
-
-
-@pytest.mark.parametrize("value", ["CatBoost", " catboost", "catboost 1.2", "", None, 3])
-def test_도구_칸은_여덟_낱말과_글자까지_같아야_하고_별칭_버전_공백_대소문자는_400이다(client, value):
+@pytest.mark.parametrize("value", ["catboost", "sklearn", "CatBoost", " catboost", "catboost 1.2", "", None, 3])
+def test_도구_칸은_0274_부터_고칠_칸이_아니라_옛_판정에_도구_어긋남이_있어도_400이고_쓰지_않는다(client, value):
+    """0274 전 판정(244 꼴: AAS scikit-learn 1.7 · 파일 catboost)이 남아 있어도 도구는 고치지 않는다 — 엔진이 파일 값으로 서빙하고 어긋남은 알림이다."""
     w = World(conflicts={"ai_framework": {"aas": "scikit-learn 1.7", "file": "catboost", "chosen": "file"}})
     r = _post(client(w), {"ai_framework": value})
     assert (r.status_code, r.json()["error"]["code"]) == (400, "registration.bad_request")
+    assert r.json()["error"]["message"] == "고칠 수 없는 칸이다"
     assert w.written == []
