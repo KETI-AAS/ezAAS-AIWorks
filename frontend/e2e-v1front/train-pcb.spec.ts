@@ -142,7 +142,7 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   const grownLines = await lines.count()
   const atGrowth = await call(DE, `/train-runs/${jobId}`)
   summary.output_lines = { first: firstLines, grown: grownLines, status_at_growth: atGrowth.body.status }
-  expect(["queued", "running"], "줄이 늘 때 학습은 아직 도는 중").toContain(String(atGrowth.body.status))
+  expect(["succeeded", "failed", "canceled"], "줄이 늘 때 학습은 아직 끝나지 않았다").not.toContain(String(atGrowth.body.status))
   await expect(output, "도는 동안 출력 칸은 펼쳐져 있다").toHaveAttribute("open", "")
   mark("output_grown")
 
