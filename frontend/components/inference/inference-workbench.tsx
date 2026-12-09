@@ -109,7 +109,7 @@ function Steps({ model, binding, contract, notes, live, sampleRows, datasetName,
           past={<PastResults run={run} contract={contract} versionId={versionId} />}
         />
       )}
-      {showRun ? <RunStep run={run} /> : null}
+      <RunStep run={run} show={showRun} wakeSteps={live.wakeSteps} />
     </TooltipProvider>
   )
 }

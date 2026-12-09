@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 
-import { prepareView, SLOW_NOTE } from "./prepare-text"
+import { expectedTotalSeconds, prepareView, SLOW_NOTE } from "./prepare-text"
 
 test("깨우는 중: 엔진 예상 초가 있으면 글에 넣고, 없으면 그 토막만 뺀다", () => {
   const wake = { code: "inference.model_waking", message: "엔진 글" }
@@ -18,4 +18,12 @@ test("끄는 중 글 · 60초 넘으면 오래 걸린다는 안내가 붙는다 
   const other = prepareView({ code: "inference.model_cooling_down", message: "쉬는 중" }, 5)
   expect(other.body).toBe("쉬는 중")
   expect(other.elapsed).toBe("경과 5초")
+})
+
+test("전체 예상 초는 처음 받은 남은 시간에 지난 시간을 더해 고정하고, 뒤의 줄어든 값 대신 쓴다", () => {
+  const wake = { code: "inference.model_waking", message: "", retryAfterSeconds: 20 }
+  expect(expectedTotalSeconds(wake, 1.4)).toBe(21)
+  expect(expectedTotalSeconds({ ...wake, retryAfterSeconds: undefined }, 1)).toBeNull()
+  expect(expectedTotalSeconds({ ...wake, code: "inference.model_sleeping" }, 1)).toBeNull()
+  expect(prepareView({ ...wake, retryAfterSeconds: 5 }, 18, false, 21).body).toContain("엔진 예상 약 21초 · 지난 시간 18초")
 })
