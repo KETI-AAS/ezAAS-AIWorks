@@ -170,6 +170,106 @@ def _first_str(*values: Any) -> str | None:
     return next((v for v in values if isinstance(v, str) and v), None)
 
 
+def _norm(key: Any) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(key).lower())
+
+
+def _find(raw: Any, names: set[str]) -> Any:
+    """묶음 안 어느 깊이든 이름(대소문자 · 기호 무시)이 names 에 드는 첫 칸의 값. 없으면 None."""
+    if not isinstance(raw, dict):
+        return None
+    for key, child in raw.items():
+        if _norm(key) in names:
+            return child
+    for child in raw.values():
+        found = _find(child, names)
+        if found is not None:
+            return found
+    return None
+
+
+def _framework(details: dict, kol: dict, first_details: dict, first_kol: dict) -> str | None:
+    """도구 이름. 사람이 고친 도구(0152 · overrides.ai_framework)가 있고 마지막 판의 도구가 비었거나 아직 그 AAS 값 그대로면 고친 값을
+    앞세운다(0270 · v1 상세가 이 칸만 읽는다). 뒤 판(학습 등)이 자기 도구를 적었으면 그 값이 실제 값이라 덧씌우지 않는다 — 화면
+    lib/registry/detail-view.ts supportedFramework 와 같은 규칙. AAS 값은 overrides 의 aas_value 에 그대로 남는다."""
+    own = _first_str(_detail(details, "framework"), _library_name(kol))
+    fix = _dict(registry_overrides(first_details).get("ai_framework"))
+    value, aas_value = fix.get("value"), fix.get("aas_value")
+    if isinstance(value, str) and value.strip() and (own is None or own == aas_value):
+        return value.strip()
+    return _first_str(own, _detail(first_details, "framework"), _library_name(first_kol))
+
+
+def learning_kind_of(kol: Any) -> str | None:
+    """명판 KindOfLearning — 여러 말 값이면 그 글, 묶음이면 그 안의 Type 글. 빈 값은 None."""
+    return text_of(kol) or text_of(_dict(kol).get("Type"))
+
+
+def io_fields(raw: Any, text_key: str) -> list[dict[str, Any]]:
+    """Inputs · Outputs 의 Dimension<번호> → [{name, description, size}] 번호 순. 글이 「이름: 설명」 꼴이면 갈라 쓰고, 아니면 글 전체가 이름.
+    글이 없는 Dimension 은 뺀다(이름 없는 줄을 만들지 않는다)."""
+    found: list[tuple[int, dict[str, Any]]] = []
+    for key, dim in raw.items() if isinstance(raw, dict) else ():
+        number = re.fullmatch(r"Dimension(\d+)", str(key))
+        text = text_of(_dict(dim).get(text_key)) if number else None
+        if not text:
+            continue
+        name, sep, rest = text.partition(":")
+        name, desc = (name.strip(), rest.strip() or None) if sep and name.strip() else (text.strip(), None)
+        found.append((int(number[1]), {"name": name, "description": desc, "size": text_of(_dict(dim).get("Size"))}))
+    return [f for _, f in sorted(found, key=lambda x: x[0])]
+
+
+def _pairs_text(text: str) -> list[tuple[str, str]]:
+    """「a=1, b=2」 글 → [(a, 1), (b, 2)]. = 가 없는 조각은 버린다."""
+    out = []
+    for part in re.split(r"[,;]", text):
+        name, sep, value = part.partition("=")
+        if sep and name.strip() and value.strip():
+            out.append((name.strip(), value.strip()))
+    return out
+
+
+def hyperparameters_of(ai_type: Any) -> list[dict[str, str]]:
+    """AITypeSpecificInformation 의 Hyperparameter 묶음 → [{name, value}]. 도구별 묶음(…SpecificInformation 안)의 칸을 먼저 쓰고,
+    그것이 없을 때만 맨 위 Hyperparameter 의 「a=1, b=2」 글을 가른다(같은 값을 두 이름으로 두 번 싣지 않게). 빈 값은 뺀다."""
+    specific: list[tuple[str, str]] = []
+    general: list[tuple[str, str]] = []
+
+    def leaves(block: dict, into: list) -> None:
+        for key, value in block.items():
+            text = text_of(value)
+            if text is None:
+                continue
+            into.extend(_pairs_text(text) if _norm(key) == "hyperparameter" else [(str(key), text.strip())])
+
+    def walk(value: Any, inside_specific: bool) -> None:
+        for key, child in value.items() if isinstance(value, dict) else ():
+            if not isinstance(child, dict):
+                continue
+            if _norm(key) == "hyperparameter":
+                leaves(child, specific if inside_specific else general)
+            else:
+                walk(child, inside_specific or str(key).endswith("SpecificInformation"))
+
+    walk(ai_type, False)
+    seen: set[str] = set()
+    out = []
+    for name, value in specific or general:
+        if name not in seen:
+            seen.add(name)
+            out.append({"name": name, "value": value})
+    return out
+
+
+def model_file_of(r: dict) -> dict[str, Any] | None:
+    """마지막 판의 모델 묶음 객체 자리(버킷 · 열쇠 · 이름 · 크기). 객체가 없거나 비워졌으면 None."""
+    bucket, key = r.get("model_bucket"), r.get("model_key")
+    if not isinstance(bucket, str) or not isinstance(key, str):
+        return None
+    return {"bucket": bucket, "key": key, "file_name": r.get("model_file_name"), "size_bytes": _int(r.get("model_file_size"))}
+
+
 def model_item(r: dict) -> dict[str, Any]:
     # 명판 칸은 마지막 판에 있으면 그것, 없으면 처음 등록한 판의 것(학습으로 늘어난 판에는 명판 칸이 없다)
     details, kol = _dict(r["details"]), _dict(r["kind_of_learning"])
@@ -181,7 +281,7 @@ def model_item(r: dict) -> dict[str, Any]:
         "ai_model_id": r["ai_model_id"], "first_version_id": r["first_version_id"], "name": r["name"], "task_type": r["task_type"],
         "license": r["license"], "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
         "version_count": r["version_count"], "latest_version": latest,
-        "framework": _first_str(_detail(details, "framework"), _library_name(kol), _detail(first_details, "framework"), _library_name(first_kol)),
+        "framework": _framework(details, kol, first_details, first_kol),
         # 명판 KindOfLearning 에 없으면 도구별 정보 묶음의 Type(0251)
         "algorithm": _first_str(kol.get("Algorithm"), first_kol.get("Algorithm"), specific_type(r.get("ai_type")), specific_type(r.get("first_ai_type"))),
         "file_extension": _first_str(_detail(details, "file_extension"), _detail(first_details, "file_extension")),
@@ -189,6 +289,13 @@ def model_item(r: dict) -> dict[str, Any]:
         "metrics": metrics_of(r["training_results"]), "metrics_source": metrics_source(r["training_results"]), "input_features": feature_names(r["inputs"]),
         "output_notes": output_notes(r["outputs"]) or output_notes(r.get("first_outputs")),
         "input_notes": input_notes(r["inputs"]) or input_notes(r.get("first_inputs")),
+        # v1 상세가 읽는 명판 칸(0270) — 마지막 판에 없으면 첫 판의 것. AAS 에 없으면 None · 빈 목록(지어내지 않는다)
+        "learning_kind": learning_kind_of(kol) or learning_kind_of(first_kol),
+        "input_kind": text_of(_dict(r["inputs"]).get("KindOfInput")) or text_of(_dict(r.get("first_inputs")).get("KindOfInput")),
+        "input_fields": io_fields(r["inputs"], "Information") or io_fields(r.get("first_inputs"), "Information"),
+        "output_fields": io_fields(r["outputs"], "Result") or io_fields(r.get("first_outputs"), "Result"),
+        "hyperparameters": hyperparameters_of(r.get("ai_type")) or hyperparameters_of(r.get("first_ai_type")),
+        "model_file": model_file_of(r),
         # 사람이 고친 칸(0152) — 목록 카드도 상세와 같은 값을 보여야 해서 목록 줄에 싣는다(0233)
         "overrides": registry_overrides(r.get("first_details")),
         # 판마다 바탕 모델 계보(0259) — 목록 카드 · 상세 · 학습 화면이 같은 줄을 쓴다
@@ -329,7 +436,7 @@ def dataset_item(r: dict) -> dict[str, Any]:
         "product_aas_identifier": r["product_aas_identifier"], "version_count": r["version_count"], "pair_count": r["pair_count"],
         "version": ({"aid_version_id": r["aid_version_id"], "version": r["version"], "created_at": _iso(r["version_created_at"])}
                     if r["aid_version_id"] is not None else None),
-        "records": _int(size.get("NumberOfRecords", size.get("rows"))), "columns": _int(size.get("NumberOfColumns")),
+        "records": _records(size), "columns": _int(size.get("NumberOfColumns")),
         "file_size_bytes": _int(size.get("FileSizeBytes")), "file_format": storage.get("Format") if isinstance(storage.get("Format"), str) else None,
         "labeled": bool(labeled) if r["labeled"] is not None else None, "label_classes": _label_classes(r["labeled"]),
         "split_ratio": text_of(size.get("SplitRatio")),  # AAS 글 그대로(「70:20:10」)
@@ -340,6 +447,59 @@ def dataset_item(r: dict) -> dict[str, Any]:
         "attribution": meta.get("Attribution") if isinstance(meta.get("Attribution"), str) else None,
         "contact": contact_of(r["contact_information"]),
         **_file_counts(r.get("file_summary")),
+        **dataset_aas_fields(r),
+    }
+
+
+def _records(size: dict) -> int | None:
+    """건수: NumberOfRecords(옛 rows), 없으면 SizeInformation/CompleteSize(0270)."""
+    for key in ("NumberOfRecords", "rows", "CompleteSize"):
+        if key in size:
+            return _int(size.get(key))
+    return None
+
+
+def split_of(size: Any) -> dict[str, Any] | None:
+    """SizeInformation 의 SplitRatio 「70:20:10」 와 TrainSize · ValSize · TestSize → {ratio, train, val, test}. 하나도 없으면 None.
+    비율은 숫자 셋일 때만(아니면 None) — 적힌 수를 그대로 둔다(합을 100 으로 고치지 않는다)."""
+    size = _dict(size)
+    nums = [_num(x) for x in re.split(r"[:/]", text_of(size.get("SplitRatio")) or "")]
+    ratio = nums if len(nums) == 3 and all(x is not None for x in nums) else None
+    counts = {k: _int(size.get(f)) for k, f in (("train", "TrainSize"), ("val", "ValSize"), ("test", "TestSize"))}
+    if ratio is None and all(v is None for v in counts.values()):
+        return None
+    return {"ratio": ratio, **counts}
+
+
+def _flat_texts(raw: Any) -> dict[str, str]:
+    """묶음 바로 아래 글 칸만 {이름: 글}. 묶음 · 빈 값은 뺀다."""
+    return {str(k): t for k, v in _dict(raw).items() if (t := text_of(v))}
+
+
+def _collector(boundary: Any) -> dict[str, str]:
+    """BoundaryConditions/DataCollectors 안 첫 수집기 묶음의 글 칸. DataCollectors 바로 아래가 글이면 그것."""
+    collectors = _dict(_find(boundary, {"datacollectors"}))
+    if (direct := _flat_texts(collectors)):
+        return direct
+    return next((t for v in collectors.values() if (t := _flat_texts(v))), {})
+
+
+def dataset_aas_fields(r: dict) -> dict[str, Any]:
+    """v1 데이터셋 상세가 읽는 AAS 칸(0270). AAS 에 없으면 None · 빈 사전 · 빈 목록 — 까닭 글을 값 칸에 넣지 않는다.
+    입력 열은 AAS MetaData 의 InputFeatures 글(파일 머리가 아니다 — 파일 머리는 input_ranges · 계약 길이 보인다)."""
+    size, meta, boundary = _dict(r["size_information"]), _dict(r["metadata"]), _dict(r.get("boundary_conditions"))
+    storage = _dict(meta.get("_registry")).get("aas_storage")
+    features = text_of(_find(meta, {"inputfeatures"}))
+    return {
+        "split": split_of(size),
+        "feature_columns": [f.strip() for f in re.split(r"[,;]", features) if f.strip()] if features else [],
+        "collection_period": text_of(_find(meta, {"collectionperiod"})),
+        "storage_path": storage.strip() or None if isinstance(storage, str) else None,
+        "collector": _collector(boundary),
+        # AAS 낱말이 「EnviromentConditions」 로 틀리게 적힌 것도 받는다
+        "environment_conditions": _flat_texts(_find(boundary, {"environmentconditions", "enviromentconditions"})),
+        "synthetic": text_of(_find(boundary, {"syntheticdata"})) or text_of(_find(meta, {"syntheticdata"})),
+        "label_description": text_of(_find(r.get("labeled"), {"labeledescription", "labeldescription"})),
     }
 
 

@@ -1,5 +1,6 @@
 # 학습으로 생긴 뒤 판의 읽기(0171). 뒤 판 번호로 한 건을 읽으면 그 모델의 첫 판 등록 행이 뒤 판 번호로 나온다 — 읽기만.
-# 가짜 Deps 로 경로를 본다(SQL 은 tests/integration/test_db.py 의 pg 시험). 목록은 첫 판 행만, 고치기 · 맞추기 · 기준 입력은 등록한 판 몫이라 뒤 판은 그대로 404.
+# 가짜 Deps 로 경로를 본다(SQL 은 tests/integration/test_db.py 의 pg 시험). 목록은 첫 판 행만, 고치기 · 맞추기는 등록한 판 몫이라 뒤 판은 그대로 404.
+# 기준 입력은 뒤 판도 읽힌다(0269 R10 — v1 추론 화면이 학습 판에서 부른다). 그 길은 tests/test_reference_route.py.
 import pytest
 from fastapi.testclient import TestClient
 
@@ -66,9 +67,8 @@ def test_목록은_첫_판_행_하나뿐이고_뒤_판은_번호만_알린다(cl
     assert [i["ai_model_version_id"] for i in items] == [FIRST] and items[0]["later_versions"] == [LATER]
 
 
-def test_뒤_판에_고치기_맞추기_기준_입력은_열리지_않는다(client):
+def test_뒤_판에_고치기_맞추기는_열리지_않는다(client):  # 기준 입력은 0269 에서 열림 — tests/test_reference_route.py
     c, _ = client
-    assert c.get(f"/model-registrations/{LATER}/reference-input", headers=HEADERS).status_code == 404
     assert c.post(f"/model-registrations/{LATER}/train-contract", headers=HEADERS).status_code == 404
     r = c.post(f"/model-registrations/{LATER}/overrides", headers=HEADERS, json={"fields": {"a": 1}})
     assert r.status_code == 404

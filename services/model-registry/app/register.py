@@ -89,6 +89,11 @@ class Deps:
     # 관리자 페어 삭제(0254): db_admin_delete.delete_plan(db_url, 버전, 행위자) · delete_pair(db_url, 버전, 지문, 행위자, 되살림 자리)
     delete_plan: Callable[[int, int], dict] | None = None
     delete_pair: Callable[[int, str, int], dict] | None = None
+    # 저장소 둘러보기(0270 · db_storage) — 읽기만. 버킷 묶음은 storage_browse.buckets_of 가 준다
+    storage_objects: Callable[..., dict] | None = None  # db_storage.list_objects(db_url, 버킷들, bucket=·, ref=·, limit=·)
+    storage_object: Callable[..., dict | None] | None = None  # db_storage.get_object(db_url, 버킷들, object_id=· | location=·)
+    storage_buckets: Callable[[tuple], list[dict]] | None = None  # db_storage.bucket_summary(db_url, 버킷들)
+    storage_bucket_objects: Callable[[str, str, int], dict] | None = None  # db_storage.bucket_objects(db_url, 버킷, 앞머리, limit)
 
 
 @dataclass(frozen=True)

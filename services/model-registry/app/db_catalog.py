@@ -24,10 +24,13 @@ SELECT m.ai_model_id, m.name, m.task_type, m.license, m.description, m.tags, m.c
        fv.details AS first_details, fv.kind_of_learning AS first_kol, fv.outputs AS first_outputs,
        fv.inputs AS first_inputs, lv.ai_type_specific_information AS ai_type, fv.ai_type_specific_information AS first_ai_type,
        c.aas_composition_id, d.ai_dataset_id, d.name AS dataset_name, ai.aas_identifier, ai.version_label AS aas_version_label,
-       ss.readiness_state, ss.modality, ss.problem_type, ss.output_contract ->> 'answer_check' AS answer_check
+       ss.readiness_state, ss.modality, ss.problem_type, ss.output_contract ->> 'answer_check' AS answer_check,
+       mo.bucket_name AS model_bucket, mo.object_key AS model_key, mo.file_name AS model_file_name, mo.size_bytes AS model_file_size
 FROM ai_model m
 LEFT JOIN LATERAL (SELECT v.* FROM model_version v WHERE v.ai_model_id = m.ai_model_id
                    ORDER BY v.ai_model_version_id DESC LIMIT 1) lv ON true
+-- 마지막 판의 모델 묶음 객체(0270 · v1 상세의 저장 경로 · 크기). 비워진 객체는 없는 것으로 본다
+LEFT JOIN storage_object mo ON mo.storage_object_id = lv.storage_object_id AND mo.purged_at IS NULL
 LEFT JOIN LATERAL (SELECT v.details, v.kind_of_learning, v.inputs, v.outputs, v.ai_type_specific_information FROM model_version v WHERE v.ai_model_id = m.ai_model_id
                    ORDER BY v.ai_model_version_id ASC LIMIT 1) fv ON true
 LEFT JOIN LATERAL (SELECT c2.* FROM aas_composition c2 WHERE c2.ai_model_id = m.ai_model_id

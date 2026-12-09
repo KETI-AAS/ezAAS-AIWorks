@@ -2,7 +2,8 @@
 # · POST /model-registrations/{id}/train-contract · POST /model-registrations/{id}/overrides · POST /model-registrations/{id}/dataset-card
 # · GET /model-registrations/{id}/reference-input · GET /model-registrations/{id}/files/{model|dataset}(파일 내려받기)
 # · POST /train-runs/{id}/registration · GET /hub-instances(/{key}/environment — Hub 동기화 표 읽기만)
-# · GET /catalog/{models,datasets,pairs}(/{번호} — 목록 · 상세 화면용 읽기만) · GET /admin/pairs/{번호}/delete-plan · DELETE /admin/pairs/{번호}(관리자). HTTP 만 안다.
+# · GET /catalog/{models,datasets,pairs}(/{번호} — 목록 · 상세 화면용 읽기만) · GET /admin/pairs/{번호}/delete-plan · DELETE /admin/pairs/{번호}(관리자)
+# · POST /inference-inputs(입력 파일 서비스로 그대로 넘김 — inputs_forward.py) · GET /storage-objects · /storage/buckets(저장소 읽기 길). HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
 import hashlib
 import json
@@ -17,7 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import catalog_view, db, db_admin_delete, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, db_training_dataset, de, hub_view
+from . import catalog_view, db, db_admin_delete, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, db_storage, db_training_dataset, de, hub_view, storage_browse
 from .dataset_card import apply_dataset_card
 from .dataset_file import DEFAULT_CONTENT_TYPE, inspect_dataset, upload_dataset
 from .download import open_download
@@ -25,10 +26,11 @@ from .errors import RegistrationError
 from .hub import make_hub
 from .base_model import parse_header as parse_base_model
 from .inference_fields import parse_header
+from .inputs_forward import forward as forward_inference_input
 from .logsetup import setup_logging
 from .model_card import parse_card
 from .overrides import apply_overrides
-from .reference_input import INPUT_FILE, READY, UNREADABLE, read_for_version
+from .reference_input import BUNDLE_NOT_STORED, INPUT_FILE, MISSING, READY, UNREADABLE, read_for_version
 from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, upload_aasx
 from .relay_token import RelayTokenMiddleware, log_state
 from .request_id import RequestIdApp
@@ -108,6 +110,10 @@ def get_deps() -> Deps:
             delete_plan=lambda version_id, actor: db_admin_delete.delete_plan(s.db_url, version_id, actor),
             delete_pair=lambda version_id, fingerprint, actor: db_admin_delete.delete_pair(
                 s.db_url, version_id, fingerprint, actor, s.restore_dir),
+            storage_objects=lambda buckets, **kw: db_storage.list_objects(s.db_url, buckets, **kw),
+            storage_object=lambda buckets, **kw: db_storage.get_object(s.db_url, buckets, **kw),
+            storage_buckets=lambda buckets: db_storage.bucket_summary(s.db_url, buckets),
+            storage_bucket_objects=lambda bucket, prefix, limit: db_storage.bucket_objects(s.db_url, bucket, prefix, limit),
         )
     return _state["deps"]
 
@@ -228,6 +234,13 @@ async def _stream_to_file(
     if total == 0:
         raise RegistrationError(400, "registration.empty", "빈 파일이다")
     return h.hexdigest(), total
+
+
+@app.post("/inference-inputs")
+async def post_inference_inputs(request: Request):
+    """v1 화면의 입력 파일 올리기(0268). 본문 · 머리글을 입력 파일 서비스로 흘리고 그 답을 그대로 돌려준다 — 검사 · 저장은 그쪽 몫."""
+    s = get_settings()
+    return await forward_inference_input(request, s.inputs_url, s.inputs_timeout_seconds)
 
 
 # 화면에서는 지웠다. 사람 스택 시드(deployengine 0021 poc_seed.py · extra_pin_run.py)와 DE 통합 시험(test_de_prepare · test_de_train_contract)이 쓰므로 남긴다.
@@ -372,16 +385,22 @@ async def get_model_registration(version_id: str, request: Request):
         raise _bad_request("모델 판 번호는 양의 정수여야 한다")
     deps = get_deps()
     vid = int(version_id)
+    row, first = await _registration_or_later(deps, vid)
+    out = (await _with_contracts(deps, [row]))[0]
+    return db_read.as_later_version(out, vid) if first is not None else out
+
+
+async def _registration_or_later(deps: Deps, vid: int) -> tuple[dict, int | None]:
+    """판의 등록 행과, 학습으로 생긴 뒤 판이면 그 모델의 첫 판 번호. 등록 행이 없으면 404.
+    뒤 판은 그 모델의 첫 판 등록 행을 읽는다(읽기만 — 맞추기 · 고치기는 등록한 판 몫)."""
     row = await run_in_threadpool(deps.get_registration, vid)
     first = None
     if row is None and deps.registered_version_of is not None:
-        # 학습으로 생긴 뒤 판: 그 모델의 첫 판 등록 행을 읽어 그 판 번호로 돌려준다(읽기만 — 맞추기 · 고치기는 등록한 판 몫).
         first = await run_in_threadpool(deps.registered_version_of, vid)
         row = await run_in_threadpool(deps.get_registration, first) if first is not None else None
     if row is None:
         raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
-    out = (await _with_contracts(deps, [row]))[0]
-    return db_read.as_later_version(out, vid) if first is not None else out
+    return row, first
 
 
 @app.get("/model-registrations/{version_id}/files/{kind}")
@@ -459,16 +478,24 @@ async def get_reference_input(version_id: str, request: Request):
         raise _bad_request("모델 판 번호는 양의 정수여야 한다")
     deps = get_deps()
     vid = int(version_id)
-    if await run_in_threadpool(deps.get_registration, vid) is None:
-        raise RegistrationError(404, "registration.not_found", "등록된 모델 판이 없다")
+    _, first = await _registration_or_later(deps, vid)
+    # 학습으로 생긴 뒤 판은 제 묶음의 기준 입력을 먼저 읽고, 묶음에 없을 때만(없음 · 묶음 행 없음) 그 모델 첫 판의 것을 준다(0269 R10).
+    read_from = vid
     try:
         out = await run_in_threadpool(
             read_for_version, vid, bundle_ref=deps.bundle_ref, open_object=deps.store.open_ranged, bucket=deps.bucket
         )
+        if first is not None and (out.state == MISSING or out.reason == BUNDLE_NOT_STORED):
+            read_from = first
+            out = await run_in_threadpool(
+                read_for_version, first, bundle_ref=deps.bundle_ref, open_object=deps.store.open_ranged, bucket=deps.bucket
+            )
     except StoreUnavailable as e:
         log.error("기준 입력 읽기 중 저장소 오류: %s", str(e))
         raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True) from None
     body: dict = {"ai_model_version_id": vid, "state": out.state, "file": INPUT_FILE}
+    if read_from != vid:
+        body["read_from_version_id"] = read_from  # 뒤 판 묶음에 기준 입력이 없어 첫 판의 것을 줬다
     if out.state == READY:
         body["rows"] = out.rows
         if out.expected is not None:  # 기준 답(선택) — 화면의 「등록 때 기준 답과 같음」(0255)
@@ -616,3 +643,69 @@ async def delete_admin_pair(version_id: str, request: Request, fingerprint: str 
     if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
         raise _bad_request("fingerprint 는 미리보기가 준 지문이어야 한다")
     return await run_in_threadpool(get_deps().delete_pair, vid, fingerprint, actor)
+# 저장소 둘러보기(0270 · v1 화면 R13 · R14) — 읽기만. 모양 · 공개 범위는 storage_browse.py, SQL 은 db_storage.py.
+@app.get("/storage-objects")
+async def get_storage_objects(request: Request, bucket: str = "", ref_table: str = "", ref_id: str = "", limit: str = ""):
+    """우리 버킷의 저장 객체 행(새 것 먼저 · 쓰는 판 줄). ref_table · ref_id 로 한 판의 파일만. 볼 수 없는 줄은 뺀다."""
+    actor = _actor(request)
+    deps = get_deps()
+    found = await run_in_threadpool(deps.storage_objects, storage_browse.buckets_of(deps), bucket=storage_browse.bucket_of(deps, bucket),
+                                    ref=storage_browse.ref_of(ref_table, ref_id), limit=storage_browse.limit_of(limit))
+    return await run_in_threadpool(storage_browse.list_body, deps, found, actor)
+
+
+def _object_id(raw: str) -> int:
+    if not re.fullmatch(r"[1-9][0-9]{0,17}", raw):
+        raise _bad_request("저장 객체 번호는 양의 정수여야 한다")
+    return int(raw)
+
+
+@app.get("/storage-objects/{object_id}")
+async def get_storage_object(object_id: str, request: Request):
+    actor = _actor(request)
+    deps = get_deps()
+    found = await run_in_threadpool(deps.storage_object, storage_browse.buckets_of(deps), object_id=_object_id(object_id))
+    found = await run_in_threadpool(storage_browse.visible_one, deps, found, actor)
+    return storage_browse.object_item(found["object"], found["refs"])
+
+
+@app.get("/storage-objects/{object_id}/content")
+async def get_storage_object_content(object_id: str, request: Request):
+    """객체 내용. 공개 범위는 download.check_visibility 한 곳(storage_browse.Visibility 가 부른다 — 목록 · 한 객체와 같은 규칙)."""
+    actor = _actor(request)
+    deps = get_deps()
+    found = await run_in_threadpool(deps.storage_object, storage_browse.buckets_of(deps), object_id=_object_id(object_id))
+    out = await run_in_threadpool(storage_browse.open_object, deps, found, actor)
+    return StreamingResponse(out.chunks, media_type=out.content_type, headers=out.headers)
+
+
+@app.get("/storage/buckets")
+async def get_storage_buckets(request: Request):
+    _actor(request)
+    deps = get_deps()
+    return storage_browse.buckets_body(await run_in_threadpool(deps.storage_buckets, storage_browse.buckets_of(deps)))
+
+
+@app.get("/storage/buckets/{bucket}/objects")
+async def get_storage_bucket_objects(bucket: str, request: Request, prefix: str = "", limit: str = ""):
+    actor = _actor(request)
+    deps = get_deps()
+    name = storage_browse.bucket_of(deps, bucket)
+    if len(prefix) > 1024 or any(ord(ch) < 32 for ch in prefix):
+        raise _bad_request("prefix 는 제어 글자 없이 1024자까지다")
+    n = storage_browse.limit_of(limit, storage_browse.MAX_LIMIT)
+    found = await run_in_threadpool(deps.storage_bucket_objects, name, prefix, n)
+    return await run_in_threadpool(storage_browse.bucket_listing, deps, name, prefix, found, n, actor)
+
+
+@app.get("/storage/buckets/{bucket}/object")
+async def get_storage_bucket_object(bucket: str, request: Request, key: str = ""):
+    """버킷 · 열쇠로 받기. 열쇠는 DB 행이 있을 때만(행이 없는 객체는 받지 않는다) — 공개 범위는 번호로 받을 때와 같다."""
+    actor = _actor(request)
+    deps = get_deps()
+    name = storage_browse.bucket_of(deps, bucket)
+    if not key or len(key) > 1024 or any(ord(ch) < 32 for ch in key):
+        raise _bad_request("key 는 제어 글자 없이 1~1024자여야 한다")
+    found = await run_in_threadpool(deps.storage_object, storage_browse.buckets_of(deps), location=(name, key))
+    out = await run_in_threadpool(storage_browse.open_object, deps, found, actor)
+    return StreamingResponse(out.chunks, media_type=out.content_type, headers=out.headers)

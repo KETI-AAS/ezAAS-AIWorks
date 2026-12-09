@@ -45,6 +45,10 @@ class Settings:
     dataset_bucket: str = "aas-datasets"
     # REGISTRY_RESTORE_DIR(0254): 관리자 삭제 전에 되살림 SQL 을 쓰는 폴더. 컨테이너를 다시 켜도 남고 git 밖인 곳. 없으면 삭제만 503.
     restore_dir: str | None = None
+    # 입력 파일 넘김(0268): POST /inference-inputs 를 그대로 넘길 입력 파일 서비스 주소(끝 / 없음)와 보내기 · 답 기다리기 한 번의 상한(초).
+    # 답 기다리기는 입력 파일 서비스가 본문을 다 받은 뒤 저장소에 올리고 행을 쓰는 시간까지 든다.
+    inputs_url: str = "http://127.0.0.1:8101"
+    inputs_timeout_seconds: float = 120.0
 
 
 def _list(name: str) -> tuple[str, ...]:
@@ -77,6 +81,16 @@ def load_settings() -> Settings:
     hub_url = _opt("AAS_HUB_BASE_URL", "") or _opt("REGISTRY_HUB_URL", "")
     if hub_url and not re.fullmatch(r"https?://[^\s/?#]+(/[^\s?#]*)?", hub_url):
         raise MissingSetting("환경 변수 AAS_HUB_BASE_URL 은 http:// 또는 https:// 주소여야 한다")
+    inputs_url = _opt("REGISTRY_INPUTS_URL", "http://127.0.0.1:8101").rstrip("/")
+    if not re.fullmatch(r"https?://[^\s/?#]+(/[^\s?#]*)?", inputs_url):
+        raise MissingSetting("환경 변수 REGISTRY_INPUTS_URL 은 http:// 또는 https:// 주소여야 한다")
+    raw_inputs_timeout = os.environ.get("REGISTRY_INPUTS_TIMEOUT_SECONDS", "").strip()
+    try:
+        inputs_timeout = float(raw_inputs_timeout) if raw_inputs_timeout else 120.0
+    except ValueError:
+        inputs_timeout = 0.0
+    if not inputs_timeout > 0:  # 숫자가 아니거나 0 이하 · NaN
+        raise MissingSetting("환경 변수 REGISTRY_INPUTS_TIMEOUT_SECONDS 는 0 보다 큰 숫자여야 한다")
     hub_aasx_source = _opt("AAS_HUB_AASX_SOURCE", "mirror")
     if hub_aasx_source not in ("mirror", "hub"):
         raise MissingSetting("환경 변수 AAS_HUB_AASX_SOURCE 는 mirror 또는 hub 여야 한다")
@@ -101,6 +115,8 @@ def load_settings() -> Settings:
         dataset_max_bytes=dataset_max_bytes,
         dataset_bucket=_opt("REGISTRY_DATASET_BUCKET", "aas-datasets"),
         restore_dir=_opt("REGISTRY_RESTORE_DIR", "") or None,
+        inputs_url=inputs_url,
+        inputs_timeout_seconds=inputs_timeout,
     )
 
 

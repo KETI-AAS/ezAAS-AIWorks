@@ -26,5 +26,6 @@ markers = [
   "de: 실제 DE 가 떠 있어야 하는 통합 시험",
   "real_aasx: 데이터 방이 준 실제 Hub AASX(REGISTRY_TEST_AASX)가 필요한 시험",
   "engine_read: 엔진 파이썬(REGISTRY_ENGINE_PYTHON · REGISTRY_ENGINE_SRC)이 필요한 시험 — 엔진이 옮긴 값을 읽는지 본다",
+  "input_files: 입력 파일 서비스 파이썬(services/input-files/.venv 또는 REGISTRY_INPUT_FILES_PYTHON)으로 진짜 서비스를 띄워 넘김을 본다",
 ]
-addopts = "-m 'not pg and not de and not real_aasx and not engine_read'"
+addopts = "-m 'not pg and not de and not real_aasx and not engine_read and not input_files'"
