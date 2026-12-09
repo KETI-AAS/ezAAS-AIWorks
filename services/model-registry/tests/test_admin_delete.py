@@ -2,6 +2,7 @@
 # 못 보는 것: SQL 이 무엇을 지우는지(tests/integration/test_admin_delete_db.py).
 import os
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -85,7 +86,11 @@ def test_파일_쓰기는_다_쓴_파일만_남기고_실패하면_아무것도_
     assert os.listdir(tmp_path) == ["r.sql"]
 
 
-def test_DB_오류는_접속_문자열_없이_서비스_오류가_된다():
+def test_DB_오류는_접속_문자열_없이_서비스_오류가_된다(monkeypatch):
+    def refuse(url, **_options):
+        raise psycopg.OperationalError(f"connection to {url} failed")
+
+    monkeypatch.setattr(d.psycopg, "connect", refuse)
     with pytest.raises(RegistrationError) as err:
         d.delete_plan("postgresql://user:pw@127.0.0.1:1/none", 1, 1)
     assert (err.value.status, err.value.code) == (503, "registration.db_unavailable")
