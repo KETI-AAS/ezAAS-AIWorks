@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 from .aas_values import contact_of, input_notes, rows_of, specific_type, text_of
+from .base_model import _transfer_blocks, base_model_of, named, said_none
 from .model_card import VISIBILITIES
 from .register import environment_fields
 from .training_dataset import target_of
@@ -264,29 +265,6 @@ def lineage_item(r: dict) -> dict[str, Any]:
 _TRAINED_URN = "urn:aiworks:model-version:"
 
 
-def _transfer_blocks(ai_type: Any) -> list[dict]:
-    """AITypeSpecificInformation 안 어느 깊이든 TransferLearning 묶음(Hub 명판은 여러 곳에 둔다)."""
-    found: list[dict] = []
-
-    def walk(value: Any) -> None:
-        for key, child in value.items() if isinstance(value, dict) else ():
-            if key == "TransferLearning" and isinstance(child, dict):
-                found.append(child)
-            walk(child)
-
-    walk(ai_type)
-    return found
-
-
-def base_model_of(ai_type: Any) -> dict[str, Any] | None:
-    """TransferLearning/Name(바탕 모델 이름)과 같은 묶음의 TimeStamp. 빈 글은 없음, 서로 다른 이름이 둘 이상이면 고르지 않는다."""
-    named = [(text_of(b.get("Name")), text_of(b.get("TimeStamp"))) for b in _transfer_blocks(ai_type)]
-    named = [(n.strip(), t.strip() if t else None) for n, t in named if n]
-    if len({n for n, _ in named}) != 1:
-        return None
-    return {"name": named[0][0], "timestamp": next((t for _, t in named if t), None)}
-
-
 def _claims_parent(ai_type: Any) -> bool:
     """명판이 바로 위 판 URN 을 적었는가 — 학습 결과로 만든 판이라는 표시."""
     return any(isinstance(v, str) and v.startswith(_TRAINED_URN) for b in _transfer_blocks(ai_type) for v in b.values())
@@ -294,19 +272,26 @@ def _claims_parent(ai_type: Any) -> bool:
 
 def ancestry_item(r: dict) -> dict[str, Any]:
     """판 하나의 계보 한 줄(0259): 세대 · 바로 위 · 맨 처음 · 바탕 모델 · 처음부터 학습 · 끊김.
+    바탕 모델 이름은 사람이 답한 것 먼저, 없으면 AAS 명판 — 판 자신 다음 맨 처음 판.
+    root_from_scratch(있을 때만): 맨 처음 판이 「없음」 이라 답했거나 위 판 없이 학습한 판이고 이름이 없으면, 자손의 바탕은 그 뿌리 모델이다.
     끊김: 맨 위 판이 학습 결과인데 위로 못 갔다(고리 · 50 단) · 맨 위 판 행이 없다 · 학습 기록이 없는데 명판은 바로 위 판을 적었다(학습 표가 지워짐)."""
     generation = r["generation"]
     cut = bool(r["root_trained"]) and r["root_base_id"] is not None
     unlinked = not r["root_trained"] and _claims_parent(r["root_ai_type"])
-    from_scratch = generation == 1 and bool(r["root_trained"]) and r["root_base_id"] is None
+    root_name_given = named(r.get("root_answer"), r["root_ai_type"])
+    scratch_run = bool(r["root_trained"]) and r["root_base_id"] is None
+    root_scratch = scratch_run or (said_none(r.get("root_answer")) and root_name_given is None)
+    from_scratch = generation == 1 and root_scratch
+    root_is_base = generation > 1 and root_scratch and root_name_given is None and bool(r["root_found"])
     return {
         "ai_model_version_id": r["ai_model_version_id"], "generation": generation,
         "parent": {"ai_model_version_id": r["parent_id"], "model_name": r["parent_name"]} if generation > 1 else None,
         "root": {"ai_model_version_id": r["root_id"], "model_name": r["root_name"]},
-        # 판 자신의 명판 먼저, 없으면 맨 처음 판의 것(학습 결과 판은 아직 이름을 이어 쓰지 않는다)
-        "base_model": base_model_of(r["own_ai_type"]) or (base_model_of(r["root_ai_type"]) if generation > 1 else None),
+        # 뿌리가 바탕이면 이름 칸은 비운다(자손 명판에 적힌 뿌리 이름 대신 뿌리 모델을 보인다)
+        "base_model": None if root_is_base else named(r.get("own_answer"), r["own_ai_type"]) or (root_name_given if generation > 1 else None),
         "from_scratch": from_scratch,
         "broken": cut or not r["root_found"] or unlinked,
+        **({"root_from_scratch": True} if root_is_base else {}),
     }
 
 

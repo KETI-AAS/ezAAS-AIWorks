@@ -125,6 +125,7 @@ function ancestryLine(v: unknown): CatalogAncestry | null {
     ai_model_version_id: vid, generation, parent: modelRef(r.parent), root,
     base_model: baseName ? { name: baseName, timestamp: str(base?.timestamp) } : null,
     from_scratch: r.from_scratch === true, broken: r.broken === true,
+    ...(r.root_from_scratch === true ? { root_from_scratch: true } : {}),
   }
 }
 

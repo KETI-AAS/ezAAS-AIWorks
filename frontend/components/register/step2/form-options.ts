@@ -24,6 +24,8 @@ export type ModelForm = {
   assetType: ModelAssetType
   artifactReference: string
   dependencyReference: string
+  /** 바탕 모델 답(0259 · lib/register/base-model): 이름 · 「없음」 값 · 빈 글(안 적음) */
+  baseModel?: string
 }
 
 export type ModelAssetType =

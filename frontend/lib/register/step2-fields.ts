@@ -19,11 +19,11 @@ import type { InferenceCheck, InferenceGapField } from "@/lib/aas/ai-submodel"
 /** 칸 이름표. 시험이 칸을 짚는 data-reg-field 값이 있는 칸은 그 값을 그대로 쓴다. */
 export type FieldId =
   | "aasConfirm" | "modality" | "outputTarget" | "outputNames" | "problem" | "classValues"
-  | "file" | "bundleZip" | "weights" | "entry" | "requirements" | "refInput" | "refAnswer" | "assetType" | "pyVer" | "title" | "task" | "license" | "summary" | "keywords"
+  | "file" | "bundleZip" | "weights" | "entry" | "requirements" | "refInput" | "refAnswer" | "assetType" | "pyVer" | "baseModel" | "title" | "task" | "license" | "summary" | "keywords"
   | "dsFile" | "dsCategory" | "dsDetailType" | "dsFileRead" | "dsTitle" | "dsSummary" | "dsKeywords"
 
 /** 그리는 틀이 특별한 칸(목록은 「이 물음에 있고 필수인가」만 쥐고, 그리기는 이 이름의 그림이 맡는다). inference 는 같은 물음의 inference 칸을 한 덩이로 그린다. */
-export type CustomKind = "aasConfirm" | "inference" | "modelFile" | "bundleZip" | "weightsFile" | "entryFile" | "requirementsFile" | "referenceInput" | "referenceAnswer" | "assetType" | "pythonVersion" | "datasetFile" | "datasetCategory" | "datasetFileRead"
+export type CustomKind = "aasConfirm" | "inference" | "modelFile" | "bundleZip" | "weightsFile" | "entryFile" | "requirementsFile" | "referenceInput" | "referenceAnswer" | "assetType" | "pythonVersion" | "baseModel" | "datasetFile" | "datasetCategory" | "datasetFileRead"
 
 /** custom 칸이 찼는지는 화면이 파일 · 추론 칸에서 계산해 넘긴다 — 이름은 그 계산의 이름. */
 export type FilledBy = "inferA2" | "inferA3" | "inferA4" | "modelArtifact" | "zipFile" | "weightsFile" | "entryFile" | "refInputFile" | "refAnswerFile" | "datasetFile" | "pythonVersion"
@@ -53,7 +53,8 @@ export type StdField = Base & { kind: "text" | "textarea" | "keywords" | "select
   | { form: "model"; key: keyof ModelForm }
   | { form: "dataset"; key: keyof DatasetForm }
 )
-export type CustomField = Base & { kind: "custom"; custom: CustomKind; filledBy?: FilledBy }
+/** formKey: 그림은 따로여도 값이 모델 칸의 글 하나인 칸 — 요청 자리 값이 거기서 나온다. */
+export type CustomField = Base & { kind: "custom"; custom: CustomKind; filledBy?: FilledBy; formKey?: keyof ModelForm }
 export type FieldDef = StdField | CustomField
 
 /** 칸 정의 목록 — 줄 순서가 물음 안 그리는 순서다. */
@@ -81,6 +82,8 @@ export const FIELDS: readonly FieldDef[] = [
   // 태스크는 묻지 않는다(derived): 문제 유형(A4)과 라벨 수에서 쓰는 자리에서 계산해(task-of-problem) 모델 태스크(X-Task-Type)에 싣는다(0256).
   // 데이터셋 태스크는 따로 보내지 않는다 — 서비스가 A4 하나로 적는다(0256 감사 10)
   { id: "task", question: "M3", kind: "select", options: "tasks", form: "model", key: "task", required: true, enabled: true, core: true, derived: true },
+  // 바탕 모델(0259): AAS 에 이름이 있으면 묻지 않고 그 값을 잠긴 채 보인다. 선택 칸
+  { id: "baseModel", question: "M3", kind: "custom", custom: "baseModel", required: false, enabled: true, request: "modelBaseModel", formKey: "baseModel" },
   { id: "summary", question: "M4", kind: "textarea", limit: "summary", form: "model", key: "summary", required: true, enabled: true, request: "modelSummary" },
   { id: "keywords", question: "M4", kind: "keywords", limit: "keywords", form: "model", key: "keywords", required: true, enabled: true, request: "modelKeywords" },
   // 데이터셋 묶음
@@ -179,7 +182,9 @@ export const enabledFieldIds = (list: readonly FieldDef[] = FIELDS): ReadonlySet
 export function slotValues(v: Pick<FieldValues, "model" | "dataset">, list: readonly FieldDef[] = FIELDS): SlotValues {
   const out: SlotValues = {}
   for (const f of list) {
-    if (f.enabled && f.kind !== "custom" && f.request) out[f.request] = valueOf(f, v)
+    if (!f.enabled || !f.request) continue
+    if (f.kind !== "custom") out[f.request] = valueOf(f, v)
+    else if (f.formKey) out[f.request] = v.model[f.formKey] ?? ""
   }
   return out
 }

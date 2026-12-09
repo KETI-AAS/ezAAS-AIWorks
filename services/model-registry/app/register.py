@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from typing import Any, Literal
 from zipfile import BadZipFile, ZipFile
 
-from . import aasx, annotation, dataset, nameplate, training_dataset
+from . import aasx, annotation, base_model as base_model_answer, dataset, nameplate, training_dataset
 from .aasx_pack import bind_environment, check_readable, pack
 from .db import DatasetFileRef, ObjectRef
 from .dataset_summary import keep_target_labels
@@ -480,10 +480,12 @@ def register_model(
     deps: Deps, bundle: BundleInfo, *, actor_id: int, aasx_ref: AasxRef, name: str, task_type: str,
     python_version: str | None, inference_fields: InferenceFields | None = None, dataset_title: str | None = None,
     card: ModelCard = ModelCard(), dataset_sha256: str | None = None, dataset_detail_type: str | None = None,
+    base_model: str | None = None,
 ) -> dict:
     """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DE 준비가 실패해도 행은 둔다.
     dataset_sha256(학습 데이터셋 파일 · 선택)이 있으면 저장소와 storage_object 에 올라와 있는지 먼저 보고(없으면 400 dataset_file_not_uploaded),
     데이터셋 판에 그 파일 자리를 적는다. dataset_detail_type 은 details._registry.dataset_screen 에 남는다.
+    base_model(바탕 모델 이름 · __none__ · 선택)은 AAS 에 이름이 없을 때만 details._registry.base_model 에 남는다(0259).
     dataset_title(2단계 제목 · 선택)은 AAS 에 데이터셋 이름이 없을 때만 새 데이터셋의 이름이 된다(이미 있는 데이터셋 행은 그대로).
     행위자 · 묶음 검사는 저장소에 올리기 전에 한다 — 없는 사용자로 올려 저장소를 채우지 못하게(0117 ⑤)."""
     require_actor(deps, actor_id)
@@ -498,6 +500,7 @@ def register_model(
                                      hub_names)
         columns = with_visibility(columns, card.visibility, actor_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))
         columns = with_dataset_screen(columns, dataset_detail_type)
+        columns = base_model_answer.with_answer(columns, base_model)
         summary = load_summary(dataset_store_of(deps), dataset_sha256) if dataset_sha256 else None
 
         # 화면값 → labeled(첨부가 준 타깃 · 클래스는 첨부가 이긴다) · AAS 에 데이터셋 이름이 없으면 2단계 제목

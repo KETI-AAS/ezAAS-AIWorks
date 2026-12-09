@@ -55,7 +55,7 @@ describe("칸 정의 목록", () => {
     const task = FIELDS.find((f) => f.id === "task")
     expect(task).toMatchObject({ derived: true, core: true, enabled: true })
     expect(task).not.toHaveProperty("request")
-    expect(fieldsOf("M3").map((f) => f.id)).toEqual(["title"])
+    expect(fieldsOf("M3").map((f) => f.id)).toEqual(["title", "baseModel"])
     expect(readyOf(values({ model: { ...model, task: "" } })).M3).toBe(true)
     expect(slotValues({ model, dataset })).not.toHaveProperty("datasetTask")
     expect(answerLine("M3", { ...answers, title: "베어링 모델" })).toBe("베어링 모델")
@@ -120,7 +120,7 @@ describe("칸 하나를 목록 한 줄로 끄고 옮기기", () => {
 
   it("칸을 다른 물음으로 옮기면(question 한 줄) 그 물음에서 그려지고 채움 판정도 따라간다", () => {
     const moved = FIELDS.map((f) => (f.id === "summary" ? { ...f, question: "M3" as const } : f))
-    expect(fieldsOf("M3", moved).map((f) => f.id)).toEqual(["title", "summary"])
+    expect(fieldsOf("M3", moved).map((f) => f.id)).toEqual(["title", "baseModel", "summary"])
     expect(fieldsOf("M4", moved).map((f) => f.id)).toEqual(["keywords"])
     const v = values({ model: { ...model, summary: "" } })
     expect(readyOf(v, moved).M3).toBe(false)

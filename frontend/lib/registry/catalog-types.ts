@@ -48,6 +48,8 @@ export type CatalogAncestry = {
   base_model: { name: string; timestamp: string | null } | null
   from_scratch: boolean
   broken: boolean
+  /** 있을 때만: 「없음」 뿌리(또는 위 판 없이 학습한 뿌리)의 자손 — 바탕은 그 뿌리 모델(base_model 은 null) */
+  root_from_scratch?: boolean
 }
 export type CatalogPairLine = {
   aas_composition_id: number

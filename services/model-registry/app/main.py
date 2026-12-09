@@ -23,6 +23,7 @@ from .dataset_file import DEFAULT_CONTENT_TYPE, inspect_dataset, upload_dataset
 from .download import open_download
 from .errors import RegistrationError
 from .hub import make_hub
+from .base_model import parse_header as parse_base_model
 from .inference_fields import parse_header
 from .logsetup import setup_logging
 from .model_card import parse_card
@@ -200,6 +201,8 @@ def _read_headers(request: Request) -> dict:
         # 학습 데이터셋 파일(0221): 올리기(/dataset-uploads)가 돌려준 지문 · 세부 유형(UTF-8 퍼센트 인코딩 · X-Dataset-Task 는 더 읽지 않는다 — 적용 과제는 화면 A4 답). 없으면 None(옛 호출)
         "dataset_sha256": _dataset_sha(request),
         "dataset_detail_type": _text(request, "x-dataset-detail-type", required=False) or None,
+        # 바탕 모델 이름 또는 __none__(0259 · UTF-8 퍼센트 인코딩). AAS 에 이름이 있으면 등록이 버린다. 없으면 None
+        "base_model": parse_base_model(request.headers.get("x-base-model")),
     }
 
 

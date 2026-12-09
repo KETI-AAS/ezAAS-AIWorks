@@ -7,7 +7,7 @@ import { Fragment, type ReactNode } from "react"
 import { AasConfirmView, InferenceBlock, type AasSummary, type InferenceView } from "@/components/register/step2/custom-aas"
 import { BundleZipView, EntryView, ReferenceAnswerView, ReferenceInputView, RequirementsView, WeightsView } from "@/components/register/step2/custom-bundle"
 import { DatasetCategoryView, DatasetFileReadView, DatasetFileView, type DatasetView } from "@/components/register/step2/custom-dataset"
-import { AssetTypeView, ModelFileView, PythonVersionView, type ModelView } from "@/components/register/step2/custom-model"
+import { AssetTypeView, BaseModelView, ModelFileView, PythonVersionView, type ModelView } from "@/components/register/step2/custom-model"
 import { FieldView } from "@/components/register/step2/field-view"
 import { QuestionShell, type QuestionNav } from "@/components/register/step2/question-shell"
 import type { InferenceGapField } from "@/lib/aas/ai-submodel"
@@ -36,6 +36,7 @@ const CUSTOM_VIEWS: Record<Exclude<CustomKind, "inference">, (v: QuestionViews) 
   referenceAnswer: (v) => <ReferenceAnswerView m={v.model} />,
   assetType: (v) => <AssetTypeView m={v.model} />,
   pythonVersion: (v) => <PythonVersionView m={v.model} />,
+  baseModel: (v) => <BaseModelView m={v.model} />,
   datasetFile: (v) => <DatasetFileView d={v.dataset} />,
   datasetCategory: (v) => <DatasetCategoryView d={v.dataset} />,
   datasetFileRead: (v) => <DatasetFileReadView d={v.dataset} />,
