@@ -97,6 +97,8 @@ const short = (list: string[]) => (list.length > SHOWN ? `${list.slice(0, SHOWN)
  * AAS 의 파일 형식과 올린 파일의 확장자가 다르다 · AAS 의 출력 이름이 모델이 낸 키에 하나도 없다.
  * 프레임워크 이름만 다른 것은 여기 넣지 않는다 — 고쳐 저장하면 지나가는 길이다(0197).
  * 맞댄 출력 이름이 사람이 고쳐 적은 값이면 세지 않는다 — 잘못 고친 칸을 잠그면 되돌릴 길이 없다.
+ * 같은 규칙이 서비스에도 있다: services/model-registry/app/other_model_lock.py 의 locked_by_other_model(0277 — 같은 AAS 다시 등록이
+ * 잠긴 판을 대신할지 가른다). 한쪽을 바꾸면 사례 표 contracts/other-model-lock-cases.json 과 다른 쪽을 같이 고친다.
  */
 export function otherModelReason(conflicts: unknown, saved: SavedOverride[] = []): string | null {
   if (!isRecord(conflicts)) return null

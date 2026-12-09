@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
 import { expect, test } from "vitest"
 
 import { candidatesOf, fixedSummary, otherModelReason, sameChoice } from "./conflict-candidates"
@@ -20,6 +23,16 @@ test("다른 모델 판정: 확장자가 다르거나 출력 키가 하나도 �
   expect(otherModelReason({ output_names: { declared: ["a", "b"], answer_keys: ["b"], absent: ["a"] } })).toBeNull() // 하나는 맞음
   expect(otherModelReason({ output_names: { declared: [], answer_keys: ["b"], absent: [] } })).toBeNull()
   expect(otherModelReason(null)).toBeNull()
+})
+
+// 서비스 other_model_lock.py 와 같은 사례 표(contracts/other-model-lock-cases.json · 0277). 사례 이름이 서비스 시험 test_other_model_lock.py 와 같다
+const LOCK_CASES: { name: string; conflicts: unknown; saved_outputs: unknown; locked: boolean }[] = JSON.parse(
+  readFileSync(join(process.cwd(), "..", "contracts", "other-model-lock-cases.json"), "utf-8"),
+).cases
+
+test.each(LOCK_CASES.map((c) => [c.name, c] as const))("다른 모델 사례 표 — %s", (_name, c) => {
+  const saved = c.saved_outputs === null ? [] : [{ field: "outputs" as const, value: c.saved_outputs, aasValue: null, conflict: "output_names", actor: null, at: "" }]
+  expect(otherModelReason(c.conflicts, saved) !== null).toBe(c.locked)
 })
 
 test("후보: 모델이 낸 키 · AAS(첨부 주석) · 데이터셋 값을 출처와 함께, 같은 값은 한 줄", () => {

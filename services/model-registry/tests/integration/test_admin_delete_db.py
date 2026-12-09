@@ -328,3 +328,26 @@ def test_대신된_흔적은_같은_AAS_같은_판_것만_함께_지운다(db_ur
     assert preview["counts"]["model_version"] == 2 and preview["counts"]["aas_instance"] == 2
     _delete(db_url, target.ai_model_version_id, admin, tmp_path)
     assert _snapshot(conn) == only_other
+
+
+def test_다른_모델로_잠겨_대신된_흔적은_새_짝을_지울_때_엔진_행까지_함께_지운다(db_url, conn, admin, tmp_path):
+    # 0277: 잠긴 옛 판에는 검사 성공 · 준비 결과 · 서빙 명세 · 꺼진 서빙 행이 있다. 대신하기가 남긴 흔적(0262 와 같은 판 이름)으로 0254 가 함께 찾는다
+    old = _register(db_url, admin, 1, aas="urn:test:aas:x")
+    v = old.ai_model_version_id
+    prep = _one(conn, "INSERT INTO prep_job (ai_model_version_id, status, claimed_at, finished_at, scan_verdict, target_file_hash,"
+                      " trace_id, global_trace_id, created_by_app_user_id) VALUES (%s,'succeeded',now(),now(),'clean',%s,'t','g',%s)"
+                      " RETURNING prep_job_id", v, "f" * 64, admin)
+    spec = _one(conn, "INSERT INTO model_file_spec (ai_model_version_id, prep_job_id, probe_state, parser_version,"
+                      " feature_names_detected) VALUES (%s,%s,'full','1', ARRAY['x']) RETURNING model_file_spec_id", v, prep)
+    conn.execute("INSERT INTO serving_spec (ai_model_version_id, model_file_spec_id, modality, readiness_state, source_conflict, provenance)"
+                 " VALUES (%s,%s,'tabular','risk',%s,'real')",
+                 (v, spec, Jsonb({"output_names": {"declared": ["a"], "answer_keys": ["b"]}})))
+    conn.execute("INSERT INTO serving_feature (ai_model_version_id, order_index, name, dtype, source) VALUES (%s,0,'x','float','aas')", (v,))
+    conn.execute("INSERT INTO model_serving (ai_model_version_id) VALUES (%s)", (v,))
+    new = _register(db_url, admin, 1, aas="urn:test:aas:x", supersede=True, bundle_char="c")
+    assert new.superseded_version_id == v
+    preview = d.delete_plan(db_url, new.ai_model_version_id, admin)
+    assert preview["counts"]["model_version"] == 2 and preview["counts"]["serving_spec"] == 1
+    _delete(db_url, new.ai_model_version_id, admin, tmp_path)
+    for table in ("model_version", "prep_job", "model_file_spec", "serving_spec", "serving_feature", "model_serving", "aas_instance"):
+        assert _one(conn, f"SELECT count(*) FROM {table}") == 0, table
