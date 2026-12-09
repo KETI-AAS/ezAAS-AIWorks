@@ -59,6 +59,8 @@ class Deps:
     fetch_artifact: Callable[[int, str, int, str], Any] | None = None  # de.fetch_artifact(·, 학습 번호, kind, 행위자, 저장 경로, 상한, 시간)
     link_produced: Callable[[int, int, int], Any] | None = None  # de.link_produced_version(·, 학습 번호, 판 번호, 행위자)
     find_registration_by_aas: Callable[..., dict | None] | None = None  # db_read.find_by_aas(db_url, 셸 id, 판, 묶음 해시)
+    # 학습 결과 판이 그 학습의 데이터셋을 이어받는다(0278): db_training_dataset.inherit_from_train_run(db_url, 학습 번호, 판 번호)
+    inherit_training_dataset: Callable[[int, int], dict] | None = None
     list_hub_instances: Callable[..., dict] | None = None  # db_hub.list_instances(db_url, q=·, include_deleted=·, limit=·, offset=·) — 읽기만
     hub_environment_columns: Callable[..., tuple | None] | None = None  # db_hub.get_environment_columns(db_url, ·, include_deleted=·) — 읽기만
     # 목록 · 상세 읽기 길(db_catalog) — 모두 읽기만. 모델 · 데이터셋 목록은 (limit, 찾는 글 | None), 짝 목록은 (limit),
@@ -458,22 +460,27 @@ def _check_bundle_entries(path: str) -> None:
 def _link_training_dataset(
     deps: Deps, ids, dataset_file: DatasetFileRef, summary: dict, dataset_sha256: str, actor_id: int, name: str,
 ) -> dict:
-    """열이 맞는 판에 엔진 학습 데이터셋 사슬을 만든다(한 트랜잭션). 어떤 실패도 등록을 막지 않는다 — 예외 종류만 로그에 남기고 link_failed.
-    link_failed 는 판 details 에도 남긴다(0247) — 그 쓰기마저 실패하면 종류만 로그에 남긴다."""
+    """열이 맞는 판에 엔진 학습 데이터셋 사슬을 만든다(한 트랜잭션). 어떤 실패도 등록을 막지 않는다(_link_or_mark_failed)."""
     if deps.link_training_dataset is None:
         return {"state": "not_linked", "reason": "not_wired"}
     rows = summary.get("rows")
+    return _link_or_mark_failed(deps, ids.ai_model_version_id, lambda: deps.link_training_dataset(
+        version_id=ids.ai_model_version_id, storage_object_id=dataset_file.storage_object_id,
+        actor_id=actor_id, name=name, version_label=ids.aid_version_label,
+        record_count=rows if type(rows) is int else None, column_count=len(summary["column_names"]),
+        source_uri=f"registry:dataset-upload/{dataset_sha256}"))
+
+
+def _link_or_mark_failed(deps: Deps, version_id: int, link: Callable[[], dict]) -> dict:
+    """잇기를 한 번 한다. 어떤 실패도 등록을 막지 않는다 — 예외 종류만 로그에 남기고 link_failed.
+    link_failed 는 판 details 에도 남긴다(0247) — 그 쓰기마저 실패하면 종류만 로그에 남긴다."""
     try:
-        return deps.link_training_dataset(
-            version_id=ids.ai_model_version_id, storage_object_id=dataset_file.storage_object_id,
-            actor_id=actor_id, name=name, version_label=ids.aid_version_label,
-            record_count=rows if type(rows) is int else None, column_count=len(summary["column_names"]),
-            source_uri=f"registry:dataset-upload/{dataset_sha256}")
+        return link()
     except Exception as e:  # 잇기가 깨져도 등록은 이미 끝났다
         log.warning("학습 데이터셋 잇기 실패: %s", type(e).__name__)  # 종류만 — 값 · 열 이름은 싣지 않는다
         if deps.mark_link_failed is not None:
             try:
-                deps.mark_link_failed(ids.ai_model_version_id)
+                deps.mark_link_failed(version_id)
             except Exception as mark_error:
                 log.warning("학습 데이터셋 잇기 실패 표시를 남기지 못함: %s", type(mark_error).__name__)
         return {"state": "link_failed"}

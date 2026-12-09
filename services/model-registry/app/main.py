@@ -78,6 +78,8 @@ def get_deps() -> Deps:
             fetch_artifact=lambda job_id, kind, actor, dest: de.fetch_artifact(
                 s.de_url, job_id, kind, actor, dest, s.max_bytes, s.de_artifact_timeout_seconds),
             link_produced=lambda job_id, version_id, actor: de.link_produced_version(s.de_url, job_id, version_id, actor),
+            inherit_training_dataset=lambda job_id, version_id: db_training_dataset.inherit_from_train_run(
+                s.db_url, job_id, version_id),
             find_registration_by_aas=lambda shell_id, label, content_hash=None: db_read.find_by_aas(
                 s.db_url, shell_id, label, content_hash),
             # 허브 읽기 둘만 거울 DSN(있으면). 다른 읽기 · 쓰기는 늘 s.db_url. 거울에 못 닿아도 db_url 로 돌아가지 않는다.
