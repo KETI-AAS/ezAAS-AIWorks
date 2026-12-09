@@ -228,3 +228,66 @@ def test_엔진_오류는_낱말_상태_재시도_가능으로_옮기고_잇기�
         assert spy.writes() == {"uploads": {}, "rows": [], "linked": [], "prepared": False}
     else:
         assert len(spy.rows) == 1  # 행은 두고(다시 누르면 이어서 잇는다), 준비만 부르지 않는다
+
+
+# ── 그 학습의 데이터셋 이어받기(0278) — 가짜 이음. 진짜 행 · 엔진이 보는 칸은 tests/integration/test_train_register_db.py 가 본다
+_ENTRY = {"state": "linked", "legacy_dataset_id": 1, "dataset_build_id": 12, "ai_ready_dataset_id": 13, "storage_object_id": 14}
+
+
+def _wire_inherit(spy, error=None):
+    """client 가 만든 Deps 에 이어받기 · 실패 표시를 단다. 부른 인자는 (asked, marked)."""
+    asked, marked = [], []
+
+    def inherit(job_id, version_id):
+        spy.calls.append("inherit")
+        asked.append((job_id, version_id))
+        if error:
+            raise error
+        return _ENTRY
+
+    main._state["deps"] = dataclasses.replace(
+        main._state["deps"], inherit_training_dataset=inherit, mark_link_failed=marked.append)
+    return asked, marked
+
+
+@pytest.mark.parametrize("state", ["created", "resumed"])
+def test_학습_결과_판은_엔진_잇기_전에_그_학습의_데이터셋을_이어받고_응답에_싣는다(client, state):
+    spy, c = client()
+    if state == "resumed":
+        spy.rows_error = RegistrationError(409, "registration.aas_already_registered", "중복")
+        spy.found = _same_hash(hashlib.sha256(BUNDLE).hexdigest())
+    asked, marked = _wire_inherit(spy)
+    body = _post(c).json()
+    assert body["training_dataset"] == _ENTRY and asked == [(31, 2)] and marked == []
+    assert spy.calls[-3:] == ["inherit", "link", "prepare"]  # 잇기 뒤에 두면 답만 끊긴 학습은 영영 못 이어받는다
+
+
+def test_이어받기가_실패해도_등록은_201_link_failed_이고_표시를_남기며_로그에_값이_없다(client, caplog):
+    spy, c = client()
+    asked, marked = _wire_inherit(spy, RuntimeError("비밀 값"))
+    r = _post(c)
+    assert r.status_code == 201 and r.json()["training_dataset"] == {"state": "link_failed"}
+    assert asked == [(31, 2)] and marked == [2] and spy.calls[-2:] == ["link", "prepare"]
+    assert "RuntimeError" in caplog.text and "비밀 값" not in caplog.text
+
+
+def test_이미_이어진_학습은_이어받기도_부르지_않고_배선이_없으면_not_wired(client):
+    spy, c = client(produced=12)
+    asked, _ = _wire_inherit(spy)
+    assert _post(c).json()["training_dataset"] is None and asked == []
+    _, c = client()
+    assert _post(c).json()["training_dataset"] == {"state": "not_linked", "reason": "not_wired"}
+
+
+def test_get_deps_의_이어받기_람다는_접속_문자열_학습_번호_판_번호를_넘긴다(monkeypatch):
+    from app import db_training_dataset
+
+    calls = []
+    monkeypatch.setattr(db_training_dataset, "inherit_from_train_run", lambda *a: calls.append(a) or _ENTRY)
+    main._state.clear()
+    main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 1)
+    try:
+        assert main.get_deps().inherit_training_dataset(31, 7) == _ENTRY
+    finally:
+        main._state.clear()
+    assert calls == [("postgresql://x", 31, 7)]

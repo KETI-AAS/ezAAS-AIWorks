@@ -1,15 +1,15 @@
 # 「학습 번호로 등록」 순서. 어댑터는 Deps 로 받는다(시험은 가짜를 넣는다). FastAPI 를 모른다.
 # 순서: 행위자 확인 → 엔진에서 AASX 받기 → 판정이 passed · not_set 이 아니면 거절(쓰기 전, 허용 목록) → 이미 이어졌으면 그 판 번호로 끝(쓰기 0)
 #       → 묶음 받기 → 받은 해시 = 엔진 해시 → AASX 읽기 → 저장소 → 행(같은 AAS 의 같은 판이 있고 묶음 해시가 같으면 그 판으로 이어하기)
-#       → 엔진 잇기 → 준비(잇기가 거절되면 준비를 부르지 않는다). 파일은 모두 임시 폴더에 두고 끝나면 지운다.
+#       → 그 학습의 데이터셋 이어받기(0278 · 실패해도 계속) → 엔진 잇기 → 준비(잇기가 거절되면 준비를 부르지 않는다). 파일은 모두 임시 폴더에 두고 끝나면 지운다.
 import os
 import tempfile
 
 from .db import ObjectRef
 from .de import ArtifactResult, EngineFailure
 from .errors import RegistrationError
-from .register import (AASX_CONTENT_TYPE, AasRead, Deps, _prepare_summary, _put_if_missing, read_aas,
-                       require_actor)
+from .register import (AASX_CONTENT_TYPE, AasRead, Deps, _link_or_mark_failed, _prepare_summary, _put_if_missing,
+                       read_aas, require_actor)
 
 BELOW_THRESHOLD = "below_threshold"
 VERDICT_UNKNOWN = "verdict_unknown"
@@ -60,7 +60,7 @@ def _check_hash(res: ArtifactResult) -> None:
 
 
 def _body(state: str, version_id: int, *, ids: dict | None = None, prepare=None, prepare_error=None,
-          skipped=None, dataset=None) -> dict:
+          skipped=None, dataset=None, training_dataset=None) -> dict:
     ids = ids or {}
     return {
         "state": state,
@@ -72,6 +72,8 @@ def _body(state: str, version_id: int, *, ids: dict | None = None, prepare=None,
         "prepare_error": prepare_error,
         "skipped": skipped,
         "dataset": dataset,
+        # 화면 등록 응답과 같은 칸 — linked{사슬 번호} | link_failed | not_linked{not_wired} · 쓰기 0(already)이면 None
+        "training_dataset": training_dataset,
     }
 
 
@@ -115,6 +117,13 @@ def _write_or_resume(deps: Deps, *, actor_id: int, name: str, task_type: str, aa
     return "created", ids.ai_model_version_id, numbers, dataset
 
 
+def _inherit_training_dataset(deps: Deps, job_id: int, version_id: int) -> dict:
+    """학습 결과 판이 그 학습이 쓴 데이터셋을 이어받는다(0278) — 안 이으면 그 판으로는 다시 학습할 수 없다. 실패해도 등록은 계속."""
+    if deps.inherit_training_dataset is None:
+        return {"state": "not_linked", "reason": "not_wired"}
+    return _link_or_mark_failed(deps, version_id, lambda: deps.inherit_training_dataset(job_id, version_id))
+
+
 def register_from_train(deps: Deps, job_id: int, *, actor_id: int, name: str, task_type: str) -> dict:
     """학습 번호로 등록 한 번. 응답 몸통의 state 는 created · resumed · already."""
     require_actor(deps, actor_id)
@@ -133,9 +142,11 @@ def register_from_train(deps: Deps, job_id: int, *, actor_id: int, name: str, ta
             deps, actor_id=actor_id, name=name, task_type=task_type, aas=aas, aasx=aasx, bundle=bundle,
             aasx_path=aasx_path, bundle_path=bundle_path, job_id=job_id,
         )
+    # 엔진 잇기보다 먼저: 잇기의 답만 끊기면 다시 누를 때 already(쓰기 0)라, 뒤에 두면 영영 이어받지 못한다
+    training_dataset = _inherit_training_dataset(deps, job_id, version_id)
     linked = deps.link_produced(job_id, version_id, actor_id)
     if not linked.ok:  # 거절이면 준비를 부르지 않는다. 행은 두고, 다시 누르면 이어서 잇는다
         raise engine_error(linked.failure)
     prepare, prepare_error = _prepare_summary(deps.prepare(version_id, actor_id))
     return _body(state, version_id, ids=ids, prepare=prepare, prepare_error=prepare_error,
-                 skipped=aas.skipped, dataset=dataset)
+                 skipped=aas.skipped, dataset=dataset, training_dataset=training_dataset)
