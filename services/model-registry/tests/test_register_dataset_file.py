@@ -222,3 +222,13 @@ def test_데이터셋_파일이_없으면_잇기를_보지_않고_training_datas
     r = c.post("/model-registrations", content=_bundle("x1"), headers={**HEADERS, "X-Inference-Fields": _inference_header()})
     assert r.status_code == 201 and r.json()["training_dataset"] is None and not link.calls
     assert "training_dataset" not in spy.rows[0]["columns"]["details"]["_registry"]
+
+
+def test_바탕_모델_머리글은_행의_details_에_닿고_제어_문자면_아무것도_쓰지_않고_400(reg):
+    c, spy, _ = reg()
+    r = c.post("/model-registrations", content=b"zip", headers={**FILE_HEADERS, "X-Base-Model": quote("바탕 모델 가")})
+    assert r.status_code == 201
+    assert spy.rows[0]["columns"]["details"]["_registry"]["base_model"] == {"value": "바탕 모델 가", "source": "screen"}
+    c2, spy2, _ = reg()
+    bad = c2.post("/model-registrations", content=b"zip", headers={**FILE_HEADERS, "X-Base-Model": quote("가\n나")})
+    assert (bad.status_code, bad.json()["error"]["code"]) == (400, "registration.bad_request") and spy2.untouched()

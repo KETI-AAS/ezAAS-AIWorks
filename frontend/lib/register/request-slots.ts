@@ -4,7 +4,7 @@
 // 서비스가 받아 저장하는 자리(services/model-registry/app/main.py 의 _read_headers · 저장 함수)는 이 표 밖 한 곳이다.
 import { keywordList, summaryOf, visibilityOf } from "@/lib/register/model-card"
 
-export type RequestSlot = "datasetTitle" | "datasetDetailType" | "modelSummary" | "modelKeywords" | "modelVisibility"
+export type RequestSlot = "datasetTitle" | "datasetDetailType" | "modelSummary" | "modelKeywords" | "modelVisibility" | "modelBaseModel"
 
 /** 칸 값(화면에 적힌 글 그대로) → 요청 자리 값. 비어 있거나 모르는 값이면 보내지 않는다. */
 export type SlotValues = Partial<Record<RequestSlot, string>>
@@ -23,6 +23,8 @@ export const REQUEST_SLOTS: Record<RequestSlot, { header: string; encode: (value
     encode: (v) => { const words = [...new Set(keywordList(v))]; return words.length ? encodeURIComponent(JSON.stringify(words)) : null },
   },
   modelVisibility: { header: "X-Visibility", encode: (v) => visibilityOf(v) ?? null },
+  // 바탕 모델 이름 또는 __none__(0259) — AAS 에 이름이 있으면 화면이 빈 글로 두고, 서비스도 답을 버린다
+  modelBaseModel: { header: "X-Base-Model", encode: uri },
 }
 
 /** 요청 머리글: 값이 있는 자리만. */

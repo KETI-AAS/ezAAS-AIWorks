@@ -44,8 +44,10 @@ import { EMPTY_INFERENCE_FORM, extraInferenceReason, formFromPrefill, parseOutpu
 import { RegistrationResult } from "@/components/register/registration-result"
 import { useAnswerLabels } from "@/hooks/use-answer-labels"
 import { useBundleMaterials } from "@/hooks/use-bundle-materials"
+import { aasBaseModel } from "@/lib/aas/base-model"
+import { baseModelWords } from "@/lib/register/base-model"
 import { aasPythonVersion } from "@/lib/aas/python-version"
-import { SOURCE_WORDS } from "@/lib/register/field-names"
+import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import { buildBundle, bundleName, repackPicked, type Built } from "@/lib/register/bundle/assemble"
 import { droppedNote, droppedOnPick, stepsOf, ZIP_MISSING } from "@/lib/register/bundle/path"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
@@ -337,6 +339,7 @@ export function RegisterWorkflow() {
       assetType: INITIAL_MODEL_ASSET_TYPE,
       artifactReference: "",
       dependencyReference: "",
+      baseModel: "", // 앞 AAS 의 모델에 한 답은 이어 쓰지 않는다
     }))
     // 데이터셋 파일을 비우므로 파일 이름에서 채운 이름도 거둔다
     setDatasetInput((current) => ({
@@ -392,6 +395,7 @@ export function RegisterWorkflow() {
 
   // AAS 명판이 파이썬 버전을 밝혔으면 고르지 않고 머리글도 싣지 않는다(엔진이 AAS 값을 읽는다 — 0226)
   const aasPython = useMemo(() => aasPythonVersion(modelSm), [modelSm])
+  const aasBase = useMemo(() => aasBaseModel(modelSm), [modelSm])
   const datasetClassNames = useMemo(() => classNames(datasetSm), [datasetSm])
   // AAS 가 데이터셋 이름을 주면 제목은 묻지 않는다(0242)
   const aasName = useMemo(() => aasDatasetName(datasetSm), [datasetSm])
@@ -415,7 +419,8 @@ export function RegisterWorkflow() {
   const inferenceGapDetail = inferenceFieldsGapDetail(inference)
   const inferenceGap = inferenceGapDetail?.reason ?? null
   // 모델 태스크는 묻지 않는다(0256): 문제 유형(A4)과 라벨 수에서 쓰는 자리마다 계산한다 — 상태로 따로 들고 있지 않아 A4 를 고쳐도 묵은 값이 남지 않는다.
-  const modelUse: ModelForm = { ...modelInput, task: taskOfProblem(inference.problem, inference.classValues) }
+  // 바탕 모델(0259): AAS 에 이름이 있으면 답을 보내지 않는다(앞서 적은 값이 남아 있어도)
+  const modelUse: ModelForm = { ...modelInput, task: taskOfProblem(inference.problem, inference.classValues), baseModel: aasBase ? "" : modelInput.baseModel }
 
   const hasDataset = !!datasetSm
   const hasModel = !!modelSm
@@ -427,7 +432,7 @@ export function RegisterWorkflow() {
     if (f === "version") return dsVersion
     return datasetInput[f]
   }
-  const mdVal = (f: keyof ModelForm) => {
+  const mdVal = (f: Exclude<keyof ModelForm, "baseModel">) => {
     if (f === "author") return authorText
     if (f === "version") return mdVersion
     if (f === "framework") return modelMeta.framework || "—"
@@ -542,7 +547,7 @@ export function RegisterWorkflow() {
   }
   const modelView = {
     form: modelInput, setForm: setModelInput, file: modelFile, setFile: setModelFile, fileProblem: modelFileProblem, bundle, zipProblem, choosePath, pathNote, answerFillsLabels,
-    selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, aasPythonVersion: aasPython, setPythonVersion: setPyVer,
+    selectedAsset: selectedModelAsset, submitting, pythonVersion: pyVer, aasPythonVersion: aasPython, setPythonVersion: setPyVer, aasBaseModel: aasBase,
     knownKeywords, onRegisterKeyword: registerKeyword,
     outputNames: inference.outputNames,
     setOutputNames: (names: string[]) => {
@@ -582,7 +587,7 @@ export function RegisterWorkflow() {
     problem: inferForm.problem, classValues: inferForm.classValues, modelFileName: pickedModelName,
     modelPath: branch.path ?? "", zipName: bundle.zip?.name, entryName: bundle.entry?.name, requirementsName: bundle.requirements?.name,
     refInputName: bundle.auto.state === "table" ? `${SOURCE_WORDS.datasetFile} ${bundle.auto.rows.length}줄` : bundle.refInput?.name, refAnswerName: bundle.refAnswer?.name,
-    pythonVersion: aasPython ?? pyVer, title: modelInput.title, modelVisibility: modelInput.license, modelKeywords: modelInput.keywords,
+    pythonVersion: aasPython ?? pyVer, title: modelInput.title, baseModel: aasBase ?? modelInput.baseModel, modelVisibility: modelInput.license, modelKeywords: modelInput.keywords,
     datasetFileName: datasetFile?.name ?? "", datasetDetailType: datasetInput.detailType, datasetTitle: datasetInput.title,
   }
 
@@ -867,6 +872,7 @@ export function RegisterWorkflow() {
                       <SummaryRow label={selectedModelAsset.dependencyLabel} value={modelInput.dependencyReference} />
                     )}
                     <SummaryRow label="파이썬 버전" value={aasPython ? `${aasPython} · ${SOURCE_WORDS.aas}` : pyVer || "—"} />
+                    <SummaryRow label={FIELD_NAME.baseModel} value={aasBase ? `${aasBase} · ${SOURCE_WORDS.aas}` : baseModelWords(modelInput.baseModel) || "—"} />
                     <SummaryRow label="모달리티 (Modality)" value={inferForm.modality ? modalityWord(inferForm.modality) : "—"} />
                     <SummaryRow label="타깃 열" value={inferForm.outputTarget.trim() || "—"} />
                     <SummaryRow label="출력 이름" value={inference.outputNames.join(" · ") || "—"} />

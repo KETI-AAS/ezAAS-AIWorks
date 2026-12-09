@@ -92,10 +92,10 @@ WITH RECURSIVE up AS (
     WHERE r.base_ai_model_version_id IS NOT NULL AND r.base_ai_model_version_id <> ALL (up.seen) AND up.depth < 50
 )
 SELECT top.start_id AS ai_model_version_id, sv.ai_model_id, top.depth AS generation,
-       sv.ai_type_specific_information AS own_ai_type,
+       sv.ai_type_specific_information AS own_ai_type, sv.details -> '_registry' -> 'base_model' AS own_answer,
        p.cur_id AS parent_id, pm.name AS parent_name,
        top.cur_id AS root_id, rm.name AS root_name, rv.ai_model_version_id IS NOT NULL AS root_found,
-       rv.ai_type_specific_information AS root_ai_type,
+       rv.ai_type_specific_information AS root_ai_type, rv.details -> '_registry' -> 'base_model' AS root_answer,
        rt.train_result_id IS NOT NULL AS root_trained, rt.base_ai_model_version_id AS root_base_id
 FROM (SELECT DISTINCT ON (start_id) start_id, cur_id, depth FROM up ORDER BY start_id, depth DESC) top
 JOIN model_version sv ON sv.ai_model_version_id = top.start_id

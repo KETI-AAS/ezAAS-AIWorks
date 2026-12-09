@@ -9,6 +9,7 @@ export const FIELD_NAME = {
   classValues: "라벨 (Label)",
   framework: "프레임워크 (Framework)",
   python: "파이썬 버전 (Python)",
+  baseModel: "바탕 모델 (Base model)",
   task: "태스크 (Task)",
   assetType: "모델 자산 유형 (Asset type)",
   modelFile: "모델 파일 (Model)",

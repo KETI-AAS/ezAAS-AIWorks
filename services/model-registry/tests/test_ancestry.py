@@ -46,3 +46,22 @@ def test_바탕_모델_이름은_어느_깊이든_하나일_때만():
     two = {"A": {"TransferLearning": {"Name": "Qwen"}}, "B": {"TransferLearning": {"Name": "Llama"}}}
     assert cv.base_model_of(two) is None
     assert cv.base_model_of(None) is None and cv.base_model_of({"TransferLearning": []}) is None
+
+
+def test_답한_이름과_없음_뿌리의_자손():
+    said = {"value": "바탕 모델 가", "source": "screen"}
+    none = {"value": None, "source": "none"}
+    # 사람이 답한 이름 — 뿌리 자신과 자손
+    assert cv.ancestry_item(_row(own_answer=said, root_answer=said))["base_model"] == {"name": "바탕 모델 가", "timestamp": None}
+    child = cv.ancestry_item(_row(generation=2, parent_id=7, root_id=7, root_answer=said))
+    assert child["base_model"]["name"] == "바탕 모델 가" and "root_from_scratch" not in child
+    # 「없음」 뿌리 자신만 처음부터 학습
+    root = cv.ancestry_item(_row(own_answer=none, root_answer=none))
+    assert (root["from_scratch"], root["base_model"]) == (True, None) and "root_from_scratch" not in root
+    # 「없음」 뿌리의 자손: 바탕은 그 뿌리 모델 — 자손 명판에 뿌리 이름이 적혀 있어도 이름 칸은 비운다
+    written = {"TransferLearning": {"Name": "A", "AIModelNameplate": "urn:aiworks:model-version:7"}}
+    c = cv.ancestry_item(_row(generation=3, own_ai_type=written, parent_id=12, root_id=7, root_answer=none))
+    assert (c["root_from_scratch"], c["from_scratch"], c["base_model"]) == (True, False, None)
+    # 위 판 없이 학습한 뿌리의 자손도 같다 · 뿌리 행이 없으면 말하지 않는다
+    assert cv.ancestry_item(_row(generation=2, parent_id=7, root_id=7, root_trained=True))["root_from_scratch"] is True
+    assert "root_from_scratch" not in cv.ancestry_item(_row(generation=2, root_found=False, root_answer=none))

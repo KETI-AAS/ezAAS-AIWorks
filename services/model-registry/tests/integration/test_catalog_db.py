@@ -108,6 +108,33 @@ def test_읽기_연결은_쓰기를_DB_가_막는다(db_url, seeded):
             c.execute("UPDATE ai_model SET name = 'x'")
 
 
+def test_등록_때_답한_바탕_모델과_없음_뿌리를_판_칸에서_읽는다(db_url, conn, actor_id, seeded):
+    a, b, ds = seeded
+    one = lambda query, *params: conn.execute(query, params).fetchone()[0]
+    env = one("INSERT INTO env_profile (framework, framework_version, python_version) VALUES ('catboost', 'base', '3.12') RETURNING env_profile_id")
+    recipe = one("INSERT INTO train_recipe (algorithm, split_method, train_ratio, test_ratio, created_by_app_user_id)"
+                 " VALUES ('CatBoost', 'random', 0.8, 0.2, %s) RETURNING train_recipe_id", actor_id)
+    run = one("INSERT INTO train_run (aas_composition_id, train_recipe_id, base_ai_model_version_id, aid_version_id, env_profile_id,"
+              " trace_id, global_trace_id, created_by_app_user_id)"
+              " SELECT min(c.aas_composition_id), %s, %s, (SELECT min(aid_version_id) FROM dataset_version WHERE aid_id = %s), %s, 't', 'g', %s"
+              " FROM aas_composition c RETURNING train_run_id", recipe, a.ai_model_version_id, ds, env, actor_id)
+    conn.execute("INSERT INTO train_result (train_run_id, produced_model_version_id, input_data_hash, routine_version, input_contract, provenance)"
+                 " VALUES (%s, %s, %s, 'r1', '{}'::jsonb, 'real')", (run, b.ai_model_version_id, "d" * 64))
+
+    def answered(entry):
+        conn.execute("UPDATE model_version SET details = %s::jsonb WHERE ai_model_version_id = %s",
+                     (json.dumps({"_registry": {"base_model": entry}}), a.ai_model_version_id))
+        return {v: catalog_view.model_body(db_catalog.get_model(db_url, v), 10_000)["ancestry"][0]
+                for v in (a.ai_model_version_id, b.ai_model_version_id)}
+
+    lines = answered({"value": "바탕 모델 가", "source": "screen"})
+    assert [x["base_model"] for x in lines.values()] == [{"name": "바탕 모델 가", "timestamp": None}] * 2
+    lines = answered({"value": None, "source": "none"})
+    root, child = lines[a.ai_model_version_id], lines[b.ai_model_version_id]
+    assert (root["from_scratch"], root["base_model"], "root_from_scratch" in root) == (True, None, False)
+    assert (child["from_scratch"], child["base_model"], child["root_from_scratch"]) == (False, None, True)
+
+
 def test_학습이_만든_판의_상세에는_원래_모델_학습_작업_데이터셋_계보가_온다(db_url, conn, actor_id, seeded):
     a, b, ds = seeded
     one = lambda query, *params: conn.execute(query, params).fetchone()[0]

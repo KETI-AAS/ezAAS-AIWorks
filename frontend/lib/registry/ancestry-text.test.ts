@@ -22,7 +22,9 @@ test("계보 글 갈래 표: 전체 줄(상세) · 짧은 줄(카드)", () => {
   const rows: [CatalogAncestry, string, string][] = [
     [root, "바탕 모델 Qwen2.5-7B · 처음 등록한 모델 · 1대째", "바탕 모델 Qwen2.5-7B · 처음 등록한 모델 · 1대째"],
     [line({}), "바탕 모델 적힌 것 없음 · 처음 등록한 모델 · 1대째", "처음 등록한 모델 · 1대째"],
-    [line({ from_scratch: true }), "처음부터 학습한 모델 · 1대째", "처음부터 학습한 모델 · 1대째"],
+    [line({ from_scratch: true }), "바탕 모델 없음 — 처음부터 학습 · 1대째", "바탕 모델 없음 — 처음부터 학습 · 1대째"],
+    // 「없음」 뿌리의 자손: 바탕은 뿌리 모델 · 「맨 처음」 은 되풀이하지 않는다
+    [line({ generation: 3, parent: B, root_from_scratch: true }), "바탕 모델 A (버전 7 · 처음부터 학습) · 바로 위 B (버전 12) · 3대째", "바탕 모델 A (처음부터 학습) · 바로 위 B · 3대째"],
     [c, "바탕 모델 Qwen2.5-7B · 바로 위 B (버전 12) · 3대째 · 맨 처음 A (버전 7)", "바탕 모델 Qwen2.5-7B · 바로 위 B · 3대째"],
     [line({ generation: 2, parent: { ai_model_version_id: 12, model_name: null }, root: { ai_model_version_id: 12, model_name: null } }),
       "바탕 모델 적힌 것 없음 · 바로 위 지워진 모델 (버전 12) · 2대째", "바로 위 지워진 모델 · 2대째"],
@@ -64,6 +66,7 @@ test("파서 · 줄 고르기: 옛 응답은 빈 목록 · 꼴 틀린 줄은 버
 test("학습 7단계: 출발 버전의 계보 + 1 은 등록한 뒤 새 버전의 계보와 같은 바탕 모델 · 세대", () => {
   expect(nextGeneration(b)).toEqual({ baseModel: "Qwen2.5-7B", generation: "3대째" })
   expect(nextGeneration(b).generation).toBe(ancestryText(c).split(" · ")[2])
-  expect(nextGeneration(line({ from_scratch: true }))).toEqual({ baseModel: "적힌 것 없음", generation: "2대째" })
+  expect(nextGeneration(line({ from_scratch: true }))).toEqual({ baseModel: "A (버전 7 · 처음부터 학습)", generation: "2대째" })
+  expect(nextGeneration(line({ generation: 2, parent: A, root_from_scratch: true }))).toEqual({ baseModel: "A (버전 7 · 처음부터 학습)", generation: "3대째" })
   expect(nextGeneration(line({ generation: 2, parent: A, broken: true })).generation).toBe("3대째 이상(위 기록 끊김)")
 })

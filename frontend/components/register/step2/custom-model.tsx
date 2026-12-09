@@ -8,6 +8,7 @@ import { modelAssetOptions, type ModelAssetOption, type ModelAssetType, type Mod
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { BundleMaterials } from "@/hooks/use-bundle-materials"
+import { BASE_MODEL_MAX_CHARS, FROM_SCRATCH_CHOICE, NO_BASE_MODEL_ANSWER } from "@/lib/register/base-model"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import { isRegistrableAsset } from "@/lib/register/old-flow"
 import type { AnsweredInference, ZipMeta } from "@/lib/register/bundle/zip-meta"
@@ -32,6 +33,8 @@ export type ModelView = {
   /** AAS 명판이 밝힌 버전(없으면 null) — 있으면 고르지 않는다 */
   aasPythonVersion: string | null
   setPythonVersion: (value: string) => void
+  /** AAS 명판이 밝힌 바탕 모델 이름(없으면 null) — 있으면 묻지 않는다(0259) */
+  aasBaseModel: string | null
   knownKeywords: string[]
   onRegisterKeyword: (keyword: string) => void
   /** AAS 묶음에서 적은 출력 이름 · 바꾸기 — 기준 답 물음이 기준 답 열과 맞대어 다르면 한 번 눌러 바꾼다(0256 감사 6) */
@@ -125,6 +128,41 @@ export function AssetTypeView({ m }: { m: ModelView }) {
         </div>
       </div>
     </details>
+  )
+}
+
+export function BaseModelView({ m }: { m: ModelView }) {
+  if (m.aasBaseModel) {
+    return (
+      <Field label={FIELD_NAME.baseModel}>
+        <div data-reg-field="baseModel" data-testid="base-model-from-aas">
+          <LockedBox value={m.aasBaseModel} />
+        </div>
+        <SourceLine text={SOURCE_WORDS.aas} testId="base-model-origin" />
+      </Field>
+    )
+  }
+  const value = m.form.baseModel ?? ""
+  const none = value === NO_BASE_MODEL_ANSWER
+  const set = (baseModel: string) => m.setForm({ ...m.form, baseModel })
+  return (
+    <Field label={FIELD_NAME.baseModel} mark={value.trim() ? (none ? FILL_WORDS.picked : FILL_WORDS.typed) : null}>
+      <Input
+        data-reg-field="baseModel"
+        value={none ? "" : value}
+        onChange={(event) => set(event.target.value)}
+        disabled={none || m.submitting}
+        maxLength={BASE_MODEL_MAX_CHARS}
+        placeholder="예: Qwen2.5-7B"
+        aria-label={FIELD_NAME.baseModel}
+        className="h-11 px-4"
+      />
+      <label className="flex cursor-pointer items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 accent-primary" checked={none} disabled={m.submitting} onChange={(event) => set(event.target.checked ? NO_BASE_MODEL_ANSWER : "")} data-testid="base-model-none" />
+        {FROM_SCRATCH_CHOICE}
+      </label>
+      <SourceLine text="이 모델이 어떤 모델에서 출발했는지 한 번만 묻습니다. 모르면 비워 두어도 됩니다." />
+    </Field>
   )
 }
 

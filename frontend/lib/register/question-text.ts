@@ -1,5 +1,6 @@
 // 등록 2 단계 물음마다의 제목 · 「계약서에서의 뜻」 한 줄 · 단추 · 띠 글. React 없음. 글은 이 한 곳에만 둔다(카드 0224 시안 「화면 글」 표 그대로).
 // 모두 한글이다 — 고유명사(파일 형식 · 도구 이름)만 예외. 내부 코드는 화면에 쓰지 않는다.
+import { baseModelWords } from "@/lib/register/base-model"
 import { modalityWord, problemWord } from "@/lib/register/code-words"
 import { FIELD_NAME, SOURCE_WORDS } from "@/lib/register/field-names"
 import { parseOutputNames } from "@/lib/register/inference-fields"
@@ -271,6 +272,8 @@ export type AnswerValues = {
   refAnswerName?: string
   pythonVersion: string
   title: string
+  /** 바탕 모델 답(0259) — AAS 가 준 이름이거나 사람이 답한 값 */
+  baseModel?: string
   modelVisibility: string
   modelKeywords: string
   datasetFileName: string
@@ -315,8 +318,10 @@ export function answerLine(id: QuestionId, v: AnswerValues, list: readonly Field
       return v.refAnswerName || "없음 — 답 대조 안 함"
     case "M2":
       return on("pyVer") ? v.pythonVersion || "고르지 않음" : dash
-    case "M3":
-      return (on("title") && v.title.trim()) || dash
+    case "M3": {
+      const base = on("baseModel") ? baseModelWords(v.baseModel) : ""
+      return [on("title") ? v.title.trim() : "", base && `바탕 모델 ${base}`].filter(Boolean).join(" · ") || dash
+    }
     case "M4":
       return on("keywords") ? `키워드 ${keywordCount(v.modelKeywords)}개` : dash
     case "D1":
@@ -345,6 +350,7 @@ export const FIELD_LABEL: Record<FieldId, string> = {
   classValues: FIELD_NAME.classValues,
   file: FIELD_NAME.modelFile,
   assetType: FIELD_NAME.assetType,
+  baseModel: FIELD_NAME.baseModel,
   bundleZip: "묶음 (zip)",
   weights: FIELD_NAME.modelFile,
   entry: NOTE_TEXT.entryLabel,
