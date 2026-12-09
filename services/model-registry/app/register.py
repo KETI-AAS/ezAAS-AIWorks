@@ -84,6 +84,9 @@ class Deps:
     link_training_dataset: Callable[..., dict] | None = None
     # 잇기 실패를 판 details 에 남긴다(0247): db_training_dataset.mark_link_failed(db_url, version_id)
     mark_link_failed: Callable[[int], None] | None = None
+    # 관리자 페어 삭제(0254): db_admin_delete.delete_plan(db_url, 버전, 행위자) · delete_pair(db_url, 버전, 지문, 행위자, 되살림 자리)
+    delete_plan: Callable[[int, int], dict] | None = None
+    delete_pair: Callable[[int, str, int], dict] | None = None
 
 
 @dataclass(frozen=True)

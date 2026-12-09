@@ -75,6 +75,7 @@ export function parsePairLine(v: unknown): CatalogPairLine | null {
   return {
     aas_composition_id: c, ai_model_id: m, model_name: r.model_name as string, ai_dataset_id: d, dataset_name: r.dataset_name as string,
     aas_identifier: str(r.aas_identifier), aas_version_label: str(r.aas_version_label), created_at: str(r.created_at),
+    ai_model_version_id: int(r.ai_model_version_id),
   }
 }
 

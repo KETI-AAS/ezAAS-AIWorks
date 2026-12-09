@@ -43,6 +43,8 @@ export type AasRow = {
   /** YYYY-MM-DD · 모르면 「—」 */
   registeredAt: string
   href: string
+  /** 짝 줄만: 삭제가 부르는 모델 버전 번호(0254). 모르면 null */
+  versionId?: number | null
 }
 
 const dateOf = (iso: string | null): string => (iso ? iso.slice(0, 10) : "—")
@@ -80,6 +82,7 @@ export function buildRows(catalog: AdminCatalog): AasRow[] {
     version: p.aas_version_label ?? "—",
     registeredAt: dateOf(p.created_at),
     href: `/pairs/${pairEntryId(p.aas_composition_id)}`,
+    versionId: p.ai_model_version_id,
   }))
   return [...datasets, ...models, ...pairs]
 }

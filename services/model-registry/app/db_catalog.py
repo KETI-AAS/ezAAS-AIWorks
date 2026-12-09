@@ -54,7 +54,8 @@ WHERE v.ai_model_id = %s ORDER BY v.ai_model_version_id DESC
 # 모델 · 데이터셋 상세가 붙이는 짝 목록(AAS 는 있으면). aas_json 은 가장 새 것 하나만 따로 읽는다.
 _PAIRS_OF = """
 SELECT c.aas_composition_id, c.ai_model_id, m.name AS model_name, c.ai_dataset_id, d.name AS dataset_name,
-       ai.aas_identifier, ai.version_label AS aas_version_label, c.created_at
+       ai.aas_identifier, ai.version_label AS aas_version_label, c.created_at,
+       (SELECT max(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = c.ai_model_id) AS ai_model_version_id
 FROM aas_composition c
 JOIN ai_model m ON m.ai_model_id = c.ai_model_id AND m.deleted_at IS NULL
 JOIN ai_dataset d ON d.ai_dataset_id = c.ai_dataset_id AND d.deleted_at IS NULL

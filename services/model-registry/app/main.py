@@ -2,7 +2,7 @@
 # · POST /model-registrations/{id}/train-contract · POST /model-registrations/{id}/overrides · POST /model-registrations/{id}/dataset-card
 # · GET /model-registrations/{id}/reference-input · GET /model-registrations/{id}/files/{model|dataset}(파일 내려받기)
 # · POST /train-runs/{id}/registration · GET /hub-instances(/{key}/environment — Hub 동기화 표 읽기만)
-# · GET /catalog/{models,datasets,pairs}(/{번호} — 목록 · 상세 화면용 읽기만). HTTP 만 안다.
+# · GET /catalog/{models,datasets,pairs}(/{번호} — 목록 · 상세 화면용 읽기만) · GET /admin/pairs/{번호}/delete-plan · DELETE /admin/pairs/{번호}(관리자). HTTP 만 안다.
 # 본문(모델 묶음 zip)은 디스크로 흘려 해시를 센다. 오류는 RegistrationError 를 응답으로 바꾼다.
 import hashlib
 import json
@@ -17,7 +17,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import catalog_view, db, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, db_training_dataset, de, hub_view
+from . import catalog_view, db, db_admin_delete, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, db_training_dataset, de, hub_view
 from .dataset_card import apply_dataset_card
 from .dataset_file import DEFAULT_CONTENT_TYPE, inspect_dataset, upload_dataset
 from .download import open_download
@@ -101,6 +101,9 @@ def get_deps() -> Deps:
                 s.db_url, ref, object_type, actor),
             link_training_dataset=lambda **kw: db_training_dataset.link_ready_dataset(s.db_url, **kw),
             mark_link_failed=lambda version_id: db_training_dataset.mark_link_failed(s.db_url, version_id),
+            delete_plan=lambda version_id, actor: db_admin_delete.delete_plan(s.db_url, version_id, actor),
+            delete_pair=lambda version_id, fingerprint, actor: db_admin_delete.delete_pair(
+                s.db_url, version_id, fingerprint, actor, s.restore_dir),
         )
     return _state["deps"]
 
@@ -588,3 +591,20 @@ async def get_catalog_pair(pair_id: str, request: Request):
     if raw is None:
         raise RegistrationError(404, "registration.not_found", "짝이 없다")
     return catalog_view.pair_body(raw, get_settings().aasx_max_bytes)
+
+
+@app.get("/admin/pairs/{version_id}/delete-plan")
+async def get_delete_plan(version_id: str, request: Request):
+    """관리자만. 그 모델 버전을 지우면 없어지는 표별 행 수 · 막는 까닭 · 계획 지문. 읽기만."""
+    actor = _actor(request)
+    return await run_in_threadpool(get_deps().delete_plan, _catalog_id(version_id, "모델 버전"), actor)
+
+
+@app.delete("/admin/pairs/{version_id}")
+async def delete_admin_pair(version_id: str, request: Request, fingerprint: str = ""):
+    """관리자만. 미리보기의 지문을 받아야 지운다 — 그 사이 바뀌었으면 409. 되살림 파일을 먼저 쓴다."""
+    actor = _actor(request)
+    vid = _catalog_id(version_id, "모델 버전")
+    if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+        raise _bad_request("fingerprint 는 미리보기가 준 지문이어야 한다")
+    return await run_in_threadpool(get_deps().delete_pair, vid, fingerprint, actor)

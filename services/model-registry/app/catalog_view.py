@@ -207,6 +207,8 @@ def pair_item(p: dict) -> dict[str, Any]:
         "aas_composition_id": p["aas_composition_id"], "ai_model_id": p["ai_model_id"], "model_name": p["model_name"],
         "ai_dataset_id": p["ai_dataset_id"], "dataset_name": p["dataset_name"], "aas_identifier": p["aas_identifier"],
         "aas_version_label": p["aas_version_label"], "created_at": _iso(p["created_at"]),
+        # 모델의 마지막 남은 버전 — 관리 화면의 삭제가 이 번호를 부른다(0254)
+        "ai_model_version_id": p.get("ai_model_version_id"),
     }
 
 

@@ -53,7 +53,13 @@ export function relayGetToRegistry(request: Request, path: string, allowedQuery:
   return withRequestId(request, `/api${path}`, (requestId) => relayGetBody(request, path, allowedQuery, requestId))
 }
 
-async function relayGetBody(request: Request, path: string, allowedQuery: readonly string[], requestId: string): Promise<Response> {
+async function relayGetBody(
+  request: Request,
+  path: string,
+  allowedQuery: readonly string[],
+  requestId: string,
+  method: "GET" | "DELETE" = "GET",
+): Promise<Response> {
   const headers = new Headers()
   headers.set(REQUEST_ID_HEADER, requestId)
   const actor = deDevActorUserId()
@@ -67,7 +73,7 @@ async function relayGetBody(request: Request, path: string, allowedQuery: readon
   const qs = query.toString()
   try {
     const upstream = await fetch(`${registryModelRegistryUrl()}${path}${qs ? `?${qs}` : ""}`, {
-      method: "GET",
+      method,
       headers,
       signal: request.signal,
       cache: "no-store",
@@ -81,6 +87,11 @@ async function relayGetBody(request: Request, path: string, allowedQuery: readon
   } catch {
     return registryErrorResponse(503, "registration.service_unreachable", "모델 등록 서버에 연결하지 못했습니다", true)
   }
+}
+
+// 지우기(DELETE) 중계(0254): 허용한 쿼리 이름만 넘긴다. 본문 없음. X-Actor-User-Id 는 서버 설정값으로만 붙인다 — 관리자 판정은 등록 서비스가 한다.
+export function relayDeleteToRegistry(request: Request, path: string, allowedQuery: readonly string[]): Promise<Response> {
+  return withRequestId(request, `/api${path}`, (requestId) => relayGetBody(request, path, allowedQuery, requestId, "DELETE"))
 }
 
 // 파일 내려받기(GET) 중계(0221): 서비스가 흘려 주는 파일을 메모리에 모으지 않고 그대로 브라우저로 흘린다.

@@ -58,6 +58,8 @@ export type CatalogPairLine = {
   aas_identifier: string | null
   aas_version_label: string | null
   created_at: string | null
+  // 모델의 마지막 남은 버전 — 관리 화면의 삭제가 부른다(0254)
+  ai_model_version_id: number | null
 }
 // 판에 딸린 파일(0221). 모델 파일은 등록 때 올린 zip, 데이터셋 파일은 등록 때 함께 올린 학습 데이터(옛 등록에는 없다 → null).
 // format: 서비스가 가른 꼴(csv · tsv · parquet · json · xlsx · zip · other). 모르는 낱말은 other 로 받는다.

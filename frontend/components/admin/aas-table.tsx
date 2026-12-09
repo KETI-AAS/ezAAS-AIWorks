@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useState, type ReactNode } from "react"
 
+import { PairDeleteDialog } from "@/components/admin/pair-delete"
 import { mayReview } from "@/components/admin/review-panel"
 import { VersionHistoryDialog } from "@/components/admin/version-history"
 import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
@@ -94,6 +95,7 @@ export function AasTable({ rows, reads, partial, pending, modelNames, approve, r
   const [tab, setTab] = useState<Tab>("all")
   const [query, setQuery] = useState("")
   const [history, setHistory] = useState<AasRow | null>(null)
+  const [removing, setRemoving] = useState<AasRow | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const { upsertJob } = useBackgroundJobs()
@@ -278,6 +280,18 @@ export function AasTable({ rows, reads, partial, pending, modelNames, approve, r
                             <Pencil data-icon="inline-start" />
                           </Button>
                         )}
+                        {row.type === "pair" && row.versionId != null && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}>
+                              <MoreHorizontal data-icon="inline-start" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-40">
+                              <DropdownMenuItem variant="destructive" onClick={() => setRemoving(row)}>
+                                삭제
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                         {row.type !== "pair" && (
                           <DropdownMenu>
                             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" disabled={busy === row.key} />}>
@@ -311,6 +325,7 @@ export function AasTable({ rows, reads, partial, pending, modelNames, approve, r
         )}
       </div>
       <VersionHistoryDialog row={history} onClose={() => setHistory(null)} />
+      {removing && <PairDeleteDialog key={removing.key} row={removing} onClose={() => setRemoving(null)} />}
     </section>
   )
 }

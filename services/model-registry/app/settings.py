@@ -43,6 +43,8 @@ class Settings:
     # 학습 데이터셋 파일(0221): 올리는 파일 한 개 상한과 객체 저장소 버킷. 열쇠는 sha256/<지문>(모델 · AASX 와 같은 꼴)
     dataset_max_bytes: int = 1_000_000_000
     dataset_bucket: str = "aas-datasets"
+    # REGISTRY_RESTORE_DIR(0254): 관리자 삭제 전에 되살림 SQL 을 쓰는 폴더. 컨테이너를 다시 켜도 남고 git 밖인 곳. 없으면 삭제만 503.
+    restore_dir: str | None = None
 
 
 def _list(name: str) -> tuple[str, ...]:
@@ -98,6 +100,7 @@ def load_settings() -> Settings:
         hub_aasx_source=hub_aasx_source,
         dataset_max_bytes=dataset_max_bytes,
         dataset_bucket=_opt("REGISTRY_DATASET_BUCKET", "aas-datasets"),
+        restore_dir=_opt("REGISTRY_RESTORE_DIR", "") or None,
     )
 
 

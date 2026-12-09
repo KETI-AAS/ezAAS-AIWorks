@@ -22,5 +22,5 @@ export const datasetItem = (over: Partial<CatalogDataset> = {}): CatalogDataset 
 
 export const pairLine = (over: Partial<CatalogPairLine> = {}): CatalogPairLine => ({
   aas_composition_id: 49, ai_model_id: 47, model_name: "AI4I CatBoost", ai_dataset_id: 4, dataset_name: "AI4I 2020",
-  aas_identifier: "urn:shell:1", aas_version_label: "1.0", created_at: "2026-11-10T09:40:00+00:00", ...over,
+  aas_identifier: "urn:shell:1", aas_version_label: "1.0", created_at: "2026-11-10T09:40:00+00:00", ai_model_version_id: 55, ...over,
 })
