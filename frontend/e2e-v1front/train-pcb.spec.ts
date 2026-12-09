@@ -12,6 +12,7 @@ import { expect, test, type ConsoleMessage, type Page, type Response } from "@pl
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
+import { directHeaders } from "./relay"
 
 const need = (name: string) => {
   const v = process.env[name]?.trim()
@@ -51,7 +52,7 @@ function watch(page: Page): Seen {
 }
 
 async function call(base: string, p: string, method = "GET") {
-  const r = await fetch(`${base}${p}`, { method, headers: { "X-Actor-User-Id": ACTOR } })
+  const r = await fetch(`${base}${p}`, { method, headers: directHeaders(`${base}${p}`, ACTOR) })
   const text = await r.text()
   let body: unknown = text
   try {

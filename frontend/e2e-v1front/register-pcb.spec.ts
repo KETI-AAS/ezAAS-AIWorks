@@ -10,6 +10,7 @@
 import { expect, test, type ConsoleMessage, type Page } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
+import { directHeaders } from "./relay"
 
 const need = (name: string) => {
   const v = process.env[name]?.trim()
@@ -51,7 +52,7 @@ function watchConsole(page: Page): Seen {
 }
 
 async function getJson(url: string) {
-  const r = await fetch(url, { headers: { "X-Actor-User-Id": ACTOR } })
+  const r = await fetch(url, { headers: directHeaders(url, ACTOR) })
   return { status: r.status, body: r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text() }
 }
 

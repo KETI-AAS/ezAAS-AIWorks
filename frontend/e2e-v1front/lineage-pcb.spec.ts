@@ -7,6 +7,7 @@
 import { expect, test, type ConsoleMessage, type Page } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
+import { directHeaders } from "./relay"
 
 const need = (name: string) => {
   const v = process.env[name]?.trim()
@@ -43,7 +44,7 @@ function watch(page: Page): Seen {
 }
 
 async function call(base: string, p: string) {
-  const r = await fetch(`${base}${p}`, { headers: { "X-Actor-User-Id": ACTOR } })
+  const r = await fetch(`${base}${p}`, { headers: directHeaders(`${base}${p}`, ACTOR) })
   return { status: r.status, body: (await r.json()) as Record<string, any> }
 }
 const saveRaw = (name: string, data: unknown) =>
