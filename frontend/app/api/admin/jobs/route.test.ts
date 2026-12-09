@@ -42,3 +42,11 @@ test("DE 에 닿지 못하면 503 이다", async () => {
   const res = await GET(new Request("http://x/api/admin/jobs"))
   expect(res.status).toBe(503)
 })
+
+test("관리자 경로도 꾸민 행위자 · 서버 사이 비밀 머리글은 엔진에 가지 않고, 서버 사이 비밀은 엔진에 보내지 않는다(0279)", async () => {
+  vi.stubEnv("REGISTRY_RELAY_TOKEN", "fake-relay-token-for-test")
+  await GET(new Request("http://x/api/admin/jobs", { headers: { "X-Actor-User-Id": "999", "X-Aiworks-Relay-Token": "guess" } }))
+  const sent = fetchMock.mock.calls[0][1].headers as Headers
+  expect(sent.get("x-actor-user-id")).toBe("42")
+  expect(sent.has("x-aiworks-relay-token")).toBe(false)
+})

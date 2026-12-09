@@ -55,6 +55,7 @@
 | `REGISTRY_LOG_FORMAT` | 로그 꼴. `json`(한 줄) 또는 `text`(되돌림용 평문) | `json` |
 | `REGISTRY_LOG_LEVEL` | 로그 수준 | `INFO` |
 | `REGISTRY_DB_URL` | psycopg 접속 문자열(필수) | 없음 |
+| `REGISTRY_RELAY_TOKEN` | (선택) 서버 사이 비밀 — 화면 서버가 `X-Aiworks-Relay-Token` 으로 같은 값을 보낸다. 값이 있으면 `/health` 말고 모든 길이 이 머리글이 없거나 다를 때 몸통을 읽기 전에 401(`relay.unauthorized`). 비어 있으면 검사를 끄고 뜰 때 「relay token 꺼짐」 한 줄을 남긴다(PC 시험용 · 서버에서는 값을 넣는다). **비밀** — 값은 사람만 서버 env 파일에 넣고 리포 · 로그 · 응답에 나오지 않는다. 코드 `app/relay_token.py`(input-files 와 글자까지 같다) | 없음(검사 꺼짐) |
 | `REGISTRY_DE_URL` | DE 주소 | `http://127.0.0.1:8000` |
 | `AAS_HUB_MIRROR_DSN` | (선택) 허브 목록 · 환경 읽기 둘(`db_hub`)만 읽을 psycopg 접속 문자열 — 서버2 거울(읽기 전용 로그인). 있으면 그 둘이 이 DSN 으로, 없으면 `REGISTRY_DB_URL`. 다른 읽기 · 쓰기는 늘 `REGISTRY_DB_URL`. 거울에 닿지 못하면 `503 db_unavailable` 로 실패하고 PC 사본으로 돌아가지 않는다. **비밀** — 리포 · 로그 · 오류 · repr 에 값이 나오지 않는다(환경 변수로만) | 없음 |
 | `AAS_HUB_AASX_SOURCE` | 허브 인스턴스 등록 때 AASX 를 어디서 얻나. `mirror`(서버2 거울 자료로 우리가 만듦) 또는 `hub`(Hub 에서 받기 — 첨부가 든 AASX 그대로). 빈 값이면 `mirror`. 그 밖의 값이면 변수 이름만 대고 시작을 멈춘다. `hub` 인데 아래 셋(`AAS_HUB_BASE_URL` 또는 `REGISTRY_HUB_URL` · `AAS_HUB_LOGIN_ID` · `AAS_HUB_LOGIN_PW`) 중 비는 것이 있으면 **비는 이름만 대고 시작을 멈춘다**(카드 0155 — 거울로 조용히 돌아가지 않는다). 시작 로그 한 줄 `허브 인스턴스 AASX 출처: hub(Hub 에서 받음)` 또는 `mirror(서버2 사본으로 만듦)`(값 없음). PC 스택은 `start-local -Poc` 가 리포 밖 `hub-mirror.env` 에 셋이 다 있을 때만 `hub` 로 넘긴다 | `mirror` |

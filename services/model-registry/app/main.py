@@ -29,6 +29,7 @@ from .model_card import parse_card
 from .overrides import apply_overrides
 from .reference_input import INPUT_FILE, READY, UNREADABLE, read_for_version
 from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, upload_aasx
+from .relay_token import RelayTokenMiddleware, log_state
 from .request_id import RequestIdApp
 from .settings import Settings, check_hub_source, load_settings
 from .store import ObjectStore, StoreUnavailable
@@ -108,6 +109,7 @@ def get_deps() -> Deps:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     s = get_settings()  # 필수 값이 없으면 변수 이름과 함께 여기서 멈춘다.
+    log_state(log)  # 화면 서버 확인(0279) 켜짐 · 꺼짐 한 줄
     source = check_hub_source(s)  # hub 인데 Hub 접속 설정이 비면 이름만 대고 멈춘다(거울로 조용히 돌아가지 않는다)
     log.info("허브 인스턴스 AASX 출처: %s", "hub(서버2 포장 + 첨부만 Hub)" if source == "hub" else "mirror(서버2 사본으로 만듦)")
     yield
@@ -115,6 +117,7 @@ async def lifespan(_app: FastAPI):
 
 setup_logging("model-registry")  # uvicorn 은 앱을 import 하기 전에 자기 설정을 걸므로 이 설정이 나중이다
 app = RequestIdApp(title="model-registry", lifespan=lifespan)
+app.add_middleware(RelayTokenMiddleware)  # 0279: 화면 서버 말고 닿은 요청은 몸통을 읽기 전에 401(열린 길은 /health 뿐)
 
 
 @app.exception_handler(RegistrationError)

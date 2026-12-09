@@ -1,4 +1,4 @@
-import { deDevActorUserId } from "@/lib/de/config"
+import { setServerActor } from "@/lib/registry/actor-header"
 import { registryInputsUrl } from "@/lib/inference/inputs-config"
 import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 
@@ -29,8 +29,7 @@ async function storeInput(request: Request, requestId: string): Promise<Response
   }
   const len = request.headers.get("content-length")
   if (len) headers.set("content-length", len)
-  const actor = deDevActorUserId()
-  if (actor) headers.set("x-actor-user-id", actor)
+  setServerActor(headers, "registry")
 
   try {
     const upstream = await fetch(`${registryInputsUrl()}/inference-inputs`, {

@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from . import db
 from .kinds import HEAD_BYTES, detect, ext_of, name_matches
 from .logsetup import setup_logging
+from .relay_token import RelayTokenMiddleware, log_state
 from .request_id import RequestIdApp
 from .settings import Settings, load_settings
 from .store import ObjectStore
@@ -39,11 +40,13 @@ def get_store() -> ObjectStore:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     get_settings()  # 필수 값이 없으면 변수 이름과 함께 여기서 멈춘다.
+    log_state(log)  # 화면 서버 확인(0279) 켜짐 · 꺼짐 한 줄
     yield
 
 
 setup_logging("input-files")  # uvicorn 은 앱을 import 하기 전에 자기 설정을 걸므로 이 설정이 나중이다
 app = RequestIdApp(title="input-files", lifespan=lifespan)
+app.add_middleware(RelayTokenMiddleware)  # 0279: 화면 서버 말고 닿은 요청은 몸통을 읽기 전에 401(열린 길은 /health 뿐)
 
 
 def err(status: int, code: str, message: str, retryable: bool = False) -> JSONResponse:

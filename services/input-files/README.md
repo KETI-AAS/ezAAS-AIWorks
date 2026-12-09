@@ -73,6 +73,7 @@
 | `REGISTRY_S3_REGION` | 리전 | `us-east-1` |
 | `REGISTRY_INPUT_BUCKET` | 입력 버킷(없으면 첫 사용 때 만든다) | `aas-inputs` |
 | `REGISTRY_DB_URL` | psycopg 접속 문자열(필수) | 없음 |
+| `REGISTRY_RELAY_TOKEN` | (선택) 서버 사이 비밀 — 화면 서버가 `X-Aiworks-Relay-Token` 으로 같은 값을 보낸다. 값이 있으면 `/health` 말고 모든 길이 이 머리글이 없거나 다를 때 몸통을 읽기 전에 401(`relay.unauthorized`). 비어 있으면 검사를 끄고 뜰 때 「relay token 꺼짐」 한 줄을 남긴다(PC 시험용 · 서버에서는 값을 넣는다). **비밀** — 값은 사람만 서버 env 파일에 넣고 리포 · 로그 · 응답에 나오지 않는다. 코드 `app/relay_token.py`(input-files 와 글자까지 같다) | 없음(검사 꺼짐) |
 | `REGISTRY_INPUT_MAX_BYTES` | 파일 상한 | 500,000,000 바이트(DE `job_max_file_bytes` 와 같다) |
 | `REGISTRY_LOG_FORMAT` | 로그 꼴. `json`(한 줄) 또는 `text`(되돌림용 평문) | `json` |
 | `REGISTRY_LOG_LEVEL` | 로그 수준 | `INFO` |

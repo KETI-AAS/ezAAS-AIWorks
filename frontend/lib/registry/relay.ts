@@ -1,5 +1,5 @@
 // 서버 전용. 등록 서비스로 본문을 읽지 않고 흘리는 중계의 몸통.
-import { deDevActorUserId } from "@/lib/de/config"
+import { setServerActor } from "./actor-header"
 import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 
 import { registryModelRegistryUrl } from "./model-registry-config"
@@ -25,8 +25,7 @@ async function relayBody(request: Request, path: string, forward: readonly strin
   }
   const len = request.headers.get("content-length")
   if (len) headers.set("content-length", len)
-  const actor = deDevActorUserId()
-  if (actor) headers.set("x-actor-user-id", actor)
+  setServerActor(headers, "registry")
 
   try {
     const upstream = await fetch(`${registryModelRegistryUrl()}${path}`, {
@@ -56,8 +55,7 @@ export function relayGetToRegistry(request: Request, path: string, allowedQuery:
 async function relayGetBody(request: Request, path: string, allowedQuery: readonly string[], requestId: string): Promise<Response> {
   const headers = new Headers()
   headers.set(REQUEST_ID_HEADER, requestId)
-  const actor = deDevActorUserId()
-  if (actor) headers.set("x-actor-user-id", actor)
+  setServerActor(headers, "registry")
   const incoming = new URL(request.url).searchParams
   const query = new URLSearchParams()
   for (const name of allowedQuery) {
@@ -95,8 +93,7 @@ export function relayDownload(request: Request, path: string): Promise<Response>
 async function relayDownloadBody(request: Request, path: string, requestId: string): Promise<Response> {
   const headers = new Headers()
   headers.set(REQUEST_ID_HEADER, requestId)
-  const actor = deDevActorUserId()
-  if (actor) headers.set("x-actor-user-id", actor)
+  setServerActor(headers, "registry")
   try {
     const upstream = await fetch(`${registryModelRegistryUrl()}${path}`, {
       method: "GET",
