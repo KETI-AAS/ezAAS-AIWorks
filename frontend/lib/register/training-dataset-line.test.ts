@@ -32,8 +32,8 @@ describe("학습 데이터셋 한 줄", () => {
   })
 
   it("열 어긋남: 데이터셋에 없는 모델 열과 모델에 없는 파일 열을 이름과 함께 낸다", () => {
-    expect(line({ state: "column_mismatch", missing: ["A1523"], extra: ["LOT_ID"] })).toBe(
-      "데이터셋 열이 모델 입력 · 타깃과 다릅니다 — 다른 칸: A1523(데이터셋에 없음) · LOT_ID(모델에 없음). 학습 데이터셋으로 잇지 않았습니다.",
+    expect(line({ state: "column_mismatch", missing: ["target_value"], extra: ["LOT_ID"] })).toBe(
+      "데이터셋 열이 모델 입력 · 타깃과 다릅니다 — 다른 칸: target_value(데이터셋에 없음) · LOT_ID(모델에 없음). 학습 데이터셋으로 잇지 않았습니다.",
     )
     expect(line({ state: "column_mismatch", missing: [], extra: ["x"] })).toContain("x(모델에 없음)")
   })

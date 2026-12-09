@@ -3,7 +3,7 @@ import { expect as baseExpect, test, type Page } from "@playwright/test"
 import { openSetting, pickModel } from "./train-pick"
 
 // 0245: 등록 때 올린 데이터셋 파일이 학습 데이터셋으로 이어졌는지 — 등록 결과의 한 줄 · 학습 화면의 데이터셋 칸 · 「학습 시작」 이 꺼진 까닭.
-// 서버는 가짜 엔진 trainds 판(e2e/fixtures/fake-engine.mjs)이 등록 행을 준다: 판 2(짝 3) = 이어짐(AI-Ready 번호 91) · 판 22(짝 33) = 열 어긋남(A1523 · LOT_ID) · 판 23 = 이어지지 않음(타깃 열이 정해지지 않음).
+// 서버는 가짜 엔진 trainds 판(e2e/fixtures/fake-engine.mjs)이 등록 행을 준다: 판 2(짝 3) = 이어짐(AI-Ready 번호 91) · 판 22(짝 33) = 열 어긋남(target_value · LOT_ID) · 판 23 = 이어지지 않음(타깃 열이 정해지지 않음).
 //   node e2e/fixtures/fake-engine.mjs 3158 trainds
 //   REGISTRY_MODEL_REGISTRY_URL=http://127.0.0.1:3158 DE_API_URL=http://127.0.0.1:3158 pnpm exec next start -H 127.0.0.1 -p 3157
 //   E2E_BASE_URL=http://127.0.0.1:3157 pnpm exec playwright test e2e/train-dataset-link.spec.ts
@@ -89,7 +89,7 @@ test("열 어긋남: 등록 결과에 「다른 칸」 줄 · 학습 데이터�
   const line = page.getByTestId("register-training-dataset")
   // 줄이 그려졌다는 한글 단언이 먼저, 그다음에 낱말 검사
   await expect(line).toContainText("다른 칸")
-  await expect(line).toContainText("A1523(데이터셋에 없음)")
+  await expect(line).toContainText("target_value(데이터셋에 없음)")
   await expect(line).toContainText("LOT_ID(모델에 없음)")
   await expect(line).toContainText("학습 데이터셋으로 잇지 않았습니다.")
   await expect(line).toHaveAttribute("data-state", "column_mismatch")
@@ -102,12 +102,12 @@ test("열 어긋남: 등록 결과에 「다른 칸」 줄 · 학습 데이터�
   await expect(page.getByTestId("train-run-step")).toBeVisible()
   await openSetting(page, "data")
   const empty = page.getByTestId("train-dataset-empty")
-  await expect(empty).toContainText("다른 칸: A1523(데이터셋에 없음) · LOT_ID(모델에 없음)")
+  await expect(empty).toContainText("다른 칸: target_value(데이터셋에 없음) · LOT_ID(모델에 없음)")
   await expect(page.getByTestId("train-dataset")).toHaveCount(0)
 
   await openSetting(page, "summary")
   await expect(page.getByTestId("train-submit")).toBeDisabled()
-  await expect(page.getByTestId("train-blocked-text")).toContainText("다른 칸: A1523(데이터셋에 없음) · LOT_ID(모델에 없음)")
+  await expect(page.getByTestId("train-blocked-text")).toContainText("다른 칸: target_value(데이터셋에 없음) · LOT_ID(모델에 없음)")
   await expect(page.getByTestId("train-blocked-fix")).toContainText("열을 모델 입력 · 타깃에 맞춘 데이터셋 파일로 모델을 다시 등록하세요.")
   await expect(page.getByTestId("train-blocked-register")).toBeVisible()
 })

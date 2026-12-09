@@ -93,8 +93,8 @@ test("어긋남 → 고침 → 저장 몸통 → 다시 준비 요청 → 진행
 
 // 3100 에서 실제로 난 판정(12-07 · .pkl 을 .cbm AAS 에 올림)의 어긋남 그대로
 const OTHER_MODEL = {
-  output_names: { absent: ["A1523"], declared: ["A1523"], answer_keys: ["machine_failure"], undescribed: ["machine_failure"] },
-  output_target: { source: "annotation", target: "A1523", answer_keys: ["machine_failure"] },
+  output_names: { absent: ["target_value"], declared: ["target_value"], answer_keys: ["machine_failure"], undescribed: ["machine_failure"] },
+  output_target: { source: "annotation", target: "target_value", answer_keys: ["machine_failure"] },
   file_extension: { aas: ".cbm", file: ".pkl", chosen: "file" },
 }
 
@@ -107,7 +107,7 @@ test("다른 모델: 까닭 한 줄과 다시 등록 단추만 — 고치는 칸
   const banner = panel.getByTestId("conflict-other-model")
   await expect(banner).toContainText("이 파일은 이 AAS 의 모델이 아닌 것 같습니다", { timeout: 20_000 })
   await expect(banner).toContainText("AAS 의 파일 형식은 .cbm 인데 올린 모델 파일은 .pkl 입니다.")
-  await expect(banner).toContainText("AAS 의 출력 이름(A1523)이 모델이 낸 키(machine_failure)에 하나도 없습니다.")
+  await expect(banner).toContainText("AAS 의 출력 이름(target_value)이 모델이 낸 키(machine_failure)에 하나도 없습니다.")
   await expect(panel.getByTestId("conflict-reregister")).toHaveAttribute("href", "/register")
   await expect(panel.getByTestId("conflict-save")).toHaveCount(0)
   await expect(panel.locator('[data-testid^="conflict-candidate-"], [data-testid^="conflict-input-"], [data-testid^="conflict-direct-"]')).toHaveCount(0)

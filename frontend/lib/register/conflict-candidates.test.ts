@@ -4,17 +4,17 @@ import { candidatesOf, fixedSummary, otherModelReason, sameChoice } from "./conf
 
 // 3100 에서 실제로 난 두 판정(12-07): 다른 모델(.pkl 을 .cbm AAS 에) · 프레임워크만 다름(AAS scikit-learn, 파일 CatBoost)
 const OTHER_MODEL = {
-  output_names: { absent: ["A1523"], declared: ["A1523"], answer_keys: ["machine_failure"], undescribed: ["machine_failure"] },
-  output_target: { source: "annotation", target: "A1523", answer_keys: ["machine_failure"] },
+  output_names: { absent: ["target_value"], declared: ["target_value"], answer_keys: ["machine_failure"], undescribed: ["machine_failure"] },
+  output_target: { source: "annotation", target: "target_value", answer_keys: ["machine_failure"] },
   file_extension: { aas: ".cbm", file: ".pkl", chosen: "file" },
 }
 const TOOL_ONLY = { ai_framework: { aas: "scikit-learn 1.7", file: "catboost", chosen: "file" } }
-const HINTS = { target: "A1523", labels: ["0", "1"], columns: ["LOT_ID", "A1523"], fileLabels: [] }
+const HINTS = { target: "target_value", labels: ["0", "1"], columns: ["LOT_ID", "target_value"], fileLabels: [] }
 const view = (list: ReturnType<typeof candidatesOf>) => list.map((c) => [c.text, c.sources])
 
 test("다른 모델 판정: 확장자가 다르거나 출력 키가 하나도 안 맞을 때만", () => {
   expect(otherModelReason(OTHER_MODEL)).toBe(
-    "AAS 의 파일 형식은 .cbm 인데 올린 모델 파일은 .pkl 입니다. AAS 의 출력 이름(A1523)이 모델이 낸 키(machine_failure)에 하나도 없습니다.",
+    "AAS 의 파일 형식은 .cbm 인데 올린 모델 파일은 .pkl 입니다. AAS 의 출력 이름(target_value)이 모델이 낸 키(machine_failure)에 하나도 없습니다.",
   )
   expect(otherModelReason(TOOL_ONLY)).toBeNull() // 고쳐 저장하면 지나가는 길
   expect(otherModelReason({ output_names: { declared: ["a", "b"], answer_keys: ["b"], absent: ["a"] } })).toBeNull() // 하나는 맞음
@@ -25,7 +25,7 @@ test("다른 모델 판정: 확장자가 다르거나 출력 키가 하나도 �
 test("후보: 모델이 낸 키 · AAS(첨부 주석) · 데이터셋 값을 출처와 함께, 같은 값은 한 줄", () => {
   expect(view(candidatesOf("output_target", OTHER_MODEL, HINTS))).toEqual([
     ["machine_failure", ["모델이 낸 답에서"]],
-    ["A1523", ["등록 때 정한 값에서", "데이터셋 정보에서"]],
+    ["target_value", ["등록 때 정한 값에서", "데이터셋 정보에서"]],
   ])
   expect(view(candidatesOf("ai_framework", TOOL_ONLY))).toEqual([
     ["CatBoost", ["모델 파일에서"]],
