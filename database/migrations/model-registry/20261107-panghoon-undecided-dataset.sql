@@ -1,0 +1,3 @@
+-- 엔진 파일로 옮김(2026-12-02). 이 파일은 아무 것도 넣지 않는다.
+-- 미정 데이터셋 기준 행(urn:aiworks:dataset:undecided)은 엔진 리포 migrations/schema.sql 과
+-- migrations/manual/20261202-panghoon-undecided-dataset.sql(커밋 4f382b1)이 넣는다. 그보다 앞선 엔진 판에는 이 행이 없다.

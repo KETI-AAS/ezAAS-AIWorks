@@ -1,0 +1,167 @@
+{
+  "modelType": "Submodel",
+  "idShort": "InferenceInterface",
+  "id": "urn:dev:inference-interface:silero-voice-activity",
+  "description": [
+    {
+      "language": "ko",
+      "text": "개발용 예시이며 실제 AAS 가 아니다. 공개 Silero VAD 시험 모델의 입출력을 적었다. 받아쓰기가 아니라 말소리 구간만 찾는다."
+    }
+  ],
+  "submodelElements": [
+    {
+      "modelType": "SubmodelElementList",
+      "idShort": "Inputs",
+      "typeValueListElement": "SubmodelElementCollection",
+      "value": [
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "audio"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "dtype",
+              "valueType": "xs:string",
+              "value": "audio"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "is_required",
+              "valueType": "xs:boolean",
+              "value": "true"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "16비트 PCM WAV. 표본율 8000 또는 16000 Hz."
+            },
+            {
+              "modelType": "SubmodelElementList",
+              "idShort": "file_formats",
+              "typeValueListElement": "Property",
+              "valueTypeListElement": "xs:string",
+              "value": [
+                {
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "wav"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "sample_rate",
+              "valueType": "xs:int",
+              "value": "16000"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelType": "SubmodelElementList",
+      "idShort": "Outputs",
+      "typeValueListElement": "SubmodelElementCollection",
+      "value": [
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "segments"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "kind",
+              "valueType": "xs:string",
+              "value": "segments"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "말소리 구간의 시작 · 끝 초"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "speech_seconds"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "kind",
+              "valueType": "xs:string",
+              "value": "value"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "말소리 길이(초)"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "duration_seconds"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "kind",
+              "valueType": "xs:string",
+              "value": "value"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "전체 길이(초)"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "sample_rate"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "kind",
+              "valueType": "xs:string",
+              "value": "value"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "표본율(Hz)"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

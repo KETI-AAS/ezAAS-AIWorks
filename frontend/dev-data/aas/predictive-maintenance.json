@@ -1,0 +1,418 @@
+{
+  "modelType": "Submodel",
+  "idShort": "InferenceInterface",
+  "id": "urn:dev:inference-interface:predictive-maintenance",
+  "description": [
+    {
+      "language": "ko",
+      "text": "개발용 예시이며 실제 AAS 가 아니다. 공개 AI4I 2020 데이터셋으로 학습한 설비 고장 예측 모델의 입력을 적었다. 학습 범위는 그 데이터셋 1만 줄에서 잰 값이다(2026-11-05)."
+    }
+  ],
+  "submodelElements": [
+    {
+      "modelType": "SubmodelElementList",
+      "idShort": "Inputs",
+      "typeValueListElement": "SubmodelElementCollection",
+      "value": [
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "air_temperature_k"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "dtype",
+              "valueType": "xs:string",
+              "value": "float"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "is_required",
+              "valueType": "xs:string",
+              "value": "true"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "공기 온도"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "unit",
+              "valueType": "xs:string",
+              "value": "K"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "train_min",
+              "valueType": "xs:string",
+              "value": "295.3"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "train_max",
+              "valueType": "xs:string",
+              "value": "304.5"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "process_temperature_k"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "dtype",
+              "valueType": "xs:string",
+              "value": "float"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "is_required",
+              "valueType": "xs:string",
+              "value": "true"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "공정 온도"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "unit",
+              "valueType": "xs:string",
+              "value": "K"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "train_min",
+              "valueType": "xs:string",
+              "value": "305.7"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "train_max",
+              "valueType": "xs:string",
+              "value": "313.8"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "rotational_speed_rpm"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "dtype",
+              "valueType": "xs:string",
+              "value": "int"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "is_required",
+              "valueType": "xs:string",
+              "value": "true"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "회전 속도"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "unit",
+              "valueType": "xs:string",
+              "value": "rpm"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "train_min",
+              "valueType": "xs:string",
+              "value": "1168"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "train_max",
+              "valueType": "xs:string",
+              "value": "2886"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "torque_nm"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "dtype",
+              "valueType": "xs:string",
+              "value": "float"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "is_required",
+              "valueType": "xs:string",
+              "value": "true"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "토크"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "unit",
+              "valueType": "xs:string",
+              "value": "Nm"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "train_min",
+              "valueType": "xs:string",
+              "value": "3.8"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "train_max",
+              "valueType": "xs:string",
+              "value": "76.6"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "tool_wear_min"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "dtype",
+              "valueType": "xs:string",
+              "value": "int"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "is_required",
+              "valueType": "xs:string",
+              "value": "true"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "공구 마모 시간"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "unit",
+              "valueType": "xs:string",
+              "value": "min"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "train_min",
+              "valueType": "xs:string",
+              "value": "0"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "train_max",
+              "valueType": "xs:string",
+              "value": "253"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "product_type"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "dtype",
+              "valueType": "xs:string",
+              "value": "category"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "is_required",
+              "valueType": "xs:string",
+              "value": "true"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "제품 품질 등급"
+            },
+            {
+              "modelType": "SubmodelElementList",
+              "idShort": "allowed_values",
+              "typeValueListElement": "Property",
+              "valueTypeListElement": "xs:string",
+              "value": [
+                {
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "L"
+                },
+                {
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "M"
+                },
+                {
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "H"
+                }
+              ]
+            },
+            {
+              "modelType": "SubmodelElementList",
+              "idShort": "value_mapping",
+              "typeValueListElement": "SubmodelElementCollection",
+              "value": [
+                {
+                  "modelType": "SubmodelElementCollection",
+                  "value": [
+                    {
+                      "modelType": "Property",
+                      "idShort": "category",
+                      "valueType": "xs:string",
+                      "value": "L"
+                    },
+                    {
+                      "modelType": "Property",
+                      "idShort": "model_value",
+                      "valueType": "xs:int",
+                      "value": "0"
+                    }
+                  ]
+                },
+                {
+                  "modelType": "SubmodelElementCollection",
+                  "value": [
+                    {
+                      "modelType": "Property",
+                      "idShort": "category",
+                      "valueType": "xs:string",
+                      "value": "M"
+                    },
+                    {
+                      "modelType": "Property",
+                      "idShort": "model_value",
+                      "valueType": "xs:int",
+                      "value": "1"
+                    }
+                  ]
+                },
+                {
+                  "modelType": "SubmodelElementCollection",
+                  "value": [
+                    {
+                      "modelType": "Property",
+                      "idShort": "category",
+                      "valueType": "xs:string",
+                      "value": "H"
+                    },
+                    {
+                      "modelType": "Property",
+                      "idShort": "model_value",
+                      "valueType": "xs:int",
+                      "value": "2"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelType": "SubmodelElementList",
+      "idShort": "Outputs",
+      "typeValueListElement": "SubmodelElementCollection",
+      "value": [
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "machine_failure"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "kind",
+              "valueType": "xs:string",
+              "value": "label"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "고장 여부"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "probability"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "kind",
+              "valueType": "xs:string",
+              "value": "probability"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "고장 확률"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
