@@ -57,15 +57,20 @@ export function tookSeconds(steps: readonly WakeStep[], index: number): number |
   return from === null || to === null || to < from ? null : Math.round((to - from) / 1000)
 }
 
-// hh:mm:ss. timeZone 은 시험용이고 화면은 보는 사람의 시각대다.
-export function clockText(at: string | null, timeZone?: string): string | null {
+// hh:mm:ss. now 를 주면 그날이 아닌 시각 앞에 월-일을 붙인다(며칠 전 「꺼짐」 이 오늘로 읽히지 않게).
+// timeZone 은 시험용이고 화면은 보는 사람의 시각대다.
+export function clockText(at: string | null, timeZone?: string, now?: number): string | null {
   const n = millis(at)
   if (n === null) return null
-  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone }).format(n)
+  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone }).format(n)
+  if (now === undefined) return clock
+  // en-CA 는 yyyy-mm-dd 꼴이다.
+  const day = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone })
+  return day.format(n) === day.format(now) ? clock : `${day.format(n).slice(5)} ${clock}`
 }
 
-export function stepText(step: WakeStep, took: number | null = null, timeZone?: string): string {
-  const clock = clockText(step.at, timeZone)
+export function stepText(step: WakeStep, took: number | null = null, timeZone?: string, now?: number): string {
+  const clock = clockText(step.at, timeZone, now)
   const head = `${WORD[step.state] ?? "알 수 없는 상태"}${clock ? ` ${clock}` : ""}`
   const spent = took === null ? "" : ` · 걸린 ${took}초`
   const why = step.state === "failed" ? ` · ${servingFailureMessage(step.errorCode)}` : ""

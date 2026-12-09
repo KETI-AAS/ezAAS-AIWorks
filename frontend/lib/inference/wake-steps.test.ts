@@ -53,3 +53,9 @@ test("처음부터 꺼짐 · 켜짐만이면 보일 기록이 없고, 처음 읽
   expect(hasWakeStory(feed(ev("on", 0)))).toBe(false)
   expect(hasWakeStory(feed(ev("failed", 0, "agent.start_failed")))).toBe(true)
 })
+
+test("그날이 아닌 시각에는 월-일이 붙는다", () => {
+  const off = feed(ev("off", 10))[0]
+  expect(stepText(off, null, "Asia/Seoul", Date.parse(at(50)))).toBe("꺼짐 14:00:10")
+  expect(stepText(off, null, "Asia/Seoul", Date.parse("2026-01-03T05:00:00Z"))).toBe("꺼짐 01-01 14:00:10")
+})

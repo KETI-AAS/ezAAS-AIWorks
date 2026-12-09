@@ -144,7 +144,7 @@ export function ExpectedBar({ seconds, total }: { seconds: number; total: number
 }
 
 // 켜는 단계 기록. 기본은 펼침이고, 켜는 중 · 실패가 있었을 때만 보인다.
-export function WakeSteps({ steps }: { steps: readonly WakeStep[] }) {
+export function WakeSteps({ steps, now }: { steps: readonly WakeStep[]; now?: number }) {
   if (!hasWakeStory(steps)) return null
   return (
     <details className="rounded-md border border-border bg-card px-3 py-2" data-testid="wake-steps" open>
@@ -157,7 +157,7 @@ export function WakeSteps({ steps }: { steps: readonly WakeStep[] }) {
             data-testid="wake-step"
             data-state={step.state}
           >
-            {stepText(step, tookSeconds(steps, i))}
+            {stepText(step, tookSeconds(steps, i), undefined, now)}
           </li>
         ))}
       </ol>
