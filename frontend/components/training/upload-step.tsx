@@ -10,7 +10,7 @@ import {
   Trash2,
   UploadCloud,
 } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -24,6 +24,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { summarizeUpload } from "@/lib/training/csv-summary"
 import { UPLOAD_PREVIEW_COLUMNS, UPLOAD_PREVIEW_ROWS } from "@/lib/training-data"
 import { cn } from "@/lib/utils"
 
@@ -31,8 +32,13 @@ export interface UploadedFile {
   name: string
   sizeLabel: string
   extension: string
-  columnCount: number
-  rowCount: number
+  /** 올린 파일에서 읽은 값. 읽지 못했으면 null(「모름」 — 거짓 숫자를 넣지 않는다) */
+  columnCount: number | null
+  rowCount: number | null
+  /** 파일을 읽는 중 */
+  reading?: boolean
+  /** 읽지 못한 까닭(화면에 한 줄로 보인다) */
+  readNote?: string
 }
 
 function formatBytes(bytes: number): string {
@@ -56,23 +62,40 @@ export function UploadStep({
 }) {
   const [isDragging, setIsDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  // 파일을 읽는 동안 사람이 지우거나 다른 파일을 올리면 낡은 읽기를 멈추고 그 결과를 버린다
+  const reading = useRef<AbortController | null>(null)
+  const stopReading = () => {
+    reading.current?.abort()
+    reading.current = null
+  }
+  useEffect(() => stopReading, [])
 
-  const processFile = (raw: File) => {
+  const processFile = async (raw: File) => {
     const lower = raw.name.toLowerCase()
     const ext = lower.slice(lower.lastIndexOf("."))
     if (!ACCEPTED.includes(ext)) {
       toast.error("CSV 또는 XLSX 파일만 업로드할 수 있습니다")
       return
     }
-    // Mock derived metadata — real parsing would populate these values.
-    onFileChange({
+    stopReading()
+    const mine = new AbortController()
+    reading.current = mine
+    const base = {
       name: raw.name,
       sizeLabel: formatBytes(raw.size),
       extension: ext.replace(".", "").toUpperCase(),
-      columnCount: 45,
-      rowCount: 12543,
-    })
+    }
+    onFileChange({ ...base, columnCount: null, rowCount: null, reading: true })
     toast.success("데이터 업로드가 완료되었습니다")
+    // 열 수 · 행 수는 올린 파일에서 읽는다. 읽지 못하면 숫자 대신 「모름」과 까닭을 보인다.
+    const summary = await summarizeUpload(raw, mine.signal)
+    if (mine.signal.aborted) return
+    reading.current = null
+    onFileChange(
+      summary.ok
+        ? { ...base, columnCount: summary.columnCount, rowCount: summary.rowCount }
+        : { ...base, columnCount: null, rowCount: null, readNote: summary.reason },
+    )
   }
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -162,7 +185,10 @@ export function UploadStep({
                 size="icon-sm"
                 variant="ghost"
                 aria-label="파일 삭제"
-                onClick={() => onFileChange(null)}
+                onClick={() => {
+                  stopReading()
+                  onFileChange(null)
+                }}
               >
                 <Trash2 />
               </Button>
@@ -183,14 +209,15 @@ export function UploadStep({
                 <SummaryStat
                   icon={<Columns3 className="size-4" />}
                   label="컬럼 수"
-                  value={String(file.columnCount)}
+                  value={file.reading ? "읽는 중…" : file.columnCount === null ? "모름" : String(file.columnCount)}
                 />
                 <SummaryStat
                   icon={<Rows3 className="size-4" />}
                   label="행 수"
-                  value={file.rowCount.toLocaleString()}
+                  value={file.reading ? "읽는 중…" : file.rowCount === null ? "모름" : file.rowCount.toLocaleString()}
                 />
               </div>
+              {file.readNote && <p className="text-xs text-muted-foreground">{file.readNote}</p>}
             </div>
           </div>
         )}
@@ -200,7 +227,7 @@ export function UploadStep({
             <ArrowLeft />
             이전 단계
           </Button>
-          <Button onClick={onNext} disabled={!file}>
+          <Button onClick={onNext} disabled={!file || file.reading}>
             다음: Semantic Mapping
             <ArrowRight />
           </Button>

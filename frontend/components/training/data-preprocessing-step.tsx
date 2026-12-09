@@ -34,7 +34,8 @@ export function DataPreprocessingStep({
   onNext,
 }: {
   mappingRows: TrainingMappingRow[]
-  sourceRowCount: number
+  /** 올린 파일에서 읽지 못했으면 null(거짓 숫자 대신 「모름」을 보인다) */
+  sourceRowCount: number | null
   onBack: () => void
   onReupload: () => void
   onNext: () => void
@@ -50,7 +51,8 @@ export function DataPreprocessingStep({
   const columnIndexes = visibleColumns.map((column) =>
     UPLOAD_PREVIEW_COLUMNS.indexOf(column),
   )
-  const finalRowCount = Math.max(sourceRowCount - Math.round(sourceRowCount * 0.015), 0)
+  const finalRowCount =
+    sourceRowCount === null ? null : Math.max(sourceRowCount - Math.round(sourceRowCount * 0.015), 0)
   const isComplete = progress >= 100
   const processSteps = [
     "검증 결과 및 권장 조치 불러오기",
@@ -203,8 +205,8 @@ export function DataPreprocessingStep({
             <SummaryCard
               icon={<Rows3 className="size-5" />}
               title="최종 데이터"
-              value={finalRowCount.toLocaleString("ko-KR")}
-              suffix={`행 × ${includedRows.length} 컬럼`}
+              value={finalRowCount === null ? "모름" : finalRowCount.toLocaleString("ko-KR")}
+              suffix={finalRowCount === null ? `· ${includedRows.length} 컬럼` : `행 × ${includedRows.length} 컬럼`}
               description="전처리가 완료된 최종 학습 데이터"
               iconClassName="bg-violet-50 text-violet-600"
             />
@@ -251,7 +253,9 @@ export function DataPreprocessingStep({
               </table>
             </div>
             <div className="flex items-center justify-between border-t border-border bg-muted/10 px-5 py-3 text-xs text-muted-foreground">
-              <span>전체 {finalRowCount.toLocaleString("ko-KR")}행 중 {UPLOAD_PREVIEW_ROWS.length}행 표시</span>
+              <span>
+                {finalRowCount === null ? "전체 행 수 모름" : `전체 ${finalRowCount.toLocaleString("ko-KR")}행`} 중 {UPLOAD_PREVIEW_ROWS.length}행 표시
+              </span>
               <span className="flex items-center gap-1.5">
                 <Check className="size-3.5 text-emerald-500" />
                 자동 전처리 적용 완료

@@ -343,7 +343,7 @@ export function TrainingWorkbench({
       {!live && currentStep === 5 && (
         <DataPreprocessingStep
           mappingRows={mappingRows}
-          sourceRowCount={file?.rowCount ?? UPLOAD_PREVIEW_ROWS.length}
+          sourceRowCount={file ? file.rowCount : UPLOAD_PREVIEW_ROWS.length}
           onBack={() => setCurrentStep(4)}
           onReupload={() => setCurrentStep(2)}
           onNext={() => setCurrentStep(6)}
