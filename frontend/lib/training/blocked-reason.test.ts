@@ -67,8 +67,8 @@ describe("학습 시작이 꺼진 까닭", () => {
   })
 
   it("데이터셋이 없고 열이 어긋났다고 등록 행이 말하면: 그 한 줄이 까닭 글이다", () => {
-    const got = of({ datasets: { kind: "empty", reason: "x" }, trainingDataset: { state: "column_mismatch", missing: ["A1523"], extra: ["LOT_ID"] } })
-    expect(got?.text).toContain("다른 칸: A1523(데이터셋에 없음) · LOT_ID(모델에 없음)")
+    const got = of({ datasets: { kind: "empty", reason: "x" }, trainingDataset: { state: "column_mismatch", missing: ["target_value"], extra: ["LOT_ID"] } })
+    expect(got?.text).toContain("다른 칸: target_value(데이터셋에 없음) · LOT_ID(모델에 없음)")
     expect(got?.text).toContain("학습 데이터셋으로 잇지 않았습니다.")
     expect(got?.text).not.toContain("이 모델 버전에 맞는 학습 데이터셋이 없습니다")
     expect(got?.fix).toContain("다시 등록하세요")
