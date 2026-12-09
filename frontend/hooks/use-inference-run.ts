@@ -13,6 +13,7 @@ import {
   type JobBody,
   type PredictAccepted,
 } from "@/lib/de/client"
+import { newClientKey } from "@/lib/client-key"
 import { messageForError } from "@/lib/de/messages"
 import { failNotice } from "@/lib/de/predict-flow"
 import { uploadInputFile } from "@/lib/inference/file-upload"
@@ -37,11 +38,6 @@ export type LocalRun = {
   storageObjectId: number | null
   provenance: Provenance | null
 }
-
-const newKey = () =>
-  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID()
-    : `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 
 // 주소에 잡 번호와 (있으면) 앞 조각 결과 번호를 적는다. 새로 고쳐도 같은 모습으로 다시 붙으려고.
 function setJobParam(id: number | null, doneResultId: number | null = null) {
@@ -222,7 +218,7 @@ export function useInferenceRun(
       if (busy.current || p === "uploading" || p === "sending" || p === "waiting" || p === "job") return
       rowsRef.current = rows
       storageIdRef.current = null
-      keyRef.current = newKey()
+      keyRef.current = newClientKey()
       startRef.current = Date.now()
       setJobParam(null)
       dispatch({ type: "start", rows, now: startRef.current })
@@ -254,7 +250,7 @@ export function useInferenceRun(
       if (busy.current || p === "uploading" || p === "sending" || p === "waiting" || p === "job") return
       rowsRef.current = rows
       storageIdRef.current = null
-      keyRef.current = newKey()
+      keyRef.current = newClientKey()
       startRef.current = Date.now()
       setJobParam(null)
       dispatch({ type: "start", rows, now: startRef.current, upload: true })
@@ -280,7 +276,7 @@ export function useInferenceRun(
       busy.current = true
       rowsRef.current = rows
       storageIdRef.current = null
-      keyRef.current = newKey()
+      keyRef.current = newClientKey()
       startRef.current = Date.now()
       setJobParam(null)
       dispatch({ type: "start", rows, now: startRef.current, upload: true })
