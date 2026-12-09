@@ -17,42 +17,25 @@ import {
   HUB_INSTANCES,
   INITIAL_STATES,
   KIND_LABEL,
-  listStatus,
   readiness,
   sampleFilled,
   type AssetState,
   type Group,
   type HubInstance,
-  type ListStatus,
 } from "@/lib/works/hub-instances"
 import { assetOption, requiredFields } from "@/lib/works/register-fields"
 
-const STEP_MS = 900
+const STEP_MS = 550
 
 type Patch = Partial<AssetState> | ((s: AssetState) => Partial<AssetState>)
-
-const LIST_META: Record<ListStatus, { label: string; tone: Tone }> = {
-  editing: { label: "작성 중", tone: "warning" },
-  ready: { label: "검토할 수 있어요", tone: "progress" },
-  review: { label: "검토 중", tone: "progress" },
-  validating: { label: "검증 중", tone: "progress" },
-  passed: { label: "사용 가능", tone: "success" },
-  failed: { label: "확인이 필요해요", tone: "danger" },
-}
-
-const GROUPS: { title: string; statuses: ListStatus[] }[] = [
-  { title: "할 일이 있어요", statuses: ["editing", "ready", "review", "failed"] },
-  { title: "진행 중", statuses: ["validating"] },
-  { title: "사용 가능", statuses: ["passed"] },
-]
-
-const KIND_ICON = { model: Boxes, dataset: Database, combined: Layers }
 
 export function Register() {
   const [states, setStates] = useState<Record<string, AssetState>>(INITIAL_STATES)
   const [selectedId, setSelectedId] = useState("weld-qc-bundle")
+  const [importedId, setImportedId] = useState<string | null>(null)
   const [query, setQuery] = useState("")
-  const instance = HUB_INSTANCES.find((i) => i.id === selectedId) ?? HUB_INSTANCES[0]
+  const eligible = HUB_INSTANCES.filter((i) => i.kind === "combined")
+  const instance = eligible.find((i) => i.id === selectedId) ?? eligible[0]
 
   const patch = useCallback(
     (id: string, next: Patch) =>
@@ -94,18 +77,15 @@ export function Register() {
     return HUB_INSTANCES.filter((i) => i.name.toLowerCase().includes(q) || i.hubId.toLowerCase().includes(q))
   }, [query])
 
-  const todoCount = HUB_INSTANCES.filter((i) => GROUPS[0].statuses.includes(listStatus(i, states[i.id]))).length
   const phase = states[instance.id].phase
-  const current = phase === "edit" ? 1 : phase === "review" ? 2 : 3
+  const current = importedId !== instance.id ? 0 : phase === "edit" ? 1 : phase === "review" ? 2 : 3
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-8 md:px-8">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-2xl font-bold tracking-tight text-balance md:text-3xl">자산 등록</h1>
-          <p className="text-[15px] leading-relaxed text-muted-foreground text-pretty">
-            {todoCount > 0 ? `할 일이 있는 항목 ${todoCount}개 · ` : ""}Model Hub 정보는 그대로 두고, 설명과 파일만 채우면 돼요.
-          </p>
+          <p className="text-[15px] leading-relaxed text-muted-foreground text-pretty">ezAAS 허브에서 instance를 가져오면 AI Dataset과 AI ModelNameplate 메타데이터를 추출해요.</p>
         </div>
         <ol aria-label="등록 순서" className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm">
           {["instance 고르기", "설명·파일 채우기", "검토 후 등록", "파일 자동 검증"].map((t, i) => {
@@ -134,72 +114,48 @@ export function Register() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <nav aria-label="내 Model Hub 항목" className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+        <nav aria-label="ezAAS 허브에서 모델 가져오기" className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+          <div className="flex flex-col gap-2">
+            <h2 className="text-sm font-semibold text-muted-foreground">ezAAS 허브에서 모델 가져오기</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">내가 작성한 instance 목록 · 두 서브모델이 있는 항목만 가져올 수 있어요.</p>
+          </div>
           <label className="relative">
-            <span className="sr-only">이름으로 찾기</span>
+            <span className="sr-only">instance 이름 또는 ID로 찾기</span>
             <Search aria-hidden className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="이름 또는 instance ID"
-              className="h-11 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="이름 또는 instance ID" className="h-11 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           </label>
-          {GROUPS.map((g) => {
-            const items = filtered.filter((i) => g.statuses.includes(listStatus(i, states[i.id])))
-            if (items.length === 0) return null
-            return (
-              <div key={g.title} className="flex flex-col gap-2">
-                <h2 className="text-sm font-semibold text-muted-foreground">
-                  {g.title} <span className="tabular-nums">{items.length}</span>
-                </h2>
-                <ul className="flex flex-col gap-2">
-                  {items.map((i) => {
-                    const s = states[i.id]
-                    const status = listStatus(i, s)
-                    const r = readiness(i, s)
-                    const selected = i.id === selectedId
-                    const Icon = KIND_ICON[i.kind]
-                    return (
-                      <li key={i.id}>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedId(i.id)}
-                          aria-current={selected ? "true" : undefined}
-                          className={cn(
-                            "flex w-full items-start gap-3 rounded-xl p-4 text-left ring-1 transition-colors",
-                            selected ? "bg-card ring-2 ring-primary" : "bg-card/60 ring-border hover:bg-card",
-                          )}
-                        >
-                          <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
-                            <Icon aria-hidden className="size-4" />
-                          </span>
-                          <span className="flex min-w-0 flex-col gap-1.5">
-                            <span className="text-base font-semibold leading-snug">{i.name}</span>
-                            <span className="text-sm text-muted-foreground tabular-nums">
-                              {KIND_LABEL[i.kind]}
-                              {s.phase === "edit" ? ` · 필수 ${r.done}/${r.total}` : ""}
-                            </span>
-                            <span className="flex flex-wrap gap-1.5">
-                              <StatusTag tone={LIST_META[status].tone}>{LIST_META[status].label}</StatusTag>
-                              {i.prototype ? (
-                                <span className="rounded-full border border-dashed border-warning px-2 py-0.5 text-xs text-warning-foreground">프로토타입</span>
-                              ) : null}
-                            </span>
-                          </span>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-            )
-          })}
-          {filtered.length === 0 ? <p className="text-[15px] text-muted-foreground">찾는 이름이 없어요.</p> : null}
-          <p className="text-sm leading-relaxed text-muted-foreground">Model Hub에서 내가 올린 instance만 보여요. 다른 항목을 골라도 입력한 내용은 그대로 남아요.</p>
+          <ul className="flex flex-col gap-2">
+            {filtered.map((item) => {
+              const canImport = item.kind === "combined"
+              return (
+                <li key={item.id} className={cn("rounded-xl border bg-card p-3", item.id === importedId ? "border-primary" : "border-border")}>
+                  <p className="text-sm font-semibold leading-snug">{item.name}</p>
+                  <p className="mt-1 break-all text-xs text-muted-foreground">{item.hubId}</p>
+                  <p className={cn("mt-2 text-xs", canImport ? "text-primary" : "text-muted-foreground")}>
+                    {canImport ? "AI Dataset + AI ModelNameplate" : item.kind === "dataset" ? "AI Dataset만 있음" : "AI ModelNameplate만 있음"}
+                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">{item.uploadedAt}</span>
+                    <button type="button" disabled={!canImport} onClick={() => { setSelectedId(item.id); setImportedId(item.id) }} className="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:opacity-60">
+                      {item.id === importedId ? "가져옴 ✓" : "가져오기 →"}
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          {filtered.length === 0 ? <p className="text-sm text-muted-foreground">검색 결과가 없어요.</p> : null}
         </nav>
 
-        <Workspace key={instance.id} instance={instance} state={states[instance.id]} onPatch={(n) => patch(instance.id, n)} />
+        {importedId === instance.id ? (
+          <Workspace key={instance.id} instance={instance} state={states[instance.id]} onPatch={(n) => patch(instance.id, n)} />
+        ) : (
+          <section className="flex min-h-72 flex-col items-center justify-center rounded-2xl bg-card p-8 text-center ring-1 ring-border">
+            <Layers aria-hidden className="mb-4 size-9 text-primary" />
+            <h2 className="text-xl font-bold">가져올 instance를 선택해 주세요</h2>
+            <p className="mt-2 text-[15px] text-muted-foreground">왼쪽 목록에서 AI Dataset과 AI ModelNameplate가 모두 있는 항목을 가져오면 메타데이터를 작성할 수 있어요.</p>
+          </section>
+        )}
       </div>
     </div>
   )
@@ -240,7 +196,7 @@ function Workspace({ instance, state, onPatch }: { instance: HubInstance; state:
 
   return (
     <section aria-labelledby="ws-title" className="flex min-w-0 flex-col gap-6">
-      <InstanceSummary instance={instance} phase={state.phase} headingRef={headingRef} />
+      <InstanceSummary instance={instance} state={state} headingRef={headingRef} />
 
       {state.phase === "edit" ? (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -263,16 +219,22 @@ function Workspace({ instance, state, onPatch }: { instance: HubInstance; state:
           <StatusPanel {...statusProps} className="hidden xl:sticky xl:top-24 xl:flex" />
         </div>
       ) : state.phase === "review" ? (
-        <ReviewPanel instance={instance} state={state} onEdit={() => onPatch({ phase: "edit" })} onOutcome={(outcome) => onPatch({ outcome })} onRegister={() => onPatch({ phase: "registering" })} />
+        <ReviewPanel instance={instance} state={state} onEdit={() => onPatch({ phase: "edit" })} onRegister={() => onPatch({ phase: "registering" })} />
       ) : (
         <AfterRegister
           instance={instance}
           state={state}
+          onCorrect={(group, field) => onPatch((current) => {
+            const mismatch = instance.failure.mismatches?.find((item) => item.group === group && item.field === field)
+            if (!mismatch) return {}
+            return { corrections: { ...current.corrections, [`${group}.${field}`]: mismatch.fileValue } }
+          })}
+          onRecheck={() => onPatch({ phase: "validating", step: 0, outcome: "pass" })}
           onRetry={(group) => {
             const files = { ...state.files }
             delete files[group]
             setAttempted(false)
-            onPatch({ phase: "edit", step: 0, files, outcome: "pass" })
+            onPatch({ phase: "edit", step: 0, files, outcome: "pass", corrections: {} })
           }}
         />
       )}
@@ -316,13 +278,14 @@ function StageTrack({ phase }: { phase: AssetState["phase"] }) {
   )
 }
 
-function InstanceSummary({ instance, phase, headingRef }: { instance: HubInstance; phase: AssetState["phase"]; headingRef: React.RefObject<HTMLHeadingElement | null> }) {
+function InstanceSummary({ instance, state, headingRef }: { instance: HubInstance; state: AssetState; headingRef: React.RefObject<HTMLHeadingElement | null> }) {
   const groups = groupsOf(instance)
+  const phase = state.phase
   const items = [
     { label: "작성자", value: instance.imported.author },
     { label: "버전", value: instance.imported.version },
-    ...(groups.includes("model") ? [{ label: "Framework", value: instance.imported.framework ?? "—" }] : []),
-    ...(groups.includes("dataset") ? [{ label: "데이터 카테고리", value: datasetCategory(instance), note: instance.imported.datasetFileType }] : []),
+    ...(groups.includes("model") ? [{ label: "AAS Framework", value: instance.imported.framework ?? "—" }] : []),
+    ...(groups.includes("dataset") ? [{ label: "AAS 파일 유형", value: instance.imported.datasetFileType ?? "—" }] : []),
     { label: "Model Hub 업로드", value: instance.uploadedAt },
   ]
   return (
@@ -340,8 +303,8 @@ function InstanceSummary({ instance, phase, headingRef }: { instance: HubInstanc
       </div>
       <div className="flex flex-col gap-3 border-t border-border bg-muted/40 px-5 py-4 md:px-7">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-muted-foreground">
-          <Lock aria-hidden className="size-3.5" /> Model Hub에서 가져온 정보
-          <span className="font-normal">· 여기서는 바꿀 수 없어요</span>
+          <Lock aria-hidden className="size-3.5" /> ModelHub에서 가져온 정보
+          <span className="font-normal">· 파일 검사 후 실제 값과 비교해요</span>
           <span className="font-mono text-xs font-normal">{instance.hubId}</span>
         </p>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 2xl:grid-cols-5">
@@ -475,7 +438,7 @@ function StatusPanel({ instance, state, attempted, onReview, onJump, className }
           aria-describedby={`${instance.id}-review-reason`}
           className={cn("h-12 w-full rounded-lg px-6 text-base font-semibold", r.ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-muted text-muted-foreground hover:bg-muted/80")}
         >
-          작성 내용 검토하기
+          다음: 등록 내용 확인하기 →
         </button>
         <p id={`${instance.id}-review-reason`} role="status" className={cn("flex items-start gap-1.5 text-sm leading-relaxed", !r.ready && attempted ? "font-medium text-destructive" : "text-muted-foreground")}>
           {r.ready ? (
@@ -503,19 +466,12 @@ function StatusPanel({ instance, state, attempted, onReview, onJump, className }
   )
 }
 
-function SummaryList({ items }: { items: { label: string; value: string; imported?: boolean }[] }) {
+function SummaryList({ items }: { items: { label: string; value: string; span?: boolean }[] }) {
   return (
     <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
       {items.map((it) => (
-        <div key={it.label} className="flex min-w-0 flex-col gap-0.5">
-          <dt className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            {it.label}
-            {it.imported ? (
-              <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1.5 text-xs">
-                <Lock aria-hidden className="size-3" /> Model Hub
-              </span>
-            ) : null}
-          </dt>
+        <div key={it.label} className={cn("flex min-w-0 flex-col gap-0.5", it.span && "sm:col-span-2")}>
+          <dt className="text-sm text-muted-foreground">{it.label}</dt>
           <dd className="text-[15px] font-medium leading-relaxed text-pretty">{it.value || "—"}</dd>
         </div>
       ))}
@@ -528,14 +484,13 @@ function groupSummary(inst: HubInstance, s: AssetState, g: Group) {
     const d = s.dataset
     return {
       fields: [
-        { label: "제목", value: d.title },
-        { label: "작성자 · 버전", value: `${inst.imported.author} · ${inst.imported.version}`, imported: true },
-        { label: "데이터 카테고리", value: datasetCategory(inst), imported: true },
+        { label: "제목", value: d.title, span: true },
+        { label: "데이터 카테고리", value: s.dataCategory ?? datasetCategory(inst) },
         { label: "세부 유형", value: d.detailType },
-        { label: "적용 Task", value: d.task },
-        { label: "공개 범위", value: d.visibility },
+        { label: "적용 Task", value: d.task, span: true },
+        { label: "개요", value: d.summary, span: true },
         { label: "키워드", value: d.keywords.join(", ") },
-        { label: "개요", value: d.summary },
+        { label: "공개 범위", value: d.visibility },
       ],
       file: s.files.dataset ? `${s.files.dataset.name} · ${formatSize(s.files.dataset.size)}` : undefined,
     }
@@ -544,22 +499,20 @@ function groupSummary(inst: HubInstance, s: AssetState, g: Group) {
   const opt = assetOption(m.assetType)
   return {
     fields: [
-      { label: "제목", value: m.title },
-      { label: "작성자 · 버전", value: `${inst.imported.author} · ${inst.imported.version}`, imported: true },
-      { label: "Framework", value: inst.imported.framework ?? "—", imported: true },
-      { label: "모델 자산 유형", value: `${opt.label} · ${opt.examples}` },
-      { label: "적용 Task", value: m.task },
-      { label: "공개 범위", value: m.visibility },
+      { label: "제목", value: m.title, span: true },
+      { label: "모델 자산 유형", value: `${opt.label} · ${opt.examples}`, span: true },
+      { label: "적용 Task", value: m.task, span: true },
+      { label: "개요", value: m.summary, span: true },
       { label: "키워드", value: m.keywords.join(", ") },
+      { label: "공개 범위", value: m.visibility },
       ...(opt.source === "reference" ? [{ label: opt.referenceLabel ?? "모델 참조", value: m.artifactReference }] : []),
       ...(opt.dependencyLabel ? [{ label: opt.dependencyLabel, value: m.dependencyReference }] : []),
-      { label: "개요", value: m.summary },
     ],
     file: opt.source === "file" && s.files.model ? `${s.files.model.name} · ${formatSize(s.files.model.size)}` : undefined,
   }
 }
 
-function ReviewPanel({ instance, state, onEdit, onOutcome, onRegister }: { instance: HubInstance; state: AssetState; onEdit: () => void; onOutcome: (o: AssetState["outcome"]) => void; onRegister: () => void }) {
+function ReviewPanel({ instance, state, onEdit, onRegister }: { instance: HubInstance; state: AssetState; onEdit: () => void; onRegister: () => void }) {
   const groups = groupsOf(instance)
   return (
     <div className="flex flex-col gap-6 rounded-2xl bg-card p-6 ring-1 ring-border md:p-8">
@@ -592,27 +545,17 @@ function ReviewPanel({ instance, state, onEdit, onOutcome, onRegister }: { insta
           <ArrowLeft aria-hidden className="size-4" /> <Pencil aria-hidden className="size-4" /> 수정하기
         </button>
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-5">
-          <fieldset className="flex flex-wrap items-center gap-3 text-sm">
-            <legend className="sr-only">데모 검증 결과 고르기</legend>
-            <span className="text-muted-foreground">데모 검증 결과</span>
-            {(["pass", "fail"] as const).map((o) => (
-              <label key={o} className="flex items-center gap-1.5">
-                <input type="radio" name={`outcome-${instance.id}`} checked={state.outcome === o} onChange={() => onOutcome(o)} />
-                {o === "pass" ? "통과" : "실패"}
-              </label>
-            ))}
-          </fieldset>
           <button type="button" onClick={onRegister} className="h-12 rounded-lg bg-accent px-6 text-base font-semibold text-accent-foreground hover:bg-accent/85">
             등록하기
           </button>
         </div>
       </div>
-      <DemoNote>데모 환경이에요. 입력값과 파일은 서버로 보내지지 않고, 등록과 검증은 정해진 순서로 흉내 냅니다.</DemoNote>
+      <DemoNote>현재는 화면 시연용입니다. 파일 내용은 서버로 보내지지 않으며, 등록 후 정적 검사·로드 검사와 AAS 값 비교 화면에 예시 결과가 표시됩니다.</DemoNote>
     </div>
   )
 }
 
-function AfterRegister({ instance, state, onRetry }: { instance: HubInstance; state: AssetState; onRetry: (g: Group) => void }) {
+function AfterRegister({ instance, state, onRetry, onCorrect, onRecheck }: { instance: HubInstance; state: AssetState; onRetry: (g: Group) => void; onCorrect: (group: Group, field: string) => void; onRecheck: () => void }) {
   const checks = checksOf(instance, state)
 
   if (state.phase === "registering") {
@@ -671,13 +614,8 @@ function AfterRegister({ instance, state, onRetry }: { instance: HubInstance; st
           </div>
         </div>
         <NextAction
-          title={instance.kind === "dataset" ? "이 데이터를 쓰는 AI를 볼까요?" : "이 AI에 직접 넣어 볼까요?"}
-          primary={
-            instance.link
-              ? { href: instance.kind === "dataset" ? instance.link.href : `${instance.link.href}/deploy`, label: instance.kind === "dataset" ? "데이터셋 보기" : "추론 해보기" }
-              : { href: "/models", label: "AI 찾아보기에서 보기" }
-          }
-          secondary={instance.link && instance.kind !== "dataset" ? instance.link : undefined}
+          title="등록한 모델과 데이터셋의 Asset Pair를 확인해 보세요"
+          primary={{ href: "/pairs", label: "AI Asset Pair 보기" }}
         />
         <ValidationByGroup instance={instance} state={state} />
       </>
@@ -685,30 +623,81 @@ function AfterRegister({ instance, state, onRetry }: { instance: HubInstance; st
   }
 
   const failedGroup = checks[state.step]?.group ?? instance.failure.group
+  const mismatches = instance.failure.mismatches ?? []
+  const allCorrected = mismatches.length > 0 && mismatches.every((item) => state.corrections?.[`${item.group}.${item.field}`] === item.fileValue)
   return (
     <>
       {registeredBanner}
-      <div className="flex flex-col gap-5 rounded-2xl bg-card p-6 ring-2 ring-destructive/40 md:p-8">
+      <div className={cn("flex flex-col gap-5 rounded-2xl bg-card p-6 ring-1 md:p-8", allCorrected ? "ring-border" : "ring-destructive/40")}>
         <div className="flex items-start gap-4">
-          <AlertTriangle aria-hidden className="mt-1 size-7 shrink-0 text-destructive" />
+          <AlertTriangle aria-hidden className={cn("mt-1 size-7 shrink-0", allCorrected ? "text-muted-foreground" : "text-destructive")} />
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium text-muted-foreground">등록은 됐지만 {GROUP_LABEL[failedGroup]} 파일 검증에서 멈췄어요</p>
+            <p className="text-sm font-medium text-muted-foreground">등록은 됐지만 파일 검증에서 확인이 필요해요</p>
             <h3 className="text-2xl font-bold">{instance.failure.title}</h3>
             <p className="text-[15px] leading-relaxed">{instance.failure.detail}</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => onRetry(failedGroup)}
-          className="inline-flex items-center gap-2 self-start rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90"
-        >
-          <RotateCcw aria-hidden className="size-4" /> {GROUP_LABEL[failedGroup]} 파일만 바꿔서 다시 올리기
-        </button>
-        <p className="text-sm text-muted-foreground">입력한 정보는 그대로 남고, 바꿀 파일만 비워져요.</p>
+        {groupsOf(instance).map((group) => {
+          const rows = mismatches.filter((item) => item.group === group)
+          if (rows.length === 0) return null
+          const Icon = group === "model" ? Boxes : Database
+          return (
+            <section key={group} aria-label={`${GROUP_LABEL[group]} 메타데이터 불일치`} className="flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="flex items-center gap-2 text-base font-semibold"><Icon aria-hidden className="size-4 text-primary" /> {GROUP_LABEL[group]} 메타데이터</h4>
+                <span className="text-sm text-muted-foreground">{state.files[group]?.name ?? "첨부파일"}</span>
+              </div>
+              <div className="overflow-x-auto rounded-lg border border-border bg-card">
+                <table className="w-full min-w-[560px] border-collapse text-left text-[15px]">
+                  <caption className="sr-only">{GROUP_LABEL[group]} AAS와 첨부 파일의 값이 다른 항목</caption>
+                  <thead className="bg-muted/60 text-sm text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="w-[20%] px-4 py-3 font-semibold">항목</th>
+                      <th scope="col" className="w-[27%] px-4 py-3 font-semibold">AAS</th>
+                      <th scope="col" className="w-[33%] px-4 py-3 font-semibold">첨부파일 값</th>
+                      <th scope="col" className="w-[20%] px-4 py-3 font-semibold">수정</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((item) => {
+                      const corrected = state.corrections?.[`${group}.${item.field}`] === item.fileValue
+                      return (
+                        <tr key={item.field} className="border-t border-border">
+                          <th scope="row" className="px-4 py-3 font-semibold">{item.field}</th>
+                          <td className="px-3 py-2.5"><div className="rounded-lg border border-border bg-card px-3 py-2.5 font-medium">{item.aasValue}</div></td>
+                          <td className="px-3 py-2.5"><div className={cn("rounded-lg border px-3 py-2.5 font-medium transition-colors", corrected ? "border-success/30 bg-success/10" : "border-border bg-card")}><HighlightedFileValue aasValue={item.aasValue} fileValue={item.fileValue} corrected={corrected} /></div></td>
+                          <td className="px-4 py-3">
+                            {corrected ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-3 py-2 text-sm font-medium text-muted-foreground"><Check aria-hidden className="size-4" /> 수정 완료</span>
+                            ) : (
+                              <button type="button" onClick={() => onCorrect(group, item.field)} className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-card px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/10">
+                                <Check aria-hidden className="size-4" /> 수정하기
+                                <span className="sr-only">: {GROUP_LABEL[group]} {item.field}을(를) {item.fileValue}(으)로</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <button type="button" onClick={() => onRetry(group)} className="inline-flex items-center gap-1.5 self-start rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10"><RotateCcw aria-hidden className="size-4" /> {GROUP_LABEL[group]} 파일 바꾸기</button>
+            </section>
+          )
+        })}
+        {allCorrected ? <button type="button" onClick={onRecheck} className="self-start rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90">수정한 값으로 다시 확인하기 →</button> : null}
+        {mismatches.length === 0 ? <button type="button" onClick={() => onRetry(failedGroup)} className="inline-flex items-center gap-2 self-start rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90"><RotateCcw aria-hidden className="size-4" /> {GROUP_LABEL[failedGroup]} 파일 바꾸기</button> : null}
+        <p className="text-sm text-muted-foreground">각 항목의 수정하기를 누르면 첨부파일 값을 적용합니다. 현재는 예시 결과이며 실제 AAS 수정과 재검사는 백엔드 연결 후 동작합니다.</p>
         <ValidationByGroup instance={instance} state={state} />
       </div>
     </>
   )
+}
+
+function HighlightedFileValue({ aasValue, fileValue, corrected }: { aasValue: string; fileValue: string; corrected: boolean }) {
+  const original = aasValue.split(/(,\s*)/)
+  return <>{fileValue.split(/(,\s*)/).map((part, index) => <span key={index} className={!corrected && part !== original[index] ? "font-semibold text-primary" : undefined}>{part}</span>)}</>
 }
 
 function ValidationByGroup({ instance, state }: { instance: HubInstance; state: AssetState }) {
@@ -720,10 +709,13 @@ function ValidationByGroup({ instance, state }: { instance: HubInstance; state: 
         const idx = checks.map((c, i) => ({ ...c, i })).filter((c) => c.group === g)
         const base = idx[0]?.i ?? 0
         const end = base + idx.length
-        const failed = state.phase === "failed" && state.step >= base && state.step < end
-        const passed = state.phase === "passed" || state.step >= end
-        const tone: Tone = failed ? "danger" : passed ? "success" : state.phase === "validating" && state.step >= base ? "progress" : "neutral"
-        const label = failed ? "검증 실패" : passed ? "검증 통과" : tone === "progress" ? "검증 중" : state.phase === "failed" ? "검증 안 함" : "대기"
+        const groupMismatches = instance.failure.mismatches?.filter((item) => item.group === g) ?? []
+        const needsReview = state.phase === "failed" && groupMismatches.length > 0
+        const corrected = needsReview && groupMismatches.every((item) => state.corrections?.[`${g}.${item.field}`] === item.fileValue)
+        const failed = state.phase === "failed" && (needsReview || (groupMismatches.length === 0 && !instance.failure.mismatches?.length && state.step >= base && state.step < end))
+        const passed = !failed && (state.phase === "passed" || state.step >= end)
+        const tone: Tone = failed ? corrected ? "warning" : "danger" : passed ? "success" : state.phase === "validating" && state.step >= base ? "progress" : "neutral"
+        const label = failed ? corrected ? "재확인 필요" : "검증 실패" : passed ? "검증 통과" : tone === "progress" ? "검증 중" : state.phase === "failed" ? "검증 안 함" : "대기"
         const fileName = g === "model" ? (assetOption(state.model.assetType).source === "file" ? state.files.model?.name : state.model.artifactReference) : state.files.dataset?.name
         return (
           <div key={g} className="flex flex-col gap-3 rounded-xl bg-muted/40 p-4">
@@ -735,8 +727,9 @@ function ValidationByGroup({ instance, state }: { instance: HubInstance; state: 
             </div>
             <ol className="flex flex-col gap-1.5">
               {idx.map((c) => {
-                const failedHere = state.phase === "failed" && c.i === state.step
-                const done = state.phase === "passed" || c.i < state.step
+                const failedHere = state.phase === "failed" && !corrected && (groupMismatches.length > 0 ? c.name === "AAS 값 비교" : c.i === state.step && !instance.failure.mismatches?.length)
+                const awaitingAasComparison = state.phase === "failed" && groupMismatches.length > 0 && c.name === "AAS 값 비교"
+                const done = !awaitingAasComparison && (state.phase === "passed" || c.i < state.step)
                 const active = state.phase === "validating" && c.i === state.step
                 return (
                   <li key={c.name} className={cn("flex items-center gap-2.5 rounded-lg px-3 py-2 text-[15px]", failedHere ? "bg-destructive/10 font-semibold text-destructive" : "bg-card")}>

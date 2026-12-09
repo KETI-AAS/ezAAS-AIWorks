@@ -92,7 +92,7 @@ export function PairsExplorer() {
           <div className="flex flex-col gap-2">
             <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">AI Asset Pairs</h1>
             <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground text-pretty md:text-base">
-              표준화된 데이터셋–모델 페어를 살펴보세요. 각 페어는 하나의 AI 데이터셋과 하나의 AI 모델을
+              표준화된 AI Asset Pair를 살펴보세요. 각 Asset Pair는 하나의 AI 데이터셋과 하나의 AI 모델을
               AAS 메타데이터로 연결하며, 검증된 학습 이력을 함께 제공합니다.
             </p>
           </div>
@@ -102,13 +102,13 @@ export function PairsExplorer() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="페어를 이름, Task, 프레임워크, 태그로 검색하세요"
+              placeholder="Asset Pair를 이름, Task, 프레임워크, 태그로 검색하세요"
               className="h-11 rounded-xl pl-9 text-sm"
             />
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <StatChip label="전체 페어" value={assetPairs.length} />
+            <StatChip label="전체 Asset Pair" value={assetPairs.length} />
             <StatChip label="검증 완료" value={validatedCount} />
             <StatChip label="다운로드 가능" value={downloadableCount} />
           </div>
@@ -183,7 +183,7 @@ export function PairsExplorer() {
 
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">{filtered.length}</span>개 페어 검색됨
+                  <span className="font-medium text-foreground">{filtered.length}</span>개 Asset Pair 검색됨
                 </span>
 
                 <Button type="button" variant="ghost" size="sm" onClick={reset}>
@@ -232,7 +232,7 @@ export function PairsExplorer() {
                 <EmptyMedia variant="icon">
                   <Search className="size-5" />
                 </EmptyMedia>
-                <EmptyTitle>조건에 맞는 페어가 없습니다</EmptyTitle>
+                <EmptyTitle>조건에 맞는 Asset Pair가 없습니다</EmptyTitle>
                 <EmptyDescription>필터를 조정하거나 검색어를 변경해 보세요.</EmptyDescription>
               </EmptyHeader>
               {hasFilters && (

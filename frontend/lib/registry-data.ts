@@ -190,6 +190,14 @@ export interface Dataset {
   license: string
   /** Total preprocessed sample count (derived = sum of distribution). */
   totalSamples: string
+  /** Optional values parsed from AIDataset SizeInformation and file inventory. */
+  sizeInformation?: {
+    completeSize?: string
+    trainSize?: string
+    valSize?: string
+    testSize?: string
+    fileCount?: number
+  }
   classCount: number
   labelType: string
   synthetic: boolean
@@ -226,6 +234,7 @@ export const datasets: Dataset[] = [
     createdAt: "2024-02-10",
     license: "Internal",
     totalSamples: "12,480",
+    sizeInformation: { completeSize: "12,480장", trainSize: "8,736장", valSize: "2,496장", testSize: "1,248장", fileCount: 12480 },
     classCount: 8,
     labelType: "Bounding Box / Classification",
     synthetic: false,
@@ -302,6 +311,7 @@ export const datasets: Dataset[] = [
     createdAt: "2024-01-20",
     license: "Internal",
     totalSamples: "8,920",
+    sizeInformation: { completeSize: "8,920장", trainSize: "7,136장", valSize: "892장", testSize: "892장", fileCount: 8920 },
     classCount: 2,
     labelType: "Text Transcription",
     synthetic: false,
@@ -370,6 +380,7 @@ export const datasets: Dataset[] = [
     createdAt: "2024-02-25",
     license: "Internal",
     totalSamples: "2,140",
+    sizeInformation: { completeSize: "2,140건", trainSize: "1,498건", valSize: "321건", testSize: "321건", fileCount: 214 },
     classCount: 4,
     labelType: "Sequence Label",
     synthetic: false,
@@ -457,6 +468,7 @@ export const datasets: Dataset[] = [
     createdAt: "2024-02-05",
     license: "Internal",
     totalSamples: "6,300",
+    sizeInformation: { completeSize: "6,300장", trainSize: "4,410장", valSize: "1,260장", testSize: "630장", fileCount: 6300 },
     classCount: 6,
     labelType: "Segmentation Mask",
     synthetic: false,
@@ -1381,6 +1393,15 @@ export const assetPairs: AssetPair[] = models
 
 export function getAssetPair(id: string): AssetPair | undefined {
   return assetPairs.find((p) => p.id === id)
+}
+
+export function getPairPerformanceMetrics(pair: AssetPair): { label: string; value: string }[] {
+  return [
+    pair.metric,
+    { label: "Precision", value: `${pair.model.precision}%` },
+    { label: "Recall", value: `${pair.model.recall}%` },
+    { label: "F1", value: `${pair.model.f1}%` },
+  ]
 }
 
 export const frameworks: Framework[] = Array.from(

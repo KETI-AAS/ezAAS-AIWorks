@@ -75,7 +75,7 @@ function buildRows(): AasRow[] {
 const TYPE_META: Record<AasType, { label: string; icon: typeof Boxes }> = {
   dataset: { label: "AI 데이터셋", icon: Database },
   model: { label: "AI 모델", icon: Boxes },
-  pair: { label: "모델·데이터 짝", icon: Link2 },
+  pair: { label: "AI Asset Pair", icon: Link2 },
 }
 
 const STATUS_META: Record<AasStatus, { label: string; tone: Tone }> = {
@@ -130,7 +130,7 @@ export function AdminDashboard() {
       <header className="flex flex-col gap-2">
         <p className="text-[15px] font-medium text-primary">관리</p>
         <h1 className="text-3xl font-bold tracking-tight md:text-4xl">AI 자산 관리</h1>
-        <p className="text-lg text-muted-foreground">등록된 데이터셋·모델·짝의 검증 상태를 살펴보고, 확인이 필요한 항목부터 처리해요.</p>
+        <p className="text-lg text-muted-foreground">등록된 데이터셋·모델·Asset Pair의 검증 상태를 살펴보고, 확인이 필요한 항목부터 처리해요.</p>
       </header>
 
       <section aria-label="현황" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">

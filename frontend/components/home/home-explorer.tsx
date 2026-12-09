@@ -53,7 +53,7 @@ const journeys = [
   {
     title: "탐색",
     description: "데이터셋과 모델의 관계, 성능, 학습 이력을 한 화면에서 확인합니다.",
-    meta: `연계 자산 ${assetPairs.length}개 · 모델 ${models.length}개 · 데이터셋 ${datasets.length}개`,
+    meta: `AI Asset Pair ${assetPairs.length}개 · 모델 ${models.length}개 · 데이터셋 ${datasets.length}개`,
     href: "/pairs",
     icon: Boxes,
   },
@@ -182,7 +182,7 @@ export function HomeExplorer() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">바로 활용할 수 있는 연계 자산</h2>
+        <h2 className="text-lg font-semibold tracking-tight">바로 활용할 수 있는 AI Asset Pair</h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
           데이터셋과 모델이 1:1로 연결된 조합입니다. 키워드로 찾거나 산업·데이터·Task로 좁혀 보세요.
         </p>

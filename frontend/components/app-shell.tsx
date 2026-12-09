@@ -19,11 +19,12 @@ const NAV = [
   { label: "홈", href: "/", match: (p: string) => p === "/" },
   {
     label: "AI 찾아보기",
-    href: "/models",
+    href: "/pairs",
     match: (p: string) => p.startsWith("/models") || p.startsWith("/datasets") || p.startsWith("/pairs"),
   },
   { label: "자산 등록", href: "/register", match: (p: string) => p.startsWith("/register") || p.startsWith("/v2") },
   { label: "내 데이터로 학습", href: "/training", match: (p: string) => p.startsWith("/training") },
+  { label: "마이페이지", href: "/my", match: (p: string) => p.startsWith("/my") },
 ]
 
 function Brand() {
@@ -119,7 +120,7 @@ function AccountButton() {
 function ContextRibbon({ pathname }: { pathname: string }) {
   const [modelId, setModelId] = useCurrentModelId()
   const model = modelId ? getModel(modelId) : undefined
-  const hidden = pathname === "/" || pathname.startsWith("/admin") || pathname.startsWith("/register") || pathname.startsWith("/v2")
+  const hidden = pathname === "/" || pathname.startsWith("/admin") || pathname.startsWith("/register") || pathname.startsWith("/v2") || pathname.startsWith("/my")
   if (!model || hidden) return null
   const dataset = getDataset(model.datasetId)
 
@@ -180,7 +181,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-8 px-4 md:px-8">
           <Brand />
-          <nav aria-label="주 메뉴" className="hidden h-full items-stretch gap-1 md:flex">
+          <nav aria-label="주 메뉴" className="hidden h-full items-stretch gap-1 lg:flex">
             {NAV.map((item) => {
               const active = item.match(pathname)
               return (
@@ -203,7 +204,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               href="/admin"
               className={cn(
-                "hidden rounded-md px-2.5 py-1.5 text-sm md:inline-flex",
+                "hidden rounded-md px-2.5 py-1.5 text-sm lg:inline-flex",
                 pathname.startsWith("/admin") ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -213,7 +214,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger
                 render={
-                  <Button variant="ghost" size="icon" className="md:hidden" aria-label="메뉴 열기">
+                  <Button variant="ghost" size="icon" className="lg:hidden" aria-label="메뉴 열기">
                     <Menu className="size-5" />
                   </Button>
                 }

@@ -147,7 +147,7 @@ export function AssetGroupForm({ inst, group, state, showError, onTouch, onPatch
       <SubSection title={`${GROUP_LABEL[group]} 설명`} done={count(desc)} total={desc.length}>
         <div className="grid gap-x-6 gap-y-6 md:grid-cols-2">
           {group === "dataset" ? (
-            <DatasetFields inst={inst} form={state.dataset} ctx={ctx} onChange={(dataset) => onPatch({ dataset })} />
+            <DatasetFields inst={inst} form={state.dataset} category={state.dataCategory ?? datasetCategory(inst)} ctx={ctx} onCategory={(dataCategory) => onPatch({ dataCategory })} onChange={(dataset) => onPatch({ dataset })} />
           ) : (
             <ModelFields
               inst={inst}
@@ -187,15 +187,15 @@ function SubSection({ title, done, total, tinted, children }: { title: string; d
   )
 }
 
-function DatasetFields({ inst, form, ctx, onChange }: { inst: HubInstance; form: DatasetForm; ctx: FieldCtx; onChange: (f: DatasetForm) => void }) {
+function DatasetFields({ inst, form, category, ctx, onCategory, onChange }: { inst: HubInstance; form: DatasetForm; category: string; ctx: FieldCtx; onCategory: (v: string) => void; onChange: (f: DatasetForm) => void }) {
   const id = (k: string) => fieldId(inst.id, "dataset", k)
-  const category = datasetCategory(inst)
   const details = DETAIL_TYPES_BY_CATEGORY[category] ?? DETAIL_TYPES_BY_CATEGORY["기타 데이터"]
   return (
     <>
       <TextField className="md:col-span-2" id={id("title")} k="title" label="제목" ctx={ctx} value={form.title} placeholder="예: 용접 비드 이미지 6천 장" onChange={(title) => onChange({ ...form, title })} />
+      <label className="flex flex-col gap-2 text-[15px] font-semibold">데이터 카테고리<select value={category} onChange={(e) => { onCategory(e.target.value); onChange({ ...form, detailType: "" }) }} className={cn(controlClass(false), "h-11 font-normal")}>{Object.keys(DETAIL_TYPES_BY_CATEGORY).map((value) => <option key={value}>{value}</option>)}</select></label>
       <SelectField id={id("detailType")} k="detailType" label="세부 유형" ctx={ctx} value={form.detailType} options={details} hint={`${category}에 맞는 유형만 보여요.`} onChange={(detailType) => onChange({ ...form, detailType })} />
-      <SelectField id={id("task")} k="task" label="적용 Task" ctx={ctx} value={form.task} options={TASK_TYPES} onChange={(task) => onChange({ ...form, task })} />
+      <SelectField className="md:col-span-2" id={id("task")} k="task" label="적용 Task" ctx={ctx} value={form.task} options={TASK_TYPES} onChange={(task) => onChange({ ...form, task })} />
       <SummaryField className="md:col-span-2" id={id("summary")} ctx={ctx} value={form.summary} placeholder="어떤 데이터이고 어디에 쓰는지 적어 주세요" onChange={(summary) => onChange({ ...form, summary })} />
       <KeywordField id={id("keywords")} ctx={ctx} value={form.keywords} onChange={(keywords) => onChange({ ...form, keywords })} />
       <VisibilityField id={id("visibility")} value={form.visibility} onChange={(visibility) => onChange({ ...form, visibility })} />
@@ -208,7 +208,7 @@ function ModelFields({ inst, form, ctx, onChange, onAssetType }: { inst: HubInst
   return (
     <>
       <TextField className="md:col-span-2" id={id("title")} k="title" label="제목" ctx={ctx} value={form.title} placeholder="예: 용접 비드 불량 분류 v1" onChange={(title) => onChange({ ...form, title })} />
-      <Field id={id("assetType")} label="모델 자산 유형" done hint="고른 유형에 맞게 아래 파일 칸이 바뀌어요.">
+      <Field id={id("assetType")} label="모델 자산 유형" done hint="고른 유형에 맞게 아래 파일 칸이 바뀌어요." className="md:col-span-2">
         <select id={id("assetType")} value={form.assetType} aria-describedby={`${id("assetType")}-hint`} onChange={(e) => onAssetType(e.target.value as ModelAssetType)} className={cn(controlClass(false), "h-11")}>
           {MODEL_ASSET_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
@@ -218,6 +218,7 @@ function ModelFields({ inst, form, ctx, onChange, onAssetType }: { inst: HubInst
         </select>
       </Field>
       <SelectField
+        className="md:col-span-2"
         id={id("task")}
         k="task"
         label="적용 Task"
@@ -337,10 +338,10 @@ function TextField({ id, k, label, ctx, value, placeholder, className, onChange 
   )
 }
 
-function SelectField({ id, k, label, ctx, value, options, hint, onChange }: { id: string; k: string; label: string; ctx: FieldCtx; value: string; options: readonly string[]; hint?: string; onChange: (v: string) => void }) {
+function SelectField({ id, k, label, ctx, value, options, hint, className, onChange }: { id: string; k: string; label: string; ctx: FieldCtx; value: string; options: readonly string[]; hint?: string; className?: string; onChange: (v: string) => void }) {
   const error = ctx.err(k)
   return (
-    <Field id={id} label={label} done={ctx.done(k)} error={error} hint={hint}>
+    <Field id={id} label={label} done={ctx.done(k)} error={error} hint={hint} className={className}>
       <select
         id={id}
         value={value}

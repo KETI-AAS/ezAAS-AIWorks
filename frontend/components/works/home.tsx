@@ -54,7 +54,7 @@ export function Home() {
               들면 우리 데이터로 추가 학습까지 이어갈 수 있습니다.
             </p>
             <div className="flex flex-wrap gap-3">
-              <PrimaryLink href="/models">
+              <PrimaryLink href="/pairs">
                 어떤 AI가 있는지 보기
                 <ArrowRight aria-hidden className="size-4" />
               </PrimaryLink>

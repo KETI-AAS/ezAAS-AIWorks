@@ -235,7 +235,7 @@ export function PairDetail({ pair }: { pair: AssetPair }) {
 
             <ContextBlock
               icon={Target}
-              title="이 페어의 목적"
+              title="이 Asset Pair의 목적"
               body={ctx.purpose}
             />
 

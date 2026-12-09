@@ -10,10 +10,13 @@ import { DemoNote, KeyValues, NextAction, StatusTag, TechDetails } from "@/compo
 import { getDataset, getModel, models, type Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { nextVersion, PERFORMANCE_METRICS, primaryMetric, TRAINING_LOG_LINES, TRAINING_MAPPING_ROWS } from "@/lib/training-data"
+import { saveTrainingHistory } from "@/lib/works/training-history"
+import { recordTrainingCompletion } from "@/lib/works/training-usage"
 import { setCurrentModel, useCurrentModelId } from "@/lib/works/work-context"
 import { useCaseOf } from "@/lib/works/plain"
 
 type Step = "model" | "data" | "prep" | "train" | "result"
+type SplitRatio = [number, number, number]
 type DataFile = { name: string; summary: string }
 type PrepItem = { id: string; title: string; detail: string; kind: "auto" | "review"; choice?: "keep" | "exclude" }
 
@@ -63,6 +66,8 @@ export function Training() {
     prepItemsFor(model).map((i) => (params.get("view") === "result" && i.kind === "review" ? { ...i, choice: "keep" } : i)),
   )
   const [mode, setMode] = useState<"quick" | "precise">("quick")
+  const [epoch, setEpoch] = useState(40)
+  const [splitRatio, setSplitRatio] = useState<SplitRatio>([70, 20, 10])
   const [progress, setProgress] = useState(params.get("view") === "result" ? 100 : 0)
   const [running, setRunning] = useState(false)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -85,6 +90,8 @@ export function Training() {
   }
 
   const pending = items.filter((i) => i.kind === "review" && !i.choice).length
+  const splitTotal = splitRatio.reduce((sum, value) => sum + value, 0)
+  const splitValid = splitTotal === 100 && splitRatio.every((value) => Number.isInteger(value) && value >= 5 && value <= 90)
   const stepIndex = STEPS.findIndex((s) => s.key === step)
   const reachable = (s: Step) => {
     const i = STEPS.findIndex((x) => x.key === s)
@@ -95,15 +102,26 @@ export function Training() {
   }
 
   const start = () => {
+    if (!splitValid || running) return
     setRunning(true)
     setProgress(0)
-    const total = mode === "quick" ? 60 : 100
+    const total = mode === "quick" ? 60 : 60 + epoch
     let tick = 0
     timer.current = setInterval(() => {
       tick += 1
       setProgress(Math.min(100, Math.round((tick / total) * 100)))
       if (tick >= total) {
         if (timer.current) clearInterval(timer.current)
+        recordTrainingCompletion(model.id)
+        saveTrainingHistory({
+          modelId: model.id,
+          modelName: model.name,
+          version: nextVersion(model.version),
+          fileName: file?.name ?? "예시 데이터",
+          mode,
+          epoch: mode === "quick" ? 10 : epoch,
+          splitRatio,
+        })
         setRunning(false)
         setStep("result")
       }
@@ -362,26 +380,78 @@ export function Training() {
               {running ? "AI가 내 데이터를 배우고 있어요" : progress >= 100 ? "학습이 끝났어요" : "어떻게 학습할까요?"}
             </h2>
             {!running && progress < 100 ? (
-              <div role="radiogroup" aria-label="학습 방식" className="grid gap-3 md:grid-cols-2">
-                {[
-                  { k: "quick" as const, t: "빠르게", d: "먼저 효과가 있는지 확인할 때 좋아요." },
-                  { k: "precise" as const, t: "꼼꼼하게", d: "더 오래 배우는 대신 더 안정적인 결과를 노려요." },
-                ].map((o) => (
-                  <button
-                    key={o.k}
-                    type="button"
-                    role="radio"
-                    aria-checked={mode === o.k}
-                    onClick={() => setMode(o.k)}
-                    className={cn(
-                      "flex flex-col gap-1 rounded-xl p-5 text-left ring-1",
-                      mode === o.k ? "bg-secondary ring-2 ring-primary" : "ring-border hover:bg-muted",
-                    )}
-                  >
-                    <span className="text-lg font-semibold">{o.t}</span>
-                    <span className="text-[15px] text-muted-foreground">{o.d}</span>
-                  </button>
-                ))}
+              <div className="flex flex-col gap-5">
+                <div role="radiogroup" aria-label="학습 방식" className="grid gap-3 md:grid-cols-2">
+                  {[
+                    { k: "quick" as const, t: "빠른 학습", d: "10 Epoch로 먼저 결과를 확인해요." },
+                    { k: "precise" as const, t: "정밀 학습", d: "반복 횟수를 직접 정해 더 오래 학습해요." },
+                  ].map((o) => (
+                    <button
+                      key={o.k}
+                      type="button"
+                      role="radio"
+                      aria-checked={mode === o.k}
+                      onClick={() => setMode(o.k)}
+                      className={cn(
+                        "flex flex-col gap-1 rounded-xl p-5 text-left ring-1",
+                        mode === o.k ? "bg-secondary ring-2 ring-primary" : "ring-border hover:bg-muted",
+                      )}
+                    >
+                      <span className="text-lg font-semibold">{o.t}</span>
+                      <span className="text-[15px] text-muted-foreground">{o.d}</span>
+                    </button>
+                  ))}
+                </div>
+                {mode === "precise" ? (
+                  <div className="rounded-xl border border-primary/20 bg-primary/[0.04] p-5">
+                    <div className="flex items-center justify-between gap-4">
+                      <label htmlFor="training-epoch" className="font-semibold">Epoch 설정</label>
+                      <output htmlFor="training-epoch" className="rounded-lg bg-card px-3 py-1 text-lg font-bold tabular-nums text-primary">{epoch}</output>
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">전체 학습 데이터를 몇 번 반복해서 학습할지 정해요.</p>
+                    <input id="training-epoch" type="range" min={20} max={100} step={10} value={epoch} onChange={(event) => setEpoch(Number(event.target.value))} className="mt-5 w-full accent-primary" />
+                    <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>20 Epoch</span><span>100 Epoch</span></div>
+                  </div>
+                ) : null}
+                <div className="rounded-xl border border-border p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold">데이터 분할 비율</h3>
+                    <span className={cn("text-sm font-semibold tabular-nums", splitValid ? "text-primary" : "text-destructive")}>합계 {splitTotal}%</span>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">학습·검증·평가에 사용할 비율을 정해 주세요. 각 항목은 최소 5%, 합계는 100%여야 해요.</p>
+                  <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                    {[
+                      { label: "Train · 학습", index: 0 },
+                      { label: "Val · 검증", index: 1 },
+                      { label: "Test · 평가", index: 2 },
+                    ].map(({ label, index }) => (
+                      <label key={label} className="flex flex-col gap-2 text-sm font-medium">
+                        {label}
+                        <span className="flex items-center rounded-lg border border-input bg-card pr-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+                          <input
+                            type="number"
+                            min={5}
+                            max={90}
+                            step={1}
+                            value={splitRatio[index]}
+                            onChange={(event) => setSplitRatio((current) => current.map((value, position) => position === index ? Number(event.target.value) : value) as SplitRatio)}
+                            aria-invalid={splitRatio[index] < 5 || splitRatio[index] > 90}
+                            className="min-w-0 w-full bg-transparent px-3 py-2.5 text-right text-base font-semibold tabular-nums outline-none"
+                          />
+                          <span className="text-muted-foreground">%</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  <div aria-hidden className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-muted">
+                    {splitValid ? <>
+                      <span className="bg-primary" style={{ width: `${splitRatio[0]}%` }} />
+                      <span className="bg-primary/60" style={{ width: `${splitRatio[1]}%` }} />
+                      <span className="bg-primary/25" style={{ width: `${splitRatio[2]}%` }} />
+                    </> : null}
+                  </div>
+                  {!splitValid ? <p role="alert" className="mt-3 text-sm text-destructive">각 항목을 5~90%로 입력하고 합계를 100%로 맞춰 주세요.</p> : null}
+                </div>
               </div>
             ) : (
               <div className="flex flex-col gap-4" aria-live="polite">
@@ -394,7 +464,7 @@ export function Training() {
                 <div className="h-3 overflow-hidden rounded-full bg-muted">
                   <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
                 </div>
-                <p className="text-[15px] text-muted-foreground">학습 데이터 80%로 배우고, 나머지 20%로 얼마나 맞히는지 확인해요.</p>
+                <p className="text-[15px] text-muted-foreground">학습 {splitRatio[0]}% · 검증 {splitRatio[1]}% · 평가 {splitRatio[2]}%로 데이터를 나눠 사용해요.</p>
               </div>
             )}
             <div className="flex flex-wrap gap-3">
@@ -406,9 +476,10 @@ export function Training() {
                 <button
                   type="button"
                   onClick={start}
-                  className="h-12 rounded-lg bg-accent px-6 font-semibold text-accent-foreground hover:bg-accent/85"
+                  disabled={!splitValid}
+                  className="h-12 rounded-lg bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                 >
-                  학습 시작
+                  {splitValid ? "학습 시작" : "분할 비율을 확인해 주세요"}
                 </button>
               )}
             </div>
@@ -429,8 +500,9 @@ export function Training() {
               <KeyValues
                 items={[
                   { label: "방식", value: "Fine-tuning" },
-                  { label: "Epoch", value: mode === "quick" ? "10" : "20" },
-                  { label: "학습/검증 분할", value: "80 / 20" },
+                  { label: "학습 방식", value: mode === "quick" ? "빠른 학습" : "정밀 학습" },
+                  { label: "Epoch", value: String(mode === "quick" ? 10 : epoch) },
+                  { label: "Train / Val / Test", value: splitRatio.map((value) => `${value}%`).join(" / ") },
                   { label: "학습률", value: "Auto" },
                 ]}
               />
@@ -440,7 +512,7 @@ export function Training() {
         </section>
       ) : null}
 
-      {step === "result" ? <ResultStep model={model} fileName={file?.name ?? "line2_exterior_1124.zip"} headingRef={headingRef} onRestart={restart} /> : null}
+      {step === "result" ? <ResultStep model={model} fileName={file?.name ?? "line2_exterior_1124.zip"} mode={mode} epoch={mode === "quick" ? 10 : epoch} splitRatio={splitRatio} headingRef={headingRef} onRestart={restart} /> : null}
     </div>
   )
 }
@@ -560,11 +632,17 @@ function DataStep({
 function ResultStep({
   model,
   fileName,
+  mode,
+  epoch,
+  splitRatio,
   onRestart,
   headingRef,
 }: {
   model: Model
   fileName: string
+  mode: "quick" | "precise"
+  epoch: number
+  splitRatio: SplitRatio
   onRestart: () => void
   headingRef: React.RefObject<HTMLHeadingElement | null>
 }) {
@@ -583,6 +661,8 @@ function ResultStep({
           <p className="text-lg leading-relaxed text-pretty">
             {fileName}로 추가 학습했어요. 따로 떼어 둔 내 데이터로 시험해 보니 기존 버전보다 조금 더 잘 맞혔어요.
           </p>
+          <p className="text-sm font-medium text-primary">{mode === "quick" ? "빠른 학습" : "정밀 학습"} · {epoch} Epoch</p>
+          <p className="text-sm text-muted-foreground">데이터 분할: Train {splitRatio[0]}% · Val {splitRatio[1]}% · Test {splitRatio[2]}%</p>
           <div className="mt-2 grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1 rounded-xl bg-muted/60 p-5">
               <span className="text-sm text-muted-foreground">기존 {model.version}</span>
@@ -617,10 +697,10 @@ function ResultStep({
         </div>
       </div>
       <NextAction
-        title="새 버전으로 직접 사진을 넣어 볼까요?"
-        description="추론 화면에서 결과를 눈으로 확인할 수 있어요."
-        primary={{ href: `/models/${model.id}/deploy`, label: "새 버전으로 추론 해보기" }}
-        secondary={{ href: `/models/${model.id}`, label: "AI 소개 보기" }}
+        title="내 학습 기록을 확인해 보세요"
+        description="이번 데모 학습의 모델과 설정을 마이페이지에서 다시 볼 수 있어요."
+        primary={{ href: "/my", label: "마이페이지에서 보기" }}
+        secondary={{ href: `/models/${model.id}`, label: "기본 모델 보기" }}
       />
       <TechDetails title="세부 성능 지표 (기술 정보)" hint="Precision, Recall, F1 등 · 예시 값">
         <table className="w-full text-left text-[15px]">

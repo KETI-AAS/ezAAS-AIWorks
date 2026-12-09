@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 
+import { TrainingUsageCount } from "@/components/works/training-usage-count"
 import { assetPairs, datasets, getDataset, getModel, getModelsByDataset, models, type TaskType } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { TASK_KO, useCaseOf } from "@/lib/works/plain"
@@ -12,8 +13,8 @@ import { TASK_KO, useCaseOf } from "@/lib/works/plain"
 type Mode = "models" | "datasets" | "pairs"
 
 const MODES: { id: Mode; label: string; href: string; hint: string }[] = [
+  { id: "pairs", label: "AI Asset Pair", href: "/pairs", hint: "어떤 데이터로 배운 AI인지" },
   { id: "models", label: "AI 모델", href: "/models", hint: "문제를 풀어 주는 AI" },
-  { id: "pairs", label: "모델 + 데이터 짝", href: "/pairs", hint: "어떤 데이터로 배운 AI인지" },
   { id: "datasets", label: "학습 데이터", href: "/datasets", hint: "AI가 배운 자료" },
 ]
 
@@ -300,12 +301,17 @@ function ModelRow({ id }: { id: string }) {
             <span className="font-medium">{uc.outputKind}</span>
           </p>
         </div>
-        <Link
-          href={`/models/${m.id}/deploy`}
-          className="col-span-2 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 md:col-span-1"
-        >
-          추론해보기 <ArrowRight aria-hidden className="size-4" />
-        </Link>
+        <div className="col-span-2 flex flex-col items-stretch gap-3 md:col-span-1 md:items-end">
+          <TrainingUsageCount modelId={m.id} />
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/models/${m.id}`} className="inline-flex flex-1 items-center justify-center rounded-lg border border-border bg-card px-4 py-2.5 text-[15px] font-semibold hover:border-primary/40 hover:text-primary md:flex-none">
+              자세히 보기
+            </Link>
+            <Link href={`/models/${m.id}/deploy`} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 md:flex-none">
+              추론해보기 <ArrowRight aria-hidden className="size-4" />
+            </Link>
+          </div>
+        </div>
       </div>
       <details className="group border-t border-border">
         <summary className="flex cursor-pointer list-none items-center gap-1 px-4 py-2 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
@@ -377,11 +383,11 @@ function PairRow({ id }: { id: string }) {
         </div>
       </div>
       <ArrowRight aria-hidden className="size-5 text-muted-foreground max-md:rotate-90" />
-      <div className="flex items-center gap-4">
-        <Image src={p.model.image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 rounded-lg object-cover" />
+      <div className="flex items-center gap-4 rounded-xl border border-primary/15 bg-primary/[0.04] px-3 py-2">
+        <Image src={p.model.image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 rounded-lg object-cover ring-1 ring-primary/20" />
         <div className="flex min-w-0 flex-col">
-          <span className="text-sm text-muted-foreground">이 일을 해요</span>
-          <span className="font-semibold">{p.model.name}</span>
+          <span className="text-sm font-medium text-primary">AI 모델 · 이 일을 해요</span>
+          <span className="font-bold text-foreground">{p.model.name}</span>
         </div>
       </div>
       <span className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary group-hover:underline">

@@ -12,11 +12,28 @@ const STATUS_TONE: Record<Dataset["validation"]["registryStatus"], Tone> = {
   "검증 실패": "danger",
 }
 
+function DetailCard({ title, items }: { title: string; items: { label: string; value: string }[] }) {
+  return (
+    <section className="rounded-xl border border-border bg-card p-5 md:p-6">
+      <h3 className="mb-5 text-lg font-bold text-foreground">{title}</h3>
+      <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+        {items.map((item) => (
+          <div key={item.label} className="border-l-2 border-primary/35 pl-3">
+            <dt className="text-xs font-medium text-muted-foreground">{item.label}</dt>
+            <dd className="mt-1 text-base font-semibold leading-snug text-foreground">{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
 export function DatasetDetailView({ dataset }: { dataset: Dataset }) {
   const users = getModelsByDataset(dataset.id)
   const classes = dataset.distribution.filter((c) => c.value > 0)
   const max = Math.max(...classes.map((c) => c.value), 1)
   const firstModel = users[0]
+  const size = dataset.sizeInformation
 
   return (
     <div className="flex flex-col">
@@ -49,6 +66,64 @@ export function DatasetDetailView({ dataset }: { dataset: Dataset }) {
       </section>
 
       <div className="mx-auto grid w-full max-w-[1400px] gap-12 px-4 py-12 md:px-8 lg:grid-cols-[1.2fr_1fr]">
+        <section className="lg:col-span-2">
+          <h2 className="mb-5 text-2xl font-bold tracking-tight">데이터셋 한눈에 보기</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { label: "전체 샘플", value: `${dataset.totalSamples}건` },
+              { label: "적용 Task", value: dataset.task },
+              { label: "라벨 수", value: `${classes.length}가지` },
+              { label: "파일 형식", value: dataset.storage.fileType },
+            ].map((item) => (
+              <div key={item.label} className="rounded-xl border border-border bg-card p-5">
+                <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                <p className="mt-2 text-xl font-bold text-foreground">{item.value}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <DetailCard title="구성 및 라벨" items={[
+                { label: "데이터 종류", value: dataset.dataType },
+                { label: "라벨 여부", value: dataset.labeled ? "라벨 있음" : "라벨 없음" },
+                { label: "라벨 유형", value: dataset.labelType },
+                { label: "대상 라벨", value: classes.map((item) => item.label).join(", ") || "미기재" },
+              ]} />
+            <section className="rounded-xl border border-border bg-card p-5 md:p-6">
+              <h3 className="mb-5 text-lg font-bold text-foreground">학습 데이터 분할</h3>
+              <div className="flex flex-col items-center gap-6 sm:flex-row">
+                <div
+                  role="img"
+                  aria-label={`학습 ${dataset.splitRatio[0]}%, 검증 ${dataset.splitRatio[1]}%, 평가 ${dataset.splitRatio[2]}%`}
+                  className="relative size-36 shrink-0 rounded-full"
+                  style={{ background: `conic-gradient(var(--chart-1) 0% ${dataset.splitRatio[0]}%, var(--chart-2) ${dataset.splitRatio[0]}% ${dataset.splitRatio[0] + dataset.splitRatio[1]}%, var(--chart-3) ${dataset.splitRatio[0] + dataset.splitRatio[1]}% 100%)` }}
+                >
+                  <div className="absolute inset-7 flex flex-col items-center justify-center rounded-full bg-card text-center">
+                    <span className="text-xs text-muted-foreground">전체</span>
+                    <span className="text-sm font-bold text-foreground">{size?.completeSize || dataset.totalSamples}</span>
+                  </div>
+                </div>
+                <dl className="grid w-full gap-3">
+                  {[
+                    { label: "학습", ratio: dataset.splitRatio[0], value: size?.trainSize, color: "bg-chart-1" },
+                    { label: "검증", ratio: dataset.splitRatio[1], value: size?.valSize, color: "bg-chart-2" },
+                    { label: "평가", ratio: dataset.splitRatio[2], value: size?.testSize, color: "bg-chart-3" },
+                  ].map((part) => (
+                    <div key={part.label} className="flex items-center justify-between gap-3 border-b border-border pb-2 last:border-0">
+                      <dt className="flex items-center gap-2 text-sm text-muted-foreground"><span className={`size-2.5 rounded-full ${part.color}`} />{part.label} {part.ratio}%</dt>
+                      <dd className="font-semibold tabular-nums text-foreground">{part.value || "미기재"}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+              <p className="mt-5 border-t border-border pt-4 text-sm text-muted-foreground">
+                합성 데이터 <strong className="font-semibold text-foreground">{dataset.synthetic ? "포함" : "미포함"}</strong>
+                <span className="mx-2">·</span>
+                수집 방법 <strong className="font-semibold text-foreground">{dataset.traceability.dataCollector}</strong>
+              </p>
+            </section>
+          </div>
+        </section>
+
         <section className="flex flex-col gap-5">
           <h2 className="text-2xl font-bold tracking-tight">무엇이 담겨 있나요?</h2>
           <ul className="flex flex-col gap-3">
@@ -111,6 +186,8 @@ export function DatasetDetailView({ dataset }: { dataset: Dataset }) {
                 { label: "저장 위치", value: dataset.storage.uri },
                 { label: "담당", value: `${dataset.traceability.department} · ${dataset.traceability.contactPerson}` },
                 { label: "수집 환경", value: dataset.traceability.environmentConditions },
+                { label: "수집 조건·비고", value: dataset.traceability.additionalInfo },
+                { label: "합성 데이터", value: dataset.synthetic ? "포함" : "미포함" },
                 { label: "전처리", value: dataset.preprocessing.join(", ") },
               ]}
             />

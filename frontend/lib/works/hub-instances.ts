@@ -36,7 +36,7 @@ export interface HubInstance {
   imported: { author: string; version: string; framework?: string; datasetFileType?: string; hubTask?: string }
   meta: { label: string; value: string }[]
   /** Which validation check fails when the demo outcome is "fail". */
-  failure: { group: Group; check: string; title: string; detail: string }
+  failure: { group: Group; check: string; title: string; detail: string; mismatches?: { group: Group; field: string; aasValue: string; fileValue: string }[] }
   sample: { model?: Partial<ModelForm>; dataset?: Partial<DatasetForm>; files: Partial<Record<Group, AttachedFile>> }
   prototype?: boolean
 }
@@ -48,6 +48,8 @@ export interface AssetState {
   model: ModelForm
   dataset: DatasetForm
   files: Partial<Record<Group, AttachedFile>>
+  dataCategory?: string
+  corrections?: Record<string, string>
 }
 
 export const HUB_INSTANCES: HubInstance[] = [
@@ -63,13 +65,19 @@ export const HUB_INSTANCES: HubInstance[] = [
     meta: [
       { label: "구성", value: "AI ModelNameplate + AI Dataset Submodel" },
       { label: "입력", value: "224×224 RGB 이미지" },
+      { label: "AI ModelNameplate.dimensionN", value: "10" },
+      { label: "AI Dataset.className", value: "normal, defect" },
       { label: "라벨", value: "양품·불량 2종" },
     ],
     failure: {
       group: "dataset",
-      check: "라벨·카테고리 일치",
-      title: "데이터 라벨이 모델 출력 클래스와 달라요",
-      detail: "모델은 2개 클래스(양품·불량)를 내지만 데이터에는 3개 라벨(양품·불량·보류)이 있습니다. 라벨을 맞춘 파일로 데이터셋만 다시 올려 주세요. 모델 검증은 통과했어요.",
+      check: "AAS 값 비교",
+      title: "메타데이터 정보를 확인해 주세요",
+      detail: "실제 파일에서 확인한 값에 맞게 등록 정보를 수정해 주세요.",
+      mismatches: [
+        { group: "model", field: "dimensionN", aasValue: "10", fileValue: "12" },
+        { group: "dataset", field: "className", aasValue: "normal, defect", fileValue: "normal, fail" },
+      ],
     },
     sample: {
       model: { title: "용접 비드 불량 분류 v1", task: "Classification", summary: "용접 직후 비드 사진을 양품·불량으로 분류합니다.", keywords: ["검사", "불량"], dependencyReference: "registry://models/effnet-weld-code:v1" },
@@ -205,7 +213,7 @@ function filled(inst: HubInstance, extra: Partial<AssetState>): AssetState {
 const byId = (id: string) => HUB_INSTANCES.find((i) => i.id === id)!
 
 export const INITIAL_STATES: Record<string, AssetState> = {
-  "weld-qc-bundle": blank(),
+  "weld-qc-bundle": { ...blank(), outcome: "fail" },
   "surface-seg": blank(),
   "car-exterior-ds": { ...blank(), outcome: "fail" },
   // Partially filled: file is up but the structure/code reference is still missing.
@@ -236,12 +244,12 @@ export function readiness(inst: HubInstance, s: AssetState) {
 
 export function checksOf(inst: HubInstance, s: AssetState): { group: Group; name: string }[] {
   return groupsOf(inst).flatMap((g): { group: Group; name: string }[] => {
-    if (g === "dataset") return ["파일 열기", "파일 구성", "라벨·카테고리 일치", "데이터 구조"].map((name) => ({ group: g, name }))
+    if (g === "dataset") return ["압축파일 정적 검사", "데이터 파싱", "AAS 값 비교"].map((name) => ({ group: g, name }))
     const opt = assetOption(s.model.assetType)
     const names =
       opt.source === "reference"
-        ? ["참조 주소 확인", "연결 테스트", "입력·출력 형식"]
-        : ["파일 형식", "모델 불러오기", ...(opt.dependencyLabel ? ["구조·코드 참조 연결"] : []), "입력·출력 형식", "샘플 추론"]
+        ? ["참조 주소 확인", "연결 테스트", "AAS 값 비교"]
+        : ["파일 정적 검사", "모델 로드 검사", ...(opt.dependencyLabel ? ["구조·코드 참조 연결"] : []), "AAS 값 비교"]
     return names.map((name) => ({ group: g, name }))
   })
 }
@@ -274,5 +282,6 @@ export const BACKEND_GAP = [
   "등록 요청 예시: POST /registrations { instanceId, model?: { title, assetType, task, visibility, summary, keywords[], artifactReference?, dependencyReference? }, dataset?: { title, detailType, task, visibility, summary, keywords[] } } + 파일 multipart(model, dataset)",
   "모델 + 데이터셋 instance는 하나의 등록 ID로 두 그룹을 함께 받아, 둘 다 성공해야 '등록 완료'가 되어야 해요.",
   "검증 결과를 그룹별(model / dataset)로 반환하고, 모델 출력 클래스와 데이터 라벨이 맞는지 확인하는 검사가 필요해요.",
-  "데이터 카테고리는 AAS Metadata.Filetype에서 계산해요. 서버가 같은 규칙으로 계산해 응답에 포함하면 화면 계산을 없앨 수 있어요.",
+  "등록 후 실제 첨부 파일의 정적 검사와 모델 로드 검사를 수행하고, 파싱된 값과 AAS 추출값의 차이를 { field, aasValue, fileValue } 형태로 반환해야 해요.",
+  "불일치 항목을 실제 파일값으로 수정하려면 AAS 갱신 API와 재검사 결과가 필요해요. 현재 수정·재검사는 화면에서만 시연합니다.",
 ]
