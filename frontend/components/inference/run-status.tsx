@@ -6,7 +6,8 @@ import { useEffect, useState } from "react"
 import type { Serving } from "@/hooks/use-model-serving"
 import { servingFailureMessage } from "@/lib/de/messages"
 import { elapsedSeconds } from "@/lib/inference/run-machine"
-import { prepareView, type PrepareWait } from "@/lib/inference/prepare-text"
+import { expectedTotalSeconds, prepareView, type PrepareWait } from "@/lib/inference/prepare-text"
+import { hasWakeStory, stepText, tookSeconds, type WakeStep } from "@/lib/inference/wake-steps"
 import { servingOffText } from "@/lib/inference/workbench-text"
 
 const BY_STATE: Record<string, string> = {
@@ -107,17 +108,60 @@ export function PreparingNotice({
   uploading?: boolean
 }) {
   const seconds = useElapsedSeconds(startedAt)
-  const view = prepareView(wait, seconds, uploading)
+  // 처음 값 하나로 고정한다. 뒤에 오는 Retry-After 는 남은 시간이다.
+  const [total, setTotal] = useState<number | null>(null)
+  useEffect(() => {
+    if (startedAt === null) return
+    setTotal((prev) => prev ?? expectedTotalSeconds(wait, (Date.now() - startedAt) / 1000))
+  }, [wait, startedAt])
+  const view = prepareView(wait, seconds, uploading, total)
   return (
     <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-4" data-testid="preparing" role="status">
       <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{view.title}</p>
         {view.body ? <p className="mt-0.5 text-sm text-muted-foreground">{view.body}</p> : null}
         {view.elapsed ? <p className="mt-1 text-xs text-muted-foreground">{view.elapsed}</p> : null}
         {view.slow ? <p className="mt-1 text-xs text-muted-foreground">{view.slow}</p> : null}
+        {wait?.code === "inference.model_waking" && total !== null ? <ExpectedBar seconds={seconds} total={total} /> : null}
       </div>
     </div>
+  )
+}
+
+// 예상 시간 대비 지난 시간. 진행률이 아니라 시간 비교라고 글로 함께 적는다.
+export function ExpectedBar({ seconds, total }: { seconds: number; total: number }) {
+  const over = seconds > total
+  const percent = Math.min(100, Math.round((seconds / total) * 100))
+  return (
+    <div className="mt-2" data-testid="wake-bar" data-over={over ? "yes" : "no"}>
+      <div className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-muted" role="meter" aria-label="예상 시간 대비 지난 시간" aria-valuemin={0} aria-valuemax={total} aria-valuenow={Math.min(seconds, total)}>
+        <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">{over ? `예상 ${total}초를 넘겼습니다` : `예상 ${total}초 중 ${seconds}초`}</p>
+    </div>
+  )
+}
+
+// 켜는 단계 기록. 기본은 펼침이고, 켜는 중 · 실패가 있었을 때만 보인다.
+export function WakeSteps({ steps, now }: { steps: readonly WakeStep[]; now?: number }) {
+  if (!hasWakeStory(steps)) return null
+  return (
+    <details className="rounded-md border border-border bg-card px-3 py-2" data-testid="wake-steps" open>
+      <summary className="cursor-pointer text-sm font-medium">모델 켜기 기록</summary>
+      <ol className="mt-2 flex flex-col gap-1">
+        {steps.map((step, i) => (
+          <li
+            key={`${i}-${step.state}-${step.at}`}
+            className={"text-xs " + (step.state === "failed" ? "font-medium text-destructive" : "text-muted-foreground")}
+            data-testid="wake-step"
+            data-state={step.state}
+          >
+            {stepText(step, tookSeconds(steps, i), undefined, now)}
+          </li>
+        ))}
+      </ol>
+    </details>
   )
 }
 

@@ -21,18 +21,24 @@ const SLEEPING = "inference.model_sleeping"
 
 const expected = (s: number | undefined) => (typeof s === "number" && Number.isFinite(s) && s > 0 ? Math.round(s) : null)
 
-function wakingBody(wait: PrepareWait, seconds: number): string {
-  const n = expected(wait.retryAfterSeconds)
+// 처음 받은 「켜는 중」 알림에서 전체 예상 초를 셈한다. 엔진의 Retry-After 는 남은 시간이라 다시 보낼 때마다 줄어든다.
+export function expectedTotalSeconds(wait: PrepareWait | null, elapsedSeconds: number): number | null {
+  const left = wait?.code === WAKING ? expected(wait.retryAfterSeconds) : null
+  return left === null ? null : left + Math.max(0, Math.floor(elapsedSeconds))
+}
+
+function wakingBody(wait: PrepareWait, seconds: number, total: number | null): string {
+  const n = total ?? expected(wait.retryAfterSeconds)
   return `모델을 켜는 중입니다. ${n !== null ? `엔진 예상 약 ${n}초 · ` : ""}지난 시간 ${seconds}초. 켜지면 저절로 다시 보냅니다.`
 }
 
-export function prepareView(wait: PrepareWait | null, seconds: number, uploading = false): PrepareView {
+export function prepareView(wait: PrepareWait | null, seconds: number, uploading = false, expectedTotal: number | null = null): PrepareView {
   const elapsed = `경과 ${seconds}초`
   if (uploading) return { title: "파일을 올리는 중입니다", body: null, elapsed, slow: null }
   if (!wait) return { title: "보내는 중입니다", body: null, elapsed, slow: null }
   const warming = wait.code.startsWith("inference.model_")
   const slow = warming && seconds >= SLOW_AFTER_SECONDS ? SLOW_NOTE : null
-  if (wait.code === WAKING) return { title: "모델이 준비 중입니다", body: wakingBody(wait, seconds), elapsed: null, slow }
+  if (wait.code === WAKING) return { title: "모델이 준비 중입니다", body: wakingBody(wait, seconds, expectedTotal), elapsed: null, slow }
   if (wait.code === SLEEPING) {
     return { title: "모델이 준비 중입니다", body: `모델을 끄는 중이라 끝난 뒤 다시 켭니다. 지난 시간 ${seconds}초.`, elapsed: null, slow }
   }

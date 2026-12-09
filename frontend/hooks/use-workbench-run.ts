@@ -13,7 +13,7 @@ import { servingTitle } from "@/lib/jobs/serving-watch"
 // 값 길(보내기 · 기다리기)은 useInferenceRun 이 쥔다 — 여기서는 엮기만 한다.
 export function useWorkbenchRun(model: { id: string; name: string }, binding: Binding | null) {
   const versionId = binding?.versionId ?? null
-  const { serving, loadError, refresh, sleep } = useModelServing(versionId)
+  const { serving, loadError, wakeSteps, refresh, sleep } = useModelServing(versionId)
   const { trackInferenceJob, watchServing, smallRuns, trackRequest } = useBackgroundJobs()
   const limits = useInputLimits(versionId)
   // 이 화면을 떠났다 돌아와 이어받은 작은 추론의 입력 줄(결과 옆에 보인다). 이 화면에서 누른 것은 onRun 이 채운다.
@@ -37,5 +37,5 @@ export function useWorkbenchRun(model: { id: string; name: string }, binding: Bi
     if (run.phase !== "idle") void refresh()
   }, [run.phase, jobStatus, refresh])
 
-  return { serving, loadError, sleep, limits, run, adopted, clearAdopted: () => setAdopted(null) }
+  return { serving, loadError, wakeSteps, sleep, limits, run, adopted, clearAdopted: () => setAdopted(null) }
 }
