@@ -131,10 +131,13 @@ def _spec(conn: psycopg.Connection, version_id: int, conflicts, *, state="risk",
         " VALUES (%s,'tabular',%s,%s,%s)", (version_id, state, Jsonb(conflicts), provenance))
 
 
-def _locked(db_url, conn, actor_id, conflicts=LOCKED, **spec):
+def _locked(db_url, conn, actor_id, conflicts=LOCKED, *, profile=True, **spec):
+    """엔진이 실제로 남기는 꼴: 검사 성공 · 서빙 명세 · 성능 값 한 줄(model_profile — 3400 실물에서 잠긴 판에도 있었다)."""
     old = _register(db_url, actor_id)
     _prep(conn, old.ai_model_version_id, actor_id, "succeeded")
     _spec(conn, old.ai_model_version_id, conflicts, **spec)
+    if profile:
+        conn.execute("INSERT INTO model_profile (ai_model_version_id, online_fixed_ms) VALUES (%s, 1.5)", (old.ai_model_version_id,))
     return old
 
 
@@ -159,7 +162,7 @@ def test_다른_모델로_잠긴_판은_다시_등록이_대신하고_같은_흔
         " JOIN model_version v ON v.ai_model_id = m.ai_model_id WHERE v.ai_model_version_id=%s",
         (old.ai_model_version_id,)).fetchone()
     assert (deleted, by) == (True, str(new.ai_model_version_id))
-    for table in ("prep_job", "serving_spec", "model_serving"):  # 옛 행은 지우지 않는다
+    for table in ("prep_job", "serving_spec", "model_serving", "model_profile"):  # 옛 행은 지우지 않는다
         assert conn.execute(f"SELECT count(*) FROM {table} WHERE ai_model_version_id=%s",
                             (old.ai_model_version_id,)).fetchone()[0] == 1
     audit = conn.execute("SELECT target_id, detail ->> 'superseded_by' FROM audit_log WHERE action='model.supersede'"
@@ -204,8 +207,14 @@ def test_사람이_출력_이름을_고쳐_저장한_판은_잠김이_아니라_
     _refuse(db_url, actor_id, old, conn)
 
 
-def test_성능_값이_붙은_잠긴_판은_409(db_url, conn, actor_id):
-    old = _locked(db_url, conn, actor_id)
+def test_성능_값이_없는_잠긴_판도_대신한다(db_url, conn, actor_id):  # 보조 사례 — 기본 사례(_locked)는 엔진이 쓴 성능 값 한 줄이 있다
+    old = _locked(db_url, conn, actor_id, profile=False)
+    assert _register(db_url, actor_id, bundle_char="c").superseded_version_id == old.ai_model_version_id
+
+
+def test_성능_값이_붙은_검사_실패_판은_지금처럼_409(db_url, conn, actor_id):  # 0262 갈래는 그대로
+    old = _register(db_url, actor_id)
+    _prep(conn, old.ai_model_version_id, actor_id, "failed")
     conn.execute("INSERT INTO model_profile (ai_model_version_id, online_fixed_ms) VALUES (%s, 1.5)", (old.ai_model_version_id,))
     _refuse(db_url, actor_id, old, conn)
 

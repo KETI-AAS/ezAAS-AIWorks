@@ -344,10 +344,11 @@ def test_다른_모델로_잠겨_대신된_흔적은_새_짝을_지울_때_엔�
                  (v, spec, Jsonb({"output_names": {"declared": ["a"], "answer_keys": ["b"]}})))
     conn.execute("INSERT INTO serving_feature (ai_model_version_id, order_index, name, dtype, source) VALUES (%s,0,'x','float','aas')", (v,))
     conn.execute("INSERT INTO model_serving (ai_model_version_id) VALUES (%s)", (v,))
+    conn.execute("INSERT INTO model_profile (ai_model_version_id, online_fixed_ms) VALUES (%s, 1.5)", (v,))  # 엔진이 검사 뒤 쓰는 성능 값(3400 실물)
     new = _register(db_url, admin, 1, aas="urn:test:aas:x", supersede=True, bundle_char="c")
     assert new.superseded_version_id == v
     preview = d.delete_plan(db_url, new.ai_model_version_id, admin)
     assert preview["counts"]["model_version"] == 2 and preview["counts"]["serving_spec"] == 1
     _delete(db_url, new.ai_model_version_id, admin, tmp_path)
-    for table in ("model_version", "prep_job", "model_file_spec", "serving_spec", "serving_feature", "model_serving", "aas_instance"):
+    for table in ("model_version", "prep_job", "model_file_spec", "serving_spec", "serving_feature", "model_serving", "model_profile", "aas_instance"):
         assert _one(conn, f"SELECT count(*) FROM {table}") == 0, table

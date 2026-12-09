@@ -17,7 +17,7 @@ FOR UPDATE OF ai
 """
 
 # 대신해도 되는 모델의 판 하나는 두 갈래다. 둘 다 같은 「기록 없음」 조건(_NO_RECORDS)을 지킨다:
-# 학습 · 추론 · 추론 결과 · 성능 값(model_profile) 0. 판은 모델에 하나뿐.
+# 학습 · 추론 · 추론 결과 0. 판은 모델에 하나뿐.
 _ONE_VERSION = """
 SELECT mv.ai_model_version_id
 FROM model_version mv
@@ -32,9 +32,8 @@ _NO_RECORDS = """
   AND NOT EXISTS (SELECT 1 FROM train_run t WHERE t.base_ai_model_version_id = mv.ai_model_version_id
                   OR t.aas_composition_id IN (SELECT c.aas_composition_id FROM aas_composition c WHERE c.ai_model_id = %(model)s))
   AND NOT EXISTS (SELECT 1 FROM train_result t WHERE t.produced_model_version_id = mv.ai_model_version_id)
-  AND NOT EXISTS (SELECT 1 FROM model_profile p WHERE p.ai_model_version_id = mv.ai_model_version_id)
 """
-# 갈래 1(0262) — 업로드 검사 실패: 마지막 검사 실패 · 성공 한 번도 없음 · 서빙 기록 0 · 추론 가능 판정(blocked 밖) 없음.
+# 갈래 1(0262) — 업로드 검사 실패: 마지막 검사 실패 · 성공 한 번도 없음 · 서빙 · 성능 값(model_profile) 기록 0 · 추론 가능 판정(blocked 밖) 없음.
 # 확인 필요(prep.needs_review)도 잡은 failed 로 남는다 — 관리자가 거절했을 때만 대신하고, 결정 전 · 승인은 409(엔진 0165 gate_issues.review).
 # 등록이 스스로 만드는 행(prep_job · 그 사건 · agent_task · job_output_line · dataset_build · serving_spec 류)은 기록으로 치지 않는다.
 _REPLACEABLE = _ONE_VERSION + """
@@ -47,10 +46,12 @@ _REPLACEABLE = _ONE_VERSION + """
                   AND s.readiness_state <> 'blocked')
   AND NOT EXISTS (SELECT 1 FROM prep_job p WHERE p.ai_model_version_id = mv.ai_model_version_id AND p.status = 'succeeded')
   AND NOT EXISTS (SELECT 1 FROM model_serving s WHERE s.ai_model_version_id = mv.ai_model_version_id)
+  AND NOT EXISTS (SELECT 1 FROM model_profile p WHERE p.ai_model_version_id = mv.ai_model_version_id)
 """ + _NO_RECORDS
 
 # 갈래 2(0277) — 검사는 성공했지만 엔진 판정(real)이 「다른 모델」 로 잠근 판: 마지막 검사 성공(대기 · 도는 중 아님) · 판정 ready 아님.
 # 잠겼는지는 other_model_lock.locked_by_other_model 이 source_conflict 로 가른다(화면과 같은 규칙). 서빙 행은 꺼진 것(off · failed)만 허용한다.
+# 성능 값(model_profile)은 막지 않는다: 엔진이 검사 성공 뒤 잠긴 판에도 스스로 쓰는 행이다(0277 3400 실물에서 확인 — 처음 판은 이 조건 때문에 409).
 _LOCKED_CANDIDATE = """
 SELECT mv.ai_model_version_id, s.source_conflict, mv.details #> '{_registry,overrides,outputs,value}'
 FROM model_version mv JOIN serving_spec s ON s.ai_model_version_id = mv.ai_model_version_id
