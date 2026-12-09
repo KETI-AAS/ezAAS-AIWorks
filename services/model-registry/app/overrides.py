@@ -9,17 +9,18 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .errors import RegistrationError
-from .inference_fields import AI_FRAMEWORKS, DIMENSION_NAME_MAX_CHARS, MODALITIES, _class_values, _dimensions, _name
+from .inference_fields import DIMENSION_NAME_MAX_CHARS, MODALITIES, _class_values, _dimensions, _name
 
 log = logging.getLogger("model-registry")
 
-# 화면 칸 → 그 칸을 고칠 수 있게 하는 엔진 어긋남 키(앞에 있는 키가 이긴다). 파일 쪽 중 도구(ai_framework)는 0197 부터 고칠 수 있고, 나머지(file_extension · python_version · input_order)는 없다.
+# 화면 칸 → 그 칸을 고칠 수 있게 하는 엔진 어긋남 키(앞에 있는 키가 이긴다). 파일 쪽(file_extension · ai_framework · python_version · input_order)은 없다.
+# 도구(ai_framework)는 0197 ~ 0273 동안 고칠 칸이었으나 0274 부터 엔진이 모델 파일 값으로 서빙하고 AAS 어긋남은 알림으로만 남긴다 — 고칠 칸이 아니다.
+# 그 동안 저장된 overrides.ai_framework 는 지우지 않는다(엔진 · catalog_view 가 그대로 읽는다).
 FIELD_CONFLICTS: dict[str, tuple[str, ...]] = {
     "modality": ("modality",),
     "outputs": ("output_dimensions", "output_names"),
     "output_target": ("output_target",),
     "class_labels": ("output_labels", "class_labels"),
-    "ai_framework": ("ai_framework",),
 }
 MEANING_MAX_CHARS = 200
 SIZE_MAX = 1_000_000
@@ -74,11 +75,6 @@ def check_value(field: str, value: object) -> Any:
     if field == "modality":
         if value not in MODALITIES:
             raise _bad("modality 칸의 값이 올바르지 않다")
-        return value
-    if field == "ai_framework":
-        # 엔진 낱말 여덟 중 하나, 글자 그대로(별칭 · 버전 · 앞뒤 공백 · 대소문자 다름은 모두 거절). 문자열이 아니면(None · 숫자) 거절
-        if not isinstance(value, str) or value not in AI_FRAMEWORKS:
-            raise _bad("ai_framework 칸의 값이 올바르지 않다")
         return value
     if field == "outputs":
         return _outputs(value)
