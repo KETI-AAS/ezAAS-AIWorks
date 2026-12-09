@@ -92,6 +92,7 @@ def get_deps() -> Deps:
             catalog_models=lambda limit, q=None: db_catalog.list_models(s.db_url, limit, q),
             catalog_counts=lambda: db_catalog.count_rows(s.db_url),
             catalog_model=lambda version_id: db_catalog.get_model(s.db_url, version_id),
+            catalog_superseded=lambda version_id: db_catalog.get_superseded_by(s.db_url, version_id),
             catalog_datasets=lambda limit, q=None: db_catalog.list_datasets(s.db_url, limit, q),
             catalog_dataset=lambda dataset_id: db_catalog.get_dataset(s.db_url, dataset_id),
             catalog_pairs=lambda limit: db_catalog.list_pairs(s.db_url, limit),
@@ -595,6 +596,16 @@ async def get_catalog_model(version_id: str, request: Request):
     if raw is None:
         raise RegistrationError(404, "registration.not_found", "모델이 없다")
     return catalog_view.model_body(raw, get_settings().aasx_max_bytes)
+
+
+@app.get("/catalog/models/{version_id}/superseded")
+async def get_catalog_model_superseded(version_id: str, request: Request):
+    """대신된 판 번호 → 지금 살아 있는 새 판 번호(0289). 안내할 것이 없으면(살아 있는 판 · 관리자가 지운 판 · 없는 번호) 404. 읽기만."""
+    _actor(request)
+    new_id = await run_in_threadpool(get_deps().catalog_superseded, _catalog_id(version_id, "모델 판"))
+    if new_id is None:
+        raise RegistrationError(404, "registration.not_found", "대신된 판이 아니다")
+    return {"superseded_by": new_id}
 
 
 @app.get("/catalog/datasets")

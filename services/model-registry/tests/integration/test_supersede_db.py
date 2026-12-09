@@ -4,6 +4,7 @@ import psycopg
 import pytest
 from psycopg.types.json import Jsonb
 
+from app import db_admin_delete, db_catalog
 from app.db import register_rows
 from app.db_read import find_by_aas, get_registration, list_registrations
 from app.db_supersede import tombstone_label
@@ -261,3 +262,59 @@ def test_대신하기를_켜지_않은_길은_잠긴_판도_409(db_url, conn, ac
         _register(db_url, actor_id, bundle_char="c", supersede_failed=False)
     assert err.value.status == 409
     assert _label(conn, old.aas_instance_id) == "1.0"
+
+
+# ── 대신된 판 읽기(0289) — 화면이 옛 판 주소를 열면 새 판으로 안내한다. 못 보는 것: 화면 글 · 동시 접속 ──
+def _two(db_url, conn, actor_id, old_char="a", new_char="c"):
+    """옛 판(검사 실패)을 새 등록이 대신한 한 쌍을 만든다."""
+    old = _register(db_url, actor_id, bundle_char=old_char)
+    _prep(conn, old.ai_model_version_id, actor_id, "failed")
+    new = _register(db_url, actor_id, bundle_char=new_char)
+    assert new.superseded_version_id == old.ai_model_version_id
+    return old.ai_model_version_id, new.ai_model_version_id
+
+
+def test_대신된_판은_새_판_번호를_주고_새_판_없는_번호는_안내할_것이_없다(db_url, conn, actor_id):
+    old, new = _two(db_url, conn, actor_id)
+    assert db_catalog.get_superseded_by(db_url, old) == new
+    assert db_catalog.get_superseded_by(db_url, new) is None  # 살아 있는 판
+    assert db_catalog.get_superseded_by(db_url, new + 1000) is None  # 없는 번호
+
+
+def test_새_판이_또_대신되면_끝까지_따라가고_걸음_상한을_넘으면_안내하지_않는다(db_url, conn, actor_id, monkeypatch):
+    a, b = _two(db_url, conn, actor_id)
+    _prep(conn, b, actor_id, "failed")
+    c = _register(db_url, actor_id, bundle_char="e").ai_model_version_id
+    assert (db_catalog.get_superseded_by(db_url, a), db_catalog.get_superseded_by(db_url, b), db_catalog.get_superseded_by(db_url, c)) == (c, c, None)
+    monkeypatch.setattr(db_catalog, "SUPERSEDED_MAX_HOPS", 1)
+    assert (db_catalog.get_superseded_by(db_url, a), db_catalog.get_superseded_by(db_url, b)) == (None, c)  # a 는 두 걸음이 필요하다
+
+
+def test_판이_이어지지_않거나_고리면_안내하지_않는다(db_url, conn, actor_id):
+    a, b = _two(db_url, conn, actor_id)
+    conn.execute("UPDATE model_version SET details = details #- '{_registry,superseded_by}' WHERE ai_model_version_id = %s", (a,))
+    assert db_catalog.get_superseded_by(db_url, a) is None  # 숨겨졌지만 새 판 번호가 없다(다른 까닭으로 숨김)
+    conn.execute("UPDATE model_version SET details = jsonb_set(details, '{_registry,superseded_by}', to_jsonb(%s::bigint)) WHERE ai_model_version_id = %s", (a, a))
+    assert db_catalog.get_superseded_by(db_url, a) is None  # 자기를 가리킴
+    conn.execute("UPDATE ai_model SET deleted_at = now() WHERE ai_model_id = (SELECT ai_model_id FROM model_version WHERE ai_model_version_id = %s)", (b,))
+    conn.execute("UPDATE model_version SET details = jsonb_set(details, '{_registry,superseded_by}', to_jsonb(%s::bigint)) WHERE ai_model_version_id = %s", (b, a))
+    conn.execute("UPDATE model_version SET details = jsonb_set(COALESCE(details, '{}'::jsonb), '{_registry}', jsonb_build_object('superseded_by', %s::bigint)) WHERE ai_model_version_id = %s", (a, b))
+    assert db_catalog.get_superseded_by(db_url, a) is None  # a → b → a
+
+
+def test_관리자가_지운_판은_행이_없어_안내하지_않는다(db_url, conn, actor_id, tmp_path):
+    old, new = _two(db_url, conn, actor_id)
+    conn.execute("UPDATE app_user SET role = 'Admin' WHERE app_user_id = %s", (actor_id,))
+    try:
+        plan = db_admin_delete.delete_plan(db_url, new, actor_id)
+        db_admin_delete.delete_pair(db_url, new, plan["fingerprint"], actor_id, str(tmp_path))
+    finally:
+        conn.execute("UPDATE app_user SET role = 'User' WHERE app_user_id = %s", (actor_id,))
+    assert db_catalog.get_superseded_by(db_url, new) is None
+    assert db_catalog.get_superseded_by(db_url, old) is None  # 새 판이 지워졌다 — 옛 주소는 그냥 없는 판이다
+
+
+def test_대신된_판은_엔진이_읽는_다른_읽기_길에_영향이_없다(db_url, conn, actor_id):
+    old, new = _two(db_url, conn, actor_id)
+    assert db_catalog.get_model(db_url, old) is None  # 기존 상세 읽기는 그대로 404 길(deleted_at IS NULL 만 본다)
+    assert db_catalog.get_model(db_url, new)["model"]["latest_version_id"] == new

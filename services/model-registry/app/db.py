@@ -20,7 +20,7 @@ AAS_VERSION_UNIQUE = "unique_hub_aas_instance_version"
 UNDECIDED_DATASET = "urn:aiworks:dataset:undecided"
 # 같은 AAS 의 같은 판을 다시 등록할 때(0283) — 끝맺음과 갈 곳. 사람은 Admin 화면에서 먼저 등록한 판을 지운 뒤 다시 등록한다(지우기는 관리자만 · 서버 화면은 관리자가 없으면 403).
 AAS_ALREADY_REGISTERED_MESSAGE = (
-    "같은 AAS 의 같은 판이 이미 등록돼 있다. 먼저 등록한 판을 Admin 화면에서 지운 뒤 다시 등록한다(지우기는 관리자만 할 수 있다)"
+    "같은 AAS 의 같은 판이 이미 등록돼 있습니다. 먼저 등록한 판을 Admin 화면에서 지운 뒤 다시 등록합니다(지우기는 관리자만 할 수 있습니다)"
 )
 JSON_COLUMNS = (
     "contact_information",

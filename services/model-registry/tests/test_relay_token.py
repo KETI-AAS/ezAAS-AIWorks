@@ -44,6 +44,7 @@ def test_열린_길은_health_하나뿐이다():
 def test_토큰_없는_요청은_열린_길_말고_모든_길이_401이다(env):
     routes = _routes()
     assert any(isinstance(r, APIRoute) for r in main.app.routes) and len(routes) > 10  # 길을 실제로 센다
+    assert ("GET", "/catalog/models/1/superseded") in routes  # 대신된 판 길(0289)도 열쇠 검사 안에 든다
     with TestClient(main.app) as c:
         for method, path in routes:
             r = c.request(method, path)

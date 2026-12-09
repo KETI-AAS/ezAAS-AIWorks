@@ -170,6 +170,12 @@ export function parsePairDetail(v: unknown): CatalogPairDetail | null {
 }
 
 /** `{items:[…]}` 응답을 줄 하나씩 거른다. 배열이 아니거나 한 줄이라도 틀리면 null. */
+/** 대신된 판 응답 {superseded_by: N} → 새 판 번호 N(양의 정수). 꼴이 다르면 null. */
+export function parseSupersededBy(v: unknown): number | null {
+  const n = int(rec(v)?.superseded_by)
+  return n !== null && Number.isInteger(n) && n > 0 ? n : null
+}
+
 export function parseItems<T>(body: unknown, one: (v: unknown) => T | null): T[] | null {
   const items = rec(body)?.items
   if (!Array.isArray(items)) return null

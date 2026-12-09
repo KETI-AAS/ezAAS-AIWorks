@@ -5,7 +5,8 @@ import { ModelDetail } from "@/components/model/model-detail"
 import { CatalogLoadError } from "@/components/registry/catalog-load-error"
 import { isRegistryEngineLive } from "@/lib/config"
 import { loadCatalogModel } from "@/lib/api/capability-discovery-catalog"
-import { getCatalogModel } from "@/lib/registry/catalog"
+import { SupersededNotice } from "@/components/registry/superseded-notice"
+import { getCatalogModel, getSupersededBy } from "@/lib/registry/catalog"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 
 // 등록된 모델(번호 reg-<모델 버전 번호>)은 요청 때 DB(capability-discovery)에서 읽는다.
@@ -43,7 +44,12 @@ export default async function ModelPage({
   const versionId = catalogModelVersion(id)
   if (versionId !== null) {
     const r = await loadCatalogModel(versionId)
-    if (r.kind === "not_found") notFound()
+    if (r.kind === "not_found") {
+      // 대신된 판이면 404 대신 새 판으로 안내한다(0289). 지운 판 · 없는 번호 · 읽기 실패는 지금처럼 404.
+      const s = await getSupersededBy(versionId)
+      if (s.kind === "ok") return <SupersededNotice oldVersionId={versionId} newVersionId={s.data} />
+      notFound()
+    }
     if (r.kind === "error") return <CatalogLoadError title="모델 정보를 불러오지 못했습니다" message={r.message} />
     return <ModelDetail model={r.data.model} dataset={r.data.dataset} aasEnv={r.data.aasEnv} live={r.data} />
   }

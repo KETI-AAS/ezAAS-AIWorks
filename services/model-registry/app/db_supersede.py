@@ -78,7 +78,7 @@ def _locked_version(conn: psycopg.Connection, model_id: int) -> tuple | None:
     states = [r[0] for r in conn.execute("SELECT state FROM model_serving WHERE ai_model_version_id = %s", (row[0],))]
     if any(s in _SERVING_ON for s in states):
         raise RegistrationError(409, "registration.aas_already_registered",
-                                "같은 AAS 의 같은 판이 이미 등록돼 있고 서빙이 켜져 있다. 서빙을 끈 뒤 다시 등록한다",
+                                "같은 AAS 의 같은 판이 이미 등록돼 있고 서빙이 켜져 있습니다. 서빙을 끈 뒤 다시 등록합니다",
                                 reason="serving_on")
     return (row[0],)
 

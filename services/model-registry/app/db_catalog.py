@@ -278,6 +278,40 @@ def get_model(db_url: str, version_id: int) -> dict[str, Any] | None:
     return _guard(_read)
 
 
+# 대신된 판(0289): 같은 AAS 다시 등록이 옛 모델을 deleted_at 으로 숨기고 옛 판의 details._registry.superseded_by 에 새 판 번호를 남긴다(db_supersede).
+# 관리자 삭제(0254)는 행을 실제로 지우므로 지운 판은 행이 없다 — 「모델이 숨겨짐 + superseded_by 있음」 일 때만 대신된 판이다.
+_SUPERSEDED_STEP = """
+SELECT m.deleted_at IS NOT NULL AS hidden, v.details -> '_registry' ->> 'superseded_by' AS superseded_by
+FROM model_version v JOIN ai_model m ON m.ai_model_id = v.ai_model_id
+WHERE v.ai_model_version_id = %s
+"""
+SUPERSEDED_MAX_HOPS = 10
+
+
+def get_superseded_by(db_url: str, version_id: int) -> int | None:
+    """대신된 판 번호 → 지금 살아 있는 새 판 번호. 새 판이 또 대신됐으면 끝까지 따라간다(최대 SUPERSEDED_MAX_HOPS 걸음 · 고리는 멈춤).
+    살아 있는 판 · 관리자가 지운 판 · 없는 번호 · 새 판이 지워진 줄 · 고리 · 걸음 초과는 None(안내할 것이 없다)."""
+
+    def _read():
+        with _connect(db_url) as conn:
+            seen: set[int] = set()
+            current = version_id
+            for _ in range(SUPERSEDED_MAX_HOPS + 1):
+                row = conn.execute(_SUPERSEDED_STEP, (current,)).fetchone()
+                if row is None:
+                    return None
+                if not row["hidden"]:
+                    return current if current != version_id else None
+                nxt = row["superseded_by"]
+                if nxt is None or not nxt.isdigit() or int(nxt) in seen or int(nxt) == current:
+                    return None
+                seen.add(current)
+                current = int(nxt)
+            return None
+
+    return _guard(_read)
+
+
 def _first_aas(conn, pairs: list[dict[str, Any]]) -> Any:
     """짝 목록(새 것부터) 중 AAS 가 있는 첫 짝의 aas_json. 없으면 None."""
     for p in pairs:

@@ -203,6 +203,21 @@ def test_모델_목록과_상세는_판_번호로_읽고_없으면_404이다(cli
     assert client.get("/catalog/models/0", headers=H).status_code == 400
 
 
+def test_대신된_판_길은_새_판_번호를_200으로_주고_안내할_것이_없으면_404이다(client):
+    _use(catalog_superseded=lambda v: 90 if v == 5 else None)
+    assert client.get("/catalog/models/5/superseded", headers=H).json() == {"superseded_by": 90}
+    for v in (6, 90):  # 지운 판 · 없는 번호 · 살아 있는 판은 모두 같은 404(구별해서 말하지 않는다)
+        r = client.get(f"/catalog/models/{v}/superseded", headers=H)
+        assert r.status_code == 404 and r.json()["error"]["code"] == "registration.not_found"
+
+
+def test_대신된_판_길은_행위자_머리글과_양의_정수_번호를_본다(client):
+    _use(catalog_superseded=lambda v: 90)
+    assert client.get("/catalog/models/5/superseded").status_code == 400
+    for bad in ("abc", "0", "-1"):
+        assert client.get(f"/catalog/models/{bad}/superseded", headers=H).status_code == 400
+
+
 def test_데이터셋과_짝_상세도_번호를_보고_없으면_404이다(client):
     _use(catalog_dataset=lambda i: {"dataset": _dataset(), "versions": [], "pairs": [], "aas_json": None} if i == 4 else None,
          catalog_pair=lambda i: ({"pair": _pair(), "aas_json": AAS, "model": None, "dataset": None} if i == 49 else None))

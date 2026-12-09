@@ -68,6 +68,7 @@ class Deps:
     catalog_models: Callable[[int, str | None], list[dict]] | None = None
     catalog_counts: Callable[[], dict] | None = None
     catalog_model: Callable[[int], dict | None] | None = None
+    catalog_superseded: Callable[[int], int | None] | None = None  # db_catalog.get_superseded_by(db_url, ·) — 대신된 판 → 살아 있는 새 판 번호(0289)
     catalog_datasets: Callable[[int, str | None], list[dict]] | None = None
     catalog_dataset: Callable[[int], dict | None] | None = None
     catalog_pairs: Callable[[int], list[dict]] | None = None

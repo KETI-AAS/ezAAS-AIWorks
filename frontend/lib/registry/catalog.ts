@@ -3,7 +3,7 @@
 import { registryEngineUrl } from "@/lib/config"
 import { serverActorRecord } from "./actor-header"
 
-import { parseDataset, parseDatasetDetail, parseItems, parseModel, parseModelDetail, parsePairDetail, parsePairLine } from "./catalog-parse"
+import { parseDataset, parseDatasetDetail, parseItems, parseModel, parseModelDetail, parsePairDetail, parsePairLine, parseSupersededBy } from "./catalog-parse"
 import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairDetail, CatalogPairLine } from "./catalog-types"
 
 export type CatalogResult<T> =
@@ -60,6 +60,9 @@ export const listCatalogDatasets = (): Promise<CatalogResult<CatalogDataset[]>> 
 export const listCatalogPairs = (): Promise<CatalogResult<CatalogPairLine[]>> => readList("/catalog/pairs?limit=200", parsePairLine, "짝")
 export const getCatalogModel = (versionId: number): Promise<CatalogResult<CatalogModelDetail>> =>
   readOne(`/catalog/models/${encodeURIComponent(String(versionId))}`, parseModelDetail, "모델")
+/** 대신된 판(0289): 옛 판 번호 → 지금 살아 있는 새 판 번호. 안내할 것이 없으면(살아 있는 판 · 지운 판 · 없는 번호) not_found. */
+export const getSupersededBy = (versionId: number): Promise<CatalogResult<number>> =>
+  readOne(`/catalog/models/${encodeURIComponent(String(versionId))}/superseded`, parseSupersededBy, "대신된 판")
 export const getCatalogDataset = (id: number): Promise<CatalogResult<CatalogDatasetDetail>> =>
   readOne(`/catalog/datasets/${encodeURIComponent(String(id))}`, parseDatasetDetail, "데이터셋")
 export const getCatalogPair = (id: number): Promise<CatalogResult<CatalogPairDetail>> =>
