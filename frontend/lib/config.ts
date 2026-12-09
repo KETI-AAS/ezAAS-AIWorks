@@ -15,6 +15,7 @@ export const CONFIG_NAMES = {
   deployEngineUrl: "DEPLOY_ENGINE_URL",
   deployEngineDevActorUserId: "DEPLOY_ENGINE_DEV_ACTOR_USER_ID",
   deployEngineBindings: "DEPLOY_ENGINE_BINDINGS",
+  registryRelayToken: "REGISTRY_RELAY_TOKEN",
   sampleMode: "AIWORKS_SAMPLE_MODE",
 } as const
 
@@ -92,6 +93,11 @@ export function deployEngineUrl(): string {
 // 없으면 undefined. 이때는 머리글을 붙이지 않아 DeployEngine 이 400 request.invalid 로 알려 준다.
 export function deployEngineDevActorUserId(): string | undefined {
   return read(CONFIG_NAMES.deployEngineDevActorUserId)
+}
+
+// 등록 서비스와 나누는 서버 사이 비밀(0279). 값은 사람만 서버 환경에 넣는다. 없으면 undefined — 서비스 쪽도 비어 있어야(검사 꺼짐) 닿는다.
+export function registryRelayToken(): string | undefined {
+  return read(CONFIG_NAMES.registryRelayToken)
 }
 
 // 화면 모델 id → DeployEngine 모델 버전 · 묶음 번호(JSON). 해석은 lib/de/bindings.ts.

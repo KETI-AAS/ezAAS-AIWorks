@@ -9,7 +9,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // registry 0279: app/api 중계 시험도 돌린다(행위자 머리글 위조 막기).
     // registry 0275: 프로그램 출력 칸 시험(components) 도 돌린다. 화면 없이(node) 서버 그리기까지만.
-    include: ["lib/**/*.test.ts", "components/**/*.test.ts"],
+    include: ["lib/**/*.test.ts", "components/**/*.test.ts", "app/**/*.test.ts"],
   },
 })
