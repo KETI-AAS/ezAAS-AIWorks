@@ -1,5 +1,5 @@
 // 서버 전용. 등록 서비스의 읽기 경로 셋을 부른다. 닿지 못하거나 꼴이 틀리면 지어내지 않고 unreachable / error 로 답한다.
-import { deDevActorUserId } from "@/lib/de/config"
+import { serverActorRecord } from "./actor-header"
 
 import { parseTrainingDataset, type TrainingDatasetInfo } from "@/lib/register/training-dataset-line"
 
@@ -133,12 +133,11 @@ export function parseRow(v: unknown): RegistrationRow | null {
 }
 
 async function get(path: string, signal?: AbortSignal): Promise<{ status: number; body: unknown } | null> {
-  const actor = deDevActorUserId()
   try {
     const res = await fetch(`${registryModelRegistryUrl()}${path}`, {
       cache: "no-store",
       signal,
-      headers: actor ? { "X-Actor-User-Id": actor } : {},
+      headers: serverActorRecord("registry"),
     })
     let body: unknown = null
     try {

@@ -1,5 +1,6 @@
-import { deApiUrl, deDevActorUserId } from "@/lib/de/config"
+import { deApiUrl } from "@/lib/de/config"
 import { jobsQueryFor } from "@/lib/jobs/actor-filter"
+import { setServerActor } from "@/lib/registry/actor-header"
 import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 
 export const dynamic = "force-dynamic"
@@ -14,8 +15,7 @@ export function GET(request: Request): Promise<Response> {
 
 async function readJobs(request: Request, requestId: string): Promise<Response> {
   const headers = new Headers({ "accept-encoding": "identity", [REQUEST_ID_HEADER]: requestId })
-  const actor = deDevActorUserId()
-  if (actor) headers.set("x-actor-user-id", actor)
+  const actor = setServerActor(headers, "engine")
   try {
     const upstream = await fetch(`${deApiUrl()}/jobs${jobsQueryFor(new URL(request.url).search, actor || null)}`, {
       headers,

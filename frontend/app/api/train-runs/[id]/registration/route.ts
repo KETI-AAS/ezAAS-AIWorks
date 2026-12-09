@@ -1,4 +1,4 @@
-import { deDevActorUserId } from "@/lib/de/config"
+import { setServerActor } from "@/lib/registry/actor-header"
 import { registryModelRegistryUrl } from "@/lib/registry/model-registry-config"
 import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 
@@ -32,8 +32,7 @@ async function register(
     const v = request.headers.get(name)
     if (v) headers.set(name, v)
   }
-  const actor = deDevActorUserId()
-  if (actor) headers.set("x-actor-user-id", actor)
+  setServerActor(headers, "registry")
 
   try {
     const upstream = await fetch(`${registryModelRegistryUrl()}/train-runs/${id}/registration`, {

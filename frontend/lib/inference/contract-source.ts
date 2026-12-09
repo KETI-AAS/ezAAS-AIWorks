@@ -4,16 +4,15 @@ if (typeof window !== "undefined") {
 }
 
 import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
-import { deApiUrl, deDevActorUserId } from "@/lib/de/config"
+import { deApiUrl } from "@/lib/de/config"
+import { serverActorRecord } from "@/lib/registry/actor-header"
 import type { ContractResult } from "./contract"
 import { readContractFromDe } from "./de/read-contract"
 
 type Fetched = { ok: true; data: unknown } | { ok: false; detail: string }
 
 async function getEngine(url: string, requestId?: string): Promise<Fetched> {
-  const actor = deDevActorUserId()
-  const headers: Record<string, string> = {}
-  if (actor) headers["x-actor-user-id"] = actor
+  const headers: Record<string, string> = serverActorRecord("engine")
   if (requestId) headers["x-request-id"] = requestId
   let res: Response
   try {

@@ -33,7 +33,7 @@ test("등록 서비스 읽기: ok · not_found · unreachable · 꼴 틀림은 e
   const [url, init] = f.mock.calls[0]
   expect(url).toBe("http://reg.test/model-registrations?limit=10")
   expect(init.cache).toBe("no-store")
-  expect(init.headers["X-Actor-User-Id"]).toBe("42")
+  expect(init.headers["x-actor-user-id"]).toBe("42")
 
   f.mockReturnValueOnce(json(200, row(5)))
   expect(await getRegistration(5)).toMatchObject({ kind: "ok", item: { ai_model_version_id: 5 } })

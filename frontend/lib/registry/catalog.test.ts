@@ -22,7 +22,7 @@ test("목록 셋: ok · 닿지 못함 · 응답 오류 · 꼴 틀림을 가르�
   const [url, init] = f.mock.calls[0]
   expect(url).toBe("http://reg.test/catalog/models?limit=200")
   expect(init.cache).toBe("no-store")
-  expect(init.headers["X-Actor-User-Id"]).toBe("42")
+  expect(init.headers["x-actor-user-id"]).toBe("42")
 
   f.mockReturnValueOnce(json(200, { items: [datasetItem()] }))
   expect(await listCatalogDatasets()).toMatchObject({ kind: "ok" })
