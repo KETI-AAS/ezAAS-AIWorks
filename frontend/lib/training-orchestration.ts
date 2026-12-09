@@ -31,7 +31,7 @@ import {
   ingestion,
   mapping,
 } from "@/lib/api/dataset-orchestration"
-import { type Model, getModel, models } from "@/lib/registry-data"
+import { type Model, getModel } from "@/lib/registry-data"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 
 /* ------------------------------------------------------------------ 모델 */
@@ -39,52 +39,28 @@ import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 /** 모델별 AAS 파일 위치: {AAS_BASE}/{modelId}.json (기본: frontend/public/aas/, git 에 올리지 않는 로컬 파일) */
 export const AAS_BASE = (process.env.NEXT_PUBLIC_ORCH_AAS_BASE || "/aas").replace(/\/+$/, "")
 
-const BASE_TABULAR = models.find((m) => m.dataType !== "이미지") ?? models[0]
-
-/** 컬럼 단위 입력이 AAS 로 정의된 정형 데이터 모델 (레지스트리 예시 모델은 모두 텐서 입력이라 함께 제공) */
-export const PCB_ETCHING_MODEL: Model = {
-  ...BASE_TABULAR,
-  id: "pcb-etching-rate",
-  name: "PCB 에칭률 예측",
-  dataType: "정형 데이터",
-  industry: "전자·반도체",
-  version: "v1.0",
-  datasetId: "",
-  description:
-    "약품 농도·컨베이어 속도·용액 온도로 PCB 에칭률(A1523)을 예측하는 회귀 모델입니다. 입력 요구조건은 AAS(AIModelNameplateForManufacturing)에 기술되어 있습니다.",
-  input: "공정 변수 5개 (CU, H2SO4_2, H2O2, C/V SPEED, TEMPERATE)",
-  output: "에칭률 A1523",
-  application: "PCB 에칭 공정",
-  mainFunction: "에칭률 예측",
-  expectedEffect: "공정 조건 최적화",
-  tags: ["PCB", "에칭", "회귀", "AAS"],
-  featured: false,
-  inputs: [
-    { name: "CU", type: "float", shape: "1", description: "Copper concentration (g/L)" },
-    { name: "H2SO4_2", type: "float", shape: "1", description: "H2SO4 concentration (g/L)" },
-    { name: "H2O2", type: "float", shape: "1", description: "Hydrogen peroxide concentration (g/L)" },
-    { name: "C/V SPEED", type: "float", shape: "1", description: "Conveyor speed (m/min)" },
-    { name: "TEMPERATE", type: "float", shape: "1", description: "Solution temperature (°C)" },
-  ],
-  outputs: [{ name: "A1523", type: "float", shape: "1", description: "Etch rate (µm/min)" }],
-}
-
-export const ORCHESTRATION_MODELS: Model[] = [PCB_ETCHING_MODEL]
-
 /** extra: 라이브(DB 연결)에서 페이지가 넘긴 등록 모델들 — 번호가 reg-<판> 이다. */
 export function findTrainingModel(id: string, extra: Model[] = []): Model | undefined {
-  return extra.find((m) => m.id === id) ?? (id === PCB_ETCHING_MODEL.id ? PCB_ETCHING_MODEL : getModel(id))
+  return extra.find((m) => m.id === id) ?? getModel(id)
 }
 
-/** 등록된 모델(reg-<판>)의 AAS: 등록 때 AI Works 테이블에 저장한 원본 AAS 를 /api/catalog 중계로 읽는다. 없으면 null. */
-async function registeredModelAas(model: Model): Promise<unknown | null> {
+/** 등록 서비스가 AAS 를 싣지 못한 까닭(environment_omitted) → 안내 문구. 모르는 값은 문구를 더하지 않는다. */
+function omittedReason(code: string | null | undefined): string | null {
+  if (code === "missing") return "등록된 모델에 AAS 가 없습니다"
+  if (code === "too_large") return "등록된 AAS 가 너무 커서 불러오지 못했습니다"
+  if (code === "bad_shape") return "등록된 AAS 의 모양을 읽을 수 없습니다"
+  return null
+}
+
+/** 등록된 모델(reg-<판>)의 AAS: 등록 때 AI Works 테이블에 저장한 원본 AAS 를 /api/catalog 중계로 읽는다. 없으면 aas 가 null(까닭이 있으면 reason). */
+async function registeredModelAas(model: Model): Promise<{ aas: unknown | null; reason: string | null }> {
   const versionId = catalogModelVersion(model.id)
-  if (versionId === null) return null
+  if (versionId === null) return { aas: null, reason: null }
   const res = await fetch(`/api/catalog/models/${versionId}`, { cache: "no-store" }).catch(() => null)
-  if (!res?.ok) return null
-  const body = (await res.json().catch(() => null)) as { environment?: unknown } | null
+  if (!res?.ok) return { aas: null, reason: null }
+  const body = (await res.json().catch(() => null)) as { environment?: unknown; environment_omitted?: string | null } | null
   const env = body?.environment
-  return env && typeof env === "object" ? env : null
+  return { aas: env && typeof env === "object" ? env : null, reason: omittedReason(body?.environment_omitted) }
 }
 
 /** 이미지 모델은 컬럼 매핑이 아닌 별도(이미지) 파이프라인 대상 — 기존 화면 흐름 유지 */
@@ -120,6 +96,7 @@ export async function resolveModelRequirements(model: Model, aasFile?: File | nu
   if (cached) return cached
 
   let result: ModelRequirements | null = null
+  let missingAasReason: string | null = null
   if (aasFile) {
     let env: unknown
     try {
@@ -129,7 +106,8 @@ export async function resolveModelRequirements(model: Model, aasFile?: File | nu
     }
     result = { model: { id: model.id, name: model.name }, set: await mapping.parseRequirements(env, true), source: "uploaded-aas", sourceLabel: `업로드한 AAS (${aasFile.name})` }
   } else {
-    const registered = await registeredModelAas(model)
+    const { aas: registered, reason: aasReason } = await registeredModelAas(model)
+    missingAasReason = aasReason
     const res = registered ? null : await fetch(`${AAS_BASE}/${encodeURIComponent(model.id)}.json`).catch(() => null)
     if (registered) {
       result = { model: { id: model.id, name: model.name }, set: await mapping.parseRequirements(registered, true), source: "model-aas", sourceLabel: "등록된 모델 AAS (AI Works 테이블)" }
@@ -151,7 +129,7 @@ export async function resolveModelRequirements(model: Model, aasFile?: File | nu
   }
   if (!result) {
     throw new NeedsModelAasError(
-      `${model.name}의 입력은 텐서(${(model.inputs ?? []).map((i) => `${i.name} ${i.shape}`).join(", ") || "정의 없음"}) 형태로만 정의되어 있어 ` +
+      `${missingAasReason ? `${missingAasReason}. ` : ""}${model.name}의 입력은 텐서(${(model.inputs ?? []).map((i) => `${i.name} ${i.shape}`).join(", ") || "정의 없음"}) 형태로만 정의되어 있어 ` +
         "어떤 컬럼이 필요한지 알 수 없습니다. 입력 항목이 기술된 모델 AAS(JSON)를 올려 주세요.",
     )
   }

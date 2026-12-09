@@ -24,7 +24,6 @@ import type { AIReadyDataset } from "@/lib/api/dataset-orchestration"
 import {
   type LiveMappingRow,
   type LiveSession,
-  ORCHESTRATION_MODELS,
   findTrainingModel,
   reviewToRows,
   supportsTabularMapping,
@@ -237,7 +236,6 @@ export function TrainingWorkbench({
             }
             setSelectedModelId(id)
           }}
-          extraModels={LIVE ? ORCHESTRATION_MODELS : undefined}
           onNext={() => goToStep(2)}
         />
       )}
