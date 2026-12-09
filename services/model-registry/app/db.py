@@ -18,6 +18,10 @@ log = logging.getLogger("model-registry")
 AAS_VERSION_UNIQUE = "unique_hub_aas_instance_version"
 
 UNDECIDED_DATASET = "urn:aiworks:dataset:undecided"
+# 같은 AAS 의 같은 판을 다시 등록할 때(0283) — 끝맺음과 갈 곳. 사람은 Admin 화면에서 먼저 등록한 판을 지운 뒤 다시 등록한다(지우기는 관리자만 · 서버 화면은 관리자가 없으면 403).
+AAS_ALREADY_REGISTERED_MESSAGE = (
+    "같은 AAS 의 같은 판이 이미 등록돼 있다. 먼저 등록한 판을 Admin 화면에서 지운 뒤 다시 등록한다(지우기는 관리자만 할 수 있다)"
+)
 JSON_COLUMNS = (
     "contact_information",
     "kind_of_learning",
@@ -356,9 +360,7 @@ def register_rows(db_url: str, *, actor_id: int, bundle: ObjectRef, aasx: Object
         if exc.diag.constraint_name != AAS_VERSION_UNIQUE:
             log.error("등록 DB 유일 제약: %s", exc.diag.constraint_name)
             raise RegistrationError(500, "registration.db_error", "DB 쓰기에 실패했다") from None
-        raise RegistrationError(
-            409, "registration.aas_already_registered", "같은 AAS 의 같은 판이 이미 등록돼 있다"
-        ) from None
+        raise RegistrationError(409, "registration.aas_already_registered", AAS_ALREADY_REGISTERED_MESSAGE) from None
     except psycopg.OperationalError as exc:
         log.error("등록 DB 연결 실패: %s", type(exc).__name__)
         raise RegistrationError(

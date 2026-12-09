@@ -6,7 +6,7 @@ import pytest
 
 from app.annotation import read_annotation
 from app.dataset import DatasetRows
-from app.db import ObjectRef, register_rows
+from app.db import AAS_ALREADY_REGISTERED_MESSAGE, ObjectRef, register_rows
 from app.db_read import as_later_version, get_registration, list_registrations, registered_version_of
 from app.errors import RegistrationError
 
@@ -88,6 +88,7 @@ def test_same_bundle_twice_reuses_objects_not_pairs_and_same_aas_version_is_409(
     with pytest.raises(RegistrationError) as err:  # 같은 AAS · 같은 판은 한 번만(모델과 AAS 는 1:1)
         _register(db_url, actor_id, version_label="2.0")
     assert (err.value.status, err.value.code, err.value.retryable) == (409, "registration.aas_already_registered", False)
+    assert err.value.message == AAS_ALREADY_REGISTERED_MESSAGE  # 끝맺음 + 갈 곳(0283)
     assert _counts(conn) == expected
 
 

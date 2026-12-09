@@ -13,9 +13,29 @@ from .errors import RegistrationError
 log = logging.getLogger("model-registry")
 _READ_ONLY = "-c default_transaction_read_only=on"
 
+# 화면에 보일 데이터셋 이름(0283). 학습이 만든 판의 AAS 는 데이터셋 이름이 엔진이 쓴 urn 이라 ai_dataset.name 이 urn 이다 —
+# 그 데이터셋에 묶인(지우지 않은) 모델의 학습 결과 판이 쓴 데이터(train_run.ai_ready_dataset_id)의 이름이 있으면 그것을 보인다(_LINEAGE 와 같은 외래 키 길).
+# 저장값은 바꾸지 않는다. 학습 판이 아닌 등록 · 학습이 ai_ready 데이터가 아닌 판(aid_version_id) · 이름이 빈 것은 줄이 없어 ai_dataset.name 그대로다.
+# 같은 데이터셋에 학습 판이 여럿이면 판 번호가 가장 작은 것 하나(LIMIT 1) — 목록 · 짝 · 상세가 같은 이름을 본다. 찾기(_FIND)는 저장된 이름을 본다.
+_SHOWN_NAME = """
+LEFT JOIN LATERAL (SELECT a.name FROM aas_composition tc
+                   JOIN ai_model tm ON tm.ai_model_id = tc.ai_model_id AND tm.deleted_at IS NULL
+                   JOIN model_version tv ON tv.ai_model_id = tc.ai_model_id
+                   JOIN train_result tt ON tt.produced_model_version_id = tv.ai_model_version_id
+                   JOIN train_run tr ON tr.train_run_id = tt.train_run_id
+                   JOIN ai_ready_dataset a ON a.ai_ready_dataset_id = tr.ai_ready_dataset_id AND a.name IS NOT NULL
+                   WHERE tc.ai_dataset_id = d.ai_dataset_id
+                   ORDER BY tv.ai_model_version_id LIMIT 1) tn ON true
+"""
+
+
+def _shown(sql: str) -> str:
+    """{SHOWN} 자리에 _SHOWN_NAME 을 끼운다(SQL 의 다른 글자는 건드리지 않는다)."""
+    assert sql.count("{SHOWN}") == 1
+    return sql.replace("{SHOWN}", _SHOWN_NAME)
 # 모델 한 줄 + 마지막 판 + 가장 새 짝(데이터셋 · AAS) + 마지막 판의 준비 상태. 짝 · AAS · 준비 상태는 없을 수 있다(LEFT).
 # 명판 칸(프레임워크 · 파일 확장자 · 언어 · 알고리즘 · 출력 설명)은 처음 등록한 판(번호가 가장 작은 판)에 있고, 학습으로 늘어난 판에는 없을 수 있어 첫 판 값도 함께 읽는다.
-_MODEL = """
+_MODEL = _shown("""
 SELECT m.ai_model_id, m.name, m.task_type, m.license, m.description, m.tags, m.created_at,
        (SELECT min(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = m.ai_model_id) AS first_version_id,
        (SELECT count(*) FROM model_version v WHERE v.ai_model_id = m.ai_model_id) AS version_count,
@@ -23,7 +43,7 @@ SELECT m.ai_model_id, m.name, m.task_type, m.license, m.description, m.tags, m.c
        lv.training_results, lv.details, lv.kind_of_learning, lv.inputs, lv.outputs,
        fv.details AS first_details, fv.kind_of_learning AS first_kol, fv.outputs AS first_outputs,
        fv.inputs AS first_inputs, lv.ai_type_specific_information AS ai_type, fv.ai_type_specific_information AS first_ai_type,
-       c.aas_composition_id, d.ai_dataset_id, d.name AS dataset_name, ai.aas_identifier, ai.version_label AS aas_version_label,
+       c.aas_composition_id, d.ai_dataset_id, COALESCE(tn.name, d.name) AS dataset_name, ai.aas_identifier, ai.version_label AS aas_version_label,
        ss.readiness_state, ss.modality, ss.problem_type, ss.output_contract ->> 'answer_check' AS answer_check,
        mo.bucket_name AS model_bucket, mo.object_key AS model_key, mo.file_name AS model_file_name, mo.size_bytes AS model_file_size
 FROM ai_model m
@@ -36,11 +56,12 @@ LEFT JOIN LATERAL (SELECT v.details, v.kind_of_learning, v.inputs, v.outputs, v.
 LEFT JOIN LATERAL (SELECT c2.* FROM aas_composition c2 WHERE c2.ai_model_id = m.ai_model_id
                    ORDER BY c2.aas_composition_id DESC LIMIT 1) c ON true
 LEFT JOIN ai_dataset d ON d.ai_dataset_id = c.ai_dataset_id
+{SHOWN}
 LEFT JOIN aas_instance ai ON ai.aas_composition_id = c.aas_composition_id
 LEFT JOIN LATERAL (SELECT s.* FROM serving_spec s WHERE s.ai_model_version_id = lv.ai_model_version_id
                    ORDER BY s.serving_spec_id DESC LIMIT 1) ss ON true
 WHERE m.deleted_at IS NULL
-"""
+""")
 # 판마다 모델 파일 · 묶인 데이터셋 파일(0221). 파일이 없는 판(옛 등록 · 학습으로 늘어난 판)은 LEFT JOIN 이라 칸이 비고, 데이터셋 판은 글로 견준다(_DATASET_CARD 와 같은 꼴).
 _VERSIONS = """
 SELECT v.ai_model_version_id, v.version, v.created_at, v.training_results, v.details, v.kind_of_learning,
@@ -55,15 +76,16 @@ LEFT JOIN storage_object dso ON dso.storage_object_id = dv.storage_object_id
 WHERE v.ai_model_id = %s ORDER BY v.ai_model_version_id DESC
 """
 # 모델 · 데이터셋 상세가 붙이는 짝 목록(AAS 는 있으면). aas_json 은 가장 새 것 하나만 따로 읽는다.
-_PAIRS_OF = """
-SELECT c.aas_composition_id, c.ai_model_id, m.name AS model_name, c.ai_dataset_id, d.name AS dataset_name,
+_PAIRS_OF = _shown("""
+SELECT c.aas_composition_id, c.ai_model_id, m.name AS model_name, c.ai_dataset_id, COALESCE(tn.name, d.name) AS dataset_name,
        ai.aas_identifier, ai.version_label AS aas_version_label, c.created_at,
        (SELECT max(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = c.ai_model_id) AS ai_model_version_id
 FROM aas_composition c
 JOIN ai_model m ON m.ai_model_id = c.ai_model_id AND m.deleted_at IS NULL
 JOIN ai_dataset d ON d.ai_dataset_id = c.ai_dataset_id AND d.deleted_at IS NULL
+{SHOWN}
 LEFT JOIN aas_instance ai ON ai.aas_composition_id = c.aas_composition_id
-"""
+""")
 # 이 모델의 판 중 학습이 만든 것의 계보(0233): 학습 작업 · 원래 모델 판 · 학습 데이터셋. 학습 표는 AI 엔진 것이라 읽기만 한다.
 # 원래 모델이 없는 학습(처음부터)은 base 칸이 비고, 지운 모델은 이름만 비운다.
 _LINEAGE = """
@@ -114,14 +136,15 @@ ORDER BY top.start_id DESC
 """
 _AAS_OF_PAIR = "SELECT aas_json FROM aas_instance WHERE aas_composition_id = %s"
 # 데이터셋 한 줄 + 대표 판(현재 판, 없으면 마지막 판). 판 메타의 학습 계약 거울(aiworks_train_contract)은 화면에 안 나가서 뺀다.
-_DATASET = """
-SELECT d.ai_dataset_id, d.name, d.task_type, d.license, d.description, d.tags, d.created_at, d.product_aas_identifier,
+_DATASET = _shown("""
+SELECT d.ai_dataset_id, COALESCE(tn.name, d.name) AS name, d.task_type, d.license, d.description, d.tags, d.created_at, d.product_aas_identifier,
        (SELECT count(*) FROM dataset_version x WHERE x.aid_id = d.ai_dataset_id) AS version_count,
        (SELECT count(*) FROM aas_composition c WHERE c.ai_dataset_id = d.ai_dataset_id) AS pair_count,
        dv.aid_version_id, dv.version, dv.storage, dv.created_at AS version_created_at, dv.size_information,
        dv.labeled, dv.contact_information, dv.boundary_conditions, (dv.metadata - 'aiworks_train_contract') AS metadata,
        COALESCE(dv.metadata -> '_registry' -> 'dataset_file', mf.summary) AS file_summary
 FROM ai_dataset d
+{SHOWN}
 LEFT JOIN LATERAL (SELECT v.* FROM dataset_version v WHERE v.aid_id = d.ai_dataset_id
                    ORDER BY (v.aid_version_id = d.current_dataset_version_id) DESC, v.aid_version_id DESC LIMIT 1) dv ON true
 -- 데이터셋 판에 파일 요약(0234)이 없으면 그 판에 묶인 모델 판에서(첫 판이 거기에만 적었다). 같은 판은 같은 파일이라 가장 새 것 하나.
@@ -130,7 +153,7 @@ LEFT JOIN LATERAL (SELECT mv.details -> '_registry' -> 'dataset_file' AS summary
                      AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_file') = 'object'
                    ORDER BY mv.ai_model_version_id DESC LIMIT 1) mf ON true
 WHERE d.deleted_at IS NULL AND d.product_aas_identifier <> %s
-"""
+""")
 _DATASET_VERSIONS = """
 SELECT dv.aid_version_id, dv.version, dv.created_at, dv.size_information, (dv.metadata - 'aiworks_train_contract') AS metadata,
        so.file_name, so.size_bytes AS file_size_bytes, mf.summary AS file_summary
