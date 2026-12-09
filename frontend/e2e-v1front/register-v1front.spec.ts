@@ -1,9 +1,9 @@
 // registry 0267 — 팀 v1 화면(3200)의 등록 흐름이 우리 뒷단(등록 서비스 8302 · 엔진 8300 · 워커 · 에이전트)에서 끝까지 도나.
 //
-//   ① 모델 파일 하나(.joblib)만 「학습된 모델 파일 (ML)」로 올린 등록 — v1 이 model/ 에만 감싼다(대조표 R4b).
-//      어디서 멈추고 화면에 무엇이 보이는지 적는다.
-//   ② 같은 Hub AAS 에 완성 zip(entry.py · model/ · reference/)을 「모델 패키지」로 올린 등록 — ① 의 실패 판을 대신하나
-//      (실패 판 대신하기), 준비 succeeded · readiness ready 까지 가서 목록 · 상세에 「추론 가능」 으로 보이나.
+//   ① 모델 파일 하나(.joblib)만 「학습된 모델 파일 (ML)」로 데이터셋 CSV 없이 — 화면이 「등록 완료」 를 잠그고 까닭 글을
+//      보이며 등록 요청이 나가지 않는다(0267 00272f6 의 규칙 · a8 12-09 (B): 막는 것을 그대로 단언).
+//   ② 같은 Hub AAS 에 완성 zip(entry.py · model/ · reference/)을 「모델 패키지」로 올린 등록 — 준비 succeeded ·
+//      readiness ready 까지 가서 목록 · 상세에 「추론 가능」 으로 보이나(① 과 따로 돈다).
 //
 // 시험 자료는 데이터 방 대장의 합성 묶음(시험 자료, 실제 모델 아님)이다. 경로 · Hub 키는 환경으로만 받는다.
 // 회사 이름 · 칸 이름은 이 파일과 증거 요약에 적지 않는다(원문 증거는 V1_OUT, 리포 밖).
@@ -73,14 +73,21 @@ async function pick(page: Page, trigger: string | RegExp, option: string | RegEx
   await opt.click()
 }
 
+// 「적용 Task」 는 허브 명판에서 미리 채워질 수 있다(0271 뒤 화면). 빈 칸(「Task 선택」)일 때만 고르고, 채워져 있으면 그 값을 둔다
+// — register-pcb.spec.ts 가 0267 에 같은 까닭으로 고르지 않게 한 것과 같은 규칙.
+async function pickTaskIfEmpty(page: Page) {
+  const empty = page.getByRole("combobox").filter({ hasText: "Task 선택" })
+  if (await empty.count()) await pick(page, "Task 선택", null)
+}
+
 async function keyword(page: Page, word: string) {
   const box = page.getByLabel("키워드 추가")
   await box.fill(word)
   await box.press("Enter")
 }
 
-// v1 등록 화면을 걸어 「등록 완료」 를 누르고, 등록 요청 응답을 돌려준다.
-async function registerThroughScreen(page: Page, opts: { title: string; asPackage: boolean; file: string }) {
+// v1 등록 화면을 3단계(검토 · 등록)까지 걷는다. 「등록 완료」 는 누르지 않는다.
+async function fillThroughScreen(page: Page, opts: { title: string; asPackage: boolean; file: string }) {
   await page.goto("/register")
   const name = await hubName()
   // 허브 줄 하나 = 이름 글을 품고 「가져오기」 단추를 바로 아래 자식으로 둔 가장 가까운 div.
@@ -91,7 +98,7 @@ async function registerThroughScreen(page: Page, opts: { title: string; asPackag
   // 2단계 — Dataset 정보(허브 AAS 에서 가져온 칸 + 직접 넣는 칸). 데이터셋 파일은 v1 실제 연결에서 선택이고 보내지 않는다.
   await page.getByPlaceholder("데이터셋 제목을 입력해 주세요").fill(`${opts.title} 데이터셋`)
   await pick(page, "세부 유형 선택", null)
-  await pick(page, "Task 선택", null)
+  await pickTaskIfEmpty(page)
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("0267 시험 — 합성 시험 자료")
   await keyword(page, "시험")
   await page.getByRole("button", { name: /다음: Model 정보/ }).click()
@@ -99,12 +106,16 @@ async function registerThroughScreen(page: Page, opts: { title: string; asPackag
   // 2단계 — Model 정보
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(opts.title)
   if (opts.asPackage) await pick(page, /학습된 모델 파일 \(ML\)/, /^모델 패키지 ·/)
-  await pick(page, "Task 선택", null)
+  await pickTaskIfEmpty(page)
   await page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요").fill("0267 시험 — 합성 시험 모델")
   await keyword(page, "시험")
   await page.locator('input[type="file"]').setInputFiles(opts.file)
   await page.getByRole("button", { name: /작성 내용 검토/ }).click()
+}
 
+// 3단계까지 걸은 뒤 「등록 완료」 를 누르고, 등록 요청 응답을 돌려준다.
+async function registerThroughScreen(page: Page, opts: { title: string; asPackage: boolean; file: string }) {
+  await fillThroughScreen(page, opts)
   // 3단계 — 검토 · 등록
   const respP = page.waitForResponse((r) => r.url().includes("/api/model-registrations") && r.request().method() === "POST", { timeout: 120_000 })
   await page.getByRole("button", { name: "등록 완료" }).click()
@@ -129,42 +140,38 @@ async function pageText(page: Page) {
   return (await page.locator("main").first().innerText().catch(() => page.locator("body").innerText())).replace(/\s+\n/g, "\n")
 }
 
-test.describe.configure({ mode: "serial" })
+// ① 과 ② 는 서로 매이지 않는다(a8 12-09 (B)). workers 1 이라 차례대로 돈다.
 
-let failedVersion = 0
+// 모델 파일 하나로 올리면 데이터셋 파일(CSV)을 함께 골라야 한다 — 0267(00272f6)이 v1 등록 화면에 넣은 규칙.
+// 화면이 일부러 막는 것을 그대로 단언한다: 「등록 완료」 잠김 · 그 안내 글 · 등록 POST 0.
+const NEEDS_CSV = "모델 파일 하나로 올릴 때는 데이터셋 파일(CSV)을 함께 골라야 합니다"
 
-test("① 모델 파일 하나만 올린 등록(R4b) — 어디서 멈추고 무엇이 보이나", async ({ page }) => {
+test("① 모델 파일 하나만(데이터셋 CSV 없이) — 「등록 완료」 가 잠기고 까닭 글이 보이며 등록 요청은 나가지 않는다", async ({ page }) => {
   const seen = watchConsole(page)
+  const posts: string[] = []
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().includes("/api/model-registrations")) posts.push(r.url())
+  })
   const title = `v1 시험 파일 하나 ${RUN}`
-  const reg = await registerThroughScreen(page, { title, asPackage: false, file: MODEL_FILE })
-  save("1-register-response.json", reg)
-  save("1-screen-after-register.txt", await pageText(page))
-  const record: Record<string, unknown> = { registerStatus: reg.status }
-  if (reg.status === 201) {
-    const v = reg.body.ai_model_version_id as number
-    failedVersion = v
-    record.version = v
-    record.prepare = reg.body.prepare ?? reg.body.prepare_error
-    const jobId = reg.body.prepare?.job_id as number | undefined
-    if (jobId) {
-      const prep = await waitPrep(jobId)
-      record.prepJob = prep.body
-    }
-    record.modelVersion = (await getJson(`${DE}/model-versions/${v}`)).body
-    await page.goto(`/register/result/${v}`)
-    await page.waitForTimeout(4000)
-    const text = await pageText(page)
-    save("1-result-page.txt", text)
-    record.resultFlow = await page.getByTestId("prep-flow").innerText().catch(() => "(prep-flow 없음)")
-  }
-  record.consoleKept = seen.kept
-  record.consoleFiltered = seen.filtered
+  await fillThroughScreen(page, { title, asPackage: false, file: MODEL_FILE })
+  const button = page.getByRole("button", { name: "등록 완료" })
+  await expect(button).toBeDisabled({ timeout: 30_000 })
+  await expect(page.getByRole("alert").filter({ hasText: NEEDS_CSV })).toBeVisible()
+  await button.click({ force: true }).catch(() => undefined) // 잠긴 단추를 눌러도 요청이 나가지 않는지
+  await page.waitForTimeout(3000)
+  const text = await pageText(page)
+  save("1-screen-blocked.txt", text)
+  const record = { buttonDisabled: await button.isDisabled(), reasonShown: text.includes(NEEDS_CSV), registrationPosts: posts.length,
+                   consoleKept: seen.kept, consoleFiltered: seen.filtered }
   save("1-record.json", record)
-  console.log("① 기록", JSON.stringify({ ...record, modelVersion: undefined, prepJob: (record.prepJob as { status?: string; error_code?: string } | undefined) }, null, 0).slice(0, 1500))
+  console.log("① 기록", JSON.stringify(record))
+  expect(record.buttonDisabled, "「등록 완료」 잠김").toBe(true)
+  expect(record.reasonShown, "까닭 글").toBe(true)
+  expect(record.registrationPosts, "등록 POST 수").toBe(0)
   expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
 })
 
-test("② 같은 AAS 에 완성 zip — 실패 판 대신하기 · 준비 succeeded · readiness ready · 목록 · 상세 「추론 가능」", async ({ page }) => {
+test("② 같은 AAS 에 완성 zip — 준비 succeeded · readiness ready · 목록 · 상세 「추론 가능」(① 과 따로)", async ({ page }) => {
   const seen = watchConsole(page)
   const title = `v1 시험 완성 zip ${RUN}`
   const reg = await registerThroughScreen(page, { title, asPackage: true, file: BUNDLE })
@@ -206,7 +213,6 @@ test("② 같은 AAS 에 완성 zip — 실패 판 대신하기 · 준비 succee
   const mvBody = mv.body as { ai_model_version_id: number; readiness: { state?: string } | null; prepare: unknown; review: unknown }
   const record = {
     version: v,
-    supersededFailedVersion: failedVersion,
     registerBody: { ...reg.body, aasx_source: undefined },
     prepStatus,
     modelVersion: mvBody,
