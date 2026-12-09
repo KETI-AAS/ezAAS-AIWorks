@@ -211,6 +211,7 @@ def test_데이터셋과_짝_상세도_번호를_보고_없으면_404이다(clie
     assert client.get("/catalog/datasets/5", headers=H).status_code == 404
     assert client.get("/catalog/pairs/49", headers=H).json()["aas_identifier"] == "urn:shell:1"
     assert client.get("/catalog/pairs/50", headers=H).status_code == 404
+    assert cv.pair_item(_pair(ai_model_version_id=55))["ai_model_version_id"] == 55  # 관리 화면의 삭제가 부르는 번호(0254)
     assert client.get("/catalog/pairs/-1", headers=H).status_code == 400
 
 

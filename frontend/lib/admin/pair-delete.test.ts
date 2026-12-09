@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, test, vi } from "vitest"
 
-import { countLines, deletePair, parseDeletePlan, readDeletePlan } from "./pair-delete"
+import { countLines, deletePair, parseDeletePlan, readDeletePlan, servingToSleep, sleepThenReadPlan, type DeletePlan, type PlanResult } from "./pair-delete"
+import { parsePairLine } from "@/lib/registry/catalog-parse"
 
 const PLAN = { whole_pair: true, counts: { model_version: 1, aas_instance: 1, new_table: 2 }, total: 4, kept_dataset: false, blockers: [], fingerprint: "a".repeat(64) }
 const answer = (status: number, body: unknown) => vi.fn(async () => Response.json(body, { status })) as unknown as typeof fetch
@@ -32,4 +33,40 @@ describe("AI 페어 삭제", () => {
     const r = await deletePair(7, "f", broken)
     expect(r.kind === "failed" && r.message).toContain("알 수 없습니다")
   })
+})
+
+describe("켜진 서빙 끄기", () => {
+  const serving = { code: "serving_on", message: "서빙이 켜져 있다", items: ["7"] }
+  const on: DeletePlan = { ...PLAN, blockers: [serving] }
+  const read = (...plans: DeletePlan[]) => vi.fn(async (): Promise<PlanResult> => ({ kind: "ok", plan: plans.length > 1 ? plans.shift()! : plans[0] }))
+  const pause = async () => {}
+
+  it("막는 것이 서빙뿐일 때만 끌 버전을 낸다", () => {
+    expect(servingToSleep(on)).toEqual([7])
+    expect(servingToSleep(PLAN)).toEqual([])
+    expect(servingToSleep({ ...on, blockers: [serving, { code: "inference_running", message: "x", items: ["1"] }] })).toEqual([])
+  })
+
+  it("끄기를 부르고 서빙 막힘이 없어질 때까지 미리보기를 다시 읽는다", async () => {
+    const sleep = vi.fn(async () => ({ kind: "ok" as const, status: 202, data: {} }))
+    const again = read(on, on, PLAN)
+    expect(await sleepThenReadPlan(7, [7], { sleep, read: again, pause })).toEqual({ kind: "ok", plan: PLAN, notice: "서빙을 껐습니다." })
+    expect(sleep).toHaveBeenCalledWith(7)
+    expect(again).toHaveBeenCalledTimes(3)
+    const never = await sleepThenReadPlan(7, [7], { sleep, read: read(on), pause }, 3)
+    expect(never.notice).toContain("아직 서빙이 꺼지는 중")
+  })
+
+  it("끄기가 실패하면 까닭을 알리고 지금 미리보기를 둔다", async () => {
+    const sleep = async () => ({ kind: "wait" as const, retryAfterSeconds: 5, code: "relay.de_unreachable", message: "AI 엔진에 닿지 못했다" })
+    const r = await sleepThenReadPlan(7, [7], { sleep, read: read(on), pause })
+    expect(r.kind === "ok" && r.plan).toEqual(on)
+    expect(r.notice).toContain("AI 엔진에 닿지 못했다")
+  })
+})
+
+test("목록의 짝 줄은 삭제가 부를 모델 버전 번호를 싣는다", () => {
+  const line = { aas_composition_id: 1, ai_model_id: 2, ai_dataset_id: 3, model_name: "m", dataset_name: "d" }
+  expect(parsePairLine({ ...line, ai_model_version_id: 7 })?.ai_model_version_id).toBe(7)
+  expect(parsePairLine(line)?.ai_model_version_id).toBeNull()
 })

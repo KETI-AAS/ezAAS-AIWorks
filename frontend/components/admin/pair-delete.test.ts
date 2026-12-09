@@ -17,3 +17,10 @@ test("행 수를 보이고, 막는 까닭 · 남기는 것 · 다시 읽음 글�
   const full = render({ ...plan, whole_pair: false, kept_dataset: true, blockers: [{ code: "serving_on", message: "서빙이 켜져 있다", items: ["7"] }] }, "내용이 바뀌었다.")
   for (const text of ["서빙이 켜져 있다 (7)", "데이터셋은 남깁니다", "마지막 버전만 지우고", "내용이 바뀌었다."]) expect(full).toContain(text)
 })
+
+test("서빙이 켜져서 막힐 때만 「서빙 끄기」 단추", () => {
+  const draw = (blockers: DeletePlan["blockers"]) => renderToStaticMarkup(createElement(DeletePreview, { plan: { ...plan, blockers }, onSleep: () => {} }))
+  expect(draw([{ code: "serving_on", message: "서빙이 켜져 있다", items: ["7"] }])).toContain("서빙 끄기</button>")
+  expect(draw([{ code: "train_running", message: "학습 중", items: ["1"] }])).not.toContain("pair-delete-sleep")
+  expect(draw([])).not.toContain("pair-delete-sleep")
+})

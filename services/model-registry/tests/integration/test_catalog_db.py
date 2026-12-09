@@ -96,6 +96,7 @@ def test_짝_목록과_상세는_모델_데이터셋_AAS_를_함께_준다(db_ur
     a, b, ds = seeded
     pairs = db_catalog.list_pairs(db_url, 10)
     assert len(pairs) == 2 and pairs[0]["aas_composition_id"] > pairs[1]["aas_composition_id"]
+    assert catalog_view.pair_item(pairs[0])["ai_model_version_id"] == b.ai_model_version_id  # 관리 화면의 삭제가 부르는 번호(0254)
     raw = db_catalog.get_pair(db_url, pairs[0]["aas_composition_id"])
     assert raw["model"]["model"]["name"] == "둘째 모델" and raw["dataset"]["dataset"]["ai_dataset_id"] == ds and raw["aas_json"]
     assert db_catalog.get_pair(db_url, 999_999) is None

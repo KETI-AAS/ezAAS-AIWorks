@@ -190,7 +190,7 @@ _BUSY = {
     "train_running": "UPDATE train_run SET status='queued', claimed_at=NULL, finished_at=NULL WHERE train_run_id=%(run)s",
     "inference_running": "UPDATE inference_job SET status='queued', claimed_at=NULL, started_at=NULL, finished_at=NULL"
                          " WHERE inference_job_id=%(job)s",
-    "serving_on": "UPDATE model_serving SET desired_state='on'",
+    "serving_on": "UPDATE model_serving SET state='waking', desired_state='on'",
     "slot_held": "INSERT INTO job_slot (pool, held_by_kind, held_by_job_id, held_since) VALUES ('train','train',%(run)s,now())",
     "hub_reference": "INSERT INTO hub_aas_instance (hub_instance_key, ingested_aas_instance_id) VALUES (1, %(instance)s)",
 }
@@ -207,6 +207,15 @@ def test_도는_작업_켜진_서빙_Hub_참조가_있으면_까닭과_함께_�
     error = _refused(db_url, ids.ai_model_version_id, admin, tmp_path)
     assert (error.status, error.code, error.reason) == (409, "registration.delete_blocked", code)
     assert _snapshot(conn) == before and list(tmp_path.iterdir()) == []
+
+
+def test_서빙이_재우는_중이면_거절하고_failed_짝은_지워진다(db_url, conn, admin, tmp_path):
+    ids = _register(db_url, admin, 1)
+    _engine_rows(conn, ids, admin)
+    conn.execute("UPDATE model_serving SET state='sleeping', desired_state='off'")
+    assert _refused(db_url, ids.ai_model_version_id, admin, tmp_path).reason == "serving_on"
+    conn.execute("UPDATE model_serving SET state='failed', desired_state='on', error_code='serving.container_exited'")
+    assert _delete(db_url, ids.ai_model_version_id, admin, tmp_path)["counts"]["model_serving"] == 1
 
 
 def test_다른_연결이_작업_행을_쥐고_있으면_기다리지_않고_거절한다(db_url, conn, admin, tmp_path):

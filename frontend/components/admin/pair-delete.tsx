@@ -1,23 +1,25 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { AasRow } from "@/lib/admin/admin-rows"
-import { countLines, deletePair, readDeletePlan, type DeletePlan } from "@/lib/admin/pair-delete"
+import { countLines, deletePair, readDeletePlan, servingToSleep, sleepThenReadPlan, type DeletePlan } from "@/lib/admin/pair-delete"
 
 type Step =
   | { kind: "loading" }
   | { kind: "preview"; plan: DeletePlan; notice?: string }
   | { kind: "confirm"; plan: DeletePlan }
   | { kind: "deleting"; plan: DeletePlan }
+  | { kind: "sleeping" }
   | { kind: "done"; restoreFile: string; total: number }
   | { kind: "failed"; message: string }
 
 /** 미리보기 창의 몸통. 막는 까닭이 있으면 그것을 먼저 보인다. */
-export function DeletePreview({ plan, notice }: { plan: DeletePlan; notice?: string }) {
+export function DeletePreview({ plan, notice, onSleep }: { plan: DeletePlan; notice?: string; onSleep?: (ids: number[]) => void }) {
+  const serving = servingToSleep(plan)
   return (
     <div className="flex flex-col gap-3 text-sm">
       {notice && (
@@ -33,6 +35,11 @@ export function DeletePreview({ plan, notice }: { plan: DeletePlan; notice?: str
             </li>
           ))}
         </ul>
+      )}
+      {onSleep && serving.length > 0 && (
+        <Button variant="outline" className="self-start" data-testid="pair-delete-sleep" onClick={() => onSleep(serving)}>
+          서빙 끄기
+        </Button>
       )}
       <ul className="flex max-h-60 flex-col divide-y divide-border overflow-y-auto" data-testid="pair-delete-counts">
         {countLines(plan.counts).map((c) => (
@@ -67,6 +74,20 @@ export function PairDeleteDialog({ row, onClose }: { row: AasRow; onClose: () =>
     void load()
   }, [load])
 
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+    }
+  }, [])
+
+  async function turnOff(ids: number[]) {
+    setStep({ kind: "sleeping" })
+    const r = await sleepThenReadPlan(versionId, ids, { alive: () => open.current })
+    setStep(r.kind === "ok" ? { kind: "preview", plan: r.plan, notice: r.notice } : { kind: "failed", message: r.message })
+  }
+
   async function run(plan: DeletePlan) {
     setStep({ kind: "deleting", plan })
     const r = await deletePair(versionId, plan.fingerprint)
@@ -85,7 +106,8 @@ export function PairDeleteDialog({ row, onClose }: { row: AasRow; onClose: () =>
           <DialogDescription>AAS 버전 {row.version}</DialogDescription>
         </DialogHeader>
         {step.kind === "loading" && <p className="text-sm text-muted-foreground">지울 내용을 읽는 중입니다.</p>}
-        {step.kind === "preview" && <DeletePreview plan={step.plan} notice={step.notice} />}
+        {step.kind === "preview" && <DeletePreview plan={step.plan} notice={step.notice} onSleep={(ids) => void turnOff(ids)} />}
+        {step.kind === "sleeping" && <p className="text-sm text-muted-foreground" data-testid="pair-delete-sleeping">서빙을 끄는 중입니다.</p>}
         {(step.kind === "confirm" || step.kind === "deleting") && (
           <p className="text-sm font-medium text-destructive" data-testid="pair-delete-confirm">
             정말 지울까요? {step.plan.total}행이 지워지고 화면에서는 되돌릴 수 없습니다.

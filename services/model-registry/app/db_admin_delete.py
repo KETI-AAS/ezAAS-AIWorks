@@ -375,9 +375,10 @@ def _blockers(conn: psycopg.Connection, ids: dict, nowait: str) -> list[Blocker]
     add("inference_running", "추론이 대기 중이거나 도는 중이다",
         "SELECT inference_job_id FROM inference_job WHERE inference_job_id = ANY(%(infer)s::bigint[])"
         " AND status IN ('queued','starting','running') ORDER BY 1")
-    serving = conn.execute("SELECT ai_model_version_id, state, desired_state FROM model_serving"
+    serving = conn.execute("SELECT ai_model_version_id, state FROM model_serving"
                            " WHERE ai_model_version_id = ANY(%(versions)s::bigint[]) ORDER BY 1" + nowait, ids).fetchall()
-    on = tuple(str(v) for v, state, desired in serving if state != "off" or desired != "off")
+    # failed 는 막지 않는다: 에이전트가 띄우지 않고, 다시 켜기 전에는 off 로 돌아가지 않아 막으면 영영 못 지운다
+    on = tuple(str(v) for v, state in serving if state in ("waking", "on", "sleeping"))
     if on:
         found.append(Blocker("serving_on", "서빙(추론 모델)이 켜져 있다. 끈 뒤에 지운다", on))
     add("slot_held", "작업 자리를 쥔 작업이 있다",

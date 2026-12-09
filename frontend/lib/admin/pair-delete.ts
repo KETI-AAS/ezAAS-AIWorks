@@ -1,4 +1,6 @@
-// 관리 화면의 AI 페어 삭제(0254): 미리보기 · 삭제 부름과 글. React 없음.
+// 관리 화면의 AI 페어 삭제(0254): 미리보기 · 삭제 · 서빙 끄기 부름과 글. React 없음.
+import { sleepModel, type DeResult } from "@/lib/de/client"
+
 export type DeletePlan = {
   whole_pair: boolean
   counts: Record<string, number>
@@ -108,4 +110,47 @@ export async function deletePair(versionId: number, fingerprint: string, send: t
     // 보낸 뒤에 끊기면 지워졌는지 모른다 — 실패라고 단정하지 않는다
     return { kind: "failed", message: "응답을 받지 못해 지워졌는지 알 수 없습니다. 목록을 다시 열어 확인해 주세요" }
   }
+}
+
+/** 막는 것이 켜진 서빙뿐일 때 끌 모델 버전. 다른 까닭이 있으면 꺼도 못 지우므로 비운다(도는 추론을 건드리지 않는다). */
+export function servingToSleep(plan: DeletePlan): number[] {
+  if (plan.blockers.length === 0 || plan.blockers.some((b) => b.code !== "serving_on")) return []
+  return plan.blockers.flatMap((b) => b.items.map(Number)).filter((n) => Number.isInteger(n) && n > 0)
+}
+
+export type SleepDeps = {
+  sleep: (id: number) => Promise<DeResult<unknown>>
+  read: (id: number) => Promise<PlanResult>
+  pause: () => Promise<void>
+  /** 창이 닫히면 false — 그만 읽는다 */
+  alive: () => boolean
+}
+
+const SLEEP_DEPS: SleepDeps = {
+  sleep: sleepModel,
+  read: (id) => readDeletePlan(id),
+  pause: () => new Promise((done) => setTimeout(done, 2000)),
+  alive: () => true,
+}
+
+/** 엔진에 끄기를 부른다(삭제 트랜잭션 밖). 바로 off 가 되지 않으므로 서빙 막힘이 없어질 때까지 미리보기를 다시 읽는다. */
+export async function sleepThenReadPlan(
+  versionId: number,
+  servingIds: number[],
+  deps: Partial<SleepDeps> = {},
+  tries = 45,
+): Promise<PlanResult & { notice?: string }> {
+  const { sleep, read, pause, alive } = { ...SLEEP_DEPS, ...deps }
+  for (const id of servingIds) {
+    const r = await sleep(id)
+    if (r.kind !== "ok") return { ...(await read(versionId)), notice: `서빙을 끄지 못했습니다: ${r.message}.` }
+  }
+  let found = await read(versionId)
+  for (let n = 1; n < tries && alive(); n++) {
+    if (found.kind !== "ok" || !found.plan.blockers.some((b) => b.code === "serving_on")) break
+    await pause()
+    found = await read(versionId)
+  }
+  const still = found.kind === "ok" && found.plan.blockers.some((b) => b.code === "serving_on")
+  return { ...found, notice: still ? "아직 서빙이 꺼지는 중입니다. 잠시 뒤 다시 눌러 주세요." : "서빙을 껐습니다." }
 }
