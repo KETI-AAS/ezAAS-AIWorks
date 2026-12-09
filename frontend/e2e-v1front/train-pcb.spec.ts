@@ -119,12 +119,32 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   await dsSelect.selectOption(String(dsId))
   const vOn = page.getByTestId("train-validation-on")
   if (await vOn.isChecked()) await vOn.uncheck()
-  await page.getByRole("button", { name: "학습 시작" }).click()
+  // 7단계 프로그램 출력(0275): 누른 뒤 3초 안에 첫 줄 또는 「학습 준비 중」(「읽는 중」 은 치지 않는다)
+  const startButton = page.getByRole("button", { name: "학습 시작" })
+  await expect(startButton).toBeEnabled({ timeout: 30_000 })
+  const output = page.getByTestId("train-output")
+  const lines = output.getByTestId("train-output-line")
+  const preparing = output.getByTestId("train-output-empty").filter({ hasText: "학습 준비 중" })
+  const clickedAt = Date.now()
+  await startButton.click()
+  await expect(lines.first().or(preparing)).toBeVisible({ timeout: 3_000 })
+  summary.output_first_ms = Date.now() - clickedAt
   const jobText = await page.getByTestId("train-job-id").textContent({ timeout: 60_000 })
   const jobId = Number(jobText)
   expect(jobId).toBeGreaterThan(0)
   summary.train_run_id = jobId
   mark("train_started")
+
+  // 도는 동안 줄 > 0 이고 늘어난다(수만 적는다)
+  await expect.poll(() => lines.count(), { timeout: 5 * 60_000, intervals: [500] }).toBeGreaterThan(0)
+  const firstLines = await lines.count()
+  await expect.poll(() => lines.count(), { timeout: 10 * 60_000, intervals: [1000] }).toBeGreaterThan(firstLines)
+  const grownLines = await lines.count()
+  const atGrowth = await call(DE, `/train-runs/${jobId}`)
+  summary.output_lines = { first: firstLines, grown: grownLines, status_at_growth: atGrowth.body.status }
+  expect(["succeeded", "failed", "canceled"], "줄이 늘 때 학습은 아직 끝나지 않았다").not.toContain(String(atGrowth.body.status))
+  await expect(output, "도는 동안 출력 칸은 펼쳐져 있다").toHaveAttribute("open", "")
+  mark("output_grown")
 
   // 7단계 — 엔진이 끝날 때까지(화면 낱말 「완료」 = 엔진 succeeded)
   const run = await until("학습 끝", 20 * 60_000, async () => {
@@ -139,6 +159,15 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   const report = await call(DE, `/train-runs/${jobId}/report`)
   saveRaw("report.json", report.body)
   summary.report = { status: report.status, verdict: report.body?.result?.validation_verdict ?? null }
+
+  // 끝나면 결과 지표(대표 지표 값)가 보이고, 출력 줄은 접힌 채 남는다
+  const metric = page.getByTestId("report-row-312")
+  await expect(metric).toBeVisible({ timeout: 60_000 })
+  await expect(metric).not.toHaveAttribute("data-missing", "true")
+  await expect(output).not.toHaveAttribute("open", "")
+  const endLines = await lines.count()
+  expect(endLines, "끝난 뒤에도 줄이 남는다").toBeGreaterThanOrEqual(grownLines)
+  summary.output_lines_end = endLines
 
   // 「등록」(R11) → 새 판
   const regBtn = page.getByTestId("train-register")
