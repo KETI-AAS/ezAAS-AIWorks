@@ -110,6 +110,12 @@ test("조치: 버전 기록은 등록 서버의 버전을 보이고, 다시 검�
   await page.keyboard.press("Escape")
   await expect(page.getByRole("menuitem")).toHaveCount(0)
 
+  // AI 페어 줄의 메뉴는 「삭제」 하나(0254)
+  await page.getByTestId("aas-row-pair-3").getByRole("button", { name: "더 보기" }).click()
+  await expect(page.getByRole("menuitem")).toHaveText(["삭제"])
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menuitem")).toHaveCount(0)
+
   await modelRow(page, "설비 전력 회귀 모델").getByRole("button", { name: "더 보기" }).click()
   await page.getByRole("menuitem", { name: "버전 기록" }).click()
   await expect(page.getByTestId("version-dialog").getByTestId("version-line")).toHaveCount(2)

@@ -155,6 +155,7 @@ const LIST_DATASETS = [catalogDataset(5, "설비 고장 기록", "classification
 const catalogPair = (id, m, d) => ({
   aas_composition_id: id, ai_model_id: m.ai_model_id, model_name: m.name, ai_dataset_id: d.ai_dataset_id, dataset_name: d.name,
   aas_identifier: null, aas_version_label: "1.0", created_at: "2026-11-26T01:00:00Z",
+  ai_model_version_id: m.latest_version.ai_model_version_id,
 })
 const LIST_PAIRS = [catalogPair(33, LIST_MODELS[1], LIST_DATASETS[1]), catalogPair(3, LIST_MODELS[0], LIST_DATASETS[0])]
 const READY_VERSION = { ...VERSION, prepare: { job_id: 1, status: "succeeded", error: null, provenance: "real", scan_verdict: "clean" } }
