@@ -241,3 +241,41 @@ def test_넘길_주소는_설정값이고_비면_8101(monkeypatch):
         with pytest.raises(MissingSetting) as ei:
             load_settings()
         assert name in str(ei.value)
+
+
+# 0282: 0279(서버 사이 비밀)와 0268(넘김)이 한 가지로 합쳐지며 드러난 홉. 입력 파일 서비스도 같은 REGISTRY_RELAY_TOKEN 을 요구하므로,
+# 등록 서비스가 넘길 때 같은 값을 붙이지 않으면 서버에서 v1 화면의 입력 파일 올리기가 401 로 끊긴다.
+TOKEN = "test-relay-secret-0282"
+
+
+def test_토큰이_켜져_있으면_넘기는_요청에_같은_토큰이_붙는다(stack, monkeypatch):
+    rec = stack["rec"]
+    rec.reset("ok")
+    _point(stack)
+    monkeypatch.setenv("REGISTRY_RELAY_TOKEN", TOKEN)
+    r = _post(stack, b"a,b\n1,2\n", {"Content-Type": "text/csv", "X-Actor-User-Id": "42",
+                                      "X-Aiworks-Relay-Token": TOKEN.encode()})
+    assert r.status_code == 201
+    assert rec.headers[b"x-aiworks-relay-token"] == TOKEN.encode()
+    assert TOKEN not in r.text and "x-aiworks-relay-token" not in {k.lower() for k in r.headers}  # 값을 되돌려주지 않는다
+
+
+def test_토큰이_켜져_있고_들어온_요청에_토큰이_없으면_넘기지_않고_401(stack, monkeypatch):
+    rec = stack["rec"]
+    rec.reset("ok")
+    _point(stack)
+    monkeypatch.setenv("REGISTRY_RELAY_TOKEN", TOKEN)
+    # 몸통을 읽기 전에 401 + connection: close 로 답하므로(0279) 본문 없는 요청으로 본다 — 본문을 보내는 중에 끊기는 것은 이 시험의 관심이 아니다
+    r = _post(stack, b"", {"Content-Type": "text/csv", "X-Actor-User-Id": "42"})
+    assert r.status_code == 401
+    assert rec.headers == {} and rec.size == 0  # 입력 파일 서비스까지 닿지 않았다
+
+
+def test_토큰이_꺼져_있으면_토큰_머리글을_만들어_붙이지_않는다(stack, monkeypatch):
+    rec = stack["rec"]
+    rec.reset("ok")
+    _point(stack)
+    monkeypatch.delenv("REGISTRY_RELAY_TOKEN", raising=False)
+    r = _post(stack, b"a,b\n1,2\n", {"Content-Type": "text/csv", "X-Actor-User-Id": "42", "X-Aiworks-Relay-Token": "anything"})
+    assert r.status_code == 201
+    assert b"x-aiworks-relay-token" not in rec.headers  # 받은 값을 그대로 옮기지도 않는다(우리 값만 붙인다)

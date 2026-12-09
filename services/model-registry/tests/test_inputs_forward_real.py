@@ -5,6 +5,7 @@
 # 표시 input_files: 기본 판에서 빠진다. 돌리려면 input-files 에서 uv sync 뒤
 #   uv run pytest -m input_files tests/test_inputs_forward_real.py
 # (다른 자리의 파이썬이면 REGISTRY_INPUT_FILES_PYTHON 에 그 경로).
+import contextlib
 import dataclasses
 import os
 import socket
@@ -43,8 +44,9 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-@pytest.fixture(scope="module")
-def stack():
+@contextlib.contextmanager
+def running_stack(token: str = ""):
+    """진짜 입력 파일 서비스 + 등록 서비스(넘김)를 띄운다. token 이 있으면 두 서비스 모두 그 서버 사이 비밀(0279)을 켠다."""
     port = _free_port()
     env = {
         **os.environ,
@@ -53,6 +55,9 @@ def stack():
         "REGISTRY_DB_URL": "postgresql://unused@127.0.0.1:1/unused",
         "REGISTRY_INPUT_MAX_BYTES": str(MAX), "REGISTRY_LOG_FORMAT": "text",
     }
+    env.pop("REGISTRY_RELAY_TOKEN", None)
+    if token:
+        env["REGISTRY_RELAY_TOKEN"] = token
     proc = subprocess.Popen(
         [_python(), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"],
         cwd=INPUT_FILES, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -76,15 +81,26 @@ def stack():
             settings = dataclasses.replace(load_settings(), inputs_url=url, inputs_timeout_seconds=30.0)
         main._state.clear()
         main._state["settings"] = settings
-        registry = Served(main.app)
-        try:
-            yield {"registry": registry.url, "inputs": url}
-        finally:
-            registry.stop()
-            main._state.clear()
+        with pytest.MonkeyPatch.context() as mp:  # 등록 서비스(이 프로세스)가 보는 토큰 설정도 같게
+            if token:
+                mp.setenv("REGISTRY_RELAY_TOKEN", token)
+            else:
+                mp.delenv("REGISTRY_RELAY_TOKEN", raising=False)
+            registry = Served(main.app)
+            try:
+                yield {"registry": registry.url, "inputs": url}
+            finally:
+                registry.stop()
+                main._state.clear()
     finally:
         proc.terminate()
         proc.wait(10)
+
+
+@pytest.fixture(scope="module")
+def stack():
+    with running_stack() as st:
+        yield st
 
 
 def _both(stack, content, headers):

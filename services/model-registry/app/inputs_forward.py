@@ -8,6 +8,7 @@ from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse, Response
 
 from .logsetup import current_request_id
+from .relay_token import HEADER as RELAY_TOKEN_HEADER, expected_token
 
 log = logging.getLogger("model-registry")
 
@@ -33,6 +34,11 @@ def _headers(request: Request) -> list[tuple[bytes, bytes]]:
         for name in FORWARD_HEADERS
         if (value := request.headers.get(name)) is not None
     ]
+    # 0282: 입력 파일 서비스도 같은 서버 사이 비밀(0279)을 본다. 이 요청은 우리 미들웨어가 이미 확인했으므로 받은 머리글을 옮기지 않고
+    # 우리 설정값을 붙인다 — 꺼져 있으면(값이 비면) 붙이지 않는다. 값은 로그 · 응답에 쓰지 않는다.
+    token = expected_token()
+    if token:
+        out.append((RELAY_TOKEN_HEADER, token.encode("utf-8")))
     request_id = current_request_id()
     if request_id != "-":
         out.append((b"x-request-id", request_id.encode("ascii")))
