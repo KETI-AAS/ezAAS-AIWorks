@@ -1,4 +1,5 @@
-import { deployEngineDevActorUserId, registryEngineUrl } from "@/lib/config"
+import { registryEngineUrl } from "@/lib/config"
+import { setServerActor } from "@/lib/registry/actor-header"
 import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 
 export const dynamic = "force-dynamic"
@@ -28,8 +29,7 @@ async function storeInput(request: Request, requestId: string): Promise<Response
   }
   const len = request.headers.get("content-length")
   if (len) headers.set("content-length", len)
-  const actor = deployEngineDevActorUserId()
-  if (actor) headers.set("x-actor-user-id", actor)
+  setServerActor(headers, "registry")
 
   try {
     const upstream = await fetch(`${registryEngineUrl()}/inference-inputs`, {

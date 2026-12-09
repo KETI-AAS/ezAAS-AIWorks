@@ -1,5 +1,6 @@
 // 서버 전용. 등록 서비스로 본문을 읽지 않고 흘리는 중계의 몸통.
-import { deployEngineDevActorUserId, registryEngineUrl } from "@/lib/config"
+import { registryEngineUrl } from "@/lib/config"
+import { setServerActor } from "./actor-header"
 import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 
 export function registryErrorResponse(status: number, code: string, message: string, retryable: boolean): Response {
@@ -23,8 +24,7 @@ async function relayBody(request: Request, path: string, forward: readonly strin
   }
   const len = request.headers.get("content-length")
   if (len) headers.set("content-length", len)
-  const actor = deployEngineDevActorUserId()
-  if (actor) headers.set("x-actor-user-id", actor)
+  setServerActor(headers, "registry")
 
   try {
     const upstream = await fetch(`${registryEngineUrl()}${path}`, {
@@ -54,8 +54,7 @@ export function relayGetToRegistry(request: Request, path: string, allowedQuery:
 async function relayGetBody(request: Request, path: string, allowedQuery: readonly string[], requestId: string): Promise<Response> {
   const headers = new Headers()
   headers.set(REQUEST_ID_HEADER, requestId)
-  const actor = deployEngineDevActorUserId()
-  if (actor) headers.set("x-actor-user-id", actor)
+  setServerActor(headers, "registry")
   const incoming = new URL(request.url).searchParams
   const query = new URLSearchParams()
   for (const name of allowedQuery) {

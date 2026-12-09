@@ -1,6 +1,7 @@
 // 서버 전용. 등록 서비스의 목록 · 상세 읽기 길(GET /catalog/...)을 부른다. 닿지 못하거나 꼴이 틀리면 지어내지 않고 unreachable / error 로 답한다.
 // 쓰기 길은 없다. 없는 번호는 not_found.
-import { deployEngineDevActorUserId, registryEngineUrl } from "@/lib/config"
+import { registryEngineUrl } from "@/lib/config"
+import { serverActorRecord } from "./actor-header"
 
 import { parseDataset, parseDatasetDetail, parseItems, parseModel, parseModelDetail, parsePairDetail, parsePairLine } from "./catalog-parse"
 import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairDetail, CatalogPairLine } from "./catalog-types"
@@ -14,9 +15,8 @@ export type CatalogResult<T> =
 const bad = (what: string) => ({ kind: "error" as const, code: "catalog.bad_shape", message: `등록 서버가 올바르지 않은 응답을 보냈습니다: ${what}` })
 
 async function get(path: string): Promise<{ status: number; body: unknown } | null> {
-  const actor = deployEngineDevActorUserId()
   try {
-    const res = await fetch(`${registryEngineUrl()}${path}`, { cache: "no-store", headers: actor ? { "X-Actor-User-Id": actor } : {} })
+    const res = await fetch(`${registryEngineUrl()}${path}`, { cache: "no-store", headers: serverActorRecord("registry") })
     let body: unknown = null
     try {
       body = await res.json()

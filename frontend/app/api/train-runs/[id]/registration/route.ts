@@ -1,4 +1,5 @@
-import { deployEngineDevActorUserId, registryEngineUrl } from "@/lib/config"
+import { registryEngineUrl } from "@/lib/config"
+import { setServerActor } from "@/lib/registry/actor-header"
 import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 
 export const dynamic = "force-dynamic"
@@ -31,8 +32,7 @@ async function register(
     const v = request.headers.get(name)
     if (v) headers.set(name, v)
   }
-  const actor = deployEngineDevActorUserId()
-  if (actor) headers.set("x-actor-user-id", actor)
+  setServerActor(headers, "registry")
 
   try {
     const upstream = await fetch(`${registryEngineUrl()}/train-runs/${id}/registration`, {

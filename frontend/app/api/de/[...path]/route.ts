@@ -1,5 +1,6 @@
-import { deployEngineUrl, deployEngineDevActorUserId } from "@/lib/config"
+import { deployEngineUrl } from "@/lib/config"
 import { readBodyLimited } from "@/lib/de/relay-body"
+import { setServerActor } from "@/lib/registry/actor-header"
 import { REQUEST_ID_HEADER, routePattern, withRequestId } from "@/lib/request-id"
 
 export const dynamic = "force-dynamic"
@@ -92,8 +93,7 @@ async function forward(request: Request, joined: string, method: string, request
   headers.set(REQUEST_ID_HEADER, requestId)
   // 압축을 풀었다 다시 모으지 않도록 평문으로 받는다.
   headers.set("accept-encoding", "identity")
-  const actor = deployEngineDevActorUserId()
-  if (actor) headers.set("x-actor-user-id", actor)
+  setServerActor(headers, "engine")
 
   try {
     // 본문은 DE 로 넘기기 전에 상한을 본다. 통째로 메모리에 올리기 전에 막는다.
