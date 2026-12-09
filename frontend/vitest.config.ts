@@ -9,6 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["lib/**/*.test.ts"],
+    // registry 0275: 프로그램 출력 칸 시험(components) 도 돌린다. 화면 없이(node) 서버 그리기까지만.
+    include: ["lib/**/*.test.ts", "components/**/*.test.ts"],
   },
 })

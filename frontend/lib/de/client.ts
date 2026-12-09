@@ -1,4 +1,5 @@
 // 브라우저에서 부른다. 같은 출처의 /api/de/... 중계만 부르고 DE 주소는 모른다.
+import type { OutputPage } from "@/lib/training/output-lines"
 import type { TrainRunReport } from "@/lib/training/report-body"
 import { messageForError } from "./messages"
 
@@ -461,6 +462,9 @@ export const submitTrainRun = (body: TrainRunBody, idempotencyKey: string) =>
 
 export const getTrainRun = (id: number) => call<JobBody>(`train-runs/${id}`)
 export const trainRunEventsUrl = (id: number) => `${BASE}/train-runs/${id}/events`
+// 프로그램 출력 줄(계약 7장): 쌓인 줄은 줄 api, 새 줄은 상태 흐름과 같은 길에 log=true 로 받는다.
+export const getTrainRunLogs = (id: number, after: number) => call<OutputPage>(`train-runs/${id}/logs?after=${after}&limit=2000`)
+export const trainRunLogEventsUrl = (id: number, after: number) => `${BASE}/train-runs/${id}/events?log=true&log_after=${after}`
 export const getTrainRunReport = (id: number) => call<TrainRunReport>(`train-runs/${id}/report`)
 export const trainRunModelFileUrl = (id: number) => `${BASE}/train-runs/${id}/model-file`
 export type TrainArtifactKind = "bundle" | "aasx"
