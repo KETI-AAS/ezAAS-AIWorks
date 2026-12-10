@@ -34,6 +34,8 @@ export function registeredFromRow(row: RegistrationRow, lookup: PrepareLookup): 
       version: row.dataset.current_version ?? "",
       reused: false,
       notes: [],
+      // 등록 2단계 제목(0296) — 행에 남은 값. 없으면 칸 없음(이름 하나만 보인다)
+      ...(row.dataset.title ? { title: row.dataset.title } : {}),
     },
   }
 }

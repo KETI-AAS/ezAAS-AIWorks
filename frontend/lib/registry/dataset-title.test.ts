@@ -1,6 +1,8 @@
 // 0296: 서비스의 데이터셋 제목 칸(title · dataset_title)을 읽어 화면 Dataset 의 name(제목) · aasName(저장된 이름)으로. 시험 자료는 지어낸 것.
 import { describe, expect, it } from "vitest"
 
+import { registeredFromRow } from "@/lib/register/result-from-row"
+import { datasetNameParts } from "./dataset-name"
 import { toDataset, withPairTitle } from "./catalog-adapter"
 import { parseDataset, parsePairLine } from "./catalog-parse"
 
@@ -36,5 +38,23 @@ describe("데이터셋 제목 읽기", () => {
     const none = toDataset(withPairTitle(parsed, undefined))
     expect([none.name, none.aasName]).toEqual([URN, undefined])
     expect(parsed.title).toBe("가장 새 제목") // 입력은 고치지 않는다
+  })
+})
+
+describe("주소로 다시 연 등록 결과", () => {
+  const row = (title?: string) => ({
+    ai_model_version_id: 5, ai_model_id: 2, name: "지어낸 모델", task_type: null, created_at: "2026-12-10T00:00:00Z",
+    aas_composition_id: 3, aas_identifier: null, aas_version_label: null,
+    dataset: { ai_dataset_id: 7, name: URN, product_aas_identifier: null, undecided: false, current_aid_version_id: 9, current_version: "1.0",
+      ...(title ? { title } : {}) },
+  })
+  it("행의 제목을 결과에 싣고, 결과 화면 글은 제목 앞 · urn 곁", () => {
+    const r = registeredFromRow(row("지어낸 제목"), null)
+    expect(datasetNameParts(r.dataset.name, r.dataset.title)).toEqual({ main: "지어낸 제목", sub: URN })
+  })
+  it("옛 행(제목 없음)은 칸이 없고 이름 하나", () => {
+    const r = registeredFromRow(row(), null)
+    expect("title" in r.dataset).toBe(false)
+    expect(datasetNameParts(r.dataset.name, r.dataset.title)).toEqual({ main: URN })
   })
 })

@@ -10,6 +10,8 @@ export type RegistrationDataset = {
   undecided: boolean
   current_aid_version_id: number | null
   current_version: string | null
+  /** 등록 2단계 제목(0296 · 등록한 판의 것). 옛 서비스 · 제목 없음이면 칸 없음 */
+  title?: string
 }
 export type RegistrationRow = {
   ai_model_version_id: number
@@ -117,6 +119,7 @@ export function parseRow(v: unknown): RegistrationRow | null {
       undecided: d.undecided,
       current_aid_version_id: d.current_aid_version_id,
       current_version: d.current_version,
+      ...(typeof d.title === "string" && d.title.trim() !== "" ? { title: d.title.trim() } : {}),
     },
     ...sourceFields(r),
     ...laterFields(r),

@@ -8,6 +8,7 @@ import pytest
 
 from app import catalog_view, db_catalog, db_training_dataset
 from app.db import register_rows
+from app.db_read import get_registration
 from tests.integration.test_dataset_file_db import _file
 from tests.integration.test_db import AAS_JSON, COLUMNS, _dataset, _ref
 from tests.integration.test_train_register_db import _seed_run
@@ -112,3 +113,11 @@ def test_제목_없는_판에서_학습해도_이어받기는_제목을_쓰지_�
     db_training_dataset.inherit_from_train_run(db_url, run, child.ai_model_version_id)
     reg = conn.execute("SELECT details -> '_registry' FROM model_version WHERE ai_model_version_id = %s", (child.ai_model_version_id,)).fetchone()[0]
     assert "dataset_title" not in reg and reg["training_dataset"]["state"] == "linked"
+
+
+def test_주소로_다시_연_등록_결과의_행도_그_판의_제목을_싣고_옛_행은_None(db_url, conn, actor_id):
+    titled = _reg(db_url, actor_id, "urn:example:aas:row1", " 지어낸 행 제목 ", model="행 모델")
+    old = _reg(db_url, actor_id, "urn:example:aas:row2", None, model="옛 행 모델", dataset=_rows("urn:example:dataset:title-test:row"))
+    assert get_registration(db_url, titled.ai_model_version_id)["dataset"]["title"] == "지어낸 행 제목"
+    assert get_registration(db_url, old.ai_model_version_id)["dataset"]["title"] is None
+    assert get_registration(db_url, titled.ai_model_version_id)["dataset"]["name"] == URN  # 이름은 저장된 그대로

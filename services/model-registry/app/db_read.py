@@ -74,6 +74,11 @@ def _training_dataset(registry: Any) -> dict[str, Any] | None:
     return {"state": state} if state == "link_failed" else None
 
 
+def _dataset_title(registry: Any) -> str | None:
+    t = registry.get("dataset_title") if isinstance(registry, dict) else None
+    return (t.strip() or None) if isinstance(t, str) else None
+
+
 def _row(r: tuple) -> dict[str, Any]:
     return {
         "ai_model_version_id": r[0], "ai_model_id": r[1], "name": r[2], "task_type": r[3],
@@ -83,6 +88,8 @@ def _row(r: tuple) -> dict[str, Any]:
             "ai_dataset_id": r[8], "name": r[9], "product_aas_identifier": r[10],
             "undecided": r[10] == UNDECIDED_DATASET,
             "current_aid_version_id": r[11], "current_version": r[12],
+            # 등록 2단계 제목(0296) — 등록한 판 details._registry.dataset_title. 주소로 다시 연 등록 결과가 이름 앞에 보인다. 옛 행 · 제목 없음은 None
+            "title": _dataset_title(r[14]),
         },
         "has_train_contract": bool(r[13]),
         **_source_fields(r[14]),
