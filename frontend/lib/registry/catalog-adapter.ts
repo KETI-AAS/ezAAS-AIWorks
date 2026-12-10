@@ -7,6 +7,7 @@ import type { AasEnvironment, Submodel } from "@/lib/aas/aas-types"
 
 import { datasetEntryId, modelEntryId, pairEntryId } from "./catalog-ids"
 import { datasetNameParts } from "./dataset-name"
+import { toDatasetOrigin } from "./dataset-origin"
 import { representativeVersionId } from "./model-links"
 import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairLine } from "./catalog-types"
 
@@ -155,10 +156,13 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
   const versions = "versions" in d
     ? d.versions.map((v) => ({ version: v.version, date: dateOf(v.created_at), author: NONE, changes: v.records !== null ? `${v.records.toLocaleString("ko-KR")}행` : NONE }))
     : d.version ? [{ version: d.version.version, date: dateOf(d.version.created_at), author: NONE, changes: NONE }] : []
+  const origin = toDatasetOrigin(d.origin)
   return {
     id,
     // 화면에 보이는 이름만 바꾼다 — 제목이 있으면 제목 + 작은 저장 이름(0296), 없으면 「Null」 같은 빈 자리 글은 「이름 없음(AAS 값 …)」
     ...datasetShown(d.name, d.title),
+    // 줄의 출처(0297) — 칸이 없는 옛 서비스 · 모르는 꼴이면 싣지 않는다(배지 없음)
+    ...(origin ? { origin } : {}),
     version: d.version?.version ?? NONE,
     description: d.description ?? d.source ?? "",
     createdAt: dateOf(d.created_at),

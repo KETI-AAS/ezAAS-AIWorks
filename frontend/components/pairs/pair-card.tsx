@@ -17,6 +17,7 @@ import {
   Star,
 } from "lucide-react"
 
+import { DatasetOriginTag } from "@/components/registry/dataset-origin-tag"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
@@ -27,7 +28,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
+import { getTaskThumbnail, type AssetPair, type DatasetOrigin } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
 function formatCompact(n: number): string {
@@ -79,6 +80,7 @@ function AssetNode({
   kind,
   name,
   aasName,
+  origin,
   subtitle,
   image,
   featured = false,
@@ -87,6 +89,8 @@ function AssetNode({
   name: string
   /** 데이터셋 이름이 제목일 때 곁에 작게 보일 저장 이름(0296) */
   aasName?: string
+  /** 데이터셋 줄의 출처(0297) — 데이터셋 쪽만 */
+  origin?: DatasetOrigin
   subtitle: string
   image?: string
   featured?: boolean
@@ -136,6 +140,7 @@ function AssetNode({
           </span>
         )}
         <span className="truncate text-xs text-muted-foreground">{subtitle}</span>
+        {isDataset && <DatasetOriginTag origin={origin} className="mt-0.5" />}
       </div>
     </div>
   )
@@ -202,6 +207,7 @@ export function PairCard({
               kind="dataset"
               name={pair.dataset.name}
               aasName={pair.dataset.aasName}
+              origin={pair.dataset.origin}
               subtitle={`${pair.dataset.labelType} · ${pair.task}`}
               featured={isFeatured}
             />

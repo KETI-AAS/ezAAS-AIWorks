@@ -49,6 +49,30 @@ LEFT JOIN LATERAL (SELECT tv2.details -> '_registry' ->> 'dataset_title' AS titl
                      AND btrim(COALESCE(tv2.details -> '_registry' ->> 'dataset_title', '')) <> ''
                    ORDER BY tv2.ai_model_version_id DESC LIMIT 1) tt ON true
 """
+# 데이터셋 줄의 출처(0297 · walk 발견 p). 학습 결과 등록은 엔진 AAS 의 데이터셋 urn 으로 새 ai_dataset 을 만들고, 화면 이름(0283) · 제목(0296)은
+# 원래 데이터셋과 같아진다 — 줄을 가를 칸. 이 데이터셋의 어느 판에든 묶인(details._registry.dataset_version_id) 모델 판이 학습 결과
+# (train_result.produced_model_version_id)이면 그 학습들을 모은다. 판 단위로 본다(_TITLE_OF_DATASET 과 같은 묶기 길). 지운 모델의 학습도
+# 세고 이름만 비운다 — 모델을 지웠다고 「올린 데이터」 가 되지 않는다. 원본 데이터셋은 그 학습이 읽은 데이터의 등록 판이 묶인 데이터셋
+# (ai_ready 사슬: dataset_build.ai_model_version_id → 그 판의 dataset_version_id, 아니면 train_run.aid_version_id)이고 자기 자신은 뺀다.
+_ORIGIN_OF_DATASET = """
+LEFT JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('train_run_id', r.train_run_id, 'ai_model_id', ov.ai_model_id,
+                                                       'model_name', om.name, 'ai_model_version_id', ov.ai_model_version_id)
+                                    ORDER BY r.train_run_id, ov.ai_model_version_id) AS runs,
+                          (array_agg(COALESCE(sdv.aid_id, rdv.aid_id) ORDER BY r.train_run_id)
+                             FILTER (WHERE COALESCE(sdv.aid_id, rdv.aid_id) IS NOT NULL
+                                       AND COALESCE(sdv.aid_id, rdv.aid_id) <> d.ai_dataset_id))[1] AS source_id
+                   FROM dataset_version odv
+                   JOIN model_version ov ON ov.details -> '_registry' ->> 'dataset_version_id' = odv.aid_version_id::text
+                   JOIN train_result ot ON ot.produced_model_version_id = ov.ai_model_version_id
+                   JOIN train_run r ON r.train_run_id = ot.train_run_id
+                   LEFT JOIN ai_model om ON om.ai_model_id = ov.ai_model_id AND om.deleted_at IS NULL
+                   LEFT JOIN ai_ready_dataset sa ON sa.ai_ready_dataset_id = r.ai_ready_dataset_id
+                   LEFT JOIN dataset_build sb ON sb.dataset_build_id = sa.dataset_build_id
+                   LEFT JOIN model_version sv ON sv.ai_model_version_id = sb.ai_model_version_id
+                   LEFT JOIN dataset_version sdv ON sdv.aid_version_id::text = sv.details -> '_registry' ->> 'dataset_version_id'
+                   LEFT JOIN dataset_version rdv ON rdv.aid_version_id = r.aid_version_id
+                   WHERE odv.aid_id = d.ai_dataset_id) og ON true
+"""
 
 
 def _shown(sql: str, *, per_pair: bool = True) -> str:
@@ -165,10 +189,11 @@ SELECT d.ai_dataset_id, COALESCE(tn.name, d.name) AS name, tt.title AS title, d.
        (SELECT count(*) FROM aas_composition c WHERE c.ai_dataset_id = d.ai_dataset_id) AS pair_count,
        dv.aid_version_id, dv.version, dv.storage, dv.created_at AS version_created_at, dv.size_information,
        dv.labeled, dv.contact_information, dv.boundary_conditions, (dv.metadata - 'aiworks_train_contract') AS metadata,
-       COALESCE(dv.metadata -> '_registry' -> 'dataset_file', mf.summary) AS file_summary
+       COALESCE(dv.metadata -> '_registry' -> 'dataset_file', mf.summary) AS file_summary,
+       og.runs AS origin_runs, og.source_id AS origin_source_id
 FROM ai_dataset d
 {SHOWN}
-LEFT JOIN LATERAL (SELECT v.* FROM dataset_version v WHERE v.aid_id = d.ai_dataset_id
+""" + _ORIGIN_OF_DATASET + """LEFT JOIN LATERAL (SELECT v.* FROM dataset_version v WHERE v.aid_id = d.ai_dataset_id
                    ORDER BY (v.aid_version_id = d.current_dataset_version_id) DESC, v.aid_version_id DESC LIMIT 1) dv ON true
 -- 데이터셋 판에 파일 요약(0234)이 없으면 그 판에 묶인 모델 판에서(첫 판이 거기에만 적었다). 같은 판은 같은 파일이라 가장 새 것 하나.
 LEFT JOIN LATERAL (SELECT mv.details -> '_registry' -> 'dataset_file' AS summary FROM model_version mv

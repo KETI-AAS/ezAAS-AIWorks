@@ -6,6 +6,7 @@ import Link from "next/link"
 import { ArrowUpRight, Boxes, Images } from "lucide-react"
 
 import { DatasetName } from "@/components/registry/dataset-name"
+import { DatasetOriginTag } from "@/components/registry/dataset-origin-tag"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -48,6 +49,8 @@ export function DatasetCard({ dataset, index = 0, usedBy: usedByProp }: { datase
                 {dataset.version}
               </Badge>
             </div>
+            {/* 줄의 출처(0297) — 같은 이름의 올린 데이터 · 학습 데이터를 가른다 */}
+            <DatasetOriginTag origin={dataset.origin} />
             <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
               {dataset.description}
             </p>

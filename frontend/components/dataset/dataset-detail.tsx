@@ -27,6 +27,7 @@ import { DetailHeader } from "@/components/registry/detail-header"
 import { DistributionChart } from "@/components/registry/distribution-chart"
 import { LinkedModelCard } from "@/components/registry/linked-model-card"
 import { DatasetName } from "@/components/registry/dataset-name"
+import { DatasetOriginInfo, DatasetOriginTag } from "@/components/registry/dataset-origin-tag"
 import { InfoRow, StatTile } from "@/components/registry/stat-tile"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { VersionTimeline } from "@/components/registry/version-timeline"
@@ -145,6 +146,8 @@ export function DatasetDetail({
               <HardDrive className="size-3.5" />
               {dataset.dataType}
             </Badge>
+            {/* 줄의 출처(0297) — 목록 카드와 같은 한 줄 */}
+            <DatasetOriginTag origin={dataset.origin} />
           </>
         }
         stats={
@@ -231,6 +234,7 @@ export function DatasetDetail({
                       value={<span className="font-mono text-xs break-all">{dataset.storage.uri}</span>}
                     />
                     <InfoRow label="데이터셋 이름" value={<DatasetName parts={datasetParts(dataset)} className="items-end" />} />
+                    {dataset.origin && <InfoRow label="출처 (Origin)" value={<DatasetOriginInfo origin={dataset.origin} />} />}
                     <InfoRow label="버전" value={dataset.version} />
                     <InfoRow label="Task" value={dataset.task} />
                     <InfoRow label="생성일" value={dataset.createdAt} />

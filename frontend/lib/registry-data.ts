@@ -201,6 +201,11 @@ export function getTaskThumbnail(task: TaskType): string {
   return taskThumbnails[task]
 }
 
+/** 데이터셋 줄의 출처(0297): 사람이 올린 데이터인지, 학습 결과로 생긴 데이터인지(어느 학습 · 어느 모델 · 어느 원본에서). 글은 lib/registry/dataset-origin 이 만든다. */
+export type DatasetOriginRun = { runId: number; modelEntryId: string | null; modelName: string | null }
+export type DatasetOrigin =
+  | { kind: "uploaded" }
+  | { kind: "trained"; runs: DatasetOriginRun[]; sourceDatasetId: string | null }
 
 export interface Dataset {
   id: string
@@ -208,6 +213,8 @@ export interface Dataset {
   name: string
   /** 제목을 앞세웠을 때 곁에 작게 보일 저장된 이름(AAS 글 · urn). 제목이 없으면 칸 없음(0296) */
   aasName?: string
+  /** 줄의 출처(0297) — 등록 데이터셋만. 예시 데이터에는 없고, 없으면 배지를 그리지 않는다 */
+  origin?: DatasetOrigin
   version: string
   description: string
   createdAt: string

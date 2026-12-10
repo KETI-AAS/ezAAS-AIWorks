@@ -434,6 +434,21 @@ def _label_classes(labeled: Any) -> list[str]:
     return [n for n in (_dict(v).get("ClassName") for _, v in sorted(labels.items())) if isinstance(n, str)]
 
 
+def dataset_origin(r: dict) -> dict[str, Any]:
+    """데이터셋 줄의 출처(0297): 학습 결과 판에 묶인 판이 하나라도 있으면 trained(학습 번호 오름차순 · 원본 데이터셋), 아니면 uploaded.
+    지운 모델의 학습은 남기고 이름만 None. 원본이 자기 자신이거나 못 찾으면 source_dataset_id None. kind 낱말은 화면이 낱말 표로 바꾼다."""
+    runs = [x for x in (r.get("origin_runs") or []) if isinstance(x, dict) and _int(x.get("train_run_id")) is not None]
+    if not runs:
+        return {"kind": "uploaded"}
+    items = [{"train_run_id": _int(x.get("train_run_id")), "ai_model_id": _int(x.get("ai_model_id")),
+              "model_name": x["model_name"] if isinstance(x.get("model_name"), str) and x["model_name"].strip() else None,
+              "ai_model_version_id": _int(x.get("ai_model_version_id"))} for x in runs]
+    items.sort(key=lambda x: (x["train_run_id"], x["ai_model_version_id"] or 0))
+    source = _int(r.get("origin_source_id"))
+    return {"kind": "trained", "runs": items,
+            "source_dataset_id": source if source is not None and source != r.get("ai_dataset_id") else None}
+
+
 def dataset_item(r: dict) -> dict[str, Any]:
     size, meta, labeled = _dict(r["size_information"]), _dict(r["metadata"]), _dict(r["labeled"])
     storage = _dict(_dict(meta.get("_registry")).get("aas_storage"))
@@ -455,6 +470,8 @@ def dataset_item(r: dict) -> dict[str, Any]:
         "contact": contact_of(r["contact_information"]),
         **_file_counts(r.get("file_summary")),
         **dataset_aas_fields(r),
+        # 줄의 출처(0297) — 같은 이름의 올린 데이터 · 학습 데이터를 화면이 가른다. name · title 은 그대로
+        "origin": dataset_origin(r),
     }
 
 

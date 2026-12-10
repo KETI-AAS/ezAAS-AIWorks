@@ -3,6 +3,8 @@
 import type {
   CatalogDataset,
   CatalogDatasetDetail,
+  CatalogDatasetOrigin,
+  CatalogDatasetOriginRun,
   CatalogDatasetVersion,
   CatalogEnvironment,
   CatalogIoField,
@@ -24,6 +26,21 @@ function titleOf(v: unknown): { title?: string } {
   return t === null ? {} : { title: t }
 }
 const int = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null)
+// 데이터셋 줄의 출처(0297). 칸이 없거나(옛 응답) 꼴이 틀리면 칸 자체를 두지 않는다 — 줄은 버리지 않는다(출처는 덧붙임 칸).
+// 학습 번호가 없는 학습 조각은 버리고, 남는 조각이 없으면 출처를 모르는 것으로 본다.
+function originRun(v: unknown): CatalogDatasetOriginRun | null {
+  const r = rec(v)
+  const run = int(r?.train_run_id)
+  if (!r || run === null) return null
+  return { train_run_id: run, ai_model_id: int(r.ai_model_id), model_name: titleText(r.model_name), ai_model_version_id: int(r.ai_model_version_id) }
+}
+function originOf(v: unknown): { origin?: CatalogDatasetOrigin } {
+  const r = rec(v)
+  if (r?.kind === "uploaded") return { origin: { kind: "uploaded" } }
+  if (r?.kind !== "trained" || !Array.isArray(r.runs)) return {}
+  const runs = r.runs.map(originRun).filter((x): x is CatalogDatasetOriginRun => x !== null)
+  return runs.length ? { origin: { kind: "trained", runs, source_dataset_id: int(r.source_dataset_id) } } : {}
+}
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [])
 const nums = (v: unknown): Record<string, number> => {
   const out: Record<string, number> = {}
@@ -146,7 +163,7 @@ export function parseDataset(v: unknown): CatalogDataset | null {
     source: str(r.source), source_license: str(r.source_license), source_version: str(r.source_version), attribution: str(r.attribution), contact,
     feature_columns: strs(r.feature_columns), split: split(r.split), collection_period: str(r.collection_period), storage_path: str(r.storage_path),
     collector: texts(r.collector), environment_conditions: texts(r.environment_conditions), synthetic: str(r.synthetic),
-    label_description: str(r.label_description), annotation_file: str(r.annotation_file),
+    label_description: str(r.label_description), annotation_file: str(r.annotation_file), ...originOf(r.origin),
   }
 }
 

@@ -105,7 +105,19 @@ export type CatalogDataset = {
   synthetic?: string | null
   label_description?: string | null
   annotation_file?: string | null
+  /** 줄의 출처(0297): 올린 데이터 · 학습 결과로 생긴 데이터(학습 번호 오름차순 · 원본 데이터셋 번호). 옛 서비스는 칸 없음 */
+  origin?: CatalogDatasetOrigin
 }
+export type CatalogDatasetOriginRun = {
+  train_run_id: number
+  ai_model_id: number | null
+  /** 지운 모델이면 null */
+  model_name: string | null
+  ai_model_version_id: number | null
+}
+export type CatalogDatasetOrigin =
+  | { kind: "uploaded" }
+  | { kind: "trained"; runs: CatalogDatasetOriginRun[]; source_dataset_id: number | null }
 export type CatalogDatasetVersion = {
   aid_version_id: number
   version: string
