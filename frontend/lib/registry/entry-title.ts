@@ -1,9 +1,10 @@
 // 상세 · AAS 수정 페이지의 브라우저 탭 제목 꼴(0294 · 0305). 순수 함수 — 서버 읽기는 페이지가 하고 여기서는 그 결과의 갈래만 가른다.
 // 꼴: 살아 있음 「이름 · 끝말」 · 없음(404) 「번호 · 찾을 수 없음 (Not Found) · 끝말」 · 읽기 실패 「번호 · 끝말」 · 견본 없음 「찾을 수 없음 (Not Found) · 끝말」.
-// 끝말은 「Model」 · 「Dataset」 · 「AI Asset Pair」 · 「AAS 모델 수정」.
+// 끝말은 「Model」 · 「Dataset」 · 「AI Asset Pair」 · 「AAS 모델 수정」 · 「AAS 데이터셋 수정」.
 
 export const NOT_FOUND = "찾을 수 없음 (Not Found)"
 export const AAS_EDIT_SUFFIX = "AAS 모델 수정"
+export const AAS_DATASET_EDIT_SUFFIX = "AAS 데이터셋 수정"
 
 /** 등록된 줄(regd-N · regp-N) 읽기 결과의 갈래. 연결 실패 · 서비스 오류는 모두 읽기 실패. */
 export type EntryRead = { kind: "ok"; main: string } | { kind: "not_found" } | { kind: "unread" }
@@ -35,6 +36,6 @@ export function sampleEntryTitle(name: string | null | undefined, suffix: string
  * AAS 수정 페이지(/models/[id]/aas/edit · /datasets/[id]/aas/edit) 제목. 등록 서버에 연결되어 있으면 페이지가 늘 404 이므로
  * (등록된 AAS 를 고쳐 저장하는 길이 아직 없다) 이름을 넘기지 않는다 — 제목도 늘 「찾을 수 없음」.
  */
-export function aasEditTitle(name: string | null | undefined): string {
-  return sampleEntryTitle(name, AAS_EDIT_SUFFIX)
+export function aasEditTitle(name: string | null | undefined, kind: "model" | "dataset" = "model"): string {
+  return sampleEntryTitle(name, kind === "dataset" ? AAS_DATASET_EDIT_SUFFIX : AAS_EDIT_SUFFIX)
 }

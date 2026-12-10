@@ -23,7 +23,7 @@ export async function generateMetadata({
   const { id } = await params
   // 페이지와 같은 갈래(0305): 등록 서버에 연결되어 있으면 늘 404 라 이름을 넘기지 않는다.
   const dataset = isRegistryEngineLive() ? undefined : getDataset(id)
-  return { title: aasEditTitle(dataset?.name) }
+  return { title: aasEditTitle(dataset?.name, "dataset") }
 }
 
 export default async function DatasetAasEditPage({

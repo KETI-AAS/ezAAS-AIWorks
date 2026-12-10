@@ -32,4 +32,8 @@ describe("견본 줄 · AAS 수정 탭 제목", () => {
     expect(aasEditTitle(undefined)).toBe("찾을 수 없음 (Not Found) · AAS 모델 수정")
     for (const t of [aasEditTitle(undefined), sampleEntryTitle(null, "Dataset")]) expect(t).not.toMatch(/^(Model|Dataset|Asset Pair) Not Found$/)
   })
+  it("데이터셋 AAS 수정은 「AAS 데이터셋 수정」(ee) · 찾을 수 없음 꼴은 같다", () => {
+    expect(aasEditTitle("지어낸 데이터셋", "dataset")).toBe("지어낸 데이터셋 · AAS 데이터셋 수정")
+    expect(aasEditTitle(undefined, "dataset")).toBe("찾을 수 없음 (Not Found) · AAS 데이터셋 수정")
+  })
 })
