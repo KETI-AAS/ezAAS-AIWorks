@@ -148,6 +148,9 @@ export function SplitFields({ form, set, errors, list }: WithList) {
   )
 }
 
+/** 문턱 적기를 켰는데 문턱이 비었을 때 칸 곁의 까닭 한 줄(시작을 누르기 전에 보인다). */
+export const THRESHOLD_EMPTY_HINT = "문턱이 비어 있어 이대로는 학습을 시작하지 않습니다 — 숫자를 적거나 「문턱 적기」 를 끄세요."
+
 export function ValidationFields({ form, set, errors, list, problemType }: WithList & { problemType: string }) {
   const metrics = metricsFor(list, problemType)
   return (
@@ -183,7 +186,13 @@ export function ValidationFields({ form, set, errors, list, problemType }: WithL
               ))}
             </select>
           </Field>
-          <Field label="문턱" engine="validation.threshold" errorKey="threshold" error={errors.threshold}>
+          <Field
+            label="문턱"
+            engine="validation.threshold"
+            errorKey="threshold"
+            error={errors.threshold}
+            hint={form.threshold.trim() === "" ? THRESHOLD_EMPTY_HINT : undefined}
+          >
             <Text id="train-threshold" value={form.threshold} onChange={(v) => set({ threshold: v })} />
           </Field>
         </div>
