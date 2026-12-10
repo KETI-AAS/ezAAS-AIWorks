@@ -33,6 +33,11 @@ describe("3단계 — 줄은 모델 입력, 목록은 올린 파일 머리줄", 
     expect(html).toContain("자동 매핑 아직 없음")
     expect(html).toContain("사람이 고름")
     expect(html).toContain("다음: 데이터 검증")
+    // 글도 지금 하는 일만 말한다 — 자동 짝짓기 · 신뢰도 구간을 말하지 않는다
+    expect(html).toContain("자동 짝짓기는 아직 없습니다")
+    expect(html).toContain("신뢰도는 자동 짝짓기가 생기면 나옵니다")
+    expect(html).not.toContain("자동으로 매핑합니다")
+    expect(html).not.toContain("0.80–1.00")
     noSample(html)
   })
 
@@ -64,6 +69,8 @@ describe("4단계 — 검토 결과 아직 없음", () => {
     expect(html).toContain("정상 컬럼 (아직 없음)")
     expect(html).toContain("제외 컬럼 (아직 없음)")
     expect(html).toContain("다음: 자동 전처리 실행")
+    expect(html).toContain("지금은 검토 결과가 아직 없습니다")
+    expect(html).not.toContain("적용 여부를 결정합니다")
     noSample(html)
   })
 })

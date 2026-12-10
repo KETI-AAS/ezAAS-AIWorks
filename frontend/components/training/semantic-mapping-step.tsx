@@ -63,7 +63,7 @@ export function SemanticMappingStep({
             <div>
               <h2 className="text-lg font-semibold">Semantic Mapping (자동 전처리)</h2>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                모델 입력 컬럼과 업로드한 데이터 컬럼을 자동으로 매핑합니다.
+                모델 입력마다 올린 파일의 열을 고를 수 있습니다. 자동 짝짓기는 아직 없습니다.
               </p>
             </div>
           </div>
@@ -156,7 +156,7 @@ export function SemanticMappingStep({
               <h3 className="text-sm font-semibold">Semantic Mapping 안내</h3>
             </div>
             <p className="text-xs leading-5 text-muted-foreground">
-              모델 입력 컬럼과 업로드한 데이터 컬럼의 이름, 단위, 데이터 타입 및 값 분포를 비교하여 자동으로 매핑합니다.
+              자동 짝짓기가 생기면 아래 기준으로 모델 입력과 올린 파일의 열을 비교합니다. 지금은 사람이 고른 열만 보입니다.
             </p>
             <div>
               <p className="mb-2 text-xs font-medium">매핑 기준</p>
@@ -176,16 +176,8 @@ export function SemanticMappingStep({
               <p className="mb-2 text-xs font-medium">신뢰도 기준</p>
               <ul className="flex flex-col gap-1.5 text-xs">
                 <li className="flex items-center gap-2">
-                  <span className="size-2 rounded-full bg-emerald-500" />
-                  <span className="text-muted-foreground">0.80–1.00 매우 높음, 자동 매핑 권장</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="size-2 rounded-full bg-amber-500" />
-                  <span className="text-muted-foreground">0.50–0.79 보통, 검토 권장</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="size-2 rounded-full bg-red-500" />
-                  <span className="text-muted-foreground">0.00–0.49 낮음, 검토 필요</span>
+                  <span className="size-2 rounded-full bg-muted-foreground/40" />
+                  <span className="text-muted-foreground">신뢰도는 자동 짝짓기가 생기면 나옵니다</span>
                 </li>
               </ul>
             </div>

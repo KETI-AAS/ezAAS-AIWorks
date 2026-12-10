@@ -27,7 +27,7 @@ export function ValidationStep({
             <div>
               <h2 className="text-xl font-semibold">데이터 검증</h2>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Semantic Mapping 결과를 확인하고, 검토가 필요한 컬럼의 적용 여부를 결정합니다.
+                결측 · 라벨 · 불균형 검토와 권장 조치는 AI-ready data 서비스가 냅니다. 지금은 검토 결과가 아직 없습니다.
               </p>
             </div>
           </div>
