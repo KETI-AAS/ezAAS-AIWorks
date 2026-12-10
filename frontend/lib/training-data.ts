@@ -50,35 +50,6 @@ export const DISTRIBUTION_SERIES: DistributionSeries[] = [
   { title: "모터 전류", unit: "A", bins: bell(130, 3, BIN_LABELS) },
 ]
 
-export const TRAINING_LOG_LINES = [
-  "데이터 로딩 완료",
-  "모델 초기화 완료",
-  "Semantic 전처리 완료",
-  "학습 시작",
-  "Epoch 5 / 20 완료",
-  "Epoch 10 / 20 완료",
-  "Validation 수행 중",
-  "Epoch 15 / 20 완료",
-  "Epoch 20 / 20 완료",
-  "새 모델 저장 중",
-  "학습 완료",
-]
-
-export interface PerformanceMetric {
-  label: string
-  base: number
-  next: number
-}
-
-// Base vs. newly trained model metrics (0–1 scale).
-export const PERFORMANCE_METRICS: PerformanceMetric[] = [
-  { label: "mIoU", base: 0.95, next: 0.973 },
-  { label: "Precision", base: 0.942, next: 0.964 },
-  { label: "Recall", base: 0.931, next: 0.957 },
-  { label: "F1 Score", base: 0.936, next: 0.96 },
-  { label: "mAP", base: 0.928, next: 0.951 },
-]
-
 export const TRAINING_METHODS = ["Fine-tuning", "Transfer Learning", "Full Retrain"] as const
 export const LEARNING_RATE_OPTIONS = ["Auto", "0.01", "0.001", "0.0001"] as const
 export const GPU_OPTIONS = ["Auto", "NVIDIA A100 ×1", "NVIDIA A100 ×4", "NVIDIA T4 ×1"] as const
@@ -97,13 +68,4 @@ export function primaryMetric(model: Model): { label: string; value: string } {
     default:
       return { label: "mAP@50", value: (model.accuracy / 100).toFixed(3) }
   }
-}
-
-/** Bump a semantic version's minor number, e.g. v1.5 → v1.6. */
-export function nextVersion(version: string): string {
-  const match = version.match(/^v?(\d+)\.(\d+)/i)
-  if (!match) return `${version}.1`
-  const major = Number(match[1])
-  const minor = Number(match[2]) + 1
-  return `v${major}.${minor}`
 }

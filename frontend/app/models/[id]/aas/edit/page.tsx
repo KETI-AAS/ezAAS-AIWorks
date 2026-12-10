@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { isRegistryEngineLive } from "@/lib/config"
+import { aasEditTitle } from "@/lib/registry/entry-title"
 
 import { AasEditLayout } from "@/components/registry/aas-edit-layout"
 import { buildModelAasEnv } from "@/lib/aas/mock-aas"
@@ -20,9 +21,9 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id } = await params
-  const model = getModel(id)
-  if (!model) return { title: "Model Not Found" }
-  return { title: `${model.name} · AAS 모델 수정` }
+  // 페이지와 같은 갈래(0305): 등록 서버에 연결되어 있으면 늘 404 라 이름을 넘기지 않는다.
+  const model = isRegistryEngineLive() ? undefined : getModel(id)
+  return { title: aasEditTitle(model?.name) }
 }
 
 export default async function ModelAasEditPage({

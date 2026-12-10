@@ -6,7 +6,8 @@ import { CatalogLoadError } from "@/components/registry/catalog-load-error"
 import { isRegistryEngineLive } from "@/lib/config"
 import { loadCatalogDataset } from "@/lib/api/capability-discovery-catalog"
 import { getCatalogDataset } from "@/lib/registry/catalog"
-import { catalogDatasetId } from "@/lib/registry/catalog-ids"
+import { catalogDatasetId, datasetEntryId } from "@/lib/registry/catalog-ids"
+import { catalogEntryTitle, entryReadOf, sampleEntryTitle } from "@/lib/registry/entry-title"
 import { datasetNameMain } from "@/lib/registry/dataset-name"
 
 // 등록된 데이터셋(번호 regd-<데이터셋 번호>)은 요청 때 DB(capability-discovery)에서 읽는다.
@@ -24,13 +25,14 @@ export async function generateMetadata({
   const { id } = await params
   const datasetId = catalogDatasetId(id)
   if (datasetId !== null) {
+    // 탭 제목(0294 꼴 · 0305): 살아 있음 · 없음(404) · 읽기 실패를 화면 갈래와 같게 가른다.
     const r = await getCatalogDataset(datasetId)
-    return r.kind === "ok" ? { title: `${datasetNameMain(r.data.name, r.data.title)} · Dataset` } : { title: "Dataset" }
+    return { title: catalogEntryTitle(datasetEntryId(datasetId), "Dataset", entryReadOf(r, (d) => datasetNameMain(d.name, d.title))) }
   }
   const dataset = getDataset(id)
-  if (!dataset) return { title: "Dataset Not Found" }
+  if (!dataset) return { title: sampleEntryTitle(null, "Dataset") }
   return {
-    title: `${dataset.name} · Dataset`,
+    title: sampleEntryTitle(dataset.name, "Dataset"),
     description: dataset.description,
   }
 }

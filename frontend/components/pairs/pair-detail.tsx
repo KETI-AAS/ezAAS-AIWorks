@@ -44,6 +44,7 @@ import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-
 import { datasetParts } from "@/lib/registry/dataset-name"
 import { deployEntryHref } from "@/lib/registry/model-links"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
+import { answerCheckWord } from "@/lib/register/code-words"
 import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
@@ -179,6 +180,8 @@ export function PairDetail({ pair, live }: { pair: AssetPair; live?: PairDetailL
   const liveReady = live?.inference.state === "ready"
   const liveReason = live ? inferenceReason(live.inference) : "AI 엔진 연결 정보를 읽지 못했습니다."
   const isValidated = live ? liveReady : pair.validation === "Validated"
+  // 기준 답 없이 준비한 판(0305 · 모델 상세 0299 배지와 같은 말). 페이지가 이미 읽은 판정에서 꺼낸다 — 엔진 읽기 더함 없음.
+  const answerWord = live?.inference.state === "ready" && live.inference.answerCheck ? answerCheckWord(live.inference.answerCheck) : null
   const modelValidation = useModelValidation(pair.model.id)
   const isModelValidating = modelValidation?.status === "validating"
   const isModelInvalid = modelValidation?.status === "invalid"
@@ -220,6 +223,11 @@ export function PairDetail({ pair, live }: { pair: AssetPair; live?: PairDetailL
               {isModelValidating ? <LoaderCircle className="size-3.5 animate-spin" /> : isModelInvalid ? <ShieldAlert className="size-3.5" /> : <CheckCircle2 className="size-3.5" />}
               {isModelValidating ? "추론 가능 여부 확인 중" : isModelInvalid ? "추론 준비 실패" : isValidated ? "추론 가능" : live ? "추론 준비 안 됨" : "검증 대기"}
             </Badge>
+            {answerWord && !isModelValidating && !isModelInvalid ? (
+              <Badge variant="outline" title={answerWord.note} data-testid="answer-check-badge">
+                {answerWord.label}
+              </Badge>
+            ) : null}
           </>
         }
         pairInfo={{

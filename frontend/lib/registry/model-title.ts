@@ -7,6 +7,7 @@ import { isRegistryEngineLive } from "@/lib/config"
 import { getModel } from "@/lib/registry-data"
 import { getCatalogModel, getSupersededBy } from "./catalog"
 import { catalogModelVersion, modelEntryId } from "./catalog-ids"
+import { NOT_FOUND } from "./entry-title"
 
 export type CatalogTitleCase =
   | { kind: "live"; versionId: number; name: string }
@@ -15,7 +16,6 @@ export type CatalogTitleCase =
   | { kind: "unread"; versionId: number }
 
 const SUFFIX = " · Model"
-const NOT_FOUND = "찾을 수 없음 (Not Found)"
 
 /** 등록된 판(reg-N)의 제목. 순수 함수. */
 export function catalogModelTitle(c: CatalogTitleCase): string {

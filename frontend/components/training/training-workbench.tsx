@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useState } from "react"
 import { toast } from "sonner"
 
 import { ModelSelectionStep } from "@/components/training/model-selection-step"
@@ -8,14 +8,9 @@ import { DataPreprocessingStep } from "@/components/training/data-preprocessing-
 import { ResultStep } from "@/components/training/result-step"
 import { SemanticMappingStep } from "@/components/training/semantic-mapping-step"
 import { TrainingStepper } from "@/components/training/training-stepper"
-import {
-  TrainingRunStep,
-  type TrainingConfig,
-  type TrainingStatus,
-} from "@/components/training/training-run-step"
+import { TrainingRunStep, type TrainingConfig } from "@/components/training/training-run-step"
 import { UploadStep, type UploadedFile } from "@/components/training/upload-step"
 import { ValidationStep } from "@/components/training/validation-step"
-import { TRAINING_LOG_LINES } from "@/lib/training-data"
 import {
   fileColumnOptions,
   mappingRowsFromInputs,
@@ -39,6 +34,7 @@ import {
 import { LiveTrainResultStep, LiveTrainRunStep } from "@/components/training/live-train-run"
 import type { ModelChoice } from "@/components/training/train-model-section"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { useTrainContract } from "@/hooks/use-train-contract"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 import type { DatasetNameParts } from "@/lib/registry/dataset-name"
 import type { Model } from "@/lib/registry-data"
@@ -92,17 +88,8 @@ export function TrainingWorkbench({
     setAiReady(null)
   }
 
+  // 견본 길 6단계의 학습 설정(사람이 고르는 값). 이 길은 엔진에 학습 잡을 보내지 않는다 — 진행률 · 로그 · 결과를 지어내지 않는다(카드 0305)
   const [config, setConfig] = useState<TrainingConfig>(DEFAULT_CONFIG)
-  const [status, setStatus] = useState<TrainingStatus>("idle")
-  const [progress, setProgress] = useState(0)
-  const [logIndex, setLogIndex] = useState(0)
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (timer.current) window.clearInterval(timer.current)
-    }
-  }, [])
 
   const selectedModel = selectedModelId ? findTrainingModel(selectedModelId, catalog?.models) : undefined
   // 라이브: 고른 모델(reg-<판>)의 쌍 번호 · 판 번호 — AI 엔진 학습 잡에 쓴다
@@ -115,8 +102,11 @@ export function TrainingWorkbench({
   }, [])
   // 실제 연결은 정형·시계열 등 컬럼 데이터 모델에 적용 (이미지 모델은 기존 화면 흐름)
   const live = LIVE && (!selectedModel || supportsTabularMapping(selectedModel))
-  // 견본 길 3단계: 줄은 고른 모델의 입력 정의(AAS), 고르기 목록은 올린 파일 머리줄(카드 0301 — 견본 짝짓기 없음)
-  const mappingRows: TrainingMappingRow[] = mappingRowsFromInputs(selectedModel?.inputs).map((row) => ({
+  // 견본 길 3단계: 줄은 고른 모델의 입력 정의(AAS), 고르기 목록은 올린 파일 머리줄(카드 0301 — 견본 짝짓기 없음).
+  // 맞히는 열(0305 · walk y): 등록된 모델이면 학습 계약(6단계가 읽는 것과 같은 길)의 target 이름과 같은 입력 줄을 맨 아래 「맞히는 열」 로.
+  const contract = useTrainContract(catalog && !live ? selectedVersion : null)
+  const target = contract.kind === "ok" ? (contract.view.target?.name ?? null) : null
+  const mappingRows: TrainingMappingRow[] = mappingRowsFromInputs(selectedModel?.inputs, target).map((row) => ({
     ...row,
     columnIndex: picks[row.key] ?? null,
   }))
@@ -148,54 +138,13 @@ export function TrainingWorkbench({
     setCurrentStep(step)
   }
 
-  const startTraining = () => {
-    setStatus("running")
-    setProgress(0)
-    setLogIndex(0)
-    if (timer.current) window.clearInterval(timer.current)
-
-    const totalTicks = 100
-    let tick = 0
-    timer.current = setInterval(() => {
-      tick += 1
-      const pct = Math.min((tick / totalTicks) * 100, 100)
-      setProgress(pct)
-      setLogIndex(
-        Math.min(
-          Math.floor((pct / 100) * (TRAINING_LOG_LINES.length - 1)),
-          TRAINING_LOG_LINES.length - 1,
-        ),
-      )
-      if (tick >= totalTicks) {
-        if (timer.current) window.clearInterval(timer.current)
-        setStatus("complete")
-        setLogIndex(TRAINING_LOG_LINES.length)
-        setProgress(100)
-        toast.success("AI Training이 완료되었습니다")
-        setCurrentStep(7)
-      }
-    }, 60)
-  }
-
-  const stopTraining = () => {
-    if (timer.current) window.clearInterval(timer.current)
-    setStatus("idle")
-    setProgress(0)
-    setLogIndex(0)
-    toast.info("학습을 중지했습니다")
-  }
-
   const restart = () => {
-    if (timer.current) window.clearInterval(timer.current)
     setTrainJobId(null)
     setCurrentStep(1)
     setSelectedModelId(null)
     setFile(null)
     setPicks({})
     setConfig(DEFAULT_CONFIG)
-    setStatus("idle")
-    setProgress(0)
-    setLogIndex(0)
     resetLive()
   }
 
@@ -390,22 +339,13 @@ export function TrainingWorkbench({
       )}
 
       {currentStep === 6 && !catalog && (
-        <TrainingRunStep
-          config={config}
-          onConfigChange={setConfig}
-          status={status}
-          progress={progress}
-          logIndex={logIndex}
-          onBack={() => setCurrentStep(5)}
-          onStart={startTraining}
-          onStop={stopTraining}
-        />
+        <TrainingRunStep config={config} onConfigChange={setConfig} onBack={() => setCurrentStep(5)} />
       )}
 
       {currentStep === 7 && !catalog && selectedModel && (
         <ResultStep
           model={selectedModel}
-          datasetFileName={file?.name ?? "legacy_data.csv"}
+          datasetFileName={file?.name ?? null}
           onBack={() => setCurrentStep(6)}
           onRestart={restart}
         />

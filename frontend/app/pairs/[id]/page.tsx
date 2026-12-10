@@ -7,7 +7,8 @@ import { inferenceEntryFor } from "@/lib/inference/readiness"
 import { CatalogLoadError } from "@/components/registry/catalog-load-error"
 import { datasetFromPairLine, toAssetPair, toDataset, toModel, withPairTitle } from "@/lib/registry/catalog-adapter"
 import { getCatalogPair } from "@/lib/registry/catalog"
-import { catalogPairId } from "@/lib/registry/catalog-ids"
+import { catalogPairId, pairEntryId } from "@/lib/registry/catalog-ids"
+import { catalogEntryTitle, entryReadOf, sampleEntryTitle } from "@/lib/registry/entry-title"
 import { datasetNameMain } from "@/lib/registry/dataset-name"
 import { assetPairs, getAssetPair, type AssetPair } from "@/lib/registry-data"
 
@@ -26,15 +27,15 @@ export async function generateMetadata({
   const { id } = await params
   const pairId = catalogPairId(id)
   if (pairId !== null) {
+    // 탭 제목(0294 꼴 · 0305): 살아 있음 · 없음(404) · 읽기 실패를 화면 갈래와 같게 가른다.
     const r = await getCatalogPair(pairId)
-    return r.kind === "ok"
-      ? { title: `${datasetNameMain(r.data.dataset_name, r.data.dataset_title)} → ${r.data.model_name} · AI Asset Pair` }
-      : { title: "AI Asset Pair" }
+    const main = (d: { dataset_name: string; dataset_title?: string; model_name: string }) => `${datasetNameMain(d.dataset_name, d.dataset_title)} → ${d.model_name}`
+    return { title: catalogEntryTitle(pairEntryId(pairId), "AI Asset Pair", entryReadOf(r, main)) }
   }
   const pair = getAssetPair(id)
-  if (!pair) return { title: "Asset Pair Not Found" }
+  if (!pair) return { title: sampleEntryTitle(null, "AI Asset Pair") }
   return {
-    title: `${pair.title} · AI Asset Pair`,
+    title: sampleEntryTitle(pair.title, "AI Asset Pair"),
     description: pair.description,
   }
 }

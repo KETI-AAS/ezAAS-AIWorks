@@ -5,7 +5,7 @@ import { representativeVersionId } from "@/lib/registry/model-links"
 import { listCatalogModels } from "@/lib/registry/catalog"
 import { inferenceEntryFor } from "@/lib/inference/readiness"
 import { withRequestId } from "@/lib/request-id"
-import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-reason"
+import { readinessRow, type InferenceEntry, type ReadinessRow } from "@/lib/inference/readiness-reason"
 
 // 요청 때마다 읽는다. 연결 값이나 AAS 파일이 바뀌면 바로 따라와야 한다.
 export const dynamic = "force-dynamic"
@@ -25,9 +25,10 @@ export function GET(request: Request): Promise<Response> {
         return [id, entry] as const
       }),
     ])
-    const out: Record<string, { ready: boolean; reason: string | null }> = {}
+    // answerCheck(0305): 기준 답 없이 준비한 판이면 목록 카드도 「답 대조 안 함」 을 보인다 — 이미 읽은 판정에서 꺼내므로 엔진 읽기는 늘지 않는다.
+    const out: Record<string, ReadinessRow> = {}
     for (const [id, entry] of entries) {
-      out[id] = { ready: entry.state === "ready", reason: inferenceReason(entry) }
+      out[id] = readinessRow(entry)
     }
     return Response.json({ models: out }, { headers: { "Cache-Control": "no-store" } })
   })

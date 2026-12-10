@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react"
 
-export type Readiness = { ready: boolean; reason: string | null }
+// answerCheck: 기준 답 없이 준비한 판의 코드(0305 — 서버가 낱말 표가 아는 코드만 싣는다)
+export type Readiness = { ready: boolean; reason: string | null; answerCheck?: string }
 type Table = Record<string, Readiness>
 
 // 한 번 불러온 답을 모든 호출이 나눠 쓴다. 실패하면 비워 두어 다음 화면에서 다시 시도한다.

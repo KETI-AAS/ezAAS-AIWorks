@@ -64,6 +64,8 @@ const PREP_WORDS: Record<string, string> = {
 export const modalityWord = (code: string): string => labelIn(MODALITY_OPTIONS, code) ?? code
 export const problemWord = (code: string): string => labelIn(PROBLEM_OPTIONS, code) ?? code
 export const noteWord = (code: string): string => NOTE_WORDS[code] ?? code
+/** 등록 응답 dataset.notes 여럿을 한 줄로(등록 결과 화면 「알림」 · 0305). 등록 검사 칸(validation-view)과 같이 「 · 」 로 잇는다. */
+export const notesLine = (codes: readonly string[]): string => codes.map(noteWord).join(" · ")
 export const contractNoticeWord = (code: string): string => CONTRACT_WORDS[code] ?? code
 /** 아는 올리기 검사 실패 코드면 쉬운 말, 모르면 null(부르는 쪽이 엔진 글을 그대로 쓴다). */
 // 답 대조(엔진 서빙 명세 output_contract.answer_check) — 엔진 prep/output_check.py 의 낱말(0299).

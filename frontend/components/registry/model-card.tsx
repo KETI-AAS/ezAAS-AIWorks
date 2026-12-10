@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { useModelValidation } from "@/hooks/use-model-validation"
+import { answerCheckWord } from "@/lib/register/code-words"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
 import type { DatasetNameParts } from "@/lib/registry/dataset-name"
 import { getDataset, getTaskThumbnail, NO_METRIC, type Model } from "@/lib/registry-data"
@@ -36,6 +37,8 @@ export function ModelCard({ model, index = 0, datasetName }: { model: Model; ind
   const isInvalid = !registered && validation?.status === "invalid"
   // 등록된 모델이 아직 추론 준비 전(올리기 검사 전 등) — 실패가 아니라 대기라 붉게 칠하지 않는다
   const notReady = registered && readiness.loaded && !engine.ready
+  // 기준 답 없이 준비한 판(0305 · 상세의 0299 배지와 같은 말). 추론 가능일 때만.
+  const answerWord = registered && readiness.loaded && engine.ready && engine.answerCheck ? answerCheckWord(engine.answerCheck) : null
 
   return (
     <motion.div
@@ -68,6 +71,16 @@ export function ModelCard({ model, index = 0, datasetName }: { model: Model; ind
               {isValidating ? <LoaderCircle className="size-3.5 animate-spin" /> : isInvalid || notReady ? <ShieldAlert className="size-3.5" /> : <CircleCheck className="size-3.5" />}
               {isValidating ? "추론 가능 여부 확인 중" : isInvalid ? "추론 준비 실패" : notReady ? "추론 준비 안 됨" : "추론 가능"}
             </Badge>
+            {answerWord ? (
+              <Badge
+                variant="outline"
+                title={answerWord.note}
+                data-testid="answer-check-badge"
+                className="absolute bottom-3 right-3 bg-background/90 text-foreground shadow-sm backdrop-blur-sm"
+              >
+                {answerWord.label}
+              </Badge>
+            ) : null}
             <span className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
               <ArrowUpRight className="size-4" />
             </span>

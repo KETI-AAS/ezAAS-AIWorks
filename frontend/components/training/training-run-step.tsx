@@ -1,26 +1,13 @@
 "use client"
 
-import {
-  ArrowLeft,
-  Check,
-  CircleCheck,
-  CircleDashed,
-  Gauge,
-  LoaderCircle,
-  Play,
-  Square,
-  Target,
-  Zap,
-} from "lucide-react"
+import { ArrowLeft, Check, CircleDashed, CircleOff, Play, Target, Zap } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
-import { TRAINING_LOG_LINES } from "@/lib/training-data"
+import { LOG_EMPTY, NO_ENGINE_REASON, NOT_YET, RUN_PANEL_NOTE, RUN_SUBTITLE, RUN_TITLE } from "@/lib/training/no-engine-run"
 import { cn } from "@/lib/utils"
-
-export type TrainingStatus = "idle" | "running" | "complete"
 
 export type TrainingIntensity = "quick" | "precise"
 
@@ -30,15 +17,12 @@ export interface TrainingConfig {
   trainRatio: number
 }
 
+// 견본 길 6단계(등록 서버에 연결되지 않은 화면 · 카드 0305). 이 길은 AI 엔진에 학습 잡을 보내지 않는다 —
+// 학습 설정 칸은 사람이 고르는 값이라 그대로 두고, 진행 · 로그 카드는 처음부터 그리되 값은 「아직 없음」, 시작 단추는 까닭과 함께 꺼 둔다.
 type TrainingRunStepProps = {
   config: TrainingConfig
   onConfigChange: (next: TrainingConfig) => void
-  status: TrainingStatus
-  progress: number
-  logIndex: number
   onBack: () => void
-  onStart: () => void
-  onStop: () => void
 }
 
 const QUICK_TRAINING_EPOCH = 10
@@ -48,14 +32,8 @@ const MAX_PRECISE_EPOCH = 200
 export function TrainingRunStep({
   config,
   onConfigChange,
-  status,
-  progress,
-  logIndex,
   onBack,
-  onStart,
-  onStop,
 }: TrainingRunStepProps) {
-  const disabled = status === "running"
   const validationRatio = 100 - config.trainRatio
 
   const effectiveEpoch =
@@ -69,8 +47,6 @@ export function TrainingRunStep({
       effectiveEpoch <= MAX_PRECISE_EPOCH)
 
   const handleIntensityChange = (intensity: TrainingIntensity) => {
-    if (disabled) return
-
     onConfigChange({
       ...config,
       intensity,
@@ -84,8 +60,6 @@ export function TrainingRunStep({
   }
 
   const handleTrainRatioChange = (trainRatio: number) => {
-    if (disabled) return
-
     onConfigChange({
       ...config,
       trainRatio,
@@ -138,14 +112,12 @@ export function TrainingRunStep({
                   {/* Quick training */}
                   <button
                     type="button"
-                    disabled={disabled}
                     onClick={() => handleIntensityChange("quick")}
                     className={cn(
                       "rounded-xl border p-4 text-left transition-colors",
                       config.intensity === "quick"
                         ? "border-primary bg-primary/5 shadow-sm"
                         : "border-border bg-background hover:bg-muted/30",
-                      disabled && "cursor-not-allowed opacity-60",
                     )}
                   >
                     <div className="flex items-start gap-3">
@@ -182,14 +154,12 @@ export function TrainingRunStep({
                   {/* Precise training */}
                   <button
                     type="button"
-                    disabled={disabled}
                     onClick={() => handleIntensityChange("precise")}
                     className={cn(
                       "rounded-xl border p-4 text-left transition-colors",
                       config.intensity === "precise"
                         ? "border-primary bg-primary/5 shadow-sm"
                         : "border-border bg-background hover:bg-muted/30",
-                      disabled && "cursor-not-allowed opacity-60",
                     )}
                   >
                     <div className="flex items-start gap-3">
@@ -236,7 +206,6 @@ export function TrainingRunStep({
                         min={MIN_PRECISE_EPOCH}
                         max={MAX_PRECISE_EPOCH}
                         value={config.epoch}
-                        disabled={disabled}
                         onChange={(event) =>
                           onConfigChange({
                             ...config,
@@ -294,11 +263,10 @@ export function TrainingRunStep({
                     max={90}
                     step={5}
                     value={config.trainRatio}
-                    disabled={disabled}
                     onChange={(event) =>
                       handleTrainRatioChange(Number(event.target.value))
                     }
-                    className="mb-3 h-2 w-full cursor-pointer accent-primary disabled:cursor-not-allowed"
+                    className="mb-3 h-2 w-full cursor-pointer accent-primary"
                     aria-label="학습 데이터 비율"
                   />
 
@@ -338,120 +306,42 @@ export function TrainingRunStep({
               <h3 className="font-semibold">학습 진행 상황</h3>
             </div>
 
-            <div className="flex min-h-[520px] flex-col">
-              {status === "idle" ? (
-                <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-                  <span className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <Play className="size-7" />
-                  </span>
+            <div className="flex min-h-[520px] flex-col gap-5 p-5" data-testid="train-run-no-engine">
+              {/* Progress */}
+              <div className="rounded-xl border border-border bg-muted/10 p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                      <CircleOff className="size-5" />
+                    </span>
 
-                  <h4 className="mt-5 text-lg font-semibold">
-                    AI Training을 시작할 준비가 완료되었습니다.
-                  </h4>
+                    <div>
+                      <p className="font-semibold">{RUN_TITLE}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{RUN_SUBTITLE}</p>
+                    </div>
+                  </div>
 
-                  <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-                    학습 강도와 데이터 분할 비율을 확인한 후
-                    <br className="hidden sm:block" />
-                    AI Training 시작 버튼을 눌러주세요.
+                  <span className="text-sm font-medium text-muted-foreground">{NOT_YET}</span>
+                </div>
+
+                <Progress value={0} className="mt-4" />
+
+                <p className="mt-3 text-xs leading-5 text-muted-foreground">{RUN_PANEL_NOTE}</p>
+              </div>
+
+              {/* Logs */}
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border">
+                <div className="border-b border-border bg-muted/20 px-4 py-3">
+                  <h4 className="text-sm font-semibold">학습 로그</h4>
+                </div>
+
+                <div className="min-h-72 flex-1 overflow-y-auto bg-muted/10 p-4">
+                  <p className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                    <CircleDashed className="mt-0.5 size-4 shrink-0 text-muted-foreground/40" />
+                    <span className="leading-5">{LOG_EMPTY}</span>
                   </p>
                 </div>
-              ) : (
-                <div className="flex flex-1 flex-col gap-5 p-5">
-                  {/* Progress */}
-                  <div className="rounded-xl border border-border bg-muted/10 p-5">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={cn(
-                            "flex size-10 items-center justify-center rounded-full",
-                            status === "complete"
-                              ? "bg-emerald-50 text-emerald-600"
-                              : "bg-primary/10 text-primary",
-                          )}
-                        >
-                          {status === "complete" ? (
-                            <CircleCheck className="size-5" />
-                          ) : (
-                            <LoaderCircle className="size-5 animate-spin" />
-                          )}
-                        </span>
-
-                        <div>
-                          <p className="font-semibold">
-                            {status === "complete"
-                              ? "AI Training 완료"
-                              : "AI Training 진행 중"}
-                          </p>
-
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {status === "complete"
-                              ? "모든 학습 과정이 정상적으로 완료되었습니다."
-                              : `Epoch ${Math.max(
-                                  1,
-                                  Math.ceil(
-                                    (progress / 100) * effectiveEpoch,
-                                  ),
-                                )} / ${effectiveEpoch}`}
-                          </p>
-                        </div>
-                      </div>
-
-                      <span className="font-mono text-lg font-semibold tabular-nums">
-                        {Math.round(progress)}%
-                      </span>
-                    </div>
-
-                    <Progress value={progress} className="mt-4" />
-                  </div>
-
-                  {/* Logs */}
-                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border">
-                    <div className="border-b border-border bg-muted/20 px-4 py-3">
-                      <h4 className="text-sm font-semibold">학습 로그</h4>
-                    </div>
-
-                    <div className="min-h-72 flex-1 overflow-y-auto bg-muted/10 p-4">
-                      <ol className="flex flex-col gap-3">
-                        {TRAINING_LOG_LINES.map((line, index) => {
-                          const done =
-                            status === "complete" || index < logIndex
-                          const active =
-                            status === "running" && index === logIndex
-
-                          return (
-                            <li
-                              key={`${line}-${index}`}
-                              className="flex items-start gap-2.5 text-sm"
-                            >
-                              {done ? (
-                                <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-                              ) : active ? (
-                                <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
-                              ) : (
-                                <CircleDashed className="mt-0.5 size-4 shrink-0 text-muted-foreground/40" />
-                              )}
-
-                              <span
-                                className={cn(
-                                  "leading-5",
-                                  done && "text-foreground",
-                                  active &&
-                                    "font-medium text-foreground",
-                                  !done &&
-                                    !active &&
-                                    "text-muted-foreground/60",
-                                )}
-                              >
-                                {line}
-                              </span>
-                            </li>
-                          )
-                        })}
-                      </ol>
-                    </div>
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
           </section>
         </div>
@@ -462,29 +352,18 @@ export function TrainingRunStep({
             type="button"
             variant="outline"
             onClick={onBack}
-            disabled={status === "running"}
           >
             <ArrowLeft className="size-4" />
             이전 단계
           </Button>
 
-          {status === "running" ? (
-            <Button type="button" variant="destructive" onClick={onStop}>
-              <Square className="size-4" />
-              학습 중지
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              size="lg"
-              onClick={onStart}
-              disabled={status === "complete" || !isEpochValid}
-              className="sm:min-w-56"
-            >
+          <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
+            <Button type="button" size="lg" disabled title={NO_ENGINE_REASON} className="sm:min-w-56">
               <Play className="size-4" />
               AI Training 시작
             </Button>
-          )}
+            <p className="text-xs text-muted-foreground">{NO_ENGINE_REASON}</p>
+          </div>
         </div>
       </CardContent>
     </Card>

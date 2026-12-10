@@ -14,6 +14,8 @@ import {
   NO_MODEL_INPUTS,
   NOT_YET,
   PICKED_WORD,
+  TARGET_MEANING,
+  TARGET_WORD,
   rowStatusWord,
   type FileColumns,
   type TrainingMappingRow,
@@ -109,9 +111,14 @@ export function SemanticMappingStep({
                   >
                     <td className="px-3 py-3 font-mono text-xs">
                       {row.inputName}
+                      {row.target && (
+                        <Badge variant="outline" className="ml-2 font-sans" data-testid="mapping-target-badge">
+                          {TARGET_WORD}
+                        </Badge>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
-                      {row.meaning ?? NOT_YET}
+                      {row.target ? TARGET_MEANING : (row.meaning ?? NOT_YET)}
                     </td>
                     <td className="px-3 py-3">
                       {columns.ok ? (

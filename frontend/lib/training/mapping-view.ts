@@ -19,6 +19,8 @@ export const PROGRESS_TITLE = "전처리는 아직 하지 않았습니다"
 export const PROGRESS_NOTE = "진행률 아직 없음"
 export const COLUMNS_READING = "파일을 읽는 중입니다"
 export const NO_FILE_COLUMNS = "올린 파일이 없습니다"
+export const TARGET_WORD = "맞히는 열"
+export const TARGET_MEANING = "모델 입력이 아니라 학습 때 맞히는 값"
 
 /** 3단계 한 줄 — 모델 입력 하나와, 사람이 그 입력에 고른 올린 파일의 열. */
 export interface TrainingMappingRow {
@@ -30,16 +32,28 @@ export interface TrainingMappingRow {
   meaning: string | null
   /** 사람이 고른 올린 파일 열의 순번. 고르지 않았으면 null */
   columnIndex: number | null
+  /** 학습 계약의 맞히는 열과 이름이 같은 줄(0305 · walk y). 모델 입력이 아니지만 학습 파일에서도 그 열을 골라야 하므로 줄은 남긴다 */
+  target: boolean
 }
 
-/** 모델 입력 정의 → 3단계 줄(고른 열 없음). 「—」 같은 빈 표시는 없음으로 본다. */
-export function mappingRowsFromInputs(inputs: readonly { name: string; description?: string | null }[] | undefined | null): TrainingMappingRow[] {
-  return (inputs ?? []).map((input, index) => ({
+/**
+ * 모델 입력 정의 → 3단계 줄(고른 열 없음). 「—」 같은 빈 표시는 없음으로 본다.
+ * target: 학습 계약의 맞히는 열 이름(0305). AAS 입력 칸에 맞히는 열도 적혀 있으면 그 줄을 맨 아래로 옮기고 표시한다(앞뒤 공백 무시 · 대소문자 그대로).
+ * 계약이 없거나(견본 모델 · 읽는 중 · 못 읽음) 맞는 이름이 없으면 지금과 같다 — 줄을 지어내지 않는다.
+ */
+export function mappingRowsFromInputs(
+  inputs: readonly { name: string; description?: string | null }[] | undefined | null,
+  target?: string | null,
+): TrainingMappingRow[] {
+  const want = target?.trim() || null
+  const rows = (inputs ?? []).map((input, index) => ({
     key: `input-${index}`,
     inputName: input.name,
     meaning: present(input.description),
     columnIndex: null,
+    target: want !== null && input.name.trim() === want,
   }))
+  return [...rows.filter((row) => !row.target), ...rows.filter((row) => row.target)]
 }
 
 function present(text: string | null | undefined): string | null {

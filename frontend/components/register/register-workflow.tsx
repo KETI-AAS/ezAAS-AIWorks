@@ -52,6 +52,7 @@ import { DE_MODEL_FILE_EXTENSIONS, isZipName, toModelBundle } from "@/lib/api/mo
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { DATASET_VISIBILITY_FAILED, showThenSaveDatasetVisibility, type DatasetVisibilitySave } from "@/lib/register/dataset-visibility"
 import { visibilityForService, visibilityWord, type Visibility } from "@/lib/register/visibility-word"
+import { notesLine } from "@/lib/register/code-words"
 import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
 import {
   assetTypeForPath,
@@ -1251,7 +1252,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
           <SummaryRow label="모델 공개 범위" value={visibilityWord(regVisibility)} />
           {datasetVisSave?.state === "saved" && <SummaryRow label="데이터셋 공개 범위" value={visibilityWord(datasetVisSave.visibility)} />}
           {datasetVisSave?.state === "saving" && <SummaryRow label="데이터셋 공개 범위" value="저장 중…" />}
-          {regResult.dataset.notes.length > 0 && <SummaryRow label="알림" value={regResult.dataset.notes.join(", ")} />}
+          {regResult.dataset.notes.length > 0 && <SummaryRow label="알림" value={notesLine(regResult.dataset.notes)} />}
         </div>
         {datasetVisSave?.state === "failed" && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4" role="alert" data-reg-field="dataset-visibility-failed">

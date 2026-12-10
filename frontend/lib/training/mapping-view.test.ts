@@ -95,3 +95,30 @@ describe("견본 상수가 남지 않는다", () => {
     }
   })
 })
+
+// 0305 · walk y: 학습 계약의 맞히는 열이 AAS 입력 칸에도 적혀 있으면 그 줄을 맨 아래 「맞히는 열」 로 옮긴다.
+describe("3단계 맞히는 열", () => {
+  const inputs = [{ name: "in_a" }, { name: "out_y", description: "지어낸 설명" }, { name: "in_b" }]
+
+  it("이름이 같은 줄은 맨 아래로 · target 표시 · 열쇠는 그대로(고른 열이 따라간다)", () => {
+    const rows = mappingRowsFromInputs(inputs, "out_y")
+    expect(rows.map((r) => [r.inputName, r.target, r.key])).toEqual([
+      ["in_a", false, "input-0"],
+      ["in_b", false, "input-2"],
+      ["out_y", true, "input-1"],
+    ])
+  })
+
+  it("앞뒤 공백은 무시 · 대소문자는 그대로", () => {
+    expect(mappingRowsFromInputs([{ name: " out_y " }], "out_y	")[0].target).toBe(true)
+    expect(mappingRowsFromInputs([{ name: "OUT_Y" }], "out_y")[0].target).toBe(false)
+  })
+
+  it("계약이 없거나 맞는 이름이 없으면 지금과 같다(순서 · 표시 그대로)", () => {
+    for (const target of [undefined, null, "", "  ", "none_such"]) {
+      const rows = mappingRowsFromInputs(inputs, target)
+      expect(rows.map((r) => r.inputName)).toEqual(["in_a", "out_y", "in_b"])
+      expect(rows.some((r) => r.target)).toBe(false)
+    }
+  })
+})
