@@ -6,8 +6,9 @@ import { CatalogLoadError } from "@/components/registry/catalog-load-error"
 import { isRegistryEngineLive } from "@/lib/config"
 import { loadCatalogModel } from "@/lib/api/capability-discovery-catalog"
 import { SupersededNotice } from "@/components/registry/superseded-notice"
-import { getCatalogModel, getSupersededBy } from "@/lib/registry/catalog"
+import { getSupersededBy } from "@/lib/registry/catalog"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
+import { modelPageMetadata } from "@/lib/registry/model-title"
 
 // 등록된 모델(번호 reg-<모델 버전 번호>)은 요청 때 DB(capability-discovery)에서 읽는다.
 export const dynamic = "force-dynamic"
@@ -22,17 +23,8 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id } = await params
-  const versionId = catalogModelVersion(id)
-  if (versionId !== null) {
-    const r = await getCatalogModel(versionId)
-    return r.kind === "ok" ? { title: `${r.data.name} · Model` } : { title: "Model" }
-  }
-  const model = getModel(id)
-  if (!model) return { title: "Model Not Found" }
-  return {
-    title: `${model.name} · Model`,
-    description: model.description,
-  }
+  // 탭 제목(0294): 판 번호 · 대신된 옛 판 · 없음 · 읽기 실패를 화면 갈래와 같게 가른다.
+  return modelPageMetadata(id)
 }
 
 export default async function ModelPage({
