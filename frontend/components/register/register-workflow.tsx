@@ -50,6 +50,8 @@ import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { aasProblem, aasTarget, inferenceFromAas } from "@/lib/api/capability-discovery"
 import { DE_MODEL_FILE_EXTENSIONS, isZipName, toModelBundle } from "@/lib/api/model-bundle"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
+import { DATASET_VISIBILITY_FAILED, saveDatasetVisibilityStep, type DatasetVisibilitySave } from "@/lib/register/dataset-visibility"
+import { visibilityForService, visibilityWord, type Visibility } from "@/lib/register/visibility-word"
 import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
 import {
   assetTypeForPath,
@@ -843,6 +845,9 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
   const [hubKey, setHubKey] = useState<string | null>(null)
   const [regResult, setRegResult] = useState<Registered | null>(null)
   const [regError, setRegError] = useState<RegError | null>(null)
+  // registry 0302: 등록 때 보낸 공개 범위(서비스 낱말)와 201 뒤 데이터셋 공개 범위 저장 결과
+  const [regVisibility, setRegVisibility] = useState<Visibility | null>(null)
+  const [datasetVisSave, setDatasetVisSave] = useState<DatasetVisibilitySave | null>(null)
   // registry 0267: 데이터셋 파일에서 읽은 분류 값(맞히는 열은 AAS 에서). 파일을 안 골랐으면 null.
   const [datasetLabels, setDatasetLabels] = useState<DatasetLabels | null>(null)
 
@@ -959,6 +964,8 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
       setRegError(built.error)
       return
     }
+    // AI 페어 공개 범위(registry 0302): 한 값을 모델(X-Visibility)과 데이터셋(201 뒤 dataset-card) 두 곳에 남긴다.
+    const visibility = visibilityForService(modelInput.license)
     // 데이터셋 파일이 있으면 먼저 올리고 그 지문을 등록 요청에 싣는다(학습 데이터셋으로 이어짐).
     const r = await uploadThenRegister(datasetFile, (datasetSha256) =>
       registerModel({
@@ -970,8 +977,13 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
         inferenceFields: body,
         datasetTitle: datasetInput.title,
         datasetSha256,
+        visibility,
       }),
     )
+    if (r.ok) {
+      setRegVisibility(visibility)
+      setDatasetVisSave(await saveDatasetVisibilityStep(r.data.ai_model_version_id, visibility))
+    }
     setSubmitting(false)
     if (r.ok) {
       setRegResult(r.data)
@@ -979,6 +991,14 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
     } else {
       setRegError(r.error)
     }
+  }
+
+  /** 데이터셋 공개 범위 저장만 다시 한다(등록은 이미 됨 · registry 0302). */
+  async function retryDatasetVisibility() {
+    if (!regResult || datasetVisSave?.state !== "failed" || submitting) return
+    setSubmitting(true)
+    setDatasetVisSave(await saveDatasetVisibilityStep(regResult.ai_model_version_id, datasetVisSave.visibility))
+    setSubmitting(false)
   }
 
   async function completeRegistration() {
@@ -1221,13 +1241,31 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
           />
           <SummaryRow label="모델 쌍" value={`쌍 ${regResult.aas_composition_id} · AAS ${regResult.aas_instance_id}`} />
           <SummaryRow label="배포 준비" value={prepareText} />
+          <SummaryRow label="모델 공개 범위" value={visibilityWord(regVisibility)} />
+          {datasetVisSave?.state === "saved" && <SummaryRow label="데이터셋 공개 범위" value={visibilityWord(datasetVisSave.visibility)} />}
           {regResult.dataset.notes.length > 0 && <SummaryRow label="알림" value={regResult.dataset.notes.join(", ")} />}
         </div>
+        {datasetVisSave?.state === "failed" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4" role="alert" data-reg-field="dataset-visibility-failed">
+            <p className="flex items-start gap-2 text-sm text-destructive">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>
+                {DATASET_VISIBILITY_FAILED} — {datasetVisSave.message}
+                <span className="block text-xs text-muted-foreground">모델과 데이터셋 등록은 저장되었습니다. 데이터셋 공개 범위만 다시 저장합니다.</span>
+              </span>
+            </p>
+            <Button variant="outline" size="sm" disabled={submitting} onClick={() => void retryDatasetVisibility()}>
+              다시 시도
+            </Button>
+          </div>
+        )}
         <div className="flex flex-wrap justify-end gap-3">
           <Button
             variant="outline"
             onClick={() => {
               setRegResult(null)
+              setRegVisibility(null)
+              setDatasetVisSave(null)
               clearUpload()
               setActiveStep(1)
             }}

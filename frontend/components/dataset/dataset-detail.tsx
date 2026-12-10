@@ -42,6 +42,7 @@ import { StorageFiles } from "@/components/storage/storage-files"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { datasetParts } from "@/lib/registry/dataset-name"
 import { getModelsByDataset, getTaskThumbnail, type Dataset, type Model } from "@/lib/registry-data"
+import { visibilityWord } from "@/lib/register/visibility-word"
 
 const NONE = "—"
 
@@ -239,6 +240,8 @@ export function DatasetDetail({
                     <InfoRow label="Task" value={dataset.task} />
                     <InfoRow label="생성일" value={dataset.createdAt} />
                     <InfoRow label="라이선스" value={dataset.license} />
+                    {/* 공개 범위(0302): 등록 데이터셋 상세에만 칸이 있다. 값이 없는 옛 등록은 「기록 없음」 */}
+                    {dataset.visibility !== undefined && <InfoRow label="공개 범위" value={visibilityWord(dataset.visibility)} />}
                     <InfoRow
                       label="라벨링 여부 (Labeled)"
                       value={<BoolBadge value={dataset.labeled} trueLabel="라벨 있음" falseLabel="라벨 없음" />}

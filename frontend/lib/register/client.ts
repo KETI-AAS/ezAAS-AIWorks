@@ -2,6 +2,7 @@
 // 오류는 서비스가 준 코드와 문구를 그대로 둔다(화면이 둘 다 보인다).
 
 import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
+import type { Visibility } from "@/lib/register/visibility-word"
 
 export type HubAttachments = { packed: number; unmatched: number; unmatched_reasons?: Record<string, number> }
 export type Registered = {
@@ -65,7 +66,8 @@ const asciiName = (name: string) => name.replace(/[^\x20-\x7e]/g, "_")
 export type AasxSource = { hubInstanceKey: string }
 // datasetTitle: 등록 2단계 데이터셋 제목(선택). 서비스는 AAS 에 데이터셋 이름이 없을 때만 그 값을 저장 이름으로 쓴다(0172 ①).
 // datasetSha256: 먼저 uploadDataset 으로 올린 학습 데이터셋 파일의 지문(registry 0267 — 우리 화면 09ba2fc 의 0221 과 같은 머리글).
-export type RegisterInput = AasxSource & { modelName: string; taskType: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string; datasetSha256?: string }
+// visibility: AI 페어 공개 범위(registry 0302) — 서비스 낱말(public · private). 없으면 머리글을 보내지 않는다(옛 요청과 같음).
+export type RegisterInput = AasxSource & { modelName: string; taskType: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string; datasetSha256?: string; visibility?: Visibility | null }
 
 export const registerModel = (i: RegisterInput) =>
   post<Registered>("/api/model-registrations", i.bundle, {
@@ -80,7 +82,17 @@ export const registerModel = (i: RegisterInput) =>
     // X-Model-Name 과 같이 UTF-8 퍼센트 인코딩(머리글은 ASCII 만) · 비었으면 보내지 않는다(옛 요청과 같음)
     ...(i.datasetTitle?.trim() ? { "X-Dataset-Title": encodeURIComponent(i.datasetTitle.trim()) } : {}),
     ...(i.datasetSha256 ? { "X-Dataset-Sha256": i.datasetSha256 } : {}),
+    ...(i.visibility ? { "X-Visibility": i.visibility } : {}),
   })
+
+// 데이터셋 공개 범위 저장(registry 0302) — 등록 201 뒤 한 번 더 부른다. 서비스가 그 등록의 dataset_card 를 통째로 덮는다(v1 은 개요 · 키워드를 보내지 않음).
+// 데이터셋이 없거나 「미정」 이면 409 registration.no_dataset.
+export const saveDatasetVisibility = (versionId: number, visibility: Visibility) =>
+  post<{ ai_model_version_id: number; ai_dataset_id: number; status: string }>(
+    `/api/model-registrations/${versionId}/dataset-card`,
+    JSON.stringify({ visibility }),
+    { "Content-Type": "application/json" },
+  )
 
 // 학습 데이터셋 파일 올리기(registry 0267 — 우리 화면 09ba2fc lib/register/client.ts uploadDataset 그대로).
 // 서비스가 지문을 열쇠로 저장하고 그 지문을 돌려준다 — 등록 요청이 X-Dataset-Sha256 으로 싣는다.

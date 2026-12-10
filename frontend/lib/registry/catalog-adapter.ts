@@ -138,6 +138,7 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     hyperparameters: (m.hyperparameters ?? []).map((h) => ({ label: h.name, value: h.value })),
     ...(m.learning_kind ? { learningKind: m.learning_kind } : {}),
     ...(file?.size_bytes != null ? { modelFileSize: file.size_bytes } : {}),
+    ...("versions" in m ? { visibility: m.visibility ?? null } : {}), // 상세만(0302) — 목록 줄에는 칸 없음
   }
 }
 
@@ -212,6 +213,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     versions,
     downloads: 0,
     stars: 0,
+    ...("versions" in d ? { visibility: d.visibility ?? null } : {}), // 상세만(0302) — 목록 줄에는 칸 없음
   }
 }
 

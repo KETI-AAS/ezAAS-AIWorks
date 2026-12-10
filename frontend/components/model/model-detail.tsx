@@ -54,6 +54,7 @@ import type { TrainLineage } from "@/lib/registry/train-lineage"
 import { deployEntryHref, trainHref } from "@/lib/registry/model-links"
 import { getDataset, getTaskThumbnail, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
+import { visibilityWord } from "@/lib/register/visibility-word"
 
 function inputDataType(task: Model["task"]): string {
   switch (task) {
@@ -955,6 +956,8 @@ export function ModelDetail({
                 <div className="flex flex-col divide-y divide-border/60">
                   <SpecRow label="현재 버전" value={<span className="font-mono text-xs">{model.version}</span>} />
                   <SpecRow label="최종 업데이트" value={<span className="tabular-nums">{lastUpdated}</span>} />
+                  {/* 공개 범위(0302): 등록 모델 상세에만 칸이 있다. 값이 없는 옛 등록은 「기록 없음」 */}
+                  {model.visibility !== undefined && <SpecRow label="공개 범위" value={visibilityWord(model.visibility)} />}
                 </div>
 
                 <Separator />

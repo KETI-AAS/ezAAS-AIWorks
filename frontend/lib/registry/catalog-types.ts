@@ -1,6 +1,7 @@
 // 목록 · 상세 읽기 길(등록 서비스 GET /catalog/...)이 주는 꼴. 서비스 catalog_view.py 와 같은 이름(snake_case)을 그대로 쓴다.
 // 순수 타입 — 서버 · 브라우저 어디서나 불러온다.
 import type { AncestryRow, TrainLineageRow } from "./train-lineage"
+import type { Visibility } from "@/lib/register/visibility-word"
 export type CatalogModel = {
   ai_model_id: number
   first_version_id: number
@@ -65,6 +66,8 @@ export type CatalogModelDetail = CatalogModel &
     versions: CatalogModelVersion[]
     pairs: CatalogPairLine[]
     overrides: Record<string, unknown>
+    /** 공개 범위(0302): 처음 등록한 판의 details._registry.visibility. 옛 등록 · 낱말 밖이면 null */
+    visibility?: Visibility | null
     train_lineage?: TrainLineageRow[]
     ancestry?: AncestryRow[]
   }
@@ -125,7 +128,8 @@ export type CatalogDatasetVersion = {
   records: number | null
   columns: number | null
 }
-export type CatalogDatasetDetail = CatalogDataset & CatalogEnvironment & { versions: CatalogDatasetVersion[]; pairs: CatalogPairLine[] }
+// visibility(0302): 이 데이터셋에 묶인 등록 중 처음 dataset_card 의 공개 범위. 옛 등록 · 낱말 밖이면 null
+export type CatalogDatasetDetail = CatalogDataset & CatalogEnvironment & { versions: CatalogDatasetVersion[]; pairs: CatalogPairLine[]; visibility?: Visibility | null }
 
 export type CatalogPairDetail = CatalogPairLine &
   CatalogEnvironment & {

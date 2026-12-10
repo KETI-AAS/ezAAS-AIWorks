@@ -1,6 +1,8 @@
 // Central mock data for the AI Model Registry platform.
 // All pages read from here so relationships (traceability) stay consistent.
 
+import type { Visibility } from "@/lib/register/visibility-word"
+
 export type Framework = "PyTorch" | "TensorFlow" | "ONNX" | "TensorRT"
 
 export interface DatasetClass {
@@ -87,6 +89,8 @@ export interface FlowStep {
 
 export interface Model {
   id: string
+  /** 공개 범위(0302) — 등록 모델 상세에만 칸이 있다(null = 기록 없음). 예시 자료 · 목록 줄에는 칸 없음 → 상세가 줄을 숨긴다 */
+  visibility?: Visibility | null
   // false 면 성능 수치가 없다(DB 에서 읽은 모델 중 수치가 등록되지 않은 것). 화면은 0% 대신 「수치 없음」을 보인다
   metricsMeasured?: boolean
   // 최신순 정렬에 쓰는 시각(밀리초). DB 에서 읽은 모델에만 있다
@@ -209,6 +213,8 @@ export type DatasetOrigin =
 
 export interface Dataset {
   id: string
+  /** 공개 범위(0302) — 등록 데이터셋 상세에만 칸이 있다(null = 기록 없음). 예시 자료 · 목록 줄에는 칸 없음 → 상세가 줄을 숨긴다 */
+  visibility?: Visibility | null
   /** 화면에 보일 이름 — 등록 2단계 제목이 있으면 그것(0296), 없으면 저장된 이름 */
   name: string
   /** 제목을 앞세웠을 때 곁에 작게 보일 저장된 이름(AAS 글 · urn). 제목이 없으면 칸 없음(0296) */
