@@ -486,18 +486,14 @@ function AssetFileField({
         )}
       >
         {kind === "empty" && <UploadCloud className="size-5 shrink-0 text-primary" />}
-        {kind === "checking" && <LoaderCircle className="size-5 shrink-0 animate-spin text-muted-foreground" />}
+        {kind === "checking" && <LoaderCircle className="size-5 shrink-0 text-muted-foreground" />}
         {kind === "ok" && <CheckCircle2 className="size-5 shrink-0 text-chart-2" />}
         {kind === "error" && <AlertCircle className="size-5 shrink-0 text-destructive" />}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm font-medium">{file?.name || "파일을 선택해 주세요"}</span>
           {file && (
-            <span
-              className={cn(
-                "text-xs",
-                kind === "ok" ? "text-chart-2" : kind === "error" ? "text-destructive" : "text-muted-foreground",
-              )}
-            >
+            // 옅은 바탕 위 초록 · 빨강 작은 글자는 대비가 모자라 본문색으로(옛 화면 0253 a11e9f1 과 같은 고침) — 뜻은 아이콘 · 테두리 · 글이 준다
+            <span className={cn("text-xs", kind === "checking" ? "text-muted-foreground" : "text-foreground")}>
               {fileSizeText(file.size)} · {kind === "ok" ? "확인됨" : kind === "error" ? "확인 안 됨" : "확인 중"}
             </span>
           )}
