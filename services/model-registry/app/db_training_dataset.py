@@ -53,12 +53,21 @@ def link_ready_dataset(
 # 학습 결과 판의 이어받기(0278). 그 학습이 쓴 데이터는 train_run.ai_ready_dataset_id 다(Registry 는 db_catalog 에서 이미 train_run 을 읽는다).
 # 거르는 셋은 엔진 training/repository.py 의 _UNUSABLE(지움 · 파일 정리 · 해시 없음)과 같다 — 엔진이 거절할 것을 linked 로 적지 않는다.
 _RUN_DATASET = """
-SELECT b.legacy_dataset_id, a.ai_ready_dataset_id, a.storage_object_id, a.name, a.format, a.version, a.record_count, a.column_count
+SELECT b.legacy_dataset_id, a.ai_ready_dataset_id, a.storage_object_id, a.name, a.format, a.version, a.record_count, a.column_count,
+       bv.details -> '_registry' ->> 'dataset_title' AS dataset_title
 FROM train_run r
 JOIN ai_ready_dataset a ON a.ai_ready_dataset_id = r.ai_ready_dataset_id
 JOIN dataset_build b ON b.dataset_build_id = a.dataset_build_id
+LEFT JOIN model_version bv ON bv.ai_model_version_id = b.ai_model_version_id
 JOIN storage_object so ON so.storage_object_id = a.storage_object_id
 WHERE r.train_run_id = %s AND a.deleted_at IS NULL AND so.purged_at IS NULL AND so.content_hash IS NOT NULL
+"""
+# 데이터셋 제목(0296) 한 칸만 덮는다 — 학습 결과 판이 그 학습이 쓴 데이터셋의 등록 제목을 잇게(train.2 이후는 앞 결과 판에서).
+_WRITE_TITLE = f"""
+UPDATE model_version
+SET details = jsonb_set(CASE WHEN jsonb_typeof(details) = 'object' THEN details ELSE '{{}}'::jsonb END, '{{_registry}}',
+                        {_REG} || jsonb_build_object('dataset_title', %s::text))
+WHERE ai_model_version_id = %s
 """
 _OWN_CHAIN = """
 SELECT b.legacy_dataset_id, b.dataset_build_id, a.ai_ready_dataset_id, a.storage_object_id
@@ -75,6 +84,7 @@ def _linked(legacy_id: int, build_id: int, ready_id: int, storage_object_id: int
 def inherit_from_train_run(db_url: str, train_run_id: int, version_id: int) -> dict:
     """학습이 만든 판에 그 학습이 쓴 데이터셋을 잇는다. 엔진은 dataset_build.ai_model_version_id 가 고른 판인 데이터셋만 받으므로
     새 판의 dataset_build · ai_ready_dataset 한 줄씩을 만든다. 원본 legacy_dataset · storage_object 는 그대로 가리킨다(새 파일 없음).
+    그 학습이 쓴 사슬의 빌드 판에 등록 제목(details._registry.dataset_title · 0296)이 있으면 새 판에도 같은 거래에서 적는다.
     그 판에 사슬이 이미 있으면 쓰지 않고 그것을 돌려준다. 돌려주는 꼴은 link_ready_dataset 과 같다."""
     try:
         with psycopg.connect(db_url, connect_timeout=5) as conn:
@@ -88,7 +98,7 @@ def inherit_from_train_run(db_url: str, train_run_id: int, version_id: int) -> d
             used = conn.execute(_RUN_DATASET, (train_run_id,)).fetchone()
             if used is None:
                 raise RegistrationError(409, "registration.train_dataset_unavailable", "이 학습이 쓴 데이터셋을 이어받을 수 없다")
-            legacy_id, used_ready_id, object_id, name, data_format, version_label, record_count, column_count = used
+            legacy_id, used_ready_id, object_id, name, data_format, version_label, record_count, column_count, title = used
             build_id = conn.execute(
                 "INSERT INTO dataset_build (legacy_dataset_id, ai_model_version_id, current_step, created_at, updated_at, completed_at)"
                 " VALUES (%s,%s,'completed', now(), now(), now()) RETURNING dataset_build_id",
@@ -100,6 +110,8 @@ def inherit_from_train_run(db_url: str, train_run_id: int, version_id: int) -> d
             entry = _linked(legacy_id, build_id, ready_id, object_id)
             source = {"train_run_id": train_run_id, "ai_ready_dataset_id": used_ready_id}
             conn.execute(_WRITE_DETAILS, (Jsonb(entry | {"inherited_from": source}), version_id))
+            if isinstance(title, str) and title.strip():  # 빌드 판에 등록 제목이 있을 때만(옛 판 · 제목 없는 등록은 그대로)
+                conn.execute(_WRITE_TITLE, (title.strip(), version_id))
             return entry
     except psycopg.Error as exc:
         raise _db_error(exc, "학습 데이터셋 이어받기") from None

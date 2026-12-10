@@ -191,6 +191,19 @@ def with_dataset_screen(columns: dict, detail_type: str | None) -> dict:
     return {**columns, "details": {**details, REGISTRY_KEY: {**registry, "dataset_screen": entry}}}
 
 
+def with_dataset_title(columns: dict, title: str | None) -> dict:
+    """등록 2단계 데이터셋 제목을 details._registry.dataset_title 에 남긴다(0296 · 사람 12-10 「2단계 제목 우선 · urn 은 작은 글자로 곁에」).
+    trim 뒤 비면 그대로. AAS 이름이 있어도 남긴다 — 저장된 데이터셋 이름은 바꾸지 않고, 목록 · 상세가 이 값을 제목으로 따로 보인다.
+    판 metadata 에는 넣지 않는다 — 넣으면 판 다시 쓰기 판정이 바뀐다. 이미 있는 _registry 값은 그대로 둔다."""
+    t = (title or "").strip()
+    if not t:
+        return columns
+    details = columns["details"]
+    registry = details.get(REGISTRY_KEY)
+    registry = registry if isinstance(registry, dict) else {}
+    return {**columns, "details": {**details, REGISTRY_KEY: {**registry, "dataset_title": t}}}
+
+
 def with_dataset_file(columns: dict, summary: dict | None) -> dict:
     """올린 데이터셋 파일에서 읽은 요약(0234)을 details._registry.dataset_file 에 남긴다. 없으면 그대로.
     AAS 가 준 칸은 고치지 않는다 — 두 값은 따로 보인다. 이미 있는 _registry 값은 그대로 둔다."""
@@ -503,6 +516,7 @@ def register_model(
     데이터셋 판에 그 파일 자리를 적는다. dataset_detail_type 은 details._registry.dataset_screen 에 남는다.
     base_model(바탕 모델 이름 · __none__ · 선택)은 AAS 에 이름이 없을 때만 details._registry.base_model 에 남는다(0259).
     dataset_title(2단계 제목 · 선택)은 AAS 에 데이터셋 이름이 없을 때만 새 데이터셋의 이름이 된다(이미 있는 데이터셋 행은 그대로).
+    제목은 늘 모델 판 details._registry.dataset_title 에도 남아 목록 · 상세가 이름 앞에 보인다(0296).
     행위자 · 묶음 검사는 저장소에 올리기 전에 한다 — 없는 사용자로 올려 저장소를 채우지 못하게(0117 ⑤)."""
     require_actor(deps, actor_id)
     _check_bundle_entries(bundle.path)
@@ -516,6 +530,7 @@ def register_model(
                                      hub_names)
         columns = with_visibility(columns, card.visibility, actor_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))
         columns = with_dataset_screen(columns, dataset_detail_type)
+        columns = with_dataset_title(columns, dataset_title)
         columns = base_model_answer.with_answer(columns, base_model)
         summary = load_summary(dataset_store_of(deps), dataset_sha256) if dataset_sha256 else None
 
@@ -589,6 +604,8 @@ def register_model(
             "name": aas.dataset.name if ids.dataset_reused else ds_rows.name,
             "version": ids.aid_version_label,  # DB 에 적힌 판 이름(AAS 글 그대로, 같은 이름이 이미 있을 때만 ` (2)` 가 붙는다)
             "reused": ids.dataset_reused,
+            # 이번 등록의 2단계 제목(0296 · trim · 없으면 None) — 화면이 name 앞에 보이고 name 은 작은 글자로 곁에
+            "title": (dataset_title or "").strip() or None,
             "notes": aas.dataset_notes,
         },
         # 학습 데이터셋 잇기(0245) — 데이터셋 파일이 없으면 None. linked{사슬 번호} | column_mismatch{missing, extra} | not_linked{reason} | link_failed

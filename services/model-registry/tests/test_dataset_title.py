@@ -50,3 +50,36 @@ def test_머리글이_없으면_지금과_같다(api, tmp_path):
     r = build(spy).post("/model-registrations", content=b"zipbytes", headers=HEADERS)
     assert r.status_code == 201
     assert spy.rows[0]["dataset"].name == "urn:test:dataset:1" and r.json()["dataset"]["name"] == "urn:test:dataset:1"
+
+
+# 0296: 제목은 늘 모델 판 details._registry.dataset_title 에 남고(AAS 이름이 있어도) 응답 dataset.title 로 돌아온다. 저장 이름 규칙은 위 그대로.
+def test_with_dataset_title_은_trim_한_제목을_details_에만_더하고_다른_값은_두며_빈_제목이면_그대로():
+    from app.register import with_dataset_title
+    cols = {"details": {"note": "x", "_registry": {"dataset_screen": {"detail_type": "표"}}}, "inputs": []}
+    got = with_dataset_title(cols, "  지어낸 제목  ")
+    assert got["details"] == {"note": "x", "_registry": {"dataset_screen": {"detail_type": "표"}, "dataset_title": "지어낸 제목"}}
+    assert cols["details"]["_registry"] == {"dataset_screen": {"detail_type": "표"}}  # 입력은 고치지 않는다
+    assert with_dataset_title(cols, None) is cols and with_dataset_title(cols, "   ") is cols
+
+
+def test_제목은_판_details_와_응답_title_에_trim_해_남는다(api, tmp_path):
+    build, _ = api
+    spy = Spy(_make_aasx(tmp_path))
+    headers = {**HEADERS, "X-Dataset-Title": quote("  지어낸 시험 데이터  ")}
+    r = build(spy).post("/model-registrations", content=b"zipbytes", headers=headers)
+    assert r.status_code == 201
+    assert spy.rows[0]["columns"]["details"]["_registry"]["dataset_title"] == "지어낸 시험 데이터"
+    assert r.json()["dataset"]["title"] == "지어낸 시험 데이터"
+
+
+def test_머리글이_없으면_응답_title_은_None_이고_details_에_제목_칸이_없다(api, tmp_path):
+    build, _ = api
+    spy = Spy(_make_aasx(tmp_path))
+    r = build(spy).post("/model-registrations", content=b"zipbytes", headers=HEADERS)
+    assert r.status_code == 201 and r.json()["dataset"]["title"] is None
+    assert "dataset_title" not in (spy.rows[0]["columns"]["details"].get("_registry") or {})
+
+
+def test_읽기_줄에_제목_칸이_없거나_공백이면_title_은_None():
+    from app.catalog_view import _title
+    assert [_title(v) for v in (None, "", "  ", 3, " 지어낸 제목 ")] == [None, None, None, None, "지어낸 제목"]

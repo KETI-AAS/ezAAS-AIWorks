@@ -37,6 +37,11 @@ def _int(value: Any) -> int | None:
     return int(x) if x is not None and x >= 0 else None
 
 
+def _title(value: Any) -> str | None:
+    """데이터셋 제목(0296): 글이고 trim 뒤 비지 않으면 trim 한 글, 아니면 None."""
+    return (value.strip() or None) if isinstance(value, str) else None
+
+
 def _dict(value: Any) -> dict:
     return value if isinstance(value, dict) else {}
 
@@ -300,7 +305,9 @@ def model_item(r: dict) -> dict[str, Any]:
         "overrides": registry_overrides(r.get("first_details")),
         # 판마다 바탕 모델 계보(0259) — 목록 카드 · 상세 · 학습 화면이 같은 줄을 쓴다
         "ancestry": [ancestry_item(a) for a in r.get("ancestry") or []],
-        "dataset": {"ai_dataset_id": r["ai_dataset_id"], "name": r["dataset_name"]} if r["ai_dataset_id"] is not None else None,
+        # title(0296): 등록 2단계 제목(없으면 None) — name(저장된 이름 · urn 일 수 있음)은 그대로, 화면이 제목을 앞세우고 이름을 작게 곁에 둔다
+        "dataset": {"ai_dataset_id": r["ai_dataset_id"], "name": r["dataset_name"], "title": _title(r.get("dataset_title"))}
+        if r["ai_dataset_id"] is not None else None,
         "pair": ({"aas_composition_id": r["aas_composition_id"], "aas_identifier": r["aas_identifier"],
                   "aas_version_label": r["aas_version_label"]} if r["aas_composition_id"] is not None else None),
         "serving": ({"readiness_state": r["readiness_state"], "modality": r["modality"], "problem_type": r["problem_type"],
@@ -313,7 +320,7 @@ def model_item(r: dict) -> dict[str, Any]:
 def pair_item(p: dict) -> dict[str, Any]:
     return {
         "aas_composition_id": p["aas_composition_id"], "ai_model_id": p["ai_model_id"], "model_name": p["model_name"],
-        "ai_dataset_id": p["ai_dataset_id"], "dataset_name": p["dataset_name"], "aas_identifier": p["aas_identifier"],
+        "ai_dataset_id": p["ai_dataset_id"], "dataset_name": p["dataset_name"], "dataset_title": _title(p.get("dataset_title")), "aas_identifier": p["aas_identifier"],
         "aas_version_label": p["aas_version_label"], "created_at": _iso(p["created_at"]),
         # 모델의 마지막 남은 버전 — 관리 화면의 삭제가 이 번호를 부른다(0254)
         "ai_model_version_id": p.get("ai_model_version_id"),
@@ -431,7 +438,7 @@ def dataset_item(r: dict) -> dict[str, Any]:
     size, meta, labeled = _dict(r["size_information"]), _dict(r["metadata"]), _dict(r["labeled"])
     storage = _dict(_dict(meta.get("_registry")).get("aas_storage"))
     return {
-        "ai_dataset_id": r["ai_dataset_id"], "name": r["name"], "task_type": r["task_type"], "license": r["license"],
+        "ai_dataset_id": r["ai_dataset_id"], "name": r["name"], "title": _title(r.get("title")), "task_type": r["task_type"], "license": r["license"],
         "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
         "product_aas_identifier": r["product_aas_identifier"], "version_count": r["version_count"], "pair_count": r["pair_count"],
         "version": ({"aid_version_id": r["aid_version_id"], "version": r["version"], "created_at": _iso(r["version_created_at"])}

@@ -152,7 +152,7 @@ def test_성공하면_201과_행_인자와_화면값_자리를_본다(api, tmp_p
     assert len(spy.uploads) == 2 and all(k.startswith("sha256/") for k in spy.uploads)
     assert kw["dataset"].product_aas_identifier == "urn:test:dataset:1"  # 더는 미정(None) 데이터셋을 넘기지 않는다
     assert body["dataset"] == {"ai_dataset_id": 8, "aid_version_id": 9, "name": "urn:test:dataset:1",
-                               "version": "1.0-abc", "reused": False, "notes": []}
+                               "version": "1.0-abc", "reused": False, "notes": [], "title": None}
 
 
 def test_Hub_미설정이면_첨부_있는_AAS_는_503_첨부_받기_실패이고_밑_까닭이_남고_올리지도_행을_쓰지도_않는다(api, tmp_path):
