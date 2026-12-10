@@ -27,7 +27,7 @@ describe("학습 6 · 7단계 견본 길", () => {
 
   it("꾸민 로그 줄 · 지어낸 성능 · 판 올리기 상수가 없다", () => {
     const names = Object.keys(trainingData)
-    for (const gone of ["TRAINING_LOG_LINES", "PERFORMANCE_METRICS", "nextVersion"]) {
+    for (const gone of ["TRAINING_LOG_LINES", "PERFORMANCE_METRICS", "nextVersion", "primaryMetric"]) {
       expect(names).not.toContain(gone)
     }
   })

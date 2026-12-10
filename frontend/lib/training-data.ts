@@ -1,8 +1,6 @@
 // Mock data for the AI Training (추가 학습 / Fine-tuning) workflow.
 // Structured so real APIs can replace these constants later.
 
-import type { Model, TaskType } from "@/lib/registry-data"
-
 // 3단계 줄의 형 · 값 고르기는 lib/training/mapping-view.ts(카드 0301 — 견본 짝짓기 · 꾸민 검토 경고 상수를 지움)
 export type { TrainingMappingRow } from "@/lib/training/mapping-view"
 
@@ -53,19 +51,3 @@ export const DISTRIBUTION_SERIES: DistributionSeries[] = [
 export const TRAINING_METHODS = ["Fine-tuning", "Transfer Learning", "Full Retrain"] as const
 export const LEARNING_RATE_OPTIONS = ["Auto", "0.01", "0.001", "0.0001"] as const
 export const GPU_OPTIONS = ["Auto", "NVIDIA A100 ×1", "NVIDIA A100 ×4", "NVIDIA T4 ×1"] as const
-
-/** Primary evaluation metric label + value for a model, matching the Registry convention. */
-export function primaryMetric(model: Model): { label: string; value: string } {
-  switch (model.task as TaskType) {
-    case "Anomaly Detection":
-      return { label: "ROC-AUC", value: (0.9 + model.f1 / 1000).toFixed(3) }
-    case "Segmentation":
-      return { label: "mIoU", value: (model.accuracy / 100).toFixed(3) }
-    case "OCR":
-      return { label: "정확도", value: (model.accuracy / 100).toFixed(3) }
-    case "Classification":
-      return { label: "Top-1", value: (model.accuracy / 100).toFixed(3) }
-    default:
-      return { label: "mAP@50", value: (model.accuracy / 100).toFixed(3) }
-  }
-}

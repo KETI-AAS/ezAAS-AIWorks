@@ -1,67 +1,11 @@
 "use client"
 
-import Link from "next/link"
-
 import type { TrainContractState } from "@/hooks/use-train-contract"
 import type { TrainContractView } from "@/lib/de/client"
 import { contractView } from "@/lib/training/train-contract"
 
-import { CONTROL, Field } from "./train-fields"
-
 // 서버가 넘긴 「올린 모델」 행에서 화면에 쓰는 칸만.
 export type ModelChoice = { composition: number; versionId: number; name: string; versionLabel: string | null }
-// rows 가 null 이면 등록 서비스에 닿지 못한 것이다.
-export type ModelChoices = { rows: ModelChoice[] | null }
-
-export function modelBlockReason(choices: ModelChoices): string | null {
-  if (choices.rows === null) return "등록 서버에 연결하지 못했습니다."
-  if (choices.rows.length === 0) return "등록한 모델이 없습니다. 자산 등록에서 먼저 등록하세요."
-  return null
-}
-
-const label = (m: ModelChoice) => `${m.name} · ${m.versionLabel ?? "버전 이름 없음"} · 짝 ${m.composition}`
-
-export function ModelPicker({
-  choices,
-  value,
-  onChange,
-  error,
-}: {
-  choices: ModelChoices
-  value: string
-  onChange: (v: string) => void
-  error?: string
-}) {
-  const reason = modelBlockReason(choices)
-  return (
-    <div className="flex flex-col gap-3">
-      <Field label="모델(짝) 고르기" engine="aas_composition_id" errorKey="composition" error={error}>
-        <select
-          className={CONTROL}
-          data-testid="train-composition"
-          value={value}
-          disabled={reason !== null}
-          onChange={(e) => onChange(e.target.value)}
-        >
-          <option value="">고른다</option>
-          {(choices.rows ?? []).map((m) => (
-            <option key={m.composition} value={String(m.composition)}>
-              {label(m)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {reason && (
-        <p className="text-sm text-destructive" data-testid="train-model-block">
-          {reason}{" "}
-          <Link href="/register" className="underline">
-            자산 등록으로 가기
-          </Link>
-        </p>
-      )}
-    </div>
-  )
-}
 
 const MISSING = "정보 없음"
 
