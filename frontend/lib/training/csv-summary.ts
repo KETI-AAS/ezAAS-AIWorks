@@ -34,6 +34,31 @@ export type CsvPreview = { ok: true; columns: string[]; rows: string[][] } | { o
 
 export type UploadRead = { summary: CsvSummary; preview: CsvPreview }
 
+/** 미리보기 대화상자 머리말 — 표를 그릴 때 */
+export const PREVIEW_DESCRIPTION_TABLE = `올린 파일의 머리줄과 앞 ${PREVIEW_ROWS}개 행까지를 그대로 표시합니다.`
+/** 미리보기 대화상자 머리말 — 표 없이 까닭만 보일 때(읽는 중 · 읽지 못함 · 머리줄 없음) */
+export const PREVIEW_DESCRIPTION_NO_TABLE = "지금은 표 대신 그 까닭을 표시합니다."
+
+export type PreviewDialogView = { showTable: boolean; description: string; note: string | null }
+
+/**
+ * 미리보기 대화상자에 무엇을 보일지(카드 0293 · walk). 머리말은 표를 그릴 때만 「머리줄과 앞 N개 행」 이고,
+ * 까닭만 보일 때는 그 말과 어긋나지 않게 바꾼다. 견본 줄을 대신 보이지 않는다. 순수 함수.
+ */
+export function previewDialogView(reading: boolean, preview: CsvPreview | undefined): PreviewDialogView {
+  const showTable = preview?.ok === true && preview.columns.length > 0
+  const note = reading
+    ? "파일을 읽는 중입니다"
+    : !preview
+      ? "미리보기를 읽지 못했습니다"
+      : !preview.ok
+        ? preview.reason
+        : preview.rows.length === 0
+          ? "올린 파일에 머리줄만 있고 데이터 행이 없습니다"
+          : null
+  return { showTable, description: showTable ? PREVIEW_DESCRIPTION_TABLE : PREVIEW_DESCRIPTION_NO_TABLE, note }
+}
+
 const QUOTE = 0x22
 const COMMA = 0x2c
 const CR = 0x0d

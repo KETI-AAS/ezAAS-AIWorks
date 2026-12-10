@@ -24,7 +24,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { PREVIEW_ROWS, readUpload, type CsvPreview } from "@/lib/training/csv-summary"
+import { previewDialogView, readUpload, type CsvPreview } from "@/lib/training/csv-summary"
 import { cn } from "@/lib/utils"
 
 export interface UploadedFile {
@@ -262,16 +262,9 @@ function SummaryStat({
 
 function PreviewDialog({ file }: { file: UploadedFile }) {
   // 올린 파일의 앞 행을 그대로 보인다. 읽는 중이거나 읽지 못했으면 표 대신 그 까닭(견본 줄을 대신 보이지 않는다 — 카드 0293)
+  // 머리말도 표가 있을 때만 「머리줄과 앞 N개 행」(walk: 까닭만 보일 때 머리말이 어긋났다).
   const preview = file.preview
-  const note = file.reading
-    ? "파일을 읽는 중입니다"
-    : !preview
-      ? "미리보기를 읽지 못했습니다"
-      : !preview.ok
-        ? preview.reason
-        : preview.rows.length === 0
-          ? "올린 파일에 머리줄만 있고 데이터 행이 없습니다"
-          : null
+  const view = previewDialogView(file.reading === true, preview)
   return (
     <Dialog>
       <DialogTrigger render={<Button size="sm" variant="outline" />}>
@@ -280,12 +273,10 @@ function PreviewDialog({ file }: { file: UploadedFile }) {
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>데이터 미리보기</DialogTitle>
-          <DialogDescription>
-            올린 파일의 머리줄과 앞 {PREVIEW_ROWS}개 행까지를 그대로 표시합니다.
-          </DialogDescription>
+          <DialogDescription>{view.description}</DialogDescription>
         </DialogHeader>
-        {note && <p className="text-sm text-muted-foreground" data-testid="upload-preview-note">{note}</p>}
-        {preview?.ok && preview.columns.length > 0 && (
+        {view.note && <p className="text-sm text-muted-foreground" data-testid="upload-preview-note">{view.note}</p>}
+        {view.showTable && preview?.ok && (
           <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full min-w-[640px] text-sm" data-testid="upload-preview-table">
               <thead>

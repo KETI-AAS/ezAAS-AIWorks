@@ -12,7 +12,10 @@ import {
   REASON_XLSX,
   HEAD_CAP,
   PREVIEW_ROWS,
+  PREVIEW_DESCRIPTION_NO_TABLE,
+  PREVIEW_DESCRIPTION_TABLE,
   REASON_HEAD_TOO_LONG,
+  previewDialogView,
   readCsvChunks,
   readUpload,
   summarizeCsvChunks,
@@ -231,5 +234,33 @@ describe("파일에서 읽기 — 미리보기", () => {
   it("CSV 는 한 번 읽기로 요약 + 미리보기", async () => {
     const got = await readUpload(new File([bytes("c1,c2\n1,2\n3,4\n")], "t.csv"))
     expect(got).toEqual({ summary: ok(2, 2), preview: shown(["c1", "c2"], [["1", "2"], ["3", "4"]]) })
+  })
+})
+
+describe("미리보기 대화상자 — 머리말이 보이는 것과 맞는다(walk)", () => {
+  const table: CsvPreview = { ok: true, columns: ["c1", "c2"], rows: [["1", "2"]] }
+  it("표를 그릴 때만 「머리줄과 앞 N개 행」 머리말", () => {
+    expect(PREVIEW_DESCRIPTION_TABLE).toContain(`앞 ${PREVIEW_ROWS}개 행`)
+    expect(previewDialogView(false, table)).toEqual({ showTable: true, description: PREVIEW_DESCRIPTION_TABLE, note: null })
+  })
+  it("머리줄만 있으면 표(머리줄)와 까닭을 함께, 머리말은 표 쪽", () => {
+    expect(previewDialogView(false, { ok: true, columns: ["c1"], rows: [] })).toEqual({
+      showTable: true,
+      description: PREVIEW_DESCRIPTION_TABLE,
+      note: "올린 파일에 머리줄만 있고 데이터 행이 없습니다",
+    })
+  })
+  it("까닭만 보일 때는 「앞 N개 행」 머리말을 쓰지 않는다", () => {
+    const cases: [boolean, CsvPreview | undefined, string][] = [
+      [true, undefined, "파일을 읽는 중입니다"],
+      [false, undefined, "미리보기를 읽지 못했습니다"],
+      [false, { ok: false, reason: REASON_QUOTE }, REASON_QUOTE],
+      [false, { ok: true, columns: [], rows: [] }, "올린 파일에 머리줄만 있고 데이터 행이 없습니다"],
+    ]
+    for (const [reading, preview, note] of cases) {
+      const v = previewDialogView(reading, preview)
+      expect(v).toEqual({ showTable: false, description: PREVIEW_DESCRIPTION_NO_TABLE, note })
+      expect(v.description).not.toContain("행까지")
+    }
   })
 })
