@@ -36,6 +36,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
 import { TaskBadge } from "@/components/registry/task-badge"
+import { answerCheckWord } from "@/lib/register/code-words"
 import { useModelValidation } from "@/hooks/use-model-validation"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { buildModelAasEnv } from "@/lib/aas/mock-aas"
@@ -245,6 +246,8 @@ export function ModelDetail({
 }) {
   const isRegistered = isCatalogId(model.id)
   const inferenceReady = live?.inference.state === "ready"
+  // 기준 답 없이 준비한 판이면 「추론 가능」 옆에 「답 대조 안 함」(0299). 낱말은 표를 거친다.
+  const answerWord = live?.inference.state === "ready" && live.inference.answerCheck ? answerCheckWord(live.inference.answerCheck) : null
   const notReadyReason = live ? inferenceReason(live.inference) : "AI 엔진 연결 정보를 읽지 못했습니다."
   const panels = live ? detailPanelVersions(live.registered.versionId, live.selectedVersionId) : null
   const modelValidation = useModelValidation(model.id)
@@ -326,10 +329,17 @@ export function ModelDetail({
             <TaskBadge task={model.task} />
             {isRegistered ? (
               inferenceReady ? (
-                <Badge className="gap-1 border-primary/20 bg-primary/10 text-primary">
-                  <ShieldCheck className="size-3" />
-                  추론 가능
-                </Badge>
+                <>
+                  <Badge className="gap-1 border-primary/20 bg-primary/10 text-primary">
+                    <ShieldCheck className="size-3" />
+                    추론 가능
+                  </Badge>
+                  {answerWord ? (
+                    <Badge variant="outline" title={answerWord.note} data-testid="answer-check-badge">
+                      {answerWord.label}
+                    </Badge>
+                  ) : null}
+                </>
               ) : (
                 <Badge variant="secondary" className="gap-1" title={notReadyReason ?? undefined}>
                   <ShieldAlert className="size-3" />

@@ -22,6 +22,7 @@ import { useInferenceRun } from "@/hooks/use-inference-run"
 import { useInputLimits } from "@/hooks/use-run-history"
 import { useModelServing } from "@/hooks/use-model-serving"
 import type { Binding } from "@/lib/de/bindings"
+import { baselineFill, isUntouched } from "@/lib/inference/baseline-fill"
 import { blockedMessage, checkRows, fileVerdict, formatBytes, sizeVerdict } from "@/lib/inference/checks"
 import { isFileField, isTableContract, type ContractResult } from "@/lib/inference/contract"
 import { checkFileFormat, filePlan } from "@/lib/inference/file-input"
@@ -31,6 +32,7 @@ import { contractSourceLine, csvMissingReason } from "@/lib/inference/workbench-
 import { emptyRow, jsonBodyStats, jsonToRows, parseJsonRows, rowsToJsonText, type TextRow } from "@/lib/inference/row-text"
 import type { SampleRows } from "@/lib/inference/sample-notes"
 import { servingTitle } from "@/lib/jobs/serving-watch"
+import { answerCheckWord } from "@/lib/register/code-words"
 import type { Model } from "@/lib/registry-data"
 import { modelEntryHref } from "@/lib/registry/model-links"
 
@@ -87,6 +89,21 @@ export function InferenceWorkbench({
   // CSV 로 들어온 표의 원본 파일. 줄이 손으로 바뀌면 보낼 것과 달라지므로 지운다.
   const [csv, setCsv] = useState<CsvFileInfo | null>(null)
   const [files, setFiles] = useState<Record<string, File | null>>({})
+  // 등록 묶음의 기준 입력이 오면 첫 줄로 입력 표를 한 번 채운다(0299 · 사람 12-08 「기준 입력은 데이터셋 첫 줄 자동」).
+  // 그리는 중(Suspense 의 use)에 부모 상태를 바꾸지 않으려고 여기서 기다린다. 사람이 먼저 친 값은 덮지 않는다.
+  useEffect(() => {
+    if (!sampleRows) return
+    let live = true
+    sampleRows
+      .then((s) => {
+        const fill = live && s ? baselineFill(inputs, s) : null
+        if (fill) setRows((prev) => (isUntouched(prev) ? fill : prev))
+      })
+      .catch(() => {}) // 읽기 실패의 까닭은 입력 카드의 기준 입력 자리가 보인다
+    return () => {
+      live = false
+    }
+  }, [sampleRows, inputs])
 
   const busy = run.phase === "uploading" || run.phase === "sending" || run.phase === "waiting" || run.phase === "job"
   const checked = useMemo(() => checkRows(inputs, rows), [inputs, rows])
@@ -99,6 +116,8 @@ export function InferenceWorkbench({
   }
 
   const sourceText = contractSourceLine(result)
+  // 기준 답 없이 준비한 판이면 머리에 「답 대조 안 함」 과 설명 한 줄(0299). 낱말은 표를 거친다(오류 패턴 1).
+  const answerWord = contract?.answerCheck ? answerCheckWord(contract.answerCheck) : null
 
   const header = (
     <Card size="sm">
@@ -123,6 +142,12 @@ export function InferenceWorkbench({
               </Badge>
             ) : null}
           </p>
+          {answerWord ? (
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="answer-check">
+              <Badge variant="outline">{answerWord.label}</Badge>
+              <span>{answerWord.note}</span>
+            </div>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {/* 추론 못 하는 판은 서빙 상태 글 · 끄기 단추를 숨기고 아래 까닭 카드 하나만(0171 걷기 ④-2 · 관제 11-28 04:5x) */}

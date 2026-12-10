@@ -100,7 +100,8 @@ export type InputContractView = {
   max_input_rows?: number | null
   features?: InputContractFeature[] | null
   input_contract?: Record<string, unknown> | null
-  output_contract?: { element?: string | null; outputs?: OutputContractItem[] | null } | null
+  // answer_check: 기준 답 없이 준비한 판에만 answers_not_compared(엔진 prep/synthesize.py · 0240). 맞댄 판에는 열쇠가 없다.
+  output_contract?: { element?: string | null; outputs?: OutputContractItem[] | null; answer_check?: string | null } | null
   provenance: string | null
   limits?: Record<string, unknown> | null
 }

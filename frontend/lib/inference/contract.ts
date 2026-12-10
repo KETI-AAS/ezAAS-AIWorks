@@ -46,6 +46,8 @@ export type InferenceContract = {
   versionId: number | null
   // 엔진 답의 모양. scalar: 줄마다 낱값(출력 이름 하나에 짝지음), record: 객체, null: 모름.
   answerShape: "scalar" | "record" | null
+  // 엔진이 답을 맞대 보지 않고 준비한 판의 코드(지금은 answers_not_compared 하나 · 0299). 맞댄 판 · aas 시드에는 없다.
+  answerCheck?: string
   inputs: InputField[]
   outputs: OutputField[]
 }

@@ -1,9 +1,11 @@
 "use client"
 
-import { FlaskConical } from "lucide-react"
+import { FlaskConical, RotateCcw } from "lucide-react"
 import { Suspense, use } from "react"
 
+import { BaselineTable } from "@/components/inference/baseline-table"
 import { Button } from "@/components/ui/button"
+import { baselineCaption, baselineFill } from "@/lib/inference/baseline-fill"
 import type { InputField } from "@/lib/inference/contract"
 import { emptyRow, type TextRow } from "@/lib/inference/row-text"
 import { sampleMismatchText, type SampleRows } from "@/lib/inference/sample-notes"
@@ -23,16 +25,48 @@ const loadLabel = (
   </>
 )
 
-// 견본을 기다리는 동안: 꺼진 단추와 읽는 중 글. load-sample 표지는 달지 않는다(다 읽은 뒤의 단추만 센다).
+// 견본을 기다리는 동안: 읽는 중 글만. 등록 묶음의 기준 입력인지 개발 견본인지 아직 모르므로 「예시 자료(실제 아님)」 단추를 그리지 않는다(0299).
 function SampleLoading() {
   return (
-    <>
-      <Button variant="outline" size="sm" disabled>
-        {loadLabel}
-      </Button>
-      <span className="text-xs text-muted-foreground" data-testid="sample-loading">
-        예시 자료를 읽는 중
+    <span className="text-xs text-muted-foreground" data-testid="sample-loading">
+      입력에 채울 값을 읽는 중
+    </span>
+  )
+}
+
+// 등록 묶음의 기준 입력(origin reference) 자리(0299). 값은 화면이 열릴 때 입력 표에 이미 채워졌다(inference-workbench).
+// 여기는 채운 값을 작은 표로 보이고, 고친 뒤 되돌리는 단추를 둔다. 손으로 치는 새 길은 없다.
+function BaselineHead({ sampleRows, inputs, disabled, onRowsChange }: Omit<SlotProps, "sampleRows"> & { sampleRows: SampleRows }) {
+  if (sampleRows.unavailable !== undefined) {
+    return (
+      <span className="text-xs text-muted-foreground" data-testid="baseline-unavailable">
+        기준 입력을 채우지 못했습니다 — {sampleRows.unavailable}
       </span>
+    )
+  }
+  const mismatch = sampleMismatchText(sampleRows, SHOW_SAMPLE_DATA)
+  if (mismatch) {
+    return (
+      <span className="text-xs text-destructive" data-testid="sample-mismatch">
+        {mismatch}
+      </span>
+    )
+  }
+  const fill = baselineFill(inputs, sampleRows)
+  if (!fill) {
+    return (
+      <span className="text-xs text-muted-foreground" data-testid="baseline-unavailable">
+        기준 입력을 채우지 못했습니다 — 기준 입력에 줄이 없습니다
+      </span>
+    )
+  }
+  return (
+    <>
+      <Button variant="outline" size="sm" disabled={disabled} data-testid="baseline-refill" onClick={() => onRowsChange(fill)}>
+        <RotateCcw />
+        기준 입력으로 다시 채우기
+      </Button>
+      <BaselineTable inputs={inputs} row={fill[0]} caption={baselineCaption(sampleRows)} />
     </>
   )
 }
@@ -81,7 +115,8 @@ function SampleHead({ sampleRows, inputs, disabled, onRowsChange }: Omit<SlotPro
 
 function SampleResolved({ sampleRows, ...rest }: SlotProps) {
   const rows = use(sampleRows)
-  return rows ? <SampleHead sampleRows={rows} {...rest} /> : null
+  if (!rows) return null
+  return rows.origin === "reference" ? <BaselineHead sampleRows={rows} {...rest} /> : <SampleHead sampleRows={rows} {...rest} />
 }
 
 export function SampleSlot(props: SlotProps) {

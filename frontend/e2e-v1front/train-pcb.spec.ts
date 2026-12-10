@@ -246,7 +246,8 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   })
   await page.goto(`/models/reg-${newVersion}/deploy`, { waitUntil: "networkidle" })
   await page.getByTestId("inference-workbench").waitFor({ timeout: 30_000 })
-  await page.getByTestId("load-sample").click({ timeout: 30_000 })
+  // 0299: 등록 묶음의 기준 입력은 화면이 열리며 채워진다 — 「다시 채우기」 로 같은 첫 줄을 확실히 넣는다(옛 load-sample 단추 자리).
+  await page.getByTestId("baseline-refill").click({ timeout: 30_000 })
   await page.getByRole("button", { name: "추론해 보기" }).click()
   await page.getByTestId("prediction-result").or(page.getByTestId("result-table")).first().waitFor({ timeout: 180_000 })
   await page.waitForTimeout(1500)

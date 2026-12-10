@@ -1,6 +1,7 @@
 // 추론 준비 상태의 모양과 안 되는 까닭 문장. 서버와 화면이 같이 쓴다.
 export type InferenceEntry =
-  | { state: "ready" }
+  // answerCheck: 기준 답 없이 준비한 판의 코드(계약에서 그대로 · 0299). 맞댄 판에는 없다.
+  | { state: "ready"; answerCheck?: string }
   | { state: "no_contract"; missing: number; source: "aas" | "engine"; detail?: string }
   | { state: "no_binding" }
 

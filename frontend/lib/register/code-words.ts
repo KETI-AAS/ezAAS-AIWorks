@@ -57,4 +57,15 @@ export const problemWord = (code: string): string => labelIn(PROBLEM_OPTIONS, co
 export const noteWord = (code: string): string => NOTE_WORDS[code] ?? code
 export const contractNoticeWord = (code: string): string => CONTRACT_WORDS[code] ?? code
 /** 아는 올리기 검사 실패 코드면 쉬운 말, 모르면 null(부르는 쪽이 엔진 글을 그대로 쓴다). */
+// 답 대조(엔진 서빙 명세 output_contract.answer_check) — 엔진 prep/output_check.py 의 낱말(0299).
+// 기준 답 없이 준비한 판에만 온다. 맞댄 판에는 열쇠가 없어 아무것도 보이지 않는다.
+const ANSWER_CHECK_WORDS: Record<string, { label: string; note: string }> = {
+  answers_not_compared: {
+    label: "답 대조 안 함",
+    note: "등록 때 기준 답이 없어, 준비할 때 모델의 답을 정답과 맞대 보지 않고 답의 개수만 확인했습니다.",
+  },
+}
+/** 아는 코드면 배지 낱말 · 설명 한 줄, 모르면 null(화면에 코드를 그대로 내지 않는다). */
+export const answerCheckWord = (code: string): { label: string; note: string } | null => ANSWER_CHECK_WORDS[code] ?? null
+
 export const prepFailureWord = (code: string | null | undefined): string | null => (code ? PREP_WORDS[code] ?? null : null)

@@ -1,7 +1,7 @@
 // 엔진 서빙 명세(입력 명세 + 모델 판 상태)를 화면의 입력 · 출력 계약으로 바꾼다. 순수 함수, 이름은 한 글자도 바꾸지 않는다.
 import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
 import { conflictRows } from "@/lib/de/conflict-text"
-import { prepFailureWord } from "@/lib/register/code-words"
+import { answerCheckWord, prepFailureWord } from "@/lib/register/code-words"
 import { reviewNotice } from "@/lib/review/review-text"
 import { displayKindOf } from "../answer-shape"
 import type { ContractProblem, ContractResult, InputField, OutputField } from "../contract"
@@ -122,9 +122,12 @@ export function readContractFromDe(
   if (outputs.length === 0) {
     notes.push({ path: "output_contract", message: "AI 엔진 명세에 출력 이름이 없어 받은 값을 그대로 보입니다." })
   }
+  // 낱말 표(answerCheckWord)가 아는 코드만 싣는다 — 모르는 코드를 화면에 그대로 내지 않는다(오류 패턴 1).
+  const check = spec.output_contract?.answer_check
+  const answerCheck = typeof check === "string" && answerCheckWord(check) !== null ? { answerCheck: check } : {}
   return {
     ok: true,
-    contract: { source: "engine", provenance: spec.provenance ?? null, versionId, answerShape: shapeOf(spec, outputs.length), inputs, outputs },
+    contract: { source: "engine", provenance: spec.provenance ?? null, versionId, answerShape: shapeOf(spec, outputs.length), inputs, outputs, ...answerCheck },
     notes,
   }
 }

@@ -14,12 +14,14 @@ export type SampleRows = {
   missing?: string[]
   wrongType?: string[]
   unavailable?: string
+  // 학습으로 생긴 뒤 판이 출발 판의 기준 입력을 받았을 때 그 판 번호(origin reference 만 · 0299)
+  readFrom?: number
 }
 
 // 엇갈림 글의 낱말. 예시 자료 CSV 는 열, 모델에 딸린 예시 입력은 칸.
 const MISMATCH_WORDS = {
   sample: { missing: "예시 자료의 열이 모델이 받는 입력과 다릅니다 — 없는 열", wrongType: "예시 자료의 값 형식이 모델이 받는 입력과 다릅니다 — 칸" },
-  reference: { missing: "예시 입력의 칸이 모델이 받는 입력과 다릅니다 — 없는 칸", wrongType: "예시 입력의 값 형식이 모델이 받는 입력과 다릅니다 — 칸" },
+  reference: { missing: "기준 입력의 칸이 모델이 받는 입력과 다릅니다 — 없는 칸", wrongType: "기준 입력의 값 형식이 모델이 받는 입력과 다릅니다 — 칸" },
 } as const
 
 // 견본이 명세와 다르다는 알림 글. 다르지 않으면 null.
