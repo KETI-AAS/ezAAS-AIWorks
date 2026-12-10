@@ -24,8 +24,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { summarizeUpload } from "@/lib/training/csv-summary"
-import { UPLOAD_PREVIEW_COLUMNS, UPLOAD_PREVIEW_ROWS } from "@/lib/training-data"
+import { PREVIEW_ROWS, readUpload, type CsvPreview } from "@/lib/training/csv-summary"
 import { cn } from "@/lib/utils"
 
 export interface UploadedFile {
@@ -39,6 +38,8 @@ export interface UploadedFile {
   reading?: boolean
   /** 읽지 못한 까닭(화면에 한 줄로 보인다) */
   readNote?: string
+  /** 올린 파일의 머리줄 + 앞 행(카드 0293). 읽는 중이거나 이 길이 넣지 않으면 없다 */
+  preview?: CsvPreview
 }
 
 function formatBytes(bytes: number): string {
@@ -88,13 +89,13 @@ export function UploadStep({
     onFileChange({ ...base, columnCount: null, rowCount: null, reading: true })
     toast.success("데이터 업로드가 완료되었습니다")
     // 열 수 · 행 수는 올린 파일에서 읽는다. 읽지 못하면 숫자 대신 「모름」과 까닭을 보인다.
-    const summary = await summarizeUpload(raw, mine.signal)
+    const { summary, preview } = await readUpload(raw, mine.signal)
     if (mine.signal.aborted) return
     reading.current = null
     onFileChange(
       summary.ok
-        ? { ...base, columnCount: summary.columnCount, rowCount: summary.rowCount }
-        : { ...base, columnCount: null, rowCount: null, readNote: summary.reason },
+        ? { ...base, columnCount: summary.columnCount, rowCount: summary.rowCount, preview }
+        : { ...base, columnCount: null, rowCount: null, readNote: summary.reason, preview },
     )
   }
 
@@ -198,7 +199,7 @@ export function UploadStep({
             <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">데이터 요약</h3>
-                <PreviewDialog />
+                <PreviewDialog file={file} />
               </div>
               <div className="grid grid-cols-3 divide-x divide-border text-center">
                 <SummaryStat
@@ -259,7 +260,18 @@ function SummaryStat({
   )
 }
 
-function PreviewDialog() {
+function PreviewDialog({ file }: { file: UploadedFile }) {
+  // 올린 파일의 앞 행을 그대로 보인다. 읽는 중이거나 읽지 못했으면 표 대신 그 까닭(견본 줄을 대신 보이지 않는다 — 카드 0293)
+  const preview = file.preview
+  const note = file.reading
+    ? "파일을 읽는 중입니다"
+    : !preview
+      ? "미리보기를 읽지 못했습니다"
+      : !preview.ok
+        ? preview.reason
+        : preview.rows.length === 0
+          ? "올린 파일에 머리줄만 있고 데이터 행이 없습니다"
+          : null
   return (
     <Dialog>
       <DialogTrigger render={<Button size="sm" variant="outline" />}>
@@ -269,44 +281,42 @@ function PreviewDialog() {
         <DialogHeader>
           <DialogTitle>데이터 미리보기</DialogTitle>
           <DialogDescription>
-            업로드한 데이터의 상위 5개 행을 표시합니다.
+            올린 파일의 머리줄과 앞 {PREVIEW_ROWS}개 행까지를 그대로 표시합니다.
           </DialogDescription>
         </DialogHeader>
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="border-b border-border bg-muted/40 text-left">
-                {UPLOAD_PREVIEW_COLUMNS.map((col) => (
-                  <th
-                    key={col}
-                    className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-medium text-muted-foreground"
-                  >
-                    {col}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {UPLOAD_PREVIEW_ROWS.map((row, rowIndex) => (
-                <tr key={rowIndex} className="border-b border-border last:border-0">
-                  {row.map((cell, cellIndex) => (
-                    <td
-                      key={cellIndex}
-                      className={cn(
-                        "whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums",
-                        cell !== "NORMAL" && /[A-Z]{2,}/.test(cell) && cell !== row[1]
-                          ? "font-medium text-amber-600 dark:text-amber-500"
-                          : "text-foreground",
-                      )}
+        {note && <p className="text-sm text-muted-foreground" data-testid="upload-preview-note">{note}</p>}
+        {preview?.ok && preview.columns.length > 0 && (
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full min-w-[640px] text-sm" data-testid="upload-preview-table">
+              <thead>
+                <tr className="border-b border-border bg-muted/40 text-left">
+                  {preview.columns.map((col, colIndex) => (
+                    <th
+                      key={colIndex}
+                      className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-medium text-muted-foreground"
                     >
-                      {cell}
-                    </td>
+                      {col}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {preview.rows.map((row, rowIndex) => (
+                  <tr key={rowIndex} className="border-b border-border last:border-0">
+                    {preview.columns.map((_, cellIndex) => (
+                      <td
+                        key={cellIndex}
+                        className="whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums text-foreground"
+                      >
+                        {row[cellIndex] ?? ""}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   )

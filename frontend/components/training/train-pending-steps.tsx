@@ -7,7 +7,7 @@ import { DataPreprocessingStep } from "@/components/training/data-preprocessing-
 import { SemanticMappingStep } from "@/components/training/semantic-mapping-step"
 import { UploadStep } from "@/components/training/upload-step"
 import { ValidationStep } from "@/components/training/validation-step"
-import { TRAINING_MAPPING_ROWS, UPLOAD_PREVIEW_ROWS } from "@/lib/training-data"
+import { TRAINING_MAPPING_ROWS } from "@/lib/training-data"
 
 // 9월 학습 넣기의 2 ~ 5 단계(데이터 업로드 · Semantic Mapping · 데이터 검증 · 자동 전처리)를 되살린 자리.
 // 학습용 데이터를 올리고 · 짝 짓고 · 검증하고 · 전처리하는 일은 AI-ready data 서비스(서버1)가 맡는다. 그 서비스는 아직 붙지 않았다.
@@ -99,7 +99,7 @@ export function PendingPreprocessStep({ onPrev, onNext }: Nav) {
       onPrev={onPrev}
       onNext={onNext}
     >
-      <DataPreprocessingStep mappingRows={TRAINING_MAPPING_ROWS} sourceRowCount={UPLOAD_PREVIEW_ROWS.length} onBack={NOOP} onReupload={NOOP} onNext={NOOP} />
+      <DataPreprocessingStep mappingRows={TRAINING_MAPPING_ROWS} sourceRowCount={null} preview={null} onBack={NOOP} onReupload={NOOP} onNext={NOOP} />
     </PendingFrame>
   )
 }

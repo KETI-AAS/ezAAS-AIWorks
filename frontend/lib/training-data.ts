@@ -102,7 +102,7 @@ export const TRAINING_MAPPING_PIPELINE = [
   "검토 및 검증",
 ] as const
 
-// Column values used both for the upload preview and mapping reference.
+// 3단계 Semantic Mapping 의 견본 열 이름(올린 파일의 열이 아니다 — 미리보기 견본 줄은 카드 0293 에서 지움).
 export const UPLOAD_PREVIEW_COLUMNS = [
   "TIMESTAMP",
   "AIR_PRESS",
@@ -111,14 +111,6 @@ export const UPLOAD_PREVIEW_COLUMNS = [
   "RPM_ACT",
   "MOTOR_A",
   "DEFECT_LABEL",
-]
-
-export const UPLOAD_PREVIEW_ROWS: string[][] = [
-  ["2024-05-28 09:12:04", "5.2", "62.4", "3.12", "1492", "8.4", "NORMAL"],
-  ["2024-05-28 09:12:05", "5.1", "62.8", "3.18", "1495", "8.6", "NORMAL"],
-  ["2024-05-28 09:12:06", "5.3", "63.1", "7.84", "1521", "12.7", "SOLDER"],
-  ["2024-05-28 09:12:07", "5.1", "59.7", "2.94", "1480", "7.9", "NORMAL"],
-  ["2024-05-28 09:12:08", "5.2", "60.2", "3.02", "1483", "8.1", "BRIDGE"],
 ]
 
 export interface ValidationItem {

@@ -19,16 +19,19 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
+import type { CsvPreview } from "@/lib/training/csv-summary"
 import {
-  TRAINING_VALIDATION_RESULTS,
-  UPLOAD_PREVIEW_COLUMNS,
-  UPLOAD_PREVIEW_ROWS,
-  type TrainingMappingRow,
-} from "@/lib/training-data"
+  DOWNLOAD_LATER_NOTE,
+  PREVIEW_DESCRIPTION,
+  previewFooter,
+  rowCountCard,
+} from "@/lib/training/preprocess-view"
+import { type TrainingMappingRow } from "@/lib/training-data"
 
 export function DataPreprocessingStep({
   mappingRows,
   sourceRowCount,
+  preview,
   onBack,
   onReupload,
   onNext,
@@ -36,6 +39,8 @@ export function DataPreprocessingStep({
   mappingRows: TrainingMappingRow[]
   /** 올린 파일에서 읽지 못했으면 null(거짓 숫자 대신 「모름」을 보인다) */
   sourceRowCount: number | null
+  /** 올린 파일의 머리줄 + 앞 행(읽은 그대로). 파일이 없으면 null */
+  preview: CsvPreview | null
   onBack: () => void
   onReupload: () => void
   onNext: () => void
@@ -44,15 +49,8 @@ export function DataPreprocessingStep({
   const includedRows = mappingRows.filter((row) => row.status !== "excluded")
   const excludedRows = mappingRows.filter((row) => row.status === "excluded")
   const reviewRows = mappingRows.filter((row) => row.status === "review")
-  const includedColumns = includedRows.map((row) => row.column)
-  const visibleColumns = UPLOAD_PREVIEW_COLUMNS.filter((column) =>
-    includedColumns.includes(column),
-  )
-  const columnIndexes = visibleColumns.map((column) =>
-    UPLOAD_PREVIEW_COLUMNS.indexOf(column),
-  )
-  const finalRowCount =
-    sourceRowCount === null ? null : Math.max(sourceRowCount - Math.round(sourceRowCount * 0.015), 0)
+  // 행 수는 올린 파일에서 읽은 원본 값만 보인다(전처리 뒤 행 수는 지어내지 않는다 — 카드 0293)
+  const rowCard = rowCountCard(sourceRowCount, preview)
   const isComplete = progress >= 100
   const processSteps = [
     "검증 결과 및 권장 조치 불러오기",
@@ -73,22 +71,6 @@ export function DataPreprocessingStep({
 
     return () => window.clearInterval(timer)
   }, [])
-
-  const downloadCsv = () => {
-    const rows = [
-      visibleColumns,
-      ...UPLOAD_PREVIEW_ROWS.map((row) => columnIndexes.map((index) => row[index])),
-    ]
-    const csv = rows
-      .map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))
-      .join("\n")
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }))
-    const anchor = document.createElement("a")
-    anchor.href = url
-    anchor.download = "preprocessed-training-data.csv"
-    anchor.click()
-    URL.revokeObjectURL(url)
-  }
 
   return (
     <Card className="overflow-hidden py-0">
@@ -204,10 +186,10 @@ export function DataPreprocessingStep({
             />
             <SummaryCard
               icon={<Rows3 className="size-5" />}
-              title="최종 데이터"
-              value={finalRowCount === null ? "모름" : finalRowCount.toLocaleString("ko-KR")}
-              suffix={finalRowCount === null ? `· ${includedRows.length} 컬럼` : `행 × ${includedRows.length} 컬럼`}
-              description="전처리가 완료된 최종 학습 데이터"
+              title={rowCard.title}
+              value={rowCard.value}
+              suffix={rowCard.suffix}
+              description={rowCard.description}
               iconClassName="bg-violet-50 text-violet-600"
             />
           </section>
@@ -217,45 +199,45 @@ export function DataPreprocessingStep({
             <div className="flex flex-col gap-3 border-b border-border bg-muted/15 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-semibold">전처리된 데이터 미리보기</h3>
+                  <h3 className="font-semibold">올린 데이터 미리보기(전처리 전)</h3>
                   <Badge variant="secondary" className="font-normal">최대 5행</Badge>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  제외 컬럼을 제거한 기존 업로드 미리보기 데이터입니다.
+                  {PREVIEW_DESCRIPTION}
                 </p>
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/30">
-                    <th className="w-14 border-r border-border px-3 py-3 text-center text-xs font-medium text-muted-foreground">No.</th>
-                    {visibleColumns.map((column) => (
-                      <th key={column} className="min-w-32 border-r border-border px-4 py-3 text-left font-mono text-xs font-semibold last:border-r-0">
-                        {column}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {UPLOAD_PREVIEW_ROWS.map((row, rowIndex) => (
-                    <tr key={rowIndex} className="border-b border-border last:border-b-0 hover:bg-muted/15">
-                      <td className="border-r border-border px-3 py-3 text-center font-mono text-xs text-muted-foreground">{rowIndex + 1}</td>
-                      {columnIndexes.map((columnIndex) => (
-                        <td key={columnIndex} className="border-r border-border px-4 py-3 font-mono text-xs last:border-r-0">
-                          {row[columnIndex] || "-"}
-                        </td>
+            {preview?.ok && preview.columns.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] border-collapse text-sm" data-testid="preprocess-preview-table">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/30">
+                      <th className="w-14 border-r border-border px-3 py-3 text-center text-xs font-medium text-muted-foreground">No.</th>
+                      {preview.columns.map((column, columnIndex) => (
+                        <th key={columnIndex} className="min-w-32 border-r border-border px-4 py-3 text-left font-mono text-xs font-semibold last:border-r-0">
+                          {column}
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {preview.rows.map((row, rowIndex) => (
+                      <tr key={rowIndex} className="border-b border-border last:border-b-0 hover:bg-muted/15">
+                        <td className="border-r border-border px-3 py-3 text-center font-mono text-xs text-muted-foreground">{rowIndex + 1}</td>
+                        {preview.columns.map((_, columnIndex) => (
+                          <td key={columnIndex} className="border-r border-border px-4 py-3 font-mono text-xs last:border-r-0">
+                            {row[columnIndex] || "-"}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <div className="flex items-center justify-between border-t border-border bg-muted/10 px-5 py-3 text-xs text-muted-foreground">
-              <span>
-                {finalRowCount === null ? "전체 행 수 모름" : `전체 ${finalRowCount.toLocaleString("ko-KR")}행`} 중 {UPLOAD_PREVIEW_ROWS.length}행 표시
-              </span>
+              <span data-testid="preprocess-preview-footer">{previewFooter(sourceRowCount, preview)}</span>
               <span className="flex items-center gap-1.5">
                 <Check className="size-3.5 text-emerald-500" />
                 자동 전처리 적용 완료
@@ -267,15 +249,14 @@ export function DataPreprocessingStep({
 
         <div className="flex flex-col gap-3 border-t border-border px-5 py-5 lg:flex-row lg:items-center lg:justify-between">
           {isComplete ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={downloadCsv}
-              className="border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-            >
-              <Download className="size-4" />
-              데이터 다운로드
-            </Button>
+            // 이 길은 실제로 전처리하지 않아 내려줄 학습 데이터가 없다(견본 줄을 내려주지 않는다 — 카드 0293)
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" disabled>
+                <Download className="size-4" />
+                데이터 다운로드
+              </Button>
+              <span className="text-xs text-muted-foreground">{DOWNLOAD_LATER_NOTE}</span>
+            </div>
           ) : (
             <span aria-hidden />
           )}

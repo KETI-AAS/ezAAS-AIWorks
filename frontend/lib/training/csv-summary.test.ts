@@ -10,8 +10,14 @@ import {
   REASON_QUOTE,
   REASON_UTF16,
   REASON_XLSX,
+  HEAD_CAP,
+  PREVIEW_ROWS,
+  REASON_HEAD_TOO_LONG,
+  readCsvChunks,
+  readUpload,
   summarizeCsvChunks,
   summarizeUpload,
+  type CsvPreview,
   type CsvSummary,
 } from "./csv-summary"
 
@@ -123,6 +129,10 @@ describe("parseCsv 와 같은 값", () => {
       const parsed = parseCsv(text)
       const expected = ok(parsed.headers.length, parsed.rows.length)
       expect(summarizeCsvChunks(split(bytes(text), 1 + Math.floor(r() * 20))), text).toEqual(expected)
+      // 카드 0293: 미리보기 = parseCsv(전체) 의 머리줄 + 앞 PREVIEW_ROWS 행(r() 를 더 부르지 않아 기존 무작위 표는 그대로)
+      expect(readCsvChunks(split(bytes(text), 3)).preview, text).toEqual(
+        { ok: true, columns: parsed.headers, rows: parsed.rows.slice(0, PREVIEW_ROWS) },
+      )
     }
   })
 })
@@ -160,5 +170,66 @@ describe("스캐너 직접", () => {
     const s = new CsvScanner()
     s.push(bytes("a,"))
     expect(s.finish()).toEqual(ok(2, 0))
+  })
+})
+
+// 카드 0293 — 미리보기는 올린 파일의 앞 행을 그대로(견본 줄 없음). 자료는 모두 지어낸 열 이름.
+const prev = (s: string): CsvPreview => readCsvChunks([bytes(s)]).preview
+const shown = (columns: string[], rows: string[][]): CsvPreview => ({ ok: true, columns, rows })
+
+describe("미리보기 — 앞 행 그대로", () => {
+  const many = ["c1,c2", ...Array.from({ length: 9 }, (_, i) => `${i},v${i}`)].join("\n") + "\n"
+  it("머리줄 + 앞 5행만", () => {
+    expect(prev(many)).toEqual(shown(["c1", "c2"], [0, 1, 2, 3, 4].map((i) => [String(i), `v${i}`])))
+  })
+  it("5행보다 적으면 있는 만큼", () => expect(prev("c1,c2\n1,2\n3,4")).toEqual(shown(["c1", "c2"], [["1", "2"], ["3", "4"]])))
+  it("머리줄만 있으면 행 0", () => expect(prev("c1,c2\n")).toEqual(shown(["c1", "c2"], [])))
+  it("BOM · CRLF · 따옴표 안 줄바꿈 · 빈 줄", () => {
+    expect(prev('\ufeffc1,"c,2"\r\n\r\n"x\r\ny",2\r\n"q""r",4\r\n')).toEqual(
+      shown(["c1", "c,2"], [["x\r\ny", "2"], ['q"r', "4"]]),
+    )
+  })
+  it("1 바이트씩 · 7 바이트씩 잘라도 같은 값", () => {
+    const b = bytes(many)
+    expect(readCsvChunks(split(b, 1)).preview).toEqual(prev(many))
+    expect(readCsvChunks(split(b, 7)).preview).toEqual(prev(many))
+  })
+  it("CP949 바이트는 euc-kr 로 푼다", () => {
+    // 머리 「가,나」 · 행 「다,라」 (CP949)
+    const cp949 = Uint8Array.from([0xb0, 0xa1, 0x2c, 0xb3, 0xaa, 0x0a, 0xb4, 0xd9, 0x2c, 0xb6, 0xf3, 0x0a])
+    expect(readCsvChunks([cp949]).preview).toEqual(shown(["가", "나"], [["다", "라"]]))
+  })
+  it("UTF-8 한글은 그대로", () => expect(prev("열가,열나\n값1,값2\n")).toEqual(shown(["열가", "열나"], [["값1", "값2"]])))
+})
+
+describe("미리보기 — 읽지 못하면 까닭", () => {
+  it("요약이 실패하면 같은 까닭(따옴표 · 탭 · 빈 파일)", () => {
+    expect(prev('a,b\n"x,1\n2,3\n')).toEqual({ ok: false, reason: REASON_QUOTE })
+    expect(prev("a\tb\n1\t2\n")).toEqual({ ok: false, reason: REASON_NOT_COMMA })
+    expect(prev("")).toEqual({ ok: false, reason: REASON_EMPTY })
+  })
+  it("머리줄이 상한보다 길면 표 대신 까닭(열 · 행 수는 센다)", () => {
+    const text = "a".repeat(HEAD_CAP + 10) + ",b\n1,2\n"
+    const got = readCsvChunks(split(bytes(text), 4096))
+    expect(got.summary).toEqual(ok(2, 1))
+    expect(got.preview).toEqual({ ok: false, reason: REASON_HEAD_TOO_LONG })
+  })
+  it("상한 안에 든 행까지만", () => {
+    const long = "x".repeat(HEAD_CAP / 2)
+    const text = `c1\n${long}\n${long}\n${long}\n`
+    const got = readCsvChunks(split(bytes(text), 4096))
+    expect(got.summary).toEqual(ok(1, 3))
+    expect(got.preview).toEqual(shown(["c1"], [[long]]))
+  })
+})
+
+describe("파일에서 읽기 — 미리보기", () => {
+  it("XLSX 는 요약 · 미리보기 모두 까닭", async () => {
+    const got = await readUpload(new File([bytes("a,b\n1,2\n")], "t.xlsx"))
+    expect(got).toEqual({ summary: { ok: false, reason: REASON_XLSX }, preview: { ok: false, reason: REASON_XLSX } })
+  })
+  it("CSV 는 한 번 읽기로 요약 + 미리보기", async () => {
+    const got = await readUpload(new File([bytes("c1,c2\n1,2\n3,4\n")], "t.csv"))
+    expect(got).toEqual({ summary: ok(2, 2), preview: shown(["c1", "c2"], [["1", "2"], ["3", "4"]]) })
   })
 })

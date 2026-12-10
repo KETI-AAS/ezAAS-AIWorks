@@ -18,7 +18,6 @@ import { ValidationStep } from "@/components/training/validation-step"
 import {
   TRAINING_LOG_LINES,
   TRAINING_MAPPING_ROWS,
-  UPLOAD_PREVIEW_ROWS,
 } from "@/lib/training-data"
 import type { AIReadyDataset } from "@/lib/api/dataset-orchestration"
 import {
@@ -343,7 +342,8 @@ export function TrainingWorkbench({
       {!live && currentStep === 5 && (
         <DataPreprocessingStep
           mappingRows={mappingRows}
-          sourceRowCount={file ? file.rowCount : UPLOAD_PREVIEW_ROWS.length}
+          sourceRowCount={file ? file.rowCount : null}
+          preview={file ? (file.preview ?? null) : null}
           onBack={() => setCurrentStep(4)}
           onReupload={() => setCurrentStep(2)}
           onNext={() => setCurrentStep(6)}
