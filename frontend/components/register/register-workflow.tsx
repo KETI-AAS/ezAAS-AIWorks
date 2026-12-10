@@ -50,7 +50,7 @@ import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { aasProblem, aasTarget, inferenceFromAas } from "@/lib/api/capability-discovery"
 import { DE_MODEL_FILE_EXTENSIONS, isZipName, toModelBundle } from "@/lib/api/model-bundle"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
-import { DATASET_VISIBILITY_FAILED, saveDatasetVisibilityStep, type DatasetVisibilitySave } from "@/lib/register/dataset-visibility"
+import { DATASET_VISIBILITY_FAILED, showThenSaveDatasetVisibility, type DatasetVisibilitySave } from "@/lib/register/dataset-visibility"
 import { visibilityForService, visibilityWord, type Visibility } from "@/lib/register/visibility-word"
 import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
 import {
@@ -848,6 +848,8 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
   // registry 0302: 등록 때 보낸 공개 범위(서비스 낱말)와 201 뒤 데이터셋 공개 범위 저장 결과
   const [regVisibility, setRegVisibility] = useState<Visibility | null>(null)
   const [datasetVisSave, setDatasetVisSave] = useState<DatasetVisibilitySave | null>(null)
+  // 저장 차례 번호 — 「다른 모델 등록」 · 다시 시도 뒤에 늦게 온 옛 결과가 화면을 덮지 않게
+  const datasetVisRun = useRef(0)
   // registry 0267: 데이터셋 파일에서 읽은 분류 값(맞히는 열은 AAS 에서). 파일을 안 골랐으면 null.
   const [datasetLabels, setDatasetLabels] = useState<DatasetLabels | null>(null)
 
@@ -980,25 +982,30 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
         visibility,
       }),
     )
-    if (r.ok) {
-      setRegVisibility(visibility)
-      setDatasetVisSave(await saveDatasetVisibilityStep(r.data.ai_model_version_id, visibility))
-    }
     setSubmitting(false)
     if (r.ok) {
+      setRegVisibility(visibility)
       setRegResult(r.data)
       window.scrollTo({ top: 0, behavior: "smooth" })
+      // 결과 화면을 먼저 띄우고 데이터셋 공개 범위는 그 아래에서 저장한다(a8 12-10 · 15초 상한) — 화면이 「등록 중」 에 멈추지 않게.
+      void saveDatasetVisibilityFor(r.data.ai_model_version_id, visibility)
     } else {
       setRegError(r.error)
     }
   }
 
-  /** 데이터셋 공개 범위 저장만 다시 한다(등록은 이미 됨 · registry 0302). */
-  async function retryDatasetVisibility() {
-    if (!regResult || datasetVisSave?.state !== "failed" || submitting) return
-    setSubmitting(true)
-    setDatasetVisSave(await saveDatasetVisibilityStep(regResult.ai_model_version_id, datasetVisSave.visibility))
-    setSubmitting(false)
+  /** 데이터셋 공개 범위 저장(registry 0302). 이 차례가 아직 마지막일 때만 화면에 반영한다. */
+  async function saveDatasetVisibilityFor(versionId: number, visibility: Visibility | null) {
+    const run = ++datasetVisRun.current
+    await showThenSaveDatasetVisibility(versionId, visibility, (state) => {
+      if (datasetVisRun.current === run) setDatasetVisSave(state)
+    })
+  }
+
+  /** 데이터셋 공개 범위 저장만 다시 한다(등록은 이미 됨). */
+  function retryDatasetVisibility() {
+    if (!regResult || datasetVisSave?.state !== "failed") return
+    void saveDatasetVisibilityFor(regResult.ai_model_version_id, datasetVisSave.visibility)
   }
 
   async function completeRegistration() {
@@ -1243,6 +1250,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
           <SummaryRow label="배포 준비" value={prepareText} />
           <SummaryRow label="모델 공개 범위" value={visibilityWord(regVisibility)} />
           {datasetVisSave?.state === "saved" && <SummaryRow label="데이터셋 공개 범위" value={visibilityWord(datasetVisSave.visibility)} />}
+          {datasetVisSave?.state === "saving" && <SummaryRow label="데이터셋 공개 범위" value="저장 중…" />}
           {regResult.dataset.notes.length > 0 && <SummaryRow label="알림" value={regResult.dataset.notes.join(", ")} />}
         </div>
         {datasetVisSave?.state === "failed" && (
@@ -1254,7 +1262,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                 <span className="block text-xs text-muted-foreground">모델과 데이터셋 등록은 저장되었습니다. 데이터셋 공개 범위만 다시 저장합니다.</span>
               </span>
             </p>
-            <Button variant="outline" size="sm" disabled={submitting} onClick={() => void retryDatasetVisibility()}>
+            <Button variant="outline" size="sm" onClick={retryDatasetVisibility}>
               다시 시도
             </Button>
           </div>
@@ -1265,6 +1273,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
             onClick={() => {
               setRegResult(null)
               setRegVisibility(null)
+              datasetVisRun.current += 1 // 늦게 오는 옛 저장 결과는 버린다
               setDatasetVisSave(null)
               clearUpload()
               setActiveStep(1)

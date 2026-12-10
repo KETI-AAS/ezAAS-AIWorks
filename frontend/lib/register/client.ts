@@ -33,11 +33,17 @@ export type RegisteredTrain = Partial<Registered> & {
 export type RegError = { status: number; code: string; message: string; reason?: string }
 export type RegResult<T> = { ok: true; data: T } | { ok: false; error: RegError }
 
-export async function post<T>(url: string, body: BodyInit | undefined, headers: Record<string, string>): Promise<RegResult<T>> {
+// 응답이 시간 상한(signal)을 넘긴 부름의 오류 낱말 · 글(registry 0302). 화면은 글을 그대로 보인다.
+export const TIMEOUT_CODE = "registration.timeout"
+export const TIMEOUT_MESSAGE = "응답이 늦습니다"
+
+// signal: 시간 상한(선택). 넘기면 { code: TIMEOUT_CODE } 로 끝난다 — 부르는 쪽이 멈춰 기다리지 않게.
+export async function post<T>(url: string, body: BodyInit | undefined, headers: Record<string, string>, signal?: AbortSignal): Promise<RegResult<T>> {
   let res: Response
   try {
-    res = await fetch(url, { method: "POST", headers, body, cache: "no-store" })
+    res = await fetch(url, { method: "POST", headers, body, cache: "no-store", ...(signal ? { signal } : {}) })
   } catch {
+    if (signal?.aborted) return { ok: false, error: { status: 0, code: TIMEOUT_CODE, message: TIMEOUT_MESSAGE } }
     return { ok: false, error: { status: 0, code: "registration.service_unreachable", message: "서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요." } }
   }
   let json: unknown = null
@@ -86,12 +92,14 @@ export const registerModel = (i: RegisterInput) =>
   })
 
 // 데이터셋 공개 범위 저장(registry 0302) — 등록 201 뒤 한 번 더 부른다. 서비스가 그 등록의 dataset_card 를 통째로 덮는다(v1 은 개요 · 키워드를 보내지 않음).
-// 데이터셋이 없거나 「미정」 이면 409 registration.no_dataset.
-export const saveDatasetVisibility = (versionId: number, visibility: Visibility) =>
+// 데이터셋이 없거나 「미정」 이면 409 registration.no_dataset. 15초 안에 답이 없으면 TIMEOUT_CODE(a8 12-10 — 결과 화면이 「저장 중」 에 멈추지 않게).
+export const DATASET_CARD_TIMEOUT_MS = 15_000
+export const saveDatasetVisibility = (versionId: number, visibility: Visibility, timeoutMs: number = DATASET_CARD_TIMEOUT_MS) =>
   post<{ ai_model_version_id: number; ai_dataset_id: number; status: string }>(
     `/api/model-registrations/${versionId}/dataset-card`,
     JSON.stringify({ visibility }),
     { "Content-Type": "application/json" },
+    AbortSignal.timeout(timeoutMs),
   )
 
 // 학습 데이터셋 파일 올리기(registry 0267 — 우리 화면 09ba2fc lib/register/client.ts uploadDataset 그대로).
