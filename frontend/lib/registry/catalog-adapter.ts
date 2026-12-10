@@ -1,7 +1,7 @@
 // 순수 함수. 읽기 길의 진짜 줄 → 9월 판 화면 부품이 읽는 꼴(Model · Dataset · AssetPair). 9월 부품은 이 꼴만 안다.
 // 원칙: 진짜 자료에 없는 칸은 지어내지 않는다 — 글은 「—」, 숫자는 성능이면 NaN(→ 「수치 없음」), 목록은 빈 목록, 건수 · 분포는 비운다.
 // △ = 다른 칸에서 유추한 것 · ▽ = 형이 꼭 한 값을 요구해 중립값을 둔 것. 칸 대응표는 docs/0129-결과.
-import type { Dataset, DataType, Model, AssetPair, TaskType, VersionEntry, PairValidation, Framework } from "@/lib/registry-data"
+import type { Dataset, DataType, Model, AssetPair, PairAccess, TaskType, VersionEntry, PairValidation, Framework } from "@/lib/registry-data"
 import { NO_METRIC } from "@/lib/registry-data"
 import type { AasEnvironment, Submodel } from "@/lib/aas/aas-types"
 
@@ -11,6 +11,7 @@ import { toDatasetOrigin } from "./dataset-origin"
 import { representativeVersionId } from "./model-links"
 import { frameworkNote } from "./framework-source"
 import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairLine } from "./catalog-types"
+import type { Visibility } from "@/lib/register/visibility-word"
 
 export const NONE = "—"
 const RATIO_METRICS = new Set(["accuracy", "precision", "recall", "f1", "roc_auc", "auc"]) // 0~1 비율 → 9월 화면의 % 로
@@ -140,7 +141,7 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     hyperparameters: (m.hyperparameters ?? []).map((h) => ({ label: h.name, value: h.value })),
     ...(m.learning_kind ? { learningKind: m.learning_kind } : {}),
     ...(file?.size_bytes != null ? { modelFileSize: file.size_bytes } : {}),
-    ...("versions" in m ? { visibility: m.visibility ?? null } : {}), // 상세만(0302) — 목록 줄에는 칸 없음
+    visibility: m.visibility ?? null, // 목록 · 상세 같은 값(0304) — 필터 · 짝 카드도 이 칸을 센다
   }
 }
 
@@ -215,7 +216,8 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     versions,
     downloads: 0,
     stars: 0,
-    ...("versions" in d ? { visibility: d.visibility ?? null } : {}), // 상세만(0302) — 목록 줄에는 칸 없음
+    visibility: d.visibility ?? null, // 목록 · 상세 같은 값(0304) — 필터도 이 칸을 센다
+    ...("visibility_differs" in d && d.visibility_differs ? { visibilityDiffers: true } : {}), // 상세만
   }
 }
 
@@ -234,6 +236,11 @@ function pairMetric(m: Model): { label: string; value: string } {
   return pick("accuracy", "Accuracy") ?? pick("roc_auc", "ROC-AUC") ?? pick("r2", "R²") ?? pick("rmse", "RMSE") ?? pick("mae", "MAE") ?? pick("mape(%)", "MAPE(%)", 2) ?? { label: "성능", value: NO_METRIC }
 }
 
+/** 짝의 접근 표시(0304): 그 짝 모델의 공개 범위. 기록이 없으면 Unknown(「기록 없음」) — 비공개로 짐작하지 않는다. */
+export function pairAccessOf(v: Visibility | null | undefined): PairAccess {
+  return v === "public" ? "Public" : v === "private" ? "Private" : "Unknown"
+}
+
 /** 짝 한 줄 + 그 모델 · 데이터셋(이미 옮긴 것). 모델 · 데이터셋 줄을 못 찾으면 null(짝 카드를 그리지 않는다). */
 export function toAssetPair(line: CatalogPairLine, model: Model, dataset: Dataset, servingState: string | null): AssetPair {
   const validation = validationOf(servingState)
@@ -247,7 +254,7 @@ export function toAssetPair(line: CatalogPairLine, model: Model, dataset: Datase
     task: model.task,
     framework: model.framework,
     license: dataset.license,
-    access: "Private", // ▽ 공개 범위 칸 없음 — 모르면 가장 좁게
+    access: pairAccessOf(model.visibility), // 짝 = 등록 하나 — 등록 화면의 한 칸이 모델 값으로 저장된다(0304)
     validation,
     downloadable: false,
     metric: pairMetric(model),

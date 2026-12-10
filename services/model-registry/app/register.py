@@ -168,7 +168,7 @@ def with_source_values(columns: dict, source: str, digest: str, hub_counts: dict
 
 
 def with_visibility(columns: dict, visibility: str | None, actor_id: int, at: str) -> dict:
-    """사람이 고른 공개 범위를 details._registry.visibility 에 더한다(표시만 · 아무것도 막지 않는다). 고르지 않았으면 그대로.
+    """사람이 고른 공개 범위를 details._registry.visibility 에 더한다(파일 받기 · 저장소 둘러보기가 남의 비공개를 막는다 — download.check_visibility · 로그인 전까지 이름뿐인 통제). 고르지 않았으면 그대로.
     이미 있는 _registry 값은 그대로 둔다."""
     if visibility is None:
         return columns

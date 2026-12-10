@@ -125,3 +125,48 @@ def test_데이터셋_상세는_행의_개요_키워드와_처음_항목의_공�
     conn.execute("UPDATE model_version SET details = jsonb_set(details, '{_registry,dataset_card,visibility}', '\"internal\"') WHERE ai_model_version_id=%s",
                  (a.ai_model_version_id,))
     assert catalog_view.dataset_body(db_catalog.get_dataset(db_url, ds), 10)["visibility"] is None  # 낱말 밖은 없음
+
+
+def _listed(db_url, ds):
+    return next(d for d in catalog_view.datasets_body(db_catalog.list_datasets(db_url, 100))["items"] if d["ai_dataset_id"] == ds)
+
+
+def test_데이터셋_목록과_상세는_받기_등록이_막는_값을_보이고_받기와_같은_등록을_본다(db_url, conn, actor_id, second_user):
+    # 0304: 화면 값 = 받기가 막는 값. 고르기(가장 이른 등록)는 _BOUND_VERSION 그대로 — 고르기 정책은 사람 결정 전까지 바꾸지 않는다
+    from app.db_dataset_file import read_download_target
+    a = _register(db_url, actor_id, dataset=_dataset())
+    b = _register(db_url, second_user, aas_identifier="urn:test:aas:2", dataset=_dataset())
+    ds = a.ai_dataset_id
+    assert _listed(db_url, ds)["visibility"] is None  # 기록 없음 — 어느 숫자에도 넣지 않는다
+    _apply(db_url, a.ai_model_version_id, actor_id, {"visibility": "private"})
+    _apply(db_url, b.ai_model_version_id, second_user, {"visibility": "public"})
+    raw = db_catalog.get_dataset(db_url, ds)
+    body = catalog_view.dataset_body(raw, 10)
+    assert body["visibility"] == _listed(db_url, ds)["visibility"] == "private"
+    assert raw["bound_version_id"] == raw["dataset"]["bound_version_id"] == a.ai_model_version_id  # 목록 덩이 = _BOUND_VERSION
+    target = read_download_target(db_url, raw["bound_version_id"], "dataset")
+    assert catalog_view.effective_visibility(target["first_details"], dataset=True) == body["visibility"]  # 받기가 보는 값과 같다
+    assert body["visibility_differs"] is True
+
+
+def test_등록마다_값이_같거나_다른_등록의_모델이_지워졌으면_다르다고_하지_않는다(db_url, conn, actor_id, second_user):
+    a = _register(db_url, actor_id, dataset=_dataset())
+    b = _register(db_url, second_user, aas_identifier="urn:test:aas:2", dataset=_dataset())
+    ds = a.ai_dataset_id
+    _apply(db_url, a.ai_model_version_id, actor_id, {"visibility": "public"})
+    _apply(db_url, b.ai_model_version_id, second_user, {"visibility": "public"})
+    assert catalog_view.dataset_body(db_catalog.get_dataset(db_url, ds), 10)["visibility_differs"] is False
+    _apply(db_url, b.ai_model_version_id, second_user, {"visibility": "private"})
+    assert catalog_view.dataset_body(db_catalog.get_dataset(db_url, ds), 10)["visibility_differs"] is True
+    conn.execute("UPDATE ai_model SET deleted_at = now() WHERE ai_model_id = %s", (b.ai_model_id,))
+    assert catalog_view.dataset_body(db_catalog.get_dataset(db_url, ds), 10)["visibility_differs"] is False
+
+
+def test_모델_목록은_상세와_같은_공개_범위를_싣는다(db_url, conn, actor_id):
+    a = _register(db_url, actor_id, dataset=_dataset())
+    # 등록이 X-Visibility 로 적는 자리(register.with_visibility) 그대로
+    conn.execute("UPDATE model_version SET details = jsonb_set(details, '{_registry,visibility}', '{\"value\": \"private\", \"source\": \"user\"}')"
+                 " WHERE ai_model_version_id=%s", (a.ai_model_version_id,))
+    line = next(m for m in catalog_view.models_body(db_catalog.list_models(db_url, 100))["items"] if m["ai_model_id"] == a.ai_model_id)
+    detail = catalog_view.model_body(db_catalog.get_model(db_url, a.ai_model_version_id), 10)
+    assert line["visibility"] == detail["visibility"] == "private"

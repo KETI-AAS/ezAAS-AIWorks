@@ -90,7 +90,7 @@ export interface FlowStep {
 
 export interface Model {
   id: string
-  /** 공개 범위(0302) — 등록 모델 상세에만 칸이 있다(null = 기록 없음). 예시 자료 · 목록 줄에는 칸 없음 → 상세가 줄을 숨긴다 */
+  /** 공개 범위(0302 · 0304) — 등록 모델에만 칸이 있다(목록 · 상세 · null = 기록 없음). 예시 자료에는 칸 없음 → 상세가 줄을 숨기고 필터는 예시 길로 센다 */
   visibility?: Visibility | null
   // false 면 성능 수치가 없다(DB 에서 읽은 모델 중 수치가 등록되지 않은 것). 화면은 0% 대신 「수치 없음」을 보인다
   metricsMeasured?: boolean
@@ -216,8 +216,10 @@ export type DatasetOrigin =
 
 export interface Dataset {
   id: string
-  /** 공개 범위(0302) — 등록 데이터셋 상세에만 칸이 있다(null = 기록 없음). 예시 자료 · 목록 줄에는 칸 없음 → 상세가 줄을 숨긴다 */
+  /** 공개 범위(0302 · 0304) — 등록 데이터셋에만 칸이 있다(목록 · 상세 · null = 기록 없음). 예시 자료에는 칸 없음 → 상세가 줄을 숨기고 필터는 예시 길로 센다 */
   visibility?: Visibility | null
+  /** 등록마다 받기 값이 다르다(0304 · 등록 데이터셋 상세만) — 상세가 한 줄로 알린다 */
+  visibilityDiffers?: boolean
   /** 화면에 보일 이름 — 등록 2단계 제목이 있으면 그것(0296), 없으면 저장된 이름 */
   name: string
   /** 제목을 앞세웠을 때 곁에 작게 보일 저장된 이름(AAS 글 · urn). 제목이 없으면 칸 없음(0296) */
@@ -1363,7 +1365,8 @@ export function getRelatedModels(model: Model): Model[] {
  * so each valid (dataset, model) reference forms one standardized pair.
  * ------------------------------------------------------------------------ */
 
-export type PairAccess = "Public" | "Restricted" | "Private"
+/** Unknown(0304): 등록 짝인데 공개 범위 기록이 없음 — 「기록 없음」 으로 보이고 자물쇠를 그리지 않는다 */
+export type PairAccess = "Public" | "Restricted" | "Private" | "Unknown"
 export type PairValidation = "Validated" | "Warnings" | "Unvalidated"
 
 export interface AssetPair {

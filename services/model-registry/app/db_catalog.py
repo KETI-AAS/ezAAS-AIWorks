@@ -113,7 +113,7 @@ LEFT JOIN LATERAL (SELECT s.* FROM serving_spec s WHERE s.ai_model_version_id = 
 LEFT JOIN model_file_spec fs ON fs.ai_model_version_id = lv.ai_model_version_id
 WHERE m.deleted_at IS NULL
 """)
-# 판마다 모델 파일 · 묶인 데이터셋 파일(0221). 파일이 없는 판(옛 등록 · 학습으로 늘어난 판)은 LEFT JOIN 이라 칸이 비고, 데이터셋 판은 글로 견준다(_DATASET_CARD 와 같은 꼴).
+# 판마다 모델 파일 · 묶인 데이터셋 파일(0221). 파일이 없는 판(옛 등록 · 학습으로 늘어난 판)은 LEFT JOIN 이라 칸이 비고, 데이터셋 판은 글로 견준다(_REGISTRATIONS_OF_DATASET 과 같은 꼴).
 _VERSIONS = """
 SELECT v.ai_model_version_id, v.version, v.created_at, v.training_results, v.details, v.kind_of_learning,
        v.ai_type_specific_information AS ai_type,
@@ -187,6 +187,9 @@ LEFT JOIN LATERAL (SELECT t.train_result_id, r.base_ai_model_version_id FROM tra
 ORDER BY top.start_id DESC
 """
 _AAS_OF_PAIR = "SELECT aas_json FROM aas_instance WHERE aas_composition_id = %s"
+# 모델 첫 판 details 중 공개 범위를 가르는 두 칸만(catalog_view.effective_visibility 가 읽는 꼴 그대로) — 큰 details 를 줄마다 싣지 않는다.
+_VISIBILITY_OF = ("jsonb_build_object('_registry', jsonb_build_object('visibility', {f}.details -> '_registry' -> 'visibility',"
+                  " 'dataset_card', {f}.details -> '_registry' -> 'dataset_card'))")
 # 데이터셋 한 줄 + 대표 판(현재 판, 없으면 마지막 판). 판 메타의 학습 계약 거울(aiworks_train_contract)은 화면에 안 나가서 뺀다.
 _DATASET = _shown("""
 SELECT d.ai_dataset_id, COALESCE(tn.name, d.name) AS name, tt.title AS title, d.task_type, d.license, d.description, d.tags, d.created_at, d.product_aas_identifier,
@@ -195,7 +198,8 @@ SELECT d.ai_dataset_id, COALESCE(tn.name, d.name) AS name, tt.title AS title, d.
        dv.aid_version_id, dv.version, dv.storage, dv.created_at AS version_created_at, dv.size_information,
        dv.labeled, dv.contact_information, dv.boundary_conditions, (dv.metadata - 'aiworks_train_contract') AS metadata,
        COALESCE(dv.metadata -> '_registry' -> 'dataset_file', mf.summary) AS file_summary,
-       og.runs AS origin_runs, og.source_id AS origin_source_id
+       og.runs AS origin_runs, og.source_id AS origin_source_id,
+       bv.ai_model_version_id AS bound_version_id, bv.first_details AS bound_first_details
 FROM ai_dataset d
 {SHOWN}
 """ + _ORIGIN_OF_DATASET + """LEFT JOIN LATERAL (SELECT v.* FROM dataset_version v WHERE v.aid_id = d.ai_dataset_id
@@ -205,6 +209,15 @@ LEFT JOIN LATERAL (SELECT mv.details -> '_registry' -> 'dataset_file' AS summary
                    WHERE mv.details -> '_registry' ->> 'dataset_version_id' = dv.aid_version_id::text
                      AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_file') = 'object'
                    ORDER BY mv.ai_model_version_id DESC LIMIT 1) mf ON true
+-- 공개 범위(0304): 받기 등록 — _BOUND_VERSION 과 같은 고르기(대표 판에 묶인, 지우지 않은 모델의 가장 이른 판). 그 모델 첫 판의 공개 범위 두 칸만
+-- 싣는다(받기 download_target 도 그 모델 첫 판 details 를 본다). 목록 · 상세가 이 한 줄로 받기가 막는 값을 보인다.
+LEFT JOIN LATERAL (SELECT mv.ai_model_version_id, """ + _VISIBILITY_OF.format(f="fv") + """ AS first_details
+                   FROM model_version mv
+                   JOIN ai_model bm ON bm.ai_model_id = mv.ai_model_id AND bm.deleted_at IS NULL
+                   JOIN LATERAL (SELECT f.details FROM model_version f WHERE f.ai_model_id = mv.ai_model_id
+                                 ORDER BY f.ai_model_version_id LIMIT 1) fv ON true
+                   WHERE mv.details -> '_registry' ->> 'dataset_version_id' = dv.aid_version_id::text
+                   ORDER BY mv.ai_model_version_id LIMIT 1) bv ON true
 WHERE d.deleted_at IS NULL AND d.product_aas_identifier <> %s
 """, per_pair=False)
 _DATASET_VERSIONS = """
@@ -226,16 +239,18 @@ FROM dataset_version dv
 JOIN storage_object so ON so.storage_object_id = dv.storage_object_id
 WHERE dv.aid_version_id = %s
 """
-# 이 데이터셋의 어느 판에든 묶인 등록 중 처음(번호가 가장 작은) dataset_card(0201). 글로 견줘 jsonb 값이 숫자가 아닌 행이 있어도 깨지지 않는다.
-_DATASET_CARD = """
-SELECT mv.details -> '_registry' -> 'dataset_card' AS card
+# 이 데이터셋의 어느 판에든 묶인, 지우지 않은 모델의 등록마다 그 모델 첫 판의 공개 범위 두 칸(0304) — 등록마다 받기 값이 다른지 가른다.
+# 같은 모델의 판이 여럿 묶여도 첫 판은 하나라 DISTINCT. 글로 견줘 jsonb 값이 숫자가 아닌 행이 있어도 깨지지 않는다.
+_REGISTRATIONS_OF_DATASET = """
+SELECT DISTINCT mv.ai_model_id, """ + _VISIBILITY_OF.format(f="fv") + """ AS first_details
 FROM model_version mv
+JOIN ai_model m ON m.ai_model_id = mv.ai_model_id AND m.deleted_at IS NULL
 JOIN dataset_version dv ON dv.aid_version_id::text = mv.details -> '_registry' ->> 'dataset_version_id'
-WHERE dv.aid_id = %s AND jsonb_typeof(mv.details -> '_registry' -> 'dataset_card') = 'object'
-ORDER BY mv.ai_model_version_id LIMIT 1
+JOIN LATERAL (SELECT f.details FROM model_version f WHERE f.ai_model_id = mv.ai_model_id ORDER BY f.ai_model_version_id LIMIT 1) fv ON true
+WHERE dv.aid_id = %s
 """
 # 대표 판에 묶인 등록(지우지 않은 모델의 가장 이른 판) — 그 판의 주석 파일 받기 주소에 쓴다(0258).
-# 이른 판인 까닭: 데이터셋 상세의 공개 범위(_DATASET_CARD)도 가장 이른 등록의 것이라, 받기의 공개 범위 확인과 화면이 같은 등록을 본다.
+# 데이터셋 목록 · 상세의 공개 범위(_DATASET 의 bv 덩이)도 같은 고르기라, 받기의 공개 범위 확인과 화면이 같은 등록을 본다(0304 · 고르기 규칙은 사람 결정 전까지 그대로).
 _BOUND_VERSION = """
 SELECT mv.ai_model_version_id
 FROM model_version mv
@@ -395,12 +410,14 @@ def get_dataset(db_url: str, dataset_id: int) -> dict[str, Any] | None:
                 return None
             versions = conn.execute(_DATASET_VERSIONS, (dataset_id,)).fetchall()
             pairs = conn.execute(_PAIRS_OF + " WHERE c.ai_dataset_id = %s ORDER BY c.aas_composition_id DESC", (dataset_id,)).fetchall()
-            card = conn.execute(_DATASET_CARD, (dataset_id,)).fetchone()
+            registrations = conn.execute(_REGISTRATIONS_OF_DATASET, (dataset_id,)).fetchall()
             vid = row["aid_version_id"]
             stored = conn.execute(_DATASET_OBJECT, (vid,)).fetchone() if vid is not None else None
             bound = conn.execute(_BOUND_VERSION, (str(vid),)).fetchone() if vid is not None else None
+            card = ((row["bound_first_details"] or {}).get("_registry") or {}).get("dataset_card")  # bv 덩이가 늘 사전으로 짓는다
             return {"dataset": row, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs),
-                    "dataset_card": card["card"] if card else None, "dataset_file": row["file_summary"],
+                    "dataset_card": card if isinstance(card, dict) else None,  # 받기 등록의 카드(0304)
+                    "registration_details": [r["first_details"] for r in registrations], "dataset_file": row["file_summary"],
                     "stored_file": stored, "bound_version_id": bound["ai_model_version_id"] if bound else None}
 
     return _guard(_read)

@@ -141,6 +141,7 @@ export function parseModel(v: unknown): CatalogModel | null {
       ? { aas_composition_id: pair.aas_composition_id as number, aas_identifier: str(pair.aas_identifier), aas_version_label: str(pair.aas_version_label) } : null,
     serving: sv && str(sv.readiness_state) !== null
       ? { readiness_state: sv.readiness_state as string, modality: str(sv.modality), problem_type: str(sv.problem_type) } : null,
+    visibility: parseVisibility(r.visibility),
   }
 }
 
@@ -154,7 +155,7 @@ export function parseModelDetail(v: unknown): CatalogModelDetail | null {
   // 사람이 고친 칸(0152). 모양은 화면 쪽 parseOverrides 가 다시 거른다 — 여기서는 사전이 아니면 빈 사전으로만 둔다.
   const overrides = typeof r.overrides === "object" && r.overrides !== null && !Array.isArray(r.overrides) ? (r.overrides as Record<string, unknown>) : {}
   return {
-    ...base, ...env(r), overrides, visibility: parseVisibility(r.visibility), versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[],
+    ...base, ...env(r), overrides, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[],
     train_lineage: parseTrainLineage(r.lineage), ancestry: parseAncestry(r.ancestry),
   }
 }
@@ -178,6 +179,7 @@ export function parseDataset(v: unknown): CatalogDataset | null {
     feature_columns: strs(r.feature_columns), split: split(r.split), collection_period: str(r.collection_period), storage_path: str(r.storage_path),
     collector: texts(r.collector), environment_conditions: texts(r.environment_conditions), synthetic: str(r.synthetic),
     label_description: str(r.label_description), annotation_file: str(r.annotation_file), ...originOf(r.origin),
+    visibility: parseVisibility(r.visibility),
   }
 }
 
@@ -195,7 +197,7 @@ export function parseDatasetDetail(v: unknown): CatalogDatasetDetail | null {
   const versions = r.versions.map(datasetVersion)
   const pairs = r.pairs.map(parsePairLine)
   if (versions.includes(null) || pairs.includes(null)) return null
-  return { ...base, ...env(r), visibility: parseVisibility(r.visibility), versions: versions as CatalogDatasetVersion[], pairs: pairs as CatalogPairLine[] }
+  return { ...base, ...env(r), visibility_differs: r.visibility_differs === true, versions: versions as CatalogDatasetVersion[], pairs: pairs as CatalogPairLine[] }
 }
 
 export function parsePairDetail(v: unknown): CatalogPairDetail | null {

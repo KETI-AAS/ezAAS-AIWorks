@@ -61,7 +61,7 @@ def find_dataset_object(db_url: str, bucket: str, key: str) -> int | None:
 
 # 내려받기 대상(0221): 그 판 · 그 판이 속한 모델의 첫 판 details(공개 범위가 거기 있다) · 대상 storage_object.
 # 지운 모델의 판은 없는 것으로 본다(목록 · 상세와 같다). 데이터셋은 판이 등록 때 묶은 dataset_version(details._registry.dataset_version_id)의 파일 —
-# 글로 견줘 jsonb 값이 숫자가 아닌 행이 있어도 깨지지 않는다(db_catalog._DATASET_CARD 와 같은 꼴).
+# 글로 견줘 jsonb 값이 숫자가 아닌 행이 있어도 깨지지 않는다(db_catalog._REGISTRATIONS_OF_DATASET 과 같은 꼴).
 _TARGET = """
 SELECT (SELECT f.details FROM model_version f WHERE f.ai_model_id = mv.ai_model_id ORDER BY f.ai_model_version_id LIMIT 1) AS first_details,
        o.storage_object_id, o.bucket_name, o.object_key, o.file_name, o.content_type, o.content_hash, o.size_bytes

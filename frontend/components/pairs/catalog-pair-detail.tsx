@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { readinessLabel } from "@/lib/inference/readiness-label"
+import { visibilityWord } from "@/lib/register/visibility-word"
 import { datasetEntryId } from "@/lib/registry/catalog-ids"
 import type { CatalogPairDetail } from "@/lib/registry/catalog-types"
 import { deployEntryHref, modelHref, representativeVersionId } from "@/lib/registry/model-links"
@@ -76,7 +77,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
             <InfoRow label="AAS 식별자" value={<span className="break-all font-mono text-xs">{detail.aas_identifier ?? "—"}</span>} />
             <InfoRow label="AAS 버전" value={detail.aas_version_label ?? "—"} />
             <InfoRow label="만든 때" value={detail.created_at ? detail.created_at.slice(0, 10) : "—"} />
-            <InfoRow label="공개 범위" value="—" />
+            <InfoRow label="공개 범위" value={visibilityWord(pair.model.visibility)} />
             <InfoRow label="내려받기 · 즐겨찾기" value="—" />
           </CardContent>
         </Card>

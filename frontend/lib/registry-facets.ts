@@ -6,6 +6,7 @@
 // consistent across renders.
 
 import { getDataset, type Dataset, type Model } from "./registry-data"
+import { VISIBILITY_UNKNOWN, visibilityWord, type Visibility } from "./register/visibility-word"
 
 /* ------------------------------------------------------------------ */
 /* Deterministic helpers                                               */
@@ -62,6 +63,14 @@ function taskLabel(task: string): string {
   return labels[task] ?? task
 }
 
+/** 공개 범위 선택지(0304): 등록 줄은 저장 값 · 기록이 없으면 「기록 없음」 — 공개 · 비공개 어느 숫자에도 넣지 않는다. */
+const ACCESS_OPTIONS = ["공개", "비공개", VISIBILITY_UNKNOWN] as const
+
+/** 등록 줄(visibility 칸이 있음)은 저장 값으로, 예시 줄(칸 없음)은 라이선스 짐작으로. */
+function accessOf(visibility: Visibility | null | undefined, guess: () => string): string {
+  return visibility === undefined ? guess() : visibilityWord(visibility)
+}
+
 function accessLevel(license: string): string {
   const restricted = /NC|Internal|Proprietary|Restricted/i.test(license)
   if (!restricted) return "공개"
@@ -109,7 +118,7 @@ export const datasetFilterGroups = [
   {
     id: "access",
     label: "공개 범위",
-    options: ["공개", "비공개"],
+    options: ACCESS_OPTIONS,
   },
 ] as const
 
@@ -167,7 +176,7 @@ export function datasetFacetValues(d: Dataset): Record<string, string[]> {
     dataType: datasetDataTypeValues(d),
     domain: [datasetDomain(d)],
     fileFormat: datasetFileFormats(d),
-    access: [accessLevel(d.license)],
+    access: [accessOf(d.visibility, () => accessLevel(d.license))],
   }
 }
 
@@ -205,7 +214,7 @@ export const modelFilterGroups = [
   {
     id: "access",
     label: "공개 범위",
-    options: ["공개", "비공개"],
+    options: ACCESS_OPTIONS,
   },
   {
     id: "inference",
@@ -282,7 +291,7 @@ export function modelFacetValues(
     task: [taskLabel(m.task)],
     inputType: modelInputTypeValues(m),
     framework: modelFrameworkValues(m),
-    access: [modelAccessLevel(m)],
+    access: [accessOf(m.visibility, () => modelAccessLevel(m))],
     inference:
       validationStatus === "validating"
         ? []

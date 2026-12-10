@@ -41,6 +41,8 @@ export type CatalogModel = {
   dataset: { ai_dataset_id: number; name: string; title?: string } | null
   pair: { aas_composition_id: number; aas_identifier: string | null; aas_version_label: string | null } | null
   serving: { readiness_state: string; modality: string | null; problem_type: string | null } | null
+  /** 공개 범위(0302 · 0304): 그 모델 첫 판의 값 = 파일 받기가 막는 값. 목록 · 상세 같은 값. 옛 등록 · 낱말 밖이면 null(기록 없음) */
+  visibility?: Visibility | null
 }
 export type CatalogIoField = { name: string; description: string | null; size: string | null }
 export type CatalogPairLine = {
@@ -74,8 +76,6 @@ export type CatalogModelDetail = CatalogModel &
     versions: CatalogModelVersion[]
     pairs: CatalogPairLine[]
     overrides: Record<string, unknown>
-    /** 공개 범위(0302): 처음 등록한 판의 details._registry.visibility. 옛 등록 · 낱말 밖이면 null */
-    visibility?: Visibility | null
     train_lineage?: TrainLineageRow[]
     ancestry?: AncestryRow[]
   }
@@ -118,6 +118,8 @@ export type CatalogDataset = {
   annotation_file?: string | null
   /** 줄의 출처(0297): 올린 데이터 · 학습 결과로 생긴 데이터(학습 번호 오름차순 · 원본 데이터셋 번호). 옛 서비스는 칸 없음 */
   origin?: CatalogDatasetOrigin
+  /** 공개 범위(0304): 데이터셋 파일 받기가 막는 값(대표 판에 묶인 가장 이른 등록의 카드 값, 없으면 그 등록의 모델 값). 목록 · 상세 같은 값. 없으면 null(기록 없음) */
+  visibility?: Visibility | null
 }
 export type CatalogDatasetOriginRun = {
   train_run_id: number
@@ -136,8 +138,8 @@ export type CatalogDatasetVersion = {
   records: number | null
   columns: number | null
 }
-// visibility(0302): 이 데이터셋에 묶인 등록 중 처음 dataset_card 의 공개 범위. 옛 등록 · 낱말 밖이면 null
-export type CatalogDatasetDetail = CatalogDataset & CatalogEnvironment & { versions: CatalogDatasetVersion[]; pairs: CatalogPairLine[]; visibility?: Visibility | null }
+// visibility_differs(0304): 이 데이터셋에 묶인 등록들의 받기 값(기록 없음도 한 값)이 둘 이상인가. 옛 응답이면 false
+export type CatalogDatasetDetail = CatalogDataset & CatalogEnvironment & { versions: CatalogDatasetVersion[]; pairs: CatalogPairLine[]; visibility_differs: boolean }
 
 export type CatalogPairDetail = CatalogPairLine &
   CatalogEnvironment & {

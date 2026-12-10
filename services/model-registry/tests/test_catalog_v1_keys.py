@@ -188,3 +188,36 @@ def test_준비_전_학습_판은_학습이_적은_값을_보이고_AAS_라_하�
 def test_학습_판이_아니면_마지막_판의_도구_칸이_AAS_글이다():
     item = _item(**{**TRAINED, "latest_trained": False})
     assert (item["framework"], item["framework_source"], item["framework_declared"]) == ("catboost", "aas", "catboost")
+
+
+def _vis(model=None, card=None):
+    """모델 첫 판 details 중 공개 범위 두 칸(db_catalog._VISIBILITY_OF 꼴)."""
+    reg = {"visibility": {"value": model} if model is not None else None, "dataset_card": {"visibility": card} if card is not None else None}
+    return {"_registry": reg}
+
+
+def test_모델_목록_줄은_첫_판의_공개_범위를_싣고_없거나_낱말_밖이면_None이다():
+    assert _item(first_details=_vis(model="private"))["visibility"] == "private"
+    assert _item(first_details=_vis(model="public"))["visibility"] == "public"
+    assert _item(first_details=None)["visibility"] is None  # 옛 등록 — 기록 없음
+    assert _item(first_details=_vis(model="internal"))["visibility"] is None
+    assert _item(first_details=_vis(model="private", card="public"))["visibility"] == "private"  # 모델은 데이터셋 카드를 보지 않는다
+
+
+def test_데이터셋_목록_줄은_받기_등록의_값이고_카드가_없으면_그_등록의_모델_값이다():
+    assert _ds(bound_first_details=_vis(model="public", card="private"))["visibility"] == "private"
+    assert _ds(bound_first_details=_vis(model="private"))["visibility"] == "private"  # 받기와 같은 물려받기
+    assert _ds(bound_first_details=_vis(card="internal"))["visibility"] is None
+    assert _ds()["visibility"] is None  # 묶인 등록이 없으면 기록 없음
+
+
+def test_목록_표시와_받기가_같은_함수로_값을_가른다():
+    from app import download
+    assert download.effective_visibility is cv.effective_visibility
+
+
+def test_등록마다_받기_값이_다르면_참이고_기록_없음도_한_값으로_센다():
+    assert cv.visibility_differs([_vis(model="public"), _vis(model="public", card="public")]) is False
+    assert cv.visibility_differs([_vis(model="public"), _vis(card="private")]) is True
+    assert cv.visibility_differs([_vis(model="public"), _vis()]) is True
+    assert cv.visibility_differs([]) is False and cv.visibility_differs(None) is False

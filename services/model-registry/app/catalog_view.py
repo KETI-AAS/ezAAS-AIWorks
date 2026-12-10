@@ -327,6 +327,8 @@ def model_item(r: dict) -> dict[str, Any]:
         "model_file": model_file_of(r),
         # 사람이 고친 칸(0152) — 목록 카드도 상세와 같은 값을 보여야 해서 목록 줄에 싣는다(0233)
         "overrides": registry_overrides(r.get("first_details")),
+        # 공개 범위(0302 · 0304) — 받기가 막는 값과 같은 규칙. 목록 · 필터 · 짝 카드가 상세와 같은 값을 쓴다. 기록이 없으면 None
+        "visibility": effective_visibility(r.get("first_details"), dataset=False),
         # 판마다 바탕 모델 계보(0259) — 목록 카드 · 상세 · 학습 화면이 같은 줄을 쓴다
         "ancestry": [ancestry_item(a) for a in r.get("ancestry") or []],
         # title(0296): 등록 2단계 제목(없으면 None) — name(저장된 이름 · urn 일 수 있음)은 그대로, 화면이 제목을 앞세우고 이름을 작게 곁에 둔다
@@ -367,9 +369,19 @@ def registry_overrides(details: Any) -> dict[str, dict]:
 
 
 def registry_visibility(details: Any) -> str | None:
-    """처음 등록한 판의 details._registry.visibility.value(등록 때 사람이 고른 공개 범위). public · private 밖의 꼴은 없음."""
+    """모델 첫 판의 details._registry.visibility.value(등록 때 사람이 고른 공개 범위). public · private 밖의 꼴은 없음.
+    값은 등록(register.with_visibility)만 적고 등록은 늘 새 모델을 만든다 — 첫 판이 값을 가진 유일한 판이다(학습으로 생긴 뒤 판에는 없다)."""
     found = _dict(_dict(_dict(details).get("_registry")).get("visibility")).get("value")
     return found if found in VISIBILITIES else None
+
+
+def effective_visibility(first_details: Any, *, dataset: bool) -> str | None:
+    """받기가 따르는 공개 범위 — 규칙은 이 함수 한 곳(download.check_visibility 와 목록 · 상세 표시가 함께 쓴다).
+    모델 파일은 그 모델 첫 판의 값, 데이터셋 · 주석 파일은 첫 판의 dataset_card 값이고 없으면 모델 값. 둘 다 없으면 None(기록 없음)."""
+    value = registry_visibility(first_details)
+    if dataset:
+        value = dataset_card_visibility(_dict(_dict(first_details).get("_registry")).get("dataset_card")) or value
+    return value
 
 
 def registry_training_dataset(details: Any) -> dict[str, str] | None:
@@ -385,7 +397,7 @@ def registry_training_dataset(details: Any) -> dict[str, str] | None:
 
 
 def dataset_card_visibility(card: Any) -> str | None:
-    """그 데이터셋에 묶인 등록 중 처음 dataset_card 의 공개 범위(등록 때 사람이 고른 값). public · private 밖의 꼴은 없음."""
+    """등록 하나의 dataset_card 공개 범위(등록 때 사람이 고른 값). public · private 밖의 꼴은 없음."""
     found = _dict(card).get("visibility")
     return found if found in VISIBILITIES else None
 
@@ -442,7 +454,7 @@ def _file_ranges(details: Any) -> dict[str, Any]:
 
 
 def model_body(raw: dict, limit: int) -> dict[str, Any]:
-    return {**_file_ranges(raw["model"].get("first_details")), **model_item(raw["model"]), "visibility": registry_visibility(raw["model"].get("first_details")),
+    return {**_file_ranges(raw["model"].get("first_details")), **model_item(raw["model"]),
             "training_dataset": registry_training_dataset(raw["model"].get("first_details")),
             "versions": [_version_brief(v) for v in raw["versions"]],
             "pairs": [pair_item(p) for p in raw["pairs"]], "lineage": [lineage_item(r) for r in raw.get("lineage") or []],
@@ -496,6 +508,9 @@ def dataset_item(r: dict) -> dict[str, Any]:
         **dataset_aas_fields(r),
         # 줄의 출처(0297) — 같은 이름의 올린 데이터 · 학습 데이터를 화면이 가른다. name · title 은 그대로
         "origin": dataset_origin(r),
+        # 공개 범위(0304): 데이터셋 상세의 받기 등록(db_catalog _BOUND_VERSION 과 같은 고르기 — 대표 판에 묶인, 지우지 않은 모델의
+        # 가장 이른 등록)이 막는 값. 화면 값 = 받기가 막는 값. 묶인 등록이 없거나 기록이 없으면 None
+        "visibility": effective_visibility(r.get("bound_first_details"), dataset=True),
     }
 
 
@@ -599,11 +614,17 @@ def annotation_file(labeled: Any, bound_version_id: Any) -> dict[str, Any] | Non
             "download_version_id": bound_version_id if stored and isinstance(bound_version_id, int) else None}
 
 
+def visibility_differs(registrations: Any) -> bool:
+    """이 데이터셋에 묶인 등록들(지우지 않은 모델의 첫 판 details)의 받기 값이 둘 이상인가(0304). 기록 없음(None)도 한 값으로 센다 —
+    누가 받을 수 있는지가 등록마다 다르면 참. 화면은 「등록마다 공개 범위가 다릅니다」 한 줄을 보인다(어느 값이 맞는지는 정하지 않는다)."""
+    return len({effective_visibility(d, dataset=True) for d in registrations or []}) > 1
+
+
 def dataset_body(raw: dict, limit: int) -> dict[str, Any]:
     summary = raw.get("dataset_file")  # 올린 파일에서 읽은 값(0234). 없으면 칸 자체를 싣지 않는다. AAS 값(records · columns)은 그대로다
     meta = _dict(raw["dataset"].get("metadata"))
     aas_storage = _dict(meta.get("_registry")).get("aas_storage")
-    return {**dataset_item(raw["dataset"]), "visibility": dataset_card_visibility(raw.get("dataset_card")),
+    return {**dataset_item(raw["dataset"]), "visibility_differs": visibility_differs(raw.get("registration_details")),
             "stored_file": _stored_file(raw.get("stored_file")),  # 우리 저장소에 올라온 파일(0234)
             "annotation_file": annotation_file(raw["dataset"].get("labeled"), raw.get("bound_version_id")),
             "boundary": rows_of(raw["dataset"].get("boundary_conditions")),

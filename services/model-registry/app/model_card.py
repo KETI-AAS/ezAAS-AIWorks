@@ -1,6 +1,6 @@
 # 등록 화면에서 사람이 적은 모델 개요 · 키워드 · 공개 범위(머리글 셋)를 받아 검사한다. 순수 함수 · FastAPI 를 모른다.
 # X-Model-Summary = encodeURIComponent(글) · X-Model-Keywords = encodeURIComponent(JSON 글 배열) · X-Visibility = public | private.
-# 개요 → ai_model.description · 키워드 → ai_model.tags · 공개 범위 → 판 details._registry.visibility(칸 없음 · 표시만, 아무것도 막지 않는다).
+# 개요 → ai_model.description · 키워드 → ai_model.tags · 공개 범위 → 판 details._registry.visibility(칸 없음). 파일 받기 · 저장소 둘러보기가 남의 비공개를 막는다(download.check_visibility · 로그인 전까지 이름뿐인 통제).
 # 데이터셋 개요 · 키워드 · 공개 범위(등록 뒤 본문 저장 · dataset_card.py)도 아래 clean_* 로 같은 상한 · 낱말을 쓴다.
 # 상한은 화면(frontend/lib/register/model-card.ts)과 글자까지 같다. 오류 글에는 사람이 넣은 값을 싣지 않는다(칸 이름만).
 import json

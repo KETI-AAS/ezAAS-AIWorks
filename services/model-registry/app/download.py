@@ -10,9 +10,9 @@ from typing import Any
 from urllib.parse import quote
 
 from .annotation import MIME as ANNOTATION_MIME
-from .catalog_view import dataset_card_visibility, registry_visibility
+from .catalog_view import effective_visibility
 from .errors import RegistrationError
-from .register import REGISTRY_KEY, Deps
+from .register import Deps
 from .store import StoreUnavailable
 
 log = logging.getLogger("model-registry")
@@ -30,7 +30,7 @@ class Download:
 
 
 def check_visibility(deps: Deps, kind: str, version_id: int, actor: int, first_details: Any) -> None:
-    """검사 자리 — 공개 범위 규칙은 이 함수 한 곳에만 둔다.
+    """검사 자리 — 막을지는 이 함수 한 곳에서 가른다. 어느 값을 따르는지는 catalog_view.effective_visibility 한 곳(목록 · 상세 표시도 같은 함수).
 
     모델 파일은 그 모델 첫 판의 details._registry.visibility 를, 데이터셋 파일은 첫 판의 details._registry.dataset_card.visibility 를
     따르고 없으면 모델 값을 쓴다(주석 파일도 데이터셋 것과 같다). 「private」 이고 요청한 사람이 등록한 사람이 아니면 403, 공개이거나 값이 없는 옛 등록은 누구나 받는다.
@@ -38,10 +38,7 @@ def check_visibility(deps: Deps, kind: str, version_id: int, actor: int, first_d
     주의: 로그인이 생기기 전까지 이름뿐인 통제다 — 화면에 로그인이 없고 행위자(X-Actor-User-Id)는 서버 설정의 한 사람이며 헤더는 스스로 밝힌 값이다.
     공개 범위 · 내려받기 권한을 제대로 다루는 일은 뒤 카드가 한다. 그때까지 이 함수가 규칙이 들어갈 자리다.
     """
-    value = registry_visibility(first_details)
-    if kind in _DATASET_KINDS:
-        registry = first_details.get(REGISTRY_KEY) if isinstance(first_details, dict) else None
-        value = dataset_card_visibility(registry.get("dataset_card") if isinstance(registry, dict) else None) or value
+    value = effective_visibility(first_details, dataset=kind in _DATASET_KINDS)
     if value == "private" and deps.registration_owner(version_id) != actor:
         raise RegistrationError(403, "registration.not_owner", "비공개 파일은 이 모델을 등록한 사람만 받을 수 있다")
 

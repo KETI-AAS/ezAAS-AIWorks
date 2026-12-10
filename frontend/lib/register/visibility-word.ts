@@ -24,3 +24,8 @@ export function parseVisibility(v: unknown): Visibility | null {
 export function visibilityWord(v: Visibility | null | undefined): string {
   return v === "public" || v === "private" ? TO_SCREEN[v] : VISIBILITY_UNKNOWN
 }
+
+/** 등록마다 받기 값이 다를 때(0304) 데이터셋 상세의 한 줄. 어느 값이 맞는지는 말하지 않고 지금 받기가 따르는 값만 댄다. */
+export function visibilityDiffersNote(v: Visibility | null | undefined): string {
+  return `등록마다 공개 범위가 다릅니다 — 받기는 「${visibilityWord(v)}」 값을 따릅니다`
+}
