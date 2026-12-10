@@ -208,3 +208,34 @@ def test_도구별_정보와_판의_파일_요약이_상세까지_읽힌다(db_u
     assert model["algorithm"] == "CatBoost" and model["versions"][0]["algorithm"] == "CatBoost"
     assert model["input_ranges"] == {"a": [1, 2]}
     assert catalog_view.dataset_body(db_catalog.get_dataset(db_url, ds), 10_000)["versions"][0]["file_rows"] == 12
+
+
+def _file_spec(conn, version_id: int, actor_id: int, framework: str | None) -> None:
+    """엔진 준비가 남기는 모델 파일 줄(model_file_spec) — 엔진 표라 SQL 로 직접 넣는다."""
+    prep = conn.execute("INSERT INTO prep_job (ai_model_version_id, status, claimed_at, finished_at, scan_verdict, target_file_hash,"
+                        " trace_id, global_trace_id, created_by_app_user_id) VALUES (%s,'succeeded',now(),now(),'clean',%s,'t','g',%s)"
+                        " RETURNING prep_job_id", (version_id, "f" * 64, actor_id)).fetchone()[0]
+    conn.execute("INSERT INTO model_file_spec (ai_model_version_id, prep_job_id, probe_state, framework_detected, parser_version)"
+                 " VALUES (%s,%s,'full',%s,'1')", (version_id, prep, framework))
+
+
+def test_엔진이_모델_파일에서_읽은_도구가_목록과_상세의_도구다_AAS_값은_따로(db_url, conn, actor_id, seeded):
+    a, _b, _ds = seeded
+    conn.execute("UPDATE model_version SET details = %s::jsonb, kind_of_learning = '{}'::jsonb WHERE ai_model_version_id = %s",
+                 (json.dumps({"AIFramework": "Tool A 1.0"}), a.ai_model_version_id))
+    _file_spec(conn, a.ai_model_version_id, actor_id, "catboost")
+    detail = catalog_view.model_body(db_catalog.get_model(db_url, a.ai_model_version_id), 10_000)
+    listed = {r["name"]: catalog_view.model_item(r) for r in db_catalog.list_models(db_url, 10)}
+    for item in (detail, listed["첫 모델"]):
+        assert (item["framework"], item["framework_file"], item["framework_file_checked"]) == ("catboost", "catboost", True)
+        assert (item["framework_declared"], item["framework_declared_source"]) == ("Tool A 1.0", "aas")
+    # 엔진 줄이 없는 모델은 확인 전이고 명판 값
+    second = listed["둘째 모델"]
+    assert (second["framework"], second["framework_file"], second["framework_file_checked"]) == ("CatBoost", None, False)
+
+
+def test_파일_꼴로_도구를_모르면_엔진_줄은_있어도_명판_값이다(db_url, conn, actor_id, seeded):
+    a, _b, _ds = seeded
+    _file_spec(conn, a.ai_model_version_id, actor_id, None)  # 피클 등
+    detail = catalog_view.model_body(db_catalog.get_model(db_url, a.ai_model_version_id), 10_000)
+    assert (detail["framework"], detail["framework_file"], detail["framework_file_checked"]) == ("CatBoost", None, True)

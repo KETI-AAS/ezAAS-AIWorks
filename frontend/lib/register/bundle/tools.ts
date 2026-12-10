@@ -2,6 +2,7 @@
 //  · generated: 아는 도구 넷의 표 모델 — 실행 코드는 우리가 넣는다.
 //  · own-code: 사람이 준 entry.py(와 requirements.txt)를 넣는다. AI 엔진에 실행 환경이 있는 도구일 때만.
 //  · blocked: 등록해도 추론 준비에서 멈출 것을 고른 순간 막는다(엔진 prep/trial_gate.py 는 도구 이름으로 기준 이미지를 고르고, 그 이미지는 넷뿐이다).
+import { frameworkWord } from "@/lib/register/code-words"
 
 /** 실행 코드 본(assets/bundle/entry.py)이 아는 알고리즘 이름. scikit-learn 은 학습 묶음의 이름(random_forest)을 그대로 쓴다 — joblib 로 여는 갈래다. */
 export type Algorithm = "catboost" | "xgboost" | "lightgbm" | "random_forest"
@@ -51,19 +52,21 @@ const ALIASES: Record<string, string> = {
   sklearn: "sklearn", scikitlearn: "sklearn", xgboost: "xgboost", lightgbm: "lightgbm", lgbm: "lightgbm",
   catboost: "catboost", pytorch: "pytorch", torch: "pytorch", onnx: "onnx", tensorflow: "tensorflow", keras: "keras",
 }
-const FRAMEWORK_LABEL: Record<string, string> = {
-  sklearn: "scikit-learn", xgboost: "XGBoost", lightgbm: "LightGBM", catboost: "CatBoost", pytorch: "PyTorch", onnx: "ONNX", tensorflow: "TensorFlow", keras: "Keras",
-}
 /** AI 엔진에 기준 실행 환경이 있는 도구(엔진 env_profiles.py 의 넷). */
 const RUNNABLE = new Set(TOOLS.map((t) => t.framework))
 
-/** AAS 도구 글 → 아는 이름 하나. 비었거나 모르는 글 · 이름이 둘 이상이면 null(맞대지 않는다). */
-export function aasFramework(raw: string): string | null {
+/** AAS 도구 글 → 그 안에서 찾은 아는 이름들(엔진 낱말 · 겹침 없음). 모르는 글이면 빈 목록. */
+export function aasFrameworkNames(raw: string): string[] {
   const words = raw.trim().toLowerCase().split(/[\s,;()/[\]]+/).filter(Boolean)
   const keys = words.map((w) => w.replace(/[-_]?v?\d[\d.]*$/, "").replace(/[^a-z0-9]/g, ""))
   const pairs = keys.slice(1).map((k, i) => keys[i] + k)
-  const found = new Set([...keys, ...pairs].flatMap((k) => (Object.hasOwn(ALIASES, k) ? [ALIASES[k]] : [])))
-  return found.size === 1 ? [...found][0] : null
+  return [...new Set([...keys, ...pairs].flatMap((k) => (Object.hasOwn(ALIASES, k) ? [ALIASES[k]] : [])))]
+}
+
+/** AAS 도구 글 → 아는 이름 하나. 비었거나 모르는 글 · 이름이 둘 이상이면 null(맞대지 않는다). */
+export function aasFramework(raw: string): string | null {
+  const found = aasFrameworkNames(raw)
+  return found.length === 1 ? found[0] : null
 }
 
 /** note: 막지는 않지만 고른 순간 알릴 것. */
@@ -72,13 +75,13 @@ export type ModelPlan =
   | { kind: "own-code"; note: string | null }
   | { kind: "blocked"; reason: string }
 
-/** 확장자가 도구를 말하면 엔진은 파일 쪽으로 띄우고 「어긋남」 만 남긴다(엔진 prep/match.py) — 사람이 모델 상세에서 고쳐 저장한다. */
+/** 확장자가 도구를 말하면 엔진은 모델 파일 값으로 띄우고 알림만 남긴다(엔진 prep/match.py · 0274). 고칠 칸은 없다 — 모델 상세가 다름을 보인다(0284). */
 export const toolNote = (tool: Tool, aasToolText: string) =>
-  `AAS 의 프레임워크는 ${aasToolText.trim()} 인데 모델 파일은 ${tool.label}(${tool.extension})입니다 — 등록은 됩니다. 등록 뒤 「어긋남」 이 뜨면 모델 상세에서 ${tool.label} 로 고쳐 저장하세요`
+  `AAS 의 프레임워크는 ${aasToolText.trim()} 인데 모델 파일은 ${tool.label}(${tool.extension})입니다 — 등록은 됩니다. AI 엔진은 모델 파일 값(${tool.label})으로 띄우고, 모델 상세에 AAS 와 다르다고 보입니다`
 
 const blocked = (reason: string): ModelPlan => ({ kind: "blocked", reason })
 const mismatch = (tool: Tool, declared: string) =>
-  blocked(`모델 파일은 ${tool.label}(${tool.extension})인데 AAS 프레임워크는 ${FRAMEWORK_LABEL[declared]} 입니다`)
+  blocked(`모델 파일은 ${tool.label}(${tool.extension})인데 AAS 프레임워크는 ${frameworkWord(declared)} 입니다`)
 
 /** 확장자만으로 엔진이 도구를 아는 것(엔진 prep/match.py 의 _AUTO_EXTENSIONS 중 도구가 있는 것) — 이 둘은 AAS 도구와 달라도 막지 않는다.
  * .json · .txt · pickle 은 AAS 도구가 말해야 한다. */

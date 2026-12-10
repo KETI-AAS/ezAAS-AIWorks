@@ -50,6 +50,7 @@ import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-
 import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { detailPanelVersions } from "@/lib/registry/detail-versions"
 import { datasetParts } from "@/lib/registry/dataset-name"
+import { frameworkNoteText } from "@/lib/registry/framework-source"
 import type { TrainLineage } from "@/lib/registry/train-lineage"
 import { deployEntryHref, trainHref } from "@/lib/registry/model-links"
 import { getDataset, getTaskThumbnail, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
@@ -739,6 +740,18 @@ export function ModelDetail({
                       <SpecRow label="알고리즘" value={model.architecture || NONE} />
                       <SpecRow label="학습 방식" value={model.learningKind ?? NONE} />
                       <SpecRow label="프레임워크" value={model.framework || NONE} />
+                      {model.frameworkNote && (
+                        // 0284: 모델 파일에서 읽은 값과 명판 값이 다르거나, 보이는 값이 명판 값일 때 그 사실 한 줄
+                        <p
+                          data-testid="framework-note"
+                          className={cn(
+                            "py-2 text-xs leading-relaxed",
+                            model.frameworkNote.kind === "differs" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
+                          )}
+                        >
+                          {frameworkNoteText(model.frameworkNote)}
+                        </p>
+                      )}
                       <SpecRow label="모델 파일 형식" value={model.modelFileExtension || NONE} />
                       <SpecRow label="모델 파일 크기" value={model.tree?.size ?? NONE} />
                       <SpecRow

@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight, Check, Database, Search, Sparkles, Target, TrendingUp } from "lucide-react"
+import { ArrowRight, Boxes, Check, Database, Search, Sparkles, Target, TrendingUp } from "lucide-react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import type { DatasetNameParts } from "@/lib/registry/dataset-name"
+import { FRAMEWORK_DIFFERS_BADGE, frameworkNoteText } from "@/lib/registry/framework-source"
 import { getDataset, getTaskThumbnail, models as registryModels, type Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
@@ -254,6 +255,23 @@ function SelectableModelCard({
               </span>
             </div>
           ))}
+          {/* 0284: 프레임워크는 모델 파일에서 읽은 값이 먼저다. AAS 와 다르면 짧은 표시만(설명 한 줄은 모델 상세에) */}
+          <div className="flex items-start gap-2 text-xs" data-testid="select-card-framework">
+            <Boxes className="mt-0.5 size-3.5 shrink-0 text-primary" />
+            <span className="shrink-0 text-muted-foreground">프레임워크</span>
+            <span className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5 text-right font-medium text-foreground">
+              {model.framework || "—"}
+              {model.frameworkNote?.kind === "differs" && (
+                <Badge
+                  variant="outline"
+                  className="border-amber-500/40 px-1.5 py-0 text-[10px] font-normal text-amber-700 dark:text-amber-400"
+                  title={frameworkNoteText(model.frameworkNote)}
+                >
+                  {FRAMEWORK_DIFFERS_BADGE}
+                </Badge>
+              )}
+            </span>
+          </div>
         </div>
 
         <div className="mt-auto rounded-lg bg-muted/40 px-3 py-2.5">

@@ -13,7 +13,13 @@ export type CatalogModel = {
   created_at: string | null
   version_count: number
   latest_version: { ai_model_version_id: number; version: string; created_at: string | null } | null
+  /** 보이는 프레임워크(화면 이름) — 엔진이 모델 파일에서 읽은 값이 있으면 그것, 없으면 명판 값(0284 · catalog-parse 가 낱말을 바꾼다) */
   framework: string | null
+  /** 0284: 엔진이 마지막 판의 모델 파일에서 읽은 도구(엔진 낱말 · 모르면 null) · 엔진이 그 판을 열어 봤나 · 명판 값과 그 출처. 옛 응답이면 칸 없음 */
+  framework_file?: string | null
+  framework_file_checked?: boolean
+  framework_declared?: string | null
+  framework_declared_source?: string | null
   algorithm: string | null
   file_extension: string | null
   program_language: string | null

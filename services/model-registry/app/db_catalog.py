@@ -91,6 +91,7 @@ SELECT m.ai_model_id, m.name, m.task_type, m.license, m.description, m.tags, m.c
        fv.inputs AS first_inputs, lv.ai_type_specific_information AS ai_type, fv.ai_type_specific_information AS first_ai_type,
        c.aas_composition_id, d.ai_dataset_id, COALESCE(tn.name, d.name) AS dataset_name, tt.title AS dataset_title, ai.aas_identifier, ai.version_label AS aas_version_label,
        ss.readiness_state, ss.modality, ss.problem_type, ss.output_contract ->> 'answer_check' AS answer_check,
+       fs.framework_detected AS file_framework, (fs.model_file_spec_id IS NOT NULL) AS file_checked,
        mo.bucket_name AS model_bucket, mo.object_key AS model_key, mo.file_name AS model_file_name, mo.size_bytes AS model_file_size
 FROM ai_model m
 LEFT JOIN LATERAL (SELECT v.* FROM model_version v WHERE v.ai_model_id = m.ai_model_id
@@ -106,6 +107,8 @@ LEFT JOIN ai_dataset d ON d.ai_dataset_id = c.ai_dataset_id
 LEFT JOIN aas_instance ai ON ai.aas_composition_id = c.aas_composition_id
 LEFT JOIN LATERAL (SELECT s.* FROM serving_spec s WHERE s.ai_model_version_id = lv.ai_model_version_id
                    ORDER BY s.serving_spec_id DESC LIMIT 1) ss ON true
+-- 엔진이 마지막 판의 모델 파일에서 읽은 것(0284 · 판마다 한 줄 · 엔진 표라 읽기만). 준비 전 · 실패 · 확인 필요면 없다
+LEFT JOIN model_file_spec fs ON fs.ai_model_version_id = lv.ai_model_version_id
 WHERE m.deleted_at IS NULL
 """)
 # 판마다 모델 파일 · 묶인 데이터셋 파일(0221). 파일이 없는 판(옛 등록 · 학습으로 늘어난 판)은 LEFT JOIN 이라 칸이 비고, 데이터셋 판은 글로 견준다(_DATASET_CARD 와 같은 꼴).

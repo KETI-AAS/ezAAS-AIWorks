@@ -16,10 +16,20 @@ import type {
 } from "./catalog-types"
 import { parseAncestry, parseTrainLineage } from "./train-lineage"
 import { parseVisibility } from "@/lib/register/visibility-word"
+import { frameworkWord } from "@/lib/register/code-words"
 
 type Rec = Record<string, unknown>
 const rec = (v: unknown): Rec | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : null)
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null)
+const wordOrNull = (v: string | null): string | null => (v === null ? null : frameworkWord(v))
+// 프레임워크 출처 칸 넷(0284). 옛 응답(칸 없음)이면 칸을 두지 않는다 — 화면은 출처를 말하지 않는다.
+function frameworkSourceOf(r: Rec): Pick<CatalogModel, "framework_file" | "framework_file_checked" | "framework_declared" | "framework_declared_source"> {
+  if (typeof r.framework_file_checked !== "boolean") return {}
+  return {
+    framework_file: str(r.framework_file), framework_file_checked: r.framework_file_checked,
+    framework_declared: str(r.framework_declared), framework_declared_source: str(r.framework_declared_source),
+  }
+}
 // 데이터셋 제목(0296): 비지 않은 글일 때만 칸을 둔다 — 옛 응답 · 제목 없음 · 공백이면 칸 자체가 없다(이전 꼴과 같음).
 const titleText = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null)
 function titleOf(v: unknown): { title?: string } {
@@ -118,7 +128,9 @@ export function parseModel(v: unknown): CatalogModel | null {
     description: str(r.description), tags: strs(r.tags), created_at: str(r.created_at), version_count: count,
     latest_version: lv && int(lv.ai_model_version_id) !== null && str(lv.version) !== null
       ? { ai_model_version_id: lv.ai_model_version_id as number, version: lv.version as string, created_at: str(lv.created_at) } : null,
-    framework: str(r.framework), algorithm: str(r.algorithm), file_extension: str(r.file_extension), program_language: str(r.program_language),
+    // 0284: 엔진 낱말(catboost)은 화면 이름(CatBoost)으로 — 목록 · 상세 · 짝 · 학습 고르기가 모두 이 값을 쓴다(오류 패턴 1)
+    framework: wordOrNull(str(r.framework)), ...frameworkSourceOf(r),
+    algorithm: str(r.algorithm), file_extension: str(r.file_extension), program_language: str(r.program_language),
     metrics: nums(r.metrics), input_features: strs(r.input_features), output_notes: strs(r.output_notes),
     learning_kind: str(r.learning_kind), input_kind: str(r.input_kind), input_fields: ioFields(r.input_fields),
     output_fields: ioFields(r.output_fields), hyperparameters: pairsOf(r.hyperparameters), model_file: modelFile(r.model_file),

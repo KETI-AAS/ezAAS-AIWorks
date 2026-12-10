@@ -5,6 +5,15 @@ import { MODALITY_OPTIONS, PROBLEM_OPTIONS } from "@/lib/register/inference-fiel
 
 const labelIn = (options: { value: string; label: string }[], code: string): string | undefined => options.find((o) => o.value === code)?.label
 
+// 프레임워크 낱말 — 엔진 env_profile 의 여덟(prep/overrides.py ENV_FRAMEWORKS · model_file_spec.framework_detected)과 그 화면 이름(0284).
+// 등록 묶음 고르기(bundle/tools.ts)와 목록 · 상세(catalog-parse)가 이 표 하나를 쓴다.
+const FRAMEWORK_WORDS: Record<string, string> = {
+  sklearn: "scikit-learn", xgboost: "XGBoost", lightgbm: "LightGBM", catboost: "CatBoost",
+  pytorch: "PyTorch", onnx: "ONNX", tensorflow: "TensorFlow", keras: "Keras",
+}
+/** 엔진 프레임워크 낱말이면 화면 이름, 아니면(AAS 글 「scikit-learn 1.7」 등) 글 그대로. */
+export const frameworkWord = (code: string): string => (Object.hasOwn(FRAMEWORK_WORDS, code) ? FRAMEWORK_WORDS[code] : code)
+
 // 읽기 알림(등록 응답 dataset.notes) — 서비스 dataset.py · annotation.py 가 내는 낱말
 const NOTE_WORDS: Record<string, string> = {
   dataset_problem_ambiguous: "문제 종류(분류 · 회귀)를 하나로 정하지 못했습니다",

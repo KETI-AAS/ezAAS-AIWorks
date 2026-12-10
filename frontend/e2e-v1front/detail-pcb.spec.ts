@@ -8,6 +8,7 @@ import { expect, test, type ConsoleMessage, type Page } from "@playwright/test"
 import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
+import { frameworkWord } from "../lib/register/code-words"
 import { directHeaders } from "./relay"
 
 const need = (name: string) => {
@@ -132,7 +133,8 @@ test("0270 — v1 상세 칸 = 등록 서비스 GET · 저장된 파일 칸 · �
   const record = {
     run: RUN, version: VERSION,
     model: {
-      framework: field(modelText, model.framework ? [model.framework] : []),
+      // 0284: 응답은 엔진 낱말(catboost)일 수 있고 화면은 낱말 표를 거친 이름(CatBoost)을 그린다
+      framework: field(modelText, model.framework ? [frameworkWord(model.framework)] : []),
       learning_kind: field(modelText, model.learning_kind ? [model.learning_kind] : []),
       // v1 은 이 값을 inputs[].type → inputFormat 으로만 두고 어느 화면에도 그리지 않는다(model-detail.tsx:250) — 값만 기록
       input_kind: { hasValue: Boolean(model.input_kind), notDrawnByV1: true, hash: model.input_kind ? h12(model.input_kind) : null },

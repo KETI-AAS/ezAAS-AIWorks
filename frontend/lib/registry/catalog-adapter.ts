@@ -9,6 +9,7 @@ import { datasetEntryId, modelEntryId, pairEntryId } from "./catalog-ids"
 import { datasetNameParts } from "./dataset-name"
 import { toDatasetOrigin } from "./dataset-origin"
 import { representativeVersionId } from "./model-links"
+import { frameworkNote } from "./framework-source"
 import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairLine } from "./catalog-types"
 
 export const NONE = "—"
@@ -132,6 +133,7 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     deployments: [],
     versions,
     modelFileExtension: m.file_extension ?? NONE,
+    frameworkNote: frameworkNote(m),
     storagePath: file ? `s3://${file.bucket}/${file.key}` : NONE,
     programLanguage: m.program_language ?? NONE,
     architecture: m.algorithm ?? NONE,

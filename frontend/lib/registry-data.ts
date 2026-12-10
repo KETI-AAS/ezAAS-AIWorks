@@ -1,5 +1,6 @@
 // Central mock data for the AI Model Registry platform.
 // All pages read from here so relationships (traceability) stay consistent.
+import type { FrameworkNote } from "@/lib/registry/framework-source"
 
 import type { Visibility } from "@/lib/register/visibility-word"
 
@@ -134,6 +135,8 @@ export interface Model {
   deployments: { env: string; date: string; status: string }[]
   versions: VersionEntry[]
   modelFileExtension: string
+  /** 0284: 프레임워크를 모델 파일에서 읽은 값과 명판 값으로 맞댄 결과(DB 에서 읽은 모델만 · 알릴 것이 없으면 null) */
+  frameworkNote?: FrameworkNote | null
   storagePath: string
   programLanguage: string
   architecture: string

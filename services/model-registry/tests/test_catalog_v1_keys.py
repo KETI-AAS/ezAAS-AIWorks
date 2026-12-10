@@ -85,6 +85,42 @@ def test_고친_값이_없거나_빈_글이면_AAS_값():
     assert _item(details={"AIFramework": "Tool A 1.0"}, first_details=_fixed(value=" "))["framework"] == "Tool A 1.0"
 
 
+# 0284: 엔진이 마지막 판의 모델 파일에서 읽은 도구(model_file_spec.framework_detected)가 명판 값보다 앞이다
+def _fw(item):
+    return {k: item[k] for k in ("framework", "framework_file", "framework_file_checked", "framework_declared", "framework_declared_source")}
+
+
+def test_파일에서_읽은_도구가_AAS_값보다_앞이고_AAS_값은_따로_싣는다():
+    kw = {"details": {"AIFramework": "Tool A 1.0"}, "kind_of_learning": {}, "first_details": {}}
+    assert _fw(_item(**kw, file_framework="catboost", file_checked=True)) == {
+        "framework": "catboost", "framework_file": "catboost", "framework_file_checked": True,
+        "framework_declared": "Tool A 1.0", "framework_declared_source": "aas"}
+
+
+def test_파일_도구가_명판과_같아도_칸은_같은_꼴이다():
+    item = _item(details={"AIFramework": "CatBoost 1.2"}, kind_of_learning={}, first_details={}, file_framework="catboost", file_checked=True)
+    assert item["framework"] == "catboost" and item["framework_declared"] == "CatBoost 1.2"
+
+
+def test_파일_꼴로_모르면_NULL_이고_명판_값을_쓴다_확인은_했다():
+    item = _item(details={"AIFramework": "Tool A 1.0"}, kind_of_learning={}, first_details={}, file_framework=None, file_checked=True)
+    assert _fw(item) == {"framework": "Tool A 1.0", "framework_file": None, "framework_file_checked": True,
+                         "framework_declared": "Tool A 1.0", "framework_declared_source": "aas"}
+
+
+def test_파일_줄이_없으면_확인_전이고_명판_값이다():
+    item = _item(details={"AIFramework": "Tool A 1.0"}, kind_of_learning={}, first_details={})  # 준비 전 · 실패 · 확인 필요
+    assert item["framework"] == "Tool A 1.0" and item["framework_file"] is None and item["framework_file_checked"] is False
+    empty = _item(details={}, kind_of_learning={}, first_details={}, file_framework="", file_checked=True)
+    assert empty["framework"] is None and empty["framework_file"] is None and empty["framework_declared_source"] is None
+
+
+def test_옛_판의_사람_고침은_명판_쪽_값이고_파일을_이기지_않는다():
+    kw = {"details": {"AIFramework": "Tool A 1.0"}, "first_details": {"AIFramework": "Tool A 1.0", **_fixed()}}
+    item = _item(**kw, file_framework="catboost", file_checked=True)
+    assert item["framework"] == "catboost" and item["framework_declared"] == "tool_b" and item["framework_declared_source"] == "override"
+
+
 SIZE = {"CompleteSize": "1000", "TrainSize": "700", "ValSize": "200", "TestSize": "100", "SplitRatio": "70:20:10"}
 META = {"FileType": "CSV", "AdditionalInformation": {"TargetVariable": "y_col", "InputFeatures": "col_a, col_b ,col_c",
                                                      "CollectionPeriod": "2020-01-01 to 2020-12-31"},
