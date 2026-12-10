@@ -22,7 +22,7 @@ import { useInferenceRun } from "@/hooks/use-inference-run"
 import { useInputLimits } from "@/hooks/use-run-history"
 import { useModelServing } from "@/hooks/use-model-serving"
 import type { Binding } from "@/lib/de/bindings"
-import { baselineFill, isUntouched } from "@/lib/inference/baseline-fill"
+import { baselineFill, isUntouched, whenSampleRows } from "@/lib/inference/baseline-fill"
 import { blockedMessage, checkRows, fileVerdict, formatBytes, sizeVerdict } from "@/lib/inference/checks"
 import { isFileField, isTableContract, type ContractResult } from "@/lib/inference/contract"
 import { checkFileFormat, filePlan } from "@/lib/inference/file-input"
@@ -94,12 +94,11 @@ export function InferenceWorkbench({
   useEffect(() => {
     if (!sampleRows) return
     let live = true
-    sampleRows
-      .then((s) => {
-        const fill = live && s ? baselineFill(inputs, s) : null
-        if (fill) setRows((prev) => (isUntouched(prev) ? fill : prev))
-      })
-      .catch(() => {}) // 읽기 실패의 까닭은 입력 카드의 기준 입력 자리가 보인다
+    // 서버가 넘긴 thenable 에 then().catch() 를 바로 잇지 않는다 — whenSampleRows 가 진짜 프로미스로 감싼다.
+    void whenSampleRows(sampleRows, (s) => {
+      const fill = live && s ? baselineFill(inputs, s) : null
+      if (fill) setRows((prev) => (isUntouched(prev) ? fill : prev))
+    })
     return () => {
       live = false
     }

@@ -19,6 +19,20 @@ export function baselineFill(inputs: InputField[], s: SampleRows): TextRow[] | n
 /** 사람이 아직 손대지 않은 입력 표인가(처음의 빈 줄 하나). 자동 채움은 이때만 한다 — 먼저 친 값을 덮지 않는다. */
 export const isUntouched = (rows: TextRow[]): boolean => rows.length === 1 && Object.values(rows[0]).every((v) => v === "")
 
+/**
+ * 서버 컴포넌트가 넘긴 기준 입력(sampleRows)을 기다렸다가 onRows 를 부른다. 실패는 삼킨다(까닭은 입력 카드의 기준 입력 자리가 보인다).
+ * 서버가 넘긴 프로미스는 클라이언트에서 React 의 thenable 이라 then() 이 새 프로미스를 돌려주지 않는다 — then().catch() 를
+ * 바로 이으면 「Cannot read properties of undefined (reading 'catch')」 로 추론 화면 전체가 깨졌다(3400 a293d36, 12-10).
+ * Promise.resolve 로 진짜 프로미스로 감싼 뒤에 잇는다. onRows 가 던져도 삼킨다(감싼 프로미스라 .catch 가 안전하다).
+ */
+export function whenSampleRows<T>(rows: PromiseLike<T>, onRows: (s: T) => void): Promise<void> {
+  return Promise.resolve(rows)
+    .then((s) => {
+      onRows(s)
+    })
+    .catch(() => {})
+}
+
 /** 작은 표의 머리 글 한 줄. 학습으로 생긴 뒤 판이 출발 판의 것을 받았으면 그 판을 밝힌다. */
 export function baselineCaption(s: SampleRows): string {
   const from = s.readFrom !== undefined ? ` · 출발 버전 ${s.readFrom} 의 것` : ""

@@ -1,7 +1,7 @@
 // registry 0299 — 기준 입력 자동 채움(첫 줄 · 계약 칸만 · 등록 묶음 출처만). 칸 이름 · 값은 지어낸 것만 쓴다.
 import { describe, expect, it } from "vitest"
 
-import { baselineCaption, baselineFill, isUntouched } from "./baseline-fill"
+import { baselineCaption, baselineFill, isUntouched, whenSampleRows } from "./baseline-fill"
 import type { InputField } from "./contract"
 import type { SampleRows } from "./sample-notes"
 
@@ -57,5 +57,41 @@ describe("baselineCaption", () => {
     const later = baselineCaption(ref({ note: "등록 때 담은 기준 입력", readFrom: 3 }))
     expect(later).toBe("등록 때 담은 기준 입력 · 출발 버전 3 의 것 — 입력 표에 채웠습니다")
     expect(later).not.toContain("데이터셋 첫 줄")
+  })
+})
+
+describe("서버가 넘긴 thenable 기다리기(3400 12-10 · then 이 undefined)", () => {
+  // React 가 서버 컴포넌트의 프로미스를 클라이언트에 줄 때의 꼴: then(ok, err) 는 부르지만 새 프로미스를 돌려주지 않는다.
+  const flight = <T,>(settle: { value?: T; error?: unknown }): PromiseLike<T> =>
+    ({
+      then(ok?: (v: T) => unknown, err?: (e: unknown) => unknown) {
+        queueMicrotask(() => ("error" in settle ? err?.(settle.error) : ok?.(settle.value as T)))
+        return undefined
+      },
+    }) as unknown as PromiseLike<T>
+
+  it("옛 꼴(then().catch())은 이 thenable 에서 던진다 — 고친 까닭", () => {
+    const t = flight({ value: 1 }) as unknown as { then(f: () => void): { catch(g: () => void): void } }
+    expect(() => t.then(() => {}).catch(() => {})).toThrow(TypeError)
+  })
+  it("whenSampleRows 는 던지지 않고 값을 넘긴다", async () => {
+    const got: number[] = []
+    await expect(whenSampleRows(flight({ value: 7 }), (v) => got.push(v))).resolves.toBeUndefined()
+    expect(got).toEqual([7])
+  })
+  it("거절 · onRows 가 던짐도 삼킨다", async () => {
+    const seen: unknown[] = []
+    await expect(whenSampleRows(flight<number>({ error: new Error("읽기 실패") }), (v) => seen.push(v))).resolves.toBeUndefined()
+    expect(seen).toEqual([])
+    await expect(
+      whenSampleRows(flight({ value: 1 }), () => {
+        throw new Error("채우기 실패")
+      }),
+    ).resolves.toBeUndefined()
+  })
+  it("진짜 프로미스도 그대로", async () => {
+    const got: string[] = []
+    await whenSampleRows(Promise.resolve("a"), (v) => got.push(v))
+    expect(got).toEqual(["a"])
   })
 })
