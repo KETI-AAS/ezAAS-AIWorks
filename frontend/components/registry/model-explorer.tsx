@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react"
 import { ModelCard } from "@/components/registry/model-card"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
+import type { DatasetNameParts } from "@/lib/registry/dataset-name"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { RegistryExplorer, type SortOption } from "@/components/registry/registry-explorer"
 import { models as sampleModels, type Model } from "@/lib/registry-data"
@@ -30,7 +31,7 @@ export function ModelExplorer({
   items,
   datasetNames,
   catalogError,
-}: { items?: Model[]; datasetNames?: Record<string, string>; catalogError?: string } = {}) {
+}: { items?: Model[]; datasetNames?: Record<string, DatasetNameParts>; catalogError?: string } = {}) {
   const models = items ?? sampleModels
   const [validationByModel, setValidationByModel] = useState<Record<string, ModelValidationStatus>>(
     () => Object.fromEntries((items ?? sampleModels).map((model) => [model.id, "valid"])),

@@ -5,9 +5,11 @@ import Image from "next/image"
 import Link from "next/link"
 import { ArrowUpRight, Boxes, Images } from "lucide-react"
 
+import { DatasetName } from "@/components/registry/dataset-name"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
+import { datasetParts } from "@/lib/registry/dataset-name"
 import { getModelsByDataset, getTaskThumbnail, type Dataset } from "@/lib/registry-data"
 
 /** usedBy: DB 에서 읽은 데이터셋의 연계 모델 수(예시 데이터에서 셀 수 없으므로 페이지가 넘긴다). */
@@ -39,11 +41,8 @@ export function DatasetCard({ dataset, index = 0, usedBy: usedByProp }: { datase
           </div>
           <CardContent className="flex flex-1 flex-col gap-3 p-5">
             <div className="flex items-start justify-between gap-2">
-              <h3
-                className="min-w-0 truncate whitespace-nowrap font-heading text-base font-semibold leading-snug"
-                title={dataset.name}
-              >
-                {dataset.name}
+              <h3 className="min-w-0 font-heading text-base font-semibold leading-snug" title={dataset.name}>
+                <DatasetName parts={datasetParts(dataset)} className="max-w-full" mainClassName="block truncate whitespace-nowrap" subClassName="truncate" />
               </h3>
               <Badge variant="outline" className="shrink-0 font-mono">
                 {dataset.version}

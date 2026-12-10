@@ -26,6 +26,7 @@ import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
 import { DistributionChart } from "@/components/registry/distribution-chart"
 import { LinkedModelCard } from "@/components/registry/linked-model-card"
+import { DatasetName } from "@/components/registry/dataset-name"
 import { InfoRow, StatTile } from "@/components/registry/stat-tile"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { VersionTimeline } from "@/components/registry/version-timeline"
@@ -38,6 +39,7 @@ import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
 import { StorageFiles } from "@/components/storage/storage-files"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
+import { datasetParts } from "@/lib/registry/dataset-name"
 import { getModelsByDataset, getTaskThumbnail, type Dataset, type Model } from "@/lib/registry-data"
 
 const NONE = "—"
@@ -228,7 +230,7 @@ export function DatasetDetail({
                       label="Dataset URI"
                       value={<span className="font-mono text-xs break-all">{dataset.storage.uri}</span>}
                     />
-                    <InfoRow label="데이터셋 이름" value={dataset.name} />
+                    <InfoRow label="데이터셋 이름" value={<DatasetName parts={datasetParts(dataset)} className="items-end" />} />
                     <InfoRow label="버전" value={dataset.version} />
                     <InfoRow label="Task" value={dataset.task} />
                     <InfoRow label="생성일" value={dataset.createdAt} />

@@ -17,6 +17,12 @@ import { parseAncestry, parseTrainLineage } from "./train-lineage"
 type Rec = Record<string, unknown>
 const rec = (v: unknown): Rec | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : null)
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null)
+// 데이터셋 제목(0296): 비지 않은 글일 때만 칸을 둔다 — 옛 응답 · 제목 없음 · 공백이면 칸 자체가 없다(이전 꼴과 같음).
+const titleText = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null)
+function titleOf(v: unknown): { title?: string } {
+  const t = titleText(v)
+  return t === null ? {} : { title: t }
+}
 const int = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null)
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [])
 const nums = (v: unknown): Record<string, number> => {
@@ -76,6 +82,7 @@ export function parsePairLine(v: unknown): CatalogPairLine | null {
   return {
     aas_composition_id: c, ai_model_id: m, model_name: r.model_name as string, ai_dataset_id: d, dataset_name: r.dataset_name as string,
     aas_identifier: str(r.aas_identifier), aas_version_label: str(r.aas_version_label), created_at: str(r.created_at),
+    ...(titleText(r.dataset_title) === null ? {} : { dataset_title: titleText(r.dataset_title) as string }),
   }
 }
 
@@ -97,7 +104,8 @@ export function parseModel(v: unknown): CatalogModel | null {
     metrics: nums(r.metrics), input_features: strs(r.input_features), output_notes: strs(r.output_notes),
     learning_kind: str(r.learning_kind), input_kind: str(r.input_kind), input_fields: ioFields(r.input_fields),
     output_fields: ioFields(r.output_fields), hyperparameters: pairsOf(r.hyperparameters), model_file: modelFile(r.model_file),
-    dataset: ds && int(ds.ai_dataset_id) !== null && str(ds.name) !== null ? { ai_dataset_id: ds.ai_dataset_id as number, name: ds.name as string } : null,
+    dataset: ds && int(ds.ai_dataset_id) !== null && str(ds.name) !== null
+      ? { ai_dataset_id: ds.ai_dataset_id as number, name: ds.name as string, ...titleOf(ds.title) } : null,
     pair: pair && int(pair.aas_composition_id) !== null
       ? { aas_composition_id: pair.aas_composition_id as number, aas_identifier: str(pair.aas_identifier), aas_version_label: str(pair.aas_version_label) } : null,
     serving: sv && str(sv.readiness_state) !== null
@@ -129,7 +137,7 @@ export function parseDataset(v: unknown): CatalogDataset | null {
   const contact: Record<string, string> = {}
   for (const [k, x] of Object.entries(rec(r.contact) ?? {})) if (typeof x === "string") contact[k] = x
   return {
-    ai_dataset_id: id, name: r.name as string, task_type: str(r.task_type), license: str(r.license), description: str(r.description),
+    ai_dataset_id: id, name: r.name as string, ...titleOf(r.title), task_type: str(r.task_type), license: str(r.license), description: str(r.description),
     tags: strs(r.tags), created_at: str(r.created_at), product_aas_identifier: str(r.product_aas_identifier), version_count: versions, pair_count: pairs,
     version: ver && int(ver.aid_version_id) !== null && str(ver.version) !== null
       ? { aid_version_id: ver.aid_version_id as number, version: ver.version as string, created_at: str(ver.created_at) } : null,

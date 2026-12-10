@@ -5,12 +5,14 @@ import Image from "next/image"
 import Link from "next/link"
 import { ArrowUpRight, CircleCheck, Database, LoaderCircle, ShieldAlert, Target } from "lucide-react"
 
+import { DatasetName } from "@/components/registry/dataset-name"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { useInferenceReadiness } from "@/hooks/use-inference-readiness"
 import { useModelValidation } from "@/hooks/use-model-validation"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
+import type { DatasetNameParts } from "@/lib/registry/dataset-name"
 import { getDataset, getTaskThumbnail, NO_METRIC, type Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
@@ -21,8 +23,8 @@ function cardMetric(model: Model): { value: string; label: string } {
   return first ? { value: String(first.value), label: first.name } : { value: NO_METRIC, label: "" }
 }
 
-/** datasetName: DB 에서 읽은 모델의 학습 데이터 이름(예시 데이터에서 찾을 수 없으므로 페이지가 넘긴다). */
-export function ModelCard({ model, index = 0, datasetName }: { model: Model; index?: number; datasetName?: string }) {
+/** datasetName: DB 에서 읽은 모델의 학습 데이터 이름 두 줄(제목 앞 · 저장 이름 작게 — 0296. 예시 데이터에서 찾을 수 없으므로 페이지가 넘긴다). */
+export function ModelCard({ model, index = 0, datasetName }: { model: Model; index?: number; datasetName?: DatasetNameParts }) {
   const dataset = getDataset(model.datasetId)
   const metric = cardMetric(model)
   const validation = useModelValidation(model.id)
@@ -91,9 +93,14 @@ export function ModelCard({ model, index = 0, datasetName }: { model: Model; ind
                 <span className="font-medium text-foreground">{metric.value}</span>
                 {metric.label}
               </span>
-              <span className="inline-flex items-center gap-1.5 truncate text-muted-foreground">
-                <Database className="size-4" />
-                <span className="truncate">학습 데이터 · {datasetName ?? dataset?.name ?? "—"}</span>
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                <Database className="size-4 shrink-0" />
+                <DatasetName
+                  parts={datasetName ?? { main: dataset?.name ?? "—" }}
+                  prefix="학습 데이터 · "
+                  mainClassName="truncate"
+                  subClassName="truncate"
+                />
               </span>
             </div>
           </CardContent>

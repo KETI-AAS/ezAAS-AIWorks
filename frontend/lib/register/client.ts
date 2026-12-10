@@ -18,7 +18,8 @@ export type Registered = {
   aasx_sha256?: string
   aasx_size_bytes?: number
   hub_attachments?: HubAttachments | null
-  dataset: { ai_dataset_id: number; aid_version_id: number; name: string; version: string; reused: boolean; notes: string[] }
+  // title(0296): 이번 등록의 2단계 제목(서비스가 trim · 없으면 null). 주소로 다시 연 결과 · 옛 서비스는 칸이 없다
+  dataset: { ai_dataset_id: number; aid_version_id: number; name: string; version: string; reused: boolean; notes: string[]; title?: string | null }
   // 주소로 다시 연 결과(등록 행에서 다시 만든 꼴)면 true — 등록 요청의 응답에만 있던 값(읽기 알림 · 이미 있던 데이터셋 · 메모)은 없다(카드 0161)
   from_row?: true
 }

@@ -32,7 +32,7 @@ export function DatasetExplorer({
   const getId = useCallback((d: Dataset) => d.id, [])
   const getFacetValues = useCallback((d: Dataset) => datasetFacetValues(d), [])
   const getSearchText = useCallback(
-    (d: Dataset) => `${d.name} ${d.description} ${d.task} ${d.industry} ${d.tags.join(" ")}`,
+    (d: Dataset) => `${d.name} ${d.aasName ?? ""} ${d.description} ${d.task} ${d.industry} ${d.tags.join(" ")}`,
     [],
   )
   const sortItems = useCallback((items: Dataset[], key: string) => {

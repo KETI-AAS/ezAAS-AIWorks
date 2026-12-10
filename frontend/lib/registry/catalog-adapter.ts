@@ -6,7 +6,7 @@ import { NO_METRIC } from "@/lib/registry-data"
 import type { AasEnvironment, Submodel } from "@/lib/aas/aas-types"
 
 import { datasetEntryId, modelEntryId, pairEntryId } from "./catalog-ids"
-import { datasetNameText } from "./dataset-name"
+import { datasetNameParts } from "./dataset-name"
 import { representativeVersionId } from "./model-links"
 import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairLine } from "./catalog-types"
 
@@ -140,6 +140,11 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
   }
 }
 
+function datasetShown(name: string, title: string | undefined): Pick<Dataset, "name" | "aasName"> {
+  const parts = datasetNameParts(name, title)
+  return parts.sub ? { name: parts.main, aasName: parts.sub } : { name: parts.main }
+}
+
 export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
   const id = datasetEntryId(d.ai_dataset_id)
   const task = taskOf(d.task_type)
@@ -152,7 +157,8 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     : d.version ? [{ version: d.version.version, date: dateOf(d.version.created_at), author: NONE, changes: NONE }] : []
   return {
     id,
-    name: datasetNameText(d.name), // 화면에 보이는 이름만 바꾼다 — 「Null」 같은 빈 자리 글은 「이름 없음(AAS 값 …)」
+    // 화면에 보이는 이름만 바꾼다 — 제목이 있으면 제목 + 작은 저장 이름(0296), 없으면 「Null」 같은 빈 자리 글은 「이름 없음(AAS 값 …)」
+    ...datasetShown(d.name, d.title),
     version: d.version?.version ?? NONE,
     description: d.description ?? d.source ?? "",
     createdAt: dateOf(d.created_at),
@@ -243,6 +249,12 @@ export function toAssetPair(line: CatalogPairLine, model: Model, dataset: Datase
   }
 }
 
+/** 짝 · 모델 단위로 보일 때(0296 · a8 12-10 「판마다 그 판의 제목」): 데이터셋 줄의 제목(가장 새 등록)을 그 짝 모델 판의 제목으로 바꾼다. 없으면 제목 칸을 뺀다. */
+export function withPairTitle<T extends CatalogDataset>(d: T, title: string | undefined): T {
+  const { title: _latest, ...rest } = d
+  return (title ? { ...rest, title } : rest) as T
+}
+
 /** 목록 세 개 → 짝 카드 줄. 모델 · 데이터셋을 못 찾는 짝(예: 미정 데이터셋)은 뺀다. */
 export function toAssetPairs(lines: CatalogPairLine[], models: CatalogModel[], datasets: CatalogDataset[]): AssetPair[] {
   const modelBy = new Map(models.map((m) => [m.ai_model_id, m]))
@@ -251,7 +263,7 @@ export function toAssetPairs(lines: CatalogPairLine[], models: CatalogModel[], d
   for (const line of lines) {
     const m = modelBy.get(line.ai_model_id)
     const d = datasetBy.get(line.ai_dataset_id)
-    if (m && d) out.push(toAssetPair(line, toModel(m), toDataset(d), m.serving?.readiness_state ?? null))
+    if (m && d) out.push(toAssetPair(line, toModel(m), toDataset(withPairTitle(d, line.dataset_title)), m.serving?.readiness_state ?? null))
   }
   return out
 }
@@ -288,7 +300,7 @@ export function aasEnvironmentFor(kind: "model" | "dataset", env: AasEnvironment
 /** 데이터셋 줄을 못 읽었을 때(예: 미정 데이터셋) 짝 줄의 이름만으로 만든 빈 데이터셋 줄. 다른 칸은 모두 비었다. */
 export function datasetFromPairLine(line: CatalogPairLine): CatalogDataset {
   return {
-    ai_dataset_id: line.ai_dataset_id, name: line.dataset_name, task_type: null, license: null, description: null, tags: [], created_at: null,
+    ai_dataset_id: line.ai_dataset_id, name: line.dataset_name, ...(line.dataset_title ? { title: line.dataset_title } : {}), task_type: null, license: null, description: null, tags: [], created_at: null,
     product_aas_identifier: null, version_count: 0, pair_count: 0, version: null, records: null, columns: null, file_size_bytes: null,
     file_format: null, labeled: null, label_classes: [], target: null, source: null, source_license: null, source_version: null, attribution: null, contact: {},
   }

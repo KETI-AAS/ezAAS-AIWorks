@@ -78,12 +78,15 @@ function StatusIcon({
 function AssetNode({
   kind,
   name,
+  aasName,
   subtitle,
   image,
   featured = false,
 }: {
   kind: "dataset" | "model"
   name: string
+  /** 데이터셋 이름이 제목일 때 곁에 작게 보일 저장 이름(0296) */
+  aasName?: string
   subtitle: string
   image?: string
   featured?: boolean
@@ -127,6 +130,11 @@ function AssetNode({
           {isDataset ? "AI 데이터셋" : "AI 모델"}
         </span>
         <span className={cn("truncate font-semibold leading-tight", featured && !isDataset ? "text-base" : "text-sm")}>{name}</span>
+        {aasName && (
+          <span className="truncate text-xs text-muted-foreground" title={aasName} data-testid="dataset-name-sub">
+            {aasName}
+          </span>
+        )}
         <span className="truncate text-xs text-muted-foreground">{subtitle}</span>
       </div>
     </div>
@@ -193,6 +201,7 @@ export function PairCard({
             <AssetNode
               kind="dataset"
               name={pair.dataset.name}
+              aasName={pair.dataset.aasName}
               subtitle={`${pair.dataset.labelType} · ${pair.task}`}
               featured={isFeatured}
             />

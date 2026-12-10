@@ -204,7 +204,10 @@ export function getTaskThumbnail(task: TaskType): string {
 
 export interface Dataset {
   id: string
+  /** 화면에 보일 이름 — 등록 2단계 제목이 있으면 그것(0296), 없으면 저장된 이름 */
   name: string
+  /** 제목을 앞세웠을 때 곁에 작게 보일 저장된 이름(AAS 글 · urn). 제목이 없으면 칸 없음(0296) */
+  aasName?: string
   version: string
   description: string
   createdAt: string

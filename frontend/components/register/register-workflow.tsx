@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { AasViewer } from "@/components/registry/aas-viewer"
+import { datasetNameParts } from "@/lib/registry/dataset-name"
 import type { AasEnvironment, TreeNode } from "@/lib/aas/aas-types"
 import {
   analyzeAas,
@@ -732,15 +733,23 @@ function LiveImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvir
   )
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
+// sub(0296): 값 아래 작은 회색 한 줄(데이터셋 제목을 앞세웠을 때 저장된 이름 · urn). 없으면 지금과 같다.
+function SummaryRow({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="flex min-w-0 items-start justify-between gap-4 py-2 text-sm">
       <span className="shrink-0 whitespace-nowrap text-muted-foreground">{label}</span>
-      <span
-        className="min-w-0 truncate whitespace-nowrap text-right font-medium"
-        title={value || undefined}
-      >
-        {value || "—"}
+      <span className="flex min-w-0 flex-col items-end">
+        <span
+          className="min-w-0 max-w-full truncate whitespace-nowrap text-right font-medium"
+          title={value || undefined}
+        >
+          {value || "—"}
+        </span>
+        {sub && (
+          <span className="min-w-0 max-w-full truncate text-right text-xs text-muted-foreground" title={sub} data-testid="dataset-name-sub">
+            {sub}
+          </span>
+        )}
       </span>
     </div>
   )
@@ -1096,6 +1105,8 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
               : { ok: true }
 
   if (regResult) {
+    // 데이터셋 이름: 2단계 제목을 앞에, 저장된 이름(urn)은 작게 아래에(0296 · 사람 12-10)
+    const regDatasetName = datasetNameParts(regResult.dataset.name, regResult.dataset.title)
     const prepareText = regResult.prepare
       ? `준비 작업 ${regResult.prepare.job_id} · ${regResult.prepare.status}`
       : regResult.prepare_error
@@ -1116,7 +1127,8 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
           <SummaryRow label="모델" value={`${modelInput.title} (모델 ${regResult.ai_model_id} · 판 ${regResult.ai_model_version_id})`} />
           <SummaryRow
             label="데이터셋"
-            value={`${regResult.dataset.name} ${regResult.dataset.version} (데이터셋 ${regResult.dataset.ai_dataset_id}${regResult.dataset.reused ? " · 기존 판 재사용" : ""})`}
+            value={`${regDatasetName.main} ${regResult.dataset.version} (데이터셋 ${regResult.dataset.ai_dataset_id}${regResult.dataset.reused ? " · 기존 판 재사용" : ""})`}
+            sub={regDatasetName.sub}
           />
           <SummaryRow label="모델 쌍" value={`쌍 ${regResult.aas_composition_id} · AAS ${regResult.aas_instance_id}`} />
           <SummaryRow label="배포 준비" value={prepareText} />

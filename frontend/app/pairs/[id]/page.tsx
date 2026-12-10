@@ -5,10 +5,10 @@ import { PairDetail, type PairDetailLive } from "@/components/pairs/pair-detail"
 import { isRegistryEngineLive } from "@/lib/config"
 import { inferenceEntryFor } from "@/lib/inference/readiness"
 import { CatalogLoadError } from "@/components/registry/catalog-load-error"
-import { datasetFromPairLine, toAssetPair, toDataset, toModel } from "@/lib/registry/catalog-adapter"
+import { datasetFromPairLine, toAssetPair, toDataset, toModel, withPairTitle } from "@/lib/registry/catalog-adapter"
 import { getCatalogPair } from "@/lib/registry/catalog"
 import { catalogPairId } from "@/lib/registry/catalog-ids"
-import { datasetNameText } from "@/lib/registry/dataset-name"
+import { datasetNameMain } from "@/lib/registry/dataset-name"
 import { assetPairs, getAssetPair, type AssetPair } from "@/lib/registry-data"
 
 // 등록된 쌍(번호 regp-<쌍 번호>)은 요청 때 DB(capability-discovery)에서 읽는다.
@@ -28,7 +28,7 @@ export async function generateMetadata({
   if (pairId !== null) {
     const r = await getCatalogPair(pairId)
     return r.kind === "ok"
-      ? { title: `${datasetNameText(r.data.dataset_name)} → ${r.data.model_name} · AI Asset Pair` }
+      ? { title: `${datasetNameMain(r.data.dataset_name, r.data.dataset_title)} → ${r.data.model_name} · AI Asset Pair` }
       : { title: "AI Asset Pair" }
   }
   const pair = getAssetPair(id)
@@ -47,7 +47,8 @@ async function registeredPair(pairId: number): Promise<{ pair: AssetPair; live: 
   if (r.kind === "error") return { error: `${r.message} (${r.code})` }
   const d = r.data
   if (!d.model) return { error: "이 페어의 모델 정보를 읽지 못했습니다." }
-  const dataset = d.dataset ? toDataset(d.dataset) : toDataset(datasetFromPairLine(d))
+  // 짝 단위라 이 짝 모델 판의 제목(0296 · 짝 목록 카드와 같은 값)
+  const dataset = d.dataset ? toDataset(withPairTitle(d.dataset, d.dataset_title)) : toDataset(datasetFromPairLine(d))
   const pair = toAssetPair(d, toModel(d.model), dataset, d.model.serving?.readiness_state ?? null)
   return {
     pair,

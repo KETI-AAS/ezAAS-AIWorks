@@ -2,10 +2,11 @@
 
 import { ArrowRight, Check, X } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import { Notice, StatePill, StepCard, type Tone } from "@/components/register/register-parts"
 import { CheckLines, ValidationGroups } from "@/components/register/validation-groups"
+import { DatasetName } from "@/components/registry/dataset-name"
 import { Button } from "@/components/ui/button"
 import { usePrepJob } from "@/hooks/use-prep-job"
 import { aasxSourceText, aasxUnmatchedReasonText } from "@/lib/register/aasx-source"
@@ -18,9 +19,9 @@ import type { ReviewPhase } from "@/lib/review/review-text"
 import { validationGroups, type ContractPhase } from "@/lib/register/validation-view"
 import { cn } from "@/lib/utils"
 import { deployHref } from "@/lib/registry/model-links"
-import { datasetNameText } from "@/lib/registry/dataset-name"
+import { datasetNameParts } from "@/lib/registry/dataset-name"
 
-function Row({ label, value, testId }: { label: string; value: string; testId?: string }) {
+function Row({ label, value, testId }: { label: string; value: ReactNode; testId?: string }) {
   return (
     <div className="flex justify-between gap-6 border-b border-[color:var(--reg-divider)] px-4 py-2 text-[14.5px] last:border-0" data-testid={testId}>
       <dt className="flex-none text-muted-foreground">{label}</dt>
@@ -170,7 +171,18 @@ export function RegistrationResult({ result }: { result: Registered }) {
           <Row label="모델 버전 번호" value={String(versionId)} />
           <Row label="모델 번호" value={String(result.ai_model_id)} />
           <Row label="짝 번호" value={String(result.aas_composition_id)} />
-          <Row label="데이터셋" value={`${result.dataset.ai_dataset_id} · ${datasetNameText(result.dataset.name)}${result.dataset.reused ? " (이미 등록된 데이터셋)" : ""}`} />
+          {/* 데이터셋 이름: 2단계 제목을 앞에, 저장된 이름(urn)은 작게 아래에(0296 · 사람 12-10) */}
+          <Row
+            label="데이터셋"
+            value={
+              <DatasetName
+                parts={((p) => ({ ...p, main: `${result.dataset.ai_dataset_id} · ${p.main}${result.dataset.reused ? " (이미 등록된 데이터셋)" : ""}` }))(
+                  datasetNameParts(result.dataset.name, result.dataset.title),
+                )}
+                className="items-end"
+              />
+            }
+          />
           {/* 다시 붙은 결과(주소로 연 화면)에서 데이터셋 버전이 아직 정해지지 않았으면 번호 0 이 아니라 「미정」 */}
           <Row label="데이터셋 버전" value={result.dataset.aid_version_id > 0 ? `${result.dataset.aid_version_id} · ${result.dataset.version}` : "미정"} />
           {sourceText && <Row label="AASX 출처" value={sourceText} testId="aasx-source" />}

@@ -31,6 +31,7 @@ import {
 } from "lucide-react"
 
 import { DetailHeader } from "@/components/registry/detail-header"
+import { DatasetName } from "@/components/registry/dataset-name"
 import { InfoRow, StatTile } from "@/components/registry/stat-tile"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
@@ -40,6 +41,7 @@ import { Separator } from "@/components/ui/separator"
 import { useModelValidation } from "@/hooks/use-model-validation"
 import { StorageFiles } from "@/components/storage/storage-files"
 import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-reason"
+import { datasetParts } from "@/lib/registry/dataset-name"
 import { deployEntryHref } from "@/lib/registry/model-links"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { getTaskThumbnail, type AssetPair } from "@/lib/registry-data"
@@ -361,7 +363,7 @@ export function PairDetail({ pair, live }: { pair: AssetPair; live?: PairDetailL
               <p className="leading-relaxed text-muted-foreground">{pair.description}</p>
               <Separator />
               <div>
-                <InfoRow label="데이터셋" value={pair.dataset.name} />
+                <InfoRow label="데이터셋" value={<DatasetName parts={datasetParts(pair.dataset)} className="items-end" />} />
                 <InfoRow label="모델" value={pair.model.name} />
                 <InfoRow label="생성일" value={pair.dataset.createdAt} />
                 <InfoRow label="라이선스" value={pair.license} />
@@ -551,7 +553,7 @@ export function PairDetail({ pair, live }: { pair: AssetPair; live?: PairDetailL
                   <Image src={getTaskThumbnail(pair.dataset.task)} alt={pair.dataset.name} fill className="object-cover" sizes="56px" />
                 </span>
                 <div className="flex flex-col gap-1">
-                  <span className="font-semibold leading-tight text-pretty">{pair.dataset.name}</span>
+                  <DatasetName parts={datasetParts(pair.dataset)} className="font-semibold leading-tight text-pretty" />
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <span className="text-border">|</span>
                     <span>{pair.dataset.totalSamples} {sampleUnit}</span>

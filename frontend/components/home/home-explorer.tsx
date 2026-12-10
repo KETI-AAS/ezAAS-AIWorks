@@ -100,6 +100,7 @@ export function HomeExplorer({ catalog, catalogError }: { catalog?: CatalogPairs
           pair.title.toLowerCase().includes(q) ||
           pair.description.toLowerCase().includes(q) ||
           pair.dataset.name.toLowerCase().includes(q) ||
+          (pair.dataset.aasName ?? "").toLowerCase().includes(q) ||
           pair.model.name.toLowerCase().includes(q) ||
           pair.tags.some((tag) => tag.toLowerCase().includes(q))
 

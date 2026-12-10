@@ -37,6 +37,7 @@ import { LiveTrainResultStep, LiveTrainRunStep } from "@/components/training/liv
 import type { ModelChoice } from "@/components/training/train-model-section"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
+import type { DatasetNameParts } from "@/lib/registry/dataset-name"
 import type { Model } from "@/lib/registry-data"
 
 const DEFAULT_CONFIG: TrainingConfig = {
@@ -51,7 +52,7 @@ const DEFAULT_CONFIG: TrainingConfig = {
  */
 export type TrainingCatalog = {
   models: Model[]
-  datasetNames: Record<string, string>
+  datasetNames: Record<string, DatasetNameParts>
   choices: ModelChoice[]
   error?: string
 }

@@ -7,7 +7,7 @@ import { isRegistryEngineLive } from "@/lib/config"
 import { loadCatalogDataset } from "@/lib/api/capability-discovery-catalog"
 import { getCatalogDataset } from "@/lib/registry/catalog"
 import { catalogDatasetId } from "@/lib/registry/catalog-ids"
-import { datasetNameText } from "@/lib/registry/dataset-name"
+import { datasetNameMain } from "@/lib/registry/dataset-name"
 
 // 등록된 데이터셋(번호 regd-<데이터셋 번호>)은 요청 때 DB(capability-discovery)에서 읽는다.
 export const dynamic = "force-dynamic"
@@ -25,7 +25,7 @@ export async function generateMetadata({
   const datasetId = catalogDatasetId(id)
   if (datasetId !== null) {
     const r = await getCatalogDataset(datasetId)
-    return r.kind === "ok" ? { title: `${datasetNameText(r.data.name)} · Dataset` } : { title: "Dataset" }
+    return r.kind === "ok" ? { title: `${datasetNameMain(r.data.name, r.data.title)} · Dataset` } : { title: "Dataset" }
   }
   const dataset = getDataset(id)
   if (!dataset) return { title: "Dataset Not Found" }

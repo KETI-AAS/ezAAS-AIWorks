@@ -5,6 +5,7 @@ import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
 
+import { DatasetName } from "@/components/registry/dataset-name"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import type { DatasetNameParts } from "@/lib/registry/dataset-name"
 import { getDataset, getTaskThumbnail, models as registryModels, type Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
@@ -45,7 +47,7 @@ export function ModelSelectionStep({
   /** 라이브(DB 연결): 이 모델만 보인다(예시 모델 없음). */
   onlyModels?: Model[]
   /** 라이브: 모델 번호 → 학습 데이터셋 이름(예시 데이터에서 찾을 수 없으므로 페이지가 넘긴다). */
-  datasetNames?: Record<string, string>
+  datasetNames?: Record<string, DatasetNameParts>
   /** 라이브: 모델이 하나도 없을 때 보일 글. */
   emptyText?: string
 }) {
@@ -171,11 +173,14 @@ function SelectableModelCard({
   model: Model
   selected: boolean
   onSelect: () => void
-  datasetName?: string
+  datasetName?: DatasetNameParts
 }) {
   const router = useRouter()
   const sample = getDataset(model.datasetId)
-  const dataset = sample ?? (datasetName && model.datasetId ? { id: model.datasetId, name: datasetName } : undefined)
+  // 예시 줄은 이름 하나, 등록 줄은 제목 앞 · 저장 이름 작게(0296)
+  const dataset = sample
+    ? { id: sample.id, parts: { main: sample.name } }
+    : datasetName && model.datasetId ? { id: model.datasetId, parts: datasetName } : undefined
   const summary = firstSentence(model.description)
 
   const infoRows = [
@@ -260,10 +265,10 @@ function SelectableModelCard({
                 e.stopPropagation()
                 router.push(`/datasets/${dataset.id}`)
               }}
-              className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+              className="mt-0.5 flex min-w-0 max-w-full items-center gap-1.5 text-left text-sm font-medium text-primary hover:underline"
             >
               <Database className="size-3.5 shrink-0" />
-              <span className="truncate">{dataset.name}</span>
+              <DatasetName parts={dataset.parts} mainClassName="truncate" subClassName="truncate" />
             </button>
           ) : (
             <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">

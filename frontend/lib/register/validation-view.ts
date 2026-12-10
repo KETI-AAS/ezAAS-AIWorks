@@ -7,7 +7,7 @@ import { noteWord } from "@/lib/register/code-words"
 import { prepJobView, type PrepJobLike } from "@/lib/register/prep-job-view"
 import type { ReadinessView } from "@/lib/register/readiness-view"
 import { trainContractText } from "@/lib/register/train-contract-text"
-import { datasetNameText } from "@/lib/registry/dataset-name"
+import { datasetNameMain } from "@/lib/registry/dataset-name"
 
 export type Tone = "wait" | "run" | "ok" | "err" | "warn"
 
@@ -113,7 +113,7 @@ function datasetLines(r: Registered): CheckLine[] {
   const notes = d.notes ?? []
   const fromRequest = !r.from_row && r.aasx_source !== undefined // 등록 요청의 응답이 있어야 읽기 알림이 실제로 비었는지 안다(주소로 다시 연 결과는 알림을 못 받는다 — 행에 출처가 남아 있어도 같다)
   return [
-    { key: "dataset", label: "등록", tone: "ok", word: "등록됨", text: `${d.ai_dataset_id} · ${datasetNameText(d.name)}${d.reused ? " (이미 등록된 데이터셋)" : ""}` },
+    { key: "dataset", label: "등록", tone: "ok", word: "등록됨", text: `${d.ai_dataset_id} · ${datasetNameMain(d.name, d.title)}${d.reused ? " (이미 등록된 데이터셋)" : ""}` },
     d.aid_version_id > 0
       ? { key: "version", label: "버전", tone: "ok", word: "정해짐", text: `${d.aid_version_id} · ${d.version}` }
       : { key: "version", label: "버전", tone: "wait", word: "미정", text: null },
@@ -139,6 +139,6 @@ export function validationGroups(i: ValidationInput): ValidationGroup[] {
       : { tone: "wait", word: "일부 미정" }
   return [
     { key: "model", title: `모델 · 버전 ${i.result.ai_model_version_id}`, ...m, lines: model },
-    { key: "dataset", title: `데이터셋 · ${datasetNameText(i.result.dataset.name)}`, ...d, lines: data },
+    { key: "dataset", title: `데이터셋 · ${datasetNameMain(i.result.dataset.name, i.result.dataset.title)}`, ...d, lines: data },
   ]
 }

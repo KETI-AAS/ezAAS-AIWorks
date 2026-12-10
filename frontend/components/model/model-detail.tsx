@@ -42,11 +42,13 @@ import { buildModelAasEnv } from "@/lib/aas/mock-aas"
 import { EngineConflictPanel } from "@/components/registry/engine-conflict-panel"
 import { ReprepareButton } from "@/components/registry/reprepare-panel"
 import { ReviewStatusLine } from "@/components/registry/review-status-line"
+import { DatasetName } from "@/components/registry/dataset-name"
 import { TrainLineageLine } from "@/components/registry/train-lineage-line"
 import { StorageFiles } from "@/components/storage/storage-files"
 import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-reason"
 import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { detailPanelVersions } from "@/lib/registry/detail-versions"
+import { datasetParts } from "@/lib/registry/dataset-name"
 import type { TrainLineage } from "@/lib/registry/train-lineage"
 import { deployEntryHref, trainHref } from "@/lib/registry/model-links"
 import { getDataset, getTaskThumbnail, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
@@ -509,9 +511,7 @@ export function ModelDetail({
                         </span>
 
                         <div className="flex min-w-0 flex-col gap-2">
-                          <span className="font-semibold leading-tight text-pretty">
-                            {dataset.name}
-                          </span>
+                          <DatasetName parts={datasetParts(dataset)} className="font-semibold leading-tight text-pretty" />
 
                           <div className="flex flex-wrap items-center gap-2">
                             <TaskBadge task={dataset.task} />

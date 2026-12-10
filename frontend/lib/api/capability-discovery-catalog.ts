@@ -15,6 +15,7 @@ import {
   toAssetPairs,
   toDataset,
   toModel,
+  withPairTitle,
 } from "@/lib/registry/catalog-adapter"
 import {
   getCatalogDataset,
@@ -24,7 +25,7 @@ import {
   listCatalogPairs,
   type CatalogResult,
 } from "@/lib/registry/catalog"
-import { datasetNameText } from "@/lib/registry/dataset-name"
+import { datasetNameParts, type DatasetNameParts } from "@/lib/registry/dataset-name"
 import { trainLineageFor, type TrainLineage } from "@/lib/registry/train-lineage"
 import type { AssetPair, Dataset, Model } from "@/lib/registry-data"
 
@@ -62,16 +63,17 @@ function failure(r: CatalogResult<unknown>): string | null {
   return null
 }
 
-export type CatalogModels = { models: Model[]; datasetNames: Record<string, string> }
+/** datasetNames: 모델 번호 → 학습 데이터 이름 두 줄(제목 앞 · 저장 이름 작게 — 0296). */
+export type CatalogModels = { models: Model[]; datasetNames: Record<string, DatasetNameParts> }
 
 /** AI Model 목록: DB 의 모델(모델마다 대표 판 하나)과 각 모델의 학습 데이터 이름. */
 export async function loadCatalogModels(): Promise<{ ok: true; data: CatalogModels } | { ok: false; message: string }> {
   const r = await listCatalogModels()
   if (r.kind !== "ok") return { ok: false, message: failure(r) ?? "목록을 읽지 못했습니다." }
   const models = r.data.map(toModel)
-  const datasetNames: Record<string, string> = {}
+  const datasetNames: Record<string, DatasetNameParts> = {}
   r.data.forEach((m, i) => {
-    if (m.dataset) datasetNames[models[i].id] = datasetNameText(m.dataset.name)
+    if (m.dataset) datasetNames[models[i].id] = datasetNameParts(m.dataset.name, m.dataset.title)
   })
   return { ok: true, data: { models, datasetNames } }
 }
@@ -126,7 +128,7 @@ export async function loadCatalogModel(versionId: number): Promise<DetailLoad<Ca
   if (d.dataset) {
     const ds = await getCatalogDataset(d.dataset.ai_dataset_id)
     if (ds.kind === "ok") {
-      dataset = toDataset(ds.data)
+      dataset = toDataset(withPairTitle(ds.data, d.dataset.title)) // 모델 단위라 이 모델 판의 제목(목록 카드와 같은 값 · 0296)
       datasetVersionIds = ds.data.versions.map((v) => v.aid_version_id)
     } else {
       // 데이터셋 줄을 못 읽으면 쌍 줄의 이름만으로 채운다(다른 칸은 비운다).

@@ -28,7 +28,8 @@ export type CatalogModel = {
   hyperparameters?: { name: string; value: string }[]
   /** 모델 판이 가리키는 RustFS 파일(storage_object) */
   model_file?: { bucket: string; key: string; file_name: string | null; size_bytes: number | null } | null
-  dataset: { ai_dataset_id: number; name: string } | null
+  /** title(0296): 등록 2단계 제목 — 서비스가 주면 이름 앞에 보인다(옛 응답 · 제목 없음이면 칸 없음). name 은 저장된 이름 그대로 */
+  dataset: { ai_dataset_id: number; name: string; title?: string } | null
   pair: { aas_composition_id: number; aas_identifier: string | null; aas_version_label: string | null } | null
   serving: { readiness_state: string; modality: string | null; problem_type: string | null } | null
 }
@@ -39,6 +40,8 @@ export type CatalogPairLine = {
   model_name: string
   ai_dataset_id: number
   dataset_name: string
+  /** 등록 2단계 제목(0296 · 이 짝 모델 판의 제목). 없으면 칸 없음 */
+  dataset_title?: string
   aas_identifier: string | null
   aas_version_label: string | null
   created_at: string | null
@@ -69,6 +72,8 @@ export type CatalogModelDetail = CatalogModel &
 export type CatalogDataset = {
   ai_dataset_id: number
   name: string
+  /** 등록 2단계 제목(0296 · 지우지 않은 모델 중 가장 새 등록의 제목). 없으면 칸 없음 */
+  title?: string
   task_type: string | null
   license: string | null
   description: string | null
