@@ -23,9 +23,8 @@ const OUT = need("V1_OUT")
 fs.mkdirSync(OUT, { recursive: true })
 const RUN = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)
 
-// 알려진 예외 둘(0267 대본과 같음 — R13 은 0270 이 길을 두어 뺐다)
+// 알려진 예외 하나(0306 이 Vercel Analytics 를 걷어 vercel-insights 를 뺌 · 0267 대본과 같음 — R13 은 0270 이 길을 두어 뺐다)
 const KNOWN_404 = [
-  { name: "vercel-insights", match: (u: string) => u.includes("/_vercel/insights") },
   { name: "favicon", match: (u: string) => new URL(u).pathname === "/favicon.ico" },
 ]
 

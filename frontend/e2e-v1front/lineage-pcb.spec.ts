@@ -23,9 +23,8 @@ const RUN_ID = Number(need("V1_LINEAGE_RUN"))
 fs.mkdirSync(OUT, { recursive: true })
 const RUN = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)
 
-// 콘솔 오류 중 알려진 예외 — 이 둘뿐이다(0270 이 저장소 읽기 길을 두어 R13 예외를 뺌).
+// 콘솔 오류 중 알려진 예외 — 이 하나뿐이다(0306 이 Vercel Analytics 를 걷어 vercel-insights 예외를 뺌 · 0270 이 저장소 읽기 길을 두어 R13 예외를 뺌).
 const KNOWN_404 = [
-  { name: "vercel-insights", match: (u: string) => u.includes("/_vercel/insights") },
   { name: "favicon", match: (u: string) => new URL(u).pathname === "/favicon.ico" },
 ]
 

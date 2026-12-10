@@ -29,10 +29,8 @@ const OUT = need("V1_OUT")
 fs.mkdirSync(OUT, { recursive: true })
 const RUN = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)
 
-// 콘솔 오류 중 알려진 예외 — 이 둘뿐이다(a8 기본값 · 관제 받아들임 12-08 · 0270 이 저장소 읽기 길을 두어 R13 예외를 뺌). 그 밖은 하나라도 실패.
+// 콘솔 오류 중 알려진 예외 — 이 하나뿐이다(0306 이 Vercel Analytics 를 걷어 vercel-insights 예외를 뺌 · a8 기본값 · 관제 받아들임 12-08 · 0270 이 저장소 읽기 길을 두어 R13 예외를 뺌). 그 밖은 하나라도 실패.
 const KNOWN_404 = [
-  // v1 layout.tsx 의 Vercel Analytics 가 부르는 길. 우리 서버(next start)에는 없다 — v1 코드, 운영 꼴에서만.
-  { name: "vercel-insights", match: (u: string) => u.includes("/_vercel/insights") },
   // v1 에 favicon 이 없어 브라우저가 스스로 부르는 404(walk 확인). 무해.
   { name: "favicon", match: (u: string) => new URL(u).pathname === "/favicon.ico" },
 ]
