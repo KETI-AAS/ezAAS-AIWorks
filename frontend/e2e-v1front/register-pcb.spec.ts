@@ -215,6 +215,7 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
       hubKey: h["x-hub-instance-key"],
       inferenceFieldsHeader: !!h["x-inference-fields"],
       taskType: h["x-task-type"],
+      visibility: h["x-visibility"], // 0302: 화면 처음 값 「공개」 → public
       consoleKept: seen.kept.length,
     }
     console.log("DRY", JSON.stringify(summary))
@@ -222,6 +223,7 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
     expect(summary.datasetShaHeader).toBe(true)
     expect(summary.hubKey).toBe(String(HUB_KEY))
     expect(summary.taskType).toBe("Regression")
+    expect(summary.visibility, "AI 페어 공개 범위 머리글(0302)").toBe("public")
     return
   }
 
