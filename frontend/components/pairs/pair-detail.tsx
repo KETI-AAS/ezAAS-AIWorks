@@ -33,6 +33,7 @@ import {
 import { DetailHeader } from "@/components/registry/detail-header"
 import { DatasetName } from "@/components/registry/dataset-name"
 import { InfoRow, StatTile } from "@/components/registry/stat-tile"
+import { PairAccessRow } from "@/components/pairs/pair-access-row"
 import { TaskBadge } from "@/components/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
@@ -375,6 +376,7 @@ export function PairDetail({ pair, live }: { pair: AssetPair; live?: PairDetailL
                 <InfoRow label="모델" value={pair.model.name} />
                 <InfoRow label="생성일" value={pair.dataset.createdAt} />
                 <InfoRow label="라이선스" value={pair.license} />
+                <PairAccessRow access={pair.access} />
                 <InfoRow
                   label="검증 상태"
                   value={
