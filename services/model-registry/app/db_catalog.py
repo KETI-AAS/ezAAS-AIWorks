@@ -92,6 +92,8 @@ SELECT m.ai_model_id, m.name, m.task_type, m.license, m.description, m.tags, m.c
        c.aas_composition_id, d.ai_dataset_id, COALESCE(tn.name, d.name) AS dataset_name, tt.title AS dataset_title, ai.aas_identifier, ai.version_label AS aas_version_label,
        ss.readiness_state, ss.modality, ss.problem_type, ss.output_contract ->> 'answer_check' AS answer_check,
        fs.framework_detected AS file_framework, (fs.model_file_spec_id IS NOT NULL) AS file_checked,
+       -- 마지막 판이 학습으로 생긴 판인가(0284 · 학습 표는 AI 엔진 것이라 읽기만) — 그 판의 도구 칸은 AAS 가 아니라 학습이 적은 값
+       EXISTS (SELECT 1 FROM train_result tr WHERE tr.produced_model_version_id = lv.ai_model_version_id) AS latest_trained,
        mo.bucket_name AS model_bucket, mo.object_key AS model_key, mo.file_name AS model_file_name, mo.size_bytes AS model_file_size
 FROM ai_model m
 LEFT JOIN LATERAL (SELECT v.* FROM model_version v WHERE v.ai_model_id = m.ai_model_id

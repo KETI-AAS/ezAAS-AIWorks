@@ -239,3 +239,33 @@ def test_파일_꼴로_도구를_모르면_엔진_줄은_있어도_명판_값이
     _file_spec(conn, a.ai_model_version_id, actor_id, None)  # 피클 등
     detail = catalog_view.model_body(db_catalog.get_model(db_url, a.ai_model_version_id), 10_000)
     assert (detail["framework"], detail["framework_file"], detail["framework_file_checked"]) == ("CatBoost", None, True)
+
+
+def test_마지막_판이_학습_판이면_파일_값을_첫_판_AAS_글과_맞대고_준비_전에는_학습이_적은_값이다(db_url, conn, actor_id, seeded):
+    a, _b, ds = seeded
+    one = lambda query, *params: conn.execute(query, params).fetchone()[0]
+    conn.execute("UPDATE model_version SET details = %s::jsonb, kind_of_learning = '{}'::jsonb WHERE ai_model_version_id = %s",
+                 (json.dumps({"AIFramework": "Tool A 1.0"}), a.ai_model_version_id))
+    # 학습이 만든 둘째 판(엔진 표라 SQL 로) — 도구 칸은 학습이 적은 KindOfLearning.Library 뿐
+    trained = one("INSERT INTO model_version (ai_model_id, version, storage_object_id, storage, content_hash, contact_information,"
+                  " kind_of_learning, inputs, outputs, training_results, details, ai_type_specific_information)"
+                  " SELECT ai_model_id, 'train-1', storage_object_id, storage, content_hash, contact_information,"
+                  " '{\"Library\": \"catboost 1.2.10\"}'::jsonb, inputs, outputs, training_results, '{}'::jsonb, ai_type_specific_information"
+                  " FROM model_version WHERE ai_model_version_id = %s RETURNING ai_model_version_id", a.ai_model_version_id)
+    env = one("INSERT INTO env_profile (framework, framework_version, python_version) VALUES ('catboost', %s, '3.12') RETURNING env_profile_id",
+              f"fw-{trained}")
+    recipe = one("INSERT INTO train_recipe (algorithm, split_method, train_ratio, test_ratio, created_by_app_user_id)"
+                 " VALUES ('CatBoost', 'random', 0.8, 0.2, %s) RETURNING train_recipe_id", actor_id)
+    run = one("INSERT INTO train_run (aas_composition_id, train_recipe_id, base_ai_model_version_id, aid_version_id, env_profile_id,"
+              " trace_id, global_trace_id, created_by_app_user_id)"
+              " SELECT min(c.aas_composition_id), %s, %s, (SELECT min(aid_version_id) FROM dataset_version WHERE aid_id = %s), %s, 't', 'g', %s"
+              " FROM aas_composition c RETURNING train_run_id", recipe, a.ai_model_version_id, ds, env, actor_id)
+    conn.execute("INSERT INTO train_result (train_run_id, produced_model_version_id, input_data_hash, routine_version, input_contract, provenance)"
+                 " VALUES (%s, %s, %s, 'r1', '{}'::jsonb, 'real')", (run, trained, "d" * 64))
+
+    before = catalog_view.model_body(db_catalog.get_model(db_url, trained), 10_000)
+    assert (before["framework"], before["framework_source"], before["framework_file_checked"]) == ("catboost", "train", False)
+    assert (before["framework_declared"], before["framework_declared_source"]) == ("Tool A 1.0", "aas")
+    _file_spec(conn, trained, actor_id, "catboost")
+    after = catalog_view.model_body(db_catalog.get_model(db_url, trained), 10_000)
+    assert (after["framework"], after["framework_source"], after["framework_declared"]) == ("catboost", "file", "Tool A 1.0")

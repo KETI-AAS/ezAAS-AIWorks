@@ -17,6 +17,8 @@ export type CatalogModel = {
   framework: string | null
   /** 0284: 엔진이 마지막 판의 모델 파일에서 읽은 도구(엔진 낱말 · 모르면 null) · 엔진이 그 판을 열어 봤나 · 명판 값과 그 출처. 옛 응답이면 칸 없음 */
   framework_file?: string | null
+  /** 보이는 값이 어디서 왔나: file · override(옛 고침) · train(학습이 적은 값) · aas · null */
+  framework_source?: string | null
   framework_file_checked?: boolean
   framework_declared?: string | null
   framework_declared_source?: string | null

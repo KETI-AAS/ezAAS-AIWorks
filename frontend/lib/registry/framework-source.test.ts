@@ -10,7 +10,9 @@ import { parseModel } from "./catalog-parse"
 import { frameworkNote, frameworkNoteText } from "./framework-source"
 
 const raw = (extra: Record<string, unknown> = {}) => ({ ai_model_id: 9, first_version_id: 90, name: "지어낸 모델", version_count: 1, ...extra })
-const src = (file: string | null, declared: string | null, checked = true, from = "aas") => ({
+// shown: 보이는 값의 출처(서비스 framework_source). 파일 값이 있으면 file, 없으면 명판 쪽(from)
+const src = (file: string | null, declared: string | null, checked = true, from = "aas", shown?: string | null) => ({
+  framework_source: shown !== undefined ? shown : file !== null ? "file" : declared !== null ? from : null,
   framework_file: file, framework_file_checked: checked, framework_declared: declared, framework_declared_source: from,
 })
 
@@ -34,6 +36,14 @@ describe("frameworkNote — 파일 값과 명판 값 맞대기", () => {
     expect(frameworkNote(src(null, null, false))).toBeNull()
     expect(frameworkNote(src("catboost", null))).toBeNull()
     expect(frameworkNote({})).toBeNull() // 옛 응답(칸 없음)
+  })
+
+  it("학습 판: 파일 값은 첫 판의 AAS 글과 맞대고, 준비 전에는 학습이 적은 값이라 말한다(AAS 라 하지 않는다)", () => {
+    // 서비스: 첫 판 AAS 「scikit-learn 1.7」 · 학습 판(도구 칸 catboost) · 파일 catboost → 맞대는 값은 AAS 글
+    expect(frameworkNote(src("catboost", "scikit-learn 1.7"))?.kind).toBe("differs")
+    const before = frameworkNoteText(frameworkNote(src(null, "scikit-learn 1.7", false, "aas", "train"))!)
+    expect(before).toBe("학습이 적은 값입니다 — 모델 파일로는 아직 확인 전입니다")
+    expect(before).not.toContain("AAS 에 적힌 값")
   })
 
   it("옛 판의 사람 고침과 다르면 「예전에 고친 값」 이라 말한다", () => {

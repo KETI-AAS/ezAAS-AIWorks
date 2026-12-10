@@ -193,33 +193,39 @@ def _find(raw: Any, names: set[str]) -> Any:
     return None
 
 
-def _declared_framework(details: dict, kol: dict, first_details: dict, first_kol: dict) -> tuple[str | None, str | None]:
-    """명판이 말하는 도구 이름과 그 출처("override" · "aas" · None). 사람이 고친 도구(0152 · overrides.ai_framework)가 있고 마지막 판의
-    도구가 비었거나 아직 그 AAS 값 그대로면 고친 값을 앞세운다(0270). 뒤 판(학습 등)이 자기 도구를 적었으면 그 값이 실제 값이라
-    덧씌우지 않는다. AAS 값은 overrides 의 aas_value 에 그대로 남는다. 모델 파일 값은 여기서 보지 않는다(_framework_fields)."""
+def _framework_fields(r: dict, details: dict, kol: dict, first_details: dict, first_kol: dict) -> dict[str, Any]:
+    """도구 칸 여섯(0284). 보이는 값(framework)과 그 출처(framework_source)는 파일 > 옛 고침 > 학습이 적은 값 > AAS 순이다.
+    · 파일: 엔진이 마지막 판의 모델 파일에서 읽은 도구(model_file_spec.framework_detected · 엔진 낱말 · 엔진 prep/match.py 와 같은 앞세움).
+      엔진은 확장자로만 알아 피클 등은 NULL 이고, 준비 전 · 실패 · 확인 필요면 줄이 없다(framework_file_checked False). 앞 판 값은 빌리지 않는다.
+    · 옛 고침(0152 · overrides.ai_framework): 마지막 판의 도구가 비었거나 아직 그 AAS 값 그대로일 때만(0270).
+    · 학습이 적은 값: 마지막 판이 학습으로 생긴 판(train_result)이면 그 판의 도구 칸 · KindOfLearning.Library.
+    · AAS: 학습 판이면 처음 등록한 판의 명판 글, 아니면 마지막 판 · 첫 판 순.
+    맞대는 값(framework_declared · _source)은 옛 고침이 있으면 그것, 아니면 AAS 글이다(학습이 적은 값과는 맞대지 않는다).
+    같다 · 다르다는 화면이 명판 글을 한 이름으로 만든 뒤 맞댄다(lib/registry/framework-source.ts)."""
+    trained = bool(r.get("latest_trained"))
     own = _first_str(_detail(details, "framework"), _library_name(kol))
+    first_aas = _first_str(_detail(first_details, "framework"), _library_name(first_kol))
+    train = own if trained else None
+    aas = first_aas if trained else _first_str(own, first_aas)
     fix = _dict(registry_overrides(first_details).get("ai_framework"))
     value, aas_value = fix.get("value"), fix.get("aas_value")
     if isinstance(value, str) and value.strip() and (own is None or own == aas_value):
-        return value.strip(), "override"
-    found = _first_str(own, _detail(first_details, "framework"), _library_name(first_kol))
-    return found, ("aas" if found is not None else None)
-
-
-def _framework_fields(r: dict, details: dict, kol: dict, first_details: dict, first_kol: dict) -> dict[str, Any]:
-    """도구 칸 다섯(0284). 엔진이 마지막 판의 모델 파일에서 읽은 도구(model_file_spec.framework_detected · 엔진 낱말)를 명판 값보다
-    앞세운다 — 엔진 prep/match.py 가 띄울 때 쓰는 순서와 같다(파일 > 사람 고침 > AAS). 엔진은 확장자로만 알아 피클 등은 NULL 이고,
-    준비 전 · 실패 · 확인 필요면 줄이 없다(framework_file_checked False). 둘 다 그때는 명판 값. 앞 판의 파일 값은 빌리지 않는다.
-    같다 · 다르다는 화면이 명판 글을 한 이름으로 만든 뒤 맞댄다(lib/registry/framework-source.ts)."""
-    declared, source = _declared_framework(details, kol, first_details, first_kol)
+        declared, declared_source = value.strip(), "override"
+        shown, shown_source = declared, "override"
+    else:
+        declared, declared_source = aas, ("aas" if aas is not None else None)
+        shown, shown_source = (train, "train") if train is not None else (declared, declared_source)
     detected = r.get("file_framework")
     detected = detected if isinstance(detected, str) and detected else None
+    if detected is not None:
+        shown, shown_source = detected, "file"
     return {
-        "framework": detected or declared,
+        "framework": shown,
+        "framework_source": shown_source,
         "framework_file": detected,
         "framework_file_checked": bool(r.get("file_checked")),
         "framework_declared": declared,
-        "framework_declared_source": source,
+        "framework_declared_source": declared_source,
     }
 
 

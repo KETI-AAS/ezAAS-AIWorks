@@ -22,11 +22,12 @@ type Rec = Record<string, unknown>
 const rec = (v: unknown): Rec | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : null)
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null)
 const wordOrNull = (v: string | null): string | null => (v === null ? null : frameworkWord(v))
-// 프레임워크 출처 칸 넷(0284). 옛 응답(칸 없음)이면 칸을 두지 않는다 — 화면은 출처를 말하지 않는다.
-function frameworkSourceOf(r: Rec): Pick<CatalogModel, "framework_file" | "framework_file_checked" | "framework_declared" | "framework_declared_source"> {
+// 프레임워크 출처 칸 다섯(0284). 옛 응답(칸 없음)이면 칸을 두지 않는다 — 화면은 출처를 말하지 않는다.
+type FrameworkKeys = "framework_source" | "framework_file" | "framework_file_checked" | "framework_declared" | "framework_declared_source"
+function frameworkSourceOf(r: Rec): Pick<CatalogModel, FrameworkKeys> {
   if (typeof r.framework_file_checked !== "boolean") return {}
   return {
-    framework_file: str(r.framework_file), framework_file_checked: r.framework_file_checked,
+    framework_source: str(r.framework_source), framework_file: str(r.framework_file), framework_file_checked: r.framework_file_checked,
     framework_declared: str(r.framework_declared), framework_declared_source: str(r.framework_declared_source),
   }
 }

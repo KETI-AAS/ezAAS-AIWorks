@@ -87,13 +87,14 @@ def test_고친_값이_없거나_빈_글이면_AAS_값():
 
 # 0284: 엔진이 마지막 판의 모델 파일에서 읽은 도구(model_file_spec.framework_detected)가 명판 값보다 앞이다
 def _fw(item):
-    return {k: item[k] for k in ("framework", "framework_file", "framework_file_checked", "framework_declared", "framework_declared_source")}
+    return {k: item[k] for k in ("framework", "framework_source", "framework_file", "framework_file_checked", "framework_declared",
+                                 "framework_declared_source")}
 
 
 def test_파일에서_읽은_도구가_AAS_값보다_앞이고_AAS_값은_따로_싣는다():
     kw = {"details": {"AIFramework": "Tool A 1.0"}, "kind_of_learning": {}, "first_details": {}}
     assert _fw(_item(**kw, file_framework="catboost", file_checked=True)) == {
-        "framework": "catboost", "framework_file": "catboost", "framework_file_checked": True,
+        "framework": "catboost", "framework_source": "file", "framework_file": "catboost", "framework_file_checked": True,
         "framework_declared": "Tool A 1.0", "framework_declared_source": "aas"}
 
 
@@ -104,7 +105,7 @@ def test_파일_도구가_명판과_같아도_칸은_같은_꼴이다():
 
 def test_파일_꼴로_모르면_NULL_이고_명판_값을_쓴다_확인은_했다():
     item = _item(details={"AIFramework": "Tool A 1.0"}, kind_of_learning={}, first_details={}, file_framework=None, file_checked=True)
-    assert _fw(item) == {"framework": "Tool A 1.0", "framework_file": None, "framework_file_checked": True,
+    assert _fw(item) == {"framework": "Tool A 1.0", "framework_source": "aas", "framework_file": None, "framework_file_checked": True,
                          "framework_declared": "Tool A 1.0", "framework_declared_source": "aas"}
 
 
@@ -165,3 +166,25 @@ def test_건수는_NumberOfRecords_가_먼저고_분할_비율은_숫자_셋일_
 
 def test_수집기가_DataCollectors_바로_아래_글이면_그것을_읽는다():
     assert _ds(boundary_conditions={"DataCollectors": {"CollectorName": "direct"}})["collector"] == {"CollectorName": "direct"}
+
+
+# 학습 판: 맞대는 값은 처음 등록한 판의 AAS 글, 학습이 적은 값은 출처 「train」 으로 따로(a8 12-10)
+TRAINED = {"details": {"train_run_id": 50}, "kind_of_learning": {"Library": "catboost 1.2.10"},
+           "first_details": {"AIFramework": "Tool A 1.0"}, "first_kol": {}, "latest_trained": True}
+
+
+def test_학습_판이면_파일_값을_첫_판_AAS_글과_맞댄다():
+    assert _fw(_item(**TRAINED, file_framework="catboost", file_checked=True)) == {
+        "framework": "catboost", "framework_source": "file", "framework_file": "catboost", "framework_file_checked": True,
+        "framework_declared": "Tool A 1.0", "framework_declared_source": "aas"}
+
+
+def test_준비_전_학습_판은_학습이_적은_값을_보이고_AAS_라_하지_않는다():
+    item = _item(**TRAINED)
+    assert (item["framework"], item["framework_source"], item["framework_file_checked"]) == ("catboost", "train", False)
+    assert (item["framework_declared"], item["framework_declared_source"]) == ("Tool A 1.0", "aas")
+
+
+def test_학습_판이_아니면_마지막_판의_도구_칸이_AAS_글이다():
+    item = _item(**{**TRAINED, "latest_trained": False})
+    assert (item["framework"], item["framework_source"], item["framework_declared"]) == ("catboost", "aas", "catboost")
