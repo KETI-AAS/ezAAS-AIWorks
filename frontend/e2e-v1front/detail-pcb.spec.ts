@@ -179,5 +179,5 @@ test("0270 — v1 상세 칸 = 등록 서비스 GET · 저장된 파일 칸 · �
   if (f) expect(record.storage.adminShowsObject, "관리 화면 저장소 목록에 모델 묶음").toBe(true)
   expect(facetReady, "거르기 「추론 가능」 셈 = 카드").toBe(cardsReady)
   expect(facetNot, "거르기 「추론 불가능」 셈 = 카드").toBe(cardsNot)
-  expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(알려진 예외 밖)").toEqual([])
 })

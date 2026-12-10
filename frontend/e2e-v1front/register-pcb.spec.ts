@@ -180,7 +180,7 @@ test("이미 등록된 PCB 판 — 결과 · 목록 · 상세 화면 · 콘솔�
   expect(screens.listHasTitle).toBe(true)
   expect(screens.detailReady).toBe(true)
   expect(screens.detailRiskGone).toBe(true)
-  expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(알려진 예외 밖)").toEqual([])
 })
 
 test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succeeded · readiness ready → 목록 · 상세 「추론 가능」", async ({ page }) => {
@@ -294,5 +294,5 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
   expect(screens.listHasTitle).toBe(true)
   expect(screens.detailReady).toBe(true)
   expect(screens.detailRiskGone).toBe(true)
-  expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(알려진 예외 밖)").toEqual([])
 })

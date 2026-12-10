@@ -112,5 +112,5 @@ test("v1 모델 상세 계보 한 줄 = 등록 서비스 GET = 엔진 학습 기
   saveRaw("console.json", seen)
   saveRaw("summary.json", summary)
   console.log(JSON.stringify(summary, null, 2))
-  expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(알려진 예외 밖)").toEqual([])
 })

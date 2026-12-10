@@ -168,7 +168,7 @@ test("① 모델 파일 하나만(데이터셋 CSV 없이) — 「등록 완료�
   expect(record.buttonDisabled, "「등록 완료」 잠김").toBe(true)
   expect(record.reasonShown, "까닭 글").toBe(true)
   expect(record.registrationPosts, "등록 POST 수").toBe(0)
-  expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(알려진 예외 밖)").toEqual([])
 })
 
 test("② 같은 AAS 에 완성 zip — 준비 succeeded · readiness ready · 목록 · 상세 「추론 가능」(① 과 따로)", async ({ page }) => {
@@ -232,5 +232,5 @@ test("② 같은 AAS 에 완성 zip — 준비 succeeded · readiness ready · �
   expect(record.detailReady).toBe(true)
   expect(record.listHasTitle).toBe(true)
   expect(record.resultPageHasVersion).toBe(true)
-  expect(seen.kept, "콘솔 오류(알려진 예외 둘 밖)").toEqual([])
+  expect(seen.kept, "콘솔 오류(알려진 예외 밖)").toEqual([])
 })
