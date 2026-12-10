@@ -233,9 +233,9 @@ export function PairCard({
             />
           </div>
 
-          {/* Metrics panel */}
-          <div className="flex shrink-0 items-center gap-5 border-t border-border pt-4 lg:w-56 lg:flex-col lg:items-stretch lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-            <div className="flex flex-1 items-center justify-around gap-4 lg:flex-col lg:items-stretch lg:justify-start lg:gap-3">
+          {/* Metrics panel — 좁은 폭(390)에서는 수치 줄 아래로 단추가 줄바꿈한다(단추가 카드 밖으로 잘리지 않게 · walk 서버1 12-10) */}
+          <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-5 gap-y-3 border-t border-border pt-4 lg:w-56 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+            <div className="flex min-w-0 flex-1 basis-full items-center justify-around gap-4 sm:basis-auto lg:flex-col lg:items-stretch lg:justify-start lg:gap-3">
               <div className="flex flex-col leading-tight">
                 <span className="text-xs text-muted-foreground">{pair.metric.label}</span>
                 <span className="text-xl font-semibold tabular-nums text-primary">
@@ -265,7 +265,7 @@ export function PairCard({
             </div>
             <Link
               href={`/pairs/${pair.id}`}
-              className={cn(buttonVariants({ size: "sm" }), "shrink-0 lg:w-full")}
+              className={cn(buttonVariants({ size: "sm" }), "max-w-full shrink-0 lg:w-full")}
             >
               모델 및 페어 보기
               <ArrowRight data-icon="inline-end" />
@@ -275,7 +275,7 @@ export function PairCard({
                 href={`/models/${pair.model.id}/deploy`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={cn(buttonVariants({ size: "sm", variant: "outline" }), "shrink-0 border-primary/30 text-primary lg:w-full")}
+                className={cn(buttonVariants({ size: "sm", variant: "outline" }), "max-w-full shrink-0 border-primary/30 text-primary lg:w-full")}
               >
                 <Rocket data-icon="inline-start" />
                 추론하기
