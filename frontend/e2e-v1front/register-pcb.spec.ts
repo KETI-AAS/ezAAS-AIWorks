@@ -102,6 +102,8 @@ async function walkToReview(page: Page, title: string) {
   await expect(page.getByRole("combobox").filter({ hasText: "Regression" }).first()).toBeVisible()
   await page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요").fill("0267 시험 — PCB 모델 파일 하나")
   await keyword(page, "시험")
+  // 0300: 모델 파일 올리는 방법을 먼저 고른다(처음 값 없음 — 고르기 전에는 파일 칸이 없다)
+  await page.getByRole("button", { name: /^파일 하나씩/ }).click()
   await page.locator('input[type="file"]').setInputFiles(MODEL)
   await page.getByRole("button", { name: /작성 내용 검토/ }).click()
   await expect(page.getByRole("button", { name: "등록 완료" })).toBeEnabled({ timeout: 30_000 })

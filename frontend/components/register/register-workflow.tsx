@@ -48,9 +48,20 @@ import {
 } from "@/lib/aas/extract-metadata"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { aasProblem, aasTarget, inferenceFromAas } from "@/lib/api/capability-discovery"
-import { DE_MODEL_FILE_EXTENSIONS, isDeModelFile, isZipName, toModelBundle } from "@/lib/api/model-bundle"
+import { DE_MODEL_FILE_EXTENSIONS, isZipName, toModelBundle } from "@/lib/api/model-bundle"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
+import {
+  assetTypeForPath,
+  datasetFileState,
+  MODEL_FILE_MISSING,
+  modelFileState,
+  PATH_TEXT,
+  pathChangeNote,
+  ZIP_ASSET_TYPE,
+  type FileFieldState,
+  type ModelPath,
+} from "@/lib/register/step2-choice"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { bundleFromDataset } from "@/lib/register/v1-bundle"
 import { getHubEnvironment, listHubInstances, type HubItem } from "@/lib/register/hub-client"
@@ -432,16 +443,26 @@ function KeywordField({
   )
 }
 
+function fileSizeText(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** 파일 칸. state 로 빔 · 확인 중 · 확인됨 · 오류를 테두리 · 바탕 · 아이콘 · 글로 가른다(registry 0300 — 색만으로 뜻 주지 않음). */
 function AssetFileField({
   accept,
   file,
   onChange,
+  state = { kind: file ? "ok" : "empty" },
 }: {
   accept: string
   file: File | null
   onChange: (file: File | null) => void
+  state?: FileFieldState
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const kind = file ? state.kind : "empty"
 
   return (
     <>
@@ -454,14 +475,58 @@ function AssetFileField({
       />
       <button
         type="button"
+        data-file-status={kind}
         onClick={() => inputRef.current?.click()}
-        className="flex min-h-12 w-full items-center gap-3 rounded-xl border-2 border-dashed border-border px-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5"
+        className={cn(
+          "flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-4 py-2 text-left transition-colors",
+          kind === "empty" && "border-dashed border-border hover:border-primary/50 hover:bg-primary/5",
+          kind === "checking" && "border-border bg-muted/30",
+          kind === "ok" && "border-chart-2/40 bg-chart-2/5 hover:bg-chart-2/10",
+          kind === "error" && "border-destructive/40 bg-destructive/5 hover:bg-destructive/10",
+        )}
       >
-        <UploadCloud className="size-5 shrink-0 text-primary" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{file?.name || "파일을 선택해 주세요"}</span>
-        <span className="shrink-0 text-sm text-muted-foreground">찾아보기</span>
+        {kind === "empty" && <UploadCloud className="size-5 shrink-0 text-primary" />}
+        {kind === "checking" && <LoaderCircle className="size-5 shrink-0 animate-spin text-muted-foreground" />}
+        {kind === "ok" && <CheckCircle2 className="size-5 shrink-0 text-chart-2" />}
+        {kind === "error" && <AlertCircle className="size-5 shrink-0 text-destructive" />}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-medium">{file?.name || "파일을 선택해 주세요"}</span>
+          {file && (
+            <span
+              className={cn(
+                "text-xs",
+                kind === "ok" ? "text-chart-2" : kind === "error" ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {fileSizeText(file.size)} · {kind === "ok" ? "확인됨" : kind === "error" ? "확인 안 됨" : "확인 중"}
+            </span>
+          )}
+        </span>
+        <span className="shrink-0 text-sm text-muted-foreground">{file ? "바꾸기" : "찾아보기"}</span>
       </button>
+      {file && state.kind === "error" && (
+        <p className="flex items-start gap-1 text-xs text-destructive [overflow-wrap:anywhere]">
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+          {state.message}
+        </p>
+      )}
     </>
+  )
+}
+
+/** AI 페어 공개 범위 — 2단계 마지막 하위 단계 끝 한 곳(registry 0300 · 사람 12-08). 한 값을 데이터셋 · 모델 두 자리에 같이 쓴다. */
+function PairVisibilityField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 md:p-6" data-reg-field="pair-visibility">
+      <GroupTitle title="AI 페어 공개 범위" />
+      <Field label="공개 범위" required>
+        <Select value={value} onValueChange={(next) => onChange(next as string)}>
+          <SelectTrigger className="h-10 w-full rounded-lg md:w-64"><SelectValue /></SelectTrigger>
+          <SelectContent>{visibilityOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">모델 · 데이터셋 · AAS 는 한 쌍(AI 페어)으로 같은 공개 범위를 가집니다 — 모델과 데이터셋을 따로 공개할 수 없습니다.</p>
+      </Field>
+    </section>
   )
 }
 
@@ -774,6 +839,9 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
   const [assignments, setAssignments] = useState<Record<string, AssetKind>>({})
   const [datasetFile, setDatasetFile] = useState<File | null>(null)
   const [modelFile, setModelFile] = useState<File | null>(null)
+  // registry 0300: 모델 파일 길(묶음 zip / 파일 하나씩)을 먼저 고른다. 처음 값 없음 — 고르기 전에는 파일 칸이 없다.
+  const [modelPath, setModelPath] = useState<ModelPath | null>(null)
+  const [pathNote, setPathNote] = useState<string | null>(null)
   const [knownKeywords, setKnownKeywords] = useState(defaultKeywordSuggestions)
   // 실제 연결 모드: 고른 허브 인스턴스 번호 · 등록 결과 · 오류
   const [hubKey, setHubKey] = useState<string | null>(null)
@@ -849,6 +917,27 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" })
     }
+  }
+
+  /** 모델 파일 길 고르기(registry 0300). 길을 바꾸면 고른 모델 파일을 비운다 — 숨긴 길의 파일이 등록 요청에 실리지 않게. */
+  function chooseModelPath(next: ModelPath) {
+    if (next === modelPath) return
+    const dropped = modelFile?.name ?? null
+    setModelFile(null)
+    setModelInput((current) => ({
+      ...current,
+      assetType: assetTypeForPath(next, LIVE ? "ml" : "weights") as ModelAssetType,
+      artifactReference: "",
+      dependencyReference: "",
+    }))
+    setModelPath(next)
+    setPathNote(pathChangeNote(dropped))
+  }
+
+  /** AI 페어 공개 범위 한 값을 데이터셋 · 모델 두 자리에 같이 쓴다(registry 0300). */
+  function setPairLicense(license: string) {
+    setDatasetInput((d) => ({ ...d, license }))
+    setModelInput((m) => ({ ...m, license }))
   }
 
   /** 실제 연결 모드의 등록: 허브 인스턴스 번호 + 모델 파일(.zip) + 화면 값 → capability-discovery. */
@@ -941,6 +1030,8 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
     setAnalysis(result)
     setDatasetFile(null)
     setModelFile(null)
+    setModelPath(null)
+    setPathNote(null)
     setModelInput((current) => ({
       ...current,
       assetType: LIVE ? "ml" : "weights",
@@ -1054,8 +1145,12 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
       modelInput.license &&
       modelInput.summary.trim() &&
       modelInput.keywords.trim() &&
+      modelPath !== null &&
       modelArtifactReady,
   )
+  // registry 0300: 파일 칸 세 상태 — 이미 있는 검사(확장자 규칙 · 데이터셋 머리 읽기)에서 판정한다.
+  const modelFileStatus = modelFileState({ live: LIVE, path: modelPath, fileName: modelFile?.name })
+  const datasetFileStatus = datasetFileState({ live: LIVE, fileName: datasetFile?.name, labels: datasetLabels })
 
   const isParsed = upload.status === "parsed"
 
@@ -1090,12 +1185,10 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
     ? { ok: true }
     : !hubKey
       ? { ok: false, reason: "ezAAS 허브에서 AAS를 골라야 등록할 수 있습니다." }
-      : !modelFile || !(isZipName(modelFile.name) || isDeModelFile(modelFile.name))
-        ? {
-            ok: false,
-            reason:
-              "모델 파일은 「학습된 모델 파일 (ML)」(.cbm · .pkl · .joblib · .json · .ubj · .txt · .onnx · .pt) 또는 「모델 패키지」(.zip)로 올려야 등록할 수 있습니다.",
-          }
+      : !modelFile
+        ? { ok: false, reason: MODEL_FILE_MISSING }
+        : modelFileStatus.kind === "error"
+          ? { ok: false, reason: modelFileStatus.message }
         : singleModelFile && !datasetFile
           ? { ok: false, reason: "모델 파일 하나로 올릴 때는 데이터셋 파일(CSV)을 함께 골라야 합니다 — 첫 줄로 기준 입력을 채웁니다." }
           : datasetLabels && !datasetLabels.ok
@@ -1519,12 +1612,6 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                             <SelectContent>{taskTypes.map((task) => <SelectItem key={task} value={task}>{task}</SelectItem>)}</SelectContent>
                           </Select>
                         </Field>
-                        <Field label="공개 범위" required>
-                          <Select value={datasetInput.license} onValueChange={(value) => setDatasetInput({ ...datasetInput, license: value as string })}>
-                            <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue /></SelectTrigger>
-                            <SelectContent>{visibilityOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
-                          </Select>
-                        </Field>
                       </div>
                       <Field label="개요" required>
                         <Textarea value={datasetInput.summary} onChange={(event) => setDatasetInput({ ...datasetInput, summary: event.target.value })} placeholder="데이터셋의 내용과 활용 목적을 설명해 주세요" className="min-h-28" />
@@ -1534,7 +1621,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                         <p className="text-xs text-muted-foreground">단어를 입력하거나 기존 키워드를 선택해 주세요.</p>
                       </Field>
                       <Field label="데이터셋 파일" required={!LIVE}>
-                        <AssetFileField accept={datasetAssetAccept} file={datasetFile} onChange={setDatasetFile} />
+                        <AssetFileField accept={datasetAssetAccept} file={datasetFile} onChange={setDatasetFile} state={datasetFileStatus} />
                         <p className="text-xs text-muted-foreground">
                           {LIVE
                             ? "데이터셋 정보는 허브 AAS에서 가져옵니다. CSV 파일을 고르면 학습 데이터셋으로 함께 올리고, 모델 파일 하나로 올릴 때는 첫 줄로 기준 입력을 채웁니다."
@@ -1542,6 +1629,9 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                         </p>
                       </Field>
                     </section>
+
+                    {/* 모델이 없는 AAS 면 데이터셋 하위 단계가 2단계 끝이라 공개 범위를 여기에 둔다(registry 0300) */}
+                    {!hasModel && <PairVisibilityField value={datasetInput.license} onChange={setPairLicense} />}
 
                     <div className="flex items-center justify-between border-t border-border pt-6">
                       <Button variant="outline" onClick={() => goTo(1)}><ArrowLeft data-icon="inline-start" />이전 단계</Button>
@@ -1572,44 +1662,73 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                       <Field label="제목" required>
                         <Input value={modelInput.title} onChange={(event) => setModelInput({ ...modelInput, title: event.target.value })} placeholder="모델 제목을 입력해 주세요" className="h-11 px-4" />
                       </Field>
-                      <Field label="모델 자산 유형" required>
-                        <Select
-                          value={modelInput.assetType}
-                          onValueChange={(value) => {
-                            setModelFile(null)
-                            setModelInput({
-                              ...modelInput,
-                              assetType: value as ModelAssetType,
-                              artifactReference: "",
-                              dependencyReference: "",
-                            })
-                          }}
-                        >
-                          <SelectTrigger className="h-11 w-full rounded-lg"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {modelAssetOptions.map((option) => (
-                              <SelectItem key={option.value} value={option.value}>
-                                {option.label} · {option.examples}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                      {/* registry 0300: 모델 파일을 올리는 길을 먼저 고른다 — 고른 길의 칸만 그린다(숨김이 아니라 그리지 않음) */}
+                      <Field label="모델 파일 올리는 방법" required>
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2" role="group" aria-label="모델 파일 올리는 방법">
+                          {(["zip", "files"] as const).map((path) => (
+                            <button
+                              key={path}
+                              type="button"
+                              aria-pressed={modelPath === path}
+                              data-model-path={path}
+                              onClick={() => chooseModelPath(path)}
+                              className={cn(
+                                "flex min-w-0 flex-col gap-1 rounded-xl border px-4 py-3 text-left transition-colors",
+                                modelPath === path
+                                  ? "border-primary/60 bg-primary/10 ring-2 ring-primary/15"
+                                  : "border-border bg-card hover:border-primary/40 hover:bg-primary/5",
+                              )}
+                            >
+                              <span className="flex items-center gap-2 text-sm font-semibold">
+                                {modelPath === path ? <CheckCircle2 className="size-4 shrink-0 text-primary" /> : <Boxes className="size-4 shrink-0 text-muted-foreground" />}
+                                {PATH_TEXT[path]}
+                              </span>
+                              <span className="text-xs text-muted-foreground">{path === "zip" ? PATH_TEXT.zipHelp : PATH_TEXT.filesHelp}</span>
+                            </button>
+                          ))}
+                        </div>
+                        {pathNote && <p className="text-xs text-foreground [overflow-wrap:anywhere]" role="status" data-testid="model-path-note">{pathNote}</p>}
+                      </Field>
+                      {modelPath === "files" && (
+                        <Field label="모델 자산 유형" required>
+                          <Select
+                            value={modelInput.assetType}
+                            onValueChange={(value) => {
+                              setModelFile(null)
+                              setModelInput({
+                                ...modelInput,
+                                assetType: value as ModelAssetType,
+                                artifactReference: "",
+                                dependencyReference: "",
+                              })
+                            }}
+                          >
+                            <SelectTrigger className="h-11 w-full rounded-lg"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {modelAssetOptions.filter((option) => option.value !== ZIP_ASSET_TYPE).map((option) => (
+                                <SelectItem key={option.value} value={option.value}>
+                                  {option.label} · {option.examples}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <div className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3">
+                            <p className="text-sm font-medium text-foreground">{selectedModelAsset.examples}</p>
+                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{selectedModelAsset.description}</p>
+                          </div>
+                        </Field>
+                      )}
+                      {modelPath === "zip" && (
                         <div className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3">
-                          <p className="text-sm font-medium text-foreground">{selectedModelAsset.examples}</p>
+                          <p className="text-sm font-medium text-foreground">{selectedModelAsset.label} · {selectedModelAsset.examples}</p>
                           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{selectedModelAsset.description}</p>
                         </div>
-                      </Field>
+                      )}
                       <div className="grid gap-5 md:grid-cols-2">
                         <Field label="적용 Task" required>
                           <Select value={modelInput.task} onValueChange={(value) => setModelInput({ ...modelInput, task: value as string })}>
                             <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="Task 선택" /></SelectTrigger>
                             <SelectContent>{taskTypes.map((task) => <SelectItem key={task} value={task}>{task}</SelectItem>)}</SelectContent>
-                          </Select>
-                        </Field>
-                        <Field label="공개 범위" required>
-                          <Select value={modelInput.license} onValueChange={(value) => setModelInput({ ...modelInput, license: value as string })}>
-                            <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue /></SelectTrigger>
-                            <SelectContent>{visibilityOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
                           </Select>
                         </Field>
                       </div>
@@ -1620,13 +1739,14 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                         <KeywordField value={modelInput.keywords} suggestions={knownKeywords} onChange={(keywords) => setModelInput({ ...modelInput, keywords })} onRegister={registerKeyword} />
                         <p className="text-xs text-muted-foreground">입력하거나 기존 키워드를 눌러 모델에 추가하세요.</p>
                       </Field>
-                      {selectedModelAsset.source === "file" ? (
+                      {modelPath === null ? null : selectedModelAsset.source === "file" ? (
                         <Field label={`${selectedModelAsset.label} 파일`} required>
                           <AssetFileField
                             key={selectedModelAsset.value}
                             accept={selectedModelAsset.accept || ""}
                             file={modelFile}
-                            onChange={setModelFile}
+                            onChange={(file) => { setModelFile(file); setPathNote(null) }}
+                            state={modelFileStatus}
                           />
                           <p className="text-xs text-muted-foreground">
                             지원 형식: {selectedModelAsset.accept?.split(",").join(", ")}
@@ -1642,7 +1762,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                           />
                         </Field>
                       )}
-                      {selectedModelAsset.dependencyLabel && (
+                      {modelPath !== null && selectedModelAsset.dependencyLabel && (
                         <Field label={selectedModelAsset.dependencyLabel} required>
                           <Input
                             value={modelInput.dependencyReference}
@@ -1653,6 +1773,8 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                         </Field>
                       )}
                     </section>
+
+                    <PairVisibilityField value={modelInput.license} onChange={setPairLicense} />
 
                     <div className="flex items-center justify-between border-t border-border pt-6">
                       <Button variant="outline" onClick={() => { setStep2Asset("dataset"); window.scrollTo({ top: 0, behavior: "smooth" }) }}><ArrowLeft data-icon="inline-start" />Dataset 정보</Button>

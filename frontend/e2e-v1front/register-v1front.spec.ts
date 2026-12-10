@@ -106,7 +106,8 @@ async function fillThroughScreen(page: Page, opts: { title: string; asPackage: b
 
   // 2단계 — Model 정보
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(opts.title)
-  if (opts.asPackage) await pick(page, /학습된 모델 파일 \(ML\)/, /^모델 패키지 ·/)
+  // 0300: 모델 파일 올리는 방법을 먼저 고른다 — 묶음은 「묶음(zip) 하나로」(= 모델 패키지), 모델 파일 하나는 「파일 하나씩」
+  await page.getByRole("button", { name: opts.asPackage ? /^묶음\(zip\) 하나로/ : /^파일 하나씩/ }).click()
   await pickTaskIfEmpty(page)
   await page.getByPlaceholder("모델의 목적과 활용 방식을 설명해 주세요").fill("0267 시험 — 합성 시험 모델")
   await keyword(page, "시험")
