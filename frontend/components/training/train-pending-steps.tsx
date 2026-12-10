@@ -7,7 +7,7 @@ import { DataPreprocessingStep } from "@/components/training/data-preprocessing-
 import { SemanticMappingStep } from "@/components/training/semantic-mapping-step"
 import { UploadStep } from "@/components/training/upload-step"
 import { ValidationStep } from "@/components/training/validation-step"
-import { TRAINING_MAPPING_ROWS } from "@/lib/training-data"
+import { fileColumnOptions, sourceColumnsCard } from "@/lib/training/mapping-view"
 
 // 9월 학습 넣기의 2 ~ 5 단계(데이터 업로드 · Semantic Mapping · 데이터 검증 · 자동 전처리)를 되살린 자리.
 // 학습용 데이터를 올리고 · 짝 짓고 · 검증하고 · 전처리하는 일은 AI-ready data 서비스(서버1)가 맡는다. 그 서비스는 아직 붙지 않았다.
@@ -73,7 +73,7 @@ export function PendingMappingStep({ onPrev, onNext }: Nav) {
       onPrev={onPrev}
       onNext={onNext}
     >
-      <SemanticMappingStep mappingRows={TRAINING_MAPPING_ROWS} onMappingRowsChange={NOOP} onBack={NOOP} onNext={NOOP} />
+      <SemanticMappingStep mappingRows={[]} columns={fileColumnOptions(null)} onMappingRowsChange={NOOP} onBack={NOOP} onNext={NOOP} />
     </PendingFrame>
   )
 }
@@ -86,7 +86,7 @@ export function PendingValidationStep({ onPrev, onNext }: Nav) {
       onPrev={onPrev}
       onNext={onNext}
     >
-      <ValidationStep mappingRows={TRAINING_MAPPING_ROWS} onReupload={NOOP} onNext={NOOP} />
+      <ValidationStep onReupload={NOOP} onNext={NOOP} />
     </PendingFrame>
   )
 }
@@ -99,7 +99,7 @@ export function PendingPreprocessStep({ onPrev, onNext }: Nav) {
       onPrev={onPrev}
       onNext={onNext}
     >
-      <DataPreprocessingStep mappingRows={TRAINING_MAPPING_ROWS} sourceRowCount={null} preview={null} onBack={NOOP} onReupload={NOOP} onNext={NOOP} />
+      <DataPreprocessingStep sourceColumns={sourceColumnsCard(null)} sourceRowCount={null} preview={null} onBack={NOOP} onReupload={NOOP} onNext={NOOP} />
     </PendingFrame>
   )
 }

@@ -4,16 +4,14 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  CircleCheck,
+  CircleDashed,
   Columns3,
   Database,
   Download,
   Filter,
-  LoaderCircle,
   Rows3,
   Sparkles,
 } from "lucide-react"
-import { useEffect, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -27,17 +25,29 @@ import {
   previewFooter,
   rowCountCard,
 } from "@/lib/training/preprocess-view"
-import { type TrainingMappingRow } from "@/lib/training-data"
+import {
+  NOT_YET,
+  notYetCard,
+  PREPROCESS_BADGE,
+  PREPROCESS_SUBTEXT,
+  PROGRESS_NOTE,
+  PROGRESS_TITLE,
+  type SummaryCardValue,
+} from "@/lib/training/mapping-view"
 
+// 카드 0301: 이 길은 실제로 전처리하지 않는다. 가짜 진행률(타이머) · 「전처리 완료」 · 영어 Mock 줄을 걷고,
+// 진행 판은 결과 판 위에 함께 두되 진행률 · 단계 · 셈은 「아직 없음」 이다(진행 판을 빼는 것은 사람 결정이라 두었다).
+// 원본 컬럼 · 원본 행 수 · 미리보기는 올린 파일에서 읽은 값이다.
 export function DataPreprocessingStep({
-  mappingRows,
+  sourceColumns,
   sourceRowCount,
   preview,
   onBack,
   onReupload,
   onNext,
 }: {
-  mappingRows: TrainingMappingRow[]
+  /** 「원본 컬럼」 칸 — 올린 파일 머리줄의 열 수(lib/training/mapping-view.ts sourceColumnsCard) */
+  sourceColumns: SummaryCardValue
   /** 올린 파일에서 읽지 못했으면 null(거짓 숫자 대신 「모름」을 보인다) */
   sourceRowCount: number | null
   /** 올린 파일의 머리줄 + 앞 행(읽은 그대로). 파일이 없으면 null */
@@ -46,32 +56,15 @@ export function DataPreprocessingStep({
   onReupload: () => void
   onNext: () => void
 }) {
-  const [progress, setProgress] = useState(0)
-  const includedRows = mappingRows.filter((row) => row.status !== "excluded")
-  const excludedRows = mappingRows.filter((row) => row.status === "excluded")
-  const reviewRows = mappingRows.filter((row) => row.status === "review")
   // 행 수는 올린 파일에서 읽은 원본 값만 보인다(전처리 뒤 행 수는 지어내지 않는다 — 카드 0293)
   const rowCard = rowCountCard(sourceRowCount, preview)
-  const isComplete = progress >= 100
+  const afterCard = notYetCard()
   const processSteps = [
     "검증 결과 및 권장 조치 불러오기",
     "제외 컬럼 제거",
     "결측치 및 라벨 데이터 변환",
     "학습 데이터셋 생성",
   ]
-  const activeStep = Math.min(Math.floor(progress / 25), processSteps.length - 1)
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setProgress((current) => {
-        const next = Math.min(current + 5, 100)
-        if (next === 100) window.clearInterval(timer)
-        return next
-      })
-    }, 120)
-
-    return () => window.clearInterval(timer)
-  }, [])
 
   return (
     <Card className="overflow-hidden py-0">
@@ -91,98 +84,79 @@ export function DataPreprocessingStep({
             </div>
           </div>
           <div className="flex flex-col items-start gap-1.5 sm:items-end">
-            <Badge
-              className={
-                isComplete
-                  ? "gap-1.5 rounded-full border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-700"
-                  : "gap-1.5 rounded-full border-blue-200 bg-blue-50 px-3 py-1 text-blue-700"
-              }
-            >
-              {isComplete ? <CircleCheck className="size-3.5" /> : <LoaderCircle className="size-3.5 animate-spin" />}
-              {isComplete ? "전처리 완료" : "전처리 진행 중"}
+            <Badge variant="secondary" className="gap-1.5 rounded-full px-3 py-1" data-testid="preprocess-state-badge">
+              <CircleDashed className="size-3.5" />
+              {PREPROCESS_BADGE}
             </Badge>
-            <span className="text-xs text-muted-foreground">
-              {isComplete ? "Mock preprocessing result" : `${progress}% 처리됨`}
+            <span className="text-xs text-muted-foreground" data-testid="preprocess-state-note">
+              {PREPROCESS_SUBTEXT}
             </span>
           </div>
         </div>
 
-        {!isComplete ? (
-          <div className="px-5 py-5">
-            <section className="mx-auto flex max-w-3xl flex-col gap-6 rounded-xl border border-border bg-muted/10 px-6 py-8">
-              <div className="flex items-center gap-4">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <Sparkles className="size-6 animate-pulse" />
-                </span>
-                <div>
-                  <h3 className="text-lg font-semibold">학습 데이터를 전처리하고 있습니다</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    화면을 닫지 말고 잠시 기다려 주세요.
-                  </p>
-                </div>
-              </div>
-
+        <div className="px-5 pt-5" data-testid="preprocess-progress-panel">
+          <section className="mx-auto flex max-w-3xl flex-col gap-6 rounded-xl border border-border bg-muted/10 px-6 py-8">
+            <div className="flex items-center gap-4">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Sparkles className="size-6" />
+              </span>
               <div>
-                <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-medium">{processSteps[activeStep]}</span>
-                  <span className="font-mono font-semibold tabular-nums">{progress}%</span>
-                </div>
-                <Progress value={progress} />
+                <h3 className="text-lg font-semibold">{PROGRESS_TITLE}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {PREPROCESS_SUBTEXT}
+                </p>
               </div>
+            </div>
 
-              <ol className="grid gap-3 sm:grid-cols-2">
-                {processSteps.map((step, index) => {
-                  const done = index < activeStep
-                  const active = index === activeStep
-                  return (
-                    <li key={step} className="flex items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm">
-                      {done ? (
-                        <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white">
-                          <Check className="size-3.5" />
-                        </span>
-                      ) : active ? (
-                        <LoaderCircle className="size-5 animate-spin text-primary" />
-                      ) : (
-                        <span className="size-5 rounded-full border border-border bg-muted" />
-                      )}
-                      <span className={active ? "font-medium text-foreground" : "text-muted-foreground"}>{step}</span>
-                    </li>
-                  )
-                })}
-              </ol>
-
-              <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-                <Badge variant="secondary">대상 컬럼 {includedRows.length}개</Badge>
-                <Badge variant="secondary">제외 컬럼 {excludedRows.length}개</Badge>
-                <Badge variant="secondary">권장 조치 {reviewRows.length}개</Badge>
+            <div>
+              <div className="mb-2 flex items-center justify-between text-sm">
+                <span className="font-medium">진행률</span>
+                <span className="text-muted-foreground">{PROGRESS_NOTE}</span>
               </div>
-            </section>
-          </div>
-        ) : (
+              <Progress value={0} aria-label={PROGRESS_NOTE} />
+            </div>
+
+            <ol className="grid gap-3 sm:grid-cols-2">
+              {processSteps.map((step) => (
+                <li key={step} className="flex items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm">
+                  <span className="size-5 rounded-full border border-border bg-muted" />
+                  <span className="text-muted-foreground">{step}</span>
+                </li>
+              ))}
+            </ol>
+
+            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+              <Badge variant="secondary">대상 컬럼 {NOT_YET}</Badge>
+              <Badge variant="secondary">제외 컬럼 {NOT_YET}</Badge>
+              <Badge variant="secondary">권장 조치 {NOT_YET}</Badge>
+            </div>
+          </section>
+        </div>
+
         <div className="flex flex-col gap-6 px-5 py-5">
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="전처리 결과 요약">
             <SummaryCard
               icon={<Database className="size-5" />}
               title="원본 컬럼"
-              value={String(mappingRows.length)}
-              suffix="개"
-              description="Semantic Mapping 대상 컬럼"
+              value={sourceColumns.value}
+              suffix={sourceColumns.suffix}
+              description={sourceColumns.description}
               iconClassName="bg-blue-50 text-blue-600"
             />
             <SummaryCard
               icon={<Columns3 className="size-5" />}
               title="전처리 후 컬럼"
-              value={String(includedRows.length)}
-              suffix="개"
-              description="학습 데이터에 포함된 컬럼"
+              value={afterCard.value}
+              suffix={afterCard.suffix}
+              description={afterCard.description}
               iconClassName="bg-emerald-50 text-emerald-600"
             />
             <SummaryCard
               icon={<Filter className="size-5" />}
               title="제외된 컬럼"
-              value={String(excludedRows.length)}
-              suffix="개"
-              description={excludedRows.map((row) => row.column).join(", ") || "없음"}
+              value={afterCard.value}
+              suffix={afterCard.suffix}
+              description={afterCard.description}
               iconClassName="bg-orange-50 text-orange-600"
             />
             <SummaryCard
@@ -246,27 +220,22 @@ export function DataPreprocessingStep({
             </div>
           </section>
         </div>
-        )}
 
         <div className="flex flex-col gap-3 border-t border-border px-5 py-5 lg:flex-row lg:items-center lg:justify-between">
-          {isComplete ? (
-            // 이 길은 실제로 전처리하지 않아 내려줄 학습 데이터가 없다(견본 줄을 내려주지 않는다 — 카드 0293)
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" disabled>
-                <Download className="size-4" />
-                데이터 다운로드
-              </Button>
-              <span className="text-xs text-muted-foreground">{DOWNLOAD_LATER_NOTE}</span>
-            </div>
-          ) : (
-            <span aria-hidden />
-          )}
+          {/* 이 길은 실제로 전처리하지 않아 내려줄 학습 데이터가 없다(견본 줄을 내려주지 않는다 — 카드 0293) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" disabled>
+              <Download className="size-4" />
+              데이터 다운로드
+            </Button>
+            <span className="text-xs text-muted-foreground">{DOWNLOAD_LATER_NOTE}</span>
+          </div>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button type="button" variant="outline" onClick={onBack}>
               <ArrowLeft className="size-4" />
               이전: 데이터 검증
             </Button>
-            <Button type="button" onClick={onNext} disabled={!isComplete} className="sm:min-w-56">
+            <Button type="button" onClick={onNext} className="sm:min-w-56">
               다음: AI Training 실행
               <ArrowRight className="size-4" />
             </Button>

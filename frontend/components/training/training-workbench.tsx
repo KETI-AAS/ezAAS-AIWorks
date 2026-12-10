@@ -15,10 +15,13 @@ import {
 } from "@/components/training/training-run-step"
 import { UploadStep, type UploadedFile } from "@/components/training/upload-step"
 import { ValidationStep } from "@/components/training/validation-step"
+import { TRAINING_LOG_LINES } from "@/lib/training-data"
 import {
-  TRAINING_LOG_LINES,
-  TRAINING_MAPPING_ROWS,
-} from "@/lib/training-data"
+  fileColumnOptions,
+  mappingRowsFromInputs,
+  sourceColumnsCard,
+  type TrainingMappingRow,
+} from "@/lib/training/mapping-view"
 import type { AIReadyDataset } from "@/lib/api/dataset-orchestration"
 import {
   type LiveMappingRow,
@@ -73,9 +76,8 @@ export function TrainingWorkbench({
   )
   const [trainJobId, setTrainJobId] = useState<number | null>(null)
   const [file, setFile] = useState<UploadedFile | null>(null)
-  const [mappingRows, setMappingRows] = useState(() =>
-    TRAINING_MAPPING_ROWS.map((row) => ({ ...row })),
-  )
+  // 3단계에서 사람이 고른 열(입력 줄 열쇠 → 올린 파일 열 순번). 파일 · 모델이 바뀌거나 처음부터 하면 비운다(카드 0301)
+  const [picks, setPicks] = useState<Record<string, number>>({})
 
   // 실제 연결 모드 상태
   const [session, setSession] = useState<LiveSession | null>(null)
@@ -113,6 +115,17 @@ export function TrainingWorkbench({
   }, [])
   // 실제 연결은 정형·시계열 등 컬럼 데이터 모델에 적용 (이미지 모델은 기존 화면 흐름)
   const live = LIVE && (!selectedModel || supportsTabularMapping(selectedModel))
+  // 견본 길 3단계: 줄은 고른 모델의 입력 정의(AAS), 고르기 목록은 올린 파일 머리줄(카드 0301 — 견본 짝짓기 없음)
+  const mappingRows: TrainingMappingRow[] = mappingRowsFromInputs(selectedModel?.inputs).map((row) => ({
+    ...row,
+    columnIndex: picks[row.key] ?? null,
+  }))
+  const setMappingRows = (rows: TrainingMappingRow[]) =>
+    setPicks(Object.fromEntries(rows.flatMap((row) => (row.columnIndex === null ? [] : [[row.key, row.columnIndex]]))))
+  const changeFile = (next: UploadedFile | null) => {
+    setFile(next)
+    setPicks({})
+  }
 
   const goToStep = (step: number) => {
     // Only allow navigating to steps that are unlocked by prior selections.
@@ -178,7 +191,7 @@ export function TrainingWorkbench({
     setCurrentStep(1)
     setSelectedModelId(null)
     setFile(null)
-    setMappingRows(TRAINING_MAPPING_ROWS.map((row) => ({ ...row })))
+    setPicks({})
     setConfig(DEFAULT_CONFIG)
     setStatus("idle")
     setProgress(0)
@@ -214,6 +227,7 @@ export function TrainingWorkbench({
             if (id !== selectedModelId) {
               resetLive()
               setFile(null)
+              setPicks({})
               setTrainJobId(null)
             }
             setSelectedModelId(id)
@@ -233,6 +247,7 @@ export function TrainingWorkbench({
               // 모델이 바뀌면 요구조건이 달라지므로 데이터 분석을 다시 한다
               resetLive()
               setFile(null)
+              setPicks({})
             }
             setSelectedModelId(id)
           }}
@@ -317,7 +332,7 @@ export function TrainingWorkbench({
       {!live && currentStep === 2 && (
         <UploadStep
           file={file}
-          onFileChange={setFile}
+          onFileChange={changeFile}
           onBack={() => setCurrentStep(1)}
           onNext={() => goToStep(3)}
         />
@@ -326,6 +341,7 @@ export function TrainingWorkbench({
       {!live && currentStep === 3 && (
         <SemanticMappingStep
           mappingRows={mappingRows}
+          columns={fileColumnOptions(file)}
           onMappingRowsChange={setMappingRows}
           onBack={() => setCurrentStep(2)}
           onNext={() => setCurrentStep(4)}
@@ -334,7 +350,6 @@ export function TrainingWorkbench({
 
       {!live && currentStep === 4 && (
         <ValidationStep
-          mappingRows={mappingRows}
           onReupload={() => setCurrentStep(2)}
           onNext={() => setCurrentStep(5)}
         />
@@ -342,7 +357,7 @@ export function TrainingWorkbench({
 
       {!live && currentStep === 5 && (
         <DataPreprocessingStep
-          mappingRows={mappingRows}
+          sourceColumns={sourceColumnsCard(file)}
           sourceRowCount={file ? file.rowCount : null}
           preview={file ? (file.preview ?? null) : null}
           onBack={() => setCurrentStep(4)}

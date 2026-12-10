@@ -3,97 +3,8 @@
 
 import type { Model, TaskType } from "@/lib/registry-data"
 
-export type TrainingMappingStatus = "auto" | "review" | "excluded"
-
-export interface TrainingMappingRow {
-  semanticId: string
-  meaning: string
-  column: string
-  type: string
-  confidence: number
-  status: TrainingMappingStatus
-}
-
-export const TRAINING_MAPPING_ROWS: TrainingMappingRow[] = [
-  {
-    semanticId: "IDTA:Property:temperature",
-    meaning: "온도 (°C)",
-    column: "TEMP_01",
-    type: "float",
-    confidence: 0.96,
-    status: "auto",
-  },
-  {
-    semanticId: "IDTA:Property:vibration.velocity",
-    meaning: "진동 속도 (mm/s)",
-    column: "VIB_VEL",
-    type: "float",
-    confidence: 0.94,
-    status: "auto",
-  },
-  {
-    semanticId: "IDTA:Property:spindle.rpm",
-    meaning: "스핀들 회전수 (RPM)",
-    column: "RPM_ACT",
-    type: "int",
-    confidence: 0.31,
-    status: "excluded",
-  },
-  {
-    semanticId: "IDTA:Property:motor.current",
-    meaning: "모터 전류 (A)",
-    column: "MOTOR_A",
-    type: "float",
-    confidence: 0.62,
-    status: "review",
-  },
-  {
-    semanticId: "IDTA:Property:air.pressure",
-    meaning: "에어 압력 (bar)",
-    column: "AIR_PRESS",
-    type: "float",
-    confidence: 0.58,
-    status: "review",
-  },
-  {
-    semanticId: "IDTA:Property:label.class",
-    meaning: "라벨 / 타겟 클래스",
-    column: "DEFECT_LABEL",
-    type: "string",
-    confidence: 0.99,
-    status: "auto",
-  },
-  {
-    semanticId: "IDTA:Property:timestamp",
-    meaning: "측정 시간",
-    column: "TIMESTAMP",
-    type: "datetime",
-    confidence: 0.4,
-    status: "excluded",
-  },
-]
-
-// Mock LLM validation response. Replace this with the API response later.
-export const TRAINING_VALIDATION_RESULTS = [
-  {
-    title: "결측치 비율 높음",
-    description: "결측치가 많아 학습 성능이 저하될 수 있습니다.",
-    recommendation: "중앙값으로 결측치 대체",
-    detail: "극단값의 영향을 적게 받는 중앙값으로 빈 데이터를 대체합니다.",
-  },
-  {
-    title: "라벨 인코딩 필요",
-    description: "문자열 값을 숫자형 라벨로 변환해야 합니다.",
-    recommendation: "Label Encoding 적용",
-    detail: "문자열 라벨을 모델이 학습할 수 있는 숫자형 클래스 ID로 변환합니다.",
-  },
-  {
-    title: "클래스 불균형",
-    description: "소수 클래스가 충분히 학습되지 않을 수 있습니다.",
-    recommendation: "Class Weight 적용",
-    detail: "소수 클래스가 학습에 충분히 반영되도록 클래스별 가중치를 적용합니다.",
-  },
-] as const
+// 3단계 줄의 형 · 값 고르기는 lib/training/mapping-view.ts(카드 0301 — 견본 짝짓기 · 꾸민 검토 경고 상수를 지움)
+export type { TrainingMappingRow } from "@/lib/training/mapping-view"
 
 export const TRAINING_MAPPING_PIPELINE = [
   "스키마 로드",
@@ -101,17 +12,6 @@ export const TRAINING_MAPPING_PIPELINE = [
   "전처리 생성",
   "검토 및 검증",
 ] as const
-
-// 3단계 Semantic Mapping 의 견본 열 이름(올린 파일의 열이 아니다 — 미리보기 견본 줄은 카드 0293 에서 지움).
-export const UPLOAD_PREVIEW_COLUMNS = [
-  "TIMESTAMP",
-  "AIR_PRESS",
-  "TEMP_01",
-  "VIB_VEL",
-  "RPM_ACT",
-  "MOTOR_A",
-  "DEFECT_LABEL",
-]
 
 export interface ValidationItem {
   label: string

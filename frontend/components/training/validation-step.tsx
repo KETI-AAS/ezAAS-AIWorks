@@ -1,39 +1,21 @@
 "use client"
 
-import { ArrowRight, Check, ChevronDown, Database, Scale, Tags, Upload } from "lucide-react"
-import { useState } from "react"
+import { ArrowRight, Check, ChevronDown, Upload } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  TRAINING_VALIDATION_RESULTS,
-  type TrainingMappingRow,
-} from "@/lib/training-data"
-import { cn } from "@/lib/utils"
+import { NO_REVIEW_RESULT, NOT_YET } from "@/lib/training/mapping-view"
 
-type ReviewDecision = "apply" | "ignore"
-
+// 카드 0301: 결측 · 라벨 · 불균형 검사와 권장 조치는 AI-ready data 서비스가 낸다. 이 길은 검사하지 않으므로
+// 검토 항목 · 정상 · 제외 열과 그 셈은 「아직 없음」 이다(꾸민 경고 상수 TRAINING_VALIDATION_RESULTS 는 지움). 화면 요소는 둔다.
 export function ValidationStep({
-  mappingRows,
   onReupload,
   onNext,
 }: {
-  mappingRows: TrainingMappingRow[]
   onReupload: () => void
   onNext: () => void
 }) {
-  const [decisions, setDecisions] = useState<Record<string, ReviewDecision>>({})
-  const [openDetails, setOpenDetails] = useState<Record<string, boolean>>({})
-
-  const reviewRows = mappingRows.filter((row) => row.status === "review")
-  const normalColumns = mappingRows
-    .filter((row) => row.status === "auto")
-    .map((row) => row.column)
-  const excludedColumns = mappingRows
-    .filter((row) => row.status === "excluded")
-    .map((row) => row.column)
-
   return (
     <Card className="overflow-hidden py-0">
       <CardContent className="p-0">
@@ -50,7 +32,7 @@ export function ValidationStep({
             </div>
           </div>
           <Badge variant="outline" className="self-start rounded-full border-orange-200 bg-orange-50 px-3 py-1 text-orange-600">
-            검토 필요 {reviewRows.length}
+            검토 필요 {NOT_YET}
           </Badge>
         </div>
 
@@ -62,97 +44,9 @@ export function ValidationStep({
               <span>적용 여부</span>
             </div>
 
-            {reviewRows.length === 0 ? (
-              <div className="px-5 py-10 text-center text-sm text-muted-foreground">
-                검토가 필요한 매핑 항목이 없습니다.
-              </div>
-            ) : (
-              reviewRows.map((row, index) => {
-                const isOpen = openDetails[row.semanticId] ?? false
-                const decision = decisions[row.semanticId] ?? "apply"
-                const validationResult =
-                  TRAINING_VALIDATION_RESULTS[index % TRAINING_VALIDATION_RESULTS.length]
-                const ReviewIcon = [Tags, Scale, Database][index % 3]
-                const iconStyle = [
-                  "bg-violet-50 text-violet-600",
-                  "bg-blue-50 text-blue-600",
-                  "bg-orange-50 text-orange-600",
-                ][index % 3]
-
-                return (
-                  <article key={row.semanticId} className="border-b border-border last:border-b-0">
-                    <div className="grid gap-5 px-5 py-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_220px] lg:items-center">
-                      <div className="flex min-w-0 items-start gap-4">
-                        <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", iconStyle)}>
-                          <ReviewIcon className="size-5" strokeWidth={1.9} />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-md bg-muted px-2 py-1 font-mono text-xs text-foreground">
-                              {row.column}
-                            </span>
-                            <h3 className="text-[15px] font-semibold leading-none">{validationResult.title}</h3>
-                            <Badge
-                              variant="outline"
-                              className="rounded-full border-orange-200 bg-orange-50 px-2 text-[11px] font-normal text-orange-600"
-                            >
-                              경고
-                            </Badge>
-                          </div>
-                          <p className="mt-2 text-sm leading-5 text-muted-foreground">
-                            {validationResult.description}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col gap-3">
-                        <p className="text-[15px] font-semibold leading-none">
-                          {validationResult.recommendation}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setOpenDetails((current) => ({ ...current, [row.semanticId]: !isOpen }))}
-                          className="flex w-fit items-center gap-1 text-sm font-medium text-primary"
-                        >
-                          상세 설명
-                          <ChevronDown className={cn("size-4 transition-transform", isOpen && "rotate-180")} />
-                        </button>
-                      </div>
-
-                      <fieldset className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-                        <legend className="sr-only">{row.column} 적용 여부</legend>
-                        {(["apply", "ignore"] as const).map((value) => (
-                          <label
-                            key={value}
-                            className={cn(
-                              "flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition-colors",
-                              decision === value
-                                ? "border-primary/40 bg-primary/5 text-foreground"
-                                : "border-border bg-background text-muted-foreground hover:bg-muted/40",
-                            )}
-                          >
-                            <input
-                              type="radio"
-                              name={`decision-${row.semanticId}`}
-                              checked={decision === value}
-                              onChange={() => setDecisions((current) => ({ ...current, [row.semanticId]: value }))}
-                              className="size-4 accent-primary"
-                            />
-                            {value === "apply" ? "권장 조치 적용" : "무시"}
-                          </label>
-                        ))}
-                      </fieldset>
-                    </div>
-
-                    {isOpen && (
-                      <div className="border-t border-border bg-muted/20 px-5 py-3 text-sm leading-6 text-muted-foreground lg:pl-[80px]">
-                        {validationResult.detail}
-                      </div>
-                    )}
-                  </article>
-                )
-              })
-            )}
+            <div className="px-5 py-10 text-center text-sm text-muted-foreground" data-testid="validation-no-result">
+              {NO_REVIEW_RESULT}
+            </div>
           </div>
 
           <details className="group mt-4 rounded-xl border border-border">
@@ -162,19 +56,14 @@ export function ValidationStep({
                   <Check className="size-3.5" />
                 </span>
                 <span>
-                  <span className="font-semibold">정상 컬럼 ({normalColumns.length})</span>
+                  <span className="font-semibold">정상 컬럼 ({NOT_YET})</span>
                   <span className="ml-2 text-sm text-muted-foreground">자동 매핑이 완료된 컬럼</span>
                 </span>
               </span>
               <ChevronDown className="size-5 text-muted-foreground transition-transform group-open:rotate-180" />
             </summary>
-            <div className="flex flex-wrap gap-2 border-t border-border px-5 py-4">
-              {normalColumns.map((column) => (
-                <span key={column} className="flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-                  <Check className="size-3.5" />
-                  {column}
-                </span>
-              ))}
+            <div className="flex flex-wrap gap-2 border-t border-border px-5 py-4 text-xs text-muted-foreground">
+              {NOT_YET}
             </div>
           </details>
 
@@ -185,18 +74,14 @@ export function ValidationStep({
                   −
                 </span>
                 <span>
-                  <span className="font-semibold">제외 컬럼 ({excludedColumns.length})</span>
+                  <span className="font-semibold">제외 컬럼 ({NOT_YET})</span>
                   <span className="ml-2 text-sm text-muted-foreground">학습 데이터에서 사용하지 않는 컬럼</span>
                 </span>
               </span>
               <ChevronDown className="size-5 text-muted-foreground transition-transform group-open:rotate-180" />
             </summary>
-            <div className="flex flex-wrap gap-2 border-t border-border px-5 py-4">
-              {excludedColumns.map((column) => (
-                <span key={column} className="rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-                  {column}
-                </span>
-              ))}
+            <div className="flex flex-wrap gap-2 border-t border-border px-5 py-4 text-xs text-muted-foreground">
+              {NOT_YET}
             </div>
           </details>
         </div>

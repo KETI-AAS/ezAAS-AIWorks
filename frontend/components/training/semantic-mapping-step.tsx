@@ -11,68 +11,45 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import {
-  TRAINING_MAPPING_ROWS,
-  UPLOAD_PREVIEW_COLUMNS,
+  NO_MODEL_INPUTS,
+  NOT_YET,
+  PICKED_WORD,
+  rowStatusWord,
+  type FileColumns,
   type TrainingMappingRow,
-  type TrainingMappingStatus,
-} from "@/lib/training-data"
-import { cn } from "@/lib/utils"
+} from "@/lib/training/mapping-view"
 
-const MAPPING_COLUMNS = Array.from(
-  new Set([
-    ...UPLOAD_PREVIEW_COLUMNS,
-    ...TRAINING_MAPPING_ROWS.map((row) => row.column),
-  ]),
-)
-
-function confidenceColor(value: number): string {
-  if (value >= 0.8) return "bg-emerald-500"
-  if (value >= 0.5) return "bg-amber-500"
-  return "bg-red-500"
-}
-
-function StatusBadge({ status }: { status: TrainingMappingStatus }) {
-  if (status === "auto") {
+// 카드 0301: 줄은 고른 모델의 입력 정의(AAS) · 고르기 목록은 올린 파일 머리줄 · 상태는 사람이 고른 것뿐.
+// 이 길은 자동 짝짓기를 하지 않으므로 타입 · 신뢰도 · 자동 매핑 · 검토 · 제외 셈은 「아직 없음」 이다.
+function StatusBadge({ row }: { row: TrainingMappingRow }) {
+  const word = rowStatusWord(row)
+  if (word === PICKED_WORD) {
     return (
-      <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400">
-        자동 매핑
+      <Badge className="border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-400">
+        {word}
       </Badge>
     )
   }
-  if (status === "review") {
-    return (
-      <Badge className="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-500">
-        검토 필요
-      </Badge>
-    )
-  }
-  return <Badge variant="secondary">제외</Badge>
+  return <Badge variant="secondary">{word}</Badge>
 }
 
 export function SemanticMappingStep({
   mappingRows,
+  columns,
   onMappingRowsChange,
   onBack,
   onNext,
 }: {
   mappingRows: TrainingMappingRow[]
+  /** 올린 파일 머리줄(고르기 목록). 못 읽었으면 까닭 */
+  columns: FileColumns
   onMappingRowsChange: (rows: TrainingMappingRow[]) => void
   onBack: () => void
   onNext: () => void
 }) {
-  const autoCount = mappingRows.filter((row) => row.status === "auto").length
-  const reviewCount = mappingRows.filter((row) => row.status === "review").length
-  const excludedCount = mappingRows.filter((row) => row.status === "excluded").length
-
-  const updateMapping = (
-    semanticId: string,
-    updates: Partial<(typeof mappingRows)[number]>,
-  ) => {
-    onMappingRowsChange(
-      mappingRows.map((row) =>
-        row.semanticId === semanticId ? { ...row, ...updates } : row,
-      ),
-    )
+  const pickColumn = (key: string, value: string) => {
+    const columnIndex = value === "" ? null : Number(value)
+    onMappingRowsChange(mappingRows.map((row) => (row.key === key ? { ...row, columnIndex } : row)))
   }
 
   return (
@@ -90,21 +67,21 @@ export function SemanticMappingStep({
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2" data-testid="mapping-count-badges">
             <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400">
-              자동 매핑 {autoCount}
+              자동 매핑 {NOT_YET}
             </Badge>
             <Badge className="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-500">
-              검토 필요 {reviewCount}
+              검토 필요 {NOT_YET}
             </Badge>
-            <Badge variant="secondary">제외 {excludedCount}</Badge>
+            <Badge variant="secondary">제외 {NOT_YET}</Badge>
           </div>
         </div>
 
         <div className="grid gap-6 2xl:grid-cols-[1fr_300px]">
           {/* Mapping table */}
           <div className="min-w-0 overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="w-full min-w-[720px] text-sm" data-testid="mapping-table">
               <thead>
                 <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
                   <th className="px-3 py-2.5 font-medium">
@@ -118,59 +95,52 @@ export function SemanticMappingStep({
                 </tr>
               </thead>
               <tbody>
+                {mappingRows.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-6 text-center text-xs text-muted-foreground" data-testid="mapping-no-inputs">
+                      {NO_MODEL_INPUTS}
+                    </td>
+                  </tr>
+                )}
                 {mappingRows.map((row) => (
                   <tr
-                    key={row.semanticId}
+                    key={row.key}
                     className="border-b border-border last:border-0"
                   >
                     <td className="px-3 py-3 font-mono text-xs">
-                      {row.semanticId.replace("IDTA:Property:", "")}
+                      {row.inputName}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
-                      {row.meaning}
+                      {row.meaning ?? NOT_YET}
                     </td>
                     <td className="px-3 py-3">
-                      <select
-                        value={row.column}
-                        aria-label={`${row.meaning} 매핑 컬럼`}
-                        className="h-8 min-w-32 rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-                        onChange={(event) =>
-                          updateMapping(row.semanticId, {
-                            column: event.target.value,
-                            confidence: 0.75,
-                            status: "review",
-                          })
-                        }
-                      >
-                        {MAPPING_COLUMNS.map((column) => (
-                          <option key={column} value={column}>
-                            {column}
-                          </option>
-                        ))}
-                      </select>
+                      {columns.ok ? (
+                        <select
+                          value={row.columnIndex === null ? "" : String(row.columnIndex)}
+                          aria-label={`${row.inputName} 매핑 컬럼`}
+                          className="h-8 min-w-32 rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
+                          onChange={(event) => pickColumn(row.key, event.target.value)}
+                        >
+                          <option value="">{NOT_YET}</option>
+                          {columns.options.map((option) => (
+                            <option key={option.index} value={String(option.index)}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="text-xs text-muted-foreground" data-testid="mapping-columns-reason">{columns.reason}</span>
+                      )}
                     </td>
                     <td className="px-3 py-3 font-mono text-xs text-muted-foreground">
-                      {row.type}
+                      {NOT_YET}
                     </td>
                     <td className="px-3 py-3">
-                      <div className="flex w-24 flex-col gap-1">
-                        <span className="font-mono text-xs tabular-nums">
-                          {row.confidence.toFixed(2)}
-                        </span>
-                        <span className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                          <span
-                            className={cn(
-                              "block h-full rounded-full",
-                              confidenceColor(row.confidence),
-                            )}
-                            style={{ width: `${row.confidence * 100}%` }}
-                          />
-                        </span>
-                      </div>
+                      <span className="text-xs text-muted-foreground">{NOT_YET}</span>
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex min-w-24 items-center">
-                        <StatusBadge status={row.status} />
+                        <StatusBadge row={row} />
                       </div>
                     </td>
                   </tr>
