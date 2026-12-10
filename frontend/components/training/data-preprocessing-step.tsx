@@ -21,6 +21,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import type { CsvPreview } from "@/lib/training/csv-summary"
 import {
+  APPLIED_LATER_NOTE,
   DOWNLOAD_LATER_NOTE,
   PREVIEW_DESCRIPTION,
   previewFooter,
@@ -83,9 +84,9 @@ export function DataPreprocessingStep({
             <div>
               <h2 className="text-xl font-semibold">자동 전처리</h2>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                데이터 검증에서 선택한 조치에 따라 자동 전처리가 완료되었습니다.
+                이 화면은 올린 데이터를 바꾸지 않습니다. 전처리는 학습 데이터로 만들 때 적용됩니다.
                 <br className="hidden sm:block" />
-                처리된 데이터를 확인한 후 AI Training을 진행하세요.
+                올린 데이터를 확인한 후 AI Training을 진행하세요.
               </p>
             </div>
           </div>
@@ -240,7 +241,7 @@ export function DataPreprocessingStep({
               <span data-testid="preprocess-preview-footer">{previewFooter(sourceRowCount, preview)}</span>
               <span className="flex items-center gap-1.5">
                 <Check className="size-3.5 text-emerald-500" />
-                자동 전처리 적용 완료
+                {APPLIED_LATER_NOTE}
               </span>
             </div>
           </section>

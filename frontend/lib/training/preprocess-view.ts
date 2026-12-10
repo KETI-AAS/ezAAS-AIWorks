@@ -8,6 +8,7 @@ import type { CsvPreview } from "@/lib/training/csv-summary"
 export const AFTER_PREPROCESS_NOTE = "전처리 뒤 행 수는 학습 데이터로 만든 뒤에 나옵니다"
 export const UNKNOWN_ROWS_NOTE = "올린 파일에서 행 수를 읽지 못했습니다"
 export const NO_FILE_NOTE = "올린 파일이 없습니다"
+export const APPLIED_LATER_NOTE = "전처리는 학습 데이터로 만들 때 적용됩니다"
 export const DOWNLOAD_LATER_NOTE = "학습 데이터로 만든 뒤 받을 수 있습니다"
 export const PREVIEW_DESCRIPTION =
   "올린 파일의 앞부분입니다. 전처리는 AI-ready data 서비스가 학습 데이터로 만들 때 적용합니다."
