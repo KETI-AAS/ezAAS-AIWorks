@@ -1,17 +1,14 @@
 /**
- * Dataset Orchestration 백엔드 클라이언트 (services/dataset-orchestration).
+ * DatasetEngine 클라이언트 (services/dataset-orchestration). 브라우저에서 불린다.
  *
- * NEXT_PUBLIC_DATASET_ORCHESTRATION_API_URL 이 설정되어 있을 때만 사용한다.
- * 비어 있으면 화면은 기존 데모 데이터로 동작한다 (isOrchestrationLive()).
+ * 브라우저는 같은 출처의 /api/dataset-engine 중계만 부르고, 중계가 서버에서 DATASET_ENGINE_URL 의 /api/v1 로 넘긴다
+ * (app/api/dataset-engine/[...path]/route.ts). 연결 여부는 서버가 정해 화면에 넘긴다(lib/config.ts 의 isDatasetEngineLive).
  *
  * 응답 타입은 화면에서 쓰는 필드만 선언했다. 전체 스키마는 백엔드 /docs 참고.
  */
 
-const BASE = (process.env.NEXT_PUBLIC_DATASET_ORCHESTRATION_API_URL ?? "").replace(/\/+$/, "")
-
-export function isOrchestrationLive(): boolean {
-  return BASE.length > 0
-}
+/** 같은 출처 중계. 뒤에 붙는 경로는 DatasetEngine 의 /api/v1 아래 경로다. */
+const BASE = "/api/dataset-engine"
 
 export class OrchestrationError extends Error {
   status: number
@@ -32,9 +29,8 @@ export class OrchestrationError extends Error {
 }
 
 async function call<T>(method: string, path: string, body?: unknown, query?: Record<string, string>): Promise<T> {
-  if (!BASE) throw new Error("NEXT_PUBLIC_DATASET_ORCHESTRATION_API_URL 이 설정되지 않았어요")
   const qs = query ? `?${new URLSearchParams(query).toString()}` : ""
-  const res = await fetch(`${BASE}/api/v1${path}${qs}`, {
+  const res = await fetch(`${BASE}${path}${qs}`, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -46,7 +42,7 @@ async function call<T>(method: string, path: string, body?: unknown, query?: Rec
 }
 
 export function downloadUrl(datasetId: string): string {
-  return `${BASE}/api/v1/mapping/datasets/${datasetId}/download`
+  return `${BASE}/mapping/datasets/${datasetId}/download`
 }
 
 /* ------------------------------------------------------------------ 수집(커넥터) */
@@ -122,13 +118,12 @@ export interface UploadResult {
 
 /** 파일 업로드 (진행률 콜백을 위해 XMLHttpRequest 사용) */
 function uploadFiles(files: File[], annotation: File | null, onProgress?: (ratio: number) => void): Promise<UploadResult> {
-  if (!BASE) return Promise.reject(new Error("NEXT_PUBLIC_DATASET_ORCHESTRATION_API_URL 이 설정되지 않았어요"))
   const form = new FormData()
   for (const f of files) form.append("files", f, (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name)
   if (annotation) form.append("annotation", annotation, annotation.name)
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open("POST", `${BASE}/api/v1/ingestion/uploads`)
+    xhr.open("POST", `${BASE}/ingestion/uploads`)
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress?.(e.loaded / e.total)
     }
@@ -340,7 +335,7 @@ export const catalog = {
 }
 
 export function catalogAasUrl(datasetId: string): string {
-  return `${BASE}/api/v1/catalog/datasets/${datasetId}/aas`
+  return `${BASE}/catalog/datasets/${datasetId}/aas`
 }
 
 /** 생성된 AI-Ready CSV 를 받아 상위 n 행을 [헤더, ...행] 으로 돌려준다 (미리보기용). */

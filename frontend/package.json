@@ -3,9 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/with-root-env.mjs dev",
     "build": "next build",
     "start": "next start",
+    "start:local": "node scripts/with-root-env.mjs start",
     "lint": "eslint ."
   },
   "dependencies": {

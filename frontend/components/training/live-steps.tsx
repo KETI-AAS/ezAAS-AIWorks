@@ -2,7 +2,7 @@
 
 /**
  * AI Training 2~5단계의 "실제 연결 모드" 화면.
- * NEXT_PUBLIC_DATASET_ORCHESTRATION_API_URL 이 설정된 경우 training-workbench 가 mock 단계 대신 사용한다.
+ * DatasetEngine 이 연결된 경우(datasetEngineLive) training-workbench 가 mock 단계 대신 사용한다.
  */
 import {
   AlertTriangle,

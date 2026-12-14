@@ -1,9 +1,10 @@
 "use client"
 
-import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react"
+import { AlertCircle, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react"
 import { useMemo, useState } from "react"
 
 import { PairCard } from "@/components/pairs/pair-card"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -16,7 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import { assetPairs, dataTypes, industries, taskTypes } from "@/lib/registry-data"
+import { assetPairs, dataTypes, industries, taskTypes, type AssetPair } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
 type SortKey = "latest" | "downloads" | "performance" | "used"
@@ -28,7 +29,12 @@ const sortOptions: { key: SortKey; label: string }[] = [
   { key: "used", label: "사용량순" },
 ]
 
-export function PairsExplorer() {
+/**
+ * pairs: 실제 연결 모드에서 페이지(서버)가 DB 에서 읽어 넘기는 쌍 목록. 없으면 예시 데이터를 보인다.
+ * catalogError: DB 목록을 읽지 못한 까닭(이때 목록은 비어 있다).
+ */
+export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; catalogError?: string } = {}) {
+  const source = pairs ?? assetPairs
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<SortKey>("latest")
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([])
@@ -43,14 +49,14 @@ export function PairsExplorer() {
   }
 
   const validatedCount = useMemo(
-    () => assetPairs.filter((p) => p.validation === "Validated").length,
-    [],
+    () => source.filter((p) => p.validation === "Validated").length,
+    [source],
   )
-  const downloadableCount = useMemo(() => assetPairs.filter((p) => p.downloadable).length, [])
+  const downloadableCount = useMemo(() => source.filter((p) => p.downloadable).length, [source])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const result = assetPairs.filter((p) => {
+    const result = source.filter((p) => {
       if (q) {
         const hay = `${p.title} ${p.description} ${p.task} ${p.framework} ${p.tags.join(" ")}`.toLowerCase()
         if (!hay.includes(q)) return false
@@ -76,7 +82,7 @@ export function PairsExplorer() {
         break
     }
     return sorted
-  }, [query, sort, selectedIndustries, selectedDataTypes, selectedTasks])
+  }, [source, query, sort, selectedIndustries, selectedDataTypes, selectedTasks])
 
   const hasFilters =
     query.length > 0 ||
@@ -89,6 +95,13 @@ export function PairsExplorer() {
       {/* Header */}
       <section className="border-b border-border bg-muted/30 px-4 py-8 md:px-8 md:py-10">
         <div className="mx-auto flex max-w-7xl flex-col gap-5">
+          {catalogError && (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>등록된 페어 목록을 불러오지 못했습니다</AlertTitle>
+              <AlertDescription>{catalogError}</AlertDescription>
+            </Alert>
+          )}
           <div className="flex flex-col gap-2">
             <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">AI Asset Pairs</h1>
             <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground text-pretty md:text-base">
@@ -108,7 +121,7 @@ export function PairsExplorer() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <StatChip label="전체 페어" value={assetPairs.length} />
+            <StatChip label="전체 페어" value={source.length} />
             <StatChip label="검증 완료" value={validatedCount} />
             <StatChip label="다운로드 가능" value={downloadableCount} />
           </div>
@@ -232,8 +245,12 @@ export function PairsExplorer() {
                 <EmptyMedia variant="icon">
                   <Search className="size-5" />
                 </EmptyMedia>
-                <EmptyTitle>조건에 맞는 페어가 없습니다</EmptyTitle>
-                <EmptyDescription>필터를 조정하거나 검색어를 변경해 보세요.</EmptyDescription>
+                <EmptyTitle>{source.length === 0 ? "등록된 페어가 없습니다" : "조건에 맞는 페어가 없습니다"}</EmptyTitle>
+                <EmptyDescription>
+                  {source.length === 0
+                    ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다."
+                    : "필터를 조정하거나 검색어를 변경해 보세요."}
+                </EmptyDescription>
               </EmptyHeader>
               {hasFilters && (
                 <Button variant="outline" onClick={reset}>

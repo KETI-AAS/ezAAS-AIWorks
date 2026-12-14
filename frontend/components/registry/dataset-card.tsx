@@ -10,8 +10,9 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { getModelsByDataset, getTaskThumbnail, type Dataset } from "@/lib/registry-data"
 
-export function DatasetCard({ dataset, index = 0 }: { dataset: Dataset; index?: number }) {
-  const usedBy = getModelsByDataset(dataset.id).length
+/** usedBy: DB 에서 읽은 데이터셋의 연계 모델 수(예시 데이터에서 셀 수 없으므로 페이지가 넘긴다). */
+export function DatasetCard({ dataset, index = 0, usedBy: usedByProp }: { dataset: Dataset; index?: number; usedBy?: number }) {
+  const usedBy = usedByProp ?? getModelsByDataset(dataset.id).length
 
   return (
     <motion.div

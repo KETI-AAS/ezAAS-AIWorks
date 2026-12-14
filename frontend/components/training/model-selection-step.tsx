@@ -33,14 +33,23 @@ export function ModelSelectionStep({
   onSelect,
   onNext,
   extraModels = [],
+  onlyModels,
+  datasetNames = {},
+  emptyText,
 }: {
   selectedModelId: string | null
   onSelect: (id: string) => void
   onNext: () => void
   /** 실제 연결 모드에서 목록 앞에 추가로 보여 줄 모델 (예: AAS 기반 PCB 에칭률 예측) */
   extraModels?: Model[]
+  /** 라이브(DB 연결): 이 모델만 보인다(예시 모델 없음). */
+  onlyModels?: Model[]
+  /** 라이브: 모델 번호 → 학습 데이터셋 이름(예시 데이터에서 찾을 수 없으므로 페이지가 넘긴다). */
+  datasetNames?: Record<string, string>
+  /** 라이브: 모델이 하나도 없을 때 보일 글. */
+  emptyText?: string
 }) {
-  const models = useMemo(() => [...extraModels, ...registryModels], [extraModels])
+  const models = useMemo(() => onlyModels ?? [...extraModels, ...registryModels], [onlyModels, extraModels])
   const [query, setQuery] = useState("")
   const [task, setTask] = useState<string>(ALL)
   const [framework, setFramework] = useState<string>(ALL)
@@ -123,9 +132,9 @@ export function ModelSelectionStep({
         {/* Model grid */}
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-muted/20 py-12 text-center">
-            <p className="text-sm font-medium">검색 결과가 없습니다</p>
+            <p className="text-sm font-medium">{models.length === 0 && emptyText ? "등록된 모델이 없습니다" : "검색 결과가 없습니다"}</p>
             <p className="text-xs text-muted-foreground">
-              검색어나 필터를 변경해 보세요.
+              {models.length === 0 && emptyText ? emptyText : "검색어나 필터를 변경해 보세요."}
             </p>
           </div>
         ) : (
@@ -136,6 +145,7 @@ export function ModelSelectionStep({
                 model={model}
                 selected={selectedModelId === model.id}
                 onSelect={() => onSelect(model.id)}
+                datasetName={datasetNames[model.id]}
               />
             ))}
           </div>
@@ -156,13 +166,16 @@ function SelectableModelCard({
   model,
   selected,
   onSelect,
+  datasetName,
 }: {
   model: Model
   selected: boolean
   onSelect: () => void
+  datasetName?: string
 }) {
   const router = useRouter()
-  const dataset = getDataset(model.datasetId)
+  const sample = getDataset(model.datasetId)
+  const dataset = sample ?? (datasetName && model.datasetId ? { id: model.datasetId, name: datasetName } : undefined)
   const summary = firstSentence(model.description)
 
   const infoRows = [
