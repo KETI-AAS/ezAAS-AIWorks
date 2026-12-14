@@ -6,11 +6,13 @@ AI Works 와 DeployEngine 에서 쓰는 용어와 약어입니다. 문서 · PR 
 
 | 용어 | 뜻 |
 |---|---|
-| **AI Works** | 이 저장소(`ezAAS-AIWorks`). 화면(frontend)과 capability-discovery · dataset-orchestration 서비스를 가진다 |
-| **DeployEngine (DE)** | 추론 · 학습 엔진. 별도 저장소 `KETI-AAS/DeployEngine`. AI Works 구조에서 `ai-deploy` 자리에 해당한다. DeployEngine 문서와 코드에서는 줄여서 **DE** 라고 쓴다 |
-| **DE API** | AI Works 가 DeployEngine 을 부르는 HTTP API. 계약 문서는 DeployEngine 저장소 `docs/DE-API-계약.md` |
+| **AI Works** | 이 저장소(`ezAAS-AIWorks`)이자 전체 서비스 이름. 화면(frontend)과 RegistryEngine · DatasetEngine 을 가지고, 별도 저장소의 DeployEngine 과 함께 동작한다 |
+| **RegistryEngine** | AAS 등록, 카탈로그(목록 · 상세 화면이 읽는 값), DeployEngine 에 등록 정보 넘기기를 맡는 서비스. 폴더는 아직 `services/capability-discovery` |
+| **DatasetEngine** | 원천 데이터 수집, 의미 매핑, 전처리, AI-Ready 데이터셋 만들기를 맡는 서비스. 폴더는 아직 `services/dataset-orchestration` |
+| **DeployEngine** | 학습 · 추론 실행 엔진. 별도 저장소 `KETI-AAS/DeployEngine`. AI Works 구조에서 `services/ai-deploy` 자리에 해당한다. AI Works 문서 · 설정 이름 · 화면에서는 줄이지 않고 **DeployEngine** 으로 쓴다(DeployEngine 저장소 안의 문서와 코드는 **DE** 라고 줄여 쓴다) |
+| **DeployEngine API** | AI Works 가 DeployEngine 을 부르는 HTTP API. 계약 문서는 DeployEngine 저장소 `docs/DE-API-계약.md` |
 | **connect-de 브랜치** | AI Works 저장소의 원격 브랜치 `connect-de`. DeployEngine 과 연결하기 위한 서비스(`model-registry`, `input-files`)가 들어 있다. 아직 develop 에 병합되지 않았다 |
-| **Registry 층** | DeployEngine 문서에서 화면 쪽(AI Works)의 모델 · AAS 등록 부분을 부르는 말. AI Works 에서는 capability-discovery 가 맡는다 |
+| **Registry 층** | DeployEngine 문서에서 화면 쪽(AI Works)의 모델 · AAS 등록 부분을 부르는 말. AI Works 에서는 RegistryEngine 이 맡는다 |
 | **ModelHub** | AAS 기반 모델 · 데이터셋 저장소. AI Works 는 이 데이터를 미러링해서 쓴다 |
 | **RustFS** | S3 호환 객체 저장소. 원천 데이터, AI-Ready 데이터셋, 모델 묶음 파일을 저장한다 |
 
@@ -19,7 +21,7 @@ AI Works 와 DeployEngine 에서 쓰는 용어와 약어입니다. 문서 · PR 
 | 용어 | 뜻 |
 |---|---|
 | **AAS** | Asset Administration Shell. 설비 · 모델 · 데이터셋을 기술하는 표준 디지털 트윈 형식 |
-| **AASX** | AAS 를 파일 하나로 묶은 패키지 형식. capability-discovery 가 JSON 으로 변환한다 |
+| **AASX** | AAS 를 파일 하나로 묶은 패키지 형식. RegistryEngine 이 JSON 으로 변환한다 |
 | **AINAMEPLATE (AI 모델 명판)** | 모델의 입력 · 출력 · 학습 정보를 담은 AAS 서브모델 |
 | **AIDATASET** | 데이터셋을 기술하는 AAS 서브모델 |
 | **짝 (Pair)** | AI 모델과 그 모델에 맞는 데이터셋의 묶음. DB 에서는 `aas_composition` 행이다 |
@@ -29,7 +31,7 @@ AI Works 와 DeployEngine 에서 쓰는 용어와 약어입니다. 문서 · PR 
 | **공통 전처리 / 특화 전처리** | 모든 데이터에 공통으로 하는 정제(결측 · 단위 등) / 모델 · 도메인에 맞춘 처리 |
 | **AI-Ready 데이터셋** | 매핑과 전처리를 거쳐 모델 학습 · 추론에 바로 쓸 수 있는 데이터셋. DB 에서는 `ai_ready_dataset` |
 
-## 저장소 버킷 (dataset-orchestration)
+## 저장소 버킷 (DatasetEngine)
 
 | 버킷 | 내용 |
 |---|---|

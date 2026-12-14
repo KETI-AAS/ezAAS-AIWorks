@@ -11,19 +11,45 @@ def _bool(v: str | None, default: bool = False) -> bool:
     return v.strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _env(primary: str, legacy: str, default: str) -> str:
-    return os.getenv(primary) or os.getenv(legacy) or default
+def _env(name: str, default: str) -> str:
+    return (os.getenv(name) or "").strip() or default
+
+
+# 이름을 바꾼 설정(2026-12). RustFS 는 AI Works 공통 자원이라 RegistryEngine 과 같은 AIWORKS_S3_* 이름을 쓴다.
+# 이름과 로컬 예시 값은 저장소 루트 .env.example.
+RENAMED = {
+    "S3_ENDPOINT": "AIWORKS_S3_ENDPOINT", "MINIO_ENDPOINT": "AIWORKS_S3_ENDPOINT",
+    "S3_ACCESS_KEY": "AIWORKS_S3_ACCESS_KEY", "MINIO_ACCESS_KEY": "AIWORKS_S3_ACCESS_KEY",
+    "S3_SECRET_KEY": "AIWORKS_S3_SECRET_KEY", "MINIO_SECRET_KEY": "AIWORKS_S3_SECRET_KEY",
+    "S3_REGION": "AIWORKS_S3_REGION", "MINIO_REGION": "AIWORKS_S3_REGION",
+    "S3_SECURE": "AIWORKS_S3_SECURE", "MINIO_SECURE": "AIWORKS_S3_SECURE",
+    "S3_URL_STYLE": "AIWORKS_S3_URL_STYLE", "MINIO_URL_STYLE": "AIWORKS_S3_URL_STYLE",
+    "S3_BUCKET_MODEL_REGISTRY": "AIWORKS_MODEL_BUCKET",
+}
+
+
+def check_renamed() -> None:
+    """옛 이름이 설정돼 있는데 새 이름이 비어 있으면 멈춘다 — 조용히 서버 로컬 저장소로 돌지 않게."""
+    stale = sorted({f"{old} → {new}" for old, new in RENAMED.items()
+                    if (os.getenv(old) or "").strip() and not (os.getenv(new) or "").strip()})
+    if stale:
+        raise RuntimeError("환경 변수 이름이 바뀌었다: " + ", ".join(stale))
+
+
+def _endpoint_is_https() -> bool:
+    return _env("AIWORKS_S3_ENDPOINT", "").lower().startswith("https://")
 
 
 @dataclass
 class IngestionSettings:
-    # 객체 저장소 (RustFS / MinIO 등 S3 호환). S3_* 우선, 없으면 기존 MINIO_* 사용
-    s3_endpoint: str = _env("S3_ENDPOINT", "MINIO_ENDPOINT", "")      # host:port (예: rustfs:9000)
-    s3_access_key: str = _env("S3_ACCESS_KEY", "MINIO_ACCESS_KEY", "")
-    s3_secret_key: str = _env("S3_SECRET_KEY", "MINIO_SECRET_KEY", "")
-    s3_region: str = _env("S3_REGION", "MINIO_REGION", "us-east-1")
-    s3_use_ssl: bool = _bool(_env("S3_SECURE", "MINIO_SECURE", "false"), False)
-    s3_url_style: str = _env("S3_URL_STYLE", "MINIO_URL_STYLE", "path")  # path 스타일(RustFS·MinIO 기본)
+    # 객체 저장소 (RustFS 등 S3 호환). AI Works 공통 이름 AIWORKS_S3_*.
+    s3_endpoint: str = _env("AIWORKS_S3_ENDPOINT", "")      # http://host:port 또는 host:port (예: http://rustfs:9000)
+    s3_access_key: str = _env("AIWORKS_S3_ACCESS_KEY", "")
+    s3_secret_key: str = _env("AIWORKS_S3_SECRET_KEY", "")
+    s3_region: str = _env("AIWORKS_S3_REGION", "us-east-1")
+    # https:// 주소면 켜진다. 주소에 http(s):// 가 없을 때만 AIWORKS_S3_SECURE 로 정한다.
+    s3_use_ssl: bool = _bool(os.getenv("AIWORKS_S3_SECURE"), _endpoint_is_https())
+    s3_url_style: str = _env("AIWORKS_S3_URL_STYLE", "path")  # path 스타일(RustFS 기본)
 
     # 서버 로컬 경로 커넥터 허용 루트 (콤마 구분). 비어 있으면 로컬 경로 사용 불가(보안)
     local_roots: list[str] = field(

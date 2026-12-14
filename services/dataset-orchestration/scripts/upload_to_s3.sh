@@ -28,10 +28,10 @@ if [ "$VM_N" != "$HOST_N" ]; then
   exit 1
 fi
 docker run --rm --network "$NETWORK" -v "$SRC_ABS":/src:ro \
-  -e AWS_ACCESS_KEY_ID="${S3_ACCESS_KEY:-ezaasadmin}" -e AWS_SECRET_ACCESS_KEY="${S3_SECRET_KEY:-ezaas-poc-secret}" \
+  -e AWS_ACCESS_KEY_ID="${AIWORKS_S3_ACCESS_KEY:-ezaasadmin}" -e AWS_SECRET_ACCESS_KEY="${AIWORKS_S3_SECRET_KEY:-ezaas-poc-secret}" \
   -e AWS_DEFAULT_REGION=us-east-1 \
   amazon/aws-cli:latest --endpoint-url "${S3_URL:-http://rustfs:9000}" s3 sync /src "s3://landing/$DEST"
 docker run --rm --network "$NETWORK" \
-  -e AWS_ACCESS_KEY_ID="${S3_ACCESS_KEY:-ezaasadmin}" -e AWS_SECRET_ACCESS_KEY="${S3_SECRET_KEY:-ezaas-poc-secret}" \
+  -e AWS_ACCESS_KEY_ID="${AIWORKS_S3_ACCESS_KEY:-ezaasadmin}" -e AWS_SECRET_ACCESS_KEY="${AIWORKS_S3_SECRET_KEY:-ezaas-poc-secret}" \
   -e AWS_DEFAULT_REGION=us-east-1 \
   amazon/aws-cli:latest --endpoint-url "${S3_URL:-http://rustfs:9000}" s3 ls --summarize --human-readable "s3://landing/$DEST/" | tail -3

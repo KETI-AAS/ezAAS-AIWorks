@@ -47,7 +47,7 @@ scripts/upload_to_s3.sh
 
 | 항목 | 동작 |
 |---|---|
-| 객체 저장소 | S3 호환이면 무엇이든 (`S3_ENDPOINT/S3_ACCESS_KEY/S3_SECRET_KEY`). PoC 는 RustFS — MinIO 는 공개 Docker 이미지 배포 중단 |
+| 객체 저장소 | S3 호환이면 무엇이든 (`AIWORKS_S3_ENDPOINT/AIWORKS_S3_ACCESS_KEY/AIWORKS_S3_SECRET_KEY`, 저장소 루트 `.env.example`). PoC 는 RustFS — MinIO 는 공개 Docker 이미지 배포 중단 |
 | 커넥터 유형 | `csv` (객체 저장소 `s3://…` 또는 `INGESTION_LOCAL_ROOTS` 안의 서버 경로). 새 유형은 `connectors/base.py:Connector` 구현 후 `connectors/__init__.py` 에 등록 |
 | 스키마 그룹 | 파일마다 헤더·자료형을 추론해 **컬럼 구성이 같은 파일끼리** 묶음. 파일마다 자료형이 다르게 추론된 컬럼은 `type_conflicts` 로 표시 |
 | 샘플 | 그룹 안의 여러 파일에서 고르게 `INGESTION_SAMPLE_ROWS` 행. 프로파일은 샘플 기준(`source_ref.profile_basis`). 전체 행 수는 `count_rows:true` 일 때만 계산 |
@@ -208,7 +208,7 @@ curl -X POST localhost:8002/api/v1/mapping/legacy-datasets -F file=@examples/map
 | `standardized` | 업로드 파일을 UTF-8 CSV 로 표준화한 표 — CSV 커넥터가 읽는 곳 | `{upload_id}/*.csv` (Excel 은 시트별, ZIP 은 폴더 구조 유지) |
 | `ai-ready` | 학습용 산출물 + **AAS 카탈로그** | `{model_id}/{dataset_id}/data.csv · aas.json · mapping-spec.json` |
 
-S3 설정(`S3_ENDPOINT`)이 없으면 같은 구조를 `{data_dir}/store/{bucket}/` 에 만든다.
+S3 설정(`AIWORKS_S3_ENDPOINT`)이 없으면 같은 구조를 `{data_dir}/store/{bucket}/` 에 만든다.
 
 ### AAS 카탈로그
 

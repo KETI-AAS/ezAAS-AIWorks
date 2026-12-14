@@ -4,25 +4,30 @@ services:
     build: ./frontend
     ports:
       - "3000:3000"
+    # 설정은 저장소 루트 .env 한 파일(이름은 .env.example). 아래 environment 는 컨테이너끼리 부르는 주소로 덮어쓴다.
+    env_file: .env
     environment:
-      - NEXT_PUBLIC_CAPABILITY_DISCOVERY_API_URL=http://localhost:8001
-      - NEXT_PUBLIC_DATASET_ORCHESTRATION_API_URL=http://localhost:8002
-      - NEXT_PUBLIC_AI_DEPLOY_API_URL=http://localhost:8003
+      - REGISTRY_ENGINE_URL=http://capability-discovery:8001
+      - DATASET_ENGINE_URL=http://dataset-orchestration:8002
 
+  # RegistryEngine
   capability-discovery:
     build: ./services/capability-discovery
     ports:
       - "8001:8001"
+    env_file: .env
     environment:
       - PORT=8001
     depends_on:
       - postgres
       - minio
 
+  # DatasetEngine
   dataset-orchestration:
     build: ./services/dataset-orchestration
     ports:
       - "8002:8002"
+    env_file: .env
     environment:
       - PORT=8002
       - SEMANTIC_MAPPING_DATA_DIR=/data
@@ -32,6 +37,7 @@ services:
       - postgres
       - minio
 
+  # DeployEngine 자리(실제 DeployEngine 은 별도 저장소). front 는 DEPLOY_ENGINE_URL(.env)로 부른다.
   ai-deploy:
     build: ./services/ai-deploy
     ports:

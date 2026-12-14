@@ -7,7 +7,7 @@ const FAKE_TOKEN = "fake-relay-token-for-test"
 
 beforeEach(() => {
   vi.stubEnv("DEPLOY_ENGINE_DEV_ACTOR_USER_ID", "42")
-  vi.stubEnv("REGISTRY_RELAY_TOKEN", FAKE_TOKEN)
+  vi.stubEnv("AIWORKS_RELAY_TOKEN", FAKE_TOKEN)
 })
 afterEach(() => vi.unstubAllEnvs())
 
@@ -35,7 +35,7 @@ test("engine: 행위자만 둔다. 서버 사이 비밀은 엔진에 보내지 �
 
 test("서버값이 없으면 지우기만 한다: 꾸민 값이 남지 않고 빈 머리글도 만들지 않는다", () => {
   vi.stubEnv("DEPLOY_ENGINE_DEV_ACTOR_USER_ID", "")
-  vi.stubEnv("REGISTRY_RELAY_TOKEN", "  ")
+  vi.stubEnv("AIWORKS_RELAY_TOKEN", "  ")
   const h = forged()
   expect(setServerActor(h, "registry")).toBeUndefined()
   expect(h.has("x-actor-user-id")).toBe(false)

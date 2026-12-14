@@ -68,7 +68,7 @@ def test_s3_requires_endpoint(service, landing):
     ing = IngestionService(IngestionSettings(s3_endpoint=""), service, service.settings.data_dir)
     src = ing.create(CreateSourceRequest(name="x", config={"location": "s3://landing/motor/"}))
     r = ing.test(src.source_id)
-    assert not r.ok and "MINIO_ENDPOINT" in r.message
+    assert not r.ok and "AIWORKS_S3_ENDPOINT" in r.message
 
 
 def test_upload_goes_to_object_storage(s3, service, landing):

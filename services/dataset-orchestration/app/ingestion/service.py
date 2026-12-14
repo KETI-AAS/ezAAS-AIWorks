@@ -59,7 +59,7 @@ class IngestionService:
         # AI Works 테이블 기록 (AIWORKS_DATABASE_URL 설정 시): 업로드 원본·레거시·AI-Ready 파일의 버킷/키를 같은 저장소 기준으로
         if hasattr(mapping.repo, "attach_store"):
             if not self.store.is_s3 and not mapping.repo.recorder.settings.allow_local_store:
-                raise RuntimeError("AI Works 테이블 기록(AIWORKS_DATABASE_URL)에는 RustFS 설정(S3_ENDPOINT)이 필요합니다 — "
+                raise RuntimeError("AI Works 테이블 기록(AIWORKS_DATABASE_URL)에는 RustFS 설정(AIWORKS_S3_ENDPOINT)이 필요합니다 — "
                                    "DB 에 남기는 파일 경로를 다른 서비스가 RustFS 에서 읽기 때문입니다")
             mapping.repo.attach_store(self.store)
             self.uploads.recorder = mapping.repo.recorder

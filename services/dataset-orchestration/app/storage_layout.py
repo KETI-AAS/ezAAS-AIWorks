@@ -18,7 +18,7 @@
               ai-ready/{model_slug}/{dataset_id}/aas.json           데이터셋 AAS (카탈로그 항목)
               ai-ready/{model_slug}/{dataset_id}/mapping-spec.json  생성에 쓴 매핑 명세
 
-S3 설정(S3_ENDPOINT)이 없으면 같은 구조를 서버 로컬 {data_dir}/store/{bucket}/... 에 만든다.
+S3 설정(AIWORKS_S3_ENDPOINT)이 없으면 같은 구조를 서버 로컬 {data_dir}/store/{bucket}/... 에 만든다.
 버킷 이름은 환경변수로 바꿀 수 있다 (S3_BUCKET_LANDING / _LEGACY / _STANDARD / _AI_READY).
 """
 from __future__ import annotations

@@ -56,7 +56,7 @@ def connect(settings: IngestionSettings, s3: bool = False) -> duckdb.DuckDBPyCon
     con = duckdb.connect()
     if s3:
         if not settings.s3_endpoint:
-            raise ValueError("객체 저장소 경로(s3://)를 쓰려면 S3_ENDPOINT(또는 MINIO_ENDPOINT) 설정이 필요합니다")
+            raise ValueError("객체 저장소 경로(s3://)를 쓰려면 AIWORKS_S3_ENDPOINT 설정이 필요합니다")
         _ensure_httpfs(con)
         con.execute(
             "CREATE OR REPLACE SECRET ingestion_s3 (TYPE s3, KEY_ID {k}, SECRET {s}, ENDPOINT {e}, "

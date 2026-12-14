@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.stubEnv("DEPLOY_ENGINE_URL", "http://de.test:8000")
   vi.stubEnv("DATASET_ENGINE_URL", "http://ds.test:8002")
   vi.stubEnv("DEPLOY_ENGINE_DEV_ACTOR_USER_ID", "42")
-  vi.stubEnv("REGISTRY_RELAY_TOKEN", FAKE_TOKEN)
+  vi.stubEnv("AIWORKS_RELAY_TOKEN", FAKE_TOKEN)
   fetchMock.mockImplementation(async () => new Response("{}", { headers: { "content-type": "application/json" } }))
 })
 afterEach(() => {

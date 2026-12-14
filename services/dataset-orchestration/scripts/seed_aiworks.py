@@ -12,9 +12,11 @@
 원본 파일은 수정하지 않고 그대로 올린다. 여러 번 실행해도 같은 행을 다시 만들지 않는다.
 
 실행 (저장소 루트에서):
-  set -a; . ./.env.local; set +a
-  export S3_ENDPOINT=127.0.0.1:9000 S3_ACCESS_KEY=... S3_SECRET_KEY=...
+  set -a; . ./.env; set +a   # AIWORKS_DATABASE_URL · AIWORKS_S3_* 가 들어 있다(이름은 .env.example)
   cd services/dataset-orchestration && poetry run python scripts/seed_aiworks.py
+
+사용자만 넣기 (모델은 화면의 모델 등록으로 직접 넣을 때, RustFS 접속 정보 불필요):
+  cd services/dataset-orchestration && poetry run python scripts/seed_aiworks.py --users-only
 """
 from __future__ import annotations
 
@@ -40,7 +42,7 @@ from app.storage_layout import object_store_from  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DIR = REPO_ROOT / "test" / "data" / "pcb_etching" / "model"
 MODEL_OWNER_EMAIL = "model-owner@aiworks.local"
-MODEL_BUCKET = os.getenv("S3_BUCKET_MODEL_REGISTRY", "aas-models")  # model-registry(REGISTRY_MODEL_BUCKET) 기본값과 같게
+MODEL_BUCKET = os.getenv("AIWORKS_MODEL_BUCKET", "aas-models")  # RegistryEngine 과 같은 이름 · 기본값
 
 
 # ---------------------------------------------------------------------------- AAS → 값
@@ -118,14 +120,23 @@ def main() -> None:
     ap.add_argument("--model-file", default="CatBoost_best.cbm")
     ap.add_argument("--dataset-file", default="pre_complete_before_20250901.csv", help="모델 학습 데이터셋 (기준 데이터)")
     ap.add_argument("--annotation", default="pcb_etching_rate_annotation.xlsx")
+    ap.add_argument("--users-only", action="store_true", help="사용자 2명만 넣고 모델 쌍은 넣지 않는다 (모델은 화면에서 등록)")
     args = ap.parse_args()
 
     settings = AiWorksSettings()
     if not settings.enabled:
-        raise SystemExit("AIWORKS_DATABASE_URL 이 없습니다 (.env.local 을 읽어 주세요)")
+        raise SystemExit("AIWORKS_DATABASE_URL 이 없습니다 (저장소 루트 .env 를 읽어 주세요)")
+    if args.users_only:
+        with psycopg.connect(settings.database_url) as conn, conn.cursor() as cur:
+            cur.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(settings.schema)))
+            print("사용자")
+            ensure_user(cur, MODEL_OWNER_EMAIL, "KETI")
+            ensure_user(cur, os.getenv("AIWORKS_CURRENT_USER_EMAIL", DEFAULT_DATA_USER_EMAIL), "KETI")
+        print("완료 (사용자만)")
+        return
     ing = IngestionSettings()
     if not ing.s3_endpoint:
-        raise SystemExit("S3_ENDPOINT 가 없습니다 — 모델 파일을 RustFS 에 올려야 합니다")
+        raise SystemExit("AIWORKS_S3_ENDPOINT 가 없습니다 — 모델 파일을 RustFS 에 올려야 합니다")
     store = object_store_from(ing, Path("data"))
 
     files = {k: args.dir / v for k, v in

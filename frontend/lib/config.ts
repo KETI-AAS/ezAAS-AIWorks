@@ -15,7 +15,7 @@ export const CONFIG_NAMES = {
   deployEngineUrl: "DEPLOY_ENGINE_URL",
   deployEngineDevActorUserId: "DEPLOY_ENGINE_DEV_ACTOR_USER_ID",
   deployEngineBindings: "DEPLOY_ENGINE_BINDINGS",
-  registryRelayToken: "REGISTRY_RELAY_TOKEN",
+  registryRelayToken: "AIWORKS_RELAY_TOKEN",
   sampleMode: "AIWORKS_SAMPLE_MODE",
 } as const
 

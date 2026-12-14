@@ -62,7 +62,7 @@ const asciiName = (name: string) => name.replace(/[^\x20-\x7e]/g, "_")
 
 // AASX 출처는 허브 목록에서 고른 인스턴스 키 하나뿐이다(서비스가 서버2 에 동기화된 Hub 자료로 AASX 를 만들어 등록한다).
 export type AasxSource = { hubInstanceKey: string }
-// datasetTitle: 등록 2단계 데이터셋 제목(선택). 서비스는 AAS 에 데이터셋 이름이 없을 때만 그 값을 저장 이름으로 쓴다(0172 ①).
+// datasetTitle: 등록 2단계 데이터셋 제목(선택). 입력하면 AAS 이름보다 앞서 저장 이름이 된다(2026-12-06 결정 — 사용자가 정한 이름이 기준).
 // datasetSha256: 먼저 uploadDataset 으로 올린 학습 데이터셋 파일의 지문(registry 0267 — 우리 화면 09ba2fc 의 0221 과 같은 머리글).
 export type RegisterInput = AasxSource & { modelName: string; taskType: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string; datasetSha256?: string }
 
