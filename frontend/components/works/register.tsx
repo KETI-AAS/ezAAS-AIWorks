@@ -3,13 +3,11 @@
 import { AlertTriangle, ArrowLeft, Boxes, Check, CheckCircle2, Database, Layers, Loader2, Lock, Pencil, RotateCcw, Search, X } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import { DemoNote, KeyValues, NextAction, StatusTag, TechDetails, type Tone } from "@/components/works/primitives"
+import { NextAction, StatusTag, type Tone } from "@/components/works/primitives"
 import { AssetGroupForm, FILE_KEYS, fieldId, GROUP_ICON } from "@/components/works/register-form"
 import { cn } from "@/lib/utils"
 import {
-  BACKEND_GAP,
   checksOf,
-  datasetCategory,
   failIndex,
   formatSize,
   GROUP_LABEL,
@@ -21,7 +19,7 @@ import {
   type Group,
   type HubInstance,
 } from "@/lib/works/hub-instances"
-import { assetOption, requiredFields } from "@/lib/works/register-fields"
+import { requiredFields } from "@/lib/works/register-fields"
 
 const STEP_MS = 550
 
@@ -58,8 +56,8 @@ export function Register() {
             continue
           }
           if (s.phase !== "validating") continue
-          const total = checksOf(inst, s).length
-          if (s.outcome === "fail" && s.step === failIndex(inst, s)) next[inst.id] = { ...s, phase: "failed" }
+          const total = checksOf(inst).length
+          if (s.outcome === "fail" && s.step === failIndex(inst)) next[inst.id] = { ...s, phase: "failed" }
           else if (s.step + 1 >= total) next[inst.id] = { ...s, phase: "passed", step: total }
           else next[inst.id] = { ...s, step: s.step + 1 }
         }
@@ -74,6 +72,7 @@ export function Register() {
     if (!q) return HUB_INSTANCES
     return HUB_INSTANCES.filter((i) => i.name.toLowerCase().includes(q) || i.hubId.toLowerCase().includes(q))
   }, [query])
+  const visibleInstances = instance && state ? [instance] : filtered
 
   const phase = state?.phase
   const current = !phase ? 0 : phase === "edit" ? 1 : phase === "review" ? 2 : 3
@@ -114,13 +113,13 @@ export function Register() {
       <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
         <nav aria-label="내 Instance 목록" className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
           <h2 className="text-base font-semibold text-muted-foreground">내 Instance 목록</h2>
-          <label className="relative">
+          {!state ? <label className="relative">
             <span className="sr-only">instance 이름 또는 ID로 찾기</span>
             <Search aria-hidden className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="이름 또는 Instance ID" className="h-11 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-          </label>
+          </label> : null}
           <ul className="flex flex-col gap-2">
-            {filtered.map((item) => {
+            {visibleInstances.map((item) => {
               return (
                 <li key={item.id} className={cn("rounded-xl border bg-card p-3", item.id === importedId ? "border-primary" : "border-border")}>
                   <p className="text-sm font-semibold leading-snug">{item.name}</p>
@@ -135,7 +134,7 @@ export function Register() {
               )
             })}
           </ul>
-          {filtered.length === 0 ? <p className="text-sm text-muted-foreground">{query.trim() ? "검색 결과가 없어요." : "가져올 Instance가 없어요."}</p> : null}
+          {visibleInstances.length === 0 ? <p className="text-sm text-muted-foreground">{query.trim() ? "검색 결과가 없어요." : "가져올 Instance가 없어요."}</p> : null}
         </nav>
 
         {instance && state ? (
@@ -227,25 +226,6 @@ function Workspace({ instance, state, onPatch }: { instance: HubInstance; state:
           }}
         />
       )}
-
-      <TechDetails title="Model Hub 항목 정보 (기술 정보)" hint="instance ID, AAS 메타데이터, 업로드 날짜">
-        <KeyValues
-          items={[
-            { label: "instance ID", value: instance.hubId },
-            { label: "Model Hub 업로드", value: instance.uploadedAt },
-            ...(instance.imported.datasetFileType ? [{ label: "AAS Metadata.Filetype", value: instance.imported.datasetFileType }] : []),
-            ...instance.meta,
-          ]}
-        />
-      </TechDetails>
-
-      <TechDetails title="백엔드에 필요한 변경" hint="지금은 화면에서만 처리되는 부분" defaultOpen={instance.prototype}>
-        <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed">
-          {BACKEND_GAP.map((g) => (
-            <li key={g}>{g}</li>
-          ))}
-        </ul>
-      </TechDetails>
     </section>
   )
 }
@@ -253,7 +233,6 @@ function Workspace({ instance, state, onPatch }: { instance: HubInstance; state:
 function InstanceSummary({ instance, headingRef }: { instance: HubInstance; headingRef: React.RefObject<HTMLHeadingElement | null> }) {
   const items = [
     { label: "작성자", value: instance.imported.author },
-    { label: "Instance ID", value: instance.hubId },
     { label: "버전", value: instance.imported.version },
     { label: "등록일", value: instance.uploadedAt },
   ]
@@ -264,13 +243,12 @@ function InstanceSummary({ instance, headingRef }: { instance: HubInstance; head
         <h2 id="ws-title" ref={headingRef} tabIndex={-1} className="text-2xl font-bold tracking-tight text-balance outline-none md:text-[28px]">
           {instance.name}
         </h2>
-        <p className="max-w-3xl text-[15px] leading-relaxed text-muted-foreground text-pretty">{instance.purpose}</p>
       </div>
       <div className="flex flex-col gap-3 border-t border-border bg-muted/40 px-5 py-4 md:px-7">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-muted-foreground">
           <Lock aria-hidden className="size-3.5" /> ModelHub 연동 정보
         </p>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 xl:grid-cols-4">
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
           {items.map((it) => (
             <div key={it.label} className="flex min-w-0 flex-col gap-0.5">
               <dt className="text-[13px] text-muted-foreground">{it.label}</dt>
@@ -332,8 +310,7 @@ function CompletionStrip({ instance, state, attempted, onJump, className }: Stat
 }
 
 function StatusPanel({ instance, state, attempted, onReview, onJump, className }: StatusProps) {
-  const { r, missing } = useMissing(instance, state)
-  const shortList = missing.slice(0, 3).map((m) => m.name).join(", ") + (missing.length > 3 ? ` 외 ${missing.length - 3}개` : "")
+  const r = readiness(instance, state)
   return (
     <aside aria-label="작성 현황과 등록" className={cn("flex-col gap-5 rounded-2xl bg-card p-5 ring-1 ring-border md:p-6", className)}>
       <div className="flex flex-col gap-2">
@@ -359,7 +336,7 @@ function StatusPanel({ instance, state, attempted, onReview, onJump, className }
                 </span>
               </p>
               <ul className="flex flex-col">
-                {requiredFields(g.group, state.model).map((f) => {
+                {requiredFields(g.group).map((f) => {
                   const ok = !g.errors[f.key]
                   return (
                     <li key={f.key}>
@@ -390,32 +367,10 @@ function StatusPanel({ instance, state, attempted, onReview, onJump, className }
           type="button"
           onClick={onReview}
           aria-disabled={!r.ready}
-          aria-describedby={`${instance.id}-review-reason`}
           className={cn("h-12 w-full rounded-lg px-6 text-base font-semibold", r.ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-muted text-muted-foreground hover:bg-muted/80")}
         >
           다음: 등록 내용 확인하기 →
         </button>
-        <p id={`${instance.id}-review-reason`} role="status" className={cn("flex items-start gap-1.5 text-sm leading-relaxed", !r.ready && attempted ? "font-medium text-destructive" : "text-muted-foreground")}>
-          {r.ready ? (
-            "다음 화면에서 한 번 더 확인하고 등록해요."
-          ) : (
-            <>
-              {attempted ? <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : null}
-              <span>
-                {missing.length}개를 더 채우면 검토할 수 있어요: {shortList}
-              </span>
-            </>
-          )}
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-1.5 rounded-xl bg-muted/50 px-4 py-3">
-        <p className="text-sm font-semibold">등록한 다음에는</p>
-        <ol className="flex flex-col gap-1 text-sm leading-relaxed text-muted-foreground">
-          <li>올린 파일을 자동으로 검증해요.</li>
-          <li>통과하면 바로 추론에 쓸 수 있어요.</li>
-          <li>실패하면 그 파일만 바꿔 다시 올려요.</li>
-        </ol>
       </div>
     </aside>
   )
@@ -434,14 +389,13 @@ function SummaryList({ items }: { items: { label: string; value: string; span?: 
   )
 }
 
-function groupSummary(inst: HubInstance, s: AssetState, g: Group) {
+function groupSummary(s: AssetState, g: Group) {
   if (g === "dataset") {
     const d = s.dataset
     return {
       fields: [
         { label: "제목", value: d.title, span: true },
-        { label: "데이터 카테고리", value: s.dataCategory ?? datasetCategory(inst) },
-        { label: "세부 유형", value: d.detailType },
+        { label: "데이터 카테고리", value: s.dataCategory || "미선택" },
         { label: "적용 Task", value: d.task, span: true },
         { label: "개요", value: d.summary, span: true },
         { label: "키워드", value: d.keywords.join(", ") },
@@ -451,19 +405,16 @@ function groupSummary(inst: HubInstance, s: AssetState, g: Group) {
     }
   }
   const m = s.model
-  const opt = assetOption(m.assetType)
   return {
     fields: [
       { label: "제목", value: m.title, span: true },
-      { label: "모델 자산 유형", value: `${opt.label} · ${opt.examples}`, span: true },
       { label: "적용 Task", value: m.task, span: true },
       { label: "개요", value: m.summary, span: true },
       { label: "키워드", value: m.keywords.join(", ") },
       { label: "공개 범위", value: m.visibility },
-      ...(opt.source === "reference" ? [{ label: opt.referenceLabel ?? "모델 참조", value: m.artifactReference }] : []),
-      ...(opt.dependencyLabel ? [{ label: opt.dependencyLabel, value: m.dependencyReference }] : []),
+
     ],
-    file: opt.source === "file" && s.files.model ? `${s.files.model.name} · ${formatSize(s.files.model.size)}` : undefined,
+    file: s.files.model ? `${s.files.model.name} · ${formatSize(s.files.model.size)}` : undefined,
   }
 }
 
@@ -473,28 +424,28 @@ function ReviewPanel({ instance, state, onEdit, onRegister }: { instance: HubIns
     <div className="flex flex-col gap-6 rounded-2xl bg-card p-6 ring-1 ring-border md:p-8">
       <div className="flex flex-col gap-1">
         <h3 className="text-xl font-semibold">이대로 등록할까요?</h3>
-        <p className="text-[15px] text-muted-foreground">
-          {groups.length > 1 ? "모델과 데이터셋이 하나의 등록으로 함께 올라가요. " : ""}등록이 끝나면 올린 파일을 자동으로 검증해요.
-        </p>
+        <p className="text-[15px] text-muted-foreground">업로드한 파일은 검증 후 등록돼요.</p>
       </div>
-      {groups.map((g) => {
-        const sum = groupSummary(instance, state, g)
-        const Icon = g === "model" ? Boxes : Database
-        return (
-          <div key={g} className="flex flex-col gap-4 rounded-xl bg-muted/40 p-5">
-            <h4 className="flex items-center gap-2 text-lg font-semibold">
-              <Icon aria-hidden className="size-4 text-primary" /> {GROUP_LABEL[g]} 정보
-            </h4>
-            <SummaryList items={sum.fields} />
-            {sum.file ? (
-              <p className="flex items-center gap-2 rounded-lg bg-card px-3 py-2.5 text-[15px]">
-                <Check aria-hidden className="size-4 text-success" /> <span className="font-semibold">올릴 파일</span>
-                <span className="min-w-0 truncate">{sum.file}</span>
-              </p>
-            ) : null}
-          </div>
-        )
-      })}
+      <div className={cn("grid gap-6", groups.length > 1 && "xl:grid-cols-2")}>
+        {groups.map((g) => {
+          const sum = groupSummary(state, g)
+          const Icon = g === "model" ? Boxes : Database
+          return (
+            <div key={g} className="flex min-w-0 flex-col gap-4 rounded-xl bg-muted/40 p-5">
+              <h4 className="flex items-center gap-2 text-lg font-semibold">
+                <Icon aria-hidden className="size-4 text-primary" /> {GROUP_LABEL[g]} 정보
+              </h4>
+              <SummaryList items={sum.fields} />
+              {sum.file ? (
+                <p className="mt-auto flex items-center gap-2 rounded-lg bg-card px-3 py-2.5 text-[15px]">
+                  <Check aria-hidden className="size-4 text-success" /> <span className="shrink-0 font-semibold">올릴 파일</span>
+                  <span className="min-w-0 truncate">{sum.file}</span>
+                </p>
+              ) : null}
+            </div>
+          )
+        })}
+      </div>
       <div className="flex flex-col gap-4 border-t border-border pt-5 md:flex-row md:items-center md:justify-between">
         <button type="button" onClick={onEdit} className="inline-flex items-center gap-2 self-start rounded-lg px-4 py-3 text-[15px] font-semibold hover:bg-muted">
           <ArrowLeft aria-hidden className="size-4" /> <Pencil aria-hidden className="size-4" /> 수정하기
@@ -505,13 +456,12 @@ function ReviewPanel({ instance, state, onEdit, onRegister }: { instance: HubIns
           </button>
         </div>
       </div>
-      <DemoNote>현재는 화면 시연용입니다. 파일 내용은 서버로 보내지지 않으며, 등록 후 정적 검사·로드 검사와 AAS 값 비교 화면에 예시 결과가 표시됩니다.</DemoNote>
     </div>
   )
 }
 
 function AfterRegister({ instance, state, onRetry, onCorrect, onRecheck }: { instance: HubInstance; state: AssetState; onRetry: (g: Group) => void; onCorrect: (group: Group, field: string) => void; onRecheck: () => void }) {
-  const checks = checksOf(instance, state)
+  const checks = checksOf(instance)
 
   if (state.phase === "registering") {
     return (
@@ -656,7 +606,7 @@ function HighlightedFileValue({ aasValue, fileValue, corrected }: { aasValue: st
 }
 
 function ValidationByGroup({ instance, state }: { instance: HubInstance; state: AssetState }) {
-  const checks = checksOf(instance, state)
+  const checks = checksOf(instance)
   const groups = groupsOf(instance)
   return (
     <div className={cn("grid gap-4", groups.length > 1 && "md:grid-cols-2")}>
@@ -671,7 +621,7 @@ function ValidationByGroup({ instance, state }: { instance: HubInstance; state: 
         const passed = !failed && (state.phase === "passed" || state.step >= end)
         const tone: Tone = failed ? corrected ? "warning" : "danger" : passed ? "success" : state.phase === "validating" && state.step >= base ? "progress" : "neutral"
         const label = failed ? corrected ? "재확인 필요" : "검증 실패" : passed ? "검증 통과" : tone === "progress" ? "검증 중" : state.phase === "failed" ? "검증 안 함" : "대기"
-        const fileName = g === "model" ? (assetOption(state.model.assetType).source === "file" ? state.files.model?.name : state.model.artifactReference) : state.files.dataset?.name
+        const fileName = g === "model" ? state.files.model?.name : state.files.dataset?.name
         return (
           <div key={g} className="flex flex-col gap-3 rounded-xl bg-muted/40 p-4">
             <div className="flex items-center justify-between gap-2">

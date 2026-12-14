@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertTriangle, ArrowRight, Check, CheckCircle2, FileUp, Loader2, RotateCcw, Sparkles, X } from "lucide-react"
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, FileUp, Loader2, RotateCcw, Search, Sparkles, X } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -14,6 +14,7 @@ import { saveTrainingHistory } from "@/lib/works/training-history"
 import { recordTrainingCompletion } from "@/lib/works/training-usage"
 import { setCurrentModel, useCurrentModelId } from "@/lib/works/work-context"
 import { useCaseOf } from "@/lib/works/plain"
+import { DATA_CATEGORY_BY_TYPE, DETAIL_TYPES_BY_CATEGORY, TASK_TYPES } from "@/lib/works/register-fields"
 
 type Step = "model" | "data" | "prep" | "train" | "result"
 type SplitRatio = [number, number, number]
@@ -21,12 +22,14 @@ type DataFile = { name: string; summary: string }
 type PrepItem = { id: string; title: string; detail: string; kind: "auto" | "review"; choice?: "keep" | "exclude" }
 
 const STEPS: { key: Step; label: string }[] = [
-  { key: "model", label: "AI 확인" },
-  { key: "data", label: "내 데이터 올리기" },
-  { key: "prep", label: "자동 정리" },
+  { key: "model", label: "모델 선택" },
+  { key: "data", label: "데이터 업로드" },
+  { key: "prep", label: "자동 전처리" },
   { key: "train", label: "추가 학습" },
-  { key: "result", label: "결과 보기" },
+  { key: "result", label: "학습 결과" },
 ]
+
+const MODEL_FILTER_CLASS = "h-11 min-w-0 rounded-lg border border-border bg-card px-3 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 const isImageModel = (m: Model) => m.dataType === "이미지" || m.task !== "Anomaly Detection"
 
@@ -57,7 +60,16 @@ export function Training() {
   const [modelId, setModelId] = useState(getModel(initialId) ? initialId : "yolov8-car-inspection")
   const model = getModel(modelId)!
   const dataset = getDataset(model.datasetId)
-  const returning = Boolean(ctxId) && !params.get("model")
+  const [modelQuery, setModelQuery] = useState("")
+  const [modelTask, setModelTask] = useState("")
+  const [modelDataType, setModelDataType] = useState("")
+  const searchTerm = modelQuery.trim().toLowerCase()
+  const filteredModels = models.filter((m) =>
+    (!modelTask || m.task === modelTask) &&
+    (!modelDataType || DATA_CATEGORY_BY_TYPE[m.dataType] === modelDataType) &&
+    (!searchTerm || [m.name, ...m.tags].join(" ").toLowerCase().includes(searchTerm)),
+  )
+  const canProceedWithModel = filteredModels.some((m) => m.id === modelId)
   const [step, setStep] = useState<Step>(params.get("view") === "result" ? "result" : params.get("model") ? "data" : "model")
   const [file, setFile] = useState<DataFile | null>(
     params.get("view") === "result" ? { name: "line2_exterior_1124.zip", summary: "사진 1,260장 · 라벨 포함" } : null,
@@ -144,46 +156,11 @@ export function Training() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 px-4 py-10 md:px-8">
-      <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-col gap-2">
-          <p className="text-[15px] font-medium text-primary">내 데이터로 학습</p>
-          <h1 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">우리 라인 데이터로 AI를 더 맞춰요</h1>
-          <p className="text-lg text-muted-foreground">기존 AI를 바탕으로 내 데이터를 더 배워 새 버전을 만들어요.</p>
-        </div>
-        <div className="flex items-center gap-4 rounded-2xl bg-card p-3 pr-5 ring-1 ring-border">
-          <Image src={model.image || "/placeholder.svg"} alt="" width={96} height={72} className="h-14 w-20 rounded-lg object-cover" />
-          <div className="flex flex-col">
-            <span className="text-sm text-muted-foreground">학습할 AI · {useCaseOf(model.task).problem}</span>
-            <span className="text-base font-semibold">{model.name}</span>
-            <span className="text-sm text-muted-foreground">기본 데이터: {dataset?.name}</span>
-          </div>
-        </div>
+      <header className="flex flex-col gap-2">
+        <p className="text-[15px] font-medium text-primary">내 데이터로 학습</p>
+        <h1 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">우리 현장에 맞는 AI를 만들어요</h1>
+        <p className="text-lg text-muted-foreground">기존 AI 모델에 내 데이터를 추가로 학습시켜 새로운 모델을 만들어 보세요.</p>
       </header>
-
-      {step === "model" ? (
-        <section aria-label="시작하기" className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-border md:flex-row md:items-center md:gap-8">
-          <div className="flex flex-1 flex-col gap-1">
-            <p className="text-base font-semibold">
-              {returning ? `지난번에 고른 ${model.name}로 이어서 할 수 있어요` : "내 데이터를 올리면 고른 AI가 그 데이터를 더 배워 새 버전을 만들어요"}
-            </p>
-            <p className="text-[15px] text-muted-foreground">
-              준비물: {isImageModel(model) ? "라벨이 포함된 사진 .zip" : "센서 기록 CSV를 담은 .zip"} · 기본 데이터 {dataset?.name ?? "-"}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {returning ? (
-              <span className="text-sm text-muted-foreground">다른 AI는 아래에서 고르세요</span>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setStep("data")}
-              className="inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              {returning ? "이어서 데이터 올리기" : `${model.name}로 시작`} <ArrowRight aria-hidden className="size-4" />
-            </button>
-          </div>
-        </section>
-      ) : null}
 
       <ol aria-label="학습 단계" className="grid grid-cols-5 gap-2">
         {STEPS.map((s, i) => {
@@ -203,7 +180,7 @@ export function Training() {
                 )}
               >
                 <span className={cn("text-sm tabular-nums", done ? "text-success" : "text-muted-foreground")}>
-                  {done ? "완료" : `${i + 1}단계`}
+                  STEP {i + 1}
                 </span>
                 <span className={cn("text-[15px] font-semibold", !current && !done && "text-muted-foreground")}>{s.label}</span>
               </button>
@@ -215,10 +192,30 @@ export function Training() {
       {step === "model" ? (
         <section aria-labelledby="t-model" className="flex flex-col gap-5">
           <h2 ref={headingRef} tabIndex={-1} id="t-model" className="text-2xl font-bold outline-none">
-            어떤 AI를 바탕으로 학습할까요?
+            학습할 AI 모델을 선택해 주세요.
           </h2>
+          <div className="flex flex-col gap-2">
+            <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+              <label className="relative">
+                <span className="sr-only">모델명 또는 키워드 검색</span>
+                <Search aria-hidden className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input value={modelQuery} onChange={(e) => setModelQuery(e.target.value)} placeholder="모델명 또는 키워드 검색" className={cn(MODEL_FILTER_CLASS, "w-full pl-9")} />
+              </label>
+              <select aria-label="적용 Task" value={modelTask} onChange={(e) => setModelTask(e.target.value)} className={MODEL_FILTER_CLASS}>
+                <option value="">적용 Task 전체</option>
+                {TASK_TYPES.map((task) => <option key={task}>{task}</option>)}
+              </select>
+              <select aria-label="데이터 유형" value={modelDataType} onChange={(e) => setModelDataType(e.target.value)} className={MODEL_FILTER_CLASS}>
+                <option value="">데이터 유형 전체</option>
+                {Object.keys(DETAIL_TYPES_BY_CATEGORY).map((dataType) => <option key={dataType}>{dataType}</option>)}
+              </select>
+            </div>
+            <p aria-live="polite" className="text-sm text-muted-foreground">
+              {filteredModels.length ? `학습 가능한 모델 ${filteredModels.length}개` : "검색 조건에 맞는 모델이 없어요."}
+            </p>
+          </div>
           <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {models.map((m) => {
+            {filteredModels.map((m) => {
               const selected = m.id === model.id
               return (
                 <li key={m.id}>
@@ -245,10 +242,11 @@ export function Training() {
           <div className="flex justify-end">
             <button
               type="button"
+              disabled={!canProceedWithModel}
               onClick={() => setStep("data")}
-              className="inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary/90"
+              className="inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              이 AI로 진행 <ArrowRight aria-hidden className="size-4" />
+              다음: 데이터 업로드 <ArrowRight aria-hidden className="size-4" />
             </button>
           </div>
         </section>
@@ -360,9 +358,9 @@ export function Training() {
                 type="button"
                 disabled={pending > 0}
                 onClick={() => setStep("train")}
-                className="h-12 rounded-lg bg-primary font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
               >
-                {pending > 0 ? `${pending}가지를 먼저 골라 주세요` : "이대로 학습 준비"}
+                다음: 추가 학습 <ArrowRight aria-hidden className="size-4" />
               </button>
               <button type="button" onClick={() => setStep("data")} className="text-[15px] font-medium text-primary hover:underline">
                 다른 파일 올리기
@@ -569,7 +567,7 @@ function DataStep({
               onClick={onNext}
               className="inline-flex h-12 items-center justify-center gap-2 self-start rounded-lg bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary/90"
             >
-              자동 정리 시작 <ArrowRight aria-hidden className="size-4" />
+              다음: 자동 전처리 <ArrowRight aria-hidden className="size-4" />
             </button>
           </div>
         ) : (

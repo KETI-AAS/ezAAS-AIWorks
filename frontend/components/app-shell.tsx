@@ -30,9 +30,7 @@ const NAV = [
 function Brand() {
   return (
     <Link href="/" className="flex items-center gap-2.5" aria-label="AI Works 홈">
-      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-        AW
-      </span>
+      <Image src="/ezAAS_logo.svg" alt="" width={72} height={28} className="h-7 w-[72px] shrink-0 object-contain" />
       <span className="flex flex-col leading-tight">
         <span className="text-[15px] font-bold tracking-tight">AI Works</span>
         <span className="text-xs text-muted-foreground">제조 AI 체험 공간</span>
