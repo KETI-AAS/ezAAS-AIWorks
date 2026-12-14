@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertTriangle, Boxes, Check, Database, FileUp, Info, Loader2, Plus, Wand2, X } from "lucide-react"
+import { AlertTriangle, Boxes, Check, Database, FileUp, Info, Loader2, Plus, X } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
@@ -104,12 +104,11 @@ type GroupFormProps = {
   showError: (group: Group, key: string) => boolean
   onTouch: (group: Group, key: string) => void
   onPatch: (next: Patch) => void
-  onSample: () => void
 }
 
 type FieldCtx = { err: (k: string) => string | undefined; done: (k: string) => boolean; onTouch: (k: string) => void }
 
-export function AssetGroupForm({ inst, group, state, showError, onTouch, onPatch, onSample }: GroupFormProps) {
+export function AssetGroupForm({ inst, group, state, showError, onTouch, onPatch }: GroupFormProps) {
   const r = readiness(inst, state).groups.find((g) => g.group === group)!
   const ctx: FieldCtx = {
     err: (key) => (showError(group, key) ? r.errors[key] : undefined),
@@ -139,9 +138,6 @@ export function AssetGroupForm({ inst, group, state, showError, onTouch, onPatch
             </p>
           </div>
         </div>
-        <button type="button" onClick={onSample} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10">
-          <Wand2 aria-hidden className="size-4" /> 예시 값으로 채우기
-        </button>
       </header>
 
       <SubSection title={`${GROUP_LABEL[group]} 설명`} done={count(desc)} total={desc.length}>

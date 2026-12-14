@@ -186,7 +186,6 @@ export const HUB_INSTANCES: HubInstance[] = [
   },
 ]
 
-export const KIND_LABEL: Record<InstanceKind, string> = { model: "모델", dataset: "데이터셋", combined: "모델 + 데이터셋" }
 export const GROUP_LABEL: Record<Group, string> = { model: "모델", dataset: "데이터셋" }
 
 export function groupsOf(inst: HubInstance): Group[] {
@@ -195,7 +194,7 @@ export function groupsOf(inst: HubInstance): Group[] {
 
 export const datasetCategory = (inst: HubInstance) => dataCategoryFromFileType(inst.imported.datasetFileType ?? "")
 
-export function sampleFilled(inst: HubInstance, group: Group, current: AssetState): Partial<AssetState> {
+function sampleFilled(inst: HubInstance, group: Group, current: AssetState): Partial<AssetState> {
   if (group === "model") return { model: { ...current.model, ...inst.sample.model }, files: { ...current.files, model: inst.sample.files.model } }
   return { dataset: { ...current.dataset, ...inst.sample.dataset }, files: { ...current.files, dataset: inst.sample.files.dataset } }
 }

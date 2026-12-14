@@ -16,9 +16,7 @@ import {
   groupsOf,
   HUB_INSTANCES,
   INITIAL_STATES,
-  KIND_LABEL,
   readiness,
-  sampleFilled,
   type AssetState,
   type Group,
   type HubInstance,
@@ -31,11 +29,10 @@ type Patch = Partial<AssetState> | ((s: AssetState) => Partial<AssetState>)
 
 export function Register() {
   const [states, setStates] = useState<Record<string, AssetState>>(INITIAL_STATES)
-  const [selectedId, setSelectedId] = useState("weld-qc-bundle")
   const [importedId, setImportedId] = useState<string | null>(null)
   const [query, setQuery] = useState("")
-  const eligible = HUB_INSTANCES.filter((i) => i.kind === "combined")
-  const instance = eligible.find((i) => i.id === selectedId) ?? eligible[0]
+  const instance = HUB_INSTANCES.find((i) => i.id === importedId && i.kind === "combined")
+  const state = instance ? states[instance.id] : undefined
 
   const patch = useCallback(
     (id: string, next: Patch) =>
@@ -55,6 +52,7 @@ export function Register() {
         const next = { ...prev }
         for (const inst of HUB_INSTANCES) {
           const s = prev[inst.id]
+          if (!s) continue
           if (s.phase === "registering") {
             next[inst.id] = { ...s, phase: "validating", step: 0 }
             continue
@@ -77,18 +75,18 @@ export function Register() {
     return HUB_INSTANCES.filter((i) => i.name.toLowerCase().includes(q) || i.hubId.toLowerCase().includes(q))
   }, [query])
 
-  const phase = states[instance.id].phase
-  const current = importedId !== instance.id ? 0 : phase === "edit" ? 1 : phase === "review" ? 2 : 3
+  const phase = state?.phase
+  const current = !phase ? 0 : phase === "edit" ? 1 : phase === "review" ? 2 : 3
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-8 md:px-8">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-2xl font-bold tracking-tight text-balance md:text-3xl">자산 등록</h1>
-          <p className="text-[15px] leading-relaxed text-muted-foreground text-pretty">ezAAS 허브에서 instance를 가져오면 AI Dataset과 AI ModelNameplate 메타데이터를 추출해요.</p>
+          <p className="text-[15px] leading-relaxed text-muted-foreground text-pretty">ezAAS Model Hub에서 작성한 Instance를 가져와 AI 자산으로 등록해요.</p>
         </div>
         <ol aria-label="등록 순서" className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm">
-          {["instance 고르기", "설명·파일 채우기", "검토 후 등록", "파일 자동 검증"].map((t, i) => {
+          {["Instance 선택", "자산 정보 입력", "검토 및 등록", "자산 검증"].map((t, i) => {
             const done = i < current || phase === "passed"
             const active = i === current && phase !== "passed"
             return (
@@ -114,29 +112,22 @@ export function Register() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <nav aria-label="ezAAS 허브에서 모델 가져오기" className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-          <div className="flex flex-col gap-2">
-            <h2 className="text-sm font-semibold text-muted-foreground">ezAAS 허브에서 모델 가져오기</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">내가 작성한 instance 목록 · 두 서브모델이 있는 항목만 가져올 수 있어요.</p>
-          </div>
+        <nav aria-label="내 Instance 목록" className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+          <h2 className="text-base font-semibold text-muted-foreground">내 Instance 목록</h2>
           <label className="relative">
             <span className="sr-only">instance 이름 또는 ID로 찾기</span>
             <Search aria-hidden className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="이름 또는 instance ID" className="h-11 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="이름 또는 Instance ID" className="h-11 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           </label>
           <ul className="flex flex-col gap-2">
             {filtered.map((item) => {
-              const canImport = item.kind === "combined"
               return (
                 <li key={item.id} className={cn("rounded-xl border bg-card p-3", item.id === importedId ? "border-primary" : "border-border")}>
                   <p className="text-sm font-semibold leading-snug">{item.name}</p>
                   <p className="mt-1 break-all text-xs text-muted-foreground">{item.hubId}</p>
-                  <p className={cn("mt-2 text-xs", canImport ? "text-primary" : "text-muted-foreground")}>
-                    {canImport ? "AI Dataset + AI ModelNameplate" : item.kind === "dataset" ? "AI Dataset만 있음" : "AI ModelNameplate만 있음"}
-                  </p>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span className="text-xs text-muted-foreground">{item.uploadedAt}</span>
-                    <button type="button" disabled={!canImport} onClick={() => { setSelectedId(item.id); setImportedId(item.id) }} className="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:opacity-60">
+                    <button type="button" disabled={item.kind !== "combined"} onClick={() => setImportedId(item.id)} className="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:opacity-60">
                       {item.id === importedId ? "가져옴 ✓" : "가져오기 →"}
                     </button>
                   </div>
@@ -144,16 +135,15 @@ export function Register() {
               )
             })}
           </ul>
-          {filtered.length === 0 ? <p className="text-sm text-muted-foreground">검색 결과가 없어요.</p> : null}
+          {filtered.length === 0 ? <p className="text-sm text-muted-foreground">{query.trim() ? "검색 결과가 없어요." : "가져올 Instance가 없어요."}</p> : null}
         </nav>
 
-        {importedId === instance.id ? (
-          <Workspace key={instance.id} instance={instance} state={states[instance.id]} onPatch={(n) => patch(instance.id, n)} />
+        {instance && state ? (
+          <Workspace key={instance.id} instance={instance} state={state} onPatch={(n) => patch(instance.id, n)} />
         ) : (
           <section className="flex min-h-72 flex-col items-center justify-center rounded-2xl bg-card p-8 text-center ring-1 ring-border">
             <Layers aria-hidden className="mb-4 size-9 text-primary" />
-            <h2 className="text-xl font-bold">가져올 instance를 선택해 주세요</h2>
-            <p className="mt-2 text-[15px] text-muted-foreground">왼쪽 목록에서 AI Dataset과 AI ModelNameplate가 모두 있는 항목을 가져오면 메타데이터를 작성할 수 있어요.</p>
+            <h2 className="text-xl font-bold">{HUB_INSTANCES.length > 0 ? "가져올 Instance를 선택해 주세요" : "등록할 Instance가 없어요"}</h2>
           </section>
         )}
       </div>
@@ -196,7 +186,7 @@ function Workspace({ instance, state, onPatch }: { instance: HubInstance; state:
 
   return (
     <section aria-labelledby="ws-title" className="flex min-w-0 flex-col gap-6">
-      <InstanceSummary instance={instance} state={state} headingRef={headingRef} />
+      <InstanceSummary instance={instance} headingRef={headingRef} />
 
       {state.phase === "edit" ? (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -211,7 +201,6 @@ function Workspace({ instance, state, onPatch }: { instance: HubInstance; state:
                 showError={showError}
                 onTouch={touch}
                 onPatch={onPatch}
-                onSample={() => onPatch((s) => sampleFilled(instance, g, s))}
               />
             ))}
             <StatusPanel {...statusProps} className="flex xl:hidden" />
@@ -261,41 +250,17 @@ function Workspace({ instance, state, onPatch }: { instance: HubInstance; state:
   )
 }
 
-function StageTrack({ phase }: { phase: AssetState["phase"] }) {
-  const registered = !["edit", "review", "registering"].includes(phase)
-  const reg: { label: string; tone: Tone } =
-    phase === "edit" ? { label: "작성 중", tone: "warning" } : phase === "review" ? { label: "검토 중", tone: "progress" } : phase === "registering" ? { label: "등록 중", tone: "progress" } : { label: "등록 완료", tone: "success" }
-  const val: { label: string; tone: Tone } =
-    phase === "passed" ? { label: "파일 검증 완료", tone: "success" } : phase === "failed" ? { label: "파일 검증 실패", tone: "danger" } : phase === "validating" ? { label: "파일 검증 중", tone: "progress" } : { label: "검증 전", tone: "neutral" }
-  return (
-    <span className="flex items-center gap-2" aria-label="진행 상태">
-      <StatusTag tone={reg.tone}>{reg.label}</StatusTag>
-      <span aria-hidden className="text-muted-foreground">
-        →
-      </span>
-      <StatusTag tone={registered ? val.tone : "neutral"}>{val.label}</StatusTag>
-    </span>
-  )
-}
-
-function InstanceSummary({ instance, state, headingRef }: { instance: HubInstance; state: AssetState; headingRef: React.RefObject<HTMLHeadingElement | null> }) {
-  const groups = groupsOf(instance)
-  const phase = state.phase
+function InstanceSummary({ instance, headingRef }: { instance: HubInstance; headingRef: React.RefObject<HTMLHeadingElement | null> }) {
   const items = [
     { label: "작성자", value: instance.imported.author },
+    { label: "Instance ID", value: instance.hubId },
     { label: "버전", value: instance.imported.version },
-    ...(groups.includes("model") ? [{ label: "AAS Framework", value: instance.imported.framework ?? "—" }] : []),
-    ...(groups.includes("dataset") ? [{ label: "AAS 파일 유형", value: instance.imported.datasetFileType ?? "—" }] : []),
-    { label: "Model Hub 업로드", value: instance.uploadedAt },
+    { label: "등록일", value: instance.uploadedAt },
   ]
   return (
     <div className="flex flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border">
       <div className="flex flex-col gap-2 px-5 py-5 md:px-7">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-md bg-muted px-2.5 py-1 text-sm font-semibold">{KIND_LABEL[instance.kind]}</span>
-          <StageTrack phase={phase} />
-          {instance.prototype ? <span className="rounded-full border border-dashed border-warning px-2 py-0.5 text-xs text-warning-foreground">프로토타입</span> : null}
-        </div>
+        <p className="text-sm font-semibold text-muted-foreground">선택한 Instance</p>
         <h2 id="ws-title" ref={headingRef} tabIndex={-1} className="text-2xl font-bold tracking-tight text-balance outline-none md:text-[28px]">
           {instance.name}
         </h2>
@@ -303,27 +268,17 @@ function InstanceSummary({ instance, state, headingRef }: { instance: HubInstanc
       </div>
       <div className="flex flex-col gap-3 border-t border-border bg-muted/40 px-5 py-4 md:px-7">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-muted-foreground">
-          <Lock aria-hidden className="size-3.5" /> ModelHub에서 가져온 정보
-          <span className="font-normal">· 파일 검사 후 실제 값과 비교해요</span>
-          <span className="font-mono text-xs font-normal">{instance.hubId}</span>
+          <Lock aria-hidden className="size-3.5" /> ModelHub 연동 정보
         </p>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 2xl:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 xl:grid-cols-4">
           {items.map((it) => (
             <div key={it.label} className="flex min-w-0 flex-col gap-0.5">
               <dt className="text-[13px] text-muted-foreground">{it.label}</dt>
-              <dd className="truncate text-[15px] font-semibold">
-                {it.value}
-                {"note" in it && it.note ? <span className="ml-1.5 font-mono text-xs font-normal text-muted-foreground">{it.note}</span> : null}
-              </dd>
+              <dd className="break-all text-[15px] font-semibold">{it.value}</dd>
             </div>
           ))}
         </dl>
       </div>
-      {instance.prototype ? (
-        <div className="border-t border-border px-5 py-3 md:px-7">
-          <DemoNote>모델과 데이터셋을 한 번에 등록하는 프로토타입이에요. 두 그룹을 모두 채워야 등록할 수 있어요.</DemoNote>
-        </div>
-      ) : null}
     </div>
   )
 }
