@@ -73,7 +73,8 @@ export function supportsTabularMapping(model: Model): boolean {
 export type RequirementSource = "model-aas" | "uploaded-aas" | "model-inputs"
 
 export interface ModelRequirements {
-  model: { id: string; name: string }
+  // task: 모델의 과제 종류(회귀 · 분류 등) — DatasetEngine 의 공통 · 특화 전처리가 쓴다
+  model: { id: string; name: string; task?: string }
   set: RequirementSet
   source: RequirementSource
   sourceLabel: string
@@ -104,15 +105,15 @@ export async function resolveModelRequirements(model: Model, aasFile?: File | nu
     } catch {
       throw new Error("AAS JSON 파일을 읽을 수 없습니다 (AASX 는 JSON 으로 변환 후 올려 주세요)")
     }
-    result = { model: { id: model.id, name: model.name }, set: await mapping.parseRequirements(env, true), source: "uploaded-aas", sourceLabel: `업로드한 AAS (${aasFile.name})` }
+    result = { model: { id: model.id, name: model.name, task: model.task }, set: await mapping.parseRequirements(env, true), source: "uploaded-aas", sourceLabel: `업로드한 AAS (${aasFile.name})` }
   } else {
     const { aas: registered, reason: aasReason } = await registeredModelAas(model)
     missingAasReason = aasReason
     const res = registered ? null : await fetch(`${AAS_BASE}/${encodeURIComponent(model.id)}.json`).catch(() => null)
     if (registered) {
-      result = { model: { id: model.id, name: model.name }, set: await mapping.parseRequirements(registered, true), source: "model-aas", sourceLabel: "등록된 모델 AAS (AI Works 테이블)" }
+      result = { model: { id: model.id, name: model.name, task: model.task }, set: await mapping.parseRequirements(registered, true), source: "model-aas", sourceLabel: "등록된 모델 AAS (AI Works 테이블)" }
     } else if (res?.ok) {
-      result = { model: { id: model.id, name: model.name }, set: await mapping.parseRequirements(await res.json(), true), source: "model-aas", sourceLabel: "모델 AAS (AI Model Nameplate)" }
+      result = { model: { id: model.id, name: model.name, task: model.task }, set: await mapping.parseRequirements(await res.json(), true), source: "model-aas", sourceLabel: "모델 AAS (AI Model Nameplate)" }
     } else {
       const ins = model.inputs ?? []
       if (ins.length && ins.every((i) => isColumnLike(i.shape))) {
@@ -123,7 +124,7 @@ export async function resolveModelRequirements(model: Model, aasFile?: File | nu
           inputs: ins.map((i) => ({ name: i.name, type: i.type, description: i.description })),
           outputs: outs.map((o) => ({ name: o.name, type: o.type, description: o.description })),
         }
-        result = { model: { id: model.id, name: model.name }, set: await mapping.parseRequirements(env, true), source: "model-inputs", sourceLabel: "모델 입력 정의 (레지스트리)" }
+        result = { model: { id: model.id, name: model.name, task: model.task }, set: await mapping.parseRequirements(env, true), source: "model-inputs", sourceLabel: "모델 입력 정의 (레지스트리)" }
       }
     }
   }
@@ -429,7 +430,7 @@ export async function generateDataset(session: LiveSession): Promise<GenerateRes
     const m = session.requirements.model
     return {
       ok: true,
-      dataset: await mapping.generate(session.buildId, { outputFormat: "csv", catalogKey: m.id, name: `${m.id}-ai-ready-${stamp}` }),
+      dataset: await mapping.generate(session.buildId, { outputFormat: "csv", catalogKey: m.id, name: `${m.id}-ai-ready-${stamp}`, task: m.task }),
     }
   } catch (e) {
     return { ok: false, issues: issuesOf(e) }

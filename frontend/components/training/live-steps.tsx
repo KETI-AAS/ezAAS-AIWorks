@@ -52,6 +52,7 @@ import { Separator } from "@/components/ui/separator"
 import { AasViewerDialog } from "@/components/registry/aas-viewer-dialog"
 import {
   type AIReadyDataset,
+  type PreprocessingRecord,
   type SchemaGroup,
   type SpecSuggestion,
   catalog as catalogApi,
@@ -1298,7 +1299,7 @@ export function LivePreprocessingStep({
       <CardContent className="p-0">
         <div className="flex flex-col gap-4 border-b border-border px-6 py-6 sm:flex-row sm:items-start sm:justify-between">
           <StepHeader n={5} title="자동 전처리">
-            확정된 매핑 명세대로 필요한 컬럼만 저장소에서 추출해 단위 변환·자료형 변환·결측 처리 후 AI-Ready 데이터셋을 만듭니다.
+            확정된 매핑 명세대로 필요한 컬럼만 추출해 표준 데이터를 만들고, 공통 전처리(품질 평가·표기 정리)와 특화 전처리(모델 입력 맞춤 코드 생성·검증)를 거쳐 AI-Ready 데이터셋을 만듭니다. 전처리 에이전트(Gemma)가 돌아 몇 분 걸립니다.
           </StepHeader>
           <Badge
             className={cn(
@@ -1395,6 +1396,8 @@ export function LivePreprocessingStep({
               </ul>
             )}
 
+            <PreprocessingCard record={dataset.lineage?.specialized} />
+
             <CatalogCard dataset={dataset} />
 
             <section className="flex flex-col gap-3">
@@ -1453,6 +1456,66 @@ const LAYER_LABEL: Record<string, string> = {
 }
 
 /** 생성된 데이터셋이 AAS 카탈로그(ai-ready 버킷)에 어떻게 등록됐는지 */
+const QUALITY_LABEL: Record<string, string> = { accuracy: "정확성", relevance: "관련성", completeness: "완전성", conciseness: "표현 일관성" }
+
+/** 공통 · 특화 전처리 결과(전처리 에이전트) — DatasetEngine 이 AI Works 테이블에도 같은 내용을 남긴다 */
+function PreprocessingCard({ record }: { record?: PreprocessingRecord }) {
+  if (!record) return null
+  if (record.status === "skipped") {
+    return <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">공통 · 특화 전처리를 건너뛰었습니다 — {record.note}</p>
+  }
+  const c = record.common
+  const sp = record.specialized
+  return (
+    <section className="grid gap-3 lg:grid-cols-2" aria-label="공통 · 특화 전처리">
+      <div className="rounded-xl border border-border bg-background p-5">
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold">공통 전처리</h3>
+          <Badge variant="secondary" className="font-normal">품질 평가 · 표기 정리</Badge>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {Object.entries(c?.quality_criteria ?? {}).map(([k, passed]) => (
+            <Badge key={k} variant="outline" className={cn("gap-1 font-normal", passed ? "border-emerald-200 text-emerald-700" : "border-amber-200 text-amber-700")}>
+              {passed ? <Check className="size-3" /> : <CircleX className="size-3" />}
+              {QUALITY_LABEL[k] ?? k}
+            </Badge>
+          ))}
+        </div>
+        {(c?.quality_findings ?? []).length > 0 && (
+          <ul className="mt-3 flex flex-col gap-1 text-xs text-muted-foreground">
+            {(c?.quality_findings ?? []).map((f, i) => (
+              <li key={i}>
+                <span className="font-medium text-foreground">{QUALITY_LABEL[f.criterion] ?? f.criterion}</span>
+                {f.columns.length > 0 && ` (${f.columns.join(", ")})`} — {f.evidence}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-xs text-muted-foreground">표기 정리 {c?.cleaning_changes ?? 0}건 · 행 순서와 정답 열은 그대로 둡니다</p>
+      </div>
+      <div className="rounded-xl border border-border bg-background p-5">
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold">특화 전처리</h3>
+          <Badge variant="outline" className={cn("gap-1 font-normal", sp?.validation_passed ? "border-emerald-200 text-emerald-700" : "border-red-200 text-red-700")}>
+            {sp?.validation_passed ? <Check className="size-3" /> : <CircleX className="size-3" />}
+            {sp?.validation_passed ? "모델 입력 검증 통과" : `검증 실패${sp?.failed_stage ? ` (${sp.failed_stage})` : ""}`}
+          </Badge>
+        </div>
+        <ul className="mt-3 flex list-disc flex-col gap-1 pl-5 text-xs text-muted-foreground">
+          {(sp?.plan ?? []).map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-muted-foreground">
+          모델 입력 배열 {sp?.output_shape ? sp.output_shape.join(" × ") : "-"} · 제외 행 {sp?.dropped_row_positions?.length ?? 0}개 · 코드 생성 {sp?.attempts ?? 0}회
+          {record.agent_run_id && <> · 실행 <span className="font-mono">{record.agent_run_id}</span></>}
+        </p>
+        {sp?.error && <p className="mt-2 text-xs text-red-700">{sp.error}</p>}
+      </div>
+    </section>
+  )
+}
+
 function CatalogCard({ dataset }: { dataset: AIReadyDataset }) {
   const cat = dataset.catalog
   const [env, setEnv] = useState<AasEnvironment | null>(null)

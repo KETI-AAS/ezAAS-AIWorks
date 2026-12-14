@@ -293,6 +293,31 @@ export interface AIReadyDataset {
   spec_id?: string
   version?: string
   catalog?: Partial<CatalogInfo>
+  lineage?: { specialized?: PreprocessingRecord }
+}
+
+/** 공통 · 특화 전처리(전처리 에이전트) 기록 — DatasetEngine lineage.specialized · AI Works 테이블 dataset_build.preprocessing_result */
+export interface PreprocessingRecord {
+  status: "done" | "common_only" | "skipped"
+  note?: string
+  agent_run_id?: string
+  task?: string
+  common?: {
+    quality_flag: boolean | null
+    quality_criteria: Record<string, boolean> | null
+    quality_findings: { criterion: string; kind: string; columns: string[]; evidence: string }[] | null
+    cleaning_changes: number | null
+  }
+  specialized?: {
+    plan: string[] | null
+    output_shape: number[] | null
+    input_rows: number | null
+    dropped_row_positions: number[] | null
+    attempts: number | null
+    validation_passed: boolean | null
+    failed_stage: string | null
+    error: string | null
+  }
 }
 
 export const mapping = {
@@ -320,11 +345,13 @@ export const mapping = {
       requirement_set_id: requirementSetId,
     }),
   /** catalogKey: 카탈로그 폴더(ai-ready/{catalogKey}/{dataset_id}/) — 플랫폼 모델 ID */
-  generate: (buildId: string, opts: { outputFormat?: string; name?: string; catalogKey?: string } = {}) =>
+  // task: 모델의 과제 종류 — 표준 데이터 다음의 공통 · 특화 전처리(전처리 에이전트)가 쓴다
+  generate: (buildId: string, opts: { outputFormat?: string; name?: string; catalogKey?: string; task?: string } = {}) =>
     call<AIReadyDataset>("POST", `/mapping/builds/${buildId}/generate`, {
       output_format: opts.outputFormat ?? "csv",
       name: opts.name,
       catalog_key: opts.catalogKey,
+      task: opts.task,
     }),
 }
 

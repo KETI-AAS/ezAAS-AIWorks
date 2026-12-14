@@ -117,6 +117,8 @@ class GenerateRequest(BaseModel):
     # 카탈로그 폴더 키 = 플랫폼의 모델 ID (ai-ready/{catalog_key}/{dataset_id}/). 없으면 모델 AAS 에서 유도
     catalog_key: Optional[str] = None
     processing: Optional[ProcessingOptions] = None
+    # 모델의 과제 종류(Regression · Classification 등) — ③ 공통 · 특화 전처리(전처리 에이전트)가 쓴다
+    task: Optional[str] = None
 
 
 class AIReadyDataset(BaseModel):

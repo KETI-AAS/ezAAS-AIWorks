@@ -5,8 +5,8 @@
        빌드·매핑·확정 → dataset_build (mapping_result: 후보·결정·명세·기준 데이터셋)
     ② 표준 데이터    → storage_object(standard 파일) → dataset_build.standard_storage_object_id, preprocessing_result
        생성 실패     → dataset_build (current_step=validation_failed, preprocessing_result.validation)
-    ③ AI-Ready      → storage_object(ai-ready 파일 · aas.json) → ai_ready_dataset(+ aas_storage_object_id),
-                       dataset_build 의 특화 전처리·미리보기 결과
+    ③ AI-Ready      → storage_object(ai-ready 파일 · aas.json · 전처리 결과 파일) → ai_ready_dataset(+ aas_storage_object_id),
+                       dataset_build 의 공통 · 특화 전처리(preprocessing_result.specialized) · 미리보기 결과
     모든 이벤트      → audit_log
 
 서비스 내부 id(lds_…, bld_…, ard_…)는 JSON 컬럼에 함께 남겨 같은 행을 다시 찾는다
@@ -218,7 +218,7 @@ class AiWorksRecorder:
         return int(row[0]) if row else None
 
     def _model(self, cur, rs: Any) -> tuple[int, int]:
-        """요구조건(모델 AAS) → (ai_model_id, ai_model_version_id). AAS id 또는 서브모델 id 로 찾는다."""
+        """요구조건(모델 AAS) → (ai_model_id, ai_model_version_id). 제품 AAS id(product_aas_identifier) 또는 셸 id(aas_instance) 로 찾는다."""
         ids = [i for i in (getattr(rs, "aas_identifier", None), getattr(rs, "submodel_id", None)) if i]
         if ids:
             cur.execute(
@@ -229,6 +229,22 @@ class AiWorksRecorder:
                   FROM ai_model m
                  WHERE m.product_aas_identifier = ANY(%s) AND m.deleted_at IS NULL
                  ORDER BY m.ai_model_id DESC LIMIT 1
+                """, (ids,))
+            row = cur.fetchone()
+            if row and row[1] is not None:
+                return int(row[0]), int(row[1])
+            # 모델 등록(capability-discovery)은 ai_model.product_aas_identifier 에 제품 URI(URIOfTheProduct)를 쓰고,
+            # 셸 id 는 aas_instance.aas_identifier 에 둔다. 요구조건이 셸 id 를 들고 오면 그 길로 찾는다.
+            cur.execute(
+                """
+                SELECT m.ai_model_id,
+                       COALESCE(m.current_model_version_id,
+                                (SELECT max(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = m.ai_model_id))
+                  FROM aas_instance i
+                  JOIN aas_composition c ON c.aas_composition_id = i.aas_composition_id
+                  JOIN ai_model m ON m.ai_model_id = c.ai_model_id
+                 WHERE i.aas_identifier = ANY(%s) AND m.deleted_at IS NULL
+                 ORDER BY i.aas_instance_id DESC LIMIT 1
                 """, (ids,))
             row = cur.fetchone()
             if row and row[1] is not None:
@@ -390,7 +406,18 @@ class AiWorksRecorder:
                     """, (bid, so, aas_so, ds.name, ds.format, ds.version, ds.record_count, ds.column_count))
                 rid = int(cur.fetchone()[0])
             lineage = ds.lineage or {}
-            prep = {"specialized": lineage.get("specialized"),
+            # 공통 · 특화 전처리 결과 파일(catalog.publish 가 ai-ready/.../preprocessing/ 에 올린 것)마다 storage_object 1행
+            prep_objects: dict[str, int] = {}
+            for name, info in (ds.catalog.get("preprocessing") or {}).items():
+                pb, pk = self._location(info["uri"])
+                prep_objects[name] = self.upsert_storage_object(
+                    cur, bucket=pb, key=pk, file_name=name, size=info.get("bytes") or 0,
+                    content_hash=info.get("sha256"), object_type="preprocessing_artifact",
+                    content_type=info.get("content_type"))
+            specialized_rec = dict(lineage.get("specialized") or {})
+            specialized_rec.pop("artifacts_local", None)  # 이 서비스 안의 임시 경로 — DB 에는 저장소 행 번호로 남긴다
+            specialized_rec["storage_object_ids"] = prep_objects
+            prep = {"specialized": specialized_rec,
                     "ai_ready": {"storage_object_id": so, "aas_storage_object_id": aas_so,
                                  "content_hash": ds.content_hash, "record_count": ds.record_count}}
             preview = {

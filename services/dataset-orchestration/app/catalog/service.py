@@ -67,7 +67,18 @@ class CatalogService:
         layers = self._layers(legacy, (dataset.lineage.get("standard") or {}).get("uri"))
         env = build_dataset_aas(dataset, spec, rs, legacy, storage_uri=data_uri, aas_uri=aas_uri, layers=layers)
         _, aas_bytes, aas_sha = self._put_json(bucket, f"{prefix}aas.json", env)
+        # 공통 · 특화 전처리 결과 파일(모델 입력 배열 · 생성 코드 · 검증 보고) → 같은 폴더의 preprocessing/
+        preprocessing: dict[str, dict[str, Any]] = {}
+        for name, local in ((dataset.lineage.get("specialized") or {}).get("artifacts_local") or {}).items():
+            fp = Path(local)
+            if not fp.is_file():
+                continue
+            ctype = {"json": "application/json", "py": "text/x-python", "npy": "application/octet-stream"}.get(fp.suffix.lstrip("."))
+            uri = self.store.put_file(bucket, f"{prefix}preprocessing/{name}", fp, ctype)
+            data = fp.read_bytes()
+            preprocessing[name] = {"uri": uri, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "content_type": ctype}
         return {
+            "preprocessing": preprocessing,
             "aas_id": env["assetAdministrationShells"][0]["id"],
             "aas_uri": aas_uri,
             "aas_bytes": aas_bytes,

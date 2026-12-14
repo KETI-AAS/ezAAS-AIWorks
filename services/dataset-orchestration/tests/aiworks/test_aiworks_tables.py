@@ -18,7 +18,7 @@ DSN = os.getenv("AIWORKS_TEST_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not DSN, reason="AIWORKS_TEST_DATABASE_URL 미설정 — AI Works 테이블 통합 테스트 생략")
 
 TABLES = ["app_user", "storage_object", "ai_model", "model_version", "ai_dataset", "dataset_version",
-          "aas_composition", "legacy_dataset", "dataset_build", "ai_ready_dataset", "audit_log"]
+          "aas_composition", "aas_instance", "legacy_dataset", "dataset_build", "ai_ready_dataset", "audit_log"]
 USER = "data-user@aiworks.test"
 
 
@@ -161,6 +161,27 @@ def test_unregistered_model_is_rejected(aiworks_client, schema, aas_env, legacy_
     r = c.post("/api/v1/mapping/builds", json={"requirement_set_id": rid, "legacy_dataset_id": lid})
     assert r.status_code == 409 and "등록되어 있지 않아" in json.dumps(r.json(), ensure_ascii=False)
     assert _q(schema, "SELECT count(*) FROM dataset_build")[0][0] == 0
+
+
+def test_model_registered_with_product_uri_is_found_by_shell_id(aiworks_client, schema, aas_env, legacy_bytes, legacy_meta):
+    """모델 등록(capability-discovery)처럼 ai_model 에는 제품 URI 를, 셸 id 는 aas_instance 에 둔 경우도 모델을 찾는다."""
+    c = aiworks_client
+    shell_id = aas_env["assetAdministrationShells"][0]["id"]
+    vid = _seed(schema, "urn:product:motor:v1")  # 제품 URI — 셸 id 와 다르다
+    uid = _q(schema, "SELECT app_user_id FROM app_user WHERE email = %s", (USER,))[0][0]
+    mid = _q(schema, "SELECT ai_model_id FROM model_version WHERE ai_model_version_id = %s", (vid,))[0][0]
+    did = _q(schema, "INSERT INTO ai_dataset (name, task_type, product_aas_identifier) VALUES ('motor data', 'regression', 'urn:product:motor-data:v1') RETURNING ai_dataset_id")[0][0]
+    cid = _q(schema, "INSERT INTO aas_composition (app_user_id, ai_dataset_id, ai_model_id) VALUES (%s, %s, %s) "
+                     "RETURNING aas_composition_id", (uid, did, mid))[0][0]
+    _q(schema, "INSERT INTO aas_instance (aas_composition_id, aas_identifier, aas_json) VALUES (%s, %s, '{}') "
+               "RETURNING aas_instance_id", (cid, shell_id))
+
+    rid = c.post("/api/v1/mapping/requirements/parse", json=aas_env).json()["requirement_set_id"]
+    lid = c.post("/api/v1/mapping/legacy-datasets", files={"file": ("m.csv", legacy_bytes, "text/csv")},
+                 data={"metadata": legacy_meta}).json()["legacy_dataset_id"]
+    r = c.post("/api/v1/mapping/builds", json={"requirement_set_id": rid, "legacy_dataset_id": lid})
+    assert r.status_code == 201, r.text
+    assert _q(schema, "SELECT ai_model_version_id FROM dataset_build")[0][0] == vid
 
 
 def test_missing_user_is_rejected(aiworks_client, schema, legacy_bytes, legacy_meta):
