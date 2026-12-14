@@ -3,6 +3,7 @@
 import { HISTORY_NOT_SERVED, useRunHistory } from "@/hooks/use-run-history"
 import type { LocalRun } from "@/hooks/use-inference-run"
 import { Button } from "@/components/ui/button"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { provenanceWord } from "@/lib/inference/provenance"
 
 const when = (iso: string) => {
@@ -77,42 +78,42 @@ export function RunHistory({ versionId, refreshKey, session, selectedId, onSelec
         <p className="text-sm text-muted-foreground">{h.loading ? "기록을 읽는 중입니다." : h.notServed ? "이 화면에서 실행한 것이 아직 없습니다." : "아직 기록이 없습니다."}</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full border-collapse text-sm">
-            <thead className="bg-muted/35 text-left text-xs">
-              <tr>
+          <Table className="w-full border-collapse text-sm">
+            <TableHeader className="bg-muted/35 text-left text-xs">
+              <TableRow>
                 {["결과", "만든 때", "입력 줄 수", "결과 줄 수", "걸린 시간(ms)", "처리 방식", "출처"].map((t) => (
-                  <th key={t} className="border-b border-border px-3 py-2 font-semibold">
+                  <TableHead key={t} className="border-b border-border px-3 py-2 font-semibold whitespace-normal">
                     {t}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.map((r) => (
-                <tr
+                <TableRow
                   key={r.resultId}
                   data-testid="history-row"
                   data-selected={selectedId === r.resultId}
                   className={`cursor-pointer hover:bg-accent/50 ${selectedId === r.resultId ? "bg-primary/10" : ""}`}
                   onClick={() => onSelect({ resultId: r.resultId, local: r.local })}
                 >
-                  <td className="border-b border-border px-3 py-2 font-mono">
+                  <TableCell className="border-b border-border px-3 py-2 font-mono whitespace-normal">
                     <button type="button" className="underline-offset-2 hover:underline">
                       {r.resultId}
                     </button>
-                  </td>
-                  <td className="border-b border-border px-3 py-2">{when(r.createdAt)}</td>
-                  <td className="border-b border-border px-3 py-2 font-mono">{r.inputRows}</td>
-                  <td className="border-b border-border px-3 py-2 font-mono">{r.predictions}</td>
-                  <td className="border-b border-border px-3 py-2 font-mono">{r.ms ?? "-"}</td>
-                  <td className="border-b border-border px-3 py-2">{r.fromJob ? "작업으로 처리" : "바로 처리"}</td>
-                  <td className="border-b border-border px-3 py-2" data-testid="history-provenance">
+                  </TableCell>
+                  <TableCell className="border-b border-border px-3 py-2 whitespace-normal">{when(r.createdAt)}</TableCell>
+                  <TableCell className="border-b border-border px-3 py-2 font-mono whitespace-normal">{r.inputRows}</TableCell>
+                  <TableCell className="border-b border-border px-3 py-2 font-mono whitespace-normal">{r.predictions}</TableCell>
+                  <TableCell className="border-b border-border px-3 py-2 font-mono whitespace-normal">{r.ms ?? "-"}</TableCell>
+                  <TableCell className="border-b border-border px-3 py-2 whitespace-normal">{r.fromJob ? "작업으로 처리" : "바로 처리"}</TableCell>
+                  <TableCell className="border-b border-border px-3 py-2 whitespace-normal" data-testid="history-provenance">
                     {provenanceWord(r.provenance)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 

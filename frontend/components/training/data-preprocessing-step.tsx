@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   TRAINING_VALIDATION_RESULTS,
   UPLOAD_PREVIEW_COLUMNS,
@@ -227,30 +228,30 @@ export function DataPreprocessingStep({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/30">
-                    <th className="w-14 border-r border-border px-3 py-3 text-center text-xs font-medium text-muted-foreground">No.</th>
+              <Table className="w-full min-w-[720px] border-collapse text-sm">
+                <TableHeader>
+                  <TableRow className="border-b border-border bg-muted/30">
+                    <TableHead className="w-14 border-r border-border px-3 py-3 text-center text-xs font-medium text-muted-foreground whitespace-normal">No.</TableHead>
                     {visibleColumns.map((column) => (
-                      <th key={column} className="min-w-32 border-r border-border px-4 py-3 text-left font-mono text-xs font-semibold last:border-r-0">
+                      <TableHead key={column} className="min-w-32 border-r border-border px-4 py-3 text-left font-mono text-xs font-semibold last:border-r-0 whitespace-normal">
                         {column}
-                      </th>
+                      </TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {UPLOAD_PREVIEW_ROWS.map((row, rowIndex) => (
-                    <tr key={rowIndex} className="border-b border-border last:border-b-0 hover:bg-muted/15">
-                      <td className="border-r border-border px-3 py-3 text-center font-mono text-xs text-muted-foreground">{rowIndex + 1}</td>
+                    <TableRow key={rowIndex} className="border-b border-border last:border-b-0 hover:bg-muted/15">
+                      <TableCell className="border-r border-border px-3 py-3 text-center font-mono text-xs text-muted-foreground whitespace-normal">{rowIndex + 1}</TableCell>
                       {columnIndexes.map((columnIndex) => (
-                        <td key={columnIndex} className="border-r border-border px-4 py-3 font-mono text-xs last:border-r-0">
+                        <TableCell key={columnIndex} className="border-r border-border px-4 py-3 font-mono text-xs last:border-r-0 whitespace-normal">
                           {row[columnIndex] || "-"}
-                        </td>
+                        </TableCell>
                       ))}
-                    </tr>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             <div className="flex items-center justify-between border-t border-border bg-muted/10 px-5 py-3 text-xs text-muted-foreground">
               <span>

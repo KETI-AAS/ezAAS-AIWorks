@@ -7,6 +7,7 @@ import { CsvPanel, type CsvFileInfo } from "@/components/inference/csv-panel"
 import { SampleSlot } from "@/components/inference/sample-head"
 import { FieldTitle, IssueSummary, Messages } from "@/components/inference/input-parts"
 import { Button } from "@/components/ui/button"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { fieldPartFor, filePartFor } from "@/lib/inference/field-registry"
 import type { CellIssue, CellNotice } from "@/lib/inference/checks"
 import { isFileField, isTableContract, type InferenceContract } from "@/lib/inference/contract"
@@ -163,7 +164,8 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
         </Button>
       </div>
       <div className="max-h-[26rem] max-w-full overflow-auto rounded-xl border border-border">
-        <table
+        <Table
+          containerClassName="overflow-visible"
           className="border-collapse text-sm"
           style={{ width: tableWidth, tableLayout: "fixed" }}
           data-testid="input-table"
@@ -175,9 +177,9 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
             ))}
             <col style={{ width: DEL_WIDTH }} />
           </colgroup>
-          <thead className="sticky top-0 z-20 bg-muted">
-            <tr>
-              <th className="sticky left-0 z-30 border-b border-r border-border bg-muted px-1 py-2 text-center text-xs font-semibold">
+          <TableHeader className="sticky top-0 z-20 bg-muted">
+            <TableRow>
+              <TableHead className="sticky left-0 z-30 border-b border-r border-border bg-muted px-1 py-2 text-center text-xs font-semibold whitespace-normal">
                 <span className="inline-flex items-center gap-1.5">
                   <input
                     type="checkbox"
@@ -189,21 +191,21 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
                   />
                   줄
                 </span>
-              </th>
+              </TableHead>
               {inputs.map((f) => (
-                <th key={f.name} className="border-b border-r border-border px-2 py-1.5 text-left align-top">
+                <TableHead key={f.name} className="border-b border-r border-border px-2 py-1.5 text-left align-top whitespace-normal">
                   <FieldTitle f={f} />
-                </th>
+                </TableHead>
               ))}
-              <th className="border-b border-border px-1 py-2">
+              <TableHead className="border-b border-border px-1 py-2 whitespace-normal">
                 <span className="sr-only">삭제</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.slice(0, shown).map((row, r) => (
-              <tr key={r}>
-                <td className="sticky left-0 z-10 border-b border-r border-border bg-background px-1 py-2 text-center font-mono text-muted-foreground">
+              <TableRow key={r}>
+                <TableCell className="sticky left-0 z-10 border-b border-r border-border bg-background px-1 py-2 text-center font-mono text-muted-foreground whitespace-normal">
                   <span className="inline-flex items-center gap-1.5">
                     <input
                       type="checkbox"
@@ -214,12 +216,12 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
                     />
                     {r + 1}
                   </span>
-                </td>
+                </TableCell>
                 {inputs.map((f) => {
                   const Part = fieldPartFor(f)
                   const cellErrors = at(errors, r, f.name)
                   return (
-                    <td key={f.name} className={cn("border-b border-r border-border px-1.5 py-1.5 align-top")}>
+                    <TableCell key={f.name} className={cn(cn("border-b border-r border-border px-1.5 py-1.5 align-top"), "whitespace-normal")}>
                       <Part
                         field={f}
                         value={row[f.name] ?? ""}
@@ -229,10 +231,10 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
                         disabled={disabled}
                       />
                       <Messages errors={cellErrors} notices={at(notices, r, f.name)} />
-                    </td>
+                    </TableCell>
                   )
                 })}
-                <td className="border-b border-border px-1 py-1.5 align-top">
+                <TableCell className="border-b border-border px-1 py-1.5 align-top whitespace-normal">
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -242,11 +244,11 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
                   >
                     <Trash2 />
                   </Button>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {rows.length > MAX_RENDERED_ROWS ? (
         <p className="text-xs text-muted-foreground" data-testid="row-limit-note">

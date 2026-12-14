@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { useAdminReviews } from "@/components/admin/admin-reviews"
+import { ChoiceSelect } from "@/components/choice-select"
 import { Button } from "@/components/ui/button"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useRegisteredVersions } from "@/components/jobs/use-registered-versions"
 import {
   cancelInferenceJob,
@@ -146,7 +148,6 @@ export function JobQueue() {
   const counts: Record<string, number> = {}
   for (const j of shown) counts[labelOf(j)] = (counts[labelOf(j)] ?? 0) + 1
 
-  const select = "h-8 rounded-md border border-input bg-background px-2 text-sm"
 
   return (
     <section data-testid="job-queue" className="mt-10 rounded-xl border border-border bg-card">
@@ -158,21 +159,23 @@ export function JobQueue() {
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-1.5 text-sm">
             종류
-            <select className={select} value={kind} onChange={(e) => setKind(e.target.value)} aria-label="작업 종류">
-              <option value="">전체</option>
-              {Object.entries(KIND_LABEL).map(([v, l]) => (
-                <option key={v} value={v}>{l}</option>
-              ))}
-            </select>
+            <ChoiceSelect
+              className="h-8 w-32"
+              value={kind}
+              onChange={setKind}
+              ariaLabel="작업 종류"
+              choices={[{ value: "", label: "전체" }, ...Object.entries(KIND_LABEL).map(([v, l]) => ({ value: v, label: l }))]}
+            />
           </label>
           <label className="flex items-center gap-1.5 text-sm">
             상태
-            <select className={select} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="작업 상태">
-              <option value="">전체</option>
-              {STATUS_FILTER.map((v) => (
-                <option key={v} value={v}>{statusLabel(v)}</option>
-              ))}
-            </select>
+            <ChoiceSelect
+              className="h-8 w-32"
+              value={status}
+              onChange={setStatus}
+              ariaLabel="작업 상태"
+              choices={[{ value: "", label: "전체" }, ...STATUS_FILTER.map((v) => ({ value: v, label: statusLabel(v) }))]}
+            />
           </label>
         </div>
         {shown.length > 0 && (
@@ -201,15 +204,15 @@ export function JobQueue() {
         ) : shown.length === 0 ? (
           <p className="text-sm text-muted-foreground">조건에 맞는 작업이 없습니다.</p>
         ) : (
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted-foreground">
+          <Table className="w-full border-collapse text-sm">
+            <TableHeader>
+              <TableRow className="border-b border-border text-left text-xs text-muted-foreground">
                 {["번호", "종류", "상태", "진행", "사용자", "모델 버전", "만든 때", "시작", "끝", "오류", ""].map((h, i) => (
-                  <th key={i} className="whitespace-nowrap px-3 py-2.5 font-medium">{h}</th>
+                  <TableHead key={i} className="whitespace-nowrap px-3 py-2.5 font-medium">{h}</TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {shown.map((j) => {
                 const decided = isReviewRow(j) ? reviewOf(j) : null
                 const review = isReviewRow(j) && !decided // 관리자가 아직 정하지 않은 확인 필요
@@ -217,7 +220,7 @@ export function JobQueue() {
                 const key = keyOf(j)
                 const requested = j.cancel_requested || sent.has(key)
                 return (
-                  <tr
+                  <TableRow
                     key={key}
                     data-testid={`job-row-${key}`}
                     data-status={review ? "needs_review" : decided ? decided.decision : j.status}
@@ -227,9 +230,9 @@ export function JobQueue() {
                       review && "bg-[color:var(--reg-warn-bg)]",
                     )}
                   >
-                    <td className="px-3 py-2.5 font-mono">{j.job_id}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5">{kindLabel(j.kind)}</td>
-                    <td
+                    <TableCell className="px-3 py-2.5 font-mono whitespace-normal">{j.job_id}</TableCell>
+                    <TableCell className="whitespace-nowrap px-3 py-2.5">{kindLabel(j.kind)}</TableCell>
+                    <TableCell
                       className={cn(
                         "whitespace-nowrap px-3 py-2.5",
                         failed && "font-semibold text-destructive",
@@ -242,29 +245,29 @@ export function JobQueue() {
                         <div className="text-xs font-normal text-muted-foreground">대기 약 {j.queue_position}번째</div>
                       )}
                       {requested && <div className="text-xs font-normal text-muted-foreground">취소 요청됨</div>}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap px-3 py-2.5 tabular-nums">
                       {j.total != null && j.total > 0 ? `${j.processed ?? 0} / ${j.total}` : "-"}
-                    </td>
-                    <td className="px-3 py-2.5">{j.user_id ?? "-"}</td>
-                    <td className="px-3 py-2.5">
+                    </TableCell>
+                    <TableCell className="px-3 py-2.5 whitespace-normal">{j.user_id ?? "-"}</TableCell>
+                    <TableCell className="px-3 py-2.5 whitespace-normal">
                       {j.ai_model_version_id ?? "-"}
                       {isUnregisteredJob(j, registered) && (
                         <div data-testid="job-unregistered" className="text-xs font-normal text-muted-foreground">{UNREGISTERED_JOB_TEXT}</div>
                       )}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.created_at)}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.started_at)}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.finished_at)}</td>
-                    <td className={cn("max-w-64 px-3 py-2.5", review ? "text-[color:var(--reg-warn-fg)]" : decided?.decision === "approved" ? "text-muted-foreground" : "text-destructive")}>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.created_at)}</TableCell>
+                    <TableCell className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.started_at)}</TableCell>
+                    <TableCell className="whitespace-nowrap px-3 py-2.5 tabular-nums">{fmt(j.finished_at)}</TableCell>
+                    <TableCell className={cn(cn("max-w-64 px-3 py-2.5", review ? "text-[color:var(--reg-warn-fg)]" : decided?.decision === "approved" ? "text-muted-foreground" : "text-destructive"), "whitespace-normal")}>
                       {j.error ? (
                         <>
                           {j.error.message}
                           {j.error.code && <div className="font-mono text-xs">{j.error.code}</div>}
                         </>
                       ) : null}
-                    </td>
-                    <td className="px-3 py-2.5">
+                    </TableCell>
+                    <TableCell className="px-3 py-2.5 whitespace-normal">
                       {canCancel(j) && !sent.has(key) && (
                         <Button variant="outline" size="sm" onClick={() => void cancel(j)}>
                           취소
@@ -274,12 +277,12 @@ export function JobQueue() {
                       {cancelError[key] && (
                         <div className="max-w-48 text-xs text-destructive">{cancelError[key]}</div>
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
         {next && items.length > 0 && (
           <div className="pt-4">

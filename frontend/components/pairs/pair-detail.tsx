@@ -37,6 +37,7 @@ import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useModelValidation } from "@/hooks/use-model-validation"
 import { StorageFiles } from "@/components/storage/storage-files"
 import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-reason"
@@ -723,38 +724,38 @@ function ConfusionMatrix({
     <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
       <span className="text-xs font-medium text-muted-foreground">Confusion Matrix (Test Set)</span>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-[11px]">
-          <thead>
-            <tr>
-              <th className="p-1 text-left font-medium text-muted-foreground" />
+        <Table className="w-full border-collapse text-[11px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="p-1 text-left font-medium text-muted-foreground whitespace-normal" />
               {labels.map((l) => (
-                <th key={l} className="p-1 text-center font-medium text-muted-foreground">
+                <TableHead key={l} className="p-1 text-center font-medium text-muted-foreground whitespace-normal">
                   <span className="line-clamp-1">{l}</span>
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((row, i) => (
-              <tr key={labels[i]}>
-                <th className="whitespace-nowrap p-1 text-left font-medium text-muted-foreground">
+              <TableRow key={labels[i]}>
+                <TableHead className="whitespace-nowrap p-1 text-left font-medium text-muted-foreground">
                   {labels[i]}
-                </th>
+                </TableHead>
                 {row.map((v, j) => (
-                  <td
+                  <TableCell
                     key={j}
-                    className={cn(
+                    className={cn(cn(
                       "p-1 text-center tabular-nums",
                       i === j ? "rounded bg-primary/15 font-semibold text-primary" : "text-muted-foreground",
-                    )}
+                    ), "whitespace-normal")}
                   >
                     {v.toLocaleString()}
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   )

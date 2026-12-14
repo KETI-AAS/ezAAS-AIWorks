@@ -4,6 +4,7 @@ import { FileText, Info, Layers, Link2, MousePointerClick } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import type { TreeNode } from "@/lib/aas/aas-types"
 import { cn } from "@/lib/utils"
 
@@ -81,16 +82,13 @@ function TextAreaField({
   return (
     <div className="flex flex-col gap-1.5">
       <label className="text-[11px] font-medium text-muted-foreground">{label}</label>
-      <textarea
+      <Textarea
         value={value ?? ""}
         readOnly={!editable}
         rows={3}
         placeholder={editable ? "" : "—"}
         onChange={onChange ? (e) => onChange(e.target.value) : undefined}
-        className={cn(
-          "w-full resize-none rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-          !editable && "cursor-default bg-muted/40 text-foreground/90 focus-visible:ring-0",
-        )}
+        className={cn("min-h-0 resize-none", !editable && "cursor-default bg-muted/40 text-foreground/90 focus-visible:ring-0")}
       />
     </div>
   )

@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react"
 
 import { IssueSummary } from "@/components/inference/input-parts"
 import { Button } from "@/components/ui/button"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { checkRows, formatBytes } from "@/lib/inference/checks"
 import type { InputField } from "@/lib/inference/contract"
 import { csvToInputRows, parseCsv } from "@/lib/inference/csv"
@@ -189,39 +190,39 @@ export function CsvPanel({
             {rows.length > CSV_PREVIEW_ROWS ? `전체 ${rows.length}줄 중 ${CSV_PREVIEW_ROWS}줄 표시` : `${rows.length}줄 모두 표시`}
           </p>
           <div className="max-w-full overflow-x-auto rounded-xl border border-border">
-            <table className="w-max min-w-full border-collapse text-xs" data-testid="csv-preview">
-              <thead className="bg-muted/35">
-                <tr>
-                  <th className="sticky left-0 z-10 w-11 min-w-11 border-b border-r border-border bg-muted px-2 py-1.5 text-center">줄</th>
+            <Table className="w-max min-w-full border-collapse text-xs" data-testid="csv-preview">
+              <TableHeader className="bg-muted/35">
+                <TableRow>
+                  <TableHead className="sticky left-0 z-10 w-11 min-w-11 border-b border-r border-border bg-muted px-2 py-1.5 text-center whitespace-normal">줄</TableHead>
                   {inputs.map((f) => (
-                    <th key={f.name} className="min-w-28 max-w-40 break-all border-b border-r border-border px-2 py-1.5 text-left font-mono">
+                    <TableHead key={f.name} className="min-w-28 max-w-40 break-all border-b border-r border-border px-2 py-1.5 text-left font-mono whitespace-normal">
                       {f.name}
-                    </th>
+                    </TableHead>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {shown.map((row, r) => (
-                  <tr key={r}>
-                    <td className="sticky left-0 z-10 border-b border-r border-border bg-background px-2 py-1 text-center font-mono text-muted-foreground">
+                  <TableRow key={r}>
+                    <TableCell className="sticky left-0 z-10 border-b border-r border-border bg-background px-2 py-1 text-center font-mono text-muted-foreground whitespace-normal">
                       {r + 1}
-                    </td>
+                    </TableCell>
                     {inputs.map((f) => {
                       const msg = cellIssue.get(`${r}|${f.name}`)
                       return (
-                        <td
+                        <TableCell
                           key={f.name}
                           title={msg}
-                          className={cn("max-w-40 truncate border-b border-r border-border px-2 py-1 font-mono", msg && "bg-destructive/10 text-destructive")}
+                          className={cn(cn("max-w-40 truncate border-b border-r border-border px-2 py-1 font-mono", msg && "bg-destructive/10 text-destructive"), "whitespace-normal")}
                         >
                           {row[f.name] ?? ""}
-                        </td>
+                        </TableCell>
                       )
                     })}
-                  </tr>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </>
       ) : null}

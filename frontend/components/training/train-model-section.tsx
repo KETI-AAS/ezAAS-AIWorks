@@ -2,11 +2,12 @@
 
 import Link from "next/link"
 
+import { ChoiceSelect } from "@/components/choice-select"
 import type { TrainContractState } from "@/hooks/use-train-contract"
 import type { TrainContractView } from "@/lib/de/client"
 import { contractView } from "@/lib/training/train-contract"
 
-import { CONTROL, Field } from "./train-fields"
+import { Field } from "./train-fields"
 
 // 서버가 넘긴 「올린 모델」 행에서 화면에 쓰는 칸만.
 export type ModelChoice = { composition: number; versionId: number; name: string; versionLabel: string | null }
@@ -36,20 +37,16 @@ export function ModelPicker({
   return (
     <div className="flex flex-col gap-3">
       <Field label="모델(짝) 고르기" engine="aas_composition_id" errorKey="composition" error={error}>
-        <select
-          className={CONTROL}
-          data-testid="train-composition"
+        <ChoiceSelect
+          testId="train-composition"
           value={value}
           disabled={reason !== null}
-          onChange={(e) => onChange(e.target.value)}
-        >
-          <option value="">고른다</option>
-          {(choices.rows ?? []).map((m) => (
-            <option key={m.composition} value={String(m.composition)}>
-              {label(m)}
-            </option>
-          ))}
-        </select>
+          onChange={onChange}
+          choices={[
+            { value: "", label: "고른다" },
+            ...(choices.rows ?? []).map((m) => ({ value: String(m.composition), label: label(m) })),
+          ]}
+        />
       </Field>
       {reason && (
         <p className="text-sm text-destructive" data-testid="train-model-block">

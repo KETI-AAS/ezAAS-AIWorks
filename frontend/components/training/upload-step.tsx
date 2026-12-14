@@ -24,6 +24,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { summarizeUpload } from "@/lib/training/csv-summary"
 import { UPLOAD_PREVIEW_COLUMNS, UPLOAD_PREVIEW_ROWS } from "@/lib/training-data"
 import { cn } from "@/lib/utils"
@@ -273,24 +274,24 @@ function PreviewDialog() {
           </DialogDescription>
         </DialogHeader>
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="border-b border-border bg-muted/40 text-left">
+          <Table className="w-full min-w-[640px] text-sm">
+            <TableHeader>
+              <TableRow className="border-b border-border bg-muted/40 text-left">
                 {UPLOAD_PREVIEW_COLUMNS.map((col) => (
-                  <th
+                  <TableHead
                     key={col}
                     className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-medium text-muted-foreground"
                   >
                     {col}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {UPLOAD_PREVIEW_ROWS.map((row, rowIndex) => (
-                <tr key={rowIndex} className="border-b border-border last:border-0">
+                <TableRow key={rowIndex} className="border-b border-border last:border-0">
                   {row.map((cell, cellIndex) => (
-                    <td
+                    <TableCell
                       key={cellIndex}
                       className={cn(
                         "whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums",
@@ -300,12 +301,12 @@ function PreviewDialog() {
                       )}
                     >
                       {cell}
-                    </td>
+                    </TableCell>
                   ))}
-                </tr>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       </DialogContent>
     </Dialog>

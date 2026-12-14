@@ -1,17 +1,19 @@
 "use client"
 
+import { ChoiceSelect } from "@/components/choice-select"
+import { Input } from "@/components/ui/input"
 import type { TrainAlgorithmList, TrainParam } from "@/lib/de/client"
 import { metricLabel, metricsFor, splitLabel, splitMethodsOf } from "@/lib/training/choices"
 import { paramFields, type ParamField } from "@/lib/training/params"
 import type { LockedContract } from "@/lib/training/train-contract"
 
-import { CONTROL, Field, type FormProps } from "./train-fields"
+import { Field, type FormProps } from "./train-fields"
 
 type WithList = FormProps & { list: TrainAlgorithmList }
 
 function Text({ id, value, onChange, type }: { id: string; value: string; onChange: (v: string) => void; type?: string }) {
   return (
-    <input className={CONTROL} data-testid={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} />
+    <Input data-testid={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} />
   )
 }
 
@@ -62,21 +64,14 @@ export function ParamFields({ form, set, errors, params }: FormProps & { params:
           hint={rangeHint(f)}
         >
           {f.kind === "choice" ? (
-            <select
-              className={CONTROL}
-              data-testid={`train-param-${f.name}`}
+            <ChoiceSelect
+              testId={`train-param-${f.name}`}
               value={form.params[f.name] ?? ""}
-              onChange={(e) => setParam(f.name, e.target.value)}
-            >
-              {f.choices.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setParam(f.name, v)}
+              choices={f.choices.map((c) => ({ value: c, label: c }))}
+            />
           ) : (
-            <input
-              className={CONTROL}
+            <Input
               data-testid={`train-param-${f.name}`}
               type="number"
               min={f.min ?? undefined}
@@ -97,18 +92,12 @@ export function SplitFields({ form, set, errors, list }: WithList) {
   return (
     <>
       <Field label="나눔 방식" engine="split.method" errorKey="split_method">
-        <select
-          className={CONTROL}
-          data-testid="train-split-method"
+        <ChoiceSelect
+          testId="train-split-method"
           value={form.splitMethod}
-          onChange={(e) => set({ splitMethod: e.target.value })}
-        >
-          {(methods ?? ["random"]).map((m) => (
-            <option key={m} value={m}>
-              {splitLabel(m)}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => set({ splitMethod: v })}
+          choices={(methods ?? ["random"]).map((m) => ({ value: m, label: splitLabel(m) }))}
+        />
         {methods === null && (
           <p className="text-xs text-muted-foreground" data-testid="train-split-methods-missing">
             나누는 방식 목록을 불러오지 못해 기본값(무작위)으로 진행합니다.
@@ -170,18 +159,12 @@ export function ValidationFields({ form, set, errors, list, problemType }: WithL
       {metrics !== null && form.validationOn && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="지표" engine="validation.metric" errorKey="metric" error={errors.metric}>
-            <select
-              className={CONTROL}
-              data-testid="train-metric"
+            <ChoiceSelect
+              testId="train-metric"
               value={form.metric}
-              onChange={(e) => set({ metric: e.target.value })}
-            >
-              {metrics.map((m) => (
-                <option key={m.name} value={m.name}>
-                  {metricLabel(m)}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => set({ metric: v })}
+              choices={metrics.map((m) => ({ value: m.name, label: metricLabel(m) }))}
+            />
           </Field>
           <Field label="문턱" engine="validation.threshold" errorKey="threshold" error={errors.threshold}>
             <Text id="train-threshold" value={form.threshold} onChange={(v) => set({ threshold: v })} />

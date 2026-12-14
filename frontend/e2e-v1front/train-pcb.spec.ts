@@ -117,7 +117,10 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   // 6단계 — 데이터셋은 화면이 미리 고르지 못한다(5단계 결과 없음) → 출발 판에 이어진 것을 고른다. 문턱은 끈다(판정 not_set).
   const dsSelect = page.getByTestId("train-dataset")
   await expect(dsSelect).toBeVisible({ timeout: 30_000 })
-  await dsSelect.selectOption(String(dsId))
+  // shadcn Select(ui/select) — 칸을 열고 값으로 항목을 누른다(항목 testid 는 `<칸>-option-<값>`)
+  await dsSelect.click()
+  await page.getByTestId(`train-dataset-option-${dsId}`).click()
+  await expect(dsSelect).not.toHaveText("고른다")
   const vOn = page.getByTestId("train-validation-on")
   if (await vOn.isChecked()) await vOn.uncheck()
   // 7단계 프로그램 출력(0275): 누른 뒤 3초 안에 첫 줄 또는 「학습 준비 중」(「읽는 중」 은 치지 않는다)

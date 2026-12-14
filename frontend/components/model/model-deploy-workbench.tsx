@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   getTaskThumbnail,
   type Dataset,
@@ -519,10 +520,10 @@ export function ModelDeployWorkbench({
                             </div>
                           </div>
                           <div className="overflow-x-auto">
-                            <table className="w-full min-w-[680px] border-collapse text-sm">
-                              <thead className="bg-muted/35">
-                                <tr>
-                                  <th className="w-12 border-b border-r border-border px-3 py-3 text-center">
+                            <Table className="w-full min-w-[680px] border-collapse text-sm">
+                              <TableHeader className="bg-muted/35">
+                                <TableRow>
+                                  <TableHead className="w-12 border-b border-r border-border px-3 py-3 text-center whitespace-normal">
                                     <input
                                       type="checkbox"
                                       aria-label="전체 행 선택"
@@ -531,23 +532,23 @@ export function ModelDeployWorkbench({
                                         setSelectedRows(event.target.checked ? inputRows.map((_, index) => index) : [])
                                       }
                                     />
-                                  </th>
-                                  <th className="w-14 border-b border-r border-border px-3 py-3 text-center font-semibold">No.</th>
+                                  </TableHead>
+                                  <TableHead className="w-14 border-b border-r border-border px-3 py-3 text-center font-semibold whitespace-normal">No.</TableHead>
                                   {dataset.columns.map((column) => (
-                                    <th key={column.name} className="min-w-44 border-b border-r border-border px-4 py-3 text-left last:border-r-0">
+                                    <TableHead key={column.name} className="min-w-44 border-b border-r border-border px-4 py-3 text-left last:border-r-0 whitespace-normal">
                                       <div className="font-semibold">
                                         {column.label}{column.unit ? ` (${column.unit})` : ""}
                                         {column.required ? <span className="ml-1 text-destructive">*</span> : null}
                                       </div>
                                       <div className="mt-1 font-mono text-xs font-normal text-muted-foreground">{column.name}</div>
-                                    </th>
+                                    </TableHead>
                                   ))}
-                                </tr>
-                              </thead>
-                              <tbody>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
                                 {inputRows.map((row, rowIndex) => (
-                                  <tr key={rowIndex} className="bg-background">
-                                    <td className="border-b border-r border-border px-3 py-3 text-center">
+                                  <TableRow key={rowIndex} className="bg-background">
+                                    <TableCell className="border-b border-r border-border px-3 py-3 text-center whitespace-normal">
                                       <input
                                         type="checkbox"
                                         aria-label={`${rowIndex + 1}행 선택`}
@@ -560,10 +561,10 @@ export function ModelDeployWorkbench({
                                           )
                                         }
                                       />
-                                    </td>
-                                    <td className="border-b border-r border-border px-3 py-3 text-center font-mono text-muted-foreground">{rowIndex + 1}</td>
+                                    </TableCell>
+                                    <TableCell className="border-b border-r border-border px-3 py-3 text-center font-mono text-muted-foreground whitespace-normal">{rowIndex + 1}</TableCell>
                                     {dataset.columns.map((column, columnIndex) => (
-                                      <td key={column.name} className="border-b border-r border-border p-2 last:border-r-0">
+                                      <TableCell key={column.name} className="border-b border-r border-border p-2 last:border-r-0 whitespace-normal">
                                         <Input
                                           type={inputType(column)}
                                           step={column.type === "number" ? "any" : undefined}
@@ -574,12 +575,12 @@ export function ModelDeployWorkbench({
                                           placeholder="값 입력"
                                           className="h-10 min-w-36 bg-background"
                                         />
-                                      </td>
+                                      </TableCell>
                                     ))}
-                                  </tr>
+                                  </TableRow>
                                 ))}
-                              </tbody>
-                            </table>
+                              </TableBody>
+                            </Table>
                           </div>
                         </div>
                       )}

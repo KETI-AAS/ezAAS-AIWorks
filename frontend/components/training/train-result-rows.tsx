@@ -1,76 +1,77 @@
 import { NO_RECORD, type ReportGroupView, type RowsGroupView, type TableGroupView } from "@/lib/training/report-view"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 const noText = (no: number | null) => (no === null ? "-" : String(no))
 
 function RowsTable({ g }: { g: RowsGroupView }) {
   return (
-    <table className="w-full text-left text-sm">
-      <thead className="text-muted-foreground">
-        <tr>
-          <th className="w-14 py-1 pr-2">번호</th>
-          <th className="w-44 py-1 pr-2">이름</th>
-          <th className="w-56 py-1 pr-2">AI 엔진 칸</th>
-          <th className="py-1">값</th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table className="w-full text-left text-sm">
+      <TableHeader className="text-muted-foreground">
+        <TableRow>
+          <TableHead className="w-14 py-1 pr-2 whitespace-normal">번호</TableHead>
+          <TableHead className="w-44 py-1 pr-2 whitespace-normal">이름</TableHead>
+          <TableHead className="w-56 py-1 pr-2 whitespace-normal">AI 엔진 칸</TableHead>
+          <TableHead className="py-1 whitespace-normal">값</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {g.rows.map((r) => {
           const key = r.no === null ? "unlisted" : String(r.no)
           return (
-            <tr key={`${key}-${r.path}`} className="border-t border-border align-top" data-testid={`report-row-${key}`} data-path={r.path} data-missing={r.missing ? "true" : undefined}>
-              <td className="py-1 pr-2 tabular-nums">{noText(r.no)}</td>
-              <td className="py-1 pr-2">{r.label}</td>
-              <td className="py-1 pr-2">
+            <TableRow key={`${key}-${r.path}`} className="border-t border-border align-top" data-testid={`report-row-${key}`} data-path={r.path} data-missing={r.missing ? "true" : undefined}>
+              <TableCell className="py-1 pr-2 tabular-nums whitespace-normal">{noText(r.no)}</TableCell>
+              <TableCell className="py-1 pr-2 whitespace-normal">{r.label}</TableCell>
+              <TableCell className="py-1 pr-2 whitespace-normal">
                 <code className="break-all text-xs">{r.path}</code>
-              </td>
-              <td
+              </TableCell>
+              <TableCell
                 className={`whitespace-pre-wrap break-all py-1 ${r.missing ? "font-medium text-amber-700" : r.empty ? "text-muted-foreground/60" : ""}`}
                 data-testid={`report-value-${key}`}
               >
                 {r.text}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           )
         })}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   )
 }
 
 function EventsTable({ g }: { g: TableGroupView }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs" data-testid="report-events">
-        <thead className="text-muted-foreground">
-          <tr>
+      <Table className="w-full text-left text-xs" data-testid="report-events">
+        <TableHeader className="text-muted-foreground">
+          <TableRow>
             {g.columns.map((c) => (
-              <th key={c.path} className="py-1 pr-3 align-top">
+              <TableHead key={c.path} className="py-1 pr-3 align-top whitespace-normal">
                 <div className="tabular-nums">{noText(c.no)}</div>
                 <div>{c.label}</div>
                 <code className="break-all">{c.path}</code>
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {g.lines.length === 0 && (
-            <tr>
-              <td className="py-1 text-muted-foreground/60" colSpan={Math.max(1, g.columns.length)}>
+            <TableRow>
+              <TableCell className="py-1 text-muted-foreground/60 whitespace-normal" colSpan={Math.max(1, g.columns.length)}>
                 {NO_RECORD}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           )}
           {g.lines.map((line, i) => (
-            <tr key={i} className="border-t border-border align-top">
+            <TableRow key={i} className="border-t border-border align-top">
               {line.map((t, j) => (
-                <td key={j} className="whitespace-pre-wrap break-all py-1 pr-3">
+                <TableCell key={j} className="whitespace-pre-wrap break-all py-1 pr-3">
                   {t}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }

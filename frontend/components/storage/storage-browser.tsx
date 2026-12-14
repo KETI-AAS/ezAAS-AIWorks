@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   bucketObjectDownloadUrl,
   formatBytes,
@@ -98,35 +99,35 @@ function RecordsView() {
       <Status load={load} empty={shown.length === 0} />
       {shown.length > 0 && (
         <div className="overflow-x-auto p-5">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                <th className="px-3 py-2.5 font-medium">#</th>
-                <th className="px-3 py-2.5 font-medium">파일</th>
-                <th className="px-3 py-2.5 font-medium">위치</th>
-                <th className="px-3 py-2.5 font-medium">크기</th>
-                <th className="px-3 py-2.5 font-medium">쓰는 곳</th>
-                <th className="px-3 py-2.5 font-medium">기록 시각</th>
-                <th className="px-3 py-2.5 text-right font-medium">받기</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="w-full border-collapse text-sm">
+            <TableHeader>
+              <TableRow className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">#</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">파일</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">위치</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">크기</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">쓰는 곳</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">기록 시각</TableHead>
+                <TableHead className="px-3 py-2.5 text-right font-medium whitespace-normal">받기</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {shown.map((o) => (
-                <tr key={o.storage_object_id} className="border-b border-border/60 last:border-0 hover:bg-muted/40">
-                  <td className="px-3 py-3 font-mono text-xs text-muted-foreground">{o.storage_object_id}</td>
-                  <td className="px-3 py-3">
+                <TableRow key={o.storage_object_id} className="border-b border-border/60 last:border-0 hover:bg-muted/40">
+                  <TableCell className="px-3 py-3 font-mono text-xs text-muted-foreground whitespace-normal">{o.storage_object_id}</TableCell>
+                  <TableCell className="px-3 py-3 whitespace-normal">
                     <div className="flex flex-col">
                       <span className="font-medium">{o.file_name}</span>
                       <span className="text-xs text-muted-foreground">{o.content_type ?? "형식 모름"}</span>
                     </div>
-                  </td>
-                  <td className="max-w-72 px-3 py-3">
+                  </TableCell>
+                  <TableCell className="max-w-72 px-3 py-3 whitespace-normal">
                     <span className="block truncate font-mono text-xs text-muted-foreground" title={`${o.bucket_name}/${o.object_key}`}>
                       {o.bucket_name}/{o.object_key}
                     </span>
-                  </td>
-                  <td className="px-3 py-3 tabular-nums text-muted-foreground">{formatBytes(o.size_bytes)}</td>
-                  <td className="px-3 py-3">
+                  </TableCell>
+                  <TableCell className="px-3 py-3 tabular-nums text-muted-foreground whitespace-normal">{formatBytes(o.size_bytes)}</TableCell>
+                  <TableCell className="px-3 py-3 whitespace-normal">
                     <div className="flex flex-wrap gap-1">
                       {o.used_by.length === 0 ? (
                         <span className="text-xs text-muted-foreground">—</span>
@@ -138,17 +139,17 @@ function RecordsView() {
                         ))
                       )}
                     </div>
-                  </td>
-                  <td className="px-3 py-3 text-xs tabular-nums text-muted-foreground">{formatTime(o.created_at)}</td>
-                  <td className="px-3 py-3 text-right">
+                  </TableCell>
+                  <TableCell className="px-3 py-3 text-xs tabular-nums text-muted-foreground whitespace-normal">{formatTime(o.created_at)}</TableCell>
+                  <TableCell className="px-3 py-3 text-right whitespace-normal">
                     <a href={storageObjectDownloadUrl(o.storage_object_id)} download className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="내려받기">
                       <Download data-icon="inline-start" />
                     </a>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </div>
@@ -242,46 +243,46 @@ function BucketsView() {
           {listing && <Status load={listing} empty={listing.kind === "ok" && entries.folders.length + entries.files.length === 0} />}
           {listing?.kind === "ok" && entries.folders.length + entries.files.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    <th className="px-3 py-2.5 font-medium">이름</th>
-                    <th className="px-3 py-2.5 font-medium">크기</th>
-                    <th className="px-3 py-2.5 font-medium">바뀐 시각</th>
-                    <th className="px-3 py-2.5 font-medium">DB 기록</th>
-                    <th className="px-3 py-2.5 text-right font-medium">받기</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table className="w-full border-collapse text-sm">
+                <TableHeader>
+                  <TableRow className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    <TableHead className="px-3 py-2.5 font-medium whitespace-normal">이름</TableHead>
+                    <TableHead className="px-3 py-2.5 font-medium whitespace-normal">크기</TableHead>
+                    <TableHead className="px-3 py-2.5 font-medium whitespace-normal">바뀐 시각</TableHead>
+                    <TableHead className="px-3 py-2.5 font-medium whitespace-normal">DB 기록</TableHead>
+                    <TableHead className="px-3 py-2.5 text-right font-medium whitespace-normal">받기</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {entries.folders.map((f) => (
-                    <tr key={f} className="border-b border-border/60 hover:bg-muted/40">
-                      <td className="px-3 py-2.5" colSpan={5}>
+                    <TableRow key={f} className="border-b border-border/60 hover:bg-muted/40">
+                      <TableCell className="px-3 py-2.5 whitespace-normal" colSpan={5}>
                         <button type="button" className="flex items-center gap-2 font-mono text-xs hover:underline" onClick={() => setOpen({ bucket: open.bucket, prefix: f })}>
                           <Folder className="size-4 text-primary" />
                           {f.slice(open.prefix.length)}
                         </button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
                   {entries.files.map((o) => (
-                    <tr key={o.key} className="border-b border-border/60 last:border-0 hover:bg-muted/40">
-                      <td className="max-w-96 px-3 py-2.5">
+                    <TableRow key={o.key} className="border-b border-border/60 last:border-0 hover:bg-muted/40">
+                      <TableCell className="max-w-96 px-3 py-2.5 whitespace-normal">
                         <span className="block truncate font-mono text-xs" title={o.key}>
                           {o.key.slice(open.prefix.length)}
                         </span>
-                      </td>
-                      <td className="px-3 py-2.5 tabular-nums text-muted-foreground">{formatBytes(o.size_bytes)}</td>
-                      <td className="px-3 py-2.5 text-xs tabular-nums text-muted-foreground">{formatTime(o.last_modified)}</td>
-                      <td className="px-3 py-2.5 text-xs text-muted-foreground">{o.storage_object_id ? `#${o.storage_object_id}` : "—"}</td>
-                      <td className="px-3 py-2.5 text-right">
+                      </TableCell>
+                      <TableCell className="px-3 py-2.5 tabular-nums text-muted-foreground whitespace-normal">{formatBytes(o.size_bytes)}</TableCell>
+                      <TableCell className="px-3 py-2.5 text-xs tabular-nums text-muted-foreground whitespace-normal">{formatTime(o.last_modified)}</TableCell>
+                      <TableCell className="px-3 py-2.5 text-xs text-muted-foreground whitespace-normal">{o.storage_object_id ? `#${o.storage_object_id}` : "—"}</TableCell>
+                      <TableCell className="px-3 py-2.5 text-right whitespace-normal">
                         <a href={bucketObjectDownloadUrl(open.bucket, o.key)} download className={cn(buttonVariants({ variant: "ghost", size: "icon" }))} aria-label="내려받기">
                           <Download data-icon="inline-start" />
                         </a>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {listing.data.truncated && <p className="pt-3 text-xs text-muted-foreground">앞의 500개만 보입니다. 아래 폴더로 들어가면 더 좁혀 봅니다.</p>}
             </div>
           )}

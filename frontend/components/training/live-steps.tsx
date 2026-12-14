@@ -35,9 +35,10 @@ import {
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
+import { ChoiceSelect } from "@/components/choice-select"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -49,6 +50,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { AasViewerDialog } from "@/components/registry/aas-viewer-dialog"
 import {
   type AIReadyDataset,
@@ -145,28 +147,28 @@ function StatusBadge({ status }: { status: LiveStatus }) {
 function PreviewTable({ columns, rows }: { columns: string[]; rows: (string | null)[][] }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead>
-          <tr className="border-b border-border bg-muted/40 text-left">
+      <Table className="w-full min-w-[640px] text-sm">
+        <TableHeader>
+          <TableRow className="border-b border-border bg-muted/40 text-left">
             {columns.map((c) => (
-              <th key={c} className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-medium text-muted-foreground">
+              <TableHead key={c} className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-medium text-muted-foreground">
                 {c}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((row, i) => (
-            <tr key={i} className="border-b border-border last:border-0">
+            <TableRow key={i} className="border-b border-border last:border-0">
               {row.map((cell, j) => (
-                <td key={j} className="whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums">
+                <TableCell key={j} className="whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums">
                   {cell ?? <span className="text-muted-foreground">-</span>}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }
@@ -228,30 +230,30 @@ function RequirementsPanel({
 
       {rows.length > 0 && (
         <div className="overflow-x-auto rounded-lg border border-border bg-background">
-          <table className="w-full min-w-[560px] text-xs">
-            <thead>
-              <tr className="border-b border-border bg-muted/40 text-left text-muted-foreground">
-                <th className="px-3 py-2 font-medium">입력 항목</th>
-                <th className="px-3 py-2 font-medium">의미</th>
-                <th className="px-3 py-2 font-medium">단위</th>
-                <th className="px-3 py-2 font-medium">자료형</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="w-full min-w-[560px] text-xs">
+            <TableHeader>
+              <TableRow className="border-b border-border bg-muted/40 text-left text-muted-foreground">
+                <TableHead className="px-3 py-2 font-medium whitespace-normal">입력 항목</TableHead>
+                <TableHead className="px-3 py-2 font-medium whitespace-normal">의미</TableHead>
+                <TableHead className="px-3 py-2 font-medium whitespace-normal">단위</TableHead>
+                <TableHead className="px-3 py-2 font-medium whitespace-normal">자료형</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.map((r) => (
-                <tr key={r.name} className="border-b border-border last:border-0">
-                  <td className="px-3 py-2 font-mono">
+                <TableRow key={r.name} className="border-b border-border last:border-0">
+                  <TableCell className="px-3 py-2 font-mono whitespace-normal">
                     {r.name}
                     {r.isTarget && <Badge variant="outline" className="ml-1.5 h-4 px-1 text-[10px]">정답</Badge>}
                     {r.required && <span className="ml-1 text-red-500" title="필수">*</span>}
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground">{r.concept ?? r.definition ?? "-"}</td>
-                  <td className="px-3 py-2 font-mono text-muted-foreground">{r.unit ?? "-"}</td>
-                  <td className="px-3 py-2 font-mono text-muted-foreground">{r.type ?? "-"}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell className="px-3 py-2 text-muted-foreground whitespace-normal">{r.concept ?? r.definition ?? "-"}</TableCell>
+                  <TableCell className="px-3 py-2 font-mono text-muted-foreground whitespace-normal">{r.unit ?? "-"}</TableCell>
+                  <TableCell className="px-3 py-2 font-mono text-muted-foreground whitespace-normal">{r.type ?? "-"}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
       {rows.length > 0 && (
@@ -939,73 +941,73 @@ export function LiveMappingStep({
 
         <div className="grid gap-6 2xl:grid-cols-[1fr_300px]">
           <div className="min-w-0 overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[820px] text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
-                  <th className="px-3 py-2.5 font-medium">모델 입력 (AAS)</th>
-                  <th className="px-3 py-2.5 font-medium">의미</th>
-                  <th className="px-3 py-2.5 font-medium">선택된 컬럼</th>
-                  <th className="px-3 py-2.5 font-medium">타입</th>
-                  <th className="px-3 py-2.5 font-medium">신뢰도</th>
-                  <th className="px-3 py-2.5 font-medium">상태</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table className="w-full min-w-[820px] text-sm">
+              <TableHeader>
+                <TableRow className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">모델 입력 (AAS)</TableHead>
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">의미</TableHead>
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">선택된 컬럼</TableHead>
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">타입</TableHead>
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">신뢰도</TableHead>
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">상태</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {rows.map((row) => {
                   const c = candidateOf(row)
                   const score = row.column ? (c?.score ?? 0) : 0
                   return (
-                    <tr key={row.inputId} className="border-b border-border align-top last:border-0">
-                      <td className="px-3 py-3">
+                    <TableRow key={row.inputId} className="border-b border-border align-top last:border-0">
+                      <TableCell className="px-3 py-3 whitespace-normal">
                         <div className="flex items-center gap-1.5 font-mono text-xs">
                           {row.inputName}
                           {row.isTarget && <Badge variant="outline" className="h-4 px-1 text-[10px]">정답</Badge>}
                           {row.required && <span className="text-red-500" title="필수 입력">*</span>}
                         </div>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">{row.meaning}</td>
-                      <td className="px-3 py-3">
-                        <select
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">{row.meaning}</TableCell>
+                      <TableCell className="px-3 py-3 whitespace-normal">
+                        <ChoiceSelect
                           value={row.column ?? ""}
-                          aria-label={`${row.inputName} 매핑 컬럼`}
-                          className="h-8 min-w-36 rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-                          onChange={(e) =>
-                            onRowsChange(rows.map((r) => (r.inputId === row.inputId ? selectColumn(r, e.target.value || null) : r)))
+                          ariaLabel={`${row.inputName} 매핑 컬럼`}
+                          className="h-8 min-w-36 font-mono text-xs"
+                          onChange={(v) =>
+                            onRowsChange(rows.map((r) => (r.inputId === row.inputId ? selectColumn(r, v || null) : r)))
                           }
-                        >
-                          <option value="">{row.candidates.length ? "사용 안 함" : "후보 없음"}</option>
-                          {row.reusedFrom?.column && !row.candidates.some((c) => c.column === row.reusedFrom?.column) && (
-                            <option value={row.reusedFrom.column}>{row.reusedFrom.column} (이전 명세)</option>
-                          )}
-                          {row.candidates.map((cand) => (
-                            <option key={cand.column} value={cand.column}>
-                              {cand.column} ({Math.round(cand.score * 100)}%{cand.tier === "excluded" ? " · 부적합" : ""})
-                            </option>
-                          ))}
-                        </select>
+                          choices={[
+                            { value: "", label: row.candidates.length ? "사용 안 함" : "후보 없음" },
+                            ...(row.reusedFrom?.column && !row.candidates.some((c) => c.column === row.reusedFrom?.column)
+                              ? [{ value: row.reusedFrom.column, label: `${row.reusedFrom.column} (이전 명세)` }]
+                              : []),
+                            ...row.candidates.map((cand) => ({
+                              value: cand.column,
+                              label: `${cand.column} (${Math.round(cand.score * 100)}%${cand.tier === "excluded" ? " · 부적합" : ""})`,
+                            })),
+                          ]}
+                        />
                         {c && (c.unknowns.length > 0 || c.conversion) && (
                           <p className="mt-1 max-w-56 text-[11px] leading-4 text-muted-foreground">
                             {c.conversion ? `단위 변환 ${c.conversion}` : `확인 필요: ${c.unknowns.join(", ")}`}
                           </p>
                         )}
-                      </td>
-                      <td className="px-3 py-3 font-mono text-xs text-muted-foreground">{row.type}</td>
-                      <td className="px-3 py-3">
+                      </TableCell>
+                      <TableCell className="px-3 py-3 font-mono text-xs text-muted-foreground whitespace-normal">{row.type}</TableCell>
+                      <TableCell className="px-3 py-3 whitespace-normal">
                         <div className="flex w-24 flex-col gap-1">
                           <span className="font-mono text-xs tabular-nums">{score.toFixed(2)}</span>
                           <span className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                             <span className={cn("block h-full rounded-full", confidenceColor(score))} style={{ width: `${score * 100}%` }} />
                           </span>
                         </div>
-                      </td>
-                      <td className="px-3 py-3">
+                      </TableCell>
+                      <TableCell className="px-3 py-3 whitespace-normal">
                         <StatusBadge status={row.status} />
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
           <aside className="flex flex-col gap-4 rounded-xl border border-border bg-muted/20 p-4">
@@ -1468,12 +1470,15 @@ function PreprocessingCard({ record }: { record?: PreprocessingRecord }) {
   const sp = record.specialized
   return (
     <section className="grid gap-3 lg:grid-cols-2" aria-label="공통 · 특화 전처리">
-      <div className="rounded-xl border border-border bg-background p-5">
-        <div className="flex items-center gap-2">
-          <h3 className="font-semibold">공통 전처리</h3>
-          <Badge variant="secondary" className="font-normal">품질 평가 · 표기 정리</Badge>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle>공통 전처리</CardTitle>
+          <CardAction>
+            <Badge variant="secondary" className="font-normal">품질 평가 · 표기 정리</Badge>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-2">
           {Object.entries(c?.quality_criteria ?? {}).map(([k, passed]) => (
             <Badge key={k} variant="outline" className={cn("gap-1 font-normal", passed ? "border-emerald-200 text-emerald-700" : "border-amber-200 text-amber-700")}>
               {passed ? <Check className="size-3" /> : <CircleX className="size-3" />}
@@ -1482,7 +1487,7 @@ function PreprocessingCard({ record }: { record?: PreprocessingRecord }) {
           ))}
         </div>
         {(c?.quality_findings ?? []).length > 0 && (
-          <ul className="mt-3 flex flex-col gap-1 text-xs text-muted-foreground">
+          <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
             {(c?.quality_findings ?? []).map((f, i) => (
               <li key={i}>
                 <span className="font-medium text-foreground">{QUALITY_LABEL[f.criterion] ?? f.criterion}</span>
@@ -1491,27 +1496,32 @@ function PreprocessingCard({ record }: { record?: PreprocessingRecord }) {
             ))}
           </ul>
         )}
-        <p className="mt-3 text-xs text-muted-foreground">표기 정리 {c?.cleaning_changes ?? 0}건 · 행 순서와 정답 열은 그대로 둡니다</p>
-      </div>
-      <div className="rounded-xl border border-border bg-background p-5">
-        <div className="flex items-center gap-2">
-          <h3 className="font-semibold">특화 전처리</h3>
-          <Badge variant="outline" className={cn("gap-1 font-normal", sp?.validation_passed ? "border-emerald-200 text-emerald-700" : "border-red-200 text-red-700")}>
-            {sp?.validation_passed ? <Check className="size-3" /> : <CircleX className="size-3" />}
-            {sp?.validation_passed ? "모델 입력 검증 통과" : `검증 실패${sp?.failed_stage ? ` (${sp.failed_stage})` : ""}`}
-          </Badge>
-        </div>
-        <ul className="mt-3 flex list-disc flex-col gap-1 pl-5 text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">표기 정리 {c?.cleaning_changes ?? 0}건 · 행 순서와 정답 열은 그대로 둡니다</p>
+        </CardContent>
+      </Card>
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle>특화 전처리</CardTitle>
+          <CardAction>
+            <Badge variant={sp?.validation_passed ? "outline" : "destructive"} className={cn("gap-1 font-normal", sp?.validation_passed && "border-emerald-200 text-emerald-700")}>
+              {sp?.validation_passed ? <Check className="size-3" /> : <CircleX className="size-3" />}
+              {sp?.validation_passed ? "모델 입력 검증 통과" : `검증 실패${sp?.failed_stage ? ` (${sp.failed_stage})` : ""}`}
+            </Badge>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+        <ul className="flex list-disc flex-col gap-1 pl-5 text-xs text-muted-foreground">
           {(sp?.plan ?? []).map((p) => (
             <li key={p}>{p}</li>
           ))}
         </ul>
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           모델 입력 배열 {sp?.output_shape ? sp.output_shape.join(" × ") : "-"} · 제외 행 {sp?.dropped_row_positions?.length ?? 0}개 · 코드 생성 {sp?.attempts ?? 0}회
           {record.agent_run_id && <> · 실행 <span className="font-mono">{record.agent_run_id}</span></>}
         </p>
-        {sp?.error && <p className="mt-2 text-xs text-red-700">{sp.error}</p>}
-      </div>
+        {sp?.error && <p className="text-xs text-destructive">{sp.error}</p>}
+        </CardContent>
+      </Card>
     </section>
   )
 }

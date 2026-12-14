@@ -33,6 +33,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { AasActions } from "@/components/registry/aas-actions"
 import { DetailHeader } from "@/components/registry/detail-header"
 import { TaskBadge } from "@/components/registry/task-badge"
@@ -138,24 +139,24 @@ function parseShape(shape: string): string[] {
 function DimensionTable({ rows }: { rows: { dim: number; size: string; info: string }[] }) {
   return (
     <div className="overflow-hidden rounded-lg border border-border">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
-            <th className="px-3 py-2 font-medium">항목</th>
-            <th className="px-3 py-2 font-medium">차원</th>
-            <th className="px-3 py-2 font-medium">의미</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table className="w-full text-sm">
+        <TableHeader>
+          <TableRow className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+            <TableHead className="px-3 py-2 font-medium whitespace-normal">항목</TableHead>
+            <TableHead className="px-3 py-2 font-medium whitespace-normal">차원</TableHead>
+            <TableHead className="px-3 py-2 font-medium whitespace-normal">의미</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((r) => (
-            <tr key={r.dim} className="border-b border-border/60 last:border-0">
-              <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{r.dim}</td>
-              <td className="px-3 py-2 font-mono text-xs font-medium">{r.size}</td>
-              <td className="px-3 py-2 text-pretty">{r.info}</td>
-            </tr>
+            <TableRow key={r.dim} className="border-b border-border/60 last:border-0">
+              <TableCell className="px-3 py-2 font-mono text-xs text-muted-foreground whitespace-normal">{r.dim}</TableCell>
+              <TableCell className="px-3 py-2 font-mono text-xs font-medium whitespace-normal">{r.size}</TableCell>
+              <TableCell className="px-3 py-2 text-pretty whitespace-normal">{r.info}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }
@@ -769,24 +770,24 @@ export function ModelDetail({
                           <p className="text-sm text-muted-foreground">등록된 입력 항목 정보가 없습니다.</p>
                         ) : (
                           <div className="overflow-hidden rounded-xl border border-border">
-                            <table className="w-full text-sm">
-                              <thead>
-                                <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
-                                  <th className="px-3 py-2 font-medium">입력 항목</th>
-                                  <th className="px-3 py-2 font-medium">크기</th>
-                                  <th className="px-3 py-2 font-medium">설명</th>
-                                </tr>
-                              </thead>
-                              <tbody>
+                            <Table className="w-full text-sm">
+                              <TableHeader>
+                                <TableRow className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                                  <TableHead className="px-3 py-2 font-medium whitespace-normal">입력 항목</TableHead>
+                                  <TableHead className="px-3 py-2 font-medium whitespace-normal">크기</TableHead>
+                                  <TableHead className="px-3 py-2 font-medium whitespace-normal">설명</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
                                 {model.inputs.map((input) => (
-                                  <tr key={input.name} className="border-b border-border/60 last:border-0">
-                                    <td className="px-3 py-2 font-mono text-xs font-medium">{input.name}</td>
-                                    <td className="px-3 py-2 font-mono text-xs">{input.shape}</td>
-                                    <td className="px-3 py-2 text-muted-foreground">{input.description}</td>
-                                  </tr>
+                                  <TableRow key={input.name} className="border-b border-border/60 last:border-0">
+                                    <TableCell className="px-3 py-2 font-mono text-xs font-medium whitespace-normal">{input.name}</TableCell>
+                                    <TableCell className="px-3 py-2 font-mono text-xs whitespace-normal">{input.shape}</TableCell>
+                                    <TableCell className="px-3 py-2 text-muted-foreground whitespace-normal">{input.description}</TableCell>
+                                  </TableRow>
                                 ))}
-                              </tbody>
-                            </table>
+                              </TableBody>
+                            </Table>
                           </div>
                         )
                       ) : (
@@ -806,24 +807,24 @@ export function ModelDetail({
                     </div>
 
                     <div className="mt-6 overflow-hidden rounded-xl border border-border">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
-                            <th className="px-3 py-2 font-medium">항목</th>
-                            <th className="px-3 py-2 font-medium">차원</th>
-                            <th className="px-3 py-2 font-medium">결과</th>
-                          </tr>
-                        </thead>
-                        <tbody>
+                      <Table className="w-full text-sm">
+                        <TableHeader>
+                          <TableRow className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                            <TableHead className="px-3 py-2 font-medium whitespace-normal">항목</TableHead>
+                            <TableHead className="px-3 py-2 font-medium whitespace-normal">차원</TableHead>
+                            <TableHead className="px-3 py-2 font-medium whitespace-normal">결과</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                           {model.outputs.map((output) => (
-                            <tr key={output.name} className="border-b border-border/60 last:border-0">
-                              <td className="px-3 py-2 font-mono text-xs font-medium">{output.name}</td>
-                              <td className="px-3 py-2 font-mono text-xs">{output.shape}</td>
-                              <td className="px-3 py-2 text-muted-foreground">{output.description}</td>
-                            </tr>
+                            <TableRow key={output.name} className="border-b border-border/60 last:border-0">
+                              <TableCell className="px-3 py-2 font-mono text-xs font-medium whitespace-normal">{output.name}</TableCell>
+                              <TableCell className="px-3 py-2 font-mono text-xs whitespace-normal">{output.shape}</TableCell>
+                              <TableCell className="px-3 py-2 text-muted-foreground whitespace-normal">{output.description}</TableCell>
+                            </TableRow>
                           ))}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   </div>
                 </div>

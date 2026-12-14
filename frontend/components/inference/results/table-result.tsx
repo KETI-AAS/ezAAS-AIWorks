@@ -4,6 +4,7 @@ import { Download } from "lucide-react"
 import { useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { OutputField } from "@/lib/inference/contract"
 import { extraKeys, labelName, probabilityHeadNote, resultCsvText } from "@/lib/inference/result-csv"
 import { compactJson, formatOutput } from "@/lib/inference/result-registry"
@@ -119,51 +120,51 @@ export function TableResult({
         </Button>
       </div>
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full border-collapse text-sm" data-testid="result-table">
-          <thead className="bg-muted/35">
-            <tr>
-              <th className="sticky left-0 z-10 border-b border-r border-border bg-muted px-3 py-2 text-center font-semibold">줄</th>
+        <Table className="w-full border-collapse text-sm" data-testid="result-table">
+          <TableHeader className="bg-muted/35">
+            <TableRow>
+              <TableHead className="sticky left-0 z-10 border-b border-r border-border bg-muted px-3 py-2 text-center font-semibold whitespace-normal">줄</TableHead>
               {outputs.map((o) => (
-                <th key={o.name} className="border-b border-r border-border bg-primary/5 px-3 py-2 text-left font-mono text-xs">
+                <TableHead key={o.name} className="border-b border-r border-border bg-primary/5 px-3 py-2 text-left font-mono text-xs whitespace-normal">
                   {o.name}
                   {probabilityHeadNote(o, outputs)}
                   {o.unit ? <span className="ml-1 font-sans text-muted-foreground">({o.unit})</span> : null}
-                </th>
+                </TableHead>
               ))}
               {extras.map((k) => (
-                <th key={k} className="border-b border-r border-border px-3 py-2 text-left font-mono text-xs text-muted-foreground">
+                <TableHead key={k} className="border-b border-r border-border px-3 py-2 text-left font-mono text-xs text-muted-foreground whitespace-normal">
                   {k}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {slice.map((i) => {
               const r = records[i]
               return (
-                <tr key={i} className={cn(outSet.has(i) && "bg-amber-50/60 dark:bg-amber-950/20")}>
-                  <td className="sticky left-0 z-10 border-b border-r border-border bg-background px-3 py-2 text-center font-mono text-muted-foreground">
+                <TableRow key={i} className={cn(outSet.has(i) && "bg-amber-50/60 dark:bg-amber-950/20")}>
+                  <TableCell className="sticky left-0 z-10 border-b border-r border-border bg-background px-3 py-2 text-center font-mono text-muted-foreground whitespace-normal">
                     {i + 1}
-                  </td>
+                  </TableCell>
                   {outputs.map((o) => (
-                    <td
+                    <TableCell
                       key={o.name}
                       title={o.kind === "probability" && typeof r[o.name] === "number" ? compactJson(r[o.name]) : undefined}
-                      className="border-b border-r border-border bg-primary/[0.03] px-3 py-2 font-mono"
+                      className="border-b border-r border-border bg-primary/[0.03] px-3 py-2 font-mono whitespace-normal"
                     >
                       {o.name in r ? shown(o, r[o.name]) : <span className="text-muted-foreground">—</span>}
-                    </td>
+                    </TableCell>
                   ))}
                   {extras.map((k) => (
-                    <td key={k} className="border-b border-r border-border px-3 py-2 font-mono text-muted-foreground">
+                    <TableCell key={k} className="border-b border-r border-border px-3 py-2 font-mono text-muted-foreground whitespace-normal">
                       {k in r ? rawText(r[k]) : ""}
-                    </td>
+                    </TableCell>
                   ))}
-                </tr>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {showsPercent ? <RoundingNote>{PERCENT_NOTE}</RoundingNote> : null}
       {visible.length > RESULT_PAGE_SIZE ? (

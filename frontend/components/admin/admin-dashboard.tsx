@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   assetPairs,
   datasets,
@@ -331,25 +332,25 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
 
         {/* Table */}
         <div className="overflow-x-auto p-5">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                <th className="px-3 py-2.5 font-medium">Name</th>
-                <th className="px-3 py-2.5 font-medium">Type</th>
-                <th className="px-3 py-2.5 font-medium">Version</th>
-                <th className="px-3 py-2.5 font-medium">Author</th>
-                <th className="px-3 py-2.5 font-medium">Registered</th>
-                <th className="px-3 py-2.5 font-medium">Status</th>
-                <th className="px-3 py-2.5 text-right font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="w-full border-collapse text-sm">
+            <TableHeader>
+              <TableRow className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Name</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Type</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Version</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Author</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Registered</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Status</TableHead>
+                <TableHead className="px-3 py-2.5 text-right font-medium whitespace-normal">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {filtered.map((row) => (
-                <tr
+                <TableRow
                   key={row.id}
                   className="border-b border-border/60 transition-colors last:border-0 hover:bg-muted/40"
                 >
-                  <td className="px-3 py-3">
+                  <TableCell className="px-3 py-3 whitespace-normal">
                     <div className="flex items-center gap-3">
                       <span className="relative size-10 shrink-0 overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10">
                         <Image
@@ -362,21 +363,21 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
                       </span>
                       <span className="font-medium text-foreground">{row.name}</span>
                     </div>
-                  </td>
-                  <td className="px-3 py-3">
+                  </TableCell>
+                  <TableCell className="px-3 py-3 whitespace-normal">
                     <Badge className={cn("font-normal", typeBadgeVariant[row.type])}>
                       {row.type}
                     </Badge>
-                  </td>
-                  <td className="px-3 py-3 font-mono text-muted-foreground">{row.version}</td>
-                  <td className="px-3 py-3 text-muted-foreground">{row.author}</td>
-                  <td className="px-3 py-3 tabular-nums text-muted-foreground">
+                  </TableCell>
+                  <TableCell className="px-3 py-3 font-mono text-muted-foreground whitespace-normal">{row.version}</TableCell>
+                  <TableCell className="px-3 py-3 text-muted-foreground whitespace-normal">{row.author}</TableCell>
+                  <TableCell className="px-3 py-3 tabular-nums text-muted-foreground whitespace-normal">
                     {row.registeredAt}
-                  </td>
-                  <td className="px-3 py-3">
+                  </TableCell>
+                  <TableCell className="px-3 py-3 whitespace-normal">
                     <StatusBadge status={row.status} />
-                  </td>
-                  <td className="px-3 py-3">
+                  </TableCell>
+                  <TableCell className="px-3 py-3 whitespace-normal">
                     {live ? (
                       <div className="flex items-center justify-end gap-1">
                         {row.href && (
@@ -411,11 +412,11 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
                       </DropdownMenu>
                     </div>
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
 
           {filtered.length === 0 && (
             <div className="flex flex-col items-center justify-center gap-1 py-16 text-center">
