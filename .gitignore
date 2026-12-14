@@ -23,3 +23,6 @@ tmp_frontend/
 !test/data/
 !test/data/**
 test/data/**/.DS_Store
+
+# 로컬 실행 기록(scripts/local-stack.sh 의 로그 · pid · 전처리 실행 폴더)
+.local/
