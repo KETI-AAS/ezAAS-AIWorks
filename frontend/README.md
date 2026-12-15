@@ -41,7 +41,7 @@ pnpm build
 서비스별 코드 위치
 - RegistryEngine: `components/registry-engine/`, `lib/api/registry-engine.ts` · `lib/api/registry-engine-catalog.ts`, 서버 중계 `app/api/`
 - DatasetEngine: `components/dataset-engine/`, `lib/api/dataset-engine.ts`, 서버 중계 `app/api/dataset-engine/`
-- DeployEngine: `components/deploy-engine/`, `lib/inference/` · `lib/training/`, 서버 중계 `app/api/de/`
+- DeployEngine: `components/deploy-engine/`, `lib/inference/` · `lib/training/`, 서버 중계 `app/api/deploy-engine/`
 
 shadcn/ui 컴포넌트 추가 방법
 1. `pnpm exec shadcn-ui add`를 사용해 컴포넌트를 생성합니다.

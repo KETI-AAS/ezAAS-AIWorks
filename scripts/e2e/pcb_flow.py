@@ -233,10 +233,10 @@ def run_infer(c: httpx.Client, vid: int) -> dict:
 
 
 def run_train(c: httpx.Client, vid: int, ard: int) -> dict:
-    """학습 화면이 하는 대로: 학습 계약 읽기 → POST /api/de/train-runs → 끝까지 지켜보기 → 결과로 모델 판 등록."""
+    """학습 화면이 하는 대로: 학습 계약 읽기 → POST /api/deploy-engine/train-runs → 끝까지 지켜보기 → 결과로 모델 판 등록."""
     import uuid
     step(f"모델 판 {vid} 로 재학습 (front 중계 → DeployEngine 학습 워커 · 에이전트 학습 컨테이너)")
-    contract = c.get(f"/api/de/model-versions/{vid}/train-contract").json()
+    contract = c.get(f"/api/deploy-engine/model-versions/{vid}/train-contract").json()
     if not contract.get("trainable"):
         raise SystemExit(f"  학습할 수 없는 판: {contract.get('reason')}")
     with psycopg.connect(os.environ["AIWORKS_DATABASE_URL"]) as db:
@@ -258,14 +258,14 @@ def run_train(c: httpx.Client, vid: int, ard: int) -> dict:
         "requested_gpus": 0,
         "validation": None,
     }
-    r = c.post("/api/de/train-runs", json=body, headers={"Idempotency-Key": str(uuid.uuid4())})
+    r = c.post("/api/deploy-engine/train-runs", json=body, headers={"Idempotency-Key": str(uuid.uuid4())})
     print(f"  넣기 HTTP {r.status_code} {r.text[:300]}")
     r.raise_for_status()
     job = r.json()["job_id"]
     deadline = time.time() + 30 * 60
     last = None
     while time.time() < deadline:
-        st = c.get(f"/api/de/train-runs/{job}").json()
+        st = c.get(f"/api/deploy-engine/train-runs/{job}").json()
         if st.get("status") != last:
             last = st.get("status")
             print(f"  학습 {job} {last} {json.dumps(st.get('error'), ensure_ascii=False) if st.get('error') else ''}")
@@ -276,7 +276,7 @@ def run_train(c: httpx.Client, vid: int, ard: int) -> dict:
     out = {"train_run_id": job, "status": last}
     if last != "succeeded":
         return out
-    rep = c.get(f"/api/de/train-runs/{job}/report")
+    rep = c.get(f"/api/deploy-engine/train-runs/{job}/report")
     save(f"train-{job}-report", rep.json() if rep.status_code == 200 else {"status": rep.status_code, "body": rep.text})
     print(f"  보고서 HTTP {rep.status_code} {rep.text[:600]}")
     reg = c.post(

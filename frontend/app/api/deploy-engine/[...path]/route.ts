@@ -75,11 +75,11 @@ async function relay(request: Request, ctx: Ctx): Promise<Response> {
 
   if (!ALLOWED.some((a) => a.method === method && a.pattern.test(joined))) {
     // 허용 밖 경로는 브라우저가 정한 글이라 로그에 싣지 않는다.
-    return withRequestId(request, "/api/de/(not_allowed)", async () =>
+    return withRequestId(request, "/api/deploy-engine/(not_allowed)", async () =>
       errorResponse(404, "relay.not_allowed", "중계가 허용하지 않는 경로다", false),
     )
   }
-  return withRequestId(request, `/api/de/${routePattern(joined)}`, (requestId) =>
+  return withRequestId(request, `/api/deploy-engine/${routePattern(joined)}`, (requestId) =>
     forward(request, joined, method, requestId),
   )
 }

@@ -11,7 +11,7 @@ import { reviewBandMode, reviewBandSummary } from "@/lib/review/review-band"
 import { REJECT_REASON_MAX, REJECT_WARNING, rejectReasonProblem, reviewFailText, type PendingReview } from "@/lib/review/review-text"
 
 // 권한 확인 자리(한 곳): 지금은 흉내 로그인이라 관리 화면에 들어온 사람이 곧 관리자다 — 이 값을 거치는 단추만 보인다.
-// 로그인이 붙으면 여기서(그리고 엔진 쪽 check_may_review · /api/de 중계) 관리자만 true 가 되게 한다. 다른 곳에서 따로 검사하지 않는다.
+// 로그인이 붙으면 여기서(그리고 엔진 쪽 check_may_review · /api/deploy-engine 중계) 관리자만 true 가 되게 한다. 다른 곳에서 따로 검사하지 않는다.
 export const mayReview = (): boolean => true
 
 export type ReviewDecide = {

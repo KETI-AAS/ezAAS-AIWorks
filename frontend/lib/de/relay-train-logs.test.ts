@@ -1,11 +1,11 @@
 // 엔진 중계 — 학습 출력 줄 api 를 통과시키고 질의(after · limit · log · log_after)를 그대로 넘긴다(registry 0275).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { GET, POST } from "@/app/api/de/[...path]/route"
+import { GET, POST } from "@/app/api/deploy-engine/[...path]/route"
 import { getTrainRunLogs, trainRunLogEventsUrl } from "@/lib/de/client"
 
 const relay = (handler: typeof GET, method: string, url: string) => {
-  const path = new URL(url, "http://screen").pathname.replace("/api/de/", "").split("/")
+  const path = new URL(url, "http://screen").pathname.replace("/api/deploy-engine/", "").split("/")
   return handler(new Request(new URL(url, "http://screen"), { method }), { params: Promise.resolve({ path }) })
 }
 
@@ -30,7 +30,7 @@ afterEach(() => {
 describe("학습 출력 줄 중계", () => {
   it("줄 api 를 질의째 엔진에 넘긴다", async () => {
     const sent = engine()
-    const r = await relay(GET, "GET", "/api/de/train-runs/5/logs?after=12&limit=2000")
+    const r = await relay(GET, "GET", "/api/deploy-engine/train-runs/5/logs?after=12&limit=2000")
     expect(r.status).toBe(200)
     expect(sent).toHaveLength(1)
     expect(sent[0]).toBe("http://engine/train-runs/5/logs?after=12&limit=2000")
@@ -49,7 +49,7 @@ describe("학습 출력 줄 중계", () => {
       return Response.json({ lines: [] })
     })
     await getTrainRunLogs(5, 0)
-    expect(asked).toEqual(["/api/de/train-runs/5/logs?after=0&limit=2000"])
+    expect(asked).toEqual(["/api/deploy-engine/train-runs/5/logs?after=0&limit=2000"])
     const sent = engine()
     expect((await relay(GET, "GET", asked[0])).status).toBe(200)
     expect(sent).toHaveLength(1)
@@ -57,8 +57,8 @@ describe("학습 출력 줄 중계", () => {
 
   it("엔진에 없는 길과 다른 방식은 막는다", async () => {
     const sent = engine()
-    expect((await relay(GET, "GET", "/api/de/jobs/5/logs")).status).toBe(404)
-    expect((await relay(POST, "POST", "/api/de/train-runs/5/logs")).status).toBe(404)
+    expect((await relay(GET, "GET", "/api/deploy-engine/jobs/5/logs")).status).toBe(404)
+    expect((await relay(POST, "POST", "/api/deploy-engine/train-runs/5/logs")).status).toBe(404)
     expect(sent).toEqual([])
   })
 })

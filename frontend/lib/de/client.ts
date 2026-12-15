@@ -1,11 +1,11 @@
-// 브라우저에서 부른다. 같은 출처의 /api/de/... 중계만 부르고 DE 주소는 모른다.
+// 브라우저에서 부른다. 같은 출처의 /api/deploy-engine/... 중계만 부르고 DeployEngine 주소는 모른다.
 import type { OutputPage } from "@/lib/training/output-lines"
 import type { TrainRunReport } from "@/lib/training/report-body"
 import { messageForError } from "./messages"
 
 export type { TrainRunReport } from "@/lib/training/report-body"
 
-const BASE = "/api/de"
+const BASE = "/api/deploy-engine"
 const DEFAULT_RETRY_SECONDS = 5
 
 export type DeOk<T> = { kind: "ok"; status: number; data: T }
