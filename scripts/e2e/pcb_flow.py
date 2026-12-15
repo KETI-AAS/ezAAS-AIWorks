@@ -8,7 +8,7 @@
 
 쓰임(저장소 루트에서, RegistryEngine 가상 환경의 파이썬으로 — httpx · psycopg 가 있다):
     set -a; . ./.env; set +a
-    services/capability-discovery/.venv/bin/python scripts/e2e/pcb_flow.py data [--model-version 1]
+    services/registry-engine/.venv/bin/python scripts/e2e/pcb_flow.py data [--model-version 1]
 결과 원문은 .local/e2e/ 아래 JSON 으로 남는다(git 제외).
 """
 from __future__ import annotations

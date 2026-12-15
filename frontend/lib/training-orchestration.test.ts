@@ -1,5 +1,5 @@
 // registry 0291 — 학습 워크벤치가 코드에 박힌 예시 모델 없이 등록된 모델의 AAS 에서 입력 정의를 읽는다.
-// 서버 · 네트워크 없음: fetch 와 DatasetEngine 연결층(dataset-orchestration)은 모의로 바꾼다.
+// 서버 · 네트워크 없음: fetch 와 DatasetEngine 연결층(DatasetEngine)은 모의로 바꾼다.
 // 요구조건 캐시(requirementCache)가 모델 번호 열쇠의 모듈 전역이라, 경우마다 다른 모델 번호를 쓴다.
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -7,7 +7,7 @@ import { models } from "@/lib/registry-data"
 import type { Model } from "@/lib/registry-data"
 
 const parseRequirements = vi.fn(async (env: unknown) => ({ requirement_set_id: "rs-1", inputs: [], env }))
-vi.mock("@/lib/api/dataset-orchestration", () => ({
+vi.mock("@/lib/api/dataset-engine", () => ({
   OrchestrationError: class OrchestrationError extends Error {},
   ingestion: {},
   mapping: { parseRequirements: (env: unknown) => parseRequirements(env) },

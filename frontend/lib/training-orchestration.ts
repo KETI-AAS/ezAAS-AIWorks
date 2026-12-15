@@ -30,7 +30,7 @@ import {
   type UserDecision,
   ingestion,
   mapping,
-} from "@/lib/api/dataset-orchestration"
+} from "@/lib/api/dataset-engine"
 import { type Model, getModel } from "@/lib/registry-data"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 

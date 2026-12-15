@@ -67,7 +67,7 @@ export function checkConfig(): void {
   }
 }
 
-// RegistryEngine (services/capability-discovery): AAS 등록 · 카탈로그 · 모델 등록 · 입력 파일 받기.
+// RegistryEngine (services/registry-engine): AAS 등록 · 카탈로그 · 모델 등록 · 입력 파일 받기.
 export function isRegistryEngineLive(): boolean {
   return readUrl(CONFIG_NAMES.registryEngineUrl) !== undefined
 }
@@ -75,7 +75,7 @@ export function registryEngineUrl(): string {
   return requireUrl(CONFIG_NAMES.registryEngineUrl)
 }
 
-// DatasetEngine (services/dataset-orchestration): 원천 데이터 수집 · 의미 매핑 · 전처리 · AI-Ready 데이터셋.
+// DatasetEngine (services/dataset-engine): 원천 데이터 수집 · 의미 매핑 · 전처리 · AI-Ready 데이터셋.
 // 브라우저는 /api/dataset-engine 중계로만 부른다.
 export function isDatasetEngineLive(): boolean {
   return readUrl(CONFIG_NAMES.datasetEngineUrl) !== undefined

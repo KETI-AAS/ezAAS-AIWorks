@@ -61,7 +61,7 @@ export interface AasRow {
   href?: string
 }
 
-/** 라이브(DB 연결) 관리 화면 자료. 페이지(서버)가 capability-discovery 에서 읽어 넘긴다. */
+/** 라이브(DB 연결) 관리 화면 자료. 페이지(서버)가 RegistryEngine 에서 읽어 넘긴다. */
 export type AdminLive = {
   rows: AasRow[]
   counts: { datasets: number; models: number; pairs: number }

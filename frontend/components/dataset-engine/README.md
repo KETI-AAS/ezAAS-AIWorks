@@ -1,6 +1,6 @@
 # dataset-engine
 
-DatasetEngine(`services/dataset-orchestration`)을 쓰는 화면 부품.
+DatasetEngine(`services/dataset-engine`)을 쓰는 화면 부품.
 
 | 폴더 | 화면 |
 |---|---|

@@ -28,7 +28,7 @@ type Load<T> = { kind: "loading" } | { kind: "ok"; data: T } | { kind: "error"; 
 /**
  * 관리 화면의 저장소 둘러보기. 읽기만 한다.
  *  - 저장 기록: AI Works 테이블 storage_object 행과 그 파일을 쓰는 행(모델 묶음 · 데이터셋 판 · 추론 입력 …)
- *  - RustFS 버킷: 버킷 · 객체를 직접 나열(DB 에 기록되지 않은 객체도 보인다 — 예: dataset-orchestration 단계 파일)
+ *  - RustFS 버킷: 버킷 · 객체를 직접 나열(DB 에 기록되지 않은 객체도 보인다 — 예: DatasetEngine 단계 파일)
  */
 export function StorageBrowser() {
   const [view, setView] = useState<View>("records")

@@ -1,0 +1,43 @@
+[project]
+name = "registry-engine"
+version = "0.1.0"
+description = "Capability Discovery — 허브 AAS 와 모델 묶음을 받아 모델 · 데이터셋 행을 만들고(모델 등록) DeployEngine 띄우기 준비를 부른다. AASX → JSON 변환"
+authors = [{ name = "ezAAS Team" }]
+requires-python = ">=3.12"
+dependencies = [
+  # 모델 등록 (connect-de 브랜치의 model-registry 에서 옮김)
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "boto3>=1.35",
+  "psycopg[binary]>=3.2",
+  "httpx>=0.27",
+  "defusedxml>=0.7.1",
+  "aas-core3.0>=1.1",
+  "aas-core3.1>=1.0",
+  # AASX → JSON 변환
+  "python-multipart>=0.0.20",
+  "basyx-python-sdk>=1.2.1",
+  # parquet 파일 요약(데이터셋 올리기) — parquet 이 올 때만 읽어 들인다
+  "pyarrow>=17",
+]
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.group.dev.dependencies]
+pytest = ">=8"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+  "pg: 시험 PG(AAS_TEST_DATABASE_URL)가 필요한 통합 시험",
+  "de: 실제 DE 가 떠 있어야 하는 통합 시험",
+  "real_aasx: 데이터 방이 준 실제 Hub AASX(REGISTRY_TEST_AASX)가 필요한 시험",
+  "engine_read: 엔진 파이썬(REGISTRY_ENGINE_PYTHON · REGISTRY_ENGINE_SRC)이 필요한 시험 — 엔진이 옮긴 값을 읽는지 본다",
+]
+addopts = "-m 'not pg and not de and not real_aasx and not engine_read'"
+
+[build-system]
+requires = ["poetry-core>=2.0"]
+build-backend = "poetry.core.masonry.api"

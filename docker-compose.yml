@@ -7,12 +7,12 @@ services:
     # 설정은 저장소 루트 .env 한 파일(이름은 .env.example). 아래 environment 는 컨테이너끼리 부르는 주소로 덮어쓴다.
     env_file: .env
     environment:
-      - REGISTRY_ENGINE_URL=http://capability-discovery:8001
-      - DATASET_ENGINE_URL=http://dataset-orchestration:8002
+      - REGISTRY_ENGINE_URL=http://registry-engine:8001
+      - DATASET_ENGINE_URL=http://dataset-engine:8002
 
   # RegistryEngine
-  capability-discovery:
-    build: ./services/capability-discovery
+  registry-engine:
+    build: ./services/registry-engine
     ports:
       - "8001:8001"
     env_file: .env
@@ -23,8 +23,8 @@ services:
       - minio
 
   # DatasetEngine
-  dataset-orchestration:
-    build: ./services/dataset-orchestration
+  dataset-engine:
+    build: ./services/dataset-engine
     ports:
       - "8002:8002"
     env_file: .env
@@ -37,16 +37,7 @@ services:
       - postgres
       - minio
 
-  # DeployEngine 자리(실제 DeployEngine 은 별도 저장소). front 는 DEPLOY_ENGINE_URL(.env)로 부른다.
-  ai-deploy:
-    build: ./services/ai-deploy
-    ports:
-      - "8003:8003"
-    environment:
-      - PORT=8003
-    depends_on:
-      - redis
-      - ray
+  # DeployEngine 은 별도 저장소(KETI-AAS/DeployEngine)에서 띄운다. front 는 DEPLOY_ENGINE_URL(.env)로 부른다.
 
   postgres:
     image: postgres:15

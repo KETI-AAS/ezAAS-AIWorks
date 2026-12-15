@@ -21,7 +21,7 @@ import {
   TRAINING_MAPPING_ROWS,
   UPLOAD_PREVIEW_ROWS,
 } from "@/lib/training-data"
-import type { AIReadyDataset } from "@/lib/api/dataset-orchestration"
+import type { AIReadyDataset } from "@/lib/api/dataset-engine"
 import {
   type LiveMappingRow,
   type LiveSession,

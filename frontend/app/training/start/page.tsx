@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 
 import { TrainingWorkbench, type TrainingCatalog } from "@/components/deploy-engine/training/training-workbench"
-import { loadCatalogModels } from "@/lib/api/capability-discovery-catalog"
+import { loadCatalogModels } from "@/lib/api/registry-engine-catalog"
 import { isDatasetEngineLive, isRegistryEngineLive } from "@/lib/config"
 import { listRegistrations } from "@/lib/registry/registrations"
 
