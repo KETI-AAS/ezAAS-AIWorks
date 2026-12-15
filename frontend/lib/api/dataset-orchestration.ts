@@ -10,21 +10,64 @@
 /** 같은 출처 중계. 뒤에 붙는 경로는 DatasetEngine 의 /api/v1 아래 경로다. */
 const BASE = "/api/dataset-engine"
 
+type FieldError = { loc?: unknown[]; msg?: string }
+
+/**
+ * 실패 응답의 사람이 읽을 글. 오는 모양이 넷이다.
+ *  ① 중계 자체 오류  {"error": {"code", "message", "retryable"}}  (닿지 못함 · 설정 없음 · 없는 경로)
+ *  ② 서비스 404     {"detail": "not found: …"}
+ *  ③ 서비스 409/422 {"detail": {"message", "blocking_issues"?}}
+ *  ④ 요청 형식 오류  {"detail": [{"loc", "msg"}, …]}  (FastAPI 기본 422)
+ * 어느 것도 아니면(본문 없음 · JSON 아님) 상태 번호만 적는다.
+ */
+export function orchestrationMessage(status: number, body: unknown): string {
+  const b = body as { error?: { message?: unknown }; detail?: unknown } | null
+  const relay = b?.error?.message
+  if (typeof relay === "string" && relay) return relay
+  const detail = b?.detail
+  if (typeof detail === "string" && detail) return detail
+  if (Array.isArray(detail)) {
+    const lines = (detail as FieldError[])
+      .map((d) => {
+        const where = Array.isArray(d.loc) ? d.loc.filter((p) => p !== "body").join(".") : ""
+        return d.msg ? (where ? `${where}: ${d.msg}` : d.msg) : ""
+      })
+      .filter(Boolean)
+    if (lines.length) return `요청 형식이 맞지 않습니다 — ${lines.join(" · ")}`
+  }
+  const message = (detail as { message?: unknown } | null)?.message
+  if (typeof message === "string" && message) return message
+  return `요청 실패 (HTTP ${status})`
+}
+
 export class OrchestrationError extends Error {
   status: number
+  /** 서비스가 준 detail(없으면 응답 본문 전체). blocking_issues · validation 을 읽는 곳이 쓴다. */
   detail: unknown
-  constructor(status: number, detail: unknown) {
-    const msg =
-      typeof detail === "string"
-        ? detail
-        : (detail as { message?: string } | null)?.message ?? `요청 실패 (HTTP ${status})`
-    super(msg)
+  /** 중계 오류 코드(예: dataset_engine.unreachable). 서비스 오류에는 없다. */
+  code: string | null
+  /** 응답 머리글 X-Request-ID. 로그 추적(scripts/local-stack.sh logs --trace)에 쓴다. */
+  requestId: string | null
+  constructor(status: number, body: unknown, requestId: string | null = null) {
+    super(orchestrationMessage(status, body))
+    const b = body as { error?: { code?: unknown }; detail?: unknown } | null
     this.status = status
-    this.detail = detail
+    this.detail = b?.detail ?? body
+    this.code = typeof b?.error?.code === "string" ? b.error.code : null
+    this.requestId = requestId
   }
   /** 409 응답의 blocking_issues (생성 보류 사유) */
   get blockingIssues(): string[] {
     return ((this.detail as { blocking_issues?: string[] } | null)?.blocking_issues ?? []) as string[]
+  }
+}
+
+/** 본문 글 → JSON. JSON 이 아니면 null(글을 그대로 오류 문구로 쓰지 않는다 — HTML 오류 쪽일 수 있다). */
+function jsonOrNull(text: string): unknown {
+  try {
+    return text ? JSON.parse(text) : null
+  } catch {
+    return null
   }
 }
 
@@ -36,8 +79,14 @@ async function call<T>(method: string, path: string, body?: unknown, query?: Rec
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const text = await res.text()
-  const data = text ? JSON.parse(text) : null
-  if (!res.ok) throw new OrchestrationError(res.status, data?.detail ?? data)
+  let data: unknown = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    // 앞단 프록시의 HTML 오류 쪽 같은 JSON 아닌 본문. 실패면 상태 번호로 알리고, 성공인데 이러면 응답이 깨진 것이다.
+    if (res.ok) throw new OrchestrationError(502, null, res.headers.get("x-request-id"))
+  }
+  if (!res.ok) throw new OrchestrationError(res.status, data, res.headers.get("x-request-id"))
   return data as T
 }
 
@@ -135,7 +184,7 @@ function uploadFiles(files: File[], annotation: File | null, onProgress?: (ratio
         data = xhr.responseText
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data as UploadResult)
-      else reject(new OrchestrationError(xhr.status, (data as { detail?: unknown } | null)?.detail ?? data))
+      else reject(new OrchestrationError(xhr.status, data, xhr.getResponseHeader("x-request-id")))
     }
     xhr.onerror = () => reject(new Error("업로드 중 연결이 끊겼습니다. 백엔드가 실행 중인지 확인하세요"))
     xhr.send(form)
@@ -368,7 +417,7 @@ export function catalogAasUrl(datasetId: string): string {
 /** 생성된 AI-Ready CSV 를 받아 상위 n 행을 [헤더, ...행] 으로 돌려준다 (미리보기용). */
 export async function fetchDatasetPreview(datasetId: string, n = 5): Promise<string[][]> {
   const res = await fetch(downloadUrl(datasetId))
-  if (!res.ok) throw new OrchestrationError(res.status, await res.text())
+  if (!res.ok) throw new OrchestrationError(res.status, jsonOrNull(await res.text()), res.headers.get("x-request-id"))
   const lines = (await res.text()).split(/\r?\n/).filter(Boolean).slice(0, n + 1)
   return lines.map((l) => l.split(","))
 }
