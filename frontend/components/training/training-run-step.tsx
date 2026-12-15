@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
+import { Slider } from "@/components/ui/slider"
 import { TRAINING_LOG_LINES } from "@/lib/training-data"
 import { cn } from "@/lib/utils"
 
@@ -288,17 +289,16 @@ export function TrainingRunStep({
                     value={config.trainRatio}
                   />
 
-                  <input
-                    type="range"
+                  <Slider
                     min={60}
                     max={90}
                     step={5}
-                    value={config.trainRatio}
+                    value={[config.trainRatio]}
                     disabled={disabled}
-                    onChange={(event) =>
-                      handleTrainRatioChange(Number(event.target.value))
+                    onValueChange={(value) =>
+                      handleTrainRatioChange(Array.isArray(value) ? value[0] : value)
                     }
-                    className="mb-3 h-2 w-full cursor-pointer accent-primary disabled:cursor-not-allowed"
+                    className="mb-3"
                     aria-label="학습 데이터 비율"
                   />
 

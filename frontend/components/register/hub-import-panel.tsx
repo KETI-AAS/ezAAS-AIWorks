@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import type { RegError } from "@/lib/register/client"
@@ -106,12 +107,11 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
         </Button>
         {showToggle && (
           <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={withDeleted}
-              onChange={(e) => {
+              onCheckedChange={(on) => {
                 setOffset(0)
-                setWithDeleted(e.target.checked)
+                setWithDeleted(on === true)
               }}
             />
             AAS 허브에서 지워진 것도 보기

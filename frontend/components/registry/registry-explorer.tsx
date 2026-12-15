@@ -1,10 +1,11 @@
 "use client"
 
-import { Check, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react"
+import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
@@ -351,21 +352,10 @@ function FilterGroupSection({
                 key={option}
                 className="group/row flex cursor-pointer items-center gap-2.5 py-1"
               >
-                <span
-                  className={cn(
-                    "flex size-4 shrink-0 items-center justify-center rounded border transition-colors",
-                    checked
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-input bg-background group-hover/row:border-primary/50",
-                  )}
-                >
-                  {checked && <Check className="size-3" />}
-                </span>
-                <input
-                  type="checkbox"
-                  className="sr-only"
+                <Checkbox
+                  className="group-hover/row:border-primary/50"
                   checked={checked}
-                  onChange={() => onToggle(option)}
+                  onCheckedChange={() => onToggle(option)}
                 />
                 <span
                   className={cn(

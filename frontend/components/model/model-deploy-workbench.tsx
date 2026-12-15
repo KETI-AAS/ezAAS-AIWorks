@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   getTaskThumbnail,
@@ -524,12 +525,11 @@ export function ModelDeployWorkbench({
                               <TableHeader className="bg-muted/35">
                                 <TableRow>
                                   <TableHead className="w-12 border-b border-r border-border px-3 py-3 text-center whitespace-normal">
-                                    <input
-                                      type="checkbox"
+                                    <Checkbox
                                       aria-label="전체 행 선택"
                                       checked={inputRows.length > 0 && selectedRows.length === inputRows.length}
-                                      onChange={(event) =>
-                                        setSelectedRows(event.target.checked ? inputRows.map((_, index) => index) : [])
+                                      onCheckedChange={(on) =>
+                                        setSelectedRows(on === true ? inputRows.map((_, index) => index) : [])
                                       }
                                     />
                                   </TableHead>
@@ -549,13 +549,12 @@ export function ModelDeployWorkbench({
                                 {inputRows.map((row, rowIndex) => (
                                   <TableRow key={rowIndex} className="bg-background">
                                     <TableCell className="border-b border-r border-border px-3 py-3 text-center whitespace-normal">
-                                      <input
-                                        type="checkbox"
+                                      <Checkbox
                                         aria-label={`${rowIndex + 1}행 선택`}
                                         checked={selectedRows.includes(rowIndex)}
-                                        onChange={(event) =>
+                                        onCheckedChange={(on) =>
                                           setSelectedRows((current) =>
-                                            event.target.checked
+                                            on === true
                                               ? [...current, rowIndex]
                                               : current.filter((index) => index !== rowIndex)
                                           )

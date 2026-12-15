@@ -7,6 +7,7 @@ import { CsvPanel, type CsvFileInfo } from "@/components/inference/csv-panel"
 import { SampleSlot } from "@/components/inference/sample-head"
 import { FieldTitle, IssueSummary, Messages } from "@/components/inference/input-parts"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { fieldPartFor, filePartFor } from "@/lib/inference/field-registry"
 import type { CellIssue, CellNotice } from "@/lib/inference/checks"
@@ -181,13 +182,12 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
             <TableRow>
               <TableHead className="sticky left-0 z-30 border-b border-r border-border bg-muted px-1 py-2 text-center text-xs font-semibold whitespace-normal">
                 <span className="inline-flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label="전체 줄 선택"
                     data-testid="pick-all"
                     checked={shown > 0 && picked.length === shown}
                     disabled={disabled}
-                    onChange={(e) => pickAll(e.target.checked)}
+                    onCheckedChange={(on) => pickAll(on === true)}
                   />
                   줄
                 </span>
@@ -207,12 +207,11 @@ function TableInput({ contract, rows, onRowsChange, onCsvFile, errors, notices, 
               <TableRow key={r}>
                 <TableCell className="sticky left-0 z-10 border-b border-r border-border bg-background px-1 py-2 text-center font-mono text-muted-foreground whitespace-normal">
                   <span className="inline-flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={`${r + 1}번째 줄 선택`}
                       checked={picked.includes(r)}
                       disabled={disabled}
-                      onChange={(e) => pickRow(r, e.target.checked)}
+                      onCheckedChange={(on) => pickRow(r, on === true)}
                     />
                     {r + 1}
                   </span>

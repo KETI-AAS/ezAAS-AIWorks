@@ -1,5 +1,6 @@
 "use client"
 
+import { Checkbox } from "@/components/ui/checkbox"
 import { ChoiceSelect } from "@/components/choice-select"
 import { Input } from "@/components/ui/input"
 import type { TrainAlgorithmList, TrainParam } from "@/lib/de/client"
@@ -142,12 +143,11 @@ export function ValidationFields({ form, set, errors, list, problemType }: WithL
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
       <label className="flex items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
+        <Checkbox
           data-testid="train-validation-on"
           disabled={metrics === null}
           checked={metrics !== null && form.validationOn}
-          onChange={(e) => set({ validationOn: e.target.checked })}
+          onCheckedChange={(on) => set({ validationOn: on === true })}
         />
         문턱 적기 <code className="text-xs font-normal text-muted-foreground">validation</code>
       </label>

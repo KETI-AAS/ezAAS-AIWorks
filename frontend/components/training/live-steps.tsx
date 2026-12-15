@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Separator } from "@/components/ui/separator"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { AasViewerDialog } from "@/components/registry/aas-viewer-dialog"
@@ -1176,8 +1177,12 @@ export function LiveValidationStep({
                       ))}
                       {c?.conversion && <span>단위 변환: {c.conversion}</span>}
                     </div>
-                    <fieldset className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-                      <legend className="sr-only">{row.inputName} 적용 여부</legend>
+                    <RadioGroup
+                      aria-label={`${row.inputName} 적용 여부`}
+                      className="grid grid-cols-2 gap-2 lg:grid-cols-1"
+                      value={row.decision}
+                      onValueChange={(value) => onRowsChange(rows.map((r) => (r.inputId === row.inputId ? { ...r, decision: value as typeof row.decision } : r)))}
+                    >
                       {(["apply", "ignore"] as const).map((value) => (
                         <label
                           key={value}
@@ -1188,17 +1193,11 @@ export function LiveValidationStep({
                               : "border-border bg-background text-muted-foreground hover:bg-muted/40",
                           )}
                         >
-                          <input
-                            type="radio"
-                            name={`decision-${row.inputId}`}
-                            checked={row.decision === value}
-                            onChange={() => onRowsChange(rows.map((r) => (r.inputId === row.inputId ? { ...r, decision: value } : r)))}
-                            className="size-4 accent-primary"
-                          />
+                          <RadioGroupItem value={value} />
                           {value === "apply" ? "이 컬럼 사용" : "사용 안 함"}
                         </label>
                       ))}
-                    </fieldset>
+                    </RadioGroup>
                   </article>
                 )
               })
