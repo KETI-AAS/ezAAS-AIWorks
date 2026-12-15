@@ -26,3 +26,21 @@ test/data/**/.DS_Store
 
 # 로컬 실행 기록(scripts/local-stack.sh 의 로그 · pid · 전처리 실행 폴더)
 .local/
+
+# macOS 압축 풀기가 남기는 찌꺼기 (위 test/data 예외 안에서도 거른다)
+*.cpgz
+
+# 빌드 · 도구 부산물
+*.tsbuildinfo
+.mypy_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# 화면 시험 결과
+playwright-report/
+test-results/
+
+# 편집기 개인 설정
+.vscode/
+.idea/
