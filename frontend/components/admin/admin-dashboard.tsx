@@ -20,7 +20,7 @@ import {
 import { PageContainer, PageHeader } from "@/components/layout/page"
 import { AdminReviewPanel } from "@/components/admin/admin-reviews"
 import { JobQueue } from "@/components/admin/job-queue"
-import { StorageBrowser } from "@/components/storage/storage-browser"
+import { StorageBrowser } from "@/components/registry-engine/storage/storage-browser"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"

@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 
-import { TrainingLanding } from "@/components/training/training-landing"
+import { TrainingLanding } from "@/components/deploy-engine/training/training-landing"
 
 export const metadata: Metadata = {
   title: "AI 학습",

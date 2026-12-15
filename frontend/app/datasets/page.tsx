@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 
-import { DatasetExplorer } from "@/components/registry/dataset-explorer"
+import { DatasetExplorer } from "@/components/registry-engine/registry/dataset-explorer"
 import { isRegistryEngineLive } from "@/lib/config"
 import { loadCatalogDatasets } from "@/lib/api/capability-discovery-catalog"
 

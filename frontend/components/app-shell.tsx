@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import { useState } from "react"
 
 import { HeaderAuth } from "@/components/auth/header-auth"
-import { JobNotificationBell } from "@/components/jobs/job-notification-bell"
+import { JobNotificationBell } from "@/components/deploy-engine/jobs/job-notification-bell"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"

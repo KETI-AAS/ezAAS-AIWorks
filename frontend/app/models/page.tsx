@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 
-import { ModelExplorer } from "@/components/registry/model-explorer"
+import { ModelExplorer } from "@/components/registry-engine/registry/model-explorer"
 import { isRegistryEngineLive } from "@/lib/config"
 import { loadCatalogModels } from "@/lib/api/capability-discovery-catalog"
 

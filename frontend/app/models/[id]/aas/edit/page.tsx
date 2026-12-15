@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 
 import { isRegistryEngineLive } from "@/lib/config"
 
-import { AasEditLayout } from "@/components/registry/aas-edit-layout"
+import { AasEditLayout } from "@/components/registry-engine/registry/aas-edit-layout"
 import { buildModelAasEnv } from "@/lib/aas/mock-aas"
 import { getModel, models } from "@/lib/registry-data"
 

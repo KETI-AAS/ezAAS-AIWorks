@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 
 import { PageContainer, PageHeader } from "@/components/layout/page"
-import { TrainRunStatus } from "@/components/training/train-run-status"
+import { TrainRunStatus } from "@/components/deploy-engine/training/train-run-status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 export const metadata: Metadata = {

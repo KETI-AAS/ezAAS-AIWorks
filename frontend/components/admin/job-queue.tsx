@@ -9,7 +9,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog"
 import { ChoiceSelect } from "@/components/choice-select"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { useRegisteredVersions } from "@/components/jobs/use-registered-versions"
+import { useRegisteredVersions } from "@/components/deploy-engine/jobs/use-registered-versions"
 import {
   cancelInferenceJob,
   cancelTrainRun,

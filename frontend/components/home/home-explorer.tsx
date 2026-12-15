@@ -15,7 +15,7 @@ import {
 } from "lucide-react"
 import { useMemo, useState } from "react"
 
-import { PairCard } from "@/components/pairs/pair-card"
+import { PairCard } from "@/components/registry-engine/pairs/pair-card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {

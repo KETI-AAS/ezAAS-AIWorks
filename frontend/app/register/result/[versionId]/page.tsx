@@ -3,8 +3,8 @@ import { notFound } from "next/navigation"
 
 import { PageContainer, PageHeader } from "@/components/layout/page"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { RegistrationResultPage } from "@/components/register/registration-result-page"
-import { LaterVersionResult } from "@/components/register/later-version-result"
+import { RegistrationResultPage } from "@/components/registry-engine/register/registration-result-page"
+import { LaterVersionResult } from "@/components/registry-engine/register/later-version-result"
 import { registeredVersionOfLater } from "@/lib/registry/later-version"
 import { getRegistration } from "@/lib/registry/registrations"
 

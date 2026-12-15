@@ -6,7 +6,7 @@ import './globals.css'
 
 import { AppShell } from '@/components/app-shell'
 import { AuthProvider } from '@/components/auth/auth-provider'
-import { BackgroundJobProvider } from '@/components/jobs/background-job-provider'
+import { BackgroundJobProvider } from '@/components/deploy-engine/jobs/background-job-provider'
 import { RefreshLoadingOverlay } from '@/components/refresh-loading-overlay'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'

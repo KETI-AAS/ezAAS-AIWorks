@@ -1,10 +1,10 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
-import { PairDetail, type PairDetailLive } from "@/components/pairs/pair-detail"
+import { PairDetail, type PairDetailLive } from "@/components/registry-engine/pairs/pair-detail"
 import { isRegistryEngineLive } from "@/lib/config"
 import { inferenceEntryFor } from "@/lib/inference/readiness"
-import { CatalogLoadError } from "@/components/registry/catalog-load-error"
+import { CatalogLoadError } from "@/components/registry-engine/registry/catalog-load-error"
 import { datasetFromPairLine, toAssetPair, toDataset, toModel } from "@/lib/registry/catalog-adapter"
 import { getCatalogPair } from "@/lib/registry/catalog"
 import { catalogPairId } from "@/lib/registry/catalog-ids"

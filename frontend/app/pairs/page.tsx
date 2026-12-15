@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 
-import { PairsExplorer } from "@/components/pairs/pairs-explorer"
+import { PairsExplorer } from "@/components/registry-engine/pairs/pairs-explorer"
 import { isRegistryEngineLive } from "@/lib/config"
 import { loadCatalogPairs } from "@/lib/api/capability-discovery-catalog"
 

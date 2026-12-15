@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 
-import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
+import { useBackgroundJobs } from "@/components/deploy-engine/jobs/background-job-provider"
 import { requestActivityId, settleTrainRegister } from "@/lib/jobs/request-activity"
 import { retryPrepare, type RegError, type RegisteredTrain } from "@/lib/register/client"
 import { registerFromTrain } from "@/lib/training/register-client"

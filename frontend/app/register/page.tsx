@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 
 import { PageContainer, PageHeader } from "@/components/layout/page"
-import { RegisterWorkflow } from "@/components/register/register-workflow"
+import { RegisterWorkflow } from "@/components/registry-engine/register/register-workflow"
 import { isRegistryEngineLive } from "@/lib/config"
 
 export const metadata: Metadata = {
