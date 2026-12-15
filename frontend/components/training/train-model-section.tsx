@@ -8,6 +8,7 @@ import type { TrainContractView } from "@/lib/de/client"
 import { contractView } from "@/lib/training/train-contract"
 
 import { Field } from "./train-fields"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 // 서버가 넘긴 「올린 모델」 행에서 화면에 쓰는 칸만.
 export type ModelChoice = { composition: number; versionId: number; name: string; versionLabel: string | null }
@@ -67,12 +68,14 @@ export function ModelContract({ state }: { state: TrainContractState }) {
     <section className="rounded-lg border border-border p-3 text-sm" data-testid="train-model-contract">
       <h3 className="font-medium">고른 모델의 학습 정보</h3>
       {state.kind === "idle" && <p className="text-muted-foreground">모델을 고르면 학습에 필요한 정보를 불러옵니다.</p>}
-      {state.kind === "loading" && <p className="text-muted-foreground">불러오는 중</p>}
+      {state.kind === "loading" && <LoadingState label="학습 정보를 불러오는 중" rows={2} className="mt-2" />}
       {state.kind === "fail" && (
-        <p className="text-destructive" data-testid="train-contract-error">
-          학습 정보를 불러오지 못했습니다. {state.message}
-          {state.code && <> ({state.code})</>}
-        </p>
+        <ErrorState
+          testId="train-contract-error"
+          className="mt-2"
+          title="학습 정보를 불러오지 못했습니다"
+          message={`${state.message}${state.code ? ` (${state.code})` : ""}`}
+        />
       )}
       {state.kind === "ok" && <ContractBody view={state.view} />}
     </section>

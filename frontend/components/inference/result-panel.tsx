@@ -20,6 +20,7 @@ import { getInferenceResult, isNotServed } from "@/lib/de/client"
 import { isTableContract, type InferenceContract } from "@/lib/inference/contract"
 import { provenanceView } from "@/lib/inference/provenance"
 import type { ResultKind } from "@/lib/inference/run-machine"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 type Run = ReturnType<typeof useInferenceRun>
 
@@ -150,12 +151,8 @@ export function ResultPanel({
             </Button>
           </div>
         ) : null}
-        {active?.loading ? <p className="text-sm text-muted-foreground">결과를 읽는 중입니다.</p> : null}
-        {active?.message ? (
-          <p className="text-sm text-destructive" role="alert">
-            {active.message}
-          </p>
-        ) : null}
+        {active?.loading ? <LoadingState label="결과를 읽는 중" rows={2} /> : null}
+        {active?.message ? <ErrorState title="결과를 읽지 못했습니다" message={active.message} /> : null}
 
         {!active ? <Current run={run} /> : null}
 

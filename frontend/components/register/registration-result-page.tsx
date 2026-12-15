@@ -6,6 +6,7 @@ import { RegistrationResult } from "@/components/register/registration-result"
 import { getModelVersion } from "@/lib/de/client"
 import { registeredFromRow, type PrepareLookup } from "@/lib/register/result-from-row"
 import type { RegistrationRow } from "@/lib/registry/registrations"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 // 주소(/register/result/<판>)로 연 등록 결과. 서버가 읽은 등록 행에 엔진의 올리기 검사 잡을 붙여 지금 결과 화면과 같은 부품을 그린다.
 // 엔진을 못 읽으면(null) 검사 잡 없이 등록 사실만 보이고 그 말을 적는다 — 검사 상태를 지어내지 않는다.
@@ -24,9 +25,7 @@ export function RegistrationResultPage({ row }: { row: RegistrationRow }) {
 
   if (!lookup) {
     return (
-      <p className="text-sm text-muted-foreground" data-testid="registration-result-loading">
-        등록 결과를 읽는 중…
-      </p>
+      <LoadingState testId="registration-result-loading" label="등록 결과를 읽는 중" rows={4} />
     )
   }
   return (

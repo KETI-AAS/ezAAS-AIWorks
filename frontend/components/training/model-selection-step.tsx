@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select"
 import { getDataset, getTaskThumbnail, models as registryModels, type Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
+import { EmptyState } from "@/components/states"
 
 /** First sentence of a description, for compact card summaries. */
 function firstSentence(text: string): string {
@@ -131,12 +132,10 @@ export function ModelSelectionStep({
 
         {/* Model grid */}
         {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-muted/20 py-12 text-center">
-            <p className="text-sm font-medium">{models.length === 0 && emptyText ? "등록된 모델이 없습니다" : "검색 결과가 없습니다"}</p>
-            <p className="text-xs text-muted-foreground">
-              {models.length === 0 && emptyText ? emptyText : "검색어나 필터를 변경해 보세요."}
-            </p>
-          </div>
+          <EmptyState
+            title={models.length === 0 && emptyText ? "등록된 모델이 없습니다" : "검색 결과가 없습니다"}
+            description={models.length === 0 && emptyText ? emptyText : "검색어나 필터를 변경해 보세요."}
+          />
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map((model) => (

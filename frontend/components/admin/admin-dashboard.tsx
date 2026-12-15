@@ -43,6 +43,7 @@ import {
 } from "@/lib/registry-data"
 import { StatusTag } from "@/components/works/primitives"
 import { cn } from "@/lib/utils"
+import { EmptyState } from "@/components/states"
 
 export type AasType = "AI Dataset" | "AI Model" | "AI Asset Pair"
 export type AasStatus = "Approved" | "Pending" | "Validation Failed"
@@ -398,12 +399,11 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
           </Table>
 
           {filtered.length === 0 && (
-            <div className="flex flex-col items-center justify-center gap-1 py-16 text-center">
-              <p className="text-sm font-medium">{live && rows.length === 0 ? "등록된 AAS 가 없습니다" : "검색 결과가 없습니다"}</p>
-              <p className="text-xs text-muted-foreground">
-                {live && rows.length === 0 ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다." : "다른 검색어나 필터를 시도해 보세요."}
-              </p>
-            </div>
+            <EmptyState
+              className="m-4 border-0"
+              title={live && rows.length === 0 ? "등록된 AAS 가 없습니다" : "검색 결과가 없습니다"}
+              description={live && rows.length === 0 ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다." : "다른 검색어나 필터를 시도해 보세요."}
+            />
           )}
         </div>
       </section>

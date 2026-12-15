@@ -64,6 +64,7 @@ import { startModelValidation } from "@/lib/model-validation-store"
 import { assetPairs, models, taskTypes } from "@/lib/registry-data"
 import { statusLabel } from "@/lib/jobs/queue-view"
 import { cn } from "@/lib/utils"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 /** Result of loading an AAS environment (upload or external import). */
 type AasUpload =
@@ -701,13 +702,10 @@ function LiveImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvir
         </Alert>
       )}
       {items === null && !error && (
-        <div className="flex items-center gap-2 px-1 py-4 text-sm text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin" />
-          허브 목록을 불러오는 중
-        </div>
+        <LoadingState label="허브 목록을 불러오는 중" rows={3} className="px-1 py-4" />
       )}
       {items?.length === 0 && (
-        <p className="px-1 py-4 text-sm text-muted-foreground">가져올 수 있는 AAS가 없습니다.</p>
+        <EmptyState title="가져올 수 있는 AAS 가 없습니다" />
       )}
       {items?.map((item) => (
         <div key={item.instance_key} className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">

@@ -1,6 +1,6 @@
 "use client"
 
-import { Download, FileArchive, HardDrive, LoaderCircle } from "lucide-react"
+import { Download, FileArchive, HardDrive } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
@@ -14,6 +14,7 @@ import {
   type StorageObject,
 } from "@/lib/api/storage"
 import { cn } from "@/lib/utils"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 type Source = { refTable: string; refId: number }
 
@@ -68,13 +69,11 @@ export function StorageFiles({
       </CardHeader>
       <CardContent>
         {state.kind === "loading" ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <LoaderCircle className="size-4 animate-spin" /> 저장 기록을 읽는 중…
-          </p>
+          <LoadingState label="저장 기록을 읽는 중" rows={2} />
         ) : state.kind === "error" ? (
-          <p className="text-sm text-destructive">{state.message}</p>
+          <ErrorState title="저장 기록을 읽지 못했습니다" message={state.message} />
         ) : state.items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">기록된 파일이 없습니다.</p>
+          <EmptyState title="기록된 파일이 없습니다" />
         ) : (
           <div className="flex flex-col gap-3">
             {state.items.map((o) => (

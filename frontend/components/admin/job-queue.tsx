@@ -22,6 +22,7 @@ import { successSuffix } from "@/lib/inference/provenance"
 import { isUnregisteredJob, UNREGISTERED_JOB_TEXT } from "@/lib/jobs/engine-jobs"
 import { formatQueueTime, isReviewRow, rowStatusLabel, showsUnderStatusFilter, statusLabel } from "@/lib/jobs/queue-view"
 import { cn } from "@/lib/utils"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 const PAGE = 50
 const REFRESH_MS = 5000
@@ -194,10 +195,11 @@ export function JobQueue() {
           </p>
         )}
         {problem?.kind === "refresh" && (
-          <p role="status" className="text-sm text-destructive">
-            새로 불러오지 못했습니다: {problem.text}
-            {lastGood ? ` (마지막으로 읽은 시각 ${lastGood.toLocaleTimeString("ko-KR", { hour12: false })})` : ""}
-          </p>
+          <ErrorState
+            title="새로 불러오지 못했습니다"
+            message={`${problem.text}${lastGood ? ` (마지막으로 읽은 시각 ${lastGood.toLocaleTimeString("ko-KR", { hour12: false })})` : ""}`}
+            onRetry={() => void refresh(false)}
+          />
         )}
       </div>
 
@@ -207,11 +209,11 @@ export function JobQueue() {
             AI 엔진이 아직 작업 목록 경로를 주지 않습니다.
           </p>
         ) : problem?.kind === "load" ? (
-          <p className="text-sm text-destructive">작업 목록을 불러오지 못했습니다: {problem.text}</p>
+          <ErrorState title="작업 목록을 불러오지 못했습니다" message={problem.text} onRetry={() => void refresh(true)} />
         ) : !loaded ? (
-          <p className="text-sm text-muted-foreground">불러오는 중입니다.</p>
+          <LoadingState label="작업 목록을 불러오는 중" rows={4} />
         ) : shown.length === 0 ? (
-          <p className="text-sm text-muted-foreground">조건에 맞는 작업이 없습니다.</p>
+          <EmptyState title="조건에 맞는 작업이 없습니다" description="종류나 상태 거르기를 바꿔 보세요." />
         ) : (
           <Table className="w-full border-collapse text-sm">
             <TableHeader>

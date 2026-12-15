@@ -89,6 +89,7 @@ import {
 } from "@/lib/training-orchestration"
 import { StatusTag, type Tone } from "@/components/works/primitives"
 import { cn } from "@/lib/utils"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 /* ================================================================== 공통 */
 
@@ -217,9 +218,7 @@ function RequirementsPanel({
       </div>
 
       {loading && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin" /> 모델 입력 요구조건을 불러오는 중
-        </p>
+        <LoadingState label="모델 입력 요구조건을 불러오는 중" rows={3} />
       )}
 
       {rows.length > 0 && (
@@ -1400,7 +1399,7 @@ export function LivePreprocessingStep({
                 <Badge variant="secondary" className="font-normal">상위 5행</Badge>
               </div>
               {preview === null ? (
-                <p className="text-sm text-muted-foreground">불러오는 중…</p>
+                <LoadingState label="미리보기를 불러오는 중" rows={3} />
               ) : preview.length > 1 ? (
                 <PreviewTable columns={preview[0]} rows={preview.slice(1)} />
               ) : (
@@ -1510,7 +1509,7 @@ function PreprocessingCard({ record }: { record?: PreprocessingRecord }) {
         <p className="text-xs text-muted-foreground">
           모델 입력 크기 {sp?.output_shape ? sp.output_shape.join(" × ") : "-"} · 뺀 행 {sp?.dropped_row_positions?.length ?? 0}개 · 전처리 코드 {sp?.attempts ?? 0}번 만듦
         </p>
-        {sp?.error && <p className="text-xs text-destructive">{sp.error}</p>}
+        {sp?.error && <ErrorState title="특화 전처리에서 문제가 있었습니다" message={sp.error} />}
         </CardContent>
       </Card>
     </section>

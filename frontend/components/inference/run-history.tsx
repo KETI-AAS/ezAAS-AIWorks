@@ -5,6 +5,7 @@ import type { LocalRun } from "@/hooks/use-inference-run"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { provenanceWord } from "@/lib/inference/provenance"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 const when = (iso: string) => {
   const d = new Date(iso)
@@ -66,16 +67,18 @@ export function RunHistory({ versionId, refreshKey, session, selectedId, onSelec
         </p>
       ) : null}
       {h.error ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
-          <span className="text-destructive">{h.error}</span>
-          <Button variant="outline" size="sm" onClick={h.reload}>
-            다시 읽기
-          </Button>
-        </div>
+        <ErrorState title="실행 기록을 읽지 못했습니다" message={h.error} onRetry={h.reload} retryLabel="다시 읽기" />
       ) : null}
 
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{h.loading ? "기록을 읽는 중입니다." : h.notServed ? "이 화면에서 실행한 것이 아직 없습니다." : "아직 기록이 없습니다."}</p>
+        h.loading ? (
+          <LoadingState label="기록을 읽는 중" rows={3} />
+        ) : (
+          <EmptyState
+            title={h.notServed ? "이 화면에서 실행한 것이 아직 없습니다" : "아직 실행 기록이 없습니다"}
+            description="추론을 실행하면 여기에 기록이 쌓입니다."
+          />
+        )
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
           <Table className="w-full border-collapse text-sm">

@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronRight, Database, Download, Folder, HardDrive, LoaderCircle, RefreshCw } from "lucide-react"
+import { ChevronRight, Database, Download, Folder, HardDrive, RefreshCw } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
@@ -20,6 +20,7 @@ import {
   type StorageObject,
 } from "@/lib/api/storage"
 import { cn } from "@/lib/utils"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 type View = "records" | "buckets"
 type Load<T> = { kind: "loading" } | { kind: "ok"; data: T } | { kind: "error"; message: string }
@@ -55,15 +56,11 @@ export function StorageBrowser() {
   )
 }
 
-function Status({ load, empty }: { load: Load<unknown>; empty: boolean }) {
-  if (load.kind === "loading")
-    return (
-      <p className="flex items-center gap-2 p-5 text-sm text-muted-foreground">
-        <LoaderCircle className="size-4 animate-spin" /> 읽는 중…
-      </p>
-    )
-  if (load.kind === "error") return <p className="p-5 text-sm text-destructive">{load.message}</p>
-  if (empty) return <p className="p-5 text-sm text-muted-foreground">항목이 없습니다.</p>
+function Status({ load, empty, onRetry }: { load: Load<unknown>; empty: boolean; onRetry?: () => void }) {
+  if (load.kind === "loading") return <LoadingState label="읽는 중" className="p-5" />
+  if (load.kind === "error")
+    return <ErrorState title="읽지 못했습니다" message={load.message} onRetry={onRetry} className="m-5 w-auto" />
+  if (empty) return <EmptyState title="항목이 없습니다" className="m-5" />
   return null
 }
 
@@ -96,7 +93,7 @@ function RecordsView() {
           <RefreshCw data-icon="inline-start" />
         </Button>
       </div>
-      <Status load={load} empty={shown.length === 0} />
+      <Status load={load} empty={shown.length === 0} onRetry={read} />
       {shown.length > 0 && (
         <div className="overflow-x-auto p-5">
           <Table className="w-full border-collapse text-sm">
@@ -217,7 +214,7 @@ function BucketsView() {
           <RefreshCw data-icon="inline-start" />
         </Button>
       </div>
-      <Status load={buckets} empty={buckets.kind === "ok" && buckets.data.length === 0} />
+      <Status load={buckets} empty={buckets.kind === "ok" && buckets.data.length === 0} onRetry={readBuckets} />
 
       {!open ? (
         buckets.kind === "ok" && buckets.data.length > 0 && <p className="p-5 text-sm text-muted-foreground">버킷을 고르면 객체를 봅니다.</p>

@@ -11,6 +11,7 @@ import { useTrainRun } from "@/hooks/use-train-run"
 import { cancelTrainRun } from "@/lib/de/client"
 import { attemptWord, silentWord } from "@/lib/de/job-attempt"
 import { failureView, provenanceView, statusText } from "@/lib/training/run-view"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 // 시작한 학습 하나의 상태 · 실패 까닭. 결과 숫자는 다른 조각이 아래 자리에 붙인다.
 export function TrainRunStatus({ jobId }: { jobId: number }) {
@@ -47,7 +48,7 @@ export function TrainRunStatus({ jobId }: { jobId: number }) {
           {silentWord(job.status, job.silent_seconds)}
         </p>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <ErrorState title="학습 상태를 읽지 못했습니다" message={error} />}
       {failure && (
         <div className="flex flex-col gap-1 text-sm">
           <p className="text-destructive" data-testid="train-failure-message">

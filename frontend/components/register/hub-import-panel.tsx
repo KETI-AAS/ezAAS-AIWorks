@@ -2,10 +2,9 @@
 
 // 등록 1 단계 「ezAAS 허브에서 모델 가져오기」 목록. 등록 서비스가 Hub 동기화 표를 읽기만 해서 준 진짜 목록이다(견본 아님).
 // 가져오기를 누르면 그 인스턴스의 AAS 구조(environment)를 받아 부모가 옛 트리 · 옛 추출로 넘긴다. 오류는 지어내지 않고 서비스가 준 글을 보인다.
-import { AlertCircle, ArrowRight, Boxes, LoaderCircle, Search, Server } from "lucide-react"
+import { ArrowRight, Boxes, LoaderCircle, Search, Server } from "lucide-react"
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -13,6 +12,7 @@ import type { AasEnvironment } from "@/lib/aas/aas-types"
 import type { RegError } from "@/lib/register/client"
 import { getHubEnvironment, listHubInstances, type HubItem, type HubList } from "@/lib/register/hub-client"
 import { filterLine, isProductUriMissing, itemMeta, PRODUCT_URI_MISSING_TEXT, showDeletedToggle, syncLine } from "@/lib/register/hub-view"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 const PAGE = 20
 
@@ -120,26 +120,20 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
       </form>
 
       {list.status === "loading" && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="hub-loading">
-          <LoaderCircle className="size-4 animate-spin" />
-          AAS 허브 목록을 읽는 중…
-        </p>
+        <LoadingState testId="hub-loading" label="AAS 허브 목록을 읽는 중" rows={3} />
       )}
 
       {list.status === "error" && (
-        <Alert variant="destructive" data-testid="hub-list-error">
-          <AlertCircle />
-          <AlertTitle>AAS 허브 목록을 읽지 못했습니다</AlertTitle>
-          <AlertDescription>
-            {list.error.message} ({list.error.code})
-          </AlertDescription>
-        </Alert>
+        <ErrorState
+          testId="hub-list-error"
+          title="AAS 허브 목록을 읽지 못했습니다"
+          message={`${list.error.message} (${list.error.code})`}
+          onRetry={() => void load()}
+        />
       )}
 
       {data && data.items.length === 0 && (
-        <p className="text-sm text-muted-foreground" data-testid="hub-empty">
-          {q ? "찾은 AAS 가 없습니다." : "AAS 허브에 AAS 가 없습니다."}
-        </p>
+        <EmptyState testId="hub-empty" title={q ? "찾은 AAS 가 없습니다." : "AAS 허브에 AAS 가 없습니다."} />
       )}
 
       {data?.items.map((item) => (

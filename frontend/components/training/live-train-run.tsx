@@ -19,6 +19,7 @@ import { DatasetField } from "./train-dataset-field"
 import { ModelContract } from "./train-model-section"
 import { TrainRunStatus } from "./train-run-status"
 import { LockedFields, ParamFields, SplitFields, ValidationFields } from "./train-settings-fields"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 /**
  * 공통 front 학습 6단계(AI Training)의 라이브 판 — AI 엔진(DeployEngine)에 학습 잡을 만든다.
@@ -109,8 +110,8 @@ export function LiveTrainRunStep({
             </p>
           )}
 
-          {algos.kind === "loading" && <p className="text-sm text-muted-foreground">알고리즘 목록을 불러오는 중</p>}
-          {algos.kind === "fail" && <p className="text-sm text-destructive">알고리즘 목록을 불러오지 못했습니다. {algos.message}</p>}
+          {algos.kind === "loading" && <LoadingState label="알고리즘 목록을 불러오는 중" rows={2} />}
+          {algos.kind === "fail" && <ErrorState title="알고리즘 목록을 불러오지 못했습니다" message={algos.message} />}
           {algos.kind === "ok" && locked && (
             <>
               <LockedFields locked={locked} errors={errors} />
