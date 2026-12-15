@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card"
 export const TRAINING_STEPS = [
   "모델 선택",
   "데이터 업로드",
-  "의미 연결",
+  "열 맞추기",
   "데이터 검증",
   "자동 전처리",
   "학습",

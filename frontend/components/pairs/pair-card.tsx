@@ -180,7 +180,7 @@ export function PairCard({
             ) : (
               <StatusIcon icon={AlertTriangle} label="검증 경고" tone="warning" />
             )}
-            <StatusIcon icon={Link2} label="쌍 연결됨" tone="primary" />
+            <StatusIcon icon={Link2} label="데이터셋 연결됨" tone="primary" />
             {pair.access !== "Public" && (
               <StatusIcon icon={Lock} label={`접근 권한: ${accessLabel[pair.access]}`} />
             )}
@@ -256,7 +256,7 @@ export function PairCard({
               href={`/pairs/${pair.id}`}
               className={cn(buttonVariants({ size: "sm" }), "shrink-0 lg:w-full")}
             >
-              쌍 자세히 보기
+              자세히 보기
               <ArrowRight data-icon="inline-end" />
             </Link>
             {!isValidating && !isInvalid && (

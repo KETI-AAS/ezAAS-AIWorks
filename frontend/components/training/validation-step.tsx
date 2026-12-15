@@ -64,7 +64,7 @@ export function ValidationStep({
 
             {reviewRows.length === 0 ? (
               <div className="px-5 py-10 text-center text-sm text-muted-foreground">
-                검토가 필요한 매핑 항목이 없습니다.
+                검토가 필요한 열이 없습니다.
               </div>
             ) : (
               reviewRows.map((row, index) => {
@@ -163,7 +163,7 @@ export function ValidationStep({
                 </span>
                 <span>
                   <span className="font-semibold">정상 컬럼 ({normalColumns.length})</span>
-                  <span className="ml-2 text-sm text-muted-foreground">자동 매핑이 완료된 컬럼</span>
+                  <span className="ml-2 text-sm text-muted-foreground">자동 연결이 완료된 컬럼</span>
                 </span>
               </span>
               <ChevronDown className="size-5 text-muted-foreground transition-transform group-open:rotate-180" />

@@ -318,7 +318,7 @@ export function ModelDetail({
         title={model.name}
         version={model.version}
         versions={model.versions}
-        breadcrumb={{ label: "AI Model", href: "/models" }}
+        breadcrumb={{ label: "AI 모델", href: "/models" }}
         tags={model.tags}
         badges={
           <>

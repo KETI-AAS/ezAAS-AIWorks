@@ -210,7 +210,7 @@ export function PairDetail({ pair, live }: { pair: AssetPair; live?: PairDetailL
         image={getTaskThumbnail(pair.task)}
         imageAlt={`${pair.title} 미리보기`}
         version={pair.version}
-        breadcrumb={{ label: "AI Asset Pair", href: "/pairs" }}
+        breadcrumb={{ label: "AI 학습 조합", href: "/pairs" }}
         tags={pair.tags}
         badges={
           <>
@@ -284,7 +284,7 @@ export function PairDetail({ pair, live }: { pair: AssetPair; live?: PairDetailL
 
             <ContextBlock
               icon={Target}
-              title="이 쌍의 목적"
+              title="이 학습 조합의 목적"
               body={ctx.purpose}
             />
 
@@ -328,13 +328,13 @@ export function PairDetail({ pair, live }: { pair: AssetPair; live?: PairDetailL
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatTile
-            label="Model Task"
+            label="모델 작업 유형"
             value={pair.task}
             accent
           />
 
           <StatTile
-            label="Framework"
+            label="프레임워크"
             value={pair.model.framework}
           />
 

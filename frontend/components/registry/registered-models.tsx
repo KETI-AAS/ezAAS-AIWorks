@@ -89,17 +89,17 @@ export async function RegisteredModels() {
 
 export async function RegisteredPairs() {
   const r = await listRegistrations()
-  const title = "등록한 쌍"
+  const title = "등록한 학습 조합"
   if (r.kind !== "ok") {
-    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 쌍을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 학습 조합을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.</Notice></Shell>
   }
-  if (r.items.length === 0) return <Shell title={title}><Empty what="쌍" /></Shell>
+  if (r.items.length === 0) return <Shell title={title}><Empty what="학습 조합" /></Shell>
   return (
     <Shell title={title}>
       <ul className="flex flex-col gap-2">
         {toPairLines(r.items).map((p) => (
           <Row key={p.pairNo} testId="db-pair-row">
-            <span>쌍 {p.pairNo}</span>
+            <span>학습 조합 {p.pairNo}</span>
             <span className="font-semibold">모델 {p.modelName}</span>
             <span>{p.datasetUndecided ? "데이터셋 정보 없음" : `데이터셋 ${p.datasetName}`}</span>
           </Row>

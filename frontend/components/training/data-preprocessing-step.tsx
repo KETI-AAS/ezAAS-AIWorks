@@ -184,7 +184,7 @@ export function DataPreprocessingStep({
               title="원본 컬럼"
               value={String(mappingRows.length)}
               suffix="개"
-              description="Semantic Mapping 대상 컬럼"
+              description="열 맞추기 대상 컬럼"
               iconClassName="bg-primary/10 text-primary"
             />
             <SummaryCard

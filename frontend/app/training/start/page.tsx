@@ -27,7 +27,7 @@ async function loadTrainingCatalog(): Promise<TrainingCatalog> {
         }))
       : []
   if (!models.ok) return { models: [], datasetNames: {}, choices, error: models.message }
-  const error = regs.kind === "ok" ? undefined : "등록 행(쌍 · 모델 판)을 읽지 못했습니다 — 학습 시작(6단계)이 막힙니다."
+  const error = regs.kind === "ok" ? undefined : "등록된 모델 정보를 읽지 못해 학습을 시작할 수 없습니다."
   return { models: models.data.models, datasetNames: models.data.datasetNames, choices, error }
 }
 

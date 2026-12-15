@@ -138,7 +138,7 @@ export function TrainingWorkbench({
       return
     }
     if (live && step >= 5 && !specId) {
-      toast.error("데이터 검증에서 매핑을 먼저 확정하세요")
+      toast.error("데이터 검증에서 열 맞추기를 먼저 확정하세요")
       return
     }
     if (live && step >= 6 && !aiReady) {
@@ -387,7 +387,7 @@ export function TrainingWorkbench({
           <Alert variant="destructive">
             <AlertTitle>학습할 수 없는 모델입니다</AlertTitle>
             <AlertDescription>
-              고른 모델의 등록 행(쌍 · 모델 판)을 찾지 못했습니다. AI 자산 등록에서 모델 · 데이터셋 쌍으로 등록된 모델만 학습할 수 있습니다.
+              고른 모델의 등록 정보를 찾지 못했습니다. AI 자산 등록에서 데이터셋과 함께 학습 조합으로 등록된 모델만 학습할 수 있습니다.
             </AlertDescription>
           </Alert>
         )

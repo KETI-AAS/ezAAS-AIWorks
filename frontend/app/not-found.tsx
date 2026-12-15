@@ -26,7 +26,7 @@ export default function NotFound() {
             모델 목록
           </Button>
           <Button variant="outline" nativeButton={false} render={<Link href="/pairs" />}>
-            쌍 목록
+            학습 조합 목록
           </Button>
         </EmptyContent>
       </Empty>

@@ -54,7 +54,7 @@ const audiences = [
 
 const previews = [
   { step: "1", title: "데이터 업로드 및 미리보기", render: <UploadPreview /> },
-  { step: "2", title: "Semantic Mapping (컬럼 연결)", render: <MappingPreview /> },
+  { step: "2", title: "열 맞추기", render: <MappingPreview /> },
   { step: "3", title: "모델 학습 및 성능 확인", render: <TrainingPreview /> },
 ]
 

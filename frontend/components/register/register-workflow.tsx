@@ -593,7 +593,7 @@ function UploadZone({
             통합 AAS 파일을 끌어다 놓거나 클릭하여 업로드
           </span>
           <span className="text-xs text-muted-foreground">
-            데이터셋 정보(AI Dataset) · 모델 명판(AI ModelNameplate)이 든 AAS JSON
+            데이터셋 정보와 모델 정보가 든 AAS JSON
           </span>
         </span>
       </button>
@@ -606,7 +606,7 @@ function ImportPanel({ onImport }: { onImport: (instance: SampleInstance) => voi
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
         <Server className="size-3.5 text-primary" />
-        ezAAS 허브에서 내 Instance를 선택해 가져옵니다.
+        ezAAS 허브에서 내 AAS를 골라 가져옵니다.
       </div>
       {hubInstances.map(({ instance: inst, canImport }) => {
         return (
@@ -624,7 +624,7 @@ function ImportPanel({ onImport }: { onImport: (instance: SampleInstance) => voi
               </span>
               {!canImport && (
                 <span className="text-xs text-destructive">
-                  데이터셋 정보와 모델 명판이 모두 있어야 가져올 수 있습니다.
+                  데이터셋 정보와 모델 정보가 모두 있어야 가져올 수 있습니다.
                 </span>
               )}
             </div>
@@ -632,7 +632,7 @@ function ImportPanel({ onImport }: { onImport: (instance: SampleInstance) => voi
               variant="outline"
               size="sm"
               disabled={!canImport}
-              title={canImport ? undefined : "데이터셋 정보와 모델 명판이 모두 있어야 가져올 수 있습니다."}
+              title={canImport ? undefined : "데이터셋 정보와 모델 정보가 모두 있어야 가져올 수 있습니다."}
               onClick={() => onImport(inst)}
             >
               가져오기
@@ -684,13 +684,13 @@ function LiveImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvir
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
         <Server className="size-3.5 text-primary" />
-        ezAAS 허브에서 내 Instance를 선택해 가져옵니다.
+        ezAAS 허브에서 내 AAS를 골라 가져옵니다.
       </div>
       <Input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="Instance 이름 또는 번호로 찾기"
-        aria-label="허브 Instance 찾기"
+        placeholder="AAS 이름 또는 번호로 찾기"
+        aria-label="허브 AAS 찾기"
         className="h-10"
       />
       {error && (
@@ -707,7 +707,7 @@ function LiveImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvir
         </div>
       )}
       {items?.length === 0 && (
-        <p className="px-1 py-4 text-sm text-muted-foreground">가져올 수 있는 Instance가 없습니다.</p>
+        <p className="px-1 py-4 text-sm text-muted-foreground">가져올 수 있는 AAS가 없습니다.</p>
       )}
       {items?.map((item) => (
         <div key={item.instance_key} className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
@@ -720,7 +720,7 @@ function LiveImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvir
               {item.platform} · {item.contains.join(", ")} · {item.updated_at ? item.updated_at.slice(0, 10) : "—"}
             </span>
             {item.product_uri_missing && (
-              <span className="text-xs text-destructive">모델 명판에 URIOfTheProduct 값이 없어 등록할 수 없습니다.</span>
+              <span className="text-xs text-destructive">모델 정보에 제품 주소(URIOfTheProduct)가 없어 등록할 수 없습니다.</span>
             )}
           </div>
           <Button
@@ -1173,7 +1173,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
               모델 상세
             </Button>
             <Button variant="outline" onClick={() => router.push(`/pairs/regp-${regResult.aas_composition_id}`)}>
-              쌍 상세
+              학습 조합 상세
             </Button>
             <Button onClick={() => router.push(`/register/result/${regResult.ai_model_version_id}`)}>
               등록 결과 · 추론 준비 상태 보기
@@ -1241,7 +1241,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
               <div className="flex min-w-0 flex-col">
                 <h2 className="text-lg font-semibold">ezAAS 허브에서 모델 가져오기</h2>
                 <p className="text-sm text-muted-foreground">
-                  허브의 AAS 에서 데이터셋 정보와 모델 명판을 찾아 등록에 필요한 정보를 자동으로 채웁니다.
+                  허브의 AAS 에서 데이터셋 정보와 모델 정보를 찾아 등록에 필요한 정보를 자동으로 채웁니다.
                 </p>
               </div>
             </div>
@@ -1321,7 +1321,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                     <div className="flex flex-col">
                       <span className="text-sm font-medium">데이터셋 정보</span>
                       <span className="text-xs text-muted-foreground">
-                        {hasDataset ? "AI Dataset 자동으로 찾음" : "찾지 못함"}
+                        {hasDataset ? "데이터셋 정보를 자동으로 찾음" : "찾지 못함"}
                       </span>
                     </div>
                   </div>
@@ -1340,9 +1340,9 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                       <Cpu className="size-4" />
                     </span>
                     <div className="flex flex-col">
-                      <span className="text-sm font-medium">모델 명판</span>
+                      <span className="text-sm font-medium">모델 정보</span>
                       <span className="text-xs text-muted-foreground">
-                        {hasModel ? "AI ModelNameplate 자동으로 찾음" : "찾지 못함"}
+                        {hasModel ? "모델 정보를 자동으로 찾음" : "찾지 못함"}
                       </span>
                     </div>
                   </div>
@@ -1401,7 +1401,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                     <AlertCircle />
                     <AlertTitle>분류된 자산이 없습니다</AlertTitle>
                     <AlertDescription>
-                      불러온 AAS 에서 데이터셋 정보(AI Dataset)나 모델 명판(AI ModelNameplate)을 찾지 못했습니다.
+                      불러온 AAS 에서 데이터셋 정보나 모델 정보를 찾지 못했습니다.
                     </AlertDescription>
                   </Alert>
                 )}
@@ -1467,9 +1467,9 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                           </Select>
                           <p className="text-xs text-muted-foreground">카테고리에 맞는 데이터의 구체적인 성격을 선택해 주세요.</p>
                         </Field>
-                        <Field label="적용 Task" required>
+                        <Field label="작업 유형" required>
                           <Select value={datasetInput.task} onValueChange={(value) => setDatasetInput({ ...datasetInput, task: value as string })}>
-                            <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="Task 선택" /></SelectTrigger>
+                            <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="작업 유형 선택" /></SelectTrigger>
                             <SelectContent>{taskTypes.map((task) => <SelectItem key={task} value={task}>{task}</SelectItem>)}</SelectContent>
                           </Select>
                         </Field>
@@ -1525,7 +1525,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                       <div className="grid gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-3">
                         <Field label="작성자"><LockedBox value={capabilityAuthorEmail} /></Field>
                         <Field label="버전"><LockedBox value={mdVersion} /></Field>
-                        <Field label="Framework"><LockedBox value={modelMeta.framework || "—"} /></Field>
+                        <Field label="프레임워크"><LockedBox value={modelMeta.framework || "—"} /></Field>
                       </div>
                     </section>
 
@@ -1566,9 +1566,9 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                         </div>
                       </Field>
                       <div className="grid gap-5 md:grid-cols-2">
-                        <Field label="적용 Task" required>
+                        <Field label="작업 유형" required>
                           <Select value={modelInput.task} onValueChange={(value) => setModelInput({ ...modelInput, task: value as string })}>
-                            <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="Task 선택" /></SelectTrigger>
+                            <SelectTrigger className="h-10 w-full rounded-lg"><SelectValue placeholder="작업 유형 선택" /></SelectTrigger>
                             <SelectContent>{taskTypes.map((task) => <SelectItem key={task} value={task}>{task}</SelectItem>)}</SelectContent>
                           </Select>
                         </Field>
@@ -1674,7 +1674,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                     <SummaryRow label="버전" value={dsVersion} />
                     <SummaryRow label="데이터 카테고리" value={dataCategory} />
                     <SummaryRow label="세부 유형" value={dsVal("detailType")} />
-                    <SummaryRow label="적용 Task" value={dsVal("task")} />
+                    <SummaryRow label="작업 유형" value={dsVal("task")} />
                     <SummaryRow label="공개 범위" value={dsVal("license")} />
                     <SummaryRow label="데이터 파일" value={datasetFile?.name || (LIVE ? "허브 AAS" : "—")} />
                   </div>
@@ -1705,15 +1705,15 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                       <Cpu className="size-4" />
                     </span>
                     <span className="text-xs font-medium text-primary">
-                      모델 명판
+                      모델 정보
                     </span>
                   </div>
                   <div className="flex flex-col divide-y divide-border/60">
                     <SummaryRow label="제목" value={mdVal("title")} />
                     <SummaryRow label="작성자" value={mdVal("author")} />
                     <SummaryRow label="버전" value={mdVersion} />
-                    <SummaryRow label="Framework" value={mdVal("framework")} />
-                    <SummaryRow label="Task" value={mdVal("task")} />
+                    <SummaryRow label="프레임워크" value={mdVal("framework")} />
+                    <SummaryRow label="작업 유형" value={mdVal("task")} />
                     <SummaryRow label="공개 범위" value={mdVal("license")} />
                     <SummaryRow label="모델 자산 유형" value={selectedModelAsset.label} />
                     <SummaryRow

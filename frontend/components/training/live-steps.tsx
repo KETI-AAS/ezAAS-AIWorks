@@ -126,7 +126,7 @@ function confidenceColor(value: number): string {
 }
 
 const STATUS_STYLE: Record<LiveStatus, { label: string; tone: Tone }> = {
-  auto: { label: "자동 매핑", tone: "success" },
+  auto: { label: "자동 연결", tone: "success" },
   review: { label: "검토 필요", tone: "warning" },
   reused: { label: "이전 명세", tone: "progress" },
   missing: { label: "후보 없음", tone: "danger" },
@@ -595,7 +595,7 @@ export function LiveUploadStep({
                       </button>
                     </span>
                   ) : (
-                    <span className="text-xs text-muted-foreground">컬럼 이름·설명·단위가 적힌 표가 있으면 매핑 정확도가 올라갑니다</span>
+                    <span className="text-xs text-muted-foreground">컬럼 이름·설명·단위가 적힌 표가 있으면 열 맞추기 정확도가 올라갑니다</span>
                   )}
                 </div>
               </div>
@@ -779,7 +779,7 @@ export function LiveUploadStep({
             이전 단계
           </Button>
           <Button onClick={onNext} disabled={!session}>
-            다음: 의미 연결
+            다음: 열 맞추기
             <ArrowRight />
           </Button>
         </div>
@@ -821,7 +821,7 @@ function ReuseBanner({
       <section className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-primary/7 p-4 text-sm">
         <p className="flex items-center gap-2 font-semibold text-primary">
           <History className="size-4" />
-          이전 매핑 명세 v{session.reusedFrom.version}을(를) 재사용했습니다
+          이전 열 맞추기 결과 v{session.reusedFrom.version}을(를) 재사용했습니다
         </p>
         <p className="text-xs leading-5 text-primary/80">
           {imp.length - again.length}개 항목은 이전 결정을 그대로 승계했고
@@ -845,7 +845,7 @@ function ReuseBanner({
     <section className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/7 p-4">
       <div className="flex items-center gap-2">
         <History className="size-4 text-primary" />
-        <h3 className="text-sm font-semibold text-primary">이 모델로 확정했던 매핑 명세가 있습니다</h3>
+        <h3 className="text-sm font-semibold text-primary">이 모델로 확정했던 열 맞추기 결과가 있습니다</h3>
       </div>
       <p className="text-xs leading-5 text-primary/80">
         재사용하면 바뀌지 않은 항목은 이전 결정을 그대로 쓰고, 컬럼이 없어졌거나 자료형·단위가 달라진 항목만 다시 확인합니다.
@@ -876,7 +876,7 @@ function ReuseBanner({
                 try {
                   const r = await applyReuse(session, sp)
                   onReuse(r.session, r.rows)
-                  toast.success(`매핑 명세 v${sp.version}을(를) 재사용했습니다`)
+                  toast.success(`열 맞추기 결과 v${sp.version}을(를) 재사용했습니다`)
                 } catch (e) {
                   setError((e as Error).message)
                 } finally {
@@ -918,12 +918,12 @@ export function LiveMappingStep({
     <Card>
       <CardContent className="flex flex-col gap-6 py-2">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <StepHeader n={3} title="의미 연결">
+          <StepHeader n={3} title="열 맞추기">
             모델 AAS에 기술된 입력 요구조건(개념·단위·자료형)과 데이터 컬럼을 비교해 후보를 찾습니다. 근거가 부족하면 자동으로 연결하지 않습니다.
           </StepHeader>
           <div className="flex flex-wrap items-center gap-2">
             {count("reused") > 0 && <StatusTag tone={STATUS_STYLE.reused.tone}>이전 명세 {count("reused")}</StatusTag>}
-            <StatusTag tone={STATUS_STYLE.auto.tone}>자동 매핑 {count("auto")}</StatusTag>
+            <StatusTag tone={STATUS_STYLE.auto.tone}>자동 연결 {count("auto")}</StatusTag>
             <StatusTag tone={STATUS_STYLE.review.tone}>검토 필요 {count("review")}</StatusTag>
             {count("missing") > 0 && <StatusTag tone={STATUS_STYLE.missing.tone}>후보 없음 {count("missing")}</StatusTag>}
             <Badge variant="secondary">제외 {count("excluded")}</Badge>
@@ -1077,7 +1077,7 @@ export function LiveValidationStep({
     const r = await confirmMapping(session, rows)
     setBusy(false)
     if (r.ok) {
-      toast.success("매핑 명세를 확정했습니다")
+      toast.success("열 맞추기 결과를 확정했습니다")
       onConfirmed(r.specId)
     } else {
       setIssues(r.issues)
@@ -1089,7 +1089,7 @@ export function LiveValidationStep({
       <CardContent className="p-0">
         <div className="flex flex-col gap-4 border-b border-border px-6 py-6 sm:flex-row sm:items-start sm:justify-between">
           <StepHeader n={4} title="데이터 검증">
-            검토가 필요한 매핑의 사용 여부를 결정합니다. 결정 내용은 매핑 명세에 근거와 함께 기록됩니다.
+            검토가 필요한 매핑의 사용 여부를 결정합니다. 결정 내용은 열 맞추기 결과에 근거와 함께 기록됩니다.
           </StepHeader>
           <div className="flex flex-wrap gap-2 self-start">
             <Badge variant="outline" className="rounded-full border-warning/25 bg-warning/10 px-3 py-1 text-warning-strong">
@@ -1130,7 +1130,7 @@ export function LiveValidationStep({
               <span>적용 여부</span>
             </div>
             {reviewRows.length === 0 ? (
-              <div className="px-5 py-10 text-center text-sm text-muted-foreground">검토가 필요한 매핑 항목이 없습니다.</div>
+              <div className="px-5 py-10 text-center text-sm text-muted-foreground">검토가 필요한 열이 없습니다.</div>
             ) : (
               reviewRows.map((row) => {
                 const c = candidateOf(row)
@@ -1201,7 +1201,7 @@ export function LiveValidationStep({
               <span className="flex size-6 items-center justify-center rounded-full bg-success text-success-foreground">
                 <Check className="size-3.5" />
               </span>
-              <span className="font-semibold">자동 매핑 · 이전 명세 승계 ({normal.length})</span>
+              <span className="font-semibold">자동 연결 · 이전 명세 승계 ({normal.length})</span>
             </summary>
             <div className="flex flex-wrap gap-2 border-t border-border px-5 py-4">
               {normal.length === 0 && <span className="text-xs text-muted-foreground">없음</span>}
@@ -1221,7 +1221,7 @@ export function LiveValidationStep({
 
           {issues && (
             <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive/10 p-4 text-sm">
-              <p className="font-semibold text-destructive">아직 매핑 명세를 확정할 수 없습니다</p>
+              <p className="font-semibold text-destructive">아직 열 맞추기 결과를 확정할 수 없습니다</p>
               <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-destructive/90">
                 {issues.map((i) => (
                   <li key={i}>{i}</li>
@@ -1292,7 +1292,7 @@ export function LivePreprocessingStep({
       <CardContent className="p-0">
         <div className="flex flex-col gap-4 border-b border-border px-6 py-6 sm:flex-row sm:items-start sm:justify-between">
           <StepHeader n={5} title="자동 전처리">
-            확정된 매핑 명세대로 필요한 컬럼만 추출해 표준 데이터를 만들고, 공통 전처리(품질 평가·표기 정리)와 특화 전처리(모델 입력 맞춤 코드 생성·검증)를 거쳐 AI-Ready 데이터셋을 만듭니다. 전처리 에이전트(Gemma)가 돌아 몇 분 걸립니다.
+            확정된 열 맞추기 결과대로 필요한 컬럼만 추출해 표준 데이터를 만들고, 공통 전처리(품질 평가·표기 정리)와 특화 전처리(모델 입력 맞춤 코드 생성·검증)를 거쳐 AI-Ready 데이터셋을 만듭니다. 전처리 에이전트(Gemma)가 돌아 몇 분 걸립니다.
           </StepHeader>
           <Badge
             className={cn(
@@ -1583,7 +1583,7 @@ function CatalogCard({ dataset }: { dataset: AIReadyDataset }) {
       </div>
       <p className="text-xs leading-5 text-muted-foreground">
         데이터셋 AAS = AIDatasetForManufacturing(크기·입력/정답 변수·컬럼 통계) + DataSchema(컬럼 의미·semanticId) +
-        DataLineage(계층별 위치·매핑 명세·기준 모델 AAS 참조). 별도 카탈로그 DB 없이 ai-ready 버킷의 aas.json 이 카탈로그입니다.
+        DataLineage(계층별 위치·열 맞추기 결과·기준 모델 AAS 참조). 별도 카탈로그 DB 없이 ai-ready 버킷의 aas.json 이 카탈로그입니다.
       </p>
       <ol className="flex flex-col gap-1.5">
         {rows.map((r, i) => (

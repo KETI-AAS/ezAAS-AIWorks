@@ -37,7 +37,7 @@ function StatusBadge({ status }: { status: TrainingMappingStatus }) {
   if (status === "auto") {
     return (
       <Badge className="border-success/25 bg-success/10 text-success">
-        자동 매핑
+        자동 연결
       </Badge>
     )
   }
@@ -86,7 +86,7 @@ export function SemanticMappingStep({
               3
             </span>
             <div>
-              <h2 className="text-lg font-semibold">Semantic Mapping (자동 전처리)</h2>
+              <h2 className="text-lg font-semibold">열 맞추기 (자동 전처리)</h2>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
                 모델 입력 컬럼과 업로드한 데이터 컬럼을 자동으로 매핑합니다.
               </p>
@@ -94,7 +94,7 @@ export function SemanticMappingStep({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="border-success/25 bg-success/10 text-success">
-              자동 매핑 {autoCount}
+              자동 연결 {autoCount}
             </Badge>
             <Badge className="border-warning/25 bg-warning/10 text-warning-strong">
               검토 필요 {reviewCount}
@@ -180,13 +180,13 @@ export function SemanticMappingStep({
           <aside className="flex flex-col gap-4 rounded-xl border border-border bg-muted/20 p-4">
             <div className="flex items-center gap-2">
               <Info className="size-4 text-primary" />
-              <h3 className="text-sm font-semibold">Semantic Mapping 안내</h3>
+              <h3 className="text-sm font-semibold">열 맞추기 안내</h3>
             </div>
             <p className="text-xs leading-5 text-muted-foreground">
               모델 입력 컬럼과 업로드한 데이터 컬럼의 이름, 단위, 데이터 타입 및 값 분포를 비교하여 자동으로 매핑합니다.
             </p>
             <div>
-              <p className="mb-2 text-xs font-medium">매핑 기준</p>
+              <p className="mb-2 text-xs font-medium">열 맞추기 기준</p>
               <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
                 {["컬럼 의미", "컬럼명 유사도", "단위 일치", "데이터 타입", "값 분포 및 통계"].map(
                   (item) => (
@@ -204,7 +204,7 @@ export function SemanticMappingStep({
               <ul className="flex flex-col gap-1.5 text-xs">
                 <li className="flex items-center gap-2">
                   <span className="size-2 rounded-full bg-success" />
-                  <span className="text-muted-foreground">0.80–1.00 매우 높음, 자동 매핑 권장</span>
+                  <span className="text-muted-foreground">0.80–1.00 매우 높음, 자동 연결 권장</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <span className="size-2 rounded-full bg-warning" />

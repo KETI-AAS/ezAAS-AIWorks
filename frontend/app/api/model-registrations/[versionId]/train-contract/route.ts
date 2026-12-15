@@ -39,6 +39,6 @@ async function call({ params }: { params: Promise<{ versionId: string }> }, requ
     }
     return new Response(upstream.body, { status: upstream.status, headers: out })
   } catch {
-    return errorResponse(503, "registration.service_unreachable", "모델 등록 서비스에 닿지 못했다", true)
+    return errorResponse(503, "registration.service_unreachable", "모델 등록 서비스에 연결하지 못했습니다", true)
   }
 }

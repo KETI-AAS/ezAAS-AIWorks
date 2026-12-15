@@ -106,7 +106,7 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   const dummy = path.join(OUT, `${RUN}-train-가짜-2단계.csv`)
   fs.writeFileSync(dummy, "a,b\n1,2\n")
   await page.locator('input[type="file"]').first().setInputFiles(dummy)
-  await page.getByRole("button", { name: "다음: 의미 연결" }).click()
+  await page.getByRole("button", { name: "다음: 열 맞추기" }).click()
   await page.getByRole("button", { name: "다음: 데이터 검증" }).click()
   await page.getByRole("button", { name: "다음: 자동 전처리 실행" }).click()
   const next5 = page.getByRole("button", { name: "다음: 학습 설정" })

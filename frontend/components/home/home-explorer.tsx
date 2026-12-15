@@ -61,7 +61,7 @@ function statsOf(catalog?: CatalogPairs) {
       value: catalog ? catalog.modelCount : models.length,
       icon: Cpu,
     },
-    { key: "pairs", label: "자산 쌍", value: pairs.length, icon: Boxes },
+    { key: "pairs", label: "학습 조합", value: pairs.length, icon: Boxes },
     {
       key: "downloadable",
       label: "다운로드 가능",
@@ -248,7 +248,7 @@ export function HomeExplorer({ catalog, catalogError }: { catalog?: CatalogPairs
           />
 
           <FilterDropdown
-            label="AI Task"
+            label="작업 유형"
             options={taskTypes}
             selected={selectedTasks}
             onChange={setSelectedTasks}
@@ -344,7 +344,7 @@ export function HomeExplorer({ catalog, catalogError }: { catalog?: CatalogPairs
               </EmptyMedia>
 
               <EmptyTitle>
-                {pairsSource.length === 0 ? "등록된 쌍이 없습니다" : "검색 결과가 없습니다"}
+                {pairsSource.length === 0 ? "등록된 학습 조합이 없습니다" : "검색 결과가 없습니다"}
               </EmptyTitle>
 
               <EmptyDescription>

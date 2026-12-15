@@ -124,6 +124,9 @@ const typeBadgeVariant: Record<AasType, string> = {
   "AI Asset Pair": "bg-chart-4/15 text-chart-4",
 }
 
+// 화면에 보이는 이름(값은 등록 데이터 그대로 둔다)
+const typeLabel: Record<AasType, string> = { "AI Dataset": "데이터셋", "AI Model": "모델", "AI Asset Pair": "학습 조합" }
+
 function StatusBadge({ status }: { status: AasStatus }) {
   if (status === "Approved") return <StatusTag tone="success">승인 완료</StatusTag>
   if (status === "Pending") return <StatusTag tone="warning">검토 대기</StatusTag>
@@ -168,9 +171,9 @@ function SummaryCard({
 
 const typeTabs: { label: string; value: AasType | "All" }[] = [
   { label: "전체", value: "All" },
-  { label: "AI Dataset", value: "AI Dataset" },
-  { label: "AI Model", value: "AI Model" },
-  { label: "AI Asset Pair", value: "AI Asset Pair" },
+  { label: "데이터셋", value: "AI Dataset" },
+  { label: "모델", value: "AI Model" },
+  { label: "학습 조합", value: "AI Asset Pair" },
 ]
 
 export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
@@ -219,7 +222,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
         />
         <SummaryCard
           icon={Link2}
-          title="자산 쌍"
+          title="학습 조합"
           count={counts.pairs}
           description="데이터셋-모델 연계 자산"
         />
@@ -258,7 +261,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
       <section className="mt-10 rounded-xl bg-card ring-1 ring-foreground/10">
         <div className="flex flex-col gap-4 border-b border-border p-5 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-0.5">
-            <h2 className="text-lg font-semibold tracking-tight">AAS Management</h2>
+            <h2 className="text-lg font-semibold tracking-tight">AAS 관리</h2>
             <p className="text-sm text-muted-foreground">
               등록된 모든 AAS를 검토하고 관리합니다.
             </p>
@@ -277,7 +280,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
             {live ? (
               <Link href="/register" className={buttonVariants()}>
                 <Plus data-icon="inline-start" />
-                Register AAS
+                AAS 등록
               </Link>
             ) : (
               <>
@@ -286,7 +289,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
                 </Button>
                 <Button>
                   <Plus data-icon="inline-start" />
-                  Register AAS
+                  AAS 등록
                 </Button>
               </>
             )}
@@ -311,13 +314,13 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
           <Table className="w-full border-collapse text-sm">
             <TableHeader>
               <TableRow className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Name</TableHead>
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Type</TableHead>
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Version</TableHead>
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Author</TableHead>
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Registered</TableHead>
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Status</TableHead>
-                <TableHead className="px-3 py-2.5 text-right font-medium whitespace-normal">Actions</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">이름</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">종류</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">버전</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">작성자</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">등록일</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">상태</TableHead>
+                <TableHead className="px-3 py-2.5 text-right font-medium whitespace-normal">작업</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -342,7 +345,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
                   </TableCell>
                   <TableCell className="px-3 py-3 whitespace-normal">
                     <Badge className={cn("font-normal", typeBadgeVariant[row.type])}>
-                      {row.type}
+                      {typeLabel[row.type]}
                     </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-3 font-mono text-muted-foreground whitespace-normal">{row.version}</TableCell>

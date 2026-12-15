@@ -46,7 +46,7 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
         image={getTaskThumbnail(pair.task)}
         imageAlt={`${pair.title} 미리보기`}
         version={pair.version}
-        breadcrumb={{ label: "AI Asset Pair", href: "/pairs" }}
+        breadcrumb={{ label: "AI 학습 조합", href: "/pairs" }}
         tags={pair.tags}
         badges={
           <>
@@ -68,10 +68,10 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>쌍 정보</CardTitle>
+            <CardTitle>학습 조합 정보</CardTitle>
           </CardHeader>
           <CardContent data-testid="pair-info">
-            <InfoRow label="쌍 번호" value={detail.aas_composition_id} />
+            <InfoRow label="학습 조합 번호" value={detail.aas_composition_id} />
             <InfoRow label="AAS 식별자" value={<span className="break-all font-mono text-xs">{detail.aas_identifier ?? "—"}</span>} />
             <InfoRow label="AAS 버전" value={detail.aas_version_label ?? "—"} />
             <InfoRow label="만든 때" value={detail.created_at ? detail.created_at.slice(0, 10) : "—"} />
@@ -90,13 +90,13 @@ export function CatalogPairDetailView({ view }: { view: CatalogPairView }) {
                 entityId={pair.id}
                 entityKind="model"
                 title={pair.title}
-                versionMeta={[{ version: aas.versionLabel ?? "—", date: "—", author: "—", changes: "쌍에 저장된 AAS" }]}
+                versionMeta={[{ version: aas.versionLabel ?? "—", date: "—", author: "—", changes: "학습 조합에 저장된 AAS" }]}
                 env={aas.env}
                 editable={false}
               />
             ) : (
               <p className="text-sm text-muted-foreground" data-testid="aas-missing">
-                AAS 없음 — 이 쌍에는 저장된 AAS 가 없습니다{detail.environment_omitted === "too_large" ? "(용량이 커서 표시하지 않습니다)" : ""}
+                AAS 없음 — 이 학습 조합에는 저장된 AAS 가 없습니다{detail.environment_omitted === "too_large" ? "(용량이 커서 표시하지 않습니다)" : ""}
               </p>
             )}
           </CardContent>

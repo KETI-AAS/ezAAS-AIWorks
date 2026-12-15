@@ -75,14 +75,14 @@ export function ReprepareButton({ versionId }: { versionId: number }) {
   return (
     <section
       data-testid="reprepare-panel"
-      aria-label="올리기 검사 다시 준비"
+      aria-label="추론 준비 검사 다시 하기"
       className="flex flex-wrap items-center gap-3 rounded-3xl border border-border bg-card px-6 py-4"
     >
       <p className="min-w-0 flex-1 text-sm leading-6 text-muted-foreground" data-testid="reprepare-reason">
         {busy
-          ? "올리기 검사를 하고 있습니다. 끝나면 알려 드립니다."
+          ? "추론 준비 검사를 하고 있습니다. 끝나면 알려 드립니다."
           : never
-            ? "이 판은 아직 올리기 검사(추론 준비)를 하지 않았습니다. 등록 때 AI 엔진에 닿지 못했다면 여기서 시작합니다."
+            ? "이 버전은 아직 추론 준비 검사를 하지 않았습니다. 등록 때 AI 엔진에 연결하지 못했다면 여기서 시작합니다."
             : prepareFailureText(view)}
       </p>
       {busy ? (
@@ -91,7 +91,7 @@ export function ReprepareButton({ versionId }: { versionId: number }) {
         </span>
       ) : (
         <Button type="button" variant="outline" size="sm" data-testid="reprepare-button" onClick={() => void run()}>
-          <RefreshCw /> {never ? "올리기 검사 시작" : REPREPARE_LABEL}
+          <RefreshCw /> {never ? "추론 준비 검사 시작" : REPREPARE_LABEL}
         </Button>
       )}
       {message && (

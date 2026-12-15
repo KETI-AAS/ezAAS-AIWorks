@@ -149,11 +149,11 @@ export function ValidationFields({ form, set, errors, list, problemType }: WithL
           checked={metrics !== null && form.validationOn}
           onCheckedChange={(on) => set({ validationOn: on === true })}
         />
-        통과 기준(문턱) 정하기
+        통과 기준 정하기
       </label>
       {metrics === null && (
         <p className="text-xs text-muted-foreground" data-testid="train-metrics-missing">
-          지표 목록을 불러오지 못해 문턱을 적을 수 없습니다.
+          지표 목록을 불러오지 못해 통과 기준을 정할 수 없습니다.
         </p>
       )}
       {metrics !== null && form.validationOn && (
@@ -166,7 +166,7 @@ export function ValidationFields({ form, set, errors, list, problemType }: WithL
               choices={metrics.map((m) => ({ value: m.name, label: metricLabel(m) }))}
             />
           </Field>
-          <Field label="문턱" engine="validation.threshold" errorKey="threshold" error={errors.threshold}>
+          <Field label="통과 기준" engine="validation.threshold" errorKey="threshold" error={errors.threshold}>
             <Text id="train-threshold" value={form.threshold} onChange={(v) => set({ threshold: v })} />
           </Field>
         </div>

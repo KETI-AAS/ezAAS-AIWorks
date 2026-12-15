@@ -37,9 +37,9 @@ export function canReprepare(view: Pick<ModelVersionStatus, "prepare" | "review"
 export function prepareFailureText(view: Pick<ModelVersionStatus, "prepare"> | null | undefined): string {
   const { code, message } = errorOf(view?.prepare?.error)
   const word = prepFailureWord(code)
-  if (word) return `올리기 검사가 실패했습니다 — ${word}(${code})`
+  if (word) return `추론 준비 검사가 실패했습니다 — ${word}(${code})`
   const detail = [code, message].filter(Boolean).join(": ")
-  return `올리기 검사가 실패했습니다.${detail ? ` ${detail}` : ""}`
+  return `추론 준비 검사가 실패했습니다.${detail ? ` ${detail}` : ""}`
 }
 
 /** 「다시 준비」 가 받아들여진 순간 활동 띠 · 종에 올릴 줄. 등록 때의 올리기 검사 줄(엔진 잡 목록이 만드는 줄)과 같은 열쇠 · 제목 · 링크라 곧 하나로 합쳐진다. */

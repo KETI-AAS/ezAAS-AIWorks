@@ -99,13 +99,13 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
       <PageHeader
         eyebrow="AI ASSET PAIRS"
         width="wide"
-        title="AI 자산 쌍"
-        description="데이터셋 하나와 모델 하나를 AAS 정보로 묶은 쌍입니다. 어떤 데이터로 학습한 모델인지, 검증 결과와 함께 봅니다."
+        title="AI 학습 조합"
+        description="어떤 데이터셋으로 어떤 모델을 학습했는지 한 묶음으로 보여 줍니다. 검증 결과도 함께 봅니다."
       >
           {catalogError && (
             <Alert variant="destructive">
               <AlertCircle />
-              <AlertTitle>등록된 쌍 목록을 불러오지 못했습니다</AlertTitle>
+              <AlertTitle>등록된 학습 조합 목록을 불러오지 못했습니다</AlertTitle>
               <AlertDescription>{catalogError}</AlertDescription>
             </Alert>
           )}
@@ -114,14 +114,14 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label="쌍 검색"
+              aria-label="학습 조합 검색"
               placeholder="이름, 작업 유형, 프레임워크, 태그로 찾기"
               className="h-11 rounded-xl pl-9 text-sm"
             />
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <StatChip label="전체 쌍" value={source.length} />
+            <StatChip label="전체 학습 조합" value={source.length} />
             <StatChip label="검증 완료" value={validatedCount} />
             {!live && <StatChip label="다운로드 가능" value={downloadableCount} />}
           </div>
@@ -132,7 +132,7 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
         <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 ring-1 ring-foreground/5 md:p-5">
           <div className="flex items-center gap-1.5 text-sm font-medium">
             <SlidersHorizontal className="size-4 text-primary" />
-            쌍 필터
+            학습 조합 필터
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -151,7 +151,7 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
             />
 
             <FilterDropdown
-              label="AI Task"
+              label="작업 유형"
               options={taskTypes}
               selected={selectedTasks}
               onChange={setSelectedTasks}
@@ -194,7 +194,7 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
 
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">{filtered.length}</span>개 쌍 검색됨
+                  <span className="font-medium text-foreground">{filtered.length}</span>개 학습 조합 검색됨
                 </span>
 
                 <Button type="button" variant="ghost" size="sm" onClick={reset}>
@@ -210,7 +210,7 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
         <div className="flex min-w-0 flex-1 flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground">{filtered.length}</span>개의 쌍
+              <span className="font-semibold text-foreground">{filtered.length}</span>개의 학습 조합
             </span>
             <div className="flex rounded-lg border border-border bg-card p-1">
               {sorts.map((o) => (
@@ -244,7 +244,7 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
                 <EmptyMedia variant="icon">
                   <Search className="size-5" />
                 </EmptyMedia>
-                <EmptyTitle>{source.length === 0 ? "등록된 쌍이 없습니다" : "조건에 맞는 쌍이 없습니다"}</EmptyTitle>
+                <EmptyTitle>{source.length === 0 ? "등록된 학습 조합이 없습니다" : "조건에 맞는 학습 조합이 없습니다"}</EmptyTitle>
                 <EmptyDescription>
                   {source.length === 0
                     ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다."

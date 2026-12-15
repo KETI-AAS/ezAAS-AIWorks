@@ -53,7 +53,7 @@ export function problemsFromVersion(view: ModelVersionStatus | null): ContractPr
     const detail = errorText(prepare.error)
     out.push({
       path: "prepare",
-      message: word ? `올리기 검사가 실패했습니다 — ${word}(${code})` : `모델 올리기가 실패했다.${detail ? ` ${detail}` : ""}`,
+      message: word ? `추론 준비 검사가 실패했습니다 — ${word}(${code})` : `모델 올리기가 실패했다.${detail ? ` ${detail}` : ""}`,
     })
   }
   if (readiness && readiness.state !== "ready") {

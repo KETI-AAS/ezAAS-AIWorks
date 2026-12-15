@@ -28,7 +28,7 @@ async function readJobs(request: Request, requestId: string): Promise<Response> 
     return new Response(upstream.body, { status: upstream.status, headers: out })
   } catch {
     return Response.json(
-      { error: { code: "relay.de_unreachable", message: "AI 엔진에 닿지 못했다", retryable: true } },
+      { error: { code: "relay.de_unreachable", message: "AI 엔진에 연결하지 못했습니다", retryable: true } },
       { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } },
     )
   }

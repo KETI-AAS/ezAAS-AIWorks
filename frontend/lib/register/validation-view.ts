@@ -37,10 +37,10 @@ export type ValidationInput = {
   review?: ReviewInfo | null
 }
 
-const AFTER_JOB = "올리기 검사가 끝나면 나옵니다"
+const AFTER_JOB = "추론 준비 검사가 끝나면 나옵니다"
 
 function jobLine(i: ValidationInput): CheckLine {
-  const label = "올리기 검사"
+  const label = "추론 준비 검사"
   if (i.prepareError) return { key: "job", label, tone: "err", word: "시작하지 못함", text: i.prepareError.code }
   if (i.jobId === null) return { key: "job", label, tone: "wait", word: "시작 전", text: null }
   if (!i.job) return { key: "job", label, tone: "wait", word: "기다리는 중", text: null }
@@ -71,7 +71,7 @@ const READY_WORD: Record<string, { tone: Tone; word: string }> = {
 }
 
 function plateLine(i: ValidationInput): CheckLine {
-  const label = "명판 판정"
+  const label = "모델 정보 검사"
   if (!i.finished) return { key: "plate", label, tone: "wait", word: "대기", text: AFTER_JOB }
   const v = i.view
   if (!v || !v.judged) return { key: "plate", label, tone: "wait", word: "판정 아님", text: v?.stateLabel ?? null }

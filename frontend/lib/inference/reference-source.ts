@@ -43,7 +43,7 @@ export async function loadReferenceRows(versionId: number, inputs: InputField[])
     case "not_found":
       return unavailable("예시 입력을 읽지 못했습니다(등록 서비스에 이 버전이 없습니다)")
     case "unreachable":
-      return unavailable("예시 입력을 읽지 못했습니다(등록 서비스에 닿지 못했습니다)")
+      return unavailable("예시 입력을 읽지 못했습니다(등록 서비스에 연결하지 못했습니다)")
     case "timeout":
       return unavailable(`예시 입력을 읽지 못했습니다(등록 서비스가 ${r.seconds}초 안에 답하지 않았습니다)`)
     case "error":

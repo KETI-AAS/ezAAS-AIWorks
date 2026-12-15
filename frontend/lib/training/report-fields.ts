@@ -64,7 +64,7 @@ export const REPORT_FIELDS: ReportField[] = [
   { no: 212, group: "recipe", key: "test_ratio", label: "시험 비율" },
   { no: 213, group: "recipe", key: "random_seed", label: "요청 seed" },
   { no: 214, group: "recipe", key: "validation_metric", label: "판정 지표" },
-  { no: 215, group: "recipe", key: "validation_threshold", label: "판정 문턱" },
+  { no: 215, group: "recipe", key: "validation_threshold", label: "통과 기준" },
   { no: 216, group: "recipe", key: "created_by_app_user_id", label: "만든 사용자 id" },
   { no: 217, group: "recipe", key: "created_at", label: "만든 시각" },
   // 218 · 219 는 train_recipe 칸이 아니라 엔진이 보고 몸통에 더하는 칸이다.
@@ -90,7 +90,7 @@ export const REPORT_FIELDS: ReportField[] = [
   { no: 316, group: "result", key: "validation_verdict", label: "판정" },
   { no: 317, group: "result", key: "validation_metric", label: "판정 지표" },
   { no: 318, group: "result", key: "validation_value", label: "판정 값" },
-  { no: 319, group: "result", key: "validation_threshold", label: "판정 문턱" },
+  { no: 319, group: "result", key: "validation_threshold", label: "통과 기준" },
   { no: 320, group: "result", key: "valid_row_count", label: "검증 행 수" },
   { no: 321, group: "result", key: "valid_metrics", label: "검증 지표" },
   { no: 322, group: "result", key: "random_seed", label: "실제 쓴 seed" },

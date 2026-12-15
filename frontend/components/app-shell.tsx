@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils"
 // 위쪽 가로 메뉴 · 로고 · 바닥 줄은 ezmodel-view(AAS 데이터 표준맵) 머리 줄과 같은 꼴이다.
 const nav: { label: string; href: string }[] = [
   { label: "홈", href: "/" },
-  { label: "AI 자산 쌍", href: "/pairs" },
+  { label: "AI 학습 조합", href: "/pairs" },
   { label: "AI 데이터셋", href: "/datasets" },
   { label: "AI 모델", href: "/models" },
   { label: "AI 학습", href: "/training" },

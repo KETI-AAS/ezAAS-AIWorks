@@ -25,7 +25,7 @@ const NOTE_WORDS: Record<string, string> = {
 
 // 학습 계약 맞추기 알림(TrainContractSynced.notice) — 서비스 train_contract.py 가 내는 낱말
 const CONTRACT_WORDS: Record<string, string> = {
-  "train_contract.engine_unreachable": "AI 엔진에 닿지 못했습니다",
+  "train_contract.engine_unreachable": "AI 엔진에 연결하지 못했습니다",
   "train_contract.engine_rejected": "AI 엔진이 받지 않았습니다",
   "train_contract.version_not_found": "AI 엔진에 이 버전이 없습니다",
   "train_contract.not_real": "실제 모델이 아니라 적지 않았습니다",

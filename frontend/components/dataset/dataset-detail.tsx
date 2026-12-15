@@ -134,7 +134,7 @@ export function DatasetDetail({
         title={dataset.name}
         version={dataset.version}
         versions={dataset.versions}
-        breadcrumb={{ label: "AI Dataset", href: "/datasets" }}
+        breadcrumb={{ label: "AI 데이터셋", href: "/datasets" }}
         tags={dataset.tags}
         badges={
           <>
@@ -202,7 +202,7 @@ export function DatasetDetail({
         <TabsContent value="overview" className="flex flex-col gap-6">
           {/* Summary cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
-            <StatTile label="Task 유형" value={dataset.task} accent />
+            <StatTile label="작업 유형" value={dataset.task} accent />
             <StatTile label="라벨 수" value={classCount} suffix={classSuffix} />
             <StatTile label="전체 샘플" value={dataset.totalSamples} />
             <StatTile label="Train/Val/Test" value={splitLabel} />
@@ -230,7 +230,7 @@ export function DatasetDetail({
                     />
                     <InfoRow label="데이터셋 이름" value={dataset.name} />
                     <InfoRow label="버전" value={dataset.version} />
-                    <InfoRow label="Task" value={dataset.task} />
+                    <InfoRow label="작업 유형" value={dataset.task} />
                     <InfoRow label="생성일" value={dataset.createdAt} />
                     <InfoRow label="라이선스" value={dataset.license} />
                     <InfoRow
