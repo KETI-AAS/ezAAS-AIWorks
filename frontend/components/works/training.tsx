@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertTriangle, ArrowRight, Check, CheckCircle2, FileUp, Loader2, RotateCcw, Search, Sparkles, X } from "lucide-react"
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, Check, CheckCircle2, Database, FileUp, Filter, Loader2, RotateCcw, Rows3, Search, Sparkles, X } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -18,7 +18,7 @@ import { DATA_CATEGORY_BY_TYPE, DETAIL_TYPES_BY_CATEGORY, TASK_TYPES } from "@/l
 
 type Step = "model" | "data" | "prep" | "train" | "result"
 type SplitRatio = [number, number, number]
-type DataFile = { name: string; summary: string }
+type DataFile = { name: string; summary: string; source?: File }
 type PrepItem = { id: string; title: string; detail: string; kind: "auto" | "review"; choice?: "keep" | "exclude" }
 
 const STEPS: { key: Step; label: string }[] = [
@@ -77,6 +77,7 @@ export function Training() {
   const [items, setItems] = useState<PrepItem[]>(() =>
     prepItemsFor(model).map((i) => (params.get("view") === "result" && i.kind === "review" ? { ...i, choice: "keep" } : i)),
   )
+  const [showPrepReview, setShowPrepReview] = useState(params.get("view") === "result")
   const [mode, setMode] = useState<"quick" | "precise">("quick")
   const [epoch, setEpoch] = useState(40)
   const [splitRatio, setSplitRatio] = useState<SplitRatio>([70, 20, 10])
@@ -260,12 +261,20 @@ export function Training() {
           onFile={(f) => {
             setFile(f)
             setItems(prepItemsFor(model))
+            setShowPrepReview(false)
           }}
           onNext={() => setStep("prep")}
         />
       ) : null}
 
-      {step === "prep" && file ? (
+      {step === "prep" && file && !showPrepReview ? (
+        <PreprocessingOverview file={file} items={items} headingRef={headingRef} onBack={() => setStep("data")} onNext={() => {
+          setShowPrepReview(true)
+          requestAnimationFrame(() => headingRef.current?.focus())
+        }} />
+      ) : null}
+
+      {step === "prep" && file && showPrepReview ? (
         <section aria-labelledby="t-prep" className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
@@ -515,6 +524,156 @@ export function Training() {
   )
 }
 
+function parseCsvPreview(text: string, complete: boolean) {
+  const rows: string[][] = []
+  let row: string[] = []
+  let cell = ""
+  let quoted = false
+
+  for (let i = 0; i < text.length && rows.length < 6; i++) {
+    const char = text[i]
+    if (char === '"' && (quoted || cell === "")) {
+      if (quoted && text[i + 1] === '"') {
+        cell += '"'
+        i++
+      } else {
+        quoted = !quoted
+      }
+    } else if (!quoted && char === ",") {
+      row.push(cell)
+      cell = ""
+    } else if (!quoted && (char === "\n" || char === "\r")) {
+      rows.push([...row, cell])
+      row = []
+      cell = ""
+      if (char === "\r" && text[i + 1] === "\n") i++
+    } else {
+      cell += char
+    }
+  }
+  if (complete && !quoted && rows.length < 6 && (row.length || cell)) rows.push([...row, cell])
+  return rows
+}
+
+function CsvPreviewTable({ rows }: { rows: string[][] }) {
+  const [header, ...records] = rows
+  const columnCount = Math.max(...rows.map((row) => row.length))
+  const columns = Array.from({ length: columnCount }, (_, index) => header[index] || `열 ${index + 1}`)
+
+  return (
+    <div role="region" aria-label="원본 CSV 미리보기" tabIndex={0} className="overflow-x-auto rounded-lg border border-border focus-visible:outline-2 focus-visible:outline-primary">
+      <table className="w-full border-collapse text-left text-sm">
+        <thead className="border-b border-border bg-secondary text-secondary-foreground">
+          <tr>
+            <th scope="col" className="px-3 py-2.5 text-center font-semibold">행</th>
+            {columns.map((column, index) => (
+              <th key={index} scope="col" className="whitespace-nowrap px-4 py-2.5 font-semibold">{column}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border tabular-nums">
+          {records.map((record, index) => (
+            <tr key={index} className="even:bg-muted/30 hover:bg-secondary/50">
+              <th scope="row" className="px-3 py-2.5 text-center font-medium text-muted-foreground">{index + 1}</th>
+              {columns.map((_, columnIndex) => (
+                <td key={columnIndex} className="whitespace-pre px-4 py-2.5">
+                  {record[columnIndex] || <span className="text-muted-foreground" aria-label="빈 값">—</span>}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function PreprocessingOverview({ file, items, headingRef, onBack, onNext }: {
+  file: DataFile
+  items: PrepItem[]
+  headingRef: React.RefObject<HTMLHeadingElement | null>
+  onBack: () => void
+  onNext: () => void
+}) {
+  const [preview, setPreview] = useState<string[][] | null>(null)
+  const [selectedStage, setSelectedStage] = useState(0)
+  useEffect(() => {
+    const source = file.source
+    if (!source || !file.name.toLowerCase().endsWith(".csv")) return
+    let active = true
+    const sample = source.slice(0, 64 * 1024)
+    sample.text().then(
+      (text) => { if (active) setPreview(parseCsvPreview(text, sample.size === source.size)) },
+      () => { if (active) setPreview([]) },
+    )
+    return () => { active = false }
+  }, [file])
+  const automatic = items.filter((item) => item.kind === "auto")
+  const needsReview = items.filter((item) => item.kind === "review")
+  const panels = [
+    { title: "원본 확인", heading: "원본 CSV · 처음 5행", icon: Database, lines: [] },
+    { title: "기본 데이터 정리", heading: "기본 정리 작업", icon: Sparkles, lines: automatic.map((item) => item.title) },
+    { title: "정리 결과 확인", heading: "정리 결과 예시", icon: Filter, lines: automatic.map((item) => item.detail) },
+    { title: "AI 모델 입력에 맞추기", heading: "모델 입력 변환 계획 예시", icon: Rows3, lines: needsReview.map((item) => item.title) },
+  ]
+  const panel = panels[selectedStage]
+  const previousPanel = panels[selectedStage - 1]
+  const nextPanel = panels[selectedStage + 1]
+  const previewRows = Array.isArray(preview) ? preview : null
+  return (
+    <section aria-labelledby="t-prep-overview" className="overflow-hidden rounded-xl border border-border bg-card">
+      <header className="flex items-start gap-3 border-b border-border px-6 py-6">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">3</span>
+        <div>
+          <h2 id="t-prep-overview" ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">자동 전처리</h2>
+          <p className="mt-1 text-sm text-muted-foreground">CSV 원본을 확인하고, 정리 결과와 모델 입력 계획을 예시로 살펴봐요.</p>
+        </div>
+      </header>
+      <div className="space-y-4 px-6 py-5">
+        <ol className="flex flex-col xl:flex-row" aria-label="전처리 흐름">
+          {panels.map(({ title, icon: Icon }, index) => (
+            <li key={title} className="flex min-w-0 flex-1 flex-col xl:flex-row xl:items-center">
+              <button type="button" aria-expanded={selectedStage === index} aria-controls={selectedStage === index ? "preprocessing-preview-detail" : undefined} onClick={() => setSelectedStage(index)}
+                className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-xl border p-3 text-left text-sm font-semibold hover:bg-muted/40", selectedStage === index ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border")}>
+                <Icon aria-hidden className="size-4 shrink-0 text-primary" /> {title}
+              </button>
+              {index < panels.length - 1 && (
+                <>
+                  <ArrowDown aria-hidden className="my-1 size-4 self-center text-muted-foreground xl:hidden" />
+                  <ArrowRight aria-hidden className="mx-1 hidden size-4 shrink-0 text-muted-foreground xl:block" />
+                </>
+              )}
+            </li>
+          ))}
+        </ol>
+        <div id="preprocessing-preview-detail" className="space-y-3 rounded-xl border border-border p-4">
+          <h3 className="font-semibold">{selectedStage === 0 && !file.name.toLowerCase().endsWith(".csv") ? "원본 파일" : panel.heading}</h3>
+          {selectedStage === 0 ? (
+            <>
+              <p className="break-all text-sm text-muted-foreground">{file.name}</p>
+              {previewRows?.length ? <CsvPreviewTable rows={previewRows} /> : previewRows ? (
+                <p className="text-sm text-muted-foreground">표시할 수 있는 CSV 행이 없어요.</p>
+              ) : null}
+            </>
+          ) : panel.lines.length ? (
+            <ul className="list-disc space-y-2 pl-5 text-sm">
+              {panel.lines.map((line, index) => <li key={index}>{line}</li>)}
+            </ul>
+          ) : <p className="text-sm text-muted-foreground">표시할 항목이 없어요.</p>}
+        </div>
+      </div>
+      <footer className="flex flex-wrap justify-end gap-2 border-t border-border px-6 py-5">
+        <button type="button" onClick={previousPanel ? () => setSelectedStage(selectedStage - 1) : onBack} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-muted">
+          <ArrowLeft aria-hidden className="size-4" /> 이전: {previousPanel?.title ?? "데이터 업로드"}
+        </button>
+        <button type="button" onClick={nextPanel ? () => setSelectedStage(selectedStage + 1) : onNext} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+          다음: {nextPanel?.title ?? "정리 항목 확인"} <ArrowRight aria-hidden className="size-4" />
+        </button>
+      </footer>
+    </section>
+  )
+}
+
 function DataStep({
   model,
   file,
@@ -532,7 +691,7 @@ function DataStep({
   const ref = useRef<HTMLInputElement>(null)
   const take = (f: File | undefined) => {
     if (!f) return
-    onFile({ name: f.name, summary: `${(f.size / 1e6).toFixed(1)} MB` })
+    onFile({ name: f.name, summary: `${(f.size / 1e6).toFixed(1)} MB`, source: f })
   }
   return (
     <section aria-labelledby="t-data" className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">

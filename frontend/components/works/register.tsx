@@ -123,7 +123,6 @@ export function Register() {
               return (
                 <li key={item.id} className={cn("rounded-xl border bg-card p-3", item.id === importedId ? "border-primary" : "border-border")}>
                   <p className="text-sm font-semibold leading-snug">{item.name}</p>
-                  <p className="mt-1 break-all text-xs text-muted-foreground">{item.hubId}</p>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span className="text-xs text-muted-foreground">{item.uploadedAt}</span>
                     <button type="button" disabled={item.kind !== "combined"} onClick={() => setImportedId(item.id)} className="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:opacity-60">
