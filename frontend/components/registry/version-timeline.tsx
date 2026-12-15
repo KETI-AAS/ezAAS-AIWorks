@@ -24,7 +24,7 @@ export function VersionTimeline({ versions }: { versions: VersionEntry[] }) {
                   {entry.version}
                 </Badge>
                 {i === 0 && (
-                  <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400">
+                  <Badge variant="outline" className="text-success">
                     최신
                   </Badge>
                 )}

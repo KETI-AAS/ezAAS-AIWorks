@@ -38,7 +38,7 @@ export function ImageField(props: FilePartProps) {
             </p>
           ) : null}
           {differs ? (
-            <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="image-size-notice">
+            <p className="text-xs text-warning-strong" data-testid="image-size-notice">
               모델이 받는 크기({want![0]}×{want![1]})와 다릅니다.
             </p>
           ) : null}

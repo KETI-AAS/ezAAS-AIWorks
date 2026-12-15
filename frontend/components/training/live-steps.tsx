@@ -87,6 +87,7 @@ import {
   suggestSpecs,
   uploadAndConnect,
 } from "@/lib/training-orchestration"
+import { StatusTag, type Tone } from "@/components/works/primitives"
 import { cn } from "@/lib/utils"
 
 /* ================================================================== 공통 */
@@ -119,34 +120,22 @@ const CHECK_LABEL: Record<string, string> = {
 const SEVERITY_LABEL: Record<string, string> = { error: "오류", warning: "주의", warn: "주의", info: "알림" }
 
 function confidenceColor(value: number): string {
-  if (value >= 0.8) return "bg-emerald-500"
-  if (value >= 0.5) return "bg-amber-500"
-  return "bg-red-500"
+  if (value >= 0.8) return "bg-success"
+  if (value >= 0.5) return "bg-warning"
+  return "bg-destructive"
 }
 
-const STATUS_STYLE: Record<LiveStatus, { label: string; className: string }> = {
-  auto: {
-    label: "자동 매핑",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400",
-  },
-  review: {
-    label: "검토 필요",
-    className: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-500",
-  },
-  reused: {
-    label: "이전 명세",
-    className: "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/50 dark:bg-sky-950/40 dark:text-sky-400",
-  },
-  missing: {
-    label: "후보 없음",
-    className: "border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400",
-  },
-  excluded: { label: "제외", className: "" },
+const STATUS_STYLE: Record<LiveStatus, { label: string; tone: Tone }> = {
+  auto: { label: "자동 매핑", tone: "success" },
+  review: { label: "검토 필요", tone: "warning" },
+  reused: { label: "이전 명세", tone: "progress" },
+  missing: { label: "후보 없음", tone: "danger" },
+  excluded: { label: "제외", tone: "neutral" },
 }
 
 function StatusBadge({ status }: { status: LiveStatus }) {
   const s = STATUS_STYLE[status]
-  return status === "excluded" ? <Badge variant="secondary">{s.label}</Badge> : <Badge className={s.className}>{s.label}</Badge>
+  return <StatusTag tone={s.tone}>{s.label}</StatusTag>
 }
 
 function PreviewTable({ columns, rows }: { columns: string[]; rows: (string | null)[][] }) {
@@ -250,7 +239,7 @@ function RequirementsPanel({
                   <TableCell className="px-3 py-2 font-mono whitespace-normal">
                     {r.name}
                     {r.isTarget && <Badge variant="outline" className="ml-1.5 h-4 px-1 text-[10px]">정답</Badge>}
-                    {r.required && <span className="ml-1 text-red-500" title="필수">*</span>}
+                    {r.required && <span className="ml-1 text-destructive" title="필수">*</span>}
                   </TableCell>
                   <TableCell className="px-3 py-2 text-muted-foreground whitespace-normal">{r.concept ?? r.definition ?? "-"}</TableCell>
                   <TableCell className="px-3 py-2 font-mono text-muted-foreground whitespace-normal">{r.unit ?? "-"}</TableCell>
@@ -269,7 +258,7 @@ function RequirementsPanel({
       )}
 
       {(error || needsAas) && (
-        <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-400">
+        <div className="flex flex-col gap-2 rounded-lg border border-warning/25 bg-warning/10 p-3 text-sm text-warning-strong">
           <p className="flex gap-1.5">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             {error}
@@ -652,7 +641,7 @@ export function LiveUploadStep({
                     const done = i < progress.length - 1 || !busy
                     return (
                       <li key={`${i}-${m}`} className={cn("flex items-center gap-2", done ? "text-muted-foreground" : "font-medium")}>
-                        {done ? <Check className="size-4 text-emerald-500" /> : <LoaderCircle className="size-4 animate-spin text-primary" />}
+                        {done ? <Check className="size-4 text-success" /> : <LoaderCircle className="size-4 animate-spin text-primary" />}
                         {m}
                       </li>
                     )
@@ -665,12 +654,12 @@ export function LiveUploadStep({
                     <li key={w}>• {w}</li>
                   ))}
                   {conn.upload.skipped.map((w) => (
-                    <li key={w} className="text-amber-700">• 건너뜀: {w}</li>
+                    <li key={w} className="text-warning-strong">• 건너뜀: {w}</li>
                   ))}
                 </ul>
               )}
               {error && (
-                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                   {error}
                 </p>
               )}
@@ -687,7 +676,7 @@ export function LiveUploadStep({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="truncate text-sm font-medium">{session.sourceName}</p>
-                  <Check className="size-4 shrink-0 text-emerald-500" />
+                  <Check className="size-4 shrink-0 text-success" />
                 </div>
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
                   {session.upload
@@ -755,7 +744,7 @@ export function LiveUploadStep({
                 {session.groupCount > 1 ? ` 표 구조 ${session.groupCount}가지 중 선택한 표를 사용합니다.` : ""}
               </p>
               {session.groupNotes.length > 0 && (
-                <ul className="flex flex-col gap-1 rounded-lg bg-sky-50 p-3 text-xs text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+                <ul className="flex flex-col gap-1 rounded-lg bg-primary/10 p-3 text-xs text-primary">
                   {session.groupNotes.map((n) => (
                     <li key={n} className="flex gap-1.5">
                       <Info className="mt-0.5 size-3.5 shrink-0" />
@@ -771,7 +760,7 @@ export function LiveUploadStep({
                 </ul>
               )}
               {session.annotation?.warnings.length ? (
-                <ul className="flex flex-col gap-1 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
+                <ul className="flex flex-col gap-1 rounded-lg bg-warning/10 p-3 text-xs text-warning-strong">
                   {session.annotation.warnings.map((w) => (
                     <li key={w} className="flex gap-1.5">
                       <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
@@ -790,7 +779,7 @@ export function LiveUploadStep({
             이전 단계
           </Button>
           <Button onClick={onNext} disabled={!session}>
-            다음: Semantic Mapping
+            다음: 의미 연결
             <ArrowRight />
           </Button>
         </div>
@@ -829,17 +818,17 @@ function ReuseBanner({
     const imp = session.reusedFrom.impact
     const again = imp.filter((i) => !i.reused)
     return (
-      <section className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50/70 p-4 text-sm dark:border-sky-900/50 dark:bg-sky-950/30">
-        <p className="flex items-center gap-2 font-semibold text-sky-800 dark:text-sky-300">
+      <section className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-primary/7 p-4 text-sm">
+        <p className="flex items-center gap-2 font-semibold text-primary">
           <History className="size-4" />
           이전 매핑 명세 v{session.reusedFrom.version}을(를) 재사용했습니다
         </p>
-        <p className="text-xs leading-5 text-sky-800/80 dark:text-sky-300/80">
+        <p className="text-xs leading-5 text-primary/80">
           {imp.length - again.length}개 항목은 이전 결정을 그대로 승계했고
           {again.length ? `, ${again.length}개 항목은 다시 확인이 필요합니다.` : " 다시 확인할 항목은 없습니다."} 확정하면 새 버전으로 기록됩니다.
         </p>
         {again.length > 0 && (
-          <ul className="flex flex-col gap-1 text-xs text-sky-900 dark:text-sky-200">
+          <ul className="flex flex-col gap-1 text-xs text-primary">
             {again.map((i) => (
               <li key={i.input_id}>
                 • <span className="font-mono">{i.input_name}</span>: {i.reasons.join(", ")}
@@ -853,12 +842,12 @@ function ReuseBanner({
   if (!items || items.length === 0) return null
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-900/50 dark:bg-sky-950/30">
+    <section className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/7 p-4">
       <div className="flex items-center gap-2">
-        <History className="size-4 text-sky-700" />
-        <h3 className="text-sm font-semibold text-sky-900 dark:text-sky-200">이 모델로 확정했던 매핑 명세가 있습니다</h3>
+        <History className="size-4 text-primary" />
+        <h3 className="text-sm font-semibold text-primary">이 모델로 확정했던 매핑 명세가 있습니다</h3>
       </div>
-      <p className="text-xs leading-5 text-sky-900/80 dark:text-sky-200/80">
+      <p className="text-xs leading-5 text-primary/80">
         재사용하면 바뀌지 않은 항목은 이전 결정을 그대로 쓰고, 컬럼이 없어졌거나 자료형·단위가 달라진 항목만 다시 확인합니다.
       </p>
       <ul className="flex flex-col gap-2">
@@ -875,7 +864,7 @@ function ReuseBanner({
                 {sp.generated_datasets ? ` · 생성 데이터셋 ${sp.generated_datasets}개` : ""}
               </p>
               {sp.missing_columns.length > 0 && (
-                <p className="mt-0.5 text-xs text-amber-700">이번 데이터에 없는 컬럼: {sp.missing_columns.join(", ")}</p>
+                <p className="mt-0.5 text-xs text-warning-strong">이번 데이터에 없는 컬럼: {sp.missing_columns.join(", ")}</p>
               )}
             </div>
             <Button
@@ -900,7 +889,7 @@ function ReuseBanner({
           </li>
         ))}
       </ul>
-      {error && <p className="text-xs text-red-700">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
     </section>
   )
 }
@@ -923,20 +912,20 @@ export function LiveMappingStep({
   const count = (s: LiveStatus) => rows.filter((r) => r.status === s).length
   const f = session.feasibility
   const tone = (v: string) =>
-    v === "feasible" ? "text-emerald-600" : v === "conditional" ? "text-amber-600" : "text-red-600"
+    v === "feasible" ? "text-success" : v === "conditional" ? "text-warning-strong" : "text-destructive"
 
   return (
     <Card>
       <CardContent className="flex flex-col gap-6 py-2">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <StepHeader n={3} title="Semantic Mapping">
+          <StepHeader n={3} title="의미 연결">
             모델 AAS에 기술된 입력 요구조건(개념·단위·자료형)과 데이터 컬럼을 비교해 후보를 찾습니다. 근거가 부족하면 자동으로 연결하지 않습니다.
           </StepHeader>
           <div className="flex flex-wrap items-center gap-2">
-            {count("reused") > 0 && <Badge className={STATUS_STYLE.reused.className}>이전 명세 {count("reused")}</Badge>}
-            <Badge className={STATUS_STYLE.auto.className}>자동 매핑 {count("auto")}</Badge>
-            <Badge className={STATUS_STYLE.review.className}>검토 필요 {count("review")}</Badge>
-            {count("missing") > 0 && <Badge className={STATUS_STYLE.missing.className}>후보 없음 {count("missing")}</Badge>}
+            {count("reused") > 0 && <StatusTag tone={STATUS_STYLE.reused.tone}>이전 명세 {count("reused")}</StatusTag>}
+            <StatusTag tone={STATUS_STYLE.auto.tone}>자동 매핑 {count("auto")}</StatusTag>
+            <StatusTag tone={STATUS_STYLE.review.tone}>검토 필요 {count("review")}</StatusTag>
+            {count("missing") > 0 && <StatusTag tone={STATUS_STYLE.missing.tone}>후보 없음 {count("missing")}</StatusTag>}
             <Badge variant="secondary">제외 {count("excluded")}</Badge>
           </div>
         </div>
@@ -966,7 +955,7 @@ export function LiveMappingStep({
                         <div className="flex items-center gap-1.5 font-mono text-xs">
                           {row.inputName}
                           {row.isTarget && <Badge variant="outline" className="h-4 px-1 text-[10px]">정답</Badge>}
-                          {row.required && <span className="text-red-500" title="필수 입력">*</span>}
+                          {row.required && <span className="text-destructive" title="필수 입력">*</span>}
                         </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">{row.meaning}</TableCell>
@@ -1103,11 +1092,11 @@ export function LiveValidationStep({
             검토가 필요한 매핑의 사용 여부를 결정합니다. 결정 내용은 매핑 명세에 근거와 함께 기록됩니다.
           </StepHeader>
           <div className="flex flex-wrap gap-2 self-start">
-            <Badge variant="outline" className="rounded-full border-orange-200 bg-orange-50 px-3 py-1 text-orange-600">
+            <Badge variant="outline" className="rounded-full border-warning/25 bg-warning/10 px-3 py-1 text-warning-strong">
               검토 필요 {reviewRows.length}
             </Badge>
             {missingRows.length > 0 && (
-              <Badge variant="outline" className="rounded-full border-red-200 bg-red-50 px-3 py-1 text-red-600">
+              <Badge variant="outline" className="rounded-full border-destructive/25 bg-destructive/10 px-3 py-1 text-destructive">
                 필수 입력 누락 {missingRows.length}
               </Badge>
             )}
@@ -1116,19 +1105,19 @@ export function LiveValidationStep({
 
         <div className="flex flex-col gap-4 px-5 py-5">
           {missingRows.length > 0 && (
-            <section className="rounded-xl border border-red-200 bg-red-50/60 p-4 dark:border-red-900/50 dark:bg-red-950/30">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-red-700 dark:text-red-400">
+            <section className="rounded-xl border border-destructive/25 bg-destructive/6 p-4">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-destructive">
                 <CircleX className="size-4" />
                 대응되는 컬럼이 없는 필수 입력
               </h3>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {missingRows.map((r) => (
-                  <li key={r.inputId} className="rounded-full border border-red-200 bg-background px-3 py-1 font-mono text-xs text-red-700">
+                  <li key={r.inputId} className="rounded-full border border-destructive/25 bg-background px-3 py-1 font-mono text-xs text-destructive">
                     {r.inputName} · {r.meaning}
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-xs leading-5 text-red-700/80 dark:text-red-400/80">
+              <p className="mt-2 text-xs leading-5 text-destructive/80">
                 강제 매핑하지 않습니다. 해당 값이 포함된 데이터를 함께 연결해야 학습 데이터를 만들 수 있습니다.
               </p>
             </section>
@@ -1148,7 +1137,7 @@ export function LiveValidationStep({
                 return (
                   <article key={row.inputId} className="grid gap-5 border-b border-border px-5 py-5 last:border-b-0 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_220px] lg:items-center">
                     <div className="flex min-w-0 items-start gap-4">
-                      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-warning/10 text-warning-strong">
                         <AlertTriangle className="size-5" />
                       </span>
                       <div className="min-w-0">
@@ -1159,7 +1148,7 @@ export function LiveValidationStep({
                           <span className="text-xs text-muted-foreground">{row.meaning}</span>
                         </div>
                         {row.reuseReasons?.length ? (
-                          <p className="mt-2 text-xs text-sky-700">이전 명세에서 바뀐 점: {row.reuseReasons.join(", ")}</p>
+                          <p className="mt-2 text-xs text-primary">이전 명세에서 바뀐 점: {row.reuseReasons.join(", ")}</p>
                         ) : null}
                         <p className="mt-2 text-sm leading-5 text-muted-foreground">
                           {c?.unknowns.length
@@ -1174,7 +1163,7 @@ export function LiveValidationStep({
                       <span>신뢰도 {Math.round((c?.score ?? 0) * 100)}%</span>
                       {c?.unknowns.includes("단위") && <span>적용 시 요구 단위로 간주하고 기록합니다.</span>}
                       {c?.mismatches.slice(0, 2).map((m) => (
-                        <span key={m} className="text-orange-600">
+                        <span key={m} className="text-warning-strong">
                           {m}
                         </span>
                       ))}
@@ -1209,7 +1198,7 @@ export function LiveValidationStep({
 
           <details className="group rounded-xl border border-border">
             <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4">
-              <span className="flex size-6 items-center justify-center rounded-full bg-emerald-500 text-white">
+              <span className="flex size-6 items-center justify-center rounded-full bg-success text-success-foreground">
                 <Check className="size-3.5" />
               </span>
               <span className="font-semibold">자동 매핑 · 이전 명세 승계 ({normal.length})</span>
@@ -1217,7 +1206,7 @@ export function LiveValidationStep({
             <div className="flex flex-wrap gap-2 border-t border-border px-5 py-4">
               {normal.length === 0 && <span className="text-xs text-muted-foreground">없음</span>}
               {normal.map((r) => (
-                <span key={r.inputId} className="flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+                <span key={r.inputId} className="flex items-center gap-1.5 rounded-full border border-success/25 bg-success/10 px-3 py-1 text-xs font-medium text-success">
                   <Check className="size-3.5" />
                   {r.column} → {r.inputName}
                 </span>
@@ -1231,9 +1220,9 @@ export function LiveValidationStep({
           )}
 
           {issues && (
-            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm dark:border-red-900/50 dark:bg-red-950/30">
-              <p className="font-semibold text-red-700 dark:text-red-400">아직 매핑 명세를 확정할 수 없습니다</p>
-              <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-red-700/90 dark:text-red-400/90">
+            <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive/10 p-4 text-sm">
+              <p className="font-semibold text-destructive">아직 매핑 명세를 확정할 수 없습니다</p>
+              <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-destructive/90">
                 {issues.map((i) => (
                   <li key={i}>{i}</li>
                 ))}
@@ -1243,7 +1232,7 @@ export function LiveValidationStep({
         </div>
 
         <div className="flex flex-col-reverse gap-3 border-t border-border px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
-          <Button variant="outline" onClick={onReupload} className="border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100 sm:min-w-56">
+          <Button variant="outline" onClick={onReupload} className="border-warning/40 bg-warning/10 text-warning-strong hover:bg-warning/15 sm:min-w-56">
             <Upload className="size-4" />
             다른 데이터 연결
           </Button>
@@ -1309,10 +1298,10 @@ export function LivePreprocessingStep({
             className={cn(
               "gap-1.5 self-start rounded-full px-3 py-1",
               dataset
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                ? "border-success/25 bg-success/10 text-success"
                 : issues
-                  ? "border-red-200 bg-red-50 text-red-700"
-                  : "border-blue-200 bg-blue-50 text-blue-700",
+                  ? "border-destructive/25 bg-destructive/10 text-destructive"
+                  : "border-primary/25 bg-primary/10 text-primary",
             )}
           >
             {dataset ? <CircleCheck className="size-3.5" /> : issues ? <CircleX className="size-3.5" /> : <LoaderCircle className="size-3.5 animate-spin" />}
@@ -1325,8 +1314,8 @@ export function LivePreprocessingStep({
             <section className="mx-auto flex max-w-3xl flex-col gap-4 rounded-xl border border-border bg-muted/10 px-6 py-8">
               {issues ? (
                 <div role="alert" className="text-sm">
-                  <p className="font-semibold text-red-700">AI-Ready 데이터셋을 만들지 못했습니다</p>
-                  <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-red-700/90">
+                  <p className="font-semibold text-destructive">AI-Ready 데이터셋을 만들지 못했습니다</p>
+                  <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-destructive/90">
                     {issues.map((i) => (
                       <li key={i}>{i}</li>
                     ))}
@@ -1351,10 +1340,10 @@ export function LivePreprocessingStep({
           <div className="flex flex-col gap-6 px-5 py-5">
             <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="전처리 결과 요약">
               {[
-                { icon: Database, title: "원본 컬럼", value: String(session.legacy.column_count), suffix: "개", desc: "레거시 데이터 컬럼", cls: "bg-blue-50 text-blue-600" },
-                { icon: Columns3, title: "학습 데이터 컬럼", value: String(dataset.column_count), suffix: "개", desc: dataset.columns.join(", "), cls: "bg-emerald-50 text-emerald-600" },
-                { icon: Filter, title: "사용하지 않은 컬럼", value: String(Math.max(session.legacy.column_count - dataset.column_count, 0)), suffix: "개", desc: "모델 입력과 무관한 컬럼", cls: "bg-orange-50 text-orange-600" },
-                { icon: Rows3, title: "최종 데이터", value: dataset.record_count.toLocaleString("ko-KR"), suffix: `행 × ${dataset.column_count} 컬럼`, desc: dataset.validation.passed ? "입력 적합성 검증 통과" : "검증 경고 있음", cls: "bg-violet-50 text-violet-600" },
+                { icon: Database, title: "원본 컬럼", value: String(session.legacy.column_count), suffix: "개", desc: "레거시 데이터 컬럼", cls: "bg-primary/10 text-primary" },
+                { icon: Columns3, title: "학습 데이터 컬럼", value: String(dataset.column_count), suffix: "개", desc: dataset.columns.join(", "), cls: "bg-success/10 text-success" },
+                { icon: Filter, title: "사용하지 않은 컬럼", value: String(Math.max(session.legacy.column_count - dataset.column_count, 0)), suffix: "개", desc: "모델 입력과 무관한 컬럼", cls: "bg-warning/10 text-warning-strong" },
+                { icon: Rows3, title: "최종 데이터", value: dataset.record_count.toLocaleString("ko-KR"), suffix: `행 × ${dataset.column_count} 컬럼`, desc: dataset.validation.passed ? "입력 적합성 검증 통과" : "검증 경고 있음", cls: "bg-chart-4/10 text-chart-4" },
               ].map((s) => (
                 <div key={s.title} className="rounded-xl border border-border bg-background p-5">
                   <div className="flex items-start gap-4">
@@ -1382,7 +1371,7 @@ export function LivePreprocessingStep({
                   <Badge
                     key={k}
                     variant="outline"
-                    className={cn("gap-1 font-normal", ok ? "border-emerald-200 text-emerald-700" : "border-red-200 text-red-700")}
+                    className={cn("gap-1 font-normal", ok ? "border-success/25 text-success" : "border-destructive/25 text-destructive")}
                     title={k}
                   >
                     {ok ? <Check className="size-3" /> : <CircleX className="size-3" />}
@@ -1392,7 +1381,7 @@ export function LivePreprocessingStep({
               </section>
             )}
             {dataset.validation.issues.length > 0 && (
-              <ul className="flex flex-col gap-1 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
+              <ul className="flex flex-col gap-1 rounded-lg bg-warning/10 p-3 text-xs text-warning-strong">
                 {dataset.validation.issues.map((i) => (
                   <li key={i.message}>
                     <span className="font-medium">{SEVERITY_LABEL[i.severity] ?? i.severity}</span> · {i.message}
@@ -1426,7 +1415,7 @@ export function LivePreprocessingStep({
             <a
               href={downloadUrl(dataset.ai_ready_dataset_id)}
               download
-              className={cn(buttonVariants({ variant: "outline" }), "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100")}
+              className={cn(buttonVariants({ variant: "outline" }), "border-success/40 bg-success/10 text-success hover:bg-success/15")}
             >
               <Download className="size-4" />
               데이터 다운로드
@@ -1440,7 +1429,7 @@ export function LivePreprocessingStep({
               이전: 데이터 검증
             </Button>
             <Button onClick={onNext} disabled={!dataset} className="sm:min-w-56">
-              다음: AI Training 실행
+              다음: 학습 설정
               <ArrowRight className="size-4" />
             </Button>
           </div>
@@ -1483,7 +1472,7 @@ function PreprocessingCard({ record }: { record?: PreprocessingRecord }) {
         <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
           {Object.entries(c?.quality_criteria ?? {}).map(([k, passed]) => (
-            <Badge key={k} variant="outline" className={cn("gap-1 font-normal", passed ? "border-emerald-200 text-emerald-700" : "border-amber-200 text-amber-700")}>
+            <Badge key={k} variant="outline" className={cn("gap-1 font-normal", passed ? "border-success/25 text-success" : "border-warning/25 text-warning-strong")}>
               {passed ? <Check className="size-3" /> : <CircleX className="size-3" />}
               {QUALITY_LABEL[k] ?? k}
             </Badge>
@@ -1506,7 +1495,7 @@ function PreprocessingCard({ record }: { record?: PreprocessingRecord }) {
         <CardHeader>
           <CardTitle>특화 전처리</CardTitle>
           <CardAction>
-            <Badge variant={sp?.validation_passed ? "outline" : "destructive"} className={cn("gap-1 font-normal", sp?.validation_passed && "border-emerald-200 text-emerald-700")}>
+            <Badge variant={sp?.validation_passed ? "outline" : "destructive"} className={cn("gap-1 font-normal", sp?.validation_passed && "border-success/25 text-success")}>
               {sp?.validation_passed ? <Check className="size-3" /> : <CircleX className="size-3" />}
               {sp?.validation_passed ? "모델 입력 검증 통과" : "모델 입력 검증 실패"}
             </Badge>
@@ -1561,11 +1550,11 @@ function CatalogCard({ dataset }: { dataset: AIReadyDataset }) {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/20">
+    <section className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <Network className="size-4 text-blue-600" />
+            <Network className="size-4 text-primary" />
             AAS 카탈로그에 등록됨
           </h3>
           <p className="mt-1 font-mono text-xs text-muted-foreground">{cat.aas_id}</p>
@@ -1575,7 +1564,7 @@ function CatalogCard({ dataset }: { dataset: AIReadyDataset }) {
             size="sm"
             onClick={openViewer}
             disabled={loading}
-            className="border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300 hover:bg-blue-100"
+            className="border-primary/25 bg-primary/10 text-primary hover:border-primary/40 hover:bg-primary/15"
             variant="outline"
           >
             {loading ? <LoaderCircle className="animate-spin" /> : <Network />}
@@ -1600,7 +1589,7 @@ function CatalogCard({ dataset }: { dataset: AIReadyDataset }) {
         {rows.map((r, i) => (
           <li key={r.layer} className="flex flex-col gap-0.5 rounded-lg bg-background px-3 py-2 text-xs sm:flex-row sm:items-center sm:gap-3">
             <span className="flex shrink-0 items-center gap-1.5 font-medium sm:w-48">
-              <span className="flex size-4 items-center justify-center rounded-full bg-blue-100 text-[10px] text-blue-700">{i + 1}</span>
+              <span className="flex size-4 items-center justify-center rounded-full bg-primary/15 text-[10px] text-primary">{i + 1}</span>
               {LAYER_LABEL[r.layer] ?? r.layer}
             </span>
             <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground" title={r.uri ?? ""}>

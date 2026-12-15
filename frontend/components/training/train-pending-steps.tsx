@@ -30,7 +30,7 @@ export function PendingFrame({
 }) {
   return (
     <section className="flex flex-col gap-4" data-testid={`train-pending-${step}`}>
-      <div className="flex flex-col gap-1 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200" data-testid="train-pending-banner" role="status">
+      <div className="flex flex-col gap-1 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-strong" data-testid="train-pending-banner" role="status">
         <p className="font-semibold">AI-ready data 서비스 연결 전</p>
         <p>{reason}</p>
         <p>이 단계는 건너뛸 수 있습니다. 아래 화면은 서비스가 연결되면 사용할 수 있으며, 지금은 누를 수 없습니다.</p>

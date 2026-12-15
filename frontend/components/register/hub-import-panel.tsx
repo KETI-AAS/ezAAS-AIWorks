@@ -79,7 +79,7 @@ export function HubImportPanel({ onImport }: { onImport: (item: HubItem, env: Aa
           data-stalled={sync.stalled}
           className={
             sync.stalled
-              ? "rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:bg-amber-950/30 dark:text-amber-100"
+              ? "rounded-lg border border-warning/60 bg-warning/10 px-3 py-2 text-xs text-warning-strong"
               : "px-1 text-xs text-muted-foreground"
           }
         >
@@ -203,7 +203,7 @@ function HubRow({
           {item.aas_identifier ?? "AAS 식별자 없음"}
         </span>
         {(item.status === "fail" || item.deleted) && (
-          <span className="text-xs text-amber-700 dark:text-amber-300">
+          <span className="text-xs text-warning-strong">
             {[item.status === "fail" ? "AAS 허브 상태: 실패" : null, item.deleted ? "AAS 허브에서 지워짐" : null].filter(Boolean).join(" · ")}
           </span>
         )}

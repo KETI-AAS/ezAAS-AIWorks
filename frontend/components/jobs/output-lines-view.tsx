@@ -18,7 +18,7 @@ const Chunk = memo(
             key={l.seq}
             data-testid={`${testIdPrefix}-line`}
             data-seq={l.seq}
-            className={`whitespace-pre-wrap break-all ${isOmitMarker(l) ? "py-1 text-center font-sans text-amber-700" : l.origin === "engine" ? "text-muted-foreground" : ""}`}
+            className={`whitespace-pre-wrap break-all ${isOmitMarker(l) ? "py-1 text-center font-sans text-warning-strong" : l.origin === "engine" ? "text-muted-foreground" : ""}`}
           >
             {isOmitMarker(l) ? null : <span className="mr-2 text-muted-foreground/70">{timeOf(l.at)}</span>}
             {lineText(l, dropped)}

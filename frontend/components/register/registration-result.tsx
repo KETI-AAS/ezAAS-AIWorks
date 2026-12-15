@@ -84,7 +84,7 @@ function JobFlow({ status, phase }: { status: string | undefined; phase: ReviewP
             {s.state === "done" && <Check className="size-[13px] stroke-[3.2]" />}
             {s.state === "fail" && <X className="size-[13px] stroke-[3.2]" />}
             {s.state === "warn" && <span className="text-[13px] font-bold leading-none">!</span>}
-            {s.state === "cur" && <span className="size-3 animate-spin rounded-full border-[2.5px] border-[#c3d3ea] border-t-primary" />}
+            {s.state === "cur" && <span className="size-3 animate-spin rounded-full border-[2.5px] border-primary/25 border-t-primary" />}
           </span>
           {s.label}
         </li>
@@ -166,7 +166,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
   return (
     <div className="flex flex-col gap-4" data-testid="registration-result">
       <Notice tone="ok" title="등록했습니다">
-        <dl className="mt-2 w-full overflow-hidden rounded-[10px] border border-[#9fcdb0] bg-card text-foreground">
+        <dl className="mt-2 w-full overflow-hidden rounded-[10px] border border-[color:var(--reg-ok-bd)] bg-card text-foreground">
           <Row label="모델 버전 번호" value={String(versionId)} />
           <Row label="모델 번호" value={String(result.ai_model_id)} />
           <Row label="쌍 번호" value={String(result.aas_composition_id)} />

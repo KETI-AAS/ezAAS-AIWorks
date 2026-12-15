@@ -49,7 +49,7 @@ export function ValidationStep({
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="self-start rounded-full border-orange-200 bg-orange-50 px-3 py-1 text-orange-600">
+          <Badge variant="outline" className="self-start rounded-full border-warning/25 bg-warning/10 px-3 py-1 text-warning-strong">
             검토 필요 {reviewRows.length}
           </Badge>
         </div>
@@ -74,9 +74,9 @@ export function ValidationStep({
                   TRAINING_VALIDATION_RESULTS[index % TRAINING_VALIDATION_RESULTS.length]
                 const ReviewIcon = [Tags, Scale, Database][index % 3]
                 const iconStyle = [
-                  "bg-violet-50 text-violet-600",
-                  "bg-blue-50 text-blue-600",
-                  "bg-orange-50 text-orange-600",
+                  "bg-chart-4/10 text-chart-4",
+                  "bg-primary/10 text-primary",
+                  "bg-warning/10 text-warning-strong",
                 ][index % 3]
 
                 return (
@@ -94,7 +94,7 @@ export function ValidationStep({
                             <h3 className="text-[15px] font-semibold leading-none">{validationResult.title}</h3>
                             <Badge
                               variant="outline"
-                              className="rounded-full border-orange-200 bg-orange-50 px-2 text-[11px] font-normal text-orange-600"
+                              className="rounded-full border-warning/25 bg-warning/10 px-2 text-[11px] font-normal text-warning-strong"
                             >
                               경고
                             </Badge>
@@ -158,7 +158,7 @@ export function ValidationStep({
           <details className="group mt-4 rounded-xl border border-border">
             <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4">
               <span className="flex items-center gap-3">
-                <span className="flex size-6 items-center justify-center rounded-full bg-emerald-500 text-white">
+                <span className="flex size-6 items-center justify-center rounded-full bg-success text-success-foreground">
                   <Check className="size-3.5" />
                 </span>
                 <span>
@@ -170,7 +170,7 @@ export function ValidationStep({
             </summary>
             <div className="flex flex-wrap gap-2 border-t border-border px-5 py-4">
               {normalColumns.map((column) => (
-                <span key={column} className="flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+                <span key={column} className="flex items-center gap-1.5 rounded-full border border-success/25 bg-success/10 px-3 py-1 text-xs font-medium text-success">
                   <Check className="size-3.5" />
                   {column}
                 </span>
@@ -202,7 +202,7 @@ export function ValidationStep({
         </div>
 
         <div className="flex flex-col-reverse gap-3 border-t border-border px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
-          <Button variant="outline" onClick={onReupload} className="border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100 sm:min-w-56">
+          <Button variant="outline" onClick={onReupload} className="border-warning/40 bg-warning/10 text-warning-strong hover:bg-warning/15 sm:min-w-56">
             <Upload className="size-4" />
             데이터 재업로드
           </Button>

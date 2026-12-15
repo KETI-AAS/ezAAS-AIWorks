@@ -176,7 +176,7 @@ export function UploadStep({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="truncate text-sm font-medium">{file.name}</p>
-                  <Check className="size-4 shrink-0 text-emerald-500" />
+                  <Check className="size-4 shrink-0 text-success" />
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {file.extension} 파일 · {file.sizeLabel}
@@ -296,7 +296,7 @@ function PreviewDialog() {
                       className={cn(
                         "whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums",
                         cell !== "NORMAL" && /[A-Z]{2,}/.test(cell) && cell !== row[1]
-                          ? "font-medium text-amber-600 dark:text-amber-500"
+                          ? "font-medium text-warning-strong"
                           : "text-foreground",
                       )}
                     >

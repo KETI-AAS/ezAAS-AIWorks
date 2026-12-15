@@ -85,7 +85,7 @@ export function ModelSelectionStep({
             1
           </span>
           <div>
-            <h2 className="text-lg font-semibold">AI Model 선택</h2>
+            <h2 className="text-lg font-semibold">모델 선택</h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
               추가 학습에 사용할 등록된 모델을 선택하세요.
             </p>

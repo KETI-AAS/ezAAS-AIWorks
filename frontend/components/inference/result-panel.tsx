@@ -192,14 +192,14 @@ export function ResultPanel({
                 </Badge>
               )}
               {isFake ? (
-                <Badge className="gap-1 border-amber-400 bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+                <Badge className="gap-1 border-warning/60 bg-warning/15 text-warning-strong">
                   <FlaskConical className="size-3.5" />
                   예시 자료(실제 아님)
                 </Badge>
               ) : null}
             </div>
             {view.note ? (
-              <p className="text-sm font-medium text-amber-900 dark:text-amber-200" data-testid="provenance-note" data-provenance={view.kind} role="status">
+              <p className="text-sm font-medium text-warning-strong" data-testid="provenance-note" data-provenance={view.kind} role="status">
                 {view.note}
               </p>
             ) : null}

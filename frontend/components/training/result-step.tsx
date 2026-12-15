@@ -97,15 +97,15 @@ export function ResultStep({
         </div>
 
         {/* Success banner */}
-        <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/30">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+        <div className="flex items-start gap-3 rounded-xl border border-success/25 bg-success/7 p-4">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
             <CircleCheck className="size-5" />
           </span>
           <div>
-            <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+            <p className="text-sm font-semibold text-success">
               학습 완료
             </p>
-            <p className="mt-0.5 text-sm text-emerald-700/80 dark:text-emerald-400/80">
+            <p className="mt-0.5 text-sm text-success/80">
               새로운 모델이 성공적으로 생성되었습니다.
             </p>
           </div>
@@ -156,7 +156,7 @@ function MetricComparison({ metric }: { metric: PerformanceMetric }) {
 
 function cnDelta(improved: boolean): string {
   return improved
-    ? "font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400"
+    ? "font-mono text-xs font-semibold text-success"
     : "font-mono text-xs font-semibold text-muted-foreground"
 }
 

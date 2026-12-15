@@ -710,8 +710,8 @@ function InferenceResult({
       <CardContent className="flex flex-col gap-6 py-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="mb-1.5 flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
-              <Badge className="gap-1 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400">
+            <div className="mb-1.5 flex items-center gap-2 text-sm text-success">
+              <Badge className="gap-1 border-success/25 bg-success/10 text-success">
                 <CircleCheck className="size-3.5" />
                 추론 실행 완료
               </Badge>
@@ -731,8 +731,8 @@ function InferenceResult({
           className={cn(
             "grid gap-5 rounded-2xl border p-6 md:grid-cols-[minmax(0,1fr)_180px] md:items-center",
             prediction.isNormal
-              ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/50 dark:bg-emerald-950/25"
-              : "border-amber-200 bg-amber-50/70 dark:border-amber-900/50 dark:bg-amber-950/25"
+              ? "border-success/25 bg-success/7"
+              : "border-warning/25 bg-warning/7"
           )}
         >
           <div className="flex items-start gap-4">
@@ -740,8 +740,8 @@ function InferenceResult({
               className={cn(
                 "flex size-12 shrink-0 items-center justify-center rounded-full",
                 prediction.isNormal
-                  ? "bg-emerald-600 text-white"
-                  : "bg-amber-500 text-white"
+                  ? "bg-success text-success-foreground"
+                  : "bg-warning text-warning-foreground"
               )}
             >
               {prediction.isNormal ? (
@@ -863,7 +863,7 @@ function ImageInferenceResult({
       <CardContent className="flex flex-col gap-6 py-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <Badge className="mb-2 gap-1 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400">
+            <Badge className="mb-2 gap-1 border-success/25 bg-success/10 text-success">
               <CircleCheck className="size-3.5" />
               추론 실행 완료
             </Badge>
@@ -965,20 +965,20 @@ function ImageInferenceResult({
 }
 
 const DETECTIONS = [
-  { label: "Scratch", confidence: "0.65", left: "17%", top: "12%", className: "bg-blue-600" },
-  { label: "Scratch", confidence: "0.38", left: "60%", top: "19%", className: "bg-blue-600" },
-  { label: "Dent", confidence: "0.52", left: "14%", top: "34%", className: "bg-emerald-600" },
-  { label: "Dent", confidence: "0.92", left: "37%", top: "30%", className: "bg-emerald-600" },
-  { label: "Paint Defect", confidence: "0.52", left: "20%", top: "57%", className: "bg-amber-600" },
-  { label: "Contamination", confidence: "0.74", left: "85%", top: "49%", className: "bg-violet-600" },
-  { label: "Contamination", confidence: "0.32", left: "68%", top: "69%", className: "bg-violet-600" },
+  { label: "Scratch", confidence: "0.65", left: "17%", top: "12%", className: "bg-primary" },
+  { label: "Scratch", confidence: "0.38", left: "60%", top: "19%", className: "bg-primary" },
+  { label: "Dent", confidence: "0.52", left: "14%", top: "34%", className: "bg-success" },
+  { label: "Dent", confidence: "0.92", left: "37%", top: "30%", className: "bg-success" },
+  { label: "Paint Defect", confidence: "0.52", left: "20%", top: "57%", className: "bg-warning" },
+  { label: "Contamination", confidence: "0.74", left: "85%", top: "49%", className: "bg-chart-4" },
+  { label: "Contamination", confidence: "0.32", left: "68%", top: "69%", className: "bg-chart-4" },
 ] as const
 
 const DETECTION_SUMMARY = [
-  { label: "Scratch", count: 2, dotClass: "bg-blue-600" },
-  { label: "Dent", count: 2, dotClass: "bg-emerald-600" },
-  { label: "Paint Defect", count: 1, dotClass: "bg-amber-600" },
-  { label: "Contamination", count: 2, dotClass: "bg-violet-600" },
+  { label: "Scratch", count: 2, dotClass: "bg-primary" },
+  { label: "Dent", count: 2, dotClass: "bg-success" },
+  { label: "Paint Defect", count: 1, dotClass: "bg-warning" },
+  { label: "Contamination", count: 2, dotClass: "bg-chart-4" },
 ] as const
 
 function DetectionResultPanel({ src }: { src: string }) {
@@ -1163,7 +1163,7 @@ function GenericInferenceResult({
       <CardContent className="flex flex-col gap-6 py-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <Badge className="mb-2 gap-1 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400">
+            <Badge className="mb-2 gap-1 border-success/25 bg-success/10 text-success">
               <CircleCheck className="size-3.5" />
               추론 실행 완료
             </Badge>

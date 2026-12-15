@@ -85,7 +85,7 @@ export function AudioField(props: FilePartProps) {
             </p>
           ) : null}
           {tooLong ? (
-            <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="audio-too-long">
+            <p className="text-xs text-warning-strong" data-testid="audio-too-long">
               길이가 모델이 받는 최대 {field.maxSeconds}초를 넘습니다.
             </p>
           ) : null}

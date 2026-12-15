@@ -171,7 +171,7 @@ export function CsvPanel({
             </p>
           ) : null}
           {info.problems.slice(0, 3).map((p, i) => (
-            <p key={i} className="text-xs text-amber-700 dark:text-amber-400">
+            <p key={i} className="text-xs text-warning-strong">
               {p}
             </p>
           ))}
@@ -182,7 +182,7 @@ export function CsvPanel({
         <>
           {blocked ? null : <IssueSummary errors={checked.errors} testId="csv-issues" />}
           {checked.notices.length > 0 ? (
-            <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="csv-notices">
+            <p className="text-xs text-warning-strong" data-testid="csv-notices">
               학습 범위 밖의 값 {checked.notices.length}칸 (추론은 할 수 있습니다)
             </p>
           ) : null}

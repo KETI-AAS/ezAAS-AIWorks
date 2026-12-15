@@ -104,7 +104,7 @@ export function TableResult({
       {missing.length > 0 ? (
         <p
           data-testid="output-mismatch"
-          className="rounded-lg border border-amber-400 bg-amber-100 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
+          className="rounded-lg border border-warning/60 bg-warning/15 px-3 py-2 text-sm text-warning-strong"
         >
           출력 정보에 있는 결과 칸이 답에 없습니다: <span className="font-mono">{missing.join(", ")}</span>
         </p>
@@ -142,7 +142,7 @@ export function TableResult({
             {slice.map((i) => {
               const r = records[i]
               return (
-                <TableRow key={i} className={cn(outSet.has(i) && "bg-amber-50/60 dark:bg-amber-950/20")}>
+                <TableRow key={i} className={cn(outSet.has(i) && "bg-warning/6")}>
                   <TableCell className="sticky left-0 z-10 border-b border-r border-border bg-background px-3 py-2 text-center font-mono text-muted-foreground whitespace-normal">
                     {i + 1}
                   </TableCell>

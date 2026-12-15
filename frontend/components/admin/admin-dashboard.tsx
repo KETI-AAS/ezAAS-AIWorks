@@ -41,6 +41,7 @@ import {
   models,
   type TaskType,
 } from "@/lib/registry-data"
+import { StatusTag } from "@/components/works/primitives"
 import { cn } from "@/lib/utils"
 
 export type AasType = "AI Dataset" | "AI Model" | "AI Asset Pair"
@@ -124,28 +125,9 @@ const typeBadgeVariant: Record<AasType, string> = {
 }
 
 function StatusBadge({ status }: { status: AasStatus }) {
-  if (status === "Approved") {
-    return (
-      <Badge className="gap-1 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-        <span className="size-1.5 rounded-full bg-current" aria-hidden />
-        승인 완료
-      </Badge>
-    )
-  }
-  if (status === "Pending") {
-    return (
-      <Badge className="gap-1 bg-amber-500/12 text-amber-600 dark:text-amber-400">
-        <span className="size-1.5 rounded-full bg-current" aria-hidden />
-        검토 대기
-      </Badge>
-    )
-  }
-  return (
-    <Badge variant="destructive" className="gap-1">
-      <span className="size-1.5 rounded-full bg-current" aria-hidden />
-      검증 실패
-    </Badge>
-  )
+  if (status === "Approved") return <StatusTag tone="success">승인 완료</StatusTag>
+  if (status === "Pending") return <StatusTag tone="warning">검토 대기</StatusTag>
+  return <StatusTag tone="danger">검증 실패</StatusTag>
 }
 
 function SummaryCard({
@@ -169,7 +151,7 @@ function SummaryCard({
           className={cn(
             "flex size-9 items-center justify-center rounded-lg",
             accent === "warning"
-              ? "bg-amber-500/12 text-amber-600 dark:text-amber-400"
+              ? "bg-warning/12 text-warning-strong"
               : accent === "danger"
                 ? "bg-destructive/10 text-destructive"
                 : "bg-primary/10 text-primary",

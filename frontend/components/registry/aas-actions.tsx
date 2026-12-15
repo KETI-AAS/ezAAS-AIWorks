@@ -36,7 +36,7 @@ export function AasActions({
     <>
       <Button
         onClick={() => setOpen(true)}
-        className="border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 hover:border-blue-300"
+        className="border-primary/25 bg-primary/10 text-primary hover:bg-primary/15 hover:border-primary/40"
       >
         <Network data-icon="inline-start" />
         AAS 구조 보기
@@ -47,7 +47,7 @@ export function AasActions({
         href={editHref}
         className={cn(
           buttonVariants({ variant: "outline" }),
-          "border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 hover:border-orange-300"
+          "border-warning/25 bg-warning/10 text-warning-strong hover:bg-warning/15 hover:border-warning/40"
         )}
       >
         <FileEdit data-icon="inline-start" />

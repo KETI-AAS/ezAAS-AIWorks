@@ -25,6 +25,11 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-strong: var(--warning-strong);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -65,6 +70,11 @@
   --accent: oklch(0.96 0.02 254);
   --accent-foreground: oklch(0.45 0.18 258);
   --destructive: oklch(0.577 0.245 27.325);
+  --success: oklch(0.55 0.14 155);
+  --success-foreground: oklch(0.99 0 0);
+  --warning: oklch(0.77 0.16 75);
+  --warning-foreground: oklch(0.38 0.09 60);
+  --warning-strong: oklch(0.52 0.13 62);
   --border: oklch(0.927 0.008 255);
   --input: oklch(0.927 0.008 255);
   --ring: oklch(0.55 0.2 258);
@@ -101,6 +111,11 @@
   --accent: oklch(0.3 0.04 258);
   --accent-foreground: oklch(0.85 0.08 256);
   --destructive: oklch(0.704 0.191 22.216);
+  --success: oklch(0.72 0.15 155);
+  --success-foreground: oklch(0.16 0.02 258);
+  --warning: oklch(0.8 0.15 80);
+  --warning-foreground: oklch(0.2 0.03 60);
+  --warning-strong: oklch(0.83 0.14 80);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 13%);
   --ring: oklch(0.66 0.17 256);
@@ -137,6 +152,11 @@
     --accent: oklch(0.3 0.04 258);
     --accent-foreground: oklch(0.85 0.08 256);
     --destructive: oklch(0.704 0.191 22.216);
+    --success: oklch(0.72 0.15 155);
+    --success-foreground: oklch(0.16 0.02 258);
+    --warning: oklch(0.8 0.15 80);
+    --warning-foreground: oklch(0.2 0.03 60);
+    --warning-strong: oklch(0.83 0.14 80);
     --border: oklch(1 0 0 / 9%);
     --input: oklch(1 0 0 / 13%);
     --ring: oklch(0.66 0.17 256);
@@ -154,6 +174,31 @@
     --sidebar-border: oklch(1 0 0 / 9%);
     --sidebar-ring: oklch(0.66 0.17 256);
   }
+}
+
+/*
+ * 등록 화면(register-parts · validation-groups · registration-result …)이 쓰는 상태 색 이름.
+ * 따로 색을 정하지 않고 위 상태 토큰(success · warning · destructive · primary)에서 만든다 — 다크 모드도 그대로 따라간다.
+ */
+:root {
+  --reg-ok-fg: var(--success);
+  --reg-ok-bg: color-mix(in oklch, var(--success) 10%, transparent);
+  --reg-ok-bd: color-mix(in oklch, var(--success) 35%, transparent);
+  --reg-warn-fg: var(--warning-strong);
+  --reg-warn-bg: color-mix(in oklch, var(--warning) 14%, transparent);
+  --reg-warn-bd: color-mix(in oklch, var(--warning) 45%, transparent);
+  --reg-err-fg: var(--destructive);
+  --reg-err-bg: color-mix(in oklch, var(--destructive) 8%, transparent);
+  --reg-err-bd: color-mix(in oklch, var(--destructive) 35%, transparent);
+  --reg-run-fg: var(--primary);
+  --reg-run-bg: color-mix(in oklch, var(--primary) 8%, transparent);
+  --reg-run-bd: color-mix(in oklch, var(--primary) 35%, transparent);
+  --reg-wait-fg: var(--muted-foreground);
+  --reg-wait-bg: var(--muted);
+  --reg-wait-bd: var(--border);
+  --reg-req-fg: var(--destructive);
+  --reg-req-bd: color-mix(in oklch, var(--destructive) 35%, transparent);
+  --reg-divider: var(--border);
 }
 
 @layer base {

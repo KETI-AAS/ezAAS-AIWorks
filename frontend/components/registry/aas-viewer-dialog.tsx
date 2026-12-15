@@ -107,12 +107,12 @@ export function AasViewerDialog({
               {isLatest ? (
                 <Badge
                   variant="outline"
-                  className="text-emerald-600 dark:text-emerald-400"
+                  className="text-success"
                 >
                   최신 버전
                 </Badge>
               ) : (
-                <Badge variant="secondary" className="text-amber-600 dark:text-amber-400">
+                <Badge variant="secondary" className="text-warning-strong">
                   이전 버전
                 </Badge>
               )}

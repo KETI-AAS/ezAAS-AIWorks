@@ -112,8 +112,8 @@ export function DataPreprocessingStep({
             <Badge
               className={
                 isComplete
-                  ? "gap-1.5 rounded-full border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-700"
-                  : "gap-1.5 rounded-full border-blue-200 bg-blue-50 px-3 py-1 text-blue-700"
+                  ? "gap-1.5 rounded-full border-success/25 bg-success/10 px-3 py-1 text-success"
+                  : "gap-1.5 rounded-full border-primary/25 bg-primary/10 px-3 py-1 text-primary"
               }
             >
               {isComplete ? <CircleCheck className="size-3.5" /> : <LoaderCircle className="size-3.5 animate-spin" />}
@@ -155,7 +155,7 @@ export function DataPreprocessingStep({
                   return (
                     <li key={step} className="flex items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm">
                       {done ? (
-                        <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white">
+                        <span className="flex size-5 items-center justify-center rounded-full bg-success text-success-foreground">
                           <Check className="size-3.5" />
                         </span>
                       ) : active ? (
@@ -185,7 +185,7 @@ export function DataPreprocessingStep({
               value={String(mappingRows.length)}
               suffix="개"
               description="Semantic Mapping 대상 컬럼"
-              iconClassName="bg-blue-50 text-blue-600"
+              iconClassName="bg-primary/10 text-primary"
             />
             <SummaryCard
               icon={<Columns3 className="size-5" />}
@@ -193,7 +193,7 @@ export function DataPreprocessingStep({
               value={String(includedRows.length)}
               suffix="개"
               description="학습 데이터에 포함된 컬럼"
-              iconClassName="bg-emerald-50 text-emerald-600"
+              iconClassName="bg-success/10 text-success"
             />
             <SummaryCard
               icon={<Filter className="size-5" />}
@@ -201,7 +201,7 @@ export function DataPreprocessingStep({
               value={String(excludedRows.length)}
               suffix="개"
               description={excludedRows.map((row) => row.column).join(", ") || "없음"}
-              iconClassName="bg-orange-50 text-orange-600"
+              iconClassName="bg-warning/10 text-warning-strong"
             />
             <SummaryCard
               icon={<Rows3 className="size-5" />}
@@ -209,7 +209,7 @@ export function DataPreprocessingStep({
               value={finalRowCount === null ? "모름" : finalRowCount.toLocaleString("ko-KR")}
               suffix={finalRowCount === null ? `· ${includedRows.length} 컬럼` : `행 × ${includedRows.length} 컬럼`}
               description="전처리가 완료된 최종 학습 데이터"
-              iconClassName="bg-violet-50 text-violet-600"
+              iconClassName="bg-chart-4/10 text-chart-4"
             />
           </section>
 
@@ -258,7 +258,7 @@ export function DataPreprocessingStep({
                 {finalRowCount === null ? "전체 행 수 모름" : `전체 ${finalRowCount.toLocaleString("ko-KR")}행`} 중 {UPLOAD_PREVIEW_ROWS.length}행 표시
               </span>
               <span className="flex items-center gap-1.5">
-                <Check className="size-3.5 text-emerald-500" />
+                <Check className="size-3.5 text-success" />
                 자동 전처리 적용 완료
               </span>
             </div>
@@ -272,7 +272,7 @@ export function DataPreprocessingStep({
               type="button"
               variant="outline"
               onClick={downloadCsv}
-              className="border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              className="border-success/40 bg-success/10 text-success hover:bg-success/15"
             >
               <Download className="size-4" />
               데이터 다운로드

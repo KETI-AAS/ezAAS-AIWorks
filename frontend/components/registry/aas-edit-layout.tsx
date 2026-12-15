@@ -194,11 +194,11 @@ export function AasEditLayout({
                 </SelectContent>
               </Select>
               {baseIsLatest ? (
-                <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400">
+                <Badge variant="outline" className="text-success">
                   Latest
                 </Badge>
               ) : (
-                <Badge variant="secondary" className="text-amber-600 dark:text-amber-400">
+                <Badge variant="secondary" className="text-warning-strong">
                   이전 버전
                 </Badge>
               )}
@@ -213,7 +213,7 @@ export function AasEditLayout({
 
       {/* Not-latest warning */}
       {!baseIsLatest && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
+        <div className="flex items-center gap-2 rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning-strong">
           <GitBranch className="size-4 shrink-0" />
           최신이 아닌 <span className="font-mono">{baseVersion}</span> 버전을 기준으로 편집 중입니다. 저장하면 최신 버전({nextLabel})으로 새로 생성됩니다.
         </div>
@@ -239,7 +239,7 @@ export function AasEditLayout({
           <div className="mb-4 flex items-center justify-between gap-2">
             <span className="text-sm font-medium text-muted-foreground">속성 편집</span>
             {dirty && (
-              <Badge variant="secondary" className="text-amber-600 dark:text-amber-400">
+              <Badge variant="secondary" className="text-warning-strong">
                 수정됨
               </Badge>
             )}

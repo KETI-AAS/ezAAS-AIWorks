@@ -13,11 +13,11 @@ import { registerView } from "@/lib/training/register-view"
 import { downloadView, reportRows, valueText, verdictView, type VerdictKind } from "@/lib/training/report-view"
 
 const KIND_CLASS: Record<VerdictKind, string> = {
-  passed: "border-emerald-600 bg-emerald-100 text-emerald-900",
-  below_threshold: "border-red-600 bg-red-100 text-red-900",
-  not_set: "border-slate-400 bg-slate-100 text-slate-800",
+  passed: "border-success bg-success/15 text-success",
+  below_threshold: "border-destructive bg-destructive/15 text-destructive",
+  not_set: "border-border bg-muted text-foreground",
   no_result: "border-dashed border-border bg-transparent text-muted-foreground",
-  unknown: "border-amber-600 bg-amber-100 text-amber-900",
+  unknown: "border-warning bg-warning/15 text-warning-strong",
 }
 
 function Verdict({ report }: { report: TrainRunReport }) {

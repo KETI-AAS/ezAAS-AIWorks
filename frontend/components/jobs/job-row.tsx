@@ -48,7 +48,7 @@ function JobStatusIcon({ status, tone }: { status: BackgroundJob["status"]; tone
     return <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
   }
   if (status === "completed") {
-    return <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+    return <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
   }
   if (status === "needs_review") {
     return <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[color:var(--reg-warn-fg)]" data-testid="job-needs-review-icon" />

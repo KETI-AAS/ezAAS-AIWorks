@@ -66,7 +66,7 @@ export function Messages({ errors, notices }: { errors: CellIssue[]; notices: Ce
           data-testid="range-notice"
           title={n.message}
           aria-label={n.message}
-          className="mt-0.5 truncate text-[11px] text-amber-700 dark:text-amber-400"
+          className="mt-0.5 truncate text-[11px] text-warning-strong"
         >
           범위 밖
         </p>

@@ -55,7 +55,7 @@ function StatusIcon({
   const toneClass = {
     primary: "text-primary",
     success: "text-primary",
-    warning: "text-amber-600 dark:text-amber-500",
+    warning: "text-warning-strong",
     muted: "text-muted-foreground",
   }[tone]
 

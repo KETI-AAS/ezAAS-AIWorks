@@ -53,16 +53,16 @@ export function BoxesResult({ value, inputFile }: ResultPartProps) {
                     width={Math.abs(b.x2 - b.x1)}
                     height={Math.abs(b.y2 - b.y1)}
                     fill="none"
-                    stroke="#ef4444"
+                    stroke="var(--destructive)"
                     strokeWidth={stroke}
                   />
                   <text
                     x={Math.min(b.x1, b.x2)}
                     y={Math.max(stroke * 5, Math.min(b.y1, b.y2) - stroke)}
-                    fill="#ef4444"
+                    fill="var(--destructive)"
                     fontSize={stroke * 5}
                     fontWeight={700}
-                    stroke="#fff"
+                    stroke="white"
                     strokeWidth={stroke / 2}
                     paintOrder="stroke"
                   >

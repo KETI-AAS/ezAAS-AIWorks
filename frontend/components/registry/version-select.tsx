@@ -71,8 +71,8 @@ export function VersionSelect({
 
 export function PreviousVersionNotice({ entry }: { entry: VersionEntry }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">
-      <History className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+    <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-muted-foreground">
+      <History className="mt-0.5 size-3.5 shrink-0 text-warning-strong" />
       <p className="text-pretty">
         <span className="font-medium text-foreground">이전 버전</span>
         {` (${entry.date})을 보고 있습니다 · ${entry.changes}`}

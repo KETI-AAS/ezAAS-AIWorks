@@ -1,18 +1,14 @@
-// 등록 화면(0121 시안)의 겉모습 부품. 상태 · 로직은 모르고, 색은 colors.css 의 --reg-* 토큰만 쓴다.
+// 등록 화면(0121 시안)의 겉모습 부품. 상태 · 로직은 모르고, 색은 globals.css 의 상태 토큰(--reg-* 는 그 별칭)만 쓴다.
 import { Check, CircleAlert, Info, Loader2, X } from "lucide-react"
 import type { HTMLAttributes, ReactNode } from "react"
 
+import { toneClass, type Tone as StatusTone } from "@/components/works/primitives"
 import { cn } from "@/lib/utils"
 
 export type Tone = "wait" | "run" | "ok" | "err" | "warn"
 
-const PILL_TONE: Record<Tone, string> = {
-  wait: "border-[color:var(--reg-wait-bd)] bg-[color:var(--reg-wait-bg)] text-[color:var(--reg-wait-fg)]",
-  run: "border-[color:var(--reg-run-bd)] bg-[color:var(--reg-run-bg)] text-[color:var(--reg-run-fg)]",
-  ok: "border-[color:var(--reg-ok-bd)] bg-[color:var(--reg-ok-bg)] text-[color:var(--reg-ok-fg)]",
-  err: "border-[color:var(--reg-err-bd)] bg-[color:var(--reg-err-bg)] text-[color:var(--reg-err-fg)]",
-  warn: "border-[color:var(--reg-warn-bd)] bg-[color:var(--reg-warn-bg)] text-[color:var(--reg-warn-fg)]",
-}
+// 다른 화면의 상태 표(StatusTag)와 같은 색을 쓴다: 기다림=중립 · 진행=진행 · 완료=완료 · 실패=실패 · 주의=주의.
+const STATUS_TONE: Record<Tone, StatusTone> = { wait: "neutral", run: "progress", ok: "success", err: "danger", warn: "warning" }
 
 /** 상태 배지. 색만이 아니라 아이콘 · 글자로도 구별된다(빈 칸 = 아이콘 없음). */
 export function StatePill({ tone, spin, className, children }: { tone: Tone; spin?: boolean; className?: string; children: ReactNode }) {
@@ -20,8 +16,8 @@ export function StatePill({ tone, spin, className, children }: { tone: Tone; spi
     <span
       data-tone={tone}
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border-[1.5px] px-2.5 py-0.5 text-[13px] font-semibold",
-        PILL_TONE[tone],
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-semibold",
+        toneClass[STATUS_TONE[tone]],
         className,
       )}
     >
@@ -52,39 +48,6 @@ export function RequiredTag({ optional }: { optional?: boolean }) {
         {word}
       </span>
     </>
-  )
-}
-
-export type StepState = "todo" | "cur" | "done"
-
-/** 맨 위 1 → 2 → 3 단계 줄. 지금 단계 파랑 · 끝난 단계 초록 체크. */
-export function StepBar({ steps }: { steps: { label: string; state: StepState }[] }) {
-  return (
-    <ol className="my-5 flex list-none p-0" aria-label="등록 단계" data-testid="reg-steps">
-      {steps.map((s, i) => (
-        <li
-          key={s.label}
-          aria-current={s.state === "cur" ? "step" : undefined}
-          className={cn(
-            "relative flex flex-1 items-center gap-2.5 text-[14.5px] font-semibold",
-            s.state === "todo" ? "text-muted-foreground" : "text-foreground",
-            i < steps.length - 1 && "after:mx-3.5 after:h-0.5 after:flex-1 after:bg-border after:opacity-55 after:content-['']",
-          )}
-        >
-          <span
-            className={cn(
-              "flex size-[30px] flex-none items-center justify-center rounded-full border-2 text-sm",
-              s.state === "todo" && "border-border bg-card text-muted-foreground",
-              s.state === "cur" && "border-primary bg-primary text-primary-foreground",
-              s.state === "done" && "border-[color:var(--reg-ok-bd)] bg-[color:var(--reg-ok-bd)] text-white",
-            )}
-          >
-            {s.state === "done" ? <Check className="size-4 stroke-[3]" aria-hidden /> : i + 1}
-          </span>
-          {s.label}
-        </li>
-      ))}
-    </ol>
   )
 }
 

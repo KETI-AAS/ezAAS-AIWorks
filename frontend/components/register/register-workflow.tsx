@@ -55,6 +55,7 @@ import { bundleFromDataset } from "@/lib/register/v1-bundle"
 import { readDatasetHead, type DatasetHead } from "@/lib/register/bundle/auto-input"
 import { aasInputNames, columnChoices, defaultPick, pickNotes } from "@/lib/register/bundle/input-columns"
 import { DisabledReason } from "@/components/disabled-reason"
+import { Stepper } from "@/components/stepper"
 import { InputColumnPicker } from "@/components/register/input-column-picker"
 import { getHubEnvironment, listHubInstances, type HubItem } from "@/lib/register/hub-client"
 import { sampleInstances, type SampleInstance } from "@/lib/aas/sample-instances"
@@ -1211,52 +1212,22 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
   return (
     <div className="flex flex-col gap-10">
       {/* Step indicator */}
-      <div className="sticky top-16 z-10 -mx-4 border-b border-border bg-background/80 px-4 py-4 backdrop-blur-md md:-mx-8 md:px-8">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
-          {steps.map((s, i) => {
-            const active = activeStep === s.id
-            const done = activeStep > s.id
+      <div className="sticky top-16 z-10 -mx-4 border-b border-border bg-background/80 px-4 py-3 backdrop-blur-md md:-mx-8 md:px-8">
+        <Stepper
+          ariaLabel="등록 단계"
+          className="mx-auto max-w-4xl"
+          onStepClick={goTo}
+          steps={steps.map((s) => {
             const locked = (s.id === 2 && !isParsed) || (s.id === 3 && (!datasetFormComplete || !modelFormComplete))
-            const Icon = s.icon
-            return (
-              <div key={s.id} className="flex min-w-0 flex-1 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => goTo(s.id)}
-                  disabled={locked}
-                  className="flex min-w-0 items-center gap-2.5 text-left disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  <span
-                    className={cn(
-                      "flex size-9 shrink-0 items-center justify-center rounded-full border text-sm font-semibold transition-colors",
-                      active && "border-primary bg-primary text-primary-foreground",
-                      done && "border-chart-2 bg-chart-2 text-primary-foreground",
-                      !active && !done && "border-border bg-card text-muted-foreground",
-                    )}
-                  >
-                    {done ? <Check className="size-4" /> : <Icon className="size-4" />}
-                  </span>
-                  <span className="flex min-w-0 flex-col leading-tight">
-                    <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                      Step {s.id}
-                    </span>
-                    <span
-                      className={cn(
-                        "truncate whitespace-nowrap text-sm font-medium",
-                        active ? "text-foreground" : "text-muted-foreground",
-                      )}
-                    >
-                      {s.label}
-                    </span>
-                  </span>
-                </button>
-                {i < steps.length - 1 && (
-                  <span className="mx-1 hidden h-px flex-1 bg-border sm:block" />
-                )}
-              </div>
-            )
+            return {
+              label: s.label,
+              icon: s.icon,
+              state: activeStep === s.id ? "current" : activeStep > s.id ? "done" : "todo",
+              disabled: locked,
+              disabledReason: s.id === 2 ? "먼저 1단계에서 AAS 를 가져와 주세요." : "2단계의 필수 칸(*)을 모두 채워 주세요.",
+            }
           })}
-        </div>
+        />
       </div>
 
       {/* Step 1 – AAS import (file upload is temporarily hidden) */}

@@ -28,22 +28,22 @@ const MAPPING_COLUMNS = Array.from(
 )
 
 function confidenceColor(value: number): string {
-  if (value >= 0.8) return "bg-emerald-500"
-  if (value >= 0.5) return "bg-amber-500"
-  return "bg-red-500"
+  if (value >= 0.8) return "bg-success"
+  if (value >= 0.5) return "bg-warning"
+  return "bg-destructive"
 }
 
 function StatusBadge({ status }: { status: TrainingMappingStatus }) {
   if (status === "auto") {
     return (
-      <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400">
+      <Badge className="border-success/25 bg-success/10 text-success">
         자동 매핑
       </Badge>
     )
   }
   if (status === "review") {
     return (
-      <Badge className="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-500">
+      <Badge className="border-warning/25 bg-warning/10 text-warning-strong">
         검토 필요
       </Badge>
     )
@@ -93,10 +93,10 @@ export function SemanticMappingStep({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400">
+            <Badge className="border-success/25 bg-success/10 text-success">
               자동 매핑 {autoCount}
             </Badge>
-            <Badge className="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-500">
+            <Badge className="border-warning/25 bg-warning/10 text-warning-strong">
               검토 필요 {reviewCount}
             </Badge>
             <Badge variant="secondary">제외 {excludedCount}</Badge>
@@ -203,15 +203,15 @@ export function SemanticMappingStep({
               <p className="mb-2 text-xs font-medium">신뢰도 기준</p>
               <ul className="flex flex-col gap-1.5 text-xs">
                 <li className="flex items-center gap-2">
-                  <span className="size-2 rounded-full bg-emerald-500" />
+                  <span className="size-2 rounded-full bg-success" />
                   <span className="text-muted-foreground">0.80–1.00 매우 높음, 자동 매핑 권장</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="size-2 rounded-full bg-amber-500" />
+                  <span className="size-2 rounded-full bg-warning" />
                   <span className="text-muted-foreground">0.50–0.79 보통, 검토 권장</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="size-2 rounded-full bg-red-500" />
+                  <span className="size-2 rounded-full bg-destructive" />
                   <span className="text-muted-foreground">0.00–0.49 낮음, 검토 필요</span>
                 </li>
               </ul>

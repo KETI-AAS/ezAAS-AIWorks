@@ -165,7 +165,7 @@ export function TrainingRunStep({
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <Zap className="size-4 text-emerald-500" />
+                          <Zap className="size-4 text-success" />
                           <p className="font-semibold">빠른 학습</p>
                         </div>
 
@@ -209,7 +209,7 @@ export function TrainingRunStep({
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <Target className="size-4 text-violet-500" />
+                          <Target className="size-4 text-chart-4" />
                           <p className="font-semibold">정밀 학습</p>
                         </div>
 
@@ -365,7 +365,7 @@ export function TrainingRunStep({
                           className={cn(
                             "flex size-10 items-center justify-center rounded-full",
                             status === "complete"
-                              ? "bg-emerald-50 text-emerald-600"
+                              ? "bg-success/10 text-success"
                               : "bg-primary/10 text-primary",
                           )}
                         >
@@ -424,7 +424,7 @@ export function TrainingRunStep({
                               className="flex items-start gap-2.5 text-sm"
                             >
                               {done ? (
-                                <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+                                <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />
                               ) : active ? (
                                 <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
                               ) : (

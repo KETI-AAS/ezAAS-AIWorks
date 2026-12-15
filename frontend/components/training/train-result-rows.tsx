@@ -25,7 +25,7 @@ function RowsTable({ g }: { g: RowsGroupView }) {
                 <code className="break-all text-xs">{r.path}</code>
               </TableCell>
               <TableCell
-                className={`whitespace-pre-wrap break-all py-1 ${r.missing ? "font-medium text-amber-700" : r.empty ? "text-muted-foreground/60" : ""}`}
+                className={`whitespace-pre-wrap break-all py-1 ${r.missing ? "font-medium text-warning-strong" : r.empty ? "text-muted-foreground/60" : ""}`}
                 data-testid={`report-value-${key}`}
               >
                 {r.text}
