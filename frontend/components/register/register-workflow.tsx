@@ -56,6 +56,7 @@ import { readDatasetHead, type DatasetHead } from "@/lib/register/bundle/auto-in
 import { aasInputNames, columnChoices, defaultPick, pickNotes } from "@/lib/register/bundle/input-columns"
 import { DisabledReason } from "@/components/disabled-reason"
 import { Stepper } from "@/components/stepper"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { InputColumnPicker } from "@/components/register/input-column-picker"
 import { getHubEnvironment, listHubInstances, type HubItem } from "@/lib/register/hub-client"
 import { sampleInstances, type SampleInstance } from "@/lib/aas/sample-instances"
@@ -592,7 +593,7 @@ function UploadZone({
             통합 AAS 파일을 끌어다 놓거나 클릭하여 업로드
           </span>
           <span className="text-xs text-muted-foreground">
-            AI Dataset · AI ModelNameplate Submodel 포함 · JSON 형식
+            데이터셋 정보(AI Dataset) · 모델 명판(AI ModelNameplate)이 든 AAS JSON
           </span>
         </span>
       </button>
@@ -623,7 +624,7 @@ function ImportPanel({ onImport }: { onImport: (instance: SampleInstance) => voi
               </span>
               {!canImport && (
                 <span className="text-xs text-destructive">
-                  AI Dataset과 AI ModelNameplate가 모두 필요합니다.
+                  데이터셋 정보와 모델 명판이 모두 있어야 가져올 수 있습니다.
                 </span>
               )}
             </div>
@@ -631,7 +632,7 @@ function ImportPanel({ onImport }: { onImport: (instance: SampleInstance) => voi
               variant="outline"
               size="sm"
               disabled={!canImport}
-              title={canImport ? undefined : "AI Dataset과 AI ModelNameplate가 모두 필요합니다."}
+              title={canImport ? undefined : "데이터셋 정보와 모델 명판이 모두 있어야 가져올 수 있습니다."}
               onClick={() => onImport(inst)}
             >
               가져오기
@@ -1240,9 +1241,8 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
               </span>
               <div className="flex min-w-0 flex-col">
                 <h2 className="text-lg font-semibold">ezAAS 허브에서 모델 가져오기</h2>
-                <p className="text-sm text-muted-foreground xl:whitespace-nowrap">
-                  통합 AAS에서 AI Dataset과 AI ModelNameplate를 분류하고 메타데이터를 자동
-                  추출합니다.
+                <p className="text-sm text-muted-foreground">
+                  허브의 AAS 에서 데이터셋 정보와 모델 명판을 찾아 등록에 필요한 정보를 자동으로 채웁니다.
                 </p>
               </div>
             </div>
@@ -1320,9 +1320,9 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                       <Database className="size-4" />
                     </span>
                     <div className="flex flex-col">
-                      <span className="text-sm font-medium">AI Dataset</span>
+                      <span className="text-sm font-medium">데이터셋 정보</span>
                       <span className="text-xs text-muted-foreground">
-                        {hasDataset ? "Submodel 자동 감지됨" : "감지되지 않음"}
+                        {hasDataset ? "AI Dataset 자동으로 찾음" : "찾지 못함"}
                       </span>
                     </div>
                   </div>
@@ -1341,9 +1341,9 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                       <Cpu className="size-4" />
                     </span>
                     <div className="flex flex-col">
-                      <span className="text-sm font-medium">AI ModelNameplate</span>
+                      <span className="text-sm font-medium">모델 명판</span>
                       <span className="text-xs text-muted-foreground">
-                        {hasModel ? "Submodel 자동 감지됨" : "감지되지 않음"}
+                        {hasModel ? "AI ModelNameplate 자동으로 찾음" : "찾지 못함"}
                       </span>
                     </div>
                   </div>
@@ -1402,72 +1402,34 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                     <AlertCircle />
                     <AlertTitle>분류된 자산이 없습니다</AlertTitle>
                     <AlertDescription>
-                      불러온 AAS에서 AI Dataset 또는 AI ModelNameplate Submodel을 찾지 못했습니다.
+                      불러온 AAS 에서 데이터셋 정보(AI Dataset)나 모델 명판(AI ModelNameplate)을 찾지 못했습니다.
                     </AlertDescription>
                   </Alert>
                 )}
 
                 {hasDataset && hasModel && (
-                  <div className="rounded-2xl border border-border bg-muted/20 p-3 md:p-4">
-                    <div className="mb-3 flex items-center justify-between gap-3 px-1">
-                      <div>
-                        <p className="text-sm font-semibold">STEP 2 입력 순서</p>
-                        <p className="text-xs text-muted-foreground">자산 카드를 눌러 작성 화면을 전환할 수 있습니다.</p>
-                      </div>
-                      <Badge variant="outline" className="shrink-0">Dataset → Model</Badge>
-                    </div>
-                    <div className="grid items-center gap-3 md:grid-cols-[minmax(0,1fr)_140px_minmax(0,1fr)]">
-                      <button
-                        type="button"
-                        onClick={() => setStep2Asset("dataset")}
-                        aria-pressed={step2Asset === "dataset"}
-                        className={cn(
-                          "flex min-w-0 items-center gap-3 rounded-xl border px-4 py-3 text-left transition-all",
-                          step2Asset === "dataset"
-                            ? "border-chart-3/60 bg-chart-3/10 ring-2 ring-chart-3/15"
-                            : "border-border bg-card hover:border-chart-3/40 hover:bg-chart-3/5",
-                        )}
-                      >
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-chart-3/15 text-chart-3"><Database className="size-5" /></span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold">Dataset 정보</span>
-                          <span className={cn("block text-xs", datasetFormComplete ? "text-chart-3" : "text-muted-foreground")}>{datasetFormComplete ? "필수 정보 입력 완료" : "먼저 입력해 주세요"}</span>
+                  <Tabs value={step2Asset} onValueChange={(v) => v && setStep2Asset(v as "dataset" | "model")}>
+                    <TabsList className="h-auto w-full p-1" aria-label="2단계 작성 순서: 데이터셋 정보를 먼저 채운 뒤 모델 정보">
+                      <TabsTrigger value="dataset" className="h-auto justify-start gap-3 px-3 py-2.5 text-left">
+                        <Database className="size-4 text-chart-3" />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="text-sm font-semibold">① 데이터셋 정보</span>
+                          <span className="text-xs font-normal text-muted-foreground">{datasetFormComplete ? "필수 칸 작성 완료" : "먼저 작성해 주세요"}</span>
                         </span>
-                        {datasetFormComplete && <CheckCircle2 className="size-4 shrink-0 text-chart-3" />}
-                      </button>
-
-                      <div className="flex items-center text-primary" aria-label="Dataset이 Model 학습에 사용됨">
-                        <span className="h-px min-w-3 flex-1 bg-primary/30" />
-                        <span className="mx-2 inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/5 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap">
-                          <Link2 className="size-3.5" />
-                          학습에 사용됨
+                        {datasetFormComplete && <CheckCircle2 className="size-4 text-success" />}
+                      </TabsTrigger>
+                      <TabsTrigger value="model" disabled={!datasetFormComplete} className="h-auto justify-start gap-3 px-3 py-2.5 text-left">
+                        <Cpu className="size-4 text-primary" />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="text-sm font-semibold">② 모델 정보</span>
+                          <span className="text-xs font-normal text-muted-foreground">
+                            {modelFormComplete ? "필수 칸 작성 완료" : datasetFormComplete ? "작성할 수 있습니다" : "데이터셋 정보를 마친 뒤 작성"}
+                          </span>
                         </span>
-                        <span className="relative h-px min-w-3 flex-1 bg-primary/30">
-                          <span className="absolute -right-px -top-[3px] size-1.5 rotate-45 border-r border-t border-primary/50" />
-                        </span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setStep2Asset("model")}
-                        disabled={!datasetFormComplete}
-                        aria-pressed={step2Asset === "model"}
-                        className={cn(
-                          "flex min-w-0 items-center gap-3 rounded-xl border px-4 py-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-50",
-                          step2Asset === "model"
-                            ? "border-primary/60 bg-primary/10 ring-2 ring-primary/15"
-                            : "border-border bg-card hover:border-primary/40 hover:bg-primary/5",
-                        )}
-                      >
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary"><Cpu className="size-5" /></span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold">Model 정보</span>
-                          <span className={cn("block text-xs", modelFormComplete ? "text-primary" : "text-muted-foreground")}>{modelFormComplete ? "필수 정보 입력 완료" : datasetFormComplete ? "입력할 수 있어요" : "Dataset 완료 후 입력"}</span>
-                        </span>
-                        {modelFormComplete && <CheckCircle2 className="size-4 shrink-0 text-primary" />}
-                      </button>
-                    </div>
-                  </div>
+                        {modelFormComplete && <CheckCircle2 className="size-4 text-success" />}
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
                 )}
 
                 {step2Asset === "dataset" && hasDataset && (
@@ -1484,7 +1446,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                       <GroupTitle title="직접 작성하는 정보" />
                       <div className="flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-2.5 text-sm text-primary">
                         <Sparkles className="mt-0.5 size-4 shrink-0" />
-                        <p><span className="font-semibold">아래는 직접 입력하는 항목입니다.</span> 빨간 별표가 있는 필드를 모두 작성해야 Model 정보로 이동할 수 있습니다.</p>
+                        <p><span className="font-semibold">아래는 직접 입력하는 항목입니다.</span> 빨간 별표가 있는 칸을 모두 채워야 모델 정보로 넘어갈 수 있습니다.</p>
                       </div>
                       <Field label="제목" required>
                         <Input
@@ -1497,7 +1459,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                       <div className="grid gap-5 md:grid-cols-2">
                         <Field label="데이터 카테고리" auto>
                           <LockedBox value={dataCategory} />
-                          <p className="text-xs text-muted-foreground">AAS Metadata.Filetype: {datasetFileType || "—"}</p>
+                          <p className="text-xs text-muted-foreground">AAS에 적힌 파일 형식: {datasetFileType || "—"}</p>
                         </Field>
                         <Field label="세부 유형" required>
                           <Select value={datasetInput.detailType} onValueChange={(value) => setDatasetInput({ ...datasetInput, detailType: value as string })}>
@@ -1550,7 +1512,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                       <Button variant="outline" onClick={() => goTo(1)}><ArrowLeft data-icon="inline-start" />이전 단계</Button>
                       <DisabledReason reason={datasetFormComplete ? null : "데이터셋 정보의 필수 칸(*)을 모두 채워 주세요."}>
                         <Button onClick={() => { setStep2Asset("model"); window.scrollTo({ top: 0, behavior: "smooth" }) }} disabled={!datasetFormComplete}>
-                          다음: Model 정보<ArrowRight data-icon="inline-end" />
+                          다음: 모델 정보<ArrowRight data-icon="inline-end" />
                         </Button>
                       </DisabledReason>
                     </div>
@@ -1660,7 +1622,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                     </section>
 
                     <div className="flex items-center justify-between border-t border-border pt-6">
-                      <Button variant="outline" onClick={() => { setStep2Asset("dataset"); window.scrollTo({ top: 0, behavior: "smooth" }) }}><ArrowLeft data-icon="inline-start" />Dataset 정보</Button>
+                      <Button variant="outline" onClick={() => { setStep2Asset("dataset"); window.scrollTo({ top: 0, behavior: "smooth" }) }}><ArrowLeft data-icon="inline-start" />이전: 데이터셋 정보</Button>
                       <DisabledReason
                         reason={!datasetFormComplete ? "데이터셋 정보의 필수 칸(*)을 모두 채워 주세요." : !modelFormComplete ? "모델 정보의 필수 칸(*)을 모두 채워 주세요." : null}
                       >
@@ -1703,8 +1665,8 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                     <span className="flex size-8 items-center justify-center rounded-lg bg-chart-3/15 text-chart-3">
                       <Database className="size-4" />
                     </span>
-                    <span className="text-xs font-medium uppercase tracking-wide text-chart-3">
-                      AI Dataset
+                    <span className="text-xs font-medium text-chart-3">
+                      데이터셋 정보
                     </span>
                   </div>
                   <div className="flex flex-col divide-y divide-border/60">
@@ -1743,8 +1705,8 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                     <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
                       <Cpu className="size-4" />
                     </span>
-                    <span className="text-xs font-medium uppercase tracking-wide text-primary">
-                      AI ModelNameplate
+                    <span className="text-xs font-medium text-primary">
+                      모델 명판
                     </span>
                   </div>
                   <div className="flex flex-col divide-y divide-border/60">
@@ -1787,12 +1749,12 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
             <div className="flex items-center justify-between gap-3 pt-2">
               <Button variant="outline" onClick={() => goTo(2)}>
                 <ArrowLeft data-icon="inline-start" />
-                이전
+                이전 단계
               </Button>
               <DisabledReason reason={!submitting && LIVE && !liveGate.ok ? liveGate.reason : null}>
                 <Button size="lg" onClick={completeRegistration} disabled={submitting || (LIVE && !liveGate.ok)}>
                   {submitting ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <CheckCircle2 data-icon="inline-start" />}
-                  {submitting ? (LIVE ? "등록 중" : "모델 자산 확인 중") : "등록 완료"}
+                  {submitting ? (LIVE ? "등록 중" : "모델 자산 확인 중") : "등록하기"}
                 </Button>
               </DisabledReason>
             </div>

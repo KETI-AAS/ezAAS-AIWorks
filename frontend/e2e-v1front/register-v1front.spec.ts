@@ -102,7 +102,7 @@ async function fillThroughScreen(page: Page, opts: { title: string; asPackage: b
   await pickTaskIfEmpty(page)
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("0267 시험 — 합성 시험 자료")
   await keyword(page, "시험")
-  await page.getByRole("button", { name: /다음: Model 정보/ }).click()
+  await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
 
   // 2단계 — Model 정보
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(opts.title)
@@ -119,7 +119,7 @@ async function registerThroughScreen(page: Page, opts: { title: string; asPackag
   await fillThroughScreen(page, opts)
   // 3단계 — 검토 · 등록
   const respP = page.waitForResponse((r) => r.url().includes("/api/model-registrations") && r.request().method() === "POST", { timeout: 120_000 })
-  await page.getByRole("button", { name: "등록 완료" }).click()
+  await page.getByRole("button", { name: "등록하기" }).click()
   const resp = await respP
   const body = await resp.json().catch(() => null)
   return { status: resp.status(), body }
@@ -155,7 +155,7 @@ test("① 모델 파일 하나만(데이터셋 CSV 없이) — 「등록 완료�
   })
   const title = `v1 시험 파일 하나 ${RUN}`
   await fillThroughScreen(page, { title, asPackage: false, file: MODEL_FILE })
-  const button = page.getByRole("button", { name: "등록 완료" })
+  const button = page.getByRole("button", { name: "등록하기" })
   await expect(button).toBeDisabled({ timeout: 30_000 })
   await expect(page.getByRole("alert").filter({ hasText: NEEDS_CSV })).toBeVisible()
   await button.click({ force: true }).catch(() => undefined) // 잠긴 단추를 눌러도 요청이 나가지 않는지

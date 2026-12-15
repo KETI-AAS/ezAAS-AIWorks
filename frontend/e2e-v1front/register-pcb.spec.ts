@@ -95,7 +95,7 @@ async function walkToReview(page: Page, title: string) {
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("0267 시험 — PCB 학습 데이터셋")
   await keyword(page, "시험")
   await page.locator('input[type="file"]').setInputFiles(DATASET)
-  await page.getByRole("button", { name: /다음: Model 정보/ }).click()
+  await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
 
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(title)
   // Task 는 고르지 않는다 — AAS 문제 종류(PCB: 회귀)로 미리 채워져 있어야 한다(feat/v1front-pcb 8ab8055)
@@ -104,7 +104,7 @@ async function walkToReview(page: Page, title: string) {
   await keyword(page, "시험")
   await page.locator('input[type="file"]').setInputFiles(MODEL)
   await page.getByRole("button", { name: /작성 내용 검토/ }).click()
-  await expect(page.getByRole("button", { name: "등록 완료" })).toBeEnabled({ timeout: 30_000 })
+  await expect(page.getByRole("button", { name: "등록하기" })).toBeEnabled({ timeout: 30_000 })
 }
 
 async function waitPrep(jobId: number, minutes = 15) {
@@ -203,7 +203,7 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
       await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "dry_run", message: "가로챈 시험(보내지 않음)" } }) })
     })
     await walkToReview(page, title)
-    await page.getByRole("button", { name: "등록 완료" }).click()
+    await page.getByRole("button", { name: "등록하기" }).click()
     await expect.poll(() => !!captured.register, { timeout: 60_000 }).toBe(true)
     const h = captured.register!.headers
     const summary = {
@@ -226,7 +226,7 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
   await walkToReview(page, title)
   const uploadP = page.waitForResponse((r) => r.url().includes("/api/dataset-uploads") && r.request().method() === "POST", { timeout: 120_000 })
   const regP = page.waitForResponse((r) => r.url().includes("/api/model-registrations") && r.request().method() === "POST", { timeout: 180_000 })
-  await page.getByRole("button", { name: "등록 완료" }).click()
+  await page.getByRole("button", { name: "등록하기" }).click()
   const up = await uploadP
   const reg = await regP
   const regBody = await reg.json().catch(() => null)
