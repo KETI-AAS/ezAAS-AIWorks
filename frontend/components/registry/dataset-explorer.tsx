@@ -56,7 +56,7 @@ export function DatasetExplorer({
 
   return (
     <RegistryExplorer<Dataset>
-      title="AI Dataset"
+      title="AI 데이터셋"
       description="AI 모델 학습에 사용된 데이터셋입니다. 적용 작업, 데이터 유형, 활용 분야 등 여러 조건을 조합해 원하는 데이터셋을 탐색하세요."
       searchPlaceholder="데이터셋 이름, 태그, 활용 분야로 검색하세요"
       items={datasets}
@@ -71,7 +71,7 @@ export function DatasetExplorer({
       renderCard={renderCard}
       notice={
         catalogError ? (
-          <Alert variant="destructive" className="mb-6">
+          <Alert variant="destructive">
             <AlertCircle />
             <AlertTitle>등록된 데이터셋 목록을 불러오지 못했습니다</AlertTitle>
             <AlertDescription>{catalogError}</AlertDescription>

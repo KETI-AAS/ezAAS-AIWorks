@@ -9,6 +9,8 @@ import { BackgroundJobProvider } from '@/components/jobs/background-job-provider
 import { RefreshLoadingOverlay } from '@/components/refresh-loading-overlay'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { APP_NAME, APP_TAGLINE } from '@/lib/brand'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const geistMono = Geist_Mono({
@@ -17,9 +19,9 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'AI Model Registry — 제조 현장을 위한 AI 모델 탐색 플랫폼',
+  title: { default: `${APP_NAME} — ${APP_TAGLINE}`, template: `%s · ${APP_NAME}` },
   description:
-    '제조 현장 엔지니어가 AI 모델을 쉽게 탐색하고 활용할 수 있는 AI Model Registry. 모델의 목적, 학습 데이터, 결과, 활용처를 직관적으로 이해하세요.',
+    `제조 현장 엔지니어가 AI 모델 · 데이터셋을 찾고, 등록하고, 학습 · 추론에 쓰는 ${APP_NAME}. 모델의 목적, 학습 데이터, 결과, 활용처를 한눈에 봅니다.`,
   generator: 'v0.app',
 }
 
@@ -70,7 +72,9 @@ export default function RootLayout({
         >
           <AuthProvider>
             <BackgroundJobProvider>
-              <AppShell>{children}</AppShell>
+              <TooltipProvider>
+                <AppShell>{children}</AppShell>
+              </TooltipProvider>
             </BackgroundJobProvider>
           </AuthProvider>
           <Toaster />

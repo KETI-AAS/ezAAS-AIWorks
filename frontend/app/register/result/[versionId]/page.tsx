@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
+import { PageContainer, PageHeader } from "@/components/layout/page"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { RegistrationResultPage } from "@/components/register/registration-result-page"
 import { LaterVersionResult } from "@/components/register/later-version-result"
 import { registeredVersionOfLater } from "@/lib/registry/later-version"
@@ -10,7 +12,7 @@ import { getRegistration } from "@/lib/registry/registrations"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "등록 결과 — AAS AIWorks",
+  title: "등록 결과",
   description: "등록한 모델 버전의 결과와 추론 준비 검사 상태를 다시 봅니다.",
 }
 
@@ -21,24 +23,27 @@ export default async function RegistrationResultRoute({ params }: { params: Prom
   if (r.kind === "not_found") notFound()
 
   return (
-    <div className="flex flex-col">
-      <section className="border-b border-border bg-muted/30 px-4 py-8 md:px-8 md:py-10">
-        <div className="mx-auto flex max-w-5xl flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">등록 결과 · 버전 {versionId}</h1>
-          <p className="text-sm leading-relaxed text-muted-foreground md:text-base">등록한 모델 버전과 추론 준비 검사 상태입니다.</p>
-        </div>
-      </section>
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8 md:py-10">
+    <>
+      <PageHeader
+        width="medium"
+        breadcrumb={[{ label: "AI 자산 등록", href: "/register" }, { label: `등록 결과 · 버전 ${versionId}` }]}
+        title={`등록 결과 · 버전 ${versionId}`}
+        description="등록한 모델 버전과 추론 준비 검사 상태입니다."
+      />
+      <PageContainer width="medium">
         {r.kind === "ok" && registeredVersionOfLater(r.item) !== null ? (
           <LaterVersionResult registeredVersionId={registeredVersionOfLater(r.item) as number} />
         ) : r.kind === "ok" ? (
           <RegistrationResultPage row={r.item} />
         ) : (
-          <p className="text-sm text-destructive" role="alert" data-testid="registration-result-error">
-            {r.kind === "unreachable" ? "등록 서버에 연결하지 못했습니다. 잠시 뒤 다시 열어 주세요." : `${r.message} (${r.code})`}
-          </p>
+          <Alert variant="destructive" data-testid="registration-result-error">
+            <AlertTitle>등록 결과를 읽지 못했습니다</AlertTitle>
+            <AlertDescription>
+              {r.kind === "unreachable" ? "등록 서버에 연결하지 못했습니다. 잠시 뒤 다시 열어 주세요." : r.message}
+            </AlertDescription>
+          </Alert>
         )}
-      </div>
-    </div>
+      </PageContainer>
+    </>
   )
 }

@@ -21,7 +21,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params
   const dataset = getDataset(id)
-  if (!dataset) return { title: "Dataset Not Found" }
+  if (!dataset) return { title: "데이터셋을 찾을 수 없습니다" }
   return { title: `${dataset.name} · AAS 모델 수정` }
 }
 

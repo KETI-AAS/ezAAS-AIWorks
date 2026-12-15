@@ -25,12 +25,12 @@ export async function generateMetadata({
   const versionId = catalogModelVersion(id)
   if (versionId !== null) {
     const r = await getCatalogModel(versionId)
-    return r.kind === "ok" ? { title: `${r.data.name} · Model` } : { title: "Model" }
+    return r.kind === "ok" ? { title: `${r.data.name} · 모델` } : { title: "모델" }
   }
   const model = getModel(id)
-  if (!model) return { title: "Model Not Found" }
+  if (!model) return { title: "모델을 찾을 수 없습니다" }
   return {
-    title: `${model.name} · Model`,
+    title: `${model.name} · 모델`,
     description: model.description,
   }
 }

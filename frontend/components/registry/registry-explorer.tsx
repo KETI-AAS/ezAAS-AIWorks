@@ -3,6 +3,7 @@
 import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 
+import { PageContainer, PageHeader } from "@/components/layout/page"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -137,27 +138,24 @@ export function RegistryExplorer<T>({
   )
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-8 md:py-10">
-      {notice}
-      {/* Header */}
-      <div className="flex flex-col gap-4 pb-6">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
-          <p className="max-w-2xl text-muted-foreground text-pretty">{description}</p>
-        </div>
+    <>
+      <PageHeader width="wide" title={title} description={description}>
         <div className="relative max-w-2xl">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label={`${countNoun} 검색`}
             placeholder={searchPlaceholder}
             className="h-11 rounded-xl pl-9 text-sm"
           />
         </div>
-      </div>
+      </PageHeader>
 
+      <PageContainer width="wide">
+      {notice}
       {/* Selected filter chips */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-border py-4">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium text-muted-foreground">선택된 필터</span>
         {selectedEntries.length > 0 ? (
           selectedEntries.map(({ groupId, option }) => (
@@ -227,6 +225,7 @@ export function RegistryExplorer<T>({
                 <button
                   key={o.key}
                   type="button"
+                  aria-pressed={sort === o.key}
                   onClick={() => setSort(o.key)}
                   className={cn(
                     "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
@@ -267,7 +266,8 @@ export function RegistryExplorer<T>({
           )}
         </div>
       </div>
-    </div>
+      </PageContainer>
+    </>
   )
 }
 

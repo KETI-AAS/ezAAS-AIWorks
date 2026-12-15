@@ -8,9 +8,9 @@ import { loadCatalogPairs } from "@/lib/api/capability-discovery-catalog"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "AI Asset Pairs — AI Model Registry",
+  title: "AI 자산 쌍",
   description:
-    "AAS 메타데이터로 연결된 데이터셋–모델 페어를 탐색하세요. 하나의 데이터셋과 하나의 모델이 1:1로 연계됩니다.",
+    "데이터셋 하나와 모델 하나를 AAS 정보로 묶은 쌍을 찾아봅니다.",
 }
 
 export default async function PairsPage() {

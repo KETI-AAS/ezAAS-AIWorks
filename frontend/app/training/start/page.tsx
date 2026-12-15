@@ -6,7 +6,7 @@ import { isDatasetEngineLive, isRegistryEngineLive } from "@/lib/config"
 import { listRegistrations } from "@/lib/registry/registrations"
 
 export const metadata: Metadata = {
-  title: "AI Training 시작 — AI Model Registry",
+  title: "AI 학습 시작",
   description:
     "등록된 AI 모델을 사용하여 내 데이터를 추가 학습(Fine-tuning)하고 새로운 모델을 생성하세요.",
 }

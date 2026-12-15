@@ -14,10 +14,10 @@ import {
   Pencil,
   Plus,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react"
 
+import { PageContainer, PageHeader } from "@/components/layout/page"
 import { AdminReviewPanel } from "@/components/admin/admin-reviews"
 import { JobQueue } from "@/components/admin/job-queue"
 import { StorageBrowser } from "@/components/storage/storage-browser"
@@ -213,50 +213,43 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
   const failed = rows.filter((r) => r.status === "Validation Failed").length
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-8 md:py-10">
-      {/* Header */}
-      <div className="flex flex-col gap-1.5 pb-8">
-        <div className="flex items-center gap-2">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <ShieldCheck className="size-4.5" />
-          </span>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Admin</h1>
-        </div>
-        <p className="text-muted-foreground text-pretty">
-          AI Capability Registry Administration
-        </p>
-      </div>
+    <>
+      <PageHeader
+        title="관리"
+        description="등록된 자산 현황과 추론 준비 검사 결과, 학습 · 추론 작업 대기열을 한곳에서 봅니다."
+      />
+      <PageContainer className="gap-0">
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <SummaryCard
           icon={Database}
-          title="AI Datasets"
+          title="데이터셋"
           count={counts.datasets}
           description="등록된 데이터셋 AAS"
         />
         <SummaryCard
           icon={Boxes}
-          title="AI Models"
+          title="모델"
           count={counts.models}
           description="등록된 모델 AAS"
         />
         <SummaryCard
           icon={Link2}
-          title="AI Asset Pairs"
+          title="자산 쌍"
           count={counts.pairs}
           description="데이터셋-모델 연계 자산"
         />
         <SummaryCard
           icon={Clock}
-          title="Pending Review"
+          title="검토 대기"
           count={pending}
           description={live ? "추론 준비가 끝나지 않은 항목" : "검토가 필요한 항목"}
           accent="warning"
         />
         <SummaryCard
           icon={AlertTriangle}
-          title="Validation Failed"
+          title="검증 실패"
           count={failed}
           description={live ? "추론 준비에 실패한 항목" : "검증에 실패한 항목"}
           accent="danger"
@@ -438,6 +431,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
           <StorageBrowser />
         </>
       )}
-    </div>
+      </PageContainer>
+    </>
   )
 }

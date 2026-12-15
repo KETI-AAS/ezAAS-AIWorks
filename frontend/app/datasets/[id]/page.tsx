@@ -25,12 +25,12 @@ export async function generateMetadata({
   const datasetId = catalogDatasetId(id)
   if (datasetId !== null) {
     const r = await getCatalogDataset(datasetId)
-    return r.kind === "ok" ? { title: `${datasetNameText(r.data.name)} · Dataset` } : { title: "Dataset" }
+    return r.kind === "ok" ? { title: `${datasetNameText(r.data.name)} · 데이터셋` } : { title: "데이터셋" }
   }
   const dataset = getDataset(id)
-  if (!dataset) return { title: "Dataset Not Found" }
+  if (!dataset) return { title: "데이터셋을 찾을 수 없습니다" }
   return {
-    title: `${dataset.name} · Dataset`,
+    title: `${dataset.name} · 데이터셋`,
     description: dataset.description,
   }
 }

@@ -8,7 +8,7 @@ import { loadCatalogModels } from "@/lib/api/capability-discovery-catalog"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "AI Model — AI Model Registry",
+  title: "AI 모델",
   description: "등록된 AI 모델 목록을 탐색하세요.",
 }
 

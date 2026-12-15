@@ -21,7 +21,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params
   const model = getModel(id)
-  if (!model) return { title: "Model Not Found" }
+  if (!model) return { title: "모델을 찾을 수 없습니다" }
   return { title: `${model.name} · AAS 모델 수정` }
 }
 

@@ -11,16 +11,17 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { APP_NAME } from "@/lib/brand"
 import { cn } from "@/lib/utils"
 
-const nav = [
-  { label: "Home", href: "/", icon: Home },
-  { label: "AI Asset Pairs", href: "/pairs", icon: Link2 },
-  { label: "AI Dataset", href: "/datasets", icon: Database },
-  { label: "AI Model", href: "/models", icon: Boxes },
-  { label: "AI Training", href: "/training", icon: Brain, badge: "New" },
+const nav: { label: string; href: string; icon: typeof Home; badge?: string }[] = [
+  { label: "홈", href: "/", icon: Home },
+  { label: "AI 자산 쌍", href: "/pairs", icon: Link2 },
+  { label: "AI 데이터셋", href: "/datasets", icon: Database },
+  { label: "AI 모델", href: "/models", icon: Boxes },
+  { label: "AI 학습", href: "/training", icon: Brain },
   { label: "AI 자산 등록", href: "/register", icon: FilePlus2 },
-  { label: "Admin", href: "/admin", icon: ShieldCheck },
+  { label: "관리", href: "/admin", icon: ShieldCheck },
 ]
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
@@ -39,6 +40,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             key={item.href}
             href={item.href}
             onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
             className={cn(
               "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
               active
@@ -67,8 +69,8 @@ function Brand() {
         <Layers className="size-5" />
       </span>
       <span className="flex flex-col leading-tight">
-        <span className="text-sm font-semibold">ezAAS Works</span>
-        <span className="text-xs text-muted-foreground">AI 모델 탐색 플랫폼</span>
+        <span className="text-sm font-semibold">{APP_NAME}</span>
+        <span className="text-xs text-muted-foreground">제조 AI 자산 플랫폼</span>
       </span>
     </Link>
   )
@@ -117,9 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <SidebarBody onNavigate={() => setOpen(false)} />
               </SheetContent>
             </Sheet>
-            <span className="text-sm font-medium text-muted-foreground md:hidden">
-              Model Registry
-            </span>
+            <span className="text-sm font-semibold md:hidden">{APP_NAME}</span>
           </div>
           <div className="flex items-center gap-2">
             <JobNotificationBell />
