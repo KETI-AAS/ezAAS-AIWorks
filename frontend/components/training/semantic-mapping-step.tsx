@@ -6,10 +6,12 @@ import {
   Info,
 } from "lucide-react"
 
+import { ChoiceSelect } from "@/components/choice-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   TRAINING_MAPPING_ROWS,
   UPLOAD_PREVIEW_COLUMNS,
@@ -104,55 +106,50 @@ export function SemanticMappingStep({
         <div className="grid gap-6 2xl:grid-cols-[1fr_300px]">
           {/* Mapping table */}
           <div className="min-w-0 overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
-                  <th className="px-3 py-2.5 font-medium">
+            <Table className="w-full min-w-[720px] text-sm">
+              <TableHeader>
+                <TableRow className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">
                     모델 입력 컬럼
-                  </th>
-                  <th className="px-3 py-2.5 font-medium">의미</th>
-                  <th className="px-3 py-2.5 font-medium">선택된 컬럼</th>
-                  <th className="px-3 py-2.5 font-medium">타입</th>
-                  <th className="px-3 py-2.5 font-medium">신뢰도</th>
-                  <th className="px-3 py-2.5 font-medium">상태</th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">의미</TableHead>
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">선택된 컬럼</TableHead>
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">타입</TableHead>
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">신뢰도</TableHead>
+                  <TableHead className="px-3 py-2.5 font-medium whitespace-normal">상태</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {mappingRows.map((row) => (
-                  <tr
+                  <TableRow
                     key={row.semanticId}
                     className="border-b border-border last:border-0"
                   >
-                    <td className="px-3 py-3 font-mono text-xs">
+                    <TableCell className="px-3 py-3 font-mono text-xs whitespace-normal">
                       {row.semanticId.replace("IDTA:Property:", "")}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
                       {row.meaning}
-                    </td>
-                    <td className="px-3 py-3">
-                      <select
+                    </TableCell>
+                    <TableCell className="px-3 py-3 whitespace-normal">
+                      <ChoiceSelect
                         value={row.column}
-                        aria-label={`${row.meaning} 매핑 컬럼`}
-                        className="h-8 min-w-32 rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-                        onChange={(event) =>
+                        ariaLabel={`${row.meaning} 매핑 컬럼`}
+                        className="h-8 min-w-32 font-mono text-xs"
+                        onChange={(v) =>
                           updateMapping(row.semanticId, {
-                            column: event.target.value,
+                            column: v,
                             confidence: 0.75,
                             status: "review",
                           })
                         }
-                      >
-                        {MAPPING_COLUMNS.map((column) => (
-                          <option key={column} value={column}>
-                            {column}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-3 py-3 font-mono text-xs text-muted-foreground">
+                        choices={MAPPING_COLUMNS.map((column) => ({ value: column, label: column }))}
+                      />
+                    </TableCell>
+                    <TableCell className="px-3 py-3 font-mono text-xs text-muted-foreground whitespace-normal">
                       {row.type}
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell className="px-3 py-3 whitespace-normal">
                       <div className="flex w-24 flex-col gap-1">
                         <span className="font-mono text-xs tabular-nums">
                           {row.confidence.toFixed(2)}
@@ -167,16 +164,16 @@ export function SemanticMappingStep({
                           />
                         </span>
                       </div>
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell className="px-3 py-3 whitespace-normal">
                       <div className="flex min-w-24 items-center">
                         <StatusBadge status={row.status} />
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
           {/* Guide panel */}

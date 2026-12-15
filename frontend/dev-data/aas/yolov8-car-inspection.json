@@ -1,0 +1,173 @@
+{
+  "modelType": "Submodel",
+  "idShort": "InferenceInterface",
+  "id": "urn:dev:inference-interface:yolov8-car-inspection",
+  "description": [
+    {
+      "language": "ko",
+      "text": "개발용 예시이며 실제 AAS 가 아니다. 이미지 입력 모델의 정상 구성을 보이기 위한 파일이다."
+    }
+  ],
+  "submodelElements": [
+    {
+      "modelType": "SubmodelElementList",
+      "idShort": "Inputs",
+      "typeValueListElement": "SubmodelElementCollection",
+      "value": [
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "image"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "dtype",
+              "valueType": "xs:string",
+              "value": "image"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "is_required",
+              "valueType": "xs:string",
+              "value": "true"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "검사할 차량 사진"
+            },
+            {
+              "modelType": "SubmodelElementList",
+              "idShort": "input_size",
+              "typeValueListElement": "Property",
+              "valueTypeListElement": "xs:int",
+              "value": [
+                {
+                  "modelType": "Property",
+                  "valueType": "xs:int",
+                  "value": "640"
+                },
+                {
+                  "modelType": "Property",
+                  "valueType": "xs:int",
+                  "value": "640"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "color_mode",
+              "valueType": "xs:string",
+              "value": "RGB"
+            },
+            {
+              "modelType": "SubmodelElementCollection",
+              "idShort": "normalization",
+              "value": [
+                {
+                  "modelType": "SubmodelElementList",
+                  "idShort": "mean",
+                  "typeValueListElement": "Property",
+                  "valueTypeListElement": "xs:float",
+                  "value": [
+                    {
+                      "modelType": "Property",
+                      "valueType": "xs:float",
+                      "value": "0"
+                    },
+                    {
+                      "modelType": "Property",
+                      "valueType": "xs:float",
+                      "value": "0"
+                    },
+                    {
+                      "modelType": "Property",
+                      "valueType": "xs:float",
+                      "value": "0"
+                    }
+                  ]
+                },
+                {
+                  "modelType": "SubmodelElementList",
+                  "idShort": "std",
+                  "typeValueListElement": "Property",
+                  "valueTypeListElement": "xs:float",
+                  "value": [
+                    {
+                      "modelType": "Property",
+                      "valueType": "xs:float",
+                      "value": "1"
+                    },
+                    {
+                      "modelType": "Property",
+                      "valueType": "xs:float",
+                      "value": "1"
+                    },
+                    {
+                      "modelType": "Property",
+                      "valueType": "xs:float",
+                      "value": "1"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "modelType": "SubmodelElementList",
+              "idShort": "file_formats",
+              "typeValueListElement": "Property",
+              "valueTypeListElement": "xs:string",
+              "value": [
+                {
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "jpg"
+                },
+                {
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "png"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelType": "SubmodelElementList",
+      "idShort": "Outputs",
+      "typeValueListElement": "SubmodelElementCollection",
+      "value": [
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "boxes"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "kind",
+              "valueType": "xs:string",
+              "value": "boxes"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "검출된 상자"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   TRAINING_VALIDATION_RESULTS,
   UPLOAD_PREVIEW_COLUMNS,
@@ -34,7 +35,8 @@ export function DataPreprocessingStep({
   onNext,
 }: {
   mappingRows: TrainingMappingRow[]
-  sourceRowCount: number
+  /** 올린 파일에서 읽지 못했으면 null(거짓 숫자 대신 「모름」을 보인다) */
+  sourceRowCount: number | null
   onBack: () => void
   onReupload: () => void
   onNext: () => void
@@ -50,7 +52,8 @@ export function DataPreprocessingStep({
   const columnIndexes = visibleColumns.map((column) =>
     UPLOAD_PREVIEW_COLUMNS.indexOf(column),
   )
-  const finalRowCount = Math.max(sourceRowCount - Math.round(sourceRowCount * 0.015), 0)
+  const finalRowCount =
+    sourceRowCount === null ? null : Math.max(sourceRowCount - Math.round(sourceRowCount * 0.015), 0)
   const isComplete = progress >= 100
   const processSteps = [
     "검증 결과 및 권장 조치 불러오기",
@@ -203,8 +206,8 @@ export function DataPreprocessingStep({
             <SummaryCard
               icon={<Rows3 className="size-5" />}
               title="최종 데이터"
-              value={finalRowCount.toLocaleString("ko-KR")}
-              suffix={`행 × ${includedRows.length} 컬럼`}
+              value={finalRowCount === null ? "모름" : finalRowCount.toLocaleString("ko-KR")}
+              suffix={finalRowCount === null ? `· ${includedRows.length} 컬럼` : `행 × ${includedRows.length} 컬럼`}
               description="전처리가 완료된 최종 학습 데이터"
               iconClassName="bg-violet-50 text-violet-600"
             />
@@ -225,33 +228,35 @@ export function DataPreprocessingStep({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/30">
-                    <th className="w-14 border-r border-border px-3 py-3 text-center text-xs font-medium text-muted-foreground">No.</th>
+              <Table className="w-full min-w-[720px] border-collapse text-sm">
+                <TableHeader>
+                  <TableRow className="border-b border-border bg-muted/30">
+                    <TableHead className="w-14 border-r border-border px-3 py-3 text-center text-xs font-medium text-muted-foreground whitespace-normal">No.</TableHead>
                     {visibleColumns.map((column) => (
-                      <th key={column} className="min-w-32 border-r border-border px-4 py-3 text-left font-mono text-xs font-semibold last:border-r-0">
+                      <TableHead key={column} className="min-w-32 border-r border-border px-4 py-3 text-left font-mono text-xs font-semibold last:border-r-0 whitespace-normal">
                         {column}
-                      </th>
+                      </TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {UPLOAD_PREVIEW_ROWS.map((row, rowIndex) => (
-                    <tr key={rowIndex} className="border-b border-border last:border-b-0 hover:bg-muted/15">
-                      <td className="border-r border-border px-3 py-3 text-center font-mono text-xs text-muted-foreground">{rowIndex + 1}</td>
+                    <TableRow key={rowIndex} className="border-b border-border last:border-b-0 hover:bg-muted/15">
+                      <TableCell className="border-r border-border px-3 py-3 text-center font-mono text-xs text-muted-foreground whitespace-normal">{rowIndex + 1}</TableCell>
                       {columnIndexes.map((columnIndex) => (
-                        <td key={columnIndex} className="border-r border-border px-4 py-3 font-mono text-xs last:border-r-0">
+                        <TableCell key={columnIndex} className="border-r border-border px-4 py-3 font-mono text-xs last:border-r-0 whitespace-normal">
                           {row[columnIndex] || "-"}
-                        </td>
+                        </TableCell>
                       ))}
-                    </tr>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             <div className="flex items-center justify-between border-t border-border bg-muted/10 px-5 py-3 text-xs text-muted-foreground">
-              <span>전체 {finalRowCount.toLocaleString("ko-KR")}행 중 {UPLOAD_PREVIEW_ROWS.length}행 표시</span>
+              <span>
+                {finalRowCount === null ? "전체 행 수 모름" : `전체 ${finalRowCount.toLocaleString("ko-KR")}행`} 중 {UPLOAD_PREVIEW_ROWS.length}행 표시
+              </span>
               <span className="flex items-center gap-1.5">
                 <Check className="size-3.5 text-emerald-500" />
                 자동 전처리 적용 완료

@@ -1,0 +1,126 @@
+{
+  "modelType": "Submodel",
+  "idShort": "InferenceInterface",
+  "id": "urn:dev:inference-interface:speech-transcription",
+  "description": [
+    {
+      "language": "ko",
+      "text": "개발용 예시이며 실제 AAS 가 아니다. 음성 입력 모델의 정상 구성을 보이기 위한 파일이다."
+    }
+  ],
+  "submodelElements": [
+    {
+      "modelType": "SubmodelElementList",
+      "idShort": "Inputs",
+      "typeValueListElement": "SubmodelElementCollection",
+      "value": [
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "audio"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "dtype",
+              "valueType": "xs:string",
+              "value": "audio"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "is_required",
+              "valueType": "xs:string",
+              "value": "true"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "전사할 음성 파일"
+            },
+            {
+              "modelType": "SubmodelElementList",
+              "idShort": "file_formats",
+              "typeValueListElement": "Property",
+              "valueTypeListElement": "xs:string",
+              "value": [
+                {
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "wav"
+                },
+                {
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "mp3"
+                }
+              ]
+            },
+            {
+              "modelType": "Property",
+              "idShort": "max_seconds",
+              "valueType": "xs:int",
+              "value": "600"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelType": "SubmodelElementList",
+      "idShort": "Outputs",
+      "typeValueListElement": "SubmodelElementCollection",
+      "value": [
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "text"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "kind",
+              "valueType": "xs:string",
+              "value": "transcript"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "전사한 글 전체"
+            }
+          ]
+        },
+        {
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "modelType": "Property",
+              "idShort": "name",
+              "valueType": "xs:string",
+              "value": "segments"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "kind",
+              "valueType": "xs:string",
+              "value": "segments"
+            },
+            {
+              "modelType": "Property",
+              "idShort": "description",
+              "valueType": "xs:string",
+              "value": "구간별 글 (시작 · 끝 · 글)"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

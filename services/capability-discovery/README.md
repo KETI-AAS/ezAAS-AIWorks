@@ -6,7 +6,7 @@
 ```bash
 cd services/capability-discovery
 poetry install
-uvicorn app.main:app --reload --port 8001
+uvicorn app.main:app --reload --port 8281
 ```
 
 기본 엔드포인트

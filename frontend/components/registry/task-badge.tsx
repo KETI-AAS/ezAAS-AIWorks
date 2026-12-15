@@ -1,4 +1,4 @@
-import { Boxes, Crosshair, ScanText, Shapes, Waves } from "lucide-react"
+import { Boxes, Crosshair, ScanText, Shapes, TrendingUp, Waves } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import type { TaskType } from "@/lib/registry-data"
@@ -10,6 +10,8 @@ const taskIcon: Record<TaskType, typeof Boxes> = {
   Classification: Boxes,
   OCR: ScanText,
   "Anomaly Detection": Waves,
+  Regression: TrendingUp,
+  기타: Boxes,
 }
 
 export function TaskBadge({

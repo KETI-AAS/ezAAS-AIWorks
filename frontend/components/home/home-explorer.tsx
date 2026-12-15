@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  AlertCircle,
   ArrowRight,
   Boxes,
   Building2,
@@ -15,6 +16,7 @@ import {
 import { useMemo, useState } from "react"
 
 import { PairCard } from "@/components/pairs/pair-card"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -41,36 +43,48 @@ import {
   models,
   taskTypes,
 } from "@/lib/registry-data"
+import type { CatalogPairs } from "@/lib/api/capability-discovery-catalog"
 
-const stats = [
-  {
-    key: "datasets",
-    label: "AI 데이터셋",
-    value: datasets.length,
-    icon: Database,
-  },
-  {
-    key: "models",
-    label: "AI 모델",
-    value: models.length,
-    icon: Cpu,
-  },
-  { key: "pairs", label: "연계 페어", value: assetPairs.length, icon: Boxes },
-  {
-    key: "downloadable",
-    label: "다운로드 가능",
-    value: assetPairs.filter((pair) => pair.downloadable).length,
-    icon: Download,
-  },
-  {
-    key: "providers",
-    label: "제공 기관",
-    value: 5,
-    icon: Building2,
-  },
-]
+/** 상단 숫자. catalog 가 있으면(실제 연결 모드) DB 에서 읽은 값, 없으면 예시 데이터. */
+function statsOf(catalog?: CatalogPairs) {
+  const pairs = catalog ? catalog.pairs : assetPairs
+  return [
+    {
+      key: "datasets",
+      label: "AI 데이터셋",
+      value: catalog ? catalog.datasetCount : datasets.length,
+      icon: Database,
+    },
+    {
+      key: "models",
+      label: "AI 모델",
+      value: catalog ? catalog.modelCount : models.length,
+      icon: Cpu,
+    },
+    { key: "pairs", label: "연계 페어", value: pairs.length, icon: Boxes },
+    {
+      key: "downloadable",
+      label: "다운로드 가능",
+      value: pairs.filter((pair) => pair.downloadable).length,
+      icon: Download,
+    },
+    {
+      key: "providers",
+      label: "제공 기관",
+      // DB 에는 제공 기관 칸이 없어 실제 연결 모드에서는 「—」
+      value: catalog ? null : 5,
+      icon: Building2,
+    },
+  ]
+}
 
-export function HomeExplorer() {
+/**
+ * catalog: 실제 연결 모드에서 페이지(서버)가 DB 에서 읽어 넘기는 쌍 목록. 없으면 예시 데이터를 보인다.
+ * catalogError: DB 목록을 읽지 못한 까닭(이때 목록은 비어 있다).
+ */
+export function HomeExplorer({ catalog, catalogError }: { catalog?: CatalogPairs; catalogError?: string } = {}) {
+  const pairsSource = catalog ? catalog.pairs : assetPairs
+  const stats = useMemo(() => statsOf(catalog), [catalog])
   const [query, setQuery] = useState("")
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([])
   const [selectedDataTypes, setSelectedDataTypes] = useState<string[]>([])
@@ -79,7 +93,7 @@ export function HomeExplorer() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
 
-    return assetPairs
+    return pairsSource
       .filter((pair) => {
         const matchesQuery =
           !q ||
@@ -110,6 +124,7 @@ export function HomeExplorer() {
       })
       .sort((a, b) => b.stars - a.stars)
   }, [
+    pairsSource,
     query,
     selectedIndustries,
     selectedDataTypes,
@@ -131,6 +146,13 @@ export function HomeExplorer() {
 
   return (
     <div className="flex flex-col gap-8">
+      {catalogError && (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>등록된 모델 목록을 불러오지 못했습니다</AlertTitle>
+          <AlertDescription>{catalogError}</AlertDescription>
+        </Alert>
+      )}
       {/* Hero */}
       <section className="flex flex-col items-center gap-6 pt-6 text-center md:pt-10">
         <div className="flex flex-col gap-4">
@@ -188,7 +210,7 @@ export function HomeExplorer() {
               <Icon className="size-5 text-primary" />
 
               <span className="text-2xl font-semibold tabular-nums md:text-3xl">
-                {value.toLocaleString()}
+                {value === null ? "—" : value.toLocaleString()}
               </span>
 
               <span className="text-sm text-muted-foreground">
@@ -320,10 +342,14 @@ export function HomeExplorer() {
                 <Search />
               </EmptyMedia>
 
-              <EmptyTitle>검색 결과가 없습니다</EmptyTitle>
+              <EmptyTitle>
+                {pairsSource.length === 0 ? "등록된 페어가 없습니다" : "검색 결과가 없습니다"}
+              </EmptyTitle>
 
               <EmptyDescription>
-                다른 키워드나 필터로 다시 시도해 보세요.
+                {pairsSource.length === 0
+                  ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다."
+                  : "다른 키워드나 필터로 다시 시도해 보세요."}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>

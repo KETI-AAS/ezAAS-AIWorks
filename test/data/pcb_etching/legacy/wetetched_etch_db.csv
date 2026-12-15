@@ -1,0 +1,1001 @@
+material_code,material_en,material_group,thickness_mm,etchant,concentration_be,specific_gravity_sg,temperature_c,conveyor_speed_m_min,etch_depth,min_hole_dia_um,min_line_width_um,single_side_undercut_um,etch_factor_ef,mass_production_yield
+0Cr21Al6Nb,0Cr21Al6Nb Resistance Alloy,cobalt_alloy,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.900,Through (Double-Sided),120,100,19,2.60,96.20%
+0Cr21Al6Nb,0Cr21Al6Nb Resistance Alloy,cobalt_alloy,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.320,Through (Double-Sided),240,200,38,2.60,95.90%
+0Cr21Al6Nb,0Cr21Al6Nb Resistance Alloy,cobalt_alloy,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.170,Through (Double-Sided),360,300,58,2.60,95.60%
+0Cr25Al5 Resistance Alloy,0Cr25Al5 Resistance Alloy,cobalt_alloy,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.900,Through (Double-Sided),120,100,19,2.62,96.20%
+0Cr25Al5 Resistance Alloy,0Cr25Al5 Resistance Alloy,cobalt_alloy,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.320,Through (Double-Sided),240,200,38,2.62,95.90%
+0Cr25Al5 Resistance Alloy,0Cr25Al5 Resistance Alloy,cobalt_alloy,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.170,Through (Double-Sided),360,300,57,2.62,95.60%
+1Cr13Al4 Resistance Alloy,1Cr13Al4 Resistance Alloy,cobalt_alloy,0.100,FeCl₃+HCl,42°Bé,1.390,48.0,0.900,Through (Double-Sided),120,100,19,2.65,96.20%
+1Cr13Al4 Resistance Alloy,1Cr13Al4 Resistance Alloy,cobalt_alloy,0.200,FeCl₃+HCl,42°Bé,1.390,48.0,0.320,Through (Double-Sided),240,200,38,2.65,95.90%
+1Cr13Al4 Resistance Alloy,1Cr13Al4 Resistance Alloy,cobalt_alloy,0.300,FeCl₃+HCl,42°Bé,1.390,48.0,0.170,Through (Double-Sided),360,300,57,2.65,95.60%
+1J22 Iron-Cobalt Alloy,1J22 Iron-Cobalt Alloy,precision_alloy,0.050,FeCl₃+HCl,44°Bé,1.410,52.0,2.600,Through (Double-Sided),60,100,9,2.68,96.30%
+1J22 Iron-Cobalt Alloy,1J22 Iron-Cobalt Alloy,precision_alloy,0.100,FeCl₃+HCl,44°Bé,1.410,52.0,0.920,Through (Double-Sided),120,100,19,2.68,96.20%
+1J22 Iron-Cobalt Alloy,1J22 Iron-Cobalt Alloy,precision_alloy,0.200,FeCl₃+HCl,44°Bé,1.410,52.0,0.330,Through (Double-Sided),240,200,37,2.68,95.90%
+1J46 Permalloy,1J46 Permalloy,precision_alloy,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.770,Through (Double-Sided),60,100,9,2.73,96.80%
+1J46 Permalloy,1J46 Permalloy,precision_alloy,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.980,Through (Double-Sided),120,100,18,2.73,96.70%
+1J46 Permalloy,1J46 Permalloy,precision_alloy,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,37,2.73,96.40%
+1J46 Permalloy,1J46 Permalloy,precision_alloy,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,55,2.73,96.10%
+1J50 Permalloy,1J50 Permalloy,precision_alloy,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.770,Through (Double-Sided),60,100,9,2.75,96.80%
+1J50 Permalloy,1J50 Permalloy,precision_alloy,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.980,Through (Double-Sided),120,100,18,2.75,96.70%
+1J50 Permalloy,1J50 Permalloy,precision_alloy,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,36,2.75,96.40%
+1J50 Permalloy,1J50 Permalloy,precision_alloy,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,55,2.75,96.10%
+1J50 Permalloy,1J50 Permalloy,precision_alloy,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.720,Through (Double-Sided),60,100,9,2.75,96.80%
+1J50 Permalloy,1J50 Permalloy,precision_alloy,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.960,Through (Double-Sided),120,100,18,2.75,96.60%
+1J50 Permalloy,1J50 Permalloy,precision_alloy,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.340,Through (Double-Sided),240,200,36,2.75,96.30%
+1J79 Permalloy,1J79 Permalloy,precision_alloy,0.006,FeCl₃+HCl,44°Bé,1.410,50.0,66.680,Through (Double-Sided),8,100,1,2.77,97.10%
+1J79 Permalloy,1J79 Permalloy,precision_alloy,0.030,FeCl₃+HCl,44°Bé,1.410,50.0,5.960,Through (Double-Sided),36,100,5,2.77,97.00%
+1J79 Permalloy,1J79 Permalloy,precision_alloy,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.770,Through (Double-Sided),60,100,9,2.77,96.90%
+1J79 Permalloy,1J79 Permalloy,precision_alloy,0.008,FeCl₃+HCl,44°Bé,1.410,50.0,43.310,Through (Double-Sided),10,100,1,2.77,97.10%
+1J79 Permalloy,1J79 Permalloy,precision_alloy,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.980,Through (Double-Sided),120,100,18,2.77,96.80%
+1J79 Permalloy,1J79 Permalloy,precision_alloy,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,36,2.77,96.50%
+1J79 Permalloy,1J79 Permalloy,precision_alloy,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,54,2.77,96.20%
+1J79 Permalloy,1J79 Permalloy,precision_alloy,0.010,FeCl₃+HCl,44°Bé,1.410,50.0,30.990,Through (Double-Sided),12,100,2,2.77,97.10%
+1J85 Super-Permalloy,1J85 Super-Permalloy,precision_alloy,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.770,Through (Double-Sided),60,100,9,2.77,96.80%
+1J85 Super-Permalloy,1J85 Super-Permalloy,precision_alloy,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.980,Through (Double-Sided),120,100,18,2.77,96.70%
+1J85 Super-Permalloy,1J85 Super-Permalloy,precision_alloy,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,36,2.77,96.40%
+1J85 Super-Permalloy,1J85 Super-Permalloy,precision_alloy,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,54,2.77,96.10%
+50CrV4 Spring Steel,50CrV4 Spring Steel,steel,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,1.050,Through (Double-Sided),120,100,19,2.68,96.80%
+50CrV4 Spring Steel,50CrV4 Spring Steel,steel,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.370,Through (Double-Sided),240,200,37,2.68,96.50%
+50CrV4 Spring Steel,50CrV4 Spring Steel,steel,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.200,Through (Double-Sided),360,300,56,2.68,96.20%
+65Mn Spring Steel,65Mn Spring Steel,steel,0.050,FeCl₃+HCl,44°Bé,1.410,48.0,3.050,Through (Double-Sided),60,100,9,2.72,97.30%
+65Mn Spring Steel,65Mn Spring Steel,steel,0.100,FeCl₃+HCl,44°Bé,1.410,48.0,1.080,Through (Double-Sided),120,100,18,2.72,97.20%
+65Mn Spring Steel,65Mn Spring Steel,steel,0.150,FeCl₃+HCl,44°Bé,1.410,48.0,0.590,Through (Double-Sided),180,150,28,2.72,97.00%
+65Mn Spring Steel,65Mn Spring Steel,steel,0.200,FeCl₃+HCl,44°Bé,1.410,48.0,0.380,Through (Double-Sided),240,200,37,2.72,96.90%
+65Mn Spring Steel,65Mn Spring Steel,steel,0.300,FeCl₃+HCl,44°Bé,1.410,48.0,0.210,Through (Double-Sided),360,300,55,2.72,96.70%
+65Mn Spring Steel,65Mn Spring Steel,steel,0.500,FeCl₃+HCl,44°Bé,1.410,48.0,0.120,Through (Double-Sided),600,500,92,2.72,96.20%
+65Mn Spring Steel,65Mn Spring Steel,steel,0.006,FeCl₃+HCl,44°Bé,1.410,48.0,73.480,Through (Double-Sided),8,100,1,2.72,97.40%
+65Mn Spring Steel,65Mn Spring Steel,steel,0.008,FeCl₃+HCl,44°Bé,1.410,48.0,47.730,Half-Depth (Single-Sided),10,100,1,2.72,97.40%
+65Mn Spring Steel,65Mn Spring Steel,steel,0.010,FeCl₃+HCl,44°Bé,1.410,48.0,34.150,Through (Double-Sided),12,100,2,2.72,97.40%
+Ag Pure Silver,Ag Pure Silver,precious_metal,0.030,HNO₃(30%),—,1.180,26.0,8.610,Through (Double-Sided),36,100,5,2.90,98.90%
+Ag Pure Silver,Ag Pure Silver,precious_metal,0.050,HNO₃(30%),—,1.180,26.0,4.430,Through (Double-Sided),60,100,9,2.90,98.90%
+Ag Pure Silver,Ag Pure Silver,precious_metal,0.100,HNO₃(30%),—,1.180,26.0,1.800,Through (Double-Sided),120,100,17,2.90,98.80%
+Ag Pure Silver,Ag Pure Silver,precious_metal,0.150,HNO₃(30%),—,1.180,26.0,1.060,Through (Double-Sided),180,150,26,2.90,98.70%
+Ag Pure Silver,Ag Pure Silver,precious_metal,0.200,HNO₃(30%),—,1.180,26.0,0.730,Through (Double-Sided),240,200,34,2.90,98.60%
+Al1060,Al1060,aluminum,0.008,FeCl₃+HCl,28°Bé,1.220,36.0,39.480,Through (Double-Sided),10,100,2,2.62,98.80%
+Al1060,Al1060,aluminum,0.010,FeCl₃+HCl,28°Bé,1.220,36.0,28.890,Through (Double-Sided),12,100,2,2.62,98.80%
+Al1060,Al1060,aluminum,0.012,FeCl₃+HCl,28°Bé,1.220,36.0,22.380,Through (Double-Sided),15,100,2,2.62,98.80%
+Al1060,Al1060,aluminum,0.015,FeCl₃+HCl,28°Bé,1.220,36.0,16.370,Through (Double-Sided),18,100,3,2.62,98.80%
+Al1060,Al1060,aluminum,0.050,FeCl₃+HCl,30°Bé,1.250,38.0,2.900,Through (Double-Sided),60,100,10,2.60,97.90%
+Al1060,Al1060,aluminum,0.080,FeCl₃+HCl,30°Bé,1.250,38.0,1.500,Through (Double-Sided),96,100,15,2.60,97.80%
+Al1060,Al1060,aluminum,0.100,FeCl₃+HCl,30°Bé,1.250,38.0,1.100,Through (Double-Sided),120,100,19,2.60,97.80%
+Al1060,Al1060,aluminum,0.150,FeCl₃+HCl,30°Bé,1.250,38.0,0.620,Through (Double-Sided),180,150,29,2.60,97.60%
+Al1060,Al1060,aluminum,0.200,FeCl₃+HCl,30°Bé,1.250,38.0,0.420,Through (Double-Sided),240,200,38,2.60,97.50%
+Al1060,Al1060,aluminum,0.250,FeCl₃+HCl,30°Bé,1.250,38.0,0.300,Through (Double-Sided),300,250,48,2.60,97.40%
+Al1060,Al1060,aluminum,0.300,FeCl₃+HCl,30°Bé,1.250,38.0,0.240,Through (Double-Sided),360,300,58,2.60,97.20%
+Al1060,Al1060,aluminum,0.400,FeCl₃+HCl,30°Bé,1.250,38.0,0.160,Through (Double-Sided),480,400,77,2.60,97.00%
+Al1060,Al1060,aluminum,0.500,FeCl₃+HCl,30°Bé,1.250,38.0,0.120,Through (Double-Sided),600,500,96,2.60,96.80%
+Al1060,Al1060,aluminum,0.006,FeCl₃+HCl,28°Bé,1.220,36.0,59.060,Through (Double-Sided),8,100,1,2.62,98.80%
+Al1100,Al1100,aluminum,0.012,FeCl₃+HCl,30°Bé,1.250,38.0,21.410,Through (Double-Sided),15,100,2,2.62,98.50%
+Al1100,Al1100,aluminum,0.018,FeCl₃+HCl,30°Bé,1.250,38.0,12.130,Through (Double-Sided),22,100,3,2.62,98.50%
+Al1100,Al1100,aluminum,0.025,FeCl₃+HCl,30°Bé,1.250,38.0,7.660,Through (Double-Sided),30,100,5,2.62,98.50%
+Al1100,Al1100,aluminum,0.035,FeCl₃+HCl,30°Bé,1.250,38.0,4.780,Through (Double-Sided),42,100,7,2.62,98.50%
+Al1100,Al1100,aluminum,0.060,FeCl₃+HCl,30°Bé,1.250,38.0,2.250,Through (Double-Sided),72,100,11,2.62,98.50%
+Al1100,Al1100,aluminum,0.080,FeCl₃+HCl,30°Bé,1.250,38.0,1.500,Through (Double-Sided),96,100,15,2.62,98.50%
+Al1100,Al1100,aluminum,0.050,FeCl₃+HCl,30°Bé,1.250,38.0,2.900,Through (Double-Sided),60,100,10,2.62,97.90%
+Al1100,Al1100,aluminum,0.080,FeCl₃+HCl,30°Bé,1.250,38.0,1.500,Through (Double-Sided),96,100,15,2.62,97.80%
+Al1100,Al1100,aluminum,0.100,FeCl₃+HCl,30°Bé,1.250,38.0,1.100,Through (Double-Sided),120,100,19,2.62,97.80%
+Al1100,Al1100,aluminum,0.150,FeCl₃+HCl,30°Bé,1.250,38.0,0.620,Through (Double-Sided),180,150,29,2.62,97.60%
+Al1100,Al1100,aluminum,0.200,FeCl₃+HCl,30°Bé,1.250,38.0,0.420,Through (Double-Sided),240,200,38,2.62,97.50%
+Al1100,Al1100,aluminum,0.250,FeCl₃+HCl,30°Bé,1.250,38.0,0.300,Through (Double-Sided),300,250,48,2.62,97.40%
+Al1100,Al1100,aluminum,0.300,FeCl₃+HCl,30°Bé,1.250,38.0,0.240,Through (Double-Sided),360,300,57,2.62,97.20%
+Al1100,Al1100,aluminum,0.400,FeCl₃+HCl,30°Bé,1.250,38.0,0.160,Through (Double-Sided),480,400,76,2.62,97.00%
+Al1100,Al1100,aluminum,0.500,FeCl₃+HCl,30°Bé,1.250,38.0,0.120,Through (Double-Sided),600,500,95,2.62,96.80%
+Al2014,Al2014,aluminum,0.100,FeCl₃+HCl,34°Bé,1.290,43.0,1.080,Through (Double-Sided),120,100,20,2.48,97.50%
+Al2014,Al2014,aluminum,0.200,FeCl₃+HCl,34°Bé,1.290,43.0,0.410,Through (Double-Sided),240,200,40,2.48,97.30%
+Al2014,Al2014,aluminum,0.300,FeCl₃+HCl,34°Bé,1.290,43.0,0.230,Through (Double-Sided),360,300,60,2.48,97.00%
+Al2014,Al2014,aluminum,0.500,FeCl₃+HCl,34°Bé,1.290,43.0,0.120,Through (Double-Sided),600,500,101,2.48,96.50%
+Al2017,Al2017,aluminum,0.100,FeCl₃+HCl,34°Bé,1.290,42.0,1.080,Through (Double-Sided),120,100,20,2.49,97.50%
+Al2017,Al2017,aluminum,0.200,FeCl₃+HCl,34°Bé,1.290,42.0,0.410,Through (Double-Sided),240,200,40,2.49,97.30%
+Al2017,Al2017,aluminum,0.300,FeCl₃+HCl,34°Bé,1.290,42.0,0.230,Through (Double-Sided),360,300,60,2.49,97.00%
+Al2017,Al2017,aluminum,0.500,FeCl₃+HCl,34°Bé,1.290,42.0,0.120,Through (Double-Sided),600,500,100,2.49,96.50%
+Al2024,Al2024,aluminum,0.050,FeCl₃+HCl,34°Bé,1.290,42.0,2.900,Through (Double-Sided),60,100,10,2.50,97.90%
+Al2024,Al2024,aluminum,0.080,FeCl₃+HCl,34°Bé,1.290,42.0,1.500,Through (Double-Sided),96,100,16,2.50,97.80%
+Al2024,Al2024,aluminum,0.100,FeCl₃+HCl,34°Bé,1.290,42.0,1.100,Through (Double-Sided),120,100,20,2.50,97.80%
+Al2024,Al2024,aluminum,0.150,FeCl₃+HCl,34°Bé,1.290,42.0,0.620,Through (Double-Sided),180,150,30,2.50,97.60%
+Al2024,Al2024,aluminum,0.200,FeCl₃+HCl,34°Bé,1.290,42.0,0.420,Through (Double-Sided),240,200,40,2.50,97.50%
+Al2024,Al2024,aluminum,0.250,FeCl₃+HCl,34°Bé,1.290,42.0,0.300,Through (Double-Sided),300,250,50,2.50,97.40%
+Al2024,Al2024,aluminum,0.300,FeCl₃+HCl,34°Bé,1.290,42.0,0.240,Through (Double-Sided),360,300,60,2.50,97.20%
+Al2024,Al2024,aluminum,0.400,FeCl₃+HCl,34°Bé,1.290,42.0,0.160,Through (Double-Sided),480,400,80,2.50,97.00%
+Al2024,Al2024,aluminum,0.500,FeCl₃+HCl,34°Bé,1.290,42.0,0.120,Through (Double-Sided),600,500,100,2.50,96.80%
+Al3003,Al3003,aluminum,0.050,FeCl₃+HCl,32°Bé,1.270,40.0,2.900,Through (Double-Sided),60,100,10,2.58,97.90%
+Al3003,Al3003,aluminum,0.080,FeCl₃+HCl,32°Bé,1.270,40.0,1.500,Through (Double-Sided),96,100,16,2.58,97.80%
+Al3003,Al3003,aluminum,0.100,FeCl₃+HCl,32°Bé,1.270,40.0,1.100,Through (Double-Sided),120,100,19,2.58,97.80%
+Al3003,Al3003,aluminum,0.150,FeCl₃+HCl,32°Bé,1.270,40.0,0.620,Through (Double-Sided),180,150,29,2.58,97.60%
+Al3003,Al3003,aluminum,0.200,FeCl₃+HCl,32°Bé,1.270,40.0,0.420,Through (Double-Sided),240,200,39,2.58,97.50%
+Al3003,Al3003,aluminum,0.250,FeCl₃+HCl,32°Bé,1.270,40.0,0.300,Through (Double-Sided),300,250,48,2.58,97.40%
+Al3003,Al3003,aluminum,0.300,FeCl₃+HCl,32°Bé,1.270,40.0,0.240,Through (Double-Sided),360,300,58,2.58,97.20%
+Al3003,Al3003,aluminum,0.400,FeCl₃+HCl,32°Bé,1.270,40.0,0.160,Through (Double-Sided),480,400,78,2.58,97.00%
+Al3003,Al3003,aluminum,0.500,FeCl₃+HCl,32°Bé,1.270,40.0,0.120,Through (Double-Sided),600,500,97,2.58,96.80%
+Al3105,Al3105,aluminum,0.050,FeCl₃+HCl,32°Bé,1.270,40.0,2.900,Through (Double-Sided),60,100,10,2.57,97.90%
+Al3105,Al3105,aluminum,0.080,FeCl₃+HCl,32°Bé,1.270,40.0,1.500,Through (Double-Sided),96,100,16,2.57,97.80%
+Al3105,Al3105,aluminum,0.100,FeCl₃+HCl,32°Bé,1.270,40.0,1.100,Through (Double-Sided),120,100,19,2.57,97.80%
+Al3105,Al3105,aluminum,0.150,FeCl₃+HCl,32°Bé,1.270,40.0,0.620,Through (Double-Sided),180,150,29,2.57,97.60%
+Al3105,Al3105,aluminum,0.200,FeCl₃+HCl,32°Bé,1.270,40.0,0.420,Through (Double-Sided),240,200,39,2.57,97.50%
+Al3105,Al3105,aluminum,0.250,FeCl₃+HCl,32°Bé,1.270,40.0,0.300,Through (Double-Sided),300,250,49,2.57,97.40%
+Al3105,Al3105,aluminum,0.300,FeCl₃+HCl,32°Bé,1.270,40.0,0.240,Through (Double-Sided),360,300,58,2.57,97.20%
+Al3105,Al3105,aluminum,0.400,FeCl₃+HCl,32°Bé,1.270,40.0,0.160,Through (Double-Sided),480,400,78,2.57,97.00%
+Al3105,Al3105,aluminum,0.500,FeCl₃+HCl,32°Bé,1.270,40.0,0.120,Through (Double-Sided),600,500,97,2.57,96.80%
+Al5005,Al5005,aluminum,0.100,FeCl₃+HCl,32°Bé,1.270,40.0,1.080,Through (Double-Sided),120,100,20,2.55,97.50%
+Al5005,Al5005,aluminum,0.200,FeCl₃+HCl,32°Bé,1.270,40.0,0.410,Through (Double-Sided),240,200,39,2.55,97.30%
+Al5005,Al5005,aluminum,0.300,FeCl₃+HCl,32°Bé,1.270,40.0,0.230,Through (Double-Sided),360,300,59,2.55,97.00%
+Al5005,Al5005,aluminum,0.500,FeCl₃+HCl,32°Bé,1.270,40.0,0.120,Through (Double-Sided),600,500,98,2.55,96.50%
+Al5052,Al5052,aluminum,0.050,FeCl₃+HCl,32°Bé,1.270,40.0,2.900,Through (Double-Sided),60,100,10,2.55,97.90%
+Al5052,Al5052,aluminum,0.080,FeCl₃+HCl,32°Bé,1.270,40.0,1.500,Through (Double-Sided),96,100,16,2.55,97.80%
+Al5052,Al5052,aluminum,0.100,FeCl₃+HCl,32°Bé,1.270,40.0,1.100,Through (Double-Sided),120,100,20,2.55,97.80%
+Al5052,Al5052,aluminum,0.150,FeCl₃+HCl,32°Bé,1.270,40.0,0.620,Through (Double-Sided),180,150,29,2.55,97.60%
+Al5052,Al5052,aluminum,0.200,FeCl₃+HCl,32°Bé,1.270,40.0,0.420,Through (Double-Sided),240,200,39,2.55,97.50%
+Al5052,Al5052,aluminum,0.250,FeCl₃+HCl,32°Bé,1.270,40.0,0.300,Through (Double-Sided),300,250,49,2.55,97.40%
+Al5052,Al5052,aluminum,0.300,FeCl₃+HCl,32°Bé,1.270,40.0,0.240,Through (Double-Sided),360,300,59,2.55,97.20%
+Al5052,Al5052,aluminum,0.012,FeCl₃+HCl,32°Bé,1.270,40.0,21.410,Through (Double-Sided),15,100,2,2.55,98.00%
+Al5052,Al5052,aluminum,0.400,FeCl₃+HCl,32°Bé,1.270,40.0,0.160,Through (Double-Sided),480,400,78,2.55,97.00%
+Al5052,Al5052,aluminum,0.018,FeCl₃+HCl,32°Bé,1.270,40.0,12.130,Through (Double-Sided),22,100,4,2.55,98.00%
+Al5052,Al5052,aluminum,0.500,FeCl₃+HCl,32°Bé,1.270,40.0,0.120,Through (Double-Sided),600,500,98,2.55,96.80%
+Al5052,Al5052,aluminum,0.025,FeCl₃+HCl,32°Bé,1.270,40.0,7.660,Through (Double-Sided),30,100,5,2.55,97.90%
+Al5052,Al5052,aluminum,0.035,FeCl₃+HCl,32°Bé,1.270,40.0,4.780,Through (Double-Sided),42,100,7,2.55,97.90%
+Al5052,Al5052,aluminum,0.060,FeCl₃+HCl,32°Bé,1.270,40.0,2.250,Through (Double-Sided),72,100,12,2.55,97.80%
+Al5052,Al5052,aluminum,0.080,FeCl₃+HCl,32°Bé,1.270,40.0,1.500,Through (Double-Sided),96,100,16,2.55,97.80%
+Al5052,Al5052,aluminum,0.120,FeCl₃+HCl,32°Bé,1.270,40.0,0.850,Through (Double-Sided),144,120,24,2.55,97.70%
+Al5052,Al5052,aluminum,0.180,FeCl₃+HCl,32°Bé,1.270,40.0,0.480,Through (Double-Sided),216,180,35,2.55,97.50%
+Al5052,Al5052,aluminum,0.250,FeCl₃+HCl,32°Bé,1.270,40.0,0.300,Through (Double-Sided),300,250,49,2.55,97.40%
+Al5052,Al5052,aluminum,0.350,FeCl₃+HCl,32°Bé,1.270,40.0,0.190,Through (Double-Sided),420,350,69,2.55,97.10%
+Al5052,Al5052,aluminum,0.006,FeCl₃+HCl,32°Bé,1.270,40.0,74.850,Through (Double-Sided),8,100,1,2.55,98.00%
+Al5052,Al5052,aluminum,0.008,FeCl₃+HCl,32°Bé,1.270,40.0,48.610,Through (Double-Sided),10,100,2,2.55,98.00%
+Al5052,Al5052,aluminum,0.010,FeCl₃+HCl,32°Bé,1.270,40.0,34.790,Through (Double-Sided),12,100,2,2.55,98.00%
+Al5052,Al5052,aluminum,0.020,FeCl₃+HCl,32°Bé,1.270,40.0,10.470,Through (Double-Sided),24,100,4,2.55,98.10%
+Al5052,Al5052,aluminum,0.012,FeCl₃+HCl,32°Bé,1.270,40.0,26.460,Through (Double-Sided),15,100,2,2.55,98.00%
+Al5052,Al5052,aluminum,0.030,FeCl₃+HCl,32°Bé,1.270,40.0,5.940,Through (Double-Sided),36,100,6,2.55,98.00%
+Al5052,Al5052,aluminum,0.040,FeCl₃+HCl,32°Bé,1.270,40.0,3.970,Through (Double-Sided),48,100,8,2.55,98.00%
+Al5052,Al5052,aluminum,0.060,FeCl₃+HCl,32°Bé,1.270,40.0,2.250,Through (Double-Sided),72,100,12,2.55,97.90%
+Al5052,Al5052,aluminum,0.080,FeCl₃+HCl,32°Bé,1.270,40.0,1.500,Through (Double-Sided),96,100,16,2.55,97.80%
+Al5083,Al5083,aluminum,0.050,FeCl₃+HCl,32°Bé,1.270,40.0,2.900,Through (Double-Sided),60,100,10,2.52,97.90%
+Al5083,Al5083,aluminum,0.080,FeCl₃+HCl,32°Bé,1.270,40.0,1.500,Through (Double-Sided),96,100,16,2.52,97.80%
+Al5083,Al5083,aluminum,0.100,FeCl₃+HCl,32°Bé,1.270,40.0,1.100,Through (Double-Sided),120,100,20,2.52,97.80%
+Al5083,Al5083,aluminum,0.150,FeCl₃+HCl,32°Bé,1.270,40.0,0.620,Through (Double-Sided),180,150,30,2.52,97.60%
+Al5083,Al5083,aluminum,0.200,FeCl₃+HCl,32°Bé,1.270,40.0,0.420,Through (Double-Sided),240,200,40,2.52,97.50%
+Al5083,Al5083,aluminum,0.250,FeCl₃+HCl,32°Bé,1.270,40.0,0.300,Through (Double-Sided),300,250,50,2.52,97.40%
+Al5083,Al5083,aluminum,0.300,FeCl₃+HCl,32°Bé,1.270,40.0,0.240,Through (Double-Sided),360,300,60,2.52,97.20%
+Al5083,Al5083,aluminum,0.400,FeCl₃+HCl,32°Bé,1.270,40.0,0.160,Through (Double-Sided),480,400,79,2.52,97.00%
+Al5083,Al5083,aluminum,0.500,FeCl₃+HCl,32°Bé,1.270,40.0,0.120,Through (Double-Sided),600,500,99,2.52,96.80%
+Al5182,Al5182,aluminum,0.100,FeCl₃+HCl,32°Bé,1.270,40.0,1.080,Through (Double-Sided),120,100,20,2.53,97.50%
+Al5182,Al5182,aluminum,0.200,FeCl₃+HCl,32°Bé,1.270,40.0,0.410,Through (Double-Sided),240,200,40,2.53,97.30%
+Al5182,Al5182,aluminum,0.300,FeCl₃+HCl,32°Bé,1.270,40.0,0.230,Through (Double-Sided),360,300,59,2.53,97.00%
+Al5182,Al5182,aluminum,0.500,FeCl₃+HCl,32°Bé,1.270,40.0,0.120,Through (Double-Sided),600,500,99,2.53,96.50%
+Al5754,Al5754,aluminum,0.050,FeCl₃+HCl,32°Bé,1.270,40.0,2.900,Through (Double-Sided),60,100,10,2.53,97.90%
+Al5754,Al5754,aluminum,0.080,FeCl₃+HCl,32°Bé,1.270,40.0,1.500,Through (Double-Sided),96,100,16,2.53,97.80%
+Al5754,Al5754,aluminum,0.100,FeCl₃+HCl,32°Bé,1.270,40.0,1.100,Through (Double-Sided),120,100,20,2.53,97.80%
+Al5754,Al5754,aluminum,0.150,FeCl₃+HCl,32°Bé,1.270,40.0,0.620,Through (Double-Sided),180,150,30,2.53,97.60%
+Al5754,Al5754,aluminum,0.200,FeCl₃+HCl,32°Bé,1.270,40.0,0.420,Through (Double-Sided),240,200,40,2.53,97.50%
+Al5754,Al5754,aluminum,0.250,FeCl₃+HCl,32°Bé,1.270,40.0,0.300,Through (Double-Sided),300,250,49,2.53,97.40%
+Al5754,Al5754,aluminum,0.300,FeCl₃+HCl,32°Bé,1.270,40.0,0.240,Through (Double-Sided),360,300,59,2.53,97.20%
+Al5754,Al5754,aluminum,0.400,FeCl₃+HCl,32°Bé,1.270,40.0,0.160,Through (Double-Sided),480,400,79,2.53,97.00%
+Al5754,Al5754,aluminum,0.500,FeCl₃+HCl,32°Bé,1.270,40.0,0.120,Through (Double-Sided),600,500,99,2.53,96.80%
+Al6005,Al6005,aluminum,0.100,FeCl₃+HCl,34°Bé,1.290,42.0,1.080,Through (Double-Sided),120,100,20,2.51,97.50%
+Al6005,Al6005,aluminum,0.200,FeCl₃+HCl,34°Bé,1.290,42.0,0.410,Through (Double-Sided),240,200,40,2.51,97.30%
+Al6005,Al6005,aluminum,0.300,FeCl₃+HCl,34°Bé,1.290,42.0,0.230,Through (Double-Sided),360,300,60,2.51,97.00%
+Al6005,Al6005,aluminum,0.500,FeCl₃+HCl,34°Bé,1.290,42.0,0.120,Through (Double-Sided),600,500,100,2.51,96.50%
+Al6061,Al6061,aluminum,0.012,FeCl₃+HCl,34°Bé,1.290,42.0,21.410,Through (Double-Sided),15,100,2,2.52,98.00%
+Al6061,Al6061,aluminum,0.018,FeCl₃+HCl,34°Bé,1.290,42.0,12.130,Through (Double-Sided),22,100,4,2.52,98.00%
+Al6061,Al6061,aluminum,0.025,FeCl₃+HCl,34°Bé,1.290,42.0,7.660,Through (Double-Sided),30,100,5,2.52,97.90%
+Al6061,Al6061,aluminum,0.035,FeCl₃+HCl,34°Bé,1.290,42.0,4.780,Through (Double-Sided),42,100,7,2.52,97.90%
+Al6061,Al6061,aluminum,0.060,FeCl₃+HCl,34°Bé,1.290,42.0,2.250,Through (Double-Sided),72,100,12,2.52,97.80%
+Al6061,Al6061,aluminum,0.080,FeCl₃+HCl,34°Bé,1.290,42.0,1.500,Through (Double-Sided),96,100,16,2.52,97.80%
+Al6061,Al6061,aluminum,0.120,FeCl₃+HCl,34°Bé,1.290,42.0,0.850,Through (Double-Sided),144,120,24,2.52,97.70%
+Al6061,Al6061,aluminum,0.180,FeCl₃+HCl,34°Bé,1.290,42.0,0.480,Through (Double-Sided),216,180,36,2.52,97.50%
+Al6061,Al6061,aluminum,0.250,FeCl₃+HCl,34°Bé,1.290,42.0,0.300,Through (Double-Sided),300,250,50,2.52,97.40%
+Al6061,Al6061,aluminum,0.350,FeCl₃+HCl,34°Bé,1.290,42.0,0.190,Through (Double-Sided),420,350,69,2.52,97.10%
+Al6061,Al6061,aluminum,0.050,FeCl₃+HCl,34°Bé,1.290,42.0,2.900,Through (Double-Sided),60,100,10,2.52,97.90%
+Al6061,Al6061,aluminum,0.080,FeCl₃+HCl,34°Bé,1.290,42.0,1.500,Through (Double-Sided),96,100,16,2.52,97.80%
+Al6061,Al6061,aluminum,0.100,FeCl₃+HCl,34°Bé,1.290,42.0,1.100,Through (Double-Sided),120,100,20,2.52,97.80%
+Al6061,Al6061,aluminum,0.150,FeCl₃+HCl,34°Bé,1.290,42.0,0.620,Through (Double-Sided),180,150,30,2.52,97.60%
+Al6061,Al6061,aluminum,0.200,FeCl₃+HCl,34°Bé,1.290,42.0,0.420,Through (Double-Sided),240,200,40,2.52,97.50%
+Al6061,Al6061,aluminum,0.250,FeCl₃+HCl,34°Bé,1.290,42.0,0.300,Through (Double-Sided),300,250,50,2.52,97.40%
+Al6061,Al6061,aluminum,0.300,FeCl₃+HCl,34°Bé,1.290,42.0,0.240,Through (Double-Sided),360,300,60,2.52,97.20%
+Al6061,Al6061,aluminum,0.400,FeCl₃+HCl,34°Bé,1.290,42.0,0.160,Through (Double-Sided),480,400,79,2.52,97.00%
+Al6061,Al6061,aluminum,0.500,FeCl₃+HCl,34°Bé,1.290,42.0,0.120,Through (Double-Sided),600,500,99,2.52,96.80%
+Al6061,Al6061,aluminum,0.006,FeCl₃+HCl,34°Bé,1.290,42.0,73.480,Through (Double-Sided),8,100,1,2.52,97.80%
+Al6061,Al6061,aluminum,0.008,FeCl₃+HCl,34°Bé,1.290,42.0,47.730,Through (Double-Sided),10,100,2,2.52,97.80%
+Al6061,Al6061,aluminum,0.010,FeCl₃+HCl,34°Bé,1.290,42.0,34.150,Through (Double-Sided),12,100,2,2.52,97.80%
+Al6061,Al6061,aluminum,0.012,FeCl₃+HCl,34°Bé,1.290,42.0,25.980,Through (Double-Sided),15,100,2,2.52,97.80%
+Al6063,Al6063,aluminum,0.050,FeCl₃+HCl,34°Bé,1.290,42.0,2.900,Through (Double-Sided),60,100,10,2.53,97.90%
+Al6063,Al6063,aluminum,0.080,FeCl₃+HCl,34°Bé,1.290,42.0,1.500,Through (Double-Sided),96,100,16,2.53,97.80%
+Al6063,Al6063,aluminum,0.100,FeCl₃+HCl,34°Bé,1.290,42.0,1.100,Through (Double-Sided),120,100,20,2.53,97.80%
+Al6063,Al6063,aluminum,0.150,FeCl₃+HCl,34°Bé,1.290,42.0,0.620,Through (Double-Sided),180,150,30,2.53,97.60%
+Al6063,Al6063,aluminum,0.200,FeCl₃+HCl,34°Bé,1.290,42.0,0.420,Through (Double-Sided),240,200,40,2.53,97.50%
+Al6063,Al6063,aluminum,0.250,FeCl₃+HCl,34°Bé,1.290,42.0,0.300,Through (Double-Sided),300,250,49,2.53,97.40%
+Al6063,Al6063,aluminum,0.300,FeCl₃+HCl,34°Bé,1.290,42.0,0.240,Through (Double-Sided),360,300,59,2.53,97.20%
+Al6063,Al6063,aluminum,0.400,FeCl₃+HCl,34°Bé,1.290,42.0,0.160,Through (Double-Sided),480,400,79,2.53,97.00%
+Al6063,Al6063,aluminum,0.500,FeCl₃+HCl,34°Bé,1.290,42.0,0.120,Through (Double-Sided),600,500,99,2.53,96.80%
+Al6082,Al6082,aluminum,0.050,FeCl₃+HCl,34°Bé,1.290,43.0,2.900,Through (Double-Sided),60,100,10,2.50,97.90%
+Al6082,Al6082,aluminum,0.080,FeCl₃+HCl,34°Bé,1.290,43.0,1.500,Through (Double-Sided),96,100,16,2.50,97.80%
+Al6082,Al6082,aluminum,0.100,FeCl₃+HCl,34°Bé,1.290,43.0,1.100,Through (Double-Sided),120,100,20,2.50,97.80%
+Al6082,Al6082,aluminum,0.150,FeCl₃+HCl,34°Bé,1.290,43.0,0.620,Through (Double-Sided),180,150,30,2.50,97.60%
+Al6082,Al6082,aluminum,0.200,FeCl₃+HCl,34°Bé,1.290,43.0,0.420,Through (Double-Sided),240,200,40,2.50,97.50%
+Al6082,Al6082,aluminum,0.250,FeCl₃+HCl,34°Bé,1.290,43.0,0.300,Through (Double-Sided),300,250,50,2.50,97.40%
+Al6082,Al6082,aluminum,0.300,FeCl₃+HCl,34°Bé,1.290,43.0,0.240,Through (Double-Sided),360,300,60,2.50,97.20%
+Al6082,Al6082,aluminum,0.400,FeCl₃+HCl,34°Bé,1.290,43.0,0.160,Through (Double-Sided),480,400,80,2.50,97.00%
+Al6082,Al6082,aluminum,0.500,FeCl₃+HCl,34°Bé,1.290,43.0,0.120,Through (Double-Sided),600,500,100,2.50,96.80%
+Al6101,Al6101,aluminum,0.100,FeCl₃+HCl,34°Bé,1.290,42.0,1.080,Through (Double-Sided),120,100,20,2.52,97.50%
+Al6101,Al6101,aluminum,0.200,FeCl₃+HCl,34°Bé,1.290,42.0,0.410,Through (Double-Sided),240,200,40,2.52,97.30%
+Al6101,Al6101,aluminum,0.300,FeCl₃+HCl,34°Bé,1.290,42.0,0.230,Through (Double-Sided),360,300,60,2.52,97.00%
+Al6101,Al6101,aluminum,0.500,FeCl₃+HCl,34°Bé,1.290,42.0,0.120,Through (Double-Sided),600,500,99,2.52,96.50%
+Al7050,Al7050,aluminum,0.050,FeCl₃+HCl,36°Bé,1.310,44.0,2.900,Through (Double-Sided),60,100,10,2.47,97.90%
+Al7050,Al7050,aluminum,0.080,FeCl₃+HCl,36°Bé,1.310,44.0,1.500,Through (Double-Sided),96,100,16,2.47,97.80%
+Al7050,Al7050,aluminum,0.100,FeCl₃+HCl,36°Bé,1.310,44.0,1.100,Through (Double-Sided),120,100,20,2.47,97.80%
+Al7050,Al7050,aluminum,0.150,FeCl₃+HCl,36°Bé,1.310,44.0,0.620,Through (Double-Sided),180,150,30,2.47,97.60%
+Al7050,Al7050,aluminum,0.200,FeCl₃+HCl,36°Bé,1.310,44.0,0.420,Through (Double-Sided),240,200,40,2.47,97.50%
+Al7050,Al7050,aluminum,0.250,FeCl₃+HCl,36°Bé,1.310,44.0,0.300,Through (Double-Sided),300,250,51,2.47,97.40%
+Al7050,Al7050,aluminum,0.300,FeCl₃+HCl,36°Bé,1.310,44.0,0.240,Through (Double-Sided),360,300,61,2.47,97.20%
+Al7050,Al7050,aluminum,0.400,FeCl₃+HCl,36°Bé,1.310,44.0,0.160,Through (Double-Sided),480,400,81,2.47,97.00%
+Al7050,Al7050,aluminum,0.500,FeCl₃+HCl,36°Bé,1.310,44.0,0.120,Through (Double-Sided),600,500,101,2.47,96.80%
+Al7075,Al7075,aluminum,0.012,FeCl₃+HCl,36°Bé,1.310,44.0,21.410,Through (Double-Sided),15,100,2,2.48,98.00%
+Al7075,Al7075,aluminum,0.018,FeCl₃+HCl,36°Bé,1.310,44.0,12.130,Through (Double-Sided),22,100,4,2.48,98.00%
+Al7075,Al7075,aluminum,0.025,FeCl₃+HCl,36°Bé,1.310,44.0,7.660,Through (Double-Sided),30,100,5,2.48,97.90%
+Al7075,Al7075,aluminum,0.035,FeCl₃+HCl,36°Bé,1.310,44.0,4.780,Through (Double-Sided),42,100,7,2.48,97.90%
+Al7075,Al7075,aluminum,0.060,FeCl₃+HCl,36°Bé,1.310,44.0,2.250,Through (Double-Sided),72,100,12,2.48,97.80%
+Al7075,Al7075,aluminum,0.080,FeCl₃+HCl,36°Bé,1.310,44.0,1.500,Through (Double-Sided),96,100,16,2.48,97.80%
+Al7075,Al7075,aluminum,0.120,FeCl₃+HCl,36°Bé,1.310,44.0,0.850,Through (Double-Sided),144,120,24,2.48,97.70%
+Al7075,Al7075,aluminum,0.180,FeCl₃+HCl,36°Bé,1.310,44.0,0.480,Through (Double-Sided),216,180,36,2.48,97.50%
+Al7075,Al7075,aluminum,0.250,FeCl₃+HCl,36°Bé,1.310,44.0,0.300,Through (Double-Sided),300,250,50,2.48,97.40%
+Al7075,Al7075,aluminum,0.350,FeCl₃+HCl,36°Bé,1.310,44.0,0.190,Through (Double-Sided),420,350,71,2.48,97.10%
+Al7075,Al7075,aluminum,0.050,FeCl₃+HCl,36°Bé,1.310,44.0,2.900,Through (Double-Sided),60,100,10,2.48,97.90%
+Al7075,Al7075,aluminum,0.080,FeCl₃+HCl,36°Bé,1.310,44.0,1.500,Through (Double-Sided),96,100,16,2.48,97.80%
+Al7075,Al7075,aluminum,0.100,FeCl₃+HCl,36°Bé,1.310,44.0,1.100,Through (Double-Sided),120,100,20,2.48,97.80%
+Al7075,Al7075,aluminum,0.150,FeCl₃+HCl,36°Bé,1.310,44.0,0.620,Through (Double-Sided),180,150,30,2.48,97.60%
+Al7075,Al7075,aluminum,0.200,FeCl₃+HCl,36°Bé,1.310,44.0,0.420,Through (Double-Sided),240,200,40,2.48,97.50%
+Al7075,Al7075,aluminum,0.250,FeCl₃+HCl,36°Bé,1.310,44.0,0.300,Through (Double-Sided),300,250,50,2.48,97.40%
+Al7075,Al7075,aluminum,0.300,FeCl₃+HCl,36°Bé,1.310,44.0,0.240,Through (Double-Sided),360,300,60,2.48,97.20%
+Al7075,Al7075,aluminum,0.400,FeCl₃+HCl,36°Bé,1.310,44.0,0.160,Through (Double-Sided),480,400,81,2.48,97.00%
+Al7075,Al7075,aluminum,0.500,FeCl₃+HCl,36°Bé,1.310,44.0,0.120,Through (Double-Sided),600,500,101,2.48,96.80%
+Al8011,Al8011,aluminum,0.050,FeCl₃+HCl,30°Bé,1.250,38.0,2.900,Through (Double-Sided),60,100,10,2.60,97.90%
+Al8011,Al8011,aluminum,0.080,FeCl₃+HCl,30°Bé,1.250,38.0,1.500,Through (Double-Sided),96,100,15,2.60,97.80%
+Al8011,Al8011,aluminum,0.100,FeCl₃+HCl,30°Bé,1.250,38.0,1.100,Through (Double-Sided),120,100,19,2.60,97.80%
+Al8011,Al8011,aluminum,0.150,FeCl₃+HCl,30°Bé,1.250,38.0,0.620,Through (Double-Sided),180,150,29,2.60,97.60%
+Al8011,Al8011,aluminum,0.200,FeCl₃+HCl,30°Bé,1.250,38.0,0.420,Through (Double-Sided),240,200,38,2.60,97.50%
+Al8011,Al8011,aluminum,0.250,FeCl₃+HCl,30°Bé,1.250,38.0,0.300,Through (Double-Sided),300,250,48,2.60,97.40%
+Al8011,Al8011,aluminum,0.300,FeCl₃+HCl,30°Bé,1.250,38.0,0.240,Through (Double-Sided),360,300,58,2.60,97.20%
+Al8011,Al8011,aluminum,0.400,FeCl₃+HCl,30°Bé,1.250,38.0,0.160,Through (Double-Sided),480,400,77,2.60,97.00%
+Al8011,Al8011,aluminum,0.500,FeCl₃+HCl,30°Bé,1.250,38.0,0.120,Through (Double-Sided),600,500,96,2.60,96.80%
+AM350 Stainless Steel,AM350 Stainless Steel,stainless_steel,0.100,FeCl₃+HCl,46°Bé,1.430,54.0,0.820,Through (Double-Sided),120,100,20,2.55,95.90%
+AM350 Stainless Steel,AM350 Stainless Steel,stainless_steel,0.200,FeCl₃+HCl,46°Bé,1.430,54.0,0.290,Through (Double-Sided),240,200,39,2.55,95.60%
+AM350 Stainless Steel,AM350 Stainless Steel,stainless_steel,0.300,FeCl₃+HCl,46°Bé,1.430,54.0,0.160,Through (Double-Sided),360,300,59,2.55,95.30%
+Au Pure Gold,Au Pure Gold,precious_metal,0.030,Aqua Regia (3:1 HCl:HNO₃),—,1.150,28.0,4.870,Through (Double-Sided),36,100,5,2.75,98.40%
+Au Pure Gold,Au Pure Gold,precious_metal,0.050,Aqua Regia (3:1 HCl:HNO₃),—,1.150,28.0,2.260,Through (Double-Sided),60,100,9,2.75,98.40%
+Au Pure Gold,Au Pure Gold,precious_metal,0.100,Aqua Regia (3:1 HCl:HNO₃),—,1.150,28.0,0.800,Through (Double-Sided),120,100,18,2.75,98.30%
+C1020 OF Copper,C1020 Oxygen-Free Copper,copper_alloy,0.050,FeCl₃,36°Bé,1.340,46.0,3.220,Through (Double-Sided),60,100,9,2.83,98.40%
+C1020 OF Copper,C1020 Oxygen-Free Copper,copper_alloy,0.100,FeCl₃,36°Bé,1.340,46.0,1.220,Through (Double-Sided),120,100,18,2.83,98.20%
+C1020 OF Copper,C1020 Oxygen-Free Copper,copper_alloy,0.200,FeCl₃,36°Bé,1.340,46.0,0.460,Through (Double-Sided),240,200,35,2.83,98.00%
+C1020 OF Copper,C1020 Oxygen-Free Copper,copper_alloy,0.300,FeCl₃,36°Bé,1.340,46.0,0.260,Through (Double-Sided),360,300,53,2.83,97.80%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.008,FeCl₃,34°Bé,1.320,44.0,44.630,Through (Double-Sided),10,100,1,2.88,99.00%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.010,FeCl₃,34°Bé,1.320,44.0,32.650,Through (Double-Sided),12,100,2,2.88,99.00%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.012,FeCl₃,34°Bé,1.320,44.0,25.300,Through (Double-Sided),15,100,2,2.88,99.00%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.015,FeCl₃,34°Bé,1.320,44.0,18.510,Through (Double-Sided),18,100,3,2.88,99.00%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.012,FeCl₃,36°Bé,1.340,44.0,24.330,Through (Double-Sided),15,100,2,2.85,98.80%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.018,FeCl₃,36°Bé,1.340,44.0,13.790,Through (Double-Sided),22,100,3,2.85,98.80%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.025,FeCl₃,36°Bé,1.340,44.0,8.710,Through (Double-Sided),30,100,4,2.85,98.80%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.035,FeCl₃,36°Bé,1.340,44.0,5.440,Through (Double-Sided),42,100,6,2.85,98.80%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.012,FeCl₃,36°Bé,1.340,46.0,22.960,Through (Double-Sided),15,100,2,2.82,98.20%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.018,FeCl₃,36°Bé,1.340,46.0,13.020,Through (Double-Sided),22,100,3,2.82,98.20%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.025,FeCl₃,36°Bé,1.340,46.0,8.220,Through (Double-Sided),30,100,4,2.82,98.10%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.035,FeCl₃,36°Bé,1.340,46.0,5.130,Through (Double-Sided),42,100,6,2.82,98.10%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.080,FeCl₃,36°Bé,1.340,46.0,1.610,Through (Double-Sided),96,100,14,2.82,98.00%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.120,FeCl₃,36°Bé,1.340,46.0,0.910,Through (Double-Sided),144,120,21,2.82,97.90%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.180,FeCl₃,36°Bé,1.340,46.0,0.520,Through (Double-Sided),216,180,32,2.82,97.80%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.250,FeCl₃,36°Bé,1.340,46.0,0.330,Through (Double-Sided),300,250,44,2.82,97.60%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.350,FeCl₃,36°Bé,1.340,46.0,0.200,Through (Double-Sided),420,350,62,2.82,97.30%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.450,FeCl₃,36°Bé,1.340,46.0,0.140,Through (Double-Sided),540,450,80,2.82,97.10%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.006,FeCl₃,36°Bé,1.340,46.0,85.050,Through (Double-Sided),8,100,1,2.82,98.50%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.008,FeCl₃,36°Bé,1.340,46.0,55.240,Through (Double-Sided),10,100,1,2.82,98.50%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.010,FeCl₃,36°Bé,1.340,46.0,39.530,Through (Double-Sided),12,100,2,2.82,98.50%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.030,FeCl₃,36°Bé,1.340,46.0,6.740,Through (Double-Sided),36,100,5,2.82,98.40%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.050,FeCl₃,36°Bé,1.340,46.0,3.300,Through (Double-Sided),60,100,9,2.82,98.40%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.080,FeCl₃,36°Bé,1.340,46.0,1.710,Through (Double-Sided),96,100,14,2.82,98.30%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.100,FeCl₃,36°Bé,1.340,46.0,1.250,Through (Double-Sided),120,100,18,2.82,98.20%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.150,FeCl₃,36°Bé,1.340,46.0,0.710,Through (Double-Sided),180,150,27,2.82,98.10%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.200,FeCl₃,36°Bé,1.340,46.0,0.470,Through (Double-Sided),240,200,35,2.82,98.00%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.250,FeCl₃,36°Bé,1.340,46.0,0.350,Through (Double-Sided),300,250,44,2.82,97.90%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.300,FeCl₃,36°Bé,1.340,46.0,0.270,Through (Double-Sided),360,300,53,2.82,97.80%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.400,FeCl₃,36°Bé,1.340,46.0,0.180,Through (Double-Sided),480,400,71,2.82,97.50%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.500,FeCl₃,36°Bé,1.340,46.0,0.130,Through (Double-Sided),600,500,89,2.82,97.20%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.020,FeCl₃,36°Bé,1.340,45.0,11.900,Through (Double-Sided),24,100,4,2.83,98.70%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.050,FeCl₃,36°Bé,1.340,44.0,2.510,Half-Depth (Single-Sided),60,100,9,2.85,98.70%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.100,FeCl₃,36°Bé,1.340,44.0,0.950,Half-Depth (Single-Sided),120,100,18,2.85,98.60%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.012,FeCl₃,36°Bé,1.340,46.0,30.070,Half-Depth (Single-Sided),15,100,2,2.82,98.50%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.200,FeCl₃,36°Bé,1.340,44.0,0.360,Half-Depth (Single-Sided),240,200,35,2.85,98.40%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.300,FeCl₃,36°Bé,1.340,44.0,0.200,Half-Depth (Single-Sided),360,300,53,2.85,98.20%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.030,FeCl₃,36°Bé,1.340,45.0,6.740,Through (Double-Sided),36,100,5,2.83,98.60%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.040,FeCl₃,36°Bé,1.340,45.0,4.510,Through (Double-Sided),48,100,7,2.83,98.60%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.060,FeCl₃,36°Bé,1.340,45.0,2.560,Through (Double-Sided),72,100,11,2.83,98.50%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.080,FeCl₃,36°Bé,1.340,45.0,1.710,Through (Double-Sided),96,100,14,2.83,98.40%
+C1100 T2 Pure Copper,C1100 T2 Pure Copper,copper_alloy,0.006,FeCl₃,34°Bé,1.320,44.0,66.760,Through (Double-Sided),8,100,1,2.88,99.00%
+C17200 Beryllium Copper,C17200 Beryllium Copper,copper_alloy,0.050,FeCl₃+HCl,42°Bé,1.390,48.0,2.770,Through (Double-Sided),60,100,9,2.80,97.50%
+C17200 Beryllium Copper,C17200 Beryllium Copper,copper_alloy,0.100,FeCl₃+HCl,42°Bé,1.390,48.0,0.980,Through (Double-Sided),120,100,18,2.80,97.30%
+C17200 Beryllium Copper,C17200 Beryllium Copper,copper_alloy,0.200,FeCl₃+HCl,42°Bé,1.390,48.0,0.350,Through (Double-Sided),240,200,36,2.80,97.10%
+C17200 Beryllium Copper,C17200 Beryllium Copper,copper_alloy,0.300,FeCl₃+HCl,42°Bé,1.390,48.0,0.190,Through (Double-Sided),360,300,54,2.80,96.80%
+C17300 Beryllium Copper,C17300 Beryllium Copper,copper_alloy,0.050,FeCl₃+HCl,42°Bé,1.390,48.0,2.770,Through (Double-Sided),60,100,9,2.78,97.50%
+C17300 Beryllium Copper,C17300 Beryllium Copper,copper_alloy,0.100,FeCl₃+HCl,42°Bé,1.390,48.0,0.980,Through (Double-Sided),120,100,18,2.78,97.30%
+C17300 Beryllium Copper,C17300 Beryllium Copper,copper_alloy,0.200,FeCl₃+HCl,42°Bé,1.390,48.0,0.350,Through (Double-Sided),240,200,36,2.78,97.10%
+C17300 Beryllium Copper,C17300 Beryllium Copper,copper_alloy,0.300,FeCl₃+HCl,42°Bé,1.390,48.0,0.190,Through (Double-Sided),360,300,54,2.78,96.80%
+C194 Copper-Iron Alloy,C194 Copper-Iron Alloy,copper_alloy,0.100,FeCl₃,36°Bé,1.340,46.0,1.150,Through (Double-Sided),120,100,18,2.80,97.80%
+C194 Copper-Iron Alloy,C194 Copper-Iron Alloy,copper_alloy,0.150,FeCl₃,36°Bé,1.340,46.0,0.650,Through (Double-Sided),180,150,27,2.80,97.60%
+C194 Copper-Iron Alloy,C194 Copper-Iron Alloy,copper_alloy,0.200,FeCl₃,36°Bé,1.340,46.0,0.440,Through (Double-Sided),240,200,36,2.80,97.50%
+C194 Copper-Iron Alloy,C194 Copper-Iron Alloy,copper_alloy,0.250,FeCl₃,36°Bé,1.340,46.0,0.320,Through (Double-Sided),300,250,45,2.80,97.40%
+C194 Copper-Iron Alloy,C194 Copper-Iron Alloy,copper_alloy,0.300,FeCl₃,36°Bé,1.340,46.0,0.250,Through (Double-Sided),360,300,54,2.80,97.20%
+C197 Copper-Iron Alloy,C197 Copper-Iron Alloy,copper_alloy,0.100,FeCl₃,36°Bé,1.340,46.0,1.150,Through (Double-Sided),120,100,18,2.78,97.80%
+C197 Copper-Iron Alloy,C197 Copper-Iron Alloy,copper_alloy,0.150,FeCl₃,36°Bé,1.340,46.0,0.650,Through (Double-Sided),180,150,27,2.78,97.60%
+C197 Copper-Iron Alloy,C197 Copper-Iron Alloy,copper_alloy,0.200,FeCl₃,36°Bé,1.340,46.0,0.440,Through (Double-Sided),240,200,36,2.78,97.50%
+C197 Copper-Iron Alloy,C197 Copper-Iron Alloy,copper_alloy,0.250,FeCl₃,36°Bé,1.340,46.0,0.320,Through (Double-Sided),300,250,45,2.78,97.40%
+C197 Copper-Iron Alloy,C197 Copper-Iron Alloy,copper_alloy,0.300,FeCl₃,36°Bé,1.340,46.0,0.250,Through (Double-Sided),360,300,54,2.78,97.20%
+C2600 Brass,C2600 Brass,copper_alloy,0.050,FeCl₃,38°Bé,1.360,44.0,3.110,Through (Double-Sided),60,100,9,2.80,98.10%
+C2600 Brass,C2600 Brass,copper_alloy,0.100,FeCl₃,38°Bé,1.360,44.0,1.180,Through (Double-Sided),120,100,18,2.80,98.00%
+C2600 Brass,C2600 Brass,copper_alloy,0.150,FeCl₃,38°Bé,1.360,44.0,0.670,Through (Double-Sided),180,150,27,2.80,97.80%
+C2600 Brass,C2600 Brass,copper_alloy,0.200,FeCl₃,38°Bé,1.360,44.0,0.450,Through (Double-Sided),240,200,36,2.80,97.70%
+C2600 Brass,C2600 Brass,copper_alloy,0.300,FeCl₃,38°Bé,1.360,44.0,0.250,Through (Double-Sided),360,300,54,2.80,97.50%
+C2600 Brass,C2600 Brass,copper_alloy,0.500,FeCl₃,38°Bé,1.360,44.0,0.120,Through (Double-Sided),600,500,89,2.80,97.00%
+C2680 Brass,C2680 Brass,copper_alloy,0.050,FeCl₃,38°Bé,1.360,44.0,3.110,Through (Double-Sided),60,100,9,2.79,98.10%
+C2680 Brass,C2680 Brass,copper_alloy,0.100,FeCl₃,38°Bé,1.360,44.0,1.180,Through (Double-Sided),120,100,18,2.79,98.00%
+C2680 Brass,C2680 Brass,copper_alloy,0.150,FeCl₃,38°Bé,1.360,44.0,0.670,Through (Double-Sided),180,150,27,2.79,97.80%
+C2680 Brass,C2680 Brass,copper_alloy,0.200,FeCl₃,38°Bé,1.360,44.0,0.450,Through (Double-Sided),240,200,36,2.79,97.70%
+C2680 Brass,C2680 Brass,copper_alloy,0.300,FeCl₃,38°Bé,1.360,44.0,0.250,Through (Double-Sided),360,300,54,2.79,97.50%
+C2680 Brass,C2680 Brass,copper_alloy,0.500,FeCl₃,38°Bé,1.360,44.0,0.120,Through (Double-Sided),600,500,90,2.79,97.00%
+C5101 Phosphor Bronze,C5101 Phosphor Bronze,copper_alloy,0.050,FeCl₃,40°Bé,1.380,46.0,2.770,Through (Double-Sided),60,100,9,2.74,97.80%
+C5101 Phosphor Bronze,C5101 Phosphor Bronze,copper_alloy,0.100,FeCl₃,40°Bé,1.380,46.0,1.050,Through (Double-Sided),120,100,18,2.74,97.70%
+C5101 Phosphor Bronze,C5101 Phosphor Bronze,copper_alloy,0.200,FeCl₃,40°Bé,1.380,46.0,0.400,Through (Double-Sided),240,200,36,2.74,97.40%
+C5101 Phosphor Bronze,C5101 Phosphor Bronze,copper_alloy,0.300,FeCl₃,40°Bé,1.380,46.0,0.230,Through (Double-Sided),360,300,55,2.74,97.20%
+C5101 Phosphor Bronze,C5101 Phosphor Bronze,copper_alloy,0.500,FeCl₃,40°Bé,1.380,46.0,0.120,Through (Double-Sided),600,500,91,2.74,96.70%
+C5102 Phosphor Bronze,C5102 Phosphor Bronze,copper_alloy,0.050,FeCl₃,40°Bé,1.380,46.0,2.770,Through (Double-Sided),60,100,9,2.74,97.80%
+C5102 Phosphor Bronze,C5102 Phosphor Bronze,copper_alloy,0.100,FeCl₃,40°Bé,1.380,46.0,1.050,Through (Double-Sided),120,100,18,2.74,97.70%
+C5102 Phosphor Bronze,C5102 Phosphor Bronze,copper_alloy,0.200,FeCl₃,40°Bé,1.380,46.0,0.400,Through (Double-Sided),240,200,36,2.74,97.40%
+C5102 Phosphor Bronze,C5102 Phosphor Bronze,copper_alloy,0.300,FeCl₃,40°Bé,1.380,46.0,0.230,Through (Double-Sided),360,300,55,2.74,97.20%
+C5102 Phosphor Bronze,C5102 Phosphor Bronze,copper_alloy,0.500,FeCl₃,40°Bé,1.380,46.0,0.120,Through (Double-Sided),600,500,91,2.74,96.70%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.050,FeCl₃,40°Bé,1.380,46.0,2.770,Through (Double-Sided),60,100,9,2.75,97.80%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.100,FeCl₃,40°Bé,1.380,46.0,1.050,Through (Double-Sided),120,100,18,2.75,97.70%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.200,FeCl₃,40°Bé,1.380,46.0,0.400,Through (Double-Sided),240,200,36,2.75,97.40%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.300,FeCl₃,40°Bé,1.380,46.0,0.230,Through (Double-Sided),360,300,55,2.75,97.20%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.500,FeCl₃,40°Bé,1.380,46.0,0.120,Through (Double-Sided),600,500,91,2.75,96.70%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.012,FeCl₃,40°Bé,1.380,46.0,22.960,Through (Double-Sided),15,100,2,2.75,98.20%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.018,FeCl₃,40°Bé,1.380,46.0,13.020,Through (Double-Sided),22,100,3,2.75,98.20%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.025,FeCl₃,40°Bé,1.380,46.0,8.220,Through (Double-Sided),30,100,5,2.75,98.10%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.035,FeCl₃,40°Bé,1.380,46.0,5.130,Through (Double-Sided),42,100,6,2.75,98.10%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.080,FeCl₃,40°Bé,1.380,46.0,1.610,Through (Double-Sided),96,100,15,2.75,98.00%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.120,FeCl₃,40°Bé,1.380,46.0,0.910,Through (Double-Sided),144,120,22,2.75,97.90%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.180,FeCl₃,40°Bé,1.380,46.0,0.520,Through (Double-Sided),216,180,33,2.75,97.80%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.250,FeCl₃,40°Bé,1.380,46.0,0.330,Through (Double-Sided),300,250,45,2.75,97.60%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.350,FeCl₃,40°Bé,1.380,46.0,0.200,Through (Double-Sided),420,350,64,2.75,97.30%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.450,FeCl₃,40°Bé,1.380,46.0,0.140,Through (Double-Sided),540,450,82,2.75,97.10%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.006,FeCl₃,40°Bé,1.380,46.0,71.440,Through (Double-Sided),8,100,1,2.75,97.90%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.008,FeCl₃,40°Bé,1.380,46.0,46.400,Through (Double-Sided),10,100,1,2.75,97.90%
+C5191 Phosphor Bronze,C5191 Phosphor Bronze,copper_alloy,0.010,FeCl₃,40°Bé,1.380,46.0,33.200,Through (Double-Sided),12,100,2,2.75,97.90%
+C5210 Phosphor Bronze,C5210 Phosphor Bronze,copper_alloy,0.050,FeCl₃,40°Bé,1.380,46.0,2.770,Through (Double-Sided),60,100,9,2.76,97.80%
+C5210 Phosphor Bronze,C5210 Phosphor Bronze,copper_alloy,0.100,FeCl₃,40°Bé,1.380,46.0,1.050,Through (Double-Sided),120,100,18,2.76,97.70%
+C5210 Phosphor Bronze,C5210 Phosphor Bronze,copper_alloy,0.200,FeCl₃,40°Bé,1.380,46.0,0.400,Through (Double-Sided),240,200,36,2.76,97.40%
+C5210 Phosphor Bronze,C5210 Phosphor Bronze,copper_alloy,0.300,FeCl₃,40°Bé,1.380,46.0,0.230,Through (Double-Sided),360,300,54,2.76,97.20%
+C5210 Phosphor Bronze,C5210 Phosphor Bronze,copper_alloy,0.500,FeCl₃,40°Bé,1.380,46.0,0.120,Through (Double-Sided),600,500,91,2.76,96.70%
+C7100 Cupronickel,C7100 Cupronickel,copper_alloy,0.050,FeCl₃+HCl,42°Bé,1.390,46.0,2.830,Through (Double-Sided),60,100,9,2.72,97.10%
+C7100 Cupronickel,C7100 Cupronickel,copper_alloy,0.100,FeCl₃+HCl,42°Bé,1.390,46.0,1.000,Through (Double-Sided),120,100,18,2.72,97.00%
+C7100 Cupronickel,C7100 Cupronickel,copper_alloy,0.200,FeCl₃+HCl,42°Bé,1.390,46.0,0.350,Through (Double-Sided),240,200,37,2.72,96.70%
+C7100 Cupronickel,C7100 Cupronickel,copper_alloy,0.300,FeCl₃+HCl,42°Bé,1.390,46.0,0.190,Through (Double-Sided),360,300,55,2.72,96.50%
+C7150 Cupronickel,C7150 Cupronickel,copper_alloy,0.050,FeCl₃+HCl,42°Bé,1.390,46.0,2.830,Through (Double-Sided),60,100,9,2.70,97.10%
+C7150 Cupronickel,C7150 Cupronickel,copper_alloy,0.100,FeCl₃+HCl,42°Bé,1.390,46.0,1.000,Through (Double-Sided),120,100,19,2.70,97.00%
+C7150 Cupronickel,C7150 Cupronickel,copper_alloy,0.200,FeCl₃+HCl,42°Bé,1.390,46.0,0.350,Through (Double-Sided),240,200,37,2.70,96.70%
+C7150 Cupronickel,C7150 Cupronickel,copper_alloy,0.300,FeCl₃+HCl,42°Bé,1.390,46.0,0.190,Through (Double-Sided),360,300,56,2.70,96.50%
+C7521 Nickel Silver,C7521 Nickel Silver,copper_alloy,0.050,FeCl₃+HCl,42°Bé,1.390,46.0,2.970,Through (Double-Sided),60,100,9,2.70,97.40%
+C7521 Nickel Silver,C7521 Nickel Silver,copper_alloy,0.100,FeCl₃+HCl,42°Bé,1.390,46.0,1.050,Through (Double-Sided),120,100,19,2.70,97.20%
+C7521 Nickel Silver,C7521 Nickel Silver,copper_alloy,0.200,FeCl₃+HCl,42°Bé,1.390,46.0,0.370,Through (Double-Sided),240,200,37,2.70,97.00%
+C7521 Nickel Silver,C7521 Nickel Silver,copper_alloy,0.300,FeCl₃+HCl,42°Bé,1.390,46.0,0.200,Through (Double-Sided),360,300,56,2.70,96.80%
+C7541 Nickel Silver,C7541 Nickel Silver,copper_alloy,0.050,FeCl₃+HCl,42°Bé,1.390,46.0,2.970,Through (Double-Sided),60,100,9,2.68,97.40%
+C7541 Nickel Silver,C7541 Nickel Silver,copper_alloy,0.100,FeCl₃+HCl,42°Bé,1.390,46.0,1.050,Through (Double-Sided),120,100,19,2.68,97.20%
+C7541 Nickel Silver,C7541 Nickel Silver,copper_alloy,0.200,FeCl₃+HCl,42°Bé,1.390,46.0,0.370,Through (Double-Sided),240,200,37,2.68,97.00%
+C7541 Nickel Silver,C7541 Nickel Silver,copper_alloy,0.300,FeCl₃+HCl,42°Bé,1.390,46.0,0.200,Through (Double-Sided),360,300,56,2.68,96.80%
+C7701 Nickel Silver,C7701 Nickel Silver,copper_alloy,0.050,FeCl₃+HCl,42°Bé,1.390,46.0,2.970,Through (Double-Sided),60,100,9,2.65,97.40%
+C7701 Nickel Silver,C7701 Nickel Silver,copper_alloy,0.100,FeCl₃+HCl,42°Bé,1.390,46.0,1.050,Through (Double-Sided),120,100,19,2.65,97.20%
+C7701 Nickel Silver,C7701 Nickel Silver,copper_alloy,0.200,FeCl₃+HCl,42°Bé,1.390,46.0,0.370,Through (Double-Sided),240,200,38,2.65,97.00%
+C7701 Nickel Silver,C7701 Nickel Silver,copper_alloy,0.300,FeCl₃+HCl,42°Bé,1.390,46.0,0.200,Through (Double-Sided),360,300,57,2.65,96.80%
+DT4 Pure Iron,DT4 Pure Iron,other,0.050,FeCl₃+HCl,40°Bé,1.380,46.0,2.770,Through (Double-Sided),60,100,9,2.80,96.80%
+DT4 Pure Iron,DT4 Pure Iron,other,0.100,FeCl₃+HCl,40°Bé,1.380,46.0,0.980,Through (Double-Sided),120,100,18,2.80,96.70%
+DT4 Pure Iron,DT4 Pure Iron,other,0.200,FeCl₃+HCl,40°Bé,1.380,46.0,0.350,Through (Double-Sided),240,200,36,2.80,96.40%
+DT4 Pure Iron,DT4 Pure Iron,other,0.300,FeCl₃+HCl,40°Bé,1.380,46.0,0.190,Through (Double-Sided),360,300,54,2.80,96.10%
+H62 Brass,H62 Brass,copper_alloy,0.012,FeCl₃,38°Bé,1.360,44.0,22.960,Through (Double-Sided),15,100,2,2.78,98.20%
+H62 Brass,H62 Brass,copper_alloy,0.018,FeCl₃,38°Bé,1.360,44.0,13.020,Through (Double-Sided),22,100,3,2.78,98.20%
+H62 Brass,H62 Brass,copper_alloy,0.025,FeCl₃,38°Bé,1.360,44.0,8.220,Through (Double-Sided),30,100,4,2.78,98.10%
+H62 Brass,H62 Brass,copper_alloy,0.035,FeCl₃,38°Bé,1.360,44.0,5.130,Through (Double-Sided),42,100,6,2.78,98.10%
+H62 Brass,H62 Brass,copper_alloy,0.080,FeCl₃,38°Bé,1.360,44.0,1.610,Through (Double-Sided),96,100,14,2.78,98.00%
+H62 Brass,H62 Brass,copper_alloy,0.120,FeCl₃,38°Bé,1.360,44.0,0.910,Through (Double-Sided),144,120,22,2.78,97.90%
+H62 Brass,H62 Brass,copper_alloy,0.180,FeCl₃,38°Bé,1.360,44.0,0.520,Through (Double-Sided),216,180,32,2.78,97.80%
+H62 Brass,H62 Brass,copper_alloy,0.250,FeCl₃,38°Bé,1.360,44.0,0.330,Through (Double-Sided),300,250,45,2.78,97.60%
+H62 Brass,H62 Brass,copper_alloy,0.350,FeCl₃,38°Bé,1.360,44.0,0.200,Through (Double-Sided),420,350,63,2.78,97.30%
+H62 Brass,H62 Brass,copper_alloy,0.450,FeCl₃,38°Bé,1.360,44.0,0.140,Through (Double-Sided),540,450,81,2.78,97.10%
+H62 Brass,H62 Brass,copper_alloy,0.050,FeCl₃,38°Bé,1.360,44.0,3.110,Through (Double-Sided),60,100,9,2.78,98.10%
+H62 Brass,H62 Brass,copper_alloy,0.100,FeCl₃,38°Bé,1.360,44.0,1.180,Through (Double-Sided),120,100,18,2.78,98.00%
+H62 Brass,H62 Brass,copper_alloy,0.150,FeCl₃,38°Bé,1.360,44.0,0.670,Through (Double-Sided),180,150,27,2.78,97.80%
+H62 Brass,H62 Brass,copper_alloy,0.200,FeCl₃,38°Bé,1.360,44.0,0.450,Through (Double-Sided),240,200,36,2.78,97.70%
+H62 Brass,H62 Brass,copper_alloy,0.300,FeCl₃,38°Bé,1.360,44.0,0.250,Through (Double-Sided),360,300,54,2.78,97.50%
+H62 Brass,H62 Brass,copper_alloy,0.500,FeCl₃,38°Bé,1.360,44.0,0.120,Through (Double-Sided),600,500,90,2.78,97.00%
+H65 Brass,H65 Brass,copper_alloy,0.012,FeCl₃,36°Bé,1.340,43.0,23.350,Through (Double-Sided),15,100,2,2.82,98.80%
+H65 Brass,H65 Brass,copper_alloy,0.018,FeCl₃,36°Bé,1.340,43.0,13.240,Through (Double-Sided),22,100,3,2.82,98.80%
+H65 Brass,H65 Brass,copper_alloy,0.025,FeCl₃,36°Bé,1.340,43.0,8.360,Through (Double-Sided),30,100,4,2.82,98.80%
+H65 Brass,H65 Brass,copper_alloy,0.035,FeCl₃,36°Bé,1.340,43.0,5.220,Through (Double-Sided),42,100,6,2.82,98.80%
+H65 Brass,H65 Brass,copper_alloy,0.006,FeCl₃,38°Bé,1.360,44.0,80.290,Through (Double-Sided),8,100,1,2.79,98.20%
+H65 Brass,H65 Brass,copper_alloy,0.008,FeCl₃,38°Bé,1.360,44.0,52.150,Through (Double-Sided),10,100,1,2.79,98.20%
+H65 Brass,H65 Brass,copper_alloy,0.010,FeCl₃,38°Bé,1.360,44.0,37.310,Through (Double-Sided),12,100,2,2.79,98.20%
+H65 Brass,H65 Brass,copper_alloy,0.020,FeCl₃,38°Bé,1.360,44.0,11.230,Through (Double-Sided),24,100,4,2.80,98.40%
+H65 Brass,H65 Brass,copper_alloy,0.012,FeCl₃,38°Bé,1.360,44.0,28.390,Through (Double-Sided),15,100,2,2.79,98.20%
+H65 Brass,H65 Brass,copper_alloy,0.030,FeCl₃,38°Bé,1.360,44.0,6.370,Through (Double-Sided),36,100,5,2.80,98.30%
+H65 Brass,H65 Brass,copper_alloy,0.050,FeCl₃,38°Bé,1.360,44.0,3.110,Through (Double-Sided),60,100,9,2.79,98.10%
+H65 Brass,H65 Brass,copper_alloy,0.100,FeCl₃,38°Bé,1.360,44.0,1.180,Through (Double-Sided),120,100,18,2.79,98.00%
+H65 Brass,H65 Brass,copper_alloy,0.150,FeCl₃,38°Bé,1.360,44.0,0.670,Through (Double-Sided),180,150,27,2.79,97.80%
+H65 Brass,H65 Brass,copper_alloy,0.200,FeCl₃,38°Bé,1.360,44.0,0.450,Through (Double-Sided),240,200,36,2.79,97.70%
+H65 Brass,H65 Brass,copper_alloy,0.300,FeCl₃,38°Bé,1.360,44.0,0.250,Through (Double-Sided),360,300,54,2.79,97.50%
+H65 Brass,H65 Brass,copper_alloy,0.500,FeCl₃,38°Bé,1.360,44.0,0.120,Through (Double-Sided),600,500,90,2.79,97.00%
+H65 Brass,H65 Brass,copper_alloy,0.040,FeCl₃,38°Bé,1.360,44.0,4.260,Through (Double-Sided),48,100,7,2.80,98.30%
+H65 Brass,H65 Brass,copper_alloy,0.060,FeCl₃,38°Bé,1.360,44.0,2.410,Through (Double-Sided),72,100,11,2.80,98.20%
+H65 Brass,H65 Brass,copper_alloy,0.080,FeCl₃,38°Bé,1.360,44.0,1.610,Through (Double-Sided),96,100,14,2.80,98.10%
+H68 Brass,H68 Brass,copper_alloy,0.050,FeCl₃,36°Bé,1.340,43.0,3.110,Through (Double-Sided),60,100,9,2.81,98.10%
+H68 Brass,H68 Brass,copper_alloy,0.100,FeCl₃,36°Bé,1.340,43.0,1.180,Through (Double-Sided),120,100,18,2.81,98.00%
+H68 Brass,H68 Brass,copper_alloy,0.150,FeCl₃,36°Bé,1.340,43.0,0.670,Through (Double-Sided),180,150,27,2.81,97.80%
+H68 Brass,H68 Brass,copper_alloy,0.200,FeCl₃,36°Bé,1.340,43.0,0.450,Through (Double-Sided),240,200,36,2.81,97.70%
+H68 Brass,H68 Brass,copper_alloy,0.300,FeCl₃,36°Bé,1.340,43.0,0.250,Through (Double-Sided),360,300,53,2.81,97.50%
+H68 Brass,H68 Brass,copper_alloy,0.500,FeCl₃,36°Bé,1.340,43.0,0.120,Through (Double-Sided),600,500,89,2.81,97.00%
+H80 Brass,H80 Brass,copper_alloy,0.050,FeCl₃,36°Bé,1.340,43.0,3.110,Through (Double-Sided),60,100,9,2.83,98.10%
+H80 Brass,H80 Brass,copper_alloy,0.100,FeCl₃,36°Bé,1.340,43.0,1.180,Through (Double-Sided),120,100,18,2.83,98.00%
+H80 Brass,H80 Brass,copper_alloy,0.150,FeCl₃,36°Bé,1.340,43.0,0.670,Through (Double-Sided),180,150,27,2.83,97.80%
+H80 Brass,H80 Brass,copper_alloy,0.200,FeCl₃,36°Bé,1.340,43.0,0.450,Through (Double-Sided),240,200,35,2.83,97.70%
+H80 Brass,H80 Brass,copper_alloy,0.300,FeCl₃,36°Bé,1.340,43.0,0.250,Through (Double-Sided),360,300,53,2.83,97.50%
+H80 Brass,H80 Brass,copper_alloy,0.500,FeCl₃,36°Bé,1.340,43.0,0.120,Through (Double-Sided),600,500,88,2.83,97.00%
+H90 Brass,H90 Brass,copper_alloy,0.500,FeCl₃,34°Bé,1.320,42.0,0.120,Through (Double-Sided),600,500,88,2.85,97.00%
+H90 Brass,H90 Brass,copper_alloy,0.050,FeCl₃,34°Bé,1.320,42.0,3.110,Through (Double-Sided),60,100,9,2.85,98.10%
+H90 Brass,H90 Brass,copper_alloy,0.100,FeCl₃,34°Bé,1.320,42.0,1.180,Through (Double-Sided),120,100,18,2.85,98.00%
+H90 Brass,H90 Brass,copper_alloy,0.150,FeCl₃,34°Bé,1.320,42.0,0.670,Through (Double-Sided),180,150,26,2.85,97.80%
+H90 Brass,H90 Brass,copper_alloy,0.200,FeCl₃,34°Bé,1.320,42.0,0.450,Through (Double-Sided),240,200,35,2.85,97.70%
+H90 Brass,H90 Brass,copper_alloy,0.300,FeCl₃,34°Bé,1.320,42.0,0.250,Through (Double-Sided),360,300,53,2.85,97.50%
+Hastelloy C-22,Hastelloy C-22,nickel_superalloy,0.100,FeCl₃+HCl,48°Bé,1.450,56.0,0.600,Through (Double-Sided),120,100,21,2.38,94.50%
+Hastelloy C-22,Hastelloy C-22,nickel_superalloy,0.200,FeCl₃+HCl,48°Bé,1.450,56.0,0.200,Through (Double-Sided),240,200,42,2.38,94.20%
+Hastelloy C-22,Hastelloy C-22,nickel_superalloy,0.300,FeCl₃+HCl,48°Bé,1.450,56.0,0.120,Through (Double-Sided),360,300,63,2.38,93.90%
+Hastelloy C-276,Hastelloy C-276,nickel_superalloy,0.100,FeCl₃+HCl,48°Bé,1.450,56.0,0.620,Through (Double-Sided),120,100,21,2.40,94.70%
+Hastelloy C-276,Hastelloy C-276,nickel_superalloy,0.200,FeCl₃+HCl,48°Bé,1.450,56.0,0.200,Through (Double-Sided),240,200,42,2.40,94.40%
+Hastelloy C-276,Hastelloy C-276,nickel_superalloy,0.300,FeCl₃+HCl,48°Bé,1.450,56.0,0.120,Through (Double-Sided),360,300,62,2.40,94.10%
+Hastelloy X,Hastelloy X,nickel_superalloy,0.050,FeCl₃+HCl,46°Bé,1.430,54.0,2.060,Through (Double-Sided),60,100,10,2.45,95.30%
+Hastelloy X,Hastelloy X,nickel_superalloy,0.100,FeCl₃+HCl,46°Bé,1.430,54.0,0.680,Through (Double-Sided),120,100,20,2.45,95.20%
+Hastelloy X,Hastelloy X,nickel_superalloy,0.150,FeCl₃+HCl,46°Bé,1.430,54.0,0.360,Through (Double-Sided),180,150,31,2.45,95.00%
+Hastelloy X,Hastelloy X,nickel_superalloy,0.200,FeCl₃+HCl,46°Bé,1.430,54.0,0.220,Through (Double-Sided),240,200,41,2.45,94.90%
+Hastelloy X,Hastelloy X,nickel_superalloy,0.300,FeCl₃+HCl,46°Bé,1.430,54.0,0.120,Through (Double-Sided),360,300,61,2.45,94.60%
+HyMu80 (Permalloy),HyMu 80 Permalloy,precision_alloy,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.690,Through (Double-Sided),60,100,9,2.75,96.80%
+HyMu80 (Permalloy),HyMu 80 Permalloy,precision_alloy,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.950,Through (Double-Sided),120,100,18,2.75,96.70%
+HyMu80 (Permalloy),HyMu 80 Permalloy,precision_alloy,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.340,Through (Double-Sided),240,200,36,2.75,96.40%
+Inconel 600,Inconel 600,nickel_superalloy,0.050,FeCl₃+HCl,46°Bé,1.430,52.0,2.270,Through (Double-Sided),60,100,10,2.52,95.80%
+Inconel 600,Inconel 600,nickel_superalloy,0.100,FeCl₃+HCl,46°Bé,1.430,52.0,0.750,Through (Double-Sided),120,100,20,2.52,95.70%
+Inconel 600,Inconel 600,nickel_superalloy,0.150,FeCl₃+HCl,46°Bé,1.430,52.0,0.390,Through (Double-Sided),180,150,30,2.52,95.50%
+Inconel 600,Inconel 600,nickel_superalloy,0.200,FeCl₃+HCl,46°Bé,1.430,52.0,0.250,Through (Double-Sided),240,200,40,2.52,95.40%
+Inconel 600,Inconel 600,nickel_superalloy,0.300,FeCl₃+HCl,46°Bé,1.430,52.0,0.130,Through (Double-Sided),360,300,60,2.52,95.10%
+Inconel 600,Inconel 600,nickel_superalloy,0.500,FeCl₃+HCl,46°Bé,1.430,52.0,0.120,Through (Double-Sided),600,500,99,2.52,94.50%
+Inconel 601,Inconel 601,nickel_superalloy,0.100,FeCl₃+HCl,46°Bé,1.430,52.0,0.650,Through (Double-Sided),120,100,20,2.50,95.20%
+Inconel 601,Inconel 601,nickel_superalloy,0.200,FeCl₃+HCl,46°Bé,1.430,52.0,0.210,Through (Double-Sided),240,200,40,2.50,94.90%
+Inconel 601,Inconel 601,nickel_superalloy,0.300,FeCl₃+HCl,46°Bé,1.430,52.0,0.120,Through (Double-Sided),360,300,60,2.50,94.60%
+Inconel 625,Inconel 625,nickel_superalloy,0.050,FeCl₃+HCl,46°Bé,1.430,54.0,2.120,Through (Double-Sided),60,100,10,2.48,95.60%
+Inconel 625,Inconel 625,nickel_superalloy,0.100,FeCl₃+HCl,46°Bé,1.430,54.0,0.700,Through (Double-Sided),120,100,20,2.48,95.50%
+Inconel 625,Inconel 625,nickel_superalloy,0.150,FeCl₃+HCl,46°Bé,1.430,54.0,0.370,Through (Double-Sided),180,150,30,2.48,95.30%
+Inconel 625,Inconel 625,nickel_superalloy,0.200,FeCl₃+HCl,46°Bé,1.430,54.0,0.230,Through (Double-Sided),240,200,40,2.48,95.20%
+Inconel 625,Inconel 625,nickel_superalloy,0.300,FeCl₃+HCl,46°Bé,1.430,54.0,0.120,Through (Double-Sided),360,300,60,2.48,94.90%
+Inconel 625,Inconel 625,nickel_superalloy,0.500,FeCl₃+HCl,46°Bé,1.430,54.0,0.120,Through (Double-Sided),600,500,101,2.48,94.30%
+Inconel 625,Inconel 625,nickel_superalloy,0.006,FeCl₃+HCl,46°Bé,1.430,54.0,47.630,Through (Double-Sided),8,100,1,2.48,95.80%
+Inconel 625,Inconel 625,nickel_superalloy,0.008,FeCl₃+HCl,46°Bé,1.430,54.0,30.940,Through (Double-Sided),10,100,2,2.48,95.80%
+Inconel 625,Inconel 625,nickel_superalloy,0.010,FeCl₃+HCl,46°Bé,1.430,54.0,22.140,Through (Double-Sided),12,100,2,2.48,95.80%
+Inconel 690,Inconel 690,nickel_superalloy,0.100,FeCl₃+HCl,46°Bé,1.430,54.0,0.650,Through (Double-Sided),120,100,20,2.48,95.20%
+Inconel 690,Inconel 690,nickel_superalloy,0.200,FeCl₃+HCl,46°Bé,1.430,54.0,0.210,Through (Double-Sided),240,200,40,2.48,94.90%
+Inconel 690,Inconel 690,nickel_superalloy,0.300,FeCl₃+HCl,46°Bé,1.430,54.0,0.120,Through (Double-Sided),360,300,60,2.48,94.60%
+Inconel 718,Inconel 718,nickel_superalloy,0.012,FeCl₃+HCl,48°Bé,1.450,56.0,19.330,Through (Double-Sided),15,100,2,2.46,96.00%
+Inconel 718,Inconel 718,nickel_superalloy,0.018,FeCl₃+HCl,48°Bé,1.450,56.0,10.100,Through (Double-Sided),22,100,4,2.46,96.00%
+Inconel 718,Inconel 718,nickel_superalloy,0.025,FeCl₃+HCl,48°Bé,1.450,56.0,5.970,Through (Double-Sided),30,100,5,2.46,96.00%
+Inconel 718,Inconel 718,nickel_superalloy,0.035,FeCl₃+HCl,48°Bé,1.450,56.0,3.490,Through (Double-Sided),42,100,7,2.46,96.00%
+Inconel 718,Inconel 718,nickel_superalloy,0.050,FeCl₃+HCl,48°Bé,1.450,56.0,1.970,Through (Double-Sided),60,100,10,2.45,95.30%
+Inconel 718,Inconel 718,nickel_superalloy,0.100,FeCl₃+HCl,48°Bé,1.450,56.0,0.650,Through (Double-Sided),120,100,20,2.45,95.20%
+Inconel 718,Inconel 718,nickel_superalloy,0.150,FeCl₃+HCl,48°Bé,1.450,56.0,0.340,Through (Double-Sided),180,150,31,2.45,95.00%
+Inconel 718,Inconel 718,nickel_superalloy,0.200,FeCl₃+HCl,48°Bé,1.450,56.0,0.210,Through (Double-Sided),240,200,41,2.45,94.90%
+Inconel 718,Inconel 718,nickel_superalloy,0.300,FeCl₃+HCl,48°Bé,1.450,56.0,0.120,Through (Double-Sided),360,300,61,2.45,94.60%
+Inconel 718,Inconel 718,nickel_superalloy,0.500,FeCl₃+HCl,48°Bé,1.450,56.0,0.120,Through (Double-Sided),600,500,102,2.45,94.00%
+Inconel 718,Inconel 718,nickel_superalloy,0.006,FeCl₃+HCl,48°Bé,1.450,56.0,44.230,Through (Double-Sided),8,100,1,2.45,95.50%
+Inconel 718,Inconel 718,nickel_superalloy,0.008,FeCl₃+HCl,48°Bé,1.450,56.0,28.730,Through (Double-Sided),10,100,2,2.45,95.50%
+Inconel 718,Inconel 718,nickel_superalloy,0.010,FeCl₃+HCl,48°Bé,1.450,56.0,20.550,Through (Double-Sided),12,100,2,2.45,95.50%
+Inconel X-750,Inconel X-750,nickel_superalloy,0.100,FeCl₃+HCl,48°Bé,1.450,58.0,0.620,Through (Double-Sided),120,100,21,2.42,94.90%
+Inconel X-750,Inconel X-750,nickel_superalloy,0.200,FeCl₃+HCl,48°Bé,1.450,58.0,0.200,Through (Double-Sided),240,200,41,2.42,94.60%
+Inconel X-750,Inconel X-750,nickel_superalloy,0.300,FeCl₃+HCl,48°Bé,1.450,58.0,0.120,Through (Double-Sided),360,300,62,2.42,94.30%
+Invar36,Invar 36,precision_alloy,0.012,FeCl₃+HCl,44°Bé,1.410,50.0,23.580,Through (Double-Sided),15,100,2,2.78,97.80%
+Invar36,Invar 36,precision_alloy,0.018,FeCl₃+HCl,44°Bé,1.410,50.0,12.830,Through (Double-Sided),22,100,3,2.78,97.80%
+Invar36,Invar 36,precision_alloy,0.025,FeCl₃+HCl,44°Bé,1.410,50.0,7.840,Through (Double-Sided),30,100,4,2.78,97.80%
+Invar36,Invar 36,precision_alloy,0.035,FeCl₃+HCl,44°Bé,1.410,50.0,4.730,Through (Double-Sided),42,100,6,2.78,97.80%
+Invar36,Invar 36,precision_alloy,0.006,FeCl₃+HCl,44°Bé,1.410,50.0,66.680,Through (Double-Sided),8,100,1,2.77,97.50%
+Invar36,Invar 36,precision_alloy,0.008,FeCl₃+HCl,44°Bé,1.410,50.0,43.310,Through (Double-Sided),10,100,1,2.77,97.50%
+Invar36,Invar 36,precision_alloy,0.010,FeCl₃+HCl,44°Bé,1.410,50.0,30.990,Through (Double-Sided),12,100,2,2.77,97.50%
+Invar36,Invar 36,precision_alloy,0.015,FeCl₃+HCl,44°Bé,1.410,50.0,16.870,Through (Double-Sided),18,100,3,2.77,97.50%
+Invar36,Invar 36,precision_alloy,0.025,FeCl₃+HCl,44°Bé,1.410,50.0,7.840,Through (Double-Sided),30,100,5,2.77,97.50%
+Invar36,Invar 36,precision_alloy,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.770,Through (Double-Sided),60,100,9,2.77,97.50%
+Invar36,Invar 36,precision_alloy,0.080,FeCl₃+HCl,44°Bé,1.410,50.0,1.370,Through (Double-Sided),96,100,14,2.77,97.50%
+Invar36,Invar 36,precision_alloy,0.120,FeCl₃+HCl,44°Bé,1.410,50.0,0.750,Through (Double-Sided),144,120,22,2.77,97.50%
+Invar36,Invar 36,precision_alloy,0.180,FeCl₃+HCl,44°Bé,1.410,50.0,0.410,Through (Double-Sided),216,180,32,2.77,97.50%
+Invar36,Invar 36,precision_alloy,0.250,FeCl₃+HCl,44°Bé,1.410,50.0,0.250,Through (Double-Sided),300,250,45,2.77,97.50%
+Invar36,Invar 36,precision_alloy,0.006,FeCl₃+HCl,44°Bé,1.410,50.0,66.680,Through (Double-Sided),8,100,1,2.76,97.10%
+Invar36,Invar 36,precision_alloy,0.030,FeCl₃+HCl,44°Bé,1.410,50.0,5.960,Through (Double-Sided),36,100,5,2.76,97.00%
+Invar36,Invar 36,precision_alloy,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.770,Through (Double-Sided),60,100,9,2.76,96.90%
+Invar36,Invar 36,precision_alloy,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.980,Through (Double-Sided),120,100,18,2.76,96.80%
+Invar36,Invar 36,precision_alloy,0.150,FeCl₃+HCl,44°Bé,1.410,50.0,0.530,Through (Double-Sided),180,150,27,2.76,96.60%
+Invar36,Invar 36,precision_alloy,0.008,FeCl₃+HCl,44°Bé,1.410,50.0,43.310,Half-Depth (Single-Sided),10,100,1,2.76,97.10%
+Invar36,Invar 36,precision_alloy,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,36,2.76,96.50%
+Invar36,Invar 36,precision_alloy,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,54,2.76,96.20%
+Invar36,Invar 36,precision_alloy,0.010,FeCl₃+HCl,44°Bé,1.410,50.0,30.990,Through (Double-Sided),12,100,2,2.76,97.10%
+Invar36,Invar 36,precision_alloy,0.020,FeCl₃+HCl,44°Bé,1.410,50.0,10.960,Through (Double-Sided),24,100,4,2.77,97.40%
+Invar36,Invar 36,precision_alloy,0.012,FeCl₃+HCl,44°Bé,1.410,50.0,23.580,Through (Double-Sided),15,100,2,2.76,97.10%
+Invar36,Invar 36,precision_alloy,0.030,FeCl₃+HCl,44°Bé,1.410,50.0,5.960,Through (Double-Sided),36,100,5,2.77,97.30%
+Invar36,Invar 36,precision_alloy,0.040,FeCl₃+HCl,44°Bé,1.410,50.0,3.870,Through (Double-Sided),48,100,7,2.77,97.30%
+Invar36,Invar 36,precision_alloy,0.060,FeCl₃+HCl,44°Bé,1.410,50.0,2.110,Through (Double-Sided),72,100,11,2.77,97.20%
+Invar36,Invar 36,precision_alloy,0.080,FeCl₃+HCl,44°Bé,1.410,50.0,1.370,Through (Double-Sided),96,100,14,2.77,97.10%
+Kovar,Kovar,precision_alloy,0.006,FeCl₃+HCl,44°Bé,1.410,50.0,65.320,Through (Double-Sided),8,100,1,2.78,98.20%
+Kovar,Kovar,precision_alloy,0.008,FeCl₃+HCl,44°Bé,1.410,50.0,42.430,Through (Double-Sided),10,100,1,2.78,98.20%
+Kovar,Kovar,precision_alloy,0.010,FeCl₃+HCl,44°Bé,1.410,50.0,30.360,Through (Double-Sided),12,100,2,2.78,98.20%
+Kovar,Kovar,precision_alloy,0.012,FeCl₃+HCl,44°Bé,1.410,50.0,23.090,Through (Double-Sided),15,100,2,2.78,98.20%
+Kovar,Kovar,precision_alloy,0.015,FeCl₃+HCl,44°Bé,1.410,50.0,16.520,Through (Double-Sided),18,100,3,2.78,98.20%
+Kovar,Kovar,precision_alloy,0.006,FeCl₃+HCl,44°Bé,1.410,50.0,65.320,Through (Double-Sided),8,100,1,2.76,97.50%
+Kovar,Kovar,precision_alloy,0.008,FeCl₃+HCl,44°Bé,1.410,50.0,42.430,Through (Double-Sided),10,100,1,2.76,97.50%
+Kovar,Kovar,precision_alloy,0.010,FeCl₃+HCl,44°Bé,1.410,50.0,30.360,Through (Double-Sided),12,100,2,2.76,97.50%
+Kovar,Kovar,precision_alloy,0.015,FeCl₃+HCl,44°Bé,1.410,50.0,16.520,Through (Double-Sided),18,100,3,2.76,97.50%
+Kovar,Kovar,precision_alloy,0.025,FeCl₃+HCl,44°Bé,1.410,50.0,7.680,Through (Double-Sided),30,100,5,2.76,97.50%
+Kovar,Kovar,precision_alloy,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.720,Through (Double-Sided),60,100,9,2.76,97.50%
+Kovar,Kovar,precision_alloy,0.080,FeCl₃+HCl,44°Bé,1.410,50.0,1.340,Through (Double-Sided),96,100,14,2.76,97.50%
+Kovar,Kovar,precision_alloy,0.120,FeCl₃+HCl,44°Bé,1.410,50.0,0.730,Through (Double-Sided),144,120,22,2.76,97.50%
+Kovar,Kovar,precision_alloy,0.180,FeCl₃+HCl,44°Bé,1.410,50.0,0.400,Through (Double-Sided),216,180,33,2.76,97.50%
+Kovar,Kovar,precision_alloy,0.250,FeCl₃+HCl,44°Bé,1.410,50.0,0.240,Through (Double-Sided),300,250,45,2.76,97.50%
+Kovar,Kovar,precision_alloy,0.006,FeCl₃+HCl,44°Bé,1.410,50.0,65.320,Through (Double-Sided),8,100,1,2.75,97.00%
+Kovar,Kovar,precision_alloy,0.008,FeCl₃+HCl,44°Bé,1.410,50.0,42.430,Through (Double-Sided),10,100,1,2.75,97.00%
+Kovar,Kovar,precision_alloy,0.030,FeCl₃+HCl,44°Bé,1.410,50.0,5.840,Through (Double-Sided),36,100,5,2.75,96.90%
+Kovar,Kovar,precision_alloy,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.720,Through (Double-Sided),60,100,9,2.75,96.80%
+Kovar,Kovar,precision_alloy,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.960,Through (Double-Sided),120,100,18,2.75,96.70%
+Kovar,Kovar,precision_alloy,0.150,FeCl₃+HCl,44°Bé,1.410,50.0,0.520,Through (Double-Sided),180,150,27,2.75,96.50%
+Kovar,Kovar,precision_alloy,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.340,Through (Double-Sided),240,200,36,2.75,96.40%
+Kovar,Kovar,precision_alloy,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.180,Through (Double-Sided),360,300,55,2.75,96.10%
+Kovar,Kovar,precision_alloy,0.010,FeCl₃+HCl,44°Bé,1.410,50.0,30.360,Half-Depth (Single-Sided),12,100,2,2.75,97.00%
+Kovar,Kovar,precision_alloy,0.012,FeCl₃+HCl,44°Bé,1.410,50.0,23.090,Through (Double-Sided),15,100,2,2.75,97.00%
+L605 Co-Cr-W Alloy,L605 Cobalt-Chrome-Tungsten Alloy,cobalt_alloy,0.100,FeCl₃+HCl,48°Bé,1.450,58.0,0.550,Through (Double-Sided),120,100,21,2.35,94.50%
+L605 Co-Cr-W Alloy,L605 Cobalt-Chrome-Tungsten Alloy,cobalt_alloy,0.200,FeCl₃+HCl,48°Bé,1.450,58.0,0.180,Through (Double-Sided),240,200,43,2.35,94.20%
+L605 Co-Cr-W Alloy,L605 Cobalt-Chrome-Tungsten Alloy,cobalt_alloy,0.300,FeCl₃+HCl,48°Bé,1.450,58.0,0.120,Through (Double-Sided),360,300,64,2.35,93.90%
+Mo1 Pure Molybdenum,Mo1 Pure Molybdenum,molybdenum,0.050,H₂O₂(30%)+H₂SO₄(10%),—,1.100,52.0,1.110,Through (Double-Sided),60,100,11,2.35,93.90%
+Mo1 Pure Molybdenum,Mo1 Pure Molybdenum,molybdenum,0.100,H₂O₂(30%)+H₂SO₄(10%),—,1.100,52.0,0.320,Through (Double-Sided),120,100,21,2.35,93.80%
+Mo1 Pure Molybdenum,Mo1 Pure Molybdenum,molybdenum,0.200,H₂O₂(30%)+H₂SO₄(10%),—,1.100,52.0,0.120,Through (Double-Sided),240,200,43,2.35,93.50%
+Mo1 Pure Molybdenum,Mo1 Pure Molybdenum,molybdenum,0.300,H₂O₂(30%)+H₂SO₄(10%),—,1.100,52.0,0.120,Through (Double-Sided),360,300,64,2.35,93.20%
+Monel 400,Monel 400,molybdenum,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.490,Through (Double-Sided),60,100,9,2.65,96.30%
+Monel 400,Monel 400,molybdenum,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.880,Through (Double-Sided),120,100,19,2.65,96.20%
+Monel 400,Monel 400,molybdenum,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.310,Through (Double-Sided),240,200,38,2.65,95.90%
+Monel 400,Monel 400,molybdenum,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.170,Through (Double-Sided),360,300,57,2.65,95.60%
+Monel 400,Monel 400,molybdenum,0.006,FeCl₃+HCl,44°Bé,1.410,50.0,59.880,Through (Double-Sided),8,100,1,2.65,96.50%
+Monel 400,Monel 400,molybdenum,0.008,FeCl₃+HCl,44°Bé,1.410,50.0,38.890,Through (Double-Sided),10,100,2,2.65,96.50%
+Monel 400,Monel 400,molybdenum,0.010,FeCl₃+HCl,44°Bé,1.410,50.0,27.830,Through (Double-Sided),12,100,2,2.65,96.50%
+Monel K500,Monel K500,molybdenum,0.100,FeCl₃+HCl,46°Bé,1.430,52.0,0.800,Through (Double-Sided),120,100,19,2.58,95.50%
+Monel K500,Monel K500,molybdenum,0.200,FeCl₃+HCl,46°Bé,1.430,52.0,0.280,Through (Double-Sided),240,200,39,2.58,95.20%
+Monel K500,Monel K500,molybdenum,0.300,FeCl₃+HCl,46°Bé,1.430,52.0,0.150,Through (Double-Sided),360,300,58,2.58,94.90%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.006,FeCl₃+HCl,44°Bé,1.410,50.0,68.040,Through (Double-Sided),8,100,1,2.82,98.50%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.008,FeCl₃+HCl,44°Bé,1.410,50.0,44.190,Through (Double-Sided),10,100,1,2.82,98.50%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.010,FeCl₃+HCl,44°Bé,1.410,50.0,31.620,Through (Double-Sided),12,100,2,2.82,98.50%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.012,FeCl₃+HCl,44°Bé,1.410,50.0,24.060,Through (Double-Sided),15,100,2,2.82,98.50%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.015,FeCl₃+HCl,44°Bé,1.410,50.0,17.210,Through (Double-Sided),18,100,3,2.82,98.50%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.012,FeCl₃+HCl,44°Bé,1.410,50.0,24.060,Through (Double-Sided),15,100,2,2.80,97.80%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.018,FeCl₃+HCl,44°Bé,1.410,50.0,13.090,Through (Double-Sided),22,100,3,2.80,97.80%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.025,FeCl₃+HCl,44°Bé,1.410,50.0,8.000,Through (Double-Sided),30,100,4,2.80,97.80%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.035,FeCl₃+HCl,44°Bé,1.410,50.0,4.830,Through (Double-Sided),42,100,6,2.80,97.80%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.006,FeCl₃+HCl,44°Bé,1.410,50.0,68.040,Through (Double-Sided),8,100,1,2.80,98.20%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.008,FeCl₃+HCl,44°Bé,1.410,50.0,44.190,Through (Double-Sided),10,100,1,2.80,98.20%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.010,FeCl₃+HCl,44°Bé,1.410,50.0,31.620,Through (Double-Sided),12,100,2,2.80,98.20%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.015,FeCl₃+HCl,44°Bé,1.410,50.0,17.210,Through (Double-Sided),18,100,3,2.80,98.20%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.020,FeCl₃+HCl,44°Bé,1.410,50.0,11.180,Through (Double-Sided),24,100,4,2.80,98.20%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.025,FeCl₃+HCl,44°Bé,1.410,50.0,8.000,Through (Double-Sided),30,100,4,2.80,98.20%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.035,FeCl₃+HCl,44°Bé,1.410,50.0,4.830,Through (Double-Sided),42,100,6,2.80,98.20%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.830,Through (Double-Sided),60,100,9,2.80,98.20%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.080,FeCl₃+HCl,44°Bé,1.410,50.0,1.400,Through (Double-Sided),96,100,14,2.80,98.20%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.030,FeCl₃+HCl,44°Bé,1.410,50.0,6.090,Through (Double-Sided),36,100,5,2.78,96.90%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.830,Through (Double-Sided),60,100,9,2.78,96.80%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,1.000,Through (Double-Sided),120,100,18,2.78,96.70%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.150,FeCl₃+HCl,44°Bé,1.410,50.0,0.540,Through (Double-Sided),180,150,27,2.78,96.50%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,36,2.78,96.40%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,54,2.78,96.10%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.500,FeCl₃+HCl,44°Bé,1.410,50.0,0.120,Through (Double-Sided),600,500,90,2.78,95.50%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.006,FeCl₃+HCl,44°Bé,1.410,50.0,68.040,Half-Depth (Single-Sided),8,100,1,2.78,97.00%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.008,FeCl₃+HCl,44°Bé,1.410,50.0,44.190,Through (Double-Sided),10,100,1,2.78,97.00%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.010,FeCl₃+HCl,44°Bé,1.410,50.0,31.620,Through (Double-Sided),12,100,2,2.78,97.00%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.020,FeCl₃+HCl,44°Bé,1.410,50.0,11.180,Through (Double-Sided),24,100,4,2.79,97.40%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.012,FeCl₃+HCl,44°Bé,1.410,50.0,24.060,Through (Double-Sided),15,100,2,2.78,97.00%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.030,FeCl₃+HCl,44°Bé,1.410,50.0,6.090,Through (Double-Sided),36,100,5,2.79,97.30%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.040,FeCl₃+HCl,44°Bé,1.410,50.0,3.950,Through (Double-Sided),48,100,7,2.79,97.30%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.060,FeCl₃+HCl,44°Bé,1.410,50.0,2.150,Through (Double-Sided),72,100,11,2.79,97.20%
+Ni200 Pure Nickel,Ni200 Pure Nickel,nickel,0.080,FeCl₃+HCl,44°Bé,1.410,50.0,1.400,Through (Double-Sided),96,100,14,2.79,97.10%
+Ni201 Pure Nickel,Ni201 Pure Nickel,nickel,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.830,Through (Double-Sided),60,100,9,2.79,96.90%
+Ni201 Pure Nickel,Ni201 Pure Nickel,nickel,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,1.000,Through (Double-Sided),120,100,18,2.79,96.80%
+Ni201 Pure Nickel,Ni201 Pure Nickel,nickel,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,36,2.79,96.50%
+Ni201 Pure Nickel,Ni201 Pure Nickel,nickel,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,54,2.79,96.20%
+Ni42 Alloy,Ni42 Alloy,nickel,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.770,Through (Double-Sided),60,100,9,2.76,96.80%
+Ni42 Alloy,Ni42 Alloy,nickel,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.980,Through (Double-Sided),120,100,18,2.76,96.70%
+Ni42 Alloy,Ni42 Alloy,nickel,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,36,2.76,96.40%
+Ni42 Alloy,Ni42 Alloy,nickel,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,54,2.76,96.10%
+Ni50 Alloy,Ni50 Alloy,nickel,0.050,FeCl₃+HCl,44°Bé,1.410,50.0,2.720,Through (Double-Sided),60,100,9,2.75,96.80%
+Ni50 Alloy,Ni50 Alloy,nickel,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.960,Through (Double-Sided),120,100,18,2.75,96.70%
+Ni50 Alloy,Ni50 Alloy,nickel,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.340,Through (Double-Sided),240,200,36,2.75,96.40%
+Nimonic 90,Nimonic 90,nickel_superalloy,0.100,FeCl₃+HCl,48°Bé,1.450,56.0,0.650,Through (Double-Sided),120,100,21,2.38,95.20%
+Nimonic 90,Nimonic 90,nickel_superalloy,0.200,FeCl₃+HCl,48°Bé,1.450,56.0,0.210,Through (Double-Sided),240,200,42,2.38,94.90%
+Nimonic 90,Nimonic 90,nickel_superalloy,0.300,FeCl₃+HCl,48°Bé,1.450,56.0,0.120,Through (Double-Sided),360,300,63,2.38,94.60%
+QAl9-2 Aluminum Bronze,QAl9-2 Aluminum Bronze,copper_alloy,0.050,FeCl₃,42°Bé,1.390,48.0,2.640,Through (Double-Sided),60,100,9,2.65,97.70%
+QAl9-2 Aluminum Bronze,QAl9-2 Aluminum Bronze,copper_alloy,0.100,FeCl₃,42°Bé,1.390,48.0,1.000,Through (Double-Sided),120,100,19,2.65,97.50%
+QAl9-2 Aluminum Bronze,QAl9-2 Aluminum Bronze,copper_alloy,0.200,FeCl₃,42°Bé,1.390,48.0,0.380,Through (Double-Sided),240,200,38,2.65,97.30%
+QAl9-2 Aluminum Bronze,QAl9-2 Aluminum Bronze,copper_alloy,0.300,FeCl₃,42°Bé,1.390,48.0,0.210,Through (Double-Sided),360,300,57,2.65,97.00%
+QBe2,QBe2 Beryllium Copper,copper_alloy,0.050,FeCl₃,42°Bé,1.390,48.0,2.640,Through (Double-Sided),60,100,9,2.78,97.70%
+QBe2,QBe2 Beryllium Copper,copper_alloy,0.100,FeCl₃,42°Bé,1.390,48.0,1.000,Through (Double-Sided),120,100,18,2.78,97.50%
+QBe2,QBe2 Beryllium Copper,copper_alloy,0.200,FeCl₃,42°Bé,1.390,48.0,0.380,Through (Double-Sided),240,200,36,2.78,97.30%
+QBe2,QBe2 Beryllium Copper,copper_alloy,0.300,FeCl₃,42°Bé,1.390,48.0,0.210,Through (Double-Sided),360,300,54,2.78,97.00%
+QSn4-3 Tin Bronze,QSn4-3 Tin Bronze,copper_alloy,0.050,FeCl₃,40°Bé,1.380,46.0,2.640,Through (Double-Sided),60,100,9,2.74,97.70%
+QSn4-3 Tin Bronze,QSn4-3 Tin Bronze,copper_alloy,0.100,FeCl₃,40°Bé,1.380,46.0,1.000,Through (Double-Sided),120,100,18,2.74,97.50%
+QSn4-3 Tin Bronze,QSn4-3 Tin Bronze,copper_alloy,0.200,FeCl₃,40°Bé,1.380,46.0,0.380,Through (Double-Sided),240,200,36,2.74,97.30%
+QSn4-3 Tin Bronze,QSn4-3 Tin Bronze,copper_alloy,0.300,FeCl₃,40°Bé,1.380,46.0,0.210,Through (Double-Sided),360,300,55,2.74,97.00%
+QSn6.5 Tin Bronze,QSn6.5 Tin Bronze,copper_alloy,0.050,FeCl₃,40°Bé,1.380,46.0,2.640,Through (Double-Sided),60,100,9,2.72,97.70%
+QSn6.5 Tin Bronze,QSn6.5 Tin Bronze,copper_alloy,0.100,FeCl₃,40°Bé,1.380,46.0,1.000,Through (Double-Sided),120,100,18,2.72,97.50%
+QSn6.5 Tin Bronze,QSn6.5 Tin Bronze,copper_alloy,0.200,FeCl₃,40°Bé,1.380,46.0,0.380,Through (Double-Sided),240,200,37,2.72,97.30%
+QSn6.5 Tin Bronze,QSn6.5 Tin Bronze,copper_alloy,0.300,FeCl₃,40°Bé,1.380,46.0,0.210,Through (Double-Sided),360,300,55,2.72,97.00%
+SK2 Tool Steel,SK2 Tool Steel,steel,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.980,Through (Double-Sided),120,100,19,2.68,96.70%
+SK2 Tool Steel,SK2 Tool Steel,steel,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,37,2.68,96.40%
+SK2 Tool Steel,SK2 Tool Steel,steel,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,56,2.68,96.10%
+SK2 Tool Steel,SK2 Tool Steel,steel,0.500,FeCl₃+HCl,44°Bé,1.410,50.0,0.120,Through (Double-Sided),600,500,93,2.68,95.50%
+SK3 Tool Steel,SK3 Tool Steel,steel,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.980,Through (Double-Sided),120,100,19,2.70,96.70%
+SK3 Tool Steel,SK3 Tool Steel,steel,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,37,2.70,96.40%
+SK3 Tool Steel,SK3 Tool Steel,steel,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,56,2.70,96.10%
+SK3 Tool Steel,SK3 Tool Steel,steel,0.500,FeCl₃+HCl,44°Bé,1.410,50.0,0.120,Through (Double-Sided),600,500,93,2.70,95.50%
+SK5 Tool Steel,SK5 Tool Steel,steel,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,1.000,Through (Double-Sided),120,100,19,2.70,96.50%
+SK5 Tool Steel,SK5 Tool Steel,steel,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,37,2.70,96.30%
+SK5 Tool Steel,SK5 Tool Steel,steel,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,56,2.70,96.00%
+SKD11 Cold-Work Die Steel,SKD11 Cold-Work Die Steel,steel,0.100,FeCl₃+HCl,46°Bé,1.430,52.0,0.980,Through (Double-Sided),120,100,19,2.60,96.70%
+SKD11 Cold-Work Die Steel,SKD11 Cold-Work Die Steel,steel,0.200,FeCl₃+HCl,46°Bé,1.430,52.0,0.350,Through (Double-Sided),240,200,38,2.60,96.40%
+SKD11 Cold-Work Die Steel,SKD11 Cold-Work Die Steel,steel,0.300,FeCl₃+HCl,46°Bé,1.430,52.0,0.190,Through (Double-Sided),360,300,58,2.60,96.10%
+SKD11 Cold-Work Die Steel,SKD11 Cold-Work Die Steel,steel,0.500,FeCl₃+HCl,46°Bé,1.430,52.0,0.120,Through (Double-Sided),600,500,96,2.60,95.50%
+SKS3 Alloy Tool Steel,SKS3 Alloy Tool Steel,steel,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.980,Through (Double-Sided),120,100,19,2.65,96.70%
+SKS3 Alloy Tool Steel,SKS3 Alloy Tool Steel,steel,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.350,Through (Double-Sided),240,200,38,2.65,96.40%
+SKS3 Alloy Tool Steel,SKS3 Alloy Tool Steel,steel,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.190,Through (Double-Sided),360,300,57,2.65,96.10%
+SKS3 Alloy Tool Steel,SKS3 Alloy Tool Steel,steel,0.500,FeCl₃+HCl,44°Bé,1.410,50.0,0.120,Through (Double-Sided),600,500,94,2.65,95.50%
+SPCC Cold-Rolled Steel,SPCC Cold-Rolled Steel,steel,0.050,FeCl₃,42°Bé,1.390,46.0,3.250,Through (Double-Sided),60,100,9,2.75,97.50%
+SPCC Cold-Rolled Steel,SPCC Cold-Rolled Steel,steel,0.100,FeCl₃,42°Bé,1.390,46.0,1.150,Through (Double-Sided),120,100,18,2.75,97.30%
+SPCC Cold-Rolled Steel,SPCC Cold-Rolled Steel,steel,0.150,FeCl₃,42°Bé,1.390,46.0,0.630,Through (Double-Sided),180,150,27,2.75,97.20%
+SPCC Cold-Rolled Steel,SPCC Cold-Rolled Steel,steel,0.200,FeCl₃,42°Bé,1.390,46.0,0.410,Through (Double-Sided),240,200,36,2.75,97.10%
+SPCC Cold-Rolled Steel,SPCC Cold-Rolled Steel,steel,0.300,FeCl₃,42°Bé,1.390,46.0,0.220,Through (Double-Sided),360,300,55,2.75,96.80%
+SPCC Cold-Rolled Steel,SPCC Cold-Rolled Steel,steel,0.500,FeCl₃,42°Bé,1.390,46.0,0.120,Through (Double-Sided),600,500,91,2.75,96.30%
+SPCC Cold-Rolled Steel,SPCC Cold-Rolled Steel,steel,0.006,FeCl₃,42°Bé,1.390,46.0,78.250,Through (Double-Sided),8,100,1,2.75,97.60%
+SPCC Cold-Rolled Steel,SPCC Cold-Rolled Steel,steel,0.008,FeCl₃,42°Bé,1.390,46.0,50.820,Through (Double-Sided),10,100,1,2.75,97.60%
+SPCC Cold-Rolled Steel,SPCC Cold-Rolled Steel,steel,0.010,FeCl₃,42°Bé,1.390,46.0,36.370,Half-Depth (Single-Sided),12,100,2,2.75,97.60%
+SPHC Hot-Rolled Steel,SPHC Hot-Rolled Steel,steel,0.100,FeCl₃,40°Bé,1.380,46.0,1.120,Through (Double-Sided),120,100,19,2.70,97.00%
+SPHC Hot-Rolled Steel,SPHC Hot-Rolled Steel,steel,0.200,FeCl₃,40°Bé,1.380,46.0,0.400,Through (Double-Sided),240,200,37,2.70,96.80%
+SPHC Hot-Rolled Steel,SPHC Hot-Rolled Steel,steel,0.300,FeCl₃,40°Bé,1.380,46.0,0.220,Through (Double-Sided),360,300,56,2.70,96.50%
+SPHC Hot-Rolled Steel,SPHC Hot-Rolled Steel,steel,0.500,FeCl₃,40°Bé,1.380,46.0,0.120,Through (Double-Sided),600,500,93,2.70,96.00%
+SUP9 Spring Steel,SUP9 Spring Steel,steel,0.100,FeCl₃+HCl,42°Bé,1.390,48.0,1.020,Through (Double-Sided),120,100,18,2.72,96.80%
+SUP9 Spring Steel,SUP9 Spring Steel,steel,0.200,FeCl₃+HCl,42°Bé,1.390,48.0,0.360,Through (Double-Sided),240,200,37,2.72,96.60%
+SUP9 Spring Steel,SUP9 Spring Steel,steel,0.300,FeCl₃+HCl,42°Bé,1.390,48.0,0.200,Through (Double-Sided),360,300,55,2.72,96.30%
+SUS2205 Duplex Stainless,SUS2205 Duplex Stainless Steel,stainless_steel,0.100,FeCl₃+HCl,46°Bé,1.430,54.0,0.850,Through (Double-Sided),120,100,20,2.53,96.20%
+SUS2205 Duplex Stainless,SUS2205 Duplex Stainless Steel,stainless_steel,0.200,FeCl₃+HCl,46°Bé,1.430,54.0,0.300,Through (Double-Sided),240,200,40,2.53,95.90%
+SUS2205 Duplex Stainless,SUS2205 Duplex Stainless Steel,stainless_steel,0.300,FeCl₃+HCl,46°Bé,1.430,54.0,0.160,Through (Double-Sided),360,300,59,2.53,95.60%
+SUS2205 Duplex Stainless,SUS2205 Duplex Stainless Steel,stainless_steel,0.500,FeCl₃+HCl,46°Bé,1.430,54.0,0.120,Through (Double-Sided),600,500,99,2.53,95.00%
+SUS2507 Super Duplex,SUS2507 Super Duplex,stainless_steel,0.100,FeCl₃+HCl,48°Bé,1.450,56.0,0.850,Through (Double-Sided),120,100,20,2.48,96.20%
+SUS2507 Super Duplex,SUS2507 Super Duplex,stainless_steel,0.200,FeCl₃+HCl,48°Bé,1.450,56.0,0.300,Through (Double-Sided),240,200,40,2.48,95.90%
+SUS2507 Super Duplex,SUS2507 Super Duplex,stainless_steel,0.300,FeCl₃+HCl,48°Bé,1.450,56.0,0.160,Through (Double-Sided),360,300,60,2.48,95.60%
+SUS2507 Super Duplex,SUS2507 Super Duplex,stainless_steel,0.500,FeCl₃+HCl,48°Bé,1.450,56.0,0.120,Through (Double-Sided),600,500,101,2.48,95.00%
+SUS301,SUS301,stainless_steel,0.080,FeCl₃+HCl,44°Bé,1.410,46.0,1.540,Through (Double-Sided),96,100,14,2.81,97.60%
+SUS301,SUS301,stainless_steel,0.120,FeCl₃+HCl,44°Bé,1.410,46.0,0.840,Through (Double-Sided),144,120,21,2.81,97.40%
+SUS301,SUS301,stainless_steel,0.180,FeCl₃+HCl,44°Bé,1.410,46.0,0.460,Through (Double-Sided),216,180,32,2.81,97.30%
+SUS301,SUS301,stainless_steel,0.250,FeCl₃+HCl,44°Bé,1.410,46.0,0.280,Through (Double-Sided),300,250,44,2.81,97.00%
+SUS301,SUS301,stainless_steel,0.350,FeCl₃+HCl,44°Bé,1.410,46.0,0.170,Through (Double-Sided),420,350,62,2.81,96.80%
+SUS301,SUS301,stainless_steel,0.450,FeCl₃+HCl,44°Bé,1.410,46.0,0.120,Through (Double-Sided),540,450,80,2.81,96.50%
+SUS301,SUS301,stainless_steel,0.030,FeCl₃+HCl,44°Bé,1.410,48.0,6.570,Through (Double-Sided),36,100,5,2.81,97.80%
+SUS301,SUS301,stainless_steel,0.050,FeCl₃+HCl,44°Bé,1.410,48.0,3.050,Through (Double-Sided),60,100,9,2.81,97.80%
+SUS301,SUS301,stainless_steel,0.080,FeCl₃+HCl,44°Bé,1.410,48.0,1.510,Through (Double-Sided),96,100,14,2.81,97.70%
+SUS301,SUS301,stainless_steel,0.100,FeCl₃+HCl,44°Bé,1.410,48.0,1.080,Through (Double-Sided),120,100,18,2.81,97.60%
+SUS301,SUS301,stainless_steel,0.150,FeCl₃+HCl,44°Bé,1.410,48.0,0.590,Through (Double-Sided),180,150,27,2.81,97.50%
+SUS301,SUS301,stainless_steel,0.200,FeCl₃+HCl,44°Bé,1.410,48.0,0.380,Through (Double-Sided),240,200,36,2.81,97.30%
+SUS301,SUS301,stainless_steel,0.300,FeCl₃+HCl,44°Bé,1.410,48.0,0.210,Through (Double-Sided),360,300,53,2.81,97.00%
+SUS302,SUS302,stainless_steel,0.050,FeCl₃+HCl,44°Bé,1.410,48.0,3.110,Through (Double-Sided),60,100,9,2.82,97.60%
+SUS302,SUS302,stainless_steel,0.100,FeCl₃+HCl,44°Bé,1.410,48.0,1.100,Through (Double-Sided),120,100,18,2.82,97.50%
+SUS302,SUS302,stainless_steel,0.200,FeCl₃+HCl,44°Bé,1.410,48.0,0.390,Through (Double-Sided),240,200,35,2.82,97.20%
+SUS302,SUS302,stainless_steel,0.300,FeCl₃+HCl,44°Bé,1.410,48.0,0.210,Through (Double-Sided),360,300,53,2.82,96.90%
+SUS303,SUS303,stainless_steel,0.100,FeCl₃+HCl,44°Bé,1.410,48.0,1.050,Through (Double-Sided),120,100,18,2.78,96.90%
+SUS303,SUS303,stainless_steel,0.200,FeCl₃+HCl,44°Bé,1.410,48.0,0.370,Through (Double-Sided),240,200,36,2.78,96.60%
+SUS303,SUS303,stainless_steel,0.300,FeCl₃+HCl,44°Bé,1.410,48.0,0.200,Through (Double-Sided),360,300,54,2.78,96.30%
+SUS304,SUS304,stainless_steel,0.030,FeCl₃+HCl,44°Bé,1.410,48.0,6.690,Through (Double-Sided),36,100,5,2.80,97.90%
+SUS304,SUS304,stainless_steel,0.050,FeCl₃+HCl,44°Bé,1.410,48.0,3.110,Through (Double-Sided),60,100,9,2.80,97.80%
+SUS304,SUS304,stainless_steel,0.008,FeCl₃+HCl,44°Bé,1.410,46.0,48.610,Through (Double-Sided),10,100,1,2.85,98.80%
+SUS304,SUS304,stainless_steel,0.080,FeCl₃+HCl,44°Bé,1.410,48.0,1.540,Through (Double-Sided),96,100,14,2.80,97.80%
+SUS304,SUS304,stainless_steel,0.100,FeCl₃+HCl,44°Bé,1.410,48.0,1.100,Through (Double-Sided),120,100,18,2.80,97.70%
+SUS304,SUS304,stainless_steel,0.150,FeCl₃+HCl,44°Bé,1.410,48.0,0.600,Through (Double-Sided),180,150,27,2.80,97.50%
+SUS304,SUS304,stainless_steel,0.200,FeCl₃+HCl,44°Bé,1.410,48.0,0.390,Through (Double-Sided),240,200,36,2.80,97.40%
+SUS304,SUS304,stainless_steel,0.250,FeCl₃+HCl,44°Bé,1.410,48.0,0.280,Through (Double-Sided),300,250,45,2.80,97.20%
+SUS304,SUS304,stainless_steel,0.010,FeCl₃+HCl,44°Bé,1.410,46.0,34.790,Through (Double-Sided),12,100,2,2.85,98.80%
+SUS304,SUS304,stainless_steel,0.300,FeCl₃+HCl,44°Bé,1.410,48.0,0.210,Through (Double-Sided),360,300,54,2.80,97.10%
+SUS304,SUS304,stainless_steel,0.400,FeCl₃+HCl,44°Bé,1.410,48.0,0.140,Through (Double-Sided),480,400,71,2.80,96.80%
+SUS304,SUS304,stainless_steel,0.500,FeCl₃+HCl,44°Bé,1.410,48.0,0.120,Through (Double-Sided),600,500,89,2.80,96.50%
+SUS304,SUS304,stainless_steel,0.050,FeCl₃+HCl,44°Bé,1.410,46.0,2.090,Half-Depth (Single-Sided),60,100,9,2.82,97.90%
+SUS304,SUS304,stainless_steel,0.100,FeCl₃+HCl,44°Bé,1.410,46.0,0.850,Half-Depth (Single-Sided),120,100,18,2.82,97.80%
+SUS304,SUS304,stainless_steel,0.012,FeCl₃+HCl,44°Bé,1.410,46.0,26.460,Through (Double-Sided),15,100,2,2.85,98.80%
+SUS304,SUS304,stainless_steel,0.200,FeCl₃+HCl,44°Bé,1.410,46.0,0.350,Half-Depth (Single-Sided),240,200,35,2.82,97.60%
+SUS304,SUS304,stainless_steel,0.015,FeCl₃+HCl,44°Bé,1.410,46.0,18.930,Through (Double-Sided),18,100,3,2.85,98.80%
+SUS304,SUS304,stainless_steel,0.080,FeCl₃+HCl,44°Bé,1.410,46.0,1.540,Through (Double-Sided),96,100,14,2.80,97.60%
+SUS304,SUS304,stainless_steel,0.120,FeCl₃+HCl,44°Bé,1.410,46.0,0.840,Through (Double-Sided),144,120,21,2.80,97.40%
+SUS304,SUS304,stainless_steel,0.180,FeCl₃+HCl,44°Bé,1.410,46.0,0.460,Through (Double-Sided),216,180,32,2.80,97.30%
+SUS304,SUS304,stainless_steel,0.100,FeCl₃+HCl,44°Bé,1.410,46.0,0.850,Half-Depth (Single-Sided),120,100,18,2.82,98.00%
+SUS304,SUS304,stainless_steel,0.250,FeCl₃+HCl,44°Bé,1.410,46.0,0.280,Through (Double-Sided),300,250,45,2.80,97.00%
+SUS304,SUS304,stainless_steel,0.150,FeCl₃+HCl,44°Bé,1.410,46.0,0.500,Half-Depth (Single-Sided),180,150,27,2.82,97.90%
+SUS304,SUS304,stainless_steel,0.350,FeCl₃+HCl,44°Bé,1.410,46.0,0.170,Through (Double-Sided),420,350,63,2.80,96.80%
+SUS304,SUS304,stainless_steel,0.200,FeCl₃+HCl,44°Bé,1.410,46.0,0.350,Half-Depth (Single-Sided),240,200,35,2.82,97.80%
+SUS304,SUS304,stainless_steel,0.450,FeCl₃+HCl,44°Bé,1.410,46.0,0.120,Through (Double-Sided),540,450,80,2.80,96.50%
+SUS304,SUS304,stainless_steel,0.300,FeCl₃+HCl,44°Bé,1.410,46.0,0.200,Half-Depth (Single-Sided),360,300,53,2.82,97.60%
+SUS304,SUS304,stainless_steel,0.500,FeCl₃+HCl,44°Bé,1.410,46.0,0.120,Half-Depth (Single-Sided),600,500,89,2.82,97.20%
+SUS304,SUS304,stainless_steel,0.012,FeCl₃+HCl,44°Bé,1.410,46.0,26.460,Through (Double-Sided),15,100,2,2.83,98.50%
+SUS304,SUS304,stainless_steel,0.018,FeCl₃+HCl,44°Bé,1.410,46.0,14.400,Through (Double-Sided),22,100,3,2.83,98.50%
+SUS304,SUS304,stainless_steel,0.025,FeCl₃+HCl,44°Bé,1.410,46.0,8.800,Through (Double-Sided),30,100,4,2.83,98.50%
+SUS304,SUS304,stainless_steel,0.035,FeCl₃+HCl,44°Bé,1.410,46.0,5.310,Through (Double-Sided),42,100,6,2.83,98.50%
+SUS304,SUS304,stainless_steel,0.006,FeCl₃+HCl,44°Bé,1.410,48.0,74.850,Half-Depth (Single-Sided),8,100,1,2.80,97.80%
+SUS304,SUS304,stainless_steel,0.006,FeCl₃+HCl,44°Bé,1.410,46.0,68.040,Half-Depth (Single-Sided),8,100,1,2.82,98.20%
+SUS304,SUS304,stainless_steel,0.008,FeCl₃+HCl,44°Bé,1.410,48.0,48.610,Through (Double-Sided),10,100,1,2.80,97.80%
+SUS304,SUS304,stainless_steel,0.008,FeCl₃+HCl,44°Bé,1.410,46.0,44.190,Through (Double-Sided),10,100,1,2.82,98.20%
+SUS304,SUS304,stainless_steel,0.010,FeCl₃+HCl,44°Bé,1.410,48.0,34.790,Through (Double-Sided),12,100,2,2.80,97.80%
+SUS304,SUS304,stainless_steel,0.010,FeCl₃+HCl,44°Bé,1.410,46.0,31.620,Through (Double-Sided),12,100,2,2.82,98.20%
+SUS304,SUS304,stainless_steel,0.020,FeCl₃+HCl,44°Bé,1.410,47.0,12.300,Through (Double-Sided),24,100,4,2.82,98.40%
+SUS304,SUS304,stainless_steel,0.012,FeCl₃+HCl,44°Bé,1.410,48.0,26.460,Through (Double-Sided),15,100,2,2.80,97.80%
+SUS304,SUS304,stainless_steel,0.030,FeCl₃+HCl,44°Bé,1.410,47.0,6.690,Through (Double-Sided),36,100,5,2.82,98.30%
+SUS304,SUS304,stainless_steel,0.040,FeCl₃+HCl,44°Bé,1.410,47.0,4.350,Through (Double-Sided),48,100,7,2.82,98.30%
+SUS304,SUS304,stainless_steel,0.060,FeCl₃+HCl,44°Bé,1.410,47.0,2.370,Through (Double-Sided),72,100,11,2.82,98.20%
+SUS304,SUS304,stainless_steel,0.080,FeCl₃+HCl,44°Bé,1.410,47.0,1.540,Through (Double-Sided),96,100,14,2.82,98.10%
+SUS304,SUS304,stainless_steel,0.006,FeCl₃+HCl,44°Bé,1.410,46.0,74.850,Through (Double-Sided),8,100,1,2.85,98.80%
+SUS304L,SUS304L,stainless_steel,0.030,FeCl₃+HCl,44°Bé,1.410,48.0,6.690,Through (Double-Sided),36,100,5,2.81,97.80%
+SUS304L,SUS304L,stainless_steel,0.050,FeCl₃+HCl,44°Bé,1.410,48.0,3.110,Through (Double-Sided),60,100,9,2.81,97.80%
+SUS304L,SUS304L,stainless_steel,0.080,FeCl₃+HCl,44°Bé,1.410,48.0,1.540,Through (Double-Sided),96,100,14,2.81,97.70%
+SUS304L,SUS304L,stainless_steel,0.100,FeCl₃+HCl,44°Bé,1.410,48.0,1.100,Through (Double-Sided),120,100,18,2.81,97.60%
+SUS304L,SUS304L,stainless_steel,0.150,FeCl₃+HCl,44°Bé,1.410,48.0,0.600,Through (Double-Sided),180,150,27,2.81,97.50%
+SUS304L,SUS304L,stainless_steel,0.200,FeCl₃+HCl,44°Bé,1.410,48.0,0.390,Through (Double-Sided),240,200,36,2.81,97.30%
+SUS304L,SUS304L,stainless_steel,0.250,FeCl₃+HCl,44°Bé,1.410,48.0,0.280,Through (Double-Sided),300,250,44,2.81,97.20%
+SUS304L,SUS304L,stainless_steel,0.300,FeCl₃+HCl,44°Bé,1.410,48.0,0.210,Through (Double-Sided),360,300,53,2.81,97.00%
+SUS304L,SUS304L,stainless_steel,0.400,FeCl₃+HCl,44°Bé,1.410,48.0,0.140,Through (Double-Sided),480,400,71,2.81,96.70%
+SUS304L,SUS304L,stainless_steel,0.500,FeCl₃+HCl,44°Bé,1.410,48.0,0.120,Through (Double-Sided),600,500,89,2.81,96.40%
+SUS309S,SUS309S,stainless_steel,0.100,FeCl₃+HCl,46°Bé,1.430,52.0,0.950,Through (Double-Sided),120,100,19,2.62,96.70%
+SUS309S,SUS309S,stainless_steel,0.150,FeCl₃+HCl,46°Bé,1.430,52.0,0.520,Through (Double-Sided),180,150,29,2.62,96.50%
+SUS309S,SUS309S,stainless_steel,0.200,FeCl₃+HCl,46°Bé,1.430,52.0,0.340,Through (Double-Sided),240,200,38,2.62,96.40%
+SUS309S,SUS309S,stainless_steel,0.300,FeCl₃+HCl,46°Bé,1.430,52.0,0.180,Through (Double-Sided),360,300,57,2.62,96.10%
+SUS309S,SUS309S,stainless_steel,0.500,FeCl₃+HCl,46°Bé,1.430,52.0,0.120,Through (Double-Sided),600,500,95,2.62,95.50%
+SUS310S,SUS310S,stainless_steel,0.100,FeCl₃+HCl,46°Bé,1.430,54.0,0.950,Through (Double-Sided),120,100,19,2.58,96.70%
+SUS310S,SUS310S,stainless_steel,0.150,FeCl₃+HCl,46°Bé,1.430,54.0,0.520,Through (Double-Sided),180,150,29,2.58,96.50%
+SUS310S,SUS310S,stainless_steel,0.200,FeCl₃+HCl,46°Bé,1.430,54.0,0.340,Through (Double-Sided),240,200,39,2.58,96.40%
+SUS310S,SUS310S,stainless_steel,0.300,FeCl₃+HCl,46°Bé,1.430,54.0,0.180,Through (Double-Sided),360,300,58,2.58,96.10%
+SUS310S,SUS310S,stainless_steel,0.500,FeCl₃+HCl,46°Bé,1.430,54.0,0.120,Through (Double-Sided),600,500,97,2.58,95.50%
+SUS316,SUS316,stainless_steel,0.030,FeCl₃+HCl,45°Bé,1.420,50.0,6.090,Through (Double-Sided),36,100,6,2.72,97.40%
+SUS316,SUS316,stainless_steel,0.050,FeCl₃+HCl,45°Bé,1.420,50.0,2.830,Through (Double-Sided),60,100,9,2.72,97.30%
+SUS316,SUS316,stainless_steel,0.080,FeCl₃+HCl,45°Bé,1.420,50.0,1.400,Through (Double-Sided),96,100,15,2.72,97.30%
+SUS316,SUS316,stainless_steel,0.100,FeCl₃+HCl,45°Bé,1.420,50.0,1.000,Through (Double-Sided),120,100,18,2.72,97.20%
+SUS316,SUS316,stainless_steel,0.150,FeCl₃+HCl,45°Bé,1.420,50.0,0.540,Through (Double-Sided),180,150,28,2.72,97.00%
+SUS316,SUS316,stainless_steel,0.080,FeCl₃+HCl,45°Bé,1.420,48.0,1.540,Through (Double-Sided),96,100,15,2.72,97.60%
+SUS316,SUS316,stainless_steel,0.200,FeCl₃+HCl,45°Bé,1.420,50.0,0.350,Through (Double-Sided),240,200,37,2.72,96.90%
+SUS316,SUS316,stainless_steel,0.120,FeCl₃+HCl,45°Bé,1.420,48.0,0.840,Through (Double-Sided),144,120,22,2.72,97.40%
+SUS316,SUS316,stainless_steel,0.250,FeCl₃+HCl,45°Bé,1.420,50.0,0.250,Through (Double-Sided),300,250,46,2.72,96.80%
+SUS316,SUS316,stainless_steel,0.180,FeCl₃+HCl,45°Bé,1.420,48.0,0.460,Through (Double-Sided),216,180,33,2.72,97.30%
+SUS316,SUS316,stainless_steel,0.300,FeCl₃+HCl,45°Bé,1.420,50.0,0.190,Through (Double-Sided),360,300,55,2.72,96.60%
+SUS316,SUS316,stainless_steel,0.250,FeCl₃+HCl,45°Bé,1.420,48.0,0.280,Through (Double-Sided),300,250,46,2.72,97.00%
+SUS316,SUS316,stainless_steel,0.400,FeCl₃+HCl,45°Bé,1.420,50.0,0.120,Through (Double-Sided),480,400,74,2.72,96.30%
+SUS316,SUS316,stainless_steel,0.350,FeCl₃+HCl,45°Bé,1.420,48.0,0.170,Through (Double-Sided),420,350,64,2.72,96.80%
+SUS316,SUS316,stainless_steel,0.500,FeCl₃+HCl,45°Bé,1.420,50.0,0.120,Through (Double-Sided),600,500,92,2.72,96.00%
+SUS316,SUS316,stainless_steel,0.450,FeCl₃+HCl,45°Bé,1.420,48.0,0.120,Through (Double-Sided),540,450,83,2.72,96.50%
+SUS316L,SUS316L,stainless_steel,0.100,FeCl₃+HCl,45°Bé,1.420,48.0,0.820,Half-Depth (Single-Sided),120,100,18,2.75,97.60%
+SUS316L,SUS316L,stainless_steel,0.150,FeCl₃+HCl,45°Bé,1.420,48.0,0.480,Half-Depth (Single-Sided),180,150,27,2.75,97.50%
+SUS316L,SUS316L,stainless_steel,0.200,FeCl₃+HCl,45°Bé,1.420,48.0,0.330,Half-Depth (Single-Sided),240,200,36,2.75,97.40%
+SUS316L,SUS316L,stainless_steel,0.300,FeCl₃+HCl,45°Bé,1.420,48.0,0.200,Half-Depth (Single-Sided),360,300,55,2.75,97.20%
+SUS316L,SUS316L,stainless_steel,0.030,FeCl₃+HCl,45°Bé,1.420,50.0,6.210,Through (Double-Sided),36,100,5,2.73,97.50%
+SUS316L,SUS316L,stainless_steel,0.050,FeCl₃+HCl,45°Bé,1.420,50.0,2.880,Through (Double-Sided),60,100,9,2.73,97.40%
+SUS316L,SUS316L,stainless_steel,0.080,FeCl₃+HCl,45°Bé,1.420,50.0,1.430,Through (Double-Sided),96,100,15,2.73,97.40%
+SUS316L,SUS316L,stainless_steel,0.100,FeCl₃+HCl,45°Bé,1.420,50.0,1.020,Through (Double-Sided),120,100,18,2.73,97.30%
+SUS316L,SUS316L,stainless_steel,0.150,FeCl₃+HCl,45°Bé,1.420,50.0,0.560,Through (Double-Sided),180,150,27,2.73,97.10%
+SUS316L,SUS316L,stainless_steel,0.200,FeCl₃+HCl,45°Bé,1.420,50.0,0.360,Through (Double-Sided),240,200,37,2.73,97.00%
+SUS316L,SUS316L,stainless_steel,0.250,FeCl₃+HCl,45°Bé,1.420,50.0,0.260,Through (Double-Sided),300,250,46,2.73,96.80%
+SUS316L,SUS316L,stainless_steel,0.300,FeCl₃+HCl,45°Bé,1.420,50.0,0.200,Through (Double-Sided),360,300,55,2.73,96.70%
+SUS316L,SUS316L,stainless_steel,0.400,FeCl₃+HCl,45°Bé,1.420,50.0,0.130,Through (Double-Sided),480,400,73,2.73,96.40%
+SUS316L,SUS316L,stainless_steel,0.500,FeCl₃+HCl,45°Bé,1.420,50.0,0.120,Through (Double-Sided),600,500,92,2.73,96.10%
+SUS316L,SUS316L,stainless_steel,0.012,FeCl₃+HCl,45°Bé,1.420,50.0,24.060,Through (Double-Sided),15,100,2,2.73,98.20%
+SUS316L,SUS316L,stainless_steel,0.018,FeCl₃+HCl,45°Bé,1.420,50.0,13.090,Through (Double-Sided),22,100,3,2.73,98.20%
+SUS316L,SUS316L,stainless_steel,0.025,FeCl₃+HCl,45°Bé,1.420,50.0,8.000,Through (Double-Sided),30,100,5,2.73,98.20%
+SUS316L,SUS316L,stainless_steel,0.035,FeCl₃+HCl,45°Bé,1.420,50.0,4.830,Through (Double-Sided),42,100,6,2.73,98.20%
+SUS316L,SUS316L,stainless_steel,0.006,FeCl₃+HCl,45°Bé,1.420,50.0,68.040,Through (Double-Sided),8,100,1,2.73,97.50%
+SUS316L,SUS316L,stainless_steel,0.008,FeCl₃+HCl,45°Bé,1.420,50.0,44.190,Half-Depth (Single-Sided),10,100,1,2.73,97.50%
+SUS316L,SUS316L,stainless_steel,0.010,FeCl₃+HCl,45°Bé,1.420,50.0,31.620,Through (Double-Sided),12,100,2,2.73,97.50%
+SUS316L,SUS316L,stainless_steel,0.020,FeCl₃+HCl,45°Bé,1.420,50.0,11.180,Through (Double-Sided),24,100,4,2.74,97.90%
+SUS316L,SUS316L,stainless_steel,0.012,FeCl₃+HCl,45°Bé,1.420,50.0,24.060,Through (Double-Sided),15,100,2,2.73,97.50%
+SUS316L,SUS316L,stainless_steel,0.030,FeCl₃+HCl,45°Bé,1.420,50.0,6.090,Through (Double-Sided),36,100,5,2.74,97.80%
+SUS316L,SUS316L,stainless_steel,0.040,FeCl₃+HCl,45°Bé,1.420,50.0,3.950,Through (Double-Sided),48,100,7,2.74,97.80%
+SUS316L,SUS316L,stainless_steel,0.060,FeCl₃+HCl,45°Bé,1.420,50.0,2.150,Through (Double-Sided),72,100,11,2.74,97.70%
+SUS316L,SUS316L,stainless_steel,0.080,FeCl₃+HCl,45°Bé,1.420,50.0,1.400,Through (Double-Sided),96,100,15,2.74,97.60%
+SUS321,SUS321,stainless_steel,0.100,FeCl₃+HCl,45°Bé,1.420,50.0,0.950,Through (Double-Sided),120,100,19,2.70,96.70%
+SUS321,SUS321,stainless_steel,0.150,FeCl₃+HCl,45°Bé,1.420,50.0,0.520,Through (Double-Sided),180,150,28,2.70,96.50%
+SUS321,SUS321,stainless_steel,0.200,FeCl₃+HCl,45°Bé,1.420,50.0,0.340,Through (Double-Sided),240,200,37,2.70,96.40%
+SUS321,SUS321,stainless_steel,0.300,FeCl₃+HCl,45°Bé,1.420,50.0,0.180,Through (Double-Sided),360,300,56,2.70,96.10%
+SUS321,SUS321,stainless_steel,0.500,FeCl₃+HCl,45°Bé,1.420,50.0,0.120,Through (Double-Sided),600,500,93,2.70,95.50%
+SUS329 Duplex Stainless,SUS329 Duplex Stainless Steel,stainless_steel,0.100,FeCl₃+HCl,46°Bé,1.430,54.0,0.850,Through (Double-Sided),120,100,20,2.55,96.20%
+SUS329 Duplex Stainless,SUS329 Duplex Stainless Steel,stainless_steel,0.200,FeCl₃+HCl,46°Bé,1.430,54.0,0.300,Through (Double-Sided),240,200,39,2.55,95.90%
+SUS329 Duplex Stainless,SUS329 Duplex Stainless Steel,stainless_steel,0.300,FeCl₃+HCl,46°Bé,1.430,54.0,0.160,Through (Double-Sided),360,300,59,2.55,95.60%
+SUS329 Duplex Stainless,SUS329 Duplex Stainless Steel,stainless_steel,0.500,FeCl₃+HCl,46°Bé,1.430,54.0,0.120,Through (Double-Sided),600,500,98,2.55,95.00%
+SUS347,SUS347,stainless_steel,0.100,FeCl₃+HCl,45°Bé,1.420,50.0,0.950,Through (Double-Sided),120,100,19,2.68,96.70%
+SUS347,SUS347,stainless_steel,0.150,FeCl₃+HCl,45°Bé,1.420,50.0,0.520,Through (Double-Sided),180,150,28,2.68,96.50%
+SUS347,SUS347,stainless_steel,0.200,FeCl₃+HCl,45°Bé,1.420,50.0,0.340,Through (Double-Sided),240,200,37,2.68,96.40%
+SUS347,SUS347,stainless_steel,0.300,FeCl₃+HCl,45°Bé,1.420,50.0,0.180,Through (Double-Sided),360,300,56,2.68,96.10%
+SUS347,SUS347,stainless_steel,0.500,FeCl₃+HCl,45°Bé,1.420,50.0,0.120,Through (Double-Sided),600,500,93,2.68,95.50%
+SUS410,SUS410,stainless_steel,0.050,FeCl₃+HCl,42°Bé,1.390,47.0,3.170,Through (Double-Sided),60,100,9,2.82,97.40%
+SUS410,SUS410,stainless_steel,0.100,FeCl₃+HCl,42°Bé,1.390,47.0,1.120,Through (Double-Sided),120,100,18,2.82,97.30%
+SUS410,SUS410,stainless_steel,0.150,FeCl₃+HCl,42°Bé,1.390,47.0,0.610,Through (Double-Sided),180,150,27,2.82,97.10%
+SUS410,SUS410,stainless_steel,0.200,FeCl₃+HCl,42°Bé,1.390,47.0,0.400,Through (Double-Sided),240,200,35,2.82,97.00%
+SUS410,SUS410,stainless_steel,0.300,FeCl₃+HCl,42°Bé,1.390,47.0,0.220,Through (Double-Sided),360,300,53,2.82,96.70%
+SUS410,SUS410,stainless_steel,0.500,FeCl₃+HCl,42°Bé,1.390,47.0,0.120,Through (Double-Sided),600,500,89,2.82,96.10%
+SUS420,SUS420,stainless_steel,0.080,FeCl₃+HCl,42°Bé,1.390,46.0,1.540,Through (Double-Sided),96,100,14,2.80,97.60%
+SUS420,SUS420,stainless_steel,0.120,FeCl₃+HCl,42°Bé,1.390,46.0,0.840,Through (Double-Sided),144,120,21,2.80,97.40%
+SUS420,SUS420,stainless_steel,0.180,FeCl₃+HCl,42°Bé,1.390,46.0,0.460,Through (Double-Sided),216,180,32,2.80,97.30%
+SUS420,SUS420,stainless_steel,0.250,FeCl₃+HCl,42°Bé,1.390,46.0,0.280,Through (Double-Sided),300,250,45,2.80,97.00%
+SUS420,SUS420,stainless_steel,0.350,FeCl₃+HCl,42°Bé,1.390,46.0,0.170,Through (Double-Sided),420,350,63,2.80,96.80%
+SUS420,SUS420,stainless_steel,0.450,FeCl₃+HCl,42°Bé,1.390,46.0,0.120,Through (Double-Sided),540,450,80,2.80,96.50%
+SUS420,SUS420,stainless_steel,0.030,FeCl₃+HCl,42°Bé,1.390,48.0,6.690,Through (Double-Sided),36,100,5,2.80,97.40%
+SUS420,SUS420,stainless_steel,0.050,FeCl₃+HCl,42°Bé,1.390,48.0,3.110,Through (Double-Sided),60,100,9,2.80,97.30%
+SUS420,SUS420,stainless_steel,0.080,FeCl₃+HCl,42°Bé,1.390,48.0,1.540,Through (Double-Sided),96,100,14,2.80,97.30%
+SUS420,SUS420,stainless_steel,0.100,FeCl₃+HCl,42°Bé,1.390,48.0,1.100,Through (Double-Sided),120,100,18,2.80,97.20%
+SUS420,SUS420,stainless_steel,0.150,FeCl₃+HCl,42°Bé,1.390,48.0,0.600,Through (Double-Sided),180,150,27,2.80,97.00%
+SUS420,SUS420,stainless_steel,0.200,FeCl₃+HCl,42°Bé,1.390,48.0,0.390,Through (Double-Sided),240,200,36,2.80,96.90%
+SUS420,SUS420,stainless_steel,0.250,FeCl₃+HCl,42°Bé,1.390,48.0,0.280,Through (Double-Sided),300,250,45,2.80,96.80%
+SUS420,SUS420,stainless_steel,0.300,FeCl₃+HCl,42°Bé,1.390,48.0,0.210,Through (Double-Sided),360,300,54,2.80,96.60%
+SUS420,SUS420,stainless_steel,0.400,FeCl₃+HCl,42°Bé,1.390,48.0,0.140,Through (Double-Sided),480,400,71,2.80,96.30%
+SUS420,SUS420,stainless_steel,0.500,FeCl₃+HCl,42°Bé,1.390,48.0,0.120,Through (Double-Sided),600,500,89,2.80,96.00%
+SUS420J2,SUS420J2,stainless_steel,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,1.080,Through (Double-Sided),120,100,18,2.75,97.10%
+SUS420J2,SUS420J2,stainless_steel,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.380,Through (Double-Sided),240,200,36,2.75,96.80%
+SUS420J2,SUS420J2,stainless_steel,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.210,Through (Double-Sided),360,300,55,2.75,96.50%
+SUS420J2,SUS420J2,stainless_steel,0.500,FeCl₃+HCl,44°Bé,1.410,50.0,0.120,Through (Double-Sided),600,500,91,2.75,95.90%
+SUS430,SUS430,stainless_steel,0.080,FeCl₃+HCl,40°Bé,1.380,46.0,1.540,Through (Double-Sided),96,100,14,2.85,97.60%
+SUS430,SUS430,stainless_steel,0.120,FeCl₃+HCl,40°Bé,1.380,46.0,0.840,Through (Double-Sided),144,120,21,2.85,97.40%
+SUS430,SUS430,stainless_steel,0.180,FeCl₃+HCl,40°Bé,1.380,46.0,0.460,Through (Double-Sided),216,180,32,2.85,97.30%
+SUS430,SUS430,stainless_steel,0.250,FeCl₃+HCl,40°Bé,1.380,46.0,0.280,Through (Double-Sided),300,250,44,2.85,97.00%
+SUS430,SUS430,stainless_steel,0.350,FeCl₃+HCl,40°Bé,1.380,46.0,0.170,Through (Double-Sided),420,350,61,2.85,96.80%
+SUS430,SUS430,stainless_steel,0.450,FeCl₃+HCl,40°Bé,1.380,46.0,0.120,Through (Double-Sided),540,450,79,2.85,96.50%
+SUS430,SUS430,stainless_steel,0.030,FeCl₃,40°Bé,1.380,48.0,7.000,Through (Double-Sided),36,100,5,2.85,97.70%
+SUS430,SUS430,stainless_steel,0.050,FeCl₃,40°Bé,1.380,48.0,3.250,Through (Double-Sided),60,100,9,2.85,97.70%
+SUS430,SUS430,stainless_steel,0.080,FeCl₃,40°Bé,1.380,48.0,1.610,Through (Double-Sided),96,100,14,2.85,97.60%
+SUS430,SUS430,stainless_steel,0.100,FeCl₃,40°Bé,1.380,48.0,1.150,Through (Double-Sided),120,100,18,2.85,97.50%
+SUS430,SUS430,stainless_steel,0.150,FeCl₃,40°Bé,1.380,48.0,0.630,Through (Double-Sided),180,150,26,2.85,97.40%
+SUS430,SUS430,stainless_steel,0.200,FeCl₃,40°Bé,1.380,48.0,0.410,Through (Double-Sided),240,200,35,2.85,97.20%
+SUS430,SUS430,stainless_steel,0.250,FeCl₃,40°Bé,1.380,48.0,0.290,Through (Double-Sided),300,250,44,2.85,97.10%
+SUS430,SUS430,stainless_steel,0.300,FeCl₃,40°Bé,1.380,48.0,0.220,Through (Double-Sided),360,300,53,2.85,97.00%
+SUS430,SUS430,stainless_steel,0.400,FeCl₃,40°Bé,1.380,48.0,0.140,Through (Double-Sided),480,400,70,2.85,96.70%
+SUS430,SUS430,stainless_steel,0.500,FeCl₃,40°Bé,1.380,48.0,0.120,Through (Double-Sided),600,500,88,2.85,96.40%
+SUS430,SUS430,stainless_steel,0.006,FeCl₃,40°Bé,1.380,48.0,78.250,Through (Double-Sided),8,100,1,2.85,97.80%
+SUS430,SUS430,stainless_steel,0.008,FeCl₃,40°Bé,1.380,48.0,50.820,Through (Double-Sided),10,100,1,2.85,97.80%
+SUS430,SUS430,stainless_steel,0.010,FeCl₃,40°Bé,1.380,48.0,36.370,Half-Depth (Single-Sided),12,100,2,2.85,97.80%
+SUS430,SUS430,stainless_steel,0.012,FeCl₃,40°Bé,1.380,48.0,27.660,Through (Double-Sided),15,100,2,2.85,97.80%
+SUS440C,SUS440C,stainless_steel,0.100,FeCl₃+HCl,44°Bé,1.410,50.0,0.900,Through (Double-Sided),120,100,19,2.65,96.50%
+SUS440C,SUS440C,stainless_steel,0.200,FeCl₃+HCl,44°Bé,1.410,50.0,0.320,Through (Double-Sided),240,200,38,2.65,96.20%
+SUS440C,SUS440C,stainless_steel,0.300,FeCl₃+HCl,44°Bé,1.410,50.0,0.170,Through (Double-Sided),360,300,57,2.65,95.90%
+SUS440C,SUS440C,stainless_steel,0.500,FeCl₃+HCl,44°Bé,1.410,50.0,0.120,Through (Double-Sided),600,500,94,2.65,95.30%
+SUS630(17-4PH),SUS630 (17-4PH),stainless_steel,0.050,FeCl₃+HCl,46°Bé,1.430,52.0,2.490,Through (Double-Sided),60,100,10,2.62,96.60%
+SUS630(17-4PH),SUS630 (17-4PH),stainless_steel,0.100,FeCl₃+HCl,46°Bé,1.430,52.0,0.880,Through (Double-Sided),120,100,19,2.62,96.50%
+SUS630(17-4PH),SUS630 (17-4PH),stainless_steel,0.150,FeCl₃+HCl,46°Bé,1.430,52.0,0.480,Through (Double-Sided),180,150,29,2.62,96.30%
+SUS630(17-4PH),SUS630 (17-4PH),stainless_steel,0.200,FeCl₃+HCl,46°Bé,1.430,52.0,0.310,Through (Double-Sided),240,200,38,2.62,96.20%
+SUS630(17-4PH),SUS630 (17-4PH),stainless_steel,0.300,FeCl₃+HCl,46°Bé,1.430,52.0,0.170,Through (Double-Sided),360,300,57,2.62,95.90%
+SUS630(17-4PH),SUS630 (17-4PH),stainless_steel,0.500,FeCl₃+HCl,46°Bé,1.430,52.0,0.120,Through (Double-Sided),600,500,95,2.62,95.30%
+SUS630(17-4PH),SUS630 (17-4PH),stainless_steel,0.012,FeCl₃+HCl,46°Bé,1.430,52.0,21.170,Through (Double-Sided),15,100,2,2.62,97.50%
+SUS630(17-4PH),SUS630 (17-4PH),stainless_steel,0.018,FeCl₃+HCl,46°Bé,1.430,52.0,11.520,Through (Double-Sided),22,100,3,2.62,97.50%
+SUS630(17-4PH),SUS630 (17-4PH),stainless_steel,0.025,FeCl₃+HCl,46°Bé,1.430,52.0,7.040,Through (Double-Sided),30,100,5,2.62,97.50%
+SUS630(17-4PH),SUS630 (17-4PH),stainless_steel,0.035,FeCl₃+HCl,46°Bé,1.430,52.0,4.250,Through (Double-Sided),42,100,7,2.62,97.50%
+SUS630(17-4PH),SUS630 (17-4PH),stainless_steel,0.080,FeCl₃+HCl,46°Bé,1.430,52.0,1.230,Through (Double-Sided),96,100,15,2.62,97.50%
+SUS631(17-7PH),SUS631 (17-7PH),stainless_steel,0.050,FeCl₃+HCl,46°Bé,1.430,54.0,2.400,Through (Double-Sided),60,100,10,2.58,96.30%
+SUS631(17-7PH),SUS631 (17-7PH),stainless_steel,0.100,FeCl₃+HCl,46°Bé,1.430,54.0,0.850,Through (Double-Sided),120,100,19,2.58,96.20%
+SUS631(17-7PH),SUS631 (17-7PH),stainless_steel,0.200,FeCl₃+HCl,46°Bé,1.430,54.0,0.300,Through (Double-Sided),240,200,39,2.58,95.90%
+SUS631(17-7PH),SUS631 (17-7PH),stainless_steel,0.300,FeCl₃+HCl,46°Bé,1.430,54.0,0.160,Through (Double-Sided),360,300,58,2.58,95.60%
+Ta-2.5W Tantalum Alloy,Ta-2.5W Tantalum Alloy,titanium,0.050,HF(8%)+HNO₃(30%),—,1.220,40.0,0.870,Through (Double-Sided),60,100,11,2.18,92.90%
+Ta-2.5W Tantalum Alloy,Ta-2.5W Tantalum Alloy,titanium,0.100,HF(8%)+HNO₃(30%),—,1.220,40.0,0.250,Through (Double-Sided),120,100,23,2.18,92.80%
+Ta-2.5W Tantalum Alloy,Ta-2.5W Tantalum Alloy,titanium,0.200,HF(8%)+HNO₃(30%),—,1.220,40.0,0.120,Through (Double-Sided),240,200,46,2.18,92.50%
+Ta-2.5W Tantalum Alloy,Ta-2.5W Tantalum Alloy,titanium,0.300,HF(8%)+HNO₃(30%),—,1.220,40.0,0.120,Through (Double-Sided),360,300,69,2.18,92.20%
+Ta1 Pure Tantalum,Ta1 Pure Tantalum,titanium,0.050,HF(8%)+HNO₃(30%),—,1.220,38.0,0.870,Through (Double-Sided),60,100,11,2.20,92.90%
+Ta1 Pure Tantalum,Ta1 Pure Tantalum,titanium,0.100,HF(8%)+HNO₃(30%),—,1.220,38.0,0.250,Through (Double-Sided),120,100,23,2.20,92.80%
+Ta1 Pure Tantalum,Ta1 Pure Tantalum,titanium,0.200,HF(8%)+HNO₃(30%),—,1.220,38.0,0.120,Through (Double-Sided),240,200,45,2.20,92.50%
+Ta1 Pure Tantalum,Ta1 Pure Tantalum,titanium,0.300,HF(8%)+HNO₃(30%),—,1.220,38.0,0.120,Through (Double-Sided),360,300,68,2.20,92.20%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.012,HF(5%)+HNO₃(30%),—,1.180,30.0,15.440,Through (Double-Sided),15,100,3,2.38,96.00%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.018,HF(5%)+HNO₃(30%),—,1.180,30.0,7.750,Through (Double-Sided),22,100,4,2.38,96.00%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.025,HF(5%)+HNO₃(30%),—,1.180,30.0,4.430,Through (Double-Sided),30,100,5,2.38,96.00%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.008,HF(5%)+HNO₃(30%),—,1.180,32.0,30.760,Through (Double-Sided),10,100,2,2.35,95.50%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.010,HF(5%)+HNO₃(30%),—,1.180,32.0,21.050,Through (Double-Sided),12,100,2,2.35,95.50%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.015,HF(5%)+HNO₃(30%),—,1.180,32.0,10.570,Through (Double-Sided),18,100,3,2.35,95.50%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.025,HF(5%)+HNO₃(30%),—,1.180,32.0,4.430,Through (Double-Sided),30,100,5,2.35,95.40%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.035,HF(5%)+HNO₃(30%),—,1.180,32.0,2.500,Through (Double-Sided),42,100,7,2.35,95.40%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.080,HF(5%)+HNO₃(30%),—,1.180,32.0,0.610,Through (Double-Sided),96,100,17,2.35,95.30%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.120,HF(5%)+HNO₃(30%),—,1.180,32.0,0.310,Through (Double-Sided),144,120,26,2.35,95.20%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.180,HF(5%)+HNO₃(30%),—,1.180,32.0,0.150,Through (Double-Sided),216,180,38,2.35,95.00%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.250,HF(5%)+HNO₃(30%),—,1.180,32.0,0.120,Through (Double-Sided),300,250,53,2.35,94.90%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.350,HF(5%)+HNO₃(30%),—,1.180,32.0,0.120,Through (Double-Sided),420,350,74,2.35,94.60%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.050,HF(5%)+HNO₃(30%),—,1.180,32.0,1.360,Through (Double-Sided),60,100,11,2.35,95.40%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.100,HF(5%)+HNO₃(30%),—,1.180,32.0,0.420,Through (Double-Sided),120,100,21,2.35,95.20%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.150,HF(5%)+HNO₃(30%),—,1.180,32.0,0.210,Through (Double-Sided),180,150,32,2.35,95.10%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.200,HF(5%)+HNO₃(30%),—,1.180,32.0,0.130,Through (Double-Sided),240,200,43,2.35,95.00%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.300,HF(5%)+HNO₃(30%),—,1.180,32.0,0.120,Through (Double-Sided),360,300,64,2.35,94.80%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.006,HF(5%)+HNO₃(30%),—,1.180,32.0,28.580,Through (Double-Sided),8,100,1,2.35,95.50%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.500,HF(5%)+HNO₃(30%),—,1.180,32.0,0.120,Through (Double-Sided),600,500,106,2.35,94.20%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.008,HF(5%)+HNO₃(30%),—,1.180,32.0,18.560,Through (Double-Sided),10,100,2,2.35,95.50%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.010,HF(5%)+HNO₃(30%),—,1.180,32.0,13.280,Through (Double-Sided),12,100,2,2.35,95.50%
+TA1 Pure Titanium,TA1 Pure Titanium,titanium,0.012,HF(5%)+HNO₃(30%),—,1.180,32.0,10.100,Half-Depth (Single-Sided),15,100,3,2.35,95.50%
+TA2 Industrial Pure Titanium,TA2 Industrial Pure Titanium,titanium,0.050,HF(5%)+HNO₃(30%),—,1.180,33.0,1.360,Through (Double-Sided),60,100,11,2.33,95.40%
+TA2 Industrial Pure Titanium,TA2 Industrial Pure Titanium,titanium,0.100,HF(5%)+HNO₃(30%),—,1.180,33.0,0.420,Through (Double-Sided),120,100,21,2.33,95.20%
+TA2 Industrial Pure Titanium,TA2 Industrial Pure Titanium,titanium,0.150,HF(5%)+HNO₃(30%),—,1.180,33.0,0.210,Through (Double-Sided),180,150,32,2.33,95.10%
+TA2 Industrial Pure Titanium,TA2 Industrial Pure Titanium,titanium,0.200,HF(5%)+HNO₃(30%),—,1.180,33.0,0.130,Through (Double-Sided),240,200,43,2.33,95.00%
+TA2 Industrial Pure Titanium,TA2 Industrial Pure Titanium,titanium,0.300,HF(5%)+HNO₃(30%),—,1.180,33.0,0.120,Through (Double-Sided),360,300,64,2.33,94.80%
+TA2 Industrial Pure Titanium,TA2 Industrial Pure Titanium,titanium,0.500,HF(5%)+HNO₃(30%),—,1.180,33.0,0.120,Through (Double-Sided),600,500,107,2.33,94.20%
+TA3 Pure Titanium,TA3 Pure Titanium,titanium,0.050,HF(5%)+HNO₃(30%),—,1.180,34.0,1.360,Through (Double-Sided),60,100,11,2.32,95.40%
+TA3 Pure Titanium,TA3 Pure Titanium,titanium,0.100,HF(5%)+HNO₃(30%),—,1.180,34.0,0.420,Through (Double-Sided),120,100,22,2.32,95.20%
+TA3 Pure Titanium,TA3 Pure Titanium,titanium,0.150,HF(5%)+HNO₃(30%),—,1.180,34.0,0.210,Through (Double-Sided),180,150,32,2.32,95.10%
+TA3 Pure Titanium,TA3 Pure Titanium,titanium,0.200,HF(5%)+HNO₃(30%),—,1.180,34.0,0.130,Through (Double-Sided),240,200,43,2.32,95.00%
+TA3 Pure Titanium,TA3 Pure Titanium,titanium,0.300,HF(5%)+HNO₃(30%),—,1.180,34.0,0.120,Through (Double-Sided),360,300,65,2.32,94.80%
+TA3 Pure Titanium,TA3 Pure Titanium,titanium,0.500,HF(5%)+HNO₃(30%),—,1.180,34.0,0.120,Through (Double-Sided),600,500,108,2.32,94.20%
+TC1 Titanium Alloy,TC1 Titanium Alloy,titanium,0.050,HF(5%)+HNO₃(30%),—,1.190,34.0,1.360,Through (Double-Sided),60,100,11,2.30,95.40%
+TC1 Titanium Alloy,TC1 Titanium Alloy,titanium,0.100,HF(5%)+HNO₃(30%),—,1.190,34.0,0.420,Through (Double-Sided),120,100,22,2.30,95.20%
+TC1 Titanium Alloy,TC1 Titanium Alloy,titanium,0.150,HF(5%)+HNO₃(30%),—,1.190,34.0,0.210,Through (Double-Sided),180,150,33,2.30,95.10%
+TC1 Titanium Alloy,TC1 Titanium Alloy,titanium,0.200,HF(5%)+HNO₃(30%),—,1.190,34.0,0.130,Through (Double-Sided),240,200,43,2.30,95.00%
+TC1 Titanium Alloy,TC1 Titanium Alloy,titanium,0.300,HF(5%)+HNO₃(30%),—,1.190,34.0,0.120,Through (Double-Sided),360,300,65,2.30,94.80%
+TC1 Titanium Alloy,TC1 Titanium Alloy,titanium,0.500,HF(5%)+HNO₃(30%),—,1.190,34.0,0.120,Through (Double-Sided),600,500,109,2.30,94.20%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.008,HF(5%)+HNO₃(30%),—,1.190,35.0,30.760,Through (Double-Sided),10,100,2,2.28,95.50%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.010,HF(5%)+HNO₃(30%),—,1.190,35.0,21.050,Through (Double-Sided),12,100,2,2.28,95.50%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.015,HF(5%)+HNO₃(30%),—,1.190,35.0,10.570,Through (Double-Sided),18,100,3,2.28,95.50%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.025,HF(5%)+HNO₃(30%),—,1.190,35.0,4.430,Through (Double-Sided),30,100,5,2.28,95.40%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.035,HF(5%)+HNO₃(30%),—,1.190,35.0,2.500,Through (Double-Sided),42,100,8,2.28,95.40%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.080,HF(5%)+HNO₃(30%),—,1.190,35.0,0.610,Through (Double-Sided),96,100,18,2.28,95.30%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.120,HF(5%)+HNO₃(30%),—,1.190,35.0,0.310,Through (Double-Sided),144,120,26,2.28,95.20%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.180,HF(5%)+HNO₃(30%),—,1.190,35.0,0.150,Through (Double-Sided),216,180,39,2.28,95.00%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.250,HF(5%)+HNO₃(30%),—,1.190,35.0,0.120,Through (Double-Sided),300,250,55,2.28,94.90%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.350,HF(5%)+HNO₃(30%),—,1.190,35.0,0.120,Through (Double-Sided),420,350,77,2.28,94.60%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.006,HF(5%)+HNO₃(30%),—,1.190,35.0,25.860,Through (Double-Sided),8,100,1,2.28,94.50%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.050,HF(5%)+HNO₃(30%),—,1.190,35.0,1.360,Through (Double-Sided),60,100,11,2.28,95.40%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.100,HF(5%)+HNO₃(30%),—,1.190,35.0,0.420,Through (Double-Sided),120,100,22,2.28,95.20%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.008,HF(5%)+HNO₃(30%),—,1.190,35.0,16.790,Through (Double-Sided),10,100,2,2.28,94.50%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.150,HF(5%)+HNO₃(30%),—,1.190,35.0,0.210,Through (Double-Sided),180,150,33,2.28,95.10%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.200,HF(5%)+HNO₃(30%),—,1.190,35.0,0.130,Through (Double-Sided),240,200,44,2.28,95.00%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.300,HF(5%)+HNO₃(30%),—,1.190,35.0,0.120,Through (Double-Sided),360,300,66,2.28,94.80%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.500,HF(5%)+HNO₃(30%),—,1.190,35.0,0.120,Through (Double-Sided),600,500,110,2.28,94.20%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.010,HF(5%)+HNO₃(30%),—,1.190,35.0,12.020,Through (Double-Sided),12,100,2,2.28,94.50%
+TC4(Ti-6Al-4V),TC4 (Ti-6Al-4V),titanium,0.012,HF(5%)+HNO₃(30%),—,1.190,35.0,9.140,Through (Double-Sided),15,100,3,2.28,94.50%
+TC6 Titanium Alloy,TC6 Titanium Alloy,titanium,0.050,HF(5%)+HNO₃(30%),—,1.200,36.0,1.360,Through (Double-Sided),60,100,11,2.25,95.40%
+TC6 Titanium Alloy,TC6 Titanium Alloy,titanium,0.100,HF(5%)+HNO₃(30%),—,1.200,36.0,0.420,Through (Double-Sided),120,100,22,2.25,95.20%
+TC6 Titanium Alloy,TC6 Titanium Alloy,titanium,0.150,HF(5%)+HNO₃(30%),—,1.200,36.0,0.210,Through (Double-Sided),180,150,33,2.25,95.10%
+TC6 Titanium Alloy,TC6 Titanium Alloy,titanium,0.200,HF(5%)+HNO₃(30%),—,1.200,36.0,0.130,Through (Double-Sided),240,200,44,2.25,95.00%
+TC6 Titanium Alloy,TC6 Titanium Alloy,titanium,0.300,HF(5%)+HNO₃(30%),—,1.200,36.0,0.120,Through (Double-Sided),360,300,67,2.25,94.80%
+TC6 Titanium Alloy,TC6 Titanium Alloy,titanium,0.500,HF(5%)+HNO₃(30%),—,1.200,36.0,0.120,Through (Double-Sided),600,500,111,2.25,94.20%
+Ti-3Al-2.5V,Ti-3Al-2.5V,titanium,0.050,HF(5%)+HNO₃(30%),—,1.190,34.0,1.360,Through (Double-Sided),60,100,11,2.30,95.40%
+Ti-3Al-2.5V,Ti-3Al-2.5V,titanium,0.100,HF(5%)+HNO₃(30%),—,1.190,34.0,0.420,Through (Double-Sided),120,100,22,2.30,95.20%
+Ti-3Al-2.5V,Ti-3Al-2.5V,titanium,0.150,HF(5%)+HNO₃(30%),—,1.190,34.0,0.210,Through (Double-Sided),180,150,33,2.30,95.10%
+Ti-3Al-2.5V,Ti-3Al-2.5V,titanium,0.200,HF(5%)+HNO₃(30%),—,1.190,34.0,0.130,Through (Double-Sided),240,200,43,2.30,95.00%
+Ti-3Al-2.5V,Ti-3Al-2.5V,titanium,0.300,HF(5%)+HNO₃(30%),—,1.190,34.0,0.120,Through (Double-Sided),360,300,65,2.30,94.80%
+Ti-3Al-2.5V,Ti-3Al-2.5V,titanium,0.500,HF(5%)+HNO₃(30%),—,1.190,34.0,0.120,Through (Double-Sided),600,500,109,2.30,94.20%
+TZM Molybdenum Alloy,TZM Molybdenum Alloy,molybdenum,0.050,H₂O₂(30%)+H₂SO₄(10%),—,1.100,55.0,1.110,Through (Double-Sided),60,100,11,2.30,93.90%
+TZM Molybdenum Alloy,TZM Molybdenum Alloy,molybdenum,0.100,H₂O₂(30%)+H₂SO₄(10%),—,1.100,55.0,0.320,Through (Double-Sided),120,100,22,2.30,93.80%
+TZM Molybdenum Alloy,TZM Molybdenum Alloy,molybdenum,0.200,H₂O₂(30%)+H₂SO₄(10%),—,1.100,55.0,0.120,Through (Double-Sided),240,200,43,2.30,93.50%
+TZM Molybdenum Alloy,TZM Molybdenum Alloy,molybdenum,0.300,H₂O₂(30%)+H₂SO₄(10%),—,1.100,55.0,0.120,Through (Double-Sided),360,300,65,2.30,93.20%
+W-Cu Tungsten Copper,W-Cu Tungsten Copper,tungsten,0.050,H₂O₂(30%)+NH₃(25%),—,1.130,60.0,0.980,Through (Double-Sided),60,100,11,2.25,93.40%
+W-Cu Tungsten Copper,W-Cu Tungsten Copper,tungsten,0.100,H₂O₂(30%)+NH₃(25%),—,1.130,60.0,0.280,Through (Double-Sided),120,100,22,2.25,93.20%
+W-Cu Tungsten Copper,W-Cu Tungsten Copper,tungsten,0.200,H₂O₂(30%)+NH₃(25%),—,1.130,60.0,0.120,Through (Double-Sided),240,200,44,2.25,93.00%
+W-Cu Tungsten Copper,W-Cu Tungsten Copper,tungsten,0.300,H₂O₂(30%)+NH₃(25%),—,1.130,60.0,0.120,Through (Double-Sided),360,300,67,2.25,92.80%
+W-Ni-Fe Tungsten Alloy,W-Ni-Fe Tungsten Alloy,tungsten,0.050,H₂O₂(30%)+NH₃(25%),—,1.120,58.0,0.980,Through (Double-Sided),60,100,11,2.28,93.40%
+W-Ni-Fe Tungsten Alloy,W-Ni-Fe Tungsten Alloy,tungsten,0.100,H₂O₂(30%)+NH₃(25%),—,1.120,58.0,0.280,Through (Double-Sided),120,100,22,2.28,93.20%
+W-Ni-Fe Tungsten Alloy,W-Ni-Fe Tungsten Alloy,tungsten,0.200,H₂O₂(30%)+NH₃(25%),—,1.120,58.0,0.120,Through (Double-Sided),240,200,44,2.28,93.00%
+W-Ni-Fe Tungsten Alloy,W-Ni-Fe Tungsten Alloy,tungsten,0.300,H₂O₂(30%)+NH₃(25%),—,1.120,58.0,0.120,Through (Double-Sided),360,300,66,2.28,92.80%
+W1 Pure Tungsten,W1 Pure Tungsten,tungsten,0.050,H₂O₂(30%)+NH₃(25%),—,1.120,58.0,0.980,Through (Double-Sided),60,100,11,2.30,93.40%
+W1 Pure Tungsten,W1 Pure Tungsten,tungsten,0.100,H₂O₂(30%)+NH₃(25%),—,1.120,58.0,0.280,Through (Double-Sided),120,100,22,2.30,93.20%
+W1 Pure Tungsten,W1 Pure Tungsten,tungsten,0.200,H₂O₂(30%)+NH₃(25%),—,1.120,58.0,0.120,Through (Double-Sided),240,200,43,2.30,93.00%
+W1 Pure Tungsten,W1 Pure Tungsten,tungsten,0.300,H₂O₂(30%)+NH₃(25%),—,1.120,58.0,0.120,Through (Double-Sided),360,300,65,2.30,92.80%
+Waspaloy,Waspaloy,nickel_superalloy,0.100,FeCl₃+HCl,48°Bé,1.450,56.0,0.650,Through (Double-Sided),120,100,21,2.40,95.20%
+Waspaloy,Waspaloy,nickel_superalloy,0.200,FeCl₃+HCl,48°Bé,1.450,56.0,0.210,Through (Double-Sided),240,200,42,2.40,94.90%
+Waspaloy,Waspaloy,nickel_superalloy,0.300,FeCl₃+HCl,48°Bé,1.450,56.0,0.120,Through (Double-Sided),360,300,62,2.40,94.60%
+Zamak3 Zinc Alloy,Zamak 3 Zinc Alloy,other,0.100,HCl(15%)+H₂SO₄(5%),—,1.080,28.0,1.450,Through (Double-Sided),120,100,18,2.72,97.80%
+Zamak3 Zinc Alloy,Zamak 3 Zinc Alloy,other,0.200,HCl(15%)+H₂SO₄(5%),—,1.080,28.0,0.590,Through (Double-Sided),240,200,37,2.72,97.60%
+Zamak3 Zinc Alloy,Zamak 3 Zinc Alloy,other,0.300,HCl(15%)+H₂SO₄(5%),—,1.080,28.0,0.350,Through (Double-Sided),360,300,55,2.72,97.40%
+Zn1 Pure Zinc,Zn1 Pure Zinc,other,0.300,HCl(15%)+H₂SO₄(5%),—,1.080,28.0,0.380,Through (Double-Sided),360,300,54,2.80,97.90%
+Zn1 Pure Zinc,Zn1 Pure Zinc,other,0.500,HCl(15%)+H₂SO₄(5%),—,1.080,28.0,0.200,Through (Double-Sided),600,500,89,2.80,97.50%
+Zn1 Pure Zinc,Zn1 Pure Zinc,other,0.050,HCl(15%)+H₂SO₄(5%),—,1.080,28.0,3.940,Through (Double-Sided),60,100,9,2.80,98.40%
+Zn1 Pure Zinc,Zn1 Pure Zinc,other,0.100,HCl(15%)+H₂SO₄(5%),—,1.080,28.0,1.600,Through (Double-Sided),120,100,18,2.80,98.30%
+Zn1 Pure Zinc,Zn1 Pure Zinc,other,0.200,HCl(15%)+H₂SO₄(5%),—,1.080,28.0,0.650,Through (Double-Sided),240,200,36,2.80,98.10%
+Zr702 Pure Zirconium,Zr702 Pure Zirconium,zirconium,0.050,HF(5%)+HNO₃(25%),—,1.180,34.0,0.770,Through (Double-Sided),60,100,11,2.18,92.40%
+Zr702 Pure Zirconium,Zr702 Pure Zirconium,zirconium,0.100,HF(5%)+HNO₃(25%),—,1.180,34.0,0.220,Through (Double-Sided),120,100,23,2.18,92.20%
+Zr702 Pure Zirconium,Zr702 Pure Zirconium,zirconium,0.200,HF(5%)+HNO₃(25%),—,1.180,34.0,0.120,Through (Double-Sided),240,200,46,2.18,92.00%
+Zr702 Pure Zirconium,Zr702 Pure Zirconium,zirconium,0.300,HF(5%)+HNO₃(25%),—,1.180,34.0,0.120,Through (Double-Sided),360,300,69,2.18,91.80%
+Zr705 Zirconium Alloy,Zr705 Zirconium Alloy,zirconium,0.050,HF(5%)+HNO₃(25%),—,1.190,36.0,0.770,Through (Double-Sided),60,100,12,2.15,92.40%
+Zr705 Zirconium Alloy,Zr705 Zirconium Alloy,zirconium,0.100,HF(5%)+HNO₃(25%),—,1.190,36.0,0.220,Through (Double-Sided),120,100,23,2.15,92.20%
+Zr705 Zirconium Alloy,Zr705 Zirconium Alloy,zirconium,0.200,HF(5%)+HNO₃(25%),—,1.190,36.0,0.120,Through (Double-Sided),240,200,47,2.15,92.00%
+Zr705 Zirconium Alloy,Zr705 Zirconium Alloy,zirconium,0.300,HF(5%)+HNO₃(25%),—,1.190,36.0,0.120,Through (Double-Sided),360,300,70,2.15,91.80%

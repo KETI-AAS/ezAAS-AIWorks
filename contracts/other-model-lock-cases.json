@@ -1,0 +1,19 @@
+{
+  "_설명": "「다른 모델로 잠김」 판정의 사례 표(registry 0277). 서비스 other_model_lock.py 시험과 화면 conflict-candidates.ts 시험이 같은 표를 읽는다. 입력: conflicts(엔진 어긋남 사전) · saved_outputs(사람이 고쳐 저장한 출력 칸 값, 없으면 null). 기대: locked. 규칙을 바꾸면 이 표와 두 구현을 함께 고친다.",
+  "cases": [
+    {"name": "확장자가 다르다", "conflicts": {"file_extension": {"aas": ".cbm", "file": ".pkl", "chosen": "file"}}, "saved_outputs": null, "locked": true},
+    {"name": "출력 이름이 모델 키에 하나도 없다", "conflicts": {"output_names": {"absent": ["target_value"], "declared": ["target_value"], "answer_keys": ["machine_failure"]}}, "saved_outputs": null, "locked": true},
+    {"name": "확장자도 출력 이름도 다르다", "conflicts": {"output_names": {"declared": ["target_value"], "answer_keys": ["machine_failure"]}, "file_extension": {"aas": ".cbm", "file": ".pkl", "chosen": "file"}}, "saved_outputs": null, "locked": true},
+    {"name": "도구 이름만 다르다", "conflicts": {"ai_framework": {"aas": "scikit-learn 1.7", "file": "catboost", "chosen": "file"}}, "saved_outputs": null, "locked": false},
+    {"name": "출력 이름 하나는 맞는다", "conflicts": {"output_names": {"declared": ["a", "b"], "answer_keys": ["b"], "absent": ["a"]}}, "saved_outputs": null, "locked": false},
+    {"name": "AAS 출력 이름이 비었다", "conflicts": {"output_names": {"declared": [], "answer_keys": ["b"], "absent": []}}, "saved_outputs": null, "locked": false},
+    {"name": "모델이 낸 키가 비었다", "conflicts": {"output_names": {"declared": ["a"], "answer_keys": [], "absent": ["a"]}}, "saved_outputs": null, "locked": false},
+    {"name": "사람이 고친 출력 이름이 AAS 값 그대로면 세지 않는다", "conflicts": {"output_names": {"declared": ["a", "b"], "answer_keys": ["c"], "absent": ["a", "b"]}}, "saved_outputs": [{"name": "a", "meaning": "x"}, {"name": "b", "meaning": ""}], "locked": false},
+    {"name": "고친 출력 이름이 AAS 값과 다르면 센다", "conflicts": {"output_names": {"declared": ["a", "b"], "answer_keys": ["c"], "absent": ["a", "b"]}}, "saved_outputs": [{"name": "z", "meaning": ""}], "locked": true},
+    {"name": "고친 출력 이름이 같아도 확장자가 다르면 잠긴다", "conflicts": {"output_names": {"declared": ["a"], "answer_keys": ["c"]}, "file_extension": {"aas": ".cbm", "file": ".pkl"}}, "saved_outputs": [{"name": "a", "meaning": ""}], "locked": true},
+    {"name": "확장자 칸이 사전이 아니면 세지 않는다", "conflicts": {"file_extension": ".pkl"}, "saved_outputs": null, "locked": false},
+    {"name": "입력 순서 어긋남만 있다", "conflicts": {"input_order": {"declared": ["x", "y"], "model": ["y", "x"]}}, "saved_outputs": null, "locked": false},
+    {"name": "어긋남 사전이 비었다", "conflicts": {}, "saved_outputs": null, "locked": false},
+    {"name": "어긋남이 없다(null)", "conflicts": null, "saved_outputs": null, "locked": false}
+  ]
+}

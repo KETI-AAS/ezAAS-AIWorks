@@ -17,12 +17,15 @@ export function AasActions({
   title,
   versionMeta,
   env,
+  editable = true,
 }: {
   entityId: string
   entityKind: "model" | "dataset"
   title: string
   versionMeta: SeedVersionMeta[]
   env: AasEnvironment
+  // 진짜 줄(DB)은 AAS 를 고쳐 저장하는 길이 없다(쓰기 길 없음) — 편집 단추를 두지 않는다
+  editable?: boolean
 }) {
   const versions = useAasVersions(entityId, () => parseAasTree(env), versionMeta)
   const [open, setOpen] = useState(false)
@@ -39,6 +42,7 @@ export function AasActions({
         AAS 구조 보기
       </Button>
 
+      {editable && (
       <Link
         href={editHref}
         className={cn(
@@ -47,8 +51,9 @@ export function AasActions({
         )}
       >
         <FileEdit data-icon="inline-start" />
-        Edit
+        수정
       </Link>
+      )}
 
       <AasViewerDialog
         open={open}

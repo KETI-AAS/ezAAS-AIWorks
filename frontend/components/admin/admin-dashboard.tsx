@@ -1,6 +1,7 @@
 "use client"
 
 import Image from "next/image"
+import Link from "next/link"
 import { useMemo, useState } from "react"
 import {
   AlertTriangle,
@@ -17,8 +18,12 @@ import {
   SlidersHorizontal,
 } from "lucide-react"
 
+import { AdminReviewPanel } from "@/components/admin/admin-reviews"
+import { JobQueue } from "@/components/admin/job-queue"
+import { StorageBrowser } from "@/components/storage/storage-browser"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   assetPairs,
   datasets,
@@ -37,10 +43,10 @@ import {
 } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
-type AasType = "AI Dataset" | "AI Model" | "AI Asset Pair"
-type AasStatus = "Approved" | "Pending" | "Validation Failed"
+export type AasType = "AI Dataset" | "AI Model" | "AI Asset Pair"
+export type AasStatus = "Approved" | "Pending" | "Validation Failed"
 
-interface AasRow {
+export interface AasRow {
   id: string
   name: string
   type: AasType
@@ -49,6 +55,16 @@ interface AasRow {
   author: string
   registeredAt: string
   status: AasStatus
+  /** 라이브(DB) 줄: 상세 화면 주소. 있으면 보기 단추가 그리로 간다. */
+  href?: string
+}
+
+/** 라이브(DB 연결) 관리 화면 자료. 페이지(서버)가 capability-discovery 에서 읽어 넘긴다. */
+export type AdminLive = {
+  rows: AasRow[]
+  counts: { datasets: number; models: number; pairs: number }
+  error?: string
+  modelNames: Record<number, string>
 }
 
 /** Deterministic pseudo-status so the sample data has a realistic mix. */
@@ -175,8 +191,10 @@ const typeTabs: { label: string; value: AasType | "All" }[] = [
   { label: "AI Asset Pair", value: "AI Asset Pair" },
 ]
 
-export function AdminDashboard() {
-  const rows = useMemo(buildRows, [])
+export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
+  const sampleRows = useMemo(() => (live ? [] : buildRows()), [live])
+  const rows = live ? live.rows : sampleRows
+  const counts = live?.counts ?? { datasets: datasets.length, models: models.length, pairs: assetPairs.length }
   const [tab, setTab] = useState<AasType | "All">("All")
   const [query, setQuery] = useState("")
 
@@ -214,36 +232,51 @@ export function AdminDashboard() {
         <SummaryCard
           icon={Database}
           title="AI Datasets"
-          count={datasets.length}
+          count={counts.datasets}
           description="등록된 데이터셋 AAS"
         />
         <SummaryCard
           icon={Boxes}
           title="AI Models"
-          count={models.length}
+          count={counts.models}
           description="등록된 모델 AAS"
         />
         <SummaryCard
           icon={Link2}
           title="AI Asset Pairs"
-          count={assetPairs.length}
+          count={counts.pairs}
           description="데이터셋-모델 연계 자산"
         />
         <SummaryCard
           icon={Clock}
           title="Pending Review"
           count={pending}
-          description="검토가 필요한 항목"
+          description={live ? "추론 준비가 끝나지 않은 항목" : "검토가 필요한 항목"}
           accent="warning"
         />
         <SummaryCard
           icon={AlertTriangle}
           title="Validation Failed"
           count={failed}
-          description="검증에 실패한 항목"
+          description={live ? "추론 준비에 실패한 항목" : "검증에 실패한 항목"}
           accent="danger"
         />
       </div>
+
+      {live?.error && (
+        <Alert variant="destructive" className="mt-6">
+          <AlertTriangle />
+          <AlertTitle>DB 목록을 읽지 못했습니다</AlertTitle>
+          <AlertDescription>{live.error}</AlertDescription>
+        </Alert>
+      )}
+
+      {/* 라이브: 확인 필요 판(AI 엔진 올리기 검사) — 없으면 아무것도 그리지 않는다 */}
+      {live && (
+        <div className="mt-6">
+          <AdminReviewPanel modelNames={live.modelNames} />
+        </div>
+      )}
 
       {/* AAS Management */}
       <section className="mt-10 rounded-xl bg-card ring-1 ring-foreground/10">
@@ -265,13 +298,22 @@ export function AdminDashboard() {
                 aria-label="AAS 검색"
               />
             </div>
-            <Button variant="outline" size="icon" aria-label="필터">
-              <SlidersHorizontal data-icon="inline-start" />
-            </Button>
-            <Button>
-              <Plus data-icon="inline-start" />
-              Register AAS
-            </Button>
+            {live ? (
+              <Link href="/register" className={buttonVariants()}>
+                <Plus data-icon="inline-start" />
+                Register AAS
+              </Link>
+            ) : (
+              <>
+                <Button variant="outline" size="icon" aria-label="필터">
+                  <SlidersHorizontal data-icon="inline-start" />
+                </Button>
+                <Button>
+                  <Plus data-icon="inline-start" />
+                  Register AAS
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -290,25 +332,25 @@ export function AdminDashboard() {
 
         {/* Table */}
         <div className="overflow-x-auto p-5">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                <th className="px-3 py-2.5 font-medium">Name</th>
-                <th className="px-3 py-2.5 font-medium">Type</th>
-                <th className="px-3 py-2.5 font-medium">Version</th>
-                <th className="px-3 py-2.5 font-medium">Author</th>
-                <th className="px-3 py-2.5 font-medium">Registered</th>
-                <th className="px-3 py-2.5 font-medium">Status</th>
-                <th className="px-3 py-2.5 text-right font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="w-full border-collapse text-sm">
+            <TableHeader>
+              <TableRow className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Name</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Type</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Version</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Author</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Registered</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Status</TableHead>
+                <TableHead className="px-3 py-2.5 text-right font-medium whitespace-normal">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {filtered.map((row) => (
-                <tr
+                <TableRow
                   key={row.id}
                   className="border-b border-border/60 transition-colors last:border-0 hover:bg-muted/40"
                 >
-                  <td className="px-3 py-3">
+                  <TableCell className="px-3 py-3 whitespace-normal">
                     <div className="flex items-center gap-3">
                       <span className="relative size-10 shrink-0 overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10">
                         <Image
@@ -321,21 +363,30 @@ export function AdminDashboard() {
                       </span>
                       <span className="font-medium text-foreground">{row.name}</span>
                     </div>
-                  </td>
-                  <td className="px-3 py-3">
+                  </TableCell>
+                  <TableCell className="px-3 py-3 whitespace-normal">
                     <Badge className={cn("font-normal", typeBadgeVariant[row.type])}>
                       {row.type}
                     </Badge>
-                  </td>
-                  <td className="px-3 py-3 font-mono text-muted-foreground">{row.version}</td>
-                  <td className="px-3 py-3 text-muted-foreground">{row.author}</td>
-                  <td className="px-3 py-3 tabular-nums text-muted-foreground">
+                  </TableCell>
+                  <TableCell className="px-3 py-3 font-mono text-muted-foreground whitespace-normal">{row.version}</TableCell>
+                  <TableCell className="px-3 py-3 text-muted-foreground whitespace-normal">{row.author}</TableCell>
+                  <TableCell className="px-3 py-3 tabular-nums text-muted-foreground whitespace-normal">
                     {row.registeredAt}
-                  </td>
-                  <td className="px-3 py-3">
+                  </TableCell>
+                  <TableCell className="px-3 py-3 whitespace-normal">
                     <StatusBadge status={row.status} />
-                  </td>
-                  <td className="px-3 py-3">
+                  </TableCell>
+                  <TableCell className="px-3 py-3 whitespace-normal">
+                    {live ? (
+                      <div className="flex items-center justify-end gap-1">
+                        {row.href && (
+                          <Link href={row.href} className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="보기">
+                            <Eye data-icon="inline-start" />
+                          </Link>
+                        )}
+                      </div>
+                    ) : (
                     <div className="flex items-center justify-end gap-1">
                       <Button variant="ghost" size="icon" aria-label="보기">
                         <Eye data-icon="inline-start" />
@@ -360,22 +411,33 @@ export function AdminDashboard() {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                  </td>
-                </tr>
+                    )}
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
 
           {filtered.length === 0 && (
             <div className="flex flex-col items-center justify-center gap-1 py-16 text-center">
-              <p className="text-sm font-medium">검색 결과가 없습니다</p>
+              <p className="text-sm font-medium">{live && rows.length === 0 ? "등록된 AAS 가 없습니다" : "검색 결과가 없습니다"}</p>
               <p className="text-xs text-muted-foreground">
-                다른 검색어나 필터를 시도해 보세요.
+                {live && rows.length === 0 ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다." : "다른 검색어나 필터를 시도해 보세요."}
               </p>
             </div>
           )}
         </div>
       </section>
+
+      {/* 라이브: AI 엔진 작업 큐(추론 · 학습 · 올리기 검사)와 저장소 */}
+      {live && (
+        <>
+          <section className="mt-10">
+            <JobQueue />
+          </section>
+          <StorageBrowser />
+        </>
+      )}
     </div>
   )
 }
