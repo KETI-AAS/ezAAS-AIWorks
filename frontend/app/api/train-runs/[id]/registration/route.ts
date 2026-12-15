@@ -24,7 +24,7 @@ async function register(
 ): Promise<Response> {
   const { id } = await params
   if (!/^[1-9][0-9]*$/.test(id)) {
-    return errorResponse(400, "registration.bad_request", "학습 잡 번호가 올바르지 않다", false)
+    return errorResponse(400, "registration.bad_request", "학습 작업 번호가 올바르지 않습니다", false)
   }
   const headers = new Headers()
   headers.set(REQUEST_ID_HEADER, requestId)

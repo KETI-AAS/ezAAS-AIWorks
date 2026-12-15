@@ -135,7 +135,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
       setPrepareErr(null)
       setJobId(r.data.job_id)
     } else {
-      setRetryMsg(`${r.error.message} (${r.error.code})`)
+      setRetryMsg(r.error.message)
     }
   }
 
@@ -169,7 +169,7 @@ export function RegistrationResult({ result }: { result: Registered }) {
         <dl className="mt-2 w-full overflow-hidden rounded-[10px] border border-[#9fcdb0] bg-card text-foreground">
           <Row label="모델 버전 번호" value={String(versionId)} />
           <Row label="모델 번호" value={String(result.ai_model_id)} />
-          <Row label="짝 번호" value={String(result.aas_composition_id)} />
+          <Row label="쌍 번호" value={String(result.aas_composition_id)} />
           <Row label="데이터셋" value={`${result.dataset.ai_dataset_id} · ${datasetNameText(result.dataset.name)}${result.dataset.reused ? " (이미 등록된 데이터셋)" : ""}`} />
           {/* 다시 붙은 결과(주소로 연 화면)에서 데이터셋 버전이 아직 정해지지 않았으면 번호 0 이 아니라 「미정」 */}
           <Row label="데이터셋 버전" value={result.dataset.aid_version_id > 0 ? `${result.dataset.aid_version_id} · ${result.dataset.version}` : "미정"} />

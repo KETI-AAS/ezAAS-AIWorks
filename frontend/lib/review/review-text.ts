@@ -187,9 +187,9 @@ export const REFUSED_REASON_TEXT: Record<string, string> = {
 
 // 승인이 계약을 쓰다 막혔을 때 오는 409(올리기와 같은 코드).
 const WRITE_REFUSED_TEXT: Record<string, string> = {
-  "prep.spec_frozen": "이 판의 서빙 명세가 얼려 있어 승인할 수 없습니다",
-  "prep.spec_in_use": "이 판이 켜져 있거나 큰 추론이 쓰는 중이라 승인할 수 없습니다",
-  "prep.spec_conflict": "같은 판을 다른 곳에서 동시에 고치고 있어 승인하지 못했습니다. 다시 시도해 주세요",
+  "prep.spec_frozen": "이 버전의 서빙 명세가 얼려 있어 승인할 수 없습니다",
+  "prep.spec_in_use": "이 버전이 켜져 있거나 큰 추론이 쓰는 중이라 승인할 수 없습니다",
+  "prep.spec_conflict": "같은 버전을 다른 곳에서 동시에 고치고 있어 승인하지 못했습니다. 다시 시도해 주세요",
   "prep.env_conflict": "실행 환경이 겹쳐 승인하지 못했습니다. 다시 시도해 주세요",
 }
 

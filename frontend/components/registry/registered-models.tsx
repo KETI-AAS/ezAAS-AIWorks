@@ -61,8 +61,7 @@ export async function RegisteredModels() {
   const r = await listRegistrations()
   const title = "등록한 모델"
   if (r.kind !== "ok") {
-    const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 모델을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 모델을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="모델" /></Shell>
   return (
@@ -90,18 +89,17 @@ export async function RegisteredModels() {
 
 export async function RegisteredPairs() {
   const r = await listRegistrations()
-  const title = "등록한 짝"
+  const title = "등록한 쌍"
   if (r.kind !== "ok") {
-    const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 짝을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 쌍을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.</Notice></Shell>
   }
-  if (r.items.length === 0) return <Shell title={title}><Empty what="짝" /></Shell>
+  if (r.items.length === 0) return <Shell title={title}><Empty what="쌍" /></Shell>
   return (
     <Shell title={title}>
       <ul className="flex flex-col gap-2">
         {toPairLines(r.items).map((p) => (
           <Row key={p.pairNo} testId="db-pair-row">
-            <span>짝 {p.pairNo}</span>
+            <span>쌍 {p.pairNo}</span>
             <span className="font-semibold">모델 {p.modelName}</span>
             <span>{p.datasetUndecided ? "데이터셋 정보 없음" : `데이터셋 ${p.datasetName}`}</span>
           </Row>
@@ -115,8 +113,7 @@ export async function RegisteredDatasets() {
   const r = await listRegistrations()
   const title = "등록한 데이터셋"
   if (r.kind !== "ok") {
-    const code = r.kind === "error" ? ` (${r.code})` : ""
-    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 데이터셋을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.{code}</Notice></Shell>
+    return <Shell title={title}><Notice>등록 서버에 연결하지 못해 등록한 데이터셋을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.</Notice></Shell>
   }
   if (r.items.length === 0) return <Shell title={title}><Empty what="데이터셋" /></Shell>
   return (
@@ -144,7 +141,6 @@ export function CatalogNotice({ what, code }: { what: string; code?: string }) {
       <Notice>
         등록 서버에 연결하지 못해 {what}을 불러오지 못했습니다.
         {SHOW_SAMPLE_DATA ? " 아래는 예시 자료(실제 아님)만 보입니다." : " 잠시 뒤 다시 시도해 주세요."}
-        {code ? ` (${code})` : ""}
       </Notice>
     </div>
   )

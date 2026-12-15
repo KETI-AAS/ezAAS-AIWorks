@@ -37,7 +37,7 @@ export function problemsFromVersion(view: ModelVersionStatus | null): ContractPr
   const out: ContractProblem[] = []
   const prepare = view?.prepare ?? null
   const readiness = view?.readiness ?? null
-  if (!prepare && !readiness) return [{ path: "prepare", message: "모델 올리기를 하지 않은 판이다." }]
+  if (!prepare && !readiness) return [{ path: "prepare", message: "모델 올리기를 하지 않은 버전입니다." }]
   if (prepare && (prepare.status === "queued" || prepare.status === "running")) {
     out.push({ path: "prepare", message: `모델 올리기가 진행 중이다(상태 ${prepare.status}).` })
   } else if (prepare && prepare.status === "failed" && codeOf(prepare.error) === NEEDS_REVIEW_CODE) {

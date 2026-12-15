@@ -13,7 +13,7 @@ export type FormProps = {
   errors: Record<string, string>
 }
 
-// 라벨 옆에 엔진 본문 칸 이름을 작게 둔다. 칸 검사 문구는 칸 바로 아래.
+// 엔진 본문 칸 이름은 화면에 쓰지 않고 data-engine-field 와 마우스 올림 글로만 남긴다(개발 확인용). 칸 검사 문구는 칸 바로 아래.
 export function Field({
   label,
   engine,
@@ -31,14 +31,13 @@ export function Field({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="flex flex-wrap items-baseline gap-2 text-sm font-medium">
+      <label className="text-sm font-medium" data-engine-field={engine} title={engine}>
         {label}
-        <code className="text-xs font-normal text-muted-foreground">{engine}</code>
       </label>
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       {error && (
-        <p className="text-xs text-destructive" data-testid={`train-error-${errorKey}`}>
+        <p className="text-xs text-destructive" role="alert" data-testid={`train-error-${errorKey}`}>
           {error}
         </p>
       )}

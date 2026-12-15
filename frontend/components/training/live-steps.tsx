@@ -105,14 +105,18 @@ function StepHeader({ n, title, children }: { n: number; title: string; children
   )
 }
 
-function LiveBadge() {
-  return (
-    <Badge variant="outline" className="gap-1.5 rounded-full border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/50 dark:bg-sky-950/40 dark:text-sky-400">
-      <span className="size-1.5 rounded-full bg-sky-500" />
-      Dataset Orchestration 연결됨
-    </Badge>
-  )
+// DatasetEngine 검증 항목 이름(app/mapping/core/dataset_builder.py)을 화면 글로 바꾼다. 모르는 이름은 그대로 둔다.
+const CHECK_LABEL: Record<string, string> = {
+  source_columns_present: "원본 열 있음",
+  unit_conversion_applied: "단위 변환",
+  required_inputs_present: "필수 입력 있음",
+  input_order: "입력 순서",
+  data_types: "자료형",
+  value_conditions: "값 조건",
+  missing_ratio: "빈 값 비율",
+  non_empty: "데이터 있음",
 }
+const SEVERITY_LABEL: Record<string, string> = { error: "오류", warning: "주의", warn: "주의", info: "알림" }
 
 function confidenceColor(value: number): string {
   if (value >= 0.8) return "bg-emerald-500"
@@ -470,7 +474,6 @@ export function LiveUploadStep({
           <StepHeader n={2} title="데이터 업로드">
             학습에 쓸 데이터를 올리세요. 형식(CSV·Excel·ZIP 등)이나 컬럼 이름이 모델과 달라도 됩니다 — 선택한 모델의 입력 요구조건을 기준으로 맞춥니다.
           </StepHeader>
-          <LiveBadge />
         </div>
 
         <RequirementsPanel
@@ -1379,10 +1382,11 @@ export function LivePreprocessingStep({
                   <Badge
                     key={k}
                     variant="outline"
-                    className={cn("gap-1 font-mono font-normal", ok ? "border-emerald-200 text-emerald-700" : "border-red-200 text-red-700")}
+                    className={cn("gap-1 font-normal", ok ? "border-emerald-200 text-emerald-700" : "border-red-200 text-red-700")}
+                    title={k}
                   >
                     {ok ? <Check className="size-3" /> : <CircleX className="size-3" />}
-                    {k}
+                    {CHECK_LABEL[k] ?? k}
                   </Badge>
                 ))}
               </section>
@@ -1391,7 +1395,7 @@ export function LivePreprocessingStep({
               <ul className="flex flex-col gap-1 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
                 {dataset.validation.issues.map((i) => (
                   <li key={i.message}>
-                    [{i.severity}] {i.message}
+                    <span className="font-medium">{SEVERITY_LABEL[i.severity] ?? i.severity}</span> · {i.message}
                   </li>
                 ))}
               </ul>
@@ -1504,7 +1508,7 @@ function PreprocessingCard({ record }: { record?: PreprocessingRecord }) {
           <CardAction>
             <Badge variant={sp?.validation_passed ? "outline" : "destructive"} className={cn("gap-1 font-normal", sp?.validation_passed && "border-emerald-200 text-emerald-700")}>
               {sp?.validation_passed ? <Check className="size-3" /> : <CircleX className="size-3" />}
-              {sp?.validation_passed ? "모델 입력 검증 통과" : `검증 실패${sp?.failed_stage ? ` (${sp.failed_stage})` : ""}`}
+              {sp?.validation_passed ? "모델 입력 검증 통과" : "모델 입력 검증 실패"}
             </Badge>
           </CardAction>
         </CardHeader>
@@ -1515,8 +1519,7 @@ function PreprocessingCard({ record }: { record?: PreprocessingRecord }) {
           ))}
         </ul>
         <p className="text-xs text-muted-foreground">
-          모델 입력 배열 {sp?.output_shape ? sp.output_shape.join(" × ") : "-"} · 제외 행 {sp?.dropped_row_positions?.length ?? 0}개 · 코드 생성 {sp?.attempts ?? 0}회
-          {record.agent_run_id && <> · 실행 <span className="font-mono">{record.agent_run_id}</span></>}
+          모델 입력 크기 {sp?.output_shape ? sp.output_shape.join(" × ") : "-"} · 뺀 행 {sp?.dropped_row_positions?.length ?? 0}개 · 전처리 코드 {sp?.attempts ?? 0}번 만듦
         </p>
         {sp?.error && <p className="text-xs text-destructive">{sp.error}</p>}
         </CardContent>

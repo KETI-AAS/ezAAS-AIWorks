@@ -6,6 +6,8 @@ import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
 
+import { DisabledReason } from "@/components/disabled-reason"
+
 import { PreviousVersionNotice, VersionSelect } from "@/components/registry/version-select"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -81,7 +83,6 @@ export function DetailHeader({
   pairInfo,
 }: DetailHeaderProps) {
   const isPairLayout = layout === "pair"
-  const [favorite, setFavorite] = useState(false)
   const [selectedVersion, setSelectedVersion] = useState(version)
   const PrimaryIcon = primaryAction?.icon
 
@@ -103,16 +104,6 @@ export function DetailHeader({
         badges={badges}
         pairInfo={pairInfo}
         primaryAction={primaryAction}
-        favorite={favorite}
-        onFavoriteChange={() => {
-          setFavorite((current) => !current)
-
-          toast.success(
-            favorite
-              ? "즐겨찾기에서 제거했습니다"
-              : "즐겨찾기에 추가했습니다",
-          )
-        }}
       />
     )
   }
@@ -215,30 +206,6 @@ export function DetailHeader({
           {/* 상단 액션 */}
           <div className="flex flex-wrap items-center justify-end gap-2">
             {actions}
-
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="즐겨찾기"
-              aria-pressed={favorite}
-              onClick={() => {
-                setFavorite((current) => !current)
-
-                toast.success(
-                  favorite
-                    ? "즐겨찾기에서 제거했습니다"
-                    : "즐겨찾기에 추가했습니다",
-                )
-              }}
-              className="h-12 w-12"
-            >
-              <Star
-                className={cn(
-                  "size-4",
-                  favorite && "fill-amber-400 text-amber-400",
-                )}
-              />
-            </Button>
           </div>
 
           {/* 하단: 다운로드 수 / 즐겨찾기 수 / Deploy 한 줄 정렬 */}
@@ -298,17 +265,18 @@ export function DetailHeader({
                     {primaryAction.label}
                   </Button>
                 ) : (
-                  <Button
-                    disabled={primaryAction.disabled}
-                    title={primaryAction.disabledReason}
-                    className="ml-0 h-12 grow basis-full rounded-2xl px-6 text-base sm:ml-5 sm:h-16 sm:grow-0 sm:basis-auto"
-                    onClick={() =>
-                      toast.info(`${primaryAction.label} 요청을 시작했습니다`)
-                    }
-                  >
-                    <PrimaryIcon className="size-5" />
-                    {primaryAction.label}
-                  </Button>
+                  <DisabledReason reason={primaryAction.disabled ? primaryAction.disabledReason : undefined}>
+                    <Button
+                      disabled={primaryAction.disabled}
+                      className="ml-0 h-12 grow basis-full rounded-2xl px-6 text-base sm:ml-5 sm:h-16 sm:grow-0 sm:basis-auto"
+                      onClick={() =>
+                        toast.info(`${primaryAction.label} 요청을 시작했습니다`)
+                      }
+                    >
+                      <PrimaryIcon className="size-5" />
+                      {primaryAction.label}
+                    </Button>
+                  </DisabledReason>
                 )}
               </>
             )}
@@ -328,8 +296,6 @@ type PairDetailHeaderProps = {
   badges: React.ReactNode
   pairInfo: NonNullable<DetailHeaderProps["pairInfo"]>
   primaryAction?: DetailHeaderProps["primaryAction"]
-  favorite: boolean
-  onFavoriteChange: () => void
 }
 
 function PairDetailHeader({
@@ -340,8 +306,6 @@ function PairDetailHeader({
   badges,
   pairInfo,
   primaryAction,
-  favorite,
-  onFavoriteChange,
 }: PairDetailHeaderProps) {
   const { dataset, model } = pairInfo
   const PrimaryIcon = primaryAction?.icon
@@ -367,18 +331,7 @@ function PairDetailHeader({
       </Breadcrumb>
 
       <section className="relative overflow-hidden rounded-3xl border border-border bg-card p-5 ring-1 ring-foreground/5 md:p-7">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="즐겨찾기"
-          aria-pressed={favorite}
-          onClick={onFavoriteChange}
-          className="absolute right-5 top-5 z-10 h-12 w-12 rounded-xl md:right-7 md:top-7"
-        >
-          <Star className={cn("size-4", favorite && "fill-amber-400 text-amber-400")} />
-        </Button>
-
-        <div className="grid gap-6 pr-0 md:grid-cols-[180px_minmax(0,1fr)] md:gap-8 md:pr-14">
+        <div className="grid gap-6 pr-0 md:grid-cols-[180px_minmax(0,1fr)] md:gap-8">
           <div className="relative aspect-square w-full max-w-[180px] overflow-hidden rounded-2xl bg-muted">
             <Image src={image || "/placeholder.svg"} alt={imageAlt} fill className="object-cover" sizes="180px" />
           </div>
@@ -440,15 +393,16 @@ function PairDetailHeader({
                     {primaryAction.label}
                   </Button>
                 ) : (
-                  <Button
-                    disabled={primaryAction.disabled}
-                    title={primaryAction.disabledReason}
-                    className="h-12 rounded-2xl px-6 text-base"
-                    onClick={() => toast.info(`${primaryAction.label} 요청을 시작했습니다`)}
-                  >
-                    <PrimaryIcon className="size-5" />
-                    {primaryAction.label}
-                  </Button>
+                  <DisabledReason reason={primaryAction.disabled ? primaryAction.disabledReason : undefined}>
+                    <Button
+                      disabled={primaryAction.disabled}
+                      className="h-12 rounded-2xl px-6 text-base"
+                      onClick={() => toast.info(`${primaryAction.label} 요청을 시작했습니다`)}
+                    >
+                      <PrimaryIcon className="size-5" />
+                      {primaryAction.label}
+                    </Button>
+                  </DisabledReason>
                 )
               )}
             </div>

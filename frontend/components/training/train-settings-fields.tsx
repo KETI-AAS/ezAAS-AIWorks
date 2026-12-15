@@ -127,7 +127,7 @@ export function SplitFields({ form, set, errors, list }: WithList) {
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="seed" engine="split.random_seed" errorKey="seed" error={errors.seed} hint="비우면 AI 엔진이 정합니다(null).">
+        <Field label="난수 고정값" engine="split.random_seed" errorKey="seed" error={errors.seed} hint="같은 값을 넣으면 같은 방식으로 나뉩니다. 비우면 AI 엔진이 정합니다.">
           <Text id="train-seed" value={form.seed} onChange={(v) => set({ seed: v })} />
         </Field>
         <Field label="GPU 수" engine="requested_gpus" errorKey="gpus" error={errors.gpus}>
@@ -149,7 +149,7 @@ export function ValidationFields({ form, set, errors, list, problemType }: WithL
           checked={metrics !== null && form.validationOn}
           onCheckedChange={(on) => set({ validationOn: on === true })}
         />
-        문턱 적기 <code className="text-xs font-normal text-muted-foreground">validation</code>
+        통과 기준(문턱) 정하기
       </label>
       {metrics === null && (
         <p className="text-xs text-muted-foreground" data-testid="train-metrics-missing">

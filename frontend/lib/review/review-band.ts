@@ -9,5 +9,5 @@ export function reviewBandMode(loaded: boolean, pendingCount: number): ReviewBan
 
 /** 접힌 한 줄 요약 글(제목은 따로). */
 export function reviewBandSummary(mode: ReviewBandMode): string {
-  return mode === "loading" ? "읽는 중입니다" : "지금 확인할 판이 없습니다."
+  return mode === "loading" ? "읽는 중입니다" : "지금 확인할 버전이 없습니다."
 }

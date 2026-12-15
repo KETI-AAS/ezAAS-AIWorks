@@ -8,7 +8,7 @@ import {
   Camera,
   CircleCheck,
   CircleSlash,
-  Cpu,
+  Download,
   Database,
   HardDrive,
   Info,
@@ -155,8 +155,8 @@ export function DatasetDetail({
         }
         primaryAction={
           isRegistered
-            ? { label: "Download", icon: Cpu, disabled: true, disabledReason: "등록한 데이터셋 내려받기는 아직 연결 전입니다." }
-            : { label: "Download", icon: Cpu }
+            ? { label: "내려받기 (준비 중)", icon: Download, disabled: true, disabledReason: "등록한 데이터셋 내려받기는 아직 연결 전입니다." }
+            : { label: "내려받기", icon: Download }
         }
         actions={
           isRegistered ? (

@@ -3,6 +3,7 @@
 import { AlertCircle, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react"
 import { useMemo, useState } from "react"
 
+import { PageContainer, PageHeader } from "@/components/layout/page"
 import { PairCard } from "@/components/pairs/pair-card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -35,6 +36,9 @@ const sortOptions: { key: SortKey; label: string }[] = [
  */
 export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; catalogError?: string } = {}) {
   const source = pairs ?? assetPairs
+  // 등록된 쌍에는 다운로드 · 사용량 집계가 아직 없다. 0 으로 채운 값으로 정렬하지 않도록 고르기에서 뺀다.
+  const live = pairs !== undefined
+  const sorts = live ? sortOptions.filter((o) => o.key === "latest" || o.key === "performance") : sortOptions
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<SortKey>("latest")
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([])
@@ -91,50 +95,43 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
     selectedTasks.length > 0
 
   return (
-    <div className="flex flex-col">
-      {/* Header */}
-      <section className="border-b border-border bg-muted/30 px-4 py-8 md:px-8 md:py-10">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5">
+    <>
+      <PageHeader
+        width="wide"
+        title="AI 자산 쌍"
+        description="데이터셋 하나와 모델 하나를 AAS 정보로 묶은 쌍입니다. 어떤 데이터로 학습한 모델인지, 검증 결과와 함께 봅니다."
+      >
           {catalogError && (
             <Alert variant="destructive">
               <AlertCircle />
-              <AlertTitle>등록된 페어 목록을 불러오지 못했습니다</AlertTitle>
+              <AlertTitle>등록된 쌍 목록을 불러오지 못했습니다</AlertTitle>
               <AlertDescription>{catalogError}</AlertDescription>
             </Alert>
           )}
-          <div className="flex flex-col gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">AI Asset Pairs</h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground text-pretty md:text-base">
-              표준화된 데이터셋–모델 페어를 살펴보세요. 각 페어는 하나의 AI 데이터셋과 하나의 AI 모델을
-              AAS 메타데이터로 연결하며, 검증된 학습 이력을 함께 제공합니다.
-            </p>
-          </div>
-
           <div className="relative max-w-2xl">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="페어를 이름, Task, 프레임워크, 태그로 검색하세요"
+              aria-label="쌍 검색"
+              placeholder="이름, 작업 유형, 프레임워크, 태그로 찾기"
               className="h-11 rounded-xl pl-9 text-sm"
             />
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <StatChip label="전체 페어" value={source.length} />
+            <StatChip label="전체 쌍" value={source.length} />
             <StatChip label="검증 완료" value={validatedCount} />
-            <StatChip label="다운로드 가능" value={downloadableCount} />
+            {!live && <StatChip label="다운로드 가능" value={downloadableCount} />}
           </div>
-        </div>
-      </section>
+      </PageHeader>
 
-      {/* Body */}
-      <section className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 md:px-8">
+      <PageContainer width="wide" className="md:py-8">
         {/* Filter toolbar */}
         <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 ring-1 ring-foreground/5 md:p-5">
           <div className="flex items-center gap-1.5 text-sm font-medium">
             <SlidersHorizontal className="size-4 text-primary" />
-            Asset Pair 필터
+            쌍 필터
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -196,7 +193,7 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
 
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">{filtered.length}</span>개 페어 검색됨
+                  <span className="font-medium text-foreground">{filtered.length}</span>개 쌍 검색됨
                 </span>
 
                 <Button type="button" variant="ghost" size="sm" onClick={reset}>
@@ -212,13 +209,14 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
         <div className="flex min-w-0 flex-1 flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground">{filtered.length}</span>개의 Asset Pair
+              <span className="font-semibold text-foreground">{filtered.length}</span>개의 쌍
             </span>
             <div className="flex rounded-lg border border-border bg-card p-1">
-              {sortOptions.map((o) => (
+              {sorts.map((o) => (
                 <button
                   key={o.key}
                   type="button"
+                  aria-pressed={sort === o.key}
                   onClick={() => setSort(o.key)}
                   className={cn(
                     "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
@@ -245,7 +243,7 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
                 <EmptyMedia variant="icon">
                   <Search className="size-5" />
                 </EmptyMedia>
-                <EmptyTitle>{source.length === 0 ? "등록된 페어가 없습니다" : "조건에 맞는 페어가 없습니다"}</EmptyTitle>
+                <EmptyTitle>{source.length === 0 ? "등록된 쌍이 없습니다" : "조건에 맞는 쌍이 없습니다"}</EmptyTitle>
                 <EmptyDescription>
                   {source.length === 0
                     ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다."
@@ -260,8 +258,8 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
             </Empty>
           )}
         </div>
-      </section>
-    </div>
+      </PageContainer>
+    </>
   )
 }
 

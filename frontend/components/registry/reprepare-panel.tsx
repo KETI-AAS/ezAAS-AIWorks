@@ -50,7 +50,7 @@ export function ReprepareButton({ versionId }: { versionId: number }) {
     if (!alive.current) return
     if (!p.ok) {
       setPhase("failed")
-      return setMessage(`다시 준비를 시작하지 못했습니다 — ${p.error.message} (${p.error.code})`)
+      return setMessage(`다시 준비를 시작하지 못했습니다 — ${p.error.message}`)
     }
     const jobId = p.data.job_id
     upsertJob(reprepareActivity(versionId, jobId))

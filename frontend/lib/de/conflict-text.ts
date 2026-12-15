@@ -32,7 +32,7 @@ const SHAPES: readonly Shape[] = [
   {
     keys: ["file", "installed", "chosen"],
     text: (c) =>
-      `파일에 적힌 판과 AI 엔진에 설치된 판이 다르다 — 파일: ${val(c.file)} · 설치: ${val(c.installed)} · 채택: ${chosen(c.chosen)}.`,
+      `파일에 적힌 버전과 AI 엔진에 설치된 버전이 다르다 — 파일: ${val(c.file)} · 설치: ${val(c.installed)} · 채택: ${chosen(c.chosen)}.`,
   },
   // output_target (output_match.py)
   {

@@ -61,7 +61,7 @@ function statsOf(catalog?: CatalogPairs) {
       value: catalog ? catalog.modelCount : models.length,
       icon: Cpu,
     },
-    { key: "pairs", label: "연계 페어", value: pairs.length, icon: Boxes },
+    { key: "pairs", label: "자산 쌍", value: pairs.length, icon: Boxes },
     {
       key: "downloadable",
       label: "다운로드 가능",
@@ -343,7 +343,7 @@ export function HomeExplorer({ catalog, catalogError }: { catalog?: CatalogPairs
               </EmptyMedia>
 
               <EmptyTitle>
-                {pairsSource.length === 0 ? "등록된 페어가 없습니다" : "검색 결과가 없습니다"}
+                {pairsSource.length === 0 ? "등록된 쌍이 없습니다" : "검색 결과가 없습니다"}
               </EmptyTitle>
 
               <EmptyDescription>

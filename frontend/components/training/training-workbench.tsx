@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
+import { PageContainer, PageHeader } from "@/components/layout/page"
 import { ModelSelectionStep } from "@/components/training/model-selection-step"
 import { DataPreprocessingStep } from "@/components/training/data-preprocessing-step"
 import { ResultStep } from "@/components/training/result-step"
@@ -37,6 +38,7 @@ import {
 import { LiveTrainResultStep, LiveTrainRunStep } from "@/components/training/live-train-run"
 import type { ModelChoice } from "@/components/training/train-model-section"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 import type { Model } from "@/lib/registry-data"
 
@@ -108,16 +110,27 @@ export function TrainingWorkbench({
   const choice = catalog && selectedVersion !== null ? catalog.choices.find((c) => c.versionId === selectedVersion) : undefined
   const onTrainStarted = useCallback((jobId: number) => {
     setTrainJobId(jobId)
-    toast.success("AI 엔진에 학습 잡을 만들었습니다")
+    toast.success("학습을 시작했습니다")
     setCurrentStep(7)
   }, [])
   // 실제 연결은 정형·시계열 등 컬럼 데이터 모델에 적용 (이미지 모델은 기존 화면 흐름)
   const live = LIVE && (!selectedModel || supportsTabularMapping(selectedModel))
+  // 등록된 모델(라이브 목록)인데 데이터 준비 길을 쓸 수 없으면 예시 화면으로 빠지지 않고 여기서 멈춘다.
+  const blockedReason =
+    catalog && selectedModel && !live
+      ? !LIVE
+        ? "학습 데이터 준비 서비스(DatasetEngine)에 연결되어 있지 않아 학습 데이터를 준비할 수 없습니다. 서비스가 켜졌는지 확인한 뒤 다시 열어 주세요."
+        : "이 모델은 아직 학습 데이터 준비를 지원하지 않습니다. 지금은 표 형태(CSV · Excel) 데이터를 입력으로 받는 모델만 학습할 수 있습니다."
+      : null
 
   const goToStep = (step: number) => {
     // Only allow navigating to steps that are unlocked by prior selections.
     if (step >= 2 && !selectedModelId) {
       toast.error("먼저 AI 모델을 선택하세요")
+      return
+    }
+    if (step >= 3 && blockedReason) {
+      toast.error("이 모델은 지금 학습할 수 없습니다")
       return
     }
     if (step >= 3 && !file) {
@@ -187,16 +200,14 @@ export function TrainingWorkbench({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 md:px-8 md:py-10">
-      {/* Header */}
-      <div className="flex flex-col gap-1">
-        <h1 className="text-balance text-2xl font-semibold tracking-tight md:text-3xl">
-          AI Training
-        </h1>
-        <p className="text-sm leading-6 text-muted-foreground">
-          등록된 AI 모델을 사용하여 내 데이터를 추가 학습합니다.
-        </p>
-      </div>
+    <>
+      <PageHeader
+        width="wide"
+        breadcrumb={[{ label: "AI 학습", href: "/training" }, { label: "학습 시작" }]}
+        title="AI 학습 시작"
+        description="등록된 AI 모델을 골라 내 현장 데이터로 추가 학습합니다."
+      />
+      <PageContainer width="wide">
 
       <TrainingStepper currentStep={currentStep} onStepClick={goToStep} />
 
@@ -314,7 +325,19 @@ export function TrainingWorkbench({
         />
       )}
 
-      {!live && currentStep === 2 && (
+      {blockedReason && currentStep === 2 && (
+        <Alert data-testid="training-blocked">
+          <AlertTitle>이 모델은 지금 학습할 수 없습니다</AlertTitle>
+          <AlertDescription className="flex flex-col items-start gap-3">
+            <span>{blockedReason}</span>
+            <Button variant="outline" size="sm" onClick={() => setCurrentStep(1)}>
+              다른 모델 고르기
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {!live && !catalog && currentStep === 2 && (
         <UploadStep
           file={file}
           onFileChange={setFile}
@@ -323,7 +346,7 @@ export function TrainingWorkbench({
         />
       )}
 
-      {!live && currentStep === 3 && (
+      {!live && !catalog && currentStep === 3 && (
         <SemanticMappingStep
           mappingRows={mappingRows}
           onMappingRowsChange={setMappingRows}
@@ -332,7 +355,7 @@ export function TrainingWorkbench({
         />
       )}
 
-      {!live && currentStep === 4 && (
+      {!live && !catalog && currentStep === 4 && (
         <ValidationStep
           mappingRows={mappingRows}
           onReupload={() => setCurrentStep(2)}
@@ -340,7 +363,7 @@ export function TrainingWorkbench({
         />
       )}
 
-      {!live && currentStep === 5 && (
+      {!live && !catalog && currentStep === 5 && (
         <DataPreprocessingStep
           mappingRows={mappingRows}
           sourceRowCount={file ? file.rowCount : UPLOAD_PREVIEW_ROWS.length}
@@ -394,6 +417,7 @@ export function TrainingWorkbench({
           onRestart={restart}
         />
       )}
-    </div>
+      </PageContainer>
+    </>
   )
 }

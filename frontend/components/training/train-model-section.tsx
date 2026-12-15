@@ -20,7 +20,7 @@ export function modelBlockReason(choices: ModelChoices): string | null {
   return null
 }
 
-const label = (m: ModelChoice) => `${m.name} · ${m.versionLabel ?? "버전 이름 없음"} · 짝 ${m.composition}`
+const label = (m: ModelChoice) => `${m.name} · ${m.versionLabel ?? "버전 이름 없음"} · 쌍 ${m.composition}`
 
 export function ModelPicker({
   choices,
@@ -36,7 +36,7 @@ export function ModelPicker({
   const reason = modelBlockReason(choices)
   return (
     <div className="flex flex-col gap-3">
-      <Field label="모델(짝) 고르기" engine="aas_composition_id" errorKey="composition" error={error}>
+      <Field label="모델(쌍) 고르기" engine="aas_composition_id" errorKey="composition" error={error}>
         <ChoiceSelect
           testId="train-composition"
           value={value}

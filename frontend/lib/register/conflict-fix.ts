@@ -31,7 +31,7 @@ const CONFLICT_FIELD: Readonly<Record<string, FixField>> = {
 const LOCKED_REASON: Readonly<Record<string, string>> = {
   file_extension: "모델 파일의 확장자 쪽 어긋남입니다. 파일을 고쳐 다시 올려야 합니다.",
   ai_framework: "모델 파일이 쓰는 프레임워크 쪽 어긋남입니다. 파일을 고쳐 다시 올려야 합니다.",
-  python_version: "실행 환경(파이썬 판) 쪽 어긋남입니다. 등록 때 고른 판을 다시 정해야 합니다.",
+  python_version: "실행 환경(파이썬 버전) 쪽 어긋남입니다. 등록 때 고른 버전을 다시 정해야 합니다.",
   input_order: "모델 파일이 받는 입력 순서 쪽 어긋남입니다. 파일을 고쳐 다시 올려야 합니다.",
 }
 const NO_ACTUAL_NOTE = "AI 엔진이 실제 값을 알려 주지 않았습니다. AAS 값을 채워 두었으니 모델이 실제로 내놓는 값을 적어 주세요."

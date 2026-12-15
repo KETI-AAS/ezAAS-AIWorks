@@ -28,13 +28,13 @@ export async function generateMetadata({
   if (pairId !== null) {
     const r = await getCatalogPair(pairId)
     return r.kind === "ok"
-      ? { title: `${datasetNameText(r.data.dataset_name)} → ${r.data.model_name} · AI Asset Pair` }
-      : { title: "AI Asset Pair" }
+      ? { title: `${datasetNameText(r.data.dataset_name)} → ${r.data.model_name} · AI 자산 쌍` }
+      : { title: "AI 자산 쌍" }
   }
   const pair = getAssetPair(id)
-  if (!pair) return { title: "Asset Pair Not Found" }
+  if (!pair) return { title: "쌍을 찾을 수 없습니다" }
   return {
-    title: `${pair.title} · AI Asset Pair`,
+    title: `${pair.title} · AI 자산 쌍`,
     description: pair.description,
   }
 }
@@ -44,9 +44,9 @@ async function registeredPair(pairId: number): Promise<{ pair: AssetPair; live: 
   const r = await getCatalogPair(pairId)
   if (r.kind === "not_found") notFound()
   if (r.kind === "unreachable") return { error: "capability-discovery 서비스에 연결하지 못했습니다." }
-  if (r.kind === "error") return { error: `${r.message} (${r.code})` }
+  if (r.kind === "error") return { error: r.message }
   const d = r.data
-  if (!d.model) return { error: "이 페어의 모델 정보를 읽지 못했습니다." }
+  if (!d.model) return { error: "이 쌍의 모델 정보를 읽지 못했습니다." }
   const dataset = d.dataset ? toDataset(d.dataset) : toDataset(datasetFromPairLine(d))
   const pair = toAssetPair(d, toModel(d.model), dataset, d.model.serving?.readiness_state ?? null)
   return {
@@ -68,7 +68,7 @@ export default async function PairPage({
   const pairId = catalogPairId(id)
   if (pairId !== null) {
     const r = await registeredPair(pairId)
-    if ("error" in r) return <CatalogLoadError title="페어 정보를 불러오지 못했습니다" message={r.error} />
+    if ("error" in r) return <CatalogLoadError title="쌍 정보를 불러오지 못했습니다" message={r.error} />
     return <PairDetail pair={r.pair} live={r.live} />
   }
   // 라이브(DB 연결)에서는 예시 쌍을 보이지 않는다.

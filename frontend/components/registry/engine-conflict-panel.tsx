@@ -101,7 +101,7 @@ export function EngineConflictPanel({ versionId, savedOverrides, versionNote }: 
     const s = await saveOverrides(versionId, body)
     if (!s.ok) {
       setPhase("failed")
-      return setMessage(`저장하지 못했습니다 — ${s.error.message} (${s.error.code})`)
+      return setMessage(`저장하지 못했습니다 — ${s.error.message}`)
     }
     setJustSaved({
       base: savedOverrides,
@@ -113,7 +113,7 @@ export function EngineConflictPanel({ versionId, savedOverrides, versionNote }: 
     const p = await retryPrepare(versionId)
     if (!p.ok) {
       setPhase("failed")
-      return setMessage(`고친 값은 저장했지만 다시 준비를 시작하지 못했습니다 — ${p.error.message} (${p.error.code}). 「다시 준비만」 을 눌러 한 번 더 시도해 주세요.`)
+      return setMessage(`고친 값은 저장했지만 다시 준비를 시작하지 못했습니다 — ${p.error.message}. 「다시 준비만」 을 눌러 한 번 더 시도해 주세요.`)
     }
     const end = await waitPrepared(p.data.job_id)
     if (!alive.current) return
@@ -133,7 +133,7 @@ export function EngineConflictPanel({ versionId, savedOverrides, versionNote }: 
     const p = await retryPrepare(versionId)
     if (!p.ok) {
       setPhase("failed")
-      return setMessage(`다시 준비를 시작하지 못했습니다 — ${p.error.message} (${p.error.code})`)
+      return setMessage(`다시 준비를 시작하지 못했습니다 — ${p.error.message}`)
     }
     const end = await waitPrepared(p.data.job_id)
     if (!alive.current) return

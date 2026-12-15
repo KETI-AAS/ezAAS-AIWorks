@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useModelValidation } from "@/hooks/use-model-validation"
+import { isCatalogId } from "@/lib/registry/catalog-ids"
 import {
   Tooltip,
   TooltipContent,
@@ -179,7 +180,7 @@ export function PairCard({
             ) : (
               <StatusIcon icon={AlertTriangle} label="검증 경고" tone="warning" />
             )}
-            <StatusIcon icon={Link2} label="페어 연결됨" tone="primary" />
+            <StatusIcon icon={Link2} label="쌍 연결됨" tone="primary" />
             {pair.access !== "Public" && (
               <StatusIcon icon={Lock} label={`접근 권한: ${accessLabel[pair.access]}`} />
             )}
@@ -227,6 +228,8 @@ export function PairCard({
                   {pair.metric.value}
                 </span>
               </div>
+              {/* 등록된 쌍은 다운로드 · 즐겨찾기 집계가 아직 없어 0 이 보이므로 숨긴다 */}
+              {!isCatalogId(pair.id) && (
               <div className="flex items-center gap-4 lg:gap-5">
                 <span className="flex flex-col leading-tight lg:flex-row lg:items-center lg:gap-1.5">
                   <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
@@ -247,12 +250,13 @@ export function PairCard({
                   </span>
                 </span>
               </div>
+              )}
             </div>
             <Link
               href={`/pairs/${pair.id}`}
               className={cn(buttonVariants({ size: "sm" }), "shrink-0 lg:w-full")}
             >
-              모델 및 페어 보기
+              쌍 자세히 보기
               <ArrowRight data-icon="inline-end" />
             </Link>
             {!isValidating && !isInvalid && (

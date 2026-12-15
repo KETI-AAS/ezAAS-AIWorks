@@ -284,7 +284,7 @@ export function PairDetail({ pair, live }: { pair: AssetPair; live?: PairDetailL
 
             <ContextBlock
               icon={Target}
-              title="이 페어의 목적"
+              title="이 쌍의 목적"
               body={ctx.purpose}
             />
 

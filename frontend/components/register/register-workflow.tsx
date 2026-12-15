@@ -54,11 +54,13 @@ import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { bundleFromDataset } from "@/lib/register/v1-bundle"
 import { readDatasetHead, type DatasetHead } from "@/lib/register/bundle/auto-input"
 import { aasInputNames, columnChoices, defaultPick, pickNotes } from "@/lib/register/bundle/input-columns"
+import { DisabledReason } from "@/components/disabled-reason"
 import { InputColumnPicker } from "@/components/register/input-column-picker"
 import { getHubEnvironment, listHubInstances, type HubItem } from "@/lib/register/hub-client"
 import { sampleInstances, type SampleInstance } from "@/lib/aas/sample-instances"
 import { startModelValidation } from "@/lib/model-validation-store"
 import { assetPairs, models, taskTypes } from "@/lib/registry-data"
+import { statusLabel } from "@/lib/jobs/queue-view"
 import { cn } from "@/lib/utils"
 
 /** Result of loading an AAS environment (upload or external import). */
@@ -1129,9 +1131,9 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
 
   if (regResult) {
     const prepareText = regResult.prepare
-      ? `준비 작업 ${regResult.prepare.job_id} · ${regResult.prepare.status}`
+      ? `추론 준비 검사 ${statusLabel(regResult.prepare.status)}`
       : regResult.prepare_error
-        ? `준비를 부르지 못함 (${regResult.prepare_error.code}) — 등록 행은 저장되었습니다`
+        ? "추론 준비 검사를 시작하지 못했습니다. 등록은 저장되었으니 등록 결과 화면에서 다시 확인해 주세요."
         : "—"
     return (
       <Card className="flex flex-col gap-6 p-8" role="status" aria-live="polite">
@@ -1140,23 +1142,22 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
             <CheckCircle2 className="size-6" />
           </span>
           <div className="flex flex-col gap-1">
-            <h2 className="text-xl font-semibold">등록 완료</h2>
-            <p className="text-sm text-muted-foreground">모델과 데이터셋이 AI Works 테이블에 등록되었습니다.</p>
+            <h2 className="text-xl font-semibold">등록했습니다</h2>
+            <p className="text-sm text-muted-foreground">모델과 데이터셋을 등록했습니다. 추론 준비 검사는 뒤에서 이어집니다.</p>
           </div>
         </div>
         <div className="flex flex-col divide-y divide-border/60 rounded-xl border border-border p-4">
-          <SummaryRow label="모델" value={`${modelInput.title} (모델 ${regResult.ai_model_id} · 판 ${regResult.ai_model_version_id})`} />
+          <SummaryRow label="모델" value={`${modelInput.title} · 버전 ${regResult.ai_model_version_id}`} />
           <SummaryRow
             label="데이터셋"
-            value={`${regResult.dataset.name} ${regResult.dataset.version} (데이터셋 ${regResult.dataset.ai_dataset_id}${regResult.dataset.reused ? " · 기존 판 재사용" : ""})`}
+            value={`${regResult.dataset.name} ${regResult.dataset.version}${regResult.dataset.reused ? " · 이미 등록된 데이터셋을 함께 씀" : ""}`}
           />
-          <SummaryRow label="모델 쌍" value={`쌍 ${regResult.aas_composition_id} · AAS ${regResult.aas_instance_id}`} />
-          <SummaryRow label="배포 준비" value={prepareText} />
+          <SummaryRow label="추론 준비" value={prepareText} />
           {regResult.dataset.notes.length > 0 && <SummaryRow label="알림" value={regResult.dataset.notes.join(", ")} />}
         </div>
-        <div className="flex flex-wrap justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Button
-            variant="outline"
+            variant="ghost"
             onClick={() => {
               setRegResult(null)
               clearUpload()
@@ -1165,19 +1166,18 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
           >
             다른 모델 등록
           </Button>
-          <Button variant="outline" onClick={() => router.push(`/register/result/${regResult.ai_model_version_id}`)}>
-            등록 결과 · 추론 준비 상태
-          </Button>
-          <Button variant="outline" onClick={() => router.push(`/pairs/regp-${regResult.aas_composition_id}`)}>
-            쌍 상세
-          </Button>
-          <Button variant="outline" onClick={() => router.push(`/models/reg-${regResult.ai_model_version_id}`)}>
-            모델 상세
-          </Button>
-          <Button onClick={() => router.replace("/")}>
-            홈으로 이동
-            <ArrowRight data-icon="inline-end" />
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => router.push(`/models/reg-${regResult.ai_model_version_id}`)}>
+              모델 상세
+            </Button>
+            <Button variant="outline" onClick={() => router.push(`/pairs/regp-${regResult.aas_composition_id}`)}>
+              쌍 상세
+            </Button>
+            <Button onClick={() => router.push(`/register/result/${regResult.ai_model_version_id}`)}>
+              등록 결과 · 추론 준비 상태 보기
+              <ArrowRight data-icon="inline-end" />
+            </Button>
+          </div>
         </div>
       </Card>
     )
@@ -1389,10 +1389,12 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
             )}
 
             <div className="flex items-center justify-end gap-2">
-              <Button onClick={() => goTo(2)} disabled={!isParsed}>
-                다음
-                <ArrowRight data-icon="inline-end" />
-              </Button>
+              <DisabledReason reason={isParsed ? null : "먼저 허브에서 모델을 가져오거나 AAS 파일을 올려 주세요."}>
+                <Button onClick={() => goTo(2)} disabled={!isParsed}>
+                  다음
+                  <ArrowRight data-icon="inline-end" />
+                </Button>
+              </DisabledReason>
             </div>
           </div>
         </Card>
@@ -1575,9 +1577,11 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
 
                     <div className="flex items-center justify-between border-t border-border pt-6">
                       <Button variant="outline" onClick={() => goTo(1)}><ArrowLeft data-icon="inline-start" />이전 단계</Button>
-                      <Button onClick={() => { setStep2Asset("model"); window.scrollTo({ top: 0, behavior: "smooth" }) }} disabled={!datasetFormComplete}>
-                        다음: Model 정보<ArrowRight data-icon="inline-end" />
-                      </Button>
+                      <DisabledReason reason={datasetFormComplete ? null : "데이터셋 정보의 필수 칸(*)을 모두 채워 주세요."}>
+                        <Button onClick={() => { setStep2Asset("model"); window.scrollTo({ top: 0, behavior: "smooth" }) }} disabled={!datasetFormComplete}>
+                          다음: Model 정보<ArrowRight data-icon="inline-end" />
+                        </Button>
+                      </DisabledReason>
                     </div>
                   </div>
                 )}
@@ -1686,7 +1690,11 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
 
                     <div className="flex items-center justify-between border-t border-border pt-6">
                       <Button variant="outline" onClick={() => { setStep2Asset("dataset"); window.scrollTo({ top: 0, behavior: "smooth" }) }}><ArrowLeft data-icon="inline-start" />Dataset 정보</Button>
-                      <Button onClick={() => goTo(3)} disabled={!datasetFormComplete || !modelFormComplete}>작성 내용 검토<ArrowRight data-icon="inline-end" /></Button>
+                      <DisabledReason
+                        reason={!datasetFormComplete ? "데이터셋 정보의 필수 칸(*)을 모두 채워 주세요." : !modelFormComplete ? "모델 정보의 필수 칸(*)을 모두 채워 주세요." : null}
+                      >
+                        <Button onClick={() => goTo(3)} disabled={!datasetFormComplete || !modelFormComplete}>작성 내용 검토<ArrowRight data-icon="inline-end" /></Button>
+                      </DisabledReason>
                     </div>
                   </div>
                 )}
@@ -1800,7 +1808,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                 <AlertCircle />
                 <AlertTitle>등록하지 못했습니다</AlertTitle>
                 <AlertDescription>
-                  {regError.message} ({regError.code})
+                  {regError.message}
                 </AlertDescription>
               </Alert>
             )}
@@ -1810,10 +1818,12 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                 <ArrowLeft data-icon="inline-start" />
                 이전
               </Button>
-              <Button size="lg" onClick={completeRegistration} disabled={submitting || (LIVE && !liveGate.ok)}>
-                {submitting ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <CheckCircle2 data-icon="inline-start" />}
-                {submitting ? (LIVE ? "등록 중" : "모델 자산 확인 중") : "등록 완료"}
-              </Button>
+              <DisabledReason reason={!submitting && LIVE && !liveGate.ok ? liveGate.reason : null}>
+                <Button size="lg" onClick={completeRegistration} disabled={submitting || (LIVE && !liveGate.ok)}>
+                  {submitting ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <CheckCircle2 data-icon="inline-start" />}
+                  {submitting ? (LIVE ? "등록 중" : "모델 자산 확인 중") : "등록 완료"}
+                </Button>
+              </DisabledReason>
             </div>
           </div>
         </Card>
