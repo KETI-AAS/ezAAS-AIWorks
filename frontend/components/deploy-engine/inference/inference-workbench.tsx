@@ -23,7 +23,7 @@ import { useBackgroundJobs } from "@/components/deploy-engine/jobs/background-jo
 import { useInferenceRun } from "@/hooks/use-inference-run"
 import { useInputLimits } from "@/hooks/use-run-history"
 import { useModelServing } from "@/hooks/use-model-serving"
-import type { Binding } from "@/lib/de/bindings"
+import type { Binding } from "@/lib/deploy-engine/bindings"
 import { blockedMessage, checkRows, fileVerdict, formatBytes, sizeVerdict } from "@/lib/inference/checks"
 import { isFileField, isTableContract, type ContractResult } from "@/lib/inference/contract"
 import { checkFileFormat, filePlan } from "@/lib/inference/file-input"
@@ -174,7 +174,7 @@ export function InferenceWorkbench({
   const chosen = plan.kind === "single" ? (files[plan.field.name] ?? null) : null
   const filledOthers = plan.kind === "single" ? plan.others.filter((n) => (rows[0]?.[n] ?? "").trim() !== "") : []
   const formatBad = plan.kind === "single" && chosen !== null && !checkFileFormat(plan.field, chosen).ok
-  // 크기 안내는 보내는 값의 글자 수로 센다. 어느 길로 갈지는 DE 가 정하고, 화면은 상한을 알 때만 보내기 전에 막는다.
+  // 크기 안내는 보내는 값의 글자 수로 센다. 어느 길로 갈지는 DeployEngine 이 정하고, 화면은 상한을 알 때만 보내기 전에 막는다.
   const hintRows = tab === "json" ? (jsonStats ? jsonStats.rows : null) : checked.rows.length
   const hintBytes = tab === "json" ? (jsonStats ? jsonStats.bytes : 0) : checked.bytes
   const verdict = sizeVerdict(hintBytes, limits)

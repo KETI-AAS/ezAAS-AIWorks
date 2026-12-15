@@ -47,7 +47,7 @@ import {
 } from "@/lib/aas/extract-metadata"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { aasProblem, aasTarget, inferenceFromAas } from "@/lib/api/registry-engine"
-import { DE_MODEL_FILE_EXTENSIONS, isDeModelFile, isZipName, toModelBundle } from "@/lib/api/model-bundle"
+import { DE_MODEL_FILE_EXTENSIONS, isDeployEngineModelFile, isZipName, toModelBundle } from "@/lib/api/model-bundle"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
@@ -1113,7 +1113,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
     ? { ok: true }
     : !hubKey
       ? { ok: false, reason: "ezAAS 허브에서 AAS를 골라야 등록할 수 있습니다." }
-      : !modelFile || !(isZipName(modelFile.name) || isDeModelFile(modelFile.name))
+      : !modelFile || !(isZipName(modelFile.name) || isDeployEngineModelFile(modelFile.name))
         ? {
             ok: false,
             reason:

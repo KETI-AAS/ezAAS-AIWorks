@@ -10,7 +10,7 @@ type Shape = {
   text: (c: Record<string, unknown>) => string
 }
 
-const CHOSEN: Record<string, string> = { file: "파일", aas: "AAS", installed: "설치된 판" }
+const CHOSEN: Record<string, string> = { file: "파일", aas: "AAS", installed: "설치된 버전" }
 
 // 글자는 그대로, 그 밖(목록 · 숫자 · null · 빈 글자)은 JSON 으로. 엔진 이름은 한 글자도 바꾸지 않는다.
 const val = (v: unknown): string => (typeof v === "string" && v !== "" ? v : (JSON.stringify(v) ?? String(v)))
@@ -44,8 +44,8 @@ const SHAPES: readonly Shape[] = [
     keys: ["declared", "answer_keys", "absent"],
     optional: ["undescribed"],
     text: (c) =>
-      `명판의 출력 이름과 답의 열쇠가 맞지 않다 — 명판: ${val(c.declared)} · 답의 열쇠: ${val(c.answer_keys)} · ` +
-      `답에 없는 이름: ${val(c.absent)}${"undescribed" in c ? ` · 명판 설명이 없는 열쇠: ${val(c.undescribed)}` : ""}.`,
+      `모델 정보의 출력 이름과 답의 열쇠가 맞지 않다 — 모델 정보: ${val(c.declared)} · 답의 열쇠: ${val(c.answer_keys)} · ` +
+      `답에 없는 이름: ${val(c.absent)}${"undescribed" in c ? ` · 모델 정보 설명이 없는 열쇠: ${val(c.undescribed)}` : ""}.`,
   },
   // output_labels (output_match.py)
   {

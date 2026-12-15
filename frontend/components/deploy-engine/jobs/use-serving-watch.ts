@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { getModelVersion } from "@/lib/de/client"
+import { getModelVersion } from "@/lib/deploy-engine/client"
 import {
   SERVING_POLL_MS,
   createServingWatch,

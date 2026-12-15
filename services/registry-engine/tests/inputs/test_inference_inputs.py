@@ -113,7 +113,7 @@ def test_저장소가_죽으면_503이고_행을_쓰지_않는다(env, monkeypat
     calls = setup(monkeypatch, FakeStore(down=True))
     r = TestClient(service_app).post("/inference-inputs", content=media.png(), headers=H)
     assert r.status_code == 503 and r.headers["retry-after"] == "5"
-    assert r.json()["error"] == {"code": "input.store_unavailable", "message": "객체 저장소에 닿지 못했다", "retryable": True}
+    assert r.json()["error"] == {"code": "input.store_unavailable", "message": "객체 저장소에 연결하지 못했습니다", "retryable": True}
     assert calls == []
 
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 
-import { getModelVersion, predict, predictFile, wakeModel } from "@/lib/de/client"
+import { getModelVersion, predict, predictFile, wakeModel } from "@/lib/deploy-engine/client"
 import { createSmallRuns, type SmallRun, type SmallRuns } from "@/lib/inference/small-run"
 
 // 작은 추론 보내기 · 다시 보내기를 공급자가 쥔다. 추론 화면은 시작하고 구독해 결과를 받아 볼 뿐이라,

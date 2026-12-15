@@ -8,7 +8,7 @@
 // 시험 자료는 데이터 방 대장의 합성 묶음(시험 자료, 실제 모델 아님)이다. 경로 · Hub 키는 환경으로만 받는다.
 // 회사 이름 · 칸 이름은 이 파일과 증거 요약에 적지 않는다(원문 증거는 V1_OUT, 리포 밖).
 //
-// 환경: V1_BASE(3200) · V1_REG(8302) · V1_DE(8300) · V1_ACTOR · V1_HUB_KEY · V1_BUNDLE · V1_MODEL_FILE · V1_OUT
+// 환경: V1_BASE(3200) · V1_REG(8302) · V1_DEPLOY_ENGINE(8300) · V1_ACTOR · V1_HUB_KEY · V1_BUNDLE · V1_MODEL_FILE · V1_OUT
 import { expect, test, type ConsoleMessage, type Page } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
@@ -20,7 +20,7 @@ const need = (name: string) => {
   return v
 }
 const REG = need("V1_REG")
-const DE = need("V1_DE")
+const DEPLOY_ENGINE = need("V1_DEPLOY_ENGINE")
 const ACTOR = need("V1_ACTOR")
 const HUB_KEY = Number(need("V1_HUB_KEY"))
 const BUNDLE = need("V1_BUNDLE")
@@ -129,7 +129,7 @@ async function waitPrep(jobId: number, minutes = 15) {
   const deadline = Date.now() + minutes * 60_000
   let last: { status: number; body: unknown } = { status: 0, body: null }
   while (Date.now() < deadline) {
-    last = await getJson(`${DE}/prep-jobs/${jobId}`)
+    last = await getJson(`${DEPLOY_ENGINE}/prep-jobs/${jobId}`)
     const s = (last.body as { status?: string })?.status
     if (s === "succeeded" || s === "failed" || s === "canceled") return last
     await new Promise((r) => setTimeout(r, 3000))
@@ -185,7 +185,7 @@ test("② 같은 AAS 에 완성 zip — 준비 succeeded · readiness ready · �
 
   const prep = await waitPrep(jobId)
   save("2-prep-job.json", prep)
-  const mv = await getJson(`${DE}/model-versions/${v}`)
+  const mv = await getJson(`${DEPLOY_ENGINE}/model-versions/${v}`)
   save("2-model-version.json", mv)
   const regRow = await getJson(`${REG}/model-registrations/${v}`)
   save("2-registration-row.json", regRow)

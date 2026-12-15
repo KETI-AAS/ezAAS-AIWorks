@@ -3,7 +3,7 @@
 // 등록 직후 화면이 쓰는 꼴(Registered)을 다시 만든다 — 같은 부품(RegistrationResult)이 그대로 그린다. 새 표 · 새 저장은 없다.
 // AASX 출처 · 못 담은 첨부는 등록 때 서비스가 행에 남긴 값을 읽는다(카드 0161 — 옛 행은 값이 없어 그 줄이 안 그려진다).
 // 행에 없는 것(등록 요청 응답에만 있던 값)은 지어내지 않고 비운다: 데이터셋이 이미 있던 것인지 · 읽기 알림 · 메모.
-import type { PrepareInfo } from "@/lib/de/client"
+import type { PrepareInfo } from "@/lib/deploy-engine/client"
 import type { Registered } from "@/lib/register/client"
 import type { RegistrationRow } from "@/lib/registry/registrations"
 

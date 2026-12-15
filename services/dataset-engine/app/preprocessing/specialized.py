@@ -119,7 +119,7 @@ def apply(df: pd.DataFrame, spec: Any, requirements: Any, *, aas_env_path: Optio
                 if cr.status_code == 200:
                     cleaned = pd.read_csv(io.BytesIO(cr.content))
     except httpx.HTTPError as e:
-        raise NotReady(f"전처리 에이전트({url})에 닿지 못했습니다: {type(e).__name__}") from e
+        raise NotReady(f"전처리 에이전트({url})에 연결하지 못했습니다: {type(e).__name__}") from e
 
     if cleaned is None:
         stage = (run.get("results") or {}).get("validation_report", {}) or {}

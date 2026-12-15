@@ -20,7 +20,7 @@ type FieldError = { loc?: unknown[]; msg?: string }
  *  ④ 요청 형식 오류  {"detail": [{"loc", "msg"}, …]}  (FastAPI 기본 422)
  * 어느 것도 아니면(본문 없음 · JSON 아님) 상태 번호만 적는다.
  */
-export function orchestrationMessage(status: number, body: unknown): string {
+export function datasetEngineMessage(status: number, body: unknown): string {
   const b = body as { error?: { message?: unknown }; detail?: unknown } | null
   const relay = b?.error?.message
   if (typeof relay === "string" && relay) return relay
@@ -40,7 +40,7 @@ export function orchestrationMessage(status: number, body: unknown): string {
   return `요청 실패 (HTTP ${status})`
 }
 
-export class OrchestrationError extends Error {
+export class DatasetEngineError extends Error {
   status: number
   /** 서비스가 준 detail(없으면 응답 본문 전체). blocking_issues · validation 을 읽는 곳이 쓴다. */
   detail: unknown
@@ -49,7 +49,7 @@ export class OrchestrationError extends Error {
   /** 응답 머리글 X-Request-ID. 로그 추적(scripts/local-stack.sh logs --trace)에 쓴다. */
   requestId: string | null
   constructor(status: number, body: unknown, requestId: string | null = null) {
-    super(orchestrationMessage(status, body))
+    super(datasetEngineMessage(status, body))
     const b = body as { error?: { code?: unknown }; detail?: unknown } | null
     this.status = status
     this.detail = b?.detail ?? body
@@ -84,9 +84,9 @@ async function call<T>(method: string, path: string, body?: unknown, query?: Rec
     data = text ? JSON.parse(text) : null
   } catch {
     // 앞단 프록시의 HTML 오류 쪽 같은 JSON 아닌 본문. 실패면 상태 번호로 알리고, 성공인데 이러면 응답이 깨진 것이다.
-    if (res.ok) throw new OrchestrationError(502, null, res.headers.get("x-request-id"))
+    if (res.ok) throw new DatasetEngineError(502, null, res.headers.get("x-request-id"))
   }
-  if (!res.ok) throw new OrchestrationError(res.status, data, res.headers.get("x-request-id"))
+  if (!res.ok) throw new DatasetEngineError(res.status, data, res.headers.get("x-request-id"))
   return data as T
 }
 
@@ -184,7 +184,7 @@ function uploadFiles(files: File[], annotation: File | null, onProgress?: (ratio
         data = xhr.responseText
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data as UploadResult)
-      else reject(new OrchestrationError(xhr.status, data, xhr.getResponseHeader("x-request-id")))
+      else reject(new DatasetEngineError(xhr.status, data, xhr.getResponseHeader("x-request-id")))
     }
     xhr.onerror = () => reject(new Error("업로드 중 연결이 끊겼습니다. 백엔드가 실행 중인지 확인하세요"))
     xhr.send(form)
@@ -417,7 +417,7 @@ export function catalogAasUrl(datasetId: string): string {
 /** 생성된 AI-Ready CSV 를 받아 상위 n 행을 [헤더, ...행] 으로 돌려준다 (미리보기용). */
 export async function fetchDatasetPreview(datasetId: string, n = 5): Promise<string[][]> {
   const res = await fetch(downloadUrl(datasetId))
-  if (!res.ok) throw new OrchestrationError(res.status, jsonOrNull(await res.text()), res.headers.get("x-request-id"))
+  if (!res.ok) throw new DatasetEngineError(res.status, jsonOrNull(await res.text()), res.headers.get("x-request-id"))
   const lines = (await res.text()).split(/\r?\n/).filter(Boolean).slice(0, n + 1)
   return lines.map((l) => l.split(","))
 }

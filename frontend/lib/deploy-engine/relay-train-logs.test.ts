@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GET, POST } from "@/app/api/deploy-engine/[...path]/route"
-import { getTrainRunLogs, trainRunLogEventsUrl } from "@/lib/de/client"
+import { getTrainRunLogs, trainRunLogEventsUrl } from "@/lib/deploy-engine/client"
 
 const relay = (handler: typeof GET, method: string, url: string) => {
   const path = new URL(url, "http://screen").pathname.replace("/api/deploy-engine/", "").split("/")

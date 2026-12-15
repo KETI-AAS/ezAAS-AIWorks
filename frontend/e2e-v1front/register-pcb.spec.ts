@@ -6,7 +6,7 @@
 // V1_DRY=1: 데이터셋 올리기 · 등록 요청을 브라우저에서 가로채 묶음 zip 과 머리글만 V1_OUT 에 남기고 서비스로 보내지 않는다.
 //           244 는 한 스택에서 한 번만 등록되므로(다시 하면 409) 진짜로 보내기 전에 묶음을 오프라인으로 확인한다.
 // V1_VERSION=<판>: 등록하지 않고 이미 등록된 판의 결과 · 목록 · 상세 화면과 콘솔만 다시 읽는다(244 는 다시 등록할 수 없어서).
-// 환경: V1_BASE · V1_REG · V1_DE · V1_ACTOR · V1_HUB_KEY(244) · V1_PCB_MODEL · V1_PCB_DATASET · V1_OUT · V1_DRY · V1_VERSION
+// 환경: V1_BASE · V1_REG · V1_DEPLOY_ENGINE · V1_ACTOR · V1_HUB_KEY(244) · V1_PCB_MODEL · V1_PCB_DATASET · V1_OUT · V1_DRY · V1_VERSION
 import { expect, test, type ConsoleMessage, type Page } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
@@ -18,7 +18,7 @@ const need = (name: string) => {
   return v
 }
 const REG = need("V1_REG")
-const DE = need("V1_DE")
+const DEPLOY_ENGINE = need("V1_DEPLOY_ENGINE")
 const ACTOR = need("V1_ACTOR")
 const HUB_KEY = Number(need("V1_HUB_KEY"))
 const ONLY_VERSION = Number(process.env.V1_VERSION ?? "") || null
@@ -111,7 +111,7 @@ async function waitPrep(jobId: number, minutes = 15) {
   const deadline = Date.now() + minutes * 60_000
   let last: { status: number; body: unknown } = { status: 0, body: null }
   while (Date.now() < deadline) {
-    last = await getJson(`${DE}/prep-jobs/${jobId}`)
+    last = await getJson(`${DEPLOY_ENGINE}/prep-jobs/${jobId}`)
     const s = (last.body as { status?: string })?.status
     if (s === "succeeded" || s === "failed" || s === "canceled") return last
     await new Promise((r) => setTimeout(r, 3000))
@@ -157,7 +157,7 @@ test("이미 등록된 PCB 판 — 결과 · 목록 · 상세 화면 · 콘솔�
   const row = await getJson(`${REG}/model-registrations/${v}`)
   expect(row.status, "등록 줄").toBe(200)
   const title = (row.body as { name: string }).name
-  const mvBody = (await getJson(`${DE}/model-versions/${v}`)).body as MV
+  const mvBody = (await getJson(`${DEPLOY_ENGINE}/model-versions/${v}`)).body as MV
   const screens = await readScreens(page, v, title)
   const record = {
     run: RUN,
@@ -240,7 +240,7 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
 
   const prep = await waitPrep(jobId)
   saveRaw("prep-job.json", prep)
-  const first = (await getJson(`${DE}/model-versions/${v}`)).body as MV
+  const first = (await getJson(`${DEPLOY_ENGINE}/model-versions/${v}`)).body as MV
   saveRaw("model-version-first.json", first)
   const firstState = first.readiness?.state ?? null
   const firstConflictKeys = Object.keys(first.readiness?.conflicts ?? {})
@@ -249,7 +249,7 @@ test("PCB 모델 파일 하나 + 데이터셋 파일 → 등록 → 준비 succe
   // PCB(AAS 도구 scikit-learn 1.7 ↔ 파일 catboost)도 준비 한 번에 ready 이고, 어긋남을 고쳐 다시 준비하는 갈래가 없다.
   expect(firstState, "준비 1번에 ready").toBe("ready")
   expect(firstConflictKeys, "남은 어긋남").toEqual([])
-  const mv = await getJson(`${DE}/model-versions/${v}`)
+  const mv = await getJson(`${DEPLOY_ENGINE}/model-versions/${v}`)
   saveRaw("model-version.json", mv)
   const row = await getJson(`${REG}/model-registrations/${v}`)
   saveRaw("registration-row.json", row)

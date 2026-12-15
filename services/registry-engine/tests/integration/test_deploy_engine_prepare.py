@@ -1,7 +1,7 @@
 # 무엇을 보고 무엇을 못 보나: 시험 스택의 등록 서비스(HTTP)와 엔진(HTTP)을 검은 상자로 불러
 # 「AASX 올리기 → 등록 → 엔진 준비(ready · real) → 깨우기 → 온라인 추론 = 직접 예측」 한 번을 본다.
 # 못 보는 것: Hub 길(올리기 길만), 화면(브라우저), 여러 모델 · 큰 추론 · 학습, 틀린 입력 쪽 오류 코드.
-# 필요한 환경 변수가 없으면 건너뛰지 않고 이유를 말하며 실패한다. 묶음 · facts 는 `python -m tests.integration.de_fixture` 가 만든다.
+# 필요한 환경 변수가 없으면 건너뛰지 않고 이유를 말하며 실패한다. 묶음 · facts 는 `python -m tests.integration.deploy_engine_fixture` 가 만든다.
 import hashlib
 import json
 import os
@@ -12,19 +12,19 @@ from pathlib import Path
 import httpx
 import pytest
 
-from tests.integration import de_fixture as fx
+from tests.integration import deploy_engine_fixture as fx
 
-PREPARE_LIMIT = 60  # 개발 지도 7절 통합(DE) 상한. 늘리지 않는다
+PREPARE_LIMIT = 60  # 개발 지도 7절 통합(DeployEngine) 상한. 늘리지 않는다
 WAKE_LIMIT = 60
 PREDICT_LIMIT = 30
-VARS = ("REGISTRY_TEST_SERVICE_URL", "REGISTRY_TEST_DE_URL", "REGISTRY_TEST_BUNDLE", "REGISTRY_TEST_FACTS",
+VARS = ("REGISTRY_TEST_SERVICE_URL", "REGISTRY_TEST_DEPLOY_ENGINE_URL", "REGISTRY_TEST_BUNDLE", "REGISTRY_TEST_FACTS",
         "REGISTRY_TEST_ACTOR_ID")
 
 
 def _env() -> dict[str, str]:
     missing = [v for v in VARS if not os.environ.get(v)]
     if missing:
-        pytest.fail(f"환경 변수 {', '.join(missing)} 이 없다 — de 표시 시험에 필요하다(README 시험 절)", pytrace=False)
+        pytest.fail(f"환경 변수 {', '.join(missing)} 이 없다 — deploy_engine 표시 시험에 필요하다(README 시험 절)", pytrace=False)
     return {v: os.environ[v] for v in VARS}
 
 
@@ -49,10 +49,10 @@ def _wait(read, done, limit: float, poll: float = 1.0):
     return value, done(value)
 
 
-@pytest.mark.de
+@pytest.mark.deploy_engine
 def test_올리기부터_추론까지_엔진_답이_직접_예측과_같다(request):
     env = _env()
-    svc, de = env["REGISTRY_TEST_SERVICE_URL"].rstrip("/"), env["REGISTRY_TEST_DE_URL"].rstrip("/")
+    svc, engine = env["REGISTRY_TEST_SERVICE_URL"].rstrip("/"), env["REGISTRY_TEST_DEPLOY_ENGINE_URL"].rstrip("/")
     actor = {"X-Actor-User-Id": env["REGISTRY_TEST_ACTOR_ID"]}
     bundle = Path(env["REGISTRY_TEST_BUNDLE"]).read_bytes()
     facts = json.loads(Path(env["REGISTRY_TEST_FACTS"]).read_text(encoding="utf-8"))
@@ -102,22 +102,22 @@ def test_올리기부터_추론까지_엔진_답이_직접_예측과_같다(requ
             mark("등록")
 
             # 3 엔진 준비가 끝날 때까지
-            last, ended = _wait(lambda: http.get(f"{de}/prep-jobs/{job}", headers=actor).json(),
+            last, ended = _wait(lambda: http.get(f"{engine}/prep-jobs/{job}", headers=actor).json(),
                                 lambda j: j.get("status") in ("succeeded", "failed"), PREPARE_LIMIT)
             mark("준비")
             if not ended or last.get("status") != "succeeded":
                 fail(f"준비 잡이 {PREPARE_LIMIT}초 안에 성공하지 못했다(끝남={ended}): {json.dumps(last, ensure_ascii=False)[:800]}")
-            view = check(http.get(f"{de}/model-versions/{vid}", headers=actor), 200, "모델 상태")
+            view = check(http.get(f"{engine}/model-versions/{vid}", headers=actor), 200, "모델 상태")
             prep, ready = view.get("prepare") or {}, view.get("readiness") or {}
             if prep.get("provenance") != "real" or ready.get("state") != "ready":
                 fail(f"ready(real) 가 아니다: provenance={prep.get('provenance')} state={ready.get('state')} "
                      f"missing={ready.get('missing')} conflicts={ready.get('conflicts')}")
 
             # 4 깨우기
-            check(http.post(f"{de}/model-versions/{vid}/wake", headers=actor), 202, "깨우기")
+            check(http.post(f"{engine}/model-versions/{vid}/wake", headers=actor), 202, "깨우기")
             try:
                 def serving() -> dict:
-                    return http.get(f"{de}/model-versions/{vid}", headers=actor).json().get("serving") or {}
+                    return http.get(f"{engine}/model-versions/{vid}", headers=actor).json().get("serving") or {}
                 state, on = _wait(serving, lambda s: s.get("state") in ("on", "failed"), WAKE_LIMIT)
                 mark("깨우기")
                 if state.get("state") != "on":
@@ -127,7 +127,7 @@ def test_올리기부터_추론까지_엔진_답이_직접_예측과_같다(requ
                 reply = None
                 deadline = time.monotonic() + PREDICT_LIMIT
                 while True:
-                    reply = http.post(f"{de}/model-versions/{vid}/predict", headers=actor, json={
+                    reply = http.post(f"{engine}/model-versions/{vid}/predict", headers=actor, json={
                         "aas_composition_id": reg["aas_composition_id"], "rows": facts["rows"]})
                     if reply.status_code != 503 or time.monotonic() > deadline:
                         break
@@ -143,9 +143,9 @@ def test_올리기부터_추론까지_엔진_답이_직접_예측과_같다(requ
                 if bad:
                     fail(f"직접 예측과 다른 줄 {bad}: 서빙 {[got[i] for i in bad[:3]]} · 직접 {[want[i] for i in bad[:3]]}")
             finally:
-                http.post(f"{de}/model-versions/{vid}/sleep", headers=actor)
+                http.post(f"{engine}/model-versions/{vid}/sleep", headers=actor)
     finally:
-        line = f"[de 시험 단계별 초] {report()}"
+        line = f"[deploy_engine 시험 단계별 초] {report()}"
         reporter = request.config.pluginmanager.get_plugin("terminalreporter")
         if reporter is not None:
             reporter.write_line(line)

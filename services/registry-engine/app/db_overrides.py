@@ -32,7 +32,7 @@ WHERE ai_model_version_id = %s
 def _db_error(exc: psycopg.Error, what: str) -> RegistrationError:
     if isinstance(exc, psycopg.OperationalError):
         log.error("%s DB 연결 실패: %s", what, type(exc).__name__)
-        return RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True)
+        return RegistrationError(503, "registration.db_unavailable", "DB 에 연결하지 못했습니다", retryable=True)
     log.error("%s DB 오류: %s", what, type(exc).__name__)
     return RegistrationError(500, "registration.db_error", "DB 쓰기에 실패했다")
 

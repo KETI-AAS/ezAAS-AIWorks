@@ -1,5 +1,5 @@
 /**
- * AI Training 워크벤치 ↔ Dataset Orchestration 백엔드 연결층 (실제 연결 모드).
+ * AI 학습 화면 ↔ DatasetEngine 연결층 (실제 연결 모드).
  *
  * DatasetEngine 이 연결된 경우(서버가 넘긴 datasetEngineLive)에만 사용된다.
  * 설정이 없으면 워크벤치는 기존 mock 데이터(lib/training-data.ts)로 동작한다.
@@ -19,7 +19,7 @@ import {
   type CsvSourceConfig,
   type Feasibility,
   type LegacyDataset,
-  OrchestrationError,
+  DatasetEngineError,
   type RequirementSet,
   type ReuseImpact,
   type Review,
@@ -403,7 +403,7 @@ export function decisionsFor(rows: LiveMappingRow[]): UserDecision[] {
 export type ConfirmResult = { ok: true; specId: string } | { ok: false; issues: string[] }
 
 function issuesOf(e: unknown): string[] {
-  if (e instanceof OrchestrationError) {
+  if (e instanceof DatasetEngineError) {
     const validation = (e.detail as { validation?: { issues?: { message: string }[] } } | null)?.validation
     if (e.blockingIssues.length) return e.blockingIssues
     return validation?.issues?.map((i) => i.message) ?? [e.message]

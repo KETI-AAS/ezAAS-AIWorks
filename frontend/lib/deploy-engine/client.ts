@@ -8,22 +8,22 @@ export type { TrainRunReport } from "@/lib/training/report-body"
 const BASE = "/api/deploy-engine"
 const DEFAULT_RETRY_SECONDS = 5
 
-export type DeOk<T> = { kind: "ok"; status: number; data: T }
-export type DeWait = { kind: "wait"; retryAfterSeconds: number; code: string; message: string }
-export type DeFail = {
+export type DeployEngineOk<T> = { kind: "ok"; status: number; data: T }
+export type DeployEngineWait = { kind: "wait"; retryAfterSeconds: number; code: string; message: string }
+export type DeployEngineFail = {
   kind: "error"
   status: number
   code: string
   message: string
   retryable: boolean
-  // DE 가 본문에 적어 준 문구 그대로. 없으면 null.
+  // DeployEngine 이 본문에 적어 준 문구 그대로. 없으면 null.
   deMessage: string | null
 }
-export type DeResult<T> = DeOk<T> | DeWait | DeFail
+export type DeployEngineResult<T> = DeployEngineOk<T> | DeployEngineWait | DeployEngineFail
 
 // 모델 올리기 판정(계약 3장). missing: 빠진 것, conflicts: 칸 이름 → 엇갈림 내용.
 export type ReadinessMissing = { what: string; fill: string }
-// 엇갈림마다 꼴이 다르다(aas · file · chosen 만이 아니다). 읽는 곳은 lib/de/conflict-text.ts 한 곳.
+// 엇갈림마다 꼴이 다르다(aas · file · chosen 만이 아니다). 읽는 곳은 lib/deploy-engine/conflict-text.ts 한 곳.
 export type ReadinessConflict = Readonly<Record<string, unknown>>
 export type Readiness = {
   state: string
@@ -59,9 +59,9 @@ export type ReviewInfo = {
 export type ModelVersionStatus = {
   ai_model_version_id: number
   prepare: PrepareInfo | null
-  // 확인 필요 판의 결정. 없으면(결정 전 · 확인 필요가 아님) null. 옛 DE 는 칸 자체가 없다.
+  // 확인 필요 판의 결정. 없으면(결정 전 · 확인 필요가 아님) null. 옛 DeployEngine 은 칸 자체가 없다.
   review?: ReviewInfo | null
-  // 명세 행이 없으면 null. 옛 DE 는 칸 자체가 없다.
+  // 명세 행이 없으면 null. 옛 DeployEngine 은 칸 자체가 없다.
   readiness?: Readiness | null
   // error_code: failed 의 까닭. 스택이 옛 판이면 안 온다.
   serving: { state: string; desired_state: string; error_code?: string | null; changed_at: string | null }
@@ -110,7 +110,7 @@ export type ServingAccepted = { ai_model_version_id: number; state: string }
 export type JobAccepted = { job_id: number; kind: string; status: string }
 // provenance: real · simulated · unknown (계약 13장). 없으면 모르는 것으로 본다.
 export type PredictResponse = { result_id: number; predictions: unknown[]; provenance?: string | null }
-// 202. done_result_id · done_predictions 는 DE 가 도중에 넘겼을 때만 채운다.
+// 202. done_result_id · done_predictions 는 DeployEngine 이 도중에 넘겼을 때만 채운다.
 export type PredictAccepted = {
   job_id: number
   kind: string
@@ -170,7 +170,7 @@ export type ResultListItem = {
   provenance?: string | null
 }
 export type ResultList = { items: ResultListItem[]; next_before: number | null }
-// 파일 한도는 DE 가 주기 시작하면 채워진다. 없을 수 있다.
+// 파일 한도는 DeployEngine 이 주기 시작하면 채워진다. 없을 수 있다.
 export type InputContractLimits = {
   limits?: {
     online_max_table_bytes?: number
@@ -185,18 +185,18 @@ function retrySeconds(header: string | null): number {
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_RETRY_SECONDS
 }
 
-// 엔진에 닿지 못했을 때의 옮김. call 과 파일 열기가 같이 쓴다.
-function unreachable(): DeWait {
+// 엔진에 연결하지 못했을 때의 옮김. call 과 파일 열기가 같이 쓴다.
+function unreachable(): DeployEngineWait {
   return {
     kind: "wait",
     retryAfterSeconds: DEFAULT_RETRY_SECONDS,
-    code: "relay.de_unreachable",
-    message: messageForError("relay.de_unreachable", 503),
+    code: "relay.deploy_engine_unreachable",
+    message: messageForError("relay.deploy_engine_unreachable", 503),
   }
 }
 
-// 성공이 아닌 응답(상태 · 읽은 본문)을 DeWait(503) 또는 DeFail 로 옮긴다.
-function failureOf(res: Response, body: unknown): DeWait | DeFail {
+// 성공이 아닌 응답(상태 · 읽은 본문)을 DeployEngineWait(503) 또는 DeployEngineFail 로 옮긴다.
+function failureOf(res: Response, body: unknown): DeployEngineWait | DeployEngineFail {
   const err = (body as { error?: { code?: string; message?: string; retryable?: boolean } } | null)?.error
   const code = err?.code ?? `http.${res.status}`
   if (res.status === 503) {
@@ -217,7 +217,7 @@ function failureOf(res: Response, body: unknown): DeWait | DeFail {
   }
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<DeResult<T>> {
+async function call<T>(path: string, init?: RequestInit): Promise<DeployEngineResult<T>> {
   let res: Response
   try {
     res = await fetch(path.startsWith("/") ? path : `${BASE}/${path}`, { ...init, cache: "no-store" })
@@ -238,7 +238,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<DeResult<T>> {
 
 export const getModelVersion = (id: number) => call<ModelVersionStatus>(`model-versions/${id}`)
 
-// 확인 필요 판 승인 · 거절(계약 3장). 둘 다 200 에 {ai_model_version_id, review}. 거절은 까닭 글이 필수다(없으면 DE 가 400).
+// 확인 필요 판 승인 · 거절(계약 3장). 둘 다 200 에 {ai_model_version_id, review}. 거절은 까닭 글이 필수다(없으면 DeployEngine 이 400).
 export type ReviewDecisionBody = { ai_model_version_id: number; review: ReviewInfo }
 
 export const approveReview = (id: number) => call<ReviewDecisionBody>(`model-versions/${id}/review/approve`, { method: "POST" })
@@ -256,8 +256,8 @@ export const wakeModel = (id: number) =>
 export const sleepModel = (id: number) =>
   call<ServingAccepted>(`model-versions/${id}/sleep`, { method: "POST" })
 
-// 새 경로를 DE 가 아직 주지 않을 때(404)를 가르는 말. 화면은 한 줄로 알리고 계속 쓴다.
-// DE 가 실제로 "없다"고 답한 코드는 길이 없는 것이 아니다. 길이 없으면 코드 없는 404(http.404)로 온다.
+// 새 경로를 DeployEngine 이 아직 주지 않을 때(404)를 가르는 말. 화면은 한 줄로 알리고 계속 쓴다.
+// DeployEngine 이 실제로 "없다"고 답한 코드는 길이 없는 것이 아니다. 길이 없으면 코드 없는 404(http.404)로 온다.
 const REAL_NOT_FOUND = new Set([
   "inference.result_not_found",
   "inference.result_file_missing",
@@ -265,9 +265,9 @@ const REAL_NOT_FOUND = new Set([
   "model_version.not_found",
   "job.not_found",
 ])
-export const isNotServed = (r: DeResult<unknown>) => r.kind === "error" && r.status === 404 && !REAL_NOT_FOUND.has(r.code)
+export const isNotServed = (r: DeployEngineResult<unknown>) => r.kind === "error" && r.status === 404 && !REAL_NOT_FOUND.has(r.code)
 
-// Idempotency-Key 는 한 번 누를 때마다 하나. 옛 DE 는 무시한다.
+// Idempotency-Key 는 한 번 누를 때마다 하나. 옛 DeployEngine 은 무시한다.
 export const predict = (id: number, compositionId: number, rows: Record<string, unknown>[], idempotencyKey?: string) =>
   call<PredictResponse | PredictAccepted>(`model-versions/${id}/predict`, {
     method: "POST",
@@ -279,7 +279,7 @@ export const predict = (id: number, compositionId: number, rows: Record<string, 
   })
 
 // 파일 입력. 파일은 먼저 올려 저장 객체 번호를 받고(file-upload.ts), 여기서는 그 번호만 보낸다.
-// 이 경로의 본문 모양은 DE 계획에 따른 것이라 바뀌면 이 함수만 고친다. 답은 predict 와 같다.
+// 이 경로의 본문 모양은 DeployEngine 계획에 따른 것이라 바뀌면 이 함수만 고친다. 답은 predict 와 같다.
 export const predictFile = (id: number, compositionId: number, inputStorageObjectId: number, idempotencyKey?: string) =>
   call<PredictResponse | PredictAccepted>(`model-versions/${id}/predict-file`, {
     method: "POST",
@@ -324,7 +324,7 @@ export const getInferenceResult = (id: number) => call<InferenceResultBody>(`inf
 export const inferenceResultFileUrl = (id: number) => `${BASE}/inference-results/${id}/file`
 
 // 결과 파일(JSON 배열)을 흘려 받는다. 몸통을 모으지 않고 스트림 그대로 준다. 실패는 call 과 같은 옮김.
-export async function openInferenceResultFile(id: number): Promise<DeResult<ReadableStream<Uint8Array>>> {
+export async function openInferenceResultFile(id: number): Promise<DeployEngineResult<ReadableStream<Uint8Array>>> {
   let res: Response
   try {
     res = await fetch(inferenceResultFileUrl(id), { cache: "no-store" })
@@ -354,7 +354,7 @@ export function listInferenceResults(id: number, opts: { limit?: number; before?
   return call<ResultList>(`model-versions/${id}/inference-results${qs ? `?${qs}` : ""}`)
 }
 
-// 작업 목록(관리자). 서버의 /api/admin/jobs 를 부른다. DE 가 아직 경로를 주지 않으면 isNotServed 로 가른다.
+// 작업 목록(관리자). 서버의 /api/admin/jobs 를 부른다. DeployEngine 이 아직 경로를 주지 않으면 isNotServed 로 가른다.
 export type JobListItem = {
   job_id: number
   kind: string
@@ -475,7 +475,7 @@ export const trainRunArtifactUrl = (id: number, kind: TrainArtifactKind) => `${B
 
 // 받기 전에 머리글만 본다. 정리됨 · 저장소 안 닿음이면 오류 몸통이 파일로 받아지지 않게 먼저 알린다.
 // HEAD 길이 엔진 계약에 없어 GET 후 cancel — 끝 시험에서 읽은 바이트를 잼(첫 GET 은 몸통을 끝까지 안 읽고 끊는다).
-export async function probeTrainRunArtifact(id: number, kind: TrainArtifactKind): Promise<DeResult<null>> {
+export async function probeTrainRunArtifact(id: number, kind: TrainArtifactKind): Promise<DeployEngineResult<null>> {
   let res: Response
   try {
     res = await fetch(trainRunArtifactUrl(id, kind), { cache: "no-store" })

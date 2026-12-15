@@ -113,8 +113,8 @@ def _verdict_conflicts(res: Any) -> dict:
     """엔진 판 상태에서 real 판정의 어긋남 사전. 엔진이 없거나 판정이 real 이 아니거나 어긋남이 없으면 거절."""
     if not res.ok:
         if res.status is None:
-            raise RegistrationError(503, "registration.de_unreachable", "엔진에 닿지 못했다", retryable=True)
-        raise RegistrationError(502, "registration.de_rejected", "엔진이 판정을 주지 않았다")
+            raise RegistrationError(503, "registration.deploy_engine_unreachable", "엔진에 연결하지 못했습니다", retryable=True)
+        raise RegistrationError(502, "registration.deploy_engine_rejected", "엔진이 판정을 주지 않았다")
     body = res.body or {}
     prepare = body.get("prepare") if isinstance(body.get("prepare"), dict) else {}
     readiness = body.get("readiness") if isinstance(body.get("readiness"), dict) else {}

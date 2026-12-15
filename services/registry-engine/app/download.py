@@ -103,7 +103,7 @@ def stream_object(deps: Deps, obj: dict, *, nosniff: bool = False) -> Download:
         opened = store.open_stream(obj["object_key"]) if store is not None else None
     except StoreUnavailable as e:
         log.warning("내려받기 저장소 오류: %s", e)
-        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True) from None
+        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 연결하지 못했습니다", retryable=True) from None
     if opened is None:
         raise RegistrationError(404, "registration.file_missing", "저장소에 파일이 없다")
     size, chunks = opened

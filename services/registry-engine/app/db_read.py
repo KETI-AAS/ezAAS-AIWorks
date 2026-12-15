@@ -106,7 +106,7 @@ def _run(db_url: str, sql: str, params: tuple, shape: Callable[[tuple], Any]) ->
             return [shape(r) for r in conn.execute(sql, params).fetchall()]
     except psycopg.OperationalError as exc:
         log.error("읽기 DB 연결 실패: %s", type(exc).__name__)
-        raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True) from None
+        raise RegistrationError(503, "registration.db_unavailable", "DB 에 연결하지 못했습니다", retryable=True) from None
     except psycopg.Error as exc:
         log.error("읽기 DB 오류: %s", type(exc).__name__)
         raise RegistrationError(500, "registration.db_error", "DB 읽기에 실패했다") from None

@@ -35,7 +35,7 @@ class UnconfiguredHub:
 
 
 def _unreachable() -> RegistrationError:
-    return RegistrationError(503, "registration.hub_unavailable", "Hub 에 닿지 못했다", retryable=True)
+    return RegistrationError(503, "registration.hub_unavailable", "Hub 에 연결하지 못했습니다", retryable=True)
 
 
 def _too_large() -> RegistrationError:
@@ -74,7 +74,7 @@ class HttpHub:
         try:
             r = client.post(f"{self._base}/login", json={"id": self._id, "pw": self._pw})
         except httpx.HTTPError as e:
-            log.warning("Hub 로그인에 닿지 못했다: %s", type(e).__name__)
+            log.warning("Hub 로그인에 연결하지 못했다: %s", type(e).__name__)
             raise _unreachable() from None
         data = None
         if r.status_code == 200:

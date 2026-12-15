@@ -1,11 +1,11 @@
 """de 시험이 쓰는 합성 AASX · 모델 묶음 만들기. 시험이 아니라 도구다(리포에는 코드만 둔다).
 
-모델 묶음 만들기는 DE 쪽 PoC 예행 스크립트(poc_rehearsal.py: ENTRY · GEN_PY · bundle_zip · outputs_nameplate ·
+모델 묶음 만들기는 DeployEngine 쪽 PoC 예행 스크립트(poc_rehearsal.py: ENTRY · GEN_PY · bundle_zip · outputs_nameplate ·
 upload 의 details)에서 옮겼다. 달라진 것: 답이 숫자 하나가 아니라 {"machine_failure": 0|1} 한 칸 사전이다 -
 엔진 출력 맞대기(prep/output_match.py)가 데이터셋 타깃 이름을 답의 열쇠와 글자 그대로 맞대고
 분류 답 값을 클래스 목록과 맞대므로, 명판 출력 이름 · 타깃 이름 · 답의 열쇠가 한 이름이어야 ready 가 된다.
 
-실행:  uv run python -m tests.integration.de_fixture --out <폴더> [--data <ai4i 폴더>]
+실행:  uv run python -m tests.integration.deploy_engine_fixture --out <폴더> [--data <ai4i 폴더>]
 쓰는 것: bundle.zip · facts.json · aas.aasx(새 판 하나). 학습은 엔진 이미지(WSL 안 docker) 안에서 한다.
 """
 import argparse

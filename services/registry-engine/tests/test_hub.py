@@ -165,7 +165,7 @@ def test_DB_오류는_다른_길과_같은_503_이다():
     main._state.clear()
 
     def boom(**_kw):
-        raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True)
+        raise RegistrationError(503, "registration.db_unavailable", "DB 에 연결하지 못했습니다", retryable=True)
 
     main._state["deps"] = Deps(None, None, None, None, "postgresql://x", "bkt", None, list_hub_instances=boom)
     try:

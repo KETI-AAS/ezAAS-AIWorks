@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useBackgroundJobs } from "@/components/deploy-engine/jobs/background-job-provider"
 import { Button } from "@/components/ui/button"
 import { StatusTag } from "@/components/works/primitives"
-import { getModelVersion, type ModelVersionStatus } from "@/lib/de/client"
+import { getModelVersion, type ModelVersionStatus } from "@/lib/deploy-engine/client"
 import { retryPrepare } from "@/lib/register/client"
 import { canReprepare, prepareFailureText, REPREPARE_LABEL, reprepareActivity } from "@/lib/register/reprepare"
 

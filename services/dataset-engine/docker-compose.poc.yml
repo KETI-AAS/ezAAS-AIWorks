@@ -1,4 +1,4 @@
-# Dataset Orchestration PoC — RustFS(S3 호환 객체 저장소) + 서비스만 단독 실행
+# DatasetEngine PoC — RustFS(S3 호환 객체 저장소) + 서비스만 단독 실행
 #   docker compose -f docker-compose.poc.yml up --build
 #   RustFS 콘솔: http://localhost:9001 (ezaasadmin / ezaas-poc-secret), API 문서: http://localhost:8002/docs
 # ※ MinIO 는 공개 Docker 이미지 배포를 중단해 RustFS 로 대체. 서비스는 S3 표준만 사용하므로 MinIO/RustFS 모두 동작.

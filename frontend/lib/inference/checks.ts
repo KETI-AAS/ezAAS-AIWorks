@@ -1,7 +1,7 @@
 // 사용자가 적은 줄을 입력 계약에 맞춰 검사하고 모델에 보낼 값으로 바꾼다. React 없음.
 import type { InputField } from "./contract"
 
-export const ONLINE_TABLE_HINT_BYTES = 1_000_000 // 안내용 시작값. 실제 판단은 DE 설정이 한다.
+export const ONLINE_TABLE_HINT_BYTES = 1_000_000 // 안내용 시작값. 실제 판단은 DeployEngine 설정이 한다.
 
 export type CellIssue = {
   row: number
@@ -128,7 +128,7 @@ export function sizeRoute(bytes: number): "online" | "job" {
   return bytes > ONLINE_TABLE_HINT_BYTES ? "job" : "online"
 }
 
-// DE 가 입력 계약에 실어 주는 크기 상한. 없으면 null 이고, 없는 상한을 지어내지 않는다.
+// DeployEngine 이 입력 계약에 실어 주는 크기 상한. 없으면 null 이고, 없는 상한을 지어내지 않는다.
 export type InputLimits = {
   onlineTable: number | null
   jobInput: number | null
@@ -140,13 +140,13 @@ export const NO_LIMITS: InputLimits = { onlineTable: null, jobInput: null, onlin
 export type SizeVerdict = { route: "online" | "job" } | { route: "blocked"; limit: number }
 
 // 줄 입력의 크기 판정. 큰 추론 상한(jobInput)을 알고 그것을 넘으면 보내기 전에 막는다.
-// 상한을 모르면 막지 않는다. 온라인 문턱은 DE 값이 없으면 안내용 시작값을 쓴다.
+// 상한을 모르면 막지 않는다. 온라인 문턱은 DeployEngine 값이 없으면 안내용 시작값을 쓴다.
 export function sizeVerdict(bytes: number, limits: InputLimits): SizeVerdict {
   if (limits.jobInput !== null && bytes > limits.jobInput) return { route: "blocked", limit: limits.jobInput }
   return { route: bytes <= (limits.onlineTable ?? ONLINE_TABLE_HINT_BYTES) ? "online" : "job" }
 }
 
-// 파일 크기 판정. 상한은 DE 가 줄 때만 안다.
+// 파일 크기 판정. 상한은 DeployEngine 이 줄 때만 안다.
 export function fileVerdict(bytes: number, limits: InputLimits): SizeVerdict | null {
   if (limits.jobFile !== null && bytes > limits.jobFile) return { route: "blocked", limit: limits.jobFile }
   if (limits.onlineFile !== null) return { route: bytes <= limits.onlineFile ? "online" : "job" }

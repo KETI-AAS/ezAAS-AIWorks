@@ -1,6 +1,6 @@
 // 엔진 서빙 명세(입력 명세 + 모델 판 상태)를 화면의 입력 · 출력 계약으로 바꾼다. 순수 함수, 이름은 한 글자도 바꾸지 않는다.
-import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
-import { conflictRows } from "@/lib/de/conflict-text"
+import type { InputContractView, ModelVersionStatus } from "@/lib/deploy-engine/client"
+import { conflictRows } from "@/lib/deploy-engine/conflict-text"
 import { prepFailureWord } from "@/lib/register/code-words"
 import { reviewNotice } from "@/lib/review/review-text"
 import { displayKindOf } from "../answer-shape"
@@ -98,7 +98,7 @@ function shapeOf(spec: InputContractView, outputCount: number): "scalar" | "reco
   return null
 }
 
-export function readContractFromDe(
+export function readContractFromDeployEngine(
   spec: InputContractView,
   version: ModelVersionStatus | null,
   versionId: number,

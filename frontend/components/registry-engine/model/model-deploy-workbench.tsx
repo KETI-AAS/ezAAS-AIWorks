@@ -325,12 +325,12 @@ export function ModelDeployWorkbench({
                 onClick={() => {
                   setInstanceStatus("expired")
                   setRemainingSeconds(0)
-                  toast.info("추론 인스턴스가 종료되었습니다")
+                  toast.info("추론 서버가 종료되었습니다")
                 }}
                 disabled={isExpired}
               >
                 <Power />
-                인스턴스 종료
+                추론 서버 종료
               </Button>
             </div>
           </div>
@@ -352,8 +352,8 @@ export function ModelDeployWorkbench({
                     {instanceStatus === "provisioning"
                       ? "추론 환경을 준비하고 있습니다"
                       : isExpired
-                        ? "인스턴스가 종료되었습니다"
-                        : "인스턴스가 실행 중입니다"}
+                        ? "추론 서버가 종료되었습니다"
+                        : "추론 서버가 실행 중입니다"}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {model.framework} · {model.architecture} · Shared GPU

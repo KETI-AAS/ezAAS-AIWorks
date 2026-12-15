@@ -121,7 +121,7 @@ async def post_inference_inputs(request: Request):
             await run_in_threadpool(put_if_missing)
         except (ClientError, BotoCoreError, OSError) as e:
             log.warning("저장소 오류: %s", type(e).__name__)
-            return err(503, "input.store_unavailable", "객체 저장소에 닿지 못했다", True)
+            return err(503, "input.store_unavailable", "객체 저장소에 연결하지 못했습니다", True)
         try:
             sid, reused = await run_in_threadpool(
                 db.upsert_input_object,
@@ -130,7 +130,7 @@ async def post_inference_inputs(request: Request):
             )
         except psycopg.OperationalError as e:
             log.warning("DB 연결 오류: %s", type(e).__name__)
-            return err(503, "input.db_unavailable", "데이터베이스에 닿지 못했다", True)
+            return err(503, "input.db_unavailable", "데이터베이스에 연결하지 못했습니다", True)
         except psycopg.Error as e:
             # 칸 · 제약 오류는 다시 보내도 같다. 재시도하라고 하지 않는다.
             log.error("DB 오류: %s", type(e).__name__)

@@ -1,4 +1,4 @@
-# Dataset Orchestration
+# DatasetEngine
 
 레거시 제조데이터를 받아 **의미 매핑 → 공통·특화 전처리 → AI-Ready 데이터셋 생성**까지 수행하는 서비스입니다.
 

@@ -10,7 +10,7 @@ import { useTrainContract } from "@/hooks/use-train-contract"
 import { useTrainLists } from "@/hooks/use-train-lists"
 import { useTrainSubmit, type SubmitMessage } from "@/hooks/use-train-submit"
 import type { AIReadyDataset } from "@/lib/api/dataset-engine"
-import type { ReadyDatasetItem, TrainAlgorithmList } from "@/lib/de/client"
+import type { ReadyDatasetItem, TrainAlgorithmList } from "@/lib/deploy-engine/client"
 import { EMPTY_FORM, formFromContract } from "@/lib/training/form-defaults"
 import type { TrainForm } from "@/lib/training/request-body"
 import { lockedFromContract } from "@/lib/training/train-contract"
@@ -155,7 +155,7 @@ export function LiveTrainResultStep({ jobId, onBack, onRestart }: { jobId: numbe
           <div>
             <h2 className="text-lg font-semibold">결과 확인</h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              AI 엔진의 학습 잡 상태를 읽습니다. 끝나면 결과 지표와 모델 파일을 보고, 새 모델로 등록할 수 있습니다.
+              AI 엔진의 학습 작업 상태를 읽습니다. 끝나면 결과 지표와 모델 파일을 보고, 새 모델로 등록할 수 있습니다.
             </p>
           </div>
         </div>

@@ -6,7 +6,7 @@ import logging
 import psycopg
 import pytest
 
-from app import db, db_catalog, db_contract, db_hub, db_read, de, main
+from app import db, db_catalog, db_contract, db_hub, db_read, deploy_engine, main
 from app.errors import RegistrationError
 from app.settings import Settings, load_settings
 
@@ -15,7 +15,7 @@ MIRROR = "postgresql://fake-ro:FAKE-MIRROR-SECRET-7@mirror-host:55452/fake-db"
 SECRET = "FAKE-MIRROR-SECRET-7"
 
 _OTHER_READS = {
-    de: ("prepare", "model_version_status", "train_contract", "fetch_artifact", "link_produced_version"),
+    deploy_engine: ("prepare", "model_version_status", "train_contract", "fetch_artifact", "link_produced_version"),
     db: ("actor_exists",),
     db_read: ("list_registrations", "get_registration", "bundle_ref", "find_by_aas"),
     db_contract: ("write_train_contract", "clear_train_contract"),
@@ -79,7 +79,7 @@ def test_거울에_못_닿으면_사본_db_url_로_돌아가지_않고_그대로
 
     def boom(dsn, **kw):
         seen.append(dsn)
-        raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True)
+        raise RegistrationError(503, "registration.db_unavailable", "DB 에 연결하지 못했습니다", retryable=True)
 
     deps, _ = _wire(monkeypatch, MIRROR)
     monkeypatch.setattr(db_hub, "list_instances", boom)

@@ -20,7 +20,7 @@ import {
   jobMessage,
   stampOf,
 } from "@/lib/background-jobs"
-import type { JobListItem } from "@/lib/de/client"
+import type { JobListItem } from "@/lib/deploy-engine/client"
 import { LeaveGuard } from "@/components/deploy-engine/jobs/leave-guard"
 import { useEngineJobs } from "@/components/deploy-engine/jobs/use-engine-jobs"
 import { useInferenceTracker, type TrackedInference } from "@/components/deploy-engine/jobs/use-inference-tracker"

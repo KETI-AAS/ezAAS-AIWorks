@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from app.de import ArtifactResult, EngineFailure, LinkResult
+from app.deploy_engine import ArtifactResult, EngineFailure, LinkResult
 from app.errors import RegistrationError
 from app.register import Deps
 from app.settings import Settings
@@ -200,13 +200,13 @@ def _fail(status, code, reason=None):
         ("fetch", _fail(404, "job.not_found"), 404, "registration.train_not_found", False, None),
         ("fetch", _fail(409, "training.not_registrable", "bundle_missing"), 409, "registration.train_not_registrable",
          False, "bundle_missing"),
-        ("fetch", _fail(503, "engine.storage_unavailable"), 503, "registration.de_unreachable", True, None),
-        ("fetch", _fail(None, None), 503, "registration.de_unreachable", True, None),
-        ("fetch", _fail(500, "engine.internal_error"), 502, "registration.de_rejected", False, None),
+        ("fetch", _fail(503, "engine.storage_unavailable"), 503, "registration.deploy_engine_unreachable", True, None),
+        ("fetch", _fail(None, None), 503, "registration.deploy_engine_unreachable", True, None),
+        ("fetch", _fail(500, "engine.internal_error"), 502, "registration.deploy_engine_rejected", False, None),
         ("link", _fail(409, "training.not_registrable", "already_linked"), 409, "registration.train_not_registrable",
          False, "already_linked"),
         ("link", _fail(404, "job.not_found"), 404, "registration.train_not_found", False, None),
-        ("link", _fail(None, None), 503, "registration.de_unreachable", True, None),
+        ("link", _fail(None, None), 503, "registration.deploy_engine_unreachable", True, None),
     ],
 )
 def test_엔진_오류는_낱말_상태_재시도_가능으로_옮기고_잇기가_거절되면_준비를_부르지_않는다(

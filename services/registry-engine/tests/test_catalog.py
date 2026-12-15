@@ -232,7 +232,7 @@ def test_데이터셋과_짝_상세도_번호를_보고_없으면_404이다(clie
 
 def test_DB_가_닿지_않으면_재시도_표시_있는_503이다(client):
     def boom(_n, _q):
-        raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True)
+        raise RegistrationError(503, "registration.db_unavailable", "DB 에 연결하지 못했습니다", retryable=True)
 
     _use(catalog_models=boom)
     r = client.get("/catalog/models", headers=H)

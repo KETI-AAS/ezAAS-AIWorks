@@ -1,4 +1,4 @@
-# DE 부르기(띄우기 준비 · 판 상태 · 학습 계약 읽기 · 학습 산출 받기 · 학습 = 판 잇기).
+# DeployEngine 부르기(띄우기 준비 · 판 상태 · 학습 계약 읽기 · 학습 산출 받기 · 학습 = 판 잇기).
 # 엔진 부르기의 httpx 는 이 파일에서만 import 한다(Hub 는 hub.py). HTTP · 네트워크 오류는 던지지 않고 결과로 바꾼다.
 import hashlib
 import logging
@@ -24,21 +24,21 @@ def _headers(actor_id: int | None = None) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class PrepareResult:
-    ok: bool  # DE 가 202 로 받았다
-    status: int | None  # DE 가 답한 상태. 닿지 못했으면 None
-    body: dict | None  # DE 의 JSON 본문(객체일 때만)
-    error_code: str | None  # None | registration.de_unreachable | registration.de_rejected
+    ok: bool  # DeployEngine 이 202 로 받았다
+    status: int | None  # DeployEngine 이 답한 상태. 연결하지 못했으면 None
+    body: dict | None  # DeployEngine 의 JSON 본문(객체일 때만)
+    error_code: str | None  # None | registration.deploy_engine_unreachable | registration.deploy_engine_rejected
 
 
 def prepare(base_url: str, version_id: int, actor_id: int) -> PrepareResult:
-    """DE 에 모델 판의 띄우기 준비를 요청한다. 실패해도 던지지 않는다."""
+    """DeployEngine 에 모델 판의 띄우기 준비를 요청한다. 실패해도 던지지 않는다."""
     url = f"{base_url.rstrip('/')}/model-versions/{version_id}/prepare"
     try:
         with httpx.Client(timeout=10) as client:
             r = client.post(url, headers=_headers(actor_id))
     except httpx.HTTPError as e:  # 연결 · 시간 초과 · 전송 오류
-        log.warning("DeployEngine 에 닿지 못했다: %s", type(e).__name__)
-        return PrepareResult(False, None, None, "registration.de_unreachable")
+        log.warning("DeployEngine 에 연결하지 못했다: %s", type(e).__name__)
+        return PrepareResult(False, None, None, "registration.deploy_engine_unreachable")
     try:
         parsed = r.json()
     except ValueError:
@@ -47,12 +47,12 @@ def prepare(base_url: str, version_id: int, actor_id: int) -> PrepareResult:
     if r.status_code == 202 and body is not None:
         return PrepareResult(True, 202, body, None)
     log.warning("DeployEngine 이 준비를 받지 않았다: status=%s", r.status_code)
-    return PrepareResult(False, r.status_code, body, "registration.de_rejected")
+    return PrepareResult(False, r.status_code, body, "registration.deploy_engine_rejected")
 
 
 @dataclass(frozen=True)
 class EngineFailure:
-    status: int | None  # 엔진이 답한 상태. 닿지 못했으면(연결 · 시간 초과 · 전송 오류) None
+    status: int | None  # 엔진이 답한 상태. 연결하지 못했으면(연결 · 시간 초과 · 전송 오류) None
     code: str | None  # 엔진 오류 몸통의 error.code
     reason: str | None  # training.not_registrable 의 까닭 낱말(message 끝 괄호 reason=<낱말>)
 
@@ -92,7 +92,7 @@ def _failure(r: httpx.Response) -> EngineFailure:
 
 
 def _unreachable(e: Exception) -> EngineFailure:
-    log.warning("엔진에 닿지 못했다: %s", type(e).__name__)
+    log.warning("엔진에 연결하지 못했다: %s", type(e).__name__)
     return EngineFailure(None, None, None)
 
 
@@ -158,7 +158,7 @@ def link_produced_version(base_url: str, job_id: int, version_id: int, actor_id:
 @dataclass(frozen=True)
 class EngineRead:
     ok: bool  # 엔진이 200 으로 답했다
-    status: int | None  # 엔진이 답한 상태. 닿지 못했으면 None
+    status: int | None  # 엔진이 답한 상태. 연결하지 못했으면 None
     body: dict | None  # JSON 본문(객체일 때만)
     error_code: str | None  # None | train_contract.engine_unreachable | train_contract.engine_rejected
 
@@ -169,7 +169,7 @@ def _get(base_url: str, path: str, timeout: float) -> EngineRead:
         with httpx.Client(timeout=timeout) as client:
             r = client.get(url, headers=_headers())
     except httpx.HTTPError as e:
-        log.warning("엔진에 닿지 못했다: %s", type(e).__name__)
+        log.warning("엔진에 연결하지 못했다: %s", type(e).__name__)
         return EngineRead(False, None, None, "train_contract.engine_unreachable")
     try:
         parsed = r.json()

@@ -1,4 +1,4 @@
-# 이 시험은 진짜 S3 · PG · DE · Hub 를 보지 못한다. 설정 · 응답 모양 · Hub 미설정 실패만 본다.
+# 이 시험은 진짜 S3 · PG · DeployEngine · Hub 를 보지 못한다. 설정 · 응답 모양 · Hub 미설정 실패만 본다.
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient

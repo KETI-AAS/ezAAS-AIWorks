@@ -19,7 +19,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import catalog_view, db, db_admin_delete, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, db_storage, db_training_dataset, de, hub_view, storage_browse
+from . import catalog_view, db, db_admin_delete, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, db_storage, db_training_dataset, deploy_engine, hub_view, storage_browse
 from .dataset_card import apply_dataset_card
 from .dataset_file import DEFAULT_CONTENT_TYPE, inspect_dataset, upload_dataset
 from .download import open_download
@@ -64,7 +64,7 @@ def get_deps() -> Deps:
             dataset_store=ObjectStore(s, bucket=s.dataset_bucket),
             hub=make_hub(s),
             register_rows=db.register_rows,
-            prepare=lambda version_id, actor: de.prepare(s.de_url, version_id, actor),
+            prepare=lambda version_id, actor: deploy_engine.prepare(s.deploy_engine_url, version_id, actor),
             db_url=s.db_url,
             bucket=s.bucket,
             actor_exists=lambda actor: db.actor_exists(s.db_url, actor),
@@ -73,16 +73,16 @@ def get_deps() -> Deps:
             list_registrations=lambda limit: db_read.list_registrations(s.db_url, limit),
             get_registration=lambda version_id: db_read.get_registration(s.db_url, version_id),
             registered_version_of=lambda version_id: db_read.registered_version_of(s.db_url, version_id),
-            model_status=lambda version_id: de.model_version_status(s.de_url, version_id, _ENGINE_READ_TIMEOUT),
-            read_train_contract=lambda version_id: de.train_contract(s.de_url, version_id, _ENGINE_READ_TIMEOUT),
+            model_status=lambda version_id: deploy_engine.model_version_status(s.deploy_engine_url, version_id, _ENGINE_READ_TIMEOUT),
+            read_train_contract=lambda version_id: deploy_engine.train_contract(s.deploy_engine_url, version_id, _ENGINE_READ_TIMEOUT),
             write_train_contract=lambda version_id, form: db_contract.write_train_contract(s.db_url, version_id, form),
             write_train_contract_audited=lambda version_id, form, actor: db_contract.write_train_contract(
                 s.db_url, version_id, form, audit_actor=actor),
             clear_train_contract=lambda version_id: db_contract.clear_train_contract(s.db_url, version_id),
             bundle_ref=lambda version_id: db_read.bundle_ref(s.db_url, version_id),
-            fetch_artifact=lambda job_id, kind, actor, dest: de.fetch_artifact(
-                s.de_url, job_id, kind, actor, dest, s.max_bytes, s.de_artifact_timeout_seconds),
-            link_produced=lambda job_id, version_id, actor: de.link_produced_version(s.de_url, job_id, version_id, actor),
+            fetch_artifact=lambda job_id, kind, actor, dest: deploy_engine.fetch_artifact(
+                s.deploy_engine_url, job_id, kind, actor, dest, s.max_bytes, s.deploy_engine_artifact_timeout_seconds),
+            link_produced=lambda job_id, version_id, actor: deploy_engine.link_produced_version(s.deploy_engine_url, job_id, version_id, actor),
             inherit_training_dataset=lambda job_id, version_id: db_training_dataset.inherit_from_train_run(
                 s.db_url, job_id, version_id),
             find_registration_by_aas=lambda shell_id, label, content_hash=None: db_read.find_by_aas(
@@ -245,7 +245,7 @@ async def _stream_to_file(
 
 
 
-# 화면에서는 지웠다. 사람 스택 시드(deployengine 0021 poc_seed.py · extra_pin_run.py)와 DE 통합 시험(test_de_prepare · test_de_train_contract)이 쓰므로 남긴다.
+# 화면에서는 지웠다. 사람 스택 시드(deployengine 0021 poc_seed.py · extra_pin_run.py)와 DeployEngine 통합 시험(test_deploy_engine_prepare · test_deploy_engine_train_contract)이 쓰므로 남긴다.
 @app.post("/aasx-uploads")
 async def post_aasx_uploads(request: Request):
     """본문 = AASX 그대로. 등록과 같은 검사를 통과하면 저장소에만 올린다(행 없음)."""
@@ -365,8 +365,8 @@ async def post_prepare(version_id: str, request: Request):
         await run_in_threadpool(_clear_contract, deps, int(version_id))
         return JSONResponse(res.body, status_code=202)
     if res.status is None:
-        raise RegistrationError(503, "registration.de_unreachable", "DeployEngine 에 닿지 못했다", retryable=True)
-    fallback = {"error": {"code": "registration.de_rejected", "message": "DeployEngine 이 받지 않았다", "retryable": False}}
+        raise RegistrationError(503, "registration.deploy_engine_unreachable", "DeployEngine 에 연결하지 못했습니다", retryable=True)
+    fallback = {"error": {"code": "registration.deploy_engine_rejected", "message": "DeployEngine 이 받지 않았다", "retryable": False}}
     return JSONResponse(res.body or fallback, status_code=res.status)
 
 
@@ -494,7 +494,7 @@ async def get_reference_input(version_id: str, request: Request):
             )
     except StoreUnavailable as e:
         log.error("기준 입력 읽기 중 저장소 오류: %s", str(e))
-        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True) from None
+        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 연결하지 못했습니다", retryable=True) from None
     body: dict = {"ai_model_version_id": vid, "state": out.state, "file": INPUT_FILE}
     if read_from != vid:
         body["read_from_version_id"] = read_from  # 뒤 판 묶음에 기준 입력이 없어 첫 판의 것을 줬다

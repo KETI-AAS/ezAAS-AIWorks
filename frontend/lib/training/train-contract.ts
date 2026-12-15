@@ -1,6 +1,6 @@
 // 엔진 학습 계약(TrainContractView) → 화면 줄 · 잠글 값. 순수 모듈.
 // 엔진이 비운 값은 null 로 둔다 — 화면이 지어내지 않는다(부품이 「엔진이 적지 않음」을 보인다).
-import type { TrainContractView, TrainParam } from "@/lib/de/client"
+import type { TrainContractView, TrainParam } from "@/lib/deploy-engine/client"
 
 import { reasonText } from "./contract-reasons"
 

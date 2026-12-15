@@ -2,7 +2,7 @@
 
 import { ChoiceSelect } from "@/components/choice-select"
 import { Input } from "@/components/ui/input"
-import type { ReadyDatasetItem } from "@/lib/de/client"
+import type { ReadyDatasetItem } from "@/lib/deploy-engine/client"
 import { datasetLabel } from "@/lib/training/choices"
 
 import { Field } from "./train-fields"

@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import db_contract, db_read, main
-from app.de import EngineRead
+from app.deploy_engine import EngineRead
 from app.register import Deps
 from tests.integration.test_db import _register
 from tests.integration.test_train_contract_db import KEY, _ds, _meta

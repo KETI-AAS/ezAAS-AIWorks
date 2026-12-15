@@ -1,5 +1,5 @@
 // 추론 한 번의 흐름을 정하는 상태 기계. React 없음.
-// 화면에 나오는 숫자는 DE 가 준 값만 담는다. 퍼센트도 DE 의 processed · total 에서 나눈 것뿐이다.
+// 화면에 나오는 숫자는 DeployEngine 이 준 값만 담는다. 퍼센트도 DeployEngine 의 processed · total 에서 나눈 것뿐이다.
 
 // uploading: 파일을 먼저 올리는 중(파일 입력만). 올리기가 끝나면 sending 으로 넘어간다.
 export type Phase = "idle" | "uploading" | "sending" | "waiting" | "job" | "done" | "canceled" | "error"
@@ -11,7 +11,7 @@ export type JobInfo = {
   processed: number | null
   total: number | null
   error: Notice | null
-  // 기다리는 중일 때 DE 가 주는 대략의 순번. 없으면 보이지 않는다.
+  // 기다리는 중일 때 DeployEngine 이 주는 대략의 순번. 없으면 보이지 않는다.
   queuePosition?: number | null
   // 시도 번호 · 이번 시도가 0 부터 다시 세는지 · 일꾼 소식이 끊긴 초(엔진 시계). 옛 엔진은 없다.
   attempt?: number | null
@@ -19,7 +19,7 @@ export type JobInfo = {
   silentSeconds?: number | null
 }
 export type Step = { at: string; from: string | null; to: string; reason: string | null }
-// rows: 줄 목록을 받았다 · file: 파일로 저장돼 본문이 없다 · missing: DE 가 아직 본문 경로를 주지 않는다
+// rows: 줄 목록을 받았다 · file: 파일로 저장돼 본문이 없다 · missing: DeployEngine 이 아직 본문 경로를 주지 않는다
 export type ResultKind = "rows" | "file" | "missing"
 
 import { weakestProvenance, type Provenance } from "@/lib/inference/provenance"
@@ -43,7 +43,7 @@ export type RunState = {
   doneError: string | null
   // 새로 고침이나 알림 종으로 다시 붙은 실행. 처음부터 잰 시간이 없다.
   reattached: boolean
-  // 결과를 읽을 때 DE 가 준 실행 시간(ms).
+  // 결과를 읽을 때 DeployEngine 이 준 실행 시간(ms).
   executionMs: number | null
   resultId: number | null
   resultKind: ResultKind | null
@@ -115,7 +115,7 @@ export function statusWord(status: string): string {
   return STATUS_WORD[status] ?? (status === "unknown" ? "상태를 읽는 중" : status)
 }
 
-// 취소 버튼은 대기와 실행 중에만. 띄우는 중은 DE 가 409 로 막는다.
+// 취소 버튼은 대기와 실행 중에만. 띄우는 중은 DeployEngine 이 409 로 막는다.
 export const canCancel = (status: string) => status === "queued" || status === "running"
 
 // total 을 알고 0 보다 클 때만 값이 있다. 아니면 상태 말만 보인다.
@@ -131,7 +131,7 @@ export function queueWord(job: Pick<JobInfo, "status" | "queuePosition">): strin
   return job.status === "queued" && typeof n === "number" && Number.isFinite(n) && n > 0 ? `대기 약 ${Math.round(n)}번째` : null
 }
 
-// 걸린 시간으로 보일 값. 이 화면에서 처음부터 잰 것만 쓰고, 다시 붙은 실행은 DE 가 준 실행 시간을 쓴다.
+// 걸린 시간으로 보일 값. 이 화면에서 처음부터 잰 것만 쓰고, 다시 붙은 실행은 DeployEngine 이 준 실행 시간을 쓴다.
 export function shownDuration(s: Pick<RunState, "reattached" | "startedAt" | "endedAt" | "executionMs">): { ms: number; fromDe: boolean } | null {
   if (s.reattached) return s.executionMs === null ? null : { ms: s.executionMs, fromDe: true }
   return s.startedAt !== null && s.endedAt !== null ? { ms: s.endedAt - s.startedAt, fromDe: false } : null

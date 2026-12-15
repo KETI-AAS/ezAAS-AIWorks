@@ -2,7 +2,7 @@
 import { deployEngineBindingsJson } from "@/lib/config"
 import { log } from "@/lib/log"
 if (typeof window !== "undefined") {
-  throw new Error("lib/de/bindings.ts 는 서버에서만 불러올 수 있다")
+  throw new Error("lib/deploy-engine/bindings.ts 는 서버에서만 불러올 수 있다")
 }
 
 const logError = (msg: string) => log.error({ logger: "screen.de.bindings", msg })

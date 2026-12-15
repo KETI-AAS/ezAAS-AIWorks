@@ -1,5 +1,5 @@
 import { clockOf, logLines, TRAIN_LOG_NOTE } from "@/lib/training/log-lines"
-import type { TrainRunReport } from "@/lib/de/client"
+import type { TrainRunReport } from "@/lib/deploy-engine/client"
 
 // 학습 로그 칸. 엔진 보고의 상태 바뀜 줄을 시각 순으로 보인다. 학습 출력(stdout)이 아니라는 말이 항상 함께 붙는다.
 export function TrainLog({ report }: { report: TrainRunReport }) {

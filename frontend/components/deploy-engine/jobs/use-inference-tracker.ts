@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react"
 
-import { getInferenceJob, type DeResult, type JobBody } from "@/lib/de/client"
+import { getInferenceJob, type DeployEngineResult, type JobBody } from "@/lib/deploy-engine/client"
 import type { JobStatus, JobType } from "@/lib/background-jobs"
 import { successSuffix } from "@/lib/inference/provenance"
 import { isTerminalStatus } from "@/lib/inference/run-machine"
@@ -42,7 +42,7 @@ const toStatus = (s: string): JobStatus => (s === "succeeded" ? "completed" : s 
 
 // 상태 읽기 결과 → 알림 종에 올릴 상태. 아직 끝나지 않았거나 읽지 못했으면 null(다음 때 다시 읽는다).
 // 작업이 없다는 답(404)은 실패로 끝낸다.
-export function outcomeOf(r: DeResult<JobBody>): JobStatus | null {
+export function outcomeOf(r: DeployEngineResult<JobBody>): JobStatus | null {
   if (r.kind === "ok") return isTerminalStatus(r.data.status) ? toStatus(r.data.status) : null
   if (r.kind === "error" && r.status === 404) return "failed"
   return null
@@ -55,7 +55,7 @@ export function hrefOf(t: Pick<TrackedInference, "modelId" | "jobId" | "doneResu
 
 // 성공으로 끝났는데 출처가 real 이 아니면 제목에 그 말을 붙여 그냥 성공처럼 읽히지 않게 한다.
 // 읽지 못해 값이 없으면 모르는 것으로 본다.
-export function provenanceTitleOf(r: DeResult<JobBody>): string | null {
+export function provenanceTitleOf(r: DeployEngineResult<JobBody>): string | null {
   return r.kind === "ok" && r.data.status === "succeeded" ? successSuffix(r.data.provenance) : null
 }
 

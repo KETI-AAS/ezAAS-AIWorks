@@ -1,1 +1,1 @@
-"""Application services for capability discovery."""
+"""RegistryEngine 응용 서비스."""

@@ -12,7 +12,7 @@ export function RealRowNote({ children }: { children: React.ReactNode }) {
   )
 }
 
-// 등록 서비스에 닿지 못했거나 응답 꼴이 틀릴 때 — 없는 번호(404)와 다르게 말한다.
+// 등록 서비스에 연결하지 못했거나 응답 꼴이 틀릴 때 — 없는 번호(404)와 다르게 말한다.
 export function CatalogDetailNotice({ what, listHref, code }: { what: string; listHref: string; code?: string }) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-8" data-testid="catalog-detail-notice" data-code={code}>

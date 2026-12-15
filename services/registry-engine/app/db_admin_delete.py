@@ -532,7 +532,7 @@ def _run(db_url: str, work):
         raise RegistrationError(409, "registration.delete_plan_changed", "지우는 사이 내용이 바뀌었다. 다시 확인한다") from None
     except psycopg.OperationalError as exc:
         log.error("삭제 DB 연결 실패: %s", type(exc).__name__)
-        raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True) from None
+        raise RegistrationError(503, "registration.db_unavailable", "DB 에 연결하지 못했습니다", retryable=True) from None
     except psycopg.Error as exc:
         log.error("삭제 DB 오류: %s", type(exc).__name__)
         raise RegistrationError(500, "registration.db_error", "DB 작업에 실패했다") from None

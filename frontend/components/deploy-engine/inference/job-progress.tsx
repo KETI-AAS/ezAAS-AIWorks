@@ -5,7 +5,7 @@ import { AlertTriangle, LoaderCircle } from "lucide-react"
 import { useElapsedSeconds } from "@/components/deploy-engine/inference/run-status"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { attemptWord, silentWord } from "@/lib/de/job-attempt"
+import { attemptWord, silentWord } from "@/lib/deploy-engine/job-attempt"
 import { successSuffix } from "@/lib/inference/provenance"
 import { REMAINING_NOTE, remainingSeconds, remainingWord } from "@/lib/inference/remaining"
 import { canCancel, progressOf, queueWord, statusWord, type RunState } from "@/lib/inference/run-machine"
@@ -21,13 +21,13 @@ type Props = {
   onRetry: () => void
 }
 
-// 큰 추론 한 건의 진행. 숫자는 DE 가 준 processed · total 뿐이다.
+// 큰 추론 한 건의 진행. 숫자는 DeployEngine 이 준 processed · total 뿐이다.
 export function JobProgress({ state, onCancel, onRetry }: Props) {
   const { job } = state
   const seconds = useElapsedSeconds(state.startedAt, state.endedAt)
   if (!job) return null
   const prog = progressOf(job)
-  // 남은 시간은 DE 가 주지 않는다. 실행 중일 때만, 화면이 센 값으로 한 줄 보인다.
+  // 남은 시간은 DeployEngine 이 주지 않는다. 실행 중일 때만, 화면이 센 값으로 한 줄 보인다.
   const left = prog && job.status === "running" ? remainingSeconds(prog.processed, prog.total, seconds) : null
   const active = !["succeeded", "failed", "canceled"].includes(job.status)
   const showCancel = canCancel(job.status) && !state.cancelRequested

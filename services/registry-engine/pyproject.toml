@@ -1,7 +1,7 @@
 [project]
 name = "registry-engine"
 version = "0.1.0"
-description = "Capability Discovery — 허브 AAS 와 모델 묶음을 받아 모델 · 데이터셋 행을 만들고(모델 등록) DeployEngine 띄우기 준비를 부른다. AASX → JSON 변환"
+description = "RegistryEngine — 허브 AAS 와 모델 묶음을 받아 모델 · 데이터셋 행을 만들고(모델 등록) DeployEngine 띄우기 준비를 부른다. AASX → JSON 변환"
 authors = [{ name = "ezAAS Team" }]
 requires-python = ">=3.12"
 dependencies = [
@@ -32,11 +32,11 @@ testpaths = ["tests"]
 pythonpath = ["."]
 markers = [
   "pg: 시험 PG(AAS_TEST_DATABASE_URL)가 필요한 통합 시험",
-  "de: 실제 DE 가 떠 있어야 하는 통합 시험",
+  "deploy_engine: 실제 DeployEngine 이 떠 있어야 하는 통합 시험",
   "real_aasx: 데이터 방이 준 실제 Hub AASX(REGISTRY_TEST_AASX)가 필요한 시험",
   "engine_read: 엔진 파이썬(REGISTRY_ENGINE_PYTHON · REGISTRY_ENGINE_SRC)이 필요한 시험 — 엔진이 옮긴 값을 읽는지 본다",
 ]
-addopts = "-m 'not pg and not de and not real_aasx and not engine_read'"
+addopts = "-m 'not pg and not deploy_engine and not real_aasx and not engine_read'"
 
 [build-system]
 requires = ["poetry-core>=2.0"]

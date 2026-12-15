@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dataset Orchestration PoC 시연 — 두 시나리오를 실행 중인 서비스(API)로 끝까지 돌린다.
+"""DatasetEngine PoC 시연 — 두 시나리오를 실행 중인 서비스(API)로 끝까지 돌린다.
 
   시나리오 1) 통합 데이터 (모델 입력이 한 테이블에 모두 있음)
       수집 → 스키마 탐색 → annotation 해석 → 의미 매핑 → 사용자 확인 → 명세 확정 → AI-Ready 생성·다운로드

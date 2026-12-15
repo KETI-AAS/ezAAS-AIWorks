@@ -331,7 +331,7 @@ def actor_exists(db_url: str, actor_id: int) -> bool:
             return conn.execute("SELECT 1 FROM app_user WHERE app_user_id=%s", (actor_id,)).fetchone() is not None
     except psycopg.OperationalError as exc:
         log.error("행위자 확인 DB 연결 실패: %s", type(exc).__name__)
-        raise RegistrationError(503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True) from None
+        raise RegistrationError(503, "registration.db_unavailable", "DB 에 연결하지 못했습니다", retryable=True) from None
     except psycopg.Error as exc:
         log.error("행위자 확인 DB 오류: %s", type(exc).__name__)
         raise RegistrationError(500, "registration.db_error", "DB 읽기에 실패했다") from None
@@ -364,7 +364,7 @@ def register_rows(db_url: str, *, actor_id: int, bundle: ObjectRef, aasx: Object
     except psycopg.OperationalError as exc:
         log.error("등록 DB 연결 실패: %s", type(exc).__name__)
         raise RegistrationError(
-            503, "registration.db_unavailable", "DB 에 닿지 못했다", retryable=True
+            503, "registration.db_unavailable", "DB 에 연결하지 못했습니다", retryable=True
         ) from None
     except psycopg.Error as exc:
         log.error("등록 DB 오류: %s", type(exc).__name__)

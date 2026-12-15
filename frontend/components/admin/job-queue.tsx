@@ -15,9 +15,9 @@ import {
   cancelTrainRun,
   isNotServed,
   listJobs,
-  type DeResult,
+  type DeployEngineResult,
   type JobListItem,
-} from "@/lib/de/client"
+} from "@/lib/deploy-engine/client"
 import { successSuffix } from "@/lib/inference/provenance"
 import { isUnregisteredJob, UNREGISTERED_JOB_TEXT } from "@/lib/jobs/engine-jobs"
 import { formatQueueTime, isReviewRow, rowStatusLabel, showsUnderStatusFilter, statusLabel } from "@/lib/jobs/queue-view"
@@ -43,7 +43,7 @@ const canCancel = (j: JobListItem) =>
   (j.status === "queued" || j.status === "running") &&
   !j.cancel_requested
 
-function failText(r: Exclude<DeResult<unknown>, { kind: "ok" }>): string {
+function failText(r: Exclude<DeployEngineResult<unknown>, { kind: "ok" }>): string {
   return r.kind === "wait" ? r.message : (r.deMessage ?? r.message)
 }
 

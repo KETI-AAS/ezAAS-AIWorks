@@ -19,13 +19,13 @@ import httpx
 import psycopg
 import pytest
 
-from tests.integration import de_fixture as fx
-from tests.integration.test_de_prepare import PREPARE_LIMIT, _same, _wait
+from tests.integration import deploy_engine_fixture as fx
+from tests.integration.test_deploy_engine_prepare import PREPARE_LIMIT, _same, _wait
 
 REST_LIMIT = 30  # 준비를 뺀 나머지 상한(초). 늘리지 않는다
 KEY = "aiworks_train_contract"
 TRAIN_VARS = (
-    "REGISTRY_TEST_SERVICE_URL", "REGISTRY_TEST_DE_URL", "REGISTRY_TEST_ACTOR_ID",
+    "REGISTRY_TEST_SERVICE_URL", "REGISTRY_TEST_DEPLOY_ENGINE_URL", "REGISTRY_TEST_ACTOR_ID",
     "REGISTRY_TEST_DB_URL",  # 시험 스택 PG - 판 메타를 읽고 씨앗 행을 넣고 지운다
     "REGISTRY_TEST_TRAIN_BUNDLE",  # 엔진이 학습할 수 있는 모델 묶음 zip(catboost AI4I)
     "REGISTRY_TEST_TRAIN_AASX",  # 그 묶음과 짝인 AASX 본 - 셸 id 만 돌 때마다 새로
@@ -35,7 +35,7 @@ TRAIN_VARS = (
 def _env() -> dict[str, str]:
     missing = [v for v in TRAIN_VARS if not os.environ.get(v)]
     if missing:
-        pytest.fail(f"환경 변수 {', '.join(missing)} 이 없다 - de 표시 시험에 필요하다(README 시험 절)", pytrace=False)
+        pytest.fail(f"환경 변수 {', '.join(missing)} 이 없다 - deploy_engine 표시 시험에 필요하다(README 시험 절)", pytrace=False)
     return {v: os.environ[v] for v in TRAIN_VARS}
 
 
@@ -125,7 +125,7 @@ class _Run:
     """한 번의 시험이 쓰는 주소 · 머리글 · 단계별 초. HTTP 한 번의 결과를 검사하는 손도 여기 둔다."""
 
     def __init__(self, env: dict[str, str], http: httpx.Client) -> None:
-        self.svc, self.de = env["REGISTRY_TEST_SERVICE_URL"].rstrip("/"), env["REGISTRY_TEST_DE_URL"].rstrip("/")
+        self.svc, self.engine = env["REGISTRY_TEST_SERVICE_URL"].rstrip("/"), env["REGISTRY_TEST_DEPLOY_ENGINE_URL"].rstrip("/")
         self.actor_id = env["REGISTRY_TEST_ACTOR_ID"]
         self.actor = {"X-Actor-User-Id": self.actor_id}
         self.http, self.steps, self._t = http, [], time.monotonic()
@@ -148,7 +148,7 @@ class _Run:
 
 
 def _register(run: _Run, bundle: bytes, template: Path) -> dict:
-    """올리기 → 등록 (test_de_prepare 와 같은 길). AASX 는 본의 셸 id 만 새로."""
+    """올리기 → 등록 (test_deploy_engine_prepare 와 같은 길). AASX 는 본의 셸 id 만 새로."""
     shell_id, _ = fx.fresh_identity()
     with tempfile.TemporaryDirectory() as tmp:
         aasx = fx.reshell_aasx(template, Path(tmp) / "aas.aasx", shell_id=shell_id).read_bytes()
@@ -218,7 +218,7 @@ def _assert_drift_rejected(run: _Run, db: psycopg.Connection, reg: dict, form: d
                  f"(다른 코드면 앞 검사에서 막힌 것 - 씨앗 · 몸통 확인) {bad.text[:400]}")
 
 
-@pytest.mark.de
+@pytest.mark.deploy_engine
 def test_올리기_뒤_계약이_메타에_적히고_어긋나면_엔진이_거절하고_다시_쓰면_되돌린다(request):
     env = _env()
     db_url, bundle = env["REGISTRY_TEST_DB_URL"], Path(env["REGISTRY_TEST_TRAIN_BUNDLE"]).read_bytes()
@@ -246,7 +246,7 @@ def test_올리기_뒤_계약이_메타에_적히고_어긋나면_엔진이_거�
         finally:
             if seeded:
                 _unseed(db_url, seeded)  # 넣은 씨앗 행을 지운다
-            line = f"[de 시험 단계별 초] {run.report()}"
+            line = f"[deploy_engine 시험 단계별 초] {run.report()}"
             reporter = request.config.pluginmanager.get_plugin("terminalreporter")
             if reporter is not None:
                 reporter.write_line(line)

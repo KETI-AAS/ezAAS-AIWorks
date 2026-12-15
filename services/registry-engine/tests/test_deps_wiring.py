@@ -2,11 +2,11 @@
 # 경로 시험은 가짜 Deps 를 넣으므로 get_deps 의 람다 몸통은 여기서만 돈다(11-10: 정의 없는 시간 상한 이름이 사람 스택에서 처음 드러남).
 import pytest
 
-from app import db, db_catalog, db_contract, db_hub, db_read, de, main
+from app import db, db_catalog, db_contract, db_hub, db_read, deploy_engine, main
 from app.settings import Settings
 
 _PATCHED = {
-    de: ("prepare", "model_version_status", "train_contract", "fetch_artifact", "link_produced_version"),
+    deploy_engine: ("prepare", "model_version_status", "train_contract", "fetch_artifact", "link_produced_version"),
     db: ("actor_exists",),
     db_read: ("list_registrations", "get_registration", "registered_version_of", "bundle_ref", "find_by_aas"),
     db_contract: ("write_train_contract", "clear_train_contract"),

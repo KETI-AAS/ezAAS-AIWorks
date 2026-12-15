@@ -1,6 +1,6 @@
 # 등록 순서. 어댑터는 밖에서 넣어 준다(시험은 가짜를 넣는다). FastAPI 를 모른다.
 # 순서: 묶음 해시(main) → AASX 얻기(서버2 거울 자료로 포장 + 첨부만 Hub 에서 받아 보탬 · 올려 둔 파일) → 읽기 · 명판 옮기기 · 데이터셋 읽기
-#       (read_aas: 여기까지 실패하면 아무것도 올리지 않는다. 데이터셋이 없으면 거절) → 객체 저장소 → 행 → DE 준비(실패해도 행은 둔다).
+#       (read_aas: 여기까지 실패하면 아무것도 올리지 않는다. 데이터셋이 없으면 거절) → 객체 저장소 → 행 → DeployEngine 준비(실패해도 행은 둔다).
 # AASX 올리기(upload_aasx)는 같은 read_aas 로 검사하고 AASX 만 저장소에 올린다(행 없음).
 # 학습 번호로 등록하는 순서는 train_register.py 에 있다(이 파일의 읽기 · 저장소 · 준비 도우미를 쓴다).
 import dataclasses
@@ -21,7 +21,7 @@ from .aasx_pack import bind_environment, check_readable, pack
 from .db import DatasetFileRef, ObjectRef
 from .dataset_summary import keep_target_labels
 from .dataset_summary_store import load_summary
-from .de import PrepareResult
+from .deploy_engine import PrepareResult
 from .errors import RegistrationError
 from .hub import HubClient
 from .inference_fields import InferenceFields, registry_entries, sources_summary, with_dataset_screen_values
@@ -50,14 +50,14 @@ class Deps:
     list_registrations: Callable[[int], list[dict]] | None = None  # db_read.list_registrations(db_url, ·)
     get_registration: Callable[[int], dict | None] | None = None  # db_read.get_registration(db_url, ·)
     registered_version_of: Callable[[int], int | None] | None = None  # db_read.registered_version_of(db_url, ·) — 뒤 판이면 모델의 첫 판 번호
-    model_status: Callable[[int], Any] | None = None  # de.model_version_status(·, 판 번호, 시간 상한)
-    read_train_contract: Callable[[int], Any] | None = None  # de.train_contract(·, 판 번호, 시간 상한)
+    model_status: Callable[[int], Any] | None = None  # deploy_engine.model_version_status(·, 판 번호, 시간 상한)
+    read_train_contract: Callable[[int], Any] | None = None  # deploy_engine.train_contract(·, 판 번호, 시간 상한)
     write_train_contract: Callable[[int, dict], str] | None = None  # db_contract.write_train_contract(db_url, ·, ·)
     write_train_contract_audited: Callable[[int, dict, int], str] | None = None  # db_contract.write_train_contract(db_url, ·, ·, audit_actor=·) — 사람이 맞추기를 누른 길. 없으면 write_train_contract
     clear_train_contract: Callable[[int], bool] | None = None  # db_contract.clear_train_contract(db_url, ·)
     bundle_ref: Callable[[int], tuple[str, str] | None] | None = None  # db_read.bundle_ref(db_url, ·)
-    fetch_artifact: Callable[[int, str, int, str], Any] | None = None  # de.fetch_artifact(·, 학습 번호, kind, 행위자, 저장 경로, 상한, 시간)
-    link_produced: Callable[[int, int, int], Any] | None = None  # de.link_produced_version(·, 학습 번호, 판 번호, 행위자)
+    fetch_artifact: Callable[[int, str, int, str], Any] | None = None  # deploy_engine.fetch_artifact(·, 학습 번호, kind, 행위자, 저장 경로, 상한, 시간)
+    link_produced: Callable[[int, int, int], Any] | None = None  # deploy_engine.link_produced_version(·, 학습 번호, 판 번호, 행위자)
     find_registration_by_aas: Callable[..., dict | None] | None = None  # db_read.find_by_aas(db_url, 셸 id, 판, 묶음 해시)
     # 학습 결과 판이 그 학습의 데이터셋을 이어받는다(0278): db_training_dataset.inherit_from_train_run(db_url, 학습 번호, 판 번호)
     inherit_training_dataset: Callable[[int, int], dict] | None = None
@@ -237,7 +237,7 @@ def check_dataset_file(deps: Deps, sha256: str) -> DatasetFileRef:
         size = store.stat(key)
     except StoreUnavailable as e:
         log.warning("저장소 오류: %s", e)
-        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True) from None
+        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 연결하지 못했습니다", retryable=True) from None
     object_id = deps.find_dataset_object(store.bucket, key) if size is not None else None
     if size is None or object_id is None:
         raise RegistrationError(400, "registration.dataset_file_not_uploaded",
@@ -303,7 +303,7 @@ def _store_annotation(deps: Deps, aasx_path: str, labeled: dict | None) -> None:
             deps.store.put_bytes(key, data, annotation.MIME.get(note.get("format"), "application/octet-stream"))
     except StoreUnavailable as e:
         log.warning("저장소 오류: %s", e)
-        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True) from None
+        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 연결하지 못했습니다", retryable=True) from None
 
 
 def read_aas(deps: Deps, aasx_path: str) -> AasRead:
@@ -388,7 +388,7 @@ def _fetch_aasx(deps: Deps, ref: AasxRef, tmpdir: str) -> tuple[str, dict | None
     except StoreUnavailable as e:
         log.warning("저장소 오류: %s", e)
         raise RegistrationError(
-            503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True
+            503, "registration.store_unavailable", "객체 저장소에 연결하지 못했습니다", retryable=True
         ) from None
     if not found:
         raise RegistrationError(404, "registration.aasx_not_uploaded", "올린 AASX 가 없다 — 먼저 AASX 를 올린다")
@@ -440,7 +440,7 @@ def _put_if_missing(deps: Deps, path: str, digest: str, content_type: str) -> No
     except StoreUnavailable as e:  # 저장소 오류만. 그 밖의 예외(코드 버그)는 그대로 올라가 500 이 된다
         log.warning("저장소 오류: %s", e)
         raise RegistrationError(
-            503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True
+            503, "registration.store_unavailable", "객체 저장소에 연결하지 못했습니다", retryable=True
         ) from None
 
 
@@ -451,7 +451,7 @@ def _prepare_summary(res: PrepareResult) -> tuple[dict | None, dict | None]:
 
 
 def _check_bundle_entries(path: str) -> None:
-    """묶음 zip 의 항목 수만 본다. zip 이 아니면 지금처럼 DE 준비가 거른다(여기서 막지 않는다)."""
+    """묶음 zip 의 항목 수만 본다. zip 이 아니면 지금처럼 DeployEngine 준비가 거른다(여기서 막지 않는다)."""
     try:
         with ZipFile(path) as zf:
             count = len(zf.infolist())
@@ -498,7 +498,7 @@ def register_model(
     card: ModelCard = ModelCard(), dataset_sha256: str | None = None, dataset_detail_type: str | None = None,
     base_model: str | None = None,
 ) -> dict:
-    """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DE 준비가 실패해도 행은 둔다.
+    """등록 한 번. AAS 문제는 올리기 전에 실패한다. 행을 쓴 뒤 DeployEngine 준비가 실패해도 행은 둔다.
     dataset_sha256(학습 데이터셋 파일 · 선택)이 있으면 저장소와 storage_object 에 올라와 있는지 먼저 보고(없으면 400 dataset_file_not_uploaded),
     데이터셋 판에 그 파일 자리를 적는다. dataset_detail_type 은 details._registry.dataset_screen 에 남는다.
     base_model(바탕 모델 이름 · __none__ · 선택)은 AAS 에 이름이 없을 때만 details._registry.base_model 에 남는다(0259).

@@ -7,7 +7,7 @@ import psycopg
 import pytest
 
 from app import aasx, db, db_hub
-from app.de import PrepareResult
+from app.deploy_engine import PrepareResult
 from app.errors import RegistrationError
 from app.register import AasxRef, BundleInfo, Deps, register_model
 from tests.test_register import _make_aasx

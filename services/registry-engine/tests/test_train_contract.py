@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main, train_contract as tc
-from app.de import EngineRead, PrepareResult
+from app.deploy_engine import EngineRead, PrepareResult
 from app.register import Deps
 from app.settings import Settings
 from tests.test_register import HEADERS, Spy
@@ -104,7 +104,7 @@ def api():
 
 def _client(c: Calls, rows, cleared, prepare_ok=True):
     spy = Spy(prepare=PrepareResult(prepare_ok, 202 if prepare_ok else None, {"job_id": 1} if prepare_ok else None,
-                                    None if prepare_ok else "registration.de_unreachable"))
+                                    None if prepare_ok else "registration.deploy_engine_unreachable"))
     main._state["deps"] = Deps(
         spy, spy, spy.register_rows, spy.prepare, "postgresql://x", "bkt", spy.actor_exists,
         list_registrations=lambda limit: rows, get_registration=lambda v: next((r for r in rows if r["ai_model_version_id"] == v), None),

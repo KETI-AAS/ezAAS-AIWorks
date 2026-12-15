@@ -276,7 +276,7 @@ export function DatasetAasDetail({
               <CardTitle>열 맞추기 기록</CardTitle>
               <CardDescription>
                 MappingSpecification · 명세 {view.spec.specId ?? "—"}
-                {view.spec.specVersion ? ` · ${view.spec.specVersion}판` : ""}
+                {view.spec.specVersion ? ` · 버전 ${view.spec.specVersion}` : ""}
                 {view.spec.parentSpecId ? ` · 이전 명세 ${view.spec.parentSpecId}` : ""}
               </CardDescription>
             </CardHeader>

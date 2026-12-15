@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import audit, de, main
+from app import audit, deploy_engine, main
 from app.logsetup import _JsonFormatter, request_id_var
 from app.register import Deps
 from app.request_id import RequestIdApp
@@ -83,10 +83,10 @@ def test_엔진_부름마다_지금_요청의_X_Request_ID와_행위자가_붙�
         seen.append(request)
         return httpx.Response(202, json={"job_id": 9, "status": "queued"})
 
-    monkeypatch.setattr(de.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    monkeypatch.setattr(deploy_engine.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
     main._state.clear()
     main._state["settings"] = Settings("http://s3", "ak", "sk", "r", "bkt", "postgresql://x", "http://de", "", 100)
-    main._state["deps"] = Deps(None, None, None, lambda v, a: de.prepare("http://de", v, a), "postgresql://x", "bkt",
+    main._state["deps"] = Deps(None, None, None, lambda v, a: deploy_engine.prepare("http://de", v, a), "postgresql://x", "bkt",
                                lambda a: True)
     rid = str(uuid.uuid4())
     try:
@@ -97,9 +97,9 @@ def test_엔진_부름마다_지금_요청의_X_Request_ID와_행위자가_붙�
     assert r.status_code == 202 and r.headers["x-request-id"] == rid
     (req,) = seen
     assert (req.headers["x-request-id"], req.headers["x-actor-user-id"]) == (rid, "42")
-    de.prepare("http://de", 5, 42)  # 요청 밖(번호 `-`)
+    deploy_engine.prepare("http://de", 5, 42)  # 요청 밖(번호 `-`)
     assert "x-request-id" not in seen[-1].headers and seen[-1].headers["x-actor-user-id"] == "42"
-    de.model_version_status("http://de", 5, 2.0)
+    deploy_engine.model_version_status("http://de", 5, 2.0)
     assert "x-request-id" not in seen[-1].headers
 
 

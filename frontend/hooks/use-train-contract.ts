@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 
-import { getTrainContract, type TrainContractView } from "@/lib/de/client"
+import { getTrainContract, type TrainContractView } from "@/lib/deploy-engine/client"
 
 export type TrainContractState =
   | { kind: "idle" }

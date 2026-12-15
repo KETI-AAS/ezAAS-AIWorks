@@ -4,7 +4,7 @@ import Link from "next/link"
 
 import { ChoiceSelect } from "@/components/choice-select"
 import type { TrainContractState } from "@/hooks/use-train-contract"
-import type { TrainContractView } from "@/lib/de/client"
+import type { TrainContractView } from "@/lib/deploy-engine/client"
 import { contractView } from "@/lib/training/train-contract"
 
 import { Field } from "./train-fields"

@@ -57,7 +57,7 @@ def upload_dataset(deps: Deps, path: str, digest: str, size: int, file_name: str
             store.upload(path, key, content_type)
     except StoreUnavailable as e:  # 저장소 오류만. 그 밖의 예외(코드 버그)는 그대로 올라가 500 이 된다
         log.warning("저장소 오류: %s", e)
-        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 닿지 못했다", retryable=True) from None
+        raise RegistrationError(503, "registration.store_unavailable", "객체 저장소에 연결하지 못했습니다", retryable=True) from None
     row = deps.write_dataset_object(ObjectRef(store.bucket, key, digest, size, file_name, content_type), fmt, actor_id)
     keep_summary(store, digest, path, row["object_type"] or fmt, size)
     log.info("데이터셋 파일 올림: 꼴 %s · %d 바이트", row["object_type"] or fmt, size)  # 이름은 로그에 싣지 않는다

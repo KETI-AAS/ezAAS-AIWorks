@@ -6,7 +6,7 @@ import os
 import tempfile
 
 from .db import ObjectRef
-from .de import ArtifactResult, EngineFailure
+from .deploy_engine import ArtifactResult, EngineFailure
 from .errors import RegistrationError
 from .register import (AASX_CONTENT_TYPE, AasRead, Deps, _link_or_mark_failed, _prepare_summary, _put_if_missing,
                        read_aas, require_actor)
@@ -26,13 +26,13 @@ _NOT_FOUND = {
 def engine_error(f: EngineFailure | None) -> RegistrationError:
     """엔진 실패를 서비스 오류로 옮긴다. 닿지 못함 · 503(저장소 · DB 대기 신호)은 재시도 가능, 모르는 것은 502."""
     if f is None or f.status is None or f.status == 503:
-        return RegistrationError(503, "registration.de_unreachable", "DeployEngine 에 닿지 못했다", retryable=True)
+        return RegistrationError(503, "registration.deploy_engine_unreachable", "DeployEngine 에 연결하지 못했습니다", retryable=True)
     if f.status == 409 and f.code == "training.not_registrable":
         return RegistrationError(409, _NOT_REGISTRABLE, "이 학습은 등록할 수 없다", reason=f.reason)
     if f.status == 404 and f.code in _NOT_FOUND:
         code, message = _NOT_FOUND[f.code]
         return RegistrationError(404, code, message)
-    return RegistrationError(502, "registration.de_rejected", "DeployEngine 이 받지 않았다")
+    return RegistrationError(502, "registration.deploy_engine_rejected", "DeployEngine 이 받지 않았다")
 
 
 def _require_registrable(verdict: str | None) -> None:

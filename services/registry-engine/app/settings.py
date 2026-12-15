@@ -50,13 +50,13 @@ class Settings:
     s3_region: str
     bucket: str
     db_url: str
-    de_url: str
+    deploy_engine_url: str
     hub_url: str  # AAS_HUB_BASE_URL(없으면 옛 이름 REGISTRY_HUB_URL). hub_url · 로그인 id · 비밀번호 중 하나라도 비면 Hub 미설정 — 등록은 hub_not_configured 로 실패한다.
     max_bytes: int
     aasx_max_bytes: int = 100_000_000  # 올리는 AASX 한 개 상한
     nameplate_semantic_ids: tuple[str, ...] = ()  # 규격 값에 더해 받을 명판 semanticId(쉼표 목록)
     dataset_semantic_ids: tuple[str, ...] = ()  # 규격 값에 더해 받을 데이터셋 semanticId
-    de_artifact_timeout_seconds: float = 120.0  # 엔진에서 묶음 · AASX 하나를 흘려 받는 전체 시간 상한(초)
+    deploy_engine_artifact_timeout_seconds: float = 120.0  # 엔진에서 묶음 · AASX 하나를 흘려 받는 전체 시간 상한(초)
     hub_login_id: str = ""  # AAS_HUB_LOGIN_ID — Hub 도구 계정 id(구성 정보)
     hub_login_pw: str = field(default="", repr=False)  # AAS_HUB_LOGIN_PW — 비밀. repr · 로그에 나오지 않게 repr=False
     # AAS_HUB_MIRROR_DSN — 허브 읽기 둘(db_hub)만 이 DSN(서버2 거울)으로 읽는다. 없거나 빈 값이면 None → db_url. 비밀번호가 들어 있다 — repr=False.
@@ -113,13 +113,13 @@ def load_settings() -> Settings:
         s3_region=_opt("AIWORKS_S3_REGION", "us-east-1"),
         bucket=_opt("AIWORKS_MODEL_BUCKET", "aas-models"),
         db_url=_required("AIWORKS_DATABASE_URL"),
-        de_url=_required("DEPLOY_ENGINE_URL"),
+        deploy_engine_url=_required("DEPLOY_ENGINE_URL"),
         hub_url=hub_url,
         max_bytes=max_bytes,
         aasx_max_bytes=aasx_max_bytes,
         nameplate_semantic_ids=_list("REGISTRY_NAMEPLATE_SEMANTIC_IDS"),
         dataset_semantic_ids=_list("REGISTRY_DATASET_SEMANTIC_IDS"),
-        de_artifact_timeout_seconds=artifact_timeout,
+        deploy_engine_artifact_timeout_seconds=artifact_timeout,
         hub_login_id=_opt("AAS_HUB_LOGIN_ID", ""),
         hub_login_pw=_opt("AAS_HUB_LOGIN_PW", ""),
         hub_mirror_dsn=_opt("AAS_HUB_MIRROR_DSN", "") or None,
@@ -149,10 +149,10 @@ def check_hub_source(s: Settings) -> str:
 @dataclass(frozen=True)
 class SyncSettings:
     db_url: str
-    de_url: str
+    deploy_engine_url: str
 
 
 def load_sync_settings() -> SyncSettings:
     """맞추기 명령용. 저장소 키는 요구하지 않는다."""
     check_renamed()
-    return SyncSettings(db_url=_required("AIWORKS_DATABASE_URL"), de_url=_required("DEPLOY_ENGINE_URL"))
+    return SyncSettings(db_url=_required("AIWORKS_DATABASE_URL"), deploy_engine_url=_required("DEPLOY_ENGINE_URL"))

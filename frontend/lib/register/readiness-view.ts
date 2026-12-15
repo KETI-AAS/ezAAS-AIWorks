@@ -1,6 +1,6 @@
 // 엔진의 올리기 판정 → 화면 낱말. React 없음. 출처 규칙(real 일 때만 판정)은 이 파일 한 곳에서만 쓴다.
-import type { ModelVersionStatus } from "@/lib/de/client"
-import { type ConflictRow, conflictRows } from "@/lib/de/conflict-text"
+import type { ModelVersionStatus } from "@/lib/deploy-engine/client"
+import { type ConflictRow, conflictRows } from "@/lib/deploy-engine/conflict-text"
 import { normalizeProvenance } from "@/lib/inference/provenance"
 
 export type ReadinessReason = { what: string; fill: string; fillText: string }

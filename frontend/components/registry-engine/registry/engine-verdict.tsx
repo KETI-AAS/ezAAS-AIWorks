@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 
-import { getModelVersion } from "@/lib/de/client"
+import { getModelVersion } from "@/lib/deploy-engine/client"
 import { readinessView } from "@/lib/register/readiness-view"
 import { reviewNoticeOfVersion } from "@/lib/review/review-text"
 

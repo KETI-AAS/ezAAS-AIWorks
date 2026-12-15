@@ -5,7 +5,7 @@ import { relayGetToRegistry, relayToRegistry } from "@/lib/registry/relay"
 
 import { GET as jobsGet } from "./admin/jobs/route"
 import { GET as datasetGet, POST as datasetPost } from "./dataset-engine/[...path]/route"
-import { GET as deGet, POST as dePost } from "./deploy-engine/[...path]/route"
+import { GET as deployEngineGet, POST as deployEnginePost } from "./deploy-engine/[...path]/route"
 import { POST as inputsPost } from "./inference-inputs/route"
 import { POST as overridesPost } from "./model-registrations/[versionId]/overrides/route"
 import { POST as preparePost } from "./model-registrations/[versionId]/prepare/route"
@@ -63,8 +63,8 @@ test("등록 서비스로 가는 중계: 서버값 행위자 · 서버 사이 �
 })
 
 test("엔진 중계(de · admin/jobs): 서버값 행위자만 가고 서버 사이 비밀은 보내지 않는다", async () => {
-  await deGet(new Request("http://x/api/deploy-engine/healthz", { headers: EVIL }), { params: Promise.resolve({ path: ["healthz"] }) })
-  await dePost(post("http://x/api/deploy-engine/model-versions/17/review/approve"), { params: Promise.resolve({ path: ["model-versions", "17", "review", "approve"] }) })
+  await deployEngineGet(new Request("http://x/api/deploy-engine/healthz", { headers: EVIL }), { params: Promise.resolve({ path: ["healthz"] }) })
+  await deployEnginePost(post("http://x/api/deploy-engine/model-versions/17/review/approve"), { params: Promise.resolve({ path: ["model-versions", "17", "review", "approve"] }) })
   await jobsGet(new Request("http://x/api/admin/jobs", { headers: EVIL }))
   expect(fetchMock).toHaveBeenCalledTimes(3)
   for (const call of fetchMock.mock.calls) {

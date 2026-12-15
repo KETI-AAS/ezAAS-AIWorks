@@ -1,7 +1,7 @@
 // 모델 깨우기(서빙 waking → on)를 화면이 아니라 공급자가 지켜보는 순수 부분. React 없음 — 읽기 · 시계 · 저장소는 주입한다.
 // 지켜보는 판은 sessionStorage 에 두어 새로고침 뒤에도 이어 지켜본다. 판마다 SSE 를 열지 않고 몇 초에 한 번 상태를 읽는다(출처당 연결 수).
-import { MAX_TOTAL_WAIT_MS } from "@/lib/de/predict-flow"
-import type { DeResult, ModelVersionStatus } from "@/lib/de/client"
+import { MAX_TOTAL_WAIT_MS } from "@/lib/deploy-engine/predict-flow"
+import type { DeployEngineResult, ModelVersionStatus } from "@/lib/deploy-engine/client"
 import type { JobNote, JobStatus } from "@/lib/background-jobs"
 import { deployEntryHref } from "@/lib/registry/model-links"
 
@@ -46,7 +46,7 @@ export type ServingHold = { pending: boolean; failed: string | null }
 export type InferenceOutcome = "ok" | "failed" | null
 
 export type ServingWatchDeps = {
-  read: (versionId: number) => Promise<DeResult<ModelVersionStatus>>
+  read: (versionId: number) => Promise<DeployEngineResult<ModelVersionStatus>>
   upsert: (activity: ServingActivity) => void
   now: () => number
   /** 읽을 때마다 알린다 — 작은 추론 다시 보내기가 on 을 알아챈다. */

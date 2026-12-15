@@ -1,6 +1,6 @@
 // 폼 글자 → POST /train-runs 본문. 화면이 막는 것은 꼴뿐이고, 범위 규칙(bad_threshold)과
 // 검증 조각 규칙(valid_split_required)은 엔진 거절 문구를 그대로 보인다. 순수 모듈.
-import type { TrainMetric, TrainRunBody } from "@/lib/de/client"
+import type { TrainMetric, TrainRunBody } from "@/lib/deploy-engine/client"
 
 import { paramFields, parseParam, toNumber } from "./params"
 import type { LockedContract } from "./train-contract"

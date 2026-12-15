@@ -198,7 +198,7 @@ export function buildAasGraph(catalog: AasCatalog, opts: GraphOptions): AasGraph
         kind: "datasetAas",
         label: d.name,
         sub:
-          [fmtCount(d.recordCount), d.specVersion ? `명세 ${d.specVersion}판` : null]
+          [fmtCount(d.recordCount), d.specVersion ? `열 맞추기 결과 버전 ${d.specVersion}` : null]
             .filter(Boolean)
             .join(" · ") || null,
         href: `/aas/datasets/${encodeURIComponent(d.datasetId)}`,

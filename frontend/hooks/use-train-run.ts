@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 
-import { getTrainRun, trainRunEventsUrl, type JobBody } from "@/lib/de/client"
+import { getTrainRun, trainRunEventsUrl, type JobBody } from "@/lib/deploy-engine/client"
 import { isTerminal } from "@/lib/training/run-view"
 
 const POLL_MS = 3000

@@ -1,4 +1,4 @@
-// DE 오류 코드 → 사용자에게 보일 문구. 정본은 DE 계약이고 messages.test.ts 가 맞댄다.
+// DeployEngine 오류 코드 → 사용자에게 보일 문구. 정본은 DeployEngine 계약이고 messages.test.ts 가 맞댄다.
 const BY_CODE: Record<string, string> = {
   "request.invalid": "입력이 올바르지 않습니다. 값을 고쳐 다시 시도해 주세요.",
   "request.bad_reference": "고른 항목이 더는 없습니다. 다시 골라 주세요.",
@@ -120,7 +120,7 @@ const BY_CODE: Record<string, string> = {
   "engine.not_ready": "AI 엔진이 아직 준비되지 않았습니다. 잠시 뒤 다시 시도해 주세요.",
 
   "relay.not_allowed": "허용되지 않은 호출입니다.",
-  "relay.de_unreachable": "AI 엔진에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+  "relay.deploy_engine_unreachable": "AI 엔진에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
 }
 
 function byStatus(status: number): string {

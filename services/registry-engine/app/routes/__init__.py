@@ -1,1 +1,1 @@
-"""HTTP route modules for capability discovery."""
+"""RegistryEngine HTTP 경로 모듈."""

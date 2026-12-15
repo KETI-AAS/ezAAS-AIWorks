@@ -1,5 +1,5 @@
-# 가짜 저장소 · Hub · DB · DE 로 순서와 응답만 본다. 진짜 S3(받기 · 올리기) · PG 는 못 본다 - 올린 파일은 메모리에 둔다.
-# 진짜 DE 는 나중에 de 표시 시험이, 진짜 Hub 는 접속 정보가 온 뒤에 본다. AASX 읽기 · 명판 옮기기는 진짜 코드가 돈다.
+# 가짜 저장소 · Hub · DB · DeployEngine 으로 순서와 응답만 본다. 진짜 S3(받기 · 올리기) · PG 는 못 본다 - 올린 파일은 메모리에 둔다.
+# 진짜 DeployEngine 은 나중에 deploy_engine 표시 시험이, 진짜 Hub 는 접속 정보가 온 뒤에 본다. AASX 읽기 · 명판 옮기기는 진짜 코드가 돈다.
 import dataclasses
 import hashlib
 import json
@@ -16,11 +16,11 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.db import RegisteredIds
-from app.de import PrepareResult
+from app.deploy_engine import PrepareResult
 from app.hub import make_hub
 from app.register import Deps
 from app.settings import Settings
-from tests.integration import de_fixture as fx
+from tests.integration import deploy_engine_fixture as fx
 from tests.test_aasx import CT, _rels
 
 PREFIX = "http://admin-shell.io/aasx/relationships/"
@@ -181,11 +181,11 @@ def test_명판이_없는_AASX는_422이고_올리지도_행을_쓰지도_않는
 
 def test_DE에_닿지_못해도_행은_남고_201에_prepare_error가_실린다(api, tmp_path):
     build, _ = api
-    spy = Spy(_make_aasx(tmp_path), prepare=PrepareResult(False, None, None, "registration.de_unreachable"))
+    spy = Spy(_make_aasx(tmp_path), prepare=PrepareResult(False, None, None, "registration.deploy_engine_unreachable"))
     r = build(spy).post("/model-registrations", content=b"z", headers=HEADERS)
     assert r.status_code == 201
     assert r.json()["prepare"] is None
-    assert r.json()["prepare_error"] == {"code": "registration.de_unreachable", "status": None}
+    assert r.json()["prepare_error"] == {"code": "registration.deploy_engine_unreachable", "status": None}
     assert len(spy.rows) == 1
 
 
@@ -195,9 +195,9 @@ def test_다시_부르기는_DE_202를_그대로_주고_닿지_못하면_503_Ret
     c = build(spy)
     r = c.post("/model-registrations/2/prepare", headers={"X-Actor-User-Id": "7"})
     assert (r.status_code, r.json()) == (202, {"job_id": 9, "status": "queued"})
-    spy.prepare_result = PrepareResult(False, None, None, "registration.de_unreachable")
+    spy.prepare_result = PrepareResult(False, None, None, "registration.deploy_engine_unreachable")
     r = c.post("/model-registrations/2/prepare", headers={"X-Actor-User-Id": "7"})
-    assert (r.status_code, r.json()["error"]["code"]) == (503, "registration.de_unreachable")
+    assert (r.status_code, r.json()["error"]["code"]) == (503, "registration.deploy_engine_unreachable")
     assert r.headers["retry-after"] == "5"
 
 
@@ -449,7 +449,7 @@ def test_데이터셋이_없는_AASX는_422이고_올리기도_등록도_저장�
 
 
 def test_올린_sha로_등록하면_저장소에서_받아_행과_DE_준비까지_가고_실제_판_이름을_싣는다(api, tmp_path):
-    # AASX 는 de 시험의 합성 AASX(de_fixture.build_aasx)다. de 시험과 같은 길(올리기 → sha 로 등록)에서 명판 일곱 칸 ·
+    # AASX 는 de 시험의 합성 AASX(deploy_engine_fixture.build_aasx)다. de 시험과 같은 길(올리기 → sha 로 등록)에서 명판 일곱 칸 ·
     # 데이터셋 행이 PoC jsonb 와 같은 꼴로 행 쓰기에 넘어가는지도 본다 - de 시험 준비물이 깨지면 엔진 없이 여기서 잡는다.
     build, _ = api
     spy = Spy()

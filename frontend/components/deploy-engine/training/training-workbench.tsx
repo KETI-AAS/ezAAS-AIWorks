@@ -28,7 +28,7 @@ import {
   findTrainingModel,
   reviewToRows,
   supportsTabularMapping,
-} from "@/lib/training-orchestration"
+} from "@/lib/training-dataset-engine"
 import {
   LiveMappingStep,
   LivePreprocessingStep,

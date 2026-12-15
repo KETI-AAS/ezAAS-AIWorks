@@ -100,7 +100,7 @@ export function registryRelayToken(): string | undefined {
   return read(CONFIG_NAMES.registryRelayToken)
 }
 
-// 화면 모델 id → DeployEngine 모델 버전 · 묶음 번호(JSON). 해석은 lib/de/bindings.ts.
+// 화면 모델 id → DeployEngine 모델 버전 · 묶음 번호(JSON). 해석은 lib/deploy-engine/bindings.ts.
 export function deployEngineBindingsJson(): string | undefined {
   return read(CONFIG_NAMES.deployEngineBindings)
 }

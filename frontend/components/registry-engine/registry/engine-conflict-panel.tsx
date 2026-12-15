@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { StatusTag } from "@/components/works/primitives"
-import { getModelVersion } from "@/lib/de/client"
-import { conflictText } from "@/lib/de/conflict-text"
+import { getModelVersion } from "@/lib/deploy-engine/client"
+import { conflictText } from "@/lib/deploy-engine/conflict-text"
 import { retryPrepare, saveOverrides } from "@/lib/register/client"
 import {
   buildSaveBody,

@@ -7,7 +7,7 @@ import psycopg
 import pytest
 
 from app import db, db_read, db_training_dataset
-from app.de import EngineFailure, LinkResult
+from app.deploy_engine import EngineFailure, LinkResult
 from app.errors import RegistrationError
 from app.register import Deps
 from app.train_register import register_from_train
@@ -44,7 +44,7 @@ def test_행은_있고_안_이어진_판을_두_번째_호출이_이어서_잇�
     spy.link_result = LinkResult(False, EngineFailure(None, None, None))  # 행을 쓴 뒤 잇기에서 끊긴다
     with pytest.raises(RegistrationError) as err:
         _register(db_url, spy, actor_id)
-    assert err.value.code == "registration.de_unreachable"
+    assert err.value.code == "registration.deploy_engine_unreachable"
     once = _counts(conn)
     assert once == {"ai_model": 1, "model_version": 1, "aas_composition": 1, "aas_instance": 1}
     version_id = conn.execute("SELECT ai_model_version_id FROM model_version").fetchone()[0]

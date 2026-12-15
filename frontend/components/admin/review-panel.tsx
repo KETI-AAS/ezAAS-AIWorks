@@ -5,7 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
-import type { DeResult, ReviewDecisionBody } from "@/lib/de/client"
+import type { DeployEngineResult, ReviewDecisionBody } from "@/lib/deploy-engine/client"
 import { formatQueueTime } from "@/lib/jobs/queue-view"
 import { reviewBandMode, reviewBandSummary } from "@/lib/review/review-band"
 import { REJECT_REASON_MAX, REJECT_WARNING, rejectReasonProblem, reviewFailText, type PendingReview } from "@/lib/review/review-text"
@@ -15,12 +15,12 @@ import { REJECT_REASON_MAX, REJECT_WARNING, rejectReasonProblem, reviewFailText,
 export const mayReview = (): boolean => true
 
 export type ReviewDecide = {
-  approve: (versionId: number) => Promise<DeResult<ReviewDecisionBody>>
-  reject: (versionId: number, reason: string) => Promise<DeResult<ReviewDecisionBody>>
+  approve: (versionId: number) => Promise<DeployEngineResult<ReviewDecisionBody>>
+  reject: (versionId: number, reason: string) => Promise<DeployEngineResult<ReviewDecisionBody>>
   refresh: () => Promise<void>
 }
 
-const failText = (r: Exclude<DeResult<unknown>, { kind: "ok" }>): string => (r.kind === "wait" ? r.message : reviewFailText(r))
+const failText = (r: Exclude<DeployEngineResult<unknown>, { kind: "ok" }>): string => (r.kind === "wait" ? r.message : reviewFailText(r))
 
 export function ReviewPanel({
   pending,

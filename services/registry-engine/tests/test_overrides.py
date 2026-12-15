@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from app.de import EngineRead
+from app.deploy_engine import EngineRead
 from app.register import Deps
 from app.settings import Settings
 from tests.test_register import HEADERS, Spy

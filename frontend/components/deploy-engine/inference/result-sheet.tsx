@@ -1,7 +1,7 @@
 import { sheetOf } from "@/lib/inference/result-sheet"
 import type { OutputField } from "@/lib/inference/contract"
 
-// 9월 「결과 한 장」 꼴(제목 · 최종 판정 · 입력한 값)로 첫 결과 줄을 보인다. 값은 모두 DE 가 준 결과와 보낸 입력이다.
+// 9월 「결과 한 장」 꼴(제목 · 최종 판정 · 입력한 값)로 첫 결과 줄을 보인다. 값은 모두 DeployEngine 이 준 결과와 보낸 입력이다.
 // 9월 화면에 있던 견본 점수 · 잔여 수명 · 고정 시간은 두지 않는다. 결과 번호 · 줄 수 · 시간은 아래 요약 줄이 그대로 보인다.
 export function ResultSheet({
   predictions,

@@ -1,5 +1,5 @@
 import { deployEngineUrl } from "@/lib/config"
-import { readBodyLimited } from "@/lib/de/relay-body"
+import { readBodyLimited } from "@/lib/deploy-engine/relay-body"
 import { setServerActor } from "@/lib/registry/actor-header"
 import { REQUEST_ID_HEADER, routePattern, withRequestId } from "@/lib/request-id"
 
@@ -38,7 +38,7 @@ const ALLOWED: { method: string; pattern: RegExp }[] = [
 // 브라우저 값 중 이것만 넘긴다. X-Actor-User-Id 는 서버 설정값으로, X-Request-ID 는 검사한 값(lib/request-id.ts)으로만 붙인다.
 const FORWARD_REQUEST_HEADERS = ["content-type", "last-event-id", "idempotency-key"]
 
-// DE 응답 머리글 중 이것만 돌려준다. 앞 둘 밖은 학습 결과 · 모델 파일 내려받기가 쓴다.
+// DeployEngine 응답 머리글 중 이것만 돌려준다. 앞 둘 밖은 학습 결과 · 모델 파일 내려받기가 쓴다.
 const RESPONSE_HEADERS = [
   "content-type",
   "retry-after",
@@ -96,7 +96,7 @@ async function forward(request: Request, joined: string, method: string, request
   setServerActor(headers, "engine")
 
   try {
-    // 본문은 DE 로 넘기기 전에 상한을 본다. 통째로 메모리에 올리기 전에 막는다.
+    // 본문은 DeployEngine 으로 넘기기 전에 상한을 본다. 통째로 메모리에 올리기 전에 막는다.
     let body: Uint8Array<ArrayBuffer> | undefined
     if (method !== "GET") {
       const read = await readBodyLimited(request)
@@ -122,7 +122,7 @@ async function forward(request: Request, joined: string, method: string, request
     }
     return new Response(upstream.body, { status: upstream.status, headers: out })
   } catch {
-    return errorResponse(503, "relay.de_unreachable", "AI 엔진에 연결하지 못했습니다", true, {
+    return errorResponse(503, "relay.deploy_engine_unreachable", "AI 엔진에 연결하지 못했습니다", true, {
       "Retry-After": "5",
     })
   }

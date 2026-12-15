@@ -8,13 +8,13 @@ import type { Model } from "@/lib/registry-data"
 
 const parseRequirements = vi.fn(async (env: unknown) => ({ requirement_set_id: "rs-1", inputs: [], env }))
 vi.mock("@/lib/api/dataset-engine", () => ({
-  OrchestrationError: class OrchestrationError extends Error {},
+  DatasetEngineError: class DatasetEngineError extends Error {},
   ingestion: {},
   mapping: { parseRequirements: (env: unknown) => parseRequirements(env) },
 }))
 
-import * as orchestration from "@/lib/training-orchestration"
-import { NeedsModelAasError, findTrainingModel, resolveModelRequirements } from "@/lib/training-orchestration"
+import * as datasetEngineFlow from "@/lib/training-dataset-engine"
+import { NeedsModelAasError, findTrainingModel, resolveModelRequirements } from "@/lib/training-dataset-engine"
 
 // 텐서 입력 모델(칸 하나로 못 읽는 모양)
 const tensorModel = (id: string): Model =>
@@ -96,7 +96,7 @@ describe("학습 모델 찾기", () => {
 
 describe("코드에 박힌 예시 모델", () => {
   it("이 모듈은 예시 모델 상수를 내보내지 않는다", () => {
-    const names = Object.keys(orchestration)
+    const names = Object.keys(datasetEngineFlow)
     expect(names).not.toContain("ORCHESTRATION_MODELS")
     expect(names).not.toContain("PCB_ETCHING_MODEL")
   })
