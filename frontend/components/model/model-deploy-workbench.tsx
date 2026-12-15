@@ -298,7 +298,7 @@ export function ModelDeployWorkbench({
               </div>
               <div className="min-w-0">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <Badge variant="outline">Inference Test</Badge>
+                  <Badge variant="outline">추론 시험</Badge>
                   <Badge variant="secondary" className="font-mono">
                     {model.version}
                   </Badge>
@@ -882,7 +882,7 @@ function ImageInferenceResult({
               src={model.resultImage || getTaskThumbnail(model.task)}
               title="문자 위치 검출 결과"
               caption={resultCaption}
-              badge="Bounding Box + OCR"
+              badge="박스 표시 + 글자 인식"
             />
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -989,13 +989,13 @@ function DetectionResultPanel({ src }: { src: string }) {
           <h3 className="text-sm font-semibold">결함 검출 결과</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">각 박스에 결함 종류와 신뢰도가 표시됩니다.</p>
         </div>
-        <Badge variant="outline">Bounding Box</Badge>
+        <Badge variant="outline">박스 표시</Badge>
       </div>
       <div className="bg-muted p-3 md:p-6">
         <div className="relative mx-auto aspect-square w-full max-w-4xl overflow-hidden bg-background">
           <Image
             src={src}
-            alt="결함 종류와 신뢰도가 표시된 Bounding Box 결과"
+            alt="결함 종류와 신뢰도가 표시된 박스 결과"
             fill
             className="object-contain"
             sizes="(max-width: 1024px) 100vw, 896px"

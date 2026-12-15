@@ -55,6 +55,7 @@ function Field({
     <div className="flex flex-col gap-1.5">
       <label className="text-[11px] font-medium text-muted-foreground">{label}</label>
       <Input
+        aria-label={label}
         value={value ?? ""}
         readOnly={!editable}
         placeholder={placeholder ?? (editable ? "" : "—")}
@@ -136,7 +137,7 @@ export function AasPropertyPanel({
 
       {/* Property */}
       <div className="flex flex-col gap-3">
-        <SectionLabel icon={Info}>Property</SectionLabel>
+        <SectionLabel icon={Info}>속성</SectionLabel>
         <Field
           label="idShort"
           value={node.idShort ?? node.label}
@@ -178,7 +179,7 @@ export function AasPropertyPanel({
 
       {/* Description */}
       <div className="flex flex-col gap-3">
-        <SectionLabel icon={FileText}>Description</SectionLabel>
+        <SectionLabel icon={FileText}>설명</SectionLabel>
         {node.language !== undefined || node.type === "MultiLanguageProperty" ? (
           <Field
             label="language"
@@ -229,7 +230,7 @@ export function AasPropertyPanel({
       {/* Children summary for collections */}
       {childCount > 0 && (
         <div className="flex flex-col gap-3">
-          <SectionLabel icon={Layers}>Child Elements</SectionLabel>
+          <SectionLabel icon={Layers}>하위 요소</SectionLabel>
           <div className="flex flex-col gap-1.5">
             {node.children!.map((child) => (
               <div

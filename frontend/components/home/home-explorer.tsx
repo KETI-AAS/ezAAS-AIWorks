@@ -183,6 +183,7 @@ export function HomeExplorer({ catalog, catalogError }: { catalog?: CatalogPairs
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="데이터셋, 모델, 태그로 검색하세요"
+              aria-label="학습 조합 검색"
               className="h-11 border-0 bg-transparent pl-9 text-sm shadow-none focus-visible:ring-0"
             />
           </div>

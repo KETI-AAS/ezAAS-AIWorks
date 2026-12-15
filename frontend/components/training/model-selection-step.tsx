@@ -100,24 +100,25 @@ export function ModelSelectionStep({
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="모델명, 태스크, 키워드 검색"
+              placeholder="모델 이름, 작업 유형, 키워드로 찾기"
+              aria-label="모델 찾기"
               className="pl-9"
             />
           </div>
           <Select value={task} onValueChange={(v) => setTask(v ?? ALL)}>
-            <SelectTrigger className="h-9 w-full sm:w-40">
-              <SelectValue placeholder="태스크 전체" />
+            <SelectTrigger className="h-9 w-full sm:w-40" aria-label="작업 유형">
+              <SelectValue placeholder="작업 유형 전체" />
             </SelectTrigger>
             <SelectContent>
               {tasks.map((t) => (
                 <SelectItem key={t} value={t}>
-                  {t === ALL ? "태스크 전체" : t}
+                  {t === ALL ? "작업 유형 전체" : t}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={framework} onValueChange={(v) => setFramework(v ?? ALL)}>
-            <SelectTrigger className="h-9 w-full sm:w-40">
+            <SelectTrigger className="h-9 w-full sm:w-40" aria-label="프레임워크">
               <SelectValue placeholder="프레임워크 전체" />
             </SelectTrigger>
             <SelectContent>

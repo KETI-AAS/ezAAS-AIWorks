@@ -339,7 +339,7 @@ export function PairDetail({ pair, live }: { pair: AssetPair; live?: PairDetailL
           />
 
           <StatTile
-            label="Model Version"
+            label="모델 버전"
             value={pair.model.version}
           />
 

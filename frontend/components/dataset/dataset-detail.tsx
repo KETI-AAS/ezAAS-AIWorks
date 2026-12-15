@@ -225,7 +225,7 @@ export function DatasetDetail({
                   <Separator />
                   <div>
                     <InfoRow
-                      label="Dataset URI"
+                      label="데이터셋 주소"
                       value={<span className="font-mono text-xs break-all">{dataset.storage.uri}</span>}
                     />
                     <InfoRow label="데이터셋 이름" value={dataset.name} />
@@ -363,9 +363,9 @@ export function DatasetDetail({
             <CardContent className="flex flex-col gap-5">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 <StatTile label="전체 크기" value={fmt(total)} suffix="개" accent />
-                <StatTile label="Train" value={fmt(trainSize)} suffix="개" />
-                <StatTile label="Validation" value={fmt(valSize)} suffix="개" />
-                <StatTile label="Test" value={fmt(testSize)} suffix="개" />
+                <StatTile label="학습" value={fmt(trainSize)} suffix="개" />
+                <StatTile label="검증" value={fmt(valSize)} suffix="개" />
+                <StatTile label="시험" value={fmt(testSize)} suffix="개" />
                 <StatTile label="분할 비율" value={splitLabel} />
               </div>
               {/* Split ratio bar */}
