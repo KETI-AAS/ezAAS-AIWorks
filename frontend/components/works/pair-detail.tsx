@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowRightLeft, Boxes, Database, Gauge, Target } from "lucide-react"
+import { ArrowRight, ArrowRightLeft, Boxes, Database, Factory, Gauge, Target } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 
@@ -87,6 +87,29 @@ export function PairDetailView({ pair }: { pair: AssetPair }) {
         </div>
       </section>
 
+      <section aria-labelledby="context-title" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 id="context-title" className="text-xl font-semibold">적용 환경 및 배경</h2>
+          <p className="text-sm text-muted-foreground">AI 모델과 데이터셋의 메타데이터를 기반으로 생성한 설명입니다.</p>
+        </div>
+        <div className="grid gap-6 rounded-2xl border border-border bg-card p-5 md:grid-cols-2 md:p-6">
+          <div className="flex min-w-0 flex-col gap-3">
+            <h3 className="flex items-center gap-3 text-lg font-bold">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary"><Factory aria-hidden className="size-5" /></span>
+              적용 환경
+            </h3>
+            <p className="text-[15px] leading-relaxed text-muted-foreground">{dataset.traceability.additionalInfo || dataset.traceability.environmentConditions}</p>
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <h3 className="flex items-center gap-3 text-lg font-bold">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary"><Target aria-hidden className="size-5" /></span>
+              활용 목적
+            </h3>
+            <p className="text-[15px] leading-relaxed text-muted-foreground">{model.purpose}</p>
+          </div>
+        </div>
+      </section>
+
       <section aria-labelledby="details-title" className="flex flex-col gap-4">
         <h2 id="details-title" className="text-xl font-semibold">세부 사항</h2>
         <div className="grid gap-4 lg:grid-cols-2">
@@ -137,14 +160,6 @@ export function PairDetailView({ pair }: { pair: AssetPair }) {
               </div>
             </div>
           </div>
-        </div>
-      </section>
-
-      <section aria-labelledby="context-title" className="rounded-2xl border border-border bg-card p-5 md:p-6">
-        <h2 id="context-title" className="text-base font-semibold">적용 환경 및 배경</h2>
-        <div className="mt-3 grid gap-4 text-sm leading-relaxed text-muted-foreground md:grid-cols-2">
-          <p><span className="font-medium text-foreground">적용 환경</span><br />{dataset.traceability.additionalInfo || dataset.traceability.environmentConditions}</p>
-          <p><span className="font-medium text-foreground">활용 목적</span><br />{model.purpose}</p>
         </div>
       </section>
 
