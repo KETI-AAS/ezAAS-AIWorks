@@ -3,3 +3,6 @@ pandas
 scipy
 openpyxl
 pyarrow
+fastapi
+uvicorn
+python-multipart

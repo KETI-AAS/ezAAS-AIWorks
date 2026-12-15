@@ -143,7 +143,7 @@ cp .env.example .env
 
 # 전처리 에이전트 — 실행 스크립트가 .venv 를 씀
 (cd services/dataset-engine/preprocessing-agent && uv venv --python 3.12 .venv \
-  && uv pip install --python .venv/bin/python -r requirements.txt fastapi uvicorn python-multipart)
+  && uv pip install --python .venv/bin/python -r requirements.txt)
 
 # DeployEngine — 그 저장소 규칙대로
 (cd ../DeployEngine && uv sync)
