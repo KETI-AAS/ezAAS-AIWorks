@@ -1,8 +1,8 @@
 import { HomeExplorer } from "@/components/home/home-explorer"
 import { isRegistryEngineLive } from "@/lib/config"
-import { loadCatalogPairs } from "@/lib/api/capability-discovery-catalog"
+import { loadCatalogPairs } from "@/lib/api/registry-engine-catalog"
 
-// 실제 연결 모드에서는 등록된 쌍을 요청마다 DB(capability-discovery)에서 읽는다.
+// 실제 연결 모드에서는 등록된 쌍을 요청마다 DB(RegistryEngine)에서 읽는다.
 export const dynamic = "force-dynamic"
 
 export default async function HomePage() {

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 
 import { isRegistryEngineLive } from "@/lib/config"
 
-import { AasEditLayout } from "@/components/registry/aas-edit-layout"
+import { AasEditLayout } from "@/components/registry-engine/registry/aas-edit-layout"
 import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
 import { datasets, getDataset } from "@/lib/registry-data"
 
@@ -21,7 +21,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params
   const dataset = getDataset(id)
-  if (!dataset) return { title: "Dataset Not Found" }
+  if (!dataset) return { title: "데이터셋을 찾을 수 없습니다" }
   return { title: `${dataset.name} · AAS 모델 수정` }
 }
 

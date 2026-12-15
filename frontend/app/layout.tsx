@@ -1,32 +1,37 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 
 import { AppShell } from '@/components/app-shell'
 import { AuthProvider } from '@/components/auth/auth-provider'
-import { BackgroundJobProvider } from '@/components/jobs/background-job-provider'
+import { BackgroundJobProvider } from '@/components/deploy-engine/jobs/background-job-provider'
 import { RefreshLoadingOverlay } from '@/components/refresh-loading-overlay'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { APP_NAME, APP_TAGLINE } from '@/lib/brand'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
+// 본문 글꼴은 ezmodel-view 와 같은 Pretendard(한글) — public/fonts/PretendardVariable.woff2
+const pretendard = localFont({ src: '../public/fonts/PretendardVariable.woff2', display: 'swap', variable: '--font-pretendard' })
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
 })
 
 export const metadata: Metadata = {
-  title: 'AI Model Registry — 제조 현장을 위한 AI 모델 탐색 플랫폼',
+  title: { default: `${APP_NAME} — ${APP_TAGLINE}`, template: `%s · ${APP_NAME}` },
   description:
-    '제조 현장 엔지니어가 AI 모델을 쉽게 탐색하고 활용할 수 있는 AI Model Registry. 모델의 목적, 학습 데이터, 결과, 활용처를 직관적으로 이해하세요.',
+    `제조 현장 엔지니어가 AI 모델 · 데이터셋을 찾고, 등록하고, 학습 · 추론에 쓰는 ${APP_NAME}. 모델의 목적, 학습 데이터, 결과, 활용처를 한눈에 봅니다.`,
   generator: 'v0.app',
 }
 
 export const viewport: Viewport = {
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'white' },
+    { media: '(prefers-color-scheme: light)', color: '#f4f7fb' },
     { media: '(prefers-color-scheme: dark)', color: '#1a1d24' },
   ],
 }
@@ -39,7 +44,7 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${geistSans.variable} ${geistMono.variable} bg-background`}
+      className={`${pretendard.variable} ${geistSans.variable} ${geistMono.variable} bg-background`}
       suppressHydrationWarning
     >
       <head>
@@ -70,7 +75,9 @@ export default function RootLayout({
         >
           <AuthProvider>
             <BackgroundJobProvider>
-              <AppShell>{children}</AppShell>
+              <TooltipProvider>
+                <AppShell>{children}</AppShell>
+              </TooltipProvider>
             </BackgroundJobProvider>
           </AuthProvider>
           <Toaster />

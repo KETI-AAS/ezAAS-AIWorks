@@ -3,7 +3,7 @@
 //   = 등록 서비스 GET /catalog/models/{새 버전}(lineage · ancestry) = 화면 /models/reg-{새 버전} 의 「train-lineage-line」.
 // 바탕 모델(출발 버전) 상세에는 줄이 없어야 한다(학습으로 생긴 버전이 아니다). 콘솔 오류는 알려진 예외 셋 밖 0.
 // 원문은 V1_OUT(리포 밖)에만. 요약에는 번호 · 수 · 참거짓만 — 모델 이름 · 칸 값을 쓰지 않는다.
-// 환경: V1_BASE · V1_REG · V1_DE · V1_ACTOR · V1_OUT · V1_LINEAGE_VERSION(학습으로 생긴 새 버전) · V1_LINEAGE_RUN(그 학습 실행)
+// 환경: V1_BASE · V1_REG · V1_DEPLOY_ENGINE · V1_ACTOR · V1_OUT · V1_LINEAGE_VERSION(학습으로 생긴 새 버전) · V1_LINEAGE_RUN(그 학습 실행)
 import { expect, test, type ConsoleMessage, type Page } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
@@ -15,7 +15,7 @@ const need = (name: string) => {
   return v
 }
 const REG = need("V1_REG")
-const DE = need("V1_DE")
+const DEPLOY_ENGINE = need("V1_DEPLOY_ENGINE")
 const ACTOR = need("V1_ACTOR")
 const OUT = need("V1_OUT")
 const VERSION = Number(need("V1_LINEAGE_VERSION"))
@@ -55,7 +55,7 @@ test("v1 모델 상세 계보 한 줄 = 등록 서비스 GET = 엔진 학습 기
   const seen = watch(page)
 
   // 엔진: 이 학습이 무엇에서 출발해 어느 버전을 만들었나
-  const report = await call(DE, `/train-runs/${RUN_ID}/report`)
+  const report = await call(DEPLOY_ENGINE, `/train-runs/${RUN_ID}/report`)
   saveRaw("engine-report.json", report.body)
   expect(report.status).toBe(200)
   const engineBase = report.body.run?.base_ai_model_version_id ?? null

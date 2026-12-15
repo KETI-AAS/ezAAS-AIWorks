@@ -1,5 +1,5 @@
 // 결과 한 장(9월 「최종 판정 · 입력한 값」 꼴)에 올릴 값. 순수 모듈.
-// 값은 모두 DE 가 준 결과와 보낸 입력에서 온다 — 9월 화면의 견본 점수 · 시간 같은 값은 만들지 않는다.
+// 값은 모두 DeployEngine 이 준 결과와 보낸 입력에서 온다 — 9월 화면의 견본 점수 · 시간 같은 값은 만들지 않는다.
 import type { OutputField } from "@/lib/inference/contract"
 import { formatOutput } from "@/lib/inference/result-registry"
 

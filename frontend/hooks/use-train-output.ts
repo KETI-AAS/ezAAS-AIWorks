@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 
-import { getTrainRunLogs, trainRunLogEventsUrl } from "@/lib/de/client"
+import { getTrainRunLogs, trainRunLogEventsUrl } from "@/lib/deploy-engine/client"
 import { appendOutput, EMPTY_OUTPUT, type OutputBatch, type OutputState } from "@/lib/training/output-lines"
 
 // 우리 화면(09ba2fc) hooks/use-job-output.ts 에서 학습 몫만 옮겼다(registry 0275).

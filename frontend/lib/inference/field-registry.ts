@@ -1,16 +1,16 @@
 // 입력 dtype → 칸 부품. 새 부품은 여기 한 줄을 더한다.
 import type { ComponentType } from "react"
 
-import { AudioField } from "@/components/inference/fields/audio-field"
-import { FileField } from "@/components/inference/fields/file-field"
-import { ImageField } from "@/components/inference/fields/image-field"
-import { JsonField } from "@/components/inference/fields/json-field"
-import { NumberField } from "@/components/inference/fields/number-field"
-import { SelectField } from "@/components/inference/fields/select-field"
-import { TextField } from "@/components/inference/fields/text-field"
-import { ToggleField } from "@/components/inference/fields/toggle-field"
-import type { FieldPartProps, FilePartProps } from "@/components/inference/fields/types"
-import { UnsupportedField } from "@/components/inference/fields/unsupported-field"
+import { AudioField } from "@/components/deploy-engine/inference/fields/audio-field"
+import { FileField } from "@/components/deploy-engine/inference/fields/file-field"
+import { ImageField } from "@/components/deploy-engine/inference/fields/image-field"
+import { JsonField } from "@/components/deploy-engine/inference/fields/json-field"
+import { NumberField } from "@/components/deploy-engine/inference/fields/number-field"
+import { SelectField } from "@/components/deploy-engine/inference/fields/select-field"
+import { TextField } from "@/components/deploy-engine/inference/fields/text-field"
+import { ToggleField } from "@/components/deploy-engine/inference/fields/toggle-field"
+import type { FieldPartProps, FilePartProps } from "@/components/deploy-engine/inference/fields/types"
+import { UnsupportedField } from "@/components/deploy-engine/inference/fields/unsupported-field"
 
 import { isFileField, type InputField } from "./contract"
 

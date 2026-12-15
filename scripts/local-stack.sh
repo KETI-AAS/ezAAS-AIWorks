@@ -59,8 +59,8 @@ wait_ready() {
 
 cmd_of() {
   case "$1" in
-    registry)      echo "cd '$ROOT/services/capability-discovery' && exec .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port $REGISTRY_ENGINE_PORT" ;;
-    dataset)       echo "cd '$ROOT/services/dataset-orchestration' && export PORT=$DATASET_ENGINE_PORT && exec poetry run uvicorn app.main:app --host 127.0.0.1 --port $DATASET_ENGINE_PORT" ;;
+    registry)      echo "cd '$ROOT/services/registry-engine' && exec .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port $REGISTRY_ENGINE_PORT" ;;
+    dataset)       echo "cd '$ROOT/services/dataset-engine' && export PORT=$DATASET_ENGINE_PORT && exec poetry run uvicorn app.main:app --host 127.0.0.1 --port $DATASET_ENGINE_PORT" ;;
     deploy-api)    echo "cd '$DEPLOY_ENGINE_DIR' && set -a && . ./.env && set +a && export AAS_API_PORT=$DEPLOY_ENGINE_PORT && exec uv run aas-api" ;;
     # 등록 검증(prep) · 추론(inference) 워커. 학습은 따로 띄워야 한다(DeployEngine 규칙).
     deploy-worker) echo "cd '$DEPLOY_ENGINE_DIR' && set -a && . ./.env && set +a && exec uv run aas-worker --kinds prep,inference" ;;
@@ -68,7 +68,7 @@ cmd_of() {
     # 모델 · 학습 · 빌드 컨테이너를 띄우는 쪽(도커 소켓을 쥔다). 로컬은 기본 bridge + 포트로 띄운다.
     deploy-control) echo "cd '$DEPLOY_ENGINE_DIR' && set -a && . ./.env && set +a && exec uv run aas-control" ;;
     deploy-agent)  echo "cd '$DEPLOY_ENGINE_DIR' && set -a && . ./.env && set +a && exec uv run aas-agent" ;;
-    preprocessing) echo "cd '$ROOT/services/preprocessing-agent' && exec .venv/bin/uvicorn server:app --host 127.0.0.1 --port $PREPROCESSING_AGENT_PORT" ;;
+    preprocessing) echo "cd '$ROOT/services/dataset-engine/preprocessing-agent' && exec .venv/bin/uvicorn server:app --host 127.0.0.1 --port $PREPROCESSING_AGENT_PORT" ;;
     front)         echo "cd '$ROOT/frontend' && exec node scripts/with-root-env.mjs dev -p $AIWORKS_FRONT_PORT" ;;
     *) echo ""; return 1 ;;
   esac

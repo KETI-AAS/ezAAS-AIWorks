@@ -15,7 +15,7 @@ import {
 } from "lucide-react"
 import { useMemo, useState } from "react"
 
-import { PairCard } from "@/components/pairs/pair-card"
+import { PairCard } from "@/components/registry-engine/pairs/pair-card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -43,7 +43,7 @@ import {
   models,
   taskTypes,
 } from "@/lib/registry-data"
-import type { CatalogPairs } from "@/lib/api/capability-discovery-catalog"
+import type { CatalogPairs } from "@/lib/api/registry-engine-catalog"
 
 /** 상단 숫자. catalog 가 있으면(실제 연결 모드) DB 에서 읽은 값, 없으면 예시 데이터. */
 function statsOf(catalog?: CatalogPairs) {
@@ -61,7 +61,7 @@ function statsOf(catalog?: CatalogPairs) {
       value: catalog ? catalog.modelCount : models.length,
       icon: Cpu,
     },
-    { key: "pairs", label: "연계 페어", value: pairs.length, icon: Boxes },
+    { key: "pairs", label: "학습 조합", value: pairs.length, icon: Boxes },
     {
       key: "downloadable",
       label: "다운로드 가능",
@@ -155,10 +155,11 @@ export function HomeExplorer({ catalog, catalogError }: { catalog?: CatalogPairs
       )}
       {/* Hero */}
       <section className="flex flex-col items-center gap-6 pt-6 text-center md:pt-10">
-        <div className="flex flex-col gap-4">
-          <h1 className="mx-auto max-w-3xl text-3xl font-semibold tracking-tight text-balance md:text-5xl">
+        <div className="flex flex-col items-center gap-4">
+          <p className="signal-eyebrow">AI WORKS · ezAAS</p>
+          <h1 className="mx-auto max-w-3xl text-3xl font-bold tracking-tight text-balance md:text-5xl">
             AAS 기반{" "}
-            <span className="text-primary">
+            <span className="signal-text-gradient">
               제조 AI 자산 관리 플랫폼
             </span>
           </h1>
@@ -182,6 +183,7 @@ export function HomeExplorer({ catalog, catalogError }: { catalog?: CatalogPairs
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="데이터셋, 모델, 태그로 검색하세요"
+              aria-label="학습 조합 검색"
               className="h-11 border-0 bg-transparent pl-9 text-sm shadow-none focus-visible:ring-0"
             />
           </div>
@@ -247,7 +249,7 @@ export function HomeExplorer({ catalog, catalogError }: { catalog?: CatalogPairs
           />
 
           <FilterDropdown
-            label="AI Task"
+            label="작업 유형"
             options={taskTypes}
             selected={selectedTasks}
             onChange={setSelectedTasks}
@@ -343,7 +345,7 @@ export function HomeExplorer({ catalog, catalogError }: { catalog?: CatalogPairs
               </EmptyMedia>
 
               <EmptyTitle>
-                {pairsSource.length === 0 ? "등록된 페어가 없습니다" : "검색 결과가 없습니다"}
+                {pairsSource.length === 0 ? "등록된 학습 조합이 없습니다" : "검색 결과가 없습니다"}
               </EmptyTitle>
 
               <EmptyDescription>

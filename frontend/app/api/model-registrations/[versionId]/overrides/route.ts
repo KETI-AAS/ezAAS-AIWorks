@@ -20,7 +20,7 @@ export function POST(request: Request, ctx: { params: Promise<{ versionId: strin
 async function call(request: Request, { params }: { params: Promise<{ versionId: string }> }, requestId: string): Promise<Response> {
   const { versionId } = await params
   if (!/^[1-9][0-9]*$/.test(versionId)) {
-    return errorResponse(400, "registration.bad_request", "모델 판 번호가 올바르지 않다", false)
+    return errorResponse(400, "registration.bad_request", "모델 버전 번호가 올바르지 않습니다", false)
   }
   const headers = new Headers({ "content-type": "application/json" })
   headers.set(REQUEST_ID_HEADER, requestId)
@@ -40,6 +40,6 @@ async function call(request: Request, { params }: { params: Promise<{ versionId:
     }
     return new Response(upstream.body, { status: upstream.status, headers: out })
   } catch {
-    return errorResponse(503, "registration.service_unreachable", "모델 등록 서비스에 닿지 못했다", true)
+    return errorResponse(503, "registration.service_unreachable", "모델 등록 서비스에 연결하지 못했습니다", true)
   }
 }

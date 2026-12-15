@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { getModelVersion, getPrepJob, prepJobEventsUrl, type ModelVersionStatus, type PrepJobBody } from "@/lib/de/client"
+import { getModelVersion, getPrepJob, prepJobEventsUrl, type ModelVersionStatus, type PrepJobBody } from "@/lib/deploy-engine/client"
 import { isNeedsReviewJob } from "@/lib/register/prep-job-view"
 
 const TERMINAL = new Set(["succeeded", "failed"])

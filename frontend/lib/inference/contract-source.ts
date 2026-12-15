@@ -3,11 +3,11 @@ if (typeof window !== "undefined") {
   throw new Error("lib/inference/contract-source.ts 는 서버에서만 불러올 수 있다")
 }
 
-import type { InputContractView, ModelVersionStatus } from "@/lib/de/client"
+import type { InputContractView, ModelVersionStatus } from "@/lib/deploy-engine/client"
 import { deployEngineUrl } from "@/lib/config"
 import { serverActorRecord } from "@/lib/registry/actor-header"
 import type { ContractResult } from "./contract"
-import { readContractFromDe } from "./de/read-contract"
+import { readContractFromDeployEngine } from "./deploy-engine/read-contract"
 
 type Fetched = { ok: true; data: unknown } | { ok: false; detail: string }
 
@@ -52,9 +52,9 @@ async function loadFromEngine(versionId: number, requestId?: string): Promise<Co
   if (!spec.ok) return engineFail(spec.detail)
   const view = spec.data as InputContractView
   // 판 상태는 「왜 아직 못 쓰나」를 말할 때만 쓴다. 명세가 준비됐으면 그 읽기가 실패해도 막지 않는다.
-  if (view.prepared === true) return readContractFromDe(view, null, versionId)
+  if (view.prepared === true) return readContractFromDeployEngine(view, null, versionId)
   if (!version.ok) return engineFail(version.detail)
-  return readContractFromDe(view, version.data as ModelVersionStatus, versionId)
+  return readContractFromDeployEngine(view, version.data as ModelVersionStatus, versionId)
 }
 
 // 요청마다 읽는다. 엔진 판이 바뀌어도 서버를 다시 띄우지 않아 반영된다. 화면 id 는 모른다(고르는 곳은 부르는 쪽).

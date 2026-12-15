@@ -2,9 +2,9 @@
 
 import { useState } from "react"
 
-import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
+import { useBackgroundJobs } from "@/components/deploy-engine/jobs/background-job-provider"
 import { newClientKey } from "@/lib/client-key"
-import { submitTrainRun, type TrainAlgorithmList } from "@/lib/de/client"
+import { submitTrainRun, type TrainAlgorithmList } from "@/lib/deploy-engine/client"
 import { trainRunActivityId, trainRunHref, trainRunTitle } from "@/lib/jobs/request-activity"
 import { metricsFor } from "@/lib/training/choices"
 import { buildTrainRunBody, type TrainForm } from "@/lib/training/request-body"

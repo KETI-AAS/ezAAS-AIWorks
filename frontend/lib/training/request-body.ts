@@ -1,6 +1,6 @@
 // 폼 글자 → POST /train-runs 본문. 화면이 막는 것은 꼴뿐이고, 범위 규칙(bad_threshold)과
 // 검증 조각 규칙(valid_split_required)은 엔진 거절 문구를 그대로 보인다. 순수 모듈.
-import type { TrainMetric, TrainRunBody } from "@/lib/de/client"
+import type { TrainMetric, TrainRunBody } from "@/lib/deploy-engine/client"
 
 import { paramFields, parseParam, toNumber } from "./params"
 import type { LockedContract } from "./train-contract"
@@ -53,12 +53,12 @@ function checkRatios(form: TrainForm, errors: FieldError[]): [number, number, nu
 function checkValidation(form: TrainForm, metrics: TrainMetric[] | null, errors: FieldError[]): TrainRunBody["validation"] {
   if (!form.validationOn) return null
   if (metrics === null) {
-    errors.push({ field: "metric", message: "지표 목록을 불러오지 못해 문턱을 적을 수 없습니다." })
+    errors.push({ field: "metric", message: "지표 목록을 불러오지 못해 통과 기준을 정할 수 없습니다." })
   } else if (!metrics.some((m) => m.name === form.metric)) {
     errors.push({ field: "metric", message: "이 문제 종류의 지표를 고르세요." })
   }
   const th = toNumber(form.threshold)
-  if (th === null) errors.push({ field: "threshold", message: "문턱을 숫자로 적으세요." })
+  if (th === null) errors.push({ field: "threshold", message: "통과 기준을 숫자로 적어 주세요." })
   return { metric: form.metric, threshold: th ?? 0 }
 }
 

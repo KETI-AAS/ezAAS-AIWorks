@@ -6,7 +6,7 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: var(--font-geist-sans), 'Geist Fallback';
+  --font-sans: var(--font-pretendard), var(--font-geist-sans), 'Geist Fallback', sans-serif;
   --font-mono: var(--font-geist-mono), 'Geist Mono Fallback';
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -25,6 +25,11 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-strong: var(--warning-strong);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -49,39 +54,58 @@
 }
 
 :root {
+  /* 밝은 모드 색은 ezmodel-view(AAS 데이터 표준맵, ezmodel-view/frontend-demo)와 같다 — ezAAS 블루 강조 */
   color-scheme: light;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.21 0.02 257);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.02 257);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.02 257);
-  --primary: oklch(0.55 0.2 258);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.968 0.007 248);
-  --secondary-foreground: oklch(0.32 0.02 257);
-  --muted: oklch(0.97 0.005 248);
-  --muted-foreground: oklch(0.55 0.02 257);
-  --accent: oklch(0.96 0.02 254);
-  --accent-foreground: oklch(0.45 0.18 258);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.927 0.008 255);
-  --input: oklch(0.927 0.008 255);
-  --ring: oklch(0.55 0.2 258);
-  --chart-1: oklch(0.55 0.2 258);
-  --chart-2: oklch(0.68 0.15 232);
-  --chart-3: oklch(0.7 0.13 195);
-  --chart-4: oklch(0.62 0.17 277);
-  --chart-5: oklch(0.78 0.13 210);
-  --radius: 0.875rem;
-  --sidebar: oklch(0.99 0.003 255);
-  --sidebar-foreground: oklch(0.21 0.02 257);
-  --sidebar-primary: oklch(0.55 0.2 258);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.96 0.02 254);
-  --sidebar-accent-foreground: oklch(0.45 0.18 258);
-  --sidebar-border: oklch(0.927 0.008 255);
-  --sidebar-ring: oklch(0.55 0.2 258);
+  --background: #f4f7fb;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f8;
+  --secondary-foreground: #0f172a;
+  --muted: #eef2f8;
+  --muted-foreground: #5b6b85;
+  --accent: #e8eefb;
+  --accent-foreground: #1d4ed8;
+  --destructive: #dc2626;
+  --success: #059669;
+  --success-foreground: #ffffff;
+  --warning: #f59e0b;
+  --warning-foreground: #78350f;
+  --warning-strong: #b45309;
+  --border: #e2e8f0;
+  --input: #d5dde9;
+  --ring: #2563eb;
+  --chart-1: #2563eb;
+  --chart-2: #3b82f6;
+  --chart-3: #0ea5e9;
+  --chart-4: #7c3aed;
+  --chart-5: #d97706;
+  --radius: 0.75rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8eefb;
+  --sidebar-accent-foreground: #1d4ed8;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #2563eb;
+
+  /* ezmodel-view 화면 공통 토큰(이름도 같게 둔다) */
+  --signal-bg: #f4f7fb;
+  --signal-panel: #ffffff;
+  --signal-card: #f6f8fc;
+  --signal-card-strong: #e8eefb;
+  --signal-line: #e3e9f2;
+  --signal-line-strong: #c9d5e8;
+  --signal-accent: #2563eb;
+  --signal-accent-bright: #1d4ed8;
+  --signal-eyebrow: #0369a1;
+  --signal-gradient: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+  --signal-text-gradient: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
 }
 
 .dark {
@@ -101,6 +125,11 @@
   --accent: oklch(0.3 0.04 258);
   --accent-foreground: oklch(0.85 0.08 256);
   --destructive: oklch(0.704 0.191 22.216);
+  --success: oklch(0.72 0.15 155);
+  --success-foreground: oklch(0.16 0.02 258);
+  --warning: oklch(0.8 0.15 80);
+  --warning-foreground: oklch(0.2 0.03 60);
+  --warning-strong: oklch(0.83 0.14 80);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 13%);
   --ring: oklch(0.66 0.17 256);
@@ -117,6 +146,17 @@
   --sidebar-accent-foreground: oklch(0.85 0.08 256);
   --sidebar-border: oklch(1 0 0 / 9%);
   --sidebar-ring: oklch(0.66 0.17 256);
+  --signal-bg: oklch(0.17 0.013 258);
+  --signal-panel: oklch(0.21 0.016 258);
+  --signal-card: oklch(0.24 0.016 258);
+  --signal-card-strong: oklch(0.3 0.04 258);
+  --signal-line: oklch(1 0 0 / 9%);
+  --signal-line-strong: oklch(1 0 0 / 16%);
+  --signal-accent: oklch(0.66 0.17 256);
+  --signal-accent-bright: oklch(0.75 0.14 250);
+  --signal-eyebrow: oklch(0.78 0.11 230);
+  --signal-gradient: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+  --signal-text-gradient: linear-gradient(135deg, #60a5fa 0%, #38bdf8 100%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -137,6 +177,11 @@
     --accent: oklch(0.3 0.04 258);
     --accent-foreground: oklch(0.85 0.08 256);
     --destructive: oklch(0.704 0.191 22.216);
+    --success: oklch(0.72 0.15 155);
+    --success-foreground: oklch(0.16 0.02 258);
+    --warning: oklch(0.8 0.15 80);
+    --warning-foreground: oklch(0.2 0.03 60);
+    --warning-strong: oklch(0.83 0.14 80);
     --border: oklch(1 0 0 / 9%);
     --input: oklch(1 0 0 / 13%);
     --ring: oklch(0.66 0.17 256);
@@ -153,6 +198,116 @@
     --sidebar-accent-foreground: oklch(0.85 0.08 256);
     --sidebar-border: oklch(1 0 0 / 9%);
     --sidebar-ring: oklch(0.66 0.17 256);
+    --signal-bg: oklch(0.17 0.013 258);
+    --signal-panel: oklch(0.21 0.016 258);
+    --signal-card: oklch(0.24 0.016 258);
+    --signal-card-strong: oklch(0.3 0.04 258);
+    --signal-line: oklch(1 0 0 / 9%);
+    --signal-line-strong: oklch(1 0 0 / 16%);
+    --signal-accent: oklch(0.66 0.17 256);
+    --signal-accent-bright: oklch(0.75 0.14 250);
+    --signal-eyebrow: oklch(0.78 0.11 230);
+    --signal-gradient: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+    --signal-text-gradient: linear-gradient(135deg, #60a5fa 0%, #38bdf8 100%);
+  }
+}
+
+/*
+ * 등록 화면(register-parts · validation-groups · registration-result …)이 쓰는 상태 색 이름.
+ * 따로 색을 정하지 않고 위 상태 토큰(success · warning · destructive · primary)에서 만든다 — 다크 모드도 그대로 따라간다.
+ */
+:root {
+  --reg-ok-fg: var(--success);
+  --reg-ok-bg: color-mix(in oklch, var(--success) 10%, transparent);
+  --reg-ok-bd: color-mix(in oklch, var(--success) 35%, transparent);
+  --reg-warn-fg: var(--warning-strong);
+  --reg-warn-bg: color-mix(in oklch, var(--warning) 14%, transparent);
+  --reg-warn-bd: color-mix(in oklch, var(--warning) 45%, transparent);
+  --reg-err-fg: var(--destructive);
+  --reg-err-bg: color-mix(in oklch, var(--destructive) 8%, transparent);
+  --reg-err-bd: color-mix(in oklch, var(--destructive) 35%, transparent);
+  --reg-run-fg: var(--primary);
+  --reg-run-bg: color-mix(in oklch, var(--primary) 8%, transparent);
+  --reg-run-bd: color-mix(in oklch, var(--primary) 35%, transparent);
+  --reg-wait-fg: var(--muted-foreground);
+  --reg-wait-bg: var(--muted);
+  --reg-wait-bd: var(--border);
+  --reg-req-fg: var(--destructive);
+  --reg-req-bd: color-mix(in oklch, var(--destructive) 35%, transparent);
+  --reg-divider: var(--border);
+}
+
+/* ezmodel-view 와 같은 화면 부품 꼴(frontend-demo/src/styles/globals.css 의 signal-* 를 옮김) */
+@layer utilities {
+  .signal-panel {
+    background: var(--signal-panel);
+    border: 1px solid var(--signal-line);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -20px rgba(15, 23, 42, 0.18);
+  }
+  .signal-card {
+    background: var(--signal-card);
+    border: 1px solid var(--signal-line);
+  }
+  .signal-highlight {
+    background:
+      radial-gradient(120% 140% at 0% 0%, color-mix(in oklch, var(--signal-accent) 10%, transparent) 0%, transparent 55%),
+      linear-gradient(90deg, var(--signal-card-strong) 0%, var(--signal-card) 55%, var(--signal-panel) 100%);
+    border: 1px solid var(--signal-line-strong);
+    box-shadow: 0 12px 32px -22px rgba(37, 99, 235, 0.35);
+  }
+  .signal-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: fit-content;
+    padding: 0.32rem 0.9rem 0.32rem 0.75rem;
+    border: 1px solid color-mix(in oklch, var(--signal-eyebrow) 25%, transparent);
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--signal-eyebrow) 7%, transparent);
+    color: var(--signal-eyebrow);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  .signal-eyebrow::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--signal-eyebrow);
+    box-shadow: 0 0 6px rgba(14, 165, 233, 0.6);
+  }
+  .signal-gradient {
+    background-image: var(--signal-gradient);
+    box-shadow: 0 8px 20px -10px rgba(37, 99, 235, 0.55);
+  }
+  .signal-gradient:hover {
+    filter: brightness(1.08);
+  }
+  .signal-text-gradient {
+    background-image: var(--signal-text-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .signal-backdrop {
+    background:
+      radial-gradient(55% 45% at 15% 0%, rgba(37, 99, 235, 0.07) 0%, transparent 70%),
+      radial-gradient(45% 40% at 85% 25%, rgba(14, 165, 233, 0.06) 0%, transparent 70%),
+      var(--signal-bg);
+  }
+  .signal-grid-bg {
+    background-image:
+      linear-gradient(rgba(37, 99, 235, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(37, 99, 235, 0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 

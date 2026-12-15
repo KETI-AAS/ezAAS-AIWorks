@@ -4,7 +4,7 @@ import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
-// DatasetEngine(services/dataset-orchestration) 중계. 브라우저는 이 길만 부르고, 여기서 DATASET_ENGINE_URL 의 /api/v1 로 넘긴다.
+// DatasetEngine(services/dataset-engine) 중계. 브라우저는 이 길만 부르고, 여기서 DATASET_ENGINE_URL 의 /api/v1 로 넘긴다.
 // 그래서 DatasetEngine 주소는 빌드에 박히지 않고, 바꾸면 front 재시작만 하면 된다.
 // 업로드(최대 수 GB)도 이 길이라 본문은 읽지 않고 그대로 흘린다.
 

@@ -1,5 +1,5 @@
 /**
- * 저장소 둘러보기(브라우저에서 부른다). 같은 출처의 /api/storage 중계만 부르고, 중계가 capability-discovery 로 넘긴다.
+ * 저장소 둘러보기(브라우저에서 부른다). 같은 출처의 /api/storage 중계만 부르고, 중계가 RegistryEngine 로 넘긴다.
  * 읽기만 한다 — AI Works 테이블 storage_object 행과 RustFS 버킷 · 객체 목록, 그리고 내려받기 주소.
  */
 

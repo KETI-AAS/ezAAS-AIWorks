@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 
 import { isRegistryEngineLive } from "@/lib/config"
 
-import { AasEditLayout } from "@/components/registry/aas-edit-layout"
+import { AasEditLayout } from "@/components/registry-engine/registry/aas-edit-layout"
 import { buildModelAasEnv } from "@/lib/aas/mock-aas"
 import { getModel, models } from "@/lib/registry-data"
 
@@ -21,7 +21,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params
   const model = getModel(id)
-  if (!model) return { title: "Model Not Found" }
+  if (!model) return { title: "모델을 찾을 수 없습니다" }
   return { title: `${model.name} · AAS 모델 수정` }
 }
 

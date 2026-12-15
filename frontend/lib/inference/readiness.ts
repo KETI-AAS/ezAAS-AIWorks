@@ -4,14 +4,14 @@ if (typeof window !== "undefined") {
   throw new Error("lib/inference/readiness.ts 는 서버에서만 불러올 수 있다")
 }
 
-import { bindingFor } from "@/lib/de/bindings"
+import { bindingFor } from "@/lib/deploy-engine/bindings"
 import { registeredVersionOf } from "@/lib/registry/deploy-target"
 import { getRegistration } from "@/lib/registry/registrations"
 import { loadContract } from "./contract-source"
 import { loadDevSeedContract } from "./dev-seed-contract"
 import type { InferenceEntry } from "./readiness-reason"
 
-// 계약을 읽을 수 있고 DE 연결이 있을 때만 ready.
+// 계약을 읽을 수 있고 DeployEngine 연결이 있을 때만 ready.
 // requestId 는 엔진으로 가는 부름에 X-Request-ID 로 붙는다(없으면 안 붙인다).
 export async function inferenceEntryFor(modelId: string, requestId?: string): Promise<InferenceEntry> {
   const registered = registeredVersionOf(modelId)

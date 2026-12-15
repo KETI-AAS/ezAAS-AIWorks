@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 
-import { ModelCard } from "@/components/registry/model-card"
+import { ModelCard } from "@/components/registry-engine/registry/model-card"
 import { buttonVariants } from "@/components/ui/button"
 import type { HomeModelLine } from "@/lib/registry/home-models"
 

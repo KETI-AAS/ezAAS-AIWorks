@@ -12,10 +12,10 @@ import {
   submitInferenceJob,
   type JobBody,
   type PredictAccepted,
-} from "@/lib/de/client"
+} from "@/lib/deploy-engine/client"
 import { newClientKey } from "@/lib/client-key"
-import { messageForError } from "@/lib/de/messages"
-import { failNotice } from "@/lib/de/predict-flow"
+import { messageForError } from "@/lib/deploy-engine/messages"
+import { failNotice } from "@/lib/deploy-engine/predict-flow"
 import { uploadInputFile } from "@/lib/inference/file-upload"
 import { readJobParams, writeJobParams } from "@/lib/inference/job-url"
 import { weakestProvenance, type Provenance } from "@/lib/inference/provenance"
@@ -24,7 +24,7 @@ import { createSettleGate } from "@/lib/inference/settle-gate"
 import { inferenceScreenHref, requestActivityId, settleUpload, type TrackSpec } from "@/lib/jobs/request-activity"
 import { FILE_ROUTE_MISSING, type SmallRun, type SmallRuns } from "@/lib/inference/small-run"
 
-// 이 탭에서 끝난 실행. 이력 경로를 DE 가 아직 주지 않을 때만 이력 탭이 쓴다.
+// 이 탭에서 끝난 실행. 이력 경로를 DeployEngine 이 아직 주지 않을 때만 이력 탭이 쓴다.
 export type LocalRun = {
   startedAt: number
   resultId: number
@@ -85,7 +85,7 @@ export type HeldRuns = {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 // servingState 가 on 으로 바뀌면 Retry-After 를 기다리지 않고 바로 다시 보낸다. onWait 은 상태를 새로 읽을 때 쓴다.
-// 줄 수 상한은 화면이 두지 않는다. 너무 많으면 DE 가 400 으로 돌려주고 그 문구를 그대로 보인다.
+// 줄 수 상한은 화면이 두지 않는다. 너무 많으면 DeployEngine 이 400 으로 돌려주고 그 문구를 그대로 보인다.
 export function useInferenceRun(
   versionId: number | null,
   compositionId: number | null,
@@ -464,7 +464,7 @@ export function useInferenceRun(
     if (id) void settle(id, true)
   }, [settle])
 
-  // 이 화면에서 처음부터 잰 시간, 아니면 다시 붙은 실행의 DE 실행 시간. elapsedFromDe 가 참이면 DE 값이다.
+  // 이 화면에서 처음부터 잰 시간, 아니면 다시 붙은 실행의 DeployEngine 실행 시간. elapsedFromDe 가 참이면 DeployEngine 값이다.
   const elapsedMs = phase === "done" ? (duration?.ms ?? null) : null
   const elapsedFromDe = phase === "done" && duration?.fromDe === true
   return { ...state, elapsedMs, elapsedFromDe, session, run, runFile, runTableFile, cancel, retryRead }

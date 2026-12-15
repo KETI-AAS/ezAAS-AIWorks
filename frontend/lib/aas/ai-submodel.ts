@@ -1,6 +1,6 @@
 // AI 이름판(nameplate) · AI 데이터셋 서브모델을 읽는 순수 모듈. React · fetch 없음.
 // 하는 일: 서브모델 정확 판별 · 화면에 보일 구역(section) 펴기 · 클래스 이름 · 데이터 카테고리 · 추론 세 칸 미리 채우기.
-// 추론 세 칸의 읽는 규칙은 배포 엔진(DE)의 읽기와 같다 — 엔진 파일이 정본이고 여기는 낱말 목록만 베낀 것이다(import 하지 않는다).
+// 추론 세 칸의 읽는 규칙은 DeployEngine의 읽기와 같다 — 엔진 파일이 정본이고 여기는 낱말 목록만 베낀 것이다(import 하지 않는다).
 import { problemPrefill, type ProblemPrefill } from "./problem-kind"
 import type { AasReference, LangString, Submodel, SubmodelElement } from "./aas-types"
 
