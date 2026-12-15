@@ -155,10 +155,11 @@ export function HomeExplorer({ catalog, catalogError }: { catalog?: CatalogPairs
       )}
       {/* Hero */}
       <section className="flex flex-col items-center gap-6 pt-6 text-center md:pt-10">
-        <div className="flex flex-col gap-4">
-          <h1 className="mx-auto max-w-3xl text-3xl font-semibold tracking-tight text-balance md:text-5xl">
+        <div className="flex flex-col items-center gap-4">
+          <p className="signal-eyebrow">AI WORKS · ezAAS</p>
+          <h1 className="mx-auto max-w-3xl text-3xl font-bold tracking-tight text-balance md:text-5xl">
             AAS 기반{" "}
-            <span className="text-primary">
+            <span className="signal-text-gradient">
               제조 AI 자산 관리 플랫폼
             </span>
           </h1>

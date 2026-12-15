@@ -202,6 +202,7 @@ export function TrainingWorkbench({
   return (
     <>
       <PageHeader
+        eyebrow="AI TRAINING"
         width="wide"
         breadcrumb={[{ label: "AI 학습", href: "/training" }, { label: "학습 시작" }]}
         title="AI 학습 시작"

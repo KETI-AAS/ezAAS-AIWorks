@@ -15,6 +15,7 @@ export default async function TrainRunPage({ params }: { params: Promise<{ id: s
   return (
     <>
       <PageHeader
+        eyebrow="TRAINING JOB"
         width="medium"
         breadcrumb={[{ label: "AI 학습", href: "/training" }, { label: `학습 작업 ${id}` }]}
         title={`학습 작업 ${id}`}

@@ -197,6 +197,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
   return (
     <>
       <PageHeader
+        eyebrow="ADMIN"
         title="관리"
         description="등록된 자산 현황과 추론 준비 검사 결과, 학습 · 추론 작업 대기열을 한곳에서 봅니다."
       />

@@ -95,6 +95,7 @@ export function ModelExplorer({
   return (
     <RegistryExplorer<Model>
       title="AI 모델"
+      eyebrow="AI MODELS"
       description="제조 현장의 문제를 해결하는 AI 모델 카탈로그입니다. 적용 작업, 프레임워크, 아키텍처, 성능 지표 등으로 원하는 모델을 탐색하세요."
       searchPlaceholder="모델 이름, 적용 작업, 프레임워크, 태그로 검색하세요"
       items={models}

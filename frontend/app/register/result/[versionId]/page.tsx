@@ -25,6 +25,7 @@ export default async function RegistrationResultRoute({ params }: { params: Prom
   return (
     <>
       <PageHeader
+        eyebrow="REGISTRATION"
         width="medium"
         breadcrumb={[{ label: "AI 자산 등록", href: "/register" }, { label: `등록 결과 · 버전 ${versionId}` }]}
         title={`등록 결과 · 버전 ${versionId}`}

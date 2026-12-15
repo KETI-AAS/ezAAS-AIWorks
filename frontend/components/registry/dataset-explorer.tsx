@@ -57,6 +57,7 @@ export function DatasetExplorer({
   return (
     <RegistryExplorer<Dataset>
       title="AI 데이터셋"
+      eyebrow="AI DATASETS"
       description="AI 모델 학습에 사용된 데이터셋입니다. 적용 작업, 데이터 유형, 활용 분야 등 여러 조건을 조합해 원하는 데이터셋을 탐색하세요."
       searchPlaceholder="데이터셋 이름, 태그, 활용 분야로 검색하세요"
       items={datasets}

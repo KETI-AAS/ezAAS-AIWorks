@@ -97,6 +97,7 @@ export function PairsExplorer({ pairs, catalogError }: { pairs?: AssetPair[]; ca
   return (
     <>
       <PageHeader
+        eyebrow="AI ASSET PAIRS"
         width="wide"
         title="AI 자산 쌍"
         description="데이터셋 하나와 모델 하나를 AAS 정보로 묶은 쌍입니다. 어떤 데이터로 학습한 모델인지, 검증 결과와 함께 봅니다."

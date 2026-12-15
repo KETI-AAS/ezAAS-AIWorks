@@ -1213,10 +1213,9 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
   return (
     <div className="flex flex-col gap-10">
       {/* Step indicator */}
-      <div className="sticky top-16 z-10 -mx-4 border-b border-border bg-background/80 px-4 py-3 backdrop-blur-md md:-mx-8 md:px-8">
+      <div className="sticky top-[4.5rem] z-10 rounded-xl border border-[color:var(--signal-line)] bg-[color:var(--signal-panel)]/95 px-4 py-2 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.25)] backdrop-blur-md">
         <Stepper
           ariaLabel="등록 단계"
-          className="mx-auto max-w-4xl"
           onStepClick={goTo}
           steps={steps.map((s) => {
             const locked = (s.id === 2 && !isParsed) || (s.id === 3 && (!datasetFormComplete || !modelFormComplete))

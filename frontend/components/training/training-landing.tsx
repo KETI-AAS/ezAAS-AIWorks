@@ -11,7 +11,6 @@ import {
   Factory,
   FileSpreadsheet,
   Play,
-  Sparkles,
   Users,
 } from "lucide-react"
 
@@ -69,14 +68,11 @@ export function TrainingLanding() {
       {/* Hero */}
       <section className="grid items-center gap-10 lg:grid-cols-2">
         <div className="flex flex-col gap-6">
-          <span className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-primary">
-            <Sparkles className="size-4" />
-            AI Training
-          </span>
+          <p className="signal-eyebrow">AI TRAINING</p>
           <h1 className="text-balance text-4xl font-bold leading-tight tracking-tight md:text-5xl">
             내 데이터를 AI 모델에,
             <br />
-            <span className="text-primary">더 쉽고 빠르게.</span>
+            <span className="signal-text-gradient">더 쉽고 빠르게.</span>
           </h1>
           <p className="max-w-xl text-pretty text-base leading-7 text-muted-foreground">
             보유한 제조 현장의 레거시 데이터를 등록된 AI 모델과 연결하여 데이터 전처리부터 추가

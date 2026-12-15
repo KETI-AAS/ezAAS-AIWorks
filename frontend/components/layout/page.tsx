@@ -49,6 +49,7 @@ export function PageBreadcrumb({ items }: { items: Crumb[] }) {
  * 본문 PageContainer 와 같은 width 를 주면 가장자리가 맞는다.
  */
 export function PageHeader({
+  eyebrow,
   title,
   description,
   breadcrumb,
@@ -57,6 +58,8 @@ export function PageHeader({
   width = "default",
   className,
 }: {
+  /** 제목 위 영문 알약 라벨(ezmodel-view 의 signal-eyebrow 꼴). 예: "AI MODELS" */
+  eyebrow?: string
   title: React.ReactNode
   description?: React.ReactNode
   breadcrumb?: Crumb[]
@@ -68,13 +71,14 @@ export function PageHeader({
   return (
     <section
       data-slot="page-header"
-      className={cn("border-b border-border bg-muted/30 px-4 py-8 md:px-8 md:py-10", className)}
+      className={cn("border-b border-[color:var(--signal-line)] px-4 pt-8 pb-7 md:px-8 md:pt-10 md:pb-8", className)}
     >
       <div className={cn("mx-auto flex w-full flex-col gap-5", WIDTH[width])}>
         {breadcrumb && breadcrumb.length > 0 && <PageBreadcrumb items={breadcrumb} />}
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="flex min-w-0 flex-col gap-2">
-            <h1 className="text-balance text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
+          <div className="flex min-w-0 flex-col gap-2.5">
+            {eyebrow && <p className="signal-eyebrow">{eyebrow}</p>}
+            <h1 className="text-balance text-2xl font-bold tracking-tight md:text-[2rem]">{title}</h1>
             {description && (
               <p className="max-w-3xl text-pretty text-sm leading-relaxed text-muted-foreground md:text-base">
                 {description}

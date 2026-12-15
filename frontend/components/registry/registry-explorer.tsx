@@ -24,6 +24,8 @@ export interface SortOption {
 
 interface RegistryExplorerProps<T> {
   title: string
+  /** 머리말 위 영문 알약 라벨 */
+  eyebrow?: string
   description: string
   searchPlaceholder: string
   items: T[]
@@ -47,6 +49,7 @@ type Selected = Record<string, string[]>
 
 export function RegistryExplorer<T>({
   title,
+  eyebrow,
   description,
   searchPlaceholder,
   items,
@@ -139,7 +142,7 @@ export function RegistryExplorer<T>({
 
   return (
     <>
-      <PageHeader width="wide" title={title} description={description}>
+      <PageHeader width="wide" eyebrow={eyebrow} title={title} description={description}>
         <div className="relative max-w-2xl">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input

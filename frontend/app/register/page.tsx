@@ -17,6 +17,7 @@ export default function RegisterPage() {
   return (
     <>
       <PageHeader
+        eyebrow="REGISTER"
         width="medium"
         title="AI 자산 등록"
         description="ezAAS 허브에서 모델을 가져오거나 파일을 올리면 데이터셋 · 모델 정보를 자동으로 읽어 등록합니다."

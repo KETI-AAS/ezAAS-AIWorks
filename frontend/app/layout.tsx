@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 
 import { AppShell } from '@/components/app-shell'
@@ -13,6 +14,8 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { APP_NAME, APP_TAGLINE } from '@/lib/brand'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
+// 본문 글꼴은 ezmodel-view 와 같은 Pretendard(한글) — public/fonts/PretendardVariable.woff2
+const pretendard = localFont({ src: '../public/fonts/PretendardVariable.woff2', display: 'swap', variable: '--font-pretendard' })
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
@@ -28,7 +31,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'white' },
+    { media: '(prefers-color-scheme: light)', color: '#f4f7fb' },
     { media: '(prefers-color-scheme: dark)', color: '#1a1d24' },
   ],
 }
@@ -41,7 +44,7 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${geistSans.variable} ${geistMono.variable} bg-background`}
+      className={`${pretendard.variable} ${geistSans.variable} ${geistMono.variable} bg-background`}
       suppressHydrationWarning
     >
       <head>
