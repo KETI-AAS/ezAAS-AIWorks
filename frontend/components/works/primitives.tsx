@@ -191,23 +191,27 @@ export function PrimaryLink({
 export function InputOutput({
   input,
   output,
+  inputLabel = "넣는 것",
+  outputLabel = "받는 것",
   className,
   large = false,
 }: {
   input: string
   output: string
+  inputLabel?: string
+  outputLabel?: string
   className?: string
   large?: boolean
 }) {
   return (
     <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-stretch", className)}>
       <div className="flex flex-1 flex-col gap-1 rounded-xl bg-muted px-4 py-3">
-        <span className="text-sm text-muted-foreground">넣는 것</span>
+        <span className="text-sm text-muted-foreground">{inputLabel}</span>
         <span className={cn("font-medium text-foreground", large ? "text-lg" : "text-[15px]")}>{input}</span>
       </div>
       <ArrowRight aria-hidden className="size-5 shrink-0 self-center text-muted-foreground max-sm:rotate-90" />
       <div className="flex flex-1 flex-col gap-1 rounded-xl bg-secondary px-4 py-3">
-        <span className="text-sm text-primary">받는 것</span>
+        <span className="text-sm text-primary">{outputLabel}</span>
         <span className={cn("font-medium text-foreground", large ? "text-lg" : "text-[15px]")}>{output}</span>
       </div>
     </div>

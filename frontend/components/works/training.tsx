@@ -529,17 +529,9 @@ function DataStep({
   headingRef: React.RefObject<HTMLHeadingElement | null>
 }) {
   const image = isImageModel(model)
-  const accept = image ? ".zip" : ".csv,.zip"
-  const [error, setError] = useState<string | null>(null)
   const ref = useRef<HTMLInputElement>(null)
   const take = (f: File | undefined) => {
     if (!f) return
-    const ok = accept.split(",").some((ext) => f.name.toLowerCase().endsWith(ext))
-    if (!ok) {
-      setError(`${accept.replace(/,/g, " 또는 ")} 파일만 올릴 수 있어요.`)
-      return
-    }
-    setError(null)
     onFile({ name: f.name, summary: `${(f.size / 1e6).toFixed(1)} MB` })
   }
   return (
@@ -573,31 +565,13 @@ function DataStep({
         ) : (
           <div className="flex min-h-[320px] flex-col items-center justify-center gap-5 rounded-2xl border-2 border-dashed border-border bg-card p-8 text-center">
             <FileUp aria-hidden className="size-10 text-primary" />
-            <p className="text-lg font-semibold">{accept} 파일을 고르세요</p>
+            <p className="text-lg font-semibold">학습 데이터 파일을 고르세요</p>
             <div className="flex flex-wrap justify-center gap-3">
               <button type="button" onClick={() => ref.current?.click()} className="rounded-lg border border-border px-5 py-3 font-semibold hover:bg-muted">
                 내 파일 고르기
               </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onFile(
-                    image
-                      ? { name: "line2_exterior_1124.zip", summary: "사진 1,260장 · 라벨 포함" }
-                      : { name: "legacy_data.csv", summary: "7개 열 · 12,480행" },
-                  )
-                }
-                className="rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground hover:bg-primary/90"
-              >
-                예시 데이터로 해보기
-              </button>
             </div>
-            <input ref={ref} type="file" accept={accept} className="sr-only" aria-label="학습 데이터 선택" onChange={(e) => take(e.target.files?.[0])} />
-            {error ? (
-              <p role="alert" className="text-[15px] text-destructive">
-                {error}
-              </p>
-            ) : null}
+            <input ref={ref} type="file" className="sr-only" aria-label="학습 데이터 선택" onChange={(e) => take(e.target.files?.[0])} />
           </div>
         )}
       </div>
@@ -606,12 +580,12 @@ function DataStep({
         <ul className="flex flex-col gap-3 text-[15px] leading-relaxed">
           {(image
             ? [
-                "검사 카메라로 찍은 사진을 한 압축 파일(.zip)에 담아 주세요.",
+                "검사 카메라로 찍은 사진을 올려 주세요.",
                 "결함이 있는 사진에는 어디가 결함인지 표시(라벨)가 있으면 좋아요.",
                 "크기나 라벨 형식이 달라도 자동으로 맞춰 드려요.",
               ]
             : [
-                "센서 기록을 표 형식(.csv)으로 올려 주세요.",
+                "센서 기록이 담긴 파일을 올려 주세요.",
                 "불량 여부처럼 맞혀야 할 값이 담긴 열이 필요해요.",
                 "열 이름이 달라도 의미를 찾아 자동으로 연결해 드려요.",
               ]

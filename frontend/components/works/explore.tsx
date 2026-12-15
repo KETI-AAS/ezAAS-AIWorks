@@ -138,10 +138,10 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
               key={m.id}
               href={`${m.href}${taskParam}`}
               aria-current={mode === m.id ? "page" : undefined}
-              className={cn("flex flex-col rounded-lg px-4 py-2 text-left", mode === m.id ? "bg-foreground text-background" : "text-foreground hover:bg-muted")}
+              className={cn("flex flex-col rounded-lg px-4 py-2 text-left", mode === m.id ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted")}
             >
               <span className="text-[15px] font-semibold">{m.label}</span>
-              <span className={cn("text-xs", mode === m.id ? "text-background/70" : "text-muted-foreground")}>{m.hint}</span>
+              <span className={cn("text-xs", mode === m.id ? "text-primary-foreground" : "text-muted-foreground")}>{m.hint}</span>
             </Link>
           ))}
         </nav>
@@ -230,7 +230,7 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
             <ul aria-label="적용한 조건" className="flex flex-wrap items-center gap-2">
               {q ? (
                 <li>
-                  <button type="button" onClick={() => setQuery("")} className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-3 py-1.5 text-sm font-medium text-background">
+                <button type="button" onClick={() => setQuery("")} className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground">
                     {`"${query.trim()}"`} <X aria-hidden className="size-3.5" />
                     <span className="sr-only">검색어 지우기</span>
                   </button>
@@ -238,7 +238,7 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
               ) : null}
               {active.map(({ k, v }) => (
                 <li key={`${k}:${v}`}>
-                  <button type="button" onClick={() => toggle(k, v)} className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-3 py-1.5 text-sm font-medium text-background">
+                  <button type="button" onClick={() => toggle(k, v)} className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground">
                     {v} <X aria-hidden className="size-3.5" />
                     <span className="sr-only">조건 빼기</span>
                   </button>
@@ -387,24 +387,24 @@ function PairRow({ id }: { id: string }) {
       href={`/pairs/${p.id}`}
       className="group grid items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-shadow hover:shadow-md md:grid-cols-[1fr_auto_1fr_auto]"
     >
-      <div className="flex items-center gap-4">
-        <Image src={p.dataset.image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 rounded-lg object-cover" />
-        <div className="flex min-w-0 flex-col">
-          <span className="text-sm text-muted-foreground">이 일을 해요</span>
-          <span className="font-semibold">{p.dataset.name}</span>
-        </div>
-      </div>
+      <PairAsset image={p.dataset.image} label="이 데이터로 배워서" name={p.dataset.name} />
       <ArrowRight aria-hidden className="size-5 text-muted-foreground max-md:rotate-90" />
-      <div className="flex items-center gap-4 rounded-xl border border-primary/15 bg-primary/[0.04] px-3 py-2">
-        <Image src={p.model.image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 rounded-lg object-cover ring-1 ring-primary/20" />
-        <div className="flex min-w-0 flex-col">
-          <span className="text-sm font-medium text-primary">이 일을 해요</span>
-          <span className="font-bold text-foreground">{p.model.name}</span>
-        </div>
-      </div>
+      <PairAsset image={p.model.image} label="이 일을 해요" name={p.model.name} />
       <span className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary group-hover:underline">
         관계 보기 <ArrowRight aria-hidden className="size-4" />
       </span>
     </Link>
+  )
+}
+
+function PairAsset({ image, label, name }: { image?: string; label: string; name: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-4">
+      <Image src={image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 shrink-0 rounded-lg object-cover" />
+      <div className="flex min-w-0 flex-col">
+        <span className="text-sm font-medium text-primary">{label}</span>
+        <span className="font-bold text-foreground">{name}</span>
+      </div>
+    </div>
   )
 }

@@ -11,9 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import { getDataset, getModel } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
-import { useCurrentModelId } from "@/lib/works/work-context"
 
 const NAV = [
   { label: "홈", href: "/", match: (p: string) => p === "/" },
@@ -115,59 +113,6 @@ function AccountButton() {
 }
 
 /** Keeps the chosen model + dataset visible while the user moves between screens. */
-function ContextRibbon({ pathname }: { pathname: string }) {
-  const [modelId, setModelId] = useCurrentModelId()
-  const model = modelId ? getModel(modelId) : undefined
-  const hidden = pathname === "/" || pathname.startsWith("/admin") || pathname.startsWith("/register") || pathname.startsWith("/v2") || pathname.startsWith("/my")
-  if (!model || hidden) return null
-  const dataset = getDataset(model.datasetId)
-
-  const links = [
-    { label: "소개", href: `/models/${model.id}` },
-    { label: "추론 해보기", href: `/models/${model.id}/deploy` },
-    { label: "추가 학습", href: `/training?model=${model.id}` },
-  ]
-
-  return (
-    <div className="border-b border-border bg-secondary/60">
-      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 md:px-8">
-        <span className="text-sm text-muted-foreground">지금 살펴보는 AI</span>
-        <span className="flex min-w-0 items-center gap-2.5">
-          <Image src={model.image || "/placeholder.svg"} alt="" width={28} height={28} className="size-7 rounded-md object-cover" />
-          <span className="truncate text-[15px] font-semibold">{model.name}</span>
-          {dataset ? <span className="hidden truncate text-sm text-muted-foreground sm:inline">+ {dataset.name}</span> : null}
-        </span>
-        <nav aria-label="현재 AI 바로가기" className="flex items-center gap-1 md:ml-auto">
-          {links.map((l) => {
-            const active = pathname === l.href.split("?")[0]
-            return (
-              <Link
-                key={l.label}
-                href={l.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-sm font-medium",
-                  active ? "bg-card text-foreground shadow-sm" : "text-primary hover:bg-card/70",
-                )}
-              >
-                {l.label}
-              </Link>
-            )
-          })}
-          <button
-            type="button"
-            onClick={() => setModelId(null)}
-            className="ml-1 rounded-md p-1.5 text-muted-foreground hover:bg-card/70 hover:text-foreground"
-            aria-label="현재 AI 선택 해제"
-          >
-            <X aria-hidden className="size-4" />
-          </button>
-        </nav>
-      </div>
-    </div>
-  )
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/"
   const [menuOpen, setMenuOpen] = useState(false)
@@ -239,7 +184,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <ContextRibbon pathname={pathname} />
       <main className="flex flex-1 flex-col">{children}</main>
       <footer className="border-t border-border bg-card">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-1 px-4 py-6 text-sm text-muted-foreground md:flex-row md:justify-between md:px-8">
