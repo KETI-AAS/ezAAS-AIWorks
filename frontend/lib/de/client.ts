@@ -104,7 +104,10 @@ export type InputContractView = {
   provenance: string | null
   limits?: Record<string, unknown> | null
 }
-export type ServingStatus = Record<string, unknown>
+// 켜기 · 끄기 202 응답(계약 7장). 받았다는 뜻일 뿐이고, 실제 변화는 model-versions/{id}/events 로 본다.
+export type ServingAccepted = { ai_model_version_id: number; state: string }
+// 취소 202 응답(JobAccepted). 잡 상태 전체가 아니라 세 칸만 온다 — 멈춘 결과는 events · 다시 읽기로 본다.
+export type JobAccepted = { job_id: number; kind: string; status: string }
 // provenance: real · simulated · unknown (계약 13장). 없으면 모르는 것으로 본다.
 export type PredictResponse = { result_id: number; predictions: unknown[]; provenance?: string | null }
 // 202. done_result_id · done_predictions 는 DE 가 도중에 넘겼을 때만 채운다.
@@ -248,10 +251,10 @@ export const rejectReview = (id: number, reason: string) =>
   })
 
 export const wakeModel = (id: number) =>
-  call<ServingStatus>(`model-versions/${id}/wake`, { method: "POST" })
+  call<ServingAccepted>(`model-versions/${id}/wake`, { method: "POST" })
 
 export const sleepModel = (id: number) =>
-  call<ServingStatus>(`model-versions/${id}/sleep`, { method: "POST" })
+  call<ServingAccepted>(`model-versions/${id}/sleep`, { method: "POST" })
 
 // 새 경로를 DE 가 아직 주지 않을 때(404)를 가르는 말. 화면은 한 줄로 알리고 계속 쓴다.
 // DE 가 실제로 "없다"고 답한 코드는 길이 없는 것이 아니다. 길이 없으면 코드 없는 404(http.404)로 온다.
@@ -316,7 +319,7 @@ export const getPrepJob = (id: number) => call<PrepJobBody>(`prep-jobs/${id}`)
 
 export const getInferenceJob = (id: number) => call<JobBody>(`inference-jobs/${id}`)
 export const getJobResult = (id: number) => call<{ result_id: number; provenance?: string | null }>(`inference-jobs/${id}/result`)
-export const cancelInferenceJob = (id: number) => call<JobBody>(`inference-jobs/${id}/cancel`, { method: "POST" })
+export const cancelInferenceJob = (id: number) => call<JobAccepted>(`inference-jobs/${id}/cancel`, { method: "POST" })
 export const getInferenceResult = (id: number) => call<InferenceResultBody>(`inference-results/${id}`)
 export const inferenceResultFileUrl = (id: number) => `${BASE}/inference-results/${id}/file`
 
@@ -381,7 +384,7 @@ export function listJobs(opts: JobListQuery = {}) {
   return call<JobList>(`/api/admin/jobs${qs ? `?${qs}` : ""}`)
 }
 
-export const cancelTrainRun = (id: number) => call<JobBody>(`train-runs/${id}/cancel`, { method: "POST" })
+export const cancelTrainRun = (id: number) => call<JobAccepted>(`train-runs/${id}/cancel`, { method: "POST" })
 
 // 학습 넣기(계약 6장). 본문 칸 이름은 엔진 요청 본문 그대로다.
 export type TrainParam = {
