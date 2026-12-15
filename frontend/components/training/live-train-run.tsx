@@ -3,6 +3,7 @@
 import { ArrowLeft, Play } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 
+import { DisabledReason } from "@/components/disabled-reason"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useTrainContract } from "@/hooks/use-train-contract"
@@ -69,6 +70,19 @@ export function LiveTrainRunStep({
   }, [jobId, onStarted])
 
   const blocked = busy || algos.kind !== "ok" || locked === null || datasets.kind !== "list" || !form.dataset
+  const blockedReason = busy
+    ? null
+    : algos.kind === "loading"
+      ? "알고리즘 목록을 불러오는 중입니다."
+      : algos.kind !== "ok"
+        ? "알고리즘 목록을 불러오지 못해 학습을 시작할 수 없습니다."
+        : locked === null
+          ? "이 모델 버전은 학습할 수 없습니다."
+          : datasets.kind !== "list"
+            ? "학습 데이터셋 목록을 불러오는 중입니다."
+            : !form.dataset
+              ? "학습에 쓸 데이터셋을 골라 주세요."
+              : null
 
   return (
     <Card>
@@ -78,9 +92,9 @@ export function LiveTrainRunStep({
             6
           </span>
           <div>
-            <h2 className="text-lg font-semibold">AI Training</h2>
+            <h2 className="text-lg font-semibold">학습 설정과 시작</h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              AI 엔진에 학습 잡을 만듭니다. 모델의 학습 계약(알고리즘 · 맞히는 열 · 문제 종류)은 잠겨 있고, 설정 · 데이터 나누기 · 검증 문턱을 정합니다.
+              알고리즘 · 정답 열 · 문제 종류는 모델에 맞춰 정해져 있습니다. 학습 설정, 데이터 나누기, 통과 기준을 정한 뒤 학습을 시작하세요.
             </p>
           </div>
         </div>
@@ -116,10 +130,12 @@ export function LiveTrainRunStep({
             <ArrowLeft />
             이전 단계
           </Button>
-          <Button onClick={() => void submit()} disabled={blocked}>
-            <Play />
-            {busy ? "시작하는 중…" : "학습 시작"}
-          </Button>
+          <DisabledReason reason={blocked ? blockedReason : null}>
+            <Button onClick={() => void submit()} disabled={blocked}>
+              <Play />
+              {busy ? "시작하는 중…" : "학습 시작"}
+            </Button>
+          </DisabledReason>
         </div>
       </CardContent>
     </Card>

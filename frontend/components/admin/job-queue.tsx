@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { toast } from "sonner"
+
 import { useAdminReviews } from "@/components/admin/admin-reviews"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { ChoiceSelect } from "@/components/choice-select"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -133,8 +136,14 @@ export function JobQueue() {
     const key = keyOf(j)
     setCancelError((e) => ({ ...e, [key]: "" }))
     const r = await (j.kind === "train" ? cancelTrainRun(j.job_id) : cancelInferenceJob(j.job_id))
-    if (r.kind === "ok") setSent((s) => new Set(s).add(key))
-    else setCancelError((e) => ({ ...e, [key]: failText(r) }))
+    const what = j.kind === "train" ? "학습" : "추론"
+    if (r.kind === "ok") {
+      setSent((s) => new Set(s).add(key))
+      toast.success(`${what} 작업 ${j.job_id}번 취소를 요청했습니다`)
+    } else {
+      setCancelError((e) => ({ ...e, [key]: failText(r) }))
+      toast.error(`${what} 작업 ${j.job_id}번을 취소하지 못했습니다`)
+    }
   }
 
   // 확인 필요 줄은 관리자가 정했으면(그 판의 마지막 올리기 잡일 때만 그 결정이 이 줄의 것이다) 「승인됨」 · 「거절됨」.
@@ -263,15 +272,19 @@ export function JobQueue() {
                       {j.error ? (
                         <>
                           {j.error.message}
-                          {j.error.code && <div className="font-mono text-xs">{j.error.code}</div>}
                         </>
                       ) : null}
                     </TableCell>
                     <TableCell className="px-3 py-2.5 whitespace-normal">
                       {canCancel(j) && !sent.has(key) && (
-                        <Button variant="outline" size="sm" onClick={() => void cancel(j)}>
-                          취소
-                        </Button>
+                        <ConfirmDialog
+                          trigger={<Button variant="outline" size="sm">취소</Button>}
+                          title={`이 ${j.kind === "train" ? "학습" : "추론"} 작업(${j.job_id}번)을 취소할까요?`}
+                          description="진행 중인 작업이 멈추고 되돌릴 수 없습니다. 같은 작업을 하려면 처음부터 다시 시작해야 합니다."
+                          confirmLabel="작업 취소"
+                          cancelLabel="계속 진행"
+                          onConfirm={() => cancel(j)}
+                        />
                       )}
                       {sent.has(key) && <span className="text-xs">취소 요청을 보냈습니다</span>}
                       {cancelError[key] && (

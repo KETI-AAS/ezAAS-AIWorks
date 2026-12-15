@@ -17,6 +17,8 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { DisabledReason } from "@/components/disabled-reason"
 import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
 import { useInferenceRun } from "@/hooks/use-inference-run"
 import { useInputLimits } from "@/hooks/use-run-history"
@@ -131,10 +133,23 @@ export function InferenceWorkbench({
             모델 상세
           </Button>
           {result.ok ? (
-            <Button variant="destructive" onClick={() => void turnOff()} disabled={!binding || serving?.state !== "on"}>
-              <Power />
-              모델 끄기
-            </Button>
+            <DisabledReason
+              reason={!binding ? "등록된 모델 버전에 연결되지 않아 끌 수 없습니다." : serving?.state !== "on" ? "모델이 켜져 있지 않습니다." : null}
+            >
+              <ConfirmDialog
+                trigger={
+                  <Button variant="destructive" disabled={!binding || serving?.state !== "on"}>
+                    <Power />
+                    모델 끄기
+                  </Button>
+                }
+                title="모델을 끌까요?"
+                description="끄면 다시 켤 때까지 이 모델로 추론할 수 없습니다."
+                confirmLabel="모델 끄기"
+                cancelLabel="켜 둔 채로 두기"
+                onConfirm={turnOff}
+              />
+            </DisabledReason>
           ) : null}
         </div>
       </CardContent>
