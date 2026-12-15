@@ -9,13 +9,14 @@ import { TrainingUsageCount } from "@/components/works/training-usage-count"
 import { assetPairs, datasets, getDataset, getModel, getModelsByDataset, models, type TaskType } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { TASK_KO, useCaseOf } from "@/lib/works/plain"
+import { DATA_CATEGORY_BY_TYPE, DETAIL_TYPES_BY_CATEGORY, TASK_TYPES } from "@/lib/works/register-fields"
 
 type Mode = "models" | "datasets" | "pairs"
 
 const MODES: { id: Mode; label: string; href: string; hint: string }[] = [
-  { id: "pairs", label: "AI Asset Pair", href: "/pairs", hint: "어떤 데이터로 배운 AI인지" },
-  { id: "models", label: "AI 모델", href: "/models", hint: "문제를 풀어 주는 AI" },
-  { id: "datasets", label: "학습 데이터", href: "/datasets", hint: "AI가 배운 자료" },
+  { id: "pairs", label: "AI Asset Pair", href: "/pairs", hint: "모델과 학습 데이터의 연결 관계" },
+  { id: "models", label: "AI 모델", href: "/models", hint: "등록된 AI 모델" },
+  { id: "datasets", label: "AI 학습 데이터셋", href: "/datasets", hint: "등록된 학습 데이터셋" },
 ]
 
 const PAGE_SIZE = 8
@@ -27,18 +28,18 @@ type Row = {
   sortName: string
 }
 
-type FacetKey = "task" | "dataType" | "industry" | "framework"
+type FacetKey = "task" | "dataType" | "industry"
 
 const FACETS: { key: FacetKey; label: string; modes: Mode[] }[] = [
-  { key: "task", label: "풀고 싶은 문제", modes: ["models", "datasets", "pairs"] },
-  { key: "dataType", label: "데이터 종류", modes: ["models", "datasets", "pairs"] },
-  { key: "industry", label: "산업", modes: ["models", "datasets", "pairs"] },
-  { key: "framework", label: "프레임워크", modes: ["models", "pairs"] },
+  { key: "task", label: "적용 Task", modes: ["models", "datasets", "pairs"] },
+  { key: "dataType", label: "데이터 유형", modes: ["models", "datasets", "pairs"] },
+  { key: "industry", label: "산업 분야", modes: ["models", "datasets", "pairs"] },
 ]
 
-const TECHNICAL = new Set<FacetKey>(["framework"])
-
-const optionLabel = (key: FacetKey, value: string) => (key === "task" ? useCaseOf(value as TaskType).problem : value)
+const FIXED_OPTIONS: Partial<Record<FacetKey, readonly string[]>> = {
+  task: TASK_TYPES,
+  dataType: Object.keys(DETAIL_TYPES_BY_CATEGORY),
+}
 
 function buildRows(mode: Mode): Row[] {
   if (mode === "models") {
@@ -46,7 +47,7 @@ function buildRows(mode: Mode): Row[] {
       id: m.id,
       sortName: m.name,
       search: [m.name, m.purpose, m.description, ...m.tags].join(" ").toLowerCase(),
-      facets: { task: m.task, dataType: m.dataType, industry: m.industry, framework: m.framework },
+      facets: { task: m.task, dataType: DATA_CATEGORY_BY_TYPE[m.dataType], industry: m.industry },
     }))
   }
   if (mode === "datasets") {
@@ -54,16 +55,17 @@ function buildRows(mode: Mode): Row[] {
       id: d.id,
       sortName: d.name,
       search: [d.name, d.description, ...d.tags].join(" ").toLowerCase(),
-      facets: { task: d.task, dataType: d.dataType, industry: d.industry, framework: "" },
+      facets: { task: d.task, dataType: DATA_CATEGORY_BY_TYPE[d.dataType], industry: d.industry },
     }))
   }
   return assetPairs.map((p) => {
     const m = getModel(p.model.id)
+    const dataType = getDataset(p.dataset.id)?.dataType ?? m?.dataType
     return {
       id: p.id,
       sortName: p.model.name,
       search: [p.model.name, p.dataset.name, p.description].join(" ").toLowerCase(),
-      facets: { task: p.task, dataType: m?.dataType ?? "", industry: m?.industry ?? "", framework: m?.framework ?? "" },
+      facets: { task: p.task, dataType: dataType ? DATA_CATEGORY_BY_TYPE[dataType] : "", industry: m?.industry ?? "" },
     }
   })
 }
@@ -79,6 +81,7 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<"name" | "default">("default")
   const [visible, setVisible] = useState(PAGE_SIZE)
+  const [collapsed, setCollapsed] = useState<Partial<Record<FacetKey, boolean>>>({})
 
   const all = useMemo(() => buildRows(mode), [mode])
   const facets = FACETS.filter((f) => f.modes.includes(mode))
@@ -92,14 +95,16 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
   }, [all, selection, q, sort])
 
   const options = (key: FacetKey) => {
-    const counts = new Map<string, number>()
+    const fixed = FIXED_OPTIONS[key]
+    const counts = new Map<string, number>(fixed?.map((value) => [value, 0]))
     for (const r of all) {
       const v = r.facets[key]
       if (!v) continue
       if (!counts.has(v)) counts.set(v, 0)
       if (textMatch(r) && matchesSelection(r, selection, key)) counts.set(v, counts.get(v)! + 1)
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko"))
+    const entries = [...counts.entries()]
+    return fixed ? entries : entries.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko"))
   }
 
   const toggle = (key: FacetKey, value: string) => {
@@ -125,7 +130,7 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
       <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-col gap-2">
           <h1 className="text-4xl font-bold tracking-tight">AI 찾아보기</h1>
-          <p className="text-lg text-muted-foreground">하고 싶은 일로 좁히거나, 이름으로 찾아보세요.</p>
+          <p className="text-lg text-muted-foreground">원하는 AI 모델과 데이터셋을 찾아보세요.</p>
         </div>
         <nav aria-label="찾아볼 대상" className="flex gap-1 rounded-xl border border-border bg-card p-1">
           {MODES.map((m) => (
@@ -133,10 +138,10 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
               key={m.id}
               href={`${m.href}${taskParam}`}
               aria-current={mode === m.id ? "page" : undefined}
-              className={cn("flex flex-col rounded-lg px-4 py-2 text-left", mode === m.id ? "bg-foreground text-background" : "text-foreground hover:bg-muted")}
+              className={cn("flex flex-col rounded-lg px-4 py-2 text-left", mode === m.id ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted")}
             >
               <span className="text-[15px] font-semibold">{m.label}</span>
-              <span className={cn("text-xs", mode === m.id ? "text-background/70" : "text-muted-foreground")}>{m.hint}</span>
+              <span className={cn("text-xs", mode === m.id ? "text-primary-foreground" : "text-muted-foreground")}>{m.hint}</span>
             </Link>
           ))}
         </nav>
@@ -145,7 +150,7 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
       <div className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside aria-label="필터" className="flex flex-col gap-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-2">
           <label className="relative">
-            <span className="sr-only">이름이나 용도로 검색</span>
+            <span className="sr-only">모델명, 데이터셋명 또는 키워드 검색</span>
             <Search aria-hidden className="absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
             <input
               value={query}
@@ -153,44 +158,51 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
                 setQuery(e.target.value)
                 setVisible(PAGE_SIZE)
               }}
-              placeholder="예: 스크래치, 문서, 진동"
+              placeholder="모델명, 데이터셋명 또는 키워드 검색"
               className="h-12 w-full rounded-xl border border-input bg-card pl-11 pr-4 text-[15px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </label>
+          <button type="button" onClick={clearAll} disabled={!active.length && !query} className="self-start rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-card disabled:cursor-not-allowed disabled:opacity-50">
+            필터 초기화
+          </button>
           {facets.map((f) => {
             const opts = options(f.key)
-            if (opts.length < 2) return null
-            const group = (
-              <fieldset key={f.key} className="flex flex-col gap-1">
-                <legend className="mb-2 text-sm font-semibold text-muted-foreground">{f.label}</legend>
+            if (!opts.length) return null
+            const expanded = !collapsed[f.key]
+            return (
+              <div key={f.key} className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  id={`filter-${f.key}-label`}
+                  aria-expanded={expanded}
+                  aria-controls={`filter-${f.key}-options`}
+                  onClick={() => setCollapsed((prev) => ({ ...prev, [f.key]: !prev[f.key] }))}
+                  className="flex items-center justify-between gap-2 py-1 text-left text-sm font-semibold text-muted-foreground hover:text-foreground"
+                >
+                  {f.label}
+                  <ChevronDown aria-hidden className={cn("size-4 transition-transform", expanded && "rotate-180")} />
+                </button>
+                <fieldset id={`filter-${f.key}-options`} aria-labelledby={`filter-${f.key}-label`} hidden={!expanded} className={cn(expanded && "flex flex-col gap-1")}>
                 {opts.map(([value, count]) => {
                   const checked = selection[f.key]?.includes(value) ?? false
+                  const disabled = count === 0 && !checked
                   return (
                     <label
                       key={value}
                       className={cn(
-                        "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[15px]",
-                        checked ? "bg-secondary text-primary" : "hover:bg-card",
-                        count === 0 && !checked && "text-muted-foreground",
+                        "flex items-center gap-3 rounded-lg px-3 py-2 text-[15px]",
+                        checked && "bg-secondary text-primary",
+                        disabled ? "cursor-not-allowed text-muted-foreground opacity-60" : "cursor-pointer hover:bg-card",
                       )}
                     >
-                      <input type="checkbox" checked={checked} onChange={() => toggle(f.key, value)} className="size-4 accent-[var(--primary)]" />
-                      <span className="flex-1">{optionLabel(f.key, value)}</span>
+                      <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggle(f.key, value)} className="size-4 accent-[var(--primary)]" />
+                      <span className="flex-1">{value}</span>
                       <span className="text-sm tabular-nums text-muted-foreground">{count}</span>
                     </label>
                   )
                 })}
-              </fieldset>
-            )
-            if (!TECHNICAL.has(f.key)) return group
-            return (
-              <details key={f.key} open={Boolean(selection[f.key]?.length)} className="group border-t border-border pt-4">
-                <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden">
-                  기술 조건
-                  <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
-                </summary>
-                <div className="pt-3">{group}</div>
-              </details>
+                </fieldset>
+              </div>
             )
           })}
         </aside>
@@ -218,7 +230,7 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
             <ul aria-label="적용한 조건" className="flex flex-wrap items-center gap-2">
               {q ? (
                 <li>
-                  <button type="button" onClick={() => setQuery("")} className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-3 py-1.5 text-sm font-medium text-background">
+                <button type="button" onClick={() => setQuery("")} className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground">
                     {`"${query.trim()}"`} <X aria-hidden className="size-3.5" />
                     <span className="sr-only">검색어 지우기</span>
                   </button>
@@ -226,8 +238,8 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
               ) : null}
               {active.map(({ k, v }) => (
                 <li key={`${k}:${v}`}>
-                  <button type="button" onClick={() => toggle(k, v)} className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-3 py-1.5 text-sm font-medium text-background">
-                    {optionLabel(k, v)} <X aria-hidden className="size-3.5" />
+                  <button type="button" onClick={() => toggle(k, v)} className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground">
+                    {v} <X aria-hidden className="size-3.5" />
                     <span className="sr-only">조건 빼기</span>
                   </button>
                 </li>
@@ -375,24 +387,24 @@ function PairRow({ id }: { id: string }) {
       href={`/pairs/${p.id}`}
       className="group grid items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-shadow hover:shadow-md md:grid-cols-[1fr_auto_1fr_auto]"
     >
-      <div className="flex items-center gap-4">
-        <Image src={p.dataset.image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 rounded-lg object-cover" />
-        <div className="flex min-w-0 flex-col">
-          <span className="text-sm text-muted-foreground">이 데이터로 배워서</span>
-          <span className="font-semibold">{p.dataset.name}</span>
-        </div>
-      </div>
+      <PairAsset image={p.dataset.image} label="이 데이터로 배워서" name={p.dataset.name} />
       <ArrowRight aria-hidden className="size-5 text-muted-foreground max-md:rotate-90" />
-      <div className="flex items-center gap-4 rounded-xl border border-primary/15 bg-primary/[0.04] px-3 py-2">
-        <Image src={p.model.image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 rounded-lg object-cover ring-1 ring-primary/20" />
-        <div className="flex min-w-0 flex-col">
-          <span className="text-sm font-medium text-primary">AI 모델 · 이 일을 해요</span>
-          <span className="font-bold text-foreground">{p.model.name}</span>
-        </div>
-      </div>
+      <PairAsset image={p.model.image} label="이 일을 해요" name={p.model.name} />
       <span className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary group-hover:underline">
         관계 보기 <ArrowRight aria-hidden className="size-4" />
       </span>
     </Link>
+  )
+}
+
+function PairAsset({ image, label, name }: { image?: string; label: string; name: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-4">
+      <Image src={image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 shrink-0 rounded-lg object-cover" />
+      <div className="flex min-w-0 flex-col">
+        <span className="text-sm font-medium text-primary">{label}</span>
+        <span className="font-bold text-foreground">{name}</span>
+      </div>
+    </div>
   )
 }

@@ -1,30 +1,25 @@
 "use client"
 
-import { AlertTriangle, Boxes, Check, Database, FileUp, Info, Loader2, Plus, X } from "lucide-react"
+import { AlertTriangle, Boxes, Check, Database, FileUp, Loader2, Plus, X } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
-import { datasetCategory, formatSize, GROUP_LABEL, readiness, type AssetState, type Group, type HubInstance } from "@/lib/works/hub-instances"
+import { formatSize, GROUP_LABEL, readiness, type AssetState, type Group, type HubInstance } from "@/lib/works/hub-instances"
 import {
-  accepts,
-  assetOption,
-  DATASET_ACCEPT,
   DETAIL_TYPES_BY_CATEGORY,
   KEYWORD_SUGGESTIONS,
-  MODEL_ASSET_OPTIONS,
   requiredFields,
   TASK_TYPES,
   VISIBILITY_OPTIONS,
   type AttachedFile,
   type DatasetForm,
-  type ModelAssetType,
   type ModelForm,
   type Visibility,
 } from "@/lib/works/register-fields"
 
 export const fieldId = (instId: string, group: Group, key: string) => `${instId}-${group}-${key}`
 
-export const FILE_KEYS = new Set(["file", "artifactReference", "dependencyReference"])
+export const FILE_KEYS = new Set(["file"])
 
 export const GROUP_ICON = { model: Boxes, dataset: Database }
 export const GROUP_TILE = { model: "bg-primary text-primary-foreground", dataset: "bg-accent text-accent-foreground" }
@@ -115,9 +110,7 @@ export function AssetGroupForm({ inst, group, state, showError, onTouch, onPatch
     done: (key) => !r.errors[key],
     onTouch: (k) => onTouch(group, k),
   }
-  const fields = requiredFields(group, state.model)
-  const desc = fields.filter((f) => !FILE_KEYS.has(f.key))
-  const files = fields.filter((f) => FILE_KEYS.has(f.key))
+  const fields = requiredFields(group)
   const count = (list: typeof fields) => list.filter((f) => !r.errors[f.key]).length
   const Icon = GROUP_ICON[group]
   const titleId = `${inst.id}-${group}-title`
@@ -140,38 +133,29 @@ export function AssetGroupForm({ inst, group, state, showError, onTouch, onPatch
         </div>
       </header>
 
-      <SubSection title={`${GROUP_LABEL[group]} 설명`} done={count(desc)} total={desc.length}>
+      <SubSection title={`${GROUP_LABEL[group]} 설명`} done={count(fields)} total={fields.length}>
         <div className="grid gap-x-6 gap-y-6 md:grid-cols-2">
           {group === "dataset" ? (
-            <DatasetFields inst={inst} form={state.dataset} category={state.dataCategory ?? datasetCategory(inst)} ctx={ctx} onCategory={(dataCategory) => onPatch({ dataCategory })} onChange={(dataset) => onPatch({ dataset })} />
+            <DatasetFields upload={<AssetFile inst={inst} group={group} state={state} ctx={ctx} onPatch={onPatch} />} inst={inst} form={state.dataset} category={state.dataCategory ?? ""} ctx={ctx} onCategory={(dataCategory) => onPatch({ dataCategory })} onChange={(dataset) => onPatch({ dataset })} />
           ) : (
             <ModelFields
               inst={inst}
               form={state.model}
               ctx={ctx}
               onChange={(model) => onPatch({ model })}
-              onAssetType={(assetType) =>
-                onPatch((s) => {
-                  const nextFiles = { ...s.files }
-                  delete nextFiles.model
-                  return { model: { ...s.model, assetType, artifactReference: "", dependencyReference: "" }, files: nextFiles }
-                })
-              }
+              upload={<AssetFile inst={inst} group={group} state={state} ctx={ctx} onPatch={onPatch} />}
             />
           )}
         </div>
       </SubSection>
 
-      <SubSection tinted title={group === "model" ? "모델 파일과 참조" : "데이터셋 파일"} done={count(files)} total={files.length}>
-        <FileOrReference inst={inst} group={group} state={state} ctx={ctx} onPatch={onPatch} />
-      </SubSection>
     </section>
   )
 }
 
-function SubSection({ title, done, total, tinted, children }: { title: string; done: number; total: number; tinted?: boolean; children: React.ReactNode }) {
+function SubSection({ title, done, total, children }: { title: string; done: number; total: number; children: React.ReactNode }) {
   return (
-    <div className={cn("flex flex-col gap-5 px-5 py-6 md:px-7", tinted && "border-t border-border bg-muted/40")}>
+    <div className="flex flex-col gap-5 px-5 py-6 md:px-7">
       <div className="flex items-baseline justify-between gap-3">
         <h4 className="text-base font-semibold">{title}</h4>
         <span className={cn("text-sm tabular-nums", done === total ? "font-semibold text-success" : "text-muted-foreground")}>
@@ -183,15 +167,14 @@ function SubSection({ title, done, total, tinted, children }: { title: string; d
   )
 }
 
-function DatasetFields({ inst, form, category, ctx, onCategory, onChange }: { inst: HubInstance; form: DatasetForm; category: string; ctx: FieldCtx; onCategory: (v: string) => void; onChange: (f: DatasetForm) => void }) {
+function DatasetFields({ upload, inst, form, category, ctx, onCategory, onChange }: { upload: React.ReactNode; inst: HubInstance; form: DatasetForm; category: string; ctx: FieldCtx; onCategory: (v: string) => void; onChange: (f: DatasetForm) => void }) {
   const id = (k: string) => fieldId(inst.id, "dataset", k)
-  const details = DETAIL_TYPES_BY_CATEGORY[category] ?? DETAIL_TYPES_BY_CATEGORY["기타 데이터"]
   return (
     <>
       <TextField className="md:col-span-2" id={id("title")} k="title" label="제목" ctx={ctx} value={form.title} placeholder="예: 용접 비드 이미지 6천 장" onChange={(title) => onChange({ ...form, title })} />
-      <label className="flex flex-col gap-2 text-[15px] font-semibold">데이터 카테고리<select value={category} onChange={(e) => { onCategory(e.target.value); onChange({ ...form, detailType: "" }) }} className={cn(controlClass(false), "h-11 font-normal")}>{Object.keys(DETAIL_TYPES_BY_CATEGORY).map((value) => <option key={value}>{value}</option>)}</select></label>
-      <SelectField id={id("detailType")} k="detailType" label="세부 유형" ctx={ctx} value={form.detailType} options={details} hint={`${category}에 맞는 유형만 보여요.`} onChange={(detailType) => onChange({ ...form, detailType })} />
-      <SelectField className="md:col-span-2" id={id("task")} k="task" label="적용 Task" ctx={ctx} value={form.task} options={TASK_TYPES} onChange={(task) => onChange({ ...form, task })} />
+      <div className="md:col-span-2">{upload}</div>
+      <SelectField id={id("dataCategory")} k="dataCategory" label="데이터 카테고리" ctx={ctx} value={category} options={Object.keys(DETAIL_TYPES_BY_CATEGORY)} onChange={onCategory} />
+      <SelectField id={id("task")} k="task" label="적용 Task" ctx={ctx} value={form.task} options={TASK_TYPES} onChange={(task) => onChange({ ...form, task })} />
       <SummaryField className="md:col-span-2" id={id("summary")} ctx={ctx} value={form.summary} placeholder="어떤 데이터이고 어디에 쓰는지 적어 주세요" onChange={(summary) => onChange({ ...form, summary })} />
       <KeywordField id={id("keywords")} ctx={ctx} value={form.keywords} onChange={(keywords) => onChange({ ...form, keywords })} />
       <VisibilityField id={id("visibility")} value={form.visibility} onChange={(visibility) => onChange({ ...form, visibility })} />
@@ -199,20 +182,12 @@ function DatasetFields({ inst, form, category, ctx, onCategory, onChange }: { in
   )
 }
 
-function ModelFields({ inst, form, ctx, onChange, onAssetType }: { inst: HubInstance; form: ModelForm; ctx: FieldCtx; onChange: (f: ModelForm) => void; onAssetType: (t: ModelAssetType) => void }) {
+function ModelFields({ inst, form, ctx, onChange, upload }: { inst: HubInstance; form: ModelForm; ctx: FieldCtx; onChange: (f: ModelForm) => void; upload: React.ReactNode }) {
   const id = (k: string) => fieldId(inst.id, "model", k)
   return (
     <>
       <TextField className="md:col-span-2" id={id("title")} k="title" label="제목" ctx={ctx} value={form.title} placeholder="예: 용접 비드 불량 분류 v1" onChange={(title) => onChange({ ...form, title })} />
-      <Field id={id("assetType")} label="모델 자산 유형" done hint="고른 유형에 맞게 아래 파일 칸이 바뀌어요." className="md:col-span-2">
-        <select id={id("assetType")} value={form.assetType} aria-describedby={`${id("assetType")}-hint`} onChange={(e) => onAssetType(e.target.value as ModelAssetType)} className={cn(controlClass(false), "h-11")}>
-          {MODEL_ASSET_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label} · {o.examples}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <div className="md:col-span-2">{upload}</div>
       <SelectField
         className="md:col-span-2"
         id={id("task")}
@@ -231,7 +206,7 @@ function ModelFields({ inst, form, ctx, onChange, onAssetType }: { inst: HubInst
   )
 }
 
-function FileOrReference({ inst, group, state, ctx, onPatch }: { inst: HubInstance; group: Group; state: AssetState; ctx: FieldCtx; onPatch: (n: Patch) => void }) {
+function AssetFile({ inst, group, state, ctx, onPatch }: { inst: HubInstance; group: Group; state: AssetState; ctx: FieldCtx; onPatch: (n: Patch) => void }) {
   const id = (k: string) => fieldId(inst.id, group, k)
   const setFile = (f: AttachedFile | null) => {
     onPatch((s) => {
@@ -243,75 +218,15 @@ function FileOrReference({ inst, group, state, ctx, onPatch }: { inst: HubInstan
     ctx.onTouch("file")
   }
 
-  if (group === "dataset") {
-    return (
-      <FileField
-        id={id("file")}
-        label="데이터셋 파일"
-        accept={DATASET_ACCEPT}
-        typesLabel="ZIP·TAR 압축 패키지, CSV·Parquet·JSON, 이미지, 오디오, 영상, NumPy"
-        file={state.files.dataset}
-        error={ctx.err("file")}
-        onChange={setFile}
-      />
-    )
-  }
-
-  const opt = assetOption(state.model.assetType)
+  const isModel = group === "model"
   return (
-    <div className="flex flex-col gap-5">
-      <p className="flex items-start gap-2.5 rounded-lg bg-card px-4 py-3 text-[15px] leading-relaxed ring-1 ring-border">
-        <Info aria-hidden className="mt-1 size-4 shrink-0 text-primary" />
-        <span>
-          <span className="font-semibold">{opt.label}</span> · {opt.description}
-        </span>
-      </p>
-      {opt.source === "file" ? (
-        <FileField
-          key={opt.value}
-          id={id("file")}
-          label={`모델 ${opt.label} 파일`}
-          accept={opt.accept ?? ""}
-          typesLabel={(opt.accept ?? "").split(",").join(" · ")}
-          file={state.files.model}
-          error={ctx.err("file")}
-          onChange={setFile}
-        />
-      ) : (
-        <ReferenceField id={id("artifactReference")} k="artifactReference" label={opt.referenceLabel ?? "모델 참조"} ctx={ctx} value={state.model.artifactReference} placeholder={opt.referencePlaceholder} onChange={(artifactReference) => onPatch((s) => ({ model: { ...s.model, artifactReference } }))} />
-      )}
-      {opt.dependencyLabel ? (
-        <ReferenceField
-          id={id("dependencyReference")}
-          k="dependencyReference"
-          label={opt.dependencyLabel}
-          ctx={ctx}
-          value={state.model.dependencyReference}
-          placeholder={opt.dependencyPlaceholder}
-          hint={opt.value === "weights" ? "가중치만으로는 실행할 수 없어서, 불러올 구조·코드 위치가 필요해요." : undefined}
-          onChange={(dependencyReference) => onPatch((s) => ({ model: { ...s.model, dependencyReference } }))}
-        />
-      ) : null}
-    </div>
-  )
-}
-
-function ReferenceField({ id, k, label, ctx, value, placeholder, hint, onChange }: { id: string; k: string; label: string; ctx: FieldCtx; value: string; placeholder?: string; hint?: string; onChange: (v: string) => void }) {
-  const error = ctx.err(k)
-  return (
-    <Field id={id} label={label} done={ctx.done(k)} error={error} hint={hint}>
-      <input
-        id={id}
-        value={value}
-        placeholder={placeholder}
-        spellCheck={false}
-        aria-invalid={!!error}
-        aria-describedby={describedBy(id, error, hint)}
-        onBlur={() => ctx.onTouch(k)}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn(controlClass(!!error), "h-11 font-mono text-sm")}
-      />
-    </Field>
+    <FileField
+      id={id("file")}
+      label={isModel ? "모델 가중치 파일" : "데이터셋 파일"}
+      file={state.files[group]}
+      error={ctx.err("file")}
+      onChange={setFile}
+    />
   )
 }
 
@@ -461,9 +376,8 @@ function KeywordField({ id, ctx, value, onChange }: { id: string; ctx: FieldCtx;
 
 const UPLOAD_MS = 900
 
-function FileField({ id, label, accept, typesLabel, file, error, onChange }: { id: string; label: string; accept: string; typesLabel: string; file?: AttachedFile; error?: string; onChange: (f: AttachedFile | null) => void }) {
+function FileField({ id, label, file, error, onChange }: { id: string; label: string; file?: AttachedFile; error?: string; onChange: (f: AttachedFile | null) => void }) {
   const pickerId = useId()
-  const [typeError, setTypeError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -471,16 +385,11 @@ function FileField({ id, label, accept, typesLabel, file, error, onChange }: { i
     if (timer.current) clearTimeout(timer.current)
   }, [])
 
-  const shown = typeError ?? (file ? undefined : error)
+  const shown = file ? undefined : error
   const status = uploading ? "uploading" : file ? "done" : shown ? "error" : "empty"
 
   const take = (f: File | undefined) => {
     if (!f) return
-    if (!accepts(accept, f.name)) {
-      setTypeError(`${f.name}은(는) 올릴 수 없는 형식이에요. 지원 형식을 확인해 주세요.`)
-      return
-    }
-    setTypeError(null)
     setUploading(f.name)
     timer.current = setTimeout(() => {
       setUploading(null)
@@ -537,11 +446,7 @@ function FileField({ id, label, accept, typesLabel, file, error, onChange }: { i
                 <span className="block h-full w-2/3 animate-pulse rounded-full bg-primary" />
               </span>
             </>
-          ) : (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              <span className="font-medium text-foreground">지원 형식</span> {typesLabel}
-            </p>
-          )}
+          ) : null}
         </div>
         {status === "done" ? (
           <button id={id} type="button" onClick={() => onChange(null)} className="shrink-0 self-start rounded-lg border border-border bg-card px-4 py-2 text-[15px] font-semibold hover:bg-muted sm:self-center">
@@ -559,7 +464,6 @@ function FileField({ id, label, accept, typesLabel, file, error, onChange }: { i
             <input
               id={id}
               type="file"
-              accept={accept}
               disabled={status === "uploading"}
               className="sr-only"
               aria-labelledby={`${id}-label ${pickerId}`}

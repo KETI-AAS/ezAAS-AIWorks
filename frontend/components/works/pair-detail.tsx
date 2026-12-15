@@ -4,7 +4,7 @@ import Link from "next/link"
 
 import { SetCurrentModel } from "@/components/works/set-current-model"
 import { MetricHelp } from "@/components/works/metric-help"
-import { KeyValues, StatusTag, TechDetails } from "@/components/works/primitives"
+import { StatusTag } from "@/components/works/primitives"
 import { getPairPerformanceMetrics, type AssetPair } from "@/lib/registry-data"
 import { useCaseOf } from "@/lib/works/plain"
 
@@ -147,16 +147,6 @@ export function PairDetailView({ pair }: { pair: AssetPair }) {
           <p><span className="font-medium text-foreground">활용 목적</span><br />{model.purpose}</p>
         </div>
       </section>
-
-      <TechDetails title="기술 정보" hint="Asset Pair ID, 라이선스, 저장 위치 등">
-        <KeyValues items={[
-          { label: "Asset Pair ID", value: pair.id },
-          { label: "라이선스", value: pair.license },
-          { label: "접근 범위", value: ACCESS_KO[pair.access] },
-          { label: "데이터 저장 위치", value: dataset.storage.uri },
-          { label: "모델 저장 위치", value: model.storagePath },
-        ]} />
-      </TechDetails>
 
       <section aria-label="다음 할 일" className="flex flex-col gap-5 rounded-2xl border border-primary/20 bg-card p-6 md:flex-row md:items-center md:justify-between md:p-8">
         <div>

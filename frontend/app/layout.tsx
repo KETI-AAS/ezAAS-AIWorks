@@ -1,6 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Geist_Mono, IBM_Plex_Sans_KR } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 
 import { AppShell } from '@/components/app-shell'
@@ -9,15 +9,16 @@ import { RefreshLoadingOverlay } from '@/components/refresh-loading-overlay'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 
-const plexSans = IBM_Plex_Sans_KR({
+const plexSans = localFont({
+  src: [
+    { path: './fonts/ibm-plex-sans-kr/IBMPlexSansKR-Regular.ttf', weight: '400' },
+    { path: './fonts/ibm-plex-sans-kr/IBMPlexSansKR-Medium.ttf', weight: '500' },
+    { path: './fonts/ibm-plex-sans-kr/IBMPlexSansKR-SemiBold.ttf', weight: '600' },
+    { path: './fonts/ibm-plex-sans-kr/IBMPlexSansKR-Bold.ttf', weight: '700' },
+  ],
   variable: '--font-plex',
-  weight: ['400', '500', '600', '700'],
-  subsets: ['latin'],
+  display: 'swap',
   preload: false,
-})
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
 })
 
 export const metadata: Metadata = {
@@ -43,7 +44,7 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${plexSans.variable} ${geistMono.variable} bg-background`}
+      className={`${plexSans.variable} bg-background`}
       suppressHydrationWarning
     >
       <head>
