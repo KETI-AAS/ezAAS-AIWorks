@@ -4,6 +4,7 @@
 // 기준 답은 받지 않는다(없으면 엔진이 답 대조 없이 준비한다).
 import { autoTable, readDatasetHead, tableRead } from "@/lib/register/bundle/auto-input"
 import { buildBundle, type Built } from "@/lib/register/bundle/assemble"
+import { pickHead } from "@/lib/register/bundle/input-columns"
 import { judgeMaterials } from "@/lib/register/bundle/materials"
 
 export type BundleAsk = {
@@ -15,13 +16,17 @@ export type BundleAsk = {
   classValues: string[]
   /** AAS 모델 명판의 도구 글(비어 있을 수 있다) */
   aasTool: string
+  /** 화면에서 고른 입력 열. 없으면 예전처럼 맞히는 열을 뺀 전부 */
+  inputColumns?: readonly string[] | null
 }
 
 const fail = (code: string, message: string): Built => ({ ok: false, error: { status: 0, code, message } })
 
 export async function bundleFromDataset(a: BundleAsk): Promise<Built> {
-  const head = await readDatasetHead(a.dataset, a.target)
-  if (!head.ok) return fail("registration.reference_input_unreadable", head.reason)
+  const read = await readDatasetHead(a.dataset, a.target)
+  if (!read.ok) return fail("registration.reference_input_unreadable", read.reason)
+  const head = a.inputColumns ? pickHead(read, a.inputColumns) : read
+  if (!head) return fail("registration.bundle_materials_missing", "모델 입력으로 쓸 열을 하나 이상 골라 주세요.")
   const judged = judgeMaterials({
     modelFileName: a.model.name,
     entry: null,

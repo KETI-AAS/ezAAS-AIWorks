@@ -52,6 +52,9 @@ import { registerModel, type RegError, type Registered } from "@/lib/register/cl
 import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { bundleFromDataset } from "@/lib/register/v1-bundle"
+import { readDatasetHead, type DatasetHead } from "@/lib/register/bundle/auto-input"
+import { aasInputNames, columnChoices, defaultPick, pickNotes } from "@/lib/register/bundle/input-columns"
+import { InputColumnPicker } from "@/components/register/input-column-picker"
 import { getHubEnvironment, listHubInstances, type HubItem } from "@/lib/register/hub-client"
 import { sampleInstances, type SampleInstance } from "@/lib/aas/sample-instances"
 import { startModelValidation } from "@/lib/model-validation-store"
@@ -772,6 +775,9 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
   const [regError, setRegError] = useState<RegError | null>(null)
   // registry 0267: 데이터셋 파일에서 읽은 분류 값(맞히는 열은 AAS 에서). 파일을 안 골랐으면 null.
   const [datasetLabels, setDatasetLabels] = useState<DatasetLabels | null>(null)
+  // 데이터셋 파일 앞 줄과, 그 가운데 모델 입력으로 고른 열(모델 파일 하나로 올릴 때 기준 입력이 된다)
+  const [datasetHead, setDatasetHead] = useState<DatasetHead | null>(null)
+  const [pickedColumns, setPickedColumns] = useState<string[]>([])
 
   const [datasetInput, setDatasetInput] = useState<DatasetForm>({
     title: "",
@@ -859,6 +865,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
           problem: body.problem.value,
           classValues: body.class_values.value,
           aasTool: modelMeta.framework ?? "",
+          inputColumns: datasetHead?.ok ? pickedColumns : null,
         })
     if (!built.ok) {
       setSubmitting(false)
@@ -1077,6 +1084,29 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
       alive = false
     }
   }, [LIVE, datasetFile, liveTarget])
+  // 데이터셋 파일을 고르면 앞 줄을 읽어 열 목록을 만들고, AAS 입력과 같은 숫자 열을 처음 값으로 고른다.
+  const liveAasInputs = useMemo(() => (LIVE && upload.status === "parsed" ? aasInputNames(upload.env) : []), [LIVE, upload])
+  useEffect(() => {
+    if (!LIVE || !datasetFile) {
+      setDatasetHead(null)
+      setPickedColumns([])
+      return
+    }
+    let alive = true
+    readDatasetHead(datasetFile, liveTarget).then((head) => {
+      if (!alive) return
+      setDatasetHead(head)
+      setPickedColumns(head.ok ? defaultPick(columnChoices(head, liveAasInputs)) : [])
+    })
+    return () => {
+      alive = false
+    }
+  }, [LIVE, datasetFile, liveTarget, liveAasInputs])
+  const columnList = datasetHead?.ok ? columnChoices(datasetHead, liveAasInputs) : []
+  const recommendedColumns = defaultPick(columnList)
+  const columnNotes = pickNotes(columnList, pickedColumns, liveAasInputs)
+  // 모델 파일 하나로 올리는 길에서만 고른 열이 쓰인다(.zip 묶음은 자기 기준 입력을 가진다).
+  const showColumnPicker = LIVE && datasetHead?.ok === true && !(modelFile && isZipName(modelFile.name))
   const liveGate: { ok: true } | { ok: false; reason: string } = !LIVE
     ? { ok: true }
     : !hubKey
@@ -1089,6 +1119,8 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
           }
         : singleModelFile && !datasetFile
           ? { ok: false, reason: "모델 파일 하나로 올릴 때는 데이터셋 파일(CSV)을 함께 골라야 합니다 — 첫 줄로 기준 입력을 채웁니다." }
+          : singleModelFile && datasetHead?.ok && pickedColumns.length === 0
+            ? { ok: false, reason: "데이터셋 파일에서 모델 입력으로 쓸 열을 하나 이상 골라 주세요." }
           : datasetLabels && !datasetLabels.ok
             ? { ok: false, reason: datasetLabels.reason }
             : liveInference && !liveInference.ok
@@ -1523,6 +1555,16 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
                       </Field>
                       <Field label="데이터셋 파일" required={!LIVE}>
                         <AssetFileField accept={datasetAssetAccept} file={datasetFile} onChange={setDatasetFile} />
+                        {showColumnPicker && (
+                          <InputColumnPicker
+                            choices={columnList}
+                            picked={pickedColumns}
+                            onChange={setPickedColumns}
+                            target={liveTarget}
+                            recommended={recommendedColumns}
+                            notes={columnNotes}
+                          />
+                        )}
                         <p className="text-xs text-muted-foreground">
                           {LIVE
                             ? "데이터셋 정보는 허브 AAS에서 가져옵니다. CSV 파일을 고르면 학습 데이터셋으로 함께 올리고, 모델 파일 하나로 올릴 때는 첫 줄로 기준 입력을 채웁니다."
