@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { getModelVersion, isNotServed, listJobs, type JobListItem } from "@/lib/de/client"
+import { getModelVersion, isNotServed, listJobs, type JobListItem } from "@/lib/deploy-engine/client"
 import {
   ENGINE_JOBS_LIMIT,
   reviewSnapshotFinal,

@@ -7,8 +7,8 @@ import {
   probeTrainRunArtifact,
   trainRunArtifactUrl,
   type TrainArtifactKind,
-} from "@/lib/de/client"
-import { messageForError } from "@/lib/de/messages"
+} from "@/lib/deploy-engine/client"
+import { messageForError } from "@/lib/deploy-engine/messages"
 import type { RegisterView } from "@/lib/training/register-view"
 
 const LABEL: Record<TrainArtifactKind, string> = { bundle: "묶음 받기", aasx: "AASX 받기" }

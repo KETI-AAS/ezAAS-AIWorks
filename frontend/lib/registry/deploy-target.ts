@@ -1,8 +1,8 @@
 // 서버 전용. 추론 화면 id → 화면에 보일 모델 이름과 엔진 판 연결(binding).
 // `reg-<판 번호>` 는 등록 서비스에 올린 판이다: 연결 값을 DEPLOY_ENGINE_BINDINGS 에서 찾지 않고 등록 서비스 행에서 만든다.
 // 그 밖의 id 는 견본(개발 시드) 모델이고 연결은 DEPLOY_ENGINE_BINDINGS 그대로다.
-import type { Binding } from "@/lib/de/bindings"
-import { bindingFor } from "@/lib/de/bindings"
+import type { Binding } from "@/lib/deploy-engine/bindings"
+import { bindingFor } from "@/lib/deploy-engine/bindings"
 import { getModel } from "@/lib/registry-data"
 
 import { registeredVersionOfLater } from "./later-version"

@@ -15,10 +15,10 @@ AI Works 의 서비스 구성, 서비스 사이의 연결 방법, 공통 DB·저
           ┌──────────────────────────┼──────────────────────────┐
           ▼                          ▼                          ▼
 ┌─────────────────────┐  ┌────────────────────────┐  ┌──────────────────────┐
-│ capability-discovery│  │ dataset-orchestration  │  │ ai-deploy            │
-│                     │  │                        │  │ = DeployEngine       │
-│ 모델·데이터셋 짝(Pair) │  │ 원천 데이터 → AI-Ready   │  │   (별도 저장소)        │
-│ 관리의 기준점          │  │ 데이터셋 생성             │  │ 추론 · 학습           │
+│ RegistryEngine      │  │ DatasetEngine          │  │ DeployEngine         │
+│                     │  │                        │  │   (별도 저장소)        │
+│ 모델·데이터셋        │  │ 원천 데이터 → AI-Ready   │  │                      │
+│ 학습 조합 관리 기준점  │  │ 데이터셋 생성             │  │ 추론 · 학습           │
 └──────────┬──────────┘  └───────────┬────────────┘  └──────────┬───────────┘
            │                         │                          │
            ▼                         ▼                          ▼
@@ -35,9 +35,9 @@ AI Works 의 서비스 구성, 서비스 사이의 연결 방법, 공통 DB·저
 | 서비스 | 위치 | 하는 일 |
 |---|---|---|
 | **frontend** | `frontend/` | 사용자 화면. 세 서비스의 API 를 부른다 |
-| **capability-discovery** | `services/capability-discovery/` | ModelHub 에서 미러링한 AAS 를 기반으로 사용자별 원본 데이터를 갱신한다. **AI 모델–데이터셋 짝(Pair)을 관리하는 기준점**이다. AASX → JSON 변환도 여기서 한다 |
-| **dataset-orchestration** | `services/dataset-orchestration/` | 원천 데이터 업로드 → RustFS 적재 → 시맨틱 매핑 → 공통 전처리 → 특화 전처리 → AI-Ready 데이터셋 생성. 만든 데이터셋의 저장 위치를 공통 DB 에 등록한다 |
-| **ai-deploy (DeployEngine)** | 별도 저장소 `KETI-AAS/DeployEngine` | AI-Ready 데이터셋과 등록된 모델로 **추론 · 학습**을 실행한다. 잡 큐, 워커, 모델 컨테이너(BentoML), 학습 컨테이너를 가진다 |
+| **RegistryEngine** | `services/registry-engine/` | ModelHub 에서 미러링한 AAS 를 기반으로 사용자별 원본 데이터를 갱신한다. **AI 모델–데이터셋 학습 조합을 관리하는 기준점**이다. AASX → JSON 변환도 여기서 한다 |
+| **DatasetEngine** | `services/dataset-engine/` | 원천 데이터 업로드 → RustFS 적재 → 시맨틱 매핑 → 공통 전처리 → 특화 전처리 → AI-Ready 데이터셋 생성. 만든 데이터셋의 저장 위치를 공통 DB 에 등록한다 |
+| **DeployEngine** | 별도 저장소 `KETI-AAS/DeployEngine` | AI-Ready 데이터셋과 등록된 모델로 **추론 · 학습**을 실행한다. 잡 큐, 워커, 모델 컨테이너(BentoML), 학습 컨테이너를 가진다 |
 
 ### DeployEngine 을 별도 저장소로 두는 이유
 
@@ -52,8 +52,8 @@ AI Works 와 DeployEngine 은 코드를 공유하지 않고, 아래 3장의 **�
 데이터셋 파일은 서비스끼리 HTTP 로 주고받지 않습니다. **공통 DB 의 행 번호와 RustFS 경로**가 서로를 잇는 약속입니다.
 
 ```
-① 사용자가 capability-discovery 에서 모델–데이터셋 짝을 고른다
-② dataset-orchestration 이 AI-Ready 데이터셋을 만든다
+① 사용자가 RegistryEngine 에서 모델–데이터셋 짝을 고른다
+② DatasetEngine 이 AI-Ready 데이터셋을 만든다
      → RustFS ai-ready 버킷에 파일 저장
      → 공통 DB 에 storage_object · ai_ready_dataset 행 기록
 ③ frontend 가 ai_ready_dataset_id 로 DeployEngine API 에 학습·추론을 요청한다
@@ -80,9 +80,9 @@ DeployEngine 은 화면 쪽(AI Works)이 쓰는 테이블을 **읽기만** 합�
 
 | 영역 | 테이블 | 쓰는 쪽 |
 |---|---|---|
-| 모델 · AAS · 짝 | `ai_model` · `model_version` · `aas_instance` · `aas_composition` · `ai_dataset` · `dataset_version` | AI Works (capability-discovery) |
+| 모델 · AAS · 짝 | `ai_model` · `model_version` · `aas_instance` · `aas_composition` · `ai_dataset` · `dataset_version` | AI Works (RegistryEngine) |
 | ModelHub 미러 | `hub_aas_instance` · `hub_aas_instance_submodel` · `hub_*` | DeployEngine 의 미러 동기화 |
-| 데이터셋 생성 | `legacy_dataset` · `dataset_build` · `ai_ready_dataset` | AI Works (dataset-orchestration) |
+| 데이터셋 생성 | `legacy_dataset` · `dataset_build` · `ai_ready_dataset` | AI Works (DatasetEngine) |
 | 파일 | `storage_object` | 올린 파일은 AI Works, 결과 파일·체크포인트는 DeployEngine |
 | 추론 · 학습 | `prep_job` · `inference_job` · `train_run` · `train_result` · `serving_spec` 등 | DeployEngine |
 | 공통 | `app_user` · `audit_log` · `system_setting` | 공통 |
@@ -122,7 +122,7 @@ docker exec aiworks-db psql -U aas -d aas -c "\dt aiworks.*"
 
 | 항목 | 내용 |
 |---|---|
-| connect-de 브랜치 통합 | `model-registry`(모델 등록) → capability-discovery 로 합치기로 함. `input-files`(추론 입력 업로드)의 위치는 결정 필요 |
+| connect-de 브랜치 통합 | `model-registry`(모델 등록) → RegistryEngine 로 합치기로 함. `input-files`(추론 입력 업로드)의 위치는 결정 필요 |
 | ERD 와 스키마 차이 | ERD 에만 있는 `app_user.is_platform_admin`, `audit_log.aas_instance_id` 를 스키마에 반영할지 |
-| dataset-orchestration 저장 | 지금은 서비스 로컬 JSON 파일에 저장 → 공통 DB 테이블(`legacy_dataset` · `dataset_build` · `ai_ready_dataset`)로 전환 |
+| DatasetEngine 저장 | 지금은 서비스 로컬 JSON 파일에 저장 → 공통 DB 테이블(`legacy_dataset` · `dataset_build` · `ai_ready_dataset`)로 전환 |
 | 전처리 | 공통 전처리 · 특화 전처리 구현 (`app/preprocessing/` 는 아직 비어 있음) |

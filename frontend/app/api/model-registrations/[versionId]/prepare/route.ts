@@ -12,7 +12,7 @@ function errorResponse(status: number, code: string, message: string, retryable:
   )
 }
 
-// 등록 뒤 DE 띄우기 준비를 다시 부른다. X-Actor-User-Id 는 서버 설정값으로만 붙인다.
+// 등록 뒤 DeployEngine 띄우기 준비를 다시 부른다. X-Actor-User-Id 는 서버 설정값으로만 붙인다.
 export function POST(request: Request, ctx: { params: Promise<{ versionId: string }> }): Promise<Response> {
   return withRequestId(request, "/api/model-registrations/:id/prepare", (requestId) => call(ctx, requestId))
 }

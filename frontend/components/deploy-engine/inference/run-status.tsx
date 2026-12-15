@@ -4,7 +4,7 @@ import { Activity, AlertTriangle, LoaderCircle, Power } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import type { Serving } from "@/hooks/use-model-serving"
-import { servingFailureMessage } from "@/lib/de/messages"
+import { servingFailureMessage } from "@/lib/deploy-engine/messages"
 import { elapsedSeconds } from "@/lib/inference/run-machine"
 import { servingOffText } from "@/lib/inference/workbench-text"
 
@@ -115,7 +115,7 @@ export function PreparingNotice({
   )
 }
 
-export function DeError({ error }: { error: { code: string; message: string; detail?: string | null } }) {
+export function DeployEngineError({ error }: { error: { code: string; message: string; detail?: string | null } }) {
   return (
     <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4" data-testid="de-error" role="alert">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />

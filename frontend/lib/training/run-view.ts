@@ -1,6 +1,6 @@
 // 학습 잡(JobBody) → 화면 낱말. 순수 모듈.
-import type { JobBody } from "@/lib/de/client"
-import { jobFailureMessage } from "@/lib/de/messages"
+import type { JobBody } from "@/lib/deploy-engine/client"
+import { jobFailureMessage } from "@/lib/deploy-engine/messages"
 
 const TERMINAL = new Set(["succeeded", "failed", "canceled"])
 

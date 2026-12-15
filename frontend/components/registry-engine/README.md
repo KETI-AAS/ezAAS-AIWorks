@@ -1,6 +1,6 @@
 # registry-engine
 
-RegistryEngine(`services/capability-discovery`)을 쓰는 화면 부품.
+RegistryEngine(`services/registry-engine`)을 쓰는 화면 부품.
 
 | 폴더 | 화면 |
 |---|---|

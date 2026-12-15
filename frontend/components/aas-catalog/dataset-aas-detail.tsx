@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { StatusTag } from "@/components/works/primitives"
-import { catalogAasUrl, downloadUrl } from "@/lib/api/dataset-orchestration"
+import { catalogAasUrl, downloadUrl } from "@/lib/api/dataset-engine"
 import { DECISION_LABEL, ROLE_LABEL, VALIDATION_LABEL, type DatasetAasView } from "@/lib/aas-catalog/dataset-aas"
 import { hubAnchor } from "@/lib/aas-catalog/graph"
 import { aasLabel, platformVersionId } from "@/lib/aas-catalog/group"
@@ -276,7 +276,7 @@ export function DatasetAasDetail({
               <CardTitle>열 맞추기 기록</CardTitle>
               <CardDescription>
                 MappingSpecification · 명세 {view.spec.specId ?? "—"}
-                {view.spec.specVersion ? ` · ${view.spec.specVersion}판` : ""}
+                {view.spec.specVersion ? ` · 버전 ${view.spec.specVersion}` : ""}
                 {view.spec.parentSpecId ? ` · 이전 명세 ${view.spec.parentSpecId}` : ""}
               </CardDescription>
             </CardHeader>

@@ -36,9 +36,9 @@ AI Works 와 DeployEngine 에서 쓰는 용어와 약어입니다. 문서 · PR 
 | 용어 | 뜻 |
 |---|---|
 | **AI Works** | 이 저장소(`ezAAS-AIWorks`)이자 전체 서비스 이름. 화면(frontend)과 RegistryEngine · DatasetEngine 을 가지고, 별도 저장소의 DeployEngine 과 함께 동작한다 |
-| **RegistryEngine** | AAS 등록, 카탈로그(목록 · 상세 화면이 읽는 값), DeployEngine 에 등록 정보 넘기기를 맡는 서비스. 폴더는 아직 `services/capability-discovery` |
-| **DatasetEngine** | 원천 데이터 수집, 의미 매핑, 전처리, AI-Ready 데이터셋 만들기를 맡는 서비스. 폴더는 아직 `services/dataset-orchestration` |
-| **DeployEngine** | 학습 · 추론 실행 엔진. 별도 저장소 `KETI-AAS/DeployEngine`. AI Works 구조에서 `services/ai-deploy` 자리에 해당한다. AI Works 문서 · 설정 이름 · 화면에서는 줄이지 않고 **DeployEngine** 으로 쓴다(DeployEngine 저장소 안의 문서와 코드는 **DE** 라고 줄여 쓴다) |
+| **RegistryEngine** | AAS 등록, 카탈로그(목록 · 상세 화면이 읽는 값), DeployEngine 에 등록 정보 넘기기를 맡는 서비스. 폴더는 `services/registry-engine` |
+| **DatasetEngine** | 원천 데이터 수집, 의미 매핑, 전처리, AI-Ready 데이터셋 만들기를 맡는 서비스. 폴더는 `services/dataset-engine`. 전처리 에이전트는 그 아래 `preprocessing-agent`(실행은 따로) |
+| **DeployEngine** | 학습 · 추론 실행 엔진. 별도 저장소 `KETI-AAS/DeployEngine`. AI Works 문서 · 설정 이름 · 화면에서는 줄이지 않고 **DeployEngine** 으로 쓴다(DeployEngine 저장소 안의 문서와 코드는 **DE** 라고 줄여 쓴다) |
 | **DeployEngine API** | AI Works 가 DeployEngine 을 부르는 HTTP API. 계약 문서는 DeployEngine 저장소 `docs/DE-API-계약.md` |
 | **connect-de 브랜치** | AI Works 저장소의 원격 브랜치 `connect-de`. DeployEngine 과 연결하기 위한 서비스(`model-registry`, `input-files`)가 들어 있다. 아직 develop 에 병합되지 않았다 |
 | **Registry 층** | DeployEngine 문서에서 화면 쪽(AI Works)의 모델 · AAS 등록 부분을 부르는 말. AI Works 에서는 RegistryEngine 이 맡는다 |

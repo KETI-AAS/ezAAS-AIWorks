@@ -1,11 +1,11 @@
 // 엔진 잡 목록(GET /jobs 의 중계 /api/admin/jobs) 한 줄 → 알림 종 한 항목. 순수 모듈.
 // 엔진 잡 종류: prep(올리기 검사) · train(학습) · inference(추론). 번호는 종류마다 1부터라 항목 열쇠에 종류를 넣는다.
-import type { JobListItem } from "@/lib/de/client"
+import type { JobListItem } from "@/lib/deploy-engine/client"
 import type { JobNote, JobStatus, JobType } from "@/lib/background-jobs"
 import { isNeedsReviewJob } from "@/lib/register/prep-job-view"
 import { readinessView } from "@/lib/register/readiness-view"
 import { reviewNotice, type ReviewNotice, type ReviewPhase } from "@/lib/review/review-text"
-import type { ModelVersionStatus } from "@/lib/de/client"
+import type { ModelVersionStatus } from "@/lib/deploy-engine/client"
 import { deployHref } from "@/lib/registry/model-links"
 import { registrationOf, UNKNOWN_REGISTERED, type RegisteredVersions } from "@/lib/registry/registered-versions"
 

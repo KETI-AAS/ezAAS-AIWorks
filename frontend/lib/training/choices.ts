@@ -2,7 +2,7 @@
 // 화면 쪽 꼴로 꺼낸다. 순수 모듈.
 // 엔진이 칸을 안 주면 null — 「모름」과 「없음(빈 목록)」을 가른다. 화면이 지어내지 않는다.
 import { datasetNameText } from "@/lib/registry/dataset-name"
-import type { ReadyDatasetItem, TrainAlgorithmList, TrainMetric } from "@/lib/de/client"
+import type { ReadyDatasetItem, TrainAlgorithmList, TrainMetric } from "@/lib/deploy-engine/client"
 
 export const PROBLEM_LABELS: Record<string, string> = {
   binary_classification: "이진 분류",

@@ -2,9 +2,9 @@ import type { Metadata } from "next"
 
 import { ModelExplorer } from "@/components/registry-engine/registry/model-explorer"
 import { isRegistryEngineLive } from "@/lib/config"
-import { loadCatalogModels } from "@/lib/api/capability-discovery-catalog"
+import { loadCatalogModels } from "@/lib/api/registry-engine-catalog"
 
-// 실제 연결 모드에서는 등록된 모델을 요청마다 DB(capability-discovery)에서 읽는다.
+// 실제 연결 모드에서는 등록된 모델을 요청마다 DB(RegistryEngine)에서 읽는다.
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {

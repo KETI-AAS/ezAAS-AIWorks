@@ -3,10 +3,10 @@
 // 끝난 결과는 화면이 돌아와 받아 가기 전까지 여기 남는다(받아 간 뒤에는 화면이 쥔다). 작은 추론을 엔진 잡으로 바꾸지 않는다.
 // 줄 입력은 보내기 전에 판 상태를 읽는다(registry 0271). 꺼져 있으면 깨우기를 한 번 부르고, 켜질 때까지 predict 를 보내지 않는다 —
 // 엔진은 꺼진 판에 온 predict 에 깨우기 503 을 주고, 브라우저는 그 503 을 콘솔 오류로 찍는다.
-import type { DeResult, PredictAccepted, PredictResponse } from "@/lib/de/client"
-import { isNotServed } from "@/lib/de/client"
-import { servingFailureMessage } from "@/lib/de/messages"
-import { MAX_TOTAL_WAIT_MS, failNotice, nextWait } from "@/lib/de/predict-flow"
+import type { DeployEngineResult, PredictAccepted, PredictResponse } from "@/lib/deploy-engine/client"
+import { isNotServed } from "@/lib/deploy-engine/client"
+import { servingFailureMessage } from "@/lib/deploy-engine/messages"
+import { MAX_TOTAL_WAIT_MS, failNotice, nextWait } from "@/lib/deploy-engine/predict-flow"
 import type { Notice } from "@/lib/inference/run-machine"
 import { sendOnce, type SendDeps } from "@/lib/inference/send"
 
@@ -40,8 +40,8 @@ export const isSettledRun = (s: SmallRunState): boolean => s.kind === "ok" || s.
 
 /** 판 상태 읽기 · 깨우기. 없으면 예전처럼 곧장 보내고 503 이면 Retry-After 뒤 다시 보낸다. */
 export type ServingDeps = {
-  read: (versionId: number) => Promise<DeResult<{ serving: { state: string; error_code?: string | null } }>>
-  wake: (versionId: number) => Promise<DeResult<unknown>>
+  read: (versionId: number) => Promise<DeployEngineResult<{ serving: { state: string; error_code?: string | null } }>>
+  wake: (versionId: number) => Promise<DeployEngineResult<unknown>>
 }
 
 /** 켜지기를 기다리며 판 상태를 다시 읽는 간격. 서빙 지켜보기(SERVING_POLL_MS)와 같다. 켜짐 알림이 오면 기다리지 않는다. */

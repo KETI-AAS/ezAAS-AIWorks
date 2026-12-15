@@ -1,26 +1,26 @@
 /**
- * 모델 파일 하나를 DE 가 받는 묶음(zip)으로 감싼다 — 브라우저에서 부른다.
+ * 모델 파일 하나를 DeployEngine 이 받는 묶음(zip)으로 감싼다 — 브라우저에서 부른다.
  *
- * DE 계약(DeployEngine docs/DE-API-계약.md 3-1 묶음 파일): 모델 한 판은 zip 하나로 올리고, 모델 파일은 묶음의 `model/` 에 둔다.
+ * DeployEngine 계약(DeployEngine docs/DE-API-계약.md 3-1 묶음 파일): 모델 한 판은 zip 하나로 올리고, 모델 파일은 묶음의 `model/` 에 둔다.
  * 첫 판 형식은 joblib · pkl · ubj · json · txt · cbm · onnx · pt.
  * 이미 .zip 이면 그대로 둔다(사용자가 entry.py · reference/ 까지 묶어 올린 경우).
  *
  * 압축은 하지 않고 담기만 한다(STORE). 외부 라이브러리 없이 zip 형식(APPNOTE)의 필요한 부분만 쓴다.
  */
 
-/** DE 가 묶음의 model/ 에서 읽는 모델 파일 형식 */
+/** DeployEngine 이 묶음의 model/ 에서 읽는 모델 파일 형식 */
 export const DE_MODEL_FILE_EXTENSIONS = [".cbm", ".pkl", ".joblib", ".json", ".ubj", ".txt", ".onnx", ".pt"] as const
 
 export function isZipName(name: string): boolean {
   return name.toLowerCase().endsWith(".zip")
 }
 
-export function isDeModelFile(name: string): boolean {
+export function isDeployEngineModelFile(name: string): boolean {
   const lower = name.toLowerCase()
   return DE_MODEL_FILE_EXTENSIONS.some((ext) => lower.endsWith(ext))
 }
 
-/** DE 가 풀지 않는 이름 글자(윈도에서 못 쓰는 글자 · 경로 구분자 · 제어 글자)를 _ 로 바꾼다. */
+/** DeployEngine 이 풀지 않는 이름 글자(윈도에서 못 쓰는 글자 · 경로 구분자 · 제어 글자)를 _ 로 바꾼다. */
 function safeEntryName(name: string): string {
   const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/[. ]+$/, "")
   return cleaned || "model"
@@ -114,7 +114,7 @@ export function zipStore(entries: Entry[]): Uint8Array {
   return out
 }
 
-/** 모델 파일을 DE 묶음으로: .zip 이면 그대로, 아니면 `model/<파일 이름>` 하나를 담은 `<이름>.zip`. */
+/** 모델 파일을 DeployEngine 묶음으로: .zip 이면 그대로, 아니면 `model/<파일 이름>` 하나를 담은 `<이름>.zip`. */
 export async function toModelBundle(file: File): Promise<File> {
   if (isZipName(file.name)) return file
   const name = safeEntryName(file.name)

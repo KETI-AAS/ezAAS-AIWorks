@@ -1,5 +1,5 @@
 // 폼 처음 값과 「고른 모델 판의 계약이 정해 주는 칸」. 순수 모듈.
-import type { TrainAlgorithmList } from "@/lib/de/client"
+import type { TrainAlgorithmList } from "@/lib/deploy-engine/client"
 
 import { metricsFor } from "./choices"
 import { defaultParamTexts, paramFields } from "./params"

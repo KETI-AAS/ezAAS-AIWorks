@@ -4,12 +4,12 @@ import { getDataset, datasets } from "@/lib/registry-data"
 import { DatasetDetail } from "@/components/registry-engine/dataset/dataset-detail"
 import { CatalogLoadError } from "@/components/registry-engine/registry/catalog-load-error"
 import { isRegistryEngineLive } from "@/lib/config"
-import { loadCatalogDataset } from "@/lib/api/capability-discovery-catalog"
+import { loadCatalogDataset } from "@/lib/api/registry-engine-catalog"
 import { getCatalogDataset } from "@/lib/registry/catalog"
 import { catalogDatasetId } from "@/lib/registry/catalog-ids"
 import { datasetNameText } from "@/lib/registry/dataset-name"
 
-// 등록된 데이터셋(번호 regd-<데이터셋 번호>)은 요청 때 DB(capability-discovery)에서 읽는다.
+// 등록된 데이터셋(번호 regd-<데이터셋 번호>)은 요청 때 DB(RegistryEngine)에서 읽는다.
 export const dynamic = "force-dynamic"
 
 export function generateStaticParams() {

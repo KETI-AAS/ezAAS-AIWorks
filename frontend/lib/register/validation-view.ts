@@ -1,7 +1,7 @@
 // 등록 결과의 「묶음 검증」 카드(모델 · 데이터셋) 한 장마다의 검사 줄. React 없음.
 // 값은 결과 화면이 이미 받는 것만 옮긴다 — 올리기 검사 잡 · 스캔 판정 · 학습 계약 맞추기 · 엔진 판정(명판) · 데이터셋 등록 응답.
 // 없는 값은 지어내지 않고 「대기 / 판정 아님 / 알 수 없음」 으로 두며, 통과(ok)는 그 값이 실제로 통과를 말할 때만이다.
-import type { ReviewInfo } from "@/lib/de/client"
+import type { ReviewInfo } from "@/lib/deploy-engine/client"
 import type { Registered, RegResult, TrainContractSynced } from "@/lib/register/client"
 import { noteWord } from "@/lib/register/code-words"
 import { prepJobView, type PrepJobLike } from "@/lib/register/prep-job-view"

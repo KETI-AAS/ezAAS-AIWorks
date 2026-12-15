@@ -38,7 +38,7 @@ export function JobNotificationBell() {
           <p className="text-xs text-muted-foreground">학습 · 추론 · 추론 준비 작업의 진행 상태입니다</p>
           {engineError ? (
             <p role="status" data-testid="engine-jobs-error" className="mt-1 text-xs text-destructive">
-              AI 엔진 잡 목록을 읽지 못했습니다: {engineError}
+              AI 엔진 작업 목록을 읽지 못했습니다: {engineError}
             </p>
           ) : null}
         </div>

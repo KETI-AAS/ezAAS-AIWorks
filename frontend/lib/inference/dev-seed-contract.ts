@@ -1,4 +1,4 @@
-// 서버 전용. 모델 id 로 개발 시드 AAS 파일(dev-data/aas)을 읽어 계약으로 바꾼다. DE 에 묶이지 않은 모델 · 견본에만 쓴다.
+// 서버 전용. 모델 id 로 개발 시드 AAS 파일(dev-data/aas)을 읽어 계약으로 바꾼다. DeployEngine 에 묶이지 않은 모델 · 견본에만 쓴다.
 if (typeof window !== "undefined") {
   throw new Error("lib/inference/dev-seed-contract.ts 는 서버에서만 불러올 수 있다")
 }

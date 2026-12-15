@@ -6,7 +6,7 @@ import { useState } from "react"
 import { JobProgress } from "@/components/deploy-engine/inference/job-progress"
 import { RunHistory, type PickedRow } from "@/components/deploy-engine/inference/run-history"
 import { recordsOf } from "@/lib/inference/answer-shape"
-import { DeError, PreparingNotice } from "@/components/deploy-engine/inference/run-status"
+import { DeployEngineError, PreparingNotice } from "@/components/deploy-engine/inference/run-status"
 import { ResultSheet } from "@/components/deploy-engine/inference/result-sheet"
 import { FileResult } from "@/components/deploy-engine/inference/results/file-result"
 import { JsonResult } from "@/components/deploy-engine/inference/results/json-result"
@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { useInferenceRun } from "@/hooks/use-inference-run"
-import { getInferenceResult, isNotServed } from "@/lib/de/client"
+import { getInferenceResult, isNotServed } from "@/lib/deploy-engine/client"
 import { isTableContract, type InferenceContract } from "@/lib/inference/contract"
 import { provenanceView } from "@/lib/inference/provenance"
 import type { ResultKind } from "@/lib/inference/run-machine"
@@ -34,9 +34,9 @@ type Shown = {
   json: unknown
   ms: number | null
   fromHistory: boolean
-  // DE 가 준 출처. 없으면 모르는 것으로 본다.
+  // DeployEngine 이 준 출처. 없으면 모르는 것으로 본다.
   provenance: unknown
-  // ms 가 DE 가 준 실행 시간이면 참. 이 화면에서 처음부터 잰 시간이 아니다.
+  // ms 가 DeployEngine 이 준 실행 시간이면 참. 이 화면에서 처음부터 잰 시간이 아니다.
   msFromDe?: boolean
 }
 type Picked = { resultId: number; forStart: number | null; loading: boolean; message: string | null; shown: Shown | null }
@@ -296,7 +296,7 @@ function Current({ run }: { run: Run }) {
   const known = run.job && run.job.status !== "unknown"
   return (
     <>
-      {run.phase === "error" && run.error && run.job?.status !== "failed" ? <DeError error={run.error} /> : null}
+      {run.phase === "error" && run.error && run.job?.status !== "failed" ? <DeployEngineError error={run.error} /> : null}
       {run.job && (run.phase === "job" || known) ? <JobProgress state={run} onCancel={() => void run.cancel()} onRetry={run.retryRead} /> : null}
       {run.phase === "canceled" ? (
         <p className="text-sm text-muted-foreground" data-testid="canceled-note">

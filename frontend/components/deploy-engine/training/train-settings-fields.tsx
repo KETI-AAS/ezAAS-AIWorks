@@ -3,7 +3,7 @@
 import { Checkbox } from "@/components/ui/checkbox"
 import { ChoiceSelect } from "@/components/choice-select"
 import { Input } from "@/components/ui/input"
-import type { TrainAlgorithmList, TrainParam } from "@/lib/de/client"
+import type { TrainAlgorithmList, TrainParam } from "@/lib/deploy-engine/client"
 import { metricLabel, metricsFor, splitLabel, splitMethodsOf } from "@/lib/training/choices"
 import { paramFields, type ParamField } from "@/lib/training/params"
 import type { LockedContract } from "@/lib/training/train-contract"

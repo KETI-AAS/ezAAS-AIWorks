@@ -1,5 +1,5 @@
 // 엔진이 준 설정 칸(TrainParam) → 화면 칸 정의 · 글자 → 값. 순수 모듈.
-import type { TrainParam } from "@/lib/de/client"
+import type { TrainParam } from "@/lib/deploy-engine/client"
 
 export type ParamField = {
   name: string

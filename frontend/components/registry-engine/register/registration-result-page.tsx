@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 
 import { RegistrationResult } from "@/components/registry-engine/register/registration-result"
-import { getModelVersion } from "@/lib/de/client"
+import { getModelVersion } from "@/lib/deploy-engine/client"
 import { registeredFromRow, type PrepareLookup } from "@/lib/register/result-from-row"
 import type { RegistrationRow } from "@/lib/registry/registrations"
 import { EmptyState, ErrorState, LoadingState } from "@/components/states"

@@ -62,7 +62,7 @@ export const getCatalogModel = (versionId: number): Promise<CatalogResult<Catalo
   readOne(`/catalog/models/${encodeURIComponent(String(versionId))}`, parseModelDetail, "모델")
 /** 대신된 판(0289): 옛 판 번호 → 지금 살아 있는 새 판 번호. 안내할 것이 없으면(살아 있는 판 · 지운 판 · 없는 번호) not_found. */
 export const getSupersededBy = (versionId: number): Promise<CatalogResult<number>> =>
-  readOne(`/catalog/models/${encodeURIComponent(String(versionId))}/superseded`, parseSupersededBy, "대신된 판")
+  readOne(`/catalog/models/${encodeURIComponent(String(versionId))}/superseded`, parseSupersededBy, "대체 버전")
 export const getCatalogDataset = (id: number): Promise<CatalogResult<CatalogDatasetDetail>> =>
   readOne(`/catalog/datasets/${encodeURIComponent(String(id))}`, parseDatasetDetail, "데이터셋")
 export const getCatalogPair = (id: number): Promise<CatalogResult<CatalogPairDetail>> =>

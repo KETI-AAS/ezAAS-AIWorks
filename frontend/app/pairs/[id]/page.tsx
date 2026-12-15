@@ -11,7 +11,7 @@ import { catalogPairId } from "@/lib/registry/catalog-ids"
 import { datasetNameText } from "@/lib/registry/dataset-name"
 import { assetPairs, getAssetPair, type AssetPair } from "@/lib/registry-data"
 
-// 등록된 쌍(번호 regp-<쌍 번호>)은 요청 때 DB(capability-discovery)에서 읽는다.
+// 등록된 쌍(번호 regp-<쌍 번호>)은 요청 때 DB(RegistryEngine)에서 읽는다.
 export const dynamic = "force-dynamic"
 
 export function generateStaticParams() {
@@ -43,7 +43,7 @@ export async function generateMetadata({
 async function registeredPair(pairId: number): Promise<{ pair: AssetPair; live: PairDetailLive } | { error: string }> {
   const r = await getCatalogPair(pairId)
   if (r.kind === "not_found") notFound()
-  if (r.kind === "unreachable") return { error: "capability-discovery 서비스에 연결하지 못했습니다." }
+  if (r.kind === "unreachable") return { error: "RegistryEngine 서비스에 연결하지 못했습니다." }
   if (r.kind === "error") return { error: r.message }
   const d = r.data
   if (!d.model) return { error: "이 학습 조합의 모델 정보를 읽지 못했습니다." }

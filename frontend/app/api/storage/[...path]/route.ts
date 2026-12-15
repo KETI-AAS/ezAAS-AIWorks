@@ -3,7 +3,7 @@ import { registryErrorResponse, relayGetToRegistry } from "@/lib/registry/relay"
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
-// 저장소 둘러보기 중계(capability-discovery routes/storage.py). 읽기만 — 쓰기 · 지우기 길은 없다.
+// 저장소 둘러보기 중계(RegistryEngine routes/storage.py). 읽기만 — 쓰기 · 지우기 길은 없다.
 //   /api/storage/objects(?bucket · ref_table · ref_id · limit)   → GET /storage-objects
 //   /api/storage/objects/<번호>(/content)                         → GET /storage-objects/<번호>(/content)
 //   /api/storage/buckets                                         → GET /storage/buckets

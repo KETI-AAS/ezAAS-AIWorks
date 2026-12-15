@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest"
 
-import type { DeResult } from "@/lib/de/client"
-import { MAX_TOTAL_WAIT_MS } from "@/lib/de/predict-flow"
+import type { DeployEngineResult } from "@/lib/deploy-engine/client"
+import { MAX_TOTAL_WAIT_MS } from "@/lib/deploy-engine/predict-flow"
 import {
   FILE_ROUTE_MISSING,
   SERVING_RECHECK_MS,
@@ -12,7 +12,7 @@ import {
   type SmallRunRequest,
 } from "@/lib/inference/small-run"
 
-type R = DeResult<never>
+type R = DeployEngineResult<never>
 const wait: R = { kind: "wait", retryAfterSeconds: 2, code: "inference.model_waking", message: "모델이 준비 중입니다" }
 const ok = (predictions: unknown[] = [1]): R => ({ kind: "ok", status: 200, data: { result_id: 901, predictions, provenance: "real" } as never })
 const accepted: R = { kind: "ok", status: 202, data: { job_id: 88, status: "queued" } as never }

@@ -1,5 +1,5 @@
 /**
- * 서버 전용. 관리 화면의 AAS 표 줄을 DB(capability-discovery GET /catalog/...)에서 만든다.
+ * 서버 전용. 관리 화면의 AAS 표 줄을 DB(RegistryEngine GET /catalog/...)에서 만든다.
  * 상태는 AI 엔진 서빙 명세의 판정(readiness_state)만 쓴다 — 승인 같은 지어낸 값은 없다.
  */
 import type { AasRow, AasStatus, AdminLive } from "@/components/admin/admin-dashboard"
@@ -32,7 +32,7 @@ export async function loadAdminLive(): Promise<AdminLive> {
   if (failed || models.kind !== "ok" || datasets.kind !== "ok" || pairs.kind !== "ok") {
     const message =
       failed?.kind === "unreachable"
-        ? "capability-discovery 서비스에 연결하지 못했습니다."
+        ? "RegistryEngine 서비스에 연결하지 못했습니다."
         : failed?.kind === "error"
           ? `${failed.message} (${failed.code})`
           : "목록을 읽지 못했습니다."

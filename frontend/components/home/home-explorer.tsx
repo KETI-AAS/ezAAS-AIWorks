@@ -43,7 +43,7 @@ import {
   models,
   taskTypes,
 } from "@/lib/registry-data"
-import type { CatalogPairs } from "@/lib/api/capability-discovery-catalog"
+import type { CatalogPairs } from "@/lib/api/registry-engine-catalog"
 
 /** 상단 숫자. catalog 가 있으면(실제 연결 모드) DB 에서 읽은 값, 없으면 예시 데이터. */
 function statsOf(catalog?: CatalogPairs) {

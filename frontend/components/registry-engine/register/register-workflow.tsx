@@ -46,8 +46,8 @@ import {
   type AssetKind,
 } from "@/lib/aas/extract-metadata"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
-import { aasProblem, aasTarget, inferenceFromAas } from "@/lib/api/capability-discovery"
-import { DE_MODEL_FILE_EXTENSIONS, isDeModelFile, isZipName, toModelBundle } from "@/lib/api/model-bundle"
+import { aasProblem, aasTarget, inferenceFromAas } from "@/lib/api/registry-engine"
+import { DE_MODEL_FILE_EXTENSIONS, isDeployEngineModelFile, isZipName, toModelBundle } from "@/lib/api/model-bundle"
 import { registerModel, type RegError, type Registered } from "@/lib/register/client"
 import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
@@ -646,7 +646,7 @@ function ImportPanel({ onImport }: { onImport: (instance: SampleInstance) => voi
   )
 }
 
-/** 실제 연결 모드의 허브 목록: capability-discovery 가 허브 동기화 표에서 읽은 인스턴스(AID · AIMN 이 모두 있는 것만). */
+/** 실제 연결 모드의 허브 목록: RegistryEngine 가 허브 동기화 표에서 읽은 인스턴스(AID · AIMN 이 모두 있는 것만). */
 function LiveImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvironment) => void }) {
   const [items, setItems] = useState<HubItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -850,7 +850,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
     }
   }
 
-  /** 실제 연결 모드의 등록: 허브 인스턴스 번호 + 모델 파일(.zip) + 화면 값 → capability-discovery. */
+  /** 실제 연결 모드의 등록: 허브 인스턴스 번호 + 모델 파일(.zip) + 화면 값 → RegistryEngine. */
   async function registerLive() {
     if (!liveGate.ok || !modelFile || !hubKey || !liveInference || !liveInference.ok || submitting) return
     setSubmitting(true)
@@ -1113,7 +1113,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
     ? { ok: true }
     : !hubKey
       ? { ok: false, reason: "ezAAS 허브에서 AAS를 골라야 등록할 수 있습니다." }
-      : !modelFile || !(isZipName(modelFile.name) || isDeModelFile(modelFile.name))
+      : !modelFile || !(isZipName(modelFile.name) || isDeployEngineModelFile(modelFile.name))
         ? {
             ok: false,
             reason:

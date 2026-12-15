@@ -1,4 +1,4 @@
-// 결과의 출처(DE 계약 13장). React 없음.
+// 결과의 출처(DeployEngine 계약 13장). React 없음.
 // real · simulated · unknown 만 안다. 값이 없거나 모르는 값은 unknown 이다. real 로 보지 않는다.
 export type Provenance = "real" | "simulated" | "unknown"
 

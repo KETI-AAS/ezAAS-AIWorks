@@ -3,7 +3,7 @@
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react"
 import { useEffect, useState } from "react"
 
-import { getModelVersion } from "@/lib/de/client"
+import { getModelVersion } from "@/lib/deploy-engine/client"
 import { reviewNoticeOfVersion, type ReviewNotice } from "@/lib/review/review-text"
 import { cn } from "@/lib/utils"
 

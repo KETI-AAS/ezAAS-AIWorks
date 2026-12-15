@@ -211,7 +211,7 @@ function HubCard({ hub }: { hub: AasHub }) {
                           {d.name}
                         </Link>
                         <span className="text-xs text-muted-foreground">
-                          {d.specVersion ? `열 맞추기 명세 ${d.specVersion}판` : d.datasetId}
+                          {d.specVersion ? `열 맞추기 결과 버전 ${d.specVersion}` : d.datasetId}
                         </span>
                       </TableCell>
                       <TableCell className="text-right tabular-nums">

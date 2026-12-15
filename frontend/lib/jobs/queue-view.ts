@@ -1,7 +1,7 @@
 // 관리 작업 큐 한 줄의 상태 말. React 없음.
 // 엔진 상태 낱말은 그대로 두되, 올리기 검사가 의심으로 남아 사람이 볼 차례(failed · prep.needs_review)는
 // 「실패」 가 아니라 「확인 필요」 다 — 등록 결과 · 알림 종 · 끝 알림과 같은 말이다.
-import type { JobListItem, ReviewInfo } from "@/lib/de/client"
+import type { JobListItem, ReviewInfo } from "@/lib/deploy-engine/client"
 import { isNeedsReviewJob } from "@/lib/register/prep-job-view"
 import { decisionWord } from "@/lib/review/review-text"
 

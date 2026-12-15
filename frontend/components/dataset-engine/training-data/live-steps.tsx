@@ -62,7 +62,7 @@ import {
   catalogAasUrl,
   downloadUrl,
   fetchDatasetPreview,
-} from "@/lib/api/dataset-orchestration"
+} from "@/lib/api/dataset-engine"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import type { Model } from "@/lib/registry-data"
@@ -86,7 +86,7 @@ import {
   selectColumn,
   suggestSpecs,
   uploadAndConnect,
-} from "@/lib/training-orchestration"
+} from "@/lib/training-dataset-engine"
 import { StatusTag, type Tone } from "@/components/works/primitives"
 import { cn } from "@/lib/utils"
 import { EmptyState, ErrorState, LoadingState } from "@/components/states"
@@ -1607,7 +1607,7 @@ function CatalogCard({ dataset }: { dataset: AIReadyDataset }) {
             {
               version: `v${dataset.version ?? "1"}`,
               date: new Date().toISOString().slice(0, 10),
-              author: "dataset-orchestration",
+              author: "dataset-engine",
               note: "AI-Ready 생성 시 자동 생성",
               tree: parseAasTree(env),
             },
