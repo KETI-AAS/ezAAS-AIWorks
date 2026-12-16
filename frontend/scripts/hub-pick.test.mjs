@@ -203,3 +203,28 @@ test("목록 넷 · 트리 넷 상태가 저마다의 글과 단추로 그려진
     assert.equal(continueOff(got.html), true, q)
   }
 })
+
+test("「이 항목으로 계속」 이 켜지는 견본 항목은 전부 2단계가 받는 줄로 이어진다", async (t) => {
+  const { sample } = await load("lib/data-source/sample.ts")
+  const { blockReason } = await load("lib/works/hub-pick.ts")
+  const { legacyInstanceOf } = await load("lib/works/hub-pick-legacy.ts")
+  const { instances, initialStates } = (await sample.hub()).data
+
+  t.mock.timers.enable({ apis: ["setTimeout"] })
+  const after = async (answer) => {
+    t.mock.timers.tick(2000)
+    return (await answer).data
+  }
+
+  let continuable = 0
+  for (const q of ["", "느림", "빈 트리", "트리 오류", "너무 큼", "주소 없음"]) {
+    for (const item of (await after(sample.hubItems(query(q)))).items) {
+      if (blockReason(item)) continue
+      const instance = legacyInstanceOf({ item, environment: {} }, instances)
+      assert.equal(instance?.kind, "combined", item.name)
+      assert.ok(initialStates[instance.id], item.name)
+      continuable += 1
+    }
+  }
+  assert.ok(continuable > 0)
+})
