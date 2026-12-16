@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react"
 
-import type { DatasetSource } from "@/components/training/train-dataset-field"
-import { listReadyDatasets, listTrainAlgorithms, type TrainAlgorithmList } from "@/lib/de/client"
+import type { DatasetSource } from "@/components/deploy-engine/training/train-dataset-field"
+import { listReadyDatasets, listTrainAlgorithms, type TrainAlgorithmList } from "@/lib/deploy-engine/client"
 import { datasetsForVersion } from "@/lib/training/dataset-filter"
 
 export type AlgorithmsLoaded =

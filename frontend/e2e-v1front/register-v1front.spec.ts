@@ -8,7 +8,7 @@
 // 시험 자료는 데이터 방 대장의 합성 묶음(시험 자료, 실제 모델 아님)이다. 경로 · Hub 키는 환경으로만 받는다.
 // 회사 이름 · 칸 이름은 이 파일과 증거 요약에 적지 않는다(원문 증거는 V1_OUT, 리포 밖).
 //
-// 환경: V1_BASE(3200) · V1_REG(8302) · V1_DE(8300) · V1_ACTOR · V1_HUB_KEY · V1_BUNDLE · V1_MODEL_FILE · V1_OUT
+// 환경: V1_BASE(3200) · V1_REG(8302) · V1_DEPLOY_ENGINE(8300) · V1_ACTOR · V1_HUB_KEY · V1_BUNDLE · V1_MODEL_FILE · V1_OUT
 import { expect, test, type ConsoleMessage, type Page } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
@@ -20,7 +20,7 @@ const need = (name: string) => {
   return v
 }
 const REG = need("V1_REG")
-const DE = need("V1_DE")
+const DEPLOY_ENGINE = need("V1_DEPLOY_ENGINE")
 const ACTOR = need("V1_ACTOR")
 const HUB_KEY = Number(need("V1_HUB_KEY"))
 const BUNDLE = need("V1_BUNDLE")
@@ -102,7 +102,7 @@ async function fillThroughScreen(page: Page, opts: { title: string; asPackage: b
   await pickTaskIfEmpty(page)
   await page.getByPlaceholder("데이터셋의 내용과 활용 목적을 설명해 주세요").fill("0267 시험 — 합성 시험 자료")
   await keyword(page, "시험")
-  await page.getByRole("button", { name: /다음: Model 정보/ }).click()
+  await page.getByRole("button", { name: /다음: 모델 정보/ }).click()
 
   // 2단계 — Model 정보
   await page.getByPlaceholder("모델 제목을 입력해 주세요").fill(opts.title)
@@ -119,7 +119,7 @@ async function registerThroughScreen(page: Page, opts: { title: string; asPackag
   await fillThroughScreen(page, opts)
   // 3단계 — 검토 · 등록
   const respP = page.waitForResponse((r) => r.url().includes("/api/model-registrations") && r.request().method() === "POST", { timeout: 120_000 })
-  await page.getByRole("button", { name: "등록 완료" }).click()
+  await page.getByRole("button", { name: "등록하기" }).click()
   const resp = await respP
   const body = await resp.json().catch(() => null)
   return { status: resp.status(), body }
@@ -129,7 +129,7 @@ async function waitPrep(jobId: number, minutes = 15) {
   const deadline = Date.now() + minutes * 60_000
   let last: { status: number; body: unknown } = { status: 0, body: null }
   while (Date.now() < deadline) {
-    last = await getJson(`${DE}/prep-jobs/${jobId}`)
+    last = await getJson(`${DEPLOY_ENGINE}/prep-jobs/${jobId}`)
     const s = (last.body as { status?: string })?.status
     if (s === "succeeded" || s === "failed" || s === "canceled") return last
     await new Promise((r) => setTimeout(r, 3000))
@@ -155,7 +155,7 @@ test("① 모델 파일 하나만(데이터셋 CSV 없이) — 「등록 완료�
   })
   const title = `v1 시험 파일 하나 ${RUN}`
   await fillThroughScreen(page, { title, asPackage: false, file: MODEL_FILE })
-  const button = page.getByRole("button", { name: "등록 완료" })
+  const button = page.getByRole("button", { name: "등록하기" })
   await expect(button).toBeDisabled({ timeout: 30_000 })
   await expect(page.getByRole("alert").filter({ hasText: NEEDS_CSV })).toBeVisible()
   await button.click({ force: true }).catch(() => undefined) // 잠긴 단추를 눌러도 요청이 나가지 않는지
@@ -185,7 +185,7 @@ test("② 같은 AAS 에 완성 zip — 준비 succeeded · readiness ready · �
 
   const prep = await waitPrep(jobId)
   save("2-prep-job.json", prep)
-  const mv = await getJson(`${DE}/model-versions/${v}`)
+  const mv = await getJson(`${DEPLOY_ENGINE}/model-versions/${v}`)
   save("2-model-version.json", mv)
   const regRow = await getJson(`${REG}/model-registrations/${v}`)
   save("2-registration-row.json", regRow)

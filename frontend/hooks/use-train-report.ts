@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 
-import { getTrainRunReport, type TrainRunReport } from "@/lib/de/client"
+import { getTrainRunReport, type TrainRunReport } from "@/lib/deploy-engine/client"
 
 export type ReportError = { message: string; code: string }
 

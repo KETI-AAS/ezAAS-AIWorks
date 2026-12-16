@@ -1,15 +1,15 @@
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { getModel, models } from "@/lib/registry-data"
-import { ModelDetail } from "@/components/model/model-detail"
-import { CatalogLoadError } from "@/components/registry/catalog-load-error"
+import { ModelDetail } from "@/components/registry-engine/model/model-detail"
+import { CatalogLoadError } from "@/components/registry-engine/registry/catalog-load-error"
 import { isRegistryEngineLive } from "@/lib/config"
-import { loadCatalogModel } from "@/lib/api/capability-discovery-catalog"
-import { SupersededNotice } from "@/components/registry/superseded-notice"
+import { loadCatalogModel } from "@/lib/api/registry-engine-catalog"
+import { SupersededNotice } from "@/components/registry-engine/registry/superseded-notice"
 import { getCatalogModel, getSupersededBy } from "@/lib/registry/catalog"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 
-// 등록된 모델(번호 reg-<모델 버전 번호>)은 요청 때 DB(capability-discovery)에서 읽는다.
+// 등록된 모델(번호 reg-<모델 버전 번호>)은 요청 때 DB(RegistryEngine)에서 읽는다.
 export const dynamic = "force-dynamic"
 
 export function generateStaticParams() {
@@ -25,12 +25,12 @@ export async function generateMetadata({
   const versionId = catalogModelVersion(id)
   if (versionId !== null) {
     const r = await getCatalogModel(versionId)
-    return r.kind === "ok" ? { title: `${r.data.name} · Model` } : { title: "Model" }
+    return r.kind === "ok" ? { title: `${r.data.name} · 모델` } : { title: "모델" }
   }
   const model = getModel(id)
-  if (!model) return { title: "Model Not Found" }
+  if (!model) return { title: "모델을 찾을 수 없습니다" }
   return {
-    title: `${model.name} · Model`,
+    title: `${model.name} · 모델`,
     description: model.description,
   }
 }

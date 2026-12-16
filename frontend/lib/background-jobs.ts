@@ -45,7 +45,7 @@ const JOB_TYPE_LABEL: Record<JobType, string> = {
   training: "AI Training",
   preprocessing: "자동 전처리",
   inference: "큰 추론",
-  prep: "올리기 검사",
+  prep: "추론 준비 검사",
   serving: "추론 준비",
   register: "모델 등록",
   "train-register": "학습 결과 등록",

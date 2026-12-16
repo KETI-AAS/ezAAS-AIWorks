@@ -1,12 +1,12 @@
 import type { Metadata } from "next"
 
-import { TrainingWorkbench, type TrainingCatalog } from "@/components/training/training-workbench"
-import { loadCatalogModels } from "@/lib/api/capability-discovery-catalog"
+import { TrainingWorkbench, type TrainingCatalog } from "@/components/deploy-engine/training/training-workbench"
+import { loadCatalogModels } from "@/lib/api/registry-engine-catalog"
 import { isDatasetEngineLive, isRegistryEngineLive } from "@/lib/config"
 import { listRegistrations } from "@/lib/registry/registrations"
 
 export const metadata: Metadata = {
-  title: "AI Training 시작 — AI Model Registry",
+  title: "AI 학습 시작",
   description:
     "등록된 AI 모델을 사용하여 내 데이터를 추가 학습(Fine-tuning)하고 새로운 모델을 생성하세요.",
 }
@@ -27,7 +27,7 @@ async function loadTrainingCatalog(): Promise<TrainingCatalog> {
         }))
       : []
   if (!models.ok) return { models: [], datasetNames: {}, choices, error: models.message }
-  const error = regs.kind === "ok" ? undefined : "등록 행(쌍 · 모델 판)을 읽지 못했습니다 — 학습 시작(6단계)이 막힙니다."
+  const error = regs.kind === "ok" ? undefined : "등록된 모델 정보를 읽지 못해 학습을 시작할 수 없습니다."
   return { models: models.data.models, datasetNames: models.data.datasetNames, choices, error }
 }
 

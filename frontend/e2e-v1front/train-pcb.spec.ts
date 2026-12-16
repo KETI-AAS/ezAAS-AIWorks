@@ -7,7 +7,7 @@
 //
 // 깨우기: 학습으로 생긴 판은 꺼진 채로 추론 화면에 간다. 화면의 첫 추론은 엔진 깨우기 503 을 콘솔 오류로 찍는다(0268 문제 · 0271 몫).
 //         V1_PREWAKE=1(a8 기본값 12-08)이면 대본이 엔진 API 로 먼저 깨우고 서빙이 뜰 때까지 기다린 뒤 화면 추론을 한다.
-// 환경: V1_BASE · V1_REG · V1_DE · V1_ACTOR · V1_TRAIN_FROM · V1_OUT · V1_PREWAKE
+// 환경: V1_BASE · V1_REG · V1_DEPLOY_ENGINE · V1_ACTOR · V1_TRAIN_FROM · V1_OUT · V1_PREWAKE
 import { expect, test, type ConsoleMessage, type Page, type Response } from "@playwright/test"
 import { createHash } from "node:crypto"
 import fs from "node:fs"
@@ -20,7 +20,7 @@ const need = (name: string) => {
   return v
 }
 const REG = need("V1_REG")
-const DE = need("V1_DE")
+const DEPLOY_ENGINE = need("V1_DEPLOY_ENGINE")
 const ACTOR = need("V1_ACTOR")
 const FROM = Number(need("V1_TRAIN_FROM"))
 const OUT = need("V1_OUT")
@@ -90,7 +90,7 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   // 출발 판: 등록 행 · 엔진 판정 · 이어진 데이터셋
   const fromReg = await call(REG, `/model-registrations/${FROM}`)
   expect(fromReg.status, "출발 판 등록 행").toBe(200)
-  const fromDs = await call(DE, `/ai-ready-datasets?ai_model_version_id=${FROM}&limit=5`)
+  const fromDs = await call(DEPLOY_ENGINE, `/ai-ready-datasets?ai_model_version_id=${FROM}&limit=5`)
   const dsItems = (fromDs.body.items ?? []) as { ai_ready_dataset_id: number; record_count: number }[]
   expect(dsItems.length, "출발 판에 이어진 학습 데이터셋").toBeGreaterThan(0)
   const dsId = dsItems[0].ai_ready_dataset_id
@@ -106,10 +106,10 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   const dummy = path.join(OUT, `${RUN}-train-가짜-2단계.csv`)
   fs.writeFileSync(dummy, "a,b\n1,2\n")
   await page.locator('input[type="file"]').first().setInputFiles(dummy)
-  await page.getByRole("button", { name: "다음: Semantic Mapping" }).click()
+  await page.getByRole("button", { name: "다음: 열 맞추기" }).click()
   await page.getByRole("button", { name: "다음: 데이터 검증" }).click()
   await page.getByRole("button", { name: "다음: 자동 전처리 실행" }).click()
-  const next5 = page.getByRole("button", { name: "다음: AI Training 실행" })
+  const next5 = page.getByRole("button", { name: "다음: 학습 설정" })
   await expect(next5).toBeEnabled({ timeout: 60_000 })
   await next5.click()
   mark("step6")
@@ -144,7 +144,7 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   const firstLines = await lines.count()
   await expect.poll(() => lines.count(), { timeout: 10 * 60_000, intervals: [1000] }).toBeGreaterThan(firstLines)
   const grownLines = await lines.count()
-  const atGrowth = await call(DE, `/train-runs/${jobId}`)
+  const atGrowth = await call(DEPLOY_ENGINE, `/train-runs/${jobId}`)
   summary.output_lines = { first: firstLines, grown: grownLines, status_at_growth: atGrowth.body.status }
   expect(["succeeded", "failed", "canceled"], "줄이 늘 때 학습은 아직 끝나지 않았다").not.toContain(String(atGrowth.body.status))
   await expect(output, "도는 동안 출력 칸은 펼쳐져 있다").toHaveAttribute("open", "")
@@ -152,7 +152,7 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
 
   // 7단계 — 엔진이 끝날 때까지(화면 낱말 「완료」 = 엔진 succeeded)
   const run = await until("학습 끝", 20 * 60_000, async () => {
-    const r = await call(DE, `/train-runs/${jobId}`)
+    const r = await call(DEPLOY_ENGINE, `/train-runs/${jobId}`)
     return ["succeeded", "failed", "canceled"].includes(String(r.body.status)) ? r : null
   })
   saveRaw("train-run.json", run.body)
@@ -160,7 +160,7 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   expect(run.body.status, "엔진 학습 상태").toBe("succeeded")
   await expect(page.getByTestId("train-state")).toHaveText("완료", { timeout: 60_000 })
   mark("train_done")
-  const report = await call(DE, `/train-runs/${jobId}/report`)
+  const report = await call(DEPLOY_ENGINE, `/train-runs/${jobId}/report`)
   saveRaw("report.json", report.body)
   summary.report = { status: report.status, verdict: report.body?.result?.validation_verdict ?? null }
 
@@ -195,14 +195,14 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
 
   // 엔진 GET: 새 판 준비 끝 · 판정
   const mv = await until("새 판 준비 끝", 10 * 60_000, async () => {
-    const r = await call(DE, `/model-versions/${newVersion}`)
+    const r = await call(DEPLOY_ENGINE, `/model-versions/${newVersion}`)
     const prep = r.body?.prepare?.status
     return prep && !["queued", "starting", "running"].includes(String(prep)) ? r : null
   })
   saveRaw("model-version-after-prepare.json", mv.body)
   const readiness = mv.body?.readiness?.state ?? null
   summary.new_version_engine = { prepare: mv.body?.prepare?.status ?? null, serving: mv.body?.serving?.state ?? null, readiness }
-  const runAfter = await call(DE, `/train-runs/${jobId}/report`)
+  const runAfter = await call(DEPLOY_ENGINE, `/train-runs/${jobId}/report`)
   summary.report_link = runAfter.body?.result?.produced_model_version_id ?? null
   expect(summary.report_link, "엔진 보고의 만든 판 = 화면이 말한 판").toBe(newVersion)
   mark("prepared")
@@ -225,10 +225,10 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
 
   // 깨우기(a8 기본값: 대본이 API 로 · 0271 몫)
   if (PREWAKE) {
-    const w = await call(DE, `/model-versions/${newVersion}/wake`, "POST")
+    const w = await call(DEPLOY_ENGINE, `/model-versions/${newVersion}/wake`, "POST")
     summary.prewake = { status: w.status }
     await until("서빙 뜸", 5 * 60_000, async () => {
-      const r = await call(DE, `/model-versions/${newVersion}`)
+      const r = await call(DEPLOY_ENGINE, `/model-versions/${newVersion}`)
       return r.body?.serving?.state === "on" ? r : null
     })
     mark("awake")
@@ -257,7 +257,7 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   summary.predict_calls = predicts.map((p) => p.status)
   expect(last, "predict 200").toBeTruthy()
   const resultId = last!.body?.result_id
-  const eng = await call(DE, `/inference-results/${resultId}`)
+  const eng = await call(DEPLOY_ENGINE, `/inference-results/${resultId}`)
   saveRaw("inference-result.json", eng.body)
   summary.inference = {
     result_id: resultId,

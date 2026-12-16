@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { getInputContractLimits, isNotServed, listInferenceResults, type ResultListItem } from "@/lib/de/client"
+import { getInputContractLimits, isNotServed, listInferenceResults, type ResultListItem } from "@/lib/deploy-engine/client"
 import { NO_LIMITS, type InputLimits } from "@/lib/inference/checks"
 
 export const HISTORY_NOT_SERVED = "AI 엔진이 아직 이력 경로를 주지 않습니다."
@@ -52,7 +52,7 @@ export function useRunHistory(versionId: number | null, refreshKey: string) {
   return { items, nextBefore, loading, notServed, error, more, reload }
 }
 
-// 크기 상한. DE 가 입력 계약에 실어 줄 때만 값이 있고, 없는 것은 null 이다(화면은 없는 상한을 지어내지 않는다).
+// 크기 상한. DeployEngine 이 입력 계약에 실어 줄 때만 값이 있고, 없는 것은 null 이다(화면은 없는 상한을 지어내지 않는다).
 // 칸은 여기서 가져오지 않는다.
 const limitOf = (v: unknown): number | null => (typeof v === "number" && v > 0 ? v : null)
 

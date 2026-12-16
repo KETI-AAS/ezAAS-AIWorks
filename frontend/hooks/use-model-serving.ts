@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 
-import { getModelVersion, modelEventsUrl, sleepModel, type ModelVersionStatus } from "@/lib/de/client"
+import { getModelVersion, modelEventsUrl, sleepModel, type ModelVersionStatus } from "@/lib/deploy-engine/client"
 
 export type Serving = ModelVersionStatus["serving"]
 

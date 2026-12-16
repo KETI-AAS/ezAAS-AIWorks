@@ -8,7 +8,7 @@ export type ReportField = { no: number; group: ReportGroup; key: string; label: 
 export const GROUP_ORDER: ReportGroup[] = ["run", "recipe", "result", "model_file", "events", "container", "log"]
 
 export const GROUP_LABELS: Record<ReportGroup, string> = {
-  run: "잡",
+  run: "작업",
   recipe: "요청 설정",
   result: "결과",
   model_file: "모델 파일",
@@ -18,11 +18,11 @@ export const GROUP_LABELS: Record<ReportGroup, string> = {
 }
 
 export const REPORT_FIELDS: ReportField[] = [
-  { no: 101, group: "run", key: "train_run_id", label: "잡 id" },
+  { no: 101, group: "run", key: "train_run_id", label: "작업 번호" },
   { no: 102, group: "run", key: "aas_composition_id", label: "구성 id" },
   { no: 103, group: "run", key: "train_recipe_id", label: "레시피 id" },
-  { no: 104, group: "run", key: "base_ai_model_version_id", label: "기반 모델 판 id" },
-  { no: 105, group: "run", key: "aid_version_id", label: "AID 판 id" },
+  { no: 104, group: "run", key: "base_ai_model_version_id", label: "기반 모델 버전 번호" },
+  { no: 105, group: "run", key: "aid_version_id", label: "AID 버전 번호" },
   { no: 106, group: "run", key: "ai_ready_dataset_id", label: "학습 데이터셋 id" },
   { no: 107, group: "run", key: "env_profile_id", label: "환경 프로필 id" },
   { no: 108, group: "run", key: "status", label: "상태" },
@@ -64,21 +64,21 @@ export const REPORT_FIELDS: ReportField[] = [
   { no: 212, group: "recipe", key: "test_ratio", label: "시험 비율" },
   { no: 213, group: "recipe", key: "random_seed", label: "요청 seed" },
   { no: 214, group: "recipe", key: "validation_metric", label: "판정 지표" },
-  { no: 215, group: "recipe", key: "validation_threshold", label: "판정 문턱" },
+  { no: 215, group: "recipe", key: "validation_threshold", label: "통과 기준" },
   { no: 216, group: "recipe", key: "created_by_app_user_id", label: "만든 사용자 id" },
   { no: 217, group: "recipe", key: "created_at", label: "만든 시각" },
   // 218 · 219 는 train_recipe 칸이 아니라 엔진이 보고 몸통에 더하는 칸이다.
   // 판은 학습 컨테이너가 잰 값이고, 결과 행이 없으면 「엔진 기록 없음」이다.
   { no: 218, group: "recipe", key: "framework", label: "프레임워크" },
-  { no: 219, group: "recipe", key: "framework_version", label: "프레임워크 판" },
+  { no: 219, group: "recipe", key: "framework_version", label: "프레임워크 버전" },
   { no: 301, group: "result", key: "train_result_id", label: "결과 id" },
-  { no: 302, group: "result", key: "train_run_id", label: "잡 id" },
-  { no: 303, group: "result", key: "produced_model_version_id", label: "만든 모델 판 id" },
+  { no: 302, group: "result", key: "train_run_id", label: "작업 번호" },
+  { no: 303, group: "result", key: "produced_model_version_id", label: "만든 모델 버전 번호" },
   { no: 304, group: "result", key: "input_data_hash", label: "학습 데이터 sha256" },
-  { no: 305, group: "result", key: "routine_version", label: "루틴 판" },
+  { no: 305, group: "result", key: "routine_version", label: "루틴 버전" },
   { no: 306, group: "result", key: "input_contract", label: "입력 계약" },
   { no: 307, group: "result", key: "input_row_count", label: "입력 행 수" },
-  { no: 308, group: "result", key: "library_versions", label: "라이브러리 판 전부" },
+  { no: 308, group: "result", key: "library_versions", label: "라이브러리 버전 전부" },
   { no: 309, group: "result", key: "peak_memory_bytes", label: "최대 메모리" },
   { no: 310, group: "result", key: "peak_gpu_memory_bytes", label: "최대 GPU 메모리" },
   { no: 311, group: "result", key: "primary_metric_name", label: "대표 지표 이름" },
@@ -90,7 +90,7 @@ export const REPORT_FIELDS: ReportField[] = [
   { no: 316, group: "result", key: "validation_verdict", label: "판정" },
   { no: 317, group: "result", key: "validation_metric", label: "판정 지표" },
   { no: 318, group: "result", key: "validation_value", label: "판정 값" },
-  { no: 319, group: "result", key: "validation_threshold", label: "판정 문턱" },
+  { no: 319, group: "result", key: "validation_threshold", label: "통과 기준" },
   { no: 320, group: "result", key: "valid_row_count", label: "검증 행 수" },
   { no: 321, group: "result", key: "valid_metrics", label: "검증 지표" },
   { no: 322, group: "result", key: "random_seed", label: "실제 쓴 seed" },
@@ -119,7 +119,7 @@ export const REPORT_FIELDS: ReportField[] = [
   { no: 504, group: "events", key: "reason", label: "이유" },
   { no: 505, group: "events", key: "detail", label: "세부" },
   { no: 506, group: "events", key: "created_at", label: "시각" },
-  { no: 507, group: "events", key: "train_run_id", label: "잡 id" },
+  { no: 507, group: "events", key: "train_run_id", label: "작업 번호" },
   { no: 601, group: "container", key: "generation", label: "세대" },
   { no: 602, group: "container", key: "image", label: "이미지" },
   { no: 603, group: "container", key: "memory_limit_bytes", label: "메모리 한도" },
@@ -136,7 +136,7 @@ export const REPORT_FIELDS: ReportField[] = [
   { no: 614, group: "container", key: "reported_at", label: "보고 시각" },
   { no: 615, group: "container", key: "created_at", label: "만든 시각" },
   { no: 616, group: "container", key: "updated_at", label: "고친 시각" },
-  { no: 617, group: "container", key: "train_run_id", label: "잡 id" },
+  { no: 617, group: "container", key: "train_run_id", label: "작업 번호" },
   { no: 701, group: "log", key: "log", label: "학습 로그" },
 ]
 

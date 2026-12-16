@@ -1,6 +1,6 @@
 // 확인 필요(prep.needs_review) 판의 사람 검토 글 · 목록 · 오류 글. React 없음. 화면마다 같은 말을 쓰도록 글은 이 파일 한 곳에서 만든다.
 // 엔진 계약 3장 「확인 필요 판의 승인 · 거절」: 잡은 결정 뒤에도 failed · prep.needs_review 로 남는다 — 그래서 모델 판 GET 의 review 를 먼저 본다.
-import type { DeFail, JobListItem, ModelVersionStatus, ReviewInfo } from "@/lib/de/client"
+import type { DeployEngineFail, JobListItem, ModelVersionStatus, ReviewInfo } from "@/lib/deploy-engine/client"
 import { readinessView } from "@/lib/register/readiness-view"
 
 const NEEDS_REVIEW = "prep.needs_review"
@@ -187,9 +187,9 @@ export const REFUSED_REASON_TEXT: Record<string, string> = {
 
 // 승인이 계약을 쓰다 막혔을 때 오는 409(올리기와 같은 코드).
 const WRITE_REFUSED_TEXT: Record<string, string> = {
-  "prep.spec_frozen": "이 판의 서빙 명세가 얼려 있어 승인할 수 없습니다",
-  "prep.spec_in_use": "이 판이 켜져 있거나 큰 추론이 쓰는 중이라 승인할 수 없습니다",
-  "prep.spec_conflict": "같은 판을 다른 곳에서 동시에 고치고 있어 승인하지 못했습니다. 다시 시도해 주세요",
+  "prep.spec_frozen": "이 버전의 서빙 명세가 얼려 있어 승인할 수 없습니다",
+  "prep.spec_in_use": "이 버전이 켜져 있거나 큰 추론이 쓰는 중이라 승인할 수 없습니다",
+  "prep.spec_conflict": "같은 버전을 다른 곳에서 동시에 고치고 있어 승인하지 못했습니다. 다시 시도해 주세요",
   "prep.env_conflict": "실행 환경이 겹쳐 승인하지 못했습니다. 다시 시도해 주세요",
 }
 
@@ -199,7 +199,7 @@ export const REVIEW_REFUSED_CODE = "prep.review_refused"
 export const refusedReasonOf = (deMessage: string | null | undefined): string | null => /reason=([a-z_]+)/.exec(deMessage ?? "")?.[1] ?? null
 
 /** 승인 · 거절 요청이 실패했을 때 사람에게 보일 글: 쉬운 말 + 코드 괄호. */
-export function reviewFailText(f: Pick<DeFail, "status" | "code" | "message" | "deMessage">): string {
+export function reviewFailText(f: Pick<DeployEngineFail, "status" | "code" | "message" | "deMessage">): string {
   if (f.code === REVIEW_REFUSED_CODE) {
     const reason = refusedReasonOf(f.deMessage)
     const text = (reason && REFUSED_REASON_TEXT[reason]) || "지금은 승인 · 거절할 수 없습니다"

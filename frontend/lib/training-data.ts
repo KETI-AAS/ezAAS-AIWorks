@@ -97,7 +97,7 @@ export const TRAINING_VALIDATION_RESULTS = [
 
 export const TRAINING_MAPPING_PIPELINE = [
   "스키마 로드",
-  "의미 기반 매핑",
+  "의미 기반 열 맞추기",
   "전처리 생성",
   "검토 및 검증",
 ] as const
@@ -128,7 +128,7 @@ export interface ValidationItem {
 }
 
 export const VALIDATION_ITEMS: ValidationItem[] = [
-  { label: "필수 컬럼 매핑", detail: "7 / 7", status: "pass" },
+  { label: "필수 열 연결", detail: "7 / 7", status: "pass" },
   { label: "데이터 타입 일치", detail: "7 / 7", status: "pass" },
   { label: "결측치 비율", detail: "1.2% (정상)", status: "pass" },
   { label: "이상치 비율", detail: "0.3% (정상)", status: "pass" },
@@ -161,7 +161,7 @@ export const DISTRIBUTION_SERIES: DistributionSeries[] = [
 export const TRAINING_LOG_LINES = [
   "데이터 로딩 완료",
   "모델 초기화 완료",
-  "Semantic 전처리 완료",
+  "열 맞추기 전처리 완료",
   "학습 시작",
   "Epoch 5 / 20 완료",
   "Epoch 10 / 20 완료",

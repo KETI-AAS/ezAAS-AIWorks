@@ -1,14 +1,14 @@
 import type { Metadata } from "next"
 
-import { DatasetExplorer } from "@/components/registry/dataset-explorer"
+import { DatasetExplorer } from "@/components/registry-engine/registry/dataset-explorer"
 import { isRegistryEngineLive } from "@/lib/config"
-import { loadCatalogDatasets } from "@/lib/api/capability-discovery-catalog"
+import { loadCatalogDatasets } from "@/lib/api/registry-engine-catalog"
 
-// 실제 연결 모드에서는 등록된 데이터셋을 요청마다 DB(capability-discovery)에서 읽는다.
+// 실제 연결 모드에서는 등록된 데이터셋을 요청마다 DB(RegistryEngine)에서 읽는다.
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "AI Dataset — AI Model Registry",
+  title: "AI 데이터셋",
   description: "등록된 AI 데이터셋 목록을 탐색하세요.",
 }
 

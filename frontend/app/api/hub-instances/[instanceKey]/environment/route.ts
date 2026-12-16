@@ -7,7 +7,7 @@ export const runtime = "nodejs"
 export async function GET(request: Request, ctx: { params: Promise<{ instanceKey: string }> }): Promise<Response> {
   const { instanceKey } = await ctx.params
   if (!/^[1-9][0-9]{0,17}$/.test(instanceKey)) {
-    return registryErrorResponse(400, "registration.bad_request", "인스턴스 키가 올바르지 않다", false)
+    return registryErrorResponse(400, "registration.bad_request", "AAS 키가 올바르지 않습니다", false)
   }
   return relayGetToRegistry(request, `/hub-instances/${instanceKey}/environment`, ["include_deleted"])
 }

@@ -2,23 +2,27 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { toast } from "sonner"
+
 import { useAdminReviews } from "@/components/admin/admin-reviews"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { ChoiceSelect } from "@/components/choice-select"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { useRegisteredVersions } from "@/components/jobs/use-registered-versions"
+import { useRegisteredVersions } from "@/components/deploy-engine/jobs/use-registered-versions"
 import {
   cancelInferenceJob,
   cancelTrainRun,
   isNotServed,
   listJobs,
-  type DeResult,
+  type DeployEngineResult,
   type JobListItem,
-} from "@/lib/de/client"
+} from "@/lib/deploy-engine/client"
 import { successSuffix } from "@/lib/inference/provenance"
 import { isUnregisteredJob, UNREGISTERED_JOB_TEXT } from "@/lib/jobs/engine-jobs"
 import { formatQueueTime, isReviewRow, rowStatusLabel, showsUnderStatusFilter, statusLabel } from "@/lib/jobs/queue-view"
 import { cn } from "@/lib/utils"
+import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 const PAGE = 50
 const REFRESH_MS = 5000
@@ -39,7 +43,7 @@ const canCancel = (j: JobListItem) =>
   (j.status === "queued" || j.status === "running") &&
   !j.cancel_requested
 
-function failText(r: Exclude<DeResult<unknown>, { kind: "ok" }>): string {
+function failText(r: Exclude<DeployEngineResult<unknown>, { kind: "ok" }>): string {
   return r.kind === "wait" ? r.message : (r.deMessage ?? r.message)
 }
 
@@ -133,8 +137,14 @@ export function JobQueue() {
     const key = keyOf(j)
     setCancelError((e) => ({ ...e, [key]: "" }))
     const r = await (j.kind === "train" ? cancelTrainRun(j.job_id) : cancelInferenceJob(j.job_id))
-    if (r.kind === "ok") setSent((s) => new Set(s).add(key))
-    else setCancelError((e) => ({ ...e, [key]: failText(r) }))
+    const what = j.kind === "train" ? "학습" : "추론"
+    if (r.kind === "ok") {
+      setSent((s) => new Set(s).add(key))
+      toast.success(`${what} 작업 ${j.job_id}번 취소를 요청했습니다`)
+    } else {
+      setCancelError((e) => ({ ...e, [key]: failText(r) }))
+      toast.error(`${what} 작업 ${j.job_id}번을 취소하지 못했습니다`)
+    }
   }
 
   // 확인 필요 줄은 관리자가 정했으면(그 판의 마지막 올리기 잡일 때만 그 결정이 이 줄의 것이다) 「승인됨」 · 「거절됨」.
@@ -185,10 +195,11 @@ export function JobQueue() {
           </p>
         )}
         {problem?.kind === "refresh" && (
-          <p role="status" className="text-sm text-destructive">
-            새로 불러오지 못했습니다: {problem.text}
-            {lastGood ? ` (마지막으로 읽은 시각 ${lastGood.toLocaleTimeString("ko-KR", { hour12: false })})` : ""}
-          </p>
+          <ErrorState
+            title="새로 불러오지 못했습니다"
+            message={`${problem.text}${lastGood ? ` (마지막으로 읽은 시각 ${lastGood.toLocaleTimeString("ko-KR", { hour12: false })})` : ""}`}
+            onRetry={() => void refresh(false)}
+          />
         )}
       </div>
 
@@ -198,11 +209,11 @@ export function JobQueue() {
             AI 엔진이 아직 작업 목록 경로를 주지 않습니다.
           </p>
         ) : problem?.kind === "load" ? (
-          <p className="text-sm text-destructive">작업 목록을 불러오지 못했습니다: {problem.text}</p>
+          <ErrorState title="작업 목록을 불러오지 못했습니다" message={problem.text} onRetry={() => void refresh(true)} />
         ) : !loaded ? (
-          <p className="text-sm text-muted-foreground">불러오는 중입니다.</p>
+          <LoadingState label="작업 목록을 불러오는 중" rows={4} />
         ) : shown.length === 0 ? (
-          <p className="text-sm text-muted-foreground">조건에 맞는 작업이 없습니다.</p>
+          <EmptyState title="조건에 맞는 작업이 없습니다" description="종류나 상태 거르기를 바꿔 보세요." />
         ) : (
           <Table className="w-full border-collapse text-sm">
             <TableHeader>
@@ -263,15 +274,19 @@ export function JobQueue() {
                       {j.error ? (
                         <>
                           {j.error.message}
-                          {j.error.code && <div className="font-mono text-xs">{j.error.code}</div>}
                         </>
                       ) : null}
                     </TableCell>
                     <TableCell className="px-3 py-2.5 whitespace-normal">
                       {canCancel(j) && !sent.has(key) && (
-                        <Button variant="outline" size="sm" onClick={() => void cancel(j)}>
-                          취소
-                        </Button>
+                        <ConfirmDialog
+                          trigger={<Button variant="outline" size="sm">취소</Button>}
+                          title={`이 ${j.kind === "train" ? "학습" : "추론"} 작업(${j.job_id}번)을 취소할까요?`}
+                          description="진행 중인 작업이 멈추고 되돌릴 수 없습니다. 같은 작업을 하려면 처음부터 다시 시작해야 합니다."
+                          confirmLabel="작업 취소"
+                          cancelLabel="계속 진행"
+                          onConfirm={() => cancel(j)}
+                        />
                       )}
                       {sent.has(key) && <span className="text-xs">취소 요청을 보냈습니다</span>}
                       {cancelError[key] && (

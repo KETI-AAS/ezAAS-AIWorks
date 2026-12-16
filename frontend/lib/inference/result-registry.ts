@@ -1,11 +1,11 @@
 // 결과 kind → 값을 보이는 방법. 모르는 kind 는 압축 JSON.
 import type { ComponentType } from "react"
 
-import { BoxesResult } from "@/components/inference/results/boxes-result"
-import { LabelResult, ProbabilityResult } from "@/components/inference/results/label-result"
-import { SegmentsResult } from "@/components/inference/results/segments-result"
-import { TranscriptResult } from "@/components/inference/results/transcript-result"
-import type { ResultPartProps } from "@/components/inference/results/types"
+import { BoxesResult } from "@/components/deploy-engine/inference/results/boxes-result"
+import { LabelResult, ProbabilityResult } from "@/components/deploy-engine/inference/results/label-result"
+import { SegmentsResult } from "@/components/deploy-engine/inference/results/segments-result"
+import { TranscriptResult } from "@/components/deploy-engine/inference/results/transcript-result"
+import type { ResultPartProps } from "@/components/deploy-engine/inference/results/types"
 
 import type { OutputField } from "./contract"
 

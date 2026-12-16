@@ -8,8 +8,8 @@ export type SupersededNotice = { title: string; linkText: string; href: string; 
 export function supersededNotice(oldVersionId: number, newVersionId: number): SupersededNotice {
   const newEntryId = modelEntryId(newVersionId)
   return {
-    title: `이 판(${modelEntryId(oldVersionId)})은 새 판으로 대신되었습니다.`, // 번호 뒤 조사(으로/로)는 숫자마다 달라 붙이지 않는다
-    linkText: `새 판 ${newEntryId} 보기`,
+    title: `이 버전(${modelEntryId(oldVersionId)})은 새 버전으로 바뀌었습니다.`, // 번호 뒤 조사(으로/로)는 숫자마다 달라 붙이지 않는다
+    linkText: `새 버전 ${newEntryId} 보기`,
     href: modelHref(newVersionId),
     newEntryId,
   }

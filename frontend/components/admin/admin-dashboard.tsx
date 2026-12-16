@@ -14,13 +14,13 @@ import {
   Pencil,
   Plus,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react"
 
+import { PageContainer, PageHeader } from "@/components/layout/page"
 import { AdminReviewPanel } from "@/components/admin/admin-reviews"
 import { JobQueue } from "@/components/admin/job-queue"
-import { StorageBrowser } from "@/components/storage/storage-browser"
+import { StorageBrowser } from "@/components/registry-engine/storage/storage-browser"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -41,7 +41,9 @@ import {
   models,
   type TaskType,
 } from "@/lib/registry-data"
+import { StatusTag } from "@/components/works/primitives"
 import { cn } from "@/lib/utils"
+import { EmptyState } from "@/components/states"
 
 export type AasType = "AI Dataset" | "AI Model" | "AI Asset Pair"
 export type AasStatus = "Approved" | "Pending" | "Validation Failed"
@@ -59,7 +61,7 @@ export interface AasRow {
   href?: string
 }
 
-/** 라이브(DB 연결) 관리 화면 자료. 페이지(서버)가 capability-discovery 에서 읽어 넘긴다. */
+/** 라이브(DB 연결) 관리 화면 자료. 페이지(서버)가 RegistryEngine 에서 읽어 넘긴다. */
 export type AdminLive = {
   rows: AasRow[]
   counts: { datasets: number; models: number; pairs: number }
@@ -123,29 +125,13 @@ const typeBadgeVariant: Record<AasType, string> = {
   "AI Asset Pair": "bg-chart-4/15 text-chart-4",
 }
 
+// 화면에 보이는 이름(값은 등록 데이터 그대로 둔다)
+const typeLabel: Record<AasType, string> = { "AI Dataset": "데이터셋", "AI Model": "모델", "AI Asset Pair": "학습 조합" }
+
 function StatusBadge({ status }: { status: AasStatus }) {
-  if (status === "Approved") {
-    return (
-      <Badge className="gap-1 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-        <span className="size-1.5 rounded-full bg-current" aria-hidden />
-        승인 완료
-      </Badge>
-    )
-  }
-  if (status === "Pending") {
-    return (
-      <Badge className="gap-1 bg-amber-500/12 text-amber-600 dark:text-amber-400">
-        <span className="size-1.5 rounded-full bg-current" aria-hidden />
-        검토 대기
-      </Badge>
-    )
-  }
-  return (
-    <Badge variant="destructive" className="gap-1">
-      <span className="size-1.5 rounded-full bg-current" aria-hidden />
-      검증 실패
-    </Badge>
-  )
+  if (status === "Approved") return <StatusTag tone="success">승인 완료</StatusTag>
+  if (status === "Pending") return <StatusTag tone="warning">검토 대기</StatusTag>
+  return <StatusTag tone="danger">검증 실패</StatusTag>
 }
 
 function SummaryCard({
@@ -169,7 +155,7 @@ function SummaryCard({
           className={cn(
             "flex size-9 items-center justify-center rounded-lg",
             accent === "warning"
-              ? "bg-amber-500/12 text-amber-600 dark:text-amber-400"
+              ? "bg-warning/12 text-warning-strong"
               : accent === "danger"
                 ? "bg-destructive/10 text-destructive"
                 : "bg-primary/10 text-primary",
@@ -186,9 +172,9 @@ function SummaryCard({
 
 const typeTabs: { label: string; value: AasType | "All" }[] = [
   { label: "전체", value: "All" },
-  { label: "AI Dataset", value: "AI Dataset" },
-  { label: "AI Model", value: "AI Model" },
-  { label: "AI Asset Pair", value: "AI Asset Pair" },
+  { label: "데이터셋", value: "AI Dataset" },
+  { label: "모델", value: "AI Model" },
+  { label: "학습 조합", value: "AI Asset Pair" },
 ]
 
 export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
@@ -213,50 +199,44 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
   const failed = rows.filter((r) => r.status === "Validation Failed").length
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-8 md:py-10">
-      {/* Header */}
-      <div className="flex flex-col gap-1.5 pb-8">
-        <div className="flex items-center gap-2">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <ShieldCheck className="size-4.5" />
-          </span>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Admin</h1>
-        </div>
-        <p className="text-muted-foreground text-pretty">
-          AI Capability Registry Administration
-        </p>
-      </div>
+    <>
+      <PageHeader
+        eyebrow="ADMIN"
+        title="관리"
+        description="등록된 자산 현황과 추론 준비 검사 결과, 학습 · 추론 작업 대기열을 한곳에서 봅니다."
+      />
+      <PageContainer className="gap-0">
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <SummaryCard
           icon={Database}
-          title="AI Datasets"
+          title="데이터셋"
           count={counts.datasets}
           description="등록된 데이터셋 AAS"
         />
         <SummaryCard
           icon={Boxes}
-          title="AI Models"
+          title="모델"
           count={counts.models}
           description="등록된 모델 AAS"
         />
         <SummaryCard
           icon={Link2}
-          title="AI Asset Pairs"
+          title="학습 조합"
           count={counts.pairs}
           description="데이터셋-모델 연계 자산"
         />
         <SummaryCard
           icon={Clock}
-          title="Pending Review"
+          title="검토 대기"
           count={pending}
           description={live ? "추론 준비가 끝나지 않은 항목" : "검토가 필요한 항목"}
           accent="warning"
         />
         <SummaryCard
           icon={AlertTriangle}
-          title="Validation Failed"
+          title="검증 실패"
           count={failed}
           description={live ? "추론 준비에 실패한 항목" : "검증에 실패한 항목"}
           accent="danger"
@@ -282,7 +262,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
       <section className="mt-10 rounded-xl bg-card ring-1 ring-foreground/10">
         <div className="flex flex-col gap-4 border-b border-border p-5 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-0.5">
-            <h2 className="text-lg font-semibold tracking-tight">AAS Management</h2>
+            <h2 className="text-lg font-semibold tracking-tight">AAS 관리</h2>
             <p className="text-sm text-muted-foreground">
               등록된 모든 AAS를 검토하고 관리합니다.
             </p>
@@ -301,7 +281,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
             {live ? (
               <Link href="/register" className={buttonVariants()}>
                 <Plus data-icon="inline-start" />
-                Register AAS
+                AAS 등록
               </Link>
             ) : (
               <>
@@ -310,7 +290,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
                 </Button>
                 <Button>
                   <Plus data-icon="inline-start" />
-                  Register AAS
+                  AAS 등록
                 </Button>
               </>
             )}
@@ -335,13 +315,13 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
           <Table className="w-full border-collapse text-sm">
             <TableHeader>
               <TableRow className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Name</TableHead>
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Type</TableHead>
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Version</TableHead>
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Author</TableHead>
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Registered</TableHead>
-                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">Status</TableHead>
-                <TableHead className="px-3 py-2.5 text-right font-medium whitespace-normal">Actions</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">이름</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">종류</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">버전</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">작성자</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">등록일</TableHead>
+                <TableHead className="px-3 py-2.5 font-medium whitespace-normal">상태</TableHead>
+                <TableHead className="px-3 py-2.5 text-right font-medium whitespace-normal">작업</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -366,7 +346,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
                   </TableCell>
                   <TableCell className="px-3 py-3 whitespace-normal">
                     <Badge className={cn("font-normal", typeBadgeVariant[row.type])}>
-                      {row.type}
+                      {typeLabel[row.type]}
                     </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-3 font-mono text-muted-foreground whitespace-normal">{row.version}</TableCell>
@@ -419,12 +399,11 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
           </Table>
 
           {filtered.length === 0 && (
-            <div className="flex flex-col items-center justify-center gap-1 py-16 text-center">
-              <p className="text-sm font-medium">{live && rows.length === 0 ? "등록된 AAS 가 없습니다" : "검색 결과가 없습니다"}</p>
-              <p className="text-xs text-muted-foreground">
-                {live && rows.length === 0 ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다." : "다른 검색어나 필터를 시도해 보세요."}
-              </p>
-            </div>
+            <EmptyState
+              className="m-4 border-0"
+              title={live && rows.length === 0 ? "등록된 AAS 가 없습니다" : "검색 결과가 없습니다"}
+              description={live && rows.length === 0 ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다." : "다른 검색어나 필터를 시도해 보세요."}
+            />
           )}
         </div>
       </section>
@@ -438,6 +417,7 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
           <StorageBrowser />
         </>
       )}
-    </div>
+      </PageContainer>
+    </>
   )
 }

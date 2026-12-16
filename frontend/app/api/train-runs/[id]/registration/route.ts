@@ -24,7 +24,7 @@ async function register(
 ): Promise<Response> {
   const { id } = await params
   if (!/^[1-9][0-9]*$/.test(id)) {
-    return errorResponse(400, "registration.bad_request", "학습 잡 번호가 올바르지 않다", false)
+    return errorResponse(400, "registration.bad_request", "학습 작업 번호가 올바르지 않습니다", false)
   }
   const headers = new Headers()
   headers.set(REQUEST_ID_HEADER, requestId)
@@ -47,6 +47,6 @@ async function register(
     }
     return new Response(upstream.body, { status: upstream.status, headers: out })
   } catch {
-    return errorResponse(503, "registration.service_unreachable", "모델 등록 서비스에 닿지 못했다", true)
+    return errorResponse(503, "registration.service_unreachable", "모델 등록 서비스에 연결하지 못했습니다", true)
   }
 }

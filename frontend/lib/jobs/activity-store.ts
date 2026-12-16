@@ -1,7 +1,7 @@
 // 활동 저장소의 순수 부분: 엔진 읽기 합치기 · 끝 알림을 낼지 · 간격 · 칩 글 · sessionStorage 쓰기/읽기.
 // 화면 · 타이머는 components/jobs 쪽이 맡고, 여기에는 부수 효과가 없다(저장소 접근만 주입 가능하고 try/catch 로 감싼다).
 import { formatElapsed, type BackgroundJob, type JobStatus, type JobType } from "@/lib/background-jobs"
-import type { JobListItem } from "@/lib/de/client"
+import type { JobListItem } from "@/lib/deploy-engine/client"
 import { engineJobKey, statusOfEngine } from "@/lib/jobs/engine-jobs"
 
 // ── 엔진 읽기: 진행 중 전부 + 최근 끝난 것 ─────────────────────────────────────────────
@@ -78,7 +78,7 @@ const DOING: Record<JobType, string> = {
   training: "학습 중",
   preprocessing: "자동 전처리 중",
   inference: "큰 추론 중",
-  prep: "올리기 검사 중",
+  prep: "추론 준비 검사 중",
   serving: "추론 준비 중",
   register: "등록 중",
   "train-register": "학습 결과 등록 중",

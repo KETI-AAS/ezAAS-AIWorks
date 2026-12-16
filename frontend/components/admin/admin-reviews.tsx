@@ -3,7 +3,7 @@
 import { createContext, useContext, type ReactNode } from "react"
 
 import { ReviewPanel } from "@/components/admin/review-panel"
-import { useBackgroundJobs } from "@/components/jobs/background-job-provider"
+import { useBackgroundJobs } from "@/components/deploy-engine/jobs/background-job-provider"
 import { useReviewQueue } from "@/hooks/use-review-queue"
 
 // 「확인 필요」 읽기 · 결정은 한 곳에서 하고, 맨 위 띠(AdminReviewPanel)와 아래 작업 큐(표의 줄 상태)가 같이 쓴다.

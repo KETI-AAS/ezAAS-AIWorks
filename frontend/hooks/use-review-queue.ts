@@ -8,11 +8,11 @@ import {
   isNotServed,
   listJobs,
   rejectReview,
-  type DeResult,
+  type DeployEngineResult,
   type JobListItem,
   type ModelVersionStatus,
   type ReviewDecisionBody,
-} from "@/lib/de/client"
+} from "@/lib/deploy-engine/client"
 import { reviewSnapshotFinal, reviewVersionOf, type ReviewSnapshot } from "@/lib/jobs/engine-jobs"
 import { pendingReviews, type PendingReview } from "@/lib/review/review-text"
 
@@ -78,7 +78,7 @@ export function useReviewQueue(onDecided?: (row: JobListItem, snapshot: ReviewSn
   }, [refresh])
 
   // 정한 판은 응답의 review 를 그 자리에 적어 줄이 바로 사라지게 한다(다음 읽기를 기다리지 않는다).
-  const settle = useCallback((versionId: number, res: DeResult<ReviewDecisionBody>) => {
+  const settle = useCallback((versionId: number, res: DeployEngineResult<ReviewDecisionBody>) => {
     if (res.kind === "ok") {
       setVersions((cur) => (cur[versionId] ? { ...cur, [versionId]: { ...cur[versionId], review: res.data.review } } : cur))
       // 결정 뒤 판정(readiness)을 다시 읽어 그 잡 줄을 알린다(승인 응답에는 판정이 없다). 못 읽으면 다음 엔진 읽기가 한다. 단추를 막지 않으려 기다리지 않는다.

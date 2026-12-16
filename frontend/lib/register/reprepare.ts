@@ -1,7 +1,7 @@
 // 올리기 검사(준비 잡)가 실패로 끝난 판에 「다시 준비」 를 보일지 · 그 글. React 없음.
 // 사람이 다시 눌러 볼 만한 실패만 허용한다: 사람이 보는 차례(prep.needs_review — 관리자 승인 · 거절 길이 따로 있다)와
 // 검사가 거절한 것(prep.scan_malicious 악성 · prep.scan_unreadable 끝까지 검사할 수 없음 — 같은 파일은 같은 결과다)은 단추를 두지 않는다.
-import type { ModelVersionStatus } from "@/lib/de/client"
+import type { ModelVersionStatus } from "@/lib/deploy-engine/client"
 import type { EngineJobInput } from "@/lib/jobs/engine-jobs"
 import { hrefOfEngineJob, titleOfEngineJob } from "@/lib/jobs/engine-jobs"
 import { prepFailureWord } from "@/lib/register/code-words"
@@ -37,9 +37,9 @@ export function canReprepare(view: Pick<ModelVersionStatus, "prepare" | "review"
 export function prepareFailureText(view: Pick<ModelVersionStatus, "prepare"> | null | undefined): string {
   const { code, message } = errorOf(view?.prepare?.error)
   const word = prepFailureWord(code)
-  if (word) return `올리기 검사가 실패했습니다 — ${word}(${code})`
+  if (word) return `추론 준비 검사가 실패했습니다 — ${word}(${code})`
   const detail = [code, message].filter(Boolean).join(": ")
-  return `올리기 검사가 실패했습니다.${detail ? ` ${detail}` : ""}`
+  return `추론 준비 검사가 실패했습니다.${detail ? ` ${detail}` : ""}`
 }
 
 /** 「다시 준비」 가 받아들여진 순간 활동 띠 · 종에 올릴 줄. 등록 때의 올리기 검사 줄(엔진 잡 목록이 만드는 줄)과 같은 열쇠 · 제목 · 링크라 곧 하나로 합쳐진다. */
