@@ -34,9 +34,11 @@ import type {
   AdminRow,
   Dataset,
   DataSource,
+  HubAnswer,
   HubEnvironment,
   HubInstance,
   HubItem,
+  HubList,
   Loaded,
   Model,
   ShownPair,
@@ -95,13 +97,28 @@ const property = (idShort: string, value: string, label?: string) => ({
   ...(label ? { description: [{ language: "ko", text: label }] } : {}),
 })
 
+// 셸의 참조와 하위 모델의 id · modelType 이 있어야 트리(parseAasTree)가 하위 모델을 셸 아래에 그린다.
+const submodel = (hubId: string, idShort: string, submodelElements: ReturnType<typeof property>[]) => ({
+  modelType: "Submodel",
+  id: `${hubId}:${idShort}`,
+  idShort,
+  submodelElements,
+})
+
 const hubRows: { item: HubItem; detail: HubEnvironment }[] = HUB_INSTANCES.map((inst, index) => {
+  const submodels = [
+    submodel(inst.hubId, "SampleImported", Object.entries(inst.imported).map(([key, value]) => property(key, value))),
+    submodel(inst.hubId, "SampleMeta", inst.meta.map((m, i) => property(`meta${i + 1}`, m.value, m.label))),
+  ]
   const environment = {
-    assetAdministrationShells: [{ id: inst.hubId, idShort: inst.id }],
-    submodels: [
-      { idShort: "SampleImported", submodelElements: Object.entries(inst.imported).map(([key, value]) => property(key, value)) },
-      { idShort: "SampleMeta", submodelElements: inst.meta.map((m, i) => property(`meta${i + 1}`, m.value, m.label)) },
+    assetAdministrationShells: [
+      {
+        id: inst.hubId,
+        idShort: inst.id,
+        submodels: submodels.map((sm) => ({ type: "ModelReference", keys: [{ type: "Submodel", value: sm.id }] })),
+      },
     ],
+    submodels,
   }
   return {
     item: {
@@ -121,6 +138,58 @@ const hubRows: { item: HubItem; detail: HubEnvironment }[] = HUB_INSTANCES.map((
     detail: { instance_key: index + 1, deleted: false, environment },
   }
 })
+
+// 등록 첫 단계의 상태를 견본 모드에서 보는 낱말. 찾기 칸에 그대로 치면 그 상태의 줄 하나(또는 오류)가 나온다.
+// 치기 전 목록에는 없다. 맞는 것이 없는 낱말(예: zzz)은 그냥 「비었음」 이다.
+const HUB_LIST_ERROR_WORD = "오류"
+const sampleHubError = { state: "error", error: { status: 503, code: "sample.demo", message: "견본에서 일부러 낸 오류예요." } } as const
+
+const firstRow = hubRows[0]
+function hubDemo(
+  key: number,
+  word: string,
+  name: string,
+  change: { item?: Partial<HubItem>; waitMs?: number; answer?: HubAnswer<HubEnvironment> },
+) {
+  return {
+    word,
+    waitMs: change.waitMs ?? 0,
+    item: { ...firstRow.item, instance_key: key, name, ...change.item },
+    answer: change.answer ?? ok<HubEnvironment>({ ...firstRow.detail, instance_key: key }),
+  }
+}
+
+const hubDemos = [
+  hubDemo(9001, "느림", "견본 · 느리게 오는 항목", { waitMs: 2000 }),
+  hubDemo(9002, "빈 트리", "견본 · 하위 모델이 없는 항목", {
+    answer: ok<HubEnvironment>({ instance_key: 9002, deleted: false, environment: { assetAdministrationShells: [], submodels: [] } }),
+  }),
+  hubDemo(9003, "트리 오류", "견본 · AAS를 못 읽는 항목", { answer: sampleHubError }),
+  hubDemo(9004, "너무 큼", "견본 · AAS가 너무 큰 항목", {
+    answer: ok<HubEnvironment>({ instance_key: 9004, deleted: false, environment: null, environment_omitted: "too_large" }),
+  }),
+  hubDemo(9005, "주소 없음", "견본 · 명판에 제품 주소가 없는 항목", { item: { product_uri_missing: true } }),
+]
+
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+
+/** 서비스의 찾기와 같은 넷: 이름 · AAS 번호 · idShort, 숫자면 항목 번호. */
+function hubMatches(item: HubItem, term: string) {
+  if (!term) return true
+  if (/^\d+$/.test(term) && item.instance_key === Number(term)) return true
+  return [item.name, item.aas_identifier, item.aas_id_short].some((value) => value?.toLowerCase().includes(term))
+}
+
+function hubPage(items: HubItem[], limit: number, offset: number): Loaded<HubList> {
+  return ok({
+    items: items.slice(offset, offset + limit),
+    total: items.length,
+    total_not_deleted: hubRows.length,
+    limit,
+    offset,
+    sync: { as_of: null, stalled: null, consecutive_failures: null, last_attempt_at: null, last_error: null, newest_hub_updated_at: null },
+  })
+}
 
 function datasetStatus(value: string): AasStatus {
   if (value === "검증 완료") return "passed"
@@ -260,19 +329,25 @@ export const sample: DataSource = {
   hub: async () => ok({ instances: HUB_INSTANCES, initialStates: INITIAL_STATES }),
 
   hubItems: async ({ q, limit, offset }) => {
-    const term = q.trim().toLowerCase()
-    const matched = hubRows.map((row) => row.item).filter((item) => !term || item.name.toLowerCase().includes(term))
-    return ok({
-      items: matched.slice(offset, offset + limit),
-      total: matched.length,
-      total_not_deleted: hubRows.length,
-      limit,
-      offset,
-      sync: { as_of: null, stalled: null, consecutive_failures: null, last_attempt_at: null, last_error: null, newest_hub_updated_at: null },
-    })
+    const word = q.trim()
+    if (word === HUB_LIST_ERROR_WORD) return sampleHubError
+    const demo = hubDemos.find((d) => d.word === word)
+    if (demo) {
+      if (demo.waitMs) await wait(demo.waitMs)
+      return hubPage([demo.item], limit, offset)
+    }
+    const term = word.toLowerCase()
+    return hubPage(hubRows.map((row) => row.item).filter((item) => hubMatches(item, term)), limit, offset)
   },
 
-  hubEnvironment: async (instanceKey) => ok(hubRows.find((row) => row.item.instance_key === instanceKey)?.detail ?? null),
+  hubEnvironment: async (instanceKey) => {
+    const demo = hubDemos.find((d) => d.item.instance_key === instanceKey)
+    if (demo) {
+      if (demo.waitMs) await wait(demo.waitMs)
+      return demo.answer
+    }
+    return ok(hubRows.find((row) => row.item.instance_key === instanceKey)?.detail ?? null)
+  },
 
   training: async () =>
     ok({

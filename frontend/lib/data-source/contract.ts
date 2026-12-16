@@ -954,6 +954,9 @@ export type { AssetState, ConceptId, ConceptScreen, Group, HubInstance, LibraryA
 /** 있음 | 아직 없음(연결 안 됨). 「그런 id 는 없음」 은 data 가 null 인 ok 다. */
 export type Loaded<T> = { state: "ok"; data: T } | { state: "unavailable" }
 
+/** Hub 물음의 답. 있음 · 아직 없음에 「못 읽음」 이 더해진다. */
+export type HubAnswer<T> = Loaded<T> | { state: "error"; error: RegError }
+
 export type MetricValue = { label: string; value: string }
 
 /** 화면이 받는 짝. 계약 `AssetPair` 에서 출처가 없을 수 있는 셋만 null 을 더한다 — 화면은 「아직 없음」 을 그린다. */
@@ -1060,9 +1063,9 @@ export interface DataSource {
   /** ver2 등록 화면이 아직 읽는 견본 전용 꼴. 화면이 아래 둘로 옮겨 오면 없어진다. */
   hub(): Promise<Loaded<HubData>>
   /** 계약 꼴의 Hub 목록. */
-  hubItems(query: HubQuery): Promise<Loaded<HubList>>
+  hubItems(query: HubQuery): Promise<HubAnswer<HubList>>
   /** 계약 꼴의 AAS 트리. 그런 번호가 없으면 data 가 null. */
-  hubEnvironment(instanceKey: number): Promise<Loaded<HubEnvironment | null>>
+  hubEnvironment(instanceKey: number): Promise<HubAnswer<HubEnvironment | null>>
   training(): Promise<Loaded<TrainingData>>
   concepts(): Promise<Loaded<ConceptData>>
 }
