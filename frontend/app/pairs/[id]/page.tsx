@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { NotYet } from "@/components/works/not-yet"
 import { PairDetailView } from "@/components/works/pair-detail"
 import { dataSource } from "@/lib/data-source"
+import { entryTitle } from "@/lib/works/entry-title"
 
 export async function generateStaticParams() {
   return (await (await dataSource()).staticIds("pair")).map((id) => ({ id }))
@@ -17,9 +18,9 @@ export async function generateMetadata({
   const { id } = await params
   const found = await (await dataSource()).pair(id)
   if (found.state !== "ok") return { title: "아직 없음 · AI Works" }
-  if (!found.data) return { title: "Asset Pair Not Found" }
+  if (!found.data) return { title: entryTitle("pair", null) }
   return {
-    title: `${found.data.pair.title} · AI Asset Pair`,
+    title: entryTitle("pair", found.data.pair.title),
     description: found.data.pair.description,
   }
 }

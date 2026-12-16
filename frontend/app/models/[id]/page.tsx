@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import { ModelDetailView } from "@/components/works/model-detail"
 import { NotYet } from "@/components/works/not-yet"
 import { dataSource } from "@/lib/data-source"
+import { entryTitle } from "@/lib/works/entry-title"
 
 export async function generateStaticParams() {
   return (await (await dataSource()).staticIds("model")).map((id) => ({ id }))
@@ -16,9 +17,9 @@ export async function generateMetadata({
   const { id } = await params
   const found = await (await dataSource()).model(id)
   if (found.state !== "ok") return { title: "아직 없음 · AI Works" }
-  if (!found.data) return { title: "Model Not Found" }
+  if (!found.data) return { title: entryTitle("model", null) }
   return {
-    title: `${found.data.model.name} · Model`,
+    title: entryTitle("model", found.data.model.name),
     description: found.data.model.description,
   }
 }

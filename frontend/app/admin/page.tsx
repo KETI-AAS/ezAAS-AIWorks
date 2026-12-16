@@ -5,7 +5,7 @@ import { NotYet } from "@/components/works/not-yet"
 import { dataSource } from "@/lib/data-source"
 
 export const metadata: Metadata = {
-  title: "Admin — AI Capability Registry",
+  title: "관리 · AI Works",
   description: "AI Capability Registry 관리자 대시보드 및 AAS 관리.",
 }
 

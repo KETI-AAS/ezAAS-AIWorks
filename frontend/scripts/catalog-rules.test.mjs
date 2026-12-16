@@ -94,3 +94,12 @@ test("건수순 — 많은 것부터, 건수를 모르는 줄은 맨 뒤", async
   assert.deepEqual(sortRows(rows, "count").map((r) => r.id), ["big", "small", "unknown"])
   assert.deepEqual(sortRows(rows, "default").map((r) => r.id), ["small", "unknown", "big"])
 })
+
+test("탭 제목 — 있으면 이름 · 끝말, 없으면 「찾을 수 없음 (Not Found)」 · 끝말", async () => {
+  const { entryTitle } = await load("lib/works/entry-title.ts")
+  assert.equal(entryTitle("model", "지어낸 모델"), "지어낸 모델 · Model")
+  assert.equal(entryTitle("dataset", null), "찾을 수 없음 (Not Found) · Dataset")
+  assert.equal(entryTitle("pair", null), "찾을 수 없음 (Not Found) · AI Asset Pair")
+  assert.equal(entryTitle("model-aas", "지어낸 모델"), "지어낸 모델 · AAS 모델 수정")
+  assert.equal(entryTitle("dataset-aas", "지어낸 데이터"), "지어낸 데이터 · AAS 데이터셋 수정")
+})
