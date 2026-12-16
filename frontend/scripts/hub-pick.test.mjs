@@ -40,8 +40,10 @@ test("견본 AAS 는 트리 부품이 읽는 꼴이다 — 줄마다 하위 모�
   const { sample } = await load("lib/data-source/sample.ts")
   const { parseAasTree } = await load("lib/aas/parse-aas-tree.ts")
   const { items } = (await sample.hubItems(query(""))).data
-  assert.equal(items.length, 6)
-  for (const item of items) {
+  assert.equal(items.length, 7)
+  const tabular = (await sample.hubEnvironment(7)).data.environment
+  assert.deepEqual(parseAasTree(tabular).children[0].children.map((node) => [node.type, node.label]), [["Submodel", "AIModelNameplate"], ["Submodel", "AIDataset"]])
+  for (const item of items.slice(0, 6)) {
     const { environment } = (await sample.hubEnvironment(item.instance_key)).data
     const [shell, ...rest] = parseAasTree(environment).children
     assert.deepEqual(rest, [], item.name)
@@ -53,7 +55,7 @@ test("견본 AAS 는 트리 부품이 읽는 꼴이다 — 줄마다 하위 모�
 test("견본 찾기는 서비스와 같은 넷(이름 · AAS 번호 · idShort · 항목 번호)으로 걸리고, 시연 낱말만 다른 답을 낸다", async () => {
   const { sample } = await load("lib/data-source/sample.ts")
   const keys = async (q) => (await sample.hubItems(query(q))).data.items.map((item) => item.instance_key)
-  assert.deepEqual(await keys(""), [1, 2, 3, 4, 5, 6])
+  assert.deepEqual(await keys(""), [1, 2, 3, 4, 5, 6, 7])
   assert.deepEqual(await keys("세그멘테이션"), [2])
   assert.deepEqual(await keys("URN:AAS:surface-seg:v3"), [2])
   assert.deepEqual(await keys("motor-lstm"), [4])
@@ -202,29 +204,4 @@ test("목록 넷 · 트리 넷 상태가 저마다의 글과 단추로 그려진
     assert.match(got.seen, words, q)
     assert.equal(continueOff(got.html), true, q)
   }
-})
-
-test("「이 항목으로 계속」 이 켜지는 견본 항목은 전부 2단계가 받는 줄로 이어진다", async (t) => {
-  const { sample } = await load("lib/data-source/sample.ts")
-  const { blockReason } = await load("lib/works/hub-pick.ts")
-  const { legacyInstanceOf } = await load("lib/works/hub-pick-legacy.ts")
-  const { instances, initialStates } = (await sample.hub()).data
-
-  t.mock.timers.enable({ apis: ["setTimeout"] })
-  const after = async (answer) => {
-    t.mock.timers.tick(2000)
-    return (await answer).data
-  }
-
-  let continuable = 0
-  for (const q of ["", "느림", "빈 트리", "트리 오류", "너무 큼", "주소 없음"]) {
-    for (const item of (await after(sample.hubItems(query(q)))).items) {
-      if (blockReason(item)) continue
-      const instance = legacyInstanceOf({ item, environment: {} }, instances)
-      assert.equal(instance?.kind, "combined", item.name)
-      assert.ok(initialStates[instance.id], item.name)
-      continuable += 1
-    }
-  }
-  assert.ok(continuable > 0)
 })

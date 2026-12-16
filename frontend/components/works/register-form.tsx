@@ -1,240 +1,248 @@
 "use client"
 
-import { AlertTriangle, Boxes, Check, Database, FileUp, Loader2, Plus, X } from "lucide-react"
-import { useEffect, useId, useRef, useState } from "react"
+import { Boxes, Database, Plus, X } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
 
 import { cn } from "@/lib/utils"
-import type { AssetState, Group, HubInstance } from "@/lib/data-source/contract"
-import { formatSize, GROUP_LABEL, readiness } from "@/lib/data-source/view"
-import {
-  DETAIL_TYPES_BY_CATEGORY,
-  KEYWORD_SUGGESTIONS,
-  requiredFields,
-  TASK_TYPES,
-  VISIBILITY_OPTIONS,
-  type AttachedFile,
-  type DatasetForm,
-  type ModelForm,
-  type Visibility,
-} from "@/lib/works/register-fields"
+import type { Group } from "@/lib/data-source/contract"
+import { GROUP_LABEL } from "@/lib/data-source/view"
+import { aasFactsOf, categoryFromFile, checkDraft, NO_READS, readFiles, type AasFacts, type AssetText, type Draft, type DraftCheck, type FileReads, type MissingKey } from "@/lib/register/draft"
+import { FIELD_NAME, NO_BASE_MODEL, WHY } from "@/lib/register/field-names"
+import { originOf, type Origin } from "@/lib/register/source-line"
+import type { PickedHub } from "@/lib/works/hub-pick"
+import { DETAIL_TYPES_BY_CATEGORY, KEYWORD_SUGGESTIONS, TASK_TYPES, type Visibility } from "@/lib/works/register-fields"
 
-export const fieldId = (instId: string, group: Group, key: string) => `${instId}-${group}-${key}`
+import { controlClass, describedBy, fieldId, FileSlot, ReadValue, ValueField } from "./register-input/fields"
+import { InferenceRows } from "./register-input/inference-rows"
+import { ModelMaterials } from "./register-input/model-materials"
+import { PairVisibility } from "./register-input/pair-visibility"
 
-export const FILE_KEYS = new Set(["file"])
+const GROUP_ICON = { model: Boxes, dataset: Database }
+const GROUP_TILE = { model: "bg-primary text-primary-foreground", dataset: "bg-accent text-accent-foreground" }
 
-export const GROUP_ICON = { model: Boxes, dataset: Database }
-export const GROUP_TILE = { model: "bg-primary text-primary-foreground", dataset: "bg-accent text-accent-foreground" }
+const PYTHON_VERSIONS = ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"]
 
-const controlClass = (invalid: boolean) =>
-  cn(
-    "w-full rounded-lg border bg-card px-3.5 text-[15px] outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/40",
-    invalid ? "border-destructive bg-destructive/5" : "border-border",
-  )
+type Change = (next: (draft: Draft) => Draft) => void
 
-function RequiredState({ done }: { done: boolean }) {
-  return done ? (
-    <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-success">
-      <Check aria-hidden className="size-3.5" /> 완료
-    </span>
-  ) : (
-    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[13px] font-medium text-muted-foreground">필수</span>
-  )
+type StepProps = {
+  picked: PickedHub
+  draft: Draft
+  onChange: Change
+  onNext: (draft: Draft & { visibility: Visibility }, category: string) => void
 }
 
-function FieldHead({ id, htmlFor, label, done }: { id?: string; htmlFor?: string; label: string; done: boolean }) {
-  const content = (
-    <>
-      {label}
-      <span className="sr-only"> (필수{done ? ", 완료" : ""})</span>
-    </>
-  )
-  return (
-    <div className="flex items-center justify-between gap-3">
-      {htmlFor ? (
-        <label id={id} htmlFor={htmlFor} className="text-[15px] font-semibold">
-          {content}
-        </label>
-      ) : (
-        <span id={id} className="text-[15px] font-semibold">
-          {content}
-        </span>
-      )}
-      <RequiredState done={done} />
-    </div>
-  )
-}
+/** 2단계 「자산 정보 입력」. 고른 Hub 항목의 AAS 와 초안으로 그리고, 고른 파일은 여기서 읽는다. */
+export function AssetInputStep({ picked, draft, onChange, onNext }: StepProps) {
+  const facts = useMemo(() => aasFactsOf(picked.environment), [picked.environment])
+  const [reads, setReads] = useState<FileReads>(NO_READS)
+  const { datasetFile: dataset, inputFile: input, answerFile: answer } = draft
+  useEffect(() => {
+    let current = true
+    const of = { dataset, input, answer }
+    readFiles(of, facts)
+      .catch((): FileReads => ({ ...NO_READS, of }))
+      .then((next) => {
+        if (current) setReads(next)
+      })
+    return () => {
+      current = false
+    }
+  }, [dataset, input, answer, facts])
 
-function FieldError({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <p id={id} className="flex items-start gap-1.5 text-sm font-medium leading-relaxed text-destructive">
-      <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-      {children}
-    </p>
-  )
-}
+  const [touched, setTouched] = useState<Set<MissingKey>>(() => new Set())
+  const [attempted, setAttempted] = useState(false)
+  const check = checkDraft(draft, picked.environment, facts, reads)
+  const scope = picked.item.instance_key
 
-function Field({ id, label, done, error, hint, children, className }: { id: string; label: string; done: boolean; error?: string; hint?: React.ReactNode; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
-      <FieldHead htmlFor={id} label={label} done={done} />
-      {children}
-      {error ? (
-        <FieldError id={`${id}-error`}>{error}</FieldError>
-      ) : hint ? (
-        <p id={`${id}-hint`} className="text-sm leading-relaxed text-muted-foreground">
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-const describedBy = (id: string, error?: string, hint?: unknown) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined)
-
-type Patch = Partial<AssetState> | ((s: AssetState) => Partial<AssetState>)
-
-type GroupFormProps = {
-  inst: HubInstance
-  group: Group
-  state: AssetState
-  showError: (group: Group, key: string) => boolean
-  onTouch: (group: Group, key: string) => void
-  onPatch: (next: Patch) => void
-}
-
-type FieldCtx = { err: (k: string) => string | undefined; done: (k: string) => boolean; onTouch: (k: string) => void }
-
-export function AssetGroupForm({ inst, group, state, showError, onTouch, onPatch }: GroupFormProps) {
-  const r = readiness(inst, state).groups.find((g) => g.group === group)!
-  const ctx: FieldCtx = {
-    err: (key) => (showError(group, key) ? r.errors[key] : undefined),
-    done: (key) => !r.errors[key],
-    onTouch: (k) => onTouch(group, k),
-  }
-  const fields = requiredFields(group)
-  const count = (list: typeof fields) => list.filter((f) => !r.errors[f.key]).length
-  const Icon = GROUP_ICON[group]
-  const titleId = `${inst.id}-${group}-title`
-
-  return (
-    <section aria-labelledby={titleId} className="flex flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 md:px-7">
-        <div className="flex items-center gap-3">
-          <span className={cn("flex size-10 items-center justify-center rounded-xl", GROUP_TILE[group])}>
-            <Icon aria-hidden className="size-5" />
-          </span>
-          <div className="flex flex-col">
-            <h3 id={titleId} className="text-xl font-bold tracking-tight">
-              {GROUP_LABEL[group]} 정보
-            </h3>
-            <p className={cn("text-sm tabular-nums", r.done === r.total ? "font-semibold text-success" : "text-muted-foreground")}>
-              {r.done === r.total ? "모두 채웠어요" : `필수 ${r.done}/${r.total}개 완료`}
-            </p>
-          </div>
-        </div>
-      </header>
-
-      <SubSection title={`${GROUP_LABEL[group]} 설명`} done={count(fields)} total={fields.length}>
-        <div className="grid gap-x-6 gap-y-6 md:grid-cols-2">
-          {group === "dataset" ? (
-            <DatasetFields upload={<AssetFile inst={inst} group={group} state={state} ctx={ctx} onPatch={onPatch} />} inst={inst} form={state.dataset} category={state.dataCategory ?? ""} ctx={ctx} onCategory={(dataCategory) => onPatch({ dataCategory })} onChange={(dataset) => onPatch({ dataset })} />
-          ) : (
-            <ModelFields
-              inst={inst}
-              form={state.model}
-              ctx={ctx}
-              onChange={(model) => onPatch({ model })}
-              upload={<AssetFile inst={inst} group={group} state={state} ctx={ctx} onPatch={onPatch} />}
-            />
-          )}
-        </div>
-      </SubSection>
-
-    </section>
-  )
-}
-
-function SubSection({ title, done, total, children }: { title: string; done: number; total: number; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-5 px-5 py-6 md:px-7">
-      <div className="flex items-baseline justify-between gap-3">
-        <h4 className="text-base font-semibold">{title}</h4>
-        <span className={cn("text-sm tabular-nums", done === total ? "font-semibold text-success" : "text-muted-foreground")}>
-          {done}/{total}
-        </span>
-      </div>
-      {children}
-    </div>
-  )
-}
-
-function DatasetFields({ upload, inst, form, category, ctx, onCategory, onChange }: { upload: React.ReactNode; inst: HubInstance; form: DatasetForm; category: string; ctx: FieldCtx; onCategory: (v: string) => void; onChange: (f: DatasetForm) => void }) {
-  const id = (k: string) => fieldId(inst.id, "dataset", k)
-  return (
-    <>
-      <TextField className="md:col-span-2" id={id("title")} k="title" label="제목" ctx={ctx} value={form.title} placeholder="예: 용접 비드 이미지 6천 장" onChange={(title) => onChange({ ...form, title })} />
-      <div className="md:col-span-2">{upload}</div>
-      <SelectField id={id("dataCategory")} k="dataCategory" label="데이터 카테고리" ctx={ctx} value={category} options={Object.keys(DETAIL_TYPES_BY_CATEGORY)} onChange={onCategory} />
-      <SelectField id={id("task")} k="task" label="적용 Task" ctx={ctx} value={form.task} options={TASK_TYPES} onChange={(task) => onChange({ ...form, task })} />
-      <SummaryField className="md:col-span-2" id={id("summary")} ctx={ctx} value={form.summary} placeholder="어떤 데이터이고 어디에 쓰는지 적어 주세요" onChange={(summary) => onChange({ ...form, summary })} />
-      <KeywordField id={id("keywords")} ctx={ctx} value={form.keywords} onChange={(keywords) => onChange({ ...form, keywords })} />
-      <VisibilityField id={id("visibility")} value={form.visibility} onChange={(visibility) => onChange({ ...form, visibility })} />
-    </>
-  )
-}
-
-function ModelFields({ inst, form, ctx, onChange, upload }: { inst: HubInstance; form: ModelForm; ctx: FieldCtx; onChange: (f: ModelForm) => void; upload: React.ReactNode }) {
-  const id = (k: string) => fieldId(inst.id, "model", k)
-  return (
-    <>
-      <TextField className="md:col-span-2" id={id("title")} k="title" label="제목" ctx={ctx} value={form.title} placeholder="예: 용접 비드 불량 분류 v1" onChange={(title) => onChange({ ...form, title })} />
-      <div className="md:col-span-2">{upload}</div>
-      <SelectField
-        className="md:col-span-2"
-        id={id("task")}
-        k="task"
-        label="적용 Task"
-        ctx={ctx}
-        value={form.task}
-        options={TASK_TYPES}
-        hint={inst.imported.hubTask ? `Model Hub에는 ${inst.imported.hubTask}로 적혀 있어요.` : undefined}
-        onChange={(task) => onChange({ ...form, task })}
-      />
-      <SummaryField className="md:col-span-2" id={id("summary")} ctx={ctx} value={form.summary} placeholder="무엇을 판단하는 모델이고 어디에 쓰는지 적어 주세요" onChange={(summary) => onChange({ ...form, summary })} />
-      <KeywordField id={id("keywords")} ctx={ctx} value={form.keywords} onChange={(keywords) => onChange({ ...form, keywords })} />
-      <VisibilityField id={id("visibility")} value={form.visibility} onChange={(visibility) => onChange({ ...form, visibility })} />
-    </>
-  )
-}
-
-function AssetFile({ inst, group, state, ctx, onPatch }: { inst: HubInstance; group: Group; state: AssetState; ctx: FieldCtx; onPatch: (n: Patch) => void }) {
-  const id = (k: string) => fieldId(inst.id, group, k)
-  const setFile = (f: AttachedFile | null) => {
-    onPatch((s) => {
-      const files = { ...s.files }
-      if (f) files[group] = f
-      else delete files[group]
-      return { files }
-    })
-    ctx.onTouch("file")
+  const goNext = () => {
+    const first = check.missing[0]
+    if (first) {
+      setAttempted(true)
+      const el = document.getElementById(fieldId(scope, first.key))
+      el?.scrollIntoView({ block: "center", behavior: "smooth" })
+      el?.focus({ preventScroll: true })
+      return
+    }
+    if (!draft.visibility) return
+    onNext({ ...draft, visibility: draft.visibility }, check.category)
   }
 
-  const isModel = group === "model"
   return (
-    <FileField
-      id={id("file")}
-      label={isModel ? "모델 가중치 파일" : "데이터셋 파일"}
-      file={state.files[group]}
-      error={ctx.err("file")}
-      onChange={setFile}
+    <AssetInputView
+      scope={scope}
+      draft={draft}
+      facts={facts}
+      check={check}
+      showError={(key) => attempted || touched.has(key)}
+      onTouch={(key) => setTouched((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))}
+      onChange={onChange}
+      onNext={goNext}
     />
   )
 }
 
-function TextField({ id, k, label, ctx, value, placeholder, className, onChange }: { id: string; k: string; label: string; ctx: FieldCtx; value: string; placeholder: string; className?: string; onChange: (v: string) => void }) {
-  const error = ctx.err(k)
+type ViewProps = {
+  scope: number
+  draft: Draft
+  facts: AasFacts
+  check: DraftCheck
+  showError: (key: MissingKey) => boolean
+  onTouch: (key: MissingKey) => void
+  onChange: Change
+  onNext: () => void
+}
+
+type Ctx = { id: (key: MissingKey) => string; error: (key: MissingKey) => string | undefined; done: (key: MissingKey) => boolean; touch: (key: MissingKey) => void }
+
+export function AssetInputView({ scope, draft, facts, check, showError, onTouch, onChange, onNext }: ViewProps) {
+  const messageOf = (key: MissingKey) => check.missing.find((m) => m.key === key)?.message
+  const ctx: Ctx = {
+    id: (key) => fieldId(scope, key),
+    error: (key) => (showError(key) ? messageOf(key) : undefined),
+    done: (key) => !messageOf(key),
+    touch: onTouch,
+  }
   return (
-    <Field id={id} label={label} done={ctx.done(k)} error={error} className={className}>
+    <div className="flex min-w-0 flex-col gap-6">
+      <GroupCard scope={scope} group="model">
+        <ModelMaterials scope={scope} draft={draft} check={check} error={ctx.error} onChange={onChange} />
+        <InferenceRows scope={scope} facts={facts} check={check} error={ctx.error("model.inference")} />
+        <ModelFields scope={scope} draft={draft} facts={facts} ctx={ctx} onChange={onChange} />
+      </GroupCard>
+      <GroupCard scope={scope} group="dataset">
+        <DatasetFields scope={scope} draft={draft} facts={facts} check={check} ctx={ctx} onChange={onChange} />
+      </GroupCard>
+      <PairVisibility
+        scope={scope}
+        value={draft.visibility}
+        error={ctx.error("pair.visibility")}
+        ready={check.missing.length === 0}
+        onChange={(visibility) => onChange((d) => ({ ...d, visibility }))}
+        onNext={onNext}
+      />
+    </div>
+  )
+}
+
+function GroupCard({ scope, group, children }: { scope: number; group: Group; children: React.ReactNode }) {
+  const Icon = GROUP_ICON[group]
+  const titleId = `register-${scope}-${group}-group`
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border">
+      <header className="flex items-center gap-3 border-b border-border px-5 py-4 md:px-7">
+        <span className={cn("flex size-10 items-center justify-center rounded-xl", GROUP_TILE[group])}>
+          <Icon aria-hidden className="size-5" />
+        </span>
+        <h3 id={titleId} className="text-xl font-bold tracking-tight">
+          {GROUP_LABEL[group]} 정보
+        </h3>
+      </header>
+      <div className="flex flex-col gap-8 px-5 py-6 md:px-7">{children}</div>
+    </section>
+  )
+}
+
+function patchText(onChange: Change, group: Group, patch: Partial<AssetText>) {
+  onChange((d) => ({ ...d, [group]: { ...d[group], ...patch } }))
+}
+
+function ModelFields({ scope, draft, facts, ctx, onChange }: { scope: number; draft: Draft; facts: AasFacts; ctx: Ctx; onChange: Change }) {
+  const model = draft.model
+  const none = draft.baseModel === NO_BASE_MODEL
+  const baseId = `register-${scope}-model-base`
+  const pythonId = `register-${scope}-model-python`
+  return (
+    <div className="flex flex-col gap-5">
+      <h4 className="text-base font-semibold">모델 설명</h4>
+      <div className="grid gap-x-6 gap-y-6 md:grid-cols-2">
+        <TextField className="md:col-span-2" k="model.title" label={FIELD_NAME.title} ctx={ctx} value={model.title} placeholder="예: 용접 비드 불량 분류 v1" onChange={(title) => patchText(onChange, "model", { title })} />
+        <SelectField className="md:col-span-2" k="model.task" label={FIELD_NAME.task} ctx={ctx} value={model.task} origin={originOf(model.task, { aas: facts.task || null })} options={TASK_TYPES} onChange={(task) => patchText(onChange, "model", { task })} />
+        <SummaryField className="md:col-span-2" k="model.summary" ctx={ctx} value={model.summary} placeholder="무엇을 판단하는 모델이고 어디에 쓰는지 적어 주세요" onChange={(summary) => patchText(onChange, "model", { summary })} />
+        <KeywordField k="model.keywords" ctx={ctx} value={model.keywords} onChange={(keywords) => patchText(onChange, "model", { keywords })} />
+        <div className="hidden md:block" />
+        {facts.python ? (
+          <ValueField id={pythonId} label={FIELD_NAME.python} control={false} origin={{ kind: "aas", aas: facts.python }}>
+            <ReadValue>{facts.python}</ReadValue>
+          </ValueField>
+        ) : (
+          <ValueField id={pythonId} label={FIELD_NAME.python} origin={originOf(draft.pythonVersion, { aas: null })}>
+            <p className="text-sm leading-relaxed text-muted-foreground">{WHY.python}</p>
+            <select id={pythonId} value={draft.pythonVersion} onChange={(e) => onChange((d) => ({ ...d, pythonVersion: e.target.value }))} className={cn(controlClass(false), "h-11", !draft.pythonVersion && "text-muted-foreground")}>
+              <option value="">고르지 않음</option>
+              {PYTHON_VERSIONS.map((version) => (
+                <option key={version} value={version} className="text-foreground">
+                  {version}
+                </option>
+              ))}
+            </select>
+          </ValueField>
+        )}
+        {facts.baseModel ? (
+          <ValueField id={baseId} label={FIELD_NAME.baseModel} control={false} origin={{ kind: "aas", aas: facts.baseModel }}>
+            <ReadValue>{facts.baseModel}</ReadValue>
+          </ValueField>
+        ) : (
+          <ValueField id={baseId} label={FIELD_NAME.baseModel} origin={originOf(draft.baseModel, { aas: null })}>
+            <p className="text-sm leading-relaxed text-muted-foreground">{WHY.baseModel}</p>
+            <input id={baseId} value={none ? "" : draft.baseModel} disabled={none} maxLength={200} placeholder="바탕이 된 모델 이름" onChange={(e) => onChange((d) => ({ ...d, baseModel: e.target.value }))} className={cn(controlClass(false), "h-11 disabled:bg-muted/50")} />
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={none} onChange={(e) => onChange((d) => ({ ...d, baseModel: e.target.checked ? NO_BASE_MODEL : "" }))} />
+              없음 — 처음부터
+            </label>
+          </ValueField>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function DatasetFields({ scope, draft, facts, check, ctx, onChange }: { scope: number; draft: Draft; facts: AasFacts; check: DraftCheck; ctx: Ctx; onChange: Change }) {
+  const dataset = draft.dataset
+  const fromFile = categoryFromFile(draft.datasetFile)
+  const categoryOrigin: Origin = originOf(check.category, { aas: facts.category || null, derived: fromFile ? { value: fromFile, kind: "datasetFile" } : null })
+  const details = DETAIL_TYPES_BY_CATEGORY[check.category] ?? []
+  const detailId = `register-${scope}-dataset-detail`
+  const needsFirstRow = draft.path === "files" && !check.passThrough && !draft.inputFile
+  return (
+    <>
+      <FileSlot
+        id={ctx.id("dataset.file")}
+        label={FIELD_NAME.datasetFile}
+        why={needsFirstRow ? WHY.datasetFileNeeded : WHY.datasetFile}
+        file={draft.datasetFile}
+        state={check.states.dataset}
+        error={ctx.error("dataset.file")}
+        onChange={(datasetFile) => onChange((d) => ({ ...d, datasetFile }))}
+      />
+      <div className="flex flex-col gap-5">
+        <h4 className="text-base font-semibold">데이터셋 설명</h4>
+        <div className="grid gap-x-6 gap-y-6 md:grid-cols-2">
+          <TextField className="md:col-span-2" k="dataset.title" label={FIELD_NAME.datasetName} ctx={ctx} value={dataset.title} placeholder="예: 용접 비드 이미지 6천 장" onChange={(title) => patchText(onChange, "dataset", { title })} />
+          <SelectField k="dataset.category" label={FIELD_NAME.category} ctx={ctx} value={check.category} origin={categoryOrigin} options={Object.keys(DETAIL_TYPES_BY_CATEGORY)} onChange={(category) => onChange((d) => ({ ...d, category, detailType: "" }))} />
+          <ValueField id={detailId} label={FIELD_NAME.detailType} origin={originOf(draft.detailType, {})}>
+            <select id={detailId} value={details.includes(draft.detailType) ? draft.detailType : ""} onChange={(e) => onChange((d) => ({ ...d, detailType: e.target.value }))} className={cn(controlClass(false), "h-11", !draft.detailType && "text-muted-foreground")}>
+              <option value="">고르지 않음</option>
+              {details.map((o) => (
+                <option key={o} value={o} className="text-foreground">
+                  {o}
+                </option>
+              ))}
+            </select>
+          </ValueField>
+          <SelectField className="md:col-span-2" k="dataset.task" label={FIELD_NAME.task} ctx={ctx} value={dataset.task} origin={originOf(dataset.task, { aas: facts.task || null })} options={TASK_TYPES} onChange={(task) => patchText(onChange, "dataset", { task })} />
+          <SummaryField className="md:col-span-2" k="dataset.summary" ctx={ctx} value={dataset.summary} placeholder="어떤 데이터이고 어디에 쓰는지 적어 주세요" onChange={(summary) => patchText(onChange, "dataset", { summary })} />
+          <KeywordField k="dataset.keywords" ctx={ctx} value={dataset.keywords} onChange={(keywords) => patchText(onChange, "dataset", { keywords })} />
+        </div>
+      </div>
+    </>
+  )
+}
+
+function TextField({ k, label, ctx, value, placeholder, className, onChange }: { k: MissingKey; label: string; ctx: Ctx; value: string; placeholder: string; className?: string; onChange: (v: string) => void }) {
+  const id = ctx.id(k)
+  const error = ctx.error(k)
+  return (
+    <ValueField id={id} label={label} done={ctx.done(k)} error={error} origin={originOf(value, {})} className={className}>
       <input
         id={id}
         value={value}
@@ -242,24 +250,25 @@ function TextField({ id, k, label, ctx, value, placeholder, className, onChange 
         placeholder={placeholder}
         aria-invalid={!!error}
         aria-describedby={describedBy(id, error)}
-        onBlur={() => ctx.onTouch(k)}
+        onBlur={() => ctx.touch(k)}
         onChange={(e) => onChange(e.target.value)}
         className={cn(controlClass(!!error), "h-11")}
       />
-    </Field>
+    </ValueField>
   )
 }
 
-function SelectField({ id, k, label, ctx, value, options, hint, className, onChange }: { id: string; k: string; label: string; ctx: FieldCtx; value: string; options: readonly string[]; hint?: string; className?: string; onChange: (v: string) => void }) {
-  const error = ctx.err(k)
+function SelectField({ k, label, ctx, value, origin, options, className, onChange }: { k: MissingKey; label: string; ctx: Ctx; value: string; origin: Origin; options: readonly string[]; className?: string; onChange: (v: string) => void }) {
+  const id = ctx.id(k)
+  const error = ctx.error(k)
   return (
-    <Field id={id} label={label} done={ctx.done(k)} error={error} hint={hint} className={className}>
+    <ValueField id={id} label={label} done={ctx.done(k)} error={error} origin={origin} className={className}>
       <select
         id={id}
         value={value}
         aria-invalid={!!error}
-        aria-describedby={describedBy(id, error, hint)}
-        onBlur={() => ctx.onTouch(k)}
+        aria-describedby={describedBy(id, error)}
+        onBlur={() => ctx.touch(k)}
         onChange={(e) => onChange(e.target.value)}
         className={cn(controlClass(!!error), "h-11", !value && "text-muted-foreground")}
       >
@@ -272,40 +281,15 @@ function SelectField({ id, k, label, ctx, value, options, hint, className, onCha
           </option>
         ))}
       </select>
-    </Field>
+    </ValueField>
   )
 }
 
-function VisibilityField({ id, value, onChange }: { id: string; value: Visibility; onChange: (v: Visibility) => void }) {
+function SummaryField({ k, ctx, value, placeholder, className, onChange }: { k: MissingKey; ctx: Ctx; value: string; placeholder: string; className?: string; onChange: (v: string) => void }) {
+  const id = ctx.id(k)
+  const error = ctx.error(k)
   return (
-    <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="sr-only">공개 범위 (필수, 완료)</legend>
-      <div aria-hidden>
-        <FieldHead label="공개 범위" done />
-      </div>
-      <div className="grid h-11 grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-        {VISIBILITY_OPTIONS.map((o) => (
-          <label
-            key={o}
-            className={cn(
-              "flex cursor-pointer items-center justify-center rounded-md text-[15px] font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-              value === o ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
-            )}
-          >
-            <input type="radio" name={id} value={o} checked={value === o} onChange={() => onChange(o)} className="sr-only" />
-            {o}
-          </label>
-        ))}
-      </div>
-      <p className="text-sm text-muted-foreground">{value === "공개" ? "누구나 찾아보고 쓸 수 있어요." : "나와 관리자만 볼 수 있어요."}</p>
-    </fieldset>
-  )
-}
-
-function SummaryField({ id, ctx, value, placeholder, className, onChange }: { id: string; ctx: FieldCtx; value: string; placeholder: string; className?: string; onChange: (v: string) => void }) {
-  const error = ctx.err("summary")
-  return (
-    <Field id={id} label="개요" done={ctx.done("summary")} error={error} className={className}>
+    <ValueField id={id} label={FIELD_NAME.summary} done={ctx.done(k)} error={error} origin={originOf(value, {})} className={className}>
       <textarea
         id={id}
         value={value}
@@ -313,17 +297,18 @@ function SummaryField({ id, ctx, value, placeholder, className, onChange }: { id
         placeholder={placeholder}
         aria-invalid={!!error}
         aria-describedby={describedBy(id, error)}
-        onBlur={() => ctx.onTouch("summary")}
+        onBlur={() => ctx.touch(k)}
         onChange={(e) => onChange(e.target.value)}
         className={cn(controlClass(!!error), "resize-y py-3 leading-relaxed")}
       />
-    </Field>
+    </ValueField>
   )
 }
 
-function KeywordField({ id, ctx, value, onChange }: { id: string; ctx: FieldCtx; value: string[]; onChange: (v: string[]) => void }) {
+function KeywordField({ k, ctx, value, onChange }: { k: MissingKey; ctx: Ctx; value: string[]; onChange: (v: string[]) => void }) {
+  const id = ctx.id(k)
   const [draft, setDraft] = useState("")
-  const error = ctx.err("keywords")
+  const error = ctx.error(k)
   const add = (word: string) => {
     const w = word.trim().replace(/,$/, "")
     if (w && !value.includes(w)) onChange([...value, w])
@@ -331,12 +316,12 @@ function KeywordField({ id, ctx, value, onChange }: { id: string; ctx: FieldCtx;
   }
   const suggestions = KEYWORD_SUGGESTIONS.filter((s) => !value.includes(s))
   return (
-    <Field id={id} label="키워드" done={ctx.done("keywords")} error={error} hint="입력 후 Enter로 추가해요.">
+    <ValueField id={id} label={FIELD_NAME.keywords} done={ctx.done(k)} error={error} origin={originOf(value.join(", "), {})}>
       <div className={cn(controlClass(!!error), "flex min-h-11 flex-wrap items-center gap-1.5 px-2 py-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40")}>
-        {value.map((k) => (
-          <span key={k} className="inline-flex items-center gap-1 rounded-md bg-primary/10 py-1 pl-2.5 pr-1 text-sm font-medium text-primary">
-            {k}
-            <button type="button" onClick={() => onChange(value.filter((v) => v !== k))} aria-label={`키워드 ${k} 빼기`} className="rounded p-0.5 hover:bg-primary/15">
+        {value.map((word) => (
+          <span key={word} className="inline-flex items-center gap-1 rounded-md bg-primary/10 py-1 pl-2.5 pr-1 text-sm font-medium text-primary">
+            {word}
+            <button type="button" onClick={() => onChange(value.filter((v) => v !== word))} aria-label={`키워드 ${word} 빼기`} className="rounded p-0.5 hover:bg-primary/15">
               <X aria-hidden className="size-3.5" />
             </button>
           </span>
@@ -345,11 +330,11 @@ function KeywordField({ id, ctx, value, onChange }: { id: string; ctx: FieldCtx;
           id={id}
           value={draft}
           aria-invalid={!!error}
-          aria-describedby={describedBy(id, error, true)}
-          placeholder={value.length ? "" : "예: 검사, 불량"}
+          aria-describedby={describedBy(id, error)}
+          placeholder={value.length ? "" : "입력 후 Enter — 예: 검사, 불량"}
           onBlur={() => {
             if (draft.trim()) add(draft)
-            ctx.onTouch("keywords")
+            ctx.touch(k)
           }}
           onChange={(e) => (e.target.value.endsWith(",") ? add(e.target.value) : setDraft(e.target.value))}
           onKeyDown={(e) => {
@@ -371,117 +356,6 @@ function KeywordField({ id, ctx, value, onChange }: { id: string; ctx: FieldCtx;
           ))}
         </div>
       ) : null}
-    </Field>
-  )
-}
-
-const UPLOAD_MS = 900
-
-function FileField({ id, label, file, error, onChange }: { id: string; label: string; file?: AttachedFile; error?: string; onChange: (f: AttachedFile | null) => void }) {
-  const pickerId = useId()
-  const [dragging, setDragging] = useState(false)
-  const [uploading, setUploading] = useState<string | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current)
-  }, [])
-
-  const shown = file ? undefined : error
-  const status = uploading ? "uploading" : file ? "done" : shown ? "error" : "empty"
-
-  const take = (f: File | undefined) => {
-    if (!f) return
-    setUploading(f.name)
-    timer.current = setTimeout(() => {
-      setUploading(null)
-      onChange({ name: f.name, size: f.size })
-    }, UPLOAD_MS)
-  }
-
-  const tile = {
-    empty: "bg-primary/10 text-primary",
-    uploading: "bg-primary/10 text-primary",
-    done: "bg-success text-success-foreground",
-    error: "bg-destructive/10 text-destructive",
-  }[status]
-  const TileIcon = status === "uploading" ? Loader2 : status === "done" ? Check : status === "error" ? AlertTriangle : FileUp
-
-  return (
-    <div role="group" aria-labelledby={`${id}-label`} className="flex flex-col gap-2">
-      <FieldHead id={`${id}-label`} label={label} done={status === "done"} />
-      <div
-        onDragOver={(e) => {
-          e.preventDefault()
-          if (!file) setDragging(true)
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault()
-          setDragging(false)
-          if (!file) take(e.dataTransfer.files[0])
-        }}
-        className={cn(
-          "flex flex-col gap-4 rounded-xl border-2 p-4 transition-colors sm:flex-row sm:items-center md:p-5",
-          status === "done"
-            ? "border-success/40 bg-success/5"
-            : status === "error"
-              ? "border-dashed border-destructive/60 bg-destructive/5"
-              : dragging || status === "uploading"
-                ? "border-dashed border-primary bg-primary/5"
-                : "border-dashed border-border bg-card",
-        )}
-      >
-        <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-xl", tile)}>
-          <TileIcon aria-hidden className={cn("size-6", status === "uploading" && "animate-spin")} />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1" aria-live="polite">
-          <p className="truncate text-base font-semibold">
-            {status === "done" ? file!.name : status === "uploading" ? uploading : dragging ? "여기에 놓으세요" : "아직 올린 파일이 없어요"}
-          </p>
-          {status === "done" ? (
-            <p className="text-sm text-muted-foreground tabular-nums">{formatSize(file!.size)} · 올림 완료</p>
-          ) : status === "uploading" ? (
-            <>
-              <p className="text-sm text-muted-foreground">올리는 중…</p>
-              <span className="h-1.5 overflow-hidden rounded-full bg-muted">
-                <span className="block h-full w-2/3 animate-pulse rounded-full bg-primary" />
-              </span>
-            </>
-          ) : null}
-        </div>
-        {status === "done" ? (
-          <button id={id} type="button" onClick={() => onChange(null)} className="shrink-0 self-start rounded-lg border border-border bg-card px-4 py-2 text-[15px] font-semibold hover:bg-muted sm:self-center">
-            다른 파일로 바꾸기
-          </button>
-        ) : (
-          <label
-            htmlFor={id}
-            className={cn(
-              "shrink-0 cursor-pointer self-start rounded-lg bg-primary px-4 py-2.5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 sm:self-center",
-              status === "uploading" && "pointer-events-none opacity-60",
-            )}
-          >
-            파일 고르기
-            <input
-              id={id}
-              type="file"
-              disabled={status === "uploading"}
-              className="sr-only"
-              aria-labelledby={`${id}-label ${pickerId}`}
-              aria-invalid={!!shown}
-              aria-describedby={shown ? `${id}-error` : undefined}
-              onChange={(e) => {
-                take(e.target.files?.[0])
-                e.target.value = ""
-              }}
-            />
-            <span id={pickerId} className="sr-only">
-              파일 고르기
-            </span>
-          </label>
-        )}
-      </div>
-      {shown ? <FieldError id={`${id}-error`}>{shown}</FieldError> : null}
-    </div>
+    </ValueField>
   )
 }

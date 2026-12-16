@@ -29,6 +29,7 @@ import {
 } from "@/lib/training-data"
 import { HUB_INSTANCES, INITIAL_STATES } from "@/lib/works/hub-instances"
 
+import { tabularHubRow } from "./sample-hub-tabular"
 import { sampleImageResult, sampleSeriesDemo, sampleTableIds, sampleTableModels, sampleTablePage } from "./sample-inference"
 import { SAMPLE_FIELDS, sampleAdmin, sampleDatasetName, sampleFiles, sampleInference, sampleReview } from "./sample-catalog-rows"
 
@@ -142,6 +143,8 @@ const hubRows: { item: HubItem; detail: HubEnvironment }[] = HUB_INSTANCES.map((
     detail: { instance_key: index + 1, deleted: false, environment },
   }
 })
+
+hubRows.push(tabularHubRow(hubRows.length + 1))
 
 // 등록 첫 단계의 상태를 견본 모드에서 보는 낱말. 찾기 칸에 그대로 치면 그 상태의 줄 하나(또는 오류)가 나온다.
 // 치기 전 목록에는 없다. 맞는 것이 없는 낱말(예: zzz)은 그냥 「비었음」 이다.

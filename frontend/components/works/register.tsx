@@ -1,69 +1,40 @@
 "use client"
 
 import { AlertTriangle, ArrowLeft, Boxes, Check, CheckCircle2, Database, Layers, Loader2, Lock, Pencil, RotateCcw, X } from "lucide-react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { NextAction, StatusTag, type Tone } from "@/components/works/primitives"
-import { AssetGroupForm, FILE_KEYS, fieldId, GROUP_ICON } from "@/components/works/register-form"
+import { AssetInputStep } from "@/components/works/register-form"
 import { HubList as HubListPanel, HubRow } from "@/components/works/hub-pick/hub-list"
 import { HubTree } from "@/components/works/hub-pick/hub-tree"
 import { useHubPick, type HubQuestions } from "@/components/works/hub-pick/use-hub-pick"
 import { cn } from "@/lib/utils"
 import type { AssetState, Group, HubAnswer, HubData, HubInstance, HubList } from "@/lib/data-source/contract"
-import { checksOf, failIndex, formatSize, GROUP_LABEL, groupsOf, readiness } from "@/lib/data-source/view"
+import { checksOf, formatSize, GROUP_LABEL, groupsOf } from "@/lib/data-source/view"
+import { aasFactsOf, newDraft, type Draft } from "@/lib/register/draft"
 import type { PickedHub } from "@/lib/works/hub-pick"
-import { legacyInstanceOf } from "@/lib/works/hub-pick-legacy"
-import { requiredFields } from "@/lib/works/register-fields"
-
-const STEP_MS = 550
-
-type Patch = Partial<AssetState> | ((s: AssetState) => Partial<AssetState>)
+import { useHandoffs, type Handoff, type Patch } from "@/lib/works/register-handoff"
 
 type RegisterProps = HubData & HubQuestions & { initial: HubAnswer<HubList> }
 
 export function Register({ instances, initialStates, initial, search, tree }: RegisterProps) {
-  const [states, setStates] = useState<Record<string, AssetState>>(initialStates)
   const [picked, setPicked] = useState<PickedHub | null>(null)
+  // 초안은 고른 항목 번호마다 하나다. 다른 항목을 보고 돌아와도 남는다.
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({})
+  const [data] = useState<HubData>(() => ({ instances, initialStates }))
+  const handoffs = useHandoffs(data)
   const hub = useHubPick(initial, { search, tree })
-  const instance = picked ? legacyInstanceOf(picked, instances) : undefined
-  const state = instance ? states[instance.id] : undefined
+  const key = picked?.item.instance_key
+  const draft = key === undefined ? undefined : drafts[key]
+  const run = key === undefined ? undefined : handoffs.runs[key]
 
-  const patch = useCallback(
-    (id: string, next: Patch) =>
-      setStates((prev) => ({ ...prev, [id]: { ...prev[id], ...(typeof next === "function" ? next(prev[id]) : next) } })),
-    [],
-  )
+  const pick = (next: PickedHub) => {
+    const picking = next.item.instance_key
+    setDrafts((prev) => (prev[picking] ? prev : { ...prev, [picking]: newDraft(aasFactsOf(next.environment)) }))
+    setPicked(next)
+  }
 
-  const runningKey = Object.entries(states)
-    .filter(([, s]) => s.phase === "validating" || s.phase === "registering")
-    .map(([id, s]) => `${id}:${s.phase}:${s.step}`)
-    .join("|")
-
-  useEffect(() => {
-    if (!runningKey) return
-    const timer = setTimeout(() => {
-      setStates((prev) => {
-        const next = { ...prev }
-        for (const inst of instances) {
-          const s = prev[inst.id]
-          if (!s) continue
-          if (s.phase === "registering") {
-            next[inst.id] = { ...s, phase: "validating", step: 0 }
-            continue
-          }
-          if (s.phase !== "validating") continue
-          const total = checksOf(inst).length
-          if (s.outcome === "fail" && s.step === failIndex(inst)) next[inst.id] = { ...s, phase: "failed" }
-          else if (s.step + 1 >= total) next[inst.id] = { ...s, phase: "passed", step: total }
-          else next[inst.id] = { ...s, step: s.step + 1 }
-        }
-        return next
-      })
-    }, STEP_MS)
-    return () => clearTimeout(timer)
-  }, [runningKey, instances])
-
-  const phase = state?.phase
+  const phase = picked ? (run?.state.phase ?? "edit") : undefined
   const current = !phase ? 0 : phase === "edit" ? 1 : phase === "review" ? 2 : 3
 
   return (
@@ -102,12 +73,12 @@ export function Register({ instances, initialStates, initial, search, tree }: Re
       <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
         <nav aria-label="내 Instance 목록" className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
           <h2 className="text-base font-semibold text-muted-foreground">내 Instance 목록</h2>
-          {picked && state ? (
+          {picked ? (
             <>
               <ul className="flex flex-col gap-2">
                 <HubRow item={picked.item} open fetched />
               </ul>
-              {state.phase === "edit" ? (
+              {phase === "edit" ? (
                 <button type="button" onClick={() => setPicked(null)} className="inline-flex items-center gap-1.5 self-start rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10">
                   <ArrowLeft aria-hidden className="size-4" /> 다른 항목 고르기
                 </button>
@@ -126,10 +97,18 @@ export function Register({ instances, initialStates, initial, search, tree }: Re
           )}
         </nav>
 
-        {picked && instance && state ? (
-          <Workspace key={instance.id} instance={instance} state={state} onPatch={(n) => patch(instance.id, n)} />
+        {picked && draft && key !== undefined ? (
+          <Workspace
+            key={key}
+            picked={picked}
+            draft={draft}
+            run={run}
+            onDraft={(next) => setDrafts((prev) => ({ ...prev, [key]: next(prev[key]) }))}
+            onStart={(ready, category) => handoffs.start(picked, ready, category)}
+            onPatch={(next) => handoffs.patch(key, next)}
+          />
         ) : hub.opened ? (
-          <HubTree item={hub.opened.item} view={hub.opened.view} onRetry={() => hub.open(hub.opened!.item)} onContinue={setPicked} />
+          <HubTree item={hub.opened.item} view={hub.opened.view} onRetry={() => hub.open(hub.opened!.item)} onContinue={pick} />
         ) : (
           <section className="flex min-h-72 flex-col items-center justify-center rounded-2xl bg-card p-8 text-center ring-1 ring-border">
             <Layers aria-hidden className="mb-4 size-9 text-primary" />
@@ -141,79 +120,53 @@ export function Register({ instances, initialStates, initial, search, tree }: Re
   )
 }
 
-function Workspace({ instance, state, onPatch }: { instance: HubInstance; state: AssetState; onPatch: (n: Patch) => void }) {
+type WorkspaceProps = {
+  picked: PickedHub
+  draft: Draft
+  /** 3 · 4단계의 상태. 「다음」 을 누르기 전에는 없다. */
+  run: Handoff | undefined
+  onDraft: (next: (draft: Draft) => Draft) => void
+  onStart: (draft: Draft & { visibility: "공개" | "비공개" }, category: string) => void
+  onPatch: (next: Patch) => void
+}
+
+function Workspace({ picked, draft, run, onDraft, onStart, onPatch }: WorkspaceProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const [touched, setTouched] = useState<Set<string>>(() => new Set())
-  const [attempted, setAttempted] = useState(false)
+  const phase = run?.state.phase ?? "edit"
 
   useEffect(() => {
-    if (state.phase !== "edit") headingRef.current?.focus()
-  }, [state.phase])
-
-  const showError = (g: Group, k: string) => attempted || touched.has(`${g}.${k}`)
-  const touch = (g: Group, k: string) => setTouched((prev) => (prev.has(`${g}.${k}`) ? prev : new Set(prev).add(`${g}.${k}`)))
-  const r = readiness(instance, state)
-
-  const jump = (g: Group, key: string) => {
-    const el = document.getElementById(fieldId(instance.id, g, key))
-    if (!el) return
-    el.scrollIntoView({ block: "center", behavior: "smooth" })
-    el.focus({ preventScroll: true })
-  }
-
-  const goReview = () => {
-    if (!r.ready) {
-      setAttempted(true)
-      const first = r.groups.find((g) => g.missing.length)
-      if (first) jump(first.group, first.missing[0].key)
-      return
-    }
-    onPatch({ phase: "review" })
-    window.scrollTo({ top: 0, behavior: "smooth" })
-  }
-
-  const statusProps = { instance, state, attempted, onReview: goReview, onJump: jump }
+    if (phase !== "edit") headingRef.current?.focus()
+  }, [phase])
 
   return (
     <section aria-labelledby="ws-title" className="flex min-w-0 flex-col gap-6">
-      <InstanceSummary instance={instance} headingRef={headingRef} />
+      <InstanceSummary picked={picked} headingRef={headingRef} />
 
-      {state.phase === "edit" ? (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex min-w-0 flex-col gap-6">
-            <CompletionStrip {...statusProps} className="xl:hidden" />
-            {groupsOf(instance).map((g) => (
-              <AssetGroupForm
-                key={g}
-                inst={instance}
-                group={g}
-                state={state}
-                showError={showError}
-                onTouch={touch}
-                onPatch={onPatch}
-              />
-            ))}
-            <StatusPanel {...statusProps} className="flex xl:hidden" />
-          </div>
-          <StatusPanel {...statusProps} className="hidden xl:sticky xl:top-24 xl:flex" />
-        </div>
-      ) : state.phase === "review" ? (
-        <ReviewPanel instance={instance} state={state} onEdit={() => onPatch({ phase: "edit" })} onRegister={() => onPatch({ phase: "registering" })} />
+      {!run || run.state.phase === "edit" ? (
+        <AssetInputStep
+          picked={picked}
+          draft={draft}
+          onChange={onDraft}
+          onNext={(ready, category) => {
+            onStart(ready, category)
+            window.scrollTo({ top: 0, behavior: "smooth" })
+          }}
+        />
+      ) : run.state.phase === "review" ? (
+        <ReviewPanel instance={run.instance} state={run.state} onEdit={() => onPatch({ phase: "edit" })} onRegister={() => onPatch({ phase: "registering" })} />
       ) : (
         <AfterRegister
-          instance={instance}
-          state={state}
+          instance={run.instance}
+          state={run.state}
           onCorrect={(group, field) => onPatch((current) => {
-            const mismatch = instance.failure.mismatches?.find((item) => item.group === group && item.field === field)
+            const mismatch = run.instance.failure.mismatches?.find((item) => item.group === group && item.field === field)
             if (!mismatch) return {}
             return { corrections: { ...current.corrections, [`${group}.${field}`]: mismatch.fileValue } }
           })}
           onRecheck={() => onPatch({ phase: "validating", step: 0, outcome: "pass" })}
           onRetry={(group) => {
-            const files = { ...state.files }
-            delete files[group]
-            setAttempted(false)
-            onPatch({ phase: "edit", step: 0, files, outcome: "pass", corrections: {} })
+            onDraft((d) => (group === "model" ? { ...d, modelFile: null } : { ...d, datasetFile: null }))
+            onPatch({ phase: "edit", step: 0, outcome: "pass", corrections: {} })
           }}
         />
       )}
@@ -221,25 +174,24 @@ function Workspace({ instance, state, onPatch }: { instance: HubInstance; state:
   )
 }
 
-function InstanceSummary({ instance, headingRef }: { instance: HubInstance; headingRef: React.RefObject<HTMLHeadingElement | null> }) {
+function InstanceSummary({ picked, headingRef }: { picked: PickedHub; headingRef: React.RefObject<HTMLHeadingElement | null> }) {
   const items = [
-    { label: "작성자", value: instance.imported.author },
-    { label: "버전", value: instance.imported.version },
-    { label: "등록일", value: instance.uploadedAt },
+    { label: "작성자", value: picked.item.uploader_login || "—" },
+    { label: "Hub에서 고친 날", value: picked.item.updated_at?.slice(0, 10) || "—" },
   ]
   return (
     <div className="flex flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border">
       <div className="flex flex-col gap-2 px-5 py-5 md:px-7">
         <p className="text-sm font-semibold text-muted-foreground">선택한 Instance</p>
         <h2 id="ws-title" ref={headingRef} tabIndex={-1} className="text-2xl font-bold tracking-tight text-balance outline-none md:text-[28px]">
-          {instance.name}
+          {picked.item.name}
         </h2>
       </div>
       <div className="flex flex-col gap-3 border-t border-border bg-muted/40 px-5 py-4 md:px-7">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-muted-foreground">
           <Lock aria-hidden className="size-3.5" /> ModelHub 연동 정보
         </p>
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
           {items.map((it) => (
             <div key={it.label} className="flex min-w-0 flex-col gap-0.5">
               <dt className="text-[13px] text-muted-foreground">{it.label}</dt>
@@ -249,121 +201,6 @@ function InstanceSummary({ instance, headingRef }: { instance: HubInstance; head
         </dl>
       </div>
     </div>
-  )
-}
-
-type StatusProps = { instance: HubInstance; state: AssetState; attempted: boolean; onReview: () => void; onJump: (g: Group, key: string) => void; className?: string }
-
-function useMissing(instance: HubInstance, state: AssetState) {
-  const r = readiness(instance, state)
-  const multi = r.groups.length > 1
-  const missing = r.groups.flatMap((g) => g.missing.map((m) => ({ group: g.group, key: m.key, name: `${multi ? `${GROUP_LABEL[g.group]} · ` : ""}${m.label}` })))
-  return { r, missing }
-}
-
-function Progress({ done, total }: { done: number; total: number }) {
-  const ready = done === total
-  return (
-    <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label="필수 항목 진행">
-      <div className={cn("h-full rounded-full transition-all", ready ? "bg-success" : "bg-primary")} style={{ width: `${Math.max((done / total) * 100, 4)}%` }} />
-    </div>
-  )
-}
-
-function CompletionStrip({ instance, state, attempted, onJump, className }: StatusProps) {
-  const { r, missing } = useMissing(instance, state)
-  return (
-    <div className={cn("flex flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-border", className)}>
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-lg font-bold tabular-nums" aria-live="polite">
-          필수 항목 {r.done}/{r.total}개 완료
-        </p>
-        <span className={cn("text-sm font-medium", r.ready ? "text-success" : "text-muted-foreground")}>{r.ready ? "검토할 수 있어요" : `${missing.length}개 남음`}</span>
-      </div>
-      <Progress done={r.done} total={r.total} />
-      {missing.length ? (
-        <ul aria-label="남은 항목" className="flex flex-wrap gap-2">
-          {missing.map((m) => (
-            <li key={`${m.group}-${m.key}`}>
-              <button
-                type="button"
-                onClick={() => onJump(m.group, m.key)}
-                className={cn("rounded-full border px-3 py-1 text-sm font-medium hover:bg-muted", attempted ? "border-destructive/50 text-destructive" : "border-border")}
-              >
-                {m.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  )
-}
-
-function StatusPanel({ instance, state, attempted, onReview, onJump, className }: StatusProps) {
-  const r = readiness(instance, state)
-  return (
-    <aside aria-label="작성 현황과 등록" className={cn("flex-col gap-5 rounded-2xl bg-card p-5 ring-1 ring-border md:p-6", className)}>
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-semibold text-muted-foreground">작성 현황</p>
-        <p className="text-xl font-bold tabular-nums" aria-live="polite">
-          필수 항목 {r.done}/{r.total}개 완료
-        </p>
-        <Progress done={r.done} total={r.total} />
-      </div>
-
-      <div className={cn("grid gap-5", r.groups.length > 1 && "sm:grid-cols-2 xl:grid-cols-1")}>
-        {r.groups.map((g) => {
-          const Icon = GROUP_ICON[g.group]
-          return (
-            <div key={g.group} className="flex flex-col gap-1.5">
-              <p className="flex items-center justify-between gap-2 text-sm font-semibold">
-                <span className="flex items-center gap-1.5">
-                  <Icon aria-hidden className="size-4 text-muted-foreground" />
-                  {GROUP_LABEL[g.group]} 정보
-                </span>
-                <span className={cn("tabular-nums", g.done === g.total ? "text-success" : "text-muted-foreground")}>
-                  {g.done}/{g.total}
-                </span>
-              </p>
-              <ul className="flex flex-col">
-                {requiredFields(g.group).map((f) => {
-                  const ok = !g.errors[f.key]
-                  return (
-                    <li key={f.key}>
-                      <button type="button" onClick={() => onJump(g.group, f.key)} className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[15px] hover:bg-muted">
-                        {ok ? (
-                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground">
-                            <Check aria-hidden className="size-3" />
-                          </span>
-                        ) : (
-                          <span aria-hidden className={cn("size-5 shrink-0 rounded-full border-2", attempted ? "border-destructive" : "border-border")} />
-                        )}
-                        <span className={cn("min-w-0 truncate", ok ? "text-muted-foreground" : "font-medium", !ok && attempted && "text-destructive")}>
-                          {FILE_KEYS.has(f.key) && f.key === "file" ? `${f.label} 업로드` : f.label}
-                        </span>
-                        <span className="sr-only">{ok ? " 완료" : " 남음"}</span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          )
-        })}
-      </div>
-
-      <div className="flex flex-col gap-3 border-t border-border pt-5">
-        <button
-          type="button"
-          onClick={onReview}
-          aria-disabled={!r.ready}
-          className={cn("h-12 w-full rounded-lg px-6 text-base font-semibold", r.ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-muted text-muted-foreground hover:bg-muted/80")}
-        >
-          다음: 등록 내용 확인하기 →
-        </button>
-      </div>
-    </aside>
   )
 }
 

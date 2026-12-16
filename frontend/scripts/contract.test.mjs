@@ -61,9 +61,9 @@ test("견본 어댑터가 내는 모델 · 데이터셋 · 짝은 계약 꼴이�
 
   const hub = (await sample.hub()).data.instances
   const list = (await sample.hubItems({ q: "", includeDeleted: false, limit: 20, offset: 0 })).data
-  assert.equal(list.total, 6)
-  assert.deepEqual(list.items.map((item) => item.name), hub.map((inst) => inst.name))
-  for (const [index, item] of list.items.entries()) {
+  assert.equal(list.total, 7) // ver2 견본 줄 6 + 표 모델 견본 1
+  assert.deepEqual(list.items.slice(0, hub.length).map((item) => item.name), hub.map((inst) => inst.name))
+  for (const [index, item] of list.items.slice(0, hub.length).entries()) {
     assert.equal(item.uploader_login, hub[index].imported.author)
     const { environment } = (await sample.hubEnvironment(item.instance_key)).data
     const values = environment.submodels.flatMap((sm) => sm.submodelElements.map((el) => el.value))
