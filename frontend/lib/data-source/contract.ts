@@ -1205,6 +1205,32 @@ export type ConceptData = {
   verificationSummary: typeof verificationSummary
 }
 
+/** 등록 물음. 파일 바이트는 싣지 않는다 — 브라우저에서 중계로 올리는 일은 실제 연결 때 이 자리를 바꾼다. */
+export type RegisterAsk = {
+  values: import("@/lib/register/request").RegisterValues
+  datasetFile: { name: string; size: number } | null
+}
+
+/** 결과 화면이 읽는 등록 한 건. */
+export type RegistrationView = {
+  registered: Registered
+  modelName: string
+  /** 엔진의 준비 판정. 아직 없으면 null. */
+  readiness: Readiness | null
+  visibility: "public" | "private" | null
+  /** 이 등록이 대신한 앞 버전 번호. */
+  supersedes: number | null
+  /** 이 버전을 대신한 새 버전 번호. */
+  supersededBy: number | null
+  /** 등록 답의 training_dataset. 읽는 곳은 lib/register/training-dataset-line. */
+  trainingDataset: unknown
+  /** 화면에 붙일 출처 안내. 없으면 null. */
+  note: string | null
+}
+
+/** 번호로 다시 읽은 답. 그런 등록이 없으면 view 가 null. */
+export type RegistrationLookup = { view: RegistrationView | null; note: string | null }
+
 export interface DataSource {
   /** generateStaticParams 가 미리 지을 id. */
   staticIds(kind: "model" | "dataset" | "pair" | "inference" | "trainRun"): Promise<string[]>
@@ -1222,6 +1248,10 @@ export interface DataSource {
   admin(): Promise<Loaded<AdminPageData>>
   /** 검토 대기 모델의 승인 · 거절. 이 길이 없는 출처에서는 화면이 단추를 켜지 않는다. */
   reviewModel?(rowId: string, decision: ReviewDecision): Promise<ReviewResult>
+  /** 등록하기. 이 길이 없는 출처에서는 등록되지 않는다. */
+  register?(ask: RegisterAsk): Promise<RegResult<RegistrationView>>
+  /** 등록 결과를 버전 번호로 다시 읽기. */
+  registration?(versionId: number): Promise<Loaded<RegistrationLookup>>
   /** ver2 등록 화면이 아직 읽는 견본 전용 꼴. 화면이 아래 둘로 옮겨 오면 없어진다. */
   hub(): Promise<Loaded<HubData>>
   /** 계약 꼴의 Hub 목록. */
