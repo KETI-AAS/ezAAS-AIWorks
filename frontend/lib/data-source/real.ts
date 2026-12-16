@@ -19,6 +19,8 @@ export const real: DataSource = {
   myPage: unavailable,
   admin: unavailable,
   hub: unavailable,
+  hubItems: unavailable,
+  hubEnvironment: unavailable,
   training: unavailable,
   concepts: unavailable,
 }

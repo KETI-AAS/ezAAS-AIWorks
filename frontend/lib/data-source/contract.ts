@@ -1057,7 +1057,12 @@ export interface DataSource {
   inference(id: string): Promise<Loaded<InferencePageData | null>>
   myPage(): Promise<Loaded<MyPageData>>
   admin(): Promise<Loaded<AdminRow[]>>
+  /** ver2 등록 화면이 아직 읽는 견본 전용 꼴. 화면이 아래 둘로 옮겨 오면 없어진다. */
   hub(): Promise<Loaded<HubData>>
+  /** 계약 꼴의 Hub 목록. */
+  hubItems(query: HubQuery): Promise<Loaded<HubList>>
+  /** 계약 꼴의 AAS 트리. 그런 번호가 없으면 data 가 null. */
+  hubEnvironment(instanceKey: number): Promise<Loaded<HubEnvironment | null>>
   training(): Promise<Loaded<TrainingData>>
   concepts(): Promise<Loaded<ConceptData>>
 }

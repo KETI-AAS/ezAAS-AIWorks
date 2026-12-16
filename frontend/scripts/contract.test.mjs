@@ -58,4 +58,16 @@ test("견본 어댑터가 내는 모델 · 데이터셋 · 짝은 계약 꼴이�
   const datasetPage = (await sample.dataset(datasets[0].id)).data
   assert.ok(datasetPage.linkedModels.length > 0)
   assert.ok(datasetPage.linkedModels.every((m) => models.includes(m)))
+
+  const hub = (await sample.hub()).data.instances
+  const list = (await sample.hubItems({ q: "", includeDeleted: false, limit: 20, offset: 0 })).data
+  assert.equal(list.total, 6)
+  assert.deepEqual(list.items.map((item) => item.name), hub.map((inst) => inst.name))
+  for (const [index, item] of list.items.entries()) {
+    assert.equal(item.uploader_login, hub[index].imported.author)
+    const { environment } = (await sample.hubEnvironment(item.instance_key)).data
+    const values = environment.submodels.flatMap((sm) => sm.submodelElements.map((el) => el.value))
+    assert.deepEqual(values, [...Object.values(hub[index].imported), ...hub[index].meta.map((m) => m.value)])
+  }
+  assert.equal((await sample.hubEnvironment(999)).data, null)
 })

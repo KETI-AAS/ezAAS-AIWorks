@@ -29,7 +29,19 @@ import {
 } from "@/lib/training-data"
 import { HUB_INSTANCES, INITIAL_STATES } from "@/lib/works/hub-instances"
 
-import type { AasStatus, AdminRow, Dataset, DataSource, Loaded, Model, ShownPair, TrainingScore } from "./contract"
+import type {
+  AasStatus,
+  AdminRow,
+  Dataset,
+  DataSource,
+  HubEnvironment,
+  HubInstance,
+  HubItem,
+  Loaded,
+  Model,
+  ShownPair,
+  TrainingScore,
+} from "./contract"
 
 const FEATURED_MODEL_ID = "yolov8-car-inspection"
 
@@ -66,6 +78,49 @@ const toPair = (p: SampleAssetPair): ShownPair => ({ ...p, dataset: shownDataset
 const shownModels = models.map(shownModel)
 const shownDatasets = datasets.map(shownDataset)
 const shownPairs = assetPairs.map(toPair)
+
+// Hub 견본 → 계약 꼴(HubItem + AAS 트리). 번호는 견본 줄 차례, 출처 칸(platform)은 "sample".
+// 실패 시연 · 미리 채움(failure · sample · prototype · link)은 계약에 없어 ver2 꼴에만 남는다.
+const HUB_CONTAINS: Record<HubInstance["kind"], string[]> = {
+  model: ["AI ModelNameplate"],
+  dataset: ["AI Dataset"],
+  combined: ["AI ModelNameplate", "AI Dataset"],
+}
+
+const property = (idShort: string, value: string, label?: string) => ({
+  modelType: "Property",
+  idShort,
+  valueType: "xs:string",
+  value,
+  ...(label ? { description: [{ language: "ko", text: label }] } : {}),
+})
+
+const hubRows: { item: HubItem; detail: HubEnvironment }[] = HUB_INSTANCES.map((inst, index) => {
+  const environment = {
+    assetAdministrationShells: [{ id: inst.hubId, idShort: inst.id }],
+    submodels: [
+      { idShort: "SampleImported", submodelElements: Object.entries(inst.imported).map(([key, value]) => property(key, value)) },
+      { idShort: "SampleMeta", submodelElements: inst.meta.map((m, i) => property(`meta${i + 1}`, m.value, m.label)) },
+    ],
+  }
+  return {
+    item: {
+      instance_key: index + 1,
+      name: inst.name,
+      aas_identifier: inst.hubId,
+      aas_id_short: inst.id,
+      asset_id: null,
+      platform: "sample",
+      updated_at: inst.uploadedAt,
+      contains: HUB_CONTAINS[inst.kind],
+      submodel_count: environment.submodels.length,
+      status: null,
+      deleted: false,
+      uploader_login: inst.imported.author,
+    },
+    detail: { instance_key: index + 1, deleted: false, environment },
+  }
+})
 
 function datasetStatus(value: string): AasStatus {
   if (value === "검증 완료") return "passed"
@@ -203,6 +258,21 @@ export const sample: DataSource = {
   admin: async () => ok(adminRows()),
 
   hub: async () => ok({ instances: HUB_INSTANCES, initialStates: INITIAL_STATES }),
+
+  hubItems: async ({ q, limit, offset }) => {
+    const term = q.trim().toLowerCase()
+    const matched = hubRows.map((row) => row.item).filter((item) => !term || item.name.toLowerCase().includes(term))
+    return ok({
+      items: matched.slice(offset, offset + limit),
+      total: matched.length,
+      total_not_deleted: hubRows.length,
+      limit,
+      offset,
+      sync: { as_of: null, stalled: null, consecutive_failures: null, last_attempt_at: null, last_error: null, newest_hub_updated_at: null },
+    })
+  },
+
+  hubEnvironment: async (instanceKey) => ok(hubRows.find((row) => row.item.instance_key === instanceKey)?.detail ?? null),
 
   training: async () =>
     ok({
