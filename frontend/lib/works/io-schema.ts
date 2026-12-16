@@ -142,16 +142,35 @@ export function validateSeries(rows: SeriesRow[], spec: SeriesInputSpec): Series
         if (ch.required) issues.push({ row: i + 1, column: ch.name, message: `${i + 1}번째 줄 ${ch.label} 값이 비어 있어요.` })
       } else if (!Number.isFinite(v)) {
         issues.push({ row: i + 1, column: ch.name, message: `${i + 1}번째 줄 ${ch.label} 값이 숫자가 아니에요.` })
-      } else if (ch.range && (v < ch.range.min || v > ch.range.max)) {
-        issues.push({
-          row: i + 1,
-          column: ch.name,
-          message: `${i + 1}번째 줄 ${ch.label} ${v}${ch.unit ?? ""}가 범위(${ch.range.min}–${ch.range.max})를 벗어났어요.`,
-        })
       }
     }
   })
   return issues
+}
+
+/** Values outside the known range. A warning only — it never blocks a run. */
+export function rangeWarnings(rows: SeriesRow[], spec: SeriesInputSpec): SeriesIssue[] {
+  return rows.flatMap((r, i) =>
+    spec.channels.flatMap((ch) => {
+      const v = r.values[ch.name]
+      if (!ch.range || typeof v !== "number" || !Number.isFinite(v) || (v >= ch.range.min && v <= ch.range.max)) return []
+      return [{ row: i + 1, column: ch.name, message: `${i + 1}번째 줄 ${ch.label} ${v}${ch.unit ?? ""}가 범위(${ch.range.min}–${ch.range.max}) 밖이에요.` }]
+    }),
+  )
+}
+
+/** What stops a single typed value from being used. Being out of range does not. */
+export function channelError(ch: SeriesChannel, raw: string | undefined): string | null {
+  const v = (raw ?? "").trim()
+  if (!v) return ch.required ? "값을 입력해 주세요." : null
+  return Number.isFinite(Number(v)) ? null : "숫자만 입력할 수 있어요."
+}
+
+export function channelWarning(ch: SeriesChannel, raw: string | undefined): string | null {
+  const v = (raw ?? "").trim()
+  const n = Number(v)
+  if (!v || !ch.range || !Number.isFinite(n) || (n >= ch.range.min && n <= ch.range.max)) return null
+  return `범위 밖이에요 (${ch.range.min}–${ch.range.max} ${ch.unit ?? ""}). 그대로 실행할 수 있어요.`
 }
 
 export function seriesToCsv(rows: SeriesRow[], spec: SeriesInputSpec) {

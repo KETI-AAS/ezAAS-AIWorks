@@ -1009,6 +1009,11 @@ export type InferencePageData = {
   demo: InferenceDemo | null
 }
 
+/**
+ * 화면이 그리는 입력 칸. `description` 은 계약 밖 — 엔진 「이렇게 줄 것」 의 칸이라 아직 오지 않는다.
+ */
+export type ScreenFeature = InputContractFeature & { description?: string | null }
+
 export type InferenceDemo = { kind: "timeseries"; values: SeriesDemo } | { kind: "image"; result: ImageDemoResult }
 
 export type SeriesWave = { base: number; amp: number; period: number; fn: "sin" | "cos"; bump: number }

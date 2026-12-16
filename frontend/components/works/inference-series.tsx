@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import {
   demoSeriesResult,
   parseSeriesCsv,
+  rangeWarnings,
   sampleSeries,
   seriesToCsv,
   validateSeries,
@@ -33,6 +34,7 @@ export function SeriesCsvRunner({ model, spec, demo }: { model: Model; spec: Ser
   const run = useSimulatedRun(STAGES)
 
   const issues = useMemo(() => (rows ? [...parseIssues, ...validateSeries(rows, spec)] : parseIssues), [rows, parseIssues, spec])
+  const warnings = useMemo(() => (rows ? rangeWarnings(rows, spec) : []), [rows, spec])
   const valid = Boolean(rows) && issues.length === 0
   const windowRows = useMemo(() => (rows && valid ? rows.slice(-spec.windowLength) : []), [rows, valid, spec.windowLength])
   const result = useMemo(() => (valid ? demoSeriesResult(windowRows, spec, demo) : null), [valid, windowRows, spec, demo])
@@ -202,11 +204,23 @@ export function SeriesCsvRunner({ model, spec, demo }: { model: Model; spec: Ser
                     {issues.length > 5 ? <li>외 {issues.length - 5}개</li> : null}
                   </ul>
                 </div>
-              ) : (
+              ) : warnings.length ? null : (
                 <p className="flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2 text-[15px] text-success">
                   <CheckCircle2 aria-hidden className="size-4" /> 필수 열·줄 수·값 범위를 모두 통과했어요
                 </p>
               )}
+
+              {warnings.length ? (
+                <div className="flex flex-col gap-1 rounded-xl bg-warning/10 p-4 text-[15px] text-warning-foreground">
+                  <p className="font-semibold">범위 밖 {new Set(warnings.map((w) => w.row)).size}줄 — 그대로 실행할 수 있어요</p>
+                  <ul className="flex flex-col gap-1 text-sm">
+                    {warnings.slice(0, 3).map((w) => (
+                      <li key={w.message}>{w.message}</li>
+                    ))}
+                    {warnings.length > 3 ? <li>외 {warnings.length - 3}개</li> : null}
+                  </ul>
+                </div>
+              ) : null}
 
               {rows?.length ? (
                 <>

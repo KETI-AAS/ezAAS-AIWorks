@@ -7,18 +7,9 @@ import { SeriesCsvRunner } from "@/components/works/inference-series"
 import { DemoNote, StatusTag } from "@/components/works/primitives"
 import type { Model, SeriesDemo } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
-import type { SeriesChannel, SeriesInputSpec } from "@/lib/works/io-schema"
+import { channelError, channelWarning, type SeriesInputSpec } from "@/lib/works/io-schema"
 
 type Values = Record<string, string>
-
-function fieldError(ch: SeriesChannel, raw: string | undefined) {
-  const v = (raw ?? "").trim()
-  if (!v) return ch.required ? "값을 입력해 주세요." : null
-  const n = Number(v)
-  if (!Number.isFinite(n)) return "숫자만 입력할 수 있어요."
-  if (ch.range && (n < ch.range.min || n > ch.range.max)) return `${ch.range.min}–${ch.range.max} ${ch.unit} 사이로 입력해 주세요.`
-  return null
-}
 
 function demoResult(spec: SeriesInputSpec, demo: SeriesDemo, values: Values) {
   const parts = spec.channels.map((ch) => {
@@ -50,7 +41,7 @@ export function SeriesInference({ model, spec, demo }: { model: Model; spec: Ser
   const [ranWith, setRanWith] = useState<Values | null>(null)
 
   const errors = useMemo(
-    () => Object.fromEntries(spec.channels.map((ch) => [ch.name, fieldError(ch, values[ch.name])])) as Record<string, string | null>,
+    () => Object.fromEntries(spec.channels.map((ch) => [ch.name, channelError(ch, values[ch.name])])) as Record<string, string | null>,
     [spec.channels, values],
   )
   const valid = spec.channels.every((ch) => !errors[ch.name])
@@ -114,6 +105,7 @@ export function SeriesInference({ model, spec, demo }: { model: Model; spec: Ser
           <div className="flex flex-col gap-4">
             {spec.channels.map((ch) => {
               const show = (submitted || touched[ch.name]) && errors[ch.name]
+              const warning = channelWarning(ch, values[ch.name])
               const id = `f-${ch.name}`
               return (
                 <div key={ch.name} className="flex flex-col gap-1.5">
@@ -146,8 +138,8 @@ export function SeriesInference({ model, spec, demo }: { model: Model; spec: Ser
                     />
                     <span className="shrink-0 border-l border-border px-4 text-[15px] font-medium text-muted-foreground">{ch.unit}</span>
                   </div>
-                  <p id={`${id}-hint`} className={cn("text-sm", show ? "text-destructive" : "text-muted-foreground")}>
-                    {show ? errors[ch.name] : ch.range ? `허용 범위 ${ch.range.min}–${ch.range.max} ${ch.unit}` : "학습 범위 아직 없음"}
+                  <p id={`${id}-hint`} className={cn("text-sm", show ? "text-destructive" : warning ? "text-warning-foreground" : "text-muted-foreground")}>
+                    {show ? errors[ch.name] : (warning ?? (ch.range ? `허용 범위 ${ch.range.min}–${ch.range.max} ${ch.unit}` : "학습 범위 아직 없음"))}
                   </p>
                 </div>
               )
