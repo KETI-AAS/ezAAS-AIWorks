@@ -8,10 +8,9 @@
  */
 import type { DataSource, Loaded } from "./contract"
 import { realCatalog, realModel } from "./real/catalog"
+import { realAasEdit, realDataset, realPair } from "./real/detail"
 
 const unavailable = async <T>(): Promise<Loaded<T>> => ({ state: "unavailable" })
-/** 아직 붙이지 않은 읽는 물음. 어떤 Loaded<T> 에도 맞는다(ok 쪽 data 가 never). */
-const notYet = async (): Promise<Loaded<never>> => ({ state: "unavailable" })
 
 /** 뒷단을 읽는 물음 앞에 `await connection()` 을 둔다. */
 const reading =
@@ -26,9 +25,9 @@ export const real: DataSource = {
   staticIds: async () => [],
   catalog: reading(realCatalog),
   model: reading(realModel),
-  dataset: reading(notYet),
-  pair: reading(notYet),
-  aasEdit: reading(notYet),
+  dataset: reading(realDataset),
+  pair: reading(realPair),
+  aasEdit: reading(realAasEdit),
   inference: unavailable,
   myPage: unavailable,
   admin: unavailable,
