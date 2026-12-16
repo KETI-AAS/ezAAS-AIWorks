@@ -2,11 +2,13 @@ import { ArrowRight, ArrowRightLeft, Boxes, Database, Factory, Gauge, Target } f
 import Image from "next/image"
 import Link from "next/link"
 
+import { DatasetNameSub } from "@/components/works/dataset-name"
 import { InferAction } from "@/components/works/infer-action"
 import { SetCurrentModel } from "@/components/works/set-current-model"
 import { MetricHelp } from "@/components/works/metric-help"
 import { StatusTag } from "@/components/works/primitives"
 import type { PairPageData } from "@/lib/data-source/contract"
+import { imageSrc, labelCount, samplesText } from "@/lib/works/catalog-rules"
 import { frameworkWord } from "@/lib/works/framework-word"
 import { inferenceView } from "@/lib/works/inference-entry"
 import { useCaseOf } from "@/lib/works/plain"
@@ -38,6 +40,9 @@ function Metric({ label, value, accent = false, helpAlign = "start" }: { label: 
 export function PairDetailView({ pair, performance, inference }: PairPageData) {
   const { model, dataset } = pair
   const notReadyReason = inferenceView(inference)?.reason
+  const datasetImage = imageSrc(dataset.image)
+  const modelImage = imageSrc(model.image)
+  const labels = labelCount(dataset)
   const useCase = useCaseOf(model.task)
   const input = model.inputs[0]
   const output = model.outputs[0]
@@ -71,16 +76,17 @@ export function PairDetailView({ pair, performance, inference }: PairPageData) {
         <h2 id="pair-assets-title" className="mb-4 flex items-center gap-2 text-lg font-semibold"><span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><ArrowRightLeft aria-hidden className="size-4" /></span> 연결된 자산</h2>
         <div className="grid items-stretch gap-3 lg:grid-cols-[1fr_auto_1fr]">
           <Link href={`/datasets/${dataset.id}`} className="flex min-w-0 items-center gap-4 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/35">
-            <Image src={dataset.image || "/placeholder.svg"} alt="" width={88} height={88} className="size-20 shrink-0 rounded-lg object-cover" />
+            {datasetImage ? <Image src={datasetImage} alt="" width={88} height={88} className="size-20 shrink-0 rounded-lg object-cover" /> : null}
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 text-sm font-medium text-primary"><Database aria-hidden className="size-4" /> AI Dataset</span>
               <span className="mt-1 block font-semibold leading-snug">{dataset.name}</span>
-              <span className="mt-1 block text-sm text-muted-foreground">{dataset.totalSamples}건 · {dataset.classCount}종 라벨</span>
+              <DatasetNameSub dataset={dataset} />
+              <span className="mt-1 block text-sm text-muted-foreground">{samplesText(dataset.totalSamples)}{labels !== null ? ` · ${dataset.classCount || labels}종 라벨` : ""}</span>
             </span>
           </Link>
           <span className="flex items-center justify-center gap-1 px-3 text-sm font-medium text-muted-foreground">학습 <ArrowRight aria-hidden className="size-4 max-lg:rotate-90" /></span>
           <Link href={`/models/${model.id}`} className="flex min-w-0 items-center gap-4 rounded-xl border border-primary/25 bg-card p-3 transition-colors hover:border-primary/50">
-            <Image src={model.image || "/placeholder.svg"} alt="" width={88} height={88} className="size-20 shrink-0 rounded-lg object-cover" />
+            {modelImage ? <Image src={modelImage} alt="" width={88} height={88} className="size-20 shrink-0 rounded-lg object-cover" /> : null}
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 text-sm font-medium text-primary"><Boxes aria-hidden className="size-4" /> AI Model</span>
               <span className="mt-1 block font-semibold leading-snug">{model.name}</span>
@@ -143,8 +149,8 @@ export function PairDetailView({ pair, performance, inference }: PairPageData) {
             <h3 className="flex items-center gap-2 text-base font-semibold"><span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Database aria-hidden className="size-4" /></span> 데이터셋 요약</h3>
             <dl className="mt-3">
               <Fact label="데이터 종류" value={dataset.dataType} />
-              <Fact label="전체 샘플" value={`${dataset.totalSamples}건`} />
-              <Fact label="라벨 수" value={`${dataset.classCount}종`} />
+              <Fact label="전체 샘플" value={samplesText(dataset.totalSamples)} />
+              {labels !== null ? <Fact label="라벨 수" value={`${dataset.classCount || labels}종`} /> : null}
               <Fact label="라벨 유형" value={dataset.labelType} />
               <Fact label="파일 형식" value={dataset.storage.fileType} />
               <Fact label="생성일" value={dataset.createdAt} />

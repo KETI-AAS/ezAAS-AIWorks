@@ -2,18 +2,25 @@ import { ArrowRight, ChevronDown, Code2, Cpu, Database, Gauge, ScanSearch, Targe
 import Image from "next/image"
 import Link from "next/link"
 
+import { DatasetNameSub } from "@/components/works/dataset-name"
 import { InferAction, InferBadge } from "@/components/works/infer-action"
 import { SetCurrentModel } from "@/components/works/set-current-model"
 import { MetricHelp } from "@/components/works/metric-help"
 import { TrainingUsageCount } from "@/components/works/training-usage-count"
 import { KeyValues, NextAction, PrimaryLink, TechDetails } from "@/components/works/primitives"
 import type { ModelPageData } from "@/lib/data-source/contract"
+import { imageSrc, labelCount, samplesText } from "@/lib/works/catalog-rules"
 import { frameworkWord } from "@/lib/works/framework-word"
 import { inferenceView } from "@/lib/works/inference-entry"
+import { cn } from "@/lib/utils"
 import { useCaseOf } from "@/lib/works/plain"
 
-export function ModelDetailView({ model, dataset, inference, related: allRelated, performance }: ModelPageData) {
+export function ModelDetailView({ model, dataset, inference, fields, related: allRelated, performance }: ModelPageData) {
   const uc = useCaseOf(model.task)
+  const resultImage = imageSrc(model.resultImage)
+  const datasetImage = imageSrc(dataset?.image)
+  const labels = dataset ? labelCount(dataset) : null
+  const photo = model.dataType === "이미지"
   const notReadyReason = inferenceView(inference)?.reason
   const related = allRelated.slice(0, 3)
   const classes = dataset?.distribution.filter((c) => c.value > 0) ?? []
@@ -24,7 +31,7 @@ export function ModelDetailView({ model, dataset, inference, related: allRelated
       <SetCurrentModel modelId={model.id} />
 
       <section className="border-b border-border bg-card">
-        <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-9 md:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:py-10">
+        <div className={cn("mx-auto grid max-w-[1400px] gap-8 px-4 py-9 md:px-8 lg:py-10", resultImage && "lg:grid-cols-[1.1fr_0.9fr]")}>
           <div className="flex flex-col gap-6">
             <nav aria-label="위치" className="text-sm text-muted-foreground">
               <Link href="/models" className="hover:underline">
@@ -43,12 +50,12 @@ export function ModelDetailView({ model, dataset, inference, related: allRelated
             <p className="max-w-2xl text-[17px] leading-relaxed text-muted-foreground text-pretty">{model.description}</p>
             <div className="flex flex-wrap items-center gap-3">
               <InferBadge entry={inference} size="md" />
-              <span className="text-sm text-muted-foreground">{model.industry} 현장용</span>
+              {fields.industry ? <span className="text-sm text-muted-foreground">{model.industry} 현장용</span> : null}
               <TrainingUsageCount modelId={model.id} prominent />
             </div>
             <div className="flex flex-wrap gap-3">
               <InferAction href={`/models/${model.id}/deploy`} entry={inference} className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
-                내 사진으로 추론 해보기 <ArrowRight aria-hidden className="size-4" />
+                {photo ? "내 사진으로 추론 해보기" : "추론 해보기"} <ArrowRight aria-hidden className="size-4" />
               </InferAction>
               <PrimaryLink href={`/training?model=${model.id}`} variant="outline">
                 우리 데이터로 추가 학습
@@ -56,10 +63,11 @@ export function ModelDetailView({ model, dataset, inference, related: allRelated
             </div>
             {notReadyReason ? <p className="text-sm text-muted-foreground">{notReadyReason}</p> : null}
           </div>
+          {resultImage ? (
           <figure className="flex flex-col gap-3">
             <div className="relative overflow-hidden rounded-2xl border border-border bg-muted">
               <Image
-                src={model.resultImage || "/placeholder.svg"}
+                src={resultImage}
                 alt={`${model.name}의 결과 예시: ${model.outputDescription}`}
                 width={1200}
                 height={800}
@@ -72,6 +80,7 @@ export function ModelDetailView({ model, dataset, inference, related: allRelated
             </div>
             <figcaption className="text-[15px] text-muted-foreground">{model.outputDescription}</figcaption>
           </figure>
+          ) : null}
         </div>
       </section>
 
@@ -135,11 +144,14 @@ export function ModelDetailView({ model, dataset, inference, related: allRelated
                 <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><Database aria-hidden className="size-5" /></span>
                 <h2 className="text-2xl font-bold tracking-tight">어떤 데이터로 배웠나요?</h2>
               </div>
-              <p className="text-xl font-bold text-foreground">{dataset.name}</p>
+              <div>
+                <p className="text-xl font-bold text-foreground">{dataset.name}</p>
+                <DatasetNameSub dataset={dataset} />
+              </div>
               <div className="flex flex-wrap gap-2 text-sm font-medium">
-                <span className="rounded-full bg-card px-3 py-1 text-primary">{dataset.totalSamples}건</span>
+                <span className="rounded-full bg-card px-3 py-1 text-primary">{samplesText(dataset.totalSamples)}</span>
                 <span className="rounded-full bg-card px-3 py-1 text-primary">{dataset.dataType} 데이터</span>
-                <span className="rounded-full bg-card px-3 py-1 text-primary">라벨 {classes.length}가지</span>
+                {labels !== null ? <span className="rounded-full bg-card px-3 py-1 text-primary">라벨 {labels}가지</span> : null}
               </div>
               <p className="text-[15px] leading-relaxed text-muted-foreground text-pretty">
                 우리 현장 데이터가 이 학습 데이터와 비슷할수록 결과가 잘 맞을 가능성이 높습니다.
@@ -155,7 +167,7 @@ export function ModelDetailView({ model, dataset, inference, related: allRelated
               href={`/pairs/${model.id}--${dataset.id}`}
               className="flex items-center gap-5 rounded-2xl border border-primary/15 bg-card p-5 hover:shadow-md"
             >
-              <Image src={dataset.image || "/placeholder.svg"} alt="" width={140} height={105} className="aspect-[4/3] w-32 rounded-lg object-cover" />
+              {datasetImage ? <Image src={datasetImage} alt="" width={140} height={105} className="aspect-[4/3] w-32 rounded-lg object-cover" /> : null}
               <div className="flex flex-col gap-2">
                 <span className="text-lg font-semibold">{dataset.name}</span>
                 <span className="text-[15px] text-muted-foreground">이 모델과 연결된 학습 데이터셋</span>
@@ -268,6 +280,7 @@ export function ModelDetailView({ model, dataset, inference, related: allRelated
                     <span className="font-mono font-medium">{v.version}</span>
                     <span className="text-muted-foreground">{v.date}</span>
                     <span>{v.changes}</span>
+                    {v.framework ? <span className="text-muted-foreground">프레임워크: {frameworkWord(v.framework)}</span> : null}
                   </li>
                 ))}
               </ul>
@@ -285,7 +298,7 @@ export function ModelDetailView({ model, dataset, inference, related: allRelated
               {related.map((r) => (
                 <li key={r.id}>
                   <Link href={`/models/${r.id}`} className="flex items-center gap-4 rounded-xl bg-card p-4 ring-1 ring-border hover:shadow-md">
-                    <Image src={r.image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 rounded-lg object-cover" />
+                    {imageSrc(r.image) ? <Image src={r.image} alt="" width={64} height={64} className="size-14 rounded-lg object-cover" /> : null}
                     <span className="flex flex-col">
                       <span className="font-semibold">{r.name}</span>
                       <span className="text-sm text-muted-foreground">{useCaseOf(r.task).problem}</span>
@@ -306,8 +319,8 @@ export function ModelDetailView({ model, dataset, inference, related: allRelated
           />
         ) : (
           <NextAction
-            title="사진 한 장으로 이 AI를 직접 해보세요"
-            description="예시 사진이나 내 사진을 넣으면 AI가 어떤 결과를 주는지 바로 볼 수 있어요."
+            title={photo ? "사진 한 장으로 이 AI를 직접 해보세요" : "이 AI를 직접 해보세요"}
+            description={photo ? "예시 사진이나 내 사진을 넣으면 AI가 어떤 결과를 주는지 바로 볼 수 있어요." : "데이터를 넣으면 AI가 어떤 결과를 주는지 볼 수 있어요."}
             primary={{ href: `/models/${model.id}/deploy`, label: "추론 해보기" }}
             secondary={{ href: `/training?model=${model.id}`, label: "우리 데이터로 추가 학습" }}
           />

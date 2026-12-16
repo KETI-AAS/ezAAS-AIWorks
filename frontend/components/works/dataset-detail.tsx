@@ -2,8 +2,11 @@ import { ArrowRight } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 
+import { DatasetNameSub } from "@/components/works/dataset-name"
 import { KeyValues, NextAction, StatusTag, TechDetails, type Tone } from "@/components/works/primitives"
 import type { Dataset, DatasetPageData } from "@/lib/data-source/contract"
+import { cn } from "@/lib/utils"
+import { imageSrc, labelCount, samplesText, splitView } from "@/lib/works/catalog-rules"
 import { inferenceView } from "@/lib/works/inference-entry"
 import { TASK_KO, useCaseOf } from "@/lib/works/plain"
 
@@ -35,14 +38,16 @@ export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetP
   // 「다음 할 일」 은 추론할 수 있는 모델이 있으면 그것부터.
   const firstModel = linkedModels.find((m) => inferenceView(inference[m.id])?.ready !== false) ?? linkedModels[0]
   const notReadyReason = firstModel ? inferenceView(inference[firstModel.id])?.reason : null
-  const sizes = dataset.splitSizes
+  const { ratio, sizes } = splitView(dataset)
+  const labels = labelCount(dataset)
+  const image = imageSrc(dataset.image)
   const unit = dataset.dataType === "이미지" ? "장" : "건"
   const countText = (index: number) => (sizes ? `${sizes[index].toLocaleString("ko-KR")}${unit}` : undefined)
 
   return (
     <div className="flex flex-col">
       <section className="border-b border-border bg-card">
-        <div className="mx-auto grid max-w-[1400px] gap-10 px-4 py-10 md:px-8 lg:grid-cols-[1.1fr_1fr] lg:py-14">
+        <div className={cn("mx-auto grid max-w-[1400px] gap-10 px-4 py-10 md:px-8 lg:py-14", image && "lg:grid-cols-[1.1fr_1fr]")}>
           <div className="flex flex-col gap-5">
             <nav aria-label="위치" className="text-sm text-muted-foreground">
               <Link href="/datasets" className="hover:underline">
@@ -52,20 +57,25 @@ export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetP
             <p className="text-[15px] font-medium text-primary">
               {dataset.dataType} 데이터 · {TASK_KO[dataset.task]} AI 학습용
             </p>
-            <h1 className="text-4xl font-bold tracking-tight text-balance md:text-5xl">{dataset.name}</h1>
+            <div>
+              <h1 className="text-4xl font-bold tracking-tight text-balance md:text-5xl">{dataset.name}</h1>
+              <DatasetNameSub dataset={dataset} />
+            </div>
             <p className="text-xl leading-relaxed text-pretty">{dataset.description}</p>
             <div className="flex flex-wrap gap-3">
               <StatusTag tone={STATUS_TONE[dataset.validation.registryStatus]} size="lg">
                 {dataset.validation.registryStatus}
               </StatusTag>
               <span className="self-center text-[15px] text-muted-foreground">
-                {dataset.totalSamples}건 · 결함 종류 {classes.length}가지 · {dataset.traceability.dataCollector}
+                {samplesText(dataset.totalSamples)}{labels !== null ? ` · 결함 종류 ${labels}가지` : ""} · {dataset.traceability.dataCollector}
               </span>
             </div>
           </div>
-          <div className="relative overflow-hidden rounded-2xl border border-border bg-muted">
-            <Image src={dataset.image || "/placeholder.svg"} alt={`${dataset.name} 예시 이미지`} width={1000} height={700} className="aspect-[3/2] w-full object-cover" />
-          </div>
+          {image ? (
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-muted">
+              <Image src={image} alt={`${dataset.name} 예시 이미지`} width={1000} height={700} className="aspect-[3/2] w-full object-cover" />
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -74,9 +84,9 @@ export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetP
           <h2 className="mb-5 text-2xl font-bold tracking-tight">데이터셋 한눈에 보기</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { label: "전체 샘플", value: `${dataset.totalSamples}건` },
+              { label: "전체 샘플", value: samplesText(dataset.totalSamples) },
               { label: "적용 Task", value: dataset.task },
-              { label: "라벨 수", value: `${classes.length}가지` },
+              ...(labels !== null ? [{ label: "라벨 수", value: `${labels}가지` }] : []),
               { label: "파일 형식", value: dataset.storage.fileType },
             ].map((item) => (
               <div key={item.label} className="rounded-xl border border-border bg-card p-5">
@@ -92,28 +102,31 @@ export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetP
                 { label: "라벨 유형", value: dataset.labelType },
                 { label: "대상 라벨", value: classes.map((item) => item.label).join(", ") || "미기재" },
               ]} />
+            {ratio || sizes ? (
             <section className="rounded-xl border border-border bg-card p-5 md:p-6">
               <h3 className="mb-5 text-lg font-bold text-foreground">학습 데이터 분할</h3>
               <div className="flex flex-col items-center gap-6 sm:flex-row">
+                {ratio ? (
                 <div
                   role="img"
-                  aria-label={`학습 ${dataset.splitRatio[0]}%, 검증 ${dataset.splitRatio[1]}%, 평가 ${dataset.splitRatio[2]}%`}
+                  aria-label={`학습 ${ratio[0]}%, 검증 ${ratio[1]}%, 평가 ${ratio[2]}%`}
                   className="relative size-36 shrink-0 rounded-full"
-                  style={{ background: `conic-gradient(var(--chart-1) 0% ${dataset.splitRatio[0]}%, var(--chart-2) ${dataset.splitRatio[0]}% ${dataset.splitRatio[0] + dataset.splitRatio[1]}%, var(--chart-3) ${dataset.splitRatio[0] + dataset.splitRatio[1]}% 100%)` }}
+                  style={{ background: `conic-gradient(var(--chart-1) 0% ${ratio[0]}%, var(--chart-2) ${ratio[0]}% ${ratio[0] + ratio[1]}%, var(--chart-3) ${ratio[0] + ratio[1]}% 100%)` }}
                 >
                   <div className="absolute inset-7 flex flex-col items-center justify-center rounded-full bg-card text-center">
                     <span className="text-xs text-muted-foreground">전체</span>
                     <span className="text-sm font-bold text-foreground">{sizes ? `${dataset.totalSamples}${unit}` : dataset.totalSamples}</span>
                   </div>
                 </div>
+                ) : null}
                 <dl className="grid w-full gap-3">
                   {[
-                    { label: "학습", ratio: dataset.splitRatio[0], value: countText(0), color: "bg-chart-1" },
-                    { label: "검증", ratio: dataset.splitRatio[1], value: countText(1), color: "bg-chart-2" },
-                    { label: "평가", ratio: dataset.splitRatio[2], value: countText(2), color: "bg-chart-3" },
-                  ].map((part) => (
+                    { label: "학습", value: countText(0), color: "bg-chart-1" },
+                    { label: "검증", value: countText(1), color: "bg-chart-2" },
+                    { label: "평가", value: countText(2), color: "bg-chart-3" },
+                  ].map((part, index) => (
                     <div key={part.label} className="flex items-center justify-between gap-3 border-b border-border pb-2 last:border-0">
-                      <dt className="flex items-center gap-2 text-sm text-muted-foreground"><span className={`size-2.5 rounded-full ${part.color}`} />{part.label} {part.ratio}%</dt>
+                      <dt className="flex items-center gap-2 text-sm text-muted-foreground"><span className={`size-2.5 rounded-full ${part.color}`} />{part.label}{ratio ? ` ${ratio[index]}%` : ""}</dt>
                       <dd className="font-semibold tabular-nums text-foreground">{part.value || "미기재"}</dd>
                     </div>
                   ))}
@@ -125,9 +138,11 @@ export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetP
                 수집 방법 <strong className="font-semibold text-foreground">{dataset.traceability.dataCollector}</strong>
               </p>
             </section>
+            ) : null}
           </div>
         </section>
 
+        {classes.length || ratio ? (
         <section className="flex flex-col gap-5">
           <h2 className="text-2xl font-bold tracking-tight">무엇이 담겨 있나요?</h2>
           <ul className="flex flex-col gap-3">
@@ -143,10 +158,13 @@ export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetP
               </li>
             ))}
           </ul>
-          <p className="text-sm text-muted-foreground">
-            학습 {dataset.splitRatio[0]}% · 검증 {dataset.splitRatio[1]}% · 평가 {dataset.splitRatio[2]}%로 나눠 사용했어요.
-          </p>
+          {ratio ? (
+            <p className="text-sm text-muted-foreground">
+              학습 {ratio[0]}% · 검증 {ratio[1]}% · 평가 {ratio[2]}%로 나눠 사용했어요.
+            </p>
+          ) : null}
         </section>
+        ) : null}
 
         <section className="flex flex-col gap-5">
           <h2 className="text-2xl font-bold tracking-tight">이 데이터로 배운 AI</h2>
@@ -155,7 +173,7 @@ export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetP
               {linkedModels.map((m) => (
                 <li key={m.id}>
                   <Link href={`/models/${m.id}`} className="flex items-center gap-4 rounded-xl bg-card p-4 ring-1 ring-border hover:shadow-md">
-                    <Image src={m.image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 rounded-lg object-cover" />
+                    {imageSrc(m.image) ? <Image src={m.image} alt="" width={64} height={64} className="size-14 rounded-lg object-cover" /> : null}
                     <span className="flex flex-1 flex-col">
                       <span className="text-lg font-semibold">{m.name}</span>
                       <span className="text-sm text-muted-foreground">{useCaseOf(m.task).problem}</span>
@@ -170,6 +188,7 @@ export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetP
               아직 이 데이터로 학습한 AI가 없어요.
             </p>
           )}
+          {dataset.directoryStructure.length ? (
           <div className="flex flex-col gap-2 rounded-xl bg-secondary p-5">
             <h3 className="text-[15px] font-semibold text-primary">내 데이터를 비슷하게 준비하려면</h3>
             <p className="text-[15px] leading-relaxed">
@@ -177,6 +196,7 @@ export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetP
               {dataset.storage.annotationFormat} 형식으로 담아 .zip으로 묶어 주세요.
             </p>
           </div>
+          ) : null}
         </section>
 
         <TechDetails title="기술 정보" hint="저장 위치, 라이선스, 수집 정보, 전처리, 버전 기록" className="lg:col-span-2">
@@ -222,7 +242,7 @@ export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetP
           <NextAction
             className="lg:col-span-2"
             title={`${firstModel.name}를 직접 해보세요`}
-            description="이 데이터로 배운 AI에 사진 한 장을 넣고 결과를 확인할 수 있어요."
+            description={dataset.dataType === "이미지" ? "이 데이터로 배운 AI에 사진 한 장을 넣고 결과를 확인할 수 있어요." : "이 데이터로 배운 AI에 데이터를 넣고 결과를 확인할 수 있어요."}
             primary={{ href: `/models/${firstModel.id}/deploy`, label: "추론 해보기" }}
             secondary={{ href: `/training?model=${firstModel.id}`, label: "내 데이터로 추가 학습" }}
           />

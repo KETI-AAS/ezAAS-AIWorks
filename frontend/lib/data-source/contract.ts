@@ -973,12 +973,20 @@ export type Catalog = CatalogModels &
     /** 홈의 예시로 쓰는 모델. */
     featuredModelId: string
     inference: InferenceMap
+    fields: SourceFields
   }
+
+/** 이 출처가 진짜 값을 주는 칸인가. 고정값으로 채워 오는 칸은 값만 봐서는 가를 수 없다. */
+export type SourceFields = {
+  /** 산업 분야. 「기타」 는 견본에서는 값이고 실제 쪽에서는 고정값이다. */
+  industry: boolean
+}
 
 /** 화면 모델 id → 추론 가능 판정. 없는 id 는 아직 모름이다. */
 export type InferenceMap = Record<string, InferenceEntry>
 
 export type ModelPageData = CatalogModelPage & {
+  fields: SourceFields
   related: Model[]
   performance: MetricValue[] | null
 }

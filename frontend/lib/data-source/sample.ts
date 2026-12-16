@@ -29,7 +29,7 @@ import {
 } from "@/lib/training-data"
 import { HUB_INSTANCES, INITIAL_STATES } from "@/lib/works/hub-instances"
 
-import { sampleInference } from "./sample-catalog-rows"
+import { SAMPLE_FIELDS, sampleDatasetName, sampleInference } from "./sample-catalog-rows"
 
 import type {
   AasStatus,
@@ -66,7 +66,8 @@ function countOf(text: string | undefined): number | null {
 
 /** 계약에는 sizeInformation 이 없다. 나눈 개수 셋은 splitSizes 로 간다. */
 function toDataset(d: SampleDataset): Dataset {
-  const { sizeInformation: size, ...rest } = d
+  const { sizeInformation: size, ...fields } = d
+  const rest = { ...fields, ...sampleDatasetName(d) }
   const [train, val, test] = [size?.trainSize, size?.valSize, size?.testSize].map(countOf)
   if (train === null || val === null || test === null) return rest
   return { ...rest, splitSizes: [train, val, test] }
@@ -268,6 +269,7 @@ export const sample: DataSource = {
       datasetCount: datasets.length,
       featuredModelId: FEATURED_MODEL_ID,
       inference: Object.fromEntries(models.map((m) => [m.id, sampleInference(m.id)])),
+      fields: SAMPLE_FIELDS,
     }),
 
   model: async (id) => {
@@ -285,6 +287,7 @@ export const sample: DataSource = {
       versionIds: [],
       datasetVersionIds: [],
       trainLineage: null,
+      fields: SAMPLE_FIELDS,
       related: getRelatedModels(model).map(shownModel),
       performance: pair
         ? getPairPerformanceMetrics(pair)

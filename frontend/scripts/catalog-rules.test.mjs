@@ -48,3 +48,49 @@ test("거르기 「추론 가능」 은 판정이 ready 인 모델과 그 모델
   assert.deepEqual(buildRows("pairs", data).filter((r) => matchesSelection(r, only)).map((r) => r.id), ["a--d"])
   assert.deepEqual(FACETS.find((f) => f.key === "inference").modes, ["models", "pairs"])
 })
+
+test("데이터셋 이름 — 적은 제목이 앞, 저장된 이름은 곁. 제목이 없거나 빈 자리 글이면 곁 줄 없음", async () => {
+  const { datasetNameFields } = await load("lib/works/dataset-name.ts")
+  assert.deepEqual(datasetNameFields("urn:sample:ds:1", " 지어낸 제목 "), { name: "지어낸 제목", aasName: "urn:sample:ds:1" })
+  assert.deepEqual(datasetNameFields("같은 이름", "같은 이름"), { name: "같은 이름" })
+  assert.deepEqual(datasetNameFields("urn:sample:ds:1"), { name: "urn:sample:ds:1" })
+  assert.deepEqual(datasetNameFields("Null", "지어낸 제목"), { name: "지어낸 제목" })
+  assert.deepEqual(datasetNameFields("Null"), { name: "이름 없음(AAS 값 Null)" })
+  assert.deepEqual(datasetNameFields(null), { name: "이름 없음" })
+})
+
+test("이름이 같은 두 줄은 출처 줄로 갈린다. 출처 칸이 없으면 줄을 만들지 않는다", async () => {
+  const { datasetSubLines } = await load("lib/works/dataset-name.ts")
+  const run = (runId, modelName) => ({ runId, modelEntryId: `m${runId}`, modelName })
+  const trained = (runs) => ({ kind: "trained", runs, sourceDatasetId: null })
+  assert.deepEqual(datasetSubLines({ origin: { kind: "uploaded" } }), ["올린 데이터 (Uploaded)"])
+  assert.deepEqual(datasetSubLines({ aasName: "urn:x", origin: trained([run(3, "지어낸 모델")]) }), ["urn:x", "학습 데이터 (Trained) · 학습 3 · 지어낸 모델"])
+  assert.deepEqual(datasetSubLines({ origin: trained([run(3, null)]) }), ["학습 데이터 (Trained) · 학습 3 · 지운 모델"])
+  assert.deepEqual(datasetSubLines({ origin: trained([run(3, "a"), run(4, "b"), run(5, "c"), run(6, "d")]) }), ["학습 데이터 (Trained) · 학습 3 · 4 · 5 외 1 · 모델 4개"])
+  assert.deepEqual(datasetSubLines({}), [])
+})
+
+test("계약의 고정값은 값이 아니다 — 그림 \"\" · 분할 [0,0,0] · 라벨 0 · 건수 「—」 · 산업 「기타」(실제 출처)", async () => {
+  const r = await load("lib/works/catalog-rules.ts")
+  assert.equal(r.imageSrc(""), null)
+  assert.equal(r.imageSrc("/images/a.png"), "/images/a.png")
+  assert.deepEqual(r.splitView({ splitRatio: [0, 0, 0] }), { ratio: null, sizes: null })
+  assert.deepEqual(r.splitView({ splitRatio: [0, 0, 0], splitSizes: [7, 1, 2] }), { ratio: null, sizes: [7, 1, 2] })
+  assert.deepEqual(r.splitView({ splitRatio: [70, 10, 20] }), { ratio: [70, 10, 20], sizes: null })
+  assert.equal(r.labelCount({ distribution: [], classCount: 0 }), null)
+  assert.equal(r.labelCount({ distribution: [], classCount: 3 }), 3)
+  assert.equal(r.labelCount({ distribution: [{ value: 5 }, { value: 0 }], classCount: 9 }), 1)
+  assert.equal(r.samplesText("—"), "—")
+  assert.equal(r.samplesText("12,480"), "12,480건")
+  assert.deepEqual(r.facetsFor("models", { industry: false }).map((f) => f.key), ["task", "dataType", "inference"])
+  assert.deepEqual(r.facetsFor("datasets", { industry: true }).map((f) => f.key), ["task", "dataType", "industry"])
+})
+
+test("건수순 — 많은 것부터, 건수를 모르는 줄은 맨 뒤", async () => {
+  const { buildRows, sortRows } = await load("lib/works/catalog-rules.ts")
+  const dataset = (id, totalSamples) => ({ id, name: id, description: "", tags: [], task: "Regression", dataType: "정형 데이터", industry: "기타", totalSamples })
+  const datasets = [dataset("small", "2,140"), dataset("unknown", "—"), dataset("big", "12,480")]
+  const rows = buildRows("datasets", { models: [], datasets, pairs: [], inference: {} })
+  assert.deepEqual(sortRows(rows, "count").map((r) => r.id), ["big", "small", "unknown"])
+  assert.deepEqual(sortRows(rows, "default").map((r) => r.id), ["small", "unknown", "big"])
+})

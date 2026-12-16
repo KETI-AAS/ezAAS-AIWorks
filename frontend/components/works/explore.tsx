@@ -5,11 +5,12 @@ import Image from "next/image"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 
+import { DatasetNameSub } from "@/components/works/dataset-name"
 import { InferAction, InferBadge } from "@/components/works/infer-action"
 import { TrainingUsageCount } from "@/components/works/training-usage-count"
-import type { Catalog, Dataset, InferenceMap, Model, ShownPair, TaskType } from "@/lib/data-source/contract"
+import type { Catalog, Dataset, InferenceMap, Model, ShownPair, SourceFields, TaskType } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
-import { buildRows, FACETS, matchesSelection, type FacetKey, type Mode, type Row, type Selection } from "@/lib/works/catalog-rules"
+import { buildRows, facetsFor, imageSrc, matchesSelection, samplesText, sortRows, type FacetKey, type Mode, type Row, type Selection, type Sort } from "@/lib/works/catalog-rules"
 import { inferenceView } from "@/lib/works/inference-entry"
 import { frameworkWord } from "@/lib/works/framework-word"
 import { TASK_KO, useCaseOf } from "@/lib/works/plain"
@@ -28,21 +29,20 @@ const FIXED_OPTIONS: Partial<Record<FacetKey, readonly string[]>> = {
   dataType: Object.keys(DETAIL_TYPES_BY_CATEGORY),
 }
 
-export function Explore({ mode, initialTask, models, datasets, pairs, inference }: Catalog & { mode: Mode; initialTask?: TaskType | null }) {
+export function Explore({ mode, initialTask, models, datasets, pairs, inference, fields }: Catalog & { mode: Mode; initialTask?: TaskType | null }) {
   const [selection, setSelection] = useState<Selection>(initialTask ? { task: [initialTask] } : {})
   const [query, setQuery] = useState("")
-  const [sort, setSort] = useState<"name" | "default">("default")
+  const [sort, setSort] = useState<Sort>("default")
   const [visible, setVisible] = useState(PAGE_SIZE)
   const [collapsed, setCollapsed] = useState<Partial<Record<FacetKey, boolean>>>({})
 
   const all = useMemo(() => buildRows(mode, { models, datasets, pairs, inference }), [mode, models, datasets, pairs, inference])
-  const facets = FACETS.filter((f) => f.modes.includes(mode))
+  const facets = facetsFor(mode, fields)
   const q = query.trim().toLowerCase()
   const textMatch = (r: Row) => !q || r.search.includes(q)
 
   const rows = useMemo(() => {
-    const out = all.filter((r) => textMatch(r) && matchesSelection(r, selection))
-    return sort === "name" ? [...out].sort((a, b) => a.sortName.localeCompare(b.sortName, "ko")) : out
+    return sortRows(all.filter((r) => textMatch(r) && matchesSelection(r, selection)), sort)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- textMatch derives from q
   }, [all, selection, q, sort])
 
@@ -174,6 +174,7 @@ export function Explore({ mode, initialTask, models, datasets, pairs, inference 
               >
                 <option value="default">추천순</option>
                 <option value="name">이름순</option>
+                {mode === "datasets" ? <option value="count">건수순</option> : null}
               </select>
             </label>
           </div>
@@ -218,9 +219,9 @@ export function Explore({ mode, initialTask, models, datasets, pairs, inference 
             {shown.map((r) => (
               <li key={r.id}>
                 {mode === "models" ? (
-                  <ModelRow m={models.find((m) => m.id === r.id)!} inference={inference} />
+                  <ModelRow m={models.find((m) => m.id === r.id)!} inference={inference} fields={fields} />
                 ) : mode === "datasets" ? (
-                  <DatasetRow d={datasets.find((d) => d.id === r.id)!} users={models.filter((m) => m.datasetId === r.id)} />
+                  <DatasetRow d={datasets.find((d) => d.id === r.id)!} users={models.filter((m) => m.datasetId === r.id)} fields={fields} />
                 ) : (
                   <PairRow p={pairs.find((p) => p.id === r.id)!} inference={inference} />
                 )}
@@ -245,15 +246,18 @@ export function Explore({ mode, initialTask, models, datasets, pairs, inference 
   )
 }
 
-function ModelRow({ m, inference }: { m: Model; inference: InferenceMap }) {
+function ModelRow({ m, inference, fields }: { m: Model; inference: InferenceMap; fields: SourceFields }) {
   const uc = useCaseOf(m.task)
+  const image = imageSrc(m.image)
   const reason = inferenceView(inference[m.id])?.reason
   return (
     <article className="rounded-xl border border-border bg-card">
-      <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-4 p-3 md:grid-cols-[72px_minmax(0,1fr)_auto]">
-        <Link href={`/models/${m.id}`} className="relative size-16 overflow-hidden rounded-lg bg-muted md:size-[72px]" tabIndex={-1}>
-          <Image src={m.image || "/placeholder.svg"} alt="" fill sizes="72px" className="object-cover" />
-        </Link>
+      <div className={cn("grid items-center gap-4 p-3", image ? "grid-cols-[64px_minmax(0,1fr)] md:grid-cols-[72px_minmax(0,1fr)_auto]" : "md:grid-cols-[minmax(0,1fr)_auto]")}>
+        {image ? (
+          <Link href={`/models/${m.id}`} className="relative size-16 overflow-hidden rounded-lg bg-muted md:size-[72px]" tabIndex={-1}>
+            <Image src={image} alt="" fill sizes="72px" className="object-cover" />
+          </Link>
+        ) : null}
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h2 className="text-lg font-semibold tracking-tight">
@@ -271,7 +275,7 @@ function ModelRow({ m, inference }: { m: Model; inference: InferenceMap }) {
             <span className="font-medium">{uc.outputKind}</span>
           </p>
         </div>
-        <div className="col-span-2 flex flex-col items-stretch gap-3 md:col-span-1 md:items-end">
+        <div className={cn("flex flex-col items-stretch gap-3 md:col-span-1 md:items-end", image && "col-span-2")}>
           <TrainingUsageCount modelId={m.id} />
           <div className="flex flex-wrap gap-2">
             <InferBadge entry={inference[m.id]} />
@@ -293,7 +297,7 @@ function ModelRow({ m, inference }: { m: Model; inference: InferenceMap }) {
           {[
             ["입력 형식", m.input],
             ["출력", m.output],
-            ["데이터 · 산업", `${m.dataType} · ${m.industry}`],
+            fields.industry ? ["데이터 · 산업", `${m.dataType} · ${m.industry}`] : ["데이터", m.dataType],
             ["프레임워크", frameworkWord(m.framework)],
           ].map(([k, v]) => (
             <div key={k} className="flex gap-2">
@@ -307,20 +311,24 @@ function ModelRow({ m, inference }: { m: Model; inference: InferenceMap }) {
   )
 }
 
-function DatasetRow({ d, users }: { d: Dataset; users: Model[] }) {
+function DatasetRow({ d, users, fields }: { d: Dataset; users: Model[]; fields: SourceFields }) {
+  const image = imageSrc(d.image)
   return (
-    <article className="grid gap-5 rounded-2xl border border-border bg-card p-4 md:grid-cols-[160px_minmax(0,1fr)] md:items-center">
-      <Link href={`/datasets/${d.id}`} className="relative aspect-[4/3] overflow-hidden rounded-xl bg-muted" tabIndex={-1}>
-        <Image src={d.image || "/placeholder.svg"} alt="" fill sizes="160px" className="object-cover" />
-      </Link>
+    <article className={cn("grid gap-5 rounded-2xl border border-border bg-card p-4 md:items-center", image && "md:grid-cols-[160px_minmax(0,1fr)]")}>
+      {image ? (
+        <Link href={`/datasets/${d.id}`} className="relative aspect-[4/3] overflow-hidden rounded-xl bg-muted" tabIndex={-1}>
+          <Image src={image} alt="" fill sizes="160px" className="object-cover" />
+        </Link>
+      ) : null}
       <div className="flex min-w-0 flex-col gap-2">
         <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-primary">{TASK_KO[d.task]}용</span> · {d.dataType} · {d.totalSamples}건 · {d.industry}
+          <span className="font-medium text-primary">{TASK_KO[d.task]}용</span> · {d.dataType} · {samplesText(d.totalSamples)}{fields.industry ? ` · ${d.industry}` : ""}
         </p>
         <h2 className="text-xl font-semibold tracking-tight">
           <Link href={`/datasets/${d.id}`} className="hover:underline">
             {d.name}
           </Link>
+          <DatasetNameSub dataset={d} />
         </h2>
         <p className="line-clamp-2 text-[15px] leading-relaxed text-muted-foreground">{d.description}</p>
         <p className="flex flex-wrap items-center gap-2 text-sm">
@@ -344,7 +352,7 @@ function PairRow({ p, inference }: { p: ShownPair; inference: InferenceMap }) {
       href={`/pairs/${p.id}`}
       className="group grid items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-shadow hover:shadow-md md:grid-cols-[1fr_auto_1fr_auto]"
     >
-      <PairAsset image={p.dataset.image} label="이 데이터로 배워서" name={p.dataset.name} />
+      <PairAsset image={p.dataset.image} label="이 데이터로 배워서" name={p.dataset.name} dataset={p.dataset} />
       <ArrowRight aria-hidden className="size-5 text-muted-foreground max-md:rotate-90" />
       <PairAsset image={p.model.image} label="이 일을 해요" name={p.model.name} />
       <span className="flex flex-col items-start gap-2 md:items-end">
@@ -357,13 +365,15 @@ function PairRow({ p, inference }: { p: ShownPair; inference: InferenceMap }) {
   )
 }
 
-function PairAsset({ image, label, name }: { image?: string; label: string; name: string }) {
+function PairAsset({ image, label, name, dataset }: { image?: string; label: string; name: string; dataset?: Dataset }) {
+  const src = imageSrc(image)
   return (
     <div className="flex min-w-0 items-center gap-4">
-      <Image src={image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 shrink-0 rounded-lg object-cover" />
+      {src ? <Image src={src} alt="" width={64} height={64} className="size-14 shrink-0 rounded-lg object-cover" /> : null}
       <div className="flex min-w-0 flex-col">
         <span className="text-sm font-medium text-primary">{label}</span>
         <span className="font-bold text-foreground">{name}</span>
+        {dataset ? <DatasetNameSub dataset={dataset} /> : null}
       </div>
     </div>
   )
