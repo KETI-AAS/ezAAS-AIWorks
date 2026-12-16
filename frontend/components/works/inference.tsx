@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 
 import { ImageInference } from "@/components/works/inference-image"
 import { SeriesInference } from "@/components/works/inference-series-direct"
+import { TableWorkbench } from "@/components/works/inference-table/workbench"
 import { KeyValues, NextAction, TechDetails } from "@/components/works/primitives"
 import { SetCurrentModel } from "@/components/works/set-current-model"
 import type { InferencePageData } from "@/lib/data-source/contract"
@@ -25,12 +26,13 @@ function Notice({ title, body }: { title: string; body: string | null }) {
   )
 }
 
-export function Inference({ model, dataset, models, entry, detailHref, demo }: InferencePageData) {
+export function Inference({ model, dataset, models, entry, detailHref, demo, table }: InferencePageData) {
   const router = useRouter()
   const uc = useCaseOf(model.task)
-  const lane = laneOf(model.dataType, null)
+  const lane = laneOf(model.dataType, table?.spec.modality)
   const spec = dataset ? inputSpecOf(model, dataset, lane, demo?.kind === "timeseries" ? demo.values.ranges : null) : null
   const view = inferenceView(entry)
+  const tableLane = lane === "table" && table && !(view && !view.ready) ? table : null
 
   const body = () => {
     if (view && !view.ready) return <Notice title="이 AI는 아직 추론할 수 없어요" body={view.reason} />
@@ -51,7 +53,9 @@ export function Inference({ model, dataset, models, entry, detailHref, demo }: I
           <p className="text-lg text-muted-foreground">
             {spec?.kind === "timeseries"
               ? `센서 기록 ${spec.windowLength}줄을 넣으면 ${uc.outputKind}를 돌려줘요.`
-              : `${uc.inputKind}를 넣으면 ${uc.outputKind}를 돌려줘요.`}
+              : lane === "table"
+                ? "표로 값을 넣으면 줄마다 맞히는 값을 돌려줘요."
+                : `${uc.inputKind}를 넣으면 ${uc.outputKind}를 돌려줘요.`}
           </p>
         </div>
         <label className="flex flex-col gap-1.5">
@@ -70,21 +74,26 @@ export function Inference({ model, dataset, models, entry, detailHref, demo }: I
         </label>
       </header>
 
-      {body()}
-
-      <NextAction
-        title="우리 라인 데이터로 더 정확하게 만들어 볼까요?"
-        description={`${model.name}를 기반으로 내 데이터를 올려 추가 학습할 수 있어요.`}
-        primary={{ href: `/training?model=${model.id}`, label: "내 데이터로 추가 학습" }}
-        secondary={detailHref ? { href: detailHref, label: "AI 소개로 돌아가기" } : undefined}
-      />
+      {tableLane ? (
+        <TableWorkbench key={model.id} model={model} table={tableLane} detailHref={detailHref} />
+      ) : (
+        <>
+          {body()}
+          <NextAction
+            title="우리 라인 데이터로 더 정확하게 만들어 볼까요?"
+            description={`${model.name}를 기반으로 내 데이터를 올려 추가 학습할 수 있어요.`}
+            primary={{ href: detailHref ? `/training?model=${model.id}` : "/training", label: "내 데이터로 추가 학습" }}
+            secondary={detailHref ? { href: detailHref, label: "AI 소개로 돌아가기" } : undefined}
+          />
+        </>
+      )}
 
       <TechDetails title="실행 설정 (기술 정보)" hint="입력·출력 텐서, 실행 환경, 결과 형식">
         <KeyValues
           items={[
             { label: "입력 텐서", value: model.inputs.map((i) => `${i.name} ${i.shape}`).join(", ") },
             { label: "출력 텐서", value: model.outputs.map((o) => `${o.name} ${o.shape}`).join(", ") },
-            { label: "실행 환경", value: model.supportedEnv.join(", ") },
+            { label: "실행 환경", value: model.supportedEnv.join(", ") || "아직 없음" },
             { label: "결과 형식", value: model.outputFormat },
           ]}
         />

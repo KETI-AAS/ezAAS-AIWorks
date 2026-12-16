@@ -29,7 +29,7 @@ import {
 } from "@/lib/training-data"
 import { HUB_INSTANCES, INITIAL_STATES } from "@/lib/works/hub-instances"
 
-import { sampleImageResult, sampleSeriesDemo } from "./sample-inference"
+import { sampleImageResult, sampleSeriesDemo, sampleTableIds, sampleTableModels, sampleTablePage } from "./sample-inference"
 import { SAMPLE_FIELDS, sampleAdmin, sampleDatasetName, sampleFiles, sampleInference, sampleReview } from "./sample-catalog-rows"
 
 import type {
@@ -254,7 +254,8 @@ function trainingScores(): Record<string, TrainingScore> {
 
 export const sample: DataSource = {
   staticIds: async (kind) => {
-    if (kind === "model" || kind === "inference") return models.map((m) => m.id)
+    if (kind === "model") return models.map((m) => m.id)
+    if (kind === "inference") return [...models.map((m) => m.id), ...sampleTableIds]
     if (kind === "dataset") return datasets.map((d) => d.id)
     return assetPairs.map((p) => p.id)
   },
@@ -327,13 +328,17 @@ export const sample: DataSource = {
   },
 
   inference: async (id) => {
+    const choices = [...shownModels, ...sampleTableModels(shownModels[0])]
+    const tablePage = sampleTablePage(id, choices)
+    if (tablePage) return ok(tablePage)
     const model = getModel(id)
     const dataset = model ? getDataset(model.datasetId) : undefined
     if (!model || !dataset) return ok(null)
     return ok({
       model: shownModel(model),
       dataset: shownDataset(dataset),
-      models: shownModels,
+      models: choices,
+      table: null,
       entry: sampleInference(model.id),
       detailHref: `/models/${model.id}`,
       demo:

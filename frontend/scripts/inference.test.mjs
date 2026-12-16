@@ -223,3 +223,124 @@ test("입력 카드 — 탭 셋 · 기준 입력 · 범위와 「아직 없음�
   assert.match(csv, /CSV 고르기 CSV 양식 받기 견본 CSV로 채우기/)
   assert.doesNotMatch(draw(fields, { ...direct, tab: "csv" }), /견본 CSV로 채우기/)
 })
+
+// ---- 표 모델 실행 (견본 둘로 돈다)
+
+const runSample = async (id, state) => {
+  const { runTable, idleView } = await load("lib/works/table-infer/run.ts")
+  const { replayPort } = await load("lib/works/table-infer/replay.ts")
+  const f = await load("lib/works/table-infer/fields.ts")
+  const { table } = await sampleData(id)
+  const prepared = f.prepareInput(table.spec.features, table.spec.limits, state(table, f))
+  assert.equal(prepared.ok, true)
+  const port = replayPort(table.replay, table.spec.ai_model_version_id)
+  const seen = []
+  await runTable(port, prepared.input, idleView, (v) => seen.push(v), () => false)
+  return { seen, last: seen.at(-1), port, table, input: prepared.input }
+}
+const baselineState = (table, f) => ({ tab: "direct", rows: f.initialRows(table.spec.features, table.extra.baseline.rows), jsonText: "[]", csv: null })
+
+test("꺼진 모델은 켜고 나서 보낸다 — 저장해 둔 입력에만 답이 있고, 끄면 기록에 남는다", async () => {
+  const { sleepModel } = await load("lib/works/table-infer/run.ts")
+  const run = await runSample("table-sample-full", baselineState)
+  assert.deepEqual([...new Set(run.seen.map((v) => v.phase))], ["waking", "sending", "done"])
+  assert.deepEqual(run.last.steps.map((s) => s.state), ["off", "waking", "on"])
+  assert.deepEqual(run.last.result.predictions, run.table.extra.baseline.answers)
+  assert.equal(run.last.result.execution_ms, 38)
+  const slept = await sleepModel(run.port, run.last)
+  assert.equal(slept.serving, "off")
+
+  const other = await runSample("table-sample-full", (table, f) => ({ tab: "json", rows: [], jsonText: '[{"sample_temp": 55}]', csv: null }))
+  assert.equal(other.last.phase, "failed")
+  assert.equal(other.last.error, other.table.replay.noAnswer)
+  assert.equal(other.last.result, null)
+  assert.deepEqual(other.last.steps.map((s) => s.state), ["off", "waking", "on"])
+})
+
+test("견본 CSV 120줄은 큰 추론 길로 간다 — 들은 줄 수를 보이고 끝난 뒤 결과를 받는다", async () => {
+  const { loadCsv } = await load("lib/works/table-infer/csv.ts")
+  const run = await runSample("table-sample-full", (table) => {
+    const { name, text: csvText } = table.extra.sampleCsv
+    return { tab: "csv", rows: [], jsonText: "[]", csv: loadCsv(table.spec.features, "sample_wear", { name, size: csvText.length, file: null, text: csvText }) }
+  })
+  assert.equal(run.input.route, "job")
+  assert.equal(run.input.answers.length, 120)
+  assert.deepEqual(run.seen.filter((v) => v.phase === "job").map((v) => `${v.job.status} ${v.job.processed}/${v.job.total}`), ["running 60/120", "succeeded 120/120"])
+  assert.equal(run.last.phase, "done")
+  assert.equal(run.last.result.prediction_count, 120)
+})
+
+test("기다림 · 켜기 실패 · 멈춤 · 결과 조회 실패 — 그리고 표 갈래에는 타이머가 없다", async () => {
+  const { runTable, idleView } = await load("lib/works/table-infer/run.ts")
+  const ok = (data) => ({ kind: "ok", status: 200, data })
+  const fail = { kind: "error", status: 500, code: "x", message: "못 읽음", retryable: false, deMessage: null }
+  const at = (state, changed_at, more = {}) => ok({ ai_model_version_id: 1, prepare: null, serving: { state, desired_state: "on", changed_at, ...more } })
+  const port = (servings, more = {}) => ({
+    paused: [],
+    serving: async () => servings.shift(),
+    wake: async () => ok({ ai_model_version_id: 1, state: "waking" }),
+    send: async () => ok({ result_id: 7, predictions: [3] }),
+    result: async () => fail,
+    async pause(s) {
+      this.paused.push(s)
+    },
+    ...more,
+  })
+  const input = { rows: [{}], outOfRange: [], file: null, answers: null, bytes: 2, route: "online" }
+  const go = async (p, stopped = () => false) => {
+    const seen = []
+    await runTable(p, input, idleView, (v) => seen.push(v), stopped)
+    return seen
+  }
+
+  const bad = port([at("off", "2026-01-05T00:00:00Z"), at("waking", "2026-01-05T00:00:02Z"), at("failed", "2026-01-05T00:00:09Z", { error_code: "serving.oom" })])
+  assert.equal((await go(bad)).at(-1).error, "모델을 켜지 못했어요. (serving.oom)")
+
+  const slow = port([{ kind: "wait", retryAfterSeconds: 5, code: "busy", message: "" }, at("on", null)])
+  const slowLast = (await go(slow)).at(-1)
+  assert.deepEqual(slow.paused, [5])
+  assert.equal(slowLast.phase, "done", "바로 받은 답은 결과 조회가 실패해도 보인다")
+  assert.deepEqual(slowLast.result.predictions, [3])
+  assert.equal(slowLast.result.execution_ms, null)
+
+  assert.deepEqual(await go(port([at("on", null)]), () => true), [])
+
+  const { appendStep, tookSeconds, stepText } = await load("lib/works/table-infer/wake-steps.ts")
+  let steps = appendStep([], { state: "waking", changed_at: "2026-01-05T00:00:02Z" })
+  assert.equal(appendStep(steps, { state: "waking", changed_at: "2026-01-05T00:00:03Z" }), steps)
+  assert.equal(appendStep(steps, { state: "off", changed_at: "2026-01-05T00:00:01Z" }), steps)
+  steps = appendStep(steps, { state: "on", changed_at: "2026-01-05T00:00:44Z" })
+  assert.equal(stepText(steps[1], tookSeconds(steps, 1), "UTC"), "켜짐 00:00:44 · 걸린 42초")
+  assert.equal(stepText({ state: "on", at: null, errorCode: null }), "켜짐")
+
+  const lane = [
+    ...["workbench.tsx", "run-progress.tsx", "input-tabs.tsx"].map((x) => `components/works/inference-table/${x}`),
+    ...["run.ts", "replay.ts", "wake-steps.ts", "fields.ts", "csv.ts"].map((x) => `lib/works/table-infer/${x}`),
+  ]
+  assert.deepEqual(lane.filter((p) => /setTimeout|setInterval|requestAnimationFrame|useSimulatedRun/.test(readFileSync(join(root, p), "utf8"))), [])
+})
+
+test("표 모델 쪽 — 견본 둘이 열리고, 단계 · 예상 시간은 출처가 준 때만, 연결이 없으면 실행이 꺼진다", async () => {
+  const { sample } = await load("lib/data-source/sample.ts")
+  const ids = await sample.staticIds("inference")
+  assert.deepEqual(ids.slice(-2), ["table-sample-full", "table-sample-bare"])
+  assert.equal((await sample.staticIds("model")).some((id) => id.startsWith("table-sample")), false)
+
+  const { Inference } = await load("components/works/inference.tsx")
+  const fullData = await sampleData("table-sample-full")
+  const full = render(Inference, fullData)
+  assert.match(text(full), /직접 입력 JSON CSV 기준 입력/)
+  assert.match(full, /value="42\.5"/)
+  assert.match(text(full), /켜는 데 보통 40초쯤 걸려요/)
+  assert.match(text(full), /자리 잡기 모델 파일 받기 모델 불러오기 첫 답 확인/)
+  assert.doesNotMatch(text(full), /AI 소개로 돌아가기|단계 기록 아직 없음|lucide-check/)
+
+  const bare = text(render(Inference, await sampleData("table-sample-bare")))
+  assert.match(bare, /학습 범위 아직 없음/)
+  assert.match(bare, /예상 시간 아직 없음 단계 기록 아직 없음/)
+  assert.doesNotMatch(bare, /기준 입력|자리 잡기/)
+
+  const offline = render(Inference, { ...fullData, table: { ...fullData.table, replay: null } })
+  assert.match(offline, /<button[^>]*\sdisabled=""[^>]*>AI 실행하기/)
+  assert.match(text(offline), /추론 연결 아직 없음/)
+})

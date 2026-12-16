@@ -1007,6 +1007,37 @@ export type InferencePageData = {
   detailHref: string | null
   /** 실행을 흉내 내는 동료 부품이 쓰는 견본 값. 실제 출처는 null. */
   demo: InferenceDemo | null
+  /** 표 모델 갈래의 재료. 표 모델이 아니면 null. */
+  table: InferenceTable | null
+}
+
+export type InferenceTable = {
+  spec: InputContractView
+  extra: InferenceTableExtra
+  /** 저장해 둔 답으로 도는 견본 출처에만 있다. null 이면 실행 연결이 없다. */
+  replay: InferenceReplay | null
+}
+
+/** 계약 밖 — 화면이 그릴 자리는 있고 계약에 칸이 없는 것. 출처가 모르면 null · false. */
+export type InferenceTableExtra = {
+  /** 쪽이 열릴 때 채우는 입력 줄과 그 줄의 답. */
+  baseline: { rows: Record<string, unknown>[]; answers: unknown[] | null } | null
+  /** false 면 결과에 「답 대조 안 함」. */
+  answerCheck: boolean
+  /** 엔진 「이렇게 줄 것」: 켜는 데 걸리는 예상 초. */
+  expectedReadySeconds: number | null
+  /** 엔진 「이렇게 줄 것」: 켜는 단계 이름. */
+  stages: string[] | null
+  sampleCsv: { name: string; text: string } | null
+  note: string | null
+}
+
+export type InferenceReplay = {
+  off: ModelVersionStatus["serving"]
+  /** 켜 달라고 한 뒤 차례로 들려줄 상태. 마지막이 켜짐. */
+  wake: ModelVersionStatus["serving"][]
+  noAnswer: string
+  answers: { rows: Record<string, unknown>[]; predictions: unknown[]; executionMs: number | null; asJob: boolean }[]
 }
 
 /**

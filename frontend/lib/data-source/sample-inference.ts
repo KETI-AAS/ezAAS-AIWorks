@@ -2,7 +2,7 @@
  * 추론 화면의 견본 전용 값. sample.ts 만 import 한다.
  * 부품은 이 값을 prop 으로만 받는다 — 브라우저로 가는 JS 에는 한 글자도 들어가지 않는다.
  */
-import type { Dataset, ImageDemoResult, SeriesDemo, TaskType } from "./contract"
+import type { Dataset, ImageDemoResult, InferencePageData, InferenceTable, Model, ScreenFeature, SeriesDemo, TaskType } from "./contract"
 
 export const sampleSeriesDemo: SeriesDemo = {
   ranges: {
@@ -81,4 +81,141 @@ export function sampleImageResult(task: TaskType, dataset: Pick<Dataset, "distri
     default:
       return { kind: "probs", probs: [] }
   }
+}
+
+// ---- 표 모델 견본 둘. 이름 · 값 · 답 모두 지어낸 것이고 추론 경로에만 있다.
+
+type SampleRow = { sample_temp: number; sample_speed: number; sample_load: number; sample_grade: string }
+
+const round3 = (v: number) => Math.round(v * 1000) / 1000
+const wearOf = (r: SampleRow) => round3(r.sample_temp * 0.004 + r.sample_speed * 0.0001 + r.sample_load * 0.03)
+
+const baselineRow: SampleRow = { sample_temp: 42.5, sample_speed: 1500, sample_load: 3, sample_grade: "B" }
+const csvRows: SampleRow[] = Array.from({ length: 120 }, (_, i) => ({
+  sample_temp: 20.5 + ((i * 7) % 60),
+  sample_speed: 500 + ((i * 37) % 2000),
+  sample_load: 1 + (i % 8),
+  sample_grade: "ABC"[i % 3],
+}))
+const fullCsv = [
+  "sample_temp,sample_speed,sample_load,sample_grade,sample_wear",
+  ...csvRows.map((r) => [r.sample_temp, r.sample_speed, r.sample_load, r.sample_grade, wearOf(r)].join(",")),
+].join("\n")
+
+const bareRows = [
+  { sample_x: 1.5, sample_y: 4 },
+  { sample_x: 2.25, sample_y: 7 },
+  { sample_x: 0.75, sample_y: 2 },
+]
+
+const off = { state: "off", desired_state: "off", changed_at: "2026-01-05T09:00:00+09:00" }
+const wake = [
+  { state: "waking", desired_state: "on", changed_at: "2026-01-05T09:00:02+09:00" },
+  { state: "on", desired_state: "on", changed_at: "2026-01-05T09:00:44+09:00" },
+]
+const noAnswer = "견본에는 이 입력의 답이 없어요. 「기준 입력」 이나 「견본 CSV로 채우기」 로 해 보세요."
+const note = "예시 결과 — 실제 모델을 돌린 값이 아니에요."
+
+const specOf = (versionId: number, features: ScreenFeature[], output: string) => ({
+  ai_model_version_id: versionId,
+  prepared: true,
+  modality: "tabular",
+  problem_type: "regression",
+  features,
+  output_contract: { element: "number", outputs: [{ name: output }] },
+  provenance: null,
+  limits: { online_max_table_bytes: 2000, job_max_input_bytes: 5_000_000 },
+})
+
+const tables: { id: string; name: string; output: string; table: InferenceTable }[] = [
+  {
+    id: "table-sample-full",
+    name: "표 예측 견본 (값 다 있음)",
+    output: "sample_wear",
+    table: {
+      spec: specOf(
+        1,
+        [
+          { name: "sample_temp", dtype: "float", unit: "°C", train_min: 10, train_max: 90, description: "지어낸 온도" },
+          { name: "sample_speed", dtype: "float", unit: "rpm", train_min: 100, train_max: 3000, description: "지어낸 회전 속도" },
+          { name: "sample_load", dtype: "int", train_min: 1, train_max: 8, description: "지어낸 부하 단계" },
+          { name: "sample_grade", dtype: "category", allowed_values: ["A", "B", "C"], description: "지어낸 재료 등급" },
+        ],
+        "sample_wear",
+      ),
+      extra: {
+        baseline: { rows: [baselineRow], answers: [wearOf(baselineRow)] },
+        answerCheck: true,
+        expectedReadySeconds: 40,
+        stages: ["자리 잡기", "모델 파일 받기", "모델 불러오기", "첫 답 확인"],
+        sampleCsv: { name: "sample-120.csv", text: fullCsv },
+        note,
+      },
+      replay: {
+        off,
+        wake,
+        noAnswer,
+        answers: [
+          { rows: [baselineRow], predictions: [wearOf(baselineRow)], executionMs: 38, asJob: false },
+          { rows: csvRows, predictions: csvRows.map((r, i) => round3(wearOf(r) + ((i % 5) - 2) * 0.004)), executionMs: 1840, asJob: true },
+        ],
+      },
+    },
+  },
+  {
+    id: "table-sample-bare",
+    name: "표 예측 견본 (값 없음)",
+    output: "sample_z",
+    table: {
+      spec: specOf(
+        2,
+        [
+          { name: "sample_x", dtype: "float" },
+          { name: "sample_y", dtype: "int" },
+        ],
+        "sample_z",
+      ),
+      extra: {
+        baseline: null,
+        answerCheck: false,
+        expectedReadySeconds: null,
+        stages: null,
+        sampleCsv: { name: "sample-3.csv", text: ["sample_x,sample_y", ...bareRows.map((r) => `${r.sample_x},${r.sample_y}`)].join("\n") },
+        note,
+      },
+      replay: {
+        off,
+        wake,
+        noAnswer: "견본에는 이 입력의 답이 없어요. 「견본 CSV로 채우기」 로 해 보세요.",
+        answers: [{ rows: bareRows, predictions: [5.5, 9.25, 2.75], executionMs: null, asJob: false }],
+      },
+    },
+  },
+]
+
+export const sampleTableIds = tables.map((t) => t.id)
+
+/** base 는 Model 꼴의 나머지 칸을 채울 견본 모델 하나. */
+export function sampleTableModels(base: Model): Model[] {
+  return tables.map(({ id, name, output, table }) => ({
+    ...base,
+    id,
+    name,
+    task: "Regression",
+    dataType: "정형 데이터",
+    description: "",
+    input: `입력 ${table.spec.features?.length ?? 0}칸`,
+    output: "맞히는 값 1칸",
+    outputFormat: "숫자",
+    inputs: [{ name: "rows", type: "table", shape: `[줄, ${table.spec.features?.length ?? 0}]`, description: "" }],
+    outputs: [{ name: output, type: "number", shape: "[줄]", description: "" }],
+    supportedEnv: [],
+  }))
+}
+
+export function sampleTablePage(id: string, choices: Model[]): InferencePageData | null {
+  const found = tables.find((t) => t.id === id)
+  const model = choices.find((m) => m.id === id)
+  if (!found || !model) return null
+  return { model, dataset: null, models: choices, entry: { state: "ready" }, detailHref: null, demo: null, table: found.table }
 }
