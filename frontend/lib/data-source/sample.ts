@@ -133,6 +133,14 @@ export const sample: DataSource = {
     )
   },
 
+  inference: async (id) => {
+    const model = getModel(id)
+    const dataset = model ? getDataset(model.datasetId) : undefined
+    return ok(model && dataset ? { model, dataset, models } : null)
+  },
+
+  myPage: async () => ok({ models }),
+
   admin: async () => ok(adminRows()),
 
   hub: async () => ok({ instances: HUB_INSTANCES, initialStates: INITIAL_STATES }),

@@ -11,7 +11,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
-  const found = await (await dataSource()).model(id)
+  const found = await (await dataSource()).inference(id)
   if (found.state !== "ok") return { title: "아직 없음 · AI Works" }
   if (!found.data) return { title: "추론 · AI Works" }
   const { model } = found.data
@@ -23,9 +23,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function ModelDeployPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const source = await dataSource()
-  const [found, catalog] = await Promise.all([source.model(id), source.catalog()])
-  if (found.state !== "ok" || catalog.state !== "ok") return <NotYet />
-  if (!found.data || !found.data.dataset) notFound()
-  return <Inference model={found.data.model} dataset={found.data.dataset} models={catalog.data.models} />
+  const found = await (await dataSource()).inference(id)
+  if (found.state !== "ok") return <NotYet />
+  if (!found.data) notFound()
+  return <Inference {...found.data} />
 }

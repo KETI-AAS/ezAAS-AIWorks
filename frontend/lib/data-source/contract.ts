@@ -55,6 +55,10 @@ export type DatasetPageData = { dataset: Dataset; users: Model[] }
 
 export type PairPageData = { pair: AssetPair; performance: MetricValue[] | null }
 
+export type InferencePageData = { model: Model; dataset: Dataset; models: Model[] }
+
+export type MyPageData = { models: Model[] }
+
 export type AasType = "dataset" | "model" | "pair"
 export type AasStatus = "passed" | "pending" | "failed"
 
@@ -121,6 +125,12 @@ export interface DataSource {
   dataset(id: string): Promise<Loaded<DatasetPageData | null>>
   pair(id: string): Promise<Loaded<PairPageData | null>>
   aasEdit(kind: AssetKind, id: string): Promise<Loaded<AasEditData | null>>
+  /**
+   * 추론 · 마이페이지는 물음이 따로다. 지금 두 화면은 결과와 기록을 화면 안에서 흉내 내므로,
+   * 목록(catalog · model)을 실제로 채웠다는 이유만으로 열리면 안 된다.
+   */
+  inference(id: string): Promise<Loaded<InferencePageData | null>>
+  myPage(): Promise<Loaded<MyPageData>>
   admin(): Promise<Loaded<AdminRow[]>>
   hub(): Promise<Loaded<HubData>>
   training(): Promise<Loaded<TrainingData>>

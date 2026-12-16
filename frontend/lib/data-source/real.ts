@@ -15,6 +15,8 @@ export const real: DataSource = {
   dataset: unavailable,
   pair: unavailable,
   aasEdit: unavailable,
+  inference: unavailable,
+  myPage: unavailable,
   admin: unavailable,
   hub: unavailable,
   training: unavailable,

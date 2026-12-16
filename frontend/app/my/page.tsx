@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 }
 
 export default async function Page() {
-  const catalog = await (await dataSource()).catalog()
-  if (catalog.state !== "ok") return <NotYet />
-  return <MyPage models={catalog.data.models} />
+  const my = await (await dataSource()).myPage()
+  if (my.state !== "ok") return <NotYet />
+  return <MyPage {...my.data} />
 }
