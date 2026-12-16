@@ -8,17 +8,18 @@
  * No registration API exists in this repository yet (the original flow keeps
  * `fileUploadEnabled = false`), so registration and validation are simulated.
  */
+import { groupsOf, readiness } from "@/lib/works/hub-logic"
 import {
   dataCategoryFromFileType,
   emptyDataset,
   emptyModel,
-  requiredFields,
-  validateDataset,
-  validateModel,
   type AttachedFile,
   type DatasetForm,
   type ModelForm,
 } from "@/lib/works/register-fields"
+
+// 순수 함수 · 라벨은 hub-logic 에 있다(브라우저로 가는 코드가 견본 줄을 끌고 가지 않게). 옛 import 자리를 위해 재수출한다.
+export { checksOf, errorsOf, failIndex, formatSize, GROUP_LABEL, groupsOf, readiness } from "@/lib/works/hub-logic"
 
 export type Group = "model" | "dataset"
 export type InstanceKind = "model" | "dataset" | "combined"
@@ -178,12 +179,6 @@ export const HUB_INSTANCES: HubInstance[] = [
   },
 ]
 
-export const GROUP_LABEL: Record<Group, string> = { model: "모델", dataset: "데이터셋" }
-
-export function groupsOf(inst: HubInstance): Group[] {
-  return inst.kind === "combined" ? ["model", "dataset"] : [inst.kind]
-}
-
 export const datasetCategory = (inst: HubInstance) => dataCategoryFromFileType(inst.imported.datasetFileType ?? "")
 
 function sampleFilled(inst: HubInstance, group: Group, current: AssetState): Partial<AssetState> {
@@ -217,51 +212,12 @@ export const INITIAL_STATES: Record<string, AssetState> = {
   "yolo-exterior": filled(byId("yolo-exterior"), { phase: "passed", step: 3 }),
 }
 
-export function errorsOf(group: Group, s: AssetState) {
-  return group === "model" ? validateModel(s.model, s.files.model) : validateDataset(s.dataset, s.files.dataset, s.dataCategory)
-}
-
-export function readiness(inst: HubInstance, s: AssetState) {
-  const groups = groupsOf(inst).map((g) => {
-    const errors = errorsOf(g, s)
-    const fields = requiredFields(g)
-    const missing = fields.filter((f) => errors[f.key])
-    return { group: g, total: fields.length, done: fields.length - missing.length, missing, errors }
-  })
-  const total = groups.reduce((n, g) => n + g.total, 0)
-  const done = groups.reduce((n, g) => n + g.done, 0)
-  return { groups, total, done, ready: done === total }
-}
-
-export function checksOf(inst: HubInstance): { group: Group; name: string }[] {
-  return groupsOf(inst).flatMap((g): { group: Group; name: string }[] => {
-    if (g === "dataset") return ["압축파일 정적 검사", "데이터 파싱", "AAS 값 비교"].map((name) => ({ group: g, name }))
-    const names = ["파일 정적 검사", "모델 로드 검사", "AAS 값 비교"]
-    return names.map((name) => ({ group: g, name }))
-  })
-}
-
-/** Index in `checksOf` where the demo failure stops validation. */
-export function failIndex(inst: HubInstance) {
-  const checks = checksOf(inst)
-  const exact = checks.findIndex((c) => c.group === inst.failure.group && c.name === inst.failure.check)
-  if (exact >= 0) return exact
-  const lastOfGroup = checks.map((c) => c.group).lastIndexOf(inst.failure.group)
-  return lastOfGroup >= 0 ? lastOfGroup : checks.length - 1
-}
-
 export type ListStatus = "editing" | "ready" | "review" | "validating" | "passed" | "failed"
 
 export function listStatus(inst: HubInstance, s: AssetState): ListStatus {
   if (s.phase === "edit") return readiness(inst, s).ready ? "ready" : "editing"
   if (s.phase === "registering") return "validating"
   return s.phase
-}
-
-export function formatSize(bytes: number) {
-  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`
-  if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`
-  return `${Math.max(1, Math.round(bytes / 1e3))} KB`
 }
 
 export const BACKEND_GAP = [

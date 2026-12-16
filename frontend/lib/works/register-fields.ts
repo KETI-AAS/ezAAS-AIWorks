@@ -3,7 +3,8 @@
  * rules mirror `components/register/register-workflow.tsx` (the original
  * registration flow), so both screens stay on the same contract.
  */
-import { taskTypes, type DataType } from "@/lib/registry-data"
+import type { DataType } from "@/lib/data-source/contract"
+import { taskTypes } from "@/lib/works/task-types"
 
 export const TASK_TYPES = taskTypes as readonly string[]
 

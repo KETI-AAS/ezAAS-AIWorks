@@ -89,3 +89,13 @@ test("실제 경로는 값을 지어내는 코드에 닿지 않는다", () => {
     .map(rel)
   assert.deepEqual(users, [])
 })
+
+test("브라우저로 가는 코드(\"use client\" 에서 값 import 로 닿는 것)에 견본 모듈이 없다", () => {
+  const clientRoots = reachableFrom(routeFiles).filter((f) => /\.tsx?$/.test(f) && /^\s*["']use client["']/.test(readFileSync(f, "utf8")))
+  assert.ok(clientRoots.length > 10, `"use client" 파일이 ${clientRoots.length}개뿐 — 그래프를 못 읽었다`)
+  const bundled = reachableFrom(clientRoots)
+  const bad = bundled.flatMap((f) =>
+    importsOf(f).filter((d) => !d.typeOnly && SAMPLE_MODULES.has(rel(d.to))).map((d) => `${rel(f)} -> ${rel(d.to)}`),
+  )
+  assert.deepEqual(bad.sort(), [])
+})
