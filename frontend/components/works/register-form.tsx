@@ -331,7 +331,7 @@ function KeywordField({ k, ctx, value, onChange }: { k: MissingKey; ctx: Ctx; va
           value={draft}
           aria-invalid={!!error}
           aria-describedby={describedBy(id, error)}
-          placeholder={value.length ? "" : "입력 후 Enter — 예: 검사, 불량"}
+          placeholder={value.length ? "" : "예: 검사, 불량"}
           onBlur={() => {
             if (draft.trim()) add(draft)
             ctx.touch(k)
@@ -347,6 +347,7 @@ function KeywordField({ k, ctx, value, onChange }: { k: MissingKey; ctx: Ctx; va
           className="h-8 min-w-24 flex-1 bg-transparent px-1.5 text-[15px] outline-none"
         />
       </div>
+      <p className="text-sm leading-relaxed text-muted-foreground">입력 후 Enter로 추가해요.</p>
       {suggestions.length ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {suggestions.map((s) => (
