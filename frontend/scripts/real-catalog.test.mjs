@@ -1,0 +1,156 @@
+// 실제 어댑터: 목록(catalog) · 모델 상세(model). 가짜 fetch, 지어낸 값.
+// 의존 없음:  node --test scripts/real-catalog.test.mjs
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { fakeFetch, load, modelDetail, modelRow, datasetRow, pairLine, readyContract, registration, setEnv, storageRow, datasetDetail } from "./real-support.mjs"
+
+const { realCatalog, realModel } = await load("lib/data-source/real/catalog.ts")
+const { inferenceEntryOf } = await load("lib/data-source/real/inference.ts")
+const { storedFiles } = await load("lib/data-source/real/files.ts")
+
+async function withFetch(routes, run) {
+  setEnv()
+  const f = fakeFetch(routes)
+  try {
+    return await run(f)
+  } finally {
+    f.restore()
+  }
+}
+
+const listRoutes = (models, datasets = [datasetRow()], pairs = [pairLine()]) => ({
+  "/catalog/models?limit=200": { items: models },
+  "/catalog/datasets?limit=200": { items: datasets },
+  "/catalog/pairs?limit=200": { items: pairs },
+})
+
+test("목록: 지표 · 내려받기 · 별점이 없는 칸은 null 이고 산업 분야는 값이 아니라고 밝힌다", async () => {
+  const r = await withFetch(listRoutes([modelRow()]), () => realCatalog())
+  assert.equal(r.state, "ok")
+  const c = r.data
+  assert.equal(c.pairs.length, 1)
+  assert.equal(c.pairs[0].metric, null)
+  assert.equal(c.pairs[0].downloads, null)
+  assert.equal(c.pairs[0].stars, null)
+  assert.deepEqual(c.fields, { industry: false })
+  assert.deepEqual(c.inference, {})
+  assert.deepEqual([c.modelCount, c.datasetCount], [1, 1])
+})
+
+test("목록: 줄 번호는 reg-판 · regd-번호 · regp-번호, 데이터셋 이름과 쓰인 수가 채워진다", async () => {
+  const c = (await withFetch(listRoutes([modelRow()]), () => realCatalog())).data
+  assert.equal(c.models[0].id, "reg-5")
+  assert.equal(c.datasets[0].id, "regd-9")
+  assert.equal(c.pairs[0].id, "regp-3")
+  assert.deepEqual(c.datasetNames, { "reg-5": "시험 데이터 A" })
+  assert.deepEqual(c.usedBy, { "regd-9": 1 })
+})
+
+test("목록: 서비스가 준 지표가 있으면 짝의 대표 지표는 그 값 그대로, 없으면 null", async () => {
+  const withMetric = modelRow({ metrics: { accuracy: 0.9 } })
+  const c = (await withFetch(listRoutes([withMetric]), () => realCatalog())).data
+  assert.deepEqual(c.pairs[0].metric, { label: "Accuracy", value: "0.900" })
+  assert.equal(c.pairs[0].downloads, null)
+})
+
+test("목록: 홈의 예시 모델은 created_at 이 가장 늦은 모델이고, 그 번호는 models 안에 있다", async () => {
+  const old = modelRow({ ai_model_id: 1, first_version_id: 5, created_at: "2026-01-01T00:00:00+00:00" })
+  const newest = modelRow({ ai_model_id: 2, first_version_id: 8, name: "시험 모델 나", created_at: "2026-03-01T00:00:00+00:00", pair: null })
+  const none = modelRow({ ai_model_id: 3, first_version_id: 6, created_at: null, pair: null })
+  const c = (await withFetch(listRoutes([old, newest, none]), () => realCatalog())).data
+  assert.equal(c.featuredModelId, "reg-8")
+  assert.ok(c.models.some((m) => m.id === c.featuredModelId))
+})
+
+test("목록: 하나라도 못 읽거나 모델이 없으면 아직 없음", async () => {
+  const unavailable = { state: "unavailable" }
+  assert.deepEqual(await withFetch({ ...listRoutes([modelRow()]), "/catalog/pairs?limit=200": { status: 503, body: {} } }, () => realCatalog()), unavailable)
+  assert.deepEqual(await withFetch({ ...listRoutes([modelRow()]), "/catalog/models?limit=200": "throw" }, () => realCatalog()), unavailable)
+  assert.deepEqual(await withFetch(listRoutes([]), () => realCatalog()), unavailable)
+})
+
+test("모델 상세: 번호 꼴이 아니면 서비스를 부르지 않고 없음(ok null)", async () => {
+  await withFetch({}, async (f) => {
+    for (const id of ["car-exterior", "reg-0", "regd-9", "reg-5x"]) assert.deepEqual(await realModel(id), { state: "ok", data: null }, id)
+    assert.equal(f.calls.length, 0)
+  })
+})
+
+test("모델 상세: 서비스에 없는 번호는 ok null, 읽지 못하면 아직 없음", async () => {
+  assert.deepEqual(await withFetch({}, () => realModel("reg-77")), { state: "ok", data: null })
+  assert.deepEqual(await withFetch({ "/catalog/models/5": { status: 503, body: {} } }, () => realModel("reg-5")), { state: "unavailable" })
+})
+
+const detailRoutes = (over = {}) => ({
+  "/catalog/models/5": modelDetail(),
+  "/catalog/datasets/9": datasetDetail(),
+  "/model-registrations/5": registration(),
+  "/model-versions/5/input-contract": readyContract(),
+  "/storage-objects?ref_table=model_version&ref_id=5": { items: [storageRow(1), storageRow(2)] },
+  ...over,
+})
+
+test("모델 상세: 출처 없는 칸은 비워 둔다(관련 모델 [] · 성능 null · AAS null) 그리고 번호들이 채워진다", async () => {
+  const d = (await withFetch(detailRoutes(), () => realModel("reg-5"))).data
+  assert.equal(d.model.id, "reg-5")
+  assert.equal(d.dataset.id, "regd-9")
+  assert.deepEqual([d.selectedVersionId, d.versionIds, d.datasetVersionIds, d.registered.versionId], [5, [5], [21], 5])
+  assert.deepEqual(d.related, [])
+  assert.equal(d.performance, null)
+  assert.equal(d.aasEnv, null)
+  assert.deepEqual(d.fields, { industry: false })
+  assert.equal(d.trainLineage, null)
+  assert.deepEqual(d.inference, { state: "ready" })
+})
+
+test("모델 상세: 성능은 고른 판의 지표를 서비스 숫자 그대로 글로", async () => {
+  const detail = modelDetail({ versions: [{ ai_model_version_id: 5, version: "v1", created_at: null, metrics: { f1: 0.5, rmse: 12 }, framework: null, algorithm: null }] })
+  const d = (await withFetch(detailRoutes({ "/catalog/models/5": detail }), () => realModel("reg-5"))).data
+  assert.deepEqual(d.performance, [{ label: "f1", value: "0.5" }, { label: "rmse", value: "12" }])
+})
+
+test("저장된 파일: 칸 이름을 바꿔 옮기고 같은 객체는 한 번만, 날짜가 없으면 「—」", async () => {
+  const routes = {
+    "/storage-objects?ref_table=model_version&ref_id=5": { items: [storageRow(1), storageRow(2, { created_at: null, used_by: [] })] },
+    "/storage-objects?ref_table=model_version&ref_id=6": { items: [storageRow(2, { created_at: null, used_by: [] })] },
+  }
+  const files = await withFetch(routes, () => storedFiles("model_version", [5, 6]))
+  assert.equal(files.length, 2)
+  assert.deepEqual(files[0], { name: "f1.zip", bucket: "bkt", key: "k/1", sizeBytes: 1001, createdAt: "2026-01-03T00:00:00+00:00", usedBy: ["라벨"] })
+  assert.deepEqual(files[1], { name: "f2.zip", bucket: "bkt", key: "k/2", sizeBytes: 1002, createdAt: "—", usedBy: [] })
+})
+
+test("저장된 파일: 한 번이라도 못 읽거나 꼴이 틀리면 null, 읽었는데 없으면 []", async () => {
+  const path = "/storage-objects?ref_table=model_version&ref_id=5"
+  assert.equal(await withFetch({ [path]: { status: 500, body: {} } }, () => storedFiles("model_version", [5])), null)
+  assert.equal(await withFetch({ [path]: "throw" }, () => storedFiles("model_version", [5])), null)
+  assert.equal(await withFetch({ [path]: { items: [{ file_name: "x" }] } }, () => storedFiles("model_version", [5])), null)
+  assert.deepEqual(await withFetch({ [path]: { items: [] } }, () => storedFiles("model_version", [5])), [])
+  const d = (await withFetch(detailRoutes({ [path]: { status: 500, body: {} } }), () => realModel("reg-5"))).data
+  assert.equal(d.files, null)
+})
+
+test("추론 판정: 등록 행이 없으면 연결 안 됨 · 명세를 읽지 못하면 까닭과 함께 no_contract", async () => {
+  assert.deepEqual(await withFetch({}, () => inferenceEntryOf(5)), { state: "no_binding" })
+  const noSpec = await withFetch({ "/model-registrations/5": registration() }, () => inferenceEntryOf(5))
+  assert.equal(noSpec.state, "no_contract")
+  assert.equal(noSpec.source, "engine")
+  assert.match(noSpec.detail, /^AI 엔진에서 입력 명세를 읽지 못했다\(상태 404, 코드 not_found\)\.$/)
+  const down = await withFetch({ "/model-registrations/5": registration(), "/model-versions/5/input-contract": "throw" }, () => inferenceEntryOf(5))
+  assert.match(down.detail, /상태 연결 실패/)
+})
+
+test("추론 판정: 명세가 준비 안 됐으면 판 상태에서 까닭을, 입력 칸이 없으면 no_contract", async () => {
+  const base = { "/model-registrations/5": registration() }
+  const notPrepared = { ...readyContract(), prepared: false, features: null }
+  const running = await withFetch({ ...base, "/model-versions/5/input-contract": notPrepared, "/model-versions/5": { prepare: { status: "running" } } }, () => inferenceEntryOf(5))
+  assert.equal(running.detail, "모델 올리기가 진행 중이다(상태 running).")
+  const never = await withFetch({ ...base, "/model-versions/5/input-contract": notPrepared, "/model-versions/5": { prepare: null, readiness: null } }, () => inferenceEntryOf(5))
+  assert.equal(never.detail, "모델 올리기를 하지 않은 버전입니다.")
+  const noFeatures = await withFetch({ ...base, "/model-versions/5/input-contract": { ...readyContract(), features: [] } }, () => inferenceEntryOf(5))
+  assert.equal(noFeatures.detail, "AI 엔진 명세에 입력 칸이 없다.")
+  const unknown = await withFetch({ ...base, "/model-versions/5/input-contract": { ...readyContract(), modality: "video" } }, () => inferenceEntryOf(5))
+  assert.equal(unknown.detail, "모르는 입력 종류: video")
+  assert.deepEqual(await withFetch({ ...base, "/model-versions/5/input-contract": { ...readyContract(), modality: "image", features: null } }, () => inferenceEntryOf(5)), { state: "ready" })
+})

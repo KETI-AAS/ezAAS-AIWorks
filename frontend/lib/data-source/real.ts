@@ -7,6 +7,7 @@
  * next/server 는 물음이 불릴 때 불러온다(이 파일만 불러 보는 시험이 Next 없이도 돌도록).
  */
 import type { DataSource, Loaded } from "./contract"
+import { realCatalog, realModel } from "./real/catalog"
 
 const unavailable = async <T>(): Promise<Loaded<T>> => ({ state: "unavailable" })
 /** 아직 붙이지 않은 읽는 물음. 어떤 Loaded<T> 에도 맞는다(ok 쪽 data 가 never). */
@@ -23,8 +24,8 @@ const reading =
 
 export const real: DataSource = {
   staticIds: async () => [],
-  catalog: reading(notYet),
-  model: reading(notYet),
+  catalog: reading(realCatalog),
+  model: reading(realModel),
   dataset: reading(notYet),
   pair: reading(notYet),
   aasEdit: reading(notYet),
