@@ -87,7 +87,7 @@ export function Training({ data, register }: { data: TrainingData; register: Reg
 
   const start = () => {
     if (blocked || !info || !replay || run || !buildBody(info, form)) return
-    port.current = replayPort(replay, file?.name ?? null)
+    port.current = replayPort(replay, info.datasets.find((d) => d.ai_ready_dataset_id === form.datasetId)?.name ?? null)
     setRun(port.current.start())
   }
 

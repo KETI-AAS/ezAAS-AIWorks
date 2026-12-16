@@ -207,7 +207,7 @@ test("진행은 엔진이 센 값만: 없으면 「아직 없음」, 다 셌는�
   const { TrainStep } = await load("components/works/training-steps/train-step.tsx")
   const { initialForm } = await load("lib/works/train/settings.ts")
   const data = await sampleTraining()
-  const bare = { jobId: 1, job: { job_id: 1, status: "running" }, logs: null, report: null, fileName: null, trainRows: null, testRows: null, createdBy: null, note: null }
+  const bare = { jobId: 1, job: { job_id: 1, status: "running" }, logs: null, report: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null }
   const t = text(render(TrainStep, { model: data.models[0], dataset: null, fileName: null, info: null, form: initialForm(null), onForm: noop, blocked: null, run: bare, onStart: noop, onRead: noop, onCancel: noop, onSettings: noop, onResult: noop, onGo: noop }))
   assert.match(t, /진행률 아직 없음.*학습 로그 아직 없음/)
   assert.match(t, /상태 새로 읽기.*학습 멈추기/)
@@ -217,10 +217,10 @@ test("진행은 엔진이 센 값만: 없으면 「아직 없음」, 다 셌는�
 test("저장해 둔 기록은 읽을 때 한 칸씩 가고, 멈추면 더 가지 않는다", async () => {
   const { replayPort } = await load("lib/works/train/replay.ts")
   const replay = (await sampleTraining()).replay["table-sample-full"]
-  const port = replayPort(replay, "mine.csv")
+  const port = replayPort(replay, "고른 데이터셋")
   const seen = [port.start(), port.read(), port.read(), port.read(), port.read()].map((s) => `${s.job.status} ${s.job.processed}`)
   assert.deepEqual(seen, ["queued null", "running 120", "running 300", "succeeded 300", "succeeded 300"])
-  assert.equal(port.read().fileName, "mine.csv")
+  assert.equal(port.read().datasetName, "고른 데이터셋")
   assert.equal(port.cancel().job.status, "succeeded")
   port.start()
   port.read()
@@ -294,10 +294,13 @@ test("학습 화면 코드에 타이머와 견본 글이 없고, 값이 없는 �
   const { ResultStep } = await load("components/works/training-steps/result-step.tsx")
   const props = { base: null, split: null, register: noop, onRestart: null, modelHref: null }
   assert.match(text(render(ResultStep, { ...props, run: null, exampleHref: "/training/runs/12" })), /학습 결과 아직 없음.*예시 학습 기록 보기/)
-  const bare = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, report: null, fileName: null, trainRows: null, testRows: null, createdBy: null, note: null }
+  const bare = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, report: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null }
   const t = text(render(ResultStep, { ...props, run: bare, exampleHref: null }))
   assert.match(t, /기존 대비 아직 없음.*이번 학습 아직 없음/)
   assert.match(t, /시험 행 수 아직 없음 만든 사용자 아직 없음/)
+  // 행 수는 고른 데이터셋에서 나온 값이라, 올린 파일 이름 옆에 적지 않는다
+  assert.match(t, /학습 데이터 아직 없음/)
+  assert.doesNotMatch(t, /올린 파일/)
   assert.doesNotMatch(t, /만들어졌어요/)
   const { PrepOverview } = await load("components/works/training-steps/prep-step.tsx")
   const prep = (initialStage) => text(render(PrepOverview, { fileName: "a.csv", read: { kind: "ok", headers: ["a"], rowCount: 9, head: [["1"]] }, info: null, mapping: {}, onMap: noop, onBack: noop, onNext: noop, initialStage }))

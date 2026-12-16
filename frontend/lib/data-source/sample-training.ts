@@ -42,7 +42,7 @@ const frame = (status: string, processed: number | null, logs: string[]): TrainR
   job: { job_id: SAMPLE_RUN_ID, status, processed, total: processed === null ? null : 300, provenance: status === "succeeded" ? "sample" : null },
   logs,
   report: null,
-  fileName: null,
+  datasetName: null,
   trainRows: null,
   testRows: null,
   createdBy: null,
@@ -83,7 +83,7 @@ export const sampleTrainReplay: TrainReplay = {
 
 /** 다시 보기 쪽이 여는 예시 기록. */
 export const sampleTrainRun = (id: string): TrainRunSnapshot | null =>
-  id === String(SAMPLE_RUN_ID) ? { ...finished, fileName: "sample-120.csv" } : null
+  id === String(SAMPLE_RUN_ID) ? { ...finished, datasetName: sampleTrainInfo.datasets[0].name } : null
 
 // 등록 흉내: 서버 메모리에만 적는다. 다시 켜면 없어진다.
 const registered = new Map<number, number>()

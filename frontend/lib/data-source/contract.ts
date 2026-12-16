@@ -1159,7 +1159,8 @@ export type TrainRunSnapshot = {
   /** 프로그램 출력 줄. null = 출처가 주지 않음. */
   logs: string[] | null
   report: TrainRunReport | null
-  fileName: string | null
+  /** 학습에 쓴 데이터셋의 이름. 2단계에서 올린 파일이 아니다. */
+  datasetName: string | null
   trainRows: number | null
   testRows: number | null
   createdBy: TrainRunCreator

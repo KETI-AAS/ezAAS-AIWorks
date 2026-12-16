@@ -7,10 +7,10 @@ export type TrainPort = {
   cancel(): TrainRunSnapshot
 }
 
-export function replayPort(data: TrainReplay, fileName: string | null): TrainPort {
+export function replayPort(data: TrainReplay, datasetName: string | null): TrainPort {
   let at = 0
   let canceled = false
-  const now = (): TrainRunSnapshot => ({ ...(canceled ? data.canceled : data.frames[at]), fileName })
+  const now = (): TrainRunSnapshot => ({ ...(canceled ? data.canceled : data.frames[at]), datasetName })
   return {
     start() {
       at = 0
