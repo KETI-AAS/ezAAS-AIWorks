@@ -3,13 +3,15 @@
 import { Loader2 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { TableInputCard } from "@/components/works/inference-table/input-tabs"
+import { TableInputCard, switchTab } from "@/components/works/inference-table/input-tabs"
+import { TableNextSteps, TableResult } from "@/components/works/inference-table/result"
 import { TableRunProgress } from "@/components/works/inference-table/run-progress"
 import { DemoNote, NextAction } from "@/components/works/primitives"
 import type { InferenceTable, Model, ScreenFeature } from "@/lib/data-source/contract"
 import { initialRows, prepareInput, rowsToJsonText, type InputState, type RunInput } from "@/lib/works/table-infer/fields"
 import { replayPort } from "@/lib/works/table-infer/replay"
-import { idleView, isRunning, runTable, type InferencePort, type RunView } from "@/lib/works/table-infer/run"
+import { answerCheckOf } from "@/lib/works/table-infer/result"
+import { idleView, isRunning, runTable, sleepModel, type InferencePort, type RunView } from "@/lib/works/table-infer/run"
 
 const NO_FEATURES: ScreenFeature[] = []
 
@@ -54,6 +56,14 @@ export function TableWorkbench({ model, table, detailHref }: { model: Model; tab
     void runTable(port, prepared.input, view, setView, () => run.current !== mine)
   }
 
+  const sleep = async () => {
+    if (!port) return
+    const mine = run.current
+    const next = await sleepModel(port, view)
+    if (run.current === mine) setView(next)
+  }
+
+  const result = view.phase === "done" ? view.result : null
   const reason = !port ? "추론 연결 아직 없음" : attempted && !prepared.ok ? prepared.reason : null
 
   return (
@@ -97,18 +107,31 @@ export function TableWorkbench({ model, table, detailHref }: { model: Model; tab
         </div>
       </div>
 
-      {view.phase === "done" && view.result && ran ? (
-        <section aria-label="결과" className="rounded-2xl bg-card p-6 ring-1 ring-border">
-          <p className="text-[15px]">예측 {view.result.prediction_count}개</p>
-        </section>
-      ) : null}
-
-      <NextAction
-        title="우리 라인 데이터로 더 정확하게 만들어 볼까요?"
-        description={`${model.name}를 기반으로 내 데이터를 올려 추가 학습할 수 있어요.`}
-        primary={{ href: detailHref ? `/training?model=${model.id}` : "/training", label: "내 데이터로 추가 학습" }}
-        secondary={detailHref ? { href: detailHref, label: "AI 소개로 돌아가기" } : undefined}
-      />
+      {result && ran ? (
+        <>
+          <TableResult
+            fields={features}
+            input={ran}
+            result={result}
+            check={answerCheckOf(extra.answerCheck, extra.baseline, ran.rows, result.predictions ?? [])}
+            fileName={`${model.id}-result.csv`}
+          />
+          <TableNextSteps
+            modelId={model.id}
+            detailHref={detailHref}
+            servingOn={view.serving === "on"}
+            onCsv={() => change(switchTab(features, input, "csv"))}
+            onSleep={() => void sleep()}
+          />
+        </>
+      ) : (
+        <NextAction
+          title="우리 라인 데이터로 더 정확하게 만들어 볼까요?"
+          description={`${model.name}를 기반으로 내 데이터를 올려 추가 학습할 수 있어요.`}
+          primary={{ href: detailHref ? `/training?model=${model.id}` : "/training", label: "내 데이터로 추가 학습" }}
+          secondary={detailHref ? { href: detailHref, label: "AI 소개로 돌아가기" } : undefined}
+        />
+      )}
     </>
   )
 }

@@ -344,3 +344,83 @@ test("표 모델 쪽 — 견본 둘이 열리고, 단계 · 예상 시간은 출
   assert.match(offline, /<button[^>]*\sdisabled=""[^>]*>AI 실행하기/)
   assert.match(text(offline), /추론 연결 아직 없음/)
 })
+
+// ---- 표 모델 결과
+
+test("요약 · 오차 · 처리 시간 · 기준 답 대조", async () => {
+  const r = await load("lib/works/table-infer/result.ts")
+  assert.deepEqual(r.summarize([1, 3, "2", null]), { count: 2, mean: 2, min: 1, max: 3 })
+  assert.deepEqual(r.errorStats([1, 5, 9, "x"], ["2", "3", "", "4"]), { withAnswer: 2, mae: 1.5, rmse: Math.sqrt(2.5), maxAbs: 2 })
+  assert.equal(r.errorStats([1], null), null)
+  assert.equal(r.errorStats([1], [""]), null)
+  assert.equal(r.histogram([0, 5, 10], 2).map((b) => b.count).join(), "1,2")
+  assert.deepEqual([null, 38, 1840].map(r.durationText), ["처리 시간 아직 없음", "처리 시간 38ms", "처리 시간 1.8초"])
+
+  const baseline = { rows: [{ a: 1.5 }], answers: [0.3] }
+  assert.equal(r.answerCheckOf(true, baseline, [{ a: 1.5 }], [0.1 + 0.2]), "same")
+  assert.equal(r.answerCheckOf(true, baseline, [{ a: 1.5 }], [0.31]), "differs")
+  assert.equal(r.answerCheckOf(true, baseline, [{ a: 9 }], [0.3]), null)
+  assert.equal(r.answerCheckOf(true, { rows: [{ a: 1.5 }], answers: null }, [{ a: 1.5 }], [0.3]), null)
+  assert.equal(r.answerCheckOf(false, baseline, [{ a: 1.5 }], [0.3]), "off")
+  assert.equal(r.resultCsv(["a"], { rows: [{ a: 1 }], answers: ["2"] }, [3]), "a,예측,정답\r\n1,3,2\r\n")
+})
+
+test("결과 화면 — 기준 답과 같음 · 오차와 쪽 넘김 · 답 대조 안 함 · 파일로만 온 결과", async () => {
+  const { TableResult } = await load("components/works/inference-table/result.tsx")
+  const { answerCheckOf } = await load("lib/works/table-infer/result.ts")
+  const { loadCsv } = await load("lib/works/table-infer/csv.ts")
+  const draw = (run, result = run.last.result) =>
+    text(render(TableResult, { fields: run.table.spec.features, input: run.input, result, check: answerCheckOf(run.table.extra.answerCheck, run.table.extra.baseline, run.input.rows, result.predictions ?? []), fileName: "r.csv" }))
+  const csvState = (table) => {
+    const { name, text: csvText } = table.extra.sampleCsv
+    return { tab: "csv", rows: [], jsonText: "[]", csv: loadCsv(table.spec.features, table.spec.output_contract.outputs[0].name, { name, size: csvText.length, file: null, text: csvText }) }
+  }
+
+  const one = draw(await runSample("table-sample-full", baselineState))
+  assert.match(one, /예측 1개 기준 답과 같음 처리 시간 38ms/)
+  assert.doesNotMatch(one, /평균|MAE|예측 분포|이전|답 대조 안 함/)
+
+  const big = await runSample("table-sample-full", csvState)
+  const many = draw(big)
+  assert.match(many, /예측 120개 처리 시간 1\.8초 평균/)
+  assert.match(many, /정답과 비교 \(120줄\) 평균 절대 오차 \(MAE\)/)
+  assert.match(many, /예측 분포/)
+  assert.match(many, /이전 1 \/ 3 다음/)
+  assert.doesNotMatch(many, /기준 답과 같음|기준 답과 다름/)
+
+  const bare = draw(await runSample("table-sample-bare", csvState))
+  assert.match(bare, /예측 3개 답 대조 안 함 처리 시간 아직 없음/)
+  assert.doesNotMatch(bare, /MAE|범위 밖/)
+
+  assert.match(draw(big, { ...big.last.result, predictions: null }), /예측 120개 처리 시간 1\.8초 결과가 파일로 저장됐어요\. 파일 받기는 아직 없음/)
+})
+
+test("다음에 할 일 — 끄기는 켜져 있을 때만, 복사는 한 곳을 지난다", async () => {
+  const { TableNextSteps } = await load("components/works/inference-table/result.tsx")
+  const none = () => {}
+  const draw = (props) => render(TableNextSteps, { modelId: "m1", detailHref: null, servingOn: true, onCsv: none, onSleep: none, ...props })
+  const on = draw({})
+  assert.match(text(on), /다음에 할 일 .*내 데이터로 추가 학습 CSV로 여러 줄 추론 모델 끄기/)
+  assert.match(on, /href="\/training"/)
+  assert.doesNotMatch(text(on), /AI 소개로 돌아가기/)
+  const off = draw({ servingOn: false, detailHref: "/models/m1" })
+  assert.doesNotMatch(text(off), /모델 끄기|꺼 주세요/)
+  assert.match(off, /href="\/training\?model=m1"/)
+  assert.match(text(off), /AI 소개로 돌아가기/)
+
+  const { copyText } = await load("lib/works/copy-text.ts")
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+  const give = (value) => Object.defineProperty(globalThis, "navigator", { configurable: true, value })
+  try {
+    const got = []
+    give({ clipboard: { writeText: async (t) => void got.push(t) } })
+    assert.equal(await copyText("가나"), "clipboard")
+    assert.deepEqual(got, ["가나"])
+    give({})
+    assert.equal(await copyText("가나"), "failed", "클립보드도 문서도 없으면 복사했다고 하지 않는다")
+  } finally {
+    Object.defineProperty(globalThis, "navigator", saved)
+  }
+  const direct = ["components/works/inference-image.tsx", "components/works/inference-table/result.tsx"].filter((p) => readFileSync(join(root, p), "utf8").includes("navigator.clipboard"))
+  assert.deepEqual(direct, [])
+})

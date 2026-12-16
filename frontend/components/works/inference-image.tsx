@@ -8,6 +8,7 @@ import { ConfidenceBar, RunPanel, useSimulatedRun } from "@/components/works/inf
 import { DemoNote, StatusTag } from "@/components/works/primitives"
 import type { Dataset, ImageDemoResult, Model } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
+import { copyText, type CopyOutcome } from "@/lib/works/copy-text"
 import type { ImageInputSpec } from "@/lib/works/io-schema"
 
 type Picked = { kind: "sample" | "file"; name: string; src: string }
@@ -203,7 +204,7 @@ export function ImageInference({ model, dataset, spec, result }: { model: Model;
 
 function ImageResult({ result }: { result: ImageDemoResult }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<CopyOutcome | null>(null)
   useEffect(() => headingRef.current?.focus(), [])
 
   const heading =
@@ -287,16 +288,11 @@ function ImageResult({ result }: { result: ImageDemoResult }) {
           <button
             type="button"
             onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(result.lines.map((l) => l.text).join("\n"))
-                setCopied(true)
-              } catch {
-                setCopied(false)
-              }
+              setCopied(await copyText(result.lines.map((l) => l.text).join("\n")))
             }}
             className="inline-flex items-center gap-2 self-start rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
           >
-            <Copy aria-hidden className="size-4" /> {copied ? "복사했어요" : "텍스트 복사"}
+            <Copy aria-hidden className="size-4" /> {copied === null ? "텍스트 복사" : copied === "failed" ? "복사하지 못했어요" : "복사했어요"}
           </button>
         </div>
       ) : null}
