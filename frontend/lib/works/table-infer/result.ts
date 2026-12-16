@@ -119,9 +119,8 @@ export function answerCheckOf(
   sent: Row[],
   predictions: unknown[],
 ): AnswerCheck {
-  if (!enabled) return "off"
   const expected = baseline?.answers
-  if (!baseline || !expected) return null
+  if (!enabled || !baseline || !expected) return "off"
   const ref = baseline.rows
   if (ref.length === 0 || sent.length !== ref.length || expected.length !== ref.length || predictions.length !== ref.length) return null
   if (!ref.every((row, i) => Object.keys(row).every((k) => sameInput(sent[i]?.[k], row[k])))) return null
