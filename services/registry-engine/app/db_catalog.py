@@ -273,7 +273,16 @@ def get_model(db_url: str, version_id: int) -> dict[str, Any] | None:
             versions = conn.execute(_VERSIONS, (mid,)).fetchall()
             pairs = conn.execute(_PAIRS_OF + " WHERE c.ai_model_id = %s ORDER BY c.aas_composition_id DESC", (mid,)).fetchall()
             lineage = conn.execute(_LINEAGE, (mid,)).fetchall()
-            return {"model": model, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs), "lineage": lineage}
+            description = conn.execute(
+                """SELECT to_jsonb(v) ->> 'application' AS application,
+                          to_jsonb(v) ->> 'main_function' AS main_function,
+                          to_jsonb(v) ->> 'expected_effect' AS expected_effect,
+                          v.details ->> 'llm_summary' AS generated_summary
+                   FROM model_version v WHERE v.ai_model_version_id = %s""",
+                (version_id,),
+            ).fetchone()
+            return {"model": model, "versions": versions, "pairs": pairs, "aas_json": _first_aas(conn, pairs),
+                    "lineage": lineage, "generated_description": description}
 
     return _guard(_read)
 
@@ -367,7 +376,14 @@ def get_pair(db_url: str, composition_id: int) -> dict[str, Any] | None:
             if pair is None:
                 return None
             aas = conn.execute(_AAS_OF_PAIR, (composition_id,)).fetchone()
-            return {"pair": pair, "aas_json": aas["aas_json"] if aas else None}
+            description = conn.execute(
+                """SELECT to_jsonb(c) ->> 'application_environment' AS application_environment,
+                          to_jsonb(c) ->> 'usage_purpose' AS usage_purpose
+                   FROM aas_composition c WHERE c.aas_composition_id = %s""",
+                (composition_id,),
+            ).fetchone()
+            return {"pair": pair, "aas_json": aas["aas_json"] if aas else None,
+                    "generated_description": description}
 
     out = _guard(_read)
     if out is None:

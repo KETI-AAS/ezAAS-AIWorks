@@ -15,11 +15,12 @@ import tempfile
 from contextlib import asynccontextmanager
 from urllib.parse import unquote
 
-from fastapi import FastAPI, Request
+from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from . import catalog_view, db, db_admin_delete, db_catalog, db_contract, db_dataset_card, db_dataset_file, db_hub, db_overrides, db_read, db_storage, db_training_dataset, deploy_engine, hub_view, storage_browse
+from .asset_description_store import generate_missing_descriptions
 from .dataset_card import apply_dataset_card
 from .dataset_file import DEFAULT_CONTENT_TYPE, inspect_dataset, upload_dataset
 from .download import open_download
@@ -297,8 +298,9 @@ async def post_dataset_uploads(request: Request):
 
 
 @app.post("/model-registrations")
-async def post_model_registrations(request: Request):
-    max_bytes = get_settings().max_bytes
+async def post_model_registrations(request: Request, background_tasks: BackgroundTasks):
+    settings = get_settings()
+    max_bytes = settings.max_bytes
     fields = _read_headers(request)
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > max_bytes:
@@ -310,7 +312,11 @@ async def post_model_registrations(request: Request):
         bundle = BundleInfo(tmp, digest, size, fields.pop("file_name"))
         # boto3 · psycopg · httpx 는 막는 호출이다. 이벤트 루프 밖에서 돌린다.
         body = await run_in_threadpool(register_model, deps, bundle, **fields)
-        return JSONResponse(body, status_code=201)
+        background_tasks.add_task(
+            generate_missing_descriptions, settings.db_url, body["aas_composition_id"],
+            body["ai_model_version_id"], settings.aasx_max_bytes,
+        )
+        return JSONResponse(body, status_code=201, background=background_tasks)
     finally:
         try:
             os.unlink(tmp)
@@ -319,14 +325,20 @@ async def post_model_registrations(request: Request):
 
 
 @app.post("/train-runs/{job_id}/registration")
-async def post_train_registration(job_id: str, request: Request):
+async def post_train_registration(job_id: str, request: Request, background_tasks: BackgroundTasks):
     """학습 번호로 등록 한 번(본문 없음). 엔진에서 묶음 · AASX 를 받아 판 · 짝을 쓰고 엔진에 잇고 준비를 부른다."""
     fields = {"actor_id": _actor(request), "name": _text(request, "x-model-name", required=True),
               "task_type": _text(request, "x-task-type", required=True)}
     if not job_id.isdigit() or int(job_id) <= 0:
         raise _bad_request("학습 번호는 양의 정수여야 한다")
     body = await run_in_threadpool(register_from_train, get_deps(), int(job_id), **fields)
-    return JSONResponse(body, status_code=201 if body["state"] == "created" else 200)
+    if body["state"] == "created":
+        settings = get_settings()
+        background_tasks.add_task(
+            generate_missing_descriptions, settings.db_url, body["aas_composition_id"],
+            body["ai_model_version_id"], settings.aasx_max_bytes,
+        )
+    return JSONResponse(body, status_code=201 if body["state"] == "created" else 200, background=background_tasks)
 
 
 def _syncer(deps: Deps, actor: int | None = None):

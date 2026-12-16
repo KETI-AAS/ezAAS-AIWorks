@@ -411,11 +411,13 @@ def _file_ranges(details: Any) -> dict[str, Any]:
 
 
 def model_body(raw: dict, limit: int) -> dict[str, Any]:
+    description = raw.get("generated_description") or {}
     return {**_file_ranges(raw["model"].get("first_details")), **model_item(raw["model"]), "visibility": registry_visibility(raw["model"].get("first_details")),
             "training_dataset": registry_training_dataset(raw["model"].get("first_details")),
             "versions": [_version_brief(v) for v in raw["versions"]],
             "pairs": [pair_item(p) for p in raw["pairs"]], "lineage": [lineage_item(r) for r in raw.get("lineage") or []],
-            **aas_fields(raw["aas_json"], limit)}
+            **aas_fields(raw["aas_json"], limit),
+            **{key: description.get(key) for key in ("application", "main_function", "expected_effect", "generated_summary")}}
 
 
 def models_body(rows: list[dict]) -> dict[str, Any]:
@@ -573,7 +575,9 @@ def pair_body(raw: dict, limit: int) -> dict[str, Any]:
     """짝 상세 = 짝 줄 + AAS + 짝의 모델 · 데이터셋 상세(없으면 None)."""
     nested = {k: _without_aas(build(raw[k], limit)) if raw[k] else None
               for k, build in (("model", model_body), ("dataset", dataset_body))}
-    return {**pair_item(raw["pair"]), **aas_fields(raw["aas_json"], limit), **nested}
+    description = raw.get("generated_description") or {}
+    return {**pair_item(raw["pair"]), **aas_fields(raw["aas_json"], limit), **nested,
+            **{key: description.get(key) for key in ("application_environment", "usage_purpose")}}
 
 
 def _without_aas(body: dict) -> dict:
