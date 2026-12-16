@@ -69,5 +69,35 @@ test("견본 어댑터가 내는 모델 · 데이터셋 · 짝은 계약 꼴이�
     const values = environment.submodels.flatMap((sm) => sm.submodelElements.map((el) => el.value))
     assert.deepEqual(values, [...Object.values(hub[index].imported), ...hub[index].meta.map((m) => m.value)])
   }
+  // 7번째는 ver2 견본 줄에서 만든 것이 아니라 위 대조에 안 든다. 같은 깊이(계약 꼴 · 올린 사람 · AAS 값)로 따로 맞댄다.
+  const tabular = list.items[hub.length]
+  assert.deepEqual(tabular, {
+    instance_key: 7,
+    name: "사출 치수 예측 패키지",
+    aas_identifier: "urn:aas:sample-tabular-molding:v1",
+    aas_id_short: "sample-tabular-molding",
+    asset_id: null,
+    platform: "sample",
+    updated_at: "2026-11-01",
+    contains: ["AI ModelNameplate", "AI Dataset"],
+    submodel_count: 2,
+    status: null,
+    deleted: false,
+    uploader_login: "sample.user",
+  })
+  assert.deepEqual(Object.keys(tabular).sort(), [...Object.keys(list.items[0])].sort())
+  assert.equal(tabular.uploader_login, "sample.user")
+  const tabularDetail = (await sample.hubEnvironment(7)).data
+  assert.deepEqual([tabularDetail.instance_key, tabularDetail.deleted], [7, false])
+  const p = (idShort, value) => ({ modelType: "Property", idShort, valueType: "xs:string", value })
+  const c = (idShort, value) => ({ modelType: "SubmodelElementCollection", idShort, value })
+  assert.deepEqual(tabularDetail.environment.submodels.flatMap((sm) => sm.submodelElements.map((el) => el.value)), [
+    [p("KindOfInput", "tabular")],
+    [c("Dimension1", [p("Result", "predicted")])],
+    "Python 3.11",
+    "CatBoost",
+    [p("TargetVariable", "target"), p("Filetype", "csv")],
+    [c("Regression", [p("Kind", "continuous")])],
+  ])
   assert.equal((await sample.hubEnvironment(999)).data, null)
 })

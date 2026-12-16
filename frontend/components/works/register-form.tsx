@@ -9,6 +9,7 @@ import { GROUP_LABEL } from "@/lib/data-source/view"
 import { aasFactsOf, categoryFromFile, checkDraft, NO_READS, readFiles, type AasFacts, type AssetText, type Draft, type DraftCheck, type FileReads, type MissingKey } from "@/lib/register/draft"
 import { FIELD_NAME, NO_BASE_MODEL, WHY } from "@/lib/register/field-names"
 import { originOf, type Origin } from "@/lib/register/source-line"
+import { taskMismatchLine } from "@/lib/register/task-mismatch"
 import type { PickedHub } from "@/lib/works/hub-pick"
 import { DETAIL_TYPES_BY_CATEGORY, KEYWORD_SUGGESTIONS, TASK_TYPES, type Visibility } from "@/lib/works/register-fields"
 
@@ -102,12 +103,15 @@ export function AssetInputView({ scope, draft, facts, check, showError, onTouch,
     done: (key) => !messageOf(key),
     touch: onTouch,
   }
+  const notice = taskMismatchLine(draft.model.task, check.inference.ok ? check.inference.body.problem.value : draft.problem || facts.prefill.problem.value)
+  // 화면에서 못 푸는 까닭(추론 정보)이 있으면 그것부터 말한다.
+  const blocker = (check.missing.find((m) => m.key === "model.inference") ?? check.missing[0])?.message ?? null
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <GroupCard scope={scope} group="model">
         <ModelMaterials scope={scope} draft={draft} check={check} error={ctx.error} onChange={onChange} />
-        <InferenceRows scope={scope} facts={facts} check={check} error={ctx.error("model.inference")} />
-        <ModelFields scope={scope} draft={draft} facts={facts} ctx={ctx} onChange={onChange} />
+        <InferenceRows scope={scope} draft={draft} facts={facts} check={check} error={ctx.error("model.inference")} notice={notice} onChange={onChange} />
+        <ModelFields scope={scope} draft={draft} facts={facts} ctx={ctx} notice={notice} onChange={onChange} />
       </GroupCard>
       <GroupCard scope={scope} group="dataset">
         <DatasetFields scope={scope} draft={draft} facts={facts} check={check} ctx={ctx} onChange={onChange} />
@@ -116,7 +120,7 @@ export function AssetInputView({ scope, draft, facts, check, showError, onTouch,
         scope={scope}
         value={draft.visibility}
         error={ctx.error("pair.visibility")}
-        ready={check.missing.length === 0}
+        blocker={blocker}
         onChange={(visibility) => onChange((d) => ({ ...d, visibility }))}
         onNext={onNext}
       />
@@ -146,7 +150,7 @@ function patchText(onChange: Change, group: Group, patch: Partial<AssetText>) {
   onChange((d) => ({ ...d, [group]: { ...d[group], ...patch } }))
 }
 
-function ModelFields({ scope, draft, facts, ctx, onChange }: { scope: number; draft: Draft; facts: AasFacts; ctx: Ctx; onChange: Change }) {
+function ModelFields({ scope, draft, facts, ctx, notice, onChange }: { scope: number; draft: Draft; facts: AasFacts; ctx: Ctx; notice: string | null; onChange: Change }) {
   const model = draft.model
   const none = draft.baseModel === NO_BASE_MODEL
   const baseId = `register-${scope}-model-base`
@@ -156,7 +160,7 @@ function ModelFields({ scope, draft, facts, ctx, onChange }: { scope: number; dr
       <h4 className="text-base font-semibold">모델 설명</h4>
       <div className="grid gap-x-6 gap-y-6 md:grid-cols-2">
         <TextField className="md:col-span-2" k="model.title" label={FIELD_NAME.title} ctx={ctx} value={model.title} placeholder="예: 용접 비드 불량 분류 v1" onChange={(title) => patchText(onChange, "model", { title })} />
-        <SelectField className="md:col-span-2" k="model.task" label={FIELD_NAME.task} ctx={ctx} value={model.task} origin={originOf(model.task, { aas: facts.task || null })} options={TASK_TYPES} onChange={(task) => patchText(onChange, "model", { task })} />
+        <SelectField className="md:col-span-2" k="model.task" label={FIELD_NAME.task} ctx={ctx} value={model.task} origin={originOf(model.task, { aas: facts.task || null })} options={TASK_TYPES} notice={notice} onChange={(task) => patchText(onChange, "model", { task })} />
         <SummaryField className="md:col-span-2" k="model.summary" ctx={ctx} value={model.summary} placeholder="무엇을 판단하는 모델이고 어디에 쓰는지 적어 주세요" onChange={(summary) => patchText(onChange, "model", { summary })} />
         <KeywordField k="model.keywords" ctx={ctx} value={model.keywords} onChange={(keywords) => patchText(onChange, "model", { keywords })} />
         <div className="hidden md:block" />
@@ -258,7 +262,7 @@ function TextField({ k, label, ctx, value, placeholder, className, onChange }: {
   )
 }
 
-function SelectField({ k, label, ctx, value, origin, options, className, onChange }: { k: MissingKey; label: string; ctx: Ctx; value: string; origin: Origin; options: readonly string[]; className?: string; onChange: (v: string) => void }) {
+function SelectField({ k, label, ctx, value, origin, options, notice, className, onChange }: { k: MissingKey; label: string; ctx: Ctx; value: string; origin: Origin; options: readonly string[]; notice?: string | null; className?: string; onChange: (v: string) => void }) {
   const id = ctx.id(k)
   const error = ctx.error(k)
   return (
@@ -281,6 +285,11 @@ function SelectField({ k, label, ctx, value, origin, options, className, onChang
           </option>
         ))}
       </select>
+      {notice ? (
+        <p role="status" data-task-mismatch className="text-sm font-medium leading-relaxed">
+          {notice}
+        </p>
+      ) : null}
     </ValueField>
   )
 }

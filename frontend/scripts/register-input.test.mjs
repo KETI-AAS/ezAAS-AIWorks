@@ -147,3 +147,50 @@ test("3 · 4단계로 넘길 때 공개 범위 한 값이 모델 · 데이터셋
   assert.equal(until({ ...weld, state: { ...weld.state, phase: "registering", outcome: "fail" } }), "failed")
   assert.equal(run.instance.failure.mismatches, undefined)
 })
+
+test("「다음」 이 안 되는 까닭은 누르기 전에도 한 줄로 보인다 — 추론 정보가 없는 항목이면 그 까닭부터", async () => {
+  const blocker = (html) => html.match(/<p[^>]*data-next-blocker[^>]*>(.*?)<\/p>/)?.[1].replace(/<!-- -->/g, "")
+  const quiet = async (change, from = picked) => {
+    const f = aasFactsOf(from.environment)
+    const draft = { ...newDraft(f), ...change }
+    const reads = await readFiles({ dataset: draft.datasetFile, input: draft.inputFile, answer: draft.answerFile }, f)
+    const check = checkDraft(draft, from.environment, f, reads)
+    return blocker(renderToStaticMarkup(React.createElement(AssetInputView, { scope: 1, draft, facts: f, check, showError: () => false, onTouch: none, onChange: none, onNext: none })))
+  }
+  const weld = await pickedOf("weld-qc-bundle")
+  const why = "아직 다음으로 갈 수 없어요. 이 Model Hub 항목에는 추론에 필요한 정보(모달리티 · 타깃 열 · 출력 이름)가 적혀 있지 않아 등록할 수 없어요. Model Hub에 적은 뒤 다시 골라 주세요."
+  assert.equal(await quiet({}, weld), why)
+  assert.equal(await quiet({ ...full, path: "zip", modelFile: new File(["x"], "a.zip"), category: "이미지 데이터" }, weld), why)
+  assert.equal(await quiet({}), "아직 다음으로 갈 수 없어요. 올리는 방법을 골라 주세요.")
+  assert.equal(await quiet({ ...full, visibility: "" }), "아직 다음으로 갈 수 없어요. 공개할지 비공개로 둘지 골라 주세요.")
+  assert.equal(await quiet({ ...full, datasetFile: null, problem: "classification" }), "아직 다음으로 갈 수 없어요. 분류 모델이에요. 분류 값을 읽을 데이터셋 파일(CSV)을 올려 주세요.")
+  assert.equal(await quiet(full), undefined)
+  const many = new File(["a,b,target\n" + Array.from({ length: 300 }, (_, i) => `1,2,${i}`).join("\n") + "\n"], "many.csv")
+  assert.equal(await quiet({ ...full, datasetFile: many, problem: "classification" }), "아직 다음으로 갈 수 없어요. 타깃 열의 값이 너무 많아 분류 값으로 읽지 못했어요. 문제 유형이 회귀인지 확인해 주세요.")
+})
+
+test("문제 유형은 AAS 로 미리 채워지고 사람이 고친다. 태스크와 다르면 두 칸 아래 같은 알림, 막지 않는다", async () => {
+  const notices = (html) => [...html.matchAll(/<p[^>]*data-task-mismatch[^>]*>(.*?)<\/p>/g)].map((m) => m[1])
+  const same = await render(full)
+  assert.match(same, /<option value="regression"[^>]*selected=""/)
+  assert.deepEqual(notices(same), [])
+
+  const labelled = new File(["a,b,target\n1,2,0\n3,4,1\n"], "train.csv")
+  const changed = { ...full, datasetFile: labelled, problem: "classification" }
+  const html = await render(changed)
+  assert.match(html, /<option value="classification"[^>]*selected=""/)
+  assert.match(text(html), /직접 고쳤어요\. Model Hub에는 회귀로 적혀 있어요\./)
+  const line = "고른 태스크는 Regression, 문제 유형은 분류예요. 서로 달라요 — 이대로도 등록할 수 있어요."
+  assert.deepEqual(notices(html), [line, line])
+  assert.equal(nextOff(html), false)
+
+  const draft = { ...newDraft(facts), ...changed }
+  const reads = await readFiles({ dataset: labelled, input: null, answer: null }, facts)
+  const check = checkDraft(draft, picked.environment, facts, reads)
+  assert.deepEqual(check.missing, [])
+  assert.deepEqual(check.inference.body.problem, { value: "classification", source: "screen" })
+  assert.deepEqual(check.inference.body.class_values, { value: ["0", "1"], source: "screen" })
+
+  assert.deepEqual(notices(await render({ ...full, model: { ...words, task: "OCR" } })), [])
+  assert.equal(notices(await render({ ...full, model: { ...words, task: "Classification" } })).length, 2)
+})

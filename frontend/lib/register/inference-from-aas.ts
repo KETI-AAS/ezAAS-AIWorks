@@ -8,9 +8,12 @@ export function inferenceFromAas(
   env: AasEnvironment,
   /** AAS 가 못 준 칸을 PCB 기본값 · 데이터셋 파일에서 메운 값(lib/register/pcb-defaults). 없으면 AAS 값만. */
   fill?: { problem: string; classValues: string[] },
+  /** 사람이 고른 문제 유형. 있으면 AAS 값 · 기본값보다 앞선다. */
+  chosenProblem = "",
 ): { ok: true; body: InferenceFieldsBody } | { ok: false; reason: string } {
   const prefill = aasPrefill(env)
   const form = formFromPrefill(prefill)
+  if (chosenProblem) form.problem = chosenProblem
   if (fill && !form.problem) form.problem = fill.problem
   if (fill && form.problem === "classification") form.classValues = fill.classValues.join(";")
   const gap = inferenceFieldsGap({

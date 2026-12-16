@@ -27,6 +27,8 @@ export type Draft = {
   datasetFile: File | null
   model: AssetText
   dataset: AssetText
+  /** 사람이 고른 문제 유형(classification · regression). 빈 글이면 AAS 값을 쓴다. */
+  problem: string
   /** 사람이 고른 카테고리. 빈 글이면 데이터셋 파일 · AAS 에서 정해지는 값을 쓴다. */
   category: string
   detailType: string
@@ -63,7 +65,7 @@ export function aasFactsOf(env: AasEnvironment): AasFacts {
 
 export function newDraft(facts: AasFacts): Draft {
   const text = (): AssetText => ({ title: "", task: facts.task, summary: "", keywords: [] })
-  return { path: null, droppedFile: null, modelFile: null, inputFile: null, answerFile: null, datasetFile: null, model: text(), dataset: text(), category: "", detailType: "", pythonVersion: "", baseModel: "", visibility: "" }
+  return { path: null, droppedFile: null, modelFile: null, inputFile: null, answerFile: null, datasetFile: null, model: text(), dataset: text(), problem: "", category: "", detailType: "", pythonVersion: "", baseModel: "", visibility: "" }
 }
 
 /** 올리는 방법을 바꾼다. 고른 파일은 방법에 딸린 것이라 비운다. */
@@ -148,6 +150,22 @@ function textMissing(group: "model" | "dataset", t: AssetText): Missing[] {
 const CHECKING: FileFieldState = { kind: "checking" }
 const CHECKING_MESSAGE = "파일을 확인하고 있어요."
 
+/** 추론 정보가 모자라 「다음」 이 막힌 까닭. 화면에서 풀 수 있는 것은 문제 유형과 데이터셋 파일뿐이라 그에 맞춰 말한다. */
+function inferenceBlock(d: Draft, facts: AasFacts, labels: DatasetLabels | null, reason: string): string {
+  const { modality, outputTarget, outputNames, problem } = facts.prefill
+  const absent = [!modality.value && "모달리티", !outputTarget.value && "타깃 열", !outputNames.value.length && "출력 이름"].filter(Boolean)
+  if (absent.length) return `이 Model Hub 항목에는 추론에 필요한 정보(${absent.join(" · ")})가 적혀 있지 않아 등록할 수 없어요. Model Hub에 적은 뒤 다시 골라 주세요.`
+  const chosen = d.problem || problem.value
+  if (chosen === "classification") {
+    if (!d.datasetFile) return "분류 모델이에요. 분류 값을 읽을 데이터셋 파일(CSV)을 올려 주세요."
+    if (!labels) return CHECKING_MESSAGE
+    if (!labels.ok) return labels.reason
+    if (labels.classValues.length === 0) return "타깃 열의 값이 너무 많아 분류 값으로 읽지 못했어요. 문제 유형이 회귀인지 확인해 주세요."
+  }
+  if (!chosen) return "문제 유형을 고르거나 데이터셋 파일(CSV)을 올려 주세요."
+  return reason
+}
+
 export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads: FileReads): DraftCheck {
   const fresh = {
     dataset: reads.of.dataset === d.datasetFile,
@@ -156,8 +174,8 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
   }
   const labels = fresh.dataset ? reads.labels : null
   const head = fresh.dataset ? reads.head : null
-  const inference = inferenceFromAas(env, labels?.ok ? { problem: PCB_DEFAULT_PROBLEM, classValues: labels.classValues } : undefined)
-  const problem = inference.ok ? inference.body.problem.value : facts.prefill.problem.value
+  const inference = inferenceFromAas(env, labels?.ok ? { problem: PCB_DEFAULT_PROBLEM, classValues: labels.classValues } : undefined, d.problem)
+  const problem = inference.ok ? inference.body.problem.value : d.problem || facts.prefill.problem.value
 
   const passThrough = !!d.modelFile && d.path !== null && isZipName(d.modelFile.name)
   const builds = d.path === "files" && !passThrough
@@ -214,7 +232,7 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
   else if (model.kind === "error") missing.push({ key: "model.file", message: model.message })
   if (builds && inputGap) missing.push({ key: "model.input", message: inputGap })
   if (builds && answerGap) missing.push({ key: "model.answer", message: answerGap })
-  if (!inference.ok) missing.push({ key: "model.inference", message: inference.reason })
+  if (!inference.ok) missing.push({ key: "model.inference", message: inferenceBlock(d, facts, labels, inference.reason) })
   missing.push(...textMissing("model", d.model))
   if (dataset.kind === "error") missing.push({ key: "dataset.file", message: dataset.message })
   else if (dataset.kind === "checking") missing.push({ key: "dataset.file", message: CHECKING_MESSAGE })
