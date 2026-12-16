@@ -1,24 +1,31 @@
 "use client"
 
-import { AlertTriangle, ArrowLeft, Boxes, Check, CheckCircle2, Database, Layers, Loader2, Lock, Pencil, RotateCcw, Search, X } from "lucide-react"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { AlertTriangle, ArrowLeft, Boxes, Check, CheckCircle2, Database, Layers, Loader2, Lock, Pencil, RotateCcw, X } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { NextAction, StatusTag, type Tone } from "@/components/works/primitives"
 import { AssetGroupForm, FILE_KEYS, fieldId, GROUP_ICON } from "@/components/works/register-form"
+import { HubList as HubListPanel, HubRow } from "@/components/works/hub-pick/hub-list"
+import { HubTree } from "@/components/works/hub-pick/hub-tree"
+import { useHubPick, type HubQuestions } from "@/components/works/hub-pick/use-hub-pick"
 import { cn } from "@/lib/utils"
-import type { AssetState, Group, HubData, HubInstance } from "@/lib/data-source/contract"
+import type { AssetState, Group, HubAnswer, HubData, HubInstance, HubList } from "@/lib/data-source/contract"
 import { checksOf, failIndex, formatSize, GROUP_LABEL, groupsOf, readiness } from "@/lib/data-source/view"
+import type { PickedHub } from "@/lib/works/hub-pick"
+import { legacyInstanceOf } from "@/lib/works/hub-pick-legacy"
 import { requiredFields } from "@/lib/works/register-fields"
 
 const STEP_MS = 550
 
 type Patch = Partial<AssetState> | ((s: AssetState) => Partial<AssetState>)
 
-export function Register({ instances, initialStates }: HubData) {
+type RegisterProps = HubData & HubQuestions & { initial: HubAnswer<HubList> }
+
+export function Register({ instances, initialStates, initial, search, tree }: RegisterProps) {
   const [states, setStates] = useState<Record<string, AssetState>>(initialStates)
-  const [importedId, setImportedId] = useState<string | null>(null)
-  const [query, setQuery] = useState("")
-  const instance = instances.find((i) => i.id === importedId && i.kind === "combined")
+  const [picked, setPicked] = useState<PickedHub | null>(null)
+  const hub = useHubPick(initial, { search, tree })
+  const instance = picked ? legacyInstanceOf(picked, instances) : undefined
   const state = instance ? states[instance.id] : undefined
 
   const patch = useCallback(
@@ -55,13 +62,6 @@ export function Register({ instances, initialStates }: HubData) {
     }, STEP_MS)
     return () => clearTimeout(timer)
   }, [runningKey, instances])
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return instances
-    return instances.filter((i) => i.name.toLowerCase().includes(q) || i.hubId.toLowerCase().includes(q))
-  }, [query, instances])
-  const visibleInstances = instance && state ? [instance] : filtered
 
   const phase = state?.phase
   const current = !phase ? 0 : phase === "edit" ? 1 : phase === "review" ? 2 : 3
@@ -102,35 +102,38 @@ export function Register({ instances, initialStates }: HubData) {
       <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
         <nav aria-label="내 Instance 목록" className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
           <h2 className="text-base font-semibold text-muted-foreground">내 Instance 목록</h2>
-          {!state ? <label className="relative">
-            <span className="sr-only">instance 이름 또는 ID로 찾기</span>
-            <Search aria-hidden className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="이름 또는 Instance ID" className="h-11 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-          </label> : null}
-          <ul className="flex flex-col gap-2">
-            {visibleInstances.map((item) => {
-              return (
-                <li key={item.id} className={cn("rounded-xl border bg-card p-3", item.id === importedId ? "border-primary" : "border-border")}>
-                  <p className="text-sm font-semibold leading-snug">{item.name}</p>
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="text-xs text-muted-foreground">{item.uploadedAt}</span>
-                    <button type="button" disabled={item.kind !== "combined"} onClick={() => setImportedId(item.id)} className="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:opacity-60">
-                      {item.id === importedId ? "가져옴 ✓" : "가져오기 →"}
-                    </button>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-          {visibleInstances.length === 0 ? <p className="text-sm text-muted-foreground">{query.trim() ? "검색 결과가 없어요." : "가져올 Instance가 없어요."}</p> : null}
+          {picked && state ? (
+            <>
+              <ul className="flex flex-col gap-2">
+                <HubRow item={picked.item} open fetched />
+              </ul>
+              {state.phase === "edit" ? (
+                <button type="button" onClick={() => setPicked(null)} className="inline-flex items-center gap-1.5 self-start rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10">
+                  <ArrowLeft aria-hidden className="size-4" /> 다른 항목 고르기
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <HubListPanel
+              query={hub.query}
+              view={hub.list}
+              openKey={hub.opened?.item.instance_key ?? null}
+              fetchedKey={hub.opened?.view.kind === "ok" ? hub.opened.item.instance_key : null}
+              onQuery={hub.type}
+              onFetch={hub.open}
+              onRetry={hub.retryList}
+            />
+          )}
         </nav>
 
-        {instance && state ? (
+        {picked && instance && state ? (
           <Workspace key={instance.id} instance={instance} state={state} onPatch={(n) => patch(instance.id, n)} />
+        ) : hub.opened ? (
+          <HubTree item={hub.opened.item} view={hub.opened.view} onRetry={() => hub.open(hub.opened!.item)} onContinue={setPicked} />
         ) : (
           <section className="flex min-h-72 flex-col items-center justify-center rounded-2xl bg-card p-8 text-center ring-1 ring-border">
             <Layers aria-hidden className="mb-4 size-9 text-primary" />
-            <h2 className="text-xl font-bold">{instances.length > 0 ? "가져올 Instance를 선택해 주세요" : "등록할 Instance가 없어요"}</h2>
+            <h2 className="text-xl font-bold">{initial.state === "ok" && initial.data.items.length > 0 ? "가져올 Instance를 선택해 주세요" : "등록할 Instance가 없어요"}</h2>
           </section>
         )}
       </div>

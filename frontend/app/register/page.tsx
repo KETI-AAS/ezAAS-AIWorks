@@ -9,8 +9,23 @@ export const metadata: Metadata = {
   description: "Model Hub에 올린 항목에 실제 모델·데이터 파일을 연결해 등록하고, 자동 검증 후 바로 사용하세요.",
 }
 
+// 페이지 밖에 둔다 — 안에 두면 서버 함수가 이 함수를 붙잡아 브라우저로 보내려 한다.
+const list = (q: string) => ({ q, includeDeleted: false, limit: 50, offset: 0 })
+
 export default async function RegisterPage() {
-  const hub = await (await dataSource()).hub()
+  const source = await dataSource()
+  const hub = await source.hub()
   if (hub.state !== "ok") return <NotYet />
-  return <Register {...hub.data} />
+
+  // 첫 단계가 브라우저에서 부르는 물음 둘. 누구나 부를 수 있는 끝점이라, 실제 자료를 채울 때 로그인 확인이 이 안에 있어야 한다.
+  async function search(q: string) {
+    "use server"
+    return (await dataSource()).hubItems(list(String(q)))
+  }
+  async function tree(instanceKey: number) {
+    "use server"
+    return (await dataSource()).hubEnvironment(Number(instanceKey))
+  }
+
+  return <Register {...hub.data} initial={await source.hubItems(list(""))} search={search} tree={tree} />
 }
