@@ -13,19 +13,7 @@ import {
 } from "lucide-react"
 
 import { ProgressBar, StateIcon } from "@/components/concepts/state-icon"
-import {
-  type ConceptScreen,
-  type StepState,
-  canCompleteRegistration,
-  extracted,
-  hubAccount,
-  nextActions,
-  registrationBlocker,
-  selectedInstance,
-  uploads,
-  verificationChecks,
-  verificationSummary,
-} from "@/lib/concept-sample"
+import type { ConceptData, ConceptScreen, StepState } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 
 const globalNav = ["탐색", "내 자산", "실행", "학습", "관리"]
@@ -44,7 +32,8 @@ function railFor(screen: ConceptScreen): RailItem[] {
   ]
 }
 
-export function ConceptWorkspace({ screen }: { screen: ConceptScreen }) {
+export function ConceptWorkspace({ conceptData, screen }: { conceptData: ConceptData; screen: ConceptScreen }) {
+  const { canCompleteRegistration, extracted, hubAccount, registrationBlocker, selectedInstance, uploads, verificationSummary } = conceptData
   const rail = railFor(screen)
   const activeLabel = screen === "register" ? "실제 파일 연결" : "파일 검증"
 
@@ -125,7 +114,7 @@ export function ConceptWorkspace({ screen }: { screen: ConceptScreen }) {
         {/* 중앙 작업 영역 */}
         <main className="flex min-h-0 flex-col">
           <div className="flex-1 overflow-y-auto p-6">
-            {screen === "register" ? <WorkspaceRegister /> : <WorkspaceVerify />}
+            {screen === "register" ? <WorkspaceRegister conceptData={conceptData} /> : <WorkspaceVerify conceptData={conceptData} />}
           </div>
           <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-border bg-card px-6 py-3">
             {screen === "register" ? (
@@ -211,7 +200,8 @@ export function ConceptWorkspace({ screen }: { screen: ConceptScreen }) {
   )
 }
 
-function WorkspaceRegister() {
+function WorkspaceRegister({ conceptData }: { conceptData: ConceptData }) {
+  const { selectedInstance, uploads } = conceptData
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -279,7 +269,8 @@ function WorkspaceRegister() {
   )
 }
 
-function WorkspaceVerify() {
+function WorkspaceVerify({ conceptData }: { conceptData: ConceptData }) {
+  const { nextActions, verificationChecks, verificationSummary } = conceptData
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-end justify-between gap-4">

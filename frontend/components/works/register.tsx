@@ -6,30 +6,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { NextAction, StatusTag, type Tone } from "@/components/works/primitives"
 import { AssetGroupForm, FILE_KEYS, fieldId, GROUP_ICON } from "@/components/works/register-form"
 import { cn } from "@/lib/utils"
-import {
-  checksOf,
-  failIndex,
-  formatSize,
-  GROUP_LABEL,
-  groupsOf,
-  HUB_INSTANCES,
-  INITIAL_STATES,
-  readiness,
-  type AssetState,
-  type Group,
-  type HubInstance,
-} from "@/lib/works/hub-instances"
+import type { AssetState, Group, HubData, HubInstance } from "@/lib/data-source/contract"
+import { checksOf, failIndex, formatSize, GROUP_LABEL, groupsOf, readiness } from "@/lib/data-source/view"
 import { requiredFields } from "@/lib/works/register-fields"
 
 const STEP_MS = 550
 
 type Patch = Partial<AssetState> | ((s: AssetState) => Partial<AssetState>)
 
-export function Register() {
-  const [states, setStates] = useState<Record<string, AssetState>>(INITIAL_STATES)
+export function Register({ instances, initialStates }: HubData) {
+  const [states, setStates] = useState<Record<string, AssetState>>(initialStates)
   const [importedId, setImportedId] = useState<string | null>(null)
   const [query, setQuery] = useState("")
-  const instance = HUB_INSTANCES.find((i) => i.id === importedId && i.kind === "combined")
+  const instance = instances.find((i) => i.id === importedId && i.kind === "combined")
   const state = instance ? states[instance.id] : undefined
 
   const patch = useCallback(
@@ -48,7 +37,7 @@ export function Register() {
     const timer = setTimeout(() => {
       setStates((prev) => {
         const next = { ...prev }
-        for (const inst of HUB_INSTANCES) {
+        for (const inst of instances) {
           const s = prev[inst.id]
           if (!s) continue
           if (s.phase === "registering") {
@@ -65,13 +54,13 @@ export function Register() {
       })
     }, STEP_MS)
     return () => clearTimeout(timer)
-  }, [runningKey])
+  }, [runningKey, instances])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return HUB_INSTANCES
-    return HUB_INSTANCES.filter((i) => i.name.toLowerCase().includes(q) || i.hubId.toLowerCase().includes(q))
-  }, [query])
+    if (!q) return instances
+    return instances.filter((i) => i.name.toLowerCase().includes(q) || i.hubId.toLowerCase().includes(q))
+  }, [query, instances])
   const visibleInstances = instance && state ? [instance] : filtered
 
   const phase = state?.phase
@@ -141,7 +130,7 @@ export function Register() {
         ) : (
           <section className="flex min-h-72 flex-col items-center justify-center rounded-2xl bg-card p-8 text-center ring-1 ring-border">
             <Layers aria-hidden className="mb-4 size-9 text-primary" />
-            <h2 className="text-xl font-bold">{HUB_INSTANCES.length > 0 ? "가져올 Instance를 선택해 주세요" : "등록할 Instance가 없어요"}</h2>
+            <h2 className="text-xl font-bold">{instances.length > 0 ? "가져올 Instance를 선택해 주세요" : "등록할 Instance가 없어요"}</h2>
           </section>
         )}
       </div>

@@ -1,19 +1,7 @@
 import { Boxes, Database, FileArchive, FileCode2, Plus, Search, type LucideIcon } from "lucide-react"
 
 import { ProgressBar, StateIcon } from "@/components/concepts/state-icon"
-import {
-  type ConceptScreen,
-  type LibraryAsset,
-  type StepState,
-  canCompleteRegistration,
-  extracted,
-  libraryAssets,
-  registrationBlocker,
-  selectedInstance,
-  uploads,
-  verificationChecks,
-  verificationSummary,
-} from "@/lib/concept-sample"
+import type { ConceptData, ConceptScreen, LibraryAsset, StepState } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 
 const statusText: Record<LibraryAsset["status"], { label: string; state: StepState }> = {
@@ -23,7 +11,8 @@ const statusText: Record<LibraryAsset["status"], { label: string; state: StepSta
   warn: { label: "확인 필요", state: "warn" },
 }
 
-export function ConceptAssets({ screen }: { screen: ConceptScreen }) {
+export function ConceptAssets({ conceptData, screen }: { conceptData: ConceptData; screen: ConceptScreen }) {
+  const { canCompleteRegistration, libraryAssets, registrationBlocker, selectedInstance } = conceptData
   const assets = libraryAssets.map((a) =>
     a.id === "surface" && screen === "verify" ? { ...a, status: "warn" as const, updated: "1분 전" } : a,
   )
@@ -101,14 +90,14 @@ export function ConceptAssets({ screen }: { screen: ConceptScreen }) {
               <h2 className="text-xl font-semibold">{selected.name}</h2>
             </div>
 
-            <RelationshipMap screen={screen} />
+            <RelationshipMap conceptData={conceptData} screen={screen} />
 
             {screen === "register" ? (
               <p className="text-sm text-muted-foreground">
                 세 칸이 모두 채워지면 자산이 등록되고, 각 칸에서 검증 결과를 바로 확인할 수 있습니다.
               </p>
             ) : (
-              <VerificationMatrix />
+              <VerificationMatrix conceptData={conceptData} />
             )}
           </div>
         </main>
@@ -143,7 +132,8 @@ export function ConceptAssets({ screen }: { screen: ConceptScreen }) {
   )
 }
 
-function RelationshipMap({ screen }: { screen: ConceptScreen }) {
+function RelationshipMap({ conceptData, screen }: { conceptData: ConceptData; screen: ConceptScreen }) {
+  const { extracted, selectedInstance, uploads, verificationChecks } = conceptData
   const model = uploads.find((u) => u.kind === "model")!
   const data = uploads.find((u) => u.kind === "data")!
   const after = screen === "verify"
@@ -234,7 +224,8 @@ function Connector({ active, label }: { active?: boolean; label?: string }) {
   )
 }
 
-function VerificationMatrix() {
+function VerificationMatrix({ conceptData }: { conceptData: ConceptData }) {
+  const { verificationChecks, verificationSummary } = conceptData
   return (
     <section className="flex flex-col gap-3">
       <h3 className="text-sm font-medium">

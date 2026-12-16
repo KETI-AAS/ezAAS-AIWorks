@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Circle, Loader2, Lock } from "lucide-react"
 
-import type { StepState } from "@/lib/concept-sample"
+import type { StepState } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 
 const stateLabel: Record<StepState, string> = {

@@ -1,4 +1,4 @@
-import type { ConceptId } from "@/lib/concept-sample"
+import type { ConceptId } from "@/lib/data-source/contract"
 
 export type ConceptNote = {
   id: ConceptId

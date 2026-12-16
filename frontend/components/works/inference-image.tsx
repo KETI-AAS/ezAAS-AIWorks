@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { ConfidenceBar, RunPanel, useSimulatedRun } from "@/components/works/inference-shared"
 import { DemoNote, StatusTag } from "@/components/works/primitives"
-import type { Dataset, Model } from "@/lib/registry-data"
+import type { Dataset, Model } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 import { demoImageResult, type ImageInputSpec } from "@/lib/works/io-schema"
 

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 
 import { SeriesCsvRunner } from "@/components/works/inference-series"
 import { DemoNote, StatusTag } from "@/components/works/primitives"
-import type { Model } from "@/lib/registry-data"
+import type { Model } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 import type { SeriesChannel, SeriesInputSpec } from "@/lib/works/io-schema"
 

@@ -2,11 +2,11 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { AasEditLayout } from "@/components/registry/aas-edit-layout"
-import { buildDatasetAasEnv } from "@/lib/aas/mock-aas"
-import { datasets, getDataset } from "@/lib/registry-data"
+import { NotYet } from "@/components/works/not-yet"
+import { dataSource } from "@/lib/data-source"
 
-export function generateStaticParams() {
-  return datasets.map((d) => ({ id: d.id }))
+export async function generateStaticParams() {
+  return (await (await dataSource()).staticIds("dataset")).map((id) => ({ id }))
 }
 
 export async function generateMetadata({
@@ -15,9 +15,10 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id } = await params
-  const dataset = getDataset(id)
-  if (!dataset) return { title: "Dataset Not Found" }
-  return { title: `${dataset.name} · AAS 모델 수정` }
+  const found = await (await dataSource()).aasEdit("dataset", id)
+  if (found.state !== "ok") return { title: "아직 없음 · AI Works" }
+  if (!found.data) return { title: "Dataset Not Found" }
+  return { title: `${found.data.name} · AAS 모델 수정` }
 }
 
 export default async function DatasetAasEditPage({
@@ -26,19 +27,20 @@ export default async function DatasetAasEditPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const dataset = getDataset(id)
-  if (!dataset) notFound()
+  const found = await (await dataSource()).aasEdit("dataset", id)
+  if (found.state !== "ok") return <NotYet />
+  if (!found.data) notFound()
 
   return (
     <AasEditLayout
-      entityId={dataset.id}
+      entityId={found.data.id}
       entityKind="dataset"
-      title={dataset.name}
+      title={found.data.name}
       listLabel="AI Dataset"
       listHref="/datasets"
-      backHref={`/datasets/${dataset.id}`}
-      versionMeta={dataset.versions}
-      env={buildDatasetAasEnv(dataset)}
+      backHref={`/datasets/${found.data.id}`}
+      versionMeta={found.data.versions}
+      env={found.data.env}
     />
   )
 }

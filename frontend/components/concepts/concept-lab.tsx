@@ -7,7 +7,7 @@ import { ConceptAssets } from "@/components/concepts/concept-assets"
 import { ConceptGuided } from "@/components/concepts/concept-guided"
 import { comparisonRows, conceptNotes } from "@/components/concepts/concept-notes"
 import { ConceptWorkspace } from "@/components/concepts/concept-workspace"
-import type { ConceptId, ConceptScreen } from "@/lib/concept-sample"
+import type { ConceptData, ConceptId, ConceptScreen } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 
 const screens: { id: ConceptScreen; label: string }[] = [
@@ -15,7 +15,7 @@ const screens: { id: ConceptScreen; label: string }[] = [
   { id: "verify", label: "② 검증 결과 · 다음 행동" },
 ]
 
-export function ConceptLab() {
+export function ConceptLab({ data }: { data: ConceptData }) {
   const [concept, setConcept] = useState<ConceptId>("a")
   const [screen, setScreen] = useState<ConceptScreen>("register")
   const [notesOpen, setNotesOpen] = useState(true)
@@ -124,9 +124,9 @@ export function ConceptLab() {
           className="h-[820px] overflow-hidden rounded-lg border border-border shadow-sm"
           aria-label={`${note.name} 시안 미리보기`}
         >
-          {concept === "a" && <ConceptWorkspace screen={screen} />}
-          {concept === "b" && <ConceptGuided screen={screen} />}
-          {concept === "c" && <ConceptAssets screen={screen} />}
+          {concept === "a" && <ConceptWorkspace conceptData={data} screen={screen} />}
+          {concept === "b" && <ConceptGuided conceptData={data} screen={screen} />}
+          {concept === "c" && <ConceptAssets conceptData={data} screen={screen} />}
         </div>
 
         <section aria-labelledby="compare-title" className="flex flex-col gap-3">

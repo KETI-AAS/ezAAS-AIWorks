@@ -1,19 +1,7 @@
 import { ArrowRight, ChevronDown, CircleHelp, Play } from "lucide-react"
 
 import { ProgressBar, StateIcon } from "@/components/concepts/state-icon"
-import {
-  type ConceptScreen,
-  type StepState,
-  canCompleteRegistration,
-  extracted,
-  hubAccount,
-  nextActions,
-  registrationBlocker,
-  selectedInstance,
-  uploads,
-  verificationChecks,
-  verificationSummary,
-} from "@/lib/concept-sample"
+import type { ConceptData, ConceptScreen, StepState } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 
 type Stage = { label: string; state: StepState }
@@ -30,7 +18,8 @@ function journeyFor(screen: ConceptScreen): Stage[] {
   ]
 }
 
-export function ConceptGuided({ screen }: { screen: ConceptScreen }) {
+export function ConceptGuided({ conceptData, screen }: { conceptData: ConceptData; screen: ConceptScreen }) {
+  const { hubAccount } = conceptData
   const journey = journeyFor(screen)
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
@@ -74,14 +63,15 @@ export function ConceptGuided({ screen }: { screen: ConceptScreen }) {
 
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-2xl flex-col gap-8 px-6 py-10">
-          {screen === "register" ? <GuidedRegister /> : <GuidedVerify />}
+          {screen === "register" ? <GuidedRegister conceptData={conceptData} /> : <GuidedVerify conceptData={conceptData} />}
         </div>
       </main>
     </div>
   )
 }
 
-function GuidedRegister() {
+function GuidedRegister({ conceptData }: { conceptData: ConceptData }) {
+  const { canCompleteRegistration, extracted, registrationBlocker, selectedInstance, uploads } = conceptData
   const pending = uploads.find((u) => u.state !== "done")
   return (
     <>
@@ -191,7 +181,8 @@ function ChecklistRow({
   )
 }
 
-function GuidedVerify() {
+function GuidedVerify({ conceptData }: { conceptData: ConceptData }) {
+  const { nextActions, verificationChecks, verificationSummary } = conceptData
   const [recommended, ...others] = nextActions
   return (
     <>

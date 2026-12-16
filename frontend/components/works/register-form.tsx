@@ -4,7 +4,8 @@ import { AlertTriangle, Boxes, Check, Database, FileUp, Loader2, Plus, X } from 
 import { useEffect, useId, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
-import { formatSize, GROUP_LABEL, readiness, type AssetState, type Group, type HubInstance } from "@/lib/works/hub-instances"
+import type { AssetState, Group, HubInstance } from "@/lib/data-source/contract"
+import { formatSize, GROUP_LABEL, readiness } from "@/lib/data-source/view"
 import {
   DETAIL_TYPES_BY_CATEGORY,
   KEYWORD_SUGGESTIONS,

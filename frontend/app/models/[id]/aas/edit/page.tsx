@@ -2,11 +2,11 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { AasEditLayout } from "@/components/registry/aas-edit-layout"
-import { buildModelAasEnv } from "@/lib/aas/mock-aas"
-import { getModel, models } from "@/lib/registry-data"
+import { NotYet } from "@/components/works/not-yet"
+import { dataSource } from "@/lib/data-source"
 
-export function generateStaticParams() {
-  return models.map((m) => ({ id: m.id }))
+export async function generateStaticParams() {
+  return (await (await dataSource()).staticIds("model")).map((id) => ({ id }))
 }
 
 export async function generateMetadata({
@@ -15,9 +15,10 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id } = await params
-  const model = getModel(id)
-  if (!model) return { title: "Model Not Found" }
-  return { title: `${model.name} · AAS 모델 수정` }
+  const found = await (await dataSource()).aasEdit("model", id)
+  if (found.state !== "ok") return { title: "아직 없음 · AI Works" }
+  if (!found.data) return { title: "Model Not Found" }
+  return { title: `${found.data.name} · AAS 모델 수정` }
 }
 
 export default async function ModelAasEditPage({
@@ -26,19 +27,20 @@ export default async function ModelAasEditPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const model = getModel(id)
-  if (!model) notFound()
+  const found = await (await dataSource()).aasEdit("model", id)
+  if (found.state !== "ok") return <NotYet />
+  if (!found.data) notFound()
 
   return (
     <AasEditLayout
-      entityId={model.id}
+      entityId={found.data.id}
       entityKind="model"
-      title={model.name}
+      title={found.data.name}
       listLabel="AI Model"
       listHref="/models"
-      backHref={`/models/${model.id}`}
-      versionMeta={model.versions}
-      env={buildModelAasEnv(model)}
+      backHref={`/models/${found.data.id}`}
+      versionMeta={found.data.versions}
+      env={found.data.env}
     />
   )
 }

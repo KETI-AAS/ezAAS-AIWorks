@@ -4,10 +4,10 @@ import { ArrowRight, CalendarDays, Database, GraduationCap, SlidersHorizontal } 
 import Image from "next/image"
 import Link from "next/link"
 
-import { getModel } from "@/lib/registry-data"
+import type { Model } from "@/lib/data-source/contract"
 import { useTrainingHistory } from "@/lib/works/training-history"
 
-export function MyPage() {
+export function MyPage({ models }: { models: Model[] }) {
   const history = useTrainingHistory()
   const modelCount = new Set(history.map((entry) => entry.modelId)).size
 
@@ -49,7 +49,7 @@ export function MyPage() {
         ) : (
           <ul className="flex flex-col gap-3">
             {history.map((entry) => {
-              const source = getModel(entry.modelId)
+              const source = models.find((m) => m.id === entry.modelId)
               return (
                 <li key={entry.id} className="rounded-2xl border border-border bg-card p-5 md:p-6">
                   <div className="flex flex-col gap-5 md:flex-row md:items-start">

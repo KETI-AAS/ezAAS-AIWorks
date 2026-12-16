@@ -4,12 +4,11 @@ import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, Check, CheckCircle2, D
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { DemoNote, KeyValues, NextAction, StatusTag, TechDetails } from "@/components/works/primitives"
-import { getDataset, getModel, models, type Model } from "@/lib/registry-data"
+import type { Model, TrainingData, TrainingScore } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
-import { nextVersion, PERFORMANCE_METRICS, primaryMetric, TRAINING_LOG_LINES, TRAINING_MAPPING_ROWS } from "@/lib/training-data"
 import { saveTrainingHistory } from "@/lib/works/training-history"
 import { recordTrainingCompletion } from "@/lib/works/training-usage"
 import { setCurrentModel, useCurrentModelId } from "@/lib/works/work-context"
@@ -33,7 +32,7 @@ const MODEL_FILTER_CLASS = "h-11 min-w-0 rounded-lg border border-border bg-card
 
 const isImageModel = (m: Model) => m.dataType === "이미지" || m.task !== "Anomaly Detection"
 
-function prepItemsFor(model: Model): PrepItem[] {
+function prepItemsFor(model: Model, mappingRows: TrainingData["mappingRows"]): PrepItem[] {
   if (isImageModel(model)) {
     return [
       { id: "resize", kind: "auto", title: "사진 크기를 AI가 받는 크기로 맞췄어요", detail: "1,260장 모두 AI 입력 크기에 맞게 조정" },
@@ -43,7 +42,7 @@ function prepItemsFor(model: Model): PrepItem[] {
       { id: "blur", kind: "review", title: "흐린 사진이 14장 있어요", detail: "초점이 맞지 않은 사진은 결함을 잘못 배울 수 있어요." },
     ]
   }
-  return TRAINING_MAPPING_ROWS.map((r) => ({
+  return mappingRows.map((r) => ({
     id: r.column,
     kind: r.status === "auto" ? "auto" : "review",
     choice: r.status === "excluded" ? "exclude" : undefined,
@@ -52,14 +51,16 @@ function prepItemsFor(model: Model): PrepItem[] {
   }))
 }
 
-export function Training() {
+export function Training({ data }: { data: TrainingData }) {
+  const { models, datasets, defaultModelId, mappingRows, logLines } = data
+  const getModel = (id: string) => models.find((m) => m.id === id)
   const params = useSearchParams()
   const router = useRouter()
   const [ctxId] = useCurrentModelId()
-  const initialId = params.get("model") ?? ctxId ?? "yolov8-car-inspection"
-  const [modelId, setModelId] = useState(getModel(initialId) ? initialId : "yolov8-car-inspection")
+  const initialId = params.get("model") ?? ctxId ?? defaultModelId
+  const [modelId, setModelId] = useState(getModel(initialId) ? initialId : defaultModelId)
   const model = getModel(modelId)!
-  const dataset = getDataset(model.datasetId)
+  const dataset = datasets.find((d) => d.id === model.datasetId)
   const [modelQuery, setModelQuery] = useState("")
   const [modelTask, setModelTask] = useState("")
   const [modelDataType, setModelDataType] = useState("")
@@ -75,7 +76,7 @@ export function Training() {
     params.get("view") === "result" ? { name: "line2_exterior_1124.zip", summary: "사진 1,260장 · 라벨 포함" } : null,
   )
   const [items, setItems] = useState<PrepItem[]>(() =>
-    prepItemsFor(model).map((i) => (params.get("view") === "result" && i.kind === "review" ? { ...i, choice: "keep" } : i)),
+    prepItemsFor(model, mappingRows).map((i) => (params.get("view") === "result" && i.kind === "review" ? { ...i, choice: "keep" } : i)),
   )
   const [showPrepReview, setShowPrepReview] = useState(params.get("view") === "result")
   const [mode, setMode] = useState<"quick" | "precise">("quick")
@@ -98,7 +99,7 @@ export function Training() {
     setModelId(id)
     setCurrentModel(id)
     setFile(null)
-    setItems(prepItemsFor(getModel(id)!))
+    setItems(prepItemsFor(getModel(id)!, mappingRows))
     setProgress(0)
   }
 
@@ -129,7 +130,7 @@ export function Training() {
         saveTrainingHistory({
           modelId: model.id,
           modelName: model.name,
-          version: nextVersion(model.version),
+          version: data.nextVersions[model.id],
           fileName: file?.name ?? "예시 데이터",
           mode,
           epoch: mode === "quick" ? 10 : epoch,
@@ -150,7 +151,7 @@ export function Training() {
   const restart = () => {
     stop()
     setFile(null)
-    setItems(prepItemsFor(model))
+    setItems(prepItemsFor(model, mappingRows))
     setStep("data")
     router.replace(`/training?model=${model.id}`)
   }
@@ -260,7 +261,7 @@ export function Training() {
           headingRef={headingRef}
           onFile={(f) => {
             setFile(f)
-            setItems(prepItemsFor(model))
+            setItems(prepItemsFor(model, mappingRows))
             setShowPrepReview(false)
           }}
           onNext={() => setStep("prep")}
@@ -464,7 +465,7 @@ export function Training() {
               <div className="flex flex-col gap-4" aria-live="polite">
                 <div className="flex items-baseline justify-between">
                   <span className="text-lg font-medium">
-                    {TRAINING_LOG_LINES[Math.min(Math.floor((progress / 100) * (TRAINING_LOG_LINES.length - 1)), TRAINING_LOG_LINES.length - 1)]}
+                    {logLines[Math.min(Math.floor((progress / 100) * (logLines.length - 1)), logLines.length - 1)]}
                   </span>
                   <span className="text-4xl font-bold tabular-nums">{progress}%</span>
                 </div>
@@ -499,7 +500,7 @@ export function Training() {
                   { label: "바탕 AI", value: `${model.name} ${model.version}` },
                   { label: "내 데이터", value: `${file?.name} · ${file?.summary}` },
                   { label: "기본 데이터", value: dataset?.name ?? "-" },
-                  { label: "새 버전", value: nextVersion(model.version) },
+                  { label: "새 버전", value: data.nextVersions[model.id] },
                 ]}
               />
             </div>
@@ -519,7 +520,7 @@ export function Training() {
         </section>
       ) : null}
 
-      {step === "result" ? <ResultStep model={model} fileName={file?.name ?? "line2_exterior_1124.zip"} mode={mode} epoch={mode === "quick" ? 10 : epoch} splitRatio={splitRatio} headingRef={headingRef} onRestart={restart} /> : null}
+      {step === "result" ? <ResultStep model={model} score={data.scores[model.id] ?? null} version={data.nextVersions[model.id]} performanceMetrics={data.performanceMetrics} fileName={file?.name ?? "line2_exterior_1124.zip"} mode={mode} epoch={mode === "quick" ? 10 : epoch} splitRatio={splitRatio} headingRef={headingRef} onRestart={restart} /> : null}
     </div>
   )
 }
@@ -762,6 +763,9 @@ function DataStep({
 
 function ResultStep({
   model,
+  score,
+  version,
+  performanceMetrics,
   fileName,
   mode,
   epoch,
@@ -770,6 +774,9 @@ function ResultStep({
   headingRef,
 }: {
   model: Model
+  score: TrainingScore | null
+  version: string
+  performanceMetrics: TrainingData["performanceMetrics"]
   fileName: string
   mode: "quick" | "precise"
   epoch: number
@@ -777,10 +784,6 @@ function ResultStep({
   onRestart: () => void
   headingRef: React.RefObject<HTMLHeadingElement | null>
 }) {
-  const base = primaryMetric(model)
-  const baseValue = Number(base.value)
-  const nextValue = useMemo(() => Math.min(0.999, baseValue + 0.021), [baseValue])
-  const version = nextVersion(model.version)
   return (
     <section aria-labelledby="t-result" className="flex flex-col gap-6">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -797,15 +800,15 @@ function ResultStep({
           <div className="mt-2 grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1 rounded-xl bg-muted/60 p-5">
               <span className="text-sm text-muted-foreground">기존 {model.version}</span>
-              <span className="text-4xl font-bold tabular-nums text-muted-foreground">{(baseValue * 100).toFixed(1)}</span>
+              <span className="text-4xl font-bold tabular-nums text-muted-foreground">{score ? (score.base * 100).toFixed(1) : "아직 없음"}</span>
             </div>
             <div className="flex flex-col gap-1 rounded-xl bg-success/10 p-5">
               <span className="text-sm text-success">새 {version}</span>
-              <span className="text-4xl font-bold tabular-nums">{(nextValue * 100).toFixed(1)}</span>
+              <span className="text-4xl font-bold tabular-nums">{score ? (score.next * 100).toFixed(1) : "아직 없음"}</span>
             </div>
           </div>
           <p className="text-sm text-muted-foreground">
-            숫자는 100점 만점 기준 {base.label} 점수예요. 데모용 예시 값이며 실제 학습 결과가 아닙니다.
+            {score ? <>숫자는 100점 만점 기준 {score.label} 점수예요. 데모용 예시 값이며 실제 학습 결과가 아닙니다.</> : "점수는 아직 없음"}
           </p>
         </div>
         <div className="flex flex-col gap-4">
@@ -843,7 +846,7 @@ function ResultStep({
             </tr>
           </thead>
           <tbody>
-            {PERFORMANCE_METRICS.map((m) => (
+            {(performanceMetrics ?? []).map((m) => (
               <tr key={m.label} className="border-t border-border">
                 <td className="py-2">{m.label}</td>
                 <td className="py-2 tabular-nums">{m.base.toFixed(3)}</td>
@@ -852,6 +855,7 @@ function ResultStep({
             ))}
           </tbody>
         </table>
+        {performanceMetrics === null ? <p className="py-2 text-[15px] text-muted-foreground">아직 없음</p> : null}
       </TechDetails>
       <p className="text-sm text-muted-foreground">
         다른 AI도 살펴보려면{" "}

@@ -6,11 +6,11 @@ import { ImageInference } from "@/components/works/inference-image"
 import { SeriesInference } from "@/components/works/inference-series-direct"
 import { KeyValues, NextAction, TechDetails } from "@/components/works/primitives"
 import { SetCurrentModel } from "@/components/works/set-current-model"
-import { models, type Dataset, type Model } from "@/lib/registry-data"
+import type { Dataset, Model } from "@/lib/data-source/contract"
 import { inputSpecOf } from "@/lib/works/io-schema"
 import { useCaseOf } from "@/lib/works/plain"
 
-export function Inference({ model, dataset }: { model: Model; dataset: Dataset }) {
+export function Inference({ model, dataset, models }: { model: Model; dataset: Dataset; models: Model[] }) {
   const router = useRouter()
   const uc = useCaseOf(model.task)
   const spec = inputSpecOf(model, dataset)
