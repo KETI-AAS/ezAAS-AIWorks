@@ -44,7 +44,7 @@ export function ResultPanel({ view, onReplace, onAgain, address }: Props) {
         <CheckCircle2 aria-hidden className="size-5 shrink-0 text-success" />
         <span>
           <span className="font-semibold">등록 완료</span>
-          {view.supersedes !== null ? <span className="text-muted-foreground"> · 앞서 추론 준비를 마치지 못한 버전 {view.supersedes}을 이 등록이 대신했어요</span> : null}
+          {view.supersedes !== null ? <span className="text-muted-foreground"> · 앞서 등록한 버전 {view.supersedes}을 이 등록이 대신했어요</span> : null}
         </span>
       </div>
 

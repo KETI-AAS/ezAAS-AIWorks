@@ -3,7 +3,8 @@
  *
  * 상태는 모델 제목의 낱말로 고른다(「추론 가능」 · 「어긋남」 · 「준비 실패」 · 「파일 큼」, 없으면 준비 중).
  * 한 번 적은 값은 읽을 때마다 같다. 시간이 지나 바뀌는 것은 없다.
- * 같은 Hub 항목을 다시 등록하면: 앞 등록이 준비를 못 마쳤으면 새 등록이 대신하고, 아니면 이미 등록됨(409)이다.
+ * 같은 Hub 항목을 다시 등록하면 등록 서비스와 같은 두 경우만 새 등록이 대신하고(757707f db_supersede.py), 나머지는 이미 등록됨(409)이다:
+ * 업로드 검사 실패(견본에서는 「준비 실패」), 「다른 모델」 로 잠김(확장자가 다르거나 출력 이름이 하나도 안 겹침 — 견본에서는 「어긋남」).
  */
 import type { Readiness, Registered, RegisterAsk, RegistrationLookup, RegistrationView, RegResult } from "./contract"
 
@@ -30,7 +31,7 @@ function outcomeOf(modelName: string, id: number): Outcome {
       prepare: queued,
       prepare_error: null,
       hub_attachments: null,
-      readiness: { state: "risk", missing: [], conflicts: { output_names: { aas: ["predicted"], actual: ["y"] } } },
+      readiness: { state: "risk", missing: [], conflicts: { output_names: { declared: ["predicted"], answer_keys: ["y"] } } },
       trainingDataset: { state: "not_linked", reason: "target_unknown" },
     }
   if (modelName.includes("추론 가능"))
@@ -44,8 +45,18 @@ function outcomeOf(modelName: string, id: number): Outcome {
   return { prepare: queued, prepare_error: null, hub_attachments: null, readiness: null, trainingDataset: null }
 }
 
-/** 새 등록이 대신할 수 있는 앞 등록: 준비를 시작하지 못했거나, 판정이 나왔는데 추론 가능이 아닌 것. */
-const replaceable = (v: RegistrationView) => v.registered.prepare_error !== null || (v.readiness !== null && v.readiness.state !== "ready")
+const names = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : [])
+
+function lockedAsOtherModel(readiness: Readiness | null): boolean {
+  if (!readiness || readiness.state === "ready") return false
+  const conflicts = (readiness.conflicts ?? {}) as Record<string, unknown>
+  if (conflicts.file_extension) return true
+  const out = (conflicts.output_names ?? {}) as Record<string, unknown>
+  const declared = names(out.declared), keys = names(out.answer_keys)
+  return declared.length > 0 && keys.length > 0 && !declared.some((n) => keys.includes(n))
+}
+
+const replaceable = (v: RegistrationView) => v.registered.prepare_error !== null || lockedAsOtherModel(v.readiness)
 
 export function sampleRegister({ values }: RegisterAsk): RegResult<RegistrationView> {
   const s = store()

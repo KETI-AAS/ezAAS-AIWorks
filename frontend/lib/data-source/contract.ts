@@ -947,6 +947,7 @@ import type {
   verificationSummary,
 } from "@/lib/concept-sample"
 import type { AssetState, Group, HubInstance } from "@/lib/works/hub-instances"
+import type { RegisterValues } from "@/lib/register/request"
 
 export type { AssetState, ConceptId, ConceptScreen, Group, HubInstance, LibraryAsset, StepState }
 
@@ -1207,7 +1208,7 @@ export type ConceptData = {
 
 /** 등록 물음. 파일 바이트는 싣지 않는다 — 브라우저에서 중계로 올리는 일은 실제 연결 때 이 자리를 바꾼다. */
 export type RegisterAsk = {
-  values: import("@/lib/register/request").RegisterValues
+  values: RegisterValues
   datasetFile: { name: string; size: number } | null
 }
 

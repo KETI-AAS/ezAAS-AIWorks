@@ -128,7 +128,7 @@ test("준비를 못 마친 등록은 새 등록이 대신하고, 두 화면이 �
   const oldId = old.registered.ai_model_version_id
   const freshId = fresh.registered.ai_model_version_id
   assert.equal(fresh.supersedes, oldId)
-  assert.match(text(html(fresh)), new RegExp(`앞서 추론 준비를 마치지 못한 버전 ${oldId}을 이 등록이 대신했어요`))
+  assert.match(text(html(fresh)), new RegExp(`앞서 등록한 버전 ${oldId}을 이 등록이 대신했어요`))
   const after = await reread(old)
   assert.equal(after.supersededBy, freshId)
   const out = html(after)
@@ -137,7 +137,7 @@ test("준비를 못 마친 등록은 새 등록이 대신하고, 두 화면이 �
   assert.doesNotMatch(out, /파일 바꿔 다시 등록/)
 })
 
-test("값이 어긋난 등록도 새 등록이 대신한다", async () => {
+test("출력 이름이 하나도 안 겹쳐 「다른 모델」 로 잠긴 등록도 새 등록이 대신한다", async () => {
   const hubKey = ++key
   const old = await registered("첫 판 어긋남", hubKey)
   assert.equal((await registered("둘째 판", hubKey)).supersedes, old.registered.ai_model_version_id)
