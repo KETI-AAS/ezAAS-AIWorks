@@ -52,7 +52,7 @@ export function ModelDetailView({ model, dataset, inference, fields, files, rela
             <div className="flex flex-wrap items-center gap-3">
               <InferBadge entry={inference} size="md" />
               {fields.industry ? <span className="text-sm text-muted-foreground">{model.industry} 현장용</span> : null}
-              <TrainingUsageCount modelId={model.id} prominent />
+              {fields.usage ? <TrainingUsageCount modelId={model.id} prominent /> : null}
             </div>
             <div className="flex flex-wrap gap-3">
               <InferAction href={`/models/${model.id}/deploy`} entry={inference} className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90">

@@ -2,6 +2,7 @@
 // 읽기 · 응답 확인 · 화면 꼴 바꾸기는 develop 에서 옮긴 lib/registry/catalog*.ts 를 쓴다. 이 파일은 develop lib/api/registry-engine-catalog.ts 의
 // loadCatalogPairs · loadCatalogModels · loadCatalogDatasets · loadCatalogModel 에 해당하는 묶음이고, 추론 가능 판정과 값을 지어내는 길은 뺐다.
 import type { Catalog, Dataset, Loaded, ModelPageData } from "@/lib/data-source/contract"
+import { REAL_FIELDS } from "@/lib/data-source/fields"
 import {
   aasEnvironmentFor,
   datasetFromPairLine,
@@ -53,7 +54,7 @@ export async function realCatalog(): Promise<Loaded<Catalog>> {
     datasetCount: datasets.data.length,
     featuredModelId: toModel(newest).id,
     inference: {}, // 목록의 판정은 아직 모름 — 화면은 배지를 그리지 않는다
-    fields: { industry: false },
+    fields: REAL_FIELDS,
   })
 }
 
@@ -93,7 +94,7 @@ export async function realModel(id: string): Promise<Loaded<ModelPageData | null
     versionIds,
     datasetVersionIds,
     trainLineage: trainLineageFor(versionId, d.train_lineage ?? [], d.ancestry ?? []),
-    fields: { industry: false },
+    fields: REAL_FIELDS,
     files,
     related: [], // 관련 모델을 고르는 규칙의 출처가 없다
     performance: performanceOf(picked?.metrics ?? d.metrics),

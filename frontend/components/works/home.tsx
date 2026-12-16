@@ -4,11 +4,14 @@ import Link from "next/link"
 
 import { InputOutput, PrimaryLink } from "@/components/works/primitives"
 import type { Catalog } from "@/lib/data-source/contract"
+import { cn } from "@/lib/utils"
 import { USE_CASES } from "@/lib/works/plain"
 
-export function Home({ models, datasets, featuredModelId }: Catalog) {
+export function Home({ models, datasets, featuredModelId, fields }: Catalog) {
   const example = models.find((m) => m.id === featuredModelId)!
-  const exampleData = datasets.find((d) => d.id === example.datasetId)!
+  const exampleData = datasets.find((d) => d.id === example.datasetId)
+  // 체험 · 결과 예시 패널은 견본 출처에서만 그린다(실제 출처에는 예시 결과 · 체험 흐름의 값이 없다).
+  const demo = fields.demoPanels
 
   const journey = [
     {
@@ -41,7 +44,7 @@ export function Home({ models, datasets, featuredModelId }: Catalog) {
     <div className="flex flex-col">
       {/* Hero */}
       <section className="border-b border-border bg-card">
-        <div className="mx-auto grid max-w-[1400px] gap-10 px-4 py-12 md:px-8 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:py-16">
+        <div className={cn("mx-auto grid max-w-[1400px] gap-10 px-4 py-12 md:px-8 lg:py-16", demo && "lg:grid-cols-[1fr_1.1fr] lg:items-center")}>
           <div className="flex flex-col gap-6">
             <p className="text-[15px] font-medium text-primary">제조 현장을 위한 AI 체험 플랫폼</p>
             <h1 className="text-4xl font-bold leading-tight tracking-tight text-balance md:text-5xl">
@@ -57,12 +60,15 @@ export function Home({ models, datasets, featuredModelId }: Catalog) {
                 어떤 AI가 있는지 보기
                 <ArrowRight aria-hidden className="size-4" />
               </PrimaryLink>
-              <PrimaryLink href={`/models/${example.id}/deploy`} variant="outline">
-                예시 AI 바로 실행해 보기
-              </PrimaryLink>
+              {demo ? (
+                <PrimaryLink href={`/models/${example.id}/deploy`} variant="outline">
+                  예시 AI 바로 실행해 보기
+                </PrimaryLink>
+              ) : null}
             </div>
           </div>
 
+          {demo ? (
           <figure className="flex flex-col gap-3">
             <div className="relative overflow-hidden rounded-2xl border border-border bg-muted">
               <Image
@@ -85,6 +91,7 @@ export function Home({ models, datasets, featuredModelId }: Catalog) {
               <span>샘플 이미지</span>
             </figcaption>
           </figure>
+          ) : null}
         </div>
       </section>
 
@@ -132,6 +139,7 @@ export function Home({ models, datasets, featuredModelId }: Catalog) {
       </section>
 
       {/* Follow one example */}
+      {demo && exampleData ? (
       <section className="border-y border-border bg-card">
         <div className="mx-auto grid max-w-[1400px] gap-10 px-4 py-14 md:px-8 lg:grid-cols-[0.9fr_1.4fr]">
           <div className="flex flex-col gap-5">
@@ -162,6 +170,7 @@ export function Home({ models, datasets, featuredModelId }: Catalog) {
           </ol>
         </div>
       </section>
+      ) : null}
 
       {/* Register */}
       <section className="mx-auto w-full max-w-[1400px] px-4 py-14 md:px-8">

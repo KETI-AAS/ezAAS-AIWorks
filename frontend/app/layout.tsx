@@ -8,6 +8,7 @@ import { AuthProvider } from '@/components/auth/auth-provider'
 import { RefreshLoadingOverlay } from '@/components/refresh-loading-overlay'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
+import { sourceFields } from '@/lib/data-source/fields'
 
 const plexSans = localFont({
   src: [
@@ -74,7 +75,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
-            <AppShell>{children}</AppShell>
+            <AppShell demoNotice={sourceFields().demoPanels}>{children}</AppShell>
           </AuthProvider>
           <Toaster />
         </ThemeProvider>

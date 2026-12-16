@@ -37,7 +37,7 @@ function Metric({ label, value, accent = false, helpAlign = "start" }: { label: 
   )
 }
 
-export function PairDetailView({ pair, performance, inference }: PairPageData) {
+export function PairDetailView({ pair, performance, inference, fields }: PairPageData) {
   const { model, dataset } = pair
   const notReadyReason = inferenceView(inference)?.reason
   const datasetImage = imageSrc(dataset.image)
@@ -58,7 +58,7 @@ export function PairDetailView({ pair, performance, inference }: PairPageData) {
             <p className="max-w-3xl text-[15px] leading-relaxed text-muted-foreground">학습 데이터, 모델 성능과 입출력 정보를 한눈에 확인하세요.</p>
             <div className="flex flex-wrap gap-2">
               <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1 text-[13px] font-medium text-primary">{VALIDATION_KO[pair.validation]}</span>
-              <StatusTag tone="neutral">{ACCESS_KO[pair.access]}</StatusTag>
+              {fields.access ? <StatusTag tone="neutral">{ACCESS_KO[pair.access]}</StatusTag> : null}
             </div>
           </div>
           <InferAction href={`/models/${model.id}/deploy`} entry={inference} className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 md:self-auto">추론하기 <ArrowRight aria-hidden className="size-4" /></InferAction>

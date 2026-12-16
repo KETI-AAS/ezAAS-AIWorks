@@ -5,10 +5,7 @@
 import { decidedRow, reviewRefusal } from "@/lib/works/admin-review"
 import { datasetNameFields } from "@/lib/works/dataset-name"
 
-import type { AdminJob, AdminPageData, AdminRow, Dataset, InferenceEntry, ReviewDecision, ReviewResult, SourceFields, StoredFile } from "./contract"
-
-/** 견본의 산업 분야는 진짜 값이다(「기타」 포함). */
-export const SAMPLE_FIELDS: SourceFields = { industry: true }
+import type { AdminJob, AdminPageData, AdminRow, Dataset, InferenceEntry, ReviewDecision, ReviewResult, StoredFile } from "./contract"
 
 /** 저장된 이름이 따로 있는 견본 줄. 견본 이름은 등록할 때 적은 제목 자리로 간다. */
 const STORED_NAMES: Record<string, string> = {

@@ -2,6 +2,7 @@
 // 꼴이 아닌 번호와 서비스에 없는 번호(404)는 data 가 null 인 ok, 서비스를 읽지 못하면 아직 없음.
 // 짝 상세를 화면 꼴로 묶는 load 함수는 develop 에 없어 여기서 새로 짠다(getCatalogPair + toAssetPair).
 import type { AasEditData, AssetKind, DatasetPageData, InferenceMap, Loaded, PairPageData } from "@/lib/data-source/contract"
+import { REAL_FIELDS } from "@/lib/data-source/fields"
 import {
   aasEnvironmentFor,
   datasetFromPairLine,
@@ -40,7 +41,7 @@ export async function realDataset(id: string): Promise<Loaded<DatasetPageData | 
     storedFiles("dataset_version", versionIds),
   ])
   const inference: InferenceMap = Object.fromEntries(entries)
-  return ok({ dataset: toDataset(d), linkedModels, aasEnv: aasEnvironmentFor("dataset", toAasEnvironment(d.environment)), versionIds, inference, files })
+  return ok({ dataset: toDataset(d), linkedModels, aasEnv: aasEnvironmentFor("dataset", toAasEnvironment(d.environment)), versionIds, inference, files, fields: REAL_FIELDS })
 }
 
 /** 짝 상세 /pairs/regp-N. 짝 상세 응답 안의 모델 · 데이터셋 상세로 화면 짝을 짓는다. 모델이 없는 짝은 그릴 수 없어 아직 없음. */
@@ -61,6 +62,7 @@ export async function realPair(id: string): Promise<Loaded<PairPageData | null>>
     pair,
     performance: performanceOf(d.model.metrics),
     inference: versionId === null ? null : await inferenceEntryOf(versionId),
+    fields: REAL_FIELDS,
   })
 }
 

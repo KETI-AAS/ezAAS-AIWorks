@@ -29,7 +29,8 @@ import { sampleRegister, sampleRegistration } from "./sample-registrations"
 import { tabularHubRow } from "./sample-hub-tabular"
 import { sampleImageResult, sampleSeriesDemo, sampleTableIds, sampleTableModels, sampleTablePage } from "./sample-inference"
 import { SAMPLE_RUN_ID, SAMPLE_TRAIN_FRAMEWORK, SAMPLE_TRAIN_MODEL_ID, sampleTrainInfo, sampleTrainRegister, sampleTrainReplay, sampleTrainRun } from "./sample-training"
-import { SAMPLE_FIELDS, sampleAdmin, sampleDatasetName, sampleFiles, sampleInference, sampleReview } from "./sample-catalog-rows"
+import { SAMPLE_FIELDS } from "./fields"
+import { sampleAdmin, sampleDatasetName, sampleFiles, sampleInference, sampleReview } from "./sample-catalog-rows"
 
 import type {
   AasStatus,
@@ -299,12 +300,13 @@ export const sample: DataSource = {
       files: sampleFiles(dataset.id),
       aasEnv: null,
       versionIds: [],
+      fields: SAMPLE_FIELDS,
     })
   },
 
   pair: async (id) => {
     const pair = getAssetPair(id)
-    return ok(pair ? { pair: toPair(pair), performance: getPairPerformanceMetrics(pair), inference: sampleInference(pair.model.id) } : null)
+    return ok(pair ? { pair: toPair(pair), performance: getPairPerformanceMetrics(pair), inference: sampleInference(pair.model.id), fields: SAMPLE_FIELDS } : null)
   },
 
   aasEdit: async (kind, id) => {

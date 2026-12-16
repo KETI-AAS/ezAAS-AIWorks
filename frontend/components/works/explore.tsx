@@ -276,7 +276,7 @@ function ModelRow({ m, inference, fields }: { m: Model; inference: InferenceMap;
           </p>
         </div>
         <div className={cn("flex flex-col items-stretch gap-3 md:col-span-1 md:items-end", image && "col-span-2")}>
-          <TrainingUsageCount modelId={m.id} />
+          {fields.usage ? <TrainingUsageCount modelId={m.id} /> : null}
           <div className="flex flex-wrap gap-2">
             <InferBadge entry={inference[m.id]} />
             <Link href={`/models/${m.id}`} className="inline-flex flex-1 items-center justify-center rounded-lg border border-border bg-card px-4 py-2.5 text-[15px] font-semibold hover:border-primary/40 hover:text-primary md:flex-none">

@@ -6,6 +6,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useState } from "react"
 
+import { AppFooter } from "@/components/app-footer"
 import { useAuth } from "@/components/auth/auth-provider"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -113,7 +114,8 @@ function AccountButton() {
 }
 
 /** Keeps the chosen model + dataset visible while the user moves between screens. */
-export function AppShell({ children }: { children: React.ReactNode }) {
+/** demoNotice: 바닥글의 「데모용 예시」 안내를 둘지. 견본 출처에서만 true(레이아웃이 출처의 칸을 읽어 넘긴다). */
+export function AppShell({ children, demoNotice = true }: { children: React.ReactNode; demoNotice?: boolean }) {
   const pathname = usePathname() ?? "/"
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -185,12 +187,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="flex flex-1 flex-col">{children}</main>
-      <footer className="border-t border-border bg-card">
-        <div className="mx-auto flex max-w-[1400px] flex-col gap-1 px-4 py-6 text-sm text-muted-foreground md:flex-row md:justify-between md:px-8">
-          <span>AI Works · Model Hub 연계 제조 AI 체험 공간</span>
-          <span>이 화면의 추론·검증·학습 결과는 데모용 예시이며 실제 서버에서 처리되지 않습니다.</span>
-        </div>
-      </footer>
+      <AppFooter demoNotice={demoNotice} />
     </div>
   )
 }

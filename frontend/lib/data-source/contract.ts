@@ -976,10 +976,18 @@ export type Catalog = CatalogModels &
     fields: SourceFields
   }
 
-/** 이 출처가 진짜 값을 주는 칸인가. 고정값으로 채워 오는 칸은 값만 봐서는 가를 수 없다. */
+/** 이 출처가 진짜 값을 주는 칸인가. 고정값으로 채워 오는 칸은 값만 봐서는 가를 수 없다. false 인 칸은 화면이 그리지 않는다. 한 벌은 fields.ts. */
 export type SourceFields = {
   /** 산업 분야. 「기타」 는 견본에서는 값이고 실제 쪽에서는 고정값이다. */
   industry: boolean
+  /** 짝의 공개 범위. 실제 쪽의 「비공개」 는 칸이 없어 채운 고정값이다. */
+  access: boolean
+  /** 데이터셋의 검증 상태. 실제 쪽의 「검증 대기」 는 칸이 없어 채운 고정값이다. */
+  status: boolean
+  /** 모델의 「Training 사용 n회」. 이 브라우저의 localStorage 에 쌓은 견본 횟수라 서버 값이 아니다. */
+  usage: boolean
+  /** 체험 · 결과 예시 패널과 「데모용 예시」 안내. 견본 출처에서만 뜻이 있다. */
+  demoPanels: boolean
 }
 
 /** 화면 모델 id → 추론 가능 판정. 없는 id 는 아직 모름이다. */
@@ -993,9 +1001,9 @@ export type ModelPageData = CatalogModelPage & {
   performance: MetricValue[] | null
 }
 
-export type DatasetPageData = CatalogDatasetPage & { inference: InferenceMap; files: StoredFile[] | null }
+export type DatasetPageData = CatalogDatasetPage & { inference: InferenceMap; files: StoredFile[] | null; fields: SourceFields }
 
-export type PairPageData = { pair: ShownPair; performance: MetricValue[] | null; inference: InferenceEntry | null }
+export type PairPageData = { pair: ShownPair; performance: MetricValue[] | null; inference: InferenceEntry | null; fields: SourceFields }
 
 export type InferencePageData = {
   model: Model

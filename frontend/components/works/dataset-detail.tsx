@@ -33,7 +33,7 @@ function DetailCard({ title, items }: { title: string; items: { label: string; v
   )
 }
 
-export function DatasetDetailView({ dataset, linkedModels, inference, files }: DatasetPageData) {
+export function DatasetDetailView({ dataset, linkedModels, inference, files, fields }: DatasetPageData) {
   const classes = dataset.distribution.filter((c) => c.value > 0)
   const max = Math.max(...classes.map((c) => c.value), 1)
   // 「다음 할 일」 은 추론할 수 있는 모델이 있으면 그것부터.
@@ -64,9 +64,11 @@ export function DatasetDetailView({ dataset, linkedModels, inference, files }: D
             </div>
             <p className="text-xl leading-relaxed text-pretty">{dataset.description}</p>
             <div className="flex flex-wrap gap-3">
-              <StatusTag tone={STATUS_TONE[dataset.validation.registryStatus]} size="lg">
-                {dataset.validation.registryStatus}
-              </StatusTag>
+              {fields.status ? (
+                <StatusTag tone={STATUS_TONE[dataset.validation.registryStatus]} size="lg">
+                  {dataset.validation.registryStatus}
+                </StatusTag>
+              ) : null}
               <span className="self-center text-[15px] text-muted-foreground">
                 {samplesText(dataset.totalSamples)}{labels !== null ? ` · 결함 종류 ${labels}가지` : ""} · {dataset.traceability.dataCollector}
               </span>
