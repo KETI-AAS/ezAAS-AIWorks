@@ -1,14 +1,16 @@
-import type { Model, TaskType } from "@/lib/registry-data"
+import type { Model, TaskType } from "@/lib/data-source/contract"
 
 /** Practical, plain-Korean framing for each AI task. */
-export const USE_CASES: {
+type UseCase = {
   task: TaskType
   problem: string
   question: string
   inputKind: string
   outputKind: string
   thumbnail: string
-}[] = [
+}
+
+export const USE_CASES: UseCase[] = [
   {
     task: "Object Detection",
     problem: "외관 결함 위치 찾기",
@@ -51,8 +53,15 @@ export const USE_CASES: {
   },
 ]
 
-export function useCaseOf(task: TaskType) {
-  return USE_CASES.find((u) => u.task === task) ?? USE_CASES[0]
+/** 홈의 문제별 카드(USE_CASES)에 없는 task. 다른 task 의 설명을 빌려 말하지 않는다. */
+const OTHER_USE_CASES: Record<"Regression" | "기타", UseCase> = {
+  Regression: { task: "Regression", problem: "수치 예측", question: "—", inputKind: "—", outputKind: "—", thumbnail: "/placeholder.svg" },
+  기타: { task: "기타", problem: "용도 미기재", question: "—", inputKind: "—", outputKind: "—", thumbnail: "/placeholder.svg" },
+}
+
+export function useCaseOf(task: TaskType): UseCase {
+  if (task === "Regression" || task === "기타") return OTHER_USE_CASES[task]
+  return USE_CASES.find((u) => u.task === task) ?? OTHER_USE_CASES["기타"]
 }
 
 export const TASK_KO: Record<TaskType, string> = {
@@ -61,6 +70,8 @@ export const TASK_KO: Record<TaskType, string> = {
   Classification: "분류",
   "Anomaly Detection": "이상 탐지",
   OCR: "문자 인식",
+  Regression: "회귀",
+  기타: "기타",
 }
 
 /** Example result shown after a (simulated) trial run. Always labeled as an example. */
@@ -113,5 +124,8 @@ export function demoResult(model: Model): { headline: string; summary: string; f
           { label: "검사자 서명", where: "하단", score: 0.61 },
         ],
       }
+    case "Regression":
+    case "기타":
+      return { headline: "예시 결과가 없어요", summary: "", findings: [] }
   }
 }

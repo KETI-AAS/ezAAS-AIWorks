@@ -1,4 +1,4 @@
-import type { Dataset, Model, TaskType } from "@/lib/registry-data"
+import type { Dataset, Model, TaskType } from "@/lib/data-source/contract"
 
 /**
  * Inference input/output contract, derived from the model's registered

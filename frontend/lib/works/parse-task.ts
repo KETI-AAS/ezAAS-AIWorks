@@ -1,7 +1,15 @@
-import type { TaskType } from "@/lib/registry-data"
-import { USE_CASES } from "@/lib/works/plain"
+import type { TaskType } from "@/lib/data-source/contract"
+
+const TASKS: Record<TaskType, true> = {
+  "Object Detection": true,
+  Segmentation: true,
+  Classification: true,
+  OCR: true,
+  "Anomaly Detection": true,
+  Regression: true,
+  기타: true,
+}
 
 export function parseTask(value?: string | null): TaskType | null {
-  if (!value) return null
-  return USE_CASES.find((u) => u.task === value)?.task ?? null
+  return value && Object.hasOwn(TASKS, value) ? (value as TaskType) : null
 }

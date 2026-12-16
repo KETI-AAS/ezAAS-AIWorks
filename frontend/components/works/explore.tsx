@@ -6,8 +6,9 @@ import Link from "next/link"
 import { useMemo, useState } from "react"
 
 import { TrainingUsageCount } from "@/components/works/training-usage-count"
-import type { AssetPair, Catalog, Dataset, Model, TaskType } from "@/lib/data-source/contract"
+import type { Catalog, Dataset, Model, ShownPair, TaskType } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
+import { frameworkWord } from "@/lib/works/framework-word"
 import { TASK_KO, useCaseOf } from "@/lib/works/plain"
 import { DATA_CATEGORY_BY_TYPE, DETAIL_TYPES_BY_CATEGORY, TASK_TYPES } from "@/lib/works/register-fields"
 
@@ -339,7 +340,7 @@ function ModelRow({ m }: { m: Model }) {
             ["입력 형식", m.input],
             ["출력", m.output],
             ["데이터 · 산업", `${m.dataType} · ${m.industry}`],
-            ["프레임워크", m.framework],
+            ["프레임워크", frameworkWord(m.framework)],
           ].map(([k, v]) => (
             <div key={k} className="flex gap-2">
               <dt className="w-24 shrink-0 text-muted-foreground">{k}</dt>
@@ -383,7 +384,7 @@ function DatasetRow({ d, users }: { d: Dataset; users: Model[] }) {
   )
 }
 
-function PairRow({ p }: { p: AssetPair }) {
+function PairRow({ p }: { p: ShownPair }) {
   return (
     <Link
       href={`/pairs/${p.id}`}

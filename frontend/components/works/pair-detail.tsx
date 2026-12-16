@@ -6,6 +6,7 @@ import { SetCurrentModel } from "@/components/works/set-current-model"
 import { MetricHelp } from "@/components/works/metric-help"
 import { StatusTag } from "@/components/works/primitives"
 import type { PairPageData } from "@/lib/data-source/contract"
+import { frameworkWord } from "@/lib/works/framework-word"
 import { useCaseOf } from "@/lib/works/plain"
 
 const VALIDATION_KO = { Validated: "검증 완료", Warnings: "확인 필요", Unvalidated: "검증 전" } as const
@@ -58,7 +59,7 @@ export function PairDetailView({ pair, performance }: PairPageData) {
 
       <section aria-label="주요 정보" className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Metric label="Model Task" value={pair.task} />
-        <Metric label="Framework" value={model.framework} />
+        <Metric label="Framework" value={frameworkWord(model.framework)} />
         <Metric label="Model Version" value={model.version} />
         <Metric label={pair.metric?.label ?? "대표 지표"} value={pair.metric?.value ?? "아직 없음"} accent helpAlign="end" />
       </section>

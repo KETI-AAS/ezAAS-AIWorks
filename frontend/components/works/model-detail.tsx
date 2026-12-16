@@ -7,6 +7,7 @@ import { MetricHelp } from "@/components/works/metric-help"
 import { TrainingUsageCount } from "@/components/works/training-usage-count"
 import { KeyValues, NextAction, PrimaryLink, TechDetails } from "@/components/works/primitives"
 import type { ModelPageData } from "@/lib/data-source/contract"
+import { frameworkWord } from "@/lib/works/framework-word"
 import { useCaseOf } from "@/lib/works/plain"
 
 export function ModelDetailView({ model, dataset, related: allRelated, performance }: ModelPageData) {
@@ -81,7 +82,7 @@ export function ModelDetailView({ model, dataset, related: allRelated, performan
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.35fr]">
             {[
               { label: "적용 Task", value: model.task, icon: Target },
-              { label: "프레임워크", value: model.framework, icon: Cpu },
+              { label: "프레임워크", value: frameworkWord(model.framework), icon: Cpu },
               { label: "사용 언어", value: model.programLanguage, icon: Code2 },
               { label: "출력 형태", value: model.output, icon: ScanSearch },
             ].map(({ label, value, icon: Icon }, index) => (
@@ -227,7 +228,7 @@ export function ModelDetailView({ model, dataset, related: allRelated, performan
           <div className="flex flex-col gap-8">
             <KeyValues
               items={[
-                { label: "프레임워크", value: model.framework },
+                { label: "프레임워크", value: frameworkWord(model.framework) },
                 { label: "버전", value: model.version },
                 { label: "구조", value: model.architecture },
                 { label: "언어", value: model.programLanguage },

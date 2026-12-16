@@ -16,6 +16,9 @@ import {
   getPairPerformanceMetrics,
   getRelatedModels,
   models,
+  type AssetPair as SampleAssetPair,
+  type Dataset as SampleDataset,
+  type Model as SampleModel,
 } from "@/lib/registry-data"
 import {
   nextVersion,
@@ -26,11 +29,43 @@ import {
 } from "@/lib/training-data"
 import { HUB_INSTANCES, INITIAL_STATES } from "@/lib/works/hub-instances"
 
-import type { AasStatus, AdminRow, DataSource, Loaded, TrainingScore } from "./contract"
+import type { AasStatus, AdminRow, Dataset, DataSource, Loaded, Model, ShownPair, TrainingScore } from "./contract"
 
 const FEATURED_MODEL_ID = "yolov8-car-inspection"
 
 const ok = <T>(data: T): Loaded<T> => ({ state: "ok", data })
+
+// ---- ver2 견본 꼴 → 계약 꼴. 견본 값은 견본 모듈에 그대로 있고 여기서 꼴만 옮긴다.
+
+/** 계약에 있고 ver2 견본에 없는 필수 칸은 계약의 고정값 「—」. */
+function toModel(m: SampleModel): Model {
+  return { ...m, application: "—", mainFunction: "—", expectedEffect: "—" }
+}
+
+/** 「8,736장」 → 8736 */
+function countOf(text: string | undefined): number | null {
+  const digits = text?.replace(/[^0-9]/g, "")
+  return digits ? Number(digits) : null
+}
+
+/** 계약에는 sizeInformation 이 없다. 나눈 개수 셋은 splitSizes 로 간다. */
+function toDataset(d: SampleDataset): Dataset {
+  const { sizeInformation: size, ...rest } = d
+  const [train, val, test] = [size?.trainSize, size?.valSize, size?.testSize].map(countOf)
+  if (train === null || val === null || test === null) return rest
+  return { ...rest, splitSizes: [train, val, test] }
+}
+
+// id 마다 객체 하나. 짝 안의 모델 · 데이터셋도 같은 객체라 화면으로 넘길 때 두 번 실리지 않는다.
+const modelById = new Map(models.map((m) => [m.id, toModel(m)]))
+const datasetById = new Map(datasets.map((d) => [d.id, toDataset(d)]))
+const shownModel = (m: SampleModel) => modelById.get(m.id)!
+const shownDataset = (d: SampleDataset) => datasetById.get(d.id)!
+const toPair = (p: SampleAssetPair): ShownPair => ({ ...p, dataset: shownDataset(p.dataset), model: shownModel(p.model) })
+
+const shownModels = models.map(shownModel)
+const shownDatasets = datasets.map(shownDataset)
+const shownPairs = assetPairs.map(toPair)
 
 function datasetStatus(value: string): AasStatus {
   if (value === "검증 완료") return "passed"
@@ -96,16 +131,34 @@ export const sample: DataSource = {
     return assetPairs.map((p) => p.id)
   },
 
-  catalog: async () => ok({ models, datasets, pairs: assetPairs, featuredModelId: FEATURED_MODEL_ID }),
+  catalog: async () =>
+    ok({
+      models: shownModels,
+      datasets: shownDatasets,
+      pairs: shownPairs,
+      datasetNames: Object.fromEntries(datasets.map((d) => [d.id, d.name])),
+      usedBy: Object.fromEntries(datasets.map((d) => [d.id, getModelsByDataset(d.id).length])),
+      modelCount: models.length,
+      datasetCount: datasets.length,
+      featuredModelId: FEATURED_MODEL_ID,
+    }),
 
   model: async (id) => {
     const model = getModel(id)
     if (!model) return ok(null)
     const pair = getAssetPair(`${model.id}--${model.datasetId}`)
     return ok({
-      model,
-      dataset: getDataset(model.datasetId) ?? null,
-      related: getRelatedModels(model),
+      model: shownModel(model),
+      dataset: datasetById.get(model.datasetId) ?? null,
+      // 견본에는 저장된 AAS · 판 번호 · 계보가 없다.
+      aasEnv: null,
+      inference: { state: "ready" },
+      registered: { versionId: 0, overrides: null },
+      selectedVersionId: 0,
+      versionIds: [],
+      datasetVersionIds: [],
+      trainLineage: null,
+      related: getRelatedModels(model).map(shownModel),
       performance: pair
         ? getPairPerformanceMetrics(pair)
         : model.metrics.map((metric) => ({ label: metric.name, value: String(metric.value) })),
@@ -114,12 +167,18 @@ export const sample: DataSource = {
 
   dataset: async (id) => {
     const dataset = getDataset(id)
-    return ok(dataset ? { dataset, users: getModelsByDataset(dataset.id) } : null)
+    if (!dataset) return ok(null)
+    return ok({
+      dataset: shownDataset(dataset),
+      linkedModels: getModelsByDataset(dataset.id).map(shownModel),
+      aasEnv: null,
+      versionIds: [],
+    })
   },
 
   pair: async (id) => {
     const pair = getAssetPair(id)
-    return ok(pair ? { pair, performance: getPairPerformanceMetrics(pair) } : null)
+    return ok(pair ? { pair: toPair(pair), performance: getPairPerformanceMetrics(pair) } : null)
   },
 
   aasEdit: async (kind, id) => {
@@ -136,10 +195,10 @@ export const sample: DataSource = {
   inference: async (id) => {
     const model = getModel(id)
     const dataset = model ? getDataset(model.datasetId) : undefined
-    return ok(model && dataset ? { model, dataset, models } : null)
+    return ok(model && dataset ? { model: shownModel(model), dataset: shownDataset(dataset), models: shownModels } : null)
   },
 
-  myPage: async () => ok({ models }),
+  myPage: async () => ok({ models: shownModels }),
 
   admin: async () => ok(adminRows()),
 
@@ -147,8 +206,8 @@ export const sample: DataSource = {
 
   training: async () =>
     ok({
-      models,
-      datasets,
+      models: shownModels,
+      datasets: shownDatasets,
       defaultModelId: FEATURED_MODEL_ID,
       mappingRows: TRAINING_MAPPING_ROWS,
       logLines: TRAINING_LOG_LINES,

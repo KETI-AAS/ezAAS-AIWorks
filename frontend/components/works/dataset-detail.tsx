@@ -28,11 +28,13 @@ function DetailCard({ title, items }: { title: string; items: { label: string; v
   )
 }
 
-export function DatasetDetailView({ dataset, users }: DatasetPageData) {
+export function DatasetDetailView({ dataset, linkedModels }: DatasetPageData) {
   const classes = dataset.distribution.filter((c) => c.value > 0)
   const max = Math.max(...classes.map((c) => c.value), 1)
-  const firstModel = users[0]
-  const size = dataset.sizeInformation
+  const firstModel = linkedModels[0]
+  const sizes = dataset.splitSizes
+  const unit = dataset.dataType === "이미지" ? "장" : "건"
+  const countText = (index: number) => (sizes ? `${sizes[index].toLocaleString("ko-KR")}${unit}` : undefined)
 
   return (
     <div className="flex flex-col">
@@ -98,14 +100,14 @@ export function DatasetDetailView({ dataset, users }: DatasetPageData) {
                 >
                   <div className="absolute inset-7 flex flex-col items-center justify-center rounded-full bg-card text-center">
                     <span className="text-xs text-muted-foreground">전체</span>
-                    <span className="text-sm font-bold text-foreground">{size?.completeSize || dataset.totalSamples}</span>
+                    <span className="text-sm font-bold text-foreground">{sizes ? `${dataset.totalSamples}${unit}` : dataset.totalSamples}</span>
                   </div>
                 </div>
                 <dl className="grid w-full gap-3">
                   {[
-                    { label: "학습", ratio: dataset.splitRatio[0], value: size?.trainSize, color: "bg-chart-1" },
-                    { label: "검증", ratio: dataset.splitRatio[1], value: size?.valSize, color: "bg-chart-2" },
-                    { label: "평가", ratio: dataset.splitRatio[2], value: size?.testSize, color: "bg-chart-3" },
+                    { label: "학습", ratio: dataset.splitRatio[0], value: countText(0), color: "bg-chart-1" },
+                    { label: "검증", ratio: dataset.splitRatio[1], value: countText(1), color: "bg-chart-2" },
+                    { label: "평가", ratio: dataset.splitRatio[2], value: countText(2), color: "bg-chart-3" },
                   ].map((part) => (
                     <div key={part.label} className="flex items-center justify-between gap-3 border-b border-border pb-2 last:border-0">
                       <dt className="flex items-center gap-2 text-sm text-muted-foreground"><span className={`size-2.5 rounded-full ${part.color}`} />{part.label} {part.ratio}%</dt>
@@ -145,9 +147,9 @@ export function DatasetDetailView({ dataset, users }: DatasetPageData) {
 
         <section className="flex flex-col gap-5">
           <h2 className="text-2xl font-bold tracking-tight">이 데이터로 배운 AI</h2>
-          {users.length ? (
+          {linkedModels.length ? (
             <ul className="flex flex-col gap-3">
-              {users.map((m) => (
+              {linkedModels.map((m) => (
                 <li key={m.id}>
                   <Link href={`/models/${m.id}`} className="flex items-center gap-4 rounded-xl bg-card p-4 ring-1 ring-border hover:shadow-md">
                     <Image src={m.image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 rounded-lg object-cover" />
