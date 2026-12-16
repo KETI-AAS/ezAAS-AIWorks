@@ -3,7 +3,7 @@ import Image from "next/image"
 import Link from "next/link"
 
 import { KeyValues, NextAction, StatusTag, TechDetails, type Tone } from "@/components/works/primitives"
-import { getModelsByDataset, type Dataset } from "@/lib/registry-data"
+import type { Dataset, DatasetPageData } from "@/lib/data-source/contract"
 import { TASK_KO, useCaseOf } from "@/lib/works/plain"
 
 const STATUS_TONE: Record<Dataset["validation"]["registryStatus"], Tone> = {
@@ -28,8 +28,7 @@ function DetailCard({ title, items }: { title: string; items: { label: string; v
   )
 }
 
-export function DatasetDetailView({ dataset }: { dataset: Dataset }) {
-  const users = getModelsByDataset(dataset.id)
+export function DatasetDetailView({ dataset, users }: DatasetPageData) {
   const classes = dataset.distribution.filter((c) => c.value > 0)
   const max = Math.max(...classes.map((c) => c.value), 1)
   const firstModel = users[0]

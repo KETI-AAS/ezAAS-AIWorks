@@ -1,11 +1,12 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
+import { NotYet } from "@/components/works/not-yet"
 import { PairDetailView } from "@/components/works/pair-detail"
-import { assetPairs, getAssetPair } from "@/lib/registry-data"
+import { dataSource } from "@/lib/data-source"
 
-export function generateStaticParams() {
-  return assetPairs.map((p) => ({ id: p.id }))
+export async function generateStaticParams() {
+  return (await (await dataSource()).staticIds("pair")).map((id) => ({ id }))
 }
 
 export async function generateMetadata({
@@ -14,11 +15,12 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id } = await params
-  const pair = getAssetPair(id)
-  if (!pair) return { title: "Asset Pair Not Found" }
+  const found = await (await dataSource()).pair(id)
+  if (found.state !== "ok") return { title: "아직 없음 · AI Works" }
+  if (!found.data) return { title: "Asset Pair Not Found" }
   return {
-    title: `${pair.title} · AI Asset Pair`,
-    description: pair.description,
+    title: `${found.data.pair.title} · AI Asset Pair`,
+    description: found.data.pair.description,
   }
 }
 
@@ -28,7 +30,8 @@ export default async function PairPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const pair = getAssetPair(id)
-  if (!pair) notFound()
-  return <PairDetailView pair={pair} />
+  const found = await (await dataSource()).pair(id)
+  if (found.state !== "ok") return <NotYet />
+  if (!found.data) notFound()
+  return <PairDetailView {...found.data} />
 }

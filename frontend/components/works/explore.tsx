@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useMemo, useState } from "react"
 
 import { TrainingUsageCount } from "@/components/works/training-usage-count"
-import { assetPairs, datasets, getDataset, getModel, getModelsByDataset, models, type TaskType } from "@/lib/registry-data"
+import type { AssetPair, Catalog, Dataset, Model, TaskType } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 import { TASK_KO, useCaseOf } from "@/lib/works/plain"
 import { DATA_CATEGORY_BY_TYPE, DETAIL_TYPES_BY_CATEGORY, TASK_TYPES } from "@/lib/works/register-fields"
@@ -41,7 +41,7 @@ const FIXED_OPTIONS: Partial<Record<FacetKey, readonly string[]>> = {
   dataType: Object.keys(DETAIL_TYPES_BY_CATEGORY),
 }
 
-function buildRows(mode: Mode): Row[] {
+function buildRows(mode: Mode, { models, datasets, pairs }: Pick<Catalog, "models" | "datasets" | "pairs">): Row[] {
   if (mode === "models") {
     return models.map((m) => ({
       id: m.id,
@@ -58,9 +58,9 @@ function buildRows(mode: Mode): Row[] {
       facets: { task: d.task, dataType: DATA_CATEGORY_BY_TYPE[d.dataType], industry: d.industry },
     }))
   }
-  return assetPairs.map((p) => {
-    const m = getModel(p.model.id)
-    const dataType = getDataset(p.dataset.id)?.dataType ?? m?.dataType
+  return pairs.map((p) => {
+    const m = models.find((x) => x.id === p.model.id)
+    const dataType = datasets.find((x) => x.id === p.dataset.id)?.dataType ?? m?.dataType
     return {
       id: p.id,
       sortName: p.model.name,
@@ -76,14 +76,14 @@ function matchesSelection(row: Row, sel: Selection, skip?: FacetKey) {
   return (Object.keys(sel) as FacetKey[]).every((k) => k === skip || !sel[k]?.length || sel[k]!.includes(row.facets[k]))
 }
 
-export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskType | null }) {
+export function Explore({ mode, initialTask, models, datasets, pairs }: Catalog & { mode: Mode; initialTask?: TaskType | null }) {
   const [selection, setSelection] = useState<Selection>(initialTask ? { task: [initialTask] } : {})
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<"name" | "default">("default")
   const [visible, setVisible] = useState(PAGE_SIZE)
   const [collapsed, setCollapsed] = useState<Partial<Record<FacetKey, boolean>>>({})
 
-  const all = useMemo(() => buildRows(mode), [mode])
+  const all = useMemo(() => buildRows(mode, { models, datasets, pairs }), [mode, models, datasets, pairs])
   const facets = FACETS.filter((f) => f.modes.includes(mode))
   const q = query.trim().toLowerCase()
   const textMatch = (r: Row) => !q || r.search.includes(q)
@@ -265,7 +265,13 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
           <ul className="flex flex-col gap-3">
             {shown.map((r) => (
               <li key={r.id}>
-                {mode === "models" ? <ModelRow id={r.id} /> : mode === "datasets" ? <DatasetRow id={r.id} /> : <PairRow id={r.id} />}
+                {mode === "models" ? (
+                  <ModelRow m={models.find((m) => m.id === r.id)!} />
+                ) : mode === "datasets" ? (
+                  <DatasetRow d={datasets.find((d) => d.id === r.id)!} users={models.filter((m) => m.datasetId === r.id)} />
+                ) : (
+                  <PairRow p={pairs.find((p) => p.id === r.id)!} />
+                )}
               </li>
             ))}
           </ul>
@@ -287,8 +293,7 @@ export function Explore({ mode, initialTask }: { mode: Mode; initialTask?: TaskT
   )
 }
 
-function ModelRow({ id }: { id: string }) {
-  const m = getModel(id)!
+function ModelRow({ m }: { m: Model }) {
   const uc = useCaseOf(m.task)
   return (
     <article className="rounded-xl border border-border bg-card">
@@ -347,9 +352,7 @@ function ModelRow({ id }: { id: string }) {
   )
 }
 
-function DatasetRow({ id }: { id: string }) {
-  const d = getDataset(id)!
-  const users = getModelsByDataset(d.id)
+function DatasetRow({ d, users }: { d: Dataset; users: Model[] }) {
   return (
     <article className="grid gap-5 rounded-2xl border border-border bg-card p-4 md:grid-cols-[160px_minmax(0,1fr)] md:items-center">
       <Link href={`/datasets/${d.id}`} className="relative aspect-[4/3] overflow-hidden rounded-xl bg-muted" tabIndex={-1}>
@@ -380,8 +383,7 @@ function DatasetRow({ id }: { id: string }) {
   )
 }
 
-function PairRow({ id }: { id: string }) {
-  const p = assetPairs.find((x) => x.id === id)!
+function PairRow({ p }: { p: AssetPair }) {
   return (
     <Link
       href={`/pairs/${p.id}`}

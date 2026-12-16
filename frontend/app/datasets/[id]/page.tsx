@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
-import { getDataset, datasets } from "@/lib/registry-data"
 import { DatasetDetailView } from "@/components/works/dataset-detail"
+import { NotYet } from "@/components/works/not-yet"
+import { dataSource } from "@/lib/data-source"
 
-export function generateStaticParams() {
-  return datasets.map((d) => ({ id: d.id }))
+export async function generateStaticParams() {
+  return (await (await dataSource()).staticIds("dataset")).map((id) => ({ id }))
 }
 
 export async function generateMetadata({
@@ -13,11 +14,12 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id } = await params
-  const dataset = getDataset(id)
-  if (!dataset) return { title: "Dataset Not Found" }
+  const found = await (await dataSource()).dataset(id)
+  if (found.state !== "ok") return { title: "아직 없음 · AI Works" }
+  if (!found.data) return { title: "Dataset Not Found" }
   return {
-    title: `${dataset.name} · Dataset`,
-    description: dataset.description,
+    title: `${found.data.dataset.name} · Dataset`,
+    description: found.data.dataset.description,
   }
 }
 
@@ -27,7 +29,8 @@ export default async function DatasetPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const dataset = getDataset(id)
-  if (!dataset) notFound()
-  return <DatasetDetailView dataset={dataset} />
+  const found = await (await dataSource()).dataset(id)
+  if (found.state !== "ok") return <NotYet />
+  if (!found.data) notFound()
+  return <DatasetDetailView {...found.data} />
 }

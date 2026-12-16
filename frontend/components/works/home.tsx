@@ -3,14 +3,12 @@ import Image from "next/image"
 import Link from "next/link"
 
 import { InputOutput, PrimaryLink } from "@/components/works/primitives"
-import { getDataset, getModel, models } from "@/lib/registry-data"
+import type { Catalog } from "@/lib/data-source/contract"
 import { USE_CASES } from "@/lib/works/plain"
 
-const EXAMPLE_ID = "yolov8-car-inspection"
-
-export function Home() {
-  const example = getModel(EXAMPLE_ID)!
-  const exampleData = getDataset(example.datasetId)!
+export function Home({ models, datasets, featuredModelId }: Catalog) {
+  const example = models.find((m) => m.id === featuredModelId)!
+  const exampleData = datasets.find((d) => d.id === example.datasetId)!
 
   const journey = [
     {

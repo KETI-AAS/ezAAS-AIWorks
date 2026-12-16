@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
 
 import { Explore } from "@/components/works/explore"
+import { NotYet } from "@/components/works/not-yet"
+import { dataSource } from "@/lib/data-source"
 import { parseTask } from "@/lib/works/parse-task"
 
 export const metadata: Metadata = {
@@ -10,5 +12,7 @@ export const metadata: Metadata = {
 
 export default async function DatasetsPage({ searchParams }: { searchParams: Promise<{ task?: string }> }) {
   const { task } = await searchParams
-  return <Explore mode="datasets" initialTask={parseTask(task)} />
+  const catalog = await (await dataSource()).catalog()
+  if (catalog.state !== "ok") return <NotYet />
+  return <Explore mode="datasets" initialTask={parseTask(task)} {...catalog.data} />
 }

@@ -5,7 +5,7 @@ import Link from "next/link"
 import { SetCurrentModel } from "@/components/works/set-current-model"
 import { MetricHelp } from "@/components/works/metric-help"
 import { StatusTag } from "@/components/works/primitives"
-import { getPairPerformanceMetrics, type AssetPair } from "@/lib/registry-data"
+import type { PairPageData } from "@/lib/data-source/contract"
 import { useCaseOf } from "@/lib/works/plain"
 
 const VALIDATION_KO = { Validated: "검증 완료", Warnings: "확인 필요", Unvalidated: "검증 전" } as const
@@ -32,12 +32,11 @@ function Metric({ label, value, accent = false, helpAlign = "start" }: { label: 
   )
 }
 
-export function PairDetailView({ pair }: { pair: AssetPair }) {
+export function PairDetailView({ pair, performance }: PairPageData) {
   const { model, dataset } = pair
   const useCase = useCaseOf(model.task)
   const input = model.inputs[0]
   const output = model.outputs[0]
-  const performanceMetrics = getPairPerformanceMetrics(pair)
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 py-8 md:px-8">
@@ -61,7 +60,7 @@ export function PairDetailView({ pair }: { pair: AssetPair }) {
         <Metric label="Model Task" value={pair.task} />
         <Metric label="Framework" value={model.framework} />
         <Metric label="Model Version" value={model.version} />
-        <Metric label={pair.metric.label} value={pair.metric.value} accent helpAlign="end" />
+        <Metric label={pair.metric?.label ?? "대표 지표"} value={pair.metric?.value ?? "아직 없음"} accent helpAlign="end" />
       </section>
 
       <section aria-labelledby="pair-assets-title" className="rounded-2xl border border-primary/15 bg-card p-5 md:p-6">
@@ -126,7 +125,7 @@ export function PairDetailView({ pair }: { pair: AssetPair }) {
           <div className="rounded-2xl border border-border bg-card p-5 md:p-6">
             <h3 className="flex items-center gap-2 text-base font-semibold"><span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Gauge aria-hidden className="size-4" /></span> 학습 및 성능 요약</h3>
             <div className="mt-4 grid grid-cols-2 gap-2">
-              {performanceMetrics.map((metric, index) => <Metric key={metric.label} label={metric.label} value={metric.value} accent={index === 0} helpAlign={index % 2 ? "end" : "start"} />)}
+              {performance ? performance.map((metric, index) => <Metric key={metric.label} label={metric.label} value={metric.value} accent={index === 0} helpAlign={index % 2 ? "end" : "start"} />) : <p className="col-span-2 text-[15px] text-muted-foreground">아직 없음</p>}
             </div>
             {model.hyperparameters.length > 0 ? (
               <dl className="mt-4 border-t border-border pt-1">

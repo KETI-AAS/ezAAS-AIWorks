@@ -5,72 +5,9 @@ import Link from "next/link"
 import { useMemo, useState } from "react"
 
 import { StatusTag, type Tone } from "@/components/works/primitives"
-import { assetPairs, datasets, models, type TaskType } from "@/lib/registry-data"
+import type { AasStatus, AasType, AdminRow } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 import { useCaseOf } from "@/lib/works/plain"
-
-type AasType = "dataset" | "model" | "pair"
-type AasStatus = "passed" | "pending" | "failed"
-
-interface AasRow {
-  id: string
-  href: string
-  name: string
-  type: AasType
-  task: TaskType
-  version: string
-  author: string
-  registeredAt: string
-  status: AasStatus
-  statusSource: string
-}
-
-function datasetStatus(value: string): AasStatus {
-  if (value === "검증 완료") return "passed"
-  if (value === "검증 실패") return "failed"
-  return "pending"
-}
-
-function buildRows(): AasRow[] {
-  const datasetRows: AasRow[] = datasets.map((d) => ({
-    id: `ds-${d.id}`,
-    href: `/datasets/${d.id}`,
-    name: d.name,
-    type: "dataset",
-    task: d.task,
-    version: d.version,
-    author: d.traceability.contactPerson,
-    registeredAt: d.createdAt,
-    status: datasetStatus(d.validation.registryStatus),
-    statusSource: `registryStatus: ${d.validation.registryStatus}`,
-  }))
-  // Models have no status field in the registry; the previous admin derived it by index.
-  const modelRows: AasRow[] = models.map((m, i) => ({
-    id: `ml-${m.id}`,
-    href: `/models/${m.id}`,
-    name: m.name,
-    type: "model",
-    task: m.task,
-    version: m.version,
-    author: m.versions[0]?.author ?? "AI팀",
-    registeredAt: m.versions[0]?.date ?? "2024-01-01",
-    status: i % 3 === 0 ? "pending" : "passed",
-    statusSource: "데모 값 (레지스트리에 모델 상태 필드 없음)",
-  }))
-  const pairRows: AasRow[] = assetPairs.map((p) => ({
-    id: `ap-${p.id}`,
-    href: `/pairs/${p.id}`,
-    name: p.title,
-    type: "pair",
-    task: p.task,
-    version: p.version,
-    author: p.model.versions[0]?.author ?? "AI팀",
-    registeredAt: p.model.versions[0]?.date ?? "2024-01-01",
-    status: p.validation === "Validated" ? "passed" : p.validation === "Unvalidated" ? "failed" : "pending",
-    statusSource: `validation: ${p.validation}`,
-  }))
-  return [...datasetRows, ...modelRows, ...pairRows]
-}
 
 const TYPE_META: Record<AasType, { label: string; icon: typeof Boxes }> = {
   dataset: { label: "AI 데이터셋", icon: Database },
@@ -88,11 +25,13 @@ type SortKey = "attention" | "registered" | "name"
 
 const STATUS_RANK: Record<AasStatus, number> = { failed: 0, pending: 1, passed: 2 }
 
+/** 상태 출처가 없는 줄(null)은 맨 뒤. */
+const rankOf = (s: AasStatus | null) => (s === null ? 3 : STATUS_RANK[s])
+
 /** Controls shown in the old admin screen that have no handler or API yet. */
 const NOT_IMPLEMENTED = ["AAS 등록", "편집", "승인", "다시 검증", "버전 기록", "삭제"]
 
-export function AdminDashboard() {
-  const rows = useMemo(buildRows, [])
+export function AdminDashboard({ rows }: { rows: AdminRow[] }) {
   const [type, setType] = useState<AasType | "all">("all")
   const [status, setStatus] = useState<AasStatus | "all">("all")
   const [query, setQuery] = useState("")
@@ -111,12 +50,12 @@ export function AdminDashboard() {
         ? a.name.localeCompare(b.name, "ko")
         : sort === "registered"
           ? b.registeredAt.localeCompare(a.registeredAt)
-          : STATUS_RANK[a.status] - STATUS_RANK[b.status] || b.registeredAt.localeCompare(a.registeredAt),
+          : rankOf(a.status) - rankOf(b.status) || b.registeredAt.localeCompare(a.registeredAt),
     )
   }, [rows, type, status, q, sort])
 
   const count = (s: AasStatus) => rows.filter((r) => r.status === s).length
-  const attention = rows.filter((r) => r.status !== "passed").sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status])
+  const attention = rows.filter((r) => r.status !== null && r.status !== "passed").sort((a, b) => rankOf(a.status) - rankOf(b.status))
   const anyFilter = type !== "all" || status !== "all" || q
 
   const reset = () => {
@@ -170,7 +109,7 @@ export function AdminDashboard() {
               {attention.slice(0, 5).map((r) => (
                 <li key={r.id}>
                   <Link href={r.href} className="group flex items-center gap-3 py-2.5">
-                    <StatusTag tone={STATUS_META[r.status].tone}>{STATUS_META[r.status].label}</StatusTag>
+                    <StatusTag tone={r.status ? STATUS_META[r.status].tone : "neutral"}>{r.status ? STATUS_META[r.status].label : "아직 없음"}</StatusTag>
                     <span className="min-w-0 flex-1 truncate font-medium group-hover:underline">{r.name}</span>
                     <span className="shrink-0 text-sm text-muted-foreground">{TYPE_META[r.type].label}</span>
                     <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -278,7 +217,7 @@ export function AdminDashboard() {
                     <td className="px-3 py-3 tabular-nums text-muted-foreground">{r.registeredAt}</td>
                     <td className="px-3 py-3">
                       <span className="flex flex-col items-start gap-1">
-                        <StatusTag tone={STATUS_META[r.status].tone}>{STATUS_META[r.status].label}</StatusTag>
+                        <StatusTag tone={r.status ? STATUS_META[r.status].tone : "neutral"}>{r.status ? STATUS_META[r.status].label : "아직 없음"}</StatusTag>
                         <span className="text-xs text-muted-foreground">{r.statusSource}</span>
                       </span>
                     </td>

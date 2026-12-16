@@ -6,17 +6,14 @@ import { SetCurrentModel } from "@/components/works/set-current-model"
 import { MetricHelp } from "@/components/works/metric-help"
 import { TrainingUsageCount } from "@/components/works/training-usage-count"
 import { KeyValues, NextAction, PrimaryLink, TechDetails } from "@/components/works/primitives"
-import { getAssetPair, getDataset, getPairPerformanceMetrics, getRelatedModels, type Model } from "@/lib/registry-data"
+import type { ModelPageData } from "@/lib/data-source/contract"
 import { useCaseOf } from "@/lib/works/plain"
 
-export function ModelDetailView({ model }: { model: Model }) {
-  const dataset = getDataset(model.datasetId)
+export function ModelDetailView({ model, dataset, related: allRelated, performance }: ModelPageData) {
   const uc = useCaseOf(model.task)
-  const related = getRelatedModels(model).slice(0, 3)
+  const related = allRelated.slice(0, 3)
   const classes = dataset?.distribution.filter((c) => c.value > 0) ?? []
-  const pair = getAssetPair(`${model.id}--${model.datasetId}`)
-  const performanceMetrics = pair ? getPairPerformanceMetrics(pair) : model.metrics.map((metric) => ({ label: metric.name, value: String(metric.value) }))
-  const primaryMetric = performanceMetrics[0]
+  const primaryMetric = performance?.[0]
 
   return (
     <div className="flex flex-col">
@@ -106,7 +103,8 @@ export function ModelDetailView({ model }: { model: Model }) {
               </p>
             </div>
           </div>
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          {performance === null ? <p className="text-[15px] text-muted-foreground">아직 없음</p> : null}
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" hidden={performance === null || undefined}>
             {primaryMetric ? (
               <div className="flex flex-col justify-between rounded-xl border border-primary/30 bg-primary/[0.08] p-6">
                 <div>
@@ -117,7 +115,7 @@ export function ModelDetailView({ model }: { model: Model }) {
               </div>
             ) : null}
             <ul className="grid grid-cols-2 gap-3">
-              {performanceMetrics.slice(1).map((metric, index) => (
+              {(performance ?? []).slice(1).map((metric, index) => (
                 <li key={metric.label} className="flex flex-col justify-center rounded-xl border border-border bg-muted/35 px-5 py-4">
                   <span className="flex items-center gap-1.5 text-sm text-muted-foreground">{metric.label}<MetricHelp label={metric.label} align={index % 2 ? "end" : "start"} /></span>
                   <span className="mt-1 text-2xl font-bold tabular-nums text-foreground">{metric.value}</span>
