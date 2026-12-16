@@ -31,9 +31,10 @@ export const real: DataSource = {
   inference: unavailable,
   myPage: unavailable,
   admin: unavailable,
-  hub: unavailable,
-  hubItems: unavailable,
-  hubEnvironment: unavailable,
+  // Hub 셋은 real-hub.ts(그 파일이 next/server 를 직접 부르므로 물음이 불릴 때 불러온다)
+  hub: async () => (await import("./real-hub")).hub(),
+  hubItems: async (query) => (await import("./real-hub")).hubItems(query),
+  hubEnvironment: async (key) => (await import("./real-hub")).hubEnvironment(key),
   training: unavailable,
   trainRun: unavailable,
   trainRegister: unavailable,
