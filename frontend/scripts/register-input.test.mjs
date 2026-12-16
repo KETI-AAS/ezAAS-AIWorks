@@ -1,4 +1,4 @@
-// 등록 2단계 「자산 정보 입력」 그리기와 3 · 4단계로 넘기는 값. 의존 없음:  node --test scripts/register-input.test.mjs
+// 등록 2단계 「자산 정보 입력」 그리기. 의존 없음:  node --test scripts/register-input.test.mjs
 import assert from "node:assert/strict"
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { createRequire, registerHooks } from "node:module"
@@ -121,31 +121,6 @@ test("「이 항목으로 계속」 이 켜지는 견본 항목은 견본 줄을
     continuable += 1
   }
   assert.equal(continuable, 2)
-})
-
-test("3 · 4단계로 넘길 때 공개 범위 한 값이 모델 · 데이터셋 두 자리에 들어가고, 가짜 검증이 끝까지 간다", async () => {
-  const { handoffOf, nextBeat } = await load("lib/works/register-handoff.ts")
-  const data = (await sample.hub()).data
-  const draft = { ...newDraft(facts), ...full, visibility: "비공개" }
-  const run = handoffOf(picked, draft, "표형 데이터", data)
-  assert.equal(run.state.phase, "review")
-  assert.equal(run.state.model.visibility, "비공개")
-  assert.equal(run.state.dataset.visibility, "비공개")
-  assert.equal(run.state.dataCategory, "표형 데이터")
-  assert.deepEqual(run.state.files, { model: { name: "m.cbm", size: 1 }, dataset: { name: "train.csv", size: csv.size } })
-
-  const until = (from) => {
-    let state = from.state
-    for (let i = 0; i < 20 && (state.phase === "registering" || state.phase === "validating"); i++) state = nextBeat({ ...from, state })
-    return state.phase
-  }
-  assert.equal(until({ ...run, state: { ...run.state, phase: "registering" } }), "passed")
-
-  // 실패 시연은 같은 이름의 견본 줄이 있는 항목에서만 얹힌다
-  const weld = handoffOf(await pickedOf("weld-qc-bundle"), draft, "이미지 데이터", data)
-  assert.ok(weld.instance.failure.mismatches.length > 0)
-  assert.equal(until({ ...weld, state: { ...weld.state, phase: "registering", outcome: "fail" } }), "failed")
-  assert.equal(run.instance.failure.mismatches, undefined)
 })
 
 test("「다음」 이 안 되는 까닭은 누르기 전에도 한 줄로 보인다 — 추론 정보가 없는 항목이면 그 까닭부터", async () => {

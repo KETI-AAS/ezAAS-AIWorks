@@ -1,12 +1,14 @@
 // 등록 3단계: 보낼 값 · 등록 전 알림. 의존 없음:  node --test scripts/register-review.test.mjs
 import assert from "node:assert/strict"
-import { existsSync, statSync } from "node:fs"
-import { registerHooks } from "node:module"
+import { existsSync, readFileSync, statSync } from "node:fs"
+import { createRequire, registerHooks } from "node:module"
 import { dirname, join, resolve } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+const require = createRequire(import.meta.url)
+const ts = require("typescript")
 
 registerHooks({
   resolve(spec, context, next) {
@@ -19,7 +21,19 @@ registerHooks({
         if (existsSync(c) && statSync(c).isFile()) return { url: pathToFileURL(c).href, shortCircuit: true }
     return next(spec, context)
   },
+  load(url, context, next) {
+    if (url.startsWith("file:") && url.endsWith(".tsx")) {
+      const { outputText } = ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"), {
+        compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      })
+      return { format: "module", source: outputText, shortCircuit: true }
+    }
+    return next(url, context)
+  },
 })
+
+const React = require("react")
+const { renderToStaticMarkup } = require("react-dom/server")
 
 const load = (path) => import(pathToFileURL(join(root, path)).href)
 const { aasFactsOf, checkDraft, newDraft, readFiles } = await load("lib/register/draft.ts")
@@ -27,6 +41,15 @@ const { registerHeaders, registerMaterials, registerValues } = await load("lib/r
 const { noticesBefore } = await load("lib/register/before-register.ts")
 const { reviewGroups } = await load("lib/register/review-rows.ts")
 const { sample } = await load("lib/data-source/sample.ts")
+const { ReviewStep } = await load("components/works/register-review/review-step.tsx")
+
+const text = (html) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")
+const none = () => {}
+async function screen(change, props = {}) {
+  const { draft, reads, check } = await at(change)
+  const groups = reviewGroups(registerValues(picked, draft, facts, check).values, draft.datasetFile?.name ?? null)
+  return renderToStaticMarkup(React.createElement(ReviewStep, { groups, notices: noticesBefore(draft, facts, check, reads), error: null, sending: false, onEdit: none, onRegister: none, onFix: none, onPickOther: none, ...props }))
+}
 
 const [item] = (await sample.hubItems({ q: "sample-tabular-molding", includeDeleted: false, limit: 50, offset: 0 })).data.items
 const picked = { item, environment: (await sample.hubEnvironment(item.instance_key)).data.environment }
@@ -160,4 +183,54 @@ test("읽은 파일이 초안의 파일과 다르면 그 파일로는 알리지 
   const stale = await at({ ...zip, datasetFile: file("other.csv", "a,b,c\n1,2,3\n") })
   const draft = { ...stale.draft, datasetFile: csv }
   assert.deepEqual(noticesBefore(draft, facts, checkDraft(draft, picked.environment, facts, stale.reads), stale.reads), [])
+})
+
+test("화면: 알릴 것이 없으면 알림 상자 자체가 없고, 보낼 값과 공개 범위가 선다", async () => {
+  const html = await screen(files)
+  assert.doesNotMatch(html, /data-register-notices|data-register-error/)
+  const seen = text(html)
+  for (const line of ["이대로 등록할까요?", "묶음 파일 (Bundle) m.zip", "타깃 열 (Target) target", "데이터셋 파일 (Dataset) train.csv", "AI 페어 공개 범위 (Visibility) 공개"]) assert.ok(seen.includes(line), line)
+})
+
+test("화면: 알림 넷이 줄마다 「고치러 가기」 와 함께 그려지고, 「등록하기」 는 켜져 있다", async () => {
+  const cases = [
+    ["answer-outputs", { ...files, inputFile: input, answerFile: file("answer.csv", "target,extra\n3,4\n") }],
+    ["dataset-target", { ...zip, datasetFile: file("other.csv", "a,b,c\n1,2,3\n") }],
+    ["framework", { ...files, modelFile: file("m.ubj") }],
+    ["modality", { ...zip, datasetFile: file("photo.png") }],
+  ]
+  for (const [id, change] of cases) {
+    const html = await screen(change)
+    assert.deepEqual([...html.matchAll(/data-notice="([^"]+)"/g)].map((m) => m[1]), [id])
+    assert.match(text(html), /등록 전에 확인해 주세요.*이대로도 등록할 수 있어요\..*고치러 가기/)
+    assert.match(html, /<button type="button" class="[^"]*">등록하기<\/button>/, id)
+  }
+})
+
+test("화면: 오류는 사람 말과 갈 곳으로 선다 — code 와 message 는 없다", async () => {
+  const shown = async (code) => screen(files, { error: { status: 400, code, message: "psycopg.OperationalError: boom" } })
+  const big = await shown("registration.too_large")
+  assert.match(text(big), /올린 파일이 너무 커요\. 더 작은 파일로 바꿔 주세요\. 고치러 가기/)
+  const taken = await shown("registration.aas_already_registered")
+  assert.match(text(taken), /이 Model Hub 항목은 이미 등록되어 있어요\. 다른 Instance 고르기/)
+  const unknown = await shown("registration.brand_new")
+  assert.match(text(unknown), /등록하지 못했어요\. 잠시 뒤 다시 시도해 주세요\./)
+  for (const html of [big, taken, unknown]) assert.doesNotMatch(html, /registration\.|too_large|already_registered|brand_new|psycopg|boom|409|400/)
+})
+
+test("화면: 요청이 나가 있는 동안 「등록하기」 와 「수정하기」 는 꺼지고, 퍼센트 · 막대는 없다", async () => {
+  const html = await screen(files, { sending: true })
+  assert.equal((html.match(/<button type="button" disabled=""/g) ?? []).length, 2)
+  assert.match(text(html), /등록하고 있어요/)
+  assert.doesNotMatch(text(html), /등록하기|\d+\s*%|\d+\s*\/\s*\d+/)
+  assert.doesNotMatch(html, /role="progressbar"/)
+})
+
+test("3 · 4단계에 타이머가 없고, handoff 와 동료의 옛 3 · 4단계 부품을 부르는 곳이 없다", () => {
+  const read = (path) => readFileSync(join(root, path), "utf8")
+  assert.equal(existsSync(join(root, "lib/works/register-handoff.ts")), false)
+  for (const path of ["components/works/register.tsx", "components/works/register-review/review-step.tsx", "components/works/register-review/result-panel.tsx", "app/register/page.tsx", "lib/data-source/sample-registrations.ts"]) {
+    assert.doesNotMatch(read(path), /setTimeout|setInterval|requestAnimationFrame/, path)
+    assert.doesNotMatch(read(path), /register-handoff|register-ver2-steps/, path)
+  }
 })

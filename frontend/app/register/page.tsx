@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import { NotYet } from "@/components/works/not-yet"
 import { Register } from "@/components/works/register"
 import { dataSource } from "@/lib/data-source"
+import type { RegisterAsk, RegistrationView, RegResult } from "@/lib/data-source/contract"
 
 export const metadata: Metadata = {
   title: "자산 등록 · AI Works",
@@ -11,13 +12,14 @@ export const metadata: Metadata = {
 
 // 페이지 밖에 둔다 — 안에 두면 서버 함수가 이 함수를 붙잡아 브라우저로 보내려 한다.
 const list = (q: string) => ({ q, includeDeleted: false, limit: 50, offset: 0 })
+const NOT_WIRED: RegResult<RegistrationView> = { ok: false, error: { status: 0, code: "registration.not_wired", message: "" } }
 
 export default async function RegisterPage() {
   const source = await dataSource()
   const hub = await source.hub()
   if (hub.state !== "ok") return <NotYet />
 
-  // 첫 단계가 브라우저에서 부르는 물음 둘. 누구나 부를 수 있는 끝점이라, 실제 자료를 채울 때 로그인 확인이 이 안에 있어야 한다.
+  // 화면이 브라우저에서 부르는 물음 셋. 누구나 부를 수 있는 끝점이라, 실제 자료를 채울 때 로그인 확인이 이 안에 있어야 한다.
   async function search(q: string) {
     "use server"
     return (await dataSource()).hubItems(list(String(q)))
@@ -27,5 +29,11 @@ export default async function RegisterPage() {
     return (await dataSource()).hubEnvironment(Number(instanceKey))
   }
 
-  return <Register {...hub.data} initial={await source.hubItems(list(""))} search={search} tree={tree} />
+  async function register(ask: RegisterAsk) {
+    "use server"
+    const source = await dataSource()
+    return source.register ? source.register(ask) : NOT_WIRED
+  }
+
+  return <Register initial={await source.hubItems(list(""))} search={search} tree={tree} register={register} />
 }

@@ -29,11 +29,13 @@ type StepProps = {
   picked: PickedHub
   draft: Draft
   onChange: Change
-  onNext: (draft: Draft & { visibility: Visibility }, category: string) => void
+  /** 「고치러 가기」 로 돌아왔을 때 초점을 둘 칸 */
+  focus?: MissingKey
+  onNext: (draft: Draft, check: DraftCheck, reads: FileReads) => void
 }
 
 /** 2단계 「자산 정보 입력」. 고른 Hub 항목의 AAS 와 초안으로 그리고, 고른 파일은 여기서 읽는다. */
-export function AssetInputStep({ picked, draft, onChange, onNext }: StepProps) {
+export function AssetInputStep({ picked, draft, focus, onChange, onNext }: StepProps) {
   const facts = useMemo(() => aasFactsOf(picked.environment), [picked.environment])
   const [reads, setReads] = useState<FileReads>(NO_READS)
   const { datasetFile: dataset, inputFile: input, answerFile: answer } = draft
@@ -54,6 +56,12 @@ export function AssetInputStep({ picked, draft, onChange, onNext }: StepProps) {
   const [attempted, setAttempted] = useState(false)
   const check = checkDraft(draft, picked.environment, facts, reads)
   const scope = picked.item.instance_key
+  useEffect(() => {
+    if (!focus) return
+    const el = document.getElementById(fieldId(scope, focus))
+    el?.scrollIntoView({ block: "center" })
+    el?.focus({ preventScroll: true })
+  }, [focus, scope])
 
   const goNext = () => {
     const first = check.missing[0]
@@ -64,8 +72,7 @@ export function AssetInputStep({ picked, draft, onChange, onNext }: StepProps) {
       el?.focus({ preventScroll: true })
       return
     }
-    if (!draft.visibility) return
-    onNext({ ...draft, visibility: draft.visibility }, check.category)
+    onNext(draft, check, reads)
   }
 
   return (
