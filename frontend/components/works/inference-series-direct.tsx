@@ -5,44 +5,25 @@ import { useEffect, useMemo, useRef, useState } from "react"
 
 import { SeriesCsvRunner } from "@/components/works/inference-series"
 import { DemoNote, StatusTag } from "@/components/works/primitives"
-import type { Model } from "@/lib/data-source/contract"
+import type { Model, SeriesDemo } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 import type { SeriesChannel, SeriesInputSpec } from "@/lib/works/io-schema"
 
 type Values = Record<string, string>
-
-const PRESETS: { label: string; values: Record<string, number> }[] = [
-  { label: "정상 예시", values: { TEMP_01: 62.4, VIB_VEL: 4.3, MOTOR_A: 18.6 } },
-  { label: "진동 이상 예시", values: { TEMP_01: 66.1, VIB_VEL: 11.8, MOTOR_A: 19.4 } },
-  { label: "과열 예시", values: { TEMP_01: 88.5, VIB_VEL: 5.1, MOTOR_A: 24.9 } },
-]
-
-/** Demo-only reference levels used to fake a result from three numbers. Not part of the model. */
-const DEMO_BASELINE: Record<string, { normal: number; alarm: number }> = {
-  TEMP_01: { normal: 65, alarm: 85 },
-  VIB_VEL: { normal: 6, alarm: 14 },
-  MOTOR_A: { normal: 22, alarm: 34 },
-}
-
-const FAULT_KO: Record<string, string> = {
-  Normal: "정상",
-  "Bearing Wear": "베어링 마모",
-  Misalignment: "축 정렬 불량",
-  Overheat: "과열",
-}
 
 function fieldError(ch: SeriesChannel, raw: string | undefined) {
   const v = (raw ?? "").trim()
   if (!v) return ch.required ? "값을 입력해 주세요." : null
   const n = Number(v)
   if (!Number.isFinite(n)) return "숫자만 입력할 수 있어요."
-  if (n < ch.range.min || n > ch.range.max) return `${ch.range.min}–${ch.range.max} ${ch.unit} 사이로 입력해 주세요.`
+  if (ch.range && (n < ch.range.min || n > ch.range.max)) return `${ch.range.min}–${ch.range.max} ${ch.unit} 사이로 입력해 주세요.`
   return null
 }
 
-function demoResult(spec: SeriesInputSpec, values: Values) {
+function demoResult(spec: SeriesInputSpec, demo: SeriesDemo, values: Values) {
   const parts = spec.channels.map((ch) => {
-    const ref = DEMO_BASELINE[ch.name] ?? { normal: ch.range.max * 0.5, alarm: ch.range.max * 0.8 }
+    const max = ch.range?.max ?? 1
+    const ref = demo.baselines[ch.name] ?? { normal: max * 0.5, alarm: max * 0.8 }
     const v = Number(values[ch.name])
     const level = Math.min(1, Math.max(0, (v - ref.normal) / (ref.alarm - ref.normal)))
     return { ch, v, level }
@@ -52,15 +33,16 @@ function demoResult(spec: SeriesInputSpec, values: Values) {
   const anomalous = score >= spec.threshold.value
   let fault = "Normal"
   if (anomalous) {
-    if (top.ch.name === "TEMP_01") fault = "Overheat"
-    else if (top.ch.name === "VIB_VEL") fault = (parts.find((p) => p.ch.name === "MOTOR_A")?.level ?? 0) > 0.3 ? "Bearing Wear" : "Misalignment"
-    else fault = "Bearing Wear"
+    const rule = demo.faultRules.byChannel[top.ch.name]
+    const when = rule?.when
+    if (!rule) fault = demo.faultRules.otherwise
+    else fault = when && (parts.find((p) => p.ch.name === when.channel)?.level ?? 0) > when.above ? when.fault : rule.fault
   }
   if (!spec.faultLabels.includes(fault)) fault = anomalous ? spec.faultLabels.find((l) => l !== "Normal") ?? fault : "Normal"
   return { parts, top, score, anomalous, fault, rulDays: Math.max(3, Math.round(120 * (1 - score))) }
 }
 
-export function SeriesInference({ model, spec }: { model: Model; spec: SeriesInputSpec }) {
+export function SeriesInference({ model, spec, demo }: { model: Model; spec: SeriesInputSpec; demo: SeriesDemo }) {
   const [values, setValues] = useState<Values>({})
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [submitted, setSubmitted] = useState(false)
@@ -72,7 +54,7 @@ export function SeriesInference({ model, spec }: { model: Model; spec: SeriesInp
     [spec.channels, values],
   )
   const valid = spec.channels.every((ch) => !errors[ch.name])
-  const result = useMemo(() => (ranWith ? demoResult(spec, ranWith) : null), [ranWith, spec])
+  const result = useMemo(() => (ranWith ? demoResult(spec, demo, ranWith) : null), [ranWith, spec, demo])
 
   useEffect(() => {
     if (phase !== "running") return
@@ -97,7 +79,7 @@ export function SeriesInference({ model, spec }: { model: Model; spec: SeriesInp
     setPhase("running")
   }
 
-  const applyPreset = (p: (typeof PRESETS)[number]) => {
+  const applyPreset = (p: SeriesDemo["presets"][number]) => {
     setValues(Object.fromEntries(spec.channels.map((ch) => [ch.name, String(p.values[ch.name] ?? "")])))
     setTouched({})
     setSubmitted(false)
@@ -117,7 +99,7 @@ export function SeriesInference({ model, spec }: { model: Model; spec: SeriesInp
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">예시 값</span>
-            {PRESETS.map((p) => (
+            {demo.presets.map((p) => (
               <button
                 key={p.label}
                 type="button"
@@ -159,13 +141,13 @@ export function SeriesInference({ model, spec }: { model: Model; spec: SeriesInp
                       onBlur={() => setTouched((s) => ({ ...s, [ch.name]: true }))}
                       aria-invalid={Boolean(show)}
                       aria-describedby={`${id}-hint`}
-                      placeholder={String(PRESETS[0].values[ch.name] ?? "")}
+                      placeholder={String(demo.presets[0]?.values[ch.name] ?? "")}
                       className="h-12 w-full min-w-0 bg-transparent px-4 text-lg tabular-nums outline-none"
                     />
                     <span className="shrink-0 border-l border-border px-4 text-[15px] font-medium text-muted-foreground">{ch.unit}</span>
                   </div>
                   <p id={`${id}-hint`} className={cn("text-sm", show ? "text-destructive" : "text-muted-foreground")}>
-                    {show ? errors[ch.name] : `허용 범위 ${ch.range.min}–${ch.range.max} ${ch.unit}`}
+                    {show ? errors[ch.name] : ch.range ? `허용 범위 ${ch.range.min}–${ch.range.max} ${ch.unit}` : "학습 범위 아직 없음"}
                   </p>
                 </div>
               )
@@ -184,7 +166,7 @@ export function SeriesInference({ model, spec }: { model: Model; spec: SeriesInp
 
         <section aria-live="polite" aria-label="결과" className="flex flex-col gap-4">
           {phase === "done" && result ? (
-            <DirectResult model={model} spec={spec} result={result} onReset={() => setPhase("idle")} />
+            <DirectResult model={model} spec={spec} demo={demo} result={result} onReset={() => setPhase("idle")} />
           ) : (
             <div className="flex flex-col gap-3 rounded-2xl bg-card p-6 ring-1 ring-border">
               <h2 className="text-lg font-semibold">결과는 여기에 나와요</h2>
@@ -216,7 +198,7 @@ export function SeriesInference({ model, spec }: { model: Model; spec: SeriesInp
           <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
         </summary>
         <div className="border-t border-border p-5">
-          <SeriesCsvRunner model={model} spec={spec} />
+          <SeriesCsvRunner model={model} spec={spec} demo={demo} />
         </div>
       </details>
     </div>
@@ -226,18 +208,20 @@ export function SeriesInference({ model, spec }: { model: Model; spec: SeriesInp
 function DirectResult({
   model,
   spec,
+  demo,
   result,
   onReset,
 }: {
   model: Model
   spec: SeriesInputSpec
+  demo: SeriesDemo
   result: ReturnType<typeof demoResult>
   onReset: () => void
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => headingRef.current?.focus(), [])
   const has = (name: string) => model.outputs.some((o) => o.name === name)
-  const faultKo = FAULT_KO[result.fault] ?? result.fault
+  const faultKo = demo.faultWords[result.fault] ?? result.fault
 
   return (
     <div className="flex flex-col gap-5 rounded-2xl bg-card p-6 ring-1 ring-border">

@@ -1,19 +1,44 @@
 "use client"
 
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import { ImageInference } from "@/components/works/inference-image"
 import { SeriesInference } from "@/components/works/inference-series-direct"
 import { KeyValues, NextAction, TechDetails } from "@/components/works/primitives"
 import { SetCurrentModel } from "@/components/works/set-current-model"
-import type { Dataset, Model } from "@/lib/data-source/contract"
+import type { InferencePageData } from "@/lib/data-source/contract"
+import { inferenceView } from "@/lib/works/inference-entry"
+import { laneOf } from "@/lib/works/inference-lane"
 import { inputSpecOf } from "@/lib/works/io-schema"
 import { useCaseOf } from "@/lib/works/plain"
 
-export function Inference({ model, dataset, models }: { model: Model; dataset: Dataset; models: Model[] }) {
+function Notice({ title, body }: { title: string; body: string | null }) {
+  return (
+    <section className="flex flex-col items-start gap-3 rounded-2xl bg-card p-8 ring-1 ring-border">
+      <h2 className="text-xl font-semibold">{title}</h2>
+      {body ? <p className="text-[15px] text-muted-foreground">{body}</p> : null}
+      <Link href="/models" className="text-[15px] font-medium text-primary hover:underline">
+        다른 AI 찾아보기
+      </Link>
+    </section>
+  )
+}
+
+export function Inference({ model, dataset, models, entry, detailHref, demo }: InferencePageData) {
   const router = useRouter()
   const uc = useCaseOf(model.task)
-  const spec = inputSpecOf(model, dataset)
+  const lane = laneOf(model.dataType, null)
+  const spec = dataset ? inputSpecOf(model, dataset, lane, demo?.kind === "timeseries" ? demo.values.ranges : null) : null
+  const view = inferenceView(entry)
+
+  const body = () => {
+    if (view && !view.ready) return <Notice title="이 AI는 아직 추론할 수 없어요" body={view.reason} />
+    if (spec?.kind === "timeseries" && demo?.kind === "timeseries") return <SeriesInference key={model.id} model={model} spec={spec} demo={demo.values} />
+    if (spec?.kind === "image" && dataset && demo?.kind === "image") return <ImageInference key={model.id} model={model} dataset={dataset} spec={spec} result={demo.result} />
+    if (lane === "unsupported") return <Notice title="이 입력 종류의 추론 화면은 아직 없어요" body={`데이터 종류: ${model.dataType}`} />
+    return <Notice title="이 AI의 추론 화면은 아직 없어요" body={null} />
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 px-4 py-10 md:px-8">
@@ -24,7 +49,7 @@ export function Inference({ model, dataset, models }: { model: Model; dataset: D
           <p className="text-[15px] font-medium text-primary">추론 해보기 · {uc.problem}</p>
           <h1 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">{model.name}</h1>
           <p className="text-lg text-muted-foreground">
-            {spec.kind === "timeseries"
+            {spec?.kind === "timeseries"
               ? `센서 기록 ${spec.windowLength}줄을 넣으면 ${uc.outputKind}를 돌려줘요.`
               : `${uc.inputKind}를 넣으면 ${uc.outputKind}를 돌려줘요.`}
           </p>
@@ -45,17 +70,13 @@ export function Inference({ model, dataset, models }: { model: Model; dataset: D
         </label>
       </header>
 
-      {spec.kind === "timeseries" ? (
-        <SeriesInference key={model.id} model={model} spec={spec} />
-      ) : (
-        <ImageInference key={model.id} model={model} dataset={dataset} spec={spec} />
-      )}
+      {body()}
 
       <NextAction
         title="우리 라인 데이터로 더 정확하게 만들어 볼까요?"
         description={`${model.name}를 기반으로 내 데이터를 올려 추가 학습할 수 있어요.`}
         primary={{ href: `/training?model=${model.id}`, label: "내 데이터로 추가 학습" }}
-        secondary={{ href: `/models/${model.id}`, label: "AI 소개로 돌아가기" }}
+        secondary={detailHref ? { href: detailHref, label: "AI 소개로 돌아가기" } : undefined}
       />
 
       <TechDetails title="실행 설정 (기술 정보)" hint="입력·출력 텐서, 실행 환경, 결과 형식">

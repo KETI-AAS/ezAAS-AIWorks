@@ -29,6 +29,7 @@ import {
 } from "@/lib/training-data"
 import { HUB_INSTANCES, INITIAL_STATES } from "@/lib/works/hub-instances"
 
+import { sampleImageResult, sampleSeriesDemo } from "./sample-inference"
 import { SAMPLE_FIELDS, sampleAdmin, sampleDatasetName, sampleFiles, sampleInference, sampleReview } from "./sample-catalog-rows"
 
 import type {
@@ -253,7 +254,7 @@ function trainingScores(): Record<string, TrainingScore> {
 
 export const sample: DataSource = {
   staticIds: async (kind) => {
-    if (kind === "model") return models.map((m) => m.id)
+    if (kind === "model" || kind === "inference") return models.map((m) => m.id)
     if (kind === "dataset") return datasets.map((d) => d.id)
     return assetPairs.map((p) => p.id)
   },
@@ -328,7 +329,18 @@ export const sample: DataSource = {
   inference: async (id) => {
     const model = getModel(id)
     const dataset = model ? getDataset(model.datasetId) : undefined
-    return ok(model && dataset ? { model: shownModel(model), dataset: shownDataset(dataset), models: shownModels } : null)
+    if (!model || !dataset) return ok(null)
+    return ok({
+      model: shownModel(model),
+      dataset: shownDataset(dataset),
+      models: shownModels,
+      entry: sampleInference(model.id),
+      detailHref: `/models/${model.id}`,
+      demo:
+        model.dataType === "시계열"
+          ? { kind: "timeseries", values: sampleSeriesDemo }
+          : { kind: "image", result: sampleImageResult(model.task, dataset) },
+    })
   },
 
   myPage: async () => ok({ models: shownModels }),

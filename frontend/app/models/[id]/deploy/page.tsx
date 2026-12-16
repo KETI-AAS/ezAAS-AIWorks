@@ -6,7 +6,7 @@ import { NotYet } from "@/components/works/not-yet"
 import { dataSource } from "@/lib/data-source"
 
 export async function generateStaticParams() {
-  return (await (await dataSource()).staticIds("model")).map((id) => ({ id }))
+  return (await (await dataSource()).staticIds("inference")).map((id) => ({ id }))
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {

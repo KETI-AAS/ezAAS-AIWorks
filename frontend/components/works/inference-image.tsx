@@ -6,9 +6,9 @@ import { useEffect, useRef, useState } from "react"
 
 import { ConfidenceBar, RunPanel, useSimulatedRun } from "@/components/works/inference-shared"
 import { DemoNote, StatusTag } from "@/components/works/primitives"
-import type { Dataset, Model } from "@/lib/data-source/contract"
+import type { Dataset, ImageDemoResult, Model } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
-import { demoImageResult, type ImageInputSpec } from "@/lib/works/io-schema"
+import type { ImageInputSpec } from "@/lib/works/io-schema"
 
 type Picked = { kind: "sample" | "file"; name: string; src: string }
 
@@ -16,13 +16,12 @@ const STAGES = ["이미지 형식 확인", "AI 입력 크기로 맞추기", "AI 
 
 const MAX_BYTES = 20 * 1024 * 1024
 
-export function ImageInference({ model, dataset, spec }: { model: Model; dataset: Dataset; spec: ImageInputSpec }) {
+export function ImageInference({ model, dataset, spec, result }: { model: Model; dataset: Dataset; spec: ImageInputSpec; result: ImageDemoResult }) {
   const [picked, setPicked] = useState<Picked | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const run = useSimulatedRun(STAGES)
-  const result = demoImageResult(spec)
 
   useEffect(() => {
     return () => {
@@ -202,7 +201,7 @@ export function ImageInference({ model, dataset, spec }: { model: Model; dataset
   )
 }
 
-function ImageResult({ result }: { result: ReturnType<typeof demoImageResult> }) {
+function ImageResult({ result }: { result: ImageDemoResult }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [copied, setCopied] = useState(false)
   useEffect(() => headingRef.current?.focus(), [])

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 
 import { RunPanel, useSimulatedRun } from "@/components/works/inference-shared"
 import { DemoNote, StatusTag } from "@/components/works/primitives"
-import type { Model } from "@/lib/data-source/contract"
+import type { Model, SeriesDemo } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 import {
   demoSeriesResult,
@@ -23,7 +23,7 @@ const PREVIEW_ROWS = 8
 
 type Source = "csv" | "paste" | "sample" | "sample-broken"
 
-export function SeriesCsvRunner({ model, spec }: { model: Model; spec: SeriesInputSpec }) {
+export function SeriesCsvRunner({ model, spec, demo }: { model: Model; spec: SeriesInputSpec; demo: SeriesDemo }) {
   const [rows, setRows] = useState<SeriesRow[] | null>(null)
   const [source, setSource] = useState<{ kind: Source; name: string } | null>(null)
   const [parseIssues, setParseIssues] = useState<SeriesIssue[]>([])
@@ -35,7 +35,7 @@ export function SeriesCsvRunner({ model, spec }: { model: Model; spec: SeriesInp
   const issues = useMemo(() => (rows ? [...parseIssues, ...validateSeries(rows, spec)] : parseIssues), [rows, parseIssues, spec])
   const valid = Boolean(rows) && issues.length === 0
   const windowRows = useMemo(() => (rows && valid ? rows.slice(-spec.windowLength) : []), [rows, valid, spec.windowLength])
-  const result = useMemo(() => (valid ? demoSeriesResult(windowRows, spec) : null), [valid, windowRows, spec])
+  const result = useMemo(() => (valid ? demoSeriesResult(windowRows, spec, demo) : null), [valid, windowRows, spec, demo])
 
   useEffect(() => {
     run.setReady(valid)
@@ -62,7 +62,7 @@ export function SeriesCsvRunner({ model, spec }: { model: Model; spec: SeriesInp
   }
 
   const useSample = (broken: boolean) => {
-    const base = sampleSeries(spec)
+    const base = sampleSeries(spec, demo)
     if (broken) {
       const copy = base.slice(0, spec.windowLength - 16).map((r) => ({ ...r, values: { ...r.values } }))
       copy[12].values[spec.channels[0].name] = null
@@ -74,7 +74,7 @@ export function SeriesCsvRunner({ model, spec }: { model: Model; spec: SeriesInp
   }
 
   const downloadTemplate = () => {
-    const blob = new Blob([seriesToCsv(sampleSeries(spec, false).slice(0, 3), spec)], { type: "text/csv" })
+    const blob = new Blob([seriesToCsv(sampleSeries(spec, demo, false).slice(0, 3), spec)], { type: "text/csv" })
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
@@ -148,7 +148,7 @@ export function SeriesCsvRunner({ model, spec }: { model: Model; spec: SeriesInp
                     value={paste}
                     onChange={(e) => setPaste(e.target.value)}
                     rows={7}
-                    placeholder={`timestamp,${spec.channels.map((c) => c.name).join(",")}\n09:00:00,62.1,4.3,18.2`}
+                    placeholder={`timestamp,${spec.channels.map((c) => c.name).join(",")}\n${demo.pasteExampleRow}`}
                     className="rounded-lg border border-input bg-background p-3 font-mono text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                   <button

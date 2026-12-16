@@ -997,7 +997,44 @@ export type DatasetPageData = CatalogDatasetPage & { inference: InferenceMap; fi
 
 export type PairPageData = { pair: ShownPair; performance: MetricValue[] | null; inference: InferenceEntry | null }
 
-export type InferencePageData = { model: Model; dataset: Dataset; models: Model[] }
+export type InferencePageData = {
+  model: Model
+  /** 동료 부품(시계열 · 사진)이 입력 명세를 만들 때 읽는다. 데이터셋을 모르면 null. */
+  dataset: Dataset | null
+  models: Model[]
+  entry: InferenceEntry
+  /** 모델 상세 쪽 주소. 상세 쪽이 없는 모델이면 null. */
+  detailHref: string | null
+  /** 실행을 흉내 내는 동료 부품이 쓰는 견본 값. 실제 출처는 null. */
+  demo: InferenceDemo | null
+}
+
+export type InferenceDemo = { kind: "timeseries"; values: SeriesDemo } | { kind: "image"; result: ImageDemoResult }
+
+export type SeriesWave = { base: number; amp: number; period: number; fn: "sin" | "cos"; bump: number }
+
+export type SeriesDemo = {
+  ranges: Record<string, { min: number; max: number }>
+  presets: { label: string; values: Record<string, number> }[]
+  baselines: Record<string, { normal: number; alarm: number }>
+  faultWords: Record<string, string>
+  /** 가장 높게 오른 채널 → 고장 이름. when 의 채널도 같이 오르면 그 이름. */
+  faultRules: {
+    byChannel: Record<string, { fault: string; when?: { channel: string; above: number; fault: string } }>
+    otherwise: string
+  }
+  waves: Record<string, SeriesWave>
+  fallbackWave: SeriesWave
+  /** 시간 창 결과를 흉내 낼 때 보는 채널. */
+  watchChannel: string
+  pasteExampleRow: string
+}
+
+export type ImageDemoResult =
+  | { kind: "boxes"; boxes: { label: string; score: number; x: number; y: number; w: number; h: number }[] }
+  | { kind: "mask"; regions: { label: string; areaPct: number; x: number; y: number; w: number; h: number }[] }
+  | { kind: "probs"; probs: { label: string; p: number }[] }
+  | { kind: "text"; lines: { text: string; confidence: number }[] }
 
 export type MyPageData = { models: Model[] }
 
@@ -1096,7 +1133,7 @@ export type ConceptData = {
 
 export interface DataSource {
   /** generateStaticParams 가 미리 지을 id. */
-  staticIds(kind: "model" | "dataset" | "pair"): Promise<string[]>
+  staticIds(kind: "model" | "dataset" | "pair" | "inference"): Promise<string[]>
   catalog(): Promise<Loaded<Catalog>>
   model(id: string): Promise<Loaded<ModelPageData | null>>
   dataset(id: string): Promise<Loaded<DatasetPageData | null>>
