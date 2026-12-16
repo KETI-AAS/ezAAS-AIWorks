@@ -25,6 +25,8 @@ export function replayPort(data: InferenceReplay, versionId: number): InferenceP
   let queue: ModelVersionStatus["serving"][] = []
   let answer: InferenceReplay["answers"][number] | null = null
   let jobAsks = 0
+  // 끈 뒤의 상태 바뀜에는 저장해 둔 시각이 맞지 않는다. 시각 없이 들려준다.
+  let slept = false
   const JOB_ID = 1
 
   return {
@@ -33,12 +35,13 @@ export function replayPort(data: InferenceReplay, versionId: number): InferenceP
       return ok({ ai_model_version_id: versionId, prepare: null, serving })
     },
     async wake() {
-      queue = [...data.wake]
+      queue = data.wake.map((s) => (slept ? { ...s, changed_at: null } : s))
       return ok({ ai_model_version_id: versionId, state: "waking" })
     },
     async sleep() {
       queue = []
-      serving = data.off
+      serving = { ...data.off, changed_at: null }
+      slept = true
       return ok({ ai_model_version_id: versionId, state: serving.state })
     },
     async send(input) {

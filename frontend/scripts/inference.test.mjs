@@ -241,7 +241,7 @@ const runSample = async (id, state) => {
 const baselineState = (table, f) => ({ tab: "direct", rows: f.initialRows(table.spec.features, table.extra.baseline.rows), jsonText: "[]", csv: null })
 
 test("꺼진 모델은 켜고 나서 보낸다 — 저장해 둔 입력에만 답이 있고, 끄면 기록에 남는다", async () => {
-  const { sleepModel } = await load("lib/works/table-infer/run.ts")
+  const { sleepModel, runTable } = await load("lib/works/table-infer/run.ts")
   const run = await runSample("table-sample-full", baselineState)
   assert.deepEqual([...new Set(run.seen.map((v) => v.phase))], ["waking", "sending", "done"])
   assert.deepEqual(run.last.steps.map((s) => s.state), ["off", "waking", "on"])
@@ -249,6 +249,11 @@ test("꺼진 모델은 켜고 나서 보낸다 — 저장해 둔 입력에만 �
   assert.equal(run.last.result.execution_ms, 38)
   const slept = await sleepModel(run.port, run.last)
   assert.equal(slept.serving, "off")
+  assert.deepEqual(slept.steps.map((s) => s.state), ["off", "waking", "on", "off"])
+  let again = slept
+  await runTable(run.port, run.input, slept, (v) => (again = v), () => false)
+  assert.equal(again.phase, "done")
+  assert.deepEqual(again.steps.map((s) => s.state), ["off", "waking", "on"], "끈 뒤 다시 실행하면 꺼짐부터 새 기록")
 
   const other = await runSample("table-sample-full", (table, f) => ({ tab: "json", rows: [], jsonText: '[{"sample_temp": 55}]', csv: null }))
   assert.equal(other.last.phase, "failed")
