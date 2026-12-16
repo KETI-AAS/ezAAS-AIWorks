@@ -987,11 +987,13 @@ export type InferenceMap = Record<string, InferenceEntry>
 
 export type ModelPageData = CatalogModelPage & {
   fields: SourceFields
+  /** 저장된 파일. null 은 출처가 주지 않는다는 뜻 — 칸을 그리지 않는다. */
+  files: StoredFile[] | null
   related: Model[]
   performance: MetricValue[] | null
 }
 
-export type DatasetPageData = CatalogDatasetPage & { inference: InferenceMap }
+export type DatasetPageData = CatalogDatasetPage & { inference: InferenceMap; files: StoredFile[] | null }
 
 export type PairPageData = { pair: ShownPair; performance: MetricValue[] | null; inference: InferenceEntry | null }
 
@@ -1013,6 +1015,41 @@ export type AdminRow = {
   registeredAt: string
   status: AasStatus | null
   statusSource: string
+}
+
+// ---- 계약 밖: 아래 세 꼴(저장소 객체 · 작업 목록 · 관리 화면의 확인 필요 처리)은 계약-타입.md 에 아직 없다.
+
+/** 저장소 객체 한 줄. */
+export type StoredFile = {
+  name: string
+  bucket: string
+  key: string
+  sizeBytes: number
+  createdAt: string
+  usedBy: string[]
+}
+
+/** 작업 목록 한 줄. */
+export type AdminJob = {
+  id: string
+  kind: "prep" | "inference" | "train"
+  status: "queued" | "preparing" | "running" | "succeeded" | "failed" | "cancelled"
+  target: string
+  requestedAt: string
+}
+
+/** 검토 대기 모델에 대한 결정과 그 답. */
+export type ReviewDecision = { kind: "approve" } | { kind: "reject"; reason: string }
+export type ReviewResult = { ok: true } | { ok: false; message: string }
+
+export type AdminPageData = {
+  rows: AdminRow[]
+  /** 화면에 붙일 출처 안내. 없으면 null. */
+  note: string | null
+  /** null 은 이 출처에 작업 목록이 없다는 뜻. */
+  jobs: AdminJob[] | null
+  /** null 은 이 출처에 저장소 목록이 없다는 뜻. */
+  files: StoredFile[] | null
 }
 
 export type AssetKind = "model" | "dataset"
@@ -1071,7 +1108,9 @@ export interface DataSource {
    */
   inference(id: string): Promise<Loaded<InferencePageData | null>>
   myPage(): Promise<Loaded<MyPageData>>
-  admin(): Promise<Loaded<AdminRow[]>>
+  admin(): Promise<Loaded<AdminPageData>>
+  /** 검토 대기 모델의 승인 · 거절. 이 길이 없는 출처에서는 화면이 단추를 켜지 않는다. */
+  reviewModel?(rowId: string, decision: ReviewDecision): Promise<ReviewResult>
   /** ver2 등록 화면이 아직 읽는 견본 전용 꼴. 화면이 아래 둘로 옮겨 오면 없어진다. */
   hub(): Promise<Loaded<HubData>>
   /** 계약 꼴의 Hub 목록. */

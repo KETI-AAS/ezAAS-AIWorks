@@ -5,6 +5,7 @@ import Link from "next/link"
 import { DatasetNameSub } from "@/components/works/dataset-name"
 import { InferAction, InferBadge } from "@/components/works/infer-action"
 import { SetCurrentModel } from "@/components/works/set-current-model"
+import { StoredFiles } from "@/components/works/stored-files"
 import { MetricHelp } from "@/components/works/metric-help"
 import { TrainingUsageCount } from "@/components/works/training-usage-count"
 import { KeyValues, NextAction, PrimaryLink, TechDetails } from "@/components/works/primitives"
@@ -15,7 +16,7 @@ import { inferenceView } from "@/lib/works/inference-entry"
 import { cn } from "@/lib/utils"
 import { useCaseOf } from "@/lib/works/plain"
 
-export function ModelDetailView({ model, dataset, inference, fields, related: allRelated, performance }: ModelPageData) {
+export function ModelDetailView({ model, dataset, inference, fields, files, related: allRelated, performance }: ModelPageData) {
   const uc = useCaseOf(model.task)
   const resultImage = imageSrc(model.resultImage)
   const datasetImage = imageSrc(dataset?.image)
@@ -272,6 +273,12 @@ export function ModelDetailView({ model, dataset, inference, fields, related: al
                 <KeyValues items={model.hyperparameters} mono />
               </div>
             </div>
+            {files ? (
+              <div className="flex flex-col gap-2">
+                <h3 className="text-[15px] font-semibold">저장된 파일</h3>
+                <StoredFiles files={files} />
+              </div>
+            ) : null}
             <div className="flex flex-col gap-2">
               <h3 className="text-[15px] font-semibold">버전 기록</h3>
               <ul className="flex flex-col gap-2">

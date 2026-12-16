@@ -29,7 +29,7 @@ import {
 } from "@/lib/training-data"
 import { HUB_INSTANCES, INITIAL_STATES } from "@/lib/works/hub-instances"
 
-import { SAMPLE_FIELDS, sampleDatasetName, sampleInference } from "./sample-catalog-rows"
+import { SAMPLE_FIELDS, sampleAdmin, sampleDatasetName, sampleFiles, sampleInference, sampleReview } from "./sample-catalog-rows"
 
 import type {
   AasStatus,
@@ -288,6 +288,7 @@ export const sample: DataSource = {
       datasetVersionIds: [],
       trainLineage: null,
       fields: SAMPLE_FIELDS,
+      files: sampleFiles(model.id),
       related: getRelatedModels(model).map(shownModel),
       performance: pair
         ? getPairPerformanceMetrics(pair)
@@ -302,6 +303,7 @@ export const sample: DataSource = {
       dataset: shownDataset(dataset),
       linkedModels: getModelsByDataset(dataset.id).map(shownModel),
       inference: Object.fromEntries(getModelsByDataset(dataset.id).map((m) => [m.id, sampleInference(m.id)])),
+      files: sampleFiles(dataset.id),
       aasEnv: null,
       versionIds: [],
     })
@@ -331,7 +333,8 @@ export const sample: DataSource = {
 
   myPage: async () => ok({ models: shownModels }),
 
-  admin: async () => ok(adminRows()),
+  admin: async () => ok(sampleAdmin(adminRows())),
+  reviewModel: async (rowId, decision) => sampleReview(adminRows(), rowId, decision),
 
   hub: async () => ok({ instances: HUB_INSTANCES, initialStates: INITIAL_STATES }),
 

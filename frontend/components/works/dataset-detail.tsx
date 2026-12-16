@@ -3,6 +3,7 @@ import Image from "next/image"
 import Link from "next/link"
 
 import { DatasetNameSub } from "@/components/works/dataset-name"
+import { StoredFiles } from "@/components/works/stored-files"
 import { KeyValues, NextAction, StatusTag, TechDetails, type Tone } from "@/components/works/primitives"
 import type { Dataset, DatasetPageData } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
@@ -32,7 +33,7 @@ function DetailCard({ title, items }: { title: string; items: { label: string; v
   )
 }
 
-export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetPageData) {
+export function DatasetDetailView({ dataset, linkedModels, inference, files }: DatasetPageData) {
   const classes = dataset.distribution.filter((c) => c.value > 0)
   const max = Math.max(...classes.map((c) => c.value), 1)
   // 「다음 할 일」 은 추론할 수 있는 모델이 있으면 그것부터.
@@ -228,6 +229,12 @@ export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetP
               AAS 메타데이터 보기·편집
             </Link>
           </div>
+        {files ? (
+            <div className="flex flex-col gap-2 pt-6">
+              <h3 className="text-[15px] font-semibold">저장된 파일</h3>
+              <StoredFiles files={files} />
+            </div>
+          ) : null}
         </TechDetails>
 
         {firstModel && notReadyReason ? (

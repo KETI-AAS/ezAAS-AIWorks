@@ -103,3 +103,26 @@ test("탭 제목 — 있으면 이름 · 끝말, 없으면 「찾을 수 없음 
   assert.equal(entryTitle("model-aas", "지어낸 모델"), "지어낸 모델 · AAS 모델 수정")
   assert.equal(entryTitle("dataset-aas", "지어낸 데이터"), "지어낸 데이터 · AAS 데이터셋 수정")
 })
+
+test("승인 · 거절 — 검토 대기인 모델 줄만, 거절은 까닭이 있어야, 길이 없는 출처는 켜지 않음", async () => {
+  const { sample } = await load("lib/data-source/sample.ts")
+  const { real } = await load("lib/data-source/real.ts")
+  assert.equal(real.reviewModel, undefined)
+
+  const rows = async () => (await sample.admin()).data.rows
+  const before = await rows()
+  const [first, second] = before.filter((r) => r.type === "model" && r.status === "pending")
+  const dataset = before.find((r) => r.type === "dataset")
+  assert.equal((await sample.reviewModel(dataset.id, { kind: "approve" })).ok, false)
+  assert.equal((await sample.reviewModel("없는 줄", { kind: "approve" })).ok, false)
+  assert.equal((await sample.reviewModel(first.id, { kind: "erase" })).ok, false)
+  assert.deepEqual(await sample.reviewModel(first.id, { kind: "reject", reason: "  " }), { ok: false, message: "거절하는 까닭을 적어 주세요." })
+  assert.deepEqual(await rows(), before)
+
+  assert.deepEqual(await sample.reviewModel(first.id, { kind: "approve" }), { ok: true })
+  assert.equal((await rows()).find((r) => r.id === first.id).status, "passed")
+  assert.equal((await sample.reviewModel(first.id, { kind: "approve" })).ok, false)
+  assert.deepEqual(await sample.reviewModel(second.id, { kind: "reject", reason: "지어낸 까닭" }), { ok: true })
+  const rejected = (await rows()).find((r) => r.id === second.id)
+  assert.deepEqual([rejected.status, rejected.statusSource], ["failed", "관리 화면에서 거절 — 지어낸 까닭"])
+})

@@ -2,11 +2,14 @@
 
 import { ArrowRight, Boxes, Database, Eye, Link2, Search, X } from "lucide-react"
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useMemo, useState, useTransition } from "react"
 
+import { AdminJobs } from "@/components/admin/admin-jobs"
 import { StatusTag, type Tone } from "@/components/works/primitives"
-import type { AasStatus, AasType, AdminRow } from "@/lib/data-source/contract"
+import { StoredFiles } from "@/components/works/stored-files"
+import type { AasStatus, AasType, AdminPageData, ReviewDecision, ReviewResult } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
+import { reviewable } from "@/lib/works/admin-review"
 import { useCaseOf } from "@/lib/works/plain"
 
 const TYPE_META: Record<AasType, { label: string; icon: typeof Boxes }> = {
@@ -31,7 +34,13 @@ const rankOf = (s: AasStatus | null) => (s === null ? 3 : STATUS_RANK[s])
 /** Controls shown in the old admin screen that have no handler or API yet. */
 const NOT_IMPLEMENTED = ["AAS 등록", "편집", "승인", "다시 검증", "버전 기록", "삭제"]
 
-export function AdminDashboard({ rows }: { rows: AdminRow[] }) {
+type Review = (rowId: string, decision: ReviewDecision) => Promise<ReviewResult>
+
+export function AdminDashboard({ rows, note, jobs, files, review }: AdminPageData & { review: Review | null }) {
+  const [rejecting, setRejecting] = useState<string | null>(null)
+  const [reason, setReason] = useState("")
+  const [reviewError, setReviewError] = useState<string | null>(null)
+  const [busy, startTransition] = useTransition()
   const [type, setType] = useState<AasType | "all">("all")
   const [status, setStatus] = useState<AasStatus | "all">("all")
   const [query, setQuery] = useState("")
@@ -57,6 +66,25 @@ export function AdminDashboard({ rows }: { rows: AdminRow[] }) {
   const count = (s: AasStatus) => rows.filter((r) => r.status === s).length
   const attention = rows.filter((r) => r.status !== null && r.status !== "passed").sort((a, b) => rankOf(a.status) - rankOf(b.status))
   const anyFilter = type !== "all" || status !== "all" || q
+
+  // 화면은 답을 받은 뒤 서버가 다시 준 줄로만 바뀐다. 먼저 「승인됨」 을 그리지 않는다.
+  const decide = (rowId: string, decision: ReviewDecision) => {
+    if (!review) return
+    setReviewError(null)
+    startTransition(async () => {
+      try {
+        const result = await review(rowId, decision)
+        if (!result.ok) {
+          setReviewError(result.message)
+          return
+        }
+        setRejecting(null)
+        setReason("")
+      } catch {
+        setReviewError("답을 받지 못했어요. 저장됐는지 새로고침해서 확인해 주세요.")
+      }
+    })
+  }
 
   const reset = () => {
     setType("all")
@@ -137,6 +165,12 @@ export function AdminDashboard({ rows }: { rows: AdminRow[] }) {
             <p aria-live="polite" className="text-sm text-muted-foreground">
               {filtered.length}개 / 전체 {rows.length}개
             </p>
+            {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
+            {reviewError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {reviewError}
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div role="tablist" aria-label="자산 종류" className="flex gap-1 rounded-lg bg-muted p-1">
@@ -222,12 +256,68 @@ export function AdminDashboard({ rows }: { rows: AdminRow[] }) {
                       </span>
                     </td>
                     <td className="px-5 py-3 text-right">
-                      <Link
-                        href={r.href}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted"
-                      >
-                        <Eye aria-hidden className="size-4" /> 상세 보기
-                      </Link>
+                      <span className="flex flex-col items-end gap-2">
+                        <span className="flex flex-wrap justify-end gap-2">
+                          {review && reviewable(r) && rejecting !== r.id ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => decide(r.id, { kind: "approve" })}
+                                className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                              >
+                                승인
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => {
+                                  setRejecting(r.id)
+                                  setReason("")
+                                  setReviewError(null)
+                                }}
+                                className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted disabled:opacity-50"
+                              >
+                                거절
+                              </button>
+                            </>
+                          ) : null}
+                          <Link
+                            href={r.href}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                          >
+                            <Eye aria-hidden className="size-4" /> 상세 보기
+                          </Link>
+                        </span>
+                        {review && reviewable(r) && rejecting === r.id ? (
+                          <span className="flex flex-wrap justify-end gap-2">
+                            <input
+                              value={reason}
+                              onChange={(e) => setReason(e.target.value)}
+                              maxLength={500}
+                              aria-label={`${r.name} 거절하는 까닭`}
+                              placeholder="거절하는 까닭 한 줄"
+                              className="h-9 w-56 rounded-lg border border-input bg-background px-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                            <button
+                              type="button"
+                              disabled={busy || reason.trim() === ""}
+                              onClick={() => decide(r.id, { kind: "reject", reason })}
+                              className="rounded-lg bg-destructive px-3 py-1.5 text-sm font-medium text-white hover:bg-destructive/90 disabled:opacity-50"
+                            >
+                              거절하기
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setRejecting(null)}
+                              className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted disabled:opacity-50"
+                            >
+                              취소
+                            </button>
+                          </span>
+                        ) : null}
+                      </span>
                     </td>
                   </tr>
                 )
@@ -247,7 +337,7 @@ export function AdminDashboard({ rows }: { rows: AdminRow[] }) {
         <div className="flex flex-col gap-2 border-t border-border p-5 md:flex-row md:items-center md:gap-4">
           <span className="text-sm font-semibold">아직 연결되지 않은 작업</span>
           <ul className="flex flex-wrap gap-2" aria-label="미구현 작업">
-            {NOT_IMPLEMENTED.map((a) => (
+            {NOT_IMPLEMENTED.filter((a) => !(review && a === "승인")).map((a) => (
               <li key={a}>
                 <button
                   type="button"
@@ -262,6 +352,26 @@ export function AdminDashboard({ rows }: { rows: AdminRow[] }) {
           </ul>
           <span className="text-sm text-muted-foreground md:ml-auto">이전 화면에 버튼만 있던 기능이에요. API가 연결되면 행별 작업으로 옮겨요.</span>
         </div>
+      </section>
+
+      <section aria-labelledby="jobs-title" className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-border">
+        <div className="flex flex-col gap-0.5">
+          <h2 id="jobs-title" className="text-lg font-semibold">
+            작업 목록
+          </h2>
+          {jobs && note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
+        </div>
+        {jobs ? <AdminJobs jobs={jobs} /> : <p className="text-[15px] text-muted-foreground">아직 없음</p>}
+      </section>
+
+      <section aria-labelledby="storage-title" className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-border">
+        <div className="flex flex-col gap-0.5">
+          <h2 id="storage-title" className="text-lg font-semibold">
+            저장소 둘러보기
+          </h2>
+          {files && note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
+        </div>
+        {files ? <StoredFiles files={files} /> : <p className="text-[15px] text-muted-foreground">아직 없음</p>}
       </section>
     </div>
   )
