@@ -24,6 +24,7 @@ import {
   nextVersion,
 } from "@/lib/training-data"
 import { HUB_INSTANCES, INITIAL_STATES } from "@/lib/works/hub-instances"
+import { sampleRegister, sampleRegistration } from "./sample-registrations"
 
 import { tabularHubRow } from "./sample-hub-tabular"
 import { sampleImageResult, sampleSeriesDemo, sampleTableIds, sampleTableModels, sampleTablePage } from "./sample-inference"
@@ -342,6 +343,9 @@ export const sample: DataSource = {
 
   admin: async () => ok(sampleAdmin(adminRows())),
   reviewModel: async (rowId, decision) => sampleReview(adminRows(), rowId, decision),
+
+  register: async (ask) => sampleRegister(ask),
+  registration: async (versionId) => ok(sampleRegistration(versionId)),
 
   hub: async () => ok({ instances: HUB_INSTANCES, initialStates: INITIAL_STATES }),
 
