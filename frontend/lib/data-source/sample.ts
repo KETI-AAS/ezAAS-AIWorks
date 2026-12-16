@@ -22,15 +22,12 @@ import {
 } from "@/lib/registry-data"
 import {
   nextVersion,
-  PERFORMANCE_METRICS,
-  primaryMetric,
-  TRAINING_LOG_LINES,
-  TRAINING_MAPPING_ROWS,
 } from "@/lib/training-data"
 import { HUB_INSTANCES, INITIAL_STATES } from "@/lib/works/hub-instances"
 
 import { tabularHubRow } from "./sample-hub-tabular"
 import { sampleImageResult, sampleSeriesDemo, sampleTableIds, sampleTableModels, sampleTablePage } from "./sample-inference"
+import { SAMPLE_RUN_ID, SAMPLE_TRAIN_FRAMEWORK, SAMPLE_TRAIN_MODEL_ID, sampleTrainInfo, sampleTrainRegister, sampleTrainReplay, sampleTrainRun } from "./sample-training"
 import { SAMPLE_FIELDS, sampleAdmin, sampleDatasetName, sampleFiles, sampleInference, sampleReview } from "./sample-catalog-rows"
 
 import type {
@@ -46,7 +43,6 @@ import type {
   Loaded,
   Model,
   ShownPair,
-  TrainingScore,
 } from "./contract"
 
 const FEATURED_MODEL_ID = "yolov8-car-inspection"
@@ -245,21 +241,12 @@ function adminRows(): AdminRow[] {
   return [...datasetRows, ...modelRows, ...pairRows]
 }
 
-function trainingScores(): Record<string, TrainingScore> {
-  return Object.fromEntries(
-    models.map((model) => {
-      const { label, value } = primaryMetric(model)
-      const base = Number(value)
-      return [model.id, { label, base, next: Math.min(0.999, base + 0.021) }]
-    }),
-  )
-}
-
 export const sample: DataSource = {
   staticIds: async (kind) => {
     if (kind === "model") return models.map((m) => m.id)
     if (kind === "inference") return [...models.map((m) => m.id), ...sampleTableIds]
     if (kind === "dataset") return datasets.map((d) => d.id)
+    if (kind === "trainRun") return [String(SAMPLE_RUN_ID)]
     return assetPairs.map((p) => p.id)
   },
 
@@ -379,17 +366,29 @@ export const sample: DataSource = {
     return ok(hubRows.find((row) => row.item.instance_key === instanceKey)?.detail ?? null)
   },
 
-  training: async () =>
-    ok({
-      models: shownModels,
+  training: async () => {
+    const table = sampleTableModels(shownModels[0]).find((m) => m.id === SAMPLE_TRAIN_MODEL_ID)
+    const choices = table ? [...shownModels, { ...table, framework: SAMPLE_TRAIN_FRAMEWORK }] : shownModels
+    return ok({
+      models: choices,
       datasets: shownDatasets,
       defaultModelId: FEATURED_MODEL_ID,
-      mappingRows: TRAINING_MAPPING_ROWS,
-      logLines: TRAINING_LOG_LINES,
-      performanceMetrics: PERFORMANCE_METRICS,
-      scores: trainingScores(),
-      nextVersions: Object.fromEntries(models.map((m) => [m.id, nextVersion(m.version)])),
-    }),
+      info: { [SAMPLE_TRAIN_MODEL_ID]: sampleTrainInfo },
+      replay: { [SAMPLE_TRAIN_MODEL_ID]: sampleTrainReplay },
+      nextVersions: Object.fromEntries(choices.map((m) => [m.id, nextVersion(m.version)])),
+      exampleRunId: SAMPLE_RUN_ID,
+    })
+  },
+
+  trainRun: async (id) => {
+    const snapshot = sampleTrainRun(id)
+    return ok(snapshot ? { snapshot } : null)
+  },
+
+  trainRegister: async (jobId, draft) => {
+    const done = sampleTrainRegister(jobId, draft)
+    return done ? ok(done) : { state: "unavailable" }
+  },
 
   concepts: async () =>
     ok({

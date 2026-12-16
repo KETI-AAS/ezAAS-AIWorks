@@ -22,5 +22,7 @@ export const real: DataSource = {
   hubItems: unavailable,
   hubEnvironment: unavailable,
   training: unavailable,
+  trainRun: unavailable,
+  trainRegister: unavailable,
   concepts: unavailable,
 }

@@ -946,7 +946,6 @@ import type {
   verificationChecks,
   verificationSummary,
 } from "@/lib/concept-sample"
-import type { PerformanceMetric, TrainingMappingRow } from "@/lib/training-data"
 import type { AssetState, Group, HubInstance } from "@/lib/works/hub-instances"
 
 export type { AssetState, ConceptId, ConceptScreen, Group, HubInstance, LibraryAsset, StepState }
@@ -1139,20 +1138,58 @@ export type HubData = {
   initialStates: Record<string, AssetState>
 }
 
-export type TrainingScore = { label: string; base: number; next: number }
+/**
+ * 학습 화면이 모델 하나에 대해 아는 것. 계약 밖 — 물음 하나로 묶이는 것은 ③ 에서 정한다.
+ */
+export type TrainModelInfo = {
+  contract: TrainContractView
+  aasCompositionId: number
+  /** 이 모델로 학습할 수 있는 데이터셋. */
+  datasets: ReadyDatasetItem[]
+  /** 합격 문턱에 쓸 수 있는 지표. */
+  metrics: TrainMetric[]
+  /** 모델 AAS 학습 설정에 적힌 처음 값(설정 이름 → 글). 없는 이름은 엔진 기본값. */
+  aasParams: Record<string, string>
+}
+
+/** 학습 한 번을 화면이 그리는 만큼. null = 아직 없음. */
+export type TrainRunSnapshot = {
+  jobId: number
+  job: JobBody
+  /** 프로그램 출력 줄. null = 출처가 주지 않음. */
+  logs: string[] | null
+  report: TrainRunReport | null
+  fileName: string | null
+  trainRows: number | null
+  testRows: number | null
+  createdBy: TrainRunCreator
+  /** 저장해 둔 예시 기록이면 화면 머리에 그 말을 한다. */
+  note: string | null
+}
+
+/** 저장해 둔 학습 기록. 「상태 새로 읽기」 한 번에 한 칸씩 읽는다. */
+export type TrainReplay = { frames: TrainRunSnapshot[]; canceled: TrainRunSnapshot }
+
+export type TrainRegisterDraft = { name: string; taskType: "Classification" | "Regression" }
+
+/** 학습 결과 등록의 답. sample 이면 흉내라서 화면이 「견본」 이라고 적는다. */
+export type TrainRegistration = { result: RegisteredTrain; sample: boolean }
 
 export type TrainingData = {
   models: Model[]
   datasets: Dataset[]
   defaultModelId: string
-  mappingRows: TrainingMappingRow[]
-  logLines: string[]
-  performanceMetrics: PerformanceMetric[] | null
-  /** 모델 id → 대표 점수(기존 · 새 버전). */
-  scores: Record<string, TrainingScore | null>
-  /** 모델 id → 학습하면 붙을 버전 이름. */
+  /** 모델 id → 학습 정보. 없는 모델은 「학습 정보 아직 없음」. */
+  info: Record<string, TrainModelInfo>
+  /** 모델 id → 저장해 둔 학습 기록. 없는 모델은 시작할 수 없다. */
+  replay: Record<string, TrainReplay>
+  /** 모델 id → 학습 기록(마이페이지)에 적는 버전 이름. */
   nextVersions: Record<string, string>
+  /** 「예시 학습 기록 보기」 가 여는 학습 번호. */
+  exampleRunId: number | null
 }
+
+export type TrainRunPageData = { snapshot: TrainRunSnapshot }
 
 export type ConceptData = {
   canCompleteRegistration: boolean
@@ -1169,7 +1206,7 @@ export type ConceptData = {
 
 export interface DataSource {
   /** generateStaticParams 가 미리 지을 id. */
-  staticIds(kind: "model" | "dataset" | "pair" | "inference"): Promise<string[]>
+  staticIds(kind: "model" | "dataset" | "pair" | "inference" | "trainRun"): Promise<string[]>
   catalog(): Promise<Loaded<Catalog>>
   model(id: string): Promise<Loaded<ModelPageData | null>>
   dataset(id: string): Promise<Loaded<DatasetPageData | null>>
@@ -1191,5 +1228,8 @@ export interface DataSource {
   /** 계약 꼴의 AAS 트리. 그런 번호가 없으면 data 가 null. */
   hubEnvironment(instanceKey: number): Promise<HubAnswer<HubEnvironment | null>>
   training(): Promise<Loaded<TrainingData>>
+  trainRun(id: string): Promise<Loaded<TrainRunPageData | null>>
+  /** 학습 결과를 새 모델로 등록. 실제 구현은 ③ (POST /api/train-runs/{잡}/registration). */
+  trainRegister(jobId: number, draft: TrainRegisterDraft): Promise<Loaded<TrainRegistration>>
   concepts(): Promise<Loaded<ConceptData>>
 }
