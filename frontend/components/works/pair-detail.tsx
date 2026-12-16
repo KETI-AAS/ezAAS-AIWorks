@@ -2,11 +2,13 @@ import { ArrowRight, ArrowRightLeft, Boxes, Database, Factory, Gauge, Target } f
 import Image from "next/image"
 import Link from "next/link"
 
+import { InferAction } from "@/components/works/infer-action"
 import { SetCurrentModel } from "@/components/works/set-current-model"
 import { MetricHelp } from "@/components/works/metric-help"
 import { StatusTag } from "@/components/works/primitives"
 import type { PairPageData } from "@/lib/data-source/contract"
 import { frameworkWord } from "@/lib/works/framework-word"
+import { inferenceView } from "@/lib/works/inference-entry"
 import { useCaseOf } from "@/lib/works/plain"
 
 const VALIDATION_KO = { Validated: "검증 완료", Warnings: "확인 필요", Unvalidated: "검증 전" } as const
@@ -33,8 +35,9 @@ function Metric({ label, value, accent = false, helpAlign = "start" }: { label: 
   )
 }
 
-export function PairDetailView({ pair, performance }: PairPageData) {
+export function PairDetailView({ pair, performance, inference }: PairPageData) {
   const { model, dataset } = pair
+  const notReadyReason = inferenceView(inference)?.reason
   const useCase = useCaseOf(model.task)
   const input = model.inputs[0]
   const output = model.outputs[0]
@@ -53,7 +56,7 @@ export function PairDetailView({ pair, performance }: PairPageData) {
               <StatusTag tone="neutral">{ACCESS_KO[pair.access]}</StatusTag>
             </div>
           </div>
-          <Link href={`/models/${model.id}/deploy`} className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 md:self-auto">추론하기 <ArrowRight aria-hidden className="size-4" /></Link>
+          <InferAction href={`/models/${model.id}/deploy`} entry={inference} className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 md:self-auto">추론하기 <ArrowRight aria-hidden className="size-4" /></InferAction>
         </div>
       </header>
 
@@ -166,12 +169,12 @@ export function PairDetailView({ pair, performance }: PairPageData) {
       <section aria-label="다음 할 일" className="flex flex-col gap-5 rounded-2xl border border-primary/20 bg-card p-6 md:flex-row md:items-center md:justify-between md:p-8">
         <div>
           <p className="text-sm font-semibold text-primary">다음 할 일</p>
-          <h2 className="mt-1 text-xl font-bold">이 Asset Pair로 바로 추론해 보세요</h2>
-          <p className="mt-1 text-[15px] text-muted-foreground">{model.name}에 데이터를 넣고 결과를 확인할 수 있어요.</p>
+          <h2 className="mt-1 text-xl font-bold">{notReadyReason ? "이 Asset Pair의 모델은 아직 추론할 수 없어요" : "이 Asset Pair로 바로 추론해 보세요"}</h2>
+          <p className="mt-1 text-[15px] text-muted-foreground">{notReadyReason ?? `${model.name}에 데이터를 넣고 결과를 확인할 수 있어요.`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Link href={`/training?model=${model.id}`} className="rounded-lg px-4 py-2.5 text-[15px] font-medium text-primary hover:underline">내 데이터로 추가 학습</Link>
-          <Link href={`/models/${model.id}/deploy`} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90">추론 해보기 <ArrowRight aria-hidden className="size-4" /></Link>
+          <InferAction href={`/models/${model.id}/deploy`} entry={inference} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90">추론 해보기 <ArrowRight aria-hidden className="size-4" /></InferAction>
         </div>
       </section>
     </div>

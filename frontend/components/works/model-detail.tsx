@@ -2,16 +2,19 @@ import { ArrowRight, ChevronDown, Code2, Cpu, Database, Gauge, ScanSearch, Targe
 import Image from "next/image"
 import Link from "next/link"
 
+import { InferAction, InferBadge } from "@/components/works/infer-action"
 import { SetCurrentModel } from "@/components/works/set-current-model"
 import { MetricHelp } from "@/components/works/metric-help"
 import { TrainingUsageCount } from "@/components/works/training-usage-count"
 import { KeyValues, NextAction, PrimaryLink, TechDetails } from "@/components/works/primitives"
 import type { ModelPageData } from "@/lib/data-source/contract"
 import { frameworkWord } from "@/lib/works/framework-word"
+import { inferenceView } from "@/lib/works/inference-entry"
 import { useCaseOf } from "@/lib/works/plain"
 
-export function ModelDetailView({ model, dataset, related: allRelated, performance }: ModelPageData) {
+export function ModelDetailView({ model, dataset, inference, related: allRelated, performance }: ModelPageData) {
   const uc = useCaseOf(model.task)
+  const notReadyReason = inferenceView(inference)?.reason
   const related = allRelated.slice(0, 3)
   const classes = dataset?.distribution.filter((c) => c.value > 0) ?? []
   const primaryMetric = performance?.[0]
@@ -39,20 +42,19 @@ export function ModelDetailView({ model, dataset, related: allRelated, performan
             </div>
             <p className="max-w-2xl text-[17px] leading-relaxed text-muted-foreground text-pretty">{model.description}</p>
             <div className="flex flex-wrap items-center gap-3">
-              <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm font-semibold text-primary">
-                등록·검증 완료 · 바로 해볼 수 있어요
-              </span>
+              <InferBadge entry={inference} size="md" />
               <span className="text-sm text-muted-foreground">{model.industry} 현장용</span>
               <TrainingUsageCount modelId={model.id} prominent />
             </div>
             <div className="flex flex-wrap gap-3">
-              <PrimaryLink href={`/models/${model.id}/deploy`}>
+              <InferAction href={`/models/${model.id}/deploy`} entry={inference} className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
                 내 사진으로 추론 해보기 <ArrowRight aria-hidden className="size-4" />
-              </PrimaryLink>
+              </InferAction>
               <PrimaryLink href={`/training?model=${model.id}`} variant="outline">
                 우리 데이터로 추가 학습
               </PrimaryLink>
             </div>
+            {notReadyReason ? <p className="text-sm text-muted-foreground">{notReadyReason}</p> : null}
           </div>
           <figure className="flex flex-col gap-3">
             <div className="relative overflow-hidden rounded-2xl border border-border bg-muted">
@@ -295,12 +297,21 @@ export function ModelDetailView({ model, dataset, related: allRelated, performan
           </section>
         ) : null}
 
-        <NextAction
-          title="사진 한 장으로 이 AI를 직접 해보세요"
-          description="예시 사진이나 내 사진을 넣으면 AI가 어떤 결과를 주는지 바로 볼 수 있어요."
-          primary={{ href: `/models/${model.id}/deploy`, label: "추론 해보기" }}
-          secondary={{ href: `/training?model=${model.id}`, label: "우리 데이터로 추가 학습" }}
-        />
+        {notReadyReason ? (
+          <NextAction
+            title="이 AI는 아직 추론할 수 없어요"
+            description={notReadyReason}
+            primary={{ href: "/models", label: "다른 AI 찾아보기" }}
+            secondary={{ href: `/training?model=${model.id}`, label: "우리 데이터로 추가 학습" }}
+          />
+        ) : (
+          <NextAction
+            title="사진 한 장으로 이 AI를 직접 해보세요"
+            description="예시 사진이나 내 사진을 넣으면 AI가 어떤 결과를 주는지 바로 볼 수 있어요."
+            primary={{ href: `/models/${model.id}/deploy`, label: "추론 해보기" }}
+            secondary={{ href: `/training?model=${model.id}`, label: "우리 데이터로 추가 학습" }}
+          />
+        )}
       </div>
     </div>
   )

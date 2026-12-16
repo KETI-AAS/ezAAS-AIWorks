@@ -4,6 +4,7 @@ import Link from "next/link"
 
 import { KeyValues, NextAction, StatusTag, TechDetails, type Tone } from "@/components/works/primitives"
 import type { Dataset, DatasetPageData } from "@/lib/data-source/contract"
+import { inferenceView } from "@/lib/works/inference-entry"
 import { TASK_KO, useCaseOf } from "@/lib/works/plain"
 
 const STATUS_TONE: Record<Dataset["validation"]["registryStatus"], Tone> = {
@@ -28,10 +29,12 @@ function DetailCard({ title, items }: { title: string; items: { label: string; v
   )
 }
 
-export function DatasetDetailView({ dataset, linkedModels }: DatasetPageData) {
+export function DatasetDetailView({ dataset, linkedModels, inference }: DatasetPageData) {
   const classes = dataset.distribution.filter((c) => c.value > 0)
   const max = Math.max(...classes.map((c) => c.value), 1)
-  const firstModel = linkedModels[0]
+  // 「다음 할 일」 은 추론할 수 있는 모델이 있으면 그것부터.
+  const firstModel = linkedModels.find((m) => inferenceView(inference[m.id])?.ready !== false) ?? linkedModels[0]
+  const notReadyReason = firstModel ? inferenceView(inference[firstModel.id])?.reason : null
   const sizes = dataset.splitSizes
   const unit = dataset.dataType === "이미지" ? "장" : "건"
   const countText = (index: number) => (sizes ? `${sizes[index].toLocaleString("ko-KR")}${unit}` : undefined)
@@ -207,7 +210,15 @@ export function DatasetDetailView({ dataset, linkedModels }: DatasetPageData) {
           </div>
         </TechDetails>
 
-        {firstModel ? (
+        {firstModel && notReadyReason ? (
+          <NextAction
+            className="lg:col-span-2"
+            title={`${firstModel.name}는 아직 추론할 수 없어요`}
+            description={notReadyReason}
+            primary={{ href: `/models/${firstModel.id}`, label: "모델 상세 보기" }}
+            secondary={{ href: `/training?model=${firstModel.id}`, label: "내 데이터로 추가 학습" }}
+          />
+        ) : firstModel ? (
           <NextAction
             className="lg:col-span-2"
             title={`${firstModel.name}를 직접 해보세요`}

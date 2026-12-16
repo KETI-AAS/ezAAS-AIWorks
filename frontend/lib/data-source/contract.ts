@@ -972,16 +972,20 @@ export type Catalog = CatalogModels &
     pairs: ShownPair[]
     /** 홈의 예시로 쓰는 모델. */
     featuredModelId: string
+    inference: InferenceMap
   }
+
+/** 화면 모델 id → 추론 가능 판정. 없는 id 는 아직 모름이다. */
+export type InferenceMap = Record<string, InferenceEntry>
 
 export type ModelPageData = CatalogModelPage & {
   related: Model[]
   performance: MetricValue[] | null
 }
 
-export type DatasetPageData = CatalogDatasetPage
+export type DatasetPageData = CatalogDatasetPage & { inference: InferenceMap }
 
-export type PairPageData = { pair: ShownPair; performance: MetricValue[] | null }
+export type PairPageData = { pair: ShownPair; performance: MetricValue[] | null; inference: InferenceEntry | null }
 
 export type InferencePageData = { model: Model; dataset: Dataset; models: Model[] }
 

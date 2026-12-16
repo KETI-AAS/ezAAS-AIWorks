@@ -29,6 +29,8 @@ import {
 } from "@/lib/training-data"
 import { HUB_INSTANCES, INITIAL_STATES } from "@/lib/works/hub-instances"
 
+import { sampleInference } from "./sample-catalog-rows"
+
 import type {
   AasStatus,
   AdminRow,
@@ -265,6 +267,7 @@ export const sample: DataSource = {
       modelCount: models.length,
       datasetCount: datasets.length,
       featuredModelId: FEATURED_MODEL_ID,
+      inference: Object.fromEntries(models.map((m) => [m.id, sampleInference(m.id)])),
     }),
 
   model: async (id) => {
@@ -276,7 +279,7 @@ export const sample: DataSource = {
       dataset: datasetById.get(model.datasetId) ?? null,
       // 견본에는 저장된 AAS · 판 번호 · 계보가 없다.
       aasEnv: null,
-      inference: { state: "ready" },
+      inference: sampleInference(model.id),
       registered: { versionId: 0, overrides: null },
       selectedVersionId: 0,
       versionIds: [],
@@ -295,6 +298,7 @@ export const sample: DataSource = {
     return ok({
       dataset: shownDataset(dataset),
       linkedModels: getModelsByDataset(dataset.id).map(shownModel),
+      inference: Object.fromEntries(getModelsByDataset(dataset.id).map((m) => [m.id, sampleInference(m.id)])),
       aasEnv: null,
       versionIds: [],
     })
@@ -302,7 +306,7 @@ export const sample: DataSource = {
 
   pair: async (id) => {
     const pair = getAssetPair(id)
-    return ok(pair ? { pair: toPair(pair), performance: getPairPerformanceMetrics(pair) } : null)
+    return ok(pair ? { pair: toPair(pair), performance: getPairPerformanceMetrics(pair), inference: sampleInference(pair.model.id) } : null)
   },
 
   aasEdit: async (kind, id) => {

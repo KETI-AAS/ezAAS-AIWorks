@@ -5,14 +5,15 @@ import Image from "next/image"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 
+import { InferAction, InferBadge } from "@/components/works/infer-action"
 import { TrainingUsageCount } from "@/components/works/training-usage-count"
-import type { Catalog, Dataset, Model, ShownPair, TaskType } from "@/lib/data-source/contract"
+import type { Catalog, Dataset, InferenceMap, Model, ShownPair, TaskType } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
+import { buildRows, FACETS, matchesSelection, type FacetKey, type Mode, type Row, type Selection } from "@/lib/works/catalog-rules"
+import { inferenceView } from "@/lib/works/inference-entry"
 import { frameworkWord } from "@/lib/works/framework-word"
 import { TASK_KO, useCaseOf } from "@/lib/works/plain"
-import { DATA_CATEGORY_BY_TYPE, DETAIL_TYPES_BY_CATEGORY, TASK_TYPES } from "@/lib/works/register-fields"
-
-type Mode = "models" | "datasets" | "pairs"
+import { DETAIL_TYPES_BY_CATEGORY, TASK_TYPES } from "@/lib/works/register-fields"
 
 const MODES: { id: Mode; label: string; href: string; hint: string }[] = [
   { id: "pairs", label: "AI Asset Pair", href: "/pairs", hint: "모델과 학습 데이터의 연결 관계" },
@@ -22,69 +23,19 @@ const MODES: { id: Mode; label: string; href: string; hint: string }[] = [
 
 const PAGE_SIZE = 8
 
-type Row = {
-  id: string
-  search: string
-  facets: Record<FacetKey, string>
-  sortName: string
-}
-
-type FacetKey = "task" | "dataType" | "industry"
-
-const FACETS: { key: FacetKey; label: string; modes: Mode[] }[] = [
-  { key: "task", label: "적용 Task", modes: ["models", "datasets", "pairs"] },
-  { key: "dataType", label: "데이터 유형", modes: ["models", "datasets", "pairs"] },
-  { key: "industry", label: "산업 분야", modes: ["models", "datasets", "pairs"] },
-]
-
 const FIXED_OPTIONS: Partial<Record<FacetKey, readonly string[]>> = {
   task: TASK_TYPES,
   dataType: Object.keys(DETAIL_TYPES_BY_CATEGORY),
 }
 
-function buildRows(mode: Mode, { models, datasets, pairs }: Pick<Catalog, "models" | "datasets" | "pairs">): Row[] {
-  if (mode === "models") {
-    return models.map((m) => ({
-      id: m.id,
-      sortName: m.name,
-      search: [m.name, m.purpose, m.description, ...m.tags].join(" ").toLowerCase(),
-      facets: { task: m.task, dataType: DATA_CATEGORY_BY_TYPE[m.dataType], industry: m.industry },
-    }))
-  }
-  if (mode === "datasets") {
-    return datasets.map((d) => ({
-      id: d.id,
-      sortName: d.name,
-      search: [d.name, d.description, ...d.tags].join(" ").toLowerCase(),
-      facets: { task: d.task, dataType: DATA_CATEGORY_BY_TYPE[d.dataType], industry: d.industry },
-    }))
-  }
-  return pairs.map((p) => {
-    const m = models.find((x) => x.id === p.model.id)
-    const dataType = datasets.find((x) => x.id === p.dataset.id)?.dataType ?? m?.dataType
-    return {
-      id: p.id,
-      sortName: p.model.name,
-      search: [p.model.name, p.dataset.name, p.description].join(" ").toLowerCase(),
-      facets: { task: p.task, dataType: dataType ? DATA_CATEGORY_BY_TYPE[dataType] : "", industry: m?.industry ?? "" },
-    }
-  })
-}
-
-type Selection = Partial<Record<FacetKey, string[]>>
-
-function matchesSelection(row: Row, sel: Selection, skip?: FacetKey) {
-  return (Object.keys(sel) as FacetKey[]).every((k) => k === skip || !sel[k]?.length || sel[k]!.includes(row.facets[k]))
-}
-
-export function Explore({ mode, initialTask, models, datasets, pairs }: Catalog & { mode: Mode; initialTask?: TaskType | null }) {
+export function Explore({ mode, initialTask, models, datasets, pairs, inference }: Catalog & { mode: Mode; initialTask?: TaskType | null }) {
   const [selection, setSelection] = useState<Selection>(initialTask ? { task: [initialTask] } : {})
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<"name" | "default">("default")
   const [visible, setVisible] = useState(PAGE_SIZE)
   const [collapsed, setCollapsed] = useState<Partial<Record<FacetKey, boolean>>>({})
 
-  const all = useMemo(() => buildRows(mode, { models, datasets, pairs }), [mode, models, datasets, pairs])
+  const all = useMemo(() => buildRows(mode, { models, datasets, pairs, inference }), [mode, models, datasets, pairs, inference])
   const facets = FACETS.filter((f) => f.modes.includes(mode))
   const q = query.trim().toLowerCase()
   const textMatch = (r: Row) => !q || r.search.includes(q)
@@ -267,11 +218,11 @@ export function Explore({ mode, initialTask, models, datasets, pairs }: Catalog 
             {shown.map((r) => (
               <li key={r.id}>
                 {mode === "models" ? (
-                  <ModelRow m={models.find((m) => m.id === r.id)!} />
+                  <ModelRow m={models.find((m) => m.id === r.id)!} inference={inference} />
                 ) : mode === "datasets" ? (
                   <DatasetRow d={datasets.find((d) => d.id === r.id)!} users={models.filter((m) => m.datasetId === r.id)} />
                 ) : (
-                  <PairRow p={pairs.find((p) => p.id === r.id)!} />
+                  <PairRow p={pairs.find((p) => p.id === r.id)!} inference={inference} />
                 )}
               </li>
             ))}
@@ -294,8 +245,9 @@ export function Explore({ mode, initialTask, models, datasets, pairs }: Catalog 
   )
 }
 
-function ModelRow({ m }: { m: Model }) {
+function ModelRow({ m, inference }: { m: Model; inference: InferenceMap }) {
   const uc = useCaseOf(m.task)
+  const reason = inferenceView(inference[m.id])?.reason
   return (
     <article className="rounded-xl border border-border bg-card">
       <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-4 p-3 md:grid-cols-[72px_minmax(0,1fr)_auto]">
@@ -322,13 +274,15 @@ function ModelRow({ m }: { m: Model }) {
         <div className="col-span-2 flex flex-col items-stretch gap-3 md:col-span-1 md:items-end">
           <TrainingUsageCount modelId={m.id} />
           <div className="flex flex-wrap gap-2">
+            <InferBadge entry={inference[m.id]} />
             <Link href={`/models/${m.id}`} className="inline-flex flex-1 items-center justify-center rounded-lg border border-border bg-card px-4 py-2.5 text-[15px] font-semibold hover:border-primary/40 hover:text-primary md:flex-none">
               자세히 보기
             </Link>
-            <Link href={`/models/${m.id}/deploy`} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 md:flex-none">
+            <InferAction href={`/models/${m.id}/deploy`} entry={inference[m.id]} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 md:flex-none">
               추론해보기 <ArrowRight aria-hidden className="size-4" />
-            </Link>
+            </InferAction>
           </div>
+          {reason ? <p className="text-xs text-muted-foreground md:text-right">{reason}</p> : null}
         </div>
       </div>
       <details className="group border-t border-border">
@@ -384,7 +338,7 @@ function DatasetRow({ d, users }: { d: Dataset; users: Model[] }) {
   )
 }
 
-function PairRow({ p }: { p: ShownPair }) {
+function PairRow({ p, inference }: { p: ShownPair; inference: InferenceMap }) {
   return (
     <Link
       href={`/pairs/${p.id}`}
@@ -393,8 +347,11 @@ function PairRow({ p }: { p: ShownPair }) {
       <PairAsset image={p.dataset.image} label="이 데이터로 배워서" name={p.dataset.name} />
       <ArrowRight aria-hidden className="size-5 text-muted-foreground max-md:rotate-90" />
       <PairAsset image={p.model.image} label="이 일을 해요" name={p.model.name} />
-      <span className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary group-hover:underline">
-        관계 보기 <ArrowRight aria-hidden className="size-4" />
+      <span className="flex flex-col items-start gap-2 md:items-end">
+        <InferBadge entry={inference[p.model.id]} />
+        <span className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary group-hover:underline">
+          관계 보기 <ArrowRight aria-hidden className="size-4" />
+        </span>
       </span>
     </Link>
   )

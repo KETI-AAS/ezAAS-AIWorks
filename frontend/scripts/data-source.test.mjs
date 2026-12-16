@@ -55,6 +55,7 @@ const SAMPLE_MODULES = new Set([
   "lib/works/hub-instances.ts",
   "lib/aas/mock-aas.ts",
   "lib/concept-sample.ts",
+  "lib/data-source/sample-catalog-rows.ts",
 ])
 const ENTRANCE = "lib/data-source/index.ts"
 const ADAPTERS = new Set(["lib/data-source/sample.ts", "lib/data-source/real.ts"])
@@ -81,7 +82,7 @@ test("입구는 page.tsx 만 부르고, 어댑터는 입구만 부른다", () =>
 
 test("실제 경로는 값을 지어내는 코드에 닿지 않는다", () => {
   const realGraph = reachableFrom([join(root, "lib/data-source/real.ts")]).map(rel)
-  const forbidden = ["lib/data-source/sample.ts", "lib/registry-data.ts", "lib/training-data.ts", "lib/aas/mock-aas.ts", "lib/concept-sample.ts"]
+  const forbidden = ["lib/data-source/sample.ts", "lib/registry-data.ts", "lib/training-data.ts", "lib/aas/mock-aas.ts", "lib/concept-sample.ts", "lib/data-source/sample-catalog-rows.ts"]
   assert.deepEqual(realGraph.filter((f) => forbidden.includes(f)), [])
   const names = /\b(getPairPerformanceMetrics|primaryMetric\(|adminRows|trainingScores|buildModelAasEnv|buildDatasetAasEnv)|i % 3 ===/
   const users = [...screens, join(root, "lib/data-source/real.ts"), join(root, "lib/data-source/view.ts")]
