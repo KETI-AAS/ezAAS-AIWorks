@@ -1,7 +1,7 @@
 // 서버 전용. 실제 어댑터의 목록(catalog)과 모델 상세(model). RegistryEngine · DeployEngine 을 읽어 화면 꼴로 바꾼다.
 // 읽기 · 응답 확인 · 화면 꼴 바꾸기는 develop 에서 옮긴 lib/registry/catalog*.ts 를 쓴다. 이 파일은 develop lib/api/registry-engine-catalog.ts 의
-// loadCatalogPairs · loadCatalogModels · loadCatalogDatasets · loadCatalogModel 에 해당하는 묶음이고, 추론 가능 판정과 값을 지어내는 길은 뺐다.
-import type { Catalog, Dataset, Loaded, ModelPageData } from "@/lib/data-source/contract"
+// loadCatalogPairs · loadCatalogModels · loadCatalogDatasets · loadCatalogModel 에 해당하는 묶음이고, 값을 지어내는 길은 뺐다. 목록의 추론 가능 판정은 목록 줄의 칸으로만 한다(inference.ts listInferenceEntry).
+import type { Catalog, Dataset, InferenceEntry, Loaded, ModelPageData } from "@/lib/data-source/contract"
 import { REAL_FIELDS } from "@/lib/data-source/fields"
 import {
   aasEnvironmentFor,
@@ -18,7 +18,7 @@ import { datasetNameText } from "@/lib/registry/dataset-name"
 import { trainLineageFor } from "@/lib/registry/train-lineage"
 
 import { storedFiles } from "./files"
-import { inferenceEntryOf } from "./inference"
+import { inferenceEntryOf, listInferenceEntry } from "./inference"
 import { ok, performanceOf, shownPair, unavailable } from "./shared"
 
 const timeOf = (iso: string | null): number => {
@@ -40,6 +40,11 @@ export async function realCatalog(): Promise<Loaded<Catalog>> {
   models.data.forEach((m, i) => {
     if (m.dataset) datasetNames[shownModels[i].id] = datasetNameText(m.dataset.name)
   })
+  // 목록 줄이 싣고 온 칸으로 판정한다(모델마다 서비스를 다시 부르지 않는다). 상세와 같은 갈래는 inference.ts 에.
+  const inference: Record<string, InferenceEntry> = {}
+  models.data.forEach((m, i) => {
+    inference[shownModels[i].id] = listInferenceEntry(m)
+  })
   const usedBy: Record<string, number> = {}
   datasets.data.forEach((d, i) => {
     usedBy[shownDatasets[i].id] = d.pair_count
@@ -53,7 +58,7 @@ export async function realCatalog(): Promise<Loaded<Catalog>> {
     modelCount: models.data.length,
     datasetCount: datasets.data.length,
     featuredModelId: toModel(newest).id,
-    inference: {}, // 목록의 판정은 아직 모름 — 화면은 배지를 그리지 않는다
+    inference,
     fields: REAL_FIELDS,
   })
 }

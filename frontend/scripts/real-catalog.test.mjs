@@ -34,7 +34,7 @@ test("목록: 지표 · 내려받기 · 별점이 없는 칸은 null 이고 산�
   assert.equal(c.pairs[0].downloads, null)
   assert.equal(c.pairs[0].stars, null)
   assert.ok(Object.values(c.fields).every((v) => v === false))
-  assert.deepEqual(c.inference, {})
+  assert.deepEqual(c.inference, { "reg-5": { state: "no_contract", missing: 1, source: "engine", detail: "모델 파일이 없다." } })
   assert.deepEqual([c.modelCount, c.datasetCount], [1, 1])
 })
 
@@ -153,4 +153,63 @@ test("추론 판정: 명세가 준비 안 됐으면 판 상태에서 까닭을, 
   const unknown = await withFetch({ ...base, "/model-versions/5/input-contract": { ...readyContract(), modality: "video" } }, () => inferenceEntryOf(5))
   assert.equal(unknown.detail, "모르는 입력 종류: video")
   assert.deepEqual(await withFetch({ ...base, "/model-versions/5/input-contract": { ...readyContract(), modality: "image", features: null } }, () => inferenceEntryOf(5)), { state: "ready" })
+})
+
+// ---- 목록의 추론 가능 판정과 대표 지표 ----
+const file = { bucket: "bkt", key: "k/m.zip", file_name: "m.zip", size_bytes: 10 }
+const listed = (over = {}) => modelRow({ model_file: file, ...over })
+const inferenceOf = async (row) => (await withFetch(listRoutes([row]), () => realCatalog())).data.inference["reg-5"]
+
+test("목록 추론 판정: 짝 · 서빙 ready · 모델 파일 · 입력 칸이 모두 있으면 ready, 상세와 같은 판정", async () => {
+  assert.deepEqual(await inferenceOf(listed()), { state: "ready" })
+  const detailRoute = detailRoutes({ "/catalog/models/5": modelDetail({ model_file: file }) })
+  const d = (await withFetch(detailRoute, () => realModel("reg-5"))).data
+  assert.deepEqual(d.inference, await inferenceOf(listed()))
+})
+
+test("목록 추론 판정: 서빙 판정이 ready 가 아니면 까닭과 함께 no_contract", async () => {
+  const e = await inferenceOf(listed({ serving: { readiness_state: "pending", modality: "tabular", problem_type: null } }))
+  assert.deepEqual(e, { state: "no_contract", missing: 1, source: "engine", detail: "판정 pending — 추론은 ready 만 받는다." })
+  const none = await inferenceOf(listed({ serving: null }))
+  assert.equal(none.state, "no_contract")
+})
+
+test("목록 추론 판정: 모델 파일이 없으면 ready 서빙이어도 준비 안 됨", async () => {
+  const e = await inferenceOf(modelRow({ model_file: null }))
+  assert.equal(e.state, "no_contract")
+  assert.equal(e.detail, "모델 파일이 없다.")
+})
+
+test("목록 추론 판정: 등록된 짝이 없으면 연결 안 됨 — 상세의 등록 행 없음과 같다", async () => {
+  assert.deepEqual(await inferenceOf(listed({ pair: null })), { state: "no_binding" })
+  const noReg = await withFetch(detailRoutes({ "/catalog/models/5": modelDetail({ pair: null }), "/model-registrations/5": { status: 404, body: {} } }), () => realModel("reg-5"))
+  assert.deepEqual(noReg.data.inference, { state: "no_binding" })
+})
+
+test("목록 추론 판정: 입력 종류로 가른다 — 정형은 입력 칸이 있어야, 이미지 · 소리는 ready, 모르는 종류는 no_contract", async () => {
+  const tabular = (over) => listed({ serving: { readiness_state: "ready", modality: "tabular", problem_type: null }, ...over })
+  assert.equal((await inferenceOf(tabular({ input_features: [], input_fields: [] }))).detail, "AI 엔진 명세에 입력 칸이 없다.")
+  assert.deepEqual(await inferenceOf(tabular({ input_features: [], input_fields: [{ name: "a", description: null, size: null }] })), { state: "ready" })
+  assert.deepEqual(await inferenceOf(listed({ serving: { readiness_state: "ready", modality: "image", problem_type: null }, input_features: [] })), { state: "ready" })
+  assert.equal((await inferenceOf(listed({ serving: { readiness_state: "ready", modality: "video", problem_type: null } }))).detail, "모르는 입력 종류: video")
+})
+
+test("목록 추론 판정: 모델마다 서비스를 다시 부르지 않고 줄 번호별로 채운다", async () => {
+  const a = listed()
+  const b = listed({ ai_model_id: 2, first_version_id: 8, pair: null })
+  await withFetch(listRoutes([a, b]), async (f) => {
+    const c = (await realCatalog()).data
+    assert.deepEqual(c.inference, { "reg-5": { state: "ready" }, "reg-8": { state: "no_binding" } })
+    assert.deepEqual(f.calls.map((x) => x.url.replace("http://registry.test", "")).sort(), ["/catalog/datasets?limit=200", "/catalog/models?limit=200", "/catalog/pairs?limit=200"])
+  })
+})
+
+test("목록 지표: 서비스 지표가 있으면 짝 대표 지표 · 모델 지표에 그 값이 실리고, 없으면 null · 측정 안 됨", async () => {
+  const some = (await withFetch(listRoutes([listed({ metrics: { mae: 1.5, r2: 0.25, rmse: 2 } })]), () => realCatalog())).data
+  assert.deepEqual(some.pairs[0].metric, { label: "R²", value: "0.250" })
+  assert.equal(some.models[0].metricsMeasured, true)
+  assert.deepEqual(some.models[0].metrics.map((m) => [m.name, m.value]), [["mae", 1.5], ["r2", 0.25], ["rmse", 2]])
+  const none = (await withFetch(listRoutes([listed({ metrics: {} })]), () => realCatalog())).data
+  assert.equal(none.pairs[0].metric, null)
+  assert.equal(none.models[0].metricsMeasured, false)
 })
