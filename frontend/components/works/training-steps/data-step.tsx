@@ -1,6 +1,7 @@
 import { ArrowRight, Check, CheckCircle2, FileUp, X } from "lucide-react"
 import { useRef } from "react"
 
+import { FileDrop } from "@/components/works/file-drop"
 import { PrepLines, PrepProblemBox } from "@/components/works/training-steps/prep-lines"
 import type { InferenceLane } from "@/lib/works/inference-lane"
 import type { FileRead } from "@/lib/works/train/file-read"
@@ -85,16 +86,20 @@ export function DataStep({ lane, file, read, live = null, onPick, onClear, onNex
             </button>
           </div>
         ) : (
-          <div className="flex min-h-[320px] flex-col items-center justify-center gap-5 rounded-2xl border-2 border-dashed border-border bg-card p-8 text-center">
+          <FileDrop
+            inputRef={ref}
+            inputProps={{ "aria-label": "학습 데이터 선택" }}
+            onFiles={(files) => onPick(files[0])}
+            className="flex min-h-[320px] flex-col items-center justify-center gap-5 rounded-2xl border-2 border-dashed border-border bg-card p-8 text-center"
+          >
             <FileUp aria-hidden className="size-10 text-primary" />
-            <p className="text-lg font-semibold">학습 데이터 파일을 고르세요</p>
-            <div className="flex flex-wrap justify-center gap-3">
+            <span className="text-lg font-semibold">학습 데이터 파일을 고르세요</span>
+            <span className="flex flex-wrap justify-center gap-3">
               <button type="button" onClick={() => ref.current?.click()} className="rounded-lg border border-border px-5 py-3 font-semibold hover:bg-muted">
                 내 파일 고르기
               </button>
-            </div>
-            <input ref={ref} type="file" className="sr-only" aria-label="학습 데이터 선택" onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f) }} />
-          </div>
+            </span>
+          </FileDrop>
         )}
       </div>
       <aside className="flex flex-col gap-4 rounded-2xl bg-secondary p-6">

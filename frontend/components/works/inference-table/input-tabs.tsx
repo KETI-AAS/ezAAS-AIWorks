@@ -3,6 +3,7 @@
 import { Download, FileSpreadsheet, Plus, Trash2 } from "lucide-react"
 import { useRef, useState } from "react"
 
+import { FileDrop } from "@/components/works/file-drop"
 import type { ScreenFeature } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
 import { loadCsv, toCsv } from "@/lib/works/table-infer/csv"
@@ -220,17 +221,18 @@ export function TableInputCard({
 
       {state.tab === "csv" ? (
         <div className="flex flex-col gap-4">
-          <div
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault()
-              if (!disabled) void take(e.dataTransfer.files[0])
-            }}
+          <FileDrop
+            accept=".csv,text/csv"
+            disabled={disabled}
+            inputRef={fileRef}
+            inputProps={{ "aria-label": "CSV 파일" }}
+            onFiles={(files) => void take(files[0])}
+            onReject={(_, message) => setReadError(message)}
             className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-border p-6 text-center"
           >
             <FileSpreadsheet aria-hidden className="size-9 text-primary" />
-            <p className="text-[15px] text-muted-foreground">첫 줄은 칸 이름이에요. 이름은 모델의 입력 이름과 똑같아야 해요.</p>
-            <div className="flex flex-wrap justify-center gap-2">
+            <span className="text-[15px] text-muted-foreground">첫 줄은 칸 이름이에요. 이름은 모델의 입력 이름과 똑같아야 해요.</span>
+            <span className="flex flex-wrap justify-center gap-2">
               <button type="button" disabled={disabled} onClick={() => fileRef.current?.click()} className={button}>
                 CSV 고르기
               </button>
@@ -242,19 +244,8 @@ export function TableInputCard({
                   견본 CSV로 채우기
                 </button>
               ) : null}
-            </div>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".csv,text/csv"
-              className="sr-only"
-              aria-label="CSV 파일"
-              onChange={(e) => {
-                void take(e.target.files?.[0])
-                e.target.value = ""
-              }}
-            />
-          </div>
+            </span>
+          </FileDrop>
           {readError ? (
             <p role="alert" className="text-sm text-destructive">
               {readError}

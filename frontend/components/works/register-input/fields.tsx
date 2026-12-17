@@ -1,12 +1,14 @@
 "use client"
 
 import { AlertTriangle, Check, FileText, FileUp, Loader2 } from "lucide-react"
-import { useId, useState } from "react"
+import { useId } from "react"
 
 import { TermTip } from "@/components/ui/term-tip"
+import { FileDrop } from "@/components/works/file-drop"
 import { cn } from "@/lib/utils"
 import { glossaryKeyOfLabel } from "@/lib/register/glossary"
 import { formatSize } from "@/lib/data-source/view"
+import { DROP_HINT } from "@/lib/works/file-drop"
 import { sourceLine, type Origin } from "@/lib/register/source-line"
 import type { FileFieldState } from "@/lib/register/step2-choice"
 
@@ -93,7 +95,6 @@ export function ValueField({ id, label, done, error, origin, control = true, cla
 /** 파일 칸. 상태 셋(빔 · 확인됨 · 오류)과 읽는 동안의 「확인 중」. */
 export function FileSlot({ id, label, why, file, state, done, error, emptyText = "아직 올린 파일이 없어요", okText, chip, extra, fileIcon, onChange }: { id: string; label: string; why: string; file: File | null; state: FileFieldState; done?: boolean; error?: string; emptyText?: string; okText?: string; chip?: string | null; extra?: string | null; fileIcon?: boolean; onChange: (file: File | null) => void }) {
   const pickerId = useId()
-  const [dragging, setDragging] = useState(false)
   const kind = state.kind
   const message = state.kind === "error" ? state.message : error
 
@@ -109,25 +110,19 @@ export function FileSlot({ id, label, why, file, state, done, error, emptyText =
     <div role="group" aria-labelledby={`${id}-label`} data-file-state={kind} className="flex flex-col gap-2">
       <FieldHead id={`${id}-label`} label={label} done={done} />
       <p className="text-sm leading-relaxed text-muted-foreground">{why}</p>
-      <div
-        onDragOver={(e) => {
-          e.preventDefault()
-          if (!file) setDragging(true)
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault()
-          setDragging(false)
-          const dropped = e.dataTransfer.files[0]
-          if (!file && dropped) onChange(dropped)
-        }}
+      <FileDrop
+        // 칸이 비었을 때는 input 이, 차 있을 때는 「바꾸기」 단추가 칸 id 를 갖는다(오류 모음에서 이 id 로 초점을 옮긴다).
+        inputId={file ? undefined : id}
+        inputProps={{ "aria-labelledby": `${id}-label ${pickerId}`, "aria-invalid": !!message, "aria-describedby": message ? `${id}-error` : undefined }}
+        hint={null}
+        onFiles={(files) => onChange(files[0])}
         className={cn(
-          "flex flex-col gap-4 rounded-xl border-2 p-4 transition-colors sm:flex-row sm:items-center md:p-5",
+          "flex flex-col gap-4 rounded-xl border-2 p-4 sm:flex-row sm:items-center md:p-5",
           kind === "ok"
             ? "border-success/40 bg-success/5"
             : message
               ? "border-dashed border-destructive/60 bg-destructive/5"
-              : dragging || kind === "checking"
+              : kind === "checking"
                 ? "border-dashed border-primary bg-primary/5"
                 : "border-dashed border-border bg-card",
         )}
@@ -135,43 +130,32 @@ export function FileSlot({ id, label, why, file, state, done, error, emptyText =
         <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-xl", tile)}>
           <TileIcon aria-hidden className={cn("size-6", kind === "checking" && "animate-spin")} />
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1" aria-live="polite">
-          <p className="flex min-w-0 items-center gap-2 text-base font-semibold">
-            <span className="truncate">{file ? file.name : dragging ? "여기에 놓으세요" : kind === "ok" && okText ? okText : emptyText}</span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1" aria-live="polite">
+          <span className="flex min-w-0 items-center gap-2 text-base font-semibold">
+            <span className="truncate">{file ? file.name : kind === "ok" && okText ? okText : emptyText}</span>
             {file && chip ? <span data-tool-chip className="shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-[13px] font-semibold text-primary">{chip}</span> : null}
-          </p>
+          </span>
           {kind === "checking" ? (
-            <p className="text-sm text-muted-foreground">확인 중…</p>
+            <span className="text-sm font-normal text-muted-foreground">확인 중…</span>
           ) : file && kind === "ok" ? (
-            <p className="text-sm text-muted-foreground tabular-nums">{formatSize(file.size)} · 확인됨{extra ? ` · ${extra}` : ""}</p>
-          ) : null}
-        </div>
+            <span className="text-sm font-normal text-muted-foreground tabular-nums">{formatSize(file.size)} · 확인됨{extra ? ` · ${extra}` : ""}</span>
+          ) : (
+            <span className="text-sm font-normal text-muted-foreground">{DROP_HINT}</span>
+          )}
+        </span>
         {file ? (
           <button id={id} type="button" onClick={() => onChange(null)} className="shrink-0 self-start rounded-lg border border-border bg-card px-4 py-2 text-[15px] font-semibold hover:bg-muted sm:self-center">
             다른 파일로 바꾸기
           </button>
         ) : (
-          <label htmlFor={id} className="shrink-0 cursor-pointer self-start rounded-lg bg-primary px-4 py-2.5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 sm:self-center">
+          <span className="shrink-0 self-start rounded-lg bg-primary px-4 py-2.5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 sm:self-center">
             파일 고르기
-            <input
-              id={id}
-              type="file"
-              className="sr-only"
-              aria-labelledby={`${id}-label ${pickerId}`}
-              aria-invalid={!!message}
-              aria-describedby={message ? `${id}-error` : undefined}
-              onChange={(e) => {
-                const picked = e.target.files?.[0]
-                if (picked) onChange(picked)
-                e.target.value = ""
-              }}
-            />
-            <span id={pickerId} className="sr-only">
-              파일 고르기
-            </span>
-          </label>
+          </span>
         )}
-      </div>
+        <span id={pickerId} className="sr-only">
+          파일 고르기
+        </span>
+      </FileDrop>
       {message ? <FieldError id={`${id}-error`}>{message}</FieldError> : null}
     </div>
   )

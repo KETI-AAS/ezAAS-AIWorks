@@ -4,10 +4,10 @@ import { Copy, ImageIcon, RotateCcw, Upload } from "lucide-react"
 import Image from "next/image"
 import { useEffect, useRef, useState } from "react"
 
+import { FileDrop } from "@/components/works/file-drop"
 import { ConfidenceBar, RunPanel, useSimulatedRun } from "@/components/works/inference-shared"
 import { DemoNote, StatusTag } from "@/components/works/primitives"
 import type { Dataset, ImageDemoResult, Model } from "@/lib/data-source/contract"
-import { cn } from "@/lib/utils"
 import { copyText, type CopyOutcome } from "@/lib/works/copy-text"
 import type { ImageInputSpec } from "@/lib/works/io-schema"
 
@@ -20,7 +20,6 @@ const MAX_BYTES = 20 * 1024 * 1024
 export function ImageInference({ model, dataset, spec, result }: { model: Model; dataset: Dataset; spec: ImageInputSpec; result: ImageDemoResult }) {
   const [picked, setPicked] = useState<Picked | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [dragging, setDragging] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const run = useSimulatedRun(STAGES)
 
@@ -113,30 +112,23 @@ export function ImageInference({ model, dataset, spec, result }: { model: Model;
             </div>
           </div>
         ) : (
-          <div
-            onDragOver={(e) => {
-              e.preventDefault()
-              setDragging(true)
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault()
-              setDragging(false)
-              take(e.dataTransfer.files[0])
-            }}
-            className={cn(
-              "flex aspect-[4/3] flex-col items-center justify-center gap-6 rounded-2xl border-2 border-dashed bg-card p-8 text-center transition-colors",
-              dragging ? "border-primary bg-secondary" : "border-border",
-            )}
+          <FileDrop
+            accept={spec.accept}
+            inputRef={fileRef}
+            inputProps={{ "aria-label": "입력 이미지 선택" }}
+            onFiles={(files) => take(files[0])}
+            // 받지 못하는 형식도 화면이 이미 쓰는 오류 문구(받는 형식 · 고른 파일)로 알린다.
+            onReject={(files) => take(files[0])}
+            className="flex aspect-[4/3] flex-col items-center justify-center gap-6 rounded-2xl border-2 border-dashed border-border bg-card p-8 text-center"
           >
             <span className="flex size-14 items-center justify-center rounded-full bg-secondary text-primary">
               <Upload aria-hidden className="size-6" />
             </span>
-            <div className="flex flex-col gap-2">
-              <p className="text-xl font-semibold">이미지를 여기로 끌어 놓으세요</p>
-              <p className="text-[15px] text-muted-foreground">{spec.description}</p>
-            </div>
-            <div className="flex flex-wrap justify-center gap-3">
+            <span className="flex flex-col gap-2">
+              <span className="text-xl font-semibold">이미지를 여기로 끌어 놓으세요</span>
+              <span className="text-[15px] font-normal text-muted-foreground">{spec.description}</span>
+            </span>
+            <span className="flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
@@ -151,16 +143,8 @@ export function ImageInference({ model, dataset, spec, result }: { model: Model;
               >
                 예시 이미지로 해보기
               </button>
-            </div>
-            <input
-              ref={fileRef}
-              type="file"
-              accept={spec.accept}
-              className="sr-only"
-              aria-label="입력 이미지 선택"
-              onChange={(e) => take(e.target.files?.[0])}
-            />
-          </div>
+            </span>
+          </FileDrop>
         )}
         {error ? (
           <p role="alert" className="rounded-lg bg-destructive/10 px-4 py-3 text-[15px] text-destructive">

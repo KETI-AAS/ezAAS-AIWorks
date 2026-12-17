@@ -3,6 +3,7 @@
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, RotateCcw, Upload } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 
+import { FileDrop } from "@/components/works/file-drop"
 import { RunPanel, useSimulatedRun } from "@/components/works/inference-shared"
 import { DemoNote, StatusTag } from "@/components/works/primitives"
 import type { Model, SeriesDemo } from "@/lib/data-source/contract"
@@ -125,12 +126,20 @@ export function SeriesCsvRunner({ model, spec, demo }: { model: Model; spec: Ser
                 ))}
               </div>
               {mode === "file" ? (
-                <div className="flex flex-col items-center gap-4 py-8 text-center">
+                <FileDrop
+                  accept=".csv,text/csv"
+                  inputRef={fileRef}
+                  inputProps={{ "aria-label": "CSV 파일 선택" }}
+                  onFiles={(files) => void readCsv(files[0])}
+                  // 받지 못하는 형식도 이 화면이 이미 쓰는 오류 문구(.csv 파일만 · 고른 파일)로 알린다.
+                  onReject={(files) => void readCsv(files[0])}
+                  className="flex flex-col items-center gap-4 rounded-xl border-2 border-dashed border-transparent py-8 text-center"
+                >
                   <FileSpreadsheet aria-hidden className="size-9 text-primary" />
-                  <p className="text-lg font-semibold">센서 기록 CSV를 올려 주세요</p>
-                  <p className="text-[15px] text-muted-foreground">
+                  <span className="text-lg font-semibold">센서 기록 CSV를 올려 주세요</span>
+                  <span className="text-[15px] text-muted-foreground">
                     {spec.channels.map((c) => c.name).join(", ")} 열이 있어야 해요. 줄이 더 많으면 마지막 {spec.windowLength}줄을 써요.
-                  </p>
+                  </span>
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
@@ -138,8 +147,7 @@ export function SeriesCsvRunner({ model, spec, demo }: { model: Model; spec: Ser
                   >
                     <Upload aria-hidden className="size-4" /> CSV 고르기
                   </button>
-                  <input ref={fileRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label="CSV 파일 선택" onChange={(e) => readCsv(e.target.files?.[0])} />
-                </div>
+                </FileDrop>
               ) : (
                 <div className="flex flex-col gap-3">
                   <label htmlFor="paste" className="text-[15px] font-medium">
