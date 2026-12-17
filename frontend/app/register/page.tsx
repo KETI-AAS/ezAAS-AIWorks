@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import { NotYet } from "@/components/works/not-yet"
 import { Register } from "@/components/works/register"
 import { dataSource } from "@/lib/data-source"
+import { sourceKind } from "@/lib/data-source/fields"
 import type { RegisterAsk, RegistrationView, RegResult } from "@/lib/data-source/contract"
 
 export const metadata: Metadata = {
@@ -35,5 +36,6 @@ export default async function RegisterPage() {
     return source.register ? source.register(ask) : NOT_WIRED
   }
 
-  return <Register initial={await source.hubItems(list(""))} search={search} tree={tree} register={register} />
+  // register 서버 함수는 견본 출처에서만 쓴다. 실제 출처는 브라우저가 중계로 보낸다(파일이 서버 함수 몸통 1 MB 를 넘으므로).
+  return <Register initial={await source.hubItems(list(""))} search={search} tree={tree} register={register} mode={sourceKind()} />
 }

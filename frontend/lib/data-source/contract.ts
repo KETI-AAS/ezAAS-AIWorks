@@ -947,7 +947,9 @@ import type {
   verificationSummary,
 } from "@/lib/concept-sample"
 import type { AssetState, Group, HubInstance } from "@/lib/works/hub-instances"
+import type { AasFacts, Draft, FileReads } from "@/lib/register/draft"
 import type { RegisterValues } from "@/lib/register/request"
+import type { PickedHub } from "@/lib/works/hub-pick"
 
 export type { AssetState, ConceptId, ConceptScreen, Group, HubInstance, LibraryAsset, StepState }
 
@@ -1214,11 +1216,18 @@ export type ConceptData = {
   verificationSummary: typeof verificationSummary
 }
 
-/** 등록 물음. 파일 바이트는 싣지 않는다 — 브라우저에서 중계로 올리는 일은 실제 연결 때 이 자리를 바꾼다. */
+/** 서버 함수 · 견본이 받는 등록 물음. 파일 바이트는 싣지 않는다 — 서버 함수 몸통은 1 MB 까지라 파일은 브라우저가 중계로 올린다(RegisterSend). */
 export type RegisterAsk = {
   values: RegisterValues
   datasetFile: { name: string; size: number } | null
 }
+
+/** 등록 때 브라우저가 쥔 재료. 파일 바이트를 읽는 쪽(실제 포트)만 쓰고, 서버 함수 경계를 넘지 않는다. */
+export type RegisterSource = { picked: PickedHub; draft: Draft; facts: AasFacts; reads: FileReads }
+
+/** 화면 부품이 아는 등록 보내기 한 가지. 견본 포트도 실제 포트도 이 꼴이다(lib/register/send.ts). */
+export type RegisterSend = RegisterAsk & { source: RegisterSource }
+export type RegisterPort = (ask: RegisterSend) => Promise<RegResult<RegistrationView>>
 
 /** 결과 화면이 읽는 등록 한 건. */
 export type RegistrationView = {

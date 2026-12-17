@@ -10,20 +10,23 @@ import { useHubPick, type HubQuestions } from "@/components/works/hub-pick/use-h
 import { ResultPanel } from "@/components/works/register-review/result-panel"
 import { ReviewStep } from "@/components/works/register-review/review-step"
 import { cn } from "@/lib/utils"
-import type { HubAnswer, HubList, RegError, RegisterAsk, RegistrationView, RegResult } from "@/lib/data-source/contract"
+import type { HubAnswer, HubList, RegError, RegisterAsk, RegisterSource, RegistrationView, RegResult } from "@/lib/data-source/contract"
+import type { SourceKind } from "@/lib/data-source/fields"
 import { noticesBefore, type Notice } from "@/lib/register/before-register"
 import { aasFactsOf, newDraft, type Draft, type DraftCheck, type FileReads, type MissingKey } from "@/lib/register/draft"
 import { leaveWarning } from "@/lib/register/leave-warning"
 import { registerValues, type RegisterValues } from "@/lib/register/request"
+import { registerPort } from "@/lib/register/send"
 import { resultView } from "@/lib/register/result-view"
 import { reviewGroups } from "@/lib/register/review-rows"
 import type { PickedHub } from "@/lib/works/hub-pick"
 
 type Send = (ask: RegisterAsk) => Promise<RegResult<RegistrationView>>
-type RegisterProps = HubQuestions & { initial: HubAnswer<HubList>; register: Send }
+/** register 는 견본 출처의 서버 함수다. mode 가 real 이면 쓰지 않고 브라우저가 중계로 보낸다(lib/register/send.ts). */
+type RegisterProps = HubQuestions & { initial: HubAnswer<HubList>; register: Send; mode: SourceKind }
 
 /** 2단계를 지나며 정해진 것. 검토 화면이 보이고 「등록하기」 가 보내는 것이 이 하나다. */
-type Ready = { values: RegisterValues; datasetFile: { name: string; size: number } | null; notices: Notice[] }
+type Ready = { values: RegisterValues; datasetFile: { name: string; size: number } | null; notices: Notice[]; source: RegisterSource }
 
 type Stage =
   | { phase: "edit"; focus?: MissingKey }
@@ -33,7 +36,7 @@ type Stage =
 const EDIT: Stage = { phase: "edit" }
 const NO_ANSWER: RegError = { status: 0, code: "registration.service_unreachable", message: "" }
 
-export function Register({ initial, search, tree, register }: RegisterProps) {
+export function Register({ initial, search, tree, register, mode }: RegisterProps) {
   const [picked, setPicked] = useState<PickedHub | null>(null)
   // 초안과 진행 자리는 고른 항목 번호마다 하나다. 다른 항목을 보고 돌아와도 남는다.
   const [drafts, setDrafts] = useState<Record<number, Draft>>({})
@@ -61,7 +64,7 @@ export function Register({ initial, search, tree, register }: RegisterProps) {
     move(at, { phase: "review", ready, sending: true, error: null })
     let answer: RegResult<RegistrationView>
     try {
-      answer = await register({ values: ready.values, datasetFile: ready.datasetFile })
+      answer = await registerPort(mode, register)({ values: ready.values, datasetFile: ready.datasetFile, source: ready.source })
     } catch {
       answer = { ok: false, error: NO_ANSWER }
     } finally {
@@ -198,7 +201,7 @@ function Workspace({ picked, draft, stage, onDraft, onStage, onSend, onLeave }: 
     const planned = registerValues(picked, ready, facts, check)
     if (!planned.ok) return
     const file = ready.datasetFile
-    onStage({ phase: "review", sending: false, error: null, ready: { values: planned.values, datasetFile: file ? { name: file.name, size: file.size } : null, notices: noticesBefore(ready, facts, check, reads) } })
+    onStage({ phase: "review", sending: false, error: null, ready: { values: planned.values, datasetFile: file ? { name: file.name, size: file.size } : null, notices: noticesBefore(ready, facts, check, reads), source: { picked, draft: ready, facts, reads } } })
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
   const fix = (field: MissingKey) => onStage({ phase: "edit", focus: field })

@@ -14,5 +14,11 @@ export const REAL_FIELDS: SourceFields = { industry: false, access: false, statu
 
 /** 응답 없이 그리는 곳(레이아웃)이 현재 출처의 칸을 안다. 빌드 때 박힌 AIWORKS_DATA_SOURCE 를 읽는 곳은 이 함수와 index.ts 둘뿐이다. */
 export function sourceFields(): SourceFields {
-  return process.env.AIWORKS_DATA_SOURCE === "real" ? REAL_FIELDS : SAMPLE_FIELDS
+  return sourceKind() === "real" ? REAL_FIELDS : SAMPLE_FIELDS
+}
+
+/** 지금 출처의 이름. 서버가 정해 화면 부품에 내려 준다 — 부품은 환경값을 읽지 않는다. 빌드 때 박힌 AIWORKS_DATA_SOURCE 를 읽는 곳은 이 함수와 index.ts 둘뿐이다. */
+export type SourceKind = "sample" | "real"
+export function sourceKind(): SourceKind {
+  return process.env.AIWORKS_DATA_SOURCE === "real" ? "real" : "sample"
 }

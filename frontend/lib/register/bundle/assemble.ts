@@ -72,15 +72,26 @@ export async function repackPicked(zip: File, seen: ZipSeen | null): Promise<Bui
   }
 }
 
+const entryFailed = (status: number): { ok: false; error: RegError } => ({ ok: false, error: { status, code: "registration.bundle_entry_unavailable", message: ENTRY_FAILED } })
+
+/** 화면 서버에서 실행 코드 본(entry.py)의 글을 받는다. 못 받으면 오류 하나(status 0 = 연결 못 함). 부르는 쪽이 get 을 바꿔 끼울 수 있다. */
+export async function fetchEntry(get: typeof fetch = fetch): Promise<{ ok: true; text: string } | { ok: false; error: RegError }> {
+  try {
+    const res = await get(ENTRY_URL, { cache: "no-store" })
+    return res.ok ? { ok: true, text: await res.text() } : entryFailed(res.status)
+  } catch {
+    return entryFailed(0)
+  }
+}
+
 /** 「등록」 때: 실행 코드 본을 받아 묶음을 짓는다. 못 받으면 등록 요청을 보내지 않는다. */
 export async function buildBundle(model: File, m: Materials): Promise<Built> {
-  const failed = (status: number): Built => ({ ok: false, error: { status, code: "registration.bundle_entry_unavailable", message: ENTRY_FAILED } })
   try {
     if (m.own) return { ok: true, file: await assembleBundle(model, m, "") }
-    const res = await fetch(ENTRY_URL, { cache: "no-store" })
-    if (!res.ok) return failed(res.status)
-    return { ok: true, file: await assembleBundle(model, m, await res.text()) }
+    const entry = await fetchEntry()
+    if (!entry.ok) return entry
+    return { ok: true, file: await assembleBundle(model, m, entry.text) }
   } catch {
-    return failed(0)
+    return entryFailed(0)
   }
 }
