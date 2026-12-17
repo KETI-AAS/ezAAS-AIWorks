@@ -10,7 +10,6 @@ import { useEffect, useMemo, useState } from "react"
 
 import { EmptyState, LoadingState } from "@/components/states"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { InputColumnPicker } from "@/components/registry-engine/register/input-column-picker"
 import {
   FileField,
   GROUP_ICON,
@@ -35,7 +34,7 @@ import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLa
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { bundleFromDataset } from "@/lib/register/v1-bundle"
 import { readDatasetHead, type DatasetHead } from "@/lib/register/bundle/auto-input"
-import { aasInputNames, columnChoices, defaultPick, pickNotes } from "@/lib/register/bundle/input-columns"
+import { aasInputNames, columnChoices, defaultPick } from "@/lib/register/bundle/input-columns"
 import {
   DATA_CATEGORIES,
   DATASET_ACCEPT,
@@ -92,7 +91,6 @@ export function RegisterWorkflow() {
   const [datasetLabels, setDatasetLabels] = useState<DatasetLabels | null>(null)
   // 데이터셋 파일 앞 줄과, 그 가운데 모델 입력으로 고른 열(모델 파일 하나로 올릴 때 기준 입력이 된다)
   const [datasetHead, setDatasetHead] = useState<DatasetHead | null>(null)
-  const [pickedColumns, setPickedColumns] = useState<string[]>([])
 
   const env = picked?.env ?? null
 
@@ -137,25 +135,21 @@ export function RegisterWorkflow() {
   useEffect(() => {
     if (!datasetFile) {
       setDatasetHead(null)
-      setPickedColumns([])
       return
     }
     let alive = true
     readDatasetHead(datasetFile, liveTarget).then((head) => {
       if (!alive) return
       setDatasetHead(head)
-      setPickedColumns(head.ok ? defaultPick(columnChoices(head, liveAasInputs)) : [])
     })
     return () => {
       alive = false
     }
   }, [datasetFile, liveTarget, liveAasInputs])
-  const columnList = datasetHead?.ok ? columnChoices(datasetHead, liveAasInputs) : []
-  const recommendedColumns = defaultPick(columnList)
-  const columnNotes = pickNotes(columnList, pickedColumns, liveAasInputs)
+  // 모델 입력 열은 화면에서 고르지 않는다: AAS 입력과 이름이 같은 숫자 열, 없으면 숫자 열 전부(맞히는 열 제외).
+  // 모델 파일 하나로 올리는 길에서만 쓰인다(.zip 묶음은 자기 기준 입력을 가진다).
+  const inputColumns = datasetHead?.ok ? defaultPick(columnChoices(datasetHead, liveAasInputs)) : []
   const singleModelFile = !!modelFile && !isZipName(modelFile.name)
-  // 모델 파일 하나로 올리는 길에서만 고른 열이 쓰인다(.zip 묶음은 자기 기준 입력을 가진다).
-  const showColumnPicker = datasetHead?.ok === true && !(modelFile && isZipName(modelFile.name))
 
   /* 필수 칸 · 등록 조건 */
   const groups = [groupStatus("dataset", validateDataset(datasetForm, datasetFile)), groupStatus("model", validateModel(modelForm, modelFile))]
@@ -163,8 +157,8 @@ export function RegisterWorkflow() {
   // 칸을 다 채운 뒤에도 등록을 막는 까닭(파일 조합 · 열 선택 · AAS 추론 정보). 모델 파일 형식은 칸 오류로 먼저 보인다.
   const gate: Gate = singleModelFile && !datasetFile
     ? { ok: false, reason: "모델 파일 하나로 올릴 때는 데이터셋 파일(CSV)을 함께 골라야 해요. 첫 줄로 기준 입력을 채웁니다." }
-    : singleModelFile && datasetHead?.ok && pickedColumns.length === 0
-      ? { ok: false, reason: "데이터셋 파일에서 모델 입력으로 쓸 열을 하나 이상 골라 주세요." }
+    : singleModelFile && datasetHead?.ok && inputColumns.length === 0
+      ? { ok: false, reason: "데이터셋 파일에 모델 입력으로 쓸 숫자 열이 없어요." }
       : datasetLabels && !datasetLabels.ok
         ? { ok: false, reason: datasetLabels.reason }
         : liveInference && !liveInference.ok
@@ -226,7 +220,7 @@ export function RegisterWorkflow() {
           problem: body.problem.value,
           classValues: body.class_values.value,
           aasTool: modelMeta.framework ?? "",
-          inputColumns: datasetHead?.ok ? pickedColumns : null,
+          inputColumns: datasetHead?.ok ? inputColumns : null,
         })
     if (!built.ok) {
       setSubmitting(false)
@@ -374,29 +368,18 @@ export function RegisterWorkflow() {
                       onBlur={() => touch("dataset", "title")}
                       onChange={(title) => setDatasetForm({ ...datasetForm, title })}
                     />
-                    <div className="flex flex-col gap-4 md:col-span-2">
+                    <div className="md:col-span-2">
                       <FileField
                         id={fieldId("dataset", "file")}
                         label="데이터셋 파일"
                         accept={DATASET_ACCEPT}
                         file={datasetFile}
                         error={err("dataset", "file")}
-                        hint="CSV 파일이면 모델 파일 하나로 올릴 때 첫 줄로 기준 입력을 채워요."
                         onChange={(f) => {
                           setDatasetFile(f)
                           touch("dataset", "file")
                         }}
                       />
-                      {showColumnPicker && (
-                        <InputColumnPicker
-                          choices={columnList}
-                          picked={pickedColumns}
-                          onChange={setPickedColumns}
-                          target={liveTarget}
-                          recommended={recommendedColumns}
-                          notes={columnNotes}
-                        />
-                      )}
                     </div>
                     <SelectField
                       className="md:col-span-2"
@@ -497,7 +480,6 @@ export function RegisterWorkflow() {
                       { label: "개요", value: datasetForm.summary.trim(), span: true },
                       { label: "키워드", value: datasetForm.keywords.join(", ") },
                       { label: "공개 범위", value: datasetForm.visibility },
-                      ...(datasetFile && showColumnPicker ? [{ label: "모델 입력 열", value: pickedColumns.join(", "), span: true }] : []),
                     ],
                     file: datasetFile ? `${datasetFile.name} · ${formatSize(datasetFile.size)}` : undefined,
                   },
