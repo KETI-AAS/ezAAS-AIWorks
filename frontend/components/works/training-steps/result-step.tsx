@@ -5,16 +5,30 @@ import Link from "next/link"
 
 import { EngineLogFold } from "@/components/works/engine-log"
 import { DownloadPanel } from "@/components/works/training-steps/download-panel"
+import { curveOfRun, RunDetails } from "@/components/works/training-steps/run-detail"
 import { DemoNote, KeyValues, NextAction, StatusTag, TechDetails } from "@/components/works/primitives"
 import type { Model, TrainMetric } from "@/lib/data-source/contract"
+import { metricNotes, NEGATIVE_R2_NOTE } from "@/lib/training/run-detail"
 import type { TrainRunView } from "@/lib/training/run-snapshot"
-import { compareRows, metricRows, negativeR2, NOT_YET, reportScore, recordRows, statusText, verdictText, type CompareBase, type CompareRow } from "@/lib/works/train/run-view"
+import { compareRows, metricRows, NOT_YET, reportScore, recordRows, statusText, verdictText, type CompareBase, type CompareRow } from "@/lib/works/train/run-view"
 import type { Split } from "@/lib/works/train/settings"
 
-export const NEGATIVE_R2_NOTE = "R² 가 0 보다 작아요 — 평가 데이터에서 평균값만 답하는 것보다 못했어요."
+export { NEGATIVE_R2_NOTE }
+
+/** 점수 옆 노란 상자. 숫자와 정의만 말한다(원인은 말하지 않는다). 줄이 없으면 아무것도 그리지 않는다. */
+export function MetricNotes({ notes }: { notes: string[] }) {
+  if (notes.length === 0) return null
+  return (
+    <ul aria-label="점수를 볼 때 알아 둘 것" className="flex flex-col gap-1.5 rounded-lg border border-warning/60 bg-warning/10 px-4 py-3 text-sm leading-relaxed text-warning-foreground">
+      {notes.map((n) => (
+        <li key={n}>{n}</li>
+      ))}
+    </ul>
+  )
+}
 
 /** 엔진이 돌려준 모든 지표의 표. 기존 모델 점수가 없는 줄은 「—」. 줄이 없으면 아무것도 그리지 않는다. */
-export function CompareTable({ rows, negativeR2: weak = false }: { rows: CompareRow[]; negativeR2?: boolean }) {
+export function CompareTable({ rows }: { rows: CompareRow[] }) {
   if (rows.length === 0) return null
   return (
     <div className="flex flex-col gap-2">
@@ -38,8 +52,6 @@ export function CompareTable({ rows, negativeR2: weak = false }: { rows: Compare
           ))}
         </tbody>
       </table>
-      {rows.some((r) => r.hasBase) ? <p className="text-sm text-muted-foreground">기존 모델 점수는 모델을 등록할 때 적어 둔 값이라, 이번 학습의 평가 데이터와 다를 수 있어요.</p> : null}
-      {weak ? <p className="text-sm text-muted-foreground">{NEGATIVE_R2_NOTE}</p> : null}
     </div>
   )
 }
@@ -110,7 +122,8 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
               <span className="text-3xl font-bold tabular-nums" title={score?.full}>{score ? score.value : NOT_YET}</span>
             </div>
           </div>
-          <CompareTable rows={compared} negativeR2={negativeR2(run.report)} />
+          <CompareTable rows={compared} />
+          <MetricNotes notes={metricNotes({ report: run.report, curve: curveOfRun(run), hasBase: compared.some((r) => r.hasBase) })} />
           <KeyValues items={recordRows(run)} />
           {run.note ? <DemoNote>{run.note}</DemoNote> : null}
         </div>
@@ -131,6 +144,7 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
           ) : null}
         </div>
       </div>
+      <RunDetails key={run.jobId} run={run} />
       <EngineLogFold logs={run.logLines} kind="train" />
       <NextAction
         title="내 학습 기록을 확인해 보세요"

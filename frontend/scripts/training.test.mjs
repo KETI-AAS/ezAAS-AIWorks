@@ -281,7 +281,7 @@ test("학습 화면 코드에 타이머와 견본 글이 없고, 값이 없는 �
   const bare = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, report: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null }
   const t = text(render(ResultStep, { ...props, run: bare, exampleHref: null }))
   assert.match(t, /기존 대비 아직 없음.*이번 학습 아직 없음/)
-  assert.match(t, /시험 행 수 아직 없음 만든 사용자 아직 없음/)
+  assert.match(t, /학습 데이터 아직 없음 만든 사용자 아직 없음/)
   // 행 수는 고른 데이터셋에서 나온 값이라, 올린 파일 이름 옆에 적지 않는다
   assert.match(t, /학습 데이터 아직 없음/)
   assert.doesNotMatch(t, /올린 파일/)

@@ -100,14 +100,10 @@ export function negativeR2(report: TrainRunReport | null): boolean {
   return finite(v) && v < 0
 }
 
-const count = (n: number | null) => (n === null ? NOT_YET : `${n.toLocaleString("ko-KR")}행`)
-
 export function recordRows(s: TrainRunSnapshot): { label: string; value: string }[] {
   return [
     { label: "학습 번호", value: String(s.jobId) },
     { label: "학습 데이터", value: s.datasetName ?? NOT_YET },
-    { label: "학습 행 수", value: count(s.trainRows) },
-    { label: "시험 행 수", value: count(s.testRows) },
     { label: "만든 사용자", value: s.createdBy ?? NOT_YET },
   ]
 }
