@@ -64,11 +64,17 @@ const csv = new File(["a,b,target\n1,2,3\n"], "train.csv")
 const full = { path: "files", modelFile: new File(["x"], "m.cbm"), datasetFile: csv, model: words, dataset: words, visibility: "공개" }
 const nextOff = (html) => /<button[^>]*aria-disabled="true"[^>]*>다음: 등록 내용 확인하기/.test(html)
 
-test("2단계에는 숫자 띠 · 진행 막대 · 작성 현황 패널이 없다", async () => {
-  for (const html of [await render(), await render(full)]) {
-    assert.doesNotMatch(html, /role="progressbar"|<aside/)
-    assert.doesNotMatch(text(html), /작성 현황|개 완료|개 남음|모두 채웠어요|\d+\s*\/\s*\d+/)
-  }
+// 12-17 사람: v2 의 오른쪽 작성 현황(채우면 체크)을 되살린다 — 앞의 「없다」 단언을 뒤집음.
+test("2단계 오른쪽 「작성 현황」 — 빈 초안은 AAS 가 채운 줄만 완료 · 다 채우면 남은 줄 없이 「다음」 이 열린다", async () => {
+  const empty = await render()
+  assert.match(empty, /<aside aria-label="작성 현황"/)
+  const [, d0, t0] = text(empty).match(/필수 항목 (\d+)\/(\d+)개 완료/)
+  assert.ok(Number(d0) < Number(t0), "빈 초안은 다 차지 않는다")
+  assert.match(text(empty), /추론 정보 완료/, "AAS 에서 온 추론 정보는 처음부터 체크")
+  const filled = text(await render(full))
+  const [, done, total] = filled.match(/필수 항목 (\d+)\/(\d+)개 완료/)
+  assert.equal(done, total)
+  assert.doesNotMatch(filled, /개 남음/)
 })
 
 test("공개 범위는 맨 끝 한 번이고, 처음은 「고르지 않음」 이며, 고르기 전에는 「다음」 이 막힌다", async () => {

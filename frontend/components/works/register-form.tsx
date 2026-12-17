@@ -10,6 +10,7 @@ import { aasFactsOf, categoryFromFile, checkDraft, NO_READS, readFiles, type Aas
 import { FIELD_NAME, NO_BASE_MODEL, WHY } from "@/lib/register/field-names"
 import { originOf, type Origin } from "@/lib/register/source-line"
 import { taskMismatchLine } from "@/lib/register/task-mismatch"
+import { statusOf } from "@/lib/register/status-items"
 import type { PickedHub } from "@/lib/works/hub-pick"
 import { DETAIL_TYPES_BY_CATEGORY, KEYWORD_SUGGESTIONS, TASK_TYPES, type Visibility } from "@/lib/works/register-fields"
 
@@ -17,6 +18,7 @@ import { controlClass, describedBy, fieldId, FileSlot, ReadValue, ValueField } f
 import { InferenceRows } from "./register-input/inference-rows"
 import { ModelMaterials } from "./register-input/model-materials"
 import { PairVisibility } from "./register-input/pair-visibility"
+import { StatusPanel, StatusStrip } from "./register-input/status-panel"
 
 const GROUP_ICON = { model: Boxes, dataset: Database }
 const GROUP_TILE = { model: "bg-primary text-primary-foreground", dataset: "bg-accent text-accent-foreground" }
@@ -81,6 +83,7 @@ export function AssetInputStep({ picked, draft, focus, onChange, onNext }: StepP
       draft={draft}
       facts={facts}
       check={check}
+      attempted={attempted}
       showError={(key) => attempted || touched.has(key)}
       onTouch={(key) => setTouched((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))}
       onChange={onChange}
@@ -94,6 +97,8 @@ type ViewProps = {
   draft: Draft
   facts: AasFacts
   check: DraftCheck
+  /** 「다음」 을 한 번 눌렀나 — 작성 현황의 빈 줄을 빨갛게 */
+  attempted?: boolean
   showError: (key: MissingKey) => boolean
   onTouch: (key: MissingKey) => void
   onChange: Change
@@ -102,7 +107,7 @@ type ViewProps = {
 
 type Ctx = { id: (key: MissingKey) => string; error: (key: MissingKey) => string | undefined; done: (key: MissingKey) => boolean; touch: (key: MissingKey) => void }
 
-export function AssetInputView({ scope, draft, facts, check, showError, onTouch, onChange, onNext }: ViewProps) {
+export function AssetInputView({ scope, draft, facts, check, attempted = false, showError, onTouch, onChange, onNext }: ViewProps) {
   const messageOf = (key: MissingKey) => check.missing.find((m) => m.key === key)?.message
   const ctx: Ctx = {
     id: (key) => fieldId(scope, key),
@@ -113,10 +118,13 @@ export function AssetInputView({ scope, draft, facts, check, showError, onTouch,
   const notice = taskMismatchLine(draft.model.task, check.inference.ok ? check.inference.body.problem.value : draft.problem || facts.prefill.problem.value)
   // 화면에서 못 푸는 까닭(추론 정보)이 있으면 그것부터 말한다.
   const blocker = (check.missing.find((m) => m.key === "model.inference") ?? check.missing[0])?.message ?? null
+  const status = statusOf(draft, check)
   return (
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
     <div className="flex min-w-0 flex-col gap-6">
+      <StatusStrip scope={scope} status={status} attempted={attempted} className="flex xl:hidden" />
       <GroupCard scope={scope} group="model">
-        <ModelMaterials scope={scope} draft={draft} check={check} error={ctx.error} onChange={onChange} />
+        <ModelMaterials scope={scope} draft={draft} facts={facts} check={check} error={ctx.error} onChange={onChange} />
         <InferenceRows scope={scope} draft={draft} facts={facts} check={check} error={ctx.error("model.inference")} notice={notice} onChange={onChange} />
         <ModelFields scope={scope} draft={draft} facts={facts} ctx={ctx} notice={notice} onChange={onChange} />
       </GroupCard>
@@ -131,6 +139,8 @@ export function AssetInputView({ scope, draft, facts, check, showError, onTouch,
         onChange={(visibility) => onChange((d) => ({ ...d, visibility }))}
         onNext={onNext}
       />
+    </div>
+    <StatusPanel scope={scope} status={status} attempted={attempted} onNext={onNext} className="hidden xl:sticky xl:top-24 xl:flex" />
     </div>
   )
 }
