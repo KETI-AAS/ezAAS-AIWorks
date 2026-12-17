@@ -128,7 +128,7 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
           </h2>
           {base ? <p className="text-lg leading-relaxed">{base.name} {base.version} → {newName}</p> : null}
           {verdict ? <p className="text-[15px] font-medium text-primary">{verdict}</p> : null}
-          {split ? <p className="text-sm text-muted-foreground">데이터 분할: Train {split[0]}% · Val {split[1]}% · Test {split[2]}%</p> : null}
+          {split ? <p className="text-sm text-muted-foreground">데이터 분할: 학습 {split[0]}% · 검증 {split[1]}% · 평가 {split[2]}%</p> : null}
           <div className="mt-2 grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1 rounded-xl bg-muted/60 p-5">
               <span className="text-sm text-muted-foreground">기존 대비</span>

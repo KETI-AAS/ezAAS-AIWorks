@@ -110,7 +110,7 @@ export function TableWorkbench({ model, table, mode }: { model: Model; table: In
           </button>
           {reason ? <p className="text-sm text-muted-foreground">{reason}</p> : null}
           {view.error ? (
-            <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+            <p role="alert" data-error-code={view.errorCode ?? undefined} className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
               {view.error}
             </p>
           ) : null}

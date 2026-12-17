@@ -15,6 +15,7 @@ import {
   type FileNodeAction,
   type PreviewKind,
 } from "@/lib/aas/attachment-view"
+import { koreanOr } from "@/lib/text/plain-issue"
 import { fileSizeText } from "@/lib/works/admin-review"
 
 export const attachmentListUrl = (versionId: number) => `/api/model-versions/${versionId}/attachments`
@@ -39,7 +40,7 @@ export function useAttachments(versionId: number | null): AttachmentsState | nul
         const res = await fetch(attachmentListUrl(versionId), { signal: ctl.signal })
         const body = (await res.json().catch(() => null)) as (Partial<AttachmentsBody> & { error?: { message?: unknown } }) | null
         if (!res.ok) {
-          const message = typeof body?.error?.message === "string" ? body.error.message : READ_FAILED
+          const message = koreanOr(typeof body?.error?.message === "string" ? body.error.message : null, READ_FAILED)
           setState({ kind: "error", message })
         } else if (body?.state === "no_package") setState({ kind: "no_package" })
         else if (body?.state === "ok" && Array.isArray(body.items)) setState({ kind: "ok", items: body.items })

@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react"
 
 import { StatusTag, type Tone } from "@/components/works/primitives"
 import { PrepLines, PrepProblemBox } from "@/components/works/training-steps/prep-lines"
+import { humanLines } from "@/lib/text/plain-issue"
 import { candidateOf, type PrepRow, type PrepStatus } from "@/lib/works/train/prep-rows"
 import type { PrepState } from "@/lib/works/train/prep-state"
 
@@ -106,7 +107,7 @@ export function PrepReal(p: Props) {
               <div role="status" className="flex flex-col gap-1 rounded-lg bg-warning/12 p-3 text-sm ring-1 ring-warning/50">
                 <p className="font-semibold">엔진이 아직 막고 있는 것</p>
                 <ul className="list-disc pl-5">
-                  {state.blocking.map((line, i) => (
+                  {humanLines(state.blocking).map((line, i) => (
                     <li key={i}>{line}</li>
                   ))}
                 </ul>
@@ -142,7 +143,7 @@ export function PrepReal(p: Props) {
             </dl>
             {state.dataset.notes.length > 0 ? (
               <ul aria-label="엔진 검사 알림" className="list-disc pl-5 text-sm text-muted-foreground">
-                {state.dataset.notes.map((line, i) => (
+                {humanLines(state.dataset.notes).map((line, i) => (
                   <li key={i}>{line}</li>
                 ))}
               </ul>

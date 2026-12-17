@@ -68,7 +68,7 @@ export function MyPage({ models }: { models: Model[] }) {
                   <div className="mt-5 grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
                     <p className="flex min-w-0 items-center gap-2"><Database aria-hidden className="size-4 shrink-0 text-primary" /><span className="text-muted-foreground">학습 파일</span><span className="truncate font-semibold" title={entry.fileName}>{entry.fileName}</span></p>
                     <p className="flex items-center gap-2"><SlidersHorizontal aria-hidden className="size-4 shrink-0 text-primary" /><span className="text-muted-foreground">학습 설정</span><span className="font-semibold">{entry.mode === "quick" ? "빠른 학습" : "정밀 학습"} · {entry.epoch} Epoch</span></p>
-                    {entry.splitRatio ? <p className="text-muted-foreground sm:col-span-2">데이터 분할 <span className="ml-1 font-semibold text-foreground">Train {entry.splitRatio[0]}% · Val {entry.splitRatio[1]}% · Test {entry.splitRatio[2]}%</span></p> : null}
+                    {entry.splitRatio ? <p className="text-muted-foreground sm:col-span-2">데이터 분할 <span className="ml-1 font-semibold text-foreground">학습 {entry.splitRatio[0]}% · 검증 {entry.splitRatio[1]}% · 평가 {entry.splitRatio[2]}%</span></p> : null}
                   </div>
                   {source ? (
                     <div className="mt-5 flex flex-wrap gap-3">

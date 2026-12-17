@@ -6,12 +6,14 @@ import { TermBubble } from "@/components/ui/term-tip"
 import { DemoNote, KeyValues, TechDetails } from "@/components/works/primitives"
 import type { Dataset, Model, TrainModelInfo, TrainParam, TrainRunSnapshot } from "@/lib/data-source/contract"
 import { jobFailureMessage } from "@/lib/deploy-engine/messages"
+import { frameworkWord } from "@/lib/register/code-words"
+import { genericLine, koreanOr } from "@/lib/text/plain-issue"
 import { cn } from "@/lib/utils"
 import type { Blocked } from "@/lib/works/train/blocked"
 import type { PrepDataset } from "@/lib/works/train/prep-state"
 import { paramTipKey, TRAIN_GLOSSARY } from "@/lib/works/train/glossary"
 import { isTerminal, progressOf, statusText } from "@/lib/works/train/run-view"
-import { countParam, paramError, paramLabel, paramWhy, rangeHint, sourceText, splitError, splitMethodError, splitMethodsOf, SPLIT_METHOD_LABELS, type Split, type TrainForm } from "@/lib/works/train/settings"
+import { countParam, paramError, problemTypeWord, paramLabel, paramWhy, rangeHint, sourceText, splitError, splitMethodError, splitMethodsOf, SPLIT_METHOD_LABELS, type Split, type TrainForm } from "@/lib/works/train/settings"
 
 type Props = {
   model: Model
@@ -126,7 +128,7 @@ function SplitFields({ info, columns, form, onForm }: Pick<Props, "info" | "colu
       <div className="mt-4"><SplitMethod info={info} columns={columns} form={form} onForm={onForm} /></div>
       <p className="mt-5 text-sm text-muted-foreground">학습·검증·평가에 사용할 비율을 정해 주세요. 각 항목은 최소 5%, 합계는 100%여야 해요.</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
-        {["Train · 학습", "Val · 검증", "Test · 평가"].map((label, index) => (
+        {["학습 (Train)", "검증 (Validation)", "평가 (Test)"].map((label, index) => (
           <label key={label} className="flex flex-col gap-2 text-sm font-medium">
             {label}
             <span className="flex items-center rounded-lg border border-input bg-card pr-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
@@ -264,8 +266,8 @@ function Running({ run, split }: { run: TrainRunSnapshot; split: Split }) {
         <p className="text-[15px] text-muted-foreground">학습 로그 아직 없음</p>
       )}
       {failed ? (
-        <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-[15px] text-destructive">
-          {jobFailureMessage(failed.code)}{failed.code ? ` (${failed.code})` : ""}
+        <p role="alert" data-error-code={failed.code ?? undefined} className="rounded-lg bg-destructive/10 p-3 text-[15px] text-destructive">
+          {jobFailureMessage(failed.code)}
         </p>
       ) : null}
       <p className="text-[15px] text-muted-foreground">학습 {split[0]}% · 검증 {split[1]}% · 평가 {split[2]}%로 데이터를 나눠 사용해요.</p>
@@ -288,8 +290,8 @@ export function TrainStep(p: Props) {
         </h2>
         {run ? <Running run={run} split={p.form.split} /> : <Settings info={p.info} made={p.made} onGo={p.onGo} columns={p.columns} form={p.form} onForm={p.onForm} />}
         {p.problem ? (
-          <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-[15px] text-destructive">
-            {p.problem.message} ({p.problem.code})
+          <p role="alert" data-problem-code={p.problem.code} className="rounded-lg bg-destructive/10 p-3 text-[15px] text-destructive">
+            {koreanOr(p.problem.message, genericLine(true))}
           </p>
         ) : null}
         {!run && blocked ? (
@@ -335,10 +337,10 @@ export function TrainStep(p: Props) {
         <TechDetails title="학습 설정 (기술 정보)" hint="알고리즘, 문제 종류, 분할 비율">
           <KeyValues
             items={[
-              { label: "알고리즘", value: p.info?.contract.algorithm ?? "아직 없음" },
-              { label: "문제 종류", value: p.info?.contract.problem_type ?? "아직 없음" },
-              { label: "Train / Val / Test", value: p.form.split.map((v) => `${v}%`).join(" / ") },
-              { label: "나누는 방식", value: SPLIT_METHOD_LABELS[p.form.splitMethod] ?? p.form.splitMethod },
+              { label: "알고리즘", value: p.info?.contract.algorithm ? frameworkWord(p.info.contract.algorithm) : "아직 없음" },
+              { label: "문제 종류", value: p.info?.contract.problem_type ? problemTypeWord(p.info.contract.problem_type) : "아직 없음" },
+              { label: "학습 / 검증 / 평가 비율", value: p.form.split.map((v) => `${v}%`).join(" / ") },
+              { label: "나누는 방식", value: SPLIT_METHOD_LABELS[p.form.splitMethod] ?? "엔진이 정한 방식" },
             ]}
           />
         </TechDetails>

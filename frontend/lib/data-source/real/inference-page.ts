@@ -8,7 +8,7 @@ import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 import { getCatalogDataset, getCatalogModel, listCatalogModels } from "@/lib/registry/catalog"
 
 import { engineGet } from "./engine-get"
-import { inferenceEntryOf } from "./inference"
+import { inferenceEntryOf, NOT_READY_REASON } from "./inference"
 import { ok, unavailable } from "./shared"
 
 const rec = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
@@ -46,7 +46,7 @@ async function entryFor(versionId: number, prepared: boolean): Promise<Inference
   const entry = await inferenceEntryOf(versionId)
   if (entry.state !== "ready" || !prepared) return entry
   const readiness = await readReadiness(versionId)
-  if (readiness !== null && readiness !== "ready") return { state: "no_contract", missing: 1, source: "engine", detail: `판정 ${readiness} — 추론은 ready 만 받는다.` }
+  if (readiness !== null && readiness !== "ready") return { state: "no_contract", missing: 1, source: "engine", detail: NOT_READY_REASON }
   return entry
 }
 

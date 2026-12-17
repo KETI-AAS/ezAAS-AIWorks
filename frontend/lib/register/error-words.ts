@@ -59,6 +59,7 @@ export const ERROR_WORDS: Readonly<Record<string, ErrorView>> = {
   "registration.de_rejected": say("AI 엔진이 이 등록을 받지 않았어요. 입력한 내용과 파일을 확인해 주세요."),
   "registration.dataset_store_not_wired": say("아직 등록할 수 없어요. 등록 서버 준비가 끝나지 않았어요."),
   "registration.mirror_not_wired": say("아직 등록할 수 없어요. 등록 서버 준비가 끝나지 않았어요."),
+  "registration.not_configured": say("아직 등록할 수 없어요. 등록 서버 주소가 설정되지 않았어요."),
   "registration.not_wired": say("아직 등록할 수 없어요. 등록 서버를 잇기 전이에요."),
 
   "registration.not_owner": NO_ACCESS,

@@ -3,6 +3,7 @@
 // 까닭 글은 develop lib/inference/deploy-engine/read-contract.ts 의 같은 문장을 따랐다. 확인 필요 판의 결정 뒤 글(reviewNotice)은 옮기지 않았다.
 import type { InferenceEntry } from "@/lib/data-source/contract"
 import type { CatalogModel } from "@/lib/registry/catalog-types"
+import { prepFailureWord } from "@/lib/register/code-words"
 import { getRegistration } from "@/lib/registry/registrations"
 
 import { engineGet } from "./engine-get"
@@ -15,19 +16,24 @@ const codeOf = (error: unknown): string | null => (typeof rec(error)?.code === "
 const noContract = (detail: string): InferenceEntry => ({ state: "no_contract", missing: 1, source: "engine", detail })
 const cannotRead = (why: string): InferenceEntry => noContract(`AI 엔진에서 입력 명세를 읽지 못했다(${why}).`)
 
-const notReadyReason = (state: unknown): string => `판정 ${String(state)} — 추론은 ready 만 받는다.`
+/** 엔진이 「준비됨」 이 아닌 판정을 줄 때의 한 줄. 판정 낱말(영어)은 화면에 내지 않는다. */
+export const NOT_READY_REASON = "AI 엔진이 아직 이 모델의 추론 준비가 끝났다고 알려 주지 않았다."
+const notReadyReason = (_state: unknown): string => NOT_READY_REASON
 const NO_FEATURES = "AI 엔진 명세에 입력 칸이 없다."
-const unknownModality = (m: unknown): string => `모르는 입력 종류: ${String(m)}`
+const unknownModality = (_m: unknown): string => "아직 지원하지 않는 입력 종류다."
 
 /** 명세가 아직 준비되지 않은 까닭 한 줄(판 상태에서). */
 function notPreparedReason(version: Record<string, unknown> | null): string {
   const prepare = rec(version?.prepare)
   const readiness = rec(version?.readiness)
   if (!prepare && !readiness) return "모델 올리기를 하지 않은 버전입니다."
-  if (prepare && (prepare.status === "queued" || prepare.status === "running")) return `모델 올리기가 진행 중이다(상태 ${String(prepare.status)}).`
+  if (prepare && (prepare.status === "queued" || prepare.status === "running")) return "모델 올리기가 진행 중이다."
   if (prepare && prepare.status === "failed") {
     const code = codeOf(prepare.error)
-    return code === "prep.needs_review" ? NEEDS_REVIEW_REASON : `모델 올리기가 실패했다.${code ? ` ${code}` : ""}`
+    if (code === "prep.needs_review") return NEEDS_REVIEW_REASON
+    // 아는 실패 코드는 우리말 낱말로, 모르면 코드 없이 일반 문장으로.
+    const word = prepFailureWord(code)
+    return word ? `모델 올리기가 실패했다 — ${word}.` : "모델 올리기가 실패했다."
   }
   if (readiness && readiness.state !== "ready") return notReadyReason(readiness.state)
   return "AI 엔진이 입력 명세를 아직 주지 않는다."
@@ -35,13 +41,12 @@ function notPreparedReason(version: Record<string, unknown> | null): string {
 
 async function readEngine(path: string): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; detail: string }> {
   const r = await engineGet("engine", path)
-  if (!r) return { ok: false, detail: "상태 연결 실패" }
+  if (!r) return { ok: false, detail: "연결하지 못함" }
   const body = rec(r.body)
   if (r.status !== 200) {
-    const code = rec(rec(r.body)?.error)?.code
-    return { ok: false, detail: `상태 ${r.status}${typeof code === "string" ? `, 코드 ${code}` : ""}` }
+    return { ok: false, detail: `응답 ${r.status}` }
   }
-  return body ? { ok: true, body } : { ok: false, detail: "상태 JSON 아님" }
+  return body ? { ok: true, body } : { ok: false, detail: "응답을 읽을 수 없음" }
 }
 
 /** 모델 버전 번호(reg-N 의 N) 하나의 추론 가능 판정. 등록 행이 없거나 등록 서비스에 닿지 못하면 연결 안 됨. */

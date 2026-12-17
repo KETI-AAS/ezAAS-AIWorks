@@ -48,7 +48,7 @@ async function relay(request: Request, ctx: { params: Promise<{ path: string[] }
       base = datasetEngineUrl()
     } catch (e) {
       if (e instanceof ConfigError) {
-        return errorResponse(503, "dataset_engine.not_configured", "DatasetEngine 주소(DATASET_ENGINE_URL)가 설정되지 않았습니다", false)
+        return errorResponse(503, "dataset_engine.not_configured", "데이터 엔진 주소가 설정되지 않았어요. 관리자에게 알려 주세요.", false)
       }
       throw e
     }
@@ -75,7 +75,7 @@ async function relay(request: Request, ctx: { params: Promise<{ path: string[] }
       }
       return new Response(upstream.body, { status: upstream.status, headers: out })
     } catch {
-      return errorResponse(503, "dataset_engine.unreachable", "DatasetEngine 에 연결하지 못했습니다", true)
+      return errorResponse(503, "dataset_engine.unreachable", "데이터 엔진에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.", true)
     }
   })
 }

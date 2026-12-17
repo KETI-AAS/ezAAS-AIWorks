@@ -509,7 +509,8 @@ test("3단계(실제): 자동 연결 · 확인 필요 · 짝 없음 수와 엔�
   const made = text(render(PrepReal, { ...props, state: await prepState({ stage: "generated", rows, dataset }) }))
   assert.match(made, /학습 데이터를 만들었어요/)
   assert.match(made, /이름 엔진 이름 행 79행 열 3개/)
-  assert.match(made, /MISSING_RATIO: 빈 값 비율 높음/)
+  assert.match(made, /빈 값 비율 높음/)
+  assert.doesNotMatch(made, /MISSING_RATIO/, "영어 코드 머리는 떼고 우리말 글만")
   assert.match(made, /다음: 추가 학습/)
   const problem = { code: "INPUT_X", message: "막힘", issues: ["INPUT_ORDER: 기대 [x, y], 실제 [x]"] }
   const shown = text(render(PrepReal, { ...props, state: await prepState({ stage: "reviewed", rows, problem }) }))

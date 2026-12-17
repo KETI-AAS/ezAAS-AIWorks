@@ -84,7 +84,7 @@ const BY_CODE: Record<string, string> = {
   // 학습 후보(묶음 · 생성 AASX) 받기 · 등록(엔진 계약 6장 · 0071)
   "training.artifact_missing": "이 학습에는 다시 올릴 묶음이 없습니다. 결과가 아직 없거나 묶음을 만들기 전의 학습입니다.",
   "training.artifact_gone": "묶음 기록은 있지만 파일이 정리됐거나 저장소에 없습니다.",
-  "training.not_registrable": "이 학습을 모델 버전으로 등록할 수 없습니다. 이유는 문구 끝 괄호의 reason 낱말을 확인해 주세요.",
+  "training.not_registrable": "이 학습을 모델 버전으로 등록할 수 없습니다. 자세한 까닭은 관리자에게 물어 주세요.",
   "training.below_threshold": "검증 지표가 통과 기준에 못 미쳐 모델 버전을 만들지 않았습니다. 학습 결과는 남아 있습니다.",
   // 꼴을 빌린 학습(엔진 계약 6장 「학습 계약 · 꼴을 빌린 학습」). 뜻은 계약 오류 표 그대로.
   "training.model_not_in_pair": "고른 모델 버전이 고른 학습 조합의 모델 것이 아닙니다. 학습 조합과 버전을 다시 골라 주세요.",
@@ -140,10 +140,10 @@ export function messageForError(code: string | undefined, status: number): strin
   return (code && BY_CODE[code]) || byStatus(status)
 }
 
-// 모델이 failed 가 된 까닭. HTTP 오류가 아니라 상태 코드로 짐작하지 않고, 모르는 코드는 그대로 보인다.
+// 모델이 failed 가 된 까닭. HTTP 오류가 아니라 상태 코드로 짐작하지 않는다. 모르는 코드는 코드를 내지 않고 일반 문장으로 둔다(사람 12-17 「영어 문구 절대 나오면 안 되고」).
 export function servingFailureMessage(code: string | null | undefined): string {
   if (!code) return "실패 까닭을 받지 못했습니다."
-  return BY_CODE[code] ?? `실패 까닭 코드: ${code}`
+  return Object.hasOwn(BY_CODE, code) ? BY_CODE[code] : "알 수 없는 까닭으로 실패했습니다. 잠시 뒤 다시 시도하고, 계속되면 관리자에게 알려 주세요."
 }
 
 // 잡(학습 등)이 failed 가 된 까닭. 모델 실패 까닭과 같은 규칙이다.

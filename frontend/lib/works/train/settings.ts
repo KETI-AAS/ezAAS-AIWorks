@@ -27,6 +27,14 @@ export const SPLIT_METHOD_LABELS: Record<string, string> = {
   time_based: "시간 순서 (Time-based)",
 }
 
+// 엔진의 문제 종류 낱말 → 화면 글. 모르는 낱말은 코드를 내지 않는다.
+const PROBLEM_TYPE_LABELS: Record<string, string> = {
+  binary_classification: "이진 분류 (Binary classification)",
+  multiclass_classification: "다중 분류 (Multiclass classification)",
+  regression: "회귀 (Regression)",
+}
+export const problemTypeWord = (code: string): string => (Object.hasOwn(PROBLEM_TYPE_LABELS, code) ? PROBLEM_TYPE_LABELS[code] : "확인되지 않은 종류")
+
 /** 엔진이 알려 준 방식 중 고를 수 있는 것. 목록을 못 읽었으면 엔진 기본인 무작위만. */
 export function splitMethodsOf(info: TrainModelInfo | null): string[] {
   const listed = (info?.splitMethods ?? []).filter((m) => Object.hasOwn(SPLIT_METHOD_LABELS, m))

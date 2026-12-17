@@ -64,7 +64,7 @@ export function ReviewStep({ groups, notices, error, sending, onEdit, onRegister
       </p>
 
       {failure ? (
-        <div role="alert" data-register-error className="flex flex-col gap-3 rounded-xl bg-destructive/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div role="alert" data-register-error data-error-code={error?.code} className="flex flex-col gap-3 rounded-xl bg-destructive/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex min-w-0 items-start gap-2 text-[15px] font-medium leading-relaxed text-destructive">
             <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
             {failure.text}

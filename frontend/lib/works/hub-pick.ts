@@ -2,7 +2,15 @@
  * 등록 첫 단계(Hub 목록 → AAS 트리 → 고르기)의 규칙. 순수하다 — React 도 견본 자료도 모른다.
  */
 import type { AasEnvironment } from "@/lib/aas/aas-types"
-import type { HubAnswer, HubEnvironment, HubItem, HubList } from "@/lib/data-source/contract"
+import type { HubAnswer, HubEnvironment, HubItem, HubList, RegError } from "@/lib/data-source/contract"
+import { ERROR_WORDS } from "@/lib/register/error-words"
+import { koreanOr } from "@/lib/text/plain-issue"
+
+/** 오류 답의 사람용 글. 아는 코드는 우리말 표의 문장, 아니면 우리말 글일 때만 그 글, 영어뿐이면 null(코드 · 영어 글은 화면에 내지 않는다). */
+function hubMessage(error: RegError): string | null {
+  if (Object.hasOwn(ERROR_WORDS, error.code)) return ERROR_WORDS[error.code].text
+  return koreanOr(error.message, null)
+}
 
 /** 첫 단계가 뒤 단계로 넘기는 값. 등록 요청의 Hub 번호는 `item.instance_key`. */
 export type PickedHub = { item: HubItem; environment: AasEnvironment }
@@ -22,13 +30,13 @@ export type TreeView =
   | { kind: "ok"; environment: AasEnvironment }
 
 export function listViewOf(answer: HubAnswer<HubList>): ListView {
-  if (answer.state === "error") return { kind: "error", message: answer.error.message || null }
+  if (answer.state === "error") return { kind: "error", message: hubMessage(answer.error) }
   if (answer.state !== "ok") return { kind: "error", message: null }
   return answer.data.items.length ? { kind: "ok", items: answer.data.items } : { kind: "empty" }
 }
 
 export function treeViewOf(answer: HubAnswer<HubEnvironment | null>): TreeView {
-  if (answer.state === "error") return { kind: "error", message: answer.error.message || null }
+  if (answer.state === "error") return { kind: "error", message: hubMessage(answer.error) }
   if (answer.state !== "ok" || !answer.data) return { kind: "error", message: null }
   const { environment, environment_omitted } = answer.data
   if (environment_omitted === "too_large") return { kind: "too_large" }

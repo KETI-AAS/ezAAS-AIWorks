@@ -1,13 +1,12 @@
 // 출처: develop 535096b frontend/lib/training-dataset-engine.ts · 바꿈: 짝 줄 만들기(reviewToRows) · 열 바꾸기(selectColumn) · 결정 만들기(decisionsFor) · 오류 글(issuesOf)만 옮김 · 이름과 상태 낱말을 이 화면 말로 바꿈(auto→matched · review→suggested · missing→unmatched) · 명세 재사용 · 모델 AAS 읽기 · 모델 입력 정의 우회는 뺌
 /** 학습 3단계: 엔진의 짝 검토(review) → 화면 줄, 사람이 고른 줄 → 엔진 결정, 엔진 오류 → 글. 순수 함수. */
+import { genericLine, humanLines, koreanOr, UNTRANSLATED_LINE } from "@/lib/text/plain-issue"
 import { DatasetEngineError, type CandidateEvaluation, type Review, type ReviewItem, type UserDecision } from "@/lib/api/dataset-engine"
 
-/** matched = 엔진이 하나로 정함 · suggested = 후보만 있어 사람이 확인 · unmatched = 후보 없음 · excluded = 사람이 쓰지 않기로 함 */
-/** 사람에게 보이는 엔진 줄에서 영어 코드 머리(예: 「INPUT_ORDER: 」)를 뗀다. 화면에는 우리말 글만 보인다(사람 12-17 「영어 문구 절대 나오면 안 되고」). */
-export function plainIssue(line: string): string {
-  return line.replace(/^\s*[A-Z][A-Z0-9_.]{2,}\s*:\s*/, "")
-}
+/** 영어 코드 머리를 떼는 말은 한 곳(lib/text/plain-issue)에 있다. 학습 화면이 예전 자리에서 부르던 이름을 그대로 둔다. */
+export { plainIssue } from "@/lib/text/plain-issue"
 
+/** matched = 엔진이 하나로 정함 · suggested = 후보만 있어 사람이 확인 · unmatched = 후보 없음 · excluded = 사람이 쓰지 않기로 함 */
 export type PrepStatus = "matched" | "suggested" | "unmatched" | "excluded"
 
 export type PrepCandidate = {
@@ -110,15 +109,17 @@ export type PrepProblem = { code: string; message: string; issues: string[] }
 export function problemOf(e: unknown): PrepProblem {
   if (e instanceof DatasetEngineError) {
     const validation = (e.detail as { validation?: { issues?: { code?: string; message: string }[] } } | null)?.validation
-    const issues = e.blockingIssues.length ? e.blockingIssues : (validation?.issues ?? []).map((i) => plainIssue(i.message))
-    return { code: e.code ?? `http.${e.status}`, message: e.message, issues }
+    const issues = humanLines(e.blockingIssues.length ? e.blockingIssues : (validation?.issues ?? []).map((i) => i.message))
+    // 코드는 화면 글이 아니다(data-problem-code). 글이 영어뿐이면 일반 문장으로 바꾼다.
+    const retry = e.status === 0 || e.status === 429 || e.status >= 500
+    return { code: e.code ?? `http.${e.status}`, message: koreanOr(e.message, genericLine(retry)), issues }
   }
-  return { code: "prep.unexpected", message: e instanceof Error ? e.message : "알 수 없는 오류", issues: [] }
+  return { code: "prep.unexpected", message: koreanOr(e instanceof Error ? e.message : null, genericLine(true)), issues: [] }
 }
 
 /** 생성 응답의 검증 줄. 통과하지 못했으면(passed=false) 오류 줄(없으면 모든 줄)이 막힘이고 나머지는 알림이다. 글은 엔진 그대로. */
 export function validationLines(v: { passed: boolean; issues: { code: string; severity: string; message: string }[] } | undefined): { failed: boolean; blocking: string[]; notes: string[] } {
-  const lines = (v?.issues ?? []).map((i) => ({ error: i.severity === "error", text: plainIssue(i.message) }))
+  const lines = (v?.issues ?? []).map((i) => ({ error: i.severity === "error", text: koreanOr(i.message, UNTRANSLATED_LINE) }))
   if (v?.passed !== false) return { failed: false, blocking: [], notes: lines.map((l) => l.text) }
   const errors = lines.filter((l) => l.error)
   const blocking = errors.length ? errors : lines

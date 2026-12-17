@@ -24,8 +24,8 @@ async function call(path: string): Promise<Reply> {
   let base: string
   try {
     base = registryEngineUrl()
-  } catch (e) {
-    return { unreachable: { status: 0, code: "registration.not_configured", message: e instanceof Error ? e.message : "등록 서비스 주소가 설정되지 않았습니다." } }
+  } catch {
+    return { unreachable: { status: 0, code: "registration.not_configured", message: "등록 서버 주소가 설정되지 않았어요. 관리자에게 알려 주세요." } }
   }
   let res: Response
   try {

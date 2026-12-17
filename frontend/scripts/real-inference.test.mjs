@@ -82,7 +82,8 @@ test("읽기: 입력 명세는 엔진 응답 그대로, 보여 줄 값 · 저장
 test("읽기: 판정이 ready 가 아니거나 명세가 준비 전이면 막고 까닭을 적는다 — 표 재료는 명세가 준비됐을 때만", async () => {
   const pending = (await read(pageRoutes({ "/model-versions/5": version("off", "pending") }))).r.data
   assert.equal(pending.entry.state, "no_contract")
-  assert.match(pending.entry.detail, /판정 pending/)
+  assert.match(pending.entry.detail, /추론 준비가 끝났다고 알려 주지 않았다/)
+  assert.doesNotMatch(pending.entry.detail, /pending|ready/, "엔진 판정 낱말은 글에 없다")
   assert.equal(pending.table.spec.prepared, true)
 
   const notPrepared = (

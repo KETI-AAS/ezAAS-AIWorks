@@ -66,6 +66,6 @@ export function stepText(step: WakeStep, took: number | null = null, timeZone?: 
   const clock = clockText(step.at, timeZone)
   const head = `${WORD[step.state] ?? "알 수 없는 상태"}${clock ? ` ${clock}` : ""}`
   const spent = took === null ? "" : ` · 걸린 ${took}초`
-  const why = step.state === "failed" && step.errorCode ? ` · ${step.errorCode}` : ""
-  return `${head}${spent}${why}`
+  // 실패 코드는 글에 섞지 않는다 — 화면은 줄의 data-error-code 에 싣는다.
+  return `${head}${spent}`
 }

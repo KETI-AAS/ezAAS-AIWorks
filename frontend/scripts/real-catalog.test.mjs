@@ -136,22 +136,23 @@ test("추론 판정: 등록 행이 없으면 연결 안 됨 · 명세를 읽지 
   const noSpec = await withFetch({ "/model-registrations/5": registration() }, () => inferenceEntryOf(5))
   assert.equal(noSpec.state, "no_contract")
   assert.equal(noSpec.source, "engine")
-  assert.match(noSpec.detail, /^AI 엔진에서 입력 명세를 읽지 못했다\(상태 404, 코드 not_found\)\.$/)
+  assert.match(noSpec.detail, /^AI 엔진에서 입력 명세를 읽지 못했다\(응답 404\)\.$/)
+  assert.doesNotMatch(noSpec.detail, /not_found|코드/, "엔진 코드는 글에 없다")
   const down = await withFetch({ "/model-registrations/5": registration(), "/model-versions/5/input-contract": "throw" }, () => inferenceEntryOf(5))
-  assert.match(down.detail, /상태 연결 실패/)
+  assert.match(down.detail, /연결하지 못함/)
 })
 
 test("추론 판정: 명세가 준비 안 됐으면 판 상태에서 까닭을, 입력 칸이 없으면 no_contract", async () => {
   const base = { "/model-registrations/5": registration() }
   const notPrepared = { ...readyContract(), prepared: false, features: null }
   const running = await withFetch({ ...base, "/model-versions/5/input-contract": notPrepared, "/model-versions/5": { prepare: { status: "running" } } }, () => inferenceEntryOf(5))
-  assert.equal(running.detail, "모델 올리기가 진행 중이다(상태 running).")
+  assert.equal(running.detail, "모델 올리기가 진행 중이다.")
   const never = await withFetch({ ...base, "/model-versions/5/input-contract": notPrepared, "/model-versions/5": { prepare: null, readiness: null } }, () => inferenceEntryOf(5))
   assert.equal(never.detail, "모델 올리기를 하지 않은 버전입니다.")
   const noFeatures = await withFetch({ ...base, "/model-versions/5/input-contract": { ...readyContract(), features: [] } }, () => inferenceEntryOf(5))
   assert.equal(noFeatures.detail, "AI 엔진 명세에 입력 칸이 없다.")
   const unknown = await withFetch({ ...base, "/model-versions/5/input-contract": { ...readyContract(), modality: "video" } }, () => inferenceEntryOf(5))
-  assert.equal(unknown.detail, "모르는 입력 종류: video")
+  assert.equal(unknown.detail, "아직 지원하지 않는 입력 종류다.")
   assert.deepEqual(await withFetch({ ...base, "/model-versions/5/input-contract": { ...readyContract(), modality: "image", features: null } }, () => inferenceEntryOf(5)), { state: "ready" })
 })
 
@@ -169,7 +170,8 @@ test("목록 추론 판정: 짝 · 서빙 ready · 모델 파일 · 입력 칸�
 
 test("목록 추론 판정: 서빙 판정이 ready 가 아니면 까닭과 함께 no_contract", async () => {
   const e = await inferenceOf(listed({ serving: { readiness_state: "pending", modality: "tabular", problem_type: null } }))
-  assert.deepEqual(e, { state: "no_contract", missing: 1, source: "engine", detail: "판정 pending — 추론은 ready 만 받는다." })
+  assert.deepEqual(e, { state: "no_contract", missing: 1, source: "engine", detail: "AI 엔진이 아직 이 모델의 추론 준비가 끝났다고 알려 주지 않았다." })
+  assert.doesNotMatch(e.detail, /pending|ready/, "엔진 판정 낱말은 글에 없다")
   const none = await inferenceOf(listed({ serving: null }))
   assert.equal(none.state, "no_contract")
 })
@@ -191,7 +193,7 @@ test("목록 추론 판정: 입력 종류로 가른다 — 정형은 입력 칸�
   assert.equal((await inferenceOf(tabular({ input_features: [], input_fields: [] }))).detail, "AI 엔진 명세에 입력 칸이 없다.")
   assert.deepEqual(await inferenceOf(tabular({ input_features: [], input_fields: [{ name: "a", description: null, size: null }] })), { state: "ready" })
   assert.deepEqual(await inferenceOf(listed({ serving: { readiness_state: "ready", modality: "image", problem_type: null }, input_features: [] })), { state: "ready" })
-  assert.equal((await inferenceOf(listed({ serving: { readiness_state: "ready", modality: "video", problem_type: null } }))).detail, "모르는 입력 종류: video")
+  assert.equal((await inferenceOf(listed({ serving: { readiness_state: "ready", modality: "video", problem_type: null } }))).detail, "아직 지원하지 않는 입력 종류다.")
 })
 
 test("목록 추론 판정: 모델마다 서비스를 다시 부르지 않고 줄 번호별로 채운다", async () => {

@@ -301,7 +301,11 @@ test("기다림 · 켜기 실패 · 멈춤 · 결과 조회 실패 — 그리고
   }
 
   const bad = port([at("off", "2026-01-05T00:00:00Z"), at("waking", "2026-01-05T00:00:02Z"), at("failed", "2026-01-05T00:00:09Z", { error_code: "serving.oom" })])
-  assert.equal((await go(bad)).at(-1).error, "모델을 켜지 못했어요. (serving.oom)")
+  const badLast = (await go(bad)).at(-1)
+  assert.equal(badLast.error, "모델을 켜지 못했어요. 알 수 없는 까닭으로 실패했습니다. 잠시 뒤 다시 시도하고, 계속되면 관리자에게 알려 주세요.")
+  assert.doesNotMatch(badLast.error, /serving\.oom/, "코드는 글에 없고 errorCode 에만 있다")
+  assert.equal(badLast.errorCode, "serving.oom")
+  assert.doesNotMatch(badLast.log.map((s) => s.note ?? "").join(" "), /serving\.oom/, "단계 기록 글에도 코드가 없다")
 
   const slow = port([{ kind: "wait", retryAfterSeconds: 5, code: "busy", message: "" }, at("on", null)])
   const slowLast = (await go(slow)).at(-1)

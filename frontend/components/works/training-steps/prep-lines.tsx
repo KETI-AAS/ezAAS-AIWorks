@@ -1,6 +1,6 @@
 import { CheckCircle2, Circle, CircleAlert, LoaderCircle } from "lucide-react"
 
-import { plainIssue } from "@/lib/works/train/prep-rows"
+import { genericLine, humanLines, koreanOr } from "@/lib/text/plain-issue"
 import type { PrepLine, PrepOp, PrepProblem } from "@/lib/works/train/prep-state"
 
 /** 엔진이 돌려준 줄별 진행. 실제 응답을 받은 만큼만 「끝」 으로 그린다. */
@@ -33,12 +33,12 @@ export function PrepProblemBox({ problem }: { problem: PrepProblem }) {
   return (
     <div role="alert" data-problem-code={problem.code} className="flex flex-col gap-2 rounded-lg bg-destructive/10 p-3 text-[15px] text-destructive">
       <p>
-        {problem.message}
+        {koreanOr(problem.message, genericLine(true))}
       </p>
       {problem.issues.length > 0 ? (
         <ul aria-label="엔진이 막은 까닭" className="list-disc space-y-1 pl-5 text-sm">
-          {problem.issues.map((line, i) => (
-            <li key={i}>{plainIssue(line)}</li>
+          {humanLines(problem.issues).map((line, i) => (
+            <li key={i}>{line}</li>
           ))}
         </ul>
       ) : null}

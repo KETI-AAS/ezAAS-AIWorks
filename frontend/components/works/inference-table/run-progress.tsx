@@ -61,7 +61,7 @@ export function TableRunProgress({ view, now, expectedSeconds }: { view: RunView
           <p className="text-xs text-muted-foreground">엔진이 알려 준 모델 상태</p>
           <ol aria-label="상태 기록" className="flex flex-col gap-1 font-mono text-xs tabular-nums text-muted-foreground">
             {view.steps.map((step, i) => (
-              <li key={`${i}:${step.state}`}>{stepText(step, tookSeconds(view.steps, i))}</li>
+              <li key={`${i}:${step.state}`} data-error-code={step.errorCode ?? undefined}>{stepText(step, tookSeconds(view.steps, i))}</li>
             ))}
           </ol>
         </div>

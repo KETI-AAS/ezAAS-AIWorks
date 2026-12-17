@@ -287,13 +287,14 @@ test("올리기가 막히면 엔진이 준 코드 · 글 그대로 남고, 뒤 �
     assert.deepEqual(lineStatus(s), { upload: "failed", source: "waiting", check: "waiting", discover: "waiting", register: "waiting" })
     assert.equal(f.calls.length, 1)
   })
-  // 중계가 닿지 못한 경우: 중계 코드가 그대로 나온다
+  // 중계가 닿지 못한 경우: 중계 코드는 problem.code 에 그대로 남고, 글에서는 영어 설정 이름이 빠진다
   const relay = { status: 503, body: { error: { code: "dataset_engine.not_configured", message: "DatasetEngine 주소(DATASET_ENGINE_URL)가 설정되지 않았습니다", retryable: false } } }
   await withFake({ ...baseRoutes(), [`POST ${E}/ingestion/uploads`]: relay }, async () => {
     const { port } = await portOf()
     const { s } = await settle(port, port.ingest(csvFile()))
     assert.equal(s.problem.code, "dataset_engine.not_configured")
-    assert.match(s.problem.message, /DATASET_ENGINE_URL/)
+    assert.doesNotMatch(s.problem.message, /DATASET_ENGINE_URL/)
+    assert.match(s.problem.message, /주소가 설정되지 않았습니다/)
   })
 })
 
@@ -330,7 +331,8 @@ test("짝 맞추기가 막히는 경우: 올리기 전 · 모델 AAS 없음 · �
   await withFake({ ...baseRoutes(), [`POST ${E}/mapping/builds`]: flaky }, async () => {
     const { port } = await portOf()
     await settle(port, port.ingest(csvFile()))
-    assert.equal((await settle(port, port.map())).s.problem.message, "build conflict")
+    // 엔진 글이 영어뿐이면 화면 글은 일반 문장으로 바뀐다(409 는 다시 해도 같다)
+    assert.equal((await settle(port, port.map())).s.problem.message, "이 요청은 처리할 수 없어요.")
     const again = (await settle(port, port.map())).s
     assert.equal(again.problem, null)
     assert.equal(again.stage, "reviewed")

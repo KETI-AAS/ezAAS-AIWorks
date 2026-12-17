@@ -51,7 +51,7 @@ async function catalogAas(versionId: number | null): Promise<ModelAas> {
   } catch {
     return { aas: null, reason: "등록 서버에 연결하지 못했어요." }
   }
-  if (!res.ok) return { aas: null, reason: `모델 정보를 읽지 못했어요 (HTTP ${res.status}).` }
+  if (!res.ok) return { aas: null, reason: "모델 정보를 읽지 못했어요. 잠시 뒤 다시 해 주세요." }
   const body = (await res.json().catch(() => null)) as { environment?: unknown; environment_omitted?: string | null } | null
   const env = body?.environment
   if (env && typeof env === "object") return { aas: env, reason: null }

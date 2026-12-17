@@ -13,6 +13,9 @@ import type {
   ServingAccepted,
 } from "@/lib/data-source/contract"
 
+import { jobFailureMessage, servingFailureMessage } from "@/lib/deploy-engine/messages"
+import { koreanOr } from "@/lib/text/plain-issue"
+
 import type { RunInput } from "./fields"
 import { closeStep, engineMsText, failOpen, openStep, type RunStep } from "./run-log"
 import { appendStep, type WakeStep } from "./wake-steps"
@@ -40,6 +43,8 @@ export type RunView = {
   job: JobBody | null
   result: InferenceResultBody | null
   error: string | null
+  /** 오류의 영어 코드. 화면 글이 아니라 data-error-code 에만 싣는다(시험 · 지원이 읽는다). */
+  errorCode?: string | null
   /** 이번 추론에서 잰 단계 기록. 눌러서 시작한 뒤에야 생긴다. */
   log: readonly RunStep[]
   /** 포트 시계(ms)로 누른 때와 끝난 때. */
@@ -56,7 +61,17 @@ const MAX_ASKS = 600
 
 class Stop extends Error {}
 
-const failureText = (r: { message: string; deMessage?: string | null }) => r.deMessage || r.message
+/** 사람에게 보일 글 하나와 그 오류의 코드. 코드는 글에 섞지 않는다. */
+class RunError extends Error {
+  code: string | null
+  constructor(message: string, code: string | null) {
+    super(message)
+    this.code = code
+  }
+}
+
+/** 엔진 글(deMessage)은 우리말일 때만 쓴다. 영어이거나 코드가 박혀 있으면 코드로 고른 우리말 글(message)을 쓴다. */
+const failureText = (r: { message: string; deMessage?: string | null }) => koreanOr(r.deMessage, null) ?? r.message
 
 export async function runTable(
   port: InferencePort,
@@ -80,7 +95,7 @@ export async function runTable(
       if (++asks > MAX_ASKS) throw new Error("답을 오래 받지 못했어요. 잠시 뒤 다시 추론해 주세요.")
       const r = await call()
       if (r.kind === "ok") return r.data
-      if (r.kind === "error") throw new Error(failureText(r))
+      if (r.kind === "error") throw new RunError(failureText(r), r.code)
       await port.pause(r.retryAfterSeconds)
     }
   }
@@ -106,8 +121,8 @@ export async function runTable(
         break
       }
       if (serving.state === "failed" && asked) {
-        close("ready", "failed", serving.error_code ?? null)
-        throw new Error(`모델을 켜지 못했어요.${serving.error_code ? ` (${serving.error_code})` : ""}`)
+        close("ready", "failed", null)
+        throw new RunError(`모델을 켜지 못했어요. ${servingFailureMessage(serving.error_code)}`, serving.error_code ?? null)
       }
       if (!asked && serving.state !== "waking") {
         const wakeAt = port.now()
@@ -135,7 +150,7 @@ export async function runTable(
         const job = await ask(() => port.job(sent.job_id))
         set({ phase: "job", job })
         if (job.status === "succeeded") break
-        if (job.status === "failed") throw new Error(job.error?.message || "큰 추론이 실패했어요.")
+        if (job.status === "failed") throw new RunError(koreanOr(job.error?.message, null) ?? (job.error?.code ? jobFailureMessage(job.error.code) : "큰 추론이 실패했어요."), job.error?.code ?? null)
         if (job.status === "canceled") throw new Error("큰 추론이 취소됐어요.")
         await port.pause(POLL_SECONDS)
       }
@@ -165,7 +180,7 @@ export async function runTable(
   } catch (e) {
     if (e instanceof Stop || stopped()) return
     const end = port.now()
-    view = { ...view, phase: "failed", error: e instanceof Error ? e.message : "추론하지 못했어요.", log: failOpen(view.log, end, null), finishedAt: end }
+    view = { ...view, phase: "failed", error: e instanceof Error ? koreanOr(e.message, "추론하지 못했어요. 잠시 뒤 다시 해 주세요.") : "추론하지 못했어요.", errorCode: e instanceof RunError ? e.code : null, log: failOpen(view.log, end, null), finishedAt: end }
     emit(view)
   }
 }
@@ -173,7 +188,7 @@ export async function runTable(
 /** 모델을 끄고 상태 기록에 한 줄을 더한다. 못 끄면 까닭을 담는다. */
 export async function sleepModel(port: InferencePort, view: RunView): Promise<RunView> {
   const asked = await port.sleep()
-  if (asked.kind !== "ok") return { ...view, error: asked.kind === "error" ? failureText(asked) : asked.message }
+  if (asked.kind !== "ok") return { ...view, error: asked.kind === "error" ? failureText(asked) : asked.message, errorCode: asked.code }
   const read = await port.serving()
   if (read.kind !== "ok") return { ...view, serving: asked.data.state, error: null }
   const { serving } = read.data

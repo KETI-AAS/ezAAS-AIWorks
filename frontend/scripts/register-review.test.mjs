@@ -216,7 +216,12 @@ test("화면: 오류는 사람 말과 갈 곳으로 선다 — code 와 message 
   assert.match(text(taken), /이 Model Hub 항목은 이미 등록되어 있어요\. 다른 Instance 고르기/)
   const unknown = await shown("registration.brand_new")
   assert.match(text(unknown), /등록하지 못했어요\. 잠시 뒤 다시 시도해 주세요\./)
-  for (const html of [big, taken, unknown]) assert.doesNotMatch(html, /registration\.|too_large|already_registered|brand_new|psycopg|boom|409|400/)
+  // 코드는 보이는 글이 아니라 data-error-code 에만 있다
+  for (const html of [big, taken, unknown]) assert.doesNotMatch(text(html), /registration\.|too_large|already_registered|brand_new|psycopg|boom|409|400/)
+  assert.match(big, /data-error-code="registration\.too_large"/)
+  assert.match(taken, /data-error-code="registration\.aas_already_registered"/)
+  assert.match(unknown, /data-error-code="registration\.brand_new"/)
+  assert.doesNotMatch(unknown + big + taken, /psycopg|boom/, "엔진 글(message)은 화면 어디에도 없다")
 })
 
 test("화면: 요청이 나가 있는 동안 「등록하기」 와 「수정하기」 는 꺼지고, 퍼센트 · 막대는 없다", async () => {
