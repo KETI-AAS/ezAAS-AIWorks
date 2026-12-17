@@ -765,10 +765,13 @@ class MappingService:
         did = f"ard_{uuid.uuid4().hex[:12]}"
         path = self.repo.output_path(did, fmt)
         # 공통 · 특화 전처리(전처리 에이전트). 결과 파일은 AI-Ready 출력 폴더의 preprocessing/ 에 받아 두고 catalog.publish 가 올린다.
+        # 결측 정책은 DB model_version.preprocessing 에서 읽는다 (DB 가 없는 환경이면 에이전트 기본값 decide).
+        recorder = getattr(self.repo, "recorder", None)
+        missing_policy = specialized.missing_policy_from_db(recorder.model_preprocessing(rs)) if recorder else None
         out, specialized_log = specialized.apply(
             std_df, spec, rs,
             aas_env_path=self.repo.root / "requirements_env" / f"{rs.requirement_set_id}.json",
-            task=body.task, work_dir=path.parent / "preprocessing")
+            task=body.task, work_dir=path.parent / "preprocessing", missing_policy=missing_policy)
         self._write_frame(out, path, fmt)
         content_hash = hashlib.sha256(path.read_bytes()).hexdigest()
         version = str(1 + sum(1 for d in self.repo.list("datasets") if d.spec_id == spec.spec_id))
