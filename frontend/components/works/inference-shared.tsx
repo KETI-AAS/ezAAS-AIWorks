@@ -67,15 +67,15 @@ export function RunPanel({
       >
         {phase === "running" ? (
           <>
-            <Loader2 aria-hidden className="size-4 animate-spin" /> 실행 중
+            <Loader2 aria-hidden className="size-4 animate-spin" /> 추론 중…
           </>
         ) : (
-          "AI 실행하기"
+          "추론하기"
         )}
       </button>
       {!canRun && phase !== "running" && blockedReason ? <p className="text-sm text-muted-foreground">{blockedReason}</p> : null}
       {phase === "running" ? (
-        <ol className="flex flex-col gap-2" aria-label="실행 진행" aria-live="polite">
+        <ol className="flex flex-col gap-2" aria-label="추론 진행" aria-live="polite">
           {stages.map((s, i) => (
             <li key={s} className="flex items-center gap-2 text-[15px]">
               {i < stage ? (

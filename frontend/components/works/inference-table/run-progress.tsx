@@ -1,9 +1,10 @@
 "use client"
 
-import { Check, Loader2 } from "lucide-react"
+import { Check, Loader2, X } from "lucide-react"
 
 import type { RunView } from "@/lib/works/table-infer/run"
 import { isRunning } from "@/lib/works/table-infer/run"
+import { secondsText, stepLineText } from "@/lib/works/table-infer/run-log"
 import { stepText, tookSeconds } from "@/lib/works/table-infer/wake-steps"
 
 const PHASE_WORD: Record<RunView["phase"], string> = {
@@ -16,45 +17,54 @@ const PHASE_WORD: Record<RunView["phase"], string> = {
 }
 
 /**
- * 「실행 진행」 자리. 들은 것만 그린다: 서빙 상태 바뀜(엔진 시각)과 큰 추론의 줄 수.
- * 켜는 단계 이름은 출처가 준 때만 그리고, 켜졌다고 들은 뒤에만 표시한다. 시간으로 넘기지 않는다.
+ * 「추론 진행」 자리. 이번 추론에서 재 둔 것만 그린다: 단계마다 상태와 걸린 시간, 지금까지 지난 시간,
+ * 엔진이 알려 준 서빙 상태 바뀜, 큰 추론의 줄 수. 예상 시간은 출처가 줄 때만 그리고, 없으면 줄 자체가 없다.
+ * now 는 돌고 있는 동안 포트가 1초마다 갱신해 주는 시각(ms)이다. 이 파일에는 타이머가 없다.
  */
-export function TableRunProgress({ view, stages, expectedSeconds }: { view: RunView; stages: string[] | null; expectedSeconds: number | null }) {
+export function TableRunProgress({ view, now, expectedSeconds }: { view: RunView; now: number | null; expectedSeconds: number | null }) {
   const running = isRunning(view)
-  const on = view.serving === "on"
+  const elapsed = view.startedAt === null ? null : (view.finishedAt ?? now ?? view.startedAt) - view.startedAt
   return (
-    <section aria-label="실행 진행" aria-live="polite" className="flex flex-col gap-3 rounded-xl bg-muted/40 p-4 text-sm">
+    <section aria-label="추론 진행" aria-live="polite" className="flex flex-col gap-3 rounded-xl bg-muted/40 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[15px] font-semibold">실행 진행</h3>
+        <h3 className="text-[15px] font-semibold">추론 진행</h3>
         {view.phase !== "idle" ? (
           <span className="inline-flex items-center gap-1.5 text-muted-foreground">
             {running ? <Loader2 aria-hidden className="size-4 animate-spin text-primary" /> : null}
             {PHASE_WORD[view.phase]}
+            {elapsed !== null ? <span className="tabular-nums">· {running ? "경과" : "전체"} {secondsText(elapsed)}</span> : null}
           </span>
         ) : null}
       </div>
 
-      <p className="text-muted-foreground">{expectedSeconds === null ? "예상 시간 아직 없음" : `켜는 데 보통 ${expectedSeconds}초쯤 걸려요`}</p>
+      {expectedSeconds !== null ? <p className="text-muted-foreground">켜는 데 보통 {expectedSeconds}초쯤 걸려요</p> : null}
 
-      {stages ? (
-        <ol aria-label="켜는 단계" className="flex flex-col gap-1.5">
-          {stages.map((label) => (
-            <li key={label} className="flex items-center gap-2">
-              {on ? <Check aria-hidden className="size-4 text-success" /> : <span aria-hidden className="size-4 rounded-full border border-border" />}
-              <span className={on ? "text-foreground" : "text-muted-foreground"}>{label}</span>
+      {view.log.length ? (
+        <ol aria-label="단계 기록" className="flex flex-col gap-1.5">
+          {view.log.map((step) => (
+            <li key={step.id} className="flex items-center gap-2">
+              {step.status === "done" ? (
+                <Check aria-hidden className="size-4 text-success" />
+              ) : step.status === "failed" ? (
+                <X aria-hidden className="size-4 text-destructive" />
+              ) : (
+                <Loader2 aria-hidden className="size-4 animate-spin text-primary" />
+              )}
+              <span className={step.status === "failed" ? "text-destructive" : "text-foreground"}>{stepLineText(step, now)}</span>
             </li>
           ))}
         </ol>
-      ) : (
-        <p className="text-muted-foreground">단계 기록 아직 없음</p>
-      )}
+      ) : null}
 
       {view.steps.length ? (
-        <ol aria-label="상태 기록" className="flex flex-col gap-1 border-t border-border pt-3 font-mono text-xs tabular-nums text-muted-foreground">
-          {view.steps.map((step, i) => (
-            <li key={`${i}:${step.state}`}>{stepText(step, tookSeconds(view.steps, i))}</li>
-          ))}
-        </ol>
+        <div className="flex flex-col gap-1 border-t border-border pt-3">
+          <p className="text-xs text-muted-foreground">엔진이 알려 준 모델 상태</p>
+          <ol aria-label="상태 기록" className="flex flex-col gap-1 font-mono text-xs tabular-nums text-muted-foreground">
+            {view.steps.map((step, i) => (
+              <li key={`${i}:${step.state}`}>{stepText(step, tookSeconds(view.steps, i))}</li>
+            ))}
+          </ol>
+        </div>
       ) : null}
 
       {view.job && typeof view.job.processed === "number" && typeof view.job.total === "number" ? (

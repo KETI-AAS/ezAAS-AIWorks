@@ -1036,9 +1036,9 @@ export type InferenceTableExtra = {
   baseline: { rows: Record<string, unknown>[]; answers: unknown[] | null } | null
   /** false 면 결과에 「답 대조 안 함」. */
   answerCheck: boolean
-  /** 엔진 「이렇게 줄 것」: 켜는 데 걸리는 예상 초. */
+  /** 엔진 「이렇게 줄 것」: 켜는 데 걸리는 예상 초. 화면은 값이 있을 때만 보이고, 없으면 줄이 없다. */
   expectedReadySeconds: number | null
-  /** 엔진 「이렇게 줄 것」: 켜는 단계 이름. */
+  /** 엔진 「이렇게 줄 것」: 켜는 단계 이름. 화면은 쓰지 않는다 — 단계는 추론하면서 포트 시계로 잰다. */
   stages: string[] | null
   sampleCsv: { name: string; text: string } | null
   note: string | null

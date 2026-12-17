@@ -1,12 +1,12 @@
 "use client"
 
+import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 
 import { ImageInference } from "@/components/works/inference-image"
 import { SeriesInference } from "@/components/works/inference-series-direct"
 import { TableWorkbench } from "@/components/works/inference-table/workbench"
-import { KeyValues, NextAction, TechDetails } from "@/components/works/primitives"
+import { KeyValues, TechDetails } from "@/components/works/primitives"
 import { SetCurrentModel } from "@/components/works/set-current-model"
 import type { InferencePageData } from "@/lib/data-source/contract"
 import type { SourceKind } from "@/lib/data-source/fields"
@@ -27,8 +27,7 @@ function Notice({ title, body }: { title: string; body: string | null }) {
   )
 }
 
-export function Inference({ model, dataset, models, entry, detailHref, demo, table, mode = "sample" }: InferencePageData & { mode?: SourceKind }) {
-  const router = useRouter()
+export function Inference({ model, dataset, entry, detailHref, demo, table, mode = "sample" }: InferencePageData & { mode?: SourceKind }) {
   const uc = useCaseOf(model.task)
   const lane = laneOf(model.dataType, table?.spec.modality)
   const spec = dataset ? inputSpecOf(model, dataset, lane, demo?.kind === "timeseries" ? demo.values.ranges : null) : null
@@ -47,7 +46,12 @@ export function Inference({ model, dataset, models, entry, detailHref, demo, tab
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 px-4 py-10 md:px-8">
       <SetCurrentModel modelId={model.id} />
 
-      <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <header className="flex flex-col gap-5">
+        {detailHref ? (
+          <Link href={detailHref} className="inline-flex w-fit items-center gap-1.5 text-[15px] font-medium text-primary hover:underline">
+            <ArrowLeft aria-hidden className="size-4" /> 모델 상세
+          </Link>
+        ) : null}
         <div className="flex flex-col gap-2">
           <p className="text-[15px] font-medium text-primary">추론 해보기 · {uc.problem}</p>
           <h1 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">{model.name}</h1>
@@ -59,37 +63,15 @@ export function Inference({ model, dataset, models, entry, detailHref, demo, tab
                 : `${uc.inputKind}를 넣으면 ${uc.outputKind}를 돌려줘요.`}
           </p>
         </div>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-muted-foreground">다른 AI로 바꾸기</span>
-          <select
-            value={model.id}
-            onChange={(e) => router.push(`/models/${e.target.value}/deploy`)}
-            className="h-11 min-w-72 rounded-lg border border-input bg-card px-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} · {m.dataType}
-              </option>
-            ))}
-          </select>
-        </label>
       </header>
 
       {tableLane ? (
-        <TableWorkbench key={model.id} model={model} table={tableLane} detailHref={detailHref} mode={mode} />
+        <TableWorkbench key={model.id} model={model} table={tableLane} mode={mode} />
       ) : (
-        <>
-          {body()}
-          <NextAction
-            title="우리 라인 데이터로 더 정확하게 만들어 볼까요?"
-            description={`${model.name}를 기반으로 내 데이터를 올려 추가 학습할 수 있어요.`}
-            primary={{ href: detailHref ? `/training?model=${model.id}` : "/training", label: "내 데이터로 추가 학습" }}
-            secondary={detailHref ? { href: detailHref, label: "AI 소개로 돌아가기" } : undefined}
-          />
-        </>
+        body()
       )}
 
-      <TechDetails title="실행 설정 (기술 정보)" hint="입력·출력 텐서, 실행 환경, 결과 형식">
+      <TechDetails title="추론 설정 (기술 정보)" hint="입력·출력 텐서, 실행 환경, 결과 형식">
         <KeyValues
           items={[
             { label: "입력 텐서", value: model.inputs.map((i) => `${i.name} ${i.shape}`).join(", ") },

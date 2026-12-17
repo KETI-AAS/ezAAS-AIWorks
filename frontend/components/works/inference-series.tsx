@@ -19,7 +19,7 @@ import {
   type SeriesRow,
 } from "@/lib/works/io-schema"
 
-const STAGES = ["열 이름·단위 확인", `시간 창 만들기`, "AI 실행", "결과 정리"]
+const STAGES = ["열 이름·단위 확인", `시간 창 만들기`, "AI 추론", "결과 정리"]
 const PREVIEW_ROWS = 8
 
 type Source = "csv" | "paste" | "sample" | "sample-broken"
@@ -195,7 +195,7 @@ export function SeriesCsvRunner({ model, spec, demo }: { model: Model; spec: Ser
               {issues.length ? (
                 <div role="alert" className="flex flex-col gap-2 rounded-xl bg-destructive/10 p-4 text-destructive">
                   <p className="flex items-center gap-2 font-semibold">
-                    <AlertTriangle aria-hidden className="size-4" /> 실행 전에 고쳐야 할 곳이 {issues.length}개 있어요
+                    <AlertTriangle aria-hidden className="size-4" /> 추론 전에 고쳐야 할 곳이 {issues.length}개 있어요
                   </p>
                   <ul className="flex flex-col gap-1 text-[15px]">
                     {issues.slice(0, 5).map((i) => (
@@ -212,7 +212,7 @@ export function SeriesCsvRunner({ model, spec, demo }: { model: Model; spec: Ser
 
               {warnings.length ? (
                 <div className="flex flex-col gap-1 rounded-xl bg-warning/10 p-4 text-[15px] text-warning-foreground">
-                  <p className="font-semibold">범위 밖 {new Set(warnings.map((w) => w.row)).size}줄 — 그대로 실행할 수 있어요</p>
+                  <p className="font-semibold">범위 밖 {new Set(warnings.map((w) => w.row)).size}줄 — 그대로 추론할 수 있어요</p>
                   <ul className="flex flex-col gap-1 text-sm">
                     {warnings.slice(0, 3).map((w) => (
                       <li key={w.message}>{w.message}</li>
@@ -244,7 +244,7 @@ export function SeriesCsvRunner({ model, spec, demo }: { model: Model; spec: Ser
               blockedReason={rows ? "표시된 오류를 먼저 고쳐 주세요." : "먼저 센서 기록을 넣어 주세요."}
               onRun={run.run}
             >
-              <h2 className="text-lg font-semibold">실행하면 이렇게 돌려줘요</h2>
+              <h2 className="text-lg font-semibold">추론하면 이렇게 돌려줘요</h2>
               <ul className="flex flex-col gap-2">
                 {model.outputs.map((o) => (
                   <li key={o.name} className="flex items-baseline justify-between gap-3 rounded-md bg-muted px-3 py-2">
@@ -255,7 +255,7 @@ export function SeriesCsvRunner({ model, spec, demo }: { model: Model; spec: Ser
               </ul>
             </RunPanel>
           )}
-          <DemoNote>{done ? "예시 결과예요. 실제 모델을 실행한 값이 아니라, 넣은 값의 진동 변화로 흉내 낸 결과입니다." : "데모 환경이에요. 값 검사는 실제로 하고, AI 실행은 흉내 냅니다."}</DemoNote>
+          <DemoNote>{done ? "예시 결과예요. 실제 모델로 추론한 값이 아니라, 넣은 값의 진동 변화로 흉내 낸 결과입니다." : "데모 환경이에요. 값 검사는 실제로 하고, AI 추론은 흉내 냅니다."}</DemoNote>
         </aside>
       </div>
     </div>

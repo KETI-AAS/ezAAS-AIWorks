@@ -85,7 +85,7 @@ export function SeriesInference({ model, spec, demo }: { model: Model; spec: Ser
             <h2 id="direct-title" className="text-lg font-semibold">
               지금 센서 값을 넣어 보세요
             </h2>
-            <p className="text-[15px] text-muted-foreground">세 값을 넣고 실행하면 설비 상태를 바로 보여 줘요.</p>
+            <p className="text-[15px] text-muted-foreground">세 값을 넣고 추론하면 설비 상태를 바로 보여 줘요.</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -152,7 +152,7 @@ export function SeriesInference({ model, spec, demo }: { model: Model; spec: Ser
             className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-70"
           >
             {phase === "running" ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Play aria-hidden className="size-4" />}
-            {phase === "running" ? "AI가 판단하는 중..." : "AI 실행하기"}
+            {phase === "running" ? "추론 중…" : "추론하기"}
           </button>
         </form>
 
@@ -173,7 +173,7 @@ export function SeriesInference({ model, spec, demo }: { model: Model; spec: Ser
             </div>
           )}
           <DemoNote>
-            데모예요. 실제 모델은 {spec.windowLength}초 동안의 연속 기록({spec.tensorShape})을 받기 때문에, 세 값만으로는 실행되지 않아요. 여기 결과는 입력 값으로 흉내 낸
+            데모예요. 실제 모델은 {spec.windowLength}초 동안의 연속 기록({spec.tensorShape})을 받기 때문에, 세 값만으로는 추론되지 않아요. 여기 결과는 입력 값으로 흉내 낸
             예시입니다.
           </DemoNote>
         </section>
@@ -182,7 +182,7 @@ export function SeriesInference({ model, spec, demo }: { model: Model; spec: Ser
       <details className="group rounded-2xl bg-card ring-1 ring-border">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5 [&::-webkit-details-marker]:hidden">
           <span className="flex flex-col">
-            <span className="text-base font-semibold">고급 입력 · 실제 데이터로 실행</span>
+            <span className="text-base font-semibold">고급 입력 · 실제 데이터로 추론</span>
             <span className="text-sm text-muted-foreground">
               실제 모델 입력 형식인 {spec.windowLength}줄 센서 기록(CSV)을 넣어요.
             </span>

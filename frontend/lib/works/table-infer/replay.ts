@@ -20,7 +20,8 @@ const refuse = <T>(code: string, message: string): DeployEngineResult<T> => ({
   deMessage: null,
 })
 
-export function replayPort(data: InferenceReplay, versionId: number): InferencePort {
+/** now 는 단계 시간을 재는 시계(ms). 시험이 가짜 시계를 끼운다. 견본은 기다리지 않아 1초마다 부르기(watch)는 하지 않는다. */
+export function replayPort(data: InferenceReplay, versionId: number, now: () => number = Date.now): InferencePort {
   let serving: ModelVersionStatus["serving"] = data.off
   let queue: ModelVersionStatus["serving"][] = []
   let answer: InferenceReplay["answers"][number] | null = null
@@ -73,5 +74,7 @@ export function replayPort(data: InferenceReplay, versionId: number): InferenceP
       })
     },
     async pause() {},
+    now,
+    watch: () => () => {},
   }
 }

@@ -5,9 +5,29 @@
 import { toCsv } from "./csv"
 import type { Row, RunInput } from "./fields"
 
-export const PAGE_SIZE = 50
+/** 예측 표 한 쪽의 줄 수. 줄이 많아도 스크롤을 길게 내리지 않게 끊는다. */
+export const PAGE_SIZE = 20
 /** 화면 표에 올리는 줄 수의 끝. 파일로 받는 결과에는 전부 들어간다. */
 export const HEAD_ROWS = 1000
+
+/** 한 쪽이 보이는 줄 범위(1부터, 끝 포함). 쪽은 0부터. */
+export function pageRange(page: number, total: number, size = PAGE_SIZE): { from: number; to: number; pages: number; page: number } {
+  const pages = Math.max(1, Math.ceil(total / size))
+  const at = Math.min(Math.max(page, 0), pages - 1)
+  return { from: total === 0 ? 0 : at * size + 1, to: Math.min((at + 1) * size, total), pages, page: at }
+}
+
+/** 쪽 단추에 올릴 쪽 번호(0부터). 많으면 처음 · 끝과 지금 곁만 두고 사이는 null(…). */
+export function pageButtons(page: number, pages: number): (number | null)[] {
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i)
+  const keep = new Set([0, pages - 1, page - 1, page, page + 1])
+  const out: (number | null)[] = []
+  for (let i = 0; i < pages; i++) {
+    if (keep.has(i)) out.push(i)
+    else if (out[out.length - 1] !== null) out.push(null)
+  }
+  return out
+}
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v)
 

@@ -170,7 +170,7 @@ export function channelWarning(ch: SeriesChannel, raw: string | undefined): stri
   const v = (raw ?? "").trim()
   const n = Number(v)
   if (!v || !ch.range || !Number.isFinite(n) || (n >= ch.range.min && n <= ch.range.max)) return null
-  return `범위 밖이에요 (${ch.range.min}–${ch.range.max} ${ch.unit ?? ""}). 그대로 실행할 수 있어요.`
+  return `범위 밖이에요 (${ch.range.min}–${ch.range.max} ${ch.unit ?? ""}). 그대로 추론할 수 있어요.`
 }
 
 export function seriesToCsv(rows: SeriesRow[], spec: SeriesInputSpec) {

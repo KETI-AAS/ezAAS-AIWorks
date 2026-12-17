@@ -1,6 +1,7 @@
 /**
  * 표 모델 추론 한 번: 꺼져 있으면 켜고 → 보내고 → 큰 추론이면 끝날 때까지 묻고 → 결과를 받는다. React 없음.
- * 어디에 묻는지는 포트가 정한다. 여기에는 타이머가 없고, 다시 묻기 전 기다리는 일도 포트의 몫이다.
+ * 어디에 묻는지는 포트가 정한다. 여기에는 타이머가 없고, 다시 묻기 전 기다리는 일도 시계도 포트의 몫이다.
+ * 단계마다 포트 시계(now)로 잰 시각을 log 에 쌓는다 — 잰 것만 보이고 짐작은 하지 않는다.
  */
 import type {
   DeployEngineResult,
@@ -13,6 +14,7 @@ import type {
 } from "@/lib/data-source/contract"
 
 import type { RunInput } from "./fields"
+import { closeStep, engineMsText, failOpen, openStep, type RunStep } from "./run-log"
 import { appendStep, type WakeStep } from "./wake-steps"
 
 export type InferencePort = {
@@ -24,6 +26,10 @@ export type InferencePort = {
   result(ref: { result_id: number } | { job_id: number }): Promise<DeployEngineResult<InferenceResultBody>>
   /** 다음에 물을 때까지 기다린다. */
   pause(seconds: number): Promise<void>
+  /** 지금 시각(ms). 단계마다 걸린 시간을 이 시계로 잰다. 시험이 가짜 시계를 끼운다. */
+  now(): number
+  /** 돌고 있는 동안 1초마다 부른다(경과 시간 다시 그리기). 돌려주는 함수가 멈춘다. 타이머는 포트에만 있다. */
+  watch(onTick: () => void): () => void
 }
 
 export type RunView = {
@@ -34,9 +40,14 @@ export type RunView = {
   job: JobBody | null
   result: InferenceResultBody | null
   error: string | null
+  /** 이번 추론에서 잰 단계 기록. 눌러서 시작한 뒤에야 생긴다. */
+  log: readonly RunStep[]
+  /** 포트 시계(ms)로 누른 때와 끝난 때. */
+  startedAt: number | null
+  finishedAt: number | null
 }
 
-export const idleView: RunView = { phase: "idle", steps: [], serving: null, job: null, result: null, error: null }
+export const idleView: RunView = { phase: "idle", steps: [], serving: null, job: null, result: null, error: null, log: [], startedAt: null, finishedAt: null }
 
 export const isRunning = (view: RunView) => view.phase === "waking" || view.phase === "sending" || view.phase === "job"
 
@@ -54,7 +65,8 @@ export async function runTable(
   emit: (view: RunView) => void,
   stopped: () => boolean,
 ): Promise<void> {
-  let view: RunView = { ...before, phase: "waking", job: null, result: null, error: null }
+  const began = port.now()
+  let view: RunView = { ...before, phase: "waking", job: null, result: null, error: null, log: openStep([], "check", began), startedAt: began, finishedAt: null }
   const set = (patch: Partial<RunView>) => {
     if (stopped()) throw new Stop()
     view = { ...view, ...patch }
@@ -65,7 +77,7 @@ export async function runTable(
   const ask = async <T>(call: () => Promise<DeployEngineResult<T>>): Promise<T> => {
     for (;;) {
       if (stopped()) throw new Stop()
-      if (++asks > MAX_ASKS) throw new Error("답을 오래 받지 못했어요. 잠시 뒤 다시 실행해 주세요.")
+      if (++asks > MAX_ASKS) throw new Error("답을 오래 받지 못했어요. 잠시 뒤 다시 추론해 주세요.")
       const r = await call()
       if (r.kind === "ok") return r.data
       if (r.kind === "error") throw new Error(failureText(r))
@@ -73,23 +85,48 @@ export async function runTable(
     }
   }
 
+  const stateWord: Record<string, string> = { off: "꺼져 있음", waking: "켜지는 중", on: "켜져 있음", sleeping: "꺼지는 중", failed: "실패 상태" }
+  const open = (id: Parameters<typeof openStep>[1], at = port.now()) => set({ log: openStep(view.log, id, at) })
+  const close = (id: Parameters<typeof closeStep>[1], status: "done" | "failed" = "done", note?: string | null) => set({ log: closeStep(view.log, id, port.now(), status, note) })
+  const isOpen = (id: string) => view.log.some((s) => s.id === id)
+
   try {
     set({})
     let asked = false
+    let first = true
     for (;;) {
       const { serving } = await ask(() => port.serving())
       set({ steps: appendStep(view.steps, serving), serving: serving.state })
-      if (serving.state === "on") break
+      if (first) {
+        close("check", "done", stateWord[serving.state] ?? null)
+        first = false
+      }
+      if (serving.state === "on") {
+        if (isOpen("ready")) close("ready")
+        break
+      }
       if (serving.state === "failed" && asked) {
+        close("ready", "failed", serving.error_code ?? null)
         throw new Error(`모델을 켜지 못했어요.${serving.error_code ? ` (${serving.error_code})` : ""}`)
       }
-      if (!asked && serving.state !== "waking") await ask(() => port.wake())
-      else await port.pause(POLL_SECONDS)
+      if (!asked && serving.state !== "waking") {
+        const wakeAt = port.now()
+        open("wake", wakeAt)
+        await ask(() => port.wake())
+        close("wake")
+        open("ready", wakeAt)
+      } else {
+        if (!isOpen("ready")) open("ready")
+        await port.pause(POLL_SECONDS)
+      }
       asked = true
     }
 
     set({ phase: "sending" })
+    open("send")
     const sent = await ask(() => port.send(input))
+    close("send")
+    open("answer")
     let ref: { result_id: number } | { job_id: number }
     if ("result_id" in sent) ref = { result_id: sent.result_id }
     else if (typeof sent.done_result_id === "number") ref = { result_id: sent.done_result_id }
@@ -123,10 +160,12 @@ export async function runTable(
         provenance: sent.provenance ?? null,
       }
     }
-    set({ phase: "done", result })
+    const end = port.now()
+    set({ phase: "done", result, log: closeStep(view.log, "answer", end, "done", engineMsText(result.execution_ms)), finishedAt: end })
   } catch (e) {
     if (e instanceof Stop || stopped()) return
-    view = { ...view, phase: "failed", error: e instanceof Error ? e.message : "실행하지 못했어요." }
+    const end = port.now()
+    view = { ...view, phase: "failed", error: e instanceof Error ? e.message : "추론하지 못했어요.", log: failOpen(view.log, end, null), finishedAt: end }
     emit(view)
   }
 }

@@ -169,6 +169,32 @@ test("실행 차례: 꺼져 있으면 깨우고 → 켜질 때까지 묻고 → 
   }
 })
 
+test("단계 기록: 실제 포트의 시계로 단계마다 걸린 시간을 잰다 — 켜짐은 깨우기 요청부터, 쉰 시간 포함. 시계는 포트에만 있고 엔진은 지난 기록을 주지 않는다", async () => {
+  const net = relayNet(script(["off", "waking", "on"], { "POST model-versions/5/predict": { status: 200, body: { result_id: 15, predictions: [1.25] } }, "GET inference-results/15": { status: 200, body: resultBody(15, { execution_ms: 41 }) } }))
+  try {
+    let t = 9_000
+    const { port } = mkPort({ now: () => t, pause: async (s) => void (t += s * 1000) })
+    const { seen, last } = await drive(port)
+    // 시계는 쉴 때만 흐른다: 깨운 뒤 한 번 쉼(2초) → 켜짐 2.0초, 나머지 단계는 0ms
+    assert.deepEqual(last.log.map((s) => `${s.id}:${s.status}:${s.took}`), ["check:done:0", "wake:done:0", "ready:done:2000", "send:done:0", "answer:done:0"])
+    assert.equal(last.log.at(-1).note, "엔진 처리 41ms")
+    assert.equal(last.finishedAt - last.startedAt, 2000)
+    assert.ok(seen.some((v) => v.log.at(-1)?.id === "ready" && v.log.at(-1).status === "running"), "켜지는 동안 진행 중으로 보인다")
+    const off = port.watch(() => {})
+    assert.equal(typeof off, "function", "1초마다 부르기는 포트가 주고, 멈추는 길도 같이 준다")
+    off()
+  } finally {
+    net.restore()
+  }
+  const live = mkPort().port
+  const before = Date.now()
+  assert.ok(live.now() >= before, "시계를 안 끼우면 실제 시각")
+  let ticks = 0
+  const stop = live.watch(() => void (ticks += 1))
+  stop()
+  assert.equal(ticks, 0, "멈추면 더 부르지 않는다")
+})
+
 test("보내는 몸통: {aas_composition_id, rows}, 숫자는 숫자로, 요청 열쇠 하나 — 이미 켜져 있으면 깨우지 않는다", async () => {
   const net = relayNet(script(["on"], { "POST model-versions/5/predict": { status: 200, body: { result_id: 12, predictions: [1.25] } }, "GET inference-results/12": { status: 200, body: resultBody(12) } }))
   try {

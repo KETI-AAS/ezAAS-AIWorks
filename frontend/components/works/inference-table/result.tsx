@@ -1,7 +1,6 @@
 "use client"
 
-import { ArrowRight, Copy, Download } from "lucide-react"
-import Link from "next/link"
+import { Copy, Download } from "lucide-react"
 import { useState } from "react"
 
 import type { InferenceResultBody, ScreenFeature } from "@/lib/data-source/contract"
@@ -9,10 +8,11 @@ import { copyText, type CopyOutcome } from "@/lib/works/copy-text"
 import type { RunInput } from "@/lib/works/table-infer/fields"
 import {
   HEAD_ROWS,
-  PAGE_SIZE,
   durationText,
   errorStats,
   histogram,
+  pageButtons,
+  pageRange,
   resultCsv,
   significant,
   summarize,
@@ -83,9 +83,8 @@ export function TableResult({
   }
 
   const shown = Math.min(predictions.length, HEAD_ROWS)
-  const pages = Math.max(1, Math.ceil(shown / PAGE_SIZE))
-  const at = Math.min(page, pages - 1)
-  const rows = predictions.slice(at * PAGE_SIZE, Math.min((at + 1) * PAGE_SIZE, shown))
+  const { pages, page: at, from, to } = pageRange(page, shown)
+  const rows = predictions.slice(from === 0 ? 0 : from - 1, to)
   const summary = summarize(predictions)
   const errors = errorStats(predictions, input.answers)
   const bins = predictions.length > 1 ? histogram(predictions) : []
@@ -137,29 +136,35 @@ export function TableResult({
         </figure>
       ) : null}
 
+      <h3 className="text-[15px] font-semibold">줄마다 넣은 값과 예측</h3>
+      {input.rows.length !== predictions.length ? (
+        <p className="text-sm text-muted-foreground">
+          보낸 줄 {input.rows.length}개, 받은 예측 {predictions.length}개예요. 줄 번호 순서대로 맞춰 보여요.
+        </p>
+      ) : null}
       <div className="overflow-x-auto rounded-xl ring-1 ring-border">
-        <table className="w-full text-left text-xs tabular-nums">
+        <table aria-label="줄별 입력과 예측" className="w-full text-left text-xs tabular-nums">
           <thead className="bg-muted/60 text-muted-foreground">
             <tr>
-              <th scope="col" className="px-3 py-2 font-medium">줄</th>
+              <th scope="col" className="sticky left-0 bg-muted px-3 py-2 font-medium">줄</th>
               {names.map((n) => (
                 <th key={n} scope="col" className="px-3 py-2 font-mono font-medium">{n}</th>
               ))}
-              <th scope="col" className="px-3 py-2 font-semibold text-foreground">예측</th>
+              <th scope="col" className="sticky right-0 bg-muted px-3 py-2 font-semibold text-foreground">예측</th>
               {input.answers ? <th scope="col" className="px-3 py-2 font-medium">정답</th> : null}
               {outside.size ? <th scope="col" className="px-3 py-2 font-medium">범위</th> : null}
             </tr>
           </thead>
           <tbody>
             {rows.map((p, j) => {
-              const i = at * PAGE_SIZE + j
+              const i = from - 1 + j
               return (
                 <tr key={i} className="border-t border-border">
-                  <td className="px-3 py-1.5 text-muted-foreground">{i + 1}</td>
+                  <td className="sticky left-0 bg-card px-3 py-1.5 text-muted-foreground">{i + 1}</td>
                   {names.map((n) => (
                     <td key={n} className="px-3 py-1.5">{cell(input.rows[i]?.[n])}</td>
                   ))}
-                  <td className="px-3 py-1.5 font-semibold">{cell(p)}</td>
+                  <td className="sticky right-0 bg-card px-3 py-1.5 font-semibold">{cell(p)}</td>
                   {input.answers ? <td className="px-3 py-1.5">{cell(input.answers[i])}</td> : null}
                   {outside.size ? <td className="px-3 py-1.5 text-warning-foreground">{outside.has(i) ? "범위 밖" : ""}</td> : null}
                 </tr>
@@ -169,19 +174,38 @@ export function TableResult({
         </table>
       </div>
 
-      {pages > 1 ? (
-        <nav aria-label="결과 쪽" className="flex items-center justify-center gap-3 text-sm">
-          <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)} className={button}>
-            이전
-          </button>
-          <span className="tabular-nums">
-            {at + 1} / {pages}
-          </span>
-          <button type="button" disabled={at === pages - 1} onClick={() => setPage(at + 1)} className={button}>
-            다음
-          </button>
-        </nav>
-      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <p className="tabular-nums text-muted-foreground">
+          {from}–{to} / 전체 {predictions.length}
+        </p>
+        {pages > 1 ? (
+          <nav aria-label="결과 쪽" className="flex flex-wrap items-center gap-1.5">
+            <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)} className={button}>
+              이전
+            </button>
+            {pageButtons(at, pages).map((n, k) =>
+              n === null ? (
+                <span key={`gap${k}`} aria-hidden className="px-1 text-muted-foreground">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={n}
+                  type="button"
+                  aria-current={n === at ? "page" : undefined}
+                  onClick={() => setPage(n)}
+                  className={`${button} min-w-9 justify-center tabular-nums ${n === at ? "border-primary bg-primary/10 text-primary" : ""}`}
+                >
+                  {n + 1}
+                </button>
+              ),
+            )}
+            <button type="button" disabled={at === pages - 1} onClick={() => setPage(at + 1)} className={button}>
+              다음
+            </button>
+          </nav>
+        ) : null}
+      </div>
       {predictions.length > HEAD_ROWS ? <p className="text-sm text-muted-foreground">앞 {HEAD_ROWS}줄만 보여요. 전부는 「결과 CSV 받기」 에 있어요.</p> : null}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -201,33 +225,18 @@ export function TableResult({
   )
 }
 
-/** 결과를 받은 뒤의 「다음에 할 일」. 끄기는 켜져 있다고 들은 동안만 있다. */
-export function TableNextSteps({
-  modelId,
-  detailHref,
-  servingOn,
-  onCsv,
-  onSleep,
-}: {
-  modelId: string
-  detailHref: string | null
-  servingOn: boolean
-  onCsv: () => void
-  onSleep: () => void
-}) {
+/** 결과를 받은 뒤의 「다음에 할 일」. 추론 안에서 이어 할 일만 둔다(끄기는 켜져 있다고 들은 동안만). 학습 · 모델 상세로 가는 길은 이 화면에 두지 않는다. */
+export function TableNextSteps({ servingOn, onCsv, onSleep }: { servingOn: boolean; onCsv: () => void; onSleep: () => void }) {
   return (
     <section aria-label="다음에 할 일" className="flex flex-col gap-4 rounded-2xl bg-primary/5 p-6 ring-1 ring-primary/20">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">다음에 할 일</h2>
         <p className="text-[15px] text-muted-foreground">
-          결과를 봤으면 내 데이터로 추가 학습하거나, CSV로 여러 줄을 한 번에 넣어 볼 수 있어요.
+          CSV로 여러 줄을 한 번에 넣어 추론해 볼 수 있어요.
           {servingOn ? " 더 쓰지 않으면 모델을 꺼 주세요." : ""}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={detailHref ? `/training?model=${modelId}` : "/training"} className="inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-5 text-[15px] font-semibold text-accent-foreground hover:bg-accent/85">
-          내 데이터로 추가 학습 <ArrowRight aria-hidden className="size-4" />
-        </Link>
         <button type="button" onClick={onCsv} className={button}>
           CSV로 여러 줄 추론
         </button>
@@ -235,11 +244,6 @@ export function TableNextSteps({
           <button type="button" onClick={onSleep} className={button}>
             모델 끄기
           </button>
-        ) : null}
-        {detailHref ? (
-          <Link href={detailHref} className="text-[15px] font-medium text-primary hover:underline">
-            AI 소개로 돌아가기
-          </Link>
         ) : null}
       </div>
     </section>

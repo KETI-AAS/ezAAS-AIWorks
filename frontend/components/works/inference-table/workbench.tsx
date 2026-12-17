@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { TableInputCard, switchTab } from "@/components/works/inference-table/input-tabs"
 import { TableNextSteps, TableResult } from "@/components/works/inference-table/result"
 import { TableRunProgress } from "@/components/works/inference-table/run-progress"
-import { DemoNote, NextAction } from "@/components/works/primitives"
+import { DemoNote } from "@/components/works/primitives"
 import type { InferenceTable, Model, ScreenFeature } from "@/lib/data-source/contract"
 import type { SourceKind } from "@/lib/data-source/fields"
 import { initialRows, prepareInput, rowsToJsonText, type InputState, type RunInput } from "@/lib/works/table-infer/fields"
@@ -16,7 +16,7 @@ import { idleView, isRunning, runTable, sleepModel, type InferencePort, type Run
 
 const NO_FEATURES: ScreenFeature[] = []
 
-export function TableWorkbench({ model, table, detailHref, mode }: { model: Model; table: InferenceTable; detailHref: string | null; mode: SourceKind }) {
+export function TableWorkbench({ model, table, mode }: { model: Model; table: InferenceTable; mode: SourceKind }) {
   const { spec, extra } = table
   const features: ScreenFeature[] = spec.features ?? NO_FEATURES
   const baseline = extra.baseline?.rows ?? null
@@ -32,7 +32,7 @@ export function TableWorkbench({ model, table, detailHref, mode }: { model: Mode
   const [ran, setRan] = useState<RunInput | null>(null)
   const run = useRef(0)
 
-  // 다른 AI 로 옮기거나 화면을 떠나면 돌던 실행의 답을 버린다.
+  // 다른 모델 화면으로 가거나 화면을 떠나면 돌던 추론의 답을 버린다.
   useEffect(
     () => () => {
       run.current += 1
@@ -44,6 +44,14 @@ export function TableWorkbench({ model, table, detailHref, mode }: { model: Mode
   const port: InferencePort | null = useMemo(() => inferencePort(mode, table), [mode, table])
   const prepared = useMemo(() => prepareInput(features, spec.limits, input), [features, spec.limits, input])
   const running = isRunning(view)
+
+  // 돌고 있는 동안 경과 시간을 다시 그린다. 시계도 1초마다 부르기도 포트가 준다(이 파일에는 타이머가 없다).
+  const [now, setNow] = useState<number | null>(null)
+  useEffect(() => {
+    if (!port || !running) return
+    setNow(port.now())
+    return port.watch(() => setNow(port.now()))
+  }, [port, running])
 
   const change = (next: InputState) => {
     setInput(next)
@@ -92,10 +100,12 @@ export function TableWorkbench({ model, table, detailHref, mode }: { model: Mode
           >
             {running ? (
               <>
-                <Loader2 aria-hidden className="size-4 animate-spin" /> 실행 중
+                <Loader2 aria-hidden className="size-4 animate-spin" /> 추론 중…
               </>
+            ) : view.phase === "done" || view.phase === "failed" ? (
+              "다시 추론하기"
             ) : (
-              "AI 실행하기"
+              "추론하기"
             )}
           </button>
           {reason ? <p className="text-sm text-muted-foreground">{reason}</p> : null}
@@ -104,7 +114,7 @@ export function TableWorkbench({ model, table, detailHref, mode }: { model: Mode
               {view.error}
             </p>
           ) : null}
-          <TableRunProgress view={view} stages={extra.stages} expectedSeconds={extra.expectedReadySeconds} />
+          <TableRunProgress view={view} now={running ? now : null} expectedSeconds={extra.expectedReadySeconds} />
           {extra.note ? <DemoNote>{extra.note}</DemoNote> : null}
         </div>
       </div>
@@ -118,22 +128,9 @@ export function TableWorkbench({ model, table, detailHref, mode }: { model: Mode
             check={answerCheckOf(extra.answerCheck, extra.baseline, ran.rows, result.predictions ?? [])}
             fileName={`${model.id}-result.csv`}
           />
-          <TableNextSteps
-            modelId={model.id}
-            detailHref={detailHref}
-            servingOn={view.serving === "on"}
-            onCsv={() => change(switchTab(features, input, "csv"))}
-            onSleep={() => void sleep()}
-          />
+          <TableNextSteps servingOn={view.serving === "on"} onCsv={() => change(switchTab(features, input, "csv"))} onSleep={() => void sleep()} />
         </>
-      ) : (
-        <NextAction
-          title="우리 라인 데이터로 더 정확하게 만들어 볼까요?"
-          description={`${model.name}를 기반으로 내 데이터를 올려 추가 학습할 수 있어요.`}
-          primary={{ href: detailHref ? `/training?model=${model.id}` : "/training", label: "내 데이터로 추가 학습" }}
-          secondary={detailHref ? { href: detailHref, label: "AI 소개로 돌아가기" } : undefined}
-        />
-      )}
+      ) : null}
     </>
   )
 }

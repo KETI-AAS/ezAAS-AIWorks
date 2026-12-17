@@ -312,7 +312,7 @@ export function TableInputCard({
         </div>
       ) : null}
 
-      {outside > 0 ? <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning-foreground">범위 밖 {outside}줄 — 그대로 실행할 수 있어요</p> : null}
+      {outside > 0 ? <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning-foreground">범위 밖 {outside}줄 — 그대로 추론할 수 있어요</p> : null}
       {prepared.ok && prepared.input.route === "job" ? <p className="text-sm text-muted-foreground">{formatBytes(prepared.input.bytes)} → 큰 추론으로 넘어가요</p> : null}
     </section>
   )

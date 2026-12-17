@@ -146,8 +146,8 @@ const tables: { id: string; name: string; output: string; table: InferenceTable 
       extra: {
         baseline: { rows: [baselineRow], answers: [wearOf(baselineRow)] },
         answerCheck: true,
-        expectedReadySeconds: 40,
-        stages: ["자리 잡기", "모델 파일 받기", "모델 불러오기", "첫 답 확인"],
+        expectedReadySeconds: null,
+        stages: null,
         sampleCsv: { name: "sample-120.csv", text: fullCsv },
         note,
       },

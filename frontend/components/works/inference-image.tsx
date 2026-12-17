@@ -13,7 +13,7 @@ import type { ImageInputSpec } from "@/lib/works/io-schema"
 
 type Picked = { kind: "sample" | "file"; name: string; src: string }
 
-const STAGES = ["이미지 형식 확인", "AI 입력 크기로 맞추기", "AI 실행", "결과 정리"]
+const STAGES = ["이미지 형식 확인", "AI 입력 크기로 맞추기", "AI 추론", "결과 정리"]
 
 const MAX_BYTES = 20 * 1024 * 1024
 
@@ -196,7 +196,7 @@ export function ImageInference({ model, dataset, spec, result }: { model: Model;
             </p>
           </RunPanel>
         )}
-        <DemoNote>{done ? "예시 결과예요. 실제 모델을 실행한 값이 아닙니다." : "데모 환경이에요. 실제 모델을 실행하지 않고 예시 결과를 보여 줍니다."}</DemoNote>
+        <DemoNote>{done ? "예시 결과예요. 실제 모델로 추론한 값이 아닙니다." : "데모 환경이에요. 실제 모델로 추론하지 않고 예시 결과를 보여 줍니다."}</DemoNote>
       </aside>
     </div>
   )
@@ -218,7 +218,7 @@ function ImageResult({ result }: { result: ImageDemoResult }) {
 
   return (
     <div className="flex flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-border">
-      <StatusTag tone="success">실행 완료</StatusTag>
+      <StatusTag tone="success">추론 완료</StatusTag>
       <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-bold leading-snug text-balance outline-none">
         {heading}
       </h2>
