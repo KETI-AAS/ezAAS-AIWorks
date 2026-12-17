@@ -314,6 +314,7 @@ export function ModelDetail({
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 md:px-8 md:py-10">
       <DetailHeader
+        layout="ver2"
         image={getTaskThumbnail(model.task)}
         imageAlt={`${model.name} 미리보기`}
         title={model.name}

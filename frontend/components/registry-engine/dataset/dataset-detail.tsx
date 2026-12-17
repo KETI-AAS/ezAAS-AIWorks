@@ -129,12 +129,13 @@ export function DatasetDetail({
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 md:px-8 md:py-10">
       <DetailHeader
+        layout="ver2"
         image={getTaskThumbnail(dataset.task)}
         imageAlt={`${dataset.name} 미리보기`}
         title={dataset.name}
         version={dataset.version}
         versions={dataset.versions}
-        breadcrumb={{ label: "AI 데이터셋", href: "/datasets" }}
+        breadcrumb={{ label: "AI 학습 데이터셋", href: "/datasets" }}
         tags={dataset.tags}
         badges={
           <>

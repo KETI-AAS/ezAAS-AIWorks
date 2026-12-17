@@ -1,11 +1,10 @@
 "use client"
 
-import { ArrowRight, Check, Database, Search, Sparkles, Target, TrendingUp } from "lucide-react"
+import { ArrowRight, Check, Database, Search } from "lucide-react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
 
-import { TaskBadge } from "@/components/registry-engine/registry/task-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -20,12 +19,6 @@ import {
 import { getDataset, getTaskThumbnail, models as registryModels, type Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/states"
-
-/** First sentence of a description, for compact card summaries. */
-function firstSentence(text: string): string {
-  const match = text.match(/^.*?[.!?。](\s|$)/)
-  return (match ? match[0] : text).trim()
-}
 
 const ALL = "전체"
 
@@ -53,14 +46,14 @@ export function ModelSelectionStep({
   const models = useMemo(() => onlyModels ?? [...extraModels, ...registryModels], [onlyModels, extraModels])
   const [query, setQuery] = useState("")
   const [task, setTask] = useState<string>(ALL)
-  const [framework, setFramework] = useState<string>(ALL)
+  const [dataType, setDataType] = useState<string>(ALL)
 
   const tasks = useMemo(
     () => [ALL, ...Array.from(new Set(models.map((m) => m.task)))],
     [models],
   )
-  const frameworks = useMemo(
-    () => [ALL, ...Array.from(new Set(models.map((m) => m.framework)))],
+  const dataTypes = useMemo(
+    () => [ALL, ...Array.from(new Set(models.map((m) => m.dataType)))],
     [models],
   )
 
@@ -73,25 +66,15 @@ export function ModelSelectionStep({
           .toLowerCase()
           .includes(q)
       const matchesTask = task === ALL || m.task === task
-      const matchesFramework = framework === ALL || m.framework === framework
-      return matchesQuery && matchesTask && matchesFramework
+      const matchesDataType = dataType === ALL || m.dataType === dataType
+      return matchesQuery && matchesTask && matchesDataType
     })
-  }, [models, query, task, framework])
+  }, [models, query, task, dataType])
 
   return (
     <Card>
       <CardContent className="flex flex-col gap-6 py-2">
-        <div className="flex items-start gap-3">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-            1
-          </span>
-          <div>
-            <h2 className="text-lg font-semibold">모델 선택</h2>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              추가 학습에 사용할 등록된 모델을 선택하세요.
-            </p>
-          </div>
-        </div>
+        <h2 className="text-2xl font-bold">학습할 AI 모델을 선택해 주세요.</h2>
 
         {/* Filters */}
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -100,31 +83,31 @@ export function ModelSelectionStep({
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="모델 이름, 작업 유형, 키워드로 찾기"
+              placeholder="모델명 또는 키워드 검색"
               aria-label="모델 찾기"
               className="pl-9"
             />
           </div>
           <Select value={task} onValueChange={(v) => setTask(v ?? ALL)}>
-            <SelectTrigger className="h-9 w-full sm:w-40" aria-label="작업 유형">
-              <SelectValue placeholder="작업 유형 전체" />
+            <SelectTrigger className="h-9 w-full sm:w-40" aria-label="적용 Task">
+              <SelectValue placeholder="적용 Task 전체" />
             </SelectTrigger>
             <SelectContent>
               {tasks.map((t) => (
                 <SelectItem key={t} value={t}>
-                  {t === ALL ? "작업 유형 전체" : t}
+                  {t === ALL ? "적용 Task 전체" : t}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Select value={framework} onValueChange={(v) => setFramework(v ?? ALL)}>
-            <SelectTrigger className="h-9 w-full sm:w-40" aria-label="프레임워크">
-              <SelectValue placeholder="프레임워크 전체" />
+          <Select value={dataType} onValueChange={(v) => setDataType(v ?? ALL)}>
+            <SelectTrigger className="h-9 w-full sm:w-40" aria-label="데이터 유형">
+              <SelectValue placeholder="데이터 유형 전체" />
             </SelectTrigger>
             <SelectContent>
-              {frameworks.map((f) => (
+              {dataTypes.map((f) => (
                 <SelectItem key={f} value={f}>
-                  {f === ALL ? "프레임워크 전체" : f}
+                  {f === ALL ? "데이터 유형 전체" : f}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -153,7 +136,7 @@ export function ModelSelectionStep({
 
         <div className="flex justify-end border-t border-border pt-5">
           <Button onClick={onNext} disabled={!selectedModelId}>
-            선택한 모델로 진행하기
+            다음: 데이터 업로드
             <ArrowRight />
           </Button>
         </div>
@@ -176,13 +159,6 @@ function SelectableModelCard({
   const router = useRouter()
   const sample = getDataset(model.datasetId)
   const dataset = sample ?? (datasetName && model.datasetId ? { id: model.datasetId, name: datasetName } : undefined)
-  const summary = firstSentence(model.description)
-
-  const infoRows = [
-    { icon: Target, label: "적용 분야", value: model.application },
-    { icon: Sparkles, label: "주요 기능", value: model.mainFunction },
-    { icon: TrendingUp, label: "기대 효과", value: model.expectedEffect },
-  ]
 
   return (
     <div
@@ -197,36 +173,26 @@ function SelectableModelCard({
       }}
       aria-pressed={selected}
       className={cn(
-        "group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary/40",
+        "group relative flex h-full cursor-pointer items-start gap-3 rounded-2xl border bg-card p-3 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-primary/40",
         selected
           ? "border-primary ring-2 ring-primary/30"
           : "border-border hover:-translate-y-0.5 hover:shadow-md hover:shadow-foreground/5",
       )}
     >
-      <div className="relative aspect-[16/10] overflow-hidden bg-muted">
+      <div className="relative aspect-[3/2] w-20 shrink-0 overflow-hidden rounded-lg bg-muted md:w-24">
         <Image
           src={getTaskThumbnail(model.task) || "/placeholder.svg"}
           alt={`${model.name} 대표 이미지`}
           fill
-          sizes="(max-width: 768px) 100vw, 33vw"
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          sizes="96px"
+          className="object-cover"
         />
-        <div className="absolute left-3 top-3">
-          <TaskBadge
-            task={model.task}
-            className="bg-background/90 text-foreground backdrop-blur-sm"
-          />
-        </div>
-        {selected && (
-          <span className="absolute right-3 top-3 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-            <Check className="size-4" />
-          </span>
-        )}
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-5">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="text-sm font-medium text-primary">{model.task}</p>
         <div className="flex items-start justify-between gap-2">
           <h3
-            className="min-w-0 truncate font-heading text-base font-semibold leading-snug"
+            className="min-w-0 font-heading text-base font-semibold leading-snug"
             title={model.name}
           >
             {model.name}
@@ -235,23 +201,7 @@ function SelectableModelCard({
             {model.version}
           </Badge>
         </div>
-        <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-          {summary}
-        </p>
-
-        <div className="flex flex-col gap-2 border-t border-border pt-3">
-          {infoRows.map((row) => (
-            <div key={row.label} className="flex items-start gap-2 text-xs">
-              <row.icon className="mt-0.5 size-3.5 shrink-0 text-primary" />
-              <span className="shrink-0 text-muted-foreground">{row.label}</span>
-              <span className="min-w-0 flex-1 text-right font-medium text-foreground">
-                {row.value}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-auto rounded-lg bg-muted/40 px-3 py-2.5">
+        <div>
           <p className="text-[11px] text-muted-foreground">기존 학습 데이터셋</p>
           {dataset ? (
             <button
@@ -273,6 +223,7 @@ function SelectableModelCard({
           )}
         </div>
       </div>
+      {selected && <Check aria-hidden className="size-5 shrink-0 text-primary" />}
     </div>
   )
 }

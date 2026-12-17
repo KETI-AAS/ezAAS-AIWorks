@@ -80,9 +80,9 @@ type AasUpload =
     }
 
 const steps = [
-  { id: 1, label: "AAS 업로드", icon: Boxes },
-  { id: 2, label: "추출 · 입력", icon: Sparkles },
-  { id: 3, label: "등록 확인", icon: Check },
+  { id: 1, label: "Instance 선택" },
+  { id: 2, label: "자산 정보 입력" },
+  { id: 3, label: "검토 및 등록" },
 ]
 
 type DatasetForm = {
@@ -682,14 +682,10 @@ function LiveImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvir
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-        <Server className="size-3.5 text-primary" />
-        ezAAS 허브에서 내 AAS를 골라 가져옵니다.
-      </div>
       <Input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="AAS 이름 또는 번호로 찾기"
+        placeholder="이름 또는 Instance ID"
         aria-label="허브 AAS 찾기"
         className="h-10"
       />
@@ -712,9 +708,9 @@ function LiveImportPanel({ onImport }: { onImport: (item: HubItem, env: AasEnvir
             <Boxes className="size-5" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-medium">{item.name}</span>
+            <span className="truncate text-[15px] font-semibold">{item.name}</span>
             <span className="truncate text-xs text-muted-foreground">
-              {item.platform} · {item.contains.join(", ")} · {item.updated_at ? item.updated_at.slice(0, 10) : "—"}
+              {item.updated_at ? item.updated_at.slice(0, 10) : "—"}
             </span>
             {item.product_uri_missing && (
               <span className="text-xs text-destructive">모델 정보에 제품 주소(URIOfTheProduct)가 없어 등록할 수 없습니다.</span>
@@ -1210,15 +1206,15 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
   return (
     <div className="flex flex-col gap-10">
       {/* Step indicator */}
-      <div className="sticky top-[4.5rem] z-10 rounded-xl border border-[color:var(--signal-line)] bg-[color:var(--signal-panel)]/95 px-4 py-2 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.25)] backdrop-blur-md">
+      <div className="rounded-2xl border border-border bg-card px-4 py-3">
         <Stepper
           ariaLabel="등록 단계"
+          variant="pills"
           onStepClick={goTo}
           steps={steps.map((s) => {
             const locked = (s.id === 2 && !isParsed) || (s.id === 3 && (!datasetFormComplete || !modelFormComplete))
             return {
               label: s.label,
-              icon: s.icon,
               state: activeStep === s.id ? "current" : activeStep > s.id ? "done" : "todo",
               disabled: locked,
               disabledReason: s.id === 2 ? "먼저 1단계에서 AAS 를 가져와 주세요." : "2단계의 필수 칸(*)을 모두 채워 주세요.",
@@ -1228,7 +1224,25 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
       </div>
 
       {/* Step 1 – AAS import (file upload is temporarily hidden) */}
-      {activeStep === 1 && (
+      {activeStep === 1 && LIVE && mode === "import" && !isParsed && !fileUploadEnabled ? (
+        <div className="grid gap-6 lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
+          <aside className="flex min-w-0 flex-col gap-4">
+            <h2 className="text-lg font-semibold">내 Instance 목록</h2>
+            <LiveImportPanel onImport={handleHubImport} />
+            {upload.status === "error" && (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertTitle>AAS JSON을 읽을 수 없습니다</AlertTitle>
+                <AlertDescription>{upload.message}</AlertDescription>
+              </Alert>
+            )}
+          </aside>
+          <Card className="flex min-h-64 items-center justify-center p-8 text-center">
+            <Boxes aria-hidden className="size-9 text-primary" />
+            <h2 className="text-xl font-semibold">가져올 Instance를 선택해 주세요</h2>
+          </Card>
+        </div>
+      ) : activeStep === 1 && (
         <Card className="p-6 md:p-8">
           <div className="flex flex-col gap-8">
             <div className="flex items-center gap-3">
@@ -1358,7 +1372,7 @@ export function RegisterWorkflow({ live = false }: { live?: boolean } = {}) {
             <div className="flex items-center justify-end gap-2">
               <DisabledReason reason={isParsed ? null : "먼저 허브에서 모델을 가져오거나 AAS 파일을 올려 주세요."}>
                 <Button onClick={() => goTo(2)} disabled={!isParsed}>
-                  다음
+                  다음: 자산 정보 입력
                   <ArrowRight data-icon="inline-end" />
                 </Button>
               </DisabledReason>
