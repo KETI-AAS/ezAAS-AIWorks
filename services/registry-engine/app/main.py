@@ -468,7 +468,7 @@ _DATASET_CARD_MAX_BYTES = 16384
 
 @app.post("/model-registrations/{version_id}/dataset-card")
 async def post_dataset_card(version_id: str, request: Request):
-    """등록 뒤 데이터셋에 적은 개요 · 키워드 · 공개 범위를 남긴다. 본문 {summary?, keywords?, visibility?}. 등록한 사람만."""
+    """등록 뒤 데이터셋에 적은 개요 · 키워드 · 공개 범위 · 데이터 카테고리를 남긴다. 본문 {summary?, keywords?, visibility?, data_category?}. 등록한 사람만."""
     actor = _actor(request)
     if not version_id.isdigit() or int(version_id) <= 0:
         raise _bad_request("모델 판 번호는 양의 정수여야 한다")

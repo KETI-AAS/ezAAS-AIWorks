@@ -11,7 +11,8 @@ from app.register import Deps
 from app.settings import Settings
 from tests.test_register import HEADERS, Spy
 
-BODY = {"summary": "  베어링 진동\r\n둘째 줄 ", "keywords": [" 제조 ", "", "불량", "제조"], "visibility": "public"}
+BODY = {"summary": "  베어링 진동\r\n둘째 줄 ", "keywords": [" 제조 ", "", "불량", "제조"], "visibility": "public",
+        "data_category": "표"}
 
 
 class World:
@@ -50,7 +51,7 @@ def test_맞는_본문은_다듬어_쓰고_응답은_번호_셋과_written(clien
     (vid, entry, actor), = w.written
     at = entry.pop("at")
     assert (vid, actor) == (5, 7) and entry == {"summary": "베어링 진동\n둘째 줄", "keywords": ["제조", "불량"],
-                                                "visibility": "public", "actor": 7}
+                                                "visibility": "public", "data_category": "표", "actor": 7}
     assert datetime.fromisoformat(at).utcoffset() == timezone.utc.utcoffset(None) and "." not in at  # 초까지 · UTC
 
 
@@ -65,6 +66,9 @@ def test_맞는_본문은_다듬어_쓰고_응답은_번호_셋과_written(clien
     {"keywords": "제조"},
     {"visibility": "internal"},
     {"visibility": ""},
+    {"data_category": "그림"},
+    {"data_category": ""},
+    {"data_category": 3},
     {"summary": "  ", "keywords": [" ", ""]},  # 다듬으면 모두 비었다
     {},
     [],

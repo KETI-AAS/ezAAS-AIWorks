@@ -97,9 +97,9 @@ export const registerModel = (i: RegisterInput) =>
     ...(i.visibility ? { "X-Visibility": i.visibility } : {}),
   })
 
-// 등록 뒤 데이터셋 개요 · 키워드 · 공개 범위 저장(dataset_card.py). 서비스가 비어 있는 ai_dataset.description · tags · license 를 채우고,
-// 셋을 판 details._registry.dataset_card 에도 남긴다. 등록한 사람만 부를 수 있다.
-export type DatasetCardInput = { summary: string; keywords: string[]; visibility: "public" | "private" }
+// 등록 뒤 데이터셋 개요 · 키워드 · 공개 범위 · 데이터 카테고리 저장(dataset_card.py). 서비스가 비어 있는
+// ai_dataset.description · tags · license · data_category 를 채우고, 넷을 판 details._registry.dataset_card 에도 남긴다. 등록한 사람만 부를 수 있다.
+export type DatasetCardInput = { summary: string; keywords: string[]; visibility: "public" | "private"; data_category: string }
 export const saveDatasetCard = (versionId: number, body: DatasetCardInput) =>
   post<{ ai_model_version_id: number; ai_dataset_id: number; status: string }>(
     `/api/model-registrations/${versionId}/dataset-card`,

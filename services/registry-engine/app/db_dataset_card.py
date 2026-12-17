@@ -1,4 +1,4 @@
-# 데이터셋 개요 · 키워드 · 공개 범위 쓰기(0201) — model_version.details._registry.dataset_card(등록마다) + ai_dataset.description · tags · license(비었을 때만).
+# 데이터셋 개요 · 키워드 · 공개 범위 쓰기(0201) — model_version.details._registry.dataset_card(등록마다) + ai_dataset.description · tags · license · data_category(비었을 때만).
 # psycopg 는 db.py · db_read.py · db_contract.py · db_hub.py · db_catalog.py · db_overrides.py · db_dataset_file.py · db_training_dataset.py 와 이 파일에만. 메시지 · 로그에 접속 문자열도 값도 싣지 않는다.
 # ai_dataset.task_type 과 dataset_version 은 건드리지 않는다(판 다시 쓰기 판정 metadata_matches 가 그대로).
 import logging
@@ -28,10 +28,11 @@ SET details = jsonb_set(CASE WHEN jsonb_typeof(details) = 'object' THEN details 
 WHERE ai_model_version_id = %s
 """
 # 데이터셋 행은 비어 있을 때만 채운다(처음 적은 사람 것을 덮지 않는다). NULL 을 받으면 채우지 않는다.
-# 공개 범위(public · private)는 license 칸에 둔다.
+# 공개 범위(public · private)는 license 칸에, 데이터 카테고리는 data_category 칸에 둔다
+# (data_category 는 database/migrations/registry-engine/20261217-sohyun-asset-description-data-category.sql 이 만든다).
 _FILL_ROW = (
     "UPDATE ai_dataset SET description = COALESCE(description, %s), tags = COALESCE(tags, %s),"
-    " license = COALESCE(license, %s) WHERE ai_dataset_id = %s"
+    " license = COALESCE(license, %s), data_category = COALESCE(data_category, %s) WHERE ai_dataset_id = %s"
 )
 
 
@@ -59,13 +60,14 @@ def _dataset_id(conn: psycopg.Connection, version_id: int) -> int:
 
 
 def write_dataset_card(db_url: str, version_id: int, entry: dict, actor: int) -> int:
-    """등록의 dataset_card 를 쓰고 데이터셋 행의 빈 개요 · 키워드 · license(공개 범위)를 채운다. 데이터셋 번호를 돌려준다. 감사 한 행을 같은 트랜잭션에."""
+    """등록의 dataset_card 를 쓰고 데이터셋 행의 빈 개요 · 키워드 · license(공개 범위) · data_category 를 채운다. 데이터셋 번호를 돌려준다. 감사 한 행을 같은 트랜잭션에."""
     summary, keywords, visibility = entry.get("summary"), entry.get("keywords"), entry.get("visibility")
+    category = entry.get("data_category")
     try:
         with psycopg.connect(db_url, connect_timeout=5) as conn:
             dataset_id = _dataset_id(conn, version_id)
             conn.execute(_WRITE_CARD, (Jsonb(entry), version_id))
-            conn.execute(_FILL_ROW, (summary or None, keywords or None, visibility or None, dataset_id))
+            conn.execute(_FILL_ROW, (summary or None, keywords or None, visibility or None, category or None, dataset_id))
             write_audit(conn, actor_id=actor, action="dataset.card", target_table="model_version",
                         target_id=version_id, detail={"ai_dataset_id": dataset_id, "status": "written"})
             return dataset_id

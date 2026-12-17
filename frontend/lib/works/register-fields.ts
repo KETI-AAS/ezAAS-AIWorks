@@ -2,7 +2,7 @@
  * 자산 등록 칸 정의(ver2 등록 화면과 같은 칸). 사람이 고르는 칸(데이터 카테고리 · 적용 Task)은 AAS 값을 한 번 더 확인받는 칸이다.
  * 저장: 모델 제목 → ai_model.name · 적용 Task → ai_model.task_type · 개요 → ai_model.description · 키워드 → ai_model.tags · 공개 범위 → ai_model.license
  *       데이터셋 제목 → ai_dataset.name · 개요 → ai_dataset.description · 키워드 → ai_dataset.tags · 공개 범위 → ai_dataset.license (등록 뒤 dataset-card)
- * 데이터셋 적용 Task 칸은 두지 않는다(ai_dataset.task_type 은 AAS 문제 종류로 서비스가 채운다). 데이터 카테고리는 확인만 받고 저장하지 않는다.
+ * 데이터셋 적용 Task 칸은 두지 않는다(ai_dataset.task_type 은 AAS 문제 종류로 서비스가 채운다). 데이터 카테고리는 고른 낱말 그대로 ai_dataset.data_category 에 저장한다(서비스 dataset_card.py 가 같은 목록으로 검사한다).
  * 개요 · 키워드 상한은 등록 서비스(services/registry-engine/app/model_card.py)와 같다.
  */
 import { DE_MODEL_FILE_EXTENSIONS, isDeployEngineModelFile, isZipName } from "@/lib/api/model-bundle"
@@ -31,7 +31,7 @@ export const SUMMARY_MAX = 500
 export const KEYWORDS_MAX = 10
 export const KEYWORD_MAX_CHARS = 30
 
-/** 데이터 카테고리 고르기 목록. */
+/** 데이터 카테고리 고르기 목록. 서비스 dataset_card.py DATA_CATEGORIES 와 같아야 한다. */
 export const DATA_CATEGORIES = ["이미지 데이터", "표", "오디오 데이터", "영상 데이터", "텍스트 데이터", "기타 데이터"] as const
 
 /** 등록할 수 있는 모델 파일: 배포 엔진이 받는 ML 파일 하나 또는 모델 패키지(.zip). */

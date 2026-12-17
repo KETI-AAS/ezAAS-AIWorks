@@ -1,6 +1,7 @@
 """통합 시험 픽스처 — 새 DB 를 만들고 엔진 schema.sql(4f382b1 이후 — 미정 데이터셋 행을 넣는 판)을 올린다.
 
 필요한 환경 변수: AAS_TEST_DATABASE_URL(서버 접속, 127.0.0.1), REGISTRY_TEST_SCHEMA_SQL(schema.sql 경로).
+schema.sql 뒤에 아직 정본에 들어가지 않은 database/migrations/registry-engine/*.sql 을 이름 차례로 올린다(이미 정본에 들어가 칸이 있으면 그 파일은 건너뛴다).
 없으면 건너뛰지 않고 실패한다.
 """
 import os
@@ -24,6 +25,8 @@ WHERE NOT EXISTS (
 )
 """
 # db_role 표식과 ai_dataset(미정 행)은 비우지 않는다. 미정이 아닌 ai_dataset 행은 아래에서 지운다
+# 저장소 database/migrations/registry-engine — 정본 schema.sql 에 아직 없는 이 서비스의 DDL
+PENDING_DDL = Path(__file__).resolve().parents[4] / "database" / "migrations" / "registry-engine"
 TABLES = ("aas_instance", "aas_composition", "model_version", "ai_model", "storage_object", "dataset_version")
 
 
@@ -45,6 +48,11 @@ def db_url() -> Iterator[str]:
         test_url = make_conninfo(server, dbname=name)
         with psycopg.connect(test_url, autocommit=True, connect_timeout=5) as conn:
             conn.execute(schema_sql)
+            for ddl in sorted(PENDING_DDL.glob("*.sql")):
+                try:
+                    conn.execute(ddl.read_text(encoding="utf-8"))
+                except psycopg.errors.DuplicateColumn:
+                    conn.execute("ROLLBACK")  # 정본에 이미 들어간 파일(한 트랜잭션이라 통째로 되돌린다)
         # schema.sql 의 ALTER DATABASE 는 새 연결부터 search_path=aiworks 로 둔다 — 연결을 새로 연다
         with psycopg.connect(test_url, autocommit=True, connect_timeout=5) as conn:
             # clean 이 시험마다 이 행을 되살리므로 여기서 본다 — 옛 schema.sql 로도 시험이 통과하지 않게

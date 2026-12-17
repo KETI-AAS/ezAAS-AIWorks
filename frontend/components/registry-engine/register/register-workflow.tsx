@@ -2,7 +2,7 @@
 
 // AI 자산 등록. 화면 배치는 ver2(왼쪽 Instance 목록 · 오른쪽 작성 영역 · 작성 현황 · 검토)이고,
 // 값은 모두 실제로 읽고 보낸다: 허브 목록 · AAS(RegistryEngine 중계) → 화면 칸 → 파일 묶음 · 올리기 → registerModel → 데이터셋 글(dataset-card).
-// 사람이 고르는 칸(데이터 카테고리 · 적용 Task)은 비워 두고 AAS 값을 안내로만 보여 준다 — 한 번 더 확인받는 칸이다.
+// 사람이 고르는 칸(데이터 카테고리 · 적용 Task)은 비워 두고 AAS 값을 안내로만 보여 준다 — 한 번 더 확인받는 칸이다. 데이터 카테고리는 ai_dataset.data_category 에 저장한다.
 // 「자산 검증」 은 등록 뒤 결과 화면(/register/result/[versionId])이 엔진의 실제 검사로 보여 준다.
 import { AlertTriangle, ArrowLeft, Check, Loader2, Lock, Pencil, RotateCcw, Search } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -249,11 +249,12 @@ export function RegisterWorkflow() {
       return
     }
     const versionId = r.data.ai_model_version_id
-    // 데이터셋 개요 · 키워드 · 공개 범위는 등록 뒤 따로 저장한다(ai_dataset.description · tags).
+    // 데이터셋 개요 · 키워드 · 공개 범위 · 데이터 카테고리는 등록 뒤 따로 저장한다(ai_dataset.description · tags · license · data_category).
     const card = await saveDatasetCard(versionId, {
       summary: datasetForm.summary.trim(),
       keywords: datasetForm.keywords,
       visibility: VISIBILITY_VALUE[datasetForm.visibility],
+      data_category: datasetForm.dataCategory,
     })
     if (!card.ok) {
       setCardError({ versionId, error: card.error })
@@ -327,6 +328,7 @@ export function RegisterWorkflow() {
                         summary: datasetForm.summary.trim(),
                         keywords: datasetForm.keywords,
                         visibility: VISIBILITY_VALUE[datasetForm.visibility],
+                        data_category: datasetForm.dataCategory,
                       })
                       if (again.ok) router.push(`/register/result/${cardError.versionId}`)
                       else setCardError({ versionId: cardError.versionId, error: again.error })

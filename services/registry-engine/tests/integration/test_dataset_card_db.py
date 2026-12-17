@@ -11,7 +11,7 @@ from tests.integration.test_db import _dataset, _register
 pytestmark = pytest.mark.pg
 
 UNDECIDED = "urn:aiworks:dataset:undecided"
-BODY = {"summary": "베어링 진동\n둘째 줄", "keywords": ["제조", "불량"], "visibility": "public"}
+BODY = {"summary": "베어링 진동\n둘째 줄", "keywords": ["제조", "불량"], "visibility": "public", "data_category": "표"}
 
 
 def _apply(db_url, vid, actor, body):
@@ -20,7 +20,7 @@ def _apply(db_url, vid, actor, body):
 
 
 def _row(conn, dataset_id):
-    return conn.execute("SELECT description, tags, license, task_type FROM ai_dataset WHERE ai_dataset_id=%s", (dataset_id,)).fetchone()
+    return conn.execute("SELECT description, tags, license, task_type, data_category FROM ai_dataset WHERE ai_dataset_id=%s", (dataset_id,)).fetchone()
 
 
 def _card(conn, vid):
@@ -42,7 +42,7 @@ def test_처음_저장은_데이터셋_행의_빈_개요_키워드_license를_�
     out = _apply(db_url, vid, actor_id, BODY)
     assert out == {"ai_model_version_id": vid, "ai_dataset_id": ds, "status": "written"}
     assert before_row[2] is None
-    assert _row(conn, ds) == ("베어링 진동\n둘째 줄", ["제조", "불량"], "public", before_row[3])  # 공개 범위 → license · task_type 그대로
+    assert _row(conn, ds) == ("베어링 진동\n둘째 줄", ["제조", "불량"], "public", before_row[3], "표")  # 공개 범위 → license · 카테고리 → data_category · task_type 그대로
     card = _card(conn, vid)
     assert {k: v for k, v in card.items() if k != "at"} == {
         "summary": "베어링 진동\n둘째 줄", "keywords": ["제조", "불량"], "visibility": "public", "actor": actor_id}
