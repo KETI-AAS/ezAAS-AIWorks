@@ -1507,7 +1507,7 @@ function PreprocessingCard({ record }: { record?: PreprocessingRecord }) {
           ))}
         </ul>
         <p className="text-xs text-muted-foreground">
-          모델 입력 크기 {sp?.output_shape ? sp.output_shape.join(" × ") : "-"} · 뺀 행 {sp?.dropped_row_positions?.length ?? 0}개 · 전처리 코드 {sp?.attempts ?? 0}번 만듦
+          모델 입력 크기 {sp?.output_shape ? sp.output_shape.join(" × ") : "-"} · 뺀 행 {sp?.dropped_row_positions?.length ?? 0}개(정답 열에서도 뺌) · 전처리 코드 {sp?.attempts ?? 0}번 만듦
         </p>
         {sp?.error && <ErrorState title="특화 전처리에서 문제가 있었습니다" message={sp.error} />}
         </CardContent>

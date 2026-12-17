@@ -253,6 +253,14 @@ class AiWorksRecorder:
         raise AiWorksError(f"선택한 모델({label})이 AI Works 테이블(ai_model·model_version)에 등록되어 있지 않아 "
                            "빌드를 저장할 수 없습니다")
 
+    def model_preprocessing(self, rs: Any) -> Optional[str]:
+        """요구조건(모델 AAS)의 model_version.preprocessing(전처리 파일 내용) — 5단계 결측 정책의 출처."""
+        with self.tx() as cur:
+            _, version_id = self._model(cur, rs)
+            cur.execute("SELECT preprocessing FROM model_version WHERE ai_model_version_id = %s", (version_id,))
+            row = cur.fetchone()
+        return row[0] if row else None
+
     def _reference_dataset(self, cur, ai_model_id: int) -> Optional[dict]:
         """모델 쌍(aas_composition)의 기준 데이터셋 — 매핑·값 범위 비교의 기준 (표준 데이터 파일)."""
         cur.execute(
