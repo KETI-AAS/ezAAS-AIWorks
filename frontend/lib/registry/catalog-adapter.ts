@@ -34,6 +34,32 @@ const FILE_FORMAT: Record<string, DataType> = { csv: "정형 데이터", parquet
 const dataTypeOf = (modality: string | null, format: string | null): DataType =>
   (modality && MODALITY[modality]) || (format && FILE_FORMAT[format.toLowerCase()]) || "정형 데이터"
 
+const MODEL_THUMBNAILS: Partial<Record<TaskType, string>> = {
+  "Anomaly Detection": "anomaly-detection",
+  Classification: "classification",
+  "Object Detection": "object-detection",
+  OCR: "ocr",
+  Regression: "regression",
+  Segmentation: "segmentation",
+}
+
+const DATASET_THUMBNAIL_FORMATS = {
+  tabular: /^(csv|tsv|xls|xlsx|parquet|tabular|표)$/,
+  image: /^(png|jpg|jpeg|bmp|gif|tif|tiff|webp|image)$/,
+  audio: /^(wav|flac|mp3|aac|ogg|audio)$/,
+  video: /^(mp4|avi|mov|mkv|webm|video)$/,
+  text: /^(txt|md|pdf|doc|docx|json|jsonl|xml|yaml|yml|text)$/,
+}
+
+function datasetThumbnail(dataset: CatalogDataset): string {
+  const format = dataset.file_format || dataset.storage_path?.split(/[?#]/)[0].split(".").pop() || ""
+  const tokens = format.toLowerCase().split(/[^a-z0-9가-힣]+/).filter(Boolean)
+  const category = Object.entries(DATASET_THUMBNAIL_FORMATS).find(
+    ([, pattern]) => tokens.some((token) => pattern.test(token)),
+  )?.[0] ?? ((dataset.columns ?? 0) > 0 || dataset.feature_columns?.length ? "tabular" : "other")
+  return `/images/aiworks-thumbnails/dataset/${category}.png`
+}
+
 function validationOf(state: string | null): PairValidation {
   if (state === "ready") return "Validated" // △ 서빙 명세가 「준비 끝」이라는 뜻 — 9월의 「AAS 검증」과 같은 말은 아니다
   return state ? "Warnings" : "Unvalidated"
@@ -110,10 +136,10 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     outputDescription: m.output_notes.join(" / "),
     supportedEnv: [],
     purpose: "",
-    application: NONE,
-    mainFunction: NONE,
-    expectedEffect: NONE,
-    image: "",
+    application: ("application" in m && m.application) || NONE,
+    mainFunction: ("main_function" in m && m.main_function) || NONE,
+    expectedEffect: ("expected_effect" in m && m.expected_effect) || NONE,
+    image: `/images/aiworks-thumbnails/model/${/forecast|예측/i.test(m.task_type ?? "") ? "forecasting" : MODEL_THUMBNAILS[task] ?? "other"}.png`,
     resultImage: "",
     resultType: "Before / After", // ▽ 형이 꼭 한 값을 요구한다. 결과 그림이 없으니(resultImage "") 화면에 나오지 않는다
     tags: m.tags,
@@ -170,7 +196,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     ...(d.label_description ? { labelDescription: d.label_description } : {}),
     ...(d.synthetic ? { syntheticNote: d.synthetic } : {}),
     tags: d.tags,
-    image: "",
+    image: datasetThumbnail(d),
     task,
     industry: "기타", // ▽
     dataType: dataTypeOf(null, format),

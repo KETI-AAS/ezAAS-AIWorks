@@ -30,6 +30,8 @@ import type { AssetPair, Dataset, Model } from "@/lib/registry-data"
 
 export type CatalogPairs = {
   pairs: AssetPair[]
+  models: Model[]
+  datasets: Dataset[]
   modelCount: number
   datasetCount: number
 }
@@ -50,6 +52,8 @@ export async function loadCatalogPairs(): Promise<CatalogLoad> {
     ok: true,
     data: {
       pairs: toAssetPairs(pairs.data, models.data, datasets.data),
+      models: models.data.map(toModel),
+      datasets: datasets.data.map(toDataset),
       modelCount: models.data.length,
       datasetCount: datasets.data.length,
     },
@@ -95,6 +99,7 @@ export type DetailLoad<T> = { kind: "ok"; data: T } | { kind: "not_found" } | { 
 
 export type CatalogModelPage = {
   model: Model
+  generatedSummary?: string | null
   /** 학습 데이터셋. 모델에 묶인 데이터셋이 없으면 null. */
   dataset: Dataset | null
   /** 등록할 때 저장한 원본 AAS 중 모델 쪽. 저장된 AAS 가 없으면 null. */
@@ -140,6 +145,7 @@ export async function loadCatalogModel(versionId: number): Promise<DetailLoad<Ca
     data: {
       model,
       dataset,
+      generatedSummary: d.generated_summary,
       aasEnv: aasEnvironmentFor("model", toAasEnvironment(d.environment)),
       inference,
       registered: { versionId: d.first_version_id, overrides: d.overrides },

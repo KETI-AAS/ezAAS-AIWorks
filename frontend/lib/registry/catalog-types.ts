@@ -62,6 +62,10 @@ export type CatalogModelDetail = CatalogModel &
     versions: CatalogModelVersion[]
     pairs: CatalogPairLine[]
     overrides: Record<string, unknown>
+    application?: string | null
+    main_function?: string | null
+    expected_effect?: string | null
+    generated_summary?: string | null
     train_lineage?: TrainLineageRow[]
     ancestry?: AncestryRow[]
   }
@@ -112,6 +116,8 @@ export type CatalogDatasetDetail = CatalogDataset & CatalogEnvironment & { versi
 
 export type CatalogPairDetail = CatalogPairLine &
   CatalogEnvironment & {
+    application_environment?: string | null
+    usage_purpose?: string | null
     model: Omit<CatalogModelDetail, "environment" | "environment_omitted"> | null
     dataset: Omit<CatalogDatasetDetail, "environment" | "environment_omitted"> | null
   }

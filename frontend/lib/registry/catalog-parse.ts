@@ -116,6 +116,8 @@ export function parseModelDetail(v: unknown): CatalogModelDetail | null {
   const overrides = typeof r.overrides === "object" && r.overrides !== null && !Array.isArray(r.overrides) ? (r.overrides as Record<string, unknown>) : {}
   return {
     ...base, ...env(r), overrides, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[],
+    application: str(r.application), main_function: str(r.main_function), expected_effect: str(r.expected_effect),
+    generated_summary: str(r.generated_summary),
     train_lineage: parseTrainLineage(r.lineage), ancestry: parseAncestry(r.ancestry),
   }
 }
@@ -166,7 +168,10 @@ export function parsePairDetail(v: unknown): CatalogPairDetail | null {
   const model = r.model === null ? null : parseModelDetail(r.model)
   const dataset = r.dataset === null ? null : parseDatasetDetail(r.dataset)
   if ((r.model !== null && !model) || (r.dataset !== null && !dataset)) return null
-  return { ...line, ...env(r), model, dataset }
+  return {
+    ...line, ...env(r), model, dataset,
+    application_environment: str(r.application_environment), usage_purpose: str(r.usage_purpose),
+  }
 }
 
 /** `{items:[…]}` 응답을 줄 하나씩 거른다. 배열이 아니거나 한 줄이라도 틀리면 null. */

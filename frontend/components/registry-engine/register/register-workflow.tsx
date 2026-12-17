@@ -236,18 +236,17 @@ const defaultKeywordSuggestions = ["제조", "불량", "예측", "센서", "검�
 
 const detailTypesByCategory: Record<string, string[]> = {
   "이미지 데이터": ["검사 이미지", "제품 이미지", "결함 이미지", "열화상 이미지"],
-  "표형 데이터": ["공정 데이터", "센서 데이터", "진동 데이터", "시계열 데이터", "품질 데이터"],
+  "표": ["공정 데이터", "센서 데이터", "진동 데이터", "시계열 데이터", "품질 데이터"],
   "오디오 데이터": ["음성 데이터", "설비 소음 데이터", "환경음 데이터"],
   "영상 데이터": ["검사 영상", "공정 영상", "CCTV 영상"],
   "텍스트 데이터": ["문서 데이터", "로그 데이터", "자연어 데이터"],
-  "구조화 데이터": ["메타데이터", "이벤트 데이터", "트랜잭션 데이터"],
   "기타 데이터": ["센서 데이터", "공정 데이터", "복합 데이터"],
 }
 
 function dataCategoryFromFileType(fileType: string) {
   const normalized = fileType.trim().toLowerCase().split(/[./\\]/).filter(Boolean).pop() || ""
   if (["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"].includes(normalized)) return "이미지 데이터"
-  if (["csv", "tsv", "xls", "xlsx", "parquet"].includes(normalized)) return "표형 데이터"
+  if (["csv", "tsv", "xls", "xlsx", "parquet"].includes(normalized)) return "표"
   if (["wav", "mp3", "flac", "aac", "ogg"].includes(normalized)) return "오디오 데이터"
   if (["mp4", "avi", "mov", "mkv", "webm"].includes(normalized)) return "영상 데이터"
   if (["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"].includes(normalized)) return "텍스트 데이터"

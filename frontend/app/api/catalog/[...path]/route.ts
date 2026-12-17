@@ -10,6 +10,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ path: strin
   const { path } = await ctx.params
   const joined = path.join("/")
   if (!ALLOWED.test(joined)) {
+    if (path.length === 2 && ["models", "datasets", "pairs"].includes(path[0])) {
+      return registryErrorResponse(400, "registration.bad_request", "자산 번호는 양의 정수여야 합니다.", false)
+    }
     return registryErrorResponse(404, "registration.not_found", "없는 경로이다", false)
   }
   return relayGetToRegistry(request, `/catalog/${joined}`, ["limit"])

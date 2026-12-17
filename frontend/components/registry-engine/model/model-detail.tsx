@@ -223,6 +223,7 @@ function Lineage({ root }: { root: TreeNode }) {
 /** 라이브(DB) 모델 상세에 더 붙는 값 — 페이지(서버)가 DB · AI 엔진에서 읽어 넘긴다. */
 export type ModelDetailLive = {
   inference: InferenceEntry
+  generatedSummary?: string | null
   registered: { versionId: number; overrides: unknown }
   selectedVersionId: number
   versionIds: number[]
@@ -423,7 +424,7 @@ export function ModelDetail({
                   <SectionTitle icon={Target}>모델 설명</SectionTitle>
 
                   <p className="mt-5 text-base leading-7 text-muted-foreground text-pretty">
-                    {model.description || NONE}
+                    {live?.generatedSummary && live.generatedSummary !== "-" ? live.generatedSummary : model.description || NONE}
                   </p>
 
                   <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">

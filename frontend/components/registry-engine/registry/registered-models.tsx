@@ -52,7 +52,7 @@ function Row({ testId, children }: { testId: string; children: React.ReactNode }
 function Empty({ what }: { what: string }) {
   return (
     <Notice>
-      아직 등록한 {what}이 없습니다. <Link href="/register" className="underline">자산 등록으로 가기</Link>
+      아직 등록한 {what}이 없습니다. <Link href="/register" className="underline">AI 자산 등록으로 가기</Link>
     </Notice>
   )
 }

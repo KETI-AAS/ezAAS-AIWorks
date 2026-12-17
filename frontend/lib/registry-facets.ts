@@ -36,7 +36,7 @@ function dataTypeLabels(dataType: string): string[] {
     case "시계열":
       return ["시계열", "센서 데이터"]
     case "정형 데이터":
-      return ["표형 데이터"]
+      return ["표"]
     case "텍스트":
       return ["텍스트"]
     case "오디오":
@@ -88,7 +88,7 @@ export const datasetFilterGroups = [
   {
     id: "dataType",
     label: "데이터 유형",
-    options: ["이미지", "센서 데이터", "표형 데이터", "시계열", "텍스트", "로그"],
+    options: ["이미지", "센서 데이터", "표", "시계열", "텍스트", "로그"],
   },
   {
     id: "domain",
@@ -132,7 +132,7 @@ function datasetFileFormats(d: Dataset): string[] {
   const formats: string[] = []
   const dataTypes = dataTypeLabels(d.dataType)
   if (dataTypes.includes("이미지")) formats.push("JPG", "PNG")
-  if (dataTypes.includes("표형 데이터")) formats.push("CSV", "Parquet")
+  if (dataTypes.includes("표")) formats.push("CSV", "Parquet")
   if (dataTypes.includes("시계열") || dataTypes.includes("센서 데이터")) formats.push("CSV", "Parquet")
   if (dataTypes.includes("텍스트")) formats.push("TXT", "JSON")
 
@@ -195,7 +195,7 @@ export const modelFilterGroups = [
   {
     id: "inputType",
     label: "입력 데이터 유형",
-    options: ["이미지 데이터", "표형 데이터", "텍스트 데이터", "오디오 데이터", "영상 데이터", "기타 데이터"],
+    options: ["이미지 데이터", "표", "텍스트 데이터", "오디오 데이터", "영상 데이터", "기타 데이터"],
   },
   {
     id: "framework",
@@ -252,7 +252,7 @@ function modelAccessLevel(m: Model): string {
 function dataCategoryFromFileType(fileType: string): string {
   const extension = fileType.trim().toLowerCase().split(/[./\\]/).filter(Boolean).pop() ?? ""
   if (["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"].includes(extension)) return "이미지 데이터"
-  if (["csv", "tsv", "xls", "xlsx", "parquet"].includes(extension)) return "표형 데이터"
+  if (["csv", "tsv", "xls", "xlsx", "parquet"].includes(extension)) return "표"
   if (["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"].includes(extension)) return "텍스트 데이터"
   if (["wav", "mp3", "flac", "aac", "ogg"].includes(extension)) return "오디오 데이터"
   if (["mp4", "avi", "mov", "mkv", "webm"].includes(extension)) return "영상 데이터"
@@ -265,7 +265,7 @@ function modelInputTypeValues(m: Model): string[] {
 
   const fallback: Record<string, string> = {
     이미지: "이미지 데이터",
-    "정형 데이터": "표형 데이터",
+    "정형 데이터": "표",
     텍스트: "텍스트 데이터",
     오디오: "오디오 데이터",
     비디오: "영상 데이터",

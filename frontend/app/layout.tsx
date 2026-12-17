@@ -4,7 +4,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import localFont from 'next/font/local'
 import './globals.css'
 
-import { AppShell } from '@/components/app-shell'
+import { AppShell } from '@/components/works/ver2-shell'
 import { AuthProvider } from '@/components/auth/auth-provider'
 import { BackgroundJobProvider } from '@/components/deploy-engine/jobs/background-job-provider'
 import { RefreshLoadingOverlay } from '@/components/refresh-loading-overlay'
@@ -13,6 +13,17 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { APP_NAME, APP_TAGLINE } from '@/lib/brand'
 
+const ver2Font = localFont({
+  src: [
+    { path: './fonts/ibm-plex-sans-kr/IBMPlexSansKR-Regular.ttf', weight: '400' },
+    { path: './fonts/ibm-plex-sans-kr/IBMPlexSansKR-Medium.ttf', weight: '500' },
+    { path: './fonts/ibm-plex-sans-kr/IBMPlexSansKR-SemiBold.ttf', weight: '600' },
+    { path: './fonts/ibm-plex-sans-kr/IBMPlexSansKR-Bold.ttf', weight: '700' },
+  ],
+  variable: '--font-plex',
+  display: 'swap',
+  preload: false,
+})
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 // 본문 글꼴은 ezmodel-view 와 같은 Pretendard(한글) — public/fonts/PretendardVariable.woff2
 const pretendard = localFont({ src: '../public/fonts/PretendardVariable.woff2', display: 'swap', variable: '--font-pretendard' })
@@ -44,7 +55,7 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${pretendard.variable} ${geistSans.variable} ${geistMono.variable} bg-background`}
+      className={`${ver2Font.variable} ${pretendard.variable} ${geistSans.variable} ${geistMono.variable} bg-background`}
       suppressHydrationWarning
     >
       <head>

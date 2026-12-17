@@ -17,7 +17,7 @@ export type ModelChoices = { rows: ModelChoice[] | null }
 
 export function modelBlockReason(choices: ModelChoices): string | null {
   if (choices.rows === null) return "등록 서버에 연결하지 못했습니다."
-  if (choices.rows.length === 0) return "등록한 모델이 없습니다. 자산 등록에서 먼저 등록하세요."
+  if (choices.rows.length === 0) return "등록한 모델이 없습니다. AI 자산 등록에서 먼저 등록하세요."
   return null
 }
 
@@ -53,7 +53,7 @@ export function ModelPicker({
         <p className="text-sm text-destructive" data-testid="train-model-block">
           {reason}{" "}
           <Link href="/register" className="underline">
-            자산 등록으로 가기
+            AI 자산 등록으로 가기
           </Link>
         </p>
       )}
