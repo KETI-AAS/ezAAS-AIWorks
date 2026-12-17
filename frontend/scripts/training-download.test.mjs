@@ -73,23 +73,23 @@ function fakeEngine(reply) {
 
 const ZIP = Uint8Array.from([0x50, 0x4b, 3, 4, 9, 8, 7])
 
-test("받을 파일: 번호는 양의 정수 글만, 종류는 bundle · aasx 만 — 이름 · 머리글 값은 우리말과 아스키 둘 다", () => {
+test("받을 파일: 번호는 양의 정수 글만, 종류는 bundle 만(AASX 받기는 없음) — 이름 · 머리글 값은 우리말과 아스키 둘 다", () => {
   assert.deepEqual(dl.parseDownload("9", "bundle"), { id: 9, kind: "bundle" })
-  assert.deepEqual(dl.parseDownload("1234567890", "aasx"), { id: 1234567890, kind: "aasx" })
+  assert.deepEqual(dl.parseDownload("1234567890", "bundle"), { id: 1234567890, kind: "bundle" })
+  assert.equal(dl.parseDownload("9", "aasx"), null, "AASX 받기는 없다")
   for (const id of ["0", "09", "-1", "9a", "9.5", "", " 9", "99999999999", "٩"]) assert.equal(dl.parseDownload(id, "bundle"), null, `번호 ${id}`)
   for (const kind of ["model", "zip", "BUNDLE", "constructor", "__proto__", "bundle/..", "bundle ", ""]) assert.equal(dl.parseDownload("9", kind), null, `종류 ${kind}`)
   assert.equal(dl.downloadName(9, "bundle"), "학습-9-모델.zip")
-  assert.equal(dl.downloadName(9, "aasx"), "학습-9-모델.aasx")
   assert.equal(dl.asciiName(9, "bundle"), "train-9-model.zip")
   assert.equal(dl.contentDisposition(9, "bundle"), `attachment; filename="train-9-model.zip"; filename*=UTF-8''%ED%95%99%EC%8A%B5-9-%EB%AA%A8%EB%8D%B8.zip`)
-  assert.equal(decodeURIComponent(dl.contentDisposition(9, "aasx").split("filename*=UTF-8''")[1]), "학습-9-모델.aasx")
+  assert.equal(decodeURIComponent(dl.contentDisposition(9, "bundle").split("filename*=UTF-8''")[1]), "학습-9-모델.zip")
 })
 
 test("길: 엔진 파일을 흘려 주고, 서버가 정한 행위자로 부르며(브라우저 값은 버림), 이름 · nosniff · 저장 안 함 머리글을 단다", async () => {
   setEnv()
   const net = fakeEngine({ body: ZIP, headers: { "content-type": "application/zip", "content-length": String(ZIP.length), "x-content-sha256": "ab12" } })
   try {
-    for (const [kind, name, ascii] of [["bundle", "%ED%95%99%EC%8A%B5-9-%EB%AA%A8%EB%8D%B8.zip", "train-9-model.zip"], ["aasx", "%ED%95%99%EC%8A%B5-9-%EB%AA%A8%EB%8D%B8.aasx", "train-9-model.aasx"]]) {
+    for (const [kind, name, ascii] of [["bundle", "%ED%95%99%EC%8A%B5-9-%EB%AA%A8%EB%8D%B8.zip", "train-9-model.zip"]]) {
       const res = await ask(9, kind, { "x-actor-user-id": "99" })
       assert.equal(res.status, 200)
       assert.deepEqual(new Uint8Array(await res.arrayBuffer()), ZIP)
@@ -100,7 +100,7 @@ test("길: 엔진 파일을 흘려 주고, 서버가 정한 행위자로 부르�
       assert.equal(res.headers.get("content-length"), String(ZIP.length))
       assert.equal(res.headers.get("x-content-sha256"), "ab12")
     }
-    assert.deepEqual(net.calls.map((c) => c.url), [`${ENGINE}/train-runs/9/artifacts/bundle`, `${ENGINE}/train-runs/9/artifacts/aasx`])
+    assert.deepEqual(net.calls.map((c) => c.url), [`${ENGINE}/train-runs/9/artifacts/bundle`])
     assert.ok(net.calls.every((c) => c.method === "GET" && c.headers["x-actor-user-id"] === "7"), "행위자는 서버 설정값(7), 브라우저가 보낸 99 는 아님")
   } finally {
     net.restore()
@@ -111,7 +111,7 @@ test("길: 허용 밖 종류 · 번호는 엔진을 부르지 않고 우리말�
   setEnv()
   const net = fakeEngine({ body: ZIP })
   try {
-    for (const [id, kind] of [[9, "model"], [9, "zip"], ["09", "bundle"], ["abc", "aasx"], [0, "bundle"], ["9;x", "aasx"]]) {
+    for (const [id, kind] of [[9, "model"], [9, "zip"], [9, "aasx"], ["09", "bundle"], ["abc", "bundle"], [0, "bundle"], ["9;x", "bundle"]]) {
       const res = await ask(id, kind)
       assert.equal(res.status, 404, `${id} ${kind}`)
       assert.equal(res.headers.get("x-content-type-options"), "nosniff")
@@ -121,7 +121,6 @@ test("길: 허용 밖 종류 · 번호는 엔진을 부르지 않고 우리말�
     }
     assert.equal(net.calls.length, 0, "거절한 요청은 엔진까지 가지 않는다")
     assert.equal((await ask(9, "bundle")).headers.get("content-type"), "application/zip")
-    assert.equal((await ask(9, "aasx")).headers.get("content-type"), "application/octet-stream")
   } finally {
     net.restore()
   }
@@ -131,7 +130,7 @@ test("길: 엔진이 404 면 404 와 「엔진에 이 파일이 없어요」, �
   setEnv()
   const missing = fakeEngine({ status: 404, body: JSON.stringify({ error: { code: "train.artifact_missing", message: "engine says no" } }) })
   try {
-    const res = await ask(9, "aasx")
+    const res = await ask(9, "bundle")
     assert.equal(res.status, 404)
     assert.equal(res.headers.get("content-disposition"), null, "오류 응답에는 내려받기 이름이 없다")
     const { error } = await res.json()
@@ -168,16 +167,16 @@ test("화면 쪽 요청: 브라우저는 화면 서버 주소만 부르고, 받�
   assert.equal(ok.ok, true)
   assert.equal(ok.name, "학습-9-모델.zip")
   assert.equal(ok.blob.size, ZIP.length)
-  assert.deepEqual((await dl.requestDownload(reply({ status: 404 }), 9, "aasx")), { ok: false, message: "엔진에 이 파일이 없어요" })
-  assert.deepEqual((await dl.requestDownload(reply({ status: 500 }), 9, "aasx")), { ok: false, message: dl.DOWNLOAD_FAILED })
-  const cut = await dl.requestDownload(reply("throw"), 9, "aasx")
+  assert.deepEqual((await dl.requestDownload(reply({ status: 404 }), 9, "bundle")), { ok: false, message: "엔진에 이 파일이 없어요" })
+  assert.deepEqual((await dl.requestDownload(reply({ status: 500 }), 9, "bundle")), { ok: false, message: dl.DOWNLOAD_FAILED })
+  const cut = await dl.requestDownload(reply("throw"), 9, "bundle")
   assert.deepEqual(cut, { ok: false, message: dl.DOWNLOAD_FAILED })
   noCodes(cut.message)
   assert.ok(seen.every(([url, cache]) => url.startsWith("/api/training/runs/9/download/") && cache === "no-store"), seen.join(" "))
-  assert.deepEqual(seen.map(([url]) => url), ["/api/training/runs/9/download/bundle", "/api/training/runs/9/download/aasx", "/api/training/runs/9/download/aasx", "/api/training/runs/9/download/aasx"])
+  assert.deepEqual(seen.map(([url]) => url), ["/api/training/runs/9/download/bundle", "/api/training/runs/9/download/bundle", "/api/training/runs/9/download/bundle", "/api/training/runs/9/download/bundle"])
 })
 
-test("학습 결과 화면: 성공이면 「학습 모델 다운로드」 단추 둘과 저장 안내 줄, 성공이 아니면 단추 없이 안내 한 줄, 등록 단추는 어디에도 없다", async () => {
+test("학습 결과 화면: 성공이면 「학습 모델 다운로드」 단추 하나(묶음 zip)와 저장 안내 줄, 성공이 아니면 단추 없이 안내 한 줄, 등록 단추는 어디에도 없다", async () => {
   const { ResultStep } = await load("components/works/training-steps/result-step.tsx")
   const { KEPT_LINE, AFTER_SUCCESS_LINE } = await load("components/works/training-steps/download-panel.tsx")
   assert.equal(KEPT_LINE, "학습에 쓴 데이터 · 설정 · 로그 · 결과는 AI Works 에 저장돼 있어요.")
@@ -186,9 +185,10 @@ test("학습 결과 화면: 성공이면 「학습 모델 다운로드」 단추
   const done = page("succeeded")
   const t = text(done)
   assert.match(t, /학습 모델 다운로드/)
-  assert.deepEqual([...done.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]), ["모델 묶음 받기 (zip)", "모델 AASX 받기"])
+  assert.deepEqual([...done.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]), ["모델 묶음 받기 (zip)"])
+  assert.doesNotMatch(t, /AASX 받기/, "AASX 받기는 없다")
   assert.ok(t.includes(KEPT_LINE))
-  assert.doesNotMatch(done, /<button[^>]* disabled(=|>)/, "처음에는 둘 다 눌러 볼 수 있다")
+  assert.doesNotMatch(done, /<button[^>]* disabled(=|>)/, "처음부터 눌러 볼 수 있다")
   for (const status of ["running", "failed", "canceled", "queued"]) {
     const h = page(status)
     assert.doesNotMatch(h, /모델 묶음 받기|모델 AASX 받기/, status)

@@ -9,10 +9,9 @@ export const AFTER_SUCCESS_LINE = "학습이 성공으로 끝나면 여기에서
 
 const BUTTONS: { kind: DownloadKind; label: string }[] = [
   { kind: "bundle", label: "모델 묶음 받기 (zip)" },
-  { kind: "aasx", label: "모델 AASX 받기" },
 ]
 
-/** 학습 모델 내려받기. 성공한 학습에서만 단추 둘이 보이고, 파일은 화면 서버 길로만 받는다. ask 는 시험이 바꿔 끼우는 자리(기본은 브라우저 fetch). */
+/** 학습 모델 내려받기. 성공한 학습에서만 단추가 보이고, 파일은 화면 서버 길로만 받는다. ask 는 시험이 바꿔 끼우는 자리(기본은 브라우저 fetch). */
 export function DownloadPanel({ jobId, succeeded, ask }: { jobId: number; succeeded: boolean; ask?: typeof fetch }) {
   const [busy, setBusy] = useState<DownloadKind | null>(null)
   const [message, setMessage] = useState<string | null>(null)

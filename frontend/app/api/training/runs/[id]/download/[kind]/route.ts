@@ -1,5 +1,5 @@
 // 학습 모델 내려받기 길. 브라우저는 이 길만 부르고, 엔진(GET /train-runs/{번호}/artifacts/{종류})은 화면 서버가 서버가 정한 행위자로 부른다.
-// 번호는 양의 정수, 종류는 bundle · aasx 만. 응답은 흘려 보내고(통째로 메모리에 올리지 않는다), 내려받는 이름은 우리말(RFC 5987) + 아스키 대체 이름.
+// 번호는 양의 정수, 종류는 bundle 만. 응답은 흘려 보내고(통째로 메모리에 올리지 않는다), 내려받는 이름은 우리말(RFC 5987) + 아스키 대체 이름.
 import { deployEngineUrl } from "@/lib/config"
 import { setServerActor } from "@/lib/registry/actor-header"
 import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
@@ -11,7 +11,7 @@ export const runtime = "nodejs"
 const SAFE_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
 
 // 엔진이 종류를 알려 주지 못할 때의 종류별 기본값.
-const DEFAULT_TYPE: Record<DownloadKind, string> = { bundle: "application/zip", aasx: "application/octet-stream" }
+const DEFAULT_TYPE: Record<DownloadKind, string> = { bundle: "application/zip" }
 
 function problem(status: number, code: string, message: string, retryable: boolean, extra: Record<string, string> = {}): Response {
   return Response.json({ error: { code, message, retryable } }, { status, headers: { ...SAFE_HEADERS, ...extra } })

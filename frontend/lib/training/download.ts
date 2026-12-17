@@ -1,10 +1,11 @@
 // 학습 모델 내려받기. 화면 서버 길(app/api/training/runs/[id]/download/[kind]/route.ts)과 학습 결과 화면이 같이 쓴다.
 // 이 파일은 환경 값 · 서버 전용 코드를 읽지 않는다(브라우저로 가는 코드에서도 불러온다).
-export type DownloadKind = "bundle" | "aasx"
+// 모델 AASX 받기는 두지 않는다(사람 12-17 「일단은 이 기능은 필요없어」) — AASX 는 엔진 저장소에만 있다.
+export type DownloadKind = "bundle"
 
-export const DOWNLOAD_KINDS: readonly DownloadKind[] = ["bundle", "aasx"]
+export const DOWNLOAD_KINDS: readonly DownloadKind[] = ["bundle"]
 
-const EXTENSION: Record<DownloadKind, string> = { bundle: "zip", aasx: "aasx" }
+const EXTENSION: Record<DownloadKind, string> = { bundle: "zip" }
 
 export const MISSING_FILE = "엔진에 이 파일이 없어요"
 export const DOWNLOAD_FAILED = "파일을 받지 못했어요. 잠시 뒤 다시 눌러 주세요."
