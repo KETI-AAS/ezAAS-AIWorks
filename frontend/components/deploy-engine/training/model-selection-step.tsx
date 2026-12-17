@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { getTaskThumbnail, type Model } from "@/lib/registry-data"
+import type { Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/states"
 
@@ -135,7 +135,7 @@ export function ModelSelectionStep({
             description={models.length === 0 && emptyText ? emptyText : "검색어나 필터를 변경해 보세요."}
           />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filtered.map((model) => (
               <SelectableModelCard
                 key={model.id}
@@ -199,12 +199,12 @@ function SelectableModelCard({
           : "border-border hover:-translate-y-0.5 hover:shadow-md hover:shadow-foreground/5",
       )}
     >
-      <div className="relative aspect-[16/10] overflow-hidden bg-muted">
+      <div className="relative aspect-[16/9] overflow-hidden bg-muted">
         <Image
-          src={getTaskThumbnail(model.task) || "/placeholder.svg"}
+          src={model.image || "/images/aiworks-thumbnails/model/other.png"} // 카탈로그와 같은 기본 썸네일(작업 유형별)
           alt={`${model.name} 대표 이미지`}
           fill
-          sizes="(max-width: 768px) 100vw, 33vw"
+          sizes="(max-width: 640px) 100vw, (max-width: 1280px) 33vw, 25vw"
           className="object-cover transition-transform duration-500 group-hover:scale-105"
         />
         <div className="absolute left-3 top-3">
@@ -219,7 +219,7 @@ function SelectableModelCard({
           </span>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-5">
+      <div className="flex flex-1 flex-col gap-2.5 p-4">
         <div className="flex items-start justify-between gap-2">
           <h3
             className="min-w-0 truncate font-heading text-base font-semibold leading-snug"

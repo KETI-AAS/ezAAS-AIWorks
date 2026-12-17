@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react"
 import { toast } from "sonner"
 
-import { PageContainer, PageHeader } from "@/components/layout/page"
+import { PageContainer } from "@/components/layout/page"
 import { ModelSelectionStep } from "@/components/deploy-engine/training/model-selection-step"
 import { TrainingStepper } from "@/components/deploy-engine/training/training-stepper"
 import type { AIReadyDataset } from "@/lib/api/dataset-engine"
@@ -131,14 +131,13 @@ export function TrainingWorkbench({
 
   return (
     <>
-      <PageHeader
-        eyebrow="AI TRAINING"
-        width="wide"
-        breadcrumb={[{ label: "AI 학습", href: "/training" }, { label: "학습 시작" }]}
-        title="AI 학습 시작"
-        description="등록된 AI 모델을 골라 내 현장 데이터로 추가 학습합니다."
-      />
       <PageContainer width="wide">
+        {/* ver2 머리말: 작은 메뉴 이름 · 큰 제목 · 한 줄 설명 */}
+        <header className="flex flex-col gap-2">
+          <p className="text-[15px] font-medium text-primary">내 데이터로 학습</p>
+          <h1 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">우리 현장에 맞는 AI를 만들어요</h1>
+          <p className="text-lg text-muted-foreground">기존 AI 모델에 내 데이터를 추가로 학습시켜 새로운 모델을 만들어 보세요.</p>
+        </header>
 
       <TrainingStepper currentStep={currentStep} onStepClick={goToStep} />
 
