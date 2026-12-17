@@ -55,7 +55,7 @@ export type AasFacts = {
   tool: string
   category: string
   task: string
-  /** 이름판 Inputs 에 적힌 입력 정의(선언). 입력 맞대기가 쓴다. */
+  /** 이름판 Inputs 에 적힌 입력 정의(기준). 입력 맞대기가 쓴다. */
   inputs: AasInputs
 }
 
@@ -168,7 +168,7 @@ const CHECKING_MESSAGE = "파일을 확인하고 있어요."
 function inferenceBlock(d: Draft, facts: AasFacts, labels: DatasetLabels | null, reason: string): string {
   const { modality, outputTarget, outputNames, problem } = facts.prefill
   const absent = [!modality.value && "모달리티", !outputTarget.value && "타깃 열", !outputNames.value.length && "출력 이름"].filter(Boolean)
-  if (absent.length) return `이 항목의 AAS에는 추론에 필요한 정보(${absent.join(" · ")})가 적혀 있지 않아요. AI Works에서 고친 AAS로 등록하는 기능이 아직 준비 중이라, 지금은 이 항목을 등록할 수 없어요.`
+  if (absent.length) return `이 항목의 AAS에는 추론에 필요한 정보(${absent.join(" · ")})가 적혀 있지 않아요. AI Works에서 쓸 값으로 등록하는 기능이 아직 준비 중이라, 지금은 이 항목을 등록할 수 없어요.`
   const chosen = d.problem || problem.value
   if (chosen === "classification") {
     if (!d.datasetFile) return "분류 모델이에요. 분류 값을 읽을 데이터셋 파일(CSV)을 올려 주세요."

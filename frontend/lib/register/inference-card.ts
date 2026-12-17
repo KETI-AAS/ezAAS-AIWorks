@@ -4,7 +4,7 @@ import { modalityWord } from "@/lib/register/code-words"
 import { NO_INFERENCE_EDIT, type AasFacts, type Draft, type DraftCheck } from "@/lib/register/draft"
 
 export const NOT_IN_REGISTER_BADGE = "아직 등록에 반영되지 않아요"
-export const NOT_IN_REGISTER_TIP = "지금은 가져온 AAS 값으로 등록돼요. AI Works AAS 에 고친 값을 저장하는 기능이 붙으면 반영돼요."
+export const NOT_IN_REGISTER_TIP = "입력한 값은 AI Works 에서 쓸 값으로 저장될 거예요. AAS 는 바꾸지 않아요. 저장하는 기능을 준비 중이라 지금은 가져온 AAS 값으로 등록돼요."
 
 export type EditableKey = "modality" | "target" | "outputNames"
 

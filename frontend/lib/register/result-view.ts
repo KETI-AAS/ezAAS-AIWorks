@@ -1,4 +1,4 @@
-// 등록 답 + 엔진 준비 판정 → 결과 화면이 그릴 상태 · 글 · 사실 줄. React 없음.
+// 등록 답 + 엔진 준비 판정 → 결과 화면이 그릴 상태 · 글 · 등록 값 줄. React 없음.
 // 지어내지 않는다: 답에 없는 값의 줄은 만들지 않고, 모르는 code 는 화면에 내지 않는다.
 import type { RegistrationView } from "@/lib/data-source/contract"
 import { attachmentLine, unmatchedReasonLine } from "@/lib/register/aasx-source"

@@ -145,7 +145,7 @@ test("「다음」 이 안 되는 까닭은 누르기 전에도 한 줄로 보�
   }
   const weld = await pickedOf("weld-qc-bundle")
   // 12-17 사람 결정: Model Hub 로 돌려보내지 않는다(가져온 AAS 는 AI Works 의 것).
-  const why = "아직 다음으로 갈 수 없어요. 이 항목의 AAS에는 추론에 필요한 정보(모달리티 · 타깃 열 · 출력 이름)가 적혀 있지 않아요. AI Works에서 고친 AAS로 등록하는 기능이 아직 준비 중이라, 지금은 이 항목을 등록할 수 없어요."
+  const why = "아직 다음으로 갈 수 없어요. 이 항목의 AAS에는 추론에 필요한 정보(모달리티 · 타깃 열 · 출력 이름)가 적혀 있지 않아요. AI Works에서 쓸 값으로 등록하는 기능이 아직 준비 중이라, 지금은 이 항목을 등록할 수 없어요."
   assert.equal(await quiet({}, weld), why)
   assert.equal(await quiet({ ...full, path: "zip", modelFile: new File(["x"], "a.zip"), category: "이미지 데이터" }, weld), why)
   assert.equal(await quiet({}), "아직 다음으로 갈 수 없어요. 모델 파일이나 묶음(zip)을 올려 주세요.")

@@ -232,7 +232,7 @@ test("추론 정보 단계: AAS 에 있으면 초록 카드에 네 칸 · 없으
   assert.match(block, /data-inference-card="missing"/)
   assert.match(text(block), /등록 불가 · AAS 추론 정보 누락/)
   assert.deepEqual([...block.matchAll(/data-missing-chip[^>]*>([^<]+)</g)].map((m) => m[1]), ["모달리티", "타깃 열", "출력 이름"])
-  assert.match(text(block), /이 항목의 AAS에는 추론에 필요한 정보\(모달리티 · 타깃 열 · 출력 이름\)가 적혀 있지 않아요\. AI Works에서 고친 AAS로 등록하는 기능이 아직 준비 중이라, 지금은 이 항목을 등록할 수 없어요\./)
+  assert.match(text(block), /이 항목의 AAS에는 추론에 필요한 정보\(모달리티 · 타깃 열 · 출력 이름\)가 적혀 있지 않아요\. AI Works에서 쓸 값으로 등록하는 기능이 아직 준비 중이라, 지금은 이 항목을 등록할 수 없어요\./)
 
   const pending = await render({ ...full, datasetFile: null, problem: "classification" })
   assert.match(pending, /data-inference-card="pending"/)
@@ -257,7 +257,7 @@ test("추론 정보 세 칸은 AAS 값으로 채운 입력 칸이고 「아직 �
   assert.equal(count(html, /data-not-applied/g), 3)
   assert.equal(count(text(html), /아직 등록에 반영되지 않아요/g), 3)
   assert.equal(count(html, /aria-label="반영 안내"/g), 3)
-  assert.equal(count(html, /지금은 가져온 AAS 값으로 등록돼요\. AI Works AAS 에 고친 값을 저장하는 기능이 붙으면 반영돼요\./g), 3, "풍선 안내는 눌러 볼 때만 뜨고, 화면 읽기용 숨은 글이 칸마다 하나")
+  assert.equal(count(html, /입력한 값은 AI Works 에서 쓸 값으로 저장될 거예요\. AAS 는 바꾸지 않아요\. 저장하는 기능을 준비 중이라 지금은 가져온 AAS 값으로 등록돼요\./g), 3, "풍선 안내는 눌러 볼 때만 뜨고, 화면 읽기용 숨은 글이 칸마다 하나")
   assert.equal(count(html, /data-aas-original/g), 0, "안 고쳤으면 원래 값 줄이 없다")
 
   const edited = await render({ ...full, inferenceEdit: { modality: null, target: "y2", outputNames: "" } })
