@@ -3,6 +3,11 @@
 import { DatasetEngineError, type CandidateEvaluation, type Review, type ReviewItem, type UserDecision } from "@/lib/api/dataset-engine"
 
 /** matched = 엔진이 하나로 정함 · suggested = 후보만 있어 사람이 확인 · unmatched = 후보 없음 · excluded = 사람이 쓰지 않기로 함 */
+/** 사람에게 보이는 엔진 줄에서 영어 코드 머리(예: 「INPUT_ORDER: 」)를 뗀다. 화면에는 우리말 글만 보인다(사람 12-17 「영어 문구 절대 나오면 안 되고」). */
+export function plainIssue(line: string): string {
+  return line.replace(/^\s*[A-Z][A-Z0-9_.]{2,}\s*:\s*/, "")
+}
+
 export type PrepStatus = "matched" | "suggested" | "unmatched" | "excluded"
 
 export type PrepCandidate = {
@@ -105,7 +110,7 @@ export type PrepProblem = { code: string; message: string; issues: string[] }
 export function problemOf(e: unknown): PrepProblem {
   if (e instanceof DatasetEngineError) {
     const validation = (e.detail as { validation?: { issues?: { code?: string; message: string }[] } } | null)?.validation
-    const issues = e.blockingIssues.length ? e.blockingIssues : (validation?.issues ?? []).map((i) => (i.code ? `${i.code}: ${i.message}` : i.message))
+    const issues = e.blockingIssues.length ? e.blockingIssues : (validation?.issues ?? []).map((i) => plainIssue(i.message))
     return { code: e.code ?? `http.${e.status}`, message: e.message, issues }
   }
   return { code: "prep.unexpected", message: e instanceof Error ? e.message : "알 수 없는 오류", issues: [] }
@@ -113,7 +118,7 @@ export function problemOf(e: unknown): PrepProblem {
 
 /** 생성 응답의 검증 줄. 통과하지 못했으면(passed=false) 오류 줄(없으면 모든 줄)이 막힘이고 나머지는 알림이다. 글은 엔진 그대로. */
 export function validationLines(v: { passed: boolean; issues: { code: string; severity: string; message: string }[] } | undefined): { failed: boolean; blocking: string[]; notes: string[] } {
-  const lines = (v?.issues ?? []).map((i) => ({ error: i.severity === "error", text: i.code ? `${i.code}: ${i.message}` : i.message }))
+  const lines = (v?.issues ?? []).map((i) => ({ error: i.severity === "error", text: plainIssue(i.message) }))
   if (v?.passed !== false) return { failed: false, blocking: [], notes: lines.map((l) => l.text) }
   const errors = lines.filter((l) => l.error)
   const blocking = errors.length ? errors : lines

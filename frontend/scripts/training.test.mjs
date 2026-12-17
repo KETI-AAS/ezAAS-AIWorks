@@ -488,7 +488,8 @@ test("2단계(실제): 올리는 줄이 응답을 받은 만큼만 끝으로 보
   assert.match(text(running), /AI 엔진 서버로 올라가서/)
   const issues = ["줄 하나", "줄 둘"]
   const failed = text(html(await prepState({ problem: { code: "http.422", message: "지원하지 않는 형식입니다", issues }, lines: [prepLine("upload", "ingest", "failed")] })))
-  assert.match(failed, /지원하지 않는 형식입니다 \(http\.422\)/)
+  assert.match(failed, /지원하지 않는 형식입니다/)
+  assert.doesNotMatch(failed, /http\.422/, "영어 코드는 화면에 내지 않는다")
   assert.match(failed, /줄 하나 줄 둘/)
   const done = html(await prepState({ stage: "ingested", lines: [prepLine("register", "ingest", "done", "80행")] }))
   assert.doesNotMatch(done, /disabled=""[^>]*>[^<]*다음: 자동 전처리/)
@@ -512,8 +513,9 @@ test("3단계(실제): 자동 연결 · 확인 필요 · 짝 없음 수와 엔�
   assert.match(made, /다음: 추가 학습/)
   const problem = { code: "INPUT_X", message: "막힘", issues: ["INPUT_ORDER: 기대 [x, y], 실제 [x]"] }
   const shown = text(render(PrepReal, { ...props, state: await prepState({ stage: "reviewed", rows, problem }) }))
-  assert.match(shown, /막힘 \(INPUT_X\)/)
-  assert.match(shown, /INPUT_ORDER: 기대 \[x, y\], 실제 \[x\]/)
+  assert.match(shown, /막힘/)
+  assert.match(shown, /기대 \[x, y\], 실제 \[x\]/)
+  assert.doesNotMatch(shown, /INPUT_X|INPUT_ORDER/, "엔진 코드 머리는 떼고 우리말 글만")
 })
 
 test("4단계(실제): 데이터셋 고르는 칸이 없고 만든 데이터의 이름 · 행 수를 쓰며, 만든 것이 없으면 그렇다고 말하고 2단계로 보낸다", async () => {

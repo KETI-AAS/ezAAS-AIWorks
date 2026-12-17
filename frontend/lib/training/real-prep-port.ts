@@ -24,7 +24,7 @@ export type RealPrepOptions = {
   /** 모델의 AAS 를 읽는 법. 기본은 /api/catalog/models/번호 중계. */
   loadAas?: () => Promise<ModelAas>
   /** 만든 학습 데이터셋을 DeployEngine 쪽에서 다시 읽는 법. 기본은 DeployEngine 목록. */
-  readReady?: (id: number) => Promise<ReadyDatasetItem | null>
+  readReady?: (want: ReadyWant) => Promise<ReadyDatasetItem | null>
   /** 다시 읽기 사이에 쉬는 시간(초). */
   intervalSeconds?: number
   pause?: (seconds: number) => Promise<void>
@@ -61,12 +61,15 @@ async function catalogAas(versionId: number | null): Promise<ModelAas> {
 
 const deployProblem = (r: DeployEngineFail | { kind: "wait"; code: string; message: string }): PrepProblem => ({ code: r.code, message: r.message, issues: [] })
 
-async function deployReady(id: number): Promise<ReadyDatasetItem | null> {
+/** 만든 데이터를 AI 엔진 목록에서 찾는 열쇠. DatasetEngine 은 자기 안의 번호(ard_…)를 주므로 DB 번호(숫자)가 아닐 수 있다 — 그때는 우리가 붙인 이름으로 찾는다. */
+export type ReadyWant = { id: number | null; name: string | null }
+
+async function deployReady(want: ReadyWant): Promise<ReadyDatasetItem | null> {
   let before: number | string | null = null
   for (let page = 0; page < READY_PAGES; page++) {
     const r = await deploy.listReadyDatasets({ limit: 100, before })
     if (r.kind !== "ok") throw new Stop(deployProblem(r))
-    const hit = r.data.items.find((i) => i.ai_ready_dataset_id === id)
+    const hit = r.data.items.find((i) => (want.id !== null ? i.ai_ready_dataset_id === want.id : want.name !== null && i.name === want.name))
     if (hit) return hit
     if (r.data.next_before === null || r.data.next_before === undefined) return null
     before = r.data.next_before
@@ -212,17 +215,18 @@ export function realPrepPort({ model, engine = createDatasetEngine(), loadAas, r
             if (v.failed) throw new Stop({ code: "dataset_engine.validation_failed", message: "만든 데이터가 엔진의 검사를 통과하지 못했어요.", issues: v.blocking })
             return { value: { d, notes: v.notes }, detail: `${count(d.record_count)}행 · 열 ${count(d.column_count)}개` }
           })
-          const id = Number(made.d.ai_ready_dataset_id)
+          const engineId = Number(made.d.ai_ready_dataset_id)
+          const want: ReadyWant = { id: Number.isInteger(engineId) && engineId > 0 ? engineId : null, name: made.d.name ?? null }
           const ready = await step(mine, "readback", async () => {
-            if (!Number.isInteger(id) || id <= 0) throw new Stop({ code: "prep.bad_dataset_id", message: "엔진이 준 데이터셋 번호를 숫자로 읽을 수 없어요.", issues: [] })
-            const r = await (readReady ?? deployReady)(id)
+            if (want.id === null && !want.name) throw new Stop({ code: "prep.bad_dataset_id", message: "만든 데이터를 AI 엔진 목록에서 찾을 열쇠(번호 · 이름)가 없어요.", issues: [] })
+            const r = await (readReady ?? deployReady)(want)
             if (!r) throw new Stop({ code: "prep.dataset_not_listed", message: "AI 엔진의 학습 데이터 목록에 아직 보이지 않아요.", issues: [] })
             return { value: r, detail: null }
           })
           update((s) => ({
             ...s,
             stage: "generated",
-            dataset: { id, name: ready.name ?? made.d.name, rows: ready.record_count ?? made.d.record_count, columns: ready.column_count ?? made.d.column_count, notes: made.notes },
+            dataset: { id: ready.ai_ready_dataset_id, name: ready.name ?? made.d.name, rows: ready.record_count ?? made.d.record_count, columns: ready.column_count ?? made.d.column_count, notes: made.notes },
           }))
         },
       )
