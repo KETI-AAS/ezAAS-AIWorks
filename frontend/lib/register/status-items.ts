@@ -37,7 +37,7 @@ const ROWS: { group: StatusGroup["group"]; title: string; rows: Row[] }[] = [
     group: "dataset",
     title: "데이터셋 정보",
     rows: [
-      { keys: ["dataset.file"], label: "데이터셋 파일", always: false },
+      { keys: ["dataset.file"], label: "데이터셋 파일", always: true },
       { keys: ["dataset.title"], label: "데이터셋 이름", always: true },
       { keys: ["dataset.category"], label: "데이터 카테고리", always: true },
       { keys: ["dataset.task"], label: "태스크", always: true },

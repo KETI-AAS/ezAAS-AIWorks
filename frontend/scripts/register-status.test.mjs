@@ -35,18 +35,18 @@ registerHooks({
 
 const load = (path) => import(pathToFileURL(join(root, path)).href)
 const miss = (...keys) => keys.map((key) => ({ key, message: `${key} 비었음` }))
-const ALL = ["model.path", "model.inference", "model.title", "model.task", "model.summary", "model.keywords", "dataset.title", "dataset.category", "dataset.task", "dataset.summary", "dataset.keywords", "pair.visibility"]
+const ALL = ["model.path", "dataset.file", "model.inference", "model.title", "model.task", "model.summary", "model.keywords", "dataset.title", "dataset.category", "dataset.task", "dataset.summary", "dataset.keywords", "pair.visibility"]
 
-test("빈 초안 — 늘 보이는 줄 열둘이 모두 안 됨, 파일 줄은 「모델 파일」 하나 · 다음 불가", async () => {
+test("빈 초안 — 늘 보이는 줄 열셋이 모두 안 됨 · 다음 불가", async () => {
   const { statusOf } = await load("lib/register/status-items.ts")
   const s = statusOf({ path: null }, { missing: miss(...ALL), passThrough: false })
-  assert.deepEqual(s.groups.map((g) => [g.group, g.total, g.done]), [["model", 6, 0], ["dataset", 5, 0], ["pair", 1, 0]])
-  assert.deepEqual([s.done, s.total, s.ready], [0, 12, false])
+  assert.deepEqual(s.groups.map((g) => [g.group, g.total, g.done]), [["model", 6, 0], ["dataset", 6, 0], ["pair", 1, 0]])
+  assert.deepEqual([s.done, s.total, s.ready], [0, 13, false])
   const file = s.groups[0].items[0]
   assert.deepEqual([file.label, file.jump[0], file.message], ["모델 파일", "model.path", "model.path 비었음"])
 })
 
-test("모델 파일 하나씩 — 기준 입력 줄이 생기고, 채운 줄은 체크 · 기준 답 · 데이터셋 파일은 걸릴 때만 보인다", async () => {
+test("모델 파일 하나씩 — 기준 입력 줄이 생기고, 채운 줄은 체크 · 기준 답은 걸릴 때만 · 데이터셋 파일은 늘(필수)", async () => {
   const { statusOf } = await load("lib/register/status-items.ts")
   const s = statusOf({ path: "files" }, { missing: miss("model.input", "model.answer", "dataset.file", "pair.visibility"), passThrough: false })
   const model = s.groups[0].items.map((i) => [i.label, i.done])
@@ -60,5 +60,5 @@ test("zip 을 그대로 보냄 — 기준 입력 줄이 없고, 다 채우면 �
   const { statusOf } = await load("lib/register/status-items.ts")
   const s = statusOf({ path: "files" }, { missing: [], passThrough: true })
   assert.equal(s.groups[0].items.some((i) => i.label === "기준 입력"), false)
-  assert.deepEqual([s.done, s.total, s.ready], [12, 12, true])
+  assert.deepEqual([s.done, s.total, s.ready], [13, 13, true])
 })

@@ -94,8 +94,8 @@ test("값 칸마다 출처 줄이 하나씩 있고, AAS 값 · 데이터셋 파�
   assert.equal(count(html, /data-value-field/g), count(html, /data-source-line/g))
   assert.equal(count(html, /data-source-line/g), 16)
   const seen = text(html)
-  for (const line of ["Model Hub에는 정형 데이터로 적혀 있어요.", "Model Hub에는 target로 적혀 있어요.", "Model Hub에는 predicted로 적혀 있어요.", "Model Hub에는 회귀로 적혀 있어요.", "Model Hub에는 3.11로 적혀 있어요.", "Model Hub에는 Regression로 적혀 있어요.", "데이터셋 파일에서 읽었어요.", "직접 입력했어요."]) assert.ok(seen.includes(line), line)
-  assert.match(text(await render({ ...full, model: { ...words, task: "OCR" } })), /직접 고쳤어요\. Model Hub에는 Regression로 적혀 있어요\./)
+  for (const line of ["AAS에는 정형 데이터로 적혀 있어요.", "AAS에는 target로 적혀 있어요.", "AAS에는 predicted로 적혀 있어요.", "AAS에는 회귀로 적혀 있어요.", "AAS에는 3.11로 적혀 있어요.", "AAS에는 Regression로 적혀 있어요.", "데이터셋 파일에서 읽었어요.", "직접 입력했어요."]) assert.ok(seen.includes(line), line)
+  assert.match(text(await render({ ...full, model: { ...words, task: "OCR" } })), /직접 고쳤어요\. AAS에는 Regression로 적혀 있어요\./)
 })
 
 test("칸 이름은 한국어 + 영어 병기고, 파일 칸에는 「왜 주나」 한 줄이 있다", async () => {
@@ -141,7 +141,7 @@ test("「다음」 이 안 되는 까닭은 누르기 전에도 한 줄로 보�
     return blocker(renderToStaticMarkup(React.createElement(AssetInputView, { scope: 1, draft, facts: f, check, showError: () => false, onTouch: none, onChange: none, onNext: none })))
   }
   const weld = await pickedOf("weld-qc-bundle")
-  const why = "아직 다음으로 갈 수 없어요. 이 Model Hub 항목에는 추론에 필요한 정보(모달리티 · 타깃 열 · 출력 이름)가 적혀 있지 않아 등록할 수 없어요. Model Hub에 적은 뒤 다시 골라 주세요."
+  const why = "아직 다음으로 갈 수 없어요. 이 항목의 AAS에는 추론에 필요한 정보(모달리티 · 타깃 열 · 출력 이름)가 적혀 있지 않아 등록할 수 없어요. Model Hub에서 AAS에 적은 뒤 다시 골라 주세요."
   assert.equal(await quiet({}, weld), why)
   assert.equal(await quiet({ ...full, path: "zip", modelFile: new File(["x"], "a.zip"), category: "이미지 데이터" }, weld), why)
   assert.equal(await quiet({}), "아직 다음으로 갈 수 없어요. 모델 파일이나 묶음(zip)을 올려 주세요.")
@@ -162,7 +162,7 @@ test("문제 유형은 AAS 로 미리 채워지고 사람이 고친다. 태스�
   const changed = { ...full, datasetFile: labelled, problem: "classification" }
   const html = await render(changed)
   assert.match(html, /<option value="classification"[^>]*selected=""/)
-  assert.match(text(html), /직접 고쳤어요\. Model Hub에는 회귀로 적혀 있어요\./)
+  assert.match(text(html), /직접 고쳤어요\. AAS에는 회귀로 적혀 있어요\./)
   const line = "고른 태스크는 Regression, 문제 유형은 분류예요. 서로 달라요 — 이대로도 등록할 수 있어요."
   assert.deepEqual(notices(html), [line, line])
   assert.equal(nextOff(html), false)

@@ -34,9 +34,9 @@ export function originOf(
 export function sourceLine(o: Origin): string {
   switch (o.kind) {
     case "aas":
-      return `Model Hub에는 ${o.aas}로 적혀 있어요.`
+      return `AAS에는 ${o.aas}로 적혀 있어요.`
     case "edited":
-      return `직접 고쳤어요. Model Hub에는 ${o.aas}로 적혀 있어요.`
+      return `직접 고쳤어요. AAS에는 ${o.aas}로 적혀 있어요.`
     case "datasetFile":
       return "데이터셋 파일에서 읽었어요."
     case "modelFile":
@@ -46,7 +46,7 @@ export function sourceLine(o: Origin): string {
     case "typed":
       return "직접 입력했어요."
     case "missing":
-      return "Model Hub에 적혀 있지 않아요."
+      return "AAS에 적혀 있지 않아요."
     case "own":
       return "직접 적는 값이에요."
   }

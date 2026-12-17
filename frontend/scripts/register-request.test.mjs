@@ -142,12 +142,17 @@ test("데이터셋 파일은 먼저 올릴 재료로, 개요 · 키워드 · 공
   assert.equal(withDatasetSha(got.materials.headers, "ab")["X-Dataset-Sha256"], "ab")
 })
 
-test("묶음 zip 길: 고른 파일이 몸통 그대로고, 데이터셋 파일 없이도 재료가 나온다", async () => {
+// 12-17 사람: 데이터셋 파일은 필수(AAS · 모델 · 데이터셋 한 짝). 앞의 「데이터셋 파일 없이도 재료가 나온다」 를 뒤집음.
+test("묶음 zip 길: 고른 파일이 몸통 그대로고, 데이터셋 파일이 없으면 그 칸을 짚는다", async () => {
   const zip = new File([new Uint8Array([80, 75, 3, 4])], "ready.zip")
-  const got = await materialsOf(ready({ path: "zip", modelFile: zip, datasetFile: null }))
+  const without = await materialsOf(ready({ path: "zip", modelFile: zip, datasetFile: null }))
+  assert.equal(without.ok, false)
+  assert.equal(without.missing.key, "dataset.file")
+  const dataset = new File(["a,b,y\n1,2.5,3\n"], "학습.csv")
+  const got = await materialsOf(ready({ path: "zip", modelFile: zip, datasetFile: dataset }))
   assert.ok(got.ok, JSON.stringify(got))
   assert.equal(got.materials.bundle, zip)
-  assert.equal(got.materials.dataset, null)
+  assert.equal(got.materials.dataset.file, dataset)
 })
 
 test("파일 하나씩 길: 기준 입력은 데이터셋 첫 줄이거나 고른 파일이고, 둘 다 없으면 그 칸을 짚는다", async () => {
@@ -155,7 +160,9 @@ test("파일 하나씩 길: 기준 입력은 데이터셋 첫 줄이거나 고�
   assert.equal(none.ok, false)
   assert.equal(none.missing.key, "model.input")
 
-  const own = await materialsOf(ready({ datasetFile: null, inputFile: new File(["a,b\n1,2\n"], "input.csv") }))
+  const ownNoDataset = await materialsOf(ready({ datasetFile: null, inputFile: new File(["a,b\n1,2\n"], "input.csv") }))
+  assert.equal(ownNoDataset.missing.key, "dataset.file", "기준 입력을 따로 줘도 데이터셋 파일은 필수")
+  const own = await materialsOf(ready({ inputFile: new File(["a,b\n1,2\n"], "input.csv") }))
   assert.ok(own.ok, JSON.stringify(own))
   assert.ok(Buffer.from(await own.materials.bundle.arrayBuffer()).includes("entry.py"))
 })

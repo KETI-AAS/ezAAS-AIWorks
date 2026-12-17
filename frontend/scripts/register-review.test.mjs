@@ -61,7 +61,8 @@ const csv = file("train.csv", "a,b,target\n1,2,3\n")
 const input = file("input.csv", "a,b\n1,2\n")
 const answer = file("answer.csv", "target\n3\n")
 const files = { path: "files", modelFile: file("m.cbm"), datasetFile: csv, model: words, dataset: words, visibility: "공개" }
-const zip = { ...files, path: "zip", modelFile: file("내 묶음.zip"), datasetFile: null, category: "표형 데이터" }
+// 12-17 사람: 데이터셋 파일은 필수(AAS · 모델 · 데이터셋 한 짝) — zip 길도 데이터셋 파일을 든다.
+const zip = { ...files, path: "zip", modelFile: file("내 묶음.zip"), category: "표형 데이터" }
 
 async function at(change) {
   const draft = { ...newDraft(facts), ...change }

@@ -156,7 +156,7 @@ const CHECKING_MESSAGE = "파일을 확인하고 있어요."
 function inferenceBlock(d: Draft, facts: AasFacts, labels: DatasetLabels | null, reason: string): string {
   const { modality, outputTarget, outputNames, problem } = facts.prefill
   const absent = [!modality.value && "모달리티", !outputTarget.value && "타깃 열", !outputNames.value.length && "출력 이름"].filter(Boolean)
-  if (absent.length) return `이 Model Hub 항목에는 추론에 필요한 정보(${absent.join(" · ")})가 적혀 있지 않아 등록할 수 없어요. Model Hub에 적은 뒤 다시 골라 주세요.`
+  if (absent.length) return `이 항목의 AAS에는 추론에 필요한 정보(${absent.join(" · ")})가 적혀 있지 않아 등록할 수 없어요. Model Hub에서 AAS에 적은 뒤 다시 골라 주세요.`
   const chosen = d.problem || problem.value
   if (chosen === "classification") {
     if (!d.datasetFile) return "분류 모델이에요. 분류 값을 읽을 데이터셋 파일(CSV)을 올려 주세요."
@@ -235,7 +235,9 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
   if (builds && answerGap) missing.push({ key: "model.answer", message: answerGap })
   if (!inference.ok) missing.push({ key: "model.inference", message: inferenceBlock(d, facts, labels, inference.reason) })
   missing.push(...textMissing("model", d.model))
-  if (dataset.kind === "error") missing.push({ key: "dataset.file", message: dataset.message })
+  // 12-17 사람: 등록은 AAS · 모델 파일 · 데이터셋 파일 셋이 한 짝(AI 페어)이라 데이터셋 파일은 필수.
+  if (!d.datasetFile) missing.push({ key: "dataset.file", message: "데이터셋 파일을 올려 주세요." })
+  else if (dataset.kind === "error") missing.push({ key: "dataset.file", message: dataset.message })
   else if (dataset.kind === "checking") missing.push({ key: "dataset.file", message: CHECKING_MESSAGE })
   const category = categoryOf(d, facts)
   const texts = textMissing("dataset", d.dataset)
