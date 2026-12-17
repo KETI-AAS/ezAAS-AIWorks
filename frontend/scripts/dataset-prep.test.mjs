@@ -269,7 +269,7 @@ test("기다림: 부르면 곧 돌아오고, 엔진이 답할 때까지 「돌�
     open()
     const { s } = await settle(port, port.read())
     assert.equal(s.stage, "ingested")
-    assert.equal(pauses.length >= 0, true)
+    assert.ok(pauses.every((v) => v === 0.5), "쉬는 시간은 포트가 정한 값")
     pauses.length = 0
     await port.pause()
     assert.deepEqual(pauses, [0.5])
