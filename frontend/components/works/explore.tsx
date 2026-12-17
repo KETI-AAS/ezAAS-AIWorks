@@ -33,13 +33,17 @@ type FacetKey = "task" | "dataType" | "industry"
 
 const FACETS: { key: FacetKey; label: string; modes: Mode[] }[] = [
   { key: "task", label: "적용 Task", modes: ["models", "datasets", "pairs"] },
-  { key: "dataType", label: "데이터 유형", modes: ["models", "datasets", "pairs"] },
+  { key: "dataType", label: "유형", modes: ["models", "datasets", "pairs"] },
   { key: "industry", label: "산업 분야", modes: ["models", "datasets", "pairs"] },
 ]
 
 const FIXED_OPTIONS: Partial<Record<FacetKey, readonly string[]>> = {
   task: TASK_TYPES,
   dataType: Object.keys(DETAIL_TYPES_BY_CATEGORY),
+}
+
+function facetOptionLabel(key: FacetKey, value: string) {
+  return key === "dataType" ? value.replace(/ 데이터$/, "") : value
 }
 
 function buildRows(mode: Mode, models: LiveModel[], datasets: LiveDataset[], assetPairs: LivePair[]): Row[] {
@@ -199,7 +203,7 @@ export function Explore({ mode, initialTask, models, datasets, assetPairs, catal
                       )}
                     >
                       <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggle(f.key, value)} className="size-4 accent-[var(--primary)]" />
-                      <span className="flex-1">{value}</span>
+                      <span className="flex-1">{facetOptionLabel(f.key, value)}</span>
                       <span className="text-sm tabular-nums text-muted-foreground">{count}</span>
                     </label>
                   )
@@ -243,7 +247,7 @@ export function Explore({ mode, initialTask, models, datasets, assetPairs, catal
               {active.map(({ k, v }) => (
                 <li key={`${k}:${v}`}>
                   <button type="button" onClick={() => toggle(k, v)} className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground">
-                    {v} <X aria-hidden className="size-3.5" />
+                    {facetOptionLabel(k, v)} <X aria-hidden className="size-3.5" />
                     <span className="sr-only">조건 빼기</span>
                   </button>
                 </li>

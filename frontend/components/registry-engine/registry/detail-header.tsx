@@ -52,6 +52,7 @@ type DetailHeaderProps = {
   }
   /** Extra action buttons rendered alongside the favorite / primary action. */
   actions?: React.ReactNode
+  secondaryAction?: React.ReactNode
   pairInfo?: {
     dataset: {
       name: string
@@ -82,6 +83,7 @@ export function DetailHeader({
   stats,
   primaryAction,
   actions,
+  secondaryAction,
   pairInfo,
 }: DetailHeaderProps) {
   const isPairLayout = layout === "pair"
@@ -223,7 +225,7 @@ export function DetailHeader({
 
           {/* 하단: 다운로드 수 / 즐겨찾기 수 / Deploy 한 줄 정렬 */}
           {!isPairLayout && (
-          <div className="flex flex-wrap items-center justify-end gap-y-4 sm:flex-nowrap sm:gap-y-0">
+          <div className={cn("flex flex-wrap items-center justify-end gap-y-4 sm:flex-nowrap sm:gap-y-0", secondaryAction && "gap-x-2")}>
             {stats?.[0] && (
               <div className="flex min-w-24 flex-1 items-center justify-center gap-3 px-2 sm:min-w-32 sm:flex-none sm:px-4">
                 <Download className="size-6 shrink-0 text-primary" />
@@ -293,6 +295,7 @@ export function DetailHeader({
                 )}
               </>
             )}
+            {secondaryAction}
           </div>
           )}
         </div>

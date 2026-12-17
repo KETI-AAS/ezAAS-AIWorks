@@ -2,28 +2,21 @@
 
 import Image from "next/image"
 import Link from "next/link"
+import type { ReactNode } from "react"
 
 import {
   ArrowRight,
-  Building2,
-  Camera,
   Download,
-  Database,
   HardDrive,
-  Info,
-  Mail,
-  MapPin,
-  User,
-  Workflow,
 } from "lucide-react"
 
 import { DetailHeader } from "@/components/registry-engine/registry/detail-header"
-import { LinkedModelCard } from "@/components/registry-engine/registry/linked-model-card"
 import { InfoRow, StatTile } from "@/components/registry-engine/registry/stat-tile"
 import { TaskBadge } from "@/components/registry-engine/registry/task-badge"
-import { VersionTimeline } from "@/components/registry-engine/registry/version-timeline"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StorageFiles } from "@/components/registry-engine/storage/storage-files"
 import type { Dataset, Model } from "@/lib/registry-data"
@@ -97,11 +90,25 @@ export function DatasetDetail({
             </Badge>
           </>
         }
-        primaryAction={{ label: "내려받기 (준비 중)", icon: Download, disabled: true, disabledReason: "등록한 데이터셋 내려받기는 아직 연결 전입니다." }}
+        actions={
+          <Dialog>
+            <DialogTrigger render={<Button size="lg" />}>
+              <Download data-icon="inline-start" />
+              내려받기
+            </DialogTrigger>
+            <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>데이터셋 내려받기</DialogTitle>
+                <DialogDescription>내려받을 파일을 선택하세요.</DialogDescription>
+              </DialogHeader>
+              <StorageFiles sources={versionIds.map((id) => ({ refTable: "dataset_version", refId: id }))} description="데이터셋 버전에 연결된 파일입니다." />
+            </DialogContent>
+          </Dialog>
+        }
       />
 
       <Tabs defaultValue="overview" className="gap-6">
-        <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <div className="no-scrollbar -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
           <TabsList variant="line" className="w-max">
             <TabsTrigger value="overview" className={triggerClass}>
               데이터셋 한눈에 보기
@@ -131,14 +138,7 @@ export function DatasetDetail({
             <Card>
               <CardHeader><CardTitle>구성 및 라벨</CardTitle></CardHeader>
               <CardContent>
-                <dl className="grid gap-5 sm:grid-cols-2">
-                  {composition.map(({ label, value }) => (
-                    <div key={label} className="min-w-0 border-s-2 border-primary/35 ps-3">
-                      <dt className="text-sm text-muted-foreground">{label}</dt>
-                      <dd className="mt-1 font-semibold break-words">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <DetailFields fields={composition} />
               </CardContent>
             </Card>
 
@@ -211,18 +211,7 @@ export function DatasetDetail({
             <section className="flex min-w-0 flex-col gap-4">
               <h3 className="text-xl font-bold">이 데이터로 배운 AI</h3>
               {linkedModels.length === 0 && <p className="text-sm text-muted-foreground">연결된 모델이 없습니다.</p>}
-              {linkedModels.map((model) => (
-                <Link key={model.id} href={`/models/${model.id}`} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 hover:border-primary/40">
-                  <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
-                    <Image src={model.image || "/placeholder.svg"} alt="" fill sizes="56px" className="object-cover" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold break-words">{model.name}</p>
-                    {model.purpose && <p className="text-sm text-muted-foreground">{model.purpose}</p>}
-                  </div>
-                  <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                </Link>
-              ))}
+              {linkedModels.map((model) => <DatasetModelLink key={model.id} model={model} />)}
               {dataset.featureColumns?.length || dataset.target ? (
                 <div className="rounded-xl bg-primary/5 p-4 text-sm">
                   <h4 className="mb-2 font-semibold text-primary">내 데이터를 비슷하게 준비하려면</h4>
@@ -237,142 +226,120 @@ export function DatasetDetail({
           </div>
         </TabsContent>
 
-        {/* 데이터 출처 — Data Source */}
-        <TabsContent value="source" className="flex flex-col gap-6">
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {/* Contact Information */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Building2 className="size-4 text-primary" />
-                  담당자 정보
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <InfoRow
-                  label="조직 (Organization)"
-                  value={
-                    <span className="inline-flex items-center gap-1.5">
-                      <Building2 className="size-3.5 text-muted-foreground" />
-                      {dataset.traceability.contactOrg}
-                    </span>
-                  }
-                />
-                <InfoRow label="부서 (Department)" value={dataset.traceability.department} />
-                <InfoRow
-                  label="담당자 (Contact Person)"
-                  value={
-                    <span className="inline-flex items-center gap-1.5">
-                      <User className="size-3.5 text-muted-foreground" />
-                      {dataset.traceability.contactPerson}
-                    </span>
-                  }
-                />
-                <InfoRow
-                  label="이메일 (Email)"
-                  value={
-                    dataset.traceability.email === NONE ? (
-                      NONE
-                    ) : (
-                    <a
-                      href={`mailto:${dataset.traceability.email}`}
-                      className="inline-flex items-center gap-1.5 font-mono text-xs text-primary underline-offset-4 hover:underline"
-                    >
-                      <Mail className="size-3.5" />
-                      {dataset.traceability.email}
-                    </a>
-                    )
-                  }
-                />
-              </CardContent>
-            </Card>
-
-            {/* Data Collection */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Camera className="size-4 text-primary" />
-                  데이터 수집 정보
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <InfoRow
-                  label="수집 장치 (Data Collector)"
-                  value={
-                    <span className="inline-flex items-center gap-1.5">
-                      <Camera className="size-3.5 text-muted-foreground" />
-                      {dataset.traceability.dataCollector}
-                    </span>
-                  }
-                />
-                <InfoRow
-                  label="수집 환경 (Collection Environment)"
-                  value={
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="size-3.5 text-muted-foreground" />
-                      {dataset.traceability.environmentConditions}
-                    </span>
-                  }
-                />
-                <InfoRow
-                  label="추가 정보 (Additional Information)"
-                  value={
-                    <span className="inline-flex items-start gap-1.5 text-pretty">
-                      <Info className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                      {dataset.traceability.additionalInfo}
-                    </span>
-                  }
-                />
-              </CardContent>
-            </Card>
-          </div>
+        <TabsContent value="source">
+          <DatasetInfoCard title="데이터 출처">
+            <InfoGroup title="담당자 정보">
+              <InfoRow label="조직" value={dataset.traceability.contactOrg} />
+              <InfoRow label="부서" value={dataset.traceability.department} />
+              <InfoRow label="담당자" value={dataset.traceability.contactPerson} />
+              <InfoRow label="이메일" value={dataset.traceability.email === NONE ? NONE : (
+                <a href={`mailto:${dataset.traceability.email}`} className="text-primary underline-offset-4 hover:underline">
+                  {dataset.traceability.email}
+                </a>
+              )} />
+            </InfoGroup>
+            <InfoGroup title="데이터 수집 정보">
+              <InfoRow label="수집 장치" value={dataset.traceability.dataCollector} />
+              <InfoRow label="수집 환경" value={dataset.traceability.environmentConditions} />
+              <InfoRow label="추가 정보" value={dataset.traceability.additionalInfo} />
+            </InfoGroup>
+          </DatasetInfoCard>
         </TabsContent>
 
-        {/* 연계 정보 — Linked Models + Traceability */}
-        <TabsContent value="links" className="flex flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Workflow className="size-4 text-primary" />이 데이터셋을 사용하는 AI 모델
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <div className="flex items-center gap-3 rounded-xl border border-dashed border-border bg-muted/40 p-4">
-                <Badge className="gap-1.5">
-                  <Database className="size-3.5" />
-                  {dataset.name}
-                </Badge>
-                <ArrowRight className="size-4 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">
-                  {linkedModels.length}개 모델에 학습 데이터로 연계되어 있습니다
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {linkedModels.map((model) => (
-                  <LinkedModelCard key={model.id} model={model} />
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+        <TabsContent value="links">
+          <DatasetInfoCard title="연계 정보">
+            <InfoGroup title="학습 데이터">
+              <InfoRow label="데이터셋" value={dataset.name} />
+              <InfoRow label="연결된 모델" value={`${linkedModels.length}개`} />
+            </InfoGroup>
+            <InfoGroup title="이 데이터로 배운 AI">
+              {linkedModels.map((model) => (
+                <InfoRow key={model.id} label={model.task} value={
+                  <Link href={`/models/${model.id}`} className="inline-flex items-center gap-2 break-all text-primary hover:underline">
+                    {model.name}
+                    <ArrowRight aria-hidden className="size-4 shrink-0" />
+                  </Link>
+                } />
+              ))}
+              {linkedModels.length === 0 && <p className="py-3 text-sm text-muted-foreground">연결된 모델이 없습니다.</p>}
+            </InfoGroup>
+          </DatasetInfoCard>
         </TabsContent>
 
-        {/* 버전 히스토리 */}
         <TabsContent value="versions">
-          <Card>
-            <CardHeader>
-              <CardTitle>버전 히스토리</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <VersionTimeline versions={dataset.versions} />
-            </CardContent>
-          </Card>
+          <DatasetInfoCard title="버전 히스토리">
+            <InfoGroup title="버전 요약">
+              <InfoRow label="최신 버전" value={dataset.versions[0]?.version ?? NONE} />
+              <InfoRow label="등록된 버전" value={`${dataset.versions.length}개`} />
+            </InfoGroup>
+            <InfoGroup title="변경 기록">
+              {dataset.versions.map((entry) => (
+                <InfoRow key={entry.version} label={entry.version} value={
+                  <span className="flex flex-col gap-1">
+                    <span>{entry.changes}</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {entry.date} · 작성자 {entry.author}
+                    </span>
+                  </span>
+                } />
+              ))}
+              {dataset.versions.length === 0 && <p className="py-3 text-sm text-muted-foreground">등록된 버전이 없습니다.</p>}
+            </InfoGroup>
+          </DatasetInfoCard>
         </TabsContent>
+
       </Tabs>
 
-      {/* 라이브: RustFS 에 저장된 데이터 파일 */}
-      {versionIds && (
-        <StorageFiles sources={versionIds.map((id) => ({ refTable: "dataset_version", refId: id }))} />
-      )}
     </div>
+  )
+}
+
+
+function DatasetInfoCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card className="gap-4">
+      <CardHeader>
+        <h2 className="text-lg font-semibold">{title}</h2>
+      </CardHeader>
+      <CardContent className="grid gap-6 md:grid-cols-2">{children}</CardContent>
+    </Card>
+  )
+}
+
+function InfoGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="min-w-0">
+      <h3 className="mb-2 border-s-2 border-primary ps-3 font-semibold text-primary">{title}</h3>
+      <dl>{children}</dl>
+    </section>
+  )
+}
+
+
+function DetailFields({ fields }: { fields: { label: string; value: ReactNode }[] }) {
+  return (
+    <dl className="grid gap-5 sm:grid-cols-2">
+      {fields.map(({ label, value }) => (
+        <div key={label} className="min-w-0 border-s-2 border-primary/35 ps-3">
+          <dt className="text-sm text-muted-foreground">{label}</dt>
+          <dd className="mt-1 font-semibold break-words">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function DatasetModelLink({ model }: { model: Model }) {
+  return (
+    <Link href={`/models/${model.id}`} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 hover:border-primary/40">
+      <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
+        <Image src={model.image || "/placeholder.svg"} alt="" fill sizes="56px" className="object-cover" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold break-words">{model.name}</p>
+        {model.purpose && <p className="text-sm text-muted-foreground">{model.purpose}</p>}
+      </div>
+      <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </Link>
   )
 }
