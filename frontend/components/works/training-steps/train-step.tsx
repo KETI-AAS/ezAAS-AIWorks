@@ -8,6 +8,7 @@ import type { Dataset, Model, TrainModelInfo, TrainParam, TrainRunSnapshot } fro
 import { jobFailureMessage } from "@/lib/deploy-engine/messages"
 import { cn } from "@/lib/utils"
 import type { Blocked } from "@/lib/works/train/blocked"
+import type { PrepDataset } from "@/lib/works/train/prep-state"
 import { paramTipKey, TRAIN_GLOSSARY } from "@/lib/works/train/glossary"
 import { isTerminal, progressOf, statusText } from "@/lib/works/train/run-view"
 import { countParam, paramError, paramLabel, paramWhy, rangeHint, sourceText, splitError, splitMethodError, splitMethodsOf, SPLIT_METHOD_LABELS, type Split, type TrainForm } from "@/lib/works/train/settings"
@@ -17,6 +18,8 @@ type Props = {
   dataset: Pick<Dataset, "name"> | null
   fileName: string | null
   info: TrainModelInfo | null
+  /** 실제 출처: 2 · 3단계에서 만든 학습 데이터. 주면 목록에서 고르는 칸이 없고 이것만 쓴다(null 이면 아직 못 만든 것). 없으면(undefined) 견본 — 목록에서 고른다. */
+  made?: PrepDataset | null
   /** 고른 데이터셋의 열 이름. 화면이 아는 경우에만 — 없으면 시간 열을 글로 적게 한다. */
   columns?: string[] | null
   form: TrainForm
@@ -32,7 +35,7 @@ type Props = {
   /** 멈추기를 이미 보냈다. */
   canceling?: boolean
   onResult: () => void
-  onGo: (to: "model" | "prep") => void
+  onGo: (to: "model" | "data" | "prep") => void
   headingRef?: React.Ref<HTMLHeadingElement>
 }
 
@@ -154,13 +157,40 @@ function SplitFields({ info, columns, form, onForm }: Pick<Props, "info" | "colu
   )
 }
 
-function Settings({ info, columns, form, onForm }: Pick<Props, "info" | "columns" | "form" | "onForm">) {
+/** 2 · 3단계에서 만든 학습 데이터. 이름 · 행 수는 AI 엔진에서 다시 읽은 값이다. */
+function MadeData({ made, onGo }: { made: PrepDataset | null; onGo: Props["onGo"] }) {
+  if (made === null) {
+    return (
+      <div role="status" className="flex flex-col items-start gap-1.5 rounded-xl border border-border p-5">
+        <span className="font-semibold">학습 데이터</span>
+        <p className="text-[15px]">아직 만든 학습 데이터가 없어요.</p>
+        <button type="button" onClick={() => onGo("data")} className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary hover:underline">
+          2단계로 가서 파일 올리기 <ArrowRight aria-hidden className="size-4" />
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-1 rounded-xl border border-border p-5">
+      <span className="font-semibold">학습 데이터</span>
+      <span className="break-all text-[15px]">{made.name ?? `데이터셋 ${made.id}`}</span>
+      <span className="text-sm tabular-nums text-muted-foreground">
+        {made.rows === null ? "행 수 아직 없음" : `${made.rows.toLocaleString("ko-KR")}행`}
+        {made.columns === null ? "" : ` · 열 ${made.columns.toLocaleString("ko-KR")}개`}
+      </span>
+      <span className="text-sm text-muted-foreground">2 · 3단계에서 올려 만든 데이터예요. 이 데이터로 학습해요.</span>
+    </div>
+  )
+}
+
+function Settings({ info, made, onGo, columns, form, onForm }: Pick<Props, "info" | "made" | "onGo" | "columns" | "form" | "onForm">) {
   const algorithm = info?.contract.algorithm ?? null
   const count = info && algorithm ? info.contract.params.find((p) => p.name === countParam(algorithm)) : undefined
   const others = info ? info.contract.params.filter((p) => p !== count) : []
   return (
     <div className="flex flex-col gap-5">
-      {info ? (
+      {made !== undefined ? <MadeData made={made} onGo={onGo} /> : null}
+      {info && made === undefined ? (
         <label className="flex flex-col gap-1.5">
           <span className="font-semibold">학습 데이터</span>
           <select value={form.datasetId ?? ""} onChange={(e) => onForm({ ...form, datasetId: e.target.value ? Number(e.target.value) : null })} className={INPUT}>
@@ -256,7 +286,7 @@ export function TrainStep(p: Props) {
         <h2 ref={p.headingRef} tabIndex={-1} id="t-train" className="text-2xl font-bold outline-none">
           {status === undefined ? "어떻게 학습할까요?" : (HEADINGS[status] ?? "AI가 내 데이터를 배우고 있어요")}
         </h2>
-        {run ? <Running run={run} split={p.form.split} /> : <Settings info={p.info} columns={p.columns} form={p.form} onForm={p.onForm} />}
+        {run ? <Running run={run} split={p.form.split} /> : <Settings info={p.info} made={p.made} onGo={p.onGo} columns={p.columns} form={p.form} onForm={p.onForm} />}
         {p.problem ? (
           <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-[15px] text-destructive">
             {p.problem.message} ({p.problem.code})
@@ -269,8 +299,8 @@ export function TrainStep(p: Props) {
             {blocked.go === "register" ? (
               <Link href="/register" className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary hover:underline">자산 등록으로 <ArrowRight aria-hidden className="size-4" /></Link>
             ) : blocked.go ? (
-              <button type="button" onClick={() => p.onGo(blocked.go as "model" | "prep")} className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary hover:underline">
-                {blocked.go === "model" ? "1단계로" : "3단계로"} <ArrowRight aria-hidden className="size-4" />
+              <button type="button" onClick={() => p.onGo(blocked.go as "model" | "data" | "prep")} className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary hover:underline">
+                {blocked.go === "model" ? "1단계로" : blocked.go === "data" ? "2단계로" : "3단계로"} <ArrowRight aria-hidden className="size-4" />
               </button>
             ) : null}
           </div>

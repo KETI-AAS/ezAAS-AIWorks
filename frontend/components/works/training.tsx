@@ -5,9 +5,11 @@ import { useEffect, useRef, useState } from "react"
 
 import { DataStep } from "@/components/works/training-steps/data-step"
 import { ModelStep } from "@/components/works/training-steps/model-step"
+import { PrepReal } from "@/components/works/training-steps/prep-real"
 import { PrepOverview, PrepReview } from "@/components/works/training-steps/prep-step"
 import { ResultStep, type RegisterAction } from "@/components/works/training-steps/result-step"
 import { TrainStep } from "@/components/works/training-steps/train-step"
+import { usePrep } from "@/components/works/training-steps/use-prep"
 import type { TrainingData, TrainRunSnapshot } from "@/lib/data-source/contract"
 import type { SourceKind } from "@/lib/data-source/fields"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
@@ -17,6 +19,8 @@ import { blockedReason } from "@/lib/works/train/blocked"
 import { readFile, type FileRead } from "@/lib/works/train/file-read"
 import { historyEntry, initialMapping, mappingRows, reachable, STEPS, type Mapping, type Step } from "@/lib/works/train/flow"
 import { trainPort } from "@/lib/works/train/port"
+import { prepPort } from "@/lib/works/train/prep-port"
+import { chooseColumn, type PrepRow } from "@/lib/works/train/prep-rows"
 import type { TrainPort, TrainResult } from "@/lib/works/train/replay"
 import { isTerminal, type CompareBase } from "@/lib/works/train/run-view"
 import { buildBody, initialForm, type TrainForm } from "@/lib/works/train/settings"
@@ -42,6 +46,10 @@ export function Training({ data, register, mode = "sample" }: { data: TrainingDa
   const [read, setRead] = useState<FileRead | null>(null)
   const [mapping, setMapping] = useState<Mapping>({})
   const [showPrepReview, setShowPrepReview] = useState(false)
+  // 실제 출처: 2 · 3단계는 DatasetEngine 에 올려 학습 데이터를 만든다. 견본은 브라우저에서 읽기만 한다.
+  const real = mode === "real"
+  const prep = usePrep()
+  const [prepRows, setPrepRows] = useState<PrepRow[]>([])
   const [form, setForm] = useState<TrainForm>(() => initialForm(info))
   const [run, setRun] = useState<TrainRunSnapshot | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -72,6 +80,8 @@ export function Training({ data, register, mode = "sample" }: { data: TrainingDa
   }
 
   const clearFile = () => {
+    prep.attach(null)
+    setPrepRows([])
     picked.current = null
     setFile(null)
     setRead(null)
@@ -97,12 +107,30 @@ export function Training({ data, register, mode = "sample" }: { data: TrainingDa
       setRead(result)
       setMapping(initialMapping(info, result))
     })
+    if (real) {
+      prep.attach(prepPort("real", { real: { model: { id: model.id, versionId: catalogModelVersion(model.id), task: model.task ?? null } }, sample: { info, fileName: next.name } }))
+      prep.run((from) => from.ingest(next))
+    }
   }
+
+  // 올리기가 끝났으면 3단계에 들어와 있는 동안 짝 맞추기를 시작한다(한 번 · 막히면 다시 하기 단추로).
+  useEffect(() => {
+    if (real && step === "prep" && prep.state.stage === "ingested" && prep.state.running === null && prep.state.problem === null) prep.run((from) => from.map())
+    // prep.run 은 렌더마다 새로 만들어지지만 같은 ref 를 본다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [real, step, prep.state])
+
+  // 엔진이 보낸 짝 줄을 사람이 고쳐 볼 수 있게 가져온다. 학습 데이터가 만들어지면 그 번호가 4단계 학습에 쓰는 데이터셋이다.
+  useEffect(() => setPrepRows(prep.state.rows), [prep.state.rows])
+  const madeId = prep.state.dataset?.id ?? null
+  useEffect(() => {
+    if (real) setForm((f) => (f.datasetId === madeId ? f : { ...f, datasetId: madeId }))
+  }, [real, madeId])
 
   const unmapped = mappingRows(info, mapping).filter((r) => r.role === "input" && !r.column).length
   const replay = data.replay[model.id] ?? null
   // 견본은 저장해 둔 기록이 있어야 하고, 실제는 엔진이 받는다.
-  const blocked = blockedReason({ info, form, unmapped, canRun: mode === "real" || replay !== null })
+  const blocked = blockedReason({ info, form, unmapped: real ? 0 : unmapped, canRun: real || replay !== null, dataset: real ? "made" : "pick" })
   const running = run !== null && !isTerminal(run.job.status)
 
   // 이 포트가 아직 지금 포트일 때만 받아 쓴다(설정을 바꾸거나 모델을 바꾸면 늦게 온 답은 버린다). 못 받으면 까닭을 남긴다.
@@ -118,7 +146,7 @@ export function Training({ data, register, mode = "sample" }: { data: TrainingDa
 
   const start = async () => {
     const body = info ? buildBody(info, form) : null
-    const datasetName = info?.datasets.find((d) => d.ai_ready_dataset_id === form.datasetId)?.name ?? null
+    const datasetName = real ? (prep.state.dataset?.name ?? null) : (info?.datasets.find((d) => d.ai_ready_dataset_id === form.datasetId)?.name ?? null)
     const next = body ? trainPort(mode, { replay, body, datasetName }) : null
     if (blocked || !next || run || starting.current) return
     starting.current = true
@@ -240,17 +268,31 @@ export function Training({ data, register, mode = "sample" }: { data: TrainingDa
       ) : null}
 
       {step === "data" ? (
-        <DataStep lane={laneOf(model.dataType, null)} file={file} read={read} onPick={pickFile} onClear={clearFile} onNext={() => setStep("prep")} headingRef={headingRef} />
+        <DataStep lane={laneOf(model.dataType, null)} file={file} read={read} live={real ? prep.state : null} onPick={pickFile} onClear={clearFile} onNext={() => setStep("prep")} headingRef={headingRef} />
       ) : null}
 
-      {step === "prep" && file && !showPrepReview ? (
+      {step === "prep" && file && real ? (
+        <PrepReal
+          fileName={file.name}
+          state={prep.state}
+          rows={prepRows}
+          onChoose={(inputId, column) => setPrepRows((rows) => rows.map((r) => (r.inputId === inputId ? chooseColumn(r, column) : r)))}
+          onRetry={() => prep.run((from) => from.map())}
+          onGenerate={() => prep.run((from) => from.generate(prepRows))}
+          onBack={() => setStep("data")}
+          onNext={() => setStep("train")}
+          headingRef={headingRef}
+        />
+      ) : null}
+
+      {step === "prep" && file && !real && !showPrepReview ? (
         <PrepOverview {...prepProps} onBack={() => setStep("data")} onNext={() => {
           setShowPrepReview(true)
           requestAnimationFrame(() => headingRef.current?.focus())
         }} />
       ) : null}
 
-      {step === "prep" && file && showPrepReview ? (
+      {step === "prep" && file && !real && showPrepReview ? (
         <PrepReview {...prepProps} onBack={() => setStep("data")} onNext={() => setStep("train")} />
       ) : null}
 
@@ -260,6 +302,7 @@ export function Training({ data, register, mode = "sample" }: { data: TrainingDa
           dataset={datasets.find((d) => d.id === model.datasetId) ?? null}
           fileName={file?.name ?? null}
           info={info}
+          made={real ? (prep.state.dataset ?? null) : undefined}
           form={form}
           onForm={setForm}
           blocked={blocked}

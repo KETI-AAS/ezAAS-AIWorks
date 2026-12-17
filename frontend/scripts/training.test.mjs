@@ -459,3 +459,129 @@ test("결과 화면: 맞댈 출처가 있으면 지표 · 기존 모델 · 이�
     assert.match(t, /기존 대비 아직 없음/)
   }
 })
+
+// ---- 학습 2 · 3단계 화면 · 4단계 데이터 (실제) · 견본은 그대로
+
+const cand = (column) => ({ column_name: column, similarity: 1, score: 1, tier: "recommended", category: "c", summary: `${column} 요약`, mismatches: [], unknowns: [], needs_confirmation: [], dtype_cast: null, unit_conversion: null })
+const reviewItem = (id, name, over = {}) => ({ input_id: id, input_name: name, order_index: 0, is_required_input: true, requirement: {}, requirement_unknowns: [], candidates: { primary: null, resolution: "r", message: "m", candidates: [] }, state: { status: "pending", column_name: null }, ...over })
+const REVIEW = {
+  build_id: "bld_1",
+  ready_to_confirm: false,
+  blocking_issues: ["[b] 필수 입력항목 매핑 미확정"],
+  items: [
+    reviewItem("in_01", "a", { candidates: { primary: "a", resolution: "r", message: "m", candidates: [cand("a")] } }),
+    reviewItem("in_02", "b", { candidates: { primary: null, resolution: "r", message: "m", candidates: [{ ...cand("b2"), tier: "needs_review" }] } }),
+    reviewItem("in_03", "c", { is_required_input: false }),
+    reviewItem("tg_01", "t", { candidates: { primary: "t", resolution: "r", message: "m", candidates: [cand("t")] } }),
+  ],
+}
+const prepState = async (over = {}) => ({ ...(await load("lib/works/train/prep-state.ts")).EMPTY_PREP, ...over })
+const prepLine = (key, op, status, detail = null) => ({ key, op, label: `줄 ${key}`, status, detail })
+
+test("2단계(실제): 올리는 줄이 응답을 받은 만큼만 끝으로 보이고, 올리는 동안은 다음 단추가 꺼지며, 막힘은 코드와 줄이 그대로 보인다", async () => {
+  const { DataStep } = await load("components/works/training-steps/data-step.tsx")
+  const props = { lane: "table", file: { name: "a.csv", size: 1000 }, read: null, onPick: noop, onClear: noop, onNext: noop }
+  const html = (live) => render(DataStep, { ...props, live })
+  const running = html(await prepState({ running: "ingest", lines: [prepLine("upload", "ingest", "done", "표 1개"), prepLine("source", "ingest", "running"), prepLine("check", "ingest", "waiting")] }))
+  assert.match(text(running), /줄 upload 표 1개/)
+  assert.match(running, /disabled=""[^>]*>[^<]*올리는 중/)
+  assert.match(text(running), /AI 엔진 서버로 올라가서/)
+  const issues = ["줄 하나", "줄 둘"]
+  const failed = text(html(await prepState({ problem: { code: "http.422", message: "지원하지 않는 형식입니다", issues }, lines: [prepLine("upload", "ingest", "failed")] })))
+  assert.match(failed, /지원하지 않는 형식입니다 \(http\.422\)/)
+  assert.match(failed, /줄 하나 줄 둘/)
+  const done = html(await prepState({ stage: "ingested", lines: [prepLine("register", "ingest", "done", "80행")] }))
+  assert.doesNotMatch(done, /disabled=""[^>]*>[^<]*다음: 자동 전처리/)
+  assert.match(text(done), /다음: 자동 전처리/)
+})
+
+test("3단계(실제): 자동 연결 · 확인 필요 · 짝 없음 수와 엔진의 막힘 줄이 보이고, 만든 데이터는 엔진에서 다시 읽은 이름 · 행 수로 보인다", async () => {
+  const { PrepReal } = await load("components/works/training-steps/prep-real.tsx")
+  const { reviewToRows } = await load("lib/works/train/prep-rows.ts")
+  const rows = reviewToRows(REVIEW)
+  const props = { fileName: "a.csv", rows, onChoose: noop, onRetry: noop, onGenerate: noop, onBack: noop, onNext: noop }
+  const t = text(render(PrepReal, { ...props, state: await prepState({ stage: "reviewed", columns: ["a", "b2", "t"], rows, blocking: REVIEW.blocking_issues }) }))
+  assert.match(t, /자동 연결 2 확인 필요 1 짝 없음 1/)
+  assert.match(t, /엔진이 아직 막고 있는 것 \[b\] 필수 입력항목 매핑 미확정/)
+  assert.match(t, /확정하고 학습 데이터 만들기/)
+  const dataset = { id: 42, name: "엔진 이름", rows: 79, columns: 3, notes: ["MISSING_RATIO: 빈 값 비율 높음"] }
+  const made = text(render(PrepReal, { ...props, state: await prepState({ stage: "generated", rows, dataset }) }))
+  assert.match(made, /학습 데이터를 만들었어요/)
+  assert.match(made, /이름 엔진 이름 행 79행 열 3개/)
+  assert.match(made, /MISSING_RATIO: 빈 값 비율 높음/)
+  assert.match(made, /다음: 추가 학습/)
+  const problem = { code: "INPUT_X", message: "막힘", issues: ["INPUT_ORDER: 기대 [x, y], 실제 [x]"] }
+  const shown = text(render(PrepReal, { ...props, state: await prepState({ stage: "reviewed", rows, problem }) }))
+  assert.match(shown, /막힘 \(INPUT_X\)/)
+  assert.match(shown, /INPUT_ORDER: 기대 \[x, y\], 실제 \[x\]/)
+})
+
+test("4단계(실제): 데이터셋 고르는 칸이 없고 만든 데이터의 이름 · 행 수를 쓰며, 만든 것이 없으면 그렇다고 말하고 2단계로 보낸다", async () => {
+  const { TrainStep } = await load("components/works/training-steps/train-step.tsx")
+  const { blockedReason } = await load("lib/works/train/blocked.ts")
+  const { initialForm } = await load("lib/works/train/settings.ts")
+  const data = await sampleTraining()
+  const info = await tableInfo()
+  const base = { model: data.models.at(-1), dataset: null, fileName: "a.csv", info, form: initialForm(info), onForm: noop, run: null, onStart: noop, onRead: noop, onCancel: noop, onSettings: noop, onResult: noop, onGo: noop }
+  const withData = render(TrainStep, { ...base, made: { id: 42, name: "엔진 이름", rows: 79, columns: 3, notes: [] }, blocked: null })
+  assert.match(text(withData), /학습 데이터 엔진 이름 79행 · 열 3개/)
+  assert.doesNotMatch(withData, /골라 주세요<\/option>/)
+  const form = { ...initialForm(info), datasetId: 42 }
+  assert.equal(blockedReason({ info, form, unmapped: 3, canRun: true, dataset: "made" }), null, "짝 수 · 목록은 보지 않는다")
+  const none = blockedReason({ info, form: initialForm(info), unmapped: 0, canRun: true, dataset: "made" })
+  assert.equal(none.go, "data")
+  assert.match(none.text, /아직 만들지 않았어요/)
+  const noneText = text(render(TrainStep, { ...base, made: null, blocked: none }))
+  assert.match(noneText, /아직 만든 학습 데이터가 없어요/)
+  assert.match(noneText, /2단계로 가서 파일 올리기/)
+  assert.match(noneText, /2단계로 /)
+})
+
+test("4단계 요청 본문: 만든 데이터셋 번호가 학습 시작 요청의 ai_ready_dataset_id 로 가고, 번호가 없으면 본문을 만들지 않는다", async () => {
+  const { buildBody, initialForm } = await load("lib/works/train/settings.ts")
+  const info = await tableInfo()
+  assert.equal(buildBody(info, { ...initialForm(info), datasetId: 42 }).ai_ready_dataset_id, 42)
+  assert.equal(buildBody(info, { ...initialForm(info), datasetId: null }), null)
+})
+
+test("견본은 그대로: 올리기 화면은 서버로 보내지 않는다고 말하고 다음 단추가 켜져 있으며, 4단계는 목록에서 고르고, 같은 꼴의 견본 포트는 네트워크 없이 끝난다", async () => {
+  const { DataStep } = await load("components/works/training-steps/data-step.tsx")
+  const { TrainStep } = await load("components/works/training-steps/train-step.tsx")
+  const { blockedReason } = await load("lib/works/train/blocked.ts")
+  const { initialForm } = await load("lib/works/train/settings.ts")
+  const { prepPort } = await load("lib/works/train/prep-port.ts")
+  const info = await tableInfo()
+  const data = await sampleTraining()
+  const read = { kind: "ok", headers: ["a"], rowCount: 2, head: [] }
+  const dataHtml = render(DataStep, { lane: "table", file: { name: "a.csv", size: 1000 }, read, onPick: noop, onClear: noop, onNext: noop })
+  assert.match(text(dataHtml), /데모 환경에서 서버로 보내지지 않아요/)
+  assert.doesNotMatch(dataHtml, /disabled=""[^>]*>[^<]*다음: 자동 전처리/)
+  const stepProps = { model: data.models.at(-1), dataset: null, fileName: "a.csv", info, form: initialForm(info), onForm: noop, blocked: null, run: null, onStart: noop, onRead: noop, onCancel: noop, onSettings: noop, onResult: noop, onGo: noop }
+  assert.match(render(TrainStep, stepProps), /골라 주세요<\/option>/)
+  // made 를 안 주면 순서 그대로: 짝 없음 → 안 고름
+  assert.equal(blockedReason({ info, form: initialForm(info), unmapped: 2, canRun: true }).go, "prep")
+  assert.equal(blockedReason({ info, form: initialForm(info), unmapped: 0, canRun: true }).text, "학습 데이터를 고르지 않았어요.")
+
+  const names = [...info.contract.features.map((x) => x.name), info.contract.target.name]
+  const original = globalThis.fetch
+  let fetched = 0
+  globalThis.fetch = async () => void (fetched += 1)
+  try {
+    const port = prepPort("sample", { real: { model: { id: "x", versionId: null, task: null } }, sample: { info, fileName: "s.csv" } })
+    assert.equal(port.pause, undefined, "견본은 쉬지 않는다")
+    const body = `${names.join(",")}\n${names.map(() => "1").join(",")}\n${names.map(() => "2").join(",")}\n`
+    const ingested = await port.ingest(new File([body], "s.csv"))
+    assert.equal(ingested.stage, "ingested")
+    assert.equal(ingested.running, null)
+    assert.equal(ingested.rowCount, 2)
+    const mapped = await port.map()
+    assert.equal(mapped.stage, "reviewed")
+    assert.ok(mapped.rows.every((r) => r.status === "matched"))
+    const made = await port.generate(mapped.rows)
+    assert.equal(made.stage, "generated")
+    assert.deepEqual([made.dataset.id, made.dataset.rows, made.dataset.columns], [null, 2, names.length])
+    assert.equal(fetched, 0, "견본은 네트워크를 부르지 않는다")
+  } finally {
+    globalThis.fetch = original
+  }
+})

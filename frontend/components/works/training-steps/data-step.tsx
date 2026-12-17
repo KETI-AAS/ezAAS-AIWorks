@@ -1,8 +1,10 @@
 import { ArrowRight, Check, CheckCircle2, FileUp, X } from "lucide-react"
 import { useRef } from "react"
 
+import { PrepLines, PrepProblemBox } from "@/components/works/training-steps/prep-lines"
 import type { InferenceLane } from "@/lib/works/inference-lane"
 import type { FileRead } from "@/lib/works/train/file-read"
+import type { PrepState } from "@/lib/works/train/prep-state"
 
 const TABLE_TEXT = {
   heading: "우리 라인에서 모은 기록을 올려 주세요",
@@ -22,11 +24,13 @@ const TEXT: Record<InferenceLane, { heading: string; needs: string[] }> = {
   },
 }
 
-export function DataStep({ lane, file, read, onPick, onClear, onNext, headingRef }: {
+export function DataStep({ lane, file, read, live = null, onPick, onClear, onNext, headingRef }: {
   lane: InferenceLane
   file: { name: string; size: number } | null
   /** null = 읽는 중 */
   read: FileRead | null
+  /** 실제 출처: 파일을 AI 엔진에 올리는 일의 상태. null 이면 견본(브라우저에서만 읽는다). */
+  live?: PrepState | null
   onPick: (file: File) => void
   onClear: () => void
   onNext: () => void
@@ -34,6 +38,8 @@ export function DataStep({ lane, file, read, onPick, onClear, onNext, headingRef
 }) {
   const ref = useRef<HTMLInputElement>(null)
   const { heading, needs } = TEXT[lane]
+  const uploading = live !== null && live.running === "ingest"
+  const uploaded = live === null || (live.stage !== "none" && live.running === null)
   return (
     <section aria-labelledby="t-data" className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
@@ -67,12 +73,15 @@ export function DataStep({ lane, file, read, onPick, onClear, onNext, headingRef
               </dl>
             )}
             {read?.kind === "unknown" ? <p className="text-sm text-muted-foreground">{read.why}</p> : null}
+            {live ? <PrepLines lines={live.lines} op="ingest" /> : null}
+            {live?.problem ? <PrepProblemBox problem={live.problem} /> : null}
             <button
               type="button"
               onClick={onNext}
-              className="inline-flex h-12 items-center justify-center gap-2 self-start rounded-lg bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary/90"
+              disabled={!uploaded}
+              className="inline-flex h-12 items-center justify-center gap-2 self-start rounded-lg bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
             >
-              다음: 자동 전처리 <ArrowRight aria-hidden className="size-4" />
+              {uploading ? "올리는 중…" : "다음: 자동 전처리"} <ArrowRight aria-hidden className="size-4" />
             </button>
           </div>
         ) : (
@@ -97,7 +106,7 @@ export function DataStep({ lane, file, read, onPick, onClear, onNext, headingRef
             </li>
           ))}
         </ul>
-        <p className="text-sm text-muted-foreground">파일은 데모 환경에서 서버로 보내지지 않아요.</p>
+        <p className="text-sm text-muted-foreground">{live === null ? "파일은 데모 환경에서 서버로 보내지지 않아요." : "파일은 AI 엔진 서버로 올라가서 학습 데이터를 만드는 데 쓰여요."}</p>
       </aside>
     </section>
   )
