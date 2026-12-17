@@ -177,3 +177,50 @@ test("문제 유형은 AAS 로 미리 채워지고 사람이 고친다. 태스�
   assert.deepEqual(notices(await render({ ...full, model: { ...words, task: "OCR" } })), [])
   assert.equal(notices(await render({ ...full, model: { ...words, task: "Classification" } })).length, 2)
 })
+
+// 12-17 사람: 용어는 정확히 — 낯선 말은 정식 용어로 검색할 수 있게 하거나 ⓘ 풀이를 단다. 「계약서」 는 다른 뜻과 겹쳐 뺀다.
+const { GLOSSARY, glossaryKeyOfLabel } = await load("lib/register/glossary.ts")
+const { FIELD_NAME } = await load("lib/register/field-names.ts")
+const tipsOf = (html) => [...html.matchAll(/<button[^>]*aria-label="([^"]+) 설명"[^>]*aria-describedby="([^"]+)"/g)].map((m) => ({ term: m[1], describedBy: m[2] }))
+
+test("용어 풀이의 열쇠는 모두 칸 이름(FIELD_NAME) 아니면 추론 정보이고, 정식 용어와 풀이가 비어 있지 않다", () => {
+  for (const [key, entry] of Object.entries(GLOSSARY)) {
+    assert.ok(key === "inference" || key in FIELD_NAME, `${key} 는 FIELD_NAME 에 없다`)
+    assert.ok(entry.term.includes("(") && entry.body.length > 10, key)
+    if (key !== "inference") assert.equal(glossaryKeyOfLabel(FIELD_NAME[key]), key, `${key} 의 칸 이름으로 되찾아야 한다`)
+  }
+  assert.equal(glossaryKeyOfLabel("제목 (Title)"), null)
+})
+
+test("2단계 칸마다 풀이가 있는 이름 뒤에 ⓘ 가 붙고, 정식 용어가 버튼 이름이며 풀이가 설명으로 이어진다", async () => {
+  const html = await render(full)
+  const tips = tipsOf(html)
+  const expected = ["inference", "modality", "target", "outputNames", "problem", "modelFile", "refInput", "refAnswer", "task", "category", "detailType", "visibility", "python", "baseModel"]
+  for (const key of expected) assert.ok(tips.some((t) => t.term === GLOSSARY[key].term), `${key} 에 ⓘ 가 없다`)
+  assert.equal(tips.filter((t) => t.term === GLOSSARY.task.term).length, 2, "모델 · 데이터셋 태스크 두 칸 모두")
+  assert.equal(tips.length, expected.length + 1)
+  for (const { term, describedBy } of tips) {
+    const body = Object.values(GLOSSARY).find((g) => g.term === term).body
+    assert.match(html, new RegExp(`<span id="${describedBy}" hidden="">${body.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</span>`), term)
+  }
+  const label = html.indexOf(">모달리티 (Modality)<")
+  assert.ok(label > 0 && html.indexOf(`aria-label="${GLOSSARY.modality.term} 설명"`, label) - label < 400, "이름 바로 뒤에 붙는다")
+  assert.equal(glossaryKeyOfLabel(FIELD_NAME.zipFile), "zipFile")
+  assert.ok(!tips.some((t) => t.term === GLOSSARY.zipFile.term), "2단계에 없는 칸의 풀이는 그리지 않는다")
+})
+
+test("분류 모델이면 라벨 칸에도 ⓘ 가 붙고, 공개 범위의 ⓘ 는 화면 읽기에서 가려진 영역 밖에 있다", async () => {
+  const html = await render({ ...full, datasetFile: new File(["a,b,target\n1,2,0\n3,4,1\n"], "train.csv"), problem: "classification" })
+  assert.ok(text(html).includes(FIELD_NAME.classValues), "분류 모델이면 라벨 칸이 있다")
+  assert.ok(tipsOf(html).some((t) => t.term === GLOSSARY.classValues.term))
+  const visibility = html.slice(html.indexOf("data-visibility-field"))
+  assert.ok(visibility.includes(`aria-label="${GLOSSARY.visibility.term} 설명"`))
+  assert.doesNotMatch(visibility.slice(0, visibility.indexOf(`aria-label="${GLOSSARY.visibility.term} 설명"`)), /<div aria-hidden/)
+})
+
+test("2단계 글에 「계약서」 가 없다 — 비어 있을 때도 다 찼을 때도", async () => {
+  for (const html of [await render(), await render(full)]) {
+    assert.doesNotMatch(text(html), /계약서/)
+    assert.match(text(html), /AI 엔진이 추론 요청을 받고 답하는 형식이에요\. 아래 값은 AAS 에서 읽어 채웠어요\./)
+  }
+})

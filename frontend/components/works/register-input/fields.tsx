@@ -3,7 +3,9 @@
 import { AlertTriangle, Check, FileUp, Loader2 } from "lucide-react"
 import { useId, useState } from "react"
 
+import { TermTip } from "@/components/ui/term-tip"
 import { cn } from "@/lib/utils"
+import { glossaryKeyOfLabel } from "@/lib/register/glossary"
 import { formatSize } from "@/lib/data-source/view"
 import { sourceLine, type Origin } from "@/lib/register/source-line"
 import type { FileFieldState } from "@/lib/register/step2-choice"
@@ -28,26 +30,39 @@ function RequiredState({ done }: { done: boolean }) {
   )
 }
 
-/** `done` 을 주면 필수 칸이다. */
-export function FieldHead({ id, htmlFor, label, done }: { id?: string; htmlFor?: string; label: string; done?: boolean }) {
+/**
+ * `done` 을 주면 필수 칸이다. 칸 이름에 용어 풀이가 있으면(`glossary.ts`, 이름 글자로 찾는다) 이름 바로 뒤에 ⓘ 가 붙는다.
+ * `decorative` 는 같은 이름을 다른 곳(legend)이 읽어 주는 칸 — 이름과 필수 표시만 화면 읽기에서 빼고 ⓘ 는 남긴다.
+ */
+export function FieldHead({ id, htmlFor, label, done, decorative }: { id?: string; htmlFor?: string; label: string; done?: boolean; decorative?: boolean }) {
   const content = (
     <>
       {label}
       {done === undefined ? null : <span className="sr-only"> (필수{done ? ", 완료" : ""})</span>}
     </>
   )
+  const tipKey = glossaryKeyOfLabel(label)
   return (
     <div className="flex items-center justify-between gap-3">
-      {htmlFor ? (
-        <label id={id} htmlFor={htmlFor} className="text-[15px] font-semibold">
-          {content}
-        </label>
-      ) : (
-        <span id={id} className="text-[15px] font-semibold">
-          {content}
+      <div className="flex min-w-0 items-center gap-1">
+        {htmlFor ? (
+          <label id={id} htmlFor={htmlFor} aria-hidden={decorative || undefined} className="text-[15px] font-semibold">
+            {content}
+          </label>
+        ) : (
+          <span id={id} aria-hidden={decorative || undefined} className="text-[15px] font-semibold">
+            {content}
+          </span>
+        )}
+        {tipKey ? <TermTip k={tipKey} /> : null}
+      </div>
+      {done === undefined ? null : decorative ? (
+        <span aria-hidden>
+          <RequiredState done={done} />
         </span>
+      ) : (
+        <RequiredState done={done} />
       )}
-      {done === undefined ? null : <RequiredState done={done} />}
     </div>
   )
 }

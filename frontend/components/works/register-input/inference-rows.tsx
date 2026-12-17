@@ -1,6 +1,7 @@
 "use client"
 
 import { modalityWord, problemWord } from "@/lib/register/code-words"
+import { TermTip } from "@/components/ui/term-tip"
 import { cn } from "@/lib/utils"
 import type { AasFacts, Draft, DraftCheck } from "@/lib/register/draft"
 import { PROBLEM_OPTIONS } from "@/lib/register/inference-fields"
@@ -46,7 +47,10 @@ export function InferenceRows({ scope, draft, facts, check, error, notice, onCha
   return (
     <div id={id} tabIndex={-1} className="flex flex-col gap-4 outline-none">
       <div className="flex flex-col gap-1">
-        <h4 className="text-base font-semibold">추론 정보</h4>
+        <div className="flex items-center gap-1">
+          <h4 className="text-base font-semibold">추론 정보</h4>
+          <TermTip k="inference" />
+        </div>
         <p className="text-sm leading-relaxed text-muted-foreground">{WHY.inference}</p>
       </div>
       <div className="grid gap-x-6 gap-y-5 md:grid-cols-2">

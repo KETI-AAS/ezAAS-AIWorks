@@ -1,0 +1,41 @@
+// 등록 2단계에서 낯선 말을 풀어 주는 용어 풀이. 칸 이름 열쇠는 field-names.ts 의 FIELD_NAME 과 같고, 추론 정보 묶음만 `inference` 를 더한다.
+// term 은 사람이 그대로 검색할 수 있는 정식 용어, body 는 마우스를 올리거나 초점을 둘 때 보이는 한두 문장이다. React 를 모르는 잎 파일.
+
+import { FIELD_NAME } from "./field-names"
+
+export type Term = { term: string; body: string }
+
+type Key = keyof typeof FIELD_NAME | "inference"
+
+export const GLOSSARY = {
+  inference: {
+    term: "추론 스키마 (Inference schema · Signature)",
+    body: "이 모델이 추론 요청에서 무엇을 받고(입력 칸과 형식) 무엇을 돌려주는지(출력 이름과 형식)를 적은 규격이에요. MLflow 에서는 시그니처(Signature)라고 불러요.",
+  },
+  modality: { term: "모달리티 (Modality)", body: "모델이 받는 데이터의 종류예요. 정형(표) · 이미지 · 소리 · 텍스트 등이 있어요." },
+  target: { term: "타깃 열 (Target column)", body: "데이터셋에서 모델이 맞히도록 학습한 열이에요. 추론할 때 입력에서는 빠져요." },
+  outputNames: { term: "출력 이름 (Output name)", body: "추론 응답에서 모델의 답이 담기는 칸 이름이에요." },
+  problem: { term: "문제 유형 (Problem type)", body: "분류(Classification)는 정해진 라벨 중 하나를, 회귀(Regression)는 숫자 값을 내요." },
+  classValues: { term: "라벨 (Class label)", body: "분류 모델이 낼 수 있는 값의 목록이에요." },
+  modelFile: { term: "모델 파일 (Model artifact)", body: "학습을 마친 모델을 저장한 파일이에요. 예: LightGBM .txt · XGBoost .json · CatBoost .cbm · scikit-learn .joblib" },
+  zipFile: { term: "모델 묶음 (Model bundle · zip)", body: "실행 코드(entry.py) · 패키지 목록(requirements.txt) · 설명(meta.json) · 모델 파일(model/) · 기준 입력과 답(reference/)을 한 zip 에 담은 것이에요." },
+  refInput: { term: "기준 입력 (Input example)", body: "등록할 때 모델을 한 번 실행해 볼 입력 줄이에요. 비워 두면 데이터셋 파일 첫 줄을 써요. MLflow 의 input_example 과 같은 것이에요." },
+  refAnswer: { term: "기준 답 (Expected output)", body: "기준 입력에 모델이 내야 하는 답이에요. 주면 실제 답과 맞대 보고, 다르면 추론 준비가 안 돼요. 데이터셋의 정답과 다를 수 있어요(모델이 틀리는 줄)." },
+  task: { term: "태스크 (Task)", body: "모델이 하는 일의 종류예요. 예: 분류 · 객체 탐지 · 이상 탐지 · 예측." },
+  category: { term: "데이터 카테고리 (Data category)", body: "데이터셋의 큰 종류예요. 데이터셋 파일 확장자로 미리 골라 둬요." },
+  detailType: { term: "세부 유형 (Subtype)", body: "데이터 카테고리 안의 작은 갈래예요. 고르지 않아도 돼요." },
+  visibility: { term: "AI 페어 공개 범위 (Visibility)", body: "AAS · 모델 · 데이터셋 한 짝(AI 페어)을 다른 사람에게 보일지 정해요. 셋에 함께 적용돼요." },
+  python: { term: "파이썬 버전 (Python version)", body: "모델을 실행할 환경의 파이썬 버전이에요." },
+  baseModel: { term: "기반 모델 (Base model)", body: "이 모델이 전이 학습(Transfer learning)으로 출발한 원래 모델이에요." },
+} as const satisfies Partial<Record<Key, Term>>
+
+export type GlossaryKey = keyof typeof GLOSSARY
+
+const KEY_OF_LABEL = new Map<string, GlossaryKey>(
+  (Object.keys(GLOSSARY) as GlossaryKey[]).flatMap((key) => (key in FIELD_NAME ? [[FIELD_NAME[key as keyof typeof FIELD_NAME], key] as const] : [])),
+)
+
+/** 칸 이름 글자(FIELD_NAME 의 값)로 풀이 열쇠를 찾는다. 풀이가 없는 칸이면 null. */
+export function glossaryKeyOfLabel(label: string): GlossaryKey | null {
+  return KEY_OF_LABEL.get(label) ?? null
+}
