@@ -2,8 +2,10 @@ import { ArrowRight, ChevronDown, Code2, Cpu, Database, Gauge, ScanSearch, Targe
 import Image from "next/image"
 import Link from "next/link"
 
+import { MetricHelp } from "@/components/works/metric-help"
 import { KeyValues, PrimaryLink, TechDetails } from "@/components/works/ver2-primitives"
 import type { CatalogModelPage } from "@/lib/api/registry-engine-catalog"
+import { inferenceReason } from "@/lib/inference/readiness-reason"
 import { USE_CASES } from "@/lib/works/plain"
 
 export function ModelDetailView({ data, technicalDetails }: { data: CatalogModelPage; technicalDetails: React.ReactNode }) {
@@ -11,15 +13,16 @@ export function ModelDetailView({ data, technicalDetails }: { data: CatalogModel
   const uc = USE_CASES.find(({ task }) => task === model.task)
   const taskLabel = uc?.problem ?? model.task
   const canInfer = data.inference.state === "ready"
-  const summary = model.description.trim()
+  const summary = data.generatedSummary && data.generatedSummary !== "-" ? data.generatedSummary : model.description
   const classes = dataset?.distribution.filter((c) => c.value > 0) ?? []
   const performanceMetrics = model.metrics.map((metric) => ({ label: metric.name, value: String(metric.value) }))
+  const primaryMetric = performanceMetrics[0]
 
   return (
     <div className="flex flex-col">
 
       <section className="border-b border-border bg-card">
-        <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-9 md:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(240px,320px)] lg:gap-12 lg:py-10">
+        <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-9 md:px-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:py-10">
           <div className="flex flex-col gap-6">
             <nav aria-label="위치" className="text-sm text-muted-foreground">
               <Link href="/models" className="hover:underline">
@@ -34,24 +37,7 @@ export function ModelDetailView({ data, technicalDetails }: { data: CatalogModel
               <p className="text-[15px] font-medium text-primary">{taskLabel}</p>
               <h1 className="text-4xl font-bold tracking-tight text-balance md:text-5xl">{model.name}</h1>
             </div>
-            <section aria-label="모델 설명" className="flex max-w-2xl flex-col gap-4">
-              <p className="text-lg font-semibold text-foreground text-pretty">{summary || "-"}</p>
-              <dl className="grid gap-3 sm:grid-cols-3">
-                {[
-                  { label: "적용 분야", value: model.application, icon: Target },
-                  { label: "주요 기능", value: model.mainFunction, icon: Cpu },
-                  { label: "기대 효과", value: model.expectedEffect, icon: Gauge },
-                ].map(({ label, value, icon: Icon }) => (
-                  <div key={label} className="rounded-xl border border-border bg-muted/35 p-3">
-                    <dt className="flex items-center gap-2 text-sm font-semibold">
-                      <Icon aria-hidden className="size-4 text-primary" />
-                      {label}
-                    </dt>
-                    <dd className="mt-2 text-sm text-muted-foreground">{value && value !== "—" ? value : "-"}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
+            <p className="max-w-2xl text-[17px] leading-relaxed text-muted-foreground text-pretty">{summary || "—"}</p>
             <div className="flex flex-wrap items-center gap-3">
               <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm font-semibold text-primary">
                 {canInfer ? "추론 가능" : "추론 준비 안 됨"}
@@ -69,24 +55,27 @@ export function ModelDetailView({ data, technicalDetails }: { data: CatalogModel
               </PrimaryLink>
             </div>
           </div>
-          <Image
-            src={model.image || "/placeholder.svg"}
-            alt={`${model.name} 썸네일`}
-            width={320}
-            height={200}
-            className="aspect-[8/5] w-full max-w-[320px] self-center rounded-2xl border border-border bg-muted object-cover lg:justify-self-end"
-          />
+          {model.resultImage ? (
+            <Image src={model.resultImage} alt={`${model.name} 결과 예시`} width={1200} height={800} className="w-full rounded-2xl object-contain" />
+          ) : (
+            <div className="self-center rounded-2xl border border-border bg-muted/35 p-6">
+              <KeyValues items={[
+                { label: "입력값", value: model.input || uc?.inputKind || "—" },
+                { label: "출력값", value: model.output || uc?.outputKind || "—" },
+              ]} />
+              {!canInfer && <p className="mt-4 text-sm text-muted-foreground">{inferenceReason(data.inference)}</p>}
+            </div>
+          )}
         </div>
       </section>
 
       <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-10 px-4 py-12 md:px-8">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <section className="rounded-2xl border border-border bg-card p-6 md:p-8">
           <div className="mb-6 flex items-center gap-3">
             <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><Cpu aria-hidden className="size-5" /></span>
             <h2 className="text-2xl font-bold tracking-tight">모델 한눈에 보기</h2>
           </div>
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.35fr]">
             {[
               { label: "적용 Task", value: model.task, icon: Target },
               { label: "프레임워크", value: model.framework, icon: Cpu },
@@ -101,23 +90,36 @@ export function ModelDetailView({ data, technicalDetails }: { data: CatalogModel
           </dl>
         </section>
 
-          <section className="rounded-2xl border border-border bg-card p-6 md:p-8">
-            <h2 className="mb-4 text-2xl font-bold tracking-tight">학습 성능</h2>
-            {performanceMetrics.length > 0 ? (
-              <dl className="divide-y divide-border">
-                {performanceMetrics.map(({ label, value }) => (
-                  <div key={label} className="flex items-baseline justify-between gap-4 py-3">
-                    <dt className="text-[15px] text-muted-foreground">{label}</dt>
-                    <dd className="shrink-0 text-base font-medium text-primary tabular-nums">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="text-sm text-muted-foreground">등록된 성능 지표가 없습니다.</p>
-            )}
-          </section>
-
-        </div>
+        <section className="rounded-2xl border border-border bg-card p-6 md:p-8">
+          <div className="mb-6 flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Gauge aria-hidden className="size-5" /></span>
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight">등록 정보에 적힌 성능</h2>
+              <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">
+                학습 데이터에서 측정한 값이에요. 우리 데이터에서의 성능은 직접 확인해야 해요.
+              </p>
+            </div>
+          </div>
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            {primaryMetric ? (
+              <div className="flex flex-col justify-between rounded-xl border border-primary/30 bg-primary/[0.08] p-6">
+                <div>
+                  <p className="text-sm font-semibold text-primary">대표 지표</p>
+                  <p className="mt-3 flex items-center gap-1.5 text-lg font-semibold text-foreground">{primaryMetric.label}<MetricHelp label={primaryMetric.label} /></p>
+                </div>
+                <p className="mt-5 text-5xl font-bold tabular-nums tracking-tight text-primary">{primaryMetric.value}</p>
+              </div>
+            ) : null}
+            <ul className="grid grid-cols-2 gap-3">
+              {performanceMetrics.slice(1).map((metric, index) => (
+                <li key={metric.label} className="flex flex-col justify-center rounded-xl border border-border bg-muted/35 px-5 py-4">
+                  <span className="flex items-center gap-1.5 text-sm text-muted-foreground">{metric.label}<MetricHelp label={metric.label} align={index % 2 ? "end" : "start"} /></span>
+                  <span className="mt-1 text-2xl font-bold tabular-nums text-foreground">{metric.value}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
         {dataset ? (
           <section className="grid gap-8 rounded-2xl border border-primary/15 bg-primary/[0.04] p-6 md:p-8 lg:grid-cols-[1fr_1.2fr] lg:items-center">
