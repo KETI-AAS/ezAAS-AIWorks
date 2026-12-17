@@ -394,7 +394,7 @@ function PairRow({ p }: { p: LivePair }) {
       <ArrowRight aria-hidden className="size-5 text-muted-foreground max-md:rotate-90" />
       <PairAsset image={p.model.image} label="이 일을 해요" name={p.model.name} />
       <span className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary group-hover:underline">
-        관계 보기 <ArrowRight aria-hidden className="size-4" />
+        상세 정보 보기 <ArrowRight aria-hidden className="size-4" />
       </span>
     </Link>
   )
