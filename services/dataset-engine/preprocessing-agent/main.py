@@ -101,13 +101,14 @@ def check_assessment(result):
 
 def run(args):
     aas = getattr(args, "aas", None)
-    policy_from_aas = {}
+    missing_policy = getattr(args, "missing_policy", None)
     if aas:
         spec, reference = aas_input_spec.extract_inputs(aas)
-        policy_from_aas = aas_input_spec.load_policy(aas, reference)
+        if missing_policy is None:  # 지정이 없을 때만 AAS 옆 정책 파일을 읽는다 (CLI 실행)
+            missing_policy = aas_input_spec.load_policy(aas, reference).get("missing_policy")
     else:
         spec = json.loads(args.spec.read_text(encoding="utf-8-sig"))
-    missing_policy = getattr(args, "missing_policy", None) or policy_from_aas.get("missing_policy", "decide")
+    missing_policy = missing_policy or "decide"
     preprocessing_validator.check_spec(spec)
     codegen_image = getattr(args, "codegen_image", None) or os.environ.get("AIWORKS_CODEGEN_IMAGE")
     if not codegen_image:
@@ -125,8 +126,7 @@ def run(args):
     def profile(data):
         return common_data_profiler.profile_dataframe(data, str(args.input), policy, sample_size=5)
 
-    if aas:
-        save("model_input_spec", spec)
+    save("model_input_spec", spec)
     context = {
         "data_type": args.data_type or spec.get("data_type"), "ai_task": args.task,
         "dataset_metadata": metadata, "model_input_spec": spec,

@@ -347,7 +347,7 @@ export interface AIReadyDataset {
 
 /** 공통 · 특화 전처리(전처리 에이전트) 기록 — DatasetEngine lineage.specialized · AI Works 테이블 dataset_build.preprocessing_result */
 export interface PreprocessingRecord {
-  status: "done" | "common_only" | "skipped"
+  status: "done" | "skipped"
   note?: string
   agent_run_id?: string
   task?: string

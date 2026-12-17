@@ -26,6 +26,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -79,13 +80,16 @@ def _read_json(path: Path):
         return None
 
 
-def _run(run_dir: Path, task: str, has_metadata: bool) -> dict:
+def _run(run_dir: Path, task: str, has_metadata: bool, missing_policy: str | None = None) -> dict:
     output = run_dir / "result"
     command = [
         sys.executable, str(ROOT / "main.py"), str(run_dir / "input.csv"),
         "--aas", str(run_dir / "aas.json"), "--task", task, "--output", str(output),
         "--codegen-image", _required("AIWORKS_CODEGEN_IMAGE"),
     ]
+    # 결측 정책은 호출자(데이터셋 엔진 · DB model_version.preprocessing)가 정한다. 실행 폴더에는 AAS 옆 정책 파일이
+    # 없으므로 값이 없으면 AAS 참조를 찾지 않고 기본값 decide 로 돈다.
+    command += ["--missing-policy", missing_policy or "decide"]
     model = os.environ.get("PREPROCESSING_AGENT_LLM_MODEL", "").strip()
     if model:
         command += ["--model", model]
@@ -123,8 +127,9 @@ def _run(run_dir: Path, task: str, has_metadata: bool) -> dict:
 @app.post("/runs")
 async def create_run(
     data: UploadFile = File(...),
-    aas: UploadFile = File(...),
     task: str = Form(...),
+    aas: UploadFile = File(...),
+    missing_policy: Literal["drop", "error"] | None = Form(None),
     metadata: UploadFile | None = File(None),
 ) -> dict:
     if not task.strip():
@@ -137,7 +142,7 @@ async def create_run(
     if has_metadata:
         (run_dir / "metadata.json").write_bytes(await metadata.read())
     try:
-        return await run_in_threadpool(_run, run_dir, task.strip(), has_metadata)
+        return await run_in_threadpool(_run, run_dir, task.strip(), has_metadata, missing_policy)
     except subprocess.TimeoutExpired:
         raise HTTPException(504, f"전처리가 {RUN_TIMEOUT_SECONDS // 60}분 안에 끝나지 않았다 ({run_dir.name})")
 
