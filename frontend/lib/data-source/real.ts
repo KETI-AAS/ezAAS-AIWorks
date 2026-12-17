@@ -9,6 +9,7 @@
 import type { DataSource, Loaded } from "./contract"
 import { realCatalog, realModel } from "./real/catalog"
 import { realAasEdit, realDataset, realPair } from "./real/detail"
+import { realInference } from "./real/inference-page"
 
 const unavailable = async <T>(): Promise<Loaded<T>> => ({ state: "unavailable" })
 
@@ -28,7 +29,7 @@ export const real: DataSource = {
   dataset: reading(realDataset),
   pair: reading(realPair),
   aasEdit: reading(realAasEdit),
-  inference: unavailable,
+  inference: reading(realInference),
   myPage: unavailable,
   admin: unavailable,
   // Hub 셋은 real-hub.ts(그 파일이 next/server 를 직접 부르므로 물음이 불릴 때 불러온다)

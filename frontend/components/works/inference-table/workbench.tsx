@@ -8,14 +8,15 @@ import { TableNextSteps, TableResult } from "@/components/works/inference-table/
 import { TableRunProgress } from "@/components/works/inference-table/run-progress"
 import { DemoNote, NextAction } from "@/components/works/primitives"
 import type { InferenceTable, Model, ScreenFeature } from "@/lib/data-source/contract"
+import type { SourceKind } from "@/lib/data-source/fields"
 import { initialRows, prepareInput, rowsToJsonText, type InputState, type RunInput } from "@/lib/works/table-infer/fields"
-import { replayPort } from "@/lib/works/table-infer/replay"
+import { inferencePort } from "@/lib/works/table-infer/port"
 import { answerCheckOf } from "@/lib/works/table-infer/result"
 import { idleView, isRunning, runTable, sleepModel, type InferencePort, type RunView } from "@/lib/works/table-infer/run"
 
 const NO_FEATURES: ScreenFeature[] = []
 
-export function TableWorkbench({ model, table, detailHref }: { model: Model; table: InferenceTable; detailHref: string | null }) {
+export function TableWorkbench({ model, table, detailHref, mode }: { model: Model; table: InferenceTable; detailHref: string | null; mode: SourceKind }) {
   const { spec, extra } = table
   const features: ScreenFeature[] = spec.features ?? NO_FEATURES
   const baseline = extra.baseline?.rows ?? null
@@ -39,7 +40,8 @@ export function TableWorkbench({ model, table, detailHref }: { model: Model; tab
     [],
   )
 
-  const port: InferencePort | null = useMemo(() => (table.replay ? replayPort(table.replay, spec.ai_model_version_id) : null), [table.replay, spec.ai_model_version_id])
+  // 어느 출처인지는 서버가 정해 mode 로 내려 준다. 견본은 저장해 둔 답, 실제는 DeployEngine 중계.
+  const port: InferencePort | null = useMemo(() => inferencePort(mode, table), [mode, table])
   const prepared = useMemo(() => prepareInput(features, spec.limits, input), [features, spec.limits, input])
   const running = isRunning(view)
 

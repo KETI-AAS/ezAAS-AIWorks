@@ -9,6 +9,7 @@ import { TableWorkbench } from "@/components/works/inference-table/workbench"
 import { KeyValues, NextAction, TechDetails } from "@/components/works/primitives"
 import { SetCurrentModel } from "@/components/works/set-current-model"
 import type { InferencePageData } from "@/lib/data-source/contract"
+import type { SourceKind } from "@/lib/data-source/fields"
 import { inferenceView } from "@/lib/works/inference-entry"
 import { laneOf } from "@/lib/works/inference-lane"
 import { inputSpecOf } from "@/lib/works/io-schema"
@@ -26,7 +27,7 @@ function Notice({ title, body }: { title: string; body: string | null }) {
   )
 }
 
-export function Inference({ model, dataset, models, entry, detailHref, demo, table }: InferencePageData) {
+export function Inference({ model, dataset, models, entry, detailHref, demo, table, mode = "sample" }: InferencePageData & { mode?: SourceKind }) {
   const router = useRouter()
   const uc = useCaseOf(model.task)
   const lane = laneOf(model.dataType, table?.spec.modality)
@@ -75,7 +76,7 @@ export function Inference({ model, dataset, models, entry, detailHref, demo, tab
       </header>
 
       {tableLane ? (
-        <TableWorkbench key={model.id} model={model} table={tableLane} detailHref={detailHref} />
+        <TableWorkbench key={model.id} model={model} table={tableLane} detailHref={detailHref} mode={mode} />
       ) : (
         <>
           {body()}

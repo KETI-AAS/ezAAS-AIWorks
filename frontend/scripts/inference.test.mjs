@@ -430,3 +430,21 @@ test("다음에 할 일 — 끄기는 켜져 있을 때만, 복사는 한 곳을
   const direct = ["components/works/inference-image.tsx", "components/works/inference-table/result.tsx"].filter((p) => readFileSync(join(root, p), "utf8").includes("navigator.clipboard"))
   assert.deepEqual(direct, [])
 })
+
+// ---- 출처에 따른 실행 연결(쓰기2)
+
+test("화면: 실제 출처에서 짝 번호가 있으면 실행 단추가 켜지고, 없으면 꺼지고 「추론 연결 아직 없음」 — 견본은 그대로", async () => {
+  const { Inference } = await load("components/works/inference.tsx")
+  const { sample } = await load("lib/data-source/sample.ts")
+  const data = (await sample.inference("table-sample-full")).data
+  const enabled = (html) => !/<button[^>]*\sdisabled=""[^>]*>AI 실행하기/.test(html)
+
+  const sampled = render(Inference, data)
+  assert.equal(enabled(sampled), true)
+  const real = render(Inference, { ...data, mode: "real", table: { ...data.table, replay: null, compositionId: 3 } })
+  assert.equal(enabled(real), true)
+  assert.doesNotMatch(text(real), /추론 연결 아직 없음/)
+  const noPair = render(Inference, { ...data, mode: "real", table: { ...data.table, replay: null, compositionId: null } })
+  assert.equal(enabled(noPair), false)
+  assert.match(text(noPair), /추론 연결 아직 없음/)
+})

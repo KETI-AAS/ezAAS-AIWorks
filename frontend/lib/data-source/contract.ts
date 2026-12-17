@@ -1026,6 +1026,8 @@ export type InferenceTable = {
   extra: InferenceTableExtra
   /** 저장해 둔 답으로 도는 견본 출처에만 있다. null 이면 실행 연결이 없다. */
   replay: InferenceReplay | null
+  /** 추론을 보낼 때 몸통에 싣는 짝 번호(aas_composition_id). 실제 출처만 채운다 — 카탈로그 모델 줄의 pair. 없거나 모르면 null · 견본은 칸이 없다. */
+  compositionId?: number | null
 }
 
 /** 계약 밖 — 화면이 그릴 자리는 있고 계약에 칸이 없는 것. 출처가 모르면 null · false. */
