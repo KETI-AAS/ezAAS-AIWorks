@@ -8,14 +8,15 @@ import { aasFactsOf, categoryFromFile, checkDraft, NO_READS, readFiles, type Aas
 import { FIELD_NAME, NO_BASE_MODEL, WHY } from "@/lib/register/field-names"
 import { originOf, type Origin } from "@/lib/register/source-line"
 import { taskMismatchLine } from "@/lib/register/task-mismatch"
-import { initialOpen, nextIncomplete, sectionOfKey, sectionStates, SECTIONS, summaryOf, type SectionKey } from "@/lib/register/step-sections"
+import { truthOfFacts } from "@/lib/register/input-truth"
+import { initialOpen, nextIncomplete, sectionOfKey, sectionStates, SECTIONS, summaryOf, warningRows, type SectionKey } from "@/lib/register/step-sections"
 import { statusOf } from "@/lib/register/status-items"
 import type { PickedHub } from "@/lib/works/hub-pick"
 import { DETAIL_TYPES_BY_CATEGORY, KEYWORD_SUGGESTIONS, TASK_TYPES, type Visibility } from "@/lib/works/register-fields"
 
 import { controlClass, describedBy, fieldId, FileSlot, ValueField } from "./register-input/fields"
 import { InferenceRows } from "./register-input/inference-rows"
-import { ModelMaterials } from "./register-input/model-materials"
+import { ModelMaterials, type InputsRead } from "./register-input/model-materials"
 import { PairVisibility } from "./register-input/pair-visibility"
 import { jumpTo, RemainingPanel, RemainingStrip } from "./register-input/status-panel"
 import { StepSection, stepDomId } from "./register-input/step-section"
@@ -125,6 +126,10 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
   const blocker = (check.missing.find((m) => m.key === "model.inference") ?? check.missing[0])?.message ?? null
   const status = statusOf(draft, check)
   const states = sectionStates(status)
+  // ① 에서 읽은 모델 파일의 입력 이름 · 데이터셋 열을 ② 의 입력 맞대기와 「남은 입력 항목」 이 함께 쓴다.
+  const [inputsRead, setInputsRead] = useState<InputsRead>({ modelInputs: null, datasetColumns: null })
+  const truth = useMemo(() => truthOfFacts(facts, inputsRead.modelInputs, inputsRead.datasetColumns), [facts, inputsRead])
+  const warnings = warningRows(truth)
 
   // 처음 열려 있는 단계는 들어올 때 한 번만 정한다: 이미 된 단계는 접고, 처음으로 덜 된 단계를 연다. 그 뒤는 사람이 정한다.
   const [open, setOpen] = useState<SectionKey | null>(() => initialOpen(states, focus))
@@ -155,8 +160,8 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
   }, [jump]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const bodies: Record<SectionKey, React.ReactNode> = {
-    model: <ModelMaterials scope={scope} draft={draft} facts={facts} check={check} error={ctx.error} onChange={onChange} />,
-    inference: <InferenceRows scope={scope} draft={draft} facts={facts} check={check} notice={notice} onChange={onChange} />,
+    model: <ModelMaterials scope={scope} draft={draft} facts={facts} check={check} error={ctx.error} onChange={onChange} onInputs={setInputsRead} />,
+    inference: <InferenceRows scope={scope} draft={draft} facts={facts} check={check} notice={notice} truth={truth} onChange={onChange} />,
     info: <ModelFields scope={scope} draft={draft} facts={facts} ctx={ctx} notice={notice} onChange={onChange} />,
     dataset: <DatasetFields scope={scope} draft={draft} facts={facts} check={check} ctx={ctx} onChange={onChange} />,
     visibility: (
@@ -175,7 +180,7 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="flex min-w-0 flex-col gap-4">
-        <RemainingStrip status={status} attempted={attempted} onGo={(row) => goTo(row.jump)} onNext={onNext} className="flex xl:hidden" />
+        <RemainingStrip status={status} attempted={attempted} warnings={warnings} onGo={(row) => goTo(row.jump)} onNext={onNext} className="flex xl:hidden" />
         {SECTIONS.map(({ key, title }, index) => (
           <StepSection
             key={key}
@@ -193,7 +198,7 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
           </StepSection>
         ))}
       </div>
-      <RemainingPanel status={status} attempted={attempted} onGo={(row) => goTo(row.jump)} onNext={onNext} className="hidden xl:sticky xl:top-24 xl:flex" />
+      <RemainingPanel status={status} attempted={attempted} warnings={warnings} onGo={(row) => goTo(row.jump)} onNext={onNext} className="hidden xl:sticky xl:top-24 xl:flex" />
     </div>
   )
 }

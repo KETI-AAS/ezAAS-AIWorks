@@ -1,14 +1,15 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { readDatasetHead } from "@/lib/register/bundle/auto-input"
 import { problemWord } from "@/lib/register/code-words"
 import { withModelFile, type AasFacts, type Draft, type DraftCheck, type MissingKey } from "@/lib/register/draft"
 import { FIELD_NAME, WHY } from "@/lib/register/field-names"
-import { applyMatch, initialSteps, reviewModelFile, toolLabelOf, countFiles, type ReviewStep } from "@/lib/register/model-review"
+import { applyMatch, initialSteps, reviewModelFile, toolLabelOf, countFiles, type RefInput, type ReviewStep } from "@/lib/register/model-review"
 import type { ZipItem } from "@/lib/register/bundle/zip-top"
 import type { ModelFacts, Problem } from "@/lib/register/model-read"
+import { modelInputsOf, truthOfFacts, type ModelInputs } from "@/lib/register/input-truth"
 
 import { fieldId, FileSlot } from "./fields"
 import { PackagePanel } from "./package-panel"
@@ -22,11 +23,17 @@ type Props = {
   check: DraftCheck
   error: (key: MissingKey) => string | undefined
   onChange: (next: (draft: Draft) => Draft) => void
+  /** 모델 파일이 말하는 입력 이름과 데이터셋 파일의 열을 읽을 때마다 알린다(② 추론 정보의 입력 맞대기가 쓴다) */
+  onInputs?: (read: InputsRead) => void
 }
 
+/** ① 에서 읽어 ② 로 넘기는 것. 읽지 못했거나 아직 안 읽은 쪽은 null. */
+export type InputsRead = { modelInputs: ModelInputs | null; datasetColumns: string[] | null }
+
 /** 읽은 결과는 무엇을 읽은 것인지(`of`)와 함께 둔다 — 파일이 바뀌면 다시 읽기 전까지 「읽는 중」 이다. steps 는 읽는 도중에도 갱신된다. */
-type ModelRead = { of: File; steps: ReviewStep[]; facts: ModelFacts | null; items: ZipItem[] | null; done: boolean }
-type ColumnsRead = { of: File; columns: string[] | null }
+type ModelRead = { of: File; steps: ReviewStep[]; facts: ModelFacts | null; items: ZipItem[] | null; refInput: RefInput | null; done: boolean }
+/** columns 는 맞히는 열을 뺀 것, all 은 맞히는 열까지 파일의 열 전부 */
+type ColumnsRead = { of: File; columns: string[] | null; all: string[] | null }
 
 const PART_LABEL = { entry: "entry.py", requirements: "requirements.txt", meta: "meta.json", model: "model/", refInput: "reference/input", refOutput: "reference/output" } as const
 
@@ -81,7 +88,7 @@ export function columnsWarning(features: string[] | null, featureCount: number |
 }
 
 /** 모델 파일 한 칸 + 파일에서 알아낸 것 + 더 필요한 것. 묶음(zip)이든 모델 파일이든 같은 칸에 올린다. */
-export function ModelMaterials({ scope, draft, facts, check, error, onChange }: Props) {
+export function ModelMaterials({ scope, draft, facts, check, error, onChange, onInputs }: Props) {
   const id = (key: MissingKey) => fieldId(scope, key)
   const file = draft.modelFile
   const dataset = draft.datasetFile
@@ -93,11 +100,11 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange }: 
     if (!file) return
     let current = true
     reviewModelFile(file, (steps) => {
-      if (current) setRead({ of: file, steps, facts: null, items: null, done: false })
+      if (current) setRead({ of: file, steps, facts: null, items: null, refInput: null, done: false })
     })
       .catch((): Awaited<ReturnType<typeof reviewModelFile>> => ({ steps: initialSteps(file.name).map((st, i) => (i === 0 ? { ...st, state: "fail", note: "파일을 읽지 못했어요." } : { ...st, state: "skip" })), facts: { kind: "unreadable", reason: "파일을 읽지 못했어요." }, items: null }))
       .then((next) => {
-        if (current) setRead({ of: file, steps: next.steps, facts: next.facts, items: next.items, done: true })
+        if (current) setRead({ of: file, steps: next.steps, facts: next.facts, items: next.items, refInput: next.refInput ?? null, done: true })
       })
     return () => {
       current = false
@@ -110,10 +117,10 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange }: 
     if (!dataset) return
     let current = true
     readDatasetHead(dataset, target)
-      .then((head) => (head.ok ? head.columns : null))
+      .then((head) => (head.ok ? { columns: head.columns, all: head.targetFound ? [...head.columns, target.trim()] : head.columns } : null))
       .catch(() => null)
-      .then((columns) => {
-        if (current) setColumnsRead({ of: dataset, columns })
+      .then((read) => {
+        if (current) setColumnsRead({ of: dataset, columns: read?.columns ?? null, all: read?.all ?? null })
       })
     return () => {
       current = false
@@ -133,10 +140,17 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange }: 
 
   const needs = check.missing.filter((m) => m.key.startsWith("model."))
   const columns = dataset && columnsRead?.of === dataset ? columnsRead.columns : null
-  const notes = [problemWarning(fileProblem, aasProblem, draft.problem), tabular ? columnsWarning(tabular.features, tabular.featureCount, columns) : null].filter((n): n is string => !!n)
+  // 입력 이름을 아는 파일은 입력 맞대기(truth)가 열을 맞대므로 여기서는 이름을 모르고 개수만 아는 파일만 본다(같은 말을 두 번 하지 않는다).
+  const notes = [problemWarning(fileProblem, aasProblem, draft.problem), tabular && !tabular.features ? columnsWarning(null, tabular.featureCount, columns) : null].filter((n): n is string => !!n)
+  const modelInputs = useMemo(() => (got ? modelInputsOf(got, here?.refInput ?? null) : null), [got, here?.refInput])
+  const allColumns = dataset && columnsRead?.of === dataset ? columnsRead.all : null
+  const truth = useMemo(() => truthOfFacts(facts, modelInputs, allColumns), [facts, modelInputs, allColumns])
+  useEffect(() => {
+    onInputs?.({ modelInputs, datasetColumns: allColumns })
+  }, [modelInputs, allColumns]) // eslint-disable-line react-hooks/exhaustive-deps
   // 「AAS 와 대조」 는 읽은 결과를 맞댄 것이다. 데이터셋 열을 읽는 중이면 아직 진행 중으로 둔다.
   const columnsPending = !!tabular && !!dataset && columnsRead?.of !== dataset
-  const steps = here ? (here.done ? applyMatch(here.steps, notes, columnsPending) : here.steps) : file ? initialSteps(file.name) : []
+  const steps = here ? (here.done ? applyMatch(here.steps, [...notes, ...truth.issues.map((i) => i.text)], columnsPending) : here.steps) : file ? initialSteps(file.name) : []
   const chip = file ? toolLabelOf(got, file.name) : null
   const extra = got?.kind === "zip" && here?.items ? `파일 ${countFiles(here.items)}개 감지됨` : null
 

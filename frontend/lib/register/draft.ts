@@ -1,13 +1,14 @@
 // 등록 2단계 초안: 사람이 넣은 값과 파일, 파일을 읽은 결과, 그리고 「무엇이 모자라나」. React · fetch 없음.
 // 판정은 옮겨 온 조각을 부른다 — 파일 칸 상태는 step2-choice, 묶음 재료는 bundle/materials, 추론 칸은 inference-from-aas.
 import type { AasEnvironment } from "@/lib/aas/aas-types"
+import type { AasInputs } from "@/lib/aas/inputs"
 import { dataCategoryFromFileType, type InferencePrefill } from "@/lib/aas/ai-submodel"
 import { isZipName } from "@/lib/api/model-bundle"
 import { aasBaseModel, aasFileType, aasPythonVersion, aasToolText } from "@/lib/register/aas-values"
 import { autoTable, readDatasetHead, tableRead, type DatasetHead } from "@/lib/register/bundle/auto-input"
 import { judgeMaterials, type Materials } from "@/lib/register/bundle/materials"
 import { readReferenceFile, referenceRows, type ReferenceRead } from "@/lib/register/bundle/reference"
-import { aasPrefill, inferenceFromAas } from "@/lib/register/inference-from-aas"
+import { aasInputs, aasPrefill, inferenceFromAas } from "@/lib/register/inference-from-aas"
 import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
 import { labelsFromDataset, TASK_OF_PROBLEM, PCB_DEFAULT_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
 import { datasetFileState, MODEL_FILE_EMPTY, modelFileState, type FileFieldState, type ModelPath } from "@/lib/register/step2-choice"
@@ -54,6 +55,8 @@ export type AasFacts = {
   tool: string
   category: string
   task: string
+  /** 이름판 Inputs 에 적힌 입력 정의(선언). 입력 맞대기가 쓴다. */
+  inputs: AasInputs
 }
 
 export function aasFactsOf(env: AasEnvironment): AasFacts {
@@ -66,6 +69,7 @@ export function aasFactsOf(env: AasEnvironment): AasFacts {
     tool: aasToolText(env),
     category: fileType ? dataCategoryFromFileType(fileType) : "",
     task: TASK_OF_PROBLEM[prefill.problem.value] ?? "",
+    inputs: aasInputs(env),
   }
 }
 

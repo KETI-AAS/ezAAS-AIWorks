@@ -12,8 +12,10 @@ import { PROBLEM_OPTIONS } from "@/lib/register/inference-fields"
 import { inferenceCardOf, inferenceValues, NOT_IN_REGISTER_BADGE, NOT_IN_REGISTER_TIP, type EditableKey } from "@/lib/register/inference-card"
 import { FIELD_NAME, WHY } from "@/lib/register/field-names"
 import { originOf, type Origin } from "@/lib/register/source-line"
+import { truthOfFacts, type InputTruth } from "@/lib/register/input-truth"
 
 import { controlClass, fieldId, ValueField } from "./fields"
+import { InputCheck } from "./input-check"
 
 type Props = {
   scope: number
@@ -22,6 +24,8 @@ type Props = {
   check: DraftCheck
   /** 태스크와 문제 유형이 다를 때의 알림 글 */
   notice: string | null
+  /** 모델 파일 · 데이터셋 파일까지 맞댄 결과. 없으면 AAS 만으로 맞댄다. */
+  truth?: InputTruth | null
   onChange: (next: (draft: Draft) => Draft) => void
 }
 
@@ -52,7 +56,7 @@ const PLACEHOLDER: Record<EditableKey, string> = { modality: "예: 정형 데이
  * 추론에 필요한 값. 모달리티 · 타깃 열 · 출력 이름은 AAS 값으로 미리 채워진 입력 칸이고(고치면 아래에 AAS 원래 값을 함께 보인다),
  * 문제 유형은 고르는 칸이다. 고친 값은 아직 등록 요청에 실리지 않는다(칸마다 그렇게 말한다).
  */
-export function InferenceRows({ scope, draft, facts, check, notice, onChange }: Props) {
+export function InferenceRows({ scope, draft, facts, check, notice, truth, onChange }: Props) {
   const id = fieldId(scope, "model.inference")
   const card = inferenceCardOf(facts, check)
   const values = inferenceValues(draft, facts)
@@ -70,6 +74,7 @@ export function InferenceRows({ scope, draft, facts, check, notice, onChange }: 
   const Icon = ok ? CheckCircle2 : AlertTriangle
 
   return (
+    <>
     <div id={id} tabIndex={-1} className={cn("flex flex-col gap-4 rounded-xl border p-4 outline-none md:p-5", tone)}>
       <div data-inference-card={card.kind} className="flex flex-col gap-1.5">
         <div className="flex items-center gap-2">
@@ -146,5 +151,7 @@ export function InferenceRows({ scope, draft, facts, check, notice, onChange }: 
         ) : null}
       </div>
     </div>
+    <InputCheck truth={truth ?? truthOfFacts(facts, null, null)} />
+    </>
   )
 }

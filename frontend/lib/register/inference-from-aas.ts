@@ -2,6 +2,7 @@
 // feat/v1front-polish 757707f lib/api/capability-discovery.ts 의 함수 셋을 옮긴 것이다.
 import { exactSubmodelKind, inferenceFieldsGap, inferencePrefill } from "@/lib/aas/ai-submodel"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
+import { inputsOf, type AasInputs } from "@/lib/aas/inputs"
 import { formFromPrefill, parseOutputNames, toInferenceBody, type InferenceFieldsBody } from "@/lib/register/inference-fields"
 
 export function inferenceFromAas(
@@ -41,3 +42,8 @@ export const aasProblem = (env: AasEnvironment) => formFromPrefill(aasPrefill(en
 
 /** AAS 의 맞히는 열(데이터셋 파일 머리에서 찾을 열). 없으면 빈 글. */
 export const aasTarget = (env: AasEnvironment) => aasPrefill(env).outputTarget.value
+
+/** 이름판 Inputs/DimensionN 에 적힌 입력 정의(이름 · 의미 · 단위 · 범위). 이름판이 없으면 빈 목록. */
+export function aasInputs(env: AasEnvironment): AasInputs {
+  return inputsOf(env, (env.submodels ?? []).find((s) => exactSubmodelKind(s) === "model"))
+}

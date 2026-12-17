@@ -3,6 +3,7 @@
 // 앞 걸음이 막히면(✕) 뒤 걸음은 하지 않는다(건너뜀). 값이 다른 것은 ✕ 가 아니라 알림(warn)이다.
 import { extensionOf, toolOf } from "@/lib/register/bundle/tools"
 import { itemText, readZip, type ZipItem } from "@/lib/register/bundle/zip-top"
+import { MAX_REFERENCE_FILE_BYTES, parseReference } from "@/lib/register/bundle/reference"
 import { readModelFacts, zipFactsOf, type ModelFacts } from "@/lib/register/model-read"
 
 export type StepKey = "open" | "list" | "read" | "match"
@@ -32,7 +33,10 @@ const put = (steps: ReviewStep[], key: StepKey, state: StepState, note: string |
 /** 막힌 걸음 뒤로 아직 안 한 걸음은 「건너뜀」. */
 const skipRest = (steps: ReviewStep[]): ReviewStep[] => steps.map((s) => (s.state === "wait" || s.state === "run" ? { ...s, state: "skip" } : s))
 
-export type Review = { steps: ReviewStep[]; facts: ModelFacts | null; items: ZipItem[] | null }
+/** 묶음의 reference/input.* 첫 줄(열 이름). 묶음이 아니거나 없거나 못 읽으면 null. */
+export type RefInput = { names: string[]; file: string }
+
+export type Review = { steps: ReviewStep[]; facts: ModelFacts | null; items: ZipItem[] | null; refInput?: RefInput | null }
 
 /**
  * 파일을 열고, zip 이면 목록을, 아니면 머리를 읽는다. 걸음이 바뀔 때마다 onStep 으로 지금 전체 목록을 내보낸다.
@@ -76,7 +80,7 @@ export async function reviewModelFile(file: Named, onStep: (steps: ReviewStep[])
     if (!meta) emit(put(steps, "read", "ok", [tool, "meta.json 없음"].filter(Boolean).join(" · ")))
     else if (!(await metaReadable(file, meta))) emit(put(steps, "read", "warn", "meta.json 을 JSON 으로 읽지 못했어요"))
     else emit(put(steps, "read", "ok", [tool, "meta.json 읽음"].filter(Boolean).join(" · ")))
-    return { steps, facts, items }
+    return { steps, facts, items, refInput: await readRefInput(file, items) }
   }
 
   emit(put(steps, "read", "run"))
@@ -98,6 +102,16 @@ async function metaReadable(file: Blob, item: ZipItem): Promise<boolean> {
   }
 }
 const META_MAX = 64 * 1024
+
+/** 묶음 안 reference/input.json · .csv 의 열 이름 — 모델이 실제로 받는 입력 이름 · 순서(엔진도 여기서 읽는다). 못 읽으면 null. */
+export async function readRefInput(file: Blob, items: readonly ZipItem[]): Promise<RefInput | null> {
+  const item = items.find((i) => /^reference\/input\.(json|csv)$/i.test(i.name))
+  if (!item) return null
+  const text = await itemText(file, item, MAX_REFERENCE_FILE_BYTES)
+  if (text === null) return null
+  const read = parseReference(text, item.name)
+  return read.ok && read.file.columns.length > 0 ? { names: read.file.columns, file: item.name } : null
+}
 
 /** 묶음 안의 파일 수(폴더 항목 · 묶는 도구가 붙인 것 제외). */
 export function countFiles(items: readonly ZipItem[]): number {

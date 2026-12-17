@@ -7,6 +7,7 @@ import { GLOSSARY, type GlossaryKey } from "@/lib/register/glossary"
 import { inferenceCardOf, inferenceValues } from "@/lib/register/inference-card"
 import type { AasFacts, Draft, DraftCheck, MissingKey } from "@/lib/register/draft"
 import type { Status, StatusItem } from "@/lib/register/status-items"
+import type { InputTruth } from "@/lib/register/input-truth"
 
 export type SectionKey = "model" | "inference" | "info" | "dataset" | "visibility"
 
@@ -131,6 +132,13 @@ export function remainingRows(status: Status): RemainingRow[] {
       return { id: `${section}:${item.label}:${item.jump[0]}`, section, label: item.label, help, message: item.message, jump: item.jump }
     })
     .sort((a, b) => order.get(a.section)! - order.get(b.section)!)
+}
+
+/** 필수는 아니지만 알려 줄 어긋남을 「남은 입력 항목」 에 한 줄씩 얹는다: 정답 열이 입력에 섞인 것(학습 데이터 생성이 실패한다)만. 필수 완료 수 · 「다음」 판정에는 들어가지 않는다. */
+export function warningRows(truth: InputTruth | null): RemainingRow[] {
+  const issue = truth?.issues.find((i) => i.kind === "target-in-inputs")
+  if (!issue) return []
+  return [{ id: "inference:target-in-inputs", section: "inference", label: "정답 열이 입력에 섞임", help: "", message: issue.text, jump: ["model.inference"] }]
 }
 
 /** 줄이 속한 단계의 이름(번호 붙은 짧은 말). */
