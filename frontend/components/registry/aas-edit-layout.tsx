@@ -46,7 +46,9 @@ import {
   type SeedVersionMeta,
   useAasVersions,
 } from "@/lib/aas/aas-version-store"
+import { fileNodeAction } from "@/lib/aas/attachment-view"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
+import { AttachmentPreview, FileActions, useAttachments, type ViewTarget } from "./attachment-parts"
 import { AasPropertyPanel } from "./aas-property-panel"
 import { AasTree } from "./aas-tree"
 
@@ -79,6 +81,7 @@ export function AasEditLayout({
   backHref,
   versionMeta,
   env,
+  attachmentsVersionId = null,
 }: {
   entityId: string
   entityKind: "model" | "dataset"
@@ -88,6 +91,8 @@ export function AasEditLayout({
   backHref: string
   versionMeta: SeedVersionMeta[]
   env: AasEnvironment
+  /** 등록한 모델 판 번호. 있으면 File 노드에 첨부 보기 · 내려받기를 붙인다(견본 줄은 없음). */
+  attachmentsVersionId?: number | null
 }) {
   const router = useRouter()
   const versions = useAasVersions(entityId, () => parseAasTree(env), versionMeta)
@@ -100,6 +105,8 @@ export function AasEditLayout({
   const [dirty, setDirty] = useState(false)
   const [jsonOpen, setJsonOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const attachments = useAttachments(attachmentsVersionId)
+  const [viewing, setViewing] = useState<ViewTarget | null>(null)
 
   const baseIsLatest = versions[0]?.version === baseVersion
   const nextLabel = nextVersionLabel(versions[0]?.version ?? "v1.0")
@@ -231,8 +238,24 @@ export function AasEditLayout({
               root={tree}
               selectedId={selectedNode?.id}
               onSelect={(node) => setSelectedId(node.id)}
+              nodeExtra={
+                attachmentsVersionId === null
+                  ? undefined
+                  : (node) => (
+                      <FileActions
+                        action={fileNodeAction(node, attachments?.kind === "ok" ? attachments.items : null)}
+                        versionId={attachmentsVersionId}
+                        onView={setViewing}
+                      />
+                    )
+              }
             />
           </div>
+          {attachmentsVersionId !== null && viewing ? (
+            <div className="mt-3">
+              <AttachmentPreview versionId={attachmentsVersionId} target={viewing} onClose={() => setViewing(null)} />
+            </div>
+          ) : null}
         </Card>
 
         <Card className="flex flex-col p-5">

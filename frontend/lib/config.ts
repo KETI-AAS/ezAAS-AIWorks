@@ -18,6 +18,7 @@ export const CONFIG_NAMES = {
   deployEngineBindings: "DEPLOY_ENGINE_BINDINGS",
   registryRelayToken: "AIWORKS_RELAY_TOKEN",
   sampleMode: "AIWORKS_SAMPLE_MODE",
+  hubAasxUploads: "AIWORKS_HUB_AASX_UPLOADS",
 } as const
 
 /** 운영에서 꼭 있어야 하는 서비스 주소. */
@@ -104,4 +105,10 @@ export function registryRelayToken(): string | undefined {
 // 화면 모델 id → DeployEngine 모델 버전 · 묶음 번호(JSON). 해석은 lib/deploy-engine/bindings.ts.
 export function deployEngineBindingsJson(): string | undefined {
   return read(CONFIG_NAMES.deployEngineBindings)
+}
+
+// Hub 항목 번호 → 먼저 올려 둔 AASX 의 지문(쓰기 6). 「번호:지문[,번호:지문…]」 글을 그대로 준다. 해석 · 검사는 lib/registry/hub-aasx-uploads.ts.
+// 없으면 undefined — 이때 등록 요청은 바뀌지 않는다.
+export function hubAasxUploadsRaw(): string | undefined {
+  return read(CONFIG_NAMES.hubAasxUploads)
 }

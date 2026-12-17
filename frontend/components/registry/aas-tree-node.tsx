@@ -18,7 +18,7 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import type { AasNodeType, TreeNode } from "@/lib/aas/aas-types"
@@ -77,6 +77,7 @@ export function AasTreeNode({
   selectedId,
   onSelect,
   openAt,
+  nodeExtra,
 }: {
   node: TreeNode
   depth: number
@@ -86,6 +87,8 @@ export function AasTreeNode({
   /** When provided, rows are selectable and the matching id is highlighted. */
   selectedId?: string
   onSelect?: (node: TreeNode) => void
+  /** 행 끝에 덧붙일 것. 없으면 지금 그대로. */
+  nodeExtra?: (node: TreeNode) => ReactNode
 }) {
   const hasChildren = !!node.children && node.children.length > 0
   // Expand top levels by default; collapse deep leaves' parents.
@@ -175,6 +178,7 @@ export function AasTreeNode({
             </span>
           )}
         </div>
+        {nodeExtra?.(node)}
       </div>
 
       {hasChildren && open && (
@@ -187,6 +191,7 @@ export function AasTreeNode({
               selectedId={selectedId}
               onSelect={onSelect}
               openAt={openAt}
+              nodeExtra={nodeExtra}
             />
           ))}
         </div>

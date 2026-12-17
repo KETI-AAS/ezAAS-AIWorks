@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { AasEditLayout } from "@/components/registry/aas-edit-layout"
 import { NotYet } from "@/components/works/not-yet"
 import { dataSource } from "@/lib/data-source"
+import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 import { entryTitle } from "@/lib/works/entry-title"
 
 export async function generateStaticParams() {
@@ -42,6 +43,7 @@ export default async function ModelAasEditPage({
       backHref={`/models/${found.data.id}`}
       versionMeta={found.data.versions}
       env={found.data.env}
+      attachmentsVersionId={catalogModelVersion(found.data.id)}
     />
   )
 }

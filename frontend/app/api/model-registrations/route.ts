@@ -1,4 +1,5 @@
 // 출처: develop 535096b frontend/app/api/model-registrations/route.ts · 바꿈: 넘길 머리글에 다섯(요약 · 키워드 · 공개 범위 · 데이터셋 종류 · 바탕 모델)을 더함 — 팀 코드는 버리고 서비스는 읽는다
+import { hubAasxShaFor } from "@/lib/registry/hub-aasx-uploads"
 import { relayGetToRegistry, relayToRegistry } from "@/lib/registry/relay"
 
 export const dynamic = "force-dynamic"
@@ -24,8 +25,17 @@ const FORWARD_REQUEST_HEADERS = [
 ]
 
 // 본문(모델 묶음 zip)은 읽지 않고 그대로 서비스로 흘린다(메모리에 모으지 않는다).
+// 쓰기 6: 고른 Hub 항목이 서버 설정(AIWORKS_HUB_AASX_UPLOADS)에 먼저 올려 둔 AASX 로 적혀 있으면, Hub 번호 머리글 대신 그 지문 머리글 하나만 보낸다.
+// 서비스는 둘 중 정확히 하나만 받으므로 번호 머리글은 지운다. 설정에 없는 번호는 아무것도 바뀌지 않는다.
 export function POST(request: Request): Promise<Response> {
-  return relayToRegistry(request, "/model-registrations", FORWARD_REQUEST_HEADERS)
+  const sha = hubAasxShaFor(request.headers.get("x-hub-instance-key"))
+  const swap = sha
+    ? (headers: Headers) => {
+        headers.delete("x-hub-instance-key")
+        headers.set("x-aasx-sha256", sha)
+      }
+    : undefined
+  return relayToRegistry(request, "/model-registrations", FORWARD_REQUEST_HEADERS, swap)
 }
 
 // 등록 목록 읽기(서비스의 기존 GET). 종 · 관리 작업 큐가 어느 판에 등록 행이 있는지 묶어서 알려고 읽는다. 쪽 크기 값만 넘긴다.

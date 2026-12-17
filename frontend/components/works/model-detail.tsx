@@ -2,6 +2,7 @@ import { ArrowRight, ChevronDown, Code2, Cpu, Database, Gauge, ScanSearch, Targe
 import Image from "next/image"
 import Link from "next/link"
 
+import { AttachmentList } from "@/components/registry/attachment-list"
 import { DatasetNameSub } from "@/components/works/dataset-name"
 import { InferAction, InferBadge } from "@/components/works/infer-action"
 import { SetCurrentModel } from "@/components/works/set-current-model"
@@ -10,6 +11,7 @@ import { MetricHelp } from "@/components/works/metric-help"
 import { TrainingUsageCount } from "@/components/works/training-usage-count"
 import { KeyValues, NextAction, PrimaryLink, TechDetails } from "@/components/works/primitives"
 import type { ModelPageData } from "@/lib/data-source/contract"
+import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 import { imageSrc, labelCount, samplesText } from "@/lib/works/catalog-rules"
 import { frameworkWord } from "@/lib/works/framework-word"
 import { inferenceView } from "@/lib/works/inference-entry"
@@ -26,6 +28,7 @@ export function ModelDetailView({ model, dataset, inference, fields, files, rela
   const related = allRelated.slice(0, 3)
   const classes = dataset?.distribution.filter((c) => c.value > 0) ?? []
   const primaryMetric = performance?.[0]
+  const registeredVersion = catalogModelVersion(model.id) // 견본 줄은 null — 첨부 목록을 그리지 않는다
 
   return (
     <div className="flex flex-col">
@@ -279,6 +282,7 @@ export function ModelDetailView({ model, dataset, inference, fields, files, rela
                 <StoredFiles files={files} />
               </div>
             ) : null}
+            {registeredVersion !== null ? <AttachmentList versionId={registeredVersion} /> : null}
             <div className="flex flex-col gap-2">
               <h3 className="text-[15px] font-semibold">버전 기록</h3>
               <ul className="flex flex-col gap-2">
