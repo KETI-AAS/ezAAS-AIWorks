@@ -30,9 +30,9 @@ export type Draft = {
   /** 사람이 고른 카테고리. 빈 글이면 데이터셋 파일 · AAS 에서 정해지는 값을 쓴다. */
   category: string
   detailType: string
-  /** AAS 에 없을 때만 쓰는 값 */
+  /** AAS 가 말한 값으로 미리 채우고(newDraft) 사람이 고칠 수 있다. AAS 에 없으면 빈 글에서 시작한다. */
   pythonVersion: string
-  /** AAS 에 없을 때만 쓰는 값: 이름 · NO_BASE_MODEL · 빈 글 */
+  /** 바탕 모델도 같다: 이름 · NO_BASE_MODEL · 빈 글 */
   baseModel: string
   /** 빈 글은 「고르지 않음」 */
   visibility: Visibility | ""
@@ -63,7 +63,7 @@ export function aasFactsOf(env: AasEnvironment): AasFacts {
 
 export function newDraft(facts: AasFacts): Draft {
   const text = (): AssetText => ({ title: "", task: facts.task, summary: "", keywords: [] })
-  return { path: null, modelFile: null, inputFile: null, answerFile: null, datasetFile: null, model: text(), dataset: text(), problem: "", category: "", detailType: "", pythonVersion: "", baseModel: "", visibility: "" }
+  return { path: null, modelFile: null, inputFile: null, answerFile: null, datasetFile: null, model: text(), dataset: text(), problem: "", category: "", detailType: "", pythonVersion: facts.python ?? "", baseModel: facts.baseModel ?? "", visibility: "" }
 }
 
 /** 올린 파일이 가리키는 길: .zip 이면 묶음, 그 밖이면 파일 하나. */

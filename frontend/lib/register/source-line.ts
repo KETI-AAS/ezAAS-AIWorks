@@ -10,8 +10,8 @@ export type Origin =
   /** AAS 가 못 준 값을 화면이 PCB 기본값으로 채움 */
   | { kind: "default" }
   | { kind: "typed" }
-  /** AAS 에서 읽는 칸인데 AAS 에 값이 없음 */
-  | { kind: "missing" }
+  /** AAS 에서 읽는 칸인데 AAS 에 값이 없음(비었거나 Null · - 같은 자리 글). editable 이면 사람이 그 자리에서 적을 수 있는 칸이다. */
+  | { kind: "missing"; editable?: boolean }
   /** AAS 에서 읽지 않는 칸이고 아직 빔 */
   | { kind: "own" }
 
@@ -22,13 +22,17 @@ export function originOf(
     aas?: string | null
     /** AAS 말고 다른 곳에서 화면이 채운 값 */
     derived?: { value: string; kind: "datasetFile" | "modelFile" | "default" } | null
+    /** 사람이 적을 수 있는 칸. AAS 에 값이 없을 때 「직접 적을 수 있어요」 를 덧붙인다. */
+    editable?: boolean
   },
 ): Origin {
-  const { aas, derived } = from
+  const { aas, derived, editable } = from
   if (value && derived && value === derived.value) return { kind: derived.kind }
   if (value && aas) return { kind: value === aas ? "aas" : "edited", aas }
   if (value) return { kind: "typed" }
-  return { kind: aas === undefined ? "own" : "missing" }
+  // AAS 에 값이 있는데 사람이 비웠다: 고친 것이다.
+  if (aas) return { kind: "edited", aas }
+  return aas === undefined ? { kind: "own" } : editable ? { kind: "missing", editable: true } : { kind: "missing" }
 }
 
 export function sourceLine(o: Origin): string {
@@ -46,7 +50,7 @@ export function sourceLine(o: Origin): string {
     case "typed":
       return "직접 입력했어요."
     case "missing":
-      return "AAS에 적혀 있지 않아요."
+      return o.editable ? "AAS에 적혀 있지 않아요 \u2014 직접 적을 수 있어요." : "AAS에 적혀 있지 않아요."
     case "own":
       return "직접 적는 값이에요."
   }

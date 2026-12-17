@@ -224,3 +224,73 @@ test("2단계 글에 「계약서」 가 없다 — 비어 있을 때도 다 찼
     assert.match(text(html), /AI 엔진이 추론 요청을 받고 답하는 형식이에요\. 아래 값은 AAS 에서 읽어 채웠어요\./)
   }
 })
+
+// 12-17 사람: AAS 에 「Null」 · 「-」 가 적혀 있으면 값이 아니라 「안 적힘」 이고, 사람이 그 자리에서 적을 수 있어야 한다. 모든 입력 칸에 같은 규칙.
+const withModelElements = (from, elements) => {
+  const environment = structuredClone(from.environment)
+  const nameplate = environment.submodels.find((sm) => sm.idShort === "AIModelNameplate")
+  nameplate.submodelElements = nameplate.submodelElements.filter((el) => el.idShort !== "ProgramLanguage")
+  nameplate.submodelElements.push(...elements)
+  return { ...from, environment }
+}
+const prop = (idShort, value) => ({ modelType: "Property", idShort, valueType: "xs:string", value })
+const group = (idShort, value) => ({ modelType: "SubmodelElementCollection", idShort, value })
+const baseModelOf = (name) => group("AITypeSpecificInformation", [group("TransferLearning", [prop("Name", name)])])
+const tagOf = (html, id) => html.match(new RegExp(`<(?:input|select)[^>]*\\sid="${id}"[^>]*>`))?.[0] ?? ""
+const inputOf = (html, id) => {
+  const tag = tagOf(html, id)
+  return { value: tag.match(/\svalue="([^"]*)"/)?.[1], disabled: /\sdisabled=""/.test(tag) }
+}
+const selectedOf = (html, id) => {
+  const start = html.indexOf(tagOf(html, id))
+  return html.slice(start, html.indexOf("</select>", start)).match(/<option value="([^"]*)"[^>]*selected=""/)?.[1]
+}
+const sourceOf = (html, id) => html.match(new RegExp(`<p[^>]*data-source-line[^>]*id="${id}-source"[^>]*>(.*?)</p>`))?.[1]
+
+test("AAS 의 바탕 모델이 「Null」 · 파이썬이 「-」 이면 빈 칸 둘이 되고, 「안 적혀 있고 직접 적을 수 있다」 고 말하며, 「Null」 이라는 글은 어디에도 없다", async () => {
+  const blank = withModelElements(picked, [baseModelOf("Null"), prop("ProgramLanguage", "-")])
+  const f = aasFactsOf(blank.environment)
+  assert.equal(f.baseModel, null)
+  assert.equal(f.python, null)
+  const html = await render(full, blank)
+  const seen = text(html)
+  assert.doesNotMatch(seen, /\bNull\b/)
+  assert.doesNotMatch(html, /\bNull\b/, "속성 값에도 없다")
+  const scope = blank.item.instance_key
+  const missing = "AAS에 적혀 있지 않아요 \u2014 직접 적을 수 있어요."
+  assert.equal(sourceOf(html, `register-${scope}-model-base`), missing)
+  assert.equal(sourceOf(html, `register-${scope}-model-python`), missing)
+  assert.deepEqual(inputOf(html, `register-${scope}-model-base`), { value: "", disabled: false }, "바탕 모델은 빈 입력 칸")
+  assert.equal(selectedOf(html, `register-${scope}-model-python`), "", "파이썬은 「고르지 않음」")
+  assert.equal(count(html, /data-value-field/g), count(html, /data-source-line/g))
+})
+
+test("AAS 에 진짜 값이 있으면 칸에 미리 채워지고, 읽기 전용이 아니라 고칠 수 있다 — 고치면 출처 줄이 「직접 고쳤어요」", async () => {
+  const real = withModelElements(picked, [baseModelOf("base-a"), prop("ProgramLanguage", "Python 3.11")])
+  const scope = real.item.instance_key
+  const f = aasFactsOf(real.environment)
+  assert.equal(newDraft(f).baseModel, "base-a")
+  assert.equal(newDraft(f).pythonVersion, "3.11")
+  const html = await render({}, real)
+  assert.deepEqual(inputOf(html, `register-${scope}-model-base`), { value: "base-a", disabled: false })
+  assert.equal(selectedOf(html, `register-${scope}-model-python`), "3.11")
+  assert.equal(sourceOf(html, `register-${scope}-model-base`), "AAS에는 base-a로 적혀 있어요.")
+  assert.equal(sourceOf(html, `register-${scope}-model-python`), "AAS에는 3.11로 적혀 있어요.")
+  const edited = await render({ baseModel: "my-base", pythonVersion: "3.9" }, real)
+  assert.equal(sourceOf(edited, `register-${scope}-model-base`), "직접 고쳤어요. AAS에는 base-a로 적혀 있어요.")
+  assert.equal(sourceOf(edited, `register-${scope}-model-python`), "직접 고쳤어요. AAS에는 3.11로 적혀 있어요.")
+  assert.equal(selectedOf(edited, `register-${scope}-model-python`), "3.9")
+  assert.deepEqual(inputOf(edited, `register-${scope}-model-base`), { value: "my-base", disabled: false })
+  const none = await render({ baseModel: "__none__" }, real)
+  assert.equal(sourceOf(none, `register-${scope}-model-base`), "직접 고쳤어요. AAS에는 base-a로 적혀 있어요.")
+  assert.match(none, /type="checkbox" checked=""/)
+})
+
+test("읽기만 하는 추론 칸에는 「직접 적을 수 있어요」 를 달지 않는다 — AAS 에 없어도 사실과 다른 말이 되기 때문", async () => {
+  const weld = await pickedOf("weld-qc-bundle")
+  const html = await render({}, weld)
+  const inference = text(html.slice(html.indexOf("추론 정보"), html.indexOf("모델 설명")))
+  assert.match(inference, /AAS에 적혀 있지 않아요\./)
+  assert.doesNotMatch(inference, /직접 적을 수 있어요/)
+  assert.match(text(html.slice(html.indexOf("모델 설명"))), /직접 적을 수 있어요/, "적는 칸에는 있다")
+})

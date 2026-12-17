@@ -14,7 +14,7 @@ import { statusOf } from "@/lib/register/status-items"
 import type { PickedHub } from "@/lib/works/hub-pick"
 import { DETAIL_TYPES_BY_CATEGORY, KEYWORD_SUGGESTIONS, TASK_TYPES, type Visibility } from "@/lib/works/register-fields"
 
-import { controlClass, describedBy, fieldId, FileSlot, ReadValue, ValueField } from "./register-input/fields"
+import { controlClass, describedBy, fieldId, FileSlot, ValueField } from "./register-input/fields"
 import { InferenceRows } from "./register-input/inference-rows"
 import { ModelMaterials } from "./register-input/model-materials"
 import { PairVisibility } from "./register-input/pair-visibility"
@@ -172,46 +172,36 @@ function ModelFields({ scope, draft, facts, ctx, notice, onChange }: { scope: nu
   const none = draft.baseModel === NO_BASE_MODEL
   const baseId = `register-${scope}-model-base`
   const pythonId = `register-${scope}-model-python`
+  // AAS 가 말한 버전이 목록에 없어도 고른 칸에 보이게 한다(3.14 같은 것).
+  const pythonOptions = draft.pythonVersion && !PYTHON_VERSIONS.includes(draft.pythonVersion) ? [...PYTHON_VERSIONS, draft.pythonVersion] : PYTHON_VERSIONS
   return (
     <div className="flex flex-col gap-5">
       <h4 className="text-base font-semibold">모델 설명</h4>
       <div className="grid gap-x-6 gap-y-6 md:grid-cols-2">
         <TextField className="md:col-span-2" k="model.title" label={FIELD_NAME.title} ctx={ctx} value={model.title} placeholder="예: 용접 비드 불량 분류 v1" onChange={(title) => patchText(onChange, "model", { title })} />
-        <SelectField className="md:col-span-2" k="model.task" label={FIELD_NAME.task} ctx={ctx} value={model.task} origin={originOf(model.task, { aas: facts.task || null })} options={TASK_TYPES} notice={notice} onChange={(task) => patchText(onChange, "model", { task })} />
+        <SelectField className="md:col-span-2" k="model.task" label={FIELD_NAME.task} ctx={ctx} value={model.task} origin={originOf(model.task, { aas: facts.task || null, editable: true })} options={TASK_TYPES} notice={notice} onChange={(task) => patchText(onChange, "model", { task })} />
         <SummaryField className="md:col-span-2" k="model.summary" ctx={ctx} value={model.summary} placeholder="무엇을 판단하는 모델이고 어디에 쓰는지 적어 주세요" onChange={(summary) => patchText(onChange, "model", { summary })} />
         <KeywordField k="model.keywords" ctx={ctx} value={model.keywords} onChange={(keywords) => patchText(onChange, "model", { keywords })} />
         <div className="hidden md:block" />
-        {facts.python ? (
-          <ValueField id={pythonId} label={FIELD_NAME.python} control={false} origin={{ kind: "aas", aas: facts.python }}>
-            <ReadValue>{facts.python}</ReadValue>
-          </ValueField>
-        ) : (
-          <ValueField id={pythonId} label={FIELD_NAME.python} origin={originOf(draft.pythonVersion, { aas: null })}>
-            <p className="text-sm leading-relaxed text-muted-foreground">{WHY.python}</p>
-            <select id={pythonId} value={draft.pythonVersion} onChange={(e) => onChange((d) => ({ ...d, pythonVersion: e.target.value }))} className={cn(controlClass(false), "h-11", !draft.pythonVersion && "text-muted-foreground")}>
-              <option value="">고르지 않음</option>
-              {PYTHON_VERSIONS.map((version) => (
-                <option key={version} value={version} className="text-foreground">
-                  {version}
-                </option>
-              ))}
-            </select>
-          </ValueField>
-        )}
-        {facts.baseModel ? (
-          <ValueField id={baseId} label={FIELD_NAME.baseModel} control={false} origin={{ kind: "aas", aas: facts.baseModel }}>
-            <ReadValue>{facts.baseModel}</ReadValue>
-          </ValueField>
-        ) : (
-          <ValueField id={baseId} label={FIELD_NAME.baseModel} origin={originOf(draft.baseModel, { aas: null })}>
-            <p className="text-sm leading-relaxed text-muted-foreground">{WHY.baseModel}</p>
-            <input id={baseId} value={none ? "" : draft.baseModel} disabled={none} maxLength={200} placeholder="바탕이 된 모델 이름" onChange={(e) => onChange((d) => ({ ...d, baseModel: e.target.value }))} className={cn(controlClass(false), "h-11 disabled:bg-muted/50")} />
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input type="checkbox" checked={none} onChange={(e) => onChange((d) => ({ ...d, baseModel: e.target.checked ? NO_BASE_MODEL : "" }))} />
-              없음 — 처음부터
-            </label>
-          </ValueField>
-        )}
+        <ValueField id={pythonId} label={FIELD_NAME.python} origin={originOf(draft.pythonVersion, { aas: facts.python, editable: true })}>
+          <p className="text-sm leading-relaxed text-muted-foreground">{WHY.python}</p>
+          <select id={pythonId} value={draft.pythonVersion} onChange={(e) => onChange((d) => ({ ...d, pythonVersion: e.target.value }))} className={cn(controlClass(false), "h-11", !draft.pythonVersion && "text-muted-foreground")}>
+            <option value="">고르지 않음</option>
+            {pythonOptions.map((version) => (
+              <option key={version} value={version} className="text-foreground">
+                {version}
+              </option>
+            ))}
+          </select>
+        </ValueField>
+        <ValueField id={baseId} label={FIELD_NAME.baseModel} origin={originOf(draft.baseModel, { aas: facts.baseModel, editable: true })}>
+          <p className="text-sm leading-relaxed text-muted-foreground">{WHY.baseModel}</p>
+          <input id={baseId} value={none ? "" : draft.baseModel} disabled={none} maxLength={200} placeholder="바탕이 된 모델 이름" onChange={(e) => onChange((d) => ({ ...d, baseModel: e.target.value }))} className={cn(controlClass(false), "h-11 disabled:bg-muted/50")} />
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={none} onChange={(e) => onChange((d) => ({ ...d, baseModel: e.target.checked ? NO_BASE_MODEL : facts.baseModel ?? "" }))} />
+            없음 — 처음부터
+          </label>
+        </ValueField>
       </div>
     </div>
   )
@@ -220,7 +210,7 @@ function ModelFields({ scope, draft, facts, ctx, notice, onChange }: { scope: nu
 function DatasetFields({ scope, draft, facts, check, ctx, onChange }: { scope: number; draft: Draft; facts: AasFacts; check: DraftCheck; ctx: Ctx; onChange: Change }) {
   const dataset = draft.dataset
   const fromFile = categoryFromFile(draft.datasetFile)
-  const categoryOrigin: Origin = originOf(check.category, { aas: facts.category || null, derived: fromFile ? { value: fromFile, kind: "datasetFile" } : null })
+  const categoryOrigin: Origin = originOf(check.category, { aas: facts.category || null, derived: fromFile ? { value: fromFile, kind: "datasetFile" } : null, editable: true })
   const details = DETAIL_TYPES_BY_CATEGORY[check.category] ?? []
   const detailId = `register-${scope}-dataset-detail`
   const needsFirstRow = draft.path === "files" && !check.passThrough && !draft.inputFile
@@ -250,7 +240,7 @@ function DatasetFields({ scope, draft, facts, check, ctx, onChange }: { scope: n
               ))}
             </select>
           </ValueField>
-          <SelectField className="md:col-span-2" k="dataset.task" label={FIELD_NAME.task} ctx={ctx} value={dataset.task} origin={originOf(dataset.task, { aas: facts.task || null })} options={TASK_TYPES} onChange={(task) => patchText(onChange, "dataset", { task })} />
+          <SelectField className="md:col-span-2" k="dataset.task" label={FIELD_NAME.task} ctx={ctx} value={dataset.task} origin={originOf(dataset.task, { aas: facts.task || null, editable: true })} options={TASK_TYPES} onChange={(task) => patchText(onChange, "dataset", { task })} />
           <SummaryField className="md:col-span-2" k="dataset.summary" ctx={ctx} value={dataset.summary} placeholder="어떤 데이터이고 어디에 쓰는지 적어 주세요" onChange={(summary) => patchText(onChange, "dataset", { summary })} />
           <KeywordField k="dataset.keywords" ctx={ctx} value={dataset.keywords} onChange={(keywords) => patchText(onChange, "dataset", { keywords })} />
         </div>

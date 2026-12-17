@@ -57,3 +57,13 @@ test("바탕 모델은 TransferLearning/Name 이 하나로 읽힐 때만 있다"
   assert.equal(aasBaseModel(env("  ")), null)
   assert.equal(aasBaseModel(env()), null)
 })
+
+test("12-17: 적을 수 있는 칸이 AAS 에 없으면 그렇게 말하고, 읽기만 하는 칸은 말하지 않는다. AAS 값을 비우면 고친 것이다", async () => {
+  const { originOf, sourceLine } = await load("lib/register/source-line.ts")
+  const line = (value, from) => sourceLine(originOf(value, from))
+  assert.equal(line("", { aas: null, editable: true }), "AAS에 적혀 있지 않아요 \u2014 직접 적을 수 있어요.")
+  assert.equal(line("", { aas: null }), "AAS에 적혀 있지 않아요.")
+  assert.equal(line("3.9", { aas: null, editable: true }), "직접 입력했어요.")
+  assert.equal(line("", { aas: "3.11", editable: true }), "직접 고쳤어요. AAS에는 3.11로 적혀 있어요.")
+  assert.equal(line("3.11", { aas: "3.11", editable: true }), "AAS에는 3.11로 적혀 있어요.")
+})

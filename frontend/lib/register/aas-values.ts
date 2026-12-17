@@ -1,7 +1,9 @@
 // AAS 에서 읽는 등록 2단계 값: 파이썬 버전 · 바탕 모델 이름 · 프레임워크 글 · 파일 형식 글. React · fetch 없음.
+// 값이 적혀 있는지 가르는 일은 모두 lib/aas/blank.ts 의 aasText 한 곳을 지난다(Null · None · - 같은 자리 글은 「안 적힘」).
 // 파이썬 버전은 09ba2fc lib/aas/python-version.ts, 바탕 모델은 a9ddb1f lib/aas/base-model.ts 의 읽는 규칙 그대로다.
 import { exactSubmodelKind, submodelSections, type SubmodelKind } from "@/lib/aas/ai-submodel"
 import type { AasEnvironment, Submodel } from "@/lib/aas/aas-types"
+import { aasText } from "@/lib/aas/blank"
 
 type Element = { idShort?: string; modelType?: unknown; value?: unknown }
 
@@ -12,10 +14,11 @@ const submodelOf = (env: AasEnvironment, kind: SubmodelKind): Submodel | undefin
 const LANGUAGE_KEYS = new Set(["programlanguage", "programminglanguage", "language"])
 const RANGE = /[<>~^+]|\d\s*-\s*\d|이상|이하/
 
+/** 언어 칸 값에서 적힌 글을 모두. 자리 글(Null · - 같은 것)은 빼고 aasText 를 지난 글만. */
 function texts(value: unknown): string[] {
-  if (typeof value === "string") return [value]
-  if (!Array.isArray(value)) return []
-  return value.flatMap((v) => (v && typeof v === "object" && "text" in v ? texts((v as { text: unknown }).text) : []))
+  if (Array.isArray(value)) return value.flatMap((v) => (v && typeof v === "object" && "text" in v ? texts((v as { text: unknown }).text) : []))
+  const one = aasText(value)
+  return one === null ? [] : [one]
 }
 
 function collectLanguage(elements: unknown, out: string[]) {
@@ -44,20 +47,11 @@ export function aasPythonVersion(env: AasEnvironment): string | null {
 
 const isCollection = (el: Element | undefined): el is Element & { value: Element[] } => el?.modelType === "SubmodelElementCollection" && Array.isArray(el.value)
 
-/** 글 또는 여러 말 값에서 글 하나(ko → en → 첫 것). */
-function textOf(value: unknown): string | null {
-  if (typeof value === "string") return value.trim() || null
-  if (!Array.isArray(value)) return null
-  const filled = (value as { language?: string; text?: unknown }[]).filter((v) => typeof v?.text === "string" && (v.text as string).trim())
-  const pick = filled.find((v) => v.language === "ko") ?? filled.find((v) => v.language === "en") ?? filled[0]
-  return pick ? (pick.text as string).trim() : null
-}
-
 function collectBase(elements: Element[], out: string[]) {
   for (const el of elements) {
     if (!isCollection(el)) continue
     if (el.idShort === "TransferLearning") {
-      const name = textOf(el.value.find((c) => c?.idShort === "Name")?.value)
+      const name = aasText(el.value.find((c) => c?.idShort === "Name")?.value)
       if (name) out.push(name)
     }
     collectBase(el.value, out)
