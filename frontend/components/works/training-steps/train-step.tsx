@@ -249,6 +249,8 @@ function Settings({ info, made, onGo, columns, form, onForm }: Pick<Props, "info
   )
 }
 
+export const PROGRESS_NOTE = "학습이 짧으면 진행 막대가 한 번에 끝날 수 있어요."
+
 function Running({ run, split }: { run: TrainRunView; split: Split }) {
   const progress = progressOf(run.job)
   const failed = run.job.status === "failed" ? run.job.error : null
@@ -262,6 +264,7 @@ function Running({ run, split }: { run: TrainRunView; split: Split }) {
         {progress ? <div className="h-full rounded-full bg-primary" style={{ width: `${progress.percent}%` }} /> : null}
       </div>
       <p className="text-[15px] tabular-nums text-muted-foreground">{progress ? `반복 ${progress.done} / ${progress.total}` : "진행률 아직 없음"}</p>
+      <p className="text-sm text-muted-foreground">{PROGRESS_NOTE}</p>
       {run.logLines?.lines.length ? (
         <EngineLogLive logs={run.logLines} kind="train" />
       ) : run.logs?.length ? (

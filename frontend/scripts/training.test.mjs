@@ -240,24 +240,7 @@ test("저장해 둔 기록은 읽을 때 한 칸씩 가고, 멈추면 더 가지
   assert.equal((await got(port.start())).job.status, "queued")
 })
 
-test("등록 단추는 묶음 · 판정 · 이름을 다 아는 완료에서만 켜지고, 이름은 「프레임워크 학습 n」", async () => {
-  const { registerView } = await load("lib/works/train/register-view.ts")
-  const done = await finishedRun()
-  assert.deepEqual(registerView(done), { kind: "not_set", draft: { name: "CatBoost 학습 12", taskType: "Regression" }, note: "합격 기준 없이 학습했어요. 숫자를 보고 직접 판단해 주세요." })
-  const withResult = (over) => registerView({ ...done, report: { ...done.report, result: { ...done.report.result, ...over } } })
-  assert.equal(withResult({ validation_verdict: "passed" }).kind, "ready")
-  assert.equal(withResult({ validation_verdict: "below_threshold" }).kind, "below_threshold")
-  assert.equal(withResult({ validation_verdict: "maybe" }).kind, "blocked")
-  assert.equal(withResult({ produced_model_version_id: 9 }).kind, "linked")
-  assert.equal(withResult({ produced_model_version_id: "x" }).kind, "blocked")
-  assert.equal(withResult({ aasx_storage_object_id: null }).kind, "blocked")
-  assert.equal(withResult({ aasx_storage_object_id: null, bundle_storage_object_id: null }).kind, "no_candidate")
-  assert.equal(registerView({ ...done, report: { ...done.report, recipe: { algorithm: "catboost", problem_type: "clustering" } } }).kind, "blocked")
-  assert.equal(registerView({ ...done, report: null }).kind, "no_result")
-  assert.equal(registerView({ ...done, report: null, job: { job_id: 12, status: "running" } }).kind, "running")
-})
-
-test("등록은 입구 물음 하나로 간다: 견본은 「견본」 이라 말하고, 두 번째는 이미, real 은 아직 없음", async () => {
+test("데이터 출처의 등록 입구는 그대로: 견본은 「견본」 이라 말하고, 두 번째는 이미, real 은 아직 없음(화면에는 단추가 없다)", async () => {
   const { sample } = await load("lib/data-source/sample.ts")
   const { real } = await load("lib/data-source/real.ts")
   const draft = { name: "CatBoost 학습 12", taskType: "Regression" }
@@ -266,15 +249,6 @@ test("등록은 입구 물음 하나로 간다: 견본은 「견본」 이라 �
   assert.equal((await sample.trainRegister(12, draft)).data.result.state, "already")
   assert.equal((await sample.trainRegister(999, draft)).state, "unavailable")
   assert.equal((await real.trainRegister(12, draft)).state, "unavailable")
-  const { RegisterPanel } = await load("components/works/training-steps/result-step.tsx")
-  const { registerView } = await load("lib/works/train/register-view.ts")
-  const view = registerView(await finishedRun())
-  const say = (answer) => text(render(RegisterPanel, { view, answer, onRegister: noop }))
-  assert.match(say({ kind: "idle" }), /새 모델 이름 CatBoost 학습 12 종류 회귀 \(Regression\).*학습 결과 등록/)
-  assert.match(say({ kind: "answer", loaded: first }), /견본 — 등록 흉내만 했어요\. 모델 목록에는 생기지 않아요/)
-  assert.match(say({ kind: "answer", loaded: { state: "unavailable" } }), /등록 기능 아직 없음/)
-  assert.match(say({ kind: "failed" }), /등록 요청을 보내지 못했어요/)
-  assert.doesNotMatch(say({ kind: "failed" }), /등록했어요/)
 })
 
 test("마이페이지 기록에 넘기는 값: 정밀 + 사람이 적은 횟수, 횟수를 모르면 줄을 만들지 않는다", async () => {
@@ -302,7 +276,7 @@ test("학습 화면 코드에 타이머와 견본 글이 없고, 값이 없는 �
     assert.doesNotMatch(src, /line2_exterior|1,260장|COCO|조금 더 잘 맞혔|Fine-tuning|confidence|0\.021/, f)
   }
   const { ResultStep } = await load("components/works/training-steps/result-step.tsx")
-  const props = { base: null, split: null, register: noop, onRestart: null, modelHref: null }
+  const props = { base: null, split: null, onRestart: null, modelHref: null }
   assert.match(text(render(ResultStep, { ...props, run: null, exampleHref: "/training/runs/12" })), /학습 결과 아직 없음.*예시 학습 기록 보기/)
   const bare = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, report: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null }
   const t = text(render(ResultStep, { ...props, run: bare, exampleHref: null }))
@@ -459,7 +433,7 @@ test("지표 숫자: 소수 넷째 자리로 보이고 온전한 값은 title �
   assert.deepEqual([row.base, row.now, row.diff, row.baseTitle, row.nowTitle], ["0.0159", "0.0259", "+0.0100", "0.0159", "0.025873243123"])
   assert.equal(row.diffTitle, "+0.00997324", "차이의 온전한 값(부동소수 찌꺼기만 뺀 값)")
   const run = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null, report: { ...report, recipe: {}, model_file: null, events: [], container: null, log: null } }
-  const html = render(ResultStep, { base: null, split: null, exampleHref: null, register: noop, onRestart: null, modelHref: null, run, compare: { metrics: [{ name: "rmse", value: 0.0159 }], measured: true, versionId: 5 }, directions: [{ name: "rmse", higher_is_better: false }] })
+  const html = render(ResultStep, { base: null, split: null, exampleHref: null, onRestart: null, modelHref: null, run, compare: { metrics: [{ name: "rmse", value: 0.0159 }], measured: true, versionId: 5 }, directions: [{ name: "rmse", higher_is_better: false }] })
   assert.match(html, /title="0\.025873243123"[^>]*>0\.0259</)
   assert.match(html, /title="-0\.10804"[^>]*>-0\.1080</)
   assert.match(text(html), /기존 대비 \+0\.0100 RMSE \(평균 제곱근 오차\): 기존 0\.0159 → 이번 0\.0259 · 나빠졌어요/)
@@ -476,7 +450,7 @@ test("지표 이름: 기술 이름에 우리말을 붙이고 모르는 이름은
   assert.equal(metricLabel("constructor"), "constructor", "객체 기본 속성 이름도 그대로")
   const run = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null, report: { run: { base_ai_model_version_id: 5 }, recipe: {}, result: { primary_metric_name: "rmse", primary_metric_value: 0.4, metrics: { rmse: 0.4, r2: 0.9, custom_score: 3 } }, model_file: null, events: [], container: null, log: null } }
   const compare = { metrics: [{ name: "rmse", value: 0.5 }], measured: true, versionId: 5 }
-  const t = text(render(ResultStep, { base: null, split: null, exampleHref: null, register: noop, onRestart: null, modelHref: null, run, compare, directions: [{ name: "rmse", higher_is_better: false }] }))
+  const t = text(render(ResultStep, { base: null, split: null, exampleHref: null, onRestart: null, modelHref: null, run, compare, directions: [{ name: "rmse", higher_is_better: false }] }))
   assert.match(t, /지표 기존 모델 이번 학습 차이 RMSE \(평균 제곱근 오차\) 0\.5000 0\.4000 -0\.1000 · 나아졌어요 R² \(결정 계수\) — 0\.9000 — custom_score — 3\.0000 —/)
 })
 
@@ -485,7 +459,7 @@ test("결정 계수(r2)가 0 보다 작으면 표 밑에 한 줄 — 까닭 · �
   assert.equal(NEGATIVE_R2_NOTE, "R² 가 0 보다 작아요 — 평가 데이터에서 평균값만 답하는 것보다 못했어요.")
   const shown = (metrics) => {
     const run = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null, report: { run: {}, recipe: {}, result: { primary_metric_name: "rmse", primary_metric_value: 0.1, metrics }, model_file: null, events: [], container: null, log: null } }
-    return text(render(ResultStep, { base: null, split: null, exampleHref: null, register: noop, onRestart: null, modelHref: null, run, compare: null, directions: [] }))
+    return text(render(ResultStep, { base: null, split: null, exampleHref: null, onRestart: null, modelHref: null, run, compare: null, directions: [] }))
   }
   const neg = shown({ rmse: 0.1, r2: -0.10804 })
   assert.match(neg, /R² 가 0 보다 작아요 — 평가 데이터에서 평균값만 답하는 것보다 못했어요\./)
@@ -497,7 +471,7 @@ test("결정 계수(r2)가 0 보다 작으면 표 밑에 한 줄 — 까닭 · �
 
 test("결과 화면: 기존 모델 점수가 있으면 표에 기존 모델 · 차이가 같이, 없으면 「—」 로 표는 그대로 있고 기존 대비는 「아직 없음」", async () => {
   const { ResultStep } = await load("components/works/training-steps/result-step.tsx")
-  const props = { base: { name: "기존", version: "v1" }, split: null, exampleHref: null, register: noop, onRestart: null, modelHref: null }
+  const props = { base: { name: "기존", version: "v1" }, split: null, exampleHref: null, onRestart: null, modelHref: null }
   const run = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null, report: { run: { base_ai_model_version_id: 5 }, recipe: {}, result: { primary_metric_name: "rmse", primary_metric_value: 0.4, metrics: { rmse: 0.4, r2: 0.9 } }, model_file: null, events: [], container: null, log: null } }
   const directions = [{ name: "rmse", higher_is_better: false }, { name: "r2", higher_is_better: true }]
   const compare = { metrics: [{ name: "rmse", value: 0.5 }, { name: "r2", value: 0.8 }], measured: true, versionId: 5 }

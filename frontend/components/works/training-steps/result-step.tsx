@@ -2,50 +2,14 @@
 
 import { RotateCcw } from "lucide-react"
 import Link from "next/link"
-import { useState } from "react"
 
 import { EngineLogFold } from "@/components/works/engine-log"
+import { DownloadPanel } from "@/components/works/training-steps/download-panel"
 import { DemoNote, KeyValues, NextAction, StatusTag, TechDetails } from "@/components/works/primitives"
-import type { Loaded, Model, TrainMetric, TrainRegisterDraft, TrainRegistration } from "@/lib/data-source/contract"
+import type { Model, TrainMetric } from "@/lib/data-source/contract"
 import type { TrainRunView } from "@/lib/training/run-snapshot"
-import { registerView, type RegisterView } from "@/lib/works/train/register-view"
 import { compareRows, metricRows, negativeR2, NOT_YET, reportScore, recordRows, statusText, verdictText, type CompareBase, type CompareRow } from "@/lib/works/train/run-view"
 import type { Split } from "@/lib/works/train/settings"
-
-export type RegisterAction = (jobId: number, draft: TrainRegisterDraft) => Promise<Loaded<TrainRegistration>>
-
-export type RegisterAnswer = { kind: "idle" } | { kind: "busy" } | { kind: "failed" } | { kind: "answer"; loaded: Loaded<TrainRegistration> }
-
-const TASK_WORDS = { Classification: "분류 (Classification)", Regression: "회귀 (Regression)" }
-
-function answerText(answer: RegisterAnswer): string | null {
-  if (answer.kind === "failed") return "등록 요청을 보내지 못했어요. 다시 눌러 주세요."
-  if (answer.kind !== "answer") return null
-  if (answer.loaded.state !== "ok") return "등록 기능 아직 없음"
-  const { result, sample } = answer.loaded.data
-  const said = result.state === "already" ? `이미 등록한 학습이에요 — 모델 버전 ${result.ai_model_version_id}` : `등록했어요 — 모델 버전 ${result.ai_model_version_id}`
-  return sample ? `견본 — 등록 흉내만 했어요. 모델 목록에는 생기지 않아요. (${said})` : said
-}
-
-export function RegisterPanel({ view, answer, onRegister }: { view: RegisterView; answer: RegisterAnswer; onRegister: () => void }) {
-  const draft = view.kind === "ready" || view.kind === "not_set" ? view.draft : null
-  const said = answerText(answer)
-  const done = answer.kind === "answer" && answer.loaded.state === "ok"
-  return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-card p-6 ring-1 ring-border">
-      <h3 className="text-lg font-semibold">학습 결과 등록</h3>
-      {draft ? <KeyValues items={[{ label: "새 모델 이름", value: draft.name }, { label: "종류", value: TASK_WORDS[draft.taskType] }]} /> : null}
-      {view.note ? <p className="text-[15px] text-muted-foreground">{view.note}</p> : null}
-      {view.kind === "linked" ? null : (
-        <button type="button" onClick={onRegister} disabled={!draft || done || answer.kind === "busy"} className="h-12 rounded-lg bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground">
-          {answer.kind === "busy" ? "등록하는 중…" : "학습 결과 등록"}
-        </button>
-      )}
-      {said ? <p role="status" className="text-[15px]">{said}</p> : null}
-      <Link href="/register" className="text-sm font-medium text-primary hover:underline">받은 파일을 직접 올리려면</Link>
-    </div>
-  )
-}
 
 export const NEGATIVE_R2_NOTE = "R² 가 0 보다 작아요 — 평가 데이터에서 평균값만 답하는 것보다 못했어요."
 
@@ -80,7 +44,7 @@ export function CompareTable({ rows, negativeR2: weak = false }: { rows: Compare
   )
 }
 
-export function ResultStep({ run, base, compare = null, directions = [], split, exampleHref, register, onRestart, modelHref, headingRef }: {
+export function ResultStep({ run, base, compare = null, directions = [], split, exampleHref, onRestart, modelHref, headingRef }: {
   run: TrainRunView | null
   /** 바탕 AI. 다시 보기 쪽에서는 모른다. */
   base: Pick<Model, "name" | "version"> | null
@@ -90,17 +54,15 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
   directions?: TrainMetric[]
   split: Split | null
   exampleHref: string | null
-  register: RegisterAction
   onRestart: (() => void) | null
   modelHref: string | null
   headingRef?: React.Ref<HTMLHeadingElement>
 }) {
-  const [answer, setAnswer] = useState<RegisterAnswer>({ kind: "idle" })
   if (!run) {
     return (
       <section aria-labelledby="t-result" className="flex flex-col items-start gap-5 rounded-2xl bg-card p-6 ring-1 ring-border md:p-8">
         <h2 ref={headingRef} tabIndex={-1} id="t-result" className="text-2xl font-bold outline-none">학습 결과 아직 없음</h2>
-        <p className="text-[15px] text-muted-foreground">학습을 마치면 점수와 등록 단추가 여기에 보여요.</p>
+        <p className="text-[15px] text-muted-foreground">학습을 마치면 점수와 모델 내려받기 단추가 여기에 보여요.</p>
         <div className="flex flex-wrap gap-3">
           {exampleHref ? <Link href={exampleHref} className="rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground hover:bg-primary/90">예시 학습 기록 보기</Link> : null}
           {onRestart ? <button type="button" onClick={onRestart} className="rounded-lg border border-border px-5 py-3 font-semibold hover:bg-muted">데이터 올리러 가기</button> : null}
@@ -108,19 +70,12 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
       </section>
     )
   }
-  const view = registerView(run)
-  const press = () => {
-    if (view.kind !== "ready" && view.kind !== "not_set") return
-    setAnswer({ kind: "busy" })
-    register(run.jobId, view.draft).then((loaded) => setAnswer({ kind: "answer", loaded }), () => setAnswer({ kind: "failed" }))
-  }
   const finished = run.job.status === "succeeded"
   const score = reportScore(run.report)
   const verdict = verdictText(run.report)
   const metrics = metricRows(run.report)
   const compared = compareRows(compare, run.report, directions)
   const headline = score ? compared.find((r) => r.name === score.name && r.hasBase) ?? null : null
-  const newName = view.kind === "ready" || view.kind === "not_set" ? view.draft.name : "새 모델"
   return (
     <section aria-labelledby="t-result" className="flex flex-col gap-6">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -129,7 +84,7 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
           <h2 ref={headingRef} tabIndex={-1} id="t-result" className="text-3xl font-bold leading-tight text-balance outline-none">
             {finished ? "학습이 끝났어요" : "이 학습의 기록이에요"}
           </h2>
-          {base ? <p className="text-lg leading-relaxed">{base.name} {base.version} → {newName}</p> : null}
+          {base ? <p className="text-lg leading-relaxed">{base.name} {base.version} → 학습 {run.jobId}</p> : null}
           {verdict ? <p className="text-[15px] font-medium text-primary">{verdict}</p> : null}
           {split ? <p className="text-sm text-muted-foreground">데이터 분할: 학습 {split[0]}% · 검증 {split[1]}% · 평가 {split[2]}%</p> : null}
           <div className="mt-2 grid grid-cols-2 gap-4">
@@ -160,7 +115,7 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
           {run.note ? <DemoNote>{run.note}</DemoNote> : null}
         </div>
         <div className="flex flex-col gap-4">
-          <RegisterPanel view={view} answer={answer} onRegister={press} />
+          <DownloadPanel jobId={run.jobId} succeeded={finished} />
           <div className="flex flex-col gap-3 rounded-2xl bg-secondary p-6">
             <h3 className="text-lg font-semibold text-primary">이 결과를 어떻게 봐야 하나요?</h3>
             <ul className="flex flex-col gap-2 text-[15px] leading-relaxed">

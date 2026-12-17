@@ -7,7 +7,7 @@ import { DataStep } from "@/components/works/training-steps/data-step"
 import { ModelStep } from "@/components/works/training-steps/model-step"
 import { PrepReal } from "@/components/works/training-steps/prep-real"
 import { PrepOverview, PrepReview } from "@/components/works/training-steps/prep-step"
-import { ResultStep, type RegisterAction } from "@/components/works/training-steps/result-step"
+import { ResultStep } from "@/components/works/training-steps/result-step"
 import { TrainStep } from "@/components/works/training-steps/train-step"
 import { usePrep } from "@/components/works/training-steps/use-prep"
 import type { TrainingData, TrainRunSnapshot } from "@/lib/data-source/contract"
@@ -30,7 +30,7 @@ import { setCurrentModel, useCurrentModelId } from "@/lib/works/work-context"
 
 type Problem = { code: string; message: string }
 
-export function Training({ data, register, mode = "sample" }: { data: TrainingData; register: RegisterAction; mode?: SourceKind }) {
+export function Training({ data, mode = "sample" }: { data: TrainingData; mode?: SourceKind }) {
   const { models, datasets, defaultModelId } = data
   const getModel = (id: string) => models.find((m) => m.id === id)
   const params = useSearchParams()
@@ -327,7 +327,6 @@ export function Training({ data, register, mode = "sample" }: { data: TrainingDa
           directions={info?.metrics ?? []}
           split={run ? form.split : null}
           exampleHref={data.exampleRunId === null ? null : `/training/runs/${data.exampleRunId}`}
-          register={register}
           onRestart={restart}
           modelHref={data.replay[model.id] ? null : `/models/${model.id}`}
           headingRef={headingRef}

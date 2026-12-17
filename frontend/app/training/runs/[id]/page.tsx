@@ -4,17 +4,11 @@ import { notFound } from "next/navigation"
 import { NotYet } from "@/components/works/not-yet"
 import { ResultStep } from "@/components/works/training-steps/result-step"
 import { dataSource } from "@/lib/data-source"
-import type { TrainRegisterDraft } from "@/lib/data-source/contract"
 
 export const metadata: Metadata = { title: "학습 기록 · AI Works" }
 
 export async function generateStaticParams() {
   return (await (await dataSource()).staticIds("trainRun")).map((id) => ({ id }))
-}
-
-async function register(jobId: number, draft: TrainRegisterDraft) {
-  "use server"
-  return (await dataSource()).trainRegister(jobId, draft)
 }
 
 export default async function TrainRunPage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,7 +23,7 @@ export default async function TrainRunPage({ params }: { params: Promise<{ id: s
         <p className="text-[15px] font-medium text-primary">내 데이터로 학습</p>
         <h1 className="text-3xl font-bold tracking-tight">학습 기록 {snapshot.jobId}</h1>
       </header>
-      <ResultStep run={snapshot} base={null} split={null} exampleHref={null} register={register} onRestart={null} modelHref={null} />
+      <ResultStep run={snapshot} base={null} split={null} exampleHref={null} onRestart={null} modelHref={null} />
     </div>
   )
 }

@@ -128,7 +128,7 @@ test("끝난 학습(결과 단계 · 학습 기록 쪽): 「학습 로그 (n줄)
   const { ResultStep } = await load("components/works/training-steps/result-step.tsx")
   const run = (logLines) => ({ jobId: 8, job: { job_id: 8, status: "succeeded" }, logs: null, logLines, report: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null })
   // 기록 쪽(app/training/runs/[id])이 넘기는 속성과 같다.
-  const page = (logLines) => render(ResultStep, { run: run(logLines), base: null, split: null, exampleHref: null, register: noop, onRestart: null, modelHref: null })
+  const page = (logLines) => render(ResultStep, { run: run(logLines), base: null, split: null, exampleHref: null, onRestart: null, modelHref: null })
   const done = page(state(nLines(21)))
   assert.match(text(done), /학습 로그 \(21줄\)/)
   assert.match(done, /<details(?![^>]*\bopen\b)[^>]*>/, "처음에는 닫혀 있다")
