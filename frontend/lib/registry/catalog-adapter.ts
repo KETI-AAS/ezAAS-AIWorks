@@ -182,7 +182,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     version: d.version?.version ?? NONE,
     description: d.description ?? d.source ?? "",
     createdAt: dateOf(d.created_at),
-    license: d.license ?? d.source_license ?? NONE,
+    license: licenseText(d.license) ?? d.source_license ?? NONE,
     totalSamples: d.records !== null ? d.records.toLocaleString("ko-KR") : NONE,
     classCount: d.label_classes.length,
     labelType: d.label_classes.length ? "Classification" : d.target ?? NONE,
@@ -231,6 +231,11 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
   }
 }
 
+/** ai_dataset.license 에는 등록 화면의 공개 범위(public · private)가 들어간다 — 그 값이면 라이선스로 보이지 않고 AAS 라이선스로 넘긴다. */
+function licenseText(value: string | null): string | null {
+  return value === "public" || value === "private" ? null : value
+}
+
 /** 상세 /models/reg-N: 그 버전이 속한 모델 줄(번호 reg-N)과 고른 버전. 판 목록에 N 이 없으면 label 은 null. */
 export function modelAtVersion(d: CatalogModelDetail, versionId: number): { model: Model; selected: { versionId: number; label: string | null } } {
   const hit = d.versions.find((v) => v.ai_model_version_id === versionId)
@@ -247,7 +252,18 @@ function pairMetric(m: Model): { label: string; value: string } {
 }
 
 /** 짝 한 줄 + 그 모델 · 데이터셋(이미 옮긴 것). 모델 · 데이터셋 줄을 못 찾으면 null(짝 카드를 그리지 않는다). */
-export function toAssetPair(line: CatalogPairLine, model: Model, dataset: Dataset, servingState: string | null): AssetPair {
+/** 짝의 공개 범위: 모델 · 데이터셋의 license(등록 화면 공개 범위 public · private). 둘 다 public 일 때만 공개, 하나라도 모르면 가장 좁게(비공개). */
+export function pairAccess(modelLicense: string | null, datasetLicense: string | null): AssetPair["access"] {
+  return modelLicense === "public" && datasetLicense === "public" ? "Public" : "Private"
+}
+
+export function toAssetPair(
+  line: CatalogPairLine,
+  model: Model,
+  dataset: Dataset,
+  servingState: string | null,
+  access: AssetPair["access"] = "Private",
+): AssetPair {
   const validation = validationOf(servingState)
   return {
     id: pairEntryId(line.aas_composition_id),
@@ -259,7 +275,7 @@ export function toAssetPair(line: CatalogPairLine, model: Model, dataset: Datase
     task: model.task,
     framework: model.framework,
     license: dataset.license,
-    access: "Private", // ▽ 공개 범위 칸 없음 — 모르면 가장 좁게
+    access,
     validation,
     downloadable: false,
     metric: pairMetric(model),
@@ -277,7 +293,7 @@ export function toAssetPairs(lines: CatalogPairLine[], models: CatalogModel[], d
   for (const line of lines) {
     const m = modelBy.get(line.ai_model_id)
     const d = datasetBy.get(line.ai_dataset_id)
-    if (m && d) out.push(toAssetPair(line, toModel(m), toDataset(d), m.serving?.readiness_state ?? null))
+    if (m && d) out.push(toAssetPair(line, toModel(m), toDataset(d), m.serving?.readiness_state ?? null, pairAccess(m.license, d.license)))
   }
   return out
 }

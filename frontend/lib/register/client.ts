@@ -64,7 +64,19 @@ const asciiName = (name: string) => name.replace(/[^\x20-\x7e]/g, "_")
 export type AasxSource = { hubInstanceKey: string }
 // datasetTitle: 등록 2단계 데이터셋 제목(선택). 입력하면 AAS 이름보다 앞서 저장 이름이 된다(2026-12-06 결정 — 사용자가 정한 이름이 기준).
 // datasetSha256: 먼저 uploadDataset 으로 올린 학습 데이터셋 파일의 지문(registry 0267 — 우리 화면 09ba2fc 의 0221 과 같은 머리글).
-export type RegisterInput = AasxSource & { modelName: string; taskType: string; pythonVersion: string; bundle: File; inferenceFields: InferenceFieldsBody; datasetTitle?: string; datasetSha256?: string }
+// modelSummary · modelKeywords · visibility: 등록 화면의 모델 개요 · 키워드 · 공개 범위 → ai_model.description · ai_model.tags · ai_model.license(services/registry-engine/app/model_card.py).
+export type RegisterInput = AasxSource & {
+  modelName: string
+  taskType: string
+  pythonVersion: string
+  bundle: File
+  inferenceFields: InferenceFieldsBody
+  datasetTitle?: string
+  datasetSha256?: string
+  modelSummary?: string
+  modelKeywords?: string[]
+  visibility?: "public" | "private"
+}
 
 export const registerModel = (i: RegisterInput) =>
   post<Registered>("/api/model-registrations", i.bundle, {
@@ -79,7 +91,21 @@ export const registerModel = (i: RegisterInput) =>
     // X-Model-Name 과 같이 UTF-8 퍼센트 인코딩(머리글은 ASCII 만) · 비었으면 보내지 않는다(옛 요청과 같음)
     ...(i.datasetTitle?.trim() ? { "X-Dataset-Title": encodeURIComponent(i.datasetTitle.trim()) } : {}),
     ...(i.datasetSha256 ? { "X-Dataset-Sha256": i.datasetSha256 } : {}),
+    // 개요는 UTF-8 퍼센트 인코딩, 키워드는 JSON 글 배열을 퍼센트 인코딩(model_card.py). 비었으면 보내지 않는다(저장하지 않음).
+    ...(i.modelSummary?.trim() ? { "X-Model-Summary": encodeURIComponent(i.modelSummary.trim()) } : {}),
+    ...(i.modelKeywords?.length ? { "X-Model-Keywords": encodeURIComponent(JSON.stringify(i.modelKeywords)) } : {}),
+    ...(i.visibility ? { "X-Visibility": i.visibility } : {}),
   })
+
+// 등록 뒤 데이터셋 개요 · 키워드 · 공개 범위 저장(dataset_card.py). 서비스가 비어 있는 ai_dataset.description · tags · license 를 채우고,
+// 셋을 판 details._registry.dataset_card 에도 남긴다. 등록한 사람만 부를 수 있다.
+export type DatasetCardInput = { summary: string; keywords: string[]; visibility: "public" | "private" }
+export const saveDatasetCard = (versionId: number, body: DatasetCardInput) =>
+  post<{ ai_model_version_id: number; ai_dataset_id: number; status: string }>(
+    `/api/model-registrations/${versionId}/dataset-card`,
+    JSON.stringify(body),
+    { "Content-Type": "application/json" },
+  )
 
 // 학습 데이터셋 파일 올리기(registry 0267 — 우리 화면 09ba2fc lib/register/client.ts uploadDataset 그대로).
 // 서비스가 지문을 열쇠로 저장하고 그 지문을 돌려준다 — 등록 요청이 X-Dataset-Sha256 으로 싣는다.

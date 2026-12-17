@@ -14,6 +14,9 @@ const FORWARD_REQUEST_HEADERS = [
   "x-inference-fields",
   "x-dataset-title", // 2단계 데이터셋 제목(선택 · 0172 ①)
   "x-dataset-sha256", // 먼저 올린 학습 데이터셋 파일의 지문(registry 0267)
+  "x-model-summary", // 모델 개요 → ai_model.description
+  "x-model-keywords", // 모델 키워드(JSON 배열) → ai_model.tags
+  "x-visibility", // 공개 범위(public · private) → ai_model.license
 ]
 
 // 본문(모델 묶음 zip)은 읽지 않고 그대로 서비스로 흘린다(메모리에 모으지 않는다).

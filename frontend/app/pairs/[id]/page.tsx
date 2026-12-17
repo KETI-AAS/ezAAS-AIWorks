@@ -6,7 +6,7 @@ import type { InferenceEntry } from "@/lib/inference/readiness-reason"
 import { isRegistryEngineLive } from "@/lib/config"
 import { inferenceEntryFor } from "@/lib/inference/readiness"
 import { CatalogLoadError } from "@/components/registry-engine/registry/catalog-load-error"
-import { datasetFromPairLine, toAssetPair, toDataset, toModel } from "@/lib/registry/catalog-adapter"
+import { datasetFromPairLine, pairAccess, toAssetPair, toDataset, toModel } from "@/lib/registry/catalog-adapter"
 import { getCatalogPair } from "@/lib/registry/catalog"
 import { catalogPairId } from "@/lib/registry/catalog-ids"
 import { datasetNameText } from "@/lib/registry/dataset-name"
@@ -43,7 +43,7 @@ async function registeredPair(pairId: number): Promise<{
   const d = r.data
   if (!d.model) return { error: "이 학습 조합의 모델 정보를 읽지 못했습니다." }
   const dataset = d.dataset ? toDataset(d.dataset) : toDataset(datasetFromPairLine(d))
-  const pair = toAssetPair(d, toModel(d.model), dataset, d.model.serving?.readiness_state ?? null)
+  const pair = toAssetPair(d, toModel(d.model), dataset, d.model.serving?.readiness_state ?? null, pairAccess(d.model.license, d.dataset?.license ?? null))
   return {
     pair,
     inference: await inferenceEntryFor(pair.model.id),

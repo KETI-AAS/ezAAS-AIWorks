@@ -18,6 +18,7 @@ import type { ReviewPhase } from "@/lib/review/review-text"
 import { validationGroups, type ContractPhase } from "@/lib/register/validation-view"
 import { cn } from "@/lib/utils"
 import { deployHref } from "@/lib/registry/model-links"
+import { modelEntryId, pairEntryId } from "@/lib/registry/catalog-ids"
 import { datasetNameText } from "@/lib/registry/dataset-name"
 
 function Row({ label, value, testId }: { label: string; value: string; testId?: string }) {
@@ -262,6 +263,30 @@ export function RegistrationResult({ result }: { result: Registered }) {
 
       {/* 묶음 검증에는 데이터셋 카드만 남는다(모델 줄은 위 「추론 준비 검사」 카드 안) */}
       <ValidationGroups groups={groups.filter((g) => g.key === "dataset")} />
+
+      <div className="flex flex-wrap gap-2">
+        <Link
+          href={`/models/${modelEntryId(versionId)}`}
+          data-testid="result-model-link"
+          className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-border bg-background px-4 text-[15px] font-semibold hover:bg-muted"
+        >
+          모델 상세
+        </Link>
+        <Link
+          href={`/pairs/${pairEntryId(result.aas_composition_id)}`}
+          data-testid="result-pair-link"
+          className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-border bg-background px-4 text-[15px] font-semibold hover:bg-muted"
+        >
+          학습 조합 상세
+        </Link>
+        <Link
+          href="/register"
+          data-testid="result-register-again"
+          className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-4 text-[15px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          다른 자산 등록
+        </Link>
+      </div>
 
       <div className="flex flex-col gap-1.5">
         {/* 판정이 ready 일 때만 주 단추 「추론해 보기」. 그 밖(검사 중 · 확인 필요 · 실패 · 판정 없음)은 같은 곳으로 가는 옅은 링크와 까닭 한 줄 — 리뷰 11-26 */}
