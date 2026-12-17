@@ -553,6 +553,7 @@ def register_model(
             dataset=ds_rows,
             description=card.summary,
             tags=None if card.keywords is None else list(card.keywords),
+            license=card.visibility,  # 공개 범위(public · private) → ai_model.license
             dataset_file=dataset_file,
             supersede_failed=True,  # 같은 AAS 의 업로드 검사 실패 판이면 대신한다(0262). 학습 등록 길은 이어하기라 쓰지 않는다
         )

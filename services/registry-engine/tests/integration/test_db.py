@@ -78,6 +78,14 @@ def test_summary_and_keywords_land_in_ai_model_and_stay_null_when_absent(db_url,
     assert conn.execute(q, (plain.ai_model_id,)).fetchone() == (None, None)
 
 
+def test_visibility_lands_in_ai_model_license(db_url, conn, actor_id):
+    shown = _register(db_url, actor_id, license="private")
+    plain = _register(db_url, actor_id, version_label="2.0")
+    q = "SELECT license FROM ai_model WHERE ai_model_id=%s"
+    assert conn.execute(q, (shown.ai_model_id,)).fetchone()[0] == "private"
+    assert conn.execute(q, (plain.ai_model_id,)).fetchone()[0] is None
+
+
 def test_same_bundle_twice_reuses_objects_not_pairs_and_same_aas_version_is_409(db_url, conn, actor_id):
     first = _register(db_url, actor_id, version_label="1.0")
     second = _register(db_url, actor_id, version_label="2.0")  # 같은 AAS 의 다음 판은 새 짝

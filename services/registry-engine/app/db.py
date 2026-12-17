@@ -100,11 +100,12 @@ def _insert_model(
     columns: dict,
     description: str | None = None,
     tags: list[str] | None = None,
+    license: str | None = None,
 ) -> tuple[int, int]:
     model_id = conn.execute(
-        "INSERT INTO ai_model (name, task_type, product_aas_identifier, updated_by_app_user_id, description, tags)"
-        " VALUES (%s,%s,%s,%s,%s,%s) RETURNING ai_model_id",
-        (name, task_type, product_id, actor_id, description, tags),
+        "INSERT INTO ai_model (name, task_type, product_aas_identifier, updated_by_app_user_id, description, tags, license)"
+        " VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING ai_model_id",
+        (name, task_type, product_id, actor_id, description, tags, license),
     ).fetchone()[0]
     values = [Jsonb(columns[c]) for c in JSON_COLUMNS]
     version_id = conn.execute(
@@ -297,7 +298,7 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
     bundle_object_id = _upsert_object(conn, bundle, actor_id)
     aasx_object_id = _upsert_object(conn, aasx, actor_id)
     model_id, version_id = _insert_model(
-        conn, actor_id, name, task_type, product_aas_identifier, bundle, bundle_object_id, columns, description, tags
+        conn, actor_id, name, task_type, product_aas_identifier, bundle, bundle_object_id, columns, description, tags, license
     )
     if dataset is None:
         dataset_id, aid_version_id, reused, label = _undecided_dataset_id(conn), None, None, None
@@ -341,7 +342,7 @@ def register_rows(db_url: str, *, actor_id: int, bundle: ObjectRef, aasx: Object
                   task_type: str, product_aas_identifier: str, columns: dict, aas_identifier: str,
                   aas_version_label: str, aas_json: dict, dataset: DatasetRows | None = None,
                   audit_action: str = "model.register", audit_extra: dict | None = None,
-                  description: str | None = None, tags: list[str] | None = None,
+                  description: str | None = None, tags: list[str] | None = None, license: str | None = None,
                   dataset_file: DatasetFileRef | None = None, supersede_failed: bool = False) -> RegisteredIds:
     """모델 한 벌의 등록 행을 한 트랜잭션에 쓴다(dataset 이 있으면 그 데이터셋에 판도 쓴다). 실패하면 아무 행도 남지 않는다.
     dataset_file 이 있으면 데이터셋 판에 그 파일 자리를 적는다(없으면 지금처럼 빈 storage · NULL).
