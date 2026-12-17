@@ -83,14 +83,14 @@ export function registerValues(picked: PickedHub, d: Draft, facts: AasFacts, che
         hubInstanceKey: picked.item.instance_key,
         modelName: d.model.title,
         taskType: d.model.task,
-        pythonVersion: facts.python ?? d.pythonVersion,
+        pythonVersion: d.pythonVersion, // 12-17: AAS 값으로 미리 채운 칸이라 고친 값이 그대로 간다
         inferenceFields: check.inference.body,
         datasetTitle: d.dataset.title,
         modelSummary: d.model.summary,
         modelKeywords: d.model.keywords,
         visibility: d.visibility,
         datasetDetailType: d.detailType,
-        baseModel: facts.baseModel ? "" : d.baseModel,
+        baseModel: d.baseModel, // 12-17: 위와 같음(뒷단이 AAS 이름을 앞세우는 문제는 뒷단 카드)
       },
       datasetCard: { summary: d.dataset.summary.trim(), keywords: d.dataset.keywords, visibility: TO_SERVICE[d.visibility] },
     },

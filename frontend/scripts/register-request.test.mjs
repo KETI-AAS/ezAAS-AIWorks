@@ -201,3 +201,13 @@ test("파일을 바꾸면 다시 읽기 전까지 「확인 중」 이고, 모�
   const cleared = withModelFile(d, null)
   assert.deepEqual([cleared.path, cleared.modelFile], [null, null])
 })
+
+// 12-17 사람: AAS 로 채운 칸도 고칠 수 있다 — 고친 파이썬 버전 · 바탕 모델이 머리글로 간다(전에는 AAS 값이 있으면 화면 값을 버렸다).
+test("AAS 로 채운 파이썬 버전 · 바탕 모델을 고치면 고친 값이 머리글로 간다", async () => {
+  const kept = await materialsOf(ready())
+  assert.equal(kept.materials.headers["X-Python-Version"], "3.11", "고치지 않으면 AAS 값 그대로")
+  const edited = await materialsOf(ready({ pythonVersion: "3.12", baseModel: "시험 바탕" }))
+  assert.ok(edited.ok, JSON.stringify(edited))
+  assert.equal(edited.materials.headers["X-Python-Version"], "3.12")
+  assert.equal(decodeURIComponent(edited.materials.headers["X-Base-Model"]), "시험 바탕")
+})
