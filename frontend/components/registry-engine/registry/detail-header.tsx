@@ -34,6 +34,7 @@ type DetailHeaderProps = {
     label: string
     href: string
   }
+  parentBreadcrumb?: DetailHeaderProps["breadcrumb"]
   tags: string[]
   badges: React.ReactNode
   stats?: {
@@ -75,6 +76,7 @@ export function DetailHeader({
   version,
   versions,
   breadcrumb,
+  parentBreadcrumb,
   tags,
   badges,
   stats,
@@ -116,6 +118,17 @@ export function DetailHeader({
           </BreadcrumbItem>
 
           <BreadcrumbSeparator />
+
+          {parentBreadcrumb && (
+            <>
+              <BreadcrumbItem>
+                <BreadcrumbLink render={<Link href={parentBreadcrumb.href} />}>
+                  {parentBreadcrumb.label}
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+            </>
+          )}
 
           <BreadcrumbItem>
             <BreadcrumbLink render={<Link href={breadcrumb.href} />}>

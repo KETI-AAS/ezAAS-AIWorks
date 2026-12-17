@@ -21,7 +21,7 @@ export default function RegisterPage() {
         <h1 className="text-3xl font-bold tracking-tight">AI 자산 등록</h1>
         <p className="text-[15px] text-muted-foreground">ezAAS Model Hub에서 작성한 Instance를 가져와 AI 자산으로 등록해요.</p>
       </header>
-      <RegisterWorkflow live />
+      <RegisterWorkflow />
     </main>
   )
 }

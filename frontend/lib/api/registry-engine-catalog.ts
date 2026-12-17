@@ -159,9 +159,10 @@ export async function loadCatalogModel(versionId: number): Promise<DetailLoad<Ca
 
 export type CatalogDatasetPage = {
   dataset: Dataset
+  labelClasses: string[]
+  labeled: boolean | null
   /** 이 데이터셋으로 쌍을 이룬 모델들(모델마다 대표 판 하나). */
   linkedModels: Model[]
-  aasEnv: AasEnvironment | null
   /** 이 데이터셋의 판 번호들(저장된 데이터 파일을 찾을 때). */
   versionIds: number[]
 }
@@ -184,8 +185,9 @@ export async function loadCatalogDataset(datasetId: number): Promise<DetailLoad<
     kind: "ok",
     data: {
       dataset: toDataset(d),
+      labelClasses: d.label_classes,
+      labeled: d.labeled,
       linkedModels,
-      aasEnv: aasEnvironmentFor("dataset", toAasEnvironment(d.environment)),
       versionIds: d.versions.map((v) => v.aid_version_id),
     },
   }

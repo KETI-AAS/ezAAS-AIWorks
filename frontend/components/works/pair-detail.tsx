@@ -58,10 +58,14 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 py-8 md:px-8">
       <SetCurrentModel modelId={model.id} />
       <header className="rounded-2xl border border-primary/20 bg-card p-6 shadow-sm md:p-8">
-        <nav aria-label="위치" className="text-sm font-medium text-primary"><Link href="/pairs" className="hover:underline">AI Asset Pair</Link></nav>
+        <nav aria-label="위치" className="text-sm font-medium text-primary"><Link href="/pairs" className="hover:underline">AI 학습 조합</Link></nav>
         <div className="mt-3 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div className="flex min-w-0 flex-col gap-3">
-            <h1 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">{dataset.name}로 배운 {model.name}</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
+              <span className="text-primary">{dataset.name}</span>{" "}
+              <span className="whitespace-nowrap">데이터셋으로 학습한</span>{" "}
+              <span className="text-primary">{model.name}</span> 모델
+            </h1>
             <p className="max-w-3xl text-[15px] leading-relaxed text-muted-foreground">학습 데이터, 모델 성능과 입출력 정보를 한눈에 확인하세요.</p>
             <div className="flex flex-wrap gap-2">
               <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1 text-[13px] font-medium text-primary">{VALIDATION_KO[pair.validation]}</span>

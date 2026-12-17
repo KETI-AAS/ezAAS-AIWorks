@@ -35,7 +35,7 @@ export default async function ModelDeployPage({
   const { id } = await params
   if (!isRegistryEngineLive()) return <CatalogLoadError title="추론을 시작할 수 없습니다" message="RegistryEngine 연결 설정이 필요합니다." />
   if (registeredVersionOf(id) === null) notFound()
-  // 견본 id 는 DEPLOY_ENGINE_BINDINGS, 올린 판(reg-<판>)은 등록 서비스 행에서 연결을 얻는다.
+  // 올린 판(reg-<판>)은 등록 서비스 행에서 연결을 얻는다.
   const target = await resolveDeployTarget(id)
 
   // 등록 행이 없는 올린 판(reg-<판>)은 404 가 아니라 안내 — 엔진에만 있는 판이다. 견본 id 의 없음은 그대로 404.

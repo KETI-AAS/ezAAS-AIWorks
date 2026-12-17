@@ -3,7 +3,6 @@
 // 요구조건 캐시(requirementCache)가 모델 번호 열쇠의 모듈 전역이라, 경우마다 다른 모델 번호를 쓴다.
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { models } from "@/lib/registry-data"
 import type { Model } from "@/lib/registry-data"
 
 const parseRequirements = vi.fn(async (env: unknown) => ({ requirement_set_id: "rs-1", inputs: [], env }))
@@ -85,11 +84,7 @@ describe("학습 모델 찾기", () => {
     expect(findTrainingModel("reg-9100", [m])).toBe(m)
   })
 
-  it("견본 모델 번호는 레지스트리 견본과 같은 값을 돌려준다", () => {
-    expect(findTrainingModel(models[0].id)).toBe(models[0])
-  })
-
-  it("목록에도 견본에도 없으면 undefined", () => {
+  it("목록에 없으면 undefined", () => {
     expect(findTrainingModel("reg-9999", [])).toBeUndefined()
   })
 })

@@ -37,7 +37,7 @@ export default async function DatasetPage({
     const r = await loadCatalogDataset(datasetId)
     if (r.kind === "not_found") notFound()
     if (r.kind === "error") return <CatalogLoadError title="데이터셋 정보를 불러오지 못했습니다" message={r.message} />
-    return <DatasetDetail dataset={r.data.dataset} linkedModels={r.data.linkedModels} aasEnv={r.data.aasEnv} versionIds={r.data.versionIds} />
+    return <DatasetDetail {...r.data} />
   }
   // 라이브(DB 연결)에서는 예시 데이터셋을 보이지 않는다.
   notFound()

@@ -16,7 +16,6 @@ import {
   GitBranch,
   History,
   Mail,
-  LoaderCircle,
   Rocket,
   Server,
   ShieldCheck,
@@ -37,20 +36,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AasActions } from "@/components/registry-engine/registry/aas-actions"
 import { DetailHeader } from "@/components/registry-engine/registry/detail-header"
 import { TaskBadge } from "@/components/registry-engine/registry/task-badge"
-import { useModelValidation } from "@/hooks/use-model-validation"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
-import { buildModelAasEnv } from "@/lib/aas/mock-aas"
 import { EngineConflictPanel } from "@/components/registry-engine/registry/engine-conflict-panel"
 import { ReprepareButton } from "@/components/registry-engine/registry/reprepare-panel"
 import { ReviewStatusLine } from "@/components/registry-engine/registry/review-status-line"
 import { TrainLineageLine } from "@/components/registry-engine/registry/train-lineage-line"
 import { StorageFiles } from "@/components/registry-engine/storage/storage-files"
 import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-reason"
-import { isCatalogId } from "@/lib/registry/catalog-ids"
 import { detailPanelVersions } from "@/lib/registry/detail-versions"
 import type { TrainLineage } from "@/lib/registry/train-lineage"
 import { deployEntryHref, trainHref } from "@/lib/registry/model-links"
-import { getDataset, getTaskThumbnail, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
+import { getTaskThumbnail, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
 function inputDataType(task: Model["task"]): string {
@@ -81,19 +77,6 @@ function primaryMetricLabel(task: Model["task"]): string {
     default:
       return "mAP@50"
   }
-}
-
-function hashString(str: string): number {
-  let hash = 0
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash * 31 + str.charCodeAt(i)) | 0
-  }
-  return Math.abs(hash)
-}
-
-function formatCompact(n: number): string {
-  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`
-  return String(n)
 }
 
 const NONE = "—"
@@ -134,31 +117,6 @@ function parseShape(shape: string): string[] {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean)
-}
-
-function DimensionTable({ rows }: { rows: { dim: number; size: string; info: string }[] }) {
-  return (
-    <div className="overflow-hidden rounded-lg border border-border">
-      <Table className="w-full text-sm">
-        <TableHeader>
-          <TableRow className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
-            <TableHead className="px-3 py-2 font-medium whitespace-normal">항목</TableHead>
-            <TableHead className="px-3 py-2 font-medium whitespace-normal">차원</TableHead>
-            <TableHead className="px-3 py-2 font-medium whitespace-normal">의미</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((r) => (
-            <TableRow key={r.dim} className="border-b border-border/60 last:border-0">
-              <TableCell className="px-3 py-2 font-mono text-xs text-muted-foreground whitespace-normal">{r.dim}</TableCell>
-              <TableCell className="px-3 py-2 font-mono text-xs font-medium whitespace-normal">{r.size}</TableCell>
-              <TableCell className="px-3 py-2 text-pretty whitespace-normal">{r.info}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  )
 }
 
 function flattenTree(node: TreeNode): TreeNode[] {
@@ -243,14 +201,10 @@ export function ModelDetail({
   aasEnv?: AasEnvironment | null
   live?: ModelDetailLive
 }) {
-  const isRegistered = isCatalogId(model.id)
   const inferenceReady = live?.inference.state === "ready"
   const notReadyReason = live ? inferenceReason(live.inference) : "AI 엔진 연결 정보를 읽지 못했습니다."
   const panels = live ? detailPanelVersions(live.registered.versionId, live.selectedVersionId) : null
-  const modelValidation = useModelValidation(model.id)
-  const isModelValidating = !isRegistered && modelValidation?.status === "validating"
-  const isModelInvalid = !isRegistered && modelValidation?.status === "invalid"
-  const dataset = isRegistered ? (catalogDataset ?? undefined) : getDataset(model.datasetId)
+  const dataset = catalogDataset ?? undefined
   const inputExample = dataset?.sampleImages?.[0] ?? dataset?.image ?? model.image
   const inputShape = model.inputs[0]?.shape ?? "—"
   const inputFormat = model.inputs[0]?.type ?? "—"
@@ -258,7 +212,7 @@ export function ModelDetail({
   const outputFormats = Array.from(new Set(model.outputs.map((o) => o.type))).join(", ")
   const returnValues = model.outputs.map((o) => o.name).join(" / ")
   const hardware = model.supportedEnv.filter((env) => !/runtime/i.test(env)).join(", ") || NONE
-  const measured = isRegistered ? measuredMetrics(model) : []
+  const measured = measuredMetrics(model)
 
   // Only show the sample thumbnail when the data type is actually an image.
   const isImageDataType = (value?: string) => !!value && /이미지|image|mask/i.test(value)
@@ -269,12 +223,6 @@ export function ModelDetail({
   const lastUpdated = lineage[lineage.length - 1]?.createdAt ?? model.versions?.[0]?.date ?? "—"
 
   // Dimension tables derived from the model's declared shapes.
-  const inputDimMeanings = ["Batch", "Channel", "Height", "Width"]
-  const inputDimRows = parseShape(inputShape).map((size, i) => ({
-    dim: i + 1,
-    size,
-    info: inputDimMeanings[i] ?? "—",
-  }))
   const outputDimMeanings = ["검출된 객체 수 (가변)", "[x1, y1, x2, y2]"]
   const outputDimRows = parseShape(outputShape).map((size, i) => ({
     dim: i + 1,
@@ -288,24 +236,6 @@ export function ModelDetail({
     { icon: TrendingUp, label: "기대 효과", value: model.expectedEffect },
   ]
 
-  const perfMetrics = [
-    { label: "Accuracy", value: model.accuracy },
-    { label: "Precision", value: model.precision },
-    { label: "Recall", value: model.recall },
-    { label: "F1 Score", value: model.f1 },
-  ]
-
-  // Task-appropriate headline metric shown in the header.
-  const seed = hashString(model.id)
-  const downloads = 1500 + (seed % 8000)
-  const favorites = 60 + (seed % 400)
-
-  const headerStats = isRegistered
-    ? undefined
-    : [
-        { label: "다운로드", value: formatCompact(downloads) },
-        { label: "즐겨찾기", value: String(favorites) },
-      ]
   const outputFormat = model.outputFormat || NONE
   const outputItems = (model.outputItems.length ? model.outputItems.join(" / ") : model.output) || NONE
 
@@ -324,60 +254,33 @@ export function ModelDetail({
         badges={
           <>
             <TaskBadge task={model.task} />
-            {isRegistered ? (
-              inferenceReady ? (
-                <Badge className="gap-1 border-primary/20 bg-primary/10 text-primary">
-                  <ShieldCheck className="size-3" />
-                  추론 가능
-                </Badge>
-              ) : (
-                <Badge variant="secondary" className="gap-1" title={notReadyReason ?? undefined}>
-                  <ShieldAlert className="size-3" />
-                  추론 준비 안 됨
-                </Badge>
-              )
+            {inferenceReady ? (
+              <Badge className="gap-1 border-primary/20 bg-primary/10 text-primary">
+                <ShieldCheck className="size-3" />
+                추론 가능
+              </Badge>
             ) : (
-              <Badge className={cn("gap-1 border-primary/20 bg-primary/10 text-primary", isModelInvalid && "border-destructive/20 bg-destructive/10 text-destructive")}>
-                {isModelValidating ? <LoaderCircle className="size-3 animate-spin" /> : isModelInvalid ? <ShieldAlert className="size-3" /> : <ShieldCheck className="size-3" />}
-                {isModelValidating ? "추론 가능 여부 확인 중" : isModelInvalid ? "추론 준비 실패" : "추론 가능"}
+              <Badge variant="secondary" className="gap-1" title={notReadyReason ?? undefined}>
+                <ShieldAlert className="size-3" />
+                추론 준비 안 됨
               </Badge>
             )}
           </>
         }
-        stats={headerStats}
         primaryAction={
-          isRegistered
-            ? inferenceReady
-              ? { label: "추론하기", icon: Rocket, href: deployEntryHref(model.id), newTab: true }
-              : { label: "추론하기", icon: Rocket, disabled: true, disabledReason: notReadyReason ?? undefined }
-            : {
-                label: "추론하기",
-                icon: Rocket,
-                href: `/models/${model.id}/deploy`,
-                newTab: true,
-                disabled: isModelValidating || isModelInvalid,
-                disabledReason: isModelValidating ? "추론 가능 여부를 확인하고 있습니다." : isModelInvalid ? modelValidation?.message : undefined,
-              }
+          inferenceReady
+            ? { label: "추론하기", icon: Rocket, href: deployEntryHref(model.id), newTab: true }
+            : { label: "추론하기", icon: Rocket, disabled: true, disabledReason: notReadyReason ?? undefined }
         }
         actions={
-          isRegistered ? (
-            aasEnv ? (
-              <AasActions entityId={model.id} entityKind="model" title={model.name} versionMeta={model.versions} env={aasEnv} editable={false} />
-            ) : undefined
-          ) : (
-            <AasActions
-              entityId={model.id}
-              entityKind="model"
-              title={model.name}
-              versionMeta={model.versions}
-              env={buildModelAasEnv(model)}
-            />
-          )
+          aasEnv ? (
+            <AasActions entityId={model.id} title={model.name} versionMeta={model.versions} env={aasEnv} />
+          ) : undefined
         }
       />
 
       {/* 라이브: AI 엔진 판정 · 다시 올리기 · 어긋남 고치기 · 학습으로 이어가기 */}
-      {isRegistered && live && panels && (
+      {live && panels && (
         <div className="flex flex-col gap-3">
           {!inferenceReady && notReadyReason && (
             <div className="flex flex-col gap-1 rounded-xl border border-dashed border-border bg-muted/40 p-4 text-sm">
@@ -455,37 +358,14 @@ export function ModelDetail({
                 <div className="flex min-h-[280px] flex-col rounded-3xl border border-border bg-card p-6 md:p-8">
                   <SectionTitle icon={TrendingUp}>학습 성능</SectionTitle>
 
-                  {isRegistered ? (
-                    measured.length === 0 ? (
-                      <p className="mt-5 text-sm text-muted-foreground">측정된 성능 수치가 없습니다.</p>
-                    ) : (
-                      <div className="mt-5 flex flex-col divide-y divide-border/60">
-                        {measured.map((m) => (
-                          <SpecRow key={m.label} label={m.label} value={<span className="tabular-nums text-primary">{m.value}</span>} />
-                        ))}
-                      </div>
-                    )
+                  {measured.length === 0 ? (
+                    <p className="mt-5 text-sm text-muted-foreground">측정된 성능 수치가 없습니다.</p>
                   ) : (
-                  <div className="mt-5 grid flex-1 grid-cols-2 grid-rows-2">
-                    {perfMetrics.map((m, index) => (
-                      <div
-                        key={m.label}
-                        className={cn(
-                          "flex flex-col justify-center px-6 py-4",
-                          index % 2 === 1 && "border-l border-border",
-                          index >= 2 && "border-t border-border",
-                        )}
-                      >
-                        <span className="text-xs font-medium text-muted-foreground">
-                          {m.label}
-                        </span>
-
-                        <span className="mt-2 text-2xl font-semibold tabular-nums text-primary">
-                          {m.value}%
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                    <div className="mt-5 flex flex-col divide-y divide-border/60">
+                      {measured.map((m) => (
+                        <SpecRow key={m.label} label={m.label} value={<span className="tabular-nums text-primary">{m.value}</span>} />
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
@@ -535,7 +415,7 @@ export function ModelDetail({
                         <div className="flex flex-col gap-1 px-4">
                           <span className="text-xs text-muted-foreground">라벨 수</span>
                           <span className="text-sm font-semibold tabular-nums">
-                            {isRegistered && !dataset.classCount ? NONE : `${dataset.classCount}종`}
+                            {!dataset.classCount ? NONE : `${dataset.classCount}종`}
                           </span>
                         </div>
 
@@ -580,7 +460,7 @@ export function ModelDetail({
                       </span>
 
                       <div className="flex flex-col gap-1">
-                        <span className="text-sm font-medium">{isRegistered ? model.programLanguage || NONE : "Python"}</span>
+                        <span className="text-sm font-medium">{model.programLanguage || NONE}</span>
                         <span className="text-xs text-muted-foreground">
                           프로그래밍 언어
                         </span>
@@ -722,37 +602,35 @@ export function ModelDetail({
                 ))}
               </div>
 
-              {isRegistered && (
-                <div className="grid grid-cols-1 gap-0 overflow-hidden rounded-3xl border border-border bg-card lg:grid-cols-[1fr_1px_1fr]">
-                  <div className="p-6 md:p-8">
-                    <SectionTitle icon={Boxes}>모델 구성</SectionTitle>
-                    <div className="mt-5 flex flex-col divide-y divide-border/60">
-                      <SpecRow label="알고리즘" value={model.architecture || NONE} />
-                      <SpecRow label="학습 방식" value={model.learningKind ?? NONE} />
-                      <SpecRow label="프레임워크" value={model.framework || NONE} />
-                      <SpecRow label="모델 파일 형식" value={model.modelFileExtension || NONE} />
-                      <SpecRow label="모델 파일 크기" value={model.tree?.size ?? NONE} />
-                      <SpecRow
-                        label="저장 위치"
-                        value={<span className="font-mono text-xs" title={model.storagePath}>{model.storagePath}</span>}
-                      />
-                    </div>
-                  </div>
-                  <div className="hidden bg-border lg:block" />
-                  <div className="border-t border-border p-6 md:p-8 lg:border-t-0">
-                    <SectionTitle icon={FileCode2}>하이퍼파라미터</SectionTitle>
-                    {model.hyperparameters.length === 0 ? (
-                      <p className="mt-5 text-sm text-muted-foreground">등록된 하이퍼파라미터가 없습니다.</p>
-                    ) : (
-                      <div className="mt-5 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-                        {model.hyperparameters.map((h) => (
-                          <SpecRow key={h.label} label={h.label} value={<span className="font-mono text-xs">{h.value}</span>} />
-                        ))}
-                      </div>
-                    )}
+              <div className="grid grid-cols-1 gap-0 overflow-hidden rounded-3xl border border-border bg-card lg:grid-cols-[1fr_1px_1fr]">
+                <div className="p-6 md:p-8">
+                  <SectionTitle icon={Boxes}>모델 구성</SectionTitle>
+                  <div className="mt-5 flex flex-col divide-y divide-border/60">
+                    <SpecRow label="알고리즘" value={model.architecture || NONE} />
+                    <SpecRow label="학습 방식" value={model.learningKind ?? NONE} />
+                    <SpecRow label="프레임워크" value={model.framework || NONE} />
+                    <SpecRow label="모델 파일 형식" value={model.modelFileExtension || NONE} />
+                    <SpecRow label="모델 파일 크기" value={model.tree?.size ?? NONE} />
+                    <SpecRow
+                      label="저장 위치"
+                      value={<span className="font-mono text-xs" title={model.storagePath}>{model.storagePath}</span>}
+                    />
                   </div>
                 </div>
-              )}
+                <div className="hidden bg-border lg:block" />
+                <div className="border-t border-border p-6 md:p-8 lg:border-t-0">
+                  <SectionTitle icon={FileCode2}>하이퍼파라미터</SectionTitle>
+                  {model.hyperparameters.length === 0 ? (
+                    <p className="mt-5 text-sm text-muted-foreground">등록된 하이퍼파라미터가 없습니다.</p>
+                  ) : (
+                    <div className="mt-5 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+                      {model.hyperparameters.map((h) => (
+                        <SpecRow key={h.label} label={h.label} value={<span className="font-mono text-xs">{h.value}</span>} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
 
               {/* Row 1: 입력 정보 | 출력 정보 */}
               <div className="overflow-hidden rounded-3xl border border-border bg-card">
@@ -766,33 +644,29 @@ export function ModelDetail({
                     </div>
 
                     <div className="mt-6">
-                      {isRegistered ? (
-                        model.inputs.length === 0 ? (
-                          <p className="text-sm text-muted-foreground">등록된 입력 항목 정보가 없습니다.</p>
-                        ) : (
-                          <div className="overflow-hidden rounded-xl border border-border">
-                            <Table className="w-full text-sm">
-                              <TableHeader>
-                                <TableRow className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
-                                  <TableHead className="px-3 py-2 font-medium whitespace-normal">입력 항목</TableHead>
-                                  <TableHead className="px-3 py-2 font-medium whitespace-normal">크기</TableHead>
-                                  <TableHead className="px-3 py-2 font-medium whitespace-normal">설명</TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {model.inputs.map((input) => (
-                                  <TableRow key={input.name} className="border-b border-border/60 last:border-0">
-                                    <TableCell className="px-3 py-2 font-mono text-xs font-medium whitespace-normal">{input.name}</TableCell>
-                                    <TableCell className="px-3 py-2 font-mono text-xs whitespace-normal">{input.shape}</TableCell>
-                                    <TableCell className="px-3 py-2 text-muted-foreground whitespace-normal">{input.description}</TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
-                          </div>
-                        )
+                      {model.inputs.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">등록된 입력 항목 정보가 없습니다.</p>
                       ) : (
-                        <DimensionTable rows={inputDimRows} />
+                        <div className="overflow-hidden rounded-xl border border-border">
+                          <Table className="w-full text-sm">
+                            <TableHeader>
+                              <TableRow className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                                <TableHead className="px-3 py-2 font-medium whitespace-normal">입력 항목</TableHead>
+                                <TableHead className="px-3 py-2 font-medium whitespace-normal">크기</TableHead>
+                                <TableHead className="px-3 py-2 font-medium whitespace-normal">설명</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {model.inputs.map((input) => (
+                                <TableRow key={input.name} className="border-b border-border/60 last:border-0">
+                                  <TableCell className="px-3 py-2 font-mono text-xs font-medium whitespace-normal">{input.name}</TableCell>
+                                  <TableCell className="px-3 py-2 font-mono text-xs whitespace-normal">{input.shape}</TableCell>
+                                  <TableCell className="px-3 py-2 text-muted-foreground whitespace-normal">{input.description}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -803,8 +677,8 @@ export function ModelDetail({
                     <SectionTitle icon={ArrowUpFromLine}>출력 정보</SectionTitle>
 
                     <div className="mt-5 flex flex-col divide-y divide-border/60">
-                      <SpecRow label="출력 형태" value={isRegistered ? outputFormat : model.outputFormat} />
-                      <SpecRow label="출력 항목" value={isRegistered ? outputItems : model.outputItems.join(" / ")} />
+                      <SpecRow label="출력 형태" value={outputFormat} />
+                      <SpecRow label="출력 항목" value={outputItems} />
                     </div>
 
                     <div className="mt-6 overflow-hidden rounded-xl border border-border">
@@ -838,86 +712,24 @@ export function ModelDetail({
                 <div className="flex flex-col gap-5 p-6 md:p-8">
                   <SectionTitle icon={TrendingUp}>학습 결과 상세</SectionTitle>
 
-                  {isRegistered ? (
-                    measured.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">측정된 성능 수치가 없습니다.</p>
-                    ) : (
-                      <div className="grid grid-cols-1 gap-3">
-                        {measured.map((metric) => (
-                          <div key={metric.label} className="flex items-center justify-between gap-6 rounded-xl border border-border p-4">
-                            <span className="text-sm font-semibold">{metric.label}</span>
-                            <div className="shrink-0 text-2xl font-semibold tabular-nums text-primary">{metric.value}</div>
-                          </div>
-                        ))}
-                      </div>
-                    )
+                  {measured.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">측정된 성능 수치가 없습니다.</p>
                   ) : (
-                  <div className="grid grid-cols-1 gap-3">
-                    {[
-                      {
-                        label: "Accuracy",
-                        value: model.accuracy,
-                        description: "전체 예측 중 실제 정답과 일치한 비율입니다.",
-                      },
-                      {
-                        label: "Precision",
-                        value: model.precision,
-                        description: "모델이 결함이라고 판단한 결과 중 실제 결함인 비율입니다.",
-                      },
-                      {
-                        label: "Recall",
-                        value: model.recall,
-                        description: "실제 결함 중 모델이 놓치지 않고 찾아낸 비율입니다.",
-                      },
-                      {
-                        label: "F1 Score",
-                        value: model.f1,
-                        description: "Precision과 Recall의 균형을 함께 보여주는 종합 지표입니다.",
-                      },
-                    ].map((metric) => (
-                      <div
-                        key={metric.label}
-                        className="flex items-center justify-between gap-6 rounded-xl border border-border p-4"
-                      >
-                        <div className="flex flex-col gap-1">
+                    <div className="grid grid-cols-1 gap-3">
+                      {measured.map((metric) => (
+                        <div key={metric.label} className="flex items-center justify-between gap-6 rounded-xl border border-border p-4">
                           <span className="text-sm font-semibold">{metric.label}</span>
-                          <span className="text-xs leading-relaxed text-muted-foreground">
-                            {metric.description}
-                          </span>
+                          <div className="shrink-0 text-2xl font-semibold tabular-nums text-primary">{metric.value}</div>
                         </div>
-
-                        <div className="shrink-0 text-2xl font-semibold tabular-nums text-primary">
-                          {metric.value}%
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
                   )}
                 </div>
 
                 <div className="flex flex-col gap-5 border-t border-border p-6 md:p-8 lg:border-l lg:border-t-0">
                   <SectionTitle icon={FileCode2}>학습 결과 그래프</SectionTitle>
 
-                  {isRegistered ? (
-                    <p className="text-sm text-muted-foreground">등록된 학습 결과 그래프가 없습니다.</p>
-                  ) : (
-                  <>
-                  <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border bg-muted">
-                    <Image
-                      src={model.resultImage || "/placeholder.svg"}
-                      alt={`${model.name} 학습 결과 이미지`}
-                      fill
-                      className="object-cover"
-                      sizes="(min-width: 1024px) 420px, 100vw"
-                    />
-                  </div>
-
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    모델의 대표 결과 예시입니다. 실제 학습 그래프나 Confusion Matrix 이미지가 연결되면
-                    이 영역에 대체 표시할 수 있습니다.
-                  </p>
-                  </>
-                  )}
+                  <p className="text-sm text-muted-foreground">등록된 학습 결과 그래프가 없습니다.</p>
                 </div>
               </div>
             </CardContent>
@@ -985,7 +797,7 @@ export function ModelDetail({
       </Tabs>
 
       {/* 라이브: RustFS 에 저장된 모델 묶음 · 학습 데이터 파일 */}
-      {isRegistered && live && (
+      {live && (
         <StorageFiles
           sources={[
             ...live.versionIds.map((id) => ({ refTable: "model_version", refId: id })),

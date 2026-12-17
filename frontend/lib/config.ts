@@ -14,9 +14,7 @@ export const CONFIG_NAMES = {
   datasetEngineUrl: "DATASET_ENGINE_URL",
   deployEngineUrl: "DEPLOY_ENGINE_URL",
   deployEngineDevActorUserId: "DEPLOY_ENGINE_DEV_ACTOR_USER_ID",
-  deployEngineBindings: "DEPLOY_ENGINE_BINDINGS",
   registryRelayToken: "AIWORKS_RELAY_TOKEN",
-  sampleMode: "AIWORKS_SAMPLE_MODE",
 } as const
 
 /** 운영에서 꼭 있어야 하는 서비스 주소. */
@@ -54,13 +52,9 @@ function isProductionRuntime(): boolean {
 }
 
 /** 운영에서도 예시 데이터로 띄우는 시연 모드. 명시적으로 켰을 때만. */
-function sampleModeAllowed(): boolean {
-  return read(CONFIG_NAMES.sampleMode) === "1"
-}
-
 /** 서버가 뜰 때 한 번 부른다. 운영에서 빠진 주소가 있으면 이름을 모두 담아 던진다. */
 export function checkConfig(): void {
-  if (!isProductionRuntime() || sampleModeAllowed()) return
+  if (!isProductionRuntime()) return
   const missing = REQUIRED_IN_PRODUCTION.filter((name) => !readUrl(name))
   if (missing.length > 0) {
     throw new Error(`운영 설정이 빠졌다: ${missing.join(", ")} — 저장소 루트 .env 를 확인한다(이름은 .env.example).`)
@@ -98,9 +92,4 @@ export function deployEngineDevActorUserId(): string | undefined {
 // 등록 서비스와 나누는 서버 사이 비밀(0279). 값은 사람만 서버 환경에 넣는다. 없으면 undefined — 서비스 쪽도 비어 있어야(검사 꺼짐) 닿는다.
 export function registryRelayToken(): string | undefined {
   return read(CONFIG_NAMES.registryRelayToken)
-}
-
-// 화면 모델 id → DeployEngine 모델 버전 · 묶음 번호(JSON). 해석은 lib/deploy-engine/bindings.ts.
-export function deployEngineBindingsJson(): string | undefined {
-  return read(CONFIG_NAMES.deployEngineBindings)
 }
