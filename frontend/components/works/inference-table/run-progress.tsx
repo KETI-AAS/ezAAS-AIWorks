@@ -2,10 +2,14 @@
 
 import { Check, Loader2, X } from "lucide-react"
 
+import { EngineLogFold } from "@/components/works/engine-log"
 import type { RunView } from "@/lib/works/table-infer/run"
 import { isRunning } from "@/lib/works/table-infer/run"
 import { secondsText, stepLineText } from "@/lib/works/table-infer/run-log"
 import { stepText, tookSeconds } from "@/lib/works/table-infer/wake-steps"
+
+/** 바로 답받는 추론은 엔진이 줄을 남기지 않는다 — 우리가 잰 단계 시각뿐이다. */
+export const NO_ENGINE_LOG = "이 추론은 엔진 로그가 없어요 · 단계 시각만 기록돼요"
 
 const PHASE_WORD: Record<RunView["phase"], string> = {
   idle: "",
@@ -72,6 +76,9 @@ export function TableRunProgress({ view, now, expectedSeconds }: { view: RunView
           큰 추론 {view.job.processed}/{view.job.total}줄
         </p>
       ) : null}
+
+      {view.job && view.jobLogs !== undefined ? <EngineLogFold logs={view.jobLogs} kind="inference" live={running} /> : null}
+      {!view.job && view.log.length > 0 && !running ? <p className="text-xs text-muted-foreground">{NO_ENGINE_LOG}</p> : null}
     </section>
   )
 }

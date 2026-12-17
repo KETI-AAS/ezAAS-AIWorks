@@ -4,11 +4,18 @@ import type { JobBody, TrainRunReport, TrainRunSnapshot } from "@/lib/data-sourc
 
 import { lineText, type OutputState } from "./output-lines"
 
+/**
+ * 학습 한 번 + 프로그램 출력 줄(순번 · 시각 · 출처). 계약(TrainRunSnapshot)은 줄을 글 목록(logs)으로만 주므로, 시각과 출처가 필요한 로그 보기는 이 꼴을 쓴다.
+ * logLines: 줄 · 생략 · 지움 표시를 가진 받은 상태. null = 읽지 못함, 없음(undefined) = 이 출처는 줄을 따로 주지 않음(견본).
+ * 계약 문서(계약-타입.md)에는 넣지 않는 칸이다 — 계약 타입은 이 꼴로 그대로 대입된다.
+ */
+export type TrainRunView = TrainRunSnapshot & { logLines?: OutputState | null }
+
 /** 받은 출력 줄 → 화면 줄. 받은 적이 없으면 null. */
 export const logsOf = (out: OutputState | null): string[] | null => (out ? out.lines.map((l) => lineText(l, out.dropped)) : null)
 
-export function runSnapshot(p: { job: JobBody; out: OutputState | null; report: TrainRunReport | null; datasetName: string | null }): TrainRunSnapshot {
-  return { jobId: p.job.job_id, job: p.job, logs: logsOf(p.out), report: p.report, datasetName: p.datasetName, trainRows: null, testRows: null, createdBy: null, note: null }
+export function runSnapshot(p: { job: JobBody; out: OutputState | null; report: TrainRunReport | null; datasetName: string | null }): TrainRunView {
+  return { jobId: p.job.job_id, job: p.job, logs: logsOf(p.out), logLines: p.out, report: p.report, datasetName: p.datasetName, trainRows: null, testRows: null, createdBy: null, note: null }
 }
 
 /** 보고의 run.ai_ready_dataset_id. 숫자가 아니면 null. */

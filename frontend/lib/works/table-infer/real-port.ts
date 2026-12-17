@@ -39,6 +39,7 @@ export function realPort({ versionId, compositionId, pause = sleepFor, newKey = 
     // 숫자는 숫자로 — 줄은 입력 쪽(prepareInput)이 칸 종류대로 만든 그대로 보낸다. 큰 파일 올리기 길은 아직 없어 줄로 보낸다.
     send: (input) => engine.predict(versionId, compositionId, input.rows, newKey()),
     job: (jobId) => engine.getInferenceJob(jobId),
+    jobLogs: (jobId, after) => engine.getInferenceJobLogs(jobId, after),
     async result(ref): Promise<DeployEngineResult<InferenceResultBody>> {
       if ("result_id" in ref) return engine.getInferenceResult(ref.result_id)
       // 잡이 끝났다는 것까지만 잡 조회가 알려 준다 — 결과 번호를 받아 결과 본문을 다시 읽는다.

@@ -4,8 +4,10 @@ import { RotateCcw } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 
+import { EngineLogFold } from "@/components/works/engine-log"
 import { DemoNote, KeyValues, NextAction, StatusTag, TechDetails } from "@/components/works/primitives"
-import type { Loaded, Model, TrainMetric, TrainRegisterDraft, TrainRegistration, TrainRunSnapshot } from "@/lib/data-source/contract"
+import type { Loaded, Model, TrainMetric, TrainRegisterDraft, TrainRegistration } from "@/lib/data-source/contract"
+import type { TrainRunView } from "@/lib/training/run-snapshot"
 import { registerView, type RegisterView } from "@/lib/works/train/register-view"
 import { compareRows, metricRows, negativeR2, NOT_YET, reportScore, recordRows, statusText, verdictText, type CompareBase, type CompareRow } from "@/lib/works/train/run-view"
 import type { Split } from "@/lib/works/train/settings"
@@ -79,7 +81,7 @@ export function CompareTable({ rows, negativeR2: weak = false }: { rows: Compare
 }
 
 export function ResultStep({ run, base, compare = null, directions = [], split, exampleHref, register, onRestart, modelHref, headingRef }: {
-  run: TrainRunSnapshot | null
+  run: TrainRunView | null
   /** 바탕 AI. 다시 보기 쪽에서는 모른다. */
   base: Pick<Model, "name" | "version"> | null
   /** 기존 모델의 점수(등록 서비스 모델 상세). 모르면 null — 비교 표를 그리지 않는다. */
@@ -174,6 +176,7 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
           ) : null}
         </div>
       </div>
+      <EngineLogFold logs={run.logLines} kind="train" />
       <NextAction
         title="내 학습 기록을 확인해 보세요"
         description="이 브라우저에서 마친 학습은 마이페이지에서 다시 볼 수 있어요."

@@ -226,7 +226,7 @@ test("큰 추론: 잡 번호를 받으면 잡을 묻고, 끝나면 잡의 결과
   )
   try {
     const { seen, last } = await drive(mkPort().port)
-    assert.deepEqual(net.steps().slice(-5), ["POST model-versions/5/predict", "GET inference-jobs/21", "GET inference-jobs/21", "GET inference-jobs/21/result", "GET inference-results/31"])
+    assert.deepEqual(net.steps().filter((s) => !s.includes("/logs")).slice(-5), ["POST model-versions/5/predict", "GET inference-jobs/21", "GET inference-jobs/21", "GET inference-jobs/21/result", "GET inference-results/31"])
     assert.ok(seen.some((v) => v.phase === "job"))
     assert.equal(last.phase, "done")
     assert.equal(last.result.result_id, 31)

@@ -123,7 +123,7 @@ function batchOf(body: Record<string, unknown>): OutputBatch {
     const r = rec(v)
     return r && typeof r.seq === "number" && typeof r.text === "string" ? [{ seq: r.seq, at: text(r.at) ?? "", attempt: count(r.attempt) ?? 0, origin: text(r.origin) ?? "", text: r.text }] : []
   })
-  return { lines, truncated: body.truncated === true, dropped_lines: count(body.dropped_lines) ?? 0, scope: text(body.scope) ?? undefined }
+  return { lines, truncated: body.truncated === true, dropped_lines: count(body.dropped_lines) ?? 0, scope: text(body.scope) ?? undefined, expired: body.expired === true }
 }
 
 /** GET /train-runs/{id}/logs 를 이어 받는다. 못 읽으면 지금까지 받은 것만. 한 번에 LOG_PAGES 쪽까지. */

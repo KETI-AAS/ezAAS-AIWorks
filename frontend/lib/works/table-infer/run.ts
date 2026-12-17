@@ -14,6 +14,7 @@ import type {
 } from "@/lib/data-source/contract"
 
 import { jobFailureMessage, servingFailureMessage } from "@/lib/deploy-engine/messages"
+import { appendOutput, EMPTY_OUTPUT, type OutputPage, type OutputState } from "@/lib/training/output-lines"
 import { koreanOr } from "@/lib/text/plain-issue"
 
 import type { RunInput } from "./fields"
@@ -26,6 +27,8 @@ export type InferencePort = {
   sleep(): Promise<DeployEngineResult<ServingAccepted>>
   send(input: RunInput): Promise<DeployEngineResult<PredictResponse | PredictAccepted>>
   job(jobId: number): Promise<DeployEngineResult<JobBody>>
+  /** 큰 추론의 프로그램 출력 줄 한 쪽(after 보다 큰 순번부터). 없으면 로그를 읽지 않는다. */
+  jobLogs?(jobId: number, after: number): Promise<DeployEngineResult<OutputPage>>
   result(ref: { result_id: number } | { job_id: number }): Promise<DeployEngineResult<InferenceResultBody>>
   /** 다음에 물을 때까지 기다린다. */
   pause(seconds: number): Promise<void>
@@ -41,6 +44,8 @@ export type RunView = {
   /** 마지막으로 들은 서빙 상태. 들은 적이 없으면 null. */
   serving: string | null
   job: JobBody | null
+  /** 큰 추론이 되었을 때 엔진이 남긴 출력 줄. undefined = 읽는 길이 없음(견본 · 큰 추론 아님), null = 읽지 못함. */
+  jobLogs?: OutputState | null
   result: InferenceResultBody | null
   error: string | null
   /** 오류의 영어 코드. 화면 글이 아니라 data-error-code 에만 싣는다(시험 · 지원이 읽는다). */
@@ -58,6 +63,8 @@ export const isRunning = (view: RunView) => view.phase === "waking" || view.phas
 
 const POLL_SECONDS = 2
 const MAX_ASKS = 600
+/** 한 번에 이어 받는 출력 줄 쪽 수 상한(쪽마다 최대 2000줄). */
+const LOG_PAGES = 5
 
 class Stop extends Error {}
 
@@ -81,7 +88,7 @@ export async function runTable(
   stopped: () => boolean,
 ): Promise<void> {
   const began = port.now()
-  let view: RunView = { ...before, phase: "waking", job: null, result: null, error: null, log: openStep([], "check", began), startedAt: began, finishedAt: null }
+  let view: RunView = { ...before, phase: "waking", job: null, jobLogs: undefined, result: null, error: null, log: openStep([], "check", began), startedAt: began, finishedAt: null }
   const set = (patch: Partial<RunView>) => {
     if (stopped()) throw new Stop()
     view = { ...view, ...patch }
@@ -104,6 +111,26 @@ export async function runTable(
   const open = (id: Parameters<typeof openStep>[1], at = port.now()) => set({ log: openStep(view.log, id, at) })
   const close = (id: Parameters<typeof closeStep>[1], status: "done" | "failed" = "done", note?: string | null) => set({ log: closeStep(view.log, id, port.now(), status, note) })
   const isOpen = (id: string) => view.log.some((s) => s.id === id)
+
+  /**
+   * 큰 추론의 출력 줄을 이어 받는다. 묻기(ask)와 따로다 — 한 쪽을 못 읽어도 추론을 실패시키지 않고 묻기 횟수도 쓰지 않는다.
+   * 첫 쪽부터 못 읽으면 null(읽지 못함), 일부만 읽었으면 받은 줄까지.
+   */
+  let logs: OutputState | null = null
+  let logAfter = 0
+  const pullLogs = async (jobId: number) => {
+    if (!port.jobLogs) return
+    for (let page = 0; page < LOG_PAGES; page++) {
+      if (stopped()) throw new Stop()
+      const r = await port.jobLogs(jobId, logAfter)
+      if (r.kind !== "ok" || !Array.isArray(r.data?.lines)) break
+      logs = appendOutput(logs ?? EMPTY_OUTPUT, r.data)
+      const moved = r.data.next_after > logAfter
+      logAfter = Math.max(logAfter, r.data.next_after)
+      if (!r.data.more || !moved) break
+    }
+    set({ jobLogs: logs })
+  }
 
   try {
     set({})
@@ -149,6 +176,8 @@ export async function runTable(
       for (;;) {
         const job = await ask(() => port.job(sent.job_id))
         set({ phase: "job", job })
+        // 상태를 읽은 뒤에 줄을 읽는다 — 끝났다고 읽은 순간의 줄이 마지막까지 들어온다.
+        await pullLogs(sent.job_id)
         if (job.status === "succeeded") break
         if (job.status === "failed") throw new RunError(koreanOr(job.error?.message, null) ?? (job.error?.code ? jobFailureMessage(job.error.code) : "큰 추론이 실패했어요."), job.error?.code ?? null)
         if (job.status === "canceled") throw new Error("큰 추론이 취소됐어요.")

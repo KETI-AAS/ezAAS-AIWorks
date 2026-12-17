@@ -1,5 +1,6 @@
 /** 학습 화면의 견본 값: 표 견본 모델 하나의 학습 계약과 저장해 둔 학습 기록. 전부 지어낸 것이다. */
 import type { TrainModelInfo, TrainRegisterDraft, TrainRegistration, TrainReplay, TrainRunSnapshot } from "./contract"
+import type { TrainRunView } from "@/lib/training/run-snapshot"
 
 export const SAMPLE_TRAIN_MODEL_ID = "table-sample-full"
 export const SAMPLE_TRAIN_FRAMEWORK = "CatBoost"
@@ -37,10 +38,12 @@ export const sampleTrainInfo: TrainModelInfo = {
 
 const NOTE = "예시 기록 — 실제로 학습한 값이 아니에요."
 
-const frame = (status: string, processed: number | null, logs: string[]): TrainRunSnapshot => ({
+const frame = (status: string, processed: number | null, logs: string[]): TrainRunView => ({
   jobId: SAMPLE_RUN_ID,
   job: { job_id: SAMPLE_RUN_ID, status, processed, total: processed === null ? null : 300, provenance: status === "succeeded" ? "sample" : null },
   logs,
+  // 견본은 줄을 글로만 갖는다(시각 · 출처가 없다) — 실제 포트와 같은 칸 이름을 맞추려고 비워 둔다.
+  logLines: undefined,
   report: null,
   datasetName: null,
   trainRows: null,
@@ -52,7 +55,7 @@ const frame = (status: string, processed: number | null, logs: string[]): TrainR
 const half = ["예시 출력 — 데이터를 나눴어요", "예시 출력 — 반복 120 / 300"]
 const full = [...half, "예시 출력 — 반복 300 / 300"]
 
-const finished: TrainRunSnapshot = {
+const finished: TrainRunView = {
   ...frame("succeeded", 300, [...full, "예시 출력 — 결과를 적었어요"]),
   trainRows: 336,
   testRows: 96,

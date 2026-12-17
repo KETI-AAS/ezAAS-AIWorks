@@ -3,10 +3,12 @@ import Link from "next/link"
 import { useId } from "react"
 
 import { TermBubble } from "@/components/ui/term-tip"
+import { EngineLogLive } from "@/components/works/engine-log"
 import { DemoNote, KeyValues, TechDetails } from "@/components/works/primitives"
-import type { Dataset, Model, TrainModelInfo, TrainParam, TrainRunSnapshot } from "@/lib/data-source/contract"
+import type { Dataset, Model, TrainModelInfo, TrainParam } from "@/lib/data-source/contract"
 import { jobFailureMessage } from "@/lib/deploy-engine/messages"
 import { frameworkWord } from "@/lib/register/code-words"
+import type { TrainRunView } from "@/lib/training/run-snapshot"
 import { genericLine, koreanOr } from "@/lib/text/plain-issue"
 import { cn } from "@/lib/utils"
 import type { Blocked } from "@/lib/works/train/blocked"
@@ -27,7 +29,7 @@ type Props = {
   form: TrainForm
   onForm: (next: TrainForm) => void
   blocked: Blocked | null
-  run: TrainRunSnapshot | null
+  run: TrainRunView | null
   onStart: () => void
   onRead: () => void
   onCancel: () => void
@@ -247,7 +249,7 @@ function Settings({ info, made, onGo, columns, form, onForm }: Pick<Props, "info
   )
 }
 
-function Running({ run, split }: { run: TrainRunSnapshot; split: Split }) {
+function Running({ run, split }: { run: TrainRunView; split: Split }) {
   const progress = progressOf(run.job)
   const failed = run.job.status === "failed" ? run.job.error : null
   return (
@@ -260,7 +262,9 @@ function Running({ run, split }: { run: TrainRunSnapshot; split: Split }) {
         {progress ? <div className="h-full rounded-full bg-primary" style={{ width: `${progress.percent}%` }} /> : null}
       </div>
       <p className="text-[15px] tabular-nums text-muted-foreground">{progress ? `반복 ${progress.done} / ${progress.total}` : "진행률 아직 없음"}</p>
-      {run.logs?.length ? (
+      {run.logLines?.lines.length ? (
+        <EngineLogLive logs={run.logLines} kind="train" />
+      ) : run.logs?.length ? (
         <pre aria-label="학습 로그" className="max-h-48 overflow-auto rounded-lg bg-muted/60 p-3 text-xs leading-relaxed">{run.logs.join("\n")}</pre>
       ) : (
         <p className="text-[15px] text-muted-foreground">학습 로그 아직 없음</p>

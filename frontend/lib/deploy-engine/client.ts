@@ -195,6 +195,8 @@ export const getPrepJob = (id: number) => call<PrepJobBody>(`prep-jobs/${id}`)
 
 export const getInferenceJob = (id: number) => call<JobBody>(`inference-jobs/${id}`)
 export const getJobResult = (id: number) => call<{ result_id: number; provenance?: string | null }>(`inference-jobs/${id}/result`)
+// 큰 추론의 프로그램 출력 줄. 꼴은 학습 줄 api 와 같다(scope 는 요청에 붙은 줄만).
+export const getInferenceJobLogs = (id: number, after: number) => call<OutputPage>(`inference-jobs/${id}/logs?after=${after}&limit=2000`)
 export const cancelInferenceJob = (id: number) => call<JobAccepted>(`inference-jobs/${id}/cancel`, { method: "POST" })
 export const getInferenceResult = (id: number) => call<InferenceResultBody>(`inference-results/${id}`)
 export const inferenceResultFileUrl = (id: number) => `${BASE}/inference-results/${id}/file`
