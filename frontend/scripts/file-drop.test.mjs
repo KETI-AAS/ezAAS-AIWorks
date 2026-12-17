@@ -85,15 +85,17 @@ test("놓은 파일은 고른 파일과 같은 길 — 받으면 onFiles 로 그
 
 test("받지 못하는 형식은 조용히 버리지 않는다 — 화면의 오류 길이 있으면 그리로, 없으면 칸 안내", async () => {
   const { takeFiles, rejectMessage } = await load("lib/works/file-drop.ts")
-  assert.equal(rejectMessage(".csv,text/csv"), "이 형식은 올릴 수 없어요 (허용: .csv, text/csv)")
+  assert.equal(rejectMessage(".csv,text/csv"), "이 형식은 올릴 수 없어요 — CSV 파일만 올릴 수 있어요")
+  assert.equal(rejectMessage(".png,.jpg,image/*"), "이 형식은 올릴 수 없어요 — PNG · JPG · 그림 파일만 올릴 수 있어요")
+  assert.equal(rejectMessage("application/json"), "이 형식은 올릴 수 없어요")
   assert.equal(rejectMessage(undefined), "이 형식은 올릴 수 없어요")
   let called = 0
   const channel = []
   takeFiles([f("a.zip")], { accept: ".csv", onFiles: () => called++, onReject: (files, m) => channel.push([files[0].name, m]) })
-  assert.deepEqual(channel, [["a.zip", "이 형식은 올릴 수 없어요 (허용: .csv)"]])
+  assert.deepEqual(channel, [["a.zip", "이 형식은 올릴 수 없어요 — CSV 파일만 올릴 수 있어요"]])
   const notes = []
   takeFiles([f("a.zip")], { accept: ".csv", onFiles: () => called++, onMessage: (m) => notes.push(m) })
-  assert.deepEqual(notes, ["이 형식은 올릴 수 없어요 (허용: .csv)"])
+  assert.deepEqual(notes, ["이 형식은 올릴 수 없어요 — CSV 파일만 올릴 수 있어요"])
   assert.equal(called, 0)
 })
 

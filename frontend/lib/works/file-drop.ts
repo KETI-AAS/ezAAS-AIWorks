@@ -29,10 +29,19 @@ export function acceptsFile(file: Named, accept?: string | null): boolean {
   })
 }
 
-/** 「허용: .csv, text/csv」 꼴의 짧은 안내. */
-export const allowedText = (accept?: string | null): string => acceptTokens(accept).join(", ")
+/**
+ * 사람이 읽는 형식 이름(「CSV」 · 「그림」). 확장자는 점을 떼고 대문자로, image/* 는 「그림」.
+ * 정확한 mime(text/csv)은 확장자와 같은 뜻이라 보이지 않는다 — 화면에 영어 코드를 내지 않는다.
+ */
+export const allowedText = (accept?: string | null): string => {
+  const names = acceptTokens(accept).flatMap((t) => (t.startsWith(".") ? [t.slice(1).toUpperCase()] : t === "image/*" ? ["그림"] : []))
+  return [...new Set(names)].join(" · ")
+}
 
-export const rejectMessage = (accept?: string | null): string => `이 형식은 올릴 수 없어요${acceptTokens(accept).length ? ` (허용: ${allowedText(accept)})` : ""}`
+export const rejectMessage = (accept?: string | null): string => {
+  const names = allowedText(accept)
+  return `이 형식은 올릴 수 없어요${names ? ` — ${names} 파일만 올릴 수 있어요` : ""}`
+}
 
 export type Picked<F> = { accepted: F[]; rejected: F[] }
 

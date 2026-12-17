@@ -257,8 +257,8 @@ export function TableInputCard({
                 <span className="font-semibold">{csv.name}</span>
                 <span className="text-muted-foreground"> · {csv.rows.length}줄 · {formatBytes(csv.size)}</span>
               </p>
-              {csv.answers ? <p className="text-muted-foreground">정답 열이 있어요. 결과에서 오차를 같이 보여 줘요.</p> : null}
-              {csv.ignored.length && !csv.answers ? <p className="text-muted-foreground">쓰지 않는 열 {csv.ignored.length}개</p> : null}
+              {csv.answers ? <p className="text-muted-foreground">모델 출력과 이름이 같은 열이 있어요 — 정답으로 보고 결과에서 예측과 오차를 같이 보여 줘요. 추론에는 쓰지 않아요.</p> : null}
+              {csv.ignored.length - (csv.answers ? 1 : 0) > 0 ? <p className="text-muted-foreground">모델 입력이 아니라 쓰지 않는 열 {csv.ignored.length - (csv.answers ? 1 : 0)}개</p> : null}
               {csv.problems.slice(0, 3).map((p) => (
                 <p key={p} className="text-warning-foreground">{p}</p>
               ))}
