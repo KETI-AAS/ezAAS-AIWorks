@@ -414,17 +414,17 @@ test("설정 칸 ⓘ: 반복 횟수는 부스팅 횟수이고 신경망 epoch �
   assert.match(t, /잎 개수 \(Num leaves\).*LightGBM 이 트리 한 그루에 만들 수 있는 잎/)
 })
 
-test("기존 모델과 맞대기: 엔진이 준 지표를 모두 싣고, 기존 값이 있는 것만 맞댄다 — 소수 넷째 자리 · 비율 지표는 0~1 단위 · 방향을 아는 것만 나아짐 · 나빠짐", async () => {
+test("기존 모델과 맞대기: 엔진이 준 지표를 모두 싣고, 기존 값이 있는 것만 맞댄다 — 오차 · 결정 계수는 소수 넷째 자리 · 비율 지표는 % 한 자리(차이 %p) · 방향을 아는 것만 나아짐 · 나빠짐", async () => {
   const { compareRows } = await load("lib/works/train/run-view.ts")
   const directions = [{ name: "accuracy", higher_is_better: true }, { name: "rmse", higher_is_better: false }, { name: "r2", higher_is_better: true }, { name: "f1", higher_is_better: true }]
   const base = { metrics: [{ name: "accuracy", value: 90.5 }, { name: "rmse", value: 0.5 }, { name: "r2", value: 0.8 }, { name: "mae", value: 0.3 }], measured: true, versionId: 5 }
   const report = { run: { base_ai_model_version_id: 5 }, result: { metrics: { accuracy: 0.9123, rmse: 0.4, r2: 0.8, mae: 0.2, f1: 0.9 } } }
   assert.deepEqual(compareRows(base, report, directions).map((r) => [r.name, r.base, r.now, r.diff, r.better, r.word]), [
-    ["accuracy", "0.9050", "0.9123", "+0.0073", true, "나아졌어요"],
+    ["accuracy", "90.5%", "91.2%", "+0.7%p", true, "나아졌어요"],
     ["rmse", "0.5000", "0.4000", "-0.1000", true, "나아졌어요"],
     ["r2", "0.8000", "0.8000", "0.0000", null, "같아요"],
     ["mae", "0.3000", "0.2000", "-0.1000", null, null],
-    ["f1", "—", "0.9000", "—", null, null],
+    ["f1", "—", "90.0%", "—", null, null],
   ])
   const worse = compareRows(base, { run: {}, result: { metrics: { rmse: 0.75 } } }, directions)
   assert.deepEqual(worse.map((r) => [r.name, r.diff, r.better]), [["rmse", "+0.2500", false]])

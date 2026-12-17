@@ -67,10 +67,17 @@ const METRIC_LABELS: Record<string, string> = {
   roc_auc: "ROC AUC (곡선 아래 면적)",
   auc: "AUC (곡선 아래 면적)",
 }
+/** 지표 하나의 보이는 값. 0~1 비율 지표(정확도 · 정밀도 · 재현율 · F1 등)는 % 소수 한 자리, 나머지(오차 · 결정 계수)는 소수 넷째 자리. */
+export const metricValue = (name: string, n: number): string => {
+  if (!RATIO_METRICS.has(name)) return fixed4(n)
+  const s = (Math.round(n * 1000) / 10).toFixed(1)
+  return `${s === "-0.0" ? "0.0" : s}%`
+}
+
 export const metricLabel = (name: string): string => (Object.hasOwn(METRIC_LABELS, name.toLowerCase()) ? METRIC_LABELS[name.toLowerCase()] : name)
 
 export type MetricCell = { name: string; label: string; value: string; full: string }
-const cell = (name: string, n: number): MetricCell => ({ name, label: metricLabel(name), value: fixed4(n), full: String(n) })
+const cell = (name: string, n: number): MetricCell => ({ name, label: metricLabel(name), value: metricValue(name, n), full: String(n) })
 
 /** 보고의 지표. 숫자인 것만 · 소수 넷째 자리까지(온전한 값은 full). */
 export function metricRows(report: TrainRunReport | null): MetricCell[] {
@@ -140,7 +147,8 @@ const NO_VALUE = "—"
 /**
  * 엔진이 돌려준 모든 지표의 줄. 기존 모델 점수가 있는 지표는 맞대고(차이 · 나아짐 여부), 없는 지표는 기존 모델 · 차이를 「—」 로 둔다.
  * 기존 모델 점수가 쓸 수 없는 경우(점수 없는 모델 · 보고가 다른 판에서 시작) 모든 줄이 「—」 이다. 값은 지어내지 않는다.
- * 0~1 비율 지표(정확도 등)의 기존 값은 %(소수 한 자리)로 등록돼 있어 100 으로 나눠 엔진 값과 같은 단위(0~1)로 맞춘다 — 차이도 같은 단위.
+ * 0~1 비율 지표(정확도 등)는 % 소수 한 자리로 보인다 — 기존 값은 % 로 등록돼 있고, 엔진 값(0~1)은 100 을 곱해 맞춘다. 차이는 %p.
+ * 나머지 지표는 소수 넷째 자리.
  */
 export function compareRows(base: CompareBase | null, report: TrainRunReport | null, directions: TrainMetric[]): CompareRow[] {
   const metrics = report?.result?.metrics
@@ -150,19 +158,19 @@ export function compareRows(base: CompareBase | null, report: TrainRunReport | n
   return Object.entries(metrics).flatMap(([name, after]): CompareRow[] => {
     if (!finite(after)) return []
     const registered = usable ? base.metrics.find((m) => m.name === name)?.value : undefined
-    const row = { name, label: metricLabel(name), now: fixed4(after), nowTitle: String(after) }
+    const row = { name, label: metricLabel(name), now: metricValue(name, after), nowTitle: String(after) }
     if (!finite(registered)) return [{ ...row, base: NO_VALUE, diff: NO_VALUE, better: null, word: null, hasBase: false, baseTitle: "", diffTitle: "" }]
     const ratio = RATIO_METRICS.has(name)
     const before = ratio ? registered / 100 : registered
-    // 부동소수 찌꺼기(0.0073000000000000004)를 걷어 낸다.
-    const delta = Number((after - before).toPrecision(6))
+    // 부동소수 찌꺼기(0.0073000000000000004)를 걷어 낸다. 비율 지표의 차이는 %p(한 자리)로 본다.
+    const delta = ratio ? Math.round((after * 100 - registered) * 10) / 10 : Number((after - before).toPrecision(6))
     const dir = directions.find((d) => d.name === name)
     const better = delta === 0 || !dir ? null : dir.higher_is_better ? delta > 0 : delta < 0
     return [
       {
         ...row,
-        base: fixed4(before),
-        diff: `${delta > 0 ? "+" : ""}${fixed4(delta)}`,
+        base: ratio ? `${registered.toFixed(1)}%` : fixed4(before),
+        diff: ratio ? `${delta > 0 ? "+" : ""}${delta.toFixed(1)}%p` : `${delta > 0 ? "+" : ""}${fixed4(delta)}`,
         better,
         word: delta === 0 ? "같아요" : dir ? (better ? "나아졌어요" : "나빠졌어요") : null,
         hasBase: true,
