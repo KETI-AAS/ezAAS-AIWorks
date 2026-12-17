@@ -1,10 +1,12 @@
 "use client"
 
-import { useId, useMemo } from "react"
+import { Search } from "lucide-react"
+import { useId, useMemo, useState } from "react"
 
 import { HubLoadError, HubLoading } from "@/components/works/hub-pick/hub-list"
 import { AasTree } from "@/components/registry/aas-tree"
 import type { HubItem } from "@/lib/data-source/contract"
+import { filterTree, openToSubmodels } from "@/lib/aas/filter-tree"
 import { parseAasTree } from "@/lib/aas/parse-aas-tree"
 import { blockReason, pickedOf, type PickedHub, type TreeView } from "@/lib/works/hub-pick"
 
@@ -13,6 +15,9 @@ export function HubTree({ item, view, onRetry, onContinue }: { item: HubItem; vi
   const titleId = useId()
   const reasonId = useId()
   const root = useMemo(() => (view.kind === "ok" ? parseAasTree(view.environment) : null), [view])
+  const [query, setQuery] = useState("")
+  const found = useMemo(() => (root ? filterTree(root, query) : null), [root, query])
+  const searching = query.trim() !== ""
   const reason = blockReason(item)
   const picked = pickedOf(item, view)
 
@@ -29,9 +34,34 @@ export function HubTree({ item, view, onRetry, onContinue }: { item: HubItem; vi
       {view.kind === "empty" ? <p className="text-[15px] text-muted-foreground">이 AAS에는 내용이 없어요</p> : null}
       {view.kind === "too_large" ? <p role="alert" className="text-[15px] font-medium text-destructive">AAS 구조가 너무 커서 화면에 불러오지 못했어요</p> : null}
       {view.kind === "error" ? <HubLoadError title="AAS를 불러오지 못했어요" message={view.message} onRetry={onRetry} /> : null}
-      {root ? (
-        <div className="min-w-0 overflow-x-auto">
-          <AasTree key={item.instance_key} root={root} />
+      {root && found ? (
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="relative w-full sm:max-w-sm">
+              <span className="sr-only">AAS 구조에서 찾기</span>
+              <Search aria-hidden className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="이름 · idShort · 값으로 찾기"
+                className="h-10 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </label>
+            {searching ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {found.hits > 0 ? `${found.hits}개 찾음` : "찾는 말이 든 항목이 없어요"}
+              </p>
+            ) : null}
+          </div>
+          {found.root ? (
+            <div className="min-w-0 overflow-x-auto">
+              <AasTree
+                key={`${item.instance_key}:${query.trim().toLowerCase()}`}
+                root={found.root}
+                openAt={searching ? (node) => found.open.has(node.id) : openToSubmodels}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
 

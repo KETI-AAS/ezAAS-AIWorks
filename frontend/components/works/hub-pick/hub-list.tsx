@@ -43,7 +43,46 @@ export function HubRow({ item, open, fetched, onFetch }: { item: HubItem; open: 
   )
 }
 
+/** 넓은 목록 한 줄 — 아직 아무 AAS 도 열지 않은 첫 화면에서 쓴다. 값이 없으면 「—」. */
+export function HubWideRow({ item, onFetch }: { item: HubItem; onFetch: () => void }) {
+  return (
+    <li className="grid grid-cols-1 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-primary/60 md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_7rem_6.5rem] md:gap-4">
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="truncate text-[15px] font-semibold leading-snug" title={item.name}>
+          {item.name}
+        </p>
+        {item.product_uri_missing ? (
+          <p className="flex items-center gap-1 text-xs font-medium text-destructive">
+            <AlertTriangle aria-hidden className="size-3.5 shrink-0" /> 제품 주소(URIOfTheProduct) 없음 — 등록 때 거절돼요
+          </p>
+        ) : null}
+      </div>
+      <p className="min-w-0 truncate text-sm text-muted-foreground">
+        <span className="md:sr-only">작성자 </span>
+        {item.uploader_login || "—"}
+      </p>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
+        {item.contains.map((c) => (
+          <span key={c} className="rounded-md bg-primary/10 px-2 py-0.5 font-semibold text-primary">
+            {c}
+          </span>
+        ))}
+        <span className="text-muted-foreground">서브모델 {item.submodel_count ?? "—"}</span>
+      </div>
+      <p className="text-sm tabular-nums text-muted-foreground">
+        <span className="md:sr-only">최종 수정일 </span>
+        {item.updated_at?.slice(0, 10) || "—"}
+      </p>
+      <button type="button" onClick={onFetch} className="justify-self-start rounded-lg border border-primary px-3 py-1.5 text-sm font-semibold text-primary hover:bg-primary/10 md:justify-self-end">
+        가져오기 →
+      </button>
+    </li>
+  )
+}
+
 type HubListProps = {
+  /** 첫 화면의 넓은 목록(정보 칸이 더 붙음). 기본은 왼쪽 좁은 목록. */
+  wide?: boolean
   query: string
   view: ListView
   openKey: number | null
@@ -54,15 +93,31 @@ type HubListProps = {
 }
 
 /** 찾기 칸 + Hub 목록. 받은 상태를 그리기만 한다. */
-export function HubList({ query, view, openKey, fetchedKey, onQuery, onFetch, onRetry }: HubListProps) {
+export function HubList({ wide = false, query, view, openKey, fetchedKey, onQuery, onFetch, onRetry }: HubListProps) {
   return (
     <>
-      <label className="relative">
+      <label className={cn("relative", wide && "md:max-w-md")}>
         <span className="sr-only">instance 이름 또는 ID로 찾기</span>
         <Search aria-hidden className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="이름 또는 Instance ID" className="h-11 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring" />
       </label>
-      {view.kind === "ok" ? (
+      {view.kind === "ok" && wide ? (
+        <div className="flex flex-col gap-2">
+          <div aria-hidden className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_7rem_6.5rem] gap-4 px-4 text-xs font-semibold text-muted-foreground md:grid">
+            <span>이름</span>
+            <span>작성자</span>
+            <span>포함 서브모델</span>
+            <span>최종 수정일</span>
+            <span />
+          </div>
+          <ul className="flex flex-col gap-2">
+            {view.items.map((item) => (
+              <HubWideRow key={item.instance_key} item={item} onFetch={() => onFetch(item)} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {view.kind === "ok" && !wide ? (
         <ul className="flex flex-col gap-2">
           {view.items.map((item) => (
             <HubRow key={item.instance_key} item={item} open={item.instance_key === openKey} fetched={item.instance_key === fetchedKey} onFetch={() => onFetch(item)} />

@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Check, Layers, Lock } from "lucide-react"
+import { ArrowLeft, Check, Lock } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import { AssetInputStep } from "@/components/works/register-form"
@@ -73,6 +73,8 @@ export function Register({ initial, search, tree, register }: RegisterProps) {
   const phase = stage?.phase
   const current = !phase ? 0 : phase === "edit" ? 1 : phase === "review" ? 2 : 3
   const finished = stage?.phase === "done" && resultView(stage.view).state === "ready"
+  // 처음 화면: 고른 것도 열어 둔 AAS 도 없을 때만 목록을 넓게 보인다.
+  const wide = !picked && !hub.opened
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-8 md:px-8">
@@ -107,8 +109,24 @@ export function Register({ initial, search, tree, register }: RegisterProps) {
         </ol>
       </header>
 
+      {wide ? (
+        // 아직 아무 AAS 도 열지 않음: 빈 오른쪽 칸 없이 목록을 넓게. 「가져오기」 를 누르면 아래 두 칸 화면으로 바뀐다.
+        <nav aria-label="내 Instance 목록" className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+          <h2 className="text-base font-semibold text-muted-foreground">내 Instance 목록</h2>
+          <HubListPanel
+            wide
+            query={hub.query}
+            view={hub.list}
+            openKey={null}
+            fetchedKey={null}
+            onQuery={hub.type}
+            onFetch={hub.open}
+            onRetry={hub.retryList}
+          />
+        </nav>
+      ) : (
       <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <nav aria-label="내 Instance 목록" className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+        <nav aria-label="내 Instance 목록" className="flex flex-col gap-4 duration-300 animate-in fade-in lg:sticky lg:top-24 lg:self-start">
           <h2 className="text-base font-semibold text-muted-foreground">내 Instance 목록</h2>
           {picked ? (
             <>
@@ -146,14 +164,12 @@ export function Register({ initial, search, tree, register }: RegisterProps) {
             onLeave={() => setPicked(null)}
           />
         ) : hub.opened ? (
-          <HubTree item={hub.opened.item} view={hub.opened.view} onRetry={() => hub.open(hub.opened!.item)} onContinue={pick} />
-        ) : (
-          <section className="flex min-h-72 flex-col items-center justify-center rounded-2xl bg-card p-8 text-center ring-1 ring-border">
-            <Layers aria-hidden className="mb-4 size-9 text-primary" />
-            <h2 className="text-xl font-bold">{initial.state === "ok" && initial.data.items.length > 0 ? "가져올 Instance를 선택해 주세요" : "등록할 Instance가 없어요"}</h2>
-          </section>
-        )}
+          <div className="min-w-0 duration-300 animate-in fade-in slide-in-from-right-8">
+            <HubTree item={hub.opened.item} view={hub.opened.view} onRetry={() => hub.open(hub.opened!.item)} onContinue={pick} />
+          </div>
+        ) : null}
       </div>
+      )}
     </div>
   )
 }
@@ -214,7 +230,7 @@ function Workspace({ picked, draft, stage, onDraft, onStage, onSend, onLeave }: 
 function InstanceSummary({ picked, headingRef }: { picked: PickedHub; headingRef: React.RefObject<HTMLHeadingElement | null> }) {
   const items = [
     { label: "작성자", value: picked.item.uploader_login || "—" },
-    { label: "Hub에서 고친 날", value: picked.item.updated_at?.slice(0, 10) || "—" },
+    { label: "최종 수정일", value: picked.item.updated_at?.slice(0, 10) || "—" },
   ]
   return (
     <div className="flex flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border">

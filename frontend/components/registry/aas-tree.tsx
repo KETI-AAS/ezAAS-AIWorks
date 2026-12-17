@@ -7,8 +7,11 @@ export function AasTree({
   root,
   selectedId,
   onSelect,
+  openAt,
 }: {
   root: TreeNode
+  /** 처음 열림을 정함(뿌리는 늘 열림). 없으면 위 두 층. */
+  openAt?: (node: TreeNode, depth: number) => boolean
   /** When provided, rows become selectable and the matching id is highlighted. */
   selectedId?: string
   onSelect?: (node: TreeNode) => void
@@ -21,6 +24,7 @@ export function AasTree({
         defaultOpen
         selectedId={selectedId}
         onSelect={onSelect}
+        openAt={openAt}
       />
     </div>
   )

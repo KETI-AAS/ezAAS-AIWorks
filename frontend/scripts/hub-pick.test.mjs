@@ -205,3 +205,46 @@ test("목록 넷 · 트리 넷 상태가 저마다의 글과 단추로 그려진
     assert.equal(continueOff(got.html), true, q)
   }
 })
+
+// 등록 화면 AAS 트리: 처음엔 서브모델 이름까지만 열고, 찾기는 맞은 줄과 그 위 줄만 남긴다.
+const leaf = (id, type, label, value) => ({ id, type, label, value })
+const tree = () => ({
+  id: "env", type: "Environment", label: "AAS Environment",
+  children: [
+    { id: "aas", type: "AssetAdministrationShell", label: "Shell", children: [
+      { id: "sm1", type: "Submodel", label: "AIModelNameplate", children: [leaf("p1", "Property", "ModelName", "car-detector"), leaf("p2", "Property", "Version", "1.0")] },
+      { id: "sm2", type: "Submodel", label: "AIDataset", children: [leaf("p3", "Property", "RowCount", "120")] },
+    ] },
+    { id: "cds", type: "Group", label: "ConceptDescriptions", children: [{ id: "cd1", type: "ConceptDescription", label: "ModelNameCD" }] },
+  ],
+})
+
+test("등록 트리 처음 열림 — 뿌리와 AAS 만 열려 서브모델 이름까지 보이고 ConceptDescriptions 묶음은 닫힌다", async () => {
+  const { openToSubmodels } = await load("lib/aas/filter-tree.ts")
+  const t = tree()
+  assert.deepEqual([t, t.children[0], t.children[0].children[0], t.children[1]].map(openToSubmodels), [true, true, false, false])
+})
+
+test("트리 찾기 — 맞은 줄과 그 위 줄만 남고 가는 길만 열린다 · 대소문자 무시 · 값으로도 찾는다", async () => {
+  const { filterTree } = await load("lib/aas/filter-tree.ts")
+  const byValue = filterTree(tree(), "CAR-DET")
+  assert.equal(byValue.hits, 1)
+  assert.deepEqual(byValue.root.children.map((n) => n.id), ["aas"])
+  assert.deepEqual(byValue.root.children[0].children.map((n) => n.id), ["sm1"])
+  assert.deepEqual(byValue.root.children[0].children[0].children.map((n) => n.id), ["p1"])
+  assert.deepEqual([...byValue.open].sort(), ["aas", "env", "sm1"])
+
+  const byName = filterTree(tree(), "modelname")
+  assert.equal(byName.hits, 3) // AIModelNameplate · ModelName · ModelNameCD
+  assert.deepEqual(byName.root.children[0].children[0].children.map((n) => n.id), ["p1"], "아래에도 맞은 줄이 있으면 맞은 가지만")
+  assert.equal(byName.open.has("sm1"), true)
+  const leafOnly = filterTree(tree(), "aidataset")
+  assert.deepEqual(leafOnly.root.children[0].children[0].children.map((n) => n.id), ["p3"], "아래에 맞은 줄이 없으면 아래를 다 둔다")
+  assert.equal(leafOnly.open.has("sm2"), false, "그 줄은 닫힌 채")
+
+  const none = filterTree(tree(), "없는말")
+  assert.deepEqual([none.root, none.hits], [null, 0])
+  const blank = filterTree(tree(), "  ")
+  assert.equal(blank.root.children.length, 2)
+  assert.equal(blank.open.size, 0)
+})
