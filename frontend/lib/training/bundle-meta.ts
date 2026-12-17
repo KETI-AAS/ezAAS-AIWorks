@@ -36,7 +36,7 @@ export async function rowCountsFromBundle(bytes: Uint8Array): Promise<RowCounts 
 }
 
 /** 응답 몸통을 상한까지만 모은다. 넘으면 null(받기를 멈춘다). */
-async function collect(res: Response, max: number): Promise<Uint8Array | null> {
+export async function collect(res: Response, max: number): Promise<Uint8Array | null> {
   const length = Number(res.headers.get("content-length"))
   if (Number.isFinite(length) && length > max) {
     await res.body?.cancel()

@@ -38,28 +38,41 @@ export function tickText(v: number): string {
 export type Chart = {
   path: string
   dots: { x: number; y: number; iteration: number; value: number }[]
+  /** 검증 곡선. 없으면 null(그림에 선이 하나뿐). */
+  validPath: string | null
+  validDots: { x: number; y: number; iteration: number; value: number }[]
   xTicks: { x: number; label: string }[]
   yTicks: { y: number; label: string }[]
 }
 
-/** 점 → 그림 좌표 · 눈금. 세로축은 0(또는 가장 작은 값)부터 가장 큰 값까지. 점이 둘보다 적으면 null. */
-export function chartOf(points: CurvePoint[] | null): Chart | null {
+/**
+ * 점 → 그림 좌표 · 눈금. 세로축은 0(또는 가장 작은 값)부터 가장 큰 값까지. 학습 점이 둘보다 적으면 null.
+ * 검증 곡선(valid)이 그릴 만하면 같은 눈금 위에 두 번째 선으로 얹는다 — 두 선의 범위를 함께 덮는다.
+ */
+export function chartOf(points: CurvePoint[] | null, valid: CurvePoint[] | null = null): Chart | null {
   if (!drawable(points)) return null
+  const second = drawable(valid) ? valid : null
   const { width, height, left, right, top, bottom } = CHART
-  const x0 = points[0].iteration
-  const x1 = points[points.length - 1].iteration
-  const values = points.map((p) => p.value)
+  const all = second ? [...points, ...second] : points
+  const x0 = Math.min(...all.map((p) => p.iteration))
+  const x1 = Math.max(...all.map((p) => p.iteration))
+  const values = all.map((p) => p.value)
   const lo = Math.min(0, ...values)
   const hi = Math.max(...values)
   const spanX = x1 - x0 || 1
   const spanY = hi - lo || 1
   const px = (i: number) => left + ((i - x0) / spanX) * (width - left - right)
   const py = (v: number) => top + (1 - (v - lo) / spanY) * (height - top - bottom)
-  const dots = points.map((p) => ({ x: px(p.iteration), y: py(p.value), iteration: p.iteration, value: p.value }))
+  const place = (list: CurvePoint[]) => list.map((p) => ({ x: px(p.iteration), y: py(p.value), iteration: p.iteration, value: p.value }))
   const round = (n: number) => Math.round(n * 10) / 10
+  const draw = (list: { x: number; y: number }[]) => list.map((d, i) => `${i === 0 ? "M" : "L"}${round(d.x)} ${round(d.y)}`).join(" ")
+  const dots = place(points)
+  const validDots = second ? place(second) : []
   return {
-    path: dots.map((d, i) => `${i === 0 ? "M" : "L"}${round(d.x)} ${round(d.y)}`).join(" "),
+    path: draw(dots),
     dots,
+    validPath: second ? draw(validDots) : null,
+    validDots,
     xTicks: [0, 1, 2, 3, 4].map((k) => {
       const i = Math.round(x0 + (spanX * k) / 4)
       return { x: px(i), label: String(i) }

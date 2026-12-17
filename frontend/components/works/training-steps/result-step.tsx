@@ -5,9 +5,11 @@ import Link from "next/link"
 
 import { EngineLogFold } from "@/components/works/engine-log"
 import { DownloadPanel } from "@/components/works/training-steps/download-panel"
-import { curveOfRun, RunDetails } from "@/components/works/training-steps/run-detail"
+import { AnalysisBlock } from "@/components/works/training-steps/analysis-block"
+import { curvesOfRun, RunDetails, useAnalysis } from "@/components/works/training-steps/run-detail"
 import { DemoNote, KeyValues, NextAction, StatusTag, TechDetails } from "@/components/works/primitives"
 import type { Model, TrainMetric } from "@/lib/data-source/contract"
+import { mapeRow, mapeSkippedNote } from "@/lib/training/analysis"
 import { metricNotes, NEGATIVE_R2_NOTE } from "@/lib/training/run-detail"
 import type { TrainRunView } from "@/lib/training/run-snapshot"
 import { compareRows, metricRows, NOT_YET, reportScore, recordRows, statusText, verdictText, type CompareBase, type CompareRow } from "@/lib/works/train/run-view"
@@ -28,7 +30,7 @@ export function MetricNotes({ notes }: { notes: string[] }) {
 }
 
 /** 엔진이 돌려준 모든 지표의 표. 기존 모델 점수가 없는 줄은 「—」. 줄이 없으면 아무것도 그리지 않는다. */
-export function CompareTable({ rows }: { rows: CompareRow[] }) {
+export function CompareTable({ rows, footnote = null }: { rows: CompareRow[]; footnote?: string | null }) {
   if (rows.length === 0) return null
   return (
     <div className="flex flex-col gap-2">
@@ -52,11 +54,12 @@ export function CompareTable({ rows }: { rows: CompareRow[] }) {
           ))}
         </tbody>
       </table>
+      {footnote ? <p className="text-sm text-muted-foreground">{footnote}</p> : null}
     </div>
   )
 }
 
-export function ResultStep({ run, base, compare = null, directions = [], split, exampleHref, onRestart, modelHref, headingRef }: {
+export function ResultStep({ run, base, compare = null, directions = [], split, exampleHref, onRestart, modelHref, headingRef, ask }: {
   run: TrainRunView | null
   /** 바탕 AI. 다시 보기 쪽에서는 모른다. */
   base: Pick<Model, "name" | "version"> | null
@@ -69,7 +72,10 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
   onRestart: (() => void) | null
   modelHref: string | null
   headingRef?: React.Ref<HTMLHeadingElement>
+  /** 분석 읽기에 쓰는 fetch. 시험이 바꿔 끼우는 자리. */
+  ask?: typeof fetch
 }) {
+  const analysis = useAnalysis(run, ask)
   if (!run) {
     return (
       <section aria-labelledby="t-result" className="flex flex-col items-start gap-5 rounded-2xl bg-card p-6 ring-1 ring-border md:p-8">
@@ -87,6 +93,8 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
   const verdict = verdictText(run.report)
   const metrics = metricRows(run.report)
   const compared = compareRows(compare, run.report, directions)
+  const mape = mapeRow(analysis, metrics.some((m) => m.name.toLowerCase() === "mape"))
+  const { train: trainCurve } = curvesOfRun(run, analysis)
   const headline = score ? compared.find((r) => r.name === score.name && r.hasBase) ?? null : null
   return (
     <section aria-labelledby="t-result" className="flex flex-col gap-6">
@@ -122,8 +130,8 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
               <span className="text-3xl font-bold tabular-nums" title={score?.full}>{score ? score.value : NOT_YET}</span>
             </div>
           </div>
-          <CompareTable rows={compared} />
-          <MetricNotes notes={metricNotes({ report: run.report, curve: curveOfRun(run), hasBase: compared.some((r) => r.hasBase) })} />
+          <CompareTable rows={mape ? [...compared, mape] : compared} footnote={mape && analysis && analysis.mapeSkippedZeroRows > 0 ? mapeSkippedNote(analysis.mapeSkippedZeroRows) : null} />
+          <MetricNotes notes={metricNotes({ report: run.report, curve: trainCurve, hasBase: compared.some((r) => r.hasBase) })} />
           <KeyValues items={recordRows(run)} />
           {run.note ? <DemoNote>{run.note}</DemoNote> : null}
         </div>
@@ -144,7 +152,8 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
           ) : null}
         </div>
       </div>
-      <RunDetails key={run.jobId} run={run} />
+      <RunDetails key={run.jobId} run={run} ask={ask} analysis={analysis} />
+      <AnalysisBlock analysis={analysis} />
       <EngineLogFold logs={run.logLines} kind="train" />
       <NextAction
         title="내 학습 기록을 확인해 보세요"
