@@ -291,7 +291,8 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
                aas_identifier: str, aas_version_label: str, aas_json: dict,
                dataset: DatasetRows | None = None, audit_action: str = "model.register",
                audit_extra: dict | None = None, description: str | None = None,
-               tags: list[str] | None = None, dataset_file: DatasetFileRef | None = None,
+               tags: list[str] | None = None, license: str | None = None,
+               dataset_file: DatasetFileRef | None = None,
                supersede_failed: bool = False) -> RegisteredIds:
     if not conn.execute("SELECT 1 FROM app_user WHERE app_user_id=%s", (actor_id,)).fetchone():
         raise RegistrationError(403, "registration.unknown_actor", "등록할 수 없는 사용자다")
