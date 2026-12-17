@@ -134,11 +134,11 @@ export function remainingRows(status: Status): RemainingRow[] {
     .sort((a, b) => order.get(a.section)! - order.get(b.section)!)
 }
 
-/** 필수는 아니지만 알려 줄 어긋남을 「남은 입력 항목」 에 한 줄씩 얹는다: 정답 열이 입력에 섞인 것(학습 데이터 생성이 실패한다)만. 필수 완료 수 · 「다음」 판정에는 들어가지 않는다. */
+/** 필수는 아니지만 알려 줄 어긋남을 「남은 입력 항목」 에 한 줄씩 얹는다: AAS 의 출력이 입력에 섞인 것(학습 데이터 생성이 실패한다)만. 필수 완료 수 · 「다음」 판정에는 들어가지 않는다. */
 export function warningRows(truth: InputTruth | null): RemainingRow[] {
   const issue = truth?.issues.find((i) => i.kind === "target-in-inputs")
   if (!issue) return []
-  return [{ id: "inference:target-in-inputs", section: "inference", label: "정답 열이 입력에 섞임", help: "", message: issue.text, jump: ["model.inference"] }]
+  return [{ id: "inference:target-in-inputs", section: "inference", label: "출력이 입력에 섞임", help: "", message: issue.text, jump: ["model.inference"] }]
 }
 
 /** 줄이 속한 단계의 이름(번호 붙은 짧은 말). */

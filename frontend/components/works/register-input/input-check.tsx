@@ -4,18 +4,21 @@ import { AlertTriangle, CheckCircle2, Info } from "lucide-react"
 
 import { TermBubble } from "@/components/ui/term-tip"
 import { cn } from "@/lib/utils"
-import { LEVEL_TIP, type InputTruth, type Level, type TruthRow } from "@/lib/register/input-truth"
+import { CLOSING_LINE, LEVEL_TIP, type InputTruth, type Level, type TruthRow } from "@/lib/register/input-truth"
 
 const BADGE: Record<Level, string> = {
-  사실: "bg-success/10 text-success",
-  선언: "bg-primary/10 text-primary",
-  관측: "bg-muted text-muted-foreground",
+  기준: "bg-primary/10 text-primary",
+  모델: "bg-muted text-muted-foreground",
+  데이터: "bg-muted text-muted-foreground",
 }
 
-function LevelBadge({ level }: { level: Level }) {
+/** 머리글 · 줄 배지에 보이는 글. 기준 말고는 AAS 에 맞대 보는 쪽이라 「비교」 로 쓴다(줄 배지의 「모델」 은 모델 파일에만 있는 입력). */
+const HEAD_BADGE: Record<Level, string> = { 기준: "기준", 모델: "비교", 데이터: "비교" }
+
+function LevelBadge({ level, text }: { level: Level; text?: string }) {
   return (
     <span data-level={level} className={cn("rounded px-1.5 py-0.5 text-xs font-semibold", BADGE[level])}>
-      {level}
+      {text ?? level}
     </span>
   )
 }
@@ -40,7 +43,7 @@ function Mark({ has, children }: { has: boolean | null; children?: React.ReactNo
 
 function Detail({ row }: { row: TruthRow }) {
   const bits = [row.meaning, row.unit && `단위 ${row.unit}`, row.range && `범위 ${row.range}`].filter(Boolean)
-  if (row.role === "target") return <span className="text-[13px] text-muted-foreground">맞히는 열 — 입력이 아니에요</span>
+  if (row.role === "target") return <span className="text-[13px] text-muted-foreground">모델이 내는 값 — 입력이 아니에요</span>
   if (bits.length === 0) return row.aas ? null : <span className="text-[13px] text-muted-foreground">의미 · 단위 모름</span>
   return <span className="text-[13px] text-muted-foreground">{bits.join(" · ")}</span>
 }
@@ -54,17 +57,17 @@ function Head({ label, level, tip }: { label: string; level: Level; tip: { term:
     <th scope="col" className="px-3 py-2 text-center text-sm font-semibold">
       <span className="inline-flex items-center gap-1">
         {label}
-        <LevelBadge level={level} />
+        <LevelBadge level={level} text={HEAD_BADGE[level]} />
         <TermBubble {...tip} />
       </span>
     </th>
   )
 }
 
-/** 입력 맞대기: 어긋남 줄(경고는 노랑) 위에, 이름 · 모델 파일(사실) · AAS(선언) · 데이터셋(관측)을 한 표로. */
+/** 입력 맞대기: 어긋남 줄(경고는 노랑) 아래에 맺음 말 한 줄, 그 아래 이름 · AAS(기준) · 모델 파일 · 데이터셋을 한 표로. */
 export function InputCheck({ truth }: { truth: InputTruth }) {
   const { rows, issues, notes, compared, basis } = truth
-  const where = [compared.model && "모델 파일", compared.aas && "AAS", compared.dataset && "데이터셋 파일"].filter(Boolean).join(" · ")
+  const where = [compared.model && "모델 파일", compared.dataset && "데이터셋 파일"].filter(Boolean).join(" · ")
   return (
     <section aria-label="입력 맞대기" data-input-check={issues.length ? "issues" : "clean"} data-input-basis={basis} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 md:p-5">
       <h4 className="text-base font-semibold">입력 맞대기 (Input check)</h4>
@@ -86,16 +89,21 @@ export function InputCheck({ truth }: { truth: InputTruth }) {
             </li>
           ))}
         </ul>
-      ) : where && truth.items.length > 0 ? (
+      ) : basis === "aas" && where ? (
         <p data-input-clean className="flex items-center gap-2 text-sm font-medium text-success">
           <CheckCircle2 aria-hidden className="size-4 shrink-0" />
-          맞대 본 곳({where})에서 어긋난 것이 없어요
+          AAS 기준으로 맞대 본 곳({where})에서 어긋난 것이 없어요
         </p>
       ) : (
         <p data-input-empty className="text-sm text-muted-foreground">
-          맞대 볼 입력이 아직 없어요
+          {basis === "aas" ? "AAS 에 맞대 볼 모델 파일 · 데이터셋 파일을 아직 읽지 못했어요" : "맞대 볼 입력이 아직 없어요"}
         </p>
       )}
+      {issues.length ? (
+        <p data-input-closing className="text-sm leading-relaxed text-muted-foreground">
+          {CLOSING_LINE}
+        </p>
+      ) : null}
       {notes.map((note) => (
         <p key={note} data-input-note className="text-sm leading-relaxed text-muted-foreground">
           {note}
@@ -110,9 +118,9 @@ export function InputCheck({ truth }: { truth: InputTruth }) {
                 <th scope="col" className="px-3 py-2 text-left text-sm font-semibold">
                   이름
                 </th>
-                <Head label="모델 파일" level="사실" tip={LEVEL_TIP.사실} />
-                <Head label="AAS" level="선언" tip={LEVEL_TIP.선언} />
-                <Head label="데이터셋" level="관측" tip={LEVEL_TIP.관측} />
+                <Head label="AAS" level="기준" tip={LEVEL_TIP.기준} />
+                <Head label="모델 파일" level="모델" tip={LEVEL_TIP.모델} />
+                <Head label="데이터셋" level="데이터" tip={LEVEL_TIP.데이터} />
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -121,16 +129,16 @@ export function InputCheck({ truth }: { truth: InputTruth }) {
                   <td className="px-3 py-2 align-top">
                     <span className="flex flex-wrap items-center gap-1.5">
                       <span className="font-medium">{row.name}</span>
-                      {row.role === "target" ? <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">정답 열</span> : <LevelBadge level={row.level} />}
+                      {row.role === "target" ? <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">출력</span> : <LevelBadge level={row.level} />}
                     </span>
                     <Detail row={row} />
                   </td>
                   <Cell>
-                    <Mark has={row.model} />
+                    <Mark has={row.aas} />
+                    {row.flag === "target-in-inputs" ? <span className="block text-xs font-semibold text-warning-foreground">입력에도 적힘</span> : null}
                   </Cell>
                   <Cell>
-                    <Mark has={row.aas}>{row.aasName ? <span className="block text-xs font-normal text-muted-foreground">≈ {row.aasName}</span> : null}</Mark>
-                    {row.flag === "target-in-inputs" ? <span className="block text-xs font-semibold text-warning-foreground">입력에도 적힘</span> : null}
+                    <Mark has={row.model}>{row.modelName ? <span className="block text-xs font-normal text-muted-foreground">≈ {row.modelName}</span> : null}</Mark>
                   </Cell>
                   <Cell>
                     <Mark has={row.dataset} />
