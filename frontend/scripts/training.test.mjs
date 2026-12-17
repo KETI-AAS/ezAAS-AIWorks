@@ -218,15 +218,26 @@ test("저장해 둔 기록은 읽을 때 한 칸씩 가고, 멈추면 더 가지
   const { replayPort } = await load("lib/works/train/replay.ts")
   const replay = (await sampleTraining()).replay["table-sample-full"]
   const port = replayPort(replay, "고른 데이터셋")
-  const seen = [port.start(), port.read(), port.read(), port.read(), port.read()].map((s) => `${s.job.status} ${s.job.processed}`)
+  // 모든 부름이 약속이고 엔진 부름과 같은 결과 꼴이다. 견본 포트는 스스로 다시 읽는 간격(pause)을 주지 않는다.
+  const got = async (call) => {
+    const answer = await call
+    assert.equal(answer.kind, "ok")
+    return answer.data
+  }
+  assert.equal(port.pause, undefined)
+  const seen = []
+  for (const call of [port.start, port.read, port.read, port.read, port.read]) {
+    const s = await got(call())
+    seen.push(`${s.job.status} ${s.job.processed}`)
+  }
   assert.deepEqual(seen, ["queued null", "running 120", "running 300", "succeeded 300", "succeeded 300"])
-  assert.equal(port.read().datasetName, "고른 데이터셋")
-  assert.equal(port.cancel().job.status, "succeeded")
-  port.start()
-  port.read()
-  assert.equal(port.cancel().job.status, "canceled")
-  assert.equal(port.read().job.status, "canceled")
-  assert.equal(port.start().job.status, "queued")
+  assert.equal((await got(port.read())).datasetName, "고른 데이터셋")
+  assert.equal((await got(port.cancel())).job.status, "succeeded")
+  await port.start()
+  await port.read()
+  assert.equal((await got(port.cancel())).job.status, "canceled")
+  assert.equal((await got(port.read())).job.status, "canceled")
+  assert.equal((await got(port.start())).job.status, "queued")
 })
 
 test("등록 단추는 묶음 · 판정 · 이름을 다 아는 완료에서만 켜지고, 이름은 「프레임워크 학습 n」", async () => {
@@ -255,7 +266,6 @@ test("등록은 입구 물음 하나로 간다: 견본은 「견본」 이라 �
   assert.equal((await sample.trainRegister(12, draft)).data.result.state, "already")
   assert.equal((await sample.trainRegister(999, draft)).state, "unavailable")
   assert.equal((await real.trainRegister(12, draft)).state, "unavailable")
-  assert.equal((await real.trainRun("12")).state, "unavailable")
   const { RegisterPanel } = await load("components/works/training-steps/result-step.tsx")
   const { registerView } = await load("lib/works/train/register-view.ts")
   const view = registerView(await finishedRun())

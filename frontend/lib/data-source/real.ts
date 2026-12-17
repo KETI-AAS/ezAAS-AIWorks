@@ -10,6 +10,7 @@ import type { DataSource, Loaded } from "./contract"
 import { realCatalog, realModel } from "./real/catalog"
 import { realAasEdit, realDataset, realPair } from "./real/detail"
 import { realInference } from "./real/inference-page"
+import { realTraining, realTrainRun } from "./real/training"
 
 const unavailable = async <T>(): Promise<Loaded<T>> => ({ state: "unavailable" })
 
@@ -36,8 +37,8 @@ export const real: DataSource = {
   hub: async () => (await import("./real-hub")).hub(),
   hubItems: async (query) => (await import("./real-hub")).hubItems(query),
   hubEnvironment: async (key) => (await import("./real-hub")).hubEnvironment(key),
-  training: unavailable,
-  trainRun: unavailable,
+  training: reading(realTraining),
+  trainRun: reading(realTrainRun),
   trainRegister: unavailable,
   concepts: unavailable,
 }

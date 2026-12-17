@@ -9,19 +9,23 @@ import { PrepOverview, PrepReview } from "@/components/works/training-steps/prep
 import { ResultStep, type RegisterAction } from "@/components/works/training-steps/result-step"
 import { TrainStep } from "@/components/works/training-steps/train-step"
 import type { TrainingData, TrainRunSnapshot } from "@/lib/data-source/contract"
+import type { SourceKind } from "@/lib/data-source/fields"
 import { cn } from "@/lib/utils"
 import { laneOf } from "@/lib/works/inference-lane"
 import { blockedReason } from "@/lib/works/train/blocked"
 import { readFile, type FileRead } from "@/lib/works/train/file-read"
 import { historyEntry, initialMapping, mappingRows, reachable, STEPS, type Mapping, type Step } from "@/lib/works/train/flow"
-import { replayPort, type TrainPort } from "@/lib/works/train/replay"
+import { trainPort } from "@/lib/works/train/port"
+import type { TrainPort, TrainResult } from "@/lib/works/train/replay"
 import { isTerminal } from "@/lib/works/train/run-view"
 import { buildBody, initialForm, type TrainForm } from "@/lib/works/train/settings"
 import { saveTrainingHistory } from "@/lib/works/training-history"
 import { recordTrainingCompletion } from "@/lib/works/training-usage"
 import { setCurrentModel, useCurrentModelId } from "@/lib/works/work-context"
 
-export function Training({ data, register }: { data: TrainingData; register: RegisterAction }) {
+type Problem = { code: string; message: string }
+
+export function Training({ data, register, mode = "sample" }: { data: TrainingData; register: RegisterAction; mode?: SourceKind }) {
   const { models, datasets, defaultModelId } = data
   const getModel = (id: string) => models.find((m) => m.id === id)
   const params = useSearchParams()
@@ -39,7 +43,15 @@ export function Training({ data, register }: { data: TrainingData; register: Reg
   const [showPrepReview, setShowPrepReview] = useState(false)
   const [form, setForm] = useState<TrainForm>(() => initialForm(info))
   const [run, setRun] = useState<TrainRunSnapshot | null>(null)
+  const [problem, setProblem] = useState<Problem | null>(null)
+  const [stalled, setStalled] = useState(false)
+  const [tick, setTick] = useState(0)
+  const [cancelAsked, setCancelAsked] = useState(false)
   const port = useRef<TrainPort | null>(null)
+  // 한 번 누르면 한 번만 보낸다 · 읽기가 겹치지 않는다 · 멈추기는 한 번만
+  const starting = useRef(false)
+  const reading = useRef(false)
+  const canceling = useRef(false)
   const picked = useRef<File | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
@@ -49,6 +61,12 @@ export function Training({ data, register }: { data: TrainingData; register: Reg
 
   const clearRun = () => {
     port.current = null
+    starting.current = false
+    reading.current = false
+    canceling.current = false
+    setCancelAsked(false)
+    setProblem(null)
+    setStalled(false)
     setRun(null)
   }
 
@@ -82,29 +100,85 @@ export function Training({ data, register }: { data: TrainingData; register: Reg
 
   const unmapped = mappingRows(info, mapping).filter((r) => r.role === "input" && !r.column).length
   const replay = data.replay[model.id] ?? null
-  const blocked = blockedReason({ info, form, unmapped, canRun: replay !== null })
+  // 견본은 저장해 둔 기록이 있어야 하고, 실제는 엔진이 받는다.
+  const blocked = blockedReason({ info, form, unmapped, canRun: mode === "real" || replay !== null })
   const running = run !== null && !isTerminal(run.job.status)
 
-  const start = () => {
-    if (blocked || !info || !replay || run || !buildBody(info, form)) return
-    port.current = replayPort(replay, info.datasets.find((d) => d.ai_ready_dataset_id === form.datasetId)?.name ?? null)
-    setRun(port.current.start())
+  // 이 포트가 아직 지금 포트일 때만 받아 쓴다(설정을 바꾸거나 모델을 바꾸면 늦게 온 답은 버린다). 못 받으면 까닭을 남긴다.
+  const take = (from: TrainPort, result: TrainResult): TrainRunSnapshot | null => {
+    if (port.current !== from) return null
+    if (result.kind === "ok") {
+      setProblem(null)
+      return result.data
+    }
+    setProblem({ code: result.code, message: result.message })
+    return null
   }
 
-  const readStatus = () => {
-    if (!port.current || !running) return
-    const next = port.current.read()
+  const start = async () => {
+    const body = info ? buildBody(info, form) : null
+    const datasetName = info?.datasets.find((d) => d.ai_ready_dataset_id === form.datasetId)?.name ?? null
+    const next = body ? trainPort(mode, { replay, body, datasetName }) : null
+    if (blocked || !next || run || starting.current) return
+    starting.current = true
+    port.current = next
+    const result = await next.start()
+    starting.current = false
+    const first = take(next, result)
+    if (first) setRun(first)
+    else if (port.current === next) port.current = null
+  }
+
+  const readStatus = async () => {
+    const from = port.current
+    if (!from || !running || reading.current) return
+    reading.current = true
+    const result = await from.read()
+    reading.current = false
+    const next = take(from, result)
+    // 엔진이 거절한 오류는 알아서 다시 읽지 않는다(단추로는 읽을 수 있다). 기다리라는 답 · 연결 끊김은 계속 읽는다.
+    setStalled(result.kind === "error")
+    setTick((n) => n + 1)
+    if (!next) return
     setRun(next)
     if (next.job.status !== "succeeded") return
-    // 완료로 읽힌 순간 한 번 — 이 뒤로는 running 이 아니라 다시 오지 않는다
-    recordTrainingCompletion(model.id)
-    const entry = historyEntry({ model, version: data.nextVersions[model.id], fileName: file?.name ?? "예시 데이터", form, algorithm: info?.contract.algorithm ?? null })
-    if (entry) saveTrainingHistory(entry)
+    // 완료로 읽힌 순간 한 번 — 읽기가 겹치지 않고, 이 뒤로는 running 이 아니라 다시 오지 않는다.
+    // 마이페이지 기록과 사용 횟수는 이 브라우저에 쌓는 견본 쪽 기록이다.
+    if (mode === "sample") {
+      recordTrainingCompletion(model.id)
+      const entry = historyEntry({ model, version: data.nextVersions[model.id], fileName: file?.name ?? "예시 데이터", form, algorithm: info?.contract.algorithm ?? null })
+      if (entry) saveTrainingHistory(entry)
+    }
     setStep("result")
   }
 
-  const cancel = () => {
-    if (port.current && running) setRun(port.current.cancel())
+  // 포트가 쉬는 법을 주면(실제) 끝날 때까지 그 간격으로 스스로 다시 읽는다. 타이머는 포트 쪽에 있다.
+  const again = useRef(readStatus)
+  again.current = readStatus
+  useEffect(() => {
+    const from = port.current
+    if (!running || stalled || !from?.pause) return
+    let live = true
+    from.pause().then(() => {
+      if (live && port.current === from) void again.current()
+    })
+    return () => {
+      live = false
+    }
+  }, [running, stalled, tick])
+
+  const cancel = async () => {
+    const from = port.current
+    if (!from || !running || canceling.current) return
+    canceling.current = true
+    setCancelAsked(true)
+    const next = take(from, await from.cancel())
+    if (next) setRun(next)
+    else if (port.current === from) {
+      // 멈추기를 보내지 못했으면 다시 누를 수 있게 둔다.
+      canceling.current = false
+      setCancelAsked(false)
+    }
   }
 
   const restart = () => {
@@ -191,6 +265,8 @@ export function Training({ data, register }: { data: TrainingData; register: Reg
           onRead={readStatus}
           onCancel={cancel}
           onSettings={clearRun}
+          problem={problem}
+          canceling={cancelAsked}
           onResult={() => setStep("result")}
           onGo={(to) => setStep(to)}
           headingRef={headingRef}

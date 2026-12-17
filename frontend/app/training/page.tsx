@@ -5,6 +5,7 @@ import { NotYet } from "@/components/works/not-yet"
 import { Training } from "@/components/works/training"
 import { dataSource } from "@/lib/data-source"
 import type { TrainRegisterDraft } from "@/lib/data-source/contract"
+import { sourceKind } from "@/lib/data-source/fields"
 
 export const metadata: Metadata = {
   title: "내 데이터로 학습 · AI Works",
@@ -21,7 +22,7 @@ export default async function TrainingPage() {
   if (training.state !== "ok") return <NotYet />
   return (
     <Suspense>
-      <Training data={training.data} register={register} />
+      <Training data={training.data} register={register} mode={sourceKind()} />
     </Suspense>
   )
 }

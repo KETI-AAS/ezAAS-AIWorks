@@ -3,6 +3,7 @@ import Link from "next/link"
 
 import { DemoNote, KeyValues, TechDetails } from "@/components/works/primitives"
 import type { Dataset, Model, TrainModelInfo, TrainParam, TrainRunSnapshot } from "@/lib/data-source/contract"
+import { jobFailureMessage } from "@/lib/deploy-engine/messages"
 import { cn } from "@/lib/utils"
 import type { Blocked } from "@/lib/works/train/blocked"
 import { isTerminal, progressOf, statusText } from "@/lib/works/train/run-view"
@@ -21,6 +22,10 @@ type Props = {
   onRead: () => void
   onCancel: () => void
   onSettings: () => void
+  /** 엔진이 돌려준 오류(코드 그대로 + 코드에 맞는 글). 없으면 null. */
+  problem?: { code: string; message: string } | null
+  /** 멈추기를 이미 보냈다. */
+  canceling?: boolean
   onResult: () => void
   onGo: (to: "model" | "prep") => void
   headingRef?: React.Ref<HTMLHeadingElement>
@@ -157,6 +162,7 @@ function Settings({ info, form, onForm }: Pick<Props, "info" | "form" | "onForm"
 
 function Running({ run, split }: { run: TrainRunSnapshot; split: Split }) {
   const progress = progressOf(run.job)
+  const failed = run.job.status === "failed" ? run.job.error : null
   return (
     <div className="flex flex-col gap-4" aria-live="polite">
       <div className="flex items-baseline justify-between gap-3">
@@ -172,6 +178,11 @@ function Running({ run, split }: { run: TrainRunSnapshot; split: Split }) {
       ) : (
         <p className="text-[15px] text-muted-foreground">학습 로그 아직 없음</p>
       )}
+      {failed ? (
+        <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-[15px] text-destructive">
+          {jobFailureMessage(failed.code)}{failed.code ? ` (${failed.code})` : ""}
+        </p>
+      ) : null}
       <p className="text-[15px] text-muted-foreground">학습 {split[0]}% · 검증 {split[1]}% · 평가 {split[2]}%로 데이터를 나눠 사용해요.</p>
     </div>
   )
@@ -191,6 +202,11 @@ export function TrainStep(p: Props) {
           {status === undefined ? "어떻게 학습할까요?" : (HEADINGS[status] ?? "AI가 내 데이터를 배우고 있어요")}
         </h2>
         {run ? <Running run={run} split={p.form.split} /> : <Settings info={p.info} form={p.form} onForm={p.onForm} />}
+        {p.problem ? (
+          <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-[15px] text-destructive">
+            {p.problem.message} ({p.problem.code})
+          </p>
+        ) : null}
         {!run && blocked ? (
           <div role="status" className="flex flex-col items-start gap-1.5 rounded-xl bg-warning/12 p-4 ring-1 ring-warning/50">
             <p className="font-semibold">{blocked.text}</p>
@@ -214,7 +230,7 @@ export function TrainStep(p: Props) {
           ) : (
             <>
               <button type="button" onClick={p.onRead} className={PRIMARY}>상태 새로 읽기</button>
-              <button type="button" onClick={p.onCancel} className={SECONDARY}>학습 멈추기</button>
+              <button type="button" onClick={p.onCancel} disabled={p.canceling} className={cn(SECONDARY, "disabled:cursor-not-allowed disabled:text-muted-foreground")}>{p.canceling ? "멈추는 중…" : "학습 멈추기"}</button>
             </>
           )}
         </div>
