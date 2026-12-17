@@ -103,14 +103,14 @@ export function InferenceWorkbench({
   const sourceText = contractSourceLine(result)
 
   const header = (
-    <Card className="rounded-2xl">
-      <CardContent className="flex flex-col gap-5 px-6 py-3 md:flex-row md:items-end md:justify-between md:px-8">
+    <Card size="sm">
+      <CardContent className="flex flex-col gap-4 py-1 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="text-[15px] font-medium text-primary">AI 추론 체험하기</span>
+            <Badge variant="outline">추론</Badge>
             {binding ? <Badge variant="secondary" className="font-mono">버전 번호 {binding.versionId}</Badge> : null}
           </div>
-          <h1 className="text-balance text-3xl font-bold tracking-tight md:text-4xl">{model.name}</h1>
+          <h1 className="text-balance text-2xl font-semibold tracking-tight">{model.name}</h1>
           {laterLine ? (
             <p className="mt-1 text-sm text-muted-foreground" data-testid="later-version-line">
               {laterLine}
@@ -158,7 +158,7 @@ export function InferenceWorkbench({
 
   const root = (children: React.ReactNode) => (
     <div
-      className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 py-10 md:px-8"
+      className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 md:px-8"
       data-testid="inference-workbench"
       data-version-id={binding?.versionId ?? ""}
     >

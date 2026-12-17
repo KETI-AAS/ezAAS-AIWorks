@@ -2,70 +2,76 @@ import { ArrowRight, ChevronDown, Code2, Cpu, Database, Gauge, ScanSearch, Targe
 import Image from "next/image"
 import Link from "next/link"
 
+import { SetCurrentModel } from "@/components/works/set-current-model"
 import { MetricHelp } from "@/components/works/metric-help"
-import { KeyValues, PrimaryLink, TechDetails } from "@/components/works/ver2-primitives"
-import type { CatalogModelPage } from "@/lib/api/registry-engine-catalog"
-import { inferenceReason } from "@/lib/inference/readiness-reason"
-import { USE_CASES } from "@/lib/works/plain"
+import { TrainingUsageCount } from "@/components/works/training-usage-count"
+import { KeyValues, NextAction, PrimaryLink, TechDetails } from "@/components/works/ver2-primitives"
+import { getAssetPair, getDataset, getPairPerformanceMetrics, getRelatedModels, type Model } from "@/lib/works/ver2-registry-data"
+import { useCaseOf } from "@/lib/works/plain"
 
-export function ModelDetailView({ data, technicalDetails }: { data: CatalogModelPage; technicalDetails: React.ReactNode }) {
-  const { model, dataset } = data
-  const uc = USE_CASES.find(({ task }) => task === model.task)
-  const taskLabel = uc?.problem ?? model.task
-  const canInfer = data.inference.state === "ready"
-  const summary = data.generatedSummary && data.generatedSummary !== "-" ? data.generatedSummary : model.description
+export function ModelDetailView({ model }: { model: Model }) {
+  const dataset = getDataset(model.datasetId)
+  const uc = useCaseOf(model.task)
+  const related = getRelatedModels(model).slice(0, 3)
   const classes = dataset?.distribution.filter((c) => c.value > 0) ?? []
-  const performanceMetrics = model.metrics.map((metric) => ({ label: metric.name, value: String(metric.value) }))
+  const pair = getAssetPair(`${model.id}--${model.datasetId}`)
+  const performanceMetrics = pair ? getPairPerformanceMetrics(pair) : model.metrics.map((metric) => ({ label: metric.name, value: String(metric.value) }))
   const primaryMetric = performanceMetrics[0]
 
   return (
     <div className="flex flex-col">
+      <SetCurrentModel modelId={model.id} />
 
       <section className="border-b border-border bg-card">
-        <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-9 md:px-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:py-10">
+        <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-9 md:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:py-10">
           <div className="flex flex-col gap-6">
             <nav aria-label="위치" className="text-sm text-muted-foreground">
               <Link href="/models" className="hover:underline">
                 AI 학습 조합
               </Link>
               {" / "}
-              <Link href="/models" className="hover:underline">
-                {taskLabel}
+              <Link href={`/models?task=${encodeURIComponent(model.task)}`} className="hover:underline">
+                {uc.problem}
               </Link>
             </nav>
             <div className="flex flex-col gap-3">
-              <p className="text-[15px] font-medium text-primary">{taskLabel}</p>
+              <p className="text-[15px] font-medium text-primary">{uc.problem}</p>
               <h1 className="text-4xl font-bold tracking-tight text-balance md:text-5xl">{model.name}</h1>
+              <p className="text-xl font-medium leading-relaxed text-pretty">{model.purpose}</p>
             </div>
-            <p className="max-w-2xl text-[17px] leading-relaxed text-muted-foreground text-pretty">{summary || "—"}</p>
+            <p className="max-w-2xl text-[17px] leading-relaxed text-muted-foreground text-pretty">{model.description}</p>
             <div className="flex flex-wrap items-center gap-3">
               <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm font-semibold text-primary">
-                {canInfer ? "추론 가능" : "추론 준비 안 됨"}
+                등록·검증 완료 · 바로 해볼 수 있어요
               </span>
-              <span className="text-sm text-muted-foreground">{model.version}</span>
+              <span className="text-sm text-muted-foreground">{model.industry} 현장용</span>
+              <TrainingUsageCount modelId={model.id} prominent />
             </div>
             <div className="flex flex-wrap gap-3">
-              {canInfer ? (
-                <PrimaryLink href={`/models/${model.id}/deploy`}>추론 해보기 <ArrowRight aria-hidden className="size-4" /></PrimaryLink>
-              ) : (
-                <button type="button" disabled className="rounded-lg bg-muted px-4 py-2.5 font-semibold text-muted-foreground">추론 해보기</button>
-              )}
+              <PrimaryLink href={`/models/${model.id}/deploy`}>
+                내 사진으로 추론 해보기 <ArrowRight aria-hidden className="size-4" />
+              </PrimaryLink>
               <PrimaryLink href={`/training?model=${model.id}`} variant="outline">
                 우리 데이터로 추가 학습
               </PrimaryLink>
             </div>
           </div>
-          {model.resultImage ? (
-            <Image src={model.resultImage} alt={`${model.name} 결과 예시`} width={1200} height={800} className="w-full rounded-2xl object-contain" />
-          ) : (
-            <div className="self-center rounded-2xl border border-border bg-muted/35 p-6">
-              <KeyValues items={[
-                { label: "입력값", value: model.input || uc?.inputKind || "—" },
-                { label: "출력값", value: model.output || uc?.outputKind || "—" },
-              ]} />
-              {!canInfer && <p className="mt-4 text-sm text-muted-foreground">{inferenceReason(data.inference)}</p>}
+          <figure className="flex flex-col gap-3">
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-muted">
+              <Image
+                src={model.resultImage || "/placeholder.svg"}
+                alt={`${model.name}의 결과 예시: ${model.outputDescription}`}
+                width={1200}
+                height={800}
+                priority
+                className="aspect-[16/10] w-full object-cover"
+              />
+              <span className="absolute left-4 top-4 rounded-full bg-card/95 px-3 py-1.5 text-sm font-medium shadow-sm">
+                이런 결과를 받아요 · 예시
+              </span>
             </div>
-          )}
+            <figcaption className="text-[15px] text-muted-foreground">{model.outputDescription}</figcaption>
+          </figure>
         </div>
       </section>
 
@@ -84,7 +90,7 @@ export function ModelDetailView({ data, technicalDetails }: { data: CatalogModel
             ].map(({ label, value, icon: Icon }, index) => (
               <div key={label} className={index === 0 ? "rounded-xl border border-primary/25 bg-primary/[0.08] p-5" : "rounded-xl border border-border bg-muted/35 p-5"}>
                 <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><Icon aria-hidden className="size-4 text-primary" />{label}</dt>
-                <dd className="mt-3 text-lg font-bold leading-snug text-foreground">{value || "—"}</dd>
+                <dd className="mt-3 text-lg font-bold leading-snug text-foreground">{value}</dd>
               </div>
             ))}
           </dl>
@@ -145,7 +151,7 @@ export function ModelDetailView({ data, technicalDetails }: { data: CatalogModel
               </Link>
             </div>
             <Link
-              href={data.pairId ? `/pairs/${data.pairId}` : `/datasets/${dataset.id}`}
+              href={`/pairs/${model.id}--${dataset.id}`}
               className="flex items-center gap-5 rounded-2xl border border-primary/15 bg-card p-5 hover:shadow-md"
             >
               <Image src={dataset.image || "/placeholder.svg"} alt="" width={140} height={105} className="aspect-[4/3] w-32 rounded-lg object-cover" />
@@ -159,7 +165,7 @@ export function ModelDetailView({ data, technicalDetails }: { data: CatalogModel
                     </span>
                   ))}
                 </span>
-                <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">{data.pairId ? "Asset Pair에서 관계 보기" : "학습 데이터 자세히 보기"} <ArrowRight aria-hidden className="size-4" /></span>
+                <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">Asset Pair에서 관계 보기 <ArrowRight aria-hidden className="size-4" /></span>
               </div>
             </Link>
           </section>
@@ -179,7 +185,8 @@ export function ModelDetailView({ data, technicalDetails }: { data: CatalogModel
                 <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">1</span>
                 <span className="text-sm font-semibold text-primary">넣는 것</span>
               </div>
-              <p className="text-xl font-semibold">{model.input || uc?.inputKind || "—"}</p>
+              <p className="text-xl font-semibold">{uc.inputKind}</p>
+              <p className="text-[15px] leading-relaxed text-muted-foreground">{model.input}</p>
               {dataset?.columns.map((c) => (
                 <p key={c.name} className="text-sm text-muted-foreground">
                   {c.label}
@@ -195,8 +202,8 @@ export function ModelDetailView({ data, technicalDetails }: { data: CatalogModel
                 <span className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">2</span>
                 <span className="text-sm font-semibold text-primary">AI가 하는 일</span>
               </div>
-              <p className="text-xl font-semibold">{taskLabel}</p>
-              <p className="text-[15px] leading-relaxed text-muted-foreground">{summary}</p>
+              <p className="text-xl font-semibold">{uc.problem}</p>
+              <p className="text-[15px] leading-relaxed text-muted-foreground">{`"${uc.question}"`}에 답하도록 학습됐어요.</p>
               <span aria-hidden className="absolute -bottom-7 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border border-primary/20 bg-card text-primary md:-right-7 md:top-1/2 md:bottom-auto md:left-auto md:z-10 md:-translate-y-1/2 md:translate-x-0">
                 <ArrowRight className="size-4 rotate-90 md:rotate-0" />
               </span>
@@ -206,7 +213,7 @@ export function ModelDetailView({ data, technicalDetails }: { data: CatalogModel
                 <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">3</span>
                 <span className="text-sm font-semibold text-primary">받는 것</span>
               </div>
-              <p className="text-xl font-semibold">{model.output || uc?.outputKind || "—"}</p>
+              <p className="text-xl font-semibold">{uc.outputKind}</p>
               <ul className="flex flex-wrap gap-2">
                 {model.outputItems.map((o) => (
                   <li key={o} className="rounded-md bg-muted px-2.5 py-1 text-sm font-medium">
@@ -264,13 +271,37 @@ export function ModelDetailView({ data, technicalDetails }: { data: CatalogModel
                 ))}
               </ul>
             </div>
-
+            <Link href={`/models/${model.id}/aas/edit`} className="self-start text-[15px] font-medium text-primary hover:underline">
+              AAS 메타데이터 보기·편집
+            </Link>
           </div>
         </TechDetails>
 
-        <TechDetails title="AAS 구조 및 모델 관리" hint="추론 준비 검사, 등록 정보, 버전 히스토리">
-          {technicalDetails}
-        </TechDetails>
+        {related.length ? (
+          <section className="flex flex-col gap-4">
+            <h2 className="text-xl font-bold">비슷한 문제를 푸는 다른 AI</h2>
+            <ul className="grid gap-4 md:grid-cols-3">
+              {related.map((r) => (
+                <li key={r.id}>
+                  <Link href={`/models/${r.id}`} className="flex items-center gap-4 rounded-xl bg-card p-4 ring-1 ring-border hover:shadow-md">
+                    <Image src={r.image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 rounded-lg object-cover" />
+                    <span className="flex flex-col">
+                      <span className="font-semibold">{r.name}</span>
+                      <span className="text-sm text-muted-foreground">{useCaseOf(r.task).problem}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        <NextAction
+          title="사진 한 장으로 이 AI를 직접 해보세요"
+          description="예시 사진이나 내 사진을 넣으면 AI가 어떤 결과를 주는지 바로 볼 수 있어요."
+          primary={{ href: `/models/${model.id}/deploy`, label: "추론 해보기" }}
+          secondary={{ href: `/training?model=${model.id}`, label: "우리 데이터로 추가 학습" }}
+        />
       </div>
     </div>
   )

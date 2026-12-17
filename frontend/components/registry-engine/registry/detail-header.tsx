@@ -23,7 +23,7 @@ import type { VersionEntry } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 
 type DetailHeaderProps = {
-  layout?: "default" | "pair" | "ver2"
+  layout?: "default" | "pair"
   image: string
   imageAlt: string
   title: string
@@ -83,7 +83,6 @@ export function DetailHeader({
   pairInfo,
 }: DetailHeaderProps) {
   const isPairLayout = layout === "pair"
-  const isVer2 = layout === "ver2"
   const [selectedVersion, setSelectedVersion] = useState(version)
   const PrimaryIcon = primaryAction?.icon
 
@@ -109,7 +108,7 @@ export function DetailHeader({
     )
   }
   return (
-    <div className={cn("flex flex-col gap-5", isVer2 && "rounded-2xl border border-border bg-card p-6 md:p-8")}>
+    <div className="flex flex-col gap-5">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -134,15 +133,14 @@ export function DetailHeader({
 
       <div
         className={cn(
-          isVer2 ? "grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_auto] md:gap-8"
-            : "grid gap-5 rounded-2xl border border-border bg-card p-4 ring-1 ring-foreground/5 md:items-stretch md:p-5",
-          !isVer2 && (isPairLayout
+          "grid gap-5 rounded-2xl border border-border bg-card p-4 ring-1 ring-foreground/5 md:items-stretch md:p-5",
+          isPairLayout
             ? "md:grid-cols-[128px_minmax(0,1fr)_auto]"
-            : "md:grid-cols-[128px_minmax(0,1fr)_390px]"),
+            : "md:grid-cols-[128px_minmax(0,1fr)_390px]",
         )}
       >
         {/* 왼쪽: 썸네일 */}
-        {!isVer2 && <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-muted md:aspect-square md:size-32">
+        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-muted md:aspect-square md:size-32">
           <Image
             src={image || "/placeholder.svg"}
             alt={imageAlt}
@@ -150,7 +148,7 @@ export function DetailHeader({
             className="object-cover"
             sizes="200px"
           />
-        </div>}
+        </div>
 
         {/* 가운데: 배지, 제목, 태그 */}
         <div className="flex min-w-0 flex-col">
@@ -171,9 +169,7 @@ export function DetailHeader({
           </div>
 
           <h1
-            className={cn("min-w-0 tracking-tight", isVer2
-              ? "mt-3 text-balance text-3xl font-bold md:text-4xl"
-              : "mt-5 text-2xl font-semibold md:truncate md:whitespace-nowrap")}
+            className="mt-5 min-w-0 text-2xl font-semibold tracking-tight md:truncate md:whitespace-nowrap md:text-2xl"
             title={title}
           >
             {title}
@@ -207,19 +203,14 @@ export function DetailHeader({
               : "flex-col justify-between",
           )}
         >
-          {isVer2 && image && (
-            <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-muted md:w-52">
-              <Image src={image} alt="" fill sizes="(min-width: 768px) 208px, 100vw" className="object-cover" />
-            </div>
-          )}
           {/* 상단 액션 */}
-          <div className={cn("flex flex-wrap items-center gap-2", isVer2 ? "md:justify-end" : "justify-end")}>
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {actions}
           </div>
 
           {/* 하단: 다운로드 수 / 즐겨찾기 수 / Deploy 한 줄 정렬 */}
           {!isPairLayout && (
-          <div className={cn("flex flex-wrap items-center gap-y-4 sm:flex-nowrap sm:gap-y-0", isVer2 ? "md:justify-end" : "justify-end")}>
+          <div className="flex flex-wrap items-center justify-end gap-y-4 sm:flex-nowrap sm:gap-y-0">
             {stats?.[0] && (
               <div className="flex min-w-24 flex-1 items-center justify-center gap-3 px-2 sm:min-w-32 sm:flex-none sm:px-4">
                 <Download className="size-6 shrink-0 text-primary" />
@@ -237,7 +228,7 @@ export function DetailHeader({
 
             {stats?.[1] && (
               <>
-                {stats?.length ? <div className="hidden h-14 w-px shrink-0 bg-border sm:block" /> : null}
+                <div className="hidden h-14 w-px shrink-0 bg-border sm:block" />
 
                 <div className="flex min-w-24 flex-1 items-center justify-center gap-3 px-2 sm:min-w-32 sm:flex-none sm:px-4">
                   <Star className="size-6 shrink-0 text-primary" />
@@ -268,7 +259,7 @@ export function DetailHeader({
                         rel={primaryAction.newTab ? "noopener noreferrer" : undefined}
                       />
                     }
-                    className={isVer2 ? "h-11 rounded-lg px-5" : "ml-0 h-12 grow basis-full rounded-2xl px-6 text-base sm:ml-5 sm:h-16 sm:grow-0 sm:basis-auto"}
+                    className="ml-0 h-12 grow basis-full rounded-2xl px-6 text-base sm:ml-5 sm:h-16 sm:grow-0 sm:basis-auto"
                   >
                     <PrimaryIcon className="size-5" />
                     {primaryAction.label}
@@ -277,7 +268,7 @@ export function DetailHeader({
                   <DisabledReason reason={primaryAction.disabled ? primaryAction.disabledReason : undefined}>
                     <Button
                       disabled={primaryAction.disabled}
-                      className={isVer2 ? "h-11 rounded-lg px-5" : "ml-0 h-12 grow basis-full rounded-2xl px-6 text-base sm:ml-5 sm:h-16 sm:grow-0 sm:basis-auto"}
+                      className="ml-0 h-12 grow basis-full rounded-2xl px-6 text-base sm:ml-5 sm:h-16 sm:grow-0 sm:basis-auto"
                       onClick={() =>
                         toast.info(`${primaryAction.label} 요청을 시작했습니다`)
                       }

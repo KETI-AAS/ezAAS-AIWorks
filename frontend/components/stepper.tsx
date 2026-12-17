@@ -25,13 +25,11 @@ export function Stepper({
   onStepClick,
   ariaLabel,
   className,
-  variant = "default",
 }: {
   steps: StepItem[]
   onStepClick?: (step: number) => void
   ariaLabel: string
   className?: string
-  variant?: "default" | "pills"
 }) {
   return (
     <ol aria-label={ariaLabel} className={cn("flex w-full items-center overflow-x-auto", className)}>
@@ -46,19 +44,8 @@ export function Stepper({
             disabled={s.disabled}
             aria-current={s.state === "current" ? "step" : undefined}
             data-state={s.state}
-            className={cn(
-              "flex shrink-0 items-center text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-              variant === "pills"
-                ? cn("gap-2 rounded-full px-4 py-2 text-sm font-semibold", s.state === "current" ? "bg-primary text-primary-foreground" : s.state === "done" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground")
-                : "gap-2.5 rounded-lg px-1.5 py-1 hover:bg-muted/60 disabled:hover:bg-transparent",
-            )}
+            className="flex shrink-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
           >
-            {variant === "pills" ? (
-              <>
-                <span aria-hidden>{s.state === "done" ? <Check className="size-4" /> : `${n}.`}</span>
-                <span className="whitespace-nowrap">{s.label}</span>
-              </>
-            ) : <>
             <span
               className={cn(
                 "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors",
@@ -82,7 +69,6 @@ export function Stepper({
                 {s.label}
               </span>
             </span>
-            </>}
           </button>
         )
         return (

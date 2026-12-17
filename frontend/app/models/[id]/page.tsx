@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { ModelDetail } from "@/components/registry-engine/model/model-detail"
-import { ModelDetailView } from "@/components/works/model-detail"
 import { CatalogLoadError } from "@/components/registry-engine/registry/catalog-load-error"
 import { isRegistryEngineLive } from "@/lib/config"
 import { loadCatalogModel } from "@/lib/api/registry-engine-catalog"
@@ -43,12 +42,7 @@ export default async function ModelPage({
       notFound()
     }
     if (r.kind === "error") return <CatalogLoadError title="모델 정보를 불러오지 못했습니다" message={r.message} />
-    return (
-      <ModelDetailView
-        data={r.data}
-        technicalDetails={<ModelDetail model={r.data.model} dataset={r.data.dataset} aasEnv={r.data.aasEnv} live={r.data} />}
-      />
-    )
+    return <ModelDetail model={r.data.model} dataset={r.data.dataset} aasEnv={r.data.aasEnv} live={r.data} />
   }
   // 라이브(DB 연결)에서는 예시 모델을 보이지 않는다.
   notFound()

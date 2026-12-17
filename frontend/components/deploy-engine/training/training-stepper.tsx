@@ -1,16 +1,17 @@
 "use client"
 
-import { cn } from "@/lib/utils"
+import { Stepper, type StepState } from "@/components/stepper"
+import { Card, CardContent } from "@/components/ui/card"
 
-const TRAINING_STAGES = [
-  { label: "모델 선택", first: 1, last: 1 },
-  { label: "데이터 업로드", first: 2, last: 2 },
-  { label: "자동 전처리", first: 3, last: 5 },
-  { label: "추가 학습", first: 6, last: 6 },
-  { label: "학습 결과", first: 7, last: 7 },
+export const TRAINING_STEPS = [
+  "모델 선택",
+  "데이터 업로드",
+  "열 맞추기",
+  "데이터 검증",
+  "자동 전처리",
+  "학습",
+  "결과 확인",
 ] as const
-
-const PREPARATION_STEPS = ["열 맞추기", "데이터 검증", "자동 전처리"] as const
 
 export function TrainingStepper({
   currentStep,
@@ -22,49 +23,17 @@ export function TrainingStepper({
   onStepClick: (step: number) => void
   pending?: readonly number[]
 }) {
+  const stateOf = (n: number): StepState =>
+    n === currentStep ? "current" : pending.includes(n) ? "pending" : n < currentStep ? "done" : "todo"
   return (
-    <div className="rounded-2xl border border-border bg-card p-5">
-    <ol aria-label="학습 단계" className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-5">
-      {TRAINING_STAGES.map(({ label, first, last }, i) => {
-        const current = currentStep >= first && currentStep <= last
-        const done = currentStep > last && !pending.some((step) => step >= first && step <= last)
-        return (
-          <li key={label}>
-            <button
-              type="button"
-              onClick={() => onStepClick(current ? currentStep : first)}
-              aria-current={current ? "step" : undefined}
-              className={cn(
-                "flex w-full flex-col items-start gap-1 border-t-4 pt-3 text-left",
-                current ? "border-primary text-primary" : done ? "border-success" : "border-border text-muted-foreground",
-              )}
-            >
-              <span className="text-xs tabular-nums">STEP {i + 1}</span>
-              <span className="text-[15px] font-semibold">{label}</span>
-            </button>
-          </li>
-        )
-      })}
-    </ol>
-    {currentStep >= 3 && currentStep <= 5 && (
-      <ol aria-label="자동 전처리 세부 단계" className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
-        {PREPARATION_STEPS.map((label, i) => (
-          <li key={label}>
-            <button
-              type="button"
-              onClick={() => onStepClick(i + 3)}
-              aria-current={currentStep === i + 3 ? "step" : undefined}
-              className={cn(
-                "rounded-full px-3 py-1.5 text-sm",
-                currentStep === i + 3 ? "bg-primary/10 font-semibold text-primary" : "bg-muted text-muted-foreground",
-              )}
-            >
-              {label}
-            </button>
-          </li>
-        ))}
-      </ol>
-    )}
-    </div>
+    <Card size="sm">
+      <CardContent className="py-1">
+        <Stepper
+          ariaLabel="학습 단계"
+          steps={TRAINING_STEPS.map((label, i) => ({ label, state: stateOf(i + 1) }))}
+          onStepClick={onStepClick}
+        />
+      </CardContent>
+    </Card>
   )
 }

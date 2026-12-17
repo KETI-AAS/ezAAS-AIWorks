@@ -27,7 +27,6 @@ import {
 import { datasetNameText } from "@/lib/registry/dataset-name"
 import { trainLineageFor, type TrainLineage } from "@/lib/registry/train-lineage"
 import type { AssetPair, Dataset, Model } from "@/lib/registry-data"
-import { pairEntryId } from "@/lib/registry/catalog-ids"
 
 export type CatalogPairs = {
   pairs: AssetPair[]
@@ -101,7 +100,6 @@ export type DetailLoad<T> = { kind: "ok"; data: T } | { kind: "not_found" } | { 
 export type CatalogModelPage = {
   model: Model
   generatedSummary?: string | null
-  pairId?: string
   /** 학습 데이터셋. 모델에 묶인 데이터셋이 없으면 null. */
   dataset: Dataset | null
   /** 등록할 때 저장한 원본 AAS 중 모델 쪽. 저장된 AAS 가 없으면 null. */
@@ -148,7 +146,6 @@ export async function loadCatalogModel(versionId: number): Promise<DetailLoad<Ca
       model,
       dataset,
       generatedSummary: d.generated_summary,
-      pairId: d.pair ? pairEntryId(d.pair.aas_composition_id) : undefined,
       aasEnv: aasEnvironmentFor("model", toAasEnvironment(d.environment)),
       inference,
       registered: { versionId: d.first_version_id, overrides: d.overrides },
