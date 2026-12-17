@@ -13,7 +13,7 @@ import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDe
 /** 지표가 없을 때 develop 이 넣는 글(registry-data.ts 에서 옮김). 실제 어댑터는 이 값을 null 로 바꿔 화면에 넘긴다. */
 export const NO_METRIC = "수치 없음"
 export const NONE = "—"
-const RATIO_METRICS = new Set(["accuracy", "precision", "recall", "f1", "roc_auc", "auc"]) // 0~1 비율 → 9월 화면의 % 로
+export const RATIO_METRICS = new Set(["accuracy", "precision", "recall", "f1", "roc_auc", "auc"]) // 0~1 비율 → 9월 화면의 % 로
 
 const dateOf = (iso: string | null): string => (iso ? iso.slice(0, 10) : NONE)
 const percent = (x: number | undefined): number => (x === undefined ? NaN : Math.round(x * 1000) / 10)

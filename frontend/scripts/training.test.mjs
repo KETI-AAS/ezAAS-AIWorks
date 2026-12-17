@@ -319,3 +319,143 @@ test("학습 화면 코드에 타이머와 견본 글이 없고, 값이 없는 �
   assert.match(prep(2), /검사 결과 아직 없음/)
   assert.match(prep(3), /모델 입력 정의 아직 없음/)
 })
+
+// ---- 나누는 방식 · 용어 풀이 · 기존 모델과 맞대기 (지어낸 값)
+
+const stepHtml = async (info, form, extra = {}) => {
+  const { TrainStep } = await load("components/works/training-steps/train-step.tsx")
+  const data = await sampleTraining()
+  return render(TrainStep, { model: data.models.at(-1), dataset: null, fileName: "a.csv", info, form, onForm: noop, blocked: null, run: null, onStart: noop, onRead: noop, onCancel: noop, onSettings: noop, onResult: noop, onGo: noop, ...extra })
+}
+
+test("나누는 방식은 엔진이 알려 준 목록에서만: 화면이 그릴 줄 아는 것만 고르게 하고, 목록을 못 읽으면 무작위뿐", async () => {
+  const { splitMethodsOf, initialForm } = await load("lib/works/train/settings.ts")
+  const info = await tableInfo()
+  assert.deepEqual(splitMethodsOf({ ...info, splitMethods: ["random", "time_based", "group"] }), ["random", "time_based"])
+  assert.deepEqual(splitMethodsOf({ ...info, splitMethods: [] }), ["random"])
+  assert.deepEqual(splitMethodsOf(info), ["random"], "견본은 목록이 없다")
+  const both = { ...info, splitMethods: ["random", "time_based"] }
+  const radios = (html) => [...html.matchAll(/<input type="radio"[^>]*value="([a-z_]+)"/g)].map((m) => m[1])
+  assert.deepEqual(radios(await stepHtml(both, initialForm(both))), ["random", "time_based"])
+  assert.deepEqual(radios(await stepHtml(info, initialForm(info))), ["random"])
+  assert.match(text(await stepHtml(both, initialForm(both))), /나누는 방식 \(Split method\).*무작위 \(Random\).*시간 순서 \(Time-based\)/)
+  assert.doesNotMatch(text(await stepHtml(info, initialForm(info))), /시간 순서 \(Time-based\)/)
+})
+
+test("처음 방식은 무작위이고, 시간 열은 비어 있다. 엔진이 시간 순서만 알리면 그것으로 시작한다", async () => {
+  const { initialForm } = await load("lib/works/train/settings.ts")
+  const info = await tableInfo()
+  const form = initialForm({ ...info, splitMethods: ["time_based", "random"] })
+  assert.deepEqual([form.splitMethod, form.timeColumn], ["random", ""])
+  assert.equal(initialForm({ ...info, splitMethods: ["time_based"] }).splitMethod, "time_based")
+  assert.equal(initialForm(info).splitMethod, "random")
+})
+
+test("시간 순서는 시간 열이 꼭 있어야 한다: 비면 본문을 만들지 않고 시작이 꺼지며, 칸 아래에 까닭이 보인다", async () => {
+  const { initialForm, buildBody, splitMethodError } = await load("lib/works/train/settings.ts")
+  const { blockedReason } = await load("lib/works/train/blocked.ts")
+  const base = await tableInfo()
+  const info = { ...base, splitMethods: ["random", "time_based"] }
+  const ready = { ...initialForm(info), datasetId: 7, splitMethod: "time_based" }
+  assert.equal(buildBody(info, ready), null)
+  assert.equal(buildBody(info, { ...ready, timeColumn: "   " }), null)
+  assert.match(splitMethodError(ready, info), /시간 열의 이름/)
+  assert.equal(blockedReason({ info, form: ready, unmapped: 0, canRun: true }).text, "나누는 방식을 쓸 수 없어요.")
+  assert.equal(blockedReason({ info, form: { ...ready, timeColumn: "ts" }, unmapped: 0, canRun: true }), null)
+  assert.equal(splitMethodError({ splitMethod: "group", timeColumn: "" }, info), "목록에서 골라 주세요.")
+  const html = await stepHtml(info, ready)
+  assert.match(text(html), /시간 열 \(Time column\).*시간 순서로 나누려면 시간 열의 이름을 적어 주세요\./)
+  assert.match(html, /<input id="[^"]*-time"[^>]*placeholder="시간이 적힌 열의 이름"/)
+  assert.doesNotMatch(text(await stepHtml(info, initialForm(info))), /시간 열 \(Time column\)/, "무작위일 때는 시간 열 칸이 없다")
+  assert.match(text(html), /왜: 공정 데이터는 시간 순서로 나누어야 미래 값이 학습에 섞이지 않아요\./)
+})
+
+test("시간 열은 화면이 열 이름을 알 때만 목록에서 고른다", async () => {
+  const { initialForm } = await load("lib/works/train/settings.ts")
+  const info = { ...(await tableInfo()), splitMethods: ["random", "time_based"] }
+  const form = { ...initialForm(info), splitMethod: "time_based", timeColumn: "ts" }
+  const html = await stepHtml(info, form, { columns: ["ts", "temp"] })
+  assert.match(html, /<select id="[^"]*-time"[^>]*>.*<option value="ts" selected="">ts<\/option><option value="temp">temp<\/option>/)
+  assert.doesNotMatch(await stepHtml(info, form, { columns: [] }), /<select id="[^"]*-time"/)
+})
+
+test("요청 본문: 방식과 시간 열이 실린다. 무작위에는 시간 열이 없고, 시간 순서에는 앞뒤 빈칸을 뗀 시간 열이 있다", async () => {
+  const { initialForm, buildBody } = await load("lib/works/train/settings.ts")
+  const info = { ...(await tableInfo()), splitMethods: ["random", "time_based"] }
+  const ready = { ...initialForm(info), datasetId: 7 }
+  const random = buildBody(info, ready)
+  assert.equal(random.split.method, "random")
+  assert.equal(Object.hasOwn(random.split, "time_column"), false)
+  const timed = buildBody(info, { ...ready, splitMethod: "time_based", timeColumn: " ts " })
+  assert.deepEqual(timed.split, { method: "time_based", time_column: "ts", train_ratio: 0.7, valid_ratio: 0.1, test_ratio: 0.2, random_seed: 42 })
+  assert.equal(buildBody(info, { ...ready, splitMethod: "time_based", timeColumn: "ts", split: [70, 20, 20] }), null, "비율 검사는 방식과 상관없이 그대로")
+})
+
+test("설정 칸 ⓘ: 반복 횟수는 부스팅 횟수이고 신경망 epoch 과 다르다고 말하며, 나머지 설정도 풀이가 있다", async () => {
+  const { TRAIN_GLOSSARY, paramTipKey } = await load("lib/works/train/glossary.ts")
+  const { initialForm } = await load("lib/works/train/settings.ts")
+  const info = await tableInfo()
+  const html = await stepHtml(info, initialForm(info))
+  assert.match(text(html), /반복 횟수 \(Iterations\).*부스팅 반복 횟수예요\. 한 번에 트리를 하나씩 더해요\. 신경망의 epoch\(데이터 전체를 한 바퀴 도는 단위\)와는 달라요\./)
+  assert.match(html, /aria-label="반복 횟수 \(Iterations\) 설명"/)
+  assert.equal(paramTipKey("xgboost", "n_estimators"), "n_estimators")
+  assert.equal(paramTipKey("random_forest", "n_estimators"), "n_estimators_forest")
+  assert.doesNotMatch(TRAIN_GLOSSARY.n_estimators_forest.body, /부스팅/, "랜덤 포레스트는 부스팅이 아니다")
+  for (const name of ["depth", "max_depth", "learning_rate", "l2_leaf_reg", "num_leaves", "min_child_samples", "subsample", "min_samples_leaf"]) {
+    const key = paramTipKey("any", name)
+    assert.equal(key, name)
+    assert.ok(TRAIN_GLOSSARY[key].term.includes("(") && TRAIN_GLOSSARY[key].body.length > 20, name)
+  }
+  assert.equal(paramTipKey("catboost", "unknown_param"), null)
+  assert.equal(paramTipKey("catboost", "constructor"), null)
+  const lgbm = { ...info, contract: { ...info.contract, algorithm: "lightgbm", params: [{ name: "n_estimators", type: "int", default: 500, minimum: 1, maximum: 10000 }, { name: "num_leaves", type: "int", default: 31, minimum: 2, maximum: 1024 }] } }
+  const t = text(await stepHtml(lgbm, { ...initialForm(lgbm) }))
+  assert.match(t, /트리 개수 \(Estimators\).*부스팅 반복 횟수예요/)
+  assert.match(t, /잎 개수 \(Num leaves\).*LightGBM 이 트리 한 그루에 만들 수 있는 잎/)
+})
+
+test("기존 모델과 맞대기: 두 쪽에 다 있고 방향을 아는 지표만, 비율 지표는 % 와 %p, 클수록 좋음 여부에 따라 나아짐 · 나빠짐", async () => {
+  const { compareRows } = await load("lib/works/train/run-view.ts")
+  const directions = [{ name: "accuracy", higher_is_better: true }, { name: "rmse", higher_is_better: false }, { name: "r2", higher_is_better: true }, { name: "f1", higher_is_better: true }]
+  const base = { metrics: [{ name: "accuracy", value: 90.5 }, { name: "rmse", value: 0.5 }, { name: "r2", value: 0.8 }, { name: "mae", value: 0.3 }], measured: true, versionId: 5 }
+  const report = { run: { base_ai_model_version_id: 5 }, result: { metrics: { accuracy: 0.9123, rmse: 0.4, r2: 0.8, mae: 0.2 } } }
+  assert.deepEqual(compareRows(base, report, directions), [
+    { name: "accuracy", base: "90.5%", now: "91.2%", diff: "+0.7%p", better: true },
+    { name: "rmse", base: "0.5", now: "0.4", diff: "-0.1", better: true },
+    { name: "r2", base: "0.8", now: "0.8", diff: "0", better: null },
+  ])
+  const worse = compareRows(base, { run: {}, result: { metrics: { rmse: 0.75 } } }, directions)
+  assert.deepEqual(worse.map((r) => [r.name, r.diff, r.better]), [["rmse", "+0.25", false]])
+})
+
+test("기존 모델과 맞댈 출처가 없으면 줄을 만들지 않는다: 점수 없는 모델 · 다른 판에서 시작한 학습 · 겹치는 지표 없음 · 보고 없음", async () => {
+  const { compareRows } = await load("lib/works/train/run-view.ts")
+  const directions = [{ name: "rmse", higher_is_better: false }]
+  const base = { metrics: [{ name: "rmse", value: 0.5 }], measured: true, versionId: 5 }
+  const report = { run: { base_ai_model_version_id: 5 }, result: { metrics: { rmse: 0.4 } } }
+  assert.equal(compareRows(base, report, directions).length, 1)
+  assert.deepEqual(compareRows(null, report, directions), [])
+  assert.deepEqual(compareRows({ ...base, measured: false }, report, directions), [])
+  assert.deepEqual(compareRows({ ...base, versionId: 9 }, report, directions), [], "다른 판에서 시작한 학습")
+  assert.deepEqual(compareRows({ ...base, metrics: [{ name: "mae", value: 0.5 }] }, report, directions), [])
+  assert.deepEqual(compareRows({ ...base, metrics: [{ name: "rmse", value: NaN }] }, report, directions), [])
+  assert.deepEqual(compareRows(base, null, directions), [])
+  assert.deepEqual(compareRows(base, report, []), [], "방향을 모르는 지표는 싣지 않는다")
+})
+
+test("결과 화면: 맞댈 출처가 있으면 지표 · 기존 모델 · 이번 학습 · 차이 표가, 없으면 표 없이 「아직 없음」", async () => {
+  const { ResultStep } = await load("components/works/training-steps/result-step.tsx")
+  const props = { base: { name: "기존", version: "v1" }, split: null, exampleHref: null, register: noop, onRestart: null, modelHref: null }
+  const run = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null, report: { run: { base_ai_model_version_id: 5 }, recipe: {}, result: { primary_metric_name: "rmse", primary_metric_value: 0.4, metrics: { rmse: 0.4, r2: 0.9 } }, model_file: null, events: [], container: null, log: null } }
+  const directions = [{ name: "rmse", higher_is_better: false }, { name: "r2", higher_is_better: true }]
+  const compare = { metrics: [{ name: "rmse", value: 0.5 }, { name: "r2", value: 0.8 }], measured: true, versionId: 5 }
+  const shown = render(ResultStep, { ...props, run, compare, directions })
+  assert.match(text(shown), /지표 기존 모델 이번 학습 차이 rmse 0\.5 0\.4 -0\.1 · 나아졌어요 r2 0\.8 0\.9 \+0\.1 · 나아졌어요/)
+  assert.match(text(shown), /기존 대비 -0\.1 rmse: 기존 0\.5 → 이번 0\.4 · 나아졌어요/)
+  assert.match(text(shown), /등록할 때 적어 둔 값이라/)
+  for (const absent of [{ compare: null, directions }, { compare, directions: [] }, { compare: { ...compare, measured: false }, directions }]) {
+    const t = text(render(ResultStep, { ...props, run, ...absent }))
+    assert.doesNotMatch(t, /기존 모델 이번 학습 차이/)
+    assert.match(t, /기존 대비 아직 없음/)
+  }
+})

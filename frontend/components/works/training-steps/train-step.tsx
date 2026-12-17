@@ -1,19 +1,24 @@
 import { ArrowRight } from "lucide-react"
 import Link from "next/link"
+import { useId } from "react"
 
+import { TermBubble } from "@/components/ui/term-tip"
 import { DemoNote, KeyValues, TechDetails } from "@/components/works/primitives"
 import type { Dataset, Model, TrainModelInfo, TrainParam, TrainRunSnapshot } from "@/lib/data-source/contract"
 import { jobFailureMessage } from "@/lib/deploy-engine/messages"
 import { cn } from "@/lib/utils"
 import type { Blocked } from "@/lib/works/train/blocked"
+import { paramTipKey, TRAIN_GLOSSARY } from "@/lib/works/train/glossary"
 import { isTerminal, progressOf, statusText } from "@/lib/works/train/run-view"
-import { countParam, paramError, paramLabel, paramWhy, rangeHint, sourceText, splitError, type Split, type TrainForm } from "@/lib/works/train/settings"
+import { countParam, paramError, paramLabel, paramWhy, rangeHint, sourceText, splitError, splitMethodError, splitMethodsOf, SPLIT_METHOD_LABELS, type Split, type TrainForm } from "@/lib/works/train/settings"
 
 type Props = {
   model: Model
   dataset: Pick<Dataset, "name"> | null
   fileName: string | null
   info: TrainModelInfo | null
+  /** 고른 데이터셋의 열 이름. 화면이 아는 경우에만 — 없으면 시간 열을 글로 적게 한다. */
+  columns?: string[] | null
   form: TrainForm
   onForm: (next: TrainForm) => void
   blocked: Blocked | null
@@ -34,29 +39,78 @@ type Props = {
 const INPUT = "h-11 min-w-0 rounded-lg border border-input bg-card px-3 text-[15px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
 
 function ParamInput({ p, info, form, onForm }: { p: TrainParam; info: TrainModelInfo; form: TrainForm; onForm: Props["onForm"] }) {
+  const id = useId()
+  const algorithm = info.contract.algorithm ?? ""
   const value = form.params[p.name] ?? ""
   const error = paramError(p, value)
   const hint = rangeHint(p)
   const why = paramWhy(p.name)
+  const tip = paramTipKey(algorithm, p.name)
   const set = (text: string) => onForm({ ...form, params: { ...form.params, [p.name]: text } })
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="font-semibold">{paramLabel(info.contract.algorithm ?? "", p.name)}</span>
+    <div className="flex flex-col gap-1.5">
+      <span className="flex items-center gap-1">
+        <label htmlFor={id} className="font-semibold">{paramLabel(algorithm, p.name)}</label>
+        {tip ? <TermBubble {...TRAIN_GLOSSARY[tip]} /> : null}
+      </span>
       {p.type === "choice" ? (
-        <select value={value} onChange={(e) => set(e.target.value)} className={INPUT}>
+        <select value={value} onChange={(e) => set(e.target.value)} className={INPUT} id={id}>
           {(p.choices ?? []).map((c) => <option key={c}>{c}</option>)}
         </select>
       ) : (
-        <input type="number" value={value} min={p.minimum ?? undefined} max={p.maximum ?? undefined} step={p.type === "int" ? 1 : "any"} onChange={(e) => set(e.target.value)} aria-invalid={error !== null} className={INPUT} />
+        <input type="number" value={value} min={p.minimum ?? undefined} max={p.maximum ?? undefined} step={p.type === "int" ? 1 : "any"} onChange={(e) => set(e.target.value)} aria-invalid={error !== null} className={INPUT} id={id} />
       )}
       {error ? <span role="alert" className="text-sm text-destructive">{error}</span> : hint ? <span className="text-sm text-muted-foreground">{hint}</span> : null}
       <span className="text-sm text-muted-foreground">{sourceText(p, info.aasParams, value)}</span>
       {why ? <span className="text-sm text-muted-foreground">왜: {why}</span> : null}
-    </label>
+    </div>
   )
 }
 
-function SplitFields({ form, onForm }: Pick<Props, "form" | "onForm">) {
+function SplitMethod({ info, columns, form, onForm }: Pick<Props, "info" | "columns" | "form" | "onForm">) {
+  const id = useId()
+  const methods = splitMethodsOf(info)
+  const error = splitMethodError(form, info)
+  const timeBased = form.splitMethod === "time_based"
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="radiogroup" aria-labelledby={`${id}-name`} className="flex flex-col gap-2">
+        <span className="flex items-center gap-1">
+          <span id={`${id}-name`} className="font-semibold">{TRAIN_GLOSSARY.splitMethod.term}</span>
+          <TermBubble {...TRAIN_GLOSSARY.splitMethod} />
+        </span>
+        <div className="flex flex-wrap gap-4">
+          {methods.map((m) => (
+            <label key={m} className="flex items-center gap-2 text-[15px]">
+              <input type="radio" name={`${id}-method`} value={m} checked={form.splitMethod === m} onChange={() => onForm({ ...form, splitMethod: m })} className="size-4 accent-primary" />
+              {SPLIT_METHOD_LABELS[m]}
+            </label>
+          ))}
+        </div>
+      </div>
+      {timeBased ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="flex items-center gap-1">
+            <label htmlFor={`${id}-time`} className="font-semibold">{TRAIN_GLOSSARY.timeColumn.term}</label>
+            <TermBubble {...TRAIN_GLOSSARY.timeColumn} />
+          </span>
+          {columns && columns.length > 0 ? (
+            <select id={`${id}-time`} value={form.timeColumn} onChange={(e) => onForm({ ...form, timeColumn: e.target.value })} aria-invalid={error !== null} className={INPUT}>
+              <option value="">골라 주세요</option>
+              {columns.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          ) : (
+            <input id={`${id}-time`} value={form.timeColumn} onChange={(e) => onForm({ ...form, timeColumn: e.target.value })} aria-invalid={error !== null} placeholder="시간이 적힌 열의 이름" className={INPUT} />
+          )}
+          {error ? <span role="alert" className="text-sm text-destructive">{error}</span> : null}
+        </div>
+      ) : null}
+      <p className="text-sm text-muted-foreground">왜: 공정 데이터는 시간 순서로 나누어야 미래 값이 학습에 섞이지 않아요.</p>
+    </div>
+  )
+}
+
+function SplitFields({ info, columns, form, onForm }: Pick<Props, "info" | "columns" | "form" | "onForm">) {
   const split = form.split
   const error = splitError(split)
   const total = split[0] + split[1] + split[2]
@@ -66,7 +120,8 @@ function SplitFields({ form, onForm }: Pick<Props, "form" | "onForm">) {
         <h3 className="font-semibold">데이터 분할 비율</h3>
         <span className={cn("text-sm font-semibold tabular-nums", error ? "text-destructive" : "text-primary")}>합계 {total}%</span>
       </div>
-      <p className="mt-1 text-sm text-muted-foreground">학습·검증·평가에 사용할 비율을 정해 주세요. 각 항목은 최소 5%, 합계는 100%여야 해요.</p>
+      <div className="mt-4"><SplitMethod info={info} columns={columns} form={form} onForm={onForm} /></div>
+      <p className="mt-5 text-sm text-muted-foreground">학습·검증·평가에 사용할 비율을 정해 주세요. 각 항목은 최소 5%, 합계는 100%여야 해요.</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         {["Train · 학습", "Val · 검증", "Test · 평가"].map((label, index) => (
           <label key={label} className="flex flex-col gap-2 text-sm font-medium">
@@ -99,7 +154,7 @@ function SplitFields({ form, onForm }: Pick<Props, "form" | "onForm">) {
   )
 }
 
-function Settings({ info, form, onForm }: Pick<Props, "info" | "form" | "onForm">) {
+function Settings({ info, columns, form, onForm }: Pick<Props, "info" | "columns" | "form" | "onForm">) {
   const algorithm = info?.contract.algorithm ?? null
   const count = info && algorithm ? info.contract.params.find((p) => p.name === countParam(algorithm)) : undefined
   const others = info ? info.contract.params.filter((p) => p !== count) : []
@@ -125,7 +180,7 @@ function Settings({ info, form, onForm }: Pick<Props, "info" | "form" | "onForm"
       ) : (
         <p className="rounded-xl border border-border p-5 text-[15px] text-muted-foreground">학습 설정 아직 없음</p>
       )}
-      <SplitFields form={form} onForm={onForm} />
+      <SplitFields info={info} columns={columns} form={form} onForm={onForm} />
       {info ? (
         <details className="rounded-xl border border-border p-5">
           <summary className="cursor-pointer font-semibold">세부 설정</summary>
@@ -201,7 +256,7 @@ export function TrainStep(p: Props) {
         <h2 ref={p.headingRef} tabIndex={-1} id="t-train" className="text-2xl font-bold outline-none">
           {status === undefined ? "어떻게 학습할까요?" : (HEADINGS[status] ?? "AI가 내 데이터를 배우고 있어요")}
         </h2>
-        {run ? <Running run={run} split={p.form.split} /> : <Settings info={p.info} form={p.form} onForm={p.onForm} />}
+        {run ? <Running run={run} split={p.form.split} /> : <Settings info={p.info} columns={p.columns} form={p.form} onForm={p.onForm} />}
         {p.problem ? (
           <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-[15px] text-destructive">
             {p.problem.message} ({p.problem.code})
@@ -253,6 +308,7 @@ export function TrainStep(p: Props) {
               { label: "알고리즘", value: p.info?.contract.algorithm ?? "아직 없음" },
               { label: "문제 종류", value: p.info?.contract.problem_type ?? "아직 없음" },
               { label: "Train / Val / Test", value: p.form.split.map((v) => `${v}%`).join(" / ") },
+              { label: "나누는 방식", value: SPLIT_METHOD_LABELS[p.form.splitMethod] ?? p.form.splitMethod },
             ]}
           />
         </TechDetails>

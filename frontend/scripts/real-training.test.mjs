@@ -96,6 +96,17 @@ test("학습 화면: 학습 계약을 읽은 모델만 싣고, 칸은 응답에�
   assert.ok(calls.some((c) => c.url === "/model-versions/5/train-contract"))
 })
 
+test("학습 화면: 나누는 방식은 엔진 알고리즘 목록의 split_methods 를 그대로 싣고, 못 읽으면 빈 목록", async () => {
+  const one = (extra) => withFetch(
+    listRoutes([m5], { "/model-versions/5/train-contract": contract(5), "/ai-ready-datasets?ai_model_version_id=5&limit=200": { items: [ready(7)], next_before: null }, ...extra }),
+    () => realTraining(),
+  )
+  const both = await one({ "/train-algorithms": { ...algorithms, split_methods: ["random", "time_based", 3] } })
+  assert.deepEqual(both.r.data.info["reg-5"].splitMethods, ["random", "time_based"], "글이 아닌 줄은 버린다")
+  const none = await one({ "/train-algorithms": { status: 500, body: { error: { code: "x", message: "x" } } } })
+  assert.deepEqual(none.r.data.info["reg-5"].splitMethods, [])
+})
+
 test("학습 화면: 짝이 없는 모델은 뺀다 · 기본 모델은 학습할 수 있는 첫 모델, 없으면 첫 모델", async () => {
   const routes = (trainable5) => listRoutes([m5, m6, m7], {
     "/model-versions/5/train-contract": contract(5, trainable5 ? {} : { trainable: false, reason: "not_tabular" }),

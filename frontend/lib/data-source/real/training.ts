@@ -65,6 +65,12 @@ function metricsOf(algorithms: unknown, problemType: string | null): TrainMetric
   })
 }
 
+/** GET /train-algorithms 의 split_methods. 글이 아닌 줄은 버리고, 못 읽으면 빈 목록(화면이 무작위만 낸다). */
+function splitMethodsOf(algorithms: unknown): string[] {
+  const list = rec(algorithms)?.split_methods
+  return Array.isArray(list) ? list.filter((v): v is string => typeof v === "string") : []
+}
+
 type Candidate = { catalog: CatalogModel; model: Model; versionId: number }
 
 /** 모델 하나의 학습 정보. 짝 번호가 없거나 학습 계약을 읽지 못하면 null — 그 모델은 목록에서 뺀다. */
@@ -79,7 +85,7 @@ async function infoOf(c: Candidate, algorithms: unknown): Promise<TrainModelInfo
   if (!contract) return null
   const datasets = readyReply?.status === 200 ? (readyItems(readyReply.body) ?? []) : []
   const aasParams = Object.fromEntries((c.catalog.hyperparameters ?? []).map((h) => [h.name, h.value]))
-  return { contract, aasCompositionId: composition, datasets, metrics: metricsOf(algorithms, contract.problem_type), aasParams }
+  return { contract, aasCompositionId: composition, datasets, metrics: metricsOf(algorithms, contract.problem_type), splitMethods: splitMethodsOf(algorithms), aasParams }
 }
 
 /**

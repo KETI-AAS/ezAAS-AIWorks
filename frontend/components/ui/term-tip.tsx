@@ -3,7 +3,7 @@
 import { Info } from "lucide-react"
 import { useId } from "react"
 
-import { GLOSSARY, type GlossaryKey } from "@/lib/register/glossary"
+import { GLOSSARY, type GlossaryKey, type Term } from "@/lib/register/glossary"
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
 
@@ -12,7 +12,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
  * 풀이는 숨겨 둔 글에도 한 번 두고 버튼의 aria-describedby 로 이어, 말풍선이 닫혀 있어도 화면 읽기 도구가 읽는다.
  */
 export function TermTip({ k }: { k: GlossaryKey }) {
-  const { term, body } = GLOSSARY[k]
+  return <TermBubble {...GLOSSARY[k]} />
+}
+
+/** 풀이 글이 다른 용어집(예: 학습 화면)에 있을 때 같은 ⓘ 를 쓰도록 글만 받는 몸통. */
+export function TermBubble({ term, body }: Term) {
   const descId = useId()
   return (
     <>

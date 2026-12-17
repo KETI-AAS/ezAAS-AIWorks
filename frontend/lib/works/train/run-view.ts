@@ -1,5 +1,6 @@
 /** 학습 잡 · 보고 → 화면 글. 받은 값이 없으면 「아직 없음」. 순수 함수. */
-import type { JobBody, TrainRunReport, TrainRunSnapshot } from "@/lib/data-source/contract"
+import type { JobBody, TrainMetric, TrainRunReport, TrainRunSnapshot } from "@/lib/data-source/contract"
+import { RATIO_METRICS } from "@/lib/registry/catalog-adapter"
 
 const TERMINAL = new Set(["succeeded", "failed", "canceled"])
 export const isTerminal = (status: string) => TERMINAL.has(status)
@@ -67,4 +68,56 @@ export function recordRows(s: TrainRunSnapshot): { label: string; value: string 
     { label: "시험 행 수", value: count(s.testRows) },
     { label: "만든 사용자", value: s.createdBy ?? NOT_YET },
   ]
+}
+
+/** 기존 모델의 점수가 어디서 왔는지: 등록 서비스의 모델 상세 지표(Model.metrics — 0~1 비율 지표는 %로 옮겨 소수 한 자리). */
+export type CompareBase = {
+  metrics: { name: string; value: number }[]
+  /** false 면 지표가 등록되지 않은 모델 — 맞대지 않는다. */
+  measured: boolean
+  /** 기존 모델의 판 번호. 모르면 null. */
+  versionId: number | null
+}
+
+export type CompareRow = {
+  name: string
+  base: string
+  now: string
+  diff: string
+  /** 나아졌나. 같으면 null. */
+  better: boolean | null
+}
+
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v)
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
+
+/**
+ * 기존 모델 점수와 이번 학습 점수를 맞댄 줄. 두 쪽에 다 있고 엔진이 방향(클수록 좋음 여부)을 아는 지표만 싣는다.
+ * 보고가 다른 판에서 시작했다고 하면(run.base_ai_model_version_id 가 다름) 비워 둔다. 값은 지어내지 않는다.
+ * 0~1 비율 지표(정확도 등)는 기존 값이 %(소수 한 자리)라서 양쪽을 % 로 맞추고 차이는 %p 로 쓴다.
+ */
+export function compareRows(base: CompareBase | null, report: TrainRunReport | null, directions: TrainMetric[]): CompareRow[] {
+  if (!base || !base.measured) return []
+  const started = report?.run?.base_ai_model_version_id
+  if (finite(started) && base.versionId !== null && started !== base.versionId) return []
+  const metrics = report?.result?.metrics
+  if (typeof metrics !== "object" || metrics === null || Array.isArray(metrics)) return []
+  const rows: CompareRow[] = []
+  for (const d of directions) {
+    const before = base.metrics.find((m) => m.name === d.name)?.value
+    const after = (metrics as Record<string, unknown>)[d.name]
+    if (!finite(before) || !finite(after)) continue
+    const ratio = RATIO_METRICS.has(d.name)
+    const now = ratio ? Math.round(after * 1000) / 10 : after
+    const diff = ratio ? Math.round((now - before) * 10) / 10 : Number((now - before).toPrecision(6))
+    const unit = ratio ? "%" : ""
+    rows.push({
+      name: d.name,
+      base: `${before}${unit}`,
+      now: `${now}${unit}`,
+      diff: `${signed(diff)}${ratio ? "%p" : ""}`,
+      better: diff === 0 ? null : d.higher_is_better ? diff > 0 : diff < 0,
+    })
+  }
+  return rows
 }

@@ -10,6 +10,7 @@ import { ResultStep, type RegisterAction } from "@/components/works/training-ste
 import { TrainStep } from "@/components/works/training-steps/train-step"
 import type { TrainingData, TrainRunSnapshot } from "@/lib/data-source/contract"
 import type { SourceKind } from "@/lib/data-source/fields"
+import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 import { cn } from "@/lib/utils"
 import { laneOf } from "@/lib/works/inference-lane"
 import { blockedReason } from "@/lib/works/train/blocked"
@@ -17,7 +18,7 @@ import { readFile, type FileRead } from "@/lib/works/train/file-read"
 import { historyEntry, initialMapping, mappingRows, reachable, STEPS, type Mapping, type Step } from "@/lib/works/train/flow"
 import { trainPort } from "@/lib/works/train/port"
 import type { TrainPort, TrainResult } from "@/lib/works/train/replay"
-import { isTerminal } from "@/lib/works/train/run-view"
+import { isTerminal, type CompareBase } from "@/lib/works/train/run-view"
 import { buildBody, initialForm, type TrainForm } from "@/lib/works/train/settings"
 import { saveTrainingHistory } from "@/lib/works/training-history"
 import { recordTrainingCompletion } from "@/lib/works/training-usage"
@@ -187,6 +188,8 @@ export function Training({ data, register, mode = "sample" }: { data: TrainingDa
     router.replace(`/training?model=${model.id}`)
   }
 
+  // 기존 모델의 점수는 등록 서비스의 모델 상세 지표다. 지표를 등록하지 않은 모델이면 맞대지 않는다.
+  const compareBase: CompareBase = { metrics: model.metrics, measured: model.metricsMeasured !== false, versionId: catalogModelVersion(model.id) }
   const stepIndex = STEPS.findIndex((s) => s.key === step)
   const prepProps = {
     fileName: file?.name ?? "",
@@ -277,6 +280,8 @@ export function Training({ data, register, mode = "sample" }: { data: TrainingDa
         <ResultStep
           run={run}
           base={model}
+          compare={compareBase}
+          directions={info?.metrics ?? []}
           split={run ? form.split : null}
           exampleHref={data.exampleRunId === null ? null : `/training/runs/${data.exampleRunId}`}
           register={register}

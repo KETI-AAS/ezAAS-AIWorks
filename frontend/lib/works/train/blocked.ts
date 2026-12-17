@@ -1,7 +1,7 @@
 /** 「학습 시작」 이 꺼진 까닭 · 할 일 · 갈 곳. 단추는 이 함수가 null 일 때만 켜진다. 순수 함수. */
 import type { TrainModelInfo } from "@/lib/data-source/contract"
 
-import { paramError, paramLabel, seedError, splitError, thresholdError, type TrainForm } from "./settings"
+import { paramError, paramLabel, seedError, splitError, splitMethodError, thresholdError, type TrainForm } from "./settings"
 
 export type BlockedGo = "model" | "prep" | "register" | null
 export type Blocked = { text: string; fix: string; go: BlockedGo }
@@ -40,6 +40,8 @@ export function blockedReason(p: { info: TrainModelInfo | null; form: TrainForm;
   }
   const split = splitError(form.split)
   if (split) return { text: "데이터 분할 비율을 쓸 수 없어요.", fix: split, go: null }
+  const method = splitMethodError(form, info)
+  if (method) return { text: "나누는 방식을 쓸 수 없어요.", fix: method, go: null }
   const seed = seedError(form.seed)
   if (seed) return { text: "나누는 순서 값(Seed)을 쓸 수 없어요.", fix: seed, go: null }
   const threshold = thresholdError(form, info)

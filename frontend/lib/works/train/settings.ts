@@ -9,6 +9,10 @@ export type TrainForm = {
   params: Record<string, string>
   /** 학습 · 검증 · 시험 (%) */
   split: Split
+  /** 나누는 방식. 엔진이 알려 준 낱말(random · time_based). */
+  splitMethod: string
+  /** 시간 순서로 나눌 때 기준이 되는 열의 이름. */
+  timeColumn: string
   seed: string
   thresholdOn: boolean
   metric: string
@@ -16,6 +20,18 @@ export type TrainForm = {
 }
 
 export const DEFAULT_SPLIT: Split = [70, 10, 20]
+
+/** 화면이 그릴 줄 아는 나누는 방식. 엔진 목록에 있어도 여기 없는 방식(그룹 · 직접)은 고르게 하지 않는다. */
+export const SPLIT_METHOD_LABELS: Record<string, string> = {
+  random: "무작위 (Random)",
+  time_based: "시간 순서 (Time-based)",
+}
+
+/** 엔진이 알려 준 방식 중 고를 수 있는 것. 목록을 못 읽었으면 엔진 기본인 무작위만. */
+export function splitMethodsOf(info: TrainModelInfo | null): string[] {
+  const listed = (info?.splitMethods ?? []).filter((m) => Object.hasOwn(SPLIT_METHOD_LABELS, m))
+  return listed.length > 0 ? listed : ["random"]
+}
 
 /** 엔진이 진행 총 횟수로 세는 설정 이름. */
 export const countParam = (algorithm: string) => (algorithm === "catboost" ? "iterations" : "n_estimators")
@@ -25,6 +41,11 @@ const LABELS: Record<string, string> = {
   depth: "트리 깊이 (Depth)",
   max_depth: "트리 깊이 (Max depth)",
   learning_rate: "학습률 (Learning rate)",
+  l2_leaf_reg: "L2 정규화 (L2 leaf regularization)",
+  num_leaves: "잎 개수 (Num leaves)",
+  min_child_samples: "잎의 최소 행 수 (Min child samples)",
+  subsample: "행 샘플링 비율 (Subsample)",
+  min_samples_leaf: "잎의 최소 행 수 (Min samples leaf)",
 }
 
 export const paramLabel = (algorithm: string, name: string) =>
@@ -47,6 +68,8 @@ export function initialForm(info: TrainModelInfo | null): TrainForm {
     datasetId: null,
     params: info ? Object.fromEntries(info.contract.params.map((p) => [p.name, firstText(p, info.aasParams)])) : {},
     split: [...DEFAULT_SPLIT],
+    splitMethod: splitMethodsOf(info).includes("random") ? "random" : splitMethodsOf(info)[0],
+    timeColumn: "",
     seed: "42",
     // 처음엔 꺼 둔다 — 켜 두면 빈 문턱 때문에 시작이 막힌다
     thresholdOn: false,
@@ -99,6 +122,13 @@ export function splitError(split: Split): string | null {
   return inRange && split[0] + split[1] + split[2] === 100 ? null : "각 항목을 5~90%로 입력하고 합계를 100%로 맞춰 주세요."
 }
 
+/** 나누는 방식 칸의 오류 글. 괜찮으면 null. 시간 순서는 시간 열이 꼭 있어야 한다. */
+export function splitMethodError(form: Pick<TrainForm, "splitMethod" | "timeColumn">, info: TrainModelInfo | null): string | null {
+  if (!splitMethodsOf(info).includes(form.splitMethod)) return "목록에서 골라 주세요."
+  if (form.splitMethod === "time_based" && form.timeColumn.trim() === "") return "시간 순서로 나누려면 시간 열의 이름을 적어 주세요."
+  return null
+}
+
 export function seedError(seed: string): string | null {
   if (seed.trim() === "") return null
   const n = toNumber(seed)
@@ -122,7 +152,7 @@ export function countValue(form: TrainForm, algorithm: string | null): number | 
 export function buildBody(info: TrainModelInfo, form: TrainForm): TrainRunBody | null {
   const c = info.contract
   if (!c.trainable || !c.algorithm || !c.problem_type || !c.target?.name || form.datasetId === null) return null
-  if (splitError(form.split) || seedError(form.seed) || thresholdError(form, info)) return null
+  if (splitError(form.split) || splitMethodError(form, info) || seedError(form.seed) || thresholdError(form, info)) return null
   const hyperparameters: Record<string, number | string> = {}
   for (const p of c.params) {
     const text = form.params[p.name] ?? ""
@@ -140,7 +170,8 @@ export function buildBody(info: TrainModelInfo, form: TrainForm): TrainRunBody |
     target_name: c.target.name,
     problem_type: c.problem_type,
     split: {
-      method: "random",
+      method: form.splitMethod,
+      ...(form.splitMethod === "time_based" ? { time_column: form.timeColumn.trim() } : {}),
       train_ratio: ratio(form.split[0]),
       valid_ratio: ratio(form.split[1]),
       test_ratio: ratio(form.split[2]),

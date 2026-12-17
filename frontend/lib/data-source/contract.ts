@@ -1161,6 +1161,8 @@ export type TrainModelInfo = {
   datasets: ReadyDatasetItem[]
   /** 합격 문턱에 쓸 수 있는 지표. */
   metrics: TrainMetric[]
+  /** 엔진이 받는 나누는 방식(random · time_based …). 없으면 엔진 목록을 못 읽은 것 — 화면은 무작위만 낸다. */
+  splitMethods?: string[]
   /** 모델 AAS 학습 설정에 적힌 처음 값(설정 이름 → 글). 없는 이름은 엔진 기본값. */
   aasParams: Record<string, string>
 }
