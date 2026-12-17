@@ -1,20 +1,17 @@
 "use client"
 
-import { Boxes, Check, Database, Eye } from "lucide-react"
-
 import { cn } from "@/lib/utils"
 import type { MissingKey } from "@/lib/register/draft"
+import { remainingRows, SECTION_SHORT, type RemainingRow } from "@/lib/register/step-sections"
 import type { Status } from "@/lib/register/status-items"
 
 import { fieldId } from "./fields"
 
-const ICON = { model: Boxes, dataset: Database, pair: Eye }
-
-/** 칸 열쇠들 중 화면에 있는 첫 칸으로 옮겨 초점을 둔다. */
+/** 칸 열쇠들 중 화면에 보이는 첫 칸으로 옮겨 초점을 둔다. 숨은 단계 안의 칸은 건너뛴다 — 단계를 먼저 연 뒤 부른다. */
 export function jumpTo(scope: number, keys: MissingKey[]) {
   for (const key of keys) {
     const el = document.getElementById(fieldId(scope, key))
-    if (!el) continue
+    if (!el || el.closest("[hidden]")) continue
     el.scrollIntoView({ block: "center", behavior: "smooth" })
     el.focus({ preventScroll: true })
     return
@@ -30,96 +27,102 @@ function Progress({ done, total }: { done: number; total: number }) {
   )
 }
 
-/** 오른쪽 「작성 현황」: 필수 줄마다 체크, 누르면 그 칸으로, 맨 아래 「다음」. 넓은 화면에서만 옆에 붙는다. */
-export function StatusPanel({ scope, status, attempted, onNext, className }: { scope: number; status: Status; attempted: boolean; onNext: () => void; className?: string }) {
+const ALL_DONE = "모든 필수 항목을 채웠어요"
+
+function NextButton({ ready, onNext }: { ready: boolean; onNext: () => void }) {
   return (
-    <aside aria-label="작성 현황" className={cn("flex-col gap-5 rounded-2xl bg-card p-5 ring-1 ring-border", className)}>
+    <button
+      type="button"
+      onClick={onNext}
+      aria-disabled={!ready}
+      className={cn("h-12 w-full rounded-lg px-6 text-base font-semibold", ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-muted text-muted-foreground hover:bg-muted/80")}
+    >
+      다음: 등록 내용 확인하기 →
+    </button>
+  )
+}
+
+function Row({ row, attempted, onGo }: { row: RemainingRow; attempted: boolean; onGo: (row: RemainingRow) => void }) {
+  return (
+    <li data-remaining-row={row.section} className="flex items-start gap-3 py-2.5">
+      <span aria-hidden className={cn("mt-1 size-3.5 shrink-0 rounded-full border-2", attempted ? "border-destructive" : "border-border")} />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className={cn("text-[15px] font-semibold", attempted && "text-destructive")}>
+          {row.label}
+          <span className="ml-2 text-xs font-medium text-muted-foreground">{SECTION_SHORT[row.section]}</span>
+        </p>
+        {row.help ? (
+          <p title={row.message ?? undefined} className="text-sm leading-relaxed text-muted-foreground">
+            {row.help}
+          </p>
+        ) : null}
+      </div>
+      <button type="button" onClick={() => onGo(row)} className="shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-primary hover:bg-primary/10">
+        이동 →<span className="sr-only"> {row.label}</span>
+      </button>
+    </li>
+  )
+}
+
+type PanelProps = { status: Status; attempted: boolean; onGo: (row: RemainingRow) => void; onNext: () => void; className?: string }
+
+/** 오른쪽 「남은 입력 항목 (Remaining)」: 안 된 필수 줄만. 「이동」 은 그 단계를 열고 칸으로 간다. 넓은 화면에서만 옆에 붙는다. */
+export function RemainingPanel({ status, attempted, onGo, onNext, className }: PanelProps) {
+  const rows = remainingRows(status)
+  return (
+    <aside aria-label="남은 입력 항목" className={cn("flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-border", className)}>
       <div className="flex flex-col gap-2">
-        <p className="text-sm font-semibold text-muted-foreground">작성 현황</p>
+        <p className="text-sm font-semibold text-muted-foreground">남은 입력 항목 (Remaining)</p>
         <p className="text-xl font-bold tabular-nums" aria-live="polite">
-          필수 항목 {status.done}/{status.total}개 완료
+          필수 {status.done}/{status.total} 완료
         </p>
         <Progress done={status.done} total={status.total} />
       </div>
-
-      <div className="flex flex-col gap-5">
-        {status.groups.map((g) => {
-          const Icon = ICON[g.group]
-          return (
-            <div key={g.group} className="flex flex-col gap-1.5">
-              <p className="flex items-center justify-between gap-2 text-sm font-semibold">
-                <span className="flex items-center gap-1.5">
-                  <Icon aria-hidden className="size-4 text-muted-foreground" />
-                  {g.title}
-                </span>
-                <span className={cn("tabular-nums", g.done === g.total ? "text-success" : "text-muted-foreground")}>
-                  {g.done}/{g.total}
-                </span>
-              </p>
-              <ul className="flex flex-col">
-                {g.items.map((item) => (
-                  <li key={item.label}>
-                    <button
-                      type="button"
-                      onClick={() => jumpTo(scope, item.jump)}
-                      title={item.message ?? undefined}
-                      className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[15px] hover:bg-muted"
-                    >
-                      {item.done ? (
-                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground">
-                          <Check aria-hidden className="size-3" />
-                        </span>
-                      ) : (
-                        <span aria-hidden className={cn("size-5 shrink-0 rounded-full border-2", attempted ? "border-destructive" : "border-border")} />
-                      )}
-                      <span className={cn("min-w-0 truncate", item.done ? "text-muted-foreground" : "font-medium", !item.done && attempted && "text-destructive")}>{item.label}</span>
-                      <span className="sr-only">{item.done ? " 완료" : " 남음"}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )
-        })}
-      </div>
-
-      <div className="border-t border-border pt-5">
-        <button
-          type="button"
-          onClick={onNext}
-          aria-disabled={!status.ready}
-          className={cn("h-12 w-full rounded-lg px-6 text-base font-semibold", status.ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-muted text-muted-foreground hover:bg-muted/80")}
-        >
-          다음: 등록 내용 확인하기 →
-        </button>
-      </div>
+      {rows.length ? (
+        <ul className="flex flex-col divide-y divide-border">
+          {rows.map((row) => (
+            <Row key={row.id} row={row} attempted={attempted} onGo={onGo} />
+          ))}
+        </ul>
+      ) : (
+        <p data-all-done className="text-[15px] font-semibold text-success">
+          {ALL_DONE}
+        </p>
+      )}
+      {rows.length === 0 ? (
+        <div className="border-t border-border pt-4">
+          <NextButton ready={status.ready} onNext={onNext} />
+        </div>
+      ) : null}
     </aside>
   )
 }
 
-/** 좁은 화면: 위에 한 줄 진행 + 남은 칸 단추. */
-export function StatusStrip({ scope, status, attempted, className }: { scope: number; status: Status; attempted: boolean; className?: string }) {
-  const left = status.groups.flatMap((g) => g.items.filter((i) => !i.done).map((i) => ({ ...i, name: `${g.title.replace(" 정보", "")} · ${i.label}` })))
+/** 좁은 화면: 위에 한 줄 진행 + 남은 항목 단추. 다 됐으면 「다음」 도 여기 있다(맨 끝 단계가 접혀 있을 수 있어서). */
+export function RemainingStrip({ status, attempted, onGo, onNext, className }: PanelProps) {
+  const rows = remainingRows(status)
   return (
-    <div className={cn("flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-border", className)}>
+    <div data-remaining-strip className={cn("flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-border", className)}>
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-lg font-bold tabular-nums">
-          필수 항목 {status.done}/{status.total}개 완료
+          필수 {status.done}/{status.total} 완료
         </p>
-        <span className={cn("text-sm font-medium", status.ready ? "text-success" : "text-muted-foreground")}>{status.ready ? "검토할 수 있어요" : `${left.length}개 남음`}</span>
+        <span className={cn("text-sm font-medium", status.ready ? "text-success" : "text-muted-foreground")}>{status.ready ? ALL_DONE : `${rows.length}개 남음`}</span>
       </div>
       <Progress done={status.done} total={status.total} />
-      {left.length ? (
+      {rows.length ? (
         <ul aria-label="남은 항목" className="flex flex-wrap gap-2">
-          {left.map((m) => (
-            <li key={m.name}>
-              <button type="button" onClick={() => jumpTo(scope, m.jump)} className={cn("rounded-full border px-3 py-1 text-sm font-medium hover:bg-muted", attempted ? "border-destructive/50 text-destructive" : "border-border")}>
-                {m.name}
+          {rows.map((row) => (
+            <li key={row.id}>
+              <button type="button" onClick={() => onGo(row)} className={cn("rounded-full border px-3 py-1 text-sm font-medium hover:bg-muted", attempted ? "border-destructive/50 text-destructive" : "border-border")}>
+                {SECTION_SHORT[row.section].slice(2)} · {row.label} 이동 →
               </button>
             </li>
           ))}
         </ul>
-      ) : null}
+      ) : (
+        <NextButton ready={status.ready} onNext={onNext} />
+      )}
     </div>
   )
 }

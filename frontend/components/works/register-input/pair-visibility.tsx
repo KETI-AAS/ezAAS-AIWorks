@@ -15,7 +15,7 @@ export function PairVisibility({ scope, value, error, blocker, onChange, onNext 
   const ready = blocker === null
   return (
     <>
-      <fieldset data-visibility-field className="flex min-w-0 flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-border md:px-7">
+      <fieldset data-visibility-field className="flex min-w-0 flex-col gap-3">
         <legend className="sr-only">{FIELD_NAME.visibility}</legend>
         <FieldHead label={FIELD_NAME.visibility} done={!!value} decorative />
         <p className="text-sm leading-relaxed text-muted-foreground">{WHY.visibility}</p>

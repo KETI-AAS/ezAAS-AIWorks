@@ -3,7 +3,7 @@
 //  · LightGBM .txt: 앞 머리(첫 Tree= 줄 전까지)만 읽는다.
 //  · XGBoost .json: 크기 상한 안이면 JSON 으로 읽는다. .ubj(이진)는 풀지 않고 도구만 말한다.
 //  · 그 밖: 확장자가 말하는 도구만. 안을 읽는 것은 다음 단계다.
-import { readZip, dropped } from "@/lib/register/bundle/zip-top"
+import { readZip, dropped, type ZipItem } from "@/lib/register/bundle/zip-top"
 import { extensionOf, toolOf } from "@/lib/register/bundle/tools"
 
 export type Problem = "classification" | "regression"
@@ -49,7 +49,11 @@ function toolOnly(name: string): ModelFacts {
 }
 
 async function readZipFacts(file: Named): Promise<ModelFacts> {
-  const items = await readZip(file)
+  return zipFactsOf(await readZip(file))
+}
+
+/** 중앙 목록(readZip 의 결과)에서 알아낸 것. 목록을 이미 읽은 쪽(검수 단계)이 같은 규칙을 다시 쓰려고 나눠 두었다. */
+export function zipFactsOf(items: ZipItem[] | null | undefined): ModelFacts {
   if (items === null) return { kind: "unreadable", reason: "zip 으로 읽히지 않아요. 올린 파일을 확인해 주세요." }
   if (items === undefined) return { kind: "unreadable", reason: "아주 큰 zip(zip64)이라 여기서는 안을 읽지 않아요. 등록할 때 엔진이 검사해요." }
   const names = items.map((i) => i.name).filter((n) => !dropped(n))

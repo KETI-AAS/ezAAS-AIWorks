@@ -64,17 +64,18 @@ const csv = new File(["a,b,target\n1,2,3\n"], "train.csv")
 const full = { path: "files", modelFile: new File(["x"], "m.cbm"), datasetFile: csv, model: words, dataset: words, visibility: "공개" }
 const nextOff = (html) => /<button[^>]*aria-disabled="true"[^>]*>다음: 등록 내용 확인하기/.test(html)
 
-// 12-17 사람: v2 의 오른쪽 작성 현황(채우면 체크)을 되살린다 — 앞의 「없다」 단언을 뒤집음.
-test("2단계 오른쪽 「작성 현황」 — 빈 초안은 AAS 가 채운 줄만 완료 · 다 채우면 남은 줄 없이 「다음」 이 열린다", async () => {
+// 12-17 사람: 오른쪽 「작성 현황」 은 「남은 입력 항목」 으로 바뀌었다 — 안 된 줄만 남긴다. (옛 제목 · 「필수 항목 n/m개 완료」 · 「추론 정보 완료」 줄 단언은 아래로 옮김)
+test("2단계 오른쪽 「남은 입력 항목」 — 빈 초안은 AAS 가 채운 줄만 완료 · 다 채우면 남은 줄 없이 「다음」 이 열린다", async () => {
   const empty = await render()
-  assert.match(empty, /<aside aria-label="작성 현황"/)
-  const [, d0, t0] = text(empty).match(/필수 항목 (\d+)\/(\d+)개 완료/)
+  assert.match(empty, /<aside aria-label="남은 입력 항목"/)
+  const [, d0, t0] = text(empty).match(/필수 (\d+)\/(\d+) 완료/)
   assert.ok(Number(d0) < Number(t0), "빈 초안은 다 차지 않는다")
-  assert.match(text(empty), /추론 정보 완료/, "AAS 에서 온 추론 정보는 처음부터 체크")
+  assert.match(empty, /data-step-section="inference"[^>]*data-step-done="true"/, "AAS 에서 온 추론 정보 단계는 처음부터 완료")
   const filled = text(await render(full))
-  const [, done, total] = filled.match(/필수 항목 (\d+)\/(\d+)개 완료/)
+  const [, done, total] = filled.match(/필수 (\d+)\/(\d+) 완료/)
   assert.equal(done, total)
   assert.doesNotMatch(filled, /개 남음/)
+  assert.match(filled, /모든 필수 항목을 채웠어요/)
 })
 
 test("공개 범위는 맨 끝 한 번이고, 처음은 「고르지 않음」 이며, 고르기 전에는 「다음」 이 막힌다", async () => {
@@ -124,8 +125,10 @@ test("「이 항목으로 계속」 이 켜지는 견본 항목은 견본 줄을
   for (const item of (await sample.hubItems(query(""))).data.items) {
     if (blockReason(item)) continue
     const from = { item, environment: (await sample.hubEnvironment(item.instance_key)).data.environment }
-    const seen = text(await render({}, from))
-    assert.match(seen, /모델 정보.*모델 파일.*추론 정보.*데이터셋 정보.*AI 페어 공개 범위/, item.name)
+    // 12-17 사람: 세로 단계 ① 모델 파일 ② 추론 정보 ③ 모델 정보 ④ 데이터셋 ⑤ 공개 범위 (옛 「모델 정보 → … → 데이터셋 정보」 글 차례 단언을 단계 차례로 옮김)
+    const html = await render({}, from)
+    assert.deepEqual([...html.matchAll(/data-step-section="(\w+)"/g)].map((m) => m[1]), ["model", "inference", "info", "dataset", "visibility"], item.name)
+    assert.match(text(html), /AI 페어 공개 범위/, item.name)
     continuable += 1
   }
   assert.equal(continuable, 2)
@@ -141,7 +144,8 @@ test("「다음」 이 안 되는 까닭은 누르기 전에도 한 줄로 보�
     return blocker(renderToStaticMarkup(React.createElement(AssetInputView, { scope: 1, draft, facts: f, check, showError: () => false, onTouch: none, onChange: none, onNext: none })))
   }
   const weld = await pickedOf("weld-qc-bundle")
-  const why = "아직 다음으로 갈 수 없어요. 이 항목의 AAS에는 추론에 필요한 정보(모달리티 · 타깃 열 · 출력 이름)가 적혀 있지 않아 등록할 수 없어요. Model Hub에서 AAS에 적은 뒤 다시 골라 주세요."
+  // 12-17 사람 결정: Model Hub 로 돌려보내지 않는다(가져온 AAS 는 AI Works 의 것).
+  const why = "아직 다음으로 갈 수 없어요. 이 항목의 AAS에는 추론에 필요한 정보(모달리티 · 타깃 열 · 출력 이름)가 적혀 있지 않아요. AI Works에서 고친 AAS로 등록하는 기능이 아직 준비 중이라, 지금은 이 항목을 등록할 수 없어요."
   assert.equal(await quiet({}, weld), why)
   assert.equal(await quiet({ ...full, path: "zip", modelFile: new File(["x"], "a.zip"), category: "이미지 데이터" }, weld), why)
   assert.equal(await quiet({}), "아직 다음으로 갈 수 없어요. 모델 파일이나 묶음(zip)을 올려 주세요.")
@@ -286,11 +290,12 @@ test("AAS 에 진짜 값이 있으면 칸에 미리 채워지고, 읽기 전용�
   assert.match(none, /type="checkbox" checked=""/)
 })
 
-test("읽기만 하는 추론 칸에는 「직접 적을 수 있어요」 를 달지 않는다 — AAS 에 없어도 사실과 다른 말이 되기 때문", async () => {
+// 12-17 사람 결정으로 뒤집힘: 모달리티 · 타깃 열 · 출력 이름은 이제 적을 수 있는 칸이다(문제 유형은 고르는 칸이라 「직접 적을 수」 가 붙지 않는다).
+test("추론 정보 단계: AAS 에 없으면 적을 수 있는 칸 셋은 「직접 적을 수 있어요」, 고르는 칸(문제 유형)은 「AAS에 적혀 있지 않아요.」 만 말한다", async () => {
   const weld = await pickedOf("weld-qc-bundle")
   const html = await render({}, weld)
-  const inference = text(html.slice(html.indexOf("추론 정보"), html.indexOf("모델 설명")))
-  assert.match(inference, /AAS에 적혀 있지 않아요\./)
-  assert.doesNotMatch(inference, /직접 적을 수 있어요/)
+  const section = html.slice(html.indexOf('data-step-section="inference"'), html.indexOf('data-step-section="info"'))
+  assert.equal(count(section, /AAS에 적혀 있지 않아요 \u2014 직접 적을 수 있어요\./g), 3)
+  assert.equal(count(section, /AAS에 적혀 있지 않아요\.</g), 1, "문제 유형 칸")
   assert.match(text(html.slice(html.indexOf("모델 설명"))), /직접 적을 수 있어요/, "적는 칸에는 있다")
 })

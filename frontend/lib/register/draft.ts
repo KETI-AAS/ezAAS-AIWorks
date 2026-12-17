@@ -36,7 +36,15 @@ export type Draft = {
   baseModel: string
   /** 빈 글은 「고르지 않음」 */
   visibility: Visibility | ""
+  /**
+   * 추론 정보 세 칸을 사람이 고친 값(화면에 보이는 글). null 은 고치지 않음(AAS 값을 보인다), 빈 글은 지운 것이다.
+   * 12-17: 아직 등록 요청에는 실리지 않는다 — 등록은 가져온 AAS 값으로 되고, 막힘 판정(inferenceBlock)도 AAS 값으로 한다.
+   */
+  inferenceEdit: InferenceEdit
 }
+
+export type InferenceEdit = { modality: string | null; target: string | null; outputNames: string | null }
+export const NO_INFERENCE_EDIT: InferenceEdit = { modality: null, target: null, outputNames: null }
 
 /** 고른 항목의 AAS 가 말해 주는 것. 없는 값은 빈 글 또는 null. */
 export type AasFacts = {
@@ -63,7 +71,7 @@ export function aasFactsOf(env: AasEnvironment): AasFacts {
 
 export function newDraft(facts: AasFacts): Draft {
   const text = (): AssetText => ({ title: "", task: facts.task, summary: "", keywords: [] })
-  return { path: null, modelFile: null, inputFile: null, answerFile: null, datasetFile: null, model: text(), dataset: text(), problem: "", category: "", detailType: "", pythonVersion: facts.python ?? "", baseModel: facts.baseModel ?? "", visibility: "" }
+  return { path: null, modelFile: null, inputFile: null, answerFile: null, datasetFile: null, model: text(), dataset: text(), problem: "", category: "", detailType: "", pythonVersion: facts.python ?? "", baseModel: facts.baseModel ?? "", visibility: "", inferenceEdit: NO_INFERENCE_EDIT }
 }
 
 /** 올린 파일이 가리키는 길: .zip 이면 묶음, 그 밖이면 파일 하나. */
@@ -156,7 +164,7 @@ const CHECKING_MESSAGE = "파일을 확인하고 있어요."
 function inferenceBlock(d: Draft, facts: AasFacts, labels: DatasetLabels | null, reason: string): string {
   const { modality, outputTarget, outputNames, problem } = facts.prefill
   const absent = [!modality.value && "모달리티", !outputTarget.value && "타깃 열", !outputNames.value.length && "출력 이름"].filter(Boolean)
-  if (absent.length) return `이 항목의 AAS에는 추론에 필요한 정보(${absent.join(" · ")})가 적혀 있지 않아 등록할 수 없어요. Model Hub에서 AAS에 적은 뒤 다시 골라 주세요.`
+  if (absent.length) return `이 항목의 AAS에는 추론에 필요한 정보(${absent.join(" · ")})가 적혀 있지 않아요. AI Works에서 고친 AAS로 등록하는 기능이 아직 준비 중이라, 지금은 이 항목을 등록할 수 없어요.`
   const chosen = d.problem || problem.value
   if (chosen === "classification") {
     if (!d.datasetFile) return "분류 모델이에요. 분류 값을 읽을 데이터셋 파일(CSV)을 올려 주세요."

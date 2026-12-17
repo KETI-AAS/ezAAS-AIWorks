@@ -1,15 +1,14 @@
 "use client"
 
-import { Boxes, Database, Plus, X } from "lucide-react"
+import { Plus, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 
 import { cn } from "@/lib/utils"
-import type { Group } from "@/lib/data-source/contract"
-import { GROUP_LABEL } from "@/lib/data-source/view"
 import { aasFactsOf, categoryFromFile, checkDraft, NO_READS, readFiles, type AasFacts, type AssetText, type Draft, type DraftCheck, type FileReads, type MissingKey } from "@/lib/register/draft"
 import { FIELD_NAME, NO_BASE_MODEL, WHY } from "@/lib/register/field-names"
 import { originOf, type Origin } from "@/lib/register/source-line"
 import { taskMismatchLine } from "@/lib/register/task-mismatch"
+import { initialOpen, nextIncomplete, sectionOfKey, sectionStates, SECTIONS, summaryOf, type SectionKey } from "@/lib/register/step-sections"
 import { statusOf } from "@/lib/register/status-items"
 import type { PickedHub } from "@/lib/works/hub-pick"
 import { DETAIL_TYPES_BY_CATEGORY, KEYWORD_SUGGESTIONS, TASK_TYPES, type Visibility } from "@/lib/works/register-fields"
@@ -18,10 +17,8 @@ import { controlClass, describedBy, fieldId, FileSlot, ValueField } from "./regi
 import { InferenceRows } from "./register-input/inference-rows"
 import { ModelMaterials } from "./register-input/model-materials"
 import { PairVisibility } from "./register-input/pair-visibility"
-import { StatusPanel, StatusStrip } from "./register-input/status-panel"
-
-const GROUP_ICON = { model: Boxes, dataset: Database }
-const GROUP_TILE = { model: "bg-primary text-primary-foreground", dataset: "bg-accent text-accent-foreground" }
+import { jumpTo, RemainingPanel, RemainingStrip } from "./register-input/status-panel"
+import { StepSection, stepDomId } from "./register-input/step-section"
 
 const PYTHON_VERSIONS = ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"]
 
@@ -56,6 +53,7 @@ export function AssetInputStep({ picked, draft, focus, onChange, onNext }: StepP
 
   const [touched, setTouched] = useState<Set<MissingKey>>(() => new Set())
   const [attempted, setAttempted] = useState(false)
+  const [jump, setJump] = useState<JumpRequest | null>(null)
   const check = checkDraft(draft, picked.environment, facts, reads)
   const scope = picked.item.instance_key
   useEffect(() => {
@@ -69,9 +67,8 @@ export function AssetInputStep({ picked, draft, focus, onChange, onNext }: StepP
     const first = check.missing[0]
     if (first) {
       setAttempted(true)
-      const el = document.getElementById(fieldId(scope, first.key))
-      el?.scrollIntoView({ block: "center", behavior: "smooth" })
-      el?.focus({ preventScroll: true })
+      // 칸이 숨은 단계 안에 있을 수 있어 단계를 먼저 열고 초점을 둔다(AssetInputView 가 한다).
+      setJump((prev) => ({ keys: [first.key], n: (prev?.n ?? 0) + 1 }))
       return
     }
     onNext(draft, check, reads)
@@ -84,6 +81,8 @@ export function AssetInputStep({ picked, draft, focus, onChange, onNext }: StepP
       facts={facts}
       check={check}
       attempted={attempted}
+      focus={focus}
+      jump={jump}
       showError={(key) => attempted || touched.has(key)}
       onTouch={(key) => setTouched((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))}
       onChange={onChange}
@@ -92,6 +91,9 @@ export function AssetInputStep({ picked, draft, focus, onChange, onNext }: StepP
   )
 }
 
+/** 칸으로 가 달라는 부탁. n 이 바뀌면 같은 칸이어도 다시 간다. */
+type JumpRequest = { keys: MissingKey[]; n: number }
+
 type ViewProps = {
   scope: number
   draft: Draft
@@ -99,6 +101,9 @@ type ViewProps = {
   check: DraftCheck
   /** 「다음」 을 한 번 눌렀나 — 작성 현황의 빈 줄을 빨갛게 */
   attempted?: boolean
+  /** 「고치러 가기」 로 돌아온 칸 — 그 칸의 단계가 처음부터 열린다 */
+  focus?: MissingKey
+  jump?: JumpRequest | null
   showError: (key: MissingKey) => boolean
   onTouch: (key: MissingKey) => void
   onChange: Change
@@ -107,7 +112,7 @@ type ViewProps = {
 
 type Ctx = { id: (key: MissingKey) => string; error: (key: MissingKey) => string | undefined; done: (key: MissingKey) => boolean; touch: (key: MissingKey) => void }
 
-export function AssetInputView({ scope, draft, facts, check, attempted = false, showError, onTouch, onChange, onNext }: ViewProps) {
+export function AssetInputView({ scope, draft, facts, check, attempted = false, focus, jump = null, showError, onTouch, onChange, onNext }: ViewProps) {
   const messageOf = (key: MissingKey) => check.missing.find((m) => m.key === key)?.message
   const ctx: Ctx = {
     id: (key) => fieldId(scope, key),
@@ -119,18 +124,42 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
   // 화면에서 못 푸는 까닭(추론 정보)이 있으면 그것부터 말한다.
   const blocker = (check.missing.find((m) => m.key === "model.inference") ?? check.missing[0])?.message ?? null
   const status = statusOf(draft, check)
-  return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
-    <div className="flex min-w-0 flex-col gap-6">
-      <StatusStrip scope={scope} status={status} attempted={attempted} className="flex xl:hidden" />
-      <GroupCard scope={scope} group="model">
-        <ModelMaterials scope={scope} draft={draft} facts={facts} check={check} error={ctx.error} onChange={onChange} />
-        <InferenceRows scope={scope} draft={draft} facts={facts} check={check} error={ctx.error("model.inference")} notice={notice} onChange={onChange} />
-        <ModelFields scope={scope} draft={draft} facts={facts} ctx={ctx} notice={notice} onChange={onChange} />
-      </GroupCard>
-      <GroupCard scope={scope} group="dataset">
-        <DatasetFields scope={scope} draft={draft} facts={facts} check={check} ctx={ctx} onChange={onChange} />
-      </GroupCard>
+  const states = sectionStates(status)
+
+  // 처음 열려 있는 단계는 들어올 때 한 번만 정한다: 이미 된 단계는 접고, 처음으로 덜 된 단계를 연다. 그 뒤는 사람이 정한다.
+  const [open, setOpen] = useState<SectionKey | null>(() => initialOpen(states, focus))
+  const [pending, setPending] = useState<MissingKey[] | null>(null)
+  const scrollTo = (key: SectionKey) => requestAnimationFrame(() => document.getElementById(stepDomId(scope, key))?.scrollIntoView({ block: "start", behavior: "smooth" }))
+  const show = (key: SectionKey) => {
+    setOpen(key)
+    scrollTo(key)
+  }
+  const advance = (from: SectionKey) => {
+    const to = nextIncomplete(states, from)
+    setOpen(to)
+    if (to) scrollTo(to)
+  }
+  // 숨은 칸에는 초점을 둘 수 없다 — 단계를 먼저 열고, 그려진 뒤(effect)에 초점을 둔다.
+  const goTo = (keys: MissingKey[]) => {
+    setOpen(sectionOfKey(keys[0]))
+    setPending(keys)
+  }
+  useEffect(() => {
+    if (pending) {
+      jumpTo(scope, pending)
+      setPending(null)
+    }
+  }, [pending, scope])
+  useEffect(() => {
+    if (jump) goTo(jump.keys)
+  }, [jump]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const bodies: Record<SectionKey, React.ReactNode> = {
+    model: <ModelMaterials scope={scope} draft={draft} facts={facts} check={check} error={ctx.error} onChange={onChange} />,
+    inference: <InferenceRows scope={scope} draft={draft} facts={facts} check={check} notice={notice} onChange={onChange} />,
+    info: <ModelFields scope={scope} draft={draft} facts={facts} ctx={ctx} notice={notice} onChange={onChange} />,
+    dataset: <DatasetFields scope={scope} draft={draft} facts={facts} check={check} ctx={ctx} onChange={onChange} />,
+    visibility: (
       <PairVisibility
         scope={scope}
         value={draft.visibility}
@@ -139,31 +168,37 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
         onChange={(visibility) => onChange((d) => ({ ...d, visibility }))}
         onNext={onNext}
       />
-    </div>
-    <StatusPanel scope={scope} status={status} attempted={attempted} onNext={onNext} className="hidden xl:sticky xl:top-24 xl:flex" />
-    </div>
-  )
-}
+    ),
+  }
+  const last = SECTIONS.length - 1
 
-function GroupCard({ scope, group, children }: { scope: number; group: Group; children: React.ReactNode }) {
-  const Icon = GROUP_ICON[group]
-  const titleId = `register-${scope}-${group}-group`
   return (
-    <section aria-labelledby={titleId} className="flex flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border">
-      <header className="flex items-center gap-3 border-b border-border px-5 py-4 md:px-7">
-        <span className={cn("flex size-10 items-center justify-center rounded-xl", GROUP_TILE[group])}>
-          <Icon aria-hidden className="size-5" />
-        </span>
-        <h3 id={titleId} className="text-xl font-bold tracking-tight">
-          {GROUP_LABEL[group]} 정보
-        </h3>
-      </header>
-      <div className="flex flex-col gap-8 px-5 py-6 md:px-7">{children}</div>
-    </section>
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="flex min-w-0 flex-col gap-4">
+        <RemainingStrip status={status} attempted={attempted} onGo={(row) => goTo(row.jump)} onNext={onNext} className="flex xl:hidden" />
+        {SECTIONS.map(({ key, title }, index) => (
+          <StepSection
+            key={key}
+            scope={scope}
+            sectionKey={key}
+            index={index}
+            title={title}
+            done={states[index].done}
+            open={open === key}
+            summary={summaryOf(key, draft, check, facts)}
+            onOpen={() => show(key)}
+            onNext={index === last ? undefined : () => advance(key)}
+          >
+            {bodies[key]}
+          </StepSection>
+        ))}
+      </div>
+      <RemainingPanel status={status} attempted={attempted} onGo={(row) => goTo(row.jump)} onNext={onNext} className="hidden xl:sticky xl:top-24 xl:flex" />
+    </div>
   )
 }
 
-function patchText(onChange: Change, group: Group, patch: Partial<AssetText>) {
+function patchText(onChange: Change, group: "model" | "dataset", patch: Partial<AssetText>) {
   onChange((d) => ({ ...d, [group]: { ...d[group], ...patch } }))
 }
 
@@ -182,7 +217,11 @@ function ModelFields({ scope, draft, facts, ctx, notice, onChange }: { scope: nu
         <SelectField className="md:col-span-2" k="model.task" label={FIELD_NAME.task} ctx={ctx} value={model.task} origin={originOf(model.task, { aas: facts.task || null, editable: true })} options={TASK_TYPES} notice={notice} onChange={(task) => patchText(onChange, "model", { task })} />
         <SummaryField className="md:col-span-2" k="model.summary" ctx={ctx} value={model.summary} placeholder="무엇을 판단하는 모델이고 어디에 쓰는지 적어 주세요" onChange={(summary) => patchText(onChange, "model", { summary })} />
         <KeywordField k="model.keywords" ctx={ctx} value={model.keywords} onChange={(keywords) => patchText(onChange, "model", { keywords })} />
-        <div className="hidden md:block" />
+      </div>
+      <details data-advanced className="group rounded-xl border border-border bg-muted/20 px-4 py-3">
+        <summary className="cursor-pointer text-[15px] font-semibold">고급 (Advanced)</summary>
+        <p className="mt-1 text-sm text-muted-foreground">선택 항목이에요. 비워 두어도 등록할 수 있어요.</p>
+        <div className="mt-4 grid gap-x-6 gap-y-6 md:grid-cols-2">
         <ValueField id={pythonId} label={FIELD_NAME.python} origin={originOf(draft.pythonVersion, { aas: facts.python, editable: true })}>
           <p className="text-sm leading-relaxed text-muted-foreground">{WHY.python}</p>
           <select id={pythonId} value={draft.pythonVersion} onChange={(e) => onChange((d) => ({ ...d, pythonVersion: e.target.value }))} className={cn(controlClass(false), "h-11", !draft.pythonVersion && "text-muted-foreground")}>
@@ -202,7 +241,8 @@ function ModelFields({ scope, draft, facts, ctx, notice, onChange }: { scope: nu
             없음 — 처음부터
           </label>
         </ValueField>
-      </div>
+        </div>
+      </details>
     </div>
   )
 }

@@ -13,7 +13,7 @@ const say = (text: string): ErrorView => ({ text, action: null })
 
 const UNREACHABLE = say("서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
 const HUB_UNREACHABLE = say("Model Hub 정보를 가져오지 못했어요. 잠시 뒤 다시 시도해 주세요.")
-const AAS_UNREADABLE = pick("이 Model Hub 항목의 AAS 를 읽지 못했어요. Model Hub에서 확인하거나 다른 항목을 골라 주세요.")
+const AAS_UNREADABLE = pick("이 Model Hub 항목의 AAS 를 읽지 못했어요. 다른 항목을 골라 주세요.")
 const NO_ACCESS = say("이 계정으로는 등록할 수 없어요. 로그인 상태를 확인해 주세요.")
 const DATASET_UPLOAD = fix("dataset.file", "데이터셋 파일을 올리지 못했어요. 파일을 확인하고 다시 골라 주세요.")
 

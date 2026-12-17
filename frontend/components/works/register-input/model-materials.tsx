@@ -6,9 +6,13 @@ import { readDatasetHead } from "@/lib/register/bundle/auto-input"
 import { problemWord } from "@/lib/register/code-words"
 import { withModelFile, type AasFacts, type Draft, type DraftCheck, type MissingKey } from "@/lib/register/draft"
 import { FIELD_NAME, WHY } from "@/lib/register/field-names"
-import { readModelFacts, type ModelFacts, type Problem } from "@/lib/register/model-read"
+import { applyMatch, initialSteps, reviewModelFile, toolLabelOf, countFiles, type ReviewStep } from "@/lib/register/model-review"
+import type { ZipItem } from "@/lib/register/bundle/zip-top"
+import type { ModelFacts, Problem } from "@/lib/register/model-read"
 
 import { fieldId, FileSlot } from "./fields"
+import { PackagePanel } from "./package-panel"
+import { ReviewSteps } from "./review-steps"
 
 type Props = {
   scope: number
@@ -20,8 +24,8 @@ type Props = {
   onChange: (next: (draft: Draft) => Draft) => void
 }
 
-/** 읽은 결과는 무엇을 읽은 것인지(`of`)와 함께 둔다 — 파일이 바뀌면 다시 읽기 전까지 「읽는 중」 이다. */
-type ModelRead = { of: File; facts: ModelFacts }
+/** 읽은 결과는 무엇을 읽은 것인지(`of`)와 함께 둔다 — 파일이 바뀌면 다시 읽기 전까지 「읽는 중」 이다. steps 는 읽는 도중에도 갱신된다. */
+type ModelRead = { of: File; steps: ReviewStep[]; facts: ModelFacts | null; items: ZipItem[] | null; done: boolean }
 type ColumnsRead = { of: File; columns: string[] | null }
 
 const PART_LABEL = { entry: "entry.py", requirements: "requirements.txt", meta: "meta.json", model: "model/", refInput: "reference/input", refOutput: "reference/output" } as const
@@ -88,10 +92,12 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange }: 
   useEffect(() => {
     if (!file) return
     let current = true
-    readModelFacts(file)
-      .catch((): ModelFacts => ({ kind: "unreadable", reason: "파일을 읽지 못했어요." }))
+    reviewModelFile(file, (steps) => {
+      if (current) setRead({ of: file, steps, facts: null, items: null, done: false })
+    })
+      .catch((): Awaited<ReturnType<typeof reviewModelFile>> => ({ steps: initialSteps(file.name).map((st, i) => (i === 0 ? { ...st, state: "fail", note: "파일을 읽지 못했어요." } : { ...st, state: "skip" })), facts: { kind: "unreadable", reason: "파일을 읽지 못했어요." }, items: null }))
       .then((next) => {
-        if (current) setRead({ of: file, facts: next })
+        if (current) setRead({ of: file, steps: next.steps, facts: next.facts, items: next.items, done: true })
       })
     return () => {
       current = false
@@ -114,8 +120,9 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange }: 
     }
   }, [dataset, target])
 
-  const got = file && read?.of === file ? read.facts : null
-  const reading = !!file && !got
+  const here = file && read?.of === file ? read : null
+  const got = here?.done ? here.facts : null
+  const reading = !!file && !here?.done
   const tabular = got && (got.kind === "lightgbm" || got.kind === "xgboost") ? got : null
   const fileProblem = tabular?.problem ?? null
 
@@ -127,6 +134,11 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange }: 
   const needs = check.missing.filter((m) => m.key.startsWith("model."))
   const columns = dataset && columnsRead?.of === dataset ? columnsRead.columns : null
   const notes = [problemWarning(fileProblem, aasProblem, draft.problem), tabular ? columnsWarning(tabular.features, tabular.featureCount, columns) : null].filter((n): n is string => !!n)
+  // 「AAS 와 대조」 는 읽은 결과를 맞댄 것이다. 데이터셋 열을 읽는 중이면 아직 진행 중으로 둔다.
+  const columnsPending = !!tabular && !!dataset && columnsRead?.of !== dataset
+  const steps = here ? (here.done ? applyMatch(here.steps, notes, columnsPending) : here.steps) : file ? initialSteps(file.name) : []
+  const chip = file ? toolLabelOf(got, file.name) : null
+  const extra = got?.kind === "zip" && here?.items ? `파일 ${countFiles(here.items)}개 감지됨` : null
 
   return (
     <div className="flex flex-col gap-6">
@@ -138,11 +150,15 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange }: 
         state={check.states.model}
         done={check.states.model.kind === "ok"}
         error={error("model.file")}
+        chip={chip}
+        extra={extra}
+        fileIcon
         onChange={(modelFile) => onChange((d) => withModelFile(d, modelFile))}
       />
 
       {file ? (
         <section aria-label="파일에서 알아낸 것" data-model-read={reading ? "reading" : "done"} className="flex flex-col gap-3 rounded-xl border border-border bg-muted/30 p-4 md:p-5">
+          <ReviewSteps steps={steps} reading={reading} />
           {reading ? (
             <p role="status" className="text-sm text-muted-foreground">
               파일을 읽는 중이에요
@@ -185,6 +201,8 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange }: 
           ) : null}
         </section>
       ) : null}
+
+      {file && here?.done && got?.kind === "zip" && here.items ? <PackagePanel key={file.name + file.size} scope={scope} file={file} items={here.items} /> : null}
 
       {draft.path === "files" && !check.passThrough ? (
         <>

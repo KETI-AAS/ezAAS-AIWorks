@@ -1,0 +1,137 @@
+// 2단계 세로 단계(① 모델 파일 ~ ⑤ 공개 범위): 칸 열쇠가 어느 단계 것인지 · 처음 어디가 열리나 · 「다음」 이 어디로 가나 ·
+// 접힌 단계의 한 줄 요약 · 오른쪽 「남은 입력 항목」 줄. React 없음.
+// 완료 판단은 status-items(checkDraft 의 missing 하나)의 줄만 본다 — 여기서 따로 규칙을 갖지 않는다.
+import { problemWord } from "@/lib/register/code-words"
+import { toolOf, extensionOf } from "@/lib/register/bundle/tools"
+import { GLOSSARY, type GlossaryKey } from "@/lib/register/glossary"
+import { inferenceCardOf, inferenceValues } from "@/lib/register/inference-card"
+import type { AasFacts, Draft, DraftCheck, MissingKey } from "@/lib/register/draft"
+import type { Status, StatusItem } from "@/lib/register/status-items"
+
+export type SectionKey = "model" | "inference" | "info" | "dataset" | "visibility"
+
+export const SECTIONS: readonly { key: SectionKey; title: string }[] = [
+  { key: "model", title: "모델 파일 (Model file)" },
+  { key: "inference", title: "추론 정보 (Inference info)" },
+  { key: "info", title: "모델 정보 (Model info)" },
+  { key: "dataset", title: "데이터셋 (Dataset)" },
+  { key: "visibility", title: "공개 범위 (Visibility)" },
+]
+
+const SECTION_OF_KEY: Record<MissingKey, SectionKey> = {
+  "model.path": "model",
+  "model.file": "model",
+  "model.input": "model",
+  "model.answer": "model",
+  "model.inference": "inference",
+  "model.title": "info",
+  "model.task": "info",
+  "model.summary": "info",
+  "model.keywords": "info",
+  "dataset.file": "dataset",
+  "dataset.title": "dataset",
+  "dataset.category": "dataset",
+  "dataset.task": "dataset",
+  "dataset.summary": "dataset",
+  "dataset.keywords": "dataset",
+  "pair.visibility": "visibility",
+}
+
+export const sectionOfKey = (key: MissingKey): SectionKey => SECTION_OF_KEY[key]
+
+const allItems = (status: Status): StatusItem[] => status.groups.flatMap((g) => g.items)
+
+/** 줄이 어느 단계 것인가: 줄의 칸 열쇠들은 한 단계에 모두 든다. */
+const sectionOfItem = (item: StatusItem): SectionKey => sectionOfKey(item.jump[0])
+
+export type SectionState = { key: SectionKey; items: StatusItem[]; done: boolean; left: number }
+
+export function sectionStates(status: Status): SectionState[] {
+  const items = allItems(status)
+  return SECTIONS.map(({ key }) => {
+    const mine = items.filter((i) => sectionOfItem(i) === key)
+    const left = mine.filter((i) => !i.done).length
+    return { key, items: mine, done: mine.length > 0 && left === 0, left }
+  })
+}
+
+/** 처음 열려 있을 단계: 「고치러 가기」 로 온 칸의 단계, 아니면 처음으로 덜 된 단계, 다 됐으면 없음. */
+export function initialOpen(states: readonly SectionState[], focus?: MissingKey): SectionKey | null {
+  if (focus) return sectionOfKey(focus)
+  return states.find((s) => !s.done)?.key ?? null
+}
+
+/** 「다음」: 지금 단계 뒤에서 덜 된 단계, 없으면 앞에서부터 덜 된 단계, 다 됐으면 없음(접기만 한다). */
+export function nextIncomplete(states: readonly SectionState[], from: SectionKey): SectionKey | null {
+  const at = states.findIndex((s) => s.key === from)
+  const after = states.slice(at + 1).find((s) => !s.done)
+  const before = states.slice(0, Math.max(at, 0)).find((s) => !s.done)
+  return (after ?? before)?.key ?? null
+}
+
+const kw = (n: number) => `키워드 ${n}개`
+
+/** 접힌 단계에 보이는 한 줄. 지금 초안의 값으로만 만든다. */
+export function summaryOf(key: SectionKey, draft: Draft, check: DraftCheck, facts: AasFacts): string {
+  switch (key) {
+    case "model": {
+      const file = draft.modelFile
+      if (!file) return "아직 올린 파일이 없어요"
+      const kind = draft.path === "zip" ? "묶음(zip)" : (toolOf(file.name)?.label ?? (extensionOf(file.name) || "형식 모름"))
+      return `${file.name} · ${kind}`
+    }
+    case "inference": {
+      const card = inferenceCardOf(facts, check)
+      if (card.kind !== "ok") return card.title
+      const v = inferenceValues(draft, facts)
+      const problem = check.inference.ok ? check.inference.body.problem.value : ""
+      return [v.modality.value, problem ? problemWord(problem) : "", v.target.value && `타깃 ${v.target.value}`].filter(Boolean).join(" · ")
+    }
+    case "info": {
+      const t = draft.model
+      if (!t.title.trim() && t.keywords.length === 0) return "아직 입력하지 않았어요"
+      return [t.title.trim() || "제목 없음", kw(t.keywords.length)].join(" · ")
+    }
+    case "dataset": {
+      const file = draft.datasetFile
+      if (!file) return "아직 올린 파일이 없어요"
+      return [file.name, check.category || "카테고리 미정"].join(" · ")
+    }
+    case "visibility":
+      return draft.visibility || "아직 고르지 않았어요"
+  }
+}
+
+// ── 오른쪽 「남은 입력 항목」 ──────────────────────────────────────────────
+
+/** 줄 이름 → 용어 풀이. 풀이가 있는 줄은 그 첫 문장을 도움말로 쓰고, 없으면 checkDraft 가 말한 까닭을 쓴다. */
+const GLOSSARY_OF_LABEL: Record<string, GlossaryKey> = {
+  "모델 파일": "modelFile",
+  "기준 입력": "refInput",
+  "기준 답": "refAnswer",
+  "추론 정보": "inference",
+  "태스크": "task",
+  "데이터 카테고리": "category",
+  "공개 범위": "visibility",
+}
+
+const firstSentence = (body: string) => body.split(/(?<=[.。])\s/)[0]
+
+export type RemainingRow = { id: string; section: SectionKey; label: string; help: string; message: string | null; jump: MissingKey[] }
+
+/** 안 된 줄만, 화면 차례대로. */
+export function remainingRows(status: Status): RemainingRow[] {
+  const order = new Map(SECTIONS.map((s, i) => [s.key, i]))
+  return allItems(status)
+    .filter((i) => !i.done)
+    .map((item) => {
+      const section = sectionOfItem(item)
+      const glossary = GLOSSARY_OF_LABEL[item.label]
+      const help = glossary ? firstSentence(GLOSSARY[glossary].body) : (item.message ?? "")
+      return { id: `${section}:${item.label}:${item.jump[0]}`, section, label: item.label, help, message: item.message, jump: item.jump }
+    })
+    .sort((a, b) => order.get(a.section)! - order.get(b.section)!)
+}
+
+/** 줄이 속한 단계의 이름(번호 붙은 짧은 말). */
+export const SECTION_SHORT: Record<SectionKey, string> = { model: "① 모델 파일", inference: "② 추론 정보", info: "③ 모델 정보", dataset: "④ 데이터셋", visibility: "⑤ 공개 범위" }

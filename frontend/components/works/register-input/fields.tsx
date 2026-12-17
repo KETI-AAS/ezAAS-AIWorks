@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertTriangle, Check, FileUp, Loader2 } from "lucide-react"
+import { AlertTriangle, Check, FileText, FileUp, Loader2 } from "lucide-react"
 import { useId, useState } from "react"
 
 import { TermTip } from "@/components/ui/term-tip"
@@ -90,13 +90,8 @@ export function ValueField({ id, label, done, error, origin, control = true, cla
   )
 }
 
-/** 고치지 않는 값 한 줄. */
-export function ReadValue({ children }: { children: React.ReactNode }) {
-  return <p className="flex min-h-11 items-center break-all rounded-lg bg-muted/50 px-3.5 py-2 text-[15px] font-medium">{children || "—"}</p>
-}
-
 /** 파일 칸. 상태 셋(빔 · 확인됨 · 오류)과 읽는 동안의 「확인 중」. */
-export function FileSlot({ id, label, why, file, state, done, error, emptyText = "아직 올린 파일이 없어요", okText, onChange }: { id: string; label: string; why: string; file: File | null; state: FileFieldState; done?: boolean; error?: string; emptyText?: string; okText?: string; onChange: (file: File | null) => void }) {
+export function FileSlot({ id, label, why, file, state, done, error, emptyText = "아직 올린 파일이 없어요", okText, chip, extra, fileIcon, onChange }: { id: string; label: string; why: string; file: File | null; state: FileFieldState; done?: boolean; error?: string; emptyText?: string; okText?: string; chip?: string | null; extra?: string | null; fileIcon?: boolean; onChange: (file: File | null) => void }) {
   const pickerId = useId()
   const [dragging, setDragging] = useState(false)
   const kind = state.kind
@@ -108,7 +103,7 @@ export function FileSlot({ id, label, why, file, state, done, error, emptyText =
     ok: "bg-success text-success-foreground",
     error: "bg-destructive/10 text-destructive",
   }[kind]
-  const TileIcon = kind === "checking" ? Loader2 : kind === "ok" ? Check : message ? AlertTriangle : FileUp
+  const TileIcon = kind === "checking" ? Loader2 : kind === "ok" ? (fileIcon ? FileText : Check) : message ? AlertTriangle : FileUp
 
   return (
     <div role="group" aria-labelledby={`${id}-label`} data-file-state={kind} className="flex flex-col gap-2">
@@ -141,11 +136,14 @@ export function FileSlot({ id, label, why, file, state, done, error, emptyText =
           <TileIcon aria-hidden className={cn("size-6", kind === "checking" && "animate-spin")} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1" aria-live="polite">
-          <p className="truncate text-base font-semibold">{file ? file.name : dragging ? "여기에 놓으세요" : kind === "ok" && okText ? okText : emptyText}</p>
+          <p className="flex min-w-0 items-center gap-2 text-base font-semibold">
+            <span className="truncate">{file ? file.name : dragging ? "여기에 놓으세요" : kind === "ok" && okText ? okText : emptyText}</span>
+            {file && chip ? <span data-tool-chip className="shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-[13px] font-semibold text-primary">{chip}</span> : null}
+          </p>
           {kind === "checking" ? (
             <p className="text-sm text-muted-foreground">확인 중…</p>
           ) : file && kind === "ok" ? (
-            <p className="text-sm text-muted-foreground tabular-nums">{formatSize(file.size)} · 확인됨</p>
+            <p className="text-sm text-muted-foreground tabular-nums">{formatSize(file.size)} · 확인됨{extra ? ` · ${extra}` : ""}</p>
           ) : null}
         </div>
         {file ? (

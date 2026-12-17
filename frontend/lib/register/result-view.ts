@@ -32,7 +32,7 @@ const UNKNOWN_PREP = "까닭을 아직 알 수 없어요."
 // 판정의 fill(누가 채우나) → 할 일. 무엇이 모자란지(what)는 내부 이름이라 내지 않는다.
 const FILL_TODO: Record<string, string> = {
   screen: "등록 화면에서 채울 값이 있어요.",
-  aas: "Model Hub의 AAS를 고쳐야 하는 값이 있어요.",
+  aas: "AAS의 값을 고쳐야 해요.",
   file: "파일을 고쳐 다시 올려야 하는 것이 있어요.",
   engine: "AI 엔진이 직접 확인해야 하는 값이 있어요. 지금 하실 일은 없어요.",
 }
