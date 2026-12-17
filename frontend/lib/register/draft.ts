@@ -10,17 +10,15 @@ import { readReferenceFile, referenceRows, type ReferenceRead } from "@/lib/regi
 import { aasPrefill, inferenceFromAas } from "@/lib/register/inference-from-aas"
 import type { InferenceFieldsBody } from "@/lib/register/inference-fields"
 import { labelsFromDataset, TASK_OF_PROBLEM, PCB_DEFAULT_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
-import { datasetFileState, modelFileState, type FileFieldState, type ModelPath } from "@/lib/register/step2-choice"
+import { datasetFileState, MODEL_FILE_EMPTY, modelFileState, type FileFieldState, type ModelPath } from "@/lib/register/step2-choice"
 import type { Visibility } from "@/lib/works/register-fields"
 
 export type AssetText = { title: string; task: string; summary: string; keywords: string[] }
 
 export type Draft = {
-  /** 처음에는 고르지 않음 */
+  /** 올린 모델 파일에서 정해진다: .zip 이면 zip, 그 밖이면 files, 파일이 없으면 null. 사람이 고르는 칸이 아니다(withModelFile). */
   path: ModelPath | null
-  /** 올리는 방법을 바꾸면서 비운 모델 파일의 이름 */
-  droppedFile: string | null
-  /** 「묶음(zip) 하나로」 면 zip, 「파일 하나씩」 이면 모델 파일 */
+  /** 묶음(zip) 하나 또는 모델 파일 하나 */
   modelFile: File | null
   inputFile: File | null
   answerFile: File | null
@@ -65,13 +63,17 @@ export function aasFactsOf(env: AasEnvironment): AasFacts {
 
 export function newDraft(facts: AasFacts): Draft {
   const text = (): AssetText => ({ title: "", task: facts.task, summary: "", keywords: [] })
-  return { path: null, droppedFile: null, modelFile: null, inputFile: null, answerFile: null, datasetFile: null, model: text(), dataset: text(), problem: "", category: "", detailType: "", pythonVersion: "", baseModel: "", visibility: "" }
+  return { path: null, modelFile: null, inputFile: null, answerFile: null, datasetFile: null, model: text(), dataset: text(), problem: "", category: "", detailType: "", pythonVersion: "", baseModel: "", visibility: "" }
 }
 
-/** 올리는 방법을 바꾼다. 고른 파일은 방법에 딸린 것이라 비운다. */
-export function withPath(d: Draft, path: ModelPath): Draft {
-  if (d.path === path) return d
-  return { ...d, path, droppedFile: d.modelFile?.name ?? null, modelFile: null, inputFile: null, answerFile: null }
+/** 올린 파일이 가리키는 길: .zip 이면 묶음, 그 밖이면 파일 하나. */
+export const pathOfFile = (file: { name: string } | null): ModelPath | null => (file ? (isZipName(file.name) ? "zip" : "files") : null)
+
+/** 모델 파일(또는 묶음)을 바꾼다. 길은 파일에서 정해지고, 길이 바뀌면 길에 딸린 기준 입력 · 기준 답 파일은 비운다. */
+export function withModelFile(d: Draft, modelFile: File | null): Draft {
+  const path = pathOfFile(modelFile)
+  if (path === d.path) return { ...d, modelFile }
+  return { ...d, path, modelFile, inputFile: null, answerFile: null }
 }
 
 /** 데이터셋 파일의 확장자가 말하는 카테고리. 모르는 형식이면 빈 글. */
@@ -180,7 +182,7 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
   const passThrough = !!d.modelFile && d.path !== null && isZipName(d.modelFile.name)
   const builds = d.path === "files" && !passThrough
 
-  let model = modelFileState({ live: true, path: d.path, fileName: d.modelFile?.name })
+  let model = modelFileState({ live: true, fileName: d.modelFile?.name })
   let input: FileFieldState = { kind: "empty" }
   let answer: FileFieldState = { kind: "empty" }
   let materials: Materials | null = null
@@ -227,8 +229,7 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
   const dataset = datasetFileState({ live: needsRead, fileName: d.datasetFile?.name, labels })
 
   const missing: Missing[] = []
-  if (d.path === null) missing.push({ key: "model.path", message: "올리는 방법을 골라 주세요." })
-  else if (!d.modelFile) missing.push({ key: "model.file", message: d.path === "zip" ? "묶음 파일을 올려 주세요." : "모델 파일을 올려 주세요." })
+  if (!d.modelFile) missing.push({ key: "model.file", message: MODEL_FILE_EMPTY })
   else if (model.kind === "error") missing.push({ key: "model.file", message: model.message })
   if (builds && inputGap) missing.push({ key: "model.input", message: inputGap })
   if (builds && answerGap) missing.push({ key: "model.answer", message: answerGap })

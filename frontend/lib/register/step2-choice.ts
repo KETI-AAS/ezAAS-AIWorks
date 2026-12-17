@@ -1,4 +1,4 @@
-// registry 0300 — 등록 2단계 모델 파일 길 고르기(묶음 zip / 파일 하나씩)와 파일 칸 세 상태(빔 · 확인됨 · 오류).
+// registry 0300 — 등록 2단계 모델 파일 한 칸(묶음 zip 이든 모델 파일이든)과 파일 칸 세 상태(빔 · 확인됨 · 오류).
 // 판정은 이미 있는 검사만 쓴다: 모델 파일은 확장자 규칙(lib/api/model-bundle), 데이터셋 파일은 labelsFromDataset 결과.
 import { DE_MODEL_FILE_EXTENSIONS, isDeModelFile, isZipName } from "@/lib/api/model-bundle"
 import type { DatasetLabels } from "@/lib/register/pcb-defaults"
@@ -21,11 +21,6 @@ export function assetTypeForPath(path: ModelPath, filesDefault: string): string 
   return path === "zip" ? ZIP_ASSET_TYPE : filesDefault
 }
 
-/** 길을 바꿔 비운 모델 파일 알림. 비운 파일이 없으면 null. */
-export function pathChangeNote(droppedName: string | null | undefined): string | null {
-  return droppedName ? `올리기 방법을 바꿔 고른 파일(${droppedName})을 비웠습니다. 고른 방법에 맞는 파일을 다시 골라 주세요.` : null
-}
-
 /** 파일 칸 상태. checking 은 데이터셋 파일을 읽는 짧은 사이에만 나온다. */
 export type FileFieldState =
   | { kind: "empty" }
@@ -33,15 +28,14 @@ export type FileFieldState =
   | { kind: "ok" }
   | { kind: "error"; message: string }
 
-export const MODEL_FILE_MISSING = `모델 파일은 「${PATH_TEXT.files}」 의 학습된 모델 파일 (ML)(${DE_MODEL_FILE_EXTENSIONS.join(" · ")}) 또는 「${PATH_TEXT.zip}」 (.zip)로 올려야 등록할 수 있습니다.`
-export const ZIP_ONLY = `「${PATH_TEXT.zip}」 는 .zip 파일만 등록할 수 있습니다. 모델 파일 하나라면 「${PATH_TEXT.files}」 를 고르세요.`
-export const FILES_EXT = `「${PATH_TEXT.files}」 는 학습된 모델 파일 (ML)(${DE_MODEL_FILE_EXTENSIONS.join(" · ")}) 또는 .zip 만 등록할 수 있습니다.`
+export const MODEL_FILE_MISSING = `모델 파일은 학습된 모델 파일 (ML)(${DE_MODEL_FILE_EXTENSIONS.join(" · ")}) 또는 묶음(.zip)으로 올려야 등록할 수 있습니다.`
+export const MODEL_FILE_EMPTY = "모델 파일이나 묶음(zip)을 올려 주세요."
+export const FILES_EXT = `학습된 모델 파일 (ML)(${DE_MODEL_FILE_EXTENSIONS.join(" · ")}) 또는 묶음(.zip)만 등록할 수 있습니다.`
 
-/** 모델 파일 칸 상태. 실제 연결 모드에서만 확장자를 본다(견본 모드는 검사가 없어 고름 = 확인됨). */
-export function modelFileState(o: { live: boolean; path: ModelPath | null; fileName: string | null | undefined }): FileFieldState {
+/** 모델 파일 칸 상태. 실제 연결 모드에서만 확장자를 본다(견본 모드는 검사가 없어 고름 = 확인됨). 묶음이든 파일이든 한 칸이다. */
+export function modelFileState(o: { live: boolean; fileName: string | null | undefined }): FileFieldState {
   if (!o.fileName) return { kind: "empty" }
   if (!o.live) return { kind: "ok" }
-  if (o.path === "zip") return isZipName(o.fileName) ? { kind: "ok" } : { kind: "error", message: ZIP_ONLY }
   return isZipName(o.fileName) || isDeModelFile(o.fileName) ? { kind: "ok" } : { kind: "error", message: FILES_EXT }
 }
 

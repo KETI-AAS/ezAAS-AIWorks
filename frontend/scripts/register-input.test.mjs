@@ -99,15 +99,17 @@ test("칸 이름은 한국어 + 영어 병기고, 파일 칸에는 「왜 주나
   assert.match(seen, /없음 — 처음부터/)
 })
 
-test("파일 칸 세 상태: 빔 · 확인됨 · 오류. 올리는 방법을 고르기 전에는 모델 파일 칸이 없다", async () => {
+test("파일 칸 세 상태: 빔 · 확인됨 · 오류. 모델 파일 칸은 처음부터 하나뿐이고 올리는 방법을 고르는 칸은 없다", async () => {
   const states = (html) => [...html.matchAll(/data-file-state="(\w+)"/g)].map((m) => m[1])
-  assert.deepEqual(states(await render()), ["empty"])
-  assert.deepEqual(states(await render({ path: "zip" })), ["empty", "empty"])
+  assert.deepEqual(states(await render()), ["empty", "empty"])
+  assert.deepEqual(states(await render({ path: "zip", modelFile: new File(["x"], "a.zip") })), ["ok", "empty"])
   assert.deepEqual(states(await render(full)), ["ok", "ok", "empty", "ok"])
   const wrong = await render({ ...full, modelFile: new File(["x"], "weights.safetensors"), datasetFile: new File(["a,b\n1,2\n"], "no-target.csv") })
   assert.equal(states(wrong)[0], "error")
   assert.equal(states(wrong).at(-1), "error")
-  assert.match(text(await render({ path: "zip", droppedFile: "m.cbm" })), /올리는 방법을 바꿔서 고른 파일\( ?m\.cbm ?\)을 비웠어요\./)
+  const blank = await render()
+  assert.doesNotMatch(blank, /model-path/)
+  assert.doesNotMatch(text(blank), /올리는 방법|묶음\(zip\) 하나로|파일 하나씩/)
 })
 
 test("「이 항목으로 계속」 이 켜지는 견본 항목은 견본 줄을 거치지 않고 고른 그대로 2단계가 그려진다", async () => {
@@ -117,7 +119,7 @@ test("「이 항목으로 계속」 이 켜지는 견본 항목은 견본 줄을
     if (blockReason(item)) continue
     const from = { item, environment: (await sample.hubEnvironment(item.instance_key)).data.environment }
     const seen = text(await render({}, from))
-    assert.match(seen, /모델 정보.*올리는 방법.*추론 정보.*데이터셋 정보.*AI 페어 공개 범위/, item.name)
+    assert.match(seen, /모델 정보.*모델 파일.*추론 정보.*데이터셋 정보.*AI 페어 공개 범위/, item.name)
     continuable += 1
   }
   assert.equal(continuable, 2)
@@ -136,7 +138,7 @@ test("「다음」 이 안 되는 까닭은 누르기 전에도 한 줄로 보�
   const why = "아직 다음으로 갈 수 없어요. 이 Model Hub 항목에는 추론에 필요한 정보(모달리티 · 타깃 열 · 출력 이름)가 적혀 있지 않아 등록할 수 없어요. Model Hub에 적은 뒤 다시 골라 주세요."
   assert.equal(await quiet({}, weld), why)
   assert.equal(await quiet({ ...full, path: "zip", modelFile: new File(["x"], "a.zip"), category: "이미지 데이터" }, weld), why)
-  assert.equal(await quiet({}), "아직 다음으로 갈 수 없어요. 올리는 방법을 골라 주세요.")
+  assert.equal(await quiet({}), "아직 다음으로 갈 수 없어요. 모델 파일이나 묶음(zip)을 올려 주세요.")
   assert.equal(await quiet({ ...full, visibility: "" }), "아직 다음으로 갈 수 없어요. 공개할지 비공개로 둘지 골라 주세요.")
   assert.equal(await quiet({ ...full, datasetFile: null, problem: "classification" }), "아직 다음으로 갈 수 없어요. 분류 모델이에요. 분류 값을 읽을 데이터셋 파일(CSV)을 올려 주세요.")
   assert.equal(await quiet(full), undefined)

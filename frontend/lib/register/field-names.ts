@@ -2,7 +2,6 @@
 // 이름은 09ba2fc lib/register/field-names.ts 에서 2단계가 쓰는 줄, 「왜」 는 같은 판 question-text.ts 의 도움말을 ver2 말끝으로 줄인 것이다.
 
 export const FIELD_NAME = {
-  path: "올리는 방법",
   zipFile: "묶음 파일 (Bundle)",
   modelFile: "모델 파일 (Model)",
   refInput: "기준 입력 (Input)",
@@ -27,7 +26,7 @@ export const FIELD_NAME = {
 
 export const WHY = {
   zipFile: "실행 코드 · 모델 · 기준 입력이 든 zip이에요. 등록할 때 한 번 띄워 봐요.",
-  modelFile: "추론 요청이 오면 AI 엔진이 이 파일로 답해요.",
+  modelFile: "묶음(zip)이든 모델 파일이든 하나만 올려 주세요. 화면이 읽어서 채울 수 있는 것은 채워요. 추론 요청이 오면 AI 엔진이 이 파일로 답해요.",
   refInput: "등록할 때 모델을 한 번 띄워 이 입력을 넣어 봐요. 비워 두면 데이터셋 파일 첫 줄을 써요.",
   refAnswer: "선택이에요. 주면 모델이 낸 답과 맞대 봐요.",
   datasetFile: "선택이에요. 공개하면 모델과 함께 내려받을 수 있어요.",

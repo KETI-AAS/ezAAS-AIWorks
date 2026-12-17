@@ -23,7 +23,7 @@ registerHooks({
 })
 
 const load = (path) => import(pathToFileURL(join(root, path)).href)
-const { aasFactsOf, checkDraft, newDraft, readFiles, withPath } = await load("lib/register/draft.ts")
+const { aasFactsOf, checkDraft, newDraft, readFiles, withModelFile } = await load("lib/register/draft.ts")
 const { registerHeaders, registerMaterials, withDatasetSha } = await load("lib/register/request.ts")
 
 const property = (idShort, value) => ({ modelType: "Property", idShort, value })
@@ -162,7 +162,7 @@ test("파일 하나씩 길: 기준 입력은 데이터셋 첫 줄이거나 고�
 
 test("모자라면 화면 차례로 첫 칸을 짚는다", async () => {
   const first = async (change) => (await materialsOf(ready(change))).missing?.key
-  assert.equal(await first({ path: null }), "model.path")
+  assert.equal(await first({ path: null, modelFile: null }), "model.file")
   assert.equal(await first({ modelFile: null }), "model.file")
   assert.equal(await first({ modelFile: new File(["x"], "weights.safetensors") }), "model.file")
   assert.equal(await first({ answerFile: new File(["y\n1\n2\n3\n"], "answer.csv") }), "model.answer")
@@ -175,16 +175,22 @@ test("모자라면 화면 차례로 첫 칸을 짚는다", async () => {
   assert.equal((await materialsOf(ready({ path: "zip", modelFile: new File(["x"], "a.zip") }), bare)).missing.key, "model.inference")
 })
 
-test("파일을 바꾸면 다시 읽기 전까지 「확인 중」 이고, 올리는 방법을 바꾸면 고른 모델 파일이 비워진다", async () => {
+test("파일을 바꾸면 다시 읽기 전까지 「확인 중」 이고, 모델 파일을 바꾸면 길(zip · files)이 파일에서 정해진다", async () => {
   const d = ready()
   const reads = await readsOf(d)
   assert.equal(checkDraft(d, environment, facts, reads).states.input.kind, "ok")
   const changed = { ...d, datasetFile: new File(["a,b,y\n9,9,9\n"], "other.csv") }
   assert.equal(checkDraft(changed, environment, facts, reads).states.input.kind, "checking")
 
-  const zipped = withPath(d, "zip")
-  assert.equal(zipped.modelFile, null)
-  assert.equal(zipped.droppedFile, "모델.cbm")
+  const withInput = { ...d, inputFile: new File(["a,b\n1,2\n"], "input.csv") }
+  const zipped = withModelFile(withInput, new File(["x"], "a.zip"))
+  assert.equal(zipped.path, "zip")
+  assert.equal(zipped.modelFile.name, "a.zip")
+  assert.equal(zipped.inputFile, null, "길이 바뀌면 길에 딸린 기준 입력 · 기준 답은 비운다")
   assert.equal(zipped.datasetFile, d.datasetFile)
-  assert.equal(withPath(d, "files"), d)
+  const same = withModelFile(withInput, new File(["y"], "다른.cbm"))
+  assert.equal(same.path, "files")
+  assert.equal(same.inputFile, withInput.inputFile, "같은 길이면 기준 입력은 그대로")
+  const cleared = withModelFile(d, null)
+  assert.deepEqual([cleared.path, cleared.modelFile], [null, null])
 })

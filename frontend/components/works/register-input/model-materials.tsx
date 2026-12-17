@@ -1,74 +1,190 @@
 "use client"
 
-import { cn } from "@/lib/utils"
-import { withPath, type Draft, type DraftCheck, type MissingKey } from "@/lib/register/draft"
+import { useEffect, useState } from "react"
+
+import { readDatasetHead } from "@/lib/register/bundle/auto-input"
+import { problemWord } from "@/lib/register/code-words"
+import { withModelFile, type AasFacts, type Draft, type DraftCheck, type MissingKey } from "@/lib/register/draft"
 import { FIELD_NAME, WHY } from "@/lib/register/field-names"
-import type { ModelPath } from "@/lib/register/step2-choice"
+import { readModelFacts, type ModelFacts, type Problem } from "@/lib/register/model-read"
 
-import { FieldError, FieldHead, fieldId, FileSlot } from "./fields"
-
-const PATHS: { value: ModelPath; label: string; help: string }[] = [
-  { value: "zip", label: "묶음(zip) 하나로", help: "실행 코드와 모델을 이미 zip 하나로 묶어 뒀어요." },
-  { value: "files", label: "파일 하나씩", help: "모델 파일만 있어요. 묶는 일은 화면이 해요." },
-]
+import { fieldId, FileSlot } from "./fields"
 
 type Props = {
   scope: number
   draft: Draft
+  /** 파일이 말하는 값과 AAS 값을 맞대 보려고 받는다 */
+  facts: AasFacts
   check: DraftCheck
   error: (key: MissingKey) => string | undefined
   onChange: (next: (draft: Draft) => Draft) => void
 }
 
-export function ModelMaterials({ scope, draft, check, error, onChange }: Props) {
+/** 읽은 결과는 무엇을 읽은 것인지(`of`)와 함께 둔다 — 파일이 바뀌면 다시 읽기 전까지 「읽는 중」 이다. */
+type ModelRead = { of: File; facts: ModelFacts }
+type ColumnsRead = { of: File; columns: string[] | null }
+
+const PART_LABEL = { entry: "entry.py", requirements: "requirements.txt", meta: "meta.json", model: "model/", refInput: "reference/input", refOutput: "reference/output" } as const
+
+const NAMES_SHOWN = 4
+
+function nameList(names: string[]): string {
+  const shown = names.slice(0, NAMES_SHOWN).join(" · ")
+  return names.length > NAMES_SHOWN ? `${shown} 외 ${names.length - NAMES_SHOWN}개` : shown
+}
+
+/** 파일에서 알아낸 것을 칸 이름 · 값 쌍으로. 알아내지 못한 것은 줄을 만들지 않는다. */
+export function factRows(read: ModelFacts): { label: string; value: string }[] {
+  switch (read.kind) {
+    case "zip":
+      return [
+        { label: "묶음 안", value: (Object.keys(PART_LABEL) as (keyof typeof PART_LABEL)[]).filter((k) => read.has[k]).map((k) => PART_LABEL[k]).join(" · ") || "맨 위 자리 부품이 없어요" },
+        ...(read.tool ? [{ label: "프레임워크", value: read.tool }] : []),
+      ]
+    case "tool-only":
+      return read.tool ? [{ label: "프레임워크", value: `${read.tool} (${read.ext})` }] : [{ label: "파일 꼴", value: read.ext || "확장자 없음" }]
+    case "unreadable":
+      return []
+    default:
+      return [
+        { label: "프레임워크", value: read.kind === "lightgbm" ? "LightGBM" : "XGBoost" },
+        ...(read.problem ? [{ label: FIELD_NAME.problem, value: problemWord(read.problem) }] : []),
+        ...(read.classes ? [{ label: "클래스 수", value: `${read.classes}개` }] : []),
+        ...(read.featureCount !== null ? [{ label: "입력 칸", value: `${read.featureCount}개${read.features ? ` (${nameList(read.features)})` : ""}` }] : []),
+      ]
+  }
+}
+
+/** 파일이 말하는 문제 유형과 지금 값(AAS 또는 사람이 고른 것)이 다를 때의 한 줄. 같거나 한쪽이 없으면 null. */
+export function problemWarning(fileProblem: Problem | null, aasProblem: string, chosen: string): string | null {
+  if (!fileProblem) return null
+  const current = chosen || aasProblem
+  if (!current || current === fileProblem) return null
+  return `${chosen ? "고른 값은" : "AAS 는"} ${problemWord(current)}, 파일은 ${problemWord(fileProblem)}로 읽혀요 — 확인해 주세요`
+}
+
+/** 파일이 말하는 입력 칸 이름과 데이터셋 파일의 열(맞히는 열 뺀)이 다를 때의 한 줄. 같거나 맞댈 수 없으면 null. */
+export function columnsWarning(features: string[] | null, featureCount: number | null, columns: string[] | null): string | null {
+  if (!columns) return null
+  if (features) {
+    const gone = features.filter((n) => !columns.includes(n))
+    const extra = columns.filter((n) => !features.includes(n))
+    if (gone.length === 0 && extra.length === 0) return null
+    return `모델 파일의 입력 칸 ${features.length}개와 데이터셋 파일의 열 ${columns.length}개가 달라요${gone.length ? ` — 데이터셋에 없는 것: ${nameList(gone)}` : ""}${extra.length ? ` — 모델에 없는 것: ${nameList(extra)}` : ""}`
+  }
+  if (featureCount !== null && featureCount !== columns.length) return `모델 파일의 입력 칸은 ${featureCount}개, 데이터셋 파일의 열은 ${columns.length}개예요 — 확인해 주세요`
+  return null
+}
+
+/** 모델 파일 한 칸 + 파일에서 알아낸 것 + 더 필요한 것. 묶음(zip)이든 모델 파일이든 같은 칸에 올린다. */
+export function ModelMaterials({ scope, draft, facts, check, error, onChange }: Props) {
   const id = (key: MissingKey) => fieldId(scope, key)
-  const pathError = error("model.path")
+  const file = draft.modelFile
+  const dataset = draft.datasetFile
+  const target = facts.prefill.outputTarget.value
+  const aasProblem = facts.prefill.problem.value
+
+  const [read, setRead] = useState<ModelRead | null>(null)
+  useEffect(() => {
+    if (!file) return
+    let current = true
+    readModelFacts(file)
+      .catch((): ModelFacts => ({ kind: "unreadable", reason: "파일을 읽지 못했어요." }))
+      .then((next) => {
+        if (current) setRead({ of: file, facts: next })
+      })
+    return () => {
+      current = false
+    }
+  }, [file])
+
+  // 데이터셋 파일의 열은 파일이 입력 칸 이름을 줄 때만 맞대 본다.
+  const [columnsRead, setColumnsRead] = useState<ColumnsRead | null>(null)
+  useEffect(() => {
+    if (!dataset) return
+    let current = true
+    readDatasetHead(dataset, target)
+      .then((head) => (head.ok ? head.columns : null))
+      .catch(() => null)
+      .then((columns) => {
+        if (current) setColumnsRead({ of: dataset, columns })
+      })
+    return () => {
+      current = false
+    }
+  }, [dataset, target])
+
+  const got = file && read?.of === file ? read.facts : null
+  const reading = !!file && !got
+  const tabular = got && (got.kind === "lightgbm" || got.kind === "xgboost") ? got : null
+  const fileProblem = tabular?.problem ?? null
+
+  // 파일이 문제 유형을 말하고 AAS 에 없으면 채운다. 사람이 이미 골랐으면 건드리지 않는다.
+  useEffect(() => {
+    if (fileProblem && !aasProblem) onChange((d) => (d.problem ? d : { ...d, problem: fileProblem }))
+  }, [fileProblem, aasProblem]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const needs = check.missing.filter((m) => m.key.startsWith("model."))
+  const columns = dataset && columnsRead?.of === dataset ? columnsRead.columns : null
+  const notes = [problemWarning(fileProblem, aasProblem, draft.problem), tabular ? columnsWarning(tabular.features, tabular.featureCount, columns) : null].filter((n): n is string => !!n)
+
   return (
     <div className="flex flex-col gap-6">
-      <fieldset className="flex min-w-0 flex-col gap-2">
-        <legend className="sr-only">{FIELD_NAME.path}</legend>
-        <div aria-hidden>
-          <FieldHead label={FIELD_NAME.path} done={draft.path !== null} />
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {PATHS.map((option, index) => (
-            <label
-              key={option.value}
-              className={cn(
-                "flex cursor-pointer flex-col gap-1 rounded-xl border-2 p-4 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                draft.path === option.value ? "border-primary bg-primary/5" : pathError ? "border-destructive/60" : "border-border bg-card hover:bg-muted/50",
-              )}
-            >
-              <input
-                type="radio"
-                id={index === 0 ? id("model.path") : undefined}
-                name={id("model.path")}
-                value={option.value}
-                checked={draft.path === option.value}
-                onChange={() => onChange((d) => withPath(d, option.value))}
-                className="sr-only"
-              />
-              <span className="text-[15px] font-semibold">{option.label}</span>
-              <span className="text-sm leading-relaxed text-muted-foreground">{option.help}</span>
-            </label>
-          ))}
-        </div>
-        {pathError ? <FieldError id={`${id("model.path")}-error`}>{pathError}</FieldError> : null}
-        {draft.droppedFile && !draft.modelFile ? <p className="text-sm text-muted-foreground">올리는 방법을 바꿔서 고른 파일({draft.droppedFile})을 비웠어요.</p> : null}
-      </fieldset>
+      <FileSlot
+        id={id("model.file")}
+        label={FIELD_NAME.modelFile}
+        why={WHY.modelFile}
+        file={file}
+        state={check.states.model}
+        done={check.states.model.kind === "ok"}
+        error={error("model.file")}
+        onChange={(modelFile) => onChange((d) => withModelFile(d, modelFile))}
+      />
 
-      {draft.path === null ? null : (
-        <FileSlot
-          id={id("model.file")}
-          label={draft.path === "zip" ? FIELD_NAME.zipFile : FIELD_NAME.modelFile}
-          why={draft.path === "zip" ? WHY.zipFile : WHY.modelFile}
-          file={draft.modelFile}
-          state={check.states.model}
-          done={check.states.model.kind === "ok"}
-          error={error("model.file")}
-          onChange={(modelFile) => onChange((d) => ({ ...d, modelFile, droppedFile: null }))}
-        />
-      )}
+      {file ? (
+        <section aria-label="파일에서 알아낸 것" data-model-read={reading ? "reading" : "done"} className="flex flex-col gap-3 rounded-xl border border-border bg-muted/30 p-4 md:p-5">
+          {reading ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              파일을 읽는 중이에요
+            </p>
+          ) : (
+            <>
+              <h4 className="text-[15px] font-semibold">파일에서 알아낸 것</h4>
+              {got?.kind === "unreadable" ? (
+                <p className="text-sm leading-relaxed text-muted-foreground">{got.reason}</p>
+              ) : (
+                <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[max-content_1fr]">
+                  {got
+                    ? factRows(got).map((row) => (
+                        <div key={row.label} className="contents">
+                          <dt className="text-muted-foreground">{row.label}</dt>
+                          <dd className="min-w-0 break-words font-medium">{row.value}</dd>
+                        </div>
+                      ))
+                    : null}
+                </dl>
+              )}
+              {got?.kind === "zip" && got.missing.length ? <p className="text-sm text-muted-foreground">묶음에 없는 것: {got.missing.join(" · ")}</p> : null}
+              {got?.kind === "tool-only" ? <p className="text-sm text-muted-foreground">이 파일은 안을 읽지 않고 파일 꼴만 봤어요.</p> : null}
+              {notes.map((note) => (
+                <p key={note} role="status" data-model-read-warning className="text-sm font-medium leading-relaxed">
+                  {note}
+                </p>
+              ))}
+            </>
+          )}
+          {needs.length ? (
+            <div className="flex flex-col gap-1 border-t border-border pt-3">
+              <h5 className="text-sm font-semibold">더 필요한 것</h5>
+              <ul className="flex list-disc flex-col gap-0.5 pl-5 text-sm leading-relaxed text-muted-foreground">
+                {needs.map((m) => (
+                  <li key={m.key}>{m.message}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {draft.path === "files" && !check.passThrough ? (
         <>
