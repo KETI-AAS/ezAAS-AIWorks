@@ -16,7 +16,15 @@ export type PrepLine = {
 }
 
 /** 학습에 쓸 데이터셋. id 는 학습 시작 요청의 ai_ready_dataset_id. 견본은 id 가 없다. */
-export type PrepDataset = { id: number | null; name: string | null; rows: number | null; columns: number | null; notes: string[] }
+export type PrepDataset = {
+  id: number | null
+  name: string | null
+  rows: number | null
+  columns: number | null
+  notes: string[]
+  /** true 면 새로 만들지 않고 같은 모델 · 같은 원본 파일로 앞서 만든 것을 골랐다. */
+  reused?: boolean
+}
 
 export type PrepState = {
   /** 끝난 가장 높은 단계 */
@@ -33,9 +41,14 @@ export type PrepState = {
   blocking: string[]
   problem: PrepProblem | null
   dataset: PrepDataset | null
+  /** 같은 모델 · 같은 원본 파일로 앞서 만든 학습 데이터를 찾았고 사람의 고름을 기다리는 중(짝을 고친 경우). 없으면 null. */
+  found: PrepDataset | null
 }
 
-export const EMPTY_PREP: PrepState = { stage: "none", running: null, lines: [], columns: [], rowCount: null, rows: [], blocking: [], problem: null, dataset: null }
+export const EMPTY_PREP: PrepState = { stage: "none", running: null, lines: [], columns: [], rowCount: null, rows: [], blocking: [], problem: null, dataset: null, found: null }
+
+/** auto: 앞서 만든 것이 있고 짝을 안 고쳤으면 그걸 쓴다 · 짝을 고쳤으면 물어본다. reuse: 앞서 만든 것을 쓴다. new: 무조건 새로 만든다. */
+export type GenerateHow = "auto" | "reuse" | "new"
 
 export type PrepPort = {
   /** 파일을 올리고 표 구조를 찾아 등록한다. 부르면 곧 돌아온다. */
@@ -43,7 +56,7 @@ export type PrepPort = {
   /** 모델이 필요로 하는 입력과 올린 표의 열을 맞춰 본다(올리기가 끝난 뒤). */
   map(): Promise<PrepState>
   /** 사람이 확인한 줄로 결정 → 확정 → 학습 데이터 만들기(짝 맞추기가 끝난 뒤). */
-  generate(rows: PrepRow[]): Promise<PrepState>
+  generate(rows: PrepRow[], how?: GenerateHow): Promise<PrepState>
   read(): Promise<PrepState>
   /** 있으면 화면이 일이 끝날 때까지 이만큼씩 쉬고 스스로 다시 읽는다. 타이머는 이 꼴을 만드는 쪽에만 있다. */
   pause?(): Promise<void>

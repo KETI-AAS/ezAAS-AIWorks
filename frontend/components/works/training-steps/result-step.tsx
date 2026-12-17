@@ -7,7 +7,7 @@ import { useState } from "react"
 import { DemoNote, KeyValues, NextAction, StatusTag, TechDetails } from "@/components/works/primitives"
 import type { Loaded, Model, TrainMetric, TrainRegisterDraft, TrainRegistration, TrainRunSnapshot } from "@/lib/data-source/contract"
 import { registerView, type RegisterView } from "@/lib/works/train/register-view"
-import { compareRows, metricRows, NOT_YET, reportScore, recordRows, statusText, verdictText, type CompareBase, type CompareRow } from "@/lib/works/train/run-view"
+import { compareRows, metricRows, negativeR2, NOT_YET, reportScore, recordRows, statusText, verdictText, type CompareBase, type CompareRow } from "@/lib/works/train/run-view"
 import type { Split } from "@/lib/works/train/settings"
 
 export type RegisterAction = (jobId: number, draft: TrainRegisterDraft) => Promise<Loaded<TrainRegistration>>
@@ -45,10 +45,10 @@ export function RegisterPanel({ view, answer, onRegister }: { view: RegisterView
   )
 }
 
-const BETTER_WORD = (better: boolean | null) => (better === null ? "같아요" : better ? "나아졌어요" : "나빠졌어요")
+export const NEGATIVE_R2_NOTE = "R² 가 0 보다 작아요 — 평가 데이터에서 평균값만 답하는 것보다 못했어요."
 
-/** 기존 모델과 이번 학습의 점수 표. 줄이 없으면 아무것도 그리지 않는다. */
-export function CompareTable({ rows }: { rows: CompareRow[] }) {
+/** 엔진이 돌려준 모든 지표의 표. 기존 모델 점수가 없는 줄은 「—」. 줄이 없으면 아무것도 그리지 않는다. */
+export function CompareTable({ rows, negativeR2: weak = false }: { rows: CompareRow[]; negativeR2?: boolean }) {
   if (rows.length === 0) return null
   return (
     <div className="flex flex-col gap-2">
@@ -64,15 +64,16 @@ export function CompareTable({ rows }: { rows: CompareRow[] }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.name} className="border-t border-border">
-              <td className="py-2">{r.name}</td>
-              <td className="py-2 tabular-nums">{r.base}</td>
-              <td className="py-2 font-semibold tabular-nums">{r.now}</td>
-              <td className={r.better === null ? "py-2 tabular-nums" : r.better ? "py-2 font-semibold tabular-nums text-success" : "py-2 font-semibold tabular-nums text-destructive"}>{r.diff} · {BETTER_WORD(r.better)}</td>
+              <td className="py-2">{r.label}</td>
+              <td className="py-2 tabular-nums" title={r.baseTitle || undefined}>{r.base}</td>
+              <td className="py-2 font-semibold tabular-nums" title={r.nowTitle}>{r.now}</td>
+              <td className={r.better === null ? "py-2 tabular-nums" : r.better ? "py-2 font-semibold tabular-nums text-success" : "py-2 font-semibold tabular-nums text-destructive"} title={r.diffTitle || undefined}>{r.word ? `${r.diff} · ${r.word}` : r.diff}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="text-sm text-muted-foreground">기존 모델 점수는 모델을 등록할 때 적어 둔 값이라, 이번 학습의 평가 데이터와 다를 수 있어요.</p>
+      {rows.some((r) => r.hasBase) ? <p className="text-sm text-muted-foreground">기존 모델 점수는 모델을 등록할 때 적어 둔 값이라, 이번 학습의 평가 데이터와 다를 수 있어요.</p> : null}
+      {weak ? <p className="text-sm text-muted-foreground">{NEGATIVE_R2_NOTE}</p> : null}
     </div>
   )
 }
@@ -116,7 +117,7 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
   const verdict = verdictText(run.report)
   const metrics = metricRows(run.report)
   const compared = compareRows(compare, run.report, directions)
-  const headline = score ? compared.find((r) => r.name === score.name) ?? null : null
+  const headline = score ? compared.find((r) => r.name === score.name && r.hasBase) ?? null : null
   const newName = view.kind === "ready" || view.kind === "not_set" ? view.draft.name : "새 모델"
   return (
     <section aria-labelledby="t-result" className="flex flex-col gap-6">
@@ -134,8 +135,11 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
               <span className="text-sm text-muted-foreground">기존 대비</span>
               {headline ? (
                 <>
-                  <span className="text-2xl font-bold tabular-nums">{headline.diff}</span>
-                  <span className="text-sm text-muted-foreground">{headline.name}: 기존 {headline.base} → 이번 {headline.now} · {BETTER_WORD(headline.better)}</span>
+                  <span className="text-2xl font-bold tabular-nums" title={headline.diffTitle}>{headline.diff}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {headline.label}: 기존 <span title={headline.baseTitle}>{headline.base}</span> → 이번 <span title={headline.nowTitle}>{headline.now}</span>
+                    {headline.word ? ` · ${headline.word}` : ""}
+                  </span>
                 </>
               ) : (
                 <>
@@ -145,11 +149,11 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
               )}
             </div>
             <div className="flex flex-col gap-1 rounded-xl bg-success/10 p-5">
-              <span className="text-sm text-success">이번 학습{score ? ` · ${score.name}` : ""}</span>
-              <span className="text-3xl font-bold tabular-nums">{score ? score.value : NOT_YET}</span>
+              <span className="text-sm text-success">이번 학습{score ? ` · ${score.label}` : ""}</span>
+              <span className="text-3xl font-bold tabular-nums" title={score?.full}>{score ? score.value : NOT_YET}</span>
             </div>
           </div>
-          <CompareTable rows={compared} />
+          <CompareTable rows={compared} negativeR2={negativeR2(run.report)} />
           <KeyValues items={recordRows(run)} />
           {run.note ? <DemoNote>{run.note}</DemoNote> : null}
         </div>
@@ -188,8 +192,8 @@ export function ResultStep({ run, base, compare = null, directions = [], split, 
             <tbody>
               {metrics.map((m) => (
                 <tr key={m.name} className="border-t border-border">
-                  <td className="py-2">{m.name}</td>
-                  <td className="py-2 font-semibold tabular-nums">{m.value}</td>
+                  <td className="py-2">{m.label}</td>
+                  <td className="py-2 font-semibold tabular-nums" title={m.full}>{m.value}</td>
                 </tr>
               ))}
             </tbody>

@@ -12,7 +12,8 @@
 import { createDatasetEngine, type DatasetEngine } from "@/lib/api/dataset-engine"
 import type { DeployEngineFail, ReadyDatasetItem } from "@/lib/data-source/contract"
 import * as deploy from "@/lib/deploy-engine/client"
-import { EMPTY_PREP, prepLine, type PrepLine, type PrepOp, type PrepPort, type PrepState } from "@/lib/works/train/prep-state"
+import { fingerprintFromName, fingerprintOf, nameWithFingerprint, shortFingerprint } from "@/lib/training/data-fingerprint"
+import { EMPTY_PREP, prepLine, type GenerateHow, type PrepDataset, type PrepLine, type PrepOp, type PrepPort, type PrepState } from "@/lib/works/train/prep-state"
 import { decisionsFor, problemOf, reviewToRows, validationLines, type PrepProblem, type PrepRow } from "@/lib/works/train/prep-rows"
 
 export type ModelAas = { aas: unknown | null; reason: string | null }
@@ -25,6 +26,10 @@ export type RealPrepOptions = {
   loadAas?: () => Promise<ModelAas>
   /** 만든 학습 데이터셋을 DeployEngine 쪽에서 다시 읽는 법. 기본은 DeployEngine 목록. */
   readReady?: (want: ReadyWant) => Promise<ReadyDatasetItem | null>
+  /** 같은 모델 · 같은 원본 파일(지문)로 앞서 만든 학습 데이터를 AI 엔진 목록에서 찾는 법. 기본은 DeployEngine 목록. 못 읽으면 null 이어도 된다. */
+  findMade?: (want: MadeWant) => Promise<ReadyDatasetItem | null>
+  /** 원본 파일의 지문(sha256 16진). 기본은 브라우저의 crypto.subtle. 못 구하면 null. */
+  fingerprint?: (file: File) => Promise<string | null>
   /** 다시 읽기 사이에 쉬는 시간(초). */
   intervalSeconds?: number
   pause?: (seconds: number) => Promise<void>
@@ -77,6 +82,24 @@ async function deployReady(want: ReadyWant): Promise<ReadyDatasetItem | null> {
   return null
 }
 
+/** 앞서 만든 것을 찾는 열쇠: 모델의 판 번호 + 원본 파일 지문(sha256 16진). */
+export type MadeWant = { versionId: number; fingerprint: string }
+
+/** 목록은 새것부터 온다 — 처음 맞는 것이 가장 최근에 만든 것이다. 못 읽으면 null(말없이 새로 만든다). */
+async function deployMade(want: MadeWant): Promise<ReadyDatasetItem | null> {
+  const tag = shortFingerprint(want.fingerprint)
+  let before: number | string | null = null
+  for (let page = 0; page < READY_PAGES; page++) {
+    const r = await deploy.listReadyDatasets({ limit: 100, before })
+    if (r.kind !== "ok") return null
+    const hit = r.data.items.find((i) => i.build_ai_model_version_id === want.versionId && fingerprintFromName(i.name) === tag)
+    if (hit) return hit
+    if (r.data.next_before === null || r.data.next_before === undefined) return null
+    before = r.data.next_before
+  }
+  return null
+}
+
 /** 한 줄이 막혀 일을 멈출 때 던진다. 문제는 이미 상태에 적혔거나 함께 실려 있다. */
 class Stop extends Error {
   problem: PrepProblem | null
@@ -88,10 +111,15 @@ class Stop extends Error {
 
 const count = (n: number) => n.toLocaleString("ko-KR")
 
-export function realPrepPort({ model, engine = createDatasetEngine(), loadAas, readReady, intervalSeconds = PREP_POLL_SECONDS, pause = sleepFor, now = () => new Date() }: RealPrepOptions): PrepPort {
+export function realPrepPort({ model, engine = createDatasetEngine(), loadAas, readReady, findMade, fingerprint = fingerprintOf, intervalSeconds = PREP_POLL_SECONDS, pause = sleepFor, now = () => new Date() }: RealPrepOptions): PrepPort {
   let state: PrepState = EMPTY_PREP
   let legacyId: string | null = null
   let buildId: string | null = null
+  // 올린 원본 파일의 지문(2단계에서 구한다). 구하는 중이거나 못 구했으면 null.
+  let fingerprintHex: string | null = null
+  let fingerprintTask: Promise<void> = Promise.resolve()
+  // 짝 맞추기 끝에 엔진이 낸 열. 사람이 이것과 다르게 골랐는지 본다.
+  let suggested = new Map<string, string | null>()
   // 파일을 바꾸거나 새로 올리면 앞 일의 늦은 답은 버린다.
   let epoch = 0
 
@@ -134,6 +162,21 @@ export function realPrepPort({ model, engine = createDatasetEngine(), loadAas, r
     return state
   }
 
+  /** 앞서 만든 학습 데이터 찾기. 지문 · 모델 판 번호가 없거나 목록을 못 읽으면 null — 아무 말 없이 새로 만든다. */
+  async function lookupMade(mine: number): Promise<ReadyDatasetItem | null> {
+    await fingerprintTask
+    if (mine !== epoch) throw new Stop()
+    if (!fingerprintHex || model.versionId === null) return null
+    try {
+      const found = await (findMade ?? deployMade)({ versionId: model.versionId, fingerprint: fingerprintHex })
+      if (mine !== epoch) throw new Stop()
+      return found
+    } catch (e) {
+      if (e instanceof Stop) throw e
+      return null
+    }
+  }
+
   const missing = (what: string): Stop => new Stop({ code: "prep.not_ready", message: what, issues: [] })
 
   return {
@@ -143,6 +186,11 @@ export function realPrepPort({ model, engine = createDatasetEngine(), loadAas, r
         [prepLine("upload", "ingest", "파일을 올려요"), prepLine("source", "ingest", "데이터 위치를 등록해요"), prepLine("check", "ingest", "파일을 읽을 수 있는지 확인해요"), prepLine("discover", "ingest", "표 구조를 찾아요"), prepLine("register", "ingest", "열과 행을 세요")],
         async (mine) => {
           legacyId = buildId = null
+          fingerprintHex = null
+          fingerprintTask = fingerprint(file).then(
+            (hex) => void (mine === epoch && (fingerprintHex = hex)),
+            () => undefined,
+          )
           const up = await step(mine, "upload", async () => {
             const r = await engine.ingestion.upload(file)
             return { value: r, detail: `표 ${count(r.tables.length)}개 · ${r.storage === "s3" ? "객체 저장소" : "서버 저장소"}` }
@@ -188,19 +236,30 @@ export function realPrepPort({ model, engine = createDatasetEngine(), loadAas, r
             return { value: r, detail: `${count(r.items.length)}칸` }
           })
           buildId = build.build_id
-          update((s) => ({ ...s, stage: "reviewed", rows: reviewToRows(review), blocking: review.blocking_issues }))
+          const reviewed = reviewToRows(review)
+          suggested = new Map(reviewed.map((r) => [r.inputId, r.column]))
+          update((s) => ({ ...s, stage: "reviewed", rows: reviewed, blocking: review.blocking_issues }))
         },
       )
     },
 
-    async generate(rows: PrepRow[]) {
+    async generate(rows: PrepRow[], how: GenerateHow = "auto") {
       return launch(
         "generate",
         [prepLine("decide", "generate", "고른 짝을 엔진에 보내요"), prepLine("confirm", "generate", "짝을 확정해요"), prepLine("generate", "generate", "학습 데이터를 만들어요"), prepLine("readback", "generate", "만든 데이터를 AI 엔진에서 확인해요")],
         async (mine) => {
           if (state.stage === "none" || state.stage === "ingested" || buildId === null) throw missing("먼저 짝 맞추기를 끝내 주세요.")
           const build = buildId
-          update((s) => ({ ...s, rows, dataset: null }))
+          update((s) => ({ ...s, rows, dataset: null, found: null, stage: "reviewed" }))
+          // 같은 모델 · 같은 원본 파일로 앞서 만든 것이 있으면 새로 만들지 않고 쓴다(새로 만들기를 고르면 건너뛴다). 목록을 못 읽으면 말없이 새로 만든다.
+          const earlier = how === "new" ? null : await lookupMade(mine)
+          if (earlier) {
+            const dataset: PrepDataset = { id: earlier.ai_ready_dataset_id, name: earlier.name, rows: earlier.record_count, columns: earlier.column_count, notes: [], reused: true }
+            const changed = rows.some((r) => (suggested.get(r.inputId) ?? null) !== r.column)
+            const ask = how === "auto" && changed
+            update((s) => ({ ...s, lines: s.lines.filter((l) => l.op !== "generate"), found: ask ? dataset : null, ...(ask ? {} : { stage: "generated" as const, dataset }) }))
+            return
+          }
           await step(mine, "decide", async () => {
             const review = await engine.mapping.decide(build, decisionsFor(rows))
             update((s) => ({ ...s, blocking: review.blocking_issues }))
@@ -210,7 +269,7 @@ export function realPrepPort({ model, engine = createDatasetEngine(), loadAas, r
           await step(mine, "confirm", async () => ({ value: await engine.mapping.confirm(build), detail: null }))
           const made = await step(mine, "generate", async () => {
             const stamp = now().toISOString().slice(0, 16).replace(/[-:T]/g, "")
-            const d = await engine.mapping.generate(build, { outputFormat: "csv", catalogKey: model.id, name: `${model.id}-ai-ready-${stamp}`, ...(model.task ? { task: model.task } : {}) })
+            const d = await engine.mapping.generate(build, { outputFormat: "csv", catalogKey: model.id, name: nameWithFingerprint(`${model.id}-ai-ready-${stamp}`, fingerprintHex), ...(model.task ? { task: model.task } : {}) })
             const v = validationLines(d.validation)
             if (v.failed) throw new Stop({ code: "dataset_engine.validation_failed", message: "만든 데이터가 엔진의 검사를 통과하지 못했어요.", issues: v.blocking })
             return { value: { d, notes: v.notes }, detail: `${count(d.record_count)}행 · 열 ${count(d.column_count)}개` }

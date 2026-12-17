@@ -4,7 +4,7 @@ import { StatusTag, type Tone } from "@/components/works/primitives"
 import { PrepLines, PrepProblemBox } from "@/components/works/training-steps/prep-lines"
 import { humanLines } from "@/lib/text/plain-issue"
 import { candidateOf, type PrepRow, type PrepStatus } from "@/lib/works/train/prep-rows"
-import type { PrepState } from "@/lib/works/train/prep-state"
+import type { GenerateHow, PrepDataset, PrepState } from "@/lib/works/train/prep-state"
 
 const STATUS: Record<PrepStatus, { label: string; tone: Tone }> = {
   matched: { label: "자동 연결", tone: "success" },
@@ -23,11 +23,16 @@ type Props = {
   rows: PrepRow[]
   onChoose: (inputId: string, column: string | null) => void
   onRetry: () => void
-  onGenerate: () => void
+  /** 확정하고 만들기. 앞서 만든 것을 쓸지(reuse) · 새로 만들지(new) · 알아서(auto). */
+  onGenerate: (how: GenerateHow) => void
   onBack: () => void
   onNext: () => void
   headingRef?: React.Ref<HTMLHeadingElement>
 }
+
+/** 앞서 만든 학습 데이터를 알리는 한 줄. */
+export const reuseLine = (d: PrepDataset): string =>
+  `이미 만든 학습 데이터를 써요 — ${d.name ?? "이름 없음"} · ${d.rows === null ? "행 수 아직 없음" : `${d.rows.toLocaleString("ko-KR")}행`} · ${d.columns === null ? "열 수 아직 없음" : `열 ${d.columns.toLocaleString("ko-KR")}개`}`
 
 const tally = (rows: PrepRow[], s: PrepStatus) => rows.filter((r) => r.status === s).length
 
@@ -124,7 +129,26 @@ export function PrepReal(p: Props) {
 
         {state.problem ? <PrepProblemBox problem={state.problem} /> : null}
 
-        {made && state.dataset ? (
+        {state.found && !made ? (
+          <div role="status" className="flex flex-col gap-2 rounded-2xl bg-warning/12 p-5 ring-1 ring-warning/50">
+            <p className="font-semibold">같은 모델 · 같은 파일로 만든 학습 데이터가 있어요</p>
+            <p className="text-[15px]">{reuseLine(state.found)}</p>
+            <p className="text-sm text-muted-foreground">짝을 고쳤다면 새로 만드는 편이 맞아요. 그대로라면 만들어 둔 것을 써도 돼요.</p>
+          </div>
+        ) : null}
+
+        {made && state.dataset?.reused ? (
+          <div className="flex flex-col items-start gap-3 rounded-2xl bg-success/10 p-5">
+            <span className="flex items-center gap-2 font-semibold text-success">
+              <CheckCircle2 aria-hidden className="size-5" /> {reuseLine(state.dataset)}
+            </span>
+            <button type="button" onClick={() => p.onGenerate("new")} disabled={busy} className={SECONDARY}>
+              새로 만들기
+            </button>
+          </div>
+        ) : null}
+
+        {made && state.dataset && !state.dataset.reused ? (
           <div className="flex flex-col gap-3 rounded-2xl bg-success/10 p-5">
             <span className="flex items-center gap-2 font-semibold text-success">
               <CheckCircle2 aria-hidden className="size-5" /> 학습 데이터를 만들었어요
@@ -171,8 +195,17 @@ export function PrepReal(p: Props) {
             <button type="button" onClick={p.onNext} className={PRIMARY}>
               다음: 추가 학습 <ArrowRight aria-hidden className="size-4" />
             </button>
+          ) : state.found && state.stage === "reviewed" && !busy ? (
+            <>
+              <button type="button" onClick={() => p.onGenerate("reuse")} className={PRIMARY}>
+                이미 만든 것 쓰기
+              </button>
+              <button type="button" onClick={() => p.onGenerate("new")} className={SECONDARY}>
+                새로 만들기
+              </button>
+            </>
           ) : (
-            <button type="button" onClick={p.onGenerate} disabled={state.stage !== "reviewed" || busy} className={PRIMARY}>
+            <button type="button" onClick={() => p.onGenerate("auto")} disabled={state.stage !== "reviewed" || busy} className={PRIMARY}>
               {state.running === "generate" ? "만드는 중…" : "확정하고 학습 데이터 만들기"}
             </button>
           )}

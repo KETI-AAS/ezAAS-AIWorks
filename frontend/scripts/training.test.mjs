@@ -414,50 +414,104 @@ test("설정 칸 ⓘ: 반복 횟수는 부스팅 횟수이고 신경망 epoch �
   assert.match(t, /잎 개수 \(Num leaves\).*LightGBM 이 트리 한 그루에 만들 수 있는 잎/)
 })
 
-test("기존 모델과 맞대기: 두 쪽에 다 있고 방향을 아는 지표만, 비율 지표는 % 와 %p, 클수록 좋음 여부에 따라 나아짐 · 나빠짐", async () => {
+test("기존 모델과 맞대기: 엔진이 준 지표를 모두 싣고, 기존 값이 있는 것만 맞댄다 — 소수 넷째 자리 · 비율 지표는 0~1 단위 · 방향을 아는 것만 나아짐 · 나빠짐", async () => {
   const { compareRows } = await load("lib/works/train/run-view.ts")
   const directions = [{ name: "accuracy", higher_is_better: true }, { name: "rmse", higher_is_better: false }, { name: "r2", higher_is_better: true }, { name: "f1", higher_is_better: true }]
   const base = { metrics: [{ name: "accuracy", value: 90.5 }, { name: "rmse", value: 0.5 }, { name: "r2", value: 0.8 }, { name: "mae", value: 0.3 }], measured: true, versionId: 5 }
-  const report = { run: { base_ai_model_version_id: 5 }, result: { metrics: { accuracy: 0.9123, rmse: 0.4, r2: 0.8, mae: 0.2 } } }
-  assert.deepEqual(compareRows(base, report, directions), [
-    { name: "accuracy", base: "90.5%", now: "91.2%", diff: "+0.7%p", better: true },
-    { name: "rmse", base: "0.5", now: "0.4", diff: "-0.1", better: true },
-    { name: "r2", base: "0.8", now: "0.8", diff: "0", better: null },
+  const report = { run: { base_ai_model_version_id: 5 }, result: { metrics: { accuracy: 0.9123, rmse: 0.4, r2: 0.8, mae: 0.2, f1: 0.9 } } }
+  assert.deepEqual(compareRows(base, report, directions).map((r) => [r.name, r.base, r.now, r.diff, r.better, r.word]), [
+    ["accuracy", "0.9050", "0.9123", "+0.0073", true, "나아졌어요"],
+    ["rmse", "0.5000", "0.4000", "-0.1000", true, "나아졌어요"],
+    ["r2", "0.8000", "0.8000", "0.0000", null, "같아요"],
+    ["mae", "0.3000", "0.2000", "-0.1000", null, null],
+    ["f1", "—", "0.9000", "—", null, null],
   ])
   const worse = compareRows(base, { run: {}, result: { metrics: { rmse: 0.75 } } }, directions)
-  assert.deepEqual(worse.map((r) => [r.name, r.diff, r.better]), [["rmse", "+0.25", false]])
+  assert.deepEqual(worse.map((r) => [r.name, r.diff, r.better]), [["rmse", "+0.2500", false]])
 })
 
-test("기존 모델과 맞댈 출처가 없으면 줄을 만들지 않는다: 점수 없는 모델 · 다른 판에서 시작한 학습 · 겹치는 지표 없음 · 보고 없음", async () => {
+test("기존 모델과 맞댈 출처가 없어도 엔진이 준 지표는 모두 보인다: 기존 모델 · 차이는 「—」, 방향을 모르면 숫자만, 보고가 없으면 줄이 없다", async () => {
   const { compareRows } = await load("lib/works/train/run-view.ts")
   const directions = [{ name: "rmse", higher_is_better: false }]
   const base = { metrics: [{ name: "rmse", value: 0.5 }], measured: true, versionId: 5 }
   const report = { run: { base_ai_model_version_id: 5 }, result: { metrics: { rmse: 0.4 } } }
-  assert.equal(compareRows(base, report, directions).length, 1)
-  assert.deepEqual(compareRows(null, report, directions), [])
-  assert.deepEqual(compareRows({ ...base, measured: false }, report, directions), [])
-  assert.deepEqual(compareRows({ ...base, versionId: 9 }, report, directions), [], "다른 판에서 시작한 학습")
-  assert.deepEqual(compareRows({ ...base, metrics: [{ name: "mae", value: 0.5 }] }, report, directions), [])
-  assert.deepEqual(compareRows({ ...base, metrics: [{ name: "rmse", value: NaN }] }, report, directions), [])
+  const dash = (rows) => rows.map((r) => [r.name, r.base, r.now, r.diff, r.hasBase])
+  assert.equal(compareRows(base, report, directions)[0].hasBase, true)
+  assert.deepEqual(dash(compareRows(null, report, directions)), [["rmse", "—", "0.4000", "—", false]])
+  assert.deepEqual(dash(compareRows({ ...base, measured: false }, report, directions)), [["rmse", "—", "0.4000", "—", false]])
+  assert.deepEqual(dash(compareRows({ ...base, versionId: 9 }, report, directions)), [["rmse", "—", "0.4000", "—", false]], "다른 판에서 시작한 학습")
+  assert.deepEqual(dash(compareRows({ ...base, metrics: [{ name: "mae", value: 0.5 }] }, report, directions)), [["rmse", "—", "0.4000", "—", false]])
+  assert.deepEqual(dash(compareRows({ ...base, metrics: [{ name: "rmse", value: NaN }] }, report, directions)), [["rmse", "—", "0.4000", "—", false]])
   assert.deepEqual(compareRows(base, null, directions), [])
-  assert.deepEqual(compareRows(base, report, []), [], "방향을 모르는 지표는 싣지 않는다")
+  const unknown = compareRows(base, report, [])[0]
+  assert.deepEqual([unknown.diff, unknown.better, unknown.word], ["-0.1000", null, null], "방향을 모르면 숫자만 보이고 나아졌다 · 나빠졌다고 하지 않는다")
 })
 
-test("결과 화면: 맞댈 출처가 있으면 지표 · 기존 모델 · 이번 학습 · 차이 표가, 없으면 표 없이 「아직 없음」", async () => {
+test("지표 숫자: 소수 넷째 자리로 보이고 온전한 값은 title 에 있다 — 기존 대비 · 이번 학습 · 표 · 세부 지표 모두", async () => {
+  const { fixed4, metricRows, reportScore, compareRows } = await load("lib/works/train/run-view.ts")
+  const { ResultStep } = await load("components/works/training-steps/result-step.tsx")
+  assert.equal(fixed4(0.025873243), "0.0259")
+  assert.equal(fixed4(-0.00001), "0.0000", "반올림해서 -0.0000 이 되면 부호를 뗀다")
+  const report = { run: { base_ai_model_version_id: 5 }, result: { primary_metric_name: "rmse", primary_metric_value: 0.025873243123, metrics: { rmse: 0.025873243123, mae: 0.019754321, r2: -0.10804 } } }
+  assert.deepEqual(metricRows(report).map((m) => [m.name, m.value, m.full]), [["rmse", "0.0259", "0.025873243123"], ["mae", "0.0198", "0.019754321"], ["r2", "-0.1080", "-0.10804"]])
+  assert.deepEqual([reportScore(report).value, reportScore(report).full], ["0.0259", "0.025873243123"])
+  const row = compareRows({ metrics: [{ name: "rmse", value: 0.0159 }], measured: true, versionId: 5 }, report, [{ name: "rmse", higher_is_better: false }])[0]
+  assert.deepEqual([row.base, row.now, row.diff, row.baseTitle, row.nowTitle], ["0.0159", "0.0259", "+0.0100", "0.0159", "0.025873243123"])
+  assert.equal(row.diffTitle, "+0.00997324", "차이의 온전한 값(부동소수 찌꺼기만 뺀 값)")
+  const run = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null, report: { ...report, recipe: {}, model_file: null, events: [], container: null, log: null } }
+  const html = render(ResultStep, { base: null, split: null, exampleHref: null, register: noop, onRestart: null, modelHref: null, run, compare: { metrics: [{ name: "rmse", value: 0.0159 }], measured: true, versionId: 5 }, directions: [{ name: "rmse", higher_is_better: false }] })
+  assert.match(html, /title="0\.025873243123"[^>]*>0\.0259</)
+  assert.match(html, /title="-0\.10804"[^>]*>-0\.1080</)
+  assert.match(text(html), /기존 대비 \+0\.0100 RMSE \(평균 제곱근 오차\): 기존 0\.0159 → 이번 0\.0259 · 나빠졌어요/)
+  assert.doesNotMatch(text(html), /0\.025873/, "온전한 값은 보이는 글이 아니라 title 에만")
+})
+
+test("지표 이름: 기술 이름에 우리말을 붙이고 모르는 이름은 그대로, 기존 값이 없는 지표도 표에 있다(기존 모델 · 차이 「—」)", async () => {
+  const { metricLabel } = await load("lib/works/train/run-view.ts")
+  const { ResultStep } = await load("components/works/training-steps/result-step.tsx")
+  assert.equal(metricLabel("rmse"), "RMSE (평균 제곱근 오차)")
+  assert.equal(metricLabel("mae"), "MAE (평균 절대 오차)")
+  assert.equal(metricLabel("r2"), "R² (결정 계수)")
+  assert.equal(metricLabel("custom_score"), "custom_score")
+  assert.equal(metricLabel("constructor"), "constructor", "객체 기본 속성 이름도 그대로")
+  const run = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null, report: { run: { base_ai_model_version_id: 5 }, recipe: {}, result: { primary_metric_name: "rmse", primary_metric_value: 0.4, metrics: { rmse: 0.4, r2: 0.9, custom_score: 3 } }, model_file: null, events: [], container: null, log: null } }
+  const compare = { metrics: [{ name: "rmse", value: 0.5 }], measured: true, versionId: 5 }
+  const t = text(render(ResultStep, { base: null, split: null, exampleHref: null, register: noop, onRestart: null, modelHref: null, run, compare, directions: [{ name: "rmse", higher_is_better: false }] }))
+  assert.match(t, /지표 기존 모델 이번 학습 차이 RMSE \(평균 제곱근 오차\) 0\.5000 0\.4000 -0\.1000 · 나아졌어요 R² \(결정 계수\) — 0\.9000 — custom_score — 3\.0000 —/)
+})
+
+test("결정 계수(r2)가 0 보다 작으면 표 밑에 한 줄 — 까닭 · 행 수는 말하지 않고, 0 이상이거나 r2 가 없으면 줄이 없다", async () => {
+  const { ResultStep, NEGATIVE_R2_NOTE } = await load("components/works/training-steps/result-step.tsx")
+  assert.equal(NEGATIVE_R2_NOTE, "R² 가 0 보다 작아요 — 평가 데이터에서 평균값만 답하는 것보다 못했어요.")
+  const shown = (metrics) => {
+    const run = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null, report: { run: {}, recipe: {}, result: { primary_metric_name: "rmse", primary_metric_value: 0.1, metrics }, model_file: null, events: [], container: null, log: null } }
+    return text(render(ResultStep, { base: null, split: null, exampleHref: null, register: noop, onRestart: null, modelHref: null, run, compare: null, directions: [] }))
+  }
+  const neg = shown({ rmse: 0.1, r2: -0.10804 })
+  assert.match(neg, /R² 가 0 보다 작아요 — 평가 데이터에서 평균값만 답하는 것보다 못했어요\./)
+  assert.doesNotMatch(NEGATIVE_R2_NOTE, /행|때문|이유|적어서|부족/, "까닭 · 행 수는 적지 않는다")
+  assert.doesNotMatch(shown({ rmse: 0.1, r2: 0.2 }), /R² 가 0 보다 작아요/)
+  assert.doesNotMatch(shown({ rmse: 0.1, r2: 0 }), /R² 가 0 보다 작아요/)
+  assert.doesNotMatch(shown({ rmse: 0.1 }), /R² 가 0 보다 작아요/)
+})
+
+test("결과 화면: 기존 모델 점수가 있으면 표에 기존 모델 · 차이가 같이, 없으면 「—」 로 표는 그대로 있고 기존 대비는 「아직 없음」", async () => {
   const { ResultStep } = await load("components/works/training-steps/result-step.tsx")
   const props = { base: { name: "기존", version: "v1" }, split: null, exampleHref: null, register: noop, onRestart: null, modelHref: null }
   const run = { jobId: 3, job: { job_id: 3, status: "succeeded" }, logs: null, datasetName: null, trainRows: null, testRows: null, createdBy: null, note: null, report: { run: { base_ai_model_version_id: 5 }, recipe: {}, result: { primary_metric_name: "rmse", primary_metric_value: 0.4, metrics: { rmse: 0.4, r2: 0.9 } }, model_file: null, events: [], container: null, log: null } }
   const directions = [{ name: "rmse", higher_is_better: false }, { name: "r2", higher_is_better: true }]
   const compare = { metrics: [{ name: "rmse", value: 0.5 }, { name: "r2", value: 0.8 }], measured: true, versionId: 5 }
   const shown = render(ResultStep, { ...props, run, compare, directions })
-  assert.match(text(shown), /지표 기존 모델 이번 학습 차이 rmse 0\.5 0\.4 -0\.1 · 나아졌어요 r2 0\.8 0\.9 \+0\.1 · 나아졌어요/)
-  assert.match(text(shown), /기존 대비 -0\.1 rmse: 기존 0\.5 → 이번 0\.4 · 나아졌어요/)
+  assert.match(text(shown), /지표 기존 모델 이번 학습 차이 RMSE \(평균 제곱근 오차\) 0\.5000 0\.4000 -0\.1000 · 나아졌어요 R² \(결정 계수\) 0\.8000 0\.9000 \+0\.1000 · 나아졌어요/)
+  assert.match(text(shown), /기존 대비 -0\.1000 RMSE \(평균 제곱근 오차\): 기존 0\.5000 → 이번 0\.4000 · 나아졌어요/)
   assert.match(text(shown), /등록할 때 적어 둔 값이라/)
-  for (const absent of [{ compare: null, directions }, { compare, directions: [] }, { compare: { ...compare, measured: false }, directions }]) {
+  for (const absent of [{ compare: null, directions }, { compare: { ...compare, measured: false }, directions }]) {
     const t = text(render(ResultStep, { ...props, run, ...absent }))
-    assert.doesNotMatch(t, /기존 모델 이번 학습 차이/)
+    assert.match(t, /지표 기존 모델 이번 학습 차이 RMSE \(평균 제곱근 오차\) — 0\.4000 — R² \(결정 계수\) — 0\.9000 —/)
+    assert.doesNotMatch(t, /등록할 때 적어 둔 값이라/, "맞댈 기존 값이 없으면 안내도 없다")
     assert.match(t, /기존 대비 아직 없음/)
   }
+  assert.match(text(render(ResultStep, { ...props, run, compare, directions: [] })), /기존 대비 -0\.1000 RMSE \(평균 제곱근 오차\): 기존 0\.5000 → 이번 0\.4000(?! · )/, "방향을 모르면 숫자만")
 })
 
 // ---- 학습 2 · 3단계 화면 · 4단계 데이터 (실제) · 견본은 그대로
@@ -517,6 +571,33 @@ test("3단계(실제): 자동 연결 · 확인 필요 · 짝 없음 수와 엔�
   assert.match(shown, /막힘/)
   assert.match(shown, /기대 \[x, y\], 실제 \[x\]/)
   assert.doesNotMatch(shown, /INPUT_X|INPUT_ORDER/, "엔진 코드 머리는 떼고 우리말 글만")
+})
+
+test("3단계(실제) 다시 쓰기: 앞서 만든 것을 쓰면 그 줄과 「새로 만들기」, 짝을 고쳐서 묻는 중이면 두 단추(이미 만든 것 쓰기 · 새로 만들기), 누르면 알맞은 방식으로 부른다", async () => {
+  const { PrepReal, reuseLine } = await load("components/works/training-steps/prep-real.tsx")
+  const { reviewToRows } = await load("lib/works/train/prep-rows.ts")
+  const rows = reviewToRows(REVIEW)
+  const asked = []
+  const props = { fileName: "a.csv", rows, onChoose: noop, onRetry: noop, onGenerate: (how) => asked.push(how), onBack: noop, onNext: noop }
+  const earlier = { id: 77, name: "reg-9-ai-ready-202612161000 · f0123456789ab", rows: 199, columns: 6, notes: [], reused: true }
+  assert.equal(reuseLine(earlier), "이미 만든 학습 데이터를 써요 — reg-9-ai-ready-202612161000 · f0123456789ab · 199행 · 열 6개")
+  const used = render(PrepReal, { ...props, state: await prepState({ stage: "generated", rows, dataset: earlier }) })
+  assert.match(text(used), /이미 만든 학습 데이터를 써요 — reg-9-ai-ready-202612161000 · f0123456789ab · 199행 · 열 6개/)
+  assert.match(text(used), /새로 만들기/)
+  assert.match(text(used), /다음: 추가 학습/)
+  assert.doesNotMatch(text(used), /학습 데이터를 만들었어요/)
+  const ask = render(PrepReal, { ...props, state: await prepState({ stage: "reviewed", rows, found: earlier }) })
+  assert.match(text(ask), /같은 모델 · 같은 파일로 만든 학습 데이터가 있어요 이미 만든 학습 데이터를 써요 — reg-9-ai-ready-202612161000/)
+  assert.match(text(ask), /이미 만든 것 쓰기 새로 만들기/)
+  assert.doesNotMatch(text(ask), /확정하고 학습 데이터 만들기/, "묻는 동안은 알아서 만들기 단추가 없다")
+  assert.doesNotMatch(text(await prepState({ stage: "reviewed", rows }).then((state) => render(PrepReal, { ...props, state }))), /이미 만든/)
+  // 단추가 부르는 방식: 알아서 · 쓰기 · 새로
+  const tree = PrepReal({ ...props, state: await prepState({ stage: "reviewed", rows, found: earlier }) })
+  const buttons = []
+  const walk = (n) => { if (!n || typeof n !== "object") return; if (Array.isArray(n)) return n.forEach(walk); if (n.type === "button" && n.props.onClick) buttons.push(n); walk(n.props?.children) }
+  walk(tree)
+  for (const b of buttons) b.props.onClick()
+  assert.deepEqual(asked, ["reuse", "new"])
 })
 
 test("4단계(실제): 데이터셋 고르는 칸이 없고 만든 데이터의 이름 · 행 수를 쓰며, 만든 것이 없으면 그렇다고 말하고 2단계로 보낸다", async () => {

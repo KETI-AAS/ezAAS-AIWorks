@@ -278,7 +278,7 @@ export function Training({ data, register, mode = "sample" }: { data: TrainingDa
           rows={prepRows}
           onChoose={(inputId, column) => setPrepRows((rows) => rows.map((r) => (r.inputId === inputId ? chooseColumn(r, column) : r)))}
           onRetry={() => prep.run((from) => from.map())}
-          onGenerate={() => prep.run((from) => from.generate(prepRows))}
+          onGenerate={(how) => prep.run((from) => from.generate(prepRows, how))}
           onBack={() => setStep("data")}
           onNext={() => setStep("train")}
           headingRef={headingRef}

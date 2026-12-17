@@ -45,17 +45,52 @@ export function verdictText(report: TrainRunReport | null): string | null {
   return typeof v === "string" && Object.hasOwn(VERDICTS, v) ? VERDICTS[v] : null
 }
 
-/** 보고의 지표. 숫자인 것만, 반올림하지 않는다. */
-export function metricRows(report: TrainRunReport | null): { name: string; value: string }[] {
-  const metrics = report?.result?.metrics
-  if (typeof metrics !== "object" || metrics === null || Array.isArray(metrics)) return []
-  return Object.entries(metrics).flatMap(([name, value]) => (typeof value === "number" && Number.isFinite(value) ? [{ name, value: String(value) }] : []))
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v)
+
+/** 지표 숫자는 소수 넷째 자리까지 보인다. 온전한 값은 title(마우스를 올리면 뜨는 글)에 넣는다. 반올림해서 -0.0000 이 되면 부호를 뗀다. */
+export const fixed4 = (n: number): string => {
+  const s = n.toFixed(4)
+  return /^-0\.0+$/.test(s) ? s.slice(1) : s
 }
 
-export function reportScore(report: TrainRunReport | null): { name: string; value: string } | null {
+/** 지표 이름 → 기술 이름 + 우리말. 모르는 이름은 받은 그대로. */
+const METRIC_LABELS: Record<string, string> = {
+  rmse: "RMSE (평균 제곱근 오차)",
+  mae: "MAE (평균 절대 오차)",
+  mse: "MSE (평균 제곱 오차)",
+  mape: "MAPE (평균 절대 비율 오차)",
+  r2: "R² (결정 계수)",
+  accuracy: "Accuracy (정확도)",
+  precision: "Precision (정밀도)",
+  recall: "Recall (재현율)",
+  f1: "F1 (F1 점수)",
+  roc_auc: "ROC AUC (곡선 아래 면적)",
+  auc: "AUC (곡선 아래 면적)",
+}
+export const metricLabel = (name: string): string => (Object.hasOwn(METRIC_LABELS, name.toLowerCase()) ? METRIC_LABELS[name.toLowerCase()] : name)
+
+export type MetricCell = { name: string; label: string; value: string; full: string }
+const cell = (name: string, n: number): MetricCell => ({ name, label: metricLabel(name), value: fixed4(n), full: String(n) })
+
+/** 보고의 지표. 숫자인 것만 · 소수 넷째 자리까지(온전한 값은 full). */
+export function metricRows(report: TrainRunReport | null): MetricCell[] {
+  const metrics = report?.result?.metrics
+  if (typeof metrics !== "object" || metrics === null || Array.isArray(metrics)) return []
+  return Object.entries(metrics).flatMap(([name, value]) => (finite(value) ? [cell(name, value)] : []))
+}
+
+export function reportScore(report: TrainRunReport | null): MetricCell | null {
   const name = report?.result?.primary_metric_name
   const value = report?.result?.primary_metric_value
-  return typeof name === "string" && typeof value === "number" && Number.isFinite(value) ? { name, value: String(value) } : null
+  return typeof name === "string" && finite(value) ? cell(name, value) : null
+}
+
+/** 평가 점수 r2 가 0 보다 작으면 true — 평균값만 답하는 것보다 못했다는 뜻이다(r2 의 정의). 까닭은 말하지 않는다. */
+export function negativeR2(report: TrainRunReport | null): boolean {
+  const metrics = report?.result?.metrics
+  if (typeof metrics !== "object" || metrics === null || Array.isArray(metrics)) return false
+  const v = (metrics as Record<string, unknown>).r2
+  return finite(v) && v < 0
 }
 
 const count = (n: number | null) => (n === null ? NOT_YET : `${n.toLocaleString("ko-KR")}행`)
@@ -80,44 +115,60 @@ export type CompareBase = {
 }
 
 export type CompareRow = {
+  /** 엔진이 준 기술 이름(맞대는 열쇠). */
   name: string
+  /** 화면에 쓰는 이름 — 기술 이름 + 우리말. */
+  label: string
+  /** 기존 모델 점수. 기존 값이 없으면 「—」. */
   base: string
   now: string
+  /** 차이. 기존 값이 없으면 「—」. */
   diff: string
-  /** 나아졌나. 같으면 null. */
+  /** 나아졌나. 같거나 방향을 모르면 null. */
   better: boolean | null
+  /** 「나아졌어요」 · 「나빠졌어요」 · 「같아요」. 기존 값이 없거나 방향을 모르면 null. */
+  word: string | null
+  hasBase: boolean
+  /** 마우스를 올리면 뜨는 온전한 값. */
+  baseTitle: string
+  nowTitle: string
+  diffTitle: string
 }
 
-const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v)
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
+const NO_VALUE = "—"
 
 /**
- * 기존 모델 점수와 이번 학습 점수를 맞댄 줄. 두 쪽에 다 있고 엔진이 방향(클수록 좋음 여부)을 아는 지표만 싣는다.
- * 보고가 다른 판에서 시작했다고 하면(run.base_ai_model_version_id 가 다름) 비워 둔다. 값은 지어내지 않는다.
- * 0~1 비율 지표(정확도 등)는 기존 값이 %(소수 한 자리)라서 양쪽을 % 로 맞추고 차이는 %p 로 쓴다.
+ * 엔진이 돌려준 모든 지표의 줄. 기존 모델 점수가 있는 지표는 맞대고(차이 · 나아짐 여부), 없는 지표는 기존 모델 · 차이를 「—」 로 둔다.
+ * 기존 모델 점수가 쓸 수 없는 경우(점수 없는 모델 · 보고가 다른 판에서 시작) 모든 줄이 「—」 이다. 값은 지어내지 않는다.
+ * 0~1 비율 지표(정확도 등)의 기존 값은 %(소수 한 자리)로 등록돼 있어 100 으로 나눠 엔진 값과 같은 단위(0~1)로 맞춘다 — 차이도 같은 단위.
  */
 export function compareRows(base: CompareBase | null, report: TrainRunReport | null, directions: TrainMetric[]): CompareRow[] {
-  if (!base || !base.measured) return []
-  const started = report?.run?.base_ai_model_version_id
-  if (finite(started) && base.versionId !== null && started !== base.versionId) return []
   const metrics = report?.result?.metrics
   if (typeof metrics !== "object" || metrics === null || Array.isArray(metrics)) return []
-  const rows: CompareRow[] = []
-  for (const d of directions) {
-    const before = base.metrics.find((m) => m.name === d.name)?.value
-    const after = (metrics as Record<string, unknown>)[d.name]
-    if (!finite(before) || !finite(after)) continue
-    const ratio = RATIO_METRICS.has(d.name)
-    const now = ratio ? Math.round(after * 1000) / 10 : after
-    const diff = ratio ? Math.round((now - before) * 10) / 10 : Number((now - before).toPrecision(6))
-    const unit = ratio ? "%" : ""
-    rows.push({
-      name: d.name,
-      base: `${before}${unit}`,
-      now: `${now}${unit}`,
-      diff: `${signed(diff)}${ratio ? "%p" : ""}`,
-      better: diff === 0 ? null : d.higher_is_better ? diff > 0 : diff < 0,
-    })
-  }
-  return rows
+  const started = report?.run?.base_ai_model_version_id
+  const usable = base !== null && base.measured && !(finite(started) && base.versionId !== null && started !== base.versionId)
+  return Object.entries(metrics).flatMap(([name, after]): CompareRow[] => {
+    if (!finite(after)) return []
+    const registered = usable ? base.metrics.find((m) => m.name === name)?.value : undefined
+    const row = { name, label: metricLabel(name), now: fixed4(after), nowTitle: String(after) }
+    if (!finite(registered)) return [{ ...row, base: NO_VALUE, diff: NO_VALUE, better: null, word: null, hasBase: false, baseTitle: "", diffTitle: "" }]
+    const ratio = RATIO_METRICS.has(name)
+    const before = ratio ? registered / 100 : registered
+    // 부동소수 찌꺼기(0.0073000000000000004)를 걷어 낸다.
+    const delta = Number((after - before).toPrecision(6))
+    const dir = directions.find((d) => d.name === name)
+    const better = delta === 0 || !dir ? null : dir.higher_is_better ? delta > 0 : delta < 0
+    return [
+      {
+        ...row,
+        base: fixed4(before),
+        diff: `${delta > 0 ? "+" : ""}${fixed4(delta)}`,
+        better,
+        word: delta === 0 ? "같아요" : dir ? (better ? "나아졌어요" : "나빠졌어요") : null,
+        hasBase: true,
+        baseTitle: ratio ? `${registered}% (등록된 값)` : String(registered),
+        diffTitle: `${delta > 0 ? "+" : ""}${delta}`,
+      },
+    ]
+  })
 }
