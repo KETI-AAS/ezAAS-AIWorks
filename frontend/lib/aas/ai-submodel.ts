@@ -132,11 +132,11 @@ export function classNames(datasetSm: Submodel | undefined): string[] {
 }
 
 const CATEGORY_TABLE: [string, string[]][] = [
-  ["이미지 데이터", ["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"]],
+  ["이미지", ["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"]],
   ["표", ["csv", "tsv", "xls", "xlsx", "parquet"]],
-  ["오디오 데이터", ["wav", "mp3", "flac", "aac", "ogg"]],
-  ["영상 데이터", ["mp4", "avi", "mov", "mkv", "webm"]],
-  ["텍스트 데이터", ["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"]],
+  ["오디오", ["wav", "mp3", "flac", "aac", "ogg"]],
+  ["영상", ["mp4", "avi", "mov", "mkv", "webm"]],
+  ["텍스트", ["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"]],
 ]
 
 /** 파일 형식 글 → 데이터 카테고리. 영문 숫자가 아닌 글자로 잘라 처음으로 알려진 확장자 · 형식 낱말인 조각의 카테고리를 쓴다("CSV (UTF-8 BOM)" → 표). 모르면 기타. */
