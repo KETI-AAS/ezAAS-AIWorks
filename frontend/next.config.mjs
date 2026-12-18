@@ -25,7 +25,8 @@ const nextConfig = {
   },
   // 개발 서버(pnpm dev)를 localhost 말고 내부망 주소로 열 때, 그 주소에서 오는 개발용 자원(/_next/…) 요청을 허용한다.
   // 값은 저장소 루트 .env 의 AIWORKS_DEV_ORIGINS(쉼표로 여러 개). 운영 빌드(next start)에는 영향이 없다.
-  allowedDevOrigins: (process.env.AIWORKS_DEV_ORIGINS ?? "")
+  // 127.0.0.1 은 늘 허용한다(localhost 와 다른 출처로 쳐서 http://127.0.0.1:포트 로 열면 화면 고침(HMR)이 막힌다).
+  allowedDevOrigins: ("127.0.0.1," + (process.env.AIWORKS_DEV_ORIGINS ?? ""))
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
