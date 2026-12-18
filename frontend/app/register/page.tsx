@@ -1,23 +1,44 @@
-import { CatalogLoadError } from "@/components/registry-engine/registry/catalog-load-error"
 import type { Metadata } from "next"
 
-import { RegisterWorkflow } from "@/components/registry-engine/register/register-workflow"
-import { isRegistryEngineLive } from "@/lib/config"
+import { NotYet } from "@/components/works/not-yet"
+import { Register } from "@/components/works/register"
+import { dataSource } from "@/lib/data-source"
+import { sourceKind } from "@/lib/data-source/fields"
+import type { RegisterAsk, RegistrationView, RegResult } from "@/lib/data-source/contract"
 
 export const metadata: Metadata = {
-  title: "AI 자산 등록",
-  description:
-    "ezAAS Model Hub에서 작성한 Instance를 가져와 모델 · 데이터 파일을 붙여 AI 자산으로 등록합니다.",
+  title: "자산 등록 · AI Works",
+  description: "Model Hub에 올린 항목에 실제 모델·데이터 파일을 연결해 등록하고, 자동 검증 후 바로 사용하세요.",
 }
 
-// 연결 여부(REGISTRY_ENGINE_URL)를 요청 때 읽는다. 빌드 때 굳으면 주소를 바꿔도 화면이 따라오지 않는다.
+// 요청 때 Hub 목록을 읽는다. next build 판에서 빌드 때 목록이 굳지 않게 한다.
 export const dynamic = "force-dynamic"
 
-export default function RegisterPage() {
-  if (!isRegistryEngineLive()) return <CatalogLoadError title="AI 자산 등록을 시작할 수 없습니다" message="RegistryEngine 연결 설정이 필요합니다." />
-  return (
-    <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-7 px-4 py-8 md:px-8">
-      <RegisterWorkflow />
-    </main>
-  )
+// 페이지 밖에 둔다 — 안에 두면 서버 함수가 이 함수를 붙잡아 브라우저로 보내려 한다.
+const list = (q: string) => ({ q, includeDeleted: false, limit: 50, offset: 0 })
+const NOT_WIRED: RegResult<RegistrationView> = { ok: false, error: { status: 0, code: "registration.not_wired", message: "" } }
+
+export default async function RegisterPage() {
+  const source = await dataSource()
+  const hub = await source.hub()
+  if (hub.state !== "ok") return <NotYet />
+
+  // 화면이 브라우저에서 부르는 물음 셋. 누구나 부를 수 있는 끝점이라, 실제 자료를 채울 때 로그인 확인이 이 안에 있어야 한다.
+  async function search(q: string) {
+    "use server"
+    return (await dataSource()).hubItems(list(String(q)))
+  }
+  async function tree(instanceKey: number) {
+    "use server"
+    return (await dataSource()).hubEnvironment(Number(instanceKey))
+  }
+
+  async function register(ask: RegisterAsk) {
+    "use server"
+    const source = await dataSource()
+    return source.register ? source.register(ask) : NOT_WIRED
+  }
+
+  // register 서버 함수는 견본 출처에서만 쓴다. 실제 출처는 브라우저가 중계로 보낸다(파일이 서버 함수 몸통 1 MB 를 넘으므로).
+  return <Register initial={await source.hubItems(list(""))} search={search} tree={tree} register={register} mode={sourceKind()} />
 }
