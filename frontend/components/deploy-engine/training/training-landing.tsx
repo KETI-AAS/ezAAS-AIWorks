@@ -157,6 +157,7 @@ export function TrainingLanding() {
         <p className="text-sm text-muted-foreground">
           지금 바로 데이터를 업로드하고 AI 모델 학습을 시작해보세요.
         </p>
+        <Button variant="link" onClick={() => router.push("/training/workbench")}>전처리 작업대 (공통 · 특화 전처리 보기)</Button>
       </section>
     </div>
   )
