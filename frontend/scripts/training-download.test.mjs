@@ -198,7 +198,7 @@ test("학습 결과 화면: 성공이면 「학습 모델 다운로드」 단추
   assert.equal(AFTER_SUCCESS_LINE, "학습이 성공으로 끝나면 여기에서 모델을 내려받을 수 있어요.")
   for (const h of [done, page("failed")]) assert.doesNotMatch(text(h), /학습 결과 등록|등록하는 중|새 모델 이름/)
   // 등록 단추의 흔적이 화면 코드에 남지 않는다
-  for (const p of ["components/works/training-steps/result-step.tsx", "components/works/training.tsx", "app/training/page.tsx", "app/training/runs/[id]/page.tsx"]) {
+  for (const p of ["components/works/training-steps/result-step.tsx", "components/works/training.tsx", "app/training/page.tsx", "app/training/start/page.tsx", "app/training/runs/[id]/page.tsx"]) {
     assert.doesNotMatch(readFileSync(join(root, p), "utf8"), /RegisterPanel|registerView|trainRegister|register-view|produced-model-version/, p)
   }
   assert.equal(existsSync(join(root, "lib/works/train/register-view.ts")), false)

@@ -139,6 +139,25 @@ export function dataCategoryFromFileType(fileType: string): string {
   return "기타 데이터"
 }
 
+// 12-18 합침: 우리 등록 점검(입력 모달리티 ↔ 데이터셋 파일 · 단계 요약)은 「… 데이터」 이름으로 비교한다.
+// 동료가 위 표를 짧은 이름(이미지 · 표 …)으로 바꿨으므로(동료 화면은 안내로만 씀) 우리 것은 따로 둔다.
+const MODALITY_WORD_TABLE: [string, string[]][] = [
+  ["이미지 데이터", ["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"]],
+  ["표형 데이터", ["csv", "tsv", "xls", "xlsx", "parquet"]],
+  ["오디오 데이터", ["wav", "mp3", "flac", "aac", "ogg"]],
+  ["영상 데이터", ["mp4", "avi", "mov", "mkv", "webm"]],
+  ["텍스트 데이터", ["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"]],
+]
+
+/** dataCategoryFromFileType 과 같은 규칙, 이름만 「… 데이터」 꼴(우리 등록 점검용). */
+export function modalityWordFromFileType(fileType: string): string {
+  for (const token of fileType.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)) {
+    const hit = MODALITY_WORD_TABLE.find(([, words]) => words.includes(token))
+    if (hit) return hit[0]
+  }
+  return "기타 데이터"
+}
+
 /* ------------------------------------------------------------------ */
 /* 추론 세 칸 미리 채우기(엔진 읽기와 같은 규칙)                         */
 /* ------------------------------------------------------------------ */

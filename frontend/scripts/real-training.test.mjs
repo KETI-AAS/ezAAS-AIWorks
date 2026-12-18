@@ -443,5 +443,5 @@ test("화면 코드는 환경 값을 읽지 않고, 타이머는 실제 포트 �
   }
   assert.match(read("lib/training/real-port.ts"), /setTimeout/)
   assert.doesNotMatch(read("lib/training/real-port.ts"), /process\.env/)
-  assert.match(read("app/training/page.tsx"), /mode=\{sourceKind\(\)\}/)
+  assert.match(read("app/training/start/page.tsx") /* 12-18 합침: 우리 학습 화면은 /training/start */, /mode=\{sourceKind\(\)\}/)
 })

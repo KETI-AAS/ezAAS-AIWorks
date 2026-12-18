@@ -19,7 +19,7 @@ type FieldError = { loc?: unknown[]; msg?: string }
  *  ② 서비스 404     {"detail": "not found: …"}
  *  ③ 서비스 409/422 {"detail": {"message", "blocking_issues"?}}
  *  ④ 요청 형식 오류  {"detail": [{"loc", "msg"}, …]}  (FastAPI 기본 422)
- * 어느 것도 아니면(본문 없음 · JSON 아님) 상태 번호만 적는다.
+ * 어느 것도 아니면(본문 없음 · JSON 아님) 일반 문장이다. ④ 의 칸 이름 · 영어 글은 detail 에 남고 화면 글에는 싣지 않는다.
  */
 export function datasetEngineMessage(status: number, body: unknown): string {
   const b = body as { error?: { message?: unknown }; detail?: unknown } | null
@@ -28,17 +28,11 @@ export function datasetEngineMessage(status: number, body: unknown): string {
   const detail = b?.detail
   if (typeof detail === "string" && detail) return detail
   if (Array.isArray(detail)) {
-    const lines = (detail as FieldError[])
-      .map((d) => {
-        const where = Array.isArray(d.loc) ? d.loc.filter((p) => p !== "body").join(".") : ""
-        return d.msg ? (where ? `${where}: ${d.msg}` : d.msg) : ""
-      })
-      .filter(Boolean)
-    if (lines.length) return `요청 형식이 맞지 않습니다 — ${lines.join(" · ")}`
+    if ((detail as FieldError[]).some((d) => d.msg)) return "요청 형식이 맞지 않아요. 입력한 내용을 확인해 주세요."
   }
   const message = (detail as { message?: unknown } | null)?.message
   if (typeof message === "string" && message) return message
-  return `요청 실패 (HTTP ${status})`
+  return status >= 500 || status === 0 || status === 429 ? "요청을 처리하지 못했어요. 잠시 뒤 다시 해 주세요." : "이 요청은 처리할 수 없어요."
 }
 
 export class DatasetEngineError extends Error {

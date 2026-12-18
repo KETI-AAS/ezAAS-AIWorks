@@ -2,7 +2,7 @@
 // 파일은 A3 보다 뒤에 묻기 때문에(물음 순서 0224 · 0237) 파일에서 미리 채우고 잠글 수는 없다 — 다르면 보이고, 바꿀 수 있는 것은 한 번 눌러 바꾼다.
 // 감사 14: 데이터 카테고리는 올린 데이터셋 파일의 실제 형식이 먼저이고(AAS 파일 형식 칸은 그다음), 입력 모달리티(A2)와 다르면 알린다.
 // 맞대기 규칙은 엔진과 같다: 출력 이름 ↔ 답의 열쇠(prep/output_match.py output_names) · 타깃 ↔ 학습 데이터 열(registry training_dataset column_mismatch).
-import { dataCategoryFromFileType } from "@/lib/aas/ai-submodel"
+import { modalityWordFromFileType } from "@/lib/aas/ai-submodel"
 import { modalityWord } from "@/lib/register/code-words"
 
 const OTHER_MODEL = "이 AAS 의 모델이 아닌 것 같습니다 — 파일 · AAS 를 확인하세요"
@@ -37,7 +37,7 @@ const MODALITY_CATEGORY: Record<string, string> = { tabular: "표형 데이터",
 export function categoryOfFile(fileName: string): string | null {
   const dot = fileName.lastIndexOf(".")
   if (dot < 0) return null
-  const c = dataCategoryFromFileType(fileName.slice(dot + 1))
+  const c = modalityWordFromFileType(fileName.slice(dot + 1))
   return c === OTHER ? null : c
 }
 

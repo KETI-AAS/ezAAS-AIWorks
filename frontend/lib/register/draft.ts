@@ -2,7 +2,7 @@
 // 판정은 옮겨 온 조각을 부른다 — 파일 칸 상태는 step2-choice, 묶음 재료는 bundle/materials, 추론 칸은 inference-from-aas.
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import type { AasInputs } from "@/lib/aas/inputs"
-import { dataCategoryFromFileType, type InferencePrefill } from "@/lib/aas/ai-submodel"
+import { modalityWordFromFileType, type InferencePrefill } from "@/lib/aas/ai-submodel"
 import { isZipName } from "@/lib/api/model-bundle"
 import { aasBaseModel, aasFileType, aasPythonVersion, aasToolText } from "@/lib/register/aas-values"
 import { autoTable, readDatasetHead, tableRead, type DatasetHead } from "@/lib/register/bundle/auto-input"
@@ -67,7 +67,7 @@ export function aasFactsOf(env: AasEnvironment): AasFacts {
     python: aasPythonVersion(env),
     baseModel: aasBaseModel(env),
     tool: aasToolText(env),
-    category: fileType ? dataCategoryFromFileType(fileType) : "",
+    category: fileType ? modalityWordFromFileType(fileType) : "",
     task: TASK_OF_PROBLEM[prefill.problem.value] ?? "",
     inputs: aasInputs(env),
   }
@@ -92,7 +92,7 @@ export function withModelFile(d: Draft, modelFile: File | null): Draft {
 export function categoryFromFile(file: { name: string } | null): string {
   const ext = file?.name.includes(".") ? file.name.split(".").pop()! : ""
   if (!ext) return ""
-  const found = dataCategoryFromFileType(ext)
+  const found = modalityWordFromFileType(ext)
   return found === "기타 데이터" ? "" : found
 }
 

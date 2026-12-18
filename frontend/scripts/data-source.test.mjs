@@ -50,7 +50,7 @@ const routeFiles = walk(join(root, "app")).filter((f) => /(page|layout)\.tsx$/.t
 const screens = reachableFrom(routeFiles).filter((f) => /^(app|components)\/.*\.tsx?$/.test(rel(f)))
 
 const SAMPLE_MODULES = new Set([
-  "lib/registry-data.ts",
+  "lib/data-source/sample-registry-data.ts", // 12-18 합침: 목업이 lib/registry-data.ts(동료 쪽은 이제 타입 · 고정 목록뿐)에서 여기로 옮겨 옴
   "lib/training-data.ts",
   "lib/works/hub-instances.ts",
   "lib/aas/mock-aas.ts",
@@ -86,7 +86,7 @@ test("입구는 page.tsx 만 부르고, 어댑터는 입구만 부른다", () =>
 
 test("실제 경로는 값을 지어내는 코드에 닿지 않는다", () => {
   const realGraph = reachableFrom([join(root, "lib/data-source/real.ts")]).map(rel)
-  const forbidden = ["lib/data-source/sample.ts", "lib/registry-data.ts", "lib/training-data.ts", "lib/aas/mock-aas.ts", "lib/concept-sample.ts", "lib/data-source/sample-catalog-rows.ts", "lib/data-source/sample-inference.ts", "lib/data-source/sample-hub-tabular.ts", "lib/data-source/sample-training.ts", "lib/data-source/sample-registrations.ts"]
+  const forbidden = ["lib/data-source/sample.ts", "lib/data-source/sample-registry-data.ts", "lib/training-data.ts", "lib/aas/mock-aas.ts", "lib/concept-sample.ts", "lib/data-source/sample-catalog-rows.ts", "lib/data-source/sample-inference.ts", "lib/data-source/sample-hub-tabular.ts", "lib/data-source/sample-training.ts", "lib/data-source/sample-registrations.ts"]
   assert.deepEqual(realGraph.filter((f) => forbidden.includes(f)), [])
   const names = /\b(getPairPerformanceMetrics|primaryMetric\(|adminRows|trainingScores|buildModelAasEnv|buildDatasetAasEnv)|i % 3 ===/
   const users = [...screens, join(root, "lib/data-source/real.ts"), join(root, "lib/data-source/view.ts")]
