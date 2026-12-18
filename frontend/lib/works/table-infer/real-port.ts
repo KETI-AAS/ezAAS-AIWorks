@@ -4,6 +4,7 @@
  * 오류는 엔진이 준 코드 그대로(client.ts 가 messages.ts 로 글을 고른다). 지어낸 성공 없음.
  * 기다리는 타이머와 경과 시간을 다시 그리는 타이머, 단계 시간을 재는 시계는 이 파일에만 둔다(표 갈래 파일들에는 타이머가 없다는 시험이 있다).
  */
+import { newClientKey } from "@/lib/client-key"
 import * as engine from "@/lib/deploy-engine/client"
 import type { DeployEngineResult, InferenceResultBody } from "@/lib/data-source/contract"
 
@@ -24,7 +25,7 @@ export type RealPortOptions = {
 }
 
 const sleepFor = (seconds: number) => new Promise<void>((resolve) => setTimeout(resolve, Math.max(seconds, 0) * 1000))
-const requestKey = () => globalThis.crypto.randomUUID()
+const requestKey = () => newClientKey()
 const clock = () => Date.now()
 const everySecond = (onTick: () => void) => {
   const id = setInterval(onTick, 1000)

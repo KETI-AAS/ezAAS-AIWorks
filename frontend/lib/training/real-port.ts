@@ -5,6 +5,7 @@
  * 기다리는 타이머는 이 파일에만 둔다(화면 · 학습 갈래 파일들에는 타이머가 없다는 시험이 있다).
  */
 import type { DeployEngineFail, JobBody, TrainRunBody, TrainRunReport } from "@/lib/data-source/contract"
+import { newClientKey } from "@/lib/client-key"
 import * as engine from "@/lib/deploy-engine/client"
 import { appendOutput, EMPTY_OUTPUT, type OutputState } from "@/lib/training/output-lines"
 import { runSnapshot } from "@/lib/training/run-snapshot"
@@ -27,7 +28,7 @@ const LOG_PAGES = 5
 export const POLL_SECONDS = 3
 
 const sleepFor = (seconds: number) => new Promise<void>((resolve) => setTimeout(resolve, Math.max(seconds, 0) * 1000))
-const requestKey = () => globalThis.crypto.randomUUID()
+const requestKey = () => newClientKey()
 
 const notStarted = (): DeployEngineFail => ({ kind: "error", status: 0, code: "train.not_started", message: "학습을 아직 시작하지 않았어요.", retryable: false, deMessage: null })
 const badAnswer = (): DeployEngineFail => ({ kind: "error", status: 0, code: "train.bad_answer", message: "AI 엔진의 답을 읽을 수 없어요. 잠시 뒤 다시 시도해 주세요.", retryable: true, deMessage: null })

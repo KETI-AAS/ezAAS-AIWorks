@@ -6,6 +6,10 @@ import { NotYet } from "@/components/works/not-yet"
 import { dataSource } from "@/lib/data-source"
 import { sourceKind } from "@/lib/data-source/fields"
 
+// 실제 모드는 staticIds 가 비어 요청 때 그린다. 정적 경로로 두면 next build 판에서 실제 자료 읽기가
+// DYNAMIC_SERVER_USAGE 500 이 된다(dev 에서는 안 보임). 견본 모드도 요청 때 그려도 같다.
+export const dynamic = "force-dynamic"
+
 export async function generateStaticParams() {
   return (await (await dataSource()).staticIds("inference")).map((id) => ({ id }))
 }

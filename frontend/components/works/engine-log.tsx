@@ -7,6 +7,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { atBottom, copyTextOf, foldOf, followStep, notesOf, rowsOf, unseenText, type LogKind } from "@/lib/training/engine-log"
 import type { OutputState } from "@/lib/training/output-lines"
 import { cn } from "@/lib/utils"
+import { copyText } from "@/lib/works/copy-text"
 
 const TONE: Record<string, string> = {
   engine: "bg-primary/10 text-primary",
@@ -57,9 +58,7 @@ function Pane({ logs, kind, follow, height, copy = false }: PaneProps) {
   }
   const copyAll = () => {
     const text = copyTextOf(logs, kind)
-    const write = globalThis.navigator?.clipboard?.writeText
-    if (!write) return setCopied("failed")
-    globalThis.navigator.clipboard.writeText(text).then(() => setCopied("done"), () => setCopied("failed"))
+    void copyText(text).then((outcome) => setCopied(outcome === "failed" ? "failed" : "done"))
   }
 
   return (
