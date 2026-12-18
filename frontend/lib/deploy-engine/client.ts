@@ -1,4 +1,77 @@
+// 출처: develop 535096b frontend/lib/deploy-engine/client.ts · 바꿈: 계약(lib/data-source/contract.ts)에 이미 옮겨 둔 타입 33개의 정의를 지우고 거기서 가져와 다시 내보냄(내용 같음 확인) · 나머지 함수는 그대로
 // 브라우저에서 부른다. 같은 출처의 /api/deploy-engine/... 중계만 부르고 DeployEngine 주소는 모른다.
+import type {
+  DeployEngineFail,
+  DeployEngineOk,
+  DeployEngineResult,
+  DeployEngineWait,
+  InferenceResultBody,
+  InferenceResultFile,
+  InputContractFeature,
+  InputContractLimits,
+  InputContractView,
+  JobAccepted,
+  JobBody,
+  ModelVersionStatus,
+  OutputContractItem,
+  PredictAccepted,
+  PredictResponse,
+  PrepareInfo,
+  Readiness,
+  ReadinessConflict,
+  ReadinessMissing,
+  ReadyDatasetItem,
+  ReadyDatasetPage,
+  ResultList,
+  ResultListItem,
+  ReviewInfo,
+  ServingAccepted,
+  TrainAlgorithm,
+  TrainAlgorithmList,
+  TrainContractFeature,
+  TrainContractTarget,
+  TrainContractView,
+  TrainMetric,
+  TrainParam,
+  TrainRunBody,
+} from "@/lib/data-source/contract"
+
+// 팀 부품(components/deploy-engine/*)이 이 파일에서 타입을 가져간다 — 계약으로 옮긴 타입을 그대로 다시 내보낸다(12-18 합침).
+export type {
+  DeployEngineFail,
+  DeployEngineOk,
+  DeployEngineResult,
+  DeployEngineWait,
+  InferenceResultBody,
+  InferenceResultFile,
+  InputContractFeature,
+  InputContractLimits,
+  InputContractView,
+  JobAccepted,
+  JobBody,
+  ModelVersionStatus,
+  OutputContractItem,
+  PredictAccepted,
+  PredictResponse,
+  PrepareInfo,
+  Readiness,
+  ReadinessConflict,
+  ReadinessMissing,
+  ReadyDatasetItem,
+  ReadyDatasetPage,
+  ResultList,
+  ResultListItem,
+  ReviewInfo,
+  ServingAccepted,
+  TrainAlgorithm,
+  TrainAlgorithmList,
+  TrainContractFeature,
+  TrainContractTarget,
+  TrainContractView,
+  TrainMetric,
+  TrainParam,
+  TrainRunBody,
+} from "@/lib/data-source/contract"
 import type { OutputPage } from "@/lib/training/output-lines"
 import type { TrainRunReport } from "@/lib/training/report-body"
 import { messageForError } from "./messages"
@@ -8,36 +81,7 @@ export type { TrainRunReport } from "@/lib/training/report-body"
 const BASE = "/api/deploy-engine"
 const DEFAULT_RETRY_SECONDS = 5
 
-export type DeployEngineOk<T> = { kind: "ok"; status: number; data: T }
-export type DeployEngineWait = { kind: "wait"; retryAfterSeconds: number; code: string; message: string }
-export type DeployEngineFail = {
-  kind: "error"
-  status: number
-  code: string
-  message: string
-  retryable: boolean
-  // DeployEngine 이 본문에 적어 준 문구 그대로. 없으면 null.
-  deMessage: string | null
-}
-export type DeployEngineResult<T> = DeployEngineOk<T> | DeployEngineWait | DeployEngineFail
 
-// 모델 올리기 판정(계약 3장). missing: 빠진 것, conflicts: 칸 이름 → 엇갈림 내용.
-export type ReadinessMissing = { what: string; fill: string }
-// 엇갈림마다 꼴이 다르다(aas · file · chosen 만이 아니다). 읽는 곳은 lib/deploy-engine/conflict-text.ts 한 곳.
-export type ReadinessConflict = Readonly<Record<string, unknown>>
-export type Readiness = {
-  state: string
-  missing: ReadinessMissing[] | null
-  conflicts: Record<string, ReadinessConflict> | null
-}
-export type PrepareInfo = {
-  job_id: number
-  status: string
-  error: unknown
-  provenance?: string | null
-  job_provenance?: string | null
-  scan_verdict?: string | null
-}
 // 올리기 잡 상태(GET /prep-jobs/{id}). 상태: queued · running · succeeded · failed.
 export type PrepJobBody = {
   job_id: number
@@ -47,138 +91,7 @@ export type PrepJobBody = {
   provenance?: string | null
 }
 
-// 확인 필요 판의 관리자 결정(계약 3장 「확인 필요 판의 승인 · 거절」). 마지막 올리기 잡이 확인 필요이고 관리자가 정했을 때만 값이 있다.
-// 잡 상태와 다른 축이다 — 잡은 결정 뒤에도 failed · prep.needs_review 로 남으므로 화면은 이것을 먼저 본다.
-export type ReviewInfo = {
-  decision: "approved" | "rejected"
-  by: number | null
-  at: string | null
-  reason: string | null
-}
 
-export type ModelVersionStatus = {
-  ai_model_version_id: number
-  prepare: PrepareInfo | null
-  // 확인 필요 판의 결정. 없으면(결정 전 · 확인 필요가 아님) null. 옛 DeployEngine 은 칸 자체가 없다.
-  review?: ReviewInfo | null
-  // 명세 행이 없으면 null. 옛 DeployEngine 은 칸 자체가 없다.
-  readiness?: Readiness | null
-  // error_code: failed 의 까닭. 스택이 옛 판이면 안 온다.
-  serving: { state: string; desired_state: string; error_code?: string | null; changed_at: string | null }
-}
-// 엔진 서빙 명세의 입력 칸 하나. 이름은 올린 판의 이름 그대로다(공백 · 단위 포함).
-export type InputContractFeature = {
-  name: string
-  dtype: string
-  unit?: string | null
-  train_min?: number | null
-  train_max?: number | null
-  allowed_values?: string[] | null
-  is_required?: boolean
-}
-export type OutputContractItem = {
-  name: string
-  meaning?: string | null
-  dimension?: string | null
-  size?: number | null
-  size_raw?: unknown
-  labels?: string[] | null
-  dtype?: string | null
-  source?: string | null
-  // 값 글 → 언어 → 이름. 타깃 줄에만 있고, 옛 판의 저장된 계약에는 열쇠 자체가 없다.
-  label_names?: Record<string, Record<string, string>> | null
-  // 확률 칸이 어느 값의 확률인지(값 글). 옛 판에는 열쇠가 없다.
-  probability_of?: string | null
-}
-// prepared=false 면 limits 말고 비어 있다.
-export type InputContractView = {
-  ai_model_version_id: number
-  prepared: boolean
-  modality: string | null
-  problem_type: string | null
-  min_input_rows?: number | null
-  max_input_rows?: number | null
-  features?: InputContractFeature[] | null
-  input_contract?: Record<string, unknown> | null
-  output_contract?: { element?: string | null; outputs?: OutputContractItem[] | null } | null
-  provenance: string | null
-  limits?: Record<string, unknown> | null
-}
-// 켜기 · 끄기 202 응답(계약 7장). 받았다는 뜻일 뿐이고, 실제 변화는 model-versions/{id}/events 로 본다.
-export type ServingAccepted = { ai_model_version_id: number; state: string }
-// 취소 202 응답(JobAccepted). 잡 상태 전체가 아니라 세 칸만 온다 — 멈춘 결과는 events · 다시 읽기로 본다.
-export type JobAccepted = { job_id: number; kind: string; status: string }
-// provenance: real · simulated · unknown (계약 13장). 없으면 모르는 것으로 본다.
-export type PredictResponse = { result_id: number; predictions: unknown[]; provenance?: string | null }
-// 202. done_result_id · done_predictions 는 DeployEngine 이 도중에 넘겼을 때만 채운다.
-export type PredictAccepted = {
-  job_id: number
-  kind: string
-  status: string
-  done_result_id?: number | null
-  done_predictions?: unknown[] | null
-  done_provenance?: string | null
-}
-export type JobBody = {
-  job_id: number
-  kind?: string
-  status: string
-  processed?: number | null
-  total?: number | null
-  // 기다리는 잡에만 오는 대략의 순번. 없을 수 있다.
-  queue_position?: number | null
-  // 다시 시도 칸. 옛 엔진은 없다. silent_seconds 는 엔진 시계로 잰 값이라 브라우저가 다시 재지 않는다.
-  attempt?: number | null
-  max_attempts?: number | null
-  restarted?: boolean
-  heartbeat_at?: string | null
-  silent_seconds?: number | null
-  error?: { code?: string; message?: string } | null
-  // 성공한 잡만 값이 있다.
-  provenance?: string | null
-}
-export type InferenceResultBody = {
-  result_id: number
-  ai_model_version_id?: number
-  inference_job_id: number | null
-  continued_by_job?: number | null
-  input_row_count: number
-  prediction_count: number
-  predictions: unknown[] | null
-  storage_object_id: number | null
-  execution_ms: number | null
-  created_at: string
-  provenance?: string | null
-  // 본문 없이 파일로만 남은 결과의 파일 정보. 본문 결과면 null, 옛 엔진은 칸이 없다.
-  result_file?: InferenceResultFile | null
-}
-// 결과 파일 한 개의 정보(읽기 몸통의 result_file). content_hash 는 저장 행 해시.
-export type InferenceResultFile = {
-  download_path: string
-  size_bytes: number
-  content_hash: string | null
-  purged: boolean
-}
-export type ResultListItem = {
-  result_id: number
-  inference_job_id: number | null
-  continued_by_job: number | null
-  input_row_count: number
-  prediction_count: number
-  execution_ms: number | null
-  created_at: string
-  provenance?: string | null
-}
-export type ResultList = { items: ResultListItem[]; next_before: number | null }
-// 파일 한도는 DeployEngine 이 주기 시작하면 채워진다. 없을 수 있다.
-export type InputContractLimits = {
-  limits?: {
-    online_max_table_bytes?: number
-    job_max_input_bytes?: number
-    online_max_file_bytes?: number
-    job_max_file_bytes?: number
-  }
-}
 
 function retrySeconds(header: string | null): number {
   const n = header === null ? NaN : Number(header)
@@ -319,6 +232,8 @@ export const getPrepJob = (id: number) => call<PrepJobBody>(`prep-jobs/${id}`)
 
 export const getInferenceJob = (id: number) => call<JobBody>(`inference-jobs/${id}`)
 export const getJobResult = (id: number) => call<{ result_id: number; provenance?: string | null }>(`inference-jobs/${id}/result`)
+// 큰 추론의 프로그램 출력 줄. 꼴은 학습 줄 api 와 같다(scope 는 요청에 붙은 줄만).
+export const getInferenceJobLogs = (id: number, after: number) => call<OutputPage>(`inference-jobs/${id}/logs?after=${after}&limit=2000`)
 export const cancelInferenceJob = (id: number) => call<JobAccepted>(`inference-jobs/${id}/cancel`, { method: "POST" })
 export const getInferenceResult = (id: number) => call<InferenceResultBody>(`inference-results/${id}`)
 export const inferenceResultFileUrl = (id: number) => `${BASE}/inference-results/${id}/file`
@@ -386,63 +301,6 @@ export function listJobs(opts: JobListQuery = {}) {
 
 export const cancelTrainRun = (id: number) => call<JobAccepted>(`train-runs/${id}/cancel`, { method: "POST" })
 
-// 학습 넣기(계약 6장). 본문 칸 이름은 엔진 요청 본문 그대로다.
-export type TrainParam = {
-  name: string
-  type: "int" | "float" | "choice"
-  default: number | string
-  minimum?: number | null
-  maximum?: number | null
-  choices?: string[] | null
-}
-export type TrainAlgorithm = {
-  algorithm: string
-  framework: string
-  problem_types: string[]
-  params: TrainParam[]
-}
-export type TrainMetric = { name: string; higher_is_better: boolean }
-// metrics · split_methods 는 옛 엔진이 안 준다.
-export type TrainAlgorithmList = {
-  algorithms: TrainAlgorithm[]
-  metrics?: Record<string, TrainMetric[]>
-  split_methods?: string[]
-}
-export type TrainRunBody = {
-  aas_composition_id: number
-  // 꼴을 빌릴 모델 판. 화면은 이 칸 없는 학습 본문을 보내지 않는다.
-  ai_model_version_id: number
-  ai_ready_dataset_id: number
-  algorithm: string
-  hyperparameters: Record<string, number | string>
-  target_name: string
-  problem_type: string
-  split: {
-    method: string
-    time_column?: string
-    train_ratio: number
-    valid_ratio: number
-    test_ratio: number
-    random_seed: number | null
-  }
-  requested_gpus: number
-  validation: { metric: string; threshold: number } | null
-}
-// 엔진 계약 `ReadyDatasetItem` 이 비울 수 있다고 한 칸(이름 · 판 · 형식 · 행 수 · 열 수)은 null 로 받는다.
-export type ReadyDatasetItem = {
-  ai_ready_dataset_id: number
-  dataset_build_id: number
-  name: string | null
-  version: string | null
-  format: string | null
-  record_count: number | null
-  column_count: number | null
-  // 데이터셋을 만든 빌드의 모델 판. 옛 엔진은 칸 자체가 없다(undefined) — null 은 엔진이 「없음」이라 답한 것이다.
-  build_ai_model_version_id?: number | null
-  size_bytes: number
-  created_at: string
-}
-export type ReadyDatasetPage = { items: ReadyDatasetItem[]; next_before: number | string | null }
 
 export const listTrainAlgorithms = () => call<TrainAlgorithmList>("train-algorithms")
 
@@ -496,28 +354,4 @@ export async function probeTrainRunArtifact(id: number, kind: TrainArtifactKind)
   return failureOf(res, body)
 }
 
-// 고른 모델 판의 학습 계약(계약 6장). 학습 못 하는 판도 200 이고 trainable=false · reason(낱말)이 온다.
-// 엔진의 metadata_form 은 데이터셋 판 메타용이라 화면 형에 넣지 않는다.
-export type TrainContractFeature = {
-  name: string
-  dtype: string
-  unit: string | null
-  train_min: number | null
-  train_max: number | null
-  allowed_values: string[] | null
-  is_required: boolean
-}
-export type TrainContractTarget = { name: string; dtype: string | null; labels: string[] | null }
-export type TrainContractView = {
-  ai_model_version_id: number
-  trainable: boolean
-  reason: string | null
-  algorithm: string | null
-  framework: string | null
-  problem_type: string | null
-  features: TrainContractFeature[]
-  target: TrainContractTarget | null
-  params: TrainParam[]
-  provenance: string | null
-}
 export const getTrainContract = (versionId: number) => call<TrainContractView>(`model-versions/${versionId}/train-contract`)

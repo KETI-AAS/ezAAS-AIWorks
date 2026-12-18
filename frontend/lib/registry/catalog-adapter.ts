@@ -1,8 +1,8 @@
+// 출처: develop 535096b frontend/lib/registry/catalog-adapter.ts 에서 옮김 · 바꾼 줄: import 둘(타입은 @/lib/data-source/contract 에서, NO_METRIC 은 이 파일에 둠)
 // 순수 함수. 읽기 길의 진짜 줄 → 9월 판 화면 부품이 읽는 꼴(Model · Dataset · AssetPair). 9월 부품은 이 꼴만 안다.
 // 원칙: 진짜 자료에 없는 칸은 지어내지 않는다 — 글은 「—」, 숫자는 성능이면 NaN(→ 「수치 없음」), 목록은 빈 목록, 건수 · 분포는 비운다.
 // △ = 다른 칸에서 유추한 것 · ▽ = 형이 꼭 한 값을 요구해 중립값을 둔 것. 칸 대응표는 docs/0129-결과.
 import type { Dataset, DataType, Model, AssetPair, TaskType, VersionEntry, PairValidation, Framework } from "@/lib/registry-data"
-import { NO_METRIC } from "@/lib/registry-data"
 import type { AasEnvironment, Submodel } from "@/lib/aas/aas-types"
 
 import { datasetEntryId, modelEntryId, pairEntryId } from "./catalog-ids"
@@ -10,8 +10,10 @@ import { datasetNameText } from "./dataset-name"
 import { representativeVersionId } from "./model-links"
 import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairLine } from "./catalog-types"
 
+/** 지표가 없을 때 develop 이 넣는 글(registry-data.ts 에서 옮김). 실제 어댑터는 이 값을 null 로 바꿔 화면에 넘긴다. */
+export const NO_METRIC = "수치 없음"
 export const NONE = "—"
-const RATIO_METRICS = new Set(["accuracy", "precision", "recall", "f1", "roc_auc", "auc"]) // 0~1 비율 → 9월 화면의 % 로
+export const RATIO_METRICS = new Set(["accuracy", "precision", "recall", "f1", "roc_auc", "auc"]) // 0~1 비율 → 9월 화면의 % 로
 
 const dateOf = (iso: string | null): string => (iso ? iso.slice(0, 10) : NONE)
 const percent = (x: number | undefined): number => (x === undefined ? NaN : Math.round(x * 1000) / 10)

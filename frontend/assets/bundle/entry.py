@@ -1,3 +1,4 @@
+# 출처: develop 535096b frontend/assets/bundle/entry.py
 """화면이 세 칸(모델 파일 · 기준 입력 · 기준 답)으로 만든 묶음의 `entry.py`(Registry 카드 0226).
 
 떠 온 곳: 엔진 AAS-DeployEngine 커밋 0d8710e 의 `deploy/images/train-base/aas_train/bundle_entry.py`.

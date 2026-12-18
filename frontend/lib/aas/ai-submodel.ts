@@ -1,8 +1,9 @@
 // AI 이름판(nameplate) · AI 데이터셋 서브모델을 읽는 순수 모듈. React · fetch 없음.
 // 하는 일: 서브모델 정확 판별 · 화면에 보일 구역(section) 펴기 · 클래스 이름 · 데이터 카테고리 · 추론 세 칸 미리 채우기.
-// 추론 세 칸의 읽는 규칙은 DeployEngine의 읽기와 같다 — 엔진 파일이 정본이고 여기는 낱말 목록만 베낀 것이다(import 하지 않는다).
+// 추론 세 칸의 읽는 규칙은 배포 엔진(DE)의 읽기와 같다 — 엔진 파일이 정본이고 여기는 낱말 목록만 베낀 것이다(import 하지 않는다).
+import { aasText, isBlank } from "./blank"
 import { problemPrefill, type ProblemPrefill } from "./problem-kind"
-import type { AasReference, LangString, Submodel, SubmodelElement } from "./aas-types"
+import type { AasReference, Submodel, SubmodelElement } from "./aas-types"
 
 export type SubmodelKind = "dataset" | "model"
 
@@ -42,10 +43,9 @@ export function exactSubmodelKind(sm: Submodel): SubmodelKind | null {
 /* 잎 값 읽기                                                          */
 /* ------------------------------------------------------------------ */
 
-/** 빈 칸 · 템플릿이 남긴 자리 표시 글("Null" · "None" · "-")은 값이 아니다. */
+/** 빈 칸 · 템플릿이 남긴 자리 글("Null" · "None" · "-" · "없음" …)은 값이 아니다. 목록은 lib/aas/blank.ts 한 곳에 있다. */
 export function isPlaceholder(text: string | null | undefined): boolean {
-  const t = (text ?? "").trim().toLowerCase()
-  return t === "" || t === "null" || t === "none" || t === "-"
+  return isBlank(text ?? "")
 }
 
 const isContainer = (el: SubmodelElement) => el.modelType === "SubmodelElementCollection" || el.modelType === "SubmodelElementList"
@@ -54,23 +54,14 @@ function children(el: SubmodelElement): SubmodelElement[] {
   return isContainer(el) && Array.isArray(el.value) ? (el.value as SubmodelElement[]) : []
 }
 
-function pickLang(value: unknown, prefer: "ko" | "en"): string {
-  if (!Array.isArray(value)) return ""
-  const items = (value as LangString[]).filter((v) => v && typeof v === "object" && typeof v.text === "string" && v.text.trim() !== "")
-  const hit = items.find((v) => (v.language ?? "").toLowerCase().startsWith(prefer))
-  return (hit ?? items[0])?.text?.trim() ?? ""
-}
-
-/** 잎 하나의 글. 속성 · 파일은 value, 다국어는 prefer 언어 우선, 범위는 min~max. 잎이 아니면 "". */
+/** 잎 하나의 글. 속성 · 파일은 value, 다국어는 prefer 언어 우선, 범위는 min~max. 잎이 아니거나 안 적혔으면(자리 글 포함) "". 값을 거르는 곳은 aasText 한 곳이다. */
 function leafText(el: SubmodelElement, prefer: "ko" | "en" = "ko"): string {
   if (isContainer(el)) return ""
-  if (el.modelType === "MultiLanguageProperty") return pickLang(el.value, prefer)
   if (el.modelType === "Range") {
-    const [min, max] = [el.min, el.max].map((v) => (v == null ? "" : String(v).trim()))
+    const [min, max] = [aasText(el.min), aasText(el.max)]
     return min && max ? `${min}~${max}` : ""
   }
-  const v = el.value
-  return typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? String(v).trim() : ""
+  return aasText(el.value, prefer) ?? ""
 }
 
 /** 열쇠 비교: 소문자 · 영문 숫자 아닌 글자 뺌. */

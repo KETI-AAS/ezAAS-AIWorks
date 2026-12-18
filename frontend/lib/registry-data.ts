@@ -161,16 +161,8 @@ export const dataTypes = [
   "멀티모달",
 ] as const
 
-export const taskTypes = [
-  "Classification",
-  "Object Detection",
-  "Segmentation",
-  "Anomaly Detection",
-  "Regression",
-  "Forecasting",
-  "OCR",
-  "기타",
-] as const
+// 선택지 목록은 브라우저로 가는 코드도 쓰므로 견본 모듈 밖에 있다. 옛 import 자리를 위해 재수출한다.
+export { taskTypes } from "@/lib/works/task-types"
 
 export type Industry = (typeof industries)[number]
 export type DataType = (typeof dataTypes)[number]

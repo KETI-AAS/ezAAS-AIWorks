@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/registry/relay.ts
 // 서버 전용. 등록 서비스로 본문을 읽지 않고 흘리는 중계의 몸통.
 import { registryEngineUrl } from "@/lib/config"
 import { setServerActor } from "./actor-header"
@@ -11,11 +12,23 @@ export function registryErrorResponse(status: number, code: string, message: str
 }
 
 // 브라우저 값 중 forward 에 든 머리글만 넘긴다. X-Actor-User-Id 는 서버 설정값으로만 붙인다.
-export function relayToRegistry(request: Request, path: string, forward: readonly string[]): Promise<Response> {
-  return withRequestId(request, `/api${path}`, (requestId) => relayBody(request, path, forward, requestId))
+// rewrite: 넘길 머리글이 다 모인 뒤 서버가 한 번 더 고치는 자리(없으면 그대로). 예: Hub 항목을 먼저 올린 AASX 로 바꾸는 등록(쓰기 6).
+export function relayToRegistry(
+  request: Request,
+  path: string,
+  forward: readonly string[],
+  rewrite?: (headers: Headers) => void,
+): Promise<Response> {
+  return withRequestId(request, `/api${path}`, (requestId) => relayBody(request, path, forward, requestId, rewrite))
 }
 
-async function relayBody(request: Request, path: string, forward: readonly string[], requestId: string): Promise<Response> {
+async function relayBody(
+  request: Request,
+  path: string,
+  forward: readonly string[],
+  requestId: string,
+  rewrite?: (headers: Headers) => void,
+): Promise<Response> {
   const headers = new Headers()
   headers.set(REQUEST_ID_HEADER, requestId)
   for (const name of forward) {
@@ -25,6 +38,7 @@ async function relayBody(request: Request, path: string, forward: readonly strin
   const len = request.headers.get("content-length")
   if (len) headers.set("content-length", len)
   setServerActor(headers, "registry")
+  rewrite?.(headers)
 
   try {
     const upstream = await fetch(`${registryEngineUrl()}${path}`, {

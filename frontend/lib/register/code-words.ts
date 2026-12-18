@@ -5,6 +5,15 @@ import { MODALITY_OPTIONS, PROBLEM_OPTIONS } from "@/lib/register/inference-fiel
 
 const labelIn = (options: { value: string; label: string }[], code: string): string | undefined => options.find((o) => o.value === code)?.label
 
+// 프레임워크 낱말 — 엔진 env_profile 의 여덟(prep/overrides.py ENV_FRAMEWORKS · model_file_spec.framework_detected)과 그 화면 이름(0284).
+// 등록 묶음 고르기(bundle/tools.ts)와 목록 · 상세(catalog-parse)가 이 표 하나를 쓴다.
+const FRAMEWORK_WORDS: Record<string, string> = {
+  sklearn: "scikit-learn", xgboost: "XGBoost", lightgbm: "LightGBM", catboost: "CatBoost",
+  pytorch: "PyTorch", onnx: "ONNX", tensorflow: "TensorFlow", keras: "Keras",
+}
+/** 엔진 프레임워크 낱말이면 화면 이름, 아니면(AAS 글 「scikit-learn 1.7」 등) 글 그대로. */
+export const frameworkWord = (code: string): string => (Object.hasOwn(FRAMEWORK_WORDS, code) ? FRAMEWORK_WORDS[code] : code)
+
 // 읽기 알림(등록 응답 dataset.notes) — 서비스 dataset.py · annotation.py 가 내는 낱말
 const NOTE_WORDS: Record<string, string> = {
   dataset_problem_ambiguous: "문제 종류(분류 · 회귀)를 하나로 정하지 못했습니다",
@@ -25,9 +34,9 @@ const NOTE_WORDS: Record<string, string> = {
 
 // 학습 계약 맞추기 알림(TrainContractSynced.notice) — 서비스 train_contract.py 가 내는 낱말
 const CONTRACT_WORDS: Record<string, string> = {
-  "train_contract.engine_unreachable": "AI 엔진에 연결하지 못했습니다",
+  "train_contract.engine_unreachable": "AI 엔진에 닿지 못했습니다",
   "train_contract.engine_rejected": "AI 엔진이 받지 않았습니다",
-  "train_contract.version_not_found": "AI 엔진에 이 버전이 없습니다",
+  "train_contract.version_not_found": "AI 엔진에 이 판이 없습니다",
   "train_contract.not_real": "실제 모델이 아니라 적지 않았습니다",
   "train_contract.engine_no_form": "AI 엔진이 입력 · 출력 정보 칸을 주지 않았습니다",
   "train_contract.form_invalid": "AI 엔진이 준 입력 · 출력 정보 칸이 맞지 않습니다",
@@ -55,6 +64,19 @@ const PREP_WORDS: Record<string, string> = {
 export const modalityWord = (code: string): string => labelIn(MODALITY_OPTIONS, code) ?? code
 export const problemWord = (code: string): string => labelIn(PROBLEM_OPTIONS, code) ?? code
 export const noteWord = (code: string): string => NOTE_WORDS[code] ?? code
+/** 등록 응답 dataset.notes 여럿을 한 줄로(등록 결과 화면 「알림」 · 0305). 등록 검사 칸(validation-view)과 같이 「 · 」 로 잇는다. */
+export const notesLine = (codes: readonly string[]): string => codes.map(noteWord).join(" · ")
 export const contractNoticeWord = (code: string): string => CONTRACT_WORDS[code] ?? code
 /** 아는 올리기 검사 실패 코드면 쉬운 말, 모르면 null(부르는 쪽이 엔진 글을 그대로 쓴다). */
+// 답 대조(엔진 서빙 명세 output_contract.answer_check) — 엔진 prep/output_check.py 의 낱말(0299).
+// 기준 답 없이 준비한 판에만 온다. 맞댄 판에는 열쇠가 없어 아무것도 보이지 않는다.
+const ANSWER_CHECK_WORDS: Record<string, { label: string; note: string }> = {
+  answers_not_compared: {
+    label: "답 대조 안 함",
+    note: "등록 때 기준 답이 없어, 준비할 때 모델의 답을 정답과 맞대 보지 않고 답의 개수만 확인했습니다.",
+  },
+}
+/** 아는 코드면 배지 낱말 · 설명 한 줄, 모르면 null(화면에 코드를 그대로 내지 않는다). */
+export const answerCheckWord = (code: string): { label: string; note: string } | null => ANSWER_CHECK_WORDS[code] ?? null
+
 export const prepFailureWord = (code: string | null | undefined): string | null => (code ? PREP_WORDS[code] ?? null : null)

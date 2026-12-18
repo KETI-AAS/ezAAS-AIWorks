@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/app/api/bundle-entry/route.ts
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 

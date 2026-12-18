@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/registry/registrations.ts 그대로
 // 서버 전용. 등록 서비스의 읽기 경로 셋을 부른다. 닿지 못하거나 꼴이 틀리면 지어내지 않고 unreachable / error 로 답한다.
 import { registryEngineUrl } from "@/lib/config"
 import { serverActorRecord } from "./actor-header"

@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/registry/catalog-types.ts 그대로
 // 목록 · 상세 읽기 길(등록 서비스 GET /catalog/...)이 주는 꼴. 서비스 catalog_view.py 와 같은 이름(snake_case)을 그대로 쓴다.
 // 순수 타입 — 서버 · 브라우저 어디서나 불러온다.
 import type { AncestryRow, TrainLineageRow } from "./train-lineage"

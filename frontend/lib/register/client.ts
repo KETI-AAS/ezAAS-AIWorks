@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/register/client.ts · 바꿈: 맨 끝에 saveDatasetCard 를 더함(데이터셋 카드 중계 부름)
 // 브라우저에서 부른다. 같은 출처의 /api 중계(model-registrations)만 부른다. AASX 파일을 올리는 길은 없다 — 등록은 허브 인스턴스 키로만 한다.
 // 오류는 서비스가 준 코드와 문구를 그대로 둔다(화면이 둘 다 보인다).
 
@@ -99,9 +100,11 @@ export const registerModel = (i: RegisterInput) =>
 
 // 등록 뒤 데이터셋 개요 · 키워드 · 공개 범위 · 데이터 카테고리 저장(dataset_card.py). 서비스가 비어 있는
 // ai_dataset.description · tags · license · data_category 를 채우고, 넷을 판 details._registry.dataset_card 에도 남긴다. 등록한 사람만 부를 수 있다.
-export type DatasetCardInput = { summary: string; keywords: string[]; visibility: "public" | "private"; data_category: string }
+// 12-18 합침: 우리 결과 화면은 셋만(데이터 카테고리 없이) 보낸다 — 칸을 모두 고를 수 있게 둔다. 셋 다 비면 서비스가 400.
+export type DatasetCardInput = { summary?: string; keywords?: string[]; visibility?: "public" | "private"; data_category?: string }
+export type DatasetCardSaved = { ai_model_version_id: number; ai_dataset_id: number; status: string }
 export const saveDatasetCard = (versionId: number, body: DatasetCardInput) =>
-  post<{ ai_model_version_id: number; ai_dataset_id: number; status: string }>(
+  post<DatasetCardSaved>(
     `/api/model-registrations/${versionId}/dataset-card`,
     JSON.stringify(body),
     { "Content-Type": "application/json" },
@@ -141,3 +144,4 @@ export const saveOverrides = (versionId: number, body: unknown) =>
     JSON.stringify(body),
     { "Content-Type": "application/json" },
   )
+

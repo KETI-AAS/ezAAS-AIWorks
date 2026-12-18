@@ -1,0 +1,74 @@
+"use client"
+
+import { Check } from "lucide-react"
+
+import { cn } from "@/lib/utils"
+import type { SectionKey } from "@/lib/register/step-sections"
+
+type Props = {
+  scope: number
+  sectionKey: SectionKey
+  index: number
+  title: string
+  done: boolean
+  open: boolean
+  /** 접혔을 때 보이는 한 줄 */
+  summary: string
+  onOpen: () => void
+  /** 없으면(맨 끝 단계) 「다음」 단추를 두지 않는다 — 그 단계는 자기 끝 단추가 있다 */
+  onNext?: () => void
+  children: React.ReactNode
+}
+
+export const stepDomId = (scope: number, key: SectionKey) => `register-${scope}-step-${key}`
+
+/**
+ * 세로 단계 하나. 닫혀도 안의 칸은 지우지 않고 숨기기만 한다(입력한 값 · 읽은 결과가 남는다).
+ * `section` 이 아니라 `div` 인 것은 맨 끝 공개 범위 칸이 마지막 section 뒤에 오는 기존 짜임을 지키려는 것이다.
+ */
+export function StepSection({ scope, sectionKey, index, title, done, open, summary, onOpen, onNext, children }: Props) {
+  const domId = stepDomId(scope, sectionKey)
+  const titleId = `${domId}-title`
+  const bodyId = `${domId}-body`
+  return (
+    <div id={domId} role="group" aria-labelledby={titleId} data-step-section={sectionKey} data-step-open={open} data-step-done={done} className={cn("scroll-mt-24 flex flex-col overflow-hidden rounded-2xl bg-card ring-1", open ? "ring-primary/60" : "ring-border")}>
+      <div className="flex flex-wrap items-center gap-3 px-5 py-4 md:px-7">
+        <span aria-hidden className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold", done ? "bg-success text-success-foreground" : "bg-primary text-primary-foreground")}>
+          {done ? <Check className="size-4" /> : index + 1}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h3 id={titleId} className="text-lg font-bold tracking-tight">
+            {title}
+          </h3>
+          {open ? null : (
+            <p data-step-summary className="truncate text-sm text-muted-foreground">
+              {summary}
+            </p>
+          )}
+        </div>
+        {done ? (
+          <span data-step-badge className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-[13px] font-semibold text-success">✓ 완료</span>
+        ) : (
+          <span data-step-badge className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[13px] font-medium text-muted-foreground">필수</span>
+        )}
+        {open ? null : (
+          <button type="button" onClick={onOpen} aria-expanded={false} aria-controls={bodyId} className="shrink-0 rounded-lg border border-border bg-card px-3.5 py-1.5 text-sm font-semibold hover:bg-muted">
+            수정<span className="sr-only"> — {title}</span>
+          </button>
+        )}
+      </div>
+      <div id={bodyId} hidden={!open}>
+        <div className="flex flex-col gap-8 border-t border-border px-5 py-6 md:px-7">
+          {children}
+          {onNext ? (
+            <div className="flex justify-end">
+              <button type="button" data-step-next onClick={onNext} className="h-11 rounded-lg bg-primary px-6 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90">
+                다음
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  )
+}

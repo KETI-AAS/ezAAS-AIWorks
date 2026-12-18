@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/log.ts
 // 서버 전용. 로그 한 줄의 꼴은 엔진 리포 docs/로그-꼴.md 와 같다 — 같은 필드 · 같은 순서의 JSON 한 줄.
 // 로그에는 값(요청 몸 · 질의 문자열 · 머리글 값 · 파일 이름 · 입력 값 · 비밀)을 싣지 않는다. msg 에는 경로 틀 · 상태 · ms 같은 값이 아닌 것만 쓴다.
 if (typeof window !== "undefined") {

@@ -36,6 +36,7 @@ import { EngineConflictPanel } from "@/components/registry-engine/registry/engin
 import { ReviewStatusLine } from "@/components/registry-engine/registry/review-status-line"
 import { TrainLineageLine } from "@/components/registry-engine/registry/train-lineage-line"
 import { StorageFiles } from "@/components/registry-engine/storage/storage-files"
+import { AttachmentList } from "@/components/registry-engine/registry/attachment-list"
 import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-reason"
 import { detailPanelVersions } from "@/lib/registry/detail-versions"
 import type { TrainLineage } from "@/lib/registry/train-lineage"
@@ -590,6 +591,12 @@ export function ModelDetail({
         {/* ----------------------- TAB 2: 모델 세부 사항 ----------------------- */}
         <TabsContent value="details" className="flex min-w-0 flex-col gap-6 data-hidden:hidden">
           <h2 className="text-2xl font-bold tracking-tight">모델 세부 사항</h2>
+          {/* 12-18 합침: 등록한 AASX 꾸러미의 첨부 목록 · 미리보기 · 내려받기(우리 0329 부품 · 사람 「매우 중요」) */}
+          {live && (
+            <div className="rounded-xl border border-border bg-card p-5 md:p-6">
+              <AttachmentList versionId={live.registered.versionId} />
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-0 overflow-hidden rounded-xl border border-border bg-card lg:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)]">
             <div className="min-w-0 p-5 md:p-6">
               <SectionTitle>모델 구성</SectionTitle>

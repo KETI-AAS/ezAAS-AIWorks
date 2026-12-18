@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/deploy-engine/relay-body.ts
 // 중계가 브라우저 본문을 읽는 법. React 없음.
 // DeployEngine 자신의 상한은 25 MB 다. 중계의 상한은 그보다 조금 높은 26 MB 로 두어, 정상 요청은 DeployEngine 이 판정하고
 // 그보다 훨씬 큰 것만 중계가 메모리에 올리기 전에 막는다.

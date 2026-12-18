@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/app/api/dataset-engine/[...path]/route.ts · 바꿈: 허용 목록(학습 2 · 3단계가 부르는 길의 GET · POST 만) 추가 · PUT · PATCH · DELETE 길 뺌
 import { ConfigError, datasetEngineUrl } from "@/lib/config"
 import { REQUEST_ID_HEADER, withRequestId } from "@/lib/request-id"
 
@@ -7,11 +8,24 @@ export const runtime = "nodejs"
 // DatasetEngine(services/dataset-engine) 중계. 브라우저는 이 길만 부르고, 여기서 DATASET_ENGINE_URL 의 /api/v1 로 넘긴다.
 // 그래서 DatasetEngine 주소는 빌드에 박히지 않고, 바꾸면 front 재시작만 하면 된다.
 // 업로드(최대 수 GB)도 이 길이라 본문은 읽지 않고 그대로 흘린다.
+// DatasetEngine 은 남의 팀 서비스라 행위자 · 서버 사이 비밀 머리글을 보내지 않는다(누구로 기록할지는 엔진이 자기 설정으로 정한다).
 
-// 경로 조각은 영문 · 숫자 · - _ . 만. 상위 경로(..)는 막는다.
-const SEGMENT = /^[A-Za-z0-9_.-]+$/
+const ID = "[A-Za-z0-9_-]{1,80}"
 
-const FORWARD_REQUEST_HEADERS = ["content-type", "content-length", "accept", "last-event-id"]
+// 학습 2 · 3단계가 부르는 길만. 이 밖은 막는다.
+const ALLOWED: { method: string; pattern: RegExp }[] = [
+  { method: "POST", pattern: /^ingestion\/uploads$/ },
+  { method: "POST", pattern: /^ingestion\/sources$/ },
+  { method: "POST", pattern: new RegExp(`^ingestion/sources/${ID}/(test|discover)$`) },
+  { method: "POST", pattern: new RegExp(`^ingestion/sources/${ID}/groups/${ID}/register$`) },
+  { method: "POST", pattern: /^mapping\/requirements\/parse$/ },
+  { method: "POST", pattern: /^mapping\/builds$/ },
+  { method: "GET", pattern: new RegExp(`^mapping/builds/${ID}/review$`) },
+  { method: "POST", pattern: new RegExp(`^mapping/builds/${ID}/(decisions|confirm|generate)$`) },
+  { method: "GET", pattern: new RegExp(`^mapping/datasets/${ID}$`) },
+]
+
+const FORWARD_REQUEST_HEADERS = ["content-type", "content-length", "accept"]
 const RESPONSE_HEADERS = ["content-type", "content-disposition", "content-length", "retry-after", "x-request-id"]
 
 function errorResponse(status: number, code: string, message: string, retryable: boolean): Response {
@@ -23,17 +37,18 @@ function errorResponse(status: number, code: string, message: string, retryable:
 
 async function relay(request: Request, ctx: { params: Promise<{ path: string[] }> }): Promise<Response> {
   const { path } = await ctx.params
-  if (path.length === 0 || path.some((s) => !SEGMENT.test(s) || s === "." || s === "..")) {
+  const joined = path.join("/")
+  const method = request.method.toUpperCase()
+  if (!ALLOWED.some((a) => a.method === method && a.pattern.test(joined))) {
     return errorResponse(404, "dataset_engine.not_found", "없는 경로이다", false)
   }
-  const joined = path.join("/")
-  return withRequestId(request, `/api/dataset-engine/${joined}`, async (requestId) => {
+  return withRequestId(request, `/api/dataset-engine/${path[0]}/(…)`, async (requestId) => {
     let base: string
     try {
       base = datasetEngineUrl()
     } catch (e) {
       if (e instanceof ConfigError) {
-        return errorResponse(503, "dataset_engine.not_configured", "DatasetEngine 주소(DATASET_ENGINE_URL)가 설정되지 않았습니다", false)
+        return errorResponse(503, "dataset_engine.not_configured", "데이터 엔진 주소가 설정되지 않았어요. 관리자에게 알려 주세요.", false)
       }
       throw e
     }
@@ -43,10 +58,10 @@ async function relay(request: Request, ctx: { params: Promise<{ path: string[] }
       const v = request.headers.get(name)
       if (v) headers.set(name, v)
     }
-    const hasBody = request.method !== "GET" && request.method !== "HEAD"
+    const hasBody = method !== "GET"
     try {
       const upstream = await fetch(`${base}/api/v1/${joined}${new URL(request.url).search}`, {
-        method: request.method,
+        method,
         headers,
         body: hasBody ? request.body : undefined,
         ...(hasBody ? { duplex: "half" } : {}),
@@ -60,13 +75,10 @@ async function relay(request: Request, ctx: { params: Promise<{ path: string[] }
       }
       return new Response(upstream.body, { status: upstream.status, headers: out })
     } catch {
-      return errorResponse(503, "dataset_engine.unreachable", "DatasetEngine 에 연결하지 못했습니다", true)
+      return errorResponse(503, "dataset_engine.unreachable", "데이터 엔진에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.", true)
     }
   })
 }
 
 export const GET = relay
 export const POST = relay
-export const PUT = relay
-export const PATCH = relay
-export const DELETE = relay

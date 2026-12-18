@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/registry/catalog-parse.ts 그대로
 // 순수 함수. 읽기 길 응답(unknown) → 정해진 꼴. 줄 하나라도 꼴이 틀리면 null(부르는 쪽이 「꼴이 틀리다」로 알린다).
 // 빈 칸은 null · 빈 목록으로 받는다 — 값을 지어내지 않는다.
 import type {

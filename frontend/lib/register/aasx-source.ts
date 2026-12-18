@@ -45,3 +45,27 @@ export function aasxUnmatchedReasonText(hub: unknown): string | null {
     .map(([word, n]) => `${Object.hasOwn(REASON_TEXT, word) ? REASON_TEXT[word] : "그 밖의 까닭"} ${n} (${word})`)
   return parts.length > 0 ? parts.join(" · ") : null
 }
+
+// ---- 12-18 합침: 우리 0329 결과 화면이 쓰는 두 줄(까닭 뒤 내부 낱말 없음 · 모르는 낱말은 「그 밖의 까닭」 으로 한데 셈). 위의 REASON_TEXT · counts · isCount 를 같이 쓴다.
+const OTHER_REASON = "그 밖의 까닭"
+/** 「2건 · 못 담은 1건」. 첨부 정보가 없으면 null. */
+export function attachmentLine(hub: unknown): string | null {
+  const c = counts(hub)
+  if (!c) return null
+  return `${c.packed}건${c.unmatched > 0 ? ` · 못 담은 ${c.unmatched}건` : ""}`
+}
+
+/** 못 담은 첨부가 있을 때만 까닭 한 줄(「Hub 파일에 없음 1 · 같은 이름 둘 1」). 모르는 낱말은 한데 센다. */
+export function unmatchedReasonLine(hub: unknown): string | null {
+  const c = counts(hub)
+  if (!c || c.unmatched <= 0) return null
+  const sums = new Map<string, number>()
+  for (const [word, n] of Object.entries(c.unmatched_reasons ?? {})) {
+    if (!isCount(n) || n === 0) continue
+    const text = Object.hasOwn(REASON_TEXT, word) ? REASON_TEXT[word] : OTHER_REASON
+    sums.set(text, (sums.get(text) ?? 0) + n)
+  }
+  const order = [...Object.values(REASON_TEXT), OTHER_REASON]
+  const parts = order.filter((t) => sums.has(t)).map((t) => `${t} ${sums.get(t)}`)
+  return parts.length > 0 ? parts.join(" · ") : null
+}
