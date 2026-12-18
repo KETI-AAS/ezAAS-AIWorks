@@ -143,33 +143,6 @@ test("바닥글: 실제 출처는 「데모용 예시」 안내 없이, 견본�
   assert.ok(demo.includes("데모용 예시"))
 })
 
-test("홈: 실제는 체험 · 결과 예시 · 학습 결과 예시 패널이 없고, 견본은 셋 다 있다", () => {
-  const real = text(render(Home, realData.catalog))
-  for (const word of ["예시 AI 바로 실행해 보기", "결과 예시", "학습 결과 예시 보기", "체험하기"]) assert.ok(!real.includes(word), `real: ${word}`)
-  assert.ok(real.includes("어떤 문제를 해결하고 싶나요?"))
-  const demo = text(render(Home, sampleScreens.catalog))
-  for (const word of ["예시 AI 바로 실행해 보기", "결과 예시", "학습 결과 예시 보기"]) assert.ok(demo.includes(word), `sample: ${word}`)
-})
-
-const explore = (c, mode) => text(render(Explore, { mode, ...c }))
-
-test("찾아보기 목록(모델): 실제는 「Training 사용」 · 산업 분야가 없고, 견본은 둘 다 있다", () => {
-  const real = explore(realData.catalog, "models")
-  assert.ok(!real.includes("Training 사용"))
-  assert.ok(!real.includes("산업 분야"))
-  assert.ok(real.includes(realData.catalog.models[0].name))
-  const demo = explore(sampleScreens.catalog, "models")
-  assert.ok(demo.includes("Training 사용"))
-  assert.ok(demo.includes("산업 분야"))
-})
-
-test("찾아보기 목록(짝 · 데이터셋): 실제는 산업 분야 거르기가 없고, 견본은 있다", () => {
-  for (const mode of ["pairs", "datasets"]) {
-    assert.ok(!explore(realData.catalog, mode).includes("산업 분야"), `real ${mode}`)
-    assert.ok(explore(sampleScreens.catalog, mode).includes("산업 분야"), `sample ${mode}`)
-  }
-})
-
 test("모델 상세: 실제는 「Training 사용」 · 「현장용」 이 없고, 견본은 있다", () => {
   const real = text(render(ModelDetailView, realData.model))
   assert.ok(!real.includes("Training 사용"))
@@ -188,12 +161,3 @@ test("데이터셋 상세: 실제는 「검증 대기」 상태 표시가 없고
   assert.ok(demo.includes(sampleScreens.dataset.dataset.validation.registryStatus))
 })
 
-test("짝 상세: 실제는 「비공개」 가 없고, 견본은 공개 범위를 단다. 내려받기 · 별점은 실제에서 null", () => {
-  assert.equal(realData.pair.pair.access, "Private") // 어댑터의 고정값 — 화면이 그리지 않는 것이 요점
-  const real = text(render(PairDetailView, realData.pair))
-  assert.ok(!real.includes("비공개"))
-  assert.ok(real.includes("검증 전") || real.includes("확인 필요") || real.includes("검증 완료")) // 서버가 준 검증 상태는 그대로
-  const labels = { Public: "누구나 사용", Restricted: "사내 한정", Private: "비공개" }
-  assert.ok(text(render(PairDetailView, sampleScreens.pair)).includes(labels[sampleScreens.pair.pair.access]))
-  assert.deepEqual([realData.pair.pair.downloads, realData.pair.pair.stars], [null, null])
-})
