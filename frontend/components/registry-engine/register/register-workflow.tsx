@@ -1,14 +1,14 @@
 "use client"
 
-// AI 자산 등록. 화면 배치는 ver2(왼쪽 Instance 목록 · 오른쪽 작성 영역 · 작성 현황 · 검토)이고,
+// AI 자산 등록. 1단계는 넓은 Instance 목록 → AAS 구조 확인 → 「이 항목으로 계속」(components/works/hub-pick),
+// 그 뒤 배치는 ver2(왼쪽 고른 Instance · 오른쪽 작성 영역 · 작성 현황 · 검토)이고,
 // 값은 모두 실제로 읽고 보낸다: 허브 목록 · AAS(RegistryEngine 중계) → 화면 칸 → 파일 묶음 · 올리기 → registerModel → 데이터셋 글(dataset-card).
-// 사람이 고르는 칸(데이터 카테고리 · 적용 Task)은 비워 두고 AAS 값을 안내로만 보여 준다 — 한 번 더 확인받는 칸이다. 데이터 카테고리는 ai_dataset.data_category 에 저장한다.
+// 모델 역할은 AAS 데이터셋 서브모델의 Labeled 에 채워진 종류로 미리 골라 두고 사람이 바꿀 수 있다. 데이터 카테고리는 사람이 고르고 ai_dataset.data_category 에 저장한다.
 // 「자산 검증」 은 등록 뒤 결과 화면(/register/result/[versionId])이 엔진의 실제 검사로 보여 준다.
-import { AlertTriangle, ArrowLeft, Check, Loader2, Lock, Pencil, RotateCcw, Search } from "lucide-react"
+import { AlertTriangle, ArrowLeft, Check, Loader2, Lock, Pencil, RotateCcw } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 
-import { EmptyState, LoadingState } from "@/components/states"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   FileField,
@@ -24,12 +24,16 @@ import {
   formatSize,
   type Group,
 } from "@/components/registry-engine/register/register-form"
-import type { AasEnvironment } from "@/lib/aas/aas-types"
-import { analyzeAas, extractDatasetMeta, extractModelMeta } from "@/lib/aas/extract-metadata"
+import { InstanceSummary } from "@/components/registry-engine/register/instance-summary"
+import { RegisterHeader } from "@/components/registry-engine/register/register-header"
+import { HubList, HubRow } from "@/components/works/hub-pick/hub-list"
+import { HubTree } from "@/components/works/hub-pick/hub-tree"
+import { useHubPick } from "@/components/works/hub-pick/use-hub-pick"
+import { analyzeAas, extractModelMeta } from "@/lib/aas/extract-metadata"
 import { aasProblem, aasTarget, inferenceFromAas } from "@/lib/api/registry-engine"
 import { isZipName, toModelBundle } from "@/lib/api/model-bundle"
 import { registerModel, saveDatasetCard, type RegError } from "@/lib/register/client"
-import { getHubEnvironment, listHubInstances, type HubItem } from "@/lib/register/hub-client"
+import { instanceFacts } from "@/lib/register/instance-facts"
 import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { bundleFromDataset } from "@/lib/register/v1-bundle"
@@ -37,11 +41,11 @@ import { readDatasetHead, type DatasetHead } from "@/lib/register/bundle/auto-in
 import { aasInputNames, columnChoices, defaultPick } from "@/lib/register/bundle/input-columns"
 import {
   DATA_CATEGORIES,
+  dataCategoryLabel,
   DATASET_ACCEPT,
   MODEL_FILE_ACCEPT,
   VISIBILITY_VALUE,
   TASK_TYPES,
-  dataCategoryFromFileType,
   emptyDataset,
   emptyModel,
   requiredFields,
@@ -51,12 +55,16 @@ import {
   type FieldErrors,
   type ModelForm,
 } from "@/lib/works/register-fields"
+import type { PickedHub } from "@/lib/works/hub-pick"
+import { taskLabel } from "@/lib/works/plain"
 import { cn } from "@/lib/utils"
 
-const STEPS = ["Instance 선택", "자산 정보 입력", "검토 및 등록", "자산 검증"]
 const GROUPS: Group[] = ["dataset", "model"]
 
-type Picked = { item: HubItem; env: AasEnvironment }
+/** 등록 오류 글. 같은 AAS 가 이미 있을 때만 짧은 글로 바꾸고, 서빙이 켜져 막힌 경우(serving_on)와 나머지는 서비스 글 그대로 보인다. */
+const regErrorText = (e: RegError) =>
+  e.code === "registration.aas_already_registered" && e.reason !== "serving_on" ? "똑같은 AAS가 이미 등록되어 있어요." : e.message
+
 type Gate = { ok: true } | { ok: false; reason: string }
 type GroupStatus = { group: Group; errors: FieldErrors; done: number; total: number; missing: { key: string; label: string }[] }
 
@@ -75,7 +83,10 @@ const dateText = (v: string | null) => (v ? v.slice(0, 10) : "—")
 /** RegistryEngine 연결이 전제다. 연결이 없으면 서버 페이지(app/register/page.tsx)가 이 화면 대신 안내를 보인다. */
 export function RegisterWorkflow() {
   const router = useRouter()
-  const [picked, setPicked] = useState<Picked | null>(null)
+  const hub = useHubPick()
+  const [picked, setPicked] = useState<PickedHub | null>(null)
+  // 작성 중인 칸이 어느 Instance 의 것인지. 목록으로 돌아갔다가 같은 것을 다시 고르면 적던 내용을 그대로 둔다.
+  const [draftKey, setDraftKey] = useState<number | null>(null)
   const [phase, setPhase] = useState<"edit" | "review">("edit")
   const [datasetForm, setDatasetForm] = useState<DatasetForm>(emptyDataset)
   const [modelForm, setModelForm] = useState<ModelForm>(emptyModel)
@@ -92,28 +103,20 @@ export function RegisterWorkflow() {
   // 데이터셋 파일 앞 줄과, 그 가운데 모델 입력으로 고른 열(모델 파일 하나로 올릴 때 기준 입력이 된다)
   const [datasetHead, setDatasetHead] = useState<DatasetHead | null>(null)
 
-  const env = picked?.env ?? null
+  const env = picked?.environment ?? null
 
-  /* AAS 에서 데이터셋 · 모델 서브모델을 찾아 읽기 전용 값을 꺼낸다. */
+  /* AAS 에서 모델 서브모델을 찾아 읽기 전용 값을 꺼낸다. */
   const analysis = useMemo(() => (env ? analyzeAas(env) : null), [env])
-  const datasetMeta = useMemo(() => {
-    const sm = analysis?.submodels.find((s) => s.autoKind === "dataset")?.submodel
-    return sm ? extractDatasetMeta(sm) : {}
-  }, [analysis])
   const modelMeta = useMemo(() => {
     const sm = analysis?.submodels.find((s) => s.autoKind === "model")?.submodel
     return sm ? extractModelMeta(sm) : {}
   }, [analysis])
-  // AAS 파일 형식으로 정한 카테고리 — 「데이터 카테고리」 칸의 안내로만 쓴다.
-  const aasCategory = dataCategoryFromFileType(datasetMeta.fileType || "")
 
   // 등록 조건: AAS 에서 추론 칸을 다 채울 수 있어야 한다(분류 값은 데이터셋 파일에서 읽는다).
   const liveTarget = env ? aasTarget(env) : ""
   const liveInference = env
     ? inferenceFromAas(env, datasetLabels?.ok ? { problem: PCB_DEFAULT_PROBLEM, classValues: datasetLabels.classValues } : undefined)
     : null
-  // AAS 문제 종류(없으면 PCB 기본값)에 맞는 Task — 「적용 Task」 칸의 안내로만 쓴다(사람이 골라 확인한다).
-  const aasTask = env ? TASK_OF_PROBLEM[aasProblem(env) || PCB_DEFAULT_PROBLEM] ?? "" : ""
 
   // registry 0267: 데이터셋 파일을 고르면 AAS 의 맞히는 열을 그 머리에서 찾아 분류 값을 읽는다(pcb-defaults).
   useEffect(() => {
@@ -172,8 +175,7 @@ export function RegisterWorkflow() {
     return showError(g, k) ? status.errors[k] : undefined
   }
 
-  function reset() {
-    setPicked(null)
+  function clearDraft() {
     setPhase("edit")
     setDatasetForm(emptyDataset())
     setModelForm(emptyModel())
@@ -183,6 +185,18 @@ export function RegisterWorkflow() {
     setAttempted(false)
     setRegError(null)
     setCardError(null)
+  }
+
+  /** 1단계 「이 항목으로 계속」. 다른 Instance 면 적던 칸을 비우고 시작한다. */
+  function pick(next: PickedHub) {
+    if (next.item.instance_key !== draftKey) {
+      clearDraft()
+      // AAS Labeled 에 Classification · Regression 가운데 하나만 채워져 있으면 그것을 미리 고른다. 알 수 없으면 비워 둔다.
+      setModelForm({ ...emptyModel(), task: TASK_OF_PROBLEM[aasProblem(next.environment)] ?? "" })
+    }
+    setDraftKey(next.item.instance_key)
+    setPicked(next)
+    window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
   function jump(g: Group, key: string) {
@@ -268,51 +282,54 @@ export function RegisterWorkflow() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-bold tracking-tight text-balance md:text-3xl">AI 자산 등록</h1>
-          <p className="text-[15px] leading-relaxed text-muted-foreground text-pretty">ezAAS Model Hub에서 작성한 Instance를 가져와 AI 자산으로 등록해요.</p>
-        </div>
-        <ol aria-label="등록 순서" className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm">
-          {STEPS.map((t, i) => {
-            const done = i < current
-            const active = i === current
-            return (
-              <li key={t} className="flex items-center gap-1" aria-current={active ? "step" : undefined}>
-                {i > 0 ? (
-                  <span aria-hidden className="px-1 text-muted-foreground">
-                    →
-                  </span>
-                ) : null}
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium",
-                    active ? "bg-primary text-primary-foreground" : done ? "bg-success/10 text-success" : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {done ? <Check aria-hidden className="size-3.5" /> : <span className="tabular-nums">{i + 1}</span>}
-                  {t}
-                </span>
-              </li>
-            )
-          })}
-        </ol>
-      </header>
+      <RegisterHeader current={current} />
 
+      {!picked && !hub.opened ? (
+        // 아직 아무 AAS 도 열지 않음: 목록을 넓게. 「가져오기」 를 누르면 아래 두 칸 화면으로 바뀐다.
+        <nav aria-label="내 Instance 목록" className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+          <h2 className="text-base font-semibold text-muted-foreground">내 Instance 목록</h2>
+          <HubList wide query={hub.query} view={hub.list} openKey={null} fetchedKey={null} onQuery={hub.type} onFetch={hub.open} onRetry={hub.retryList} />
+        </nav>
+      ) : (
       <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <InstanceList picked={picked?.item ?? null} locked={phase === "review" || submitting} onPick={(item, e) => {
-          reset()
-          setPicked({ item, env: e })
-        }} onChange={reset} />
+        <nav aria-label="내 Instance 목록" className="flex flex-col gap-4 duration-300 animate-in fade-in lg:sticky lg:top-24 lg:self-start">
+          <h2 className="text-base font-semibold text-muted-foreground">내 Instance 목록</h2>
+          {picked ? (
+            <>
+              <ul className="flex flex-col gap-2">
+                <HubRow item={picked.item} open fetched />
+              </ul>
+              <button
+                type="button"
+                onClick={() => setPicked(null)}
+                disabled={phase === "review" || submitting}
+                className="inline-flex items-center gap-1.5 self-start rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+              >
+                <RotateCcw aria-hidden className="size-3.5" /> 다른 Instance 고르기
+              </button>
+            </>
+          ) : (
+            <HubList
+              query={hub.query}
+              view={hub.list}
+              openKey={hub.opened?.item.instance_key ?? null}
+              fetchedKey={hub.opened?.view.kind === "ok" ? hub.opened.item.instance_key : null}
+              onQuery={hub.type}
+              onFetch={hub.open}
+              onRetry={hub.retryList}
+            />
+          )}
+        </nav>
 
         {!picked ? (
-          <div className="flex min-h-64 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-card p-8 text-center">
-            <p className="text-lg font-semibold">등록할 Instance를 골라 주세요</p>
-            <p className="text-[15px] text-muted-foreground">왼쪽 목록에서 「가져오기」를 누르면 AAS 정보를 읽어 등록 칸을 채워요.</p>
-          </div>
+          hub.opened ? (
+            <div className="min-w-0 duration-300 animate-in fade-in slide-in-from-right-8">
+              <HubTree item={hub.opened.item} view={hub.opened.view} onRetry={() => hub.opened && hub.open(hub.opened.item)} onContinue={pick} />
+            </div>
+          ) : null
         ) : (
           <section aria-labelledby="ws-title" className="flex min-w-0 flex-col gap-6">
-            <InstanceSummary item={picked.item} author={modelMeta.author || datasetMeta.author || ""} version={modelMeta.version || ""} />
+            <InstanceSummary facts={instanceFacts(picked.item, picked.environment)} />
 
             {cardError ? (
               <div className="flex flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-border md:p-8" role="alert">
@@ -365,7 +382,7 @@ export function RegisterWorkflow() {
                       id={fieldId("dataset", "title")}
                       label="제목"
                       value={datasetForm.title}
-                      placeholder="예: PCB 에칭 공정 데이터 2026-11"
+                      placeholder="데이터셋 제목을 입력해 주세요"
                       error={err("dataset", "title")}
                       onBlur={() => touch("dataset", "title")}
                       onChange={(title) => setDatasetForm({ ...datasetForm, title })}
@@ -389,7 +406,7 @@ export function RegisterWorkflow() {
                       label="데이터 카테고리"
                       value={datasetForm.dataCategory}
                       options={DATA_CATEGORIES}
-                      hint={datasetMeta.fileType ? `Model Hub에는 파일 형식이 ${datasetMeta.fileType}(${aasCategory})로 적혀 있어요.` : undefined}
+                      labelOf={dataCategoryLabel}
                       error={err("dataset", "dataCategory")}
                       onBlur={() => touch("dataset", "dataCategory")}
                       onChange={(dataCategory) => setDatasetForm({ ...datasetForm, dataCategory })}
@@ -419,7 +436,7 @@ export function RegisterWorkflow() {
                       id={fieldId("model", "title")}
                       label="제목"
                       value={modelForm.title}
-                      placeholder="예: PCB 에칭률 예측 v1"
+                      placeholder="모델 제목을 입력해 주세요"
                       error={err("model", "title")}
                       onBlur={() => touch("model", "title")}
                       onChange={(title) => setModelForm({ ...modelForm, title })}
@@ -431,7 +448,7 @@ export function RegisterWorkflow() {
                         accept={MODEL_FILE_ACCEPT}
                         file={modelFile}
                         error={err("model", "file")}
-                        hint={`학습된 모델 파일 하나(${MODEL_FILE_ACCEPT.split(",").filter((x) => x !== ".zip").join(" · ")}) 또는 모델 패키지(.zip)를 올려 주세요.`}
+                        hint="학습된 단일 모델 파일(.cbm · .pkl · .onnx · .pt 등) 또는 모델 패키지(.zip)를 올려 주세요."
                         onChange={(f) => {
                           setModelFile(f)
                           touch("model", "file")
@@ -441,10 +458,10 @@ export function RegisterWorkflow() {
                     <SelectField
                       className="md:col-span-2"
                       id={fieldId("model", "task")}
-                      label="적용 Task"
+                      label="모델 역할"
                       value={modelForm.task}
                       options={TASK_TYPES}
-                      hint={aasTask ? `Model Hub에는 ${aasTask}로 적혀 있어요.` : undefined}
+                      labelOf={taskLabel}
                       error={err("model", "task")}
                       onBlur={() => touch("model", "task")}
                       onChange={(task) => setModelForm({ ...modelForm, task })}
@@ -478,7 +495,7 @@ export function RegisterWorkflow() {
                   dataset: {
                     fields: [
                       { label: "제목", value: datasetForm.title.trim(), span: true },
-                      { label: "데이터 카테고리", value: datasetForm.dataCategory, span: true },
+                      { label: "데이터 카테고리", value: dataCategoryLabel(datasetForm.dataCategory), span: true },
                       { label: "개요", value: datasetForm.summary.trim(), span: true },
                       { label: "키워드", value: datasetForm.keywords.join(", ") },
                       { label: "공개 범위", value: datasetForm.visibility },
@@ -488,7 +505,7 @@ export function RegisterWorkflow() {
                   model: {
                     fields: [
                       { label: "제목", value: modelForm.title.trim(), span: true },
-                      { label: "적용 Task", value: modelForm.task, span: true },
+                      { label: "모델 역할", value: taskLabel(modelForm.task), span: true },
                       { label: "개요", value: modelForm.summary.trim(), span: true },
                       { label: "키워드", value: modelForm.keywords.join(", ") },
                       { label: "공개 범위", value: modelForm.visibility },
@@ -507,159 +524,14 @@ export function RegisterWorkflow() {
           </section>
         )}
       </div>
+      )}
     </div>
   )
 }
 
 /* ------------------------------------------------------------------ */
-/* 왼쪽: 허브 Instance 목록                                             */
+/* 오른쪽: 작성 현황 · 검토                                            */
 /* ------------------------------------------------------------------ */
-
-function InstanceList({
-  picked,
-  locked,
-  onPick,
-  onChange,
-}: {
-  picked: HubItem | null
-  locked: boolean
-  onPick: (item: HubItem, env: AasEnvironment) => void
-  onChange: () => void
-}) {
-  const [items, setItems] = useState<HubItem[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loadingKey, setLoadingKey] = useState<number | null>(null)
-  // registry 0267: 앞 50줄 밖의 Instance 도 고를 수 있게 찾기 칸(서비스 q — 이름 · 번호).
-  const [query, setQuery] = useState("")
-
-  useEffect(() => {
-    let alive = true
-    const timer = window.setTimeout(() => {
-      listHubInstances({ q: query.trim(), includeDeleted: false, limit: 50, offset: 0 }).then((r) => {
-        if (!alive) return
-        if (r.ok) {
-          setItems(r.data.items)
-          setError(null)
-        } else setError(r.error.message)
-      })
-    }, query ? 300 : 0)
-    return () => {
-      alive = false
-      window.clearTimeout(timer)
-    }
-  }, [query])
-
-  async function pick(item: HubItem) {
-    setLoadingKey(item.instance_key)
-    setError(null)
-    const r = await getHubEnvironment(item.instance_key)
-    setLoadingKey(null)
-    if (!r.ok) return setError(r.error.message)
-    if (!r.data.environment) return setError("AAS 구조가 너무 커서 화면에 불러오지 못했어요.")
-    onPick(item, r.data.environment)
-  }
-
-  const visible = picked ? [picked] : items ?? []
-
-  return (
-    <nav aria-label="내 Instance 목록" className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-      <h2 className="text-base font-semibold text-muted-foreground">내 Instance 목록</h2>
-      {!picked ? (
-        <label className="relative">
-          <span className="sr-only">Instance 이름 또는 번호로 찾기</span>
-          <Search aria-hidden className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="이름 또는 Instance 번호"
-            className="h-11 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </label>
-      ) : null}
-
-      {error ? (
-        <Alert variant="destructive">
-          <AlertTriangle />
-          <AlertTitle>허브 목록을 불러오지 못했어요</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-      {!picked && items === null && !error ? <LoadingState label="허브 목록을 불러오는 중" rows={3} className="px-1 py-4" /> : null}
-      {!picked && items?.length === 0 ? <EmptyState title={query.trim() ? "검색 결과가 없어요" : "가져올 Instance가 없어요"} /> : null}
-
-      <ul className="flex flex-col gap-2">
-        {visible.map((item) => {
-          const isPicked = picked?.instance_key === item.instance_key
-          const blocked = !!item.product_uri_missing
-          return (
-            <li key={item.instance_key} className={cn("rounded-xl border bg-card p-3", isPicked ? "border-primary" : "border-border")}>
-              <p className="text-sm font-semibold leading-snug">{item.name}</p>
-              {blocked ? <p className="mt-1 text-xs text-destructive">모델 정보에 제품 주소(URIOfTheProduct)가 없어 등록할 수 없어요.</p> : null}
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">{dateText(item.updated_at)}</span>
-                <button
-                  type="button"
-                  disabled={isPicked || blocked || loadingKey !== null}
-                  onClick={() => pick(item)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:opacity-60"
-                >
-                  {loadingKey === item.instance_key ? <Loader2 aria-hidden className="size-3 animate-spin" /> : null}
-                  {isPicked ? "가져옴 ✓" : "가져오기 →"}
-                </button>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-
-      {picked ? (
-        <button
-          type="button"
-          onClick={onChange}
-          disabled={locked}
-          className="inline-flex items-center gap-1.5 self-start rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
-        >
-          <RotateCcw aria-hidden className="size-3.5" /> 다른 Instance 고르기
-        </button>
-      ) : null}
-    </nav>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* 오른쪽: 선택한 Instance · 작성 현황 · 검토                            */
-/* ------------------------------------------------------------------ */
-
-function InstanceSummary({ item, author, version }: { item: HubItem; author: string; version: string }) {
-  const items = [
-    { label: "작성자", value: author || "—" },
-    { label: "버전", value: version || "—" },
-    { label: "업데이트", value: dateText(item.updated_at) },
-  ]
-  return (
-    <div className="flex flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border">
-      <div className="flex flex-col gap-2 px-5 py-5 md:px-7">
-        <p className="text-sm font-semibold text-muted-foreground">선택한 Instance</p>
-        <h2 id="ws-title" tabIndex={-1} className="text-2xl font-bold tracking-tight text-balance outline-none md:text-[28px]">
-          {item.name}
-        </h2>
-      </div>
-      <div className="flex flex-col gap-3 border-t border-border bg-muted/40 px-5 py-4 md:px-7">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-muted-foreground">
-          <Lock aria-hidden className="size-3.5" /> ModelHub 연동 정보
-        </p>
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
-          {items.map((it) => (
-            <div key={it.label} className="flex min-w-0 flex-col gap-0.5">
-              <dt className="text-[13px] text-muted-foreground">{it.label}</dt>
-              <dd className="break-all text-[15px] font-semibold">{it.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </div>
-  )
-}
 
 function Progress({ done, total }: { done: number; total: number }) {
   const ready = done === total
@@ -828,7 +700,7 @@ function ReviewPanel({
     <div className="flex flex-col gap-6 rounded-2xl bg-card p-6 ring-1 ring-border md:p-8">
       <div className="flex flex-col gap-1">
         <h3 className="text-xl font-semibold">이대로 등록할까요?</h3>
-        <p className="text-[15px] text-muted-foreground">고른 파일은 등록할 때 올리고, 등록이 끝나면 결과 화면에서 자산 검증을 이어서 봐요.</p>
+        <p className="text-[15px] text-muted-foreground">등록하기를 누르면 아래 정보로 자산 검증이 시작돼요. 자산 검증이 완료되면 AI 학습 조합 메뉴에서 해당 AI 자산을 볼 수 있어요.</p>
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         {GROUPS.map((g) => {
@@ -852,8 +724,8 @@ function ReviewPanel({
       {regError ? (
         <Alert variant="destructive">
           <AlertTriangle />
-          <AlertTitle>등록하지 못했어요</AlertTitle>
-          <AlertDescription>{regError.message}</AlertDescription>
+          <AlertTitle>등록하지 못했어요.</AlertTitle>
+          <AlertDescription>{regErrorText(regError)}</AlertDescription>
         </Alert>
       ) : null}
       <div className="flex flex-col gap-4 border-t border-border pt-5 md:flex-row md:items-center md:justify-between">

@@ -1,4 +1,4 @@
-import { Boxes, Crosshair, ScanText, Shapes, TrendingUp, Waves } from "lucide-react"
+import { Boxes, ChartLine, Crosshair, ScanText, Shapes, SlidersHorizontal, TrendingUp, Waves } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import type { TaskType } from "@/lib/registry-data"
@@ -11,6 +11,8 @@ const taskIcon: Record<TaskType, typeof Boxes> = {
   OCR: ScanText,
   "Anomaly Detection": Waves,
   Regression: TrendingUp,
+  Forecasting: ChartLine,
+  Optimization: SlidersHorizontal,
   기타: Boxes,
 }
 

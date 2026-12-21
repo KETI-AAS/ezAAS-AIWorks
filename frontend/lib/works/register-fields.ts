@@ -1,8 +1,8 @@
 /**
- * 자산 등록 칸 정의(ver2 등록 화면과 같은 칸). 사람이 고르는 칸(데이터 카테고리 · 적용 Task)은 AAS 값을 한 번 더 확인받는 칸이다.
- * 저장: 모델 제목 → ai_model.name · 적용 Task → ai_model.task_type · 개요 → ai_model.description · 키워드 → ai_model.tags · 공개 범위 → ai_model.license
+ * 자산 등록 칸 정의(ver2 등록 화면과 같은 칸). 데이터 카테고리는 사람이 고르고, 모델 역할은 AAS 값으로 미리 골라 두되 바꿀 수 있다.
+ * 저장: 모델 제목 → ai_model.name · 모델 역할 → ai_model.task_type · 개요 → ai_model.description · 키워드 → ai_model.tags · 공개 범위 → ai_model.license
  *       데이터셋 제목 → ai_dataset.name · 개요 → ai_dataset.description · 키워드 → ai_dataset.tags · 공개 범위 → ai_dataset.license (등록 뒤 dataset-card)
- * 데이터셋 적용 Task 칸은 두지 않는다(ai_dataset.task_type 은 AAS 문제 종류로 서비스가 채운다). 데이터 카테고리는 고른 낱말 그대로 ai_dataset.data_category 에 저장한다(서비스 dataset_card.py 가 같은 목록으로 검사한다).
+ * 데이터셋 모델 역할 칸은 두지 않는다(ai_dataset.task_type 은 AAS 문제 종류로 서비스가 채운다). 데이터 카테고리는 고른 낱말 그대로 ai_dataset.data_category 에 저장한다(서비스 dataset_card.py 가 같은 목록으로 검사한다).
  * 개요 · 키워드 상한은 등록 서비스(services/registry-engine/app/model_card.py)와 같다.
  */
 import { DE_MODEL_FILE_EXTENSIONS, isDeployEngineModelFile, isZipName } from "@/lib/api/model-bundle"
@@ -33,6 +33,8 @@ export const KEYWORD_MAX_CHARS = 30
 
 /** 데이터 카테고리 고르기 목록. 서비스 dataset_card.py DATA_CATEGORIES 와 같아야 한다. */
 export const DATA_CATEGORIES = ["이미지 데이터", "표", "오디오 데이터", "영상 데이터", "텍스트 데이터", "기타 데이터"] as const
+/** 화면에 보이는 글자. 저장하는 값은 위 목록 그대로이고 끝의 「데이터」만 뗀다. */
+export const dataCategoryLabel = (category: string) => category.replace(/ 데이터$/, "")
 
 /** 등록할 수 있는 모델 파일: 배포 엔진이 받는 ML 파일 하나 또는 모델 패키지(.zip). */
 export const MODEL_FILE_ACCEPT = [...DE_MODEL_FILE_EXTENSIONS, ".zip"].join(",")
@@ -54,17 +56,6 @@ export const DETAIL_TYPES_BY_CATEGORY: Record<string, string[]> = {
   "영상 데이터": ["검사 영상", "공정 영상", "CCTV 영상"],
   "텍스트 데이터": ["문서 데이터", "로그 데이터", "자연어 데이터"],
   "기타 데이터": ["센서 데이터", "공정 데이터", "복합 데이터"],
-}
-
-/** Same mapping as the original flow: derived from AAS `Metadata.Filetype`. */
-export function dataCategoryFromFileType(fileType: string) {
-  const n = fileType.trim().toLowerCase().split(/[./\\]/).filter(Boolean).pop() || ""
-  if (["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"].includes(n)) return "이미지 데이터"
-  if (["csv", "tsv", "xls", "xlsx", "parquet"].includes(n)) return "표"
-  if (["wav", "mp3", "flac", "aac", "ogg"].includes(n)) return "오디오 데이터"
-  if (["mp4", "avi", "mov", "mkv", "webm"].includes(n)) return "영상 데이터"
-  if (["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"].includes(n)) return "텍스트 데이터"
-  return "기타 데이터"
 }
 
 type CardForm = { title: string; visibility: Visibility; summary: string; keywords: string[] }
@@ -98,7 +89,7 @@ export function validateDataset(f: DatasetForm, file: File | null): FieldErrors 
 
 export function validateModel(f: ModelForm, file: File | null): FieldErrors {
   const e = cardErrors(f)
-  if (!f.task) e.task = "적용 Task를 선택해 주세요."
+  if (!f.task) e.task = "모델 역할을 선택해 주세요."
   if (!file) e.file = "모델 파일을 올려 주세요."
   else if (!isZipName(file.name) && !isDeployEngineModelFile(file.name))
     e.file = `지원하지 않는 형식이에요. ${DE_MODEL_FILE_EXTENSIONS.join(" · ")} 파일 하나 또는 모델 패키지(.zip)를 올려 주세요.`
@@ -118,7 +109,7 @@ export function requiredFields(group: "model" | "dataset") {
   return [
     { key: "title", label: "제목" },
     { key: "file", label: "모델 파일" },
-    { key: "task", label: "적용 Task" },
+    { key: "task", label: "모델 역할" },
     { key: "summary", label: "개요" },
     { key: "keywords", label: "키워드" },
   ]

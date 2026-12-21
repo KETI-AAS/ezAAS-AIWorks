@@ -37,7 +37,7 @@ export type ValidationInput = {
   review?: ReviewInfo | null
 }
 
-const AFTER_JOB = "추론 준비 검사가 끝나면 나옵니다"
+const AFTER_JOB = "추론 준비 검사가 끝나면 나와요"
 
 function jobLine(i: ValidationInput): CheckLine {
   const label = "추론 준비 검사"
@@ -56,7 +56,7 @@ const SCAN: Record<string, { tone: Tone; word: string }> = {
 }
 
 function scanLine(i: ValidationInput): CheckLine {
-  const label = "스캔 판정"
+  const label = "보안 검사"
   if (!i.finished) return { key: "scan", label, tone: "wait", word: "대기", text: AFTER_JOB }
   const hit = i.scanVerdict ? SCAN[i.scanVerdict] : undefined
   if (!hit) return { key: "scan", label, tone: "wait", word: "결과 없음", text: i.view?.scanText ?? null }
@@ -77,11 +77,11 @@ function plateLine(i: ValidationInput): CheckLine {
   if (!v || !v.judged) return { key: "plate", label, tone: "wait", word: "판정 아님", text: v?.stateLabel ?? null }
   const hit = (v.state ? READY_WORD[v.state] : undefined) ?? { tone: "warn" as Tone, word: v.state ?? "확인 필요" }
   const counts = [v.reasons.length > 0 ? `빠진 것 ${v.reasons.length}` : null, v.conflicts.length > 0 ? `엇갈림 ${v.conflicts.length}` : null].filter(Boolean)
-  return { key: "plate", label, tone: hit.tone, word: hit.word, text: counts.length > 0 ? `${v.stateLabel} — ${counts.join(" · ")}` : v.stateLabel }
+  return { key: "plate", label, tone: hit.tone, word: hit.word, text: counts.length > 0 ? `${v.stateLabel} — ${counts.join(" · ")}` : v.state === "ready" ? null : v.stateLabel }
 }
 
 function contractLine(i: ValidationInput): CheckLine {
-  const label = "학습 계약"
+  const label = "학습 입출력 정보"
   const c = i.contract
   if (!c) return i.finished ? { key: "contract", label, tone: "run", word: "맞추는 중", text: null } : { key: "contract", label, tone: "wait", word: "대기", text: AFTER_JOB }
   if (c.phase === "pending") return { key: "contract", label, tone: "run", word: "맞추는 중", text: null }
@@ -108,21 +108,24 @@ export function rollUp(lines: CheckLine[], finished: boolean): { tone: Tone; wor
   return { tone: "wait", word: finished ? "일부 결과 없음" : "대기" }
 }
 
+// 등록 요청의 응답이 있어야 읽기 알림이 실제로 비었는지 안다(주소로 다시 연 결과는 알림을 못 받는다 — 행에 출처가 남아 있어도 같다)
+const fromRequest = (r: Registered) => !r.from_row && r.aasx_source !== undefined
+
 function datasetLines(r: Registered): CheckLine[] {
   const d = r.dataset
   const notes = d.notes ?? []
-  const fromRequest = !r.from_row && r.aasx_source !== undefined // 등록 요청의 응답이 있어야 읽기 알림이 실제로 비었는지 안다(주소로 다시 연 결과는 알림을 못 받는다 — 행에 출처가 남아 있어도 같다)
-  return [
-    { key: "dataset", label: "등록", tone: "ok", word: "등록됨", text: `${d.ai_dataset_id} · ${datasetNameText(d.name)}${d.reused ? " (이미 등록된 데이터셋)" : ""}` },
+  const lines: (CheckLine | null)[] = [
+    { key: "dataset", label: "등록", tone: "ok", word: "등록됨", text: d.reused ? "이미 등록된 데이터셋이에요" : null },
     d.aid_version_id > 0
-      ? { key: "version", label: "버전", tone: "ok", word: "정해짐", text: `${d.aid_version_id} · ${d.version}` }
+      ? { key: "version", label: "버전", tone: "ok", word: "정해짐", text: d.version }
       : { key: "version", label: "버전", tone: "wait", word: "미정", text: null },
     notes.length > 0
       ? { key: "notes", label: "읽기 알림", tone: "warn", word: `알림 ${notes.length}건`, text: notes.map(noteWord).join(" · ") }
-      : fromRequest
+      : fromRequest(r)
         ? { key: "notes", label: "읽기 알림", tone: "ok", word: "알림 없음", text: null }
-        : { key: "notes", label: "읽기 알림", tone: "wait", word: "알 수 없음", text: "다시 연 결과라 읽기 알림은 받지 못했습니다" },
+        : null, // 주소로 연 결과는 읽기 알림을 받지 못한다 — 늘 「알 수 없음」 이라 줄을 두지 않는다
   ]
+  return lines.filter((l): l is CheckLine => l !== null)
 }
 
 export function validationGroups(i: ValidationInput): ValidationGroup[] {
@@ -135,7 +138,7 @@ export function validationGroups(i: ValidationInput): ValidationGroup[] {
   const d: { tone: Tone; word: string } = data.some((l) => l.tone === "warn")
     ? { tone: "warn", word: "확인 필요" }
     : data.every((l) => l.tone === "ok")
-      ? { tone: "ok", word: "문제 없음" }
+      ? { tone: "ok", word: fromRequest(i.result) ? "문제 없음" : "등록됨" }
       : { tone: "wait", word: "일부 미정" }
   return [
     { key: "model", title: `모델 · 버전 ${i.result.ai_model_version_id}`, ...m, lines: model },

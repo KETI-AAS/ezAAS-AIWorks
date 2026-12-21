@@ -149,11 +149,12 @@ export const dataTypes = [
 
 export const taskTypes = [
   "Classification",
-  "Object Detection",
-  "Segmentation",
-  "Anomaly Detection",
   "Regression",
   "Forecasting",
+  "Anomaly Detection",
+  "Object Detection",
+  "Segmentation",
+  "Optimization",
   "OCR",
   "기타",
 ] as const

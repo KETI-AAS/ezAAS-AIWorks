@@ -55,13 +55,19 @@ export function useCaseOf(task: TaskType) {
   return USE_CASES.find((u) => u.task === task) ?? USE_CASES[0]
 }
 
-export const TASK_KO: Record<TaskType, string> = {
+export const TASK_KO: Readonly<Record<string, string>> = {
   "Object Detection": "객체 검출",
   Segmentation: "영역 분할",
   Classification: "분류",
+  Regression: "수치 예측",
+  Forecasting: "시계열 예측",
+  Optimization: "공정 최적화",
   "Anomaly Detection": "이상 탐지",
   OCR: "문자 인식",
 }
+
+/** 화면에 보이는 「모델 역할」 글자: 영어(한국어). 저장 · 거름 값은 영어 그대로다. 모르는 값은 그대로 보인다. */
+export const taskLabel = (task: string) => (TASK_KO[task] ? `${task} (${TASK_KO[task]})` : task)
 
 /** Example result shown after a (simulated) trial run. Always labeled as an example. */
 export type DemoFinding = { label: string; where: string; score: number }

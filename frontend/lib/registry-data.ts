@@ -163,11 +163,12 @@ export const dataTypes = [
 
 export const taskTypes = [
   "Classification",
-  "Object Detection",
-  "Segmentation",
-  "Anomaly Detection",
   "Regression",
   "Forecasting",
+  "Anomaly Detection",
+  "Object Detection",
+  "Segmentation",
+  "Optimization",
   "OCR",
   "기타",
 ] as const
@@ -182,6 +183,8 @@ export type TaskType =
   | "Anomaly Detection"
   // DB 에서 읽은 모델의 작업 종류(예시 데이터에는 없다). 전용 그림이 없어 자리표시 그림을 쓴다
   | "Regression"
+  | "Forecasting"
+  | "Optimization"
   | "기타"
 
 export const taskThumbnails: Record<TaskType, string> = {
@@ -191,6 +194,8 @@ export const taskThumbnails: Record<TaskType, string> = {
   OCR: "/images/task-thumbnails/ocr.png",
   "Anomaly Detection": "/images/task-thumbnails/anomaly-detection.png",
   Regression: "/placeholder.svg",
+  Forecasting: "/placeholder.svg",
+  Optimization: "/placeholder.svg",
   기타: "/placeholder.svg",
 }
 

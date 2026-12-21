@@ -1,6 +1,6 @@
 // 등록 화면(0121 시안)의 겉모습 부품. 상태 · 로직은 모르고, 색은 globals.css 의 상태 토큰(--reg-* 는 그 별칭)만 쓴다.
-import { Check, CircleAlert, Info, Loader2, X } from "lucide-react"
-import type { HTMLAttributes, ReactNode } from "react"
+import { Check, Info, Loader2, X } from "lucide-react"
+import type { ReactNode } from "react"
 
 import { toneClass, type Tone as StatusTone } from "@/components/works/primitives"
 import { cn } from "@/lib/utils"
@@ -51,49 +51,6 @@ export function RequiredTag({ optional }: { optional?: boolean }) {
   )
 }
 
-/** 단계 상자: 흰 카드 + 진한 테두리 + 번호 · 제목 · 오른쪽 상태 배지. */
-export function StepCard({
-  n,
-  title,
-  mark = "n",
-  status,
-  className,
-  children,
-}: {
-  n: number
-  title: string
-  mark?: "n" | "ok" | "err"
-  status?: ReactNode
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <section
-      className={cn(
-        "rounded-[14px] border-[1.5px] border-border bg-card shadow-[0_1px_2px_#1b223014,0_4px_12px_#1b22300d]",
-        className,
-      )}
-    >
-      <header className="flex items-center gap-3 border-b border-[color:var(--reg-divider)] px-5 py-4">
-        <span
-          aria-hidden
-          className={cn(
-            "flex size-7 flex-none items-center justify-center rounded-full text-sm font-bold text-white",
-            mark === "n" && "bg-primary text-primary-foreground",
-            mark === "ok" && "bg-[color:var(--reg-ok-bd)]",
-            mark === "err" && "bg-[color:var(--reg-err-bd)]",
-          )}
-        >
-          {mark === "ok" ? <Check className="size-[15px] stroke-[3]" /> : mark === "err" ? <X className="size-[15px] stroke-[3]" /> : n}
-        </span>
-        <h2 className="text-[17px] font-semibold">{title}</h2>
-        {status && <span className="ml-auto">{status}</span>}
-      </header>
-      <div className="p-5">{children}</div>
-    </section>
-  )
-}
-
 /** 끝난 1 · 2 단계를 한 줄로 줄여 보이는 요약. */
 export function SumRow({ stepLabel, k, v, note, first }: { stepLabel: string; k: string; v: string; note?: string; first?: boolean }) {
   return (
@@ -102,35 +59,6 @@ export function SumRow({ stepLabel, k, v, note, first }: { stepLabel: string; k:
       <span className="min-w-[120px] font-semibold">{k}</span>
       <span className="min-w-0 flex-1 break-all text-muted-foreground">{v}</span>
       {note && <span className="text-[13.5px] text-muted-foreground">{note}</span>}
-    </div>
-  )
-}
-
-const NOTICE_TONE = {
-  err: "border-[color:var(--reg-err-bd)] bg-[color:var(--reg-err-bg)] text-[color:var(--reg-err-fg)]",
-  ok: "border-[color:var(--reg-ok-bd)] bg-[color:var(--reg-ok-bg)] text-[color:var(--reg-ok-fg)]",
-} as const
-
-/** 안내 · 오류 상자. 제목(굵게) + 본문. 오류는 role=alert. */
-export function Notice({
-  tone,
-  title,
-  className,
-  children,
-  ...rest
-}: { tone: "err" | "ok"; title: string; className?: string; children?: ReactNode } & HTMLAttributes<HTMLDivElement>) {
-  const Icon = tone === "err" ? CircleAlert : Check
-  return (
-    <div
-      role={tone === "err" ? "alert" : "status"}
-      className={cn("flex gap-3 rounded-xl border-[1.5px] px-4 py-3.5 text-sm", NOTICE_TONE[tone], className)}
-      {...rest}
-    >
-      <Icon className="mt-px size-[22px] flex-none" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <b className="block text-[15.5px]">{title}</b>
-        {children}
-      </div>
     </div>
   )
 }

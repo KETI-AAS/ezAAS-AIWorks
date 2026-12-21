@@ -31,6 +31,7 @@ import { AasActions } from "@/components/registry-engine/registry/aas-actions"
 import { DetailHeader } from "@/components/registry-engine/registry/detail-header"
 import { StatTile } from "@/components/registry-engine/registry/stat-tile"
 import { TaskBadge } from "@/components/registry-engine/registry/task-badge"
+import { taskLabel } from "@/lib/works/plain"
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { EngineConflictPanel } from "@/components/registry-engine/registry/engine-conflict-panel"
 import { ReviewStatusLine } from "@/components/registry-engine/registry/review-status-line"
@@ -326,7 +327,7 @@ export function ModelDetail({
         <TabsContent value="overview" className="flex min-w-0 flex-col gap-6 data-hidden:hidden">
           <h2 className="text-2xl font-bold tracking-tight">모델 한눈에 보기</h2>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile label="적용 Task" value={model.task} />
+            <StatTile label="모델 역할" value={taskLabel(model.task)} />
             <StatTile label="프레임워크" value={model.framework || NONE} />
             <StatTile label="언어" value={model.programLanguage || NONE} />
             <StatTile label="버전" value={model.version} />

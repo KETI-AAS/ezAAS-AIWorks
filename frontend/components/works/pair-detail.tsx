@@ -7,12 +7,31 @@ import { PairContextSection } from "@/components/works/pair-context-section"
 import { MetricHelp } from "@/components/works/metric-help"
 import { StatusTag } from "@/components/works/ver2-primitives"
 import type { AssetPair } from "@/lib/works/ver2-registry-data"
-import { USE_CASES } from "@/lib/works/plain"
+import { taskLabel, USE_CASES } from "@/lib/works/plain"
 import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-reason"
-import type { AssetPair as LivePair } from "@/lib/registry-data"
+import { NO_METRIC, type AssetPair as LivePair } from "@/lib/registry-data"
 
 const VALIDATION_KO = { Validated: "검증 완료", Warnings: "확인 필요", Unvalidated: "검증 전" } as const
 const ACCESS_KO = { Public: "누구나 사용", Restricted: "사내 한정", Private: "비공개" } as const
+
+const METRIC_LABEL: Record<string, string> = {
+  accuracy: "Accuracy", precision: "Precision", recall: "Recall", f1: "F1", roc_auc: "ROC-AUC", auc: "AUC",
+  r2: "R²", rmse: "RMSE", mse: "MSE", mae: "MAE", mape: "MAPE", "mape(%)": "MAPE(%)",
+}
+// 0~1 비율 지표는 어댑터가 이미 % 값으로 바꿔 둔다(lib/registry/catalog-adapter.ts).
+const PERCENT_METRICS = new Set(["accuracy", "precision", "recall", "f1", "roc_auc", "auc"])
+
+/** 실제로 측정된 지표만: 대표 지표 하나 + 그 모델의 나머지 지표. 값이 없는 지표는 넣지 않는다. */
+function measuredMetrics(pair: AssetPair | LivePair): { label: string; value: string }[] {
+  const rest = pair.model.metrics
+    .filter((m) => Number.isFinite(m.value))
+    .map((m) => {
+      const name = m.name.toLowerCase()
+      return { label: METRIC_LABEL[name] ?? m.name, value: PERCENT_METRICS.has(name) ? `${m.value}%` : String(Number(m.value.toPrecision(4))) }
+    })
+    .filter((m) => m.label !== pair.metric.label)
+  return pair.metric.value === NO_METRIC ? rest : [pair.metric, ...rest]
+}
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -45,12 +64,7 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
   const inputOutput = useCase
     ? `${useCase.inputKind} → ${useCase.outputKind}`
     : `${input?.type ?? model.input} → ${output?.type ?? model.resultType}`
-  const performanceMetrics = [
-    pair.metric,
-    { label: "Precision", value: `${model.precision}%` },
-    { label: "Recall", value: `${model.recall}%` },
-    { label: "F1", value: `${model.f1}%` },
-  ]
+  const performanceMetrics = measuredMetrics(pair)
   const unavailableReason = inference ? inferenceReason(inference) : null
   const trainingHref = `${inference ? "/training/start" : "/training"}?model=${encodeURIComponent(model.id)}`
 
@@ -81,7 +95,7 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
       </header>
 
       <section aria-label="주요 정보" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Metric label="Model Task" value={pair.task} />
+        <Metric label="모델 역할" value={taskLabel(pair.task)} />
         <Metric label="Framework" value={model.framework} />
         <Metric label="Model Version" value={model.version} />
         <Metric label={pair.metric.label} value={pair.metric.value} accent helpAlign="end" />
@@ -121,15 +135,19 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
             <dl className="mt-4 border-t border-border">
               <Fact label="데이터셋" value={dataset.name} />
               <Fact label="모델" value={model.name} />
-              <Fact label="적용 Task" value={pair.task} />
+              <Fact label="모델 역할" value={taskLabel(pair.task)} />
               <Fact label="검증 상태" value={VALIDATION_KO[pair.validation]} />
             </dl>
           </div>
           <div className="rounded-2xl border border-border bg-card p-5 md:p-6">
             <h3 className="flex items-center gap-2 text-base font-semibold"><span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Gauge aria-hidden className="size-4" /></span> 학습 및 성능 요약</h3>
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              {performanceMetrics.map((metric, index) => <Metric key={metric.label} label={metric.label} value={metric.value} accent={index === 0} helpAlign={index % 2 ? "end" : "start"} />)}
-            </div>
+            {performanceMetrics.length > 0 ? (
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {performanceMetrics.map((metric, index) => <Metric key={metric.label} label={metric.label} value={metric.value} accent={index === 0} helpAlign={index % 2 ? "end" : "start"} />)}
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-muted-foreground">측정된 성능 수치가 없어요.</p>
+            )}
             {model.hyperparameters.length > 0 ? (
               <dl className="mt-4 border-t border-border pt-1">
                 {model.hyperparameters.slice(0, 4).map((item) => <Fact key={item.label} label={item.label} value={item.value} />)}

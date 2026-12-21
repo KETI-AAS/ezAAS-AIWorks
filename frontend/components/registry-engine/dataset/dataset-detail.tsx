@@ -13,6 +13,7 @@ import {
 import { DetailHeader } from "@/components/registry-engine/registry/detail-header"
 import { InfoRow, StatTile } from "@/components/registry-engine/registry/stat-tile"
 import { TaskBadge } from "@/components/registry-engine/registry/task-badge"
+import { taskLabel } from "@/lib/works/plain"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -129,7 +130,7 @@ export function DatasetDetail({
           <h2 className="text-2xl font-bold tracking-tight">데이터셋 한눈에 보기</h2>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatTile label="전체 샘플" value={dataset.totalSamples} suffix={dataset.totalSamples === NONE ? undefined : "건"} />
-            <StatTile label="적용 Task" value={dataset.task} />
+            <StatTile label="모델 역할" value={taskLabel(dataset.task)} />
             <StatTile label="라벨 수" value={labeled === false ? 0 : labelClasses.length || NONE} suffix={labeled === false || labelClasses.length > 0 ? "가지" : undefined} />
             <StatTile label="파일 형식" value={dataset.storage.fileType} />
           </div>

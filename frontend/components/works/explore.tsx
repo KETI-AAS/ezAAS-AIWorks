@@ -7,7 +7,7 @@ import { useMemo, useState } from "react"
 
 import type { TaskType } from "@/lib/works/ver2-registry-data"
 import { cn } from "@/lib/utils"
-import { TASK_KO } from "@/lib/works/plain"
+import { TASK_KO, taskLabel } from "@/lib/works/plain"
 import { DATA_CATEGORY_BY_TYPE, DETAIL_TYPES_BY_CATEGORY, TASK_TYPES } from "@/lib/works/register-fields"
 
 import type { AssetPair as LivePair, Dataset as LiveDataset, Model as LiveModel } from "@/lib/registry-data"
@@ -32,7 +32,7 @@ type Row = {
 type FacetKey = "task" | "dataType" | "industry"
 
 const FACETS: { key: FacetKey; label: string; modes: Mode[] }[] = [
-  { key: "task", label: "적용 Task", modes: ["models", "datasets", "pairs"] },
+  { key: "task", label: "모델 역할", modes: ["models", "datasets", "pairs"] },
   { key: "dataType", label: "유형", modes: ["models", "datasets", "pairs"] },
   { key: "industry", label: "산업 분야", modes: ["models", "datasets", "pairs"] },
 ]
@@ -43,6 +43,7 @@ const FIXED_OPTIONS: Partial<Record<FacetKey, readonly string[]>> = {
 }
 
 function facetOptionLabel(key: FacetKey, value: string) {
+  if (key === "task") return taskLabel(value)
   return key === "dataType" ? value.replace(/ 데이터$/, "") : value
 }
 
@@ -309,7 +310,7 @@ function ModelRow({ m }: { m: LiveModel }) {
                 {m.name}
               </Link>
             </h2>
-            <span className="text-sm font-medium text-primary">{m.task}</span>
+            <span className="text-sm font-medium text-primary">{taskLabel(m.task)}</span>
           </div>
           <p className="truncate text-[15px] text-muted-foreground">{m.purpose}</p>
           <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
@@ -361,7 +362,7 @@ function DatasetRow({ d, models }: { d: LiveDataset; models: LiveModel[] }) {
       </Link>
       <div className="flex min-w-0 flex-col gap-2">
         <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-primary">{(TASK_KO[d.task as TaskType] ?? d.task)}용</span> · {d.dataType} · {d.totalSamples}건 · {d.industry}
+          <span className="font-medium text-primary">{(TASK_KO[d.task] ?? d.task)}용</span> · {d.dataType} · {d.totalSamples}건 · {d.industry}
         </p>
         <h2 className="text-xl font-semibold tracking-tight">
           <Link href={`/datasets/${d.id}`} className="hover:underline">

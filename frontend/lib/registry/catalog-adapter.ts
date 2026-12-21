@@ -25,6 +25,8 @@ export function taskOf(taskType: string | null): TaskType {
   if (/segment/.test(t)) return "Segmentation"
   if (/ocr/.test(t)) return "OCR"
   if (/anomal/.test(t)) return "Anomaly Detection"
+  if (/forecast/.test(t)) return "Forecasting"
+  if (/optimi[sz]/.test(t)) return "Optimization"
   return "기타"
 }
 

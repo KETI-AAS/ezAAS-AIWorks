@@ -3,15 +3,15 @@ import { contractNoticeWord } from "@/lib/register/code-words"
 import type { RegResult, TrainContractSynced } from "@/lib/register/client"
 
 export function trainContractText(r: RegResult<TrainContractSynced>): string {
-  if (!r.ok) return `학습에 필요한 입력 · 출력 정보를 맞추지 못했습니다 — ${r.error.code}`
+  if (!r.ok) return `입력 · 출력 정보를 맞추지 못했어요 — ${r.error.code}`
   switch (r.data.status) {
     case "written":
-      return "학습에 필요한 입력 · 출력 정보를 데이터셋 버전에 적었습니다"
+      return "데이터셋 버전에 입력 · 출력 정보를 적었어요"
     case "unchanged":
-      return "학습에 필요한 입력 · 출력 정보가 이미 같습니다"
+      return "입력 · 출력 정보가 이미 맞춰져 있어요"
     case "not_judged":
-      return "추론 준비 판정 전이라 적지 않았습니다"
+      return "추론 준비 판정 전이라 아직 적지 않았어요"
     case "skipped":
-      return `학습에 필요한 입력 · 출력 정보를 적지 않았습니다 — ${r.data.notice ? contractNoticeWord(r.data.notice) : "사유 없음"}`
+      return `입력 · 출력 정보를 적지 않았어요 — ${r.data.notice ? contractNoticeWord(r.data.notice) : "사유 없음"}`
   }
 }

@@ -164,6 +164,7 @@ export function SelectField({
   label,
   value,
   options,
+  labelOf = (option) => option,
   hint,
   error,
   className,
@@ -174,6 +175,8 @@ export function SelectField({
   label: string
   value: string
   options: readonly string[]
+  /** 화면에 보일 글자. 없으면 값 그대로. */
+  labelOf?: (option: string) => string
   hint?: string
   error?: string
   className?: string
@@ -196,7 +199,7 @@ export function SelectField({
         </option>
         {options.map((o) => (
           <option key={o} value={o} className="text-foreground">
-            {o}
+            {labelOf(o)}
           </option>
         ))}
       </select>
@@ -350,7 +353,7 @@ export function FileField({
   error?: string
   hint?: React.ReactNode
   required?: boolean
-  onChange: (f: File | null) => void
+  onChange: (f: File) => void
 }) {
   const pickerId = useId()
   const [dragging, setDragging] = useState(false)
@@ -397,11 +400,6 @@ export function FileField({
           {file ? <p className="text-sm text-muted-foreground tabular-nums">{formatSize(file.size)} · 등록할 때 올려요</p> : null}
         </div>
         <div className="flex shrink-0 gap-2 self-start sm:self-center">
-          {file ? (
-            <button type="button" onClick={() => onChange(null)} className="rounded-lg border border-border bg-card px-4 py-2 text-[15px] font-semibold hover:bg-muted">
-              빼기
-            </button>
-          ) : null}
           <label
             htmlFor={id}
             className={cn(
