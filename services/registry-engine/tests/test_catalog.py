@@ -49,6 +49,11 @@ def _pair(**kw):
 
 
 # ── 순수: 값 묶기 ──
+def test_학습에_쓰인_횟수는_그대로_싣고_없으면_0이다():
+    assert cv.model_item(_model(train_use_count=3))["train_use_count"] == 3
+    assert cv.model_item(_model())["train_use_count"] == 0
+
+
 def test_성능은_숫자_칸과_HoldoutMetrics_글자_숫자만_건수는_뺀다():
     assert cv.metrics_of({"f1": 0.8, "roc_auc": "0.98"}) == {"f1": 0.8, "roc_auc": 0.98}
     held = {"Dataset": "AI4I", "TrainRows": "8000", "HoldoutMetrics": {"rows": "2000", "accuracy": "0.991", "true_positives": "24", "r2": "0.82"}}

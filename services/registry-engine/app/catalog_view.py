@@ -281,6 +281,8 @@ def model_item(r: dict) -> dict[str, Any]:
         "ai_model_id": r["ai_model_id"], "first_version_id": r["first_version_id"], "name": r["name"], "task_type": r["task_type"],
         "license": r["license"], "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
         "version_count": r["version_count"], "latest_version": latest,
+        # 「내 데이터로 학습」에 바탕 모델로 쓰여 성공한 학습 수(다운로드 수 같은 인기 숫자)
+        "train_use_count": _int(r.get("train_use_count")) or 0,
         "framework": _framework(details, kol, first_details, first_kol),
         # 명판 KindOfLearning 에 없으면 도구별 정보 묶음의 Type(0251)
         "algorithm": _first_str(kol.get("Algorithm"), first_kol.get("Algorithm"), specific_type(r.get("ai_type")), specific_type(r.get("first_ai_type"))),

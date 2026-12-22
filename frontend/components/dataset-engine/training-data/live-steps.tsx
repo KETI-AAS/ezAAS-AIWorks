@@ -531,31 +531,47 @@ export function LiveUploadStep({
                     addFiles(e.dataTransfer.files)
                   }}
                   className={cn(
-                    "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center transition-colors",
+                    "flex cursor-pointer items-center justify-center rounded-xl border border-dashed text-center transition-colors",
+                    // 파일을 고른 뒤에는 한 줄로 줄여 「고른 파일」과 「업로드」 단추가 눈에 먼저 들어오게 한다
+                    files.length > 0 ? "flex-row gap-2 px-4 py-3 text-sm" : "flex-col gap-3 px-6 py-10",
                     dragging ? "border-primary bg-primary/5" : "border-border bg-muted/30 hover:border-primary/50 hover:bg-primary/5",
                   )}
                 >
-                  <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <UploadCloud className="size-6" />
-                  </span>
-                  <div>
-                    <p className="font-medium">파일을 드래그하거나 클릭해서 추가 (여러 개 가능)</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      CSV · TSV · TXT · Excel(시트별) · Parquet · JSON · ZIP(폴더째 압축) — 한글 CSV(CP949)도 자동 변환
-                    </p>
-                  </div>
+                  {files.length > 0 ? (
+                    <>
+                      <UploadCloud className="size-4 text-primary" />
+                      <span className="font-medium text-muted-foreground">다른 파일 추가 (드래그 또는 클릭)</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <UploadCloud className="size-6" />
+                      </span>
+                      <div>
+                        <p className="font-medium">파일을 드래그하거나 클릭해서 추가</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          CSV · TSV · TXT · Excel(시트별) · Parquet · JSON · ZIP(폴더째 압축) — 한글 CSV(CP949)도 자동 변환 · 여러 개 가능
+                        </p>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {files.length > 0 && (
-                  <ul className="flex max-h-56 flex-col divide-y divide-border overflow-y-auto rounded-xl border border-border">
+                  <div className="flex flex-col gap-2 rounded-xl border border-success/40 bg-success/5 p-3">
+                    <p className="flex items-center gap-2 px-1 text-sm font-semibold text-success">
+                      <CircleCheck className="size-4" />
+                      파일 {files.length}개 선택됨 · 아래 「업로드하고 분석하기」를 누르면 올라갑니다
+                    </p>
+                  <ul className="flex max-h-56 flex-col divide-y divide-border overflow-y-auto rounded-lg border border-border bg-card">
                     {files.map((f) => (
-                      <li key={`${f.name}:${f.size}`} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                      <li key={`${f.name}:${f.size}`} className="flex items-center gap-3 px-4 py-3 text-[15px]">
                         {f.name.toLowerCase().endsWith(".zip") ? (
-                          <FileArchive className="size-4 shrink-0 text-primary" />
+                          <FileArchive className="size-5 shrink-0 text-primary" />
                         ) : (
-                          <FileSpreadsheet className="size-4 shrink-0 text-primary" />
+                          <FileSpreadsheet className="size-5 shrink-0 text-primary" />
                         )}
-                        <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                        <span className="min-w-0 flex-1 truncate font-medium">{f.name}</span>
                         <span className="shrink-0 font-mono text-xs text-muted-foreground">{formatBytes(f.size)}</span>
                         <Button
                           size="icon-sm"
@@ -569,6 +585,7 @@ export function LiveUploadStep({
                       </li>
                     ))}
                   </ul>
+                  </div>
                 )}
 
                 <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -617,7 +634,7 @@ export function LiveUploadStep({
             )}
 
             <div className="flex flex-col gap-3">
-              <Button onClick={start} disabled={!canStart} className="w-fit">
+              <Button onClick={start} disabled={!canStart} className="h-12 w-full gap-2 text-base font-semibold [&_svg]:size-5">
                 {busy ? <LoaderCircle className="animate-spin" /> : tab === "upload" ? <UploadCloud /> : <FolderSearch />}
                 {busy
                   ? "처리 중"

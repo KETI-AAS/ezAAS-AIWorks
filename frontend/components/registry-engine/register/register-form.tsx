@@ -97,6 +97,7 @@ function Field({
   done,
   error,
   hint,
+  note,
   children,
   className,
 }: {
@@ -105,12 +106,19 @@ function Field({
   done: boolean
   error?: string
   hint?: React.ReactNode
+  /** 라벨 바로 밑에 보이는 설명(값이 어디서 왔는지 등). hint 는 입력 칸 밑에 보인다. */
+  note?: React.ReactNode
   children: React.ReactNode
   className?: string
 }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-2", className)}>
       <FieldHead htmlFor={id} label={label} done={done} />
+      {note ? (
+        <p id={`${id}-note`} className="-mt-1 text-sm leading-relaxed text-muted-foreground">
+          {note}
+        </p>
+      ) : null}
       {children}
       {error ? (
         <FieldError id={`${id}-error`}>{error}</FieldError>
@@ -166,6 +174,7 @@ export function SelectField({
   options,
   labelOf = (option) => option,
   hint,
+  note,
   error,
   className,
   onBlur,
@@ -178,18 +187,21 @@ export function SelectField({
   /** 화면에 보일 글자. 없으면 값 그대로. */
   labelOf?: (option: string) => string
   hint?: string
+  /** 라벨 바로 밑 설명 */
+  note?: string
   error?: string
   className?: string
   onBlur: () => void
   onChange: (v: string) => void
 }) {
+  const described = [note ? `${id}-note` : undefined, describedBy(id, error, hint)].filter(Boolean).join(" ") || undefined
   return (
-    <Field id={id} label={label} done={!!value && !error} error={error} hint={hint} className={className}>
+    <Field id={id} label={label} done={!!value && !error} error={error} hint={hint} note={note} className={className}>
       <select
         id={id}
         value={value}
         aria-invalid={!!error}
-        aria-describedby={describedBy(id, error, hint)}
+        aria-describedby={described}
         onBlur={onBlur}
         onChange={(e) => onChange(e.target.value)}
         className={cn(controlClass(!!error), "h-11", !value && "text-muted-foreground")}

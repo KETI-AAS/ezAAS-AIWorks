@@ -91,6 +91,8 @@ export interface Model {
   metricsMeasured?: boolean
   // 최신순 정렬에 쓰는 시각(밀리초). DB 에서 읽은 모델에만 있다
   sortTime?: number
+  /** 「내 데이터로 학습」에 바탕 모델로 쓰여 성공한 학습 수(다운로드 수 같은 인기 숫자). DB 에서 읽은 모델에만 있다 */
+  trainUseCount?: number
   name: string
   task: TaskType
   dataType: Dataset["dataType"]

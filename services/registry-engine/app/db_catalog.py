@@ -39,6 +39,9 @@ _MODEL = _shown("""
 SELECT m.ai_model_id, m.name, m.task_type, m.license, m.description, m.tags, m.created_at,
        (SELECT min(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = m.ai_model_id) AS first_version_id,
        (SELECT count(*) FROM model_version v WHERE v.ai_model_id = m.ai_model_id) AS version_count,
+       -- 「내 데이터로 학습」에 바탕 모델로 쓰인 횟수: 이 모델의 어느 판이든 base 로 삼아 성공한 학습 작업 수(실패 · 취소 · 진행 중은 안 센다)
+       (SELECT count(*) FROM train_run r JOIN model_version bv ON bv.ai_model_version_id = r.base_ai_model_version_id
+        WHERE bv.ai_model_id = m.ai_model_id AND r.status = 'succeeded') AS train_use_count,
        lv.ai_model_version_id AS latest_version_id, lv.version, lv.created_at AS version_created_at,
        lv.training_results, lv.details, lv.kind_of_learning, lv.inputs, lv.outputs,
        fv.details AS first_details, fv.kind_of_learning AS first_kol, fv.outputs AS first_outputs,

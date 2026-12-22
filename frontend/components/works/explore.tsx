@@ -1,11 +1,14 @@
 "use client"
 
-import { ArrowRight, ChevronDown, Search, X } from "lucide-react"
+import { ArrowRight, ChevronDown, GraduationCap, Search, X } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
+import type React from "react"
 import { useMemo, useState } from "react"
 
 import type { TaskType } from "@/lib/works/ver2-registry-data"
+import { pairMetric } from "@/lib/registry/catalog-adapter"
+import { NO_METRIC } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { TASK_KO, taskLabel } from "@/lib/works/plain"
 import { DATA_CATEGORY_BY_TYPE, DETAIL_TYPES_BY_CATEGORY, TASK_TYPES } from "@/lib/works/register-fields"
@@ -15,7 +18,7 @@ import type { AssetPair as LivePair, Dataset as LiveDataset, Model as LiveModel 
 type Mode = "models" | "datasets" | "pairs"
 
 const MODES: { id: Mode; label: string; href: string; hint: string }[] = [
-  { id: "pairs", label: "AI Asset Pair", href: "/pairs", hint: "모델과 학습 데이터의 연결 관계" },
+  { id: "pairs", label: "AI 학습 조합", href: "/pairs", hint: "모델과 학습 데이터의 연결 관계" },
   { id: "models", label: "AI 모델", href: "/models", hint: "등록된 AI 모델" },
   { id: "datasets", label: "AI 학습 데이터셋", href: "/datasets", hint: "등록된 학습 데이터셋" },
 ]
@@ -140,13 +143,14 @@ export function Explore({ mode, initialTask, models, datasets, assetPairs, catal
           <h1 className="text-4xl font-bold tracking-tight">AI 학습 조합</h1>
           <p className="text-lg text-muted-foreground">원하는 AI 모델과 데이터셋을 찾아보세요.</p>
         </div>
-        <nav aria-label="찾아볼 대상" className="flex gap-1 rounded-xl border border-border bg-card p-1">
+        {/* 세 칸 너비를 똑같이(가장 긴 설명에 맞춘 고정 너비) */}
+        <nav aria-label="찾아볼 대상" className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1 lg:w-[720px]">
           {MODES.map((m) => (
             <Link
               key={m.id}
               href={`${m.href}${taskParam}`}
               aria-current={mode === m.id ? "page" : undefined}
-              className={cn("flex flex-col rounded-lg px-4 py-2 text-left", mode === m.id ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted")}
+              className={cn("flex min-w-0 flex-col rounded-lg px-4 py-2 text-left", mode === m.id ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted")}
             >
               <span className="text-[15px] font-semibold">{m.label}</span>
               <span className={cn("text-xs", mode === m.id ? "text-primary-foreground" : "text-muted-foreground")}>{m.hint}</span>
@@ -296,119 +300,220 @@ export function Explore({ mode, initialTask, models, datasets, assetPairs, catal
   )
 }
 
-function ModelRow({ m }: { m: LiveModel }) {
+/* ------------------------------------------------------------------ */
+/* 카드 — 세 목록이 같은 틀(그림 · 내용 · 단추)과 같은 단추 크기를 쓴다      */
+/* ------------------------------------------------------------------ */
+
+const BUTTON = "inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[15px] font-semibold md:w-32 md:flex-none"
+const BUTTON_OUTLINE = cn(BUTTON, "border border-border bg-card hover:border-primary/40 hover:text-primary")
+const BUTTON_PRIMARY = cn(BUTTON, "bg-primary text-primary-foreground hover:bg-primary/90")
+
+/** 비었거나 「—」(값 없음)인 글은 카드에 보이지 않는다 */
+const known = (v: string | undefined | null): v is string => !!v && v !== "—"
+
+/** corner: 카드 오른쪽 위에 붙는 작은 숫자(좋아요처럼). 있으면 단추는 오른쪽 아래로 내려 겹치지 않게 한다. */
+function CardShell({ href, image, children, actions, corner }: {
+  href: string; image?: string; children: React.ReactNode; actions: React.ReactNode; corner?: React.ReactNode
+}) {
   return (
-    <article className="rounded-xl border border-border bg-card">
-      <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-4 p-3 md:grid-cols-[72px_minmax(0,1fr)_auto]">
-        <Link href={`/models/${m.id}`} className="relative size-16 overflow-hidden rounded-lg bg-muted md:size-[72px]" tabIndex={-1}>
-          <Image src={m.image || "/placeholder.svg"} alt="" fill sizes="72px" className="object-cover" />
-        </Link>
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className="text-lg font-semibold tracking-tight">
-              <Link href={`/models/${m.id}`} className="hover:underline">
-                {m.name}
-              </Link>
-            </h2>
-            <span className="text-sm font-medium text-primary">{taskLabel(m.task)}</span>
-          </div>
-          <p className="truncate text-[15px] text-muted-foreground">{m.purpose}</p>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
-            <span className="text-muted-foreground">입력</span>
-            <span className="font-medium">{m.input || '—'}</span>
-            <ArrowRight aria-label="결과" className="size-3.5 text-muted-foreground" />
-            <span className="font-medium">{m.output || '—'}</span>
-          </p>
-        </div>
-        <div className="col-span-2 flex flex-col items-stretch gap-3 md:col-span-1 md:items-end">
-          <div className="flex flex-wrap gap-2">
-            <Link href={`/models/${m.id}`} className="inline-flex flex-1 items-center justify-center rounded-lg border border-border bg-card px-4 py-2.5 text-[15px] font-semibold hover:border-primary/40 hover:text-primary md:flex-none">
-              자세히 보기
-            </Link>
-            <Link href={`/models/${m.id}/deploy`} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 md:flex-none">
-              추론해보기 <ArrowRight aria-hidden className="size-4" />
-            </Link>
-          </div>
-        </div>
-      </div>
-      <details className="group border-t border-border">
-        <summary className="flex cursor-pointer list-none items-center gap-1 px-4 py-2 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-          <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" /> 상세 사양
-        </summary>
-        <dl className="grid gap-x-6 gap-y-2 px-4 pb-4 text-sm sm:grid-cols-2">
-          {[
-            ["입력 형식", m.input],
-            ["출력", m.output],
-            ["데이터 · 산업", `${m.dataType} · ${m.industry}`],
-            ["프레임워크", m.framework],
-          ].map(([k, v]) => (
-            <div key={k} className="flex gap-2">
-              <dt className="w-24 shrink-0 text-muted-foreground">{k}</dt>
-              <dd className="min-w-0">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
+    <article className="relative grid grid-cols-[64px_minmax(0,1fr)] items-center gap-4 rounded-xl border border-border bg-card p-4 md:grid-cols-[72px_minmax(0,1fr)_auto]">
+      {corner ? <div className="absolute right-4 top-3">{corner}</div> : null}
+      <Link href={href} className="relative size-16 self-start overflow-hidden rounded-lg bg-muted md:size-[72px] md:self-center" tabIndex={-1}>
+        <Image src={image || "/placeholder.svg"} alt="" fill sizes="72px" className="object-cover" />
+      </Link>
+      <div className={cn("flex min-w-0 flex-col gap-1.5", corner && "pr-12 md:pr-0")}>{children}</div>
+      <div className={cn("col-span-2 flex gap-2 md:col-span-1", corner && "md:self-end")}>{actions}</div>
     </article>
+  )
+}
+
+function CardTitle({ href, name, badge }: { href: string; name: string; badge?: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <h2 className="text-lg font-semibold tracking-tight">
+        <Link href={href} className="hover:underline">
+          {name}
+        </Link>
+      </h2>
+      {badge ? <span className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-primary">{badge}</span> : null}
+    </div>
+  )
+}
+
+/** 「· 」로 이은 짧은 사실 줄. 빈 값은 빠진다. */
+function Facts({ items }: { items: React.ReactNode[] }) {
+  const shown = items.filter(Boolean)
+  if (!shown.length) return null
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+      {shown.map((item, i) => (
+        <span key={i} className="inline-flex items-center gap-2">
+          {i > 0 ? <span aria-hidden>·</span> : null}
+          {item}
+        </span>
+      ))}
+    </p>
+  )
+}
+
+/** 「내 데이터로 학습」에서 이 모델로 성공한 학습 수 — 좋아요처럼 기호와 숫자만 보인다(뜻은 마우스를 올리면 · 화면 읽기 프로그램에) */
+function TrainUse({ count }: { count: number }) {
+  const label = `내 데이터로 학습에 ${count.toLocaleString("ko-KR")}번 쓰였어요`
+  return (
+    <span className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums text-muted-foreground" title={label}>
+      <GraduationCap aria-hidden className="size-4 text-primary" />
+      <span aria-hidden>{count.toLocaleString("ko-KR")}</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  )
+}
+
+function Metric({ m }: { m: LiveModel }) {
+  const metric = pairMetric(m)
+  if (metric.value === NO_METRIC) return null
+  return (
+    <span>
+      {metric.label} <strong className="font-semibold text-foreground tabular-nums">{metric.value}</strong>
+    </span>
+  )
+}
+
+function ModelRow({ m }: { m: LiveModel }) {
+  const href = `/models/${m.id}`
+  const summary = m.purpose || m.description
+  const io = known(m.input) && known(m.output) ? (
+    <span className="inline-flex items-center gap-1.5">
+      {m.input} <ArrowRight aria-label="결과" className="size-3.5" /> {m.output}
+    </span>
+  ) : null
+  return (
+    <CardShell
+      href={href}
+      image={m.image}
+      corner={<TrainUse count={m.trainUseCount ?? 0} />}
+      actions={
+        <>
+          <Link href={href} className={BUTTON_OUTLINE}>
+            자세히 보기
+          </Link>
+          <Link href={`/models/${m.id}/deploy`} className={BUTTON_PRIMARY}>
+            추론해보기 <ArrowRight aria-hidden className="size-4" />
+          </Link>
+        </>
+      }
+    >
+      <CardTitle href={href} name={m.name} badge={taskLabel(m.task)} />
+      {summary ? <p className="line-clamp-1 text-[15px] text-muted-foreground">{summary}</p> : null}
+      <Facts items={[<Metric key="metric" m={m} />, known(m.framework) && m.framework, known(m.version) && `v${m.version}`, io]} />
+    </CardShell>
   )
 }
 
 function DatasetRow({ d, models }: { d: LiveDataset; models: LiveModel[] }) {
+  const href = `/datasets/${d.id}`
   const users = models.filter((m) => m.datasetId === d.id)
   return (
-    <article className="grid gap-5 rounded-2xl border border-border bg-card p-4 md:grid-cols-[160px_minmax(0,1fr)] md:items-center">
-      <Link href={`/datasets/${d.id}`} className="relative aspect-[4/3] overflow-hidden rounded-xl bg-muted" tabIndex={-1}>
-        <Image src={d.image || "/placeholder.svg"} alt="" fill sizes="160px" className="object-cover" />
-      </Link>
-      <div className="flex min-w-0 flex-col gap-2">
-        <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-primary">{(TASK_KO[d.task] ?? d.task)}용</span> · {d.dataType} · {d.totalSamples}건 · {d.industry}
-        </p>
-        <h2 className="text-xl font-semibold tracking-tight">
-          <Link href={`/datasets/${d.id}`} className="hover:underline">
-            {d.name}
-          </Link>
-        </h2>
-        <p className="line-clamp-2 text-[15px] leading-relaxed text-muted-foreground">{d.description}</p>
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted-foreground">이 데이터로 배운 AI:</span>
-          {users.length
-            ? users.map((u) => (
-                <Link key={u.id} href={`/models/${u.id}`} className="rounded-md bg-secondary px-2 py-0.5 font-medium text-primary hover:underline">
-                  {u.name}
-                </Link>
-              ))
-            : "아직 없음"}
-        </p>
+    <CardShell
+      href={href}
+      image={d.image}
+      actions={
+        <Link href={href} className={BUTTON_OUTLINE}>
+          자세히 보기
+        </Link>
+      }
+    >
+      <CardTitle href={href} name={d.name} badge={`${TASK_KO[d.task] ?? d.task}용`} />
+      {d.description ? <p className="line-clamp-1 text-[15px] text-muted-foreground">{d.description}</p> : null}
+      <Facts
+        items={[
+          known(d.totalSamples) && <strong key="n" className="font-semibold text-foreground">{d.totalSamples}건</strong>,
+          d.dataType,
+          known(d.target) && `목표 변수 ${d.target}`,
+          known(d.collectionPeriod) && `수집 ${d.collectionPeriod}`,
+        ]}
+      />
+      <p className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">이 데이터로 배운 AI</span>
+        {users.length
+          ? users.map((u) => (
+              <Link key={u.id} href={`/models/${u.id}`} className="rounded-md bg-secondary px-2 py-0.5 font-medium text-primary hover:underline">
+                {u.name}
+              </Link>
+            ))
+          : <span className="text-muted-foreground">아직 없음</span>}
+      </p>
+    </CardShell>
+  )
+}
+
+/**
+ * 학습 조합 카드 — 다른 두 카드와 일부러 모양이 다르다. 「이 데이터셋으로 학습해 → 이 모델이 만들어졌다」가 한눈에 읽히도록
+ * 왼쪽 데이터셋 상자 → 가운데 「학습」 화살표 → 오른쪽 모델 상자로 그린다. 상자를 누르면 각 상세, 단추는 조합 상세로 간다.
+ */
+function PairRow({ p }: { p: LivePair }) {
+  const href = `/pairs/${p.id}`
+  const d = p.dataset
+  const m = p.model
+  const metric = pairMetric(m)
+  return (
+    <article className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+      <h2 className="sr-only">{`${d.name} 데이터셋으로 학습한 ${m.name} 모델`}</h2>
+      {/* 윗줄: 모델 역할 · 한 줄 설명 */}
+      <div className="flex items-center gap-3 text-sm">
+        <span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-primary">{taskLabel(p.task)}</span>
+        <span className="line-clamp-1 min-w-0 flex-1 text-muted-foreground">{p.description}</span>
+      </div>
+
+      {/* 데이터셋 → 학습 → 모델 → 맨 오른쪽 자세히 보기. 두 상자가 남는 너비를 나눠 갖고, 단추 칸은 단추만큼만 */}
+      <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto]">
+        <PairSide
+          href={`/datasets/${d.id}`}
+          image={d.image}
+          kind="학습 데이터셋"
+          name={d.name}
+          facts={[known(d.totalSamples) && `${d.totalSamples}건`, known(d.target) && `목표 변수 ${d.target}`]}
+        />
+        <div aria-hidden className="flex items-center justify-center gap-2 text-primary md:flex-col md:gap-1 md:px-2">
+          <span className="text-xs font-semibold">학습해서</span>
+          <ArrowRight className="size-5 max-md:rotate-90" />
+          <span className="text-xs font-semibold">생성</span>
+        </div>
+        <PairSide
+          href={`/models/${m.id}`}
+          image={m.image}
+          kind="생성된 AI 모델"
+          name={m.name}
+          facts={[metric.value !== NO_METRIC && `${metric.label} ${metric.value}`, known(m.framework) && m.framework]}
+          highlight
+        />
+        <Link href={href} className={cn(BUTTON_OUTLINE, "self-center md:ml-2")}>
+          자세히 보기
+        </Link>
       </div>
     </article>
   )
 }
 
-function PairRow({ p }: { p: LivePair }) {
+function PairSide({ href, image, kind, name, facts, highlight }: {
+  href: string; image?: string; kind: string; name: string; facts: (string | false)[]; highlight?: boolean
+}) {
+  const shown = facts.filter(Boolean) as string[]
   return (
     <Link
-      href={`/pairs/${p.id}`}
-      className="group grid items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-shadow hover:shadow-md md:grid-cols-[1fr_auto_1fr_auto]"
+      href={href}
+      className={cn(
+        "flex min-w-0 items-center gap-3 rounded-lg border p-3 transition-colors hover:border-primary/40",
+        highlight ? "border-primary/20 bg-primary/5" : "border-border bg-muted/40",
+      )}
     >
-      <PairAsset image={p.dataset.image} label="이 데이터로 배워서" name={p.dataset.name} />
-      <ArrowRight aria-hidden className="size-5 text-muted-foreground max-md:rotate-90" />
-      <PairAsset image={p.model.image} label="이 일을 해요" name={p.model.name} />
-      <span className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary group-hover:underline">
-        상세 정보 보기 <ArrowRight aria-hidden className="size-4" />
+      <span className="relative size-12 shrink-0 overflow-hidden rounded-md bg-muted">
+        <Image src={image || "/placeholder.svg"} alt="" fill sizes="48px" className="object-cover" />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-xs font-medium text-muted-foreground">{kind}</span>
+        <span className="truncate font-semibold text-foreground">{name}</span>
+        {shown.length ? <span className="truncate text-xs text-muted-foreground">{shown.join(" · ")}</span> : null}
       </span>
     </Link>
-  )
-}
-
-function PairAsset({ image, label, name }: { image?: string; label: string; name: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-4">
-      <Image src={image || "/placeholder.svg"} alt="" width={64} height={64} className="size-14 shrink-0 rounded-lg object-cover" />
-      <div className="flex min-w-0 flex-col">
-        <span className="text-sm font-medium text-primary">{label}</span>
-        <span className="font-bold text-foreground">{name}</span>
-      </div>
-    </div>
   )
 }

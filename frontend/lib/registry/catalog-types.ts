@@ -11,6 +11,8 @@ export type CatalogModel = {
   tags: string[]
   created_at: string | null
   version_count: number
+  /** 「내 데이터로 학습」에 바탕 모델로 쓰여 성공한 학습 수(옛 서비스는 안 준다) */
+  train_use_count?: number
   latest_version: { ai_model_version_id: number; version: string; created_at: string | null } | null
   framework: string | null
   algorithm: string | null

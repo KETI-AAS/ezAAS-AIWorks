@@ -10,15 +10,10 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import type { Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
+import { taskLabel } from "@/lib/works/plain"
+import { DATA_CATEGORY_BY_TYPE } from "@/lib/works/register-fields"
 import { EmptyState } from "@/components/states"
 
 /** First sentence of a description, for compact card summaries. */
@@ -28,6 +23,16 @@ function firstSentence(text: string): string {
 }
 
 const ALL = "전체"
+
+/** 모델의 데이터 유형 — AI 학습 조합 화면의 「유형」 거름과 같은 낱말(표 · 이미지 데이터 …) */
+const dataKind = (m: Model) => DATA_CATEGORY_BY_TYPE[m.dataType] ?? "기타 데이터"
+
+/** 값마다 모델 수. 처음 나온 순서대로. */
+function countBy(models: Model[], key: (m: Model) => string): [string, number][] {
+  const counts = new Map<string, number>()
+  for (const m of models) counts.set(key(m), (counts.get(key(m)) ?? 0) + 1)
+  return [...counts.entries()]
+}
 
 export function ModelSelectionStep({
   selectedModelId,
@@ -50,30 +55,24 @@ export function ModelSelectionStep({
   const models = onlyModels
   const [query, setQuery] = useState("")
   const [task, setTask] = useState<string>(ALL)
-  const [framework, setFramework] = useState<string>(ALL)
+  const [kind, setKind] = useState<string>(ALL)
 
-  const tasks = useMemo(
-    () => [ALL, ...Array.from(new Set(models.map((m) => m.task)))],
-    [models],
-  )
-  const frameworks = useMemo(
-    () => [ALL, ...Array.from(new Set(models.map((m) => m.framework)))],
-    [models],
-  )
+  const tasks = useMemo(() => countBy(models, (m) => m.task), [models])
+  const kinds = useMemo(() => countBy(models, dataKind), [models])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     return models.filter((m) => {
       const matchesQuery =
         q.length === 0 ||
-        `${m.name} ${m.task} ${m.framework} ${m.tags.join(" ")}`
+        `${m.name} ${taskLabel(m.task)} ${dataKind(m)} ${m.tags.join(" ")}`
           .toLowerCase()
           .includes(q)
       const matchesTask = task === ALL || m.task === task
-      const matchesFramework = framework === ALL || m.framework === framework
-      return matchesQuery && matchesTask && matchesFramework
+      const matchesKind = kind === ALL || dataKind(m) === kind
+      return matchesQuery && matchesTask && matchesKind
     })
-  }, [models, query, task, framework])
+  }, [models, query, task, kind])
 
   return (
     <Card>
@@ -90,42 +89,20 @@ export function ModelSelectionStep({
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
+        {/* Filters — 고를 수 있는 값을 누르기 전에도 다 보이게 칩으로 늘어놓는다 */}
+        <div className="flex flex-col gap-3">
+          <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="모델 이름, 작업 유형, 키워드로 찾기"
+              placeholder="모델 이름, 적용 Task, 키워드로 찾기"
               aria-label="모델 찾기"
               className="pl-9"
             />
           </div>
-          <Select value={task} onValueChange={(v) => setTask(v ?? ALL)}>
-            <SelectTrigger className="h-9 w-full sm:w-40" aria-label="작업 유형">
-              <SelectValue placeholder="작업 유형 전체" />
-            </SelectTrigger>
-            <SelectContent>
-              {tasks.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {t === ALL ? "작업 유형 전체" : t}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={framework} onValueChange={(v) => setFramework(v ?? ALL)}>
-            <SelectTrigger className="h-9 w-full sm:w-40" aria-label="프레임워크">
-              <SelectValue placeholder="프레임워크 전체" />
-            </SelectTrigger>
-            <SelectContent>
-              {frameworks.map((f) => (
-                <SelectItem key={f} value={f}>
-                  {f === ALL ? "프레임워크 전체" : f}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <ChipFilter label="적용 Task" total={models.length} options={tasks} value={task} onChange={setTask} labelOf={taskLabel} />
+          <ChipFilter label="데이터 유형" total={models.length} options={kinds} value={kind} onChange={setKind} />
         </div>
 
         {/* Model grid */}
@@ -156,6 +133,49 @@ export function ModelSelectionStep({
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+/** 한 줄 거름: 이름표 + 「전체」와 값마다 칩(모델 수 포함). 하나만 고른다. */
+function ChipFilter({
+  label,
+  total,
+  options,
+  value,
+  onChange,
+  labelOf = (v) => v,
+}: {
+  label: string
+  total: number
+  options: [string, number][]
+  value: string
+  onChange: (v: string) => void
+  labelOf?: (v: string) => string
+}) {
+  const chips: [string, string, number][] = [[ALL, "전체", total], ...options.map(([v, n]) => [v, labelOf(v), n] as [string, string, number])]
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-2">
+      <span className="w-20 shrink-0 text-sm font-semibold text-muted-foreground">{label}</span>
+      {chips.map(([v, text, n]) => {
+        const on = value === v
+        return (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(v)}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors",
+              on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:border-primary/40 hover:text-primary",
+            )}
+          >
+            {text}
+            <span className={cn("tabular-nums text-xs", on ? "text-primary-foreground/80" : "text-muted-foreground")}>{n}</span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

@@ -91,6 +91,7 @@ export function parseModel(v: unknown): CatalogModel | null {
   return {
     ai_model_id: mid, first_version_id: first, name: r.name as string, task_type: str(r.task_type), license: str(r.license),
     description: str(r.description), tags: strs(r.tags), created_at: str(r.created_at), version_count: count,
+    train_use_count: int(r.train_use_count) ?? 0,
     latest_version: lv && int(lv.ai_model_version_id) !== null && str(lv.version) !== null
       ? { ai_model_version_id: lv.ai_model_version_id as number, version: lv.version as string, created_at: str(lv.created_at) } : null,
     framework: str(r.framework), algorithm: str(r.algorithm), file_extension: str(r.file_extension), program_language: str(r.program_language),

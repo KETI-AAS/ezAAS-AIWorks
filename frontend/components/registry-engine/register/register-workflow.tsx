@@ -156,6 +156,8 @@ export function RegisterWorkflow() {
 
   /* 필수 칸 · 등록 조건 */
   const groups = [groupStatus("dataset", validateDataset(datasetForm, datasetFile)), groupStatus("model", validateModel(modelForm, modelFile))]
+  // pick() 가 AAS Labeled 로 미리 고른 모델 역할. 사람이 다른 값으로 바꾸면 「AAS 에서 추출」 안내를 내린다.
+  const aasTask = picked ? (TASK_OF_PROBLEM[aasProblem(picked.environment)] ?? "") : ""
   const fieldsReady = groups.every((g) => g.missing.length === 0)
   // 칸을 다 채운 뒤에도 등록을 막는 까닭(파일 조합 · 열 선택 · AAS 추론 정보). 모델 파일 형식은 칸 오류로 먼저 보인다.
   const gate: Gate = singleModelFile && !datasetFile
@@ -462,6 +464,7 @@ export function RegisterWorkflow() {
                       value={modelForm.task}
                       options={TASK_TYPES}
                       labelOf={taskLabel}
+                      note={aasTask && modelForm.task === aasTask ? "AAS 데이터셋 정보(Labeled)에서 추출한 값이에요. 필요하면 바꿀 수 있어요." : undefined}
                       error={err("model", "task")}
                       onBlur={() => touch("model", "task")}
                       onChange={(task) => setModelForm({ ...modelForm, task })}

@@ -128,6 +128,7 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     recall: percent(x.recall),
     f1: percent(x.f1),
     metricsMeasured: Object.keys(x).length > 0,
+    trainUseCount: m.train_use_count ?? 0,
     ...timeOf(latest?.created_at),
     datasetId: m.dataset ? datasetEntryId(m.dataset.ai_dataset_id) : "",
     description: m.description ?? "",
@@ -244,7 +245,8 @@ export function modelAtVersion(d: CatalogModelDetail, versionId: number): { mode
   return { model: toModelAt(d, versionId), selected: { versionId, label: hit?.version ?? null } }
 }
 
-function pairMetric(m: Model): { label: string; value: string } {
+/** 모델 대표 성능 하나(짝 카드 · 모델 카드가 같이 쓴다). 수치가 없으면 value 가 NO_METRIC. */
+export function pairMetric(m: Model): { label: string; value: string } {
   const pick = (name: string, label: string, digits = 3) => {
     const found = m.metrics.find((x) => x.name.toLowerCase() === name.toLowerCase())
     if (!found || !Number.isFinite(found.value)) return null
