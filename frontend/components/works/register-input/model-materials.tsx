@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react"
 
+import { TermTip } from "@/components/ui/term-tip"
+import { cn } from "@/lib/utils"
+
 import { readDatasetHead } from "@/lib/register/bundle/auto-input"
 import { problemWord } from "@/lib/register/code-words"
 import { withModelFile, type AasFacts, type Draft, type DraftCheck, type MissingKey } from "@/lib/register/draft"
@@ -207,30 +210,77 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
 
       {file && here?.done && got?.kind === "zip" && here.items ? <PackagePanel key={file.name + file.size} scope={scope} file={file} items={here.items} /> : null}
 
-      {draft.path === "files" && !check.passThrough ? (
-        <>
+      {draft.path === "files" && !check.passThrough ? <ReferenceFiles scope={scope} draft={draft} check={check} error={error} onChange={onChange} /> : null}
+    </div>
+  )
+}
+
+/**
+ * 기준 입력 · 기준 답. 보통은 ① 데이터셋에서 자동으로 채우므로 파일 칸은 접어 두고 한 줄만 보인다(사람 12-23: 모델만 올리는 사용자가 많고 입력 · 출력 문서를 만들어 올리기는 어렵다).
+ * 직접 올리는 길은 「직접 올리기 (고급)」 안에 남긴다. 직접 올렸거나 자동으로 못 채워 오류가 있으면 펼쳐 둔다.
+ */
+export function ReferenceFiles({ scope, draft, check, error, onChange }: { scope: number; draft: Draft; check: DraftCheck; error: (key: MissingKey) => string | undefined; onChange: Props["onChange"] }) {
+  const id = (key: MissingKey) => fieldId(scope, key)
+  const input = check.states.input
+  const answer = check.states.answer
+  // 데이터셋을 올렸는데 기준 입력이 비어 있으면(읽는 중이 아니라) 앞 줄을 못 읽은 것이다.
+  const failed = !draft.inputFile && (input.kind === "error" || (input.kind === "empty" && !!draft.datasetFile))
+  const manual = !!draft.inputFile || !!draft.answerFile || failed || answer.kind === "error"
+  const auto = check.autoInput
+  const inputText = draft.inputFile
+    ? `직접 올린 파일(${draft.inputFile.name})을 써요`
+    : failed
+      ? "데이터셋에서 채우지 못했어요 — 아래 「직접 올리기」 에서 파일을 올려 주세요"
+      : auto
+        ? `데이터셋 앞 ${auto.rows}줄 · 입력 열 ${auto.columns}개로 채웠어요`
+        : input.kind === "checking"
+          ? "데이터셋을 읽는 중이에요"
+          : "① 데이터셋을 올리면 자동으로 채워져요"
+  const answerText = draft.answerFile ? `직접 올린 파일(${draft.answerFile.name})을 써요` : "선택이에요 — 없어도 등록돼요"
+  // 접힌 동안은 한 줄이 칸 id 를 갖는다(「이동 →」 가 닿게). 펼쳐지면 파일 칸이 갖는다.
+  const inputSlotId = manual ? id("model.input") : `${id("model.input")}-direct`
+  const answerSlotId = manual ? id("model.answer") : `${id("model.answer")}-direct`
+  return (
+    <div data-reference-files className="flex flex-col gap-3">
+      <p id={manual ? undefined : id("model.input")} tabIndex={manual ? undefined : -1} data-reference-line="input" className="text-sm leading-relaxed outline-none">
+        <span className="inline-flex items-center gap-1 font-semibold">
+          {FIELD_NAME.refInput}
+          <TermTip k="refInput" />
+        </span>
+        : <span className={cn(failed && "font-medium text-destructive")}>{inputText}</span>
+      </p>
+      <p data-reference-line="answer" className="text-sm leading-relaxed">
+        <span className="inline-flex items-center gap-1 font-semibold">
+          {FIELD_NAME.refAnswer}
+          <TermTip k="refAnswer" />
+        </span>
+        : {answerText}
+      </p>
+      <details open={manual} data-direct-upload className="rounded-xl border border-border bg-muted/20 px-4 py-3">
+        <summary className="cursor-pointer text-sm font-semibold">직접 올리기 (고급)</summary>
+        <div className="mt-4 flex flex-col gap-6">
           <FileSlot
-            id={id("model.input")}
+            id={inputSlotId}
             label={FIELD_NAME.refInput}
             why={WHY.refInput}
             file={draft.inputFile}
-            state={check.states.input}
-            done={check.states.input.kind === "ok"}
+            state={input}
+            done={input.kind === "ok"}
             error={error("model.input")}
             okText="데이터셋 파일 첫 줄로 채웠어요"
             onChange={(inputFile) => onChange((d) => ({ ...d, inputFile }))}
           />
           <FileSlot
-            id={id("model.answer")}
+            id={answerSlotId}
             label={FIELD_NAME.refAnswer}
             why={WHY.refAnswer}
             file={draft.answerFile}
-            state={check.states.answer}
+            state={answer}
             error={error("model.answer")}
             onChange={(answerFile) => onChange((d) => ({ ...d, answerFile }))}
           />
-        </>
-      ) : null}
+        </div>
+      </details>
     </div>
   )
 }

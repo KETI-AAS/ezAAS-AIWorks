@@ -79,13 +79,13 @@ const full = { path: "files", modelFile: new File(["x"], "m.cbm"), datasetFile: 
 
 test("처음 열림 · 접힘: 이미 된 단계는 접히고 처음으로 덜 된 단계 하나만 열린다 — 접혀도 칸은 그대로 있다", async () => {
   const empty = openOf(await render())
-  assert.deepEqual(Object.entries(empty).filter(([, v]) => v.open).map(([k]) => k), ["model"])
+  assert.deepEqual(Object.entries(empty).filter(([, v]) => v.open).map(([k]) => k), ["dataset"], "데이터셋부터")
   assert.equal(empty.inference.done, true, "AAS 가 채운 추론 정보는 처음부터 완료")
   assert.equal(empty.inference.open, false)
 
   const noTitle = openOf(await render({ ...full, model: { ...words, title: "" } }))
   assert.deepEqual(Object.entries(noTitle).filter(([, v]) => v.open).map(([k]) => k), ["info"])
-  assert.deepEqual(Object.entries(noTitle).filter(([, v]) => v.done).map(([k]) => k), ["model", "inference", "dataset", "visibility"])
+  assert.deepEqual(Object.entries(noTitle).filter(([, v]) => v.done).map(([k]) => k), ["dataset", "model", "inference", "visibility"])
 
   const all = openOf(await render(full))
   assert.ok(Object.values(all).every((v) => v.done && !v.open), "다 됐으면 모두 접힌다")

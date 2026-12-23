@@ -341,7 +341,7 @@ test("남은 입력 항목: 줄에 풀이 줄이 없다(이름 · 단계 · 이�
   assert.equal(count(html, /data-remaining-row/g), rows.length)
   assert.equal(count(html, /data-warning-row="inference"/g), 1)
   assert.match(html, /<p title="AAS 의 출력 〈yy〉/, "까닭은 마우스를 올리면")
-  assert.match(seen, /출력이 입력에 섞임 ② 추론 정보 이동 →/)
+  assert.match(seen, /출력이 입력에 섞임 ③ 추론 정보 이동 →/)
   assert.match(seen, /필수 \d+\/\d+ 완료/, "필수 셈에는 들어가지 않는다")
   const noWarn = renderToStaticMarkup(React.createElement(RemainingPanel, { status, attempted: false, onGo: () => {}, onNext: () => {} }))
   assert.equal(count(noWarn, /data-warning-row/g), 0)

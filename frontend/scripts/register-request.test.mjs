@@ -158,7 +158,7 @@ test("묶음 zip 길: 고른 파일이 몸통 그대로고, 데이터셋 파일�
 test("파일 하나씩 길: 기준 입력은 데이터셋 첫 줄이거나 고른 파일이고, 둘 다 없으면 그 칸을 짚는다", async () => {
   const none = await materialsOf(ready({ datasetFile: null }))
   assert.equal(none.ok, false)
-  assert.equal(none.missing.key, "model.input")
+  assert.equal(none.missing.key, "dataset.file", "데이터셋이 먼저라 데이터셋 칸을 먼저 짚는다(기준 입력은 그 뒤)")
 
   const ownNoDataset = await materialsOf(ready({ datasetFile: null, inputFile: new File(["a,b\n1,2\n"], "input.csv") }))
   assert.equal(ownNoDataset.missing.key, "dataset.file", "기준 입력을 따로 줘도 데이터셋 파일은 필수")

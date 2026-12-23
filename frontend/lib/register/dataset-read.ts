@@ -1,0 +1,83 @@
+// ① 데이터셋 단계의 「읽은 결과」: 올린 데이터셋 파일을 읽은 것(행 수 · 열 수)과 AAS 가 말한 입력 · 맞히는 열을 맞댄 결과. React · fetch 없음.
+// 읽기는 draft.readFiles 가 이미 한 것(앞부분 · 맞히는 열 값)을 받아 쓴다 — 여기서 파일을 다시 읽지 않는다. 입력 열 맞대기는 input-truth(② 추론 정보의 입력 맞대기와 같은 규칙)를 그대로 부른다.
+import { AUTO_ROWS_MAX } from "@/lib/register/bundle/auto-input"
+import type { AasFacts, FileReads } from "@/lib/register/draft"
+import { truthOfFacts } from "@/lib/register/input-truth"
+import { LABEL_READ_BYTES } from "@/lib/register/pcb-defaults"
+
+export type ReadLine = { tone: "ok" | "warn" | "info"; text: string }
+
+export type DatasetReadView =
+  | { state: "reading" }
+  | { state: "unreadable"; reason: string }
+  | {
+      state: "read"
+      /** 행 수(읽은 범위를 함께 적는다) */
+      rows: string
+      columns: string
+      /** 열 이름들(앞 몇 개만) */
+      columnNames: string
+      /** AAS 가 말한 입력 열이 몇 개 있고 몇 개 없나 */
+      inputs: string
+      /** 맞히는 열(출력, AAS TargetVariable)이 있나 */
+      target: string
+      /** 어긋난 것 · 할 일 · 괜찮다는 말 */
+      lines: ReadLine[]
+    }
+
+const SHOWN = 6
+const shown = (names: readonly string[]) => (names.length > SHOWN ? `${names.slice(0, SHOWN).join(" · ")} 외 ${names.length - SHOWN}개` : names.join(" · "))
+
+/** 데이터셋 파일을 아직 안 올렸으면 null. */
+export function datasetReadView(file: (Blob & { name: string }) | null, reads: FileReads, facts: AasFacts): DatasetReadView | null {
+  if (!file) return null
+  if (reads.of.dataset !== file) return { state: "reading" }
+  const head = reads.head
+  if (!head) return { state: "reading" }
+  if (!head.ok) return { state: "unreadable", reason: head.reason }
+
+  const target = facts.prefill.outputTarget.value.trim()
+  const all = head.targetFound && target ? [...head.columns, target] : head.columns
+  const have = new Set(all)
+
+  const labels = reads.labels
+  const rows =
+    labels?.ok === true
+      ? file.size > LABEL_READ_BYTES
+        ? `앞쪽 ${labels.rows}행(파일이 커서 앞부분만 읽었어요)`
+        : `${labels.rows}행`
+      : `앞쪽 ${head.rows.length}행을 읽었어요${head.rows.length >= AUTO_ROWS_MAX ? `(최대 ${AUTO_ROWS_MAX}행까지만 읽어요)` : ""}`
+
+  const lines: ReadLine[] = []
+  const truth = truthOfFacts(facts, null, all)
+
+  let inputs: string
+  if (truth.basis === "aas") {
+    const names = truth.items.map((i) => i.name)
+    const there = names.filter((n) => have.has(n))
+    const gone = names.filter((n) => !have.has(n))
+    inputs = `AAS 입력 ${names.length}개 중 ${there.length}개 있어요${gone.length ? `, ${gone.length}개 없어요` : ""}`
+    if (gone.length) lines.push({ tone: "warn", text: `데이터셋에 없는 AAS 입력 열: ${shown(gone)}. 할 일: AAS 와 같은 열 이름의 데이터셋 파일인지 확인하고 다시 올려 주세요.` })
+    const extra = all.filter((c) => c !== target && !names.includes(c))
+    if (extra.length) lines.push({ tone: "warn", text: `AAS 입력에 없는 열 ${extra.length}개(${shown(extra)})도 기준 입력에 함께 들어가요. AAS 와 같은 열만 있는 데이터셋인지 확인해 주세요.` })
+  } else {
+    inputs = "AAS 에 입력 정의가 없어 맞댈 수 없어요"
+    lines.push({ tone: "info", text: `AAS 에 입력 정의가 없어 맞댈 수 없어요. 맞히는 열을 뺀 데이터셋 열 ${all.filter((c) => c !== target).length}개를 입력으로 써요.` })
+  }
+
+  let targetText: string
+  if (!target) {
+    targetText = "AAS 에 적혀 있지 않아요"
+    lines.push({ tone: "warn", text: "AAS 에 맞히는 열(TargetVariable)이 적혀 있지 않아 출력 열을 정할 수 없어요." })
+  } else if (have.has(target)) {
+    targetText = `〈${target}〉 열이 있어요`
+  } else {
+    targetText = `〈${target}〉 열이 없어요`
+    lines.push({ tone: "warn", text: `AAS 가 말한 맞히는 열 〈${target}〉이 데이터셋에 없어요(열 이름: ${shown(all)}). 할 일: AAS 와 같은 데이터셋 파일을 올려 주세요.` })
+  }
+
+  if (lines.every((l) => l.tone === "info") && truth.basis === "aas" && target && have.has(target)) {
+    lines.unshift({ tone: "ok", text: "AAS 가 말한 입력 열과 맞히는 열이 모두 있어요." })
+  }
+  return { state: "read", rows, columns: `${all.length}개`, columnNames: shown(all), inputs, target: targetText, lines }
+}
