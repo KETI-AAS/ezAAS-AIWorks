@@ -135,11 +135,11 @@ test("잠긴 이름이 길이 한도(100자)를 넘으면 보내는 이름만 �
   assert.ok(html.includes(`value="${"가".repeat(130)}"`))
 })
 
-test("읽기: /api/catalog/datasets?limit=200 중계 하나만 부르고, 실패 · 틀린 꼴은 null", async () => {
+test("읽기: /api/registered-datasets?limit=200 중계 하나만 부르고, 실패 · 틀린 꼴은 null", async () => {
   const calls = []
   const ok = async (url) => (calls.push(url), { ok: true, json: async () => ({ items: [{ product_aas_identifier: URI, name: "ㄴㅁㅇ", version_count: 4 }] }) })
   assert.deepEqual(await loadRegisteredDatasets(ok), [{ uri: URI, name: "ㄴㅁㅇ", versionCount: 4 }])
-  assert.deepEqual(calls, ["/api/catalog/datasets?limit=200"])
+  assert.deepEqual(calls, ["/api/registered-datasets?limit=200"])
   assert.equal(await loadRegisteredDatasets(async () => ({ ok: false })), null)
   assert.equal(await loadRegisteredDatasets(async () => { throw new Error("끊김") }), null)
   assert.equal(await loadRegisteredDatasets(async () => ({ ok: true, json: async () => ({}) })), null)

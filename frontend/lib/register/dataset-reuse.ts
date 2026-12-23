@@ -1,6 +1,6 @@
 // 등록 ① 데이터셋: 이 AAS 의 데이터셋 주소(URIOfTheProduct)로 이미 등록된 데이터셋이 있는지 · 있으면 알리고 이름을 잠근다.
 // 엔진은 데이터셋을 이 주소로 찾아, 있으면 그 데이터셋에 이번 판을 더한다(이름은 처음 등록한 것 그대로). 화면도 같은 주소로 미리 안다.
-// React 없음. 읽기는 같은 출처의 /api/catalog/datasets 중계 하나뿐이다(등록 서비스 GET /catalog/datasets · 읽기 전용).
+// React 없음. 읽기는 같은 출처의 /api/registered-datasets 중계 하나뿐이다(등록 서비스 GET /catalog/datasets · 읽기 전용).
 import type { AasEnvironment } from "@/lib/aas/aas-types"
 import { exactSubmodelKind } from "@/lib/aas/ai-submodel"
 import { TITLE_MAX, type Draft } from "@/lib/register/draft"
@@ -67,7 +67,7 @@ export function withReusedName(draft: Draft, r: RegisteredDataset | null): Draft
 /** 등록된 데이터셋 목록 읽기(브라우저). 닿지 못하거나 꼴이 틀리면 null — 알림 없이 지금처럼 이름을 직접 적는다. */
 export async function loadRegisteredDatasets(fetcher: typeof fetch = fetch): Promise<RegisteredDataset[] | null> {
   try {
-    const res = await fetcher("/api/catalog/datasets?limit=200", { cache: "no-store" })
+    const res = await fetcher("/api/registered-datasets?limit=200", { cache: "no-store" })
     if (!res.ok) return null
     return registeredDatasetsOf(await res.json())
   } catch {
