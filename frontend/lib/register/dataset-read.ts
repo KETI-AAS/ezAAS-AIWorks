@@ -29,6 +29,8 @@ export type DatasetReadView =
       inputs: string
       /** 맞히는 열(출력, AAS TargetVariable)이 있나 */
       target: string
+      /** AAS 입력에 없는 열을 기준 입력 · 추론 입력에서 뺐나(kept 가 왔을 때). 표의 「적혀 있지 않음」 줄 글이 이것을 따른다 */
+      extraLeftOut: boolean
       /** 어긋난 것 · 할 일 · 괜찮다는 말 */
       lines: ReadLine[]
       /** 12-23 사람: 글 대신 표로 — 열마다 AAS · 데이터셋 */
@@ -129,5 +131,5 @@ export function datasetReadView(file: (Blob & { name: string }) | null, reads: F
     : c.aasInputs && target
       ? { tone: "ok", title: "AAS 와 열이 맞아요", todo: null }
       : { tone: "info", title: "AAS 에 정의가 없는 칸은 맞대지 못했어요", todo: null }
-  return { state: "read", rows, columns: `${all.length}개`, columnNames: shown(all), inputs, target: targetText, lines, table, verdict }
+  return { state: "read", rows, columns: `${all.length}개`, columnNames: shown(all), inputs, target: targetText, extraLeftOut: !!kept, lines, table, verdict }
 }

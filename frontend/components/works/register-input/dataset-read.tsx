@@ -60,8 +60,8 @@ export function DatasetRead({ view }: { view: DatasetReadView | null }) {
                   <tr key={`${row.role}-${row.name}`} data-read-row={row.found ? (row.role === "extra" ? "extra" : "ok") : "missing"} className={cn("border-t border-border", !row.found && "bg-destructive/5")}>
                     <td className="px-3 py-2 font-medium break-all">{row.name}</td>
                     <td className="px-3 py-2 text-muted-foreground">{ROLE[row.role]}</td>
-                    <td className={cn("px-3 py-2 font-semibold", !row.found ? "text-destructive" : row.role === "extra" ? "text-warning-foreground" : "text-success")}>
-                      {!row.found ? "✕ 없음" : row.role === "extra" ? "! 있음 · 입력에 함께 들어가요" : "✓ 있음"}
+                    <td className={cn("px-3 py-2 font-semibold", !row.found ? "text-destructive" : row.role === "extra" ? (view.extraLeftOut ? "font-normal text-muted-foreground" : "text-warning-foreground") : "text-success")}>
+                      {!row.found ? "✕ 없음" : row.role === "extra" ? (view.extraLeftOut ? "있음 · 입력에 넣지 않음" : "! 있음 · 입력에 함께 들어가요") : "✓ 있음"}
                     </td>
                   </tr>
                 ))}

@@ -94,6 +94,8 @@ for (const model of ["pcb.onnx", "pcb.cbm"]) {
     assert.match(line.text, /^AAS 입력에 없는 열 10개\(.*\)는 기준 입력 · 추론 입력에 넣지 않아요\.$/)
     assert.doesNotMatch(line.text, /함께 들어가요/)
     assert.ok(!view.lines.some((l) => /함께 들어가요/.test(l.text)))
+    // 표의 「적혀 있지 않음」 줄도 같은 사실을 말한다(dataset-read.tsx 가 extraLeftOut 을 따른다)
+    assert.equal(view.extraLeftOut, true)
   })
 
   test(`${model}: AAS 입력 하나를 데이터셋에서 빼면 예전처럼 나머지 열 전부가 기준 입력에 들어가고 「함께 들어가요」 로 알린다`, async () => {
@@ -109,6 +111,7 @@ for (const model of ["pcb.onnx", "pcb.cbm"]) {
     const line = view.lines.find((l) => /AAS 입력에 없는 열/.test(l.text))
     assert.equal(line.tone, "warn")
     assert.match(line.text, /함께 들어가요/)
+    assert.equal(view.extraLeftOut, false)
   })
 }
 
