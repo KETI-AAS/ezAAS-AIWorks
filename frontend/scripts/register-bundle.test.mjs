@@ -90,10 +90,11 @@ test("이미 묶인 zip 은 고른 파일 그대로 나간다", async () => {
 })
 
 test("화면이 묶을 수 없는 모델 파일은 까닭과 함께 막힌다", async () => {
-  for (const name of ["m.onnx", "m.safetensors"]) {
+  // 0343: .onnx 는 이제 만든 실행 코드로 묶는다 — 그 시험은 register-onnx.test.mjs
+  for (const name of ["m.safetensors"]) {
     const got = await judged({ modelFileName: name })
     assert.equal(got.materials, null, name)
-    assert.match(got.gap, name.endsWith(".onnx") ? /./ : /실행 코드\(entry\.py\)가 있어야/, name)
+    assert.match(got.gap, /실행 코드\(entry\.py\)가 있어야/, name)
   }
 })
 
