@@ -20,7 +20,7 @@ export const GLOSSARY = {
   modelFile: { term: "모델 파일 (Model artifact)", body: "학습을 마친 모델을 저장한 파일이에요. 예: LightGBM .txt · XGBoost .json · CatBoost .cbm · scikit-learn .joblib" },
   zipFile: { term: "모델 묶음 (Model bundle · zip)", body: "실행 코드(entry.py) · 패키지 목록(requirements.txt) · 설명(meta.json) · 모델 파일(model/) · 기준 입력과 답(reference/)을 한 zip 에 담은 것이에요." },
   refInput: { term: "기준 입력 (Reference input · Input example)", body: "등록할 때 모델을 한 번 실행해 볼 입력 줄이에요. 따로 올리지 않으면 ① 데이터셋의 앞 줄에서 맞히는 열을 뺀 것으로 채워요. MLflow 의 input_example 과 같은 것이에요." },
-  refAnswer: { term: "기준 답 (Expected output)", body: "선택 항목이에요. 기준 입력에 모델이 내야 하는 답이에요. 주면 실제 답과 맞대 보고, 다르면 추론 준비가 안 돼요. 주지 않아도 등록할 수 있어요. 데이터셋의 정답과 다를 수 있어요(모델이 틀리는 줄)." },
+  refAnswer: { term: "기준 답 (Expected output)", body: "선택 항목이에요. 기준 입력에 모델이 내야 하는 답이에요. 주면 실제 답과 맞대 보고, 다르면 추론 준비가 안 돼요. 주지 않아도 등록 · 추론은 되지만, 그때는 AI 엔진이 답이 줄 수만큼 왔는지만 보고 값이 맞는지는 확인하지 않아요. 데이터셋의 정답 열로는 대신할 수 없어요 — 모델을 만든 분이 같은 입력으로 뽑은 예측 값이어야 해요." },
   task: { term: "태스크 (Task)", body: "모델이 하는 일의 종류예요. 예: 분류 · 객체 탐지 · 이상 탐지 · 예측." },
   category: { term: "데이터 카테고리 (Data category)", body: "데이터셋의 큰 종류예요. 데이터셋 파일 확장자로 미리 골라 둬요." },
   detailType: { term: "세부 유형 (Subtype)", body: "데이터 카테고리 안의 작은 갈래예요. 고르지 않아도 돼요." },

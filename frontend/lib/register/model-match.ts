@@ -25,7 +25,12 @@ export type MatchRow = {
   shape: boolean
 }
 
-export type MatchVerdict = { state: "ok" | "warn" | "info"; note: string }
+export type MatchVerdict = {
+  state: "ok" | "warn" | "info"
+  note: string
+  /** 12-23 사람: 「확인할 것 n개」 가 무엇인지 — 한 줄에 하나, 무엇이 어떻게 다른지 */
+  issues: string[]
+}
 
 export type MatchTable = {
   rows: MatchRow[]
@@ -172,19 +177,21 @@ export function buildMatch(a: MatchArgs): MatchTable {
   if (tabular && !modelHasNames(a) && tabular.featureCount !== null && a.datasetColumns && tabular.featureCount !== a.datasetColumns.length) {
     extras.push(`모델 파일의 입력 칸은 ${tabular.featureCount}개, 데이터셋 파일의 열은 ${a.datasetColumns.length}개예요 — 확인해 주세요`)
   }
-  for (const issue of a.truth.issues) if (issue.kind === "target-in-inputs" || issue.kind === "dataset-missing") extras.push(issue.text)
+  // 데이터셋에 없는 AAS 항목은 ① 데이터셋 단계가 막는다(12-23) — 모델 파일 대조에 섞지 않는다.
+  for (const issue of a.truth.issues) if (issue.kind === "target-in-inputs") extras.push(issue.text)
   return { rows, extras, verdict: verdictOf(rows, extras, a) }
 }
 
 const modelHasNames = (a: MatchArgs) => !!a.modelInputs
 
 export function verdictOf(rows: readonly MatchRow[], extras: readonly string[], a: Pick<MatchArgs, "fileName">): MatchVerdict {
-  const diffs = rows.filter((r) => r.result === "diff").length + extras.length
+  const issues = [...rows.filter((r) => r.result === "diff").map((r) => `${r.item}: 파일은 ${r.fileValue}, AAS 는 ${r.aasValue}${r.why ? ` — ${r.why}` : ""}`), ...extras]
+  const diffs = issues.length
   const compared = rows.filter((r) => r.result !== "unable")
   const inside = compared.filter((r) => !r.shape)
   const ext = extensionOf(a.fileName)
-  if (diffs > 0) return { state: "warn", note: `확인할 것 ${diffs}개` }
-  if (inside.length > 0) return { state: "ok", note: `${compared.length}개 항목을 맞대 봤고 어긋난 것이 없어요` }
-  if (compared.length > 0) return { state: "info", note: `파일 꼴${ext ? `(${ext})` : ""}로 본 프레임워크만 맞댔어요 — 안은 읽지 못해 나머지는 등록 뒤 서빙 시험에서 AI 엔진이 확인해요` }
-  return { state: "info", note: `이 파일${ext ? `(${ext})` : ""}은 안을 읽지 못해 AAS 와 맞대지 못했어요 — 등록 뒤 서빙 시험에서 AI 엔진이 확인해요` }
+  if (diffs > 0) return { state: "warn", note: `확인할 것 ${diffs}개`, issues }
+  if (inside.length > 0) return { state: "ok", note: `${compared.length}개 항목을 맞대 봤고 어긋난 것이 없어요`, issues }
+  if (compared.length > 0) return { state: "info", note: `파일 꼴${ext ? `(${ext})` : ""}로 본 프레임워크만 맞댔어요 — 안은 읽지 못해 나머지는 등록 뒤 서빙 시험에서 AI 엔진이 확인해요`, issues }
+  return { state: "info", note: `이 파일${ext ? `(${ext})` : ""}은 안을 읽지 못해 AAS 와 맞대지 못했어요 — 등록 뒤 서빙 시험에서 AI 엔진이 확인해요`, issues }
 }

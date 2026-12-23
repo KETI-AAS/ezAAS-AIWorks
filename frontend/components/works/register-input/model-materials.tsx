@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { ChevronRight } from "lucide-react"
 
 import { TermTip } from "@/components/ui/term-tip"
 import { cn } from "@/lib/utils"
@@ -193,7 +194,12 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
             </p>
           ) : (
             <>
-              <h4 className="text-[15px] font-semibold">파일에서 알아낸 것</h4>
+              <details data-model-facts className="group rounded-lg border border-border bg-card">
+                <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-[15px] font-semibold">
+                  <ChevronRight aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+                  파일에서 알아낸 것
+                </summary>
+                <div className="flex flex-col gap-2 border-t border-border px-3 py-3">
               {got?.kind === "unreadable" ? (
                 <p className="text-sm leading-relaxed text-muted-foreground">이 파일은 읽지 못했어요. 위 빨간 안내를 확인하고 다른 파일로 바꿔 올려 주세요.</p>
               ) : (
@@ -210,6 +216,8 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
               )}
               {got?.kind === "zip" && got.missing.length ? <p className="text-sm text-muted-foreground">묶음에 없는 것: {got.missing.join(" · ")}</p> : null}
               {got?.kind === "tool-only" ? <p className="text-sm text-muted-foreground">이 파일은 안을 읽지 못해요. 파일 꼴(확장자)만 봤어요.</p> : null}
+                </div>
+              </details>
               {table ? <MatchTable table={table} /> : null}
             </>
           )}
@@ -242,7 +250,7 @@ export function ReferenceFiles({ scope, draft, check, error, onChange }: { scope
         : input.kind === "checking"
           ? "데이터셋을 읽는 중이에요"
           : "① 데이터셋을 올리면 자동으로 채워져요"
-  const answerText = draft.answerFile ? `직접 올린 파일(${draft.answerFile.name})을 써요` : "선택이에요 — 없어도 등록돼요"
+  const answerText = draft.answerFile ? `직접 올린 파일(${draft.answerFile.name})을 써요` : "선택이에요 — 없어도 등록 · 추론은 되지만, 모델이 낸 값이 맞는지는 확인하지 않아요"
   // 접힌 동안은 한 줄이 칸 id 를 갖는다(「이동 →」 가 닿게). 펼쳐지면 파일 칸이 갖는다.
   const inputSlotId = manual ? id("model.input") : `${id("model.input")}-direct`
   const answerSlotId = manual ? id("model.answer") : `${id("model.answer")}-direct`

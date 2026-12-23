@@ -79,7 +79,7 @@ test("기준 입력 · 기준 답 파일 칸은 접힌 「직접 올리기 (고�
   const none = await render({ path: "files", modelFile: model })
   const line = (html, which) => text(html.match(new RegExp(`<p[^>]*data-reference-line="${which}"[^>]*>(.*?)</p>`))?.[1] ?? "")
   assert.match(line(none.html, "input"), /기준 입력 \(Reference input\).*: ① 데이터셋을 올리면 자동으로 채워져요/)
-  assert.match(line(none.html, "answer"), /기준 답 \(Expected output\).*: 선택이에요 — 없어도 등록돼요/)
+  assert.match(line(none.html, "answer"), /기준 답 \(Expected output\).*: 선택이에요 — 없어도 등록 · 추론은 되지만, 모델이 낸 값이 맞는지는 확인하지 않아요/)
   const details = (html) => html.match(/<details[^>]*data-direct-upload[^>]*>/)?.[0] ?? ""
   assert.ok(details(none.html), "직접 올리기 칸이 있다")
   assert.doesNotMatch(details(none.html), /\bopen=/, "접혀 있다")

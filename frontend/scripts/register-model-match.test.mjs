@@ -114,7 +114,7 @@ test("안을 못 읽는 파일(.cbm · .pkl · .pth · zip)은 맞댄 것이 없
 test("LightGBM · XGBoost 는 안을 읽고 맞댄다: 같으면 완료(몇 개 맞댔는지), 다르면 항목별로 다름", async () => {
   const ok = await matchOf(lgbm(["pa", "pb", "pc"]), { tool: "LightGBM", problem: "regression", inputs: ["pa", "pb", "pc"] })
   assert.deepEqual(results(ok), { 프레임워크: "same", "문제 유형": "same", "입력 개수": "same", "입력 이름": "same", "입력 순서": "same" })
-  assert.deepEqual(ok.verdict, { state: "ok", note: "5개 항목을 맞대 봤고 어긋난 것이 없어요" })
+  assert.deepEqual(ok.verdict, { state: "ok", note: "5개 항목을 맞대 봤고 어긋난 것이 없어요", issues: [] })
   assert.equal(rowOf(ok, "프레임워크").fileValue, "LightGBM (파일 안을 읽음)")
 
   const names = await matchOf(lgbm(["pa", "pb", "pc"]), { tool: "LightGBM", problem: "regression", inputs: ["pa", "pb", "zz"] })
@@ -169,7 +169,10 @@ test("이름 없는 모델은 입력 개수를 AAS 입력 수와 맞대고, 데�
   assert.match(rowOf(diff, "입력 개수").why, /AAS 입력은 2개인데 파일은 3개/)
   assert.deepEqual(diff.extras, [], "데이터셋 열이 3개면 모델 입력 3개와 개수는 맞다")
   const other = await matchOf(unnamed, { tool: "LightGBM", problem: "regression", inputs: ["pa", "pb", "pc"], columns: ["pa", "pb", "yy"] })
-  assert.deepEqual(other.extras, ["모델 파일의 입력 칸은 3개, 데이터셋 파일의 열은 2개예요 — 확인해 주세요", "데이터셋 파일에 없는 AAS 항목: pc"])
+  assert.deepEqual(other.extras, ["모델 파일의 입력 칸은 3개, 데이터셋 파일의 열은 2개예요 — 확인해 주세요"], "데이터셋에 없는 AAS 항목은 ① 이 막는다(12-23) — 모델 대조에 섞지 않는다")
+  assert.ok(other.verdict.issues.includes(other.extras[0]), "표 밖 어긋남도 이름으로 보인다")
+  for (const r of other.rows.filter((x) => x.result === "diff")) assert.ok(other.verdict.issues.some((t) => t.startsWith(`${r.item}: 파일은 ${r.fileValue}, AAS 는 ${r.aasValue}`)), r.item)
+  assert.equal(other.verdict.note, `확인할 것 ${other.verdict.issues.length}개`, "센 수와 이름 붙은 줄 수가 같다")
   assert.equal(other.verdict.state, "warn")
   // numpy 로 학습한 모델의 이름 0, 1, 2 도 이름 없음으로 본다(XGBoost 도 같다)
   const xgb = (names) => new File([JSON.stringify({ learner: { objective: { name: "reg:squarederror" }, learner_model_param: { num_feature: String(names.length) }, feature_names: names } })], "m.json")
