@@ -4,7 +4,7 @@ import type { RegistrationView } from "@/lib/data-source/contract"
 import { attachmentLine, unmatchedReasonLine } from "@/lib/register/aasx-source"
 import { missingWhatWord, notesLine, prepFailureWord } from "@/lib/register/code-words"
 import { failureView, type FailureView } from "@/lib/register/prep-failure"
-import { phaseOf, queueLine, stageStrip, type LiveInfo, type StageStrip, type WatchPhase } from "@/lib/register/prep-watch"
+import { hasOutputConflict, phaseOf, queueLine, stageStrip, type LiveInfo, type StageStrip, type WatchPhase } from "@/lib/register/prep-watch"
 import { parseTrainingDataset, trainingDatasetLine } from "@/lib/register/training-dataset-line"
 
 export type ResultState = "preparing" | "ready" | "conflict" | "blocked" | "failed" | "review"
@@ -31,6 +31,8 @@ export type ResultView = {
   failure: FailureView | null
   /** 접힌 「자세히」 에만 보이는 엔진 원문(코드 · 글). 멈추지 않았으면 null. 화면의 다른 곳에는 내지 않는다. */
   engineDetail: { code: string | null; message: string | null } | null
+  /** 출력 확인이 「확인 필요」 인 까닭 한 줄(판정 엇갈림의 출력 쪽 것). 없으면 null. */
+  outputCheck: string | null
 }
 
 const TEXT: Record<ResultState, { title: string; detail: string }> = {
@@ -107,6 +109,32 @@ function conflictLines(v: RegistrationView): ConflictLine[] {
     aas: valueText(first(conflict, ["aas", "declared", "labels", "target"])),
     actual: valueText(first(conflict, ["actual", "registry", "file", "answer_keys"])),
   }))
+}
+
+const names = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [])
+const listed = (xs: string[]) => (xs.length ? `(${xs.length > 4 ? `${xs.slice(0, 4).join(" · ")} 외 ${xs.length - 4}개` : xs.join(" · ")})` : "")
+
+/** 판정 엇갈림의 출력 쪽 것 → 한 줄. 엔진 prep/output_match.py 의 칸: output_names {declared · answer_keys · absent · undescribed} · output_target {target · answer_keys}. */
+export function outputCheckLine(conflicts: Readonly<Record<string, unknown>> | null | undefined): string | null {
+  if (!hasOutputConflict(conflicts)) return null
+  const c = conflicts as Record<string, unknown>
+  const parts: string[] = []
+  const n = isRecord(c.output_names) ? c.output_names : null
+  if (n) {
+    const declared = names(n.declared)
+    const keys = names(n.answer_keys)
+    const extra = names(n.undescribed)
+    const absent = names(n.absent)
+    let line = `출력 이름이 AAS 와 달라요 — AAS 출력 ${declared.length}개${listed(declared)}, 모델 답의 열쇠 ${keys.length}개${listed(keys)}`
+    if (extra.length) line += `, AAS 에 없는 답 ${extra.length}개${listed(extra)}`
+    if (absent.length) line += `, 답에 없는 AAS 출력 ${absent.length}개${listed(absent)}`
+    parts.push(line)
+  }
+  const t = isRecord(c.output_target) ? c.output_target : null
+  if (t) parts.push(`타깃 열${typeof t.target === "string" && t.target ? `(${t.target})` : ""}이 모델 답에 없어요`)
+  if (Object.hasOwn(c, "output_labels") || Object.hasOwn(c, "class_labels")) parts.push("모델이 낸 라벨이 AAS 라벨 목록에 없어요")
+  if (Object.hasOwn(c, "output_dimensions") && !n) parts.push("출력 정의가 모델 답과 달라요")
+  return `${parts.join(" · ")}. 이대로는 추론할 수 없어요 — AAS 출력 정의를 모델 답에 맞춰 주세요.`
 }
 
 function stateOf(v: RegistrationView, conflicts: ConflictLine[], live?: LiveInfo): ResultState {
@@ -194,9 +222,11 @@ export function resultView(v: RegistrationView, live?: LiveInfo): ResultView {
     queue: live?.job ? queueLine(live.job) : null,
     // 12-23 사람: 다섯 단계는 처음부터 그대로 있고, 로그를 받는 대로 끝남 · 하는 중 · 멈춤(빨강)을 칠한다.
     // 엔진에 준비를 맡긴 판이면 잡을 아직 못 읽었어도 띠를 「기다림」 으로 세운다(맡기지 못한 판은 띠 없음).
-    strip: live && (live.job || v.registered.prepare) ? stageStrip(live.job ? (phase ?? "waiting") : "waiting", live.job, live.lastOrigin) : null,
+    // 끝난 뒤 읽은 판정에 출력 쪽 엇갈림이 있으면 출력 확인 칸은 「확인 필요」(0343: 시험 · 답 맞대기는 통과했는데 판정은 risk).
+    strip: live && (live.job || v.registered.prepare) ? stageStrip(live.job ? (phase ?? "waiting") : "waiting", live.job, live.lastOrigin, v.readiness?.conflicts) : null,
     failure,
     engineDetail: failure ? { code: jobCode ?? null, message: start ? null : (jobError?.message ?? null) } : null,
+    outputCheck: state === "failed" || state === "preparing" ? null : outputCheckLine(v.readiness?.conflicts),
   }
 }
 

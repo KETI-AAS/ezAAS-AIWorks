@@ -495,3 +495,32 @@ test("실패 칸 그림: 로그 끝 줄을 보이고, 디스크 부족이면 req
   assert.doesNotMatch(seen, /requirements\.txt 를 확인해 고쳐/)
   assert.ok(!seen.includes(NO_DETAIL_LINE))
 })
+
+// ---- 출력 확인이 판정을 따른다(0343 판 24: 시험 · 답 맞대기 통과, 판정 risk — 출력 이름 엇갈림) ----------------------
+
+const outputConflict = { output_names: { declared: ["yy"], answer_keys: ["yy", "k2", "k3"], absent: [], undescribed: ["k2", "k3"] } }
+
+test("단계 띠: 판정에 출력 쪽 엇갈림이 있으면 출력 확인 칸은 끝남이 아니라 확인 필요, 다른 엇갈림은 그대로 끝남", () => {
+  assert.deepEqual(states(watch.stageStrip("succeeded", job({ status: "succeeded" }), "trial", outputConflict)), ["done", "done", "done", "done", "review"])
+  assert.deepEqual(states(watch.stageStrip("succeeded", job({ status: "succeeded" }), "trial", { python_version: { aas: "3.10", actual: "3.12" } })), ["done", "done", "done", "done", "done"])
+  assert.deepEqual(states(watch.stageStrip("review", failedJob("prep.needs_review"), null, outputConflict)), ["review", "done", "done", "done", "review"])
+  // 출력 확인만 확인 필요인 띠는 차례로 따라 그린 뒤 그 칸에서 멈춘다
+  const strip = watch.stageStrip("succeeded", null, null, outputConflict).stages
+  assert.equal(watch.paceGoal(strip), 4)
+  assert.deepEqual(watch.pacedStages(strip, 2).map((s) => s.state), ["done", "done", "current", "pending", "pending"])
+  assert.deepEqual(watch.pacedStages(strip, 4).map((s) => s.state), ["done", "done", "done", "done", "review"])
+})
+
+test("결과 화면: 성공했지만 판정이 risk(출력 이름 엇갈림)면 출력 확인 칸이 확인 필요이고 무엇이 엇갈렸는지 한 줄", async () => {
+  const base = await registered()
+  const liveInfo = live(job({ status: "succeeded" }), { lastOrigin: "trial", version: version({ readiness: { state: "risk", missing: null, conflicts: outputConflict } }) })
+  const view = watch.withLive(base, liveInfo)
+  const r = resultView(view, liveInfo)
+  assert.equal(r.strip.stages.at(-1).state, "review")
+  assert.equal(r.outputCheck, "출력 이름이 AAS 와 달라요 — AAS 출력 1개(yy), 모델 답의 열쇠 3개(yy · k2 · k3), AAS 에 없는 답 2개(k2 · k3). 이대로는 추론할 수 없어요 — AAS 출력 정의를 모델 답에 맞춰 주세요.")
+  const seen = text(html(view, { live: liveInfo }))
+  assert.match(seen, /출력 확인 \(Output check\) 확인 필요 — 출력 이름이 AAS 와 달라요/)
+  // 엇갈림이 없으면 줄도 없다
+  const okLive = live(job({ status: "succeeded" }), { version: version() })
+  assert.equal(resultView(watch.withLive(base, okLive), okLive).outputCheck, null)
+})
