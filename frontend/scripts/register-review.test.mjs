@@ -39,7 +39,7 @@ const load = (path) => import(pathToFileURL(join(root, path)).href)
 const { aasFactsOf, checkDraft, newDraft, readFiles } = await load("lib/register/draft.ts")
 const { registerHeaders, registerMaterials, registerValues } = await load("lib/register/request.ts")
 const { noticesBefore } = await load("lib/register/before-register.ts")
-const { reviewGroups } = await load("lib/register/review-rows.ts")
+const { aasReview, reviewGroups } = await load("lib/register/review-rows.ts")
 const { sample } = await load("lib/data-source/sample.ts")
 const { ReviewStep } = await load("components/works/register-review/review-step.tsx")
 
@@ -48,7 +48,7 @@ const none = () => {}
 async function screen(change, props = {}) {
   const { draft, reads, check } = await at(change)
   const groups = reviewGroups(registerValues(picked, draft, facts, check).values, draft.datasetFile?.name ?? null)
-  return renderToStaticMarkup(React.createElement(ReviewStep, { groups, notices: noticesBefore(draft, facts, check, reads), error: null, sending: false, onEdit: none, onRegister: none, onFix: none, onPickOther: none, ...props }))
+  return renderToStaticMarkup(React.createElement(ReviewStep, { groups, aas: aasReview(picked.item, facts), notices: noticesBefore(draft, facts, check, reads), error: null, sending: false, onEdit: none, onRegister: none, onFix: none, onPickOther: none, ...props }))
 }
 
 const [item] = (await sample.hubItems({ q: "sample-tabular-molding", includeDeleted: false, limit: 50, offset: 0 })).data.items
@@ -239,4 +239,29 @@ test("3 · 4단계에 타이머가 없고, handoff 와 동료의 옛 3 · 4단�
     assert.doesNotMatch(read(path), /setTimeout|setInterval|requestAnimationFrame/, path)
     assert.doesNotMatch(read(path), /register-handoff|register-ver2-steps/, path)
   }
+})
+
+test("꼴(12-23 사람 「모델 정보 · aas · 데이터셋 세 개가 pair」): 「AI 페어」 한 틀 안에 AAS · 모델 · 데이터셋 카드가 그 차례로 + 로 이어지고, 공개 범위는 페어 머리에 하나", async () => {
+  const html = await screen(files)
+  const pair = html.slice(html.indexOf("data-review-pair"))
+  assert.deepEqual([...pair.matchAll(/data-review-card="(\w+)"/g)].map((m) => m[1]), ["aas", "model", "dataset"])
+  assert.equal((pair.match(/lucide-plus/g) ?? []).length, 2, "카드 사이 이음 둘")
+  assert.match(text(html), /AI 페어 \(AI pair\) 셋이 한 짝으로 등록돼요 AI 페어 공개 범위 \(Visibility\) 공개/)
+  assert.ok(html.indexOf("data-review-visibility") < html.indexOf('data-review-card="aas"'), "공개 범위는 셋 모두에 걸리므로 카드 밖 페어 머리")
+  // 카드 머리는 이름, 핵심 줄은 앞에, 나머지는 접기
+  const t = text(html)
+  assert.match(t, /AAS \(Model Hub\) 사출 치수 예측 패키지 AAS 이름 \(idShort\) sample-tabular-molding/)
+  assert.match(t, /나머지 1개 AAS 식별자 \(Identifier\) urn:aas:sample-tabular-molding:v1/)
+  assert.match(t, /모델 \(Model\) 시험 묶음 파일 \(Bundle\) m\.zip 태스크 \(Task\) Regression 타깃 열 \(Target\) target 나머지 \d+개/)
+  assert.match(t, /데이터셋 \(Dataset\) \S+.* 데이터셋 파일 \(Dataset\) train\.csv/)
+  assert.equal((html.match(/<details/g) ?? []).length, 3, "카드마다 접기 하나 — 버튼이 아니라 details")
+  // 1단계 Instance 가 없으면(옛 호출) 자리만 그린다
+  const { draft, check } = await at(files)
+  const bare = renderToStaticMarkup(React.createElement(ReviewStep, { groups: reviewGroups(registerValues(picked, draft, facts, check).values, null), notices: [], error: null, sending: false, onEdit: none, onRegister: none, onFix: none, onPickOther: none }))
+  assert.match(text(bare), /AAS \(Model Hub\) —/)
+})
+
+test("AAS 카드 값: 고른 Instance 와 AAS 의 프레임워크만 — 빈 값은 줄을 만들지 않는다", () => {
+  const r = aasReview({ name: "가", aas_id_short: "a", aas_identifier: null, asset_id: "" }, { tool: "CatBoost" })
+  assert.deepEqual(r, { name: "가", rows: [{ label: "AAS 이름 (idShort)", value: "a" }, { label: "프레임워크 (Framework)", value: "CatBoost" }] })
 })

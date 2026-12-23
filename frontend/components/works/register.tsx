@@ -18,7 +18,7 @@ import { leaveWarning } from "@/lib/register/leave-warning"
 import { registerValues, type RegisterValues } from "@/lib/register/request"
 import { registerPort } from "@/lib/register/send"
 import { resultView } from "@/lib/register/result-view"
-import { reviewGroups } from "@/lib/register/review-rows"
+import { aasReview, reviewGroups } from "@/lib/register/review-rows"
 import type { PickedHub } from "@/lib/works/hub-pick"
 
 type Send = (ask: RegisterAsk) => Promise<RegResult<RegistrationView>>
@@ -218,6 +218,7 @@ function Workspace({ picked, draft, stage, onDraft, onStage, onSend, onLeave, mo
       ) : stage.phase === "review" ? (
         <ReviewStep
           groups={reviewGroups(stage.ready.values, stage.ready.datasetFile?.name ?? null)}
+          aas={aasReview(stage.ready.source.picked.item, stage.ready.source.facts)}
           notices={stage.ready.notices}
           error={stage.error}
           sending={stage.sending}

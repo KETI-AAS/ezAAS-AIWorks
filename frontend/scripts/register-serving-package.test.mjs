@@ -49,6 +49,7 @@ const { ServingPackage } = await load("components/works/register-input/serving-p
 
 const query = (q) => ({ q, includeDeleted: false, limit: 50, offset: 0 })
 const text = (html) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")
+const count = (html, re) => (html.match(re) ?? []).length
 const [item] = (await sample.hubItems(query("sample-tabular-molding"))).data.items
 const environment = (await sample.hubEnvironment(item.instance_key)).data.environment
 const facts = aasFactsOf(environment)
@@ -169,4 +170,46 @@ test("잘못 올린 모델 파일(꼴이 다름 · 읽지 못함)은 칸의 오�
   // 읽기가 끝나기 전이거나 다른 파일의 결과면 기다림이 아니라 지금 값 그대로
   const other = (await viewOf({ path: "files", modelFile: model, datasetFile: dataset() }, { ...read, of: new File(["x"], "z.cbm") })).view
   assert.equal(rowOf(other, "model/model.cbm").status, "ready")
+})
+
+test("꼴(12-23 사람 「트리 + 키 · 값」): 왼쪽 파일 나무에 점 하나 + 낱말, 오른쪽은 파일마다 상세가 있고 고른 하나만 보인다 — 처음엔 문제 줄을 고른다", async () => {
+  const render = (draft, check, read = null) => renderToStaticMarkup(React.createElement(ServingPackage, { scope, draft, check, read }))
+  const torch = await viewOf({ path: "files", modelFile: new File(["x"], "w.pt"), datasetFile: dataset() })
+  const html = render(torch.draft, torch.check)
+  assert.match(html, /role="tree"/)
+  assert.doesNotMatch(html, /basis-56/, "줄마다 세 칸이 줄바꿈되는 목록은 없다")
+  const details = [...html.matchAll(/<div id="[^"]*" role="group"( hidden="")? aria-label="[^"]*" data-package-detail="([^"]+)"/g)]
+  assert.deepEqual(details.map((m) => m[2]), torch.view.rows.filter((r) => !r.dir).map((r) => r.path), "파일마다 상세 하나")
+  assert.deepEqual(details.filter((m) => !m[1]).map((m) => m[2]), ["entry.py"], "보이는 상세는 하나 — 첫 문제 줄")
+  assert.equal(count(html, /data-dot="problem"/g), 4, "문제 줄마다 빨간 점")
+  assert.match(text(html), /고칠 것 · /, "문제면 할 일을 붙인다")
+  assert.match(text(html), /경로 \(Path\) entry\.py 출처 \(Source\) 자동 생성\(우리 실행 코드\) 상태 \(Status\) 문제/)
+  assert.match(text(html), /등록할 때 만들어요/, "파일 하나 길은 아직 없는 파일의 글을 지어내지 않는다")
+  assert.doesNotMatch(html, /data-code-pane/)
+  // 다 준비되면 첫 파일을 고른다
+  const ok = await viewOf({ path: "files", modelFile: new File(["x"], "m.cbm"), datasetFile: dataset() })
+  const okHtml = render(ok.draft, ok.check)
+  assert.deepEqual([...okHtml.matchAll(/<div id="[^"]*" role="group" aria-label="[^"]*" data-package-detail="([^"]+)"/g)].map((m) => m[1]), ["entry.py"])
+  assert.match(text(okHtml), /model\.cbm 준비됨/, "나무에서 model/ 아래는 파일 이름만, 상태 낱말은 sr-only 로 함께")
+})
+
+test("꼴: zip 길도 같은 틀 — 판정 줄 + 줄이 다루지 않는 파일은 판정 없이 덧붙이고, 패키지 구성 칸을 따로 두지 않으며, 글 미리보기는 고른 파일에만", async () => {
+  const { file, read } = await zipRead([["entry.py", "print(1)\n"], ["meta.json", "{}"], ["model/m.cbm", "m"], ["reference/input.json", "[]"], ["reference/notes.txt", "n"], ["utils/helper.py", "x"], ["__MACOSX/._entry.py", "x"]])
+  const { draft, check } = await viewOf({ path: "zip", modelFile: file }, read)
+  const html = renderToStaticMarkup(React.createElement(ServingPackage, { scope, draft, check, read }))
+  assert.doesNotMatch(html, /data-package-panel/, "트리가 둘로 보이지 않는다")
+  assert.deepEqual([...html.matchAll(/data-package-extra="([^"]+)"/g)].map((m) => m[1]).sort(), ["reference/notes.txt"], "reference/ 의 그 밖의 파일은 그 폴더에, 맨 위 그 밖의 파일 폴더는 처음에 접혀 있다")
+  assert.match(html, /data-package-dir="그 밖의 파일 \(Other files\)"/)
+  assert.doesNotMatch(html, /__MACOSX/)
+  assert.match(text(html), /묶음에 함께 든 파일이에요/)
+  assert.equal(count(html, /data-code-pane/g), 1, "미리보기는 고른 파일 하나에만")
+  assert.match(html, /data-package-row="entry\.py" data-package-status="ready"/)
+})
+
+test("꼴: 상세 id 는 파일 차례로 짓고(빈칸 · 괄호가 든 이름이 있다) 나무 줄의 aria-controls 가 그 id 를 가리킨다", async () => {
+  const { draft, check } = await viewOf()
+  const html = renderToStaticMarkup(React.createElement(ServingPackage, { scope, draft, check, read: null }))
+  const ids = [...html.matchAll(/<div id="([^"]+)" role="group"/g)].map((m) => m[1])
+  assert.ok(ids.length > 0 && ids.every((id) => /^[\w-]+$/.test(id)), ids.join(","))
+  for (const c of [...html.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1])) assert.ok(ids.includes(c), c)
 })
