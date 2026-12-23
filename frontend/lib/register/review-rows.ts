@@ -3,6 +3,8 @@
 import { modalityWord, problemWord } from "@/lib/register/code-words"
 import { FIELD_NAME, NO_BASE_MODEL } from "@/lib/register/field-names"
 import type { RegisterValues } from "@/lib/register/request"
+import type { AasFacts } from "@/lib/register/draft"
+import type { HubItem } from "@/lib/data-source/contract"
 
 export type ReviewRow = { label: string; value: string; span?: boolean }
 export type ReviewGroups = { model: ReviewRow[]; dataset: ReviewRow[]; visibility: string }
@@ -35,5 +37,27 @@ export function reviewGroups({ header: h, datasetCard: card }: RegisterValues, d
       ...row(FIELD_NAME.keywords, card.keywords.join(", "), true),
     ],
     visibility: h.visibility,
+  }
+}
+
+/** AI 페어의 첫 짝 — 1단계에서 고른 Model Hub Instance(AAS). 화면이 이미 가진 값만 늘어놓는다. */
+export type AasReview = { name: string; rows: ReviewRow[] }
+
+export const AAS_FIELD = {
+  idShort: "AAS 이름 (idShort)",
+  tool: "프레임워크 (Framework)",
+  identifier: "AAS 식별자 (Identifier)",
+  assetId: "자산 ID (Asset ID)",
+} as const
+
+export function aasReview(item: Pick<HubItem, "name" | "aas_id_short" | "aas_identifier" | "asset_id">, facts: Pick<AasFacts, "tool">): AasReview {
+  return {
+    name: item.name,
+    rows: [
+      ...row(AAS_FIELD.idShort, item.aas_id_short ?? ""),
+      ...row(AAS_FIELD.tool, facts.tool),
+      ...row(AAS_FIELD.identifier, item.aas_identifier ?? "", true),
+      ...row(AAS_FIELD.assetId, item.asset_id ?? "", true),
+    ],
   }
 }
