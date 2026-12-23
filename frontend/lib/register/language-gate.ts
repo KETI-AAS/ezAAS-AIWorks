@@ -24,9 +24,9 @@ export function languageNotice(lang: AasLanguage | null | undefined): string | n
   return issue ? `${issue} ${ONNX_PATH}` : null
 }
 
-/** 언어를 알 수 없을 때 대조 표에 적는 까닭(막지도 알리지도 않는다 — 엔진도 파이썬으로 보고 준비한다). */
+/** 언어를 알 수 없을 때 대조 표에 적는 까닭(막지도 알리지도 않는다). 엔진이 어떻게 할지는 약속하지 않는다 — 자리 글은 엔진이 멈출 수 있다. */
 export function languageUnknownWhy(lang: AasLanguage): string {
   return lang.raw
-    ? `버전 숫자(${lang.raw})만 적혀 있어 어느 언어인지 알 수 없어요 — AI 엔진은 파이썬으로 보고 준비해요`
-    : "AAS 에 프로그래밍 언어가 적혀 있지 않아요 — AI 엔진은 파이썬으로 보고 준비해요"
+    ? `버전 숫자(${lang.raw})만 적혀 있어 어느 언어인지 알 수 없어요 — 파이썬으로 만든 모델만 추론할 수 있어요`
+    : "AAS 에 프로그래밍 언어가 적혀 있지 않아 맞대지 못했어요 — 파이썬으로 만든 모델만 추론할 수 있어요"
 }

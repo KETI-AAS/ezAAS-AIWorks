@@ -87,12 +87,15 @@ export const aasToolText = (env: AasEnvironment) => leafValue(submodelOf(env, "m
 /** 데이터셋 AAS 의 파일 형식 글. 없으면 빈 글. */
 export const aasFileType = (env: AasEnvironment) => leafValue(submodelOf(env, "dataset"), ["filetype", "fileformat"])
 
-/* ---- 프로그래밍 언어: 파이썬인가(엔진 prep/nameplate.py _language 와 같은 규칙 · 0343 12-23) ----
+/* ---- 프로그래밍 언어: 파이썬인가(엔진 prep/nameplate.py _language 를 따른다 · 0343 12-23) ----
  * AI 엔진은 AAS 언어 글이 파이썬이 아니면 모델 파일을 보기 전에 not_python 으로 멈춘다(prep/match.py). 화면도 같은 글로 미리 가른다.
- *  · 찾는 자리도 엔진과 같다: ProgramLanguage · ProgrammingLanguage 를 위에서 먼저, 없으면 안쪽을 깊이 먼저 훑어 처음 맞는 것 하나.
- *    그것이 없을 때만 맨 위의 Language. 여러 칸을 이어 붙이지 않는다(「3.10」 + 「English」 를 비파이썬으로 잘못 읽지 않게).
+ *  · 엔진이 받는 것은 명판 맨 위 Details 묶음이다(registry-engine app/nameplate.py COLUMNS.details). 그래서 Details 안에서만 찾는다 —
+ *    ProgramLanguage · ProgrammingLanguage 를 위에서 먼저, 없으면 안쪽을 깊이 먼저 훑어 처음 맞는 것 하나. 그것이 없을 때만 Details 맨 위의 Language.
+ *    여러 칸을 이어 붙이지 않는다(「3.10」 + 「English」 를 비파이썬으로 잘못 읽지 않게).
  *  · 글: 다국어 값은 en 먼저, 묶음(SMC · SML)은 안의 글을 모두 이어 붙인다({Name: R, Version: 4.3} → 「R 4.3」).
- *  · 비었거나 자리 글(aasText 가 안 적힘으로 보는 것)이면 모름, 버전 숫자만이면(「3.10」 · 「v3」) 모름, 「python」 이 들어 있으면 파이썬, 그 밖은 파이썬 아님. */
+ *  · 버전 숫자만이면(「3.10」 · 「v3」) 모름, 「python」 이 들어 있으면 파이썬, 그 밖은 파이썬 아님.
+ *  · 엔진과 다른 한 곳: 자리 글(「-」 · 「Null」 · 「N/A」 등 aasText 가 안 적힘으로 보는 것)은 화면이 모름으로 본다. 엔진은 그 글을 그대로 읽어
+ *    파이썬 아님으로 멈춘다 — ONNX 안내가 맞는 경우가 아니라 따로 정할 일이라 여기서는 알리지 않는다. */
 
 export type LanguageKind = "python" | "not-python" | "unknown"
 export type AasLanguage = { kind: LanguageKind; /** AAS 에 적힌 글 그대로(앞뒤 공백만 뗌). 없으면 null */ raw: string | null }
@@ -134,9 +137,11 @@ function findElement(elements: unknown, keys: ReadonlySet<string>): Element | nu
   return null
 }
 
-/** 모델 명판에서 프로그래밍 언어를 읽어 파이썬인가를 가른다. 칸이 없거나 비었으면 모름. */
+/** 모델 명판의 Details 에서 프로그래밍 언어를 읽어 파이썬인가를 가른다. Details · 칸이 없거나 비었으면 모름. */
 export function aasLanguage(env: AasEnvironment): AasLanguage {
-  const elements = submodelOf(env, "model")?.submodelElements
+  const top = submodelOf(env, "model")?.submodelElements
+  const details = Array.isArray(top) ? (top as Element[]).find((el) => el?.idShort === "Details" && isGroup(el)) : undefined
+  const elements = details?.value
   const found = findElement(elements, STRONG_LANGUAGE) ?? (Array.isArray(elements) ? ((elements as Element[]).find((el) => normKey(el?.idShort) === "language") ?? null) : null)
   const raw = found ? elementText(found) : null
   return { kind: languageKindOf(raw), raw }

@@ -82,18 +82,22 @@ test("언어 글 하나 → 파이썬 · 파이썬 아님 · 모름 (엔진 _lan
 const prop = (idShort, value) => ({ modelType: "Property", idShort, valueType: "xs:string", value })
 const mlp = (idShort, value) => ({ modelType: "MultiLanguageProperty", idShort, value })
 const group = (idShort, value) => ({ modelType: "SubmodelElementCollection", idShort, value })
-const envOf = (elements) => ({ submodels: [{ idShort: "AIModelNameplate", submodelElements: elements }] })
+// 엔진이 받는 것은 명판 맨 위 Details 묶음이다(registry-engine app/nameplate.py COLUMNS.details) — 언어는 그 안에서만 찾는다.
+const envOf = (elements, outside = []) => ({ submodels: [{ idShort: "AIModelNameplate", submodelElements: [group("Details", elements), ...outside] }] })
 
-test("AAS 에서 언어 칸 찾기: ProgramLanguage · ProgrammingLanguage 가 먼저, 없을 때만 맨 위 Language — 여러 칸을 잇지 않는다", () => {
+test("AAS 에서 언어 칸 찾기: 명판 Details 안에서 ProgramLanguage · ProgrammingLanguage 가 먼저, 없을 때만 Details 맨 위 Language — 여러 칸을 잇지 않는다", () => {
   assert.deepEqual(aasLanguage(envOf([prop("ProgramLanguage", "Python 3.12")])), { kind: "python", raw: "Python 3.12" })
   assert.deepEqual(aasLanguage(envOf([prop("ProgrammingLanguage", "R 4.3")])), { kind: "not-python", raw: "R 4.3" })
   // 버전만 적힌 언어 칸 + 사람 말 Language — 엔진은 언어 칸만 본다(모름). 이어 붙여 「3.10 English」 를 파이썬 아님으로 읽으면 안 된다.
   assert.deepEqual(aasLanguage(envOf([prop("ProgrammingLanguage", "3.10"), prop("Language", "English")])), { kind: "unknown", raw: "3.10" })
-  // 언어 칸이 없을 때만 맨 위 Language
+  // 언어 칸이 없을 때만 Details 맨 위 Language
   assert.deepEqual(aasLanguage(envOf([prop("Language", "Java 17")])), { kind: "not-python", raw: "Java 17" })
-  assert.equal(aasLanguage(envOf([group("Details", [prop("Language", "Java 17")])])).kind, "unknown", "안쪽 Language 는 보지 않는다(엔진 _top)")
-  // 안쪽 깊이의 언어 칸
-  assert.deepEqual(aasLanguage(envOf([group("Details", [prop("Other", "x"), group("Runtime", [prop("ProgramLanguage", "MATLAB R2023b")])])])), { kind: "not-python", raw: "MATLAB R2023b" })
+  assert.equal(aasLanguage(envOf([group("Runtime", [prop("Language", "Java 17")])])).kind, "unknown", "Details 안쪽 묶음의 Language 는 보지 않는다(엔진 _top)")
+  // Details 안쪽 깊이의 언어 칸
+  assert.deepEqual(aasLanguage(envOf([prop("Other", "x"), group("Runtime", [prop("ProgramLanguage", "MATLAB R2023b")])])), { kind: "not-python", raw: "MATLAB R2023b" })
+  // Details 밖(명판 맨 위)의 언어 칸은 엔진이 받지 않는다 — 화면도 보지 않는다
+  assert.deepEqual(aasLanguage(envOf([], [prop("ProgramLanguage", "R 4.3")])), { kind: "unknown", raw: null })
+  assert.deepEqual(aasLanguage({ submodels: [{ idShort: "AIModelNameplate", submodelElements: [prop("ProgramLanguage", "R 4.3")] }] }), { kind: "unknown", raw: null })
   // 묶음({Name, Version})은 안의 글을 잇는다
   assert.deepEqual(aasLanguage(envOf([group("ProgramLanguage", [prop("Name", "R"), prop("Version", "4.3")])])), { kind: "not-python", raw: "R 4.3" })
   // 다국어 값은 en 먼저
@@ -105,7 +109,7 @@ test("AAS 에서 언어 칸 찾기: ProgramLanguage · ProgrammingLanguage 가 �
   assert.deepEqual(aasLanguage({ submodels: [] }), { kind: "unknown", raw: null })
 })
 
-test("지금 쓰는 AAS 는 모두 파이썬으로 읽힌다 — 견본 셋 · PCB 식각 AAS 둘(오늘 서빙되는 모델을 막지 않는다)", async () => {
+test("지금 쓰는 AAS 는 파이썬 아님으로 읽히지 않는다 — 견본 셋(Details 밖이라 모름) · PCB 식각 AAS 둘(Details 안 Python 3.12)", async () => {
   const items = (await sample.hubItems({ q: "", includeDeleted: false, limit: 50, offset: 0 })).data.items
   assert.ok(items.length > 0)
   for (const item of items) {
@@ -156,9 +160,10 @@ test("「AAS 와 대조」 표 맨 위에 프로그래밍 언어 줄: AAS 값 �
   const unknown = await matchWith({ kind: "unknown", raw: "3.10" })
   assert.deepEqual([unknown.rows[0].aasValue, unknown.rows[0].result], ["3.10", "unable"])
   assert.match(unknown.rows[0].why, /어느 언어인지 알 수 없어요/)
+  assert.doesNotMatch(unknown.rows[0].why, /AI 엔진은 파이썬으로 보고/, "엔진이 어떻게 할지 약속하지 않는다(자리 글은 엔진이 멈출 수 있다)")
   const empty = await matchWith({ kind: "unknown", raw: null })
   assert.deepEqual([empty.rows[0].aasValue, empty.rows[0].result], [M.NO_AAS, "unable"])
-  assert.match(empty.rows[0].why, /적혀 있지 않아요/)
+  assert.match(empty.rows[0].why, /적혀 있지 않아 맞대지 못했어요/)
 
   const r = await matchWith(R43)
   assert.deepEqual([r.rows[0].aasValue, r.rows[0].result, r.rows[0].why], ["R 4.3", "diff", G.languageIssue(R43)])
@@ -183,11 +188,12 @@ async function pickedOf(q) {
   return { item, environment: (await sample.hubEnvironment(item.instance_key)).data.environment }
 }
 const picked = await pickedOf("sample-tabular-molding")
+// 실제 Hub 명판처럼 Details 안에 둔다(견본은 명판 맨 위에 적혀 있어 엔진 · 화면 모두 언어를 모른다).
 const withLanguage = (from, value) => {
   const environment = structuredClone(from.environment)
   const nameplate = environment.submodels.find((sm) => sm.idShort === "AIModelNameplate")
-  nameplate.submodelElements = nameplate.submodelElements.filter((el) => el.idShort !== "ProgramLanguage")
-  nameplate.submodelElements.push(prop("ProgramLanguage", value))
+  nameplate.submodelElements = nameplate.submodelElements.filter((el) => el.idShort !== "ProgramLanguage" && el.idShort !== "Details")
+  nameplate.submodelElements.push(group("Details", [prop("ProgramLanguage", value)]))
   return { ...from, environment }
 }
 const words = { title: "시험", task: "Regression", summary: "시험 개요", keywords: ["검사"] }
