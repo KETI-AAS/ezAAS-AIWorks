@@ -205,3 +205,11 @@ test("꼴: zip 길도 같은 틀 — 판정 줄 + 줄이 다루지 않는 파일
   assert.equal(count(html, /data-code-pane/g), 1, "미리보기는 고른 파일 하나에만")
   assert.match(html, /data-package-row="entry\.py" data-package-status="ready"/)
 })
+
+test("꼴: 상세 id 는 파일 차례로 짓고(빈칸 · 괄호가 든 이름이 있다) 나무 줄의 aria-controls 가 그 id 를 가리킨다", async () => {
+  const { draft, check } = await viewOf()
+  const html = renderToStaticMarkup(React.createElement(ServingPackage, { scope, draft, check, read: null }))
+  const ids = [...html.matchAll(/<div id="([^"]+)" role="group"/g)].map((m) => m[1])
+  assert.ok(ids.length > 0 && ids.every((id) => /^[\w-]+$/.test(id)), ids.join(","))
+  for (const c of [...html.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1])) assert.ok(ids.includes(c), c)
+})

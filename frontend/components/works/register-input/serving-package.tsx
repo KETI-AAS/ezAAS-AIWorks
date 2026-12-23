@@ -115,6 +115,8 @@ export function ServingPackage({ scope, draft, check, read }: Props) {
     })
 
   const base = `register-${scope}-package`
+  // id 에 경로를 쓰지 않는다(빈칸 · 괄호가 든 이름이 있다). 파일 차례로 짓는다.
+  const idOf = (path: string) => `${base}-part-${leaves.findIndex((l) => l.path === path)}`
   return (
     <div role="region" aria-label="서빙 묶음" data-serving-package={view.kind} className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-border md:p-7">
       <div className="flex flex-col gap-1.5">
@@ -139,15 +141,15 @@ export function ServingPackage({ scope, draft, check, read }: Props) {
         <ul role="tree" aria-label="묶음 파일 나무" className="flex max-h-96 flex-col overflow-auto rounded-xl bg-muted/30 p-2 text-sm">
           {tree.map((node) =>
             node.kind === "leaf" ? (
-              <LeafRow key={node.leaf.path} leaf={node.leaf} depth={0} picked={picked} controls={base} onPick={setChosen} />
+              <LeafRow key={node.leaf.path} leaf={node.leaf} depth={0} picked={picked} idOf={idOf} onPick={setChosen} />
             ) : (
-              <DirRow key={node.dir.path} dir={node.dir} open={!closed.has(node.dir.path)} picked={picked} controls={base} onToggle={toggle} onPick={setChosen} />
+              <DirRow key={node.dir.path} dir={node.dir} open={!closed.has(node.dir.path)} picked={picked} idOf={idOf} onToggle={toggle} onPick={setChosen} />
             ),
           )}
         </ul>
         <div className="min-w-0">
           {leaves.map((leaf) => (
-            <PartDetail key={leaf.path} id={`${base}-${leaf.path}`} leaf={leaf} hidden={leaf.path !== picked} kind={view.kind} zip={zip} />
+            <PartDetail key={leaf.path} id={idOf(leaf.path)} leaf={leaf} hidden={leaf.path !== picked} kind={view.kind} zip={zip} />
           ))}
         </div>
       </div>
@@ -165,7 +167,7 @@ function Dot({ status }: { status: PartStatus | null }) {
   )
 }
 
-function LeafRow({ leaf, depth, picked, controls, onPick }: { leaf: Leaf; depth: number; picked: string | null; controls: string; onPick: (path: string) => void }) {
+function LeafRow({ leaf, depth, picked, idOf, onPick }: { leaf: Leaf; depth: number; picked: string | null; idOf: (path: string) => string; onPick: (path: string) => void }) {
   const on = picked === leaf.path
   const status = leaf.row?.status ?? null
   return (
@@ -174,7 +176,7 @@ function LeafRow({ leaf, depth, picked, controls, onPick }: { leaf: Leaf; depth:
         type="button"
         role="treeitem"
         aria-selected={on}
-        aria-controls={`${controls}-${leaf.path}`}
+        aria-controls={idOf(leaf.path)}
         onClick={() => onPick(leaf.path)}
         style={{ paddingLeft: `${depth * 18 + 8}px` }}
         className={cn("flex w-full items-center gap-2 rounded-md py-1.5 pr-2 text-left hover:bg-muted", on && "bg-primary/10 font-semibold", status === "problem" && "text-destructive")}
@@ -187,7 +189,7 @@ function LeafRow({ leaf, depth, picked, controls, onPick }: { leaf: Leaf; depth:
   )
 }
 
-function DirRow({ dir, open, picked, controls, onToggle, onPick }: { dir: Branch; open: boolean; picked: string | null; controls: string; onToggle: (path: string) => void; onPick: (path: string) => void }) {
+function DirRow({ dir, open, picked, idOf, onToggle, onPick }: { dir: Branch; open: boolean; picked: string | null; idOf: (path: string) => string; onToggle: (path: string) => void; onPick: (path: string) => void }) {
   const statuses = dir.leaves.map((l) => l.row?.status).filter((s): s is PartStatus => !!s)
   const worst = WORST.find((s) => statuses.includes(s)) ?? null
   const Icon = open ? FolderOpen : Folder
@@ -202,7 +204,7 @@ function DirRow({ dir, open, picked, controls, onToggle, onPick }: { dir: Branch
       {open && dir.leaves.length ? (
         <ul role="group" className="flex flex-col">
           {dir.leaves.map((leaf) => (
-            <LeafRow key={leaf.path} leaf={leaf} depth={1} picked={picked} controls={controls} onPick={onPick} />
+            <LeafRow key={leaf.path} leaf={leaf} depth={1} picked={picked} idOf={idOf} onPick={onPick} />
           ))}
         </ul>
       ) : null}
