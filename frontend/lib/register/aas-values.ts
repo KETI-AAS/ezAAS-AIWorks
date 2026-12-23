@@ -69,19 +69,20 @@ export function aasBaseModel(env: AasEnvironment): string | null {
 
 /* ---- 잎 하나를 이름으로 찾기: 프레임워크(모델 명판) · 파일 형식(데이터셋) ---- */
 
+// names 는 앞 순위부터 찾는다 — 앞 이름이 어디에든 있으면 뒤 이름은 보지 않는다.
 function leafValue(sm: Submodel | undefined, names: readonly string[]): string {
   const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "")
-  for (const section of submodelSections(sm)) {
-    for (const row of section.rows) {
-      const leaf = row.path ? row.path.split(" / ").at(-1)! : section.title
-      if (names.includes(key(leaf))) return row.value
-    }
+  const leaves = submodelSections(sm).flatMap((section) => section.rows.map((row) => ({ leaf: key(row.path ? row.path.split(" / ").at(-1)! : section.title), value: row.value })))
+  for (const name of names) {
+    const hit = leaves.find((l) => l.leaf === name)
+    if (hit) return hit.value
   }
   return ""
 }
 
-/** 묶음의 실행 코드 도구를 고를 때 맞대는 AAS 글. 없으면 빈 글. */
-export const aasToolText = (env: AasEnvironment) => leafValue(submodelOf(env, "model"), ["framework", "frameworkname", "mlframework"])
+/** 묶음의 실행 코드 도구를 고를 때 맞대는 AAS 글. 없으면 빈 글.
+ * 제조 명판은 Details / AIFramework 에 적는다(엔진 prep/nameplate.py _FRAMEWORK 와 RE catalog_view.py 가 aiframework 를 먼저 본다) — 같은 순위로 읽는다. */
+export const aasToolText = (env: AasEnvironment) => leafValue(submodelOf(env, "model"), ["aiframework", "framework", "frameworkname", "mlframework"])
 
 /** 데이터셋 AAS 의 파일 형식 글. 없으면 빈 글. */
 export const aasFileType = (env: AasEnvironment) => leafValue(submodelOf(env, "dataset"), ["filetype", "fileformat"])

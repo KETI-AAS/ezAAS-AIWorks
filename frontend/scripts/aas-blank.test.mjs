@@ -84,3 +84,14 @@ test("읽는 곳이 모두 aasText 를 지난다 — 파이썬 · 바탕 모델 
   const labels = group("Labeled", [group("Classification", [group("Labels", [group("L1", [prop("ClassName", "해당 없음")]), group("L2", [prop("ClassName", "0:정상")])])])])
   assert.deepEqual(classNames({ idShort: "AIDataset", submodelElements: [labels] }), ["0:정상"])
 })
+
+test("프레임워크 글: 제조 명판의 Details / AIFramework 를 읽고, AIFramework 가 Framework 보다 앞선다(엔진 · RE 와 같은 순위)", async () => {
+  const { aasToolText } = await load("lib/register/aas-values.ts")
+  const prop = (idShort, value) => ({ modelType: "Property", idShort, value })
+  const group = (idShort, value) => ({ modelType: "SubmodelElementCollection", idShort, value })
+  const nameplate = (...els) => ({ submodels: [{ idShort: "AIModelNameplateForManufacturing", submodelElements: els }] })
+  assert.equal(aasToolText(nameplate(group("Details", [prop("ModelName", "m"), prop("AIFramework", "tool-x 1.0")]))), "tool-x 1.0", "안쪽 Details 의 AIFramework")
+  assert.equal(aasToolText(nameplate(prop("Framework", "tool-y"), group("Details", [prop("AIFramework", "tool-x")]))), "tool-x", "AIFramework 가 앞 순위")
+  assert.equal(aasToolText(nameplate(prop("Framework", "tool-y"))), "tool-y", "예전 이름도 그대로 읽는다")
+  assert.equal(aasToolText(nameplate(group("Details", [prop("AIFramework", "Null")]))), "", "자리 글은 안 적힘")
+})
