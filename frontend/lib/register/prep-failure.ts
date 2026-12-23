@@ -1,6 +1,8 @@
 // 추론 준비가 멈췄을 때 「어느 단계에서 · 어느 입력이 · 무엇을 하면 되나」 를 사람 말로 만든다. React 없음.
 // 근거: 엔진 관문 순서(prep/gates.py)와 오류 코드 → 입력 표(registry 0343 조사 2장). 코드는 화면에 내지 않고, 접힌 「자세히」 에만 둔다.
-// 엔진은 잡 오류에 code · message 만 내보낸다(까닭 낱말 error_detail 은 DB 에만 있다) — 낱말이 오면 쓰고, 안 오면 그렇다고 말한다.
+// 엔진은 잡 오류에 code · message 만 내보낸다(까닭 낱말 error_detail · gate_issues 는 DB 에만 있다) — 낱말이 오면 쓰고, 안 오면 그렇다고 말한다.
+// 이미지 짓기 실패는 까닭이 여럿(실행 환경 없음 · 패키지 설치 실패 · 디스크 부족 …)이라 한 글로 「requirements 를 고쳐라」 하지 않는다(0343):
+// 까닭 낱말이 오면 그 낱말로, 안 오면 준비 로그(끝 줄 · 줄 없음)로 말할 수 있는 만큼만 말한다.
 import { FIELD_NAME } from "@/lib/register/field-names"
 import { launchReasonWord } from "@/lib/register/code-words"
 import type { ErrorAction } from "@/lib/register/error-words"
@@ -33,7 +35,12 @@ export type FailureView = {
   reasons: string[]
   /** 엔진이 자세한 까닭을 주면 더 말할 수 있는 자리인데 아직 안 줬나 */
   needsDetail: boolean
+  /** 실패 까닭을 짚는 준비 로그 끝 줄(원문 그대로). 쓰지 않았으면 null. */
+  logTail: string | null
 }
+
+/** 준비 로그에서 실패 안내가 쓰는 것: 끝 줄(원문) · 줄이 하나도 없음(잡이 끝난 뒤 다 읽었을 때만 true). 모르면 넘기지 않는다. */
+export type FailureLog = { tail: string | null; empty: boolean }
 
 type Row = { stage: number | null; subjects: string[]; problem: string; todo: string; action: ErrorAction; detail?: boolean }
 
@@ -53,7 +60,8 @@ const ROWS: Readonly<Record<string, Row>> = {
   // 2 맞대기
   "prep.cannot_launch": { stage: 1, subjects: [MODEL, ENTRY], problem: "이 묶음은 AI 엔진이 띄울 수 없는 모양이에요. 엔진이 아직 실행하지 못하는 모델 파일이거나, 실행 코드가 없을 수 있어요.", todo: "엔진이 지원하는 모델 파일이나, 실행 코드가 든 묶음으로 바꿔 등록해 주세요.", action: model, detail: true },
   // 3 이미지 짓기
-  "prep.build_failed": { stage: 2, subjects: [REQUIREMENTS], problem: "모델이 쓰는 패키지를 설치하지 못했어요. 없는 패키지이거나 버전이 서로 맞지 않을 수 있어요.", todo: "묶음 안의 requirements.txt 를 확인해 고쳐 주세요.", action: model, detail: true },
+  // 까닭을 모를 때의 글. 까닭 낱말 · 준비 로그가 있으면 아래 BUILD_REASONS · buildFromLog 가 바꾼다.
+  "prep.build_failed": { stage: 2, subjects: [REQUIREMENTS, ENGINE], problem: "모델을 돌릴 실행 환경(이미지)을 만들지 못했어요. 패키지 설치가 실패했거나, 이 모델의 프레임워크를 돌릴 실행 환경이 AI 엔진에 없을 수 있어요.", todo: "아래 준비 로그의 끝 줄을 확인해 주세요. 패키지 오류면 묶음 안의 requirements.txt 를 확인해 고쳐 주세요.", action: model, detail: true },
   // 4 시험 실행
   "prep.trial_failed": { stage: 3, subjects: [ENTRY, MODEL], problem: "모델을 시험으로 띄우지 못했어요. 실행 코드에 오류가 있거나, 모델 파일을 읽지 못했을 수 있어요.", todo: "실행 코드와 모델 파일을 확인해 주세요. 아래 로그의 마지막 줄에 단서가 있어요.", action: model, detail: true },
   "prep.opened_files_mismatch": { stage: 3, subjects: [ENTRY, MODEL], problem: "시험에서 연 파일이 올린 파일과 달라요. 실행 코드가 묶음 밖의 파일을 열었을 수 있어요.", todo: "실행 코드가 묶음 안의 모델 파일만 열도록 고쳐 주세요.", action: model, detail: true },
@@ -75,15 +83,68 @@ const ROWS: Readonly<Record<string, Row>> = {
   "prepare.not_started": { stage: null, subjects: [ENGINE], problem: "AI 엔진에 이 등록의 준비 기록이 없어요. 준비가 시작되지 못한 것 같아요.", todo: "잠시 뒤 같은 파일로 다시 등록해 주세요.", action: NO_ACTION },
 }
 
+// 이미지 짓기 까닭 낱말(엔진 ops/execution/agent/build_types.py REASONS · prep/build_gate.py) → 사람 말. 단계는 늘 이미지 짓기.
+const RUNNABLE_TOOLS = "CatBoost · XGBoost · LightGBM · scikit-learn"
+const ADMIN = "관리자에게 알려 주세요."
+const NOT_REQUIREMENTS = " requirements 문제가 아니에요."
+const BUILD_REASONS: Readonly<Record<string, Omit<Row, "stage">>> = {
+  base_missing: { subjects: [ENGINE], problem: `이 모델의 프레임워크를 돌릴 실행 환경(기준 이미지)이 AI 엔진에 없어요 —${NOT_REQUIREMENTS}`, todo: `AI 엔진에 실행 환경이 있는 프레임워크(${RUNNABLE_TOOLS})로 만든 모델을 올리거나, 관리자에게 이 프레임워크의 실행 환경을 요청해 주세요.`, action: model },
+  install_failed: { subjects: [REQUIREMENTS], problem: "requirements 에 적은 패키지를 설치하지 못했어요.", todo: "아래 준비 로그의 끝 줄에서 까닭을 확인해 주세요. 없는 패키지 · 버전 충돌이면 requirements.txt 를 고치고, 디스크 부족 같은 AI 엔진 쪽 까닭이면 관리자에게 알려 주세요.", action: model },
+  lock_failed: { subjects: [REQUIREMENTS], problem: "requirements 에 적은 패키지들의 버전을 서로 맞출 수 없었어요.", todo: "없는 패키지 · 서로 맞지 않는 버전이 있는지 requirements.txt 를 확인해 고쳐 주세요.", action: model },
+  conflicts_base: { subjects: [REQUIREMENTS], problem: "requirements 의 패키지가 실행 환경에 이미 든 패키지와 버전이 부딪혀요.", todo: "그 패키지를 빼거나 실행 환경과 같은 버전으로 맞춰 주세요.", action: model },
+  requirements_invalid: { subjects: [REQUIREMENTS], problem: "requirements.txt 를 읽을 수 없어요. 받지 않는 줄(주소 · 옵션 등)이 있거나 파일이 너무 커요.", todo: "패키지 이름==버전 꼴의 줄만 남겨 주세요.", action: model },
+  too_large: { subjects: [REQUIREMENTS], problem: "설치한 패키지가 너무 커서 실행 환경을 만들지 못했어요.", todo: `큰 패키지를 줄이거나 ${ADMIN}`, action: model },
+  timeout: { subjects: [REQUIREMENTS, ENGINE], problem: "패키지 설치가 정해진 시간 안에 끝나지 않았어요.", todo: `패키지를 줄이거나 ${ADMIN}`, action: model },
+  framework_unknown: { subjects: [MODEL], problem: "모델의 프레임워크를 알 수 없어 실행 환경을 고르지 못했어요.", todo: "AAS 의 프레임워크 칸과 모델 파일 꼴을 확인해 주세요.", action: model },
+  python_unknown: { subjects: [MODEL], problem: "파이썬 버전을 알 수 없어 실행 환경을 고르지 못했어요.", todo: "AAS 의 프로그램 언어 칸에 파이썬 버전을 적어 주세요.", action: model },
+  image_failed: { subjects: [ENGINE], problem: `AI 엔진이 실행 환경 이미지를 만들다 실패했어요 —${NOT_REQUIREMENTS}`, todo: ADMIN, action: NO_ACTION },
+  network_not_isolated: { subjects: [ENGINE], problem: `AI 엔진의 설치 망이 격리되지 않아 설치를 멈췄어요 —${NOT_REQUIREMENTS}`, todo: ADMIN, action: NO_ACTION },
+  payload_invalid: { subjects: [ENGINE], problem: "AI 엔진 안에서 설치 요청을 만들지 못했어요.", todo: ADMIN, action: NO_ACTION },
+  workspace_failed: { subjects: [ENGINE], problem: "AI 엔진이 작업 폴더를 만들지 못했어요. 올린 파일 탓이 아닌 일시적인 문제예요.", todo: "잠시 뒤 「다시 준비」 를 눌러 보세요.", action: NO_ACTION },
+}
+
+// 디스크가 가득 찬 설치 실패(엔진의 설치 임시 공간 — 0343 b2: OSError [Errno 28] No space left on device).
+const NO_SPACE = /No space left on device|Errno 28|ENOSPC/i
+
+/** 까닭 낱말이 없을 때 준비 로그로 말할 수 있는 만큼. 말할 것이 없으면 null(기본 글). */
+function buildFromLog(log: FailureLog | null | undefined): (Omit<Row, "stage"> & { tail: string | null }) | null {
+  if (!log) return null
+  if (log.tail && NO_SPACE.test(log.tail))
+    return { subjects: [ENGINE], problem: `AI 엔진의 설치 공간이 모자라 패키지를 설치하지 못했어요 —${NOT_REQUIREMENTS}`, todo: `${ADMIN} 아주 큰 패키지(예: torch)를 빼면 지나갈 수도 있어요.`, action: NO_ACTION, tail: log.tail }
+  if (log.tail) return { ...BUILD_REASONS.install_failed, problem: "실행 환경을 만드는 중 패키지 설치 단계에서 멈췄어요.", tail: log.tail }
+  if (log.empty)
+    return {
+      subjects: [ENGINE, REQUIREMENTS],
+      problem: "패키지 설치를 시작하기 전에 멈췄어요(준비 로그에 줄이 없어요). 이 모델의 프레임워크를 돌릴 실행 환경이 AI 엔진에 없거나, requirements.txt 를 읽지 못했을 수 있어요.",
+      todo: `모델이 AI 엔진에 실행 환경이 있는 프레임워크(${RUNNABLE_TOOLS})인지 먼저 확인해 주세요. 맞다면 requirements.txt 를 확인해 주세요.`,
+      action: model,
+      detail: true,
+      tail: null,
+    }
+  return null
+}
+
 const UNKNOWN: Row = { stage: null, subjects: [], problem: "어디서 왜 멈췄는지 AI 엔진이 알려 주지 않았어요.", todo: "같은 파일로는 같은 결과가 나올 수 있어요. 파일을 확인해 고쳐서 다시 등록해 주세요.", action: model, detail: true }
 
-/** 준비 실패 코드(와 엔진이 까닭 낱말을 주면 그것) → 사람이 읽는 실패 안내. 모르는 코드도 코드 없이 일반 안내가 된다. */
-export function failureView(code: string | null | undefined, detail?: unknown): FailureView {
-  const row = code && Object.hasOwn(ROWS, code) ? ROWS[code] : UNKNOWN
+/** 준비 실패 코드(와 엔진이 까닭 낱말을 주면 그것 · 준비 로그) → 사람이 읽는 실패 안내. 모르는 코드도 코드 없이 일반 안내가 된다. */
+export function failureView(code: string | null | undefined, detail?: unknown, log?: FailureLog | null): FailureView {
+  const base = code && Object.hasOwn(ROWS, code) ? ROWS[code] : UNKNOWN
+  const words = detailWords(detail)
+  let row: Row = base
+  let logTail: string | null = null
+  if (code === "prep.build_failed") {
+    // 까닭 낱말이 먼저, 없으면 준비 로그. 디스크 부족은 낱말이 install_failed 여도 로그 끝 줄이 더 정확하다.
+    const word = words.find((w) => Object.hasOwn(BUILD_REASONS, w))
+    const fromLog = buildFromLog(log)
+    const known = word ? { ...BUILD_REASONS[word], tail: log?.tail ?? null } : null
+    const pick = known && !(word === "install_failed" && fromLog?.tail && NO_SPACE.test(fromLog.tail)) ? known : (fromLog ?? known)
+    if (pick) {
+      row = { stage: base.stage, subjects: pick.subjects, problem: pick.problem, todo: pick.todo, action: pick.action, detail: pick.detail }
+      logTail = pick.tail
+    }
+  }
   const idx = row.stage ?? failStageIndex(code)
-  const reasons = detailWords(detail)
-    .map(launchReasonWord)
-    .filter((w): w is string => w !== null)
+  const reasons = words.map(launchReasonWord).filter((w): w is string => w !== null)
   return {
     stage: idx === null ? null : STAGES[idx].name,
     stageIndex: idx,
@@ -94,6 +155,7 @@ export function failureView(code: string | null | undefined, detail?: unknown): 
     transient: isTransientPrepFailure(code, detail),
     reasons,
     needsDetail: row.detail === true && reasons.length === 0,
+    logTail,
   }
 }
 

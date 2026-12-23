@@ -168,7 +168,7 @@ export function resultView(v: RegistrationView, live?: LiveInfo): ResultView {
   const rejected = state === "failed" && live?.version?.review?.decision === "rejected"
   const start = v.registered.prepare_error
   const jobError = live?.job?.error ?? null
-  const failure = state !== "failed" ? null : rejected ? failureView("review.rejected") : start ? failureView(start.code) : failureView(jobError?.code, jobError?.detail)
+  const failure = state !== "failed" ? null : rejected ? failureView("review.rejected") : start ? failureView(start.code) : failureView(jobError?.code, jobError?.detail, live?.log)
   const text =
     state === "preparing" && live
       ? phase === "waiting"

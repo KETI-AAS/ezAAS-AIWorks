@@ -58,6 +58,12 @@ export function PrepFailureCard({ failure, engineDetail, onFix, onPickOther, onR
             {failure.needsDetail ? <span className="text-sm text-muted-foreground">{NO_DETAIL_LINE}</span> : null}
           </dd>
         </div>
+        {failure.logTail ? (
+          <div className={ROW}>
+            <dt className="text-sm font-semibold text-muted-foreground">로그 끝 줄 (Last log line)</dt>
+            <dd data-prep-log-tail className="break-words rounded-md bg-card px-2 py-1 font-mono text-xs">{failure.logTail}</dd>
+          </div>
+        ) : null}
         <div className={ROW}>
           <dt className="text-sm font-semibold text-muted-foreground">할 일</dt>
           <dd className="flex flex-col gap-1">

@@ -430,3 +430,68 @@ test("띠 따라 그리기(12-23 사람): 엔진이 빨리 끝나도 1 → 2 →
   const review = W.stageStrip("review", null, null).stages
   assert.deepEqual(W.pacedStages(review, 0).map((s) => s.state), review.map((s) => s.state), "확인 필요 띠는 따라 그리지 않고 그대로")
 })
+
+// ---- 이미지 짓기 실패의 까닭(0343): 엔진 낱말 꼴 · 준비 로그 ------------------------------------------------
+
+test("까닭 낱말: 엔진이 실제로 싣는 꼴(notices 의 build_reason: · trial_reason: · gate_issues build.reason)을 앞말 떼고 읽는다", () => {
+  assert.deepEqual(detailWords({ notices: ["file_extension_mismatch", "build_reason:base_missing"] }), ["base_missing"], "알림 낱말은 까닭이 아니다")
+  assert.deepEqual(detailWords({ notices: ["trial_reason:start_timeout", "build_reason:"] }), ["start_timeout"])
+  assert.deepEqual(detailWords({ build: { state: "failed", reason: "install_failed" } }), ["install_failed"])
+  assert.equal(isTransientPrepFailure("prep.build_failed", { notices: ["build_reason:workspace_failed"] }), true)
+  assert.equal(isTransientPrepFailure("prep.trial_failed", { notices: ["trial_reason:start_timeout"] }), true)
+  assert.equal(isTransientPrepFailure("prep.build_failed", { notices: ["build_reason:base_missing"] }), false)
+})
+
+test("이미지 짓기 실패: 실행 환경 없음(base_missing)은 requirements 탓이 아니라고, 설치 실패는 로그 끝 줄을 보라고 말한다", () => {
+  const base = failureView("prep.build_failed", { notices: ["build_reason:base_missing"] })
+  assert.equal(base.stage, "이미지 짓기 (Build)")
+  assert.deepEqual(base.subjects, ["AI 엔진 내부 (Engine)"])
+  assert.match(base.problem, /프레임워크를 돌릴 실행 환경\(기준 이미지\)이 AI 엔진에 없어요 — requirements 문제가 아니에요/)
+  assert.doesNotMatch(base.todo, /requirements\.txt 를 확인해 고쳐/)
+  assert.equal(base.needsDetail, false)
+  const install = failureView("prep.build_failed", { build: { reason: "install_failed" } }, { tail: "ERROR: pkg-zz==9 not found", empty: false })
+  assert.deepEqual(install.subjects, ["패키지 목록 (requirements)"])
+  assert.match(install.todo, /준비 로그의 끝 줄/)
+  assert.equal(install.logTail, "ERROR: pkg-zz==9 not found")
+  for (const line of [base.problem, base.todo, install.problem, install.todo]) assert.doesNotMatch(line, /prep\.|base_missing|install_failed/)
+})
+
+test("이미지 짓기 실패 — 엔진이 까닭을 안 줄 때(지금): 로그 끝 줄이 디스크 부족이면 엔진 쪽, 다른 끝 줄이면 설치 실패, 줄이 없으면 설치 전 멈춤", () => {
+  const full = "docker run 실패(끝 코드 1): ERROR: Could not install packages due to an OSError: [Errno 28] No space left on device"
+  const disk = failureView("prep.build_failed", null, { tail: full, empty: false })
+  assert.deepEqual(disk.subjects, ["AI 엔진 내부 (Engine)"])
+  assert.match(disk.problem, /설치 공간이 모자라 .* requirements 문제가 아니에요/)
+  assert.equal(disk.action, null)
+  assert.equal(disk.logTail, full)
+  assert.equal(disk.needsDetail, false)
+  // 낱말이 install_failed 여도 끝 줄이 디스크 부족이면 그쪽이 더 정확하다
+  assert.equal(failureView("prep.build_failed", { notices: ["build_reason:install_failed"] }, { tail: full, empty: false }).problem, disk.problem)
+  const other = failureView("prep.build_failed", null, { tail: "ERROR: No matching distribution for pkg-zz", empty: false })
+  assert.match(other.problem, /패키지 설치 단계에서 멈췄어요/)
+  assert.equal(other.logTail, "ERROR: No matching distribution for pkg-zz")
+  const none = failureView("prep.build_failed", null, { tail: null, empty: true })
+  assert.match(none.problem, /설치를 시작하기 전에 멈췄어요/)
+  assert.match(none.problem, /실행 환경이 AI 엔진에 없거나/)
+  assert.equal(none.needsDetail, true, "줄이 없으면 엔진이 까닭을 주지 않았다는 말도 남긴다")
+  // 로그를 아직 모르면 기본 글: requirements 하나로 단정하지 않는다
+  const unknown = failureView("prep.build_failed")
+  assert.match(unknown.problem, /패키지 설치가 실패했거나, 이 모델의 프레임워크를 돌릴 실행 환경이 AI 엔진에 없을 수 있어요/)
+  assert.ok(unknown.subjects.includes("AI 엔진 내부 (Engine)"))
+})
+
+test("준비 로그 요약: 읽기 전 null · 끝 줄은 마지막 빈 줄 아닌 줄 · 줄 없음은 잡이 끝난 뒤에만", () => {
+  assert.equal(watch.logSummaryOf([], false, true), null)
+  assert.deepEqual(watch.logSummaryOf([], true, false), { tail: null, empty: false })
+  assert.deepEqual(watch.logSummaryOf([], true, true), { tail: null, empty: true })
+  assert.deepEqual(watch.logSummaryOf([{ text: "a" }, { text: " b " }, { text: "  " }], true, true), { tail: "b", empty: false })
+})
+
+test("실패 칸 그림: 로그 끝 줄을 보이고, 디스크 부족이면 requirements 를 고치라고 하지 않는다", async () => {
+  const base = await registered()
+  const liveInfo = live(failedJob("prep.build_failed"), { lastOrigin: "build", log: { tail: "OSError: [Errno 28] No space left on device", empty: false } })
+  const seen = text(html(watch.withLive(base, liveInfo), { live: liveInfo }))
+  assert.match(seen, /로그 끝 줄 \(Last log line\) OSError: \[Errno 28\] No space left on device/)
+  assert.match(seen, /설치 공간이 모자라/)
+  assert.doesNotMatch(seen, /requirements\.txt 를 확인해 고쳐/)
+  assert.ok(!seen.includes(NO_DETAIL_LINE))
+})

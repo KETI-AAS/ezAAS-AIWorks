@@ -10,6 +10,15 @@ export type LiveInfo = {
   version: ModelVersionStatus | null
   /** 로그 줄의 출처 낱말 중 가장 나중 것(build · trial · engine …). 줄이 없으면 null. */
   lastOrigin: string | null
+  /** 준비 로그의 끝 줄(원문) · 줄 없음. 실패 안내가 까닭을 좁힐 때 쓴다. 로그를 아직 못 읽었으면 없다. */
+  log?: { tail: string | null; empty: boolean } | null
+}
+
+/** 로그 줄들 → 실패 안내가 쓰는 끝 줄 · 줄 없음. 처음 읽기 전이면 null. 줄 없음은 잡이 끝난 뒤(settled)에만 참이다 — 도는 중의 빈 로그는 아직 모르는 것이다. */
+export function logSummaryOf(lines: readonly { text: string }[], loaded: boolean, settled: boolean): { tail: string | null; empty: boolean } | null {
+  if (!loaded) return null
+  for (let i = lines.length - 1; i >= 0; i--) if (lines[i].text.trim()) return { tail: lines[i].text.trim(), empty: false }
+  return { tail: null, empty: settled && lines.length === 0 }
 }
 
 /** 기다림(줄 몇 번째) · 진행 중 · 성공 · 실패 · 확인 필요. */

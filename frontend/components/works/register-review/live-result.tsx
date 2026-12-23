@@ -15,7 +15,7 @@ import type { SourceKind } from "@/lib/data-source/fields"
 import { getModelVersion } from "@/lib/deploy-engine/client"
 import { retryPrepare } from "@/lib/register/client"
 import type { MissingKey } from "@/lib/register/draft"
-import { isSettled, lastOriginOf, paceGoal, phaseOf, settleNotice, stageStrip, withLive, type LiveInfo, type SettleNotice, type WatchPhase } from "@/lib/register/prep-watch"
+import { isSettled, lastOriginOf, logSummaryOf, paceGoal, phaseOf, settleNotice, stageStrip, withLive, type LiveInfo, type SettleNotice, type WatchPhase } from "@/lib/register/prep-watch"
 import { PACE_MS } from "@/components/works/register-review/prep-strip"
 import { countOf } from "@/lib/training/engine-log"
 import { cn } from "@/lib/utils"
@@ -85,7 +85,7 @@ function Watching({ view, onReplace, onAgain, address, onFix }: Omit<Props, "mod
     return () => clearTimeout(t)
   }, [hasJob, phase, failCode])
 
-  const live: LiveInfo = useMemo(() => ({ job, version, lastOrigin: lastOriginOf(logs.lines) }), [job, version, logs.lines])
+  const live: LiveInfo = useMemo(() => ({ job, version, lastOrigin: lastOriginOf(logs.lines), log: logSummaryOf(logs.lines, loaded, settled) }), [job, version, logs.lines, loaded, settled])
   const merged = useMemo(() => withLive(view, live), [view, live])
 
   async function reprepare() {
