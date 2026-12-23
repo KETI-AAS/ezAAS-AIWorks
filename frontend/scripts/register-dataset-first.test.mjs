@@ -161,3 +161,16 @@ test("읽은 결과는 ① 데이터셋 단계 안에 그려지고, 읽지 못�
   assert.match(bad.html, /<p data-dataset-unreadable="true" role="alert"[^>]*>.*CSV/)
   assert.doesNotMatch((await render()).html, /data-dataset-read/, "파일이 없으면 덩이가 없다")
 })
+
+test("단계마다 머리 아래 한 줄: 올리는 것 · 올리면 무엇이 되나 · 다음 단계", async () => {
+  const { html } = await render()
+  const guides = [...html.matchAll(/data-step-section="(\w+)".*?<p data-step-guide="true"[^>]*>(.*?)<\/p>/g)].map((m) => [m[1], m[2]])
+  assert.deepEqual(guides.map(([k]) => k), ["dataset", "model", "inference", "info", "visibility"])
+  assert.equal(S.STEP_GUIDE.dataset, "올리는 것: 모델을 학습하거나 시험한 데이터(CSV). 올리면: 앞 줄과 열을 읽어 모델의 입력 · 출력을 정해요. 다음: ② 모델 파일.")
+  for (const [key, line] of guides) {
+    assert.equal(line, S.STEP_GUIDE[key])
+    assert.ok(line.length <= 110, `${key} 한 줄이 짧다`)
+  }
+  assert.match(S.STEP_GUIDE.model, /다음: ③ 추론 정보\.$/)
+  assert.match(S.STEP_GUIDE.visibility, /다음: 등록 내용 확인\.$/)
+})
