@@ -87,8 +87,16 @@ export type PrepJobBody = {
   job_id: number
   kind?: string
   status: string
-  error?: { code?: string; message?: string } | null
+  // detail: 엔진이 까닭 낱말을 내보내면 오는 칸. 지금 엔진은 code · message 만 준다(DB 에는 error_detail 로 저장된다).
+  error?: { code?: string; message?: string; detail?: unknown } | null
   provenance?: string | null
+  // 기다리는 잡에만 오는 대략의 순번 · 다시 시도 칸. 옛 엔진은 없다.
+  queue_position?: number | null
+  attempt?: number | null
+  max_attempts?: number | null
+  heartbeat_at?: string | null
+  started_at?: string | null
+  finished_at?: string | null
 }
 
 
@@ -229,6 +237,8 @@ export const modelEventsUrl = (id: number) => `${BASE}/model-versions/${id}/even
 export const jobEventsUrl = (id: number) => `${BASE}/inference-jobs/${id}/events`
 export const prepJobEventsUrl = (id: number) => `${BASE}/prep-jobs/${id}/events`
 export const getPrepJob = (id: number) => call<PrepJobBody>(`prep-jobs/${id}`)
+// 올리기 잡의 프로그램 출력 줄(출처: build · trial · engine). 학습 · 추론 줄과 같은 쪽 꼴이다.
+export const getPrepJobLogs = (id: number, after: number) => call<OutputPage>(`prep-jobs/${id}/logs?after=${after}&limit=2000`)
 
 export const getInferenceJob = (id: number) => call<JobBody>(`inference-jobs/${id}`)
 export const getJobResult = (id: number) => call<{ result_id: number; provenance?: string | null }>(`inference-jobs/${id}/result`)

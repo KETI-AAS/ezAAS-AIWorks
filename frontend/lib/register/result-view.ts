@@ -2,10 +2,12 @@
 // 지어내지 않는다: 답에 없는 값의 줄은 만들지 않고, 모르는 code 는 화면에 내지 않는다.
 import type { RegistrationView } from "@/lib/data-source/contract"
 import { attachmentLine, unmatchedReasonLine } from "@/lib/register/aasx-source"
-import { notesLine, prepFailureWord } from "@/lib/register/code-words"
+import { missingWhatWord, notesLine, prepFailureWord } from "@/lib/register/code-words"
+import { failureView, type FailureView } from "@/lib/register/prep-failure"
+import { phaseOf, queueLine, stageStrip, type LiveInfo, type StageStrip, type WatchPhase } from "@/lib/register/prep-watch"
 import { parseTrainingDataset, trainingDatasetLine } from "@/lib/register/training-dataset-line"
 
-export type ResultState = "preparing" | "ready" | "conflict" | "blocked" | "failed"
+export type ResultState = "preparing" | "ready" | "conflict" | "blocked" | "failed" | "review"
 
 export type ConflictLine = { item: string; aas: string; actual: string }
 
@@ -15,8 +17,20 @@ export type ResultView = {
   detail: string
   /** 엔진이 말한 모자란 것. 무엇을 하면 되는지의 문장이다. */
   todo: string[]
+  /** 엔진이 말한 모자란 것 중 이름을 아는 것: 「무엇 — 어떻게」 한 줄씩. */
+  missingItems: string[]
   conflicts: ConflictLine[]
   facts: { label: string; value: string }[]
+  /** 지켜보는 중일 때만: 기다림 · 진행 중 · 성공 · 실패 · 확인 필요. */
+  phase: WatchPhase | null
+  /** 「대기 3번째 · 2번째 시도」 한 줄. 없으면 null. */
+  queue: string | null
+  /** 단계 띠. 지켜보지 않는 화면(견본 · 지켜보기 전)은 null. */
+  strip: StageStrip | null
+  /** 멈췄을 때만: 어느 단계 · 어느 입력 · 무엇을 하면 되나. */
+  failure: FailureView | null
+  /** 접힌 「자세히」 에만 보이는 엔진 원문(코드 · 글). 멈추지 않았으면 null. 화면의 다른 곳에는 내지 않는다. */
+  engineDetail: { code: string | null; message: string | null } | null
 }
 
 const TEXT: Record<ResultState, { title: string; detail: string }> = {
@@ -25,7 +39,16 @@ const TEXT: Record<ResultState, { title: string; detail: string }> = {
   conflict: { title: "등록했어요. 값이 맞지 않는 곳이 있어요", detail: "AAS에 적힌 값과 AI 엔진이 모델에서 본 값이 달라요." },
   blocked: { title: "등록했어요. 아직 추론할 수 없어요", detail: "AI 엔진이 추론에 필요한 것을 다 확인하지 못했어요." },
   failed: { title: "등록했어요. 추론 준비를 시작하지 못했어요", detail: "모델과 데이터셋의 등록은 저장됐어요." },
+  review: { title: "등록했어요. 사람이 확인해야 해요", detail: "검사가 의심스러운 곳을 찾아서 관리자가 확인해요. 승인되면 추론할 수 있어요. 이 화면이 결정을 계속 확인해요." },
 }
+// 준비 잡을 지켜보는 중의 글(견본 · 지켜보기 전에는 위 preparing 글 그대로).
+const WATCH_TEXT = {
+  waiting: { title: "등록했어요. 준비 순서를 기다리고 있어요", detail: "AI 엔진이 다른 준비를 끝내면 바로 시작해요. 이 화면을 닫아도 준비는 이어져요." },
+  running: { title: "등록했어요. 추론 준비를 하고 있어요", detail: "AI 엔진이 모델을 한 번 띄워 보며 확인해요. 보통 몇 십 초에서 몇 분 걸려요." },
+  checking: { title: "등록했어요. 준비 결과를 확인하고 있어요", detail: "AI 엔진이 준비를 마쳤어요. 결과를 읽어 오고 있어요." },
+  noJudgement: { title: "등록했어요. 아직 추론할 수 없어요", detail: "AI 엔진이 준비는 마쳤지만 추론해도 되는지 판정을 주지 않았어요." },
+  stopped: { title: "등록했어요. 추론 준비가 멈췄어요", detail: "모델과 데이터셋의 등록은 저장됐어요." },
+} as const
 
 const UNKNOWN_PREP = "까닭을 아직 알 수 없어요."
 
@@ -37,6 +60,13 @@ const FILL_TODO: Record<string, string> = {
   engine: "AI 엔진이 직접 확인해야 하는 값이 있어요. 지금 하실 일은 없어요.",
 }
 const UNKNOWN_TODO = "AI 엔진이 더 확인해야 하는 것이 있어요."
+// 모자란 것 한 칸의 할 일(이름을 아는 것만 「무엇 — 어떻게」 로 적는다).
+const FILL_HOW: Record<string, string> = {
+  screen: "등록 화면에서 채워 주세요",
+  aas: "AAS 를 고쳐 주세요",
+  file: "파일을 고쳐 다시 올려 주세요",
+  engine: "AI 엔진이 직접 확인해요",
+}
 
 // 엔진 어긋남 열쇠 → 사람 말.
 const CONFLICT_ITEM: Record<string, string> = {
@@ -79,8 +109,20 @@ function conflictLines(v: RegistrationView): ConflictLine[] {
   }))
 }
 
-function stateOf(v: RegistrationView, conflicts: ConflictLine[]): ResultState {
+function stateOf(v: RegistrationView, conflicts: ConflictLine[], live?: LiveInfo): ResultState {
   if (v.registered.prepare_error) return "failed"
+  if (live?.job) {
+    const phase = phaseOf(live.job)
+    if (phase === "waiting" || phase === "running") return "preparing"
+    if (phase === "failed") return "failed"
+    if (phase === "review") {
+      const decision = live.version?.review?.decision
+      if (decision === "rejected") return "failed"
+      if (decision !== "approved") return "review"
+    }
+    // 성공(또는 승인된 확인 필요): 모델 판 상태를 읽기 전이면 읽는 중, 읽었는데 판정이 없으면 판정 없음.
+    if (!v.readiness) return live.version === null ? "preparing" : "blocked"
+  }
   if (!v.readiness) return "preparing"
   if (conflicts.length > 0) return "conflict"
   return v.readiness.state === "ready" ? "ready" : "blocked"
@@ -108,18 +150,52 @@ function factsOf(v: RegistrationView): ResultView["facts"] {
   return out
 }
 
-export function resultView(v: RegistrationView): ResultView {
+export function resultView(v: RegistrationView, live?: LiveInfo): ResultView {
   const conflicts = conflictLines(v)
-  const state = stateOf(v, conflicts)
-  const failure = v.registered.prepare_error
-  const todo = [...new Set((v.readiness?.missing ?? []).map((m) => (Object.hasOwn(FILL_TODO, m.fill) ? FILL_TODO[m.fill] : UNKNOWN_TODO)))]
+  const state = stateOf(v, conflicts, live)
+  const phase = live ? phaseOf(live.job) : null
+  const missing = v.readiness?.missing ?? []
+  const todo = [...new Set(missing.map((m) => (Object.hasOwn(FILL_TODO, m.fill) ? FILL_TODO[m.fill] : UNKNOWN_TODO)))]
+  const missingItems = [
+    ...new Set(
+      missing.flatMap((m) => {
+        const word = missingWhatWord(m.what)
+        return word ? [`${word} — ${Object.hasOwn(FILL_HOW, m.fill) ? FILL_HOW[m.fill] : "AI 엔진이 더 확인해야 해요"}`] : []
+      }),
+    ),
+  ]
+  // 멈춘 까닭: 준비를 맡기다 낸 오류(등록 답)가 먼저, 아니면 잡이 낸 오류. 관리자가 거절한 판은 거절 안내.
+  const rejected = state === "failed" && live?.version?.review?.decision === "rejected"
+  const start = v.registered.prepare_error
+  const jobError = live?.job?.error ?? null
+  const failure = state !== "failed" ? null : rejected ? failureView("review.rejected") : start ? failureView(start.code) : failureView(jobError?.code, jobError?.detail)
+  const text =
+    state === "preparing" && live
+      ? phase === "waiting"
+        ? WATCH_TEXT.waiting
+        : phase === "running"
+          ? WATCH_TEXT.running
+          : WATCH_TEXT.checking
+      : state === "blocked" && live && !v.readiness
+        ? WATCH_TEXT.noJudgement
+        : state === "failed" && live?.job && !start
+          ? WATCH_TEXT.stopped
+          : TEXT[state]
+  const jobCode = start?.code ?? jobError?.code
   return {
     state,
-    title: TEXT[state].title,
-    detail: state === "failed" ? `${failureText(failure?.code)} ${TEXT.failed.detail}` : TEXT[state].detail,
+    title: text.title,
+    detail: state === "failed" ? `${rejected ? "관리자가 이 모델 파일을 거절했어요." : failureText(jobCode)} ${TEXT.failed.detail}` : text.detail,
     todo,
+    missingItems,
     conflicts,
     facts: factsOf(v),
+    phase,
+    // 잡을 아직 읽지 못했으면(결과 주소를 막 연 때) 단계 띠를 그리지 않는다 — 지어낸 「기다림」 을 보이지 않는다.
+    queue: live?.job ? queueLine(live.job) : null,
+    strip: live?.job ? stageStrip(phase ?? "waiting", live.job, live.lastOrigin) : null,
+    failure,
+    engineDetail: failure ? { code: jobCode ?? null, message: start ? null : (jobError?.message ?? null) } : null,
   }
 }
 
