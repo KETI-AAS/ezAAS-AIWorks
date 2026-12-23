@@ -4,14 +4,14 @@
 //  · XGBoost .json: 크기 상한 안이면 JSON 으로 읽는다. .ubj(이진)는 풀지 않고 도구만 말한다.
 //  · 그 밖: 확장자가 말하는 도구만. 안을 읽는 것은 다음 단계다.
 import { readZip, dropped, type ZipItem } from "@/lib/register/bundle/zip-top"
-import { extensionOf, toolOf } from "@/lib/register/bundle/tools"
+import { extensionOf, frameworkLabelOf, toolOf } from "@/lib/register/bundle/tools"
 
 export type Problem = "classification" | "regression"
 
 export type ZipParts = { entry: boolean; requirements: boolean; meta: boolean; model: boolean; refInput: boolean; refOutput: boolean }
 
 export type ModelFacts =
-  | { kind: "zip"; has: ZipParts; missing: string[]; tool: string | null }
+  | { kind: "zip"; has: ZipParts; missing: string[]; tool: string | null; /** 프레임워크를 알아본 model/ 안 파일. 없으면 null */ modelFile: string | null; /** 확장자가 아니라 파일 앞 표식으로 알아봤나 */ byMarker?: boolean }
   | { kind: "lightgbm" | "xgboost"; problem: Problem | null; classes: number | null; features: string[] | null; featureCount: number | null }
   | { kind: "tool-only"; tool: string | null; ext: string }
   | { kind: "unreadable"; reason: string }
@@ -67,8 +67,9 @@ export function zipFactsOf(items: ZipItem[] | null | undefined): ModelFacts {
     refOutput: files.some((n) => /^reference\/output\.[^/]+$/.test(n)),
   }
   const missing = (Object.keys(has) as (keyof ZipParts)[]).filter((k) => !has[k]).map((k) => PART_NAMES[k])
-  const inner = files.find((n) => n.startsWith("model/") && toolOf(n))
-  return { kind: "zip", has, missing, tool: inner ? toolOf(inner)!.label : null }
+  // 파일 하나 길과 같은 규칙(확장자)으로 알아본다 — 표 도구 넷뿐 아니라 PyTorch · ONNX 도(실행 환경이 없는 꼴을 묶음 길도 알리게).
+  const inner = files.find((n) => n.startsWith("model/") && frameworkLabelOf(n)) ?? null
+  return { kind: "zip", has, missing, tool: inner ? frameworkLabelOf(inner) : null, modelFile: inner }
 }
 
 /** LightGBM 의 objective 첫 낱말 → 문제 유형. 모르는 것(순위 · 교차 엔트로피 따위)은 null. */

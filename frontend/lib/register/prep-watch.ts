@@ -10,6 +10,16 @@ export type LiveInfo = {
   version: ModelVersionStatus | null
   /** 로그 줄의 출처 낱말 중 가장 나중 것(build · trial · engine …). 줄이 없으면 null. */
   lastOrigin: string | null
+  /** 준비 로그의 끝 줄(원문) · 줄 없음. 실패 안내가 까닭을 좁힐 때 쓴다. 로그를 아직 못 읽었으면 없다. */
+  log?: { tail: string | null; empty: boolean } | null
+}
+
+/** 로그 줄들 → 실패 안내가 쓰는 끝 줄 · 줄 없음. 처음 읽기 전이면 null. 줄 없음은 잡이 끝난 뒤(settled)에만 참이다 — 도는 중의 빈 로그는 아직 모르는 것이다.
+ * 보존 기간이 지나 지워진 로그(expired)는 빈 것이 아니라 모르는 것이다. */
+export function logSummaryOf(lines: readonly { text: string }[], loaded: boolean, settled: boolean, expired = false): { tail: string | null; empty: boolean } | null {
+  if (!loaded) return null
+  for (let i = lines.length - 1; i >= 0; i--) if (lines[i].text.trim()) return { tail: lines[i].text.trim(), empty: false }
+  return { tail: null, empty: settled && !expired && lines.length === 0 }
 }
 
 /** 기다림(줄 몇 번째) · 진행 중 · 성공 · 실패 · 확인 필요. */
@@ -85,20 +95,29 @@ export type StageStrip = {
   known: boolean
 }
 
-/** 단계 띠. 성공이면 모두 done, 기다리는 중이면 모두 pending, 확인 필요면 검사만 review(나머지는 지났다). */
-export function stageStrip(phase: WatchPhase, job: Pick<PrepJobBody, "error"> | null | undefined, lastOrigin: string | null): StageStrip {
+// 엔진 판정(readiness)의 엇갈림 중 출력 확인 단계의 것(prep/output_match.py: output_names · output_target · output_labels …).
+// 시험 · 답 맞대기가 통과해도 이것이 있으면 판정은 risk 이고 온라인 추론이 열리지 않는다 — 띠도 「끝남」 이 아니라 「확인 필요」 다(0343 판 24).
+export const OUTPUT_CONFLICT_KEYS: readonly string[] = ["output_names", "output_dimensions", "output_target", "output_labels", "class_labels"]
+
+/** 판정 엇갈림에 출력 확인 단계의 것이 있나. */
+export const hasOutputConflict = (conflicts: Readonly<Record<string, unknown>> | null | undefined): boolean => !!conflicts && OUTPUT_CONFLICT_KEYS.some((k) => Object.hasOwn(conflicts, k))
+
+/** 단계 띠. 성공이면 모두 done, 기다리는 중이면 모두 pending, 확인 필요면 검사만 review(나머지는 지났다).
+ * conflicts(끝난 뒤 읽은 판정의 엇갈림)에 출력 쪽 것이 있으면 출력 확인 칸은 review 다. */
+export function stageStrip(phase: WatchPhase, job: Pick<PrepJobBody, "error"> | null | undefined, lastOrigin: string | null, conflicts?: Readonly<Record<string, unknown>> | null): StageStrip {
   const at = (cur: number | null, mark: StageState): StageStrip["stages"] =>
     STAGES.map((s, i) => ({ ...s, state: cur === null ? "pending" : i < cur ? "done" : i === cur ? mark : "pending" }))
+  const output = (i: number, passed: StageState): StageState => (i === STAGES.length - 1 && hasOutputConflict(conflicts) ? "review" : passed)
   switch (phase) {
     case "succeeded":
-      return { known: true, stages: STAGES.map((s) => ({ ...s, state: "done" as const })) }
+      return { known: true, stages: STAGES.map((s, i) => ({ ...s, state: output(i, "done") })) }
     case "waiting":
       return { known: true, stages: at(null, "pending") }
     case "running":
       return { known: lastOrigin === "build" || lastOrigin === "trial", stages: at(runningIndex(lastOrigin), "current") }
     case "review":
       // 모든 관문을 지났으나 검사가 의심으로 남아 사람이 본다.
-      return { known: true, stages: STAGES.map((s, i) => ({ ...s, state: i === 0 ? ("review" as const) : ("done" as const) })) }
+      return { known: true, stages: STAGES.map((s, i) => ({ ...s, state: i === 0 ? ("review" as const) : output(i, "done") })) }
     case "failed": {
       const code = job?.error?.code
       const idx = failStageIndex(code)
@@ -112,7 +131,7 @@ export function stageStrip(phase: WatchPhase, job: Pick<PrepJobBody, "error"> | 
  * target 은 엔진이 말한 지금 띠, shown 은 지금까지 그린 칸 수(0~5). 그린 칸 앞은 끝남, 그린 칸 자리가 target 의 그 칸이면 그 상태, 아직 따라가는 중이면 「하는 중」.
  */
 export function pacedStages(target: StageStrip["stages"], shown: number): StageStrip["stages"] {
-  if (target.some((s) => s.state === "review")) return target
+  if (doneAfterStop(target)) return target
   const goal = paceGoal(target)
   const at = Math.min(shown, goal)
   return target.map((s, i) => {
@@ -122,9 +141,15 @@ export function pacedStages(target: StageStrip["stages"], shown: number): StageS
   })
 }
 
-/** 따라 그릴 칸 수: 끝남이 이어진 칸 수(확인 필요가 섞인 띠는 따라 그리지 않고 그대로 — 0, 곧 바로 따라잡음). */
+/** 멈춘 칸 뒤에 끝난 칸이 있는 띠(검사만 확인 필요 · 나머지 끝남)는 차례로 따라 그릴 수 없다 — 그대로 보인다. 출력 확인만 확인 필요인 띠는 따라 그린다. */
+const doneAfterStop = (target: StageStrip["stages"]): boolean => {
+  const i = target.findIndex((s) => s.state !== "done")
+  return i !== -1 && target.slice(i + 1).some((s) => s.state === "done")
+}
+
+/** 따라 그릴 칸 수: 끝남이 이어진 칸 수(멈춘 칸 뒤에 끝난 칸이 있는 띠는 따라 그리지 않고 그대로 — 0, 곧 바로 따라잡음). */
 export function paceGoal(target: StageStrip["stages"]): number {
-  if (target.some((s) => s.state === "review")) return 0
+  if (doneAfterStop(target)) return 0
   const i = target.findIndex((s) => s.state !== "done")
   return i === -1 ? target.length : i
 }

@@ -1248,6 +1248,8 @@ export type RegistrationView = {
   trainingDataset: unknown
   /** 화면에 붙일 출처 안내. 없으면 null. */
   note: string | null
+  /** 등록 서버가 행을 숨긴 대신된 판(0343): 이름 · 데이터셋은 모르고 AI 엔진의 준비 결과만 있다. 없으면 보통 판. */
+  rowHidden?: boolean
 }
 
 /** 번호로 다시 읽은 답. 그런 등록이 없으면 view 가 null. */

@@ -52,16 +52,29 @@ export function reprepareActivity(versionId: number, jobId: number): EngineJobIn
 // ---- 등록 결과 화면의 「다시 준비」: 일시 원인일 때만 ---------------------------------------------------
 // 같은 파일은 같은 결과라서 다시 눌러도 소용없는 실패가 대부분이다. 엔진이 다시 시도를 듣는 일시 원인은 셋뿐이다(prep/gates.py):
 // 실행기를 잃음(prep.agent_lost) · 작업 폴더를 못 만듦(빌드 관문의 workspace_failed) · 시험 컨테이너 시작 시간 초과(시험 관문의 start_timeout).
-// 앞의 하나는 코드만으로 알 수 있고, 뒤의 둘은 엔진이 까닭 낱말(error_detail)을 내보내야 가를 수 있다 — 지금 엔진은 code · message 만 준다.
-// 그래서 지금은 실행기를 잃음만 단추가 서고, 까닭 낱말이 오는 날 코드 수정 없이 나머지 둘도 선다. canReprepare(모델 상세 단추)는 바꾸지 않는다.
+// 앞의 하나는 코드만으로 알 수 있고, 뒤의 둘은 엔진의 까닭 낱말이 있어야 가를 수 있다.
+// 엔진이 잡 오류에 싣는 까닭(DB error_detail · 0343 에서 DE 8e9be4c 코드로 확인)은 꼴이 셋이다:
+//  · 맞대기 실패 {"reasons": [...]}(prep/failures.py error_of) · 묶음 받기 {"cause": "..."}(prep/handler.py)
+//  · 빌드 · 시험 실패 {"notices": [..., "build_reason:<낱말>"]} · "trial_reason:<낱말>"(prep/gates.py decide → failures.py)
+// 빌드 까닭은 잡의 gate_issues.build.reason 에도 같은 낱말로 있다. 두 칸 모두 지금 엔진 GET(/prep-jobs · /model-versions)에는 실리지 않는다 —
+// 응답은 code · message 뿐이다. 실리는 날 코드 수정 없이 아래가 읽는다. canReprepare(모델 상세 단추)는 바꾸지 않는다.
 const TRANSIENT_REASONS = new Set(["workspace_failed", "start_timeout"])
+const REASON_PREFIXES = ["build_reason:", "trial_reason:"]
 
-/** 엔진이 잡 오류에 실어 보내는 까닭 낱말(없으면 빈 목록). 칸 이름은 엔진 DB 의 error_detail 과 같다고 보고 reasons · reason · cause 를 모두 읽는다. */
+const str = (v: unknown): v is string => typeof v === "string" && v !== ""
+
+/** 엔진이 잡 오류에 실어 보내는 까닭 낱말(없으면 빈 목록). reasons · reason · cause, notices 안의 build_reason: · trial_reason: 낱말(앞말 뗌), build.reason(gate_issues 꼴)을 읽는다. */
 export function detailWords(detail: unknown): string[] {
   if (typeof detail !== "object" || detail === null) return []
-  const d = detail as { reasons?: unknown; reason?: unknown; cause?: unknown }
-  const words: unknown[] = [...(Array.isArray(d.reasons) ? d.reasons : []), d.reason, d.cause]
-  return words.filter((w): w is string => typeof w === "string" && w !== "")
+  const d = detail as { reasons?: unknown; reason?: unknown; cause?: unknown; notices?: unknown; build?: unknown }
+  const fromNotices = (Array.isArray(d.notices) ? d.notices : []).flatMap((n) => {
+    if (!str(n)) return []
+    const prefix = REASON_PREFIXES.find((p) => n.startsWith(p))
+    return prefix && n.length > prefix.length ? [n.slice(prefix.length)] : []
+  })
+  const build = typeof d.build === "object" && d.build !== null ? (d.build as { reason?: unknown }).reason : undefined
+  const words: unknown[] = [...(Array.isArray(d.reasons) ? d.reasons : []), d.reason, d.cause, ...fromNotices, build]
+  return [...new Set(words.filter(str))]
 }
 
 /** 이 실패가 일시 원인인가: 실행기를 잃음이거나, 빌드 · 시험 실패에 일시 까닭 낱말이 실렸을 때. */

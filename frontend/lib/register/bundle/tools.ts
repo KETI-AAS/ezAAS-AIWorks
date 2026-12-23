@@ -49,6 +49,37 @@ export function extensionOf(name: string): string {
 
 export const toolOf = (fileName: string): Tool | null => TOOLS.find((t) => t.extension === extensionOf(fileName)) ?? null
 
+/** 도구 표(TOOLS)에 없지만 확장자만으로 프레임워크를 아는 것(엔진 prep/surface.py 도 확장자로 본다). */
+const OTHER_FRAMEWORK_LABELS: Readonly<Record<string, string>> = { ".pt": "PyTorch", ".pth": "PyTorch", ".onnx": "ONNX" }
+
+/** 파일 꼴(확장자)이 말하는 프레임워크 이름표. 모르면 null. 파일 하나 길과 묶음 안 model/ 파일이 같은 규칙을 쓴다. */
+export const frameworkLabelOf = (fileName: string): string | null => toolOf(fileName)?.label ?? OTHER_FRAMEWORK_LABELS[extensionOf(fileName)] ?? null
+
+/** 프레임워크 이름표(frameworkLabelOf 의 값)가 AI 엔진에 실행 환경이 없는 것이면 그 글, 아니면 null. 표식으로 알아본 묶음 안 파일도 같은 글을 쓴다. */
+export function noRuntimeOfLabel(label: string | null | undefined): string | null {
+  if (label === "ONNX") return ONNX_BLOCKED
+  if (label === "PyTorch") return PYTORCH_NO_RUNTIME
+  return null
+}
+
+/** PyTorch 저장본(torch.save)은 zip 이고 torch 가 첫 항목으로 「<뿌리>/data.pkl」 을 쓴다(0343 실제 가중치로 확인 · 엔진 prep/surface.py 도 둘째 조각을 본다).
+ * 파일 앞 바이트(지역 머리글 하나가 들 만큼)로 그 표식을 본다. 확장자를 바꾼 가중치(.bin 등)를 알아보는 데 쓴다. */
+export function isTorchArchiveHead(head: Uint8Array): boolean {
+  if (head.length < 30 || head[0] !== 0x50 || head[1] !== 0x4b || head[2] !== 0x03 || head[3] !== 0x04) return false
+  const nameLength = head[26] | (head[27] << 8)
+  if (nameLength === 0 || head.length < 30 + nameLength) return false
+  const parts = new TextDecoder().decode(head.subarray(30, 30 + nameLength)).split("/")
+  return parts.length === 2 && parts[1] === "data.pkl"
+}
+
+/** 확장자로 프레임워크는 아는데 AI 엔진에 실행 환경이 없어 추론 준비에서 멈출 꼴이면 그 글, 아니면 null. 파일 하나 길(막음)과 묶음 길(알림)이 같은 글을 쓴다. */
+export function noRuntimeReason(fileName: string): string | null {
+  const ext = extensionOf(fileName)
+  if (ext === ".onnx") return ONNX_BLOCKED
+  if (ext === ".pt" || ext === ".pth") return PYTORCH_NO_RUNTIME
+  return null
+}
+
 // AAS 도구 글(「CatBoost 1.2.5」 · 「scikit-learn (joblib)」)에서 이름 하나를 고른다 — 엔진 prep/match.py 의 낱말 맞대기를 따른다.
 const ALIASES: Record<string, string> = {
   sklearn: "sklearn", scikitlearn: "sklearn", xgboost: "xgboost", lightgbm: "lightgbm", lgbm: "lightgbm",
@@ -96,8 +127,8 @@ const SELF_NAMING = new Set([".cbm", ".ubj"])
 export function modelPlan(fileName: string, aasToolText: string, hasOwnCode: boolean): ModelPlan {
   const ext = extensionOf(fileName)
   if (ext === ".zip") return blocked(ZIP_IN_MODEL_FIELD)
-  if (ext === ".onnx") return blocked(ONNX_BLOCKED)
-  if (ext === ".pt" || ext === ".pth") return blocked(PYTORCH_NO_RUNTIME)
+  const noRuntime = noRuntimeReason(fileName)
+  if (noRuntime) return blocked(noRuntime)
   const tool = toolOf(fileName)
   const declared = aasFramework(aasToolText)
   if (tool && SELF_NAMING.has(ext)) {

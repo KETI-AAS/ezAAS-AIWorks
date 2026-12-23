@@ -113,3 +113,25 @@ test("결과 주소(실제): 엔진 판정의 꼴이 이상하면 판정 없음�
   assert.deepEqual(blocked.readiness.missing, [{ what: "modality", fill: "screen" }])
   assert.deepEqual(resultView(blocked).missingItems, ["모달리티 (Modality) — 등록 화면에서 채워 주세요"])
 })
+
+test("결과 주소(실제): 등록 서버가 숨긴 대신된 판은 「누가 대신했나」 와 AI 엔진의 준비 결과로 다시 세우고, 이름 · 데이터셋은 지어내지 않는다", async () => {
+  const hiddenRow = { "/model-registrations/5": { status: 404, body: { error: { code: "registration.not_found", message: "x" } } } }
+  const failed = { ai_model_version_id: 5, prepare: { job_id: 22, status: "failed", error: { code: "prep.build_failed", message: "엔진 글" } }, readiness: null, review: null, serving: { state: "off", desired_state: "off", changed_at: null } }
+  const { r } = await realView(rowRoutes({ ...hiddenRow, "/catalog/models/5/superseded": { superseded_by: 9 }, "/model-versions/5": failed }))
+  const view = r.data.view
+  assert.equal(view.rowHidden, true)
+  assert.equal(view.supersededBy, 9)
+  assert.deepEqual(view.registered.prepare, { job_id: 22, status: "failed" })
+  assert.equal(view.modelName, "")
+  assert.match(view.note, /새 등록\(버전 9\)이 대신했어요/)
+  const rv = resultView(view)
+  assert.deepEqual(rv.facts, [{ label: "모델", value: "버전 5 · 이름 · 데이터셋은 등록 서버가 보여 주지 않아요" }], "모르는 모델 번호 · 데이터셋 줄을 만들지 않는다")
+  // 대신된 판이 아니면(…/superseded 404) 원래대로 「없어요」
+  const none = (await realView(rowRoutes(hiddenRow))).r
+  assert.equal(none.data.view, null)
+  assert.match(none.data.note, /이 번호의 등록은 없어요/)
+  // 대신된 판인데 엔진도 모르면 화면을 세우지 않고 까닭을 말한다
+  const gone = (await realView(rowRoutes({ ...hiddenRow, "/catalog/models/5/superseded": { superseded_by: 9 }, "/model-versions/5": { status: 404, body: { error: { code: "model_version.not_found", message: "x" } } } }))).r
+  assert.equal(gone.data.view, null)
+  assert.match(gone.data.note, /버전 9\)이 대신했어요.*준비 기록을 읽지 못했어요/)
+})

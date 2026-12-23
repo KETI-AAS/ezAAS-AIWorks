@@ -79,6 +79,13 @@ export function ResultPanel({ view, onReplace, onAgain, address, live, onFix, on
 
         {r.strip ? <PrepStrip strip={r.strip} queue={r.queue} running={r.phase === "running"} /> : null}
 
+        {r.outputCheck ? (
+          <p data-output-check className="rounded-lg bg-warning/15 px-3 py-2 text-[15px] leading-relaxed">
+            <span className="font-semibold">출력 확인 (Output check) 확인 필요 — </span>
+            {r.outputCheck}
+          </p>
+        ) : null}
+
         {r.failure ? <PrepFailureCard failure={r.failure} engineDetail={r.engineDetail} onFix={onFix} onPickOther={onAgain} onReprepare={onReprepare} reprepare={reprepare} /> : null}
 
         {r.conflicts.length > 0 ? <Conflicts rows={r.conflicts} /> : null}

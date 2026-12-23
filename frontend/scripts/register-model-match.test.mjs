@@ -220,3 +220,64 @@ test(".pt · .pth 막힘 글은 무엇이 문제인지 정확히 말한다(PyTor
   for (const name of ["w.pth", "w.pt"]) assert.deepEqual(modelPlan(name, "PyTorch", false), { kind: "blocked", reason: "이 파일은 PyTorch 모델이에요. 지금 AI 엔진에 PyTorch 실행 환경이 없어 서빙 시험을 할 수 없어요" })
   assert.equal(PYTORCH_NO_RUNTIME, modelPlan("w.pth", "", true).reason)
 })
+
+test("묶음(zip) 안 model/ 의 .pth · .onnx 도 파일 하나 길과 같은 규칙으로 알아보고, 실행 환경이 없는 꼴이면 같은 막힘 글을 보인다(받기는 그대로)", async () => {
+  const zip = async (entries) => (await R.reviewModelFile(new File([await (await load("lib/register/bundle/store-zip.ts")).storeZip(entries.map(([n, c]) => ({ name: n, data: new Blob([c]) })))], "pack.zip"), () => {}))
+  const torch = await zip([["entry.py", "x"], ["requirements.txt", "pkg-a==1"], ["model/w.pth", "m"], ["reference/input.json", JSON.stringify([{ pa: 1, pb: 2 }])]])
+  assert.equal(torch.facts.tool, "PyTorch")
+  assert.equal(torch.facts.modelFile, "model/w.pth")
+  assert.equal(torch.steps.find((s) => s.key === "list").state, "ok", "목록 읽기는 막지 않는다")
+  const build = (tool) => {
+    const facts = aasFacts({ tool, inputs: ["pa", "pb"] })
+    const modelInputs = modelInputsOf(torch.facts, torch.refInput)
+    return M.buildMatch({ fileName: "pack.zip", got: torch.facts, facts, chosenProblem: "", truth: truthOfFacts(facts, modelInputs, null), modelInputs, datasetColumns: null })
+  }
+  // AAS 가 다른 도구: 프레임워크 줄이 다름이고 까닭은 파일 하나 길과 같은 글
+  const other = build("scikit-learn 1.7")
+  assert.equal(rowOf(other, "프레임워크").result, "diff")
+  assert.equal(rowOf(other, "프레임워크").fileValue, "PyTorch (묶음 안 model/ 파일 꼴)")
+  assert.equal(rowOf(other, "프레임워크").why, PYTORCH_NO_RUNTIME)
+  assert.equal(rowOf(other, "프레임워크").why, modelPlan("w.pth", "scikit-learn", false).reason, "파일 하나 길과 같은 글")
+  assert.equal(other.verdict.state, "warn")
+  assert.ok(!other.verdict.note.includes("어긋난 것이 없어요"))
+  assert.equal(other.verdict.issues.filter((l) => l.includes(PYTORCH_NO_RUNTIME)).length, 1, "같은 글을 두 번 말하지 않는다")
+  // AAS 도 PyTorch(같음)이거나 비었어도 실행 환경이 없다는 글은 보인다 — 파일 하나 길은 AAS 와 상관없이 막는다
+  for (const tool of ["PyTorch 2.1", ""]) {
+    const t = build(tool)
+    assert.equal(t.verdict.state, "warn", tool)
+    assert.ok(t.extras.includes(PYTORCH_NO_RUNTIME), tool)
+  }
+  // 표 도구 묶음은 그대로
+  const cbm = await zip([["entry.py", "x"], ["model/m.cbm", "m"]])
+  assert.deepEqual([cbm.facts.tool, cbm.facts.modelFile], ["CatBoost", "model/m.cbm"])
+  const onnx = await zip([["entry.py", "x"], ["model/m.onnx", "m"]])
+  assert.equal(onnx.facts.tool, "ONNX")
+})
+
+test("묶음 안 model/ 파일 이름을 바꾼 PyTorch 저장본(.bin)도 앞 표식(<뿌리>/data.pkl 로 시작하는 zip)으로 알아보고 같은 막힘 글, 못 알아보면 「프레임워크는 맞대지 못했어요」", async () => {
+  const { storeZip } = await load("lib/register/bundle/store-zip.ts")
+  const { isTorchArchiveHead } = await load("lib/register/bundle/tools.ts")
+  const blob = async (entries) => new Blob([await storeZip(entries.map(([n, c]) => ({ name: n, data: new Blob([c]) })))])
+  // torch.save 는 data.pkl 을 첫 항목으로 쓴다(실제 저장본으로 확인). storeZip 은 이름 차례로 쓰므로 data.pkl 이 앞에 오는 이름만 둔다.
+  const torchFile = await blob([["w/data.pkl", "p"], ["w/data/0", "x"], ["w/version", "3"]])
+  assert.equal(isTorchArchiveHead(new Uint8Array(await torchFile.slice(0, 512).arrayBuffer())), true)
+  assert.equal(isTorchArchiveHead(new Uint8Array(await (await blob([["data.pkl", "p"]])).slice(0, 512).arrayBuffer())), false, "뿌리 폴더 없는 zip 은 아니다")
+  assert.equal(isTorchArchiveHead(new TextEncoder().encode("plain text that is long enough to pass the length check")), false)
+  const review = async (inner) => R.reviewModelFile(new File([await blob([["entry.py", "x"], ["model/w.bin", inner], ["reference/input.json", JSON.stringify([{ pa: 1, pb: 2 }])]])], "pack.zip"), () => {})
+  const renamed = await review(torchFile)
+  assert.deepEqual([renamed.facts.tool, renamed.facts.modelFile, renamed.facts.byMarker], ["PyTorch", "model/w.bin", true])
+  const build = (rv) => {
+    const facts = aasFacts({ tool: "scikit-learn 1.7", inputs: ["pa", "pb"] })
+    const modelInputs = modelInputsOf(rv.facts, rv.refInput)
+    return M.buildMatch({ fileName: "pack.zip", got: rv.facts, facts, chosenProblem: "", truth: truthOfFacts(facts, modelInputs, null), modelInputs, datasetColumns: null })
+  }
+  const t = build(renamed)
+  assert.equal(rowOf(t, "프레임워크").fileValue, "PyTorch (묶음 안 model/ 파일 앞 표식)")
+  assert.equal(rowOf(t, "프레임워크").why, PYTORCH_NO_RUNTIME)
+  assert.equal(t.verdict.state, "warn")
+  // 표식도 없는 모르는 파일: 입력은 맞댔어도 프레임워크를 맞대지 못했다고 말한다
+  const unknown = build(await review(new Blob(["not a model"])))
+  assert.equal(rowOf(unknown, "프레임워크").result, "unable")
+  assert.equal(unknown.verdict.state, "ok")
+  assert.match(unknown.verdict.note, /어긋난 것이 없어요 — 프레임워크는 맞대지 못했어요$/)
+})
