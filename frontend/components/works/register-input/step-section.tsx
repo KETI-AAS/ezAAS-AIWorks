@@ -18,6 +18,8 @@ type Props = {
   guide?: readonly GuideLine[]
   /** 이 단계 칸에 오류가 있으면 그 까닭 — 완료 대신 「문제 있음」, 「다음」 은 막힌다 */
   problem?: string | null
+  /** 막지는 않지만 놓치면 안 될 것(예: 파이썬이 아닌 AAS — 등록은 되고 추론만 안 된다). 「확인할 것」 표와 접힌 줄에 보이고 「다음」 은 막지 않는다 */
+  warning?: string | null
   onOpen: () => void
   /** 없으면(맨 끝 단계) 「다음」 단추를 두지 않는다 — 그 단계는 자기 끝 단추가 있다 */
   onNext?: () => void
@@ -30,12 +32,13 @@ export const stepDomId = (scope: number, key: SectionKey) => `register-${scope}-
  * 세로 단계 하나. 닫혀도 안의 칸은 지우지 않고 숨기기만 한다(입력한 값 · 읽은 결과가 남는다).
  * `section` 이 아니라 `div` 인 것은 맨 끝 공개 범위 칸이 마지막 section 뒤에 오는 기존 짜임을 지키려는 것이다.
  */
-export function StepSection({ scope, sectionKey, index, title, done, open, summary, guide, problem, onOpen, onNext, children }: Props) {
+export function StepSection({ scope, sectionKey, index, title, done, open, summary, guide, problem, warning, onOpen, onNext, children }: Props) {
+  const caution = !problem && warning ? warning : null
   const domId = stepDomId(scope, sectionKey)
   const titleId = `${domId}-title`
   const bodyId = `${domId}-body`
   return (
-    <div id={domId} role="group" aria-labelledby={titleId} data-step-section={sectionKey} data-step-open={open} data-step-done={done} data-step-problem={problem ? "true" : undefined} className={cn("scroll-mt-24 flex flex-col overflow-hidden rounded-2xl bg-card ring-1", problem ? "ring-destructive/70" : open ? "ring-primary/60" : "ring-border")}>
+    <div id={domId} role="group" aria-labelledby={titleId} data-step-section={sectionKey} data-step-open={open} data-step-done={done} data-step-problem={problem ? "true" : undefined} data-step-warning={caution ? "true" : undefined} className={cn("scroll-mt-24 flex flex-col overflow-hidden rounded-2xl bg-card ring-1", problem ? "ring-destructive/70" : caution ? "ring-warning/70" : open ? "ring-primary/60" : "ring-border")}>
       <div className="flex flex-wrap items-center gap-3 px-5 py-4 md:px-7">
         <span aria-hidden className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold", problem ? "bg-destructive text-destructive-foreground" : done ? "bg-success text-success-foreground" : "bg-primary text-primary-foreground")}>
           {problem ? "!" : done ? <Check className="size-4" /> : index + 1}
@@ -45,11 +48,16 @@ export function StepSection({ scope, sectionKey, index, title, done, open, summa
             {title}
           </h3>
           {open ? null : (
-            <p data-step-summary className={cn("truncate text-sm", problem ? "font-medium text-destructive" : "text-muted-foreground")}>
-              {problem ?? summary}
+            <p data-step-summary className={cn("truncate text-sm", problem ? "font-medium text-destructive" : caution ? "font-medium text-foreground" : "text-muted-foreground")}>
+              {problem ?? caution ?? summary}
             </p>
           )}
         </div>
+        {caution ? (
+          <span data-step-caution className="inline-flex shrink-0 items-center gap-1 rounded-full border border-warning/60 bg-warning/10 px-2.5 py-1 text-[13px] font-semibold text-foreground">
+            <AlertTriangle aria-hidden className="size-3.5" /> 확인할 것
+          </span>
+        ) : null}
         {problem ? (
           <span data-step-badge className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-[13px] font-semibold text-destructive">✕ 문제 있음</span>
         ) : done ? (

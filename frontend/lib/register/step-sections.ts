@@ -8,6 +8,8 @@ import { inferenceCardOf, inferenceValues } from "@/lib/register/inference-card"
 import type { AasFacts, Draft, DraftCheck, MissingKey } from "@/lib/register/draft"
 import type { Status, StatusItem } from "@/lib/register/status-items"
 import type { InputTruth } from "@/lib/register/input-truth"
+import type { AasLanguage } from "@/lib/register/aas-values"
+import { languageIssue } from "@/lib/register/language-gate"
 
 export type SectionKey = "model" | "inference" | "info" | "dataset" | "visibility"
 
@@ -145,11 +147,21 @@ export function remainingRows(status: Status): RemainingRow[] {
     .sort((a, b) => order.get(a.section)! - order.get(b.section)!)
 }
 
-/** 필수는 아니지만 알려 줄 어긋남을 「남은 입력 항목」 에 한 줄씩 얹는다: AAS 의 출력이 입력에 섞인 것(학습 데이터 생성이 실패한다)만. 필수 완료 수 · 「다음」 판정에는 들어가지 않는다. */
-export function warningRows(truth: InputTruth | null): RemainingRow[] {
+/** 프로그래밍 언어 줄의 이름(오른쪽 「확인할 것」). */
+export const LANGUAGE_WARNING_LABEL = "추론 안 됨 · 파이썬 아님"
+
+/**
+ * 필수는 아니지만 알려 줄 어긋남을 「남은 입력 항목」 에 한 줄씩 얹는다. 필수 완료 수 · 「다음」 판정에는 들어가지 않는다.
+ *  · AAS 프로그래밍 언어가 파이썬이 아님(0343 — 등록은 되지만 추론은 안 된다. 「등록은 받고 서빙만 막기」 라 막지 않는다)
+ *  · AAS 의 출력이 입력에 섞인 것(학습 데이터 생성이 실패한다)
+ */
+export function warningRows(truth: InputTruth | null, language?: AasLanguage | null): RemainingRow[] {
+  const out: RemainingRow[] = []
+  const lang = languageIssue(language)
+  if (lang) out.push({ id: "model:language", section: "model", label: LANGUAGE_WARNING_LABEL, help: "", message: lang, jump: ["model.file"] })
   const issue = truth?.issues.find((i) => i.kind === "target-in-inputs")
-  if (!issue) return []
-  return [{ id: "inference:target-in-inputs", section: "inference", label: "출력이 입력에 섞임", help: "", message: issue.text, jump: ["model.inference"] }]
+  if (issue) out.push({ id: "inference:target-in-inputs", section: "inference", label: "출력이 입력에 섞임", help: "", message: issue.text, jump: ["model.inference"] })
+  return out
 }
 
 /** 줄이 속한 단계의 이름(번호 붙은 짧은 말). */
