@@ -155,9 +155,10 @@ export const LANGUAGE_WARNING_LABEL = "추론 안 됨 · 파이썬 아님"
  *  · AAS 프로그래밍 언어가 파이썬이 아님(0343 — 등록은 되지만 추론은 안 된다. 「등록은 받고 서빙만 막기」 라 막지 않는다)
  *  · AAS 의 출력이 입력에 섞인 것(학습 데이터 생성이 실패한다)
  */
-export function warningRows(truth: InputTruth | null, language?: AasLanguage | null): RemainingRow[] {
+export function warningRows(truth: InputTruth | null, language?: AasLanguage | null, modelFileName?: string | null): RemainingRow[] {
   const out: RemainingRow[] = []
-  const lang = languageIssue(language)
+  // ONNX 파일을 골랐으면 언어와 상관없이 돌린다 — 「추론 안 됨」 줄을 얹지 않는다
+  const lang = languageIssue(language, modelFileName)
   if (lang) out.push({ id: "model:language", section: "model", label: LANGUAGE_WARNING_LABEL, help: "", message: lang, jump: ["model.file"] })
   const issue = truth?.issues.find((i) => i.kind === "target-in-inputs")
   if (issue) out.push({ id: "inference:target-in-inputs", section: "inference", label: "출력이 입력에 섞임", help: "", message: issue.text, jump: ["model.inference"] })

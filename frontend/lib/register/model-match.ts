@@ -5,14 +5,20 @@
 //  · 문제 유형 · 클래스 수 · 입력 개수 · 입력 이름 · 순서는 안을 읽을 수 있는 파일(LightGBM · XGBoost)과 묶음 안 reference/input 머리글에서만 읽는다.
 //  · AAS 문제 유형이 비어 파일 값으로 채워 넣은 것은 「같음」 으로 세지 않는다. AAS 에는 분류 값이 적히지 않으므로 클래스 수는 맞댈 수 없다.
 //  · 프로그래밍 언어(0343 12-23)는 파일이 아니라 AAS 글과 AI 엔진이 돌리는 언어(파이썬)를 맞댄다 — 「파일과 맞댄 항목 수」 에는 세지 않고, 다름이면 확인할 것에만 든다.
+//    ONNX 파일이면 언어와 상관없이 돌리므로 「통과」 다.
+//  · ONNX(.onnx · 0343)는 안을 읽는다(onnx-read): 프레임워크는 내보낸 도구(producer)와 AAS 를, 입력 개수는 [N, k] 의 k 또는 입력 수를,
+//    출력은 개수를 맞댄다. ONNX 의 입력 · 출력 이름(features · predictions 따위)은 내보낸 도구가 붙인 것이라 AAS 이름과 다른 것이 보통이다 —
+//    이름은 입력이 여럿([N, 1] 마다 이름)일 때만 맞댄다.
 import { extensionOf, frameworkLabelOf, modelPlan, noRuntimeOfLabel, aasFramework } from "@/lib/register/bundle/tools"
 import { problemWord } from "@/lib/register/code-words"
-import { languageIssue, languageUnknownWhy, LANGUAGE_ITEM, SERVICE_LANGUAGE } from "@/lib/register/language-gate"
+import { languageIssue, languageOnnxNote, languageUnknownWhy, LANGUAGE_ITEM, SERVICE_LANGUAGE } from "@/lib/register/language-gate"
+import { onnxInputs, shapeText, usedOutput, type OnnxFacts } from "@/lib/register/onnx-read"
 import type { AasFacts } from "@/lib/register/draft"
 import type { InputTruth, ModelInputs } from "@/lib/register/input-truth"
 import type { ModelFacts, Problem } from "@/lib/register/model-read"
 
-export type MatchResult = "same" | "diff" | "unable"
+/** pass: 맞댄 것은 아니지만 AI 엔진이 막지 않는다(파이썬이 아닌 AAS 에 ONNX 파일) */
+export type MatchResult = "same" | "diff" | "unable" | "pass"
 
 export type MatchRow = {
   item: string
@@ -74,6 +80,7 @@ function frameworkRow(a: MatchArgs): MatchRow {
   const { fileName, got, facts } = a
   const ext = extensionOf(fileName)
   const raw = facts.tool.trim()
+  if (got.kind === "onnx") return onnxFrameworkRow(got, raw)
   const content = got.kind === "lightgbm" || got.kind === "xgboost"
   const shape = !content
   let label: string | null = null
@@ -95,11 +102,32 @@ function frameworkRow(a: MatchArgs): MatchRow {
   return row("프레임워크", fileValue, aasValue, "diff", why ?? `AAS 는 ${aasValue}, 파일은 ${label} 로 보여요 — 확인해 주세요`, shape)
 }
 
-/** AAS 프로그래밍 언어 ↔ AI 엔진이 돌리는 언어(파이썬). 엔진 not_python 관문과 같은 규칙(aas-values languageKindOf). */
-export function languageRow(language: AasFacts["language"]): MatchRow {
+/** ONNX 를 내보낸 도구 이름(producer_name) 가운데 AAS 프레임워크 낱말과 이름이 다른 것. 나머지는 aasFramework 로 읽는다(CatBoost · pytorch 따위). */
+const ONNX_PRODUCERS: Readonly<Record<string, string>> = { skl2onnx: "sklearn", tf2onnx: "tensorflow", keras2onnx: "keras" }
+const producerFramework = (producer: string) => ONNX_PRODUCERS[producer.trim().toLowerCase()] ?? aasFramework(producer)
+
+/** ONNX: 내보낸 도구(producer)와 AAS 프레임워크를 맞댄다. AI 엔진은 어느 쪽이든 ONNX 런타임으로 띄운다(엔진 NOTICE_ONNX). */
+function onnxFrameworkRow(got: OnnxFacts, raw: string): MatchRow {
+  const producer = [got.producer.trim(), got.producerVersion.trim()].filter(Boolean).join(" ")
+  const fileValue = `ONNX (${producer ? `${producer} 에서 내보냄 · ` : ""}파일 안을 읽음)`
+  const runs = "AI 엔진은 ONNX 런타임으로 띄워요"
+  if (!raw) return row("프레임워크", fileValue, NO_AAS, "unable", `AAS 에 프레임워크가 적혀 있지 않아요 — ${runs}`)
+  const declared = aasFramework(raw)
+  if (declared === "onnx") return row("프레임워크", fileValue, raw, "same", null)
+  if (!declared) return row("프레임워크", fileValue, raw, "unable", `AAS 프레임워크 칸에서 어느 도구인지 하나로 읽을 수 없어요 — ${runs}`)
+  const from = got.producer.trim() ? producerFramework(got.producer) : null
+  if (from === declared) return row("프레임워크", fileValue, raw, "same", `AAS 의 ${raw} 로 만든 모델을 ONNX 로 내보낸 파일이에요 — ${runs}`)
+  if (from) return row("프레임워크", fileValue, raw, "diff", `AAS 는 ${raw} 인데 이 ONNX 파일은 ${got.producer.trim()} 에서 내보낸 것으로 적혀 있어요 — 같은 모델이 맞는지 확인해 주세요. ${runs}`)
+  return row("프레임워크", fileValue, raw, "unable", `ONNX 파일에 내보낸 도구(Producer)가 ${got.producer.trim() ? `「${got.producer.trim()}」 로만` : "적혀 있지 않아"} AAS 프레임워크와 맞댈 수 없어요 — ${runs}`)
+}
+
+/** AAS 프로그래밍 언어 ↔ AI 엔진이 돌리는 언어(파이썬). 엔진 not_python 관문과 같은 규칙(aas-values languageKindOf). ONNX 파일이면 언어와 상관없이 통과다. */
+export function languageRow(language: AasFacts["language"], fileName?: string | null): MatchRow {
   const aasValue = language.raw ?? NO_AAS
   const at = (result: MatchResult, why: string | null): MatchRow => ({ ...row(LANGUAGE_ITEM, SERVICE_LANGUAGE, aasValue, result, why), aasOnly: true })
   if (language.kind === "python") return at("same", null)
+  const onnx = languageOnnxNote(language, fileName)
+  if (onnx) return { ...row(LANGUAGE_ITEM, "ONNX 파일: 언어와 상관없이 돌려요", aasValue, "pass", onnx), aasOnly: true }
   if (language.kind === "unknown") return at("unable", languageUnknownWhy(language))
   return at("diff", languageIssue(language))
 }
@@ -110,7 +138,8 @@ function problemRow(a: MatchArgs, tabular: Extract<ModelFacts, { kind: "lightgbm
   const file = tabular?.problem ?? null
   if (a.got.kind === "unreadable") return null
   if (!file) {
-    return row("문제 유형", UNREAD, aas ? problemWord(aas) : NO_AAS, "unable", tabular ? "파일의 학습 목적(objective)을 해석하지 못했어요" : "이 파일은 안을 읽지 못해 문제 유형을 알 수 없어요")
+    const why = tabular ? "파일의 학습 목적(objective)을 해석하지 못했어요" : a.got.kind === "onnx" ? "ONNX 파일은 문제 유형(분류 · 회귀)을 적지 않아 맞댈 수 없어요" : "이 파일은 안을 읽지 못해 문제 유형을 알 수 없어요"
+    return row("문제 유형", UNREAD, aas ? problemWord(aas) : NO_AAS, "unable", why)
   }
   const fileValue = problemWord(file)
   const diff = problemDiff(file, aas, chosen)
@@ -132,21 +161,39 @@ function inputRows(a: MatchArgs, tabular: Extract<ModelFacts, { kind: "lightgbm"
   const { truth, modelInputs } = a
   const aasCount = truth.basis === "aas" ? truth.items.length : null
   const noAas = "AAS 에 입력 정의가 없어 맞댈 수 없어요"
-  const fileCount = modelInputs?.names.length ?? tabular?.featureCount ?? null
-  const countFrom = modelInputs ? `${modelInputs.names.length}개 (${modelInputs.source})` : fileCount !== null ? `${fileCount}개` : UNREAD
+  const onnx = a.got.kind === "onnx" ? onnxInputs(a.got) : null
+  const stacked = onnx?.kind === "stacked" ? onnx : null
+  const fileCount = modelInputs?.names.length ?? tabular?.featureCount ?? stacked?.count ?? null
+  const countFrom = modelInputs
+    ? `${modelInputs.names.length}개 (${modelInputs.source})`
+    : stacked && a.got.kind === "onnx" && fileCount !== null
+      ? `${fileCount}개 (입력 ${stacked.name} ${shapeText(a.got.inputs[0].shape)})`
+      : fileCount !== null
+        ? `${fileCount}개`
+        : UNREAD
   const rows: MatchRow[] = []
 
   // 입력 개수 — 이름 없는 모델(Column_N · 0,1,2…)도 개수는 있다.
   if (aasCount === null) rows.push(row("입력 개수", countFrom, NO_AAS, "unable", noAas))
-  else if (fileCount === null) rows.push(row("입력 개수", UNREAD, `${aasCount}개`, "unable", "이 파일은 입력이 몇 개인지 알려 주지 않아요(안을 읽지 못해요)"))
+  else if (fileCount === null) rows.push(row("입력 개수", UNREAD, `${aasCount}개`, "unable", onnx ? "ONNX 입력의 칸 수가 이름(dim_param)이거나 적혀 있지 않아요" : "이 파일은 입력이 몇 개인지 알려 주지 않아요(안을 읽지 못해요)"))
   else if (fileCount === aasCount) rows.push(row("입력 개수", countFrom, `${aasCount}개`, "same", null))
   else rows.push(row("입력 개수", countFrom, `${aasCount}개`, "diff", `AAS 입력은 ${aasCount}개인데 파일은 ${fileCount}개로 읽혀요 — 확인해 주세요`))
 
   // 입력 이름 · 순서
   if (!modelInputs) {
-    const why = tabular ? "이름이 없는 모델이에요(Column_N · 0, 1, 2…) — 이름은 맞댈 수 없어요" : "이 파일은 입력 이름을 알려 주지 않아요(안을 읽지 못해요)"
+    const why = tabular
+      ? "이름이 없는 모델이에요(Column_N · 0, 1, 2…) — 이름은 맞댈 수 없어요"
+      : stacked
+        ? "ONNX 입력이 2차원 텐서 하나([N, k])라 칸 이름이 파일에 없어요 — 이름은 맞댈 수 없어요"
+        : "이 파일은 입력 이름을 알려 주지 않아요(안을 읽지 못해요)"
+    // ONNX [N, k] 는 칸을 자리로 받는다 — 실행 코드가 어떤 순서로 넣는지 말한다(bundle/materials orderedColumns)
+    const orderWhy = stacked
+      ? a.facts.inputs.ordered
+        ? "파일에 칸 이름이 없어 맞댈 수 없어요 — 실행 코드는 AAS 입력 순서(Dimension 번호)대로 칸을 넣어요"
+        : "파일에 칸 이름이 없어 맞댈 수 없어요 — AAS 입력에 번호가 없어 데이터셋 열 순서대로 넣어요. 학습 때 순서와 같은지 확인해 주세요"
+      : why
     rows.push(row("입력 이름", UNREAD, aasCount === null ? NO_AAS : nameList(truth.items.map((i) => i.name)), "unable", aasCount === null ? noAas : why))
-    rows.push(row("입력 순서", UNREAD, aasCount === null ? NO_AAS : "—", "unable", aasCount === null ? noAas : why))
+    rows.push(row("입력 순서", UNREAD, aasCount === null ? NO_AAS : "—", "unable", aasCount === null ? noAas : orderWhy))
     return rows
   }
   const names = modelInputs.names
@@ -171,17 +218,33 @@ function inputRows(a: MatchArgs, tabular: Extract<ModelFacts, { kind: "lightgbm"
   return rows
 }
 
+/** ONNX 출력: 실행 코드는 tensor 인 첫 출력 하나를 AAS 출력(맞히는 값) 이름으로 낸다. 이름은 달라도 되고 개수를 맞댄다. */
+function onnxOutputRow(a: MatchArgs, got: OnnxFacts): MatchRow {
+  const used = usedOutput(got)
+  const names = a.facts.prefill.outputNames.value.length ? a.facts.prefill.outputNames.value : a.facts.prefill.outputTarget.value ? [a.facts.prefill.outputTarget.value] : []
+  const fileValue = used ? `${got.outputs.length}개 — 첫 출력 ${used.name} (${used.elem ?? "원소 꼴 모름"} ${shapeText(used.shape)}) 을 씀` : `${got.outputs.length}개 — tensor 출력이 없음`
+  const aasValue = names.length ? `${names.length}개 (${nameList(names)})` : NO_AAS
+  if (!used) return row("출력", fileValue, aasValue, "diff", "ONNX 출력에 tensor 가 없어 실행 코드가 답을 낼 수 없어요")
+  if (!names.length) return row("출력", fileValue, NO_AAS, "unable", "AAS 에 출력 정의가 없어 맞댈 수 없어요")
+  if (names.length > 1) return row("출력", fileValue, aasValue, "diff", `AAS 출력은 ${names.length}개인데 실행 코드는 첫 출력 하나만 내요 — 확인해 주세요`)
+  return row("출력", fileValue, aasValue, "same", `실행 코드가 첫 출력 값을 AAS 출력 이름(${names[0]})으로 내요 — 파일 안의 출력 이름은 달라도 돼요`)
+}
+
 export function buildMatch(a: MatchArgs): MatchTable {
   const tabular = a.got.kind === "lightgbm" || a.got.kind === "xgboost" ? a.got : null
   // 엔진이 맨 먼저 보는 관문이라 맨 위에 둔다.
-  const rows: MatchRow[] = [...(a.facts.language ? [languageRow(a.facts.language)] : []), frameworkRow(a)]
+  const rows: MatchRow[] = [...(a.facts.language ? [languageRow(a.facts.language, a.fileName)] : []), frameworkRow(a)]
   const problem = problemRow(a, tabular)
   if (problem) rows.push(problem)
   const classes = classRow(tabular)
   if (classes) rows.push(classes)
   if (a.got.kind !== "unreadable") rows.push(...inputRows(a, tabular))
+  if (a.got.kind === "onnx") rows.push(onnxOutputRow(a, a.got))
 
   const extras: string[] = []
+  // ONNX 입력이 숫자 표가 아니면(이미지 · 글 · 3차원 이상) 실행 코드가 넣을 수 없다
+  const onnx = a.got.kind === "onnx" ? onnxInputs(a.got) : null
+  if (onnx?.kind === "other") extras.push(`ONNX 입력: ${onnx.why}`)
   // 이름이 없는 모델의 입력 개수와 데이터셋 열 수(AAS 가 아니라 데이터셋과의 맞대기)
   if (tabular && !modelHasNames(a) && tabular.featureCount !== null && a.datasetColumns && tabular.featureCount !== a.datasetColumns.length) {
     extras.push(`모델 파일의 입력 칸은 ${tabular.featureCount}개, 데이터셋 파일의 열은 ${a.datasetColumns.length}개예요 — 확인해 주세요`)

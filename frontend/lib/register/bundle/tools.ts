@@ -1,11 +1,12 @@
 // 모델 파일 → 어떤 길로 묶음을 만드나(카드 0226). 이 갈래와 도구 표 · 한계 글은 이 파일 한 곳이다. React 없음.
-//  · generated: 아는 도구 넷의 표 모델 — 실행 코드는 우리가 넣는다.
+//  · generated: 아는 도구 넷의 표 모델과 ONNX 로 내보낸 표 모델 — 실행 코드는 우리가 넣는다.
 //  · own-code: 사람이 준 entry.py(와 requirements.txt)를 넣는다. AI 엔진에 실행 환경이 있는 도구일 때만.
-//  · blocked: 등록해도 추론 준비에서 멈출 것을 고른 순간 막는다(엔진 prep/trial_gate.py 는 도구 이름으로 기준 이미지를 고르고, 그 이미지는 넷뿐이다).
+//  · blocked: 등록해도 추론 준비에서 멈출 것을 고른 순간 막는다(엔진 prep/trial_gate.py 는 도구 이름으로 기준 이미지를 고른다 — 표 도구 넷과 onnxruntime).
 import { frameworkWord } from "@/lib/register/code-words"
 
-/** 실행 코드 본(assets/bundle/entry.py)이 아는 알고리즘 이름. scikit-learn 은 학습 묶음의 이름(random_forest)을 그대로 쓴다 — joblib 로 여는 갈래다. */
-export type Algorithm = "catboost" | "xgboost" | "lightgbm" | "random_forest"
+/** 실행 코드 본(assets/bundle/entry.py)이 아는 알고리즘 이름. scikit-learn 은 학습 묶음의 이름(random_forest)을 그대로 쓴다 — joblib 로 여는 갈래다.
+ * onnx 는 ONNX 로 내보낸 모델을 onnxruntime 으로 여는 갈래다(0343 12-23 사람 「1번으로 가자」 — 파이썬이 아닌 모델은 ONNX 로 서빙한다). */
+export type Algorithm = "catboost" | "xgboost" | "lightgbm" | "random_forest" | "onnx"
 
 export type Tool = { algorithm: Algorithm; label: string; framework: string; extension: string }
 
@@ -19,18 +20,17 @@ export const TOOLS: readonly Tool[] = [
   tool(".joblib", "random_forest", "scikit-learn", "sklearn"),
   tool(".pkl", "random_forest", "scikit-learn", "sklearn"),
   tool(".pickle", "random_forest", "scikit-learn", "sklearn"),
+  tool(".onnx", "onnx", "ONNX", "onnx"),
 ]
 
 /** 고르기 창에서는 보이되 확장자만으로 실행 코드를 만들 수 없는 것(자주 올리는 것). */
-const OTHER_EXTENSIONS = [".bin", ".dat", ".onnx", ".pt", ".pth", ".safetensors", ".h5", ".keras", ".zip"]
+const OTHER_EXTENSIONS = [".bin", ".dat", ".pt", ".pth", ".safetensors", ".h5", ".keras", ".zip"]
 
 export const MODEL_ACCEPT = [...TOOLS.map((t) => t.extension), ...OTHER_EXTENSIONS].join(",")
 
 export const NO_RUNTIME = "이 프레임워크는 AI 엔진에 실행 환경이 없어 등록해도 추론 준비에서 멈춥니다"
 /** .pt · .pth 는 엔진이 확장자로 PyTorch 로 본다. 기준 실행 환경이 없어 서빙 시험을 할 수 없다. */
 export const PYTORCH_NO_RUNTIME = "이 파일은 PyTorch 모델이에요. 지금 AI 엔진에 PyTorch 실행 환경이 없어 서빙 시험을 할 수 없어요"
-// 0343 12-23: ONNX 는 파이썬이 아닌 모델을 서빙하는 길로 정했다(사람 「1번으로 가자」). AI 엔진 쪽 준비(onnx 실행 환경 · 언어 관문)가 끝나기 전까지는 막는다.
-export const ONNX_BLOCKED = "ONNX 모델은 파이썬이 아닌 모델을 서빙하는 길로 준비 중이에요. AI 엔진 준비가 끝나기 전이라 아직 받지 않아요"
 export const toolUnknown = (ext: string) =>
   `파일 꼴(${ext})만으로는 프레임워크를 알 수 없습니다 — AAS 의 프레임워크 칸이 비어 있어 등록해도 추론 준비에서 멈춥니다`
 export const ZIP_IN_MODEL_FIELD = "zip 묶음은 「이전」 으로 돌아가 「묶음(zip)이 있음」 을 골라 올려 주세요"
@@ -38,11 +38,11 @@ export const ZIP_IN_MODEL_FIELD = "zip 묶음은 「이전」 으로 돌아가 �
 /** 2 단계 모델 물음에 늘 보이는 한계 글(무엇이 되고 안 되나). */
 export const TOOL_LIMITS: readonly string[] = [
   "CatBoost · XGBoost · LightGBM · scikit-learn 표 모델(숫자 칸)은 모델 파일만 올리면 됩니다(기준 입력은 데이터셋 파일에서 채우고 기준 답은 선택)",
+  "ONNX 로 내보낸 표 모델(.onnx · 숫자 칸)도 모델 파일만 올리면 됩니다 — 어느 언어 · 도구로 만들었든 ONNX 런타임으로 돌립니다",
   "표 프레임워크 넷인데 전처리나 파일 꼴이 다르면 실행 코드(entry.py)를 함께 올려 주세요",
   "그 밖의 프레임워크는 AI 엔진에 실행 환경이 없어 아직 안 됩니다",
-  "AI 엔진은 파이썬으로 만든 모델만 돌립니다 — AAS 프로그래밍 언어가 파이썬이 아니면 등록은 되지만 추론은 안 됩니다",
-  "파이썬이 아닌 모델은 ONNX 로 내보내 올리는 길을 준비 중입니다(AI 엔진 준비가 끝나면 열립니다)",
-  "이미지 · 소리 모델은 아직 안 됩니다",
+  "AI 엔진은 파이썬으로 만든 모델만 돌립니다 — AAS 프로그래밍 언어가 파이썬이 아니면 ONNX 로 내보내 올려야 추론됩니다(그대로 올리면 등록은 되지만 추론은 안 됩니다)",
+  "이미지 · 소리 모델은 아직 안 됩니다(ONNX 도 숫자 표 입력만 됩니다)",
 ]
 
 export function extensionOf(name: string): string {
@@ -53,14 +53,13 @@ export function extensionOf(name: string): string {
 export const toolOf = (fileName: string): Tool | null => TOOLS.find((t) => t.extension === extensionOf(fileName)) ?? null
 
 /** 도구 표(TOOLS)에 없지만 확장자만으로 프레임워크를 아는 것(엔진 prep/surface.py 도 확장자로 본다). */
-const OTHER_FRAMEWORK_LABELS: Readonly<Record<string, string>> = { ".pt": "PyTorch", ".pth": "PyTorch", ".onnx": "ONNX" }
+const OTHER_FRAMEWORK_LABELS: Readonly<Record<string, string>> = { ".pt": "PyTorch", ".pth": "PyTorch" }
 
 /** 파일 꼴(확장자)이 말하는 프레임워크 이름표. 모르면 null. 파일 하나 길과 묶음 안 model/ 파일이 같은 규칙을 쓴다. */
 export const frameworkLabelOf = (fileName: string): string | null => toolOf(fileName)?.label ?? OTHER_FRAMEWORK_LABELS[extensionOf(fileName)] ?? null
 
 /** 프레임워크 이름표(frameworkLabelOf 의 값)가 AI 엔진에 실행 환경이 없는 것이면 그 글, 아니면 null. 표식으로 알아본 묶음 안 파일도 같은 글을 쓴다. */
 export function noRuntimeOfLabel(label: string | null | undefined): string | null {
-  if (label === "ONNX") return ONNX_BLOCKED
   if (label === "PyTorch") return PYTORCH_NO_RUNTIME
   return null
 }
@@ -78,7 +77,6 @@ export function isTorchArchiveHead(head: Uint8Array): boolean {
 /** 확장자로 프레임워크는 아는데 AI 엔진에 실행 환경이 없어 추론 준비에서 멈출 꼴이면 그 글, 아니면 null. 파일 하나 길(막음)과 묶음 길(알림)이 같은 글을 쓴다. */
 export function noRuntimeReason(fileName: string): string | null {
   const ext = extensionOf(fileName)
-  if (ext === ".onnx") return ONNX_BLOCKED
   if (ext === ".pt" || ext === ".pth") return PYTORCH_NO_RUNTIME
   return null
 }
@@ -88,7 +86,7 @@ const ALIASES: Record<string, string> = {
   sklearn: "sklearn", scikitlearn: "sklearn", xgboost: "xgboost", lightgbm: "lightgbm", lgbm: "lightgbm",
   catboost: "catboost", pytorch: "pytorch", torch: "pytorch", onnx: "onnx", tensorflow: "tensorflow", keras: "keras",
 }
-/** AI 엔진에 기준 실행 환경이 있는 도구(엔진 env_profiles.py 의 넷). */
+/** AI 엔진에 기준 실행 환경이 있는 도구(엔진 env_profiles.py 의 표 도구 넷 + onnxruntime). */
 const RUNNABLE = new Set(TOOLS.map((t) => t.framework))
 
 /** AAS 도구 글 → 그 안에서 찾은 아는 이름들(엔진 낱말 · 겹침 없음). 모르는 글이면 빈 목록. */
@@ -122,9 +120,9 @@ const blocked = (reason: string): ModelPlan => ({ kind: "blocked", reason })
 const mismatch = (tool: Tool, declared: string) =>
   blocked(`모델 파일은 ${tool.label}(${tool.extension})인데 AAS 프레임워크는 ${frameworkWord(declared)} 입니다`)
 
-/** 확장자만으로 엔진이 도구를 아는 것(엔진 prep/match.py 의 _AUTO_EXTENSIONS 중 도구가 있는 것) — 이 둘은 AAS 도구와 달라도 막지 않는다.
+/** 확장자만으로 엔진이 도구를 아는 것(엔진 prep/match.py 의 _AUTO_EXTENSIONS 중 도구가 있는 것) — 이 셋은 AAS 도구와 달라도 막지 않는다.
  * .json · .txt · pickle 은 AAS 도구가 말해야 한다. */
-const SELF_NAMING = new Set([".cbm", ".ubj"])
+const SELF_NAMING = new Set([".cbm", ".ubj", ".onnx"])
 
 /** hasOwnCode: 사람이 entry.py 를 골랐나. 파일 확장자가 도구를 말하면 AAS 도구와 맞아야 하고, 말하지 않으면 AAS 도구가 실행 환경을 정한다. */
 export function modelPlan(fileName: string, aasToolText: string, hasOwnCode: boolean): ModelPlan {
@@ -135,7 +133,10 @@ export function modelPlan(fileName: string, aasToolText: string, hasOwnCode: boo
   const tool = toolOf(fileName)
   const declared = aasFramework(aasToolText)
   if (tool && SELF_NAMING.has(ext)) {
-    const note = aasToolText.trim() && declared !== tool.framework ? toolNote(tool, aasToolText) : null
+    // ONNX 는 다른 도구로 학습해 내보낸 파일이라 AAS 프레임워크(학습한 도구)와 다른 것이 보통이다 — 알림을 띄우지 않는다.
+    // 무엇에서 내보냈는지(producer)와 AAS 를 맞댄 것은 「AAS 와 대조」 표가 보인다(model-match). 엔진도 엇갈림이 아니라 알림으로 띄운다(NOTICE_ONNX).
+    const differs = aasToolText.trim() && declared !== tool.framework && tool.framework !== "onnx"
+    const note = differs ? toolNote(tool, aasToolText) : null
     return hasOwnCode ? { kind: "own-code", note } : { kind: "generated", tool, note }
   }
   if (tool) {

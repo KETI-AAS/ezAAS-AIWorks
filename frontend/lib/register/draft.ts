@@ -223,6 +223,8 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
       problem,
       classValues: inference.ok ? inference.body.class_values.value : [],
       aasTool: facts.tool,
+      // ONNX 처럼 칸을 자리로 받는 모델의 칸 순서 — AAS 입력에 번호가 있을 때만 믿는다
+      inputOrder: facts.inputs.ordered ? facts.inputs.items.map((item) => item.name) : undefined,
     })
     materials = judged.materials
     const fileGap = judged.modelGap ?? judged.entryGap

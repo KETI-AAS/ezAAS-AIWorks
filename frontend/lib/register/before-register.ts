@@ -23,8 +23,8 @@ export function noticesBefore(d: Draft, facts: AasFacts, check: DraftCheck, read
     if (text) out.push({ id, field, text })
   }
 
-  // 0343: AAS 프로그래밍 언어가 파이썬이 아니면 등록은 되지만 추론은 안 된다 — 등록 직전에도 놓치지 않게.
-  add("language", "model.file", languageNotice(facts.language))
+  // 0343: AAS 프로그래밍 언어가 파이썬이 아니면 등록은 되지만 추론은 안 된다 — 등록 직전에도 놓치지 않게. ONNX 파일이면 돌아가므로 알리지 않는다.
+  add("language", "model.file", languageNotice(facts.language, d.modelFile?.name))
 
   const answer = builds && d.answerFile && reads.of.answer === d.answerFile && reads.answer?.ok ? reads.answer.file.columns : []
   if (body) add("answer-outputs", "model.answer", answerOutputsNote(answer, body.output_dimensions.value)?.text)

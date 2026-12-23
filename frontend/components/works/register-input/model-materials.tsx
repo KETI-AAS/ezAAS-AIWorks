@@ -17,8 +17,9 @@ import type { ModelReadOut } from "@/lib/register/serving-package"
 import { modelInputsOf, truthOfFacts, type ModelInputs } from "@/lib/register/input-truth"
 
 import { buildMatch } from "@/lib/register/model-match"
-import { languageIssue, ONNX_PATH } from "@/lib/register/language-gate"
+import { languageIssue, languageOnnxNote, ONNX_PATH } from "@/lib/register/language-gate"
 import type { AasLanguage } from "@/lib/register/aas-values"
+import { onnxInputs, usedOutput, valueText } from "@/lib/register/onnx-read"
 
 import { fieldId, FileSlot } from "./fields"
 import { MatchTable } from "./match-table"
@@ -67,6 +68,20 @@ export function factRows(read: ModelFacts): { label: string; value: string }[] {
       return read.tool ? [{ label: "프레임워크", value: `${read.tool} (${read.ext})` }] : [{ label: "파일 꼴", value: read.ext || "확장자 없음" }]
     case "unreadable":
       return []
+    case "onnx": {
+      const ins = onnxInputs(read)
+      const used = usedOutput(read)
+      const list = (values: typeof read.inputs) => (values.length > NAMES_SHOWN ? [...values.slice(0, NAMES_SHOWN).map(valueText), `외 ${values.length - NAMES_SHOWN}개`] : values.map(valueText)).join(" / ")
+      return [
+        { label: "프레임워크", value: "ONNX" },
+        ...(read.producer ? [{ label: "내보낸 도구 (Producer)", value: [read.producer, read.producerVersion].filter(Boolean).join(" ") }] : []),
+        ...(read.opsets.length ? [{ label: "연산자 버전 (Opset)", value: read.opsets.join(" · ") }] : []),
+        { label: `입력 (Inputs) ${read.inputs.length}개`, value: list(read.inputs) || "없음" },
+        { label: "입력 넣는 법", value: ins.kind === "stacked" ? `칸 ${ins.count ?? "?"}개를 한 줄로 쌓아 넣어요` : ins.kind === "named" ? "칸마다 입력 이름으로 넣어요" : ins.why },
+        { label: `출력 (Outputs) ${read.outputs.length}개`, value: list(read.outputs) },
+        ...(used && read.outputs.length > 1 ? [{ label: "쓰는 출력", value: `${used.name} (첫 tensor 출력)` }] : []),
+      ]
+    }
     default:
       return [
         { label: "프레임워크", value: read.kind === "lightgbm" ? "LightGBM" : "XGBoost" },
@@ -173,7 +188,7 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
 
   return (
     <div className="flex flex-col gap-6">
-      <LanguageNotice language={facts.language} />
+      <LanguageNotice language={facts.language} fileName={file?.name} />
       <FileSlot
         id={id("model.file")}
         label={FIELD_NAME.modelFile}
@@ -219,6 +234,7 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
               )}
               {got?.kind === "zip" && got.missing.length ? <p className="text-sm text-muted-foreground">묶음에 없는 것: {got.missing.join(" · ")}</p> : null}
               {got?.kind === "tool-only" ? <p className="text-sm text-muted-foreground">이 파일은 안을 읽지 못해요. 파일 꼴(확장자)만 봤어요.</p> : null}
+              {got?.kind === "onnx" ? <p className="text-sm text-muted-foreground">ONNX 파일의 머리 · 입력 · 출력만 읽었어요. 숫자 표 입력(Tabular) 모델만 돼요 — 이미지 · 소리 입력 ONNX 는 아직 안 돼요.</p> : null}
                 </div>
               </details>
               {table ? <MatchTable table={table} /> : null}
@@ -235,9 +251,24 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
 /**
  * AAS 프로그래밍 언어가 파이썬이 아니면 ② 맨 위에 늘 보이는 알림(0343 12-23). 모델 파일을 올리기 전에도 보인다 — 엔진은 파일을 보기 전에 언어로 멈춘다.
  * 「등록은 받고 서빙만 막기」 라 「다음」 · 등록은 막지 않는다. 파이썬이거나 알 수 없으면 그리지 않는다.
+ * ONNX 파일을 골랐으면 경고 대신 「언어와 상관없이 ONNX 런타임으로 돌려요」 를 알린다(엔진 NOTICE_ONNX_NOT_PYTHON).
  */
-export function LanguageNotice({ language }: { language: AasLanguage | null | undefined }) {
-  const issue = languageIssue(language)
+export function LanguageNotice({ language, fileName = null }: { language: AasLanguage | null | undefined; fileName?: string | null }) {
+  const onnx = language?.kind === "not-python" ? languageOnnxNote(language, fileName) : null
+  if (onnx) {
+    return (
+      <div role="note" aria-label="알림 — 프로그래밍 언어" data-language-notice="onnx" className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3.5">
+        <div className="flex min-w-0 flex-col gap-1 text-sm leading-relaxed">
+          <p className="text-[15px] font-semibold">ONNX 파일이라 추론할 수 있어요</p>
+          <p className="flex flex-wrap items-center gap-1">
+            <span>{onnx}</span>
+            <TermTip k="onnxExport" />
+          </p>
+        </div>
+      </div>
+    )
+  }
+  const issue = languageIssue(language, fileName)
   if (!issue) return null
   return (
     <div role="note" aria-label="확인할 것 — 프로그래밍 언어" data-language-notice className="flex items-start gap-3 rounded-xl border border-warning/60 bg-warning/10 px-4 py-3.5">

@@ -19,6 +19,8 @@ export type MaterialsInput = {
   classValues: string[]
   /** AAS 의 도구 글(비어 있을 수 있다) */
   aasTool: string
+  /** AAS 입력 이름(Dimension 번호 순서). 번호가 없거나 모르면 비움 — ONNX 처럼 칸 이름 없이 자리로 받는 모델의 칸 순서를 정한다 */
+  inputOrder?: readonly string[]
 }
 
 /** 묶음을 지을 재료. 세 칸이 다 있고 점검을 모두 지나야 생긴다. */
@@ -65,6 +67,19 @@ export const MISSING_MATERIALS = "모델 파일과 기준 입력이 있어야 �
 export const MISSING_ENTRY = "이 모델 파일은 실행 코드(entry.py)가 있어야 합니다"
 
 export const columnsLineOf = (columns: string[]) => `이 열 ${columns.length}개가 추론 · 학습의 입력 칸이 됩니다: ${columns.join(", ")}`
+
+/**
+ * ONNX 는 입력 하나 [N, k] 에 칸을 자리로 받는다 — 파일에 칸 이름이 없어 데이터셋 열 순서가 달라도 알아챌 수 없다.
+ * 그래서 AAS 입력 순서(Dimension 번호)가 기준 입력의 칸을 모두 덮을 때만 그 순서로 바꾼다. 아니면 파일 순서 그대로.
+ * 이름은 앞뒤 공백 · 대소문자를 무시하고 맞대고, 돌려주는 것은 기준 입력의 열 이름이다.
+ */
+export function orderedColumns(columns: readonly string[], inputOrder: readonly string[] | undefined): string[] {
+  if (!inputOrder || inputOrder.length === 0) return [...columns]
+  const key = (s: string) => s.trim().toLowerCase()
+  const byKey = new Map(columns.map((c) => [key(c), c]))
+  const picked = inputOrder.flatMap((name) => (byKey.has(key(name)) ? [byKey.get(key(name))!] : []))
+  return new Set(picked).size === columns.length && picked.length === columns.length ? picked : [...columns]
+}
 
 type Side = { gap: string | null; columns: string[]; json: string; count: number | null }
 
@@ -125,7 +140,7 @@ export function judgeMaterials(i: MaterialsInput): Judged {
       ? {
           tool: plan.kind === "generated" ? plan.tool : null,
           own: plan.kind === "own-code" && i.entry ? { entry: i.entry, requirements: i.requirements } : null,
-          columns: input.columns,
+          columns: plan.kind === "generated" && plan.tool.algorithm === "onnx" ? orderedColumns(input.columns, i.inputOrder) : input.columns,
           outputs: i.answer ? answer.columns : null,
           classes: classes ? classes.map((c) => (integer ? Number(c) : c)) : null,
           target,
