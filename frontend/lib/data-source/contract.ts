@@ -1007,6 +1007,15 @@ export type DatasetPageData = CatalogDatasetPage & { inference: InferenceMap; fi
 
 export type PairPageData = { pair: ShownPair; performance: MetricValue[] | null; inference: InferenceEntry | null; fields: SourceFields }
 
+// 0343: AI 엔진이 한 판을 실제로 실행하는 환경 — GET /model-versions/{판} 의 runtime 칸. 계약 블록(계약-타입.md) 밖에 둔다: 엔진 쪽 칸은 옛 엔진에 없을 수 있어 optional 이다.
+// framework 는 엔진 낱말(onnx · pytorch · sklearn · catboost · xgboost · lightgbm · tensorflow · keras).
+export type EngineRuntime = {
+  framework: string
+  framework_version: string
+  python: string
+  accelerator: string
+}
+
 export type InferencePageData = {
   model: Model
   /** 동료 부품(시계열 · 사진)이 입력 명세를 만들 때 읽는다. 데이터셋을 모르면 null. */
@@ -1019,6 +1028,8 @@ export type InferencePageData = {
   demo: InferenceDemo | null
   /** 표 모델 갈래의 재료. 표 모델이 아니면 null. */
   table: InferenceTable | null
+  /** AI 엔진이 이 모델을 실제로 실행하는 환경(0343). 옛 엔진 · 읽지 못함은 없거나 null. */
+  runtime?: EngineRuntime | null
 }
 
 export type InferenceTable = {

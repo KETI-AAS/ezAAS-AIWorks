@@ -5,6 +5,7 @@ import type {
   DeployEngineOk,
   DeployEngineResult,
   DeployEngineWait,
+  EngineRuntime,
   InferenceResultBody,
   InferenceResultFile,
   InputContractFeature,
@@ -42,6 +43,7 @@ export type {
   DeployEngineOk,
   DeployEngineResult,
   DeployEngineWait,
+  EngineRuntime,
   InferenceResultBody,
   InferenceResultFile,
   InputContractFeature,
@@ -157,7 +159,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<DeployEngineRe
   return failureOf(res, body)
 }
 
-export const getModelVersion = (id: number) => call<ModelVersionStatus>(`model-versions/${id}`)
+// 0343: 판 상태 응답의 runtime 칸 — 엔진이 이 판을 실제로 실행하는 환경. 옛 엔진은 칸이 없고, 없으면 null 과 같다.
+export type ModelVersionDetail = ModelVersionStatus & { runtime?: EngineRuntime | null }
+export const getModelVersion = (id: number) => call<ModelVersionDetail>(`model-versions/${id}`)
 
 // 확인 필요 판 승인 · 거절(계약 3장). 둘 다 200 에 {ai_model_version_id, review}. 거절은 까닭 글이 필수다(없으면 DeployEngine 이 400).
 export type ReviewDecisionBody = { ai_model_version_id: number; review: ReviewInfo }

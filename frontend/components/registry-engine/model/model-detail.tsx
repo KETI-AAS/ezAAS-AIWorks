@@ -37,8 +37,10 @@ import { ReviewStatusLine } from "@/components/registry-engine/registry/review-s
 import { TrainLineageLine } from "@/components/registry-engine/registry/train-lineage-line"
 import { StorageFiles } from "@/components/registry-engine/storage/storage-files"
 import { AttachmentList } from "@/components/registry-engine/registry/attachment-list"
+import type { EngineRuntime } from "@/lib/data-source/contract"
 import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-reason"
 import { detailPanelVersions } from "@/lib/registry/detail-versions"
+import { runtimeView } from "@/lib/registry/runtime-view"
 import type { TrainLineage } from "@/lib/registry/train-lineage"
 import { deployEntryHref, trainHref } from "@/lib/registry/model-links"
 import { getTaskThumbnail, type Dataset, type Model, type TreeNode } from "@/lib/registry-data"
@@ -175,6 +177,8 @@ function Lineage({ root }: { root: TreeNode }) {
 /** 라이브(DB) 모델 상세에 더 붙는 값 — 페이지(서버)가 DB · AI 엔진에서 읽어 넘긴다. */
 export type ModelDetailLive = {
   inference: InferenceEntry
+  /** AI 엔진이 이 판을 실제로 실행하는 환경(0343). 없거나 null 이면 AAS 에 적힌 프레임워크를 그대로 보인다. */
+  runtime?: EngineRuntime | null
   generatedSummary?: string | null
   registered: { versionId: number; overrides: unknown }
   selectedVersionId: number
@@ -207,6 +211,8 @@ export function ModelDetail({
   const returnValues = model.outputs.map((o) => o.name).join(" / ")
   const hardware = model.supportedEnv.filter((env) => !/runtime/i.test(env)).join(", ") || NONE
   const measured = measuredMetrics(model)
+  // 프레임워크 칸은 AI 엔진이 실제로 실행하는 환경이 있으면 그것을, 없으면 AAS 값을 그대로 보인다.
+  const runtime = runtimeView(model.framework, live?.runtime)
 
   // Only show the sample thumbnail when the data type is actually an image.
   const isImageDataType = (value?: string) => !!value && /이미지|image|mask/i.test(value)
@@ -328,7 +334,7 @@ export function ModelDetail({
           <h2 className="text-2xl font-bold tracking-tight">모델 한눈에 보기</h2>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatTile label="적용 Task" value={model.task} />
-            <StatTile label="프레임워크" value={model.framework || NONE} />
+            <StatTile label="프레임워크" value={runtime.value || NONE} hint={runtime.note ? "AAS 기록과 달라요" : undefined} />
             <StatTile label="언어" value={model.programLanguage || NONE} />
             <StatTile label="버전" value={model.version} />
           </div>
@@ -486,8 +492,9 @@ export function ModelDetail({
                       </span>
 
                       <div className="flex flex-col gap-1">
-                        <span className="text-sm font-medium">{model.framework}</span>
+                        <span className="text-sm font-medium">{runtime.value}</span>
                         <span className="text-xs text-muted-foreground">프레임워크</span>
+                        {runtime.note && <span className="text-xs text-muted-foreground">{runtime.note}</span>}
                       </div>
                     </div>
 
@@ -603,7 +610,21 @@ export function ModelDetail({
               <div className="mt-5 flex flex-col">
                 <SpecRow label="알고리즘" value={model.architecture || NONE} />
                 <SpecRow label="학습 방식" value={model.learningKind ?? NONE} />
-                <SpecRow label="프레임워크" value={model.framework || NONE} />
+                <SpecRow
+                  label="프레임워크"
+                  value={
+                    runtime.note ? (
+                      <>
+                        {runtime.value}
+                        <span className="mt-1 block text-xs font-normal text-muted-foreground">{runtime.note}</span>
+                      </>
+                    ) : (
+                      runtime.value || NONE
+                    )
+                  }
+                />
+                {runtime.python && <SpecRow label="파이썬" value={runtime.python} />}
+                {runtime.accelerator && <SpecRow label="실행 장치" value={runtime.accelerator} />}
                 <SpecRow label="모델 파일 형식" value={model.modelFileExtension || NONE} />
                 <SpecRow label="모델 파일 크기" value={model.tree?.size ?? NONE} />
                 <SpecRow
