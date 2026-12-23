@@ -14,6 +14,8 @@ export type Origin =
   | { kind: "missing"; editable?: boolean }
   /** AAS 에서 읽지 않는 칸이고 아직 빔 */
   | { kind: "own" }
+  /** 이미 등록된 데이터셋의 이름을 그대로 쓰는 잠긴 칸 */
+  | { kind: "reused" }
 
 export function originOf(
   value: string,
@@ -35,6 +37,9 @@ export function originOf(
   return aas === undefined ? { kind: "own" } : editable ? { kind: "missing", editable: true } : { kind: "missing" }
 }
 
+/** 잠긴 이름 칸의 출처 줄 — 왜 잠겼나 한 줄 */
+export const REUSED_LINE = "이미 등록된 데이터셋의 이름이라 바꿀 수 없어요."
+
 export function sourceLine(o: Origin): string {
   switch (o.kind) {
     case "aas":
@@ -53,5 +58,7 @@ export function sourceLine(o: Origin): string {
       return o.editable ? "AAS에 적혀 있지 않아요 \u2014 직접 적을 수 있어요." : "AAS에 적혀 있지 않아요."
     case "own":
       return "직접 적는 값이에요."
+    case "reused":
+      return REUSED_LINE
   }
 }
