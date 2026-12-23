@@ -178,7 +178,7 @@ test("꼴(12-23 사람 「트리 + 키 · 값」): 왼쪽 파일 나무에 점 �
   const html = render(torch.draft, torch.check)
   assert.match(html, /role="tree"/)
   assert.doesNotMatch(html, /basis-56/, "줄마다 세 칸이 줄바꿈되는 목록은 없다")
-  const details = [...html.matchAll(/<section id="[^"]*"( hidden="")? aria-label="[^"]*" data-package-detail="([^"]+)"/g)]
+  const details = [...html.matchAll(/<div id="[^"]*" role="group"( hidden="")? aria-label="[^"]*" data-package-detail="([^"]+)"/g)]
   assert.deepEqual(details.map((m) => m[2]), torch.view.rows.filter((r) => !r.dir).map((r) => r.path), "파일마다 상세 하나")
   assert.deepEqual(details.filter((m) => !m[1]).map((m) => m[2]), ["entry.py"], "보이는 상세는 하나 — 첫 문제 줄")
   assert.equal(count(html, /data-dot="problem"/g), 4, "문제 줄마다 빨간 점")
@@ -189,7 +189,7 @@ test("꼴(12-23 사람 「트리 + 키 · 값」): 왼쪽 파일 나무에 점 �
   // 다 준비되면 첫 파일을 고른다
   const ok = await viewOf({ path: "files", modelFile: new File(["x"], "m.cbm"), datasetFile: dataset() })
   const okHtml = render(ok.draft, ok.check)
-  assert.deepEqual([...okHtml.matchAll(/<section id="[^"]*" aria-label="[^"]*" data-package-detail="([^"]+)"/g)].map((m) => m[1]), ["entry.py"])
+  assert.deepEqual([...okHtml.matchAll(/<div id="[^"]*" role="group" aria-label="[^"]*" data-package-detail="([^"]+)"/g)].map((m) => m[1]), ["entry.py"])
   assert.match(text(okHtml), /model\.cbm 준비됨/, "나무에서 model/ 아래는 파일 이름만, 상태 낱말은 sr-only 로 함께")
 })
 

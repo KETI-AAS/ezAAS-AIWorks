@@ -216,7 +216,7 @@ export function PartDetail({ id, leaf, hidden, kind, zip }: { id: string; leaf: 
   const status = row?.status ?? null
   const item = zip?.items.find((i) => i.name === leaf.path) ?? null
   return (
-    <section id={id} hidden={hidden} aria-label={`${leaf.path} 상세`} data-package-detail={leaf.path} className="flex h-full flex-col gap-3 rounded-xl p-4 ring-1 ring-border">
+    <div id={id} role="group" hidden={hidden} aria-label={`${leaf.path} 상세`} data-package-detail={leaf.path} className="flex h-full flex-col gap-3 rounded-xl p-4 ring-1 ring-border">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="min-w-0 break-all text-base font-semibold">{leaf.name}</h4>
         {status ? (
@@ -245,7 +245,7 @@ export function PartDetail({ id, leaf, hidden, kind, zip }: { id: string; leaf: 
       ) : (
         <p className="mt-auto text-xs text-muted-foreground">{kind === "zip" ? "미리보기 없음" : leaf.path.startsWith("model/") ? "② 에서 올린 파일을 그대로 넣어요 — 미리보기 없음" : "등록할 때 만들어요 — 지금은 미리보기가 없어요"}</p>
       )}
-    </section>
+    </div>
   )
 }
 
