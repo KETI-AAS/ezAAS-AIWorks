@@ -85,7 +85,7 @@ function Watching({ view, onReplace, onAgain, address, onFix }: Omit<Props, "mod
     return () => clearTimeout(t)
   }, [hasJob, phase, failCode])
 
-  const live: LiveInfo = useMemo(() => ({ job, version, lastOrigin: lastOriginOf(logs.lines), log: logSummaryOf(logs.lines, loaded, settled) }), [job, version, logs.lines, loaded, settled])
+  const live: LiveInfo = useMemo(() => ({ job, version, lastOrigin: lastOriginOf(logs.lines), log: logSummaryOf(logs.lines, loaded, settled, logs.expired) }), [job, version, logs.lines, loaded, settled, logs.expired])
   const merged = useMemo(() => withLive(view, live), [view, live])
 
   async function reprepare() {

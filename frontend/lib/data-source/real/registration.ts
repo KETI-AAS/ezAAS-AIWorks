@@ -64,7 +64,7 @@ async function supersededView(versionId: number): Promise<Loaded<RegistrationLoo
     supersedes: null,
     supersededBy: later.data,
     trainingDataset: null,
-    note: `${hidden} — 아래는 AI 엔진에 남은 이 버전의 준비 결과예요.`,
+    note: `${hidden} — 이 화면은 AI 엔진에 남은 이 버전의 준비 결과예요.`,
     rowHidden: true,
   }
   return ok({ view, note: null })

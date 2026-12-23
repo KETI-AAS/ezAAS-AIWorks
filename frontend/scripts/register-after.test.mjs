@@ -484,6 +484,7 @@ test("준비 로그 요약: 읽기 전 null · 끝 줄은 마지막 빈 줄 아�
   assert.deepEqual(watch.logSummaryOf([], true, false), { tail: null, empty: false })
   assert.deepEqual(watch.logSummaryOf([], true, true), { tail: null, empty: true })
   assert.deepEqual(watch.logSummaryOf([{ text: "a" }, { text: " b " }, { text: "  " }], true, true), { tail: "b", empty: false })
+  assert.deepEqual(watch.logSummaryOf([], true, true, true), { tail: null, empty: false }, "보존 기간이 지나 지운 로그는 빈 것이 아니다")
 })
 
 test("실패 칸 그림: 로그 끝 줄을 보이고, 디스크 부족이면 requirements 를 고치라고 하지 않는다", async () => {
