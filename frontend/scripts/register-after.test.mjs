@@ -229,7 +229,7 @@ const LOCATIONS = {
   "prep.agent_lost": ["AI 엔진 내부 (Engine)", "시험 실행 (Trial)"],
   "prep.output_mismatch": ["기준 답 (Expected output)", "출력 확인 (Output check)"],
   "prep.reference_missing": ["기준 답 (Expected output)", "출력 확인 (Output check)"],
-  "prep.output_unverified": ["기준 입력 (Input)", "출력 확인 (Output check)"],
+  "prep.output_unverified": ["기준 입력 (Reference input)", "출력 확인 (Output check)"],
 }
 
 test("실패 안내: 코드마다 어느 단계 · 어느 입력이 문제인지 사람 말로 나오고, 코드는 글에 없다", () => {
