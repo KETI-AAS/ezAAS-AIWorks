@@ -158,6 +158,8 @@ function stateOf(v: RegistrationView, conflicts: ConflictLine[], live?: LiveInfo
 
 function factsOf(v: RegistrationView): ResultView["facts"] {
   const r = v.registered
+  // 등록 서버가 행을 숨긴 대신된 판: 모르는 값(이름 · 모델 번호 · 데이터셋)은 줄을 만들지 않는다.
+  if (v.rowHidden) return [{ label: "모델", value: `버전 ${r.ai_model_version_id} · 이름 · 데이터셋은 등록 서버가 보여 주지 않아요` }]
   const d = r.dataset
   const out: ResultView["facts"] = [{ label: "모델", value: `${v.modelName} · 모델 ${r.ai_model_id} · 버전 ${r.ai_model_version_id}` }]
   const datasetName = d.title || d.name

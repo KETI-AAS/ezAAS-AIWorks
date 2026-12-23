@@ -34,10 +34,46 @@ async function readVersion(versionId: number): Promise<{ lookup: PrepareLookup; 
   return { lookup: { prepare }, readiness: readinessOf(body.readiness) }
 }
 
+/**
+ * 등록 서버가 행을 숨긴 판(같은 AAS 다시 등록이 대신해 deleted_at 이 찍힌 판, RE db_supersede.py)을 AI 엔진의 준비 결과로 다시 세운다.
+ * 등록 서버는 대신된 판의 행을 404 로 숨기지만 「누가 대신했나」(catalog …/superseded)는 답하고, 엔진은 그 판의 준비 잡 · 로그를 그대로 준다.
+ * 이름 · 데이터셋은 등록 서버만 알아 지어내지 않는다(rowHidden). 대신된 판이 아니거나 엔진이 그 판을 모르면 null(원래 「없어요」).
+ */
+async function supersededView(versionId: number): Promise<Loaded<RegistrationLookup> | null> {
+  const later = await getSupersededBy(versionId)
+  if (later.kind !== "ok" || later.data === null) return null
+  const engine = await readVersion(versionId)
+  const prepare = engine.lookup?.prepare ?? null
+  const hidden = `이 버전은 새 등록(버전 ${later.data})이 대신했어요. 등록 서버가 대신된 등록의 이름 · 데이터셋을 보여 주지 않아요`
+  if (!prepare) return note(`${hidden}. AI 엔진에서도 이 버전의 준비 기록을 읽지 못했어요.`)
+  const view: RegistrationView = {
+    registered: {
+      ai_model_id: 0,
+      ai_model_version_id: versionId,
+      aas_composition_id: 0,
+      aas_instance_id: 0,
+      prepare: { job_id: prepare.job_id, status: prepare.status },
+      prepare_error: null,
+      skipped: [],
+      from_row: true,
+      dataset: { ai_dataset_id: 0, aid_version_id: 0, name: "", version: "", reused: false, notes: [] },
+    },
+    modelName: "",
+    readiness: engine.readiness,
+    visibility: null,
+    supersedes: null,
+    supersededBy: later.data,
+    trainingDataset: null,
+    note: `${hidden} — 아래는 AI 엔진에 남은 이 버전의 준비 결과예요.`,
+    rowHidden: true,
+  }
+  return ok({ view, note: null })
+}
+
 export async function realRegistration(versionId: number): Promise<Loaded<RegistrationLookup>> {
   const reg = await engineGet("registry", `/model-registrations/${encodeURIComponent(String(versionId))}`)
   if (!reg) return note("등록 서버에 닿지 못했어요. 잠시 뒤 다시 열어 주세요.")
-  if (reg.status === 404) return note("이 번호의 등록은 없어요. 지워졌거나 아직 등록되지 않았을 수 있어요.")
+  if (reg.status === 404) return (await supersededView(versionId)) ?? note("이 번호의 등록은 없어요. 지워졌거나 아직 등록되지 않았을 수 있어요.")
   const row = reg.status === 200 ? parseRow(reg.body) : null
   if (!row) return note("등록 서버의 답을 읽지 못했어요. 잠시 뒤 다시 열어 주세요.")
 
