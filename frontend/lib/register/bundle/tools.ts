@@ -49,6 +49,20 @@ export function extensionOf(name: string): string {
 
 export const toolOf = (fileName: string): Tool | null => TOOLS.find((t) => t.extension === extensionOf(fileName)) ?? null
 
+/** 도구 표(TOOLS)에 없지만 확장자만으로 프레임워크를 아는 것(엔진 prep/surface.py 도 확장자로 본다). */
+const OTHER_FRAMEWORK_LABELS: Readonly<Record<string, string>> = { ".pt": "PyTorch", ".pth": "PyTorch", ".onnx": "ONNX" }
+
+/** 파일 꼴(확장자)이 말하는 프레임워크 이름표. 모르면 null. 파일 하나 길과 묶음 안 model/ 파일이 같은 규칙을 쓴다. */
+export const frameworkLabelOf = (fileName: string): string | null => toolOf(fileName)?.label ?? OTHER_FRAMEWORK_LABELS[extensionOf(fileName)] ?? null
+
+/** 확장자로 프레임워크는 아는데 AI 엔진에 실행 환경이 없어 추론 준비에서 멈출 꼴이면 그 글, 아니면 null. 파일 하나 길(막음)과 묶음 길(알림)이 같은 글을 쓴다. */
+export function noRuntimeReason(fileName: string): string | null {
+  const ext = extensionOf(fileName)
+  if (ext === ".onnx") return ONNX_BLOCKED
+  if (ext === ".pt" || ext === ".pth") return PYTORCH_NO_RUNTIME
+  return null
+}
+
 // AAS 도구 글(「CatBoost 1.2.5」 · 「scikit-learn (joblib)」)에서 이름 하나를 고른다 — 엔진 prep/match.py 의 낱말 맞대기를 따른다.
 const ALIASES: Record<string, string> = {
   sklearn: "sklearn", scikitlearn: "sklearn", xgboost: "xgboost", lightgbm: "lightgbm", lgbm: "lightgbm",
@@ -96,8 +110,8 @@ const SELF_NAMING = new Set([".cbm", ".ubj"])
 export function modelPlan(fileName: string, aasToolText: string, hasOwnCode: boolean): ModelPlan {
   const ext = extensionOf(fileName)
   if (ext === ".zip") return blocked(ZIP_IN_MODEL_FIELD)
-  if (ext === ".onnx") return blocked(ONNX_BLOCKED)
-  if (ext === ".pt" || ext === ".pth") return blocked(PYTORCH_NO_RUNTIME)
+  const noRuntime = noRuntimeReason(fileName)
+  if (noRuntime) return blocked(noRuntime)
   const tool = toolOf(fileName)
   const declared = aasFramework(aasToolText)
   if (tool && SELF_NAMING.has(ext)) {

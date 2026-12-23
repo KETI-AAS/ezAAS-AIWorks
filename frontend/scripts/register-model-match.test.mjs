@@ -220,3 +220,36 @@ test(".pt · .pth 막힘 글은 무엇이 문제인지 정확히 말한다(PyTor
   for (const name of ["w.pth", "w.pt"]) assert.deepEqual(modelPlan(name, "PyTorch", false), { kind: "blocked", reason: "이 파일은 PyTorch 모델이에요. 지금 AI 엔진에 PyTorch 실행 환경이 없어 서빙 시험을 할 수 없어요" })
   assert.equal(PYTORCH_NO_RUNTIME, modelPlan("w.pth", "", true).reason)
 })
+
+test("묶음(zip) 안 model/ 의 .pth · .onnx 도 파일 하나 길과 같은 규칙으로 알아보고, 실행 환경이 없는 꼴이면 같은 막힘 글을 보인다(받기는 그대로)", async () => {
+  const zip = async (entries) => (await R.reviewModelFile(new File([await (await load("lib/register/bundle/store-zip.ts")).storeZip(entries.map(([n, c]) => ({ name: n, data: new Blob([c]) })))], "pack.zip"), () => {}))
+  const torch = await zip([["entry.py", "x"], ["requirements.txt", "pkg-a==1"], ["model/w.pth", "m"], ["reference/input.json", JSON.stringify([{ pa: 1, pb: 2 }])]])
+  assert.equal(torch.facts.tool, "PyTorch")
+  assert.equal(torch.facts.modelFile, "model/w.pth")
+  assert.equal(torch.steps.find((s) => s.key === "list").state, "ok", "목록 읽기는 막지 않는다")
+  const build = (tool) => {
+    const facts = aasFacts({ tool, inputs: ["pa", "pb"] })
+    const modelInputs = modelInputsOf(torch.facts, torch.refInput)
+    return M.buildMatch({ fileName: "pack.zip", got: torch.facts, facts, chosenProblem: "", truth: truthOfFacts(facts, modelInputs, null), modelInputs, datasetColumns: null })
+  }
+  // AAS 가 다른 도구: 프레임워크 줄이 다름이고 까닭은 파일 하나 길과 같은 글
+  const other = build("scikit-learn 1.7")
+  assert.equal(rowOf(other, "프레임워크").result, "diff")
+  assert.equal(rowOf(other, "프레임워크").fileValue, "PyTorch (묶음 안 model/ 파일 꼴)")
+  assert.equal(rowOf(other, "프레임워크").why, PYTORCH_NO_RUNTIME)
+  assert.equal(rowOf(other, "프레임워크").why, modelPlan("w.pth", "scikit-learn", false).reason, "파일 하나 길과 같은 글")
+  assert.equal(other.verdict.state, "warn")
+  assert.ok(!other.verdict.note.includes("어긋난 것이 없어요"))
+  assert.equal(other.verdict.issues.filter((l) => l.includes(PYTORCH_NO_RUNTIME)).length, 1, "같은 글을 두 번 말하지 않는다")
+  // AAS 도 PyTorch(같음)이거나 비었어도 실행 환경이 없다는 글은 보인다 — 파일 하나 길은 AAS 와 상관없이 막는다
+  for (const tool of ["PyTorch 2.1", ""]) {
+    const t = build(tool)
+    assert.equal(t.verdict.state, "warn", tool)
+    assert.ok(t.extras.includes(PYTORCH_NO_RUNTIME), tool)
+  }
+  // 표 도구 묶음은 그대로
+  const cbm = await zip([["entry.py", "x"], ["model/m.cbm", "m"]])
+  assert.deepEqual([cbm.facts.tool, cbm.facts.modelFile], ["CatBoost", "model/m.cbm"])
+  const onnx = await zip([["entry.py", "x"], ["model/m.onnx", "m"]])
+  assert.equal(onnx.facts.tool, "ONNX")
+})
