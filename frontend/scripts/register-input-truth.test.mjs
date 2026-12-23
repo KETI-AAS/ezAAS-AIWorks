@@ -331,7 +331,8 @@ test("남은 입력 항목: 줄에 풀이 줄이 없다(이름 · 단계 · 이�
   const mixed = await screen([dim("Dimension1", "u1: 첫째"), dim("Dimension2", "target: 정답")])
   const status = statusOf({ ...mixed.draft, path: "files" }, { ...mixed.check, missing: [...mixed.check.missing, { key: "model.title", message: "제목을 입력해 주세요." }] })
   const rows = S.remainingRows(status)
-  assert.equal(rows[0].help, "제목을 입력해 주세요.", "step-sections 의 help 값은 그대로다")
+  // 12-23: 견본 데이터셋이 AAS 입력과 어긋나 ① 데이터셋 줄이 앞에 선다 — 넣은 제목 줄을 찾아 본다.
+  assert.equal(rows.find((r) => r.jump?.[0] === "model.title")?.help, "제목을 입력해 주세요.", "step-sections 의 help 값은 그대로다")
   const warnings = S.warningRows(inputTruth({ ...base, aasInputs: aasIn(["p1", "yy"]), modelInputs: null }))
   assert.deepEqual(warnings.map((w) => [w.label, w.section, w.jump]), [["출력이 입력에 섞임", "inference", ["model.inference"]]])
   assert.match(warnings[0].message, /^AAS 의 출력 〈yy〉 이 입력 목록에도 적혀 있어요/)

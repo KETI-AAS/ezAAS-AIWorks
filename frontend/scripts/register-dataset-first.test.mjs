@@ -130,6 +130,17 @@ test("읽은 결과: 데이터셋을 올리면 행 수 · 열 수 · AAS 입력 
   assert.equal(noTarget.target, "〈y〉 열이 없어요")
   assert.match(noTarget.lines.find((l) => l.tone === "warn").text, /맞히는 열 〈y〉이 데이터셋에 없어요.*할 일: AAS 와 같은 데이터셋 파일을 올려 주세요/)
 
+  // 12-23 사람: 글 대신 표 — 열마다 AAS 에서 맡은 일 · 데이터셋에 있나, 위에 한 줄 판정
+  assert.deepEqual(good.verdict, { tone: "ok", title: "AAS 와 열이 맞아요", todo: null })
+  assert.deepEqual(good.table, [{ name: "a", role: "input", found: true }, { name: "b", role: "input", found: true }, { name: "y", role: "target", found: true }])
+  assert.equal(noTarget.verdict.tone, "fail")
+  assert.equal(noTarget.verdict.title, "AAS 와 맞지 않는 열이 1개 있어요")
+  assert.deepEqual(noTarget.table.filter((r) => !r.found), [{ name: "y", role: "target", found: false }])
+  assert.deepEqual(lacking.table.filter((r) => !r.found).map((r) => r.name), ["b", "c"])
+  assert.equal(lacking.verdict.title, "AAS 와 맞지 않는 열이 2개 있어요")
+  const extraTable = (await view(csv(["a,b,z,y", "1,2,3,4"]), fake(["a", "b"]))).table
+  assert.deepEqual(extraTable.find((r) => r.name === "z"), { name: "z", role: "extra", found: true }, "AAS 에 없는 열은 막지 않고 표에 「적혀 있지 않음」")
+
   const extra = await view(csv(["a,b,z,y", "1,2,3,4"]), fake(["a", "b"]))
   assert.match(extra.lines.find((l) => l.tone === "warn").text, /AAS 입력에 없는 열 1개\(z\)도 기준 입력에 함께 들어가요/)
 
@@ -173,15 +184,18 @@ test("읽은 결과는 ① 데이터셋 단계 안에 그려지고, 읽지 못�
   assert.doesNotMatch((await render()).html, /data-dataset-read/, "파일이 없으면 덩이가 없다")
 })
 
-test("단계마다 머리 아래 한 줄: 올리는 것 · 올리면 무엇이 되나 · 다음 단계", async () => {
+test("단계마다 머리 아래 세 줄: 올리는 것 · 올리면 · 다음 — 한 줄에 하나씩 짧게(12-23 사람)", async () => {
   const { html } = await render()
-  const guides = [...html.matchAll(/data-step-section="(\w+)".*?<p data-step-guide="true"[^>]*>(.*?)<\/p>/g)].map((m) => [m[1], m[2]])
+  const guides = [...html.matchAll(/data-step-section="(\w+)".*?<dl data-step-guide="true"[^>]*>(.*?)<\/dl>/g)].map((m) => [m[1], m[2]])
   assert.deepEqual(guides.map(([k]) => k), ["dataset", "model", "inference", "info", "visibility"])
-  assert.equal(S.STEP_GUIDE.dataset, "올리는 것: 모델을 학습하거나 시험한 데이터(CSV). 올리면: 앞 줄과 열을 읽어 모델의 입력 · 출력을 정해요. 다음: ② 모델 파일.")
-  for (const [key, line] of guides) {
-    assert.equal(line, S.STEP_GUIDE[key])
-    assert.ok(line.length <= 110, `${key} 한 줄이 짧다`)
+  assert.deepEqual(S.STEP_GUIDE.dataset, [["올리는 것", "학습 · 시험에 쓴 데이터(CSV)"], ["올리면", "열을 읽어 AAS 입력 · 출력과 맞대 봐요"], ["다음", "② 모델 파일"]])
+  for (const [key, body] of guides) {
+    const pairs = [...body.matchAll(/<dt[^>]*>(.*?)<\/dt><dd[^>]*>(.*?)<\/dd>/g)].map((m) => [m[1], m[2]])
+    assert.deepEqual(pairs, S.STEP_GUIDE[key].map(([l, t]) => [l, t]), key)
+    assert.equal(pairs.length, 3, `${key} 세 줄`)
+    for (const [, t] of pairs) assert.ok(t.length <= 30, `${key} 한 줄이 짧다: ${t}`)
   }
-  assert.match(S.STEP_GUIDE.model, /다음: ③ 추론 정보\.$/)
-  assert.match(S.STEP_GUIDE.visibility, /다음: 등록 내용 확인\.$/)
+  assert.deepEqual(S.STEP_GUIDE.model.at(-1), ["다음", "③ 추론 정보"])
+  assert.deepEqual(S.STEP_GUIDE.visibility.at(-1), ["다음", "등록 내용 확인"])
+  assert.doesNotMatch(JSON.stringify(S.STEP_GUIDE.model), /\.txt|\.json/, "확장자 나열 없음")
 })

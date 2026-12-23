@@ -1,12 +1,19 @@
 // ① 데이터셋 단계의 「읽은 결과」: 올린 데이터셋 파일을 읽은 것(행 수 · 열 수)과 AAS 가 말한 입력 · 맞히는 열을 맞댄 결과. React · fetch 없음.
 // 읽기는 draft.readFiles 가 이미 한 것(앞부분 · 맞히는 열 값)을 받아 쓴다 — 여기서 파일을 다시 읽지 않는다. 입력 열 맞대기는 input-truth(② 추론 정보의 입력 맞대기와 같은 규칙)를 그대로 부른다.
 import { AUTO_ROWS_MAX } from "@/lib/register/bundle/auto-input"
+import type { DatasetHead } from "@/lib/register/bundle/auto-input"
 import type { AasFacts, FileReads } from "@/lib/register/draft"
 import { truthOfFacts } from "@/lib/register/input-truth"
 import { LABEL_READ_BYTES } from "@/lib/register/pcb-defaults"
 import type { FileFieldState } from "@/lib/register/step2-choice"
 
 export type ReadLine = { tone: "ok" | "warn" | "info"; text: string }
+
+/** 열 맞대기 표 한 줄: 열 이름 · AAS 에서 맡은 일 · 데이터셋에 있나. */
+export type ColumnRow = { name: string; role: "input" | "target" | "extra" | "data"; found: boolean }
+
+/** 표 위 한 줄 판정. fail 이면 ① 단계가 오류가 되고 등록으로 넘어가지 못한다(checkDraft 가 datasetMismatch 로 같은 판정을 쓴다). */
+export type ReadVerdict = { tone: "ok" | "fail" | "info"; title: string; todo: string | null }
 
 export type DatasetReadView =
   | { state: "reading" }
@@ -24,7 +31,29 @@ export type DatasetReadView =
       target: string
       /** 어긋난 것 · 할 일 · 괜찮다는 말 */
       lines: ReadLine[]
+      /** 12-23 사람: 글 대신 표로 — 열마다 AAS · 데이터셋 */
+      table: ColumnRow[]
+      verdict: ReadVerdict
     }
+
+type Columns = { target: string; all: string[]; aasInputs: string[] | null; gone: string[]; targetMissing: boolean }
+
+function columnsOf(head: Extract<DatasetHead, { ok: true }>, facts: AasFacts): Columns {
+  const target = facts.prefill.outputTarget.value.trim()
+  const all = head.targetFound && target ? [...head.columns, target] : head.columns
+  const have = new Set(all)
+  const truth = truthOfFacts(facts, null, all)
+  const aasInputs = truth.basis === "aas" ? truth.items.map((i) => i.name) : null
+  return { target, all, aasInputs, gone: aasInputs ? aasInputs.filter((n) => !have.has(n)) : [], targetMissing: !!target && !have.has(target) }
+}
+
+/** 데이터셋이 AAS 와 어긋나 등록을 막아야 하면 그 까닭 한 줄, 아니면 null. AAS 입력 열이 빠졌거나 맞히는 열이 없을 때. */
+export function datasetMismatch(head: DatasetHead | null, facts: AasFacts): string | null {
+  if (!head?.ok) return null
+  const c = columnsOf(head, facts)
+  const parts = [...(c.gone.length ? [`AAS 입력 열 ${c.gone.length}개`] : []), ...(c.targetMissing ? [`맞히는 열 〈${c.target}〉`] : [])]
+  return parts.length ? `데이터셋에 ${parts.join(" · ")}이 없어요. AAS 와 같은 열의 데이터셋(CSV)을 올려 주세요.` : null
+}
 
 const SHOWN = 6
 const shown = (names: readonly string[]) => (names.length > SHOWN ? `${names.slice(0, SHOWN).join(" · ")} 외 ${names.length - SHOWN}개` : names.join(" · "))
@@ -86,5 +115,15 @@ export function datasetReadView(file: (Blob & { name: string }) | null, reads: F
   if (lines.every((l) => l.tone === "info") && truth.basis === "aas" && target && have.has(target)) {
     lines.unshift({ tone: "ok", text: "AAS 가 말한 입력 열과 맞히는 열이 모두 있어요." })
   }
-  return { state: "read", rows, columns: `${all.length}개`, columnNames: shown(all), inputs, target: targetText, lines }
+  const c = columnsOf(head, facts)
+  const table: ColumnRow[] = c.aasInputs
+    ? [...c.aasInputs.map((name) => ({ name, role: "input" as const, found: have.has(name) })), ...(target ? [{ name: target, role: "target" as const, found: have.has(target) }] : []), ...all.filter((n) => n !== target && !c.aasInputs!.includes(n)).map((name) => ({ name, role: "extra" as const, found: true }))]
+    : [...all.filter((n) => n !== target).map((name) => ({ name, role: "data" as const, found: true })), ...(target ? [{ name: target, role: "target" as const, found: have.has(target) }] : [])]
+  const lacking = table.filter((r) => !r.found).length
+  const verdict: ReadVerdict = datasetMismatch(head, facts)
+    ? { tone: "fail", title: `AAS 와 맞지 않는 열이 ${lacking}개 있어요`, todo: "AAS 와 같은 열의 데이터셋(CSV)을 다시 올려 주세요." }
+    : c.aasInputs && target
+      ? { tone: "ok", title: "AAS 와 열이 맞아요", todo: null }
+      : { tone: "info", title: "AAS 에 정의가 없는 칸은 맞대지 못했어요", todo: null }
+  return { state: "read", rows, columns: `${all.length}개`, columnNames: shown(all), inputs, target: targetText, lines, table, verdict }
 }

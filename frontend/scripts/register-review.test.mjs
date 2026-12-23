@@ -148,10 +148,11 @@ test("알림 ① 기준 답의 열이 출력 이름과 다르다", async () => {
   assert.match(found[0].text, /기준 답의 열은 target · extra, 적은 출력 이름은 predicted 입니다/)
 })
 
-test("알림 ② 데이터셋 파일에 타깃 열이 없다 — 읽을 일이 없는 길에서는 막지 않고 알린다", async () => {
-  const found = await notices({ ...zip, datasetFile: file("other.csv", "a,b,c\n1,2,3\n") })
-  assert.deepEqual(found.map((n) => [n.id, n.field]), [["dataset-target", "dataset.file"]])
-  assert.match(found[0].text, /데이터셋 파일에 타깃 열 〈target〉이 없습니다\(파일의 열: a · b · c\)/)
+test("② 데이터셋 파일에 타깃 열이 없으면 묶음(zip) 길에서도 ① 단계가 막는다 — 알림이 아니다(12-23 사람)", async () => {
+  const blocked = await at({ ...zip, datasetFile: file("other.csv", "a,b,c\n1,2,3\n") })
+  assert.deepEqual(blocked.check.missing.map((m) => m.key), ["dataset.file"])
+  assert.match(blocked.check.missing[0].message, /데이터셋에 맞히는 열 〈target〉이 없어요/)
+  assert.equal(blocked.check.states.dataset.kind, "error")
   assert.deepEqual(await notices({ ...zip, datasetFile: csv }), [])
 })
 
@@ -193,10 +194,9 @@ test("화면: 알릴 것이 없으면 알림 상자 자체가 없고, 보낼 값
   for (const line of ["이대로 등록할까요?", "묶음 파일 (Bundle) m.zip", "타깃 열 (Target) target", "데이터셋 파일 (Dataset) train.csv", "AI 페어 공개 범위 (Visibility) 공개"]) assert.ok(seen.includes(line), line)
 })
 
-test("화면: 알림 넷이 줄마다 「고치러 가기」 와 함께 그려지고, 「등록하기」 는 켜져 있다", async () => {
+test("화면: 알림 셋이 줄마다 「고치러 가기」 와 함께 그려지고, 「등록하기」 는 켜져 있다(타깃 열 없음은 12-23 부터 ① 이 막는다)", async () => {
   const cases = [
     ["answer-outputs", { ...files, inputFile: input, answerFile: file("answer.csv", "target,extra\n3,4\n") }],
-    ["dataset-target", { ...zip, datasetFile: file("other.csv", "a,b,c\n1,2,3\n") }],
     ["framework", { ...files, modelFile: file("m.ubj") }],
     ["modality", { ...zip, datasetFile: file("photo.png") }],
   ]

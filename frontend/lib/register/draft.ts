@@ -6,6 +6,7 @@ import { modalityWordFromFileType, type InferencePrefill } from "@/lib/aas/ai-su
 import { isZipName } from "@/lib/api/model-bundle"
 import { aasBaseModel, aasFileType, aasPythonVersion, aasToolText } from "@/lib/register/aas-values"
 import { autoTable, readDatasetHead, tableRead, type DatasetHead } from "@/lib/register/bundle/auto-input"
+import { datasetMismatch } from "@/lib/register/dataset-read"
 import { judgeMaterials, type Materials } from "@/lib/register/bundle/materials"
 import { readReferenceFile, referenceRows, type ReferenceRead } from "@/lib/register/bundle/reference"
 import { aasInputs, aasPrefill, inferenceFromAas } from "@/lib/register/inference-from-aas"
@@ -242,7 +243,10 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
 
   // 데이터셋 파일을 읽어야 하는 때: 기준 입력을 그 첫 줄로 만들 때, 그리고 분류 값을 그 파일에서 모을 때.
   const needsRead = (builds && !d.inputFile) || problem === "classification"
-  const dataset = datasetFileState({ live: needsRead, fileName: d.datasetFile?.name, labels })
+  let dataset = datasetFileState({ live: needsRead, fileName: d.datasetFile?.name, labels })
+  // 12-23 사람: 데이터셋이 AAS 와 어긋나면 ① 이 완료가 아니고 문제로 보여야 하고, 다음으로 넘어가지 못한다.
+  const mismatch = d.datasetFile && dataset.kind !== "error" && dataset.kind !== "checking" ? datasetMismatch(head, facts) : null
+  if (mismatch) dataset = { kind: "error", message: mismatch }
 
   // 화면 차례(① 데이터셋 → ② 모델 파일 → ③ 추론 정보 → ④ 모델 정보 → ⑤ 공개 범위)대로 쌓는다.
   const missing: Missing[] = []

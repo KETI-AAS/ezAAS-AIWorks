@@ -185,6 +185,13 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
     ),
   }
   const last = SECTIONS.length - 1
+  // 단계 안 파일 칸이 오류면 그 단계는 「문제 있음」 — 완료로 치지 않고 「다음」 을 막는다.
+  const problemOf = (key: SectionKey): string | null => {
+    const s = check.states
+    const bad = key === "dataset" ? [s.dataset] : key === "model" ? [s.model, s.input, s.answer] : []
+    const hit = bad.find((f) => f.kind === "error")
+    return hit && hit.kind === "error" ? hit.message : null
+  }
 
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -201,6 +208,7 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
             open={open === key}
             summary={summaryOf(key, draft, check, facts)}
             guide={STEP_GUIDE[key]}
+            problem={problemOf(key)}
             onOpen={() => show(key)}
             onNext={index === last ? undefined : () => advance(key)}
           >

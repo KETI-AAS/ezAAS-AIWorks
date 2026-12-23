@@ -20,13 +20,14 @@ export const SECTIONS: readonly { key: SectionKey; title: string }[] = [
   { key: "visibility", title: "공개 범위 (Visibility)" },
 ]
 
-/** 단계마다 머리 아래 한 줄: 이 단계에서 올리는 것 · 올리면 무엇이 되나 · 다음 단계. */
-export const STEP_GUIDE: Record<SectionKey, string> = {
-  dataset: "올리는 것: 모델을 학습하거나 시험한 데이터(CSV). 올리면: 앞 줄과 열을 읽어 모델의 입력 · 출력을 정해요. 다음: ② 모델 파일.",
-  model: "올리는 것: 학습을 마친 모델 파일(.cbm · .pkl · .txt · .json 등) 하나, 또는 묶음(.zip). 올리면: 파일 꼴을 확인하고 AAS 와 맞대 봐요. 다음: ③ 추론 정보.",
-  inference: "올리는 것: 없어요 — AAS 에서 읽은 값을 확인만 해요. 확인하면: AI 엔진이 추론 요청을 받는 형식이 정해져요. 다음: ④ 모델 정보.",
-  info: "적는 것: 제목 · 태스크 · 개요 · 키워드. 적으면: 찾아보기와 상세 화면에 보여요. 다음: ⑤ 공개 범위.",
-  visibility: "고르는 것: 공개할지 비공개로 둘지. 고르면: 모델과 데이터셋에 함께 적용돼요. 다음: 등록 내용 확인.",
+/** 단계마다 머리 아래 세 줄: 올리는 것 · 올리면 · 다음. 12-23 사람: 길면 안 읽는다 — 한 줄에 하나씩, 짧게. */
+export type GuideLine = readonly [label: string, text: string]
+export const STEP_GUIDE: Record<SectionKey, readonly GuideLine[]> = {
+  dataset: [["올리는 것", "학습 · 시험에 쓴 데이터(CSV)"], ["올리면", "열을 읽어 AAS 입력 · 출력과 맞대 봐요"], ["다음", "② 모델 파일"]],
+  model: [["올리는 것", "모델 파일 하나, 또는 묶음(.zip)"], ["올리면", "파일 꼴을 확인하고 AAS 와 맞대 봐요"], ["다음", "③ 추론 정보"]],
+  inference: [["올리는 것", "없어요 — AAS 에서 읽은 값을 확인만 해요"], ["확인하면", "추론 요청 형식이 정해져요"], ["다음", "④ 모델 정보"]],
+  info: [["적는 것", "제목 · 태스크 · 개요 · 키워드"], ["적으면", "찾아보기 · 상세 화면에 보여요"], ["다음", "⑤ 공개 범위"]],
+  visibility: [["고르는 것", "공개 또는 비공개"], ["고르면", "모델과 데이터셋에 함께 적용돼요"], ["다음", "등록 내용 확인"]],
 }
 
 const SECTION_OF_KEY: Record<MissingKey, SectionKey> = {
