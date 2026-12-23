@@ -7,6 +7,7 @@ import type { Notice } from "@/lib/register/before-register"
 import type { MissingKey } from "@/lib/register/draft"
 import { errorView } from "@/lib/register/error-words"
 import { FIELD_NAME } from "@/lib/register/field-names"
+import { cn } from "@/lib/utils"
 import type { AasReview, ReviewGroups, ReviewRow } from "@/lib/register/review-rows"
 
 type Props = {
@@ -26,7 +27,10 @@ type Props = {
 
 const link = "shrink-0 self-start rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/10"
 
-export function ReviewStep({ groups, aas = null, notices, error, sending, onEdit, onRegister, onFix, onPickOther }: Props) {
+export function ReviewStep({ groups, aas = null, notices: all, error, sending, onEdit, onRegister, onFix, onPickOther }: Props) {
+  // 0343: 프로그래밍 언어 알림은 화면에서 고칠 칸이 없어 「고치러 가기」 목록이 아니라 모델 카드 안에 둔다.
+  const modelCaution = all.find((n) => n.id === "language") ?? null
+  const notices = all.filter((n) => n.id !== "language")
   const failure = error ? errorView(error) : null
   const action = failure?.action ?? null
   return (
@@ -69,7 +73,7 @@ export function ReviewStep({ groups, aas = null, notices, error, sending, onEdit
         <div className="grid items-stretch gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)]">
           <PairCard part="aas" icon={Network} kind="AAS (Model Hub)" heading={aas?.name ?? ""} rows={aas?.rows.slice(0, 2) ?? []} more={aas?.rows.slice(2) ?? []} />
           <Joint />
-          <PairCard part="model" icon={Boxes} kind="모델 (Model)" {...split(groups.model, FIELD_NAME.title, MODEL_KEYS)} />
+          <PairCard part="model" icon={Boxes} kind="모델 (Model)" {...split(groups.model, FIELD_NAME.title, MODEL_KEYS)} caution={modelCaution?.text ?? null} />
           <Joint />
           <PairCard part="dataset" icon={Database} kind="데이터셋 (Dataset)" {...split(groups.dataset, FIELD_NAME.datasetName, DATASET_KEYS)} />
         </div>
@@ -135,9 +139,9 @@ function Joint() {
   )
 }
 
-function PairCard({ part, icon: Icon, kind, heading, rows, more = [] }: { part: string; icon: typeof Boxes; kind: string; heading: string; rows: readonly ReviewRow[]; more?: readonly ReviewRow[] }) {
+function PairCard({ part, icon: Icon, kind, heading, rows, more = [], caution = null }: { part: string; icon: typeof Boxes; kind: string; heading: string; rows: readonly ReviewRow[]; more?: readonly ReviewRow[]; /** 놓치면 안 될 알림(막지 않는다) */ caution?: string | null }) {
   return (
-    <div data-review-card={part} className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-border">
+    <div data-review-card={part} className={cn("flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4 ring-1", caution ? "ring-warning/70" : "ring-border")}>
       <div className="flex items-start gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <Icon aria-hidden className="size-5" />
@@ -147,6 +151,15 @@ function PairCard({ part, icon: Icon, kind, heading, rows, more = [] }: { part: 
           <span className="break-words text-base font-semibold leading-snug">{heading || "—"}</span>
         </div>
       </div>
+      {caution ? (
+        <p role="note" data-review-caution className="flex items-start gap-2 rounded-lg border border-warning/60 bg-warning/10 px-3 py-2.5 text-sm leading-relaxed">
+          <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0">
+            <span className="block font-semibold">추론은 안 돼요 — 등록만 돼요</span>
+            {caution}
+          </span>
+        </p>
+      ) : null}
       {rows.length ? <Rows rows={rows} /> : null}
       {more.length ? (
         <details className="group mt-auto border-t border-border pt-2 text-sm">

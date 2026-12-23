@@ -4,8 +4,10 @@
 //  · 프레임워크는 파일 꼴(확장자)로 본 도구와 AAS 프레임워크 칸을 맞댄다. LightGBM(.txt) · XGBoost(.json)는 안을 읽었으니 「안을 읽고」 맞댄 것이고, 그 밖은 「파일 꼴만」 본 것이다.
 //  · 문제 유형 · 클래스 수 · 입력 개수 · 입력 이름 · 순서는 안을 읽을 수 있는 파일(LightGBM · XGBoost)과 묶음 안 reference/input 머리글에서만 읽는다.
 //  · AAS 문제 유형이 비어 파일 값으로 채워 넣은 것은 「같음」 으로 세지 않는다. AAS 에는 분류 값이 적히지 않으므로 클래스 수는 맞댈 수 없다.
+//  · 프로그래밍 언어(0343 12-23)는 파일이 아니라 AAS 글과 AI 엔진이 돌리는 언어(파이썬)를 맞댄다 — 「파일과 맞댄 항목 수」 에는 세지 않고, 다름이면 확인할 것에만 든다.
 import { extensionOf, frameworkLabelOf, modelPlan, noRuntimeOfLabel, aasFramework } from "@/lib/register/bundle/tools"
 import { problemWord } from "@/lib/register/code-words"
+import { languageIssue, languageUnknownWhy, LANGUAGE_ITEM, SERVICE_LANGUAGE } from "@/lib/register/language-gate"
 import type { AasFacts } from "@/lib/register/draft"
 import type { InputTruth, ModelInputs } from "@/lib/register/input-truth"
 import type { ModelFacts, Problem } from "@/lib/register/model-read"
@@ -23,6 +25,8 @@ export type MatchRow = {
   why: string | null
   /** 파일 안을 읽은 것이 아니라 파일 꼴(확장자)만 본 것 */
   shape: boolean
+  /** 파일이 아니라 AAS 글만 본 줄(프로그래밍 언어). 「맞댄 항목 수」 에 세지 않는다 */
+  aasOnly?: true
 }
 
 export type MatchVerdict = {
@@ -45,7 +49,8 @@ export const NO_AAS = "AAS 에 없음"
 export type MatchArgs = {
   fileName: string
   got: ModelFacts
-  facts: Pick<AasFacts, "prefill" | "inputs" | "tool">
+  /** language 가 없으면(언어를 넘기지 않은 부름) 프로그래밍 언어 줄을 만들지 않는다 */
+  facts: Pick<AasFacts, "prefill" | "inputs" | "tool"> & Partial<Pick<AasFacts, "language">>
   /** 사람이 고른 문제 유형(빈 글이면 고르지 않음. 파일 값으로 자동 채운 값도 여기 들어온다) */
   chosenProblem: string
   truth: InputTruth
@@ -88,6 +93,15 @@ function frameworkRow(a: MatchArgs): MatchRow {
   const plan = modelPlan(fileName, facts.tool, false)
   const why = got.kind === "zip" ? noRuntimeOfLabel(got.tool) : plan.kind === "blocked" ? plan.reason : plan.note
   return row("프레임워크", fileValue, aasValue, "diff", why ?? `AAS 는 ${aasValue}, 파일은 ${label} 로 보여요 — 확인해 주세요`, shape)
+}
+
+/** AAS 프로그래밍 언어 ↔ AI 엔진이 돌리는 언어(파이썬). 엔진 not_python 관문과 같은 규칙(aas-values languageKindOf). */
+export function languageRow(language: AasFacts["language"]): MatchRow {
+  const aasValue = language.raw ?? NO_AAS
+  const at = (result: MatchResult, why: string | null): MatchRow => ({ ...row(LANGUAGE_ITEM, SERVICE_LANGUAGE, aasValue, result, why), aasOnly: true })
+  if (language.kind === "python") return at("same", null)
+  if (language.kind === "unknown") return at("unable", languageUnknownWhy(language))
+  return at("diff", languageIssue(language))
 }
 
 function problemRow(a: MatchArgs, tabular: Extract<ModelFacts, { kind: "lightgbm" | "xgboost" }> | null): MatchRow | null {
@@ -159,7 +173,8 @@ function inputRows(a: MatchArgs, tabular: Extract<ModelFacts, { kind: "lightgbm"
 
 export function buildMatch(a: MatchArgs): MatchTable {
   const tabular = a.got.kind === "lightgbm" || a.got.kind === "xgboost" ? a.got : null
-  const rows: MatchRow[] = [frameworkRow(a)]
+  // 엔진이 맨 먼저 보는 관문이라 맨 위에 둔다.
+  const rows: MatchRow[] = [...(a.facts.language ? [languageRow(a.facts.language)] : []), frameworkRow(a)]
   const problem = problemRow(a, tabular)
   if (problem) rows.push(problem)
   const classes = classRow(tabular)
@@ -183,9 +198,11 @@ export function buildMatch(a: MatchArgs): MatchTable {
 const modelHasNames = (a: MatchArgs) => !!a.modelInputs
 
 export function verdictOf(rows: readonly MatchRow[], extras: readonly string[], a: Pick<MatchArgs, "fileName">): MatchVerdict {
-  const issues = [...rows.filter((r) => r.result === "diff").map((r) => `${r.item}: 파일은 ${r.fileValue}, AAS 는 ${r.aasValue}${r.why ? ` — ${r.why}` : ""}`), ...extras]
+  const issueOf = (r: MatchRow) => (r.aasOnly ? `${r.item}: ${r.why ?? `AAS 는 ${r.aasValue}`}` : `${r.item}: 파일은 ${r.fileValue}, AAS 는 ${r.aasValue}${r.why ? ` — ${r.why}` : ""}`)
+  const issues = [...rows.filter((r) => r.result === "diff").map(issueOf), ...extras]
   const diffs = issues.length
-  const compared = rows.filter((r) => r.result !== "unable")
+  // AAS 글만 본 줄(프로그래밍 언어)은 파일과 맞댄 것이 아니다 — 「n개 항목을 맞대 봤고」 · 파일 꼴 판단에 세지 않는다.
+  const compared = rows.filter((r) => r.result !== "unable" && !r.aasOnly)
   const inside = compared.filter((r) => !r.shape)
   const ext = extensionOf(a.fileName)
   if (diffs > 0) return { state: "warn", note: `확인할 것 ${diffs}개`, issues }

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { ChevronRight } from "lucide-react"
+import { AlertTriangle, ChevronRight } from "lucide-react"
 
 import { TermTip } from "@/components/ui/term-tip"
 import { cn } from "@/lib/utils"
@@ -17,6 +17,8 @@ import type { ModelReadOut } from "@/lib/register/serving-package"
 import { modelInputsOf, truthOfFacts, type ModelInputs } from "@/lib/register/input-truth"
 
 import { buildMatch } from "@/lib/register/model-match"
+import { languageIssue, ONNX_PATH } from "@/lib/register/language-gate"
+import type { AasLanguage } from "@/lib/register/aas-values"
 
 import { fieldId, FileSlot } from "./fields"
 import { MatchTable } from "./match-table"
@@ -171,6 +173,7 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
 
   return (
     <div className="flex flex-col gap-6">
+      <LanguageNotice language={facts.language} />
       <FileSlot
         id={id("model.file")}
         label={FIELD_NAME.modelFile}
@@ -225,6 +228,28 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
       ) : null}
 
       {draft.path === "files" && !check.passThrough ? <ReferenceFiles scope={scope} draft={draft} check={check} error={error} onChange={onChange} /> : null}
+    </div>
+  )
+}
+
+/**
+ * AAS 프로그래밍 언어가 파이썬이 아니면 ② 맨 위에 늘 보이는 알림(0343 12-23). 모델 파일을 올리기 전에도 보인다 — 엔진은 파일을 보기 전에 언어로 멈춘다.
+ * 「등록은 받고 서빙만 막기」 라 「다음」 · 등록은 막지 않는다. 파이썬이거나 알 수 없으면 그리지 않는다.
+ */
+export function LanguageNotice({ language }: { language: AasLanguage | null | undefined }) {
+  const issue = languageIssue(language)
+  if (!issue) return null
+  return (
+    <div role="note" aria-label="확인할 것 — 프로그래밍 언어" data-language-notice className="flex items-start gap-3 rounded-xl border border-warning/60 bg-warning/10 px-4 py-3.5">
+      <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0" />
+      <div className="flex min-w-0 flex-col gap-1 text-sm leading-relaxed">
+        <p className="text-[15px] font-semibold">확인할 것 — 이 모델은 등록은 되지만 추론은 안 돼요</p>
+        <p>{issue}</p>
+        <p className="flex flex-wrap items-center gap-1">
+          <span>{ONNX_PATH}</span>
+          <TermTip k="onnxExport" />
+        </p>
+      </div>
     </div>
   )
 }

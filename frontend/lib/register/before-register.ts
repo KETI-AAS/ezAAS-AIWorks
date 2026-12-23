@@ -4,10 +4,12 @@
 import { modelPlan } from "@/lib/register/bundle/tools"
 import { answerOutputsNote, categoryOfFile, datasetTargetNote, modalityCategoryNote } from "@/lib/register/column-checks"
 import type { AasFacts, Draft, DraftCheck, FileReads, MissingKey } from "@/lib/register/draft"
+import { languageNotice } from "@/lib/register/language-gate"
 import { taskMismatchLine } from "@/lib/register/task-mismatch"
 
 export type Notice = {
-  id: "answer-outputs" | "dataset-target" | "framework" | "modality" | "task"
+  /** language 는 위 목록이 아니라 「AI 페어」 의 모델 카드 안에 보인다(review-step) — 화면에서 고칠 칸이 없다 */
+  id: "language" | "answer-outputs" | "dataset-target" | "framework" | "modality" | "task"
   text: string
   /** 「고치러 가기」 가 데려갈 2단계 칸 */
   field: MissingKey
@@ -20,6 +22,9 @@ export function noticesBefore(d: Draft, facts: AasFacts, check: DraftCheck, read
   const add = (id: Notice["id"], field: MissingKey, text: string | null | undefined) => {
     if (text) out.push({ id, field, text })
   }
+
+  // 0343: AAS 프로그래밍 언어가 파이썬이 아니면 등록은 되지만 추론은 안 된다 — 등록 직전에도 놓치지 않게.
+  add("language", "model.file", languageNotice(facts.language))
 
   const answer = builds && d.answerFile && reads.of.answer === d.answerFile && reads.answer?.ok ? reads.answer.file.columns : []
   if (body) add("answer-outputs", "model.answer", answerOutputsNote(answer, body.output_dimensions.value)?.text)

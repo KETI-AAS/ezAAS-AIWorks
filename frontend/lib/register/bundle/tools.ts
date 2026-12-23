@@ -29,7 +29,8 @@ export const MODEL_ACCEPT = [...TOOLS.map((t) => t.extension), ...OTHER_EXTENSIO
 export const NO_RUNTIME = "이 프레임워크는 AI 엔진에 실행 환경이 없어 등록해도 추론 준비에서 멈춥니다"
 /** .pt · .pth 는 엔진이 확장자로 PyTorch 로 본다. 기준 실행 환경이 없어 서빙 시험을 할 수 없다. */
 export const PYTORCH_NO_RUNTIME = "이 파일은 PyTorch 모델이에요. 지금 AI 엔진에 PyTorch 실행 환경이 없어 서빙 시험을 할 수 없어요"
-export const ONNX_BLOCKED = "ONNX 모델은 아직 안 됩니다"
+// 0343 12-23: ONNX 는 파이썬이 아닌 모델을 서빙하는 길로 정했다(사람 「1번으로 가자」). AI 엔진 쪽 준비(onnx 실행 환경 · 언어 관문)가 끝나기 전까지는 막는다.
+export const ONNX_BLOCKED = "ONNX 모델은 파이썬이 아닌 모델을 서빙하는 길로 준비 중이에요. AI 엔진 준비가 끝나기 전이라 아직 받지 않아요"
 export const toolUnknown = (ext: string) =>
   `파일 꼴(${ext})만으로는 프레임워크를 알 수 없습니다 — AAS 의 프레임워크 칸이 비어 있어 등록해도 추론 준비에서 멈춥니다`
 export const ZIP_IN_MODEL_FIELD = "zip 묶음은 「이전」 으로 돌아가 「묶음(zip)이 있음」 을 골라 올려 주세요"
@@ -39,7 +40,9 @@ export const TOOL_LIMITS: readonly string[] = [
   "CatBoost · XGBoost · LightGBM · scikit-learn 표 모델(숫자 칸)은 모델 파일만 올리면 됩니다(기준 입력은 데이터셋 파일에서 채우고 기준 답은 선택)",
   "표 프레임워크 넷인데 전처리나 파일 꼴이 다르면 실행 코드(entry.py)를 함께 올려 주세요",
   "그 밖의 프레임워크는 AI 엔진에 실행 환경이 없어 아직 안 됩니다",
-  "ONNX · 이미지 · 소리 모델은 아직 안 됩니다",
+  "AI 엔진은 파이썬으로 만든 모델만 돌립니다 — AAS 프로그래밍 언어가 파이썬이 아니면 등록은 되지만 추론은 안 됩니다",
+  "파이썬이 아닌 모델은 ONNX 로 내보내 올리는 길을 준비 중입니다(AI 엔진 준비가 끝나면 열립니다)",
+  "이미지 · 소리 모델은 아직 안 됩니다",
 ]
 
 export function extensionOf(name: string): string {

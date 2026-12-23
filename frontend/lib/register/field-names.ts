@@ -26,6 +26,8 @@ export const FIELD_NAME = {
   modelMatch: "AAS 와 대조 (Cross-check with AAS)",
   servingPackage: "서빙 묶음 (Serving package)",
   directUpload: "직접 올리기 (Manual upload) — 고급",
+  /** ② 모델 파일의 언어 알림이 다는 ⓘ(0343) — 칸이 아니라 알림 안의 말이다 */
+  onnxExport: "ONNX 로 내보내기 (Export to ONNX)",
 } as const
 
 export const WHY = {

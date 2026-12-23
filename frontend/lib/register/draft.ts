@@ -4,7 +4,7 @@ import type { AasEnvironment } from "@/lib/aas/aas-types"
 import type { AasInputs } from "@/lib/aas/inputs"
 import { modalityWordFromFileType, type InferencePrefill } from "@/lib/aas/ai-submodel"
 import { isZipName } from "@/lib/api/model-bundle"
-import { aasBaseModel, aasFileType, aasPythonVersion, aasToolText } from "@/lib/register/aas-values"
+import { aasBaseModel, aasFileType, aasLanguage, aasPythonVersion, aasToolText, type AasLanguage } from "@/lib/register/aas-values"
 import { autoTable, readDatasetHead, tableRead, type DatasetHead } from "@/lib/register/bundle/auto-input"
 import { datasetMismatch } from "@/lib/register/dataset-read"
 import { judgeMaterials, type Materials } from "@/lib/register/bundle/materials"
@@ -52,6 +52,8 @@ export const NO_INFERENCE_EDIT: InferenceEdit = { modality: null, target: null, 
 export type AasFacts = {
   prefill: InferencePrefill
   python: string | null
+  /** 프로그래밍 언어가 파이썬인가(엔진 not_python 관문과 같은 규칙). 파이썬이 아니면 등록은 되고 추론만 안 된다. */
+  language: AasLanguage
   baseModel: string | null
   tool: string
   category: string
@@ -66,6 +68,7 @@ export function aasFactsOf(env: AasEnvironment): AasFacts {
   return {
     prefill,
     python: aasPythonVersion(env),
+    language: aasLanguage(env),
     baseModel: aasBaseModel(env),
     tool: aasToolText(env),
     category: fileType ? modalityWordFromFileType(fileType) : "",
