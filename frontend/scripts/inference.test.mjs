@@ -183,8 +183,8 @@ test("학습 범위 밖은 세기만 하고 막지 않는다 — 표 · 시계�
   const prepared = f.prepareInput(fields, null, { tab: "direct", rows, jsonText: "[]", csv: null })
   assert.equal(prepared.ok, true)
   assert.deepEqual(prepared.input.outOfRange, [0, 2])
-  const json = f.prepareInput(fields, null, { tab: "json", rows: [], jsonText: '[{"sample_a": 11}]', csv: null })
-  assert.deepEqual(json.input.outOfRange, [0])
+  const one = f.prepareInput(fields, null, { tab: "direct", rows: [{ sample_a: "11", sample_b: "3", sample_kind: "one", sample_note: "" }], csv: null })
+  assert.deepEqual(one.input.outOfRange, [0])
   assert.equal(f.rangeText(fields[0]), "학습 범위 0~10")
   assert.equal(f.rangeText({ name: "n", dtype: "float", train_min: null, train_max: null }), null)
 
@@ -209,7 +209,8 @@ test("입력 카드 — 탭 셋 · 기준 입력 · 범위와 「아직 없음�
     text(render(TableInputCard, { fields: fs, state, prepared: f.prepareInput(fs, null, state), attempted: false, baseline: null, sampleCsv: null, answerColumn: null, templateName: "t.csv", disabled: false, onChange() {}, ...more }))
   const direct = { tab: "direct", rows: [{ sample_a: "99", sample_b: "3", sample_kind: "one", sample_note: "" }], jsonText: "[]", csv: null }
   const full = draw([{ ...fields[0], unit: "mm", description: "지어낸 설명" }, ...fields.slice(1)], direct, { baseline: [{ sample_a: 1 }] })
-  assert.match(full, /직접 입력 JSON CSV 기준 입력/)
+  assert.match(full, /직접 입력 CSV 기준 입력/)
+  assert.doesNotMatch(full, /JSON/)
   assert.match(full, /sample_a ?\* 지어낸 설명 단위 mm 학습 범위 0~10/)
   assert.match(full, /범위 밖 1줄 — 그대로 추론할 수 있어요/)
   assert.doesNotMatch(full, /학습 범위 아직 없음/)
@@ -255,7 +256,10 @@ test("꺼진 모델은 켜고 나서 보낸다 — 저장해 둔 입력에만 �
   assert.equal(again.phase, "done")
   assert.deepEqual(again.steps.map((s) => s.state), ["off", "waking", "on"], "끈 뒤 다시 실행하면 꺼짐부터 새 기록")
 
-  const other = await runSample("table-sample-full", (table, f) => ({ tab: "json", rows: [], jsonText: '[{"sample_temp": 55}]', csv: null }))
+  const other = await runSample("table-sample-full", (table, f) => {
+    const base = baselineState(table, f)
+    return { ...base, rows: base.rows.map((r) => ({ ...r, sample_temp: "55" })) }
+  })
   assert.equal(other.last.phase, "failed")
   assert.equal(other.last.error, other.table.replay.noAnswer)
   assert.equal(other.last.result, null)
@@ -340,7 +344,8 @@ test("표 모델 쪽 — 견본 둘이 열리고, 예상 시간은 출처가 준
   const { Inference } = await load("components/works/inference.tsx")
   const fullData = await sampleData("table-sample-full")
   const full = render(Inference, fullData)
-  assert.match(text(full), /직접 입력 JSON CSV 기준 입력/)
+  assert.match(text(full), /직접 입력 CSV 기준 입력/)
+  assert.doesNotMatch(text(full), /JSON/)
   assert.match(full, /value="42\.5"/)
   assert.doesNotMatch(text(full), /예상 시간|켜는 데 보통|자리 잡기|아직 없음 단계|단계 기록 아직 없음|lucide-check/)
   const given = text(render(Inference, { ...fullData, table: { ...fullData.table, extra: { ...fullData.table.extra, expectedReadySeconds: 40 } } }))

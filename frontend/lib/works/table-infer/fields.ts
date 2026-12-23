@@ -183,7 +183,8 @@ export type LoadedCsv = {
   answers: unknown[] | null
 }
 
-export type InputState = { tab: "direct" | "json" | "csv"; rows: TextRow[]; jsonText: string; csv: LoadedCsv | null }
+/** 넣는 방법은 직접 입력 · CSV 둘(JSON 탭은 사람 12-23 지움). */
+export type InputState = { tab: "direct" | "csv"; rows: TextRow[]; csv: LoadedCsv | null }
 
 export type RunInput = {
   rows: Row[]
@@ -203,11 +204,7 @@ export function prepareInput(fields: ScreenFeature[], limits: Row | null | undef
   let rows: Row[]
   let file: Blob | null = null
   let answers: unknown[] | null = null
-  if (state.tab === "json") {
-    const parsed = parseJsonRows(state.jsonText)
-    if (!parsed.ok) return refuse(parsed.message)
-    rows = parsed.rows
-  } else {
+  {
     const csv = state.tab === "csv" ? state.csv : null
     if (state.tab === "csv" && !csv) return refuse("먼저 CSV 파일을 골라 주세요.")
     if (csv?.missingRequired.length) return refuse(`필수 칸이 없어요: ${csv.missingRequired.join(", ")}`)

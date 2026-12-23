@@ -9,7 +9,7 @@ import { TableRunProgress } from "@/components/works/inference-table/run-progres
 import { DemoNote } from "@/components/works/primitives"
 import type { InferenceTable, Model, ScreenFeature } from "@/lib/data-source/contract"
 import type { SourceKind } from "@/lib/data-source/fields"
-import { initialRows, prepareInput, rowsToJsonText, type InputState, type RunInput } from "@/lib/works/table-infer/fields"
+import { initialRows, prepareInput, type InputState, type RunInput } from "@/lib/works/table-infer/fields"
 import { inferencePort } from "@/lib/works/table-infer/port"
 import { answerCheckOf } from "@/lib/works/table-infer/result"
 import { idleView, isRunning, runTable, sleepModel, type InferencePort, type RunView } from "@/lib/works/table-infer/run"
@@ -25,7 +25,7 @@ export function TableWorkbench({ model, table, mode }: { model: Model; table: In
 
   const [input, setInput] = useState<InputState>(() => {
     const rows = initialRows(features, baseline)
-    return { tab: "direct", rows, jsonText: rowsToJsonText(features, rows), csv: null }
+    return { tab: "direct", rows, csv: null }
   })
   const [attempted, setAttempted] = useState(false)
   const [view, setView] = useState<RunView>(idleView)

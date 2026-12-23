@@ -15,10 +15,7 @@ import {
   isOutside,
   kindOf,
   outOfRangeRows,
-  parseJsonRows,
   rangeText,
-  rowsToJsonText,
-  toTextRows,
   type InputState,
   type Prepared,
   type Row,
@@ -27,7 +24,6 @@ import {
 
 const TABS = [
   { id: "direct", label: "직접 입력" },
-  { id: "json", label: "JSON" },
   { id: "csv", label: "CSV" },
 ] as const
 
@@ -37,13 +33,8 @@ const PREVIEW_ROWS = 8
 
 const button = "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
 
-/** 다른 탭으로 옮길 때 적던 값을 같이 옮긴다. */
-export function switchTab(fields: ScreenFeature[], state: InputState, next: InputState["tab"]): InputState {
-  if (next === "json" && state.tab === "direct") return { ...state, tab: next, jsonText: rowsToJsonText(fields, state.rows) }
-  if (next === "direct" && state.tab === "json") {
-    const parsed = parseJsonRows(state.jsonText)
-    return parsed.ok ? { ...state, tab: next, rows: toTextRows(fields, parsed.rows) } : { ...state, tab: next }
-  }
+/** 다른 탭으로 옮긴다(직접 입력 · CSV). 적던 줄과 고른 파일은 그대로 둔다. JSON 탭은 사람 12-23 「json 부분은 모두 지워주고」 로 뺐다. */
+export function switchTab(_fields: ScreenFeature[], state: InputState, next: InputState["tab"]): InputState {
   return { ...state, tab: next }
 }
 
@@ -210,13 +201,6 @@ export function TableInputCard({
 
       {state.tab === "direct" ? (
         <DirectTable fields={fields} rows={state.rows} errors={new Set(errors.map((e) => `${e.row}:${e.field}`))} disabled={disabled} onRows={(rows) => onChange({ ...state, rows })} />
-      ) : null}
-
-      {state.tab === "json" ? (
-        <label className="flex flex-col gap-2">
-          <span className="text-[15px] font-medium">줄마다 객체 하나, 전체는 배열</span>
-          <textarea value={state.jsonText} disabled={disabled} onChange={(e) => onChange({ ...state, jsonText: e.target.value })} rows={10} spellCheck={false} className="rounded-lg border border-input bg-background p-3 font-mono text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
-        </label>
       ) : null}
 
       {state.tab === "csv" ? (
