@@ -9,7 +9,7 @@
 //  · ONNX(.onnx · 0343)는 안을 읽는다(onnx-read): 프레임워크는 내보낸 도구(producer)와 AAS 를, 입력 개수는 [N, k] 의 k 또는 입력 수를,
 //    출력은 개수를 맞댄다. ONNX 의 입력 · 출력 이름(features · predictions 따위)은 내보낸 도구가 붙인 것이라 AAS 이름과 다른 것이 보통이다 —
 //    이름은 입력이 여럿([N, 1] 마다 이름)일 때만 맞댄다.
-import { extensionOf, frameworkLabelOf, modelPlan, noRuntimeOfLabel, aasFramework } from "@/lib/register/bundle/tools"
+import { extensionOf, frameworkLabelOf, modelPlan, torchBundleSay, aasFramework } from "@/lib/register/bundle/tools"
 import { problemWord } from "@/lib/register/code-words"
 import { languageIssue, languageOnnxNote, languageUnknownWhy, servedFileName, LANGUAGE_ITEM, SERVICE_LANGUAGE } from "@/lib/register/language-gate"
 import { onnxInputs, shapeText, usedOutput, type OnnxFacts } from "@/lib/register/onnx-read"
@@ -47,6 +47,8 @@ export type MatchTable = {
   rows: MatchRow[]
   /** 표에 넣지 않은 어긋남(데이터셋과의 맞대기 · 출력이 입력에 섞임 등) 글 */
   extras: string[]
+  /** 어긋남이 아니라 알려 둘 것(막지도 확인을 요구하지도 않는다). 지금은 묶음 안 PyTorch 모델을 CPU 로 띄운다는 알림. */
+  notes: string[]
   verdict: MatchVerdict
 }
 
@@ -75,6 +77,9 @@ export function problemDiff(fileProblem: Problem, aasProblem: string, chosen: st
 
 const row = (item: string, fileValue: string, aasValue: string, result: MatchResult, why: string | null, shape = false): MatchRow => ({ item, fileValue, aasValue, result, why, shape })
 
+/** 묶음 안 모델이 PyTorch 일 때의 할 말(requirements 없음 · 알림). 묶음이 아니거나 PyTorch 가 아니면 둘 다 null. */
+const torchSayOf = (got: ModelFacts) => (got.kind === "zip" ? torchBundleSay(got.tool, { entry: got.has.entry, requirementsUsable: got.requirementsUsable }) : { problem: null, note: null })
+
 const nameList = (names: readonly string[], max = 4) => (names.length > max ? `${names.slice(0, max).join(" · ")} 외 ${names.length - max}개` : names.join(" · "))
 
 function frameworkRow(a: MatchArgs): MatchRow {
@@ -97,9 +102,9 @@ function frameworkRow(a: MatchArgs): MatchRow {
   if (!declared) return row("프레임워크", fileValue, aasValue, "unable", "AAS 프레임워크 칸에서 어느 도구인지 하나로 읽을 수 없어요(이름이 둘 이상이거나 모르는 이름)", shape)
   if (aasFramework(label) === declared) return row("프레임워크", fileValue, aasValue, "same", null, shape)
   // 확장자가 말하는 도구와 AAS 가 다를 때의 알림은 tools.ts 가 이미 정확히 말해 둔 것을 그대로 쓴다.
-  // 묶음은 안의 model/ 파일이 실행 환경 없는 꼴이면 파일 하나 길과 같은 글이다(받기는 그대로 — 12-23 사람 「등록은 받고 서빙만 막기」).
+  // 묶음 안 model/ 이 PyTorch 인데 requirements 가 없으면 그 글이다(받기는 그대로 — 12-23 사람 「등록은 받고 서빙만 막기」).
   const plan = modelPlan(fileName, facts.tool, false)
-  const why = got.kind === "zip" ? noRuntimeOfLabel(got.tool) : plan.kind === "blocked" ? plan.reason : plan.note
+  const why = got.kind === "zip" ? torchSayOf(got).problem : plan.kind === "blocked" ? plan.reason : plan.note
   return row("프레임워크", fileValue, aasValue, "diff", why ?? `AAS 는 ${aasValue}, 파일은 ${label} 로 보여요 — 확인해 주세요`, shape)
 }
 
@@ -259,13 +264,14 @@ export function buildMatch(a: MatchArgs): MatchTable {
   if (tabular && !modelHasNames(a) && tabular.featureCount !== null && a.datasetColumns && tabular.featureCount !== a.datasetColumns.length) {
     extras.push(`모델 파일의 입력 칸은 ${tabular.featureCount}개, 데이터셋 파일의 열은 ${a.datasetColumns.length}개예요 — 확인해 주세요`)
   }
-  // 묶음 안 model/ 파일이 실행 환경 없는 꼴인데 프레임워크 줄이 「다름」 으로 그 글을 말하지 않았으면(AAS 가 같은 도구 · 비었음) 따로 알린다.
-  // 파일 하나 길은 AAS 와 상관없이 막으므로 묶음 길도 AAS 와 상관없이 같은 글을 보인다.
-  const noRuntime = a.got.kind === "zip" ? noRuntimeOfLabel(a.got.tool) : null
-  if (noRuntime && !rows.some((r) => r.result === "diff" && r.why === noRuntime)) extras.push(noRuntime)
+  // 묶음 안 model/ 이 PyTorch 인데 requirements 가 없거나 비었으면, 프레임워크 줄이 「다름」 으로 그 글을 말하지 않았을 때(AAS 가 같은 도구 · 비었음) 따로 알린다.
+  // requirements 와 실행 코드가 다 있으면 막지 않고 알림만 남긴다(notes). 실행 코드가 없는 말은 묶음 목록의 entry.py 줄이 한다.
+  const say = torchSayOf(a.got)
+  if (say.problem && !rows.some((r) => r.result === "diff" && r.why === say.problem)) extras.push(say.problem)
+  const notes = say.note ? [say.note] : []
   // 데이터셋에 없는 AAS 항목은 ① 데이터셋 단계가 막는다(12-23) — 모델 파일 대조에 섞지 않는다.
   for (const issue of a.truth.issues) if (issue.kind === "target-in-inputs") extras.push(issue.text)
-  return { rows, extras, verdict: verdictOf(rows, extras, a) }
+  return { rows, extras, notes, verdict: verdictOf(rows, extras, a) }
 }
 
 const modelHasNames = (a: MatchArgs) => !!a.modelInputs

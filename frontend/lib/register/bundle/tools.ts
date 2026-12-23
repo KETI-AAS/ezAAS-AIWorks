@@ -2,6 +2,8 @@
 //  · generated: 아는 도구 넷의 표 모델과 ONNX 로 내보낸 표 모델 — 실행 코드는 우리가 넣는다.
 //  · own-code: 사람이 준 entry.py(와 requirements.txt)를 넣는다. AI 엔진에 실행 환경이 있는 도구일 때만.
 //  · blocked: 등록해도 추론 준비에서 멈출 것을 고른 순간 막는다(엔진 prep/trial_gate.py 는 도구 이름으로 기준 이미지를 고른다 — 표 도구 넷과 onnxruntime).
+//  · PyTorch(.pt · .pth)는 따로 기준 이미지가 없다. 12-23 사람 「CPU 로 연다」 — 엔진이 기본 바탕(aas/bento-base) 위에 묶음의 requirements 를 설치해 띄운다.
+//    그래서 모델 파일 하나로는 막고(실행 코드 · requirements 가 없다), zip 묶음에 entry.py 와 requirements.txt 가 함께 있으면 막지 않고 알린다. GPU 는 범위 밖이다.
 import { frameworkWord } from "@/lib/register/code-words"
 
 /** 실행 코드 본(assets/bundle/entry.py)이 아는 알고리즘 이름. scikit-learn 은 학습 묶음의 이름(random_forest)을 그대로 쓴다 — joblib 로 여는 갈래다.
@@ -29,8 +31,12 @@ const OTHER_EXTENSIONS = [".bin", ".dat", ".pt", ".pth", ".safetensors", ".h5", 
 export const MODEL_ACCEPT = [...TOOLS.map((t) => t.extension), ...OTHER_EXTENSIONS].join(",")
 
 export const NO_RUNTIME = "이 프레임워크는 AI 엔진에 실행 환경이 없어 등록해도 추론 준비에서 멈춥니다"
-/** .pt · .pth 는 엔진이 확장자로 PyTorch 로 본다. 기준 실행 환경이 없어 서빙 시험을 할 수 없다. */
-export const PYTORCH_NO_RUNTIME = "이 파일은 PyTorch 모델이에요. 지금 AI 엔진에 PyTorch 실행 환경이 없어 서빙 시험을 할 수 없어요"
+/** .pt · .pth 는 엔진이 확장자로 PyTorch 로 본다. 모델 파일 하나로는 띄울 수 없다 — 실행 코드와 requirements 를 묶음으로 올리는 길을 말한다. */
+export const PYTORCH_NEEDS_BUNDLE = "PyTorch 모델은 실행 코드(entry.py)와 requirements.txt(torch 포함)를 모델 파일과 함께 zip 묶음으로 올려 주세요 — AI 엔진이 CPU 로 띄워요"
+/** 묶음 안 PyTorch 모델에 requirements 가 없거나 비었을 때(엔진 까닭 낱말 requirements_needed 와 같은 뜻). */
+export const PYTORCH_NEEDS_REQUIREMENTS = "PyTorch 모델은 AI 엔진에 따로 실행 환경이 없어 묶음의 requirements.txt 로 설치해야 해요 — requirements 를 함께 올려 주세요"
+/** 묶음 안 PyTorch 모델에 실행 코드와 requirements 가 다 있을 때의 알림(막지 않는다). */
+export const PYTORCH_BUNDLE_NOTE = "PyTorch 는 AI 엔진 기본 바탕 위에 requirements 를 설치해 CPU 로 띄워요. 설치에 몇 분 걸릴 수 있어요."
 export const toolUnknown = (ext: string) =>
   `파일 꼴(${ext})만으로는 프레임워크를 알 수 없습니다 — AAS 의 프레임워크 칸이 비어 있어 등록해도 추론 준비에서 멈춥니다`
 export const ZIP_IN_MODEL_FIELD = "zip 묶음은 「이전」 으로 돌아가 「묶음(zip)이 있음」 을 골라 올려 주세요"
@@ -40,6 +46,7 @@ export const TOOL_LIMITS: readonly string[] = [
   "CatBoost · XGBoost · LightGBM · scikit-learn 표 모델(숫자 칸)은 모델 파일만 올리면 됩니다(기준 입력은 데이터셋 파일에서 채우고 기준 답은 선택)",
   "ONNX 로 내보낸 표 모델(.onnx · 숫자 칸)도 모델 파일만 올리면 됩니다 — 어느 언어 · 도구로 만들었든 ONNX 런타임으로 돌립니다",
   "표 프레임워크 넷인데 전처리나 파일 꼴이 다르면 실행 코드(entry.py)를 함께 올려 주세요",
+  "PyTorch 모델(.pt · .pth)은 실행 코드(entry.py)와 requirements.txt(torch 포함)를 모델 파일과 함께 zip 묶음으로 올리면 AI 엔진이 CPU 로 띄웁니다(설치에 몇 분 걸릴 수 있어요 · GPU 는 아직 안 됩니다)",
   "그 밖의 프레임워크는 AI 엔진에 실행 환경이 없어 아직 안 됩니다",
   "AI 엔진은 파이썬으로 만든 모델만 돌립니다 — AAS 프로그래밍 언어가 파이썬이 아니면 ONNX 로 내보내 올려야 추론됩니다(그대로 올리면 등록은 되지만 추론은 안 됩니다)",
   "이미지 · 소리 모델은 아직 안 됩니다(ONNX 도 숫자 표 입력만 됩니다)",
@@ -58,10 +65,18 @@ const OTHER_FRAMEWORK_LABELS: Readonly<Record<string, string>> = { ".pt": "PyTor
 /** 파일 꼴(확장자)이 말하는 프레임워크 이름표. 모르면 null. 파일 하나 길과 묶음 안 model/ 파일이 같은 규칙을 쓴다. */
 export const frameworkLabelOf = (fileName: string): string | null => toolOf(fileName)?.label ?? OTHER_FRAMEWORK_LABELS[extensionOf(fileName)] ?? null
 
-/** 프레임워크 이름표(frameworkLabelOf 의 값)가 AI 엔진에 실행 환경이 없는 것이면 그 글, 아니면 null. 표식으로 알아본 묶음 안 파일도 같은 글을 쓴다. */
-export function noRuntimeOfLabel(label: string | null | undefined): string | null {
-  if (label === "PyTorch") return PYTORCH_NO_RUNTIME
-  return null
+/** requirements.txt 글에 설치할 줄이 하나라도 있나(빈 줄 · # 주석만이면 false). 엔진도 주석만 있는 것은 「얹을 것 없음」 으로 본다. */
+export const hasRequirementLines = (text: string): boolean => text.split(/\r?\n/).some((l) => l.trim() !== "" && !l.trim().startsWith("#"))
+
+/** 묶음 안 모델이 PyTorch 일 때 화면이 할 말. 막지는 않는다(받기는 그대로 — 엔진이 서빙 시험에서 다시 본다).
+ *  · problem: requirements 가 없거나 비었다(엔진 requirements_needed) — 확인할 것.
+ *  · note: 실행 코드와 requirements 가 다 있다 — 알림.
+ *  · 실행 코드가 없으면 둘 다 null: 그 말은 묶음 목록의 entry.py 줄(AI 엔진이 모델을 띄울 수 없어요)이 이미 한다.
+ *  PyTorch 가 아니면 둘 다 null. */
+export function torchBundleSay(label: string | null | undefined, parts: { entry: boolean; requirementsUsable: boolean }): { problem: string | null; note: string | null } {
+  if (label !== "PyTorch") return { problem: null, note: null }
+  if (!parts.requirementsUsable) return { problem: PYTORCH_NEEDS_REQUIREMENTS, note: null }
+  return { problem: null, note: parts.entry ? PYTORCH_BUNDLE_NOTE : null }
 }
 
 /** PyTorch 저장본(torch.save)은 zip 이고 torch 가 첫 항목으로 「<뿌리>/data.pkl」 을 쓴다(0343 실제 가중치로 확인 · 엔진 prep/surface.py 도 둘째 조각을 본다).
@@ -74,10 +89,10 @@ export function isTorchArchiveHead(head: Uint8Array): boolean {
   return parts.length === 2 && parts[1] === "data.pkl"
 }
 
-/** 확장자로 프레임워크는 아는데 AI 엔진에 실행 환경이 없어 추론 준비에서 멈출 꼴이면 그 글, 아니면 null. 파일 하나 길(막음)과 묶음 길(알림)이 같은 글을 쓴다. */
+/** 확장자로 프레임워크는 아는데 모델 파일 하나로는 띄울 수 없는 꼴이면 그 글, 아니면 null. 파일 하나 길(막음)이 쓴다 — 묶음 길은 torchBundleSay. */
 export function noRuntimeReason(fileName: string): string | null {
   const ext = extensionOf(fileName)
-  if (ext === ".pt" || ext === ".pth") return PYTORCH_NO_RUNTIME
+  if (ext === ".pt" || ext === ".pth") return PYTORCH_NEEDS_BUNDLE
   return null
 }
 
@@ -146,5 +161,6 @@ export function modelPlan(fileName: string, aasToolText: string, hasOwnCode: boo
     if (declared !== tool.framework) return mismatch(tool, declared)
     return hasOwnCode ? { kind: "own-code", note: null } : { kind: "generated", tool, note: null }
   }
+  if (declared === "pytorch") return blocked(PYTORCH_NEEDS_BUNDLE)
   return declared && RUNNABLE.has(declared) ? { kind: "own-code", note: null } : blocked(NO_RUNTIME)
 }

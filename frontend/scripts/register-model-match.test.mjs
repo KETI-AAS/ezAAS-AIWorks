@@ -40,7 +40,7 @@ const R = await load("lib/register/model-review.ts")
 const M = await load("lib/register/model-match.ts")
 const { readModelFacts } = await load("lib/register/model-read.ts")
 const { truthOfFacts, modelInputsOf } = await load("lib/register/input-truth.ts")
-const { modelPlan, PYTORCH_NO_RUNTIME } = await load("lib/register/bundle/tools.ts")
+const { modelPlan, PYTORCH_NEEDS_BUNDLE, PYTORCH_NEEDS_REQUIREMENTS, PYTORCH_BUNDLE_NOTE, TOOL_LIMITS } = await load("lib/register/bundle/tools.ts")
 const { MatchTable } = await load("components/works/register-input/match-table.tsx")
 const { ReviewSteps } = await load("components/works/register-input/review-steps.tsx")
 
@@ -216,12 +216,18 @@ test("표 그리기: 항목 · 파일에서 읽은 값 · AAS 값 · 결과(같�
   assert.match(text(renderToStaticMarkup(React.createElement(ReviewSteps, { steps, reading: false }))), /AAS 와 대조 \(참고\)/)
 })
 
-test(".pt · .pth 막힘 글은 무엇이 문제인지 정확히 말한다(PyTorch 모델 · 실행 환경 없음 · 서빙 시험 불가)", () => {
-  for (const name of ["w.pth", "w.pt"]) assert.deepEqual(modelPlan(name, "PyTorch", false), { kind: "blocked", reason: "이 파일은 PyTorch 모델이에요. 지금 AI 엔진에 PyTorch 실행 환경이 없어 서빙 시험을 할 수 없어요" })
-  assert.equal(PYTORCH_NO_RUNTIME, modelPlan("w.pth", "", true).reason)
+test(".pt · .pth 파일 하나는 막고, 무엇을 하면 되는지(실행 코드 · requirements 를 zip 묶음으로) 말한다", () => {
+  const said = "PyTorch 모델은 실행 코드(entry.py)와 requirements.txt(torch 포함)를 모델 파일과 함께 zip 묶음으로 올려 주세요 — AI 엔진이 CPU 로 띄워요"
+  for (const name of ["w.pth", "w.pt"]) assert.deepEqual(modelPlan(name, "PyTorch", false), { kind: "blocked", reason: said })
+  assert.equal(PYTORCH_NEEDS_BUNDLE, said)
+  assert.equal(PYTORCH_NEEDS_BUNDLE, modelPlan("w.pth", "", true).reason, "실행 코드를 따로 골라도 파일 하나로는 막힌다")
+  // 확장자가 다른 가중치라도 AAS 가 PyTorch 면 같은 안내
+  assert.equal(modelPlan("w.bin", "PyTorch 2.5", false).reason, said)
+  assert.equal(modelPlan("w.bin", "TensorFlow 2", false).reason, "이 프레임워크는 AI 엔진에 실행 환경이 없어 등록해도 추론 준비에서 멈춥니다", "그 밖의 프레임워크는 그대로")
+  assert.ok(TOOL_LIMITS.some((l) => /PyTorch/.test(l) && /requirements/.test(l) && /CPU/.test(l)), "한계 글에 PyTorch 길이 있다")
 })
 
-test("묶음(zip) 안 model/ 의 .pth · .onnx 도 파일 하나 길과 같은 규칙으로 알아보고, 실행 환경이 없는 꼴이면 같은 막힘 글을 보인다(받기는 그대로)", async () => {
+test("묶음(zip) 안 model/ 의 .pth · .onnx 도 파일 하나 길과 같은 규칙으로 알아보고, PyTorch 는 실행 코드 · requirements 가 있으면 알림, requirements 가 없으면 확인할 것(받기는 그대로)", async () => {
   const zip = async (entries) => (await R.reviewModelFile(new File([await (await load("lib/register/bundle/store-zip.ts")).storeZip(entries.map(([n, c]) => ({ name: n, data: new Blob([c]) })))], "pack.zip"), () => {}))
   const torch = await zip([["entry.py", "x"], ["requirements.txt", "pkg-a==1"], ["model/w.pth", "m"], ["reference/input.json", JSON.stringify([{ pa: 1, pb: 2 }])]])
   assert.equal(torch.facts.tool, "PyTorch")
@@ -232,21 +238,55 @@ test("묶음(zip) 안 model/ 의 .pth · .onnx 도 파일 하나 길과 같은 �
     const modelInputs = modelInputsOf(torch.facts, torch.refInput)
     return M.buildMatch({ fileName: "pack.zip", got: torch.facts, facts, chosenProblem: "", truth: truthOfFacts(facts, modelInputs, null), modelInputs, datasetColumns: null })
   }
-  // AAS 가 다른 도구: 프레임워크 줄이 다름이고 까닭은 파일 하나 길과 같은 글
+  assert.equal(torch.facts.requirementsUsable, true, "목록에서 본 requirements.txt 는 비지 않았다")
+  // 실행 코드와 requirements 가 다 있다: 막지도 확인을 요구하지도 않고 CPU 로 띄운다는 알림만
+  for (const tool of ["PyTorch 2.1", ""]) {
+    const t = build(tool)
+    assert.deepEqual(t.notes, [PYTORCH_BUNDLE_NOTE], tool)
+    assert.equal(t.extras.length, 0, tool)
+    assert.notEqual(t.verdict.state, "warn", tool)
+  }
+  // AAS 가 다른 도구: 프레임워크 줄은 여전히 다름이지만 까닭은 「다른 도구」 지 실행 환경 없음이 아니다
   const other = build("scikit-learn 1.7")
   assert.equal(rowOf(other, "프레임워크").result, "diff")
   assert.equal(rowOf(other, "프레임워크").fileValue, "PyTorch (묶음 안 model/ 파일 꼴)")
-  assert.equal(rowOf(other, "프레임워크").why, PYTORCH_NO_RUNTIME)
-  assert.equal(rowOf(other, "프레임워크").why, modelPlan("w.pth", "scikit-learn", false).reason, "파일 하나 길과 같은 글")
+  assert.match(rowOf(other, "프레임워크").why, /파일은 PyTorch 로 보여요/)
   assert.equal(other.verdict.state, "warn")
-  assert.ok(!other.verdict.note.includes("어긋난 것이 없어요"))
-  assert.equal(other.verdict.issues.filter((l) => l.includes(PYTORCH_NO_RUNTIME)).length, 1, "같은 글을 두 번 말하지 않는다")
-  // AAS 도 PyTorch(같음)이거나 비었어도 실행 환경이 없다는 글은 보인다 — 파일 하나 길은 AAS 와 상관없이 막는다
-  for (const tool of ["PyTorch 2.1", ""]) {
-    const t = build(tool)
-    assert.equal(t.verdict.state, "warn", tool)
-    assert.ok(t.extras.includes(PYTORCH_NO_RUNTIME), tool)
+  assert.deepEqual(other.notes, [PYTORCH_BUNDLE_NOTE])
+  // 그 알림 줄이 화면에 그려진다
+  const shown = text(renderToStaticMarkup(React.createElement(MatchTable, { table: build("PyTorch 2.1") })))
+  assert.ok(shown.includes(PYTORCH_BUNDLE_NOTE))
+  assert.ok(shown.includes("설치에 몇 분 걸릴 수 있어요"))
+  assert.ok(!text(renderToStaticMarkup(React.createElement(MatchTable, { table: build("PyTorch 2.1") }))).includes("requirements 를 함께 올려 주세요"))
+  // requirements 가 없거나 빈 줄 · 주석만이면: 확인할 것으로 requirements 를 함께 올리라고 말한다(알림은 없다). AAS 가 달라도 같은 글이 한 번만
+  const refInput = JSON.stringify([{ pa: 1, pb: 2 }])
+  const bundle = async (...extra) => R.reviewModelFile(new File([await (await load("lib/register/bundle/store-zip.ts")).storeZip([["entry.py", "x"], ["model/w.pth", "m"], ["reference/input.json", refInput], ...extra].map(([n, c]) => ({ name: n, data: new Blob([c]) })))], "pack.zip"), () => {})
+  const buildOf = (rv, tool) => {
+    const facts = aasFacts({ tool, inputs: ["pa", "pb"] })
+    const modelInputs = modelInputsOf(rv.facts, rv.refInput)
+    return M.buildMatch({ fileName: "pack.zip", got: rv.facts, facts, chosenProblem: "", truth: truthOfFacts(facts, modelInputs, null), modelInputs, datasetColumns: null })
   }
+  for (const extra of [[], [["requirements.txt", ""]], [["requirements.txt", "# 주석만\n\n   # 둘째 줄\n"]]]) {
+    const rv = await bundle(...extra)
+    assert.equal(rv.facts.requirementsUsable, false, JSON.stringify(extra))
+    for (const tool of ["PyTorch 2.1", "", "scikit-learn 1.7"]) {
+      const t = buildOf(rv, tool)
+      assert.deepEqual(t.notes, [], tool)
+      assert.equal(t.verdict.state, "warn", tool)
+      assert.equal(t.verdict.issues.filter((l) => l.includes(PYTORCH_NEEDS_REQUIREMENTS)).length, 1, `${tool}: 같은 글을 두 번 말하지 않는다`)
+    }
+  }
+  assert.match(PYTORCH_NEEDS_REQUIREMENTS, /requirements 를 함께 올려 주세요$/)
+  // 목록만 본 크기 판정(주석만인 글은 풀어 읽어야 알 수 있다)과 풀어 읽은 판정이 다르다
+  const commentOnly = await bundle(["requirements.txt", "# only\n"])
+  const listedOnly = M && (await load("lib/register/model-read.ts")).zipFactsOf(commentOnly.items)
+  assert.equal(listedOnly.requirementsUsable, true, "목록만으로는 크기 0 이 아니면 쓸 수 있다고 본다")
+  // 실행 코드가 없으면 알림도 없고(말은 묶음 목록의 entry.py 줄), requirements 가 없으면 그 말은 한다
+  const noEntry = async (...extra) => R.reviewModelFile(new File([await (await load("lib/register/bundle/store-zip.ts")).storeZip([["model/w.pth", "m"], ["reference/input.json", refInput], ...extra].map(([n, c]) => ({ name: n, data: new Blob([c]) })))], "pack.zip"), () => {})
+  const noEntryReq = buildOf(await noEntry(["requirements.txt", "torch==2.5.1\n"]), "PyTorch")
+  assert.deepEqual([noEntryReq.notes, noEntryReq.extras], [[], []])
+  assert.ok(noEntryReq.rows.length > 0)
+  assert.ok(buildOf(await noEntry(), "PyTorch").extras.includes(PYTORCH_NEEDS_REQUIREMENTS))
   // 표 도구 묶음은 그대로
   const cbm = await zip([["entry.py", "x"], ["model/m.cbm", "m"]])
   assert.deepEqual([cbm.facts.tool, cbm.facts.modelFile], ["CatBoost", "model/m.cbm"])
@@ -273,11 +313,21 @@ test("묶음 안 model/ 파일 이름을 바꾼 PyTorch 저장본(.bin)도 앞 �
   }
   const t = build(renamed)
   assert.equal(rowOf(t, "프레임워크").fileValue, "PyTorch (묶음 안 model/ 파일 앞 표식)")
-  assert.equal(rowOf(t, "프레임워크").why, PYTORCH_NO_RUNTIME)
+  assert.deepEqual(t.notes, [], "AAS 가 다른 도구면 알림 대신 확인할 것이 앞선다 — requirements 가 없어 그 글이 프레임워크 줄에 붙는다")
+  assert.equal(rowOf(t, "프레임워크").why, PYTORCH_NEEDS_REQUIREMENTS, "이 묶음엔 requirements 가 없다")
   assert.equal(t.verdict.state, "warn")
   // 표식도 없는 모르는 파일: 입력은 맞댔어도 프레임워크를 맞대지 못했다고 말한다
   const unknown = build(await review(new Blob(["not a model"])))
   assert.equal(rowOf(unknown, "프레임워크").result, "unable")
   assert.equal(unknown.verdict.state, "ok")
   assert.match(unknown.verdict.note, /어긋난 것이 없어요 — 프레임워크는 맞대지 못했어요$/)
+})
+
+test("고르는 칸: 파일 하나 .pth 는 오류로 묶음 길을 안내하고, .pt 는 올릴 재료 판정에서 막히며, zip 은 막지 않는다", async () => {
+  const { modelFileState } = await load("lib/register/step2-choice.ts")
+  assert.deepEqual(modelFileState({ live: true, fileName: "w.pth" }), { kind: "error", message: PYTORCH_NEEDS_BUNDLE })
+  assert.deepEqual(modelFileState({ live: true, fileName: "pack.zip" }), { kind: "ok" })
+  assert.equal(modelPlan("w.pt", "PyTorch", false).reason, PYTORCH_NEEDS_BUNDLE)
+  assert.match(PYTORCH_NEEDS_BUNDLE, /zip 묶음으로 올려 주세요/)
+  assert.doesNotMatch(PYTORCH_NEEDS_BUNDLE, /실행 환경이 없/, "더는 「실행 환경 없음」 이라 하지 않는다")
 })

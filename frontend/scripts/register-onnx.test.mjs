@@ -205,7 +205,6 @@ test("도구 표: .onnx 는 아는 도구(만든 실행 코드 · onnx 갈래) �
   assert.deepEqual(T.toolOf("m.onnx"), { extension: ".onnx", algorithm: "onnx", label: "ONNX", framework: "onnx" })
   assert.equal(T.MODEL_ACCEPT.split(",").filter((e) => e === ".onnx").length, 1, "고르기 창에 한 번만")
   assert.equal(T.noRuntimeReason("m.onnx"), null)
-  assert.equal(T.noRuntimeOfLabel("ONNX"), null)
   assert.equal(T.frameworkLabelOf("model/m.onnx"), "ONNX")
   for (const aas of ["", "CatBoost 1.2", "ONNX", "R randomForest", "PyTorch → ONNX"]) {
     const plan = T.modelPlan("m.onnx", aas, false)

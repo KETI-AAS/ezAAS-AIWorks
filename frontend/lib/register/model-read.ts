@@ -13,7 +13,7 @@ export type Problem = "classification" | "regression"
 export type ZipParts = { entry: boolean; requirements: boolean; meta: boolean; model: boolean; refInput: boolean; refOutput: boolean }
 
 export type ModelFacts =
-  | { kind: "zip"; has: ZipParts; missing: string[]; tool: string | null; /** 프레임워크를 알아본 model/ 안 파일. 없으면 null */ modelFile: string | null; /** 확장자가 아니라 파일 앞 표식으로 알아봤나 */ byMarker?: boolean }
+  | { kind: "zip"; has: ZipParts; /** requirements.txt 가 있고 설치할 줄이 있나. 목록만 본 때는 크기가 0 이 아니면 true, 파일을 풀어 읽은 때(review)는 빈 줄 · # 주석만이면 false */ requirementsUsable: boolean; missing: string[]; tool: string | null; /** 프레임워크를 알아본 model/ 안 파일. 없으면 null */ modelFile: string | null; /** 확장자가 아니라 파일 앞 표식으로 알아봤나 */ byMarker?: boolean }
   | { kind: "lightgbm" | "xgboost"; problem: Problem | null; classes: number | null; features: string[] | null; featureCount: number | null }
   | OnnxFacts
   | { kind: "tool-only"; tool: string | null; ext: string }
@@ -73,7 +73,8 @@ export function zipFactsOf(items: ZipItem[] | null | undefined): ModelFacts {
   const missing = (Object.keys(has) as (keyof ZipParts)[]).filter((k) => !has[k]).map((k) => PART_NAMES[k])
   // 파일 하나 길과 같은 규칙(확장자)으로 알아본다 — 표 도구 넷뿐 아니라 PyTorch · ONNX 도(실행 환경이 없는 꼴을 묶음 길도 알리게).
   const inner = files.find((n) => n.startsWith("model/") && frameworkLabelOf(n)) ?? null
-  return { kind: "zip", has, missing, tool: inner ? frameworkLabelOf(inner) : null, modelFile: inner }
+  const requirementsItem = items.find((i) => i.name === "requirements.txt")
+  return { kind: "zip", has, requirementsUsable: !!requirementsItem && requirementsItem.size > 0, missing, tool: inner ? frameworkLabelOf(inner) : null, modelFile: inner }
 }
 
 /** LightGBM 의 objective 첫 낱말 → 문제 유형. 모르는 것(순위 · 교차 엔트로피 따위)은 null. */
