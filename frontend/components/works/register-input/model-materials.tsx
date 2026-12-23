@@ -12,13 +12,13 @@ import { FIELD_NAME, WHY } from "@/lib/register/field-names"
 import { applyMatch, initialSteps, reviewModelFile, toolLabelOf, countFiles, type RefInput, type ReviewStep } from "@/lib/register/model-review"
 import type { ZipItem } from "@/lib/register/bundle/zip-top"
 import type { ModelFacts, Problem } from "@/lib/register/model-read"
+import type { ModelReadOut } from "@/lib/register/serving-package"
 import { modelInputsOf, truthOfFacts, type ModelInputs } from "@/lib/register/input-truth"
 
 import { buildMatch } from "@/lib/register/model-match"
 
 import { fieldId, FieldError, FileSlot } from "./fields"
 import { MatchTable } from "./match-table"
-import { PackagePanel } from "./package-panel"
 import { ReviewSteps } from "./review-steps"
 
 type Props = {
@@ -31,6 +31,8 @@ type Props = {
   onChange: (next: (draft: Draft) => Draft) => void
   /** 모델 파일이 말하는 입력 이름과 데이터셋 파일의 열을 읽을 때마다 알린다(② 추론 정보의 입력 맞대기가 쓴다) */
   onInputs?: (read: InputsRead) => void
+  /** 올린 모델 파일(또는 묶음)을 읽은 결과를 알린다(맨 아래 「서빙 묶음」 이 쓴다) */
+  onRead?: (read: ModelReadOut) => void
 }
 
 /** ① 에서 읽어 ② 로 넘기는 것. 읽지 못했거나 아직 안 읽은 쪽은 null. */
@@ -94,7 +96,7 @@ export function columnsWarning(features: string[] | null, featureCount: number |
 }
 
 /** 모델 파일 한 칸 + 파일에서 알아낸 것(빠진 칸은 오른쪽 「남은 입력 항목」 한 곳에서만 — 사람 12-23). 묶음(zip)이든 모델 파일이든 같은 칸에 올린다. */
-export function ModelMaterials({ scope, draft, facts, check, error, onChange, onInputs }: Props) {
+export function ModelMaterials({ scope, draft, facts, check, error, onChange, onInputs, onRead }: Props) {
   const id = (key: MissingKey) => fieldId(scope, key)
   const file = draft.modelFile
   const dataset = draft.datasetFile
@@ -116,6 +118,12 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
       current = false
     }
   }, [file])
+
+  useEffect(() => {
+    if (!file || !onRead) return
+    const mine = read?.of === file ? read : null
+    onRead({ of: file, done: !!mine?.done, facts: mine?.done ? mine.facts : null, items: mine?.done ? mine.items : null, failNote: mine?.done ? (mine.steps.find((s) => s.state === "fail")?.note ?? null) : null })
+  }, [file, read]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 데이터셋 파일의 열은 파일이 입력 칸 이름을 줄 때만 맞대 본다.
   const [columnsRead, setColumnsRead] = useState<ColumnsRead | null>(null)
@@ -212,8 +220,6 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
           )}
         </section>
       ) : null}
-
-      {file && here?.done && got?.kind === "zip" && here.items ? <PackagePanel key={file.name + file.size} scope={scope} file={file} items={here.items} /> : null}
 
       {draft.path === "files" && !check.passThrough ? <ReferenceFiles scope={scope} draft={draft} check={check} error={error} onChange={onChange} /> : null}
     </div>

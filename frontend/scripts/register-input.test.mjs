@@ -200,7 +200,7 @@ test("용어 풀이의 열쇠는 모두 칸 이름(FIELD_NAME) 아니면 추론 
 test("2단계 칸마다 풀이가 있는 이름 뒤에 ⓘ 가 붙고, 정식 용어가 버튼 이름이며 풀이가 설명으로 이어진다", async () => {
   const html = await render(full)
   const tips = tipsOf(html)
-  const expected = ["inference", "modality", "target", "outputNames", "problem", "modelFile", "refInput", "refAnswer", "task", "category", "detailType", "visibility", "python", "baseModel", "datasetRead"]
+  const expected = ["inference", "modality", "target", "outputNames", "problem", "modelFile", "refInput", "refAnswer", "task", "category", "detailType", "visibility", "python", "baseModel", "datasetRead", "servingPackage"]
   for (const key of expected) assert.ok(tips.some((t) => t.term === GLOSSARY[key].term), `${key} 에 ⓘ 가 없다`)
   assert.equal(tips.filter((t) => t.term === GLOSSARY.task.term).length, 2, "모델 · 데이터셋 태스크 두 칸 모두")
   assert.equal(tips.length, expected.length + 3, "태스크 두 칸 + 접힌 「직접 올리기」 안의 기준 입력 · 기준 답 칸이 한 줄의 ⓘ 와 따로 하나씩")

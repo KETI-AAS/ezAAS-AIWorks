@@ -10,6 +10,7 @@ import { datasetReadView } from "@/lib/register/dataset-read"
 import { originOf, type Origin } from "@/lib/register/source-line"
 import { taskMismatchLine } from "@/lib/register/task-mismatch"
 import { truthOfFacts } from "@/lib/register/input-truth"
+import type { ModelReadOut } from "@/lib/register/serving-package"
 import { initialOpen, nextIncomplete, sectionOfKey, sectionStates, SECTIONS, STEP_GUIDE, summaryOf, warningRows, type SectionKey } from "@/lib/register/step-sections"
 import { statusOf } from "@/lib/register/status-items"
 import type { PickedHub } from "@/lib/works/hub-pick"
@@ -19,6 +20,7 @@ import { controlClass, describedBy, fieldId, FileSlot, ValueField } from "./regi
 import { DatasetRead } from "./register-input/dataset-read"
 import { InferenceRows } from "./register-input/inference-rows"
 import { ModelMaterials, type InputsRead } from "./register-input/model-materials"
+import { ServingPackage } from "./register-input/serving-package"
 import { PairVisibility } from "./register-input/pair-visibility"
 import { jumpTo, RemainingPanel, RemainingStrip } from "./register-input/status-panel"
 import { StepSection, stepDomId } from "./register-input/step-section"
@@ -133,6 +135,8 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
   const states = sectionStates(status)
   // ① 에서 읽은 모델 파일의 입력 이름 · 데이터셋 열을 ② 의 입력 맞대기와 「남은 입력 항목」 이 함께 쓴다.
   const [inputsRead, setInputsRead] = useState<InputsRead>({ modelInputs: null, datasetColumns: null })
+  // ② 에서 읽은 모델 파일(zip 이면 안의 목록)을 맨 아래 「서빙 묶음」 이 쓴다.
+  const [modelRead, setModelRead] = useState<ModelReadOut | null>(null)
   const truth = useMemo(() => truthOfFacts(facts, inputsRead.modelInputs, inputsRead.datasetColumns), [facts, inputsRead])
   const warnings = warningRows(truth)
 
@@ -165,7 +169,7 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
   }, [jump]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const bodies: Record<SectionKey, React.ReactNode> = {
-    model: <ModelMaterials scope={scope} draft={draft} facts={facts} check={check} error={ctx.error} onChange={onChange} onInputs={setInputsRead} />,
+    model: <ModelMaterials scope={scope} draft={draft} facts={facts} check={check} error={ctx.error} onChange={onChange} onInputs={setInputsRead} onRead={setModelRead} />,
     inference: <InferenceRows scope={scope} draft={draft} facts={facts} check={check} notice={notice} truth={truth} onChange={onChange} />,
     info: <ModelFields scope={scope} draft={draft} facts={facts} ctx={ctx} notice={notice} onChange={onChange} />,
     dataset: <DatasetFields scope={scope} draft={draft} facts={facts} check={check} reads={reads} ctx={ctx} onChange={onChange} />,
@@ -203,6 +207,7 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
             {bodies[key]}
           </StepSection>
         ))}
+        <ServingPackage scope={scope} draft={draft} check={check} read={draft.modelFile && modelRead?.of === draft.modelFile ? modelRead : null} />
       </div>
       <RemainingPanel status={status} attempted={attempted} warnings={warnings} onGo={(row) => goTo(row.jump)} onNext={onNext} className="hidden xl:sticky xl:top-24 xl:flex" />
     </div>
