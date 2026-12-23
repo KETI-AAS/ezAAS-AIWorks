@@ -3,8 +3,9 @@ import { notFound } from "next/navigation"
 import Link from "next/link"
 
 import { NotYet } from "@/components/works/not-yet"
-import { ResultPanel } from "@/components/works/register-review/result-panel"
+import { LiveResult } from "@/components/works/register-review/live-result"
 import { dataSource } from "@/lib/data-source"
+import { sourceKind } from "@/lib/data-source/fields"
 
 export const metadata: Metadata = {
   title: "등록 결과 · AI Works",
@@ -30,7 +31,7 @@ export default async function RegistrationResultPage({ params }: { params: Promi
         <p className="text-[15px] leading-relaxed text-muted-foreground">버전 {versionId}</p>
       </header>
       {view ? (
-        <ResultPanel view={view} />
+        <LiveResult view={view} mode={sourceKind()} />
       ) : (
         <section className="flex flex-col items-center gap-3 rounded-2xl bg-card p-8 text-center ring-1 ring-border">
           <h2 className="text-xl font-bold">이 등록 결과를 찾지 못했어요.</h2>
