@@ -13,6 +13,7 @@ import type { SourceKind } from "@/lib/data-source/fields"
 import { inferenceView } from "@/lib/works/inference-entry"
 import { laneOf } from "@/lib/works/inference-lane"
 import { inputSpecOf } from "@/lib/works/io-schema"
+import { runtimeEnvLine } from "@/lib/registry/runtime-view"
 import { useCaseOf } from "@/lib/works/plain"
 
 function Notice({ title, body }: { title: string; body: string | null }) {
@@ -27,7 +28,7 @@ function Notice({ title, body }: { title: string; body: string | null }) {
   )
 }
 
-export function Inference({ model, dataset, entry, detailHref, demo, table, mode = "sample" }: InferencePageData & { mode?: SourceKind }) {
+export function Inference({ model, dataset, entry, detailHref, demo, table, runtime, mode = "sample" }: InferencePageData & { mode?: SourceKind }) {
   const uc = useCaseOf(model.task)
   const lane = laneOf(model.dataType, table?.spec.modality)
   const spec = dataset ? inputSpecOf(model, dataset, lane, demo?.kind === "timeseries" ? demo.values.ranges : null) : null
@@ -76,7 +77,7 @@ export function Inference({ model, dataset, entry, detailHref, demo, table, mode
           items={[
             { label: "입력 텐서", value: model.inputs.map((i) => `${i.name} ${i.shape}`).join(", ") },
             { label: "출력 텐서", value: model.outputs.map((o) => `${o.name} ${o.shape}`).join(", ") },
-            { label: "실행 환경", value: model.supportedEnv.join(", ") || "아직 없음" },
+            { label: "실행 환경", value: runtimeEnvLine(runtime) ?? (model.supportedEnv.join(", ") || "아직 없음") },
             { label: "결과 형식", value: model.outputFormat },
           ]}
         />

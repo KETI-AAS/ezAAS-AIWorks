@@ -5,6 +5,7 @@
  * 여기서는 Home · 쌍 목록 · AI Model 목록 · AI Dataset 목록 페이지가 쓰도록 묶기만 한다.
  */
 import type { AasEnvironment } from "@/lib/aas/aas-types"
+import type { EngineRuntime } from "@/lib/data-source/contract"
 import { inferenceEntryFor } from "@/lib/inference/readiness"
 import type { InferenceEntry } from "@/lib/inference/readiness-reason"
 import {
@@ -25,6 +26,7 @@ import {
   type CatalogResult,
 } from "@/lib/registry/catalog"
 import { datasetNameText } from "@/lib/registry/dataset-name"
+import { loadEngineRuntime } from "@/lib/registry/engine-runtime"
 import { trainLineageFor, type TrainLineage } from "@/lib/registry/train-lineage"
 import type { AssetPair, Dataset, Model } from "@/lib/registry-data"
 
@@ -106,6 +108,8 @@ export type CatalogModelPage = {
   aasEnv: AasEnvironment | null
   /** 추론 가능 판정(AI 엔진 서빙 명세를 읽을 수 있으면 ready). */
   inference: InferenceEntry
+  /** AI 엔진이 이 판을 실제로 실행하는 환경(0343). 못 읽거나 옛 엔진이면 null. */
+  runtime: EngineRuntime | null
   /** 등록한 첫 판 번호와 사람이 고친 값(엔진 어긋남 고치기). */
   registered: { versionId: number; overrides: unknown }
   /** 고른 판 번호. */
@@ -139,7 +143,7 @@ export async function loadCatalogModel(versionId: number): Promise<DetailLoad<Ca
       if (line) dataset = toDataset(datasetFromPairLine(line))
     }
   }
-  const inference = await inferenceEntryFor(model.id)
+  const [inference, runtime] = await Promise.all([inferenceEntryFor(model.id), loadEngineRuntime(versionId)])
   return {
     kind: "ok",
     data: {
@@ -148,6 +152,7 @@ export async function loadCatalogModel(versionId: number): Promise<DetailLoad<Ca
       generatedSummary: d.generated_summary,
       aasEnv: aasEnvironmentFor("model", toAasEnvironment(d.environment)),
       inference,
+      runtime,
       registered: { versionId: d.first_version_id, overrides: d.overrides },
       selectedVersionId: versionId,
       versionIds: d.versions.map((v) => v.ai_model_version_id),
