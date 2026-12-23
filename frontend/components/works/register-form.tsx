@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { aasFactsOf, categoryFromFile, checkDraft, NO_READS, readFiles, type AasFacts, type AssetText, type Draft, type DraftCheck, type FileReads, type MissingKey } from "@/lib/register/draft"
 import { FIELD_NAME, NO_BASE_MODEL, WHY } from "@/lib/register/field-names"
 import { datasetReadView } from "@/lib/register/dataset-read"
+import { aasDatasetUri, loadRegisteredDatasets, reusableDataset, withReusedName, type RegisteredDataset } from "@/lib/register/dataset-reuse"
 import { originOf, type Origin } from "@/lib/register/source-line"
 import { taskMismatchLine } from "@/lib/register/task-mismatch"
 import { truthOfFacts } from "@/lib/register/input-truth"
@@ -19,6 +20,7 @@ import { DETAIL_TYPES_BY_CATEGORY, KEYWORD_SUGGESTIONS, TASK_TYPES, type Visibil
 
 import { controlClass, describedBy, fieldId, FileSlot, ValueField } from "./register-input/fields"
 import { DatasetRead } from "./register-input/dataset-read"
+import { DatasetReuseNotice } from "./register-input/dataset-reuse-notice"
 import { InferenceRows } from "./register-input/inference-rows"
 import { ModelMaterials, type InputsRead } from "./register-input/model-materials"
 import { ServingPackage } from "./register-input/serving-package"
@@ -40,8 +42,22 @@ type StepProps = {
 }
 
 /** 2단계 「자산 정보 입력」. 고른 Hub 항목의 AAS 와 초안으로 그리고, 고른 파일은 여기서 읽는다. */
-export function AssetInputStep({ picked, draft, focus, onChange, onNext }: StepProps) {
+export function AssetInputStep({ picked, draft: typed, focus, onChange, onNext }: StepProps) {
   const facts = useMemo(() => aasFactsOf(picked.environment), [picked.environment])
+  // 이 AAS 의 데이터셋 주소로 이미 등록된 데이터셋이 있으면 알리고 이름을 그 이름으로 잠근다. 못 읽으면(null) 지금처럼 이름을 직접 적는다.
+  const [registered, setRegistered] = useState<RegisteredDataset[] | null>(null)
+  useEffect(() => {
+    let current = true
+    void loadRegisteredDatasets().then((list) => {
+      if (current) setRegistered(list)
+    })
+    return () => {
+      current = false
+    }
+  }, [])
+  const reuse = useMemo(() => reusableDataset(registered, aasDatasetUri(picked.environment)), [registered, picked.environment])
+  // 점검 · 「다음」 으로 넘기는 초안은 잠긴 이름이 얹힌 것이다 — 필수 칸 「데이터셋 이름」 은 채운 것으로 친다.
+  const draft = useMemo(() => withReusedName(typed, reuse), [typed, reuse])
   const [reads, setReads] = useState<FileReads>(NO_READS)
   const { datasetFile: dataset, inputFile: input, answerFile: answer } = draft
   useEffect(() => {
@@ -90,6 +106,7 @@ export function AssetInputStep({ picked, draft, focus, onChange, onNext }: StepP
       focus={focus}
       jump={jump}
       reads={reads}
+      reuse={reuse}
       showError={(key) => attempted || touched.has(key)}
       onTouch={(key) => setTouched((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))}
       onChange={onChange}
@@ -113,6 +130,8 @@ type ViewProps = {
   jump?: JumpRequest | null
   /** 고른 파일을 읽은 결과(① 데이터셋의 「읽은 결과」 가 쓴다). 없으면 읽는 중으로 보인다. */
   reads?: FileReads
+  /** 이 AAS 의 데이터셋 주소로 이미 등록된 데이터셋. 있으면 ① 에 알림이 보이고 이름 칸이 잠긴다. */
+  reuse?: RegisteredDataset | null
   showError: (key: MissingKey) => boolean
   onTouch: (key: MissingKey) => void
   onChange: Change
@@ -121,7 +140,7 @@ type ViewProps = {
 
 type Ctx = { id: (key: MissingKey) => string; error: (key: MissingKey) => string | undefined; done: (key: MissingKey) => boolean; touch: (key: MissingKey) => void }
 
-export function AssetInputView({ scope, draft, facts, check, attempted = false, focus, jump = null, reads = NO_READS, showError, onTouch, onChange, onNext }: ViewProps) {
+export function AssetInputView({ scope, draft, facts, check, attempted = false, focus, jump = null, reads = NO_READS, reuse = null, showError, onTouch, onChange, onNext }: ViewProps) {
   const messageOf = (key: MissingKey) => check.missing.find((m) => m.key === key)?.message
   const ctx: Ctx = {
     id: (key) => fieldId(scope, key),
@@ -177,7 +196,7 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
     model: <ModelMaterials scope={scope} draft={draft} facts={facts} check={check} error={ctx.error} onChange={onChange} onInputs={setInputsRead} onRead={setModelRead} />,
     inference: <InferenceRows scope={scope} draft={draft} facts={facts} check={check} notice={notice} truth={truth} onChange={onChange} />,
     info: <ModelFields scope={scope} draft={draft} facts={facts} ctx={ctx} notice={notice} onChange={onChange} />,
-    dataset: <DatasetFields scope={scope} draft={draft} facts={facts} check={check} reads={reads} ctx={ctx} onChange={onChange} />,
+    dataset: <DatasetFields scope={scope} draft={draft} facts={facts} check={check} reads={reads} reuse={reuse} ctx={ctx} onChange={onChange} />,
     visibility: (
       <PairVisibility
         scope={scope}
@@ -280,7 +299,7 @@ function ModelFields({ scope, draft, facts, ctx, notice, onChange }: { scope: nu
   )
 }
 
-function DatasetFields({ scope, draft, facts, check, reads, ctx, onChange }: { scope: number; draft: Draft; facts: AasFacts; check: DraftCheck; reads: FileReads; ctx: Ctx; onChange: Change }) {
+function DatasetFields({ scope, draft, facts, check, reads, reuse, ctx, onChange }: { scope: number; draft: Draft; facts: AasFacts; check: DraftCheck; reads: FileReads; reuse: RegisteredDataset | null; ctx: Ctx; onChange: Change }) {
   const dataset = draft.dataset
   const fromFile = categoryFromFile(draft.datasetFile)
   const categoryOrigin: Origin = originOf(check.category, { aas: facts.category || null, derived: fromFile ? { value: fromFile, kind: "datasetFile" } : null, editable: true })
@@ -289,6 +308,7 @@ function DatasetFields({ scope, draft, facts, check, reads, ctx, onChange }: { s
   const needsFirstRow = draft.path === "files" && !check.passThrough && !draft.inputFile
   return (
     <>
+      <DatasetReuseNotice reuse={reuse} />
       <FileSlot
         id={ctx.id("dataset.file")}
         label={FIELD_NAME.datasetFile}
@@ -302,7 +322,7 @@ function DatasetFields({ scope, draft, facts, check, reads, ctx, onChange }: { s
       <div className="flex flex-col gap-5">
         <h4 className="text-base font-semibold">데이터셋 설명</h4>
         <div className="grid gap-x-6 gap-y-6 md:grid-cols-2">
-          <TextField className="md:col-span-2" k="dataset.title" label={FIELD_NAME.datasetName} ctx={ctx} value={dataset.title} placeholder="예: 용접 비드 이미지 6천 장" onChange={(title) => patchText(onChange, "dataset", { title })} />
+          <TextField className="md:col-span-2" k="dataset.title" label={FIELD_NAME.datasetName} ctx={ctx} value={dataset.title} locked={reuse?.name} placeholder="예: 용접 비드 이미지 6천 장" onChange={(title) => patchText(onChange, "dataset", { title })} />
           <SelectField k="dataset.category" label={FIELD_NAME.category} ctx={ctx} value={check.category} origin={categoryOrigin} options={Object.keys(DETAIL_TYPES_BY_CATEGORY)} onChange={(category) => onChange((d) => ({ ...d, category, detailType: "" }))} />
           <ValueField id={detailId} label={FIELD_NAME.detailType} origin={originOf(draft.detailType, {})}>
             <select id={detailId} value={details.includes(draft.detailType) ? draft.detailType : ""} onChange={(e) => onChange((d) => ({ ...d, detailType: e.target.value }))} className={cn(controlClass(false), "h-11", !draft.detailType && "text-muted-foreground")}>
@@ -323,21 +343,24 @@ function DatasetFields({ scope, draft, facts, check, reads, ctx, onChange }: { s
   )
 }
 
-function TextField({ k, label, ctx, value, placeholder, className, onChange }: { k: MissingKey; label: string; ctx: Ctx; value: string; placeholder: string; className?: string; onChange: (v: string) => void }) {
+function TextField({ k, label, ctx, value, locked, placeholder, className, onChange }: { k: MissingKey; label: string; ctx: Ctx; value: string; /** 있으면 이 글로 잠긴 칸(읽기 전용) */ locked?: string; placeholder: string; className?: string; onChange: (v: string) => void }) {
   const id = ctx.id(k)
   const error = ctx.error(k)
+  const isLocked = locked !== undefined
   return (
-    <ValueField id={id} label={label} done={ctx.done(k)} error={error} origin={originOf(value, {})} className={className}>
+    <ValueField id={id} label={label} done={ctx.done(k)} error={error} origin={isLocked ? { kind: "reused" } : originOf(value, {})} className={className}>
       <input
         id={id}
-        value={value}
+        value={isLocked ? locked : value}
         maxLength={120}
         placeholder={placeholder}
+        readOnly={isLocked}
+        aria-readonly={isLocked || undefined}
         aria-invalid={!!error}
         aria-describedby={describedBy(id, error)}
         onBlur={() => ctx.touch(k)}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(controlClass(!!error), "h-11")}
+        className={cn(controlClass(!!error), "h-11", isLocked && "bg-muted/50 text-muted-foreground")}
       />
     </ValueField>
   )
