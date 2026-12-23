@@ -87,7 +87,7 @@ export function columnsWarning(features: string[] | null, featureCount: number |
   return null
 }
 
-/** 모델 파일 한 칸 + 파일에서 알아낸 것 + 더 필요한 것. 묶음(zip)이든 모델 파일이든 같은 칸에 올린다. */
+/** 모델 파일 한 칸 + 파일에서 알아낸 것(빠진 칸은 오른쪽 「남은 입력 항목」 한 곳에서만 — 사람 12-23). 묶음(zip)이든 모델 파일이든 같은 칸에 올린다. */
 export function ModelMaterials({ scope, draft, facts, check, error, onChange, onInputs }: Props) {
   const id = (key: MissingKey) => fieldId(scope, key)
   const file = draft.modelFile
@@ -138,7 +138,6 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
     if (fileProblem && !aasProblem) onChange((d) => (d.problem ? d : { ...d, problem: fileProblem }))
   }, [fileProblem, aasProblem]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const needs = check.missing.filter((m) => m.key.startsWith("model."))
   const columns = dataset && columnsRead?.of === dataset ? columnsRead.columns : null
   // 입력 이름을 아는 파일은 입력 맞대기(truth)가 열을 맞대므로 여기서는 이름을 모르고 개수만 아는 파일만 본다(같은 말을 두 번 하지 않는다).
   const notes = [problemWarning(fileProblem, aasProblem, draft.problem), tabular && !tabular.features ? columnsWarning(null, tabular.featureCount, columns) : null].filter((n): n is string => !!n)
@@ -203,16 +202,6 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
               ))}
             </>
           )}
-          {needs.length ? (
-            <div className="flex flex-col gap-1 border-t border-border pt-3">
-              <h5 className="text-sm font-semibold">더 필요한 것</h5>
-              <ul className="flex list-disc flex-col gap-0.5 pl-5 text-sm leading-relaxed text-muted-foreground">
-                {needs.map((m) => (
-                  <li key={m.key}>{m.message}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
         </section>
       ) : null}
 

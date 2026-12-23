@@ -115,7 +115,7 @@ test("문제 유형 · 입력 칸 맞대기: 다를 때만 한 줄, AAS 값은 �
   assert.equal(columnsWarning(["a"], 1, null), null)
 })
 
-test("모델 파일 칸: 파일을 고르면 읽는 동안 「읽는 중」 과 더 필요한 것(model. 열쇠만)이 보인다", () => {
+test("모델 파일 칸: 파일을 고르면 읽는 동안 「읽는 중」 이 보이고, 「더 필요한 것」 목록은 없다(사람 12-23 — 남은 입력 항목 한 곳)", () => {
   const none = { kind: "empty" }
   const check = { states: { model: { kind: "ok" }, input: none, answer: none, dataset: none }, missing: [{ key: "model.title", message: "제목을 입력해 주세요." }, { key: "dataset.title", message: "데이터셋 이름을 입력해 주세요." }], passThrough: false }
   const facts = { prefill: { outputTarget: { value: "y" }, problem: { value: "" } } }
@@ -123,7 +123,8 @@ test("모델 파일 칸: 파일을 고르면 읽는 동안 「읽는 중」 과 
   const html = renderToStaticMarkup(React.createElement(ModelMaterials, { scope: 1, draft, facts, check, error: () => undefined, onChange: () => {} }))
   const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")
   assert.match(text, /파일을 읽는 중이에요/)
-  assert.match(text, /더 필요한 것 제목을 입력해 주세요\./)
+  assert.doesNotMatch(text, /더 필요한 것/)
+  assert.doesNotMatch(text, /제목을 입력해 주세요/)
   assert.doesNotMatch(text, /데이터셋 이름을 입력/)
   const empty = renderToStaticMarkup(React.createElement(ModelMaterials, { scope: 1, draft: { ...draft, path: null, modelFile: null }, facts, check, error: () => undefined, onChange: () => {} }))
   assert.doesNotMatch(empty, /data-model-read/)
