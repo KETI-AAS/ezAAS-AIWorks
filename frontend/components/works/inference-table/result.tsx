@@ -13,6 +13,8 @@ import {
   histogram,
   pageButtons,
   pageRange,
+  predictionKeys,
+  predictionScalars,
   resultCsv,
   significant,
   summarize,
@@ -85,9 +87,12 @@ export function TableResult({
   const shown = Math.min(predictions.length, HEAD_ROWS)
   const { pages, page: at, from, to } = pageRange(page, shown)
   const rows = predictions.slice(from === 0 ? 0 : from - 1, to)
-  const summary = summarize(predictions)
-  const errors = errorStats(predictions, input.answers)
-  const bins = predictions.length > 1 ? histogram(predictions) : []
+  // 예측이 {"A1523": 1.2} 꼴이면 이름을 칸 머리로, 값만 칸에(predictionKeys). 요약 · 분포 · 오차는 이름이 하나일 때 그 값으로 센다
+  const keys = predictionKeys(predictions)
+  const scalars = predictionScalars(predictions)
+  const summary = summarize(scalars)
+  const errors = errorStats(scalars, input.answers)
+  const bins = scalars.length > 1 ? histogram(scalars) : []
   const top = Math.max(1, ...bins.map((b) => b.count))
 
   return (
@@ -150,7 +155,16 @@ export function TableResult({
               {names.map((n) => (
                 <th key={n} scope="col" className="px-3 py-2 font-mono font-medium">{n}</th>
               ))}
-              <th scope="col" className="sticky right-0 bg-muted px-3 py-2 font-semibold text-foreground">예측</th>
+              {keys ? (
+                keys.map((k, n) => (
+                  <th key={`p-${k}`} scope="col" className={`${n === keys.length - 1 ? "sticky right-0 " : ""}bg-muted px-3 py-2 font-semibold text-foreground`}>
+                    <span className="block text-[11px] font-medium text-muted-foreground">예측</span>
+                    <span className="font-mono">{k}</span>
+                  </th>
+                ))
+              ) : (
+                <th scope="col" className="sticky right-0 bg-muted px-3 py-2 font-semibold text-foreground">예측</th>
+              )}
               {input.answers ? <th scope="col" className="px-3 py-2 font-medium">정답</th> : null}
               {outside.size ? <th scope="col" className="px-3 py-2 font-medium">범위</th> : null}
             </tr>
@@ -164,7 +178,13 @@ export function TableResult({
                   {names.map((n) => (
                     <td key={n} className="px-3 py-1.5">{cell(input.rows[i]?.[n])}</td>
                   ))}
-                  <td className="sticky right-0 bg-card px-3 py-1.5 font-semibold">{cell(p)}</td>
+                  {keys ? (
+                    keys.map((k, n) => (
+                      <td key={`p-${k}`} className={`${n === keys.length - 1 ? "sticky right-0 " : ""}bg-card px-3 py-1.5 font-semibold`}>{cell((p as Record<string, unknown>)[k])}</td>
+                    ))
+                  ) : (
+                    <td className="sticky right-0 bg-card px-3 py-1.5 font-semibold">{cell(p)}</td>
+                  )}
                   {input.answers ? <td className="px-3 py-1.5">{cell(input.answers[i])}</td> : null}
                   {outside.size ? <td className="px-3 py-1.5 text-warning-foreground">{outside.has(i) ? "범위 밖" : ""}</td> : null}
                 </tr>

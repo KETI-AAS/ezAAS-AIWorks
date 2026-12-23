@@ -382,6 +382,33 @@ test("요약 · 오차 · 처리 시간 · 기준 답 대조", async () => {
   assert.equal(r.resultCsv(["a"], { rows: [{ a: 1 }], answers: ["2"] }, [3]), "a,예측,정답\r\n1,3,2\r\n")
 })
 
+test("예측이 {이름: 값} 사전이면 이름을 칸 머리로, 값만 칸에 — 요약 · 오차 · 파일도 그 값으로", async () => {
+  const r = await load("lib/works/table-infer/result.ts")
+  const preds = [{ A1523: 1.2 }, { A1523: 1.4 }]
+  assert.deepEqual(r.predictionKeys(preds), ["A1523"])
+  assert.deepEqual(r.predictionScalars(preds), [1.2, 1.4])
+  assert.equal(r.predictionKeys([1.2, 1.4]), null, "맨 값은 그대로")
+  assert.equal(r.predictionKeys([{ a: 1 }, { b: 2 }]), null, "줄마다 이름이 다르면 그대로")
+  assert.equal(r.predictionKeys([{ a: [1, 2] }]), null, "값이 목록이면 그대로")
+  assert.deepEqual(r.predictionKeys([{ a: 1, b: 2 }]), ["a", "b"])
+  assert.deepEqual(r.predictionScalars([{ a: 1, b: 2 }]), [{ a: 1, b: 2 }], "이름이 둘이면 요약은 세지 않는다")
+  assert.equal(r.resultCsv(["x"], { rows: [{ x: 1 }, { x: 2 }], answers: null }, preds), "x,예측 A1523\r\n1,1.2\r\n2,1.4\r\n")
+
+  const { TableResult } = await load("components/works/inference-table/result.tsx")
+  const html = render(TableResult, {
+    fields: [{ name: "x" }],
+    input: { rows: [{ x: 1 }, { x: 2 }], answers: ["1.0", "1.5"], outOfRange: [] },
+    result: { prediction_count: 2, predictions: preds, execution_ms: 16 },
+    check: "off",
+    fileName: "r.csv",
+  })
+  const shown = text(html)
+  assert.doesNotMatch(html, /\{&quot;A1523&quot;|\{"A1523"/, "날 JSON 을 보이지 않는다")
+  assert.match(shown, /예측\s*A1523/)
+  assert.match(shown, /평균 1\.3/)
+  assert.match(shown, /평균 절대 오차 \(MAE\) 0\.15/)
+})
+
 test("결과 화면 — 기준 답과 같음 · 오차와 쪽 넘김 · 답 대조 안 함 · 파일로만 온 결과", async () => {
   const { TableResult } = await load("components/works/inference-table/result.tsx")
   const { answerCheckOf } = await load("lib/works/table-infer/result.ts")

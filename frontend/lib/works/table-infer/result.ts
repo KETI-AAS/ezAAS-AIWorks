@@ -31,6 +31,27 @@ export function pageButtons(page: number, pages: number): (number | null)[] {
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v)
 
+/**
+ * 예측 하나하나가 같은 이름의 사전({"A1523": 1.2})이고 값이 모두 맨 값이면, 그 이름들을 칸으로 편다.
+ * 화면 · 파일에는 이름을 칸 머리에, 값만 칸에 둔다. 사전이 아니거나 이름이 줄마다 다르면 null(받은 그대로 보인다).
+ */
+export function predictionKeys(predictions: unknown[]): string[] | null {
+  if (predictions.length === 0) return null
+  const plain = (v: unknown): v is Row => v !== null && typeof v === "object" && !Array.isArray(v)
+  const first = predictions[0]
+  if (!plain(first)) return null
+  const keys = Object.keys(first)
+  if (keys.length === 0) return null
+  const same = predictions.every((p) => plain(p) && Object.keys(p).length === keys.length && keys.every((k) => k in p && (p[k] === null || typeof p[k] !== "object")))
+  return same ? keys : null
+}
+
+/** 요약 · 분포 · 오차에 쓸 값. 이름이 하나뿐인 사전이면 그 값만, 아니면 받은 그대로. */
+export function predictionScalars(predictions: unknown[]): unknown[] {
+  const keys = predictionKeys(predictions)
+  return keys && keys.length === 1 ? predictions.map((p) => (p as Row)[keys[0]]) : predictions
+}
+
 export type Summary = { count: number; mean: number | null; min: number | null; max: number | null }
 
 /** number 형만 센다. */
@@ -155,8 +176,9 @@ export function answerCheckOf(
 /** 입력 칸 · 예측 · (있으면) 정답을 한 파일로. */
 export function resultCsv(names: string[], input: Pick<RunInput, "rows" | "answers">, predictions: unknown[]): string {
   const { rows, answers } = input
+  const keys = predictionKeys(predictions)
   return toCsv(
-    [...names, "예측", ...(answers ? ["정답"] : [])],
-    predictions.map((p, i) => [...names.map((n) => rows[i]?.[n]), p, ...(answers ? [answers[i]] : [])]),
+    [...names, ...(keys ? keys.map((k) => `예측 ${k}`) : ["예측"]), ...(answers ? ["정답"] : [])],
+    predictions.map((p, i) => [...names.map((n) => rows[i]?.[n]), ...(keys ? keys.map((k) => (p as Row)[k]) : [p]), ...(answers ? [answers[i]] : [])]),
   )
 }
