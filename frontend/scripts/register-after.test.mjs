@@ -456,6 +456,47 @@ test("이미지 짓기 실패: 실행 환경 없음(base_missing)은 requirement
   for (const line of [base.problem, base.todo, install.problem, install.todo]) assert.doesNotMatch(line, /prep\.|base_missing|install_failed/)
 })
 
+test("requirements_needed(기준 이미지 없는 프레임워크 · requirements 없음): 이미지 짓기 단계에서 묶음 탓으로, 실행 코드와 requirements 를 zip 으로 다시 올리라고 말한다", () => {
+  const want = {
+    problem: "이 모델의 프레임워크는 AI 엔진에 따로 실행 환경이 없어, 묶음의 requirements.txt 로 설치해야 해요 — requirements 가 없거나 비어 있어요.",
+    todo: "실행 코드(entry.py)와 requirements.txt(필요한 패키지와 판, 예: torch==2.x)를 모델 파일과 함께 zip 으로 다시 올려 주세요.",
+  }
+  // 엔진이 실제로 싣는 꼴 셋: 알림 낱말 · gate_issues 의 build.reason · reasons
+  for (const detail of [{ notices: ["file_extension_mismatch", "build_reason:requirements_needed"] }, { build: { state: "failed", reason: "requirements_needed" } }, { reasons: ["requirements_needed"] }]) {
+    const f = failureView("prep.build_failed", detail)
+    assert.equal(f.stage, "이미지 짓기 (Build)")
+    assert.deepEqual(f.subjects, ["모델 파일 (Model)"], "묶음(사용자가 올린 것)이 대상이고 엔진이 아니다")
+    assert.equal(f.problem, want.problem)
+    assert.equal(f.todo, want.todo)
+    assert.deepEqual(f.action, { kind: "fix", field: "model.file" }, "다른 모델 파일 문제와 같은 고치러 가기")
+    assert.equal(f.transient, false, "같은 파일은 같은 결과 — 다시 준비로 풀리지 않는다")
+    assert.equal(f.needsDetail, false)
+    for (const line of [f.problem, f.todo]) assert.doesNotMatch(line, /prep\.|requirements_needed|build_reason/)
+  }
+  assert.equal(isTransientPrepFailure("prep.build_failed", { notices: ["build_reason:requirements_needed"] }), false)
+  assert.deepEqual(detailWords({ notices: ["build_reason:requirements_needed", "trial_reason:requirements_needed"] }), ["requirements_needed"])
+  // 드물게 시험 관문의 까닭으로 오면 단계는 시험 실행
+  const trial = failureView("prep.trial_failed", { notices: ["trial_reason:requirements_needed"] })
+  assert.equal(trial.stage, "시험 실행 (Trial)")
+  assert.equal(trial.problem, want.problem)
+  assert.equal(trial.todo, want.todo)
+  assert.deepEqual(trial.action, { kind: "fix", field: "model.file" })
+  assert.equal(trial.transient, false)
+  assert.equal(trial.needsDetail, false)
+  // 모르는 시험 까닭은 기본 글 그대로
+  assert.match(failureView("prep.trial_failed", { notices: ["trial_reason:zz_new"] }).problem, /모델을 시험으로 띄우지 못했어요/)
+  // 준비 로그가 있어도 낱말이 먼저
+  assert.equal(failureView("prep.build_failed", { notices: ["build_reason:requirements_needed"] }, { tail: "some tail", empty: false }).problem, want.problem)
+})
+
+test("framework_unknown(엔진은 이제 내지 않지만 옛 잡이 가질 수 있다)은 그대로 말한다", () => {
+  const f = failureView("prep.build_failed", { notices: ["build_reason:framework_unknown"] })
+  assert.equal(f.stage, "이미지 짓기 (Build)")
+  assert.match(f.problem, /프레임워크를 알 수 없어 실행 환경을 고르지 못했어요/)
+  assert.match(f.todo, /AAS 의 프레임워크 칸과 모델 파일 꼴/)
+  assert.equal(f.transient, false)
+})
+
 test("이미지 짓기 실패 — 엔진이 까닭을 안 줄 때(지금): 로그 끝 줄이 디스크 부족이면 엔진 쪽, 다른 끝 줄이면 설치 실패, 줄이 없으면 설치 전 멈춤", () => {
   const full = "docker run 실패(끝 코드 1): ERROR: Could not install packages due to an OSError: [Errno 28] No space left on device"
   const disk = failureView("prep.build_failed", null, { tail: full, empty: false })

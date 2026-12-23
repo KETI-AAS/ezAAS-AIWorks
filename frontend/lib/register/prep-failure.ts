@@ -87,6 +87,14 @@ const ROWS: Readonly<Record<string, Row>> = {
 const RUNNABLE_TOOLS = "CatBoost · XGBoost · LightGBM · scikit-learn · ONNX"
 const ADMIN = "관리자에게 알려 주세요."
 const NOT_REQUIREMENTS = " requirements 문제가 아니에요."
+// 기준 이미지가 없는 프레임워크(PyTorch 따위)는 묶음의 requirements 를 AI 엔진 기본 바탕 위에 설치해 띄운다. 그 requirements 가 없거나 비었을 때(엔진 requirements_needed).
+// 이미지 짓기 관문에서 build_reason 으로 오는 것이 보통이고, 드물게 시험 관문에서 trial_reason 으로도 온다 — 멈춘 단계는 그 코드(prep.build_failed · prep.trial_failed)가 정한다.
+const REQUIREMENTS_NEEDED: Omit<Row, "stage"> = {
+  subjects: [MODEL],
+  problem: "이 모델의 프레임워크는 AI 엔진에 따로 실행 환경이 없어, 묶음의 requirements.txt 로 설치해야 해요 — requirements 가 없거나 비어 있어요.",
+  todo: "실행 코드(entry.py)와 requirements.txt(필요한 패키지와 판, 예: torch==2.x)를 모델 파일과 함께 zip 으로 다시 올려 주세요.",
+  action: model,
+}
 const BUILD_REASONS: Readonly<Record<string, Omit<Row, "stage">>> = {
   base_missing: { subjects: [ENGINE], problem: `이 모델의 프레임워크를 돌릴 실행 환경(기준 이미지)이 AI 엔진에 없어요 —${NOT_REQUIREMENTS}`, todo: `AI 엔진에 실행 환경이 있는 프레임워크(${RUNNABLE_TOOLS})로 만든 모델을 올리거나, 관리자에게 이 프레임워크의 실행 환경을 요청해 주세요.`, action: model },
   install_failed: { subjects: [REQUIREMENTS], problem: "requirements 에 적은 패키지를 설치하지 못했어요.", todo: "아래 준비 로그의 끝 줄에서 까닭을 확인해 주세요. 없는 패키지 · 버전 충돌이면 requirements.txt 를 고치고, 디스크 부족 같은 AI 엔진 쪽 까닭이면 관리자에게 알려 주세요.", action: model },
@@ -95,7 +103,9 @@ const BUILD_REASONS: Readonly<Record<string, Omit<Row, "stage">>> = {
   requirements_invalid: { subjects: [REQUIREMENTS], problem: "requirements.txt 를 읽을 수 없어요. 받지 않는 줄(주소 · 옵션 등)이 있거나 파일이 너무 커요.", todo: "패키지 이름==버전 꼴의 줄만 남겨 주세요.", action: model },
   too_large: { subjects: [REQUIREMENTS], problem: "설치한 패키지가 너무 커서 실행 환경을 만들지 못했어요.", todo: `큰 패키지를 줄이거나 ${ADMIN}`, action: model },
   timeout: { subjects: [REQUIREMENTS, ENGINE], problem: "패키지 설치가 정해진 시간 안에 끝나지 않았어요.", todo: `패키지를 줄이거나 ${ADMIN}`, action: model },
+  // 엔진은 지금 framework_unknown 을 내지 않는다(기준 이미지가 없는 프레임워크는 requirements 가 있으면 기본 바탕 위에 짓는다). 옛 잡이 아직 이 낱말을 가질 수 있어 남긴다.
   framework_unknown: { subjects: [MODEL], problem: "모델의 프레임워크를 알 수 없어 실행 환경을 고르지 못했어요.", todo: "AAS 의 프레임워크 칸과 모델 파일 꼴을 확인해 주세요.", action: model },
+  requirements_needed: REQUIREMENTS_NEEDED,
   python_unknown: { subjects: [MODEL], problem: "파이썬 버전을 알 수 없어 실행 환경을 고르지 못했어요.", todo: "AAS 의 프로그램 언어 칸에 파이썬 버전을 적어 주세요.", action: model },
   image_failed: { subjects: [ENGINE], problem: `AI 엔진이 실행 환경 이미지를 만들다 실패했어요 —${NOT_REQUIREMENTS}`, todo: ADMIN, action: NO_ACTION },
   network_not_isolated: { subjects: [ENGINE], problem: `AI 엔진의 설치 망이 격리되지 않아 설치를 멈췄어요 —${NOT_REQUIREMENTS}`, todo: ADMIN, action: NO_ACTION },
@@ -132,6 +142,10 @@ export function failureView(code: string | null | undefined, detail?: unknown, l
   const words = detailWords(detail)
   let row: Row = base
   let logTail: string | null = null
+  if (code === "prep.trial_failed") {
+    // 시험 관문의 까닭 낱말 가운데 말할 수 있는 것은 requirements_needed 하나다(나머지는 기본 글). 멈춘 단계는 시험 실행 그대로.
+    if (words.includes("requirements_needed")) row = { stage: base.stage, ...REQUIREMENTS_NEEDED }
+  }
   if (code === "prep.build_failed") {
     // 까닭 낱말이 먼저, 없으면 준비 로그. 디스크 부족은 낱말이 install_failed 여도 로그 끝 줄이 더 정확하다.
     const word = words.find((w) => Object.hasOwn(BUILD_REASONS, w))

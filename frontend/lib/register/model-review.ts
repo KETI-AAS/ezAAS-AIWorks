@@ -1,7 +1,7 @@
 // 올린 모델 파일을 읽는 「검수 중」 단계. React 없음.
 // 단계마다 실제로 한 일의 결과다 — 파일 열기 · (zip 이면) 중앙 목록 읽기 · 안에서 알아낸 것 읽기는 이 안에서 await 로 진행되고, 「AAS 와 대조」 는 읽은 결과를 맞대는 순수 함수(applyMatch)다.
 // 앞 걸음이 막히면(✕) 뒤 걸음은 하지 않는다(건너뜀). 값이 다른 것은 ✕ 가 아니라 알림(warn)이다.
-import { extensionOf, frameworkLabelOf, isTorchArchiveHead, toolOf } from "@/lib/register/bundle/tools"
+import { extensionOf, frameworkLabelOf, hasRequirementLines, isTorchArchiveHead, toolOf } from "@/lib/register/bundle/tools"
 import { itemHead, itemText, readZip, type ZipItem } from "@/lib/register/bundle/zip-top"
 import { MAX_REFERENCE_FILE_BYTES, parseReference } from "@/lib/register/bundle/reference"
 import { readModelFacts, zipFactsOf, type ModelFacts } from "@/lib/register/model-read"
@@ -87,7 +87,7 @@ export async function reviewModelFile(file: Named, onStep: (steps: ReviewStep[])
     }
     const listed = zipFactsOf(items)
     if (listed.kind === "unreadable" || !items) return { ...fail("list", listed.kind === "unreadable" ? listed.reason : "zip 으로 읽히지 않아요."), facts: listed }
-    const facts = await withMarker(file, items, listed)
+    const facts = await withRequirements(file, items, await withMarker(file, items, listed))
     emit(put(steps, "list", "ok", `파일 ${countFiles(items)}개`))
     emit(put(steps, "read", "run"))
     // meta.json 이 있으면 실제로 열어 JSON 인지 본다(보이기만 한다 — 등록 판정에는 쓰지 않는다).
@@ -118,6 +118,16 @@ export async function withMarker(file: Blob, items: readonly ZipItem[], facts: M
     if (head && isTorchArchiveHead(head)) return { ...facts, tool: "PyTorch", modelFile: item.name, byMarker: true }
   }
   return facts
+}
+
+const REQUIREMENTS_MAX = 64 * 1024
+
+/** requirements.txt 가 있으면 풀어 설치할 줄이 있는지 본다(빈 줄 · # 주석만이면 없는 것 — 엔진도 얹을 것 없음으로 본다). 못 풀면(큰 파일 · 모르는 압축) 목록에서 본 크기 판정 그대로. */
+export async function withRequirements(file: Blob, items: readonly ZipItem[], facts: ModelFacts): Promise<ModelFacts> {
+  if (facts.kind !== "zip" || !facts.requirementsUsable) return facts
+  const item = items.find((i) => i.name === "requirements.txt")
+  const text = item ? await itemText(file, item, REQUIREMENTS_MAX) : null
+  return text !== null && !hasRequirementLines(text) ? { ...facts, requirementsUsable: false } : facts
 }
 
 /** meta.json 을 풀어 JSON 으로 읽히는지(상한 안에서). */

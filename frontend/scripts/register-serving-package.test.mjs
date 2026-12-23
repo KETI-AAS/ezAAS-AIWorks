@@ -44,7 +44,7 @@ const S = await load("lib/register/step-sections.ts")
 const P = await load("lib/register/serving-package.ts")
 const R = await load("lib/register/model-review.ts")
 const { storeZip } = await load("lib/register/bundle/store-zip.ts")
-const { PYTORCH_NO_RUNTIME } = await load("lib/register/bundle/tools.ts")
+const { PYTORCH_NEEDS_BUNDLE, PYTORCH_NEEDS_REQUIREMENTS, PYTORCH_BUNDLE_NOTE } = await load("lib/register/bundle/tools.ts")
 const { ServingPackage } = await load("components/works/register-input/serving-package.tsx")
 
 const query = (q) => ({ q, includeDeleted: false, limit: 50, offset: 0 })
@@ -102,14 +102,32 @@ test("위 칸을 바꾸면 바로 바뀐다: 데이터셋을 빼면 기준 입�
 test("문제가 있으면 무엇이 틀렸는지 그 줄에 적는다: 실행 환경이 없는 모델 · 읽지 못한 데이터셋 · 모양이 다른 기준 답", async () => {
   const torch = (await viewOf({ path: "files", modelFile: new File(["x"], "w.pt"), datasetFile: dataset() })).view
   assert.equal(rowOf(torch, "model/w.pt").status, "problem")
-  assert.equal(rowOf(torch, "model/w.pt").note, PYTORCH_NO_RUNTIME)
+  assert.equal(rowOf(torch, "model/w.pt").note, PYTORCH_NEEDS_BUNDLE)
   const pth = (await viewOf({ path: "files", modelFile: new File(["x"], "w.pth"), datasetFile: dataset() })).view
-  assert.equal(rowOf(pth, "model/w.pth").note, PYTORCH_NO_RUNTIME, ".pth 도 확장자 안내가 아니라 PyTorch 라고 말한다")
+  assert.equal(rowOf(pth, "model/w.pth").note, PYTORCH_NEEDS_BUNDLE, ".pth 도 확장자 안내가 아니라 PyTorch 라고 말한다")
   assert.equal(rowOf(torch, "entry.py").status, "problem", "모델 파일이 막히면 자동 생성도 문제로 같이 보인다")
   const notCsv = (await viewOf({ path: "files", modelFile: new File(["x"], "m.cbm"), datasetFile: new File(["x"], "train.parquet") })).view
   assert.equal(rowOf(notCsv, "reference/input.json").status, "problem")
   assert.match(rowOf(notCsv, "reference/input.json").note, /CSV/)
   assert.match(P.packageHeadline(notCsv), /문제 1/)
+})
+
+test("zip 을 올린 길 · PyTorch: requirements 가 있으면 알림을 달고, 없거나 주석만이면 문제로 requirements 를 함께 올리라고 한다", async () => {
+  const rows = async (entries) => {
+    const { file, read } = await zipRead(entries)
+    return (await viewOf({ path: "zip", modelFile: file }, read)).view
+  }
+  const ok = await rows([["entry.py", "x"], ["requirements.txt", "torch==2.5.1\n"], ["model/w.pt", "m"]])
+  assert.deepEqual([rowOf(ok, "requirements.txt").status, rowOf(ok, "requirements.txt").note], ["ready", PYTORCH_BUNDLE_NOTE])
+  for (const body of [null, "", "# 주석만\n\n  # 둘째\n"]) {
+    const view = await rows([["entry.py", "x"], ...(body === null ? [] : [["requirements.txt", body]]), ["model/w.pth", "m"]])
+    assert.deepEqual([rowOf(view, "requirements.txt").status, rowOf(view, "requirements.txt").note], ["problem", PYTORCH_NEEDS_REQUIREMENTS], JSON.stringify(body))
+  }
+  // 표 도구 묶음은 requirements 가 없어도 돼요 그대로, 주석만이어도 문제 아님
+  const cbm = await rows([["entry.py", "x"], ["model/m.cbm", "m"]])
+  assert.deepEqual([rowOf(cbm, "requirements.txt").status, rowOf(cbm, "requirements.txt").note], ["none", "없어도 돼요 — 없으면 도구의 기본 환경을 써요"])
+  const cbmComment = await rows([["entry.py", "x"], ["requirements.txt", "# base image\n"], ["model/m.cbm", "m"]])
+  assert.equal(rowOf(cbmComment, "requirements.txt").status, "ready")
 })
 
 async function zipRead(entries, name = "pack.zip") {

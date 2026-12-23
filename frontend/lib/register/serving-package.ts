@@ -3,7 +3,7 @@
 // 위 칸(데이터셋 · 모델 파일 · 직접 올리기)이 바뀌면 draft · check 가 바뀌어 이 표도 바로 바뀐다. 「남은 입력 항목」 필수 판정에는 넣지 않는다 — 보이기만 한다.
 // 파일 이름은 bundle/assemble.ts 가 짓는 그대로다(entry.py · requirements.txt · meta.json · model/<파일> · reference/input.json · reference/output.json).
 import { modelFileInBundle } from "@/lib/register/bundle/assemble"
-import { toolOf } from "@/lib/register/bundle/tools"
+import { toolOf, torchBundleSay } from "@/lib/register/bundle/tools"
 import type { ZipItem } from "@/lib/register/bundle/zip-top"
 import type { Draft, DraftCheck } from "@/lib/register/draft"
 import type { ModelFacts } from "@/lib/register/model-read"
@@ -106,6 +106,14 @@ function builtRows(draft: Pick<Draft, "modelFile" | "datasetFile" | "inputFile" 
   ]
 }
 
+/** 묶음 안 requirements.txt 줄. PyTorch 는 따로 기준 환경이 없어 requirements 로 설치해야 한다 — 없거나 비었으면 문제, 있으면 알림을 단다. 다른 도구는 없어도 된다. */
+function requirementsRow(from: string, facts: Extract<ModelFacts, { kind: "zip" }>): PackageRow {
+  const say = torchBundleSay(facts.tool, { entry: facts.has.entry, requirementsUsable: facts.requirementsUsable })
+  if (say.problem) return part("requirements.txt", from, "problem", say.problem)
+  if (facts.has.requirements) return part("requirements.txt", from, "ready", say.note)
+  return part("requirements.txt", from, "none", "없어도 돼요 — 없으면 도구의 기본 환경을 써요")
+}
+
 /** 이미 묶인 zip 을 올린 길: 안에 든 것을 그대로 보인다. */
 function zipRows(file: File, read: ModelReadOut | null): PackageRow[] {
   const from = "올린 묶음 안"
@@ -125,7 +133,7 @@ function zipRows(file: File, read: ModelReadOut | null): PackageRow[] {
   const have = facts.has
   return [
     have.entry ? part("entry.py", from, "ready") : part("entry.py", from, "problem", "묶음에 실행 코드(entry.py)가 없어요 — AI 엔진이 모델을 띄울 수 없어요"),
-    have.requirements ? part("requirements.txt", from, "ready") : part("requirements.txt", from, "none", "없어도 돼요 — 없으면 도구의 기본 환경을 써요"),
+    requirementsRow(from, facts),
     have.meta ? part("meta.json", from, "ready") : part("meta.json", from, "none", "없어도 돼요"),
     dirRow("model/"),
     ...(innerModel.length ? innerModel.map((n) => part(n, from, "ready", null, 1)) : [part("model/…", from, "problem", "묶음에 모델 파일(model/)이 없어요", 1)]),

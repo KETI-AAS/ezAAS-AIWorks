@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertTriangle, ChevronRight } from "lucide-react"
+import { AlertTriangle, ChevronRight, Info } from "lucide-react"
 
 import { TermTip } from "@/components/ui/term-tip"
 import { cn } from "@/lib/utils"
@@ -30,6 +30,16 @@ export function MatchTable({ table }: { table: Table }) {
           {table.verdict.issues.map((text) => (
             <li key={text} className="flex items-start gap-2 text-sm font-medium leading-relaxed">
               <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {table.notes.length ? (
+        <ul aria-label="알림" data-match-notes className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 px-3 py-2.5">
+          {table.notes.map((text) => (
+            <li key={text} className="flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
+              <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
               <span>{text}</span>
             </li>
           ))}

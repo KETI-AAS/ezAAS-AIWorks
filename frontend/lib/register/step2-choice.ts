@@ -1,7 +1,7 @@
 // registry 0300 — 등록 2단계 모델 파일 한 칸(묶음 zip 이든 모델 파일이든)과 파일 칸 세 상태(빔 · 확인됨 · 오류).
 // 판정은 이미 있는 검사만 쓴다: 모델 파일은 확장자 규칙(lib/api/model-bundle), 데이터셋 파일은 labelsFromDataset 결과.
 import { DE_MODEL_FILE_EXTENSIONS, isDeployEngineModelFile, isZipName } from "@/lib/api/model-bundle"
-import { extensionOf, PYTORCH_NO_RUNTIME } from "@/lib/register/bundle/tools"
+import { extensionOf, PYTORCH_NEEDS_BUNDLE } from "@/lib/register/bundle/tools"
 import type { DatasetLabels } from "@/lib/register/pcb-defaults"
 
 /** 모델 파일을 올리는 길. 「묶음(zip) 하나로」 = 자산 유형 모델 패키지, 「파일 하나씩」 = 나머지 자산 유형. */
@@ -38,7 +38,7 @@ export function modelFileState(o: { live: boolean; fileName: string | null | und
   if (!o.fileName) return { kind: "empty" }
   if (!o.live) return { kind: "ok" }
   // .pth 도 PyTorch 모델이다(엔진이 확장자로 PyTorch 로 본다) — 「확장자가 안 맞아요」 가 아니라 무엇이 문제인지 말한다.
-  if (extensionOf(o.fileName) === ".pth") return { kind: "error", message: PYTORCH_NO_RUNTIME }
+  if (extensionOf(o.fileName) === ".pth") return { kind: "error", message: PYTORCH_NEEDS_BUNDLE }
   return isZipName(o.fileName) || isDeployEngineModelFile(o.fileName) ? { kind: "ok" } : { kind: "error", message: FILES_EXT }
 }
 
