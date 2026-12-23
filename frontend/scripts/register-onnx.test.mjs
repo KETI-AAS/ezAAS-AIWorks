@@ -43,7 +43,7 @@ const M = await load("lib/register/model-match.ts")
 const G = await load("lib/register/language-gate.ts")
 const T = await load("lib/register/bundle/tools.ts")
 const { truthOfFacts, modelInputsOf } = await load("lib/register/input-truth.ts")
-const { judgeMaterials, orderedColumns } = await load("lib/register/bundle/materials.ts")
+const { judgeMaterials, orderedColumns, aasOrderedColumns } = await load("lib/register/bundle/materials.ts")
 const { assembleBundle, REQUIREMENTS } = await load("lib/register/bundle/assemble.ts")
 const { autoTable, readDatasetHead, tableRead } = await load("lib/register/bundle/auto-input.ts")
 const { readZip, itemText } = await load("lib/register/bundle/zip-top.ts")
@@ -215,12 +215,15 @@ test("도구 표: .onnx 는 아는 도구(만든 실행 코드 · onnx 갈래) �
   assert.equal(T.modelPlan("m.pt", "", false).kind, "blocked", "PyTorch 는 그대로 막힌다")
 })
 
-test("ONNX 칸 순서: AAS 입력 순서(Dimension 번호)가 기준 입력의 칸을 모두 덮을 때만 그 순서, 아니면 파일 순서", () => {
+test("ONNX 칸: AAS 입력(Dimension 번호 순서)을 기준 입력의 열에서 모두 찾으면 그 칸만 그 순서, 하나라도 못 찾으면 파일 순서", () => {
   assert.deepEqual(orderedColumns(["c3", "c1", "c2"], ["c1", "c2", "c3"]), ["c1", "c2", "c3"])
-  assert.deepEqual(orderedColumns(["C3", "c1 ", "c2"], [" c1", "c2", "c3"]), ["c1 ", "c2", "C3"], "이름은 대소문자 · 앞뒤 공백 무시, 돌려주는 것은 파일의 열 이름")
-  assert.deepEqual(orderedColumns(["c3", "c1", "c2"], ["c1", "c2"]), ["c3", "c1", "c2"], "덮지 못하면 그대로")
-  assert.deepEqual(orderedColumns(["c3", "c1"], ["c1", "c2", "c3"]), ["c1", "c3"], "AAS 에 더 있어도 기준 입력 칸이 다 들어 있으면 그 순서")
+  // 실제 데이터셋처럼 모델 입력이 아닌 열이 섞여 있으면 AAS 입력 칸만 쓴다(안 그러면 [N, k] 에 칸이 넘친다)
+  assert.deepEqual(orderedColumns(["c1", "x1", "c2", "c3", "x2"], ["c1", "c2", "c3"]), ["c1", "c2", "c3"])
+  assert.deepEqual(orderedColumns(["C3", "c_1", "c2"], [" c1", "c2", "c-3"]), ["c_1", "c2", "C3"], "입력 맞대기와 같은 열쇠(공백 · _ · - · 대소문자 무시), 돌려주는 것은 파일의 열 이름")
+  assert.deepEqual(orderedColumns(["c3", "c1"], ["c1", "c2", "c3"]), ["c3", "c1"], "AAS 입력 하나라도 못 찾으면 그대로")
+  assert.deepEqual(orderedColumns(["a b", "a_b", "c"], ["ab", "c"]), ["a b", "a_b", "c"], "열쇠가 둘에 맞으면 고르지 않는다")
   assert.deepEqual(orderedColumns(["c2", "c1"], undefined), ["c2", "c1"])
+  assert.equal(aasOrderedColumns(["c2", "c1"], []), null)
 })
 
 // ── AAS 와 대조 ──────────────────────────────────────────
@@ -232,11 +235,11 @@ const aasFacts = ({ tool = "", inputs = [], ordered = true, outputs = [], langua
   tool,
   ...(language ? { language } : {}),
 })
-async function matchOf(bytes, opts = {}, name = "m.onnx") {
+async function matchOf(bytes, opts = {}, name = "m.onnx", datasetColumns = null) {
   const got = await readModelFacts(new File([bytes], name))
   const facts = aasFacts(opts)
   const modelInputs = modelInputsOf(got, null)
-  return { got, table: M.buildMatch({ fileName: name, got, facts, chosenProblem: "", truth: truthOfFacts(facts, modelInputs, null), modelInputs, datasetColumns: null }) }
+  return { got, table: M.buildMatch({ fileName: name, got, facts, chosenProblem: "", truth: truthOfFacts(facts, modelInputs, datasetColumns), modelInputs, datasetColumns }) }
 }
 const rowOf = (t, item) => t.rows.find((r) => r.item === item)
 const R43 = { kind: "not-python", raw: "R 4.3" }
@@ -251,7 +254,8 @@ test("입력 하나 [N, k]: 프레임워크는 내보낸 도구와 AAS 를, 입�
   assert.deepEqual([rowOf(table, "입력 개수").fileValue, rowOf(table, "입력 개수").result], ["3개 (입력 x [N, 3])", "same"])
   assert.equal(rowOf(table, "입력 이름").result, "unable")
   assert.match(rowOf(table, "입력 이름").why, /2차원 텐서 하나/)
-  assert.match(rowOf(table, "입력 순서").why, /AAS 입력 순서\(Dimension 번호\)대로/)
+  assert.equal(rowOf(table, "입력 순서").result, "unable")
+  assert.match(rowOf(table, "입력 순서").why, /AAS 입력 순서\(Dimension 번호\)대로 그 칸만 넣어요/)
   const out = rowOf(table, "출력")
   assert.deepEqual([out.result, out.aasValue], ["same", "1개 (yy)"])
   assert.match(out.why, /파일 안의 출력 이름은 달라도 돼요/)
@@ -267,9 +271,16 @@ test("입력 하나 [N, k] 의 어긋남: k ≠ AAS 입력 수 · 내보낸 도�
   assert.match(rowOf(table, "프레임워크").why, /pytorch 에서 내보낸 것으로 적혀 있어요/)
   assert.equal(rowOf(table, "출력").result, "diff")
   assert.match(rowOf(table, "출력").why, /AAS 출력은 2개인데 실행 코드는 첫 출력 하나만 내요/)
-  assert.match(rowOf(table, "입력 순서").why, /데이터셋 열 순서대로 넣어요/)
+  assert.equal(rowOf(table, "입력 순서").result, "diff", "칸 이름도 번호도 없으면 값이 조용히 틀릴 수 있다 — 확인할 것")
+  assert.match(rowOf(table, "입력 순서").why, /AAS 입력에 번호\(Dimension 번호\)가 없어 데이터셋 열 순서대로 넣어요/)
   assert.equal(table.verdict.state, "warn")
-  assert.equal(table.verdict.issues.length, 3)
+  assert.equal(table.verdict.issues.length, 4)
+  // 번호는 있는데 데이터셋 열에서 AAS 입력을 못 찾으면 그것도 확인할 것 · 다 찾으면 맞대지 못함(알림)
+  const missing = await matchOf(tinyStacked({ k: 3 }), { inputs: ["p1", "p2", "p3"] }, "m.onnx", ["p1", "p2", "other"])
+  assert.equal(rowOf(missing.table, "입력 순서").result, "diff")
+  assert.match(rowOf(missing.table, "입력 순서").why, /데이터셋 열에서 AAS 입력을 다 찾지 못해/)
+  const found = await matchOf(tinyStacked({ k: 3 }), { inputs: ["p1", "p2", "p3"] }, "m.onnx", ["p3", "extra", "p1", "p2"])
+  assert.equal(rowOf(found.table, "입력 순서").result, "unable")
   // 내보낸 도구를 모르면 맞대지 못함(경고 아님) · AAS 가 ONNX 면 같음
   assert.equal(rowOf((await matchOf(tinyStacked({ producer: "" }), { tool: "CatBoost" })).table, "프레임워크").result, "unable")
   assert.equal(rowOf((await matchOf(tinyStacked({ producer: "skl2onnx" }), { tool: "scikit-learn (joblib)" })).table, "프레임워크").result, "same")
@@ -317,6 +328,18 @@ test("파이썬이 아닌 AAS 에 .onnx 를 고르면 「추론 안 됨」 이 �
   assert.match(onnx, /ONNX 파일이라 추론할 수 있어요/)
   assert.doesNotMatch(onnx, /추론은 안 돼요/)
   assert.match(renderToStaticMarkup(React.createElement(LanguageNotice, { language: R43, fileName: "m.cbm" })), /이 모델은 등록은 되지만 추론은 안 돼요/)
+
+  // 묶음(zip) 안 model/ 파일이 ONNX 여도 같다 — 엔진은 안의 모델 파일로 본다
+  const { storeZip } = await load("lib/register/bundle/store-zip.ts")
+  const { reviewModelFile } = await load("lib/register/model-review.ts")
+  const zip = new File([await storeZip([{ name: "entry.py", data: new Blob(["x"]) }, { name: "model/m.onnx", data: new Blob([tinyStacked()]) }])], "pack.zip")
+  const review = await reviewModelFile(zip, () => {})
+  assert.equal(G.servedFileName("pack.zip", review.facts), "model/m.onnx")
+  assert.equal(G.servedFileName("pack.zip", null), "pack.zip", "읽기 전에는 zip 이름")
+  assert.equal(G.languageIssue(R43, G.servedFileName("pack.zip", review.facts)), null)
+  const facts = aasFacts({ language: R43 })
+  const table = M.buildMatch({ fileName: "pack.zip", got: review.facts, facts, chosenProblem: "", truth: truthOfFacts(facts, null, null), modelInputs: null, datasetColumns: null })
+  assert.equal(rowOf(table, G.LANGUAGE_ITEM).result, "pass")
 })
 
 // ── 화면에 보이는 것 ─────────────────────────────────────────
@@ -341,7 +364,8 @@ test("「파일에서 알아낸 것」: ONNX 는 프레임워크 · 내보낸 �
 
 test(".onnx 묶음: entry.py(실행 코드 본) · meta.json(algorithm onnx · AAS 순서의 칸) · 주석뿐인 requirements.txt · model/model.onnx · reference/input.json", async () => {
   const model = new File([tinyStacked({ k: 3 })], "pcb.onnx")
-  const head = await readDatasetHead(new File(["c3,c1,c2,yy\n3,1,2,9\n6,4,5,9\n"], "d.csv"), "yy")
+  // 모델 입력이 아닌 글 열(when)이 섞인 데이터셋 — ONNX 는 AAS 입력 칸만 쓰므로 글 칸으로 막히지 않는다
+  const head = await readDatasetHead(new File(["c3,when,c1,c2,yy\n3,a,1,2,9\n6,b,4,5,9\n"], "d.csv"), "yy")
   const entry = readFileSync(join(root, "assets/bundle/entry.py"), "utf8")
   const judged = judgeMaterials({ modelFileName: model.name, entry: null, requirements: null, input: tableRead(autoTable(head, null, {})), answer: null, answerPicked: false, target: "yy", problem: "regression", classValues: [], aasTool: "CatBoost", inputOrder: ["c1", "c2", "c3"] })
   assert.equal(judged.gap, null)
@@ -360,10 +384,13 @@ test(".onnx 묶음: entry.py(실행 코드 본) · meta.json(algorithm onnx · A
   assert.equal(await read("entry.py"), entry)
   // 실행 코드 본이 onnx 갈래를 안다(실제 실행은 엔진 이미지에서 확인 — 카드 보고에 숫자)
   for (const piece of ["def open_onnx(", 'if algorithm == "onnx":', '"tensor(float)": "float32"', '"tensor(double)": "float64"', '"tensor(int64)": "int64"', "session.run([outputs[0]], feed)"]) assert.ok(entry.includes(piece), piece)
-  // AAS 순서가 없으면 파일 순서 그대로
+  assert.equal(judged.columnsLine, "이 열 3개가 추론 · 학습의 입력 칸이 됩니다: c1, c2, c3")
+  // AAS 순서가 없으면 파일의 열 그대로 — 글 칸이 있으면 지금까지처럼 막는다
   const plain = judgeMaterials({ modelFileName: model.name, entry: null, requirements: null, input: tableRead(autoTable(head, null, {})), answer: null, answerPicked: false, target: "yy", problem: "regression", classValues: [], aasTool: "" })
-  assert.deepEqual(plain.materials.columns, ["c3", "c1", "c2"])
-  // 다른 도구는 AAS 순서를 넘겨도 파일 순서 그대로(이름으로 받거나 지금까지와 같게)
+  assert.equal(plain.materials, null)
+  assert.match(plain.inputGap, /글 칸 1개\(when\)/)
+  // 다른 도구는 AAS 순서를 넘겨도 지금까지와 같다(파일의 열 전부 · 글 칸은 막음)
   const cbm = judgeMaterials({ modelFileName: "m.cbm", entry: null, requirements: null, input: tableRead(autoTable(head, null, {})), answer: null, answerPicked: false, target: "yy", problem: "regression", classValues: [], aasTool: "CatBoost", inputOrder: ["c1", "c2", "c3"] })
-  assert.deepEqual(cbm.materials.columns, ["c3", "c1", "c2"])
+  assert.match(cbm.inputGap, /글 칸 1개\(when\)/)
+  assert.equal(cbm.columnsLine, "이 열 4개가 추론 · 학습의 입력 칸이 됩니다: c3, when, c1, c2")
 })

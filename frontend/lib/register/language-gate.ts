@@ -17,6 +17,10 @@ export const ONNX_PATH = "서빙하려면 모델을 ONNX 로 내보내 .onnx 파
 /** 고른 모델 파일이 ONNX 인가. 파일을 아직 안 골랐으면 false. */
 export const isOnnxFile = (fileName: string | null | undefined) => !!fileName && extensionOf(fileName) === ".onnx"
 
+/** 엔진이 띄울 모델 파일 이름: 묶음(zip)이면 안에서 알아본 model/ 파일, 아니면 고른 파일. 언어 관문이 ONNX 인지 볼 때 쓴다. */
+export const servedFileName = (fileName: string | null | undefined, facts: { kind: string; modelFile?: string | null } | null | undefined): string | null =>
+  (facts?.kind === "zip" ? facts.modelFile : null) ?? fileName ?? null
+
 /** 파이썬이 아닐 때만 한 줄: 무엇이 · 어떻게 되나. 파이썬 · 모름이거나 ONNX 파일을 골랐으면 null. */
 export function languageIssue(lang: AasLanguage | null | undefined, fileName?: string | null): string | null {
   if (!lang || lang.kind !== "not-python" || isOnnxFile(fileName)) return null

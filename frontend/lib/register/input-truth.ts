@@ -76,6 +76,8 @@ export const NO_AAS_INPUTS_NOTE = "AAS 에 입력 정의가 없어 모델 파일
 export const NO_INPUTS_ANYWHERE_NOTE = "AAS 에 입력 정의(Inputs / Dimension…)가 적혀 있지 않아요 — 입력의 의미 · 단위 · 범위를 알 수 없어요."
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/[\s_\-]+/g, "")
+/** 이름 맞대기의 열쇠(앞뒤 공백 · 대소문자 · 공백 · _ · - 무시). 입력 맞대기와 ONNX 칸 순서(bundle/materials)가 같은 규칙을 쓴다. */
+export const inputNameKey = norm
 const shown = (names: readonly string[], max = 6) => (names.length > max ? `${names.slice(0, max).join(" · ")} 외 ${names.length - max}개` : names.join(" · "))
 const q = (s: string) => `〈${s}〉`
 

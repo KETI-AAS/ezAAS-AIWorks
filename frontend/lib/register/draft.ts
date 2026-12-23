@@ -7,6 +7,7 @@ import { isZipName } from "@/lib/api/model-bundle"
 import { aasBaseModel, aasFileType, aasLanguage, aasPythonVersion, aasToolText, type AasLanguage } from "@/lib/register/aas-values"
 import { autoTable, readDatasetHead, tableRead, type DatasetHead } from "@/lib/register/bundle/auto-input"
 import { datasetMismatch } from "@/lib/register/dataset-read"
+import { truthOfFacts } from "@/lib/register/input-truth"
 import { judgeMaterials, type Materials } from "@/lib/register/bundle/materials"
 import { readReferenceFile, referenceRows, type ReferenceRead } from "@/lib/register/bundle/reference"
 import { aasInputs, aasPrefill, inferenceFromAas } from "@/lib/register/inference-from-aas"
@@ -223,8 +224,8 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
       problem,
       classValues: inference.ok ? inference.body.class_values.value : [],
       aasTool: facts.tool,
-      // ONNX 처럼 칸을 자리로 받는 모델의 칸 순서 — AAS 입력에 번호가 있을 때만 믿는다
-      inputOrder: facts.inputs.ordered ? facts.inputs.items.map((item) => item.name) : undefined,
+      // ONNX 처럼 칸을 자리로 받는 모델의 칸 · 순서 — AAS 입력에 번호가 있을 때만 믿는다. 「AAS 와 대조」 의 입력 순서 줄과 같은 목록(출력과 겹치는 것 뺌)
+      inputOrder: facts.inputs.ordered ? truthOfFacts(facts, null, null).items.map((item) => item.name) : undefined,
     })
     materials = judged.materials
     const fileGap = judged.modelGap ?? judged.entryGap

@@ -17,7 +17,7 @@ import type { ModelReadOut } from "@/lib/register/serving-package"
 import { modelInputsOf, truthOfFacts, type ModelInputs } from "@/lib/register/input-truth"
 
 import { buildMatch } from "@/lib/register/model-match"
-import { languageIssue, languageOnnxNote, ONNX_PATH } from "@/lib/register/language-gate"
+import { languageIssue, languageOnnxNote, ONNX_PATH, servedFileName } from "@/lib/register/language-gate"
 import type { AasLanguage } from "@/lib/register/aas-values"
 import { onnxInputs, usedOutput, valueText } from "@/lib/register/onnx-read"
 
@@ -188,7 +188,7 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
 
   return (
     <div className="flex flex-col gap-6">
-      <LanguageNotice language={facts.language} fileName={file?.name} />
+      <LanguageNotice language={facts.language} fileName={servedFileName(file?.name, got)} />
       <FileSlot
         id={id("model.file")}
         label={FIELD_NAME.modelFile}

@@ -11,8 +11,9 @@
 //    이름은 입력이 여럿([N, 1] 마다 이름)일 때만 맞댄다.
 import { extensionOf, frameworkLabelOf, modelPlan, noRuntimeOfLabel, aasFramework } from "@/lib/register/bundle/tools"
 import { problemWord } from "@/lib/register/code-words"
-import { languageIssue, languageOnnxNote, languageUnknownWhy, LANGUAGE_ITEM, SERVICE_LANGUAGE } from "@/lib/register/language-gate"
+import { languageIssue, languageOnnxNote, languageUnknownWhy, servedFileName, LANGUAGE_ITEM, SERVICE_LANGUAGE } from "@/lib/register/language-gate"
 import { onnxInputs, shapeText, usedOutput, type OnnxFacts } from "@/lib/register/onnx-read"
+import { aasOrderedColumns } from "@/lib/register/bundle/materials"
 import type { AasFacts } from "@/lib/register/draft"
 import type { InputTruth, ModelInputs } from "@/lib/register/input-truth"
 import type { ModelFacts, Problem } from "@/lib/register/model-read"
@@ -186,14 +187,10 @@ function inputRows(a: MatchArgs, tabular: Extract<ModelFacts, { kind: "lightgbm"
       : stacked
         ? "ONNX 입력이 2차원 텐서 하나([N, k])라 칸 이름이 파일에 없어요 — 이름은 맞댈 수 없어요"
         : "이 파일은 입력 이름을 알려 주지 않아요(안을 읽지 못해요)"
-    // ONNX [N, k] 는 칸을 자리로 받는다 — 실행 코드가 어떤 순서로 넣는지 말한다(bundle/materials orderedColumns)
-    const orderWhy = stacked
-      ? a.facts.inputs.ordered
-        ? "파일에 칸 이름이 없어 맞댈 수 없어요 — 실행 코드는 AAS 입력 순서(Dimension 번호)대로 칸을 넣어요"
-        : "파일에 칸 이름이 없어 맞댈 수 없어요 — AAS 입력에 번호가 없어 데이터셋 열 순서대로 넣어요. 학습 때 순서와 같은지 확인해 주세요"
-      : why
     rows.push(row("입력 이름", UNREAD, aasCount === null ? NO_AAS : nameList(truth.items.map((i) => i.name)), "unable", aasCount === null ? noAas : why))
-    rows.push(row("입력 순서", UNREAD, aasCount === null ? NO_AAS : "—", "unable", aasCount === null ? noAas : orderWhy))
+    if (aasCount === null) rows.push(row("입력 순서", UNREAD, NO_AAS, "unable", noAas))
+    else if (stacked) rows.push(onnxOrderRow(a))
+    else rows.push(row("입력 순서", UNREAD, "—", "unable", why))
     return rows
   }
   const names = modelInputs.names
@@ -218,6 +215,19 @@ function inputRows(a: MatchArgs, tabular: Extract<ModelFacts, { kind: "lightgbm"
   return rows
 }
 
+/**
+ * ONNX [N, k] 의 입력 순서: 파일에 칸 이름이 없어 맞댈 수 없다 — 실행 코드가 어떤 칸을 어떤 순서로 넣는지 묶음과 같은 규칙(aasOrderedColumns)으로 말한다.
+ * AAS 순서를 쓸 수 없으면(번호 없음 · 데이터셋 열에서 못 찾음) 데이터셋 열 순서대로 들어가 값이 조용히 틀릴 수 있다 — 확인할 것이다.
+ */
+function onnxOrderRow(a: MatchArgs): MatchRow {
+  const aasNames = a.truth.items.map((i) => i.name)
+  const aasValue = aasNames.join(" · ")
+  const check = "학습 때 순서와 같은지 확인해 주세요"
+  if (!a.facts.inputs.ordered) return row("입력 순서", UNREAD, aasValue, "diff", `파일에 칸 이름이 없고 AAS 입력에 번호(Dimension 번호)가 없어 데이터셋 열 순서대로 넣어요 — ${check}`)
+  if (a.datasetColumns && !aasOrderedColumns(a.datasetColumns, aasNames)) return row("입력 순서", UNREAD, aasValue, "diff", `데이터셋 열에서 AAS 입력을 다 찾지 못해 데이터셋 열 순서대로 넣어요 — ${check}`)
+  return row("입력 순서", UNREAD, aasValue, "unable", "파일에 칸 이름이 없어 맞댈 수 없어요 — 실행 코드는 AAS 입력 순서(Dimension 번호)대로 그 칸만 넣어요")
+}
+
 /** ONNX 출력: 실행 코드는 tensor 인 첫 출력 하나를 AAS 출력(맞히는 값) 이름으로 낸다. 이름은 달라도 되고 개수를 맞댄다. */
 function onnxOutputRow(a: MatchArgs, got: OnnxFacts): MatchRow {
   const used = usedOutput(got)
@@ -233,7 +243,7 @@ function onnxOutputRow(a: MatchArgs, got: OnnxFacts): MatchRow {
 export function buildMatch(a: MatchArgs): MatchTable {
   const tabular = a.got.kind === "lightgbm" || a.got.kind === "xgboost" ? a.got : null
   // 엔진이 맨 먼저 보는 관문이라 맨 위에 둔다.
-  const rows: MatchRow[] = [...(a.facts.language ? [languageRow(a.facts.language, a.fileName)] : []), frameworkRow(a)]
+  const rows: MatchRow[] = [...(a.facts.language ? [languageRow(a.facts.language, servedFileName(a.fileName, a.got))] : []), frameworkRow(a)]
   const problem = problemRow(a, tabular)
   if (problem) rows.push(problem)
   const classes = classRow(tabular)
