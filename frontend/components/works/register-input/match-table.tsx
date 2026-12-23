@@ -11,6 +11,7 @@ const RESULT: Record<MatchResult, { word: string; className: string }> = {
   same: { word: "같음", className: "bg-success/10 text-success" },
   diff: { word: "다름", className: "border border-warning/60 bg-warning/10 text-foreground" },
   unable: { word: "맞대지 못함", className: "bg-muted text-muted-foreground" },
+  pass: { word: "통과", className: "bg-success/10 text-success" },
 }
 
 /** 「AAS 와 대조」 표: 무엇을 무엇과 맞댔나 — 항목 · 파일에서 읽은 값 · AAS 값 · 결과. 맞대지 못한 항목도 그대로 보인다. */

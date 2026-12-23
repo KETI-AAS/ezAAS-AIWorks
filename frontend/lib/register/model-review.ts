@@ -154,6 +154,7 @@ export function toolLabelOf(facts: ModelFacts | null, fileName: string): string 
     if (facts.kind === "zip") return facts.tool
     if (facts.kind === "lightgbm") return "LightGBM"
     if (facts.kind === "xgboost") return "XGBoost"
+    if (facts.kind === "onnx") return "ONNX"
     if (facts.kind === "tool-only") return facts.tool
   }
   return isZip(fileName) ? null : (toolOf(fileName)?.label ?? null)

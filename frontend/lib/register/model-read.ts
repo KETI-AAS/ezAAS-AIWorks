@@ -2,9 +2,11 @@
 //  · zip: 중앙 목록만 읽어(bundle/zip-top) 맨 위 자리 부품이 있는지 본다.
 //  · LightGBM .txt: 앞 머리(첫 Tree= 줄 전까지)만 읽는다.
 //  · XGBoost .json: 크기 상한 안이면 JSON 으로 읽는다. .ubj(이진)는 풀지 않고 도구만 말한다.
+//  · ONNX .onnx: protobuf 머리 · 그래프 입력 · 출력만 읽는다(onnx-read). 큰 칸은 건너뛴다(0343 12-23).
 //  · 그 밖: 확장자가 말하는 도구만. 안을 읽는 것은 다음 단계다.
 import { readZip, dropped, type ZipItem } from "@/lib/register/bundle/zip-top"
 import { extensionOf, frameworkLabelOf, toolOf } from "@/lib/register/bundle/tools"
+import { readOnnx, type OnnxFacts } from "@/lib/register/onnx-read"
 
 export type Problem = "classification" | "regression"
 
@@ -13,6 +15,7 @@ export type ZipParts = { entry: boolean; requirements: boolean; meta: boolean; m
 export type ModelFacts =
   | { kind: "zip"; has: ZipParts; missing: string[]; tool: string | null; /** 프레임워크를 알아본 model/ 안 파일. 없으면 null */ modelFile: string | null; /** 확장자가 아니라 파일 앞 표식으로 알아봤나 */ byMarker?: boolean }
   | { kind: "lightgbm" | "xgboost"; problem: Problem | null; classes: number | null; features: string[] | null; featureCount: number | null }
+  | OnnxFacts
   | { kind: "tool-only"; tool: string | null; ext: string }
   | { kind: "unreadable"; reason: string }
 
@@ -38,6 +41,7 @@ export async function readModelFacts(file: Named): Promise<ModelFacts> {
     if (ext === ".zip") return await readZipFacts(file)
     if (ext === ".txt") return await readLightgbm(file)
     if (ext === ".json") return await readXgboostJson(file)
+    if (ext === ".onnx") return await readOnnx(file)
   } catch {
     return { kind: "unreadable", reason: "파일을 읽지 못했어요." }
   }

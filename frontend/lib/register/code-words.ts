@@ -77,7 +77,7 @@ const PREP_WORDS: Record<string, string> = {
 // 맞대기 관문(cannot_launch)이 못 띄우는 까닭 낱말 — 엔진 prep/match.py. 엔진이 까닭 낱말을 내보내면(error_detail) 쓴다.
 const LAUNCH_REASON_WORDS: Record<string, string> = {
   // 0343 12-23 사람 「1번으로 가자」: 파이썬이 아닌 모델은 ONNX 로 내보내야만 서빙한다. 무슨 일이 있었고 다음에 무엇을 하나까지 말한다.
-  not_python: "AAS 에 적힌 프로그래밍 언어가 파이썬이 아니라 AI 엔진이 이 모델을 돌리지 못했어요. 등록은 그대로 남아 있어요. 서빙하려면 모델을 ONNX 로 내보내 다시 올려 주세요 — ONNX 길은 AI 엔진 준비가 끝나면 열려요.",
+  not_python: "AAS 에 적힌 프로그래밍 언어가 파이썬이 아니라 AI 엔진이 이 모델을 돌리지 못했어요. 등록은 그대로 남아 있어요. 서빙하려면 모델을 ONNX 로 내보내 다시 올려 주세요 — 숫자 표 입력(Tabular) 모델만 돼요.",
   python_too_old: "파이썬 버전이 너무 낮아요",
   format_not_supported: "AI 엔진이 아직 실행하지 못하는 모델 파일 형식이에요",
   weights_need_entry: "가중치 파일만 있어서 실행 코드(entry.py)가 필요해요",

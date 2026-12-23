@@ -50,7 +50,7 @@ const { launchReasonWord } = await load("lib/register/code-words.ts")
 const { failureView } = await load("lib/register/prep-failure.ts")
 const { GLOSSARY } = await load("lib/register/glossary.ts")
 const { FIELD_NAME } = await load("lib/register/field-names.ts")
-const { modelPlan, ONNX_BLOCKED, TOOL_LIMITS } = await load("lib/register/bundle/tools.ts")
+const { modelPlan, TOOL_LIMITS } = await load("lib/register/bundle/tools.ts")
 const { AssetInputView } = await load("components/works/register-form.tsx")
 const { StepSection } = await load("components/works/register-input/step-section.tsx")
 const { LanguageNotice } = await load("components/works/register-input/model-materials.tsx")
@@ -128,12 +128,14 @@ test("지금 쓰는 AAS 는 파이썬 아님으로 읽히지 않는다 — 견�
 const R43 = { kind: "not-python", raw: "R 4.3" }
 const PY = { kind: "python", raw: "Python 3.12" }
 
-test("안내 글: 파이썬이 아닐 때만 — 무엇이(파이썬만 돌림) · 어떻게 되나(등록은 되고 추론은 안 됨) · 다음 할 일(ONNX, 아직 안 열림)", () => {
+test("안내 글: 파이썬이 아닐 때만 — 무엇이(파이썬만 돌림) · 어떻게 되나(등록은 되고 추론은 안 됨) · 다음 할 일(ONNX, 숫자 표 입력만)", () => {
   const issue = G.languageIssue(R43)
   assert.equal(issue, "AI 엔진은 파이썬으로 만든 모델만 돌려요. 이 AAS 의 프로그래밍 언어는 「R 4.3」 라 등록은 되지만 추론은 안 돼요.")
   assert.equal(G.languageNotice(R43), `${issue} ${G.ONNX_PATH}`)
   assert.match(G.ONNX_PATH, /ONNX 로 내보내/)
-  assert.match(G.ONNX_PATH, /AI 엔진 준비가 끝나면 열려요/)
+  // 0343 ONNX 길이 열렸다: 「준비 중」 이 아니라 되는 범위(숫자 표 입력)를 말한다
+  assert.match(G.ONNX_PATH, /숫자 표 입력\(Tabular\) 모델만 돼요/)
+  assert.doesNotMatch(G.ONNX_PATH, /준비/)
   for (const lang of [PY, { kind: "unknown", raw: "3.10" }, { kind: "unknown", raw: null }, null, undefined]) {
     assert.equal(G.languageIssue(lang), null)
     assert.equal(G.languageNotice(lang), null)
@@ -299,7 +301,7 @@ test("결과 화면의 not_python 까닭: 무슨 일이 있었고 등록은 남�
   assert.match(word, /프로그래밍 언어가 파이썬이 아니라/)
   assert.match(word, /등록은 그대로 남아 있어요/)
   assert.match(word, /ONNX 로 내보내 다시 올려 주세요/)
-  assert.match(word, /AI 엔진 준비가 끝나면 열려요/)
+  assert.match(word, /숫자 표 입력\(Tabular\) 모델만 돼요/)
   assert.ok(failureView("prep.cannot_launch", { reasons: ["not_python"] }).reasons.includes(word))
 })
 
@@ -310,16 +312,17 @@ test("ⓘ 「ONNX 로 내보내기 (Export to ONNX)」: 한 줄 정의 + 도구�
   assert.match(g.body, /^ONNX 는 프레임워크에 묶이지 않는 공통 모델 파일 형식이에요\./)
   for (const way of ["torch.onnx.export", "tf2onnx", "skl2onnx", "onnxmltools", 'save_model(format="onnx")', "exportONNXNetwork", "Tribuo", "DLPy"]) assert.ok(g.body.includes(way), way)
   assert.match(g.body, /R: 공식 목록에 없어 지원이 제한적이에요/)
-  assert.match(g.body, /AI 엔진 준비가 끝나면 열려요/)
+  assert.match(g.body, /이미지 · 소리 입력은 아직 안 돼요/)
+  assert.doesNotMatch(g.body, /준비가 끝나면/)
   assert.doesNotMatch(g.body, /어떤 언어든|모든 언어/)
 })
 
-test("ONNX 는 아직 막힌다(엔진 준비 전) — 글은 「준비 중인 길」 이라 말하고, 한계 글에 파이썬 관문과 ONNX 길이 있다", () => {
+test("ONNX 는 만든 실행 코드로 받는다(0343) — 한계 글에 파이썬 관문과 ONNX 길(숫자 표 입력만)이 있다", () => {
   const plan = modelPlan("m.onnx", "", false)
-  assert.deepEqual(plan, { kind: "blocked", reason: ONNX_BLOCKED })
-  assert.match(ONNX_BLOCKED, /파이썬이 아닌 모델을 서빙하는 길로 준비 중/)
-  assert.match(ONNX_BLOCKED, /아직 받지 않아요/)
+  assert.equal(plan.kind, "generated")
+  assert.equal(plan.tool.algorithm, "onnx")
   assert.ok(TOOL_LIMITS.some((l) => /파이썬으로 만든 모델만 돌립니다/.test(l)))
-  assert.ok(TOOL_LIMITS.some((l) => /ONNX 로 내보내 올리는 길을 준비 중/.test(l)))
+  assert.ok(TOOL_LIMITS.some((l) => /ONNX 로 내보낸 표 모델/.test(l)))
+  assert.ok(!TOOL_LIMITS.some((l) => /준비 중/.test(l)))
   assert.ok(!TOOL_LIMITS.some((l) => /^ONNX · /.test(l)), "옛 「ONNX · 이미지 · 소리 모델은 아직 안 됩니다」 줄은 둘로 갈렸다")
 })

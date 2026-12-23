@@ -94,8 +94,7 @@ export const aasFileType = (env: AasEnvironment) => leafValue(submodelOf(env, "d
  *    여러 칸을 이어 붙이지 않는다(「3.10」 + 「English」 를 비파이썬으로 잘못 읽지 않게).
  *  · 글: 다국어 값은 en 먼저, 묶음(SMC · SML)은 안의 글을 모두 이어 붙인다({Name: R, Version: 4.3} → 「R 4.3」).
  *  · 버전 숫자만이면(「3.10」 · 「v3」) 모름, 「python」 이 들어 있으면 파이썬, 그 밖은 파이썬 아님.
- *  · 엔진과 다른 한 곳: 자리 글(「-」 · 「Null」 · 「N/A」 등 aasText 가 안 적힘으로 보는 것)은 화면이 모름으로 본다. 엔진은 그 글을 그대로 읽어
- *    파이썬 아님으로 멈춘다 — ONNX 안내가 맞는 경우가 아니라 따로 정할 일이라 여기서는 알리지 않는다. */
+ *  · 자리 글(「-」 · 「Null」 · 「N/A」 등 aasText 가 안 적힘으로 보는 것)은 모름으로 본다. 엔진도 같은 규칙이다(엔진 prep/blank_words.py). */
 
 export type LanguageKind = "python" | "not-python" | "unknown"
 export type AasLanguage = { kind: LanguageKind; /** AAS 에 적힌 글 그대로(앞뒤 공백만 뗌). 없으면 null */ raw: string | null }

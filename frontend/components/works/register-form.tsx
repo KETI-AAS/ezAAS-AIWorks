@@ -10,7 +10,7 @@ import { datasetReadView } from "@/lib/register/dataset-read"
 import { originOf, type Origin } from "@/lib/register/source-line"
 import { taskMismatchLine } from "@/lib/register/task-mismatch"
 import { truthOfFacts } from "@/lib/register/input-truth"
-import { languageIssue } from "@/lib/register/language-gate"
+import { languageIssue, servedFileName } from "@/lib/register/language-gate"
 import type { ModelReadOut } from "@/lib/register/serving-package"
 import { initialOpen, nextIncomplete, sectionOfKey, sectionStates, SECTIONS, STEP_GUIDE, summaryOf, warningRows, type SectionKey } from "@/lib/register/step-sections"
 import { statusOf } from "@/lib/register/status-items"
@@ -139,9 +139,11 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
   // ② 에서 읽은 모델 파일(zip 이면 안의 목록)을 맨 아래 「서빙 묶음」 이 쓴다.
   const [modelRead, setModelRead] = useState<ModelReadOut | null>(null)
   const truth = useMemo(() => truthOfFacts(facts, inputsRead.modelInputs, inputsRead.datasetColumns), [facts, inputsRead])
-  const warnings = warningRows(truth, facts.language)
-  // 0343: 파이썬이 아닌 AAS 는 ② 모델 파일에 「확인할 것」 — 막지 않는다(등록은 받고 서빙만 막기).
-  const languageWarning = languageIssue(facts.language)
+  // 묶음(zip)이면 안의 model/ 파일로 본다 — 읽기가 끝나기 전에는 zip 이름이다
+  const served = servedFileName(draft.modelFile?.name, draft.modelFile && modelRead?.of === draft.modelFile ? modelRead.facts : null)
+  const warnings = warningRows(truth, facts.language, served)
+  // 0343: 파이썬이 아닌 AAS 는 ② 모델 파일에 「확인할 것」 — 막지 않는다(등록은 받고 서빙만 막기). ONNX 파일을 골랐으면 돌아가므로 알리지 않는다.
+  const languageWarning = languageIssue(facts.language, served)
 
   // 처음 열려 있는 단계는 들어올 때 한 번만 정한다: 이미 된 단계는 접고, 처음으로 덜 된 단계를 연다. 그 뒤는 사람이 정한다.
   const [open, setOpen] = useState<SectionKey | null>(() => initialOpen(states, focus))

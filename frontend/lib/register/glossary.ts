@@ -34,7 +34,7 @@ export const GLOSSARY = {
   // 0343 12-23: 파이썬이 아닌 모델의 서빙 길. 도구별 내보내기는 onnx.ai/supported-tools · onnxmltools README · CatBoost · MathWorks · Tribuo · python-dlpy 문서로 확인한 것만 적는다.
   onnxExport: {
     term: "ONNX 로 내보내기 (Export to ONNX)",
-    body: "ONNX 는 프레임워크에 묶이지 않는 공통 모델 파일 형식이에요. 파이썬이 아닌 도구로 만든 모델도 ONNX 로 내보내면 AI 엔진이 돌릴 수 있게 돼요(AI 엔진 준비가 끝나면 열려요). MATLAB: exportONNXNetwork(딥러닝 망만) · Java: Tribuo(일부 모델) · SAS: DLPy(SAS Viya 딥러닝 모델) · R: 공식 목록에 없어 지원이 제한적이에요. 파이썬 도구: PyTorch torch.onnx.export · TensorFlow · Keras tf2onnx · scikit-learn skl2onnx · LightGBM · XGBoost onnxmltools · CatBoost save_model(format=\"onnx\").",
+    body: "ONNX 는 프레임워크에 묶이지 않는 공통 모델 파일 형식이에요. 파이썬이 아닌 도구로 만든 모델도 ONNX 로 내보내 .onnx 파일로 올리면 AI 엔진이 ONNX 런타임(ONNX Runtime)으로 돌려요. 숫자 표 입력(Tabular) 모델만 되고, 이미지 · 소리 입력은 아직 안 돼요. MATLAB: exportONNXNetwork(딥러닝 망만) · Java: Tribuo(일부 모델) · SAS: DLPy(SAS Viya 딥러닝 모델) · R: 공식 목록에 없어 지원이 제한적이에요. 파이썬 도구: PyTorch torch.onnx.export · TensorFlow · Keras tf2onnx · scikit-learn skl2onnx · LightGBM · XGBoost onnxmltools · CatBoost save_model(format=\"onnx\").",
   },
 } as const satisfies Partial<Record<Key, Term>>
 

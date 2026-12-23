@@ -8,6 +8,7 @@
 import { NO_AAS_INPUTS, type AasInput } from "@/lib/aas/inputs"
 import type { AasFacts } from "@/lib/register/draft"
 import type { ModelFacts } from "@/lib/register/model-read"
+import { onnxInputs } from "@/lib/register/onnx-read"
 
 export type Level = "기준" | "모델" | "데이터"
 export type IssueKind = "target-in-inputs" | "aas-only" | "model-only" | "similar-name" | "order" | "dataset-missing"
@@ -75,6 +76,8 @@ export const NO_AAS_INPUTS_NOTE = "AAS 에 입력 정의가 없어 모델 파일
 export const NO_INPUTS_ANYWHERE_NOTE = "AAS 에 입력 정의(Inputs / Dimension…)가 적혀 있지 않아요 — 입력의 의미 · 단위 · 범위를 알 수 없어요."
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/[\s_\-]+/g, "")
+/** 이름 맞대기의 열쇠(앞뒤 공백 · 대소문자 · 공백 · _ · - 무시). 입력 맞대기와 ONNX 칸 순서(bundle/materials)가 같은 규칙을 쓴다. */
+export const inputNameKey = norm
 const shown = (names: readonly string[], max = 6) => (names.length > max ? `${names.slice(0, max).join(" · ")} 외 ${names.length - max}개` : names.join(" · "))
 const q = (s: string) => `〈${s}〉`
 
@@ -83,6 +86,11 @@ export function modelInputsOf(facts: ModelFacts | null, refInput: { names: strin
   if (refInput && refInput.names.length > 0) return { names: refInput.names, order: true, level: "모델", source: refInput.file }
   if (facts && (facts.kind === "lightgbm" || facts.kind === "xgboost") && facts.features) {
     return { names: facts.features, order: true, level: "모델", source: `${facts.kind === "lightgbm" ? "LightGBM" : "XGBoost"} feature_names` }
+  }
+  // ONNX 는 입력이 여럿([N, 1] 마다 이름)일 때만 이름이 칸 이름이다. 2차원 입력 하나([N, k])의 이름은 칸 이름이 아니다.
+  if (facts?.kind === "onnx") {
+    const ins = onnxInputs(facts)
+    if (ins.kind === "named") return { names: ins.names, order: true, level: "모델", source: "ONNX 입력 이름" }
   }
   return null
 }
