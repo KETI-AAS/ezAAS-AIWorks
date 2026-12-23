@@ -145,7 +145,7 @@ export type DraftCheck = {
   passThrough: boolean
   category: string
   /** 기준 입력을 데이터셋 앞 줄로 채웠을 때(직접 올린 파일이 없을 때)의 줄 수 · 입력 열 수. 아니면 null. */
-  autoInput: { rows: number; columns: number } | null
+  autoInput: { rows: number; columns: number; /** AAS 입력 열만으로 줄였으면 남긴 열(AAS 순서). 아니면 null */ narrowed: string[] | null } | null
 }
 
 export const TITLE_MAX = 100
@@ -225,6 +225,7 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
       classValues: inference.ok ? inference.body.class_values.value : [],
       aasTool: facts.tool,
       // ONNX 처럼 칸을 자리로 받는 모델의 칸 · 순서 — AAS 입력에 번호가 있을 때만 믿는다. 「AAS 와 대조」 의 입력 순서 줄과 같은 목록(출력과 겹치는 것 뺌)
+      inputAuto: !d.inputFile,
       inputOrder: facts.inputs.ordered ? truthOfFacts(facts, null, null).items.map((item) => item.name) : undefined,
     })
     materials = judged.materials
@@ -235,7 +236,7 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
     else if (!d.inputFile && d.datasetFile && !fresh.dataset) input = CHECKING
     else if (judged.inputGap) input = { kind: "error", message: judged.inputGap }
     else if (inputRead?.ok) input = { kind: "ok" }
-    if (input.kind === "ok" && !d.inputFile && inputRead?.ok && inputRead.file.kind === "csv") autoInput = { rows: inputRead.file.cells.length, columns: inputRead.file.columns.length }
+    if (input.kind === "ok" && !d.inputFile && inputRead?.ok && inputRead.file.kind === "csv") autoInput = { rows: inputRead.file.cells.length, columns: judged.narrowed ? judged.narrowed.kept.length : inputRead.file.columns.length, narrowed: judged.narrowed?.kept ?? null }
     if (input.kind === "checking") inputGap = CHECKING_MESSAGE
     else if (input.kind === "error") inputGap = input.message
     else if (input.kind === "empty") inputGap = head && !head.ok ? head.reason : "데이터셋 파일(CSV)을 올리거나 기준 입력 파일을 골라 주세요."

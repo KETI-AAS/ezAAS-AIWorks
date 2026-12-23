@@ -61,8 +61,11 @@ const shown = (names: readonly string[]) => (names.length > SHOWN ? `${names.sli
 /** 데이터셋 파일을 아직 안 올렸으면 null. */
 export const NOT_TABLE_INFO = "이 파일은 표(CSV)가 아니라 행 · 열을 읽지 못했어요. 모델 파일 하나로 올릴 때는 기준 입력을 만들 CSV 가 필요하고, 묶음(zip)으로 올릴 때는 필요 없어요."
 
-/** state: 데이터셋 칸의 상태(checkDraft). 오류일 때만 읽지 못한 것을 빨간 안내로 말한다 — 아직 모델 파일이 없거나 묶음 길이면 CSV 가 꼭 필요한지 모르므로 참고로만. */
-export function datasetReadView(file: (Blob & { name: string }) | null, reads: FileReads, facts: AasFacts, state?: FileFieldState): DatasetReadView | null {
+/**
+ * state: 데이터셋 칸의 상태(checkDraft). 오류일 때만 읽지 못한 것을 빨간 안내로 말한다 — 아직 모델 파일이 없거나 묶음 길이면 CSV 가 꼭 필요한지 모르므로 참고로만.
+ * kept: 기준 입력을 AAS 입력 열만으로 줄였을 때 남긴 열(checkDraft 의 autoInput.narrowed). 있으면 AAS 입력에 없는 열은 기준 입력 · 추론 입력에 넣지 않는다고 사실대로 말한다.
+ */
+export function datasetReadView(file: (Blob & { name: string }) | null, reads: FileReads, facts: AasFacts, state?: FileFieldState, kept?: readonly string[] | null): DatasetReadView | null {
   if (!file) return null
   if (reads.of.dataset !== file) return { state: "reading" }
   const head = reads.head
@@ -94,8 +97,9 @@ export function datasetReadView(file: (Blob & { name: string }) | null, reads: F
     const gone = names.filter((n) => !have.has(n))
     inputs = `AAS 입력 ${names.length}개 중 ${there.length}개 있어요${gone.length ? `, ${gone.length}개 없어요` : ""}`
     if (gone.length) lines.push({ tone: "warn", text: `데이터셋에 없는 AAS 입력 열: ${shown(gone)}. 할 일: AAS 와 같은 열 이름의 데이터셋 파일인지 확인하고 다시 올려 주세요.` })
-    const extra = all.filter((c) => c !== target && !names.includes(c))
-    if (extra.length) lines.push({ tone: "warn", text: `AAS 입력에 없는 열 ${extra.length}개(${shown(extra)})도 기준 입력에 함께 들어가요. AAS 와 같은 열만 있는 데이터셋인지 확인해 주세요.` })
+    const extra = all.filter((c) => c !== target && !(kept ?? names).includes(c))
+    if (extra.length && kept) lines.push({ tone: "info", text: `AAS 입력에 없는 열 ${extra.length}개(${shown(extra)})는 기준 입력 · 추론 입력에 넣지 않아요.` })
+    else if (extra.length) lines.push({ tone: "warn", text: `AAS 입력에 없는 열 ${extra.length}개(${shown(extra)})도 기준 입력에 함께 들어가요. AAS 와 같은 열만 있는 데이터셋인지 확인해 주세요.` })
   } else {
     inputs = "AAS 에 입력 정의가 없어 맞댈 수 없어요"
     lines.push({ tone: "info", text: `AAS 에 입력 정의가 없어 맞댈 수 없어요. 맞히는 열을 뺀 데이터셋 열 ${all.filter((c) => c !== target).length}개를 입력으로 써요.` })
