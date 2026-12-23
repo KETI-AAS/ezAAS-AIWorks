@@ -15,7 +15,8 @@ import type { SourceKind } from "@/lib/data-source/fields"
 import { getModelVersion } from "@/lib/deploy-engine/client"
 import { retryPrepare } from "@/lib/register/client"
 import type { MissingKey } from "@/lib/register/draft"
-import { isSettled, lastOriginOf, phaseOf, settleNotice, withLive, type LiveInfo, type SettleNotice, type WatchPhase } from "@/lib/register/prep-watch"
+import { isSettled, lastOriginOf, paceGoal, phaseOf, settleNotice, stageStrip, withLive, type LiveInfo, type SettleNotice, type WatchPhase } from "@/lib/register/prep-watch"
+import { PACE_MS } from "@/components/works/register-review/prep-strip"
 import { countOf } from "@/lib/training/engine-log"
 import { cn } from "@/lib/utils"
 
@@ -49,7 +50,7 @@ function Watching({ view, onReplace, onAgain, address, onFix }: Omit<Props, "mod
   const { logs, loaded } = usePrepLogs(jobId, finished)
   const [retry, setRetry] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const [notice, setNotice] = useState<SettleNotice | null>(null)
-  const seen = useRef<WatchPhase | null>(null)
+  const notified = useRef<WatchPhase | null>(null)
 
   // 등록 답에 준비 잡이 없었던 판(준비를 맡기지 못했거나 결과 주소로 다시 연 판)은 엔진에 물어 잡 번호를 찾는다.
   useEffect(() => {
@@ -63,15 +64,26 @@ function Watching({ view, onReplace, onAgain, address, onFix }: Omit<Props, "mod
     }
   }, [jobId, versionId])
 
-  // 도는 중에서 끝남으로 넘어가는 순간을 화면 안에 알린다. 열었을 때 이미 끝나 있었으면 알리지 않는다.
+  // 도는 중에서 끝남으로 넘어가는 순간(또는 열었을 때 이미 끝나 있던 때)을 화면 안에 알린다.
   // 알림 종의 토스트는 따로 뜨므로 여기서는 토스트를 부르지 않고 화면 안의 줄 하나만 둔다.
+  const failCode = job?.error?.code ?? null
+  const hasJob = job !== null
   useEffect(() => {
-    if (job === null) return
-    const was = seen.current
-    seen.current = phase
-    if (!isSettled(phase)) setNotice(null)
-    else if (was !== null && !isSettled(was)) setNotice(settleNotice(phase))
-  }, [job, phase])
+    if (!hasJob) return
+    if (!isSettled(phase)) {
+      notified.current = null
+      return setNotice(null)
+    }
+    if (notified.current === phase) return
+    // 끝난 알림은 단계 띠가 멈춘 칸까지 따라 그려진 뒤에 띄운다(12-23 사람). 열었을 때 이미 끝나 있었어도 띠를 따라 그린 뒤에 알린다.
+    // 알렸다는 표시는 실제로 띄울 때만 남긴다 — dev 의 효과 두 번 돌기 · 값 바뀜으로 타이머가 지워져도 다시 건다.
+    const wait = paceGoal(stageStrip(phase, failCode ? { error: { code: failCode, message: "" } } : null, null).stages) * PACE_MS + 150
+    const t = setTimeout(() => {
+      notified.current = phase
+      setNotice(settleNotice(phase))
+    }, wait)
+    return () => clearTimeout(t)
+  }, [hasJob, phase, failCode])
 
   const live: LiveInfo = useMemo(() => ({ job, version, lastOrigin: lastOriginOf(logs.lines) }), [job, version, logs.lines])
   const merged = useMemo(() => withLive(view, live), [view, live])
@@ -81,7 +93,7 @@ function Watching({ view, onReplace, onAgain, address, onFix }: Omit<Props, "mod
     setRetry({ busy: true, error: null })
     const r = await retryPrepare(versionId)
     if (!r.ok) return setRetry({ busy: false, error: REPREPARE_FAILED })
-    seen.current = null
+    notified.current = null
     setNotice(null)
     setRetry({ busy: false, error: null })
     setJobId(r.data.job_id)
@@ -104,6 +116,7 @@ function Watching({ view, onReplace, onAgain, address, onFix }: Omit<Props, "mod
         onFix={onFix}
         onReprepare={reprepare}
         reprepare={retry}
+        pace
         logs={jobId !== null ? <PrepLogs key={jobId} logs={logs} loaded={loaded} settled={settled} failed={phase === "failed"} /> : null}
       />
     </div>

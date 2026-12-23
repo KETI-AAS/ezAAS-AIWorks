@@ -191,9 +191,10 @@ export function resultView(v: RegistrationView, live?: LiveInfo): ResultView {
     conflicts,
     facts: factsOf(v),
     phase,
-    // 잡을 아직 읽지 못했으면(결과 주소를 막 연 때) 단계 띠를 그리지 않는다 — 지어낸 「기다림」 을 보이지 않는다.
     queue: live?.job ? queueLine(live.job) : null,
-    strip: live?.job ? stageStrip(phase ?? "waiting", live.job, live.lastOrigin) : null,
+    // 12-23 사람: 다섯 단계는 처음부터 그대로 있고, 로그를 받는 대로 끝남 · 하는 중 · 멈춤(빨강)을 칠한다.
+    // 엔진에 준비를 맡긴 판이면 잡을 아직 못 읽었어도 띠를 「기다림」 으로 세운다(맡기지 못한 판은 띠 없음).
+    strip: live && (live.job || v.registered.prepare) ? stageStrip(live.job ? (phase ?? "waiting") : "waiting", live.job, live.lastOrigin) : null,
     failure,
     engineDetail: failure ? { code: jobCode ?? null, message: start ? null : (jobError?.message ?? null) } : null,
   }

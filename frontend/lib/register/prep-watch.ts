@@ -107,6 +107,28 @@ export function stageStrip(phase: WatchPhase, job: Pick<PrepJobBody, "error"> | 
   }
 }
 
+/**
+ * 띠를 한 칸씩 따라 그린다(12-23 사람: 엔진이 몇 초 만에 끝나도 1 → 2 → 3 이 차례로 끝남이 되고 멈춘 곳이 빨개져야 한다).
+ * target 은 엔진이 말한 지금 띠, shown 은 지금까지 그린 칸 수(0~5). 그린 칸 앞은 끝남, 그린 칸 자리가 target 의 그 칸이면 그 상태, 아직 따라가는 중이면 「하는 중」.
+ */
+export function pacedStages(target: StageStrip["stages"], shown: number): StageStrip["stages"] {
+  if (target.some((s) => s.state === "review")) return target
+  const goal = paceGoal(target)
+  const at = Math.min(shown, goal)
+  return target.map((s, i) => {
+    if (i < at) return { ...s, state: "done" as const }
+    if (i === at) return { ...s, state: at === goal ? s.state : ("current" as const) }
+    return { ...s, state: "pending" as const }
+  })
+}
+
+/** 따라 그릴 칸 수: 끝남이 이어진 칸 수(확인 필요가 섞인 띠는 따라 그리지 않고 그대로 — 0, 곧 바로 따라잡음). */
+export function paceGoal(target: StageStrip["stages"]): number {
+  if (target.some((s) => s.state === "review")) return 0
+  const i = target.findIndex((s) => s.state !== "done")
+  return i === -1 ? target.length : i
+}
+
 // ---- 끝난 순간의 알림 ---------------------------------------------------------------------------------
 
 export type SettleNotice = { tone: "ok" | "err" | "warn"; text: string }

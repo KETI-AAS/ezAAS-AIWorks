@@ -156,7 +156,7 @@ test("끝난 순간의 알림: 성공 · 실패 · 확인 필요만, 도는 중�
 
 // ---- 결과 화면 ------------------------------------------------------------------------
 
-test("기다림 · 진행 중: 상태 글이 갈리고 단계 띠가 서고, 도는 그림 · 진행 막대는 없다(엔진이 진행률을 주지 않는다)", async () => {
+test("기다림 · 진행 중: 상태 글이 갈리고 단계 띠가 서고, 하는 중인 칸 하나만 돈다 · 진행 막대는 없다(12-23 사람: 작업 중인 곳을 그린다)", async () => {
   const base = await registered()
   const queued = resultView(base, live(job({ status: "queued", queue_position: 2 })))
   assert.equal(queued.state, "preparing")
@@ -171,7 +171,9 @@ test("기다림 · 진행 중: 상태 글이 갈리고 단계 띠가 서고, 도
   const seen = text(out)
   for (const name of watch.STAGES.map((s) => s.name)) assert.ok(seen.includes(name), name)
   assert.match(seen, /지금 단계는 AI 엔진이 남긴 로그로 짐작한 거예요/)
-  assert.doesNotMatch(out, /animate-spin|role="progressbar"|<progress/)
+  assert.doesNotMatch(out, /role="progressbar"|<progress/, "엔진이 진행률을 주지 않아 막대는 없다")
+  assert.equal((out.match(/animate-spin/g) ?? []).length, 1, "도는 표시는 하는 중인 칸 하나")
+  assert.match(out, /data-state="current"[^>]*>.*?animate-spin/, "도는 표시는 하는 중인 칸에")
 })
 
 test("성공이면 읽은 판정으로 추론 가능 · 엇갈림 · 판정 없음을 가르고, 판을 읽기 전에는 읽는 중이다", async () => {
@@ -341,7 +343,9 @@ test("견본 출처에서는 엔진을 지켜보지 않고 순수 부품 그대�
   const watching = renderToStaticMarkup(React.createElement(LiveResult, { view, mode: "real" }))
   assert.match(text(watching), /준비 로그 \(Logs\)/)
   assert.match(text(watching), /로그를 읽고 있어요/)
-  assert.doesNotMatch(watching, /data-prep-strip/, "잡을 읽기 전에는 지어낸 단계 띠를 그리지 않는다")
+  // 12-23 사람: 다섯 단계는 처음부터 그대로 있다 — 잡을 읽기 전에는 모두 「기다림」.
+  assert.match(watching, /data-prep-strip/, "엔진에 맡긴 판이면 잡을 읽기 전에도 띠가 선다")
+  assert.deepEqual([...watching.matchAll(/data-stage="\w+" data-state="(\w+)"/g)].map((m) => m[1]), ["pending", "pending", "pending", "pending", "pending"], "읽기 전에는 다섯 칸 모두 기다림")
 })
 
 test("중계 허용 목록에 준비 잡 로그가 있고, 쓰기 길은 늘지 않는다", () => {
@@ -408,4 +412,21 @@ test("서비스 등록 오류 코드는 모두 우리말 낱말이 있거나 일
   const elsewhere = /delete_|train_|restore_|not_found$|no_annotation_file|undecided_dataset_missing|\.not_wired$|\.bad_actor$/
   const missing = [...used].filter((c) => !Object.hasOwn(ERROR_WORDS, c) && !elsewhere.test(c))
   assert.deepEqual(missing, [])
+})
+
+test("띠 따라 그리기(12-23 사람): 엔진이 빨리 끝나도 1 → 2 → 3 차례로 끝남, 멈춘 칸은 그다음에 빨강", async () => {
+  const W = await load("lib/register/prep-watch.ts")
+  const failedAtBuild = W.stageStrip("failed", { error: { code: "prep.build_failed", message: "" } }, null).stages
+  assert.equal(W.paceGoal(failedAtBuild), 2, "끝남이 이어진 칸 둘까지 따라간다")
+  const frames = [0, 1, 2].map((n) => W.pacedStages(failedAtBuild, n).map((s) => s.state))
+  assert.deepEqual(frames[0], ["current", "pending", "pending", "pending", "pending"])
+  assert.deepEqual(frames[1], ["done", "current", "pending", "pending", "pending"])
+  assert.deepEqual(frames[2], ["done", "done", "failed", "pending", "pending"], "따라잡으면 멈춘 칸이 빨강")
+  const ok = W.stageStrip("succeeded", null, null).stages
+  assert.equal(W.paceGoal(ok), 5)
+  assert.equal(W.paceGoal(W.stageStrip("review", null, null).stages), 0, "확인 필요는 기다리지 않는다")
+  assert.deepEqual(W.pacedStages(ok, 3).map((s) => s.state), ["done", "done", "done", "current", "pending"])
+  assert.deepEqual(W.pacedStages(ok, 5).map((s) => s.state), ["done", "done", "done", "done", "done"])
+  const review = W.stageStrip("review", null, null).stages
+  assert.deepEqual(W.pacedStages(review, 0).map((s) => s.state), review.map((s) => s.state), "확인 필요 띠는 따라 그리지 않고 그대로")
 })

@@ -4,7 +4,7 @@ import Link from "next/link"
 import type { ReactNode } from "react"
 
 import { PrepFailureCard, type ReprepareState } from "@/components/works/register-review/prep-failure-card"
-import { PrepStrip } from "@/components/works/register-review/prep-strip"
+import { PrepStrip, usePacedStrip } from "@/components/works/register-review/prep-strip"
 import { NextAction } from "@/components/works/primitives"
 import { cn } from "@/lib/utils"
 import type { RegistrationView } from "@/lib/data-source/contract"
@@ -29,6 +29,8 @@ type Props = {
   reprepare?: ReprepareState
   /** 준비 로그 칸(지켜보는 쪽이 만든다). */
   logs?: ReactNode
+  /** 지켜보는 화면(LiveResult)이면 단계 띠를 한 칸씩 따라 그린다 */
+  pace?: boolean
 }
 
 const ICON = { preparing: Clock, ready: CheckCircle2, conflict: AlertTriangle, blocked: AlertTriangle, failed: AlertTriangle, review: Eye }
@@ -38,8 +40,12 @@ const CARD_TONE: Record<ResultState, string> = { preparing: "bg-card ring-1 ring
 const quiet = "inline-flex items-center gap-1.5 self-start rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10"
 const solid = "inline-flex items-center gap-2 self-start rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90"
 
-export function ResultPanel({ view, onReplace, onAgain, address, live, onFix, onReprepare, reprepare, logs }: Props) {
-  const r = resultView(view, live)
+export function ResultPanel({ view, onReplace, onAgain, address, live, onFix, onReprepare, reprepare, logs, pace = false }: Props) {
+  const full = resultView(view, live)
+  const paced = usePacedStrip(full.strip, pace)
+  // 띠가 엔진이 말한 자리까지 따라오기 전에는 끝난 글(멈춤 · 성공)을 보이지 않고 「준비 중」 으로 둔다.
+  const holding = !paced.caughtUp && live?.job ? resultView(view, { ...live, job: { ...live.job, status: "running", error: null } }) : null
+  const r = holding ? { ...holding, strip: paced.strip } : { ...full, strip: paced.strip }
   const Icon = ICON[r.state]
   // 새 등록이 이미 대신한 버전에서는 다시 등록하라고 권하지 않는다.
   const offerReplace = view.supersededBy === null && (r.state === "conflict" || r.state === "blocked" || r.state === "failed")
