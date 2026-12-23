@@ -17,7 +17,7 @@ import { modelInputsOf, truthOfFacts, type ModelInputs } from "@/lib/register/in
 
 import { buildMatch } from "@/lib/register/model-match"
 
-import { fieldId, FieldError, FileSlot } from "./fields"
+import { fieldId, FileSlot } from "./fields"
 import { MatchTable } from "./match-table"
 import { ReviewSteps } from "./review-steps"
 
@@ -175,19 +175,14 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
         label={FIELD_NAME.modelFile}
         why={WHY.modelFile}
         file={file}
-        state={check.states.model}
-        done={check.states.model.kind === "ok"}
+        state={wrong ? { kind: "error", message: wrong } : check.states.model}
+        done={check.states.model.kind === "ok" && !wrong}
         error={error("model.file")}
         chip={chip}
         extra={extra}
         fileIcon
         onChange={(modelFile) => onChange((d) => withModelFile(d, modelFile))}
       />
-      {wrong ? (
-        <div data-wrong-file>
-          <FieldError id={`${id("model.file")}-wrong`}>{wrong}</FieldError>
-        </div>
-      ) : null}
 
       {file ? (
         <section aria-label="파일에서 알아낸 것" data-model-read={reading ? "reading" : "done"} className="flex flex-col gap-3 rounded-xl border border-border bg-muted/30 p-4 md:p-5">

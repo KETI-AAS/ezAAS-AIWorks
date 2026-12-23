@@ -137,23 +137,24 @@ function inputRows(a: MatchArgs, tabular: Extract<ModelFacts, { kind: "lightgbm"
     return rows
   }
   const names = modelInputs.names
+  const from = ` (${modelInputs.source})`
   if (aasCount === null) {
-    rows.push(row("입력 이름", nameList(names), NO_AAS, "unable", noAas))
-    rows.push(row("입력 순서", names.join(" · "), NO_AAS, "unable", noAas))
+    rows.push(row("입력 이름", nameList(names) + from, NO_AAS, "unable", noAas))
+    rows.push(row("입력 순서", names.join(" · ") + from, NO_AAS, "unable", noAas))
     return rows
   }
   const aasNames = truth.items.map((i) => i.name)
   const nameIssues = truth.issues.filter((i) => i.kind === "aas-only" || i.kind === "model-only" || i.kind === "similar-name")
   rows.push(
     nameIssues.length
-      ? row("입력 이름", nameList(names), nameList(aasNames), "diff", nameIssues.map((i) => i.text).join(" / "))
-      : row("입력 이름", nameList(names), nameList(aasNames), "same", null),
+      ? row("입력 이름", nameList(names) + from, nameList(aasNames), "diff", nameIssues.map((i) => i.text).join(" / "))
+      : row("입력 이름", nameList(names) + from, nameList(aasNames), "same", null),
   )
-  if (nameIssues.length) rows.push(row("입력 순서", names.join(" · "), aasNames.join(" · "), "unable", "이름이 서로 달라 순서를 맞댈 수 없어요"))
-  else if (aasNames.length < 2) rows.push(row("입력 순서", names.join(" · "), aasNames.join(" · "), "unable", "입력이 하나뿐이라 순서를 맞댈 수 없어요"))
-  else if (!a.facts.inputs.ordered) rows.push(row("입력 순서", names.join(" · "), aasNames.join(" · "), "unable", "AAS 입력에 번호(Dimension 번호)가 없어 순서를 알 수 없어요"))
-  else if (truth.issues.some((i) => i.kind === "order")) rows.push(row("입력 순서", names.join(" · "), aasNames.join(" · "), "diff", truth.issues.find((i) => i.kind === "order")!.text))
-  else rows.push(row("입력 순서", names.join(" · "), aasNames.join(" · "), "same", null))
+  if (nameIssues.length) rows.push(row("입력 순서", names.join(" · ") + from, aasNames.join(" · "), "unable", "이름이 서로 달라 순서를 맞댈 수 없어요"))
+  else if (aasNames.length < 2) rows.push(row("입력 순서", names.join(" · ") + from, aasNames.join(" · "), "unable", "입력이 하나뿐이라 순서를 맞댈 수 없어요"))
+  else if (!a.facts.inputs.ordered) rows.push(row("입력 순서", names.join(" · ") + from, aasNames.join(" · "), "unable", "AAS 입력에 번호(Dimension 번호)가 없어 순서를 알 수 없어요"))
+  else if (truth.issues.some((i) => i.kind === "order")) rows.push(row("입력 순서", names.join(" · ") + from, aasNames.join(" · "), "diff", truth.issues.find((i) => i.kind === "order")!.text))
+  else rows.push(row("입력 순서", names.join(" · ") + from, aasNames.join(" · "), "same", null))
   return rows
 }
 

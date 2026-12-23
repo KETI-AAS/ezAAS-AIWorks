@@ -23,10 +23,17 @@ export function DatasetRead({ view }: { view: DatasetReadView | null }) {
           <Loader2 aria-hidden className="size-4 animate-spin" /> 데이터셋 파일을 읽는 중이에요
         </p>
       ) : view.state === "unreadable" ? (
-        <p data-dataset-unreadable role="alert" className="flex items-start gap-1.5 text-sm font-medium leading-relaxed text-destructive">
-          <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          {view.reason}
-        </p>
+        view.severe ? (
+          <p data-dataset-unreadable role="alert" className="flex items-start gap-1.5 text-sm font-medium leading-relaxed text-destructive">
+            <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            {view.reason}
+          </p>
+        ) : (
+          <p data-dataset-unreadable="info" className="flex items-start gap-1.5 text-sm leading-relaxed text-muted-foreground">
+            <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            {view.reason}
+          </p>
+        )
       ) : (
         <>
           <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[max-content_1fr]">

@@ -155,3 +155,18 @@ test("화면: 맨 아래 한 칸(단계가 아님) — 파일 줄 · 어디서 �
   const alone = text(renderToStaticMarkup(React.createElement(ServingPackage, { scope, draft, check, read: null })))
   for (const w of ["entry.py", "requirements.txt", "meta.json", "model/model.cbm", "reference/input.json", "reference/output.json", "자동 생성(우리 실행 코드)", "준비됨", "없어도 돼요", "① 데이터셋 앞 1줄 · 입력 열 2개"]) assert.ok(alone.includes(w), w)
 })
+
+test("잘못 올린 모델 파일(꼴이 다름 · 읽지 못함)은 칸의 오류와 같은 말이 묶음 줄에도 문제로 적힌다 — 칸은 ✓ 인데 묶음은 준비됨인 어긋남이 없다", async () => {
+  const model = new File(["그냥 글"], "m.cbm")
+  const review = await R.reviewModelFile(model, () => {})
+  const failNote = review.steps.find((s) => s.state === "fail").note
+  assert.equal(failNote, R.NOT_CBM)
+  const read = { of: model, done: true, facts: review.facts, items: null, failNote }
+  const { view } = await viewOf({ path: "files", modelFile: model, datasetFile: dataset() }, read)
+  assert.deepEqual(brief(view), ["entry.py:problem", "requirements.txt:problem", "meta.json:problem", "model/model.cbm:problem", "reference/input.json:ready", "reference/output.json:none"])
+  assert.equal(rowOf(view, "model/model.cbm").note, R.NOT_CBM)
+  assert.equal(rowOf(view, "entry.py").note, R.NOT_CBM)
+  // 읽기가 끝나기 전이거나 다른 파일의 결과면 기다림이 아니라 지금 값 그대로
+  const other = (await viewOf({ path: "files", modelFile: model, datasetFile: dataset() }, { ...read, of: new File(["x"], "z.cbm") })).view
+  assert.equal(rowOf(other, "model/model.cbm").status, "ready")
+})

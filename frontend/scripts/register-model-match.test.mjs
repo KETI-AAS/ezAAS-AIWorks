@@ -186,6 +186,8 @@ test("묶음(zip)은 reference/input 머리글을 AAS 입력과 맞대고, 없�
   const t = M.buildMatch({ fileName: "pack.zip", got: withRef.facts, facts, chosenProblem: "", truth: truthOfFacts(facts, modelInputs, null), modelInputs, datasetColumns: null })
   assert.deepEqual(results(t), { 프레임워크: "same", "문제 유형": "unable", "입력 개수": "same", "입력 이름": "same", "입력 순서": "same" })
   assert.equal(rowOf(t, "프레임워크").fileValue, "CatBoost (묶음 안 model/ 파일 꼴)")
+  assert.equal(rowOf(t, "입력 이름").fileValue, "pa · pb (reference/input.json)", "모델이 아니라 묶음에 든 기준 입력의 머리글을 읽은 것이라고 출처를 적는다")
+  assert.equal(rowOf(t, "입력 순서").fileValue, "pa · pb (reference/input.json)")
   assert.equal(t.verdict.state, "ok")
   const bare = await zip([["entry.py", "x"], ["model/m.cbm", "m"]])
   const none = M.buildMatch({ fileName: "pack.zip", got: bare.facts, facts, chosenProblem: "", truth: truthOfFacts(facts, null, null), modelInputs: null, datasetColumns: null })

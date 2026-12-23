@@ -37,7 +37,7 @@ const part = (path: string, origin: string, status: PartStatus, note: string | n
 
 export function packageView(draft: Pick<Draft, "path" | "modelFile" | "datasetFile" | "inputFile" | "answerFile">, check: Pick<DraftCheck, "materials" | "passThrough" | "autoInput" | "states" | "missing">, read: ModelReadOut | null): PackageView {
   const file = draft.modelFile
-  const rows = !file ? emptyRows(draft) : check.passThrough ? zipRows(file, read) : builtRows(draft, check)
+  const rows = !file ? emptyRows(draft) : check.passThrough ? zipRows(file, read) : builtRows(draft, check, read)
   const parts = rows.filter((r) => !r.dir)
   return {
     rows,
@@ -64,14 +64,18 @@ function emptyRows(draft: Pick<Draft, "datasetFile">): PackageRow[] {
 }
 
 /** 화면이 짓는 길(모델 파일 하나): 실행 코드 · 패키지 목록 · 설명은 우리가 만들고, 모델 파일과 기준 입력은 위 칸에서 온다. */
-function builtRows(draft: Pick<Draft, "modelFile" | "datasetFile" | "inputFile" | "answerFile">, check: Pick<DraftCheck, "materials" | "autoInput" | "states" | "missing">): PackageRow[] {
+function builtRows(draft: Pick<Draft, "modelFile" | "datasetFile" | "inputFile" | "answerFile">, check: Pick<DraftCheck, "materials" | "autoInput" | "states" | "missing">, read: ModelReadOut | null): PackageRow[] {
   const file = draft.modelFile!
   const m = check.materials
   const modelState = check.states.model
   const gap = (key: string) => check.missing.find((x) => x.key === key)?.message ?? null
 
   // 실행 코드 · 패키지 목록 · 설명: 모델 파일이 알려진 도구의 것이고 위 칸이 막히지 않았을 때 생긴다.
-  const codeStatus: { status: PartStatus; note: string | null } = m
+  // 파일을 읽어 보니 잘못 올린 파일(꼴이 다름 · 읽지 못함)이면 위 칸의 빨간 안내와 같은 말을 줄에도 적는다.
+  const wrong = read && read.of === file && read.done ? read.failNote : null
+  const codeStatus: { status: PartStatus; note: string | null } = wrong
+    ? { status: "problem", note: wrong }
+    : m
     ? { status: "ready", note: null }
     : modelState.kind === "error"
       ? { status: "problem", note: modelState.message }
@@ -95,7 +99,7 @@ function builtRows(draft: Pick<Draft, "modelFile" | "datasetFile" | "inputFile" 
     part("requirements.txt", "자동 생성", codeStatus.status, codeStatus.note),
     part("meta.json", "자동 생성", codeStatus.status, codeStatus.note),
     dirRow("model/"),
-    part(`model/${modelName}`, `② 모델 파일(${file.name})`, modelState.kind === "ok" ? "ready" : modelState.kind === "error" ? "problem" : "waiting", modelState.kind === "error" ? modelState.message : null, 1),
+    part(`model/${modelName}`, `② 모델 파일(${file.name})`, wrong ? "problem" : modelState.kind === "ok" ? "ready" : modelState.kind === "error" ? "problem" : "waiting", wrong ?? (modelState.kind === "error" ? modelState.message : null), 1),
     dirRow("reference/"),
     part("reference/input.json", input.origin, input.status, input.note, 1),
     out,

@@ -281,7 +281,7 @@ function DatasetFields({ scope, draft, facts, check, reads, ctx, onChange }: { s
         error={ctx.error("dataset.file")}
         onChange={(datasetFile) => onChange((d) => ({ ...d, datasetFile }))}
       />
-      <DatasetRead view={datasetReadView(draft.datasetFile, reads, facts)} />
+      <DatasetRead view={datasetReadView(draft.datasetFile, reads, facts, check.states.dataset)} />
       <div className="flex flex-col gap-5">
         <h4 className="text-base font-semibold">데이터셋 설명</h4>
         <div className="grid gap-x-6 gap-y-6 md:grid-cols-2">

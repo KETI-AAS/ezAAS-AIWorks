@@ -156,9 +156,20 @@ test("읽은 결과는 ① 데이터셋 단계 안에 그려지고, 읽지 못�
   assert.match(text(dataset), /읽은 결과 \(Read result\)/)
   assert.match(text(dataset), /행 수 \(Rows\) 1행/)
   assert.match(text(dataset), /맞히는 열 \(Target\)/)
-  const bad = await render({ datasetFile: new File(["x"], "train.parquet") })
+  // 모델 파일 하나로 올리는 길에서는 CSV 가 필요하니 빨간 안내(칸도 오류)
+  const bad = await render({ path: "files", modelFile: new File(["x"], "m.cbm"), datasetFile: new File(["x"], "train.parquet") })
   assert.match(bad.html, /data-dataset-read="unreadable"/)
   assert.match(bad.html, /<p data-dataset-unreadable="true" role="alert"[^>]*>.*CSV/)
+  const slot = (html) => html.match(/data-file-state="(\w+)"/)?.[1]
+  assert.equal(slot(bad.html), "error", "칸도 오류")
+  // 모델 파일이 아직 없거나 묶음 길이면 CSV 가 꼭 필요한지 모르니 칸은 확인됨이고 안내는 빨갛지 않다 — 칸의 ✓ 와 빨간 안내가 함께 나오지 않는다
+  const early = await render({ datasetFile: new File(["x"], "train.parquet") })
+  assert.equal(slot(early.html), "ok")
+  assert.match(early.html, /<p data-dataset-unreadable="info"[^>]*>/)
+  assert.doesNotMatch(early.html, /data-dataset-unreadable="true"/)
+  assert.match(text(early.html), /묶음\(zip\)으로 올릴 때는 필요 없어요/)
+  const zipped = await render({ path: "zip", modelFile: new File(["x"], "a.zip"), datasetFile: new File(["x"], "train.parquet") })
+  assert.doesNotMatch(zipped.html, /data-dataset-unreadable="true"/)
   assert.doesNotMatch((await render()).html, /data-dataset-read/, "파일이 없으면 덩이가 없다")
 })
 

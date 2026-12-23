@@ -4,12 +4,13 @@ import { AUTO_ROWS_MAX } from "@/lib/register/bundle/auto-input"
 import type { AasFacts, FileReads } from "@/lib/register/draft"
 import { truthOfFacts } from "@/lib/register/input-truth"
 import { LABEL_READ_BYTES } from "@/lib/register/pcb-defaults"
+import type { FileFieldState } from "@/lib/register/step2-choice"
 
 export type ReadLine = { tone: "ok" | "warn" | "info"; text: string }
 
 export type DatasetReadView =
   | { state: "reading" }
-  | { state: "unreadable"; reason: string }
+  | { state: "unreadable"; reason: string; /** 칸 상태가 오류일 때만 빨갛게(올린 길이 표를 읽어야 하는 길일 때) */ severe: boolean }
   | {
       state: "read"
       /** 행 수(읽은 범위를 함께 적는다) */
@@ -29,12 +30,18 @@ const SHOWN = 6
 const shown = (names: readonly string[]) => (names.length > SHOWN ? `${names.slice(0, SHOWN).join(" · ")} 외 ${names.length - SHOWN}개` : names.join(" · "))
 
 /** 데이터셋 파일을 아직 안 올렸으면 null. */
-export function datasetReadView(file: (Blob & { name: string }) | null, reads: FileReads, facts: AasFacts): DatasetReadView | null {
+export const NOT_TABLE_INFO = "이 파일은 표(CSV)가 아니라 행 · 열을 읽지 못했어요. 모델 파일 하나로 올릴 때는 기준 입력을 만들 CSV 가 필요하고, 묶음(zip)으로 올릴 때는 필요 없어요."
+
+/** state: 데이터셋 칸의 상태(checkDraft). 오류일 때만 읽지 못한 것을 빨간 안내로 말한다 — 아직 모델 파일이 없거나 묶음 길이면 CSV 가 꼭 필요한지 모르므로 참고로만. */
+export function datasetReadView(file: (Blob & { name: string }) | null, reads: FileReads, facts: AasFacts, state?: FileFieldState): DatasetReadView | null {
   if (!file) return null
   if (reads.of.dataset !== file) return { state: "reading" }
   const head = reads.head
   if (!head) return { state: "reading" }
-  if (!head.ok) return { state: "unreadable", reason: head.reason }
+  if (!head.ok) {
+    const severe = state?.kind === "error"
+    return { state: "unreadable", reason: severe ? head.reason : NOT_TABLE_INFO, severe }
+  }
 
   const target = facts.prefill.outputTarget.value.trim()
   const all = head.targetFound && target ? [...head.columns, target] : head.columns
