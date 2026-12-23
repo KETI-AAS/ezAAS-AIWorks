@@ -383,3 +383,29 @@ test("준비 로그 줄: 출처 이름표가 이미지 짓기 · 시험 실행 �
   const closed = renderToStaticMarkup(React.createElement(EngineLogFold, { logs: out, kind: "prep" }))
   assert.doesNotMatch(closed, /pip install/)
 })
+
+// ---- 등록 단계 오류 낱말 -----------------------------------------------------------------------
+
+test("등록 오류 낱말: 서비스가 실제로 내는 이름(deploy_engine_*)과 옛 이름이 같은 말이고, 빠졌던 셋은 고칠 칸으로 안내한다", async () => {
+  const { errorView, ERROR_WORDS, UNKNOWN_ERROR } = await load("lib/register/error-words.ts")
+  assert.deepEqual(errorView({ code: "registration.deploy_engine_unreachable" }), errorView({ code: "registration.de_unreachable" }))
+  assert.deepEqual(errorView({ code: "registration.deploy_engine_rejected" }), errorView({ code: "registration.de_rejected" }))
+  assert.notDeepEqual(errorView({ code: "registration.deploy_engine_unreachable" }), UNKNOWN_ERROR)
+  assert.notDeepEqual(errorView({ code: "registration.deploy_engine_rejected" }), UNKNOWN_ERROR)
+  assert.deepEqual(errorView({ code: "registration.bundle_build_failed" }).action, { kind: "fix", field: "model.file" })
+  assert.deepEqual(errorView({ code: "registration.no_dataset" }).action, { kind: "fix", field: "dataset.file" })
+  assert.deepEqual(errorView({ code: "registration.reserved_key" }).action, { kind: "pick" })
+  for (const code of ["registration.bundle_build_failed", "registration.reserved_key", "registration.no_dataset"]) assert.notDeepEqual(errorView({ code }), UNKNOWN_ERROR, code)
+  for (const [code, view] of Object.entries(ERROR_WORDS)) assert.doesNotMatch(view.text, /[a-z]+[._][a-z_]+|\(|\)/, code)
+})
+
+test("서비스 등록 오류 코드는 모두 우리말 낱말이 있거나 일부러 일반 문장이다 — 새 코드가 생기면 이 시험이 알린다", async () => {
+  const { ERROR_WORDS } = await load("lib/register/error-words.ts")
+  const src = readFileSync(join(root, "..", "services/registry-engine/app/register.py"), "utf8") + readFileSync(join(root, "..", "services/registry-engine/app/main.py"), "utf8")
+  const used = new Set([...src.matchAll(/"(registration\.[a-z_]+)"/g)].map((m) => m[1]))
+  // 등록 화면(3단계)이 만나지 않는 코드: 지우기 · 학습 결과 등록 · 복원 · 읽기 전용 길
+  assert.ok(used.has("registration.reserved_key") && used.size > 15, `읽은 코드 ${used.size}개`)
+  const elsewhere = /delete_|train_|restore_|not_found$|no_annotation_file|undecided_dataset_missing|\.not_wired$|\.bad_actor$/
+  const missing = [...used].filter((c) => !Object.hasOwn(ERROR_WORDS, c) && !elsewhere.test(c))
+  assert.deepEqual(missing, [])
+})

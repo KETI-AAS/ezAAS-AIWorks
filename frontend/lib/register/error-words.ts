@@ -14,6 +14,8 @@ const say = (text: string): ErrorView => ({ text, action: null })
 const UNREACHABLE = say("서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
 const HUB_UNREACHABLE = say("Model Hub 정보를 가져오지 못했어요. 잠시 뒤 다시 시도해 주세요.")
 const AAS_UNREADABLE = pick("이 Model Hub 항목의 AAS 를 읽지 못했어요. 다른 항목을 골라 주세요.")
+const ENGINE_UNREACHABLE = say("AI 엔진에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
+const ENGINE_REJECTED = say("AI 엔진이 이 등록을 받지 않았어요. 입력한 내용과 파일을 확인해 주세요.")
 const NO_ACCESS = say("이 계정으로는 등록할 수 없어요. 로그인 상태를 확인해 주세요.")
 const DATASET_UPLOAD = fix("dataset.file", "데이터셋 파일을 올리지 못했어요. 파일을 확인하고 다시 골라 주세요.")
 
@@ -52,11 +54,18 @@ export const ERROR_WORDS: Readonly<Record<string, ErrorView>> = {
 
   "registration.service_unreachable": UNREACHABLE,
   "registration.timeout": say("응답이 늦어요. 잠시 뒤 다시 시도해 주세요."),
-  "registration.de_unreachable": UNREACHABLE,
+  // 서비스가 실제로 내는 이름은 deploy_engine_* 이다. 옛 화면이 적은 de_* 도 받는다.
+  "registration.deploy_engine_unreachable": ENGINE_UNREACHABLE,
+  "registration.de_unreachable": ENGINE_UNREACHABLE,
   "registration.db_unavailable": UNREACHABLE,
   "registration.store_unavailable": UNREACHABLE,
   "registration.db_error": say("등록 서버에 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."),
-  "registration.de_rejected": say("AI 엔진이 이 등록을 받지 않았어요. 입력한 내용과 파일을 확인해 주세요."),
+  "registration.deploy_engine_rejected": ENGINE_REJECTED,
+  "registration.de_rejected": ENGINE_REJECTED,
+  // 화면이 묶음을 만들다 멈춘 경우(send.ts) · 서비스가 AAS 의 예약된 이름을 만난 경우 · 데이터셋이 없는 경우
+  "registration.bundle_build_failed": fix("model.file", "묶음을 만들지 못했어요. 모델 파일과 실행 코드를 확인해 다시 골라 주세요."),
+  "registration.reserved_key": pick("AAS 에 쓸 수 없는 예약된 이름이 있어요. Model Hub 에서 AAS 를 고치거나 다른 항목을 골라 주세요."),
+  "registration.no_dataset": fix("dataset.file", "데이터셋이 아직 없어요. 데이터셋 파일을 올려 주세요."),
   "registration.dataset_store_not_wired": say("아직 등록할 수 없어요. 등록 서버 준비가 끝나지 않았어요."),
   "registration.mirror_not_wired": say("아직 등록할 수 없어요. 등록 서버 준비가 끝나지 않았어요."),
   "registration.not_configured": say("아직 등록할 수 없어요. 등록 서버 주소가 설정되지 않았어요."),
