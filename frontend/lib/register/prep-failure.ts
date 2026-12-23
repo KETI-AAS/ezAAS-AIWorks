@@ -84,7 +84,7 @@ const ROWS: Readonly<Record<string, Row>> = {
 }
 
 // 이미지 짓기 까닭 낱말(엔진 ops/execution/agent/build_types.py REASONS · prep/build_gate.py) → 사람 말. 단계는 늘 이미지 짓기.
-const RUNNABLE_TOOLS = "CatBoost · XGBoost · LightGBM · scikit-learn · ONNX"
+const RUNNABLE_TOOLS = "CatBoost · XGBoost · LightGBM · scikit-learn · ONNX · PyTorch(실행 코드와 requirements 를 묶음으로 올릴 때)"
 const ADMIN = "관리자에게 알려 주세요."
 const NOT_REQUIREMENTS = " requirements 문제가 아니에요."
 // 기준 이미지가 없는 프레임워크(PyTorch 따위)는 묶음의 requirements 를 AI 엔진 기본 바탕 위에 설치해 띄운다. 그 requirements 가 없거나 비었을 때(엔진 requirements_needed).
