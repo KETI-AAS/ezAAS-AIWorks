@@ -56,8 +56,8 @@ export function reprepareActivity(versionId: number, jobId: number): EngineJobIn
 // 엔진이 잡 오류에 싣는 까닭(DB error_detail · 0343 에서 DE 8e9be4c 코드로 확인)은 꼴이 셋이다:
 //  · 맞대기 실패 {"reasons": [...]}(prep/failures.py error_of) · 묶음 받기 {"cause": "..."}(prep/handler.py)
 //  · 빌드 · 시험 실패 {"notices": [..., "build_reason:<낱말>"]} · "trial_reason:<낱말>"(prep/gates.py decide → failures.py)
-// 빌드 까닭은 잡의 gate_issues.build.reason 에도 같은 낱말로 있다. 두 칸 모두 지금 엔진 GET(/prep-jobs · /model-versions)에는 실리지 않는다 —
-// 응답은 code · message 뿐이다. 실리는 날 코드 수정 없이 아래가 읽는다. canReprepare(모델 상세 단추)는 바꾸지 않는다.
+// 빌드 까닭은 잡의 gate_issues.build.reason 에도 같은 낱말로 있다. DE 38035d1 부터 엔진 GET 이 둘을 싣는다 —
+// error.detail(/prep-jobs · /model-versions prepare.error · prep.* 실패만) · gate_issues(/prep-jobs). canReprepare(모델 상세 단추)는 바꾸지 않는다.
 const TRANSIENT_REASONS = new Set(["workspace_failed", "start_timeout"])
 const REASON_PREFIXES = ["build_reason:", "trial_reason:"]
 

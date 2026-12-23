@@ -1,6 +1,6 @@
 // 추론 준비가 멈췄을 때 「어느 단계에서 · 어느 입력이 · 무엇을 하면 되나」 를 사람 말로 만든다. React 없음.
 // 근거: 엔진 관문 순서(prep/gates.py)와 오류 코드 → 입력 표(registry 0343 조사 2장). 코드는 화면에 내지 않고, 접힌 「자세히」 에만 둔다.
-// 엔진은 잡 오류에 code · message 만 내보낸다(까닭 낱말 error_detail · gate_issues 는 DB 에만 있다) — 낱말이 오면 쓰고, 안 오면 그렇다고 말한다.
+// 엔진은 잡 오류에 code · message 와 까닭 낱말(error.detail, prep.* 실패만 · DE 38035d1 부터)을 내보낸다 — 낱말이 오면 쓰고, 안 오면(옛 엔진) 그렇다고 말한다.
 // 이미지 짓기 실패는 까닭이 여럿(실행 환경 없음 · 패키지 설치 실패 · 디스크 부족 …)이라 한 글로 「requirements 를 고쳐라」 하지 않는다(0343):
 // 까닭 낱말이 오면 그 낱말로, 안 오면 준비 로그(끝 줄 · 줄 없음)로 말할 수 있는 만큼만 말한다.
 import { FIELD_NAME } from "@/lib/register/field-names"
@@ -84,7 +84,7 @@ const ROWS: Readonly<Record<string, Row>> = {
 }
 
 // 이미지 짓기 까닭 낱말(엔진 ops/execution/agent/build_types.py REASONS · prep/build_gate.py) → 사람 말. 단계는 늘 이미지 짓기.
-const RUNNABLE_TOOLS = "CatBoost · XGBoost · LightGBM · scikit-learn"
+const RUNNABLE_TOOLS = "CatBoost · XGBoost · LightGBM · scikit-learn · ONNX"
 const ADMIN = "관리자에게 알려 주세요."
 const NOT_REQUIREMENTS = " requirements 문제가 아니에요."
 const BUILD_REASONS: Readonly<Record<string, Omit<Row, "stage">>> = {
