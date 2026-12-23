@@ -1,5 +1,5 @@
 // 등록 결과. 4단계 「자산 검증」 과 결과 주소(/register/result/번호)가 같이 그린다 — 훅이 없어 서버에서도 그려진다.
-import { AlertTriangle, Check, CheckCircle2, Clock, ExternalLink, Eye, RotateCcw } from "lucide-react"
+import { AlertTriangle, Check, CheckCircle2, Clock, ExternalLink, Eye, RotateCcw, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 
@@ -163,8 +163,14 @@ export function ResultPanel({ view, onReplace, onAgain, address, live, onFix, on
 
 function Conflicts({ rows }: { rows: ResultView["conflicts"] }) {
   return (
-    <section aria-label="AAS 값 비교" className="flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-4">
-      <h4 className="text-base font-semibold">AAS 값 비교</h4>
+    // 열고 닫기(사람 12-23). 값이 다른 줄이 있다는 뜻이라 처음에는 열어 둔다
+    <details open aria-label="AAS 값 비교" className="group flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-4">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-base font-semibold [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+        AAS 값 비교
+        <span className="text-sm font-normal text-muted-foreground">— 다른 값 {rows.length}개</span>
+      </summary>
+      <div className="mt-3 flex flex-col gap-3">
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full min-w-[560px] border-collapse text-left text-[15px]">
           <caption className="sr-only">AAS와 첨부 파일의 값이 다른 항목</caption>
@@ -193,6 +199,7 @@ function Conflicts({ rows }: { rows: ResultView["conflicts"] }) {
         </table>
       </div>
       <p className="text-sm text-muted-foreground">값을 고쳐 저장하는 길은 아직 없어요. 파일을 바꿔 다시 등록해 주세요.</p>
-    </section>
+      </div>
+    </details>
   )
 }

@@ -105,6 +105,11 @@ export function ServingPackage({ scope, draft, check, read }: Props) {
   const leaves = leavesOf(tree)
   const [chosen, setChosen] = useState<string | null>(null)
   const [closed, setClosed] = useState<Set<string>>(() => new Set([OTHER_DIR]))
+  const [open, setOpen] = useState(view.problem > 0)
+  // 문제가 새로 생기면 열어 보인다(접은 뒤 사람이 닫은 것은 문제 수가 바뀔 때만 다시 연다)
+  useEffect(() => {
+    if (view.problem > 0) setOpen(true)
+  }, [view.problem])
   const picked = chosen && leaves.some((l) => l.path === chosen) ? chosen : firstPick(leaves)
 
   const toggle = (path: string) =>
@@ -118,15 +123,35 @@ export function ServingPackage({ scope, draft, check, read }: Props) {
   // id 에 경로를 쓰지 않는다(빈칸 · 괄호가 든 이름이 있다). 파일 차례로 짓는다.
   const idOf = (path: string) => `${base}-part-${leaves.findIndex((l) => l.path === path)}`
   return (
-    <div role="region" aria-label="서빙 묶음" data-serving-package={view.kind} className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-border md:p-7">
-      <div className="flex flex-col gap-1.5">
-        <h3 className="flex items-center gap-1 text-lg font-bold tracking-tight">
-          {FIELD_NAME.servingPackage}
-          <TermTip k="servingPackage" />
-        </h3>
-        <p data-package-headline className="text-sm leading-relaxed text-muted-foreground">
-          {packageHeadline(view)}
-        </p>
+    // 열고 닫기(사람 12-23 「서빙 묶음 … 열고 닫기로」): 접힌 채로도 머리 한 줄(파일 n개 중 준비됨 · 문제)은 보인다. 문제가 있으면 처음부터 연다
+    <details
+      role="region"
+      aria-label="서빙 묶음"
+      data-serving-package={view.kind}
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="group flex flex-col rounded-2xl bg-card ring-1 ring-border"
+    >
+      <summary data-package-summary className="flex cursor-pointer list-none items-start justify-between gap-4 p-5 md:px-7 [&::-webkit-details-marker]:hidden">
+        <span className="flex flex-col gap-1.5">
+          <span className="flex items-center gap-1 text-lg font-bold tracking-tight">
+            {FIELD_NAME.servingPackage}
+            {/* 설명 단추를 눌러도 접히지 않게 */}
+            <span onClick={(e) => e.preventDefault()}>
+              <TermTip k="servingPackage" />
+            </span>
+          </span>
+          <span data-package-headline className="text-sm leading-relaxed text-muted-foreground">
+            {packageHeadline(view)}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1 pt-1 text-sm text-muted-foreground">
+          <span className="group-open:hidden">펼치기</span>
+          <span className="hidden group-open:inline">접기</span>
+          <ChevronDown aria-hidden className="size-5 transition-transform group-open:rotate-180" />
+        </span>
+      </summary>
+      <div className="flex flex-col gap-4 border-t border-border p-5 md:px-7">
         <ul aria-label="점의 뜻" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {(["ready", "waiting", "problem", "none"] as const).map((s) => (
             <li key={s} className="inline-flex items-center gap-1.5">
@@ -135,7 +160,6 @@ export function ServingPackage({ scope, draft, check, read }: Props) {
             </li>
           ))}
         </ul>
-      </div>
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <ul role="tree" aria-label="묶음 파일 나무" className="flex max-h-96 flex-col overflow-auto rounded-xl bg-muted/30 p-2 text-sm">
@@ -153,7 +177,8 @@ export function ServingPackage({ scope, draft, check, read }: Props) {
           ))}
         </div>
       </div>
-    </div>
+      </div>
+    </details>
   )
 }
 

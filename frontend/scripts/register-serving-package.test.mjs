@@ -213,3 +213,18 @@ test("꼴: 상세 id 는 파일 차례로 짓고(빈칸 · 괄호가 든 이름�
   assert.ok(ids.length > 0 && ids.every((id) => /^[\w-]+$/.test(id)), ids.join(","))
   for (const c of [...html.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1])) assert.ok(ids.includes(c), c)
 })
+
+test("열고 닫기(12-23 사람): 서빙 묶음은 문제가 없으면 접혀 있고 머리 한 줄(파일 n개 중 준비됨)은 접힌 채로 보인다 — 문제가 있으면 처음부터 열려 있다", async () => {
+  const fine = await viewOf()
+  const closed = renderToStaticMarkup(React.createElement(ServingPackage, { scope, draft: fine.draft, check: fine.check, read: null }))
+  assert.match(closed, /<details[^>]*data-serving-package/)
+  assert.doesNotMatch(closed.match(/<details[^>]*>/)[0], /\sopen=""/)
+  assert.match(closed, /<summary[^>]*data-package-summary[\s\S]*data-package-headline[\s\S]*<\/summary>/, "머리 줄은 summary 안")
+
+  const model = new File(["그냥 글"], "m.cbm")
+  const review = await R.reviewModelFile(model, () => {})
+  const read = { of: model, done: true, facts: review.facts, items: null, failNote: review.steps.find((s) => s.state === "fail").note }
+  const bad = await viewOf({ path: "files", modelFile: model, datasetFile: dataset() }, read)
+  const opened = renderToStaticMarkup(React.createElement(ServingPackage, { scope, draft: bad.draft, check: bad.check, read }))
+  assert.match(opened.match(/<details[^>]*data-serving-package[^>]*>/)[0], /\sopen=""/)
+})

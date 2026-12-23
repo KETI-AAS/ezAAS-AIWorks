@@ -326,8 +326,11 @@ export function ReferenceFiles({ scope, draft, check, error, onChange }: { scope
         </span>
         : {answerText}
       </p>
-      <details open={manual} data-direct-upload className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-        <summary className="cursor-pointer text-sm font-semibold">직접 올리기 (고급)</summary>
+      <details open={manual} data-direct-upload className="group rounded-xl border border-border bg-muted/20 px-4 py-3">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          <ChevronRight aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+          직접 올리기 (고급)
+        </summary>
         <div className="mt-4 flex flex-col gap-6">
           <FileSlot
             id={inputSlotId}

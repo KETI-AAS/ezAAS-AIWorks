@@ -1,6 +1,6 @@
 "use client"
 
-import { Copy, Download } from "lucide-react"
+import { ChevronRight, Copy, Download } from "lucide-react"
 import { useState } from "react"
 
 import type { InferenceResultBody, ScreenFeature } from "@/lib/data-source/contract"
@@ -123,8 +123,15 @@ export function TableResult({
       ) : null}
 
       {bins.length > 1 ? (
-        <figure className="flex flex-col gap-2">
-          <figcaption className="text-[15px] font-semibold">예측 분포</figcaption>
+        // 분포는 열고 닫기(사람 12-23 「열고 닫기로 … 나머지도」). 접힌 줄에 칸 수만 보인다
+        <details data-pred-histogram className="group rounded-xl ring-1 ring-border">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 px-4 py-3 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
+            <ChevronRight aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+            예측 분포
+            <span className="text-sm font-normal text-muted-foreground">— {bins.length}칸</span>
+          </summary>
+        <figure className="flex flex-col gap-2 border-t border-border px-4 py-3">
+          <figcaption className="sr-only">예측 분포</figcaption>
           <ul className="flex flex-col gap-1">
             {bins.map((b) => (
               <li key={b.from} className="grid grid-cols-[10rem_1fr_3rem] items-center gap-2 text-xs tabular-nums text-muted-foreground">
@@ -139,6 +146,7 @@ export function TableResult({
             ))}
           </ul>
         </figure>
+        </details>
       ) : null}
 
       <h3 className="text-[15px] font-semibold">줄마다 넣은 값과 예측</h3>

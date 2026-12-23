@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from "lucide-react"
+import { AlertTriangle, CheckCircle2, ChevronRight, Info, Loader2, XCircle } from "lucide-react"
 
 import { TermTip } from "@/components/ui/term-tip"
 import { cn } from "@/lib/utils"
@@ -8,6 +8,19 @@ import type { DatasetReadView } from "@/lib/register/dataset-read"
 import { FIELD_NAME } from "@/lib/register/field-names"
 
 const ROLE = { input: "입력 (Input)", target: "맞히는 열 (Target)", extra: "적혀 있지 않음", data: "입력으로 씀 (AAS 정의 없음)" } as const
+
+/** 접힌 줄에 보일 셈: AAS 입력 · 맞히는 열 · 그 밖 열 · 없는 열 */
+function tableSummary(table: { role: "input" | "target" | "extra" | "data"; found: boolean }[]): string {
+  const n = (f: (r: (typeof table)[number]) => boolean) => table.filter(f).length
+  const parts = [
+    n((r) => r.role === "input") ? `AAS 입력 ${n((r) => r.role === "input")}` : null,
+    n((r) => r.role === "data") ? `입력으로 씀 ${n((r) => r.role === "data")}` : null,
+    n((r) => r.role === "target") ? `맞히는 열 ${n((r) => r.role === "target")}` : null,
+    n((r) => r.role === "extra") ? `그 밖 ${n((r) => r.role === "extra")}` : null,
+    n((r) => !r.found) ? `없음 ${n((r) => !r.found)}` : null,
+  ].filter(Boolean)
+  return `${table.length}줄 (${parts.join(" · ")})`
+}
 
 /** ① 데이터셋 단계에서 파일을 올리면 바로 보이는 「읽은 결과」. 행 수 · 열 수 · AAS 입력 열 · 맞히는 열, 어긋나면 무엇이 틀렸는지와 할 일. */
 export function DatasetRead({ view }: { view: DatasetReadView | null }) {
@@ -46,7 +59,13 @@ export function DatasetRead({ view }: { view: DatasetReadView | null }) {
           <p className="text-sm text-muted-foreground">
             행 수 (Rows) <span className="font-medium text-foreground">{view.rows}</span> · 열 수 (Columns) <span className="font-medium text-foreground">{view.columns}</span>
           </p>
-          <div className="overflow-x-auto rounded-lg border border-border">
+          {/* 열 대조 표는 열고 닫기(사람 12-23). 접힌 채로 몇 개를 맞댔는지 보이고, 맞지 않는 열이 있으면 처음부터 연다 */}
+          <details data-read-details open={view.verdict.tone === "fail"} className="group rounded-lg border border-border">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+              <ChevronRight aria-hidden className="size-4 transition-transform group-open:rotate-90" />
+              열마다 맞댄 결과 — {tableSummary(view.table)}
+            </summary>
+          <div className="overflow-x-auto border-t border-border">
             <table data-read-table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-muted-foreground">
                 <tr>
@@ -68,6 +87,7 @@ export function DatasetRead({ view }: { view: DatasetReadView | null }) {
               </tbody>
             </table>
           </div>
+          </details>
         </>
       )}
     </section>

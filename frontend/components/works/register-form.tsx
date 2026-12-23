@@ -1,6 +1,6 @@
 "use client"
 
-import { Plus, X } from "lucide-react"
+import { Plus, X, ChevronRight } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 
 import { cn } from "@/lib/utils"
@@ -249,7 +249,10 @@ function ModelFields({ scope, draft, facts, ctx, notice, onChange }: { scope: nu
         <KeywordField k="model.keywords" ctx={ctx} value={model.keywords} onChange={(keywords) => patchText(onChange, "model", { keywords })} />
       </div>
       <details data-advanced className="group rounded-xl border border-border bg-muted/20 px-4 py-3">
-        <summary className="cursor-pointer text-[15px] font-semibold">고급 (Advanced)</summary>
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
+          <ChevronRight aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+          고급 (Advanced)
+        </summary>
         <p className="mt-1 text-sm text-muted-foreground">선택 항목이에요. 비워 두어도 등록할 수 있어요.</p>
         <div className="mt-4 grid gap-x-6 gap-y-6 md:grid-cols-2">
         <ValueField id={pythonId} label={FIELD_NAME.python} origin={originOf(draft.pythonVersion, { aas: facts.python, editable: true })}>
