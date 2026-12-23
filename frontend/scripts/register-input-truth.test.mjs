@@ -208,9 +208,12 @@ test("검수 중 단계가 묶음의 reference/input.json · csv 머리글을 �
   assert.equal(t.basis, "aas", "작업 목록은 AAS 입력")
   assert.deepEqual(t.items.map((i) => i.name), ["p1", "p2", "p3"])
   assert.deepEqual(kinds(t), ["aas-only", "model-only"], "AAS p1~p3 ↔ 모델 q1~q3 는 이름이 다 달라 서로 짝이 없다")
-  const steps = applyMatch(json.steps, t.issues.map((i) => i.text), false)
+  const { buildMatch } = await load("lib/register/model-match.ts")
+  const facts = { prefill: { problem: { value: "" } }, inputs: base.aasInputs, tool: "" }
+  const match = buildMatch({ fileName: "pack.zip", got: json.facts, facts, chosenProblem: "", truth: t, modelInputs: modelInputsOf(json.facts, json.refInput), datasetColumns: null })
+  const steps = applyMatch(json.steps, match, false)
   assert.equal(steps.at(-1).state, "warn")
-  assert.equal(steps.at(-1).note, "확인할 것 2개")
+  assert.equal(steps.at(-1).note, "확인할 것 1개", "이름이 안 맞는 것은 표의 한 줄(입력 이름)로 센다")
 })
 
 test("LightGBM · XGBoost 는 feature_names 에서, 이름을 못 지은 모델(Column_N)은 읽지 못한 것으로 둔다", async () => {

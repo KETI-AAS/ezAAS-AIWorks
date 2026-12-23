@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertTriangle, Check, Loader2, Minus, X } from "lucide-react"
+import { AlertTriangle, Check, Info, Loader2, Minus, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import type { ReviewStep, StepState } from "@/lib/register/model-review"
@@ -9,6 +9,7 @@ const MARK: Record<StepState, { icon: typeof Check; tile: string; word: string }
   wait: { icon: Minus, tile: "bg-muted text-muted-foreground", word: "대기" },
   run: { icon: Loader2, tile: "bg-primary/10 text-primary", word: "진행 중" },
   ok: { icon: Check, tile: "bg-success text-success-foreground", word: "완료" },
+  info: { icon: Info, tile: "bg-primary/10 text-primary", word: "참고" },
   warn: { icon: AlertTriangle, tile: "bg-warning/20 text-warning-foreground", word: "확인 필요" },
   fail: { icon: X, tile: "bg-destructive text-destructive-foreground", word: "실패" },
   skip: { icon: Minus, tile: "bg-muted text-muted-foreground", word: "건너뜀" },

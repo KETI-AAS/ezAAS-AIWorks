@@ -14,7 +14,10 @@ import type { ZipItem } from "@/lib/register/bundle/zip-top"
 import type { ModelFacts, Problem } from "@/lib/register/model-read"
 import { modelInputsOf, truthOfFacts, type ModelInputs } from "@/lib/register/input-truth"
 
-import { fieldId, FileSlot } from "./fields"
+import { buildMatch } from "@/lib/register/model-match"
+
+import { fieldId, FieldError, FileSlot } from "./fields"
+import { MatchTable } from "./match-table"
 import { PackagePanel } from "./package-panel"
 import { ReviewSteps } from "./review-steps"
 
@@ -142,17 +145,18 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
   }, [fileProblem, aasProblem]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const columns = dataset && columnsRead?.of === dataset ? columnsRead.columns : null
-  // 입력 이름을 아는 파일은 입력 맞대기(truth)가 열을 맞대므로 여기서는 이름을 모르고 개수만 아는 파일만 본다(같은 말을 두 번 하지 않는다).
-  const notes = [problemWarning(fileProblem, aasProblem, draft.problem), tabular && !tabular.features ? columnsWarning(null, tabular.featureCount, columns) : null].filter((n): n is string => !!n)
   const modelInputs = useMemo(() => (got ? modelInputsOf(got, here?.refInput ?? null) : null), [got, here?.refInput])
   const allColumns = dataset && columnsRead?.of === dataset ? columnsRead.all : null
   const truth = useMemo(() => truthOfFacts(facts, modelInputs, allColumns), [facts, modelInputs, allColumns])
   useEffect(() => {
     onInputs?.({ modelInputs, datasetColumns: allColumns })
   }, [modelInputs, allColumns]) // eslint-disable-line react-hooks/exhaustive-deps
-  // 「AAS 와 대조」 는 읽은 결과를 맞댄 것이다. 데이터셋 열을 읽는 중이면 아직 진행 중으로 둔다.
+  // 「AAS 와 대조」 는 실제로 맞댄 항목의 표다. 데이터셋 열을 읽는 중이면 아직 진행 중으로 둔다.
   const columnsPending = !!tabular && !!dataset && columnsRead?.of !== dataset
-  const steps = here ? (here.done ? applyMatch(here.steps, [...notes, ...truth.issues.map((i) => i.text)], columnsPending) : here.steps) : file ? initialSteps(file.name) : []
+  const table = file && got && got.kind !== "unreadable" ? buildMatch({ fileName: file.name, got, facts, chosenProblem: draft.problem, truth, modelInputs, datasetColumns: columns }) : null
+  const steps = here ? (here.done ? applyMatch(here.steps, table, columnsPending) : here.steps) : file ? initialSteps(file.name) : []
+  // 잘못 올린 파일(꼴이 다름 · 읽지 못함)은 칸 바로 아래에 빨간 한 줄로 무엇이 틀렸는지 말한다.
+  const wrong = here?.done ? (here.steps.find((s) => s.state === "fail")?.note ?? null) : null
   const chip = file ? toolLabelOf(got, file.name) : null
   const extra = got?.kind === "zip" && here?.items ? `파일 ${countFiles(here.items)}개 감지됨` : null
 
@@ -171,6 +175,11 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
         fileIcon
         onChange={(modelFile) => onChange((d) => withModelFile(d, modelFile))}
       />
+      {wrong ? (
+        <div data-wrong-file>
+          <FieldError id={`${id("model.file")}-wrong`}>{wrong}</FieldError>
+        </div>
+      ) : null}
 
       {file ? (
         <section aria-label="파일에서 알아낸 것" data-model-read={reading ? "reading" : "done"} className="flex flex-col gap-3 rounded-xl border border-border bg-muted/30 p-4 md:p-5">
@@ -183,7 +192,7 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
             <>
               <h4 className="text-[15px] font-semibold">파일에서 알아낸 것</h4>
               {got?.kind === "unreadable" ? (
-                <p className="text-sm leading-relaxed text-muted-foreground">{got.reason}</p>
+                <p className="text-sm leading-relaxed text-muted-foreground">이 파일은 읽지 못했어요. 위 빨간 안내를 확인하고 다른 파일로 바꿔 올려 주세요.</p>
               ) : (
                 <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[max-content_1fr]">
                   {got
@@ -197,12 +206,8 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
                 </dl>
               )}
               {got?.kind === "zip" && got.missing.length ? <p className="text-sm text-muted-foreground">묶음에 없는 것: {got.missing.join(" · ")}</p> : null}
-              {got?.kind === "tool-only" ? <p className="text-sm text-muted-foreground">이 파일은 안을 읽지 않고 파일 꼴만 봤어요.</p> : null}
-              {notes.map((note) => (
-                <p key={note} role="status" data-model-read-warning className="text-sm font-medium leading-relaxed">
-                  {note}
-                </p>
-              ))}
+              {got?.kind === "tool-only" ? <p className="text-sm text-muted-foreground">이 파일은 안을 읽지 못해요. 파일 꼴(확장자)만 봤어요.</p> : null}
+              {table ? <MatchTable table={table} /> : null}
             </>
           )}
         </section>

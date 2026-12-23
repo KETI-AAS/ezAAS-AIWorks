@@ -1,0 +1,217 @@
+// 「AAS 와 대조」 정직화(12-23): 맞댄 항목 표 · 맞댄 것이 없으면 완료가 아니라 참고 · .cbm 표식 확인. 합성 입력만 쓴다(열 이름은 가짜).  node --test scripts/register-model-match.test.mjs
+import assert from "node:assert/strict"
+import { existsSync, readFileSync, statSync } from "node:fs"
+import { createRequire, registerHooks } from "node:module"
+import { dirname, join, resolve } from "node:path"
+import { test } from "node:test"
+import { fileURLToPath, pathToFileURL } from "node:url"
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+const require = createRequire(import.meta.url)
+const ts = require("typescript")
+
+registerHooks({
+  resolve(spec, context, next) {
+    let base = null
+    if (spec.startsWith("@/")) base = join(root, spec.slice(2))
+    else if (spec.startsWith(".") && context.parentURL?.startsWith("file:") && !context.parentURL.includes("node_modules"))
+      base = resolve(dirname(fileURLToPath(context.parentURL)), spec)
+    if (base)
+      for (const c of [`${base}.ts`, `${base}.tsx`, join(base, "index.ts"), join(base, "index.tsx")])
+        if (existsSync(c) && statSync(c).isFile()) return { url: pathToFileURL(c).href, shortCircuit: true }
+    return next(spec, context)
+  },
+  load(url, context, next) {
+    if (url.startsWith("file:") && url.endsWith(".tsx")) {
+      const { outputText } = ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"), {
+        compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      })
+      return { format: "module", source: outputText, shortCircuit: true }
+    }
+    return next(url, context)
+  },
+})
+
+
+const load = (path) => import(pathToFileURL(join(root, path)).href)
+const React = require("react")
+const { renderToStaticMarkup } = require("react-dom/server")
+const R = await load("lib/register/model-review.ts")
+const M = await load("lib/register/model-match.ts")
+const { readModelFacts } = await load("lib/register/model-read.ts")
+const { truthOfFacts, modelInputsOf } = await load("lib/register/input-truth.ts")
+const { modelPlan, PYTORCH_NO_RUNTIME } = await load("lib/register/bundle/tools.ts")
+const { MatchTable } = await load("components/works/register-input/match-table.tsx")
+const { ReviewSteps } = await load("components/works/register-input/review-steps.tsx")
+
+const text = (html) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")
+const aasIn = (names, ordered = true) => ({ items: names.map((name, i) => ({ name, meaning: "", unit: "", range: "", index: ordered ? i + 1 : null })), ordered })
+const aasFacts = ({ tool = "", problem = "", inputs = [], ordered = true } = {}) => ({ prefill: { problem: { value: problem }, outputTarget: { value: "yy" }, outputNames: { value: [] } }, inputs: aasIn(inputs, ordered), tool })
+
+async function matchOf(file, { tool, problem, inputs, ordered, chosen = "", columns = null, refInput = null } = {}) {
+  const got = await readModelFacts(file)
+  const facts = aasFacts({ tool, problem, inputs, ordered })
+  const modelInputs = modelInputsOf(got, refInput)
+  const truth = truthOfFacts(facts, modelInputs, columns)
+  return M.buildMatch({ fileName: file.name, got, facts, chosenProblem: chosen, truth, modelInputs, datasetColumns: columns && columns.filter((c) => c !== "yy") })
+}
+const lgbm = (names, objective = "regression", extra = []) => new File([["tree", "version=v4", ...extra, `max_feature_idx=${names.length - 1}`, `objective=${objective}`, `feature_names=${names.join(" ")}`, "", "Tree=0", ""].join("\n")], "m.txt")
+const rowOf = (t, item) => t.rows.find((r) => r.item === item)
+const results = (t) => Object.fromEntries(t.rows.map((r) => [r.item, r.result]))
+
+test(".cbm 표식: 첫 4바이트 CBM1 이 아니면 열기 단계가 막고, 맞으면 지나간다", async () => {
+  const head = (magic, core) => {
+    const b = new Uint8Array(8)
+    b.set([...magic].map((c) => c.charCodeAt(0)))
+    new DataView(b.buffer).setUint32(4, core, true)
+    return b
+  }
+  assert.equal(R.cbmProblem(head("CBM1", 4), 12), null)
+  assert.equal(R.cbmProblem(head("PK\u0003\u0004", 4), 12), R.NOT_CBM)
+  assert.equal(R.cbmProblem(head("CBM1", 100), 12), R.CBM_CUT, "표식은 맞는데 본문 길이가 파일보다 길면 잘린 파일")
+  assert.equal(R.NOT_CBM, "CatBoost 모델 파일(.cbm)이 아니에요 — 잘못 올린 파일일 수 있어요")
+  const real = (magic, size = 12) => new File([head(magic, size - 8), new Uint8Array(size - 8)], "m.cbm")
+  const bad = await R.reviewModelFile(new File(["그냥 글"], "m.cbm"), () => {})
+  assert.deepEqual(bad.steps.map((s) => s.state), ["fail", "skip", "skip"])
+  assert.equal(bad.steps[0].note, R.NOT_CBM)
+  const good = await R.reviewModelFile(real("CBM1"), () => {})
+  assert.deepEqual(good.steps.map((s) => s.state), ["ok", "ok", "wait"], "맞는 표식이면 열기 · 읽기를 지나 대조를 기다린다")
+  // 빨간 줄에 쓰는 글이 걸음 목록에 그려진다
+  assert.match(text(renderToStaticMarkup(React.createElement(ReviewSteps, { steps: bad.steps, reading: false }))), /잘못 올린 파일일 수 있어요/)
+})
+
+test("안을 못 읽는 파일(.cbm · .pkl · .pth · zip)은 맞댄 것이 없으면 「어긋나는 것이 없어요」 가 아니라 참고다", async () => {
+  const cbm = await matchOf(new File(["x"], "m.cbm"))
+  assert.equal(cbm.verdict.state, "info")
+  assert.equal(cbm.verdict.note, "이 파일(.cbm)은 안을 읽지 못해 AAS 와 맞대지 못했어요 — 등록 뒤 서빙 시험에서 AI 엔진이 확인해요")
+  assert.ok(!cbm.verdict.note.includes("어긋나는 것이 없어요"))
+  assert.deepEqual(results(cbm), { 프레임워크: "unable", "문제 유형": "unable", "입력 개수": "unable", "입력 이름": "unable", "입력 순서": "unable" })
+  for (const name of ["m.pkl", "m.joblib", "m.ubj", "m.onnx", "m.pt", "m.pth"]) assert.equal((await matchOf(new File(["x"], name))).verdict.state, "info", name)
+
+  // AAS 프레임워크가 같아도 파일 꼴만 본 것이라 완료(ok)로 치지 않는다
+  const same = await matchOf(new File(["x"], "m.cbm"), { tool: "CatBoost 1.2.5" })
+  assert.equal(rowOf(same, "프레임워크").result, "same")
+  assert.equal(rowOf(same, "프레임워크").shape, true)
+  assert.equal(same.verdict.state, "info")
+  assert.match(same.verdict.note, /파일 꼴\(\.cbm\)로 본 프레임워크만 맞댔어요/)
+
+  // 파일 꼴이 AAS 와 다르면 다름 — 알림은 tools.ts 가 말하던 그대로
+  const diff = await matchOf(new File(["x"], "m.cbm"), { tool: "scikit-learn" })
+  assert.equal(rowOf(diff, "프레임워크").result, "diff")
+  assert.equal(rowOf(diff, "프레임워크").why, modelPlan("m.cbm", "scikit-learn", false).note)
+  assert.deepEqual([diff.verdict.state, diff.verdict.note], ["warn", "확인할 것 1개"])
+  const torch = await matchOf(new File(["x"], "m.pth"), { tool: "PyTorch" })
+  assert.equal(rowOf(torch, "프레임워크").result, "same")
+  assert.equal(rowOf(torch, "프레임워크").fileValue, "PyTorch (.pth 파일 꼴)")
+  assert.equal(torch.verdict.state, "info")
+
+  // AAS 프레임워크 칸이 비었거나 이름이 둘 이상이면 맞댈 수 없다
+  const blank = await matchOf(new File(["x"], "m.pkl"))
+  assert.deepEqual([rowOf(blank, "프레임워크").result, rowOf(blank, "프레임워크").aasValue, rowOf(blank, "프레임워크").why], ["unable", "AAS 에 없음", "AAS 에 프레임워크가 적혀 있지 않아요"])
+  assert.equal(rowOf(await matchOf(new File(["x"], "m.cbm"), { tool: "CatBoost, XGBoost" }), "프레임워크").result, "unable")
+})
+
+test("LightGBM · XGBoost 는 안을 읽고 맞댄다: 같으면 완료(몇 개 맞댔는지), 다르면 항목별로 다름", async () => {
+  const ok = await matchOf(lgbm(["pa", "pb", "pc"]), { tool: "LightGBM", problem: "regression", inputs: ["pa", "pb", "pc"] })
+  assert.deepEqual(results(ok), { 프레임워크: "same", "문제 유형": "same", "입력 개수": "same", "입력 이름": "same", "입력 순서": "same" })
+  assert.deepEqual(ok.verdict, { state: "ok", note: "5개 항목을 맞대 봤고 어긋난 것이 없어요" })
+  assert.equal(rowOf(ok, "프레임워크").fileValue, "LightGBM (파일 안을 읽음)")
+
+  const names = await matchOf(lgbm(["pa", "pb", "pc"]), { tool: "LightGBM", problem: "regression", inputs: ["pa", "pb", "zz"] })
+  assert.equal(rowOf(names, "입력 개수").result, "same")
+  assert.equal(rowOf(names, "입력 이름").result, "diff")
+  assert.match(rowOf(names, "입력 이름").why, /AAS 입력인데 모델 파일이 받지 않아요: zz/)
+  assert.equal(rowOf(names, "입력 순서").result, "unable", "이름이 안 맞으면 순서는 맞대지 못함")
+  assert.equal(names.verdict.state, "warn")
+
+  const order = await matchOf(lgbm(["pa", "pb", "pc"]), { tool: "LightGBM", problem: "regression", inputs: ["pb", "pa", "pc"] })
+  assert.equal(rowOf(order, "입력 순서").result, "diff")
+  const unordered = await matchOf(lgbm(["pa", "pb", "pc"]), { tool: "LightGBM", problem: "regression", inputs: ["pb", "pa", "pc"], ordered: false })
+  assert.equal(rowOf(unordered, "입력 순서").result, "unable")
+  assert.match(rowOf(unordered, "입력 순서").why, /번호/)
+
+  const problem = await matchOf(lgbm(["pa"], "binary"), { tool: "LightGBM", problem: "regression", inputs: ["pa"] })
+  assert.equal(rowOf(problem, "문제 유형").result, "diff")
+  assert.match(rowOf(problem, "문제 유형").why, /AAS 는 회귀, 파일은 분류로 읽혀요/)
+  const classes = rowOf(await matchOf(lgbm(["pa", "pb"], "multiclass", ["num_class=3"]), { tool: "LightGBM", problem: "classification", inputs: ["pa", "pb"] }), "클래스 수")
+  assert.deepEqual([classes.fileValue, classes.result], ["3개", "unable"], "AAS 에는 분류 값 목록이 없어 클래스 수는 맞대지 못한다")
+  assert.equal(rowOf(await matchOf(lgbm(["pa"], "regression"), { problem: "regression", inputs: ["pa"] }), "클래스 수"), undefined, "회귀면 클래스 수 줄이 없다")
+})
+
+test("AAS 문제 유형이 비어 파일 값으로 채운 것은 같음으로 세지 않고, AAS 에 입력 정의가 없으면 알림이다(완료 아님)", async () => {
+  const filled = await matchOf(lgbm(["pa"], "binary"), { tool: "LightGBM", problem: "", chosen: "classification", inputs: ["pa"] })
+  const row = rowOf(filled, "문제 유형")
+  assert.equal(row.result, "unable")
+  assert.equal(row.aasValue, "AAS 에 없음")
+  assert.match(row.why, /채워 넣었어요 — 맞댄 것이 아니에요/)
+  const picked = rowOf(await matchOf(lgbm(["pa"], "binary"), { tool: "LightGBM", problem: "", chosen: "regression", inputs: ["pa"] }), "문제 유형")
+  assert.equal(picked.result, "diff", "사람이 파일과 다르게 골랐으면 알린다")
+
+  const noInputs = await matchOf(lgbm(["pa", "pb"]), { tool: "LightGBM", problem: "regression", inputs: [] })
+  for (const item of ["입력 개수", "입력 이름", "입력 순서"]) {
+    assert.equal(rowOf(noInputs, item).result, "unable", item)
+    assert.equal(rowOf(noInputs, item).why, "AAS 에 입력 정의가 없어 맞댈 수 없어요", item)
+  }
+  assert.equal(noInputs.verdict.state, "ok", "맞댄 두 항목(프레임워크 · 문제 유형)이 같으면 그것만 센다")
+  assert.equal(noInputs.verdict.note, "2개 항목을 맞대 봤고 어긋난 것이 없어요")
+  const none = await matchOf(lgbm(["pa", "pb"]), { tool: "", problem: "", inputs: [] })
+  assert.equal(none.verdict.state, "info", "맞댄 것이 하나도 없으면 참고")
+})
+
+test("이름 없는 모델은 입력 개수를 AAS 입력 수와 맞대고, 데이터셋 열 수와도 맞댄다", async () => {
+  const unnamed = lgbm(["Column_0", "Column_1", "Column_2"])
+  const same = await matchOf(unnamed, { tool: "LightGBM", problem: "regression", inputs: ["pa", "pb", "pc"], columns: ["pa", "pb", "pc", "yy"] })
+  assert.equal(rowOf(same, "입력 개수").result, "same")
+  assert.equal(rowOf(same, "입력 이름").result, "unable")
+  assert.match(rowOf(same, "입력 이름").why, /이름이 없는 모델이에요/)
+  const diff = await matchOf(unnamed, { tool: "LightGBM", problem: "regression", inputs: ["pa", "pb"], columns: ["pa", "pb", "pc", "yy"] })
+  assert.equal(rowOf(diff, "입력 개수").result, "diff")
+  assert.match(rowOf(diff, "입력 개수").why, /AAS 입력은 2개인데 파일은 3개/)
+  assert.deepEqual(diff.extras, [], "데이터셋 열이 3개면 모델 입력 3개와 개수는 맞다")
+  const other = await matchOf(unnamed, { tool: "LightGBM", problem: "regression", inputs: ["pa", "pb", "pc"], columns: ["pa", "pb", "yy"] })
+  assert.deepEqual(other.extras, ["모델 파일의 입력 칸은 3개, 데이터셋 파일의 열은 2개예요 — 확인해 주세요", "데이터셋 파일에 없는 AAS 항목: pc"])
+  assert.equal(other.verdict.state, "warn")
+  // numpy 로 학습한 모델의 이름 0, 1, 2 도 이름 없음으로 본다(XGBoost 도 같다)
+  const xgb = (names) => new File([JSON.stringify({ learner: { objective: { name: "reg:squarederror" }, learner_model_param: { num_feature: String(names.length) }, feature_names: names } })], "m.json")
+  const numeric = await readModelFacts(xgb(["0", "1", "2"]))
+  assert.deepEqual([numeric.features, numeric.featureCount], [null, 3])
+  assert.deepEqual((await readModelFacts(xgb(["xa", "xb"]))).features, ["xa", "xb"])
+})
+
+test("묶음(zip)은 reference/input 머리글을 AAS 입력과 맞대고, 없으면 파일 꼴 하나만 본다", async () => {
+  const zip = async (entries) => (await R.reviewModelFile(new File([await (await load("lib/register/bundle/store-zip.ts")).storeZip(entries.map(([n, c]) => ({ name: n, data: new Blob([c]) })))], "pack.zip"), () => {}))
+  const withRef = await zip([["entry.py", "x"], ["model/m.cbm", "m"], ["reference/input.json", JSON.stringify([{ pa: 1, pb: 2 }])]])
+  const facts = aasFacts({ tool: "CatBoost", inputs: ["pa", "pb"] })
+  const modelInputs = modelInputsOf(withRef.facts, withRef.refInput)
+  const t = M.buildMatch({ fileName: "pack.zip", got: withRef.facts, facts, chosenProblem: "", truth: truthOfFacts(facts, modelInputs, null), modelInputs, datasetColumns: null })
+  assert.deepEqual(results(t), { 프레임워크: "same", "문제 유형": "unable", "입력 개수": "same", "입력 이름": "same", "입력 순서": "same" })
+  assert.equal(rowOf(t, "프레임워크").fileValue, "CatBoost (묶음 안 model/ 파일 꼴)")
+  assert.equal(t.verdict.state, "ok")
+  const bare = await zip([["entry.py", "x"], ["model/m.cbm", "m"]])
+  const none = M.buildMatch({ fileName: "pack.zip", got: bare.facts, facts, chosenProblem: "", truth: truthOfFacts(facts, null, null), modelInputs: null, datasetColumns: null })
+  assert.equal(none.verdict.state, "info")
+  assert.equal(rowOf(none, "입력 이름").result, "unable")
+})
+
+test("표 그리기: 항목 · 파일에서 읽은 값 · AAS 값 · 결과(같음 · 다름 · 맞대지 못함) 한 줄씩, 어긋나지 않은 것을 괜찮다고 말하지 않는다", async () => {
+  const t = await matchOf(lgbm(["pa", "pb"]), { tool: "LightGBM", problem: "regression", inputs: ["pa", "zz"] })
+  const html = renderToStaticMarkup(React.createElement(MatchTable, { table: t }))
+  assert.match(html, /data-match-table="warn"/)
+  assert.deepEqual([...html.matchAll(/data-match-row="([^"]+)"/g)].map((m) => m[1]), ["프레임워크", "문제 유형", "입력 개수", "입력 이름", "입력 순서"])
+  assert.deepEqual([...html.matchAll(/data-match-result="(\w+)"/g)].map((m) => m[1]), ["same", "same", "same", "diff", "unable"])
+  const seen = text(html)
+  for (const w of ["AAS 와 대조 (Cross-check with AAS)", "파일에서 읽은 값", "AAS 값", "같음", "다름", "맞대지 못함", "확인할 것 1개"]) assert.ok(seen.includes(w), w)
+  const cbm = text(renderToStaticMarkup(React.createElement(MatchTable, { table: await matchOf(new File(["x"], "m.cbm")) })))
+  assert.ok(cbm.includes("안을 읽지 못해 AAS 와 맞대지 못했어요"))
+  assert.ok(!cbm.includes("어긋나는 것이 없어요"))
+  assert.ok(!cbm.includes("같음"), "맞댄 것이 없으면 같음 표시가 하나도 없다")
+  // 단계 목록의 마지막 걸음: 참고 표시
+  const steps = R.applyMatch(R.initialSteps("m.cbm").map((s) => ({ ...s, state: s.key === "match" ? "wait" : "ok" })), await matchOf(new File(["x"], "m.cbm")), false)
+  assert.equal(steps.at(-1).state, "info")
+  assert.match(text(renderToStaticMarkup(React.createElement(ReviewSteps, { steps, reading: false }))), /AAS 와 대조 \(참고\)/)
+})
+
+test(".pt · .pth 막힘 글은 무엇이 문제인지 정확히 말한다(PyTorch 모델 · 실행 환경 없음 · 서빙 시험 불가)", () => {
+  for (const name of ["w.pth", "w.pt"]) assert.deepEqual(modelPlan(name, "PyTorch", false), { kind: "blocked", reason: "이 파일은 PyTorch 모델이에요. 지금 AI 엔진에 PyTorch 실행 환경이 없어 서빙 시험을 할 수 없어요" })
+  assert.equal(PYTORCH_NO_RUNTIME, modelPlan("w.pth", "", true).reason)
+})
