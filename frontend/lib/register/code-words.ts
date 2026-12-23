@@ -59,7 +59,33 @@ const PREP_WORDS: Record<string, string> = {
   "prep.output_unverified": "예측 값을 기준 출력과 맞대어 확인하지 못했습니다",
   "prep.gates_pending": "끝나지 않은 검사 단계가 있습니다",
   "prep.agent_lost": "검사를 맡은 실행기가 답하지 않았습니다",
+  // 묶음 받기 · 합성 · 닫기 단계(엔진 prep/handler.py · synthesize.py · ops/control/agent_task/rules.py)
+  "prep.model_file_missing": "AI 엔진에 이 등록의 모델 파일 기록이 없습니다",
+  "prep.bundle_unreadable": "올린 묶음을 풀 수 없습니다",
+  "prep.hash_mismatch": "AI 엔진이 받은 파일이 보낸 파일과 다릅니다",
+  "prep.env_conflict": "같은 실행 환경 이름에 다른 내용이 이미 있습니다",
+  "prep.job_ended": "정해진 시간 안에 끝나지 않아 AI 엔진이 닫았습니다",
+  "prep.spec_frozen": "관리자가 얼려 둔 명세라 덮어쓰지 않았습니다",
+  "prep.spec_in_use": "이 모델이 켜져 있거나 큰 추론이 줄 서 있어 명세를 바꾸지 못했습니다",
+  "prep.spec_conflict": "준비하는 사이 다른 쓰기가 끼어들었습니다",
+  // 등록 서비스가 준비를 맡기다 낸 코드(registry-engine deploy_engine.py)와 결과 주소가 엔진의 기록 없음에 붙인 코드
+  "registration.deploy_engine_unreachable": "AI 엔진에 연결하지 못했습니다",
+  "registration.deploy_engine_rejected": "AI 엔진이 준비 요청을 받지 않았습니다",
+  "prepare.not_started": "AI 엔진에 이 등록의 준비 기록이 없습니다",
 }
+
+// 맞대기 관문(cannot_launch)이 못 띄우는 까닭 낱말 — 엔진 prep/match.py. 엔진이 까닭 낱말을 내보내면(error_detail) 쓴다.
+const LAUNCH_REASON_WORDS: Record<string, string> = {
+  not_python: "파이썬으로 돌릴 수 있는 모델 묶음이 아니에요",
+  python_too_old: "파이썬 버전이 너무 낮아요",
+  format_not_supported: "AI 엔진이 아직 실행하지 못하는 모델 파일 형식이에요",
+  weights_need_entry: "가중치 파일만 있어서 실행 코드(entry.py)가 필요해요",
+  entry_missing: "실행 코드(entry.py)를 찾지 못했어요",
+  model_file_ambiguous: "모델 파일이 여럿이라 어느 것인지 정하지 못했어요",
+  modality_not_supported: "아직 지원하지 않는 입력 종류예요",
+}
+/** 아는 까닭 낱말이면 쉬운 말, 모르면 null(화면에 낱말을 그대로 내지 않는다). */
+export const launchReasonWord = (code: string): string | null => (Object.hasOwn(LAUNCH_REASON_WORDS, code) ? LAUNCH_REASON_WORDS[code] : null)
 
 export const modalityWord = (code: string): string => labelIn(MODALITY_OPTIONS, code) ?? code
 export const problemWord = (code: string): string => labelIn(PROBLEM_OPTIONS, code) ?? code
@@ -79,4 +105,21 @@ const ANSWER_CHECK_WORDS: Record<string, { label: string; note: string }> = {
 /** 아는 코드면 배지 낱말 · 설명 한 줄, 모르면 null(화면에 코드를 그대로 내지 않는다). */
 export const answerCheckWord = (code: string): { label: string; note: string } | null => ANSWER_CHECK_WORDS[code] ?? null
 
-export const prepFailureWord = (code: string | null | undefined): string | null => (code ? PREP_WORDS[code] ?? null : null)
+// 엔진 판정의 모자란 것(readiness.missing[].what) — 엔진 prep/match.py · output_dataset.py · output_match.py · synthesize.py 의 낱말. 모르는 낱말은 null(화면에 내지 않는다).
+const MISSING_WHAT_WORDS: Record<string, string> = {
+  file_extension: "모델 파일 확장자 (File extension)",
+  python_version: "파이썬 버전 (Python)",
+  modality: "모달리티 (Modality)",
+  aidataset: "데이터셋 (Dataset)",
+  problem_type: "문제 유형 (Problem type)",
+  output_target: "타깃 열 (Target)",
+  class_labels: "라벨 (Label)",
+  output_dimensions: "출력 이름 (Output)",
+  output_result_names: "출력 이름 (Output)",
+  ai_framework: "AI 프레임워크 (Framework)",
+  framework_version: "프레임워크 버전 (Framework version)",
+  input_names: "입력 이름 (Input names)",
+}
+export const missingWhatWord = (what: string): string | null => (Object.hasOwn(MISSING_WHAT_WORDS, what) ? MISSING_WHAT_WORDS[what] : null)
+
+export const prepFailureWord = (code: string | null | undefined): string | null => (code && Object.hasOwn(PREP_WORDS, code) ? PREP_WORDS[code] : null)

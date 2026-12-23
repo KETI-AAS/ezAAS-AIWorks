@@ -1,10 +1,15 @@
 // 등록 결과. 4단계 「자산 검증」 과 결과 주소(/register/result/번호)가 같이 그린다 — 훅이 없어 서버에서도 그려진다.
-import { AlertTriangle, Check, CheckCircle2, Clock, ExternalLink, RotateCcw } from "lucide-react"
+import { AlertTriangle, Check, CheckCircle2, Clock, ExternalLink, Eye, RotateCcw } from "lucide-react"
 import Link from "next/link"
+import type { ReactNode } from "react"
 
+import { PrepFailureCard, type ReprepareState } from "@/components/works/register-review/prep-failure-card"
+import { PrepStrip } from "@/components/works/register-review/prep-strip"
 import { NextAction } from "@/components/works/primitives"
 import { cn } from "@/lib/utils"
 import type { RegistrationView } from "@/lib/data-source/contract"
+import type { MissingKey } from "@/lib/register/draft"
+import type { LiveInfo } from "@/lib/register/prep-watch"
 import { resultView, type ResultState, type ResultView } from "@/lib/register/result-view"
 
 type Props = {
@@ -15,17 +20,26 @@ type Props = {
   onAgain?: () => void
   /** 4단계에서 이 결과의 주소. 결과 주소 화면에서는 없다. */
   address?: string
+  /** 엔진이 지금 말하는 것(준비 잡 · 판정 · 로그 출처). 없으면 지켜보지 않는 화면이다(견본). */
+  live?: LiveInfo
+  /** 「고치러 가기」: 4단계 안에서는 2단계의 그 칸으로. 없으면 등록 화면으로 가는 링크가 된다. */
+  onFix?: (field: MissingKey) => void
+  /** 「다시 준비」(일시 원인일 때만 서는 단추). 없으면 단추가 없다. */
+  onReprepare?: () => void
+  reprepare?: ReprepareState
+  /** 준비 로그 칸(지켜보는 쪽이 만든다). */
+  logs?: ReactNode
 }
 
-const ICON = { preparing: Clock, ready: CheckCircle2, conflict: AlertTriangle, blocked: AlertTriangle, failed: AlertTriangle }
-const ICON_TONE: Record<ResultState, string> = { preparing: "text-primary", ready: "text-success", conflict: "text-destructive", blocked: "text-warning-foreground", failed: "text-destructive" }
-const CARD_TONE: Record<ResultState, string> = { preparing: "bg-card ring-1 ring-border", ready: "bg-success/10", conflict: "bg-card ring-1 ring-destructive/40", blocked: "bg-card ring-1 ring-border", failed: "bg-card ring-1 ring-destructive/40" }
+const ICON = { preparing: Clock, ready: CheckCircle2, conflict: AlertTriangle, blocked: AlertTriangle, failed: AlertTriangle, review: Eye }
+const ICON_TONE: Record<ResultState, string> = { preparing: "text-primary", ready: "text-success", conflict: "text-destructive", blocked: "text-warning-foreground", failed: "text-destructive", review: "text-warning-foreground" }
+const CARD_TONE: Record<ResultState, string> = { preparing: "bg-card ring-1 ring-border", ready: "bg-success/10", conflict: "bg-card ring-1 ring-destructive/40", blocked: "bg-card ring-1 ring-border", failed: "bg-card ring-1 ring-destructive/40", review: "bg-warning/15" }
 
 const quiet = "inline-flex items-center gap-1.5 self-start rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10"
 const solid = "inline-flex items-center gap-2 self-start rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90"
 
-export function ResultPanel({ view, onReplace, onAgain, address }: Props) {
-  const r = resultView(view)
+export function ResultPanel({ view, onReplace, onAgain, address, live, onFix, onReprepare, reprepare, logs }: Props) {
+  const r = resultView(view, live)
   const Icon = ICON[r.state]
   // 새 등록이 이미 대신한 버전에서는 다시 등록하라고 권하지 않는다.
   const offerReplace = view.supersededBy === null && (r.state === "conflict" || r.state === "blocked" || r.state === "failed")
@@ -57,7 +71,24 @@ export function ResultPanel({ view, onReplace, onAgain, address }: Props) {
           </div>
         </div>
 
+        {r.strip ? <PrepStrip strip={r.strip} queue={r.queue} running={r.phase === "running"} /> : null}
+
+        {r.failure ? <PrepFailureCard failure={r.failure} engineDetail={r.engineDetail} onFix={onFix} onPickOther={onAgain} onReprepare={onReprepare} reprepare={reprepare} /> : null}
+
         {r.conflicts.length > 0 ? <Conflicts rows={r.conflicts} /> : null}
+
+        {r.missingItems.length > 0 ? (
+          <section aria-label="아직 모자란 것" className="flex flex-col gap-2">
+            <h4 className="text-base font-semibold">아직 모자란 것</h4>
+            <ul className="flex flex-col gap-1.5">
+              {r.missingItems.map((line) => (
+                <li key={line} className="rounded-lg bg-muted/40 px-3 py-2 text-[15px]">
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {r.todo.length > 0 ? (
           <ul className="flex flex-col gap-1.5">
@@ -81,6 +112,8 @@ export function ResultPanel({ view, onReplace, onAgain, address }: Props) {
           )
         ) : null}
       </div>
+
+      {logs}
 
       <dl className="grid gap-x-8 gap-y-3 rounded-2xl bg-card p-6 ring-1 ring-border sm:grid-cols-[max-content_minmax(0,1fr)] md:p-8">
         {r.facts.map((fact) => (

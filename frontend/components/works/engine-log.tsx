@@ -12,8 +12,10 @@ import { copyText } from "@/lib/works/copy-text"
 const TONE: Record<string, string> = {
   engine: "bg-primary/10 text-primary",
   container: "bg-success/10 text-success",
+  build: "bg-warning/15 text-warning-foreground",
+  trial: "bg-success/10 text-success",
 }
-const NOUN: Record<LogKind, string> = { train: "학습 로그", inference: "추론 로그" }
+const NOUN: Record<LogKind, string> = { train: "학습 로그", inference: "추론 로그", prep: "준비 로그" }
 
 type PaneProps = {
   logs: OutputState
@@ -99,8 +101,8 @@ export function EngineLogLive({ logs, kind }: { logs: OutputState; kind: LogKind
  * logs: undefined = 이 출처는 줄을 주지 않음 → 그리지 않음. null = 읽지 못함.
  * live: 아직 도는 중이면 열어 둔 채 새 줄을 따라가고, 읽지 못했다 · 없다는 말은 끝난 뒤에만 한다.
  */
-export function EngineLogFold({ logs, kind, live = false }: { logs: OutputState | null | undefined; kind: LogKind; live?: boolean }) {
-  const [open, setOpen] = useState(false)
+export function EngineLogFold({ logs, kind, live = false, defaultOpen = false }: { logs: OutputState | null | undefined; kind: LogKind; live?: boolean; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen)
   const fold = foldOf(logs, kind)
   if (fold.kind === "hidden") return null
   if (fold.kind === "message") return live ? null : <p role="status" className="text-[15px] text-muted-foreground">{fold.text}</p>

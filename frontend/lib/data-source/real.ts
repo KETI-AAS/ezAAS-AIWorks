@@ -10,6 +10,7 @@ import type { DataSource, Loaded } from "./contract"
 import { realCatalog, realModel } from "./real/catalog"
 import { realAasEdit, realDataset, realPair } from "./real/detail"
 import { realInference } from "./real/inference-page"
+import { realRegistration } from "./real/registration"
 import { realTraining, realTrainRun } from "./real/training"
 
 const unavailable = async <T>(): Promise<Loaded<T>> => ({ state: "unavailable" })
@@ -31,6 +32,8 @@ export const real: DataSource = {
   pair: reading(realPair),
   aasEdit: reading(realAasEdit),
   inference: reading(realInference),
+  // 등록하는 길(register)은 브라우저가 중계로 보내므로 없다. 등록 결과 주소가 읽는 길만 있다.
+  registration: reading(realRegistration),
   myPage: unavailable,
   admin: unavailable,
   // Hub 셋은 real-hub.ts(그 파일이 next/server 를 직접 부르므로 물음이 불릴 때 불러온다)

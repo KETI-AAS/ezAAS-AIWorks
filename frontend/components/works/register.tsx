@@ -7,7 +7,7 @@ import { AssetInputStep } from "@/components/works/register-form"
 import { HubList as HubListPanel, HubRow } from "@/components/works/hub-pick/hub-list"
 import { HubTree } from "@/components/works/hub-pick/hub-tree"
 import { useHubPick, type HubQuestions } from "@/components/works/hub-pick/use-hub-pick"
-import { ResultPanel } from "@/components/works/register-review/result-panel"
+import { LiveResult } from "@/components/works/register-review/live-result"
 import { ReviewStep } from "@/components/works/register-review/review-step"
 import { cn } from "@/lib/utils"
 import type { HubAnswer, HubList, RegError, RegisterAsk, RegisterSource, RegistrationView, RegResult } from "@/lib/data-source/contract"
@@ -165,6 +165,7 @@ export function Register({ initial, search, tree, register, mode }: RegisterProp
             onStage={(next) => move(key, next)}
             onSend={(ready) => send(key, ready)}
             onLeave={() => setPicked(null)}
+            mode={mode}
           />
         ) : hub.opened ? (
           <div className="min-w-0 duration-300 animate-in fade-in slide-in-from-right-8">
@@ -186,9 +187,11 @@ type WorkspaceProps = {
   onSend: (ready: Ready) => void
   /** 1단계(Instance 고르기)로 */
   onLeave: () => void
+  /** 결과 화면이 엔진을 지켜볼지(real)를 가른다. */
+  mode: SourceKind
 }
 
-function Workspace({ picked, draft, stage, onDraft, onStage, onSend, onLeave }: WorkspaceProps) {
+function Workspace({ picked, draft, stage, onDraft, onStage, onSend, onLeave, mode }: WorkspaceProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const phase = stage.phase
 
@@ -224,7 +227,7 @@ function Workspace({ picked, draft, stage, onDraft, onStage, onSend, onLeave }: 
           onPickOther={onLeave}
         />
       ) : (
-        <ResultPanel view={stage.view} address={`/register/result/${stage.view.registered.ai_model_version_id}`} onReplace={() => fix("model.file")} onAgain={onLeave} />
+        <LiveResult view={stage.view} mode={mode} address={`/register/result/${stage.view.registered.ai_model_version_id}`} onReplace={() => fix("model.file")} onAgain={onLeave} onFix={fix} />
       )}
     </section>
   )

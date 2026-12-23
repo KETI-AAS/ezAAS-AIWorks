@@ -3,7 +3,7 @@
 import { isOmitMarker, lineText, omitText, timeOf, type OutputLine, type OutputState } from "./output-lines"
 
 /** 어느 일의 로그인가. 컨테이너 이름표가 이걸로 정해진다. */
-export type LogKind = "train" | "inference"
+export type LogKind = "train" | "inference" | "prep"
 
 export type LogRow = {
   seq: number
@@ -21,10 +21,16 @@ export type LogRow = {
 export const ORIGIN_WORD: Record<LogKind, { engine: string; container: string; other: string }> = {
   train: { engine: "엔진", container: "학습 컨테이너", other: "기타" },
   inference: { engine: "엔진", container: "추론 컨테이너", other: "기타" },
+  // 올리기 잡의 줄 출처는 build(이미지 짓기) · trial(시험 실행) · engine 이다. container 는 오지 않는다.
+  prep: { engine: "엔진", container: "컨테이너", other: "기타" },
 }
+
+// 올리기 잡만 쓰는 출처 이름표.
+const PREP_ORIGIN_WORD: Record<string, string> = { build: "이미지 짓기", trial: "시험 실행" }
 
 export function originBadge(origin: string, kind: LogKind): string {
   const words = ORIGIN_WORD[kind]
+  if (kind === "prep" && Object.hasOwn(PREP_ORIGIN_WORD, origin)) return PREP_ORIGIN_WORD[origin]
   return origin === "engine" ? words.engine : origin === "container" ? words.container : words.other
 }
 
@@ -55,7 +61,7 @@ export function notesOf(out: OutputState): string[] {
 /** 세는 줄 수: 생략 자리 줄은 엔진이 끼운 표시라 줄로 세지 않는다. */
 export const countOf = (out: OutputState): number => out.lines.filter((l) => !isOmitMarker(l)).length
 
-const NOUN: Record<LogKind, string> = { train: "학습", inference: "추론" }
+const NOUN: Record<LogKind, string> = { train: "학습", inference: "추론", prep: "준비" }
 
 export const summaryText = (kind: LogKind, n: number): string => `${NOUN[kind]} 로그 (${n.toLocaleString("ko-KR")}줄)`
 

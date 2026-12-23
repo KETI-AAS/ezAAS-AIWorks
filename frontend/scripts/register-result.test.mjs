@@ -203,12 +203,12 @@ test("견본 등록의 번호로 모델 상세 · 짝 상세 링크를 만들지
   }
 })
 
-test("없는 번호는 없다고 답하고, 실제 자료 쪽에는 등록하는 길도 읽는 길도 없다", async () => {
+test("없는 번호는 없다고 답하고, 실제 자료 쪽에는 등록하는 길은 없고 읽는 길만 있다", async () => {
   assert.equal((await sample.registration(1)).data.view, null)
   assert.match((await sample.registration(1)).data.note, /다시 켜면 없어져요/)
   const { real } = await load("lib/data-source/real.ts")
   assert.equal(real.register, undefined)
-  assert.equal(real.registration, undefined)
+  assert.equal(typeof real.registration, "function")
 })
 
 test("떠나기 경고는 요청이 나가 있는 동안만 걸리고, 끝나면 풀린다", () => {
