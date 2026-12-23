@@ -4,7 +4,7 @@
 //  · 프레임워크는 파일 꼴(확장자)로 본 도구와 AAS 프레임워크 칸을 맞댄다. LightGBM(.txt) · XGBoost(.json)는 안을 읽었으니 「안을 읽고」 맞댄 것이고, 그 밖은 「파일 꼴만」 본 것이다.
 //  · 문제 유형 · 클래스 수 · 입력 개수 · 입력 이름 · 순서는 안을 읽을 수 있는 파일(LightGBM · XGBoost)과 묶음 안 reference/input 머리글에서만 읽는다.
 //  · AAS 문제 유형이 비어 파일 값으로 채워 넣은 것은 「같음」 으로 세지 않는다. AAS 에는 분류 값이 적히지 않으므로 클래스 수는 맞댈 수 없다.
-import { extensionOf, frameworkLabelOf, modelPlan, noRuntimeReason, aasFramework } from "@/lib/register/bundle/tools"
+import { extensionOf, frameworkLabelOf, modelPlan, noRuntimeOfLabel, aasFramework } from "@/lib/register/bundle/tools"
 import { problemWord } from "@/lib/register/code-words"
 import type { AasFacts } from "@/lib/register/draft"
 import type { InputTruth, ModelInputs } from "@/lib/register/input-truth"
@@ -75,7 +75,7 @@ function frameworkRow(a: MatchArgs): MatchRow {
   if (got.kind === "zip") label = got.tool
   else if (content) label = got.kind === "lightgbm" ? "LightGBM" : "XGBoost"
   else label = frameworkLabelOf(fileName)
-  const how = content ? "파일 안을 읽음" : got.kind === "zip" ? "묶음 안 model/ 파일 꼴" : `${ext} 파일 꼴`
+  const how = content ? "파일 안을 읽음" : got.kind === "zip" ? (got.byMarker ? "묶음 안 model/ 파일 앞 표식" : "묶음 안 model/ 파일 꼴") : `${ext} 파일 꼴`
   const fileValue = label ? `${label} (${how})` : UNREAD
   const aasValue = raw || NO_AAS
   if (!label) return row("프레임워크", UNREAD, aasValue, "unable", got.kind === "zip" ? "묶음 안 model/ 에서 알려진 모델 파일을 찾지 못했어요" : "파일 꼴(확장자)로는 어떤 프레임워크인지 알 수 없어요", shape)
@@ -86,7 +86,7 @@ function frameworkRow(a: MatchArgs): MatchRow {
   // 확장자가 말하는 도구와 AAS 가 다를 때의 알림은 tools.ts 가 이미 정확히 말해 둔 것을 그대로 쓴다.
   // 묶음은 안의 model/ 파일이 실행 환경 없는 꼴이면 파일 하나 길과 같은 글이다(받기는 그대로 — 12-23 사람 「등록은 받고 서빙만 막기」).
   const plan = modelPlan(fileName, facts.tool, false)
-  const why = got.kind === "zip" ? (got.modelFile ? noRuntimeReason(got.modelFile) : null) : plan.kind === "blocked" ? plan.reason : plan.note
+  const why = got.kind === "zip" ? noRuntimeOfLabel(got.tool) : plan.kind === "blocked" ? plan.reason : plan.note
   return row("프레임워크", fileValue, aasValue, "diff", why ?? `AAS 는 ${aasValue}, 파일은 ${label} 로 보여요 — 확인해 주세요`, shape)
 }
 
@@ -173,7 +173,7 @@ export function buildMatch(a: MatchArgs): MatchTable {
   }
   // 묶음 안 model/ 파일이 실행 환경 없는 꼴인데 프레임워크 줄이 「다름」 으로 그 글을 말하지 않았으면(AAS 가 같은 도구 · 비었음) 따로 알린다.
   // 파일 하나 길은 AAS 와 상관없이 막으므로 묶음 길도 AAS 와 상관없이 같은 글을 보인다.
-  const noRuntime = a.got.kind === "zip" && a.got.modelFile ? noRuntimeReason(a.got.modelFile) : null
+  const noRuntime = a.got.kind === "zip" ? noRuntimeOfLabel(a.got.tool) : null
   if (noRuntime && !rows.some((r) => r.result === "diff" && r.why === noRuntime)) extras.push(noRuntime)
   // 데이터셋에 없는 AAS 항목은 ① 데이터셋 단계가 막는다(12-23) — 모델 파일 대조에 섞지 않는다.
   for (const issue of a.truth.issues) if (issue.kind === "target-in-inputs") extras.push(issue.text)
@@ -189,7 +189,9 @@ export function verdictOf(rows: readonly MatchRow[], extras: readonly string[], 
   const inside = compared.filter((r) => !r.shape)
   const ext = extensionOf(a.fileName)
   if (diffs > 0) return { state: "warn", note: `확인할 것 ${diffs}개`, issues }
-  if (inside.length > 0) return { state: "ok", note: `${compared.length}개 항목을 맞대 봤고 어긋난 것이 없어요`, issues }
+  // 묶음에서 프레임워크를 맞대지 못했으면(model/ 파일을 못 알아봄) 「어긋난 것이 없어요」 로 끝내지 않는다(0343 b2 · b3).
+  const frameworkUnchecked = ext === ".zip" && rows.some((r) => r.item === "프레임워크" && r.result === "unable")
+  if (inside.length > 0) return { state: "ok", note: `${compared.length}개 항목을 맞대 봤고 어긋난 것이 없어요${frameworkUnchecked ? " — 프레임워크는 맞대지 못했어요" : ""}`, issues }
   if (compared.length > 0) return { state: "info", note: `파일 꼴${ext ? `(${ext})` : ""}로 본 프레임워크만 맞댔어요 — 안은 읽지 못해 나머지는 등록 뒤 서빙 시험에서 AI 엔진이 확인해요`, issues }
   return { state: "info", note: `이 파일${ext ? `(${ext})` : ""}은 안을 읽지 못해 AAS 와 맞대지 못했어요 — 등록 뒤 서빙 시험에서 AI 엔진이 확인해요`, issues }
 }

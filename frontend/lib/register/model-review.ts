@@ -1,8 +1,8 @@
 // 올린 모델 파일을 읽는 「검수 중」 단계. React 없음.
 // 단계마다 실제로 한 일의 결과다 — 파일 열기 · (zip 이면) 중앙 목록 읽기 · 안에서 알아낸 것 읽기는 이 안에서 await 로 진행되고, 「AAS 와 대조」 는 읽은 결과를 맞대는 순수 함수(applyMatch)다.
 // 앞 걸음이 막히면(✕) 뒤 걸음은 하지 않는다(건너뜀). 값이 다른 것은 ✕ 가 아니라 알림(warn)이다.
-import { extensionOf, toolOf } from "@/lib/register/bundle/tools"
-import { itemText, readZip, type ZipItem } from "@/lib/register/bundle/zip-top"
+import { extensionOf, frameworkLabelOf, isTorchArchiveHead, toolOf } from "@/lib/register/bundle/tools"
+import { itemHead, itemText, readZip, type ZipItem } from "@/lib/register/bundle/zip-top"
 import { MAX_REFERENCE_FILE_BYTES, parseReference } from "@/lib/register/bundle/reference"
 import { readModelFacts, zipFactsOf, type ModelFacts } from "@/lib/register/model-read"
 import type { MatchTable } from "@/lib/register/model-match"
@@ -85,8 +85,9 @@ export async function reviewModelFile(file: Named, onStep: (steps: ReviewStep[])
     } catch {
       items = null
     }
-    const facts = zipFactsOf(items)
-    if (facts.kind === "unreadable" || !items) return { ...fail("list", facts.kind === "unreadable" ? facts.reason : "zip 으로 읽히지 않아요."), facts }
+    const listed = zipFactsOf(items)
+    if (listed.kind === "unreadable" || !items) return { ...fail("list", listed.kind === "unreadable" ? listed.reason : "zip 으로 읽히지 않아요."), facts: listed }
+    const facts = await withMarker(file, items, listed)
     emit(put(steps, "list", "ok", `파일 ${countFiles(items)}개`))
     emit(put(steps, "read", "run"))
     // meta.json 이 있으면 실제로 열어 JSON 인지 본다(보이기만 한다 — 등록 판정에는 쓰지 않는다).
@@ -103,6 +104,20 @@ export async function reviewModelFile(file: Named, onStep: (steps: ReviewStep[])
   if (facts.kind === "unreadable") return { ...fail("read", facts.reason), facts }
   emit(put(steps, "read", "ok", toolLabelOf(facts, file.name)))
   return { steps, facts, items: null }
+}
+
+const MARKER_HEAD = 512
+const MARKER_FILES = 4
+
+/** 확장자로 프레임워크를 못 알아본 묶음이면 model/ 안 파일 앞 표식을 본다(지금은 PyTorch 저장본 하나 — 이름만 .bin 으로 바꾼 가중치, 0343 b2). */
+export async function withMarker(file: Blob, items: readonly ZipItem[], facts: ModelFacts): Promise<ModelFacts> {
+  if (facts.kind !== "zip" || facts.tool) return facts
+  const candidates = items.filter((i) => i.name.startsWith("model/") && !i.name.endsWith("/") && !frameworkLabelOf(i.name)).slice(0, MARKER_FILES)
+  for (const item of candidates) {
+    const head = await itemHead(file, item, MARKER_HEAD)
+    if (head && isTorchArchiveHead(head)) return { ...facts, tool: "PyTorch", modelFile: item.name, byMarker: true }
+  }
+  return facts
 }
 
 /** meta.json 을 풀어 JSON 으로 읽히는지(상한 안에서). */

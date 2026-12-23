@@ -11,7 +11,7 @@ export type Problem = "classification" | "regression"
 export type ZipParts = { entry: boolean; requirements: boolean; meta: boolean; model: boolean; refInput: boolean; refOutput: boolean }
 
 export type ModelFacts =
-  | { kind: "zip"; has: ZipParts; missing: string[]; tool: string | null; /** 프레임워크를 알아본 model/ 안 파일. 없으면 null */ modelFile: string | null }
+  | { kind: "zip"; has: ZipParts; missing: string[]; tool: string | null; /** 프레임워크를 알아본 model/ 안 파일. 없으면 null */ modelFile: string | null; /** 확장자가 아니라 파일 앞 표식으로 알아봤나 */ byMarker?: boolean }
   | { kind: "lightgbm" | "xgboost"; problem: Problem | null; classes: number | null; features: string[] | null; featureCount: number | null }
   | { kind: "tool-only"; tool: string | null; ext: string }
   | { kind: "unreadable"; reason: string }

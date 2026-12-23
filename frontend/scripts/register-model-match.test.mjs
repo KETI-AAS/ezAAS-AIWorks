@@ -253,3 +253,31 @@ test("묶음(zip) 안 model/ 의 .pth · .onnx 도 파일 하나 길과 같은 �
   const onnx = await zip([["entry.py", "x"], ["model/m.onnx", "m"]])
   assert.equal(onnx.facts.tool, "ONNX")
 })
+
+test("묶음 안 model/ 파일 이름을 바꾼 PyTorch 저장본(.bin)도 앞 표식(<뿌리>/data.pkl 로 시작하는 zip)으로 알아보고 같은 막힘 글, 못 알아보면 「프레임워크는 맞대지 못했어요」", async () => {
+  const { storeZip } = await load("lib/register/bundle/store-zip.ts")
+  const { isTorchArchiveHead } = await load("lib/register/bundle/tools.ts")
+  const blob = async (entries) => new Blob([await storeZip(entries.map(([n, c]) => ({ name: n, data: new Blob([c]) })))])
+  // torch.save 는 data.pkl 을 첫 항목으로 쓴다(실제 저장본으로 확인). storeZip 은 이름 차례로 쓰므로 data.pkl 이 앞에 오는 이름만 둔다.
+  const torchFile = await blob([["w/data.pkl", "p"], ["w/data/0", "x"], ["w/version", "3"]])
+  assert.equal(isTorchArchiveHead(new Uint8Array(await torchFile.slice(0, 512).arrayBuffer())), true)
+  assert.equal(isTorchArchiveHead(new Uint8Array(await (await blob([["data.pkl", "p"]])).slice(0, 512).arrayBuffer())), false, "뿌리 폴더 없는 zip 은 아니다")
+  assert.equal(isTorchArchiveHead(new TextEncoder().encode("plain text that is long enough to pass the length check")), false)
+  const review = async (inner) => R.reviewModelFile(new File([await blob([["entry.py", "x"], ["model/w.bin", inner], ["reference/input.json", JSON.stringify([{ pa: 1, pb: 2 }])]])], "pack.zip"), () => {})
+  const renamed = await review(torchFile)
+  assert.deepEqual([renamed.facts.tool, renamed.facts.modelFile, renamed.facts.byMarker], ["PyTorch", "model/w.bin", true])
+  const build = (rv) => {
+    const facts = aasFacts({ tool: "scikit-learn 1.7", inputs: ["pa", "pb"] })
+    const modelInputs = modelInputsOf(rv.facts, rv.refInput)
+    return M.buildMatch({ fileName: "pack.zip", got: rv.facts, facts, chosenProblem: "", truth: truthOfFacts(facts, modelInputs, null), modelInputs, datasetColumns: null })
+  }
+  const t = build(renamed)
+  assert.equal(rowOf(t, "프레임워크").fileValue, "PyTorch (묶음 안 model/ 파일 앞 표식)")
+  assert.equal(rowOf(t, "프레임워크").why, PYTORCH_NO_RUNTIME)
+  assert.equal(t.verdict.state, "warn")
+  // 표식도 없는 모르는 파일: 입력은 맞댔어도 프레임워크를 맞대지 못했다고 말한다
+  const unknown = build(await review(new Blob(["not a model"])))
+  assert.equal(rowOf(unknown, "프레임워크").result, "unable")
+  assert.equal(unknown.verdict.state, "ok")
+  assert.match(unknown.verdict.note, /어긋난 것이 없어요 — 프레임워크는 맞대지 못했어요$/)
+})
