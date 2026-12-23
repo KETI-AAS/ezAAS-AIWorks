@@ -27,6 +27,8 @@ const OTHER_EXTENSIONS = [".bin", ".dat", ".onnx", ".pt", ".pth", ".safetensors"
 export const MODEL_ACCEPT = [...TOOLS.map((t) => t.extension), ...OTHER_EXTENSIONS].join(",")
 
 export const NO_RUNTIME = "이 프레임워크는 AI 엔진에 실행 환경이 없어 등록해도 추론 준비에서 멈춥니다"
+/** .pt · .pth 는 엔진이 확장자로 PyTorch 로 본다. 기준 실행 환경이 없어 서빙 시험을 할 수 없다. */
+export const PYTORCH_NO_RUNTIME = "이 파일은 PyTorch 모델이에요. 지금 AI 엔진에 PyTorch 실행 환경이 없어 서빙 시험을 할 수 없어요"
 export const ONNX_BLOCKED = "ONNX 모델은 아직 안 됩니다"
 export const toolUnknown = (ext: string) =>
   `파일 꼴(${ext})만으로는 프레임워크를 알 수 없습니다 — AAS 의 프레임워크 칸이 비어 있어 등록해도 추론 준비에서 멈춥니다`
@@ -95,7 +97,7 @@ export function modelPlan(fileName: string, aasToolText: string, hasOwnCode: boo
   const ext = extensionOf(fileName)
   if (ext === ".zip") return blocked(ZIP_IN_MODEL_FIELD)
   if (ext === ".onnx") return blocked(ONNX_BLOCKED)
-  if (ext === ".pt" || ext === ".pth") return blocked(NO_RUNTIME) // 엔진이 확장자로 PyTorch 로 본다
+  if (ext === ".pt" || ext === ".pth") return blocked(PYTORCH_NO_RUNTIME)
   const tool = toolOf(fileName)
   const declared = aasFramework(aasToolText)
   if (tool && SELF_NAMING.has(ext)) {

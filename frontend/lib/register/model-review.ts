@@ -5,9 +5,10 @@ import { extensionOf, toolOf } from "@/lib/register/bundle/tools"
 import { itemText, readZip, type ZipItem } from "@/lib/register/bundle/zip-top"
 import { MAX_REFERENCE_FILE_BYTES, parseReference } from "@/lib/register/bundle/reference"
 import { readModelFacts, zipFactsOf, type ModelFacts } from "@/lib/register/model-read"
+import type { MatchTable } from "@/lib/register/model-match"
 
 export type StepKey = "open" | "list" | "read" | "match"
-export type StepState = "wait" | "run" | "ok" | "warn" | "fail" | "skip"
+export type StepState = "wait" | "run" | "ok" | "info" | "warn" | "fail" | "skip"
 export type ReviewStep = { key: StepKey; label: string; state: StepState; note: string | null }
 
 export const STEP_LABEL: Record<StepKey, string> = {
@@ -33,6 +34,17 @@ const put = (steps: ReviewStep[], key: StepKey, state: StepState, note: string |
 /** 막힌 걸음 뒤로 아직 안 한 걸음은 「건너뜀」. */
 const skipRest = (steps: ReviewStep[]): ReviewStep[] => steps.map((s) => (s.state === "wait" || s.state === "run" ? { ...s, state: "skip" } : s))
 
+export const NOT_CBM = "CatBoost 모델 파일(.cbm)이 아니에요 — 잘못 올린 파일일 수 있어요"
+export const CBM_CUT = "CatBoost 모델 파일(.cbm)이 중간에서 잘린 것 같아요 — 다시 저장해서 올려 주세요"
+
+/** .cbm 의 앞 8바이트: 첫 4바이트는 표식 CBM1, 다음 4바이트(작은 쪽부터 읽는 정수)는 본문 길이(엔진 prep/scan/formats.py 의 검사와 같다). 문제가 없으면 null. */
+export function cbmProblem(head: Uint8Array, size: number): string | null {
+  if (head.length < 4 || String.fromCharCode(head[0], head[1], head[2], head[3]) !== "CBM1") return NOT_CBM
+  if (head.length < 8) return CBM_CUT
+  const core = (head[4] | (head[5] << 8) | (head[6] << 16) | (head[7] << 24)) >>> 0
+  return 8 + core <= size ? null : CBM_CUT
+}
+
 /** 묶음의 reference/input.* 첫 줄(열 이름). 묶음이 아니거나 없거나 못 읽으면 null. */
 export type RefInput = { names: string[]; file: string }
 
@@ -54,12 +66,15 @@ export async function reviewModelFile(file: Named, onStep: (steps: ReviewStep[])
     return { steps, facts: null, items: null }
   }
 
+  let head: Uint8Array
   try {
     if (file.size === 0) return fail("open", "비어 있는 파일이에요.")
-    await file.slice(0, 4).arrayBuffer()
+    head = new Uint8Array(await file.slice(0, 8).arrayBuffer())
   } catch {
     return fail("open", "파일을 열지 못했어요.")
   }
+  const wrong = extensionOf(file.name) === ".cbm" ? cbmProblem(head, file.size) : null
+  if (wrong) return fail("open", wrong)
   emit(put(steps, "open", "ok", null))
 
   if (isZip(file.name)) {
@@ -130,13 +145,13 @@ export function toolLabelOf(facts: ModelFacts | null, fileName: string): string 
 }
 
 /**
- * 읽기가 끝난 걸음에 「AAS 와 대조」 를 붙인다.
- * notes 는 파일이 말하는 값과 AAS 값이 다른 줄들 · pending 은 맞댈 데이터셋 열을 아직 읽는 중이라는 뜻이다.
- * 읽기 단계가 막혔으면 대조는 건너뜀 그대로 둔다.
+ * 읽기가 끝난 걸음에 「AAS 와 대조」 를 붙인다. 판정은 실제로 맞댄 항목(model-match 의 표)에서만 나온다:
+ * 어긋난 것이 있으면 확인 필요(warn), 안을 읽고 맞댄 것이 있고 어긋남이 없으면 완료(ok), 맞댄 것이 없거나 파일 꼴만 맞댔으면 참고(info).
+ * pending 은 맞댈 데이터셋 열을 아직 읽는 중이라는 뜻이다. 읽기 단계가 막혔으면 대조는 건너뜀 그대로 둔다.
  */
-export function applyMatch(steps: ReviewStep[], notes: readonly string[], pending: boolean): ReviewStep[] {
+export function applyMatch(steps: ReviewStep[], match: Pick<MatchTable, "verdict"> | null, pending: boolean): ReviewStep[] {
   const read = steps.find((s) => s.key === "read")
   if (!read || (read.state !== "ok" && read.state !== "warn")) return steps
   if (pending) return put(steps, "match", "run")
-  return notes.length ? put(steps, "match", "warn", `확인할 것 ${notes.length}개`) : put(steps, "match", "ok", "AAS 와 어긋나는 것이 없어요")
+  return match ? put(steps, "match", match.verdict.state, match.verdict.note) : put(steps, "match", "info", "맞댈 값을 읽지 못해 AAS 와 맞대지 못했어요")
 }

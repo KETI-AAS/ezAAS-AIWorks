@@ -139,6 +139,8 @@ export type DraftCheck = {
   /** 고른 파일이 이미 묶인 zip 이라 그대로 보낸다 */
   passThrough: boolean
   category: string
+  /** 기준 입력을 데이터셋 앞 줄로 채웠을 때(직접 올린 파일이 없을 때)의 줄 수 · 입력 열 수. 아니면 null. */
+  autoInput: { rows: number; columns: number } | null
 }
 
 export const TITLE_MAX = 100
@@ -198,6 +200,7 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
   let input: FileFieldState = { kind: "empty" }
   let answer: FileFieldState = { kind: "empty" }
   let materials: Materials | null = null
+  let autoInput: DraftCheck["autoInput"] = null
   let inputGap: string | null = null
   let answerGap: string | null = null
 
@@ -225,6 +228,7 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
     else if (!d.inputFile && d.datasetFile && !fresh.dataset) input = CHECKING
     else if (judged.inputGap) input = { kind: "error", message: judged.inputGap }
     else if (inputRead?.ok) input = { kind: "ok" }
+    if (input.kind === "ok" && !d.inputFile && inputRead?.ok && inputRead.file.kind === "csv") autoInput = { rows: inputRead.file.cells.length, columns: inputRead.file.columns.length }
     if (input.kind === "checking") inputGap = CHECKING_MESSAGE
     else if (input.kind === "error") inputGap = input.message
     else if (input.kind === "empty") inputGap = head && !head.ok ? head.reason : "데이터셋 파일(CSV)을 올리거나 기준 입력 파일을 골라 주세요."
@@ -240,13 +244,8 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
   const needsRead = (builds && !d.inputFile) || problem === "classification"
   const dataset = datasetFileState({ live: needsRead, fileName: d.datasetFile?.name, labels })
 
+  // 화면 차례(① 데이터셋 → ② 모델 파일 → ③ 추론 정보 → ④ 모델 정보 → ⑤ 공개 범위)대로 쌓는다.
   const missing: Missing[] = []
-  if (!d.modelFile) missing.push({ key: "model.file", message: MODEL_FILE_EMPTY })
-  else if (model.kind === "error") missing.push({ key: "model.file", message: model.message })
-  if (builds && inputGap) missing.push({ key: "model.input", message: inputGap })
-  if (builds && answerGap) missing.push({ key: "model.answer", message: answerGap })
-  if (!inference.ok) missing.push({ key: "model.inference", message: inferenceBlock(d, facts, labels, inference.reason) })
-  missing.push(...textMissing("model", d.model))
   // 12-17 사람: 등록은 AAS · 모델 파일 · 데이터셋 파일 셋이 한 짝(AI 페어)이라 데이터셋 파일은 필수.
   if (!d.datasetFile) missing.push({ key: "dataset.file", message: "데이터셋 파일을 올려 주세요." })
   else if (dataset.kind === "error") missing.push({ key: "dataset.file", message: dataset.message })
@@ -256,7 +255,13 @@ export function checkDraft(d: Draft, env: AasEnvironment, facts: AasFacts, reads
   missing.push(...texts.filter((m) => m.key === "dataset.title"))
   if (!category) missing.push({ key: "dataset.category", message: "데이터 카테고리를 골라 주세요." })
   missing.push(...texts.filter((m) => m.key !== "dataset.title"))
+  if (!d.modelFile) missing.push({ key: "model.file", message: MODEL_FILE_EMPTY })
+  else if (model.kind === "error") missing.push({ key: "model.file", message: model.message })
+  if (builds && inputGap) missing.push({ key: "model.input", message: inputGap })
+  if (builds && answerGap) missing.push({ key: "model.answer", message: answerGap })
+  if (!inference.ok) missing.push({ key: "model.inference", message: inferenceBlock(d, facts, labels, inference.reason) })
+  missing.push(...textMissing("model", d.model))
   if (!d.visibility) missing.push({ key: "pair.visibility", message: "공개할지 비공개로 둘지 골라 주세요." })
 
-  return { missing, states: { model, input, answer, dataset }, inference, materials, passThrough, category }
+  return { missing, states: { model, input, answer, dataset }, inference, materials, passThrough, category, autoInput }
 }

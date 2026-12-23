@@ -101,7 +101,7 @@ test("값 칸마다 출처 줄이 하나씩 있고, AAS 값 · 데이터셋 파�
 
 test("칸 이름은 한국어 + 영어 병기고, 파일 칸에는 「왜 주나」 한 줄이 있다", async () => {
   const seen = text(await render(full))
-  for (const name of ["모델 파일 (Model)", "기준 입력 (Input)", "기준 답 (Expected output)", "모달리티 (Modality)", "타깃 열 (Target)", "출력 이름 (Output)", "문제 유형 (Problem type)", "제목 (Title)", "태스크 (Task)", "개요 (Summary)", "키워드 (Keywords)", "파이썬 버전 (Python)", "바탕 모델 (Base model)", "데이터셋 파일 (Dataset)", "데이터셋 이름 (Dataset name)", "데이터 카테고리 (Category)", "세부 유형 (Subtype)", "AI 페어 공개 범위 (Visibility)"]) assert.ok(seen.includes(name), name)
+  for (const name of ["모델 파일 (Model)", "기준 입력 (Reference input)", "기준 답 (Expected output)", "모달리티 (Modality)", "타깃 열 (Target)", "출력 이름 (Output)", "문제 유형 (Problem type)", "제목 (Title)", "태스크 (Task)", "개요 (Summary)", "키워드 (Keywords)", "파이썬 버전 (Python)", "바탕 모델 (Base model)", "데이터셋 파일 (Dataset)", "데이터셋 이름 (Dataset name)", "데이터 카테고리 (Category)", "세부 유형 (Subtype)", "AI 페어 공개 범위 (Visibility)"]) assert.ok(seen.includes(name), name)
   for (const why of [/AI 엔진이 이 파일로 답해요/, /한 번 띄워 이 입력을 넣어 봐요/, /맞대 봐요/, /첫 줄에서 만들어요/]) assert.match(seen, why)
   assert.match(seen, /없음 — 처음부터/)
 })
@@ -109,11 +109,11 @@ test("칸 이름은 한국어 + 영어 병기고, 파일 칸에는 「왜 주나
 test("파일 칸 세 상태: 빔 · 확인됨 · 오류. 모델 파일 칸은 처음부터 하나뿐이고 올리는 방법을 고르는 칸은 없다", async () => {
   const states = (html) => [...html.matchAll(/data-file-state="(\w+)"/g)].map((m) => m[1])
   assert.deepEqual(states(await render()), ["empty", "empty"])
-  assert.deepEqual(states(await render({ path: "zip", modelFile: new File(["x"], "a.zip") })), ["ok", "empty"])
-  assert.deepEqual(states(await render(full)), ["ok", "ok", "empty", "ok"])
+  assert.deepEqual(states(await render({ path: "zip", modelFile: new File(["x"], "a.zip") })), ["empty", "ok"], "데이터셋 칸이 먼저")
+  assert.deepEqual(states(await render(full)), ["ok", "ok", "ok", "empty"], "데이터셋 · 모델 · (접힌 직접 올리기 안) 기준 입력 · 기준 답")
   const wrong = await render({ ...full, modelFile: new File(["x"], "weights.safetensors"), datasetFile: new File(["a,b\n1,2\n"], "no-target.csv") })
-  assert.equal(states(wrong)[0], "error")
-  assert.equal(states(wrong).at(-1), "error")
+  assert.equal(states(wrong)[1], "error", "모델 파일 칸")
+  assert.equal(states(wrong)[0], "error", "데이터셋 칸")
   const blank = await render()
   assert.doesNotMatch(blank, /model-path/)
   assert.doesNotMatch(text(blank), /올리는 방법|묶음\(zip\) 하나로|파일 하나씩/)
@@ -125,9 +125,9 @@ test("「이 항목으로 계속」 이 켜지는 견본 항목은 견본 줄을
   for (const item of (await sample.hubItems(query(""))).data.items) {
     if (blockReason(item)) continue
     const from = { item, environment: (await sample.hubEnvironment(item.instance_key)).data.environment }
-    // 12-17 사람: 세로 단계 ① 모델 파일 ② 추론 정보 ③ 모델 정보 ④ 데이터셋 ⑤ 공개 범위 (옛 「모델 정보 → … → 데이터셋 정보」 글 차례 단언을 단계 차례로 옮김)
+    // 12-23 사람: 세로 단계 ① 데이터셋 ② 모델 파일 ③ 추론 정보 ④ 모델 정보 ⑤ 공개 범위 (옛 「모델 정보 → … → 데이터셋 정보」 글 차례 단언을 단계 차례로 옮김)
     const html = await render({}, from)
-    assert.deepEqual([...html.matchAll(/data-step-section="(\w+)"/g)].map((m) => m[1]), ["model", "inference", "info", "dataset", "visibility"], item.name)
+    assert.deepEqual([...html.matchAll(/data-step-section="(\w+)"/g)].map((m) => m[1]), ["dataset", "model", "inference", "info", "visibility"], item.name)
     assert.match(text(html), /AI 페어 공개 범위/, item.name)
     continuable += 1
   }
@@ -148,7 +148,8 @@ test("「다음」 이 안 되는 까닭은 누르기 전에도 한 줄로 보�
   const why = "아직 다음으로 갈 수 없어요. 이 항목의 AAS에는 추론에 필요한 정보(모달리티 · 타깃 열 · 출력 이름)가 적혀 있지 않아요. AI Works에서 쓸 값으로 등록하는 기능이 아직 준비 중이라, 지금은 이 항목을 등록할 수 없어요."
   assert.equal(await quiet({}, weld), why)
   assert.equal(await quiet({ ...full, path: "zip", modelFile: new File(["x"], "a.zip"), category: "이미지 데이터" }, weld), why)
-  assert.equal(await quiet({}), "아직 다음으로 갈 수 없어요. 모델 파일이나 묶음(zip)을 올려 주세요.")
+  assert.equal(await quiet({}), "아직 다음으로 갈 수 없어요. 데이터셋 파일을 올려 주세요.", "데이터셋을 먼저 올리는 차례")
+  assert.equal(await quiet({ ...full, modelFile: null, path: null }), "아직 다음으로 갈 수 없어요. 모델 파일이나 묶음(zip)을 올려 주세요.")
   assert.equal(await quiet({ ...full, visibility: "" }), "아직 다음으로 갈 수 없어요. 공개할지 비공개로 둘지 골라 주세요.")
   assert.equal(await quiet({ ...full, datasetFile: null, problem: "classification" }), "아직 다음으로 갈 수 없어요. 분류 모델이에요. 분류 값을 읽을 데이터셋 파일(CSV)을 올려 주세요.")
   assert.equal(await quiet(full), undefined)
@@ -199,10 +200,10 @@ test("용어 풀이의 열쇠는 모두 칸 이름(FIELD_NAME) 아니면 추론 
 test("2단계 칸마다 풀이가 있는 이름 뒤에 ⓘ 가 붙고, 정식 용어가 버튼 이름이며 풀이가 설명으로 이어진다", async () => {
   const html = await render(full)
   const tips = tipsOf(html)
-  const expected = ["inference", "modality", "target", "outputNames", "problem", "modelFile", "refInput", "refAnswer", "task", "category", "detailType", "visibility", "python", "baseModel"]
+  const expected = ["inference", "modality", "target", "outputNames", "problem", "modelFile", "refInput", "refAnswer", "task", "category", "detailType", "visibility", "python", "baseModel", "datasetRead", "servingPackage"]
   for (const key of expected) assert.ok(tips.some((t) => t.term === GLOSSARY[key].term), `${key} 에 ⓘ 가 없다`)
   assert.equal(tips.filter((t) => t.term === GLOSSARY.task.term).length, 2, "모델 · 데이터셋 태스크 두 칸 모두")
-  assert.equal(tips.length, expected.length + 1)
+  assert.equal(tips.length, expected.length + 3, "태스크 두 칸 + 접힌 「직접 올리기」 안의 기준 입력 · 기준 답 칸이 한 줄의 ⓘ 와 따로 하나씩")
   for (const { term, describedBy } of tips) {
     const body = Object.values(GLOSSARY).find((g) => g.term === term).body
     assert.match(html, new RegExp(`<span id="${describedBy}" hidden="">${body.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</span>`), term)

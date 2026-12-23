@@ -1,0 +1,190 @@
+// 「AAS 와 대조」: 모델 파일에서 읽어낸 값과 AAS 값을 항목별로 맞댄 표. React 없음.
+// 12-23 사람: 「제대로 모델 파일을 뒤져서 원하는 데이터를 뽑고 aas 랑 대조하는 거 맞아? 뭐를 뽑고 어떤 정보를 aas 의 어떤 정보랑 비교하는 건데? 맞댄 게 없는데 그냥 보여주는 거 아니야?」
+// 그래서 맞댄 항목을 한 줄씩 남기고(같음 · 다름 · 맞대지 못함), 맞댄 것이 없으면 「어긋나는 것이 없어요」 라고 하지 않는다.
+//  · 프레임워크는 파일 꼴(확장자)로 본 도구와 AAS 프레임워크 칸을 맞댄다. LightGBM(.txt) · XGBoost(.json)는 안을 읽었으니 「안을 읽고」 맞댄 것이고, 그 밖은 「파일 꼴만」 본 것이다.
+//  · 문제 유형 · 클래스 수 · 입력 개수 · 입력 이름 · 순서는 안을 읽을 수 있는 파일(LightGBM · XGBoost)과 묶음 안 reference/input 머리글에서만 읽는다.
+//  · AAS 문제 유형이 비어 파일 값으로 채워 넣은 것은 「같음」 으로 세지 않는다. AAS 에는 분류 값이 적히지 않으므로 클래스 수는 맞댈 수 없다.
+import { extensionOf, modelPlan, toolOf, aasFramework } from "@/lib/register/bundle/tools"
+import { problemWord } from "@/lib/register/code-words"
+import type { AasFacts } from "@/lib/register/draft"
+import type { InputTruth, ModelInputs } from "@/lib/register/input-truth"
+import type { ModelFacts, Problem } from "@/lib/register/model-read"
+
+export type MatchResult = "same" | "diff" | "unable"
+
+export type MatchRow = {
+  item: string
+  /** 파일에서 읽은 값. 못 읽었으면 「읽지 못함」 */
+  fileValue: string
+  /** AAS 값. 없으면 「AAS 에 없음」 */
+  aasValue: string
+  result: MatchResult
+  /** 다름 · 맞대지 못함의 까닭 한 줄 */
+  why: string | null
+  /** 파일 안을 읽은 것이 아니라 파일 꼴(확장자)만 본 것 */
+  shape: boolean
+}
+
+export type MatchVerdict = { state: "ok" | "warn" | "info"; note: string }
+
+export type MatchTable = {
+  rows: MatchRow[]
+  /** 표에 넣지 않은 어긋남(데이터셋과의 맞대기 · 출력이 입력에 섞임 등) 글 */
+  extras: string[]
+  verdict: MatchVerdict
+}
+
+export const UNREAD = "읽지 못함"
+export const NO_AAS = "AAS 에 없음"
+
+/** 도구 표(TOOLS)에 없지만 확장자만으로 도구를 아는 것. */
+const OTHER_FRAMEWORKS: Record<string, { label: string }> = {
+  ".pt": { label: "PyTorch" },
+  ".pth": { label: "PyTorch" },
+  ".onnx": { label: "ONNX" },
+}
+
+export type MatchArgs = {
+  fileName: string
+  got: ModelFacts
+  facts: Pick<AasFacts, "prefill" | "inputs" | "tool">
+  /** 사람이 고른 문제 유형(빈 글이면 고르지 않음. 파일 값으로 자동 채운 값도 여기 들어온다) */
+  chosenProblem: string
+  truth: InputTruth
+  modelInputs: ModelInputs | null
+  /** 이름 없는 모델의 입력 개수와 맞댈 데이터셋 열(맞히는 열 뺀 것). 못 읽었으면 null */
+  datasetColumns: string[] | null
+}
+
+/** 파일이 문제 유형과 다를 때의 한 줄(기존 problemWarning 의 글을 그대로 쓴다). */
+export function problemDiff(fileProblem: Problem, aasProblem: string, chosen: string): string | null {
+  const current = chosen || aasProblem
+  if (!current || current === fileProblem) return null
+  return `${chosen ? "고른 값은" : "AAS 는"} ${problemWord(current)}, 파일은 ${problemWord(fileProblem)}로 읽혀요 — 확인해 주세요`
+}
+
+const row = (item: string, fileValue: string, aasValue: string, result: MatchResult, why: string | null, shape = false): MatchRow => ({ item, fileValue, aasValue, result, why, shape })
+
+const nameList = (names: readonly string[], max = 4) => (names.length > max ? `${names.slice(0, max).join(" · ")} 외 ${names.length - max}개` : names.join(" · "))
+
+function frameworkRow(a: MatchArgs): MatchRow {
+  const { fileName, got, facts } = a
+  const ext = extensionOf(fileName)
+  const raw = facts.tool.trim()
+  const content = got.kind === "lightgbm" || got.kind === "xgboost"
+  const shape = !content
+  let label: string | null = null
+  if (got.kind === "zip") label = got.tool
+  else if (content) label = got.kind === "lightgbm" ? "LightGBM" : "XGBoost"
+  else label = toolOf(fileName)?.label ?? OTHER_FRAMEWORKS[ext]?.label ?? null
+  const how = content ? "파일 안을 읽음" : got.kind === "zip" ? "묶음 안 model/ 파일 꼴" : `${ext} 파일 꼴`
+  const fileValue = label ? `${label} (${how})` : UNREAD
+  const aasValue = raw || NO_AAS
+  if (!label) return row("프레임워크", UNREAD, aasValue, "unable", got.kind === "zip" ? "묶음 안 model/ 에서 알려진 모델 파일을 찾지 못했어요" : "파일 꼴(확장자)로는 어떤 프레임워크인지 알 수 없어요", shape)
+  if (!raw) return row("프레임워크", fileValue, NO_AAS, "unable", "AAS 에 프레임워크가 적혀 있지 않아요", shape)
+  const declared = aasFramework(raw)
+  if (!declared) return row("프레임워크", fileValue, aasValue, "unable", "AAS 프레임워크 칸에서 어느 도구인지 하나로 읽을 수 없어요(이름이 둘 이상이거나 모르는 이름)", shape)
+  if (aasFramework(label) === declared) return row("프레임워크", fileValue, aasValue, "same", null, shape)
+  // 확장자가 말하는 도구와 AAS 가 다를 때의 알림은 tools.ts 가 이미 정확히 말해 둔 것을 그대로 쓴다.
+  const plan = modelPlan(fileName, facts.tool, false)
+  const why = got.kind === "zip" ? null : plan.kind === "blocked" ? plan.reason : plan.note
+  return row("프레임워크", fileValue, aasValue, "diff", why ?? `AAS 는 ${aasValue}, 파일은 ${label} 로 보여요 — 확인해 주세요`, shape)
+}
+
+function problemRow(a: MatchArgs, tabular: Extract<ModelFacts, { kind: "lightgbm" | "xgboost" }> | null): MatchRow | null {
+  const aas = a.facts.prefill.problem.value
+  const chosen = a.chosenProblem
+  const file = tabular?.problem ?? null
+  if (a.got.kind === "unreadable") return null
+  if (!file) {
+    return row("문제 유형", UNREAD, aas ? problemWord(aas) : NO_AAS, "unable", tabular ? "파일의 학습 목적(objective)을 해석하지 못했어요" : "이 파일은 안을 읽지 못해 문제 유형을 알 수 없어요")
+  }
+  const fileValue = problemWord(file)
+  const diff = problemDiff(file, aas, chosen)
+  if (!aas) {
+    // AAS 에 없는 칸은 파일 값으로 채워졌을 뿐이다 — 맞댄 것이 아니다. 사람이 파일과 다르게 골랐으면 그 어긋남은 알린다.
+    if (chosen && chosen !== file) return row("문제 유형", fileValue, `${NO_AAS} (고른 값: ${problemWord(chosen)})`, "diff", diff)
+    return row("문제 유형", fileValue, NO_AAS, "unable", `AAS 에 문제 유형이 없어 파일 값(${fileValue})을 채워 넣었어요 — 맞댄 것이 아니에요`)
+  }
+  const aasValue = chosen && chosen !== aas ? `${problemWord(aas)} (고른 값: ${problemWord(chosen)})` : problemWord(aas)
+  return diff ? row("문제 유형", fileValue, aasValue, "diff", diff) : row("문제 유형", fileValue, aasValue, "same", null)
+}
+
+function classRow(tabular: Extract<ModelFacts, { kind: "lightgbm" | "xgboost" }> | null): MatchRow | null {
+  if (!tabular || (tabular.problem !== "classification" && tabular.classes === null)) return null
+  return row("클래스 수", tabular.classes ? `${tabular.classes}개` : UNREAD, NO_AAS, "unable", "AAS 에는 분류 값(라벨)의 목록이 적히지 않아 클래스 수를 맞댈 수 없어요")
+}
+
+function inputRows(a: MatchArgs, tabular: Extract<ModelFacts, { kind: "lightgbm" | "xgboost" }> | null): MatchRow[] {
+  const { truth, modelInputs } = a
+  const aasCount = truth.basis === "aas" ? truth.items.length : null
+  const noAas = "AAS 에 입력 정의가 없어 맞댈 수 없어요"
+  const fileCount = modelInputs?.names.length ?? tabular?.featureCount ?? null
+  const countFrom = modelInputs ? `${modelInputs.names.length}개 (${modelInputs.source})` : fileCount !== null ? `${fileCount}개` : UNREAD
+  const rows: MatchRow[] = []
+
+  // 입력 개수 — 이름 없는 모델(Column_N · 0,1,2…)도 개수는 있다.
+  if (aasCount === null) rows.push(row("입력 개수", countFrom, NO_AAS, "unable", noAas))
+  else if (fileCount === null) rows.push(row("입력 개수", UNREAD, `${aasCount}개`, "unable", "이 파일은 입력이 몇 개인지 알려 주지 않아요(안을 읽지 못해요)"))
+  else if (fileCount === aasCount) rows.push(row("입력 개수", countFrom, `${aasCount}개`, "same", null))
+  else rows.push(row("입력 개수", countFrom, `${aasCount}개`, "diff", `AAS 입력은 ${aasCount}개인데 파일은 ${fileCount}개로 읽혀요 — 확인해 주세요`))
+
+  // 입력 이름 · 순서
+  if (!modelInputs) {
+    const why = tabular ? "이름이 없는 모델이에요(Column_N · 0, 1, 2…) — 이름은 맞댈 수 없어요" : "이 파일은 입력 이름을 알려 주지 않아요(안을 읽지 못해요)"
+    rows.push(row("입력 이름", UNREAD, aasCount === null ? NO_AAS : nameList(truth.items.map((i) => i.name)), "unable", aasCount === null ? noAas : why))
+    rows.push(row("입력 순서", UNREAD, aasCount === null ? NO_AAS : "—", "unable", aasCount === null ? noAas : why))
+    return rows
+  }
+  const names = modelInputs.names
+  const from = ` (${modelInputs.source})`
+  if (aasCount === null) {
+    rows.push(row("입력 이름", nameList(names) + from, NO_AAS, "unable", noAas))
+    rows.push(row("입력 순서", names.join(" · ") + from, NO_AAS, "unable", noAas))
+    return rows
+  }
+  const aasNames = truth.items.map((i) => i.name)
+  const nameIssues = truth.issues.filter((i) => i.kind === "aas-only" || i.kind === "model-only" || i.kind === "similar-name")
+  rows.push(
+    nameIssues.length
+      ? row("입력 이름", nameList(names) + from, nameList(aasNames), "diff", nameIssues.map((i) => i.text).join(" / "))
+      : row("입력 이름", nameList(names) + from, nameList(aasNames), "same", null),
+  )
+  if (nameIssues.length) rows.push(row("입력 순서", names.join(" · ") + from, aasNames.join(" · "), "unable", "이름이 서로 달라 순서를 맞댈 수 없어요"))
+  else if (aasNames.length < 2) rows.push(row("입력 순서", names.join(" · ") + from, aasNames.join(" · "), "unable", "입력이 하나뿐이라 순서를 맞댈 수 없어요"))
+  else if (!a.facts.inputs.ordered) rows.push(row("입력 순서", names.join(" · ") + from, aasNames.join(" · "), "unable", "AAS 입력에 번호(Dimension 번호)가 없어 순서를 알 수 없어요"))
+  else if (truth.issues.some((i) => i.kind === "order")) rows.push(row("입력 순서", names.join(" · ") + from, aasNames.join(" · "), "diff", truth.issues.find((i) => i.kind === "order")!.text))
+  else rows.push(row("입력 순서", names.join(" · ") + from, aasNames.join(" · "), "same", null))
+  return rows
+}
+
+export function buildMatch(a: MatchArgs): MatchTable {
+  const tabular = a.got.kind === "lightgbm" || a.got.kind === "xgboost" ? a.got : null
+  const rows: MatchRow[] = [frameworkRow(a)]
+  const problem = problemRow(a, tabular)
+  if (problem) rows.push(problem)
+  const classes = classRow(tabular)
+  if (classes) rows.push(classes)
+  if (a.got.kind !== "unreadable") rows.push(...inputRows(a, tabular))
+
+  const extras: string[] = []
+  // 이름이 없는 모델의 입력 개수와 데이터셋 열 수(AAS 가 아니라 데이터셋과의 맞대기)
+  if (tabular && !modelHasNames(a) && tabular.featureCount !== null && a.datasetColumns && tabular.featureCount !== a.datasetColumns.length) {
+    extras.push(`모델 파일의 입력 칸은 ${tabular.featureCount}개, 데이터셋 파일의 열은 ${a.datasetColumns.length}개예요 — 확인해 주세요`)
+  }
+  for (const issue of a.truth.issues) if (issue.kind === "target-in-inputs" || issue.kind === "dataset-missing") extras.push(issue.text)
+  return { rows, extras, verdict: verdictOf(rows, extras, a) }
+}
+
+const modelHasNames = (a: MatchArgs) => !!a.modelInputs
+
+export function verdictOf(rows: readonly MatchRow[], extras: readonly string[], a: Pick<MatchArgs, "fileName">): MatchVerdict {
+  const diffs = rows.filter((r) => r.result === "diff").length + extras.length
+  const compared = rows.filter((r) => r.result !== "unable")
+  const inside = compared.filter((r) => !r.shape)
+  const ext = extensionOf(a.fileName)
+  if (diffs > 0) return { state: "warn", note: `확인할 것 ${diffs}개` }
+  if (inside.length > 0) return { state: "ok", note: `${compared.length}개 항목을 맞대 봤고 어긋난 것이 없어요` }
+  if (compared.length > 0) return { state: "info", note: `파일 꼴${ext ? `(${ext})` : ""}로 본 프레임워크만 맞댔어요 — 안은 읽지 못해 나머지는 등록 뒤 서빙 시험에서 AI 엔진이 확인해요` }
+  return { state: "info", note: `이 파일${ext ? `(${ext})` : ""}은 안을 읽지 못해 AAS 와 맞대지 못했어요 — 등록 뒤 서빙 시험에서 AI 엔진이 확인해요` }
+}

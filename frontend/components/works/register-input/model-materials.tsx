@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react"
 
+import { TermTip } from "@/components/ui/term-tip"
+import { cn } from "@/lib/utils"
+
 import { readDatasetHead } from "@/lib/register/bundle/auto-input"
 import { problemWord } from "@/lib/register/code-words"
 import { withModelFile, type AasFacts, type Draft, type DraftCheck, type MissingKey } from "@/lib/register/draft"
@@ -9,10 +12,13 @@ import { FIELD_NAME, WHY } from "@/lib/register/field-names"
 import { applyMatch, initialSteps, reviewModelFile, toolLabelOf, countFiles, type RefInput, type ReviewStep } from "@/lib/register/model-review"
 import type { ZipItem } from "@/lib/register/bundle/zip-top"
 import type { ModelFacts, Problem } from "@/lib/register/model-read"
+import type { ModelReadOut } from "@/lib/register/serving-package"
 import { modelInputsOf, truthOfFacts, type ModelInputs } from "@/lib/register/input-truth"
 
+import { buildMatch } from "@/lib/register/model-match"
+
 import { fieldId, FileSlot } from "./fields"
-import { PackagePanel } from "./package-panel"
+import { MatchTable } from "./match-table"
 import { ReviewSteps } from "./review-steps"
 
 type Props = {
@@ -25,6 +31,8 @@ type Props = {
   onChange: (next: (draft: Draft) => Draft) => void
   /** 모델 파일이 말하는 입력 이름과 데이터셋 파일의 열을 읽을 때마다 알린다(② 추론 정보의 입력 맞대기가 쓴다) */
   onInputs?: (read: InputsRead) => void
+  /** 올린 모델 파일(또는 묶음)을 읽은 결과를 알린다(맨 아래 「서빙 묶음」 이 쓴다) */
+  onRead?: (read: ModelReadOut) => void
 }
 
 /** ① 에서 읽어 ② 로 넘기는 것. 읽지 못했거나 아직 안 읽은 쪽은 null. */
@@ -88,7 +96,7 @@ export function columnsWarning(features: string[] | null, featureCount: number |
 }
 
 /** 모델 파일 한 칸 + 파일에서 알아낸 것(빠진 칸은 오른쪽 「남은 입력 항목」 한 곳에서만 — 사람 12-23). 묶음(zip)이든 모델 파일이든 같은 칸에 올린다. */
-export function ModelMaterials({ scope, draft, facts, check, error, onChange, onInputs }: Props) {
+export function ModelMaterials({ scope, draft, facts, check, error, onChange, onInputs, onRead }: Props) {
   const id = (key: MissingKey) => fieldId(scope, key)
   const file = draft.modelFile
   const dataset = draft.datasetFile
@@ -110,6 +118,12 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
       current = false
     }
   }, [file])
+
+  useEffect(() => {
+    if (!file || !onRead) return
+    const mine = read?.of === file ? read : null
+    onRead({ of: file, done: !!mine?.done, facts: mine?.done ? mine.facts : null, items: mine?.done ? mine.items : null, failNote: mine?.done ? (mine.steps.find((s) => s.state === "fail")?.note ?? null) : null })
+  }, [file, read]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 데이터셋 파일의 열은 파일이 입력 칸 이름을 줄 때만 맞대 본다.
   const [columnsRead, setColumnsRead] = useState<ColumnsRead | null>(null)
@@ -139,17 +153,18 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
   }, [fileProblem, aasProblem]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const columns = dataset && columnsRead?.of === dataset ? columnsRead.columns : null
-  // 입력 이름을 아는 파일은 입력 맞대기(truth)가 열을 맞대므로 여기서는 이름을 모르고 개수만 아는 파일만 본다(같은 말을 두 번 하지 않는다).
-  const notes = [problemWarning(fileProblem, aasProblem, draft.problem), tabular && !tabular.features ? columnsWarning(null, tabular.featureCount, columns) : null].filter((n): n is string => !!n)
   const modelInputs = useMemo(() => (got ? modelInputsOf(got, here?.refInput ?? null) : null), [got, here?.refInput])
   const allColumns = dataset && columnsRead?.of === dataset ? columnsRead.all : null
   const truth = useMemo(() => truthOfFacts(facts, modelInputs, allColumns), [facts, modelInputs, allColumns])
   useEffect(() => {
     onInputs?.({ modelInputs, datasetColumns: allColumns })
   }, [modelInputs, allColumns]) // eslint-disable-line react-hooks/exhaustive-deps
-  // 「AAS 와 대조」 는 읽은 결과를 맞댄 것이다. 데이터셋 열을 읽는 중이면 아직 진행 중으로 둔다.
+  // 「AAS 와 대조」 는 실제로 맞댄 항목의 표다. 데이터셋 열을 읽는 중이면 아직 진행 중으로 둔다.
   const columnsPending = !!tabular && !!dataset && columnsRead?.of !== dataset
-  const steps = here ? (here.done ? applyMatch(here.steps, [...notes, ...truth.issues.map((i) => i.text)], columnsPending) : here.steps) : file ? initialSteps(file.name) : []
+  const table = file && got && got.kind !== "unreadable" ? buildMatch({ fileName: file.name, got, facts, chosenProblem: draft.problem, truth, modelInputs, datasetColumns: columns }) : null
+  const steps = here ? (here.done ? applyMatch(here.steps, table, columnsPending) : here.steps) : file ? initialSteps(file.name) : []
+  // 잘못 올린 파일(꼴이 다름 · 읽지 못함)은 칸 바로 아래에 빨간 한 줄로 무엇이 틀렸는지 말한다.
+  const wrong = here?.done ? (here.steps.find((s) => s.state === "fail")?.note ?? null) : null
   const chip = file ? toolLabelOf(got, file.name) : null
   const extra = got?.kind === "zip" && here?.items ? `파일 ${countFiles(here.items)}개 감지됨` : null
 
@@ -160,8 +175,8 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
         label={FIELD_NAME.modelFile}
         why={WHY.modelFile}
         file={file}
-        state={check.states.model}
-        done={check.states.model.kind === "ok"}
+        state={wrong ? { kind: "error", message: wrong } : check.states.model}
+        done={check.states.model.kind === "ok" && !wrong}
         error={error("model.file")}
         chip={chip}
         extra={extra}
@@ -180,7 +195,7 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
             <>
               <h4 className="text-[15px] font-semibold">파일에서 알아낸 것</h4>
               {got?.kind === "unreadable" ? (
-                <p className="text-sm leading-relaxed text-muted-foreground">{got.reason}</p>
+                <p className="text-sm leading-relaxed text-muted-foreground">이 파일은 읽지 못했어요. 위 빨간 안내를 확인하고 다른 파일로 바꿔 올려 주세요.</p>
               ) : (
                 <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[max-content_1fr]">
                   {got
@@ -194,43 +209,84 @@ export function ModelMaterials({ scope, draft, facts, check, error, onChange, on
                 </dl>
               )}
               {got?.kind === "zip" && got.missing.length ? <p className="text-sm text-muted-foreground">묶음에 없는 것: {got.missing.join(" · ")}</p> : null}
-              {got?.kind === "tool-only" ? <p className="text-sm text-muted-foreground">이 파일은 안을 읽지 않고 파일 꼴만 봤어요.</p> : null}
-              {notes.map((note) => (
-                <p key={note} role="status" data-model-read-warning className="text-sm font-medium leading-relaxed">
-                  {note}
-                </p>
-              ))}
+              {got?.kind === "tool-only" ? <p className="text-sm text-muted-foreground">이 파일은 안을 읽지 못해요. 파일 꼴(확장자)만 봤어요.</p> : null}
+              {table ? <MatchTable table={table} /> : null}
             </>
           )}
         </section>
       ) : null}
 
-      {file && here?.done && got?.kind === "zip" && here.items ? <PackagePanel key={file.name + file.size} scope={scope} file={file} items={here.items} /> : null}
+      {draft.path === "files" && !check.passThrough ? <ReferenceFiles scope={scope} draft={draft} check={check} error={error} onChange={onChange} /> : null}
+    </div>
+  )
+}
 
-      {draft.path === "files" && !check.passThrough ? (
-        <>
+/**
+ * 기준 입력 · 기준 답. 보통은 ① 데이터셋에서 자동으로 채우므로 파일 칸은 접어 두고 한 줄만 보인다(사람 12-23: 모델만 올리는 사용자가 많고 입력 · 출력 문서를 만들어 올리기는 어렵다).
+ * 직접 올리는 길은 「직접 올리기 (고급)」 안에 남긴다. 직접 올렸거나 자동으로 못 채워 오류가 있으면 펼쳐 둔다.
+ */
+export function ReferenceFiles({ scope, draft, check, error, onChange }: { scope: number; draft: Draft; check: DraftCheck; error: (key: MissingKey) => string | undefined; onChange: Props["onChange"] }) {
+  const id = (key: MissingKey) => fieldId(scope, key)
+  const input = check.states.input
+  const answer = check.states.answer
+  // 데이터셋을 올렸는데 기준 입력이 비어 있으면(읽는 중이 아니라) 앞 줄을 못 읽은 것이다.
+  const failed = !draft.inputFile && (input.kind === "error" || (input.kind === "empty" && !!draft.datasetFile))
+  const manual = !!draft.inputFile || !!draft.answerFile || failed || answer.kind === "error"
+  const auto = check.autoInput
+  const inputText = draft.inputFile
+    ? `직접 올린 파일(${draft.inputFile.name})을 써요`
+    : failed
+      ? "데이터셋에서 채우지 못했어요 — 아래 「직접 올리기」 에서 파일을 올려 주세요"
+      : auto
+        ? `데이터셋 앞 ${auto.rows}줄 · 입력 열 ${auto.columns}개로 채웠어요`
+        : input.kind === "checking"
+          ? "데이터셋을 읽는 중이에요"
+          : "① 데이터셋을 올리면 자동으로 채워져요"
+  const answerText = draft.answerFile ? `직접 올린 파일(${draft.answerFile.name})을 써요` : "선택이에요 — 없어도 등록돼요"
+  // 접힌 동안은 한 줄이 칸 id 를 갖는다(「이동 →」 가 닿게). 펼쳐지면 파일 칸이 갖는다.
+  const inputSlotId = manual ? id("model.input") : `${id("model.input")}-direct`
+  const answerSlotId = manual ? id("model.answer") : `${id("model.answer")}-direct`
+  return (
+    <div data-reference-files className="flex flex-col gap-3">
+      <p id={manual ? undefined : id("model.input")} tabIndex={manual ? undefined : -1} data-reference-line="input" className="text-sm leading-relaxed outline-none">
+        <span className="inline-flex items-center gap-1 font-semibold">
+          {FIELD_NAME.refInput}
+          <TermTip k="refInput" />
+        </span>
+        : <span className={cn(failed && "font-medium text-destructive")}>{inputText}</span>
+      </p>
+      <p data-reference-line="answer" className="text-sm leading-relaxed">
+        <span className="inline-flex items-center gap-1 font-semibold">
+          {FIELD_NAME.refAnswer}
+          <TermTip k="refAnswer" />
+        </span>
+        : {answerText}
+      </p>
+      <details open={manual} data-direct-upload className="rounded-xl border border-border bg-muted/20 px-4 py-3">
+        <summary className="cursor-pointer text-sm font-semibold">직접 올리기 (고급)</summary>
+        <div className="mt-4 flex flex-col gap-6">
           <FileSlot
-            id={id("model.input")}
+            id={inputSlotId}
             label={FIELD_NAME.refInput}
             why={WHY.refInput}
             file={draft.inputFile}
-            state={check.states.input}
-            done={check.states.input.kind === "ok"}
+            state={input}
+            done={input.kind === "ok"}
             error={error("model.input")}
             okText="데이터셋 파일 첫 줄로 채웠어요"
             onChange={(inputFile) => onChange((d) => ({ ...d, inputFile }))}
           />
           <FileSlot
-            id={id("model.answer")}
+            id={answerSlotId}
             label={FIELD_NAME.refAnswer}
             why={WHY.refAnswer}
             file={draft.answerFile}
-            state={check.states.answer}
+            state={answer}
             error={error("model.answer")}
             onChange={(answerFile) => onChange((d) => ({ ...d, answerFile }))}
           />
-        </>
-      ) : null}
+        </div>
+      </details>
     </div>
   )
 }

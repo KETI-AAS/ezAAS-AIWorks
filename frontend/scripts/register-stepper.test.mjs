@@ -48,6 +48,13 @@ const R = await load("lib/register/model-review.ts")
 const P = await load("lib/register/package-view.ts")
 const C = await load("lib/register/inference-card.ts")
 const { readZip } = await load("lib/register/bundle/zip-top.ts")
+const M = await load("lib/register/model-match.ts")
+const { truthOfFacts } = await load("lib/register/input-truth.ts")
+// 지어낸 AAS 값으로 맞댄 표를 만든다(입력 정의 · 문제 유형 없음, 프레임워크 칸만 tool)
+const matchOf = (review, fileName, tool) => {
+  const f = { prefill: { problem: { value: "" }, outputTarget: { value: "" }, outputNames: { value: [] } }, inputs: { items: [], ordered: false }, tool }
+  return M.buildMatch({ fileName, got: review.facts, facts: f, chosenProblem: "", truth: truthOfFacts(f, null, null), modelInputs: null, datasetColumns: null })
+}
 const { storeZip } = await load("lib/register/bundle/store-zip.ts")
 
 const query = (q) => ({ q, includeDeleted: false, limit: 50, offset: 0 })
@@ -79,13 +86,13 @@ const full = { path: "files", modelFile: new File(["x"], "m.cbm"), datasetFile: 
 
 test("처음 열림 · 접힘: 이미 된 단계는 접히고 처음으로 덜 된 단계 하나만 열린다 — 접혀도 칸은 그대로 있다", async () => {
   const empty = openOf(await render())
-  assert.deepEqual(Object.entries(empty).filter(([, v]) => v.open).map(([k]) => k), ["model"])
+  assert.deepEqual(Object.entries(empty).filter(([, v]) => v.open).map(([k]) => k), ["dataset"], "데이터셋부터")
   assert.equal(empty.inference.done, true, "AAS 가 채운 추론 정보는 처음부터 완료")
   assert.equal(empty.inference.open, false)
 
   const noTitle = openOf(await render({ ...full, model: { ...words, title: "" } }))
   assert.deepEqual(Object.entries(noTitle).filter(([, v]) => v.open).map(([k]) => k), ["info"])
-  assert.deepEqual(Object.entries(noTitle).filter(([, v]) => v.done).map(([k]) => k), ["model", "inference", "dataset", "visibility"])
+  assert.deepEqual(Object.entries(noTitle).filter(([, v]) => v.done).map(([k]) => k), ["dataset", "model", "inference", "visibility"])
 
   const all = openOf(await render(full))
   assert.ok(Object.values(all).every((v) => v.done && !v.open), "다 됐으면 모두 접힌다")
@@ -157,20 +164,20 @@ test("검수 중 단계: 열기 → 목록 → 읽기가 실제로 차례로 진
   assert.equal(done.steps.find((s) => s.key === "read").note, "CatBoost · meta.json 읽음", "meta.json 을 실제로 풀어 JSON 으로 읽는다")
   const brokenMeta = await R.reviewModelFile(await zipFile([["entry.py", "x"], ["meta.json", "{not json"], ["model/m.cbm", "m"]]), () => {})
   assert.equal(brokenMeta.steps.find((s) => s.key === "read").state, "warn")
-  assert.equal(R.applyMatch(brokenMeta.steps, [], false).at(-1).state, "ok", "meta 가 깨져도 대조는 계속한다")
+  assert.equal(R.applyMatch(brokenMeta.steps, matchOf(brokenMeta, "x.zip", "CatBoost"), false).at(-1).state, "info", "meta 가 깨져도 대조는 계속한다 — 맞댄 것이 파일 꼴뿐이라 완료가 아니라 참고")
   assert.equal(done.facts.kind, "zip")
   assert.equal(done.items.length, 7)
-  const final = R.applyMatch(done.steps, [], false)
-  assert.deepEqual(final.map((s) => s.state), ["ok", "ok", "ok", "ok"])
-  assert.deepEqual(R.applyMatch(done.steps, [], true).at(-1).state, "run")
-  assert.equal(R.applyMatch(done.steps, ["다름"], false).at(-1).state, "warn", "값이 다른 것은 ✕ 가 아니라 알림")
+  const final = R.applyMatch(done.steps, matchOf(done, "pack.zip", "CatBoost"), false)
+  assert.deepEqual(final.map((s) => s.state), ["ok", "ok", "ok", "info"], "안을 읽고 맞댄 것이 없으면 마지막 걸음은 완료가 아니라 참고")
+  assert.deepEqual(R.applyMatch(done.steps, matchOf(done, "pack.zip", "CatBoost"), true).at(-1).state, "run")
+  assert.equal(R.applyMatch(done.steps, matchOf(done, "pack.zip", "LightGBM"), false).at(-1).state, "warn", "값이 다른 것은 ✕ 가 아니라 알림")
 })
 
 test("검수 중 단계: 읽지 못하는 파일은 그 걸음이 ✕ 가 되고 뒤는 건너뛴다", async () => {
   const bad = await R.reviewModelFile(new File(["zip 이 아님"], "x.zip"), () => {})
   assert.deepEqual(bad.steps.map((s) => s.state), ["ok", "fail", "skip", "skip"])
   assert.match(bad.steps[1].note, /zip 으로 읽히지 않아요/)
-  assert.deepEqual(R.applyMatch(bad.steps, [], false).map((s) => s.state), ["ok", "fail", "skip", "skip"], "막힌 뒤에는 대조하지 않는다")
+  assert.deepEqual(R.applyMatch(bad.steps, null, false).map((s) => s.state), ["ok", "fail", "skip", "skip"], "막힌 뒤에는 대조하지 않는다")
   const notModel = await R.reviewModelFile(new File(["그냥 메모\n"], "notes.txt"), () => {})
   assert.deepEqual(notModel.steps.map((s) => `${s.key}:${s.state}`), ["open:ok", "read:fail", "match:skip"], "zip 이 아니면 목록 걸음이 없다")
   const empty = await R.reviewModelFile(new File([], "m.cbm"), () => {})

@@ -6,17 +6,21 @@ import { useEffect, useMemo, useState } from "react"
 import { cn } from "@/lib/utils"
 import { aasFactsOf, categoryFromFile, checkDraft, NO_READS, readFiles, type AasFacts, type AssetText, type Draft, type DraftCheck, type FileReads, type MissingKey } from "@/lib/register/draft"
 import { FIELD_NAME, NO_BASE_MODEL, WHY } from "@/lib/register/field-names"
+import { datasetReadView } from "@/lib/register/dataset-read"
 import { originOf, type Origin } from "@/lib/register/source-line"
 import { taskMismatchLine } from "@/lib/register/task-mismatch"
 import { truthOfFacts } from "@/lib/register/input-truth"
-import { initialOpen, nextIncomplete, sectionOfKey, sectionStates, SECTIONS, summaryOf, warningRows, type SectionKey } from "@/lib/register/step-sections"
+import type { ModelReadOut } from "@/lib/register/serving-package"
+import { initialOpen, nextIncomplete, sectionOfKey, sectionStates, SECTIONS, STEP_GUIDE, summaryOf, warningRows, type SectionKey } from "@/lib/register/step-sections"
 import { statusOf } from "@/lib/register/status-items"
 import type { PickedHub } from "@/lib/works/hub-pick"
 import { DETAIL_TYPES_BY_CATEGORY, KEYWORD_SUGGESTIONS, TASK_TYPES, type Visibility } from "@/lib/works/hub-register-fields"
 
 import { controlClass, describedBy, fieldId, FileSlot, ValueField } from "./register-input/fields"
+import { DatasetRead } from "./register-input/dataset-read"
 import { InferenceRows } from "./register-input/inference-rows"
 import { ModelMaterials, type InputsRead } from "./register-input/model-materials"
+import { ServingPackage } from "./register-input/serving-package"
 import { PairVisibility } from "./register-input/pair-visibility"
 import { jumpTo, RemainingPanel, RemainingStrip } from "./register-input/status-panel"
 import { StepSection, stepDomId } from "./register-input/step-section"
@@ -84,6 +88,7 @@ export function AssetInputStep({ picked, draft, focus, onChange, onNext }: StepP
       attempted={attempted}
       focus={focus}
       jump={jump}
+      reads={reads}
       showError={(key) => attempted || touched.has(key)}
       onTouch={(key) => setTouched((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))}
       onChange={onChange}
@@ -105,6 +110,8 @@ type ViewProps = {
   /** 「고치러 가기」 로 돌아온 칸 — 그 칸의 단계가 처음부터 열린다 */
   focus?: MissingKey
   jump?: JumpRequest | null
+  /** 고른 파일을 읽은 결과(① 데이터셋의 「읽은 결과」 가 쓴다). 없으면 읽는 중으로 보인다. */
+  reads?: FileReads
   showError: (key: MissingKey) => boolean
   onTouch: (key: MissingKey) => void
   onChange: Change
@@ -113,7 +120,7 @@ type ViewProps = {
 
 type Ctx = { id: (key: MissingKey) => string; error: (key: MissingKey) => string | undefined; done: (key: MissingKey) => boolean; touch: (key: MissingKey) => void }
 
-export function AssetInputView({ scope, draft, facts, check, attempted = false, focus, jump = null, showError, onTouch, onChange, onNext }: ViewProps) {
+export function AssetInputView({ scope, draft, facts, check, attempted = false, focus, jump = null, reads = NO_READS, showError, onTouch, onChange, onNext }: ViewProps) {
   const messageOf = (key: MissingKey) => check.missing.find((m) => m.key === key)?.message
   const ctx: Ctx = {
     id: (key) => fieldId(scope, key),
@@ -128,6 +135,8 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
   const states = sectionStates(status)
   // ① 에서 읽은 모델 파일의 입력 이름 · 데이터셋 열을 ② 의 입력 맞대기와 「남은 입력 항목」 이 함께 쓴다.
   const [inputsRead, setInputsRead] = useState<InputsRead>({ modelInputs: null, datasetColumns: null })
+  // ② 에서 읽은 모델 파일(zip 이면 안의 목록)을 맨 아래 「서빙 묶음」 이 쓴다.
+  const [modelRead, setModelRead] = useState<ModelReadOut | null>(null)
   const truth = useMemo(() => truthOfFacts(facts, inputsRead.modelInputs, inputsRead.datasetColumns), [facts, inputsRead])
   const warnings = warningRows(truth)
 
@@ -160,10 +169,10 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
   }, [jump]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const bodies: Record<SectionKey, React.ReactNode> = {
-    model: <ModelMaterials scope={scope} draft={draft} facts={facts} check={check} error={ctx.error} onChange={onChange} onInputs={setInputsRead} />,
+    model: <ModelMaterials scope={scope} draft={draft} facts={facts} check={check} error={ctx.error} onChange={onChange} onInputs={setInputsRead} onRead={setModelRead} />,
     inference: <InferenceRows scope={scope} draft={draft} facts={facts} check={check} notice={notice} truth={truth} onChange={onChange} />,
     info: <ModelFields scope={scope} draft={draft} facts={facts} ctx={ctx} notice={notice} onChange={onChange} />,
-    dataset: <DatasetFields scope={scope} draft={draft} facts={facts} check={check} ctx={ctx} onChange={onChange} />,
+    dataset: <DatasetFields scope={scope} draft={draft} facts={facts} check={check} reads={reads} ctx={ctx} onChange={onChange} />,
     visibility: (
       <PairVisibility
         scope={scope}
@@ -191,12 +200,14 @@ export function AssetInputView({ scope, draft, facts, check, attempted = false, 
             done={states[index].done}
             open={open === key}
             summary={summaryOf(key, draft, check, facts)}
+            guide={STEP_GUIDE[key]}
             onOpen={() => show(key)}
             onNext={index === last ? undefined : () => advance(key)}
           >
             {bodies[key]}
           </StepSection>
         ))}
+        <ServingPackage scope={scope} draft={draft} check={check} read={draft.modelFile && modelRead?.of === draft.modelFile ? modelRead : null} />
       </div>
       <RemainingPanel status={status} attempted={attempted} warnings={warnings} onGo={(row) => goTo(row.jump)} onNext={onNext} className="hidden xl:sticky xl:top-24 xl:flex" />
     </div>
@@ -252,7 +263,7 @@ function ModelFields({ scope, draft, facts, ctx, notice, onChange }: { scope: nu
   )
 }
 
-function DatasetFields({ scope, draft, facts, check, ctx, onChange }: { scope: number; draft: Draft; facts: AasFacts; check: DraftCheck; ctx: Ctx; onChange: Change }) {
+function DatasetFields({ scope, draft, facts, check, reads, ctx, onChange }: { scope: number; draft: Draft; facts: AasFacts; check: DraftCheck; reads: FileReads; ctx: Ctx; onChange: Change }) {
   const dataset = draft.dataset
   const fromFile = categoryFromFile(draft.datasetFile)
   const categoryOrigin: Origin = originOf(check.category, { aas: facts.category || null, derived: fromFile ? { value: fromFile, kind: "datasetFile" } : null, editable: true })
@@ -270,6 +281,7 @@ function DatasetFields({ scope, draft, facts, check, ctx, onChange }: { scope: n
         error={ctx.error("dataset.file")}
         onChange={(datasetFile) => onChange((d) => ({ ...d, datasetFile }))}
       />
+      <DatasetRead view={datasetReadView(draft.datasetFile, reads, facts, check.states.dataset)} />
       <div className="flex flex-col gap-5">
         <h4 className="text-base font-semibold">데이터셋 설명</h4>
         <div className="grid gap-x-6 gap-y-6 md:grid-cols-2">

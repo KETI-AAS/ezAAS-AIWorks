@@ -14,6 +14,8 @@ type Props = {
   open: boolean
   /** 접혔을 때 보이는 한 줄 */
   summary: string
+  /** 머리 아래 한 줄: 이 단계에서 올리는 것 · 올리면 무엇이 되나 · 다음 단계 */
+  guide?: string
   onOpen: () => void
   /** 없으면(맨 끝 단계) 「다음」 단추를 두지 않는다 — 그 단계는 자기 끝 단추가 있다 */
   onNext?: () => void
@@ -26,7 +28,7 @@ export const stepDomId = (scope: number, key: SectionKey) => `register-${scope}-
  * 세로 단계 하나. 닫혀도 안의 칸은 지우지 않고 숨기기만 한다(입력한 값 · 읽은 결과가 남는다).
  * `section` 이 아니라 `div` 인 것은 맨 끝 공개 범위 칸이 마지막 section 뒤에 오는 기존 짜임을 지키려는 것이다.
  */
-export function StepSection({ scope, sectionKey, index, title, done, open, summary, onOpen, onNext, children }: Props) {
+export function StepSection({ scope, sectionKey, index, title, done, open, summary, guide, onOpen, onNext, children }: Props) {
   const domId = stepDomId(scope, sectionKey)
   const titleId = `${domId}-title`
   const bodyId = `${domId}-body`
@@ -59,6 +61,11 @@ export function StepSection({ scope, sectionKey, index, title, done, open, summa
       </div>
       <div id={bodyId} hidden={!open}>
         <div className="flex flex-col gap-8 border-t border-border px-5 py-6 md:px-7">
+          {guide ? (
+            <p data-step-guide className="-mb-3 rounded-lg bg-muted/40 px-3.5 py-2.5 text-sm leading-relaxed text-muted-foreground">
+              {guide}
+            </p>
+          ) : null}
           {children}
           {onNext ? (
             <div className="flex justify-end">

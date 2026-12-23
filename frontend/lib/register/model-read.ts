@@ -80,8 +80,8 @@ const toInt = (v: unknown): number | null => {
   return Number.isInteger(n) && n >= 0 ? n : null
 }
 
-/** 이름을 못 지은 모델이 기본으로 갖는 Column_0 … 은 이름으로 치지 않는다. */
-const isDefaultNames = (names: string[]) => names.length > 0 && names.every((n, i) => n === `Column_${i}`)
+/** 이름을 못 지은 모델이 기본으로 갖는 Column_0 … · numpy 로 학습해 생기는 0, 1, 2 … 는 이름으로 치지 않는다. */
+export const isDefaultNames = (names: string[]) => names.length > 0 && names.every((n, i) => n === `Column_${i}` || n === String(i))
 
 async function readLightgbm(file: Named): Promise<ModelFacts> {
   const cut = file.size > LIGHTGBM_HEAD_BYTES
@@ -130,7 +130,7 @@ async function readXgboostJson(file: Named): Promise<ModelFacts> {
   const classCount = toInt(param.num_class)
   const classes = objective.startsWith("binary:") ? 2 : objective.startsWith("multi:") && classCount && classCount > 1 ? classCount : null
   const names = Array.isArray(learner.feature_names) ? learner.feature_names.filter((n): n is string => typeof n === "string") : []
-  const features = names.length > 0 ? names : null
-  const featureCount = toInt(param.num_feature) ?? features?.length ?? null
+  const features = names.length > 0 && !isDefaultNames(names) ? names : null
+  const featureCount = toInt(param.num_feature) ?? (names.length > 0 ? names.length : null)
   return { kind: "xgboost", problem, classes, features, featureCount }
 }
