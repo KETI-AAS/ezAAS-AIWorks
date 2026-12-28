@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
 import { GROUP_ICON, GROUP_LABEL, type Group } from "@/components/registry-engine/register/register-form"
+import { usePrepExtras } from "@/components/registry-engine/register/prep-extras"
 import { StatePill } from "@/components/registry-engine/register/register-parts"
 import { CheckLines } from "@/components/registry-engine/register/validation-groups"
 import { usePrepJob } from "@/hooks/use-prep-job"
@@ -92,6 +93,7 @@ export function RegistrationResult({ result, modelTitle, engineUnread = false, o
     }
   }
 
+  const below = usePrepExtras({ result, modelTitle, jobId, job, version, finished, onReprepare: retry, reprepare: { busy: retrying, error: retryMsg } })
   const groups = validationGroups({
     result,
     job: job ?? null,
@@ -157,7 +159,7 @@ export function RegistrationResult({ result, modelTitle, engineUnread = false, o
                 <dt className="text-sm text-muted-foreground">제목</dt>
                 <dd className="break-words text-[15px] font-medium leading-relaxed">{key === "model" ? modelTitle : datasetNameText(result.dataset.name)}</dd>
               </dl>
-              <CheckLines groupKey={key} lines={g.lines} />
+              <CheckLines groupKey={key} lines={g.lines} below={key === "model" ? below : undefined} />
               {key === "model" && view && (view.reasons.length > 0 || view.conflicts.length > 0) ? (
                 <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
                   {view.reasons.map((r) => (

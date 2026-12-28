@@ -24,13 +24,17 @@ import {
   formatSize,
   type Group,
 } from "@/components/registry-engine/register/register-form"
+import { ModelAutoCheck, RegisterNotices, useModelRead } from "@/components/registry-engine/register/auto-check"
 import { InstanceSummary } from "@/components/registry-engine/register/instance-summary"
 import { RegisterHeader } from "@/components/registry-engine/register/register-header"
+import { DatasetRead } from "@/components/works/register-input/dataset-read"
+import { DatasetReuseNotice } from "@/components/works/register-input/dataset-reuse-notice"
+import { LanguageNotice } from "@/components/works/register-input/model-materials"
+import { ServingPackage } from "@/components/works/register-input/serving-package"
 import { HubList, HubRow } from "@/components/works/hub-pick/hub-list"
 import { HubTree } from "@/components/works/hub-pick/hub-tree"
 import { useHubPick } from "@/components/works/hub-pick/use-hub-pick"
-import { analyzeAas, extractModelMeta } from "@/lib/aas/extract-metadata"
-import { aasProblem, aasTarget, inferenceFromAas } from "@/lib/api/registry-engine"
+import { aasProblem, aasTarget, inferenceFromAas } from "@/lib/register/inference-from-aas"
 import { isZipName, toModelBundle } from "@/lib/api/model-bundle"
 import { registerModel, saveDatasetCard, type RegError } from "@/lib/register/client"
 import { instanceFacts } from "@/lib/register/instance-facts"
@@ -38,7 +42,12 @@ import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLa
 import { uploadThenRegister } from "@/lib/register/upload-then-register"
 import { bundleFromDataset } from "@/lib/register/v1-bundle"
 import { readDatasetHead, type DatasetHead } from "@/lib/register/bundle/auto-input"
-import { aasInputNames, columnChoices, defaultPick } from "@/lib/register/bundle/input-columns"
+import { aasInputNames } from "@/lib/register/bundle/input-columns"
+import { noticesBefore } from "@/lib/register/before-register"
+import { aasDatasetUri, loadRegisteredDatasets, reusableDataset, type RegisteredDataset } from "@/lib/register/dataset-reuse"
+import { aasFactsOf, pathOfFile, TITLE_MAX, type FileReads, type MissingKey } from "@/lib/register/draft"
+import { servedFileName } from "@/lib/register/language-gate"
+import { aasInputOrder, datasetView, inputPick, modelFileProblem, registerPlan } from "@/lib/register/register-plan"
 import {
   DATA_CATEGORIES,
   dataCategoryLabel,
@@ -76,6 +85,12 @@ function groupStatus(group: Group, errors: FieldErrors): GroupStatus {
 
 const dateText = (v: string | null) => (v ? v.slice(0, 10) : "—")
 
+/** AAS 의 파일 형식이 말하는 데이터 카테고리. 고르기 목록에 없거나 모르면 빈칸. */
+const aasCategory = (category: string) => ((DATA_CATEGORIES as readonly string[]).includes(category) ? category : "")
+
+/** 확인할 것의 칸 이름 → 이 화면의 칸 */
+const FIX_FIELD: Partial<Record<MissingKey, [Group, string]>> = { "dataset.file": ["dataset", "file"], "model.file": ["model", "file"], "model.task": ["model", "task"] }
+
 /* ------------------------------------------------------------------ */
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
@@ -88,7 +103,7 @@ export function RegisterWorkflow() {
   // 작성 중인 칸이 어느 Instance 의 것인지. 목록으로 돌아갔다가 같은 것을 다시 고르면 적던 내용을 그대로 둔다.
   const [draftKey, setDraftKey] = useState<number | null>(null)
   const [phase, setPhase] = useState<"edit" | "review">("edit")
-  const [datasetForm, setDatasetForm] = useState<DatasetForm>(emptyDataset)
+  const [typedDataset, setDatasetForm] = useState<DatasetForm>(emptyDataset)
   const [modelForm, setModelForm] = useState<ModelForm>(emptyModel)
   const [datasetFile, setDatasetFile] = useState<File | null>(null)
   const [modelFile, setModelFile] = useState<File | null>(null)
@@ -103,19 +118,35 @@ export function RegisterWorkflow() {
   // 데이터셋 파일 앞 줄과, 그 가운데 모델 입력으로 고른 열(모델 파일 하나로 올릴 때 기준 입력이 된다)
   const [datasetHead, setDatasetHead] = useState<DatasetHead | null>(null)
 
+  // 이미 등록된 데이터셋 목록. 못 읽으면 null 이고, 그때는 알림 없이 제목을 직접 적는다.
+  const [registered, setRegistered] = useState<RegisteredDataset[] | null>(null)
+  useEffect(() => {
+    let alive = true
+    void loadRegisteredDatasets().then((list) => {
+      if (alive) setRegistered(list)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+  const modelRead = useModelRead(modelFile)
+
   const env = picked?.environment ?? null
+  const facts = useMemo(() => (env ? aasFactsOf(env) : null), [env])
+  // 같은 데이터셋 주소로 이미 등록돼 있으면 제목은 그 이름이다(서비스가 이름을 바꾸지 않는다). 검사 · 검토 · 등록이 모두 이 값을 본다.
+  const reuse = useMemo(() => (env ? reusableDataset(registered, aasDatasetUri(env)) : null), [env, registered])
+  const datasetForm = useMemo(() => (reuse ? { ...typedDataset, title: reuse.name.slice(0, TITLE_MAX) } : typedDataset), [typedDataset, reuse])
 
   /* AAS 에서 모델 서브모델을 찾아 읽기 전용 값을 꺼낸다. */
-  const analysis = useMemo(() => (env ? analyzeAas(env) : null), [env])
-  const modelMeta = useMemo(() => {
-    const sm = analysis?.submodels.find((s) => s.autoKind === "model")?.submodel
-    return sm ? extractModelMeta(sm) : {}
-  }, [analysis])
+
+  // AAS 가 문제 유형을 말하지 않으면 모델 파일에서 읽은 것을 쓴다(LightGBM · XGBoost 글 파일). AAS 값이 있으면 그것이 먼저다.
+  const readFacts = modelRead?.done ? modelRead.facts : null
+  const fileProblem = env && !aasProblem(env) && (readFacts?.kind === "lightgbm" || readFacts?.kind === "xgboost") ? (readFacts.problem ?? "") : ""
 
   // 등록 조건: AAS 에서 추론 칸을 다 채울 수 있어야 한다(분류 값은 데이터셋 파일에서 읽는다).
   const liveTarget = env ? aasTarget(env) : ""
   const liveInference = env
-    ? inferenceFromAas(env, datasetLabels?.ok ? { problem: PCB_DEFAULT_PROBLEM, classValues: datasetLabels.classValues } : undefined)
+    ? inferenceFromAas(env, datasetLabels?.ok ? { problem: PCB_DEFAULT_PROBLEM, classValues: datasetLabels.classValues } : undefined, fileProblem)
     : null
 
   // registry 0267: 데이터셋 파일을 고르면 AAS 의 맞히는 열을 그 머리에서 찾아 분류 값을 읽는다(pcb-defaults).
@@ -125,6 +156,7 @@ export function RegisterWorkflow() {
       return
     }
     let alive = true
+    setDatasetLabels(null)
     labelsFromDataset(datasetFile, liveTarget).then((r) => {
       if (alive) setDatasetLabels(r)
     })
@@ -141,6 +173,7 @@ export function RegisterWorkflow() {
       return
     }
     let alive = true
+    setDatasetHead(null)
     readDatasetHead(datasetFile, liveTarget).then((head) => {
       if (!alive) return
       setDatasetHead(head)
@@ -151,24 +184,52 @@ export function RegisterWorkflow() {
   }, [datasetFile, liveTarget, liveAasInputs])
   // 모델 입력 열은 화면에서 고르지 않는다: AAS 입력과 이름이 같은 숫자 열, 없으면 숫자 열 전부(맞히는 열 제외).
   // 모델 파일 하나로 올리는 길에서만 쓰인다(.zip 묶음은 자기 기준 입력을 가진다).
-  const inputColumns = datasetHead?.ok ? defaultPick(columnChoices(datasetHead, liveAasInputs)) : []
-  const singleModelFile = !!modelFile && !isZipName(modelFile.name)
+  const picks = inputPick(datasetHead, liveAasInputs)
+  const inputColumns = picks.columns
+  const aasTool = facts?.tool ?? ""
+  const inputOrder = facts ? aasInputOrder(facts) : null
+  // 올린 모델 파일의 막힘: 읽어 보니 다른 꼴이거나, 이 화면에서 파일 하나로는 돌릴 수 없는 꼴. 고른 순간 칸에 보이고 「다음」 을 막는다.
+  const modelFileError = modelFile ? (modelRead?.failNote ?? modelFileProblem(modelFile.name, aasTool)) : null
+  const plan = registerPlan({
+    modelFile,
+    datasetFile,
+    head: datasetHead,
+    fileProblem: modelFileError,
+    ask: modelFile
+      ? {
+          modelFileName: modelFile.name,
+          target: liveTarget,
+          problem: liveInference?.ok ? liveInference.body.problem.value : "",
+          classValues: liveInference?.ok ? liveInference.body.class_values.value : [],
+          aasTool,
+          inputColumns,
+          inputOrder,
+        }
+      : null,
+  })
+  const reads: FileReads = { of: { dataset: datasetFile, input: null, answer: null }, head: datasetHead, labels: datasetLabels, input: null, answer: null }
 
   /* 필수 칸 · 등록 조건 */
-  const groups = [groupStatus("dataset", validateDataset(datasetForm, datasetFile)), groupStatus("model", validateModel(modelForm, modelFile))]
+  const modelErrors = validateModel(modelForm, modelFile)
+  if (modelFileError && !modelErrors.file) modelErrors.file = modelFileError
+  const groups = [groupStatus("dataset", validateDataset(datasetForm, datasetFile)), groupStatus("model", modelErrors)]
   // pick() 가 AAS Labeled 로 미리 고른 모델 역할. 사람이 다른 값으로 바꾸면 「AAS 에서 추출」 안내를 내린다.
   const aasTask = picked ? (TASK_OF_PROBLEM[aasProblem(picked.environment)] ?? "") : ""
   const fieldsReady = groups.every((g) => g.missing.length === 0)
   // 칸을 다 채운 뒤에도 등록을 막는 까닭(파일 조합 · 열 선택 · AAS 추론 정보). 모델 파일 형식은 칸 오류로 먼저 보인다.
-  const gate: Gate = singleModelFile && !datasetFile
-    ? { ok: false, reason: "모델 파일 하나로 올릴 때는 데이터셋 파일(CSV)을 함께 골라야 해요. 첫 줄로 기준 입력을 채웁니다." }
-    : singleModelFile && datasetHead?.ok && inputColumns.length === 0
-      ? { ok: false, reason: "데이터셋 파일에 모델 입력으로 쓸 숫자 열이 없어요." }
-      : datasetLabels && !datasetLabels.ok
-        ? { ok: false, reason: datasetLabels.reason }
-        : liveInference && !liveInference.ok
-          ? { ok: false, reason: liveInference.reason }
+  const gate: Gate = (modelFile && !modelRead?.done) || (datasetFile && !datasetLabels)
+    ? { ok: false, reason: "올린 파일을 읽고 있어요." }
+    : datasetLabels && !datasetLabels.ok
+      ? { ok: false, reason: datasetLabels.reason }
+      : liveInference && !liveInference.ok
+        ? { ok: false, reason: liveInference.reason }
+        : plan.gap
+          ? { ok: false, reason: plan.gap }
           : { ok: true }
+  const notices =
+    facts && liveInference
+      ? noticesBefore({ path: pathOfFile(modelFile), modelFile, datasetFile, answerFile: null, model: { task: modelForm.task } }, facts, { inference: liveInference, passThrough: plan.check.passThrough }, reads)
+      : []
 
   const showError = (g: Group, k: string) => attempted || touched.has(`${g}.${k}`)
   const touch = (g: Group, k: string) => setTouched((prev) => (prev.has(`${g}.${k}`) ? prev : new Set(prev).add(`${g}.${k}`)))
@@ -195,6 +256,8 @@ export function RegisterWorkflow() {
       clearDraft()
       // AAS Labeled 에 Classification · Regression 가운데 하나만 채워져 있으면 그것을 미리 고른다. 알 수 없으면 비워 둔다.
       setModelForm({ ...emptyModel(), task: TASK_OF_PROBLEM[aasProblem(next.environment)] ?? "" })
+      // 데이터 카테고리도 AAS 의 파일 형식으로 미리 고른다. 사람이 바꿀 수 있다.
+      setDatasetForm({ ...emptyDataset(), dataCategory: aasCategory(aasFactsOf(next.environment).category) })
     }
     setDraftKey(next.item.instance_key)
     setPicked(next)
@@ -206,6 +269,19 @@ export function RegisterWorkflow() {
     if (!el) return
     el.scrollIntoView({ block: "center", behavior: "smooth" })
     el.focus({ preventScroll: true })
+  }
+
+  // 3단계 「고치러 가기」: 2단계를 그린 다음에 그 칸으로 간다.
+  const [fix, setFix] = useState<[Group, string] | null>(null)
+  useEffect(() => {
+    if (!fix || phase !== "edit") return
+    jump(fix[0], fix[1])
+    setFix(null)
+  }, [fix, phase])
+  function goFix(field: MissingKey) {
+    setRegError(null)
+    setPhase("edit")
+    setFix(FIX_FIELD[field] ?? null)
   }
 
   function goReview() {
@@ -235,8 +311,9 @@ export function RegisterWorkflow() {
           target: body.output_target.value,
           problem: body.problem.value,
           classValues: body.class_values.value,
-          aasTool: modelMeta.framework ?? "",
+          aasTool,
           inputColumns: datasetHead?.ok ? inputColumns : null,
+          inputOrder,
         })
     if (!built.ok) {
       setSubmitting(false)
@@ -386,9 +463,15 @@ export function RegisterWorkflow() {
                       value={datasetForm.title}
                       placeholder="데이터셋 제목을 입력해 주세요"
                       error={err("dataset", "title")}
+                      locked={!!reuse}
                       onBlur={() => touch("dataset", "title")}
-                      onChange={(title) => setDatasetForm({ ...datasetForm, title })}
+                      onChange={(title) => setDatasetForm({ ...typedDataset, title })}
                     />
+                    {reuse ? (
+                      <div className="md:col-span-2">
+                        <DatasetReuseNotice reuse={reuse} />
+                      </div>
+                    ) : null}
                     <div className="md:col-span-2">
                       <FileField
                         id={fieldId("dataset", "file")}
@@ -402,6 +485,11 @@ export function RegisterWorkflow() {
                         }}
                       />
                     </div>
+                    {facts && datasetFile ? (
+                      <div className="md:col-span-2">
+                        <DatasetRead view={datasetView(datasetFile, reads, facts, picks)} />
+                      </div>
+                    ) : null}
                     <SelectField
                       className="md:col-span-2"
                       id={fieldId("dataset", "dataCategory")}
@@ -411,7 +499,7 @@ export function RegisterWorkflow() {
                       labelOf={dataCategoryLabel}
                       error={err("dataset", "dataCategory")}
                       onBlur={() => touch("dataset", "dataCategory")}
-                      onChange={(dataCategory) => setDatasetForm({ ...datasetForm, dataCategory })}
+                      onChange={(dataCategory) => setDatasetForm({ ...typedDataset, dataCategory })}
                     />
                     <SummaryField
                       className="md:col-span-2"
@@ -420,16 +508,16 @@ export function RegisterWorkflow() {
                       placeholder="어떤 데이터이고 어디에 쓰는지 적어 주세요"
                       error={err("dataset", "summary")}
                       onBlur={() => touch("dataset", "summary")}
-                      onChange={(summary) => setDatasetForm({ ...datasetForm, summary })}
+                      onChange={(summary) => setDatasetForm({ ...typedDataset, summary })}
                     />
                     <KeywordField
                       id={fieldId("dataset", "keywords")}
                       value={datasetForm.keywords}
                       error={err("dataset", "keywords")}
                       onBlur={() => touch("dataset", "keywords")}
-                      onChange={(keywords) => setDatasetForm({ ...datasetForm, keywords })}
+                      onChange={(keywords) => setDatasetForm({ ...typedDataset, keywords })}
                     />
-                    <VisibilityField id={fieldId("dataset", "visibility")} value={datasetForm.visibility} onChange={(visibility) => setDatasetForm({ ...datasetForm, visibility })} />
+                    <VisibilityField id={fieldId("dataset", "visibility")} value={datasetForm.visibility} onChange={(visibility) => setDatasetForm({ ...typedDataset, visibility })} />
                   </GroupCard>
 
                   <GroupCard group="model" done={groups[1].done} total={groups[1].total}>
@@ -443,19 +531,21 @@ export function RegisterWorkflow() {
                       onBlur={() => touch("model", "title")}
                       onChange={(title) => setModelForm({ ...modelForm, title })}
                     />
-                    <div className="md:col-span-2">
+                    <div className="flex flex-col gap-4 md:col-span-2">
+                      {facts ? <LanguageNotice language={facts.language} fileName={servedFileName(modelFile?.name, modelRead?.facts)} /> : null}
                       <FileField
                         id={fieldId("model", "file")}
                         label="모델 파일"
                         accept={MODEL_FILE_ACCEPT}
                         file={modelFile}
-                        error={err("model", "file")}
+                        error={modelFileError ?? err("model", "file")}
                         hint="학습된 단일 모델 파일(.cbm · .pkl · .onnx · .pt 등) 또는 모델 패키지(.zip)를 올려 주세요."
                         onChange={(f) => {
                           setModelFile(f)
                           touch("model", "file")
                         }}
                       />
+                      {facts ? <ModelAutoCheck scope={picked.item.instance_key} read={modelRead} facts={facts} head={datasetHead} headPending={!!datasetFile && !datasetHead} target={liveTarget} chosenProblem={fileProblem} /> : null}
                     </div>
                     <SelectField
                       className="md:col-span-2"
@@ -486,6 +576,9 @@ export function RegisterWorkflow() {
                       onChange={(keywords) => setModelForm({ ...modelForm, keywords })}
                     />
                     <VisibilityField id={fieldId("model", "visibility")} value={modelForm.visibility} onChange={(visibility) => setModelForm({ ...modelForm, visibility })} />
+                    <div className="md:col-span-2">
+                      <ServingPackage scope={picked.item.instance_key} draft={{ path: pathOfFile(modelFile), modelFile, datasetFile, inputFile: null, answerFile: null }} check={plan.check} read={modelRead} />
+                    </div>
                   </GroupCard>
 
                   <StatusPanel groups={groups} attempted={attempted} gate={fieldsReady ? gate : { ok: true }} onReview={goReview} onJump={jump} className="flex xl:hidden" />
@@ -517,6 +610,7 @@ export function RegisterWorkflow() {
                   },
                 }}
                 regError={regError}
+                notices={<RegisterNotices notices={notices} onFix={goFix} />}
                 onEdit={() => {
                   setRegError(null)
                   setPhase("edit")
@@ -691,11 +785,13 @@ function SummaryList({ items }: { items: Summary["fields"] }) {
 function ReviewPanel({
   summaries,
   regError,
+  notices,
   onEdit,
   onRegister,
 }: {
   summaries: Record<Group, Summary>
   regError: RegError | null
+  notices: React.ReactNode
   onEdit: () => void
   onRegister: () => void
 }) {
@@ -705,6 +801,7 @@ function ReviewPanel({
         <h3 className="text-xl font-semibold">이대로 등록할까요?</h3>
         <p className="text-[15px] text-muted-foreground">등록하기를 누르면 아래 정보로 자산 검증이 시작돼요. 자산 검증이 완료되면 AI 학습 조합 메뉴에서 해당 AI 자산을 볼 수 있어요.</p>
       </div>
+      {notices}
       <div className="grid gap-6 xl:grid-cols-2">
         {GROUPS.map((g) => {
           const sum = summaries[g]

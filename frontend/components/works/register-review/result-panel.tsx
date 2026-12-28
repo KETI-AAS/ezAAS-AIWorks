@@ -161,10 +161,10 @@ export function ResultPanel({ view, onReplace, onAgain, address, live, onFix, on
   )
 }
 
-function Conflicts({ rows }: { rows: ResultView["conflicts"] }) {
+export function Conflicts({ rows, defaultOpen = true }: { rows: ResultView["conflicts"]; defaultOpen?: boolean }) {
   return (
     // 열고 닫기(사람 12-23). 값이 다른 줄이 있다는 뜻이라 처음에는 열어 둔다
-    <details open aria-label="AAS 값 비교" className="group flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-4">
+    <details open={defaultOpen} aria-label="AAS 값 비교" className="group flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-4">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-base font-semibold [&::-webkit-details-marker]:hidden">
         <ChevronRight aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
         AAS 값 비교

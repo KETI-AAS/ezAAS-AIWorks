@@ -15,7 +15,10 @@ export type Notice = {
   field: MissingKey
 }
 
-export function noticesBefore(d: Draft, facts: AasFacts, check: DraftCheck, reads: FileReads): Notice[] {
+/** 알림이 보는 것만. 동료 등록 화면은 초안 전체가 없어 이만큼만 넘긴다. */
+export type NoticeDraft = Pick<Draft, "path" | "modelFile" | "datasetFile" | "answerFile"> & { model: Pick<Draft["model"], "task"> }
+
+export function noticesBefore(d: NoticeDraft, facts: AasFacts, check: Pick<DraftCheck, "inference" | "passThrough">, reads: FileReads): Notice[] {
   const body = check.inference.ok ? check.inference.body : null
   const builds = d.path === "files" && !check.passThrough
   const out: Notice[] = []

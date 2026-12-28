@@ -3,6 +3,7 @@
 // 엔진은 잡 오류에 code · message 와 까닭 낱말(error.detail, prep.* 실패만 · DE 38035d1 부터)을 내보낸다 — 낱말이 오면 쓰고, 안 오면(옛 엔진) 그렇다고 말한다.
 // 이미지 짓기 실패는 까닭이 여럿(실행 환경 없음 · 패키지 설치 실패 · 디스크 부족 …)이라 한 글로 「requirements 를 고쳐라」 하지 않는다(0343):
 // 까닭 낱말이 오면 그 낱말로, 안 오면 준비 로그(끝 줄 · 줄 없음)로 말할 수 있는 만큼만 말한다.
+import { BUILD_REASON_TEXTS } from "@/lib/deploy-engine/build-reason-words"
 import { FIELD_NAME } from "@/lib/register/field-names"
 import { launchReasonWord } from "@/lib/register/code-words"
 import type { ErrorAction } from "@/lib/register/error-words"
@@ -96,6 +97,7 @@ const REQUIREMENTS_NEEDED: Omit<Row, "stage"> = {
   action: model,
 }
 const BUILD_REASONS: Readonly<Record<string, Omit<Row, "stage">>> = {
+  ...BUILD_REASON_TEXTS,
   base_missing: { subjects: [ENGINE], problem: `이 모델의 프레임워크를 돌릴 실행 환경(기준 이미지)이 AI 엔진에 없어요 —${NOT_REQUIREMENTS}`, todo: `AI 엔진에 실행 환경이 있는 프레임워크(${RUNNABLE_TOOLS})로 만든 모델을 올리거나, 관리자에게 이 프레임워크의 실행 환경을 요청해 주세요.`, action: model },
   install_failed: { subjects: [REQUIREMENTS], problem: "requirements 에 적은 패키지를 설치하지 못했어요.", todo: "아래 준비 로그의 끝 줄에서 까닭을 확인해 주세요. 없는 패키지 · 버전 충돌이면 requirements.txt 를 고치고, 디스크 부족 같은 AI 엔진 쪽 까닭이면 관리자에게 알려 주세요.", action: model },
   lock_failed: { subjects: [REQUIREMENTS], problem: "requirements 에 적은 패키지들의 버전을 서로 맞출 수 없었어요.", todo: "없는 패키지 · 서로 맞지 않는 버전이 있는지 requirements.txt 를 확인해 고쳐 주세요.", action: model },

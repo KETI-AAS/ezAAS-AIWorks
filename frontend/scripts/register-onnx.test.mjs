@@ -394,10 +394,14 @@ test(".onnx 묶음: entry.py(실행 코드 본) · meta.json(algorithm onnx · A
   assert.equal(cbm.columnsLine, "이 열 4개가 추론 · 학습의 입력 칸이 됩니다: c3, when, c1, c2")
 })
 
-test("동료 등록 화면(v1-bundle)은 AAS 입력 순서를 넘기지 않으므로 단독 ONNX 를 묶지 않고 막는다", async () => {
-  const { bundleFromDataset, ONNX_NOT_HERE } = await load("lib/register/v1-bundle.ts")
-  const dataset = new File(["b,a,y\n1,2,3\n"], "d.csv")
-  const built = await bundleFromDataset({ model: new File(["x"], "M.ONNX"), dataset, target: "y", problem: "regression", classValues: [], aasTool: "" })
-  assert.equal(built.ok, false)
-  assert.equal(built.error.message, ONNX_NOT_HERE)
+test("동료 등록 화면(v1-bundle): 단독 ONNX 는 AAS 입력 순서를 알고 그 열이 데이터셋에 모두 있을 때만 묶는다", async () => {
+  const { bundleFromDataset } = await load("lib/register/v1-bundle.ts")
+  const { ONNX_NO_ORDER } = await load("lib/register/register-plan.ts")
+  const ask = { model: new File(["x"], "M.ONNX"), dataset: new File(["b,a,y\n1,2,3\n"], "d.csv"), target: "y", problem: "regression", classValues: [], aasTool: "" }
+  const noOrder = await bundleFromDataset(ask)
+  assert.equal(noOrder.ok, false)
+  assert.equal(noOrder.error.message, ONNX_NO_ORDER)
+  const missing = await bundleFromDataset({ ...ask, inputOrder: ["a", "c"] })
+  assert.equal(missing.ok, false)
+  assert.match(missing.error.message, /찾지 못한 열: c/)
 })

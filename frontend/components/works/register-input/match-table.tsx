@@ -45,7 +45,7 @@ export function MatchTable({ table }: { table: Table }) {
           ))}
         </ul>
       ) : null}
-      <details data-match-details className="group rounded-lg border border-border">
+      <details data-match-details open={table.verdict.state === "warn"} className="group rounded-lg border border-border">
         <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">
           <ChevronRight aria-hidden className="size-4 transition-transform group-open:rotate-90" />
           무엇을 무엇과 맞댔나 — 항목 {table.rows.length}개
