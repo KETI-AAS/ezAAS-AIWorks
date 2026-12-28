@@ -9,9 +9,6 @@ import type { Visibility } from "@/lib/works/hub-register-fields"
 
 const TO_SERVICE: Record<Visibility, "public" | "private"> = { 공개: "public", 비공개: "private" }
 
-/** 머리글 값은 ISO-8859-1 만 된다. 파일 이름의 그 밖의 글자는 _ 로 바꾼다. */
-const asciiName = (name: string) => name.replace(/[^\x20-\x7e]/g, "_")
-
 export type HeaderValues = {
   fileName: string
   hubInstanceKey: number
@@ -33,7 +30,7 @@ export function registerHeaders(v: HeaderValues): Record<string, string> {
   const summary = v.modelSummary.replace(/\r\n/g, "\n").trim()
   return {
     "Content-Type": "application/zip",
-    "X-File-Name": asciiName(v.fileName),
+    "X-File-Name": encodeURIComponent(v.fileName),
     "X-Hub-Instance-Key": String(v.hubInstanceKey),
     "X-Model-Name": enc(v.modelName),
     "X-Task-Type": enc(v.taskType),

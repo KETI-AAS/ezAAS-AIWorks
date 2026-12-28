@@ -15,13 +15,17 @@ import {
   isGuardState,
   jobsOfScreen,
   keptState,
+  movedState,
   navigatePrompt,
   newPair,
+  noteGuardAddress,
   pairFacts,
   pathOf,
   popAction,
   shouldGuardClick,
+  staleBaseAddress,
   stillArmed,
+  type GuardAddresses,
   type LeavePrompt,
 } from "@/lib/jobs/leave-guard"
 
@@ -33,7 +37,10 @@ import {
 //    지킴이 끝나도 역사를 움직이지 않는다(그때 떠나던 이동이 끊긴다) — 남은 지킴 칸은 사람이 지나갈 때 건너뛴다.
 //    어느 칸에 있고 무엇을 할지는 lib/jobs/leave-guard.ts 의 순수 함수가 정한다(여기는 역사 호출만).
 // 같은 칸을 다시 쓰는 일(router.refresh 등)은 모두 history.replaceState 를 지난다 — 한 자리에서 지킴 · 바탕 표시를 지키려고 전역 함수를 감싼다.
+// 지킴 칸의 주소만 바뀌면(학습 시작) 그 주소도 여기서 적어 둔다 — 아래 바탕 칸은 거기 닿을 때 이 주소로 맞춘다.
 // 창마다 한 번만 감싸고 되돌리지 않는다: Next(16.2.6)도 같은 함수를 감싸므로, 되돌리면 그 사이에 겹친 것을 덮을 수 있다.
+const guardAddresses: GuardAddresses = new Map()
+
 function keepMarksOnReplace() {
   const w = window as unknown as { __leaveKeepsMarks?: boolean }
   if (w.__leaveKeepsMarks) return
@@ -46,7 +53,8 @@ function keepMarksOnReplace() {
     } catch {
       // 우리 계산이 틀려도 원래 호출은 그대로 한다.
     }
-    return original.apply(this, passed)
+    original.apply(this, passed)
+    noteGuardAddress(guardAddresses, window.history.state, window.location.href)
   }
   w.__leaveKeepsMarks = true
 }
@@ -60,8 +68,8 @@ export function LeaveGuard() {
   const guarding = prompt !== null
   const promptRef = useRef(prompt)
   // 대화가 열린 순간의 글을 붙들어 둔다(그 사이 일이 끝나도 글이 흔들리지 않게).
-  // href 가 null 이면 브라우저 뒤로 가기가 연 대화.
-  const [pending, setPending] = useState<{ href: string | null; prompt: LeavePrompt; open: boolean } | null>(null)
+  // href 가 null 이면 브라우저 뒤로 가기가 연 대화. from 은 대화를 연 화면의 경로.
+  const [pending, setPending] = useState<{ href: string | null; prompt: LeavePrompt; open: boolean; from: string } | null>(null)
   const guardingRef = useRef(guarding)
   const armedRef = useRef(false) // 지금 지킴 칸에 서 있나
   const armedPathRef = useRef<string | null>(null)
@@ -83,6 +91,7 @@ export function LeaveGuard() {
     keepMarksOnReplace()
     hereRef.current = window.history.state
     if (isGuardState(window.history.state)) {
+      noteGuardAddress(guardAddresses, window.history.state, window.location.href)
       armedRef.current = true
       armedPathRef.current = window.location.pathname
     }
@@ -99,19 +108,23 @@ export function LeaveGuard() {
       const pair = newPair()
       window.history.replaceState(baseStateOf(state, pair), "", window.location.href)
       window.history.pushState(guardStateOf(state, pair), "", window.location.href)
+      noteGuardAddress(guardAddresses, window.history.state, window.location.href)
       armedRef.current = true
       armedPathRef.current = window.location.pathname
     }
     hereRef.current = window.history.state // 링크 이동 · 쌓기 뒤에 서 있는 칸
   }, [guarding, pathname])
 
-  // 화면이 바뀌면 뒤로 가기 대화는 닫는다(다른 화면에 남지 않게).
+  // 화면이 바뀌면 뒤로 가기 대화는 닫는다(다른 화면에 남지 않게). 라우터가 대화를 연 화면의 경로를 뒤늦게 따라온 것은 바뀐 것이 아니다.
   useEffect(() => {
-    setPending((p) => (p && p.open ? { ...p, open: false } : p))
+    setPending((p) => (p && p.open && p.from !== pathname ? { ...p, open: false } : p))
   }, [pathname])
 
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
+      // 바탕 칸에 옛 주소가 남아 있으면 먼저 맞춘다 — 두면 화면은 그대로인데 주소만 옛것이 된다.
+      const address = staleBaseAddress(guardAddresses, e.state, window.location.href)
+      if (address !== null) window.history.replaceState(movedState(e.state), "", address)
       const own = ownUntil.current > Date.now()
       ownUntil.current = 0
       const facts = pairFacts(hereRef.current, e.state)
@@ -128,7 +141,7 @@ export function LeaveGuard() {
         // 지킴 칸에서 한 칸 내려왔다. 이미 내려온 칸은 같은 화면이다 — 대화를 연다.
         armedRef.current = false
         const current = promptRef.current
-        if (current) setPending({ href: null, prompt: current, open: true })
+        if (current) setPending({ href: null, prompt: current, open: true, from: window.location.pathname })
       } else if (act === "arm") {
         // 앞으로 가기 등으로 지킴 칸에 다시 섰다. 열려 있던 뒤로 가기 대화는 닫는다.
         armedRef.current = true
@@ -180,7 +193,7 @@ export function LeaveGuard() {
       // Next 의 링크가 보기 전에(문서 캡처 단계) 막고 사람에게 묻는다.
       e.preventDefault()
       e.stopPropagation()
-      setPending({ href: a.href, prompt: current, open: true })
+      setPending({ href: a.href, prompt: current, open: true, from: window.location.pathname })
     }
     document.addEventListener("click", onClick, true)
     return () => document.removeEventListener("click", onClick, true)

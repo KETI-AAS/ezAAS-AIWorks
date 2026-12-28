@@ -108,12 +108,12 @@ test("빈 선택 값은 머리글을 만들지 않는다 — 고르지 않은 �
   assert.deepEqual(Object.keys(bare), ["Content-Type", "X-File-Name", "X-Hub-Instance-Key", "X-Model-Name", "X-Task-Type", "X-Inference-Fields"])
 })
 
-test("값 꼴: 글은 퍼센트 인코딩, 파일 이름은 ASCII, 공개 범위는 public · private, 추론 칸은 인코딩한 JSON", async () => {
+test("값 꼴: 글과 파일 이름은 퍼센트 인코딩, 공개 범위는 public · private, 추론 칸은 인코딩한 JSON", async () => {
   const got = await materialsOf(ready({ detailType: "공정 데이터", baseModel: "__none__" }))
   assert.ok(got.ok, JSON.stringify(got))
   const h = got.materials.headers
   assert.equal(h["Content-Type"], "application/zip")
-  assert.equal(h["X-File-Name"], "__.zip")
+  assert.equal(decodeURIComponent(h["X-File-Name"]), "모델.zip")
   assert.equal(h["X-Hub-Instance-Key"], "42")
   assert.equal(decodeURIComponent(h["X-Model-Name"]), "시험 제목")
   assert.equal(h["X-Task-Type"], "Regression")

@@ -276,7 +276,7 @@ export function buildMatch(a: MatchArgs): MatchTable {
 
 const modelHasNames = (a: MatchArgs) => !!a.modelInputs
 
-export function verdictOf(rows: readonly MatchRow[], extras: readonly string[], a: Pick<MatchArgs, "fileName">): MatchVerdict {
+export function verdictOf(rows: readonly MatchRow[], extras: readonly string[], a: Pick<MatchArgs, "fileName" | "got">): MatchVerdict {
   const issueOf = (r: MatchRow) => (r.aasOnly ? `${r.item}: ${r.why ?? `AAS 는 ${r.aasValue}`}` : `${r.item}: 파일은 ${r.fileValue}, AAS 는 ${r.aasValue}${r.why ? ` — ${r.why}` : ""}`)
   const issues = [...rows.filter((r) => r.result === "diff").map(issueOf), ...extras]
   const diffs = issues.length
@@ -288,6 +288,9 @@ export function verdictOf(rows: readonly MatchRow[], extras: readonly string[], 
   // 묶음에서 프레임워크를 맞대지 못했으면(model/ 파일을 못 알아봄) 「어긋난 것이 없어요」 로 끝내지 않는다(0343 b2 · b3).
   const frameworkUnchecked = ext === ".zip" && rows.some((r) => r.item === "프레임워크" && r.result === "unable")
   if (inside.length > 0) return { state: "ok", note: `${compared.length}개 항목을 맞대 봤고 어긋난 것이 없어요${frameworkUnchecked ? " — 프레임워크는 맞대지 못했어요" : ""}`, issues }
+  // 묶음은 목록과 meta.json 을 이미 읽었다 — 「안을 읽지 못해」 라고 하지 않는다.
+  if (a.got.kind === "zip")
+    return { state: "info", note: `묶음은 읽었지만 ${compared.length > 0 ? "맞댈 정보가 없어 프레임워크만 맞댔어요 — 나머지는" : "AAS 와 맞댈 정보가 없어요 —"} 등록 뒤 서빙 시험에서 AI 엔진이 확인해요`, issues }
   if (compared.length > 0) return { state: "info", note: `파일 꼴${ext ? `(${ext})` : ""}로 본 프레임워크만 맞댔어요 — 안은 읽지 못해 나머지는 등록 뒤 서빙 시험에서 AI 엔진이 확인해요`, issues }
   return { state: "info", note: `이 파일${ext ? `(${ext})` : ""}은 안을 읽지 못해 AAS 와 맞대지 못했어요 — 등록 뒤 서빙 시험에서 AI 엔진이 확인해요`, issues }
 }

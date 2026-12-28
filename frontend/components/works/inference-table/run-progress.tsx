@@ -35,7 +35,7 @@ export function TableRunProgress({ view, now, expectedSeconds }: { view: RunView
         {view.phase !== "idle" ? (
           <span className="inline-flex items-center gap-1.5 text-muted-foreground">
             {running ? <Loader2 aria-hidden className="size-4 animate-spin text-primary" /> : null}
-            {PHASE_WORD[view.phase]}
+            {view.phase === "waking" && view.serving === "sleeping" ? "모델이 꺼지면 다시 켜려고 기다리는 중" : PHASE_WORD[view.phase]}
             {elapsed !== null ? <span className="tabular-nums">· {running ? "경과" : "전체"} {secondsText(elapsed)}</span> : null}
           </span>
         ) : null}

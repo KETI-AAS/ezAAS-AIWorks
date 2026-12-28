@@ -181,6 +181,31 @@ export function keptState(current: unknown, next: unknown, url: string | URL | n
   return kept
 }
 
+/**
+ * 화면은 그대로 두고 지금 칸의 주소만 바꿀 때 replaceState 에 넘길 state. Next 의 표시를 뺀다 — __NA 가 있으면 Next 는 자기가 한 일로 보고
+ * usePathname 을 옛 경로로 둔다(빼면 Next 가 지금 칸의 것을 다시 채우며 경로를 맞춘다). 지킴 · 바탕 표시는 남긴다.
+ */
+export function movedState(state: unknown): Record<string, unknown> {
+  const { __NA: _na, __PRIVATE_NEXTJS_INTERNALS_TREE: _tree, ...rest } = (state && typeof state === "object" ? state : {}) as Record<string, unknown>
+  return rest
+}
+
+/** 지킴 칸이 마지막으로 있던 주소(짝 번호 → href). 지킴 칸의 주소만 바뀌면 아래 바탕 칸에는 옛 주소가 남는다. */
+export type GuardAddresses = Map<number, string>
+
+/** 지금 칸이 지킴 칸이면 주소를 적어 둔다. */
+export function noteGuardAddress(book: GuardAddresses, state: unknown, href: string): void {
+  const pair = pairIn(state as HistoryState, GUARD_MARK)
+  if (pair !== null) book.set(pair, href)
+}
+
+/** 바탕 칸에 닿았을 때 고쳐 쓸 주소. 바탕 칸이 아니거나 이미 같으면 null. */
+export function staleBaseAddress(book: GuardAddresses, state: unknown, href: string): string | null {
+  const pair = pairIn(state as HistoryState, BASE_MARK)
+  const latest = pair === null ? undefined : book.get(pair)
+  return latest !== undefined && latest !== href ? latest : null
+}
+
 /** popstate 로 떠난 칸(left)과 닿은 칸(arrived)의 관계. */
 export function pairFacts(left: HistoryState, arrived: HistoryState): Pick<PopFacts, "tagged" | "base" | "fromBase" | "newer"> {
   const leftGuard = pairIn(left, GUARD_MARK)

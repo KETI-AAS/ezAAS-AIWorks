@@ -171,12 +171,26 @@ export async function runTable(
         close("ready", "failed", null)
         throw new RunError(`모델을 켜지 못했어요. ${servingFailureMessage(serving.error_code)}`, serving.error_code ?? null)
       }
+      if (serving.state === "sleeping") {
+        // 끄는 중에는 켜기를 받지 않는다. 다 꺼질 때까지 되묻고, 꺼지면 그때 켠다.
+        asked = false
+        await port.pause(POLL_SECONDS)
+        continue
+      }
       if (!asked && serving.state !== "waking") {
         const wakeAt = port.now()
-        open("wake", wakeAt)
-        await ask(() => port.wake())
+        // 켜는 중에 누가 꺼서 다시 켜는 것이면 단계 줄은 처음 것을 이어 쓴다.
+        if (!view.log.some((s) => s.id === "wake")) open("wake", wakeAt)
+        try {
+          await ask(() => port.wake())
+        } catch (e) {
+          // 상태를 읽은 뒤 꺼지기 시작했으면 엔진이 거절한다 — 위로 돌아가 다 꺼지기를 기다린다.
+          if (!(e instanceof RunError) || e.code !== "serving.cannot_wake") throw e
+          await port.pause(POLL_SECONDS)
+          continue
+        }
         close("wake")
-        open("ready", wakeAt)
+        if (!isOpen("ready")) open("ready", wakeAt)
       } else {
         if (!isOpen("ready")) open("ready")
         await port.pause(POLL_SECONDS)
