@@ -116,14 +116,21 @@ def feature_names(inputs: Any) -> list[str]:
     names = inp.get("FeatureNames")
     if isinstance(names, str):
         return [n.strip() for n in names.split(";") if n.strip()]
-    return _texts(inp.get("columns"))
+    columns = _texts(inp.get("columns"))
+    if columns:
+        return columns
+    # AAS Inputs/Dimension<번호>/Information 「CU: Copper-related …」 → 앞쪽 이름(CU). 콜론이 없으면 글 전체
+    return [note.split(":", 1)[0].strip() or note for note in input_notes(inp)]
 
 
 def output_notes(outputs: Any) -> list[str]:
     """출력 설명 글(Dimension* 의 Result 한글 먼저 · 없으면 영어)."""
     out: list[str] = []
     for key, dim in sorted(_dict(outputs).items()):
-        res = _dict(_dict(dim).get("Result"))
+        raw = _dict(dim).get("Result")
+        if isinstance(raw, list):  # [{"text": …, "language": "en"}] 꼴도 있다
+            raw = {str(r.get("language")): r.get("text") for r in raw if isinstance(r, dict)}
+        res = _dict(raw)
         text = res.get("ko") or res.get("en")
         if isinstance(text, str) and text:
             out.append(text)
@@ -433,7 +440,10 @@ def _label_classes(labeled: Any) -> list[str]:
 
 def dataset_item(r: dict) -> dict[str, Any]:
     size, meta, labeled = _dict(r["size_information"]), _dict(r["metadata"]), _dict(r["labeled"])
-    storage = _dict(_dict(meta.get("_registry")).get("aas_storage"))
+    registry = _dict(meta.get("_registry"))
+    storage = _dict(registry.get("aas_storage"))
+    # 파일 형식: AAS 저장 정보의 Format, 없으면 등록 때 올린 파일을 읽은 결과(_registry.dataset_file.format, 예: csv)
+    file_format = storage.get("Format") if isinstance(storage.get("Format"), str) else _dict(registry.get("dataset_file")).get("format")
     return {
         "ai_dataset_id": r["ai_dataset_id"], "name": r["name"], "task_type": r["task_type"], "license": r["license"],
         "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
@@ -441,7 +451,7 @@ def dataset_item(r: dict) -> dict[str, Any]:
         "version": ({"aid_version_id": r["aid_version_id"], "version": r["version"], "created_at": _iso(r["version_created_at"])}
                     if r["aid_version_id"] is not None else None),
         "records": _records(size), "columns": _int(size.get("NumberOfColumns")),
-        "file_size_bytes": _int(size.get("FileSizeBytes")), "file_format": storage.get("Format") if isinstance(storage.get("Format"), str) else None,
+        "file_size_bytes": _int(size.get("FileSizeBytes")), "file_format": file_format if isinstance(file_format, str) and file_format else None,
         "labeled": bool(labeled) if r["labeled"] is not None else None, "label_classes": _label_classes(r["labeled"]),
         "split_ratio": text_of(size.get("SplitRatio")),  # AAS 글 그대로(「70:20:10」)
         "target": target_of(r["labeled"], meta),  # 학습이 쓰는 정답 열과 같은 찾기(화면 · 첨부가 정한 열 → MetaData 안 어느 깊이든 TargetVariable)

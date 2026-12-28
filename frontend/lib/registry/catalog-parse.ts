@@ -95,7 +95,7 @@ export function parseModel(v: unknown): CatalogModel | null {
     latest_version: lv && int(lv.ai_model_version_id) !== null && str(lv.version) !== null
       ? { ai_model_version_id: lv.ai_model_version_id as number, version: lv.version as string, created_at: str(lv.created_at) } : null,
     framework: str(r.framework), algorithm: str(r.algorithm), file_extension: str(r.file_extension), program_language: str(r.program_language),
-    metrics: nums(r.metrics), input_features: strs(r.input_features), output_notes: strs(r.output_notes),
+    metrics: nums(r.metrics), input_features: strs(r.input_features), output_notes: strs(r.output_notes), input_notes: strs(r.input_notes),
     learning_kind: str(r.learning_kind), input_kind: str(r.input_kind), input_fields: ioFields(r.input_fields),
     output_fields: ioFields(r.output_fields), hyperparameters: pairsOf(r.hyperparameters), model_file: modelFile(r.model_file),
     dataset: ds && int(ds.ai_dataset_id) !== null && str(ds.name) !== null ? { ai_dataset_id: ds.ai_dataset_id as number, name: ds.name as string } : null,

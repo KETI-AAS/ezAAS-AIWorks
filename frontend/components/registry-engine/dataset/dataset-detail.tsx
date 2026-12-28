@@ -12,15 +12,18 @@ import {
 
 import { DetailHeader } from "@/components/registry-engine/registry/detail-header"
 import { InfoRow, StatTile } from "@/components/registry-engine/registry/stat-tile"
+import { SectionTitle, TEXT } from "@/components/registry-engine/registry/detail-text"
 import { TaskBadge } from "@/components/registry-engine/registry/task-badge"
 import { taskLabel } from "@/lib/works/plain"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StorageFiles } from "@/components/registry-engine/storage/storage-files"
 import type { Dataset, Model } from "@/lib/registry-data"
+import { datasetLabelNames } from "@/lib/registry/dataset-labels"
+import { cn } from "@/lib/utils"
 
 const NONE = "—"
 
@@ -62,11 +65,13 @@ export function DatasetDetail({
     dataset.totalSamples === NONE ? null : [trainSize, validationSize, Math.max(0, total - trainSize - validationSize)]
   )
   const maxClassCount = Math.max(1, ...dataset.distribution.map(({ value }) => value))
+  // 전체 라벨: 입력 열 + 목표 변수(열 정보가 없으면 클래스 이름)
+  const labelNames = datasetLabelNames(dataset, labelClasses)
   const composition = [
     { label: "데이터 종류", value: dataset.dataType },
     { label: "라벨 여부", value: labeled === null ? NONE : labeled ? "라벨 있음" : "라벨 없음" },
     { label: "라벨 유형", value: dataset.labelType === dataset.target ? NONE : dataset.labelType },
-    { label: "대상 라벨", value: labelClasses.join(", ") || NONE },
+    { label: "대상 라벨", value: labelNames.join(", ") || NONE },
   ]
 
   const triggerClass = "data-active:text-foreground after:bg-primary"
@@ -131,20 +136,25 @@ export function DatasetDetail({
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatTile label="전체 샘플" value={dataset.totalSamples} suffix={dataset.totalSamples === NONE ? undefined : "건"} />
             <StatTile label="모델 역할" value={taskLabel(dataset.task)} />
-            <StatTile label="라벨 수" value={labeled === false ? 0 : labelClasses.length || NONE} suffix={labeled === false || labelClasses.length > 0 ? "가지" : undefined} />
+            <StatTile
+              label="라벨 수"
+              value={labeled === false ? 0 : labelNames.length || NONE}
+              suffix={labeled === false || labelNames.length > 0 ? "개" : undefined}
+              hint={dataset.target && dataset.featureColumns?.length ? `입력 ${dataset.featureColumns.length}개 + 목표 변수 1개` : undefined}
+            />
             <StatTile label="파일 형식" value={dataset.storage.fileType} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader><CardTitle>구성 및 라벨</CardTitle></CardHeader>
+              <CardHeader><SectionTitle>구성 및 라벨</SectionTitle></CardHeader>
               <CardContent>
                 <DetailFields fields={composition} />
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader><CardTitle>학습 데이터 분할</CardTitle></CardHeader>
+              <CardHeader><SectionTitle>학습 데이터 분할</SectionTitle></CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {hasSplit ? (
                   <div className="flex flex-wrap items-center gap-5">
@@ -153,30 +163,30 @@ export function DatasetDetail({
                       className="grid size-32 shrink-0 place-items-center rounded-full"
                       style={{ background: `conic-gradient(var(--chart-1) ${train}%, var(--chart-2) ${train}% ${train + validation}%, var(--chart-4) ${train + validation}%)` }}
                     >
-                      <div className="grid size-20 content-center rounded-full bg-card text-center text-xs">
-                        <span className="text-muted-foreground">전체</span>
-                        <strong>{dataset.totalSamples}{dataset.totalSamples === NONE ? "" : "건"}</strong>
+                      <div className="grid size-20 content-center rounded-full bg-card text-center">
+                        <span className={TEXT.key}>전체</span>
+                        <strong className={TEXT.value}>{dataset.totalSamples}{dataset.totalSamples === NONE ? "" : "건"}</strong>
                       </div>
                     </div>
                     <dl className="min-w-28 flex-1 divide-y divide-border">
                       {split.map(({ label, ratio, color }, index) => (
-                        <div key={label} className="flex justify-between gap-2 py-2 text-sm">
-                          <dt className="flex items-center gap-2 text-muted-foreground">
+                        <div key={label} className="flex justify-between gap-2 py-2">
+                          <dt className={cn("flex items-center gap-2", TEXT.key)}>
                             <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: color }} />
                             {label} {ratio}%
                           </dt>
-                          <dd className="font-semibold">{splitSizes ? `${fmt(splitSizes[index])}건` : NONE}</dd>
+                          <dd className={TEXT.value}>{splitSizes ? `${fmt(splitSizes[index])}건` : NONE}</dd>
                         </div>
                       ))}
                     </dl>
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">학습·검증·평가 분할 정보가 등록되지 않았습니다.</p>
+                  <p className={TEXT.note}>학습·검증·평가 분할 정보가 등록되지 않았습니다.</p>
                 )}
-                <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
-                  <span>합성 데이터 <strong className="text-foreground">{dataset.syntheticNote ? (dataset.synthetic ? "포함" : "미포함") : NONE}</strong></span>
-                  <span>수집 방법 <strong className="text-foreground">{dataset.traceability.dataCollector}</strong></span>
-                </div>
+                <dl className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-4">
+                  <div className="flex items-baseline gap-2"><dt className={TEXT.key}>합성 데이터</dt><dd className={TEXT.value}>{dataset.syntheticNote ? (dataset.synthetic ? "포함" : "미포함") : NONE}</dd></div>
+                  <div className="flex items-baseline gap-2"><dt className={TEXT.key}>수집 방법</dt><dd className={TEXT.value}>{dataset.traceability.dataCollector}</dd></div>
+                </dl>
               </CardContent>
             </Card>
           </div>
@@ -188,9 +198,9 @@ export function DatasetDetail({
                 <ul className="flex flex-col gap-3">
                   {dataset.distribution.map(({ label, value }) => (
                     <li key={label}>
-                      <div className="mb-1.5 flex justify-between gap-3 text-sm">
-                        <span>{label}</span>
-                        <span className="text-muted-foreground">{fmt(value)}건</span>
+                      <div className="mb-1.5 flex justify-between gap-3">
+                        <span className={TEXT.key}>{label}</span>
+                        <span className={cn("tabular-nums", TEXT.value)}>{fmt(value)}건</span>
                       </div>
                       <div aria-hidden className="h-2 overflow-hidden rounded-full bg-muted">
                         <div className="h-full rounded-full bg-primary" style={{ width: `${value / maxClassCount * 100}%` }} />
@@ -199,10 +209,10 @@ export function DatasetDetail({
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-muted-foreground">라벨별 건수가 등록되지 않았습니다.</p>
+                <p className={TEXT.note}>라벨별 건수가 등록되지 않았습니다.</p>
               )}
               {labelClasses.length === 0 && (
-                <dl className="text-sm">
+                <dl>
                   {dataset.target && <InfoRow label="목표 변수" value={dataset.target} />}
                   {dataset.featureColumns?.length ? <InfoRow label="입력 열" value={dataset.featureColumns.join(", ")} /> : null}
                 </dl>
@@ -211,12 +221,12 @@ export function DatasetDetail({
 
             <section className="flex min-w-0 flex-col gap-4">
               <h3 className="text-xl font-bold">이 데이터로 배운 AI</h3>
-              {linkedModels.length === 0 && <p className="text-sm text-muted-foreground">연결된 모델이 없습니다.</p>}
+              {linkedModels.length === 0 && <p className={TEXT.note}>연결된 모델이 없습니다.</p>}
               {linkedModels.map((model) => <DatasetModelLink key={model.id} model={model} />)}
               {dataset.featureColumns?.length || dataset.target ? (
-                <div className="rounded-xl bg-primary/5 p-4 text-sm">
-                  <h4 className="mb-2 font-semibold text-primary">내 데이터를 비슷하게 준비하려면</h4>
-                  <p className="leading-relaxed">
+                <div className="rounded-xl bg-primary/5 p-4">
+                  <h4 className="mb-2 text-sm font-semibold text-primary">내 데이터를 비슷하게 준비하려면</h4>
+                  <p className={TEXT.body}>
                     {dataset.featureColumns?.length ? <>입력 열은 {dataset.featureColumns.join(", ")}입니다. </> : null}
                     {dataset.target ? <>목표 열은 {dataset.target}입니다. </> : null}
                     {dataset.storage.fileType !== NONE ? <>{dataset.storage.fileType} 형식으로 준비하세요.</> : null}
@@ -262,7 +272,7 @@ export function DatasetDetail({
                   </Link>
                 } />
               ))}
-              {linkedModels.length === 0 && <p className="py-3 text-sm text-muted-foreground">연결된 모델이 없습니다.</p>}
+              {linkedModels.length === 0 && <p className={cn("py-3", TEXT.note)}>연결된 모델이 없습니다.</p>}
             </InfoGroup>
           </DatasetInfoCard>
         </TabsContent>
@@ -278,13 +288,13 @@ export function DatasetDetail({
                 <InfoRow key={entry.version} label={entry.version} value={
                   <span className="flex flex-col gap-1">
                     <span>{entry.changes}</span>
-                    <span className="text-xs font-normal text-muted-foreground">
+                    <span className={TEXT.key}>
                       {entry.date} · 작성자 {entry.author}
                     </span>
                   </span>
                 } />
               ))}
-              {dataset.versions.length === 0 && <p className="py-3 text-sm text-muted-foreground">등록된 버전이 없습니다.</p>}
+              {dataset.versions.length === 0 && <p className={cn("py-3", TEXT.note)}>등록된 버전이 없습니다.</p>}
             </InfoGroup>
           </DatasetInfoCard>
         </TabsContent>
@@ -310,7 +320,7 @@ function DatasetInfoCard({ title, children }: { title: string; children: ReactNo
 function InfoGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="min-w-0">
-      <h3 className="mb-2 border-s-2 border-primary ps-3 font-semibold text-primary">{title}</h3>
+      <SectionTitle className="mb-2">{title}</SectionTitle>
       <dl>{children}</dl>
     </section>
   )
@@ -322,8 +332,8 @@ function DetailFields({ fields }: { fields: { label: string; value: ReactNode }[
     <dl className="grid gap-5 sm:grid-cols-2">
       {fields.map(({ label, value }) => (
         <div key={label} className="min-w-0 border-s-2 border-primary/35 ps-3">
-          <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd className="mt-1 font-semibold break-words">{value}</dd>
+          <dt className={TEXT.key}>{label}</dt>
+          <dd className={cn("mt-1 break-words", TEXT.value)}>{value}</dd>
         </div>
       ))}
     </dl>
@@ -337,8 +347,8 @@ function DatasetModelLink({ model }: { model: Model }) {
         <Image src={model.image || "/placeholder.svg"} alt="" fill sizes="56px" className="object-cover" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="font-semibold break-words">{model.name}</p>
-        {model.purpose && <p className="text-sm text-muted-foreground">{model.purpose}</p>}
+        <p className={cn("break-words", TEXT.value)}>{model.name}</p>
+        {(model.purpose || model.description) && <p className={TEXT.note}>{model.purpose || model.description}</p>}
       </div>
       <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </Link>

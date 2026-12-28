@@ -378,6 +378,15 @@ def test_입력_열_이름은_columns_목록에서도_읽는다():
     assert cv.feature_names({}) == []
 
 
+def test_입력_열_이름은_AAS_Dimension_설명의_앞쪽_이름으로도_읽는다():
+    inputs = {"Dimension2": {"Information": "H2O2: Hydrogen peroxide"}, "Dimension10": {"Information": {"en": "TEMP"}}, "Dimension1": {"Information": "CU: Copper"}}
+    assert cv.feature_names(inputs) == ["CU", "H2O2", "TEMP"]
+
+
+def test_출력_설명은_언어_목록_꼴에서도_읽는다():
+    assert cv.output_notes({"Dimension1": {"Result": [{"text": "A1523: Etching rate", "language": "en"}]}}) == ["A1523: Etching rate"]
+
+
 def test_알고리즘은_명판에_없으면_도구별_정보의_Type_하나일_때만_읽는다():
     one = {"Type": {"en": "Tree ensembles"}, "TreeBased": {"CatBoostSpecificInformation": {"Type": {"en": "CatBoost"}}}}
     two = {"TreeBased": {"CatBoostSpecificInformation": {"Type": "CatBoost"}, "XGBoostSpecificInformation": {"Type": "XGBoost"}}}
@@ -422,3 +431,9 @@ def test_주석_파일_줄은_담긴_파일만_받기_판을_싣고_경로_글�
     assert cv.annotation_file(bad, 12)["download_version_id"] is None and cv.annotation_file(bad, 12)["format"] is None
     for empty in (None, {}, {"_registry": {}}, {"Classification": {}}):
         assert cv.annotation_file(empty, 12) is None
+
+
+def test_파일_형식은_AAS_에_없으면_올린_파일을_읽은_형식을_쓴다():
+    row = _dataset(metadata={"_registry": {"aas_storage": "\\\\server\\data", "dataset_file": {"format": "csv"}}})
+    assert cv.dataset_item(row)["file_format"] == "csv"
+    assert cv.dataset_item(_dataset(metadata={"_registry": {"aas_storage": {"Format": "parquet"}, "dataset_file": {"format": "csv"}}}))["file_format"] == "parquet"

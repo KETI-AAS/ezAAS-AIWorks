@@ -5,11 +5,13 @@ import Link from "next/link"
 import { SetCurrentModel } from "@/components/works/set-current-model"
 import { PairContextSection } from "@/components/works/pair-context-section"
 import { MetricHelp } from "@/components/works/metric-help"
+import { KeyValueRow, TEXT } from "@/components/registry-engine/registry/detail-text"
 import { StatusTag } from "@/components/works/ver2-primitives"
 import type { AssetPair } from "@/lib/works/ver2-registry-data"
 import { taskLabel, USE_CASES } from "@/lib/works/plain"
 import { inferenceReason, type InferenceEntry } from "@/lib/inference/readiness-reason"
 import { NO_METRIC, type AssetPair as LivePair } from "@/lib/registry-data"
+import { datasetLabelNames } from "@/lib/registry/dataset-labels"
 
 const VALIDATION_KO = { Validated: "검증 완료", Warnings: "확인 필요", Unvalidated: "검증 전" } as const
 const ACCESS_KO = { Public: "누구나 사용", Restricted: "사내 한정", Private: "비공개" } as const
@@ -33,21 +35,15 @@ function measuredMetrics(pair: AssetPair | LivePair): { label: string; value: st
   return pair.metric.value === NO_METRIC ? rest : [pair.metric, ...rest]
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-b border-border py-3 last:border-0">
-      <dt className="shrink-0 text-sm text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-right text-[15px] font-medium break-words">{value || "—"}</dd>
-    </div>
-  )
-}
+const Fact = KeyValueRow
 
-function Metric({ label, value, accent = false, helpAlign = "start" }: { label: string; value: string; accent?: boolean; helpAlign?: "start" | "end" }) {
+// help: 성능 지표 칸만 (?) 설명을 단다(모델 역할 · Framework 같은 정보 칸에는 달지 않는다)
+function Metric({ label, value, accent = false, help = false, helpAlign = "start" }: { label: string; value: string; accent?: boolean; help?: boolean; helpAlign?: "start" | "end" }) {
   return (
     <div className={accent ? "rounded-xl border border-primary/30 bg-primary/5 px-4 py-3" : "rounded-xl border border-border bg-card px-4 py-3"}>
-      <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+      <div className={`flex items-center gap-1.5 ${TEXT.key}`}>
         <span>{label}</span>
-        <MetricHelp label={label} align={helpAlign} />
+        {help && <MetricHelp label={label} align={helpAlign} />}
       </div>
       <p className={accent ? "mt-1 text-xl font-bold tabular-nums text-primary" : "mt-1 text-xl font-semibold tabular-nums"}>{value}</p>
     </div>
@@ -59,12 +55,16 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
 }) {
   const { model, dataset } = pair
   const input = model.inputs[0]
-  const output = model.outputs[0]
   const useCase = inference ? undefined : USE_CASES.find(({ task }) => task === model.task)
+  const performanceMetrics = measuredMetrics(pair)
+  // 전체 라벨 수(입력 열 + 목표 변수, 열 정보가 없으면 클래스 수) — 모델 · 데이터셋 상세와 같은 규칙
+  const labelCount = datasetLabelNames(dataset).length || dataset.classCount
+  // 출력 결과는 AAS Outputs 설명 글에서 열 이름을 뗀 것(「A1523: Etching rate」 → 「Etching rate」)
+  const outputNotes = "outputDescriptions" in model ? model.outputDescriptions ?? [] : []
+  const outputResult = (outputNotes.length ? outputNotes.join(" / ") : model.output) || "—"
   const inputOutput = useCase
     ? `${useCase.inputKind} → ${useCase.outputKind}`
-    : `${input?.type ?? model.input} → ${output?.type ?? model.resultType}`
-  const performanceMetrics = measuredMetrics(pair)
+    : `${input?.type ?? model.input} → ${outputResult}`
   const unavailableReason = inference ? inferenceReason(inference) : null
   const trainingHref = `${inference ? "/training/start" : "/training"}?model=${encodeURIComponent(model.id)}`
 
@@ -98,7 +98,7 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
         <Metric label="모델 역할" value={taskLabel(pair.task)} />
         <Metric label="Framework" value={model.framework} />
         <Metric label="Model Version" value={model.version} />
-        <Metric label={pair.metric.label} value={pair.metric.value} accent helpAlign="end" />
+        <Metric label={pair.metric.label} value={pair.metric.value} accent help={pair.metric.value !== NO_METRIC} helpAlign="end" />
       </section>
 
       <section aria-labelledby="pair-assets-title" className="rounded-2xl border border-primary/15 bg-card p-5 md:p-6">
@@ -109,7 +109,7 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 text-sm font-medium text-primary"><Database aria-hidden className="size-4" /> AI Dataset</span>
               <span className="mt-1 block font-semibold leading-snug">{dataset.name}</span>
-              <span className="mt-1 block text-sm text-muted-foreground">{dataset.totalSamples}건 · {dataset.classCount}종 라벨</span>
+              <span className="mt-1 block text-sm text-muted-foreground">{dataset.totalSamples}건{labelCount ? ` · 라벨 ${labelCount}개` : ""}</span>
             </span>
           </Link>
           <span className="flex items-center justify-center gap-1 px-3 text-sm font-medium text-muted-foreground">학습 <ArrowRight aria-hidden className="size-4 max-lg:rotate-90" /></span>
@@ -131,7 +131,7 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border border-border bg-card p-5 md:p-6">
             <h3 className="flex items-center gap-2 text-base font-semibold"><span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Target aria-hidden className="size-4" /></span> 기본 정보</h3>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{pair.description}</p>
+            <p className={`mt-3 ${TEXT.body}`}>{pair.description}</p>
             <dl className="mt-4 border-t border-border">
               <Fact label="데이터셋" value={dataset.name} />
               <Fact label="모델" value={model.name} />
@@ -143,10 +143,10 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
             <h3 className="flex items-center gap-2 text-base font-semibold"><span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Gauge aria-hidden className="size-4" /></span> 학습 및 성능 요약</h3>
             {performanceMetrics.length > 0 ? (
               <div className="mt-4 grid grid-cols-2 gap-2">
-                {performanceMetrics.map((metric, index) => <Metric key={metric.label} label={metric.label} value={metric.value} accent={index === 0} helpAlign={index % 2 ? "end" : "start"} />)}
+                {performanceMetrics.map((metric, index) => <Metric key={metric.label} label={metric.label} value={metric.value} accent={index === 0} help helpAlign={index % 2 ? "end" : "start"} />)}
               </div>
             ) : (
-              <p className="mt-4 text-sm text-muted-foreground">측정된 성능 수치가 없어요.</p>
+              <p className={`mt-4 ${TEXT.note}`}>측정된 성능 수치가 없습니다.</p>
             )}
             {model.hyperparameters.length > 0 ? (
               <dl className="mt-4 border-t border-border pt-1">
@@ -161,8 +161,7 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
             <dl className="mt-3">
               <Fact label="데이터 종류" value={dataset.dataType} />
               <Fact label="전체 샘플" value={`${dataset.totalSamples}건`} />
-              <Fact label="라벨 수" value={`${dataset.classCount}종`} />
-              <Fact label="라벨 유형" value={dataset.labelType} />
+              <Fact label="라벨 수" value={labelCount ? `${labelCount}개` : "—"} />
               <Fact label="파일 형식" value={dataset.storage.fileType} />
               <Fact label="생성일" value={dataset.createdAt} />
             </dl>
@@ -172,11 +171,12 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
             <div className="mt-3 grid gap-5 sm:grid-cols-2">
               <div className="min-w-0">
                 <p className="mb-2 border-l-2 border-primary pl-3 text-sm font-semibold text-primary">입력</p>
-                <dl><Fact label="형태" value={input?.type ?? model.input} /><Fact label="크기" value={input?.shape ?? "—"} /><Fact label="데이터" value={dataset.name} /></dl>
+                <dl><Fact label="형태" value={input?.type ?? model.input} /><Fact label="항목 수" value={model.inputs.length ? `${model.inputs.length}개` : "—"} /></dl>
               </div>
               <div className="min-w-0">
                 <p className="mb-2 border-l-2 border-primary pl-3 text-sm font-semibold text-primary">출력</p>
-                <dl><Fact label="형태" value={output?.type ?? model.resultType} /><Fact label="크기" value={output?.shape ?? "—"} /><Fact label="결과" value={model.output} /><Fact label="출력 항목" value={model.outputItems.join(", ")} /></dl>
+                {/* 출력 「형태」는 AAS Outputs 에 칸이 없어 뺐다. 항목 수는 맨 아래 */}
+                <dl><Fact label="결과" value={outputResult} /><Fact label="항목 수" value={model.outputs.length ? `${model.outputs.length}개` : "—"} /></dl>
               </div>
             </div>
           </div>

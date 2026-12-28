@@ -93,6 +93,9 @@ export interface Model {
   sortTime?: number
   /** 「내 데이터로 학습」에 바탕 모델로 쓰여 성공한 학습 수(다운로드 수 같은 인기 숫자). DB 에서 읽은 모델에만 있다 */
   trainUseCount?: number
+  /** 목록 카드에 보일 입력 · 출력 설명(AAS 의 설명 글에서 열 이름을 뗀 것). 없으면 빈 목록 */
+  inputDescriptions?: string[]
+  outputDescriptions?: string[]
   name: string
   task: TaskType
   dataType: Dataset["dataType"]

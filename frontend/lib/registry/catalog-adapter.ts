@@ -129,6 +129,8 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     f1: percent(x.f1),
     metricsMeasured: Object.keys(x).length > 0,
     trainUseCount: m.train_use_count ?? 0,
+    inputDescriptions: (m.input_notes ?? []).map(describedPart),
+    outputDescriptions: m.output_notes.map(describedPart),
     ...timeOf(latest?.created_at),
     datasetId: m.dataset ? datasetEntryId(m.dataset.ai_dataset_id) : "",
     description: m.description ?? "",
@@ -246,6 +248,12 @@ export function modelAtVersion(d: CatalogModelDetail, versionId: number): { mode
 }
 
 /** 모델 대표 성능 하나(짝 카드 · 모델 카드가 같이 쓴다). 수치가 없으면 value 가 NO_METRIC. */
+/** 「CU: Copper-related process variable」 → 「Copper-related process variable」. 콜론이 없으면 글 전체. */
+function describedPart(note: string): string {
+  const at = note.indexOf(":")
+  return at > 0 && note.slice(at + 1).trim() ? note.slice(at + 1).trim() : note.trim()
+}
+
 export function pairMetric(m: Model): { label: string; value: string } {
   const pick = (name: string, label: string, digits = 3) => {
     const found = m.metrics.find((x) => x.name.toLowerCase() === name.toLowerCase())

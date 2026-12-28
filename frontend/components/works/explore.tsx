@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { TASK_KO, taskLabel } from "@/lib/works/plain"
 import { DATA_CATEGORY_BY_TYPE, DETAIL_TYPES_BY_CATEGORY, TASK_TYPES } from "@/lib/works/register-fields"
 
+import { datasetLabelNames } from "@/lib/registry/dataset-labels"
 import type { AssetPair as LivePair, Dataset as LiveDataset, Model as LiveModel } from "@/lib/registry-data"
 
 type Mode = "models" | "datasets" | "pairs"
@@ -381,10 +382,13 @@ function Metric({ m }: { m: LiveModel }) {
 function ModelRow({ m }: { m: LiveModel }) {
   const href = `/models/${m.id}`
   const summary = m.purpose || m.description
-  const io = known(m.input) && known(m.output) ? (
-    <span className="inline-flex items-center gap-1.5">
-      {m.input} <ArrowRight aria-label="결과" className="size-3.5" /> {m.output}
-    </span>
+  // 카드에는 출력 설명만(AAS Outputs 의 설명 글, 열 이름은 뺀 것). 입력은 항목이 많아 한 줄에 다 담기지 않으므로 상세 화면에서 본다
+  const outputs = (m.outputDescriptions ?? []).join(" / ")
+  const io = outputs ? (
+    <p className="flex min-w-0 items-baseline gap-2">
+      <span className="shrink-0 text-[13px] font-medium text-foreground/70">출력</span>
+      <span className="min-w-0 text-[15px] font-medium text-foreground">{outputs}</span>
+    </p>
   ) : null
   return (
     <CardShell
@@ -393,18 +397,19 @@ function ModelRow({ m }: { m: LiveModel }) {
       corner={<TrainUse count={m.trainUseCount ?? 0} />}
       actions={
         <>
-          <Link href={href} className={BUTTON_OUTLINE}>
-            자세히 보기
-          </Link>
           <Link href={`/models/${m.id}/deploy`} className={BUTTON_PRIMARY}>
             추론해보기 <ArrowRight aria-hidden className="size-4" />
+          </Link>
+          <Link href={href} className={BUTTON_OUTLINE}>
+            자세히 보기
           </Link>
         </>
       }
     >
       <CardTitle href={href} name={m.name} badge={taskLabel(m.task)} />
       {summary ? <p className="line-clamp-1 text-[15px] text-muted-foreground">{summary}</p> : null}
-      <Facts items={[<Metric key="metric" m={m} />, known(m.framework) && m.framework, known(m.version) && `v${m.version}`, io]} />
+      {io}
+      <Facts items={[<Metric key="metric" m={m} />, known(m.framework) && m.framework, known(m.version) && `v${m.version}`]} />
     </CardShell>
   )
 }
@@ -412,6 +417,7 @@ function ModelRow({ m }: { m: LiveModel }) {
 function DatasetRow({ d, models }: { d: LiveDataset; models: LiveModel[] }) {
   const href = `/datasets/${d.id}`
   const users = models.filter((m) => m.datasetId === d.id)
+  const labelCount = datasetLabelNames(d).length || d.classCount
   return (
     <CardShell
       href={href}
@@ -428,8 +434,8 @@ function DatasetRow({ d, models }: { d: LiveDataset; models: LiveModel[] }) {
         items={[
           known(d.totalSamples) && <strong key="n" className="font-semibold text-foreground">{d.totalSamples}건</strong>,
           d.dataType,
-          known(d.target) && `목표 변수 ${d.target}`,
-          known(d.collectionPeriod) && `수집 ${d.collectionPeriod}`,
+          // 전체 라벨 수(입력 열 + 목표 변수, 열 정보가 없으면 클래스 수). 상세 화면과 같은 규칙
+          labelCount > 0 && `라벨 ${labelCount}개`,
         ]}
       />
       <p className="flex flex-wrap items-center gap-2 text-sm">

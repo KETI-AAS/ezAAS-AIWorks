@@ -21,6 +21,8 @@ export type CatalogModel = {
   metrics: Record<string, number>
   input_features: string[]
   output_notes: string[]
+  /** AAS Inputs 의 Dimension 마다 Information 글(「CU: Copper-related …」) */
+  input_notes?: string[]
   /** AAS 의 학습 방식(KindOfLearning) · 입력 종류(KindOfInput) */
   learning_kind?: string | null
   input_kind?: string | null
