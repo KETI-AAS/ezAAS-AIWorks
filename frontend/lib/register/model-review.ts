@@ -86,6 +86,11 @@ export async function reviewModelFile(file: Named, onStep: (steps: ReviewStep[])
       items = null
     }
     const listed = zipFactsOf(items)
+    // zip64 는 우리가 못 읽을 뿐이다 — 막지 않고 엔진의 검사에 맡긴다
+    if (items === undefined) {
+      emit(skipRest(put(steps, "list", "info", listed.kind === "unreadable" ? listed.reason : null)))
+      return { steps, facts: listed, items: null }
+    }
     if (listed.kind === "unreadable" || !items) return { ...fail("list", listed.kind === "unreadable" ? listed.reason : "zip 으로 읽히지 않아요."), facts: listed }
     const facts = await withRequirements(file, items, await withMarker(file, items, listed))
     emit(put(steps, "list", "ok", `파일 ${countFiles(items)}개`))

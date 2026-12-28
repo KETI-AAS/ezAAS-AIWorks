@@ -186,6 +186,10 @@ export type LoadedCsv = {
   problems: string[]
   /** 정답 열. rows 와 같은 순서. 없으면 null. */
   answers: unknown[] | null
+  /** 파일째로 못 보내는 까닭(하나). 올리는 순간 알리고 「추론하기」 를 끈다. */
+  fileIssue?: string | null
+  /** 빈 파일 · 「;」 로 나눈 파일 — 열을 못 읽었으니 줄 · 열에 대한 안내를 하지 않는다. */
+  unreadable?: boolean
 }
 
 /** 넣는 방법은 직접 입력 · CSV 둘(JSON 탭은 사람 12-23 지움). */
@@ -212,6 +216,7 @@ export function prepareInput(fields: ScreenFeature[], limits: Row | null | undef
   {
     const csv = state.tab === "csv" ? state.csv : null
     if (state.tab === "csv" && !csv) return refuse("먼저 CSV 파일을 골라 주세요.")
+    if (csv?.fileIssue) return refuse(csv.fileIssue)
     if (csv?.missingRequired.length) return refuse(`필수 칸이 없어요: ${csv.missingRequired.join(", ")}`)
     if (csv && csv.rows.length === 0) return refuse("읽을 줄이 없어요.")
     const checked = checkRows(fields, csv ? csv.rows : state.rows)

@@ -28,11 +28,17 @@ export function HubLoading({ children }: { children: React.ReactNode }) {
   )
 }
 
+/** 고를 수는 있다(막지 않는다). 모르면(null · 옛 응답) 아무것도 보이지 않는다. */
+function RegisteredMark() {
+  return <span className="self-start rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">이미 등록됨</span>
+}
+
 /** 목록 한 줄. `open` = AAS 를 이 줄로 열어 둠, `fetched` = 그 AAS 를 읽어 옴. */
-export function HubRow({ item, open, fetched, onFetch }: { item: Pick<HubItem, "name" | "updated_at">; open: boolean; fetched: boolean; onFetch?: () => void }) {
+export function HubRow({ item, open, fetched, onFetch }: { item: Pick<HubItem, "name" | "updated_at" | "already_registered">; open: boolean; fetched: boolean; onFetch?: () => void }) {
   return (
     <li className={cn("rounded-xl border bg-card p-3", open ? "border-primary" : "border-border")}>
       <p className="text-sm font-semibold leading-snug">{item.name}</p>
+      {item.already_registered === true ? <RegisteredMark /> : null}
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="text-xs text-muted-foreground">{item.updated_at?.slice(0, 10)}</span>
         <button type="button" onClick={onFetch} className="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10">
@@ -51,6 +57,7 @@ export function HubWideRow({ item, onFetch }: { item: HubItem; onFetch: () => vo
         <p className="truncate text-[15px] font-semibold leading-snug" title={item.name}>
           {item.name}
         </p>
+        {item.already_registered === true ? <RegisteredMark /> : null}
         {item.product_uri_missing ? (
           <p className="flex items-center gap-1 text-xs font-medium text-destructive">
             <AlertTriangle aria-hidden className="size-3.5 shrink-0" /> 제품 주소(URIOfTheProduct) 없음 — 등록 때 거절돼요

@@ -104,6 +104,7 @@ export function parseModel(v: unknown): CatalogModel | null {
       ? { aas_composition_id: pair.aas_composition_id as number, aas_identifier: str(pair.aas_identifier), aas_version_label: str(pair.aas_version_label) } : null,
     serving: sv && str(sv.readiness_state) !== null
       ? { readiness_state: sv.readiness_state as string, modality: str(sv.modality), problem_type: str(sv.problem_type) } : null,
+    ...(r.prep_failed === true ? { prep_failed: true } : {}),
   }
 }
 

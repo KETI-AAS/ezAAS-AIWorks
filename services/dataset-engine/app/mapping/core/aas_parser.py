@@ -37,6 +37,8 @@ OUTPUT_CONTAINER_RE = re.compile(r"^(outputs?|outputparameters?|modeloutputs?)$"
 DIMENSION_RE = re.compile(r"^dimension\d+$", re.I)
 # DimensionN 의 Information/Result 값 "CU: Copper-related process variable" → (이름, 설명)
 NAMED_INFO_RE = re.compile(r"^([^:]{1,60}):(.+)$", re.S)
+# 입력 하나가 아니라 양식의 칸인 idShort(소문자, '_' 제거). 'dimensionn' 은 번호를 안 채운 자리표시
+TEMPLATE_ITEM_IDS = {"kindofinput", "preprocessing", "rowformat", "featurenames", "dimensionn"}
 
 FIELD_ALIASES: dict[str, tuple[str, ...]] = {
     "name": ("name", "inputname", "featurename", "parametername", "columnname"),
@@ -225,6 +227,12 @@ def _parameter_elements(container: dict) -> list[dict]:
     kids = _children(container)
     dims = [el for el in kids if DIMENSION_RE.match(el.get("idShort") or "") and _children(el)]
     return dims or kids
+
+
+def _inputs_not_defined(params: list[dict]) -> bool:
+    """양식 칸이나 속이 빈 Dimension 이 입력으로 읽힌 명판(채운 Dimension 이 있으면 그것만 읽혀 여기 걸리지 않는다). 실제 파일에 흔해 막지 않고 알리기만 한다."""
+    return any((el.get("idShort") or "").lower().replace("_", "") in TEMPLATE_ITEM_IDS
+               or (DIMENSION_RE.match(el.get("idShort") or "") and not _children(el)) for el in params)
 
 
 def _fields_of_input(el: dict) -> tuple[dict[str, Any], dict[str, Optional[str]]]:
@@ -458,6 +466,7 @@ def parse_requirements(env: dict, ctx: SemanticContext, include_targets: bool = 
     raw_inputs: list[tuple[dict, str]] = []
     raw_targets: list[tuple[dict, str]] = []
     submodel = None
+    input_notice = None
     if isinstance(env.get("inputs"), list) and not env.get("submodels"):
         # model_version.inputs (jsonb) 형식
         raw_inputs = [(_inputs_dict_to_smc(i, n), "/inputs") for n, i in enumerate(env["inputs"])]
@@ -473,6 +482,9 @@ def parse_requirements(env: dict, ctx: SemanticContext, include_targets: bool = 
             raise ValueError("AI Model Nameplate 서브모델에서 입력 파라미터(Inputs) 컬렉션을 찾을 수 없습니다.")
         container, path = found
         raw_inputs = [(el, path) for el in _parameter_elements(container)]
+        if _inputs_not_defined([el for el, _ in raw_inputs]):
+            input_notice = "inputs_not_defined"
+            warnings.append("명판의 Inputs 에 입력이 하나씩(Dimension1, Dimension2 …) 적혀 있지 않아 적힌 항목을 그대로 입력으로 읽음")
         if include_targets:
             out = _find_input_container(submodel.get("submodelElements", []), pattern=OUTPUT_CONTAINER_RE)
             if out:
@@ -519,6 +531,7 @@ def parse_requirements(env: dict, ctx: SemanticContext, include_targets: bool = 
         inputs=inputs,
         warnings=warnings,
         content_hash=requirement_hash(inputs),
+        input_notice=input_notice,
     )
 
 

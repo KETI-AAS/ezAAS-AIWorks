@@ -36,6 +36,8 @@ export type DatasetReadView =
       /** 12-23 사람: 글 대신 표로 — 열마다 AAS · 데이터셋 */
       table: ColumnRow[]
       verdict: ReadVerdict
+      /** 막지 않는 알림(없는 입력 열의 이름 · 자료 줄이 적음) */
+      notes?: string[]
     }
 
 type Columns = { target: string; all: string[]; aasInputs: string[] | null; gone: string[]; targetMissing: boolean }

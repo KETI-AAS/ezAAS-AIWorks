@@ -8,6 +8,7 @@ import { fakeFetch, load, modelDetail, modelRow, datasetRow, pairLine, readyCont
 const { realCatalog, realModel } = await load("lib/data-source/real/catalog.ts")
 const { inferenceEntryOf } = await load("lib/data-source/real/inference.ts")
 const { storedFiles } = await load("lib/data-source/real/files.ts")
+const { loadAdminLive } = await load("lib/api/admin-rows.ts")
 
 async function withFetch(routes, run) {
   setEnv()
@@ -214,4 +215,19 @@ test("목록 지표: 서비스 지표가 있으면 짝 대표 지표 · 모델 �
   const none = (await withFetch(listRoutes([listed({ metrics: {} })]), () => realCatalog())).data
   assert.equal(none.pairs[0].metric, null)
   assert.equal(none.models[0].metricsMeasured, false)
+})
+
+test("관리 요약: 준비에 실패한 모델과 그 조합은 「검토 대기」 가 아니라 「검증 실패」 로 센다", async () => {
+  const models = [
+    modelRow({ ai_model_id: 1, serving: null, prep_failed: true }),
+    modelRow({ ai_model_id: 2, serving: null }), // 옛 응답 · 아직 준비 중
+    modelRow({ ai_model_id: 3, prep_failed: true }), // 쓸 수 있는 명세가 있으면 그것이 먼저
+  ]
+  const pairs = [1, 2, 3].map((n) => pairLine({ aas_composition_id: n, ai_model_id: n }))
+  const routes = { ...listRoutes(models, [], pairs), "/model-registrations": { items: [] } }
+  const { rows, error } = await withFetch(routes, () => loadAdminLive())
+  assert.equal(error, undefined)
+  const expected = ["Validation Failed", "Pending", "Approved"]
+  assert.deepEqual(rows.filter((r) => r.type === "AI Model").map((r) => r.status), expected)
+  assert.deepEqual(rows.filter((r) => r.type === "AI Asset Pair").map((r) => r.status), expected)
 })

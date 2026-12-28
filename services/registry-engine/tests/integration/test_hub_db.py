@@ -6,10 +6,13 @@ import json
 import psycopg
 import pytest
 
-from app import aasx, db, db_hub
+from app import aasx, db, db_hub, hub_view
+from app.db import register_rows
 from app.deploy_engine import PrepareResult
 from app.errors import RegistrationError
 from app.register import AasxRef, BundleInfo, Deps, register_model
+from tests.integration.test_db import AAS_JSON, COLUMNS, _ref
+from tests.integration.test_supersede_db import LOCKED, _prep, _spec
 from tests.test_register import _make_aasx
 
 pytestmark = pytest.mark.pg
@@ -232,3 +235,35 @@ def test_같은_거울_자료를_두_번_등록하면_기존_409_aas_already_reg
         _register_mirror(db_url, actor_id, 5, tmp_path)
     assert (e.value.status, e.value.code) == (409, "registration.aas_already_registered")
     assert conn.execute("SELECT count(*) FROM model_version").fetchone()[0] == 1
+
+
+def test_이미_등록됨은_지금_등록하면_거절될_줄만_참이다(db_url, hub, conn, actor_id):
+    """1 대기(거절) · 2 검사 실패(다시 등록이 대신) · 20 판 이름 다름 · 21 셸 administration 판 · 22 묘비만 · 23 다른 모델 잠김."""
+    def add(key, ident, label="1.0"):
+        return register_rows(
+            db_url, actor_id=actor_id, bundle=_ref(f"m/{key}.zip", "b.zip", "a"), aasx=_ref(f"m/{key}.aasx", "m.aasx", "b"), name=f"모델{key}",
+            task_type="regression", product_aas_identifier=f"urn:test:model:{key}", columns=COLUMNS, aas_identifier=ident,
+            aas_version_label=label, aas_json=AAS_JSON)
+
+    for key in (20, 21, 22, 23):
+        _put(conn, key, f"Row {key}")
+        _sub(conn, key, key * 10, "AID")
+        _sub(conn, key, key * 10 + 1, "AIMN")
+    conn.execute("UPDATE hub_aas_instance SET aas_shells_json = jsonb_set(aas_shells_json, '{0,administration}',"
+                 " '{\"version\": \"2\", \"revision\": \"1\"}') WHERE hub_instance_key = 21")
+    add(1, "urn:aas:1")
+    _prep(conn, add(2, "urn:aas:2").ai_model_version_id, actor_id, "failed")
+    add(20, "urn:aas:20", "3.0")
+    add(21, "urn:aas:21", "2.1")
+    add(22, "urn:aas:22", "1.0~superseded-9")
+    locked = add(23, "urn:aas:23").ai_model_version_id
+    _prep(conn, locked, actor_id, "succeeded")
+    _spec(conn, locked, LOCKED)
+
+    def flags():
+        raw = _list(db_url)
+        return {i["instance_key"]: i["already_registered"] for i in hub_view.list_body(raw, 20, 0)["items"]}
+
+    assert flags() == {1: True, 2: False, 20: False, 21: True, 22: False, 23: False}
+    conn.execute("INSERT INTO model_serving (ai_model_version_id, desired_state, state, endpoint) VALUES (%s,'on','on','http://x')", (locked,))
+    assert flags()[23] is True  # 서빙이 켜진 잠긴 판은 다시 등록도 거절된다

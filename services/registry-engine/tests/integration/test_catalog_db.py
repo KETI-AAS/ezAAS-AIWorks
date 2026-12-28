@@ -7,6 +7,7 @@ import pytest
 
 from app import catalog_view, db_catalog
 from app.db import ObjectRef, register_rows
+from tests.integration.test_supersede_db import _prep
 
 pytestmark = pytest.mark.pg
 
@@ -208,3 +209,14 @@ def test_도구별_정보와_판의_파일_요약이_상세까지_읽힌다(db_u
     assert model["algorithm"] == "CatBoost" and model["versions"][0]["algorithm"] == "CatBoost"
     assert model["input_ranges"] == {"a": [1, 2]}
     assert catalog_view.dataset_body(db_catalog.get_dataset(db_url, ds), 10_000)["versions"][0]["file_rows"] == 12
+
+
+@pytest.mark.parametrize("jobs, failed", [
+    ((), False), (("failed",), True), (("review_pending",), False), (("review_approved",), False),
+    (("review_rejected",), True), (("failed", "succeeded"), False), (("failed", "queued"), False),
+])
+def test_준비_실패는_마지막_준비_작업이_실패로_끝난_모델만이다(db_url, conn, actor_id, jobs, failed):
+    old = _register(db_url, actor_id, "urn:test:aas:prep", "준비 모델")
+    for job in jobs:
+        _prep(conn, old.ai_model_version_id, actor_id, job)
+    assert catalog_view.model_item(db_catalog.list_models(db_url, 10)[0])["prep_failed"] is failed

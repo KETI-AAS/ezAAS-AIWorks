@@ -292,3 +292,42 @@ export async function sleepModel(port: InferencePort, view: RunView, emit: (view
   }
   return now
 }
+
+type ServingPatch = Pick<RunView, "serving" | "steps"> & Partial<Pick<RunView, "error" | "errorCode">>
+
+/**
+ * 화면을 열 때 서빙 상태를 읽기만 한다(켜지 않는다). 켜는 중 · 끄는 중이면 끝날 때까지 사이를 두고 되묻는다.
+ * 처음부터 못 읽거나 꺼져 있으면 아무것도 흘리지 않는다. 도중에 그만두면 serving 을 비워 「켜는 중」 이 남지 않게 한다.
+ */
+export async function watchServing(port: InferencePort, emit: (patch: ServingPatch) => void, stopped: () => boolean): Promise<void> {
+  let steps: readonly WakeStep[] = []
+  let moving: "waking" | "sleeping" | null = null
+  for (let asks = 1; !stopped(); asks++) {
+    const read = await port.serving()
+    if (stopped()) return
+    if (read.kind === "ok") {
+      const { serving } = read.data
+      const state = serving.state
+      if (!moving && state !== "waking" && state !== "sleeping") {
+        if (state === "on") emit({ serving: state, steps })
+        return
+      }
+      steps = appendStep(steps, serving)
+      if (state === "failed") {
+        emit({ serving: state, steps, error: `모델을 ${moving === "waking" ? "켜지" : "끄지"} 못했어요. ${servingFailureMessage(serving.error_code)}`, errorCode: serving.error_code ?? null })
+        return
+      }
+      emit({ serving: state, steps })
+      if (state !== "waking" && state !== "sleeping") return
+      moving = state
+    } else if (read.kind === "error" && (!moving || !read.retryable)) {
+      if (moving) emit({ serving: null, steps, error: "모델 상태를 확인하지 못했어요. 잠시 뒤 화면을 다시 열어 주세요." })
+      return
+    }
+    if (asks >= MAX_ASKS) {
+      if (moving) emit({ serving: null, steps, error: `아직 모델을 ${moving === "waking" ? "켜는" : "끄는"} 중이에요. 잠시 뒤 화면을 다시 열어 확인해 주세요.` })
+      return
+    }
+    await port.pause(read.kind === "ok" || read.kind === "error" ? POLL_SECONDS : read.retryAfterSeconds)
+  }
+}

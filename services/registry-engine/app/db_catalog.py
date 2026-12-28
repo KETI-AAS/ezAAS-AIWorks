@@ -48,6 +48,11 @@ SELECT m.ai_model_id, m.name, m.task_type, m.license, m.description, m.tags, m.c
        fv.inputs AS first_inputs, lv.ai_type_specific_information AS ai_type, fv.ai_type_specific_information AS first_ai_type,
        c.aas_composition_id, d.ai_dataset_id, COALESCE(tn.name, d.name) AS dataset_name, ai.aas_identifier, ai.version_label AS aas_version_label,
        ss.readiness_state, ss.modality, ss.problem_type, ss.output_contract ->> 'answer_check' AS answer_check,
+       -- 마지막 판의 마지막 준비 작업이 실패로 끝났나. 「확인 필요」(prep.needs_review)는 관리자가 거절했을 때만(db_supersede 의 last 조건과 같은 규칙)
+       COALESCE((SELECT p.status = 'failed' AND (p.error_code IS DISTINCT FROM 'prep.needs_review'
+                                                 OR p.gate_issues -> 'review' ->> 'decision' = 'rejected')
+                 FROM prep_job p WHERE p.ai_model_version_id = lv.ai_model_version_id
+                 ORDER BY p.prep_job_id DESC LIMIT 1), false) AS prep_failed,
        mo.bucket_name AS model_bucket, mo.object_key AS model_key, mo.file_name AS model_file_name, mo.size_bytes AS model_file_size
 FROM ai_model m
 LEFT JOIN LATERAL (SELECT v.* FROM model_version v WHERE v.ai_model_id = m.ai_model_id

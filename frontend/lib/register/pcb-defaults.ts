@@ -2,7 +2,7 @@
 // 회사 칸 이름은 여기에도 다른 코드에도 없다: 맞히는 열은 AAS(데이터셋 서브모델 TargetVariable)에서 읽고,
 // 분류 값은 그 열을 사람이 고른 데이터셋 파일의 머리에서 찾아 그 열의 값에서 읽는다. React 없음.
 import { parseCsv } from "@/lib/inference/csv"
-import { DATASET_NO_ROWS, DATASET_NOT_UTF8 } from "@/lib/register/bundle/auto-input"
+import { DATASET_HEADER_ONLY, DATASET_NOT_UTF8, fileFault, textFault } from "@/lib/register/bundle/auto-input"
 
 /** PCB 기본값: AAS 가 문제 종류를 정하지 못하면 회귀로 본다(PCB 모델은 회귀 — 회사 데이터 대장). AAS 가 정했으면 AAS 값을 쓴다. */
 export const PCB_DEFAULT_PROBLEM = "regression"
@@ -20,6 +20,9 @@ export const LABELS_NO_TARGET = "AAS 에 맞히는 열(TargetVariable)이 없어
 export const LABELS_TARGET_MISSING = "AAS 의 맞히는 열이 데이터셋 파일 머리에 없습니다 — AAS 와 같은 데이터셋 파일을 골라 주세요"
 export const LABELS_EMPTY = "데이터셋 파일에서 맞히는 열의 값이 모두 비어 있습니다 — 값이 든 데이터셋 파일을 골라 주세요"
 
+/** 화면의 데이터셋 칸에는 없는 열 이름까지 말한다. */
+export const targetMissingText = (name: string) => `데이터셋에 맞히는 열 「${name.trim()}」 이 없어요. 이 열이 있는 데이터셋을 올려 주세요.`
+
 export type DatasetLabels = { ok: true; classValues: string[]; rows: number } | { ok: false; reason: string }
 
 const isInteger = (v: string) => /^-?\d+$/.test(v)
@@ -32,8 +35,8 @@ export function distinctValues(values: readonly string[]): string[] {
 
 export async function labelsFromDataset(file: Blob & { name: string }, target: string): Promise<DatasetLabels> {
   const want = target.trim()
-  if (!want) return { ok: false, reason: LABELS_NO_TARGET }
-  if (!file.name.toLowerCase().endsWith(".csv")) return { ok: false, reason: LABELS_NOT_CSV }
+  const wrong = fileFault(file)
+  if (wrong) return { ok: false, reason: file.size === 0 ? wrong : LABELS_NOT_CSV }
   const cut = file.size > LABEL_READ_BYTES
   let text: string
   try {
@@ -44,7 +47,9 @@ export async function labelsFromDataset(file: Blob & { name: string }, target: s
   if (cut) text = text.slice(0, text.lastIndexOf("\n") + 1)
   const { headers, rows } = parseCsv(text.replace(/^\uFEFF/, ""))
   const at = headers.indexOf(want)
-  if (headers.length === 0 || rows.length === 0) return { ok: false, reason: DATASET_NO_ROWS }
+  const bad = textFault(text, rows.length, cut)
+  if (bad || headers.length === 0) return { ok: false, reason: bad ?? DATASET_HEADER_ONLY }
+  if (!want) return { ok: false, reason: LABELS_NO_TARGET }
   if (at < 0) return { ok: false, reason: LABELS_TARGET_MISSING }
   const values = distinctValues(rows.map((r) => r[at] ?? ""))
   if (values.length === 0) return { ok: false, reason: LABELS_EMPTY }

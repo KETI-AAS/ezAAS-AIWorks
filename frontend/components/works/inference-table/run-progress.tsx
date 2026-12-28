@@ -41,6 +41,14 @@ export function TableRunProgress({ view, now, expectedSeconds }: { view: RunView
         ) : null}
       </div>
 
+      {/* 누르지 않았는데도 켜지거나 꺼지는 중일 수 있다(화면을 다시 열었거나 끄기를 누른 뒤). */}
+      {!running && !view.error && (view.serving === "waking" || view.serving === "sleeping") ? (
+        <p role="status" className="inline-flex items-center gap-1.5">
+          <Loader2 aria-hidden className="size-4 animate-spin text-primary" />
+          {view.serving === "waking" ? "모델을 켜는 중이에요" : "모델을 끄는 중이에요"}
+        </p>
+      ) : null}
+
       {expectedSeconds !== null ? <p className="text-muted-foreground">켜는 데 보통 {expectedSeconds}초쯤 걸려요</p> : null}
 
       {view.log.length ? (

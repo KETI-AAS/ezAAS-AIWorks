@@ -30,8 +30,22 @@ def test_목록_한_줄이_9월_견본_칸에_맞게_담긴다():
         "instance_key": 7, "name": "Delta Robot", "aas_identifier": "https://x/aas/1", "aas_id_short": "DeltaAAS",
         "asset_id": "https://x/asset/1", "platform": "ezAAS Hub", "updated_at": T.isoformat(),
         "contains": ["AID", "AIMN"], "submodel_count": 4, "status": "success", "deleted": False, "product_uri_missing": False,
-        "uploader_login": None,
+        "uploader_login": None, "already_registered": None,
     }
+
+
+def test_이미_등록됨은_읽은_줄에만_참_거짓이고_못_읽었거나_모르면_null_이다():
+    raw = {**_raw([_row(1), _row(2), _row(3)]), "registered": {1: True, 2: False}}
+    assert [i["already_registered"] for i in hub_view.list_body(raw, 20, 0)["items"]] == [True, False, None]
+
+    class _Denied:
+        def transaction(self):
+            return contextlib.nullcontext()
+
+        def execute(self, *a):
+            raise psycopg.errors.InsufficientPrivilege("permission denied")
+
+    assert db_hub._page_registered(_Denied(), [1, 2]) == {}
 
 
 def test_올린_사람_로그인은_있는_줄에만_싣고_못_읽으면_빈_값이다():

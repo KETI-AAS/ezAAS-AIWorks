@@ -305,6 +305,7 @@ def model_item(r: dict) -> dict[str, Any]:
         "output_fields": io_fields(r["outputs"], "Result") or io_fields(r.get("first_outputs"), "Result"),
         "hyperparameters": hyperparameters_of(r.get("ai_type")) or hyperparameters_of(r.get("first_ai_type")),
         "model_file": model_file_of(r),
+        "prep_failed": bool(r.get("prep_failed")),  # 마지막 판의 준비가 실패로 끝남(관리 요약의 「검증 실패」)
         # 사람이 고친 칸(0152) — 목록 카드도 상세와 같은 값을 보여야 해서 목록 줄에 싣는다(0233)
         "overrides": registry_overrides(r.get("first_details")),
         # 판마다 바탕 모델 계보(0259) — 목록 카드 · 상세 · 학습 화면이 같은 줄을 쓴다
