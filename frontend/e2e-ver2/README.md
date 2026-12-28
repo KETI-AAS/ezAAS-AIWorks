@@ -4,7 +4,7 @@
 
 ## 돌리기
 
-스택까지 한 번에: 이 폴더에서 `pnpm e2e:ver2` (설정은 `stack/.env.example`). 처음 한 번은 `pnpm install --ignore-workspace` — Playwright 는 이 폴더에만 있고 화면의 의존 목록은 건드리지 않는다.
+스택까지 한 번에: 이 폴더에서 `pnpm e2e:ver2` (설정은 `stack/.env.example`, 이 PC 만의 값은 `stack/local.json`). 켜기 → 비우기 → 시험 → 끄기 → 결과 표까지 한다. 덧붙일 수 있는 것: `--no-train`(학습 시험과 끝난 학습이 있어야 하는 시험을 뺌) · `--keep`(끄지 않음) · `--grep 글`. 처음 한 번은 `pnpm install --ignore-workspace` — Playwright 는 이 폴더에만 있고 화면의 의존 목록은 건드리지 않는다.
 
 스택이 이미 떠 있을 때:
 
@@ -20,9 +20,13 @@ E2E_BASE=http://127.0.0.1:3616 node node_modules/@playwright/test/cli.js test
 
 ## 차례
 
-`specs/` 는 파일 이름 순서로 돈다: 빈 상태(00) → 파일 검사(10 · 11) → 실제 등록(12) → 등록 뒤(13). 빈 상태 시험은 비운 DB 에서만 초록이다.
+`specs/` 는 파일 이름 순서로 돈다: 빈 상태(00) → 파일 검사(10 · 11) → 실제 등록(12) → 등록 뒤(13) → 추론(20) → 학습(30) → 목록 · 상세 · 관리(40). 빈 상태 시험은 비운 DB 에서만 초록이다.
 
 등록한 판의 번호와 주소는 `test-results/state.json` 에 남는다. `--grep` 으로 뒤 시험만 돌릴 때는 같은 DB 에서 앞 등록 시험이 돈 뒤여야 한다. 없으면 「준비 실패」 로 빨갛다.
+
+켤 때 `code` 줄에 서비스 · 엔진의 커밋과 화면 빌드 번호를 찍는다. 결과를 옮겨 적을 때 함께 적는다.
+
+화면을 열거나 새로 고친 직후에는 서버가 보낸 조각의 숨은 사본이 잠깐 남아 같은 글이 둘로 잡힌다. `lib/watch.ts` 가 사본이 사라질 때까지 기다린다.
 
 ## 고침 대기 표시
 
@@ -39,7 +43,7 @@ E2E_BASE=http://127.0.0.1:3616 node node_modules/@playwright/test/cli.js test
 
 | 폴더 | 내용 |
 |---|---|
-| `lib/` | 화면 조작(`register` · `result` · `infer`), 받은 CSV(`csv`), 콘솔 · 확인 창(`watch`), 상태 파일(`state`), 표시(`pending`) |
+| `lib/` | 화면 조작(`register` · `result` · `infer` · `train` · `pages`), 받은 CSV(`csv`), 콘솔 · 확인 창(`watch`), 상태 파일(`state`), 표시(`pending`) |
 | `specs/` | 시험. 제목의 첫 낱말이 시험 번호 |
 | `fixtures/` | 견본과 기대 파일 |
-| `stack/` | 시험 전용 스택 |
+| `stack/` | 시험 전용 스택. `llm-recordings/` 는 언어 모델이 꺼져 있을 때 되풀이할 답(공개 데이터로 돌린 것) |
