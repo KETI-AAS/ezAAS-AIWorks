@@ -137,6 +137,7 @@ export function TextField({
   value,
   placeholder,
   error,
+  locked = false,
   className,
   onBlur,
   onChange,
@@ -146,6 +147,8 @@ export function TextField({
   value: string
   placeholder: string
   error?: string
+  /** 고칠 수 없는 값(이미 등록된 데이터셋의 이름) */
+  locked?: boolean
   className?: string
   onBlur: () => void
   onChange: (v: string) => void
@@ -155,13 +158,14 @@ export function TextField({
       <input
         id={id}
         value={value}
+        readOnly={locked}
         maxLength={120}
         placeholder={placeholder}
         aria-invalid={!!error}
         aria-describedby={describedBy(id, error)}
         onBlur={onBlur}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(controlClass(!!error), "h-11")}
+        className={cn(controlClass(!!error), "h-11", locked && "bg-muted text-muted-foreground")}
       />
     </Field>
   )

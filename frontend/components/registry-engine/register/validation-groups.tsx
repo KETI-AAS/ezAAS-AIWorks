@@ -1,6 +1,7 @@
 "use client"
 
 import { Check, Loader2, X } from "lucide-react"
+import { Fragment } from "react"
 
 import type { CheckLine, ValidationGroup, Tone } from "@/lib/register/validation-view"
 import { cn } from "@/lib/utils"
@@ -18,12 +19,12 @@ function Marker({ tone }: { tone: Tone }) {
 }
 
 /** 검사 줄들(상태 표시 + 이름 + 낱말 + 글). 데이터셋 · 모델 카드가 같은 모양으로 쓴다. */
-export function CheckLines({ groupKey, lines }: { groupKey: ValidationGroup["key"]; lines: CheckLine[] }) {
+export function CheckLines({ groupKey, lines, below }: { groupKey: ValidationGroup["key"]; lines: CheckLine[]; /** 줄 이름 → 그 줄 아래에 붙일 것 */ below?: Partial<Record<string, React.ReactNode>> }) {
   return (
     <ul className="flex list-none flex-col gap-1.5 p-0">
       {lines.map((l) => (
+        <Fragment key={l.key}>
         <li
-          key={l.key}
           data-testid={`validation-line-${groupKey}-${l.key}`}
           data-tone={l.tone}
           className={cn("flex items-start gap-2.5 rounded-lg px-3 py-2 text-[14.5px]", l.tone === "warn" ? "bg-[color:var(--reg-warn-bg)]" : l.tone === "err" ? "bg-[color:var(--reg-err-bg)]" : "bg-card")}
@@ -48,6 +49,8 @@ export function CheckLines({ groupKey, lines }: { groupKey: ValidationGroup["key
             {l.text && <p className={cn("break-words text-[13.5px]", l.tone === "warn" ? "text-[color:var(--reg-warn-fg)]" : l.tone === "err" ? "text-[color:var(--reg-err-fg)]" : "text-muted-foreground")}>{l.text}</p>}
           </div>
         </li>
+        {below?.[l.key] ? <li>{below[l.key]}</li> : null}
+        </Fragment>
       ))}
     </ul>
   )

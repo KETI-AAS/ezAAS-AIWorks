@@ -6,6 +6,7 @@ import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { TrainOutput } from "@/components/deploy-engine/training/train-output"
+import { TrainRunAnalysis } from "@/components/deploy-engine/training/train-run-analysis"
 import { TrainResultPanel } from "@/components/deploy-engine/training/train-result-panel"
 import { useTrainRun } from "@/hooks/use-train-run"
 import { cancelTrainRun } from "@/lib/deploy-engine/client"
@@ -77,6 +78,7 @@ export function TrainRunStatus({ jobId }: { jobId: number }) {
       )}
       <TrainOutput key={jobId} jobId={jobId} finished={finished} />
       <TrainResultPanel jobId={jobId} status={job?.status ?? null} />
+      {job?.status === "succeeded" ? <TrainRunAnalysis key={`analysis-${jobId}`} jobId={jobId} /> : null}
     </section>
   )
 }

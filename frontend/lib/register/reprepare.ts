@@ -1,6 +1,7 @@
 // 올리기 검사(준비 잡)가 실패로 끝난 판에 「다시 준비」 를 보일지 · 그 글. React 없음.
 // 사람이 다시 눌러 볼 만한 실패만 허용한다: 사람이 보는 차례(prep.needs_review — 관리자 승인 · 거절 길이 따로 있다)와
 // 검사가 거절한 것(prep.scan_malicious 악성 · prep.scan_unreadable 끝까지 검사할 수 없음 — 같은 파일은 같은 결과다)은 단추를 두지 않는다.
+import { TRANSIENT_BUILD_REASONS } from "@/lib/deploy-engine/build-reason-words"
 import type { ModelVersionStatus } from "@/lib/deploy-engine/client"
 import type { EngineJobInput } from "@/lib/jobs/engine-jobs"
 import { hrefOfEngineJob, titleOfEngineJob } from "@/lib/jobs/engine-jobs"
@@ -58,7 +59,7 @@ export function reprepareActivity(versionId: number, jobId: number): EngineJobIn
 //  · 빌드 · 시험 실패 {"notices": [..., "build_reason:<낱말>"]} · "trial_reason:<낱말>"(prep/gates.py decide → failures.py)
 // 빌드 까닭은 잡의 gate_issues.build.reason 에도 같은 낱말로 있다. DE 38035d1 부터 엔진 GET 이 둘을 싣는다 —
 // error.detail(/prep-jobs · /model-versions prepare.error · prep.* 실패만) · gate_issues(/prep-jobs). canReprepare(모델 상세 단추)는 바꾸지 않는다.
-const TRANSIENT_REASONS = new Set(["workspace_failed", "start_timeout"])
+const TRANSIENT_REASONS = new Set([...TRANSIENT_BUILD_REASONS, "workspace_failed", "start_timeout"])
 const REASON_PREFIXES = ["build_reason:", "trial_reason:"]
 
 const str = (v: unknown): v is string => typeof v === "string" && v !== ""

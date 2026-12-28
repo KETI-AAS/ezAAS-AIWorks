@@ -70,8 +70,8 @@ test("모델 파일을 올리기 전에는 아무것도 만들어지지 않았�
   const { view } = await viewOf()
   assert.equal(view.kind, "none")
   assert.deepEqual(brief(view), ["entry.py:waiting", "requirements.txt:waiting", "meta.json:waiting", "model/(모델 파일):waiting", "reference/input.json:waiting", "reference/output.json:none"])
-  assert.equal(rowOf(view, "entry.py").note, "② 모델 파일을 올리면 생겨요")
-  assert.equal(rowOf(view, "reference/input.json").note, "① 데이터셋을 올리면 생겨요")
+  assert.equal(rowOf(view, "entry.py").note, "모델 파일을 올리면 생겨요")
+  assert.equal(rowOf(view, "reference/input.json").note, "데이터셋을 올리면 생겨요")
   assert.equal(P.packageHeadline(view), "모델 파일을 올리면 AI 엔진이 받을 묶음이 여기에 만들어져요.")
 })
 
@@ -80,8 +80,8 @@ test("모델 파일 하나 + 데이터셋: 실행 코드 · 패키지 목록 · 
   assert.equal(view.kind, "built")
   assert.deepEqual(brief(view), ["entry.py:ready", "requirements.txt:ready", "meta.json:ready", "model/model.cbm:ready", "reference/input.json:ready", "reference/output.json:none"])
   assert.equal(rowOf(view, "entry.py").origin, "자동 생성(우리 실행 코드)")
-  assert.equal(rowOf(view, "model/model.cbm").origin, "② 모델 파일(m.cbm)")
-  assert.equal(rowOf(view, "reference/input.json").origin, "① 데이터셋 앞 1줄 · 입력 열 2개")
+  assert.equal(rowOf(view, "model/model.cbm").origin, "모델 파일(m.cbm)")
+  assert.equal(rowOf(view, "reference/input.json").origin, "데이터셋 앞 1줄 · 입력 열 2개")
   assert.equal(P.packageHeadline(view), "등록할 때 만드는 묶음 — 파일 5개 중 준비됨 5")
 })
 
@@ -89,7 +89,7 @@ test("위 칸을 바꾸면 바로 바뀐다: 데이터셋을 빼면 기준 입�
   const model = new File(["x"], "m.cbm")
   const noData = (await viewOf({ path: "files", modelFile: model })).view
   assert.equal(rowOf(noData, "reference/input.json").status, "waiting")
-  assert.equal(rowOf(noData, "reference/input.json").note, "① 데이터셋을 올리면 생겨요")
+  assert.equal(rowOf(noData, "reference/input.json").note, "데이터셋을 올리면 생겨요")
   assert.equal(rowOf(noData, "entry.py").status, "waiting", "기준 입력이 없으면 묶음을 지을 수 없어 실행 코드도 아직")
   const own = (await viewOf({ path: "files", modelFile: model, datasetFile: dataset(), inputFile: new File(["a,b\n1,2\n"], "mine.csv") })).view
   assert.equal(rowOf(own, "reference/input.json").origin, "직접 올림(mine.csv)")
@@ -172,7 +172,7 @@ test("화면: 맨 아래 한 칸(단계가 아님) — 파일 줄 · 어디서 �
   assert.ok(!S.remainingRows(status).some((r) => /서빙|묶음/.test(r.label)))
   // 단독으로 그리면 줄마다 상태 낱말이 보인다
   const alone = text(renderToStaticMarkup(React.createElement(ServingPackage, { scope, draft, check, read: null })))
-  for (const w of ["entry.py", "requirements.txt", "meta.json", "model/model.cbm", "reference/input.json", "reference/output.json", "자동 생성(우리 실행 코드)", "준비됨", "없어도 돼요", "① 데이터셋 앞 1줄 · 입력 열 2개"]) assert.ok(alone.includes(w), w)
+  for (const w of ["entry.py", "requirements.txt", "meta.json", "model/model.cbm", "reference/input.json", "reference/output.json", "자동 생성(우리 실행 코드)", "준비됨", "없어도 돼요", "데이터셋 앞 1줄 · 입력 열 2개"]) assert.ok(alone.includes(w), w)
 })
 
 test("잘못 올린 모델 파일(꼴이 다름 · 읽지 못함)은 칸의 오류와 같은 말이 묶음 줄에도 문제로 적힌다 — 칸은 ✓ 인데 묶음은 준비됨인 어긋남이 없다", async () => {

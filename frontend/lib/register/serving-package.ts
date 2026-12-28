@@ -29,8 +29,8 @@ export type ModelReadOut = { of: File; done: boolean; facts: ModelFacts | null; 
 
 export type PackageView = { rows: PackageRow[]; ready: number; waiting: number; problem: number; /** 있거나 생길 파일(폴더 줄 · 없어도 되는 줄 말고) 수 */ files: number; kind: "none" | "zip" | "built" }
 
-const WAIT_MODEL = "② 모델 파일을 올리면 생겨요"
-const WAIT_DATASET = "① 데이터셋을 올리면 생겨요"
+const WAIT_MODEL = "모델 파일을 올리면 생겨요"
+const WAIT_DATASET = "데이터셋을 올리면 생겨요"
 
 const dirRow = (path: string, note: string | null = null): PackageRow => ({ path, depth: 0, dir: true, origin: "", status: "ready", note })
 const part = (path: string, origin: string, status: PartStatus, note: string | null = null, depth: 0 | 1 = 0): PackageRow => ({ path, depth, dir: false, origin, status, note })
@@ -56,10 +56,10 @@ function emptyRows(draft: Pick<Draft, "datasetFile">): PackageRow[] {
     part("requirements.txt", "자동 생성", "waiting", WAIT_MODEL),
     part("meta.json", "자동 생성", "waiting", WAIT_MODEL),
     dirRow("model/"),
-    part("model/(모델 파일)", "② 모델 파일", "waiting", "② 모델 파일을 올려 주세요", 1),
+    part("model/(모델 파일)", "모델 파일", "waiting", "모델 파일을 올려 주세요", 1),
     dirRow("reference/"),
-    part("reference/input.json", draft.datasetFile ? "① 데이터셋 앞 줄" : "① 데이터셋 앞 줄(또는 직접 올림)", "waiting", draft.datasetFile ? WAIT_MODEL : WAIT_DATASET, 1),
-    part("reference/output.json", "직접 올림(선택)", "none", "없어도 등록돼요", 1),
+    part("reference/input.json", "데이터셋 앞 줄", "waiting", draft.datasetFile ? WAIT_MODEL : WAIT_DATASET, 1),
+    part("reference/output.json", "넣지 않음", "none", "없어도 등록돼요", 1),
   ]
 }
 
@@ -85,21 +85,21 @@ function builtRows(draft: Pick<Draft, "modelFile" | "datasetFile" | "inputFile" 
   const input: { origin: string; status: PartStatus; note: string | null } = draft.inputFile
     ? { origin: `직접 올림(${draft.inputFile.name})`, status: check.states.input.kind === "ok" ? "ready" : check.states.input.kind === "error" ? "problem" : "waiting", note: check.states.input.kind === "error" ? check.states.input.message : null }
     : check.autoInput
-      ? { origin: `① 데이터셋 앞 ${check.autoInput.rows}줄 · 입력 열 ${check.autoInput.columns}개`, status: "ready", note: null }
+      ? { origin: `데이터셋 앞 ${check.autoInput.rows}줄 · 입력 열 ${check.autoInput.columns}개`, status: "ready", note: null }
       : draft.datasetFile
-        ? { origin: "① 데이터셋 앞 줄", status: check.states.input.kind === "checking" ? "waiting" : "problem", note: gap("model.input") }
-        : { origin: "① 데이터셋 앞 줄(또는 직접 올림)", status: "waiting", note: WAIT_DATASET }
+        ? { origin: "데이터셋 앞 줄", status: check.states.input.kind === "checking" ? "waiting" : "problem", note: gap("model.input") }
+        : { origin: "데이터셋 앞 줄", status: "waiting", note: WAIT_DATASET }
 
   const out: PackageRow = draft.answerFile
     ? part("reference/output.json", `직접 올림(${draft.answerFile.name})`, check.states.answer.kind === "ok" ? "ready" : check.states.answer.kind === "error" ? "problem" : "waiting", check.states.answer.kind === "error" ? check.states.answer.message : null, 1)
-    : part("reference/output.json", "직접 올림(선택)", "none", "없어도 등록돼요", 1)
+    : part("reference/output.json", "넣지 않음", "none", "없어도 등록돼요", 1)
 
   return [
     part("entry.py", "자동 생성(우리 실행 코드)", codeStatus.status, codeStatus.note),
     part("requirements.txt", "자동 생성", codeStatus.status, codeStatus.note),
     part("meta.json", "자동 생성", codeStatus.status, codeStatus.note),
     dirRow("model/"),
-    part(`model/${modelName}`, `② 모델 파일(${file.name})`, wrong ? "problem" : modelState.kind === "ok" ? "ready" : modelState.kind === "error" ? "problem" : "waiting", wrong ?? (modelState.kind === "error" ? modelState.message : null), 1),
+    part(`model/${modelName}`, `모델 파일(${file.name})`, wrong ? "problem" : modelState.kind === "ok" ? "ready" : modelState.kind === "error" ? "problem" : "waiting", wrong ?? (modelState.kind === "error" ? modelState.message : null), 1),
     dirRow("reference/"),
     part("reference/input.json", input.origin, input.status, input.note, 1),
     out,
