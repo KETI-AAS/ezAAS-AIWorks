@@ -46,8 +46,11 @@ export function useTableFile(file: File | null): TableFile {
   return { table: known.csv ?? file, error: read.ok ? null : read.reason, excel: { sheets: read.sheets, sheet, read }, chooseSheet }
 }
 
-/** 데이터셋 파일 칸 아래: 읽은 시트 · 버린 줄 · 못 읽은 까닭 · (여럿이면) 시트 고르기. */
-export function ExcelSheetLine({ excel, onChoose }: { excel: ExcelView | null; onChoose: (sheet: number) => void }) {
+const HEADERS_SHOWN = 6
+
+/** 데이터셋 파일 칸 아래: 읽은 시트 · 버린 줄 · 제목 줄로 읽은 글 · 못 읽은 까닭 · (여럿이면) 시트 고르기.
+ * mismatch: 읽은 열이 AAS 와 맞지 않는다. 엑셀에서는 제목 줄을 잘못 짚은 탓일 수 있어(빈 제목 칸 · 표 위의 머리글) 그 원인과 할 일을 말한다. */
+export function ExcelSheetLine({ excel, mismatch = false, onChoose }: { excel: ExcelView | null; mismatch?: boolean; onChoose: (sheet: number) => void }) {
   if (!excel) return null
   const { read, sheets, sheet } = excel
   const text = !read
@@ -55,11 +58,18 @@ export function ExcelSheetLine({ excel, onChoose }: { excel: ExcelView | null; o
     : read.ok
       ? `엑셀 시트 〈${sheets[sheet]}〉에서 ${read.rows.length}행을 읽었어요.${read.dropped > 0 ? ` 제목 줄 위 ${read.dropped}줄은 뺐어요.` : ""} 등록할 때 이 시트만 CSV 파일로 바꿔 올려요.`
       : read.reason
+  const names = read?.ok ? read.headers.slice(0, HEADERS_SHOWN).join(" · ") + (read.headers.length > HEADERS_SHOWN ? ` 외 ${read.headers.length - HEADERS_SHOWN}개` : "") : null
   return (
     <div data-excel-sheet={!read ? "reading" : read.ok ? "ok" : "fail"} className="flex flex-col gap-2 text-sm md:col-span-2">
       <p role="status" className={read && !read.ok ? "text-destructive" : "text-muted-foreground"}>
         {text}
       </p>
+      {names !== null ? (
+        <p data-excel-headers={mismatch ? "doubt" : "ok"} className={mismatch ? "text-destructive" : "text-muted-foreground"}>
+          제목 줄로 읽은 글: {names}
+          {mismatch ? ". 이 글이 열 이름이 아니면 제목 줄을 잘못 찾은 거예요. 엑셀에서 이름이 빈 열에 이름을 적고, 표 위에 다른 글이 있으면 지운 뒤 다시 올려 주세요." : null}
+        </p>
+      ) : null}
       {sheets.length > 1 ? (
         <label className="flex flex-wrap items-center gap-2 font-semibold">
           시트

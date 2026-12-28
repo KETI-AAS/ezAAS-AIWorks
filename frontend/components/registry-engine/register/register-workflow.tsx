@@ -230,6 +230,7 @@ export function RegisterWorkflow() {
       : null,
   })
   const reads: FileReads = { of: { dataset: tableFile, input: null, answer: null }, head: datasetHead, labels: datasetLabels, input: null, answer: null }
+  const datasetRead = facts && tableFile && !tableError ? datasetView(tableFile, reads, facts, picks) : null
 
   /* 필수 칸 · 등록 조건 */
   const modelErrors = validateModel(modelForm, modelFile)
@@ -507,10 +508,10 @@ export function RegisterWorkflow() {
                       />
                     </div>
                     <HubDatasetLine got={hubDataset} current={datasetFile} onChoose={(name) => void fetchHubDataset(picked.item.instance_key, name)} />
-                    <ExcelSheetLine excel={excel} onChoose={chooseSheet} />
-                    {facts && tableFile && !tableError ? (
+                    <ExcelSheetLine excel={excel} mismatch={datasetRead?.state === "read" && datasetRead.verdict.tone === "fail"} onChoose={chooseSheet} />
+                    {datasetRead ? (
                       <div className="md:col-span-2">
-                        <DatasetRead view={datasetView(tableFile, reads, facts, picks)} />
+                        <DatasetRead view={datasetRead} />
                       </div>
                     ) : null}
                     <SelectField

@@ -25,6 +25,7 @@ const dir = join(root, "../services/registry-engine/tests/fixtures/excel")
 const cases = JSON.parse(readFileSync(join(dir, "cases.json"), "utf8"))
 const book = (name) => new File([readFileSync(join(dir, name))], name)
 // 받은 곳의 줄바꿈 설정(CRLF)을 되돌린다
+const ISO_EDGES = ["2026-01-02", "2026-01-02T08:29:59.99999979045242400", "08:30", "PT30H5M0.000S", "1900-02-27", "2026-02-30", "", "T", "n/a"]
 const csvText = (name) => readFileSync(join(dir, name), "utf8").replaceAll("\r\n", "\n")
 
 for (const c of cases.tables)
@@ -65,6 +66,17 @@ test("여러 시트면 파일 이름에 시트를 적고, 하나면 엑셀 이�
 test("수 · 날짜 글의 가장자리는 서비스와 같다", () => {
   assert.deepEqual(["1E+20", "1E+21", "1E-6", "-1.25E-7", "100", "abc"].map(X.numberText), ["100000000000000000000", "1e+21", "0.000001", "-1.25e-7", "100", "abc"])
   assert.deepEqual(["1", "59", "61", "-1", "2958466"].map((v) => X.dateText(v, "date", false)), ["1900-01-01", "1900-02-28", "1900-03-01", "-1", "2958466"])
+})
+
+test("Strict 날짜 글의 가장자리는 서비스와 같다", () => {
+  const read = (style, date1904 = false) => (v) => X.isoText(v, style, date1904)
+  assert.deepEqual(ISO_EDGES.map(read(null)), ["2026-01-02", "2026-01-02T08:30:00", "08:30:00", "30:05:00", "1900-02-28", null, null, null, null])
+  assert.deepEqual([read("datetime")("2026-01-03"), read("date", true)("2026-01-02"), read(null, true)("1903-12-31")], ["2026-01-03T00:00:00", "2026-01-02", null])
+})
+
+test("열 이름과 칸 글의 _xHHHH_ 는 한 번만 푼다", async () => {
+  const read = await X.readExcel(book("excel-crlf.xlsx"))
+  assert.deepEqual([read.headers[0], read.rows[1][1]], ["temp\n(C)", "a_x000D_b"])
 })
 
 test("열 설명표 시트는 데이터로 읽지 않는다", async () => {

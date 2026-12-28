@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.dataset_summary import summarize
-from app.dataset_summary_xlsx import NoTable, date_text, number_text, read_table
+from app.dataset_summary_xlsx import NoTable, date_text, iso_text, number_text, read_table
 
 HERE = Path(__file__).parent / "fixtures" / "excel"
 CASES = json.loads((HERE / "cases.json").read_text("utf-8"))
@@ -45,3 +45,13 @@ def test_날짜_칸은_요약에서_datetime_이다():
 def test_수와_날짜_글의_가장자리():
     assert [number_text(v) for v in ("1E+20", "1E+21", "1E-6", "-1.25E-7", "100", "abc")] == ["100000000000000000000", "1e+21", "0.000001", "-1.25e-7", "100", "abc"]
     assert [date_text(v, "date", False) for v in ("1", "59", "61", "-1", "2958466")] == ["1900-01-01", "1900-02-28", "1900-03-01", "-1", "2958466"]
+
+
+def test_Strict_날짜_글의_가장자리는_화면과_같다():
+    edges = ["2026-01-02", "2026-01-02T08:29:59.99999979045242400", "08:30", "PT30H5M0.000S", "1900-02-27", "2026-02-30", "", "T", "n/a"]
+    assert [iso_text(v, None, False) for v in edges] == ["2026-01-02", "2026-01-02T08:30:00", "08:30:00", "30:05:00", "1900-02-28", None, None, None, None]
+    assert [iso_text("2026-01-03", "datetime", False), iso_text("2026-01-02", "date", True), iso_text("1903-12-31", None, True)] == ["2026-01-03T00:00:00", "2026-01-02", None]
+
+
+def test_Strict_날짜_칸도_요약에서_datetime_이다():
+    assert summarize(str(HERE / "excel-strict.xlsx"), "xlsx", 1)["column_types"][:2] == ["datetime", "datetime"]

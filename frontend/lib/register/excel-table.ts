@@ -44,6 +44,10 @@ const plain = (s: string) =>
     hex ? String.fromCodePoint(parseInt(hex, 16)) : dec ? String.fromCodePoint(Number(dec)) : (ENTITY[name] ?? all),
   )
 
+/** 칸의 글에만 쓰는 _xHHHH_ 표기(_x000D_ = CR · _x005F_ = 글자 그대로의 밑줄)를 풀고 줄바꿈을 LF 로 맞춘다. 빈 글자(0000)와 반쪽 글자(D800~DFFF)는 저장할 수 없어 적힌 그대로 둔다. */
+const cellWords = (s: string) =>
+  (s.includes("_x") ? s.replace(/_x(?!0000|[dD][89a-fA-F])([\da-fA-F]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))) : s).replace(/\r\n?/g, "\n")
+
 const ATTR = new Map<string, RegExp>() // 칸마다 새로 만들면 큰 시트에서 느리다
 /** 이름공간 앞붙이를 뗀 이름으로 속성 하나. 없으면 null. */
 function attr(attrs: string, name: string): string | null {
@@ -90,7 +94,9 @@ async function openBook(file: Blob, items: ZipItem[]): Promise<Book> {
   const out: Book = { sheets: [], date1904: false }
   for (const t of tags(book)) {
     if (!t.open) continue
-    if (t.name === "workbookPr") out.date1904 = ["1", "true"].includes(attr(t.attrs, "date1904") ?? "")
+    // Excel 은 끝에 <x15:workbookPr> 를 하나 더 쓴다. 이 속성이 없는 태그는 앞에서 읽은 값을 바꾸지 않는다
+    const base = t.name === "workbookPr" ? attr(t.attrs, "date1904") : null
+    if (base !== null) out.date1904 = ["1", "true"].includes(base)
     if (t.name !== "sheet" || (attr(t.attrs, "state") ?? "visible") !== "visible") continue
     const path = targets.get(attr(t.attrs, "id") ?? "")
     if (path) out.sheets.push({ name: attr(t.attrs, "name") ?? "", path })
@@ -107,7 +113,7 @@ function sharedStrings(xml: string | null): string[] {
     if (t.name === "rPh") phonetic = t.open && !t.close
     else if (t.name === "si") {
       if (t.open) text = ""
-      if (t.close) out.push(text)
+      if (t.close) out.push(cellWords(text))
     } else if (t.name === "t" && t.open && !t.close && !phonetic) text += plain(t.text)
   }
   return out
@@ -134,9 +140,11 @@ function dateStyles(xml: string | null): (DateKind | null)[] {
   const custom = new Map<string, string>()
   const out: (DateKind | null)[] = []
   let inside = false
+  let formats = false // 조건부 서식(dxfs)의 numFmt 는 번호가 겹쳐도 칸 서식이 아니다
   if (xml !== null)
     for (const t of tags(xml)) {
-      if (t.name === "numFmt" && t.open) custom.set(attr(t.attrs, "numFmtId") ?? "", attr(t.attrs, "formatCode") ?? "")
+      if (t.name === "numFmts") formats = t.open && !t.close
+      else if (t.name === "numFmt" && t.open && formats) custom.set(attr(t.attrs, "numFmtId") ?? "", attr(t.attrs, "formatCode") ?? "")
       else if (t.name === "cellXfs") inside = t.open && !t.close
       else if (t.name === "xf" && t.open && inside) {
         const id = attr(t.attrs, "numFmtId") ?? "0"
@@ -177,6 +185,28 @@ export function dateText(raw: string, kind: DateKind, date1904: boolean): string
   return kind === "date" && ms === 0 ? date : `${date}T${clockText(ms)}`
 }
 
+const ISO = /^(?:(\d{4})-(\d\d)-(\d\d))?(?:T?(\d\d):(\d\d)(?::(\d\d(?:\.\d+)?))?)?Z?$/
+const SPAN = /^PT(\d+)H(\d+)M(\d+(?:\.\d+)?)S$/
+
+/** Strict 형식의 날짜 칸(t="d")은 수가 아니라 ISO 글이다(08:30 이 08:29:59.99999979 로 적힌다). 날짜 수로 되돌려 같은 길로 읽는다. 날짜 글이 아니면 null. */
+export function isoText(raw: string, style: DateKind | null, date1904: boolean): string | null {
+  const span = SPAN.exec(raw)
+  const m = span ? null : ISO.exec(raw)
+  if (!span && !m?.[1] && !m?.[4]) return null
+  const [h, min, s] = span ? span.slice(1) : m!.slice(4)
+  const clock = (Number(h ?? 0) * 3600 + Number(min ?? 0) * 60 + Number(s ?? 0)) / 86_400
+  if (!span && !m![1]) return dateText(String(clock), "time", date1904)
+  let day = 0
+  if (!span) {
+    const at = new Date(`${m![1]}-${m![2]}-${m![3]}T00:00:00Z`)
+    if (Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== raw.slice(0, 10)) return null
+    day = Math.round((at.getTime() - Date.UTC(1899, 11, 30)) / DAY)
+  }
+  // Excel 은 1904 체계에서도 지난 시간을 1899-12-30 부터 센다
+  const serial = day - (date1904 ? 1462 : 0) + clock
+  return serial < 0 ? null : dateText(String(serial), style ?? (span ? "elapsed" : h === undefined ? "date" : "datetime"), date1904)
+}
+
 // ── 시트 ──
 
 type Cell = { text: string; /** 글 칸(제목이 될 수 있다)인가 */ word: boolean }
@@ -204,13 +234,14 @@ function* sheetRows(xml: string, strings: string[], styles: (DateKind | null)[],
       if (formula && kind !== "str") throw new Refused(EXCEL_FORMULA)
       return
     }
+    const iso = kind === "d" ? isoText(value, date ?? null, date1904) : null
     const cell: Cell =
       kind === "s"
         ? { text: strings[Number(value)] ?? "", word: true }
         : kind === "b"
           ? { text: value === "1" ? "true" : "false", word: false }
           : kind !== "n"
-            ? { text: value, word: true }
+            ? { text: iso ?? cellWords(value), word: iso === null }
             : { text: date ? dateText(value, date, date1904) : numberText(value), word: false }
     if (cell.text.trim() !== "") row.set(at, cell)
   }

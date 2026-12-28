@@ -40,6 +40,9 @@ const { aasFactsOf } = await load("lib/register/draft.ts")
 const { sample } = await load("lib/data-source/sample.ts")
 const { HubDatasetLine, ModelAutoCheck, RegisterNotices } = await load("components/registry-engine/register/auto-check.tsx")
 const { ExcelSheetLine } = await load("components/registry-engine/register/excel-sheet.tsx")
+const { excelCsvFile, readExcel } = await load("lib/register/excel-table.ts")
+const { readDatasetHead } = await load("lib/register/bundle/auto-input.ts")
+const { datasetView } = await load("lib/register/register-plan.ts")
 const { usePrepExtras } = await load("components/registry-engine/register/prep-extras.tsx")
 const { CheckLines } = await load("components/registry-engine/register/validation-groups.tsx")
 const { TextField } = await load("components/registry-engine/register/register-form.tsx")
@@ -134,4 +137,18 @@ test("엑셀 줄: 읽은 시트 · 행 수 · 버린 줄 수를 말하고, 시�
   assert.match(fail, /data-excel-sheet="fail".*text-destructive.*까닭.*<select/)
   assert.match(line({ sheets: [], sheet: 0, read: null }), /읽고 있어요/)
   assert.equal(line(null), "")
+})
+
+test("엑셀 줄: 제목 줄로 읽은 글을 보이고, 열이 AAS 와 안 맞으면 제목 줄을 잘못 찾았을 수 있다는 원인과 할 일을 말한다", async () => {
+  // 첫 열 이름이 비고 자료가 모두 글인 Excel 저장본: 첫 자료 줄 a · m1 · OK 가 제목이 된다
+  const name = "excel-blank-name.xlsx"
+  const file = new File([readFileSync(join(root, "../services/registry-engine/tests/fixtures/excel", name))], name)
+  const read = await readExcel(file)
+  const line = (mismatch) => html(h(ExcelSheetLine, { excel: { sheets: read.sheets, sheet: 0, read }, mismatch, onChoose: none }))
+  const csv = excelCsvFile(name, read)
+  const head = await readDatasetHead(csv, facts.prefill.outputTarget.value)
+  const view = datasetView(csv, { of: { dataset: csv, input: null, answer: null }, head, labels: null, input: null, answer: null }, facts, { columns: [], fromAas: false })
+  assert.equal(view.verdict.tone, "fail", "화면은 이 판정일 때 mismatch 를 켠다")
+  assert.match(line(false), /제목 줄로 읽은 글: a · m1 · OK<\/p>/)
+  assert.match(line(true), /data-excel-headers="doubt".*a · m1 · OK\. 이 글이 열 이름이 아니면 제목 줄을 잘못 찾은 거예요\. 엑셀에서 이름이 빈 열에 이름을 적고/)
 })

@@ -6,7 +6,13 @@
     { "file": "title-rows.xlsx", "sheet": 0, "csv": "title-rows.csv", "sheets": ["Sheet1"], "dropped": 2 },
     { "file": "dates.xlsx", "sheet": 0, "csv": "dates.csv", "sheets": ["Sheet1"], "dropped": 0 },
     { "file": "merged.xlsx", "sheet": 0, "csv": "merged.csv", "sheets": ["Sheet1"], "dropped": 1 },
-    { "file": "raw-xml.xlsx", "sheet": 0, "csv": "raw-xml.csv", "sheets": ["raw"], "dropped": 0 }
+    { "file": "raw-xml.xlsx", "sheet": 0, "csv": "raw-xml.csv", "sheets": ["raw"], "dropped": 0 },
+    { "file": "excel-1904.xlsx", "sheet": 0, "csv": "excel-1904.csv", "sheets": ["Sheet1"], "dropped": 0 },
+    { "file": "libre-1904.xlsx", "sheet": 0, "csv": "excel-1904.csv", "sheets": ["Sheet1"], "dropped": 0 },
+    { "file": "excel-strict.xlsx", "sheet": 0, "csv": "excel-strict.csv", "sheets": ["Sheet1"], "dropped": 0 },
+    { "file": "excel-strict-1904.xlsx", "sheet": 0, "csv": "excel-1904.csv", "sheets": ["Sheet1"], "dropped": 0 },
+    { "file": "excel-cf.xlsx", "sheet": 0, "csv": "excel-cf.csv", "sheets": ["Sheet1"], "dropped": 0 },
+    { "file": "excel-crlf.xlsx", "sheet": 0, "csv": "excel-crlf.csv", "sheets": ["Sheet1"], "dropped": 0 }
   ],
   "refused": ["refuse-blank-name.xlsx", "refuse-formula.xlsx", "refuse-empty.xlsx"]
 }

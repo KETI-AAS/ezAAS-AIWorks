@@ -42,6 +42,13 @@ def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
+def _unescape(text: str) -> str:
+    """칸의 글에만 쓰는 _xHHHH_ 표기(_x000D_ = CR · _x005F_ = 글자 그대로의 밑줄)를 풀고 줄바꿈을 LF 로 맞춘다. 빈 글자(0000)와 반쪽 글자(D800~DFFF)는 저장할 수 없어 적힌 그대로 둔다."""
+    if "_x" in text:
+        text = re.sub(r"_x(?!0000|[dD][89a-fA-F])([0-9a-fA-F]{4})_", lambda m: chr(int(m[1], 16)), text)
+    return text.replace("\r\n", "\n").replace("\r", "\n") if "\r" in text else text
+
+
 def _member(zf: zipfile.ZipFile, name: str, limit: int | None = None):
     info = zf.getinfo(name)
     if info.file_size > (MAX_XML_BYTES if limit is None else limit):
@@ -56,7 +63,8 @@ def _data_sheets(zf: zipfile.ZipFile) -> tuple[list[tuple[str, str]], bool]:
     targets = {e.attrib.get("Id"): e.attrib.get("Target", "") for e in rels if e.attrib.get("Type", "/worksheet").endswith("/worksheet")}
     sheets, date1904 = [], False
     for e in book.iter():
-        if _local(e.tag) == "workbookPr":
+        # Excel 은 끝에 <x15:workbookPr> 를 하나 더 쓴다. 이 속성이 없는 태그는 앞에서 읽은 값을 바꾸지 않는다
+        if _local(e.tag) == "workbookPr" and "date1904" in e.attrib:
             date1904 = e.attrib.get("date1904") in ("1", "true")
         if _local(e.tag) != "sheet" or e.attrib.get("state", "visible") != "visible":
             continue
@@ -88,7 +96,8 @@ def _date_styles(zf: zipfile.ZipFile) -> dict[int, str]:
     if "xl/styles.xml" not in zf.namelist():
         return {}
     root = fromstring(_member(zf, "xl/styles.xml").read())
-    custom = {e.attrib.get("numFmtId"): e.attrib.get("formatCode", "") for e in root.iter() if _local(e.tag) == "numFmt"}
+    # 조건부 서식(dxfs)의 numFmt 는 번호가 겹쳐도 칸 서식이 아니다
+    custom = {e.attrib.get("numFmtId"): e.attrib.get("formatCode", "") for g in root if _local(g.tag) == "numFmts" for e in g}
     kinds = {}
     for group in (e for e in root.iter() if _local(e.tag) == "cellXfs"):
         for index, xf in enumerate(group):
@@ -149,6 +158,31 @@ def date_text(raw: str, kind: str, date1904: bool) -> str:
     return date if kind == "date" and ms == 0 else f"{date}T{_clock(ms)}"
 
 
+_ISO = re.compile(r"(?:([0-9]{4}-[0-9]{2}-[0-9]{2}))?(?:T?([0-9]{2}):([0-9]{2})(?::([0-9]{2}(?:\.[0-9]+)?))?)?Z?")
+_SPAN = re.compile(r"PT([0-9]+)H([0-9]+)M([0-9]+(?:\.[0-9]+)?)S")
+
+
+def iso_text(raw: str, style: str | None, date1904: bool) -> str | None:
+    """Strict 형식의 날짜 칸(t="d")은 수가 아니라 ISO 글이다(08:30 이 08:29:59.99999979 로 적힌다). 날짜 수로 되돌려 같은 길로 읽는다. 날짜 글이 아니면 None."""
+    span = _SPAN.fullmatch(raw)
+    m = None if span else _ISO.fullmatch(raw)
+    if not span and not (m and (m[1] or m[2])):
+        return None
+    h, minute, s = span.groups() if span else m.groups()[1:]
+    clock = (float(h or 0) * 3600 + float(minute or 0) * 60 + float(s or 0)) / 86_400
+    if not span and not m[1]:
+        return date_text(repr(clock), "time", date1904)
+    day = 0
+    if not span:
+        try:
+            day = (dt.date.fromisoformat(m[1]) - dt.date(1899, 12, 30)).days
+        except ValueError:
+            return None
+    # Excel 은 1904 체계에서도 지난 시간을 1899-12-30 부터 센다
+    serial = day - (1462 if date1904 else 0) + clock
+    return None if serial < 0 else date_text(repr(serial), style or ("elapsed" if span else "datetime" if h else "date"), date1904)
+
+
 def _column(ref: str, fallback: int) -> int:
     letters = re.match(r"[A-Z]+", ref or "")
     if not letters:
@@ -165,7 +199,7 @@ def _cell(c) -> tuple[str, str] | None:
     if kind == "inlineStr":
         # 읽는 법 표시(rPh)의 글은 뺀다
         text = "".join(t.text or "" for e in c for p in e if _local(p.tag) in ("t", "r") for t in p.iter() if _local(t.tag) == "t")
-        return ("text", text) if text else None
+        return ("text", _unescape(text)) if text else None
     value = next((e.text for e in c if _local(e.tag) == "v"), None)
     if value is None or value == "":
         return None
@@ -173,7 +207,7 @@ def _cell(c) -> tuple[str, str] | None:
         return ("s", value)
     if kind == "b":
         return ("number", "true" if value == "1" else "false")
-    return ("number" if kind == "n" else "text", value)
+    return ("number", value) if kind == "n" else ("text", _unescape(value))
 
 
 def _rows(zf: zipfile.ZipFile, path: str, limit: int | None = None, read: Callable = _cell) -> Iterator[dict[int, tuple[str, str]]]:
@@ -202,7 +236,7 @@ def _rows(zf: zipfile.ZipFile, path: str, limit: int | None = None, read: Callab
 def _si_text(si) -> str:
     """공유 글 하나. 읽는 법 표시(rPh)의 글은 빼고, 칸의 글(t · r/t)만 잇는다."""
     parts = [e for e in si if _local(e.tag) in ("t", "r")]
-    return "".join((t.text or "") for p in parts for t in p.iter() if _local(t.tag) == "t")
+    return _unescape("".join((t.text or "") for p in parts for t in p.iter() if _local(t.tag) == "t"))
 
 
 def _shared(zf: zipfile.ZipFile, wanted: set[int], check: Callable[[], None], limit: int | None = None) -> dict[int, str]:
@@ -289,10 +323,12 @@ def _table_rows(zf: zipfile.ZipFile, path: str, date1904: bool, check: Callable[
         kind, value = cell
         if (kind == "s" and int(value) in blank) or not value.strip():
             return None
-        if kind != "number" or c.attrib.get("t", "n") != "n":
-            return cell
         style = c.attrib.get("s", "0")
         date = kinds.get(int(style)) if style.isdigit() else None
+        if c.attrib.get("t") == "d" and (iso := iso_text(value, date, date1904)) is not None:
+            return (DATE, iso)
+        if kind != "number" or c.attrib.get("t", "n") != "n":
+            return cell
         return (DATE, date_text(value, date, date1904)) if date else (kind, number_text(value))
 
     return _rows(zf, path, read=read)
