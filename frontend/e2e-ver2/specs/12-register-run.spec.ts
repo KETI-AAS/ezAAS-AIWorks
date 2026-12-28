@@ -40,15 +40,14 @@ test("등16 정상 모델 등록 — 두 번 눌러도 하나", async ({ page, w
   await finalCheck(watch, () => expect(page.getByRole("heading", { level: 2, name: MODEL_TITLE.normal, exact: true })).toHaveCount(1))
 })
 
-test("등17 확률 모델 등록 — 준비 성공, 목록에 추론 가능", async ({ page, watch }) => {
+test("등17 확률 모델 등록 — 준비 성공, 모델 상세에 추론 가능", async ({ page, watch }) => {
   forget("probability")
   await reg.submitNew(page, INSTANCE.probability, { title: MODEL_TITLE.probability, bundle: BUNDLE.probability })
   const version = await waitResultPage(page)
   save("probability", { version, title: MODEL_TITLE.probability, url: page.url() })
   await waitPrep(page, "ok")
-  await page.goto("/models")
-  const row = page.getByRole("article").filter({ has: page.getByRole("heading", { name: MODEL_TITLE.probability, exact: true }) })
-  await finalCheck(watch, () => expect(row.getByText("추론 가능", { exact: true })).toBeVisible())
+  await page.goto(`/models/reg-${version}`)
+  await finalCheck(watch, () => expect(page.locator("main").getByText("추론 가능", { exact: true })).toBeVisible())
 })
 
 test("등18 없는 패키지 묶음 — 준비 실패, 멈춘 단계 · 까닭 · 할 일", async ({ page, watch }) => {

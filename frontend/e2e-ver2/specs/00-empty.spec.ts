@@ -7,7 +7,7 @@ test("공01 목록 셋 — 셋 다 0개, 오류 글 없음", async ({ page, watc
   await finalCheck(watch, async () => {
     for (const path of LISTS) {
       await page.goto(path)
-      await expect(page.locator("#result-count"), path).toHaveText("0개 / 전체 0개")
+      await expect(page.locator("#result-count").filter({ visible: true }), path).toHaveText("0개 / 전체 0개")
       await expect(page.locator('main [role="alert"]').filter({ hasText: /\S/ }), path).toHaveCount(0)
     }
   })
@@ -22,7 +22,7 @@ test("공03 빈 목록의 안내 — 조건을 빼라고 하지 않고 등록된
   const seen: { path: string; text: string }[] = []
   for (const path of LISTS) {
     await page.goto(path)
-    await expect(page.locator("#result-count")).toBeVisible()
+    await expect(page.locator("#result-count").filter({ visible: true })).toBeVisible()
     seen.push({ path, text: await page.locator("main").first().innerText() })
   }
   await finalCheck(watch, async () => {

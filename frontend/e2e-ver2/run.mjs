@@ -22,6 +22,8 @@ function setting(name) {
 }
 
 let interrupted = false
+// 학습 시험과, 끝난 학습이 있어야 하는 시험
+const TRAINING = /학\d\d |\[학습 뒤\]/
 const exec = (command, args, options = {}) =>
   new Promise((resolve) => {
     const child = spawn(command, args, { stdio: "inherit", cwd: here, ...options })
@@ -43,7 +45,7 @@ async function test() {
   rmSync(out, { force: true })
   const args = [cli, "test", "-c", config, "--reporter=list,json"]
   if (values.grep) args.push("--grep", values.grep)
-  if (values["no-train"]) args.push("--grep-invert", "학\\d\\d")
+  if (values["no-train"]) args.push("--grep-invert", TRAINING.source)
   const url = (port) => `http://127.0.0.1:${setting(port)}`
   const code = await exec(process.execPath, args, {
     env: {
@@ -63,7 +65,7 @@ function summarize(report) {
   const walk = (suite) => {
     for (const spec of suite.specs ?? []) {
       for (const t of spec.tests) {
-        if (/^학\d\d/.test(spec.title)) count.trainMs += t.results.reduce((sum, r) => sum + r.duration, 0)
+        if (TRAINING.test(spec.title)) count.trainMs += t.results.reduce((sum, r) => sum + r.duration, 0)
         if (t.status === "skipped") count.skipped++
         else if (t.status === "unexpected") count.failed++
         else if (t.expectedStatus === "failed") count.pending++

@@ -28,8 +28,9 @@ export async function continueWith(page: Page, name: string) {
   await expect(datasetTitle(page)).toBeVisible()
 }
 
-export const datasetTitle = (page: Page) => page.locator("#register-dataset-title")
-export const modelTitle = (page: Page) => page.locator("#register-model-title")
+// 같은 id 가 칸의 윗제목(h3)에도 있다.
+export const datasetTitle = (page: Page) => page.locator("input#register-dataset-title")
+export const modelTitle = (page: Page) => page.locator("input#register-model-title")
 export const datasetField = (page: Page) => page.getByRole("group", { name: /^데이터셋 파일/ })
 export const modelField = (page: Page) => page.getByRole("group", { name: /^모델 파일/ })
 export const datasetError = (page: Page) => page.locator("#register-dataset-file-error")

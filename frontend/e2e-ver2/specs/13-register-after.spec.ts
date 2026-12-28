@@ -42,3 +42,13 @@ test("등29 같은 AAS 의 데이터셋 자리 — 언제 새 버전이 되는�
     ),
   )
 })
+
+test("등30 2단계 「제목」 이름표를 누름 — 제목 입력 칸에 커서가 간다", async ({ page, watch }) => {
+  await reg.pickInstance(page, INSTANCE.normal)
+  await finalCheck(watch, async () => {
+    for (const [id, input] of [["register-dataset-title", reg.datasetTitle(page)], ["register-model-title", reg.modelTitle(page)]] as const) {
+      await page.locator(`label[for="${id}"]`).click()
+      await expect(input, id).toBeFocused()
+    }
+  })
+})

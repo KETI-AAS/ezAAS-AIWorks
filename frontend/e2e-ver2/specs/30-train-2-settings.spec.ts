@@ -1,5 +1,6 @@
 // 전처리 한 번(학10)으로 만든 화면을 이어 쓴다. 6단계는 화면이 들고 있는 전처리 결과가 있어야 열린다.
-// 순서가 뜻이 있다: 10 → 11 → 12 → 13 → 26 → 14(화면을 떠나므로 마지막).
+// 순서가 뜻이 있다: 10 → 11 → 12 → 13 → 공08 → 26 → 14(화면을 떠나므로 마지막).
+// 공08 은 관리 화면의 시험이지만 도는 학습이 있어야 해서, 전처리를 다시 돌리지 않고 여기 둔다.
 import type { BrowserContext, Page } from "@playwright/test"
 import fs from "node:fs"
 
@@ -100,6 +101,32 @@ test.describe("학습 설정 — 한 화면", () => {
     expect(sent).toHaveLength(1)
     await page.getByTestId("train-cancel").click()
     await finalCheck(watch, () => expect(train.trainState(page)).toHaveText("취소됨", { timeout: train.ENGINE_WAIT_MS }))
+  })
+
+  test("공08 관리에서 도는 학습 「작업 취소」 — 확인 창, 취소를 요청하고 취소됨 [학습 뒤]", async () => {
+    requirePrepared()
+    // 이 화면을 옮기면 전처리 결과가 사라진다. 관리 화면은 새 탭에서 연다.
+    const admin = await context.newPage()
+    const adminWatch = watchPage(admin)
+    await admin.goto("/admin")
+    await train.backToSettings(page)
+    await train.fillSettings(page, { iterations: LONG_ITERATIONS, threshold: EASY_THRESHOLD })
+    const job = await train.startTraining(page)
+    await admin.bringToFront()
+    const row = admin.getByTestId(`job-row-train-${job}`)
+    await row.getByRole("button", { name: "취소", exact: true }).click()
+    const dialog = admin.getByRole("dialog")
+    await expect(dialog).toContainText(`이 학습 작업(${job}번)을 취소할까요?`)
+    await dialog.getByRole("button", { name: "작업 취소", exact: true }).click()
+    await finalCheck(watch, async () => {
+      await expect(admin.getByText(`학습 작업 ${job}번 취소를 요청했습니다`, { exact: true })).toBeVisible()
+      await expect(row).toHaveAttribute("data-status", "canceled", { timeout: train.ENGINE_WAIT_MS })
+      await expect(row.getByRole("cell").nth(2)).toContainText("취소됨")
+      expect(adminWatch.errors(), "관리 화면의 콘솔 오류").toEqual([])
+    })
+    await admin.close()
+    await page.bringToFront()
+    await expect(train.trainState(page)).toHaveText("취소됨", { timeout: train.ENGINE_WAIT_MS })
   })
 
   test("학26 학습 화면 「취소」 — 한 번 묻는다", async () => {

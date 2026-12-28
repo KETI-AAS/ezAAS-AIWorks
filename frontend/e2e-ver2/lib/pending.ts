@@ -26,6 +26,7 @@ export const COLLEAGUE: Readonly<Record<string, string>> = {
   등10: "등록 2단계 파일 칸이 까닭을 바로 말함",
   등26: "등록 2단계 파일 칸이 까닭을 바로 말함",
   등27: "등록 2단계 파일 칸이 까닭을 바로 말함",
+  등30: "등록 2단계 제목의 이름표가 입력 칸에 이어지지 않음",
   등11: "등록 2단계의 엑셀 읽기",
   등12: "등록 2단계의 엑셀 읽기",
   학01: "학습 1단계에서 학습할 수 없는 모델 막기",
@@ -40,6 +41,7 @@ export const COLLEAGUE: Readonly<Record<string, string>> = {
   공19: "상세에서 뒤로 왔을 때 찾기 말",
   공21: "관리 요약의 준비 실패 셈",
   공22: "직접 등록한 모델의 AASX 받기",
+  공26: "마이페이지 탭 제목에 제품 이름이 두 번",
 }
 
 export function skipReason(title: string): string | undefined {
