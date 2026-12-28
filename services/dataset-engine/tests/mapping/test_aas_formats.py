@@ -1,8 +1,4 @@
 """프론트엔드 mock-aas 형식 / model_version.inputs(jsonb) 형식 호환."""
-import json
-
-import pytest
-
 from app.mapping.schemas.requirement import Attr
 
 
@@ -69,49 +65,3 @@ def test_include_targets_adds_outputs(service):
     assert [(r.input_id, r.name, r.role) for r in rs.inputs] == [
         ("in_01", "CU", "input"), ("in_02", "C/V SPEED", "input"), ("tg_01", "A1523", "target")]
     assert rs.inputs[-1].definition == "Etching rate"
-
-
-def _nameplate(inputs, outputs=None):
-    def items(ids):
-        return [i if isinstance(i, dict) else {"idShort": i, "modelType": "Property", "valueType": "xs:string", "value": "x"}
-                for i in ids]
-    groups = [("Inputs", inputs)] + ([("Outputs", outputs)] if outputs else [])
-    return {"submodels": [{"idShort": "AIModelNameplate", "id": "urn:sm:form", "modelType": "Submodel", "submodelElements": [
-        {"idShort": name, "modelType": "SubmodelElementCollection", "value": items(ids)} for name, ids in groups]}]}
-
-
-# 해시는 경고를 더하기 전의 값. 달라지면 저장된 매핑 명세를 다시 못 찾는다
-@pytest.mark.parametrize("ids, stored_hash", [
-    (["kind_of_input", "FeatureNames", "RowFormat"], "1da1b8b3b9e0f164a6e1811b2c87cd520fcb129d10f66386ca713270b4324be6"),
-    (["KindOfInput", "DimensionN", "Preprocessing"], "3b434121d11409917e072050eea35705fcef67bb1330173cb17467c36ae9c388"),
-])
-def test_template_items_read_as_inputs_get_notice(service, ids, stored_hash):
-    rs = service.parse_requirements(_nameplate(ids), include_targets=True)
-    assert rs.input_notice == "inputs_not_defined"
-    assert sum("Dimension1, Dimension2" in w for w in rs.warnings) == 1
-    # 알리기만 한다 — 읽은 입력과 순서, 해시는 그대로
-    assert [(r.name, r.order_index, r.role) for r in rs.inputs] == [(n, i, "input") for i, n in enumerate(ids)]
-    assert rs.content_hash == stored_hash
-
-
-def test_defined_inputs_get_no_notice(service):
-    old_outputs = _nameplate([_dim(1, "Information", "CU: copper")], outputs=["KindOfInput", "DimensionN"])
-    for env in (old_outputs, ETCH_NAMEPLATE, _nameplate(["Input_1"]),
-                {"inputs": [{"name": "RowFormat", "type": "string"}]}):
-        rs = service.parse_requirements(env, include_targets=True)
-        assert rs.input_notice is None
-        assert not any("Dimension1, Dimension2" in w for w in rs.warnings)
-
-
-def test_empty_numbered_dimension_gets_notice(service):
-    assert service.parse_requirements(_nameplate(["Dimension1"])).input_notice == "inputs_not_defined"
-
-
-def test_stored_requirements_without_notice_still_load(service):
-    rs = service.parse_requirements(_nameplate(["RowFormat"]))
-    path = service.repo.root / "requirements" / f"{rs.requirement_set_id}.json"
-    saved = json.loads(path.read_text(encoding="utf-8"))
-    del saved["input_notice"]
-    path.write_text(json.dumps(saved), encoding="utf-8")
-    old = service.get_requirements(rs.requirement_set_id)
-    assert old.input_notice is None and old.content_hash == rs.content_hash

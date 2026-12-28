@@ -227,8 +227,6 @@ export interface RequirementSet {
   model_version: string | null
   inputs: ModelInputRequirement[]
   warnings: string[]
-  /** 명판에 입력이 제대로 적혀 있지 않을 때 "inputs_not_defined" */
-  input_notice?: string | null
 }
 
 export type Tier = "recommended" | "needs_review" | "suspected_mismatch" | "excluded"

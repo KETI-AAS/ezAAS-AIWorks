@@ -254,29 +254,3 @@ test("떠나기 창: 도는 일이 학습이면 계속된다는 글, 섞이거�
   assert.match(navigatePrompt([job("upload", { stopsOnNavigate: true })]).message, /추론은 다시 실행해야/)
   assert.match(leavePrompt([job("upload", { breaksOnLeave: true })]).message, /끊깁니다/)
 })
-
-/* ── 2단계: 명판에 입력이 제대로 적혀 있지 않은 모델 ── */
-test("2단계: 입력이 적혀 있지 않은 명판은 표 위에 알리고, 적힌 명판에는 알리지 않으며 다른 경고 줄은 보이지 않는다", async () => {
-  const panel = async (version, notice) => {
-    serve({
-      [`catalog/models/${version}`]: { environment: {} },
-      "requirements/parse": {
-        requirement_set_id: "req_x", model_name: "시험", model_version: "1", input_notice: notice, warnings: ["RowFormat: 자료형 미확인"],
-        inputs: [{ input_id: "in_01", order_index: 0, name: "RowFormat", display_name: null, definition: null, semantic_id: null, is_required_input: true, role: "input", attributes: {} }],
-      },
-    })
-    const model = { id: `reg-${version}`, name: "시험", dataType: "정형" }
-    const view = mount(live.LiveUploadStep, { model, session: null, onConnected: noop, onReset: noop, onBack: noop, onNext: noop })
-    const found = where((el) => el.props.requirements && "needsAas" in el.props)
-    await view.until(() => view.find(found), "요구조건")
-    const text = textOf(view.find(found))
-    view.unmount()
-    return text
-  }
-  const warned = await panel(71, "inputs_not_defined")
-  assert.match(warned, /입력 항목이 제대로 적혀 있지 않아요[\s\S]*Dimension1, Dimension2[\s\S]*다시 등록해 주세요[\s\S]*RowFormat/)
-  assert.doesNotMatch(warned, /자료형 미확인/)
-  const clean = await panel(72, null)
-  assert.match(clean, /RowFormat/)
-  assert.doesNotMatch(clean, /제대로 적혀 있지 않아요|자료형 미확인/)
-})

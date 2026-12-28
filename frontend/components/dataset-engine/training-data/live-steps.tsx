@@ -222,14 +222,6 @@ function RequirementsPanel({
         <LoadingState label="모델 입력 요구조건을 불러오는 중" rows={3} />
       )}
 
-      {requirements?.set.input_notice === "inputs_not_defined" && (
-        <p className="flex gap-1.5 rounded-lg border border-warning/25 bg-warning/10 p-3 text-sm text-warning-strong">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          이 모델의 명판에 입력 항목이 제대로 적혀 있지 않아요. 아래는 명판에 적힌 그대로라 실제 입력 열과 다를 수 있고, 열이 맞춰지지 않으면 학습을 진행할 수 없어요.
-          명판의 Inputs 에 입력을 하나씩(Dimension1, Dimension2 …) 적은 AAS 로 다시 등록해 주세요.
-        </p>
-      )}
-
       {rows.length > 0 && (
         <div className="overflow-x-auto rounded-lg border border-border bg-background">
           <Table className="w-full min-w-[560px] text-xs">
