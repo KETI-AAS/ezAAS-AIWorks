@@ -93,7 +93,7 @@ test("남의 줄 · 학습이 아닌 줄은 버리고 그 보고도 읽지 않�
   assert.deepEqual(engineUrls(calls), [FIRST, "/train-runs/2/report"])
 })
 
-test("이름 · 데이터 · 만든 모델을 채운다. 보고 하나나 등록 목록을 못 읽어도 줄은 남고 그 칸만 빈다", async () => {
+test("이름 · 데이터 · 만든 모델을 채운다. 보고 하나나 등록 목록을 못 읽어도 줄은 남고 그 칸만 못 읽음이다", async () => {
   const routes = {
     [FIRST]: { items: [job(3, { status: "running", processed: 2, total: 10 }), job(2, { status: "mystery" }), job(1, { ai_model_version_id: null, status: "running" })] },
     "/train-runs/3/report": report(31, 12),
@@ -105,14 +105,29 @@ test("이름 · 데이터 · 만든 모델을 채운다. 보고 하나나 등록
   const { body, calls } = await ask(routes)
   const [a, b, c] = body.items
   assert.deepEqual([a.baseName, a.datasetName, a.produced], ["시험 모델 가", "시험 데이터 가", { label: "버전 12", href: "/models/reg-12" }])
-  assert.deepEqual([b.baseName, b.datasetName, b.produced, b.status, b.statusLabel], ["시험 모델 가", "—", null, null, "상태를 알 수 없음"])
-  assert.deepEqual([c.baseName, c.datasetName, c.produced, c.statusLabel], ["—", "—", null, "실행 중"])
+  assert.deepEqual([b.baseName, b.datasetName, b.produced, b.status, b.statusLabel], ["시험 모델 가", "못 읽음", "unread", null, "상태를 알 수 없음"])
+  assert.deepEqual([c.baseName, c.datasetName, c.produced, c.statusLabel], ["—", "데이터셋 999 (지워졌거나 쓸 수 없음)", null, "실행 중"])
   assert.equal(a.statusLabel, "실행 중 — 학습 2 / 10 회")
   assert.equal(engineUrls(calls).filter((u) => u.startsWith("/ai-ready-datasets")).length, 1)
 
   const noNames = await ask({ ...routes, "/model-registrations?limit=200": "throw", "/ai-ready-datasets?limit=200": "throw" })
   assert.equal(noNames.res.status, 200)
-  assert.deepEqual(noNames.body.items.map((r) => [r.baseName, r.datasetName]), [["버전 5", "—"], ["버전 5", "—"], ["—", "—"]])
+  assert.deepEqual(noNames.body.items.map((r) => [r.baseName, r.datasetName]), [["버전 5", "데이터셋 31 (이름을 못 읽음)"], ["버전 5", "못 읽음"], ["—", "데이터셋 999 (이름을 못 읽음)"]])
+})
+
+test("데이터 칸: 최근 200개 밖 · 지워짐 · 보고에 번호 없음을 서로 다르게 말한다", async () => {
+  const names = async (next_before) => {
+    const { body } = await ask({
+      [FIRST]: { items: [job(4), job(3), job(2), job(1)] },
+      "/train-runs/4/report": report(50), "/train-runs/3/report": report(45), "/train-runs/2/report": report(12), "/train-runs/1/report": report(null),
+      "/ai-ready-datasets?limit=200": { items: [{ ai_ready_dataset_id: 50, name: "시험 데이터 가" }, { ai_ready_dataset_id: 40, name: "시험 데이터 나" }], next_before },
+    })
+    return body.items.map((r) => r.datasetName)
+  }
+  // 엔진은 next_before 를 숫자로 준다(더 오래된 것이 있음)
+  assert.deepEqual(await names(40), ["시험 데이터 가", "데이터셋 45 (지워졌거나 쓸 수 없음)", "데이터셋 12 (최근 200개 밖)", "—"])
+  // 목록이 전부면 작은 번호도 「밖」 이 아니다
+  assert.equal((await names(null))[2], "데이터셋 12 (지워졌거나 쓸 수 없음)")
 })
 
 test("엔진에 못 닿음 · 엔진 오류 · 틀린 꼴은 빈 목록이 아니라 오류다", async () => {
@@ -146,6 +161,9 @@ test("목록: 받은 순서 그대로 · 학습 작업 링크 · 상태 · 바�
   assert.match(seen, /학습 작업 4 실패/)
   assert.match(seen, /만든 때 2026-02-03 04:05 끝난 때 —/)
   assert.match(seen, /더 보기/)
+
+  assert.match(text(render({ rows: [row(5, { produced: "unread" })] })), /만든 모델 못 읽음/)
+  assert.match(text(render({ rows: [row(5)] })), /만든 모델 —/)
 
   const NONE = /아직 시작한 학습이 없습니다/
   assert.match(text(render({ rows: [] })), NONE)

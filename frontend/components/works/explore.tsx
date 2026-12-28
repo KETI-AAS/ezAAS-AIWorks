@@ -6,6 +6,8 @@ import Link from "next/link"
 import type React from "react"
 import { useMemo, useState } from "react"
 
+import { InferAction, InferBadge } from "@/components/works/infer-action"
+import type { InferenceEntry } from "@/lib/data-source/contract"
 import type { TaskType } from "@/lib/works/ver2-registry-data"
 import { pairMetric } from "@/lib/registry/catalog-adapter"
 import { NO_METRIC } from "@/lib/registry-data"
@@ -86,8 +88,10 @@ function matchesSelection(row: Row, sel: Selection, skip?: FacetKey) {
   return (Object.keys(sel) as FacetKey[]).every((k) => k === skip || !sel[k]?.length || sel[k]!.includes(row.facets[k]))
 }
 
-export function Explore({ mode, initialTask, models, datasets, assetPairs, catalogError }: {
+export function Explore({ mode, initialTask, models, datasets, assetPairs, inference, catalogError }: {
   mode: Mode; initialTask?: TaskType | null; models: LiveModel[]; datasets: LiveDataset[]; assetPairs: LivePair[]; catalogError?: string
+  /** 모델 번호 → 추론 가능 판정. 없는 모델은 막지 않는다. */
+  inference?: Record<string, InferenceEntry>
 }) {
   const [selection, setSelection] = useState<Selection>(initialTask ? { task: [initialTask] } : {})
   const [query, setQuery] = useState("")
@@ -279,7 +283,7 @@ export function Explore({ mode, initialTask, models, datasets, assetPairs, catal
           <ul className="flex flex-col gap-3">
             {shown.map((r) => (
               <li key={r.id}>
-                {mode === "models" ? <ModelRow m={models.find((m) => m.id === r.id)!} /> : mode === "datasets" ? <DatasetRow d={datasets.find((d) => d.id === r.id)!} models={models} /> : <PairRow p={assetPairs.find((p) => p.id === r.id)!} />}
+                {mode === "models" ? <ModelRow m={models.find((m) => m.id === r.id)!} entry={inference?.[r.id]} /> : mode === "datasets" ? <DatasetRow d={datasets.find((d) => d.id === r.id)!} models={models} /> : <PairRow p={assetPairs.find((p) => p.id === r.id)!} />}
               </li>
             ))}
           </ul>
@@ -328,7 +332,7 @@ function CardShell({ href, image, children, actions, corner }: {
   )
 }
 
-function CardTitle({ href, name, badge }: { href: string; name: string; badge?: string }) {
+function CardTitle({ href, name, badge, extra }: { href: string; name: string; badge?: string; extra?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <h2 className="text-lg font-semibold tracking-tight">
@@ -337,6 +341,7 @@ function CardTitle({ href, name, badge }: { href: string; name: string; badge?: 
         </Link>
       </h2>
       {badge ? <span className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-primary">{badge}</span> : null}
+      {extra}
     </div>
   )
 }
@@ -379,7 +384,7 @@ function Metric({ m }: { m: LiveModel }) {
   )
 }
 
-function ModelRow({ m }: { m: LiveModel }) {
+function ModelRow({ m, entry }: { m: LiveModel; entry?: InferenceEntry }) {
   const href = `/models/${m.id}`
   const summary = m.purpose || m.description
   // 카드에는 출력 설명만(AAS Outputs 의 설명 글, 열 이름은 뺀 것). 입력은 항목이 많아 한 줄에 다 담기지 않으므로 상세 화면에서 본다
@@ -397,16 +402,16 @@ function ModelRow({ m }: { m: LiveModel }) {
       corner={<TrainUse count={m.trainUseCount ?? 0} />}
       actions={
         <>
-          <Link href={`/models/${m.id}/deploy`} className={BUTTON_PRIMARY}>
+          <InferAction href={`/models/${m.id}/deploy`} entry={entry} className={BUTTON_PRIMARY}>
             추론해보기 <ArrowRight aria-hidden className="size-4" />
-          </Link>
+          </InferAction>
           <Link href={href} className={BUTTON_OUTLINE}>
             자세히 보기
           </Link>
         </>
       }
     >
-      <CardTitle href={href} name={m.name} badge={taskLabel(m.task)} />
+      <CardTitle href={href} name={m.name} badge={taskLabel(m.task)} extra={<InferBadge entry={entry} />} />
       {summary ? <p className="line-clamp-1 text-[15px] text-muted-foreground">{summary}</p> : null}
       {io}
       <Facts items={[<Metric key="metric" m={m} />, known(m.framework) && m.framework, known(m.version) && `v${m.version}`]} />

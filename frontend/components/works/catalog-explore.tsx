@@ -23,6 +23,7 @@ export async function CatalogExplore({ mode, task }: { mode: "pairs" | "models" 
       models={"models" in data ? data.models : linkedModels?.ok ? linkedModels.data.models : []}
       datasets={"datasets" in data ? data.datasets : []}
       assetPairs={"pairs" in data ? data.pairs : []}
+      inference={"inference" in data ? data.inference : undefined}
       catalogError={linkedModels && !linkedModels.ok ? linkedModels.message : undefined}
     />
   )

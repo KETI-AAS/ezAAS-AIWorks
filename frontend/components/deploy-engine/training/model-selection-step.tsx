@@ -10,11 +10,14 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import type { TrainGate } from "@/hooks/use-train-contract"
 import type { Model } from "@/lib/registry-data"
 import { cn } from "@/lib/utils"
 import { taskLabel } from "@/lib/works/plain"
 import { DATA_CATEGORY_BY_TYPE } from "@/lib/works/register-fields"
 import { EmptyState } from "@/components/states"
+
+import { TrainBlockNotice } from "./train-model-section"
 
 /** First sentence of a description, for compact card summaries. */
 function firstSentence(text: string): string {
@@ -41,6 +44,7 @@ export function ModelSelectionStep({
   onlyModels,
   datasetNames = {},
   emptyText,
+  gate = { kind: "open" },
 }: {
   selectedModelId: string | null
   onSelect: (id: string) => void
@@ -51,6 +55,8 @@ export function ModelSelectionStep({
   datasetNames?: Record<string, string>
   /** 라이브: 모델이 하나도 없을 때 보일 글. */
   emptyText?: string
+  /** 고른 모델의 학습 가능 판정 */
+  gate?: TrainGate
 }) {
   const models = onlyModels
   const [query, setQuery] = useState("")
@@ -125,9 +131,11 @@ export function ModelSelectionStep({
           </div>
         )}
 
+        {selectedModelId && gate.kind === "blocked" && <TrainBlockNotice block={gate} />}
+
         <div className="flex justify-end border-t border-border pt-5">
-          <Button onClick={onNext} disabled={!selectedModelId}>
-            선택한 모델로 진행하기
+          <Button onClick={onNext} disabled={!selectedModelId || gate.kind !== "open"}>
+            {selectedModelId && gate.kind === "checking" ? "확인하는 중" : "선택한 모델로 진행하기"}
             <ArrowRight />
           </Button>
         </div>

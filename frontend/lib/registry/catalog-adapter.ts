@@ -203,6 +203,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     ...(d.label_description ? { labelDescription: d.label_description } : {}),
     ...(d.synthetic ? { syntheticNote: d.synthetic } : {}),
     ...(d.annotation_file !== undefined ? { annotation: d.annotation_file } : {}), // null(자리 없음)도 넘긴다
+    ...(d.label_counts ? { labelCounts: d.label_counts } : {}),
     ...(d.data_category ? { dataCategory: d.data_category } : {}),
     tags: d.tags,
     image: datasetThumbnail(d),

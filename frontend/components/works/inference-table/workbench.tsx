@@ -11,17 +11,17 @@ import type { InferenceTable, Model, ScreenFeature } from "@/lib/data-source/con
 import type { SourceKind } from "@/lib/data-source/fields"
 import { initialRows, prepareInput, type InputState, type RunInput } from "@/lib/works/table-infer/fields"
 import { inferencePort } from "@/lib/works/table-infer/port"
-import { answerCheckOf } from "@/lib/works/table-infer/result"
+import { answerCheckOf, answerColumnOf } from "@/lib/works/table-infer/result"
 import { idleView, isRunning, resumeJob, runTable, sleepModel, type InferencePort, type RunView } from "@/lib/works/table-infer/run"
 
 const NO_FEATURES: ScreenFeature[] = []
 
-export function TableWorkbench({ model, table, mode, jobId = null }: { model: Model; table: InferenceTable; mode: SourceKind; jobId?: number | null }) {
+export function TableWorkbench({ model, table, mode, jobId = null, target = null }: { model: Model; table: InferenceTable; mode: SourceKind; jobId?: number | null; target?: string | null }) {
   const { spec, extra } = table
   const features: ScreenFeature[] = spec.features ?? NO_FEATURES
   const baseline = extra.baseline?.rows ?? null
   const outputs = spec.output_contract?.outputs ?? []
-  const answerColumn = outputs.length === 1 ? outputs[0].name : null
+  const answerColumn = answerColumnOf(outputs, target)
 
   const [input, setInput] = useState<InputState>(() => {
     const rows = initialRows(features, baseline)
@@ -77,9 +77,13 @@ export function TableWorkbench({ model, table, mode, jobId = null }: { model: Mo
 
   const sleep = async () => {
     if (!port) return
-    const mine = run.current
-    const next = await sleepModel(port, view)
-    if (run.current === mine) setView(next)
+    const mine = (run.current += 1)
+    const stale = () => run.current !== mine
+    // 끄는 사이에 입력이 바뀌어도 옛 결과가 되살아나지 않게, 지금 화면에 서빙 상태 칸만 덧씌운다.
+    const apply = (next: RunView) => {
+      if (!stale()) setView((now) => ({ ...now, steps: next.steps, serving: next.serving, error: next.error, errorCode: next.errorCode }))
+    }
+    apply(await sleepModel(port, view, apply, stale))
   }
 
   const result = view.phase === "done" ? view.result : null
@@ -137,6 +141,8 @@ export function TableWorkbench({ model, table, mode, jobId = null }: { model: Mo
             result={result}
             check={ran ? answerCheckOf(extra.answerCheck, extra.baseline, ran.rows, result.predictions ?? []) : null}
             fileName={`${model.id}-result.csv`}
+            answerColumn={answerColumn}
+            classify={model.task === "Classification"}
           />
           <TableNextSteps servingOn={view.serving === "on"} onCsv={() => change(switchTab(features, input, "csv"))} onSleep={() => void sleep()} />
         </>

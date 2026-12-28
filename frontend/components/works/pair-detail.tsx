@@ -20,7 +20,7 @@ const METRIC_LABEL: Record<string, string> = {
   accuracy: "Accuracy", precision: "Precision", recall: "Recall", f1: "F1", roc_auc: "ROC-AUC", auc: "AUC",
   r2: "R²", rmse: "RMSE", mse: "MSE", mae: "MAE", mape: "MAPE", "mape(%)": "MAPE(%)",
 }
-// 0~1 비율 지표는 어댑터가 이미 % 값으로 바꿔 둔다(lib/registry/catalog-adapter.ts).
+// 0~1 비율 지표는 어댑터가 % 값으로 바꿔 둔다(lib/registry/catalog-adapter.ts). 대표 지표와 같은 0~1 소수 셋째 자리로 되돌려 보인다.
 const PERCENT_METRICS = new Set(["accuracy", "precision", "recall", "f1", "roc_auc", "auc"])
 
 /** 실제로 측정된 지표만: 대표 지표 하나 + 그 모델의 나머지 지표. 값이 없는 지표는 넣지 않는다. */
@@ -29,7 +29,7 @@ function measuredMetrics(pair: AssetPair | LivePair): { label: string; value: st
     .filter((m) => Number.isFinite(m.value))
     .map((m) => {
       const name = m.name.toLowerCase()
-      return { label: METRIC_LABEL[name] ?? m.name, value: PERCENT_METRICS.has(name) ? `${m.value}%` : String(Number(m.value.toPrecision(4))) }
+      return { label: METRIC_LABEL[name] ?? m.name, value: PERCENT_METRICS.has(name) ? (m.value / 100).toFixed(3) : String(Number(m.value.toPrecision(4))) }
     })
     .filter((m) => m.label !== pair.metric.label)
   return pair.metric.value === NO_METRIC ? rest : [pair.metric, ...rest]

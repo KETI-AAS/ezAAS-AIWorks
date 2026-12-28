@@ -412,19 +412,89 @@ function issuesOf(e: unknown): string[] {
 }
 
 export async function confirmMapping(session: LiveSession, rows: LiveMappingRow[], decidedBy?: string): Promise<ConfirmResult> {
+  // 결정을 보내면 서비스의 작업 상태가 처음으로 돌아간다. 만드는 중에 다시 POST 하지 않도록 보내기 전에 가른다.
+  const decisions = decisionsFor(rows)
+  const key = JSON.stringify(decisions)
+  const run = runs.get(session.buildId)
+  const last = confirmed.get(session.buildId)
+  if (run && last?.decisions === key) return { ok: true, specId: last.specId }
+  if (run && !run.done) return { ok: false, issues: [STILL_RUNNING_TEXT] }
   try {
-    const review = await mapping.decide(session.buildId, decisionsFor(rows), decidedBy)
+    const review = await mapping.decide(session.buildId, decisions, decidedBy)
     if (!review.ready_to_confirm) return { ok: false, issues: review.blocking_issues }
     const spec = await mapping.confirm(session.buildId, decidedBy)
+    // 다시 확정하면 같은 작업 번호라도 새로 만들어야 한다
+    runs.delete(session.buildId)
+    confirmed.set(session.buildId, { specId: spec.spec_id, decisions: key })
     return { ok: true, specId: spec.spec_id }
   } catch (e) {
     return { ok: false, issues: issuesOf(e) }
   }
 }
 
-export type GenerateResult = { ok: true; dataset: AIReadyDataset } | { ok: false; issues: string[] }
+export type GenerateResult =
+  | { ok: true; dataset: AIReadyDataset }
+  /** stalled: 상한까지 기다려도 끝나지 않음. 실패가 확정된 것이 아니라 읽기로만 다시 확인한다. */
+  | { ok: false; issues: string[]; stalled?: boolean }
 
-export async function generateDataset(session: LiveSession): Promise<GenerateResult> {
+/** 되묻기의 시계 · 기다림(시험에서 바꿔 끼운다) */
+export const generateClock = {
+  now: () => Date.now(),
+  sleep: (ms: number) => new Promise<void>((done) => setTimeout(done, ms)),
+}
+
+const ASK_EVERY_MS = 5_000
+/** 전처리 에이전트를 포함한 서비스의 한도 */
+const GIVE_UP_MS = 31 * 60_000
+const NOT_STARTED_MS = 2 * 60_000
+const NOT_STARTED_TEXT = "전처리가 시작되지 않은 것 같아요. 잠시 뒤 다시 해 주세요."
+const STALLED_TEXT = "아직 끝나지 않았어요. 잠시 뒤 상태를 다시 확인해 주세요."
+const OTHER_SPEC_TEXT = "이전 열 맞추기 결과로 만들어진 데이터예요. 열 맞추기를 다시 확정해 주세요."
+
+const STILL_RUNNING_TEXT = "앞서 시작한 전처리가 아직 끝나지 않았어요. 끝난 뒤 다시 확정해 주세요."
+
+/** done = 결과가 나옴. 상한을 넘긴 것은 끝난 것이 아니다. */
+type Run = { promise: Promise<GenerateResult>; done: boolean; waiting: boolean; listeners: Set<() => void> }
+/** 작업 번호별 진행 중(또는 끝난) 생성 — 화면을 다시 들어와도 또 부르지 않는다 */
+const runs = new Map<string, Run>()
+/** 작업 번호별 마지막 확정: 명세 번호와 그때 보낸 결정 */
+const confirmed = new Map<string, { specId: string; decisions: string }>()
+
+/** 작업 상태 한 번 읽기. running = 만드는 중, idle = 아직 시작 전(또는 첫 단계) */
+async function outcomeOf(buildId: string): Promise<GenerateResult | "running" | "idle"> {
+  const build = await mapping.build(buildId)
+  if (build.current_step === "completed" && build.ai_ready_dataset_id) {
+    const dataset = await mapping.dataset(build.ai_ready_dataset_id)
+    const spec = confirmed.get(buildId)?.specId
+    if (spec && dataset.spec_id && dataset.spec_id !== spec) return { ok: false, issues: [OTHER_SPEC_TEXT] }
+    return { ok: true, dataset }
+  }
+  if (build.current_step === "validation_failed") {
+    const errors = (build.last_validation?.issues ?? []).filter((i) => i.severity === "error").map((i) => i.message)
+    return { ok: false, issues: errors.length ? errors : ["최종 검증에 실패했어요"] }
+  }
+  return build.current_step === "standard_ready" ? "running" : "idle"
+}
+
+async function follow(buildId: string): Promise<GenerateResult> {
+  const start = generateClock.now()
+  let seenRunning = false
+  for (;;) {
+    try {
+      const got = await outcomeOf(buildId)
+      if (typeof got === "object") return got
+      if (got === "running") seenRunning = true
+      else if (!seenRunning && generateClock.now() - start >= NOT_STARTED_MS) return { ok: false, issues: [NOT_STARTED_TEXT] }
+    } catch (e) {
+      // 잠깐 못 읽은 것은 판정이 아니다. 작업이 없다는 답만 끝이다.
+      if (e instanceof DatasetEngineError && e.status === 404) return { ok: false, issues: issuesOf(e) }
+    }
+    if (generateClock.now() - start >= GIVE_UP_MS) return { ok: false, stalled: true, issues: [STALLED_TEXT] }
+    await generateClock.sleep(ASK_EVERY_MS)
+  }
+}
+
+async function produce(session: LiveSession, onWaiting: () => void): Promise<GenerateResult> {
   try {
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")
     const m = session.requirements.model
@@ -433,8 +503,50 @@ export async function generateDataset(session: LiveSession): Promise<GenerateRes
       dataset: await mapping.generate(session.buildId, { outputFormat: "csv", catalogKey: m.id, name: `${m.id}-ai-ready-${stamp}`, task: m.task }),
     }
   } catch (e) {
-    return { ok: false, issues: issuesOf(e) }
+    if (e instanceof DatasetEngineError) {
+      if (e.status === 409) {
+        const got = await outcomeOf(session.buildId).catch(() => null)
+        return typeof got === "object" && got?.ok ? got : { ok: false, issues: issuesOf(e) }
+      }
+      if ((e.status > 0 && e.status < 500) || e.code === "dataset_engine.not_configured") return { ok: false, issues: issuesOf(e) }
+    }
+    // 끊겼어도 서비스는 계속 만든다. 다시 POST 하면 두 번 만들어지므로 읽기만 한다.
+    onWaiting()
+    return follow(session.buildId)
   }
+}
+
+export function generateDataset(session: LiveSession, onWaiting?: () => void): Promise<GenerateResult> {
+  const id = session.buildId
+  let run = runs.get(id)
+  if (!run) {
+    const made: Run = { promise: null as never, done: false, waiting: false, listeners: new Set() }
+    runs.set(id, made)
+    made.promise = produce(session, () => {
+      made.waiting = true
+      made.listeners.forEach((f) => f())
+    }).then((r) => {
+      // 확정된 실패만 지운다(다시 해 볼 수 있게)
+      if (!r.ok && !r.stalled && runs.get(id) === made) runs.delete(id)
+      made.done = r.ok
+      return r
+    })
+    run = made
+  }
+  if (onWaiting) {
+    run.listeners.add(onWaiting)
+    if (run.waiting) onWaiting()
+  }
+  return run.promise
+}
+
+/** 「상태 다시 확인」: 읽기만 한다. null = 아직 만드는 중 */
+export async function checkGenerate(session: LiveSession): Promise<GenerateResult | null> {
+  const got = await outcomeOf(session.buildId).catch(() => null)
+  if (got === null || typeof got === "string") return null
+  if (got.ok) runs.set(session.buildId, { promise: Promise.resolve(got), done: true, waiting: false, listeners: new Set() })
+  else runs.delete(session.buildId)
+  return got
 }
 
 /* ------------------------------------------------------------------ 매핑 명세 재사용 */

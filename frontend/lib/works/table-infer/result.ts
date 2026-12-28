@@ -52,6 +52,35 @@ export function predictionScalars(predictions: unknown[]): unknown[] {
   return keys && keys.length === 1 ? predictions.map((p) => (p as Row)[keys[0]]) : predictions
 }
 
+/** 결과 파일 · 표의 정답과 맞댈 출력. 출력이 하나면 그것, 여럿이면 정답 이름과 정확히 같은 출력이 꼭 하나일 때만(엔진의 정답 열 규칙과 같다). */
+export function answerColumnOf(outputs: readonly { name: string }[], target: string | null | undefined): string | null {
+  if (outputs.length === 1) return outputs[0].name
+  const hit = target ? outputs.filter((o) => o.name === target) : []
+  return hit.length === 1 ? hit[0].name : null
+}
+
+/** 정답과 맞댈 예측 값. 예측이 이름 붙은 사전이면 정답 열의 값만 꺼낸다(요약 · 분포는 predictionScalars 그대로). */
+export function answerValues(predictions: unknown[], column: string | null): unknown[] {
+  const scalars = predictionScalars(predictions)
+  return predictions.map((p, i) => (column !== null && p !== null && typeof p === "object" && Object.hasOwn(p, column) ? (p as Row)[column] : scalars[i]))
+}
+
+export type MatchStats = { withAnswer: number; matched: number }
+
+/** 분류: 라벨이 같은 줄 수. 1 · "1" · 1.0 은 같은 라벨. 빈 정답과 맨 값이 아닌 예측은 뺀다. 맞댈 줄이 없으면 null. */
+export function matchStats(predictions: unknown[], answers: unknown[] | null): MatchStats | null {
+  if (!answers) return null
+  let n = 0
+  let matched = 0
+  predictions.forEach((predicted, i) => {
+    const actual = String(answers[i] ?? "").trim()
+    if (actual === "" || !["string", "number", "boolean"].includes(typeof predicted)) return
+    n += 1
+    if (sameInput(String(predicted).trim(), actual)) matched += 1
+  })
+  return n === 0 ? null : { withAnswer: n, matched }
+}
+
 export type Summary = { count: number; mean: number | null; min: number | null; max: number | null }
 
 /** number 형만 센다. */

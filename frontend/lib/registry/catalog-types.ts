@@ -111,6 +111,8 @@ export type CatalogDataset = {
   label_description?: string | null
   annotation_file?: AnnotationFile | null // 상세만. 목록에는 칸이 없다
   data_category?: string | null
+  /** 올린 파일에서 센 정답 열의 값별 줄 수(상세만 · 회귀이거나 세지 못했으면 칸이 없다) */
+  label_counts?: { label: string; value: number }[]
 }
 export type CatalogDatasetVersion = {
   aid_version_id: number

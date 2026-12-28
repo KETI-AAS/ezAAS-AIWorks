@@ -291,7 +291,7 @@ test("실패 칸 그림: 어느 단계 · 문제 · 할 일 · 고치러 가기,
   assert.deepEqual(resultView(view, liveInfo).engineDetail, { code: "prep.build_failed", message: "엔진 글" })
 })
 
-test("다시 준비: 실행기를 잃음일 때만 단추가 서고, 그 밖의 실패는 같은 파일로는 같은 결과라고 말한다", async () => {
+test("다시 준비: 검사 거절 · 확인 필요만 빼고 실패에 단추가 서고, 일시 원인이 아니면 올린 파일을 그대로 다시 검사한다고 말한다", async () => {
   const base = await registered()
   const lost = live(failedJob("prep.agent_lost"))
   const seen = html(watch.withLive(base, lost), { live: lost, onReprepare: () => {}, reprepare: { busy: false, error: null } })
@@ -299,7 +299,14 @@ test("다시 준비: 실행기를 잃음일 때만 단추가 서고, 그 밖의 
   assert.doesNotMatch(text(seen), new RegExp(SAME_RESULT_LINE.slice(0, 12)))
   assert.match(html(watch.withLive(base, lost), { live: lost, onReprepare: () => {}, reprepare: { busy: true, error: null } }), /<button[^>]*disabled=""[^>]*>(?:(?!<\/button>)[^])*다시 시작하고 있어요/)
   assert.match(text(html(watch.withLive(base, lost), { live: lost, onReprepare: () => {}, reprepare: { busy: false, error: "다시 준비를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요." } })), /다시 준비를 시작하지 못했어요/)
-  for (const code of ["prep.trial_failed", "prep.build_failed", "prep.cannot_launch", "prep.output_mismatch", "prep.scan_malicious", "prep.job_ended"]) {
+  for (const code of ["prep.trial_failed", "prep.build_failed", "prep.cannot_launch", "prep.output_mismatch", "prep.job_ended"]) {
+    const l = live(failedJob(code))
+    const out = html(watch.withLive(base, l), { live: l, onReprepare: () => {} })
+    assert.match(out, /다시 준비 \(Re-prepare\)/, code)
+    assert.doesNotMatch(text(out), /같은 파일로는 같은 결과가 나와요/, code)
+    if (code !== "prep.job_ended") assert.match(text(out), /올린 파일을 그대로 다시 검사해요/, code)
+  }
+  for (const code of ["prep.scan_malicious", "prep.scan_unreadable", "prep.needs_review", "prepare.not_started", "registration.deploy_engine_unreachable"]) {
     const l = live(failedJob(code))
     const out = html(watch.withLive(base, l), { live: l, onReprepare: () => {} })
     assert.doesNotMatch(out, /다시 준비 \(Re-prepare\)/, code)
@@ -487,6 +494,16 @@ test("requirements_needed(기준 이미지 없는 프레임워크 · requirement
   assert.match(failureView("prep.trial_failed", { notices: ["trial_reason:zz_new"] }).problem, /모델을 시험으로 띄우지 못했어요/)
   // 준비 로그가 있어도 낱말이 먼저
   assert.equal(failureView("prep.build_failed", { notices: ["build_reason:requirements_needed"] }, { tail: "some tail", empty: false }).problem, want.problem)
+})
+
+test("시험 띄우기 포트가 거듭 겹침(port_exhausted): 까닭을 그대로 말하고 「다시 준비」 를 권한다. 멈춘 단계는 시험 실행", () => {
+  const f = failureView("prep.trial_failed", { notices: ["trial_reason:port_exhausted"] })
+  assert.equal(f.stage, "시험 실행 (Trial)")
+  assert.match(f.problem, /시험할 포트를 네 번 골랐지만 모두 다른 프로그램이 쓰고 있었습니다/)
+  assert.match(f.todo, /잠시 뒤 「다시 준비」 를 누르거나 다시 올려/)
+  assert.equal(f.action, null)
+  assert.equal(f.transient, true)
+  assert.equal(f.needsDetail, false)
 })
 
 test("framework_unknown(엔진은 이제 내지 않지만 옛 잡이 가질 수 있다)은 그대로 말한다", () => {

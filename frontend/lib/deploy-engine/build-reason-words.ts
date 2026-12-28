@@ -38,5 +38,13 @@ export const BUILD_REASON_TEXTS: Readonly<Record<"package_not_found" | "no_wheel
   },
 }
 
-/** 이 셋 중 잠깐의 장애라 같은 파일로 「다시 준비」 가 뜻있는 것. lib/register/reprepare.ts 의 TRANSIENT_REASONS 에 더한다. */
-export const TRANSIENT_BUILD_REASONS: readonly string[] = ["index_unreachable"]
+/** 시험 띄우기(시험 관문)가 trial_reason 으로 보내는 까닭(엔진 0369). 이미지 짓기 까닭이 아니라 위 표에 넣지 않는다. */
+export const PORT_EXHAUSTED: BuildReasonText = {
+  subjects: [ENGINE],
+  problem: "모델을 시험할 포트를 네 번 골랐지만 모두 다른 프로그램이 쓰고 있었습니다.",
+  todo: "잠시 뒤 「다시 준비」 를 누르거나 다시 올려 주세요.",
+  action: null,
+}
+
+/** 잠깐의 장애라 같은 파일로 「다시 준비」 가 뜻있는 것. lib/register/reprepare.ts 의 TRANSIENT_REASONS 에 더한다. port_exhausted 는 시험 관문의 까닭이다. */
+export const TRANSIENT_BUILD_REASONS: readonly string[] = ["index_unreachable", "port_exhausted"]
