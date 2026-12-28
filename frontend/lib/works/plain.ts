@@ -1,14 +1,21 @@
-import type { Model, TaskType } from "@/lib/works/ver2-registry-data"
+import type { Model as ContractModel, TaskType as ContractTaskType } from "@/lib/data-source/contract"
+import type { Model as Ver2Model, TaskType as Ver2TaskType } from "@/lib/works/ver2-registry-data"
+
+// 12-18 합침: 동료 화면(ver2-registry-data 꼴)과 우리 추론 · 학습 화면(data-source 계약 꼴)이 함께 부른다.
+type Model = ContractModel | Ver2Model
+type TaskType = ContractTaskType | Ver2TaskType
 
 /** Practical, plain-Korean framing for each AI task. */
-export const USE_CASES: {
+type UseCase = {
   task: TaskType
   problem: string
   question: string
   inputKind: string
   outputKind: string
   thumbnail: string
-}[] = [
+}
+
+export const USE_CASES: UseCase[] = [
   {
     task: "Object Detection",
     problem: "외관 결함 위치 찾기",
@@ -51,8 +58,15 @@ export const USE_CASES: {
   },
 ]
 
-export function useCaseOf(task: TaskType) {
-  return USE_CASES.find((u) => u.task === task) ?? USE_CASES[0]
+/** 홈의 문제별 카드(USE_CASES)에 없는 task. 다른 task 의 설명을 빌려 말하지 않는다. */
+const OTHER_USE_CASES: Record<"Regression" | "기타", UseCase> = {
+  Regression: { task: "Regression", problem: "수치 예측", question: "—", inputKind: "—", outputKind: "—", thumbnail: "/placeholder.svg" },
+  기타: { task: "기타", problem: "용도 미기재", question: "—", inputKind: "—", outputKind: "—", thumbnail: "/placeholder.svg" },
+}
+
+export function useCaseOf(task: TaskType): UseCase {
+  if (task === "Regression" || task === "기타") return OTHER_USE_CASES[task]
+  return USE_CASES.find((u) => u.task === task) ?? OTHER_USE_CASES["기타"]
 }
 
 export const TASK_KO: Readonly<Record<string, string>> = {
@@ -64,6 +78,7 @@ export const TASK_KO: Readonly<Record<string, string>> = {
   Optimization: "공정 최적화",
   "Anomaly Detection": "이상 탐지",
   OCR: "문자 인식",
+  기타: "기타",
 }
 
 /** 화면에 보이는 「모델 역할」 글자: 영어(한국어). 저장 · 거름 값은 영어 그대로다. 모르는 값은 그대로 보인다. */
@@ -119,5 +134,10 @@ export function demoResult(model: Model): { headline: string; summary: string; f
           { label: "검사자 서명", where: "하단", score: 0.61 },
         ],
       }
+    case "Regression":
+    case "Forecasting":
+    case "Optimization":
+    case "기타":
+      return { headline: "예시 결과가 없어요", summary: "", findings: [] }
   }
 }

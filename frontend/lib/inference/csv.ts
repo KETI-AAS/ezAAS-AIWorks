@@ -1,5 +1,5 @@
 // CSV 읽기 · 쓰기. 순수 함수만 둔다. React 없음.
-import type { InputField } from "./contract"
+type InputField = { name: string; dtype: string; required: boolean; description?: string; unit?: string }
 
 export type ParsedCsv = { headers: string[]; rows: string[][]; problems: string[] }
 

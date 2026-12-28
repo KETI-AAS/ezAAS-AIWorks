@@ -6,6 +6,7 @@ import { autoTable, readDatasetHead, tableRead } from "@/lib/register/bundle/aut
 import { buildBundle, type Built } from "@/lib/register/bundle/assemble"
 import { pickHead } from "@/lib/register/bundle/input-columns"
 import { judgeMaterials } from "@/lib/register/bundle/materials"
+import { extensionOf } from "@/lib/register/bundle/tools"
 
 export type BundleAsk = {
   model: File
@@ -22,7 +23,11 @@ export type BundleAsk = {
 
 const fail = (code: string, message: string): Built => ({ ok: false, error: { status: 0, code, message } })
 
+/** ONNX 는 칸을 이름이 아니라 자리로 받는다. 이 화면은 AAS 입력 순서를 넘기지 않아, 데이터셋 열 순서가 다르면 틀린 채로 등록된다 — 순서를 넘기게 될 때까지 막는다. */
+export const ONNX_NOT_HERE = "ONNX 모델은 이 화면에서 아직 등록할 수 없습니다"
+
 export async function bundleFromDataset(a: BundleAsk): Promise<Built> {
+  if (extensionOf(a.model.name) === ".onnx") return fail("registration.bundle_materials_missing", ONNX_NOT_HERE)
   const read = await readDatasetHead(a.dataset, a.target)
   if (!read.ok) return fail("registration.reference_input_unreadable", read.reason)
   const head = a.inputColumns ? pickHead(read, a.inputColumns) : read

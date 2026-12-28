@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/request-id.ts
 // 서버 전용. 화면 서버가 요청 ID 의 시작점이다 — 엔진 리포 src/aas_engine/ops/httpapi/request_id.py 와 같은 규칙.
 // 들어온 X-Request-ID 가 UUID(하이픈 36자, 소문자로 다시 쓴 꼴이 같음)면 그 소문자 꼴을, 아니면 새로 만든다.
 // 정한 값은 엔진 · Registry 서비스로 가는 모든 부름에 X-Request-ID 로 붙고, 화면 응답 머리글로도 돌아간다.

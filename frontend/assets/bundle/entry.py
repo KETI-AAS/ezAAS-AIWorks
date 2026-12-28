@@ -1,3 +1,4 @@
+# 출처: develop 535096b frontend/assets/bundle/entry.py
 """화면이 세 칸(모델 파일 · 기준 입력 · 기준 답)으로 만든 묶음의 `entry.py`(Registry 카드 0226).
 
 떠 온 곳: 엔진 AAS-DeployEngine 커밋 0d8710e 의 `deploy/images/train-base/aas_train/bundle_entry.py`.
@@ -16,6 +17,8 @@
 - 부호를 고르는 규칙: 이진 xgboost · lightgbm 은 양성 확률 `>= 0.5`, 그 밖의 분류는 확률이 가장 큰
   첫 자리(같으면 앞).
 - 라이브러리는 서빙 이미지마다 하나뿐이라 함수 안에서 import 한다.
+- `algorithm: onnx`(0343): ONNX 로 내보낸 모델을 onnxruntime 으로 연다(`open_onnx`). 입력 꼴은 그래프에서
+  읽고, 답은 tensor 인 첫 출력이다. 분류기가 라벨을 내면 라벨 그대로 답한다(확률 열쇠는 내지 않는다).
 - 오류 글에 입력 값 · 경로를 넣지 않는다. 입력 탓은 `ValueError`(서빙이 400 으로 낸다).
 """
 
@@ -37,6 +40,8 @@ PROBABILITY = "probability"
 _UNSAFE_LABEL = re.compile(r"[:：;|=\x00-\x1f]")
 # 이진 양성 확률 하나를 내는 부스터. 나머지는 클래스마다 확률을 낸다
 _SCALAR_BINARY = frozenset({"xgboost", "lightgbm"})
+# ONNX 입력 원소 꼴 → numpy 꼴. 이 밖의 꼴(글 · 이미지 따위)은 표 입력으로 넣지 않는다
+_ONNX_DTYPES = {"tensor(float)": "float32", "tensor(double)": "float64", "tensor(int64)": "int64"}
 
 
 def cell(value: Any) -> float:
@@ -155,7 +160,11 @@ class Predictor:
     def _answer(self, score: Any) -> dict[str, Any]:
         classes = self._classes
         if classes is None:
+            if isinstance(score, (list, tuple)):
+                raise ValueError("답이 값 하나가 아니다")
             return {self._target: float(_plain(score))}
+        if self._algorithm == "onnx" and not isinstance(score, (list, tuple)):
+            return {self._target: _plain(score)}  # ONNX 분류기의 라벨 출력은 라벨 그대로다
         answer: dict[str, Any] = {self._target: _plain(classes[code_of(score, self._algorithm)])}
         shares = probabilities(score, len(classes))
         if len(classes) == 2:
@@ -170,8 +179,76 @@ def _rows(values: Any) -> list[Any]:
     return values.tolist() if hasattr(values, "tolist") else list(values)
 
 
-def open_model(algorithm: str, path: Path, classifier: bool) -> tuple[Any, Callable[..., Any]]:
+def _rank(item: Any) -> int | None:
+    shape = item.shape
+    return len(shape) if isinstance(shape, (list, tuple)) else None
+
+
+def open_onnx(path: Path, columns: list[str]) -> tuple[Any, Callable[..., Any]]:
+    """ONNX 모델 → (세션, 줄 → 점수). 화면(lib/register/onnx-read.ts `onnxInputs`)과 같은 규칙.
+
+    - 입력 하나(2차원 [N, k] 또는 모양 모름): 칸을 `columns` 순서대로 쌓아 [N, k] 하나로 넣는다.
+    - 입력 여럿(또는 1차원 입력 하나): 칸 하나씩 — 입력 이름이 모두 칸 이름이면 이름으로, 아니면 자리 순서로.
+    - 원소 꼴은 그래프의 것(float · double · int64)으로 바꿔 넣는다.
+    - 답은 tensor 인 첫 출력. 한 줄에 값 하나면 그 값, 여럿이면 목록(분류 확률).
+    칸 수가 맞지 않는 것은 적재가 아니라 예측에서 `ValueError` 로 낸다(서빙이 400 으로 알린다).
+    """
+    import numpy as np
+    import onnxruntime
+
+    session = onnxruntime.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+    inputs = session.get_inputs()
+    if not inputs or any(item.type not in _ONNX_DTYPES for item in inputs):
+        raise ValueError("ONNX 입력이 숫자 표가 아니다")
+    outputs = [item.name for item in session.get_outputs() if str(item.type).startswith("tensor(")]
+    if not outputs:
+        raise ValueError("ONNX 출력에 tensor 가 없다")
+    stacked = len(inputs) == 1 and _rank(inputs[0]) != 1
+    names = [item.name for item in inputs]
+    if stacked:
+        picks = None
+    elif all(name in columns for name in names):
+        picks = [columns.index(name) for name in names]
+    elif len(names) == len(columns):
+        picks = list(range(len(columns)))
+    else:
+        picks = None
+
+    def typed(values: Any, kind: str) -> Any:
+        dtype = _ONNX_DTYPES[kind]
+        if dtype == "int64" and not bool(np.all(np.isfinite(values) & (values == np.round(values)))):
+            raise ValueError("정수 입력에 정수가 아닌 값이 있다")
+        return values.astype(dtype)
+
+    def onnx_score(matrix: list[list[float]]) -> list[Any]:
+        table = np.asarray(matrix, dtype="float64").reshape(len(matrix), -1)
+        if stacked:
+            want = inputs[0].shape[1] if _rank(inputs[0]) == 2 else None
+            if isinstance(want, int) and want != table.shape[1]:
+                raise ValueError("ONNX 입력 칸 수가 기준 입력 칸 수와 다르다")
+            feed = {inputs[0].name: typed(table, inputs[0].type)}
+        else:
+            if picks is None:
+                raise ValueError("ONNX 입력 수가 기준 입력 칸 수와 다르다")
+            feed = {}
+            for item, index in zip(inputs, picks):
+                values = table[:, index]
+                feed[item.name] = typed(values.reshape(-1, 1) if _rank(item) == 2 else values, item.type)
+        try:
+            result = np.asarray(session.run([outputs[0]], feed)[0])
+        except Exception:  # onnxruntime 은 입력 탓도 자기 오류 종류로 낸다
+            raise ValueError("onnxruntime 이 입력을 읽지 못했다") from None
+        if result.ndim == 0 or result.shape[0] != len(matrix):
+            raise ValueError("ONNX 출력 줄 수가 입력 줄 수와 다르다")
+        return [line[0] if len(line) == 1 else line for line in result.reshape(len(matrix), -1).tolist()]
+
+    return session, onnx_score
+
+
+def open_model(algorithm: str, path: Path, classifier: bool, columns: list[str] | None = None) -> tuple[Any, Callable[..., Any]]:
     """(적재한 모델, 배열 → 줄마다 점수 목록). 학습과 같이 칸 이름 없는 float64 배열을 준다."""
+    if algorithm == "onnx":
+        return open_onnx(path, list(columns or []))
     import numpy as np
 
     def array(matrix: list[list[float]]) -> Any:
@@ -215,7 +292,8 @@ def open_model(algorithm: str, path: Path, classifier: bool) -> tuple[Any, Calla
 
 def build(meta: dict[str, Any], model_path: Path) -> Predictor:
     classifier = bool(meta.get("classes"))
-    model, score = open_model(str(meta["algorithm"]), model_path, classifier)
+    columns = [str(name) for name in meta["columns"]]
+    model, score = open_model(str(meta["algorithm"]), model_path, classifier, columns=columns)
     return Predictor(model, score, meta)
 
 

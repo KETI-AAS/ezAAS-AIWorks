@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/config.ts 그대로
 // 서버 전용. AI Works front 가 읽는 서버 설정은 모두 이 파일에서만 읽는다.
 // 이름과 로컬 예시 값은 저장소 루트 .env.example 에 있다(docs/GLOSSARY.md 의 서비스 이름과 같다).
 // 브라우저 표시 값(NEXT_PUBLIC_*)만 lib/visibility.ts 에 따로 있다 — 빌드 때 박혀야 브라우저가 읽을 수 있기 때문이다.
@@ -15,6 +16,7 @@ export const CONFIG_NAMES = {
   deployEngineUrl: "DEPLOY_ENGINE_URL",
   deployEngineDevActorUserId: "DEPLOY_ENGINE_DEV_ACTOR_USER_ID",
   registryRelayToken: "AIWORKS_RELAY_TOKEN",
+  hubAasxUploads: "AIWORKS_HUB_AASX_UPLOADS",
 } as const
 
 /** 운영에서 꼭 있어야 하는 서비스 주소. */
@@ -51,7 +53,6 @@ function isProductionRuntime(): boolean {
   return process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build"
 }
 
-/** 운영에서도 예시 데이터로 띄우는 시연 모드. 명시적으로 켰을 때만. */
 /** 서버가 뜰 때 한 번 부른다. 운영에서 빠진 주소가 있으면 이름을 모두 담아 던진다. */
 export function checkConfig(): void {
   if (!isProductionRuntime()) return
@@ -92,4 +93,10 @@ export function deployEngineDevActorUserId(): string | undefined {
 // 등록 서비스와 나누는 서버 사이 비밀(0279). 값은 사람만 서버 환경에 넣는다. 없으면 undefined — 서비스 쪽도 비어 있어야(검사 꺼짐) 닿는다.
 export function registryRelayToken(): string | undefined {
   return read(CONFIG_NAMES.registryRelayToken)
+}
+
+// Hub 항목 번호 → 먼저 올려 둔 AASX 의 지문(쓰기 6). 「번호:지문[,번호:지문…]」 글을 그대로 준다. 해석 · 검사는 lib/registry/hub-aasx-uploads.ts.
+// 없으면 undefined — 이때 등록 요청은 바뀌지 않는다.
+export function hubAasxUploadsRaw(): string | undefined {
+  return read(CONFIG_NAMES.hubAasxUploads)
 }
