@@ -22,7 +22,7 @@ import pandas as pd
 
 from app.mapping.config import Settings
 from app.mapping.core import dataset_builder, legacy_analyzer
-from app.mapping.core.aas_parser import dataset_target_variable, parse_requirements, requirement_hash
+from app.mapping.core.aas_parser import parse_requirements, requirement_hash
 from app.mapping.core.embedding import build_embedding_provider
 from app.mapping.core.evaluator import ATTR_LABEL_KO, Evaluator, norm_name
 from app.mapping.core.retriever import resolve_top_k, retrieve_top_k, similarity_for
@@ -184,10 +184,6 @@ class MappingService:
     # ===================================================================== 1. 요구조건
     def parse_requirements(self, env: dict, include_targets: bool = False) -> RequirementSet:
         rs = parse_requirements(env, self.ctx, include_targets)
-        if sum(r.role == "target" for r in rs.inputs) > 1:  # 출력이 하나면 그 출력이 정답이라 더 볼 것이 없다
-            target = self._contract_target(rs) or dataset_target_variable(env)
-            if target:
-                rs = parse_requirements(env, self.ctx, include_targets, target_name=target)
         self.repo.save("requirements", rs.requirement_set_id, rs)
         # 모델 AAS 원문 — ③ 공통 · 특화 전처리(전처리 에이전트)가 입력 명세(AIModelNameplate Inputs)를 여기서 읽는다
         env_dir = self.repo.root / "requirements_env"
@@ -196,11 +192,6 @@ class MappingService:
         self.repo.log("requirements.parsed", "requirement_set", rs.requirement_set_id,
                       {"inputs": [r.name for r in rs.inputs], "hash": rs.content_hash, "warnings": rs.warnings})
         return rs
-
-    def _contract_target(self, rs: RequirementSet) -> Optional[str]:
-        """등록된 모델의 학습 계약이 정한 정답 열 이름. DB 를 쓰지 않거나 계약이 아직 없으면 None."""
-        recorder = getattr(self.repo, "recorder", None)
-        return recorder.train_target(rs) if recorder else None
 
     def attach_reference_profile(self, rid: str, data: bytes, filename: str,
                                  column_map: Optional[dict[str, str]] = None) -> RequirementSet:

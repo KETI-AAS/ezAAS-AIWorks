@@ -419,35 +419,8 @@ def requirement_hash(inputs: list[ModelInputRequirement]) -> str:
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def _find_values(elements: list[dict], id_short: str) -> list[Any]:
-    """어느 깊이든 idShort 가 같은(대소문자 무시) Property · MultiLanguageProperty 의 값."""
-    out: list[Any] = []
-    for el in elements or []:
-        if (el.get("idShort") or "").lower() == id_short and _model_type(el) in ("Property", "MultiLanguageProperty"):
-            out.append(_element_value(el))
-        out += _find_values(_children(el), id_short)
-    return out
-
-
-def dataset_target_variable(env: dict) -> Optional[str]:
-    """AIDataset 서브모델의 TargetVariable(정답 열 이름). 없거나 서로 다른 값이 여럿이면 None."""
-    found: set[str] = set()
-    for sm in env.get("submodels") or []:
-        if "dataset" in (sm.get("idShort") or "").lower():
-            found |= {str(v).strip() for v in _find_values(sm.get("submodelElements") or [], "targetvariable") if v}
-    found.discard("")
-    return found.pop() if len(found) == 1 else None
-
-
-def _output_name(el: dict) -> str:
-    return str(_fields_of_input(el)[0].get("name") or el.get("idShort") or "").strip()
-
-
-def parse_requirements(env: dict, ctx: SemanticContext, include_targets: bool = False,
-                       target_name: Optional[str] = None) -> RequirementSet:
-    """include_targets: 학습용 — AAS Outputs 도 정답 컬럼(role=target)으로 매핑 대상에 포함.
-    target_name: 정답 열 이름. 출력이 여럿일 때 이름이 꼭 같은 출력 하나만 정답 컬럼으로 두고, 나머지(확률 등 모델이
-    답할 때만 내는 값)는 데이터에 요구하지 않는다. 맞는 출력이 하나로 정해지지 않으면 출력 전부를 그대로 둔다."""
+def parse_requirements(env: dict, ctx: SemanticContext, include_targets: bool = False) -> RequirementSet:
+    """include_targets: 학습용 — AAS Outputs 도 정답 컬럼(role=target)으로 매핑 대상에 포함."""
     warnings: list[str] = []
     cds = ConceptDescriptionIndex(env.get("conceptDescriptions"))
     model_name = model_version = aas_id = None
@@ -480,13 +453,6 @@ def parse_requirements(env: dict, ctx: SemanticContext, include_targets: bool = 
             else:
                 warnings.append("include_targets: AI Model Nameplate 에서 출력(Outputs) 컬렉션을 찾지 못함")
         model_name, model_version = _find_model_identity(submodel)
-
-    if target_name and len(raw_targets) > 1:
-        chosen = [t for t in raw_targets if _output_name(t[0]) == target_name]
-        if len(chosen) == 1:
-            raw_targets = chosen
-        else:
-            warnings.append(f"정답 열 '{target_name}' 과 이름이 같은 출력을 하나로 정하지 못해 출력 전부를 정답 컬럼으로 둠")
 
     params = [(el, path, "input", i) for i, (el, path) in enumerate(raw_inputs)]
     params += [(el, path, "target", i) for i, (el, path) in enumerate(raw_targets)]
