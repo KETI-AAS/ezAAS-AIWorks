@@ -504,6 +504,8 @@ export type HubItem = {
   deleted: boolean
   /** 명판에 URIOfTheProduct 값이 없어 마지막 「등록」 에서 거절될 줄(서비스가 등록과 같은 찾기로 셈). 옛 응답에는 없다. */
   product_uri_missing?: boolean
+  /** 지금 등록하면 「이미 등록됨」 으로 거절될 줄. 서비스가 못 읽었거나 옛 응답이면 null · 없음. */
+  already_registered?: boolean | null
   uploader_login?: string | null // 계약: 서비스가 보냄(535096b:services/registry-engine/app/hub_view.py:43) · 535096b TS 에 없음
 }
 

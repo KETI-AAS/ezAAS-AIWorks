@@ -107,10 +107,7 @@ function Download({ jobId, report, below }: { jobId: number; report: TrainRunRep
         )}
       </div>
       <p className="text-muted-foreground">
-        {valueText(f.file_name).text} · {valueText(f.size_bytes).text} 바이트 · 찾은 길 {valueText(f.found_by).text}
-      </p>
-      <p className="break-all text-muted-foreground">
-        sha256 <code className="text-xs">{valueText(f.content_hash).text}</code>
+        {valueText(f.file_name).text} · {valueText(f.size_bytes).text} 바이트
       </p>
     </div>
   )

@@ -119,3 +119,22 @@ test("진행 기록에 작업기 번호 · 엔진 낱말이 없고, 실제 값�
   for (const bad of [WORKER, "run.", "claimed", "real", "worker_id", "번호를 알려"]) assert.ok(!out.includes(bad), bad)
   assert.equal(provenanceView({ status: "succeeded", provenance: "real" }), null)
 })
+
+test("결과 화면: 모델 파일 줄은 이름과 크기만 말한다", async () => {
+  const { TrainResultPanel } = await load("components/deploy-engine/training/train-result-panel.tsx")
+  serve({ "train-runs/8/report": { ...report, model_file: { ...report.model_file, file_state: "present", file_name: "model.zip", size_bytes: 10 } } })
+  const view = mount(TrainResultPanel, { jobId: 8, status: "succeeded" })
+  const slot = where((el) => el.props["data-testid"] === "train-result-slot")
+  await view.until(() => html(view.find(slot)).includes("model.zip"), "보고")
+  const out = html(view.find(slot))
+  assert.match(out.replace(/<!-- -->/g, ""), /model\.zip · 10 바이트<\/p>/)
+  assert.doesNotMatch(out, /<p[^>]*>\s*sha256 <code/)
+  view.unmount()
+})
+
+test("학습 설정: 「통과 기준 정하기」 이름표가 그 체크 칸을 가리킨다", async () => {
+  const { ValidationFields } = await load("components/deploy-engine/training/train-settings-fields.tsx")
+  const out = html(h(ValidationFields, { form: { validationOn: false }, set: () => {}, errors: {}, list: { metrics: { regression: [{ name: "rmse", higher_is_better: false }] } }, problemType: "regression" }))
+  const id = /<label[^>]*\sfor="([^"]+)"/.exec(out)[1]
+  assert.equal(out.split(` id="${id}"`).length - 1, 1)
+})

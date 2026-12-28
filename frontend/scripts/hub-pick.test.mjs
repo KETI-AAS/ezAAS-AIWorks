@@ -248,3 +248,28 @@ test("트리 찾기 — 맞은 줄과 그 위 줄만 남고 가는 길만 열린
   assert.equal(blank.root.children.length, 2)
   assert.equal(blank.open.size, 0)
 })
+
+test("이미 등록된 Instance 는 넓은 목록에 표시되고 고르면 알리며, 계속하기는 막지 않는다", async () => {
+  const React = require("react")
+  const { renderToStaticMarkup } = require("react-dom/server")
+  const { listViewOf, treeViewOf } = await load("lib/works/hub-pick.ts")
+  const { HubList } = await load("components/works/hub-pick/hub-list.tsx")
+  const { HubTree } = await load("components/works/hub-pick/hub-tree.tsx")
+  const { sample } = await load("lib/data-source/sample.ts")
+  const none = () => {}
+  const text = (el) => renderToStaticMarkup(el).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")
+
+  const answer = await sample.hubItems(query("이미 등록"))
+  const [item] = answer.data.items
+  const view = listViewOf({ ok: true, data: answer.data })
+  const environment = treeViewOf({ ok: true, data: (await sample.hubEnvironment(item.instance_key)).data })
+  const list = (wide, items) => text(React.createElement(HubList, { wide, query: "", view: { ...view, items }, openKey: null, fetchedKey: null, onQuery: none, onFetch: none, onRetry: none }))
+  const tree = (it, v) => React.createElement(HubTree, { item: it, view: v, onRetry: none, onContinue: none })
+
+  assert.match(list(true, [item]), /이미 등록됨/)
+  // 모름(null) · 아님 · 옛 응답(칸 없음)은 아무것도 보이지 않는다.
+  for (const already_registered of [null, false, undefined]) assert.doesNotMatch(list(true, [{ ...item, already_registered }]), /이미 등록됨/)
+  for (const v of [{ kind: "loading" }, environment]) assert.match(text(tree(item, v)), /이미 등록된 Instance예요\. 이대로 등록하면 거절될 수 있어요\./)
+  assert.doesNotMatch(text(tree({ ...item, already_registered: null }, environment)), /이미 등록된 Instance예요/)
+  assert.doesNotMatch(renderToStaticMarkup(tree(item, environment)), /<button[^>]*\sdisabled=""[^>]*>이 항목으로 계속/)
+})

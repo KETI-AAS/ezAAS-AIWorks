@@ -1,5 +1,7 @@
 "use client"
 
+import { useId } from "react"
+
 import { Checkbox } from "@/components/ui/checkbox"
 import { ChoiceSelect } from "@/components/choice-select"
 import { Input } from "@/components/ui/input"
@@ -140,10 +142,12 @@ export function SplitFields({ form, set, errors, list }: WithList) {
 
 export function ValidationFields({ form, set, errors, list, problemType }: WithList & { problemType: string }) {
   const metrics = metricsFor(list, problemType)
+  const toggle = useId()
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
-      <label className="flex items-center gap-2 text-sm font-medium">
+      <label className="flex items-center gap-2 text-sm font-medium" htmlFor={toggle}>
         <Checkbox
+          id={toggle}
           data-testid="train-validation-on"
           disabled={metrics === null}
           checked={metrics !== null && form.validationOn}
