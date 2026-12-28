@@ -1,0 +1,440 @@
+{
+  "assetAdministrationShells": [
+    {
+      "modelType": "AssetAdministrationShell",
+      "id": "urn:aiworks:train-run:31:de-abc:aas",
+      "idShort": "TrainedModel31",
+      "assetInformation": {
+        "assetKind": "Instance",
+        "globalAssetId": "urn:registry-test:product:abc"
+      },
+      "submodels": [
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "urn:aiworks:train-run:31:de-abc:nameplate"
+            }
+          ]
+        },
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "urn:aiworks:train-run:31:de-abc:dataset"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "submodels": [
+    {
+      "modelType": "Submodel",
+      "id": "urn:aiworks:train-run:31:de-abc:nameplate",
+      "idShort": "AIModelNameplateForManufacturing",
+      "kind": "Instance",
+      "semanticId": {
+        "type": "ExternalReference",
+        "keys": [
+          {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/SubmodelTemplate/AIModelNameplate/1/0"
+          }
+        ]
+      },
+      "submodelElements": [
+        {
+          "idShort": "URIOfTheProduct",
+          "modelType": "Property",
+          "valueType": "xs:string",
+          "value": "urn:registry-test:product:abc"
+        },
+        {
+          "idShort": "Version",
+          "modelType": "Property",
+          "valueType": "xs:string",
+          "value": "train.31"
+        },
+        {
+          "idShort": "ContactInformation",
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "idShort": "Company",
+              "modelType": "SubmodelElementCollection",
+              "value": [
+                {
+                  "idShort": "en",
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "KETI"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "idShort": "Storage",
+          "modelType": "Property",
+          "valueType": "xs:string",
+          "value": "urn:aiworks:train-run:31:bundle:ffffffffffff"
+        },
+        {
+          "idShort": "KindOfLearning",
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "idShort": "KindOfLearning",
+              "modelType": "MultiLanguageProperty",
+              "value": [
+                {
+                  "language": "en",
+                  "text": "Supervised"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "idShort": "Inputs",
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "idShort": "KindOfInput",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "Tabular data"
+            },
+            {
+              "idShort": "Dimension1",
+              "modelType": "SubmodelElementCollection",
+              "value": [
+                {
+                  "idShort": "Size",
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "1"
+                },
+                {
+                  "idShort": "Information",
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "a: 학습 입력 열"
+                }
+              ]
+            },
+            {
+              "idShort": "Dimension2",
+              "modelType": "SubmodelElementCollection",
+              "value": [
+                {
+                  "idShort": "Size",
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "1"
+                },
+                {
+                  "idShort": "Information",
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "b [K]: 학습 입력 열"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "idShort": "Outputs",
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "idShort": "Dimension1",
+              "modelType": "SubmodelElementCollection",
+              "value": [
+                {
+                  "idShort": "Size",
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "1"
+                },
+                {
+                  "idShort": "Result",
+                  "modelType": "MultiLanguageProperty",
+                  "value": [
+                    {
+                      "language": "en",
+                      "text": "y: 이진 분류 답"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "idShort": "Dimension2",
+              "modelType": "SubmodelElementCollection",
+              "value": [
+                {
+                  "idShort": "Size",
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "1"
+                },
+                {
+                  "idShort": "Result",
+                  "modelType": "MultiLanguageProperty",
+                  "value": [
+                    {
+                      "language": "en",
+                      "text": "probability: 클래스 1 의 확률"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "idShort": "TrainingResults",
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "idShort": "TrainingResult",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "test: accuracy=0.97, f1=0.96; valid: accuracy=0.95; verdict: passed (threshold 0.9)"
+            }
+          ]
+        },
+        {
+          "idShort": "Details",
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "idShort": "FileExtension",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": ".cbm"
+            },
+            {
+              "idShort": "AIFramework",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "catboost 1.2.10"
+            },
+            {
+              "idShort": "ProgramLanguage",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "Python 3.12.16"
+            },
+            {
+              "idShort": "Requirements",
+              "modelType": "File",
+              "contentType": "text/plain",
+              "value": "/aasx/files/requirements.txt"
+            }
+          ]
+        },
+        {
+          "idShort": "AIDataset",
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "idShort": "AIDatasetReference",
+              "modelType": "ReferenceElement",
+              "value": {
+                "type": "ExternalReference",
+                "keys": [
+                  {
+                    "type": "GlobalReference",
+                    "value": "urn:aiworks:ai-ready-dataset:12:eeeeeeeeeeee"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "idShort": "AITypeSpecificInformation",
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "idShort": "Type",
+              "modelType": "MultiLanguageProperty",
+              "value": [
+                {
+                  "language": "en",
+                  "text": "Tree ensembles"
+                }
+              ]
+            },
+            {
+              "idShort": "Hyperparameter",
+              "modelType": "SubmodelElementCollection",
+              "value": [
+                {
+                  "idShort": "Hyperparameter",
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "depth=6, iterations=150; random_seed=7; split=random"
+                }
+              ]
+            },
+            {
+              "idShort": "TransferLearning",
+              "modelType": "SubmodelElementCollection",
+              "value": [
+                {
+                  "idShort": "AIModelNameplate",
+                  "modelType": "Property",
+                  "valueType": "xs:string",
+                  "value": "urn:aiworks:model-version:55"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelType": "Submodel",
+      "id": "urn:aiworks:train-run:31:de-abc:dataset",
+      "idShort": "AIDataset",
+      "kind": "Instance",
+      "semanticId": {
+        "type": "ExternalReference",
+        "keys": [
+          {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/SubmodelTemplate/AIDataset/1/0"
+          }
+        ]
+      },
+      "submodelElements": [
+        {
+          "idShort": "URIOfTheProduct",
+          "modelType": "Property",
+          "valueType": "xs:string",
+          "value": "urn:aiworks:ai-ready-dataset:12:eeeeeeeeeeee"
+        },
+        {
+          "idShort": "Version",
+          "modelType": "Property",
+          "valueType": "xs:string",
+          "value": "train.31"
+        },
+        {
+          "idShort": "Labeled",
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "idShort": "Classification",
+              "modelType": "SubmodelElementCollection",
+              "value": [
+                {
+                  "idShort": "Labels",
+                  "modelType": "SubmodelElementCollection",
+                  "value": [
+                    {
+                      "idShort": "Label0",
+                      "modelType": "SubmodelElementCollection",
+                      "value": [
+                        {
+                          "idShort": "ClassName",
+                          "modelType": "Property",
+                          "valueType": "xs:string",
+                          "value": "0"
+                        }
+                      ]
+                    },
+                    {
+                      "idShort": "Label1",
+                      "modelType": "SubmodelElementCollection",
+                      "value": [
+                        {
+                          "idShort": "ClassName",
+                          "modelType": "Property",
+                          "valueType": "xs:string",
+                          "value": "1"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "idShort": "AnnotationFile",
+                  "modelType": "File",
+                  "contentType": "text/csv",
+                  "value": "/aasx/files/annotation.csv"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "idShort": "SizeInformation",
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "idShort": "CompleteSize",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "1200"
+            },
+            {
+              "idShort": "TrainSize",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "840"
+            },
+            {
+              "idShort": "ValSize",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "120"
+            },
+            {
+              "idShort": "TestSize",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "240"
+            },
+            {
+              "idShort": "SplitRatio",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "70:10:20"
+            }
+          ]
+        },
+        {
+          "idShort": "MetaData",
+          "modelType": "SubmodelElementCollection",
+          "value": [
+            {
+              "idShort": "Name",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "train 31 data"
+            },
+            {
+              "idShort": "FileType",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "CSV"
+            },
+            {
+              "idShort": "TargetVariable",
+              "modelType": "Property",
+              "valueType": "xs:string",
+              "value": "y"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
