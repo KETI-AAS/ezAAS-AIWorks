@@ -87,7 +87,11 @@ export function HubDatasetLine({ got, current, onChoose }: { got: HubDataset | {
   if (got.kind === "file" ? current !== got.file : current !== null) return null
   const text = {
     loading: "AAS 에 든 데이터셋 파일을 찾고 있어요.",
-    file: "AAS 에 든 데이터셋 파일을 가져왔어요. 다른 파일로 바꿀 수 있어요.",
+    // 이 화면의 읽기(readDatasetHead · labelsFromDataset)는 CSV 만 안다. 엑셀은 가져와도 「다음」 으로 못 가므로 그 자리에서 말한다
+    file:
+      got.kind === "file" && !got.file.name.toLowerCase().endsWith(".csv")
+        ? "AAS 에 든 엑셀 파일을 가져왔어요. 이 화면은 CSV 만 읽을 수 있어요. 같은 내용의 CSV 파일로 바꿔 올려 주세요."
+        : "AAS 에 든 데이터셋 파일을 가져왔어요. 다른 파일로 바꿀 수 있어요.",
     choose: "AAS 에 데이터셋 파일이 여러 개 있어요. 쓸 파일을 골라 주세요.",
     no_table: "AAS 에 든 파일은 데이터셋이 아니에요. 데이터셋 파일을 올려 주세요.",
     failed: "AAS 에 든 데이터셋 파일을 가져오지 못했어요. 데이터셋 파일을 올려 주세요.",

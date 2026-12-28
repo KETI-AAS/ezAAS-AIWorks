@@ -132,14 +132,14 @@ export function RegisterWorkflow() {
 
   // 고른 Instance 의 AASX 에 데이터 표가 들어 있으면 데이터셋 칸을 채운다. 그 사이 사람이 올린 파일이 있으면 그대로 둔다.
   const [hubDataset, setHubDataset] = useState<HubDataset | { kind: "loading" } | null>(null)
-  const latestKey = useRef<number | null>(null)
+  const hubAsk = useRef(0) // 마지막으로 물은 것의 답만 쓴다(Instance 를 바꾸거나 다른 표를 고른 뒤 늦게 온 답은 버린다)
   async function fetchHubDataset(key: number, name?: string) {
-    latestKey.current = key
+    const ask = ++hubAsk.current
     setHubDataset({ kind: "loading" })
     const got = await loadHubDataset(key, name)
-    if (latestKey.current !== key) return
+    if (hubAsk.current !== ask) return
     setHubDataset(got)
-    if (got.kind === "file") setDatasetFile((now) => (now && !name ? now : got.file))
+    if (got.kind === "file") setDatasetFile((now) => now ?? got.file)
   }
 
   const env = picked?.environment ?? null
