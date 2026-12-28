@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StorageFiles } from "@/components/registry-engine/storage/storage-files"
 import type { Dataset, Model } from "@/lib/registry-data"
+import { annotationFileText } from "@/lib/registry/annotation-file-text"
 import { datasetLabelNames } from "@/lib/registry/dataset-labels"
 import { cn } from "@/lib/utils"
 
@@ -72,6 +73,8 @@ export function DatasetDetail({
     { label: "라벨 여부", value: labeled === null ? NONE : labeled ? "라벨 있음" : "라벨 없음" },
     { label: "라벨 유형", value: dataset.labelType === dataset.target ? NONE : dataset.labelType },
     { label: "대상 라벨", value: labelNames.join(", ") || NONE },
+    { label: "데이터 카테고리", value: dataset.dataCategory ?? NONE },
+    { label: "주석 파일", value: annotationFileText(dataset.annotation) },
   ]
 
   const triggerClass = "data-active:text-foreground after:bg-primary"
