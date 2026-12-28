@@ -34,6 +34,7 @@ registerHooks({
 const load = (path) => import(pathToFileURL(join(root, path)).href)
 
 const { judgeDataset, registerPlan, inputPick, modelFileProblem, datasetView, ONNX_NO_ORDER } = await load("lib/register/register-plan.ts")
+const { validateModel } = await load("lib/works/register-fields.ts")
 const { readDatasetHead } = await load("lib/register/bundle/auto-input.ts")
 
 const csv = (text) => new File([text], "d.csv")
@@ -83,6 +84,15 @@ test("모델 파일 하나로 못 돌리는 꼴은 고른 순간 까닭이 있�
   assert.ok(modelFileProblem("m.pt", ""))
   assert.equal(modelFileProblem("m.zip", ""), null)
   assert.equal(modelFileProblem("m.cbm", ""), null)
+})
+
+test("받지 않는 형식(aasx)은 실행 코드가 없다는 말 대신 형식이 다르다고 말한다. 「등록」 때 검사와 같은 글이다", () => {
+  for (const name of ["m.aasx", "m.csv", "m"]) {
+    const form = { title: "t", summary: "s", keywords: ["k"], task: "x" }
+    assert.match(modelFileProblem(name, ""), /^지원하지 않는 형식이에요/, name)
+    assert.equal(modelFileProblem(name, ""), validateModel(form, new File(["x"], name)).file, name)
+  }
+  assert.match(modelFileProblem("m.pt", ""), /entry\.py/, "받는 형식인데 실행 코드가 필요한 것은 그대로")
 })
 
 test("데이터셋을 읽는 중이거나 없으면 모델 파일 하나는 다음으로 가지 못한다. 묶음(zip)은 데이터셋을 기다리지 않는다", () => {

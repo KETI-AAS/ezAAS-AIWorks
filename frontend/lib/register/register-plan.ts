@@ -1,7 +1,7 @@
 // 등록 2단계의 「자동 읽기 · 확인」 판정(카드 0360). React 없음.
 // 서빙 묶음 미리보기와 실제로 보내는 묶음(v1-bundle)이 같은 judgeDataset 을 쓴다 — 보여 준 것과 보내는 것이 어긋나지 않게.
 // 빠진 AAS 입력 열은 막지 않는다(사람 12-28). 예외는 ONNX 하나: 칸을 이름이 아니라 자리로 받아, 순서를 모르면 틀린 채로 등록된다.
-import { isZipName } from "@/lib/api/model-bundle"
+import { DE_MODEL_FILE_EXTENSIONS, isDeployEngineModelFile, isZipName } from "@/lib/api/model-bundle"
 import { autoTable, tableRead, type DatasetHead } from "@/lib/register/bundle/auto-input"
 import { LABELS_NO_TARGET, LABELS_TARGET_MISSING, targetMissingText, type DatasetLabels } from "@/lib/register/pcb-defaults"
 import { columnChoices, defaultPick, pickHead } from "@/lib/register/bundle/input-columns"
@@ -99,6 +99,8 @@ const judge = (a: Omit<JudgeAsk, "inputColumns" | "inputOrder">, input: Paramete
 /** 모델 파일 하나만 보고 아는 막힘(실행 코드 없이는 못 돌리는 꼴 · 받지 않는 꼴). 묶음(zip)이거나 괜찮으면 null. */
 export function modelFileProblem(fileName: string, aasTool: string): string | null {
   if (isZipName(fileName)) return null
+  // 받지 않는 형식이면 실행 코드를 넣어도 안 되므로 형식부터 말한다. 글은 validateModel 과 같다.
+  if (!isDeployEngineModelFile(fileName)) return `지원하지 않는 형식이에요. ${DE_MODEL_FILE_EXTENSIONS.join(" · ")} 파일 하나 또는 모델 패키지(.zip)를 올려 주세요.`
   const judged = judge({ modelFileName: fileName, target: "", problem: "", classValues: [], aasTool }, null)
   return judged.modelGap ?? judged.entryGap
 }
