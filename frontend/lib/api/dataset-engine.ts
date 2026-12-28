@@ -364,17 +364,7 @@ export interface PreprocessingRecord {
   }
 }
 
-/** GET mapping/builds/{id} 에서 화면이 쓰는 칸 */
-export interface DatasetBuildState {
-  build_id: string
-  current_step: "candidates_ready" | "mapping_confirmed" | "standard_ready" | "validation_failed" | "completed"
-  ai_ready_dataset_id: string | null
-  last_validation: { issues?: { severity: string; message: string }[] } | null
-}
-
 export const mapping = {
-  build: (buildId: string) => call<DatasetBuildState>("GET", `/mapping/builds/${buildId}`),
-  dataset: (datasetId: string) => call<AIReadyDataset>("GET", `/mapping/datasets/${datasetId}`),
   parseRequirements: (aasEnv: unknown, includeTargets = true) =>
     call<RequirementSet>("POST", "/mapping/requirements/parse", aasEnv, { include_targets: String(includeTargets) }),
   createBuild: (requirementSetId: string, legacyDatasetId: string) =>

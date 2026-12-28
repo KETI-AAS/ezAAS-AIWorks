@@ -21,8 +21,6 @@ const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "POST", pattern: /^mapping\/requirements\/parse$/ },
   { method: "POST", pattern: /^mapping\/builds$/ },
   { method: "GET", pattern: new RegExp(`^mapping/builds/${ID}/review$`) },
-  // 생성 호출이 끊겼을 때 작업 번호로 이어서 확인하는 읽기
-  { method: "GET", pattern: new RegExp(`^mapping/builds/${ID}$`) },
   { method: "POST", pattern: new RegExp(`^mapping/builds/${ID}/(decisions|confirm|generate)$`) },
   { method: "GET", pattern: new RegExp(`^mapping/datasets/${ID}$`) },
   // 동료 학습 화면(components/dataset-engine/training-data)이 더 부르는 길 일곱(12-28 합침)

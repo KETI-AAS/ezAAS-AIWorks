@@ -5,12 +5,6 @@ import type { BackgroundJob } from "@/lib/background-jobs"
 
 export type LeavePrompt = { count: number; title: string; message: string; severe: boolean }
 
-// 학습은 화면을 떠나도 서버에서 끝까지 돈다 — 도는 일이 모두 학습이면 결과를 볼 곳을 알린다.
-const carryOnMessage = (running: readonly BackgroundJob[]) =>
-  running.every((j) => j.type === "training")
-    ? "학습은 계속됩니다 · 결과는 마이페이지에서 볼 수 있습니다. 이동할까요?"
-    : `진행 중인 일 ${running.length} 개 — 이동해도 계속 진행됩니다. 이동할까요?`
-
 // 진행 중인 일이 하나라도 있을 때만 글을 준다(없으면 null — 경고하지 않는다).
 // 올리는 중처럼 떠나면 끊기는 일이 섞여 있으면 「끊깁니다」 로 더 세게 쓴다.
 export function leavePrompt(jobs: readonly BackgroundJob[]): LeavePrompt | null {
@@ -28,7 +22,7 @@ export function leavePrompt(jobs: readonly BackgroundJob[]): LeavePrompt | null 
   return {
     count: running.length,
     title: "다른 화면으로 이동",
-    message: carryOnMessage(running),
+    message: `진행 중인 일 ${running.length} 개 — 이동해도 계속 진행됩니다. 이동할까요?`,
     severe: false,
   }
 }
@@ -50,7 +44,7 @@ export function navigatePrompt(jobs: readonly BackgroundJob[]): LeavePrompt | nu
   return {
     count: running.length,
     title: "다른 화면으로 이동",
-    message: carryOnMessage(running),
+    message: `진행 중인 일 ${running.length} 개 — 이동해도 계속 진행됩니다. 이동할까요?`,
     severe: false,
   }
 }

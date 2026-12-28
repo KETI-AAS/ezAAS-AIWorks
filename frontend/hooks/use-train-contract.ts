@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react"
 
-import { getModelVersion, getTrainContract, type ModelVersionStatus, type TrainContractView } from "@/lib/deploy-engine/client"
-import { trainBlock, type TrainBlock } from "@/lib/training/train-block"
+import { getTrainContract, type TrainContractView } from "@/lib/deploy-engine/client"
 
 export type TrainContractState =
   | { kind: "idle" }
@@ -36,28 +35,4 @@ export function useTrainContract(versionId: number | null): TrainContractState {
   // 판을 바꾼 직후의 첫 그리기에도 앞 판의 답을 내지 않는다.
   return got?.of === versionId ? got.state : { kind: "loading" }
 }
-
-/** open = 막지 않는다(학습할 수 있거나, 판정을 읽지 못했거나, 고른 것이 없다). */
-export type TrainGate = { kind: "open" } | { kind: "checking" } | ({ kind: "blocked" } & TrainBlock)
-
-export function useTrainGate(versionId: number | null, contract: TrainContractState): TrainGate {
-  const view = contract.kind === "ok" ? contract.view : null
-  const needsDetail = view?.reason === "not_prepared"
-  const [detail, setDetail] = useState<{ of: number; value: ModelVersionStatus | null } | null>(null)
-  useEffect(() => {
-    setDetail(null)
-    if (!needsDetail || versionId === null) return
-    let alive = true
-    void getModelVersion(versionId).then((r) => {
-      if (alive) setDetail({ of: versionId, value: r.kind === "ok" ? r.data : null })
-    })
-    return () => {
-      alive = false
-    }
-  }, [versionId, needsDetail])
-  if (versionId === null || contract.kind === "fail") return { kind: "open" }
-  if (view === null) return { kind: "checking" }
-  if (needsDetail && detail?.of !== versionId) return { kind: "checking" }
-  const block = trainBlock(view, needsDetail ? (detail?.value ?? null) : null)
-  return block ? { kind: "blocked", ...block } : { kind: "open" }
-}
+

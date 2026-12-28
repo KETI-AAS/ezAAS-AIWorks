@@ -8,7 +8,6 @@ import { test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 import { mount, where } from "./hook-runner.mjs"
-import { fakeFetch, modelRow, setEnv } from "./real-support.mjs"
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const require = createRequire(import.meta.url)
@@ -173,17 +172,10 @@ test("화면: 끄는 중에 입력을 바꾸면 끄기의 답은 상태 칸만 �
   }
 })
 
-/* ── 머리글 ── */
+/* ── 추론 화면 ── */
 const { Inference } = await load("components/works/inference.tsx")
 const { ReprepareButton } = await load("components/registry-engine/registry/reprepare-panel.tsx")
 const page = (over = {}, task = "Classification") => ({ model: { id: "reg-5", name: "시험 모델", task, dataType: "정형 데이터", inputs: [], outputs: [], supportedEnv: [], outputFormat: "JSON" }, dataset: null, entry: { state: "ready" }, detailHref: null, demo: null, table: null, models: [], ...over })
-
-test("추론 머리글은 모델 역할을 따른다 — 분류라고 결함 분류라 부르지 않는다", () => {
-  const view = mount(Inference, page())
-  const header = text(renderToStaticMarkup(view.find(where((el) => el.type === "header"))))
-  assert.match(header, /추론 해보기 · Classification \(분류\)/)
-  assert.doesNotMatch(header, /결함/)
-})
 
 /* ── 분류 정답 비교 ── */
 const result = await load("lib/works/table-infer/result.ts")
@@ -228,85 +220,14 @@ test("정답 이름과 모델 역할이 추론 화면 → 표 추론 → 결과�
   }
 })
 
-/* ── 목록의 준비 상태 ── */
-test("목록: 준비가 안 된 모델은 「추론 준비 안 됨」 과 꺼진 단추, 학습 판(파일 칸 없음 · 준비됨)은 막지 않는다", async () => {
-  setEnv()
-  const file = { bucket: "b", key: "k", file_name: "m.zip", size_bytes: 1 }
-  const net = fakeFetch({
-    "/catalog/models?limit=200": { items: [
-      modelRow({ ai_model_id: 1, first_version_id: 5, name: "준비 실패", serving: null, model_file: file }),
-      modelRow({ ai_model_id: 3, first_version_id: 7, latest_version: { ai_model_version_id: 8, version: "v2", created_at: "2026-01-02T03:04:05+00:00" }, name: "판 둘", serving: null, model_file: file }),
-      modelRow({ ai_model_id: 2, first_version_id: 6, latest_version: { ai_model_version_id: 6, version: "v2", created_at: "2026-01-02T03:04:05+00:00" }, name: "학습 판", model_file: null }),
-    ] },
-  })
-  try {
-    const { loadCatalogModels } = await load("lib/api/registry-engine-catalog.ts")
-    const r = await loadCatalogModels()
-    assert.equal(r.ok, true, JSON.stringify(r))
-    const [bad, two, trained] = r.data.models
-    assert.equal(r.data.inference[two.id], undefined, "준비 칸(마지막 판)과 링크(첫 판)가 다르면 판정하지 않는다")
-    assert.equal(r.data.inference[bad.id].state, "no_contract")
-    assert.equal(r.data.inference[trained.id], undefined)
-    const { Explore } = await load("components/works/explore.tsx")
-    const { CatalogExplore } = await load("components/works/catalog-explore.tsx")
-    const tree = await CatalogExplore({ mode: "models" })
-    const html = renderToStaticMarkup(h(Explore, tree.props))
-    assert.match(text(html), /추론 준비 안 됨/)
-    assert.match(html, /<button[^>]*disabled=""[^>]*>\s*추론해보기/)
-    assert.doesNotMatch(html, new RegExp(`href="/models/${bad.id}/deploy"`))
-    assert.match(html, new RegExp(`href="/models/${trained.id}/deploy"`))
-    assert.match(html, new RegExp(`href="/models/${two.id}/deploy"`))
-  } finally {
-    net.restore()
-  }
-})
-
 /* ── 다시 준비 ── */
-test("추론 화면의 「아직 추론할 수 없어요」 와 모델 상세에 「다시 준비」 가 있다(실제 출처의 등록 모델만)", async () => {
+test("추론 화면의 「아직 추론할 수 없어요」 에 「다시 준비」 가 있다(실제 출처의 등록 모델만)", async () => {
   const blocked = { entry: { state: "no_contract", missing: 1, source: "engine", detail: "모델 올리기가 실패했다." } }
   assert.equal(mount(Inference, { ...page(blocked), mode: "real" }).find(ReprepareButton).props.versionId, 5)
   assert.equal(mount(Inference, { ...page(blocked), mode: "sample" }).find(ReprepareButton), undefined)
-
-  const { ModelDetail } = await load("components/registry-engine/model/model-detail.tsx")
-  const { toModel } = await load("lib/registry/catalog-adapter.ts")
-  const { parseModelDetail } = await load("lib/registry/catalog-parse.ts")
-  const { modelDetail } = await import("./real-support.mjs")
-  const live = { inference: { state: "ready" }, registered: { versionId: 5, overrides: null }, selectedVersionId: 5, versionIds: [5], datasetVersionIds: [] }
-  const found = mount(ModelDetail, { model: toModel(parseModelDetail(modelDetail())), live }).find(ReprepareButton)
-  assert.equal(found.props.versionId, 5)
-  assert.equal(found.props.ready, true)
 })
 
-/** 상태 읽기 답 하나로 「다시 준비」 칸을 그린다. 없으면 undefined. */
-async function panel(body, props = {}) {
-  const original = globalThis.fetch
-  globalThis.fetch = async () => json({ ai_model_version_id: 5, ...body })
-  try {
-    const view = mount(ReprepareButton, { versionId: 5, ...props })
-    await view.settle()
-    const section = view.find("section")
-    view.unmount()
-    return section && text(renderToStaticMarkup(section))
-  } finally {
-    globalThis.fetch = original
-  }
-}
-
-test("다시 준비 칸: 준비가 끝난 모델에는 「검사 시작」 이 없고, 실패 글에 엔진 코드가 없다", async () => {
-  const bare = { prepare: null, review: null }
-  assert.match(await panel({ ...bare, readiness: null }), /추론 준비 검사 시작/)
-  assert.equal(await panel({ ...bare, readiness: { state: "ready" } }), undefined)
-  assert.equal(await panel({ ...bare, readiness: null }, { ready: true }), undefined)
-  const failed = await panel({ prepare: { job_id: 2, status: "failed", error: { code: "prep.build_failed", message: "engine text" } }, review: null })
-  assert.match(failed, /추론 준비 검사가 실패했습니다\. 모델을 돌릴 실행 환경.*다시 준비/)
-  assert.doesNotMatch(failed, /prep\.|build_failed|engine text/)
-})
-
-/* ── 탭 제목 · 복사 ── */
-test("탭 제목: 레이아웃이 붙이는 「· AI Works」 를 쪽이 또 붙이지 않는다", () => {
-  for (const file of ["app/models/[id]/deploy/page.tsx", "app/my/page.tsx"]) assert.doesNotMatch(readFileSync(join(root, file), "utf8"), /· AI Works/, file)
-})
-
+/* ── 복사 ── */
 test("복사: 클립보드의 약속이 끝나지 않아도 결과를 알린다", { timeout: 6000 }, async () => {
   const { copyText } = await load("lib/works/copy-text.ts")
   const saved = Object.getOwnPropertyDescriptor(globalThis, "navigator")

@@ -135,12 +135,6 @@ function annotationFile(v: unknown): Pick<CatalogDataset, "annotation_file"> {
   } }
 }
 
-// 라벨별 건수: dataset_file.labels.counts(값 → 줄 수). 칸이 없거나 건수가 하나도 없으면 싣지 않는다. 많은 것부터.
-function labelCounts(v: unknown): Pick<CatalogDataset, "label_counts"> {
-  const counts = Object.entries(nums(rec(rec(v)?.labels)?.counts)).map(([label, value]) => ({ label, value }))
-  return counts.length ? { label_counts: counts.sort((a, b) => b.value - a.value) } : {}
-}
-
 export function parseDataset(v: unknown): CatalogDataset | null {
   const r = rec(v)
   if (!r) return null
@@ -160,7 +154,7 @@ export function parseDataset(v: unknown): CatalogDataset | null {
     feature_columns: strs(r.feature_columns), split: split(r.split), collection_period: str(r.collection_period), storage_path: str(r.storage_path),
     collector: texts(r.collector), environment_conditions: texts(r.environment_conditions), synthetic: str(r.synthetic),
     label_description: str(r.label_description), data_category: str(r.data_category),
-    ...annotationFile(r.annotation_file), ...labelCounts(r.dataset_file),
+    ...annotationFile(r.annotation_file),
   }
 }
 

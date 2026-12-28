@@ -21,7 +21,6 @@ import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { AasActions } from "@/components/registry-engine/registry/aas-actions"
-import { ReprepareButton } from "@/components/registry-engine/registry/reprepare-panel"
 import { DetailHeader } from "@/components/registry-engine/registry/detail-header"
 import { StatTile } from "@/components/registry-engine/registry/stat-tile"
 import { KeyValueRow, SectionTitle, TEXT } from "@/components/registry-engine/registry/detail-text"
@@ -260,8 +259,6 @@ export function ModelDetail({
           {live.trainLineage && <TrainLineageLine lineage={live.trainLineage} />}
           <ReviewStatusLine versionId={panels.reviewVersionId} />
           <EngineConflictPanel versionId={panels.conflictVersionId} savedOverrides={live.registered.overrides} versionNote={panels.conflictNote} />
-          {/* key: 판을 바꾸면 앞 판에서 읽은 상태를 남기지 않는다. */}
-          <ReprepareButton key={live.selectedVersionId} versionId={live.selectedVersionId} ready={inferenceReady} />
         </div>
       )}
 

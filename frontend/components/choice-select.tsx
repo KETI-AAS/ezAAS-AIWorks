@@ -22,9 +22,6 @@ export function ChoiceSelect({
   className,
   testId,
   ariaLabel,
-  id,
-  ariaDescribedBy,
-  ariaInvalid,
 }: {
   value: string
   onChange: (value: string) => void
@@ -35,15 +32,11 @@ export function ChoiceSelect({
   // 고르는 칸에 붙는다. 항목에는 `<testId>-option-<값>` 이 붙는다(시험이 항목을 값으로 누를 수 있게)
   testId?: string
   ariaLabel?: string
-  // 이름표(label htmlFor)와 도움말 · 오류를 잇는 값
-  id?: string
-  ariaDescribedBy?: string
-  ariaInvalid?: boolean
 }) {
   const inner = value === "" && !choices.some((c) => c.value === "") ? null : toInner(value)
   return (
-    <Select id={id} value={inner} disabled={disabled} onValueChange={(v) => onChange(toOuter((v as string | null) ?? ""))}>
-      <SelectTrigger className={cn("w-full min-w-0", className)} data-testid={testId} aria-label={ariaLabel} aria-describedby={ariaDescribedBy} aria-invalid={ariaInvalid}>
+    <Select value={inner} disabled={disabled} onValueChange={(v) => onChange(toOuter((v as string | null) ?? ""))}>
+      <SelectTrigger className={cn("w-full min-w-0", className)} data-testid={testId} aria-label={ariaLabel}>
         <SelectValue placeholder={placeholder}>
           {(v: string | null) => choices.find((c) => toInner(c.value) === v)?.label ?? placeholder}
         </SelectValue>

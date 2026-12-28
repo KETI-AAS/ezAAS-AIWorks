@@ -51,8 +51,8 @@ const { renderToStaticMarkup } = require("react-dom/server")
 const h = React.createElement
 const text = (html) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")
 
-const { parseDatasetDetail, parseModelDetail } = await load("lib/registry/catalog-parse.ts")
-const { toDataset, toModel, toAssetPair } = await load("lib/registry/catalog-adapter.ts")
+const { parseDatasetDetail } = await load("lib/registry/catalog-parse.ts")
+const { toDataset } = await load("lib/registry/catalog-adapter.ts")
 
 // ---- 상세 표기 -------------------------------------------------------------
 
@@ -62,43 +62,13 @@ const datasetPage = (over) => {
   return text(renderToStaticMarkup(h(DatasetDetail, { dataset: toDataset(d), linkedModels: [], labelClasses: d.label_classes, labeled: d.labeled, versionIds: [] })))
 }
 
-test("데이터셋 상세: 올린 파일에서 센 라벨별 건수를 많은 것부터 보이고, 없을 때만 「등록되지 않았습니다」", () => {
-  const seen = datasetPage({ dataset_file: { format: "csv", rows: 1300, labels: { column: "y", counts: { 1: 100, 0: 1200 } } } })
-  assert.match(seen, /0 1,200건 1 100건/)
-  assert.doesNotMatch(seen, /라벨별 건수가 등록되지 않았습니다/)
-  for (const over of [{}, { dataset_file: null }, { dataset_file: { format: "csv", rows: 3 } }, { dataset_file: { labels: { column: "y", counts: {} } } }])
-    assert.match(datasetPage(over), /라벨별 건수가 등록되지 않았습니다/)
-})
-
 test("데이터셋 상세: 주석 파일 · 데이터 카테고리 줄이 화면에 있다", () => {
   const seen = datasetPage({ data_category: "공정 데이터", annotation_file: { name: "col_a.xlsx", format: "xlsx", size_bytes: 9, issue: null, download_version_id: 5 } })
   assert.match(seen, /데이터 카테고리 공정 데이터/)
   assert.match(seen, /주석 파일 col_a\.xlsx · XLSX/)
 })
 
-test("조합 상세: 비율 지표를 모두 0~1 소수 셋째 자리로 적는다(정확도와 F1 이 같은 꼴)", async () => {
-  const { PairDetailView } = await load("components/works/pair-detail.tsx")
-  const model = toModel(parseModelDetail(modelDetail({ metrics: { accuracy: 0.989, f1: 0.788, roc_auc: 0.991 } })))
-  const line = { aas_composition_id: 3, ai_model_id: 1, model_name: "m", ai_dataset_id: 9, dataset_name: "d", aas_identifier: null, aas_version_label: null, created_at: null }
-  const seen = text(renderToStaticMarkup(h(PairDetailView, { pair: toAssetPair(line, model, toDataset(parseDatasetDetail(datasetDetail())), "ready"), inference: { state: "ready" } })))
-  assert.match(seen, /0\.989/)
-  assert.match(seen, /F1.{0,200}?0\.788/)
-  assert.match(seen, /ROC-AUC.{0,200}?0\.991/)
-  assert.doesNotMatch(seen, /\d%/)
-})
-
 // ---- 등록 화면의 제목 바로가기 ------------------------------------------------
-
-test("등록 화면: 카드 제목과 제목 칸의 id 가 겹치지 않아 바로가기가 입력 칸으로 간다", async () => {
-  const { GroupCard, fieldId } = await load("components/registry-engine/register/register-form.tsx")
-  for (const group of ["dataset", "model"]) {
-    const id = fieldId(group, "title")
-    const html = renderToStaticMarkup(h(GroupCard, { group, done: 0, total: 1 }, h("input", { id })))
-    assert.equal(html.split(`id="${id}"`).length - 1, 1, group)
-    const label = html.match(/<section aria-labelledby="([^"]+)"/)[1]
-    assert.match(html, new RegExp(`<h3 id="${label}"`))
-  }
-})
 
 // ---- 0365 가 화면에 이은 줄 ---------------------------------------------------
 

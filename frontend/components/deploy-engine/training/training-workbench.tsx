@@ -6,7 +6,6 @@ import { toast } from "sonner"
 import { PageContainer } from "@/components/layout/page"
 import { ModelSelectionStep } from "@/components/deploy-engine/training/model-selection-step"
 import { TrainingStepper } from "@/components/deploy-engine/training/training-stepper"
-import { useTrainContract, useTrainGate } from "@/hooks/use-train-contract"
 import type { AIReadyDataset } from "@/lib/api/dataset-engine"
 import {
   type LiveMappingRow,
@@ -82,9 +81,6 @@ export function TrainingWorkbench({
   // 라이브: 고른 모델(reg-<판>)의 쌍 번호 · 판 번호 — AI 엔진 학습 잡에 쓴다
   const selectedVersion = selectedModelId ? catalogModelVersion(selectedModelId) : null
   const choice = catalog && selectedVersion !== null ? catalog.choices.find((c) => c.versionId === selectedVersion) : undefined
-  // 6단계와 같은 엔진 학습 계약 판정으로 1단계에서 미리 막는다(고른 모델 하나만 읽는다)
-  const gateVersion = catalog ? selectedVersion : null
-  const gate = useTrainGate(gateVersion, useTrainContract(gateVersion))
   const onTrainStarted = useCallback((jobId: number) => {
     setTrainJobId(jobId)
     toast.success("학습을 시작했습니다")
@@ -104,10 +100,6 @@ export function TrainingWorkbench({
     // Only allow navigating to steps that are unlocked by prior selections.
     if (step >= 2 && !selectedModelId) {
       toast.error("먼저 AI 모델을 선택하세요")
-      return
-    }
-    if (step >= 2 && gate.kind !== "open") {
-      toast.error(gate.kind === "checking" ? "학습할 수 있는지 확인하는 중입니다" : gate.text)
       return
     }
     if (step >= 3 && blockedReason) {
@@ -171,7 +163,6 @@ export function TrainingWorkbench({
           datasetNames={catalog.datasetNames}
           emptyText="AI 자산 등록에서 모델을 등록하면 여기에서 고를 수 있습니다."
           onNext={() => goToStep(2)}
-          gate={gate}
         />
       )}
 

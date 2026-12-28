@@ -65,8 +65,7 @@ export function DatasetDetail({
   const splitSizes = dataset.splitSizes ?? (
     dataset.totalSamples === NONE ? null : [trainSize, validationSize, Math.max(0, total - trainSize - validationSize)]
   )
-  const classCounts = dataset.labelCounts ?? dataset.distribution
-  const maxClassCount = Math.max(1, ...classCounts.map(({ value }) => value))
+  const maxClassCount = Math.max(1, ...dataset.distribution.map(({ value }) => value))
   // 전체 라벨: 입력 열 + 목표 변수(열 정보가 없으면 클래스 이름)
   const labelNames = datasetLabelNames(dataset, labelClasses)
   const composition = [
@@ -198,9 +197,9 @@ export function DatasetDetail({
           <div className="grid gap-8 pt-3 lg:grid-cols-[1.2fr_1fr]">
             <section className="flex min-w-0 flex-col gap-4">
               <h3 className="text-xl font-bold">무엇이 담겨 있나요?</h3>
-              {classCounts.length > 0 ? (
+              {dataset.distribution.length > 0 ? (
                 <ul className="flex flex-col gap-3">
-                  {classCounts.map(({ label, value }) => (
+                  {dataset.distribution.map(({ label, value }) => (
                     <li key={label}>
                       <div className="mb-1.5 flex justify-between gap-3">
                         <span className={TEXT.key}>{label}</span>

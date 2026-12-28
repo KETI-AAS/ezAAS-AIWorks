@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { DisabledReason } from "@/components/disabled-reason"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { useTrainContract, useTrainGate } from "@/hooks/use-train-contract"
+import { useTrainContract } from "@/hooks/use-train-contract"
 import { useTrainLists } from "@/hooks/use-train-lists"
 import { useTrainSubmit, type SubmitMessage } from "@/hooks/use-train-submit"
 import type { AIReadyDataset } from "@/lib/api/dataset-engine"
@@ -45,8 +45,6 @@ export function LiveTrainRunStep({
   const { algos, datasets } = useTrainLists(versionId)
   const list = useMemo<TrainAlgorithmList>(() => (algos.kind === "ok" ? algos.list : { algorithms: [] }), [algos])
   const contract = useTrainContract(versionId)
-  const gate = useTrainGate(versionId, contract)
-  const cannot = gate.kind === "blocked" ? gate.text : "이 모델 버전은 학습할 수 없습니다."
   const locked = useMemo(
     () => (contract.kind === "ok" && contract.view.ai_model_version_id === versionId ? lockedFromContract(contract.view) : null),
     [contract, versionId],
@@ -80,7 +78,7 @@ export function LiveTrainRunStep({
       : algos.kind !== "ok"
         ? "알고리즘 목록을 불러오지 못해 학습을 시작할 수 없습니다."
         : locked === null
-          ? cannot
+          ? "이 모델 버전은 학습할 수 없습니다."
           : datasets.kind !== "list"
             ? "학습 데이터셋 목록을 불러오는 중입니다."
             : !form.dataset
@@ -102,7 +100,7 @@ export function LiveTrainRunStep({
           </div>
         </div>
 
-        <ModelContract state={contract} block={gate.kind === "blocked" ? gate : null} />
+        <ModelContract state={contract} />
 
         <div className="flex max-w-3xl flex-col gap-5">
           <DatasetField source={datasets} value={form.dataset} onChange={(v) => set({ dataset: v })} error={errors.dataset} />
@@ -122,7 +120,9 @@ export function LiveTrainRunStep({
               <ValidationFields form={form} set={set} errors={errors} list={list} problemType={locked.problemType} />
             </>
           )}
-          {locked === null && contract.kind === "ok" && <p className="text-sm text-destructive">{gate.kind === "checking" ? "학습할 수 있는지 확인하는 중입니다." : cannot}</p>}
+          {locked === null && contract.kind === "ok" && (
+            <p className="text-sm text-destructive">이 모델 버전은 학습할 수 없습니다. 위의 학습 계약 안내를 확인하세요.</p>
+          )}
           {message && <SubmitError msg={message} />}
         </div>
 

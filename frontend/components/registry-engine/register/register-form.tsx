@@ -464,7 +464,7 @@ export function GroupCard({
   children: React.ReactNode
 }) {
   const Icon = GROUP_ICON[group]
-  const titleId = `register-${group}-card-title`
+  const titleId = `register-${group}-title`
   return (
     <section aria-labelledby={titleId} className="flex flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 md:px-7">

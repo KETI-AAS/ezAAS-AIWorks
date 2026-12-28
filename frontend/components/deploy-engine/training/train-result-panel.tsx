@@ -10,7 +10,7 @@ import { TrainResultRows } from "@/components/deploy-engine/training/train-resul
 import { useTrainReport } from "@/hooks/use-train-report"
 import { getTrainRunReport, trainRunModelFileUrl, type TrainRunReport } from "@/lib/deploy-engine/client"
 import { registerView } from "@/lib/training/register-view"
-import { downloadView, valueText, verdictView, type VerdictKind } from "@/lib/training/report-view"
+import { downloadView, reportRows, valueText, verdictView, type VerdictKind } from "@/lib/training/report-view"
 import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 const KIND_CLASS: Record<VerdictKind, string> = {
@@ -107,19 +107,23 @@ function Download({ jobId, report, below }: { jobId: number; report: TrainRunRep
         )}
       </div>
       <p className="text-muted-foreground">
-        {valueText(f.file_name).text} · {valueText(f.size_bytes).text} 바이트
+        {valueText(f.file_name).text} · {valueText(f.size_bytes).text} 바이트 · 찾은 길 {valueText(f.found_by).text}
+      </p>
+      <p className="break-all text-muted-foreground">
+        sha256 <code className="text-xs">{valueText(f.content_hash).text}</code>
       </p>
     </div>
   )
 }
 
-// 학습 결과 자리. 위에서부터 판정 · 모델 파일 · 묶음 받기 · 등록 · 진행 기록 · 요약 표.
+// 학습 결과 자리. 위에서부터 판정 · 모델 파일 · 묶음 받기 · 등록 · 칸 표(번호 · 이름 · 엔진 칸 · 값).
 export function TrainResultPanel({ jobId, status }: { jobId: number; status: string | null }) {
   const { report, error, reload } = useTrainReport(jobId, status)
   const reg = report ? registerView(report, status) : null
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-3" data-testid="train-result-slot">
       <h3 className="text-sm font-semibold">학습 결과</h3>
+      <p className="text-xs text-muted-foreground">칸 옆 번호로 지울 칸을 알려 줍니다. AI 엔진이 적지 않은 칸은 「기록 없음」입니다.</p>
       {error && !report && <ErrorState title="학습 결과를 읽지 못했습니다" message={error.message} onRetry={reload} />}
       {!report && !error && <LoadingState label="결과를 읽는 중" rows={2} />}
       {report && reg && (
@@ -129,7 +133,7 @@ export function TrainResultPanel({ jobId, status }: { jobId: number; status: str
           <TrainArtifacts jobId={jobId} view={reg} />
           <TrainRegister jobId={jobId} view={reg} onRegistered={reload} />
           <TrainLog report={report} />
-          <TrainResultRows report={report} />
+          <TrainResultRows groups={reportRows(report)} />
         </>
       )}
     </div>

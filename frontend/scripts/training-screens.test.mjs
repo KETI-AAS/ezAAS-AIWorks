@@ -1,4 +1,4 @@
-// 학습 화면: 전처리 이어 확인 · 학습 못 하는 모델 막기 · 결과 화면 글 · 이름표 · 떠나기 창(카드 0368).  node --test scripts/training-screens.test.mjs
+// 학습 화면: 학습 못 하는 까닭 · 학습 계약 읽기 · 진행 기록 글(카드 0368).  node --test scripts/training-screens.test.mjs
 import assert from "node:assert/strict"
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { createRequire, registerHooks } from "node:module"
@@ -46,8 +46,6 @@ const React = require("react")
 const { renderToStaticMarkup } = require("react-dom/server")
 const h = React.createElement
 const html = (el) => renderToStaticMarkup(el)
-const noop = () => {}
-const textOf = (el) => html(el).replace(/<[^>]+>/g, " ")
 /** 주소에 든 글 → 답. 없는 주소는 404. */
 function serve(answers) {
   const calls = []
@@ -60,49 +58,8 @@ function serve(answers) {
   return calls
 }
 
-/* ── 5단계 전처리: 떠났다 돌아와도 한 번만 부른다 ── */
-const live = await load("components/dataset-engine/training-data/live-steps.tsx")
-const engine = await load("lib/training-dataset-engine.ts")
-
-test("전처리: 끊기면 작업 번호와 함께 이어 확인한다고 보이고, 돌아온 화면은 또 부르지 않으며, 상한 뒤에는 읽기 단추를 준다", async () => {
-  let now = 0
-  let release
-  engine.generateClock.now = () => now
-  engine.generateClock.sleep = () => new Promise((ok) => (release = ok))
-  const calls = []
-  globalThis.fetch = async (url, init) => {
-    calls.push(init.method)
-    if (init.method === "POST") return Response.json({ error: { code: "dataset_engine.unreachable", message: "끊김" } }, { status: 503 })
-    return Response.json({ current_step: "standard_ready", ai_ready_dataset_id: null, last_validation: null })
-  }
-  const session = { buildId: "bld_screen", requirements: { model: { id: "reg-1", name: "시험", task: "regression" } }, legacy: { record_count: 3, column_count: 2 } }
-  const props = { session, rows: [], dataset: null, onGenerated: noop, onBack: noop, onNext: noop }
-  const waiting = where((el) => el.props["data-testid"] === "preprocess-waiting")
-
-  const first = mount(live.LivePreprocessingStep, props)
-  await first.until(() => first.find(waiting), "이어 확인 글")
-  assert.ok([first.find(waiting).props.children].flat().join("").includes("bld_screen"))
-  first.unmount()
-
-  const again = mount(live.LivePreprocessingStep, props)
-  await again.until(() => again.find(waiting), "돌아온 화면의 이어 확인 글")
-  assert.equal(calls.filter((m) => m === "POST").length, 1)
-
-  now = 32 * 60_000
-  release()
-  const button = await again.until(() => again.find(where((el) => el.props["data-testid"] === "preprocess-check")), "상태 다시 확인 단추")
-  button.props.onClick()
-  await again.settle()
-  assert.equal(calls.filter((m) => m === "POST").length, 1)
-  again.unmount()
-})
-
-/* ── 1 · 6단계: 학습할 수 없는 모델 ── */
-const { ModelSelectionStep } = await load("components/deploy-engine/training/model-selection-step.tsx")
-const { TrainingWorkbench } = await load("components/deploy-engine/training/training-workbench.tsx")
-const { LiveTrainRunStep } = await load("components/deploy-engine/training/live-train-run.tsx")
-const { ModelContract } = await load("components/deploy-engine/training/train-model-section.tsx")
-const { useTrainContract, useTrainGate } = await load("hooks/use-train-contract.ts")
+/* ── 학습할 수 없는 모델 ── */
+const { useTrainContract } = await load("hooks/use-train-contract.ts")
 const { trainBlock } = await load("lib/training/train-block.ts")
 
 const contract = (v, over = {}) => ({ ai_model_version_id: v, trainable: false, reason: "not_prepared", algorithm: null, framework: null, problem_type: null, features: [], target: null, params: [], provenance: "real", ...over })
@@ -121,60 +78,28 @@ test("학습 못 하는 까닭: 엇갈림 · 검사 실패 · 검사 중 · 모�
   assert.equal(trainBlock(ready(5), null), null)
 })
 
-test("판정 훅: 읽는 중에는 확인, 못 읽으면 막지 않고, 판을 바꾼 직후에는 앞 판의 답을 쓰지 않는다", async () => {
+test("학습 계약 읽기: 판을 바꾼 직후에는 앞 판의 답을 쓰지 않는다", async () => {
   serve({ "model-versions/5/train-contract": contract(5), "model-versions/6/train-contract": ready(6), "model-versions/5": version({ readiness: { state: "risk", conflicts } }) })
   const seen = []
   const props = { id: 6 }
   const Probe = (p) => {
     const [id, set] = React.useState(p.id)
-    const gate = useTrainGate(id, useTrainContract(id))
-    seen.push([id, gate.kind])
+    const gate = useTrainContract(id)
+    seen.push([id, gate.kind, gate.view?.ai_model_version_id])
     return h("button", { onClick: set, "data-kind": gate.kind })
   }
   const view = mount(Probe, props)
   const button = () => view.find("button")
-  assert.equal(button().props["data-kind"], "checking")
-  await view.until(() => button().props["data-kind"] === "open", "열림")
+  assert.equal(button().props["data-kind"], "loading")
+  await view.until(() => button().props["data-kind"] === "ok", "읽음")
   button().props.onClick(5)
-  await view.until(() => button().props["data-kind"] === "blocked", "막힘")
-  assert.deepEqual([...new Set(seen.filter(([id]) => id === 5).map(([, k]) => k))], ["checking", "blocked"])
+  await view.until(() => seen.at(-1)[2] === 5, "다시 읽음")
+  assert.deepEqual([...new Set(seen.filter(([id]) => id === 5).map(([, k, v]) => `${k}:${v}`))], ["loading:undefined", "ok:5"])
   button().props.onClick(7)
-  await view.settle()
-  assert.equal(button().props["data-kind"], "open", "계약을 못 읽으면 막지 않는다")
-})
-
-test("1단계: 막힌 모델은 다음이 꺼지고 까닭이 보이며, 주소로 미리 고른 모델도 다음 단계로 못 넘어간다", async () => {
-  const base = { selectedModelId: "reg-5", onSelect: noop, onNext: noop, onlyModels: [] }
-  const blocked = html(h(ModelSelectionStep, { ...base, gate: { kind: "blocked", text: "시험 까닭", rows: [] } }))
-  assert.match(blocked, /시험 까닭/)
-  assert.match(blocked, /disabled=""[^>]*>선택한 모델로 진행하기/)
-  assert.match(html(h(ModelSelectionStep, { ...base, gate: { kind: "checking" } })), /disabled=""[^>]*>확인하는 중/)
-
-  serve({ "model-versions/5/train-contract": contract(5), "model-versions/5": version() })
-  const model = { id: "reg-5", name: "시험", dataType: "정형" }
-  const view = mount(TrainingWorkbench, { catalog: { models: [model], datasetNames: {}, choices: [] }, preselect: "reg-5", datasetEngineLive: true })
-  const step = () => view.find(ModelSelectionStep)
-  await view.until(() => step().props.gate.kind === "blocked", "미리 고른 모델의 판정")
-  step().props.onNext()
-  view.find(where((el) => el.props.onStepClick)).props.onStepClick(2)
-  await view.settle()
-  assert.ok(step(), "1단계에 머문다")
-})
-
-test("6단계: 1단계와 같은 글을 보이고 엔진 까닭 낱말은 보이지 않는다", async () => {
-  const text = textOf(h(ModelContract, { state: { kind: "ok", view: contract(5) }, block: { text: "등록 내용과 모델이 엇갈려 학습할 수 없습니다.", rows: [] } }))
-  assert.match(text, /엇갈려 학습할 수 없습니다/)
-  assert.doesNotMatch(text, /not_prepared/)
-  serve({ "model-versions/5/train-contract": contract(5), "model-versions/5": version({ readiness: { state: "risk", conflicts } }), "train-algorithms": { algorithms: [] } })
-  const view = mount(LiveTrainRunStep, { composition: 1, versionId: 5, aiReady: null, onBack: noop, onStarted: noop })
-  await view.until(() => view.find(ModelContract).props.block, "6단계 까닭")
-  assert.match(view.find(ModelContract).props.block.text, /엇갈려/)
-  view.unmount()
+  await view.until(() => button().props["data-kind"] === "fail", "못 읽음")
 })
 
 /* ── 7단계 결과 화면 ── */
-const { TrainResultRows } = await load("components/deploy-engine/training/train-result-rows.tsx")
-const { TrainResultPanel } = await load("components/deploy-engine/training/train-result-panel.tsx")
 const { TrainLog } = await load("components/deploy-engine/training/train-log.tsx")
 const { provenanceView } = await load("lib/training/run-view.ts")
 
@@ -189,68 +114,8 @@ const report = {
   log: `claimed ${WORKER}`,
 }
 
-test("결과 화면: 사용자 요약만 보이고 작업기 번호 · 원값 · 엔진 칸 이름은 글에도 속성에도 없다", () => {
-  const out = html(h("div", null, h(TrainResultRows, { report }), h(TrainLog, { report })))
+test("진행 기록에 작업기 번호 · 엔진 낱말이 없고, 실제 값이면 출처 배지가 없다", () => {
+  const out = html(h(TrainLog, { report }))
   for (const bad of [WORKER, "run.", "claimed", "real", "worker_id", "번호를 알려"]) assert.ok(!out.includes(bad), bad)
-  for (const good of ["쓴 데이터", "정답 열", "학습 설정", "나눈 비율", "RMSE 0.125", "모델 버전 12", "시작 시각", "끝난 시각", "자세히", "abc123"]) assert.ok(out.includes(good), good)
-  assert.match(out, /data-testid="report-row-312"/)
-  assert.doesNotMatch(out, /<details[^>]*open/)
   assert.equal(provenanceView({ status: "succeeded", provenance: "real" }), null)
-  assert.ok(!textOf(h(TrainResultPanel, { jobId: 8, status: null })).includes("지울 칸"))
-})
-
-test("결과 화면: 보고를 읽은 뒤의 화면 전체에도 내부 값이 없다", async () => {
-  serve({ "train-runs/8/report": { ...report, model_file: { ...report.model_file, file_state: "present", file_name: "model.zip", size_bytes: 10 } } })
-  const view = mount(TrainResultPanel, { jobId: 8, status: "succeeded" })
-  const download = where((el) => el.props["data-testid"] === "train-result-slot")
-  await view.until(() => html(view.find(download)).includes("train-summary"), "보고")
-  const out = html(view.find(download))
-  assert.match(out, /model\.zip/)
-  for (const bad of [WORKER, "run.", "claimed", "real", "worker_id", "찾은 길", "번호를 알려"]) assert.ok(!out.includes(bad), bad)
-})
-
-/* ── 6단계 이름표 ── */
-const { LockedFields, ParamFields, SplitFields, ValidationFields } = await load("components/deploy-engine/training/train-settings-fields.tsx")
-const { DatasetField } = await load("components/deploy-engine/training/train-dataset-field.tsx")
-const { ModelPicker } = await load("components/deploy-engine/training/train-model-section.tsx")
-
-test("이름표: 모든 label 의 for 가 실제 칸 id 하나와 맞고, 도움말 · 오류가 이어진다", () => {
-  const form = { composition: "", dataset: "", params: {}, splitMethod: "time_based", timeColumn: "", ratioTrain: "0.7", ratioValid: "0.1", ratioTest: "0.2", seed: "42", gpus: "0", validationOn: true, metric: "rmse", threshold: "" }
-  const list = { algorithms: [], split_methods: ["random", "time_based"], metrics: { regression: [{ name: "rmse", higher_is_better: false }] } }
-  const common = { form, set: noop, errors: { seed: "시험 오류", dataset: "시험 오류" } }
-  const sources = [{ kind: "idle" }, { kind: "loading" }, { kind: "list", items: [] }, { kind: "empty", reason: "없음" }, { kind: "blocked", reason: "막힘" }, { kind: "fail", message: "실패", code: null }]
-  const out = html(
-    h("div", null,
-      h(ModelPicker, { choices: { rows: [] }, value: "", onChange: noop }),
-      h(LockedFields, { locked: { versionId: 1, algorithm: "catboost", problemType: "regression", target: "y", params: [] }, errors: {} }),
-      h(ParamFields, { ...common, params: [{ name: "depth", type: "int", default: 6 }, { name: "mode", type: "choice", default: "a", choices: ["a", "b"] }] }),
-      h(SplitFields, { ...common, list }),
-      h(ValidationFields, { ...common, list, problemType: "regression" }),
-      ...sources.map((source, i) => h(DatasetField, { key: i, source, value: "", onChange: noop, error: common.errors.dataset })),
-    ),
-  )
-  const labels = out.match(/<label[^>]*>/g)
-  assert.ok(labels.length >= 19, String(labels.length))
-  const ids = [...out.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
-  for (const label of labels) {
-    const target = /\sfor="([^"]+)"/.exec(label)?.[1]
-    assert.ok(target, label)
-    assert.equal(ids.filter((id) => id === target).length, 1, label)
-  }
-  for (const m of out.matchAll(/aria-describedby="([^"]+)"/g)) for (const id of m[1].split(" ")) assert.ok(ids.includes(id), id)
-  assert.match(out, /aria-describedby="[^"]*-error"/)
-  assert.match(out, /aria-describedby="[^"]*-hint/)
-})
-
-/* ── 떠나기 창 ── */
-const { leavePrompt, navigatePrompt } = await load("lib/jobs/leave-guard.ts")
-
-test("떠나기 창: 도는 일이 학습이면 계속된다는 글, 섞이거나 끊기는 일은 지금 글", () => {
-  const job = (type, over = {}) => ({ id: type, type, status: "running", title: "t", updatedAt: 1, ...over })
-  for (const prompt of [navigatePrompt, leavePrompt]) {
-    assert.match(prompt([job("training")]).message, /^학습은 계속됩니다 · 결과는 마이페이지에서 볼 수 있습니다/)
-    assert.match(prompt([job("training"), job("prep")]).message, /진행 중인 일 2 개/)
-  }
-  assert.match(navigatePrompt([job("upload", { stopsOnNavigate: true })]).message, /추론은 다시 실행해야/)
-  assert.match(leavePrompt([job("upload", { breaksOnLeave: true })]).message, /끊깁니다/)
 })

@@ -230,8 +230,6 @@ export interface Dataset {
   syntheticNote?: string
   /** 등록 데이터셋 상세의 주석 파일. null = AAS 에 주석 파일 자리가 없음 · 칸 없음 = 모름(목록 · 예시). */
   annotation?: AnnotationFile | null
-  /** 올린 파일에서 센 라벨별 건수(데이터셋 상세). 라벨 이름 목록(distribution)과 달리 값 글자 그대로라 꼬리표 · 라벨 수에는 쓰지 않는다. */
-  labelCounts?: DatasetClass[]
   /** 등록 때 고른 데이터 카테고리 낱말 그대로. */
   dataCategory?: string
   tags: string[]

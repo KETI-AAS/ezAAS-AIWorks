@@ -15,7 +15,7 @@ import { inferenceView } from "@/lib/works/inference-entry"
 import { laneOf } from "@/lib/works/inference-lane"
 import { inputSpecOf } from "@/lib/works/io-schema"
 import { runtimeEnvLine } from "@/lib/registry/runtime-view"
-import { taskLabel, useCaseOf } from "@/lib/works/plain"
+import { useCaseOf } from "@/lib/works/plain"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 
 function Notice({ title, body, children }: { title: string; body: string | null; children?: React.ReactNode }) {
@@ -65,7 +65,7 @@ export function Inference({ model, dataset, entry, detailHref, demo, table, runt
           </Link>
         ) : null}
         <div className="flex flex-col gap-2">
-          <p className="text-[15px] font-medium text-primary">추론 해보기 · {taskLabel(model.task)}</p>
+          <p className="text-[15px] font-medium text-primary">추론 해보기 · {uc.problem}</p>
           <h1 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">{model.name}</h1>
           <p className="text-lg text-muted-foreground">
             {spec?.kind === "timeseries"

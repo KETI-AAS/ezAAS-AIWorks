@@ -2,12 +2,12 @@
 
 import Link from "next/link"
 
+import { ChoiceSelect } from "@/components/choice-select"
 import type { TrainContractState } from "@/hooks/use-train-contract"
 import type { TrainContractView } from "@/lib/deploy-engine/client"
 import { contractView } from "@/lib/training/train-contract"
-import type { TrainBlock } from "@/lib/training/train-block"
 
-import { Field, FieldSelect } from "./train-fields"
+import { Field } from "./train-fields"
 import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 // 서버가 넘긴 「올린 모델」 행에서 화면에 쓰는 칸만.
@@ -38,7 +38,7 @@ export function ModelPicker({
   return (
     <div className="flex flex-col gap-3">
       <Field label="모델 고르기" engine="aas_composition_id" errorKey="composition" error={error}>
-        <FieldSelect
+        <ChoiceSelect
           testId="train-composition"
           value={value}
           disabled={reason !== null}
@@ -63,25 +63,7 @@ export function ModelPicker({
 
 const MISSING = "정보 없음"
 
-/** 학습할 수 없는 까닭과 엇갈린 항목. */
-export function TrainBlockNotice({ block }: { block: TrainBlock }) {
-  return (
-    <div className="text-sm text-destructive" role="alert" data-testid="train-contract-reason-text">
-      <p>{block.text}</p>
-      {block.rows.length > 0 && (
-        <ul className="mt-1 list-disc pl-5">
-          {block.rows.map((r) => (
-            <li key={r.label}>
-              {r.label}: {r.text}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
-export function ModelContract({ state, block }: { state: TrainContractState; block?: TrainBlock | null }) {
+export function ModelContract({ state }: { state: TrainContractState }) {
   return (
     <section className="rounded-lg border border-border p-3 text-sm" data-testid="train-model-contract">
       <h3 className="font-medium">고른 모델의 학습 정보</h3>
@@ -95,12 +77,12 @@ export function ModelContract({ state, block }: { state: TrainContractState; blo
           message={`${state.message}${state.code ? ` (${state.code})` : ""}`}
         />
       )}
-      {state.kind === "ok" && <ContractBody view={state.view} block={block} />}
+      {state.kind === "ok" && <ContractBody view={state.view} />}
     </section>
   )
 }
 
-function ContractBody({ view, block }: { view: TrainContractView; block?: TrainBlock | null }) {
+function ContractBody({ view }: { view: TrainContractView }) {
   const c = contractView(view)
   return (
     <div className="flex flex-col gap-1">
@@ -112,7 +94,12 @@ function ContractBody({ view, block }: { view: TrainContractView; block?: TrainB
       <p data-testid="train-contract-trainable" data-trainable={String(c.trainable)}>
         {c.trainable ? "학습할 수 있습니다" : "학습할 수 없습니다"}
       </p>
-      {block && <TrainBlockNotice block={block} />}
+      {c.reason !== null && (
+        <p>
+          이유 <code data-testid="train-contract-reason">{c.reason}</code> —{" "}
+          <span data-testid="train-contract-reason-text">{c.reasonText}</span>
+        </p>
+      )}
       <p>
         알고리즘: <span data-testid="train-contract-algorithm">{c.algorithm ?? MISSING}</span>
       </p>
