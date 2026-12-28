@@ -26,7 +26,8 @@ for (const { title, file, matched, ratio } of ANSWERS)
   })
 
 test("추25 분류 결과 — 평균 대신 값마다 개수, 받은 CSV 의 판정을 센 것과 같다", async ({ page, watch }) => {
-  await infer.openInfer(page, need("probability").version)
+  // 값마다 개수는 답 하나만 내는 모델에서 나온다. 판정과 확률을 함께 내는 모델에는 없다.
+  await infer.openInfer(page, need("normal").version)
   await infer.uploadCsv(page, TABLE.answers)
   await infer.runInfer(page, 20)
   const counts = page.locator('dl[aria-label="값마다 개수"]')
