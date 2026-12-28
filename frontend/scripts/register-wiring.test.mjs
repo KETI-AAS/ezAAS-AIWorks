@@ -260,3 +260,163 @@ test("못 읽은 데이터셋은 고른 모델 파일이 하나일 때만 빨갛
   assert.equal(await severe(goodModel()), true)
   assert.equal(await severe(new File(["x"], "m.zip")), false)
 })
+
+/* ── 파일을 고르는 순간 알리기(카드 0370). 다른 칸은 비워 둔다. ── */
+const datasetError = () => field("dataset", "file").props.error
+const missingFiles = () => view.find(named("StatusPanel")).props.groups.flatMap((g) => g.missing.filter((m) => m.key === "file").map(() => g.group))
+
+/** 파일 칸에 고르고, 다 읽을 때까지 기다린다. */
+async function choose(group, file) {
+  field(group, "file").props.onChange(file)
+  await view.settle()
+  if (group === "model") await view.until(() => view.find(ModelAutoCheck)?.props.read?.done, "모델 읽기")
+  else await view.until(() => view.find(named("ExcelSheetLine")) && (datasetError() || view.find(DatasetRead)?.props.view?.state !== "reading"), "데이터셋 읽기")
+  await view.settle()
+}
+
+test("못 쓰는 데이터셋은 고른 순간 까닭마다 칸 오류가 되고 「완료」 가 아니다. 좋은 파일로 바꾸면 사라진다", async () => {
+  view = mount(RegisterWorkflow)
+  await pick(ITEM)
+  const cases = [
+    [new File([], "empty.csv"), /빈 파일이에요/],
+    [new File(["  \n\n"], "blank.csv"), /빈 파일이에요/],
+    [new File(["heat,pressure,target\n"], "header.csv"), /열 이름 줄만 있고 자료 줄이 없어요/],
+    [new File(["heat;pressure;target\n1;2;3\n"], "semi.csv"), /「;」 로 나눈 파일이에요/],
+    [new File(["메모"], "memo.txt"), /데이터셋 표가 아니에요/],
+    [new File(["not zip"], "broken.aasx"), /데이터셋 표가 아니에요/],
+    [new File(["heat,pressure,memo\n1,2,3\n"], "no-target.csv"), /맞히는 열 「target」 이 없어요/],
+  ]
+  for (const [file, why] of cases) {
+    await choose("dataset", file)
+    await view.until(() => why.test(datasetError() ?? ""), `${file.name} 까닭(지금: ${datasetError()})`)
+    assert.ok(missingFiles().includes("dataset"), `${file.name}: 남은 항목에 데이터셋 파일이 있어야 한다`)
+    const shown = view.find(DatasetRead)
+    if (shown) assert.equal(shown.props.told, true, `${file.name}: 같은 까닭을 아래에서 되풀이하지 않는다`)
+    const box = mount(F.FileField, field("dataset", "file").props)
+    assert.equal(box.find(named("FieldHead")).props.done, false, `${file.name}: 「완료」 로 보이면 안 된다`)
+    box.unmount()
+  }
+  await choose("dataset", csv("good.csv"))
+  assert.equal(datasetError(), undefined)
+  assert.ok(!missingFiles().includes("dataset"))
+})
+
+test("까닭을 파일 칸에서 말했으면 읽은 결과 덩이는 같은 말을 그리지 않는다", () => {
+  const draw = (view_, told) => {
+    const box = mount(DatasetRead, { view: view_, told })
+    const out = box.findAll(where((el) => el.props["data-dataset-unreadable"] !== undefined || el.props["data-read-verdict"] !== undefined))
+    box.unmount()
+    return out.length
+  }
+  const unreadable = { state: "unreadable", severe: true, reason: "까닭" }
+  assert.deepEqual([draw(unreadable, false), draw(unreadable, true)], [1, 0])
+  const failed = { state: "read", rows: "1행", columns: "1개", table: [{ name: "y", role: "target", found: false }], verdict: { tone: "fail", title: "까닭", todo: null } }
+  assert.deepEqual([draw(failed, false), draw(failed, true)], [1, 0])
+})
+
+test("한글 CSV(CP949)는 UTF-8 로 바꿔 읽고, 바꾼 전체 파일을 올린다", async () => {
+  view = mount(RegisterWorkflow)
+  await pick(ITEM)
+  // 「메모,heat,pressure,target / 가,1,2,3 / 가,4,5,6」 의 CP949 바이트
+  const ascii = (s) => [...Buffer.from(s)]
+  const memo = [0xb8, 0xde, 0xb8, 0xf0]
+  const ga = [0xb0, 0xa1]
+  const file = new File([new Uint8Array([...memo, ...ascii(",heat,pressure,target\n"), ...ga, ...ascii(",1,2,3\n"), ...ga, ...ascii(",4,5,6\n")])], "cp949.csv")
+  await fill(goodModel())
+  await choose("dataset", file)
+  await view.until(() => view.find(ExcelSheetLine).props.converted && view.find(DatasetRead)?.props.view?.state === "read", "바꿔 읽기")
+  await view.settle()
+  assert.equal(datasetError(), undefined)
+  const line = mount(ExcelSheetLine, view.find(ExcelSheetLine).props)
+  assert.ok(line.find(where((el) => el.props["data-csv-converted"] !== undefined)), "바꿨다고 알려야 한다")
+  line.unmount()
+  await next()
+  await reviewPanel().props.onRegister()
+  const up = requests.find((r) => r.path === "/api/dataset-uploads")
+  assert.equal(await up.body.text(), "메모,heat,pressure,target\n가,1,2,3\n가,4,5,6\n")
+})
+
+test("입력 열이 빠진 데이터셋은 막지 않고 이름을 말한다. 10줄보다 적으면 알리기만 한다", async () => {
+  view = mount(RegisterWorkflow)
+  await pick(ITEM)
+  await fill(goodModel())
+  await choose("dataset", new File(["heat,target\n1,2\n3,4\n"], "short.csv"))
+  await view.until(() => view.find(DatasetRead)?.props.view?.notes, "알림")
+  assert.equal(datasetError(), undefined)
+  const box = mount(DatasetRead, view.find(DatasetRead).props)
+  const shown = box.findAll(where((el) => el.props["data-read-note"] !== undefined)).map((el) => [el.props.children].flat().filter((c) => typeof c === "string").join(""))
+  box.unmount()
+  assert.deepEqual(shown, ["없는 입력 열: pressure", "자료가 2줄뿐이에요. 등록은 할 수 있지만 학습 · 성능 확인에는 부족할 수 있어요."])
+  await next()
+  assert.ok(reviewPanel(), "막지 않는다")
+
+  view.unmount()
+  view = mount(RegisterWorkflow)
+  await pick(ITEM)
+  await choose("dataset", new File([`heat,pressure,target\n${"1,2,3\n".repeat(10)}`], "ten.csv"))
+  await view.until(() => view.find(DatasetRead)?.props.view?.state === "read", "읽기")
+  assert.equal(view.find(DatasetRead).props.view.notes, undefined)
+})
+
+const bundle = async (names) => new File([await storeZip(names.map((name) => ({ name, data: new Blob(["x"]) })))], "b.zip")
+
+test("모델 zip: 엔진이 거절하는 꼴은 고른 순간 모델 파일 칸 오류다. 정상 묶음은 아니다", async () => {
+  view = mount(RegisterWorkflow)
+  await pick(ITEM)
+  const error = () => field("model", "file").props.error
+  for (const [names, why] of [
+    [["readme.txt"], /모델 묶음이 아니에요/],
+    [["model/m.cbm", "reference/input.json"], /실행 파일\(entry\.py\)이 없어요/],
+    [["entry.py"], /model 폴더에 모델 파일이 없어요/],
+    [["pack/entry.py", "pack/model/m.cbm"], /「pack」 폴더가 한 겹 더 있어요/],
+    [["entry.py", "model/m.cbm", "readme.txt"], /맨 위에 둘 수 없는 「readme\.txt」/],
+  ]) {
+    await choose("model", await bundle(names))
+    assert.match(error() ?? "", why, names.join(" "))
+    assert.ok(missingFiles().includes("model"), `${names}: 「다음」 이 막혀야 한다`)
+  }
+  await choose("model", await bundle(["entry.py", "model/m.cbm", "__MACOSX/a"]))
+  assert.equal(error(), undefined)
+  assert.ok(!missingFiles().includes("model"))
+})
+
+test("zip64 처럼 우리가 못 읽을 뿐인 zip 은 막지 않는다", async () => {
+  view = mount(RegisterWorkflow)
+  await pick(ITEM)
+  const end = new Uint8Array(22)
+  new DataView(end.buffer).setUint32(0, 0x06054b50, true)
+  new DataView(end.buffer).setUint16(10, 0xffff, true)
+  await choose("model", new File([end], "big.zip"))
+  assert.equal(field("model", "file").props.error, undefined)
+  assert.ok(!missingFiles().includes("model"))
+})
+
+test("줄 모양만 틀린 데이터셋은 「다음」 을 막을 때(모델 파일 하나)만 파일 칸 오류다. 정상 묶음 zip 이면 오류가 아니다", async () => {
+  view = mount(RegisterWorkflow)
+  await pick(ITEM)
+  await choose("dataset", new File(["heat,pressure,target\n1,2,3,4\n"], "bad-rows.csv"))
+  assert.equal(datasetError(), undefined, "모델을 고르기 전")
+  await choose("model", await bundle(["entry.py", "model/m.cbm"]))
+  assert.equal(datasetError(), undefined, "묶음 zip")
+  assert.ok(!missingFiles().includes("dataset"))
+  await choose("model", goodModel())
+  await view.until(() => datasetError(), "칸 오류")
+  assert.match(datasetError(), /칸 수가/)
+  assert.ok(missingFiles().includes("dataset"))
+
+  const { datasetFileFault } = await load("lib/register/register-plan.ts")
+  const { LABELS_NO_TARGET } = await load("lib/register/pcb-defaults.ts")
+  const head = { ok: true, columns: ["a"], rows: [["1"]], targetFound: false }
+  assert.equal(datasetFileFault(head, { ok: false, reason: LABELS_NO_TARGET }, null, ""), null, "AAS 탓은 파일 칸에서 말하지 않는다")
+})
+
+test("못 읽은 엑셀의 까닭은 파일 칸에서 한 번만 말한다", async () => {
+  view = mount(RegisterWorkflow)
+  await pick(ITEM)
+  await choose("dataset", new File(["not zip"], "broken.xlsx"))
+  await view.until(() => datasetError(), "칸 오류")
+  assert.equal(datasetError(), view.find(ExcelSheetLine).props.excel.read.reason)
+  const line = mount(ExcelSheetLine, view.find(ExcelSheetLine).props)
+  assert.equal(line.findAll(where((el) => el.props.role === "status")).length, 0)
+  line.unmount()
+})

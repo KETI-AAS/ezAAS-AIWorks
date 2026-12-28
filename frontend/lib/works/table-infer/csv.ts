@@ -1,5 +1,6 @@
 /** 표 모델 입력의 CSV 읽기 · 쓰기. 순수 함수. */
 import type { ScreenFeature } from "@/lib/data-source/contract"
+import { isSemicolonCsv } from "@/lib/inference/csv"
 
 import type { LoadedCsv } from "./fields"
 
@@ -96,15 +97,30 @@ export function loadCsv(
   })
   const names = new Set(fields.map((f) => f.name))
   const answerAt = answerColumn !== null && !names.has(answerColumn) ? index.get(answerColumn) : undefined
+  const missingRequired = fields.filter((f) => (f.is_required ?? true) && !index.has(f.name)).map((f) => f.name)
+  // 앞의 까닭이 있으면 뒤의 것은 그 결과일 뿐이라 하나만 말한다.
+  const empty = parsed.headers.length === 0
+  const semicolon = !empty && isSemicolonCsv(source.text)
+  const fileIssue = empty
+    ? "빈 파일이에요. 내용이 있는 CSV를 골라 주세요."
+    : semicolon
+      ? "열이 「;」 로 나뉘어 있어요. 쉼표(,)로 나눈 CSV로 저장해 올려 주세요."
+      : parsed.rows.length === 0
+        ? "제목 줄만 있고 읽을 줄이 없어요."
+        : missingRequired.length
+          ? `필수 칸이 없어요: ${missingRequired.join(", ")}`
+          : null
   return {
     name: source.name,
     size: source.size,
     file: source.file,
     rows: parsed.rows.map((r) => Object.fromEntries(fields.map((f) => [f.name, r[index.get(f.name) ?? -1] ?? ""]))),
     ignored: [...index.keys()].filter((h) => h !== "" && !names.has(h)),
-    missingRequired: fields.filter((f) => (f.is_required ?? true) && !index.has(f.name)).map((f) => f.name),
+    missingRequired,
     problems: parsed.problems,
     answers: answerAt === undefined ? null : parsed.rows.map((r) => r[answerAt] ?? ""),
+    fileIssue,
+    unreadable: empty || semicolon,
   }
 }
 

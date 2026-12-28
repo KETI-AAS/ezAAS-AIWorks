@@ -37,6 +37,7 @@ import { HubTree } from "@/components/works/hub-pick/hub-tree"
 import { useHubPick } from "@/components/works/hub-pick/use-hub-pick"
 import { aasProblem, aasTarget, inferenceFromAas } from "@/lib/register/inference-from-aas"
 import { isZipName, toModelBundle } from "@/lib/api/model-bundle"
+import { bundleGap } from "@/lib/register/bundle/zip-map"
 import { registerModel, saveDatasetCard, type RegError } from "@/lib/register/client"
 import { instanceFacts } from "@/lib/register/instance-facts"
 import { labelsFromDataset, PCB_DEFAULT_PROBLEM, TASK_OF_PROBLEM, type DatasetLabels } from "@/lib/register/pcb-defaults"
@@ -49,7 +50,7 @@ import { aasDatasetUri, loadRegisteredDatasets, reusableDataset, type Registered
 import { loadHubDataset, type HubDataset } from "@/lib/register/hub-dataset"
 import { aasFactsOf, pathOfFile, TITLE_MAX, type FileReads, type MissingKey } from "@/lib/register/draft"
 import { servedFileName } from "@/lib/register/language-gate"
-import { aasInputOrder, categoryPick, datasetView, inputPick, modelFileProblem, registerPlan } from "@/lib/register/register-plan"
+import { aasInputOrder, categoryPick, datasetFileFault, datasetView, inputPick, modelFileProblem, registerPlan } from "@/lib/register/register-plan"
 import {
   DATA_CATEGORIES,
   dataCategoryLabel,
@@ -131,7 +132,7 @@ export function RegisterWorkflow() {
   }, [])
   const modelRead = useModelRead(modelFile)
   // 고른 파일(datasetFile)은 칸에 보이는 것이고, 읽고 올리는 것은 tableFile 이다. CSV 면 둘이 같고, 엑셀이면 고른 시트를 바꾼 CSV 다.
-  const { table: tableFile, error: tableError, excel, chooseSheet } = useTableFile(datasetFile)
+  const { table: tableFile, error: tableError, converted, excel, chooseSheet } = useTableFile(datasetFile)
 
   // 고른 Instance 의 AASX 에 데이터 표가 들어 있으면 데이터셋 칸을 채운다. 그 사이 사람이 올린 파일이 있으면 그대로 둔다.
   const [hubDataset, setHubDataset] = useState<HubDataset | { kind: "loading" } | null>(null)
@@ -211,7 +212,7 @@ export function RegisterWorkflow() {
   const aasTool = facts?.tool ?? ""
   const inputOrder = facts ? aasInputOrder(facts) : null
   // 올린 모델 파일의 막힘: 읽어 보니 다른 꼴이거나, 이 화면에서 파일 하나로는 돌릴 수 없는 꼴. 고른 순간 칸에 보이고 「다음」 을 막는다.
-  const modelFileError = modelFile ? (modelRead?.failNote ?? modelFileProblem(modelFile.name, aasTool)) : null
+  const modelFileError = modelFile ? (modelRead?.failNote ?? (modelRead?.items ? bundleGap(modelRead.items) : null) ?? modelFileProblem(modelFile.name, aasTool)) : null
   const plan = registerPlan({
     modelFile,
     datasetFile,
@@ -232,10 +233,14 @@ export function RegisterWorkflow() {
   const reads: FileReads = { of: { dataset: tableFile, input: null, answer: null }, head: datasetHead, labels: datasetLabels, input: null, answer: null }
   const datasetRead = facts && tableFile && !tableError ? datasetView(tableFile, reads, facts, picks, modelFile) : null
 
+  const datasetFileError = datasetFile ? datasetFileFault(datasetHead, datasetLabels, datasetRead, liveTarget) : null
+
   /* 필수 칸 · 등록 조건 */
   const modelErrors = validateModel(modelForm, modelFile)
   if (modelFileError && !modelErrors.file) modelErrors.file = modelFileError
-  const groups = [groupStatus("dataset", validateDataset(datasetForm, datasetFile)), groupStatus("model", modelErrors)]
+  const datasetErrors = validateDataset(datasetForm, datasetFile)
+  if (datasetFileError && !datasetErrors.file) datasetErrors.file = datasetFileError
+  const groups = [groupStatus("dataset", datasetErrors), groupStatus("model", modelErrors)]
   // pick() 가 AAS Labeled 로 미리 고른 모델 역할. 사람이 다른 값으로 바꾸면 「AAS 에서 추출」 안내를 내린다.
   const aasTask = picked ? (TASK_OF_PROBLEM[aasProblem(picked.environment)] ?? "") : ""
   const fieldsReady = groups.every((g) => g.missing.length === 0)
@@ -500,7 +505,7 @@ export function RegisterWorkflow() {
                         label="데이터셋 파일"
                         accept={DATASET_ACCEPT}
                         file={datasetFile}
-                        error={err("dataset", "file")}
+                        error={datasetFileError ?? err("dataset", "file")}
                         onChange={(f) => {
                           setDatasetFile(f)
                           touch("dataset", "file")
@@ -508,10 +513,10 @@ export function RegisterWorkflow() {
                       />
                     </div>
                     <HubDatasetLine got={hubDataset} current={datasetFile} onChoose={(name) => void fetchHubDataset(picked.item.instance_key, name)} />
-                    <ExcelSheetLine excel={excel} mismatch={datasetRead?.state === "read" && datasetRead.verdict.tone === "fail"} onChoose={chooseSheet} />
+                    <ExcelSheetLine excel={excel} mismatch={datasetRead?.state === "read" && datasetRead.verdict.tone === "fail"} converted={converted} told={!!datasetFileError} onChoose={chooseSheet} />
                     {datasetRead ? (
                       <div className="md:col-span-2">
-                        <DatasetRead view={datasetRead} />
+                        <DatasetRead view={datasetRead} told={!!datasetFileError} />
                       </div>
                     ) : null}
                     <SelectField

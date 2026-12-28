@@ -317,3 +317,238 @@ test("복사: 클립보드의 약속이 끝나지 않아도 결과를 알린다"
     Object.defineProperty(globalThis, "navigator", saved)
   }
 })
+
+/* ── CSV: 파일째로 못 보내는 까닭 · 끄기 단추 · 다시 연 화면 ── */
+const { FileDrop } = await load("components/works/file-drop.tsx")
+
+/** 작업판 하나. serve(n) 은 n 번째 서빙 상태 읽기의 답(글 · null = 못 읽음 · 약속). 중계로 간 요청은 calls 에 쌓인다. */
+function openBoard({ serve = () => "off", mode = "real", jobId = null } = {}) {
+  const calls = []
+  let reads = 0
+  const original = globalThis.fetch
+  const result = { result_id: 31, ai_model_version_id: 5, prediction_count: 1, predictions: [1], execution_ms: 3, input_row_count: 1, inference_job_id: null, storage_object_id: null, created_at: "" }
+  globalThis.fetch = async (url, init = {}) => {
+    const path = String(url).replace("/api/deploy-engine/", "").split("?")[0]
+    calls.push(`${init.method ?? "GET"} ${path}`)
+    if (path === "model-versions/5") {
+      const state = await serve(reads++)
+      if (state === null) return Response.json({ error: { code: "engine.internal_error", message: "x" } }, { status: 500 })
+      return Response.json({ ai_model_version_id: 5, prepare: null, serving: { state, changed_at: null } })
+    }
+    if (path.endsWith("/predict")) return Response.json({ result_id: 31, predictions: [1] })
+    if (path === "inference-results/31") return Response.json(result)
+    if (path === "inference-jobs/7") return Response.json({ job_id: 7, status: "succeeded" })
+    if (path === "inference-jobs/7/result") return Response.json({ result_id: 31 })
+    return Response.json({ lines: [], next_after: 0, more: false })
+  }
+  const table = { spec: { ai_model_version_id: 5, prepared: true, features: [{ name: "alpha", dtype: "float" }, { name: "beta", dtype: "float" }], output_contract: { outputs: [{ name: "y" }] }, limits: null }, extra: { baseline: { rows: [{ alpha: 1, beta: 2 }], answers: null }, answerCheck: false, expectedReadySeconds: null, sampleCsv: null, note: null }, replay: null, compositionId: 3 }
+  const view = mount(TableWorkbench, { model: { id: "reg-5", task: "Regression" }, table, mode, jobId })
+  const draw = (Part) => {
+    const el = view.find(Part)
+    return el ? text(renderToStaticMarkup(h(Part, el.props))) : ""
+  }
+  const runButton = () => view.find(where((el) => el.type === "button"))
+  const reason = () => view.find(where((el) => el.type === "p" && el.props.id !== undefined && el.props.id === runButton().props["aria-describedby"]))?.props.children ?? null
+  const card = () => view.find(TableInputCard).props
+  const tab = (id) => card().onChange({ ...card().state, tab: id })
+  /** 카드의 파일 칸에 올린다(사람이 고른 것과 같은 길). */
+  const upload = async (body) => {
+    tab("csv")
+    const inner = mount(TableInputCard, card())
+    const before = card().state.csv
+    inner.find(FileDrop).props.onFiles([{ name: "t.csv", size: body.length, text: async () => body }])
+    await view.until(() => card().state.csv !== before, "파일 읽기")
+    inner.unmount()
+  }
+  const close = () => {
+    view.unmount()
+    globalThis.fetch = original
+  }
+  const posts = () => calls.filter((c) => c.startsWith("POST"))
+  const asked = () => calls.filter((c) => c === "GET model-versions/5").length
+  return { view, draw, runButton, reason, card, tab, upload, close, posts, asked }
+}
+
+/** 실제 포트의 되묻기 사이(초)를 시험에서만 줄인다. */
+async function quickly(body) {
+  const real = globalThis.setTimeout
+  globalThis.setTimeout = (fn, ms, ...rest) => real(fn, ms >= 1000 ? 25 : ms, ...rest)
+  try {
+    await body()
+  } finally {
+    globalThis.setTimeout = real
+  }
+}
+
+const FILE_ISSUES = [
+  ["", "빈 파일이에요. 내용이 있는 CSV를 골라 주세요."],
+  ["alpha;beta\n1;2\n3;4", "열이 「;」 로 나뉘어 있어요. 쉼표(,)로 나눈 CSV로 저장해 올려 주세요."],
+  ["alpha,beta\n", "제목 줄만 있고 읽을 줄이 없어요."],
+  ["alpha,extra\n1,2", "필수 칸이 없어요: beta"],
+]
+
+test("CSV: 빈 파일 · 「;」 · 제목 줄만 · 빠진 열은 올리는 순간 까닭 하나를 말하고 「추론하기」 를 끈다", async () => {
+  const real = openBoard()
+  try {
+    for (const [body, why] of FILE_ISSUES) {
+      await real.upload(body)
+      assert.equal(real.runButton().props.disabled, true, why)
+      assert.equal(real.reason(), why)
+      const card = real.draw(TableInputCard)
+      assert.doesNotMatch(card, /빈 파일|내용이 없어요|「;」|읽을 줄|필수 칸|모두 보여요|줄을 보여요|범위 밖/, why)
+      assert.equal(/쓰지 않는 열 1개/.test(card), body.startsWith("alpha,extra"), why)
+    }
+    assert.deepEqual(real.posts(), [])
+  } finally {
+    real.close()
+  }
+})
+
+test("CSV: 다른 탭에서는 단추가 켜지고, 파일을 바꾸면 바로 다시 판정한다. 칸 오류는 누른 뒤에 알린다", async () => {
+  const board = openBoard()
+  try {
+    await board.upload("")
+    board.tab("direct")
+    assert.equal(board.runButton().props.disabled, false)
+    assert.equal(board.reason(), null)
+    board.tab("csv")
+    assert.equal(board.runButton().props.disabled, true)
+    await board.upload("alpha,beta\nword,2")
+    assert.equal(board.runButton().props.disabled, false)
+    assert.equal(board.reason(), null)
+    assert.match(board.draw(TableInputCard), /1줄 모두 보여요/)
+    board.runButton().props.onClick()
+    await board.view.settle()
+    assert.ok(board.view.find(where((el) => el.type === "p" && el.props.children === "고칠 곳이 1칸 있어요.")), "칸 오류는 누른 뒤에 알린다")
+    assert.deepEqual(board.posts(), [])
+  } finally {
+    board.close()
+  }
+})
+
+test("끄기: 결과 뒤 「CSV로 여러 줄 추론」 을 눌러 결과가 지워져도 「모델 끄기」 가 하나 남는다", async () => {
+  const board = openBoard({ serve: () => "on" })
+  try {
+    board.runButton().props.onClick()
+    await board.view.until(() => board.view.find(TableResult), "결과")
+    board.view.find(TableNextSteps).props.onCsv()
+    await board.view.until(() => !board.view.find(TableResult), "결과 지움")
+    assert.equal(board.view.findAll(TableNextSteps).length, 1)
+    assert.match(board.draw(TableNextSteps), /모델 끄기/)
+  } finally {
+    board.close()
+  }
+})
+
+test("다시 연 화면: 켜져 있으면 읽기만 하고 「모델 끄기」 를 보인다. 꺼짐 · 못 읽음은 지금처럼", async () => {
+  for (const [state, button] of [["on", true], ["off", false], [null, false]]) {
+    const board = openBoard({ serve: () => state })
+    try {
+      await board.view.settle()
+      assert.equal(/모델 끄기/.test(board.draw(TableNextSteps)), button, String(state))
+      assert.doesNotMatch(board.draw(TableRunProgress), /켜는 중|못했어요/, String(state))
+      assert.deepEqual(board.posts(), [], String(state))
+      assert.equal(board.asked(), 1, String(state))
+    } finally {
+      board.close()
+    }
+  }
+})
+
+test("다시 연 화면: 켜는 중이면 진행을 보이며 켜질 때까지 되묻고, 「추론하기」 는 잠그지 않는다", async () => {
+  await quickly(async () => {
+    let state = "waking"
+    const board = openBoard({ serve: () => state })
+    try {
+      await board.view.until(() => /모델을 켜는 중이에요/.test(board.draw(TableRunProgress)), "켜는 중")
+      assert.equal(board.runButton().props.disabled, false)
+      assert.equal(board.view.find(TableNextSteps), undefined)
+      state = "on"
+      await board.view.until(() => /모델 끄기/.test(board.draw(TableNextSteps)), "켜짐")
+      assert.doesNotMatch(board.draw(TableRunProgress), /켜는 중이에요/)
+      assert.deepEqual(board.posts(), [])
+    } finally {
+      board.close()
+    }
+  })
+})
+
+test("다시 연 화면: 늦게 온 상태 답은 그사이 시작한 추론을 덮지 않고, 추론 중에는 끄기를 누르지 못한다", async () => {
+  const late = held()
+  const sending = held()
+  const board = openBoard({ serve: (n) => (n === 0 ? late.promise : n === 1 ? "on" : sending.promise.then(() => "on")) })
+  try {
+    board.runButton().props.onClick()
+    await board.view.until(() => board.view.find(TableResult), "결과")
+    late.release("waking")
+    await board.view.settle()
+    assert.match(board.draw(TableNextSteps), /모델 끄기/)
+    assert.doesNotMatch(board.draw(TableRunProgress), /켜는 중이에요/)
+
+    board.runButton().props.onClick()
+    await board.view.until(() => board.view.find(TableNextSteps)?.props.busy, "추론 중")
+    const off = renderToStaticMarkup(h(TableNextSteps, board.view.find(TableNextSteps).props))
+    assert.match(off, /<button[^>]*disabled=""[^>]*>모델 끄기/)
+    sending.release()
+  } finally {
+    board.close()
+  }
+})
+
+test("다시 연 화면: 화면을 떠나면 더 묻지 않는다", async () => {
+  await quickly(async () => {
+    const board = openBoard({ serve: () => "sleeping" })
+    await board.view.until(() => /모델을 끄는 중이에요/.test(board.draw(TableRunProgress)), "끄는 중")
+    board.view.unmount()
+    const before = board.asked()
+    await new Promise((done) => setTimeout(done, 120))
+    const after = board.asked()
+    board.close()
+    assert.equal(after, before)
+  })
+})
+
+test("작업 번호로 다시 연 화면: 결과와 「모델 끄기」 가 함께 있다", async () => {
+  const board = openBoard({ serve: () => "on", jobId: 7 })
+  try {
+    await board.view.until(() => board.view.find(TableResult), "작업 결과")
+    await board.view.settle()
+    assert.match(board.draw(TableNextSteps), /모델 끄기/)
+    assert.deepEqual(board.posts(), [])
+  } finally {
+    board.close()
+  }
+})
+
+test("상태 되묻기의 끝: 도중 못 읽음 · 횟수 상한은 「켜는 중」 을 남기지 않고 까닭을 말한다", async () => {
+  const watch = async (reads) => {
+    const { port, calls } = sleepPort(reads)
+    const seen = []
+    await run.watchServing(port, (p) => seen.push(p), () => false)
+    return { last: seen.at(-1), calls }
+  }
+  const lost = await watch([serving("waking"), { kind: "error", retryable: false }])
+  assert.equal(lost.last.serving, null)
+  assert.match(lost.last.error, /모델 상태를 확인하지 못했어요/)
+  const stuck = await watch([serving("waking")])
+  assert.equal(stuck.calls.serving, 600)
+  assert.equal(stuck.last.serving, null)
+  assert.match(stuck.last.error, /아직 모델을 켜는 중이에요/)
+  assert.match((await watch([serving("waking"), serving("failed")])).last.error, /모델을 켜지 못했어요/)
+})
+
+test("다시 연 화면: 켜기를 확인하지 못하고 그만둔 뒤 입력을 바꿔도 「켜는 중」 이 남지 않는다", async () => {
+  await quickly(async () => {
+    const board = openBoard({ serve: (n) => (n === 0 ? "off" : n === 1 ? "waking" : null) })
+    try {
+      await board.view.settle()
+      board.runButton().props.onClick()
+      await board.view.until(() => board.view.find(TableRunProgress).props.view.phase === "failed", "켜기 확인 실패")
+      board.card().onChange({ ...board.card().state, rows: [{ alpha: "3", beta: "4" }] })
+      await board.view.settle()
+      assert.doesNotMatch(board.draw(TableRunProgress), /모델을 켜는 중이에요/)
+    } finally {
+      board.close()
+    }
+  })
+})

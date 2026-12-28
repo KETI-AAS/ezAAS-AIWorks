@@ -23,8 +23,8 @@ function tableSummary(table: { role: "input" | "target" | "extra" | "data"; foun
 }
 
 /** ① 데이터셋 단계에서 파일을 올리면 바로 보이는 「읽은 결과」. 행 수 · 열 수 · AAS 입력 열 · 맞히는 열, 어긋나면 무엇이 틀렸는지와 할 일. */
-export function DatasetRead({ view }: { view: DatasetReadView | null }) {
-  if (!view) return null
+export function DatasetRead({ view, told = false }: { view: DatasetReadView | null; /** 까닭을 파일 칸에서 이미 말했다 — 같은 말을 여기서 되풀이하지 않는다 */ told?: boolean }) {
+  if (!view || (told && view.state === "unreadable" && view.severe)) return null
   return (
     <section aria-label="데이터셋 읽은 결과" data-dataset-read={view.state} className="flex flex-col gap-3 rounded-xl border border-border bg-muted/30 p-4 md:p-5">
       <h4 className="flex items-center gap-1 text-[15px] font-semibold">
@@ -49,6 +49,7 @@ export function DatasetRead({ view }: { view: DatasetReadView | null }) {
         )
       ) : (
         <>
+          {told && view.verdict.tone === "fail" ? null : (
           <p data-read-verdict={view.verdict.tone} role={view.verdict.tone === "fail" ? "alert" : undefined} className={cn("flex flex-col gap-0.5 rounded-lg px-3 py-2.5 text-sm", view.verdict.tone === "fail" ? "border border-destructive/50 bg-destructive/10 text-destructive" : view.verdict.tone === "ok" ? "bg-success/10 text-success" : "bg-muted/50 text-muted-foreground")}>
             <span className="flex items-center gap-1.5 font-semibold">
               {view.verdict.tone === "fail" ? <XCircle aria-hidden className="size-4 shrink-0" /> : view.verdict.tone === "ok" ? <CheckCircle2 aria-hidden className="size-4 shrink-0" /> : <Info aria-hidden className="size-4 shrink-0" />}
@@ -56,6 +57,13 @@ export function DatasetRead({ view }: { view: DatasetReadView | null }) {
             </span>
             {view.verdict.todo ? <span className="pl-[22px] font-medium">할 일: {view.verdict.todo}</span> : null}
           </p>
+          )}
+          {view.notes?.map((note) => (
+            <p key={note} data-read-note role="status" className="flex items-start gap-1.5 text-sm leading-relaxed text-warning-strong">
+              <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              {note}
+            </p>
+          ))}
           <p className="text-sm text-muted-foreground">
             행 수 (Rows) <span className="font-medium text-foreground">{view.rows}</span> · 열 수 (Columns) <span className="font-medium text-foreground">{view.columns}</span>
           </p>

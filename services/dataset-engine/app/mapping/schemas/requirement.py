@@ -108,4 +108,5 @@ class RequirementSet(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     reference_dataset: Optional[str] = None  # 참조 프로파일을 계산한 학습 데이터셋
     content_hash: Optional[str] = None
+    input_notice: Optional[str] = None  # 화면이 앞에서 알릴 까닭. 해시·재사용 판정에는 넣지 않는다
     created_at: datetime = Field(default_factory=utcnow)

@@ -25,7 +25,8 @@ def product_uri_missing(submodels: Any, semantic_ids: tuple[str, ...] = ()) -> b
     return False
 
 
-def list_item(row: tuple, contains: list[str] | None, product_missing: bool = False, uploader: str | None = None) -> dict[str, Any]:
+def list_item(row: tuple, contains: list[str] | None, product_missing: bool = False, uploader: str | None = None,
+              registered: bool | None = None) -> dict[str, Any]:
     key, name, aas_identifier, aas_id_short, asset_id, updated_at, sub_count, status, deleted = row
     return {
         "instance_key": key,
@@ -41,6 +42,7 @@ def list_item(row: tuple, contains: list[str] | None, product_missing: bool = Fa
         "deleted": deleted == "Y",
         "product_uri_missing": product_missing,  # 등록 마지막에 거절될 줄(제품 주소 없음) — 고를 수는 있다
         "uploader_login": uploader,  # hub_user.login_id(올린 사람, 비면 소유자). 못 읽거나 없으면 None
+        "already_registered": registered,  # 지금 등록하면 「이미 등록됨」 으로 거절될 줄. 못 읽거나 모르면 None
     }
 
 
@@ -64,8 +66,10 @@ def sync_view(sync: tuple | None, newest_updated_at: Any) -> dict[str, Any]:
 def list_body(raw: dict[str, Any], limit: int, offset: int, semantic_ids: tuple[str, ...] = ()) -> dict[str, Any]:
     submodels = raw.get("submodels") or {}
     uploaders = raw.get("uploaders") or {}
+    registered = raw.get("registered") or {}
     return {
-        "items": [list_item(r, raw["contains"].get(r[0]), product_uri_missing(submodels.get(r[0]), semantic_ids), uploaders.get(r[0]))
+        "items": [list_item(r, raw["contains"].get(r[0]), product_uri_missing(submodels.get(r[0]), semantic_ids), uploaders.get(r[0]),
+                            registered.get(r[0]))
                   for r in raw["rows"]],
         "total": raw["total"], "total_not_deleted": raw["total_not_deleted"], "limit": limit, "offset": offset,
         "sync": sync_view(raw["sync"], raw["newest_updated_at"]),

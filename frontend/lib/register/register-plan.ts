@@ -3,6 +3,7 @@
 // 빠진 AAS 입력 열은 막지 않는다(사람 12-28). 예외는 ONNX 하나: 칸을 이름이 아니라 자리로 받아, 순서를 모르면 틀린 채로 등록된다.
 import { isZipName } from "@/lib/api/model-bundle"
 import { autoTable, tableRead, type DatasetHead } from "@/lib/register/bundle/auto-input"
+import { LABELS_NO_TARGET, LABELS_TARGET_MISSING, targetMissingText, type DatasetLabels } from "@/lib/register/pcb-defaults"
 import { columnChoices, defaultPick, pickHead } from "@/lib/register/bundle/input-columns"
 import { aasOrderedColumns, judgeMaterials, type Judged, type Materials } from "@/lib/register/bundle/materials"
 import { extensionOf } from "@/lib/register/bundle/tools"
@@ -167,8 +168,28 @@ export function datasetView(file: File | null, reads: FileReads, facts: AasFacts
     const severe = !reads.labels.ok || (!!modelFile && !isZipName(modelFile.name))
     return { state: "unreadable", severe, reason: severe ? reads.head.reason : `${reads.head.reason} ${ZIP_IS_FINE}` }
   }
-  if (view?.state !== "read" || view.verdict.tone !== "fail") return view
-  const gone = view.table.filter((r) => !r.found)
-  if (gone.some((r) => r.role === "target")) return view
-  return { ...view, verdict: { tone: "info", title: `AAS 입력 열 ${gone.length}개는 데이터셋에 없어요`, todo: null } }
+  if (view?.state !== "read") return view
+  const rows = reads.labels?.ok ? reads.labels.rows : null
+  const few = rows !== null && rows < FEW_ROWS ? [`자료가 ${rows}줄뿐이에요. 등록은 할 수 있지만 학습 · 성능 확인에는 부족할 수 있어요.`] : []
+  const gone = view.table.filter((r) => !r.found && r.role === "input").map((r) => r.name)
+  const names = gone.length ? [`없는 입력 열: ${gone.slice(0, 6).join(" · ")}${gone.length > 6 ? ` 외 ${gone.length - 6}개` : ""}`] : []
+  const notes = [...names, ...few]
+  const read = notes.length ? { ...view, notes } : view
+  if (read.verdict.tone !== "fail" || read.table.some((r) => !r.found && r.role === "target")) return read
+  return { ...read, verdict: { tone: "info", title: `AAS 입력 열 ${gone.length}개는 데이터셋에 없어요`, todo: null } }
+}
+
+const FEW_ROWS = 10
+
+/**
+ * 고른 데이터셋 파일을 못 쓰는 까닭(파일 칸에 바로 보인다). 막는지는 「다음」 의 규칙 그대로다: 분류 값 읽기 실패, 또는 datasetView 의 severe.
+ * AAS 에 맞히는 열이 없는 것은 파일 탓이 아니라 여기서 말하지 않는다.
+ */
+export function datasetFileFault(head: DatasetHead | null, labels: DatasetLabels | null, view: DatasetReadView | null, target: string): string | null {
+  if (!head || !labels) return null
+  if (!labels.ok && labels.reason !== LABELS_NO_TARGET) {
+    if (!head.ok) return head.reason
+    return labels.reason === LABELS_TARGET_MISSING ? targetMissingText(target) : labels.reason
+  }
+  return view?.state === "unreadable" && view.severe ? view.reason : null
 }

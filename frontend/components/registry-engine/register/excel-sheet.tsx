@@ -4,6 +4,8 @@
 // 읽는 규칙은 lib/register/excel-table. 여기는 언제 읽고 무엇을 보이는지만 안다.
 import { useEffect, useState } from "react"
 
+import { asUtf8Csv } from "@/lib/register/bundle/auto-input"
+import { LABEL_READ_BYTES } from "@/lib/register/pcb-defaults"
 import { excelCsvFile, isExcelName, readExcel, type ExcelRead } from "@/lib/register/excel-table"
 
 export type ExcelView = { sheets: string[]; sheet: number; /** null 이면 읽는 중 */ read: ExcelRead | null }
@@ -13,6 +15,8 @@ export type TableFile = {
   table: File | null
   /** 엑셀을 표로 읽지 못한 까닭. 이때 table 은 고른 파일 그대로다 */
   error: string | null
+  /** 한글 CSV(CP949)를 UTF-8 로 바꿔 table 에 담았다 */
+  converted?: boolean
   /** 엑셀일 때만 */
   excel: ExcelView | null
   chooseSheet: (sheet: number) => void
@@ -36,8 +40,25 @@ export function useTableFile(file: File | null): TableFile {
     }
   }, [file, excel, sheet])
 
+  const csv = !!file && file.name.toLowerCase().endsWith(".csv")
+  const [utf8, setUtf8] = useState<{ of: File; table: File } | null>(null)
+  useEffect(() => {
+    if (!file || !csv) return
+    let alive = true
+    void asUtf8Csv(file, LABEL_READ_BYTES).then((table) => {
+      if (alive) setUtf8({ of: file, table })
+    })
+    return () => {
+      alive = false
+    }
+  }, [file, csv])
+
   const chooseSheet = (next: number) => {
     if (file) setAsk({ of: file, sheet: next })
+  }
+  if (file && csv) {
+    const table = utf8?.of === file ? utf8.table : null // 글자 꼴을 보는 동안은 「읽는 중」
+    return { table, error: null, converted: !!table && table !== file, excel: null, chooseSheet }
   }
   if (!file || !excel) return { table: file, error: null, excel: null, chooseSheet }
   const known = done?.of === file ? done : null
@@ -50,7 +71,13 @@ const HEADERS_SHOWN = 6
 
 /** 데이터셋 파일 칸 아래: 읽은 시트 · 버린 줄 · 제목 줄로 읽은 글 · 못 읽은 까닭 · (여럿이면) 시트 고르기.
  * mismatch: 읽은 열이 AAS 와 맞지 않는다. 엑셀에서는 제목 줄을 잘못 짚은 탓일 수 있어(빈 제목 칸 · 표 위의 머리글) 그 원인과 할 일을 말한다. */
-export function ExcelSheetLine({ excel, mismatch = false, onChoose }: { excel: ExcelView | null; mismatch?: boolean; onChoose: (sheet: number) => void }) {
+export function ExcelSheetLine({ excel, mismatch = false, converted = false, told = false, onChoose }: { excel: ExcelView | null; mismatch?: boolean; converted?: boolean; /** 못 읽은 까닭을 파일 칸에서 이미 말했다 */ told?: boolean; onChoose: (sheet: number) => void }) {
+  if (converted)
+    return (
+      <p role="status" data-csv-converted className="text-sm text-muted-foreground md:col-span-2">
+        한글 CSV(CP949)라서 UTF-8 로 바꿔 읽었어요. 등록할 때 바꾼 파일을 올려요.
+      </p>
+    )
   if (!excel) return null
   const { read, sheets, sheet } = excel
   const text = !read
@@ -61,9 +88,11 @@ export function ExcelSheetLine({ excel, mismatch = false, onChoose }: { excel: E
   const names = read?.ok ? read.headers.slice(0, HEADERS_SHOWN).join(" · ") + (read.headers.length > HEADERS_SHOWN ? ` 외 ${read.headers.length - HEADERS_SHOWN}개` : "") : null
   return (
     <div data-excel-sheet={!read ? "reading" : read.ok ? "ok" : "fail"} className="flex flex-col gap-2 text-sm md:col-span-2">
-      <p role="status" className={read && !read.ok ? "text-destructive" : "text-muted-foreground"}>
-        {text}
-      </p>
+      {told && read && !read.ok ? null : (
+        <p role="status" className={read && !read.ok ? "text-destructive" : "text-muted-foreground"}>
+          {text}
+        </p>
+      )}
       {names !== null ? (
         <p data-excel-headers={mismatch ? "doubt" : "ok"} className={mismatch ? "text-destructive" : "text-muted-foreground"}>
           제목 줄로 읽은 글: {names}

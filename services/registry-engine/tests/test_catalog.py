@@ -83,6 +83,11 @@ def test_모델_한_줄은_표_칸만_싣고_없는_칸은_None_빈_목록이다
     assert item["file_extension"] is None and item["program_language"] is None and item["description"] == ""
 
 
+def test_모델_줄의_준비_실패는_읽은_값이고_칸이_없으면_아니다():
+    assert cv.model_item(_model())["prep_failed"] is False
+    assert cv.model_item(_model(prep_failed=True, readiness_state=None))["prep_failed"] is True
+
+
 def test_기준_답_없이_올린_판만_serving_에_answer_check_가_실린다():
     assert "answer_check" not in cv.model_item(_model())["serving"]
     assert cv.model_item(_model(answer_check="answers_not_compared"))["serving"]["answer_check"] == "answers_not_compared"

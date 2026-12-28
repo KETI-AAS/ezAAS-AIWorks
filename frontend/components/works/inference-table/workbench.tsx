@@ -1,7 +1,7 @@
 "use client"
 
 import { Loader2 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 
 import { TableInputCard, switchTab } from "@/components/works/inference-table/input-tabs"
 import { TableNextSteps, TableResult } from "@/components/works/inference-table/result"
@@ -12,7 +12,7 @@ import type { SourceKind } from "@/lib/data-source/fields"
 import { initialRows, prepareInput, type InputState, type RunInput } from "@/lib/works/table-infer/fields"
 import { inferencePort } from "@/lib/works/table-infer/port"
 import { answerCheckOf, answerColumnOf } from "@/lib/works/table-infer/result"
-import { idleView, isRunning, resumeJob, runTable, sleepModel, type InferencePort, type RunView } from "@/lib/works/table-infer/run"
+import { idleView, isRunning, resumeJob, runTable, sleepModel, watchServing, type InferencePort, type RunView } from "@/lib/works/table-infer/run"
 
 const NO_FEATURES: ScreenFeature[] = []
 
@@ -31,6 +31,7 @@ export function TableWorkbench({ model, table, mode, jobId = null, target = null
   const [view, setView] = useState<RunView>(idleView)
   const [ran, setRan] = useState<RunInput | null>(null)
   const run = useRef(0)
+  const reasonId = useId()
 
   // 다른 모델 화면으로 가거나 화면을 떠나면 돌던 추론의 답을 버린다.
   useEffect(
@@ -45,12 +46,17 @@ export function TableWorkbench({ model, table, mode, jobId = null, target = null
   const prepared = useMemo(() => prepareInput(features, spec.limits, input, table.compositionId), [features, spec.limits, input, table.compositionId])
   const running = isRunning(view)
 
-  // 주소에 작업 번호가 있으면 그 작업을 다시 보인다(읽기만). 견본은 작업이 없어 무시한다.
+  // 열면 서빙 상태를 읽고, 주소에 작업 번호가 있으면 그 작업을 다시 보인다(둘 다 읽기만). 견본은 저장해 둔 답뿐이라 하지 않는다.
+  // 그사이 새 추론 · 끄기를 누르면 세대가 올라가 늦게 온 답은 버린다.
   // 열 때 한 번만 — 입력 명세를 새로 읽었다고 다시 돌면 그사이 새로 돌린 추론을 덮는다.
   useEffect(() => {
-    if (mode !== "real" || !port || jobId === null) return
+    if (mode !== "real" || !port) return
     const mine = (run.current += 1)
-    void resumeJob(port, jobId, spec.ai_model_version_id, setView, () => run.current !== mine)
+    const stale = () => run.current !== mine
+    void watchServing(port, (patch) => !stale() && setView((now) => ({ ...now, ...patch })), stale)
+    if (jobId === null) return
+    // 작업 다시 보기는 서빙 상태를 모른다 — 위에서 읽은 칸은 남긴다.
+    void resumeJob(port, jobId, spec.ai_model_version_id, (next) => setView((now) => ({ ...next, serving: now.serving, steps: now.steps, error: next.error ?? now.error })), stale)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -64,7 +70,13 @@ export function TableWorkbench({ model, table, mode, jobId = null, target = null
 
   const change = (next: InputState) => {
     setInput(next)
-    if (view.phase === "done" || view.phase === "failed") setView({ ...idleView, steps: view.steps, serving: view.serving })
+    // 파일을 읽은 뒤에도 부른다 — 그때의 화면에서 고친다.
+    setView((now) => {
+      if (now.phase !== "done" && now.phase !== "failed") return now
+      // 까닭을 남기고 되묻기를 그만둔 뒤라면 「켜는 중」 · 「끄는 중」 을 들고 가지 않는다.
+      const gaveUp = now.error !== null && (now.serving === "waking" || now.serving === "sleeping")
+      return { ...idleView, steps: now.steps, serving: gaveUp ? null : now.serving }
+    })
   }
 
   const start = () => {
@@ -87,7 +99,11 @@ export function TableWorkbench({ model, table, mode, jobId = null, target = null
   }
 
   const result = view.phase === "done" ? view.result : null
-  const reason = !port ? "추론 연결 아직 없음" : attempted && !prepared.ok ? prepared.reason : null
+  // 파일째로 못 보내는 CSV 는 누르기 전에 알리고 단추를 끈다. 다른 탭에서는 상관없다.
+  const fileIssue = input.tab === "csv" ? (input.csv?.fileIssue ?? null) : null
+  const reason = !port ? "추론 연결 아직 없음" : (fileIssue ?? (attempted && !prepared.ok ? prepared.reason : null))
+  // 켜져 있다고 들었으면 결과가 없어도 끌 수 있게 둔다(견본은 결과 뒤에만).
+  const nextSteps = result !== null || (mode === "real" && view.serving === "on")
 
   return (
     <>
@@ -108,7 +124,8 @@ export function TableWorkbench({ model, table, mode, jobId = null, target = null
           <button
             type="button"
             onClick={start}
-            disabled={!port || running}
+            disabled={!port || running || fileIssue !== null}
+            aria-describedby={fileIssue ? reasonId : undefined}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-accent text-base font-semibold text-accent-foreground transition-colors hover:bg-accent/85 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
           >
             {running ? (
@@ -121,7 +138,11 @@ export function TableWorkbench({ model, table, mode, jobId = null, target = null
               "추론하기"
             )}
           </button>
-          {reason ? <p className="text-sm text-muted-foreground">{reason}</p> : null}
+          {reason ? (
+            <p id={reasonId} role={fileIssue ? "alert" : undefined} className={fileIssue ? "text-sm font-medium text-destructive" : "text-sm text-muted-foreground"}>
+              {reason}
+            </p>
+          ) : null}
           {view.error ? (
             <p role="alert" data-error-code={view.errorCode ?? undefined} className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
               {view.error}
@@ -134,19 +155,17 @@ export function TableWorkbench({ model, table, mode, jobId = null, target = null
 
       {/* ran 이 없는데 결과가 있으면 다시 연 작업이다 — 넣은 값이 없으니 예측만 보인다. */}
       {result ? (
-        <>
-          <TableResult
-            fields={features}
-            input={ran}
-            result={result}
-            check={ran ? answerCheckOf(extra.answerCheck, extra.baseline, ran.rows, result.predictions ?? []) : null}
-            fileName={`${model.id}-result.csv`}
-            answerColumn={answerColumn}
-            classify={model.task === "Classification"}
-          />
-          <TableNextSteps servingOn={view.serving === "on"} onCsv={() => change(switchTab(features, input, "csv"))} onSleep={() => void sleep()} />
-        </>
+        <TableResult
+          fields={features}
+          input={ran}
+          result={result}
+          check={ran ? answerCheckOf(extra.answerCheck, extra.baseline, ran.rows, result.predictions ?? []) : null}
+          fileName={`${model.id}-result.csv`}
+          answerColumn={answerColumn}
+          classify={model.task === "Classification"}
+        />
       ) : null}
+      {nextSteps ? <TableNextSteps servingOn={view.serving === "on"} busy={running} onCsv={() => change(switchTab(features, input, "csv"))} onSleep={() => void sleep()} /> : null}
     </>
   )
 }

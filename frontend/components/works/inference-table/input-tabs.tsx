@@ -176,7 +176,10 @@ export function TableInputCard({
   }
 
   const csv = state.csv
-  const outside = prepared.ok ? prepared.input.outOfRange.length : outOfRangeRows(fields, checkRows(fields, state.tab === "csv" ? (csv?.rows ?? []) : state.rows).rows).length
+  // 파일째로 못 보내는 까닭은 「추론하기」 곁에서 한 번만 말한다. 여기서는 그 말과 어긋나는 안내를 그리지 않는다.
+  const unread = csv?.unreadable ?? false
+  const blocked = state.tab === "csv" && Boolean(csv?.fileIssue)
+  const outside = blocked ? 0 : prepared.ok ? prepared.input.outOfRange.length : outOfRangeRows(fields, checkRows(fields, state.tab === "csv" ? (csv?.rows ?? []) : state.rows).rows).length
   const errors = !prepared.ok && attempted ? prepared.errors : []
   const noRange = fields.every((f) => rangeText(f) === null)
 
@@ -239,14 +242,14 @@ export function TableInputCard({
             <div className="flex flex-col gap-2 text-sm">
               <p>
                 <span className="font-semibold">{csv.name}</span>
-                <span className="text-muted-foreground"> · {csv.rows.length}줄 · {formatBytes(csv.size)}</span>
+                <span className="text-muted-foreground">{!unread && csv.rows.length ? ` · ${csv.rows.length}줄` : ""} · {formatBytes(csv.size)}</span>
               </p>
               {csv.answers ? <p className="text-muted-foreground">모델 출력과 이름이 같은 열이 있어요 — 정답으로 보고 결과에서 예측과 비교해 보여 줘요. 추론에는 쓰지 않아요.</p> : null}
-              {csv.ignored.length - (csv.answers ? 1 : 0) > 0 ? <p className="text-muted-foreground">모델 입력이 아니라 쓰지 않는 열 {csv.ignored.length - (csv.answers ? 1 : 0)}개</p> : null}
-              {csv.problems.slice(0, 3).map((p) => (
+              {!unread && csv.ignored.length - (csv.answers ? 1 : 0) > 0 ? <p className="text-muted-foreground">모델 입력이 아니라 쓰지 않는 열 {csv.ignored.length - (csv.answers ? 1 : 0)}개</p> : null}
+              {(unread ? [] : csv.problems).slice(0, 3).map((p) => (
                 <p key={p} className="text-warning-foreground">{p}</p>
               ))}
-              {csv.rows.length ? (
+              {csv.rows.length && !csv.fileIssue ? (
                 <>
                   <div className="overflow-x-auto rounded-xl ring-1 ring-border">
                     <table className="w-full text-left font-mono text-xs tabular-nums">

@@ -280,7 +280,7 @@ export function TableResult({
 }
 
 /** 결과를 받은 뒤의 「다음에 할 일」. 추론 안에서 이어 할 일만 둔다(끄기는 켜져 있다고 들은 동안만). 학습 · 모델 상세로 가는 길은 이 화면에 두지 않는다. */
-export function TableNextSteps({ servingOn, onCsv, onSleep }: { servingOn: boolean; onCsv: () => void; onSleep: () => void }) {
+export function TableNextSteps({ servingOn, busy = false, onCsv, onSleep }: { servingOn: boolean; /** 추론이 도는 동안은 누르지 못한다 — 끄면 돌던 답을 잃는다. */ busy?: boolean; onCsv: () => void; onSleep: () => void }) {
   return (
     <section aria-label="다음에 할 일" className="flex flex-col gap-4 rounded-2xl bg-primary/5 p-6 ring-1 ring-primary/20">
       <div className="flex flex-col gap-1">
@@ -291,11 +291,11 @@ export function TableNextSteps({ servingOn, onCsv, onSleep }: { servingOn: boole
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={onCsv} className={button}>
+        <button type="button" disabled={busy} onClick={onCsv} className={button}>
           CSV로 여러 줄 추론
         </button>
         {servingOn ? (
-          <button type="button" onClick={onSleep} className={button}>
+          <button type="button" disabled={busy} onClick={onSleep} className={button}>
             모델 끄기
           </button>
         ) : null}
