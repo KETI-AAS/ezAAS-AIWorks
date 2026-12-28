@@ -37,8 +37,6 @@ export type CatalogModel = {
   dataset: { ai_dataset_id: number; name: string } | null
   pair: { aas_composition_id: number; aas_identifier: string | null; aas_version_label: string | null } | null
   serving: { readiness_state: string; modality: string | null; problem_type: string | null } | null
-  /** 마지막 판의 준비가 실패로 끝남(준비 명세가 없어 serving 은 null 로 온다) */
-  prep_failed?: boolean
 }
 export type CatalogIoField = { name: string; description: string | null; size: string | null }
 export type CatalogPairLine = {

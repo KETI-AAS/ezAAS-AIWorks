@@ -174,7 +174,6 @@ const hubDemos = [
     answer: ok<HubEnvironment>({ instance_key: 9004, deleted: false, environment: null, environment_omitted: "too_large" }),
   }),
   hubDemo(9005, "주소 없음", "견본 · 명판에 제품 주소가 없는 항목", { item: { product_uri_missing: true } }),
-  hubDemo(9006, "이미 등록", "견본 · 이미 등록된 항목", { item: { already_registered: true } }),
 ]
 
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))

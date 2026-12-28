@@ -30,12 +30,6 @@ export function HubTree({ item, view, onRetry, onContinue }: { item: HubItem; vi
         </h2>
       </div>
 
-      {item.already_registered === true ? (
-        <p role="alert" className="rounded-xl bg-muted p-4 text-[15px] font-medium">
-          이미 등록된 Instance예요. 이대로 등록하면 거절될 수 있어요. 다시 등록하려면 관리자에게 먼저 등록한 것을 지워 달라고 해 주세요.
-        </p>
-      ) : null}
-
       {view.kind === "loading" ? <HubLoading>AAS를 불러오는 중이에요</HubLoading> : null}
       {view.kind === "empty" ? <p className="text-[15px] text-muted-foreground">이 AAS에는 내용이 없어요</p> : null}
       {view.kind === "too_large" ? <p role="alert" className="text-[15px] font-medium text-destructive">AAS 구조가 너무 커서 화면에 불러오지 못했어요</p> : null}

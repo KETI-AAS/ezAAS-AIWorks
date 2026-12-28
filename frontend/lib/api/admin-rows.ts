@@ -14,9 +14,9 @@ import { listRegistrations } from "@/lib/registry/registrations"
 const NONE = "—"
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : NONE)
 
-function statusOf(readiness: string | null | undefined, prepFailed = false): AasStatus {
+function statusOf(readiness: string | null | undefined): AasStatus {
   if (readiness === "ready") return "Approved"
-  if (prepFailed || (readiness && /fail|block|error|reject/i.test(readiness))) return "Validation Failed"
+  if (readiness && /fail|block|error|reject/i.test(readiness)) return "Validation Failed"
   return "Pending"
 }
 
@@ -39,7 +39,7 @@ export async function loadAdminLive(): Promise<AdminLive> {
     return { rows: [], counts: { datasets: 0, models: 0, pairs: 0 }, error: message, modelNames }
   }
 
-  const statusByModel = new Map(models.data.map((m) => [m.ai_model_id, statusOf(m.serving?.readiness_state, m.prep_failed)]))
+  const readinessByModel = new Map(models.data.map((m) => [m.ai_model_id, m.serving?.readiness_state ?? null]))
   const taskByModel = new Map(models.data.map((m) => [m.ai_model_id, taskOf(m.task_type)]))
 
   const rows: AasRow[] = [
@@ -63,7 +63,7 @@ export async function loadAdminLive(): Promise<AdminLive> {
       version: m.latest_version?.version ?? NONE,
       author: NONE,
       registeredAt: day(m.created_at),
-      status: statusByModel.get(m.ai_model_id) ?? statusOf(null),
+      status: statusOf(m.serving?.readiness_state),
       href: `/models/${modelEntryId(representativeVersionId(m))}`,
     })),
     ...pairs.data.map((p) => ({
@@ -74,7 +74,7 @@ export async function loadAdminLive(): Promise<AdminLive> {
       version: p.aas_version_label ?? NONE,
       author: NONE,
       registeredAt: day(p.created_at),
-      status: statusByModel.get(p.ai_model_id) ?? statusOf(null),
+      status: statusOf(readinessByModel.get(p.ai_model_id)),
       href: `/pairs/${pairEntryId(p.aas_composition_id)}`,
     })),
   ]
