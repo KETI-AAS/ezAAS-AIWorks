@@ -443,5 +443,6 @@ test("화면 코드는 환경 값을 읽지 않고, 타이머는 실제 포트 �
   }
   assert.match(read("lib/training/real-port.ts"), /setTimeout/)
   assert.doesNotMatch(read("lib/training/real-port.ts"), /process\.env/)
-  assert.match(read("app/training/start/page.tsx") /* 12-18 합침: 우리 학습 화면은 /training/start */, /mode=\{sourceKind\(\)\}/)
+  // 12-28 합침: /training/start 는 동료 학습 화면이다. 데이터 엔진 연결 여부는 서버가 정해 넘긴다.
+  assert.match(read("app/training/start/page.tsx"), /<TrainingWorkbench [^>]*datasetEngineLive=\{datasetEngineLive\}/)
 })

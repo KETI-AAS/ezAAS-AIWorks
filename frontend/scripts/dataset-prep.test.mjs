@@ -85,6 +85,14 @@ test("DatasetEngine 중계: 학습 2 · 3단계가 부르는 길만 /api/v1 아�
     ["POST", "mapping/builds/bld_1/confirm"],
     ["POST", "mapping/builds/bld_1/generate"],
     ["GET", "mapping/datasets/ds_1"],
+    // 동료 학습 화면이 더 부르는 길 일곱
+    ["GET", "ingestion/sources/src_1/groups/g_1/annotation"],
+    ["GET", "ingestion/sources/src_1/groups/g_1/preview"],
+    ["GET", "mapping/builds/bld_1/feasibility"],
+    ["GET", "mapping/specs/suggest"],
+    ["POST", "mapping/specs/spec_1/reuse"],
+    ["GET", "mapping/datasets/ds_1/download"],
+    ["GET", "catalog/datasets/ds_1/aas"],
   ]
   await withFake({}, async (f) => {
     for (const [method, path] of allowed) {
@@ -109,6 +117,10 @@ test("DatasetEngine 중계: 허용 밖 경로 · 다른 방식 · 이상한 조�
     ["POST", "mapping/builds/bld_1/standard"],
     ["GET", "mapping/history"],
     ["GET", "catalog/datasets"],
+    ["POST", "catalog/datasets/ds_1/aas"],
+    ["GET", "mapping/specs"],
+    ["GET", "mapping/specs/spec_1/reuse"],
+    ["GET", "mapping/datasets/ds_1/download/x"],
     ["POST", "ingestion/sources/../mapping/builds"],
     ["POST", "ingestion/sources/a b/test"],
     ["GET", ""],
