@@ -8,7 +8,7 @@ export const AUTO_ROWS_MAX = 100
 /** 파일 앞에서 이만큼만 읽는다 — 큰 데이터셋 전체를 메모리에 올리지 않는다. */
 export const AUTO_READ_BYTES = 1_000_000
 
-export const AUTO_NOT_CSV = "데이터셋 파일이 CSV 가 아니라 첫 줄을 읽지 못합니다 — 기준 입력 파일(csv · json)을 올려 주세요"
+export const AUTO_NOT_CSV = "데이터셋 파일이 CSV · 엑셀(xlsx)이 아니라 첫 줄을 읽지 못합니다 — 기준 입력 파일(csv · json)을 올려 주세요"
 export const AUTO_UNREADABLE = "데이터셋 파일의 첫 줄을 읽지 못했습니다(UTF-8 CSV · 첫 줄은 겹치지 않는 열 이름) — 기준 입력 파일(csv · json)을 올려 주세요"
 
 export type DatasetHead =

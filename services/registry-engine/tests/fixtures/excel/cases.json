@@ -1,0 +1,12 @@
+{
+  "tables": [
+    { "file": "one-sheet.xlsx", "sheet": 0, "csv": "one-sheet.csv", "sheets": ["Sheet1"], "dropped": 0 },
+    { "file": "many-sheets.xlsx", "sheet": 0, "csv": "many-sheets.0.csv", "sheets": ["측정", "조건 & 값"], "dropped": 0 },
+    { "file": "many-sheets.xlsx", "sheet": 1, "csv": "many-sheets.1.csv", "sheets": ["측정", "조건 & 값"], "dropped": 0 },
+    { "file": "title-rows.xlsx", "sheet": 0, "csv": "title-rows.csv", "sheets": ["Sheet1"], "dropped": 2 },
+    { "file": "dates.xlsx", "sheet": 0, "csv": "dates.csv", "sheets": ["Sheet1"], "dropped": 0 },
+    { "file": "merged.xlsx", "sheet": 0, "csv": "merged.csv", "sheets": ["Sheet1"], "dropped": 1 },
+    { "file": "raw-xml.xlsx", "sheet": 0, "csv": "raw-xml.csv", "sheets": ["raw"], "dropped": 0 }
+  ],
+  "refused": ["refuse-blank-name.xlsx", "refuse-formula.xlsx", "refuse-empty.xlsx"]
+}

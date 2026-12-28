@@ -54,14 +54,14 @@ export function datasetMismatch(head: DatasetHead | null, facts: AasFacts): stri
   if (!head?.ok) return null
   const c = columnsOf(head, facts)
   const parts = [...(c.gone.length ? [`AAS 입력 열 ${c.gone.length}개`] : []), ...(c.targetMissing ? [`맞히는 열 〈${c.target}〉`] : [])]
-  return parts.length ? `데이터셋에 ${parts.join(" · ")}이 없어요. AAS 와 같은 열의 데이터셋(CSV)을 올려 주세요.` : null
+  return parts.length ? `데이터셋에 ${parts.join(" · ")}이 없어요. AAS 와 같은 열의 데이터셋(CSV · 엑셀)을 올려 주세요.` : null
 }
 
 const SHOWN = 6
 const shown = (names: readonly string[]) => (names.length > SHOWN ? `${names.slice(0, SHOWN).join(" · ")} 외 ${names.length - SHOWN}개` : names.join(" · "))
 
 /** 데이터셋 파일을 아직 안 올렸으면 null. */
-export const NOT_TABLE_INFO = "이 파일은 표(CSV)가 아니라 행 · 열을 읽지 못했어요. 모델 파일 하나로 올릴 때는 기준 입력을 만들 CSV 가 필요하고, 묶음(zip)으로 올릴 때는 필요 없어요."
+export const NOT_TABLE_INFO = "이 파일은 표(CSV · 엑셀)가 아니라 행 · 열을 읽지 못했어요. 모델 파일 하나로 올릴 때는 기준 입력을 만들 표가 필요하고, 묶음(zip)으로 올릴 때는 필요 없어요."
 
 /**
  * state: 데이터셋 칸의 상태(checkDraft). 오류일 때만 읽지 못한 것을 빨간 안내로 말한다 — 아직 모델 파일이 없거나 묶음 길이면 CSV 가 꼭 필요한지 모르므로 참고로만.
@@ -127,7 +127,7 @@ export function datasetReadView(file: (Blob & { name: string }) | null, reads: F
     : [...all.filter((n) => n !== target).map((name) => ({ name, role: "data" as const, found: true })), ...(target ? [{ name: target, role: "target" as const, found: have.has(target) }] : [])]
   const lacking = table.filter((r) => !r.found).length
   const verdict: ReadVerdict = datasetMismatch(head, facts)
-    ? { tone: "fail", title: `AAS 와 맞지 않는 열이 ${lacking}개 있어요`, todo: "AAS 와 같은 열의 데이터셋(CSV)을 다시 올려 주세요." }
+    ? { tone: "fail", title: `AAS 와 맞지 않는 열이 ${lacking}개 있어요`, todo: "AAS 와 같은 열의 데이터셋(CSV · 엑셀)을 다시 올려 주세요." }
     : c.aasInputs && target
       ? { tone: "ok", title: "AAS 와 열이 맞아요", todo: null }
       : { tone: "info", title: "AAS 에 정의가 없는 칸은 맞대지 못했어요", todo: null }

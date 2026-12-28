@@ -1,22 +1,31 @@
-# xlsx 첫 시트 읽기(0234) — openpyxl 없이 zipfile + defusedxml. 시트 XML 을 흘려 읽고 읽은 줄은 바로 버린다.
-# 돌려주는 값은 글뿐이다: 첫 비지 않은 줄(열 이름) · 앞 줄들의 열마다 값 · 자료 줄 수. 날짜 모양 칸은 DATE 표시로 준다.
+# xlsx 시트 읽기(0234) — openpyxl 없이 zipfile + defusedxml. 시트 XML 을 흘려 읽고 읽은 줄은 바로 버린다. 돌려주는 값은 글뿐이다.
+# 데이터 표로 읽는 규칙(0366)은 화면 frontend/lib/register/excel-table.ts 와 같다. 한쪽만 고치지 않는다 — 같은 시험 엑셀(tests/fixtures/excel)로 둘을 맞댄다:
+# 제목 줄 = 표 폭(값이 있는 열 전체)을 빈 칸 없이 채운 첫 줄 · 그 위 줄은 버리고 센다 · 날짜는 ISO 글 · 병합 칸은 왼쪽 위 값만 · 수식은 저장된 값만.
+import datetime as dt
+import math
 import posixpath
 import re
 import zipfile
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
-from itertools import islice
+from dataclasses import dataclass, field
+from decimal import Decimal
 
 from defusedxml.ElementTree import fromstring, iterparse
 
 DATE = "\x00date"
 MAX_SHEET_ROWS = 500_000        # 이보다 많은 줄은 세지 않는다
 MAX_XML_BYTES = 1 << 30         # 풀었을 때 이보다 큰 XML 은 읽지 않는다
-_BUILTIN_DATE_FORMATS = {*range(14, 23), *range(45, 48)}
+# 27~36 · 50~58 은 한국어 · 중국어 · 일본어 엑셀의 내장 날짜 · 시각 서식
+_BUILTIN_KINDS = {**dict.fromkeys([*range(14, 18), *range(27, 37), *range(50, 59)], "date"),
+                  **dict.fromkeys([*range(18, 22), 45, 47], "time"), 22: "datetime", 46: "elapsed"}
 
 
 class TooBig(Exception):
     """줄 · 크기 상한을 넘었다."""
+
+
+class NoTable(Exception):
+    """시트를 데이터 표로 읽을 수 없다(제목 줄 없음 · 계산값이 저장되지 않은 수식)."""
 
 
 @dataclass
@@ -40,29 +49,104 @@ def _member(zf: zipfile.ZipFile, name: str, limit: int | None = None):
     return zf.open(info)
 
 
-def _first_sheet_path(zf: zipfile.ZipFile) -> str:
+def _data_sheets(zf: zipfile.ZipFile) -> tuple[list[tuple[str, str]], bool]:
+    """(보이는 데이터 시트의 (이름, 경로) — 숨긴 시트 · 차트 시트는 뺀다, 1904 날짜 체계인가)."""
     book = fromstring(_member(zf, "xl/workbook.xml").read())
-    sheet = next(e for e in book.iter() if _local(e.tag) == "sheet")
-    rid = next(v for k, v in sheet.attrib.items() if _local(k) == "id")
     rels = fromstring(_member(zf, "xl/_rels/workbook.xml.rels").read())
-    target = next(e.attrib["Target"] for e in rels if e.attrib.get("Id") == rid)
+    targets = {e.attrib.get("Id"): e.attrib.get("Target", "") for e in rels if e.attrib.get("Type", "/worksheet").endswith("/worksheet")}
+    sheets, date1904 = [], False
+    for e in book.iter():
+        if _local(e.tag) == "workbookPr":
+            date1904 = e.attrib.get("date1904") in ("1", "true")
+        if _local(e.tag) != "sheet" or e.attrib.get("state", "visible") != "visible":
+            continue
+        if target := targets.get(next((v for k, v in e.attrib.items() if _local(k) == "id"), None)):
+            sheets.append((e.attrib.get("name", ""), _sheet_path(target)))
+    return sheets, date1904
+
+
+def _sheet_path(target: str) -> str:
     return target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join("xl", target))
 
 
-def _date_styles(zf: zipfile.ZipFile) -> set[int]:
-    """칸 서식 번호(s) 중 날짜 · 시각 모양인 것."""
+def _custom_kind(code: str) -> str | None:
+    """서식 글 → date · datetime · time · elapsed(지난 시간) · None. 따옴표 글 · 색 표시 · \\글자는 뺀다."""
+    bare = re.sub(r'"[^"]*"|\\.', "", code)
+    if re.search(r"\[(h+|m+|s+)\]", bare, re.I):
+        return "elapsed"
+    bare = re.sub(r"\[[^\]]*\]", "", bare)
+    if not re.search(r"[ymdhs]", bare, re.I):
+        return None
+    clock = re.search(r"[hs]", bare, re.I)
+    if re.search(r"[yd]", bare, re.I):
+        return "datetime" if clock else "date"
+    return "time" if clock else "date"
+
+
+def _date_styles(zf: zipfile.ZipFile) -> dict[int, str]:
+    """칸 서식 번호(s) → 날짜 · 시각 꼴. 날짜가 아닌 서식은 싣지 않는다."""
     if "xl/styles.xml" not in zf.namelist():
-        return set()
+        return {}
     root = fromstring(_member(zf, "xl/styles.xml").read())
     custom = {e.attrib.get("numFmtId"): e.attrib.get("formatCode", "") for e in root.iter() if _local(e.tag) == "numFmt"}
-    dates = set()
+    kinds = {}
     for group in (e for e in root.iter() if _local(e.tag) == "cellXfs"):
         for index, xf in enumerate(group):
             fmt = xf.attrib.get("numFmtId", "0")
-            code = re.sub(r'"[^"]*"|\[[^\]]*\]|\\.', "", custom.get(fmt, ""))  # 따옴표 글 · 색 표시는 뺀다
-            if (fmt.isdigit() and int(fmt) in _BUILTIN_DATE_FORMATS) or re.search(r"[ymdhs]", code, re.I):
-                dates.add(index)
-    return dates
+            kind = _custom_kind(custom[fmt]) if fmt in custom else _BUILTIN_KINDS.get(int(fmt)) if fmt.isdigit() else None
+            if kind:
+                kinds[index] = kind
+    return kinds
+
+
+def number_text(raw: str) -> str:
+    """저장된 수 글 → 가장 짧은 십진 글(2.2999999999999998 → 2.3). 화면(JS String(Number))과 같은 꼴. 수가 아니면 그대로."""
+    try:
+        value = float(raw)
+    except ValueError:
+        return raw
+    if not math.isfinite(value):
+        return raw
+    if value == 0:
+        return "0"
+    short = Decimal(repr(value)).normalize()
+    if 1e-6 <= abs(value) < 1e21:
+        return format(short, "f")
+    sign, digits, exponent = short.as_tuple()
+    head, *rest = map(str, digits)
+    power = exponent + len(digits) - 1
+    return f"{'-' if sign else ''}{head}{'.' + ''.join(rest) if rest else ''}e{'+' if power >= 0 else '-'}{abs(power)}"
+
+
+_DAY = 86_400_000  # 하루의 밀리초
+
+
+def _clock(ms: int) -> str:
+    s, rest = divmod(ms, 1000)
+    return f"{s // 3600:02}:{s // 60 % 60:02}:{s % 60:02}" + (f".{rest:03}" if rest else "")
+
+
+def date_text(raw: str, kind: str, date1904: bool) -> str:
+    """엑셀 날짜 수 → ISO 글. 날짜로 볼 수 없는 수(음수 · 9999년 뒤)는 수 그대로."""
+    try:
+        serial = float(raw)
+    except ValueError:
+        return raw
+    if not 0 <= serial < 2_958_466:
+        return number_text(raw)
+    total = math.floor(serial * _DAY + 0.5)
+    if kind == "elapsed":
+        return _clock(total)
+    day, ms = divmod(total, _DAY)
+    if day == 0 and (kind == "time" or not date1904):
+        return _clock(ms)  # 날짜 없는 시각
+    # 1900 체계의 60일(없는 2월 29일) 앞은 하루 어긋난다
+    base = dt.date(1904, 1, 1) if date1904 else dt.date(1899, 12, 31 if day < 60 else 30)
+    try:
+        date = (base + dt.timedelta(days=day)).isoformat()
+    except OverflowError:
+        return number_text(raw)
+    return date if kind == "date" and ms == 0 else f"{date}T{_clock(ms)}"
 
 
 def _column(ref: str, fallback: int) -> int:
@@ -75,11 +159,12 @@ def _column(ref: str, fallback: int) -> int:
     return n - 1
 
 
-def _cell(c, dates: set[int]) -> tuple[str, str] | None:
-    """(종류, 글). 값이 없는 칸은 None. 종류 s 는 공유 글 번호다."""
+def _cell(c) -> tuple[str, str] | None:
+    """(종류, 글). 값이 없는 칸은 None. 종류 s 는 공유 글 번호, number 는 수(날짜 포함) · 참거짓이다."""
     kind = c.attrib.get("t", "n")
     if kind == "inlineStr":
-        text = "".join(e.text or "" for e in c.iter() if _local(e.tag) == "t")
+        # 읽는 법 표시(rPh)의 글은 뺀다
+        text = "".join(t.text or "" for e in c for p in e if _local(p.tag) in ("t", "r") for t in p.iter() if _local(t.tag) == "t")
         return ("text", text) if text else None
     value = next((e.text for e in c if _local(e.tag) == "v"), None)
     if value is None or value == "":
@@ -87,15 +172,12 @@ def _cell(c, dates: set[int]) -> tuple[str, str] | None:
     if kind == "s":
         return ("s", value)
     if kind == "b":
-        return ("text", "true" if value == "1" else "false")
-    style = c.attrib.get("s", "0")
-    if kind == "n" and style.isdigit() and int(style) in dates:
-        return ("text", DATE)
-    return ("text", value)
+        return ("number", "true" if value == "1" else "false")
+    return ("number" if kind == "n" else "text", value)
 
 
-def _rows(zf: zipfile.ZipFile, path: str, dates: set[int], limit: int | None = None) -> Iterator[dict[int, tuple[str, str]]]:
-    """값이 하나라도 있는 줄을 {열 번호: (종류, 글)} 로."""
+def _rows(zf: zipfile.ZipFile, path: str, limit: int | None = None, read: Callable = _cell) -> Iterator[dict[int, tuple[str, str]]]:
+    """값이 하나라도 있는 줄을 {열 번호: (종류, 글)} 로. read 는 칸 하나를 읽는 법."""
     data = None
     with _member(zf, path, limit) as f:
         for event, el in iterparse(f, events=("start", "end")):
@@ -109,12 +191,18 @@ def _rows(zf: zipfile.ZipFile, path: str, dates: set[int], limit: int | None = N
             found, at = {}, -1
             for c in el:
                 at = _column(c.attrib.get("r", ""), at + 1)
-                if (cell := _cell(c, dates)) is not None:
+                if (cell := read(c)) is not None:
                     found[at] = cell
             if data is not None:
                 data.clear()  # 읽은 줄은 버린다
             if found:
                 yield found
+
+
+def _si_text(si) -> str:
+    """공유 글 하나. 읽는 법 표시(rPh)의 글은 빼고, 칸의 글(t · r/t)만 잇는다."""
+    parts = [e for e in si if _local(e.tag) in ("t", "r")]
+    return "".join((t.text or "") for p in parts for t in p.iter() if _local(t.tag) == "t")
 
 
 def _shared(zf: zipfile.ZipFile, wanted: set[int], check: Callable[[], None], limit: int | None = None) -> dict[int, str]:
@@ -128,9 +216,7 @@ def _shared(zf: zipfile.ZipFile, wanted: set[int], check: Callable[[], None], li
             if event != "end" or _local(el.tag) != "si":
                 continue
             if index in wanted:
-                # 읽는 법 표시(rPh)의 글은 빼고, 칸의 글(t · r/t)만 잇는다
-                parts = [e for e in el if _local(e.tag) in ("t", "r")]
-                out[index] = "".join((t.text or "") for p in parts for t in p.iter() if _local(t.tag) == "t")
+                out[index] = _si_text(el)
             index += 1
             root.clear()
             if index > last:
@@ -140,35 +226,135 @@ def _shared(zf: zipfile.ZipFile, wanted: set[int], check: Callable[[], None], li
     return out
 
 
-def read_first_sheet(path: str, sheet: Sheet, check: Callable[[], None], *, max_columns: int, sample_rows: int) -> None:
-    """첫 시트를 읽어 sheet 를 채운다. 값이 있는 첫 줄이 열 이름 줄이다."""
-    with zipfile.ZipFile(path) as zf:
-        rows = _rows(zf, _first_sheet_path(zf), _date_styles(zf))
-        header = next(rows, None)
-        if header is None:
-            sheet.header, sheet.samples, sheet.width, sheet.rows = [], [], 0, 0
-            return
-        sample = list(islice(rows, sample_rows))
-        first, last = min(header), max(header)
-        shown = range(first, min(last + 1, first + max_columns))
-        wanted = {int(r[i][1]) for r in (header, *sample) for i in shown if i in r and r[i][0] == "s"}
-        strings = _shared(zf, wanted, check)
-
-        def text(row: dict, i: int) -> str:
-            kind, value = row.get(i, ("text", ""))
-            return (strings.get(int(value), "") if kind == "s" else value).strip()
-
-        sheet.header = [text(header, i) for i in shown]
-        sheet.samples = [[v for r in sample if (v := text(r, i))] for i in shown]
-        sheet.width = last - first + 1
-        count = len(sample)
-        for _row in rows:
-            count += 1
-            if count > MAX_SHEET_ROWS:
-                raise TooBig
-            if count % 1000 == 0:
+def _blank_strings(zf: zipfile.ZipFile, check: Callable[[], None]) -> set[int]:
+    """공유 글 가운데 빈 글(공백뿐)의 번호. 이런 칸은 빈 칸이다."""
+    if "xl/sharedStrings.xml" not in zf.namelist():
+        return set()
+    out, index, root = set(), 0, None
+    with _member(zf, "xl/sharedStrings.xml") as f:
+        for event, el in iterparse(f, events=("start", "end")):
+            if root is None:
+                root = el
+            if event != "end" or _local(el.tag) != "si":
+                continue
+            if not _si_text(el).strip():
+                out.add(index)
+            index += 1
+            root.clear()
+            if index % 1000 == 0:
                 check()
-        sheet.rows = count
+    return out
+
+
+@dataclass
+class _Finder:
+    """줄을 차례로 받아 제목 줄을 찾는다. 표가 넓어지면 앞에서 찾은 줄을 버린다."""
+
+    keep: int | None                       # 제목 줄 뒤로 남길 줄 수. None 이면 전부
+    first: int | None = None
+    last: int = -1
+    seen: int = 0                          # 값이 있는 줄 수
+    at: int | None = None                  # 제목 줄의 차례(= 그 위에서 버린 줄 수)
+    header: dict = field(default_factory=dict)
+    rows: list[dict] = field(default_factory=list)
+
+    def add(self, row: dict) -> None:
+        low, high = min(row), max(row)
+        if self.first is None or low < self.first or high > self.last:
+            self.first = low if self.first is None else min(self.first, low)
+            self.last = max(self.last, high)
+            self.at = None
+        if self.at is None and len(row) == self.last - self.first + 1:
+            self.at, self.header, self.rows = self.seen, row, []
+        elif self.at is not None and (self.keep is None or len(self.rows) < self.keep):
+            self.rows.append(row)
+        self.seen += 1
+
+    def check_header(self) -> None:
+        # 위에 버린 줄이 있는데 찾은 줄에 수 · 날짜가 있으면 자료 줄이다(제목 하나가 빈 표). 추측하지 않는다
+        if self.at is None or (self.at > 0 and any(kind in ("number", DATE) for kind, _ in self.header.values())):
+            raise NoTable("제목 줄 없음")
+
+
+def _table_rows(zf: zipfile.ZipFile, path: str, date1904: bool, check: Callable[[], None]) -> Iterator[dict[int, tuple[str, str]]]:
+    """데이터 표로 읽는 줄들: 수는 짧은 글 · 날짜는 (DATE, ISO 글) · 공백뿐인 칸은 빈 칸."""
+    kinds, blank = _date_styles(zf), _blank_strings(zf, check)
+
+    def read(c) -> tuple[str, str] | None:
+        cell = _cell(c)
+        if cell is None:
+            if c.attrib.get("t") not in ("str", "inlineStr") and any(_local(e.tag) == "f" for e in c):
+                raise NoTable("계산값이 저장되지 않은 수식")
+            return None
+        kind, value = cell
+        if (kind == "s" and int(value) in blank) or not value.strip():
+            return None
+        if kind != "number" or c.attrib.get("t", "n") != "n":
+            return cell
+        style = c.attrib.get("s", "0")
+        date = kinds.get(int(style)) if style.isdigit() else None
+        return (DATE, date_text(value, date, date1904)) if date else (kind, number_text(value))
+
+    return _rows(zf, path, read=read)
+
+
+def read_first_sheet(path: str, sheet: Sheet, check: Callable[[], None], *, max_columns: int, sample_rows: int) -> None:
+    """첫 데이터 시트를 읽어 sheet 를 채운다. 세다가 멈춰도 그때까지 찾은 열 이름은 남긴다. 날짜 칸의 견본 값은 DATE 표시다."""
+    with zipfile.ZipFile(path) as zf:
+        sheets, date1904 = _data_sheets(zf)
+        found = _Finder(sample_rows)
+        try:
+            for row in _table_rows(zf, sheets[0][1], date1904, check):
+                found.add(row)
+                if found.seen > MAX_SHEET_ROWS + 1:
+                    raise TooBig
+                if found.seen % 1000 == 0:
+                    check()
+            if found.seen == 0:
+                sheet.header, sheet.samples, sheet.width, sheet.rows = [], [], 0, 0
+                return
+            found.check_header()
+            sheet.rows = found.seen - found.at - 1
+        finally:
+            if found.at is not None:
+                shown = range(found.first, min(found.last + 1, found.first + max_columns))
+                wanted = {int(r[i][1]) for r in (found.header, *found.rows) for i in shown if i in r and r[i][0] == "s"}
+                strings = _shared(zf, wanted, lambda: None)
+
+                def text(row: dict, i: int) -> str:
+                    kind, value = row.get(i, ("text", ""))
+                    return DATE if kind == DATE and row is not found.header else (strings.get(int(value), "") if kind == "s" else value).strip()
+
+                sheet.header = [text(found.header, i) for i in shown]
+                sheet.samples = [[v for r in found.rows if (v := text(r, i))] for i in shown]
+                sheet.width = found.last - found.first + 1
+
+
+@dataclass(frozen=True)
+class Table:
+    sheets: list[str]        # 보이는 데이터 시트 이름
+    dropped: int             # 제목 줄 위에서 버린 줄 수(빈 줄은 세지 않는다)
+    header: list[str]
+    rows: list[list[str]]
+
+
+def read_table(path: str, sheet: int = 0) -> Table:
+    """시트 하나를 CSV 와 같은 표로(통째로 메모리에 올린다). 화면이 만드는 표와 글자까지 같아야 한다."""
+    with zipfile.ZipFile(path) as zf:
+        sheets, date1904 = _data_sheets(zf)
+        found = _Finder(None)
+        for row in _table_rows(zf, sheets[sheet][1], date1904, lambda: None):
+            found.add(row)
+            if found.seen > MAX_SHEET_ROWS + 1:
+                raise TooBig
+        found.check_header()
+        strings = _shared(zf, {int(v) for r in (found.header, *found.rows) for kind, v in r.values() if kind == "s"}, lambda: None)
+        columns = range(found.first, found.last + 1)
+
+        def line(row: dict) -> list[str]:
+            return [strings.get(int(row[i][1]), "") if i in row and row[i][0] == "s" else row[i][1] if i in row else "" for i in columns]
+
+        return Table([name for name, _ in sheets], found.at, [h.strip() for h in line(found.header)], [line(r) for r in found.rows])
 
 
 # ---- 시트마다 줄을 열 자리대로(0258 주석 파일) — 작은 표만. 열 자리를 지키므로 빈 칸은 "" 로 남는다 ----
@@ -183,7 +369,7 @@ def _sheet_paths(zf: zipfile.ZipFile, limit: int) -> list[str]:
         rid = next((v for k, v in sheet.attrib.items() if _local(k) == "id"), None)
         target = targets.get(rid)
         if target:
-            out.append(target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join("xl", target)))
+            out.append(_sheet_path(target))
     return out
 
 
@@ -206,7 +392,7 @@ def read_sheet_rows(source, *, max_rows: int, max_xml_bytes: int, max_columns: i
             if path not in names:
                 continue
             rows = []
-            for row in _rows(zf, path, set(), max_xml_bytes):
+            for row in _rows(zf, path, max_xml_bytes):
                 row = {i: c for i, c in row.items() if i < max_columns}
                 if not row:
                     continue

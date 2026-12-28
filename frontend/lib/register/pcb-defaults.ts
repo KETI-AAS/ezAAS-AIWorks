@@ -14,7 +14,7 @@ export const CLASS_VALUES_MAX = 256
 /** 데이터셋 파일을 통째로 읽는 한도. 넘으면 앞부분만 읽는다(분류 값은 앞부분에서 모은다). */
 export const LABEL_READ_BYTES = 50_000_000
 
-export const LABELS_NOT_CSV = "데이터셋 파일이 CSV 가 아니라 분류 값 · 기준 입력을 읽지 못합니다 — CSV 파일을 골라 주세요"
+export const LABELS_NOT_CSV = "데이터셋 파일이 CSV · 엑셀(xlsx)이 아니라 분류 값 · 기준 입력을 읽지 못합니다 — CSV 나 엑셀(xlsx) 파일을 골라 주세요"
 export const LABELS_NO_TARGET = "AAS 에 맞히는 열(TargetVariable)이 없어 데이터셋 파일에서 분류 값을 읽지 못합니다"
 export const LABELS_TARGET_MISSING = "AAS 의 맞히는 열이 데이터셋 파일 머리에 없습니다 — AAS 와 같은 데이터셋 파일을 골라 주세요"
 export const LABELS_UNREADABLE = "데이터셋 파일을 읽지 못했습니다(UTF-8 CSV · 첫 줄은 열 이름)"
