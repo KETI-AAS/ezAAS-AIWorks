@@ -83,7 +83,7 @@ test("추19 준비 실패 모델의 추론 화면 — 까닭이 보이고 「추
   await page.goto(`/models/reg-${need("crash").version}/deploy`)
   await finalCheck(watch, async () => {
     await expect(page.getByRole("heading", { name: "이 AI는 아직 추론할 수 없어요", exact: true })).toBeVisible()
-    await expect(page.getByText(/^AI 엔진 서빙 명세로 추론할 수 없어요/)).toBeVisible()
+    await expect(page.getByText(/^지금은 추론할 수 없어요 — \S/)).toBeVisible()
     await expect(infer.runButton(page)).toHaveCount(0)
   })
 })

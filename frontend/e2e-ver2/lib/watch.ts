@@ -16,7 +16,26 @@ export type Watch = {
   allowOnce: (status: number, path: string) => void
 }
 
+/** 서버가 보낸 조각이 제자리로 옮겨지기 전에는 같은 글이 숨은 사본까지 둘이다. 사본이 없어질 때까지 기다린다. */
+const settled = (page: Page) => page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'))
+
+function settleAfterLoad(page: Page) {
+  const goto = page.goto.bind(page)
+  const reload = page.reload.bind(page)
+  page.goto = async (...args) => {
+    const response = await goto(...args)
+    await settled(page)
+    return response
+  }
+  page.reload = async (...args) => {
+    const response = await reload(...args)
+    await settled(page)
+    return response
+  }
+}
+
 export function watchPage(page: Page): Watch {
+  settleAfterLoad(page)
   const errors: string[] = []
   const dialogs: string[] = []
   const allowed: { status: number; path: string }[] = []
