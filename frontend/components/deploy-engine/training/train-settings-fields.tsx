@@ -1,30 +1,31 @@
 "use client"
 
+import { useId } from "react"
+
 import { Checkbox } from "@/components/ui/checkbox"
-import { ChoiceSelect } from "@/components/choice-select"
-import { Input } from "@/components/ui/input"
 import type { TrainAlgorithmList, TrainParam } from "@/lib/deploy-engine/client"
 import { metricLabel, metricsFor, splitLabel, splitMethodsOf } from "@/lib/training/choices"
 import { paramFields, type ParamField } from "@/lib/training/params"
 import type { LockedContract } from "@/lib/training/train-contract"
 
-import { Field, type FormProps } from "./train-fields"
+import { Field, FieldInput, FieldSelect, useFieldControl, type FormProps } from "./train-fields"
 
 type WithList = FormProps & { list: TrainAlgorithmList }
 
 function Text({ id, value, onChange, type }: { id: string; value: string; onChange: (v: string) => void; type?: string }) {
   return (
-    <Input data-testid={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} />
+    <FieldInput data-testid={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} />
   )
 }
 
 const LOCK_HINT = "고른 모델 버전에서 정해진 값입니다 — 바꿀 수 없습니다."
 
 function LockedText({ id, value }: { id: string; value: string }) {
+  const field = useFieldControl()
   return (
-    <p className="h-8 w-full rounded-lg border border-input bg-muted/40 px-2.5 py-1 text-sm" data-testid={id}>
+    <output {...field} aria-live="off" className="block h-8 w-full rounded-lg border border-input bg-muted/40 px-2.5 py-1 text-sm" data-testid={id}>
       {value}
-    </p>
+    </output>
   )
 }
 
@@ -65,14 +66,14 @@ export function ParamFields({ form, set, errors, params }: FormProps & { params:
           hint={rangeHint(f)}
         >
           {f.kind === "choice" ? (
-            <ChoiceSelect
+            <FieldSelect
               testId={`train-param-${f.name}`}
               value={form.params[f.name] ?? ""}
               onChange={(v) => setParam(f.name, v)}
               choices={f.choices.map((c) => ({ value: c, label: c }))}
             />
           ) : (
-            <Input
+            <FieldInput
               data-testid={`train-param-${f.name}`}
               type="number"
               min={f.min ?? undefined}
@@ -93,7 +94,7 @@ export function SplitFields({ form, set, errors, list }: WithList) {
   return (
     <>
       <Field label="나눔 방식" engine="split.method" errorKey="split_method">
-        <ChoiceSelect
+        <FieldSelect
           testId="train-split-method"
           value={form.splitMethod}
           onChange={(v) => set({ splitMethod: v })}
@@ -140,10 +141,12 @@ export function SplitFields({ form, set, errors, list }: WithList) {
 
 export function ValidationFields({ form, set, errors, list, problemType }: WithList & { problemType: string }) {
   const metrics = metricsFor(list, problemType)
+  const toggle = useId()
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
-      <label className="flex items-center gap-2 text-sm font-medium">
+      <label className="flex items-center gap-2 text-sm font-medium" htmlFor={toggle}>
         <Checkbox
+          id={toggle}
           data-testid="train-validation-on"
           disabled={metrics === null}
           checked={metrics !== null && form.validationOn}
@@ -159,7 +162,7 @@ export function ValidationFields({ form, set, errors, list, problemType }: WithL
       {metrics !== null && form.validationOn && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="지표" engine="validation.metric" errorKey="metric" error={errors.metric}>
-            <ChoiceSelect
+            <FieldSelect
               testId="train-metric"
               value={form.metric}
               onChange={(v) => set({ metric: v })}

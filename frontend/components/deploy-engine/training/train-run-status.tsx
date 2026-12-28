@@ -55,15 +55,19 @@ export function TrainRunStatus({ jobId }: { jobId: number }) {
           <p className="text-destructive" data-testid="train-failure-message">
             {failure.message}
           </p>
-          <p>
-            오류 코드 <code data-testid="train-failure-code">{failure.code ?? ""}</code>
-          </p>
-          {failure.deMessage && <p className="text-muted-foreground">AI 엔진 문구: {failure.deMessage}</p>}
+          {failure.code && (
+            <details>
+              <summary className="cursor-pointer text-muted-foreground">자세히</summary>
+              <p>
+                오류 코드 <code data-testid="train-failure-code">{failure.code}</code>
+              </p>
+            </details>
+          )}
         </div>
       )}
       {prov && (
         <div>
-          <Badge variant={prov.real ? "secondary" : "outline"} data-testid="train-provenance">
+          <Badge variant="outline" data-testid="train-provenance">
             {prov.text}
           </Badge>
         </div>

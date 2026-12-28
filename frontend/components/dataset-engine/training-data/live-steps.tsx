@@ -81,6 +81,7 @@ import {
   connectStorage,
   describeRequirement,
   encodingOf,
+  checkGenerate,
   generateDataset,
   resolveModelRequirements,
   selectColumn,
@@ -1282,18 +1283,44 @@ export function LivePreprocessingStep({
 }) {
   const [issues, setIssues] = useState<string[] | null>(null)
   const [preview, setPreview] = useState<string[][] | null>(null)
-  const started = useRef(false)
+  const [waiting, setWaiting] = useState(false)
+  const [stalled, setStalled] = useState(false)
+  const [checking, setChecking] = useState(false)
+  // 화면을 떠난 뒤에 온 답은 쓰지 않는다
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
+
+  const finish = (r: Awaited<ReturnType<typeof generateDataset>>) => {
+    if (r.ok) {
+      onGenerated(r.dataset)
+      toast.success("AI-Ready 데이터셋을 생성했습니다")
+    } else {
+      setIssues(r.issues)
+      setStalled(Boolean(r.stalled))
+    }
+  }
 
   useEffect(() => {
-    if (dataset || started.current) return
-    started.current = true
-    generateDataset(session).then((r) => {
-      if (r.ok) {
-        onGenerated(r.dataset)
-        toast.success("AI-Ready 데이터셋을 생성했습니다")
-      } else setIssues(r.issues)
-    })
+    if (dataset) return
+    let alive = true
+    generateDataset(session, () => alive && setWaiting(true)).then((r) => alive && finish(r))
+    return () => {
+      alive = false
+    }
   }, [dataset, session, onGenerated])
+
+  const checkAgain = async () => {
+    setChecking(true)
+    const r = await checkGenerate(session)
+    if (!here.current) return
+    setChecking(false)
+    if (r) finish(r)
+  }
 
   useEffect(() => {
     if (!dataset) return
@@ -1321,7 +1348,7 @@ export function LivePreprocessingStep({
             )}
           >
             {dataset ? <CircleCheck className="size-3.5" /> : issues ? <CircleX className="size-3.5" /> : <LoaderCircle className="size-3.5 animate-spin" />}
-            {dataset ? "전처리 완료" : issues ? "생성 실패" : "전처리 진행 중"}
+            {dataset ? "전처리 완료" : stalled ? "확인 필요" : issues ? "생성 실패" : "전처리 진행 중"}
           </Badge>
         </div>
 
@@ -1330,12 +1357,20 @@ export function LivePreprocessingStep({
             <section className="mx-auto flex max-w-3xl flex-col gap-4 rounded-xl border border-border bg-muted/10 px-6 py-8">
               {issues ? (
                 <div role="alert" className="text-sm">
-                  <p className="font-semibold text-destructive">AI-Ready 데이터셋을 만들지 못했습니다</p>
+                  <p className="font-semibold text-destructive">{stalled ? "아직 결과를 확인하지 못했습니다" : "AI-Ready 데이터셋을 만들지 못했습니다"}</p>
                   <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-destructive/90">
                     {issues.map((i) => (
                       <li key={i}>{i}</li>
                     ))}
                   </ul>
+                  {stalled && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <Button variant="outline" size="sm" data-testid="preprocess-check" disabled={checking} onClick={() => void checkAgain()}>
+                        {checking ? "확인하는 중" : "상태 다시 확인"}
+                      </Button>
+                      <span className="text-muted-foreground">작업 번호 {session.buildId}</span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="flex items-center gap-4">
@@ -1347,6 +1382,11 @@ export function LivePreprocessingStep({
                     <p className="mt-1 text-sm text-muted-foreground">
                       {session.legacy.record_count.toLocaleString()}행에서 {used.length}개 컬럼을 추출하는 중입니다.
                     </p>
+                    {waiting && (
+                      <p className="mt-2 text-sm text-muted-foreground" role="status" data-testid="preprocess-waiting">
+                        오래 걸려 작업 번호로 이어서 확인하는 중입니다 (작업 번호 {session.buildId})
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
