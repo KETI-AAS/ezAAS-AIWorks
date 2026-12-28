@@ -81,7 +81,11 @@ async function relay(request: Request, ctx: { params: Promise<{ path: string[] }
         if (v) out.set(name, v)
       }
       return new Response(upstream.body, { status: upstream.status, headers: out })
-    } catch {
+    } catch (e) {
+      // 기다리는 시간(약 5분)을 넘겨 끊긴 것. 시킨 일은 서비스에서 계속 돌 수 있으니 바로 다시 하라고 하지 않는다.
+      if ((e as { cause?: { code?: unknown } }).cause?.code === "UND_ERR_HEADERS_TIMEOUT") {
+        return errorResponse(503, "dataset_engine.timeout", "5분 넘게 답이 없어 화면 연결이 끊겼어요. 시작한 작업은 뒤에서 계속되고 있을 수 있어요. 이 화면에서는 결과를 이어 볼 수 없어요.", false)
+      }
       return errorResponse(503, "dataset_engine.unreachable", "데이터 엔진에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.", true)
     }
   })

@@ -127,7 +127,7 @@ test("결과 화면: 모델 파일 줄은 이름과 크기만 말한다", async 
   const slot = where((el) => el.props["data-testid"] === "train-result-slot")
   await view.until(() => html(view.find(slot)).includes("model.zip"), "보고")
   const out = html(view.find(slot))
-  assert.match(out.replace(/<!-- -->/g, ""), /model\.zip · 10 바이트<\/p>/)
+  assert.match(out.replace(/<!-- -->/g, ""), /model\.zip · 10 B<\/p>/)
   assert.doesNotMatch(out, /<p[^>]*>\s*sha256 <code/)
   view.unmount()
 })

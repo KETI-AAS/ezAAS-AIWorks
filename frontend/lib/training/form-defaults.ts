@@ -17,7 +17,7 @@ export const EMPTY_FORM: TrainForm = {
   ratioTest: "0.2",
   seed: "42",
   gpus: "0",
-  validationOn: true,
+  validationOn: false, // 기준값을 모르니 끄고 시작한다. 켜면 값을 적어야 한다
   metric: "accuracy",
   threshold: "",
 }
@@ -30,6 +30,6 @@ export function formFromContract(locked: LockedContract, list: TrainAlgorithmLis
     ...prev,
     params: defaultParamTexts(paramFields(locked.params)),
     metric: names.includes(prev.metric) ? prev.metric : (names[0] ?? ""),
-    validationOn: list.metrics !== undefined,
+    validationOn: prev.validationOn && list.metrics !== undefined,
   }
 }

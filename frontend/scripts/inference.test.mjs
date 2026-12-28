@@ -217,7 +217,7 @@ test("입력 카드 — 탭 셋 · 기준 입력 · 범위와 「아직 없음�
 
   const bareFields = fields.map(({ train_min, train_max, ...rest }) => rest)
   const bare = draw(bareFields, direct)
-  assert.match(bare, /학습 범위 아직 없음/)
+  assert.doesNotMatch(bare, /학습 범위 아직 없음/)
   assert.doesNotMatch(bare, /기준 입력|단위|범위 밖/)
 
   const csv = draw(fields, { ...direct, tab: "csv" }, { sampleCsv: { name: "s.csv", text: "" } })
@@ -352,7 +352,7 @@ test("표 모델 쪽 — 견본 둘이 열리고, 예상 시간은 출처가 준
   assert.match(given, /켜는 데 보통 40초쯤 걸려요/, "출처가 예상 시간을 주면 그때만 보인다")
 
   const bare = text(render(Inference, await sampleData("table-sample-bare")))
-  assert.match(bare, /학습 범위 아직 없음/)
+  assert.doesNotMatch(bare, /학습 범위 아직 없음/)
   assert.doesNotMatch(bare, /예상 시간|단계 기록 아직 없음|아직 없음 단계/)
   assert.doesNotMatch(bare, /기준 입력|자리 잡기/)
 
@@ -422,7 +422,7 @@ test("결과 화면 — 기준 답과 같음 · 오차와 쪽 넘김 · 답 대�
 
   const one = draw(await runSample("table-sample-full", baselineState))
   assert.match(one, /예측 1개 기준 답과 같음 처리 시간 38ms/)
-  assert.doesNotMatch(one, /평균|MAE|예측 분포|이전|답 대조 안 함/)
+  assert.doesNotMatch(one, /평균|MAE|예측 분포|이전|대조 안 함/)
 
   const big = await runSample("table-sample-full", csvState)
   const many = draw(big)
@@ -433,7 +433,8 @@ test("결과 화면 — 기준 답과 같음 · 오차와 쪽 넘김 · 답 대�
   assert.doesNotMatch(many, /기준 답과 같음|기준 답과 다름/)
 
   const bare = draw(await runSample("table-sample-bare", csvState))
-  assert.match(bare, /예측 3개 답 대조 안 함 처리 시간 아직 없음/)
+  assert.match(bare, /예측 3개 등록 예시 답과 대조 안 함 평균/)
+  assert.doesNotMatch(bare, /처리 시간/)
   assert.doesNotMatch(bare, /MAE|범위 밖/)
 
   assert.match(draw(big, { ...big.last.result, predictions: null }), /예측 120개 처리 시간 1\.8초 결과가 파일로 저장됐어요\. 파일 받기는 아직 없음/)

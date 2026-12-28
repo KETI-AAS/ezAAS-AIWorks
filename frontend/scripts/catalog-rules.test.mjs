@@ -31,7 +31,7 @@ test("추론 판정 세 갈래와 「아직 모름」 — 배지 글 · 단추 �
     label: "추론 준비 안 됨",
     reason: "AAS에 추론 입력 정보가 없어요 (빠진 항목 2개).",
   })
-  assert.equal(inferenceView({ state: "no_contract", missing: 0, source: "engine" }).reason, "AI 엔진 서빙 명세로 추론할 수 없어요.")
+  assert.equal(inferenceView({ state: "no_contract", missing: 0, source: "engine" }).reason, "지금은 추론할 수 없어요.")
   assert.equal(inferenceView(undefined), null)
   assert.equal(inferenceView(null), null)
 })

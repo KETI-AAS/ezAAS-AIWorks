@@ -28,7 +28,7 @@ const button = "inline-flex items-center gap-1.5 rounded-lg border border-border
 const CHECK_WORD: Record<Exclude<AnswerCheck, null>, { text: string; look: string }> = {
   same: { text: "기준 답과 같음", look: "bg-success/10 text-success" },
   differs: { text: "기준 답과 다름", look: "bg-warning/10 text-warning-foreground" },
-  off: { text: "답 대조 안 함", look: "bg-muted text-muted-foreground" },
+  off: { text: "등록 예시 답과 대조 안 함", look: "bg-muted text-muted-foreground" },
 }
 
 const COPY_WORD: Record<CopyOutcome, string> = {
@@ -89,7 +89,7 @@ export function TableResult({
     return (
       <section aria-label="결과" className="flex flex-col gap-2 rounded-2xl bg-card p-6 ring-1 ring-border">
         <h2 className="text-xl font-semibold">예측 {result.prediction_count}개</h2>
-        <p className="text-sm text-muted-foreground">{durationText(result.execution_ms)}</p>
+        {result.execution_ms === null ? null : <p className="text-sm text-muted-foreground">{durationText(result.execution_ms)}</p>}
         <p className="text-[15px]">결과가 파일로 저장됐어요. 파일 받기는 아직 없음</p>
         <p className="text-sm text-muted-foreground">예측 값은 이 화면에 보일 수 없어요.</p>
         {noInput}
@@ -114,8 +114,9 @@ export function TableResult({
     <section aria-label="결과" className="flex min-w-0 flex-col gap-5 rounded-2xl bg-card p-6 ring-1 ring-border">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-semibold">예측 {result.prediction_count}개</h2>
-        {check ? <span className={`rounded-full px-3 py-1 text-sm font-medium ${CHECK_WORD[check].look}`}>{CHECK_WORD[check].text}</span> : null}
-        <span className="text-sm text-muted-foreground">{durationText(result.execution_ms)}</span>
+        {/* 정답 열과 맞댄 수가 아래에 있으면 「대조 안 함」 은 달지 않는다 — 같이 있으면 아무것도 안 맞댄 것으로 읽힌다 */}
+        {check && !(check === "off" && (matches || errors)) ? <span className={`rounded-full px-3 py-1 text-sm font-medium ${CHECK_WORD[check].look}`}>{CHECK_WORD[check].text}</span> : null}
+        {result.execution_ms === null ? null : <span className="text-sm text-muted-foreground">{durationText(result.execution_ms)}</span>}
       </div>
 
       {predictions.length > 1 && summary.mean !== null && summary.min !== null && summary.max !== null ? (

@@ -27,6 +27,8 @@ type Props = {
   /** 「다시 준비」. 없으면(견본) 단추가 없다. 검사 거절 · 확인 필요 · 관리자 거절에도 없다. */
   onReprepare?: () => void
   reprepare?: ReprepareState
+  /** 이 검사가 끝난 때(엔진의 finished_at). 다시 준비한 뒤 화면이 같아 보여도 새로 돈 것을 알 수 있게 한다. 모르면 줄이 없다. */
+  finishedAt?: string | null
 }
 
 const ROW = "grid gap-x-4 gap-y-0.5 sm:grid-cols-[9rem_minmax(0,1fr)]"
@@ -36,17 +38,19 @@ const REJECTED_PROBLEM = failureView("review.rejected").problem
 /** 일시 원인이 아닌데 「다시 준비」 가 있을 때의 안내. 다시 준비는 올린 파일을 그대로 다시 검사한다. */
 const SAME_FILE_LINE = "「다시 준비」 는 올린 파일을 그대로 다시 검사해요. 파일 탓이면 고쳐서 다시 등록해 주세요."
 
-export function PrepFailureCard({ failure, engineDetail, onFix, onPickOther, onReprepare, reprepare }: Props) {
+export function PrepFailureCard({ failure, engineDetail, onFix, onPickOther, onReprepare, reprepare, finishedAt }: Props) {
   const action = failure.action
   // 단추를 두지 않는 것은 모델 상세의 canReprepare 와 같다: 검사 거절 · 확인 필요(관리자 결정 포함) · 준비를 시작하지 못한 것(실패한 준비 잡이 없다).
   const code = engineDetail?.code
   const again = onReprepare && !isScanRejection(code) && code !== NEEDS_REVIEW_CODE && !NOT_STARTED.test(code ?? "") && failure.problem !== REJECTED_PROBLEM ? onReprepare : null
   const sameLine = failure.transient || failure.stageIndex === null ? null : again ? SAME_FILE_LINE : SAME_RESULT_LINE
+  const ended = finishedAt ? new Date(finishedAt) : null
   return (
     <section aria-label="멈춘 곳과 할 일" data-prep-failure className="flex flex-col gap-4 rounded-xl bg-destructive/10 p-4">
       <h4 className="flex items-center gap-2 text-base font-semibold text-destructive">
         <AlertTriangle aria-hidden className="size-4" /> 어디서 왜 멈췄나
       </h4>
+      {ended && !Number.isNaN(ended.getTime()) ? <p data-prep-finished className="text-sm text-muted-foreground">이 검사가 끝난 때 {ended.toLocaleString("ko-KR", { hour12: false })}</p> : null}
       <dl className="flex flex-col gap-3 text-[15px] leading-relaxed">
         <div className={ROW}>
           <dt className="text-sm font-semibold text-muted-foreground">멈춘 단계</dt>

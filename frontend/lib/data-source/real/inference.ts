@@ -33,7 +33,7 @@ function notPreparedReason(version: Record<string, unknown> | null): string {
     if (code === "prep.needs_review") return NEEDS_REVIEW_REASON
     // 아는 실패 코드는 우리말 낱말로, 모르면 코드 없이 일반 문장으로.
     const word = prepFailureWord(code)
-    return word ? `모델 올리기가 실패했다 — ${word}.` : "모델 올리기가 실패했다."
+    return word ? `모델 올리기에 실패했어요 — ${word}.` : "모델 올리기에 실패했어요."
   }
   if (readiness && readiness.state !== "ready") return notReadyReason(readiness.state)
   return "AI 엔진이 입력 명세를 아직 주지 않는다."

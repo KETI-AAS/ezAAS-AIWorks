@@ -9,7 +9,7 @@ import { secondsText, stepLineText } from "@/lib/works/table-infer/run-log"
 import { stepText, tookSeconds } from "@/lib/works/table-infer/wake-steps"
 
 /** 바로 답받는 추론은 엔진이 줄을 남기지 않는다 — 우리가 잰 단계 시각뿐이다. */
-export const NO_ENGINE_LOG = "이 추론은 엔진 로그가 없어요 · 단계 시각만 기록돼요"
+export const NO_ENGINE_LOG = "바로 답받는 추론은 단계별 시각만 보여요"
 
 const PHASE_WORD: Record<RunView["phase"], string> = {
   idle: "",

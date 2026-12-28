@@ -17,6 +17,17 @@ const TONE: Record<string, string> = {
 }
 const NOUN: Record<LogKind, string> = { train: "학습 로그", inference: "추론 로그", prep: "준비 로그" }
 
+/** 준비 로그의 JSON 한 줄(모델 서버가 남긴 영어 기록). 본문은 접어 둔다 — 복사에는 그대로 들어간다. */
+const isJsonLine = (text: string): boolean => {
+  if (!text.trimStart().startsWith("{")) return false
+  try {
+    JSON.parse(text)
+    return true
+  } catch {
+    return false
+  }
+}
+
 type PaneProps = {
   logs: OutputState
   kind: LogKind
@@ -79,7 +90,14 @@ function Pane({ logs, kind, follow, height, copy = false }: PaneProps) {
             <li key={r.seq} data-origin={r.origin} className="flex items-start gap-2">
               {r.time ? <span className="shrink-0 tabular-nums text-muted-foreground">{r.time}</span> : null}
               <span className={cn("shrink-0 rounded px-1.5 font-sans text-[11px] leading-5", TONE[r.origin] ?? "bg-muted text-muted-foreground")}>{r.badge}</span>
-              <span className={cn("min-w-0 whitespace-pre-wrap break-words", r.omitted && "italic text-muted-foreground")}>{r.text}</span>
+              {kind === "prep" && isJsonLine(r.text) ? (
+                <details className="min-w-0">
+                  <summary className="cursor-pointer font-sans text-muted-foreground">자세히</summary>
+                  <span className="whitespace-pre-wrap break-all">{r.text}</span>
+                </details>
+              ) : (
+                <span className={cn("min-w-0 whitespace-pre-wrap break-words", r.omitted && "italic text-muted-foreground")}>{r.text}</span>
+              )}
             </li>
           ))}
         </ol>

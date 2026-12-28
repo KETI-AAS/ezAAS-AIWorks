@@ -6,7 +6,7 @@ export type InferenceEntry =
 
 export function inferenceReason(entry: InferenceEntry): string | null {
   if (entry.state === "no_contract") {
-    if (entry.source === "engine") return `AI 엔진 서빙 명세로 추론할 수 없습니다 — ${entry.detail ?? ""}`
+    if (entry.source === "engine") return entry.detail ? `지금은 추론할 수 없습니다 — ${entry.detail}` : "지금은 추론할 수 없습니다"
     return `AAS 에 추론 입력 정보가 없습니다 (빠진 항목 ${entry.missing}개)`
   }
   if (entry.state === "no_binding") return "AI 엔진에 연결되지 않은 모델입니다"

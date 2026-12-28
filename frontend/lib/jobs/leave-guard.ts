@@ -1,7 +1,29 @@
 // 떠나기 경고의 순수 부분: 경고할지 · 글 · 어떤 눌림을 가로챌지.
 // 새로고침 · 탭 닫기는 브라우저의 beforeunload 경고(글은 브라우저가 정한다), 앱 안 이동과 브라우저 뒤로 가기는 같은 화면 안 확인 대화다.
 import { runningOf } from "@/lib/jobs/activity-store"
-import type { BackgroundJob } from "@/lib/background-jobs"
+import type { BackgroundJob, JobType } from "@/lib/background-jobs"
+import { isRequestType } from "@/lib/jobs/request-activity"
+
+/** 새로 고침 · 탭 닫기가 정말 끊는 일만 브라우저 경고 대상이다. 서버에서 계속 도는 일(학습 · 검사 · 추론)은 아니다. */
+export const breaksOnUnload = (jobs: readonly BackgroundJob[]): BackgroundJob[] =>
+  runningOf(jobs).filter((j) => j.breaksOnLeave || isRequestType(j.type))
+
+/** 그 일을 하는 화면. 검사(prep)는 등록 결과 화면이 「닫아도 계속된다」 고 이미 알리므로 묻지 않는다. */
+const SCREENS: Partial<Record<JobType, RegExp>> = {
+  training: /^\/training\/(start|runs\/[^/]+)$/,
+  "train-register": /^\/training\/(start|runs\/[^/]+)$/,
+  register: /^\/register(\/|$)/,
+  upload: /^\/models\/[^/]+\/deploy$/,
+  inference: /^\/models\/[^/]+\/deploy$/,
+  serving: /^\/models\/[^/]+\/deploy$/,
+}
+
+/** 지금 화면에서 하던 일만. 마이페이지 · 목록처럼 상관없는 화면에서는 묻지 않는다. 학습 작업 화면이면 바로 그 작업만. */
+export const jobsOfScreen = (jobs: readonly BackgroundJob[], pathname: string): BackgroundJob[] =>
+  runningOf(jobs).filter((j) => {
+    if (!SCREENS[j.type]?.test(pathname)) return false
+    return !(j.type === "training" && pathname.startsWith("/training/runs/") && j.href && j.href !== pathname)
+  })
 
 export type LeavePrompt = { count: number; title: string; message: string; severe: boolean }
 

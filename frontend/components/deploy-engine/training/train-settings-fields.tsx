@@ -6,9 +6,10 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ChoiceSelect } from "@/components/choice-select"
 import { Input } from "@/components/ui/input"
 import type { TrainAlgorithmList, TrainParam } from "@/lib/deploy-engine/client"
-import { metricLabel, metricsFor, splitLabel, splitMethodsOf } from "@/lib/training/choices"
+import { metricLabel, metricsFor, problemLabel, splitLabel, splitMethodsOf } from "@/lib/training/choices"
 import { paramFields, type ParamField } from "@/lib/training/params"
 import type { LockedContract } from "@/lib/training/train-contract"
+import { paramLabel } from "@/lib/works/train/settings"
 
 import { Field, type FormProps } from "./train-fields"
 
@@ -35,7 +36,7 @@ export function LockedFields({ locked, errors }: { locked: LockedContract; error
   return (
     <>
       <Field label="문제 종류" engine="problem_type" errorKey="problem_type" error={errors.problem_type} hint={LOCK_HINT}>
-        <LockedText id="train-problem-type" value={locked.problemType} />
+        <LockedText id="train-problem-type" value={problemLabel(locked.problemType)} />
       </Field>
       <Field label="알고리즘" engine="algorithm" errorKey="algorithm" error={errors.algorithm} hint={LOCK_HINT}>
         <LockedText id="train-algorithm" value={locked.algorithm} />
@@ -52,6 +53,12 @@ function rangeHint(f: ParamField): string {
   return `${range}기본 ${f.defaultText}`
 }
 
+// 한국어 이름과 함께 원래 이름을 괄호로. 모르는 설정은 원래 이름 그대로. iterations 는 CatBoost 만 쓴다.
+const settingLabel = (name: string) => {
+  const label = paramLabel(name === "iterations" ? "catboost" : "", name).replace(/ \(.*\)$/, "")
+  return label === name ? name : `${label} (${name})`
+}
+
 // params 는 고른 모델 판의 학습 계약이 준 일반 기본값 · 범위다.
 export function ParamFields({ form, set, errors, params }: FormProps & { params: TrainParam[] }) {
   const setParam = (name: string, v: string) => set({ params: { ...form.params, [name]: v } })
@@ -60,7 +67,7 @@ export function ParamFields({ form, set, errors, params }: FormProps & { params:
       {paramFields(params).map((f) => (
         <Field
           key={f.name}
-          label={f.name}
+          label={settingLabel(f.name)}
           engine={`hyperparameters.${f.name}`}
           errorKey={`param:${f.name}`}
           error={errors[`param:${f.name}`]}

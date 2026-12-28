@@ -181,7 +181,6 @@ export function TableInputCard({
   const blocked = state.tab === "csv" && Boolean(csv?.fileIssue)
   const outside = blocked ? 0 : prepared.ok ? prepared.input.outOfRange.length : outOfRangeRows(fields, checkRows(fields, state.tab === "csv" ? (csv?.rows ?? []) : state.rows).rows).length
   const errors = !prepared.ok && attempted ? prepared.errors : []
-  const noRange = fields.every((f) => rangeText(f) === null)
 
   return (
     <section aria-label="입력" className="flex min-w-0 flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-border">
@@ -199,8 +198,6 @@ export function TableInputCard({
           </button>
         ) : null}
       </div>
-
-      {noRange ? <p className="text-sm text-muted-foreground">학습 범위 아직 없음</p> : null}
 
       {state.tab === "direct" ? (
         <DirectTable fields={fields} rows={state.rows} errors={new Set(errors.map((e) => `${e.row}:${e.field}`))} disabled={disabled} onRows={(rows) => onChange({ ...state, rows })} />
@@ -291,7 +288,7 @@ export function TableInputCard({
       ) : null}
 
       {outside > 0 ? <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning-foreground">범위 밖 {outside}줄 — 그대로 추론할 수 있어요</p> : null}
-      {prepared.ok && prepared.input.route === "job" ? <p className="text-sm text-muted-foreground">{formatBytes(prepared.input.bytes)} → 큰 추론으로 넘어가요</p> : null}
+      {prepared.ok && prepared.input.route === "job" ? <p className="text-sm text-muted-foreground">보낼 양이 많아 큰 추론으로 넘어가요</p> : null}
     </section>
   )
 }
