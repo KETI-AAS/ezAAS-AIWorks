@@ -11,6 +11,8 @@ const MAX_PAGE_SIZE = 50
 /** 한 번에 엔진의 학습 보고를 읽는 수. */
 const PARALLEL = 6
 const NONE = "—"
+/** 한 번에 읽는 데이터셋 이름 수. 새것(번호 큰 것)부터 온다. */
+const DATASET_LIMIT = 200
 
 export type MyTrainRow = {
   jobId: number
@@ -22,7 +24,8 @@ export type MyTrainRow = {
   /** 학습의 출발점(바탕) 모델 — 만든 모델이 아니다. */
   baseName: string
   datasetName: string
-  produced: { label: string; href: string } | null
+  /** null = 만든 모델 없음 · unread = 학습 보고를 못 읽어 모름. */
+  produced: { label: string; href: string } | "unread" | null
 }
 export type MyTrainPage = { items: MyTrainRow[]; next_before: string | null }
 
@@ -57,30 +60,43 @@ export function myJobsQuery(search: string, actorId: number): string {
 
 type Extra = { datasetId: number | null; producedId: number | null }
 
-/** 학습 보고에서 데이터셋 번호와 만든 모델 버전 번호만 읽는다. 못 읽으면 둘 다 null. */
-async function extraOf(read: EngineRead, jobId: number): Promise<Extra> {
+/** 학습 보고에서 데이터셋 번호와 만든 모델 버전 번호만 읽는다. 보고를 못 읽으면 null(칸이 빈 것과 다르다). */
+async function extraOf(read: EngineRead, jobId: number): Promise<Extra | null> {
   try {
     const r = await read(`/train-runs/${jobId}/report`)
     const body = r?.status === 200 ? rec(r.body) : null
-    const datasetId = rec(body?.run)?.ai_ready_dataset_id
-    const producedId = rec(body?.result)?.produced_model_version_id
+    if (!body) return null
+    const datasetId = rec(body.run)?.ai_ready_dataset_id
+    const producedId = rec(body.result)?.produced_model_version_id
     return { datasetId: isId(datasetId) ? datasetId : null, producedId: isId(producedId) ? producedId : null }
   } catch {
-    return { datasetId: null, producedId: null }
+    return null
   }
 }
 
-/** 데이터셋 번호 → 이름. 한 쪽에 한 번만 읽는다. 못 읽으면 빈 사전. */
-async function datasetNames(read: EngineRead): Promise<Map<number, string>> {
-  const r = await read("/ai-ready-datasets?limit=200").catch(() => null)
-  const items = r?.status === 200 ? rec(r.body)?.items : null
-  const out = new Map<number, string>()
-  for (const v of Array.isArray(items) ? items : []) {
+type Datasets = { names: Map<number, string | null>; /** 이 번호보다 작으면 목록 밖(더 오래된 것). 목록이 전부면 0. */ from: number }
+
+/** 데이터셋 번호 → 이름. 한 쪽에 한 번만 읽는다. 못 읽으면 null. */
+async function readDatasets(read: EngineRead): Promise<Datasets | null> {
+  const r = await read(`/ai-ready-datasets?limit=${DATASET_LIMIT}`).catch(() => null)
+  const body = r?.status === 200 ? rec(r.body) : null
+  if (!body || !Array.isArray(body.items)) return null
+  const names = new Map<number, string | null>()
+  for (const v of body.items) {
     const d = rec(v)
-    const name = textOrNull(d?.name)
-    if (d && isId(d.ai_ready_dataset_id) && name) out.set(d.ai_ready_dataset_id, name)
+    if (d && isId(d.ai_ready_dataset_id)) names.set(d.ai_ready_dataset_id, textOrNull(d.name))
   }
-  return out
+  return { names, from: isId(body.next_before) && names.size ? Math.min(...names.keys()) : 0 }
+}
+
+/** 데이터 칸의 글. 못 읽음 · 목록에서 빠짐(지움 · 파일 정리) · 목록 밖을 서로 다르게 말한다. */
+function datasetText(extra: Extra | null, datasets: Datasets | null): string {
+  if (!extra) return "못 읽음"
+  const id = extra.datasetId
+  if (id === null) return NONE
+  if (!datasets) return `데이터셋 ${id} (이름을 못 읽음)`
+  if (datasets.names.has(id)) return datasets.names.get(id) ?? `데이터셋 ${id}`
+  return id < datasets.from ? `데이터셋 ${id} (최근 ${DATASET_LIMIT}개 밖)` : `데이터셋 ${id} (지워졌거나 쓸 수 없음)`
 }
 
 function labelOf(item: JobListItem): string {
@@ -115,16 +131,17 @@ export async function loadMyTraining(p: {
     return r && r.user_id === actorId && r.kind === "train" && isId(r.job_id) && typeof r.status === "string" ? [r as unknown as JobListItem] : []
   })
 
-  const extras: Extra[] = []
+  const extras: (Extra | null)[] = []
   for (let i = 0; i < mine.length; i += PARALLEL) extras.push(...(await Promise.all(mine.slice(i, i + PARALLEL).map((j) => extraOf(p.read, j.job_id)))))
   const [names, datasets] = await Promise.all([
     mine.length ? p.modelNames().catch((): Record<number, string> => ({})) : ({} as Record<number, string>),
-    extras.some((e) => e.datasetId !== null) ? datasetNames(p.read) : new Map<number, string>(),
+    extras.some((e) => e && e.datasetId !== null) ? readDatasets(p.read) : null,
   ])
   const modelName = (id: number) => names[id] ?? `버전 ${id}`
 
   const items = mine.map((job, i): MyTrainRow => {
-    const { datasetId, producedId } = extras[i]
+    const extra = extras[i]
+    const producedId = extra?.producedId ?? null
     return {
       jobId: job.job_id,
       status: statusOfEngine(job.status),
@@ -132,8 +149,8 @@ export async function loadMyTraining(p: {
       createdAt: textOrNull(job.created_at),
       finishedAt: textOrNull(job.finished_at),
       baseName: isId(job.ai_model_version_id) ? modelName(job.ai_model_version_id) : NONE,
-      datasetName: (datasetId === null ? undefined : datasets.get(datasetId)) ?? NONE,
-      produced: producedId === null ? null : { label: modelName(producedId), href: modelHref(producedId) },
+      datasetName: datasetText(extra, datasets),
+      produced: !extra ? "unread" : producedId === null ? null : { label: modelName(producedId), href: modelHref(producedId) },
     }
   })
   return { ok: true, page: { items, next_before: textOrNull(body.next_before) } }

@@ -53,7 +53,9 @@ export function MyTrainingList({
                 <Item
                   label="만든 모델"
                   value={
-                    r.produced ? (
+                    r.produced === "unread" ? (
+                      "못 읽음"
+                    ) : r.produced ? (
                       <Link href={r.produced.href} className="relative z-10 text-primary underline underline-offset-4">
                         {r.produced.label}
                       </Link>

@@ -489,6 +489,16 @@ test("requirements_needed(기준 이미지 없는 프레임워크 · requirement
   assert.equal(failureView("prep.build_failed", { notices: ["build_reason:requirements_needed"] }, { tail: "some tail", empty: false }).problem, want.problem)
 })
 
+test("시험 띄우기 포트가 거듭 겹침(port_exhausted): 까닭을 그대로 말하고 「다시 준비」 를 권한다. 멈춘 단계는 시험 실행", () => {
+  const f = failureView("prep.trial_failed", { notices: ["trial_reason:port_exhausted"] })
+  assert.equal(f.stage, "시험 실행 (Trial)")
+  assert.match(f.problem, /시험할 포트를 네 번 골랐지만 모두 다른 프로그램이 쓰고 있었습니다/)
+  assert.match(f.todo, /잠시 뒤 「다시 준비」 를 누르거나 다시 올려/)
+  assert.equal(f.action, null)
+  assert.equal(f.transient, true)
+  assert.equal(f.needsDetail, false)
+})
+
 test("framework_unknown(엔진은 이제 내지 않지만 옛 잡이 가질 수 있다)은 그대로 말한다", () => {
   const f = failureView("prep.build_failed", { notices: ["build_reason:framework_unknown"] })
   assert.equal(f.stage, "이미지 짓기 (Build)")

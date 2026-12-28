@@ -3,7 +3,7 @@
 // 엔진은 잡 오류에 code · message 와 까닭 낱말(error.detail, prep.* 실패만 · DE 38035d1 부터)을 내보낸다 — 낱말이 오면 쓰고, 안 오면(옛 엔진) 그렇다고 말한다.
 // 이미지 짓기 실패는 까닭이 여럿(실행 환경 없음 · 패키지 설치 실패 · 디스크 부족 …)이라 한 글로 「requirements 를 고쳐라」 하지 않는다(0343):
 // 까닭 낱말이 오면 그 낱말로, 안 오면 준비 로그(끝 줄 · 줄 없음)로 말할 수 있는 만큼만 말한다.
-import { BUILD_REASON_TEXTS } from "@/lib/deploy-engine/build-reason-words"
+import { BUILD_REASON_TEXTS, PORT_EXHAUSTED } from "@/lib/deploy-engine/build-reason-words"
 import { FIELD_NAME } from "@/lib/register/field-names"
 import { launchReasonWord } from "@/lib/register/code-words"
 import type { ErrorAction } from "@/lib/register/error-words"
@@ -145,8 +145,9 @@ export function failureView(code: string | null | undefined, detail?: unknown, l
   let row: Row = base
   let logTail: string | null = null
   if (code === "prep.trial_failed") {
-    // 시험 관문의 까닭 낱말 가운데 말할 수 있는 것은 requirements_needed 하나다(나머지는 기본 글). 멈춘 단계는 시험 실행 그대로.
+    // 시험 관문의 까닭 낱말 가운데 말할 수 있는 것은 둘이다(나머지는 기본 글). 멈춘 단계는 시험 실행 그대로.
     if (words.includes("requirements_needed")) row = { stage: base.stage, ...REQUIREMENTS_NEEDED }
+    else if (words.includes("port_exhausted")) row = { stage: base.stage, ...PORT_EXHAUSTED }
   }
   if (code === "prep.build_failed") {
     // 까닭 낱말이 먼저, 없으면 준비 로그. 디스크 부족은 낱말이 install_failed 여도 로그 끝 줄이 더 정확하다.
