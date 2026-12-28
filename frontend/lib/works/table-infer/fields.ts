@@ -3,6 +3,8 @@
  * 학습 범위 밖은 오류가 아니다 — 세어서 알리기만 하고 보내는 것을 막지 않는다.
  */
 import type { ScreenFeature } from "@/lib/data-source/contract"
+import { predictBodyBytes } from "@/lib/deploy-engine/predict-body"
+import { RELAY_MAX_BODY_BYTES } from "@/lib/deploy-engine/relay-body"
 
 export type TextRow = Record<string, string>
 export type Row = Record<string, unknown>
@@ -156,10 +158,13 @@ const limitOf = (limits: Row | null | undefined, key: string) => {
   return typeof v === "number" && Number.isFinite(v) ? v : null
 }
 
-/** 보낼 크기의 판정. 큰 추론 상한을 알고 그것을 넘을 때만 막는다. */
+/** 엔진이 상한을 안 줄 때의 값. 엔진의 요청 본문 상한 기본값이고, 중계 상한(relay-body.ts)보다 작다. */
+const DEFAULT_MAX_BYTES = 25_000_000
+
+/** 보낼 크기의 판정. 큰 추론 상한(모르면 엔진 기본값)을 넘으면 막는다. 엔진 상한이 더 커도 중계가 받는 크기까지만이다. */
 export function routeOf(bytes: number, limits: Row | null | undefined): Route {
-  const max = limitOf(limits, "job_max_input_bytes")
-  if (max !== null && bytes > max) return { route: "blocked", limit: max }
+  const max = Math.min(limitOf(limits, "job_max_input_bytes") ?? DEFAULT_MAX_BYTES, RELAY_MAX_BODY_BYTES)
+  if (bytes > max) return { route: "blocked", limit: max }
   return { route: bytes <= (limitOf(limits, "online_max_table_bytes") ?? ONLINE_HINT_BYTES) ? "online" : "job" }
 }
 
@@ -198,8 +203,8 @@ export type RunInput = {
 
 export type Prepared = { ok: true; input: RunInput } | { ok: false; reason: string; errors: CellIssue[] }
 
-/** 지금 탭의 내용으로 보낼 것을 만든다. 못 보내면 까닭. */
-export function prepareInput(fields: ScreenFeature[], limits: Row | null | undefined, state: InputState): Prepared {
+/** 지금 탭의 내용으로 보낼 것을 만든다. 못 보내면 까닭. compositionId 는 크기를 잴 때 몸통에 싣는 짝 번호 — 모르면 가장 긴 번호로 넉넉히 잰다. */
+export function prepareInput(fields: ScreenFeature[], limits: Row | null | undefined, state: InputState, compositionId?: number | null): Prepared {
   const refuse = (reason: string, errors: CellIssue[] = []): Prepared => ({ ok: false, reason, errors })
   let rows: Row[]
   let file: Blob | null = null
@@ -216,8 +221,10 @@ export function prepareInput(fields: ScreenFeature[], limits: Row | null | undef
     const online = limitOf(limits, "online_max_table_bytes")
     if (csv?.file && online !== null && csv.size > online && csv.ignored.length === 0) file = csv.file
   }
-  const bytes = file ? state.csv!.size : new TextEncoder().encode(JSON.stringify(rows)).length
-  const verdict = routeOf(bytes, limits)
-  if (verdict.route === "blocked") return refuse(`입력이 ${formatBytes(bytes)}로 큰 추론 상한 ${formatBytes(verdict.limit)}를 넘어요. 줄을 줄여 주세요.`)
+  // 실제로 보내는 것은 줄을 담은 JSON 몸통이다(CSV 보다 훨씬 커질 수 있다). 파일을 담아 둔 길은 파일 크기도 함께 본다.
+  const bytes = predictBodyBytes(compositionId ?? Number.MAX_SAFE_INTEGER, rows)
+  const size = Math.max(bytes, file ? state.csv!.size : 0)
+  const verdict = routeOf(size, limits)
+  if (verdict.route === "blocked") return refuse(`보낼 크기가 ${formatBytes(size)}로 큰 추론 상한 ${formatBytes(verdict.limit)}를 넘어요. 줄을 줄이거나 나눠 주세요.`)
   return { ok: true, input: { rows, outOfRange: outOfRangeRows(fields, rows), file, answers, bytes, route: file ? "job" : verdict.route } }
 }

@@ -12,11 +12,11 @@ import type { SourceKind } from "@/lib/data-source/fields"
 import { initialRows, prepareInput, type InputState, type RunInput } from "@/lib/works/table-infer/fields"
 import { inferencePort } from "@/lib/works/table-infer/port"
 import { answerCheckOf } from "@/lib/works/table-infer/result"
-import { idleView, isRunning, runTable, sleepModel, type InferencePort, type RunView } from "@/lib/works/table-infer/run"
+import { idleView, isRunning, resumeJob, runTable, sleepModel, type InferencePort, type RunView } from "@/lib/works/table-infer/run"
 
 const NO_FEATURES: ScreenFeature[] = []
 
-export function TableWorkbench({ model, table, mode }: { model: Model; table: InferenceTable; mode: SourceKind }) {
+export function TableWorkbench({ model, table, mode, jobId = null }: { model: Model; table: InferenceTable; mode: SourceKind; jobId?: number | null }) {
   const { spec, extra } = table
   const features: ScreenFeature[] = spec.features ?? NO_FEATURES
   const baseline = extra.baseline?.rows ?? null
@@ -42,8 +42,17 @@ export function TableWorkbench({ model, table, mode }: { model: Model; table: In
 
   // 어느 출처인지는 서버가 정해 mode 로 내려 준다. 견본은 저장해 둔 답, 실제는 DeployEngine 중계.
   const port: InferencePort | null = useMemo(() => inferencePort(mode, table), [mode, table])
-  const prepared = useMemo(() => prepareInput(features, spec.limits, input), [features, spec.limits, input])
+  const prepared = useMemo(() => prepareInput(features, spec.limits, input, table.compositionId), [features, spec.limits, input, table.compositionId])
   const running = isRunning(view)
+
+  // 주소에 작업 번호가 있으면 그 작업을 다시 보인다(읽기만). 견본은 작업이 없어 무시한다.
+  // 열 때 한 번만 — 입력 명세를 새로 읽었다고 다시 돌면 그사이 새로 돌린 추론을 덮는다.
+  useEffect(() => {
+    if (mode !== "real" || !port || jobId === null) return
+    const mine = (run.current += 1)
+    void resumeJob(port, jobId, spec.ai_model_version_id, setView, () => run.current !== mine)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // 돌고 있는 동안 경과 시간을 다시 그린다. 시계도 1초마다 부르기도 포트가 준다(이 파일에는 타이머가 없다).
   const [now, setNow] = useState<number | null>(null)
@@ -119,13 +128,14 @@ export function TableWorkbench({ model, table, mode }: { model: Model; table: In
         </div>
       </div>
 
-      {result && ran ? (
+      {/* ran 이 없는데 결과가 있으면 다시 연 작업이다 — 넣은 값이 없으니 예측만 보인다. */}
+      {result ? (
         <>
           <TableResult
             fields={features}
             input={ran}
             result={result}
-            check={answerCheckOf(extra.answerCheck, extra.baseline, ran.rows, result.predictions ?? [])}
+            check={ran ? answerCheckOf(extra.answerCheck, extra.baseline, ran.rows, result.predictions ?? []) : null}
             fileName={`${model.id}-result.csv`}
           />
           <TableNextSteps servingOn={view.serving === "on"} onCsv={() => change(switchTab(features, input, "csv"))} onSleep={() => void sleep()} />

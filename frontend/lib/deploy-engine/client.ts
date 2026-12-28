@@ -77,6 +77,7 @@ export type {
 import type { OutputPage } from "@/lib/training/output-lines"
 import type { TrainRunReport } from "@/lib/training/report-body"
 import { messageForError } from "./messages"
+import { predictBody } from "./predict-body"
 
 export type { TrainRunReport } from "@/lib/training/report-body"
 
@@ -200,7 +201,7 @@ export const predict = (id: number, compositionId: number, rows: Record<string, 
       "Content-Type": "application/json",
       ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
-    body: JSON.stringify({ aas_composition_id: compositionId, rows }),
+    body: predictBody(compositionId, rows),
   })
 
 // 파일 입력. 파일은 먼저 올려 저장 객체 번호를 받고(file-upload.ts), 여기서는 그 번호만 보낸다.

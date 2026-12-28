@@ -63,7 +63,8 @@ export function TableResult({
   fileName,
 }: {
   fields: ScreenFeature[]
-  input: RunInput
+  /** 다시 연 작업은 넣은 값이 남아 있지 않아 null — 예측만 보인다. */
+  input: RunInput | null
   result: InferenceResultBody
   check: AnswerCheck
   fileName: string
@@ -71,8 +72,10 @@ export function TableResult({
   const [page, setPage] = useState(0)
   const [copied, setCopied] = useState<CopyOutcome | null>(null)
   const predictions = result.predictions
-  const names = fields.map((f) => f.name)
-  const outside = new Set(input.outOfRange)
+  const names = input ? fields.map((f) => f.name) : []
+  const outside = new Set(input?.outOfRange)
+  const noInput = input ? null : <p className="text-sm text-muted-foreground">이 작업의 입력은 여기에 남아 있지 않아요. 정답 비교는 하지 않아요.</p>
+  const csvText = (list: unknown[]) => resultCsv(names, input ?? { rows: [], answers: null }, list)
 
   if (!predictions) {
     return (
@@ -80,6 +83,8 @@ export function TableResult({
         <h2 className="text-xl font-semibold">예측 {result.prediction_count}개</h2>
         <p className="text-sm text-muted-foreground">{durationText(result.execution_ms)}</p>
         <p className="text-[15px]">결과가 파일로 저장됐어요. 파일 받기는 아직 없음</p>
+        <p className="text-sm text-muted-foreground">예측 값은 이 화면에 보일 수 없어요.</p>
+        {noInput}
       </section>
     )
   }
@@ -91,7 +96,7 @@ export function TableResult({
   const keys = predictionKeys(predictions)
   const scalars = predictionScalars(predictions)
   const summary = summarize(scalars)
-  const errors = errorStats(scalars, input.answers)
+  const errors = errorStats(scalars, input?.answers ?? null)
   const bins = scalars.length > 1 ? histogram(scalars) : []
   const top = Math.max(1, ...bins.map((b) => b.count))
 
@@ -149,14 +154,15 @@ export function TableResult({
         </details>
       ) : null}
 
-      <h3 className="text-[15px] font-semibold">줄마다 넣은 값과 예측</h3>
-      {input.rows.length !== predictions.length ? (
+      <h3 className="text-[15px] font-semibold">{input ? "줄마다 넣은 값과 예측" : "줄마다 예측"}</h3>
+      {noInput}
+      {input && input.rows.length !== predictions.length ? (
         <p className="text-sm text-muted-foreground">
           보낸 줄 {input.rows.length}개, 받은 예측 {predictions.length}개예요. 줄 번호 순서대로 맞춰 보여요.
         </p>
       ) : null}
       <div className="overflow-x-auto rounded-xl ring-1 ring-border">
-        <table aria-label="줄별 입력과 예측" className="w-full text-left text-xs tabular-nums">
+        <table aria-label={input ? "줄별 입력과 예측" : "줄별 예측"} className="w-full text-left text-xs tabular-nums">
           <thead className="bg-muted/60 text-muted-foreground">
             <tr>
               <th scope="col" className="sticky left-0 bg-muted px-3 py-2 font-medium">줄</th>
@@ -173,7 +179,7 @@ export function TableResult({
               ) : (
                 <th scope="col" className="sticky right-0 bg-muted px-3 py-2 font-semibold text-foreground">예측</th>
               )}
-              {input.answers ? <th scope="col" className="px-3 py-2 font-medium">정답</th> : null}
+              {input?.answers ? <th scope="col" className="px-3 py-2 font-medium">정답</th> : null}
               {outside.size ? <th scope="col" className="px-3 py-2 font-medium">범위</th> : null}
             </tr>
           </thead>
@@ -184,7 +190,7 @@ export function TableResult({
                 <tr key={i} className="border-t border-border">
                   <td className="sticky left-0 bg-card px-3 py-1.5 text-muted-foreground">{i + 1}</td>
                   {names.map((n) => (
-                    <td key={n} className="px-3 py-1.5">{cell(input.rows[i]?.[n])}</td>
+                    <td key={n} className="px-3 py-1.5">{cell(input?.rows[i]?.[n])}</td>
                   ))}
                   {keys ? (
                     keys.map((k, n) => (
@@ -193,7 +199,7 @@ export function TableResult({
                   ) : (
                     <td className="sticky right-0 bg-card px-3 py-1.5 font-semibold">{cell(p)}</td>
                   )}
-                  {input.answers ? <td className="px-3 py-1.5">{cell(input.answers[i])}</td> : null}
+                  {input?.answers ? <td className="px-3 py-1.5">{cell(input.answers[i])}</td> : null}
                   {outside.size ? <td className="px-3 py-1.5 text-warning-foreground">{outside.has(i) ? "범위 밖" : ""}</td> : null}
                 </tr>
               )
@@ -237,10 +243,10 @@ export function TableResult({
       {predictions.length > HEAD_ROWS ? <p className="text-sm text-muted-foreground">앞 {HEAD_ROWS}줄만 보여요. 전부는 「결과 CSV 받기」 에 있어요.</p> : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => download(fileName, resultCsv(names, input, predictions))} className={button}>
+        <button type="button" onClick={() => download(fileName, csvText(predictions))} className={button}>
           <Download aria-hidden className="size-4" /> 결과 CSV 받기
         </button>
-        <button type="button" onClick={async () => setCopied(await copyText(resultCsv(names, input, predictions)))} className={button}>
+        <button type="button" onClick={async () => setCopied(await copyText(csvText(predictions)))} className={button}>
           <Copy aria-hidden className="size-4" /> 결과 복사
         </button>
         {copied ? (

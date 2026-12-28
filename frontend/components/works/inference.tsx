@@ -28,7 +28,7 @@ function Notice({ title, body }: { title: string; body: string | null }) {
   )
 }
 
-export function Inference({ model, dataset, entry, detailHref, demo, table, runtime, mode = "sample" }: InferencePageData & { mode?: SourceKind }) {
+export function Inference({ model, dataset, entry, detailHref, demo, table, runtime, mode = "sample", jobId = null }: InferencePageData & { mode?: SourceKind; jobId?: number | null }) {
   const uc = useCaseOf(model.task)
   const lane = laneOf(model.dataType, table?.spec.modality)
   const spec = dataset ? inputSpecOf(model, dataset, lane, demo?.kind === "timeseries" ? demo.values.ranges : null) : null
@@ -67,7 +67,7 @@ export function Inference({ model, dataset, entry, detailHref, demo, table, runt
       </header>
 
       {tableLane ? (
-        <TableWorkbench key={model.id} model={model} table={tableLane} mode={mode} />
+        <TableWorkbench key={`${model.id}:${jobId ?? ""}`} model={model} table={tableLane} mode={mode} jobId={jobId} />
       ) : (
         body()
       )}
