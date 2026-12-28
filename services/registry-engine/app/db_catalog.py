@@ -141,6 +141,7 @@ _AAS_OF_PAIR = "SELECT aas_json FROM aas_instance WHERE aas_composition_id = %s"
 # 데이터셋 한 줄 + 대표 판(현재 판, 없으면 마지막 판). 판 메타의 학습 계약 거울(aiworks_train_contract)은 화면에 안 나가서 뺀다.
 _DATASET = _shown("""
 SELECT d.ai_dataset_id, COALESCE(tn.name, d.name) AS name, d.task_type, d.license, d.description, d.tags, d.created_at, d.product_aas_identifier,
+       to_jsonb(d) ->> 'data_category' AS data_category,  -- 칸이 없는 DB(마이그레이션 전)에서도 읽기가 되고 NULL
        (SELECT count(*) FROM dataset_version x WHERE x.aid_id = d.ai_dataset_id) AS version_count,
        (SELECT count(*) FROM aas_composition c WHERE c.ai_dataset_id = d.ai_dataset_id) AS pair_count,
        dv.aid_version_id, dv.version, dv.storage, dv.created_at AS version_created_at, dv.size_information,

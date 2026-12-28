@@ -447,6 +447,7 @@ def dataset_item(r: dict) -> dict[str, Any]:
     return {
         "ai_dataset_id": r["ai_dataset_id"], "name": r["name"], "task_type": r["task_type"], "license": r["license"],
         "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
+        "data_category": r.get("data_category"),  # 등록 때 고른 낱말 그대로. 없으면 None
         "product_aas_identifier": r["product_aas_identifier"], "version_count": r["version_count"], "pair_count": r["pair_count"],
         "version": ({"aid_version_id": r["aid_version_id"], "version": r["version"], "created_at": _iso(r["version_created_at"])}
                     if r["aid_version_id"] is not None else None),

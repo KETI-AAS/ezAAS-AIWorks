@@ -129,3 +129,8 @@ def test_건수는_NumberOfRecords_가_먼저고_분할_비율은_숫자_셋일_
 
 def test_수집기가_DataCollectors_바로_아래_글이면_그것을_읽는다():
     assert _ds(boundary_conditions={"DataCollectors": {"CollectorName": "direct"}})["collector"] == {"CollectorName": "direct"}
+
+
+def test_데이터_카테고리는_행의_낱말_그대로고_행에_키가_없으면_None():
+    assert _ds(data_category="표")["data_category"] == "표"
+    assert _ds()["data_category"] is None

@@ -1,6 +1,8 @@
 // 레지스트리 화면이 공유하는 자산 타입과 작업 종류 · 썸네일 상수.
 // 실제 데이터는 RegistryEngine(DB)에서 읽는다(lib/registry/catalog-adapter.ts).
 
+import type { AnnotationFile } from "@/lib/data-source/contract"
+
 export type Framework = "PyTorch" | "TensorFlow" | "ONNX" | "TensorRT"
 
 export interface DatasetClass {
@@ -226,6 +228,10 @@ export interface Dataset {
   labelDescription?: string
   /** AAS SyntheticData 원문(Real 등). 없으면 합성 여부를 모른다. */
   syntheticNote?: string
+  /** 등록 데이터셋 상세의 주석 파일. null = AAS 에 주석 파일 자리가 없음 · 칸 없음 = 모름(목록 · 예시). */
+  annotation?: AnnotationFile | null
+  /** 등록 때 고른 데이터 카테고리 낱말 그대로. */
+  dataCategory?: string
   tags: string[]
   image: string
   task: TaskType

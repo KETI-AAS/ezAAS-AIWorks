@@ -80,6 +80,57 @@ class RunError extends Error {
 /** 엔진 글(deMessage)은 우리말일 때만 쓴다. 영어이거나 코드가 박혀 있으면 코드로 고른 우리말 글(message)을 쓴다. */
 const failureText = (r: { message: string; deMessage?: string | null }) => koreanOr(r.deMessage, null) ?? r.message
 
+type Ask = <T>(call: () => Promise<DeployEngineResult<T>>) => Promise<T>
+
+/** 답이 올 때까지 묻는다. 「기다려라」 는 기다렸다 다시 묻고, 오류는 까닭과 함께 끝낸다. 묻는 횟수는 한 흐름 안에서 함께 센다. */
+function asker(port: InferencePort, stopped: () => boolean, tooLong: string): Ask {
+  let asks = 0
+  return async <T>(call: () => Promise<DeployEngineResult<T>>): Promise<T> => {
+    for (;;) {
+      if (stopped()) throw new Stop()
+      if (++asks > MAX_ASKS) throw new Error(tooLong)
+      const r = await call()
+      if (r.kind === "ok") return r.data
+      if (r.kind === "error") throw new RunError(failureText(r), r.code)
+      await port.pause(r.retryAfterSeconds)
+    }
+  }
+}
+
+/** 큰 추론 하나를 끝날 때까지 묻는다(진행 · 출력 줄을 보인다). 성공이면 돌아오고, 실패 · 취소면 까닭을 던진다. */
+async function followJob(port: InferencePort, jobId: number, ask: Ask, set: (patch: Partial<RunView>) => void, stopped: () => boolean): Promise<void> {
+  /**
+   * 큰 추론의 출력 줄을 이어 받는다. 묻기(ask)와 따로다 — 한 쪽을 못 읽어도 추론을 실패시키지 않고 묻기 횟수도 쓰지 않는다.
+   * 첫 쪽부터 못 읽으면 null(읽지 못함), 일부만 읽었으면 받은 줄까지.
+   */
+  let logs: OutputState | null = null
+  let logAfter = 0
+  const pullLogs = async () => {
+    if (!port.jobLogs) return
+    for (let page = 0; page < LOG_PAGES; page++) {
+      if (stopped()) throw new Stop()
+      const r = await port.jobLogs(jobId, logAfter)
+      if (r.kind !== "ok" || !Array.isArray(r.data?.lines)) break
+      logs = appendOutput(logs ?? EMPTY_OUTPUT, r.data)
+      const moved = r.data.next_after > logAfter
+      logAfter = Math.max(logAfter, r.data.next_after)
+      if (!r.data.more || !moved) break
+    }
+    set({ jobLogs: logs })
+  }
+
+  for (;;) {
+    const job = await ask(() => port.job(jobId))
+    set({ phase: "job", job })
+    // 상태를 읽은 뒤에 줄을 읽는다 — 끝났다고 읽은 순간의 줄이 마지막까지 들어온다.
+    await pullLogs()
+    if (job.status === "succeeded") return
+    if (job.status === "failed") throw new RunError(koreanOr(job.error?.message, null) ?? (job.error?.code ? jobFailureMessage(job.error.code) : "큰 추론이 실패했어요."), job.error?.code ?? null)
+    if (job.status === "canceled") throw new Error("큰 추론이 취소됐어요.")
+    await port.pause(POLL_SECONDS)
+  }
+}
+
 export async function runTable(
   port: InferencePort,
   input: RunInput,
@@ -94,43 +145,12 @@ export async function runTable(
     view = { ...view, ...patch }
     emit(view)
   }
-  let asks = 0
-  /** 답이 올 때까지 묻는다. 「기다려라」 는 기다렸다 다시 묻고, 오류는 까닭과 함께 끝낸다. */
-  const ask = async <T>(call: () => Promise<DeployEngineResult<T>>): Promise<T> => {
-    for (;;) {
-      if (stopped()) throw new Stop()
-      if (++asks > MAX_ASKS) throw new Error("답을 오래 받지 못했어요. 잠시 뒤 다시 추론해 주세요.")
-      const r = await call()
-      if (r.kind === "ok") return r.data
-      if (r.kind === "error") throw new RunError(failureText(r), r.code)
-      await port.pause(r.retryAfterSeconds)
-    }
-  }
+  const ask = asker(port, stopped, "답을 오래 받지 못했어요. 잠시 뒤 다시 추론해 주세요.")
 
   const stateWord: Record<string, string> = { off: "꺼져 있음", waking: "켜지는 중", on: "켜져 있음", sleeping: "꺼지는 중", failed: "실패 상태" }
   const open = (id: Parameters<typeof openStep>[1], at = port.now()) => set({ log: openStep(view.log, id, at) })
   const close = (id: Parameters<typeof closeStep>[1], status: "done" | "failed" = "done", note?: string | null) => set({ log: closeStep(view.log, id, port.now(), status, note) })
   const isOpen = (id: string) => view.log.some((s) => s.id === id)
-
-  /**
-   * 큰 추론의 출력 줄을 이어 받는다. 묻기(ask)와 따로다 — 한 쪽을 못 읽어도 추론을 실패시키지 않고 묻기 횟수도 쓰지 않는다.
-   * 첫 쪽부터 못 읽으면 null(읽지 못함), 일부만 읽었으면 받은 줄까지.
-   */
-  let logs: OutputState | null = null
-  let logAfter = 0
-  const pullLogs = async (jobId: number) => {
-    if (!port.jobLogs) return
-    for (let page = 0; page < LOG_PAGES; page++) {
-      if (stopped()) throw new Stop()
-      const r = await port.jobLogs(jobId, logAfter)
-      if (r.kind !== "ok" || !Array.isArray(r.data?.lines)) break
-      logs = appendOutput(logs ?? EMPTY_OUTPUT, r.data)
-      const moved = r.data.next_after > logAfter
-      logAfter = Math.max(logAfter, r.data.next_after)
-      if (!r.data.more || !moved) break
-    }
-    set({ jobLogs: logs })
-  }
 
   try {
     set({})
@@ -173,16 +193,7 @@ export async function runTable(
     if ("result_id" in sent) ref = { result_id: sent.result_id }
     else if (typeof sent.done_result_id === "number") ref = { result_id: sent.done_result_id }
     else {
-      for (;;) {
-        const job = await ask(() => port.job(sent.job_id))
-        set({ phase: "job", job })
-        // 상태를 읽은 뒤에 줄을 읽는다 — 끝났다고 읽은 순간의 줄이 마지막까지 들어온다.
-        await pullLogs(sent.job_id)
-        if (job.status === "succeeded") break
-        if (job.status === "failed") throw new RunError(koreanOr(job.error?.message, null) ?? (job.error?.code ? jobFailureMessage(job.error.code) : "큰 추론이 실패했어요."), job.error?.code ?? null)
-        if (job.status === "canceled") throw new Error("큰 추론이 취소됐어요.")
-        await port.pause(POLL_SECONDS)
-      }
+      await followJob(port, sent.job_id, ask, set, stopped)
       ref = { job_id: sent.job_id }
     }
 
@@ -210,6 +221,44 @@ export async function runTable(
     if (e instanceof Stop || stopped()) return
     const end = port.now()
     view = { ...view, phase: "failed", error: e instanceof Error ? koreanOr(e.message, "추론하지 못했어요. 잠시 뒤 다시 해 주세요.") : "추론하지 못했어요.", errorCode: e instanceof RunError ? e.code : null, log: failOpen(view.log, end, null), finishedAt: end }
+    emit(view)
+  }
+}
+
+/** 주소의 job 값 → 작업 번호. 양의 정수 글 하나일 때만이고, 그 밖(없음 · 여럿 · 다른 글)은 null. */
+export function jobIdOf(raw: string | string[] | undefined): number | null {
+  if (typeof raw !== "string" || !/^[1-9]\d*$/.test(raw)) return null
+  const n = Number(raw)
+  return Number.isSafeInteger(n) ? n : null
+}
+
+/**
+ * 이미 보낸 큰 추론을 작업 번호로 다시 연다. 읽기만 한다 — 모델을 켜지도(wake) 입력을 보내지도(send) 않는다.
+ * 도는 작업은 끝날 때까지 이어 묻고, 끝났으면 결과, 실패 · 취소 · 없는 작업은 까닭을 보인다.
+ * versionId 는 이 화면의 판이다. 결과가 다른 판의 것이면 보이지 않는다.
+ * 여기서 걸린 시간은 추론 시간이 아니라서 재지 않는다(startedAt · log 없음).
+ */
+export async function resumeJob(port: InferencePort, jobId: number, versionId: number, emit: (view: RunView) => void, stopped: () => boolean): Promise<void> {
+  let view: RunView = { ...idleView, phase: "job" }
+  const set = (patch: Partial<RunView>) => {
+    if (stopped()) throw new Stop()
+    view = { ...view, ...patch }
+    emit(view)
+  }
+  const ask = asker(port, stopped, "아직 답을 받지 못했어요. 잠시 뒤 화면을 다시 열어 주세요.")
+  try {
+    set({})
+    await followJob(port, jobId, ask, set, stopped)
+    const result = await ask(() => port.result({ job_id: jobId }))
+    if (typeof result.ai_model_version_id === "number" && result.ai_model_version_id !== versionId) {
+      set({ phase: "failed", job: null, jobLogs: undefined, error: "이 작업은 다른 버전의 모델에서 돌린 것이라 여기서는 결과를 보이지 않아요." })
+      return
+    }
+    set({ phase: "done", result })
+  } catch (e) {
+    if (e instanceof Stop || stopped()) return
+    const fallback = "작업을 불러오지 못했어요. 잠시 뒤 화면을 다시 열어 주세요."
+    view = { ...view, phase: "failed", error: e instanceof Error ? koreanOr(e.message, fallback) : fallback, errorCode: e instanceof RunError ? e.code : null }
     emit(view)
   }
 }

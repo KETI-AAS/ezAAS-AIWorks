@@ -124,6 +124,17 @@ export function parseModelDetail(v: unknown): CatalogModelDetail | null {
   }
 }
 
+// 주석 파일: null = AAS 에 자리가 없음 · 객체 = 자리 있음. 칸이 없거나(목록) 꼴이 다르면 모름 — 칸을 싣지 않는다.
+function annotationFile(v: unknown): Pick<CatalogDataset, "annotation_file"> {
+  if (v === null) return { annotation_file: null }
+  const r = rec(v)
+  if (!r) return {}
+  return { annotation_file: {
+    name: str(r.name), format: r.format === "xlsx" || r.format === "csv" ? r.format : null,
+    size_bytes: int(r.size_bytes), issue: str(r.issue), download_version_id: int(r.download_version_id),
+  } }
+}
+
 export function parseDataset(v: unknown): CatalogDataset | null {
   const r = rec(v)
   if (!r) return null
@@ -142,7 +153,8 @@ export function parseDataset(v: unknown): CatalogDataset | null {
     source: str(r.source), source_license: str(r.source_license), source_version: str(r.source_version), attribution: str(r.attribution), contact,
     feature_columns: strs(r.feature_columns), split: split(r.split), collection_period: str(r.collection_period), storage_path: str(r.storage_path),
     collector: texts(r.collector), environment_conditions: texts(r.environment_conditions), synthetic: str(r.synthetic),
-    label_description: str(r.label_description), annotation_file: str(r.annotation_file),
+    label_description: str(r.label_description), data_category: str(r.data_category),
+    ...annotationFile(r.annotation_file),
   }
 }
 
