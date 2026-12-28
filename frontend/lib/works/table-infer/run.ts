@@ -263,12 +263,32 @@ export async function resumeJob(port: InferencePort, jobId: number, versionId: n
   }
 }
 
-/** 모델을 끄고 상태 기록에 한 줄을 더한다. 못 끄면 까닭을 담는다. */
-export async function sleepModel(port: InferencePort, view: RunView): Promise<RunView> {
+/**
+ * 모델을 끄고 「끄는 중」 이 끝날 때까지 사이(port.pause)를 두고 되묻는다. 끝은 꺼짐(끄는 중이 아닌 상태) · 실패 · 횟수 상한 · 멈춤(stopped).
+ * 그 사이 바뀐 것은 emit 으로 흘린다. 못 끄면 까닭을 담는다.
+ */
+export async function sleepModel(port: InferencePort, view: RunView, emit: (view: RunView) => void = () => {}, stopped: () => boolean = () => false): Promise<RunView> {
   const asked = await port.sleep()
   if (asked.kind !== "ok") return { ...view, error: asked.kind === "error" ? failureText(asked) : asked.message, errorCode: asked.code }
-  const read = await port.serving()
-  if (read.kind !== "ok") return { ...view, serving: asked.data.state, error: null }
-  const { serving } = read.data
-  return { ...view, steps: appendStep(view.steps, serving), serving: serving.state, error: null }
+  let now: RunView = { ...view, serving: asked.data.state, error: null, errorCode: null }
+  for (let asks = 1; !stopped(); asks++) {
+    emit(now)
+    const read = await port.serving()
+    if (stopped()) break
+    if (read.kind === "ok") {
+      const { serving } = read.data
+      now = { ...now, steps: appendStep(now.steps, serving), serving: serving.state }
+      if (serving.state === "failed") now = { ...now, error: `모델을 끄지 못했어요. ${servingFailureMessage(serving.error_code)}`, errorCode: serving.error_code ?? null }
+    } else if (read.kind === "error" && !read.retryable) {
+      if (now.serving === "sleeping") now = { ...now, error: "모델이 꺼졌는지 확인하지 못했어요. 잠시 뒤 화면을 다시 열어 주세요." }
+      break
+    }
+    if (now.serving !== "sleeping") break
+    if (asks >= MAX_ASKS) {
+      now = { ...now, error: "아직 모델을 끄는 중이에요. 잠시 뒤 화면을 다시 열어 확인해 주세요." }
+      break
+    }
+    await port.pause(read.kind === "ok" || read.kind === "error" ? POLL_SECONDS : read.retryAfterSeconds)
+  }
+  return now
 }

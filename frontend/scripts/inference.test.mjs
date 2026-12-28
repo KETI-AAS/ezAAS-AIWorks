@@ -14,7 +14,7 @@ const stub = (source) => `data:text/javascript,${encodeURIComponent(source)}`
 registerHooks({
   resolve(spec, context, next) {
     // 라우터는 그리는 동안 부르기만 하면 된다.
-    if (spec === "next/navigation") return { url: stub("export const useRouter = () => ({ push() {} })"), shortCircuit: true }
+    if (spec === "next/navigation") return { url: stub("export const useRouter = () => ({ push() {} }), usePathname = () => '/', useSearchParams = () => new URLSearchParams()"), shortCircuit: true }
     if (spec === "next/link" || spec === "next/image") return next(`${spec}.js`, context)
     let base = null
     if (spec.startsWith("@/")) base = join(root, spec.slice(2))

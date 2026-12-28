@@ -7,8 +7,9 @@ import Link from "next/link"
 import { useState } from "react"
 
 import type { MissingKey } from "@/lib/register/draft"
-import { NO_DETAIL_LINE, SAME_RESULT_LINE, type FailureView } from "@/lib/register/prep-failure"
-import { REPREPARE_LABEL } from "@/lib/register/reprepare"
+import { failureView, NO_DETAIL_LINE, SAME_RESULT_LINE, type FailureView } from "@/lib/register/prep-failure"
+import { NEEDS_REVIEW_CODE } from "@/lib/register/prep-job-view"
+import { isScanRejection, REPREPARE_LABEL } from "@/lib/register/reprepare"
 import type { ResultView } from "@/lib/register/result-view"
 
 const quiet = "inline-flex items-center gap-1.5 self-start rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/10"
@@ -23,16 +24,24 @@ type Props = {
   onFix?: (field: MissingKey) => void
   /** 「다른 Instance 고르기」. 없으면 등록 화면으로 가는 링크가 된다. */
   onPickOther?: () => void
-  /** 「다시 준비」. 없으면(견본 · 일시 원인 아님) 단추가 없다. */
+  /** 「다시 준비」. 없으면(견본) 단추가 없다. 검사 거절 · 확인 필요 · 관리자 거절에도 없다. */
   onReprepare?: () => void
   reprepare?: ReprepareState
 }
 
 const ROW = "grid gap-x-4 gap-y-0.5 sm:grid-cols-[9rem_minmax(0,1fr)]"
 
+const NOT_STARTED = /^(registration|prepare)\./
+const REJECTED_PROBLEM = failureView("review.rejected").problem
+/** 일시 원인이 아닌데 「다시 준비」 가 있을 때의 안내. 다시 준비는 올린 파일을 그대로 다시 검사한다. */
+const SAME_FILE_LINE = "「다시 준비」 는 올린 파일을 그대로 다시 검사해요. 파일 탓이면 고쳐서 다시 등록해 주세요."
+
 export function PrepFailureCard({ failure, engineDetail, onFix, onPickOther, onReprepare, reprepare }: Props) {
   const action = failure.action
-  const showSame = !failure.transient && failure.stageIndex !== null
+  // 단추를 두지 않는 것은 모델 상세의 canReprepare 와 같다: 검사 거절 · 확인 필요(관리자 결정 포함) · 준비를 시작하지 못한 것(실패한 준비 잡이 없다).
+  const code = engineDetail?.code
+  const again = onReprepare && !isScanRejection(code) && code !== NEEDS_REVIEW_CODE && !NOT_STARTED.test(code ?? "") && failure.problem !== REJECTED_PROBLEM ? onReprepare : null
+  const sameLine = failure.transient || failure.stageIndex === null ? null : again ? SAME_FILE_LINE : SAME_RESULT_LINE
   return (
     <section aria-label="멈춘 곳과 할 일" data-prep-failure className="flex flex-col gap-4 rounded-xl bg-destructive/10 p-4">
       <h4 className="flex items-center gap-2 text-base font-semibold text-destructive">
@@ -68,12 +77,12 @@ export function PrepFailureCard({ failure, engineDetail, onFix, onPickOther, onR
           <dt className="text-sm font-semibold text-muted-foreground">할 일</dt>
           <dd className="flex flex-col gap-1">
             <span>{failure.todo}</span>
-            {showSame ? <span className="text-sm text-muted-foreground">{SAME_RESULT_LINE}</span> : null}
+            {sameLine ? <span className="text-sm text-muted-foreground">{sameLine}</span> : null}
           </dd>
         </div>
       </dl>
 
-      {action || (failure.transient && onReprepare) ? (
+      {action || again ? (
         <div className="flex flex-wrap items-center gap-2">
           {action?.kind === "fix" ? (
             onFix ? (
@@ -96,8 +105,8 @@ export function PrepFailureCard({ failure, engineDetail, onFix, onPickOther, onR
               </Link>
             )
           ) : null}
-          {failure.transient && onReprepare ? (
-            <button type="button" disabled={reprepare?.busy} onClick={onReprepare} className={solid}>
+          {again ? (
+            <button type="button" disabled={reprepare?.busy} onClick={again} className={solid}>
               <RefreshCw aria-hidden className="size-4" /> {reprepare?.busy ? "다시 시작하고 있어요" : `${REPREPARE_LABEL} (Re-prepare)`}
             </button>
           ) : null}

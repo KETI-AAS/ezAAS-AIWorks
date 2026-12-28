@@ -5,7 +5,8 @@
  * 여기서는 Home · 쌍 목록 · AI Model 목록 · AI Dataset 목록 페이지가 쓰도록 묶기만 한다.
  */
 import type { AasEnvironment } from "@/lib/aas/aas-types"
-import type { EngineRuntime } from "@/lib/data-source/contract"
+import type { EngineRuntime, InferenceEntry as ListEntry } from "@/lib/data-source/contract"
+import { listInferenceEntry } from "@/lib/data-source/real/inference"
 import { inferenceEntryFor } from "@/lib/inference/readiness"
 import type { InferenceEntry } from "@/lib/inference/readiness-reason"
 import {
@@ -68,7 +69,7 @@ function failure(r: CatalogResult<unknown>): string | null {
   return null
 }
 
-export type CatalogModels = { models: Model[]; datasetNames: Record<string, string> }
+export type CatalogModels = { models: Model[]; datasetNames: Record<string, string>; inference: Record<string, ListEntry> }
 
 /** AI Model 목록: DB 의 모델(모델마다 대표 판 하나)과 각 모델의 학습 데이터 이름. */
 export async function loadCatalogModels(): Promise<{ ok: true; data: CatalogModels } | { ok: false; message: string }> {
@@ -76,10 +77,15 @@ export async function loadCatalogModels(): Promise<{ ok: true; data: CatalogMode
   if (r.kind !== "ok") return { ok: false, message: failure(r) ?? "목록을 읽지 못했습니다." }
   const models = r.data.map(toModel)
   const datasetNames: Record<string, string> = {}
+  const inference: Record<string, ListEntry> = {}
   r.data.forEach((m, i) => {
     if (m.dataset) datasetNames[models[i].id] = datasetNameText(m.dataset.name)
+    // 목록의 준비 칸은 마지막 판의 것이고 「추론해보기」는 첫 판을 연다 — 두 판이 다르면 판정하지 않는다(막지 않는다).
+    if (m.latest_version?.ai_model_version_id !== m.first_version_id) return
+    // 학습으로 늘어난 판은 목록에 모델 파일 칸이 없다. 엔진이 준비됐다고 하면 그 칸만으로는 막지 않는다(판정 없음).
+    if (!(m.pair !== null && m.serving?.readiness_state === "ready" && m.model_file == null)) inference[models[i].id] = listInferenceEntry(m)
   })
-  return { ok: true, data: { models, datasetNames } }
+  return { ok: true, data: { models, datasetNames, inference } }
 }
 
 export type CatalogDatasets = { datasets: Dataset[]; usedBy: Record<string, number> }

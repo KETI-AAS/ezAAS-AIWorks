@@ -4,7 +4,7 @@ import { PageContainer, PageHeader } from "@/components/layout/page"
 import { MyTrainingHistory } from "@/components/my/my-training-history"
 
 export const metadata: Metadata = {
-  title: "마이페이지 · AI Works",
+  title: "마이페이지",
   description: "내 데이터로 시작한 AI 추가 학습 기록을 확인합니다.",
 }
 

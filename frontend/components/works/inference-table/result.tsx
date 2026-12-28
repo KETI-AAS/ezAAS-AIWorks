@@ -8,9 +8,11 @@ import { copyText, type CopyOutcome } from "@/lib/works/copy-text"
 import type { RunInput } from "@/lib/works/table-infer/fields"
 import {
   HEAD_ROWS,
+  answerValues,
   durationText,
   errorStats,
   histogram,
+  matchStats,
   pageButtons,
   pageRange,
   predictionKeys,
@@ -61,6 +63,8 @@ export function TableResult({
   result,
   check,
   fileName,
+  answerColumn = null,
+  classify = false,
 }: {
   fields: ScreenFeature[]
   /** 다시 연 작업은 넣은 값이 남아 있지 않아 null — 예측만 보인다. */
@@ -68,6 +72,10 @@ export function TableResult({
   result: InferenceResultBody
   check: AnswerCheck
   fileName: string
+  /** 정답과 맞댈 출력 이름. 출력이 여럿일 때 그 값만 꺼내 맞댄다. */
+  answerColumn?: string | null
+  /** 모델 역할이 분류면 오차 대신 일치 수를 보인다. */
+  classify?: boolean
 }) {
   const [page, setPage] = useState(0)
   const [copied, setCopied] = useState<CopyOutcome | null>(null)
@@ -96,7 +104,9 @@ export function TableResult({
   const keys = predictionKeys(predictions)
   const scalars = predictionScalars(predictions)
   const summary = summarize(scalars)
-  const errors = errorStats(scalars, input?.answers ?? null)
+  const compared = answerValues(predictions, answerColumn)
+  const errors = classify ? null : errorStats(compared, input?.answers ?? null)
+  const matches = classify ? matchStats(compared, input?.answers ?? null) : null
   const bins = scalars.length > 1 ? histogram(scalars) : []
   const top = Math.max(1, ...bins.map((b) => b.count))
 
@@ -114,6 +124,16 @@ export function TableResult({
           <Stat label="가장 작은 값" value={significant(summary.min)} />
           <Stat label="가장 큰 값" value={significant(summary.max)} />
         </dl>
+      ) : null}
+
+      {matches ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-[15px] font-semibold">정답과 비교 ({matches.withAnswer}줄)</h3>
+          <dl aria-label="일치 지표" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Stat label="일치 (맞은 줄 / 맞댄 줄)" value={`${matches.matched} / ${matches.withAnswer}`} />
+            <Stat label="일치 비율 (Accuracy)" value={`${significant(Math.round((matches.matched / matches.withAnswer) * 1000) / 10)}%`} />
+          </dl>
+        </div>
       ) : null}
 
       {errors ? (
