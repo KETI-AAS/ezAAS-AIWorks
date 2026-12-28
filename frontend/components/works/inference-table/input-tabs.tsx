@@ -1,12 +1,12 @@
 "use client"
 
 import { Download, FileSpreadsheet, Plus, Trash2 } from "lucide-react"
-import { useRef, useState } from "react"
+import { useRef } from "react"
 
 import { FileDrop } from "@/components/works/file-drop"
 import type { ScreenFeature } from "@/lib/data-source/contract"
 import { cn } from "@/lib/utils"
-import { loadCsv, toCsv } from "@/lib/works/table-infer/csv"
+import { loadCsv, refusedCsv, toCsv } from "@/lib/works/table-infer/csv"
 import {
   checkRows,
   emptyRow,
@@ -163,15 +163,14 @@ export function TableInputCard({
   onChange: (next: InputState) => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
-  const [readError, setReadError] = useState<string | null>(null)
 
+  const refuse = (file: File, why: string) => onChange({ ...state, csv: refusedCsv(file, why) })
   const take = async (file: File | undefined) => {
     if (!file) return
-    setReadError(null)
     try {
       onChange({ ...state, csv: loadCsv(fields, answerColumn, { name: file.name, size: file.size, file, text: await file.text() }) })
     } catch {
-      setReadError("파일을 읽지 못했어요.")
+      refuse(file, "파일을 읽지 못했어요.")
     }
   }
 
@@ -211,7 +210,7 @@ export function TableInputCard({
             inputRef={fileRef}
             inputProps={{ "aria-label": "CSV 파일" }}
             onFiles={(files) => void take(files[0])}
-            onReject={(_, message) => setReadError(message)}
+            onReject={(files, message) => refuse(files[0], message)}
             className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-border p-6 text-center"
           >
             <FileSpreadsheet aria-hidden className="size-9 text-primary" />
@@ -230,11 +229,6 @@ export function TableInputCard({
               ) : null}
             </span>
           </FileDrop>
-          {readError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {readError}
-            </p>
-          ) : null}
           {csv ? (
             <div className="flex flex-col gap-2 text-sm">
               <p>

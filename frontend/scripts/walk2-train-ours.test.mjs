@@ -43,7 +43,7 @@ const view = { kind: "ready", bundle: true, aasx: true, register: "on", lines: [
 
 test("33번: 등록 전에 이름을 보이고, 고친 이름으로 등록하며, 빈 이름은 막는다", async () => {
   const headers = []
-  globalThis.fetch = async (_url, init) => (headers.push(new Headers(init.headers).get("X-Model-Name")), Response.json({ error: { code: "x", message: "시험" } }, { status: 400 }))
+  globalThis.fetch = async (url, init) => String(url).includes("?limit=") ? Response.json({ items: [] }) : (headers.push(new Headers(init.headers).get("X-Model-Name")), Response.json({ error: { code: "x", message: "시험" } }, { status: 400 }))
   const screen = mount(TrainRegister, { jobId: 5, view, onRegistered: noop })
   const input = () => screen.find(byId("train-register-name")).props
   const button = () => screen.find(byId("train-register")).props

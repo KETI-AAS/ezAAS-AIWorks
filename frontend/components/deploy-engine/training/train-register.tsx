@@ -2,12 +2,14 @@
 
 import Link from "next/link"
 
-import { useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useTrainRegister } from "@/hooks/use-train-register"
 import type { RegError, RegisteredTrain } from "@/lib/register/client"
+import { TITLE_MAX } from "@/lib/register/draft"
+import { loadModelNames } from "@/lib/register/model-names"
 import { deployHref, type RegisterView } from "@/lib/training/register-view"
 
 type RegisterState = ReturnType<typeof useTrainRegister>
@@ -50,6 +52,19 @@ export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; vi
   const s = useTrainRegister(jobId, onRegistered)
   const nameId = useId()
   const [typed, setTyped] = useState<string | null>(null) // null = 고치지 않음(정해 둔 이름)
+  // 이미 있는 모델 이름. 못 읽으면 빈 목록이고 알리지 않는다. 같은 이름도 등록은 된다(등록 2단계와 같다).
+  const [names, setNames] = useState<readonly string[]>([])
+  const asks = view.register === "on"
+  useEffect(() => {
+    if (!asks) return
+    let alive = true
+    void loadModelNames().then((list) => {
+      if (alive) setNames(list)
+    })
+    return () => {
+      alive = false
+    }
+  }, [asks])
 
   // 이번에 누른 결과가 있으면 그것이, 없으면 엔진 보고가 말하는 「등록됨」이 먼저다.
   const versionId = s.result?.ai_model_version_id ?? view.versionId
@@ -57,7 +72,8 @@ export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; vi
   if (view.register === "none") return null
 
   const name = (typed ?? view.draft?.name ?? "").trim()
-  const draft = view.draft && name ? { ...view.draft, name } : null
+  const tooLong = name.length > TITLE_MAX
+  const draft = view.draft && name && !tooLong ? { ...view.draft, name } : null
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2 text-sm">
       <h4 className="font-semibold">등록</h4>
@@ -66,6 +82,8 @@ export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; vi
           <label htmlFor={nameId}>등록할 모델 이름</label>
           <Input id={nameId} value={typed ?? view.draft.name} disabled={s.busy} onChange={(e) => setTyped(e.target.value)} data-testid="train-register-name" />
           {!name && <p className="text-xs text-destructive">이름을 적어 주세요.</p>}
+          {tooLong && <p className="text-xs text-destructive">이름은 {TITLE_MAX}자 이내로 적어 주세요.</p>}
+          {names.includes(name) && <p className="text-xs text-muted-foreground" data-testid="train-register-same-name">같은 이름의 모델이 이미 있어요. 그대로 등록하면 목록에서 둘을 구분하기 어려워요.</p>}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">

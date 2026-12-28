@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ChoiceSelect } from "@/components/choice-select"
 import type { TrainContractState } from "@/hooks/use-train-contract"
 import type { TrainContractView } from "@/lib/deploy-engine/client"
+import { problemLabel } from "@/lib/training/choices"
 import { contractView } from "@/lib/training/train-contract"
 
 import { Field } from "./train-fields"
@@ -104,7 +105,7 @@ function ContractBody({ view }: { view: TrainContractView }) {
         알고리즘: <span data-testid="train-contract-algorithm">{c.algorithm ?? MISSING}</span>
       </p>
       <p>
-        문제 종류: <span data-testid="train-contract-problem-type">{c.problemType ?? MISSING}</span>
+        문제 종류: <span data-testid="train-contract-problem-type">{c.problemType === null ? MISSING : problemLabel(c.problemType)}</span>
       </p>
       <p>
         정답 열: <span data-testid="train-contract-target">{c.target ?? MISSING}</span>

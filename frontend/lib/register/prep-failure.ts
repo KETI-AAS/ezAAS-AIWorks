@@ -53,7 +53,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   "review.rejected": { stage: 0, subjects: [MODEL], problem: "관리자가 이 모델 파일을 확인하고 거절했어요.", todo: "다른 파일로 바꿔 등록해 주세요.", action: model },
   // 묶음 받기(엔진이 올린 묶음을 받아 푸는 단계)
   "prep.model_file_missing": { stage: 0, subjects: [MODEL], problem: "AI 엔진이 이 등록의 모델 파일 기록을 찾지 못했어요.", todo: "모델 파일을 다시 골라 등록해 주세요.", action: model },
-  "prep.bundle_unreadable": { stage: 0, subjects: [MODEL], problem: "올린 묶음을 풀 수 없었어요. zip 이 깨졌거나 푸는 데 시간이 너무 걸렸어요.", todo: "zip 을 다시 만들어 올려 주세요.", action: model },
+  "prep.bundle_unreadable": { stage: 0, subjects: [MODEL], problem: "올린 zip 을 모델 묶음으로 열 수 없었어요. 모델 묶음이 아니거나, 안에 든 파일의 이름 · 자리 · 크기가 맞지 않거나, 암호가 걸렸거나, zip 이 깨졌을 수 있어요.", todo: "실행 파일 entry.py 와 모델 파일을 담은 model 폴더를 맨 위에 두고, 암호 없이 다시 묶어 올려 주세요.", action: model },
   "prep.hash_mismatch": { stage: 0, subjects: [MODEL], problem: "AI 엔진이 받은 파일이 보낸 파일과 달라요. 보내는 사이에 파일이 바뀐 것 같아요.", todo: "파일을 다시 골라 등록해 주세요.", action: model },
   // 1 검사
   "prep.scan_malicious": { stage: 0, subjects: [MODEL, ENTRY], problem: "검사에서 위험한 것으로 본 코드가 있어요. 같은 파일로는 계속 막혀요.", todo: "묶음 안의 코드를 확인하고, 안전한 파일로 바꿔 등록해 주세요.", action: model },

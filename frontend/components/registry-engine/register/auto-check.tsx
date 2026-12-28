@@ -11,16 +11,20 @@ import { PackagePanel } from "@/components/works/register-input/package-panel"
 import { ReviewSteps } from "@/components/works/register-input/review-steps"
 import type { Notice } from "@/lib/register/before-register"
 import type { DatasetHead } from "@/lib/register/bundle/auto-input"
+import { bundleGap } from "@/lib/register/bundle/zip-map"
 import type { HubDataset } from "@/lib/register/hub-dataset"
 import type { AasFacts, MissingKey } from "@/lib/register/draft"
 import { modelInputsOf, truthOfFacts } from "@/lib/register/input-truth"
 import { buildMatch } from "@/lib/register/model-match"
-import { applyMatch, countFiles, initialSteps, reviewModelFile, type RefInput, type ReviewStep } from "@/lib/register/model-review"
+import { applyMatch, countFiles, initialSteps, reviewModelFile, type RefInput, type Review, type ReviewStep } from "@/lib/register/model-review"
 import type { ModelReadOut } from "@/lib/register/serving-package"
 
 export type ModelRead = ModelReadOut & { steps: ReviewStep[]; refInput: RefInput | null }
 
 const UNREADABLE = "파일을 읽지 못했어요."
+
+/** 등록을 막는 까닭: 막힌 걸음의 글, 없으면 엔진이 거절할 묶음의 까닭. items 는 다 읽은 .zip 에만 있다(파일 하나 · zip64 는 null 이라 막지 않는다). */
+const failNoteOf = (r: Review): string | null => r.steps.find((s) => s.state === "fail")?.note ?? (r.items ? bundleGap(r.items) : null)
 
 /** 고른 모델 파일을 읽는다. 파일이 바뀌면 다시 읽기 전까지 「읽는 중」(done=false)이다. */
 export function useModelRead(file: File | null): ModelRead | null {
@@ -33,7 +37,7 @@ export function useModelRead(file: File | null): ModelRead | null {
       if (alive) setRead({ ...base, steps, done: false })
     }).then(
       (r) => {
-        if (alive) setRead({ of: file, steps: r.steps, facts: r.facts, items: r.items, refInput: r.refInput ?? null, done: true, failNote: r.steps.find((s) => s.state === "fail")?.note ?? null })
+        if (alive) setRead({ of: file, steps: r.steps, facts: r.facts, items: r.items, refInput: r.refInput ?? null, done: true, failNote: failNoteOf(r) })
       },
       () => {
         if (alive) setRead({ ...base, steps: initialSteps(file.name).map((s, i) => ({ ...s, state: i === 0 ? "fail" : "skip" })), done: true, failNote: UNREADABLE })

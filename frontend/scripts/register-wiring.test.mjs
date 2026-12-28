@@ -53,6 +53,8 @@ const { HubTree } = await load("components/works/hub-pick/hub-tree.tsx")
 const { aasFactsOf } = await load("lib/register/draft.ts")
 const { aasInputOrder } = await load("lib/register/register-plan.ts")
 const { readZip, itemText } = await load("lib/register/bundle/zip-top.ts")
+const { storeZip } = await load("lib/register/bundle/store-zip.ts")
+const { exactSubmodelKind } = await load("lib/aas/ai-submodel.ts")
 const { parseReference } = await load("lib/register/bundle/reference.ts")
 
 /* ── 자료: 견본 Hub 항목에 순서 있는 AAS 입력 둘을 더한다. 데이터셋의 열 순서는 AAS 와 반대다. ── */
@@ -62,13 +64,15 @@ const environment = structuredClone((await sample.hubEnvironment(ITEM.instance_k
 const dimension = (n, name) => ({ modelType: "SubmodelElementCollection", idShort: `Dimension${n}`, value: [{ modelType: "Property", idShort: "Information", valueType: "xs:string", value: `${name}: 시험 입력` }] })
 environment.submodels.find((s) => s.idShort === "AIModelNameplate").submodelElements.find((e) => e.idShort === "Inputs").value.push(dimension(1, "pressure"), dimension(2, "heat"))
 const AAS_ORDER = ["pressure", "heat"]
+const DATASET_URI = "urn:test:dataset:wiring"
+environment.submodels.find((s) => exactSubmodelKind(s) === "dataset").submodelElements.unshift({ modelType: "Property", idShort: "URIOfTheProduct", valueType: "xs:string", value: DATASET_URI })
 
 const csv = (name) => new File(["heat,pressure,target\n1.5,2.5,3.5\n4.5,5.5,6.5\n"], name)
 const goodModel = () => new File([new Uint8Array([0x43, 0x42, 0x4d, 0x31, 0, 0, 0, 0])], "m.cbm") // CatBoost 머리(CBM1 + 길이 0)
 const unrunnableModel = () => new File(["x"], "m.pt") // 받는 확장자지만 파일 하나로는 돌릴 수 없다
 
 /* ── 대역: 화면 서버의 /api · document · window · router ── */
-let requests, unknown, held, datasetFiles, lookedUp, focused, view
+let registeredItems, requests, unknown, held, datasetFiles, lookedUp, focused, view
 
 /** 데이터셋 파일 답을 붙잡아 두었다가 시험이 정한 때에 보낸다. */
 const holdDatasetFile = (key) => new Promise((send) => (held[key] = (fileName) => send(new Response(csv(fileName), { headers: { "content-disposition": `attachment; filename*=UTF-8''${fileName}` } }))))
@@ -80,7 +84,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (pathname === "/api/hub-instances") return Response.json({ items: [ITEM, OTHER], total: 2, total_not_deleted: 2, limit: 50, offset: 0, sync: {} })
   if (hub?.[2] === "environment") return Response.json({ instance_key: Number(hub[1]), deleted: false, environment })
   if (hub) return datasetFiles === "hold" ? holdDatasetFile(Number(hub[1])) : Response.json({ state: "none" })
-  if (pathname === "/api/registered-datasets") return Response.json({ items: [] })
+  if (pathname === "/api/registered-datasets") return registeredItems ? Response.json({ items: registeredItems }) : new Response("", { status: 503 })
   if (pathname === "/api/bundle-entry") return new Response("# entry\n")
   if (pathname === "/api/dataset-uploads") return Response.json({ sha256: "0".repeat(64), size_bytes: 1, file_name: "a.csv", format: "csv", storage_object_id: 1 })
   if (pathname === "/api/model-registrations") return Response.json({ ai_model_version_id: 7 })
@@ -98,6 +102,7 @@ globalThis.document = {
 globalThis.__router = { push() {} }
 
 beforeEach(() => {
+  registeredItems = []
   requests = []
   unknown = []
   held = {}
@@ -219,4 +224,86 @@ test("3단계 「고치러 가기」 는 2단계로 돌아가 그 칸에 초점�
   assert.equal(reviewPanel(), undefined, "2단계로 돌아가야 한다")
   assert.deepEqual(lookedUp, [id], "고칠 칸을 찾아가야 한다")
   assert.deepEqual(focused, [id], "고칠 칸에 초점을 둬야 한다")
+})
+
+/* ── 검수 회차 3(카드 0377) ── */
+const missingFiles = () => view.find(named("StatusPanel")).props.groups.flatMap((g) => g.missing.filter((m) => m.key === "file").map(() => g.group))
+async function chooseModel(file) {
+  field("model", "file").props.onChange(file)
+  await view.settle()
+  await view.until(() => view.find(ModelAutoCheck)?.props.read?.done, "모델 읽기")
+  await view.settle()
+}
+const bundle = async (names) => new File([await storeZip(names.map((name) => ({ name, data: new Blob([name.endsWith("/") ? "" : "x"]) })))], "b.zip")
+
+test("24번: 엔진이 거절할 모델 zip 은 고른 순간 모델 파일 칸 오류이고 「다음」 이 막힌다", async () => {
+  view = mount(RegisterWorkflow)
+  await pick(ITEM)
+  for (const [names, why] of [
+    [["readme.txt"], /모델 묶음이 아니에요/],
+    [["model/m.cbm", "reference/input.json"], /실행 파일\(entry\.py\)이 없어요/],
+    [["entry.py"], /model 폴더에 모델 파일이 없어요/],
+    [["pack/entry.py", "pack/model/m.cbm"], /「pack」 폴더가 한 겹 더 있어요/],
+    [["entry.py", "model/m.cbm", "readme.txt"], /맨 위에 둘 수 없는 「readme\.txt」/],
+  ]) {
+    await chooseModel(await bundle(names))
+    assert.match(field("model", "file").props.error ?? "", why, names.join(" "))
+    assert.ok(missingFiles().includes("model"), `${names}: 「다음」 이 막혀야 한다`)
+  }
+})
+
+test("24번: 정상 묶음은 막지 않는다(둘 수 있는 폴더 · meta.json · 폴더 항목 · 맥 찌꺼기 · 우리가 못 읽는 zip64)", async () => {
+  view = mount(RegisterWorkflow)
+  await pick(ITEM)
+  const end = new Uint8Array(22) // 항목 수 0xffff = zip64 표시
+  new DataView(end.buffer).setUint32(0, 0x06054b50, true)
+  new DataView(end.buffer).setUint16(10, 0xffff, true)
+  const fine = [
+    await bundle(["entry.py", "model/m.cbm"]),
+    await bundle(["model/", "entry.py", "requirements.txt", "meta.json", "model/m.cbm", "model/.DS_Store", "code/a.py", "reference/input.json", "reference/output.json", "__MACOSX/._entry.py", ".DS_Store"]),
+    new File([end], "big.zip"),
+  ]
+  for (const [i, file] of fine.entries()) {
+    await chooseModel(file)
+    assert.equal(field("model", "file").props.error, undefined, `${i}번째`)
+    assert.ok(!missingFiles().includes("model"), `${i}번째`)
+  }
+})
+
+const twoRows = () => {
+  const row = (id, name) => ({ ai_dataset_id: id, product_aas_identifier: DATASET_URI, name, version_count: 1 })
+  return [row(2, "나중 데이터"), row(1, "먼저 데이터")] // 서비스는 번호가 큰 것부터 준다
+}
+const linkLines = (props) => {
+  const box = mount(view.find(named("DatasetReuseNotice")).type, props)
+  const line = box.find(where((el) => el.props["data-dataset-link"] !== undefined))
+  box.unmount()
+  return line?.props.children
+}
+
+test("새 2: 화면을 연 뒤 다른 등록이 같은 데이터셋을 만들었으면, 검토로 갈 때 다시 읽어 연결될 데이터셋과 그 제목을 알린다", async () => {
+  view = mount(RegisterWorkflow)
+  await pick(ITEM)
+  await fill(goodModel())
+  assert.equal(view.find(named("DatasetReuseNotice")), undefined, "아직 등록된 것이 없다")
+  registeredItems = twoRows()
+  await next()
+  assert.ok(reviewPanel(), "막지 않는다")
+  const { reuse } = view.find(named("DatasetReuseNotice")).props
+  assert.equal(reuse?.name, "먼저 데이터", "서비스가 쓰는 줄(번호가 작은 것)")
+  assert.match(linkLines({ reuse }), /이미 있는 데이터셋 〈먼저 데이터〉 에 연결/)
+  assert.equal(reviewPanel().props.summaries.dataset.fields[0].value, "먼저 데이터", "검토에 보이는 제목도 저장될 이름")
+})
+
+test("새 2: Instance 를 고를 때도 다시 읽고, 다시 못 읽으면 앞서 읽은 목록을 버리지 않는다", async () => {
+  view = mount(RegisterWorkflow)
+  await view.settle()
+  registeredItems = twoRows()
+  await pick(ITEM)
+  await view.settle()
+  assert.equal(view.find(named("DatasetReuseNotice"))?.props.reuse.name, "먼저 데이터")
+  await fill(goodModel())
+  registeredItems = null // 503
+  await next()
+  assert.equal(view.find(named("DatasetReuseNotice"))?.props.reuse?.name, "먼저 데이터")
 })

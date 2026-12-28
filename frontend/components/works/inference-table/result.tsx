@@ -12,6 +12,7 @@ import {
   durationText,
   errorStats,
   histogram,
+  labelCounts,
   matchStats,
   pageButtons,
   pageRange,
@@ -107,7 +108,9 @@ export function TableResult({
   const compared = answerValues(predictions, answerColumn)
   const errors = classify ? null : errorStats(compared, input?.answers ?? null)
   const matches = classify ? matchStats(compared, input?.answers ?? null) : null
-  const bins = scalars.length > 1 ? histogram(scalars) : []
+  // 분류의 답은 라벨이라 평균 · 분포가 뜻이 없다 — 라벨마다 몇 줄인지 보인다
+  const labels = classify && scalars.length > 1 ? labelCounts(scalars) : null
+  const bins = scalars.length > 1 && !labels ? histogram(scalars) : []
   const top = Math.max(1, ...bins.map((b) => b.count))
 
   return (
@@ -119,7 +122,15 @@ export function TableResult({
         {result.execution_ms === null ? null : <span className="text-sm text-muted-foreground">{durationText(result.execution_ms)}</span>}
       </div>
 
-      {predictions.length > 1 && summary.mean !== null && summary.min !== null && summary.max !== null ? (
+      {labels ? (
+        <dl aria-label="값마다 개수" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {labels.map((l) => (
+            <Stat key={l.value} label={`예측 ${l.value}`} value={`${l.count}개`} />
+          ))}
+        </dl>
+      ) : null}
+
+      {!labels && predictions.length > 1 && summary.mean !== null && summary.min !== null && summary.max !== null ? (
         <dl aria-label="요약" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Stat label="평균" value={significant(summary.mean)} />
           <Stat label="가장 작은 값" value={significant(summary.min)} />

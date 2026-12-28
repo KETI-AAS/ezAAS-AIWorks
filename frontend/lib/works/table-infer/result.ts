@@ -98,6 +98,25 @@ export function summarize(values: unknown[]): Summary {
   return { count: nums.length, mean: sum / nums.length, min, max }
 }
 
+export type ValueCount = { value: string; count: number }
+
+/** 이보다 종류가 많으면 분류 라벨로 보지 않는다. */
+const MAX_LABELS = 20
+
+/** 분류: 라벨마다 줄 수. 1 · "1" · 1.0 은 같은 라벨(정답 비교와 같은 규칙). 소수(확률) · 맨 값이 아닌 예측이 섞였거나 종류가 너무 많으면 null. */
+export function labelCounts(predictions: unknown[]): ValueCount[] | null {
+  const counts = new Map<string, number>()
+  for (const p of predictions) {
+    if (!["string", "number", "boolean"].includes(typeof p)) return null
+    const n = asNumber(p)
+    if (n !== null && !Number.isInteger(n)) return null
+    const value = n !== null ? String(n) : String(p).trim()
+    counts.set(value, (counts.get(value) ?? 0) + 1)
+    if (counts.size > MAX_LABELS) return null
+  }
+  return counts.size === 0 ? null : [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => a.value.localeCompare(b.value, "ko", { numeric: true }))
+}
+
 export type ErrorStats = { withAnswer: number; mae: number; rmse: number; maxAbs: number }
 
 /** 정답은 CSV 글이라 Number() 로 읽는다. 빈 글 · 못 읽는 글 · 숫자가 아닌 예측은 뺀다. 맞댈 줄이 없으면 null. */

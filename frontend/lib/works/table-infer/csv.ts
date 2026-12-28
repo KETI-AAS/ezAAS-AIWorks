@@ -124,6 +124,20 @@ export function loadCsv(
   }
 }
 
+/** 읽지 않은 파일(형식이 다름 · 읽다 실패). 앞서 고른 CSV 를 밀어내고, 까닭은 fileIssue 길로 「추론하기」 곁에서 말한다. */
+export const refusedCsv = (file: { name: string; size: number }, fileIssue: string): LoadedCsv => ({
+  name: file.name,
+  size: file.size,
+  file: null,
+  rows: [],
+  ignored: [],
+  missingRequired: [],
+  problems: [],
+  answers: null,
+  fileIssue,
+  unreadable: true,
+})
+
 const PLAIN_NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/
 
 function csvCell(v: unknown): string {

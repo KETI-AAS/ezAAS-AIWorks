@@ -52,3 +52,18 @@ def test_머리글이_없으면_지금과_같다(api, tmp_path):
     r = build(spy).post("/model-registrations", content=b"zipbytes", headers=HEADERS)
     assert r.status_code == 201
     assert spy.rows[0]["dataset"].name == "urn:test:dataset:1" and r.json()["dataset"]["name"] == "urn:test:dataset:1"
+
+
+class _ExistingDatasetSpy(Spy):
+    """이미 있던 데이터셋에 새 버전만 붙은 등록: 저장된 이름은 먼저 등록한 것이다."""
+
+    def register_rows(self, db_url, **kw):
+        return dataclasses.replace(super().register_rows(db_url, **kw), dataset_name="먼저 등록한 이름")
+
+
+def test_이미_있던_데이터셋이면_적은_제목이_아니라_저장된_이름을_답한다(api, tmp_path):
+    build, _ = api
+    headers = {**HEADERS, "X-Dataset-Title": quote("이번에 적은 제목")}
+    r = build(_ExistingDatasetSpy(_make_aasx(tmp_path))).post("/model-registrations", content=b"zipbytes", headers=headers)
+    assert r.status_code == 201
+    assert (r.json()["dataset"]["name"], r.json()["dataset"]["reused"]) == ("먼저 등록한 이름", False)

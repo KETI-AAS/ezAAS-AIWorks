@@ -118,16 +118,17 @@ export function RegisterWorkflow() {
   const [datasetHead, setDatasetHead] = useState<DatasetHead | null>(null)
 
   // 이미 등록된 데이터셋 목록. 못 읽으면 null 이고, 그때는 알림 없이 제목을 직접 적는다.
+  // Instance 를 고를 때와 검토로 갈 때 다시 읽는다 — 화면을 열어 둔 사이 다른 등록이 같은 데이터셋을 만들었을 수 있다. 다시 못 읽으면 앞 목록을 쓴다.
   const [registered, setRegistered] = useState<RegisteredDataset[] | null>(null)
   useEffect(() => {
     let alive = true
     void loadRegisteredDatasets().then((list) => {
-      if (alive) setRegistered(list)
+      if (alive && list) setRegistered(list)
     })
     return () => {
       alive = false
     }
-  }, [])
+  }, [picked, phase])
   const modelRead = useModelRead(modelFile)
 
   // 고른 Instance 의 AASX 에 데이터 표가 들어 있으면 데이터셋 칸을 채운다. 그 사이 사람이 올린 파일이 있으면 그대로 둔다.
@@ -629,7 +630,7 @@ export function RegisterWorkflow() {
                   },
                 }}
                 regError={regError}
-                notices={<RegisterNotices notices={notices} onFix={goFix} />}
+                notices={<><DatasetReuseNotice reuse={reuse} /><RegisterNotices notices={notices} onFix={goFix} /></>}
                 onEdit={() => {
                   setRegError(null)
                   setPhase("edit")

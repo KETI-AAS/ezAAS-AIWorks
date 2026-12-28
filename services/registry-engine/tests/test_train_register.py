@@ -291,3 +291,11 @@ def test_get_deps_의_이어받기_람다는_접속_문자열_학습_번호_판_
     finally:
         main._state.clear()
     assert calls == [("postgresql://x", 31, 7)]
+
+
+def test_학습_결과를_등록한_답의_데이터셋_이름도_저장된_이름이다(client):
+    spy, c = client()
+    write = spy.register_rows
+    main._state["deps"] = dataclasses.replace(
+        main._state["deps"], register_rows=lambda url, **kw: dataclasses.replace(write(url, **kw), dataset_name="먼저 등록한 이름"))
+    assert _post(c).json()["dataset"]["name"] == "먼저 등록한 이름"

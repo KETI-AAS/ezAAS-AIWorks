@@ -15,7 +15,13 @@ export const NO_METRIC = "수치 없음"
 export const NONE = "—"
 export const RATIO_METRICS = new Set(["accuracy", "precision", "recall", "f1", "roc_auc", "auc"]) // 0~1 비율 → 9월 화면의 % 로
 
-const dateOf = (iso: string | null): string => (iso ? iso.slice(0, 10) : NONE)
+// 서비스는 세계 표준시로 준다. 앞 열 글자만 자르면 오전 9시 전 것이 하루 이르다 — 어디서 그리든 우리 날짜(UTC+9)로 바꾼다. 시간대가 안 적힌 글은 그대로 자른다.
+const KST_MS = 9 * 60 * 60 * 1000
+const dateOf = (iso: string | null): string => {
+  if (!iso) return NONE
+  const at = /T.*(Z|[+-]\d{2}:?\d{2})$/.test(iso) ? Date.parse(iso) : Number.NaN
+  return Number.isNaN(at) ? iso.slice(0, 10) : new Date(at + KST_MS).toISOString().slice(0, 10)
+}
 const percent = (x: number | undefined): number => (x === undefined ? NaN : Math.round(x * 1000) / 10)
 
 /** 작업 이름. 알려진 낱말만 9월 이름으로 옮기고 나머지는 그대로(없으면 「기타」). */
