@@ -506,6 +506,17 @@ test("시험 띄우기 포트가 거듭 겹침(port_exhausted): 까닭을 그대
   assert.equal(f.needsDetail, false)
 })
 
+test("모델을 읽다가 난 오류(load_failed): 그렇다고 말하고, 까닭을 안 줬다는 말은 하지 않는다. 다시 준비로는 풀리지 않는다", () => {
+  const f = failureView("prep.trial_failed", { notices: ["trial_reason:load_failed"] })
+  assert.equal(f.stage, "시험 실행 (Trial)")
+  assert.equal(f.problem, "모델을 읽는 중 오류가 났어요.")
+  assert.match(f.todo, /실행 코드와 모델 파일을 확인/)
+  assert.deepEqual(f.action, { kind: "fix", field: "model.file" })
+  assert.equal(f.transient, false)
+  assert.equal(f.needsDetail, false)
+  assert.equal(failureView("prep.trial_failed").needsDetail, true, "까닭이 안 온 시험 실패는 그대로")
+})
+
 test("framework_unknown(엔진은 이제 내지 않지만 옛 잡이 가질 수 있다)은 그대로 말한다", () => {
   const f = failureView("prep.build_failed", { notices: ["build_reason:framework_unknown"] })
   assert.equal(f.stage, "이미지 짓기 (Build)")

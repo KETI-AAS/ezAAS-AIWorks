@@ -145,9 +145,11 @@ export function failureView(code: string | null | undefined, detail?: unknown, l
   let row: Row = base
   let logTail: string | null = null
   if (code === "prep.trial_failed") {
-    // 시험 관문의 까닭 낱말 가운데 말할 수 있는 것은 둘이다(나머지는 기본 글). 멈춘 단계는 시험 실행 그대로.
+    // 시험 관문의 까닭 낱말 가운데 말할 수 있는 것은 셋이다(나머지는 기본 글). 멈춘 단계는 시험 실행 그대로.
     if (words.includes("requirements_needed")) row = { stage: base.stage, ...REQUIREMENTS_NEEDED }
     else if (words.includes("port_exhausted")) row = { stage: base.stage, ...PORT_EXHAUSTED }
+    // 모델 코드가 모델을 읽다가 예외로 끝남(엔진 0376). 고칠 곳 · 할 일은 기본 글과 같다.
+    else if (words.includes("load_failed")) row = { ...base, problem: "모델을 읽는 중 오류가 났어요.", detail: false }
   }
   if (code === "prep.build_failed") {
     // 까닭 낱말이 먼저, 없으면 준비 로그. 디스크 부족은 낱말이 install_failed 여도 로그 끝 줄이 더 정확하다.
