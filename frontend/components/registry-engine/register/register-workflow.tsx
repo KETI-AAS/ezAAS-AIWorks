@@ -506,7 +506,7 @@ export function RegisterWorkflow() {
                     <HubDatasetLine got={hubDataset} current={datasetFile} onChoose={(name) => void fetchHubDataset(picked.item.instance_key, name)} />
                     {facts && datasetFile ? (
                       <div className="md:col-span-2">
-                        <DatasetRead view={datasetView(datasetFile, reads, facts, picks)} />
+                        <DatasetRead view={datasetView(datasetFile, reads, facts, picks, modelFile)} />
                       </div>
                     ) : null}
                     <SelectField

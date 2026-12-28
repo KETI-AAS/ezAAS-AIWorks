@@ -38,19 +38,22 @@ export function usePrepExtras({ result, modelTitle, jobId, job, version, finishe
   }, [result, modelTitle, job, version, logs, loaded, settled])
   if (jobId === null) return { job: null, plate: null }
   const empty = loaded && countOf(logs) === 0
+  // 실패하면 단계와 로그를 저절로 펼친다. Fold 는 처음 값만 보므로 실패로 바뀔 때 새로 그린다(key). 다시 준비하면 접힌 것으로 돌아간다.
+  const failed = phaseOf(job) === "failed"
+  const foldKey = failed ? `failed-${jobId}` : "folded"
   return {
     job: (
       <div className="flex min-w-0 flex-col gap-2" data-testid="prep-extras">
         {job && view.failure ? <PrepFailureCard failure={view.failure} engineDetail={view.engineDetail} onReprepare={onReprepare} reprepare={reprepare} /> : null}
         {view.strip ? (
-          <Fold label="준비 단계 보기" testId="prep-stages">
+          <Fold key={`stages-${foldKey}`} label="준비 단계 보기" testId="prep-stages" defaultOpen={failed}>
             {/* 카드가 반 폭이라 다섯 칸을 옆으로 놓으면 글자가 꺾인다 — 아래로 쌓는다 */}
             <div className="[&_ol]:!grid-cols-1">
               <PrepStrip strip={view.strip} queue={view.queue} running={view.phase === "running"} />
             </div>
           </Fold>
         ) : null}
-        <Fold label="준비 로그 보기" testId="prep-logs">
+        <Fold key={`logs-${foldKey}`} label="준비 로그 보기" testId="prep-logs" defaultOpen={failed}>
           {!loaded ? (
             <p role="status" className="text-sm text-muted-foreground">로그를 읽고 있어요.</p>
           ) : empty && !settled ? (

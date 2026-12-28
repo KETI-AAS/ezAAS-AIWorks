@@ -58,6 +58,8 @@ test("AASX 데이터셋 줄: 상태마다 글이 있고, 자리가 비었거나 
   assert.match(line({ kind: "file", file: xlsx }, xlsx), /CSV 만 읽을 수 있어요/)
   assert.match(line({ kind: "choose", names: ["a.csv", "b.csv"] }), /a\.csv<\/button>.*b\.csv<\/button>/)
   assert.match(line({ kind: "no_table" }), /데이터셋이 아니에요/)
+  assert.match(line({ kind: "not_utf8" }), /UTF-8 로 저장되지 않아/)
+  assert.match(line({ kind: "not_extracted" }), /AASX 안에서 찾지 못했어요/)
   assert.match(line({ kind: "failed" }), /가져오지 못했어요/)
   assert.equal(line({ kind: "none" }), "")
   for (const got of [{ kind: "file", file: csv }, { kind: "choose", names: ["a.csv"] }, { kind: "no_table" }, { kind: "failed" }]) assert.equal(line(got, new File(["b"], "mine.csv")), "")
@@ -66,12 +68,15 @@ test("AASX 데이터셋 줄: 상태마다 글이 있고, 자리가 비었거나 
 const readOf = (file, over) => ({ of: file, steps: [], items: null, refInput: null, failNote: null, done: true, facts: null, ...over })
 const autoCheck = (read) => html(h(ModelAutoCheck, { scope: 1, read, facts, head: null, headPending: false, target: "", chosenProblem: "" }))
 
-test("모델 파일 자동 확인: AAS 와 다른 값이 있으면 알림 줄은 보이고 대조 표는 접혀 있다", () => {
+test("모델 파일 자동 확인: AAS 와 다른 값이 있으면 알림 줄이 보이고 대조 표가 펼쳐져 있다. 없으면 접혀 있다", () => {
   const s = autoCheck(readOf(new File(["x"], "m.pt"), { facts: { kind: "tool-only", ext: ".pt", tool: "PyTorch" } }))
   assert.match(s, /data-match-table="warn"/)
   assert.match(s, /AAS 는 CatBoost/)
-  assert.match(s, /data-match-details/)
-  assert.equal(opened(s), 0)
+  assert.match(s, /<details data-match-details="true" open=""/)
+  const same = autoCheck(readOf(new File(["x"], "m.cbm"), { facts: { kind: "tool-only", ext: ".cbm", tool: "CatBoost" } }))
+  assert.match(same, /data-match-details/)
+  assert.doesNotMatch(same, /data-match-result="diff"/)
+  assert.equal(opened(same), 0)
 })
 
 test("모델 파일 자동 확인: zip 이면 「올린 묶음 안 보기」 가 파일 수와 함께 접혀 있다", () => {
@@ -104,7 +109,7 @@ test("이미 등록된 데이터셋이면 제목 칸이 잠긴다", () => {
   assert.doesNotMatch(field(false), /<input[^>]*(readonly|disabled)=""/i)
 })
 
-test("4단계: 준비가 실패하면 까닭과 할 일이 보이고, 단계 · 로그 · 다른 값 표는 접혀 있다", () => {
+test("4단계: 준비가 실패하면 까닭과 할 일이 보이고 단계 · 로그가 펼쳐져 있다. 다른 값 표는 접혀 있다", () => {
   const job = { job_id: 5, status: "failed", error: { code: "prep.build_failed", message: "", detail: { reasons: ["no_wheel"] } } }
   const version = { ai_model_version_id: 9, prepare: { job_id: 5, status: "failed", error: job.error }, review: null, readiness: { state: "risk", reasons: [], conflicts: { framework: { aas: "CatBoost", actual: "onnx" } } } }
   const result = { ai_model_id: 9, ai_model_version_id: 9, aas_composition_id: 1, aas_instance_id: 0, prepare: { job_id: 5, status: "failed" }, prepare_error: null, skipped: [], dataset: { ai_dataset_id: 1, aid_version_id: 1, name: "d", version: "1", reused: false, notes: [] } }
@@ -114,8 +119,8 @@ test("4단계: 준비가 실패하면 까닭과 할 일이 보이고, 단계 · 
   }
   const s = html(h(Probe))
   assert.match(s, /맞는 설치 파일\(wheel\)이 없는 것이 있어요/)
-  assert.match(s, /준비 단계 보기/)
-  assert.match(s, /준비 로그 보기/)
+  assert.match(s, /data-testid="prep-stages" open=""/)
+  assert.match(s, /data-testid="prep-logs" open=""/)
   assert.match(s, /AAS 값 비교/)
-  assert.equal(opened(s), 0)
+  assert.equal(opened(s), 2)
 })

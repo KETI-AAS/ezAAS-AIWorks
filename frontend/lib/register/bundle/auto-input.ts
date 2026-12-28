@@ -8,8 +8,13 @@ export const AUTO_ROWS_MAX = 100
 /** 파일 앞에서 이만큼만 읽는다 — 큰 데이터셋 전체를 메모리에 올리지 않는다. */
 export const AUTO_READ_BYTES = 1_000_000
 
-export const AUTO_NOT_CSV = "데이터셋 파일이 CSV 가 아니라 첫 줄을 읽지 못합니다 — 기준 입력 파일(csv · json)을 올려 주세요"
-export const AUTO_UNREADABLE = "데이터셋 파일의 첫 줄을 읽지 못했습니다(UTF-8 CSV · 첫 줄은 겹치지 않는 열 이름) — 기준 입력 파일(csv · json)을 올려 주세요"
+// 못 읽은 까닭마다 다른 글. 분류 값 읽기(pcb-defaults)도 같은 까닭이면 같은 글을 쓴다.
+export const AUTO_NOT_CSV = "데이터셋 파일이 CSV 가 아니라 읽지 못했어요. CSV 파일로 바꿔 올려 주세요."
+export const DATASET_NOT_UTF8 = "데이터셋 파일이 UTF-8 로 저장되지 않아 읽지 못했어요. 엑셀에서 「CSV UTF-8」 로 다시 저장해 올려 주세요."
+export const DATASET_NO_ROWS = "데이터셋 파일에 열 이름 줄과 값 줄이 모두 있어야 해요. 파일 내용을 확인해 주세요."
+export const AUTO_BAD_NAMES = "데이터셋 첫 줄에 비었거나 겹치는 열 이름이 있어요. 열 이름을 고쳐 다시 올려 주세요."
+export const AUTO_BAD_ROWS = "데이터셋에 칸 수가 열 이름 수와 다른 줄이 있어요. 그 줄을 고쳐 다시 올려 주세요."
+export const AUTO_ONLY_TARGET = "데이터셋에 맞히는 열만 있고 모델 입력으로 쓸 열이 없어요."
 
 export type DatasetHead =
   | { ok: true; columns: string[]; rows: string[][]; targetFound: boolean }
@@ -25,15 +30,16 @@ export async function readDatasetHead(file: Blob & { name: string }, target: str
     // stream: 잘린 자리의 덜 끝난 글자는 오류로 보지 않는다
     text = new TextDecoder("utf-8", { fatal: true }).decode(await file.slice(0, AUTO_READ_BYTES).arrayBuffer(), { stream: cut })
   } catch {
-    return fail(AUTO_UNREADABLE)
+    return fail(DATASET_NOT_UTF8)
   }
   if (cut) text = text.slice(0, text.lastIndexOf("\n") + 1) // 잘린 마지막 줄은 버린다
   const { headers, rows } = parseCsv(text)
   const head = rows.slice(0, AUTO_ROWS_MAX)
-  const badName = headers.length === 0 || headers.some((h, i) => h === "" || headers.indexOf(h) !== i)
-  if (badName || head.length === 0 || head.some((r) => r.length !== headers.length)) return fail(AUTO_UNREADABLE)
+  if (headers.length === 0 || head.length === 0) return fail(DATASET_NO_ROWS)
+  if (headers.some((h, i) => h === "" || headers.indexOf(h) !== i)) return fail(AUTO_BAD_NAMES)
+  if (head.some((r) => r.length !== headers.length)) return fail(AUTO_BAD_ROWS)
   const keep = headers.flatMap((h, i) => (h === target.trim() ? [] : [i]))
-  if (keep.length === 0) return fail(AUTO_UNREADABLE)
+  if (keep.length === 0) return fail(AUTO_ONLY_TARGET)
   return { ok: true, columns: keep.map((i) => headers[i]), rows: head.map((r) => keep.map((i) => r[i])), targetFound: keep.length < headers.length }
 }
 

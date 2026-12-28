@@ -86,3 +86,29 @@ def test_데이터_표가_여럿이면_이름을_주고_고른_것을_준다(mon
 def test_잘못된_키는_400이다(call):
     r, spy = call(DATA, path="/hub-instances/0/dataset-file")
     assert r.status_code == 400 and spy.fetched == 0
+
+
+CP949_DATA = "온도,속도,라벨\n1,2,0\n3,4,1\n".encode("cp949")
+CP949_GUIDE = "column_name,role,data_type\n온도,X,float\n라벨,Y,int\n".encode("cp949")
+
+
+@pytest.mark.parametrize("files, missed, state", [
+    ({"p/d.csv": CP949_DATA}, {}, "not_utf8"),
+    ({"p/d.csv": CP949_DATA}, {"not_in_hub_aasx": 1}, "not_utf8"),
+    ({"p/g.csv": CP949_GUIDE}, {}, "no_table"),
+    ({"p/d.csv": b"\xff\xfe\x00"}, {}, "no_table"),
+    ({}, {"not_in_hub_aasx": 1}, "not_extracted"),
+    ({"p/g.csv": GUIDE.encode()}, {"ambiguous_name": 1}, "not_extracted"),
+    ({"p/g.csv": GUIDE.encode()}, {}, "no_table"),
+])
+def test_데이터_표를_못_주는_까닭을_가른다(monkeypatch, files, missed, state):
+    monkeypatch.setattr(hub_dataset, "_mirror_columns", lambda deps, key: ([], [], [], "N", "instance"))
+    monkeypatch.setattr(hub_dataset, "file_paths", lambda env, ids: ["p/d.csv"])
+    monkeypatch.setattr(hub_dataset, "_hub_attachments", lambda deps, key, tmp, paths: (files, missed))
+    got = hub_dataset.find(Deps(None, None, None, None, "postgresql://x", "bkt", None), "5", source="hub")
+    assert (got.state, got.names, got.data) == (state, (), None)
+
+
+def test_AASX_안에_그_파일이_없으면_못_찾았다고_답한다(call):
+    r, spy = call(DATA, file_value="/aasx/files/other.csv", member="aasx/files/data.csv")
+    assert r.json() == {"state": "not_extracted", "names": []} and spy.fetched == 1

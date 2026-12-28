@@ -98,7 +98,7 @@ test("읽은 결과: 빠진 입력 열은 사실만 말하고 할 일을 시키�
   const viewOf = async (text) => {
     const file = csv(text)
     const reads = { of: { dataset: file, input: null, answer: null }, head: await readDatasetHead(file, "y"), labels: null, input: null, answer: null }
-    return datasetView(file, reads, facts, { columns: ["a"], fromAas: true })
+    return datasetView(file, reads, facts, { columns: ["a"], fromAas: true }, null)
   }
   const gone = (await viewOf("a,y\n1,2\n")).verdict
   assert.deepEqual([gone.tone, gone.title, gone.todo], ["info", "AAS 입력 열 1개는 데이터셋에 없어요", null])
@@ -111,6 +111,7 @@ test("AASX 의 데이터셋: 파일이면 원래 이름의 File, 여럿이면 �
   const got = await loadHubDataset(5, undefined, answer("a,y\n1,2\n", { headers: { "content-disposition": "attachment; filename=\"download.csv\"; filename*=UTF-8''%EB%8D%B0%EC%9D%B4%ED%84%B0.csv" } }))
   assert.deepEqual([got.kind, got.file.name, await got.file.text()], ["file", "데이터.csv", "a,y\n1,2\n"])
   assert.deepEqual(await loadHubDataset(5, undefined, answer(JSON.stringify({ state: "choose", names: ["a.csv", "b.csv"] }))), { kind: "choose", names: ["a.csv", "b.csv"] })
+  for (const state of ["no_table", "not_utf8", "not_extracted"]) assert.equal((await loadHubDataset(5, undefined, answer(JSON.stringify({ state, names: [] })))).kind, state)
   assert.equal((await loadHubDataset(5, undefined, answer(JSON.stringify({ state: "not_connected", names: [] })))).kind, "none")
   assert.equal((await loadHubDataset(5, undefined, answer("{}", { status: 502 }))).kind, "failed")
 })
@@ -123,4 +124,35 @@ test("데이터 카테고리: 사람 → 파일 확장자 → AAS 차례이고, 
   assert.equal(categoryPick("오디오 데이터", { name: "d.csv" }, "표형 데이터"), "오디오 데이터")
   assert.equal(categoryPick("", null, "모르는 말"), "")
   for (const name of ["d.csv", "d.xlsx", "d.png", "d.wav", "d.mp4"]) assert.ok(DATA_CATEGORIES.includes(categoryPick("", { name }, "")), name)
+})
+
+test("못 읽은 데이터셋: 까닭마다 글이 다르고, 「다음」 을 막을 때만 빨갛다. 없앤 칸(기준 입력 파일)을 올리라고 하지 않는다", async () => {
+  const { labelsFromDataset } = await load("lib/register/pcb-defaults.ts")
+  const facts = { inputs: { ordered: true, items: [] }, prefill: { outputTarget: { value: "y" }, outputNames: { value: [] } } }
+  const zip = new File(["x"], "m.zip")
+  const one = new File(["x"], "m.cbm")
+  const look = async (file, modelFile) => {
+    const head = await readDatasetHead(file, "y")
+    const labels = await labelsFromDataset(file, "y")
+    const view = datasetView(file, { of: { dataset: file, input: null, answer: null }, head, labels, input: null, answer: null }, facts, { columns: [], fromAas: false }, modelFile)
+    const gap = registerPlan({ modelFile, datasetFile: file, head, fileProblem: null, ask: ask({ modelFileName: modelFile.name }) }).gap
+    return { view, blocked: !labels.ok || gap !== null, texts: [view.reason, labels.reason ?? "", gap ?? ""].join(" ") }
+  }
+  const cases = [
+    [new File(["PK"], "d.xlsx"), /CSV 가 아니라/, true],
+    [new File([new Uint8Array([0xbf, 0xc2, 0x2c, 0x79, 0x0a, 0x31, 0x2c, 0x32, 0x0a])], "d.csv"), /UTF-8 로 저장되지 않아/, true],
+    [csv("a,y\n"), /값 줄이 모두 있어야/, true],
+    [csv("a,a,y\n1,2,3\n"), /겹치는 열 이름/, false],
+    [csv("a,y\n1,2,3\n"), /칸 수가/, false],
+  ]
+  for (const [file, why, blocksZip] of cases)
+    for (const model of [zip, one]) {
+      const r = await look(file, model)
+      assert.equal(r.view.state, "unreadable")
+      assert.match(r.view.reason, why)
+      assert.equal(r.blocked, model === one || blocksZip, `${why} ${model.name}`)
+      assert.equal(r.view.severe, r.blocked, `${why} ${model.name}: 글과 막힘이 어긋난다`)
+      assert.equal(/이대로도 등록할 수 있어요/.test(r.view.reason), !r.blocked)
+      assert.doesNotMatch(r.texts, /기준 입력 파일|필요 없어요/)
+    }
 })

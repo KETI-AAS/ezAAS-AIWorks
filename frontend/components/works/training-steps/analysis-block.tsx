@@ -148,17 +148,19 @@ export function TopErrorsCard({ analysis }: { analysis: TrainAnalysis }) {
   )
 }
 
+/** 분석 파일에 그릴 것이 하나라도 있나. */
+export const hasAnalysis = (a: TrainAnalysis | null): a is TrainAnalysis =>
+  a !== null && (scatterOf(a) !== null || confusionOf(a) !== null || a.importance !== null || topErrors(a) !== null)
+
 /**
  * 「분석」 칸 — 변수 중요도 · 실제 대 예측 · 크게 틀린 줄. 분석 파일이 없으면(null) 제목도 자리도 그리지 않는다.
  * 곡선 · MAPE 는 학습 오차 곡선 칸과 지표 표가 맡는다.
  */
 export function AnalysisBlock({ analysis }: { analysis: TrainAnalysis | null }) {
-  if (!analysis) return null
+  if (!hasAnalysis(analysis)) return null
   const confusion = confusionOf(analysis)
   const hasPlot = scatterOf(analysis) !== null
   const hasImportance = analysis.importance !== null
-  const hasErrors = topErrors(analysis) !== null
-  if (!hasPlot && !confusion && !hasImportance && !hasErrors) return null
   return (
     <section aria-labelledby="t-analysis" className="flex flex-col gap-6">
       <h2 id="t-analysis" className="text-2xl font-bold">분석</h2>

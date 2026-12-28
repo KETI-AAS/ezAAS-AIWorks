@@ -94,6 +94,8 @@ export function HubDatasetLine({ got, current, onChoose }: { got: HubDataset | {
         : "AAS 에 든 데이터셋 파일을 가져왔어요. 다른 파일로 바꿀 수 있어요.",
     choose: "AAS 에 데이터셋 파일이 여러 개 있어요. 쓸 파일을 골라 주세요.",
     no_table: "AAS 에 든 파일은 데이터셋이 아니에요. 데이터셋 파일을 올려 주세요.",
+    not_utf8: "AAS 에 든 데이터셋 파일이 UTF-8 로 저장되지 않아 읽지 못했어요. UTF-8 로 저장한 데이터셋 파일을 올려 주세요.",
+    not_extracted: "AAS 에 적힌 데이터셋 파일을 AASX 안에서 찾지 못했어요. 데이터셋 파일을 올려 주세요.",
     failed: "AAS 에 든 데이터셋 파일을 가져오지 못했어요. 데이터셋 파일을 올려 주세요.",
   }[got.kind]
   return (

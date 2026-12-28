@@ -20,6 +20,7 @@ TABLE_EXT = (".csv", ".xlsx")
 MARK = "column_name"  # 설명표의 머리에만 있는 칸. 필수 칸이 덜 채워진 설명표도 데이터로 내주지 않으려고 이것 하나로 가른다
 
 NONE, NOT_CONNECTED, NO_TABLE, CHOOSE, FILE = "none", "not_connected", "no_table", "choose", "file"
+NOT_UTF8, NOT_EXTRACTED = "not_utf8", "not_extracted"  # 표 같지만 UTF-8 이 아님 · Hub 의 AASX 안에서 짝을 찾지 못함
 
 
 @dataclasses.dataclass(frozen=True)
@@ -47,6 +48,16 @@ def file_paths(environment: dict, semantic_ids: tuple[str, ...] = ()) -> list[st
                 found.append(node)
             stack.append(node.get("value"))
     return [p for p in aasx.attachment_paths({"files": found}) if p.lower().endswith(TABLE_EXT)]
+
+
+def is_non_utf8_table(data: bytes) -> bool:
+    """UTF-8 이 아닌 글(한글 윈도우의 CP949)로 읽으면 데이터 표인가. 까닭을 말하려고만 읽는다 — 이 글로 바꿔 내주지 않는다."""
+    if data[:4] == b"PK\x03\x04" or annotation.sniff_format(data) is not None:
+        return False
+    try:
+        return is_data_table(data.decode("cp949").encode())
+    except UnicodeDecodeError:
+        return False
 
 
 def is_data_table(data: bytes) -> bool:
@@ -82,10 +93,10 @@ def find(deps: Deps, key: str, *, source: str, name: str | None = None) -> Found
     if source != "hub":
         return Found(NOT_CONNECTED)
     with tempfile.TemporaryDirectory() as tmp:
-        files, _ = _hub_attachments(deps, key, tmp, paths)
+        files, missed = _hub_attachments(deps, key, tmp, paths)
     tables = {aasx._plain_base(posixpath.basename(p)): data for p, data in sorted(files.items()) if is_data_table(data)}
     if not tables:
-        return Found(NO_TABLE)
+        return Found(NOT_UTF8 if any(map(is_non_utf8_table, files.values())) else NOT_EXTRACTED if missed else NO_TABLE)
     names = tuple(tables)
     pick = name if name is not None else names[0] if len(names) == 1 else None
     if pick is None:

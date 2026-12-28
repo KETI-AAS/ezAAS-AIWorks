@@ -1,5 +1,5 @@
 # GET /hub-instances/{키}/dataset-file — 고른 Instance 의 AASX 에 든 데이터 표(카드 0360). 판정은 app/hub_dataset.py.
-# 표를 찾으면 파일 그대로, 아니면 까닭을 JSON 으로 준다({"state": none | not_connected | no_table | choose, "names": []}). 파일은 저장하지 않는다.
+# 표를 찾으면 파일 그대로, 아니면 까닭을 JSON 으로 준다({"state": none | not_connected | no_table | not_utf8 | not_extracted | choose, "names": []}). 파일은 저장하지 않는다.
 from collections.abc import Callable
 
 from fastapi import APIRouter, Request, Response

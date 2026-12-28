@@ -35,6 +35,8 @@ export const categoryPick = (chosen: string, file: { name: string } | null, aasC
   chosen || listedCategory(categoryFromFile(file)) || listedCategory(aasCategory)
 
 export const ONNX_NO_ORDER = "ONNX 모델은 입력 열의 순서를 알아야 해요. 이 AAS 에는 모델 입력의 순서가 적혀 있지 않아 등록할 수 없어요."
+/** 열을 맞대지 못했지만 분류 값은 읽은 데이터셋: 묶음(zip)은 자기 기준 입력을 가져 막히지 않는다 */
+export const ZIP_IS_FINE = "모델 묶음(zip)으로 올릴 때는 이대로도 등록할 수 있어요."
 const NO_COLUMNS = "데이터셋 파일에 모델 입력으로 쓸 숫자 열이 없어요."
 
 const isOnnx = (name: string) => extensionOf(name) === ".onnx"
@@ -156,9 +158,15 @@ export function registerPlan(p: PlanInput): RegisterPlan {
 /**
  * 데이터셋을 읽은 결과. 빠진 AAS 입력 열은 사실만 말한다(오류도 할 일도 아니다). 맞히는 열이 없을 때만 어긋남으로 남긴다 — 그때는 등록이 막힌다.
  * picked: 모델 입력으로 쓸 열. AAS 에서 고른 것이면 나머지 열은 입력에 넣지 않는다고 말한다.
+ * modelFile: 못 읽은 데이터셋이 「다음」 을 막는지는 분류 값 읽기와 모델 파일이 하나인지(기준 입력을 여기서 만든다)로 정해진다. 막을 때만 빨갛게 말한다.
  */
-export function datasetView(file: File | null, reads: FileReads, facts: AasFacts, picked: { columns: string[]; fromAas: boolean }): DatasetReadView | null {
+export function datasetView(file: File | null, reads: FileReads, facts: AasFacts, picked: { columns: string[]; fromAas: boolean }, modelFile: File | null): DatasetReadView | null {
   const view = datasetReadView(file, reads, facts, undefined, picked.fromAas ? picked.columns : null)
+  if (view?.state === "unreadable" && reads.head && !reads.head.ok) {
+    if (!reads.labels) return { state: "reading" }
+    const severe = !reads.labels.ok || (!!modelFile && !isZipName(modelFile.name))
+    return { state: "unreadable", severe, reason: severe ? reads.head.reason : `${reads.head.reason} ${ZIP_IS_FINE}` }
+  }
   if (view?.state !== "read" || view.verdict.tone !== "fail") return view
   const gone = view.table.filter((r) => !r.found)
   if (gone.some((r) => r.role === "target")) return view
