@@ -149,6 +149,20 @@ test("새 1: 취소하고 다시 시작해도 묻고, 앞 작업의 주소가 �
   assert.deepEqual(b.urls(), ["/models", "/training/runs/8", "/training/runs/8"])
 })
 
+test("새 2: 아래 칸에 옛 주소가 남은 채 학습이 끝났으면 뒤로 가기 한 번에 묻지 않고 앞 화면으로 간다", async () => {
+  const b = await browser()
+  await b.running(3)
+  const id = await b.start(8)
+  await b.end("x3", "completed")
+  await b.end(id, "completed")
+  assert.deepEqual(b.urls(), ["/models", START, "/training/runs/8"])
+  await b.back()
+  await new Promise((r) => setTimeout(r, 10))
+  await b.sync()
+  assert.equal(b.asked(), false)
+  assert.equal(b.url(), "/models")
+})
+
 test("새 1: 라우터가 새 주소를 늦게 따라와도 방금 연 창을 닫지 않는다. 다른 화면으로 가면 닫는다", async () => {
   const b = await browser()
   await b.start(7)
