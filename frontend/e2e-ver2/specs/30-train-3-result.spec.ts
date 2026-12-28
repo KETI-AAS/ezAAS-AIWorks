@@ -1,0 +1,117 @@
+// 학14 가 끝낸 작업(상태 파일)의 결과 · 받기 · 등록, 그 모델로 다시 학습(학19).
+import type { Page } from "@playwright/test"
+import fs from "node:fs"
+
+import { TABLE } from "../lib/data"
+import * as infer from "../lib/infer"
+import { waitPrep } from "../lib/result"
+import { need, save } from "../lib/state"
+import { expect, finalCheck, test } from "../lib/test"
+import * as train from "../lib/train"
+
+// 견본의 고장 아닌 줄이 0.966 이라, 그보다 낮은 점수는 아무것도 배우지 않은 것과 같다. 검수 기록은 0.989.
+const SCORE_MIN = 0.975
+const SCORE_MAX = 1
+const HARD_THRESHOLD = "0.999"
+const BUNDLE_ROWS = 20
+
+async function openRun(page: Page) {
+  const run = need("trainRun")
+  await page.goto(run.url)
+  await expect(page.getByTestId("train-job-id")).toHaveText(String(run.version))
+  await expect(train.trainState(page)).toHaveText("완료")
+  await expect(page.getByTestId("train-verdict")).toBeVisible()
+}
+
+const bundleOf = async (page: Page) => train.unzip(await train.downloadBytes(page, page.getByTestId("train-artifact-bundle")))
+
+function entry(files: Map<string, Buffer>, name: string): Buffer {
+  const got = files.get(name)
+  if (!got) throw new Error(`묶음에 ${name} 이 없다: ${[...files.keys()].join(" · ")}`)
+  return got
+}
+
+test("학15 결과 화면 — 완료, 대표 지표 값가 정한 범위, 결과 분석", async ({ page, watch }) => {
+  await openRun(page)
+  await page.getByTestId("train-analysis").locator("summary").click()
+  await finalCheck(watch, async () => {
+    await expect(page.getByRole("list", { name: "변수 중요도" })).toBeVisible()
+    const value = Number(await page.getByTestId("report-value-312").innerText()) // 대표 지표 값
+    expect(value).toBeGreaterThanOrEqual(SCORE_MIN)
+    expect(value).toBeLessThanOrEqual(SCORE_MAX)
+  })
+})
+
+test("학16 모델 · 묶음 · AASX 받기 — 셋 다 풀리고 묶음에 실행 파일 · 모델 · 기준 답", async ({ page, watch }) => {
+  await openRun(page)
+  const model = await train.downloadBytes(page, page.getByTestId("train-download"))
+  const bundle = await bundleOf(page)
+  const aasx = train.unzip(await train.downloadBytes(page, page.getByTestId("train-artifact-aasx")))
+  await finalCheck(watch, async () => {
+    for (const name of ["entry.py", "reference/input.json", "reference/output.json"]) expect(entry(bundle, name).length).toBeGreaterThan(0)
+    const inside = [...bundle.keys()].filter((name) => name.startsWith("model/"))
+    expect(inside).toHaveLength(1)
+    expect(model.length).toBeGreaterThan(0)
+    expect(entry(bundle, inside[0]).equals(model), "받은 모델 파일 = 묶음 안의 모델").toBe(true)
+    expect([...aasx.keys()]).toContain("[Content_Types].xml")
+  })
+})
+
+test("학17 결과 「등록」 → 그 모델로 추론 — 묶음의 견본 20줄이 기대 답과 같다", async ({ page, watch }, info) => {
+  test.setTimeout(train.TRAIN_WAIT_MS + infer.INFER_WAIT_MS)
+  await openRun(page)
+  const bundle = await bundleOf(page)
+  const given: Record<string, number>[] = JSON.parse(entry(bundle, "reference/input.json").toString("utf8"))
+  const want: Record<string, number>[] = JSON.parse(entry(bundle, "reference/output.json").toString("utf8"))
+  expect(given).toHaveLength(BUNDLE_ROWS)
+  expect(want).toHaveLength(BUNDLE_ROWS)
+  const names = Object.keys(given[0])
+  const file = info.outputPath("bundle-reference.csv")
+  fs.writeFileSync(file, [names, ...given.map((row) => names.map((n) => String(row[n])))].map((r) => r.join(",")).join("\n"))
+
+  await page.getByTestId("train-register").click()
+  const done = page.getByTestId("train-registered")
+  await expect(done).toContainText("등록했습니다", { timeout: train.ENGINE_WAIT_MS })
+  const version = Number((await done.innerText()).match(/모델 버전 (\d+)/)![1])
+  // 등록 직후에는 추론 준비가 돌고 있다.
+  await page.goto(`/register/result/${version}`)
+  await waitPrep(page, "ok")
+  await infer.openInfer(page, version)
+  await infer.uploadCsv(page, file)
+  await infer.runInfer(page, BUNDLE_ROWS)
+  await finalCheck(watch, async () => {
+    const got = await infer.downloadResult(page)
+    expect(got.rows.length, "줄 수").toBe(BUNDLE_ROWS)
+    for (const key of Object.keys(want[0]))
+      expect(infer.filled(got, `예측 ${key}`).map(Number), key).toEqual(want.map((row) => row[key]))
+  })
+  save("trained", { version, title: "학습한 모델", url: `/models/reg-${version}` })
+})
+
+test("학18 끝난 작업 주소에서 새로 고침 — 같은 결과", async ({ page, watch }) => {
+  await openRun(page)
+  const verdict = await page.getByTestId("train-verdict").innerText()
+  const rows = page.getByTestId("train-result-slot").getByRole("row")
+  await expect(rows.first()).toBeVisible()
+  const before = await rows.allInnerTexts()
+  await page.reload()
+  await finalCheck(watch, async () => {
+    await expect(train.trainState(page)).toHaveText("완료")
+    await expect(page.getByTestId("train-job-id")).toHaveText(String(need("trainRun").version))
+    await expect(page.getByTestId("train-verdict")).toHaveText(verdict)
+    await expect(rows).toHaveText(before, { useInnerText: true })
+  })
+})
+
+test("학19 그 모델로 다시 학습, 통과 기준 0.999 — 끝까지 가고 모델을 만들지 않았다고 알린다", async ({ page, watch }) => {
+  test.setTimeout(train.PREPROCESS_WAIT_MS + train.TRAIN_WAIT_MS + 2 * train.ANALYZE_WAIT_MS)
+  await train.preprocess(page, need("trained").version, TABLE.training)
+  await train.toSettings(page)
+  await train.fillSettings(page, { threshold: HARD_THRESHOLD })
+  await train.startTraining(page)
+  // 기준에 못 미치면 작업 상태는 「실패」 로 끝난다.
+  await expect(train.trainState(page)).toHaveText(/^(완료|실패|취소됨)$/, { timeout: train.TRAIN_WAIT_MS })
+  await finalCheck(watch, () =>
+    expect(page.getByTestId("train-verdict")).toHaveText("합격 기준에 못 미쳐 모델을 만들지 않았습니다.", { timeout: train.ENGINE_WAIT_MS }),
+  )
+})

@@ -1,0 +1,6 @@
+Tool wear [min],Type,Process temperature [K],Air temperature [K],Torque [Nm],Rotational speed [rpm]
+0,1,308.6,298.1,42.8,1551
+3,0,308.7,298.2,46.3,1408
+5,0,308.5,298.1,49.4,1498
+143,0,309.1,298.9,4.6,2861
+191,0,309,298.9,65.7,1410
