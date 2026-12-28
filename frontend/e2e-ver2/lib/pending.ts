@@ -1,9 +1,7 @@
 // 고침 대기 표: 시험 번호 → 고치는 카드. 고침이 합쳐지면 그 줄만 지운다.
 import { test } from "@playwright/test"
 
-export const PENDING: Readonly<Record<string, string>> = {
-  등13: "받지 않는 형식의 모델 파일에 실행 코드가 없다고 말함(등록 자동 확인)",
-}
+export const PENDING: Readonly<Record<string, string>> = {}
 
 /**
  * 동료가 쓴 코드에 걸려 우리가 고치지 않는 것(사람 결정 12-29). 지금 동작을 정답으로 적지 않고 까닭을 달아 건너뛴다.

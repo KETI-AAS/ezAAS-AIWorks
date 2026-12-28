@@ -1,4 +1,6 @@
 // 2단계: 엑셀 · 모델 묶음 · 빠진 열 · 적은 줄. 앞 파일과 같은 화면을 이어 쓴다.
+import fs from "node:fs"
+
 import { BAD, BUNDLE, TABLE } from "../lib/data"
 import * as reg from "../lib/register"
 import { expect, finalCheck, test } from "../lib/test"
@@ -24,6 +26,16 @@ test.describe("2단계 한 화면 — 엑셀 · 모델 · 알림", () => {
   test("등13 모델 자리에 깨진 aasx — 지원하지 않는 형식", async ({ form: { page, watch } }) => {
     await reg.chooseModel(page, BAD.brokenAasx)
     await finalCheck(watch, () => expect(reg.modelError(page)).toContainText("지원하지 않는 형식이에요."))
+  })
+
+  test("등31 모델 자리에 .pt 하나 — 받는 형식이라 실행 코드가 있어야 한다고 말한다", async ({ form: { page, watch } }, info) => {
+    const file = info.outputPath("model.pt")
+    fs.writeFileSync(file, "e2e")
+    await reg.chooseModel(page, file)
+    await finalCheck(watch, async () => {
+      await expect(reg.modelError(page)).toContainText("이 모델 파일은 실행 코드(entry.py)가 있어야 합니다")
+      await reg.expectNextOff(page)
+    })
   })
 
   test("등14 모델 자리에 실행 파일 없는 묶음 — 묶음 칸이 까닭을 말한다", async ({ form: { page, watch } }) => {
