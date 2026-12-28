@@ -58,7 +58,7 @@ function emptyRows(draft: Pick<Draft, "datasetFile">): PackageRow[] {
     dirRow("model/"),
     part("model/(모델 파일)", "모델 파일", "waiting", "모델 파일을 올려 주세요", 1),
     dirRow("reference/"),
-    part("reference/input.json", draft.datasetFile ? "데이터셋 앞 줄" : "데이터셋 앞 줄", "waiting", draft.datasetFile ? WAIT_MODEL : WAIT_DATASET, 1),
+    part("reference/input.json", "데이터셋 앞 줄", "waiting", draft.datasetFile ? WAIT_MODEL : WAIT_DATASET, 1),
     part("reference/output.json", "넣지 않음", "none", "없어도 등록돼요", 1),
   ]
 }

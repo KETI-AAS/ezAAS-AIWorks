@@ -114,3 +114,13 @@ test("AASX 의 데이터셋: 파일이면 원래 이름의 File, 여럿이면 �
   assert.equal((await loadHubDataset(5, undefined, answer(JSON.stringify({ state: "not_connected", names: [] })))).kind, "none")
   assert.equal((await loadHubDataset(5, undefined, answer("{}", { status: 502 }))).kind, "failed")
 })
+
+test("데이터 카테고리: 사람 → 파일 확장자 → AAS 차례이고, 이 화면의 고르기 값으로 준다", async () => {
+  const { categoryPick } = await load("lib/register/register-plan.ts")
+  const { DATA_CATEGORIES } = await load("lib/works/register-fields.ts")
+  assert.equal(categoryPick("", null, "표형 데이터"), "표")
+  assert.equal(categoryPick("", { name: "d.csv" }, "이미지 데이터"), "표")
+  assert.equal(categoryPick("오디오 데이터", { name: "d.csv" }, "표형 데이터"), "오디오 데이터")
+  assert.equal(categoryPick("", null, "모르는 말"), "")
+  for (const name of ["d.csv", "d.xlsx", "d.png", "d.wav", "d.mp4"]) assert.ok(DATA_CATEGORIES.includes(categoryPick("", { name }, "")), name)
+})

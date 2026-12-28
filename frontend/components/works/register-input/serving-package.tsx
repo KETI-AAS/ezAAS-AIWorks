@@ -270,7 +270,7 @@ export function PartDetail({ id, leaf, hidden, kind, zip }: { id: string; leaf: 
       {hidden ? null : item && zip ? (
         <TextPreview key={leaf.path} file={zip.file} item={item} />
       ) : (
-        <p className="mt-auto text-xs text-muted-foreground">{kind === "zip" ? "미리보기 없음" : leaf.path.startsWith("model/") ? "에서 올린 파일을 그대로 넣어요 — 미리보기 없음" : "등록할 때 만들어요 — 지금은 미리보기가 없어요"}</p>
+        <p className="mt-auto text-xs text-muted-foreground">{kind === "zip" ? "미리보기 없음" : leaf.path.startsWith("model/") ? "올린 파일을 그대로 넣어요 — 미리보기 없음" : "등록할 때 만들어요 — 지금은 미리보기가 없어요"}</p>
       )}
     </div>
   )

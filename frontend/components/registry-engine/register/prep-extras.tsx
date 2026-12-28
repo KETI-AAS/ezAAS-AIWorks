@@ -44,7 +44,10 @@ export function usePrepExtras({ result, modelTitle, jobId, job, version, finishe
         {job && view.failure ? <PrepFailureCard failure={view.failure} engineDetail={view.engineDetail} onReprepare={onReprepare} reprepare={reprepare} /> : null}
         {view.strip ? (
           <Fold label="준비 단계 보기" testId="prep-stages">
-            <PrepStrip strip={view.strip} queue={view.queue} running={view.phase === "running"} />
+            {/* 카드가 반 폭이라 다섯 칸을 옆으로 놓으면 글자가 꺾인다 — 아래로 쌓는다 */}
+            <div className="[&_ol]:!grid-cols-1">
+              <PrepStrip strip={view.strip} queue={view.queue} running={view.phase === "running"} />
+            </div>
           </Fold>
         ) : null}
         <Fold label="준비 로그 보기" testId="prep-logs">

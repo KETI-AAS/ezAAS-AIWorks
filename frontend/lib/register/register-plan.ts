@@ -7,8 +7,9 @@ import { columnChoices, defaultPick, pickHead } from "@/lib/register/bundle/inpu
 import { aasOrderedColumns, judgeMaterials, type Judged, type Materials } from "@/lib/register/bundle/materials"
 import { extensionOf } from "@/lib/register/bundle/tools"
 import { datasetReadView, type DatasetReadView } from "@/lib/register/dataset-read"
-import type { AasFacts, DraftCheck, FileReads } from "@/lib/register/draft"
+import { categoryFromFile, type AasFacts, type DraftCheck, type FileReads } from "@/lib/register/draft"
 import { truthOfFacts } from "@/lib/register/input-truth"
+import { DATA_CATEGORIES } from "@/lib/works/register-fields"
 
 export type JudgeAsk = {
   modelFileName: string
@@ -22,6 +23,16 @@ export type JudgeAsk = {
   /** AAS 입력 이름(번호 순서). AAS 에 순서가 없으면 비운다. 모두 데이터셋에 있으면 그 열만 이 순서로 쓴다 */
   inputOrder?: readonly string[] | null
 }
+
+/** 우리 읽기의 카테고리 낱말 → 이 화면의 고르기 값. 표만 이름이 다르다. 목록에 없으면 빈 글. */
+const listedCategory = (word: string) => {
+  const value = word === "표형 데이터" ? "표" : word
+  return (DATA_CATEGORIES as readonly string[]).includes(value) ? value : ""
+}
+
+/** 데이터 카테고리: 사람이 고른 값 → 데이터셋 파일 확장자 → AAS 의 파일 형식(draft.ts categoryOf 와 같은 차례). */
+export const categoryPick = (chosen: string, file: { name: string } | null, aasCategory: string) =>
+  chosen || listedCategory(categoryFromFile(file)) || listedCategory(aasCategory)
 
 export const ONNX_NO_ORDER = "ONNX 모델은 입력 열의 순서를 알아야 해요. 이 AAS 에는 모델 입력의 순서가 적혀 있지 않아 등록할 수 없어요."
 const NO_COLUMNS = "데이터셋 파일에 모델 입력으로 쓸 숫자 열이 없어요."

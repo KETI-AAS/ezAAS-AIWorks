@@ -48,7 +48,7 @@ import { aasDatasetUri, loadRegisteredDatasets, reusableDataset, type Registered
 import { loadHubDataset, type HubDataset } from "@/lib/register/hub-dataset"
 import { aasFactsOf, pathOfFile, TITLE_MAX, type FileReads, type MissingKey } from "@/lib/register/draft"
 import { servedFileName } from "@/lib/register/language-gate"
-import { aasInputOrder, datasetView, inputPick, modelFileProblem, registerPlan } from "@/lib/register/register-plan"
+import { aasInputOrder, categoryPick, datasetView, inputPick, modelFileProblem, registerPlan } from "@/lib/register/register-plan"
 import {
   DATA_CATEGORIES,
   dataCategoryLabel,
@@ -86,8 +86,6 @@ function groupStatus(group: Group, errors: FieldErrors): GroupStatus {
 
 const dateText = (v: string | null) => (v ? v.slice(0, 10) : "—")
 
-/** AAS 의 파일 형식이 말하는 데이터 카테고리. 고르기 목록에 없거나 모르면 빈칸. */
-const aasCategory = (category: string) => ((DATA_CATEGORIES as readonly string[]).includes(category) ? category : "")
 
 /** 확인할 것의 칸 이름 → 이 화면의 칸 */
 const FIX_FIELD: Partial<Record<MissingKey, [Group, string]>> = { "dataset.file": ["dataset", "file"], "model.file": ["model", "file"], "model.task": ["model", "task"] }
@@ -148,7 +146,15 @@ export function RegisterWorkflow() {
   const facts = useMemo(() => (env ? aasFactsOf(env) : null), [env])
   // 같은 데이터셋 주소로 이미 등록돼 있으면 제목은 그 이름이다(서비스가 이름을 바꾸지 않는다). 검사 · 검토 · 등록이 모두 이 값을 본다.
   const reuse = useMemo(() => (env ? reusableDataset(registered, aasDatasetUri(env)) : null), [env, registered])
-  const datasetForm = useMemo(() => (reuse ? { ...typedDataset, title: reuse.name.slice(0, TITLE_MAX) } : typedDataset), [typedDataset, reuse])
+  // 데이터 카테고리는 사람이 고르기 전까지 파일 · AAS 가 말한 값을 보인다. typedDataset 에는 사람이 적은 것만 있다.
+  const datasetForm = useMemo(
+    () => ({
+      ...typedDataset,
+      dataCategory: categoryPick(typedDataset.dataCategory, datasetFile, facts?.category ?? ""),
+      ...(reuse ? { title: reuse.name.slice(0, TITLE_MAX) } : {}),
+    }),
+    [typedDataset, reuse, datasetFile, facts],
+  )
 
   /* AAS 에서 모델 서브모델을 찾아 읽기 전용 값을 꺼낸다. */
 
@@ -269,8 +275,6 @@ export function RegisterWorkflow() {
       clearDraft()
       // AAS Labeled 에 Classification · Regression 가운데 하나만 채워져 있으면 그것을 미리 고른다. 알 수 없으면 비워 둔다.
       setModelForm({ ...emptyModel(), task: TASK_OF_PROBLEM[aasProblem(next.environment)] ?? "" })
-      // 데이터 카테고리도 AAS 의 파일 형식으로 미리 고른다. 사람이 바꿀 수 있다.
-      setDatasetForm({ ...emptyDataset(), dataCategory: aasCategory(aasFactsOf(next.environment).category) })
       void fetchHubDataset(next.item.instance_key)
     }
     setDraftKey(next.item.instance_key)
