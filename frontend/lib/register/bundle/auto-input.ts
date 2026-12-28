@@ -9,7 +9,7 @@ export const AUTO_ROWS_MAX = 100
 export const AUTO_READ_BYTES = 1_000_000
 
 // 못 읽은 까닭마다 다른 글. 분류 값 읽기(pcb-defaults)도 같은 까닭이면 같은 글을 쓴다.
-export const AUTO_NOT_CSV = "데이터셋 파일이 CSV 가 아니라 읽지 못했어요. CSV 파일로 바꿔 올려 주세요."
+export const AUTO_NOT_CSV = "데이터셋 파일이 CSV · 엑셀(xlsx)이 아니라 읽지 못했어요. CSV 나 엑셀(xlsx) 파일로 바꿔 올려 주세요."
 export const DATASET_NOT_UTF8 = "데이터셋 파일이 UTF-8 로 저장되지 않아 읽지 못했어요. 엑셀에서 「CSV UTF-8」 로 다시 저장해 올려 주세요."
 export const DATASET_NO_ROWS = "데이터셋 파일에 열 이름 줄과 값 줄이 모두 있어야 해요. 파일 내용을 확인해 주세요."
 export const AUTO_BAD_NAMES = "데이터셋 첫 줄에 비었거나 겹치는 열 이름이 있어요. 열 이름을 고쳐 다시 올려 주세요."
