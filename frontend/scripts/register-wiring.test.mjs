@@ -47,14 +47,12 @@ const { sample } = await load("lib/data-source/sample.ts")
 const { RegisterWorkflow } = await load("components/registry-engine/register/register-workflow.tsx")
 const F = await load("components/registry-engine/register/register-form.tsx")
 const { HubDatasetLine, ModelAutoCheck, RegisterNotices } = await load("components/registry-engine/register/auto-check.tsx")
-const { ExcelSheetLine } = await load("components/registry-engine/register/excel-sheet.tsx")
 const { DatasetRead } = await load("components/works/register-input/dataset-read.tsx")
 const { HubList } = await load("components/works/hub-pick/hub-list.tsx")
 const { HubTree } = await load("components/works/hub-pick/hub-tree.tsx")
 const { aasFactsOf } = await load("lib/register/draft.ts")
 const { aasInputOrder } = await load("lib/register/register-plan.ts")
 const { readZip, itemText } = await load("lib/register/bundle/zip-top.ts")
-const { storeZip } = await load("lib/register/bundle/store-zip.ts")
 const { parseReference } = await load("lib/register/bundle/reference.ts")
 
 /* ── 자료: 견본 Hub 항목에 순서 있는 AAS 입력 둘을 더한다. 데이터셋의 열 순서는 AAS 와 반대다. ── */
@@ -221,42 +219,4 @@ test("3단계 「고치러 가기」 는 2단계로 돌아가 그 칸에 초점�
   assert.equal(reviewPanel(), undefined, "2단계로 돌아가야 한다")
   assert.deepEqual(lookedUp, [id], "고칠 칸을 찾아가야 한다")
   assert.deepEqual(focused, [id], "고칠 칸에 초점을 둬야 한다")
-})
-
-/** 글 칸만 든 엑셀 하나(시트 하나). */
-async function excel(name, rows) {
-  const cell = (v) => `<c t="inlineStr"><is><t>${v}</t></is></c>`
-  const parts = {
-    "xl/workbook.xml": '<workbook><sheets><sheet name="S" sheetId="1" r:id="r1"/></sheets></workbook>',
-    "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="r1" Type="x/worksheet" Target="worksheets/s.xml"/></Relationships>',
-    "xl/worksheets/s.xml": `<worksheet><sheetData>${rows.map((r) => `<row>${r.map(cell).join("")}</row>`).join("")}</sheetData></worksheet>`,
-  }
-  return new File([await storeZip(Object.entries(parts).map(([n, text]) => ({ name: n, data: new Blob([text]) })))], name)
-}
-
-test("엑셀에 맞히는 열이 없다는 판정은 엑셀 안내에 넘어가고, 열이 맞으면 넘어가지 않는다", async () => {
-  view = mount(RegisterWorkflow)
-  await pick(ITEM)
-  const upload = async (file) => {
-    field("dataset", "file").props.onChange(file)
-    await view.until(() => view.find(ExcelSheetLine).props.excel?.read?.ok && view.find(DatasetRead)?.props.view?.state === "read", "엑셀 읽기")
-    await view.settle()
-    return view.find(ExcelSheetLine).props.mismatch
-  }
-  assert.equal(await upload(await excel("no-target.xlsx", [["heat", "pressure", "memo"], ["1", "2", "3"]])), true)
-  assert.equal(await upload(await excel("good.xlsx", [["heat", "pressure", "target"], ["1", "2", "3"]])), false)
-})
-
-test("못 읽은 데이터셋은 고른 모델 파일이 하나일 때만 빨갛게 말한다(묶음 zip 은 막히지 않는다)", async () => {
-  view = mount(RegisterWorkflow)
-  await pick(ITEM)
-  field("dataset", "file").props.onChange(new File(["heat,pressure,target\n1,2,3,4\n"], "bad-rows.csv"))
-  const severe = async (model) => {
-    field("model", "file").props.onChange(model)
-    await view.settle()
-    const shown = await view.until(() => view.findAll(DatasetRead).find((d) => d.props.view?.state === "unreadable"), "못 읽은 까닭")
-    return shown.props.view.severe
-  }
-  assert.equal(await severe(goodModel()), true)
-  assert.equal(await severe(new File(["x"], "m.zip")), false)
 })

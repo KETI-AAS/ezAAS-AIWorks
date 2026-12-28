@@ -59,7 +59,7 @@ test("AASX 데이터셋 줄: 상태마다 글이 있고, 자리가 비었거나 
   const csv = new File(["a"], "d.csv")
   const xlsx = new File(["a"], "d.xlsx")
   assert.match(line({ kind: "file", file: csv }, csv), /가져왔어요\. 다른 파일로/)
-  assert.match(line({ kind: "file", file: xlsx }, xlsx), /가져왔어요\. 다른 파일로/)
+  assert.match(line({ kind: "file", file: xlsx }, xlsx), /CSV 만 읽을 수 있어요/)
   assert.match(line({ kind: "choose", names: ["a.csv", "b.csv"] }), /a\.csv<\/button>.*b\.csv<\/button>/)
   assert.match(line({ kind: "no_table" }), /데이터셋이 아니에요/)
   assert.match(line({ kind: "not_utf8" }), /UTF-8 로 저장되지 않아/)

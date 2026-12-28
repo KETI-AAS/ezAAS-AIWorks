@@ -138,7 +138,7 @@ export function registerPlan(p: PlanInput): RegisterPlan {
   const gap = !single
     ? null
     : !p.datasetFile
-      ? "모델 파일 하나로 올릴 때는 데이터셋 파일(CSV · 엑셀 xlsx)을 함께 골라야 해요. 첫 줄로 기준 입력을 채웁니다."
+      ? "모델 파일 하나로 올릴 때는 데이터셋 파일(CSV)을 함께 골라야 해요. 첫 줄로 기준 입력을 채웁니다."
       : reading
         ? "데이터셋 파일을 읽고 있어요."
         : (judged?.gap ?? null)

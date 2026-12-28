@@ -139,7 +139,7 @@ test("못 읽은 데이터셋: 까닭마다 글이 다르고, 「다음」 을 �
     return { view, blocked: !labels.ok || gap !== null, texts: [view.reason, labels.reason ?? "", gap ?? ""].join(" ") }
   }
   const cases = [
-    [new File(["PAR1"], "d.parquet"), /CSV · 엑셀\(xlsx\)이 아니라/, true],
+    [new File(["PK"], "d.xlsx"), /CSV 가 아니라/, true],
     [new File([new Uint8Array([0xbf, 0xc2, 0x2c, 0x79, 0x0a, 0x31, 0x2c, 0x32, 0x0a])], "d.csv"), /UTF-8 로 저장되지 않아/, true],
     [csv("a,y\n"), /값 줄이 모두 있어야/, true],
     [csv("a,a,y\n1,2,3\n"), /겹치는 열 이름/, false],

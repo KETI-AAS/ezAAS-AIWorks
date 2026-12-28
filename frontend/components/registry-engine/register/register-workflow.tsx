@@ -25,7 +25,6 @@ import {
   type Group,
 } from "@/components/registry-engine/register/register-form"
 import { HubDatasetLine, ModelAutoCheck, RegisterNotices, useModelRead } from "@/components/registry-engine/register/auto-check"
-import { ExcelSheetLine, useTableFile } from "@/components/registry-engine/register/excel-sheet"
 import { InstanceSummary } from "@/components/registry-engine/register/instance-summary"
 import { RegisterHeader } from "@/components/registry-engine/register/register-header"
 import { DatasetRead } from "@/components/works/register-input/dataset-read"
@@ -130,8 +129,6 @@ export function RegisterWorkflow() {
     }
   }, [])
   const modelRead = useModelRead(modelFile)
-  // 고른 파일(datasetFile)은 칸에 보이는 것이고, 읽고 올리는 것은 tableFile 이다. CSV 면 둘이 같고, 엑셀이면 고른 시트를 바꾼 CSV 다.
-  const { table: tableFile, error: tableError, excel, chooseSheet } = useTableFile(datasetFile)
 
   // 고른 Instance 의 AASX 에 데이터 표가 들어 있으면 데이터셋 칸을 채운다. 그 사이 사람이 올린 파일이 있으면 그대로 둔다.
   const [hubDataset, setHubDataset] = useState<HubDataset | { kind: "loading" } | null>(null)
@@ -173,37 +170,37 @@ export function RegisterWorkflow() {
 
   // registry 0267: 데이터셋 파일을 고르면 AAS 의 맞히는 열을 그 머리에서 찾아 분류 값을 읽는다(pcb-defaults).
   useEffect(() => {
-    if (!tableFile || tableError) {
-      setDatasetLabels(tableError ? { ok: false, reason: tableError } : null)
+    if (!datasetFile) {
+      setDatasetLabels(null)
       return
     }
     let alive = true
     setDatasetLabels(null)
-    labelsFromDataset(tableFile, liveTarget).then((r) => {
+    labelsFromDataset(datasetFile, liveTarget).then((r) => {
       if (alive) setDatasetLabels(r)
     })
     return () => {
       alive = false
     }
-  }, [tableFile, tableError, liveTarget])
+  }, [datasetFile, liveTarget])
 
   // 데이터셋 파일을 고르면 앞 줄을 읽어 열 목록을 만들고, AAS 입력과 같은 숫자 열을 처음 값으로 고른다.
   const liveAasInputs = useMemo(() => (env ? aasInputNames(env) : []), [env])
   useEffect(() => {
-    if (!tableFile || tableError) {
-      setDatasetHead(tableError ? { ok: false, reason: tableError } : null)
+    if (!datasetFile) {
+      setDatasetHead(null)
       return
     }
     let alive = true
     setDatasetHead(null)
-    readDatasetHead(tableFile, liveTarget).then((head) => {
+    readDatasetHead(datasetFile, liveTarget).then((head) => {
       if (!alive) return
       setDatasetHead(head)
     })
     return () => {
       alive = false
     }
-  }, [tableFile, tableError, liveTarget, liveAasInputs])
+  }, [datasetFile, liveTarget, liveAasInputs])
   // 모델 입력 열은 화면에서 고르지 않는다: AAS 입력과 이름이 같은 숫자 열, 없으면 숫자 열 전부(맞히는 열 제외).
   // 모델 파일 하나로 올리는 길에서만 쓰인다(.zip 묶음은 자기 기준 입력을 가진다).
   const picks = inputPick(datasetHead, liveAasInputs)
@@ -229,8 +226,7 @@ export function RegisterWorkflow() {
         }
       : null,
   })
-  const reads: FileReads = { of: { dataset: tableFile, input: null, answer: null }, head: datasetHead, labels: datasetLabels, input: null, answer: null }
-  const datasetRead = facts && tableFile && !tableError ? datasetView(tableFile, reads, facts, picks, modelFile) : null
+  const reads: FileReads = { of: { dataset: datasetFile, input: null, answer: null }, head: datasetHead, labels: datasetLabels, input: null, answer: null }
 
   /* 필수 칸 · 등록 조건 */
   const modelErrors = validateModel(modelForm, modelFile)
@@ -251,7 +247,7 @@ export function RegisterWorkflow() {
           : { ok: true }
   const notices =
     facts && liveInference
-      ? noticesBefore({ path: pathOfFile(modelFile), modelFile, datasetFile: tableFile, answerFile: null, model: { task: modelForm.task } }, facts, { inference: liveInference, passThrough: plan.check.passThrough }, reads)
+      ? noticesBefore({ path: pathOfFile(modelFile), modelFile, datasetFile, answerFile: null, model: { task: modelForm.task } }, facts, { inference: liveInference, passThrough: plan.check.passThrough }, reads)
       : []
 
   const showError = (g: Group, k: string) => attempted || touched.has(`${g}.${k}`)
@@ -325,11 +321,11 @@ export function RegisterWorkflow() {
     setRegError(null)
     // registry 0267: .zip 이면 그대로, 모델 파일 하나면 데이터셋 첫 줄로 기준 입력을 채운 엔진 묶음을 짓는다.
     const body = liveInference.body
-    const built = isZipName(modelFile.name) || !tableFile
+    const built = isZipName(modelFile.name) || !datasetFile
       ? { ok: true as const, file: await toModelBundle(modelFile) }
       : await bundleFromDataset({
           model: modelFile,
-          dataset: tableFile,
+          dataset: datasetFile,
           target: body.output_target.value,
           problem: body.problem.value,
           classValues: body.class_values.value,
@@ -343,7 +339,7 @@ export function RegisterWorkflow() {
       return
     }
     // 데이터셋 파일이 있으면 먼저 올리고 그 지문을 등록 요청에 싣는다(학습 데이터셋으로 이어짐).
-    const r = await uploadThenRegister(tableFile, (datasetSha256) =>
+    const r = await uploadThenRegister(datasetFile, (datasetSha256) =>
       registerModel({
         hubInstanceKey: String(picked.item.instance_key),
         modelName: modelForm.title.trim(),
@@ -508,10 +504,9 @@ export function RegisterWorkflow() {
                       />
                     </div>
                     <HubDatasetLine got={hubDataset} current={datasetFile} onChoose={(name) => void fetchHubDataset(picked.item.instance_key, name)} />
-                    <ExcelSheetLine excel={excel} mismatch={datasetRead?.state === "read" && datasetRead.verdict.tone === "fail"} onChoose={chooseSheet} />
-                    {datasetRead ? (
+                    {facts && datasetFile ? (
                       <div className="md:col-span-2">
-                        <DatasetRead view={datasetRead} />
+                        <DatasetRead view={datasetView(datasetFile, reads, facts, picks, modelFile)} />
                       </div>
                     ) : null}
                     <SelectField
@@ -620,7 +615,7 @@ export function RegisterWorkflow() {
                       { label: "키워드", value: datasetForm.keywords.join(", ") },
                       { label: "공개 범위", value: datasetForm.visibility },
                     ],
-                    file: datasetFile ? `${datasetFile.name} · ${formatSize(datasetFile.size)}${excel?.read?.ok ? ` · 시트 〈${excel.sheets[excel.sheet]}〉` : ""}` : undefined,
+                    file: datasetFile ? `${datasetFile.name} · ${formatSize(datasetFile.size)}` : undefined,
                   },
                   model: {
                     fields: [

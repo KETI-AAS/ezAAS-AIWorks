@@ -9,7 +9,7 @@ export const AUTO_ROWS_MAX = 100
 export const AUTO_READ_BYTES = 1_000_000
 
 // 못 읽은 까닭마다 다른 글. 분류 값 읽기(pcb-defaults)도 같은 까닭이면 같은 글을 쓴다.
-export const AUTO_NOT_CSV = "데이터셋 표가 아니에요. CSV · 엑셀(xlsx)이 아니라 읽지 못했어요. CSV 나 엑셀(xlsx) 파일로 바꿔 올려 주세요."
+export const AUTO_NOT_CSV = "데이터셋 파일이 CSV 가 아니라 읽지 못했어요. CSV 파일로 바꿔 올려 주세요."
 export const DATASET_EMPTY = "빈 파일이에요. 열 이름 줄과 자료 줄이 든 파일을 올려 주세요."
 export const DATASET_SEMICOLON = "열을 「;」 로 나눈 파일이에요. 열 나누는 글자를 쉼표(,)로 바꿔 저장해 올려 주세요."
 export const DATASET_HEADER_ONLY = "열 이름 줄만 있고 자료 줄이 없어요. 열 이름 줄과 값 줄이 모두 있어야 해요."
