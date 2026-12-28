@@ -104,3 +104,13 @@ test("읽은 결과: 빠진 입력 열은 사실만 말하고 할 일을 시키�
   assert.deepEqual([gone.tone, gone.title, gone.todo], ["info", "AAS 입력 열 1개는 데이터셋에 없어요", null])
   assert.equal((await viewOf("a,b\n1,2\n")).verdict.tone, "fail")
 })
+
+test("AASX 의 데이터셋: 파일이면 원래 이름의 File, 여럿이면 이름들, 못 받으면 failed 이고 지어내지 않는다", async () => {
+  const { loadHubDataset } = await load("lib/register/hub-dataset.ts")
+  const answer = (body, init) => async () => new Response(body, init)
+  const got = await loadHubDataset(5, undefined, answer("a,y\n1,2\n", { headers: { "content-disposition": "attachment; filename=\"download.csv\"; filename*=UTF-8''%EB%8D%B0%EC%9D%B4%ED%84%B0.csv" } }))
+  assert.deepEqual([got.kind, got.file.name, await got.file.text()], ["file", "데이터.csv", "a,y\n1,2\n"])
+  assert.deepEqual(await loadHubDataset(5, undefined, answer(JSON.stringify({ state: "choose", names: ["a.csv", "b.csv"] }))), { kind: "choose", names: ["a.csv", "b.csv"] })
+  assert.equal((await loadHubDataset(5, undefined, answer(JSON.stringify({ state: "not_connected", names: [] })))).kind, "none")
+  assert.equal((await loadHubDataset(5, undefined, answer("{}", { status: 502 }))).kind, "failed")
+})

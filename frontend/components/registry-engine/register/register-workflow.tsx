@@ -7,7 +7,7 @@
 // 「자산 검증」 은 등록 뒤 결과 화면(/register/result/[versionId])이 엔진의 실제 검사로 보여 준다.
 import { AlertTriangle, ArrowLeft, Check, Loader2, Lock, Pencil, RotateCcw } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
@@ -24,7 +24,7 @@ import {
   formatSize,
   type Group,
 } from "@/components/registry-engine/register/register-form"
-import { ModelAutoCheck, RegisterNotices, useModelRead } from "@/components/registry-engine/register/auto-check"
+import { HubDatasetLine, ModelAutoCheck, RegisterNotices, useModelRead } from "@/components/registry-engine/register/auto-check"
 import { InstanceSummary } from "@/components/registry-engine/register/instance-summary"
 import { RegisterHeader } from "@/components/registry-engine/register/register-header"
 import { DatasetRead } from "@/components/works/register-input/dataset-read"
@@ -45,6 +45,7 @@ import { readDatasetHead, type DatasetHead } from "@/lib/register/bundle/auto-in
 import { aasInputNames } from "@/lib/register/bundle/input-columns"
 import { noticesBefore } from "@/lib/register/before-register"
 import { aasDatasetUri, loadRegisteredDatasets, reusableDataset, type RegisteredDataset } from "@/lib/register/dataset-reuse"
+import { loadHubDataset, type HubDataset } from "@/lib/register/hub-dataset"
 import { aasFactsOf, pathOfFile, TITLE_MAX, type FileReads, type MissingKey } from "@/lib/register/draft"
 import { servedFileName } from "@/lib/register/language-gate"
 import { aasInputOrder, datasetView, inputPick, modelFileProblem, registerPlan } from "@/lib/register/register-plan"
@@ -130,6 +131,18 @@ export function RegisterWorkflow() {
     }
   }, [])
   const modelRead = useModelRead(modelFile)
+
+  // 고른 Instance 의 AASX 에 데이터 표가 들어 있으면 데이터셋 칸을 채운다. 그 사이 사람이 올린 파일이 있으면 그대로 둔다.
+  const [hubDataset, setHubDataset] = useState<HubDataset | { kind: "loading" } | null>(null)
+  const latestKey = useRef<number | null>(null)
+  async function fetchHubDataset(key: number, name?: string) {
+    latestKey.current = key
+    setHubDataset({ kind: "loading" })
+    const got = await loadHubDataset(key, name)
+    if (latestKey.current !== key) return
+    setHubDataset(got)
+    if (got.kind === "file") setDatasetFile((now) => (now && !name ? now : got.file))
+  }
 
   const env = picked?.environment ?? null
   const facts = useMemo(() => (env ? aasFactsOf(env) : null), [env])
@@ -258,6 +271,7 @@ export function RegisterWorkflow() {
       setModelForm({ ...emptyModel(), task: TASK_OF_PROBLEM[aasProblem(next.environment)] ?? "" })
       // 데이터 카테고리도 AAS 의 파일 형식으로 미리 고른다. 사람이 바꿀 수 있다.
       setDatasetForm({ ...emptyDataset(), dataCategory: aasCategory(aasFactsOf(next.environment).category) })
+      void fetchHubDataset(next.item.instance_key)
     }
     setDraftKey(next.item.instance_key)
     setPicked(next)
@@ -485,6 +499,7 @@ export function RegisterWorkflow() {
                         }}
                       />
                     </div>
+                    <HubDatasetLine got={hubDataset} current={datasetFile} onChoose={(name) => void fetchHubDataset(picked.item.instance_key, name)} />
                     {facts && datasetFile ? (
                       <div className="md:col-span-2">
                         <DatasetRead view={datasetView(datasetFile, reads, facts, picks)} />
