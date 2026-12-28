@@ -1,7 +1,7 @@
 // 결과 화면: 정답 비교 · 큰 추론 · 복사 · 양식 · 파일 이름.
 import path from "node:path"
 
-import { downloadOf, expectedOf, parseCsv, readDownloadCsv } from "../lib/csv"
+import { column, downloadOf, expectedOf, parseCsv, readDownloadCsv } from "../lib/csv"
 import { TABLE } from "../lib/data"
 import * as infer from "../lib/infer"
 import { need } from "../lib/state"
@@ -24,6 +24,22 @@ for (const { title, file, matched, ratio } of ANSWERS)
       await expect(scores.getByText(ratio, { exact: true })).toBeVisible()
     })
   })
+
+test("추25 분류 결과 — 평균 대신 값마다 개수, 받은 CSV 의 판정을 센 것과 같다", async ({ page, watch }) => {
+  await infer.openInfer(page, need("probability").version)
+  await infer.uploadCsv(page, TABLE.answers)
+  await infer.runInfer(page, 20)
+  const counts = page.locator('dl[aria-label="값마다 개수"]')
+  await finalCheck(watch, async () => {
+    const got = column(await infer.downloadResult(page), "예측 machine_failure").map(Number)
+    const count = (label: number) => got.filter((v) => v === label).length
+    expect(count(0) + count(1)).toBe(20)
+    expect(Math.min(count(0), count(1)), "두 값이 다 나와야 센 것을 가른다").toBeGreaterThan(0)
+    for (const label of [0, 1])
+      await expect(counts.locator("div").filter({ has: page.getByText(`예측 ${label}`, { exact: true }) }).getByRole("definition")).toHaveText(`${count(label)}개`)
+    await expect(page.locator('dl[aria-label="요약"]')).toHaveCount(0)
+  })
+})
 
 test("추08 큰 추론 — 1만 줄 결과 CSV 가 빈 예측 없이 기대 답과 같다", async ({ page, watch }) => {
   await infer.openInfer(page, need("probability").version)

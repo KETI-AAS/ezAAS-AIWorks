@@ -33,7 +33,7 @@ export async function openInfer(page: Page, version: number) {
   await switchTo(page, "직접 입력")
 }
 
-/** 파일을 고르기만 한다. 받지 않는 형식은 이름이 뜨지 않아 기다리지 않는다. */
+/** 파일을 고르기만 한다. 화면이 읽을 때까지 기다리지 않는다. */
 export async function chooseCsv(page: Page, file: string) {
   await switchTo(page, "CSV")
   await page.getByLabel("CSV 파일").setInputFiles(file)

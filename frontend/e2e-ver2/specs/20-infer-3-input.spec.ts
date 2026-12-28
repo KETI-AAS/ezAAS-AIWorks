@@ -78,6 +78,19 @@ test("추20 CSV 추론 — 빈 파일 · 제목만 있는 파일을 고르자마
   })
 })
 
+test("추26 CSV 추론 — 고른 CSV 뒤에 엑셀을 고르면 까닭을 말하고 「추론하기」 꺼짐", async ({ page, watch }) => {
+  await infer.openInfer(page, need("probability").version)
+  const sent = infer.watchSends(page)
+  await infer.uploadCsv(page, TABLE.inRef)
+  await expect(infer.runButton(page)).toBeEnabled()
+  await infer.chooseCsv(page, TABLE.twoSheets)
+  await finalCheck(watch, async () => {
+    await expect(page.getByText("이 형식은 올릴 수 없어요 — CSV 파일만 올릴 수 있어요", { exact: true })).toBeVisible()
+    await expect(infer.runButton(page)).toBeDisabled()
+    expect(sent).toEqual([])
+  })
+})
+
 // 「없는 패키지」 판은 등20 이 새 판으로 바꿔 추론 주소가 없는 쪽(404)이 된다. 바뀌지 않는 준비 실패 판을 쓴다.
 test("추19 준비 실패 모델의 추론 화면 — 까닭이 보이고 「추론하기」 를 누를 수 없다", async ({ page, watch }) => {
   await page.goto(`/models/reg-${need("crash").version}/deploy`)

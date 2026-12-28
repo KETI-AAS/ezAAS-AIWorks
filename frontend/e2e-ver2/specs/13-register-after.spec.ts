@@ -1,5 +1,5 @@
 // 등록이 생긴 뒤의 1 · 2 · 3단계. 앞 등록(등16 · 17)이 있어야 한다.
-import { BUNDLE, INSTANCE, MODEL_TITLE } from "../lib/data"
+import { BUNDLE, DATASET_TITLE, INSTANCE, MODEL_TITLE } from "../lib/data"
 import * as reg from "../lib/register"
 import { need } from "../lib/state"
 import { expect, finalCheck, test } from "../lib/test"
@@ -41,6 +41,18 @@ test("등29 같은 AAS 의 데이터셋 자리 — 언제 새 버전이 되는�
       "파일과 AAS 의 데이터셋 정보가 모두 같으면 기존 판을 그대로 쓰고, 하나라도 다르면 새 판으로 들어가요.",
     ),
   )
+})
+
+test("등32 이미 있는 데이터셋 — 2 · 3단계 모두 어디로 연결되는지 말한다", async ({ page, watch }) => {
+  need("normal")
+  const text = `등록하면 이미 있는 데이터셋 〈${DATASET_TITLE}〉 에 연결돼요. 데이터셋 제목은 바뀌지 않아요.`
+  await reg.pickInstance(page, INSTANCE.normal)
+  await reg.fillForm(page, { title: "e2e 연결 안내 확인", bundle: BUNDLE.normal })
+  await finalCheck(watch, async () => {
+    await expect(reg.reuseNotice(page)).toContainText(text)
+    await reg.toReview(page)
+    await expect(reg.reuseNotice(page)).toContainText(text)
+  })
 })
 
 test("등30 2단계 「제목」 이름표를 누름 — 제목 입력 칸에 커서가 간다", async ({ page, watch }) => {

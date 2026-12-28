@@ -57,6 +57,23 @@ test("학16 모델 · 묶음 · AASX 받기 — 셋 다 풀리고 묶음에 실�
   })
 })
 
+test("학27 결과 등록 이름 — 같은 이름은 알리기만, 100자를 넘으면 「등록」 꺼짐", async ({ page, watch }) => {
+  const { title } = need("normal")
+  await openRun(page)
+  const [name, button] = [page.getByTestId("train-register-name"), page.getByTestId("train-register")]
+  await expect(name).toBeEnabled()
+  await name.fill(title)
+  await finalCheck(watch, async () => {
+    await expect(page.getByTestId("train-register-same-name")).toHaveText("같은 이름의 모델이 이미 있어요. 그대로 등록하면 목록에서 둘을 구분하기 어려워요.")
+    await expect(button).toBeEnabled()
+    await name.fill("가".repeat(101))
+    await expect(page.getByText("이름은 100자 이내로 적어 주세요.", { exact: true })).toBeVisible()
+    await expect(button).toBeDisabled()
+    await name.fill("가".repeat(100))
+    await expect(button).toBeEnabled()
+  })
+})
+
 test("학17 결과 「등록」 → 그 모델로 추론 — 묶음의 견본 20줄이 기대 답과 같다", async ({ page, watch }, info) => {
   test.setTimeout(train.TRAIN_WAIT_MS + infer.INFER_WAIT_MS)
   await openRun(page)
