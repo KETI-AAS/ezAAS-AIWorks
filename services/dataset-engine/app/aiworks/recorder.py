@@ -261,6 +261,27 @@ class AiWorksRecorder:
             row = cur.fetchone()
         return row[0] if row else None
 
+    def train_target(self, rs: Any) -> Optional[str]:
+        """요구조건(모델 AAS)의 학습 계약이 정한 정답 열 이름. 모델이 미등록이거나 계약이 아직 없으면 None.
+
+        계약은 AI 엔진이 판정하고 RegistryEngine 이 짝 데이터셋의 현재 판 metadata.aiworks_train_contract 에
+        판 번호를 열쇠로 적어 둔 것이다. 여기서는 읽기만 한다."""
+        with self.tx() as cur:
+            try:
+                model_id, version_id = self._model(cur, rs)
+            except AiWorksError:
+                return None  # 미등록 모델도 요구조건은 읽을 수 있다 — 저장(빌드) 때 사유와 함께 막힌다
+            cur.execute(
+                """
+                SELECT v.metadata -> 'aiworks_train_contract' -> %s::text -> 'target' ->> 'name'
+                  FROM (SELECT c.ai_dataset_id FROM aas_composition c WHERE c.ai_model_id = %s
+                         ORDER BY c.aas_composition_id DESC LIMIT 1) pair
+                  JOIN ai_dataset d ON d.ai_dataset_id = pair.ai_dataset_id AND d.deleted_at IS NULL
+                  JOIN dataset_version v ON v.aid_version_id = d.current_dataset_version_id
+                """, (str(version_id), model_id))
+            row = cur.fetchone()
+        return row[0] if row else None
+
     def _reference_dataset(self, cur, ai_model_id: int) -> Optional[dict]:
         """모델 쌍(aas_composition)의 기준 데이터셋 — 매핑·값 범위 비교의 기준 (표준 데이터 파일)."""
         cur.execute(

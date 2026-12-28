@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -230,3 +231,35 @@ def test_files_are_removed_when_db_record_fails(aiworks_client, schema, aas_env,
         c.post(f"/api/v1/mapping/builds/{bid}/standard", json={})
     assert [k for k in store.list_keys(BUCKETS.standard) if f"/{bid}/" in k] == []
     assert _q(schema, "SELECT standard_storage_object_id FROM dataset_build")[0][0] is None
+
+
+def _contract(schema: str, vid: int, target: str) -> None:
+    """RegistryEngine 이 짝 데이터셋의 현재 판에 적는 학습 계약과 같은 자리 · 같은 꼴."""
+    mid = _q(schema, "SELECT ai_model_id FROM model_version WHERE ai_model_version_id = %s", (vid,))[0][0]
+    did = _q(schema, "INSERT INTO ai_dataset (name, task_type, product_aas_identifier) VALUES ('d', 'classification', 'urn:d') "
+                     "RETURNING ai_dataset_id")[0][0]
+    meta = {"aiworks_train_contract": {str(vid): {"target": {"name": target}}, str(vid + 1): {"target": {"name": "other"}}}}
+    dv = _q(schema, "INSERT INTO dataset_version (aid_id, storage, content_hash, size_information, metadata) "
+                    "VALUES (%s, 's3://d/', %s, '{}', %s) RETURNING aid_version_id", (did, "0" * 64, json.dumps(meta)))[0][0]
+    _q(schema, "UPDATE ai_dataset SET current_dataset_version_id = %s WHERE ai_dataset_id = %s", (dv, did))
+    _q(schema, "INSERT INTO aas_composition (app_user_id, ai_model_id, ai_dataset_id) "
+               "SELECT app_user_id, %s, %s FROM app_user", (mid, did))
+
+
+def _parsed_targets(client, env: dict) -> list[str]:
+    r = client.post("/api/v1/mapping/requirements/parse?include_targets=true", json=env)
+    assert r.status_code == 201, r.text
+    return [i["name"] for i in r.json()["inputs"] if i["role"] == "target"]
+
+
+def test_training_target_comes_from_train_contract(aiworks_client, schema):
+    """출력 둘인 모델: 계약이 정한 정답만 요구한다. 계약이 AAS 의 TargetVariable 보다 먼저다."""
+    path = Path(__file__).parents[1] / "mapping" / "fixtures" / "trained_model_aas.json"
+    env = json.loads(path.read_text(encoding="utf-8"))
+    _seed(schema, "urn:other-model")
+    assert _parsed_targets(aiworks_client, env) == ["y"]  # 미등록 모델: AAS 의 TargetVariable
+    vid = _q(schema, "UPDATE ai_model SET product_aas_identifier = %s RETURNING current_model_version_id",
+             (env["assetAdministrationShells"][0]["id"],))[0][0]
+    assert _parsed_targets(aiworks_client, env) == ["y"]  # 계약이 아직 없음: TargetVariable
+    _contract(schema, vid, "probability")  # 두 출처가 갈리게 해 어느 쪽을 읽었는지 가른다
+    assert _parsed_targets(aiworks_client, env) == ["probability"]
