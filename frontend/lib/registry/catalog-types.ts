@@ -1,7 +1,6 @@
 // 출처: develop 535096b frontend/lib/registry/catalog-types.ts 그대로
 // 목록 · 상세 읽기 길(등록 서비스 GET /catalog/...)이 주는 꼴. 서비스 catalog_view.py 와 같은 이름(snake_case)을 그대로 쓴다.
 // 순수 타입 — 서버 · 브라우저 어디서나 불러온다.
-import type { AnnotationFile } from "@/lib/data-source/contract"
 import type { AncestryRow, TrainLineageRow } from "./train-lineage"
 export type CatalogModel = {
   ai_model_id: number
@@ -109,8 +108,7 @@ export type CatalogDataset = {
   environment_conditions?: Record<string, string>
   synthetic?: string | null
   label_description?: string | null
-  annotation_file?: AnnotationFile | null // 상세만. 목록에는 칸이 없다
-  data_category?: string | null
+  annotation_file?: string | null
 }
 export type CatalogDatasetVersion = {
   aid_version_id: number

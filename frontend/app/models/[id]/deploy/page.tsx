@@ -5,7 +5,6 @@ import { Inference } from "@/components/works/inference"
 import { NotYet } from "@/components/works/not-yet"
 import { dataSource } from "@/lib/data-source"
 import { sourceKind } from "@/lib/data-source/fields"
-import { jobIdOf } from "@/lib/works/table-infer/run"
 
 // 실제 모드는 staticIds 가 비어 요청 때 그린다. 정적 경로로 두면 next build 판에서 실제 자료 읽기가
 // DYNAMIC_SERVER_USAGE 500 이 된다(dev 에서는 안 보임). 견본 모드도 요청 때 그려도 같다.
@@ -27,12 +26,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   }
 }
 
-export default async function ModelDeployPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function ModelDeployPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  // 알림이 주는 ?job=<번호> — 그 작업을 다시 보인다.
-  const jobId = jobIdOf((await searchParams).job)
   const found = await (await dataSource()).inference(id)
   if (found.state !== "ok") return <NotYet />
   if (!found.data) notFound()
-  return <Inference {...found.data} mode={sourceKind()} jobId={jobId} />
+  return <Inference {...found.data} mode={sourceKind()} />
 }

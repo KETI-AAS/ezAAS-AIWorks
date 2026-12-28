@@ -35,4 +35,3 @@ export function useTrainContract(versionId: number | null): TrainContractState {
   // 판을 바꾼 직후의 첫 그리기에도 앞 판의 답을 내지 않는다.
   return got?.of === versionId ? got.state : { kind: "loading" }
 }
-
