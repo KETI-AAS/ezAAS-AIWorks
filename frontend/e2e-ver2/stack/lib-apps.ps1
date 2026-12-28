@@ -40,7 +40,7 @@ function Start-Apps($c) {
     Start-Detached $c 'worker-train' $log $tree ($base + $files + $paths + "AAS_TRAIN_IMAGE=$($c.E2E_TRAIN_IMAGE)") "`"$bin\aas-worker.exe`" --kinds train" $sec
     Start-Detached $c 'control' $log $tree ($base + $files + $drain) "`"$bin\aas-control.exe`"" $sec
     Start-Detached $c 'agent' $log $tree ($base + @(
-        "AAS_AGENT_STACK=$($c.E2E_STACK)", 'AAS_AGENT_TICK_SECONDS=1', 'AAS_AGENT_DOCKER_TIMEOUT_SECONDS=180', 'AAS_AGENT_HEALTH_INTERVAL_SECONDS=2'
+        "AAS_AGENT_STACK=$($c.E2E_STACK)", 'AAS_AGENT_TICK_SECONDS=1', 'AAS_AGENT_DOCKER_TIMEOUT_SECONDS=180', 'AAS_AGENT_HEALTH_INTERVAL_SECONDS=2', "AAS_AGENT_READY_TIMEOUT_SECONDS=$($c.E2E_READY_TIMEOUT_SECONDS)"
         "AAS_FILE_CACHE_ROOT=$run\cache", "AAS_AGENT_INPUT_ROOT=$(ConvertTo-WslPath "$run\cache\inputs")", "AAS_AGENT_MODEL_ROOT=$(ConvertTo-WslPath "$run\cache")"
         "AAS_AGENT_GUARD_PORT=$($c.E2E_GUARD_PORT)", "AAS_AGENT_PORT_MIN=$($c.E2E_MODEL_PORT_MIN)", "AAS_AGENT_PORT_MAX=$($c.E2E_MODEL_PORT_MAX)", "AAS_AGENT_DE_URL=$ApiUrl"
         "AAS_AGENT_ALLOWED_IMAGES=aas/bento-*,aas/model-deps:*,aas/train-base:py3.12,$($c.E2E_TRAIN_IMAGE)", "AAS_AGENT_DOCKER_COMMAND=wsl -d $wsl -e docker"

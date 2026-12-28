@@ -91,7 +91,7 @@ test.describe("학습 설정 — 한 화면", () => {
     await ratio.fill(before)
   })
 
-  test("학13 「학습 시작」(1만 회) → 「취소」 — 취소됨", async () => {
+  test("학13 「학습 시작」(1만 회) → 「취소」 → 「학습 취소」 — 취소됨", async () => {
     requirePrepared()
     await train.backToSettings(page)
     await train.fillSettings(page, { iterations: LONG_ITERATIONS, threshold: EASY_THRESHOLD })
@@ -99,7 +99,7 @@ test.describe("학습 설정 — 한 화면", () => {
     await train.startTraining(page)
     // 학11 · 12 의 「0 건」 이 헛돌지 않게.
     expect(sent).toHaveLength(1)
-    await page.getByTestId("train-cancel").click()
+    await train.cancelTraining(page)
     await finalCheck(watch, () => expect(train.trainState(page)).toHaveText("취소됨", { timeout: train.ENGINE_WAIT_MS }))
   })
 
@@ -129,27 +129,31 @@ test.describe("학습 설정 — 한 화면", () => {
     await expect(train.trainState(page)).toHaveText("취소됨", { timeout: train.ENGINE_WAIT_MS })
   })
 
-  test("학26 학습 화면 「취소」 — 한 번 묻는다", async () => {
+  test("학26 학습 화면 「취소」 → 「계속 진행」 — 한 번 묻고 학습은 계속된다", async () => {
     requirePrepared()
     await train.backToSettings(page)
     await train.fillSettings(page, { iterations: LONG_ITERATIONS, threshold: EASY_THRESHOLD })
     await train.startTraining(page)
     await page.getByTestId("train-cancel").click()
-    await finalCheck(watch, () => expect(page.getByRole("dialog").or(page.getByRole("alertdialog"))).toBeVisible())
+    await finalCheck(watch, async () => {
+      await train.cancelDialog(page).getByRole("button", { name: "계속 진행", exact: true }).click()
+      await expect(train.cancelDialog(page)).toHaveCount(0)
+      await expect(train.trainState(page)).toHaveText(/^(대기 중|시작하는 중|실행 중)/)
+    })
+    // 다음 시험이 이 1만 회를 기다리지 않게 멈춘다.
+    await train.cancelTraining(page)
+    await expect(train.trainState(page)).toHaveText("취소됨", { timeout: train.ENGINE_WAIT_MS })
   })
 
   test("학14 학습 중 메뉴 → 「이동」 → 작업 주소로 다시 열기 — 같은 작업이 끝까지 간다", async () => {
     requirePrepared()
     test.setTimeout(2 * train.TRAIN_WAIT_MS + 3 * train.ENGINE_WAIT_MS)
-    // 학26 의 확인 창이 남아 있으면 닫고, 앞 작업이 끝난 뒤에 시작한다.
-    await page.keyboard.press("Escape")
+    // 앞 작업이 끝난 뒤에 시작한다.
     await expect(train.trainState(page)).toHaveText(/^(취소됨|완료|실패)$/, { timeout: train.TRAIN_WAIT_MS })
     await train.backToSettings(page)
     await train.fillSettings(page, { threshold: EASY_THRESHOLD })
     const job = await train.startTraining(page)
     await expect(train.trainState(page)).toHaveText(/^(대기 중|시작하는 중|실행 중)/)
-    // 작업이 도는 동안 주소를 새로 열면 브라우저의 떠나기 창이 뜬다. 받는다.
-    watch.answer("accept")
     await train.leaveByMenu(page)
     await expect(train.leaveDialog(page).getByRole("heading", { name: "다른 화면으로 이동", exact: true })).toBeVisible()
     await expect(train.leaveDialog(page)).toContainText("이동할까요?")

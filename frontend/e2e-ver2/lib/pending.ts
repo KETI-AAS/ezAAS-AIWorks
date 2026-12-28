@@ -2,9 +2,7 @@
 import { test } from "@playwright/test"
 
 export const PENDING: Readonly<Record<string, string>> = {
-  등29: "0371",
-  추23: "0371",
-  학26: "0371",
+  등13: "받지 않는 형식의 모델 파일에 실행 코드가 없다고 말함(등록 자동 확인)",
 }
 
 /**

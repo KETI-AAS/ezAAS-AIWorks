@@ -115,10 +115,19 @@ export async function backToSettings(page: Page) {
   await settled(page)
 }
 
-/** 통과 기준은 켜진 채 비어 있어 늘 채운다. */
+/** 통과 기준은 꺼진 채로 시작한다. 켜고 값을 적는다. */
 export async function fillSettings(page: Page, { iterations, threshold }: { iterations?: string; threshold: string }) {
   if (iterations !== undefined) await page.getByTestId("train-param-iterations").fill(iterations)
+  await page.getByTestId("train-validation-on").check()
   await page.getByTestId("train-threshold").fill(threshold)
+}
+
+export const cancelDialog = (page: Page) => page.getByRole("dialog").filter({ hasText: "이 학습을 취소할까요?" })
+
+/** 학습 화면의 「취소」 → 확인 창의 「학습 취소」. */
+export async function cancelTraining(page: Page) {
+  await page.getByTestId("train-cancel").click()
+  await cancelDialog(page).getByRole("button", { name: "학습 취소", exact: true }).click()
 }
 
 /** 「학습 시작」 을 누르고 작업 번호를 돌려준다. */
