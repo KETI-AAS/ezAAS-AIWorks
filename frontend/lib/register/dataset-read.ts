@@ -61,7 +61,7 @@ const SHOWN = 6
 const shown = (names: readonly string[]) => (names.length > SHOWN ? `${names.slice(0, SHOWN).join(" · ")} 외 ${names.length - SHOWN}개` : names.join(" · "))
 
 /** 데이터셋 파일을 아직 안 올렸으면 null. */
-export const NOT_TABLE_INFO = "이 파일은 표(CSV · 엑셀)가 아니라 행 · 열을 읽지 못했어요. 모델 파일 하나로 올릴 때는 기준 입력을 만들 표가 필요하고, 묶음(zip)으로 올릴 때는 필요 없어요."
+export const NOT_TABLE_INFO = "이 파일은 표(CSV · 엑셀 xlsx)가 아니라 행 · 열을 읽지 못했어요. 모델 파일 하나로 올릴 때는 기준 입력을 만들 표가 필요하고, 묶음(zip)으로 올릴 때는 필요 없어요."
 
 /**
  * state: 데이터셋 칸의 상태(checkDraft). 오류일 때만 읽지 못한 것을 빨간 안내로 말한다 — 아직 모델 파일이 없거나 묶음 길이면 CSV 가 꼭 필요한지 모르므로 참고로만.
