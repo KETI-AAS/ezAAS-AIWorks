@@ -44,7 +44,7 @@ export function usePrepExtras({ result, modelTitle, jobId, job, version, finishe
   return {
     job: (
       <div className="flex min-w-0 flex-col gap-2" data-testid="prep-extras">
-        {job && view.failure ? <PrepFailureCard failure={view.failure} engineDetail={view.engineDetail} onReprepare={onReprepare} reprepare={reprepare} /> : null}
+        {job && view.failure ? <PrepFailureCard failure={view.failure} engineDetail={view.engineDetail} onReprepare={onReprepare} reprepare={reprepare} finishedAt={job.finished_at} /> : null}
         {view.strip ? (
           <Fold key={`stages-${foldKey}`} label="준비 단계 보기" testId="prep-stages" defaultOpen={failed}>
             {/* 카드가 반 폭이라 다섯 칸을 옆으로 놓으면 글자가 꺾인다 — 아래로 쌓는다 */}

@@ -69,12 +69,12 @@ function ArtifactLink({ jobId, kind }: { jobId: number; kind: TrainArtifactKind 
   )
 }
 
-// 「다시 올릴 묶음」 줄. 어떤 단추가 켜지는지 · 무슨 글이 붙는지는 view(register-view)가 정한다.
+// 「묶음 받기」 줄. 어떤 단추가 켜지는지 · 무슨 글이 붙는지는 view(register-view)가 정한다.
 export function TrainArtifacts({ jobId, view }: { jobId: number; view: RegisterView }) {
   if (view.lines.length === 0 && !view.bundle && !view.aasx) return null
   return (
     <div className="flex flex-col gap-1 text-sm" data-testid="train-artifacts" data-kind={view.kind}>
-      {(view.bundle || view.aasx) && <h4 className="font-semibold">다시 올릴 묶음</h4>}
+      {(view.bundle || view.aasx) && <h4 className="font-semibold">묶음 받기</h4>}
       {(view.bundle || view.aasx) && (
         <div className="flex flex-wrap items-start gap-2">
           {view.bundle && <ArtifactLink jobId={jobId} kind="bundle" />}

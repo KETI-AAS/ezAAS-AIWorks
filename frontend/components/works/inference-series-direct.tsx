@@ -139,7 +139,7 @@ export function SeriesInference({ model, spec, demo }: { model: Model; spec: Ser
                     <span className="shrink-0 border-l border-border px-4 text-[15px] font-medium text-muted-foreground">{ch.unit}</span>
                   </div>
                   <p id={`${id}-hint`} className={cn("text-sm", show ? "text-destructive" : warning ? "text-warning-foreground" : "text-muted-foreground")}>
-                    {show ? errors[ch.name] : (warning ?? (ch.range ? `허용 범위 ${ch.range.min}–${ch.range.max} ${ch.unit}` : "학습 범위 아직 없음"))}
+                    {show ? errors[ch.name] : (warning ?? (ch.range ? `허용 범위 ${ch.range.min}–${ch.range.max} ${ch.unit}` : null))}
                   </p>
                 </div>
               )

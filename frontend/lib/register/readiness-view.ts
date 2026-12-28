@@ -42,7 +42,7 @@ export function readinessView(v: Pick<ModelVersionStatus, "prepare" | "readiness
   const r = v?.readiness ?? null
   const base = { reasons: [], conflicts: [], scanText }
   if (!r) {
-    return { ...base, judged: false, state: null, stateLabel: "판정 아님 — 판정이 아직 없음", provenanceText: "출처: 없음" }
+    return { ...base, judged: false, state: null, stateLabel: "아직 판정 전", provenanceText: "출처: 없음" }
   }
   if (prov !== "real") {
     const word = prov === "simulated" ? "simulated" : "없음"

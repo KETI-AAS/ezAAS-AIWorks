@@ -51,7 +51,7 @@ export function reusableDataset(list: readonly RegisteredDataset[] | null, uri: 
 
 /** ① 데이터셋 위에 보이는 알림 한 덩어리. */
 export function reuseNotice(r: RegisteredDataset): string {
-  return `이 AAS 의 데이터셋은 이미 등록돼 있어요 — 이름 〈${r.name}〉 · 판 ${r.versionCount}개. 다른 파일이면 이 데이터셋의 새 판으로 들어가요. 같은 파일이면 기존 판을 그대로 써요.`
+  return `이 AAS 의 데이터셋은 이미 등록돼 있어요 — 이름 〈${r.name}〉 · 판 ${r.versionCount}개. 파일과 AAS 의 데이터셋 정보가 모두 같으면 기존 판을 그대로 쓰고, 하나라도 다르면 새 판으로 들어가요.`
 }
 
 /**

@@ -18,11 +18,11 @@ import { runtimeEnvLine } from "@/lib/registry/runtime-view"
 import { useCaseOf } from "@/lib/works/plain"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 
-function Notice({ title, body, children }: { title: string; body: string | null; children?: React.ReactNode }) {
+function Notice({ title, body, error = false, children }: { title: string; body: string | null; error?: boolean; children?: React.ReactNode }) {
   return (
     <section className="flex flex-col items-start gap-3 rounded-2xl bg-card p-8 ring-1 ring-border">
       <h2 className="text-xl font-semibold">{title}</h2>
-      {body ? <p className="text-[15px] text-muted-foreground">{body}</p> : null}
+      {body ? <p className={error ? "text-[15px] text-destructive" : "text-[15px] text-muted-foreground"}>{body}</p> : null}
       {children}
       <Link href="/models" className="text-[15px] font-medium text-primary hover:underline">
         다른 AI 찾아보기
@@ -44,7 +44,7 @@ export function Inference({ model, dataset, entry, detailHref, demo, table, runt
   const body = () => {
     if (view && !view.ready)
       return (
-        <Notice title="이 AI는 아직 추론할 수 없어요" body={view.reason}>
+        <Notice title="이 AI는 아직 추론할 수 없어요" body={view.reason} error>
           {versionId !== null ? <ReprepareButton key={versionId} versionId={versionId} /> : null}
         </Notice>
       )

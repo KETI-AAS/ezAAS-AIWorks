@@ -2,7 +2,10 @@
 
 import Link from "next/link"
 
+import { useId, useState } from "react"
+
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { useTrainRegister } from "@/hooks/use-train-register"
 import type { RegError, RegisteredTrain } from "@/lib/register/client"
 import { deployHref, type RegisterView } from "@/lib/training/register-view"
@@ -45,16 +48,26 @@ function ErrorText({ error }: { error: RegError }) {
 // 「등록」 한 번. 단추를 켜고 끄는 판단은 view(register-view)가 하고, 이 부품은 누름 · 결과만 보인다.
 export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; view: RegisterView; onRegistered: () => void }) {
   const s = useTrainRegister(jobId, onRegistered)
+  const nameId = useId()
+  const [typed, setTyped] = useState<string | null>(null) // null = 고치지 않음(정해 둔 이름)
 
   // 이번에 누른 결과가 있으면 그것이, 없으면 엔진 보고가 말하는 「등록됨」이 먼저다.
   const versionId = s.result?.ai_model_version_id ?? view.versionId
   if (versionId !== null) return <Registered versionId={versionId} result={s.result} s={s} />
   if (view.register === "none") return null
 
-  const draft = view.draft
+  const name = (typed ?? view.draft?.name ?? "").trim()
+  const draft = view.draft && name ? { ...view.draft, name } : null
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2 text-sm">
       <h4 className="font-semibold">등록</h4>
+      {view.register === "on" && view.draft && (
+        <div className="flex max-w-md flex-col gap-1">
+          <label htmlFor={nameId}>등록할 모델 이름</label>
+          <Input id={nameId} value={typed ?? view.draft.name} disabled={s.busy} onChange={(e) => setTyped(e.target.value)} data-testid="train-register-name" />
+          {!name && <p className="text-xs text-destructive">이름을 적어 주세요.</p>}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
@@ -65,7 +78,7 @@ export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; vi
           {s.busy ? "등록하는 중…" : "등록"}
         </Button>
         {view.register === "on" && !s.busy && !s.error && (
-          <span className="text-muted-foreground">누르면 모델 버전이 만들어지고 추론 준비가 시작됩니다.</span>
+          <span className="text-muted-foreground">누르면 위에서 받는 것과 같은 모델 · 묶음 · AASX 가 등록되고 추론 준비가 시작됩니다.</span>
         )}
         {view.register === "off" && view.offReason && (
           <span className="text-muted-foreground" data-testid="train-register-off-reason">
@@ -74,9 +87,6 @@ export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; vi
         )}
       </div>
       {s.error && <ErrorText error={s.error} />}
-      <Link href="/register" className="w-fit text-xs text-muted-foreground underline" data-testid="train-register-manual">
-        받은 파일을 직접 올리려면
-      </Link>
     </div>
   )
 }

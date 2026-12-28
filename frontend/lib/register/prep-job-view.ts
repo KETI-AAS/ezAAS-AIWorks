@@ -48,6 +48,6 @@ export function prepJobView(job: PrepJobLike | null | undefined, extra?: Pick<Re
     return { ...PHASE_WORD[notice.phase], needsReview: notice.phase === "pending", phase: notice.phase, detail: notice.text }
   }
   const word = JOB_WORD[job.status] ?? job.status
-  const detail = job.status === "failed" && job.error?.code ? `${job.error.code}${job.error.message ? `: ${job.error.message}` : ""}` : null
+  const detail = job.status === "failed" && job.error?.code ? job.error.message || job.error.code : null // 코드는 글이 없을 때만
   return { word, tone: JOB_TONE[job.status] ?? "wait", needsReview: false, phase: null, detail }
 }

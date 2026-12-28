@@ -6,15 +6,15 @@ import { useEffect, useRef, useState } from "react"
 import { useBackgroundJobs } from "@/components/deploy-engine/jobs/background-job-provider"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { runningOf } from "@/lib/jobs/activity-store"
 import {
   baseStateOf,
+  breaksOnUnload,
   canArmGuard,
   guardStateOf,
   guardStep,
   isGuardState,
+  jobsOfScreen,
   keptState,
-  leavePrompt,
   navigatePrompt,
   newPair,
   pairFacts,
@@ -26,8 +26,8 @@ import {
 } from "@/lib/jobs/leave-guard"
 
 // 진행 중인 일이 있을 때만 떠나기를 알린다.
-//  - 새로고침 · 탭 닫기: 브라우저의 beforeunload 경고(글은 브라우저가 정한다).
-//  - 앱 안 이동(링크 · 메뉴): 화면 안 확인 대화. 브라우저 confirm() 은 쓰지 않는다. 일의 링크(data-leave-guard="skip") · 새 창 · 같은 화면 쪽 이동은 거치지 않는다.
+//  - 새로고침 · 탭 닫기: 끊기는 일(올리기 · 등록 요청)이 있을 때만 브라우저의 beforeunload 경고(글은 브라우저가 정한다).
+//  - 앱 안 이동(링크 · 메뉴): 그 일을 하던 화면을 떠날 때만 화면 안 확인 대화. 브라우저 confirm() 은 쓰지 않는다. 일의 링크(data-leave-guard="skip") · 새 창 · 같은 화면 쪽 이동은 거치지 않는다.
 //  - 브라우저 뒤로 가기: 같은 대화(같은 글). popstate 는 막을 수 없어 지키는 동안 같은 주소의 지킴 칸을 역사 맨 위에 하나만 쌓아 두고,
 //    뒤로 가기가 그 아래로 내려오면 대화를 연다. 「이동」 은 진짜 한 칸 더 뒤로, 「머무르기」 는 한 칸 앞으로 지킴 칸에 다시 선다.
 //    지킴이 끝나도 역사를 움직이지 않는다(그때 떠나던 이동이 끊긴다) — 남은 지킴 칸은 사람이 지나갈 때 건너뛴다.
@@ -54,14 +54,14 @@ function keepMarksOnReplace() {
 export function LeaveGuard() {
   const { jobs } = useBackgroundJobs()
   const router = useRouter()
-  const running = runningOf(jobs)
-  const guarding = leavePrompt(running) !== null // 새로고침 · 탭 닫기는 진행 중인 일이 있으면 언제나 브라우저 경고
-  const prompt = navigatePrompt(running) // 앱 안 이동 확인 대화의 글
+  const pathname = usePathname()
+  const unloadBreaks = breaksOnUnload(jobs).length > 0 // 새로고침 · 탭 닫기는 정말 끊기는 일이 있을 때만 브라우저 경고
+  const prompt = navigatePrompt(jobsOfScreen(jobs, pathname)) // 앱 안 이동 확인 대화의 글 — 이 화면에서 하던 일만
+  const guarding = prompt !== null
   const promptRef = useRef(prompt)
   // 대화가 열린 순간의 글을 붙들어 둔다(그 사이 일이 끝나도 글이 흔들리지 않게).
   // href 가 null 이면 브라우저 뒤로 가기가 연 대화.
   const [pending, setPending] = useState<{ href: string | null; prompt: LeavePrompt; open: boolean } | null>(null)
-  const pathname = usePathname()
   const guardingRef = useRef(guarding)
   const armedRef = useRef(false) // 지금 지킴 칸에 서 있나
   const armedPathRef = useRef<string | null>(null)
@@ -152,14 +152,14 @@ export function LeaveGuard() {
   }, [])
 
   useEffect(() => {
-    if (!guarding) return
+    if (!unloadBreaks) return
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault()
       e.returnValue = ""
     }
     window.addEventListener("beforeunload", onBeforeUnload)
     return () => window.removeEventListener("beforeunload", onBeforeUnload)
-  }, [guarding])
+  }, [unloadBreaks])
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {

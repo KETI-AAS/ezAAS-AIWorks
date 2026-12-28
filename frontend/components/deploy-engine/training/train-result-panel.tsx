@@ -8,6 +8,7 @@ import { TrainLog } from "@/components/deploy-engine/training/train-log"
 import { TrainRegister } from "@/components/deploy-engine/training/train-register"
 import { TrainResultRows } from "@/components/deploy-engine/training/train-result-rows"
 import { useTrainReport } from "@/hooks/use-train-report"
+import { formatBytes } from "@/lib/inference/checks"
 import { getTrainRunReport, trainRunModelFileUrl, type TrainRunReport } from "@/lib/deploy-engine/client"
 import { registerView } from "@/lib/training/register-view"
 import { downloadView, reportRows, valueText, verdictView, type VerdictKind } from "@/lib/training/report-view"
@@ -107,7 +108,7 @@ function Download({ jobId, report, below }: { jobId: number; report: TrainRunRep
         )}
       </div>
       <p className="text-muted-foreground">
-        {valueText(f.file_name).text} · {valueText(f.size_bytes).text} 바이트
+        {valueText(f.file_name).text} · {typeof f.size_bytes === "number" ? formatBytes(f.size_bytes) : valueText(f.size_bytes).text}
       </p>
     </div>
   )
