@@ -16,8 +16,10 @@ export type Watch = {
   allowOnce: (status: number, path: string) => void
 }
 
-/** 서버가 보낸 조각이 제자리로 옮겨지기 전에는 같은 글이 숨은 사본까지 둘이다. 사본이 없어질 때까지 기다린다. */
-const settled = (page: Page) => page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'))
+/** 서버가 보낸 조각이 제자리로 옮겨지기 전에는 같은 글이 숨은 사본까지 둘이다. 사본이 없어질 때까지 기다린다.
+ * 「페이지를 찾을 수 없음」 화면은 사본이 끝까지 남는다. 그래서 상한을 넘으면 그냥 간다 — 둘로 잡히면 그 단언이 빨개진다. */
+const settled = (page: Page) =>
+  page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'), undefined, { timeout: 3_000 }).catch(() => undefined)
 
 function settleAfterLoad(page: Page) {
   const goto = page.goto.bind(page)

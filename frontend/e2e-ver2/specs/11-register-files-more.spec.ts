@@ -28,12 +28,12 @@ test.describe("2단계 한 화면 — 엑셀 · 모델 · 알림", () => {
     await finalCheck(watch, () => expect(reg.modelError(page)).toContainText("지원하지 않는 형식이에요."))
   })
 
-  test("등31 모델 자리에 .pt 하나 — 받는 형식이라 실행 코드가 있어야 한다고 말한다", async ({ form: { page, watch } }, info) => {
+  test("등31 모델 자리에 .pt 하나 — 받는 형식이라 실행 코드와 함께 묶어 올리라고 말한다", async ({ form: { page, watch } }, info) => {
     const file = info.outputPath("model.pt")
     fs.writeFileSync(file, "e2e")
     await reg.chooseModel(page, file)
     await finalCheck(watch, async () => {
-      await expect(reg.modelError(page)).toContainText("이 모델 파일은 실행 코드(entry.py)가 있어야 합니다")
+      await expect(reg.modelError(page)).toContainText("PyTorch 모델은 실행 코드(entry.py)와 requirements.txt(torch 포함)를 모델 파일과 함께 zip 묶음으로 올려 주세요")
       await reg.expectNextOff(page)
     })
   })
