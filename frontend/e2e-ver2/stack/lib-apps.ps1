@@ -12,7 +12,7 @@ function Start-Apps($c) {
     Set-Content -Encoding ascii (Join-Path $work 'current-run.txt') $run
     $log = Join-Path $run 'logs'
     $repo = $c.E2E_CODE_TREE
-    $tree = $c.E2E_ENGINE_TREE; $bin = Join-Path $tree '.venv\Scripts'; $wsl = $c.E2E_WSL_DISTRO
+    $tree = $c.E2E_ENGINE_TREE; $bin = Join-Path $c.E2E_ENGINE_VENV 'Scripts'; $wsl = $c.E2E_WSL_DISTRO
     $ApiUrl = "http://127.0.0.1:$($c.E2E_ENGINE_PORT)"
     Assert-PortsFree @($c.E2E_SCREEN_PORT, $c.E2E_REGISTRY_PORT, $c.E2E_DATASET_PORT, $c.E2E_AGENT_PORT, $c.E2E_LLM_PORT, $c.E2E_ENGINE_PORT, $c.E2E_GUARD_PORT)
     $k = Get-S3Keys $c
@@ -30,7 +30,7 @@ function Start-Apps($c) {
     [void](Invoke-Wsl $c "sh -c `"mkdir -p $wslBuild && test -w $wslBuild`"")
     $buildRoot = "\\wsl.localhost\$wsl\var\tmp\aiworks-0372-build"
     $sec = @("AAS_S3_ACCESS_KEY=$($k[0])", "AAS_S3_SECRET_KEY=$($k[1])")
-    $base = @('AAS_APP_ENV=local', "AAS_DATABASE_URL=postgresql+psycopg://aas@127.0.0.1:$($c.E2E_PG_PORT)/aiworks", "AAS_DEV_DOCKER_COMMAND=wsl -d $wsl docker")
+    $base = @('AAS_APP_ENV=local', "PYTHONPATH=$tree\src", "AAS_DATABASE_URL=postgresql+psycopg://aas@127.0.0.1:$($c.E2E_PG_PORT)/aiworks", "AAS_DEV_DOCKER_COMMAND=wsl -d $wsl docker")
     $files = @("AAS_S3_ENDPOINT_URL=$s3", "AAS_FILE_CACHE_ROOT=$run\cache", "AAS_FILE_STORE_ROOT=$run\files")
     $paths = @("AAS_TRAIN_ROOT=$run\train", "AAS_AGENT_BUILD_ROOT=$buildRoot")
     $drain = @('AAS_SERVING_SLEEP_DRAIN_SECONDS=5')
@@ -40,7 +40,7 @@ function Start-Apps($c) {
     Start-Detached $c 'worker-train' $log $tree ($base + $files + $paths + "AAS_TRAIN_IMAGE=$($c.E2E_TRAIN_IMAGE)") "`"$bin\aas-worker.exe`" --kinds train" $sec
     Start-Detached $c 'control' $log $tree ($base + $files + $drain) "`"$bin\aas-control.exe`"" $sec
     Start-Detached $c 'agent' $log $tree ($base + @(
-        "AAS_AGENT_STACK=$($c.E2E_STACK)", 'AAS_AGENT_TICK_SECONDS=1', 'AAS_AGENT_DOCKER_TIMEOUT_SECONDS=180', 'AAS_AGENT_HEALTH_INTERVAL_SECONDS=2', "AAS_AGENT_READY_TIMEOUT_SECONDS=$($c.E2E_READY_TIMEOUT_SECONDS)"
+        "AAS_AGENT_STACK=$($c.E2E_STACK)", 'AAS_AGENT_TICK_SECONDS=1', 'AAS_AGENT_DOCKER_TIMEOUT_SECONDS=180', 'AAS_AGENT_HEALTH_INTERVAL_SECONDS=2'
         "AAS_FILE_CACHE_ROOT=$run\cache", "AAS_AGENT_INPUT_ROOT=$(ConvertTo-WslPath "$run\cache\inputs")", "AAS_AGENT_MODEL_ROOT=$(ConvertTo-WslPath "$run\cache")"
         "AAS_AGENT_GUARD_PORT=$($c.E2E_GUARD_PORT)", "AAS_AGENT_PORT_MIN=$($c.E2E_MODEL_PORT_MIN)", "AAS_AGENT_PORT_MAX=$($c.E2E_MODEL_PORT_MAX)", "AAS_AGENT_DE_URL=$ApiUrl"
         "AAS_AGENT_ALLOWED_IMAGES=aas/bento-*,aas/model-deps:*,aas/train-base:py3.12,$($c.E2E_TRAIN_IMAGE)", "AAS_AGENT_DOCKER_COMMAND=wsl -d $wsl -e docker"
@@ -69,6 +69,8 @@ function Start-Apps($c) {
     Wait-Url "$registry/health" 90 $log; Wait-Url "$dataset/health" 90 $log; Wait-Url "http://127.0.0.1:$($c.E2E_AGENT_PORT)/health" 60 $log
     Wait-Url "http://127.0.0.1:$($c.E2E_SCREEN_PORT)/" 120 $log
     Write-Step 'screen ready'
+    # which code this run used, so results of different commits are not mixed
+    Write-Host ("code      services {0}  engine {1}  screen build {2}" -f (& git -C $repo rev-parse --short HEAD), (& git -C $tree rev-parse --short HEAD), (Get-Content (Join-Path $c.E2E_SCREEN_DIR '.next\BUILD_ID')))
     Write-Host "apps      screen $($c.E2E_SCREEN_PORT) registry $($c.E2E_REGISTRY_PORT) dataset $($c.E2E_DATASET_PORT) agent $($c.E2E_AGENT_PORT) engine $($c.E2E_ENGINE_PORT) llm=$mode  logs $log"
 }
 

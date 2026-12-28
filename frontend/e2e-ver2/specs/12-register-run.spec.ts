@@ -108,6 +108,8 @@ test("등21 실행하면 바로 멈추는 묶음 — 다른 까닭과 할 일", 
   await finalCheck(watch, async () => {
     await expect(failureValue(page, "문제가 된 것")).toHaveText(/\S/)
     await expect(failureValue(page, "문제가 된 것")).not.toHaveText(other.problem!, { useInnerText: true })
+    await expect(failureValue(page, "문제가 된 것")).toContainText("모델을 읽는 중 오류가 났어요.")
+    await expect(failureCard(page)).not.toContainText("AI 엔진이 자세한 까닭을 아직 주지 않아요.")
     await expect(failureValue(page, "할 일")).toHaveText(/\S/)
   })
 })

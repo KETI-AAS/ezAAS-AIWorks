@@ -13,6 +13,7 @@ function Get-StackConfig {
     foreach ($k in @($c.Keys)) { $v = [Environment]::GetEnvironmentVariable($k); if ($v) { $c[$k] = $v } }
     if (-not $c.E2E_CODE_TREE) { $c.E2E_CODE_TREE = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path }
     if (-not $c.E2E_SCREEN_DIR) { $c.E2E_SCREEN_DIR = Join-Path $c.E2E_CODE_TREE 'frontend' }
+    if (-not $c.E2E_ENGINE_VENV -and $c.E2E_ENGINE_TREE) { $c.E2E_ENGINE_VENV = Join-Path $c.E2E_ENGINE_TREE '.venv' }
     return $c
 }
 
@@ -36,7 +37,7 @@ function Assert-StackConfig($c) {
     }
     $min = [int]$c.E2E_MODEL_PORT_MIN; $max = [int]$c.E2E_MODEL_PORT_MAX
     if ($min -gt $max -or ($min..$max | Where-Object { $taken -contains $_ })) { $bad += "model ports $min..$max (overlap another stack)" }
-    foreach ($k in 'E2E_CODE_TREE', 'E2E_ENGINE_TREE', 'E2E_SCREEN_DIR', 'E2E_PY_REGISTRY', 'E2E_PY_DATASET', 'E2E_PY_AGENT') {
+    foreach ($k in 'E2E_CODE_TREE', 'E2E_ENGINE_TREE', 'E2E_ENGINE_VENV', 'E2E_SCREEN_DIR', 'E2E_PY_REGISTRY', 'E2E_PY_DATASET', 'E2E_PY_AGENT') {
         if (-not $c[$k] -or -not (Test-Path -LiteralPath $c[$k])) { $bad += "$k is not set or does not exist (see .env.example, local.json)" }
     }
     if ($c.E2E_SCREEN_DIR -and -not (Test-Path -LiteralPath (Join-Path $c.E2E_SCREEN_DIR '.next\BUILD_ID'))) { $bad += "E2E_SCREEN_DIR=$($c.E2E_SCREEN_DIR) has no finished build (.next\BUILD_ID)" }

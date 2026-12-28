@@ -53,7 +53,7 @@ function Invoke-StackPython($c, [string]$Script, [string[]]$Arguments) {
     $k = Get-S3Keys $c
     $env:AAS_S3_ENDPOINT_URL = "http://127.0.0.1:$($c.E2E_S3_PORT)"; $env:AAS_S3_ACCESS_KEY = $k[0]; $env:AAS_S3_SECRET_KEY = $k[1]; $env:PYTHONUTF8 = '1'; $env:PYTHONDONTWRITEBYTECODE = '1'
     try {
-        $out = & (Join-Path $c.E2E_ENGINE_TREE '.venv\Scripts\python.exe') (Join-Path $PSScriptRoot $Script) @Arguments
+        $out = & (Join-Path $c.E2E_ENGINE_VENV 'Scripts\python.exe') (Join-Path $PSScriptRoot $Script) @Arguments
         if ($LASTEXITCODE -ne 0) { throw "$Script $($Arguments[0]) failed ($LASTEXITCODE): $out" }
         return $out
     } finally { Remove-Item Env:AAS_S3_ENDPOINT_URL, Env:AAS_S3_ACCESS_KEY, Env:AAS_S3_SECRET_KEY, Env:PYTHONUTF8, Env:PYTHONDONTWRITEBYTECODE -ErrorAction SilentlyContinue }
