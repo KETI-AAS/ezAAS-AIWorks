@@ -28,3 +28,28 @@ test("학습 정보 카드: 이름표와 값으로 보이고, 학습 가능 여�
   assert.match(no, /표 형식 모델만 학습할 수 있습니다/)
   assert.match(no, /분류 값 양품 · 불량/)
 })
+
+test("학습 설정: 학습률 · L2 정규화 · 난수 고정값 · GPU 수 · 통과 기준은 화면에 없고, 기본값으로 보낸다", async () => {
+  const S = await load(`${T}/train-settings-fields.tsx`)
+  const { EMPTY_FORM, formFromContract } = await load("lib/training/form-defaults.ts")
+  const { buildTrainRunBody } = await load("lib/training/request-body.ts")
+  const params = [["iterations", "int", 500], ["learning_rate", "float", 0.05], ["l2_leaf_reg", "float", 3]].map(([name, type, value]) => ({ name, type, default: value, minimum: 0, maximum: 10000 }))
+  const locked = { versionId: 4, algorithm: "catboost", problemType: "regression", target: "y", params }
+  const list = { algorithms: [], metrics: { regression: [{ name: "rmse", higher_is_better: false }] }, split_methods: ["random"] }
+  const form = formFromContract(locked, list, { ...EMPTY_FORM, composition: "1", dataset: "2" })
+  const draw = (errors) => textOf(h("div", null, h(S.ParamFields, { form, set: noop, errors, params }), h(S.SplitFields, { form, set: noop, errors, list })))
+  const shown = draw({})
+  assert.match(shown, /반복 횟수 \(iterations\)/)
+  assert.match(shown, /학습 비율/)
+  assert.doesNotMatch(shown, /learning_rate|l2_leaf_reg|난수|GPU|통과 기준/)
+  assert.match(draw({ "param:learning_rate": "범위 밖" }), /learning_rate.*범위 밖/, "기본값이 걸리면 까닭이 보인다")
+  const { body } = buildTrainRunBody(form, locked, list.metrics.regression)
+  assert.deepEqual([body.hyperparameters, body.split.random_seed, body.requested_gpus, body.validation], [{}, 42, 0, null])
+})
+
+test("학습 6단계 화면이 통과 기준 칸을 그리지 않는다", async () => {
+  const { readFileSync } = await import("node:fs")
+  const { join } = await import("node:path")
+  const { root } = await import("./screen-support.mjs")
+  assert.doesNotMatch(readFileSync(join(root, T, "live-train-run.tsx"), "utf8"), /ValidationFields|통과 기준/)
+})

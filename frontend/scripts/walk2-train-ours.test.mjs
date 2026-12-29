@@ -75,8 +75,8 @@ test("40번: 통과 기준은 끈 채로 시작하고, 켜 둔 사람의 선택�
 })
 
 test("40번: 설정 칸은 한국어 이름과 원래 이름을 같이 보이고, 모르는 설정은 원래 이름 그대로다", () => {
-  const params = ["iterations", "l2_leaf_reg", "zz_new"].map((name) => ({ name, type: "int", default: 1 }))
+  const params = ["iterations", "depth", "zz_new"].map((name) => ({ name, type: "int", default: 1 }))
   const text = textOf(h(ParamFields, { form: { params: {} }, set: noop, errors: {}, params }))
-  for (const label of ["반복 횟수 (iterations)", "L2 정규화 (l2_leaf_reg)", "zz_new"]) assert.ok(text.includes(label), label)
+  for (const label of ["반복 횟수 (iterations)", "트리 깊이 (depth)", "zz_new"]) assert.ok(text.includes(label), label)
   assert.doesNotMatch(text, /zz_new \(/)
 })

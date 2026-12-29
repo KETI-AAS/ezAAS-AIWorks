@@ -131,10 +131,3 @@ test("결과 화면: 모델 파일 줄은 이름과 크기만 말한다", async 
   assert.doesNotMatch(out, /<p[^>]*>\s*sha256 <code/)
   view.unmount()
 })
-
-test("학습 설정: 「통과 기준 정하기」 이름표가 그 체크 칸을 가리킨다", async () => {
-  const { ValidationFields } = await load("components/deploy-engine/training/train-settings-fields.tsx")
-  const out = html(h(ValidationFields, { form: { validationOn: false }, set: () => {}, errors: {}, list: { metrics: { regression: [{ name: "rmse", higher_is_better: false }] } }, problemType: "regression" }))
-  const id = /<label[^>]*\sfor="([^"]+)"/.exec(out)[1]
-  assert.equal(out.split(` id="${id}"`).length - 1, 1)
-})
