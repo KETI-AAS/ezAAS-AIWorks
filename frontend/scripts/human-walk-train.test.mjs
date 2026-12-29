@@ -78,8 +78,7 @@ test("학습 로그: 줄 번호 · 시각 · 글을 나란히 보이고, 오류 
   for (const t of ["Traceback (most recent call last):", "  pandas.errors.ParserError: x", "[ERROR] 저장 실패", "입력 오류: 열 없음", "KeyError"]) assert.ok(L.isErrorLine(line(1, t)), t)
   for (const t of ["error: 0.12", "RMSE error 3", "0 errors", "best MeanErrorRate"]) assert.ok(!L.isErrorLine(line(1, t)), t)
   assert.match(L.plainText(lines, 0), /^\d\d:\d\d:\d\d 준비\n/)
-  globalThis.requestAnimationFrame = () => 0
-  globalThis.cancelAnimationFrame = noop
+  assert.doesNotMatch(out, /break-all/, "낱말 중간에서 꺾지 않는다")
   const view = mount(OutputLinesView, props)
   const size = () => view.find(byId("t-size")).props
   assert.equal(size().children, "크게 보기")

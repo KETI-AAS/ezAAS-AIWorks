@@ -30,7 +30,7 @@ const Chunk = memo(
             >
               <span aria-hidden className="w-10 shrink-0 select-none text-right tabular-nums text-slate-500">{first + i}</span>
               <span className="shrink-0 select-none tabular-nums text-slate-400">{timeOf(l.at)}</span>
-              <span className="min-w-0 whitespace-pre-wrap break-all">{lineText(l, dropped)}</span>
+              <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2]">{lineText(l, dropped)}</span>
             </li>
           ),
         )}
@@ -62,20 +62,24 @@ export function OutputLinesView({
   ariaLabel: string
 }) {
   const box = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
+  const lastTop = useRef(0)
   const [big, setBig] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
 
+  const down = () => {
+    const el = box.current
+    if (el && follow.current) el.scrollTop = el.scrollHeight
+  }
+  useLayoutEffect(down, [lines, big])
+  // 글꼴이 늦게 실리거나 창 폭이 바뀌면 줄이 다시 꺾여 높이가 달라진다. 그때도 맨 아래를 지킨다.
   useLayoutEffect(() => {
-    const down = () => {
-      const el = box.current
-      if (el && follow.current) el.scrollTop = el.scrollHeight
-    }
-    down()
-    // 묶음의 어림 크기가 실제로 바뀌는 다음 그리기 뒤에 한 번 더.
-    const frame = requestAnimationFrame(down)
-    return () => cancelAnimationFrame(frame)
-  }, [lines, big])
+    if (!content.current) return
+    const seen = new ResizeObserver(down)
+    seen.observe(content.current)
+    return () => seen.disconnect()
+  }, [])
 
   const button = "rounded px-2 py-1 text-xs text-slate-300 hover:bg-white/10 hover:text-white"
   return (
@@ -101,12 +105,17 @@ export function OutputLinesView({
         aria-label={ariaLabel}
         onScroll={(e) => {
           const el = e.currentTarget
-          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_PX
+          // 위로 올렸을 때만 따라가기를 멈춘다. 높이만 늘어난 것은 사람이 올린 것이 아니다.
+          if (el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_PX) follow.current = true
+          else if (el.scrollTop < lastTop.current) follow.current = false
+          lastTop.current = el.scrollTop
         }}
       >
-        {chunksOf(lines, CHUNK_LINES).map((c, i) => (
-          <Chunk key={c[0].seq} lines={c} first={i * CHUNK_LINES + 1} dropped={dropped} testIdPrefix={testIdPrefix} />
-        ))}
+        <div ref={content}>
+          {chunksOf(lines, CHUNK_LINES).map((c, i) => (
+            <Chunk key={c[0].seq} lines={c} first={i * CHUNK_LINES + 1} dropped={dropped} testIdPrefix={testIdPrefix} />
+          ))}
+        </div>
       </div>
     </div>
   )
