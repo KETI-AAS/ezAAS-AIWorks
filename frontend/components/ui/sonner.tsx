@@ -34,6 +34,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          fontFamily: "inherit", // sonner 가 PC 글꼴을 따로 정해 두어 본문 글꼴을 물려받게 한다
         } as React.CSSProperties
       }
       toastOptions={{
