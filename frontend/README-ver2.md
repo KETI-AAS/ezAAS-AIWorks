@@ -1,6 +1,6 @@
 # AI Works ver2 화면 — 합친 가지 실행 안내
 
-가지 `feat/ver2-merged-1218` 의 front 를 내 PC 에서 띄우는 법. 이 가지에는 동료 ver2 화면(홈 · 찾아보기 · 상세 · 관리 · 학습 첫 화면 · 전처리 작업대)과 우리 화면(등록 · 추론 · 학습 흐름 · 내 작업)이 함께 들어 있다.
+가지 `feat/ver2-final-1228` 의 front 를 내 PC 에서 띄우는 법. 이 가지에는 동료 ver2 화면(홈 · 찾아보기 · 상세 · 관리 · 학습 첫 화면 · 전처리 작업대)과 우리 화면(등록 · 추론 · 학습 흐름 · 내 작업)이 함께 들어 있다.
 
 ## 1. 필요한 것
 
@@ -12,7 +12,7 @@
 ## 2. 순서 — 화면만 볼 때(뒷단 없음)
 
 ```bash
-git clone --branch feat/ver2-merged-1218 <저장소 주소> ezAAS-AICapabilityRegistry
+git clone --branch feat/ver2-final-1228 <저장소 주소> ezAAS-AICapabilityRegistry
 cd ezAAS-AICapabilityRegistry/frontend
 pnpm install --frozen-lockfile
 pnpm dev -p 3000          # http://localhost:3000
