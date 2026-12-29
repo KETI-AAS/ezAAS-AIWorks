@@ -7,7 +7,7 @@ import { fakeWindow, h, html, jobs, load, textOf } from "./screen-support.mjs"
 
 const { TrainRunStatus } = await load("components/deploy-engine/training/train-run-status.tsx")
 const { TrainRegister } = await load("components/deploy-engine/training/train-register.tsx")
-const { LockedFields, ParamFields } = await load("components/deploy-engine/training/train-settings-fields.tsx")
+const { ParamFields } = await load("components/deploy-engine/training/train-settings-fields.tsx")
 const { ConfirmDialog } = await load("components/confirm-dialog.tsx")
 const { EMPTY_FORM, formFromContract } = await load("lib/training/form-defaults.ts")
 
@@ -76,7 +76,7 @@ test("40번: 통과 기준은 끈 채로 시작하고, 켜 둔 사람의 선택�
 
 test("40번: 설정 칸은 한국어 이름과 원래 이름을 같이 보이고, 모르는 설정은 원래 이름 그대로다", () => {
   const params = ["iterations", "l2_leaf_reg", "zz_new"].map((name) => ({ name, type: "int", default: 1 }))
-  const text = textOf(h("div", null, h(ParamFields, { form: { params: {} }, set: noop, errors: {}, params }), h(LockedFields, { locked: { problemType: "binary_classification", algorithm: "catboost", target: "y" }, errors: {} })))
-  for (const label of ["반복 횟수 (iterations)", "L2 정규화 (l2_leaf_reg)", "zz_new", "(binary_classification)"]) assert.ok(text.includes(label), label)
+  const text = textOf(h(ParamFields, { form: { params: {} }, set: noop, errors: {}, params }))
+  for (const label of ["반복 횟수 (iterations)", "L2 정규화 (l2_leaf_reg)", "zz_new"]) assert.ok(text.includes(label), label)
   assert.doesNotMatch(text, /zz_new \(/)
 })

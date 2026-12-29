@@ -64,16 +64,28 @@ export function ModelPicker({
 
 const MISSING = "정보 없음"
 
+/** 고른 모델에서 정해진 학습 정보. 고치는 칸이 아니라 읽는 정보라, 입력 칸 모양을 쓰지 않는다(사람 12-29). */
 export function ModelContract({ state }: { state: TrainContractState }) {
+  const trainable = state.kind === "ok" ? state.view.trainable : null
   return (
-    <section className="rounded-lg border border-border p-3 text-sm" data-testid="train-model-contract">
-      <h3 className="font-medium">고른 모델의 학습 정보</h3>
-      {state.kind === "idle" && <p className="text-muted-foreground">모델을 고르면 학습에 필요한 정보를 불러옵니다.</p>}
-      {state.kind === "loading" && <LoadingState label="학습 정보를 불러오는 중" rows={2} className="mt-2" />}
+    <section className="flex flex-col gap-4 rounded-2xl bg-muted/40 p-5" data-testid="train-model-contract">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="text-base font-semibold">고른 모델의 학습 정보</h3>
+        {trainable !== null && (
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${trainable ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive"}`}
+            data-testid="train-contract-trainable"
+            data-trainable={String(trainable)}
+          >
+            {trainable ? "학습할 수 있습니다" : "학습할 수 없습니다"}
+          </span>
+        )}
+      </div>
+      {state.kind === "idle" && <p className="text-sm text-muted-foreground">모델을 고르면 학습에 필요한 정보를 불러옵니다.</p>}
+      {state.kind === "loading" && <LoadingState label="학습 정보를 불러오는 중" rows={2} />}
       {state.kind === "fail" && (
         <ErrorState
           testId="train-contract-error"
-          className="mt-2"
           title="학습 정보를 불러오지 못했습니다"
           message={`${state.message}${state.code ? ` (${state.code})` : ""}`}
         />
@@ -83,44 +95,57 @@ export function ModelContract({ state }: { state: TrainContractState }) {
   )
 }
 
+function Fact({ label, id, value }: { label: string; id: string; value: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="break-words text-[15px] font-semibold" data-testid={id}>
+        {value}
+      </dd>
+    </div>
+  )
+}
+
 function ContractBody({ view }: { view: TrainContractView }) {
   const c = contractView(view)
   return (
-    <div className="flex flex-col gap-1">
+    <>
       {c.simulated && (
         <p className="text-xs text-muted-foreground" data-testid="train-contract-simulated">
           예시 결과(실제 모델 값 아님)
         </p>
       )}
-      <p data-testid="train-contract-trainable" data-trainable={String(c.trainable)}>
-        {c.trainable ? "학습할 수 있습니다" : "학습할 수 없습니다"}
-      </p>
       {c.reason !== null && (
-        <p>
-          이유 <code data-testid="train-contract-reason">{c.reason}</code> —{" "}
-          <span data-testid="train-contract-reason-text">{c.reasonText}</span>
+        <p className="text-sm text-destructive">
+          <span data-testid="train-contract-reason-text">{c.reasonText}</span>{" "}
+          <code className="text-xs text-muted-foreground" data-testid="train-contract-reason">
+            ({c.reason})
+          </code>
         </p>
       )}
-      <p>
-        알고리즘: <span data-testid="train-contract-algorithm">{c.algorithm ?? MISSING}</span>
-      </p>
-      <p>
-        문제 종류: <span data-testid="train-contract-problem-type">{c.problemType === null ? MISSING : problemLabel(c.problemType)}</span>
-      </p>
-      <p>
-        정답 열: <span data-testid="train-contract-target">{c.target ?? MISSING}</span>
-      </p>
-      <p>
-        라벨: <span data-testid="train-contract-labels">{c.labels === null ? MISSING : c.labels.join(" · ")}</span>
-      </p>
-      <p>입력 열 {c.features.length}개</p>
-      <ol className="list-decimal pl-5">
-        {c.features.map((f) => (
-          <li key={f.order} data-testid="train-contract-feature" data-order={f.order}>
-            <code>{f.name}</code> — {f.dtype}
-          </li>
-        ))}
-      </ol>
-    </div>
+      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
+        <Fact label="문제 종류" id="train-contract-problem-type" value={c.problemType === null ? MISSING : problemLabel(c.problemType)} />
+        <Fact label="알고리즘" id="train-contract-algorithm" value={c.algorithm ?? MISSING} />
+        <Fact label="정답 열" id="train-contract-target" value={c.target ?? MISSING} />
+        {c.labels !== null && <Fact label="분류 값" id="train-contract-labels" value={c.labels.join(" · ")} />}
+      </dl>
+      <div className="flex flex-col gap-2">
+        <p className="text-xs text-muted-foreground">입력 열 {c.features.length}개</p>
+        <ul className="flex flex-wrap gap-2">
+          {c.features.map((f) => (
+            <li
+              key={f.order}
+              className="inline-flex items-baseline gap-1.5 rounded-full bg-card px-3 py-1 text-sm ring-1 ring-border"
+              data-testid="train-contract-feature"
+              data-order={f.order}
+            >
+              <span className="font-medium">{f.name}</span>
+              <span className="text-xs text-muted-foreground">{f.dtype}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {c.trainable && <p className="text-xs text-muted-foreground">고른 모델 버전에서 정해진 값이라 여기서 바꿀 수 없습니다.</p>}
+    </>
   )
 }

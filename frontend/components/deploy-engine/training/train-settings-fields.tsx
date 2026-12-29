@@ -6,9 +6,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ChoiceSelect } from "@/components/choice-select"
 import { Input } from "@/components/ui/input"
 import type { TrainAlgorithmList, TrainParam } from "@/lib/deploy-engine/client"
-import { metricLabel, metricsFor, problemLabel, splitLabel, splitMethodsOf } from "@/lib/training/choices"
+import { metricLabel, metricsFor, splitLabel, splitMethodsOf } from "@/lib/training/choices"
 import { paramFields, type ParamField } from "@/lib/training/params"
-import type { LockedContract } from "@/lib/training/train-contract"
 import { paramLabel } from "@/lib/works/train/settings"
 
 import { Field, type FormProps } from "./train-fields"
@@ -18,33 +17,6 @@ type WithList = FormProps & { list: TrainAlgorithmList }
 function Text({ id, value, onChange, type }: { id: string; value: string; onChange: (v: string) => void; type?: string }) {
   return (
     <Input data-testid={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} />
-  )
-}
-
-const LOCK_HINT = "고른 모델 버전에서 정해진 값입니다 — 바꿀 수 없습니다."
-
-function LockedText({ id, value }: { id: string; value: string }) {
-  return (
-    <p className="h-8 w-full rounded-lg border border-input bg-muted/40 px-2.5 py-1 text-sm" data-testid={id}>
-      {value}
-    </p>
-  )
-}
-
-// 알고리즘 · 문제 종류 · 정답 열은 고른 모델 판의 학습 계약이 정한다. 고치는 칸이 없다.
-export function LockedFields({ locked, errors }: { locked: LockedContract; errors: FormProps["errors"] }) {
-  return (
-    <>
-      <Field label="문제 종류" engine="problem_type" errorKey="problem_type" error={errors.problem_type} hint={LOCK_HINT}>
-        <LockedText id="train-problem-type" value={problemLabel(locked.problemType)} />
-      </Field>
-      <Field label="알고리즘" engine="algorithm" errorKey="algorithm" error={errors.algorithm} hint={LOCK_HINT}>
-        <LockedText id="train-algorithm" value={locked.algorithm} />
-      </Field>
-      <Field label="정답 열" engine="target_name" errorKey="target" error={errors.target} hint={LOCK_HINT}>
-        <LockedText id="train-target" value={locked.target} />
-      </Field>
-    </>
   )
 }
 

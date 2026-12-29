@@ -18,7 +18,7 @@ import { lockedFromContract } from "@/lib/training/train-contract"
 import { DatasetField } from "./train-dataset-field"
 import { ModelContract } from "./train-model-section"
 import { TrainRunStatus } from "./train-run-status"
-import { LockedFields, ParamFields, SplitFields, ValidationFields } from "./train-settings-fields"
+import { ParamFields, SplitFields, ValidationFields } from "./train-settings-fields"
 import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 /**
@@ -114,7 +114,6 @@ export function LiveTrainRunStep({
           {algos.kind === "fail" && <ErrorState title="알고리즘 목록을 불러오지 못했습니다" message={algos.message} />}
           {algos.kind === "ok" && locked && (
             <>
-              <LockedFields locked={locked} errors={errors} />
               <ParamFields form={form} set={set} errors={errors} params={locked.params} />
               <SplitFields form={form} set={set} errors={errors} list={list} />
               <ValidationFields form={form} set={set} errors={errors} list={list} problemType={locked.problemType} />
