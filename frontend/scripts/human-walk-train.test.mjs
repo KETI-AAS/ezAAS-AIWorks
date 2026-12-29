@@ -68,7 +68,7 @@ test("학습 로그: 줄 번호 · 시각 · 글을 나란히 보이고, 오류 
   const { OutputLinesView } = await load("components/deploy-engine/jobs/output-lines-view.tsx")
   const L = await load("lib/training/output-lines.ts")
   const line = (seq, text, origin = "container") => ({ seq, at: "2026-01-02T03:04:05Z", attempt: 1, origin, text })
-  const lines = [line(4, "준비", "engine"), line(7, "0: learn: 0.5"), line(9, "ValueError: 빈 칸")]
+  const lines = [line(1, "준비", "engine"), line(2, "0: learn: 0.5"), line(3, "ValueError: 빈 칸")]
   const props = { lines, dropped: 0, testIdPrefix: "t", ariaLabel: "줄" }
   const out = html(h(OutputLinesView, props))
   const rows = [...out.matchAll(/<li [^>]*class="([^"]*)"[^>]*>(.*?)<\/li>/g)].map((m) => [/red/.test(m[1]), m[2].replace(/<[^>]+>/g, "|").split("|").filter(Boolean)])
@@ -158,4 +158,14 @@ test("합격 기준에 못 미친 학습은 판정 줄 없이 등록 자리에�
   const view = registerView({ ...fullReport, result: { ...fullReport.result, validation_verdict: "below_threshold" } }, "succeeded")
   assert.deepEqual([view.register, view.lines.some((l) => l.includes("합격"))], ["off", false])
   assert.match(view.offReason, /합격 기준 미달/)
+})
+
+test("학습 로그: 가운데가 생략된 긴 로그에서도 줄 번호가 실제 몇 번째 줄인지 말한다", async () => {
+  const { OutputLinesView } = await load("components/deploy-engine/jobs/output-lines-view.tsx")
+  const line = (seq, text, origin = "container") => ({ seq, at: "2026-01-02T03:04:05Z", attempt: 1, origin, text })
+  // 앞 두 줄 · 생략 줄(순번 3) · 순번 4~6(실제 3~5번째 줄)은 지워짐 · 실제 6 · 7번째 줄
+  const lines = [line(1, "1째"), line(2, "2째"), line(3, "── 가운데 3 줄 생략 ──", "engine"), line(7, "6째"), line(8, "7째")]
+  const out = html(h(OutputLinesView, { lines, dropped: 3, testIdPrefix: "t", ariaLabel: "줄" }))
+  const rows = [...out.matchAll(/<li [^>]*>(.*?)<\/li>/g)].map((m) => m[1].replace(/<[^>]+>/g, "|").split("|").filter(Boolean))
+  assert.deepEqual(rows.map((r) => (r.length === 1 ? r[0] : [r[0], r[2]])), [["1", "1째"], ["2", "2째"], "가운데 3줄 생략", ["6", "6째"], ["7", "7째"]])
 })

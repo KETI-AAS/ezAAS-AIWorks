@@ -33,6 +33,10 @@ const MARKER = /^── (출력이 상한을 넘어 가운데를 생략한다|�
 
 export const isOmitMarker = (l: OutputLine): boolean => l.origin === "engine" && MARKER.test(l.text)
 
+// 프로그램이 찍은 몇 번째 줄인가. 엔진은 순번을 1 부터 빈틈없이 매기고 지운 줄의 순번을 다시 쓰지 않는다.
+// 생략 줄도 순번 하나를 쓰므로 그 뒤는 하나 뺀다. omitAt = 생략 줄의 순번(없으면 null).
+export const lineNumber = (l: OutputLine, omitAt: number | null): number => (omitAt !== null && l.seq > omitAt ? l.seq - 1 : l.seq)
+
 export const omitText = (dropped: number): string => (dropped > 0 ? `가운데 ${dropped}줄 생략` : "출력이 많아 가운데를 생략합니다")
 
 export const lineText = (l: OutputLine, dropped: number): string => (isOmitMarker(l) ? omitText(dropped) : l.text)

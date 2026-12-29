@@ -3,7 +3,7 @@
 import { memo, useLayoutEffect, useRef, useState } from "react"
 
 import { copyText } from "@/lib/works/copy-text"
-import { CHUNK_LINES, chunksOf, isErrorLine, isOmitMarker, lineText, plainText, timeOf, type OutputLine } from "@/lib/training/output-lines"
+import { CHUNK_LINES, chunksOf, isErrorLine, isOmitMarker, lineNumber, lineText, plainText, timeOf, type OutputLine } from "@/lib/training/output-lines"
 
 // 이 안쪽이면 맨 아래를 보고 있는 것으로 본다.
 const BOTTOM_PX = 8
@@ -13,10 +13,10 @@ const LINE_PX = 20
 // 200줄 묶음. 앞 묶음은 줄이 늘어도 다시 그리지 않고, 꽉 찬 묶음은 안 보일 때 브라우저가 배치를 건너뛴다.
 // 늘고 있는 마지막 묶음은 늘 배치한다 — 크기를 어림하면 맨 아래 따라가기가 어긋난다.
 const Chunk = memo(
-  function Chunk({ lines, first, dropped, testIdPrefix }: { lines: OutputLine[]; first: number; dropped: number; testIdPrefix: string }) {
+  function Chunk({ lines, omitAt, dropped, testIdPrefix }: { lines: OutputLine[]; omitAt: number | null; dropped: number; testIdPrefix: string }) {
     return (
       <ul style={lines.length === CHUNK_LINES ? { contentVisibility: "auto", containIntrinsicSize: `auto ${CHUNK_LINES * LINE_PX}px` } : undefined}>
-        {lines.map((l, i) =>
+        {lines.map((l) =>
           isOmitMarker(l) ? (
             <li key={l.seq} data-testid={`${testIdPrefix}-line`} data-seq={l.seq} className="py-1 text-center font-sans text-amber-300">
               {lineText(l, dropped)}
@@ -28,7 +28,7 @@ const Chunk = memo(
               data-seq={l.seq}
               className={`flex gap-3 px-3 hover:bg-white/5 ${isErrorLine(l) ? "bg-red-500/15 text-red-300" : l.origin === "engine" ? "text-slate-400" : "text-slate-100"}`}
             >
-              <span aria-hidden className="w-10 shrink-0 select-none text-right tabular-nums text-slate-500">{first + i}</span>
+              <span aria-hidden className="w-10 shrink-0 select-none text-right tabular-nums text-slate-500">{lineNumber(l, omitAt)}</span>
               <span className="shrink-0 select-none tabular-nums text-slate-400">{timeOf(l.at)}</span>
               <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2]">{lineText(l, dropped)}</span>
             </li>
@@ -40,7 +40,7 @@ const Chunk = memo(
   // 줄은 순번 순으로만 늘므로 처음 · 끝 순번과 수가 같으면 같은 묶음이다. 생략 수는 생략 줄이 든 묶음만 본다.
   (a, b) =>
     a.testIdPrefix === b.testIdPrefix &&
-    a.first === b.first &&
+    a.omitAt === b.omitAt &&
     a.lines.length === b.lines.length &&
     a.lines[0].seq === b.lines[0].seq &&
     a.lines[a.lines.length - 1].seq === b.lines[b.lines.length - 1].seq &&
@@ -81,6 +81,7 @@ export function OutputLinesView({
     return () => seen.disconnect()
   }, [])
 
+  const omitAt = lines.find(isOmitMarker)?.seq ?? null
   const button = "rounded px-2 py-1 text-xs text-slate-300 hover:bg-white/10 hover:text-white"
   return (
     <div className="min-w-0 overflow-hidden rounded-lg bg-slate-950 ring-1 ring-slate-800">
@@ -112,8 +113,8 @@ export function OutputLinesView({
         }}
       >
         <div ref={content}>
-          {chunksOf(lines, CHUNK_LINES).map((c, i) => (
-            <Chunk key={c[0].seq} lines={c} first={i * CHUNK_LINES + 1} dropped={dropped} testIdPrefix={testIdPrefix} />
+          {chunksOf(lines, CHUNK_LINES).map((c) => (
+            <Chunk key={c[0].seq} lines={c} omitAt={omitAt} dropped={dropped} testIdPrefix={testIdPrefix} />
           ))}
         </div>
       </div>
