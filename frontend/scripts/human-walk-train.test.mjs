@@ -97,8 +97,8 @@ test("학습 로그 칸은 처음부터 펼쳐져 있다", async () => {
 
 const fullReport = {
   run: { train_run_id: 8, status: "succeeded", elapsed_seconds: 71.2, worker_id: "w-1" },
-  recipe: {}, container: null, log: null, events: [], model_file: null,
-  result: { validation_verdict: "not_set", primary_metric_name: "rmse", primary_metric_value: 0.00882, input_row_count: 8265, metrics: { r2: 0.0725, mae: 0.0024, mse: 0.1, rmse: 0.00882 } },
+  recipe: {}, container: null, log: null, events: [], model_file: { found_by: "real", file_state: "present", file_name: "model.cbm", size_bytes: 10 },
+  result: { validation_verdict: "not_set", bundle_storage_object_id: 25, aasx_storage_object_id: 26, primary_metric_name: "rmse", primary_metric_value: 0.00882, input_row_count: 8265, metrics: { r2: 0.0725, mae: 0.0024, mse: 0.1, rmse: 0.00882 } },
 }
 
 test("학습 결과 요약: 대표 지표 먼저 셋까지 · 데이터 줄 수 · 걸린 시간만, 결과가 없으면 없음", async () => {
@@ -125,11 +125,14 @@ test("칸 표는 사용자 결과 화면에 없고 관리 상세에 있다", asy
   const user = mount(TrainResultPanel, { jobId: 8, status: "succeeded" })
   await user.until(() => user.find(TrainResultSummary), "요약")
   assert.ok(!user.find(TrainResultRows))
+  const { TrainArtifacts } = await load(`${T}/train-artifacts.tsx`)
+  const shown = [user.find(byId("train-result-slot")), h(TrainArtifacts, user.find(TrainArtifacts).props)].map(textOf).join(" ")
+  assert.doesNotMatch(shown, /합격|기준을 정하지|기준 없이/, "합격 판정 줄이 없다")
   user.unmount()
   const admin = mount(TrainJobDetail, { jobId: 8 })
   const rows = await admin.until(() => admin.find(TrainResultRows), "칸 표")
   const text = textOf(h(TrainResultRows, rows.props))
-  for (const word of ["요청 설정", "컨테이너", "worker_id", "w-1", "primary_metric_value"]) assert.ok(text.includes(word), word)
+  for (const word of ["요청 설정", "컨테이너", "worker_id", "w-1", "validation_verdict", "primary_metric_value"]) assert.ok(text.includes(word), word)
   admin.unmount()
 })
 
@@ -148,4 +151,11 @@ test("관리 작업 대기열: 학습 줄만 상세로 이어진다", async () =
   assert.ok(!view.find(byId("job-detail-inference-9")))
   view.unmount()
   provider.unmount()
+})
+
+test("합격 기준에 못 미친 학습은 판정 줄 없이 등록 자리에서만 까닭을 말한다", async () => {
+  const { registerView } = await load("lib/training/register-view.ts")
+  const view = registerView({ ...fullReport, result: { ...fullReport.result, validation_verdict: "below_threshold" } }, "succeeded")
+  assert.deepEqual([view.register, view.lines.some((l) => l.includes("합격"))], ["off", false])
+  assert.match(view.offReason, /합격 기준 미달/)
 })

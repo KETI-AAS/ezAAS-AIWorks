@@ -8,7 +8,6 @@ export const REFERENCE_NOTICE =
   "묶음 안 reference/ 에는 학습 데이터 줄이 그대로 들어 있습니다. 본인 데이터라 학습을 시작한 사람에게만 내려가며, 묶음을 남에게 넘기면 그 줄도 함께 갑니다."
 export const RUNNING_TEXT = "학습이 끝나면 여기에 묶음이 생깁니다"
 export const NO_CANDIDATE_TEXT = "이 학습은 묶음을 만들기 전의 것이라 다시 올릴 묶음이 없습니다"
-export const NOT_SET_NOTE = "합격 기준 없이 학습했습니다 — 숫자를 보고 직접 판단하세요"
 export const BELOW_TEXT = "합격 기준 미달이라 등록하지 않았습니다. 묶음은 받을 수 있습니다"
 
 export type RegisterKind =
@@ -109,7 +108,6 @@ export function registerView(report: TrainRunReport, jobStatus: string | null): 
     ...download,
     kind,
     register: "on",
-    lines: kind === "not_set" ? [...download.lines, NOT_SET_NOTE] : download.lines,
     draft,
   }
 }

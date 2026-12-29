@@ -1,6 +1,6 @@
 // 학습이 끝난 뒤 사용자에게 보일 몇 줄(사람 12-29 「정말로 유저에게 필요한 것만」).
 // 모델이 쓸 만한지 보는 지표(대표 지표 먼저, 셋까지)와 무엇으로 얼마나 배웠는지(데이터 줄 수 · 걸린 시간)만 둔다.
-// 합격 판정은 위 배지가 보인다. 엔진이 적은 나머지 칸은 관리 화면의 학습 상세에 있다.
+// 합격 판정은 두지 않는다. 엔진이 적은 나머지 칸은 관리 화면의 학습 상세에 있다.
 import { metricRows } from "@/lib/works/train/run-view"
 import type { TrainRunReport } from "./report-body"
 import { durationText } from "./run-detail"
