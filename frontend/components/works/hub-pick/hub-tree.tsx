@@ -82,7 +82,7 @@ export function HubTree({ item, view, onRetry, onContinue }: { item: HubItem; vi
           disabled={!picked}
           aria-describedby={reason ? reasonId : undefined}
           onClick={picked ? () => onContinue(picked) : undefined}
-          className="h-12 shrink-0 rounded-lg bg-primary px-6 text-base font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+          className="h-12 shrink-0 rounded-lg signal-gradient px-6 text-base font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:bg-none disabled:shadow-none disabled:bg-muted disabled:text-muted-foreground"
         >
           이 항목으로 계속 →
         </button>

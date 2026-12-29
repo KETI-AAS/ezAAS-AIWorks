@@ -120,7 +120,7 @@ function GuidedRegister({ conceptData }: { conceptData: ConceptData }) {
         <button
           type="button"
           disabled={!canCompleteRegistration}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary text-base font-medium text-primary-foreground disabled:opacity-40"
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg signal-gradient text-base font-medium text-primary-foreground disabled:opacity-40"
         >
           등록 완료하기 <ArrowRight aria-hidden className="size-4" />
         </button>
@@ -203,7 +203,7 @@ function GuidedVerify({ conceptData }: { conceptData: ConceptData }) {
         </div>
         <button
           type="button"
-          className="inline-flex h-11 w-fit items-center gap-2 rounded-lg bg-primary px-5 font-medium text-primary-foreground"
+          className="inline-flex h-11 w-fit items-center gap-2 rounded-lg signal-gradient px-5 font-medium text-primary-foreground"
         >
           <Play aria-hidden className="size-4" /> 추론 시작
         </button>

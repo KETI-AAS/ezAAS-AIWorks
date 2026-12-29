@@ -168,7 +168,7 @@ export function SeriesCsvRunner({ model, spec, demo }: { model: Model; spec: Ser
                       const parsed = parseSeriesCsv(paste, spec)
                       load(parsed.rows, "paste", "붙여 넣은 값", parsed.issues)
                     }}
-                    className="self-start rounded-lg bg-primary px-4 py-2.5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground"
+                    className="self-start rounded-lg signal-gradient px-4 py-2.5 text-[15px] font-semibold text-primary-foreground disabled:bg-none disabled:shadow-none disabled:bg-muted disabled:text-muted-foreground"
                   >
                     값 확인하기
                   </button>
@@ -176,7 +176,7 @@ export function SeriesCsvRunner({ model, spec, demo }: { model: Model; spec: Ser
               )}
               <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4 text-[15px]">
                 <span className="text-muted-foreground">파일이 없다면</span>
-                <button type="button" onClick={() => useSample(false)} className="rounded-lg bg-primary px-4 py-2.5 font-semibold text-primary-foreground hover:bg-primary/90">
+                <button type="button" onClick={() => useSample(false)} className="rounded-lg signal-gradient px-4 py-2.5 font-semibold text-primary-foreground">
                   예시 기록으로 해보기
                 </button>
                 <button type="button" onClick={() => useSample(true)} className="font-medium text-primary hover:underline">

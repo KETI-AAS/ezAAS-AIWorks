@@ -89,7 +89,7 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
           {unavailableReason ? (
             <p className="text-sm text-muted-foreground">{unavailableReason}</p>
           ) : (
-            <Link href={`/models/${model.id}/deploy`} className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 md:self-auto">추론하기 <ArrowRight aria-hidden className="size-4" /></Link>
+            <Link href={`/models/${model.id}/deploy`} className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg signal-gradient px-5 py-3 text-[15px] font-semibold text-primary-foreground md:self-auto">추론하기 <ArrowRight aria-hidden className="size-4" /></Link>
           )}
         </div>
       </header>
@@ -191,7 +191,7 @@ export function PairDetailView({ pair, inference, environment, purpose }: {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Link href={trainingHref} className="rounded-lg px-4 py-2.5 text-[15px] font-medium text-primary hover:underline">내 데이터로 추가 학습</Link>
-          {!unavailableReason && <Link href={`/models/${model.id}/deploy`} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90">추론 해보기 <ArrowRight aria-hidden className="size-4" /></Link>}
+          {!unavailableReason && <Link href={`/models/${model.id}/deploy`} className="inline-flex items-center gap-2 rounded-lg signal-gradient px-5 py-3 text-[15px] font-semibold text-primary-foreground">추론 해보기 <ArrowRight aria-hidden className="size-4" /></Link>}
         </div>
       </section>
     </div>

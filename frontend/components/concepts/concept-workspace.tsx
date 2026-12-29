@@ -123,7 +123,7 @@ export function ConceptWorkspace({ conceptData, screen }: { conceptData: Concept
                 <button
                   type="button"
                   disabled={!canCompleteRegistration}
-                  className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-40"
+                  className="inline-flex h-9 items-center gap-2 rounded-md signal-gradient px-4 text-sm font-medium text-primary-foreground disabled:opacity-40"
                 >
                   등록 완료 <ArrowRight aria-hidden className="size-4" />
                 </button>
@@ -140,7 +140,7 @@ export function ConceptWorkspace({ conceptData, screen }: { conceptData: Concept
                   </button>
                   <button
                     type="button"
-                    className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                    className="inline-flex h-9 items-center gap-2 rounded-md signal-gradient px-4 text-sm font-medium text-primary-foreground"
                   >
                     <Play aria-hidden className="size-4" /> 추론 실행
                   </button>

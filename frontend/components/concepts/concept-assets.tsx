@@ -27,7 +27,7 @@ export function ConceptAssets({ conceptData, screen }: { conceptData: ConceptDat
         </div>
         <button
           type="button"
-          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
+          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-md signal-gradient px-3 text-sm font-medium text-primary-foreground"
         >
           <Plus aria-hidden className="size-4" /> 새 자산
         </button>

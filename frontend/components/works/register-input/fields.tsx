@@ -148,7 +148,7 @@ export function FileSlot({ id, label, why, file, state, done, error, emptyText =
             다른 파일로 바꾸기
           </button>
         ) : (
-          <span className="shrink-0 self-start rounded-lg bg-primary px-4 py-2.5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 sm:self-center">
+          <span className="shrink-0 self-start rounded-lg signal-gradient px-4 py-2.5 text-[15px] font-semibold text-primary-foreground sm:self-center">
             파일 고르기
           </span>
         )}

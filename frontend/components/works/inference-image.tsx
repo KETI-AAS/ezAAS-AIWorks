@@ -139,7 +139,7 @@ export function ImageInference({ model, dataset, spec, result }: { model: Model;
               <button
                 type="button"
                 onClick={useSample}
-                className="rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90"
+                className="rounded-lg signal-gradient px-5 py-3 text-[15px] font-semibold text-primary-foreground"
               >
                 예시 이미지로 해보기
               </button>

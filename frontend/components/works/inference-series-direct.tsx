@@ -149,7 +149,7 @@ export function SeriesInference({ model, spec, demo }: { model: Model; spec: Ser
           <button
             type="submit"
             disabled={phase === "running"}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-70"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-lg signal-gradient text-base font-semibold text-primary-foreground disabled:opacity-70"
           >
             {phase === "running" ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Play aria-hidden className="size-4" />}
             {phase === "running" ? "추론 중…" : "추론하기"}

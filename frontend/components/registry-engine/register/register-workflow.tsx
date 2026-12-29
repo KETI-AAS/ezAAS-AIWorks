@@ -448,7 +448,7 @@ export function RegisterWorkflow() {
                       if (again.ok) router.push(`/register/result/${cardError.versionId}`)
                       else setCardError({ versionId: cardError.versionId, error: again.error })
                     }}
-                    className="h-11 rounded-lg bg-primary px-5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90"
+                    className="h-11 rounded-lg signal-gradient px-5 text-[15px] font-semibold text-primary-foreground"
                   >
                     다시 저장하기
                   </button>

@@ -103,7 +103,7 @@ function Pane({ logs, kind, follow, height, copy = false }: PaneProps) {
         </ol>
       </div>
       {follow && unseen > 0 ? (
-        <button type="button" onClick={toEnd} className="self-start rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground hover:bg-primary/90">{unseenText(unseen)}</button>
+        <button type="button" onClick={toEnd} className="self-start rounded-full signal-gradient px-3 py-1 text-sm font-semibold text-primary-foreground">{unseenText(unseen)}</button>
       ) : null}
     </div>
   )

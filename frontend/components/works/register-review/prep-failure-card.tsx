@@ -13,7 +13,7 @@ import { isScanRejection, REPREPARE_LABEL } from "@/lib/register/reprepare"
 import type { ResultView } from "@/lib/register/result-view"
 
 const quiet = "inline-flex items-center gap-1.5 self-start rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/10"
-const solid = "inline-flex items-center gap-2 self-start rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+const solid = "inline-flex items-center gap-2 self-start rounded-lg signal-gradient px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
 
 export type ReprepareState = { busy: boolean; error: string | null }
 

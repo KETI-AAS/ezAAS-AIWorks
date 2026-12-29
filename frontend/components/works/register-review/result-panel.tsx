@@ -38,7 +38,7 @@ const ICON_TONE: Record<ResultState, string> = { preparing: "text-primary", read
 const CARD_TONE: Record<ResultState, string> = { preparing: "bg-card ring-1 ring-border", ready: "bg-success/10", conflict: "bg-card ring-1 ring-destructive/40", blocked: "bg-card ring-1 ring-border", failed: "bg-card ring-1 ring-destructive/40", review: "bg-warning/15" }
 
 const quiet = "inline-flex items-center gap-1.5 self-start rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10"
-const solid = "inline-flex items-center gap-2 self-start rounded-lg bg-primary px-5 py-3 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90"
+const solid = "inline-flex items-center gap-2 self-start rounded-lg signal-gradient px-5 py-3 text-[15px] font-semibold text-primary-foreground"
 
 export function ResultPanel({ view, onReplace, onAgain, address, live, onFix, onReprepare, reprepare, logs, pace = false }: Props) {
   const full = resultView(view, live)

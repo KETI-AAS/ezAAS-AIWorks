@@ -183,7 +183,7 @@ export function RegistrationResult({ result, modelTitle, engineUnread = false, o
         <Link
           href={`/pairs/${pairEntryId(result.aas_composition_id)}`}
           data-testid="result-pair-link"
-          className="inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-6 text-base font-semibold text-primary-foreground hover:bg-primary/90"
+          className="inline-flex h-12 items-center gap-2 rounded-lg signal-gradient px-6 text-base font-semibold text-primary-foreground"
         >
           AI 학습 조합에서 보기 <ArrowRight aria-hidden className="size-4" />
         </Link>
