@@ -95,3 +95,58 @@ test("학습 로그 칸은 처음부터 펼쳐져 있다", async () => {
   const { TrainOutput } = await load(`${T}/train-output.tsx`)
   assert.match(html(h(TrainOutput, { jobId: 1 })), /^<details [^>]*open=""/)
 })
+
+const fullReport = {
+  run: { train_run_id: 8, status: "succeeded", elapsed_seconds: 71.2, worker_id: "w-1" },
+  recipe: {}, container: null, log: null, events: [], model_file: null,
+  result: { validation_verdict: "not_set", primary_metric_name: "rmse", primary_metric_value: 0.00882, input_row_count: 8265, metrics: { r2: 0.0725, mae: 0.0024, mse: 0.1, rmse: 0.00882 } },
+}
+
+test("학습 결과 요약: 대표 지표 먼저 셋까지 · 데이터 줄 수 · 걸린 시간만, 결과가 없으면 없음", async () => {
+  const { resultSummary } = await load("lib/training/result-summary.ts")
+  assert.deepEqual(resultSummary(fullReport).map((r) => [r.key, r.value]), [["metric-rmse", "0.0088"], ["metric-r2", "0.0725"], ["metric-mae", "0.0024"], ["rows", "8,265줄"], ["elapsed", "1분 11초"]])
+  assert.equal(resultSummary(fullReport)[0].full, "0.00882")
+  assert.deepEqual(resultSummary({ ...fullReport, result: null }), [])
+})
+
+const serveJob = () => {
+  globalThis.fetch = async (url) => {
+    const body = String(url).endsWith("/report") ? fullReport : { job_id: 8, kind: "train", status: "succeeded" }
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } })
+  }
+}
+
+test("칸 표는 사용자 결과 화면에 없고 관리 상세에 있다", async () => {
+  serveJob()
+  globalThis.EventSource = class { addEventListener() {} removeEventListener() {} close() {} }
+  const { TrainResultPanel } = await load(`${T}/train-result-panel.tsx`)
+  const { TrainJobDetail } = await load("components/admin/train-job-detail.tsx")
+  const { TrainResultRows } = await load(`${T}/train-result-rows.tsx`)
+  const { TrainResultSummary } = await load(`${T}/train-result-summary.tsx`)
+  const user = mount(TrainResultPanel, { jobId: 8, status: "succeeded" })
+  await user.until(() => user.find(TrainResultSummary), "요약")
+  assert.ok(!user.find(TrainResultRows))
+  user.unmount()
+  const admin = mount(TrainJobDetail, { jobId: 8 })
+  const rows = await admin.until(() => admin.find(TrainResultRows), "칸 표")
+  const text = textOf(h(TrainResultRows, rows.props))
+  for (const word of ["요청 설정", "컨테이너", "worker_id", "w-1", "primary_metric_value"]) assert.ok(text.includes(word), word)
+  admin.unmount()
+})
+
+test("관리 작업 대기열: 학습 줄만 상세로 이어진다", async () => {
+  const item = (kind, job_id) => ({ kind, job_id, status: "succeeded", ai_model_version_id: null, queue_position: null, created_at: "2026-01-02T03:04:05Z" })
+  globalThis.fetch = async () => new Response(JSON.stringify({ items: [item("train", 8), item("inference", 9)], next_before: null }), { status: 200, headers: { "content-type": "application/json" } })
+  const { JobQueue } = await load("components/admin/job-queue.tsx")
+  const { AdminReviewsProvider } = await load("components/admin/admin-reviews.tsx")
+  const provider = mount(AdminReviewsProvider, { children: null })
+  const context = provider.find(where((el) => el.props.value !== undefined))
+  context.type._currentValue = context.props.value
+  const view = mount(JobQueue, {})
+  const link = await view.until(() => view.find(byId("job-detail-train-8")), "학습 줄 상세")
+  assert.equal(link.props.href, "/admin/jobs/train/8")
+  assert.ok(view.find(byId("job-row-inference-9")))
+  assert.ok(!view.find(byId("job-detail-inference-9")))
+  view.unmount()
+  provider.unmount()
+})

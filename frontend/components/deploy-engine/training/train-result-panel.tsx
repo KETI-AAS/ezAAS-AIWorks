@@ -6,12 +6,12 @@ import { Badge } from "@/components/ui/badge"
 import { TrainArtifacts } from "@/components/deploy-engine/training/train-artifacts"
 import { TrainLog } from "@/components/deploy-engine/training/train-log"
 import { TrainRegister } from "@/components/deploy-engine/training/train-register"
-import { TrainResultRows } from "@/components/deploy-engine/training/train-result-rows"
+import { TrainResultSummary } from "@/components/deploy-engine/training/train-result-summary"
 import { useTrainReport } from "@/hooks/use-train-report"
 import { formatBytes } from "@/lib/inference/checks"
 import { getTrainRunReport, trainRunModelFileUrl, type TrainRunReport } from "@/lib/deploy-engine/client"
 import { registerView } from "@/lib/training/register-view"
-import { downloadView, reportRows, valueText, verdictView, type VerdictKind } from "@/lib/training/report-view"
+import { downloadView, valueText, verdictView, type VerdictKind } from "@/lib/training/report-view"
 import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 const KIND_CLASS: Record<VerdictKind, string> = {
@@ -114,24 +114,24 @@ function Download({ jobId, report, below }: { jobId: number; report: TrainRunRep
   )
 }
 
-// 학습 결과 자리. 위에서부터 판정 · 모델 파일 · 묶음 받기 · 등록 · 칸 표(번호 · 이름 · 엔진 칸 · 값).
+// 학습 결과 자리. 위에서부터 판정 · 요약 몇 줄 · 모델 파일 · 묶음 받기 · 등록 · 진행 기록.
+// 엔진이 적은 칸 전부는 관리 화면(/admin/jobs/train/번호)에 있다.
 export function TrainResultPanel({ jobId, status }: { jobId: number; status: string | null }) {
   const { report, error, reload } = useTrainReport(jobId, status)
   const reg = report ? registerView(report, status) : null
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-3" data-testid="train-result-slot">
       <h3 className="text-sm font-semibold">학습 결과</h3>
-      <p className="text-xs text-muted-foreground">칸 옆 번호로 지울 칸을 알려 줍니다. AI 엔진이 적지 않은 칸은 「기록 없음」입니다.</p>
       {error && !report && <ErrorState title="학습 결과를 읽지 못했습니다" message={error.message} onRetry={reload} />}
       {!report && !error && <LoadingState label="결과를 읽는 중" rows={2} />}
       {report && reg && (
         <>
           <Verdict report={report} />
+          <TrainResultSummary report={report} />
           <Download jobId={jobId} report={report} below={verdictView(report).kind === "below_threshold"} />
           <TrainArtifacts jobId={jobId} view={reg} />
           <TrainRegister jobId={jobId} view={reg} onRegistered={reload} />
           <TrainLog report={report} />
-          <TrainResultRows groups={reportRows(report)} />
         </>
       )}
     </div>
