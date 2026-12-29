@@ -1,5 +1,5 @@
 // 전처리 한 번(학10)으로 만든 화면을 이어 쓴다. 6단계는 화면이 들고 있는 전처리 결과가 있어야 열린다.
-// 순서가 뜻이 있다: 10 → 11 → 12 → 13 → 공08 → 26 → 14(화면을 떠나므로 마지막).
+// 순서가 뜻이 있다: 10 → 11 → 12 → 13 → 공08 → 26 → 29 → 14(화면을 떠나므로 마지막).
 // 공08 은 관리 화면의 시험이지만 도는 학습이 있어야 해서, 전처리를 다시 돌리지 않고 여기 둔다.
 import type { BrowserContext, Page } from "@playwright/test"
 import fs from "node:fs"
@@ -12,7 +12,6 @@ import * as train from "../lib/train"
 import { watchPage, type Watch } from "../lib/watch"
 
 const LONG_ITERATIONS = "10000"
-const EASY_THRESHOLD = "0.5"
 
 function expectSameTable(got: Csv, original: Csv) {
   expect(got.headers).toEqual(original.headers)
@@ -66,7 +65,7 @@ test.describe("학습 설정 — 한 화면", () => {
     requirePrepared()
     const iterations = page.getByTestId("train-param-iterations")
     const before = await iterations.inputValue()
-    await train.fillSettings(page, { iterations: "0", threshold: EASY_THRESHOLD })
+    await train.fillIterations(page, "0")
     const sent = train.watchPosts(page, train.TRAIN_POST)
     await train.startButton(page).click()
     await finalCheck(watch, async () => {
@@ -80,7 +79,6 @@ test.describe("학습 설정 — 한 화면", () => {
     requirePrepared()
     const ratio = page.getByTestId("train-ratio-train")
     const before = await ratio.inputValue()
-    await train.fillSettings(page, { threshold: EASY_THRESHOLD })
     await ratio.fill("0.8")
     const sent = train.watchPosts(page, train.TRAIN_POST)
     await train.startButton(page).click()
@@ -94,7 +92,7 @@ test.describe("학습 설정 — 한 화면", () => {
   test("학13 「학습 시작」(1만 회) → 「취소」 → 「학습 취소」 — 취소됨", async () => {
     requirePrepared()
     await train.backToSettings(page)
-    await train.fillSettings(page, { iterations: LONG_ITERATIONS, threshold: EASY_THRESHOLD })
+    await train.fillIterations(page, LONG_ITERATIONS)
     const sent = train.watchPosts(page, train.TRAIN_POST)
     await train.startTraining(page)
     // 학11 · 12 의 「0 건」 이 헛돌지 않게.
@@ -110,7 +108,7 @@ test.describe("학습 설정 — 한 화면", () => {
     const adminWatch = watchPage(admin)
     await admin.goto("/admin")
     await train.backToSettings(page)
-    await train.fillSettings(page, { iterations: LONG_ITERATIONS, threshold: EASY_THRESHOLD })
+    await train.fillIterations(page, LONG_ITERATIONS)
     const job = await train.startTraining(page)
     await admin.bringToFront()
     const row = admin.getByTestId(`job-row-train-${job}`)
@@ -132,7 +130,7 @@ test.describe("학습 설정 — 한 화면", () => {
   test("학26 학습 화면 「취소」 → 「계속 진행」 — 한 번 묻고 학습은 계속된다", async () => {
     requirePrepared()
     await train.backToSettings(page)
-    await train.fillSettings(page, { iterations: LONG_ITERATIONS, threshold: EASY_THRESHOLD })
+    await train.fillIterations(page, LONG_ITERATIONS)
     await train.startTraining(page)
     await page.getByTestId("train-cancel").click()
     await finalCheck(watch, async () => {
@@ -145,13 +143,28 @@ test.describe("학습 설정 — 한 화면", () => {
     await expect(train.trainState(page)).toHaveText("취소됨", { timeout: train.ENGINE_WAIT_MS })
   })
 
+  test("학29 기준에 못 미친 학습 — 판정 줄 없이 등록 자리가 막힌 까닭을 말한다", async () => {
+    requirePrepared()
+    test.setTimeout(train.TRAIN_WAIT_MS + 3 * train.ENGINE_WAIT_MS)
+    await train.backToSettings(page)
+    await train.withThreshold(page, "accuracy", 0.999)
+    const sent = page.waitForRequest((r) => r.method() === "POST" && train.TRAIN_POST.test(new URL(r.url()).pathname))
+    await train.startTraining(page)
+    await page.unrouteAll()
+    expect((await (await sent).response())?.ok(), "엔진이 기준을 받았다").toBe(true)
+    await expect(train.trainState(page)).toHaveText(/^(완료|실패|취소됨)$/, { timeout: train.TRAIN_WAIT_MS })
+    await finalCheck(watch, async () => {
+      await expect(page.getByTestId("train-register-off-reason")).toHaveText("합격 기준 미달이라 등록하지 않았습니다. 묶음은 받을 수 있습니다")
+      await expect(page.getByTestId("train-register")).toBeDisabled()
+    })
+  })
+
   test("학14 학습 중 메뉴 → 「이동」 → 작업 주소로 다시 열기 — 같은 작업이 끝까지 간다", async () => {
     requirePrepared()
     test.setTimeout(2 * train.TRAIN_WAIT_MS + 3 * train.ENGINE_WAIT_MS)
     // 앞 작업이 끝난 뒤에 시작한다.
     await expect(train.trainState(page)).toHaveText(/^(취소됨|완료|실패)$/, { timeout: train.TRAIN_WAIT_MS })
     await train.backToSettings(page)
-    await train.fillSettings(page, { threshold: EASY_THRESHOLD })
     const job = await train.startTraining(page)
     await expect(train.trainState(page)).toHaveText(/^(대기 중|시작하는 중|실행 중)/)
     await train.leaveByMenu(page)

@@ -115,12 +115,17 @@ export async function backToSettings(page: Page) {
   await settled(page)
 }
 
-/** 통과 기준은 꺼진 채로 시작한다. 켜고 값을 적는다. */
-export async function fillSettings(page: Page, { iterations, threshold }: { iterations?: string; threshold: string }) {
-  if (iterations !== undefined) await page.getByTestId("train-param-iterations").fill(iterations)
-  await page.getByTestId("train-validation-on").check()
-  await page.getByTestId("train-threshold").fill(threshold)
-}
+export const fillIterations = (page: Page, iterations: string) => page.getByTestId("train-param-iterations").fill(iterations)
+
+/** 통과 기준은 화면에 없다(사람 12-29). 기준에 못 미친 학습을 만들려고 나가는 학습 요청에만 끼운다. */
+export const withThreshold = (page: Page, metric: string, threshold: number) =>
+  page.route(
+    (url) => TRAIN_POST.test(url.pathname),
+    (route) => route.continue({ postData: { ...route.request().postDataJSON(), validation: { metric, threshold } } }),
+  )
+
+/** 학습 결과 요약 칸들(지표 셋까지 · 데이터 줄 수 · 걸린 시간). 지표의 자르지 않은 값은 title 에 있다. */
+export const summaryCells = (page: Page) => page.getByTestId("train-result-summary").getByRole("definition")
 
 export const cancelDialog = (page: Page) => page.getByRole("dialog").filter({ hasText: "이 학습을 취소할까요?" })
 

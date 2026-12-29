@@ -47,7 +47,6 @@ test("학24 글 · 빈칸이 섞인 300줄 — 전처리 전에 줄 · 칸을 �
 test("학25 학습 중 떠났다 브라우저 뒤로 — 하던 작업이 보인다", async ({ page, watch }) => {
   await train.preprocess(page, need("normal").version, TABLE.training)
   await train.toSettings(page)
-  await train.fillSettings(page, { threshold: "0.5" })
   const job = await train.startTraining(page)
   await train.leaveByMenu(page)
   await train.leaveDialog(page).getByRole("button", { name: "이동", exact: true }).click()

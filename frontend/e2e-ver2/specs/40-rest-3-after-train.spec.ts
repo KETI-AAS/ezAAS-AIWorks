@@ -44,11 +44,15 @@ test("공09 관리 저장소 · 버킷 보기 · 받기 — 받은 AASX 가 학�
   const run = need("trainRun")
   // 등록(학17) 전의 학습 결과 파일은 올린 사람에게만 보인다.
   need("trained")
-  const reported = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith(`/train-runs/${run.version}/report`) && r.ok())
-  await page.goto(run.url)
+  // 학습 결과 화면에는 AASX 받기가 없다(사람 12-29). 엔진은 그대로 만들므로 엔진이 주는 파일과 맞댄다.
+  const engine = `/api/deploy-engine/train-runs/${run.version}`
+  const report = await page.request.get(`${engine}/report`)
+  expect(report.ok()).toBe(true)
   // 저장소의 줄을 찾는 데만 쓴다. 단언은 바이트로 한다.
-  const objectId: number = (await (await reported).json()).result.aasx_storage_object_id
-  const wanted = await train.downloadBytes(page, page.getByTestId("train-artifact-aasx"))
+  const objectId: number = (await report.json()).result.aasx_storage_object_id
+  const made = await page.request.get(`${engine}/artifacts/aasx`)
+  expect(made.ok()).toBe(true)
+  const wanted = await made.body()
 
   await page.goto("/admin")
   const storage = pages.storageSection(page)
