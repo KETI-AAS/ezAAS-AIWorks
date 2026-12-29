@@ -307,7 +307,7 @@ export function Explore({ mode, initialTask, models, datasets, assetPairs, catal
 
 const BUTTON = "inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[15px] font-semibold md:w-32 md:flex-none"
 const BUTTON_OUTLINE = cn(BUTTON, "border border-border bg-card hover:border-primary/40 hover:text-primary")
-const BUTTON_PRIMARY = cn(BUTTON, "bg-primary text-primary-foreground hover:bg-primary/90")
+const BUTTON_PRIMARY = cn(BUTTON, "signal-gradient text-primary-foreground")
 
 /** 비었거나 「—」(값 없음)인 글은 카드에 보이지 않는다 */
 const known = (v: string | undefined | null): v is string => !!v && v !== "—"

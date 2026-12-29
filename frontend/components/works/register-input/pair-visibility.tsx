@@ -46,7 +46,7 @@ export function PairVisibility({ scope, value, error, blocker, onChange, onNext 
           onClick={onNext}
           aria-disabled={!ready}
           aria-describedby={blocker ? `${id}-blocker` : undefined}
-          className={cn("h-12 w-full rounded-lg px-6 text-base font-semibold sm:w-auto", ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-muted text-muted-foreground hover:bg-muted/80")}
+          className={cn("h-12 w-full rounded-lg px-6 text-base font-semibold sm:w-auto", ready ? "signal-gradient text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80")}
         >
           다음: 등록 내용 확인하기 →
         </button>

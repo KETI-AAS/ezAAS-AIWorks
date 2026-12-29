@@ -159,7 +159,7 @@ export function NextAction({
         ) : null}
         <Link
           href={primary.href}
-          className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-[15px] font-semibold text-accent-foreground transition-transform hover:-translate-y-0.5"
+          className="inline-flex items-center gap-2 rounded-lg signal-gradient px-5 py-3 text-[15px] font-semibold text-primary-foreground transition-transform hover:-translate-y-0.5"
         >
           {primary.label}
           <ArrowRight aria-hidden className="size-4" />
@@ -185,8 +185,8 @@ export function PrimaryLink({
       href={href}
       className={cn(
         "inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-[15px] font-semibold transition-colors",
-        variant === "primary" && "bg-primary text-primary-foreground hover:bg-primary/90",
-        variant === "accent" && "bg-accent text-accent-foreground hover:bg-accent/85",
+        variant === "primary" && "signal-gradient text-primary-foreground",
+        variant === "accent" && "signal-gradient text-primary-foreground",
         variant === "outline" && "border border-border bg-card text-foreground hover:bg-muted",
         className,
       )}

@@ -103,7 +103,7 @@ export function ReviewStep({ groups, aas = null, notices: all, error, sending, o
         </button>
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-5" aria-live="polite">
           {sending ? <span className="text-sm text-muted-foreground">끝날 때까지 이 화면을 닫지 말아 주세요.</span> : null}
-          <button type="button" disabled={sending} onClick={onRegister} className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-accent px-6 text-base font-semibold text-accent-foreground hover:bg-accent/85 disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="button" disabled={sending} onClick={onRegister} className="inline-flex h-12 items-center justify-center gap-2 rounded-lg signal-gradient px-6 text-base font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60">
             {sending ? (
               <>
                 <Loader2 aria-hidden className="size-5 animate-spin" /> 등록하고 있어요

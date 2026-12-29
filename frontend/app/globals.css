@@ -6,7 +6,7 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: var(--font-plex), 'IBM Plex Sans KR', system-ui, sans-serif;
+  --font-sans: var(--font-pretendard), var(--font-geist-sans), 'Geist Fallback', sans-serif;
   --font-mono: var(--font-geist-mono), 'Geist Mono Fallback';
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -44,43 +44,43 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 :root {
-  /* 밝은 모드 색은 ezmodel-view(AAS 데이터 표준맵, ezmodel-view/frontend-demo)와 같다 — ezAAS 블루 강조 */
+  /* 밝은 모드 색은 ezmodel-view(AAS 데이터 표준맵, ezmodel-view/frontend-demo)와 같다 — ezAAS 블루 강조.
+     파랑은 --primary 하나로 정한다: 고리 · 차트 1 · 사이드바 · signal-accent · 버튼 그라데이션이 이 값을 따라간다(다크도 같다) */
   color-scheme: light;
-  --background: #f3f6fb;
-  --background-glow: #e6edfb;
-  --foreground: #14223a;
+  --background: #f4f7fb;
+  --foreground: #0f172a;
   --card: #ffffff;
   --card-foreground: #0f172a;
   --popover: #ffffff;
   --popover-foreground: #0f172a;
-  --primary: #2859cc;
+  --primary: #2563eb;
   --primary-foreground: #ffffff;
   --secondary: #eef2f8;
   --secondary-foreground: #0f172a;
   --muted: #eef2f8;
   --muted-foreground: #5b6b85;
   --accent: #e8eefb;
-  --accent-foreground: #1d4ed8;
+  --accent-foreground: #0f172a;
   --destructive: #dc2626;
   --success: #059669;
   --success-foreground: #ffffff;
   --warning: #f59e0b;
   --warning-foreground: #78350f;
   --warning-strong: #b45309;
-  --border: #d8e3f4;
-  --input: #bacce7;
-  --ring: #2563eb;
-  --chart-1: #2563eb;
+  --border: #e2e8f0;
+  --input: #d5dde9;
+  --ring: var(--primary);
+  --chart-1: var(--primary);
   --chart-2: #3b82f6;
   --chart-3: #0ea5e9;
   --chart-4: #7c3aed;
@@ -88,12 +88,12 @@
   --radius: 0.75rem;
   --sidebar: #ffffff;
   --sidebar-foreground: #0f172a;
-  --sidebar-primary: #2563eb;
+  --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #e8eefb;
-  --sidebar-accent-foreground: #1d4ed8;
+  --sidebar-accent-foreground: #0f172a;
   --sidebar-border: #e2e8f0;
-  --sidebar-ring: #2563eb;
+  --sidebar-ring: var(--primary);
 
   /* ezmodel-view 화면 공통 토큰(이름도 같게 둔다) */
   --signal-bg: #f4f7fb;
@@ -102,13 +102,14 @@
   --signal-card-strong: #e8eefb;
   --signal-line: #e3e9f2;
   --signal-line-strong: #c9d5e8;
-  --signal-accent: #2563eb;
+  --signal-accent: var(--primary);
   --signal-accent-bright: #1d4ed8;
   --signal-eyebrow: #0369a1;
-  --signal-gradient: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+  --signal-gradient: linear-gradient(135deg, var(--primary) 0%, #0ea5e9 100%);
   --signal-text-gradient: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
 }
 
+/* 어두운 모드 값은 여기 한 곳. next-themes 가 그리기 전에 class 를 붙이므로 prefers-color-scheme 사본은 두지 않는다. View 에는 다크가 없어 같은 파랑 계열로 정한 값이다 */
 .dark {
   color-scheme: dark;
   --background: oklch(0.17 0.013 258);
@@ -117,7 +118,7 @@
   --card-foreground: oklch(0.96 0.005 255);
   --popover: oklch(0.21 0.016 258);
   --popover-foreground: oklch(0.96 0.005 255);
-  --primary: oklch(0.66 0.17 256);
+  --primary: oklch(0.68 0.17 262);
   --primary-foreground: oklch(0.16 0.02 258);
   --secondary: oklch(0.27 0.015 258);
   --secondary-foreground: oklch(0.96 0.005 255);
@@ -133,84 +134,25 @@
   --warning-strong: oklch(0.83 0.14 80);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.66 0.17 256);
-  --chart-1: oklch(0.66 0.17 256);
   --chart-2: oklch(0.72 0.14 232);
   --chart-3: oklch(0.74 0.12 195);
   --chart-4: oklch(0.68 0.16 277);
   --chart-5: oklch(0.8 0.12 210);
   --sidebar: oklch(0.2 0.015 258);
   --sidebar-foreground: oklch(0.96 0.005 255);
-  --sidebar-primary: oklch(0.66 0.17 256);
   --sidebar-primary-foreground: oklch(0.16 0.02 258);
   --sidebar-accent: oklch(0.3 0.04 258);
   --sidebar-accent-foreground: oklch(0.85 0.08 256);
   --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.66 0.17 256);
   --signal-bg: oklch(0.17 0.013 258);
   --signal-panel: oklch(0.21 0.016 258);
   --signal-card: oklch(0.24 0.016 258);
   --signal-card-strong: oklch(0.3 0.04 258);
   --signal-line: oklch(1 0 0 / 9%);
   --signal-line-strong: oklch(1 0 0 / 16%);
-  --signal-accent: oklch(0.66 0.17 256);
   --signal-accent-bright: oklch(0.75 0.14 250);
   --signal-eyebrow: oklch(0.78 0.11 230);
-  --signal-gradient: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
   --signal-text-gradient: linear-gradient(135deg, #60a5fa 0%, #38bdf8 100%);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    color-scheme: dark;
-    --background: oklch(0.17 0.013 258);
-    --foreground: oklch(0.96 0.005 255);
-    --card: oklch(0.21 0.016 258);
-    --card-foreground: oklch(0.96 0.005 255);
-    --popover: oklch(0.21 0.016 258);
-    --popover-foreground: oklch(0.96 0.005 255);
-    --primary: oklch(0.66 0.17 256);
-    --primary-foreground: oklch(0.16 0.02 258);
-    --secondary: oklch(0.27 0.015 258);
-    --secondary-foreground: oklch(0.96 0.005 255);
-    --muted: oklch(0.27 0.015 258);
-    --muted-foreground: oklch(0.7 0.015 257);
-    --accent: oklch(0.3 0.04 258);
-    --accent-foreground: oklch(0.85 0.08 256);
-    --destructive: oklch(0.704 0.191 22.216);
-    --success: oklch(0.72 0.15 155);
-    --success-foreground: oklch(0.16 0.02 258);
-    --warning: oklch(0.8 0.15 80);
-    --warning-foreground: oklch(0.2 0.03 60);
-    --warning-strong: oklch(0.83 0.14 80);
-    --border: oklch(1 0 0 / 9%);
-    --input: oklch(1 0 0 / 13%);
-    --ring: oklch(0.66 0.17 256);
-    --chart-1: oklch(0.66 0.17 256);
-    --chart-2: oklch(0.72 0.14 232);
-    --chart-3: oklch(0.74 0.12 195);
-    --chart-4: oklch(0.68 0.16 277);
-    --chart-5: oklch(0.8 0.12 210);
-    --sidebar: oklch(0.2 0.015 258);
-    --sidebar-foreground: oklch(0.96 0.005 255);
-    --sidebar-primary: oklch(0.66 0.17 256);
-    --sidebar-primary-foreground: oklch(0.16 0.02 258);
-    --sidebar-accent: oklch(0.3 0.04 258);
-    --sidebar-accent-foreground: oklch(0.85 0.08 256);
-    --sidebar-border: oklch(1 0 0 / 9%);
-    --sidebar-ring: oklch(0.66 0.17 256);
-    --signal-bg: oklch(0.17 0.013 258);
-    --signal-panel: oklch(0.21 0.016 258);
-    --signal-card: oklch(0.24 0.016 258);
-    --signal-card-strong: oklch(0.3 0.04 258);
-    --signal-line: oklch(1 0 0 / 9%);
-    --signal-line-strong: oklch(1 0 0 / 16%);
-    --signal-accent: oklch(0.66 0.17 256);
-    --signal-accent-bright: oklch(0.75 0.14 250);
-    --signal-eyebrow: oklch(0.78 0.11 230);
-    --signal-gradient: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
-    --signal-text-gradient: linear-gradient(135deg, #60a5fa 0%, #38bdf8 100%);
-  }
 }
 
 /*
@@ -283,7 +225,7 @@
     background-image: var(--signal-gradient);
     box-shadow: 0 8px 20px -10px rgba(37, 99, 235, 0.55);
   }
-  .signal-gradient:hover {
+  .signal-gradient:hover:not(:disabled) {
     filter: brightness(1.08);
   }
   .signal-text-gradient {
@@ -318,9 +260,6 @@
   }
   body {
     @apply bg-background text-foreground;
-    background-image: radial-gradient(ellipse at 15% 0%, var(--background-glow), transparent 70%);
-    background-repeat: no-repeat;
-    background-size: 100% 48rem;
     word-break: keep-all;
     overflow-wrap: break-word;
     word-break: keep-all;

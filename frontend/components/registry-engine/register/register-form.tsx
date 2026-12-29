@@ -12,7 +12,7 @@ export type Group = "model" | "dataset"
 
 export const GROUP_LABEL: Record<Group, string> = { model: "모델", dataset: "데이터셋" }
 export const GROUP_ICON = { model: Boxes, dataset: Database }
-export const GROUP_TILE = { model: "bg-primary text-primary-foreground", dataset: "bg-accent text-accent-foreground" }
+export const GROUP_TILE = { model: "bg-primary text-primary-foreground", dataset: "bg-accent text-primary" }
 
 /** 칸으로 옮겨 가기(작성 현황의 남은 칸 단추)에 쓰는 요소 번호. */
 export const fieldId = (group: Group, key: string) => `register-${group}-${key}`
@@ -420,7 +420,7 @@ export function FileField({
             htmlFor={id}
             className={cn(
               "cursor-pointer rounded-lg px-4 py-2.5 text-[15px] font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2",
-              file ? "border border-border bg-card hover:bg-muted" : "bg-primary text-primary-foreground hover:bg-primary/90",
+              file ? "border border-border bg-card hover:bg-muted" : "signal-gradient text-primary-foreground",
             )}
           >
             {file ? "다른 파일로 바꾸기" : "파일 고르기"}

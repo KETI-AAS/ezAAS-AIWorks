@@ -778,7 +778,7 @@ function StatusPanel({ groups, attempted, gate, onReview, onJump, className }: S
           type="button"
           onClick={onReview}
           aria-disabled={!ready}
-          className={cn("h-12 w-full rounded-lg px-6 text-base font-semibold", ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-muted text-muted-foreground hover:bg-muted/80")}
+          className={cn("h-12 w-full rounded-lg px-6 text-base font-semibold", ready ? "signal-gradient text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80")}
         >
           다음: 등록 내용 확인하기 →
         </button>
@@ -852,7 +852,7 @@ function ReviewPanel({
         <button type="button" onClick={onEdit} className="inline-flex items-center gap-2 self-start rounded-lg px-4 py-3 text-[15px] font-semibold hover:bg-muted">
           <ArrowLeft aria-hidden className="size-4" /> <Pencil aria-hidden className="size-4" /> 수정하기
         </button>
-        <button type="button" onClick={onRegister} className="h-12 rounded-lg bg-accent px-6 text-base font-semibold text-accent-foreground hover:bg-accent/85">
+        <button type="button" onClick={onRegister} className="h-12 rounded-lg signal-gradient px-6 text-base font-semibold text-primary-foreground">
           등록하기
         </button>
       </div>

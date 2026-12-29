@@ -39,7 +39,7 @@ export function Home() {
       <section className="relative isolate overflow-hidden border-b border-border bg-card">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_88%_22%,#e2f5ff_0%,transparent_47%),radial-gradient(ellipse_at_100%_100%,#ece7ff_0%,transparent_48%)] opacity-80 dark:opacity-20"
+          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_88%_22%,color-mix(in_oklab,var(--chart-2)_12%,transparent)_0%,transparent_47%),radial-gradient(ellipse_at_100%_100%,color-mix(in_oklab,var(--primary)_10%,transparent)_0%,transparent_48%)]"
         />
         <div className="mx-auto grid max-w-[1400px] items-center gap-4 px-4 pt-12 pb-5 md:px-8 lg:grid-cols-[minmax(0,1.58fr)_minmax(0,1fr)] lg:gap-6 lg:py-10">
           <div className="flex min-w-0 flex-col gap-6 lg:py-8">
@@ -145,7 +145,7 @@ export function Home() {
           <div className="flex xl:justify-end">
             <Link
               href="/register"
-              className="inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3.5 text-base font-semibold text-accent-foreground transition-transform hover:-translate-y-0.5"
+              className="inline-flex items-center gap-2 rounded-lg signal-gradient px-6 py-3.5 text-base font-semibold text-primary-foreground transition-transform hover:-translate-y-0.5"
             >
               내 자산 등록하러 가기 <ArrowRight aria-hidden className="size-4" />
             </Link>

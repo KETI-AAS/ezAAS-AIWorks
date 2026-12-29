@@ -63,7 +63,7 @@ export function RunPanel({
         type="button"
         onClick={onRun}
         disabled={!canRun || phase === "running"}
-        className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-accent text-base font-semibold text-accent-foreground transition-colors hover:bg-accent/85 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+        className="inline-flex h-12 items-center justify-center gap-2 rounded-lg signal-gradient text-base font-semibold text-primary-foreground transition-colors disabled:cursor-not-allowed disabled:bg-none disabled:shadow-none disabled:bg-muted disabled:text-muted-foreground"
       >
         {phase === "running" ? (
           <>
