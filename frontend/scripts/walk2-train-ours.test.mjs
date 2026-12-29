@@ -7,7 +7,7 @@ import { fakeWindow, h, html, jobs, load, textOf } from "./screen-support.mjs"
 
 const { TrainRunStatus } = await load("components/deploy-engine/training/train-run-status.tsx")
 const { TrainRegister } = await load("components/deploy-engine/training/train-register.tsx")
-const { LockedFields, ParamFields } = await load("components/deploy-engine/training/train-settings-fields.tsx")
+const { ParamFields } = await load("components/deploy-engine/training/train-settings-fields.tsx")
 const { ConfirmDialog } = await load("components/confirm-dialog.tsx")
 const { EMPTY_FORM, formFromContract } = await load("lib/training/form-defaults.ts")
 
@@ -63,7 +63,7 @@ test("33번: 등록 전에 이름을 보이고, 고친 이름으로 등록하며
 test("30번: 없는 올리기 화면으로 보내지 않는다", () => {
   const page = html(h(TrainRegister, { jobId: 5, view, onRegistered: noop }))
   assert.doesNotMatch(page, /직접 올리|href="\/register"/)
-  assert.match(page, /받는 것과 같은 모델 · 묶음 · AASX 가 등록/)
+  assert.match(page, /받는 것과 같은 모델이 등록/)
 })
 
 test("40번: 통과 기준은 끈 채로 시작하고, 켜 둔 사람의 선택은 모델을 바꿔도 남는다", () => {
@@ -75,8 +75,8 @@ test("40번: 통과 기준은 끈 채로 시작하고, 켜 둔 사람의 선택�
 })
 
 test("40번: 설정 칸은 한국어 이름과 원래 이름을 같이 보이고, 모르는 설정은 원래 이름 그대로다", () => {
-  const params = ["iterations", "l2_leaf_reg", "zz_new"].map((name) => ({ name, type: "int", default: 1 }))
-  const text = textOf(h("div", null, h(ParamFields, { form: { params: {} }, set: noop, errors: {}, params }), h(LockedFields, { locked: { problemType: "binary_classification", algorithm: "catboost", target: "y" }, errors: {} })))
-  for (const label of ["반복 횟수 (iterations)", "L2 정규화 (l2_leaf_reg)", "zz_new", "(binary_classification)"]) assert.ok(text.includes(label), label)
+  const params = ["iterations", "depth", "zz_new"].map((name) => ({ name, type: "int", default: 1 }))
+  const text = textOf(h(ParamFields, { form: { params: {} }, set: noop, errors: {}, params }))
+  for (const label of ["반복 횟수 (iterations)", "트리 깊이 (depth)", "zz_new"]) assert.ok(text.includes(label), label)
   assert.doesNotMatch(text, /zz_new \(/)
 })

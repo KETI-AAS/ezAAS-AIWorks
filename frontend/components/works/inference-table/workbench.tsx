@@ -161,6 +161,7 @@ export function TableWorkbench({ model, table, mode, jobId = null, target = null
           result={result}
           check={ran ? answerCheckOf(extra.answerCheck, extra.baseline, ran.rows, result.predictions ?? []) : null}
           fileName={`${model.id}-result.csv`}
+          modelName={model.name}
           answerColumn={answerColumn}
           classify={model.task === "Classification"}
         />

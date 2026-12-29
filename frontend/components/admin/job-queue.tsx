@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import Link from "next/link"
 import { toast } from "sonner"
 
 import { useAdminReviews } from "@/components/admin/admin-reviews"
@@ -241,7 +242,15 @@ export function JobQueue() {
                       review && "bg-[color:var(--reg-warn-bg)]",
                     )}
                   >
-                    <TableCell className="px-3 py-2.5 font-mono whitespace-normal">{j.job_id}</TableCell>
+                    <TableCell className="px-3 py-2.5 font-mono whitespace-normal">
+                      {j.kind === "train" ? (
+                        <Link href={`/admin/jobs/train/${j.job_id}`} className="text-primary underline" aria-label={`학습 작업 ${j.job_id} 상세`} data-testid={`job-detail-${key}`}>
+                          {j.job_id} 상세
+                        </Link>
+                      ) : (
+                        j.job_id
+                      )}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap px-3 py-2.5">{kindLabel(j.kind)}</TableCell>
                     <TableCell
                       className={cn(

@@ -147,8 +147,8 @@ test("20번: 이미 등록한 Instance 안내가 화면에 없는 지우기를 �
 test("40번: 학습 설정 위쪽 「문제 종류」 도 우리말이 앞에 온다", async () => {
   const { ModelContract } = await load("components/deploy-engine/training/train-model-section.tsx")
   const shown = (problem_type) => textOf(h(ModelContract, { state: { kind: "ok", view: { trainable: true, algorithm: "catboost", problem_type, target: { name: "y" }, features: [], labels: null, reason: null } } }))
-  assert.match(shown("binary_classification"), /문제 종류: 이진 분류 \(binary_classification\)/)
-  assert.match(shown(null), /문제 종류: 정보 없음/)
+  assert.match(shown("binary_classification"), /문제 종류 이진 분류 \(binary_classification\)/)
+  assert.match(shown(null), /문제 종류 정보 없음/)
 })
 
 /* ── 새 2: 같은 주소가 두 줄일 때 ── */

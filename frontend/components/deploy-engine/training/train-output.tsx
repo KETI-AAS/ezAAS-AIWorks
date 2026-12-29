@@ -12,23 +12,23 @@ export function emptyText(phase: TrainOutputView["phase"]): string {
   return "학습 준비 중입니다. 준비 단계 줄이 곧 나오고, 학습 프로그램 줄은 보통 1분 안에 이어집니다."
 }
 
-// 「프로그램 출력」 칸. 학습 프로그램이 찍은 줄(원문 그대로)을 고정 높이 안에서 보인다.
+// 「학습 로그」 칸. 학습 프로그램이 찍은 줄을 원문 그대로 보인다.
 // 맨 아래를 보고 있을 때만 새 줄을 따라 내려간다.
-// 도는 동안은 펼치고, 끝나면(finished) 접어 둔다. 접어도 같은 칸이라 줄을 다시 읽지 않고, 사람이 다시 펼 수 있다.
-export function TrainOutput({ jobId, finished }: { jobId: number; finished: boolean }) {
+// 끝난 뒤에도 펼쳐 둔다(사람 12-29 — 접힌 칸은 로그가 있는 줄 모르고 지나친다). 사람이 접을 수 있다.
+export function TrainOutput({ jobId }: { jobId: number }) {
   const { lines, dropped, truncated, phase, error } = useTrainOutput(jobId)
 
   return (
-    <details open={!finished} className="min-w-0" data-testid="train-output" data-phase={phase}>
-      <summary className="cursor-pointer text-sm font-semibold">
-        프로그램 출력
+    <details open className="min-w-0" data-testid="train-output" data-phase={phase}>
+      <summary className="cursor-pointer text-base font-semibold">
+        학습 로그
         {lines.length > 0 && (
           <span className="ml-2 text-xs font-normal text-muted-foreground" data-testid="train-output-count">
             {lines.length}줄{truncated && dropped > 0 ? ` · 가운데 ${dropped}줄 생략` : ""}
           </span>
         )}
       </summary>
-      <div className="mt-1 flex min-w-0 flex-col gap-1">
+      <div className="mt-2 flex min-w-0 flex-col gap-2">
         <p className="text-xs text-muted-foreground">학습 프로그램이 찍은 줄 그대로이고, 흐린 줄은 엔진이 적은 준비 단계입니다. 비밀번호 꼴은 가려지고, 끝난 뒤 30일까지 남습니다.</p>
         {error && (
           <p className="text-xs text-destructive" role="status" data-testid="train-output-error">
@@ -40,7 +40,7 @@ export function TrainOutput({ jobId, finished }: { jobId: number; finished: bool
             {emptyText(phase)}
           </p>
         ) : (
-          <OutputLinesView lines={lines} dropped={dropped} testIdPrefix="train-output" ariaLabel="프로그램 출력 줄" />
+          <OutputLinesView lines={lines} dropped={dropped} testIdPrefix="train-output" ariaLabel="학습 로그 줄" />
         )}
       </div>
     </details>

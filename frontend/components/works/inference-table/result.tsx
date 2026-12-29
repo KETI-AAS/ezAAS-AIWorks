@@ -5,6 +5,7 @@ import { useState } from "react"
 
 import type { InferenceResultBody, ScreenFeature } from "@/lib/data-source/contract"
 import { copyText, type CopyOutcome } from "@/lib/works/copy-text"
+import { saveFile } from "@/lib/works/save-file"
 import type { RunInput } from "@/lib/works/table-infer/fields"
 import {
   HEAD_ROWS,
@@ -19,10 +20,12 @@ import {
   predictionKeys,
   predictionScalars,
   resultCsv,
+  resultTable,
   significant,
   summarize,
   type AnswerCheck,
 } from "@/lib/works/table-infer/result"
+import { resultXlsxName, tableXlsx } from "@/lib/works/table-infer/result-xlsx"
 
 const button = "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
 
@@ -35,7 +38,7 @@ const CHECK_WORD: Record<Exclude<AnswerCheck, null>, { text: string; look: strin
 const COPY_WORD: Record<CopyOutcome, string> = {
   clipboard: "복사했어요",
   fallback: "복사했어요",
-  failed: "복사하지 못했어요. 「결과 CSV 받기」 를 써 주세요.",
+  failed: "복사하지 못했어요. 「결과 엑셀 받기」 를 써 주세요.",
 }
 
 const cell = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v))
@@ -49,21 +52,13 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob(["﻿", text], { type: "text/csv" }))
-  const a = document.createElement("a")
-  a.href = url
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
 export function TableResult({
   fields,
   input,
   result,
   check,
   fileName,
+  modelName,
   answerColumn = null,
   classify = false,
 }: {
@@ -73,18 +68,31 @@ export function TableResult({
   result: InferenceResultBody
   check: AnswerCheck
   fileName: string
+  /** 엑셀 파일 이름에 쓰는 모델 이름(화면에 보이는 그대로). */
+  modelName: string
   /** 정답과 맞댈 출력 이름. 출력이 여럿일 때 그 값만 꺼내 맞댄다. */
   answerColumn?: string | null
   /** 모델 역할이 분류면 오차 대신 일치 수를 보인다. */
   classify?: boolean
 }) {
   const [page, setPage] = useState(0)
+  const [excelIssue, setExcelIssue] = useState<string | null>(null)
   const [copied, setCopied] = useState<CopyOutcome | null>(null)
   const predictions = result.predictions
   const names = input ? fields.map((f) => f.name) : []
   const outside = new Set(input?.outOfRange)
   const noInput = input ? null : <p className="text-sm text-muted-foreground">이 작업의 입력은 여기에 남아 있지 않아요. 정답 비교는 하지 않아요.</p>
   const csvText = (list: unknown[]) => resultCsv(names, input ?? { rows: [], answers: null }, list)
+
+  const saveExcel = async (list: unknown[]) => {
+    setExcelIssue(null)
+    try {
+      const table = resultTable(names, input ?? { rows: [], answers: null }, list)
+      saveFile(resultXlsxName(modelName, new Date()), await tableXlsx(table, new Set(input?.answers ? [table.headers.length - 1] : [])))
+    } catch {
+      setExcelIssue("엑셀 파일을 만들지 못했어요. 「결과 CSV 받기」 를 써 주세요.")
+    }
+  }
 
   if (!predictions) {
     return (
@@ -272,15 +280,23 @@ export function TableResult({
           </nav>
         ) : null}
       </div>
-      {predictions.length > HEAD_ROWS ? <p className="text-sm text-muted-foreground">앞 {HEAD_ROWS}줄만 보여요. 전부는 「결과 CSV 받기」 에 있어요.</p> : null}
+      {predictions.length > HEAD_ROWS ? <p className="text-sm text-muted-foreground">앞 {HEAD_ROWS}줄만 보여요. 전부는 「결과 엑셀 받기」 에 있어요.</p> : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => download(fileName, csvText(predictions))} className={button}>
+        <button type="button" onClick={() => void saveExcel(predictions)} className={button}>
+          <Download aria-hidden className="size-4" /> 결과 엑셀 받기
+        </button>
+        <button type="button" onClick={() => saveFile(fileName, new Blob(["\ufeff", csvText(predictions)], { type: "text/csv" }))} className={button}>
           <Download aria-hidden className="size-4" /> 결과 CSV 받기
         </button>
         <button type="button" onClick={async () => setCopied(await copyText(csvText(predictions)))} className={button}>
           <Copy aria-hidden className="size-4" /> 결과 복사
         </button>
+        {excelIssue ? (
+          <span role="alert" className="text-sm text-destructive">
+            {excelIssue}
+          </span>
+        ) : null}
         {copied ? (
           <span role="status" className="text-sm text-muted-foreground">
             {COPY_WORD[copied]}
