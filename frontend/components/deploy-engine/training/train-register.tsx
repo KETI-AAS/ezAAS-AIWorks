@@ -96,7 +96,7 @@ export function TrainRegister({ jobId, view, onRegistered }: { jobId: number; vi
           {s.busy ? "등록하는 중…" : "등록"}
         </Button>
         {view.register === "on" && !s.busy && !s.error && (
-          <span className="text-muted-foreground">누르면 위에서 받는 것과 같은 모델 · 묶음 · AASX 가 등록되고 추론 준비가 시작됩니다.</span>
+          <span className="text-muted-foreground">누르면 위에서 받는 것과 같은 모델이 등록되고 추론 준비가 시작됩니다.</span>
         )}
         {view.register === "off" && view.offReason && (
           <span className="text-muted-foreground" data-testid="train-register-off-reason">

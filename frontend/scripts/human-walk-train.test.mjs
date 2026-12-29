@@ -53,3 +53,13 @@ test("학습 6단계 화면이 통과 기준 칸을 그리지 않는다", async 
   const { root } = await import("./screen-support.mjs")
   assert.doesNotMatch(readFileSync(join(root, T, "live-train-run.tsx"), "utf8"), /ValidationFields|통과 기준/)
 })
+
+test("받기: 묶음 단추 하나뿐이고 AASX 받기 · 같은 이름의 소제목이 없다", async () => {
+  const { TrainArtifacts } = await load(`${T}/train-artifacts.tsx`)
+  const view = { kind: "ready", bundle: true, aasx: true, lines: ["안내"] }
+  const out = html(h(TrainArtifacts, { jobId: 3, view }))
+  assert.deepEqual([...out.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]), [["/api/deploy-engine/train-runs/3/artifacts/bundle", "모델 묶음 받기 (zip)"]])
+  assert.equal(out.split("묶음 받기").length - 1, 1)
+  assert.doesNotMatch(out, /AASX/)
+  assert.doesNotMatch(html(h(TrainArtifacts, { jobId: 3, view: { ...view, bundle: false } })), /<a /)
+})

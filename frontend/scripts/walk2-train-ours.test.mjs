@@ -63,7 +63,7 @@ test("33번: 등록 전에 이름을 보이고, 고친 이름으로 등록하며
 test("30번: 없는 올리기 화면으로 보내지 않는다", () => {
   const page = html(h(TrainRegister, { jobId: 5, view, onRegistered: noop }))
   assert.doesNotMatch(page, /직접 올리|href="\/register"/)
-  assert.match(page, /받는 것과 같은 모델 · 묶음 · AASX 가 등록/)
+  assert.match(page, /받는 것과 같은 모델이 등록/)
 })
 
 test("40번: 통과 기준은 끈 채로 시작하고, 켜 둔 사람의 선택은 모델을 바꿔도 남는다", () => {
