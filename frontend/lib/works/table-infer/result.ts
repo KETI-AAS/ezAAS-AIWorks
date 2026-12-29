@@ -221,12 +221,19 @@ export function answerCheckOf(
   return same ? "same" : "differs"
 }
 
-/** 입력 칸 · 예측 · (있으면) 정답을 한 파일로. */
-export function resultCsv(names: string[], input: Pick<RunInput, "rows" | "answers">, predictions: unknown[]): string {
+export type ResultTable = { headers: string[]; rows: unknown[][] }
+
+/** 입력 칸 · 예측 · (있으면) 정답을 한 표로. CSV 와 엑셀이 같은 표를 쓴다. */
+export function resultTable(names: string[], input: Pick<RunInput, "rows" | "answers">, predictions: unknown[]): ResultTable {
   const { rows, answers } = input
   const keys = predictionKeys(predictions)
-  return toCsv(
-    [...names, ...(keys ? keys.map((k) => `예측 ${k}`) : ["예측"]), ...(answers ? ["정답"] : [])],
-    predictions.map((p, i) => [...names.map((n) => rows[i]?.[n]), ...(keys ? keys.map((k) => (p as Row)[k]) : [p]), ...(answers ? [answers[i]] : [])]),
-  )
+  return {
+    headers: [...names, ...(keys ? keys.map((k) => `예측 ${k}`) : ["예측"]), ...(answers ? ["정답"] : [])],
+    rows: predictions.map((p, i) => [...names.map((n) => rows[i]?.[n]), ...(keys ? keys.map((k) => (p as Row)[k]) : [p]), ...(answers ? [answers[i]] : [])]),
+  }
+}
+
+export function resultCsv(names: string[], input: Pick<RunInput, "rows" | "answers">, predictions: unknown[]): string {
+  const { headers, rows } = resultTable(names, input, predictions)
+  return toCsv(headers, rows)
 }
