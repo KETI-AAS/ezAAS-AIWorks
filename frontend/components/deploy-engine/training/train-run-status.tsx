@@ -111,7 +111,7 @@ export function TrainRunStatus({ jobId }: { jobId: number }) {
           {cancelMsg && <span className="text-sm text-destructive">{cancelMsg}</span>}
         </div>
       )}
-      <TrainOutput key={jobId} jobId={jobId} finished={finished} />
+      <TrainOutput key={jobId} jobId={jobId} />
       <TrainResultPanel jobId={jobId} status={job?.status ?? null} />
       {job?.status === "succeeded" ? <TrainRunAnalysis key={`analysis-${jobId}`} jobId={jobId} /> : null}
     </section>

@@ -37,6 +37,14 @@ export const omitText = (dropped: number): string => (dropped > 0 ? `가운데 $
 
 export const lineText = (l: OutputLine, dropped: number): string => (isOmitMarker(l) ? omitText(dropped) : l.text)
 
+// 오류로 보이는 줄. 학습 프로그램(파이썬)이 찍는 꼴만 — 「error: 0.12」 같은 지표 줄은 오류가 아니다.
+const ERROR_LINE = /^\s*(Traceback \(most recent call last\):|([A-Za-z_][\w.]*\.)?[A-Z]\w*(Error|Exception)(:|$)|(\[?(ERROR|CRITICAL|FATAL)\b)|입력 오류:)/
+
+export const isErrorLine = (l: OutputLine): boolean => ERROR_LINE.test(l.text)
+
+/** 복사할 글: 시각과 글. */
+export const plainText = (lines: readonly OutputLine[], dropped: number): string => lines.map((l) => (isOmitMarker(l) ? lineText(l, dropped) : `${timeOf(l.at)} ${l.text}`)).join("\n")
+
 // 줄 앞 시각(보는 곳 시간대의 시:분:초). 읽지 못하는 값은 빈 글.
 export function timeOf(at: string): string {
   const d = new Date(at)

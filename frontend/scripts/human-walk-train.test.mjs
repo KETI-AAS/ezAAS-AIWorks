@@ -63,3 +63,35 @@ test("받기: 묶음 단추 하나뿐이고 AASX 받기 · 같은 이름의 소�
   assert.doesNotMatch(out, /AASX/)
   assert.doesNotMatch(html(h(TrainArtifacts, { jobId: 3, view: { ...view, bundle: false } })), /<a /)
 })
+
+test("학습 로그: 줄 번호 · 시각 · 글을 나란히 보이고, 오류 줄만 붉게 · 크게 보기로 높이가 는다", async () => {
+  const { OutputLinesView } = await load("components/deploy-engine/jobs/output-lines-view.tsx")
+  const L = await load("lib/training/output-lines.ts")
+  const line = (seq, text, origin = "container") => ({ seq, at: "2026-01-02T03:04:05Z", attempt: 1, origin, text })
+  const lines = [line(4, "준비", "engine"), line(7, "0: learn: 0.5"), line(9, "ValueError: 빈 칸")]
+  const props = { lines, dropped: 0, testIdPrefix: "t", ariaLabel: "줄" }
+  const out = html(h(OutputLinesView, props))
+  const rows = [...out.matchAll(/<li [^>]*class="([^"]*)"[^>]*>(.*?)<\/li>/g)].map((m) => [/red/.test(m[1]), m[2].replace(/<[^>]+>/g, "|").split("|").filter(Boolean)])
+  assert.deepEqual(rows.map((r) => [r[0], r[1][0], r[1][2]]), [[false, "1", "준비"], [false, "2", "0: learn: 0.5"], [true, "3", "ValueError: 빈 칸"]])
+  const many = Array.from({ length: 201 }, (_, i) => line(i + 1, `글${i}`))
+  assert.match(html(h(OutputLinesView, { ...props, lines: many })), />201<\/span>/, "묶음이 바뀌어도 번호가 이어진다")
+  for (const t of ["Traceback (most recent call last):", "  pandas.errors.ParserError: x", "[ERROR] 저장 실패", "입력 오류: 열 없음", "KeyError"]) assert.ok(L.isErrorLine(line(1, t)), t)
+  for (const t of ["error: 0.12", "RMSE error 3", "0 errors", "best MeanErrorRate"]) assert.ok(!L.isErrorLine(line(1, t)), t)
+  assert.match(L.plainText(lines, 0), /^\d\d:\d\d:\d\d 준비\n/)
+  globalThis.requestAnimationFrame = () => 0
+  globalThis.cancelAnimationFrame = noop
+  const view = mount(OutputLinesView, props)
+  const size = () => view.find(byId("t-size")).props
+  assert.equal(size().children, "크게 보기")
+  assert.match(view.find(byId("t-lines")).props.className, /max-h-96/)
+  size().onClick()
+  await view.settle()
+  assert.equal(size().children, "작게 보기")
+  assert.match(view.find(byId("t-lines")).props.className, /80vh/)
+  view.unmount()
+})
+
+test("학습 로그 칸은 처음부터 펼쳐져 있다", async () => {
+  const { TrainOutput } = await load(`${T}/train-output.tsx`)
+  assert.match(html(h(TrainOutput, { jobId: 1 })), /^<details [^>]*open=""/)
+})
