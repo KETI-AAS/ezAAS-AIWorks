@@ -2,7 +2,6 @@ import { ArrowRight, ChevronDown, Code2, Cpu, Database, Gauge, ScanSearch, Targe
 import Image from "next/image"
 import Link from "next/link"
 
-import { AttachmentList } from "@/components/registry-engine/registry/attachment-list"
 import { DatasetNameSub } from "@/components/works/dataset-name"
 import { InferAction, InferBadge } from "@/components/works/infer-action"
 import { SetCurrentModel } from "@/components/works/set-current-model"
@@ -282,7 +281,6 @@ export function ModelDetailView({ model, dataset, inference, fields, files, rela
                 <StoredFiles files={files} />
               </div>
             ) : null}
-            {registeredVersion !== null ? <AttachmentList versionId={registeredVersion} /> : null}
             <div className="flex flex-col gap-2">
               <h3 className="text-[15px] font-semibold">버전 기록</h3>
               <ul className="flex flex-col gap-2">
