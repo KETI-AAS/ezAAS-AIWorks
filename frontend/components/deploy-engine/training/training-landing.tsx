@@ -15,7 +15,6 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
 
 const heroBadges = [
   "코딩 없이 데이터 학습 가능",
@@ -53,8 +52,8 @@ const audiences = [
 ]
 
 const previews = [
-  { step: "1", title: "데이터 업로드 및 미리보기", render: <UploadPreview /> },
-  { step: "2", title: "열 맞추기", render: <MappingPreview /> },
+  { step: "1", title: "내 데이터 업로드", render: <UploadPreview /> },
+  { step: "2", title: "자동 전처리", render: <PreprocessingPreview /> },
   { step: "3", title: "모델 학습 및 성능 확인", render: <TrainingPreview /> },
 ]
 
@@ -123,21 +122,25 @@ export function TrainingLanding() {
         <div className="flex flex-col gap-1.5">
           <h2 className="text-xl font-semibold tracking-tight md:text-2xl">실제 화면 미리보기</h2>
           <p className="text-sm leading-6 text-muted-foreground">
-            직관적인 인터페이스로 단계별로 진행할 수 있습니다.
+            내 데이터 업로드부터 자동 전처리, 모델 학습 및 성능 확인까지 예시 화면으로 살펴보세요.
           </p>
         </div>
         <div className="grid gap-5 lg:grid-cols-3">
-          {previews.map((preview) => (
-            <div key={preview.step} className="flex flex-col gap-3">
-              <div className="aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-card p-3 shadow-sm">
-                {preview.render}
+          {previews.map(({ step, title, render }, index) => (
+            <div key={step} className="relative flex min-w-0 flex-col gap-3">
+              <div className="relative flex min-h-60 flex-1 flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
+                {render}
+                {index < previews.length - 1 && (
+                  <ArrowRight aria-hidden data-preview-connector className="absolute top-1/2 -right-[18px] z-10 hidden size-4 -translate-y-1/2 text-primary/50 lg:block" />
+                )}
               </div>
-              <p className="flex items-center gap-2 text-sm font-medium">
-                <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {preview.step}
-                </span>
-                {preview.title}
-              </p>
+              <h3 className="flex items-center gap-2.5 text-sm font-semibold">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{step}</span>
+                {title}
+              </h3>
+              {index < previews.length - 1 && (
+                <ArrowRight aria-hidden className="mx-auto size-4 rotate-90 text-primary/50 lg:hidden" />
+              )}
             </div>
           ))}
         </div>
@@ -216,67 +219,92 @@ function IllustrationNode({ label, children }: { label: string; children: React.
   )
 }
 
-/* ---------- Mini preview mockups (decorative) ---------- */
-
-function PreviewBar({ w, muted }: { w: string; muted?: boolean }) {
-  return (
-    <span
-      className={cn("block h-2 rounded-full", muted ? "bg-muted" : "bg-primary/20")}
-      style={{ width: w }}
-    />
-  )
-}
+const exampleRows = [
+  ["2.1", "155.1", "31.2"],
+  ["2.3", "156.4", "32.0"],
+  ["2.2", "155.7", "31.6"],
+]
 
 function UploadPreview() {
   return (
-    <div className="flex h-full flex-col gap-2" aria-hidden>
-      <PreviewBar w="40%" />
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-primary/30 bg-primary/5">
-        <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <FileSpreadsheet className="size-4" />
+    <div className="flex flex-col gap-3 text-xs">
+      <div className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/30 p-2.5">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <FileSpreadsheet aria-hidden className="size-4" />
         </span>
-        <PreviewBar w="50%" muted />
+        <div className="min-w-0">
+          <p className="truncate font-semibold">process_sample.csv</p>
+          <p className="mt-0.5 text-muted-foreground">240행 · 3열</p>
+        </div>
+        <span className="ml-auto shrink-0 font-medium text-emerald-700">업로드 완료</span>
       </div>
+      <div className="overflow-hidden rounded-lg border border-border">
+        <table className="w-full text-right tabular-nums">
+          <caption className="sr-only">업로드 데이터의 처음 3행</caption>
+          <thead className="bg-muted/60 text-muted-foreground">
+            <tr>
+              {["압력", "온도 (°F)", "측정값"].map((label) => (
+                <th key={label} scope="col" className="px-2 py-2 font-medium">{label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {exampleRows.map((row) => (
+              <tr key={row[0]}>{row.map((value) => <td key={value} className="px-2 py-2">{value}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-muted-foreground">처음 3행 미리보기</p>
     </div>
   )
 }
 
-function MappingPreview() {
+function PreprocessingPreview() {
   return (
-    <div className="flex h-full flex-col gap-2" aria-hidden>
-      <PreviewBar w="45%" />
-      <div className="flex flex-1 flex-col justify-center gap-2">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex items-center gap-2">
-            <PreviewBar w="30%" muted />
-            <ArrowRight className="size-3 text-primary/50" />
-            <PreviewBar w="30%" />
+    <div className="flex flex-col gap-3 text-xs">
+      <div className="flex items-center gap-2 font-semibold">
+        <CheckCircle2 aria-hidden className="size-4 text-emerald-600" />
+        모델 입력 검증 완료
+        <span className="ml-auto font-normal text-muted-foreground">238행 준비</span>
+      </div>
+      <dl className="divide-y divide-border rounded-lg border border-border">
+        {[
+          ["열 이름 맞추기", "압력 → pressure"],
+          ["온도 단위 변환", "155.1 °F → 68.4 °C"],
+          ["결측치 처리", "측정값이 없는 2행 제외"],
+        ].map(([label, value]) => (
+          <div key={label} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2.5 py-2.5">
+            <dt className="font-medium">{label}</dt>
+            <dd className="font-medium tabular-nums text-primary">{value}</dd>
           </div>
         ))}
-      </div>
+      </dl>
+      <p className="text-muted-foreground">모델의 입력 열·단위 조건과 일치</p>
     </div>
   )
 }
 
 function TrainingPreview() {
   return (
-    <div className="flex h-full flex-col gap-2" aria-hidden>
-      <div className="flex gap-2">
-        {heroMetrics.map((m) => (
-          <div key={m.label} className="flex flex-1 flex-col gap-1 rounded-md bg-primary/5 p-1.5">
-            <PreviewBar w="60%" muted />
-            <span className="text-[10px] font-semibold text-primary">{m.value}</span>
+    <div className="flex flex-col gap-3 text-xs">
+      <div className="flex items-center gap-2 font-semibold">
+        <CheckCircle2 aria-hidden className="size-4 text-emerald-600" />
+        CatBoost 회귀 학습 완료
+        <span className="ml-auto font-normal text-muted-foreground">검증 48행</span>
+      </div>
+      <dl className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-lg border border-border bg-primary/5">
+        {[["결정계수 (R²)", "0.92"], ["평균 절대 오차", "0.38"]].map(([label, value]) => (
+          <div key={label} className="px-2.5 py-2">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="mt-0.5 text-lg font-semibold tabular-nums text-primary">{value}</dd>
           </div>
         ))}
-      </div>
-      <div className="flex flex-1 items-end gap-1.5 rounded-lg bg-muted/50 p-2">
-        {[35, 55, 45, 70, 65, 85, 80].map((h, i) => (
-          <span
-            key={i}
-            className="flex-1 rounded-t bg-primary/40"
-            style={{ height: `${h}%` }}
-          />
-        ))}
+      </dl>
+      <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-2.5 py-2 tabular-nums">
+        <span>실제값 <strong>31.2</strong></span>
+        <ArrowRight aria-hidden className="size-3 text-muted-foreground" />
+        <span>예측값 <strong>31.5</strong></span>
       </div>
     </div>
   )

@@ -351,9 +351,12 @@ export interface PreprocessingRecord {
     quality_criteria: Record<string, boolean> | null
     quality_findings: { criterion: string; kind: string; columns: string[]; evidence: string }[] | null
     cleaning_changes: number | null
+    cleaning_changed_values?: number | null
   }
   specialized?: {
     plan: string[] | null
+    input_spec?: { columns: string[]; dimensions?: { column: string; information?: string; unit?: string }[] } | null
+    completed_operations?: string[] | null
     output_shape: number[] | null
     input_rows: number | null
     dropped_row_positions: number[] | null

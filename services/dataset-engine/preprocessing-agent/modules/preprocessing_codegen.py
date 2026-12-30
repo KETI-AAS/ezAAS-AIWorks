@@ -186,6 +186,22 @@ def check_values(values, spec, rows, positions, mapping):
     return feedback, checked, unverified
 
 
+def completed_operations(spec, report):
+    operations = []
+    units = {item["column"]: item.get("unit") for item in spec.get("dimensions", [])}
+    for column in report["value_checks"]["checked_columns"]:
+        source = report["source_columns"][column]
+        if unit_conversion(source, units.get(column)):
+            operations.append(f"{source} 값을 {units[column]} 단위로 변환했어요.")
+    dropped = len(report["dropped_row_positions"])
+    if dropped:
+        operations.append(f"필수 입력값이 비어 있는 {dropped}개 행을 제외했어요.")
+    if spec.get("window_length"):
+        operations.append(f"{spec['window_length']}개 값 단위로 입력 구간을 구성했어요.")
+    operations.append("모델이 요구하는 순서와 형태로 숫자 배열을 구성했어요.")
+    return operations
+
+
 def generate_and_execute(data, spec, missing_policy, profile, inputs, image, ask, output, save):
     if data.empty:
         raise ValueError("No input rows to preprocess")
@@ -250,6 +266,7 @@ def generate_and_execute(data, spec, missing_policy, profile, inputs, image, ask
                 "source_columns": result_detail["source_columns"], "value_checks": result_detail["value_checks"],
                 "dropped_row_positions": result_detail["dropped_row_positions"],
                 "missing_decision": result_detail["missing_decision"],
+                "completed_operations": completed_operations(spec, result_detail),
             })
             return array, result_detail
     raise ValueError("Generated preprocessing did not pass value verification after three attempts")

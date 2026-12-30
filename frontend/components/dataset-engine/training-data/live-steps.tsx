@@ -38,7 +38,7 @@ import { toast } from "sonner"
 import { ChoiceSelect } from "@/components/choice-select"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -108,16 +108,7 @@ function StepHeader({ n, title, children }: { n: number; title: string; children
 }
 
 // DatasetEngine 검증 항목 이름(app/mapping/core/dataset_builder.py)을 화면 글로 바꾼다. 모르는 이름은 그대로 둔다.
-const CHECK_LABEL: Record<string, string> = {
-  source_columns_present: "원본 열 있음",
-  unit_conversion_applied: "단위 변환",
-  required_inputs_present: "필수 입력 있음",
-  input_order: "입력 순서",
-  data_types: "자료형",
-  value_conditions: "값 조건",
-  missing_ratio: "빈 값 비율",
-  non_empty: "데이터 있음",
-}
+
 const SEVERITY_LABEL: Record<string, string> = { error: "오류", warning: "주의", warn: "주의", info: "알림" }
 
 function confidenceColor(value: number): string {
@@ -1301,14 +1292,45 @@ export function LivePreprocessingStep({
   }, [dataset])
 
   const used = rows.filter((r) => r.column && r.status !== "excluded" && !(r.status === "review" && r.decision === "ignore"))
-  const checks = dataset ? Object.entries(dataset.validation.checks) : []
+  return (
+    <PreprocessingStepView
+      dataset={dataset}
+      issues={issues}
+      preview={preview}
+      sourceColumns={session.legacy.column_count}
+      sourceRows={session.legacy.record_count}
+      mappedColumns={used.length}
+      usedColumns={[...new Set(used.flatMap((row) => row.column ? [row.column] : []))]}
+      originalColumns={Object.keys(session.preview[0] ?? {})}
+      onBack={onBack}
+      onNext={onNext}
+    />
+  )
+}
+
+export function PreprocessingStepView({
+  dataset, issues, preview, sourceColumns, sourceRows, mappedColumns, onBack, onNext, previewOnly = false,
+  usedColumns = [], originalColumns = [],
+}: {
+  dataset: AIReadyDataset | null
+  issues: string[] | null
+  preview: string[][] | null
+  sourceColumns: number
+  sourceRows: number
+  mappedColumns: number
+  usedColumns?: string[]
+  originalColumns?: string[]
+  onBack: () => void
+  onNext: () => void
+  previewOnly?: boolean
+}) {
 
   return (
     <Card className="overflow-hidden py-0">
       <CardContent className="p-0">
         <div className="flex flex-col gap-4 border-b border-border px-6 py-6 sm:flex-row sm:items-start sm:justify-between">
           <StepHeader n={5} title="자동 전처리">
-            확정된 열 맞추기 결과대로 필요한 컬럼만 추출해 표준 데이터를 만들고, 공통 전처리(품질 평가·표기 정리)와 특화 전처리(모델 입력 맞춤 코드 생성·검증)를 거쳐 AI-Ready 데이터셋을 만듭니다. 전처리 에이전트(Gemma)가 돌아 몇 분 걸립니다.
+            업로드한 데이터를 분석하고, 선택한 모델이 학습할 수 있도록 데이터를 자동으로 전처리합니다.
           </StepHeader>
           <Badge
             className={cn(
@@ -1345,7 +1367,7 @@ export function LivePreprocessingStep({
                   <div>
                     <h3 className="text-lg font-semibold">학습 데이터를 생성하고 있습니다</h3>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {session.legacy.record_count.toLocaleString()}행에서 {used.length}개 컬럼을 추출하는 중입니다.
+                      {sourceRows.toLocaleString()}행에서 {mappedColumns}개 컬럼을 추출하는 중입니다.
                     </p>
                   </div>
                 </div>
@@ -1356,9 +1378,9 @@ export function LivePreprocessingStep({
           <div className="flex flex-col gap-6 px-5 py-5">
             <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="전처리 결과 요약">
               {[
-                { icon: Database, title: "원본 컬럼", value: String(session.legacy.column_count), suffix: "개", desc: "레거시 데이터 컬럼", cls: "bg-primary/10 text-primary" },
+                { icon: Database, title: "원본 컬럼", value: String(sourceColumns), suffix: "개", desc: "레거시 데이터 컬럼", cls: "bg-primary/10 text-primary" },
                 { icon: Columns3, title: "학습 데이터 컬럼", value: String(dataset.column_count), suffix: "개", desc: dataset.columns.join(", "), cls: "bg-success/10 text-success" },
-                { icon: Filter, title: "사용하지 않은 컬럼", value: String(Math.max(session.legacy.column_count - dataset.column_count, 0)), suffix: "개", desc: "모델 입력과 무관한 컬럼", cls: "bg-warning/10 text-warning-strong" },
+                { icon: Filter, title: "사용하지 않은 컬럼", value: String(Math.max(sourceColumns - dataset.column_count, 0)), suffix: "개", desc: "모델 입력과 무관한 컬럼", cls: "bg-warning/10 text-warning-strong" },
                 { icon: Rows3, title: "최종 데이터", value: dataset.record_count.toLocaleString("ko-KR"), suffix: `행 × ${dataset.column_count} 컬럼`, desc: dataset.validation.passed ? "입력 적합성 검증 통과" : "검증 경고 있음", cls: "bg-chart-4/10 text-chart-4" },
               ].map((s) => (
                 <div key={s.title} className="rounded-xl border border-border bg-background p-5">
@@ -1381,21 +1403,6 @@ export function LivePreprocessingStep({
               ))}
             </section>
 
-            {checks.length > 0 && (
-              <section className="flex flex-wrap gap-2" aria-label="입력 적합성 검증">
-                {checks.map(([k, ok]) => (
-                  <Badge
-                    key={k}
-                    variant="outline"
-                    className={cn("gap-1 font-normal", ok ? "border-success/25 text-success" : "border-destructive/25 text-destructive")}
-                    title={k}
-                  >
-                    {ok ? <Check className="size-3" /> : <CircleX className="size-3" />}
-                    {CHECK_LABEL[k] ?? k}
-                  </Badge>
-                ))}
-              </section>
-            )}
             {dataset.validation.issues.length > 0 && (
               <ul className="flex flex-col gap-1 rounded-lg bg-warning/10 p-3 text-xs text-warning-strong">
                 {dataset.validation.issues.map((i) => (
@@ -1406,7 +1413,8 @@ export function LivePreprocessingStep({
               </ul>
             )}
 
-            <PreprocessingCard record={dataset.lineage?.specialized} />
+            <AgentInputAndConversion record={dataset.lineage?.specialized}
+              usedColumns={usedColumns} originalColumns={originalColumns} />
 
             <CatalogCard dataset={dataset} />
 
@@ -1429,7 +1437,7 @@ export function LivePreprocessingStep({
         <div className="flex flex-col gap-3 border-t border-border px-5 py-5 lg:flex-row lg:items-center lg:justify-between">
           {dataset ? (
             <a
-              href={downloadUrl(dataset.ai_ready_dataset_id)}
+              href={previewOnly ? undefined : downloadUrl(dataset.ai_ready_dataset_id)}
               download
               className={cn(buttonVariants({ variant: "outline" }), "border-success/40 bg-success/10 text-success hover:bg-success/15")}
             >
@@ -1440,11 +1448,11 @@ export function LivePreprocessingStep({
             <span aria-hidden />
           )}
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button variant="outline" onClick={onBack}>
+            <Button variant="outline" onClick={onBack} disabled={previewOnly}>
               <ArrowLeft className="size-4" />
               이전: 데이터 검증
             </Button>
-            <Button onClick={onNext} disabled={!dataset} className="sm:min-w-56">
+            <Button onClick={onNext} disabled={!dataset || previewOnly} className="sm:min-w-56">
               다음: 학습 설정
               <ArrowRight className="size-4" />
             </Button>
@@ -1466,69 +1474,69 @@ const LAYER_LABEL: Record<string, string> = {
 }
 
 /** 생성된 데이터셋이 AAS 카탈로그(ai-ready 버킷)에 어떻게 등록됐는지 */
-const QUALITY_LABEL: Record<string, string> = { accuracy: "정확성", relevance: "관련성", completeness: "완전성", conciseness: "표현 일관성" }
 
 /** 공통 · 특화 전처리 결과(전처리 에이전트) — DatasetEngine 이 AI Works 테이블에도 같은 내용을 남긴다 */
-function PreprocessingCard({ record }: { record?: PreprocessingRecord }) {
-  if (!record) return null
-  if (record.status === "skipped") {
-    return <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">공통 · 특화 전처리를 건너뛰었습니다 — {record.note}</p>
-  }
-  const c = record.common
-  const sp = record.specialized
+function AgentInputAndConversion({ record, usedColumns, originalColumns }: {
+  record?: PreprocessingRecord
+  usedColumns: string[]
+  originalColumns: string[]
+}) {
+  const spec = record?.specialized?.input_spec
+  const unused = originalColumns.filter((column) => !usedColumns.includes(column))
   return (
-    <section className="grid gap-3 lg:grid-cols-2" aria-label="공통 · 특화 전처리">
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>공통 전처리</CardTitle>
-          <CardAction>
-            <Badge variant="secondary" className="font-normal">품질 평가 · 표기 정리</Badge>
-          </CardAction>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
-          {Object.entries(c?.quality_criteria ?? {}).map(([k, passed]) => (
-            <Badge key={k} variant="outline" className={cn("gap-1 font-normal", passed ? "border-success/25 text-success" : "border-warning/25 text-warning-strong")}>
-              {passed ? <Check className="size-3" /> : <CircleX className="size-3" />}
-              {QUALITY_LABEL[k] ?? k}
-            </Badge>
-          ))}
-        </div>
-        {(c?.quality_findings ?? []).length > 0 && (
-          <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
-            {(c?.quality_findings ?? []).map((f, i) => (
-              <li key={i}>
-                <span className="font-medium text-foreground">{QUALITY_LABEL[f.criterion] ?? f.criterion}</span>
-                {f.columns.length > 0 && ` (${f.columns.join(", ")})`} — {f.evidence}
-              </li>
+    <section className="flex flex-col gap-2" aria-label="자동전처리 실행 내역">
+      <h3 className="font-semibold">자동전처리 실행 내역</h3>
+      <details className="rounded-xl border border-border bg-background">
+        <summary className="cursor-pointer px-4 py-3 text-sm">
+          <strong>입력 데이터 확인</strong>
+          <span className="ml-3 text-muted-foreground">검증된 데이터를 확인했어요.</span>
+        </summary>
+        <div className="space-y-2 border-t border-border px-4 py-3 text-sm">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              { label: "사용 열", columns: usedColumns, empty: "사용 열 기록이 없습니다.", active: true },
+              { label: "미사용 열", columns: unused, empty: originalColumns.length ? "미사용 열이 없습니다." : "원본 열 목록을 확인할 수 없습니다.", active: false },
+            ].map(({ label, columns, empty, active }) => (
+              <div key={label} className="space-y-2 rounded-lg border border-border p-3">
+                <h4 className="font-medium">{label} <span className="text-muted-foreground">{columns.length ? `${columns.length}개` : ""}</span></h4>
+                {columns.length ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {columns.map((column) => (
+                      <li key={column}><Badge variant={active ? "secondary" : "outline"}>{column}</Badge></li>
+                    ))}
+                  </ul>
+                ) : <p className="text-xs text-muted-foreground">{empty}</p>}
+              </div>
             ))}
-          </ul>
-        )}
-        <p className="text-xs text-muted-foreground">표기 정리 {c?.cleaning_changes ?? 0}건 · 행 순서와 정답 열은 그대로 둡니다</p>
-        </CardContent>
-      </Card>
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>특화 전처리</CardTitle>
-          <CardAction>
-            <Badge variant={sp?.validation_passed ? "outline" : "destructive"} className={cn("gap-1 font-normal", sp?.validation_passed && "border-success/25 text-success")}>
-              {sp?.validation_passed ? <Check className="size-3" /> : <CircleX className="size-3" />}
-              {sp?.validation_passed ? "모델 입력 검증 통과" : "모델 입력 검증 실패"}
-            </Badge>
-          </CardAction>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-        <ul className="flex list-disc flex-col gap-1 pl-5 text-xs text-muted-foreground">
-          {(sp?.plan ?? []).map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-        <p className="text-xs text-muted-foreground">
-          모델 입력 크기 {sp?.output_shape ? sp.output_shape.join(" × ") : "-"} · 뺀 행 {sp?.dropped_row_positions?.length ?? 0}개(정답 열에서도 뺌) · 전처리 코드 {sp?.attempts ?? 0}번 만듦
-        </p>
-        {sp?.error && <ErrorState title="특화 전처리에서 문제가 있었습니다" message={sp.error} />}
-        </CardContent>
-      </Card>
+          </div>
+          <div className="space-y-2 pt-2">
+            <h4 className="font-medium">모델 입력 순서</h4>
+            {spec?.columns.length ? (
+              <ol className="flex flex-wrap gap-2">
+                {spec.columns.map((column, index) => (
+                  <li key={column}><Badge variant="outline">{index + 1}. {column}</Badge></li>
+                ))}
+              </ol>
+            ) : <p className="text-xs text-muted-foreground">이 실행 결과에 모델 입력 명세가 전달되지 않았습니다.</p>}
+          </div>
+          {!!spec?.dimensions?.length && <PreviewTable columns={["입력 열", "설명", "단위"]} rows={spec.dimensions.map((item) => [
+            item.column, item.information || "—", item.unit || "—",
+          ])} />}
+        </div>
+      </details>
+      <details className="rounded-xl border border-border bg-background">
+        <summary className="cursor-pointer px-4 py-3 text-sm">
+          <strong>모델에 맞게 변환</strong>
+          <span className="ml-3 text-muted-foreground">{record?.specialized?.completed_operations?.length ? "모델 입력에 맞게 정리했어요." : "변환 완료 요약이 없습니다."}</span>
+        </summary>
+        <div className="space-y-3 border-t border-border px-4 py-3 text-sm">
+          {record?.specialized?.completed_operations?.length ? (
+            <ul className="list-disc space-y-1 pl-5">
+              {record.specialized.completed_operations.map((operation) => <li key={operation}>{operation}</li>)}
+            </ul>
+          ) : <p className="text-muted-foreground">이 실행에는 변환 완료 요약이 없습니다.</p>}
+        </div>
+      </details>
     </section>
   )
 }
@@ -1566,71 +1574,74 @@ function CatalogCard({ dataset }: { dataset: AIReadyDataset }) {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <Network className="size-4 text-primary" />
-            AAS 카탈로그에 등록됨
-          </h3>
-          <p className="mt-1 font-mono text-xs text-muted-foreground">{cat.aas_id}</p>
+    <details className="rounded-xl border border-border bg-background">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">AAS 정보</summary>
+      <div className="flex flex-col gap-3 border-t border-border p-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <Network className="size-4 text-primary" />
+              AAS 카탈로그에 등록됨
+            </h3>
+            <p className="mt-1 font-mono text-xs text-muted-foreground">{cat.aas_id}</p>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              onClick={openViewer}
+              disabled={loading}
+              className="border-primary/25 bg-primary/10 text-primary hover:border-primary/40 hover:bg-primary/15"
+              variant="outline"
+            >
+              {loading ? <LoaderCircle className="animate-spin" /> : <Network />}
+              AAS 구조 보기
+            </Button>
+            <a
+              href={catalogAasUrl(dataset.ai_ready_dataset_id)}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <Download className="size-4" />
+              aas.json
+            </a>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            onClick={openViewer}
-            disabled={loading}
-            className="border-primary/25 bg-primary/10 text-primary hover:border-primary/40 hover:bg-primary/15"
-            variant="outline"
-          >
-            {loading ? <LoaderCircle className="animate-spin" /> : <Network />}
-            AAS 구조 보기
-          </Button>
-          <a
-            href={catalogAasUrl(dataset.ai_ready_dataset_id)}
-            target="_blank"
-            rel="noreferrer"
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <Download className="size-4" />
-            aas.json
-          </a>
-        </div>
+        <p className="text-xs leading-5 text-muted-foreground">
+          데이터셋 AAS = AIDatasetForManufacturing(크기·입력/정답 변수·컬럼 통계) + DataSchema(컬럼 의미·semanticId) +
+          DataLineage(계층별 위치·열 맞추기 결과·기준 모델 AAS 참조). 별도 카탈로그 DB 없이 ai-ready 버킷의 aas.json 이 카탈로그입니다.
+        </p>
+        <ol className="flex flex-col gap-1.5">
+          {rows.map((r, i) => (
+            <li key={r.layer} className="flex flex-col gap-0.5 rounded-lg bg-background px-3 py-2 text-xs sm:flex-row sm:items-center sm:gap-3">
+              <span className="flex shrink-0 items-center gap-1.5 font-medium sm:w-48">
+                <span className="flex size-4 items-center justify-center rounded-full bg-primary/15 text-[10px] text-primary">{i + 1}</span>
+                {LAYER_LABEL[r.layer] ?? r.layer}
+              </span>
+              <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground" title={r.uri ?? ""}>
+                {r.uri ?? "-"}
+              </span>
+              <span className="shrink-0 text-muted-foreground">{r.note}</span>
+            </li>
+          ))}
+        </ol>
+        {env && (
+          <AasViewerDialog
+            open={open}
+            onOpenChange={setOpen}
+            title={dataset.name}
+            versions={[
+              {
+                version: `v${dataset.version ?? "1"}`,
+                date: new Date().toISOString().slice(0, 10),
+                author: "dataset-engine",
+                note: "AI-Ready 생성 시 자동 생성",
+                tree: parseAasTree(env),
+              },
+            ]}
+          />
+        )}
       </div>
-      <p className="text-xs leading-5 text-muted-foreground">
-        데이터셋 AAS = AIDatasetForManufacturing(크기·입력/정답 변수·컬럼 통계) + DataSchema(컬럼 의미·semanticId) +
-        DataLineage(계층별 위치·열 맞추기 결과·기준 모델 AAS 참조). 별도 카탈로그 DB 없이 ai-ready 버킷의 aas.json 이 카탈로그입니다.
-      </p>
-      <ol className="flex flex-col gap-1.5">
-        {rows.map((r, i) => (
-          <li key={r.layer} className="flex flex-col gap-0.5 rounded-lg bg-background px-3 py-2 text-xs sm:flex-row sm:items-center sm:gap-3">
-            <span className="flex shrink-0 items-center gap-1.5 font-medium sm:w-48">
-              <span className="flex size-4 items-center justify-center rounded-full bg-primary/15 text-[10px] text-primary">{i + 1}</span>
-              {LAYER_LABEL[r.layer] ?? r.layer}
-            </span>
-            <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground" title={r.uri ?? ""}>
-              {r.uri ?? "-"}
-            </span>
-            <span className="shrink-0 text-muted-foreground">{r.note}</span>
-          </li>
-        ))}
-      </ol>
-      {env && (
-        <AasViewerDialog
-          open={open}
-          onOpenChange={setOpen}
-          title={dataset.name}
-          versions={[
-            {
-              version: `v${dataset.version ?? "1"}`,
-              date: new Date().toISOString().slice(0, 10),
-              author: "dataset-engine",
-              note: "AI-Ready 생성 시 자동 생성",
-              tree: parseAasTree(env),
-            },
-          ]}
-        />
-      )}
-    </section>
+    </details>
   )
 }

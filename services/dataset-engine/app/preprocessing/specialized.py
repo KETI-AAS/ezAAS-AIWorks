@@ -58,10 +58,17 @@ def _summary(results: dict[str, Any]) -> dict[str, Any]:
             "quality_findings": quality.get("findings"),
             "cleaning_changes": len(cleaning) if isinstance(cleaning, list) else None,
             "cleaning_log": cleaning if isinstance(cleaning, list) else None,
+            "cleaning_changed_values": (
+                sum(item["changed_values"] for item in cleaning)
+                if isinstance(cleaning, list) and all(isinstance(item.get("changed_values"), int) for item in cleaning)
+                else None
+            ),
         },
         "specialized": {
             "plan": plan.get("summary"),
             "source_columns": prep.get("source_columns"),
+            "input_spec": results.get("model_input_spec"),
+            "completed_operations": prep.get("completed_operations"),
             "input_rows": prep.get("input_rows"),
             "output_shape": prep.get("output_shape"),
             "dropped_row_positions": prep.get("dropped_row_positions"),
