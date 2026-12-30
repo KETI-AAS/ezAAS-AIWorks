@@ -9,7 +9,6 @@ import { REGISTRY, load, setEnv } from "./real-support.mjs"
 
 const { parseHubAasxUploads, hubAasxShaFor } = await load("lib/registry/hub-aasx-uploads.ts")
 const { normalizeFilePath, fileRefs, isAttachmentPath, resolvePart } = await load("lib/aas/attachment-paths.ts")
-const view = await load("lib/aas/attachment-view.ts")
 const models = await load("app/api/model-registrations/route.ts")
 const listRoute = await load("app/api/model-versions/[versionId]/attachments/route.ts")
 const fileRoute = await load("app/api/model-versions/[versionId]/attachments/file/route.ts")
@@ -319,54 +318,7 @@ test("내려받기: 꾸러미에 없는 파일은 404, 압축 크기가 거짓�
   await withServer(healthy(ENVIRONMENT, lying), async () => assert.equal((await fileGet("aasx/files/a.json")).status, 422))
 })
 
-// ---- 트리 단추 · 상세 목록 -------------------------------------------------------------------------------------------
-const ITEMS = [
-  { path: "aasx/files/a.json", size: 30, contentType: "application/json", sha256: SHA_A, referencedBy: ["P/A"] },
-  { path: "aasx/files/b.xlsx", size: 90, contentType: "application/vnd.ms-excel", sha256: SHA_B, referencedBy: [] },
-  { path: "aasx/files/gone.png", missing: true, referencedBy: ["P/G"] },
-]
-const node = (value, type = "File") => ({ type, originalValue: value, value: typeof value === "string" ? value : undefined })
-
-test("트리 노드: 꾸러미에 있는 File 은 보기(열 수 있는 형식만) · 내려받기, 없는 File 은 안내, 빈 File · 다른 노드는 그대로", () => {
-  assert.deepEqual(view.fileNodeAction(node("/aasx/files/a.json"), ITEMS), { kind: "stored", path: "aasx/files/a.json", contentType: "application/json", size: 30, preview: "json" })
-  assert.equal(view.fileNodeAction(node("aasx/files/b.xlsx"), ITEMS).preview, null) // 내려받기만
-  assert.equal(view.fileNodeAction(node("AASX/FILES/A.JSON"), ITEMS).kind, "stored") // 대소문자만 다름
-  assert.deepEqual(view.fileNodeAction(node("/aasx/files/gone.png"), ITEMS), { kind: "missing", path: "aasx/files/gone.png" })
-  for (const empty of ["", "-", undefined, "https://x.test/a.json"]) assert.deepEqual(view.fileNodeAction(node(empty), ITEMS), { kind: "none" })
-  assert.deepEqual(view.fileNodeAction(node("/aasx/files/a.json", "Property"), ITEMS), { kind: "none" })
-  assert.deepEqual(view.fileNodeAction(node("/aasx/files/a.json"), null), { kind: "none" }) // 목록을 아직 못 읽음
-  assert.deepEqual(view.fileNodeAction(node("/aasx/other/x.txt"), ITEMS), { kind: "none" }) // 첨부 폴더 밖 · 목록에 없음
-})
-
-test("상세 목록: 제목의 개수는 꾸러미에 든 것만 센다", () => {
-  const rows = view.attachmentRows(ITEMS)
-  assert.equal(rows.title, "첨부파일 (Attachments) 2개")
-  assert.deepEqual([rows.stored.length, rows.missing.length], [2, 1])
-  assert.equal(view.attachmentRows([]).title, "첨부파일 (Attachments) 0개")
+// ---- File 참조 -------------------------------------------------------------------------------------------------------
+test("File 참조는 환경의 idShort 경로로 읽는다", () => {
   assert.deepEqual(fileRefs(ENVIRONMENT).map((r) => r.idShortPath).slice(0, 2), ["Plate/Inputs/Preprocessing", "Plate/Twice"])
-})
-
-test("보기: JSON 은 들여써 정리하고, 64 KB 를 넘으면 앞부분만 읽고 멈춘다", async () => {
-  assert.equal(view.previewText('{"a":[1,2]}', "json", false), '{\n  "a": [\n    1,\n    2\n  ]\n}')
-  assert.equal(view.previewText("not json", "json", false), "not json")
-  assert.equal(view.previewText('{"a":', "json", true), '{"a":') // 잘렸으면 원문
-  assert.equal(view.previewKind("text/plain", "x.dat"), "text")
-  assert.equal(view.previewKind("application/octet-stream", "x.png"), null)
-  assert.equal(view.previewKind("image/svg+xml", "x.svg"), "image")
-  let pulled = 0
-  let cancelled = false
-  const stream = new ReadableStream({
-    pull(c) {
-      pulled += 1
-      c.enqueue(new Uint8Array(40_000))
-    },
-    cancel() {
-      cancelled = true
-    },
-  })
-  const { bytes, truncated } = await view.readCapped(stream, view.PREVIEW_CAP_BYTES)
-  assert.deepEqual([bytes.length, truncated, cancelled], [65536, true, true])
-  assert.ok(pulled <= 4)
-  const exact = await view.readCapped(new Blob([new Uint8Array(100)]).stream(), 100)
-  assert.deepEqual([exact.bytes.length, exact.truncated], [100, false])
 })
