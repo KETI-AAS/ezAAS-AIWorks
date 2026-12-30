@@ -1,4 +1,8 @@
+"use client"
+
+import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 import { CircleHelp } from "lucide-react"
+import { useState } from "react"
 
 type Help = { name: string; formula?: string; text: string }
 
@@ -33,22 +37,35 @@ export function metricHelpOf(label: string): Help {
   return HELP[normKey(label)] ?? { name: label, text: "학습 엔진이 제공한 지표입니다. 산출 방법 설명이 등록되어 있지 않습니다." }
 }
 
-/** 지표 이름 옆 (?) — 커서를 대거나 키보드로 옮겨 가면 산출 방법을 보인다. 어떤 지표든 나온다(모르는 지표는 그렇다고 말한다). */
+/**
+ * 지표 이름 옆 (?) — 커서를 대거나 누르거나 키보드로 옮겨 가면 산출 방법을 보인다. 어떤 지표든 나온다(모르는 지표는 그렇다고 말한다).
+ * 설명은 body 로 포털해 띄운다: 감싼 카드가 overflow-hidden 이어도 잘리지 않고, 화면 끝에 닿으면 위로 뒤집거나 옆으로 밀려 화면 안에 머문다.
+ */
 export function MetricHelp({ label, align = "start" }: { label: string; align?: "start" | "end" }) {
   const help = metricHelpOf(label)
   const spoken = `${help.name} 설명: ${help.formula ? `계산식 ${help.formula}. ` : ""}${help.text}`
+  const [open, setOpen] = useState(false)
 
   return (
-    <span className="group relative inline-flex">
-      <button type="button" aria-label={spoken} className="inline-flex size-5 cursor-help items-center justify-center rounded-full text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+    <TooltipPrimitive.Root open={open} onOpenChange={setOpen}>
+      <TooltipPrimitive.Trigger
+        closeOnClick={false}
+        onClick={() => setOpen(true)}
+        render={<button type="button" aria-label={spoken} />}
+        className="inline-flex size-5 cursor-help items-center justify-center rounded-full text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
         <CircleHelp aria-hidden className="size-4" />
-      </button>
-      <span role="tooltip" className={`pointer-events-none absolute top-full z-20 mt-2 flex w-72 max-w-[calc(100vw-3rem)] flex-col gap-1.5 rounded-lg border border-border bg-foreground px-3 py-2.5 text-left text-xs leading-relaxed font-normal text-background opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 ${align === "end" ? "right-0" : "left-0"}`}>
-        <span className="font-semibold">{help.name}</span>
-        {help.formula && <span className="rounded bg-background/15 px-2 py-1 font-mono text-[11px]">{help.formula}</span>}
-        <span>{help.text}</span>
-      </span>
-    </span>
+      </TooltipPrimitive.Trigger>
+      <TooltipPrimitive.Portal>
+        <TooltipPrimitive.Positioner side="bottom" align={align} sideOffset={8} collisionPadding={12} className="isolate z-50">
+          <TooltipPrimitive.Popup className="flex w-72 max-w-[calc(100vw-1.5rem)] flex-col gap-1.5 rounded-lg border border-border bg-foreground px-3 py-2.5 text-left text-xs leading-relaxed font-normal text-background shadow-lg transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0">
+            <span className="font-semibold">{help.name}</span>
+            {help.formula && <span className="rounded bg-background/15 px-2 py-1 font-mono text-[11px]">{help.formula}</span>}
+            <span>{help.text}</span>
+          </TooltipPrimitive.Popup>
+        </TooltipPrimitive.Positioner>
+      </TooltipPrimitive.Portal>
+    </TooltipPrimitive.Root>
   )
 }
 
