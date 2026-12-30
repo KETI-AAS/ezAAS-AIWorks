@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   CircleCheck,
   CircleX,
   Columns3,
@@ -1414,9 +1415,9 @@ export function PreprocessingStepView({
             )}
 
             <AgentInputAndConversion record={dataset.lineage?.specialized}
-              usedColumns={usedColumns} originalColumns={originalColumns} />
-
-            <CatalogCard dataset={dataset} />
+              usedColumns={usedColumns} originalColumns={originalColumns}>
+              <CatalogCard dataset={dataset} />
+            </AgentInputAndConversion>
 
             <section className="flex flex-col gap-3">
               <div className="flex items-center gap-2">
@@ -1476,67 +1477,166 @@ const LAYER_LABEL: Record<string, string> = {
 /** 생성된 데이터셋이 AAS 카탈로그(ai-ready 버킷)에 어떻게 등록됐는지 */
 
 /** 공통 · 특화 전처리 결과(전처리 에이전트) — DatasetEngine 이 AI Works 테이블에도 같은 내용을 남긴다 */
-function AgentInputAndConversion({ record, usedColumns, originalColumns }: {
+function AgentInputAndConversion({ record, usedColumns, originalColumns, children }: {
   record?: PreprocessingRecord
   usedColumns: string[]
   originalColumns: string[]
+  /** 같은 간격 · 같은 모양으로 아래에 이어 붙일 카드(AAS 정보) */
+  children?: React.ReactNode
 }) {
   const spec = record?.specialized?.input_spec
   const unused = originalColumns.filter((column) => !usedColumns.includes(column))
+  const operations = record?.specialized?.completed_operations ?? []
+  // 설명이 "CU: Copper-related …" 처럼 열 이름으로 시작하면 그 머리말은 뺀다 — 옆 칸에 이미 열 이름이 있다.
+  const describe = (column: string, information?: string) =>
+    information?.startsWith(`${column}:`) ? information.slice(column.length + 1).trim() : information
+
   return (
-    <section className="flex flex-col gap-2" aria-label="자동전처리 실행 내역">
+    <section className="flex flex-col gap-3" aria-label="자동전처리 실행 내역">
       <h3 className="font-semibold">자동전처리 실행 내역</h3>
-      <details className="rounded-xl border border-border bg-background">
-        <summary className="cursor-pointer px-4 py-3 text-sm">
-          <strong>입력 데이터 확인</strong>
-          <span className="ml-3 text-muted-foreground">검증된 데이터를 확인했어요.</span>
+
+      <details className="group overflow-hidden rounded-xl border border-border bg-background">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <ListChecks className="size-4.5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <strong className="block text-sm">입력 데이터 확인</strong>
+            <span className="block text-xs text-muted-foreground">검증된 데이터를 확인했어요.</span>
+          </span>
+          <span className="hidden items-center gap-1.5 sm:flex">
+            <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-medium text-success">사용 {usedColumns.length}</span>
+            {originalColumns.length > 0 && (
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">미사용 {unused.length}</span>
+            )}
+          </span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
         </summary>
-        <div className="space-y-2 border-t border-border px-4 py-3 text-sm">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {[
-              { label: "사용 열", columns: usedColumns, empty: "사용 열 기록이 없습니다.", active: true },
-              { label: "미사용 열", columns: unused, empty: originalColumns.length ? "미사용 열이 없습니다." : "원본 열 목록을 확인할 수 없습니다.", active: false },
-            ].map(({ label, columns, empty, active }) => (
-              <div key={label} className="space-y-2 rounded-lg border border-border p-3">
-                <h4 className="font-medium">{label} <span className="text-muted-foreground">{columns.length ? `${columns.length}개` : ""}</span></h4>
-                {columns.length ? (
-                  <ul className="flex flex-wrap gap-1.5">
-                    {columns.map((column) => (
-                      <li key={column}><Badge variant={active ? "secondary" : "outline"}>{column}</Badge></li>
-                    ))}
-                  </ul>
-                ) : <p className="text-xs text-muted-foreground">{empty}</p>}
-              </div>
-            ))}
+
+        <div className="flex flex-col gap-5 border-t border-border bg-muted/20 p-4 text-sm">
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="flex flex-col gap-3 rounded-xl border border-success/25 bg-success/5 p-4">
+              <h4 className="flex items-center gap-2 font-medium">
+                <CircleCheck className="size-4 text-success" />
+                사용 열
+                <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success tabular-nums">{usedColumns.length}</span>
+              </h4>
+              {usedColumns.length ? (
+                <ul className="flex flex-wrap gap-1.5">
+                  {usedColumns.map((column) => (
+                    <li key={column} className="rounded-md border border-success/25 bg-background px-2.5 py-1 font-mono text-xs font-medium text-success">
+                      {column}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-xs text-muted-foreground">사용 열 기록이 없습니다.</p>}
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border bg-background p-4">
+              <h4 className="flex items-center gap-2 font-medium text-muted-foreground">
+                <CircleX className="size-4" />
+                미사용 열
+                {unused.length > 0 && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">{unused.length}</span>}
+              </h4>
+              {unused.length ? (
+                <ul className="flex flex-wrap gap-1.5">
+                  {unused.map((column) => (
+                    <li key={column} className="rounded-md bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground">
+                      {column}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-muted-foreground">{originalColumns.length ? "미사용 열이 없습니다." : "원본 열 목록을 확인할 수 없습니다."}</p>
+              )}
+            </div>
           </div>
-          <div className="space-y-2 pt-2">
-            <h4 className="font-medium">모델 입력 순서</h4>
+
+          <div className="flex flex-col gap-3">
+            <h4 className="flex items-center gap-2 font-medium">
+              모델 입력 순서
+              {!!spec?.columns.length && <span className="text-xs font-normal text-muted-foreground">이 순서대로 모델에 들어가요</span>}
+            </h4>
             {spec?.columns.length ? (
-              <ol className="flex flex-wrap gap-2">
+              <ol className="flex flex-wrap items-center gap-y-2">
                 {spec.columns.map((column, index) => (
-                  <li key={column}><Badge variant="outline">{index + 1}. {column}</Badge></li>
+                  <li key={column} className="flex items-center">
+                    {index > 0 && <ArrowRight aria-hidden className="mx-1.5 size-3.5 text-primary/40" />}
+                    <span className="flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 py-1 pl-1 pr-3">
+                      <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground tabular-nums">
+                        {index + 1}
+                      </span>
+                      <span className="font-mono text-xs font-medium text-primary">{column}</span>
+                    </span>
+                  </li>
                 ))}
               </ol>
             ) : <p className="text-xs text-muted-foreground">이 실행 결과에 모델 입력 명세가 전달되지 않았습니다.</p>}
           </div>
-          {!!spec?.dimensions?.length && <PreviewTable columns={["입력 열", "설명", "단위"]} rows={spec.dimensions.map((item) => [
-            item.column, item.information || "—", item.unit || "—",
-          ])} />}
+
+          {!!spec?.dimensions?.length && (
+            <div className="overflow-x-auto rounded-xl border border-border bg-background">
+              <table className="w-full min-w-[560px] text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                    <th className="w-12 px-4 py-2.5 font-medium">#</th>
+                    <th className="w-44 px-4 py-2.5 font-medium">입력 열</th>
+                    <th className="px-4 py-2.5 font-medium">설명</th>
+                    <th className="w-24 px-4 py-2.5 font-medium">단위</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {spec.dimensions.map((item) => {
+                    const order = spec.columns.indexOf(item.column)
+                    return (
+                      <tr key={item.column} className="border-b border-border last:border-0 hover:bg-muted/30">
+                        <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">{order >= 0 ? order + 1 : "—"}</td>
+                        <td className="px-4 py-3">
+                          <span className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-medium text-primary">{item.column}</span>
+                        </td>
+                        <td className="px-4 py-3 text-foreground/80">{describe(item.column, item.information) || <span className="text-muted-foreground">—</span>}</td>
+                        <td className="px-4 py-3">
+                          {item.unit
+                            ? <span className="rounded-md bg-chart-5/10 px-2 py-0.5 text-xs font-medium text-chart-5">{item.unit}</span>
+                            : <span className="text-muted-foreground">—</span>}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </details>
-      <details className="rounded-xl border border-border bg-background">
-        <summary className="cursor-pointer px-4 py-3 text-sm">
-          <strong>모델에 맞게 변환</strong>
-          <span className="ml-3 text-muted-foreground">{record?.specialized?.completed_operations?.length ? "모델 입력에 맞게 정리했어요." : "변환 완료 요약이 없습니다."}</span>
+
+      <details className="group overflow-hidden rounded-xl border border-border bg-background">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-chart-4/10 text-chart-4">
+            <Sparkles className="size-4.5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <strong className="block text-sm">모델에 맞게 변환</strong>
+            <span className="block text-xs text-muted-foreground">{operations.length ? "모델 입력에 맞게 정리했어요." : "변환 완료 요약이 없습니다."}</span>
+          </span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
         </summary>
-        <div className="space-y-3 border-t border-border px-4 py-3 text-sm">
-          {record?.specialized?.completed_operations?.length ? (
-            <ul className="list-disc space-y-1 pl-5">
-              {record.specialized.completed_operations.map((operation) => <li key={operation}>{operation}</li>)}
+        <div className="border-t border-border bg-muted/20 p-4 text-sm">
+          {operations.length ? (
+            <ul className="flex flex-col gap-2">
+              {operations.map((operation) => (
+                <li key={operation} className="flex items-start gap-2.5 rounded-lg border border-border bg-background px-3 py-2.5">
+                  <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground">
+                    <Check className="size-3" />
+                  </span>
+                  <span>{operation}</span>
+                </li>
+              ))}
             </ul>
           ) : <p className="text-muted-foreground">이 실행에는 변환 완료 요약이 없습니다.</p>}
         </div>
       </details>
+      {children}
     </section>
   )
 }
@@ -1574,8 +1674,17 @@ function CatalogCard({ dataset }: { dataset: AIReadyDataset }) {
   }
 
   return (
-    <details className="rounded-xl border border-border bg-background">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">AAS 정보</summary>
+    <details className="group overflow-hidden rounded-xl border border-border bg-background">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success">
+          <Network className="size-4.5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <strong className="block text-sm">AAS 정보</strong>
+          <span className="block text-xs text-muted-foreground">AAS 카탈로그에 등록했어요.</span>
+        </span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
       <div className="flex flex-col gap-3 border-t border-border p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
