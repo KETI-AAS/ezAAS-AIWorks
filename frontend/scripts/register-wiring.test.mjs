@@ -46,7 +46,7 @@ const load = (path) => import(pathToFileURL(join(root, path)).href)
 const { sample } = await load("lib/data-source/sample.ts")
 const { RegisterWorkflow } = await load("components/registry-engine/register/register-workflow.tsx")
 const F = await load("components/registry-engine/register/register-form.tsx")
-const { HubDatasetLine, ModelAutoCheck, RegisterNotices } = await load("components/registry-engine/register/auto-check.tsx")
+const { ModelAutoCheck, RegisterNotices } = await load("components/registry-engine/register/auto-check.tsx")
 const { DatasetRead } = await load("components/works/register-input/dataset-read.tsx")
 const { HubList } = await load("components/works/hub-pick/hub-list.tsx")
 const { HubTree } = await load("components/works/hub-pick/hub-tree.tsx")
@@ -72,18 +72,14 @@ const goodModel = () => new File([new Uint8Array([0x43, 0x42, 0x4d, 0x31, 0, 0, 
 const unrunnableModel = () => new File(["x"], "m.pt") // 받는 확장자지만 파일 하나로는 돌릴 수 없다
 
 /* ── 대역: 화면 서버의 /api · document · window · router ── */
-let registeredItems, requests, unknown, held, datasetFiles, lookedUp, focused, view
-
-/** 데이터셋 파일 답을 붙잡아 두었다가 시험이 정한 때에 보낸다. */
-const holdDatasetFile = (key) => new Promise((send) => (held[key] = (fileName) => send(new Response(csv(fileName), { headers: { "content-disposition": `attachment; filename*=UTF-8''${fileName}` } }))))
+let registeredItems, requests, unknown, lookedUp, focused, view
 
 globalThis.fetch = async (url, init = {}) => {
   const { pathname } = new URL(url, "http://test.local")
   requests.push({ path: pathname, body: init.body })
-  const hub = /^\/api\/hub-instances\/(\d+)\/(environment|dataset-file)$/.exec(pathname)
+  const hub = /^\/api\/hub-instances\/(\d+)\/environment$/.exec(pathname)
   if (pathname === "/api/hub-instances") return Response.json({ items: [ITEM, OTHER], total: 2, total_not_deleted: 2, limit: 50, offset: 0, sync: {} })
-  if (hub?.[2] === "environment") return Response.json({ instance_key: Number(hub[1]), deleted: false, environment })
-  if (hub) return datasetFiles === "hold" ? holdDatasetFile(Number(hub[1])) : Response.json({ state: "none" })
+  if (hub) return Response.json({ instance_key: Number(hub[1]), deleted: false, environment })
   if (pathname === "/api/registered-datasets") return registeredItems ? Response.json({ items: registeredItems }) : new Response("", { status: 503 })
   if (pathname === "/api/bundle-entry") return new Response("# entry\n")
   if (pathname === "/api/dataset-uploads") return Response.json({ sha256: "0".repeat(64), size_bytes: 1, file_name: "a.csv", format: "csv", storage_object_id: 1 })
@@ -105,8 +101,6 @@ beforeEach(() => {
   registeredItems = []
   requests = []
   unknown = []
-  held = {}
-  datasetFiles = "none"
   lookedUp = []
   focused = []
 })
@@ -152,31 +146,17 @@ async function next() {
   await view.settle()
 }
 
-test("AASX 에서 늦게 온 데이터셋 파일은 사람이 올린 파일을 덮지 않는다", async () => {
-  datasetFiles = "hold"
+test("Instance 를 바꾸면 올린 데이터셋 파일 칸이 비고, Hub 의 데이터셋 파일은 부르지 않는다", async () => {
   view = mount(RegisterWorkflow)
   await pick(ITEM)
   field("dataset", "file").props.onChange(csv("mine.csv"))
-  held[ITEM.instance_key]("from-aasx.csv")
-  await view.until(() => view.find(HubDatasetLine).props.got?.kind === "file", "AASX 파일 답")
-  assert.equal(fileOf("dataset")?.name, "mine.csv", "사람이 올린 데이터셋 파일이 그대로여야 한다")
-})
-
-test("Instance 를 바꾼 뒤에 온 앞 Instance 의 답은 버린다", async () => {
-  datasetFiles = "hold"
-  view = mount(RegisterWorkflow)
-  await pick(ITEM)
+  await view.settle()
+  assert.equal(fileOf("dataset")?.name, "mine.csv")
   view.find(where((el) => el.type === "button" && [el.props.children].flat().includes(" 다른 Instance 고르기"))).props.onClick()
   await view.settle()
   await pick(OTHER)
-
-  held[ITEM.instance_key]("first.csv")
-  await view.settle()
-  assert.equal(fileOf("dataset"), null, "앞 Instance 의 파일이 지금 Instance 의 칸에 들어가면 안 된다")
-
-  held[OTHER.instance_key]("second.csv")
-  await view.until(() => fileOf("dataset"), "지금 Instance 의 파일")
-  assert.equal(fileOf("dataset").name, "second.csv")
+  assert.equal(fileOf("dataset"), null, "앞 Instance 에서 올린 파일이 지금 Instance 의 칸에 남으면 안 된다")
+  // dataset-file 은 대역에 없는 주소다 — 화면이 부르면 afterEach 의 unknown 검사에 걸린다.
 })
 
 test("등록 요청의 기준 입력은 AAS 입력 순서의 열로 나간다", async () => {

@@ -38,7 +38,7 @@ const { renderToStaticMarkup } = require("react-dom/server")
 
 const { aasFactsOf } = await load("lib/register/draft.ts")
 const { sample } = await load("lib/data-source/sample.ts")
-const { HubDatasetLine, ModelAutoCheck, RegisterNotices } = await load("components/registry-engine/register/auto-check.tsx")
+const { ModelAutoCheck, RegisterNotices } = await load("components/registry-engine/register/auto-check.tsx")
 const { ExcelSheetLine } = await load("components/registry-engine/register/excel-sheet.tsx")
 const { excelCsvFile, readExcel } = await load("lib/register/excel-table.ts")
 const { readDatasetHead } = await load("lib/register/bundle/auto-input.ts")
@@ -53,21 +53,6 @@ const none = () => {}
 const opened = (s) => (s.match(/<details[^>]* open=""/g) ?? []).length
 const [item] = (await sample.hubItems({ q: "sample-tabular-molding", includeDeleted: false, limit: 50, offset: 0 })).data.items
 const facts = aasFactsOf((await sample.hubEnvironment(item.instance_key)).data.environment)
-
-test("AASX 데이터셋 줄: 상태마다 글이 있고, 자리가 비었거나 사람이 올린 파일이 있으면 보이지 않는다", () => {
-  const line = (got, current = null) => html(h(HubDatasetLine, { got, current, onChoose: none }))
-  const csv = new File(["a"], "d.csv")
-  const xlsx = new File(["a"], "d.xlsx")
-  assert.match(line({ kind: "file", file: csv }, csv), /가져왔어요\. 다른 파일로/)
-  assert.match(line({ kind: "file", file: xlsx }, xlsx), /CSV 만 읽을 수 있어요/)
-  assert.match(line({ kind: "choose", names: ["a.csv", "b.csv"] }), /a\.csv<\/button>.*b\.csv<\/button>/)
-  assert.match(line({ kind: "no_table" }), /데이터셋이 아니에요/)
-  assert.match(line({ kind: "not_utf8" }), /UTF-8 로 저장되지 않아/)
-  assert.match(line({ kind: "not_extracted" }), /AASX 안에서 찾지 못했어요/)
-  assert.match(line({ kind: "failed" }), /가져오지 못했어요/)
-  assert.equal(line({ kind: "none" }), "")
-  for (const got of [{ kind: "file", file: csv }, { kind: "choose", names: ["a.csv"] }, { kind: "no_table" }, { kind: "failed" }]) assert.equal(line(got, new File(["b"], "mine.csv")), "")
-})
 
 const readOf = (file, over) => ({ of: file, steps: [], items: null, refInput: null, failNote: null, done: true, facts: null, ...over })
 const autoCheck = (read) => html(h(ModelAutoCheck, { scope: 1, read, facts, head: null, headPending: false, target: "", chosenProblem: "" }))

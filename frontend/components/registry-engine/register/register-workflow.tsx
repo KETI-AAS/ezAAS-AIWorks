@@ -24,7 +24,7 @@ import {
   formatSize,
   type Group,
 } from "@/components/registry-engine/register/register-form"
-import { HubDatasetLine, ModelAutoCheck, RegisterNotices, useModelRead } from "@/components/registry-engine/register/auto-check"
+import { ModelAutoCheck, RegisterNotices, useModelRead } from "@/components/registry-engine/register/auto-check"
 import { InstanceSummary } from "@/components/registry-engine/register/instance-summary"
 import { RegisterHeader } from "@/components/registry-engine/register/register-header"
 import { DatasetRead } from "@/components/works/register-input/dataset-read"
@@ -45,7 +45,6 @@ import { readDatasetHead, type DatasetHead } from "@/lib/register/bundle/auto-in
 import { aasInputNames } from "@/lib/register/bundle/input-columns"
 import { noticesBefore } from "@/lib/register/before-register"
 import { aasDatasetUri, loadRegisteredDatasets, reusableDataset, type RegisteredDataset } from "@/lib/register/dataset-reuse"
-import { loadHubDataset, type HubDataset } from "@/lib/register/hub-dataset"
 import { aasFactsOf, pathOfFile, TITLE_MAX, type FileReads, type MissingKey } from "@/lib/register/draft"
 import { servedFileName } from "@/lib/register/language-gate"
 import { aasInputOrder, categoryPick, datasetView, inputPick, modelFileProblem, registerPlan } from "@/lib/register/register-plan"
@@ -130,18 +129,6 @@ export function RegisterWorkflow() {
     }
   }, [picked, phase])
   const modelRead = useModelRead(modelFile)
-
-  // 고른 Instance 의 AASX 에 데이터 표가 들어 있으면 데이터셋 칸을 채운다. 그 사이 사람이 올린 파일이 있으면 그대로 둔다.
-  const [hubDataset, setHubDataset] = useState<HubDataset | { kind: "loading" } | null>(null)
-  const hubAsk = useRef(0) // 마지막으로 물은 것의 답만 쓴다(Instance 를 바꾸거나 다른 표를 고른 뒤 늦게 온 답은 버린다)
-  async function fetchHubDataset(key: number, name?: string) {
-    const ask = ++hubAsk.current
-    setHubDataset({ kind: "loading" })
-    const got = await loadHubDataset(key, name)
-    if (hubAsk.current !== ask) return
-    setHubDataset(got)
-    if (got.kind === "file") setDatasetFile((now) => now ?? got.file)
-  }
 
   const env = picked?.environment ?? null
   const facts = useMemo(() => (env ? aasFactsOf(env) : null), [env])
@@ -276,7 +263,6 @@ export function RegisterWorkflow() {
       clearDraft()
       // AAS Labeled 에 Classification · Regression 가운데 하나만 채워져 있으면 그것을 미리 고른다. 알 수 없으면 비워 둔다.
       setModelForm({ ...emptyModel(), task: TASK_OF_PROBLEM[aasProblem(next.environment)] ?? "" })
-      void fetchHubDataset(next.item.instance_key)
     }
     setDraftKey(next.item.instance_key)
     setPicked(next)
@@ -504,7 +490,6 @@ export function RegisterWorkflow() {
                         }}
                       />
                     </div>
-                    <HubDatasetLine got={hubDataset} current={datasetFile} onChoose={(name) => void fetchHubDataset(picked.item.instance_key, name)} />
                     {facts && datasetFile ? (
                       <div className="md:col-span-2">
                         <DatasetRead view={datasetView(datasetFile, reads, facts, picks, modelFile)} />
