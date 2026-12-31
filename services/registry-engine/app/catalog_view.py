@@ -116,14 +116,21 @@ def feature_names(inputs: Any) -> list[str]:
     names = inp.get("FeatureNames")
     if isinstance(names, str):
         return [n.strip() for n in names.split(";") if n.strip()]
-    return _texts(inp.get("columns"))
+    columns = _texts(inp.get("columns"))
+    if columns:
+        return columns
+    # AAS Inputs/Dimension<번호>/Information 「CU: Copper-related …」 → 앞쪽 이름(CU). 콜론이 없으면 글 전체
+    return [note.split(":", 1)[0].strip() or note for note in input_notes(inp)]
 
 
 def output_notes(outputs: Any) -> list[str]:
     """출력 설명 글(Dimension* 의 Result 한글 먼저 · 없으면 영어)."""
     out: list[str] = []
     for key, dim in sorted(_dict(outputs).items()):
-        res = _dict(_dict(dim).get("Result"))
+        raw = _dict(dim).get("Result")
+        if isinstance(raw, list):  # [{"text": …, "language": "en"}] 꼴도 있다
+            raw = {str(r.get("language")): r.get("text") for r in raw if isinstance(r, dict)}
+        res = _dict(raw)
         text = res.get("ko") or res.get("en")
         if isinstance(text, str) and text:
             out.append(text)
@@ -281,6 +288,8 @@ def model_item(r: dict) -> dict[str, Any]:
         "ai_model_id": r["ai_model_id"], "first_version_id": r["first_version_id"], "name": r["name"], "task_type": r["task_type"],
         "license": r["license"], "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
         "version_count": r["version_count"], "latest_version": latest,
+        # 「내 데이터로 학습」에 바탕 모델로 쓰여 성공한 학습 수(다운로드 수 같은 인기 숫자)
+        "train_use_count": _int(r.get("train_use_count")) or 0,
         "framework": _framework(details, kol, first_details, first_kol),
         # 명판 KindOfLearning 에 없으면 도구별 정보 묶음의 Type(0251)
         "algorithm": _first_str(kol.get("Algorithm"), first_kol.get("Algorithm"), specific_type(r.get("ai_type")), specific_type(r.get("first_ai_type"))),
@@ -296,6 +305,7 @@ def model_item(r: dict) -> dict[str, Any]:
         "output_fields": io_fields(r["outputs"], "Result") or io_fields(r.get("first_outputs"), "Result"),
         "hyperparameters": hyperparameters_of(r.get("ai_type")) or hyperparameters_of(r.get("first_ai_type")),
         "model_file": model_file_of(r),
+        "prep_failed": bool(r.get("prep_failed")),  # 마지막 판의 준비가 실패로 끝남(관리 요약의 「검증 실패」)
         # 사람이 고친 칸(0152) — 목록 카드도 상세와 같은 값을 보여야 해서 목록 줄에 싣는다(0233)
         "overrides": registry_overrides(r.get("first_details")),
         # 판마다 바탕 모델 계보(0259) — 목록 카드 · 상세 · 학습 화면이 같은 줄을 쓴다
@@ -431,15 +441,19 @@ def _label_classes(labeled: Any) -> list[str]:
 
 def dataset_item(r: dict) -> dict[str, Any]:
     size, meta, labeled = _dict(r["size_information"]), _dict(r["metadata"]), _dict(r["labeled"])
-    storage = _dict(_dict(meta.get("_registry")).get("aas_storage"))
+    registry = _dict(meta.get("_registry"))
+    storage = _dict(registry.get("aas_storage"))
+    # 파일 형식: AAS 저장 정보의 Format, 없으면 등록 때 올린 파일을 읽은 결과(_registry.dataset_file.format, 예: csv)
+    file_format = storage.get("Format") if isinstance(storage.get("Format"), str) else _dict(registry.get("dataset_file")).get("format")
     return {
         "ai_dataset_id": r["ai_dataset_id"], "name": r["name"], "task_type": r["task_type"], "license": r["license"],
         "description": r["description"], "tags": list(r["tags"] or []), "created_at": _iso(r["created_at"]),
+        "data_category": r.get("data_category"),  # 등록 때 고른 낱말 그대로. 없으면 None
         "product_aas_identifier": r["product_aas_identifier"], "version_count": r["version_count"], "pair_count": r["pair_count"],
         "version": ({"aid_version_id": r["aid_version_id"], "version": r["version"], "created_at": _iso(r["version_created_at"])}
                     if r["aid_version_id"] is not None else None),
         "records": _records(size), "columns": _int(size.get("NumberOfColumns")),
-        "file_size_bytes": _int(size.get("FileSizeBytes")), "file_format": storage.get("Format") if isinstance(storage.get("Format"), str) else None,
+        "file_size_bytes": _int(size.get("FileSizeBytes")), "file_format": file_format if isinstance(file_format, str) and file_format else None,
         "labeled": bool(labeled) if r["labeled"] is not None else None, "label_classes": _label_classes(r["labeled"]),
         "split_ratio": text_of(size.get("SplitRatio")),  # AAS 글 그대로(「70:20:10」)
         "target": target_of(r["labeled"], meta),  # 학습이 쓰는 정답 열과 같은 찾기(화면 · 첨부가 정한 열 → MetaData 안 어느 깊이든 TargetVariable)

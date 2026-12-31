@@ -150,6 +150,25 @@ export async function repackZip(file: File, items: readonly ZipItem[], plan: Zip
 
 export type ZipSeen = ZipPlan & { items: ZipItem[] | null }
 
+/**
+ * zip 을 그대로 보내는 등록 화면의 점검: 엔진이 거절하는 꼴이면 까닭, 아니면 null.
+ * 겉폴더를 벗기거나 역할을 고르는 길이 없어, 고른 그대로 엔진 prep/bundle/rules.py 와 입구 파일(entry.py) 규칙을 지나야 한다.
+ */
+export function bundleGap(items: readonly ZipItem[]): string | null {
+  const files = filesOf(items)
+  if (files.some((i) => i.flags & 1)) return "암호가 걸린 zip 이에요. 암호 없이 다시 묶어 주세요."
+  const wrapper = wrapperOf(files.map((i) => i.name))
+  const inner = files.map((i) => i.name.slice(wrapper.length))
+  const entry = inner.includes("entry.py")
+  const model = inner.some((n) => n.startsWith("model/"))
+  if (!entry && !model) return "모델 묶음이 아니에요. 실행 파일 entry.py 와 모델 파일을 담은 model 폴더를 함께 묶어 올려 주세요."
+  if (wrapper) return `zip 안에 「${wrapper.slice(0, -1)}」 폴더가 한 겹 더 있어요. 그 폴더 안의 것만 골라 다시 묶어 주세요.`
+  if (!entry) return "모델 묶음에 실행 파일(entry.py)이 없어요. 넣어서 다시 묶어 주세요."
+  if (!model) return "모델 묶음의 model 폴더에 모델 파일이 없어요. 넣어서 다시 묶어 주세요."
+  const extra = offendingTop(items.map((i) => i.name))
+  return extra ? `모델 묶음 맨 위에 둘 수 없는 「${extra}」 이(가) 있어요. 빼고 다시 묶어 주세요.` : null
+}
+
 /** 읽은 목록(readZip) → 화면의 점검. zip64(undefined)는 엔진에 맡긴다 — 까닭 · 목록 없이 그대로 보낸다. */
 export function seenZip(items: ZipItem[] | null | undefined, picks: Readonly<Record<string, Role>>, needReference: boolean): ZipSeen {
   if (!items) return { rows: [], notes: [], gap: items === null ? NOT_A_ZIP : null, changed: false, items: null }

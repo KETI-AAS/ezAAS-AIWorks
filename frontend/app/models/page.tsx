@@ -1,8 +1,6 @@
 import type { Metadata } from "next"
 
-import { ModelExplorer } from "@/components/registry-engine/registry/model-explorer"
-import { isRegistryEngineLive } from "@/lib/config"
-import { loadCatalogModels } from "@/lib/api/registry-engine-catalog"
+import { CatalogExplore } from "@/components/works/catalog-explore"
 
 // 실제 연결 모드에서는 등록된 모델을 요청마다 DB(RegistryEngine)에서 읽는다.
 export const dynamic = "force-dynamic"
@@ -12,12 +10,7 @@ export const metadata: Metadata = {
   description: "등록된 AI 모델 목록을 탐색하세요.",
 }
 
-export default async function ModelsPage() {
-  if (!isRegistryEngineLive()) return <ModelExplorer />
-  const r = await loadCatalogModels()
-  return r.ok ? (
-    <ModelExplorer items={r.data.models} datasetNames={r.data.datasetNames} />
-  ) : (
-    <ModelExplorer items={[]} catalogError={r.message} />
-  )
+export default async function ModelsPage({ searchParams }: { searchParams: Promise<{ task?: string }> }) {
+  const { task } = await searchParams
+  return <CatalogExplore mode="models" task={task} />
 }

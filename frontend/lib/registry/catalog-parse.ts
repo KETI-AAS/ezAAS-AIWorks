@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/registry/catalog-parse.ts 그대로
 // 순수 함수. 읽기 길 응답(unknown) → 정해진 꼴. 줄 하나라도 꼴이 틀리면 null(부르는 쪽이 「꼴이 틀리다」로 알린다).
 // 빈 칸은 null · 빈 목록으로 받는다 — 값을 지어내지 않는다.
 import type {
@@ -91,10 +92,11 @@ export function parseModel(v: unknown): CatalogModel | null {
   return {
     ai_model_id: mid, first_version_id: first, name: r.name as string, task_type: str(r.task_type), license: str(r.license),
     description: str(r.description), tags: strs(r.tags), created_at: str(r.created_at), version_count: count,
+    train_use_count: int(r.train_use_count) ?? 0,
     latest_version: lv && int(lv.ai_model_version_id) !== null && str(lv.version) !== null
       ? { ai_model_version_id: lv.ai_model_version_id as number, version: lv.version as string, created_at: str(lv.created_at) } : null,
     framework: str(r.framework), algorithm: str(r.algorithm), file_extension: str(r.file_extension), program_language: str(r.program_language),
-    metrics: nums(r.metrics), input_features: strs(r.input_features), output_notes: strs(r.output_notes),
+    metrics: nums(r.metrics), input_features: strs(r.input_features), output_notes: strs(r.output_notes), input_notes: strs(r.input_notes),
     learning_kind: str(r.learning_kind), input_kind: str(r.input_kind), input_fields: ioFields(r.input_fields),
     output_fields: ioFields(r.output_fields), hyperparameters: pairsOf(r.hyperparameters), model_file: modelFile(r.model_file),
     dataset: ds && int(ds.ai_dataset_id) !== null && str(ds.name) !== null ? { ai_dataset_id: ds.ai_dataset_id as number, name: ds.name as string } : null,
@@ -116,6 +118,8 @@ export function parseModelDetail(v: unknown): CatalogModelDetail | null {
   const overrides = typeof r.overrides === "object" && r.overrides !== null && !Array.isArray(r.overrides) ? (r.overrides as Record<string, unknown>) : {}
   return {
     ...base, ...env(r), overrides, versions: versions as CatalogModelVersion[], pairs: pairs as CatalogPairLine[],
+    application: str(r.application), main_function: str(r.main_function), expected_effect: str(r.expected_effect),
+    generated_summary: str(r.generated_summary),
     train_lineage: parseTrainLineage(r.lineage), ancestry: parseAncestry(r.ancestry),
   }
 }
@@ -166,7 +170,10 @@ export function parsePairDetail(v: unknown): CatalogPairDetail | null {
   const model = r.model === null ? null : parseModelDetail(r.model)
   const dataset = r.dataset === null ? null : parseDatasetDetail(r.dataset)
   if ((r.model !== null && !model) || (r.dataset !== null && !dataset)) return null
-  return { ...line, ...env(r), model, dataset }
+  return {
+    ...line, ...env(r), model, dataset,
+    application_environment: str(r.application_environment), usage_purpose: str(r.usage_purpose),
+  }
 }
 
 /** `{items:[…]}` 응답을 줄 하나씩 거른다. 배열이 아니거나 한 줄이라도 틀리면 null. */

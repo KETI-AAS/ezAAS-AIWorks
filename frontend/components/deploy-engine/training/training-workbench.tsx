@@ -1,26 +1,11 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useState } from "react"
 import { toast } from "sonner"
 
-import { PageContainer, PageHeader } from "@/components/layout/page"
+import { PageContainer } from "@/components/layout/page"
 import { ModelSelectionStep } from "@/components/deploy-engine/training/model-selection-step"
-import { DataPreprocessingStep } from "@/components/dataset-engine/training-data/data-preprocessing-step"
-import { ResultStep } from "@/components/deploy-engine/training/result-step"
-import { SemanticMappingStep } from "@/components/dataset-engine/training-data/semantic-mapping-step"
 import { TrainingStepper } from "@/components/deploy-engine/training/training-stepper"
-import {
-  TrainingRunStep,
-  type TrainingConfig,
-  type TrainingStatus,
-} from "@/components/deploy-engine/training/training-run-step"
-import { UploadStep, type UploadedFile } from "@/components/dataset-engine/training-data/upload-step"
-import { ValidationStep } from "@/components/dataset-engine/training-data/validation-step"
-import {
-  TRAINING_LOG_LINES,
-  TRAINING_MAPPING_ROWS,
-  UPLOAD_PREVIEW_ROWS,
-} from "@/lib/training-data"
 import type { AIReadyDataset } from "@/lib/api/dataset-engine"
 import {
   type LiveMappingRow,
@@ -42,10 +27,13 @@ import { Button } from "@/components/ui/button"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 import type { Model } from "@/lib/registry-data"
 
-const DEFAULT_CONFIG: TrainingConfig = {
-  intensity: "quick",
-  epoch: "10",
-  trainRatio: 80,
+/** 2단계에서 DatasetEngine 에 올린 학습 데이터 요약(3단계 이후로 넘어가도 되는지 판단에 쓴다) */
+type UploadedFile = {
+  name: string
+  sizeLabel: string
+  extension: string
+  columnCount: number | null
+  rowCount: number | null
 }
 
 /**
@@ -75,9 +63,6 @@ export function TrainingWorkbench({
   )
   const [trainJobId, setTrainJobId] = useState<number | null>(null)
   const [file, setFile] = useState<UploadedFile | null>(null)
-  const [mappingRows, setMappingRows] = useState(() =>
-    TRAINING_MAPPING_ROWS.map((row) => ({ ...row })),
-  )
 
   // 실제 연결 모드 상태
   const [session, setSession] = useState<LiveSession | null>(null)
@@ -92,18 +77,6 @@ export function TrainingWorkbench({
     setAiReady(null)
   }
 
-  const [config, setConfig] = useState<TrainingConfig>(DEFAULT_CONFIG)
-  const [status, setStatus] = useState<TrainingStatus>("idle")
-  const [progress, setProgress] = useState(0)
-  const [logIndex, setLogIndex] = useState(0)
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (timer.current) window.clearInterval(timer.current)
-    }
-  }, [])
-
   const selectedModel = selectedModelId ? findTrainingModel(selectedModelId, catalog?.models) : undefined
   // 라이브: 고른 모델(reg-<판>)의 쌍 번호 · 판 번호 — AI 엔진 학습 잡에 쓴다
   const selectedVersion = selectedModelId ? catalogModelVersion(selectedModelId) : null
@@ -113,7 +86,7 @@ export function TrainingWorkbench({
     toast.success("학습을 시작했습니다")
     setCurrentStep(7)
   }, [])
-  // 실제 연결은 정형·시계열 등 컬럼 데이터 모델에 적용 (이미지 모델은 기존 화면 흐름)
+  // 실제 연결은 정형·시계열 등 컬럼 데이터 모델에 적용 (이미지 모델은 아래 blockedReason 으로 멈춘다)
   const live = LIVE && (!selectedModel || supportsTabularMapping(selectedModel))
   // 등록된 모델(라이브 목록)인데 데이터 준비 길을 쓸 수 없으면 예시 화면으로 빠지지 않고 여기서 멈춘다.
   const blockedReason =
@@ -148,67 +121,23 @@ export function TrainingWorkbench({
     setCurrentStep(step)
   }
 
-  const startTraining = () => {
-    setStatus("running")
-    setProgress(0)
-    setLogIndex(0)
-    if (timer.current) window.clearInterval(timer.current)
-
-    const totalTicks = 100
-    let tick = 0
-    timer.current = setInterval(() => {
-      tick += 1
-      const pct = Math.min((tick / totalTicks) * 100, 100)
-      setProgress(pct)
-      setLogIndex(
-        Math.min(
-          Math.floor((pct / 100) * (TRAINING_LOG_LINES.length - 1)),
-          TRAINING_LOG_LINES.length - 1,
-        ),
-      )
-      if (tick >= totalTicks) {
-        if (timer.current) window.clearInterval(timer.current)
-        setStatus("complete")
-        setLogIndex(TRAINING_LOG_LINES.length)
-        setProgress(100)
-        toast.success("AI Training이 완료되었습니다")
-        setCurrentStep(7)
-      }
-    }, 60)
-  }
-
-  const stopTraining = () => {
-    if (timer.current) window.clearInterval(timer.current)
-    setStatus("idle")
-    setProgress(0)
-    setLogIndex(0)
-    toast.info("학습을 중지했습니다")
-  }
-
   const restart = () => {
-    if (timer.current) window.clearInterval(timer.current)
     setTrainJobId(null)
     setCurrentStep(1)
     setSelectedModelId(null)
     setFile(null)
-    setMappingRows(TRAINING_MAPPING_ROWS.map((row) => ({ ...row })))
-    setConfig(DEFAULT_CONFIG)
-    setStatus("idle")
-    setProgress(0)
-    setLogIndex(0)
     resetLive()
   }
 
   return (
     <>
-      <PageHeader
-        eyebrow="AI TRAINING"
-        width="wide"
-        breadcrumb={[{ label: "AI 학습", href: "/training" }, { label: "학습 시작" }]}
-        title="AI 학습 시작"
-        description="등록된 AI 모델을 골라 내 현장 데이터로 추가 학습합니다."
-      />
       <PageContainer width="wide">
+        {/* ver2 머리말: 작은 메뉴 이름 · 큰 제목 · 한 줄 설명 */}
+        <header className="flex flex-col gap-2">
+          <p className="text-[15px] font-medium text-primary">내 데이터로 학습</p>
+          <h1 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">우리 현장에 맞는 AI를 만들어요</h1>
+          <p className="text-lg text-muted-foreground">기존 AI 모델에 내 데이터를 추가로 학습시켜 새로운 모델을 만들어 보세요.</p>
+        </header>
 
       <TrainingStepper currentStep={currentStep} onStepClick={goToStep} />
 
@@ -233,21 +162,6 @@ export function TrainingWorkbench({
           onlyModels={catalog.models}
           datasetNames={catalog.datasetNames}
           emptyText="AI 자산 등록에서 모델을 등록하면 여기에서 고를 수 있습니다."
-          onNext={() => goToStep(2)}
-        />
-      )}
-
-      {currentStep === 1 && !catalog && (
-        <ModelSelectionStep
-          selectedModelId={selectedModelId}
-          onSelect={(id) => {
-            if (id !== selectedModelId) {
-              // 모델이 바뀌면 요구조건이 달라지므로 데이터 분석을 다시 한다
-              resetLive()
-              setFile(null)
-            }
-            setSelectedModelId(id)
-          }}
           onNext={() => goToStep(2)}
         />
       )}
@@ -338,42 +252,6 @@ export function TrainingWorkbench({
         </Alert>
       )}
 
-      {!live && !catalog && currentStep === 2 && (
-        <UploadStep
-          file={file}
-          onFileChange={setFile}
-          onBack={() => setCurrentStep(1)}
-          onNext={() => goToStep(3)}
-        />
-      )}
-
-      {!live && !catalog && currentStep === 3 && (
-        <SemanticMappingStep
-          mappingRows={mappingRows}
-          onMappingRowsChange={setMappingRows}
-          onBack={() => setCurrentStep(2)}
-          onNext={() => setCurrentStep(4)}
-        />
-      )}
-
-      {!live && !catalog && currentStep === 4 && (
-        <ValidationStep
-          mappingRows={mappingRows}
-          onReupload={() => setCurrentStep(2)}
-          onNext={() => setCurrentStep(5)}
-        />
-      )}
-
-      {!live && !catalog && currentStep === 5 && (
-        <DataPreprocessingStep
-          mappingRows={mappingRows}
-          sourceRowCount={file ? file.rowCount : UPLOAD_PREVIEW_ROWS.length}
-          onBack={() => setCurrentStep(4)}
-          onReupload={() => setCurrentStep(2)}
-          onNext={() => setCurrentStep(6)}
-        />
-      )}
-
       {currentStep === 6 && catalog && (
         choice ? (
           <LiveTrainRunStep
@@ -395,28 +273,6 @@ export function TrainingWorkbench({
 
       {currentStep === 7 && catalog && (
         <LiveTrainResultStep jobId={trainJobId} onBack={() => setCurrentStep(6)} onRestart={restart} />
-      )}
-
-      {currentStep === 6 && !catalog && (
-        <TrainingRunStep
-          config={config}
-          onConfigChange={setConfig}
-          status={status}
-          progress={progress}
-          logIndex={logIndex}
-          onBack={() => setCurrentStep(5)}
-          onStart={startTraining}
-          onStop={stopTraining}
-        />
-      )}
-
-      {currentStep === 7 && !catalog && selectedModel && (
-        <ResultStep
-          model={selectedModel}
-          datasetFileName={file?.name ?? "legacy_data.csv"}
-          onBack={() => setCurrentStep(6)}
-          onRestart={restart}
-        />
       )}
       </PageContainer>
     </>

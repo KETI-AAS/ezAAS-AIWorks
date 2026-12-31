@@ -114,16 +114,14 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   await next5.click()
   mark("step6")
 
-  // 6단계 — 데이터셋은 화면이 미리 고르지 못한다(5단계 결과 없음) → 출발 판에 이어진 것을 고른다. 문턱은 끈다(판정 not_set).
+  // 6단계 — 데이터셋은 화면이 미리 고르지 못한다(5단계 결과 없음) → 출발 판에 이어진 것을 고른다. 통과 기준은 화면에 없다(판정 not_set).
   const dsSelect = page.getByTestId("train-dataset")
   await expect(dsSelect).toBeVisible({ timeout: 30_000 })
   // shadcn Select(ui/select) — 칸을 열고 값으로 항목을 누른다(항목 testid 는 `<칸>-option-<값>`)
   await dsSelect.click()
   await page.getByTestId(`train-dataset-option-${dsId}`).click()
   await expect(dsSelect).not.toHaveText("고른다")
-  const vOn = page.getByTestId("train-validation-on")
-  if (await vOn.isChecked()) await vOn.uncheck()
-  // 7단계 프로그램 출력(0275): 누른 뒤 3초 안에 첫 줄 또는 「학습 준비 중」(「읽는 중」 은 치지 않는다)
+  // 7단계 학습 로그(0275): 누른 뒤 3초 안에 첫 줄 또는 「학습 준비 중」(「읽는 중」 은 치지 않는다)
   const startButton = page.getByRole("button", { name: "학습 시작" })
   await expect(startButton).toBeEnabled({ timeout: 30_000 })
   const output = page.getByTestId("train-output")
@@ -147,7 +145,7 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   const atGrowth = await call(DEPLOY_ENGINE, `/train-runs/${jobId}`)
   summary.output_lines = { first: firstLines, grown: grownLines, status_at_growth: atGrowth.body.status }
   expect(["succeeded", "failed", "canceled"], "줄이 늘 때 학습은 아직 끝나지 않았다").not.toContain(String(atGrowth.body.status))
-  await expect(output, "도는 동안 출력 칸은 펼쳐져 있다").toHaveAttribute("open", "")
+  await expect(output, "도는 동안 로그 칸은 펼쳐져 있다").toHaveAttribute("open", "")
   mark("output_grown")
 
   // 7단계 — 엔진이 끝날 때까지(화면 낱말 「완료」 = 엔진 succeeded)
@@ -164,11 +162,11 @@ test("v1 학습 1 → 6 → 7 → 등록 → 새 판 준비 → 기준 입력 �
   saveRaw("report.json", report.body)
   summary.report = { status: report.status, verdict: report.body?.result?.validation_verdict ?? null }
 
-  // 끝나면 결과 지표(대표 지표 값)가 보이고, 출력 줄은 접힌 채 남는다
-  const metric = page.getByTestId("report-row-312")
+  // 끝나면 요약 맨 앞에 대표 지표가 보이고, 로그는 펼쳐진 채 남는다
+  const metric = page.getByTestId(`train-summary-metric-${report.body.result.primary_metric_name}`)
   await expect(metric).toBeVisible({ timeout: 60_000 })
-  await expect(metric).not.toHaveAttribute("data-missing", "true")
-  await expect(output).not.toHaveAttribute("open", "")
+  await expect(metric).toHaveAttribute("title", String(report.body.result.primary_metric_value))
+  await expect(output).toHaveAttribute("open", "")
   const endLines = await lines.count()
   expect(endLines, "끝난 뒤에도 줄이 남는다").toBeGreaterThanOrEqual(grownLines)
   summary.output_lines_end = endLines

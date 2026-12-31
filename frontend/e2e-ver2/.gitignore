@@ -1,0 +1,5 @@
+# 이 PC 의 설정 · 받은 도구 · 시험 결과
+stack/local.json
+node_modules/
+test-results/
+playwright-report/

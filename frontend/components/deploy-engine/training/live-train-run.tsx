@@ -18,7 +18,7 @@ import { lockedFromContract } from "@/lib/training/train-contract"
 import { DatasetField } from "./train-dataset-field"
 import { ModelContract } from "./train-model-section"
 import { TrainRunStatus } from "./train-run-status"
-import { LockedFields, ParamFields, SplitFields, ValidationFields } from "./train-settings-fields"
+import { ParamFields, SplitFields } from "./train-settings-fields"
 import { EmptyState, ErrorState, LoadingState } from "@/components/states"
 
 /**
@@ -95,7 +95,7 @@ export function LiveTrainRunStep({
           <div>
             <h2 className="text-lg font-semibold">학습 설정과 시작</h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              알고리즘 · 정답 열 · 문제 종류는 모델에 맞춰 정해져 있습니다. 학습 설정, 데이터 나누기, 통과 기준을 정한 뒤 학습을 시작하세요.
+              알고리즘 · 정답 열 · 문제 종류는 모델에 맞춰 정해져 있습니다. 학습 설정과 데이터 나누기를 정한 뒤 학습을 시작하세요.
             </p>
           </div>
         </div>
@@ -114,10 +114,8 @@ export function LiveTrainRunStep({
           {algos.kind === "fail" && <ErrorState title="알고리즘 목록을 불러오지 못했습니다" message={algos.message} />}
           {algos.kind === "ok" && locked && (
             <>
-              <LockedFields locked={locked} errors={errors} />
               <ParamFields form={form} set={set} errors={errors} params={locked.params} />
               <SplitFields form={form} set={set} errors={errors} list={list} />
-              <ValidationFields form={form} set={set} errors={errors} list={list} problemType={locked.problemType} />
             </>
           )}
           {locked === null && contract.kind === "ok" && (

@@ -8,7 +8,7 @@
  * — the viewer, editor and version store stay identical.
  */
 
-import type { Dataset, Model } from "@/lib/registry-data"
+import type { Dataset, Model } from "@/lib/data-source/sample-registry-data"
 import type {
   AasEnvironment,
   AasReference,

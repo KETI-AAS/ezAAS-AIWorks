@@ -1,0 +1,8 @@
+column,description,unit
+Type,product quality variant,
+Air temperature [K],air temperature,K
+Process temperature [K],process temperature,K
+Rotational speed [rpm],rotational speed,rpm
+Torque [Nm],torque,Nm
+Tool wear [min],tool wear,min
+machine_failure,machine failure label,

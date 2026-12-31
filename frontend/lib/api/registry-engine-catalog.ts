@@ -5,6 +5,7 @@
  * 여기서는 Home · 쌍 목록 · AI Model 목록 · AI Dataset 목록 페이지가 쓰도록 묶기만 한다.
  */
 import type { AasEnvironment } from "@/lib/aas/aas-types"
+import type { EngineRuntime } from "@/lib/data-source/contract"
 import { inferenceEntryFor } from "@/lib/inference/readiness"
 import type { InferenceEntry } from "@/lib/inference/readiness-reason"
 import {
@@ -25,11 +26,14 @@ import {
   type CatalogResult,
 } from "@/lib/registry/catalog"
 import { datasetNameText } from "@/lib/registry/dataset-name"
+import { loadEngineRuntime } from "@/lib/registry/engine-runtime"
 import { trainLineageFor, type TrainLineage } from "@/lib/registry/train-lineage"
 import type { AssetPair, Dataset, Model } from "@/lib/registry-data"
 
 export type CatalogPairs = {
   pairs: AssetPair[]
+  models: Model[]
+  datasets: Dataset[]
   modelCount: number
   datasetCount: number
 }
@@ -50,6 +54,8 @@ export async function loadCatalogPairs(): Promise<CatalogLoad> {
     ok: true,
     data: {
       pairs: toAssetPairs(pairs.data, models.data, datasets.data),
+      models: models.data.map(toModel),
+      datasets: datasets.data.map(toDataset),
       modelCount: models.data.length,
       datasetCount: datasets.data.length,
     },
@@ -95,12 +101,15 @@ export type DetailLoad<T> = { kind: "ok"; data: T } | { kind: "not_found" } | { 
 
 export type CatalogModelPage = {
   model: Model
+  generatedSummary?: string | null
   /** 학습 데이터셋. 모델에 묶인 데이터셋이 없으면 null. */
   dataset: Dataset | null
   /** 등록할 때 저장한 원본 AAS 중 모델 쪽. 저장된 AAS 가 없으면 null. */
   aasEnv: AasEnvironment | null
   /** 추론 가능 판정(AI 엔진 서빙 명세를 읽을 수 있으면 ready). */
   inference: InferenceEntry
+  /** AI 엔진이 이 판을 실제로 실행하는 환경(0343). 못 읽거나 옛 엔진이면 null. */
+  runtime: EngineRuntime | null
   /** 등록한 첫 판 번호와 사람이 고친 값(엔진 어긋남 고치기). */
   registered: { versionId: number; overrides: unknown }
   /** 고른 판 번호. */
@@ -134,14 +143,16 @@ export async function loadCatalogModel(versionId: number): Promise<DetailLoad<Ca
       if (line) dataset = toDataset(datasetFromPairLine(line))
     }
   }
-  const inference = await inferenceEntryFor(model.id)
+  const [inference, runtime] = await Promise.all([inferenceEntryFor(model.id), loadEngineRuntime(versionId)])
   return {
     kind: "ok",
     data: {
       model,
       dataset,
+      generatedSummary: d.generated_summary,
       aasEnv: aasEnvironmentFor("model", toAasEnvironment(d.environment)),
       inference,
+      runtime,
       registered: { versionId: d.first_version_id, overrides: d.overrides },
       selectedVersionId: versionId,
       versionIds: d.versions.map((v) => v.ai_model_version_id),
@@ -153,9 +164,10 @@ export async function loadCatalogModel(versionId: number): Promise<DetailLoad<Ca
 
 export type CatalogDatasetPage = {
   dataset: Dataset
+  labelClasses: string[]
+  labeled: boolean | null
   /** 이 데이터셋으로 쌍을 이룬 모델들(모델마다 대표 판 하나). */
   linkedModels: Model[]
-  aasEnv: AasEnvironment | null
   /** 이 데이터셋의 판 번호들(저장된 데이터 파일을 찾을 때). */
   versionIds: number[]
 }
@@ -178,8 +190,9 @@ export async function loadCatalogDataset(datasetId: number): Promise<DetailLoad<
     kind: "ok",
     data: {
       dataset: toDataset(d),
+      labelClasses: d.label_classes,
+      labeled: d.labeled,
       linkedModels,
-      aasEnv: aasEnvironmentFor("dataset", toAasEnvironment(d.environment)),
       versionIds: d.versions.map((v) => v.aid_version_id),
     },
   }

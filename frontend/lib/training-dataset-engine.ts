@@ -31,7 +31,7 @@ import {
   ingestion,
   mapping,
 } from "@/lib/api/dataset-engine"
-import { type Model, getModel } from "@/lib/registry-data"
+import type { Model } from "@/lib/registry-data"
 import { catalogModelVersion } from "@/lib/registry/catalog-ids"
 
 /* ------------------------------------------------------------------ 모델 */
@@ -41,7 +41,7 @@ export const AAS_BASE = (process.env.NEXT_PUBLIC_ORCH_AAS_BASE || "/aas").replac
 
 /** extra: 라이브(DB 연결)에서 페이지가 넘긴 등록 모델들 — 번호가 reg-<판> 이다. */
 export function findTrainingModel(id: string, extra: Model[] = []): Model | undefined {
-  return extra.find((m) => m.id === id) ?? getModel(id)
+  return extra.find((m) => m.id === id)
 }
 
 /** 등록 서비스가 AAS 를 싣지 못한 까닭(environment_omitted) → 안내 문구. 모르는 값은 문구를 더하지 않는다. */

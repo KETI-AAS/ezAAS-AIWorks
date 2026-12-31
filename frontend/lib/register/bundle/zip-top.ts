@@ -85,6 +85,29 @@ export async function itemText(file: Blob, item: ZipItem, max: number): Promise<
   }
 }
 
+/** 항목을 풀어 앞 n 바이트만(저장 0 · deflate 8). 다 풀지 않고 n 을 채우면 멈춘다. 못 읽으면 null. */
+export async function itemHead(file: Blob, item: ZipItem, n: number): Promise<Uint8Array | null> {
+  try {
+    if (item.method !== 0 && item.method !== 8) return null
+    const data = await itemData(file, item)
+    if (item.method === 0) return new Uint8Array(await data.slice(0, n).arrayBuffer())
+    const reader = data.stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader()
+    const out = new Uint8Array(n)
+    let got = 0
+    while (got < n) {
+      const { done, value } = await reader.read()
+      if (done || !value) break
+      const take = Math.min(value.length, n - got)
+      out.set(value.subarray(0, take), got)
+      got += take
+    }
+    await reader.cancel().catch(() => {})
+    return out.subarray(0, got)
+  } catch {
+    return null
+  }
+}
+
 /** 묶는 도구가 붙이는 것 — 엔진처럼 버린다. */
 export const dropped = (name: string) => name.split("/")[0] === "__MACOSX" || name.replace(/\/$/, "").split("/").pop() === ".DS_Store"
 

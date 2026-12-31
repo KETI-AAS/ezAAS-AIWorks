@@ -5,7 +5,10 @@ from typing import Any
 
 import psycopg
 
+from .aasx import version_label
+from .db_supersede import _LOCKED_CANDIDATE, _REPLACEABLE, _SERVING_ON
 from .errors import RegistrationError
+from .other_model_lock import locked_by_other_model
 
 log = logging.getLogger("registry-engine")
 _READ_ONLY = "-c default_transaction_read_only=on"
@@ -68,6 +71,20 @@ LEFT JOIN hub_user c ON c.hub_user_key = h.hub_creator_key
 LEFT JOIN hub_user o ON o.hub_user_key = h.hub_owner_key
 WHERE h.hub_instance_key = ANY(%s)
 """
+# 목록 한 쪽 줄의 「이미 등록됨」. 등록이 409 로 거절할 줄만 참이다 — 대신할 수 있는 판인지는 db_supersede 의 조건 글을 그대로 쓴다.
+# 그 조건 안쪽에 별칭 c 가 있어 바깥 짝은 oc 로 부른다. 묘비 이름(~superseded-)의 옛 행은 판 이름이 달라 걸리지 않는다.
+_PAGE_SHELLS = "SELECT hub_instance_key, aas_shells_json FROM hub_aas_instance WHERE hub_instance_key = ANY(%s)"
+_OUTER_MODEL = "oc.ai_model_id"
+_PAGE_REGISTERED = f"""
+SELECT pg.hub_instance_key,
+       EXISTS ({_REPLACEABLE.replace("%(model)s", _OUTER_MODEL)}),
+       lk.version_id IS NOT NULL, lk.source_conflict, lk.outputs,
+       EXISTS (SELECT 1 FROM model_serving ms WHERE ms.ai_model_version_id = lk.version_id AND ms.state = ANY(%s))
+FROM unnest(%s::bigint[], %s::text[], %s::text[]) AS pg(hub_instance_key, aas_identifier, version_label)
+JOIN aas_instance oa ON oa.aas_identifier = pg.aas_identifier AND oa.version_label = pg.version_label
+JOIN aas_composition oc ON oc.aas_composition_id = oa.aas_composition_id
+LEFT JOIN LATERAL ({_LOCKED_CANDIDATE.replace("%(model)s", _OUTER_MODEL)}) lk(version_id, source_conflict, outputs) ON true
+"""
 
 
 def _like(text: str) -> str:
@@ -119,10 +136,11 @@ def list_instances(db_url: str, *, q: str, include_deleted: bool, limit: int, of
             contains = dict(conn.execute(_CONTAINS, (keys,)).fetchall()) if keys else {}
             submodels = _page_submodels(conn, keys) if keys else {}
             uploaders = _page_uploaders(conn, keys) if keys else {}
+            registered = _page_registered(conn, keys) if keys else {}
             sync = conn.execute(_SYNC).fetchone()
             newest = conn.execute("SELECT max(hub_updated_at) FROM hub_aas_instance").fetchone()[0]
         return {"rows": rows, "total": total, "total_not_deleted": not_deleted, "contains": contains, "sync": sync, "newest_updated_at": newest,
-                "submodels": submodels, "uploaders": uploaders}
+                "submodels": submodels, "uploaders": uploaders, "registered": registered}
 
     return _guard(_read)
 
@@ -154,6 +172,33 @@ def _page_uploaders(conn, keys: list[int]) -> dict[int, str]:
         log.warning("허브 올린 사람 읽기 실패(목록은 그대로): %s", type(exc).__name__)
         return {}
     return {key: login for key, login in rows if login}
+
+
+def _registry_pair(shells: Any) -> tuple[str, str] | None:
+    """등록이 쓰는 (AAS 번호, 판 이름). 셸이 정확히 하나일 때만(아니면 등록이 다른 까닭으로 거절한다)."""
+    shells = [shells] if isinstance(shells, dict) else shells
+    if not isinstance(shells, list) or len(shells) != 1 or not isinstance(shells[0], dict):
+        return None
+    shell = shells[0]
+    if not isinstance(shell.get("id"), str) or not isinstance(shell.get("administration") or {}, dict):
+        return None
+    return shell["id"], str(version_label(shell))
+
+
+def _page_registered(conn, keys: list[int]) -> dict[int, bool]:
+    """인스턴스 키 → 지금 등록하면 「이미 등록됨」 으로 거절되는가. 모르는 줄은 키가 없다. 저장점 안에서 읽는다(_page_uploaders 와 같은 까닭). 쓰기 0."""
+    try:
+        with conn.transaction():
+            pairs = {k: p for k, s in conn.execute(_PAGE_SHELLS, (keys,)).fetchall() if (p := _registry_pair(s))}
+            rows = conn.execute(_PAGE_REGISTERED, (list(_SERVING_ON), list(pairs), [p[0] for p in pairs.values()],
+                                                   [p[1] for p in pairs.values()])).fetchall()
+    except psycopg.Error as exc:
+        log.warning("허브 이미 등록됨 읽기 실패(목록은 그대로): %s", type(exc).__name__)
+        return {}
+    out = dict.fromkeys(pairs, False)
+    for key, replaceable, locked, conflicts, outputs, serving in rows:
+        out[key] = not (replaceable or (locked and not serving and locked_by_other_model(conflicts, outputs)))
+    return out
 
 
 def get_environment_columns(db_url: str, instance_key: int, include_deleted: bool = False) -> tuple[Any, Any, Any, str, str] | None:

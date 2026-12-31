@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/app/api/deploy-engine/[...path]/route.ts
 import { deployEngineUrl } from "@/lib/config"
 import { readBodyLimited } from "@/lib/deploy-engine/relay-body"
 import { setServerActor } from "@/lib/registry/actor-header"
@@ -18,11 +19,12 @@ const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^inference-results\/\d+$/ },
   { method: "GET", pattern: /^inference-results\/\d+\/file$/ },
   { method: "GET", pattern: /^inference-jobs\/\d+$/ },
-  { method: "GET", pattern: /^inference-jobs\/\d+\/(events|result)$/ },
+  { method: "GET", pattern: /^inference-jobs\/\d+\/(events|result|logs)$/ },
   { method: "POST", pattern: /^inference-jobs$/ },
   { method: "POST", pattern: /^inference-jobs\/\d+\/cancel$/ },
   { method: "GET", pattern: /^prep-jobs\/\d+$/ },
   { method: "GET", pattern: /^prep-jobs\/\d+\/events$/ },
+  { method: "GET", pattern: /^prep-jobs\/\d+\/logs$/ },
   { method: "POST", pattern: /^train-runs\/\d+\/cancel$/ },
   { method: "GET", pattern: /^train-algorithms$/ },
   { method: "POST", pattern: /^train-runs$/ },

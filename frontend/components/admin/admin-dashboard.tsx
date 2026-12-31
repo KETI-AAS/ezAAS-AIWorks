@@ -10,11 +10,8 @@ import {
   Database,
   Eye,
   Link2,
-  MoreHorizontal,
-  Pencil,
   Plus,
   Search,
-  SlidersHorizontal,
 } from "lucide-react"
 
 import { PageContainer, PageHeader } from "@/components/layout/page"
@@ -23,24 +20,11 @@ import { JobQueue } from "@/components/admin/job-queue"
 import { StorageBrowser } from "@/components/registry-engine/storage/storage-browser"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import {
-  assetPairs,
-  datasets,
-  getTaskThumbnail,
-  models,
-  type TaskType,
-} from "@/lib/registry-data"
+import { getTaskThumbnail, type TaskType } from "@/lib/registry-data"
 import { StatusTag } from "@/components/works/primitives"
 import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/states"
@@ -67,56 +51,6 @@ export type AdminLive = {
   counts: { datasets: number; models: number; pairs: number }
   error?: string
   modelNames: Record<number, string>
-}
-
-/** Deterministic pseudo-status so the sample data has a realistic mix. */
-function statusFromRegistry(value: string): AasStatus {
-  if (value === "검증 완료") return "Approved"
-  if (value === "검증 실패") return "Validation Failed"
-  return "Pending"
-}
-
-function buildRows(): AasRow[] {
-  const datasetRows: AasRow[] = datasets.map((d) => ({
-    id: `ds-${d.id}`,
-    name: d.name,
-    type: "AI Dataset",
-    task: d.task,
-    version: d.version,
-    author: d.traceability.contactPerson,
-    registeredAt: d.createdAt,
-    status: statusFromRegistry(d.validation.registryStatus),
-  }))
-
-  const modelRows: AasRow[] = models.map((m, i) => ({
-    id: `ml-${m.id}`,
-    name: m.name,
-    type: "AI Model",
-    task: m.task,
-    version: m.version,
-    author: m.versions[0]?.author ?? "AI팀",
-    registeredAt: m.versions[0]?.date ?? "2024-01-01",
-    // Give models a realistic spread of statuses.
-    status: i % 3 === 0 ? "Pending" : "Approved",
-  }))
-
-  const pairRows: AasRow[] = assetPairs.map((p) => ({
-    id: `ap-${p.id}`,
-    name: p.title,
-    type: "AI Asset Pair",
-    task: p.task,
-    version: p.version,
-    author: p.model.versions[0]?.author ?? "AI팀",
-    registeredAt: p.model.versions[0]?.date ?? "2024-01-01",
-    status:
-      p.validation === "Validated"
-        ? "Approved"
-        : p.validation === "Unvalidated"
-          ? "Validation Failed"
-          : "Pending",
-  }))
-
-  return [...datasetRows, ...modelRows, ...pairRows]
 }
 
 const typeBadgeVariant: Record<AasType, string> = {
@@ -177,10 +111,8 @@ const typeTabs: { label: string; value: AasType | "All" }[] = [
   { label: "학습 조합", value: "AI Asset Pair" },
 ]
 
-export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
-  const sampleRows = useMemo(() => (live ? [] : buildRows()), [live])
-  const rows = live ? live.rows : sampleRows
-  const counts = live?.counts ?? { datasets: datasets.length, models: models.length, pairs: assetPairs.length }
+export function AdminDashboard({ live }: { live: AdminLive }) {
+  const { rows, counts } = live
   const [tab, setTab] = useState<AasType | "All">("All")
   const [query, setQuery] = useState("")
 
@@ -231,19 +163,19 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
           icon={Clock}
           title="검토 대기"
           count={pending}
-          description={live ? "추론 준비가 끝나지 않은 항목" : "검토가 필요한 항목"}
+          description="추론 준비가 끝나지 않은 항목"
           accent="warning"
         />
         <SummaryCard
           icon={AlertTriangle}
           title="검증 실패"
           count={failed}
-          description={live ? "추론 준비에 실패한 항목" : "검증에 실패한 항목"}
+          description="추론 준비에 실패한 항목"
           accent="danger"
         />
       </div>
 
-      {live?.error && (
+      {live.error && (
         <Alert variant="destructive" className="mt-6">
           <AlertTriangle />
           <AlertTitle>DB 목록을 읽지 못했습니다</AlertTitle>
@@ -251,12 +183,10 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
         </Alert>
       )}
 
-      {/* 라이브: 확인 필요 판(AI 엔진 올리기 검사) — 없으면 아무것도 그리지 않는다 */}
-      {live && (
-        <div className="mt-6">
-          <AdminReviewPanel modelNames={live.modelNames} />
-        </div>
-      )}
+      {/* 확인 필요 판(AI 엔진 올리기 검사) — 없으면 아무것도 그리지 않는다 */}
+      <div className="mt-6">
+        <AdminReviewPanel modelNames={live.modelNames} />
+      </div>
 
       {/* AAS Management */}
       <section className="mt-10 rounded-xl bg-card ring-1 ring-foreground/10">
@@ -278,22 +208,10 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
                 aria-label="AAS 검색"
               />
             </div>
-            {live ? (
-              <Link href="/register" className={buttonVariants()}>
-                <Plus data-icon="inline-start" />
-                AAS 등록
-              </Link>
-            ) : (
-              <>
-                <Button variant="outline" size="icon" aria-label="필터">
-                  <SlidersHorizontal data-icon="inline-start" />
-                </Button>
-                <Button>
-                  <Plus data-icon="inline-start" />
-                  AAS 등록
-                </Button>
-              </>
-            )}
+            <Link href="/register" className={buttonVariants()}>
+              <Plus data-icon="inline-start" />
+              AAS 등록
+            </Link>
           </div>
         </div>
 
@@ -358,40 +276,13 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
                     <StatusBadge status={row.status} />
                   </TableCell>
                   <TableCell className="px-3 py-3 whitespace-normal">
-                    {live ? (
-                      <div className="flex items-center justify-end gap-1">
-                        {row.href && (
-                          <Link href={row.href} className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="보기">
-                            <Eye data-icon="inline-start" />
-                          </Link>
-                        )}
-                      </div>
-                    ) : (
                     <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="icon" aria-label="보기">
-                        <Eye data-icon="inline-start" />
-                      </Button>
-                      <Button variant="ghost" size="icon" aria-label="편집">
-                        <Pencil data-icon="inline-start" />
-                      </Button>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <Button variant="ghost" size="icon" aria-label="더 보기" />
-                          }
-                        >
-                          <MoreHorizontal data-icon="inline-start" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40">
-                          <DropdownMenuItem>승인</DropdownMenuItem>
-                          <DropdownMenuItem>다시 검증</DropdownMenuItem>
-                          <DropdownMenuItem>버전 기록</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem variant="destructive">삭제</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      {row.href && (
+                        <Link href={row.href} className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="보기">
+                          <Eye data-icon="inline-start" />
+                        </Link>
+                      )}
                     </div>
-                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -401,22 +292,18 @@ export function AdminDashboard({ live }: { live?: AdminLive } = {}) {
           {filtered.length === 0 && (
             <EmptyState
               className="m-4 border-0"
-              title={live && rows.length === 0 ? "등록된 AAS 가 없습니다" : "검색 결과가 없습니다"}
-              description={live && rows.length === 0 ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다." : "다른 검색어나 필터를 시도해 보세요."}
+              title={rows.length === 0 ? "등록된 AAS 가 없습니다" : "검색 결과가 없습니다"}
+              description={rows.length === 0 ? "AI 자산 등록에서 모델을 등록하면 여기에 표시됩니다." : "다른 검색어나 필터를 시도해 보세요."}
             />
           )}
         </div>
       </section>
 
-      {/* 라이브: AI 엔진 작업 큐(추론 · 학습 · 올리기 검사)와 저장소 */}
-      {live && (
-        <>
-          <section className="mt-10">
-            <JobQueue />
-          </section>
-          <StorageBrowser />
-        </>
-      )}
+      {/* AI 엔진 작업 큐(추론 · 학습 · 올리기 검사)와 저장소 */}
+      <section className="mt-10">
+        <JobQueue />
+      </section>
+      <StorageBrowser />
       </PageContainer>
     </>
   )

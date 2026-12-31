@@ -49,6 +49,11 @@ def _pair(**kw):
 
 
 # ── 순수: 값 묶기 ──
+def test_학습에_쓰인_횟수는_그대로_싣고_없으면_0이다():
+    assert cv.model_item(_model(train_use_count=3))["train_use_count"] == 3
+    assert cv.model_item(_model())["train_use_count"] == 0
+
+
 def test_성능은_숫자_칸과_HoldoutMetrics_글자_숫자만_건수는_뺀다():
     assert cv.metrics_of({"f1": 0.8, "roc_auc": "0.98"}) == {"f1": 0.8, "roc_auc": 0.98}
     held = {"Dataset": "AI4I", "TrainRows": "8000", "HoldoutMetrics": {"rows": "2000", "accuracy": "0.991", "true_positives": "24", "r2": "0.82"}}
@@ -76,6 +81,11 @@ def test_모델_한_줄은_표_칸만_싣고_없는_칸은_None_빈_목록이다
     assert item["pair"]["aas_composition_id"] == 49 and item["serving"]["readiness_state"] == "ready"
     assert item["latest_version"]["ai_model_version_id"] == 61
     assert item["file_extension"] is None and item["program_language"] is None and item["description"] == ""
+
+
+def test_모델_줄의_준비_실패는_읽은_값이고_칸이_없으면_아니다():
+    assert cv.model_item(_model())["prep_failed"] is False
+    assert cv.model_item(_model(prep_failed=True, readiness_state=None))["prep_failed"] is True
 
 
 def test_기준_답_없이_올린_판만_serving_에_answer_check_가_실린다():
@@ -373,6 +383,15 @@ def test_입력_열_이름은_columns_목록에서도_읽는다():
     assert cv.feature_names({}) == []
 
 
+def test_입력_열_이름은_AAS_Dimension_설명의_앞쪽_이름으로도_읽는다():
+    inputs = {"Dimension2": {"Information": "H2O2: Hydrogen peroxide"}, "Dimension10": {"Information": {"en": "TEMP"}}, "Dimension1": {"Information": "CU: Copper"}}
+    assert cv.feature_names(inputs) == ["CU", "H2O2", "TEMP"]
+
+
+def test_출력_설명은_언어_목록_꼴에서도_읽는다():
+    assert cv.output_notes({"Dimension1": {"Result": [{"text": "A1523: Etching rate", "language": "en"}]}}) == ["A1523: Etching rate"]
+
+
 def test_알고리즘은_명판에_없으면_도구별_정보의_Type_하나일_때만_읽는다():
     one = {"Type": {"en": "Tree ensembles"}, "TreeBased": {"CatBoostSpecificInformation": {"Type": {"en": "CatBoost"}}}}
     two = {"TreeBased": {"CatBoostSpecificInformation": {"Type": "CatBoost"}, "XGBoostSpecificInformation": {"Type": "XGBoost"}}}
@@ -417,3 +436,9 @@ def test_주석_파일_줄은_담긴_파일만_받기_판을_싣고_경로_글�
     assert cv.annotation_file(bad, 12)["download_version_id"] is None and cv.annotation_file(bad, 12)["format"] is None
     for empty in (None, {}, {"_registry": {}}, {"Classification": {}}):
         assert cv.annotation_file(empty, 12) is None
+
+
+def test_파일_형식은_AAS_에_없으면_올린_파일을_읽은_형식을_쓴다():
+    row = _dataset(metadata={"_registry": {"aas_storage": "\\\\server\\data", "dataset_file": {"format": "csv"}}})
+    assert cv.dataset_item(row)["file_format"] == "csv"
+    assert cv.dataset_item(_dataset(metadata={"_registry": {"aas_storage": {"Format": "parquet"}, "dataset_file": {"format": "csv"}}}))["file_format"] == "parquet"

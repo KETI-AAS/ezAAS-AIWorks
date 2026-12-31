@@ -39,12 +39,20 @@ _MODEL = _shown("""
 SELECT m.ai_model_id, m.name, m.task_type, m.license, m.description, m.tags, m.created_at,
        (SELECT min(v.ai_model_version_id) FROM model_version v WHERE v.ai_model_id = m.ai_model_id) AS first_version_id,
        (SELECT count(*) FROM model_version v WHERE v.ai_model_id = m.ai_model_id) AS version_count,
+       -- 「내 데이터로 학습」에 바탕 모델로 쓰인 횟수: 이 모델의 어느 판이든 base 로 삼아 성공한 학습 작업 수(실패 · 취소 · 진행 중은 안 센다)
+       (SELECT count(*) FROM train_run r JOIN model_version bv ON bv.ai_model_version_id = r.base_ai_model_version_id
+        WHERE bv.ai_model_id = m.ai_model_id AND r.status = 'succeeded') AS train_use_count,
        lv.ai_model_version_id AS latest_version_id, lv.version, lv.created_at AS version_created_at,
        lv.training_results, lv.details, lv.kind_of_learning, lv.inputs, lv.outputs,
        fv.details AS first_details, fv.kind_of_learning AS first_kol, fv.outputs AS first_outputs,
        fv.inputs AS first_inputs, lv.ai_type_specific_information AS ai_type, fv.ai_type_specific_information AS first_ai_type,
        c.aas_composition_id, d.ai_dataset_id, COALESCE(tn.name, d.name) AS dataset_name, ai.aas_identifier, ai.version_label AS aas_version_label,
        ss.readiness_state, ss.modality, ss.problem_type, ss.output_contract ->> 'answer_check' AS answer_check,
+       -- 마지막 판의 마지막 준비 작업이 실패로 끝났나. 「확인 필요」(prep.needs_review)는 관리자가 거절했을 때만(db_supersede 의 last 조건과 같은 규칙)
+       COALESCE((SELECT p.status = 'failed' AND (p.error_code IS DISTINCT FROM 'prep.needs_review'
+                                                 OR p.gate_issues -> 'review' ->> 'decision' = 'rejected')
+                 FROM prep_job p WHERE p.ai_model_version_id = lv.ai_model_version_id
+                 ORDER BY p.prep_job_id DESC LIMIT 1), false) AS prep_failed,
        mo.bucket_name AS model_bucket, mo.object_key AS model_key, mo.file_name AS model_file_name, mo.size_bytes AS model_file_size
 FROM ai_model m
 LEFT JOIN LATERAL (SELECT v.* FROM model_version v WHERE v.ai_model_id = m.ai_model_id
@@ -138,6 +146,7 @@ _AAS_OF_PAIR = "SELECT aas_json FROM aas_instance WHERE aas_composition_id = %s"
 # 데이터셋 한 줄 + 대표 판(현재 판, 없으면 마지막 판). 판 메타의 학습 계약 거울(aiworks_train_contract)은 화면에 안 나가서 뺀다.
 _DATASET = _shown("""
 SELECT d.ai_dataset_id, COALESCE(tn.name, d.name) AS name, d.task_type, d.license, d.description, d.tags, d.created_at, d.product_aas_identifier,
+       to_jsonb(d) ->> 'data_category' AS data_category,  -- 칸이 없는 DB(마이그레이션 전)에서도 읽기가 되고 NULL
        (SELECT count(*) FROM dataset_version x WHERE x.aid_id = d.ai_dataset_id) AS version_count,
        (SELECT count(*) FROM aas_composition c WHERE c.ai_dataset_id = d.ai_dataset_id) AS pair_count,
        dv.aid_version_id, dv.version, dv.storage, dv.created_at AS version_created_at, dv.size_information,

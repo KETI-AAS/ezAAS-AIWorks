@@ -34,6 +34,7 @@ type DetailHeaderProps = {
     label: string
     href: string
   }
+  parentBreadcrumb?: DetailHeaderProps["breadcrumb"]
   tags: string[]
   badges: React.ReactNode
   stats?: {
@@ -51,6 +52,7 @@ type DetailHeaderProps = {
   }
   /** Extra action buttons rendered alongside the favorite / primary action. */
   actions?: React.ReactNode
+  secondaryAction?: React.ReactNode
   pairInfo?: {
     dataset: {
       name: string
@@ -75,11 +77,13 @@ export function DetailHeader({
   version,
   versions,
   breadcrumb,
+  parentBreadcrumb,
   tags,
   badges,
   stats,
   primaryAction,
   actions,
+  secondaryAction,
   pairInfo,
 }: DetailHeaderProps) {
   const isPairLayout = layout === "pair"
@@ -116,6 +120,17 @@ export function DetailHeader({
           </BreadcrumbItem>
 
           <BreadcrumbSeparator />
+
+          {parentBreadcrumb && (
+            <>
+              <BreadcrumbItem>
+                <BreadcrumbLink render={<Link href={parentBreadcrumb.href} />}>
+                  {parentBreadcrumb.label}
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+            </>
+          )}
 
           <BreadcrumbItem>
             <BreadcrumbLink render={<Link href={breadcrumb.href} />}>
@@ -210,7 +225,7 @@ export function DetailHeader({
 
           {/* 하단: 다운로드 수 / 즐겨찾기 수 / Deploy 한 줄 정렬 */}
           {!isPairLayout && (
-          <div className="flex flex-wrap items-center justify-end gap-y-4 sm:flex-nowrap sm:gap-y-0">
+          <div className={cn("flex flex-wrap items-center justify-end gap-y-4 sm:flex-nowrap sm:gap-y-0", secondaryAction && "gap-x-2")}>
             {stats?.[0] && (
               <div className="flex min-w-24 flex-1 items-center justify-center gap-3 px-2 sm:min-w-32 sm:flex-none sm:px-4">
                 <Download className="size-6 shrink-0 text-primary" />
@@ -249,6 +264,9 @@ export function DetailHeader({
               <>
                 <div className="hidden h-14 w-px shrink-0 bg-border sm:block" />
 
+                {/* 순서: 보조 단추(학습하기) → 주 단추(추론하기). 주 단추가 맨 오른쪽 끝에 온다 */}
+                {secondaryAction && <div className="ml-0 flex grow basis-full sm:ml-5 sm:grow-0 sm:basis-auto">{secondaryAction}</div>}
+
                 {primaryAction.href && !primaryAction.disabled ? (
                   <Button
                     nativeButton={false}
@@ -259,16 +277,22 @@ export function DetailHeader({
                         rel={primaryAction.newTab ? "noopener noreferrer" : undefined}
                       />
                     }
-                    className="ml-0 h-12 grow basis-full rounded-2xl px-6 text-base sm:ml-5 sm:h-16 sm:grow-0 sm:basis-auto"
+                    className={cn("ml-0 h-12 grow basis-full rounded-2xl px-6 text-base sm:h-16 sm:grow-0 sm:basis-auto", !secondaryAction && "sm:ml-5")}
                   >
                     <PrimaryIcon className="size-5" />
                     {primaryAction.label}
                   </Button>
                 ) : (
                   <DisabledReason reason={primaryAction.disabled ? primaryAction.disabledReason : undefined}>
+                    {/* 못 누를 때는 회색 테두리 단추 — 그라데이션 단추를 반투명하게 하면 색이 바래 보인다 */}
                     <Button
                       disabled={primaryAction.disabled}
-                      className="ml-0 h-12 grow basis-full rounded-2xl px-6 text-base sm:ml-5 sm:h-16 sm:grow-0 sm:basis-auto"
+                      variant={primaryAction.disabled ? "outline" : "default"}
+                      className={cn(
+                        "ml-0 h-12 grow basis-full rounded-2xl px-6 text-base sm:h-16 sm:grow-0 sm:basis-auto",
+                        !secondaryAction && "sm:ml-5",
+                        primaryAction.disabled && "bg-muted text-muted-foreground disabled:opacity-100",
+                      )}
                       onClick={() =>
                         toast.info(`${primaryAction.label} 요청을 시작했습니다`)
                       }
@@ -280,6 +304,7 @@ export function DetailHeader({
                 )}
               </>
             )}
+            {!(primaryAction && PrimaryIcon) && secondaryAction}
           </div>
           )}
         </div>

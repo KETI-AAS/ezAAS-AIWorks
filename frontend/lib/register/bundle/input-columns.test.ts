@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { aasInputNames, columnChoices, defaultPick, pickHead, pickNotes } from "./input-columns"
+import { aasInputNames, columnChoices, defaultPick, pickHead } from "./input-columns"
 
 // PCB 식각 학습 원본의 앞부분을 줄인 꼴: 날짜 글 칸(TRACKINTIME)과 AAS 에 없는 숫자 칸(LOT_NO)이 섞여 있다. 맞히는 열 A1523 은 이미 빠졌다.
 const head = {
@@ -63,12 +63,6 @@ describe("columnChoices · defaultPick", () => {
     expect(defaultPick(columnChoices(head, []))).toEqual(["CU", "H2SO4_2", "LOT_NO", "TEMPERATE"])
   })
 
-  it("AAS 와 어긋난 곳을 알린다", () => {
-    expect(pickNotes(choices, ["CU", "LOT_NO"], inputs)).toEqual([
-      "AAS 입력 중 파일에 없는 열: H2O2",
-      "AAS 입력에 없는 열을 골랐습니다: LOT_NO",
-    ])
-  })
 })
 
 describe("pickHead", () => {

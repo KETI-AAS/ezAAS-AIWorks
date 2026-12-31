@@ -4,7 +4,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import localFont from 'next/font/local'
 import './globals.css'
 
-import { AppShell } from '@/components/app-shell'
+import { AppShell } from '@/components/works/ver2-shell'
 import { AuthProvider } from '@/components/auth/auth-provider'
 import { BackgroundJobProvider } from '@/components/deploy-engine/jobs/background-job-provider'
 import { RefreshLoadingOverlay } from '@/components/refresh-loading-overlay'
@@ -15,7 +15,7 @@ import { APP_NAME, APP_TAGLINE } from '@/lib/brand'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 // 본문 글꼴은 ezmodel-view 와 같은 Pretendard(한글) — public/fonts/PretendardVariable.woff2
-const pretendard = localFont({ src: '../public/fonts/PretendardVariable.woff2', display: 'swap', variable: '--font-pretendard' })
+const pretendard = localFont({ src: '../public/fonts/PretendardVariable.woff2', weight: '45 920', display: 'swap', variable: '--font-pretendard' })
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],

@@ -1,3 +1,4 @@
+import { TEXT } from "@/components/registry-engine/registry/detail-text"
 import { cn } from "@/lib/utils"
 
 export function StatTile({
@@ -14,12 +15,6 @@ export function StatTile({
   accent?: boolean
 }) {
   const valueText = String(value)
-  const valueSize =
-    valueText.length > 12
-      ? "text-base"
-      : valueText.length > 8
-        ? "text-lg"
-        : "text-2xl"
 
   return (
     <div
@@ -28,14 +23,14 @@ export function StatTile({
         accent && "border-primary/30 bg-primary/5",
       )}
     >
-      <span className="truncate whitespace-nowrap text-xs font-medium text-muted-foreground">
+      <span className={cn("truncate whitespace-nowrap", TEXT.key)}>
         {label}
       </span>
       <span className="flex min-w-0 items-baseline gap-1 whitespace-nowrap">
         <span
           className={cn(
-            "min-w-0 truncate font-semibold tracking-tight tabular-nums",
-            valueSize,
+            // 칸마다 크기가 달라지지 않게 한 크기(긴 값은 말줄임 · 커서를 대면 전체)
+            "min-w-0 truncate text-lg font-semibold tracking-tight tabular-nums",
             accent && "text-primary",
           )}
           title={valueText}
@@ -43,11 +38,11 @@ export function StatTile({
           {value}
         </span>
         {suffix && (
-          <span className="shrink-0 text-sm text-muted-foreground">{suffix}</span>
+          <span className={cn("shrink-0", TEXT.key)}>{suffix}</span>
         )}
       </span>
       {hint && (
-        <span className="truncate whitespace-nowrap text-xs text-muted-foreground">
+        <span className={cn("truncate whitespace-nowrap", TEXT.key)}>
           {hint}
         </span>
       )}
@@ -55,15 +50,5 @@ export function StatTile({
   )
 }
 
-export function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex min-w-0 items-start justify-between gap-4 border-b border-border py-3 last:border-0">
-      <span className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
-        {label}
-      </span>
-      <span className="min-w-0 text-right text-sm font-medium text-foreground">
-        {value}
-      </span>
-    </div>
-  )
-}
+/** 키-값 한 줄. 글씨 기준은 detail-text.tsx 한 곳이다. */
+export { KeyValueRow as InfoRow } from "@/components/registry-engine/registry/detail-text"

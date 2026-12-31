@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/registry/train-lineage.ts 그대로
 // registry 0272: 학습으로 생긴 모델 버전의 계보 한 줄 — 순수 함수.
 // 등록 서비스 GET /catalog/models/{버전} 의 두 열쇠를 읽는다.
 //   lineage[]  (catalog_view.lineage_item)  : 학습이 만든 버전마다 학습 실행 번호 · 바로 위(바탕) 모델 버전 · 그 모델 이름

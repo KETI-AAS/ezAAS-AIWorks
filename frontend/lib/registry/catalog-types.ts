@@ -1,3 +1,4 @@
+// 출처: develop 535096b frontend/lib/registry/catalog-types.ts 그대로
 // 목록 · 상세 읽기 길(등록 서비스 GET /catalog/...)이 주는 꼴. 서비스 catalog_view.py 와 같은 이름(snake_case)을 그대로 쓴다.
 // 순수 타입 — 서버 · 브라우저 어디서나 불러온다.
 import type { AncestryRow, TrainLineageRow } from "./train-lineage"
@@ -11,6 +12,8 @@ export type CatalogModel = {
   tags: string[]
   created_at: string | null
   version_count: number
+  /** 「내 데이터로 학습」에 바탕 모델로 쓰여 성공한 학습 수(옛 서비스는 안 준다) */
+  train_use_count?: number
   latest_version: { ai_model_version_id: number; version: string; created_at: string | null } | null
   framework: string | null
   algorithm: string | null
@@ -19,6 +22,8 @@ export type CatalogModel = {
   metrics: Record<string, number>
   input_features: string[]
   output_notes: string[]
+  /** AAS Inputs 의 Dimension 마다 Information 글(「CU: Copper-related …」) */
+  input_notes?: string[]
   /** AAS 의 학습 방식(KindOfLearning) · 입력 종류(KindOfInput) */
   learning_kind?: string | null
   input_kind?: string | null
@@ -62,6 +67,10 @@ export type CatalogModelDetail = CatalogModel &
     versions: CatalogModelVersion[]
     pairs: CatalogPairLine[]
     overrides: Record<string, unknown>
+    application?: string | null
+    main_function?: string | null
+    expected_effect?: string | null
+    generated_summary?: string | null
     train_lineage?: TrainLineageRow[]
     ancestry?: AncestryRow[]
   }
@@ -112,6 +121,8 @@ export type CatalogDatasetDetail = CatalogDataset & CatalogEnvironment & { versi
 
 export type CatalogPairDetail = CatalogPairLine &
   CatalogEnvironment & {
+    application_environment?: string | null
+    usage_purpose?: string | null
     model: Omit<CatalogModelDetail, "environment" | "environment_omitted"> | null
     dataset: Omit<CatalogDatasetDetail, "environment" | "environment_omitted"> | null
   }

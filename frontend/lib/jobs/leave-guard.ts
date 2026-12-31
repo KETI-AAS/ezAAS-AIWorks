@@ -1,7 +1,29 @@
 // 떠나기 경고의 순수 부분: 경고할지 · 글 · 어떤 눌림을 가로챌지.
 // 새로고침 · 탭 닫기는 브라우저의 beforeunload 경고(글은 브라우저가 정한다), 앱 안 이동과 브라우저 뒤로 가기는 같은 화면 안 확인 대화다.
 import { runningOf } from "@/lib/jobs/activity-store"
-import type { BackgroundJob } from "@/lib/background-jobs"
+import type { BackgroundJob, JobType } from "@/lib/background-jobs"
+import { isRequestType } from "@/lib/jobs/request-activity"
+
+/** 새로 고침 · 탭 닫기가 정말 끊는 일만 브라우저 경고 대상이다. 서버에서 계속 도는 일(학습 · 검사 · 추론)은 아니다. */
+export const breaksOnUnload = (jobs: readonly BackgroundJob[]): BackgroundJob[] =>
+  runningOf(jobs).filter((j) => j.breaksOnLeave || isRequestType(j.type))
+
+/** 그 일을 하는 화면. 검사(prep)는 등록 결과 화면이 「닫아도 계속된다」 고 이미 알리므로 묻지 않는다. */
+const SCREENS: Partial<Record<JobType, RegExp>> = {
+  training: /^\/training\/(start|runs\/[^/]+)$/,
+  "train-register": /^\/training\/(start|runs\/[^/]+)$/,
+  register: /^\/register(\/|$)/,
+  upload: /^\/models\/[^/]+\/deploy$/,
+  inference: /^\/models\/[^/]+\/deploy$/,
+  serving: /^\/models\/[^/]+\/deploy$/,
+}
+
+/** 지금 화면에서 하던 일만. 마이페이지 · 목록처럼 상관없는 화면에서는 묻지 않는다. 학습 작업 화면이면 바로 그 작업만. */
+export const jobsOfScreen = (jobs: readonly BackgroundJob[], pathname: string): BackgroundJob[] =>
+  runningOf(jobs).filter((j) => {
+    if (!SCREENS[j.type]?.test(pathname)) return false
+    return !(j.type === "training" && pathname.startsWith("/training/runs/") && j.href && j.href !== pathname)
+  })
 
 export type LeavePrompt = { count: number; title: string; message: string; severe: boolean }
 
@@ -157,6 +179,31 @@ export function keptState(current: unknown, next: unknown, url: string | URL | n
   if (guard !== null) kept[GUARD_MARK] = guard
   if (base !== null) kept[BASE_MARK] = base
   return kept
+}
+
+/**
+ * 화면은 그대로 두고 지금 칸의 주소만 바꿀 때 replaceState 에 넘길 state. Next 의 표시를 뺀다 — __NA 가 있으면 Next 는 자기가 한 일로 보고
+ * usePathname 을 옛 경로로 둔다(빼면 Next 가 지금 칸의 것을 다시 채우며 경로를 맞춘다). 지킴 · 바탕 표시는 남긴다.
+ */
+export function movedState(state: unknown): Record<string, unknown> {
+  const { __NA: _na, __PRIVATE_NEXTJS_INTERNALS_TREE: _tree, ...rest } = (state && typeof state === "object" ? state : {}) as Record<string, unknown>
+  return rest
+}
+
+/** 지킴 칸이 마지막으로 있던 주소(짝 번호 → href). 지킴 칸의 주소만 바뀌면 아래 바탕 칸에는 옛 주소가 남는다. */
+export type GuardAddresses = Map<number, string>
+
+/** 지금 칸이 지킴 칸이면 주소를 적어 둔다. */
+export function noteGuardAddress(book: GuardAddresses, state: unknown, href: string): void {
+  const pair = pairIn(state as HistoryState, GUARD_MARK)
+  if (pair !== null) book.set(pair, href)
+}
+
+/** 바탕 칸에 닿았을 때 고쳐 쓸 주소. 바탕 칸이 아니거나 이미 같으면 null. */
+export function staleBaseAddress(book: GuardAddresses, state: unknown, href: string): string | null {
+  const pair = pairIn(state as HistoryState, BASE_MARK)
+  const latest = pair === null ? undefined : book.get(pair)
+  return latest !== undefined && latest !== href ? latest : null
 }
 
 /** popstate 로 떠난 칸(left)과 닿은 칸(arrived)의 관계. */

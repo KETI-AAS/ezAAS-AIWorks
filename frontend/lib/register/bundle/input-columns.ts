@@ -46,17 +46,6 @@ export function pickHead(head: Head, picked: readonly string[]): Head | null {
   return { ...head, columns: keep.map((i) => head.columns[i]), rows: head.rows.map((r) => keep.map((i) => r[i])) }
 }
 
-/** 고른 열과 AAS Inputs 가 어긋난 곳. 막지는 않고 알리기만 한다. */
-export function pickNotes(choices: readonly ColumnChoice[], picked: readonly string[], aasInputs: readonly string[]): string[] {
-  const notes: string[] = []
-  const pickedSet = new Set(picked.map(normal))
-  const missing = aasInputs.filter((n) => !choices.some((c) => normal(c.name) === normal(n)))
-  if (missing.length) notes.push(`AAS 입력 중 파일에 없는 열: ${missing.join(", ")}`)
-  const extra = choices.filter((c) => pickedSet.has(normal(c.name)) && !c.inAas && aasInputs.length > 0).map((c) => c.name)
-  if (extra.length) notes.push(`AAS 입력에 없는 열을 골랐습니다: ${extra.join(", ")}`)
-  return notes
-}
-
 const normal = (s: string) => s.trim().toLowerCase()
 
 type El = { idShort?: unknown; modelType?: unknown; value?: unknown }
@@ -65,7 +54,7 @@ type El = { idShort?: unknown; modelType?: unknown; value?: unknown }
  * AAS 에서 모델 입력 이름을 모은다. 두 꼴을 읽는다.
  *  · AI 모델 명판(IDTA 02058) Inputs/DimensionN 의 Information(또는 Name) — "CU: 구리 …" 처럼 콜론 앞이 이름
  *  · InferenceInterface Inputs 목록의 name 항목
- * 못 찾으면 빈 배열(그때 화면은 숫자 열 전부를 처음 값으로 둔다).
+ * 못 찾으면 빈 배열(그때는 숫자 열 전부를 모델 입력으로 쓴다).
  */
 export function aasInputNames(env: unknown): string[] {
   const names: string[] = []

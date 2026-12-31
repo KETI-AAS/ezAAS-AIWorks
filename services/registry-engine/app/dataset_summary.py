@@ -17,7 +17,7 @@ from .dataset_summary_xlsx import DATE, Sheet, TooBig, read_first_sheet
 
 log = logging.getLogger("registry-engine")
 
-READER = 4                   # 읽는 코드의 판. 읽는 꼴이 늘면 올린다 — 옛 요약은 다시 읽는다
+READER = 5                   # 읽는 코드의 판. 읽는 꼴이 늘면 올린다 — 옛 요약은 다시 읽는다
 DEFAULT_SECONDS = 30.0
 MAX_COLUMNS = 200            # 이름 · 꼴을 싣는 열 수(열 수 자체는 다 센다)
 MAX_NAME = 200               # 열 이름 하나의 글자 상한

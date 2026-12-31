@@ -10,6 +10,7 @@ import { StatusTag } from "@/components/works/primitives"
 import { getModelVersion, type ModelVersionStatus } from "@/lib/deploy-engine/client"
 import { retryPrepare } from "@/lib/register/client"
 import { canReprepare, prepareFailureText, REPREPARE_LABEL, reprepareActivity } from "@/lib/register/reprepare"
+import { koreanOr, RETRY_LINE } from "@/lib/text/plain-issue"
 
 const POLL_MS = 3000
 const POLL_MAX = 100 // 약 5분
@@ -20,7 +21,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 // 모델 상세의 「다시 준비」 자리. 고른 판의 올리기 검사가 실패로 끝났을 때만 보인다(확인 필요 · 검사 거절 판은 그리지 않는다 — 판정은 canReprepare 한 곳).
 // 누르면 등록 때와 같은 길(POST /model-registrations/{판}/prepare)로 엔진에 다시 준비를 시킨다. 활동 띠 · 종 · 끝 알림은 등록 때의 올리기 검사 줄과 같은 줄이다.
-// 등록한 사람만 되는지는 화면이 아니라 서비스와 엔진이 가린다 — 거절되면 받은 코드 · 글을 그대로 보인다.
+// 등록한 사람만 되는지는 화면이 아니라 서비스와 엔진이 가린다 — 거절되면 받은 글이 우리말일 때만 그대로 보인다.
 export function ReprepareButton({ versionId }: { versionId: number }) {
   const router = useRouter()
   const { upsertJob } = useBackgroundJobs()
@@ -50,7 +51,7 @@ export function ReprepareButton({ versionId }: { versionId: number }) {
     if (!alive.current) return
     if (!p.ok) {
       setPhase("failed")
-      return setMessage(`다시 준비를 시작하지 못했습니다 — ${p.error.message}`)
+      return setMessage(`다시 준비를 시작하지 못했습니다 — ${koreanOr(p.error.message, RETRY_LINE)}`)
     }
     const jobId = p.data.job_id
     upsertJob(reprepareActivity(versionId, jobId))

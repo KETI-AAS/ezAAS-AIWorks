@@ -1,0 +1,2 @@
+# 시험이 기대 CSV 를 글자까지 견준다. 받는 PC 의 줄바꿈 설정(autocrlf)과 상관없이 LF 로 둔다.
+*.csv text eol=lf

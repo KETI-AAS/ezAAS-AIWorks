@@ -1,12 +1,14 @@
 """register_rows 통합 시험 — 실제 PostgreSQL 17 (pg 표시)."""
 import dataclasses
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 
 import psycopg
 import pytest
 
 from app.annotation import read_annotation
 from app.dataset import DatasetRows
-from app.db import AAS_ALREADY_REGISTERED_MESSAGE, ObjectRef, register_rows
+from app.db import AAS_ALREADY_REGISTERED_MESSAGE, ObjectRef, _write_dataset, register_rows
 from app.db_read import as_later_version, get_registration, list_registrations, registered_version_of
 from app.errors import RegistrationError
 
@@ -76,6 +78,14 @@ def test_summary_and_keywords_land_in_ai_model_and_stay_null_when_absent(db_url,
     q = "SELECT description, tags FROM ai_model WHERE ai_model_id=%s"
     assert conn.execute(q, (given.ai_model_id,)).fetchone() == ("진동 진단\n둘째 줄", ["제조", "불량 예측"])
     assert conn.execute(q, (plain.ai_model_id,)).fetchone() == (None, None)
+
+
+def test_visibility_lands_in_ai_model_license(db_url, conn, actor_id):
+    shown = _register(db_url, actor_id, license="private")
+    plain = _register(db_url, actor_id, version_label="2.0")
+    q = "SELECT license FROM ai_model WHERE ai_model_id=%s"
+    assert conn.execute(q, (shown.ai_model_id,)).fetchone()[0] == "private"
+    assert conn.execute(q, (plain.ai_model_id,)).fetchone()[0] is None
 
 
 def test_same_bundle_twice_reuses_objects_not_pairs_and_same_aas_version_is_409(db_url, conn, actor_id):
@@ -363,3 +373,26 @@ def test_데이터셋이_없는_등록은_묶지_않는다(db_url, conn, actor_i
     reg = _register(db_url, actor_id)  # 데이터셋 없음 — 정해지지 않은 데이터셋
     d = conn.execute("SELECT details FROM model_version WHERE ai_model_version_id=%s", (reg.ai_model_version_id,)).fetchone()[0]
     assert "dataset_version_id" not in ((d or {}).get("_registry") or {})
+
+
+def test_same_uri_registered_first_by_two_at_once_makes_one_dataset(db_url, conn, actor_id):
+    """검수 회차 3: 처음 등록 둘이 겹치면 데이터셋이 두 줄 생겼다. 앞 등록이 끝날 때까지 뒤 등록이 기다려야 한다."""
+    first_name, second_name = (dataclasses.replace(_dataset(), name=n) for n in ("먼저 제목", "나중 제목"))
+    with ThreadPoolExecutor(1) as pool:
+        with psycopg.connect(db_url) as ahead:
+            first = _write_dataset(ahead, actor_id, first_name)  # 쓰고 아직 commit 하지 않음
+            later = pool.submit(_register, db_url, actor_id, dataset=second_name)
+            with pytest.raises(FutureTimeout):
+                later.result(timeout=1.5)
+        second = later.result(timeout=10)  # with 를 나오며 commit — 그제야 이어 간다
+    rows = conn.execute("SELECT ai_dataset_id, name FROM ai_dataset WHERE product_aas_identifier=%s",
+                        (first_name.product_aas_identifier,)).fetchall()
+    assert rows == [(first[0], "먼저 제목")]
+    assert (second.ai_dataset_id, second.dataset_name) == (first[0], "먼저 제목")  # 이름은 바뀌지 않고, 저장된 이름을 돌려준다
+
+
+def test_different_uris_do_not_wait_for_each_other(db_url, conn, actor_id):
+    other = dataclasses.replace(_dataset(), product_aas_identifier="urn:test:dataset:other")
+    with psycopg.connect(db_url) as ahead, ThreadPoolExecutor(1) as pool:
+        _write_dataset(ahead, actor_id, _dataset())
+        assert pool.submit(_register, db_url, actor_id, dataset=other).result(timeout=10).dataset_name == other.name

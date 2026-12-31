@@ -65,6 +65,7 @@ class RegisteredIds:
     dataset_reused: bool | None = None  # 같은 해시의 판을 다시 썼는가. 데이터셋이 없으면 None
     aid_version_label: str | None = None  # DB 에 적힌 판 이름(AAS 글 그대로, 같은 이름이 이미 있을 때만 ` (2)` 가 붙는다. 재사용이면 그 판의 이름)
     superseded_version_id: int | None = None  # 이 등록이 대신한 업로드 검사 실패 판(0262). 대신하지 않았으면 None
+    dataset_name: str | None = None  # DB 에 저장된 데이터셋 이름(이미 있던 데이터셋이면 먼저 등록한 이름). 데이터셋이 없으면 None
 
 
 def _upsert_object(conn: psycopg.Connection, ref: ObjectRef, actor_id: int) -> int:
@@ -100,11 +101,12 @@ def _insert_model(
     columns: dict,
     description: str | None = None,
     tags: list[str] | None = None,
+    license: str | None = None,
 ) -> tuple[int, int]:
     model_id = conn.execute(
-        "INSERT INTO ai_model (name, task_type, product_aas_identifier, updated_by_app_user_id, description, tags)"
-        " VALUES (%s,%s,%s,%s,%s,%s) RETURNING ai_model_id",
-        (name, task_type, product_id, actor_id, description, tags),
+        "INSERT INTO ai_model (name, task_type, product_aas_identifier, updated_by_app_user_id, description, tags, license)"
+        " VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING ai_model_id",
+        (name, task_type, product_id, actor_id, description, tags, license),
     ).fetchone()[0]
     values = [Jsonb(columns[c]) for c in JSON_COLUMNS]
     version_id = conn.execute(
@@ -177,8 +179,8 @@ def _free_label(taken: set[str], wanted: str) -> str:
 
 def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows,
                    dataset_file: DatasetFileRef | None = None,
-                   file_summary: dict | None = None) -> tuple[int, int, bool, str]:
-    """(ai_dataset_id, aid_version_id, 판을 다시 썼는가, 실제 판 이름). 데이터셋은 URI 로 찾고 없으면 만든다.
+                   file_summary: dict | None = None) -> tuple[int, int, bool, str, str]:
+    """(ai_dataset_id, aid_version_id, 판을 다시 썼는가, 실제 판 이름, 저장된 데이터셋 이름). 데이터셋은 URI 로 찾고 없으면 만든다.
 
     같은 해시에 다섯 jsonb 칸(labeled · size_information · metadata · contact_information · boundary_conditions)이
     모두 같고, 파일(storage_object_id)도 같은 판이 있으면 그 판을 쓴다 — 판 행은 쓰지 않는다. 아니면 새 판을 더한다.
@@ -189,20 +191,22 @@ def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows,
     새 판의 storage 는 파일이 있으면 s3://<버킷>/<열쇠> 와 storage_object_id, 없으면 빈 값 · NULL 이다.
     file_summary(파일에서 읽은 요약 · 0234)는 새 판의 metadata._registry.dataset_file 에만 적는다 — 다시 쓰는 판은 고치지 않는다.
     """
+    # 처음 등록끼리는 잠글 행이 아직 없어 둘 다 새로 만든다(12-29 같은 주소가 두 줄). 주소로 먼저 줄을 세운다 — 트랜잭션이 끝나면 풀린다
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"ai_dataset:{rows.product_aas_identifier}",))
     # FOR UPDATE: 같은 데이터셋 등록을 줄 세운다. 판 이름 유일 조건이 있어서, 같은 이름을 동시에 등록하면 둘 다 같은 이름을 골라 부딪힌다
     row = conn.execute(
-        "SELECT ai_dataset_id FROM ai_dataset WHERE product_aas_identifier=%s AND deleted_at IS NULL"
+        "SELECT ai_dataset_id, name FROM ai_dataset WHERE product_aas_identifier=%s AND deleted_at IS NULL"
         " ORDER BY ai_dataset_id LIMIT 1 FOR UPDATE",
         (rows.product_aas_identifier,),
     ).fetchone()
     if row:
-        dataset_id = row[0]
+        dataset_id, name = row
     else:
-        dataset_id = conn.execute(
+        dataset_id, name = conn.execute(
             "INSERT INTO ai_dataset (name, task_type, product_aas_identifier, updated_by_app_user_id)"
-            " VALUES (%s,%s,%s,%s) RETURNING ai_dataset_id",
+            " VALUES (%s,%s,%s,%s) RETURNING ai_dataset_id, name",
             (rows.name, rows.task_type, rows.product_aas_identifier, actor_id),
-        ).fetchone()[0]
+        ).fetchone()
     # 같은 해시 + 다섯 칸이 모두 같은 판. 가장 앞 번호를 쓴다
     w_labeled, w_size, w_meta, w_contact, w_boundary = (as_stored(v) for v in (
         rows.labeled, rows.size_information, rows.metadata, rows.contact_information, rows.boundary_conditions))
@@ -248,7 +252,7 @@ def _write_dataset(conn: psycopg.Connection, actor_id: int, rows: DatasetRows,
     conn.execute(
         "UPDATE ai_dataset SET current_dataset_version_id=%s WHERE ai_dataset_id=%s", (current, dataset_id)
     )
-    return dataset_id, version_id, reused, version
+    return dataset_id, version_id, reused, version, name
 
 
 def _insert_pair(
@@ -290,20 +294,22 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
                aas_identifier: str, aas_version_label: str, aas_json: dict,
                dataset: DatasetRows | None = None, audit_action: str = "model.register",
                audit_extra: dict | None = None, description: str | None = None,
-               tags: list[str] | None = None, dataset_file: DatasetFileRef | None = None,
+               tags: list[str] | None = None, license: str | None = None,
+               dataset_file: DatasetFileRef | None = None,
                supersede_failed: bool = False) -> RegisteredIds:
     if not conn.execute("SELECT 1 FROM app_user WHERE app_user_id=%s", (actor_id,)).fetchone():
         raise RegistrationError(403, "registration.unknown_actor", "등록할 수 없는 사용자다")
     bundle_object_id = _upsert_object(conn, bundle, actor_id)
     aasx_object_id = _upsert_object(conn, aasx, actor_id)
     model_id, version_id = _insert_model(
-        conn, actor_id, name, task_type, product_aas_identifier, bundle, bundle_object_id, columns, description, tags
+        conn, actor_id, name, task_type, product_aas_identifier, bundle, bundle_object_id, columns, description, tags, license
     )
     if dataset is None:
-        dataset_id, aid_version_id, reused, label = _undecided_dataset_id(conn), None, None, None
+        dataset_id, aid_version_id, reused, label, dataset_name = _undecided_dataset_id(conn), None, None, None, None
     else:
         found = (columns.get("details") or {}).get("_registry") or {}  # 등록이 모델 판에 적는 파일 요약을 데이터셋 판에도
-        dataset_id, aid_version_id, reused, label = _write_dataset(conn, actor_id, dataset, dataset_file, found.get(FILE_KEY))
+        dataset_id, aid_version_id, reused, label, dataset_name = _write_dataset(
+            conn, actor_id, dataset, dataset_file, found.get(FILE_KEY))
         _pin_dataset_version(conn, version_id, aid_version_id)
     superseded = (_supersede_failed(conn, actor_id=actor_id, aas_identifier=aas_identifier,
                                     version_label=aas_version_label, new_version_id=version_id)
@@ -320,7 +326,7 @@ def _write_all(conn: psycopg.Connection, *, actor_id: int, bundle: ObjectRef, aa
     )
     return RegisteredIds(
         model_id, version_id, composition_id, instance_id, bundle_object_id, aasx_object_id,
-        dataset_id, aid_version_id, reused, label, superseded,
+        dataset_id, aid_version_id, reused, label, superseded, dataset_name,
     )
 
 
@@ -341,7 +347,7 @@ def register_rows(db_url: str, *, actor_id: int, bundle: ObjectRef, aasx: Object
                   task_type: str, product_aas_identifier: str, columns: dict, aas_identifier: str,
                   aas_version_label: str, aas_json: dict, dataset: DatasetRows | None = None,
                   audit_action: str = "model.register", audit_extra: dict | None = None,
-                  description: str | None = None, tags: list[str] | None = None,
+                  description: str | None = None, tags: list[str] | None = None, license: str | None = None,
                   dataset_file: DatasetFileRef | None = None, supersede_failed: bool = False) -> RegisteredIds:
     """모델 한 벌의 등록 행을 한 트랜잭션에 쓴다(dataset 이 있으면 그 데이터셋에 판도 쓴다). 실패하면 아무 행도 남지 않는다.
     dataset_file 이 있으면 데이터셋 판에 그 파일 자리를 적는다(없으면 지금처럼 빈 storage · NULL).

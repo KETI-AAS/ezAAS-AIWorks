@@ -110,7 +110,8 @@ def _write_or_resume(deps: Deps, *, actor_id: int, name: str, task_type: str, aa
         dataset = {"ai_dataset_id": found["ai_dataset_id"], "aid_version_id": None, "name": aas.dataset.name,
                    "version": None, "reused": None, "notes": aas.dataset_notes}
         return "resumed", found["ai_model_version_id"], found, dataset
-    dataset = {"ai_dataset_id": ids.ai_dataset_id, "aid_version_id": ids.aid_version_id, "name": aas.dataset.name,
+    dataset = {"ai_dataset_id": ids.ai_dataset_id, "aid_version_id": ids.aid_version_id,
+               "name": aas.dataset.name if ids.dataset_name is None else ids.dataset_name,  # DB 에 저장된 이름
                "version": ids.aid_version_label, "reused": ids.dataset_reused, "notes": aas.dataset_notes}
     numbers = {"ai_model_id": ids.ai_model_id, "aas_composition_id": ids.aas_composition_id,
                "aas_instance_id": ids.aas_instance_id}

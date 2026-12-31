@@ -1,7 +1,14 @@
 // CSV 읽기 · 쓰기. 순수 함수만 둔다. React 없음.
-import type { InputField } from "./contract"
+type InputField = { name: string; dtype: string; required: boolean; description?: string; unit?: string }
 
 export type ParsedCsv = { headers: string[]; rows: string[][]; problems: string[] }
+
+/** 열을 「;」 로 나눈 파일인가: 머리줄에 쉼표가 없고 따옴표 밖에 「;」 가 있다. */
+export function isSemicolonCsv(text: string): boolean {
+  const head = text.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/).find((line) => line.trim() !== "") ?? ""
+  const bare = head.replace(/"[^"]*"/g, "")
+  return !bare.includes(",") && bare.includes(";")
+}
 
 // 따옴표 · 따옴표 두 개(") · 줄바꿈(CRLF 포함) · 맨 앞 BOM 을 처리한다. 빈 줄은 건너뛴다.
 export function parseCsv(text: string): ParsedCsv {

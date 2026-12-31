@@ -11,7 +11,7 @@ dist/
 build/
 *.log
 data/
-models/
+/models/
 artifacts/
 frontend/pnpm-lock.yaml
 tmp_frontend/

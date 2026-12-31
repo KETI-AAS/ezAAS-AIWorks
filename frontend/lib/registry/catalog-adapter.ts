@@ -1,8 +1,8 @@
+// 출처: develop 535096b frontend/lib/registry/catalog-adapter.ts 에서 옮김 · 바꾼 줄: import 둘(타입은 @/lib/data-source/contract 에서, NO_METRIC 은 이 파일에 둠)
 // 순수 함수. 읽기 길의 진짜 줄 → 9월 판 화면 부품이 읽는 꼴(Model · Dataset · AssetPair). 9월 부품은 이 꼴만 안다.
 // 원칙: 진짜 자료에 없는 칸은 지어내지 않는다 — 글은 「—」, 숫자는 성능이면 NaN(→ 「수치 없음」), 목록은 빈 목록, 건수 · 분포는 비운다.
 // △ = 다른 칸에서 유추한 것 · ▽ = 형이 꼭 한 값을 요구해 중립값을 둔 것. 칸 대응표는 docs/0129-결과.
 import type { Dataset, DataType, Model, AssetPair, TaskType, VersionEntry, PairValidation, Framework } from "@/lib/registry-data"
-import { NO_METRIC } from "@/lib/registry-data"
 import type { AasEnvironment, Submodel } from "@/lib/aas/aas-types"
 
 import { datasetEntryId, modelEntryId, pairEntryId } from "./catalog-ids"
@@ -10,10 +10,18 @@ import { datasetNameText } from "./dataset-name"
 import { representativeVersionId } from "./model-links"
 import type { CatalogDataset, CatalogDatasetDetail, CatalogModel, CatalogModelDetail, CatalogPairLine } from "./catalog-types"
 
+/** 지표가 없을 때 develop 이 넣는 글(registry-data.ts 에서 옮김). 실제 어댑터는 이 값을 null 로 바꿔 화면에 넘긴다. */
+export const NO_METRIC = "수치 없음"
 export const NONE = "—"
-const RATIO_METRICS = new Set(["accuracy", "precision", "recall", "f1", "roc_auc", "auc"]) // 0~1 비율 → 9월 화면의 % 로
+export const RATIO_METRICS = new Set(["accuracy", "precision", "recall", "f1", "roc_auc", "auc"]) // 0~1 비율 → 9월 화면의 % 로
 
-const dateOf = (iso: string | null): string => (iso ? iso.slice(0, 10) : NONE)
+// 서비스는 세계 표준시로 준다. 앞 열 글자만 자르면 오전 9시 전 것이 하루 이르다 — 어디서 그리든 우리 날짜(UTC+9)로 바꾼다. 시간대가 안 적힌 글은 그대로 자른다.
+const KST_MS = 9 * 60 * 60 * 1000
+const dateOf = (iso: string | null): string => {
+  if (!iso) return NONE
+  const at = /T.*(Z|[+-]\d{2}:?\d{2})$/.test(iso) ? Date.parse(iso) : Number.NaN
+  return Number.isNaN(at) ? iso.slice(0, 10) : new Date(at + KST_MS).toISOString().slice(0, 10)
+}
 const percent = (x: number | undefined): number => (x === undefined ? NaN : Math.round(x * 1000) / 10)
 
 /** 작업 이름. 알려진 낱말만 9월 이름으로 옮기고 나머지는 그대로(없으면 「기타」). */
@@ -25,6 +33,8 @@ export function taskOf(taskType: string | null): TaskType {
   if (/segment/.test(t)) return "Segmentation"
   if (/ocr/.test(t)) return "OCR"
   if (/anomal/.test(t)) return "Anomaly Detection"
+  if (/forecast/.test(t)) return "Forecasting"
+  if (/optimi[sz]/.test(t)) return "Optimization"
   return "기타"
 }
 
@@ -33,6 +43,32 @@ const FILE_FORMAT: Record<string, DataType> = { csv: "정형 데이터", parquet
 // △ 서빙 명세의 modality · 파일 형식에서 유추. 둘 다 없으면 ▽ 「정형 데이터」(형이 꼭 한 값을 요구한다)
 const dataTypeOf = (modality: string | null, format: string | null): DataType =>
   (modality && MODALITY[modality]) || (format && FILE_FORMAT[format.toLowerCase()]) || "정형 데이터"
+
+const MODEL_THUMBNAILS: Partial<Record<TaskType, string>> = {
+  "Anomaly Detection": "anomaly-detection",
+  Classification: "classification",
+  "Object Detection": "object-detection",
+  OCR: "ocr",
+  Regression: "regression",
+  Segmentation: "segmentation",
+}
+
+const DATASET_THUMBNAIL_FORMATS = {
+  tabular: /^(csv|tsv|xls|xlsx|parquet|tabular|표)$/,
+  image: /^(png|jpg|jpeg|bmp|gif|tif|tiff|webp|image)$/,
+  audio: /^(wav|flac|mp3|aac|ogg|audio)$/,
+  video: /^(mp4|avi|mov|mkv|webm|video)$/,
+  text: /^(txt|md|pdf|doc|docx|json|jsonl|xml|yaml|yml|text)$/,
+}
+
+function datasetThumbnail(dataset: CatalogDataset): string {
+  const format = dataset.file_format || dataset.storage_path?.split(/[?#]/)[0].split(".").pop() || ""
+  const tokens = format.toLowerCase().split(/[^a-z0-9가-힣]+/).filter(Boolean)
+  const category = Object.entries(DATASET_THUMBNAIL_FORMATS).find(
+    ([, pattern]) => tokens.some((token) => pattern.test(token)),
+  )?.[0] ?? ((dataset.columns ?? 0) > 0 || dataset.feature_columns?.length ? "tabular" : "other")
+  return `/images/aiworks-thumbnails/dataset/${category}.png`
+}
 
 function validationOf(state: string | null): PairValidation {
   if (state === "ready") return "Validated" // △ 서빙 명세가 「준비 끝」이라는 뜻 — 9월의 「AAS 검증」과 같은 말은 아니다
@@ -100,6 +136,9 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     recall: percent(x.recall),
     f1: percent(x.f1),
     metricsMeasured: Object.keys(x).length > 0,
+    trainUseCount: m.train_use_count ?? 0,
+    inputDescriptions: (m.input_notes ?? []).map(describedPart),
+    outputDescriptions: m.output_notes.map(describedPart),
     ...timeOf(latest?.created_at),
     datasetId: m.dataset ? datasetEntryId(m.dataset.ai_dataset_id) : "",
     description: m.description ?? "",
@@ -110,10 +149,10 @@ export function toModelAt(m: CatalogModel | CatalogModelDetail, versionId: numbe
     outputDescription: m.output_notes.join(" / "),
     supportedEnv: [],
     purpose: "",
-    application: NONE,
-    mainFunction: NONE,
-    expectedEffect: NONE,
-    image: "",
+    application: ("application" in m && m.application) || NONE,
+    mainFunction: ("main_function" in m && m.main_function) || NONE,
+    expectedEffect: ("expected_effect" in m && m.expected_effect) || NONE,
+    image: `/images/aiworks-thumbnails/model/${/forecast|예측/i.test(m.task_type ?? "") ? "forecasting" : MODEL_THUMBNAILS[task] ?? "other"}.png`,
     resultImage: "",
     resultType: "Before / After", // ▽ 형이 꼭 한 값을 요구한다. 결과 그림이 없으니(resultImage "") 화면에 나오지 않는다
     tags: m.tags,
@@ -156,7 +195,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     version: d.version?.version ?? NONE,
     description: d.description ?? d.source ?? "",
     createdAt: dateOf(d.created_at),
-    license: d.license ?? d.source_license ?? NONE,
+    license: licenseText(d.license) ?? d.source_license ?? NONE,
     totalSamples: d.records !== null ? d.records.toLocaleString("ko-KR") : NONE,
     classCount: d.label_classes.length,
     labelType: d.label_classes.length ? "Classification" : d.target ?? NONE,
@@ -170,7 +209,7 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
     ...(d.label_description ? { labelDescription: d.label_description } : {}),
     ...(d.synthetic ? { syntheticNote: d.synthetic } : {}),
     tags: d.tags,
-    image: "",
+    image: datasetThumbnail(d),
     task,
     industry: "기타", // ▽
     dataType: dataTypeOf(null, format),
@@ -205,13 +244,25 @@ export function toDataset(d: CatalogDataset | CatalogDatasetDetail): Dataset {
   }
 }
 
+/** ai_dataset.license 에는 등록 화면의 공개 범위(public · private)가 들어간다 — 그 값이면 라이선스로 보이지 않고 AAS 라이선스로 넘긴다. */
+function licenseText(value: string | null): string | null {
+  return value === "public" || value === "private" ? null : value
+}
+
 /** 상세 /models/reg-N: 그 버전이 속한 모델 줄(번호 reg-N)과 고른 버전. 판 목록에 N 이 없으면 label 은 null. */
 export function modelAtVersion(d: CatalogModelDetail, versionId: number): { model: Model; selected: { versionId: number; label: string | null } } {
   const hit = d.versions.find((v) => v.ai_model_version_id === versionId)
   return { model: toModelAt(d, versionId), selected: { versionId, label: hit?.version ?? null } }
 }
 
-function pairMetric(m: Model): { label: string; value: string } {
+/** 모델 대표 성능 하나(짝 카드 · 모델 카드가 같이 쓴다). 수치가 없으면 value 가 NO_METRIC. */
+/** 「CU: Copper-related process variable」 → 「Copper-related process variable」. 콜론이 없으면 글 전체. */
+function describedPart(note: string): string {
+  const at = note.indexOf(":")
+  return at > 0 && note.slice(at + 1).trim() ? note.slice(at + 1).trim() : note.trim()
+}
+
+export function pairMetric(m: Model): { label: string; value: string } {
   const pick = (name: string, label: string, digits = 3) => {
     const found = m.metrics.find((x) => x.name.toLowerCase() === name.toLowerCase())
     if (!found || !Number.isFinite(found.value)) return null
@@ -221,7 +272,18 @@ function pairMetric(m: Model): { label: string; value: string } {
 }
 
 /** 짝 한 줄 + 그 모델 · 데이터셋(이미 옮긴 것). 모델 · 데이터셋 줄을 못 찾으면 null(짝 카드를 그리지 않는다). */
-export function toAssetPair(line: CatalogPairLine, model: Model, dataset: Dataset, servingState: string | null): AssetPair {
+/** 짝의 공개 범위: 모델 · 데이터셋의 license(등록 화면 공개 범위 public · private). 둘 다 public 일 때만 공개, 하나라도 모르면 가장 좁게(비공개). */
+export function pairAccess(modelLicense: string | null, datasetLicense: string | null): AssetPair["access"] {
+  return modelLicense === "public" && datasetLicense === "public" ? "Public" : "Private"
+}
+
+export function toAssetPair(
+  line: CatalogPairLine,
+  model: Model,
+  dataset: Dataset,
+  servingState: string | null,
+  access: AssetPair["access"] = "Private",
+): AssetPair {
   const validation = validationOf(servingState)
   return {
     id: pairEntryId(line.aas_composition_id),
@@ -233,7 +295,7 @@ export function toAssetPair(line: CatalogPairLine, model: Model, dataset: Datase
     task: model.task,
     framework: model.framework,
     license: dataset.license,
-    access: "Private", // ▽ 공개 범위 칸 없음 — 모르면 가장 좁게
+    access,
     validation,
     downloadable: false,
     metric: pairMetric(model),
@@ -251,7 +313,7 @@ export function toAssetPairs(lines: CatalogPairLine[], models: CatalogModel[], d
   for (const line of lines) {
     const m = modelBy.get(line.ai_model_id)
     const d = datasetBy.get(line.ai_dataset_id)
-    if (m && d) out.push(toAssetPair(line, toModel(m), toDataset(d), m.serving?.readiness_state ?? null))
+    if (m && d) out.push(toAssetPair(line, toModel(m), toDataset(d), m.serving?.readiness_state ?? null, pairAccess(m.license, d.license)))
   }
   return out
 }

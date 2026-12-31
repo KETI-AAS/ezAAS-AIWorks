@@ -553,6 +553,7 @@ def register_model(
             dataset=ds_rows,
             description=card.summary,
             tags=None if card.keywords is None else list(card.keywords),
+            license=card.visibility,  # 공개 범위(public · private) → ai_model.license
             dataset_file=dataset_file,
             supersede_failed=True,  # 같은 AAS 의 업로드 검사 실패 판이면 대신한다(0262). 학습 등록 길은 이어하기라 쓰지 않는다
         )
@@ -561,7 +562,7 @@ def register_model(
     linked = None
     if decision is not None:
         linked = (_link_training_dataset(deps, ids, dataset_file, summary, dataset_sha256, actor_id,
-                                         aas.dataset.name if ids.dataset_reused else ds_rows.name)
+                                         ds_rows.name if ids.dataset_name is None else ids.dataset_name)
                   if decision.state == training_dataset.LINKABLE else training_dataset.details_entry(decision))
     prepare, prepare_error = _prepare_summary(deps.prepare(ids.ai_model_version_id, actor_id))
     return {
@@ -585,8 +586,8 @@ def register_model(
         "dataset": {
             "ai_dataset_id": ids.ai_dataset_id,
             "aid_version_id": ids.aid_version_id,
-            # 새로 만든 데이터셋은 저장한 이름(2단계 제목일 수 있음) · 이미 있던 데이터셋은 그 행 이름을 바꾸지 않으므로 AAS 글 그대로(전과 같음)
-            "name": aas.dataset.name if ids.dataset_reused else ds_rows.name,
+            # DB 에 저장된 이름: 새로 만든 데이터셋은 이번에 저장한 것(2단계 제목일 수 있음) · 이미 있던 데이터셋은 먼저 등록한 이름(바꾸지 않는다)
+            "name": ds_rows.name if ids.dataset_name is None else ids.dataset_name,
             "version": ids.aid_version_label,  # DB 에 적힌 판 이름(AAS 글 그대로, 같은 이름이 이미 있을 때만 ` (2)` 가 붙는다)
             "reused": ids.dataset_reused,
             "notes": aas.dataset_notes,

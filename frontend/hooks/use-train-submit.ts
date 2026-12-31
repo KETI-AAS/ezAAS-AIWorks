@@ -5,6 +5,7 @@ import { useState } from "react"
 import { useBackgroundJobs } from "@/components/deploy-engine/jobs/background-job-provider"
 import { newClientKey } from "@/lib/client-key"
 import { submitTrainRun, type TrainAlgorithmList } from "@/lib/deploy-engine/client"
+import { movedState } from "@/lib/jobs/leave-guard"
 import { trainRunActivityId, trainRunHref, trainRunTitle } from "@/lib/jobs/request-activity"
 import { metricsFor } from "@/lib/training/choices"
 import { buildTrainRunBody, type TrainForm } from "@/lib/training/request-body"
@@ -37,7 +38,7 @@ export function useTrainSubmit(form: TrainForm, list: TrainAlgorithmList, locked
       setJobId(id)
       upsertJob({ id: trainRunActivityId(id), type: "training", status: "running", title: trainRunTitle(locked?.versionId ?? null, id), href: trainRunHref(id) })
       try {
-        window.history.replaceState(window.history.state, "", trainRunHref(id))
+        window.history.replaceState(movedState(window.history.state), "", trainRunHref(id))
       } catch {
         // 주소를 못 바꿔도 학습은 돈다.
       }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { CatalogLoadError } from "@/components/registry-engine/registry/catalog-load-error"
 
 import { TrainingWorkbench, type TrainingCatalog } from "@/components/deploy-engine/training/training-workbench"
 import { loadCatalogModels } from "@/lib/api/registry-engine-catalog"
@@ -34,7 +35,9 @@ async function loadTrainingCatalog(): Promise<TrainingCatalog> {
 // 주소의 model=reg-N 이면 1단계에서 그 모델을 고른 채로 연다(모델 상세의 「이 모델로 학습」).
 export default async function TrainingStartPage({ searchParams }: { searchParams: Promise<{ model?: string | string[] }> }) {
   const datasetEngineLive = isDatasetEngineLive()
-  if (!isRegistryEngineLive()) return <TrainingWorkbench datasetEngineLive={datasetEngineLive} />
+  if (!isRegistryEngineLive() || !datasetEngineLive) {
+    return <CatalogLoadError title="학습을 시작할 수 없습니다" message="RegistryEngine과 DatasetEngine 연결 설정이 필요합니다." />
+  }
   const { model } = await searchParams
   const preselect = typeof model === "string" ? model : undefined
   return <TrainingWorkbench catalog={await loadTrainingCatalog()} preselect={preselect} datasetEngineLive={datasetEngineLive} />

@@ -1,8 +1,9 @@
 // AI 이름판(nameplate) · AI 데이터셋 서브모델을 읽는 순수 모듈. React · fetch 없음.
 // 하는 일: 서브모델 정확 판별 · 화면에 보일 구역(section) 펴기 · 클래스 이름 · 데이터 카테고리 · 추론 세 칸 미리 채우기.
-// 추론 세 칸의 읽는 규칙은 DeployEngine의 읽기와 같다 — 엔진 파일이 정본이고 여기는 낱말 목록만 베낀 것이다(import 하지 않는다).
+// 추론 세 칸의 읽는 규칙은 배포 엔진(DE)의 읽기와 같다 — 엔진 파일이 정본이고 여기는 낱말 목록만 베낀 것이다(import 하지 않는다).
+import { aasText, isBlank } from "./blank"
 import { problemPrefill, type ProblemPrefill } from "./problem-kind"
-import type { AasReference, LangString, Submodel, SubmodelElement } from "./aas-types"
+import type { AasReference, Submodel, SubmodelElement } from "./aas-types"
 
 export type SubmodelKind = "dataset" | "model"
 
@@ -42,10 +43,9 @@ export function exactSubmodelKind(sm: Submodel): SubmodelKind | null {
 /* 잎 값 읽기                                                          */
 /* ------------------------------------------------------------------ */
 
-/** 빈 칸 · 템플릿이 남긴 자리 표시 글("Null" · "None" · "-")은 값이 아니다. */
+/** 빈 칸 · 템플릿이 남긴 자리 글("Null" · "None" · "-" · "없음" …)은 값이 아니다. 목록은 lib/aas/blank.ts 한 곳에 있다. */
 export function isPlaceholder(text: string | null | undefined): boolean {
-  const t = (text ?? "").trim().toLowerCase()
-  return t === "" || t === "null" || t === "none" || t === "-"
+  return isBlank(text ?? "")
 }
 
 const isContainer = (el: SubmodelElement) => el.modelType === "SubmodelElementCollection" || el.modelType === "SubmodelElementList"
@@ -54,23 +54,14 @@ function children(el: SubmodelElement): SubmodelElement[] {
   return isContainer(el) && Array.isArray(el.value) ? (el.value as SubmodelElement[]) : []
 }
 
-function pickLang(value: unknown, prefer: "ko" | "en"): string {
-  if (!Array.isArray(value)) return ""
-  const items = (value as LangString[]).filter((v) => v && typeof v === "object" && typeof v.text === "string" && v.text.trim() !== "")
-  const hit = items.find((v) => (v.language ?? "").toLowerCase().startsWith(prefer))
-  return (hit ?? items[0])?.text?.trim() ?? ""
-}
-
-/** 잎 하나의 글. 속성 · 파일은 value, 다국어는 prefer 언어 우선, 범위는 min~max. 잎이 아니면 "". */
+/** 잎 하나의 글. 속성 · 파일은 value, 다국어는 prefer 언어 우선, 범위는 min~max. 잎이 아니거나 안 적혔으면(자리 글 포함) "". 값을 거르는 곳은 aasText 한 곳이다. */
 function leafText(el: SubmodelElement, prefer: "ko" | "en" = "ko"): string {
   if (isContainer(el)) return ""
-  if (el.modelType === "MultiLanguageProperty") return pickLang(el.value, prefer)
   if (el.modelType === "Range") {
-    const [min, max] = [el.min, el.max].map((v) => (v == null ? "" : String(v).trim()))
+    const [min, max] = [aasText(el.min), aasText(el.max)]
     return min && max ? `${min}~${max}` : ""
   }
-  const v = el.value
-  return typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? String(v).trim() : ""
+  return aasText(el.value, prefer) ?? ""
 }
 
 /** 열쇠 비교: 소문자 · 영문 숫자 아닌 글자 뺌. */
@@ -132,6 +123,25 @@ export function classNames(datasetSm: Submodel | undefined): string[] {
 }
 
 const CATEGORY_TABLE: [string, string[]][] = [
+  ["이미지", ["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"]],
+  ["표", ["csv", "tsv", "xls", "xlsx", "parquet"]],
+  ["오디오", ["wav", "mp3", "flac", "aac", "ogg"]],
+  ["영상", ["mp4", "avi", "mov", "mkv", "webm"]],
+  ["텍스트", ["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"]],
+]
+
+/** 파일 형식 글 → 데이터 카테고리. 영문 숫자가 아닌 글자로 잘라 처음으로 알려진 확장자 · 형식 낱말인 조각의 카테고리를 쓴다("CSV (UTF-8 BOM)" → 표). 모르면 기타. */
+export function dataCategoryFromFileType(fileType: string): string {
+  for (const token of fileType.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)) {
+    const hit = CATEGORY_TABLE.find(([, words]) => words.includes(token))
+    if (hit) return hit[0]
+  }
+  return "기타 데이터"
+}
+
+// 12-18 합침: 우리 등록 점검(입력 모달리티 ↔ 데이터셋 파일 · 단계 요약)은 「… 데이터」 이름으로 비교한다.
+// 동료가 위 표를 짧은 이름(이미지 · 표 …)으로 바꿨으므로(동료 화면은 안내로만 씀) 우리 것은 따로 둔다.
+const MODALITY_WORD_TABLE: [string, string[]][] = [
   ["이미지 데이터", ["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"]],
   ["표형 데이터", ["csv", "tsv", "xls", "xlsx", "parquet"]],
   ["오디오 데이터", ["wav", "mp3", "flac", "aac", "ogg"]],
@@ -139,10 +149,10 @@ const CATEGORY_TABLE: [string, string[]][] = [
   ["텍스트 데이터", ["txt", "md", "pdf", "doc", "docx", "json", "jsonl", "xml", "yaml", "yml"]],
 ]
 
-/** 파일 형식 글 → 데이터 카테고리. 영문 숫자가 아닌 글자로 잘라 처음으로 알려진 확장자 · 형식 낱말인 조각의 카테고리를 쓴다("CSV (UTF-8 BOM)" → 표형). 모르면 기타. */
-export function dataCategoryFromFileType(fileType: string): string {
+/** dataCategoryFromFileType 과 같은 규칙, 이름만 「… 데이터」 꼴(우리 등록 점검용). */
+export function modalityWordFromFileType(fileType: string): string {
   for (const token of fileType.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)) {
-    const hit = CATEGORY_TABLE.find(([, words]) => words.includes(token))
+    const hit = MODALITY_WORD_TABLE.find(([, words]) => words.includes(token))
     if (hit) return hit[0]
   }
   return "기타 데이터"

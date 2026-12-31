@@ -1,3 +1,4 @@
+// 출처: develop(동료 b9a366b) frontend/lib/api/dataset-engine.ts 전부 + 끝에 우리 0329 의 부르는 법(createDatasetEngine) — 12-18 합침에서 둘을 합침
 /**
  * DatasetEngine 클라이언트 (services/dataset-engine). 브라우저에서 불린다.
  *
@@ -18,7 +19,7 @@ type FieldError = { loc?: unknown[]; msg?: string }
  *  ② 서비스 404     {"detail": "not found: …"}
  *  ③ 서비스 409/422 {"detail": {"message", "blocking_issues"?}}
  *  ④ 요청 형식 오류  {"detail": [{"loc", "msg"}, …]}  (FastAPI 기본 422)
- * 어느 것도 아니면(본문 없음 · JSON 아님) 상태 번호만 적는다.
+ * 어느 것도 아니면(본문 없음 · JSON 아님) 일반 문장이다. ④ 의 칸 이름 · 영어 글은 detail 에 남고 화면 글에는 싣지 않는다.
  */
 export function datasetEngineMessage(status: number, body: unknown): string {
   const b = body as { error?: { message?: unknown }; detail?: unknown } | null
@@ -27,17 +28,11 @@ export function datasetEngineMessage(status: number, body: unknown): string {
   const detail = b?.detail
   if (typeof detail === "string" && detail) return detail
   if (Array.isArray(detail)) {
-    const lines = (detail as FieldError[])
-      .map((d) => {
-        const where = Array.isArray(d.loc) ? d.loc.filter((p) => p !== "body").join(".") : ""
-        return d.msg ? (where ? `${where}: ${d.msg}` : d.msg) : ""
-      })
-      .filter(Boolean)
-    if (lines.length) return `요청 형식이 맞지 않습니다 — ${lines.join(" · ")}`
+    if ((detail as FieldError[]).some((d) => d.msg)) return "요청 형식이 맞지 않아요. 입력한 내용을 확인해 주세요."
   }
   const message = (detail as { message?: unknown } | null)?.message
   if (typeof message === "string" && message) return message
-  return `요청 실패 (HTTP ${status})`
+  return status >= 500 || status === 0 || status === 429 ? "요청을 처리하지 못했어요. 잠시 뒤 다시 해 주세요." : "이 요청은 처리할 수 없어요."
 }
 
 export class DatasetEngineError extends Error {
@@ -347,7 +342,7 @@ export interface AIReadyDataset {
 
 /** 공통 · 특화 전처리(전처리 에이전트) 기록 — DatasetEngine lineage.specialized · AI Works 테이블 dataset_build.preprocessing_result */
 export interface PreprocessingRecord {
-  status: "done" | "common_only" | "skipped"
+  status: "done" | "skipped"
   note?: string
   agent_run_id?: string
   task?: string
@@ -356,9 +351,12 @@ export interface PreprocessingRecord {
     quality_criteria: Record<string, boolean> | null
     quality_findings: { criterion: string; kind: string; columns: string[]; evidence: string }[] | null
     cleaning_changes: number | null
+    cleaning_changed_values?: number | null
   }
   specialized?: {
     plan: string[] | null
+    input_spec?: { columns: string[]; dimensions?: { column: string; information?: string; unit?: string }[] } | null
+    completed_operations?: string[] | null
     output_shape: number[] | null
     input_rows: number | null
     dropped_row_positions: number[] | null
@@ -426,3 +424,95 @@ export async function fetchDatasetPreview(datasetId: string, n = 5): Promise<str
 export async function listDatasets() {
   return []
 }
+
+/* ------------------------------------------------------------------ 부르는 법 */
+
+export type EngineClientOptions = {
+  /** 앞에 붙는 주소. 기본은 같은 출처 중계. 시험 · 스크립트는 DatasetEngine 의 /api/v1 을 바로 적는다. */
+  base?: string
+  /** 기본은 전역 fetch. */
+  fetchImpl?: typeof fetch
+}
+
+const unreachable = () => ({ error: { code: "dataset_engine.unreachable", message: "데이터 엔진에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.", retryable: true } })
+
+export function createDatasetEngine({ base = BASE, fetchImpl }: EngineClientOptions = {}) {
+  const doFetch = (url: string, init: RequestInit): Promise<Response> => (fetchImpl ?? globalThis.fetch)(url, init)
+
+  async function send(url: string, init: RequestInit): Promise<Response> {
+    try {
+      return await doFetch(url, init)
+    } catch {
+      throw new DatasetEngineError(0, unreachable())
+    }
+  }
+
+  async function call<T>(method: string, path: string, body?: unknown, query?: Record<string, string>): Promise<T> {
+    const qs = query ? `?${new URLSearchParams(query).toString()}` : ""
+    const res = await send(`${base}${path}${qs}`, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+    })
+    const text = await res.text()
+    let data: unknown = null
+    try {
+      data = text ? JSON.parse(text) : null
+    } catch {
+      // 앞단 프록시의 HTML 오류 쪽 같은 JSON 아닌 본문. 실패면 상태 번호로 알리고, 성공인데 이러면 응답이 깨진 것이다.
+      if (res.ok) throw new DatasetEngineError(502, null, res.headers.get("x-request-id"))
+    }
+    if (!res.ok) throw new DatasetEngineError(res.status, data, res.headers.get("x-request-id"))
+    return data as T
+  }
+
+  /** 파일 하나를 올린다. 올린 위치(location · pattern)로 바로 CSV 소스를 만들 수 있다. */
+  async function upload(file: Pick<File, "name"> & Blob): Promise<UploadResult> {
+    const form = new FormData()
+    form.append("files", file, file.name)
+    const res = await send(`${base}/ingestion/uploads`, { method: "POST", body: form, cache: "no-store" })
+    const text = await res.text()
+    let data: unknown = null
+    try {
+      data = text ? JSON.parse(text) : null
+    } catch {
+      if (res.ok) throw new DatasetEngineError(502, null, res.headers.get("x-request-id"))
+    }
+    if (!res.ok) throw new DatasetEngineError(res.status, data, res.headers.get("x-request-id"))
+    return data as UploadResult
+  }
+
+  return {
+    ingestion: {
+      upload,
+      createSource: (name: string, config: CsvSourceConfig) => call<DataSource>("POST", "/ingestion/sources", { name, connector_type: "csv", config }),
+      test: (sourceId: string) => call<ConnectionTest>("POST", `/ingestion/sources/${sourceId}/test`),
+      discover: (sourceId: string) => call<DataSource>("POST", `/ingestion/sources/${sourceId}/discover`),
+      register: (sourceId: string, groupId: string, countRows = true) =>
+        call<LegacyDataset>("POST", `/ingestion/sources/${sourceId}/groups/${groupId}/register`, { count_rows: countRows }),
+    },
+    mapping: {
+      parseRequirements: (aasEnv: unknown, includeTargets = true) =>
+        call<RequirementSet>("POST", "/mapping/requirements/parse", aasEnv, { include_targets: String(includeTargets) }),
+      createBuild: (requirementSetId: string, legacyDatasetId: string) =>
+        call<{ build_id: string }>("POST", "/mapping/builds", { requirement_set_id: requirementSetId, legacy_dataset_id: legacyDatasetId }),
+      review: (buildId: string) => call<Review>("GET", `/mapping/builds/${buildId}/review`),
+      decide: (buildId: string, decisions: UserDecision[], decidedBy?: string) =>
+        call<Review>("POST", `/mapping/builds/${buildId}/decisions`, { decisions, decided_by: decidedBy }),
+      confirm: (buildId: string, decidedBy?: string) =>
+        call<{ spec_id: string; spec_hash: string }>("POST", `/mapping/builds/${buildId}/confirm`, { decided_by: decidedBy }),
+      /** catalogKey: 카탈로그 폴더(ai-ready/{catalogKey}/{dataset_id}/) — 플랫폼 모델 ID. task: 모델의 과제 종류(전처리 에이전트가 쓴다). */
+      generate: (buildId: string, opts: { outputFormat?: string; name?: string; catalogKey?: string; task?: string } = {}) =>
+        call<AIReadyDataset>("POST", `/mapping/builds/${buildId}/generate`, {
+          output_format: opts.outputFormat ?? "csv",
+          name: opts.name,
+          catalog_key: opts.catalogKey,
+          task: opts.task,
+        }),
+      dataset: (datasetId: string) => call<AIReadyDataset>("GET", `/mapping/datasets/${datasetId}`),
+    },
+  }
+}
+
+export type DatasetEngine = ReturnType<typeof createDatasetEngine>

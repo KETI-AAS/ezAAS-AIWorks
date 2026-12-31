@@ -19,12 +19,12 @@ describe("datasetEngineMessage — DatasetEngine 실패 응답 네 모양", () =
 
   it("④ 요청 형식 오류는 칸 위치와 까닭을 잇는다(body 는 뺀다)", () => {
     const body = { detail: [{ loc: ["body", "decisions", 0, "input_id"], msg: "Field required", type: "missing" }] }
-    expect(datasetEngineMessage(422, body)).toBe("요청 형식이 맞지 않습니다 — decisions.0.input_id: Field required")
+    expect(datasetEngineMessage(422, body)).toBe("요청 형식이 맞지 않아요. 입력한 내용을 확인해 주세요.")
   })
 
   it("본문이 없거나 JSON 이 아니면 상태 번호만", () => {
-    expect(datasetEngineMessage(502, null)).toBe("요청 실패 (HTTP 502)")
-    expect(datasetEngineMessage(500, "<html>oops</html>")).toBe("요청 실패 (HTTP 500)")
+    expect(datasetEngineMessage(502, null)).toBe("요청을 처리하지 못했어요. 잠시 뒤 다시 해 주세요.")
+    expect(datasetEngineMessage(500, "<html>oops</html>")).toBe("요청을 처리하지 못했어요. 잠시 뒤 다시 해 주세요.")
   })
 })
 

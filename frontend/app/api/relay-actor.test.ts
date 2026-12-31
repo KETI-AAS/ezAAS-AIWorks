@@ -76,8 +76,8 @@ test("엔진 중계(de · admin/jobs): 서버값 행위자만 가고 서버 사�
 })
 
 test("DatasetEngine 중계: 행위자 · 서버 사이 비밀은 어느 쪽도 가지 않는다(남의 팀 서비스에 비밀을 보내지 않는다)", async () => {
-  await datasetGet(new Request("http://x/api/dataset-engine/datasets", { headers: EVIL }), { params: Promise.resolve({ path: ["datasets"] }) })
-  await datasetPost(post("http://x/api/dataset-engine/datasets", { "content-type": "application/json" }), { params: Promise.resolve({ path: ["datasets"] }) })
+  await datasetGet(new Request("http://x/api/dataset-engine/mapping/specs/suggest", { headers: EVIL }), { params: Promise.resolve({ path: ["mapping", "specs", "suggest"] }) })
+  await datasetPost(post("http://x/api/dataset-engine/mapping/builds", { "content-type": "application/json" }), { params: Promise.resolve({ path: ["mapping", "builds"] }) })
   expect(fetchMock).toHaveBeenCalledTimes(2)
   for (const call of fetchMock.mock.calls) {
     const h = call[1].headers as Headers

@@ -36,6 +36,7 @@ from .register import AasxRef, BundleInfo, Deps, register_model, require_actor, 
 from .relay_token import RelayTokenMiddleware, log_state
 from .request_id import RequestIdApp
 from .inputs.routes import router as inputs_router
+from .routes.hub_dataset import make_router as make_hub_dataset_router
 from .routes.aasx import router as aasx_router
 from .settings import Settings, check_hub_source, load_settings
 from .store import ObjectStore, StoreUnavailable
@@ -468,7 +469,7 @@ _DATASET_CARD_MAX_BYTES = 16384
 
 @app.post("/model-registrations/{version_id}/dataset-card")
 async def post_dataset_card(version_id: str, request: Request):
-    """등록 뒤 데이터셋에 적은 개요 · 키워드 · 공개 범위를 남긴다. 본문 {summary?, keywords?, visibility?}. 등록한 사람만."""
+    """등록 뒤 데이터셋에 적은 개요 · 키워드 · 공개 범위 · 데이터 카테고리를 남긴다. 본문 {summary?, keywords?, visibility?, data_category?}. 등록한 사람만."""
     actor = _actor(request)
     if not version_id.isdigit() or int(version_id) <= 0:
         raise _bad_request("모델 판 번호는 양의 정수여야 한다")
@@ -559,6 +560,10 @@ async def get_hub_instance_environment(instance_key: str, request: Request, incl
     s = get_settings()
     # aasx_source(0258): 등록이 Hub 에서 첨부를 받아 담는 설정(hub)인지 · 서버2 사본만 쓰는지(mirror) — 1단계 안내 글이 고른다
     return {**hub_view.environment_body(int(instance_key), cols, s.aasx_max_bytes), "aasx_source": s.hub_aasx_source}
+
+
+# 고른 Instance 의 AASX 에 든 데이터 표(0360)
+app.include_router(make_hub_dataset_router(lambda: get_deps(), _actor, lambda: get_settings().hub_aasx_source))
 
 
 _CATALOG_LIMIT_MAX = 200
